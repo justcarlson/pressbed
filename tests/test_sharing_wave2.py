@@ -60,6 +60,15 @@ class SharePageTests(Wave1Case):
                 self.assertIn(f'href="{self.base}{self.detail}">← Details</a>', body)
                 self.assertNotIn("evil.test", body)
 
+    def test_return_to_a_cli_page_falls_back_to_details(self) -> None:
+        # Only a dashboard page or a draft page is a back target for the share page.
+        for value in ("/cli/auth", "/cli/auth/keys", "/cli/activate"):
+            with self.subTest(value):
+                status, _headers, body = self.share(self.zach, "?return=" + value)
+                self.assertEqual(200, status)
+                self.assertIn(f'href="{self.base}{self.detail}">← Details</a>', body)
+                self.assertNotIn(f'href="{self.base}{value}">←', body)
+
     def test_viewer_is_sent_to_the_public_share_page(self) -> None:
         status, headers, _body = self.share(self.viewer)
         self.assertEqual(303, status)
@@ -190,6 +199,22 @@ class SharingJsonPostTests(Wave1Case):
                 self.assertEqual(303, status)
                 self.assertEqual(self.base + expected, headers["Location"])
 
+    def test_post_to_the_share_page_is_a_404(self) -> None:
+        # `share` is a page, so a POST to it never reaches a draft change.
+        csrf = self.csrf(self.zach)
+        status, body = self.api(f"{self.detail}/share", "POST", {"csrf": csrf, "reason": "x"}, cookies=[self.zach])
+        self.assertEqual(404, status, body)
+        self.assertFalse(body["ok"])
+        status, _headers, raw = self.request(f"{self.detail}/share", "POST", cookies=[self.zach],
+                                             form={"csrf": self.csrf(self.zach, self.detail)})
+        self.assertEqual(404, status)
+        self.assertNotIn(b"Forbidden", raw)
+        status, body = self.api(f"{self.detail}/share", "POST", {"csrf": self.csrf(self.viewer)}, cookies=[self.viewer])
+        self.assertEqual(404, status, body)
+        self.assertEqual(200, self.request(f"{self.detail}/share", cookies=[self.zach])[0])
+        self.assertIsNone(server.DASHBOARD_DRAFT_RE.fullmatch("/dashboard/drafts/share"))
+        self.assertIn("share", server.RESERVED_SLUGS)
+
     def test_form_grant_without_type_still_works(self) -> None:
         csrf = self.csrf(self.zach, self.detail)
         status, headers, _body = self.request(
@@ -295,3 +320,24 @@ class CopyNoteTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShareReturnPathTests(unittest.TestCase):
+    def test_return_path_drops_the_base_path_and_cli_pages(self) -> None:
+        handler = type("Handler", (), {"base_url": "https://plans.example.test/tp"})()
+        default = "/dashboard/drafts/abc"
+        cases = {
+            "/dashboard": "/dashboard",
+            "/tp/dashboard": "/dashboard",
+            "/tp/dashboard/drafts/abc?x=1": "/dashboard/drafts/abc?x=1",
+            "/tp/d/abc/": "/d/abc/",
+            "/d/abc/": "/d/abc/",
+            "/tp/cli/auth": default,
+            "/cli/activate": default,
+            "/tp//evil.test": default,
+            "/tpdashboard": default,
+            None: default,
+        }
+        for value, expected in cases.items():
+            with self.subTest(value):
+                self.assertEqual(expected, server.Handler.share_return_path(handler, value, default))

@@ -365,7 +365,6 @@ const sharingUrl = (id, tail = '') => `${base}/dashboard/drafts/${encodeURICompo
 const grantsOf = (panel) => $$('.sp-grant', panel).map((li) => ({
   type: li.dataset.type, value: li.dataset.value, role: li.dataset.role, name: $('.sp-name', li)?.textContent || li.dataset.value,
 }));
-const sameGrant = (a) => (b) => a.type === b.type && a.value === b.value;
 function revealShare(node) {
   $$('.sp-copy', node).forEach((button) => { button.hidden = false; });
   if (navigator.share) $$('.sp-native', node).forEach((button) => { button.hidden = false; });
@@ -396,23 +395,28 @@ function fromHtml(html) {
   tpl.innerHTML = html;
   return tpl.content.firstElementChild;
 }
+// Only the newest open request draws the sheet. An older reply that comes back late does nothing.
+let sheetSeq = 0;
 async function openSheet(link) {
   const href = link && safeUrl(link.href, { sameOrigin: true });
   if (!href) return;
   const url = new URL(href);
   url.searchParams.set('format', 'json');
+  const mine = ++sheetSeq;
   let data;
   try {
     const res = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
     data = await res.json();
     if (!res.ok || !data.ok || !data.panelHtml) throw new Error('No panel.');
-  } catch { location.assign(href); return; }
+  } catch { if (mine === sheetSeq) location.assign(href); return; }
+  if (mine !== sheetSeq) return;
   palette.close();
   help.close();
   sheetFrom = link;
   sheet.dataset.title = link.closest('.draft-row, .pin')?.dataset.title || '';
   $('[data-share-panel]', sheet)?.remove();
   const panel = fromHtml(data.panelHtml);
+  if (!queues.get(panel.dataset.draftId)?.running) remember(panel.dataset.draftId, data);
   sheet.prepend(panel);
   decorate(panel);
   revealShare(panel);
@@ -457,55 +461,109 @@ function applyShare(id, data, active) {
     const scope = $('.badge.scope', row);
     if (ws) ws.textContent = data.workspace;
     if (scope) scope.textContent = data.visibility;
+    const dot = $('.vis .dot', row);
+    if (dot) dot.className = `dot vis-${data.visibility}`;
   }
 }
-const busy = new Set();
-async function sendShare(id, tail, body, active = null) {
-  const next = (active || $(shareSel('data-share-panel', id)))?.dataset.next;
-  const data = await post(sharingUrl(id, tail), { ...body, ...(next ? { next } : {}) });
-  applyShare(id, data, active);
-  return data;
+// Each draft has one queue of share changes, so the replies come back in order.
+// A new access or workspace change replaces a waiting change of the same kind.
+// The last change that the user picks is always the one that the server keeps.
+const grantKey = (grant) => `${grant.type}:${String(grant.value || '').toLowerCase()}`;
+const sameKey = (a) => (b) => grantKey(a) === grantKey(b);
+const known = new Map();
+const queues = new Map();
+function remember(id, data) {
+  known.set(id, {
+    visibility: data.visibility,
+    workspace: data.workspace,
+    grants: (data.grants || []).map((g) => ({ type: g.type, value: g.value, role: g.role, name: g.displayName || g.value })),
+  });
 }
-const undone = (id, tail, body) => () => sendShare(id, tail, body).then(() => toast('Undone'), fail);
-async function shareSubmit(panel, form, submitter) {
+function knownOf(id, panel) {
+  if (!known.has(id) && panel) {
+    known.set(id, { visibility: panel.dataset.visibility, workspace: panel.dataset.workspace, grants: grantsOf(panel) });
+  }
+  return known.get(id) || { grants: [] };
+}
+function enqueue(id, task) {
+  let q = queues.get(id);
+  if (!q) { q = { tasks: [], running: false }; queues.set(id, q); }
+  const last = q.tasks[q.tasks.length - 1];
+  if (task.kind && last && last.kind === task.kind && !last.undoOf && !task.undoOf) Object.assign(last, task);
+  else q.tasks.push(task);
+  if (!q.running) drain(id, q);
+}
+async function drain(id, q) {
+  q.running = true;
+  while (q.tasks.length) {
+    const task = q.tasks.shift();
+    try {
+      await runShare(id, task, q);
+    } catch (err) {
+      // A newer change failed after an older one was saved. Draw the saved state.
+      if (task.saved) applyShare(id, task.saved, null);
+      fail(err);
+    }
+  }
+  q.running = false;
+}
+function undoTask(id, tail, body) {
+  return () => enqueue(id, { kind: tail ? '' : Object.keys(body)[0], tail, body, undoOf: true });
+}
+async function runShare(id, task, q) {
+  const { kind, tail, body } = task;
+  const active = task.panel?.isConnected ? task.panel : $(shareSel('data-share-panel', id), task.scope || document);
+  const now = knownOf(id, active);
+  const before = task.carry || now;
+  if (!task.undoOf && !task.carry) {
+    if (kind && body[kind] === now[kind]) return;
+    const old = tail === '/grants' && body.type ? now.grants.find(sameKey(body)) : null;
+    if (old && old.role === body.role) return;
+  }
+  const nextPath = active?.dataset.next;
+  const data = await post(sharingUrl(id, tail), { ...body, ...(nextPath ? { next: nextPath } : {}) });
+  remember(id, data);
+  const next = q.tasks[0];
+  if (kind && next?.kind === kind && !next.undoOf) {
+    // A newer change of the same kind waits. It draws the panel, and its Undo goes back to this state.
+    next.carry = before;
+    next.saved = data;
+    return;
+  }
+  applyShare(id, data, active);
+  if (task.undoOf) { toast('Undone'); return; }
+  let note = '';
+  let undo = null;
+  const after = known.get(id).grants;
+  if (kind === 'workspace' || kind === 'visibility') {
+    if (before[kind] !== data[kind]) undo = undoTask(id, '', { [kind]: before[kind] });
+  } else if (tail === '/revoke') {
+    const old = before.grants.find(sameKey(body));
+    note = `Removed ${old?.name || body.value}`;
+    if (old) undo = undoTask(id, '/grants', { type: old.type, value: old.value, role: old.role });
+  } else {
+    // A grant with no type can match a person who has access. So compare the grants from the reply.
+    const changed = after.find((g) => before.grants.some((b) => sameKey(b)(g) && b.role !== g.role));
+    const added = after.find((g) => !before.grants.some(sameKey(g)));
+    if (changed) {
+      const old = before.grants.find(sameKey(changed));
+      note = `${changed.name} can now ${changed.role === 'editor' ? 'edit' : 'view'}`;
+      undo = undoTask(id, '/grants', { type: old.type, value: old.value, role: old.role });
+    } else if (added) {
+      note = `Added ${added.name}`;
+      undo = undoTask(id, '/revoke', { type: added.type, value: added.value });
+    } else note = 'Access saved';
+  }
+  toast(note || `${data.audienceSummary}.`, { undo });
+}
+function shareSubmit(panel, form, submitter) {
   const id = panel.dataset.draftId;
-  if (busy.has(id)) return;
   const body = Object.fromEntries(new FormData(form));
   if (submitter?.name) body[submitter.name] = submitter.value;
   delete body.csrf;
-  const before = { visibility: panel.dataset.visibility, workspace: panel.dataset.workspace, grants: grantsOf(panel) };
-  const old = body.type ? before.grants.find(sameGrant(body)) : null;
-  let tail = '';
-  let undo = null;
-  let note = '';
-  if (form.matches('.sp-ws')) {
-    if (body.workspace === before.workspace) return;
-    undo = undone(id, '', { workspace: before.workspace });
-  } else if (form.matches('.sp-access')) {
-    if (body.visibility === before.visibility) return;
-    undo = undone(id, '', { visibility: before.visibility });
-  } else if (form.matches('.sp-x')) {
-    tail = '/revoke';
-    note = `Removed ${old?.name || body.value}`;
-    if (old) undo = undone(id, '/grants', { type: old.type, value: old.value, role: old.role });
-  } else {
-    tail = '/grants';
-    if (old && old.role === body.role) return;
-    if (old) {
-      note = `${old.name} can now ${body.role === 'editor' ? 'edit' : 'view'}`;
-      undo = undone(id, '/grants', { type: old.type, value: old.value, role: old.role });
-    }
-  }
-  busy.add(id);
-  try {
-    const data = await sendShare(id, tail, body, panel);
-    if (tail === '/grants' && !old) {
-      const added = (data.grants || []).find((grant) => !before.grants.some(sameGrant(grant)));
-      note = added ? `Added ${added.displayName || added.value}` : 'Access saved';
-      if (added) undo = undone(id, '/revoke', { type: added.type, value: added.value });
-    }
-    toast(note || `${data.audienceSummary}.`, { undo });
-  } catch (err) { fail(err); } finally { busy.delete(id); }
+  const kind = form.matches('.sp-ws') ? 'workspace' : form.matches('.sp-access') ? 'visibility' : '';
+  const tail = kind ? '' : form.matches('.sp-x') ? '/revoke' : '/grants';
+  enqueue(id, { kind, tail, body, panel, scope: sheet.contains(panel) ? sheet : document });
 }
 document.addEventListener('submit', (event) => {
   const panel = event.target.closest?.('[data-share-panel]');
@@ -521,7 +579,9 @@ document.addEventListener('click', (event) => {
   const box = event.target.closest?.('[data-share-panel], [data-share-summary]');
   if (event.target.closest('.sp-copy') && box) { copyUrl(box.dataset.shareUrl, box.dataset.copyNote); return; }
   if (event.target.closest('.sp-native') && box) {
-    navigator.share({ title: document.title, url: box.dataset.shareUrl }).catch((err) => { if (err?.name !== 'AbortError') fail(err); });
+    if (!box.dataset.shareUrl) return;
+    const title = (sheet.contains(box) && sheet.dataset.title) || document.title;
+    navigator.share({ title, url: box.dataset.shareUrl }).catch((err) => { if (err?.name !== 'AbortError') fail(err); });
     return;
   }
   const link = event.target.closest('a.share-link[data-draft-id]');

@@ -405,6 +405,28 @@ def test_dashboard_adapts_to_width_height_and_pointer(new_context, width, height
         assert m['tabs']['top'] == m['toolbar']['top'], m
 
 
+# CI has other fallback fonts. A wide font on the rows must still leave room for the title and Share.
+WIDE_ROW_FONT = ".draft-row,.draft-row *{font-family:monospace !important;letter-spacing:.04em !important}"
+ROW_ROOM = """() => [...document.querySelectorAll('section.group .draft-row')].slice(0, 4).map((row) => {
+  const title = row.querySelector('.row-title'), share = row.querySelector('.share-link');
+  const r = row.getBoundingClientRect(), s = share.getBoundingClientRect();
+  return {title: title.clientWidth, over: title.scrollWidth > title.clientWidth + 1,
+    share: s.width > 0 && s.left >= r.left - 0.5 && s.right <= r.right + 0.5};
+})"""
+
+
+@pytest.mark.parametrize('width,height', [(320, 568), (382, 580), (390, 844), (594, 368)])
+def test_row_title_and_share_fit_with_a_wide_font(new_context, width, height):
+    context = new_context(viewport={'width': width, 'height': height}, has_touch=True, is_mobile=True)
+    page = context.new_page()
+    page.set_content(_adaptive_dashboard())
+    page.add_style_tag(content=WIDE_ROW_FONT)
+    fit = page.evaluate(PHONE_CHECK)
+    assert not [item for item in fit['sideways'] if 'row-' in item], fit
+    for item in page.evaluate(ROW_ROOM):
+        assert item['title'] >= 48 and not item['over'] and item['share'], item
+
+
 @pytest.mark.parametrize('width,height', [(382, 580), (594, 368)])
 def test_compact_menus_open_inside_the_screen(new_context, width, height):
     context = new_context(viewport={'width': width, 'height': height}, has_touch=True, is_mobile=True)

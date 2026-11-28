@@ -569,6 +569,112 @@ def test_share_sheet_adds_changes_and_removes_a_person(page, dash):
     assert not dash.errors
 
 
+# Hold the first fetch whose URL has `match` and whose method is `method`, until release().
+HOLD_FETCH = """([match, method]) => {
+  const real = window.fetch.bind(window);
+  window.__held = [];
+  window.__sent = [];
+  let hold = true;
+  window.fetch = (url, opts = {}) => {
+    const text = String(url);
+    if (!text.includes(match) || (opts.method || 'GET') !== method) return real(url, opts);
+    window.__sent.push(opts.body || text);
+    if (!hold) return real(url, opts);
+    hold = false;
+    return new Promise((resolve) => window.__held.push(() => resolve(real(url, opts))));
+  };
+}"""
+
+
+def hold_fetch(page, match, method):
+    page.evaluate(HOLD_FETCH, [match, method])
+    return lambda: page.evaluate("window.__held.shift()()")
+
+
+def pick_access(page, sheet, label):
+    sheet.get_by_label(label).focus()
+    page.keyboard.press("Space")
+
+
+def test_share_sheet_keeps_the_last_of_quick_access_changes(page, dash):
+    # A reply that comes back late must not undo a newer, stricter choice.
+    open_dashboard(page, dash)
+    sheet = open_sheet(page, dash, "bravo-plan")
+    first = sheet.locator(".sp-access input:checked").input_value()
+    assert first not in {"private", "authenticated"}
+    release = hold_fetch(page, "/sharing", "POST")
+    pick_access(page, sheet, "Anyone signed in")
+    page.wait_for_function("() => window.__held.length === 1")
+    pick_access(page, sheet, "Anyone with the link")
+    pick_access(page, sheet, "Only people you add")
+    release()
+    expect(sheet.locator(".toast")).to_contain_text("Only you can open this")
+    expect(sheet.locator(".sp-access input:checked")).to_have_value("private")
+    assert api_draft(dash, "bravo-plan")["visibility"] == "private"
+    # The middle choice was replaced while it waited, so only two changes went to the server.
+    sent = page.evaluate("window.__sent")
+    assert len(sent) == 2 and '"authenticated"' in sent[0] and '"private"' in sent[1], sent
+    bravo = row(page, dash, "bravo-plan")
+    expect(bravo.locator(".badge.scope")).to_have_text("private")
+    expect(bravo.locator(".vis .dot")).to_have_class("dot vis-private")
+    # Undo goes back to the state before the first change.
+    sheet.locator(".toast button", has_text="Undo").last.click()
+    expect(sheet.locator(".toast").last).to_have_text("Undone")
+    assert api_draft(dash, "bravo-plan")["visibility"] == first
+    expect(bravo.locator(".vis .dot")).to_have_class(f"dot vis-{first}")
+    assert not dash.errors
+
+
+def test_share_sheet_reports_a_role_change_from_the_add_box_with_undo(page, dash):
+    open_dashboard(page, dash)
+    sheet = open_sheet(page, dash, "alpha-plan")
+    add = sheet.locator(".sp-add input[name=value]")
+    add.fill("pal@example.test")
+    add.press("Enter")
+    grant = sheet.locator('.sp-grant[data-value="pal@example.test"]')
+    expect(grant).to_be_visible()
+    grant.get_by_role("button", name="Editor").click()
+    expect(grant).to_have_attribute("data-role", "editor")
+    # The add box has no type, and it adds the same person again as a viewer.
+    add = sheet.locator(".sp-add input[name=value]")
+    add.fill("pal@example.test")
+    add.press("Enter")
+    expect(sheet.locator(".toast").last).to_contain_text("pal@example.test can now view")
+    expect(sheet.locator('.sp-grant[data-value="pal@example.test"]')).to_have_attribute("data-role", "viewer")
+    sheet.locator(".toast button", has_text="Undo").last.click()
+    expect(sheet.locator(".toast").last).to_have_text("Undone")
+    expect(sheet.locator('.sp-grant[data-value="pal@example.test"]')).to_have_attribute("data-role", "editor")
+    _status, body = dash.api(f"/api/drafts/{dash.ids['alpha-plan']}/sharing", token=TOKEN)
+    assert [(g["value"], g["role"]) for g in body["grants"]] == [("pal@example.test", "editor")]
+    assert not dash.errors
+
+
+def test_share_sheet_shows_only_the_newest_open_request(page, dash):
+    open_dashboard(page, dash)
+    release = hold_fetch(page, f"/drafts/{dash.ids['alpha-plan']}/share", "GET")
+    row(page, dash, "alpha-plan").locator("a.share-link").click()
+    page.wait_for_function("() => window.__held.length === 1")
+    sheet = open_sheet(page, dash, "bravo-plan")
+    release()
+    page.wait_for_function("() => window.__held.length === 0")
+    page.wait_for_timeout(200)
+    expect(sheet.locator("[data-share-panel]")).to_have_attribute("data-draft-id", dash.ids["bravo-plan"])
+    expect(sheet.locator(".sheet-title")).to_have_text("Bravo plan")
+    assert same_page(page)
+    assert not dash.errors
+
+
+def test_native_share_uses_the_draft_title(page, dash):
+    open_dashboard(page, dash)
+    page.evaluate("navigator.share = (data) => { window.__shared = data; return Promise.resolve(); }")
+    sheet = open_sheet(page, dash, "delta-plan")
+    sheet.locator(".sp-native").click()
+    page.wait_for_function("() => window.__shared")
+    shared = page.evaluate("window.__shared")
+    assert shared == {"title": "Delta plan", "url": f"{dash.base}/d/delta-plan/share"}, shared
+    assert not dash.errors
+
+
 def test_s_key_and_palette_open_the_share_sheet(page, dash):
     open_dashboard(page, dash)
     page.keyboard.press("j")

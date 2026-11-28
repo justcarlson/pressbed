@@ -94,12 +94,13 @@ RESERVED_SLUGS = {
     "dashboard", "docs", "files", "help", "login", "mail", "postplan", "raw",
     "signin", "static", "status", "support", "taildoc", "tailplan", "ui", "www",
     "disable", "enable", "delete", "favorite", "unfavorite", "archive", "unarchive", "tags", "sharing",
+    "share",
 }
 DRAFT_ACTIONS = ("disable", "enable", "delete", "favorite", "unfavorite", "archive", "unarchive", "tags",
                  "sharing", "sharing/grants", "sharing/revoke", "share")
 # A reserved action name is never a draft ref, so an action path cannot be read as a ref.
 DASHBOARD_DRAFT_RE = re.compile(
-    r"/dashboard/drafts/(?!(?:disable|enable|delete|favorite|unfavorite|archive|unarchive|tags|sharing)(?:/|$))"
+    r"/dashboard/drafts/(?!(?:disable|enable|delete|favorite|unfavorite|archive|unarchive|tags|sharing|share)(?:/|$))"
     r"([a-z0-9][a-z0-9-]{1,39})(?:/(" + "|".join(DRAFT_ACTIONS) + r"))?"
 )
 RESERVED_PAGE_ROOTS = {
@@ -8564,7 +8565,7 @@ class Handler(BaseHTTPRequestHandler):
             self.redirect(f"/d/{draft.get('slug') or draft['draftId']}/share")
             return
         sharing = self.sharing_payload(draft, session, role)
-        return_path = safe_next_path(query.get("return"), default=f"/dashboard/drafts/{draft['draftId']}")
+        return_path = self.share_return_path(query.get("return"), f"/dashboard/drafts/{draft['draftId']}")
         if as_json:
             self.send_json(200, self.share_json(session, sharing, return_path))
             return
@@ -8572,6 +8573,22 @@ class Handler(BaseHTTPRequestHandler):
                                               return_path=return_path,
                                               theme=self.web_theme(), script_nonce=nonce),
                        web=True, script_nonce=nonce)
+
+    def share_return_path(self, value: object, default: str) -> str:
+        """Return a safe back path for the share page, or the default.
+
+        Only a dashboard page or a draft page is a back target. A path with the base path prefix also works.
+        """
+        base = urlparse(self.base_url).path.rstrip("/")
+        candidates = [value]
+        if base and isinstance(value, str) and value.startswith(base + "/"):
+            candidates.append(value[len(base):])
+        for candidate in candidates:
+            path = safe_next_path(candidate, "")
+            bare = path.split("?", 1)[0]
+            if bare == "/dashboard" or bare.startswith(("/dashboard/", "/d/")):
+                return path
+        return default
 
     def share_json(self, session: dict, sharing: dict, next_path: str) -> dict:
         """Add the rendered share panel to the sharing JSON, so the page script draws the same markup."""
@@ -8687,7 +8704,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.audit_event("key.revoke", session, "api_key", key_match[1])
                 self.redirect("/cli/auth")
             elif draft_match and draft_match[2]:
-                _draft, role = self.dashboard_role(session, draft_match[1])
+                # `share` is a page, not an action. A POST to it is a miss, like an unknown path.
+                _draft, role = (None, None) if draft_match[2] == "share" else \
+                    self.dashboard_role(session, draft_match[1])
                 if role is None:
                     if self.wants_json():
                         self.send_json(404, {"ok": False, "error": "Draft not found."})

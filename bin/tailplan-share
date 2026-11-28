@@ -3141,7 +3141,10 @@ def _publish_locked(
                             expected_sha256=digest)
         else:
             verify_url = result["publicUrl"]
-            if result.get("pages"):
+            if verifier is None:
+                # Read back the stored bytes. The page URL can add the reader top bar.
+                verify_url = verify_url.rstrip("/") + f"/v/{result['versionNumber']}/content"
+            elif result.get("pages"):
                 verify_url = verify_url.rstrip("/") + "/"
             bundled_digest = _bundled_index_digest(expected, result) if verifier is None else None
             if bundled_digest is not None:

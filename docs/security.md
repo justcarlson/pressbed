@@ -62,6 +62,8 @@ The header identity has no account and no state.
 The server does not write accounts, principals, or sessions for it.
 It does not set cookies or make `tv=` tokens.
 The identity gets the `viewer` role and no more, even when a grant or rule gives more.
+The reader top bar can show the drafts, details, and share links to an owner or editor login.
+These links go to the dashboard, which needs a sign-in.
 The dashboard, `/api/*`, `/source`, and every `POST`, `PUT`, or `DELETE` ignore the header.
 `TAILPLAN_ALLOWED_LOGINS` also applies to the header.
 The audit log records each `GET` as `draft.view`, with `auth_method` `tailscale_header`. The actor is the hash of the login.

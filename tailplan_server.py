@@ -7,6 +7,7 @@ import tailplan_themes
 import base64
 import hashlib
 import hmac
+import functools
 import html
 import http.client
 import ipaddress
@@ -6270,6 +6271,186 @@ def add_view_tokens(doc: str, token: str) -> str:
     return "".join(pieces)
 
 
+_HEAD_TAGS = frozenset({"html", "head", "title", "meta", "link", "style", "script", "base",
+                        "noscript", "template"})
+_TEXT_TAGS = frozenset({"title", "textarea", "script", "style", "noscript", "template"})
+
+
+class _BodyFinder(HTMLParser):
+    """Find where the top bar goes, and the `tailplan-chrome` opt-out, without rewriting bytes.
+
+    The parser skips comments and the text of script, style, title, and textarea, so a
+    `<body>` in that text never counts.
+    """
+
+    def __init__(self, doc: str) -> None:
+        super().__init__(convert_charrefs=True)
+        self.doc = doc
+        self.offsets = [0] + [match.end() for match in re.finditer("\n", doc)]
+        self.body: int | None = None
+        self.head_end: int | None = None
+        self.implied: int | None = None
+        self.chrome_off = False
+        self.text_tag: str | None = None
+
+    def source_offset(self) -> int:
+        line, column = self.getpos()
+        return self.offsets[line - 1] + column
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if self.text_tag:
+            return
+        tag = tag.lower()
+        values = {name.lower(): (value or "") for name, value in attrs}
+        if (tag == "meta" and values.get("name", "").strip().lower() == "tailplan-chrome"
+                and values.get("content", "").strip().lower() == "off"):
+            self.chrome_off = True
+        start = self.source_offset()
+        if tag == "body" and self.body is None:
+            self.body = start + len(self.get_starttag_text() or "")
+        elif tag not in _HEAD_TAGS and self.implied is None:
+            self.implied = start
+        if tag in _TEXT_TAGS:
+            self.text_tag = tag
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.handle_starttag(tag, attrs)
+        if self.text_tag == tag.lower():
+            self.text_tag = None
+
+    def handle_endtag(self, tag: str) -> None:
+        tag = tag.lower()
+        if self.text_tag:
+            if tag == self.text_tag:
+                self.text_tag = None
+            return
+        if tag == "head" and self.head_end is None:
+            close = self.doc.find(">", self.source_offset())
+            self.head_end = close + 1 if close >= 0 else len(self.doc)
+
+    def handle_data(self, data: str) -> None:
+        if not self.text_tag and data.strip() and self.implied is None:
+            self.implied = self.source_offset() + (len(data) - len(data.lstrip()))
+
+
+def find_body_insert(doc: str) -> tuple[int, bool]:
+    """Return the top bar offset and whether the draft turns the top bar off."""
+    finder = _BodyFinder(doc)
+    finder.feed(doc)
+    finder.close()
+    if finder.body is not None:
+        offset = finder.body
+    elif finder.head_end is not None:
+        offset = finder.head_end
+    elif finder.implied is not None:
+        offset = finder.implied
+    else:
+        offset = len(doc)
+    return offset, finder.chrome_off
+
+
+CHROME_MARK_SVG = (
+    '<svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true" focusable="false">'
+    '<rect width="32" height="32" rx="7" fill="currentColor"/>'
+    '<path d="M9 10.5h14M16 10.5v12" fill="none" stroke="var(--bg)" stroke-width="3" stroke-linecap="round"/>'
+    "</svg>")
+
+# The bar style uses px units only, so the draft root font size cannot change it. The host is out of
+# flow at the top of the page, so a flex or grid body, or a body margin, cannot move or shrink it.
+CHROME_BAR_CSS = (
+    ":host{all:initial!important;display:block!important;position:absolute!important;top:0!important;"
+    "left:0!important;right:0!important;width:auto!important;max-width:none!important;margin:0!important;"
+    "padding:0!important;box-sizing:border-box!important;z-index:2147483000!important;"
+    "color-scheme:light dark!important;container:tp-bar/inline-size!important;float:none!important;"
+    "transform:none!important;pointer-events:none!important}"
+    "@media print{:host{display:none!important}}"
+    "*,*::before,*::after{box-sizing:border-box}"
+    ".bar{--bg:#ffffff;--fg:#171717;--muted:#666666;--rule:#eaeaea;--hover:#f2f2f2;--btn:#171717;"
+    "--btn-fg:#ffffff;--btn-hover:#383838;--ring:#0070f3;pointer-events:auto;"
+    "display:flex;align-items:center;gap:12px;height:calc(44px + env(safe-area-inset-top,0px));"
+    "padding:env(safe-area-inset-top,0px) max(12px,env(safe-area-inset-right,0px)) 0 "
+    "max(12px,env(safe-area-inset-left,0px));margin:0;background:var(--bg);color:var(--fg);"
+    "border-bottom:1px solid var(--rule);font:500 14px/20px Geist,'Geist Sans',ui-sans-serif,system-ui,"
+    "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;letter-spacing:0;text-align:left;"
+    "-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%;"
+    "transition:transform 180ms ease}"
+    "@media (prefers-color-scheme:dark){.bar{--bg:#0a0a0a;--fg:#ededed;--muted:#a1a1a1;--rule:#2e2e2e;"
+    "--hover:#1f1f1f;--btn:#ededed;--btn-fg:#0a0a0a;--btn-hover:#cccccc;--ring:#52a8ff}}"
+    "a,button{font:inherit;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}"
+    "a:focus-visible,button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}"
+    ".brand{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 8px 0 4px;margin-left:-4px;"
+    "border-radius:6px;font-weight:600;white-space:nowrap;flex:0 0 auto}"
+    ".brand:hover{background:var(--hover)}.brand svg{display:block;flex:0 0 20px;color:var(--fg)}"
+    ".title{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;"
+    "color:var(--muted)}"
+    ".name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}"
+    ".chip{flex:0 0 auto;height:20px;padding:0 6px;border:1px solid var(--rule);border-radius:999px;"
+    "font:500 12px/18px ui-monospace,'Geist Mono',SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted)}"
+    ".spacer{flex:1 1 auto}"
+    ".actions{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-left:auto}"
+    ".btn{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 12px;"
+    "border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer;"
+    "white-space:nowrap;font-size:14px;line-height:20px;margin:0;appearance:none;-webkit-appearance:none}"
+    ".btn:hover{background:var(--hover)}"
+    ".primary{background:var(--btn);border-color:var(--btn);color:var(--btn-fg)}"
+    ".primary:hover{background:var(--btn-hover);border-color:var(--btn-hover)}"
+    "[popover]{position:fixed;inset:auto;top:calc(52px + env(safe-area-inset-top,0px));right:12px;left:auto;"
+    "margin:0;width:min(420px,calc(100vw - 24px));padding:12px;border:1px solid var(--rule);border-radius:8px;"
+    "background:var(--bg);color:var(--fg);font:400 13px/18px inherit;"
+    "box-shadow:0 8px 30px rgba(0,0,0,.12)}"
+    "[popover] p{margin:0 0 8px;color:var(--muted)}"
+    ".url{display:block;padding:8px;border:1px solid var(--rule);border-radius:6px;overflow-wrap:anywhere;"
+    "user-select:all;-webkit-user-select:all;font:400 13px/18px ui-monospace,SFMono-Regular,Menlo,monospace}"
+    "@container tp-bar (max-width:559.98px){.title{display:none}}"
+    "@container tp-bar (max-width:359.98px){.brand span{display:none}.btn{padding:0 10px}}"
+    # Progressive enhancement: where scroll-state queries work, the bar stays fixed at the top. It
+    # hides when the reader scrolls down and comes back when the reader scrolls up.
+    "@supports (container-type:scroll-state){:host{position:fixed!important}"
+    "@container tailplan-scroll scroll-state(scrolled:bottom){.bar{transform:translateY(calc(-100% - 1px))}}}"
+    "@media (prefers-reduced-motion:reduce){.bar{transition:none}}"
+)
+
+# A light-DOM style. It keeps the top of the page free for the bar, and names the root scroller as
+# a scroll-state container. Print removes both.
+CHROME_ROOT_CSS = (
+    "@media screen{:where(html){padding-top:calc(44px + env(safe-area-inset-top,0px))!important}}"
+    "@supports (container-type:scroll-state){:where(html){container:tailplan-scroll/scroll-state}}")
+
+
+def chrome_bar_html(base: str, *, manage: bool, draft_id: str, title: str, version: int,
+                    return_path: str, share_url: str) -> str:
+    """Render the `<tailplan-bar>` top bar. It holds no email, workspace, visibility, or token."""
+    esc = functools.partial(html.escape, quote=True)
+    if manage:
+        detail = f"{base}/dashboard/drafts/{quote(draft_id, safe='')}"
+        share = f"{detail}/share?return={quote(return_path, safe='')}"
+        inner = (
+            f'<a class="brand" href="{esc(base + "/dashboard")}" target="_top">{CHROME_MARK_SVG}<span>Drafts</span></a>'
+            f'<span class="title"><span class="name">{esc(title)}</span><span class="chip">v{int(version)}</span></span>'
+            f'<span class="actions"><a class="btn" href="{esc(detail)}" target="_top">Details</a>'
+            f'<a class="btn primary" href="{esc(share)}" target="_top">Share</a></span>'
+        )
+    else:
+        inner = (
+            f'<a class="brand" href="{esc(base + "/dashboard?view=shared")}" target="_top">{CHROME_MARK_SVG}'
+            "<span>Tailplan</span></a>"
+            '<span class="actions"><button class="btn" type="button" popovertarget="tp-bar-link">Copy link</button>'
+            '</span><div id="tp-bar-link" popover><p>Select the link, then copy it.</p>'
+            f'<span class="url">{esc(share_url)}</span></div>'
+        )
+    return (f'<tailplan-bar><template shadowrootmode="closed"><style>{CHROME_BAR_CSS}</style>'
+            f'<nav class="bar" aria-label="Tailplan">{inner}</nav></template>'
+            f"<style>{CHROME_ROOT_CSS}</style></tailplan-bar>")
+
+
+def inject_chrome_bar(doc: str, bar: str) -> str | None:
+    """Put the top bar first in `<body>`. Return None when the draft turns the bar off."""
+    offset, chrome_off = find_body_insert(doc)
+    if chrome_off:
+        return None
+    return doc[:offset] + bar + doc[offset:]
+
+
 class TailplanHTTPServer(ThreadingHTTPServer):
     """Threaded HTTP server with bounded admission and finite socket reads."""
 
@@ -6714,8 +6895,16 @@ class Handler(BaseHTTPRequestHandler):
         allow_inline_scripts: bool = False,
         cookies: list[str] | None = None,
         view_token: str | None = None,
+        chrome: str | None = None,
     ) -> None:
+        # Add view tokens before the top bar, so no bar link gets a `tv` token.
         served = add_view_tokens(body, view_token) if view_token else body
+        if chrome:
+            with_bar = inject_chrome_bar(served, chrome)
+            if with_bar is None:
+                chrome = None
+            else:
+                served = with_bar
         raw = served.encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -6728,6 +6917,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Postplan-Draft-Id", draft_id)
         self.send_header("X-Postplan-Draft-Version", str(version))
         self.send_header("X-Tailplan-Content-SHA256", sha256_text(body))
+        if chrome:
+            self.send_header("X-Tailplan-Chrome", "bar")
         self.send_header(
             "Content-Security-Policy",
             draft_content_security_policy(allow_inline_scripts=allow_inline_scripts),
@@ -6875,6 +7066,10 @@ class Handler(BaseHTTPRequestHandler):
         if identity is not None and not head_only:
             self.audit_view(identity, source, draft["draftId"], version_num,
                             route["page_path"] or "index.html")
+        title = (draft["title"] if version_num == draft["latestVersionNumber"]
+                 else title_from_html(doc, (record or {}).get("filename")))
+        chrome = None if route["raw_alias"] else self.draft_chrome(
+            draft, identity, title=title, version=version_num, versioned=route["version"] is not None)
         self.send_document(
             doc,
             head_only=head_only,
@@ -6883,7 +7078,69 @@ class Handler(BaseHTTPRequestHandler):
             allow_inline_scripts=allow_scripts,
             cookies=cookies,
             view_token=view_token,
+            chrome=chrome,
         )
+
+    def chrome_bypassed(self) -> bool:
+        """Tell whether this request must get the stored bytes with no top bar.
+
+        API and CLI reads, read-back checks, and `?chrome=0` get the stored bytes.
+        """
+        if self.headers.get("Authorization"):
+            return True
+        if (self.headers.get("User-Agent") or "").startswith("tailplan-share/"):
+            return True
+        query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
+        return "verify" in query or "0" in query.get("chrome", [])
+
+    def chrome_viewer(self, draft: dict) -> dict | None:
+        """Find a signed-in or passive reader of a public draft, for the top bar only.
+
+        It reads state only. It writes no audit event, cookie, session, or account.
+        """
+        identity, _source = self.draft_viewer(draft, allow_tailscale_header=True)
+        return identity
+
+    def passive_can_manage(self, identity: dict, draft: dict, grants: list[dict]) -> bool:
+        """Tell whether a passive Tailscale reader would manage this draft after sign-in."""
+        if identity.get("ownerLogin") and draft.get("accountId", "local") == "local":
+            return True
+        resolved = self.auth.policy.resolve(
+            email=identity.get("email"), email_verified=bool(identity.get("emailVerified")),
+            groups=[], tailscale_login=identity.get("tailscaleLogin"))
+        if resolved and resolved.get("instanceRole") == "admin":
+            return True
+        role = shared_role(identity, draft, grants, self.auth)
+        return bool(role) and ROLE_RANK[role] >= ROLE_RANK["editor"]
+
+    def chrome_mode(self, draft: dict, identity: dict | None) -> str | None:
+        """Return `manage`, `view`, or None (no bar) for this reader."""
+        if identity is None or identity.get("policyMatched") is not True:
+            return None  # An anonymous reader or a tailnet guest gets no bar.
+        grants = self.store.list_grants(draft["draftId"])
+        role = draft_role(identity, draft, grants, self.auth)
+        if role is None:
+            return None
+        if identity.get("passive"):
+            return "manage" if self.passive_can_manage(identity, draft, grants) else "view"
+        return "manage" if ROLE_RANK[role] >= ROLE_RANK["editor"] else "view"
+
+    def draft_chrome(self, draft: dict, identity: dict | None, *, title: str, version: int,
+                     versioned: bool) -> str | None:
+        """Return the top bar markup for this request, or None for the stored bytes."""
+        if self.chrome_bypassed():
+            return None
+        if identity is None:
+            identity = self.chrome_viewer(draft)
+        mode = self.chrome_mode(draft, identity)
+        if mode is None:
+            return None
+        base = self.base_url.rstrip("/")
+        ref = draft.get("slug") or draft["draftId"]
+        share_url = (f"{base}/d/{draft['draftId']}/v/{version}/share" if versioned
+                     else f"{base}/d/{ref}/share")
+        return chrome_bar_html(base, manage=mode == "manage", draft_id=draft["draftId"], title=title,
+                               version=version, return_path=self.relative_target(), share_url=share_url)
 
     def audit_view(self, identity: dict, source: str, draft_id: str, version: int, path: str) -> None:
         """Record a `draft.view` event for a reader."""
@@ -6939,12 +7196,19 @@ class Handler(BaseHTTPRequestHandler):
         id_root = f"{self.base_url.rstrip('/')}/d/{draft['draftId']}"
         image_url = f"{id_root}/v/{version}/preview.png"
         share_url = f"{id_root}/v/{version}/share" if match.group(2) else f"{root}/share"
+        multi_page = bool(record and (record.get("pageCount") or 1) > 1 and record.get("pages"))
+        cookies, view_token = self.view_credentials(identity, source, draft["draftId"], multi_page)
+        chrome = self.draft_chrome(draft, identity, title=title, version=version,
+                                   versioned=bool(match.group(2)))
         self.send_document(
             preview_document(doc, title, image_url, share_url),
             head_only=head_only,
             draft_id=draft["draftId"],
             version=version,
             allow_inline_scripts=allow_scripts,
+            cookies=cookies,
+            view_token=view_token,
+            chrome=chrome,
         )
 
     def serve_source(self, ref: str) -> None:

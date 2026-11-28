@@ -57,6 +57,7 @@ from tailplan_web.render import (  # noqa: F401
     render_key,
     render_keys,
     render_login,
+    render_share_page,
     render_sharing,
     sharing_badges,
     web_page,
@@ -93,12 +94,13 @@ RESERVED_SLUGS = {
     "dashboard", "docs", "files", "help", "login", "mail", "postplan", "raw",
     "signin", "static", "status", "support", "taildoc", "tailplan", "ui", "www",
     "disable", "enable", "delete", "favorite", "unfavorite", "archive", "unarchive", "tags", "sharing",
+    "share",
 }
 DRAFT_ACTIONS = ("disable", "enable", "delete", "favorite", "unfavorite", "archive", "unarchive", "tags",
-                 "sharing", "sharing/grants", "sharing/revoke")
+                 "sharing", "sharing/grants", "sharing/revoke", "share")
 # A reserved action name is never a draft ref, so an action path cannot be read as a ref.
 DASHBOARD_DRAFT_RE = re.compile(
-    r"/dashboard/drafts/(?!(?:disable|enable|delete|favorite|unfavorite|archive|unarchive|tags|sharing)(?:/|$))"
+    r"/dashboard/drafts/(?!(?:disable|enable|delete|favorite|unfavorite|archive|unarchive|tags|sharing|share)(?:/|$))"
     r"([a-z0-9][a-z0-9-]{1,39})(?:/(" + "|".join(DRAFT_ACTIONS) + r"))?"
 )
 RESERVED_PAGE_ROOTS = {
@@ -5882,6 +5884,20 @@ def audience_summary(role: str | None, visibility: str, workspace: str, grants: 
     return "; ".join(sentence[0].upper() + sentence[1:] for sentence in sentences)
 
 
+def copy_note(summary: str) -> str:
+    """Return the audience part of the copy toast, such as `only you can open it`.
+
+    It is the first sentence of the audience summary. A sentence that starts with a common word gets a
+    small first letter, so it reads well after `Link copied · `.
+    """
+    first = summary.split("; ", 1)[0]
+    if first.endswith(" this"):
+        first = first[:-5] + " it"
+    if first.split(" ", 1)[0] in {"Only", "Anyone", "Everyone", "Members", "You", "The"}:
+        first = first[:1].lower() + first[1:]
+    return first
+
+
 def claim_path(claims: dict, path: str) -> object:
     """Return a claim by dotted path, such as `realm_access.roles`."""
     value: object = claims
@@ -8443,6 +8459,12 @@ class Handler(BaseHTTPRequestHandler):
         visibility = effective_visibility(draft, self.auth)
         roster = None if identity.get("passive") else self.sharing_roster()
         movable = self.movable_workspaces(identity, role, roster)
+        # Name each grant only from the entries that the caller may see in the directory.
+        known = self.sharing_directory(identity, None, roster) if roster else {"people": [], "groups": []}
+        names = {(item["type"], item["value"]): item["displayName"] for item in known["people"]}
+        names |= {("group", item["value"]): item["displayName"] for item in known["groups"]}
+        grants = [{**grant, "displayName": names.get((grant["type"], grant["value"]))} for grant in grants]
+        summary = audience_summary(role, visibility, workspace, grants)
         payload = {
             "ok": True, "draftId": draft["draftId"], "workspace": workspace,
             "visibility": visibility, "maxVisibility": self.auth.max_visibility,
@@ -8452,7 +8474,7 @@ class Handler(BaseHTTPRequestHandler):
             "canMoveWorkspace": any(item["name"] != workspace for item in movable),
             "movableWorkspaces": movable,
             "directory": self.sharing_directory(identity, draft, roster),
-            "audienceSummary": audience_summary(role, visibility, workspace, grants),
+            "audienceSummary": summary, "copyNote": copy_note(summary),
         }
         if role == "owner":
             payload["seenBy"] = self.seen_by(draft)
@@ -8526,6 +8548,51 @@ class Handler(BaseHTTPRequestHandler):
                 shared.append(public)
         shared.sort(key=lambda item: item["updatedAt"] or "", reverse=True)
         return self.annotate_drafts(shared)
+
+    def share_page(self, session: dict, ref: str, nonce: str) -> None:
+        """Send the Quick-Share page, or its sharing JSON for the dashboard sheet."""
+        draft, role = self.dashboard_role(session, ref)
+        query = {key: values[-1] for key, values in parse_qs(urlparse(self.path).query).items()}
+        as_json = query.get("format") == "json" or self.wants_json()
+        if draft is None or role is None:
+            # One 404 for a missing, disabled, or unshared draft. do_GET counts it as a viewer miss.
+            if as_json:
+                self.send_json(404, {"ok": False, "error": "Draft not found."})
+            else:
+                self.send_not_found()
+            return
+        if role == "viewer":
+            self.redirect(f"/d/{draft.get('slug') or draft['draftId']}/share")
+            return
+        sharing = self.sharing_payload(draft, session, role)
+        return_path = self.share_return_path(query.get("return"), f"/dashboard/drafts/{draft['draftId']}")
+        if as_json:
+            self.send_json(200, self.share_json(session, sharing, return_path))
+            return
+        self.send_html(200, render_share_page(self.base_url, session, draft, sharing, role=role,
+                                              return_path=return_path,
+                                              theme=self.web_theme(), script_nonce=nonce),
+                       web=True, script_nonce=nonce)
+
+    def share_return_path(self, value: object, default: str) -> str:
+        """Return a safe back path for the share page, or the default.
+
+        Only a dashboard page or a draft page is a back target. A path with the base path prefix also works.
+        """
+        base = urlparse(self.base_url).path.rstrip("/")
+        candidates = [value]
+        if base and isinstance(value, str) and value.startswith(base + "/"):
+            candidates.append(value[len(base):])
+        for candidate in candidates:
+            path = safe_next_path(candidate, "")
+            bare = path.split("?", 1)[0]
+            if bare == "/dashboard" or bare.startswith(("/dashboard/", "/d/")):
+                return path
+        return default
+
+    def share_json(self, session: dict, sharing: dict, next_path: str) -> dict:
+        """Add the rendered share panel to the sharing JSON, so the page script draws the same markup."""
+        return {**sharing, "panelHtml": render_sharing(self.base_url, session, sharing, next_path=next_path)}
 
     def web_theme(self) -> str:
         """Return the dashboard theme from the theme cookie, or `system`."""
@@ -8637,7 +8704,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.audit_event("key.revoke", session, "api_key", key_match[1])
                 self.redirect("/cli/auth")
             elif draft_match and draft_match[2]:
-                _draft, role = self.dashboard_role(session, draft_match[1])
+                # `share` is a page, not an action. A POST to it is a miss, like an unknown path.
+                _draft, role = (None, None) if draft_match[2] == "share" else \
+                    self.dashboard_role(session, draft_match[1])
                 if role is None:
                     if self.wants_json():
                         self.send_json(404, {"ok": False, "error": "Draft not found."})
@@ -8647,8 +8716,14 @@ class Handler(BaseHTTPRequestHandler):
                 sharing_action = {"sharing": "update", "sharing/grants": "grant",
                                   "sharing/revoke": "revoke"}.get(draft_match[2])
                 if sharing_action and ROLE_RANK[role] >= ROLE_RANK["editor"]:
-                    self.change_sharing(session, draft_match[1], sharing_action, payload)
-                    self.redirect(f"/dashboard/drafts/{draft_match[1]}")
+                    result = self.change_sharing(session, draft_match[1], sharing_action, payload)
+                    # The share page sends `next`, so a form post returns to it with its `?return=`.
+                    default = f"/dashboard/drafts/{draft_match[1]}"
+                    next_path = safe_next_path(str(payload.get("next") or "").split("#")[0], default)
+                    if self.wants_json():
+                        self.send_json(200, self.share_json(session, result, next_path))
+                    else:
+                        self.redirect(next_path)
                 elif role != "owner" or sharing_action:
                     self.send_json(403, {"ok": False, "error": "Forbidden"})
                 elif draft_match[2] in {"favorite", "unfavorite", "archive", "unarchive", "tags"}:
@@ -8699,6 +8774,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_html(200, render_keys(self.base_url, session, self.store.list_keys(account_id),
                                             theme=self.web_theme(), script_nonce=nonce),
                            web=True, script_nonce=nonce)
+        elif draft_match and draft_match[2] == "share":
+            self.share_page(session, draft_match[1], nonce)
         elif draft_match and draft_match[2] is None:
             draft, role = self.dashboard_role(session, draft_match[1])
             if draft is None or role is None:

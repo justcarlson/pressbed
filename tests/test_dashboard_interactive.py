@@ -505,3 +505,238 @@ def test_the_filters_menu_closes_on_escape_and_outside_clicks(new_context, page,
     phone.mouse.click(200, 560)
     expect(menu).not_to_have_attribute("open", "")
     assert not dash.errors
+
+
+def open_sheet(page, dash, slug):
+    row(page, dash, slug).locator("a.share-link").click()
+    sheet = page.locator('dialog.share-sheet[data-slot="sheet"]')
+    expect(sheet).to_have_attribute("open", "")
+    expect(sheet.locator("[data-share-panel]")).to_be_visible()
+    return sheet
+
+
+def test_share_sheet_changes_access_with_undo_and_copies_the_share_url(page, dash):
+    # WebKit has no clipboard permissions, so only Chromium reads the clipboard back.
+    chromium = page.context.browser.browser_type.name == "chromium"
+    if chromium:
+        page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    open_dashboard(page, dash)
+    sheet = open_sheet(page, dash, "bravo-plan")
+    assert page.evaluate("document.activeElement.id") == "sharing-title"
+    expect(sheet.locator(".sheet-title")).to_have_text("Bravo plan")
+    expect(sheet.locator(".sp-save")).to_be_hidden()
+    # Safari does not focus a clicked radio, so the keyboard selects it.
+    sheet.get_by_label("Only people you add").focus()
+    page.keyboard.press("Space")
+    expect(sheet.locator(".toast")).to_contain_text("Only you can open this")
+    expect(row(page, dash, "bravo-plan").locator(".badge.scope")).to_have_text("private")
+    assert api_draft(dash, "bravo-plan")["visibility"] == "private"
+    # Focus stays on the checked radio after the panel is drawn again.
+    assert page.evaluate("document.activeElement.value") == "private"
+    sheet.locator(".sp-copy").click()
+    expect(sheet.locator(".toast").last).to_have_text("Link copied · only you can open it")
+    if chromium:
+        copied = page.evaluate("navigator.clipboard.readText()")
+        assert copied == f"{dash.base}/d/bravo-plan/share" and "/dashboard" not in copied
+    sheet.locator(".toast button", has_text="Undo").first.click()
+    expect(sheet.locator(".toast").last).to_have_text("Undone")
+    assert api_draft(dash, "bravo-plan")["visibility"] != "private"
+    page.keyboard.press("Escape")
+    expect(sheet).not_to_have_attribute("open", "")
+    assert page.evaluate("document.activeElement.classList.contains('share-link')")
+    assert same_page(page)
+    assert not dash.errors
+
+
+def test_share_sheet_adds_changes_and_removes_a_person(page, dash):
+    open_dashboard(page, dash)
+    sheet = open_sheet(page, dash, "alpha-plan")
+    sheet.locator(".sp-add input[name=value]").fill("pal@example.test")
+    sheet.locator(".sp-add input[name=value]").press("Enter")
+    grant = sheet.locator('.sp-grant[data-value="pal@example.test"]')
+    expect(grant).to_be_visible()
+    expect(sheet.locator(".toast").last).to_contain_text("Added pal@example.test")
+    assert page.evaluate("document.activeElement.name") == "value"
+    grant.get_by_role("button", name="Editor").click()
+    expect(sheet.locator('.sp-grant[data-value="pal@example.test"]')).to_have_attribute("data-role", "editor")
+    expect(sheet.locator(".toast").last).to_contain_text("can now edit")
+    sheet.get_by_role("button", name="Remove pal@example.test").click()
+    expect(sheet.locator(".sp-grant")).to_have_count(0)
+    sheet.locator(".toast button", has_text="Undo").last.click()
+    expect(sheet.locator('.sp-grant[data-value="pal@example.test"]')).to_have_attribute("data-role", "editor")
+    status, body = dash.api(f"/api/drafts/{dash.ids['alpha-plan']}/sharing", token=TOKEN)
+    assert [(g["value"], g["role"]) for g in body["grants"]] == [("pal@example.test", "editor")]
+    assert not dash.errors
+
+
+# Hold the first fetch whose URL has `match` and whose method is `method`, until release().
+HOLD_FETCH = """([match, method]) => {
+  const real = window.fetch.bind(window);
+  window.__held = [];
+  window.__sent = [];
+  let hold = true;
+  window.fetch = (url, opts = {}) => {
+    const text = String(url);
+    if (!text.includes(match) || (opts.method || 'GET') !== method) return real(url, opts);
+    window.__sent.push(opts.body || text);
+    if (!hold) return real(url, opts);
+    hold = false;
+    return new Promise((resolve) => window.__held.push(() => resolve(real(url, opts))));
+  };
+}"""
+
+
+def hold_fetch(page, match, method):
+    page.evaluate(HOLD_FETCH, [match, method])
+    return lambda: page.evaluate("window.__held.shift()()")
+
+
+def pick_access(page, sheet, label):
+    sheet.get_by_label(label).focus()
+    page.keyboard.press("Space")
+
+
+def test_share_sheet_keeps_the_last_of_quick_access_changes(page, dash):
+    # A reply that comes back late must not undo a newer, stricter choice.
+    open_dashboard(page, dash)
+    sheet = open_sheet(page, dash, "bravo-plan")
+    first = sheet.locator(".sp-access input:checked").input_value()
+    assert first not in {"private", "authenticated"}
+    release = hold_fetch(page, "/sharing", "POST")
+    pick_access(page, sheet, "Anyone signed in")
+    page.wait_for_function("() => window.__held.length === 1")
+    pick_access(page, sheet, "Anyone with the link")
+    pick_access(page, sheet, "Only people you add")
+    release()
+    expect(sheet.locator(".toast")).to_contain_text("Only you can open this")
+    expect(sheet.locator(".sp-access input:checked")).to_have_value("private")
+    assert api_draft(dash, "bravo-plan")["visibility"] == "private"
+    # The middle choice was replaced while it waited, so only two changes went to the server.
+    sent = page.evaluate("window.__sent")
+    assert len(sent) == 2 and '"authenticated"' in sent[0] and '"private"' in sent[1], sent
+    bravo = row(page, dash, "bravo-plan")
+    expect(bravo.locator(".badge.scope")).to_have_text("private")
+    expect(bravo.locator(".vis .dot")).to_have_class("dot vis-private")
+    # Undo goes back to the state before the first change.
+    sheet.locator(".toast button", has_text="Undo").last.click()
+    expect(sheet.locator(".toast").last).to_have_text("Undone")
+    assert api_draft(dash, "bravo-plan")["visibility"] == first
+    expect(bravo.locator(".vis .dot")).to_have_class(f"dot vis-{first}")
+    assert not dash.errors
+
+
+def test_share_sheet_reports_a_role_change_from_the_add_box_with_undo(page, dash):
+    open_dashboard(page, dash)
+    sheet = open_sheet(page, dash, "alpha-plan")
+    add = sheet.locator(".sp-add input[name=value]")
+    add.fill("pal@example.test")
+    add.press("Enter")
+    grant = sheet.locator('.sp-grant[data-value="pal@example.test"]')
+    expect(grant).to_be_visible()
+    grant.get_by_role("button", name="Editor").click()
+    expect(grant).to_have_attribute("data-role", "editor")
+    # The add box has no type, and it adds the same person again as a viewer.
+    add = sheet.locator(".sp-add input[name=value]")
+    add.fill("pal@example.test")
+    add.press("Enter")
+    expect(sheet.locator(".toast").last).to_contain_text("pal@example.test can now view")
+    expect(sheet.locator('.sp-grant[data-value="pal@example.test"]')).to_have_attribute("data-role", "viewer")
+    sheet.locator(".toast button", has_text="Undo").last.click()
+    expect(sheet.locator(".toast").last).to_have_text("Undone")
+    expect(sheet.locator('.sp-grant[data-value="pal@example.test"]')).to_have_attribute("data-role", "editor")
+    _status, body = dash.api(f"/api/drafts/{dash.ids['alpha-plan']}/sharing", token=TOKEN)
+    assert [(g["value"], g["role"]) for g in body["grants"]] == [("pal@example.test", "editor")]
+    assert not dash.errors
+
+
+def test_share_sheet_shows_only_the_newest_open_request(page, dash):
+    open_dashboard(page, dash)
+    release = hold_fetch(page, f"/drafts/{dash.ids['alpha-plan']}/share", "GET")
+    row(page, dash, "alpha-plan").locator("a.share-link").click()
+    page.wait_for_function("() => window.__held.length === 1")
+    sheet = open_sheet(page, dash, "bravo-plan")
+    release()
+    page.wait_for_function("() => window.__held.length === 0")
+    page.wait_for_timeout(200)
+    expect(sheet.locator("[data-share-panel]")).to_have_attribute("data-draft-id", dash.ids["bravo-plan"])
+    expect(sheet.locator(".sheet-title")).to_have_text("Bravo plan")
+    assert same_page(page)
+    assert not dash.errors
+
+
+def test_native_share_uses_the_draft_title(page, dash):
+    open_dashboard(page, dash)
+    page.evaluate("navigator.share = (data) => { window.__shared = data; return Promise.resolve(); }")
+    sheet = open_sheet(page, dash, "delta-plan")
+    sheet.locator(".sp-native").click()
+    page.wait_for_function("() => window.__shared")
+    shared = page.evaluate("window.__shared")
+    assert shared == {"title": "Delta plan", "url": f"{dash.base}/d/delta-plan/share"}, shared
+    assert not dash.errors
+
+
+def test_s_key_and_palette_open_the_share_sheet(page, dash):
+    open_dashboard(page, dash)
+    page.keyboard.press("j")
+    page.keyboard.press("s")
+    sheet = page.locator("dialog.share-sheet")
+    expect(sheet).to_have_attribute("open", "")
+    first = page.locator("section.group .draft-row").first
+    expect(sheet.locator("[data-share-panel]")).to_have_attribute("data-draft-id", first.get_attribute("data-draft-id"))
+    page.keyboard.press("Escape")
+    page.keyboard.press("Control+k")
+    page.keyboard.type("share focused")
+    expect(page.locator("dialog.palette li[role=option]").first).to_contain_text("Share focused draft…")
+    page.keyboard.press("Enter")
+    expect(sheet).to_have_attribute("open", "")
+    page.keyboard.press("Escape")
+    page.keyboard.press("Control+k")
+    page.keyboard.type("share delta")
+    page.keyboard.press("Enter")
+    expect(sheet.locator("[data-share-panel]")).to_have_attribute("data-draft-id", dash.ids["delta-plan"])
+    assert not dash.errors
+
+
+@pytest.mark.parametrize("width,height,shape", [(390, 844, "bottom"), (382, 580, "bottom"), (594, 368, "columns"),
+                                                (768, 1024, "drawer"), (1280, 900, "drawer")])
+def test_share_sheet_fits_each_viewport(new_context, page, dash, width, height, shape):
+    phone = device_page(new_context, page, dash, width, height, touch=width < 701)
+    open_dashboard(phone, dash)
+    link = row(phone, dash, "alpha-plan").locator("a.share-link")
+    expect(link).to_be_visible()
+    assert phone.evaluate("document.documentElement.scrollWidth") <= width
+    sheet = open_sheet(phone, dash, "alpha-plan")
+    box = sheet.bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= width + 0.5, box
+    if shape == "bottom":
+        assert box["width"] == width and abs(box["y"] + box["height"] - height) <= 1, box
+    elif shape == "drawer":
+        assert abs(box["x"] + box["width"] - width) <= 1 and box["height"] == height, box
+        assert box["width"] <= 441
+    else:
+        people = sheet.locator(".sp-people").bounding_box()
+        access = sheet.locator(".sp-access").bounding_box()
+        assert people["x"] > access["x"] + access["width"] - 1, (people, access)
+        assert box["height"] <= height
+    assert sheet.evaluate("(d) => d.scrollWidth <= d.clientWidth")
+    expect(sheet.locator(".sp-copy")).to_be_visible()
+    assert phone.evaluate("document.documentElement.scrollWidth") <= width
+    assert not dash.errors
+
+
+def test_share_link_opens_the_share_page_without_javascript(new_context, page, dash):
+    phone = device_page(new_context, page, dash, 390, 844, java_script_enabled=False)
+    phone.goto(f"{dash.base}/dashboard")
+    with phone.expect_navigation():
+        row(phone, dash, "charlie-plan").locator("a.share-link").click()
+    assert phone.url.endswith(f"/dashboard/drafts/{dash.ids['charlie-plan']}/share?return=/dashboard")
+    expect(phone.locator(".crumb a")).to_have_text("← Drafts")
+    expect(phone.locator(".sp-save")).to_be_visible()
+    expect(phone.locator(".sp-copy")).to_be_hidden()
+    assert phone.locator(".sp-url").evaluate("(e) => getComputedStyle(e).userSelect") == "all"
+    phone.get_by_label("Anyone with the link").check()
+    with phone.expect_navigation():
+        phone.locator(".sp-save").click()
+    assert phone.url.endswith("/share?return=/dashboard")
+    expect(phone.locator(".badge.scope")).to_have_text("link")
+    assert phone.evaluate("document.documentElement.scrollWidth") <= 390

@@ -339,8 +339,8 @@ document.addEventListener('submit', (event) => {
   else if (form.matches('.suggest-form')) { event.preventDefault(); acceptSuggestion(form); }
 });
 
-// Copy.
-async function copyUrl(url) {
+// Copy. The note names who can open the link, such as `only you can open it`.
+async function copyUrl(url, note = '') {
   if (!url) return;
   try { await navigator.clipboard.writeText(url); } catch {
     const area = el('textarea', { readonly: '', style: 'position:fixed;opacity:0' });
@@ -351,12 +351,249 @@ async function copyUrl(url) {
     area.remove();
     if (!ok) { toast('Copy failed. Select the URL and copy it by hand.', { error: true }); return; }
   }
-  toast('Link copied');
+  toast(note ? `Link copied · ${note}` : 'Link copied');
 }
 document.addEventListener('click', (event) => {
   const button = event.target.closest('.copy-url');
   if (button) copyUrl(button.closest('.draft-row').dataset.shareUrl);
 });
+
+// Share: the panel on a page, the summary on a draft page, and the sheet on the dashboard.
+// The server draws the panel. A JSON reply carries the same markup as `panelHtml`.
+const shareSel = (attr, id) => `[${attr}][data-draft-id="${CSS.escape(id)}"]`;
+const sharingUrl = (id, tail = '') => `${base}/dashboard/drafts/${encodeURIComponent(id)}/sharing${tail}`;
+const grantsOf = (panel) => $$('.sp-grant', panel).map((li) => ({
+  type: li.dataset.type, value: li.dataset.value, role: li.dataset.role, name: $('.sp-name', li)?.textContent || li.dataset.value,
+}));
+function revealShare(node) {
+  $$('.sp-copy', node).forEach((button) => { button.hidden = false; });
+  if (navigator.share) $$('.sp-native', node).forEach((button) => { button.hidden = false; });
+}
+revealShare(document);
+
+// The sheet: a bottom sheet on a phone, a right drawer on a wide screen.
+const sheet = el('dialog', { class: 'share-sheet', 'data-slot': 'sheet', 'aria-labelledby': 'sharing-title' });
+sheet.addEventListener('click', (event) => { if (event.target === sheet) sheet.close(); });
+let sheetFrom = null;
+sheet.addEventListener('close', () => {
+  // Toasts go into the sheet while it is open, because a modal dialog covers the page.
+  document.body.append(toasts);
+  $('[data-share-panel]', sheet)?.remove();
+  if (sheetFrom?.isConnected) sheetFrom.focus();
+  sheetFrom = null;
+});
+document.body.append(sheet);
+function decorate(panel) {
+  if (!sheet.contains(panel)) return;
+  const head = $('.sp-head', panel);
+  const close = el('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Close' }, '×');
+  close.addEventListener('click', () => sheet.close());
+  head?.append(close, el('span', { class: 'sheet-title' }, sheet.dataset.title || ''));
+}
+function fromHtml(html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  return tpl.content.firstElementChild;
+}
+// Only the newest open request draws the sheet. An older reply that comes back late does nothing.
+let sheetSeq = 0;
+async function openSheet(link) {
+  const href = link && safeUrl(link.href, { sameOrigin: true });
+  if (!href) return;
+  const url = new URL(href);
+  url.searchParams.set('format', 'json');
+  const mine = ++sheetSeq;
+  let data;
+  try {
+    const res = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    data = await res.json();
+    if (!res.ok || !data.ok || !data.panelHtml) throw new Error('No panel.');
+  } catch { if (mine === sheetSeq) location.assign(href); return; }
+  if (mine !== sheetSeq) return;
+  palette.close();
+  help.close();
+  sheetFrom = link;
+  sheet.dataset.title = link.closest('.draft-row, .pin')?.dataset.title || '';
+  $('[data-share-panel]', sheet)?.remove();
+  const panel = fromHtml(data.panelHtml);
+  if (!queues.get(panel.dataset.draftId)?.running) remember(panel.dataset.draftId, data);
+  sheet.prepend(panel);
+  decorate(panel);
+  revealShare(panel);
+  sheet.append(toasts);
+  if (!sheet.open) sheet.showModal();
+  $('#sharing-title', sheet)?.focus();
+}
+
+// Draw each copy of the panel again from a reply. Focus stays on the same control.
+function focusKey(panel) {
+  const node = document.activeElement;
+  if (!node || !panel.contains(node)) return null;
+  const form = node.closest('form');
+  const li = node.closest('.sp-grant');
+  if (form?.matches('.sp-ws')) return () => '.sp-ws button[aria-pressed=true]';
+  if (form?.matches('.sp-access')) return () => '.sp-access input:checked';
+  if (li) {
+    return (fresh) => {
+      const same = $$('.sp-grant', fresh).find((item) => item.dataset.type === li.dataset.type && item.dataset.value === li.dataset.value);
+      return same && form?.matches('.sp-role') ? $('.sp-role button[aria-pressed=true]', same) : '.sp-add input[name=value]';
+    };
+  }
+  return form ? () => '.sp-add input[name=value]' : null;
+}
+function applyShare(id, data, active) {
+  for (const panel of $$(shareSel('data-share-panel', id))) {
+    const key = panel === active ? focusKey(panel) : null;
+    const fresh = fromHtml(data.panelHtml);
+    panel.replaceWith(fresh);
+    decorate(fresh);
+    revealShare(fresh);
+    const target = key?.(fresh);
+    (typeof target === 'string' ? $(target, fresh) : target)?.focus();
+  }
+  for (const box of $$(shareSel('data-share-summary', id))) {
+    box.dataset.copyNote = data.copyNote || '';
+    const text = $('.sp-audience', box);
+    if (text) text.textContent = data.audienceSummary ? `${data.audienceSummary}.` : '';
+  }
+  for (const row of $$(`.draft-row[data-draft-id="${CSS.escape(id)}"]`)) {
+    const ws = $('.badge.ws', row);
+    const scope = $('.badge.scope', row);
+    if (ws) ws.textContent = data.workspace;
+    if (scope) scope.textContent = data.visibility;
+    const dot = $('.vis .dot', row);
+    if (dot) dot.className = `dot vis-${data.visibility}`;
+  }
+}
+// Each draft has one queue of share changes, so the replies come back in order.
+// A new access or workspace change replaces a waiting change of the same kind.
+// The last change that the user picks is always the one that the server keeps.
+const grantKey = (grant) => `${grant.type}:${String(grant.value || '').toLowerCase()}`;
+const sameKey = (a) => (b) => grantKey(a) === grantKey(b);
+const known = new Map();
+const queues = new Map();
+function remember(id, data) {
+  known.set(id, {
+    visibility: data.visibility,
+    workspace: data.workspace,
+    grants: (data.grants || []).map((g) => ({ type: g.type, value: g.value, role: g.role, name: g.displayName || g.value })),
+  });
+}
+function knownOf(id, panel) {
+  if (!known.has(id) && panel) {
+    known.set(id, { visibility: panel.dataset.visibility, workspace: panel.dataset.workspace, grants: grantsOf(panel) });
+  }
+  return known.get(id) || { grants: [] };
+}
+function enqueue(id, task) {
+  let q = queues.get(id);
+  if (!q) { q = { tasks: [], running: false }; queues.set(id, q); }
+  const last = q.tasks[q.tasks.length - 1];
+  if (task.kind && last && last.kind === task.kind && !last.undoOf && !task.undoOf) Object.assign(last, task);
+  else q.tasks.push(task);
+  if (!q.running) drain(id, q);
+}
+async function drain(id, q) {
+  q.running = true;
+  while (q.tasks.length) {
+    const task = q.tasks.shift();
+    try {
+      await runShare(id, task, q);
+    } catch (err) {
+      // A newer change failed after an older one was saved. Draw the saved state.
+      if (task.saved) applyShare(id, task.saved, null);
+      fail(err);
+    }
+  }
+  q.running = false;
+}
+function undoTask(id, tail, body) {
+  return () => enqueue(id, { kind: tail ? '' : Object.keys(body)[0], tail, body, undoOf: true });
+}
+async function runShare(id, task, q) {
+  const { kind, tail, body } = task;
+  const active = task.panel?.isConnected ? task.panel : $(shareSel('data-share-panel', id), task.scope || document);
+  const now = knownOf(id, active);
+  const before = task.carry || now;
+  if (!task.undoOf && !task.carry) {
+    if (kind && body[kind] === now[kind]) return;
+    const old = tail === '/grants' && body.type ? now.grants.find(sameKey(body)) : null;
+    if (old && old.role === body.role) return;
+  }
+  const nextPath = active?.dataset.next;
+  const data = await post(sharingUrl(id, tail), { ...body, ...(nextPath ? { next: nextPath } : {}) });
+  remember(id, data);
+  const next = q.tasks[0];
+  if (kind && next?.kind === kind && !next.undoOf) {
+    // A newer change of the same kind waits. It draws the panel, and its Undo goes back to this state.
+    next.carry = before;
+    next.saved = data;
+    return;
+  }
+  applyShare(id, data, active);
+  if (task.undoOf) { toast('Undone'); return; }
+  let note = '';
+  let undo = null;
+  const after = known.get(id).grants;
+  if (kind === 'workspace' || kind === 'visibility') {
+    if (before[kind] !== data[kind]) undo = undoTask(id, '', { [kind]: before[kind] });
+  } else if (tail === '/revoke') {
+    const old = before.grants.find(sameKey(body));
+    note = `Removed ${old?.name || body.value}`;
+    if (old) undo = undoTask(id, '/grants', { type: old.type, value: old.value, role: old.role });
+  } else {
+    // A grant with no type can match a person who has access. So compare the grants from the reply.
+    const changed = after.find((g) => before.grants.some((b) => sameKey(b)(g) && b.role !== g.role));
+    const added = after.find((g) => !before.grants.some(sameKey(g)));
+    if (changed) {
+      const old = before.grants.find(sameKey(changed));
+      note = `${changed.name} can now ${changed.role === 'editor' ? 'edit' : 'view'}`;
+      undo = undoTask(id, '/grants', { type: old.type, value: old.value, role: old.role });
+    } else if (added) {
+      note = `Added ${added.name}`;
+      undo = undoTask(id, '/revoke', { type: added.type, value: added.value });
+    } else note = 'Access saved';
+  }
+  toast(note || `${data.audienceSummary}.`, { undo });
+}
+function shareSubmit(panel, form, submitter) {
+  const id = panel.dataset.draftId;
+  const body = Object.fromEntries(new FormData(form));
+  if (submitter?.name) body[submitter.name] = submitter.value;
+  delete body.csrf;
+  const kind = form.matches('.sp-ws') ? 'workspace' : form.matches('.sp-access') ? 'visibility' : '';
+  const tail = kind ? '' : form.matches('.sp-x') ? '/revoke' : '/grants';
+  enqueue(id, { kind, tail, body, panel, scope: sheet.contains(panel) ? sheet : document });
+}
+document.addEventListener('submit', (event) => {
+  const panel = event.target.closest?.('[data-share-panel]');
+  if (!panel) return;
+  event.preventDefault();
+  shareSubmit(panel, event.target, event.submitter);
+});
+document.addEventListener('change', (event) => {
+  const radio = event.target.closest?.('[data-share-panel] .sp-access input[type=radio]');
+  if (radio) radio.form.requestSubmit();
+});
+document.addEventListener('click', (event) => {
+  const box = event.target.closest?.('[data-share-panel], [data-share-summary]');
+  if (event.target.closest('.sp-copy') && box) { copyUrl(box.dataset.shareUrl, box.dataset.copyNote); return; }
+  if (event.target.closest('.sp-native') && box) {
+    if (!box.dataset.shareUrl) return;
+    const title = (sheet.contains(box) && sheet.dataset.title) || document.title;
+    navigator.share({ title, url: box.dataset.shareUrl }).catch((err) => { if (err?.name !== 'AbortError') fail(err); });
+    return;
+  }
+  const link = event.target.closest('a.share-link[data-draft-id]');
+  if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  // On a draft page the panel is below the summary, so Share goes to it.
+  const inline = link.closest('[data-share-summary]') && $(shareSel('data-share-panel', link.dataset.draftId));
+  if (!inline) { openSheet(link); return; }
+  inline.scrollIntoView({ block: 'start' });
+  $('#sharing-title', inline)?.focus({ preventScroll: true });
+});
+const shareLink = (row) => row && $('a.share-link[data-draft-id]', row);
 
 // Search: an instant local filter, then a full-text search on the server.
 let timer = 0;
@@ -591,6 +828,7 @@ function commands() {
     out.push({ label: `${row.dataset.archived === '1' ? 'Unarchive' : 'Archive'} focused draft`, hint: 'E', run: () => archiveRows([row], row.dataset.archived !== '1') });
   }
   if (row?.dataset.shareUrl) out.push({ label: 'Copy share URL', hint: 'C', run: () => copyUrl(row.dataset.shareUrl) });
+  if (shareLink(row)) out.push({ label: 'Share focused draft…', hint: 'S', run: () => openSheet(shareLink(row)) });
   const seen = new Set();
   for (const node of $$('.draft-row, .pin')) {
     const d = node.dataset;
@@ -598,6 +836,14 @@ function commands() {
     seen.add(d.draftId);
     out.push({ label: d.title || 'Untitled', hint: d.detailUrl ? '↵ open · ⇧↵ details' : 'Open',
       run: (shift) => (shift && d.detailUrl ? openDetail(d.detailUrl) : openShare(d.shareUrl)) });
+  }
+  // Share commands come after the open commands, so a title search opens the draft first.
+  const sharing = new Set();
+  for (const node of owned()) {
+    const link = shareLink(node);
+    if (!link || sharing.has(node.dataset.draftId)) continue;
+    sharing.add(node.dataset.draftId);
+    out.push({ label: `Share ${node.dataset.title || 'Untitled'}…`, hint: 'Share', run: () => openSheet(link) });
   }
   [['active', 'Active'], ['favorites', 'Favorites'], ['living', 'Living'], ['shared', 'Shared'], ['archived', 'Archived']]
     .forEach(([key, name], i) => out.push({ label: `View: ${name}`, hint: String(i + 1), run: go(viewUrl(key)) }));
@@ -654,7 +900,7 @@ palInput.addEventListener('keydown', (event) => {
 const help = dialog('shortcuts', 'Keyboard shortcuts');
 const keys = [[isMac ? '⌘ K' : 'Ctrl K', 'Command palette'], ['/', 'Search'], ['j k or ↓ ↑', 'Move between drafts'],
   ['Enter', 'Open the share URL'], ['o', 'Open details'], ['f', 'Star or unstar'], ['e', 'Archive or unarchive'],
-  ['z', 'Undo'], ['c', 'Copy the share URL'], ['x', 'Select'], ['Shift x', 'Select a range'], ['1 – 5', 'Switch view'],
+  ['z', 'Undo'], ['c', 'Copy the share URL'], ['s', 'Share'], ['x', 'Select'], ['Shift x', 'Select a range'], ['1 – 5', 'Switch view'],
   ['?', 'This list'], ['Esc', 'Close or clear']];
 const closeHelp = el('button', { class: 'secondary sm', type: 'button' }, 'Close');
 closeHelp.addEventListener('click', () => help.close());
@@ -697,6 +943,7 @@ document.addEventListener('keydown', (event) => {
     e: () => ownedRow && archiveRows([ownedRow], ownedRow.dataset.archived !== '1'),
     z: runUndo,
     c: () => copyUrl(row?.dataset.shareUrl),
+    s: () => openSheet(shareLink(ownedRow)),
     x: () => toggleBox(ownedRow, false), X: () => toggleBox(ownedRow, true),
     '?': () => help.showModal(),
     Escape: () => { if (selected().length) clearSelection(); else setCursor(null); },

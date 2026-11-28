@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import re
 import unittest
 import urllib.request
 from pathlib import Path
 from unittest.mock import patch
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 from test_share import BundledReadbackTests, share
 from test_sharing_wave1 import Wave1Case
@@ -49,8 +50,11 @@ class InjectionTests(unittest.TestCase):
     def test_body_in_comments_and_raw_text_does_not_count(self) -> None:
         doc = ("<!doctype html><head><!-- <body> --><title>a <body> b</title>"
                "<script>var s = '<body>';</script><style>/* <body> */</style>"
-               "<textarea><body></textarea></head><body id=real><p>Hi</p>")
+               "</head><body id=real><p>Hi</p>")
         self.assertIn("<body id=real>" + self.BAR + "<p>", self.inject(doc))
+        # A textarea starts the body, so the bar goes before it, and the <body> in its text never counts.
+        doc = "<!doctype html><head><title>T</title><textarea><body></textarea></head><p>Hi</p>"
+        self.assertIn("</title>" + self.BAR + "<textarea>", self.inject(doc))
 
     def test_no_body_tag_goes_after_head(self) -> None:
         doc = "<!doctype html><html><head><title>T</title></head ><main>Hi</main>"
@@ -62,9 +66,36 @@ class InjectionTests(unittest.TestCase):
         self.assertTrue(self.inject("<!doctype html><title>T</title>Hello").endswith(self.BAR + "Hello"))
         self.assertTrue(self.inject("<!doctype html><title>T</title>").endswith(self.BAR))
 
+    def test_character_references_keep_true_offsets(self) -> None:
+        # Review F2: a reference must not move the parser offsets.
+        doc = "<!doctype html><title>Caf&eacute; &amp; more</title><p>x</p>"
+        self.assertIn("</title>" + self.BAR + "<p>", self.inject(doc))
+        doc = "<!doctype html><head><title>&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;</title></head><body><p>x</p>"
+        self.assertIn("<body>" + self.BAR + "<p>", self.inject(doc))
+        # A visible reference starts the implied body. A white-space reference does not.
+        self.assertTrue(self.inject("<!doctype html><title>T</title>&nbsp;Hello").endswith(self.BAR + "&nbsp;Hello"))
+        for space in ("&#x20;", "&#9;", "&#10;", "&#32;"):
+            with self.subTest(space):
+                result = self.inject(f"<!doctype html><title>T</title>{space}<main>Hi</main>")
+                self.assertTrue(result.endswith(self.BAR + "<main>Hi</main>"), result)
+        self.assertTrue(self.inject("<!doctype html><title>T</title>&#x41;bc").endswith(self.BAR + "&#x41;bc"))
+
+    def test_nested_templates_and_foreign_bodies_do_not_count(self) -> None:
+        # Review F3: a nested template closes only at its own end tag.
+        doc = ("<!doctype html><head><template><template></template><body id=fake></template></head>"
+               "<body id=real><p>x</p>")
+        self.assertIn("<body id=real>" + self.BAR + "<p>", self.inject(doc))
+        doc = "<!doctype html><title>T</title><template><template></template><p>in</p></template>\n<main>Hi</main>"
+        self.assertIn("\n" + self.BAR + "<main>", self.inject(doc))
+        # A <body> after content started is not the document body.
+        doc = "<!doctype html><title>T</title><svg><foreignObject><body><p>x</p></body></foreignObject></svg>"
+        self.assertIn("</title>" + self.BAR + "<svg>", self.inject(doc))
+
     def test_meta_chrome_off_turns_the_bar_off(self) -> None:
         for meta in ('<meta name="tailplan-chrome" content="off">', "<META NAME=Tailplan-Chrome CONTENT=OFF>",
-                     "<meta content='off' name='tailplan-chrome'/>"):
+                     "<meta content='off' name='tailplan-chrome'/>",
+                     '<meta name="tailplan-chrome" content="&#111;ff">',
+                     '<meta name="tailplan&#45;chrome" content="&#x6F;&#x66;&#x66;">'):
             with self.subTest(meta):
                 self.assertIsNone(server.inject_chrome_bar(f"<head>{meta}</head><body>x", self.BAR))
         for meta in ('<meta name="tailplan-chrome" content="on">', "<!-- <meta name=tailplan-chrome content=off> -->",
@@ -94,6 +125,25 @@ class InjectionTests(unittest.TestCase):
             with self.subTest(css):
                 self.assertIn(css, manage)
         self.assertNotRegex(server.CHROME_BAR_CSS, r"\d(?:rem|em)\b")
+
+    def test_bar_css_has_valid_fonts_and_screen_only_root_rules(self) -> None:
+        # Review F4: `inherit` is not valid inside the `font` shorthand.
+        self.assertNotRegex(server.CHROME_BAR_CSS, r"font:(?!inherit[;}])[^;}]*\binherit\b")
+        self.assertIn("font-weight:400;font-size:13px;line-height:18px;", server.CHROME_BAR_CSS)
+        # Review F5: the host is fixed to the viewport, and every root rule is for screens only.
+        self.assertIn("position:fixed!important;top:0!important", server.CHROME_BAR_CSS)
+        self.assertNotIn("position:absolute", server.CHROME_BAR_CSS)
+        self.assertIn("animation-timeline:scroll(root block)", server.CHROME_BAR_CSS)
+        root = server.CHROME_ROOT_CSS
+        self.assertTrue(root.startswith("@media screen{"))
+        self.assertEqual(root.count("{"), root.count("}"))
+        depth = 0
+        for index, char in enumerate(root):
+            depth += {"{": 1, "}": -1}.get(char, 0)
+            if depth == 0 and char == "}":
+                self.assertEqual(len(root) - 1, index, "a root rule is outside @media screen")
+                break
+        self.assertIn("scroll-padding-top:calc(44px + env(safe-area-inset-top,0px))", root)
 
 
 class OidcChromeTests(Wave1Case):
@@ -178,6 +228,15 @@ class OidcChromeTests(Wave1Case):
                            self.csrf(self.zach)):
                 with self.subTest(secret=secret):
                     self.assertNotIn(secret, bar)
+
+    def test_encoded_view_token_never_reaches_the_return_link(self) -> None:
+        # Review F1: `%74v` decodes to `tv`.
+        for query in ("tv=SECRET_TOKEN", "%74v=SECRET_TOKEN", "%74%76=SECRET_TOKEN", "t%76=SECRET_TOKEN"):
+            with self.subTest(query):
+                _status, _headers, body = self.get(f"/d/{self.draft_id}/share?{query}&x=1", self.zach)
+                bar = bar_of(body)
+                self.assertIn(quote(f"/d/{self.draft_id}/share?x=1", safe=""), bar)
+                self.assertNotIn("SECRET_TOKEN", bar)
 
     def test_link_draft_bar_for_a_signed_in_owner_only(self) -> None:
         draft = self.upload("<title>Open</title><p>Body</p>", token=self.zach_key, visibility="link")
@@ -269,6 +328,26 @@ class OidcChromeTests(Wave1Case):
         _status, _headers, body = self.get(f"/d/{draft_id}/share", self.zach)
         self.assertRegex(without_bar(body), r'href="about\.html\?tv=[^"]+"')
 
+    def test_multi_page_raw_and_content_stay_byte_exact(self) -> None:
+        # Review F7: raw and content aliases get no view token links in a multi-page draft.
+        files = [{"path": "index.html", "html": '<title>Site</title><body><a href="about.html">About</a>'},
+                 {"path": "about.html", "html": '<title>About</title><body><a href="index.html">Home</a>'}]
+        draft = self.upload(token=self.zach_key, files=files, filename="site", workspace="collab",
+                            visibility="workspace")
+        draft_id = draft["draftId"]
+        stored = self.store.get_page(draft_id, None, "")[2]
+        for prefix in (f"/d/{draft_id}", f"/d/{draft_id}/v/1"):
+            for alias in ("raw", "content"):
+                path = f"{prefix}/{alias}"
+                with self.subTest(path):
+                    status, headers, body = self.get(path, self.zach)
+                    self.assertEqual(200, status, body)
+                    self.assert_no_bar(headers, body)
+                    self.assertNotIn("tv=", body)
+                    self.assertEqual(stored, body)
+                    self.assertEqual(hashlib.sha256(body.encode()).hexdigest(),
+                                     headers["X-Tailplan-Content-SHA256"])
+
 
 class PassiveChromeTests(ViewerCase):
     def get(self, path: str, login: str | None, **options) -> tuple[int, dict, str]:
@@ -298,6 +377,33 @@ class PassiveChromeTests(ViewerCase):
         self.assertEqual("bar", headers["X-Tailplan-Chrome"])
         self.assertIn("Copy link", bar_of(body))
         self.assertNotIn(">Share</a>", bar_of(body))
+
+    def test_passive_share_link_signs_in_and_returns_to_the_draft(self) -> None:
+        # Review F8: Share -> sign-in `next` -> Quick-Share -> "Back to draft" for an owner and an editor.
+        owner_draft = self.draft("Owner Plan")
+        team_draft = self.draft("Team Plan", workspace="collab", visibility="workspace")
+        for login, draft_id in ((OWNER, owner_draft), (ROSTER, team_draft)):
+            with self.subTest(login=login):
+                back = f"/d/{draft_id}/share"
+                _status, _headers, body = self.get(back, login)
+                href = html.unescape(re.search(r'href="([^"]+)" target="_top">Share</a>', bar_of(body))[1])
+                share_path = urlparse(href).path + "?" + urlparse(href).query
+                self.assertEqual(f"/dashboard/drafts/{draft_id}/share?return={quote(back, safe='')}", share_path)
+                status, headers, body = self.get(share_path, login)
+                self.assertEqual(200, status)
+                login_cookie = next(value.split(";", 1)[0] for value in headers.get_all("Set-Cookie")
+                                    if value.startswith("tailplan_login="))
+                csrf = re.search(r'name="csrf" value="([^"]+)"', body)[1]
+                self.assertIn(f'name="next" value="{html.escape(share_path, quote=True)}"', body)
+                status, headers, _body = self.get("/auth/sign-in", login, method="POST", cookies=[login_cookie],
+                                                  form={"csrf": csrf, "method": "tailscale", "next": share_path})
+                self.assertIn(status, {302, 303})
+                self.assertTrue(headers["Location"].endswith(share_path), headers["Location"])
+                session = next(value.split(";", 1)[0] for value in headers.get_all("Set-Cookie")
+                               if value.startswith("tailplan_session="))
+                status, _headers, body = self.get(share_path, login, cookies=[session])
+                self.assertEqual(200, status)
+                self.assertIn(f'href="{self.proxy.base_url.rstrip("/")}{back}">← Back to draft</a>', body)
 
     def test_unmatched_guest_gets_no_bar_on_a_link_draft(self) -> None:
         draft_id = self.draft("Open Plan", visibility="link")

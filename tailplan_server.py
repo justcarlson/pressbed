@@ -38,7 +38,7 @@ from http import HTTPStatus
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
+from urllib.parse import parse_qs, quote, unquote, unquote_plus, urlencode, urlparse
 
 import tailplan_ui
 from tailplan_ui import lint as ui_lint
@@ -6273,18 +6273,19 @@ def add_view_tokens(doc: str, token: str) -> str:
 
 _HEAD_TAGS = frozenset({"html", "head", "title", "meta", "link", "style", "script", "base",
                         "noscript", "template"})
-_TEXT_TAGS = frozenset({"title", "textarea", "script", "style", "noscript", "template"})
+_TEXT_TAGS = frozenset({"title", "textarea", "script", "style", "noscript"})
 
 
 class _BodyFinder(HTMLParser):
     """Find where the top bar goes, and the `tailplan-chrome` opt-out, without rewriting bytes.
 
-    The parser skips comments and the text of script, style, title, and textarea, so a
-    `<body>` in that text never counts.
+    The parser skips comments, template content, and the text of script, style, title, and
+    textarea, so a `<body>` there never counts. Character references stay unconverted, so the
+    parser offsets stay true to the source.
     """
 
     def __init__(self, doc: str) -> None:
-        super().__init__(convert_charrefs=True)
+        super().__init__(convert_charrefs=False)
         self.doc = doc
         self.offsets = [0] + [match.end() for match in re.finditer("\n", doc)]
         self.body: int | None = None
@@ -6292,30 +6293,44 @@ class _BodyFinder(HTMLParser):
         self.implied: int | None = None
         self.chrome_off = False
         self.text_tag: str | None = None
+        self.template_depth = 0
 
     def source_offset(self) -> int:
         line, column = self.getpos()
         return self.offsets[line - 1] + column
 
+    def skipping(self) -> bool:
+        return bool(self.text_tag or self.template_depth)
+
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag = tag.lower()
         if self.text_tag:
             return
-        tag = tag.lower()
+        if tag == "template":
+            self.template_depth += 1
+            return
+        if self.template_depth:
+            return
         values = {name.lower(): (value or "") for name, value in attrs}
         if (tag == "meta" and values.get("name", "").strip().lower() == "tailplan-chrome"
                 and values.get("content", "").strip().lower() == "off"):
             self.chrome_off = True
         start = self.source_offset()
-        if tag == "body" and self.body is None:
-            self.body = start + len(self.get_starttag_text() or "")
+        if tag == "body":
+            # A <body> after content started (for example in svg foreignObject) is not the body.
+            if self.body is None and self.implied is None:
+                self.body = start + len(self.get_starttag_text() or "")
         elif tag not in _HEAD_TAGS and self.implied is None:
             self.implied = start
         if tag in _TEXT_TAGS:
             self.text_tag = tag
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag = tag.lower()
+        if tag == "template":
+            return
         self.handle_starttag(tag, attrs)
-        if self.text_tag == tag.lower():
+        if self.text_tag == tag:
             self.text_tag = None
 
     def handle_endtag(self, tag: str) -> None:
@@ -6324,13 +6339,31 @@ class _BodyFinder(HTMLParser):
             if tag == self.text_tag:
                 self.text_tag = None
             return
+        if tag == "template":
+            self.template_depth = max(0, self.template_depth - 1)
+            return
+        if self.template_depth:
+            return
         if tag == "head" and self.head_end is None:
             close = self.doc.find(">", self.source_offset())
             self.head_end = close + 1 if close >= 0 else len(self.doc)
 
     def handle_data(self, data: str) -> None:
-        if not self.text_tag and data.strip() and self.implied is None:
+        if not self.skipping() and data.strip() and self.implied is None:
             self.implied = self.source_offset() + (len(data) - len(data.lstrip()))
+
+    def handle_reference(self, reference: str) -> None:
+        """Count a character reference as content unless it is only white space."""
+        if self.skipping() or self.implied is not None:
+            return
+        if html.unescape(reference).strip(" \t\n\r\f"):
+            self.implied = self.source_offset()
+
+    def handle_entityref(self, name: str) -> None:
+        self.handle_reference(f"&{name};")
+
+    def handle_charref(self, name: str) -> None:
+        self.handle_reference(f"&#{name};")
 
 
 def find_body_insert(doc: str) -> tuple[int, bool]:
@@ -6340,12 +6373,10 @@ def find_body_insert(doc: str) -> tuple[int, bool]:
     finder.close()
     if finder.body is not None:
         offset = finder.body
-    elif finder.head_end is not None:
-        offset = finder.head_end
-    elif finder.implied is not None:
-        offset = finder.implied
     else:
-        offset = len(doc)
+        # Body content can start before a stray </head>. The earlier of the two is the body start.
+        found = [value for value in (finder.head_end, finder.implied) if value is not None]
+        offset = min(found) if found else len(doc)
     return offset, finder.chrome_off
 
 
@@ -6355,10 +6386,10 @@ CHROME_MARK_SVG = (
     '<path d="M9 10.5h14M16 10.5v12" fill="none" stroke="var(--bg)" stroke-width="3" stroke-linecap="round"/>'
     "</svg>")
 
-# The bar style uses px units only, so the draft root font size cannot change it. The host is out of
-# flow at the top of the page, so a flex or grid body, or a body margin, cannot move or shrink it.
+# The bar style uses px units only, so the draft root font size cannot change it. The host is fixed to
+# the viewport, so a flex or grid body, a body margin, or a positioned body cannot move or shrink it.
 CHROME_BAR_CSS = (
-    ":host{all:initial!important;display:block!important;position:absolute!important;top:0!important;"
+    ":host{all:initial!important;display:block!important;position:fixed!important;top:0!important;"
     "left:0!important;right:0!important;width:auto!important;max-width:none!important;margin:0!important;"
     "padding:0!important;box-sizing:border-box!important;z-index:2147483000!important;"
     "color-scheme:light dark!important;container:tp-bar/inline-size!important;float:none!important;"
@@ -6396,25 +6427,30 @@ CHROME_BAR_CSS = (
     ".primary:hover{background:var(--btn-hover);border-color:var(--btn-hover)}"
     "[popover]{position:fixed;inset:auto;top:calc(52px + env(safe-area-inset-top,0px));right:12px;left:auto;"
     "margin:0;width:min(420px,calc(100vw - 24px));padding:12px;border:1px solid var(--rule);border-radius:8px;"
-    "background:var(--bg);color:var(--fg);font:400 13px/18px inherit;"
+    "background:var(--bg);color:var(--fg);font-weight:400;font-size:13px;line-height:18px;"
     "box-shadow:0 8px 30px rgba(0,0,0,.12)}"
     "[popover] p{margin:0 0 8px;color:var(--muted)}"
     ".url{display:block;padding:8px;border:1px solid var(--rule);border-radius:6px;overflow-wrap:anywhere;"
     "user-select:all;-webkit-user-select:all;font:400 13px/18px ui-monospace,SFMono-Regular,Menlo,monospace}"
     "@container tp-bar (max-width:559.98px){.title{display:none}}"
     "@container tp-bar (max-width:359.98px){.brand span{display:none}.btn{padding:0 10px}}"
-    # Progressive enhancement: where scroll-state queries work, the bar stays fixed at the top. It
-    # hides when the reader scrolls down and comes back when the reader scrolls up.
-    "@supports (container-type:scroll-state){:host{position:fixed!important}"
+    # Progressive enhancement. Where scroll-driven animations work, the bar moves up out of view in
+    # the first 45px of page scroll. Where scroll-state queries work, the bar hides when the reader
+    # scrolls down and comes back when the reader scrolls up. Other browsers keep the bar in view.
+    "@keyframes tp-bar-away{from{transform:none}to{transform:translateY(calc(-100% - 1px))}}"
+    "@supports (animation-timeline:scroll()){.bar{animation:tp-bar-away linear both;"
+    "animation-timeline:scroll(root block);animation-range:0px 45px}}"
+    "@supports (container-type:scroll-state){.bar{animation:none}"
     "@container tailplan-scroll scroll-state(scrolled:bottom){.bar{transform:translateY(calc(-100% - 1px))}}}"
     "@media (prefers-reduced-motion:reduce){.bar{transition:none}}"
 )
 
-# A light-DOM style. It keeps the top of the page free for the bar, and names the root scroller as
-# a scroll-state container. Print removes both.
+# A light-DOM style, for screens only. It keeps the top of the page free for the bar, keeps anchor
+# targets below the bar, and names the root scroller as a scroll-state container.
 CHROME_ROOT_CSS = (
-    "@media screen{:where(html){padding-top:calc(44px + env(safe-area-inset-top,0px))!important}}"
-    "@supports (container-type:scroll-state){:where(html){container:tailplan-scroll/scroll-state}}")
+    "@media screen{:where(html){padding-top:calc(44px + env(safe-area-inset-top,0px))!important;"
+    "scroll-padding-top:calc(44px + env(safe-area-inset-top,0px))}"
+    "@supports (container-type:scroll-state){:where(html){container:tailplan-scroll/scroll-state}}}")
 
 
 def chrome_bar_html(base: str, *, manage: bool, draft_id: str, title: str, version: int,
@@ -7062,7 +7098,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_not_found()
             return
         _gated, identity, source = gate
-        cookies, view_token = self.view_credentials(identity, source, draft["draftId"], multi_page)
+        cookies, view_token = self.view_credentials(identity, source, draft["draftId"],
+                                                    multi_page and not route["raw_alias"])
         if identity is not None and not head_only:
             self.audit_view(identity, source, draft["draftId"], version_num,
                             route["page_path"] or "index.html")
@@ -7460,7 +7497,7 @@ class Handler(BaseHTTPRequestHandler):
     def relative_target(self) -> str:
         """Return this request path and query, without a view token, for a sign-in return."""
         query = "&".join(part for part in urlparse(self.path).query.split("&")
-                         if part and not part.startswith("tv="))
+                         if part and unquote_plus(part.split("=", 1)[0]) != "tv")
         return self.route_path() + (f"?{query}" if query else "")
 
     def wants_html(self) -> bool:

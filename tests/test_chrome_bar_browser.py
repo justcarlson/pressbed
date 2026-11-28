@@ -34,6 +34,9 @@ DRAFTS = {
                 "font-size:40px!important;display:block!important;padding:30px!important}"
                 "a{background:lime!important}nav,tailplan-bar{display:none!important}</style></head>"
                 f"<body><h1>Red</h1>{LONG}</body></html>"),
+    "positioned": ("<!doctype html><html><head><title>Boxed</title><style>body{position:relative;"
+                   "max-width:600px;margin:20px auto}</style></head>"
+                   f"<body><h1 id=top>Boxed</h1>{LONG}<h2 id=mid>Middle</h2>{LONG}</body></html>"),
 }
 
 
@@ -73,6 +76,24 @@ def open_page(browser, case, draft: str, *, size=(390, 844), scheme="light", pat
 
 def bar_box(page) -> dict:
     return page.locator("tailplan-bar").bounding_box()
+
+
+def client_width(page) -> int:
+    """Return the layout width without a classic scroll bar, which can take some px of the viewport."""
+    return page.evaluate("document.documentElement.clientWidth")
+
+
+def wheel(page, dy: int) -> None:
+    """Scroll with the wheel over the middle of the page, so the root scroller gets the event."""
+    size = page.viewport_size
+    page.mouse.move(size["width"] // 2, size["height"] // 2)
+    page.mouse.wheel(0, dy)
+    page.wait_for_timeout(600)
+
+
+def bar_hit(page) -> bool:
+    """Tell whether the visible bar is at the top of the viewport. A hidden bar lets the hit through."""
+    return page.evaluate("document.elementFromPoint(200, 20).localName") == "tailplan-bar"
 
 
 def overflow(page) -> int:
@@ -139,7 +160,7 @@ def test_bar_uses_a_closed_shadow_root(browser, bar):
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_no_horizontal_scroll_at_any_width(browser, bar, scheme):
-    for draft in ("plain", "flex", "grid", "hostile"):
+    for draft in ("plain", "flex", "grid", "hostile", "positioned"):
         for size in VIEWPORTS:
             context, page = open_page(browser, bar, draft, size=size, scheme=scheme)
             try:
@@ -150,7 +171,8 @@ def test_no_horizontal_scroll_at_any_width(browser, bar, scheme):
                 assert with_bar <= max(0, overflow(page)), (draft, size, with_bar)
                 page.go_back()
                 box = bar_box(page)
-                assert box["x"] == 0 and box["width"] == size[0] and box["height"] == 44, (draft, size, box)
+                assert box["x"] == 0 and box["width"] == client_width(page) and box["height"] == 44, \
+                    (draft, size, box)
             finally:
                 context.close()
 
@@ -184,7 +206,7 @@ def test_flex_and_grid_bodies_put_the_bar_on_its_own_row(browser, bar):
         context, page = open_page(browser, bar, draft, size=(768, 1024))
         try:
             box = bar_box(page)
-            assert box["y"] == 0 and box["width"] == 768
+            assert box["y"] == 0 and box["width"] == client_width(page)
             first = page.locator("body > div").first.bounding_box()
             assert first["y"] >= 44, (draft, first)
             assert first["x"] == 0 and first["width"] > 300, (draft, first)
@@ -195,27 +217,42 @@ def test_flex_and_grid_bodies_put_the_bar_on_its_own_row(browser, bar):
 def test_bar_hides_on_scroll_down_and_returns_on_scroll_up(browser, bar):
     context, page = open_page(browser, bar, "plain", size=(390, 844))
     try:
-        supported = page.evaluate("CSS.supports('container-type', 'scroll-state')")
-        page.mouse.wheel(0, 1200)
+        scroll_state = page.evaluate("CSS.supports('container-type', 'scroll-state')")
+        scroll_driven = page.evaluate("CSS.supports('animation-timeline', 'scroll()')")
+        assert bar_hit(page)
+        wheel(page, 1200)
+        assert page.evaluate("scrollY") > 0
+        # The host stays fixed at the top. Only the nav moves.
+        assert bar_box(page)["y"] == 0
+        assert bar_hit(page) is not (scroll_state or scroll_driven)
+        wheel(page, -200)
+        assert page.evaluate("scrollY") > 0
+        # Scroll-state queries bring the bar back on scroll up. Scroll-driven animations need the top.
+        assert bar_hit(page) is (scroll_state or not scroll_driven)
+        page.evaluate("window.scrollTo(0, 0)")
         page.wait_for_timeout(600)
-        box = bar_box(page)
-        # The bar is off screen, by scroll in the baseline or by transform when sticky.
-        visible = page.evaluate("""() => {
-            const el = document.querySelector('tailplan-bar');
-            const r = el.getBoundingClientRect();
-            return r.bottom > 0 && r.top < innerHeight;
-        }""")
-        if not supported:
-            assert not visible
-        else:
-            assert box["y"] == 0  # Sticky at the top.
-            # The nav moved up out of view. Hit-test the bar area: the page text is hit, not the bar.
-            assert page.evaluate("document.elementFromPoint(200, 20).localName") != "tailplan-bar"
-            page.mouse.wheel(0, -200)
-            page.wait_for_timeout(600)
-            assert page.evaluate("document.elementFromPoint(200, 20).localName") == "tailplan-bar"
+        assert bar_hit(page)
     finally:
         context.close()
+
+
+def test_positioned_body_does_not_cover_or_move_the_bar(browser, bar):
+    # Review F5: a relative body with a margin is not the containing block of the bar.
+    for size in ((390, 844), (1280, 900)):
+        context, page = open_page(browser, bar, "positioned", size=size)
+        try:
+            box = bar_box(page)
+            assert box["x"] == 0 and box["y"] == 0 and box["width"] == client_width(page), (size, box)
+            assert bar_hit(page)
+            heading = page.locator("#top").bounding_box()
+            assert heading["y"] >= 44, (size, heading)
+            # An anchor jump keeps its target below the bar.
+            page.goto(page.url + "#mid")
+            page.wait_for_timeout(200)
+            assert page.evaluate("scrollY") > 0
+            assert page.locator("#mid").bounding_box()["y"] >= 43  # Scroll offsets snap to device px.
+        finally:
+            context.close()
 
 
 def test_bar_is_hidden_in_print(browser, bar):
@@ -273,11 +310,9 @@ def test_screenshots(browser, bar, tmp_path):
             context, page = open_page(browser, bar, "plain", size=size, scheme=scheme)
             try:
                 page.screenshot(path=str(folder / f"bar-{size[0]}x{size[1]}-{scheme}-top.png"))
-                page.mouse.wheel(0, 900)
-                page.wait_for_timeout(600)
+                wheel(page, 900)
                 page.screenshot(path=str(folder / f"bar-{size[0]}x{size[1]}-{scheme}-scrolled.png"))
-                page.mouse.wheel(0, -120)
-                page.wait_for_timeout(600)
+                wheel(page, -120)
                 page.screenshot(path=str(folder / f"bar-{size[0]}x{size[1]}-{scheme}-back.png"))
             finally:
                 context.close()

@@ -36,10 +36,15 @@ so the bar does not cover the start of the draft.
 - A guest or a signed-out reader sees no bar.
 
 The bar contains no email address, workspace, visibility, CSRF token, or view
-token. Where the browser supports scroll-state queries, the bar stays at the
-top. It hides when the reader scrolls down and comes back when the reader
-scrolls up. Other browsers show the bar at the top of the page only. Print
-removes the bar.
+token.
+
+The bar stays fixed at the top of the window, so a positioned or
+narrow `body` cannot move it. Where the browser supports scroll-state queries,
+the bar hides when the reader scrolls down and comes back when the reader
+scrolls up. Where the browser supports only scroll-driven animations, the bar
+moves up out of view when the reader scrolls down. It comes back at the top of
+the page. Other browsers always show the bar. Anchor links stop below the bar.
+Print removes the bar.
 
 Responses with the bar include `X-Tailplan-Chrome: bar`.
 `X-Tailplan-Content-SHA256` stays the hash of the stored document.

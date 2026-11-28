@@ -79,7 +79,8 @@ The direct client uses `TAILPLAN_API_KEY` or the configured token file.
 
 Draft responses include `publicUrl`, `rawUrl`, `versionUrl`, `versionId`, `versionNumber`, `fileSha256`, and `contentHash`.
 Re-uploading identical content keeps the current version and returns `"unchanged": true`.
-The canonical URL and its `/raw` alias return identical uploaded bytes.
+The `/raw` and `/content` routes return identical uploaded bytes.
+For a signed-in reader, the canonical URL also shows a top bar. See [link previews](docs/link-previews.md#reader-top-bar).
 Append `/v/N` or `/v/N/raw` to retrieve an immutable version.
 Draft responses include `X-Tailplan-Draft-Id`, `X-Tailplan-Draft-Version`, and `X-Tailplan-Content-SHA256` headers.
 Equivalent `X-Postplan-Draft-Id` and `X-Postplan-Draft-Version` headers support existing Postplan clients.

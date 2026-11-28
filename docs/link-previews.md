@@ -14,12 +14,51 @@ uploaded bytes can keep using `publicUrl`, `rawUrl`, or `/content`.
 | `/d/ID/v/N/share` | Version N with its own title and image URL |
 | `/d/ID/preview.png` | Latest title card |
 | `/d/ID/v/N/preview.png` | Version N title card |
-| `/d/ID`, `/d/ID/raw`, `/d/ID/content` | Exact stored document bytes, unchanged |
+| `/d/ID` | Stored document, with the reader top bar for signed-in readers |
+| `/d/ID/raw`, `/d/ID/content`, `/d/ID/v/N/content` | Exact stored document bytes, unchanged |
 
 The routes also work for drafts uploaded before this change. No migration or
 republishing is needed. The configured base URL supplies all metadata URLs.
 The request Host header cannot change them. Share pages replace conflicting
 Open Graph and Twitter tags without changing the stored HTML.
+
+## Reader top bar
+
+The server adds a `<tailplan-bar>` element to draft pages and share pages when
+it shows them. The stored HTML does not change. The bar uses a closed shadow
+root and no script. Draft styles cannot change the bar, and the bar styles
+cannot change the draft. The bar also adds a top padding to the `html` element,
+so the bar does not cover the start of the draft.
+
+- An owner, editor, or admin sees links to the drafts list, the details page,
+  and the Quick-Share page. The Quick-Share page has a link back to the draft.
+- A viewer sees a link to the shared drafts and a "Copy link" panel.
+- A guest or a signed-out reader sees no bar.
+
+The bar contains no email address, workspace, visibility, CSRF token, or view
+token.
+
+The bar stays fixed at the top of the window, so a positioned or
+narrow `body` cannot move it. Where the browser supports scroll-state queries,
+the bar hides when the reader scrolls down and comes back when the reader
+scrolls up. Where the browser supports only scroll-driven animations, the bar
+moves up out of view when the reader scrolls down. It comes back at the top of
+the page. Other browsers always show the bar. Anchor links stop below the bar.
+Print removes the bar.
+
+Responses with the bar include `X-Tailplan-Chrome: bar`.
+`X-Tailplan-Content-SHA256` stays the hash of the stored document.
+
+The server does not add the bar in these conditions:
+
+- The route is `/raw`, `/content`, `/v/N/raw`, `/v/N/content`, or `preview.png`.
+- The request has an `Authorization` header or a `verify` query parameter.
+- The user agent starts with `tailplan-share/`.
+- The URL has `?chrome=0`.
+- The draft has `<meta name="tailplan-chrome" content="off">`.
+
+`tailplan-share` reads uploads back from `/v/N/content`, so its byte check does
+not see the bar.
 
 ## Private access
 

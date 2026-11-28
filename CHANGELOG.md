@@ -6,6 +6,13 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+- Add a reader top bar to draft pages and share pages.
+  An owner, editor, or admin gets links to the drafts list, the details page, and the Quick-Share page.
+  A viewer gets a "Copy link" panel. A guest or a signed-out reader gets no bar.
+  The bar has no script and uses a closed shadow root. The stored HTML does not change.
+  Use `?chrome=0` or `<meta name="tailplan-chrome" content="off">` to turn the bar off.
+  `/raw`, `/content`, and `tailplan-share` read-back still return the exact stored bytes.
+- Fix the share page so that it gives view credentials to the pages of a multi-page draft.
 - Fix `tailplan-share` publish of a page that opts into Tailplan UI.
   The server adds the Tailplan UI style block at upload.
   The client now checks the read-back against the stored page and no longer fails with a digest mismatch.

@@ -225,7 +225,9 @@ class SharingDashboardTests(AuthCase):
         draft = self.upload("<title>Logins</title>", token=self.create_key(owner), visibility="private")
         detail = f"/dashboard/drafts/{draft['draftId']}"
         _status, _headers, body = self.request(detail, cookies=[owner])
-        self.assertIn(b'<option value="tailscale_login">Tailscale login</option>', body)
+        # One smart input replaces the Type dropdown; the type field still selects a login.
+        self.assertIn(f'list="sp-dir-{draft["draftId"]}"'.encode(), body)
+        self.assertNotIn(b'<select name="type"', body)
         csrf = self.csrf(owner, detail)
         status, _headers, _body = self.request(
             detail + "/sharing/grants", "POST", cookies=[owner],

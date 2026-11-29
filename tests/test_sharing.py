@@ -373,7 +373,7 @@ class DeviceCliTests(AuthCase):
             code = [line for line in "".join(messages).splitlines() if "code " in line][0].split("code ")[1][:9]
             csrf = self.csrf(cookie, "/cli/activate")
             self.request("/cli/activate", "POST", cookies=[cookie],
-                         form={"csrf": csrf, "code": code, "decision": "approve"})
+                         form={"csrf": csrf, "code": code, "decision": "approve", "confirm": "1"})
 
         key = cli.device_login(request, self.base, client_name="test", stderr=Output(), sleeper=approve)
         status, me = self.api("/api/me", token=key)

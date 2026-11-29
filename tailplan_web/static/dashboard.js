@@ -118,10 +118,12 @@ function plainDesc(row) {
   return row.dataset.desc ? el('p', { class: 'row-desc' }, row.dataset.desc) : null;
 }
 for (const row of $$('.draft-row')) row._desc = plainDesc(row);
+// On a touch screen the row boxes show only in bulk mode. A long press on a row starts it.
+const coarse = matchMedia('(pointer: coarse)');
 for (const row of owned()) {
   row._home = row.dataset.archived;
   const box = $('.row-select', row);
-  if (box) box.hidden = false;
+  if (box) box.hidden = coarse.matches;
 }
 for (const row of $$('.draft-row[data-share-url]')) {
   if (!row.dataset.shareUrl) continue;
@@ -365,13 +367,24 @@ const sharingUrl = (id, tail = '') => `${base}/dashboard/drafts/${encodeURICompo
 const grantsOf = (panel) => $$('.sp-grant', panel).map((li) => ({
   type: li.dataset.type, value: li.dataset.value, role: li.dataset.role, name: $('.sp-name', li)?.textContent || li.dataset.value,
 }));
+const roomy = matchMedia('(min-width: 701px) and (min-height: 481px)');
+const small = matchMedia('(max-width: 700px), (max-height: 480px)');
 function revealShare(node) {
   $$('.sp-copy', node).forEach((button) => { button.hidden = false; });
   if (navigator.share) $$('.sp-native', node).forEach((button) => { button.hidden = false; });
 }
+// The chips filter as the user types, so the browser list is not necessary.
+// The More row opens by itself on a wide and tall screen.
+function prepShare(panel) {
+  revealShare(panel);
+  $('.sp-add input[name=value]', panel)?.removeAttribute('list');
+  const more = $('.sp-more', panel);
+  if (more && !more.hidden && roomy.matches) more.open = true;
+}
 revealShare(document);
+$$('[data-share-panel]').forEach(prepShare);
 
-// The sheet: a bottom sheet on a phone, a right drawer on a wide screen.
+// The sheet: a bottom sheet on a phone, a right drawer on a wide screen, and two columns on a short screen.
 const sheet = el('dialog', { class: 'share-sheet', 'data-slot': 'sheet', 'aria-labelledby': 'sharing-title' });
 sheet.addEventListener('click', (event) => { if (event.target === sheet) sheet.close(); });
 let sheetFrom = null;
@@ -379,16 +392,20 @@ sheet.addEventListener('close', () => {
   // Toasts go into the sheet while it is open, because a modal dialog covers the page.
   document.body.append(toasts);
   $('[data-share-panel]', sheet)?.remove();
+  document.documentElement.classList.remove('kb-open');
   if (sheetFrom?.isConnected) sheetFrom.focus();
   sheetFrom = null;
 });
 document.body.append(sheet);
 function decorate(panel) {
   if (!sheet.contains(panel)) return;
-  const head = $('.sp-head', panel);
+  const heading = $('#sharing-title', panel);
+  if (heading && sheet.dataset.title && !$('.sheet-title', heading)) {
+    heading.append(el('span', { class: 'sheet-title' }, el('span', { 'aria-hidden': 'true' }, ' · '), sheet.dataset.title));
+  }
   const close = el('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Close' }, '×');
   close.addEventListener('click', () => sheet.close());
-  head?.append(close, el('span', { class: 'sheet-title' }, sheet.dataset.title || ''));
+  $('.sp-head', panel)?.append(close);
 }
 function fromHtml(html) {
   const tpl = document.createElement('template');
@@ -413,58 +430,128 @@ async function openSheet(link) {
   palette.close();
   help.close();
   sheetFrom = link;
-  sheet.dataset.title = link.closest('.draft-row, .pin')?.dataset.title || '';
+  sheet.dataset.title = link.closest('.draft-row, .pin, [data-share-summary]')?.dataset.title || '';
   $('[data-share-panel]', sheet)?.remove();
   const panel = fromHtml(data.panelHtml);
   if (!queues.get(panel.dataset.draftId)?.running) remember(panel.dataset.draftId, data);
   sheet.prepend(panel);
   decorate(panel);
-  revealShare(panel);
+  prepShare(panel);
   sheet.append(toasts);
   if (!sheet.open) sheet.showModal();
+  sheet.scrollTop = 0;
   $('#sharing-title', sheet)?.focus();
 }
 
-// Draw each copy of the panel again from a reply. Focus stays on the same control.
+// A reply patches each `data-part` region in place. The Add form, the open More row, and the scroll stay.
+// Focus goes back to the same control, or to the heading when that control is gone.
 function focusKey(panel) {
   const node = document.activeElement;
-  if (!node || !panel.contains(node)) return null;
-  const form = node.closest('form');
+  if (!node || !panel.contains(node) || node.closest('.sp-add, .sp-actions, .sp-head')) return null;
+  if (node.closest('.sp-access')) return () => $('.sp-access select', panel);
+  if (node.closest('.sp-ws')) return () => $('.sp-ws button[aria-pressed=true]', panel);
   const li = node.closest('.sp-grant');
-  if (form?.matches('.sp-ws')) return () => '.sp-ws button[aria-pressed=true]';
-  if (form?.matches('.sp-access')) return () => '.sp-access input:checked';
   if (li) {
-    return (fresh) => {
-      const same = $$('.sp-grant', fresh).find((item) => item.dataset.type === li.dataset.type && item.dataset.value === li.dataset.value);
-      return same && form?.matches('.sp-role') ? $('.sp-role button[aria-pressed=true]', same) : '.sp-add input[name=value]';
-    };
+    return () => $$('.sp-grant', panel).find((item) => item.dataset.type === li.dataset.type && item.dataset.value === li.dataset.value)
+      ?.querySelector('.sp-role-trigger');
   }
-  return form ? () => '.sp-add input[name=value]' : null;
+  const chips = $$('.sp-suggest .chip', panel);
+  const at = chips.indexOf(node);
+  if (at >= 0) return () => {
+    const next = $$('.sp-suggest .chip', panel);
+    return next[Math.min(at, next.length - 1)];
+  };
+  return null;
+}
+const PARTS = ['audience', 'access', 'grants', 'suggest'];
+function patchShare(panel, fresh) {
+  for (const name of ['shareUrl', 'copyNote', 'workspace', 'visibility']) panel.dataset[name] = fresh.dataset[name] || '';
+  const scrolled = [panel, sheet, ...$$('.sp-col', panel)].map((node) => [node, node.scrollTop]);
+  for (const part of PARTS) {
+    const now = $(`[data-part="${part}"]`, panel);
+    const next = $(`[data-part="${part}"]`, fresh);
+    if (now && next) now.replaceWith(next);
+  }
+  const more = $('[data-part="more"]', panel);
+  const nextMore = $('[data-part="more"]', fresh);
+  if (more && nextMore) {
+    more.hidden = nextMore.hidden;
+    more.replaceChildren(...nextMore.childNodes);
+  }
+  const open = $('.sp-open', panel);
+  const nextOpen = $('.sp-open', fresh);
+  if (open && nextOpen) open.setAttribute('href', nextOpen.getAttribute('href'));
+  else if (open) open.remove();
+  else if (nextOpen) $('.sp-url', panel)?.before(nextOpen);
+  const url = $('.sp-url', panel);
+  if (url) url.value = panel.dataset.shareUrl;
+  const list = $('.sp-add datalist', panel);
+  const nextList = $('.sp-add datalist', fresh);
+  if (list && nextList) list.replaceChildren(...nextList.childNodes);
+  revealShare(panel);
+  filterPicks(panel);
+  for (const [node, top] of scrolled) node.scrollTop = top;
 }
 function applyShare(id, data, active) {
   for (const panel of $$(shareSel('data-share-panel', id))) {
     const key = panel === active ? focusKey(panel) : null;
-    const fresh = fromHtml(data.panelHtml);
-    panel.replaceWith(fresh);
-    decorate(fresh);
-    revealShare(fresh);
-    const target = key?.(fresh);
-    (typeof target === 'string' ? $(target, fresh) : target)?.focus();
+    patchShare(panel, fromHtml(data.panelHtml));
+    if (key) (key() || $('#sharing-title', panel))?.focus({ preventScroll: true });
   }
   for (const box of $$(shareSel('data-share-summary', id))) {
     box.dataset.copyNote = data.copyNote || '';
-    const text = $('.sp-audience', box);
+    const text = $('.sp-audience-text', box);
     if (text) text.textContent = data.audienceSummary ? `${data.audienceSummary}.` : '';
+    const dot = $('.sp-audience .dot', box);
+    if (dot) dot.className = `dot vis-${data.visibility}`;
+    const scope = $('.badge.scope', box);
+    if (scope) scope.textContent = data.visibility;
   }
   for (const row of $$(`.draft-row[data-draft-id="${CSS.escape(id)}"]`)) {
     const ws = $('.badge.ws', row);
     const scope = $('.badge.scope', row);
     if (ws) ws.textContent = data.workspace;
     if (scope) scope.textContent = data.visibility;
-    const dot = $('.vis .dot', row);
-    if (dot) dot.className = `dot vis-${data.visibility}`;
+    for (const dot of $$('.vis .dot, a.share-link .dot', row)) dot.className = `dot vis-${data.visibility}`;
   }
 }
+
+// The suggestion chips: the server picks come first. Typing shows the first six matches from the directory.
+function pickChip(tpl, option) {
+  const form = tpl.cloneNode(true);
+  const name = option.textContent || option.value;
+  const count = option.dataset.count;
+  $('input[name=type]', form).value = option.dataset.type || 'email';
+  $('input[name=value]', form).value = option.value;
+  const button = $('button', form);
+  button.title = `Add ${option.value} as a viewer`;
+  button.dataset.s = `${name} ${option.value}`.toLowerCase();
+  button.replaceChildren(el('span', { 'aria-hidden': 'true' }, '+'), ` ${name}`, ...(count ? [' ', el('span', { class: 'num' }, `· ${count}`)] : []));
+  return form;
+}
+function filterPicks(panel) {
+  const input = $('.sp-add input[name=value]', panel);
+  const strip = $('.sp-suggest', panel);
+  const list = $('.sp-add datalist', panel);
+  if (!input || !strip || !list) return;
+  if (!strip._server) strip._server = [...strip.children];
+  const tpl = panel._pickTpl || (panel._pickTpl = $('.sp-pick', panel)?.cloneNode(true));
+  const q = input.value.trim().toLowerCase();
+  if (!q || !tpl) {
+    strip.replaceChildren(...strip._server);
+    strip.hidden = false;
+    return;
+  }
+  const hits = $$('option', list).filter((o) => `${o.textContent} ${o.value}`.toLowerCase().includes(q)).slice(0, 6);
+  strip.replaceChildren(...hits.map((o) => pickChip(tpl, o)));
+  strip.hidden = !hits.length;
+  strip.scrollLeft = 0;
+}
+document.addEventListener('input', (event) => {
+  const input = event.target.closest?.('[data-share-panel] .sp-add input[name=value]');
+  if (input) filterPicks(input.closest('[data-share-panel]'));
+});
+
 // Each draft has one queue of share changes, so the replies come back in order.
 // A new access or workspace change replaces a waiting change of the same kind.
 // The last change that the user picks is always the one that the server keeps.
@@ -523,6 +610,8 @@ async function runShare(id, task, q) {
   const nextPath = active?.dataset.next;
   const data = await post(sharingUrl(id, tail), { ...body, ...(nextPath ? { next: nextPath } : {}) });
   remember(id, data);
+  // The Add field empties after a save, unless the user typed something new while it was sent.
+  if (task.input?.isConnected && task.input.value.trim() === task.clearIf) task.input.value = '';
   const next = q.tasks[0];
   if (kind && next?.kind === kind && !next.undoOf) {
     // A newer change of the same kind waits. It draws the panel, and its Undo goes back to this state.
@@ -563,35 +652,106 @@ function shareSubmit(panel, form, submitter) {
   delete body.csrf;
   const kind = form.matches('.sp-ws') ? 'workspace' : form.matches('.sp-access') ? 'visibility' : '';
   const tail = kind ? '' : form.matches('.sp-x') ? '/revoke' : '/grants';
-  enqueue(id, { kind, tail, body, panel, scope: sheet.contains(panel) ? sheet : document });
+  const input = form.matches('.sp-add, .sp-pick') ? $('.sp-add input[name=value]', panel) : null;
+  const clearIf = input ? input.value.trim() : '';
+  enqueue(id, { kind, tail, body, panel, input, clearIf, scope: sheet.contains(panel) ? sheet : document });
 }
 document.addEventListener('submit', (event) => {
   const panel = event.target.closest?.('[data-share-panel]');
   if (!panel) return;
   event.preventDefault();
+  const menu = event.target.closest('details.sp-role-menu');
+  if (menu) { menu.open = false; $('summary', menu)?.focus(); }
   shareSubmit(panel, event.target, event.submitter);
 });
 document.addEventListener('change', (event) => {
-  const radio = event.target.closest?.('[data-share-panel] .sp-access input[type=radio]');
-  if (radio) radio.form.requestSubmit();
+  const select = event.target.closest?.('[data-share-panel] .sp-access select');
+  if (select) select.form.requestSubmit();
 });
+
+// The role menu: one is open at a time. An outside click, Escape, or a choice closes it.
+// It opens up when there is no room below it in the panel.
+const openRoleMenus = () => $$('details.sp-role-menu[open]');
+function placeMenu(menu) {
+  const pop = $('.sp-menu', menu);
+  if (!pop) return;
+  pop.classList.remove('up');
+  const frame = [menu.closest('.sp-col'), menu.closest('dialog'), menu.closest('[data-share-panel]')]
+    .find((node) => node && (node.matches('[data-share-panel]') || getComputedStyle(node).overflowY !== 'visible'));
+  const box = frame.getBoundingClientRect();
+  const bottom = Math.min(box.bottom, window.visualViewport?.height ?? innerHeight);
+  const below = pop.getBoundingClientRect();
+  if (below.bottom > bottom && menu.getBoundingClientRect().top - below.height - 4 >= Math.max(box.top, 0)) pop.classList.add('up');
+}
+document.addEventListener('toggle', (event) => {
+  const menu = event.target;
+  if (!menu.matches?.('details.sp-role-menu') || !menu.open) return;
+  for (const other of openRoleMenus()) if (other !== menu) other.open = false;
+  placeMenu(menu);
+}, true);
+document.addEventListener('click', (event) => {
+  for (const menu of openRoleMenus()) if (!menu.contains(event.target)) menu.open = false;
+});
+document.addEventListener('keydown', (event) => {
+  const menu = event.key === 'Escape' && openRoleMenus()[0];
+  if (!menu) return;
+  event.preventDefault();
+  event.stopPropagation();
+  menu.open = false;
+  $('summary', menu)?.focus();
+}, true);
+sheet.addEventListener('cancel', (event) => {
+  const menu = openRoleMenus().find((node) => sheet.contains(node));
+  if (!menu) return;
+  event.preventDefault();
+  menu.open = false;
+});
+
+// The keyboard: --vvh and --vvt follow the visual viewport. On a small or short screen,
+// typing in the Add field hides the controls above it, so the field and the chips stay in view.
+const vv = window.visualViewport;
+let vvFrame = 0;
+let kbTimer = 0;
+function syncViewport() {
+  if (vvFrame) return;
+  vvFrame = requestAnimationFrame(() => {
+    vvFrame = 0;
+    const html = document.documentElement;
+    const height = vv ? vv.height : innerHeight;
+    html.style.setProperty('--vvh', `${Math.round(height)}px`);
+    html.style.setProperty('--vvt', `${Math.round(vv ? vv.offsetTop : 0)}px`);
+    const typing = Boolean(document.activeElement?.closest?.('[data-share-panel] .sp-add'));
+    if (typing && (small.matches || height < 420)) { clearTimeout(kbTimer); html.classList.add('kb-open'); }
+    // Wait before the controls come back, so a tap on a chip lands before the layout moves.
+    else if (!typing && html.classList.contains('kb-open')) {
+      clearTimeout(kbTimer);
+      kbTimer = setTimeout(() => {
+        if (!document.activeElement?.closest?.('[data-share-panel] .sp-add')) {
+          html.classList.remove('kb-open');
+          openRoleMenus().forEach(placeMenu);
+        }
+      }, 250);
+    }
+  });
+}
+vv?.addEventListener('resize', syncViewport);
+vv?.addEventListener('scroll', syncViewport);
+document.addEventListener('focusin', (event) => { if (event.target.closest?.('[data-share-panel] .sp-add')) syncViewport(); });
+document.addEventListener('focusout', (event) => { if (event.target.closest?.('[data-share-panel] .sp-add')) syncViewport(); });
+
 document.addEventListener('click', (event) => {
   const box = event.target.closest?.('[data-share-panel], [data-share-summary]');
   if (event.target.closest('.sp-copy') && box) { copyUrl(box.dataset.shareUrl, box.dataset.copyNote); return; }
   if (event.target.closest('.sp-native') && box) {
     if (!box.dataset.shareUrl) return;
-    const title = (sheet.contains(box) && sheet.dataset.title) || document.title;
+    const title = (sheet.contains(box) && sheet.dataset.title) || box.dataset.title || document.title;
     navigator.share({ title, url: box.dataset.shareUrl }).catch((err) => { if (err?.name !== 'AbortError') fail(err); });
     return;
   }
   const link = event.target.closest('a.share-link[data-draft-id]');
   if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  // On a draft page the panel is below the summary, so Share goes to it.
-  const inline = link.closest('[data-share-summary]') && $(shareSel('data-share-panel', link.dataset.draftId));
-  if (!inline) { openSheet(link); return; }
-  inline.scrollIntoView({ block: 'start' });
-  $('#sharing-title', inline)?.focus({ preventScroll: true });
+  openSheet(link);
 });
 const shareLink = (row) => row && $('a.share-link[data-draft-id]', row);
 
@@ -746,6 +906,7 @@ function syncBulk() {
   for (const row of owned()) row.classList.toggle('selected', Boolean($('.row-select', row)?.checked));
   bar.hidden = !rows.length;
   document.body.classList.toggle('has-bulk', rows.length > 0);
+  if (coarse.matches) for (const row of owned()) { const box = $('.row-select', row); if (box) box.hidden = !rows.length; }
   barCount.textContent = `${rows.length} selected`;
   archiveButton.textContent = rows.length && rows.every((row) => row.dataset.archived === '1') ? 'Unarchive' : 'Archive';
 }
@@ -788,6 +949,35 @@ document.addEventListener('click', (event) => {
   const row = box.closest('.draft-row');
   if (event.shiftKey) { box.checked = !box.checked; toggleBox(row, true); } else { anchor = row; syncBulk(); }
 });
+let press = null;
+const endPress = () => { if (press) clearTimeout(press.timer); press = null; };
+document.addEventListener('pointerdown', (event) => {
+  endPress();
+  const row = event.pointerType === 'touch' && event.target.closest?.('.draft-row[data-draft-id]:not(.shared)');
+  if (!row || event.target.closest('button, input, select, summary, .share-link')) return;
+  press = { x: event.clientX, y: event.clientY };
+  press.timer = setTimeout(() => {
+    press = { fired: true };
+    toggleBox(row, false);
+    navigator.vibrate?.(10);
+  }, 500);
+});
+document.addEventListener('pointermove', (event) => {
+  if (press && !press.fired && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) endPress();
+});
+document.addEventListener('pointercancel', endPress);
+document.addEventListener('pointerup', () => {
+  if (press && !press.fired) endPress();
+  else if (press) setTimeout(() => { if (press?.fired) press = null; }, 400);
+});
+// The click and menu that follow a long press do nothing.
+document.addEventListener('click', (event) => {
+  if (!press?.fired) return;
+  press = null;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+document.addEventListener('contextmenu', (event) => { if (press?.fired) event.preventDefault(); });
 
 // The row cursor.
 let cursor = null;

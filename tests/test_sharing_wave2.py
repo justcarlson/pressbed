@@ -82,7 +82,7 @@ class SharePageTests(Wave1Case):
         self.assertIn('class="sp-add"', body)
         self.assertNotIn("Seen by", body)
         # An editor cannot move the workspace.
-        self.assertNotIn('class="sp-row sp-ws"', body)
+        self.assertNotIn('class="sp-ws"', body)
         status, _headers, body = self.share(self.zach)
         self.assertIn("Seen by", body)
         self.assertIn("Vic Viewer", body)
@@ -145,7 +145,7 @@ class SharingJsonPostTests(Wave1Case):
         self.assertEqual("private", body["visibility"])
         self.assertEqual("Only you can open this", body["audienceSummary"])
         self.assertEqual("only you can open it", body["copyNote"])
-        self.assertIn('value="private" checked', body["panelHtml"])
+        self.assertIn('<option value="private" selected>', body["panelHtml"])
         status, body = self.post_json(self.zach, "/grants", {"value": "friend@example.test"})
         self.assertEqual(200, status, body)
         self.assertIn({"type": "email", "value": "friend@example.test", "role": "viewer"},
@@ -243,7 +243,7 @@ class SharePanelMarkupTests(Wave1Case):
 
     def test_general_access_follows_the_server_maximum(self) -> None:
         body = self.panel(self.zach)
-        self.assertIn('value="workspace" checked><span>Everyone in collab</span>', body)
+        self.assertIn('<option value="workspace" selected>Everyone in collab</option>', body)
         self.assertIn("Anyone with the link", body)
         sharing = {"draftId": "d1", "visibility": "private", "workspace": "team", "maxVisibility": "workspace",
                    "grants": [], "shareUrl": "https://x.test/d/d1/share"}
@@ -255,8 +255,8 @@ class SharePanelMarkupTests(Wave1Case):
         body = self.panel(self.zach)
         self.assertNotIn('<select name="type"', body)
         self.assertIn(f'list="sp-dir-{self.draft_id}"', body)
-        self.assertIn('placeholder="Add someone: email, login, or group"', body)
-        suggest = body.split('class="sp-chips sp-suggest"', 1)[1].split("</div>", 1)[0]
+        self.assertIn('inputmode="email" enterkeyhint="done" placeholder="Add people or groups"', body)
+        suggest = body.split('class="sp-suggest"', 1)[1].split("</div>", 1)[0]
         datalist = body.split(f'<datalist id="sp-dir-{self.draft_id}">', 1)[1].split("</datalist>", 1)[0]
         self.assertIn("viewer@example.test", datalist)
         self.assertNotIn("collab@example.test", suggest)
@@ -264,17 +264,44 @@ class SharePanelMarkupTests(Wave1Case):
         grant = body.split('class="sp-grant"', 1)[1].split("</li>", 1)[0]
         self.assertIn("Casey Collab", grant)
         self.assertIn('<span class="sp-av" aria-hidden="true">CC</span>', grant)
+        self.assertIn('<summary class="sp-role-trigger"', grant)
         self.assertIn('name="role" value="viewer" aria-pressed="true"', grant)
         self.assertIn('name="role" value="editor" aria-pressed="false"', grant)
-        self.assertIn('aria-label="Remove Casey Collab"', grant)
+        self.assertIn('aria-label="Remove Casey Collab">Remove access</button>', grant)
+        # A form is never inside another form.
+        self.assertEqual(grant.count("<form"), grant.count("</form>"))
+        self.assertNotRegex(grant, r"<form(?:(?!</form>).)*<form")
 
-    def test_footer_copies_the_public_share_url(self) -> None:
+    def test_actions_row_comes_first_and_copies_the_public_share_url(self) -> None:
         body = self.panel(self.zach)
-        foot = body.split('class="sp-foot"', 1)[1]
-        self.assertIn(f'value="{self.base}/d/{self.draft_id}/share"', foot)
-        self.assertIn('class="sp-copy" hidden>Copy share link', foot)
-        self.assertIn('class="sp-native secondary" hidden>Share…', foot)
+        self.assertNotIn("sp-foot", body)
+        actions = body.split('class="sp-actions"', 1)[1].split("</div>", 1)[0]
+        self.assertLess(body.index('class="sp-actions"'), body.index('class="sp-access"'))
+        self.assertIn(f'class="sp-url" readonly value="{self.base}/d/{self.draft_id}/share"', actions)
+        self.assertIn('class="sp-copy" hidden>Copy link', actions)
+        self.assertIn('class="sp-native secondary" hidden>Share…', actions)
+        self.assertIn('aria-label="Open" title="Open">↗</a>', actions)
         self.assertIn(f'data-share-url="{self.base}/d/{self.draft_id}/share"', body)
+        # The badges stay on the dashboard row. The panel has none.
+        self.assertNotIn("sp-badges", body)
+
+    def test_access_is_one_select_and_more_folds_workspace_and_seen_by(self) -> None:
+        self.request(f"/d/{self.draft_id}/", cookies=[self.viewer])
+        body = self.panel(self.zach)
+        access = body.split('class="sp-access"', 1)[1].split("</form>", 1)[0]
+        self.assertIn('General access</label><select id="sp-vis-', access)
+        self.assertIn('name="visibility"', access)
+        self.assertNotIn('type="radio"', body)
+        more = body.split('<details class="sp-more" data-part="more">', 1)[1].split("</details>", 1)[0]
+        self.assertRegex(more, r'<span class="sp-more-label">Workspace · collab \(\d+\) · Seen by 1</span>')
+        self.assertIn('class="sp-ws"', more)
+        self.assertIn("Vic Viewer", more)
+
+    def test_share_page_has_a_back_link_and_the_title_in_the_head(self) -> None:
+        body = self.panel(self.zach)
+        head = body.split('class="sp-head"', 1)[1].split("</h2>", 1)[0]
+        self.assertIn(f'<a class="sp-back" href="{self.base}{self.detail}" aria-label="Details">', head)
+        self.assertIn('<span class="sheet-title"><span aria-hidden="true"> · </span>Roadmap</span>', head)
 
     def test_detail_page_has_the_summary_above_version_history(self) -> None:
         status, _headers, raw = self.request(self.detail, cookies=[self.zach])
@@ -284,14 +311,20 @@ class SharePanelMarkupTests(Wave1Case):
         self.assertLess(summary, body.index('id="sharing"'))
         self.assertLess(body.index('id="sharing"'), body.index("Version history"))
         self.assertIn(f'href="{self.base}/dashboard/drafts/{self.draft_id}/share?return=/dashboard/drafts/'
-                      f'{self.draft_id}">Share</a>', body)
+                      f'{self.draft_id}">Manage</a>', body)
+        # The full panel is only for a browser with no script, so the page has one live panel.
+        noscript = body.split("<noscript>", 1)[1].split("</noscript>", 1)[0]
+        self.assertIn('id="sharing"', noscript)
+        self.assertEqual(1, body.count('id="sharing"'))
+        self.assertIn('class="badge scope">workspace</span>', body.split("data-share-summary", 1)[1])
         self.assertIn('data-copy-note="members of the collab workspace can open it"', body)
 
     def test_dashboard_rows_link_to_the_share_page(self) -> None:
         status, _headers, raw = self.request("/dashboard", cookies=[self.zach])
         self.assertEqual(200, status)
         self.assertIn(f'href="{self.base}/dashboard/drafts/{self.draft_id}/share?return=/dashboard" '
-                      f'data-draft-id="{self.draft_id}" aria-label="Share Roadmap">Share</a>', raw.decode())
+                      f'data-draft-id="{self.draft_id}" aria-label="Share Roadmap">'
+                      '<span class="dot vis-workspace" aria-hidden="true"></span>Share</a>', raw.decode())
 
     def test_owner_only_seen_by(self) -> None:
         self.request(f"/d/{self.draft_id}/", cookies=[self.viewer])

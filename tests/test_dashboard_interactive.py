@@ -451,7 +451,12 @@ def test_theme_color_follows_the_live_theme_toggle(new_context, page, dash, sche
 def test_the_bulk_bar_docks_at_the_top_on_a_folded_phone(new_context, page, dash):
     phone = device_page(new_context, page, dash, 382, 580)
     open_dashboard(phone, dash)
-    row(phone, dash, "alpha-plan").locator(".row-select").check()
+    # A touch screen hides the row boxes until a long press starts bulk mode.
+    alpha = row(phone, dash, "alpha-plan")
+    expect(alpha.locator(".row-select")).to_be_hidden()
+    long_press(phone, alpha.locator(".row-main"))
+    expect(alpha.locator(".row-select")).to_be_checked()
+    expect(row(phone, dash, "bravo-plan").locator(".row-select")).to_be_visible()
     bar = phone.locator(".bulk-bar")
     expect(bar).to_be_visible()
     box = bar.bounding_box()
@@ -523,16 +528,15 @@ def test_share_sheet_changes_access_with_undo_and_copies_the_share_url(page, das
     open_dashboard(page, dash)
     sheet = open_sheet(page, dash, "bravo-plan")
     assert page.evaluate("document.activeElement.id") == "sharing-title"
-    expect(sheet.locator(".sheet-title")).to_have_text("Bravo plan")
+    expect(sheet.locator("#sharing-title")).to_have_text("Share · Bravo plan")
     expect(sheet.locator(".sp-save")).to_be_hidden()
-    # Safari does not focus a clicked radio, so the keyboard selects it.
-    sheet.get_by_label("Only people you add").focus()
-    page.keyboard.press("Space")
+    # A change on the select saves at once. There is no Save button.
+    pick_access(page, sheet, "private")
     expect(sheet.locator(".toast")).to_contain_text("Only you can open this")
     expect(row(page, dash, "bravo-plan").locator(".badge.scope")).to_have_text("private")
     assert api_draft(dash, "bravo-plan")["visibility"] == "private"
-    # Focus stays on the checked radio after the panel is drawn again.
-    assert page.evaluate("document.activeElement.value") == "private"
+    # Focus stays on the select after the panel is drawn again.
+    assert page.evaluate("[document.activeElement.name, document.activeElement.value]") == ["visibility", "private"]
     sheet.locator(".sp-copy").click()
     expect(sheet.locator(".toast").last).to_have_text("Link copied · only you can open it")
     if chromium:
@@ -557,10 +561,11 @@ def test_share_sheet_adds_changes_and_removes_a_person(page, dash):
     expect(grant).to_be_visible()
     expect(sheet.locator(".toast").last).to_contain_text("Added pal@example.test")
     assert page.evaluate("document.activeElement.name") == "value"
-    grant.get_by_role("button", name="Editor").click()
+    expect(sheet.locator(".sp-add input[name=value]")).to_have_value("")
+    choose_role(grant, "Editor")
     expect(sheet.locator('.sp-grant[data-value="pal@example.test"]')).to_have_attribute("data-role", "editor")
     expect(sheet.locator(".toast").last).to_contain_text("can now edit")
-    sheet.get_by_role("button", name="Remove pal@example.test").click()
+    choose_role(grant, "Remove pal@example.test")
     expect(sheet.locator(".sp-grant")).to_have_count(0)
     sheet.locator(".toast button", has_text="Undo").last.click()
     expect(sheet.locator('.sp-grant[data-value="pal@example.test"]')).to_have_attribute("data-role", "editor")
@@ -591,25 +596,40 @@ def hold_fetch(page, match, method):
     return lambda: page.evaluate("window.__held.shift()()")
 
 
-def pick_access(page, sheet, label):
-    sheet.get_by_label(label).focus()
-    page.keyboard.press("Space")
+def pick_access(page, sheet, value):
+    select = sheet.locator(".sp-access select")
+    select.focus()
+    select.select_option(value)
+
+
+def choose_role(grant, name):
+    grant.locator(".sp-role-trigger").click()
+    grant.get_by_role("button", name=name).click()
+
+
+def long_press(page, target):
+    box = target.bounding_box()
+    point = {"bubbles": True, "pointerType": "touch", "isPrimary": True,
+             "clientX": box["x"] + box["width"] / 2, "clientY": box["y"] + box["height"] / 2}
+    target.dispatch_event("pointerdown", point)
+    page.wait_for_timeout(650)
+    target.dispatch_event("pointerup", point)
 
 
 def test_share_sheet_keeps_the_last_of_quick_access_changes(page, dash):
     # A reply that comes back late must not undo a newer, stricter choice.
     open_dashboard(page, dash)
     sheet = open_sheet(page, dash, "bravo-plan")
-    first = sheet.locator(".sp-access input:checked").input_value()
+    first = sheet.locator(".sp-access select").input_value()
     assert first not in {"private", "authenticated"}
     release = hold_fetch(page, "/sharing", "POST")
-    pick_access(page, sheet, "Anyone signed in")
+    pick_access(page, sheet, "authenticated")
     page.wait_for_function("() => window.__held.length === 1")
-    pick_access(page, sheet, "Anyone with the link")
-    pick_access(page, sheet, "Only people you add")
+    pick_access(page, sheet, "link")
+    pick_access(page, sheet, "private")
     release()
     expect(sheet.locator(".toast")).to_contain_text("Only you can open this")
-    expect(sheet.locator(".sp-access input:checked")).to_have_value("private")
+    expect(sheet.locator(".sp-access select")).to_have_value("private")
     assert api_draft(dash, "bravo-plan")["visibility"] == "private"
     # The middle choice was replaced while it waited, so only two changes went to the server.
     sent = page.evaluate("window.__sent")
@@ -633,7 +653,7 @@ def test_share_sheet_reports_a_role_change_from_the_add_box_with_undo(page, dash
     add.press("Enter")
     grant = sheet.locator('.sp-grant[data-value="pal@example.test"]')
     expect(grant).to_be_visible()
-    grant.get_by_role("button", name="Editor").click()
+    choose_role(grant, "Editor")
     expect(grant).to_have_attribute("data-role", "editor")
     # The add box has no type, and it adds the same person again as a viewer.
     add = sheet.locator(".sp-add input[name=value]")
@@ -659,7 +679,7 @@ def test_share_sheet_shows_only_the_newest_open_request(page, dash):
     page.wait_for_function("() => window.__held.length === 0")
     page.wait_for_timeout(200)
     expect(sheet.locator("[data-share-panel]")).to_have_attribute("data-draft-id", dash.ids["bravo-plan"])
-    expect(sheet.locator(".sheet-title")).to_have_text("Bravo plan")
+    expect(sheet.locator("#sharing-title")).to_have_text("Share · Bravo plan")
     assert same_page(page)
     assert not dash.errors
 
@@ -730,13 +750,194 @@ def test_share_link_opens_the_share_page_without_javascript(new_context, page, d
     with phone.expect_navigation():
         row(phone, dash, "charlie-plan").locator("a.share-link").click()
     assert phone.url.endswith(f"/dashboard/drafts/{dash.ids['charlie-plan']}/share?return=/dashboard")
-    expect(phone.locator(".crumb a")).to_have_text("← Drafts")
+    # A phone hides the site bar. The panel head has the way back.
+    expect(phone.locator("header.top, .top").first).to_be_hidden()
+    expect(phone.locator(".sp-back")).to_have_attribute("href", f"{dash.base}/dashboard")
     expect(phone.locator(".sp-save")).to_be_visible()
     expect(phone.locator(".sp-copy")).to_be_hidden()
     assert phone.locator(".sp-url").evaluate("(e) => getComputedStyle(e).userSelect") == "all"
-    phone.get_by_label("Anyone with the link").check()
+    phone.locator(".sp-access select").select_option("link")
     with phone.expect_navigation():
         phone.locator(".sp-save").click()
     assert phone.url.endswith("/share?return=/dashboard")
-    expect(phone.locator(".badge.scope")).to_have_text("link")
+    expect(phone.locator(".sp-access select")).to_have_value("link")
+    # The role menu is a details element, so it works with no script.
+    phone.locator(".sp-add input[name=value]").fill("pal@example.test")
+    with phone.expect_navigation():
+        phone.locator(".sp-add .sp-go").click()
+    pal = phone.locator('.sp-grant[data-value="pal@example.test"]')
+    pal.locator(".sp-role-trigger").click()
+    with phone.expect_navigation():
+        pal.get_by_role("button", name="Editor").click()
+    expect(phone.locator('.sp-grant[data-value="pal@example.test"]')).to_have_attribute("data-role", "editor")
     assert phone.evaluate("document.documentElement.scrollWidth") <= 390
+
+
+# Sibling controls must line up: the same height, radius, and vertical center within 1px.
+ALIGN = """(sheet) => {
+  const boxes = (sel) => [...sheet.querySelectorAll(sel)].filter((n) => n.getClientRects().length)
+    .map((n) => { const r = n.getBoundingClientRect(); return { h: r.height, mid: r.top + r.height / 2,
+      radius: getComputedStyle(n).borderTopLeftRadius, name: n.className || n.tagName }; });
+  const pairs = [...sheet.querySelectorAll('.sp-grant')].map((li) => {
+    const who = li.querySelector('.sp-who').getBoundingClientRect();
+    const role = li.querySelector('.sp-role-trigger').getBoundingClientRect();
+    return Math.abs((who.top + who.height / 2) - (role.top + role.height / 2));
+  });
+  return { actions: boxes('.sp-actions > :is(button, a)'), add: boxes('.sp-add > :is(input[name=value], button)'),
+    select: boxes('.sp-access select'), grants: pairs };
+}"""
+
+
+def assert_aligned(sheet, height):
+    geo = sheet.evaluate(ALIGN)
+    for group in ("actions", "add"):
+        boxes = geo[group]
+        assert len(boxes) >= 2, geo
+        assert max(b["h"] for b in boxes) - min(b["h"] for b in boxes) <= 1, geo
+        assert max(b["mid"] for b in boxes) - min(b["mid"] for b in boxes) <= 1, geo
+        assert len({b["radius"] for b in boxes}) == 1, geo
+        assert all(abs(b["h"] - height) <= 1 for b in boxes), (height, geo)
+    assert all(gap <= 1 for gap in geo["grants"]), geo
+
+
+@pytest.mark.parametrize("width,height,touch,size", [(382, 580, True, 44), (594, 368, True, 36), (1280, 900, False, 36)])
+def test_share_sheet_controls_line_up(new_context, page, dash, width, height, touch, size):
+    phone = device_page(new_context, page, dash, width, height, touch=touch)
+    open_dashboard(phone, dash)
+    phone.evaluate("navigator.share = () => Promise.resolve()")
+    for value in ("pal@example.test", "ann@example.test"):
+        dash.api(f"/api/drafts/{dash.ids['alpha-plan']}/sharing/grants", "POST", {"type": "email", "value": value},
+                 token=TOKEN)
+    sheet = open_sheet(phone, dash, "alpha-plan")
+    expect(sheet.locator(".sp-native")).to_be_visible()
+    expect(sheet.locator(".sp-grant")).to_have_count(2)
+    assert_aligned(sheet, size)
+    assert sheet.locator(".sp-open").get_attribute("aria-label") == "Open"
+    expect(sheet.locator(".sp-url")).to_be_hidden()
+    # A touch field has 16px text, so iOS does not zoom in on focus.
+    if touch:
+        for sel in (".sp-add input[name=value]", ".sp-access select"):
+            assert sheet.locator(sel).evaluate("(e) => parseFloat(getComputedStyle(e).fontSize)") >= 16
+    # More opens by itself only on a wide and tall screen.
+    more = sheet.locator(".sp-more")
+    if width > 700 and height > 480:
+        expect(more).to_have_attribute("open", "")
+    else:
+        expect(more).not_to_have_attribute("open", "")
+    assert not dash.errors
+
+
+def test_add_keeps_its_node_and_more_stays_open(page, dash):
+    page.set_viewport_size({"width": 1280, "height": 900})
+    open_dashboard(page, dash)
+    sheet = open_sheet(page, dash, "alpha-plan")
+    page.evaluate("window.__add = document.querySelector('dialog.share-sheet .sp-add input[name=value]')")
+    expect(sheet.locator(".sp-more")).to_have_attribute("open", "")
+    for value in ("pal@example.test", "ann@example.test"):
+        add = sheet.locator(".sp-add input[name=value]")
+        add.fill(value)
+        add.press("Enter")
+        expect(sheet.locator(f'.sp-grant[data-value="{value}"]')).to_be_visible()
+        expect(add).to_have_value("")
+    assert page.evaluate("window.__add === document.querySelector('dialog.share-sheet .sp-add input[name=value]')")
+    assert page.evaluate("document.activeElement === window.__add")
+    expect(sheet.locator(".sp-more")).to_have_attribute("open", "")
+    assert not dash.errors
+
+
+def test_role_menu_opens_one_at_a_time_and_closes_on_escape(page, dash):
+    for value in ("pal@example.test", "ann@example.test"):
+        dash.api(f"/api/drafts/{dash.ids['alpha-plan']}/sharing/grants", "POST", {"type": "email", "value": value},
+                 token=TOKEN)
+    open_dashboard(page, dash)
+    sheet = open_sheet(page, dash, "alpha-plan")
+    menus = sheet.locator("details.sp-role-menu")
+    menus.nth(0).locator("summary").click()
+    expect(menus.nth(0)).to_have_attribute("open", "")
+    # The open menu covers the row below it, so the keyboard opens the next one.
+    menus.nth(1).locator("summary").focus()
+    page.keyboard.press("Enter")
+    expect(menus.nth(1)).to_have_attribute("open", "")
+    expect(menus.nth(0)).not_to_have_attribute("open", "")
+    # The open menu stays inside the sheet.
+    pop = menus.nth(1).locator(".sp-menu").bounding_box()
+    frame = sheet.bounding_box()
+    assert pop["y"] >= frame["y"] and pop["y"] + pop["height"] <= frame["y"] + frame["height"] + 1, (pop, frame)
+    # Escape closes the menu first. The sheet stays open.
+    page.keyboard.press("Escape")
+    expect(menus.nth(1)).not_to_have_attribute("open", "")
+    expect(sheet).to_have_attribute("open", "")
+    menus.nth(0).locator("summary").click()
+    sheet.locator(".sp-audience").click()
+    expect(menus.nth(0)).not_to_have_attribute("open", "")
+    page.keyboard.press("Escape")
+    expect(sheet).not_to_have_attribute("open", "")
+    assert not dash.errors
+
+
+def test_keyboard_mode_hides_the_controls_above_the_add_field(new_context, page, dash):
+    phone = device_page(new_context, page, dash, 382, 580)
+    open_dashboard(phone, dash)
+    sheet = open_sheet(phone, dash, "alpha-plan")
+    add = sheet.locator(".sp-add input[name=value]")
+    add.focus()
+    expect(phone.locator("html.kb-open")).to_have_count(1)
+    expect(sheet.locator(".sp-access")).to_be_hidden()
+    expect(sheet.locator(".sp-actions")).to_be_hidden()
+    expect(add).to_be_visible()
+    assert phone.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--vvh')").endswith("px")
+    sheet.locator("#sharing-title").focus()
+    expect(phone.locator("html.kb-open")).to_have_count(0)
+    expect(sheet.locator(".sp-access")).to_be_visible()
+    assert not dash.errors
+
+
+def test_detail_page_manage_opens_the_sheet(page, dash):
+    page.goto(f"{dash.base}/dashboard/drafts/{dash.ids['bravo-plan']}")
+    page.wait_for_selector("html.js-ready", state="attached")
+    summary = page.locator("[data-share-summary]")
+    expect(summary.locator(".sp-copy")).to_be_visible()
+    # The script ignores the full panel in <noscript>, so the page has no second panel.
+    assert page.locator("main [data-share-panel]").count() == 0
+    summary.get_by_role("link", name="Manage").click()
+    sheet = page.locator("dialog.share-sheet")
+    expect(sheet).to_have_attribute("open", "")
+    expect(sheet.locator("#sharing-title")).to_have_text("Share · Bravo plan")
+    pick_access(page, sheet, "private")
+    expect(summary.locator(".badge.scope")).to_have_text("private")
+    expect(summary.locator(".dot")).to_have_class("dot vis-private")
+    assert not dash.errors
+
+
+def test_row_share_link_dot_follows_the_access(page, dash):
+    open_dashboard(page, dash)
+    sheet = open_sheet(page, dash, "charlie-plan")
+    pick_access(page, sheet, "private")
+    expect(row(page, dash, "charlie-plan").locator("a.share-link .dot")).to_have_class("dot vis-private")
+    assert not dash.errors
+
+
+def test_wide_short_share_page_keeps_the_draft_title(new_context, page, dash):
+    phone = device_page(new_context, page, dash, 844, 390)
+    phone.goto(f"{dash.base}/dashboard/drafts/{dash.ids['bravo-plan']}/share?return=/dashboard")
+    phone.wait_for_selector("html.js-ready", state="attached")
+    expect(phone.locator(".sp-head .sheet-title")).to_be_visible()
+    expect(phone.locator("#sharing-title")).to_contain_text("Bravo plan")
+    assert not dash.errors
+
+
+def test_role_menu_replaces_when_keyboard_mode_closes(new_context, page, dash):
+    for name in ("a", "b", "c", "d", "e"):
+        dash.api(f"/api/drafts/{dash.ids['alpha-plan']}/sharing/grants", "POST",
+                 {"type": "email", "value": f"{name}@example.test"}, token=TOKEN)
+    phone = device_page(new_context, page, dash, 382, 580)
+    open_dashboard(phone, dash)
+    sheet = open_sheet(phone, dash, "alpha-plan")
+    sheet.locator(".sp-add input[name=value]").focus()
+    expect(phone.locator("html.kb-open")).to_have_count(1)
+    menu = sheet.locator("details.sp-role-menu").nth(1)
+    menu.locator("summary").click()
+    expect(phone.locator("html.kb-open")).to_have_count(0)
+    pop = menu.locator(".sp-menu").bounding_box()
+    assert pop["y"] + pop["height"] <= 580 + 1, pop
+    assert not dash.errors

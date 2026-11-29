@@ -402,7 +402,7 @@ dialog.share-sheet[open]{display:block}
 .share-sheet .sp-top{position:sticky;top:0;z-index:3;background:var(--bg)}
 .share-sheet .sp-head{padding-right:4px}
 .sheet-title{overflow:hidden;text-overflow:ellipsis}
-@media(min-width:701px){.share-page .sp-head .sheet-title{display:none}}
+@media(min-width:701px) and (min-height:481px){.share-page .sp-head .sheet-title{display:none}}
 @media(min-width:701px) and (min-height:481px){dialog.share-sheet{width:min(440px,100%%);height:100dvh;max-height:none;margin:0 0 0 auto;border-width:0 0 0 1px;border-radius:0}}
 @media(max-width:700px){.sp{--sp-x:14px}.sp-head{height:44px}.sp-actions{padding:8px var(--sp-x)}.share-summary{margin-left:0}.share-summary .actions{flex:1 1 100%%}.share-summary .actions>.sp-copy{flex:1 1 auto}.draft-row .row-meta .share-link{display:inline-flex}}
 @media(max-width:480px),(max-height:480px){.sp-av{display:none}}
@@ -415,7 +415,7 @@ dialog.share-sheet[open]{display:block}
 .kb-open .sp-main{grid-template-columns:minmax(0,1fr)}
 .kb-open .sp-right{border-left:0}
 .kb-open dialog.share-sheet{inset:var(--vvt, 0px) 0 auto;height:auto;max-height:var(--vvh, 100dvh);margin:0 auto;border-radius:0 0 12px 12px}
-.kb-open .toasts,.kb-open.has-bulk .toasts{top:calc(8px + env(safe-area-inset-top, 0px));bottom:auto}
+.kb-open .toasts{top:calc(8px + env(safe-area-inset-top, 0px));bottom:auto}
 """
 
 WEB_CSS = (_BASE_CSS + _DASH_CSS + _ADAPTIVE_CSS + _SHARE_CSS).strip() % {"light": _LIGHT, "dark": _DARK}
@@ -1164,7 +1164,7 @@ def render_sharing(base_url: str, session: dict, sharing: dict, *, next_path: st
     body += '<h2 id="sharing-title" tabindex="-1"><span class="sp-kicker">Share</span>'
     if title:
         body += f'<span class="sheet-title"><span aria-hidden="true"> · </span>{esc(title)}</span>'
-    body += '</h2></div><div class="sp-actions" data-part="head-attrs">'
+    body += '</h2></div><div class="sp-actions">'
     body += '<button type="button" class="sp-copy" hidden>Copy link</button>'
     body += '<button type="button" class="sp-native secondary" hidden>Share…</button>'
     if share_url:
@@ -1266,7 +1266,7 @@ def _render_grant_row(action_base: str, hidden: str, grant: dict, counts: dict[s
            f'<span class="sp-av" aria-hidden="true">{esc(_initials(name))}</span>'
            f'<span class="sp-who"><span class="sp-name">{esc(name)}</span>'
            f'<span class="sp-sub">{esc(_grant_sub(grant, name, counts))}</span></span>'
-           f'<details class="sp-role-menu"><summary class="sp-role-trigger">{role.capitalize()}'
+           f'<details class="sp-role-menu"><summary class="sp-role-trigger">{esc(role.capitalize())}'
            f'<span class="sr-only">, role of {esc(name)}</span><span class="sp-caret" aria-hidden="true"></span></summary>'
            f'<div class="sp-menu"><form method="post" action="{action_base}/grants" class="sp-role" role="group"'
            f' aria-label="Role of {esc(name)}">{hidden}{principal}')

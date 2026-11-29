@@ -457,7 +457,10 @@ function focusKey(panel) {
   }
   const chips = $$('.sp-suggest .chip', panel);
   const at = chips.indexOf(node);
-  if (at >= 0) return () => $$('.sp-suggest .chip', panel)[Math.min(at, chips.length - 2)];
+  if (at >= 0) return () => {
+    const next = $$('.sp-suggest .chip', panel);
+    return next[Math.min(at, next.length - 1)];
+  };
   return null;
 }
 const PARTS = ['audience', 'access', 'grants', 'suggest'];
@@ -608,7 +611,7 @@ async function runShare(id, task, q) {
   const data = await post(sharingUrl(id, tail), { ...body, ...(nextPath ? { next: nextPath } : {}) });
   remember(id, data);
   // The Add field empties after a save, unless the user typed something new while it was sent.
-  if (task.input?.isConnected && task.input.value.trim() === String(body.value || '').trim()) task.input.value = '';
+  if (task.input?.isConnected && task.input.value.trim() === task.clearIf) task.input.value = '';
   const next = q.tasks[0];
   if (kind && next?.kind === kind && !next.undoOf) {
     // A newer change of the same kind waits. It draws the panel, and its Undo goes back to this state.
@@ -649,8 +652,9 @@ function shareSubmit(panel, form, submitter) {
   delete body.csrf;
   const kind = form.matches('.sp-ws') ? 'workspace' : form.matches('.sp-access') ? 'visibility' : '';
   const tail = kind ? '' : form.matches('.sp-x') ? '/revoke' : '/grants';
-  const input = form.matches('.sp-add') ? $('input[name=value]', form) : null;
-  enqueue(id, { kind, tail, body, panel, input, scope: sheet.contains(panel) ? sheet : document });
+  const input = form.matches('.sp-add, .sp-pick') ? $('.sp-add input[name=value]', panel) : null;
+  const clearIf = input ? input.value.trim() : '';
+  enqueue(id, { kind, tail, body, panel, input, clearIf, scope: sheet.contains(panel) ? sheet : document });
 }
 document.addEventListener('submit', (event) => {
   const panel = event.target.closest?.('[data-share-panel]');
@@ -722,7 +726,10 @@ function syncViewport() {
     else if (!typing && html.classList.contains('kb-open')) {
       clearTimeout(kbTimer);
       kbTimer = setTimeout(() => {
-        if (!document.activeElement?.closest?.('[data-share-panel] .sp-add')) html.classList.remove('kb-open');
+        if (!document.activeElement?.closest?.('[data-share-panel] .sp-add')) {
+          html.classList.remove('kb-open');
+          openRoleMenus().forEach(placeMenu);
+        }
       }, 250);
     }
   });

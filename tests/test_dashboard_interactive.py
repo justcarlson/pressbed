@@ -915,3 +915,29 @@ def test_row_share_link_dot_follows_the_access(page, dash):
     pick_access(page, sheet, "private")
     expect(row(page, dash, "charlie-plan").locator("a.share-link .dot")).to_have_class("dot vis-private")
     assert not dash.errors
+
+
+def test_wide_short_share_page_keeps_the_draft_title(new_context, page, dash):
+    phone = device_page(new_context, page, dash, 844, 390)
+    phone.goto(f"{dash.base}/dashboard/drafts/{dash.ids['bravo-plan']}/share?return=/dashboard")
+    phone.wait_for_selector("html.js-ready", state="attached")
+    expect(phone.locator(".sp-head .sheet-title")).to_be_visible()
+    expect(phone.locator("#sharing-title")).to_contain_text("Bravo plan")
+    assert not dash.errors
+
+
+def test_role_menu_replaces_when_keyboard_mode_closes(new_context, page, dash):
+    for name in ("a", "b", "c", "d", "e"):
+        dash.api(f"/api/drafts/{dash.ids['alpha-plan']}/sharing/grants", "POST",
+                 {"type": "email", "value": f"{name}@example.test"}, token=TOKEN)
+    phone = device_page(new_context, page, dash, 382, 580)
+    open_dashboard(phone, dash)
+    sheet = open_sheet(phone, dash, "alpha-plan")
+    sheet.locator(".sp-add input[name=value]").focus()
+    expect(phone.locator("html.kb-open")).to_have_count(1)
+    menu = sheet.locator("details.sp-role-menu").nth(1)
+    menu.locator("summary").click()
+    expect(phone.locator("html.kb-open")).to_have_count(0)
+    pop = menu.locator(".sp-menu").bounding_box()
+    assert pop["y"] + pop["height"] <= 580 + 1, pop
+    assert not dash.errors

@@ -14,8 +14,11 @@ class SearchTextParser extends HtmlParser {
   private size = 0;
   private depth = 0;
 
-  constructor(private readonly limit: number) {
+  private readonly limit: number;
+
+  constructor(limit: number) {
     super();
+    this.limit = limit;
   }
 
   protected override handleStartTag(tag: string, _attrs: Attrs): void {

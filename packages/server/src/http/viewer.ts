@@ -1,0 +1,385 @@
+/**
+ * Draft pages: `/d/*` reads, share previews, `preview.png` and the source API.
+ *
+ * Port of `parse_draft_route`, `serve_viewer`, `serve_preview`, `serve_source`, the top-bar chrome
+ * helpers and `audit_view` in `tailplan_server.py`.
+ */
+/* oxlint-disable executor/no-redundant-primitive-cast, executor/no-double-cast -- store documents are untyped JSON rows (Doc) */
+import { Brand, HtmlRewriters, PreviewPng } from "@pressbed/core";
+import { Effect } from "effect";
+import { ROLE_RANK, draftRole, sharedRole } from "../store/rbac.ts";
+import type { Grant } from "../store/rbac.ts";
+import type { StoreError } from "../store/errors.ts";
+import { titleFromHtml } from "../store/util.ts";
+import type { Doc } from "../store/util.ts";
+import { stop } from "./context.ts";
+import type { Ctx, Early, Reply, Who } from "./context.ts";
+import { parseQs, unquoteStrict } from "./pyurl.ts";
+import {
+  document,
+  draftRedirect,
+  json,
+  storageUnavailable,
+  unauthorized,
+  urlHostname,
+  viewRedirect,
+} from "./reply.ts";
+import {
+  asIdentity,
+  apiIdentity,
+  auditEvent,
+  draftViewer,
+  gateDraft,
+  notFoundReply,
+  relativeTarget,
+  str,
+  viewCredentials,
+} from "./session.ts";
+import { DRAFT_REF_RE } from "./security.ts";
+
+export interface DraftRoute {
+  readonly ref: string;
+  readonly version: number | undefined;
+  readonly parts: ReadonlyArray<string>;
+  readonly rawAlias: boolean;
+  readonly rawWithSlash: boolean;
+  readonly pagePath: string;
+}
+
+/** Parse `/d/<ref>[/v/<n>][/<page>]`; `undefined` for anything that is not a draft route. */
+export const parseDraftRoute = (path: string): DraftRoute | undefined => {
+  if (!path.startsWith("/d/")) {
+    return undefined;
+  }
+  const segments: Array<string> = [];
+  for (const raw of path.split("/").slice(1)) {
+    const decoded = unquoteStrict(raw);
+    if (decoded === undefined) {
+      return undefined;
+    }
+    if (decoded.includes("/") || decoded.includes("\\") || decoded.includes("\u0000")) {
+      return undefined;
+    }
+    if (decoded === "." || decoded === "..") {
+      return undefined;
+    }
+    segments.push(decoded);
+  }
+  if (segments.length < 2 || segments[0] !== "d" || !DRAFT_REF_RE.test(segments[1] as string)) {
+    return undefined;
+  }
+  const ref = (segments[1] as string).toLowerCase();
+  let parts = segments.slice(2);
+  let version: number | undefined;
+  if (parts.length > 0 && parts[0] === "v") {
+    if (parts.length < 2 || !/^[1-9][0-9]{0,8}$/.test(parts[1] as string)) {
+      return undefined;
+    }
+    version = Number.parseInt(parts[1] as string, 10);
+    parts = parts.slice(2);
+  }
+  let rawAlias = false;
+  let rawWithSlash = false;
+  if (
+    parts.length > 0 &&
+    (parts[0] === "raw" || parts[0] === "content") &&
+    (parts.length === 1 || (parts.length === 2 && parts[1] === ""))
+  ) {
+    rawAlias = true;
+    rawWithSlash = parts.length === 2 && parts[1] === "";
+    parts = [""];
+  }
+  return { ref, version, parts, rawAlias, rawWithSlash, pagePath: parts.join("/") };
+};
+
+// --- Top bar -----------------------------------------------------------------------------------
+
+/** The stored bytes with no top bar: API and CLI reads, read-back checks and `?chrome=0`. */
+export const chromeBypassed = (ctx: Ctx): boolean => {
+  if (ctx.header("Authorization")) {
+    return true;
+  }
+  if (Brand.isCliUserAgent(ctx.header("User-Agent"))) {
+    return true;
+  }
+  const query = parseQs(ctx.query, true);
+  return "verify" in query || (query["chrome"] ?? []).includes("0");
+};
+
+const passiveCanManage = (
+  ctx: Ctx,
+  identity: Who,
+  draft: Doc,
+  grants: ReadonlyArray<Grant>,
+): boolean => {
+  if (identity["ownerLogin"] && (draft["accountId"] ?? "local") === "local") {
+    return true;
+  }
+  const auth = ctx.shared.config.auth;
+  const resolved = auth.policy.resolve({
+    email: str(identity["email"]) ?? null,
+    emailVerified: Boolean(identity["emailVerified"]),
+    groups: [],
+    tailscaleLogin: str(identity["tailscaleLogin"]) ?? null,
+  });
+  if (resolved !== null && resolved.instanceRole === "admin") {
+    return true;
+  }
+  const role = sharedRole(asIdentity(identity) as never, draft, grants, auth);
+  return role !== null && (ROLE_RANK[role] ?? 0) >= (ROLE_RANK["editor"] ?? 0);
+};
+
+/** `manage`, `view` or `undefined` (no bar) for this reader. */
+const chromeMode = (
+  ctx: Ctx,
+  draft: Doc,
+  identity: Who | undefined,
+): Effect.Effect<"manage" | "view" | undefined, StoreError> =>
+  Effect.gen(function* () {
+    if (identity === undefined || identity["policyMatched"] !== true) {
+      return undefined; // An anonymous reader or a tailnet guest gets no bar.
+    }
+    const grants = (yield* ctx.shared.store.listGrants(
+      String(draft["draftId"]),
+    )) as unknown as ReadonlyArray<Grant>;
+    const role = draftRole(asIdentity(identity), draft, grants, ctx.shared.config.auth);
+    if (role === null) {
+      return undefined;
+    }
+    if (identity["passive"]) {
+      return passiveCanManage(ctx, identity, draft, grants) ? "manage" : "view";
+    }
+    return (ROLE_RANK[role] ?? 0) >= (ROLE_RANK["editor"] ?? 0) ? "manage" : "view";
+  });
+
+/** The top bar markup for this request, or `undefined` for the stored bytes. */
+export const draftChrome = (
+  ctx: Ctx,
+  draft: Doc,
+  identity: Who | undefined,
+  options: { readonly title: string; readonly version: number; readonly versioned: boolean },
+): Effect.Effect<string | undefined, StoreError> =>
+  Effect.gen(function* () {
+    if (chromeBypassed(ctx)) {
+      return undefined;
+    }
+    let reader = identity;
+    if (reader === undefined) {
+      // Find a signed-in or passive reader of a public draft, for the bar only. Reads state only.
+      reader = (yield* draftViewer(ctx, draft, true)).identity;
+    }
+    const mode = yield* chromeMode(ctx, draft, reader);
+    if (mode === undefined) {
+      return undefined;
+    }
+    const base = ctx.baseUrl.replace(/\/+$/, "");
+    const ref = str(draft["slug"]) || String(draft["draftId"]);
+    const shareUrl = options.versioned
+      ? `${base}/d/${String(draft["draftId"])}/v/${options.version}/share`
+      : `${base}/d/${ref}/share`;
+    return HtmlRewriters.chromeBarHtml({
+      base,
+      manage: mode === "manage",
+      draftId: String(draft["draftId"]),
+      title: options.title,
+      version: options.version,
+      returnPath: relativeTarget(ctx),
+      shareUrl,
+    });
+  });
+
+/** Record a `draft.view` event for a reader. */
+const auditView = (
+  ctx: Ctx,
+  identity: Who,
+  source: string,
+  draftId: string,
+  version: number,
+  path: string,
+): Effect.Effect<void> => {
+  let detail: Doc = { version, path };
+  let actor: Doc = identity;
+  if (source === "tailscale_header") {
+    actor = { accountId: null, email: identity["email"] || identity["tailscaleLogin"] };
+    detail = { authMethod: "tailscale_header", actorLogin: identity["tailscaleLogin"], ...detail };
+  }
+  return auditEvent(ctx, "draft.view", actor, "draft", draftId, { detail });
+};
+
+const isMultiPage = (record: Doc | undefined): boolean =>
+  record !== undefined &&
+  Number(record["pageCount"] ?? 1) > 1 &&
+  Array.isArray(record["pages"]) &&
+  record["pages"].length > 0;
+
+/** Map a storage failure of a view route to `503`. */
+const storage = <A>(
+  effect: Effect.Effect<A, StoreError | Early>,
+): Effect.Effect<A, Early | StoreError> =>
+  Effect.catchTag(effect as Effect.Effect<A, StoreError | Early>, "StorageError", () =>
+    stop(storageUnavailable()),
+  ) as Effect.Effect<A, Early | StoreError>;
+
+/** `serve_viewer`: one draft page. */
+export const serveViewer = (
+  ctx: Ctx,
+  route: DraftRoute,
+  path: string,
+  query: string,
+  headOnly: boolean,
+): Effect.Effect<Reply, Early | StoreError> =>
+  storage(
+    Effect.gen(function* () {
+      const { store } = ctx.shared;
+      const redirectBase = ctx.listener.redirectViewBaseUrl;
+      if (redirectBase) {
+        return viewRedirect(redirectBase, path, query);
+      }
+      const gate = yield* gateDraft(ctx, route.ref, false);
+      const page = yield* store.getPage(route.ref, route.version ?? null, route.pagePath);
+      if (page === undefined) {
+        return notFoundReply(ctx);
+      }
+      const { draft, version, doc, allowScripts, redirect, record } = page;
+      const multiPage = isMultiPage(record);
+      if (route.rawWithSlash && multiPage) {
+        return draftRedirect(ctx, path.slice(0, -1), query);
+      }
+      if (route.pagePath === "" && route.parts.length === 0 && multiPage) {
+        return draftRedirect(ctx, `${path}/`, query);
+      }
+      if (redirect === "slash") {
+        return draftRedirect(ctx, `${path}/`, query);
+      }
+      if (doc === null) {
+        return notFoundReply(ctx);
+      }
+      const { identity, source } = gate;
+      const draftId = String(draft["draftId"]);
+      const credentials = viewCredentials(
+        ctx,
+        identity,
+        source,
+        draftId,
+        multiPage && !route.rawAlias,
+      );
+      if (identity !== undefined && !headOnly) {
+        yield* auditView(ctx, identity, source, draftId, version, route.pagePath || "index.html");
+      }
+      const title =
+        version === draft["latestVersionNumber"]
+          ? String(draft["title"])
+          : titleFromHtml(doc, str(record?.["filename"]));
+      const chrome = route.rawAlias
+        ? undefined
+        : yield* draftChrome(ctx, draft, identity, {
+            title,
+            version,
+            versioned: route.version !== undefined,
+          });
+      return document(doc, {
+        draftId,
+        version,
+        allowInlineScripts: allowScripts,
+        cookies: credentials.cookies,
+        viewToken: credentials.viewToken,
+        chrome,
+      });
+    }),
+  );
+
+/** `serve_preview`: the `/share` page and `preview.png` of a draft. */
+export const servePreview = (
+  ctx: Ctx,
+  match: { readonly ref: string; readonly version: string | undefined; readonly kind: string },
+  headOnly: boolean,
+): Effect.Effect<Reply, Early | StoreError> =>
+  storage(
+    Effect.gen(function* () {
+      const { store } = ctx.shared;
+      if (ctx.listener.redirectViewBaseUrl) {
+        return viewRedirect(ctx.listener.redirectViewBaseUrl, ctx.routePath, ctx.query);
+      }
+      const requested = match.version === undefined ? null : Number.parseInt(match.version, 10);
+      const gate = yield* gateDraft(ctx, match.ref, false);
+      const page = yield* store.getPage(match.ref, requested, "");
+      if (page === undefined || page.doc === null) {
+        return notFoundReply(ctx);
+      }
+      const { draft, version, doc, allowScripts } = page;
+      const { identity, source } = gate;
+      const draftId = String(draft["draftId"]);
+      if (identity !== undefined && !headOnly) {
+        yield* auditView(ctx, identity, source, draftId, version, match.kind);
+      }
+      const record = page.record ?? {};
+      const title =
+        version === draft["latestVersionNumber"]
+          ? String(draft["title"])
+          : titleFromHtml(doc, str(record["filename"]));
+      if (match.kind === "preview.png") {
+        const raw = PreviewPng.previewPng(title, urlHostname(ctx.baseUrl) ?? "Pressbed");
+        return {
+          status: 200,
+          headers: [
+            ["Content-Type", "image/png"],
+            ["Content-Length", String(raw.length)],
+            ["Cache-Control", "private, no-store"],
+            ["X-Content-Type-Options", "nosniff"],
+            ["Referrer-Policy", "no-referrer"],
+            ["Content-Security-Policy", "default-src 'none'"],
+            ...Brand.draftResponseHeaders(draftId, version),
+          ],
+          body: raw,
+        };
+      }
+      const base = ctx.baseUrl.replace(/\/+$/, "");
+      const refForUrl = str(draft["slug"]) || draftId;
+      const root = `${base}/d/${refForUrl}`;
+      const idRoot = `${base}/d/${draftId}`;
+      const imageUrl = `${idRoot}/v/${version}/preview.png`;
+      const shareUrl =
+        match.version !== undefined ? `${idRoot}/v/${version}/share` : `${root}/share`;
+      const credentials = viewCredentials(ctx, identity, source, draftId, isMultiPage(record));
+      const chrome = yield* draftChrome(ctx, draft, identity, {
+        title,
+        version,
+        versioned: match.version !== undefined,
+      });
+      return document(HtmlRewriters.previewDocument(doc, title, imageUrl, shareUrl), {
+        draftId,
+        version,
+        allowInlineScripts: allowScripts,
+        cookies: credentials.cookies,
+        viewToken: credentials.viewToken,
+        chrome,
+      });
+    }),
+  );
+
+/** `serve_source`: the source JSON of a draft. */
+export const serveSource = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early | StoreError> =>
+  storage(
+    Effect.gen(function* () {
+      const { store, rateLimiter, config } = ctx.shared;
+      const wait = yield* rateLimiter.allow(`source-ip:${ctx.sourceIp}`, config.uploadIpLimit);
+      if (wait > 0) {
+        return json(429, { ok: false, error: "Rate limit exceeded." }, [
+          ["Retry-After", String(wait)],
+        ]);
+      }
+      if (ctx.header("Authorization") && (yield* apiIdentity(ctx)) === undefined) {
+        return unauthorized();
+      }
+      const { identity } = yield* gateDraft(ctx, ref, true);
+      const accountId = identity === undefined ? null : String(identity["accountId"]);
+      const source = yield* store.getSource(ref, accountId);
+      if (source === undefined) {
+        return json(404, { ok: false, error: "Draft not found." });
+      }
+      if (identity !== undefined) {
+        yield* auditEvent(ctx, "draft.source", identity, "draft", String(source["draftId"]));
+      }
+      return json(200, source);
+    }),
+  );

@@ -1,0 +1,624 @@
+/**
+ * `POST /api/check` and `POST /api/uploads`: port of `handle_check`, the upload half of `do_POST`,
+ * `_extract_upload_pages` and `upload_sharing` in `tailplan_server.py`.
+ *
+ * Each handler is `(ctx) => Effect<Reply, Early | StoreError>`. A refusal that Python sends with
+ * `send_json` and `return` fails with `Early` here. The `except` chain at the end of `do_POST`
+ * becomes a map from the typed store errors to the same replies.
+ *
+ * Helpers that Python gets from its own modules and that core, themes or ui do not export are
+ * local: `normalizeSlug`, `uploadMetadata`, `bundlePages` (core `uiBundlePages` drops the bundle
+ * metadata), `renderContent` (the Python type checks on the render options) and `keyErrorText`.
+ */
+import { randomBytes } from "node:crypto";
+import { Data, Effect, Option, Predicate } from "effect";
+import { HtmlValidator, Schemas } from "@pressbed/core";
+import { isLayout, LAYOUT_IDS, render, ThemeError } from "@pressbed/themes";
+import { bundle, isOptedIn } from "@pressbed/ui";
+import type { BundleMeta } from "@pressbed/ui";
+import { pyStrip } from "@pressbed/ui/py";
+import { uiAuditFields } from "@pressbed/core/audit";
+import type { StoreError } from "../../store/errors.ts";
+import { normalizeTagList } from "../../store/drafts.ts";
+import { VISIBILITY_RANK, draftWorkspace, effectiveVisibility } from "../../store/rbac.ts";
+import { publishWorkspaces, workspaceAllowed } from "../../store/rbac.ts";
+import type { Identity } from "../../store/rbac.ts";
+import type { PageInput } from "../../store/upsert.ts";
+import { cleanText } from "../../store/util.ts";
+import type { Doc } from "../../store/util.ts";
+import { readLargeJsonBody } from "../body.ts";
+import { stop } from "../context.ts";
+import type { Ctx, Early, Reply } from "../context.ts";
+import { json, storageUnavailable, unauthorized } from "../reply.ts";
+import { DRAFT_ID_RE, SANDBOX_LIMITS, WORKSPACE_RE, uploadGrants } from "../security.ts";
+import type { UploadGrant } from "../security.ts";
+import { apiIdentity, auditEvent, withRoles } from "../session.ts";
+
+const { IDEMPOTENCY_KEY_RE, MAX_HTML_BYTES, MAX_PAGES_PER_UPLOAD, pagePathProblem, slugProblem } =
+  Schemas;
+
+/** A `TypeError`, `UnicodeEncodeError` or stray `ValueError`: the reply is 400 "Upload metadata is invalid." */
+class MetadataInvalid extends Data.TaggedError("MetadataInvalid")<{}> {}
+
+const fail = (status: number, error: string) => stop(json(status, { ok: false, error }));
+
+const own = (payload: Doc, key: string): boolean => Object.hasOwn(payload, key);
+
+/** A value no option accepts, so the themes layer fails it at the step Python would. */
+const INVALID = "\u0000invalid";
+
+// --- Small Python ports ------------------------------------------------------------------------
+
+/** `normalize_slug`: stripped and lower case; `""` for a value that is not text. */
+const normalizeSlug = (value: unknown): string | undefined => {
+  if (value === null || value === undefined) {
+    return undefined;
+  }
+  return Predicate.isString(value) ? pyStrip(value).toLowerCase() : "";
+};
+
+/** `value.encode("utf-8")` fails on a lone surrogate. */
+const hasLoneSurrogate = (text: string): boolean => /\p{Surrogate}/u.test(text);
+
+/** `clean_text`, including its `UnicodeEncodeError` on a lone surrogate. */
+const cleanStrict = (value: unknown, limit = 255): Effect.Effect<string | null, MetadataInvalid> =>
+  Predicate.isString(value) && hasLoneSurrogate(value)
+    ? Effect.fail(new MetadataInvalid())
+    : Effect.succeed(cleanText(value, limit) ?? null);
+
+const METADATA_FIELDS: ReadonlyArray<readonly [string, number]> = [
+  ["repoOrg", 255],
+  ["repoName", 255],
+  ["repoHost", 255],
+  ["gitBranch", 255],
+  ["gitCommitSha", 255],
+  ["gitCommitSubject", 1000],
+  ["ciRunUrl", 2048],
+  ["ciActor", 255],
+  ["ciProvider", 255],
+  ["cliVersion", 255],
+];
+
+/** `upload_metadata`: the known fields, cleaned. Anything but an object is a `TypeError`. */
+const uploadMetadata = (value: unknown): Effect.Effect<Doc, MetadataInvalid> =>
+  Effect.gen(function* () {
+    if (!Predicate.isObject(value) || Array.isArray(value)) {
+      return yield* new MetadataInvalid();
+    }
+    const fields = value as Doc;
+    const result: Doc = {};
+    for (const [field, limit] of METADATA_FIELDS) {
+      result[field] = yield* cleanStrict(fields[field], limit);
+    }
+    result["gitDirty"] = typeof fields["gitDirty"] === "boolean" ? fields["gitDirty"] : null;
+    return result;
+  });
+
+/** Python `repr(str)`, for the `KeyError` text. */
+const pyStrRepr = (text: string): string => {
+  const quote = text.includes("'") && !text.includes('"') ? '"' : "'";
+  let out = "";
+  for (const char of text) {
+    const code = char.codePointAt(0) ?? 0;
+    if (char === "\\") out += "\\\\";
+    else if (char === quote) out += `\\${char}`;
+    else if (char === "\n") out += "\\n";
+    else if (char === "\r") out += "\\r";
+    else if (char === "\t") out += "\\t";
+    else if (code < 0x20 || code === 0x7f) out += `\\x${code.toString(16).padStart(2, "0")}`;
+    else out += char;
+  }
+  return quote + out + quote;
+};
+
+/** `str(KeyError(message)).strip("'")`. */
+const keyErrorText = (message: string): string => pyStrRepr(message).replace(/^'+|'+$/g, "");
+
+// --- Pages -------------------------------------------------------------------------------------
+
+/** One string option: its default when absent, the marker for a value that is not text. */
+const textOption = (payload: Doc, key: string, fallback: string): string => {
+  if (!own(payload, key)) {
+    return fallback;
+  }
+  const value = payload[key];
+  return Predicate.isString(value) ? value : INVALID;
+};
+
+/** An option where `null` means unset (`typography`, `mode`). */
+const optionalOption = (payload: Doc, key: string): string | undefined => {
+  const value = payload[key];
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  return Predicate.isString(value) ? value : INVALID;
+};
+
+/** `tailplan_themes.render` with its Python type checks, in Python's order. */
+const renderContent = (payload: Doc) =>
+  Effect.gen(function* () {
+    const content = payload["content"];
+    const format = textOption(payload, "format", "markdown");
+    const filename = textOption(payload, "filename", "document.md");
+    const theme = textOption(payload, "theme", "auto");
+    const documentType = textOption(payload, "documentType", "document");
+    const layout = textOption(payload, "layout", "reading");
+    if (!Predicate.isString(content) || pyStrip(content) === "") {
+      return yield* new ThemeError({ message: "Content must be a nonempty string" });
+    }
+    if (format !== "markdown" && format !== "text") {
+      return yield* new ThemeError({ message: "Format must be markdown or text" });
+    }
+    if (!isLayout(layout)) {
+      return yield* new ThemeError({
+        message: "Unknown layout. Supported layouts: " + LAYOUT_IDS.join(", "),
+      });
+    }
+    if (layout === "brief" && format !== "markdown") {
+      return yield* new ThemeError({ message: "The brief layout requires Markdown content" });
+    }
+    if (filename === INVALID) {
+      return yield* new ThemeError({ message: "Filename must be a string" });
+    }
+    const badTarget = theme === INVALID || documentType === INVALID;
+    return yield* render(content, {
+      format,
+      filename,
+      theme: theme === INVALID ? "auto" : theme,
+      documentType: badTarget ? INVALID : documentType,
+      layout,
+      typography: optionalOption(payload, "typography"),
+      mode: optionalOption(payload, "mode"),
+    });
+  });
+
+const THEME_OPTION_KEYS = ["theme", "documentType", "layout", "format", "typography", "mode"];
+
+interface Extracted {
+  readonly pages: ReadonlyArray<unknown>;
+  readonly theme: Doc | undefined;
+}
+
+/** `_extract_upload_pages`. A `ValueError` of Python is a `ThemeError` here. */
+const extractUploadPages = (payload: Doc): Effect.Effect<Extracted, ThemeError> =>
+  Effect.gen(function* () {
+    if (own(payload, "content")) {
+      if (own(payload, "html") || own(payload, "files")) {
+        return yield* new ThemeError({ message: "Send content, html, or files, not multiple." });
+      }
+      const { doc, frozen } = yield* renderContent(payload);
+      return { pages: [{ path: "index.html", html: doc }], theme: frozen };
+    }
+    if (THEME_OPTION_KEYS.some((key) => own(payload, key))) {
+      return yield* new ThemeError({ message: "Theme options require Markdown or text content" });
+    }
+    if (own(payload, "files")) {
+      if (own(payload, "html")) {
+        return yield* new ThemeError({ message: "Send html or files, not both." });
+      }
+      const files = payload["files"];
+      if (!Array.isArray(files)) {
+        return yield* new ThemeError({ message: "files must be a list." });
+      }
+      const pages = (files as ReadonlyArray<unknown>).map((item) =>
+        Predicate.isObject(item) && !Array.isArray(item)
+          ? { path: (item as Doc)["path"] ?? null, html: (item as Doc)["html"] ?? null }
+          : item,
+      );
+      return { pages, theme: undefined };
+    }
+    return { pages: [{ path: "index.html", html: payload["html"] ?? null }], theme: undefined };
+  });
+
+const optedIn = Option.liftThrowable(isOptedIn);
+
+/** `ui_bundle_pages`: the pages and the bundle metadata of the index page, or of the first one. */
+const bundlePages = (
+  pages: ReadonlyArray<unknown>,
+): { readonly pages: ReadonlyArray<unknown>; readonly meta: BundleMeta | undefined } => {
+  let chosen: BundleMeta | undefined;
+  const out = pages.map((entry) => {
+    if (!Predicate.isObject(entry) || Array.isArray(entry)) {
+      return entry;
+    }
+    const doc = (entry as Doc)["html"];
+    if (!Predicate.isString(doc) || hasLoneSurrogate(doc)) {
+      return entry;
+    }
+    if (!Option.getOrElse(optedIn(doc), () => false)) {
+      return entry;
+    }
+    const [bundled, meta] = bundle(doc, "standalone");
+    const next: Doc = { ...(entry as Doc), html: bundled };
+    if (chosen === undefined || next["path"] === "index.html") {
+      chosen = meta;
+    }
+    return next;
+  });
+  return { pages: out, meta: chosen };
+};
+
+const validate = (pages: ReadonlyArray<unknown>) =>
+  HtmlValidator.validateUpload(pages, { pagePathProblem });
+
+// --- Identity and limits -----------------------------------------------------------------------
+
+/** The Bearer identity, else the anonymous one when the server allows it. 503 when storage fails. */
+const callerIdentity = (ctx: Ctx, anonymous: Doc): Effect.Effect<Doc, Early | StoreError> =>
+  Effect.gen(function* () {
+    const found = yield* apiIdentity(ctx).pipe(
+      Effect.catchTag("StorageError", () => stop(storageUnavailable())),
+    );
+    if (found !== undefined) {
+      return found;
+    }
+    if (ctx.shared.config.allowAnonymousUploads && !ctx.header("Authorization")) {
+      return anonymous;
+    }
+    return yield* stop(unauthorized());
+  });
+
+/** `rate_allowed`: count the request, or end the route with 429 and `Retry-After`. */
+const rateAllowed = (ctx: Ctx, key: string, maximum: number): Effect.Effect<void, Early> =>
+  Effect.flatMap(ctx.shared.rateLimiter.allow(key, maximum, 60), (wait) =>
+    wait === 0
+      ? Effect.void
+      : stop(
+          json(429, { ok: false, error: "Rate limit exceeded." }, [["Retry-After", String(wait)]]),
+        ),
+  );
+
+// --- POST /api/check ---------------------------------------------------------------------------
+
+export const handleCheck = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
+  Effect.gen(function* () {
+    const { config, store } = ctx.shared;
+    const identity = yield* callerIdentity(ctx, {
+      accountId: "anonymous",
+      accountName: "Anonymous",
+      apiKeyId: "anonymous",
+      apiKeyName: "Anonymous",
+    });
+    const accountId = String(identity["accountId"]);
+    const keyId = String(identity["apiKeyId"]);
+    yield* rateAllowed(ctx, "check-ip:" + ctx.sourceIp, config.uploadIpLimit);
+    yield* rateAllowed(ctx, "check-key:" + keyId, config.uploadKeyLimit);
+    const payload = yield* readLargeJsonBody(ctx, { allowEmpty: true });
+    const report: Doc = {
+      ok: true,
+      account: {
+        id: identity["accountId"],
+        name: "accountName" in identity ? identity["accountName"] : identity["accountId"],
+        apiKeyName: "apiKeyName" in identity ? identity["apiKeyName"] : identity["apiKeyId"],
+      },
+      flags: [],
+      limits: { maxBytes: MAX_HTML_BYTES, maxPages: MAX_PAGES_PER_UPLOAD },
+      capabilities: {
+        inlineScripts: accountId !== "anonymous",
+        multiPage: MAX_PAGES_PER_UPLOAD > 1,
+        customUrls: accountId !== "anonymous",
+        externalAssets: "https images, video, audio, fonts, and stylesheets",
+        blockedInSandbox: SANDBOX_LIMITS,
+      },
+    };
+    if (["html", "files", "content"].some((key) => own(payload, key))) {
+      const checked = yield* Effect.gen(function* () {
+        const extracted = yield* extractUploadPages(payload);
+        const pages = own(payload, "content")
+          ? extracted.pages
+          : bundlePages(extracted.pages).pages;
+        return validate(pages);
+      }).pipe(
+        Effect.map(Option.some),
+        Effect.catchTag("ThemeError", (error) =>
+          Effect.sync(() => {
+            report["ok"] = false;
+            report["issues"] = [
+              // oxlint-disable-next-line executor/no-unknown-error-message -- ThemeError is a typed error with a message
+              { level: "error", code: "invalid-input", message: error.message, count: 1 },
+            ];
+            // oxlint-disable-next-line executor/no-unknown-error-message -- ThemeError is a typed error with a message
+            report["errors"] = [error.message];
+            report["warnings"] = [];
+            return Option.none<ReturnType<typeof validate>>();
+          }),
+        ),
+      );
+      if (Option.isSome(checked)) {
+        const validation = checked.value;
+        report["ok"] = validation.ok;
+        report["totalBytes"] = validation.totalBytes;
+        report["pages"] = validation.pages.map((page) => ({
+          path: page.path,
+          bytes: page.bytes,
+          title: page.title,
+          hasScripts: page.hasScripts,
+        }));
+        report["issues"] = validation.issues;
+        report["errors"] = validation.errors;
+        report["warnings"] = validation.warnings;
+      }
+    }
+    if (own(payload, "slug") && payload["slug"] !== null) {
+      const slugValue = normalizeSlug(payload["slug"]) ?? "";
+      const status: Doc =
+        accountId === "anonymous"
+          ? {
+              slug: slugValue,
+              status: "unavailable",
+              message: "Custom URLs require an authenticated account.",
+            }
+          : yield* store.slugStatus(slugValue, accountId);
+      report["slug"] = status;
+      if (status["status"] === "unavailable" || status["status"] === "taken") {
+        report["ok"] = false;
+      }
+    }
+    return json(200, report);
+  }).pipe(Effect.catchTag("StorageError", () => Effect.succeed(storageUnavailable())));
+
+// --- upload_sharing ----------------------------------------------------------------------------
+
+interface Sharing {
+  workspace?: string;
+  visibility?: string;
+  grants?: ReadonlyArray<UploadGrant>;
+  defaultWorkspace?: string;
+}
+
+const present = (value: unknown): boolean => value !== undefined && value !== null;
+
+/** `upload_sharing`: check the workspace, visibility and grants. A refusal fails with `Early`. */
+const uploadSharing = (
+  ctx: Ctx,
+  identity: Doc,
+  payload: Doc,
+  roles: Doc,
+  creatingNew: boolean,
+): Effect.Effect<Sharing, Early | MetadataInvalid> =>
+  Effect.gen(function* () {
+    const auth = ctx.shared.config.auth;
+    const anonymous = identity["accountId"] === "anonymous";
+    const raw: Doc = {};
+    for (const field of ["workspace", "visibility", "grants"]) {
+      if (!present(payload[field])) {
+        continue;
+      }
+      if (anonymous) {
+        return yield* fail(403, "Sharing options require an authenticated account.");
+      }
+      raw[field] = payload[field];
+    }
+    const sharing: Sharing = {};
+    const visibility = raw["visibility"];
+    if (present(visibility)) {
+      if (typeof visibility === "object") {
+        // An unhashable value is a `TypeError` in Python.
+        return yield* new MetadataInvalid();
+      }
+      if (!Predicate.isString(visibility) || !Object.hasOwn(VISIBILITY_RANK, visibility)) {
+        return yield* fail(422, "visibility must be private, workspace, authenticated, or link.");
+      }
+      if ((VISIBILITY_RANK[visibility] ?? 0) > (VISIBILITY_RANK[auth.maxVisibility] ?? 0)) {
+        return yield* fail(422, `visibility exceeds the server maximum (${auth.maxVisibility}).`);
+      }
+    }
+    // Keep Python's key order: workspace, visibility, grants, then defaultWorkspace.
+    const workspace = raw["workspace"];
+    const rolesDefault = roles["defaultWorkspace"];
+    const preferred =
+      Predicate.isString(rolesDefault) && rolesDefault !== ""
+        ? rolesDefault
+        : auth.policy.defaultWorkspace;
+    if (present(workspace)) {
+      if (!Predicate.isString(workspace) || !WORKSPACE_RE.test(workspace)) {
+        return yield* fail(422, "workspace must be a lowercase workspace name.");
+      }
+      // With no policy, /api/me lists the default workspace, so a named upload there works too.
+      const openDefault = !auth.policy.configured && workspace === preferred;
+      if (!(openDefault || workspaceAllowed(roles as Identity, workspace))) {
+        return yield* fail(403, "You cannot publish to that workspace.");
+      }
+      sharing.workspace = workspace;
+    }
+    if (present(visibility)) {
+      // oxlint-disable-next-line executor/no-redundant-primitive-cast -- `present` does not narrow the type
+      sharing.visibility = visibility as string;
+    }
+    if ("grants" in raw) {
+      sharing.grants = [];
+    }
+    if (!present(workspace) && creatingNew) {
+      let defaultWs = preferred;
+      if (auth.policy.configured && !anonymous) {
+        // Use the first workspace that /api/me and /connect show when the default is read-only.
+        defaultWs = publishWorkspaces(roles as Identity, auth)[0] ?? defaultWs;
+        if (!workspaceAllowed(roles as Identity, defaultWs)) {
+          return yield* fail(403, "You cannot publish to that workspace.");
+        }
+      }
+      sharing.defaultWorkspace = defaultWs;
+    }
+    if ("grants" in raw) {
+      const grants = uploadGrants(raw["grants"]);
+      if (!grants.ok) {
+        return yield* fail(422, grants.error);
+      }
+      sharing.grants = grants.grants;
+    }
+    return sharing;
+  });
+
+// --- POST /api/uploads -------------------------------------------------------------------------
+
+const upload = (ctx: Ctx, identity: Doc) =>
+  Effect.gen(function* () {
+    const { config, store } = ctx.shared;
+    const auth = config.auth;
+    const accountId = String(identity["accountId"]);
+    const payload = yield* readLargeJsonBody(ctx);
+    const extracted = yield* extractUploadPages(payload).pipe(
+      Effect.catchTag("ThemeError", (error) => fail(422, error.message)),
+    );
+    const withContent = own(payload, "content");
+    const bundled = withContent ? undefined : bundlePages(extracted.pages);
+    const pages = bundled?.pages ?? extracted.pages;
+    const validation = validate(pages);
+    if (!validation.ok) {
+      return yield* stop(
+        json(422, {
+          ok: false,
+          errors: validation.errors,
+          warnings: validation.warnings,
+          issues: validation.issues,
+        }),
+      );
+    }
+    const slug = own(payload, "slug") ? normalizeSlug(payload["slug"]) : undefined;
+    if (slug !== undefined) {
+      if (accountId === "anonymous") {
+        return yield* fail(403, "Custom URLs require an authenticated account.");
+      }
+      const problem = slugProblem(slug);
+      if (problem !== undefined) {
+        return yield* fail(422, problem);
+      }
+    }
+    const filename = payload["filename"] ?? null;
+    const draftId = payload["draftId"] ?? null;
+    if (filename !== null && !Predicate.isString(filename)) {
+      return yield* fail(400, "filename must be a string.");
+    }
+    if (Predicate.isString(filename) && hasLoneSurrogate(filename)) {
+      return yield* fail(400, "filename contains invalid Unicode.");
+    }
+    if (draftId !== null && (!Predicate.isString(draftId) || !DRAFT_ID_RE.test(draftId))) {
+      return yield* fail(400, "draftId is invalid.");
+    }
+    const roles: Doc = (yield* withRoles(ctx, identity)) ?? {};
+    const creatingNew =
+      draftId === null && (slug === undefined || (yield* store.resolveDraft(slug)) === undefined);
+    const sharing = yield* uploadSharing(ctx, identity, payload, roles, creatingNew);
+    const requestKey = ctx.header("Idempotency-Key") ?? null;
+    if (requestKey !== null && !IDEMPOTENCY_KEY_RE.test(requestKey)) {
+      return yield* fail(400, "Idempotency-Key is invalid.");
+    }
+    let tags: ReadonlyArray<string> | null = null;
+    if (present(payload["tags"])) {
+      tags = yield* normalizeTagList(payload["tags"]).pipe(
+        Effect.catchTag("InvalidInput", (error) => fail(422, error.message)),
+      );
+    }
+    let favorite: boolean | null = null;
+    if (present(payload["favorite"])) {
+      if (typeof payload["favorite"] !== "boolean") {
+        return yield* fail(400, "favorite must be true or false.");
+      }
+      favorite = payload["favorite"];
+    }
+    const checked = pages as ReadonlyArray<PageInput>;
+    const indexHtml = checked.find((page) => page.path === "index.html")?.html ?? "";
+    const frozenTheme = extracted.theme;
+    const metadata: Doc = {
+      ...(yield* uploadMetadata(own(payload, "metadata") ? payload["metadata"] : {})),
+      ...(frozenTheme !== undefined && Object.keys(frozenTheme).length > 0
+        ? { theme: frozenTheme }
+        : {}),
+    };
+    const description = yield* cleanStrict(payload["description"], 1000);
+    const result = yield* store.upsert({
+      html: indexHtml,
+      filename,
+      draftId,
+      baseUrl: ctx.baseUrl,
+      requestKey,
+      accountId,
+      description,
+      metadata,
+      audit: {
+        apiKeyId: identity["apiKeyId"],
+        sourceIp: ctx.sourceIp,
+        userAgent: cleanText(ctx.header("User-Agent")) ?? null,
+        requestId: randomBytes(16).toString("hex"),
+      },
+      files: checked.length > 1 ? checked : null,
+      slug: slug ?? null,
+      validation: validation.pages,
+      workspace: sharing.workspace ?? null,
+      defaultWorkspace: sharing.defaultWorkspace ?? null,
+      visibility: sharing.visibility ?? null,
+      grants: sharing.grants ?? null,
+      tags,
+      favorite,
+    });
+    const { created: createdFlag, ...rest } = result;
+    const created = createdFlag === true;
+    const status = created ? 201 : 200;
+    const draftIdOut = String(rest["draftId"]);
+    const stored = (yield* store.resolveDraft(draftIdOut)) ?? {};
+    const { defaultWorkspace, ...auditSharing } = sharing;
+    if (!("workspace" in auditSharing) && defaultWorkspace && created) {
+      auditSharing.workspace = defaultWorkspace;
+    }
+    yield* auditEvent(ctx, "draft.upload", roles, "draft", draftIdOut, {
+      detail: {
+        created,
+        version: rest["versionNumber"] ?? null,
+        ...auditSharing,
+        ...uiAuditFields(bundled?.meta as Doc | undefined),
+      },
+    });
+    if (!rest["replayed"]) {
+      for (const grant of sharing.grants ?? []) {
+        yield* auditEvent(ctx, "sharing.grant", roles, "draft", draftIdOut, {
+          detail: { type: grant.type, value: grant.value, role: grant.role },
+        });
+      }
+    }
+    return json(status, {
+      ok: true,
+      ...rest,
+      workspace: draftWorkspace(stored, auth),
+      visibility: effectiveVisibility(stored, auth),
+      viewerAuthMode: auth.viewerMode,
+      warnings: validation.warnings,
+      shareUrl: String(rest["publicUrl"]) + "/share",
+    });
+  });
+
+export const handleUpload = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
+  Effect.gen(function* () {
+    const { config } = ctx.shared;
+    const identity = yield* callerIdentity(ctx, { accountId: "anonymous", apiKeyId: "anonymous" });
+    yield* rateAllowed(ctx, "upload-ip:" + ctx.sourceIp, config.uploadIpLimit);
+    yield* rateAllowed(ctx, "upload-key:" + String(identity["apiKeyId"]), config.uploadKeyLimit);
+    return yield* upload(ctx, identity).pipe(
+      Effect.catchTags({
+        MetadataInvalid: () =>
+          Effect.succeed(json(400, { ok: false, error: "Upload metadata is invalid." })),
+        InvalidInput: () =>
+          Effect.succeed(json(400, { ok: false, error: "Upload metadata is invalid." })),
+        IdempotencyConflict: (error) =>
+          Effect.succeed(json(409, { ok: false, error: error.message })),
+        ConflictError: (error) =>
+          Effect.succeed(
+            json(409, {
+              ok: false,
+              error: error.message,
+              ...(error.code ? { code: error.code } : {}),
+            }),
+          ),
+        NotFoundError: (error) =>
+          Effect.succeed(json(404, { ok: false, error: keyErrorText(error.message) })),
+        // `PermissionError` is an `OSError`, so Python answers 503 like a storage failure.
+        StorageError: () => Effect.succeed(storageUnavailable()),
+        PermissionDenied: () => Effect.succeed(storageUnavailable()),
+        // `PolicyLimit` is a plain `Exception`: the catch-all answers 500.
+        PolicyLimit: () =>
+          Effect.succeed(json(500, { ok: false, error: "Internal server error." })),
+      }),
+      Effect.catchDefect(() =>
+        Effect.succeed(json(500, { ok: false, error: "Internal server error." })),
+      ),
+    );
+  });

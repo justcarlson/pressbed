@@ -282,8 +282,11 @@ export const addViewToken = (href: string, token: string): string | undefined =>
 class ViewLinkRewriter extends PyHtmlParser {
   readonly edits: Array<Edit> = [];
 
-  constructor(private readonly token: string) {
+  private readonly token: string;
+
+  constructor(token: string) {
     super({ convertCharrefs: true });
+    this.token = token;
   }
 
   protected override handleStartTag(tag: string, attrs: Attrs): void {
@@ -344,8 +347,11 @@ class BodyFinder extends PyHtmlParser {
   private textTag: string | undefined = undefined;
   private templateDepth = 0;
 
-  constructor(private readonly doc: string) {
+  private readonly doc: string;
+
+  constructor(doc: string) {
     super({ convertCharrefs: false });
+    this.doc = doc;
   }
 
   private skipping(): boolean {

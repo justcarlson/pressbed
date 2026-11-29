@@ -1,0 +1,467 @@
+/**
+ * Command-line and environment configuration for `pressbed-server`.
+ *
+ * Port of `parse_args`, `build_auth_config` and `load_session_secret` in `tailplan_server.py`.
+ * Every flag keeps its name and every `PRESSBED_*` env var keeps its `TAILPLAN_*` alias, through
+ * `resolveEnv`. A bad value fails with `ConfigError`, which `main.ts` prints and maps to exit 2.
+ */
+/* oxlint-disable no-control-regex, executor/no-try-catch-or-throw, executor/no-unknown-error-message -- argv, URL and file-read boundary: Python argparse and urlparse semantics, platform error text */
+import { Brand, Oidc, Schemas } from "@pressbed/core";
+import { Effect, FileSystem, Path, Schema } from "effect";
+import { homedir } from "node:os";
+import { AuthConfig, RBACPolicy } from "../store/rbac.ts";
+import {
+  DEFAULT_MAX_HANDLERS,
+  DEFAULT_READ_TIMEOUT,
+  DEFAULT_SESSION_TTL,
+  MAX_SESSION_TTL,
+  MIN_SESSION_TTL,
+  constantTimeEqual,
+  parseAllowedLogins,
+  parseAuthModes,
+} from "./security.ts";
+
+export class ConfigError extends Schema.TaggedError<ConfigError>()("ConfigError", {
+  message: Schema.String,
+  /** Process exit status: 2 for a usage error (argparse), 1 for a runtime refusal. */
+  exitCode: Schema.Number,
+}) {}
+
+const usage = (message: string) => new ConfigError({ message, exitCode: 2 });
+const refusal = (message: string) => new ConfigError({ message, exitCode: 1 });
+
+export const DEFAULT_VIEWER_404_LIMIT = 30;
+export const OIDC_DEFAULT_SCOPES = "openid profile email groups";
+
+export interface ServerConfig {
+  readonly host: string;
+  readonly port: number;
+  readonly proxyHost: string | undefined;
+  readonly proxyPort: number | undefined;
+  readonly dataDir: string;
+  /** The bootstrap upload token. */
+  readonly token: string;
+  /** A dedicated cookie signing secret, or undefined to derive one from the token. */
+  readonly sessionSecret: string | undefined;
+  /** The configured public origin, with no trailing slash. Empty when `auto` or unset. */
+  readonly baseUrl: string;
+  readonly autoBaseUrl: boolean;
+  readonly trustTailscale: boolean;
+  readonly tailscaleViewer: boolean;
+  readonly ownerLogin: string;
+  readonly allowedLogins: ReadonlySet<string>;
+  readonly viewer404Limit: number;
+  readonly allowAnonymousUploads: boolean;
+  readonly uploadIpLimit: number;
+  readonly uploadKeyLimit: number;
+  readonly redirectViewBaseUrl: string;
+  readonly auth: AuthConfig;
+  readonly oidc: Oidc.OidcConfig | undefined;
+  readonly readTimeoutSeconds: number;
+  readonly maxHandlers: number;
+}
+
+// --- Flag parsing ------------------------------------------------------------------------------
+
+interface FlagSpec {
+  readonly name: string;
+  readonly boolean: boolean;
+}
+
+const FLAGS: ReadonlyArray<FlagSpec> = [
+  ...[
+    "host",
+    "port",
+    "proxy-host",
+    "proxy-port",
+    "data-dir",
+    "token-file",
+    "session-secret-file",
+    "base-url",
+    "owner-login",
+    "allowed-logins",
+    "viewer-404-limit",
+    "upload-ip-limit",
+    "upload-key-limit",
+    "redirect-view-base-url",
+    "auth-modes",
+    "oidc-issuer",
+    "oidc-client-id",
+    "oidc-client-secret-file",
+    "oidc-scopes",
+    "oidc-groups-claim",
+    "oidc-link-emails",
+    "session-ttl-seconds",
+    "rbac-policy-file",
+    "viewer-auth-mode",
+    "max-visibility",
+    "read-timeout",
+    "max-handlers",
+  ].map((name) => ({ name, boolean: false })),
+  ...[
+    "trust-tailscale-identity",
+    "tailscale-viewer",
+    "allow-anonymous-uploads",
+    "oidc-allow-private-issuer",
+  ].map((name) => ({ name, boolean: true })),
+];
+
+/** Split argv into raw flag values. Accepts `--flag value` and `--flag=value`. */
+export const splitFlags = (
+  argv: ReadonlyArray<string>,
+): Effect.Effect<ReadonlyMap<string, string>, ConfigError> =>
+  Effect.gen(function* () {
+    const values = new Map<string, string>();
+    for (let index = 0; index < argv.length; index += 1) {
+      const arg = argv[index] ?? "";
+      if (!arg.startsWith("--")) {
+        return yield* usage(`unrecognized arguments: ${arg}`);
+      }
+      const equals = arg.indexOf("=");
+      const name = (equals < 0 ? arg : arg.slice(0, equals)).slice(2);
+      const spec = FLAGS.find((flag) => flag.name === name);
+      if (spec === undefined) {
+        return yield* usage(`unrecognized arguments: ${arg}`);
+      }
+      if (spec.boolean) {
+        if (equals >= 0) {
+          return yield* usage(`argument --${name}: ignored explicit argument`);
+        }
+        values.set(name, "1");
+        continue;
+      }
+      if (equals >= 0) {
+        values.set(name, arg.slice(equals + 1));
+        continue;
+      }
+      const next = argv[index + 1];
+      if (next === undefined || (next.startsWith("--") && next.length > 2)) {
+        return yield* usage(`argument --${name}: expected one argument`);
+      }
+      values.set(name, next);
+      index += 1;
+    }
+    return values;
+  });
+
+const parseInteger = (flag: string, text: string): Effect.Effect<number, ConfigError> =>
+  /^\s*[+-]?\d+\s*$/.test(text)
+    ? Effect.succeed(Number.parseInt(text, 10))
+    : Effect.fail(usage(`argument --${flag}: invalid int value: '${text}'`));
+
+const parsePort = (flag: string, text: string): Effect.Effect<number, ConfigError> =>
+  Effect.gen(function* () {
+    if (!/^\s*[+-]?\d+\s*$/.test(text)) {
+      return yield* usage(`argument --${flag}: must be an integer TCP port`);
+    }
+    const port = Number.parseInt(text, 10);
+    if (port < 1 || port > 65_535) {
+      return yield* usage(`argument --${flag}: must be between 1 and 65535`);
+    }
+    return port;
+  });
+
+/** Port of `_redirect_base_url`: an absolute HTTPS URL without credentials, query or fragment. */
+export const parseRedirectBaseUrl = (value: string): Effect.Effect<string, ConfigError> =>
+  Effect.gen(function* () {
+    const bad = (why: string) => usage(`argument --redirect-view-base-url: ${why}`);
+    if (/[\s\u0000-\u001f]/.test(value)) {
+      return yield* bad("must not contain whitespace or control characters");
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(value);
+    } catch {
+      return yield* bad("must be an absolute HTTPS URL without credentials, query, or fragment");
+    }
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.hostname === "" ||
+      parsed.username !== "" ||
+      parsed.password !== "" ||
+      parsed.search !== "" ||
+      parsed.hash !== "" ||
+      value.includes("?") ||
+      value.includes("#") ||
+      value.includes(";")
+    ) {
+      return yield* bad("must be an absolute HTTPS URL without credentials, query, or fragment");
+    }
+    return value.replace(/\/+$/, "");
+  });
+
+const home = (): string => {
+  try {
+    return process.env["HOME"] ?? homedir();
+  } catch {
+    return "/";
+  }
+};
+
+const expandUser = (path: string): string =>
+  path === "~" ? home() : path.startsWith("~/") ? home() + path.slice(1) : path;
+
+// --- Config build ------------------------------------------------------------------------------
+
+export interface LoadOptions {
+  readonly environ?: Brand.Environ;
+}
+
+/**
+ * Parse argv and the environment into a `ServerConfig`. Reads the token, session secret, OIDC
+ * client secret and RBAC policy files, and validates every cross-flag rule.
+ */
+export const loadConfig = (
+  argv: ReadonlyArray<string>,
+  options: LoadOptions = {},
+): Effect.Effect<ServerConfig, ConfigError, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const environ = options.environ ?? process.env;
+    const flags = yield* splitFlags(argv);
+
+    const env = (suffix: string, fallback = "") =>
+      Brand.resolveEnv(suffix, { environ, default: fallback }).pipe(
+        Effect.mapError((error) => usage(error.message)),
+      );
+    /** The flag value, else the env value, else the default. */
+    const option = (flag: string, suffix: string, fallback = "") =>
+      flags.has(flag) ? Effect.succeed(flags.get(flag) ?? "") : env(suffix, fallback);
+    const toggle = (flag: string, suffix: string) =>
+      flags.has(flag)
+        ? Effect.succeed(true)
+        : env(suffix).pipe(Effect.map((value) => value === "1"));
+
+    const configDir = yield* Brand.resolveConfigDir(home()).pipe(
+      Effect.catch(() => Effect.succeed(path.join(home(), Brand.CONFIG_DIR_NAME))),
+    );
+
+    const host = yield* option("host", "HOST", "127.0.0.1");
+    const port = yield* parsePort("port", yield* option("port", "PORT", "9127"));
+    const proxyHostText = yield* option("proxy-host", "PROXY_HOST");
+    const proxyHost = proxyHostText === "" && !flags.has("proxy-host") ? undefined : proxyHostText;
+    const proxyPortText = yield* option("proxy-port", "PROXY_PORT");
+    const proxyPort =
+      proxyPortText === "" ? undefined : yield* parsePort("proxy-port", proxyPortText);
+    const dataDirText = yield* option("data-dir", "DATA_DIR");
+    const dataDir = dataDirText === "" ? configDir : dataDirText;
+    const tokenFile = yield* option("token-file", "TOKEN_FILE", path.join(configDir, "token"));
+    const sessionSecretFileText = yield* option("session-secret-file", "SESSION_SECRET_FILE");
+    const sessionSecretFile = sessionSecretFileText === "" ? undefined : sessionSecretFileText;
+    const baseUrlRaw = yield* option("base-url", "BASE_URL");
+    const trustTailscale = yield* toggle("trust-tailscale-identity", "TRUST_TAILSCALE_IDENTITY");
+    const tailscaleViewerFlag = yield* toggle("tailscale-viewer", "TAILSCALE_VIEWER");
+    const ownerLogin = yield* option("owner-login", "OWNER_LOGIN");
+    const allowedLogins = parseAllowedLogins(yield* option("allowed-logins", "ALLOWED_LOGINS"));
+    const viewer404Limit = yield* parseInteger(
+      "viewer-404-limit",
+      yield* option("viewer-404-limit", "VIEWER_404_LIMIT", String(DEFAULT_VIEWER_404_LIMIT)),
+    );
+    const allowAnonymousUploads = yield* toggle(
+      "allow-anonymous-uploads",
+      "ALLOW_ANONYMOUS_UPLOADS",
+    );
+    const uploadIpLimit = yield* parseInteger(
+      "upload-ip-limit",
+      yield* option("upload-ip-limit", "UPLOAD_IP_LIMIT", "60"),
+    );
+    const uploadKeyLimit = yield* parseInteger(
+      "upload-key-limit",
+      yield* option("upload-key-limit", "UPLOAD_KEY_LIMIT", "30"),
+    );
+    const redirectText = yield* option("redirect-view-base-url", "REDIRECT_VIEW_BASE_URL");
+    const redirectViewBaseUrl =
+      redirectText === "" ? "" : yield* parseRedirectBaseUrl(redirectText);
+    const authModesText = yield* option("auth-modes", "AUTH_MODES");
+    const oidcIssuer = yield* option("oidc-issuer", "OIDC_ISSUER");
+    const oidcClientId = yield* option("oidc-client-id", "OIDC_CLIENT_ID");
+    const oidcSecretFileText = yield* option("oidc-client-secret-file", "OIDC_CLIENT_SECRET_FILE");
+    const oidcScopes = yield* option("oidc-scopes", "OIDC_SCOPES", OIDC_DEFAULT_SCOPES);
+    const oidcGroupsClaim = yield* option("oidc-groups-claim", "OIDC_GROUPS_CLAIM", "groups");
+    const oidcAllowPrivate = yield* toggle(
+      "oidc-allow-private-issuer",
+      "OIDC_ALLOW_PRIVATE_ISSUER",
+    );
+    const oidcLinkEmails = yield* option("oidc-link-emails", "OIDC_LINK_EMAILS");
+    const sessionTtl = yield* parseInteger(
+      "session-ttl-seconds",
+      yield* option("session-ttl-seconds", "SESSION_TTL_SECONDS", String(DEFAULT_SESSION_TTL)),
+    );
+    const rbacFileText = yield* option("rbac-policy-file", "RBAC_POLICY_FILE");
+    const viewerAuthMode = yield* option("viewer-auth-mode", "VIEWER_AUTH_MODE", "network");
+    const maxVisibility = yield* option("max-visibility", "MAX_VISIBILITY", "link");
+    const readTimeoutText = yield* option(
+      "read-timeout",
+      "READ_TIMEOUT",
+      String(DEFAULT_READ_TIMEOUT),
+    );
+    const maxHandlersText = yield* option(
+      "max-handlers",
+      "MAX_HANDLERS",
+      String(DEFAULT_MAX_HANDLERS),
+    );
+
+    const viewerModes: ReadonlyArray<string> = Schemas.VIEWER_AUTH_MODES;
+    if (!viewerModes.includes(viewerAuthMode)) {
+      return yield* usage(
+        `argument --viewer-auth-mode: invalid choice: '${viewerAuthMode}' (choose from ${viewerModes.map((mode) => `'${mode}'`).join(", ")})`,
+      );
+    }
+    const visibilities: ReadonlyArray<string> = Schemas.VISIBILITIES;
+    if (!visibilities.includes(maxVisibility)) {
+      return yield* usage(
+        `argument --max-visibility: invalid choice: '${maxVisibility}' (choose from ${visibilities.map((name) => `'${name}'`).join(", ")})`,
+      );
+    }
+    const readTimeoutSeconds = Number(readTimeoutText);
+    if (!Number.isFinite(readTimeoutSeconds) || readTimeoutSeconds <= 0) {
+      return yield* usage("argument --read-timeout: must be a positive number of seconds");
+    }
+    const maxHandlers = yield* parseInteger("max-handlers", maxHandlersText);
+    if (maxHandlers <= 0) {
+      return yield* usage("argument --max-handlers: must be positive");
+    }
+    if (sessionTtl < MIN_SESSION_TTL || sessionTtl > MAX_SESSION_TTL) {
+      return yield* usage("session TTL must be between 300 seconds and 90 days");
+    }
+    const modes = parseAuthModes(authModesText, oidcIssuer !== "");
+    if (!modes.ok) {
+      return yield* usage(modes.error);
+    }
+    if (modes.modes.includes("oidc") && oidcIssuer === "") {
+      return yield* usage("the oidc auth mode needs PRESSBED_OIDC_ISSUER");
+    }
+    if (uploadIpLimit < 1 || uploadKeyLimit < 1) {
+      return yield* usage("upload limits must be positive");
+    }
+    if (viewer404Limit < 1) {
+      return yield* usage("viewer 404 limit must be positive");
+    }
+    if (trustTailscale && proxyHost !== "127.0.0.1" && proxyHost !== "::1") {
+      return yield* usage("Tailscale identity requires a loopback proxy listener");
+    }
+    if ((proxyHost === undefined) !== (proxyPort === undefined)) {
+      return yield* usage("--proxy-host and --proxy-port must be supplied together");
+    }
+    if (tailscaleViewerFlag && !(trustTailscale && proxyPort !== undefined)) {
+      return yield* usage(
+        "--tailscale-viewer (PRESSBED_TAILSCALE_VIEWER) requires --trust-tailscale-identity " +
+          "and --proxy-port: only the loopback proxy behind Tailscale Serve reads the header",
+      );
+    }
+    if (proxyHost === "") {
+      return yield* usage("--proxy-host must not be empty");
+    }
+    if (proxyHost !== undefined && proxyHost === host && proxyPort === port) {
+      return yield* usage("proxy listener must differ from primary listener");
+    }
+
+    // Files. The token is required; the others are optional.
+    const readText = (file: string, onFail: (cause: string) => ConfigError) =>
+      fs.readFileString(expandUser(file)).pipe(Effect.mapError((error) => onFail(error.message)));
+    const token = (yield* readText(tokenFile, (cause) =>
+      refusal(`cannot read token file: ${cause}`),
+    )).trim();
+    if (token === "") {
+      return yield* refusal("empty token file");
+    }
+
+    let sessionSecret: string | undefined;
+    {
+      const inlineSecret = yield* env("SESSION_SECRET");
+      let secret: string | undefined;
+      let origin = "";
+      if (sessionSecretFile !== undefined) {
+        secret = (yield* readText(sessionSecretFile, (cause) =>
+          refusal(`cannot read session secret file: ${cause}`),
+        )).trim();
+        origin = "session secret file";
+      } else if (inlineSecret.trim() !== "") {
+        secret = inlineSecret.trim();
+        origin = "PRESSBED_SESSION_SECRET";
+      }
+      if (secret !== undefined) {
+        if (secret === "") {
+          return yield* refusal("empty session secret file");
+        }
+        if (constantTimeEqual(secret, token)) {
+          return yield* refusal(`${origin} must differ from the upload token`);
+        }
+        sessionSecret = secret;
+      }
+    }
+
+    const policy = yield* RBACPolicy.load(
+      rbacFileText === "" ? null : expandUser(rbacFileText),
+    ).pipe(Effect.mapError((error) => refusal(error.message)));
+
+    let oidc: Oidc.OidcConfig | undefined;
+    if (oidcIssuer !== "") {
+      if (sessionSecret === undefined) {
+        return yield* refusal(
+          "OIDC needs a dedicated session secret (PRESSBED_SESSION_SECRET_FILE)",
+        );
+      }
+      if (oidcClientId === "") {
+        return yield* refusal("OIDC needs PRESSBED_OIDC_CLIENT_ID");
+      }
+      const clientSecret =
+        oidcSecretFileText !== ""
+          ? (yield* readText(oidcSecretFileText, (cause) =>
+              refusal(`cannot read the OIDC client secret file: ${cause}`),
+            )).trim()
+          : (yield* env("OIDC_CLIENT_SECRET")).trim();
+      if (clientSecret === "") {
+        return yield* refusal(
+          "OIDC needs PRESSBED_OIDC_CLIENT_SECRET_FILE or PRESSBED_OIDC_CLIENT_SECRET",
+        );
+      }
+      oidc = {
+        issuer: oidcIssuer,
+        clientId: oidcClientId,
+        clientSecret,
+        scopes: oidcScopes,
+        groupsClaim: oidcGroupsClaim,
+        allowPrivate: oidcAllowPrivate,
+      };
+    }
+
+    const auth = new AuthConfig({
+      modes: modes.modes,
+      policy,
+      viewerMode: viewerAuthMode,
+      maxVisibility,
+      sessionTtl,
+      linkEmails: oidcLinkEmails
+        .split(",")
+        .map((item) => item.trim().toLowerCase())
+        .filter((item) => item !== ""),
+    });
+
+    const autoBaseUrl = baseUrlRaw.trim().toLowerCase() === "auto";
+    return {
+      host,
+      port,
+      proxyHost,
+      proxyPort,
+      dataDir: expandUser(dataDir),
+      token,
+      sessionSecret,
+      baseUrl: autoBaseUrl ? "" : baseUrlRaw.replace(/\/+$/, ""),
+      autoBaseUrl,
+      trustTailscale,
+      tailscaleViewer: tailscaleViewerFlag && trustTailscale,
+      ownerLogin,
+      allowedLogins,
+      viewer404Limit,
+      allowAnonymousUploads,
+      uploadIpLimit,
+      uploadKeyLimit,
+      redirectViewBaseUrl,
+      auth,
+      oidc,
+      readTimeoutSeconds,
+      maxHandlers,
+    } satisfies ServerConfig;
+  });

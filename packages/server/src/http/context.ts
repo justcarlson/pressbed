@@ -1,0 +1,117 @@
+/**
+ * Request context and reply types for the HTTP layer.
+ *
+ * Every route is `(ctx: Ctx) => Effect<Reply, Early | StoreError>`. A route builds a `Reply` and
+ * one writer sends it, so HEAD, headers and `Set-Cookie` follow one path. A helper that must stop
+ * the route (an auth refusal) fails with `Early`, and the dispatcher turns it into its reply.
+ */
+import { Data, Effect } from "effect";
+import type { Context } from "effect";
+import type { Audit, Oidc } from "@pressbed/core";
+import type { StoreError } from "../store/errors.ts";
+import type { MissLimiterShape, RateLimiterShape } from "../store/limiters.ts";
+import type { StoreShape } from "../store/store.ts";
+import type { Doc } from "../store/util.ts";
+import type { ServerConfig } from "./config.ts";
+
+export type Header = readonly [name: string, value: string];
+
+/** One finished response. `body` is absent for a redirect or an empty reply. */
+export interface Reply {
+  readonly status: number;
+  readonly headers: ReadonlyArray<Header>;
+  readonly body?: Uint8Array | undefined;
+}
+
+/** Stop the route and send `reply`. */
+export class Early extends Data.TaggedError("Early")<{ readonly reply: Reply }> {}
+
+/** The body ended early, was cut off, or took too long. */
+export class BodyReadError extends Data.TaggedError("BodyReadError")<{
+  readonly message: string;
+}> {}
+
+/** One identity: a session, an API key, a view cookie or a passive Tailscale reader. */
+export type Who = Doc;
+
+/** Settings of one listener. The direct and proxy listeners differ only here. */
+export interface ListenerSettings {
+  readonly name: "direct" | "proxy";
+  /** The bound address, for the `http://host:port` fallback base URL. */
+  readonly host: string;
+  readonly port: number;
+  readonly trustTailscale: boolean;
+  readonly tailscaleViewer: boolean;
+  readonly ownerLogin: string | undefined;
+  readonly allowedLogins: ReadonlySet<string>;
+  /** Set on the direct listener only: view routes answer with a 308 to this base. */
+  readonly redirectViewBaseUrl: string | undefined;
+  /** `BASE_URL=auto`: derive the origin from a validated `*.ts.net` host (proxy only). */
+  readonly autoBaseUrl: boolean;
+  /** The configured base URL, or `undefined`. */
+  readonly baseUrl: string | undefined;
+}
+
+/** State shared by both listeners. */
+export interface Shared {
+  readonly config: ServerConfig;
+  readonly store: StoreShape;
+  readonly rateLimiter: RateLimiterShape;
+  readonly missLimiter: MissLimiterShape;
+  readonly audit: Context.Service.Shape<typeof Audit.Audit>;
+  readonly oidc: Oidc.OidcClientApi | undefined;
+  /** The upload token (bootstrap key). */
+  readonly token: string;
+  /** Key for browser cookies: the dedicated secret, else one derived from the token. */
+  readonly sessionSecret: string;
+  /** Device-login source tracking, shared by both listeners (LRU, oldest first). */
+  readonly deviceSources: Map<string, number>;
+  /** The 12-character build id, from the server entry file and the web assets. */
+  readonly buildId: string;
+}
+
+/** The request, as a route sees it. */
+export interface Ctx {
+  readonly method: string;
+  /** `GET` for `HEAD`: the writer drops the body for HEAD. */
+  readonly isHead: boolean;
+  /** The raw request target: `/path?query`. */
+  readonly target: string;
+  /** The path part of the target (no query, no fragment). */
+  readonly path: string;
+  /** The query string, without the `?`. */
+  readonly query: string;
+  /** `path` with the base-URL prefix removed. */
+  readonly routePath: string;
+  readonly clientAddress: string;
+  /** True when the client address is one of the loopback addresses. */
+  readonly fromLoopback: boolean;
+  readonly listener: ListenerSettings;
+  readonly shared: Shared;
+  /** The base URL for links: auto origin, else configured, else `http://host:port`. */
+  readonly baseUrl: string;
+  /** First value of a header, like Python `headers.get`. */
+  readonly header: (name: string) => string | undefined;
+  /** Every value of a header, in order. */
+  readonly headerAll: (name: string) => ReadonlyArray<string>;
+  /** Read exactly `length` bytes of the body, failing when the stream ends first. */
+  readonly readBody: (length: number) => Effect.Effect<Uint8Array, BodyReadError>;
+  /** The source IP: the last `X-Forwarded-For` on a trusted loopback proxy, else the peer. */
+  readonly sourceIp: string;
+  /** True when more than one `Tailscale-User-Login` header came in. */
+  readonly duplicateTailscaleLogin: boolean;
+}
+
+export type Handler = (ctx: Ctx) => Effect.Effect<Reply, Early | StoreError>;
+
+export const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+/** A bodiless reply. */
+export const empty = (status: number, headers: ReadonlyArray<Header> = []): Reply => ({
+  status,
+  headers,
+});
+
+/** End the route with `reply`. */
+export const stop = (reply: Reply): Effect.Effect<never, Early> =>
+  Effect.fail(new Early({ reply }));

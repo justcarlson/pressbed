@@ -113,6 +113,49 @@ def test_init_refuses_overwrite_without_force_and_keeps_secrets(tmp_path, capsys
     assert "TS_AUTHKEY=tskey-keep" in (target / ".env").read_text()
 
 
+@pytest.mark.parametrize("flag,value", [
+    ("--hostname", "plans\n"), ("--owner", "ada@example.test\n"), ("--image", "ghcr.io/x/y:1\n"),
+])
+def test_init_rejects_trailing_newline(tmp_path, capsys, flag, value):
+    code, target = init(tmp_path, flag, value)
+    assert code == 1 and not (target / ".env").exists()
+
+
+@pytest.mark.skipif(not POSIX, reason="symlinks and modes")
+def test_init_refuses_symlinked_folders_and_ignores_symlinked_env(tmp_path, capsys):
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    target = tmp_path / "stack"
+    target.mkdir()
+    (target / "secrets").symlink_to(elsewhere, target_is_directory=True)
+    code, _ = init(tmp_path)
+    assert code == 1 and not any(elsewhere.iterdir())
+    (target / "secrets").unlink()
+    (elsewhere / "leak").write_text("TS_AUTHKEY=tskey-leak\n")
+    (target / ".env").symlink_to(elsewhere / "leak")
+    code, _ = init(tmp_path, "--force")
+    assert code == 0 and "tskey-leak" not in (target / ".env").read_text()
+    assert (elsewhere / "leak").read_text() == "TS_AUTHKEY=tskey-leak\n"
+
+
+@pytest.mark.skipif(not POSIX, reason="POSIX modes")
+def test_init_creates_folders_private_under_open_umask(tmp_path):
+    old = os.umask(0o022)
+    try:
+        code, target = init(tmp_path, name="a/b")
+    finally:
+        os.umask(old)
+    assert code == 0 and mode(target / "secrets") == 0o700 and mode(target) == 0o700
+
+
+def test_init_non_utf8_secret_is_replaced_not_a_crash(tmp_path):
+    code, target = init(tmp_path)
+    assert code == 0
+    (target / "secrets" / "upload_token").write_bytes(b"\xff\xfe")
+    code, _ = init(tmp_path, "--force")
+    assert code == 0 and (target / "secrets" / "upload_token").read_text().strip()
+
+
 def test_init_json_output(tmp_path, capsys):
     code, target = init(tmp_path, "--json")
     result = json.loads(capsys.readouterr().out)

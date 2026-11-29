@@ -2,7 +2,7 @@
 // Zero-dependency launcher. It runs tailplan_cli.py with Python 3.9+ or with uv.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -21,15 +21,18 @@ function isStoreStub(path) {
   return /[\\/]Microsoft[\\/]WindowsApps$/i.test(dirname(path));
 }
 
+// Walk PATH ourselves. A bare command name would search the current folder first on
+// Windows, and a first old python3 would hide a newer one later on PATH.
 function expand(name) {
-  if (!isWindows) return [[name]];
-  const found = run("where", [name]);
-  if (found.status !== 0) return [];
-  return found.stdout
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line && !isStoreStub(line) && existsSync(line))
-    .map((line) => [line]);
+  const file = isWindows ? `${name}.exe` : name;
+  const found = [];
+  for (const entry of (process.env.PATH || process.env.Path || "").split(delimiter)) {
+    if (!entry || !isAbsolute(entry)) continue;
+    const full = join(entry, file);
+    if (isStoreStub(full) || !existsSync(full) || found.includes(full)) continue;
+    found.push(full);
+  }
+  return found.map((path) => [path]);
 }
 
 function versionAtLeast(text, major, minor) {
@@ -49,9 +52,12 @@ function findPython() {
   return null;
 }
 
-function hasUv() {
-  const probe = run("uv", ["--version"]);
-  return !probe.error && probe.status === 0;
+function findUv() {
+  for (const [path] of expand("uv")) {
+    const probe = run(path, ["--version"]);
+    if (!probe.error && probe.status === 0) return path;
+  }
+  return null;
 }
 
 function launch(command, args) {
@@ -74,8 +80,9 @@ if (python) {
   const [command, ...prefix] = python;
   process.exit(launch(command, [...prefix, cli, ...argv]));
 }
-if (hasUv()) {
-  process.exit(launch("uv", ["run", "--no-project", "--python", "3.11", cli, ...argv]));
+const uv = findUv();
+if (uv) {
+  process.exit(launch(uv,["run", "--no-project", "--python", "3.11", cli, ...argv]));
 }
 console.error(HINT);
 process.exit(MISSING);

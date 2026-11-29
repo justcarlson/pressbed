@@ -47,8 +47,14 @@ def _lock_exclusive(fd: int) -> None:
     if fcntl is not None:
         fcntl.flock(fd, fcntl.LOCK_EX)
     elif msvcrt is not None:  # pragma: no cover - Windows only
-        os.lseek(fd, 0, os.SEEK_SET)
-        msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+        # LK_LOCK gives up after about 10 seconds. Retry without that cap.
+        while True:
+            os.lseek(fd, 0, os.SEEK_SET)
+            try:
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                return
+            except OSError:
+                time.sleep(0.05)
 
 
 def _unlock(fd: int) -> None:
@@ -56,7 +62,10 @@ def _unlock(fd: int) -> None:
         fcntl.flock(fd, fcntl.LOCK_UN)
     elif msvcrt is not None:  # pragma: no cover - Windows only
         os.lseek(fd, 0, os.SEEK_SET)
-        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        try:
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass  # The lock was never taken or is already gone. Closing the file frees it.
 
 
 def _fchmod(fd: int, mode: int) -> None:
@@ -2435,6 +2444,11 @@ def lookup_api_key(base_url: str | None = None, *, token_path: Path | None = Non
         key = entry.get("apiKey") if isinstance(entry, dict) else None
         if isinstance(key, str) and key.strip():
             return key.strip()
+        if document["origins"]:
+            # The legacy token mirrors the default origin. Never send it to another server.
+            raise MissingToken(
+                "No Tailplan key is stored for this server. Run: tailplan connect <url>"
+            )
     return _read_legacy_token(token_path)
 
 
@@ -2458,6 +2472,26 @@ def _credentials_lock():
             os.close(fd)
 
 
+UNSAFE_ENV_CHARS = re.compile(r"[\s\"'$`\\;&|<>()]")
+
+
+def _legacy_mirror_allowed(state: Path) -> bool:
+    """Mirror only when ~/.tailplan/env holds no server settings and no token file is set."""
+    if os.getenv("TAILPLAN_TOKEN_FILE"):
+        return False
+    try:
+        lines = (state / "env").read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return True
+    except (OSError, UnicodeError):
+        return False
+    for line in lines:
+        text = line.strip()
+        if text and not text.startswith("#") and not text.startswith("TAILPLAN_BASE_URL="):
+            return False
+    return True
+
+
 def _mirror_default(document: dict) -> None:
     """Copy the active default to the legacy token and env files."""
     state = tailplan_state_dir()
@@ -2465,8 +2499,22 @@ def _mirror_default(document: dict) -> None:
     entry = document["origins"].get(origin_of(default)) if default else None
     if not isinstance(entry, dict) or not entry.get("apiKey"):
         return
-    _atomic_write_text(Path(os.getenv("TAILPLAN_TOKEN_FILE", str(state / "token"))), entry["apiKey"] + "\n")
+    if not _legacy_mirror_allowed(state) or UNSAFE_ENV_CHARS.search(default):
+        return
+    _atomic_write_text(state / "token", entry["apiKey"] + "\n")
     _atomic_write_text(state / "env", f'TAILPLAN_BASE_URL="{default}"\n')
+
+
+def _clear_mirror(removed_default: bool) -> None:
+    """Drop the legacy mirror after the default origin is removed."""
+    state = tailplan_state_dir()
+    if not removed_default or not _legacy_mirror_allowed(state):
+        return
+    for name in ("token", "env"):
+        try:
+            (state / name).unlink()
+        except FileNotFoundError:
+            pass
 
 
 def _import_legacy(document: dict, new_origin: str) -> None:
@@ -2530,10 +2578,12 @@ def remove_credentials(base_url: str) -> None:
     with _credentials_lock():
         document = read_credentials()
         document["origins"].pop(origin, None)
-        if origin_of(document["defaultBaseUrl"]) == origin:
+        removed_default = origin_of(document["defaultBaseUrl"]) == origin
+        if removed_default:
             document["defaultBaseUrl"] = ""
         if credentials_path().exists() or document["origins"]:
             _atomic_write_text(credentials_path(), json.dumps(document, indent=2, sort_keys=True) + "\n")
+        _clear_mirror(removed_default)
 
 
 def default_base_url() -> str:
@@ -3597,11 +3647,17 @@ def _preflight(base: str) -> None:
 
 def _exchange_code(base: str, code: str, client_name: str) -> dict:
     """Trade a one-time connect code for an API key. The key never leaves this process."""
-    status, data = _http_json(
-        base, "/api/auth/cli/poll", method="POST",
-        payload={"deviceCode": code, "clientName": client_name}, timeout=20,
-    )
+    try:
+        status, data = _http_json(
+            base, "/api/auth/cli/poll", method="POST",
+            payload={"deviceCode": code, "clientName": client_name}, timeout=20,
+        )
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException):
+        raise ConnectFailure(UNREACHABLE_HINT) from None
+    if 300 <= status < 400:
+        raise ConnectFailure(f"{base} redirected the request. Use the final HTTPS URL of the server.")
     if status == 200 and data.get("apiKey"):
+        _check_api_key(data["apiKey"])
         return data
     if status == 200 and data.get("status") == "pending":
         raise ConnectFailure("The connect code is not approved yet. Approve it, then run connect again.")
@@ -3612,9 +3668,19 @@ def _exchange_code(base: str, code: str, client_name: str) -> dict:
     raise ConnectFailure(f"The server rejected the connect code (HTTP {status}).")
 
 
+def _check_api_key(key) -> None:
+    if not isinstance(key, str) or not key or re.search(r"\s", key) or any(ord(c) < 32 for c in key):
+        raise ConnectFailure("The server sent a key in an unexpected form.")
+
+
 def _device_request(base: str):
     def request(path, method="GET", payload=None, token=""):
-        status, data = _http_json(base, path, method=method, payload=payload, token=token)
+        try:
+            status, data = _http_json(base, path, method=method, payload=payload, token=token)
+        except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException):
+            raise ConnectFailure(UNREACHABLE_HINT) from None
+        if 300 <= status < 400:
+            raise ConnectFailure(f"{base} redirected the request. Use the final HTTPS URL of the server.")
         if status >= 400:
             detail = data.get("error") or f"HTTP {status}"
             if status == 410 and "expired" not in str(detail).lower():
@@ -3653,7 +3719,9 @@ def publish_workspaces(me: dict) -> tuple[list[str], bool]:
 
 
 def _skill_source_candidates() -> list[Path]:
-    roots = [_MODULE_DIR, _SCRIPT_PATH.parent, _SCRIPT_PATH.parents[1]]
+    roots = [_MODULE_DIR, _SCRIPT_PATH.parent]
+    if len(_SCRIPT_PATH.parents) > 1:
+        roots.append(_SCRIPT_PATH.parents[1])
     candidates: list[Path] = []
     for root in roots:
         candidates.append(root / "skills" / "tailplan" / "SKILL.md")
@@ -3689,7 +3757,7 @@ def install_skill_files(targets: list[Path], *, replace_ssh: bool = False) -> li
     for target in targets:
         entry = {"path": str(target)}
         try:
-            if target.is_symlink():
+            if target.is_symlink() or target.parent.is_symlink():
                 entry["status"] = "skipped"
                 entry["note"] = "The target is a symlink. Left as it is."
             else:
@@ -3789,7 +3857,7 @@ def connect_main(argv: list[str]) -> int:
     for warning in warnings:
         print(f"Warning: {warning}", file=sys.stderr)
     _print_skill_results(skills, sys.stdout)
-    if skills and any(item["status"] == "skipped" for item in skills):
+    if any(item["status"] == "skipped" and "--replace-ssh" in item.get("note", "") for item in skills):
         print("Run connect again with --replace-ssh to replace an SSH-based skill.")
     print("Next: tailplan upload FILE --new")
     return 0
@@ -3829,9 +3897,9 @@ def skill_main(argv: list[str]) -> int:
     return 1 if failed else 0
 
 
-TS_HOSTNAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
-OWNER_LOGIN_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]{0,127}$")
-IMAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,255}$")
+TS_HOSTNAME_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
+OWNER_LOGIN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._@+-]{0,127}\Z")
+IMAGE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/:@-]{0,255}\Z")
 
 
 def template_dir() -> Path:
@@ -3870,24 +3938,31 @@ def init_stack(directory: Path, *, hostname: str, owner: str, base_url: str, ima
     serve = (templates / "serve.json").read_text(encoding="utf-8")
     secrets_dir = directory / "secrets"
     names = ["compose.yaml", "serve.json", ".env", ".gitignore"]
-    existing = [name for name in names if (directory / name).exists()]
+    if directory.is_symlink() or secrets_dir.is_symlink():
+        raise ConnectFailure(f"{directory} or its secrets folder is a symlink. Use a real folder.")
+    existing = [name for name in names if (directory / name).exists() or (directory / name).is_symlink()]
     if existing and not force:
         raise ConnectFailure(
             f"{directory} already has {', '.join(existing)}. Pass --force to replace these files."
         )
-    directory.mkdir(parents=True, exist_ok=True)
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     _chmod(directory, 0o700)
-    secrets_dir.mkdir(exist_ok=True)
+    secrets_dir.mkdir(mode=0o700, exist_ok=True)
     _chmod(secrets_dir, 0o700)
     kept = []
     for name in ("upload_token", "session_secret"):
         target = secrets_dir / name
-        if target.exists() and not target.is_symlink() and target.read_text(encoding="utf-8").strip():
+        try:
+            keep = target.exists() and not target.is_symlink() and bool(target.read_text(encoding="utf-8").strip())
+        except (OSError, UnicodeError):
+            keep = False
+        if keep:
             kept.append(name)
             _chmod(target, 0o600)
         else:
             _atomic_write_text(target, secrets.token_urlsafe(32) + "\n", 0o600)
-    authkey = _env_value(directory / ".env", "TS_AUTHKEY")
+    env_file = directory / ".env"
+    authkey = "" if env_file.is_symlink() else _env_value(env_file, "TS_AUTHKEY")
     env_text = (
         f"TS_HOSTNAME={hostname}\n"
         f"TAILPLAN_BASE_URL={base_url}\n"
@@ -4450,6 +4525,9 @@ def device_login(request, base: str, *, client_name: str, stderr=sys.stderr, sle
                  clock=time.monotonic) -> str:
     """Run the browser approval flow. Return the new API key."""
     started = request("/api/auth/cli/start", "POST", {"clientName": client_name}, token="")
+    for field in ("verificationUriComplete", "userCode", "deviceCode"):
+        if not isinstance(started.get(field), str) or not started[field]:
+            raise ConfigurationFailure("The server did not start a sign-in. Check the server URL.")
     print(f"Open {started['verificationUriComplete']}", file=stderr)
     print(f"Check that the page shows code {started['userCode']}, then approve.", file=stderr)
     interval = max(1, int(started.get("interval") or 5))
@@ -4465,6 +4543,7 @@ def device_login(request, base: str, *, client_name: str, stderr=sys.stderr, sle
                 raise ConfigurationFailure("The sign-in code expired or was used. Start again.") from None
             raise
         if result.get("ok") and result.get("apiKey"):
+            _check_api_key(result["apiKey"])
             return result["apiKey"]
         if result.get("status") == "slow_down":
             interval += 5
@@ -4761,7 +4840,8 @@ def management_main(argv: list[str]) -> int:
 
         if args.command == "auth":
             if args.action == "logout":
-                token_path.unlink(missing_ok=True)
+                if not read_credentials()["origins"]:
+                    token_path.unlink(missing_ok=True)  # legacy-only setup: no origin entries
                 remove_credentials(base)
                 result = {"ok": True, "message": "Local credentials removed."}
             else:

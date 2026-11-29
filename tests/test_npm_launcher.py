@@ -88,6 +88,20 @@ def test_launcher_skips_old_python_and_uses_uv(tmp_path):
 
 
 @pytest.mark.skipif(os.name != "posix", reason="shell stubs")
+def test_launcher_finds_newer_python_later_on_path(tmp_path):
+    old_dir, new_dir = tmp_path / "old", tmp_path / "new"
+    for folder, version in ((old_dir, "3.8"), (new_dir, "3.12")):
+        folder.mkdir()
+        stub = folder / "python3"
+        stub.write_text('#!/bin/sh\nif [ "$1" = "-c" ]; then printf %s; exit 0; fi\necho ran-%s\n' % (version, version))
+        stub.chmod(0o755)
+    result = subprocess.run([NODE, str(LAUNCHER), "x"], capture_output=True, text=True,
+                            env={"PATH": os.pathsep.join([str(old_dir), str(new_dir), str(Path(NODE).parent)]),
+                                 "HOME": str(tmp_path)}, timeout=60)
+    assert result.returncode == 0 and result.stdout.strip() == "ran-3.12", result.stderr
+
+
+@pytest.mark.skipif(os.name != "posix", reason="shell stubs")
 def test_launcher_sets_pythonpath_to_package_root(tmp_path):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()

@@ -851,6 +851,8 @@ backup_item app-ui "$APP_DIR/tailplan_ui"
 backup_item app-server "$APP_DIR/tailplan_server.py"
 backup_item app-cli "$APP_DIR/tailplan_cli.py"
 backup_item app-cli-templates "$APP_DIR/tailplan_cli_templates"
+backup_item app-skills "$APP_DIR/skills"
+backup_item cli-marker "$BIN_DIR/.tailplan-share-dir"
 backup_item app-runner "$APP_DIR/bin/run-tailplan"
 backup_item cli-share "$BIN_DIR/tailplan-share"
 backup_item cli-management "$BIN_DIR/tailplan"
@@ -921,6 +923,11 @@ rollback() {
   if [[ -f "$BACKUP_DIR/state/app-cli-templates.existed" ]]; then
     cp -a -- "$BACKUP_DIR/files/app-cli-templates" "$APP_DIR/tailplan_cli_templates" || rollback_failed=1
   fi
+  rm -rf -- "$APP_DIR/skills"
+  if [[ -f "$BACKUP_DIR/state/app-skills.existed" ]]; then
+    cp -a -- "$BACKUP_DIR/files/app-skills" "$APP_DIR/skills" || rollback_failed=1
+  fi
+  restore_item cli-marker "$BIN_DIR/.tailplan-share-dir" || rollback_failed=1
   restore_item app-runner "$APP_DIR/bin/run-tailplan" || rollback_failed=1
   restore_item cli-share "$BIN_DIR/tailplan-share" || rollback_failed=1
   restore_item cli-management "$BIN_DIR/tailplan" || rollback_failed=1
@@ -1101,6 +1108,12 @@ rm -rf -- "$APP_DIR/tailplan_cli_templates"
 cp -a "$STAGE_DIR/tailplan_cli_templates" "$APP_DIR/tailplan_cli_templates"
 find "$APP_DIR/tailplan_cli_templates" -type d -exec chmod 755 {} +
 find "$APP_DIR/tailplan_cli_templates" -type f -exec chmod 644 {} +
+rm -rf -- "$APP_DIR/skills"
+mkdir -p "$APP_DIR/skills/tailplan"
+chmod 755 "$APP_DIR/skills" "$APP_DIR/skills/tailplan"
+install -m 644 "$STAGE_DIR/skills/tailplan/SKILL.md" "$APP_DIR/skills/tailplan/SKILL.md"
+printf '%s\n' "$APP_DIR" > "$BIN_DIR/.tailplan-share-dir"
+chmod 644 "$BIN_DIR/.tailplan-share-dir"
 install -m 755 "$STAGE_DIR/bin/run-tailplan" "$APP_DIR/bin/run-tailplan"
 install -m 755 "$STAGE_DIR/bin/tailplan-share" "$BIN_DIR/tailplan-share"
 install -m 755 "$STAGE_DIR/bin/tailplan" "$BIN_DIR/tailplan"
@@ -1292,7 +1305,8 @@ mv -f -- "$unit_tmp" "$UNIT_FILE"
 if [[ "$INSTALL_SCOPE" == system ]]; then
   chown -R -P --no-dereference root:root "$APP_DIR/tailplan_themes"
   chown -R -P --no-dereference root:root "$APP_DIR/tailplan_web"
-  chown -R -P --no-dereference root:root "$APP_DIR/tailplan_ui" "$APP_DIR/tailplan_cli_templates"
+  chown -R -P --no-dereference root:root "$APP_DIR/tailplan_ui" "$APP_DIR/tailplan_cli_templates" "$APP_DIR/skills"
+  chown root:root "$BIN_DIR/.tailplan-share-dir"
   chown root:root \
     "$APP_DIR" \
     "$APP_DIR/bin" \
@@ -1320,6 +1334,8 @@ diff -r --exclude=__pycache__ "$STAGE_DIR/tailplan_ui" "$APP_DIR/tailplan_ui" >/
 verify_installed_file "$STAGE_DIR/tailplan_server.py" "$APP_DIR/tailplan_server.py" 755
 verify_installed_file "$STAGE_DIR/tailplan_cli.py" "$APP_DIR/tailplan_cli.py" 644
 diff -r "$STAGE_DIR/tailplan_cli_templates" "$APP_DIR/tailplan_cli_templates" >/dev/null || die "Installed CLI templates mismatch."
+verify_installed_file "$STAGE_DIR/skills/tailplan/SKILL.md" "$APP_DIR/skills/tailplan/SKILL.md" 644
+[[ "$(cat "$BIN_DIR/.tailplan-share-dir")" == "$APP_DIR" ]] || die "Installed CLI marker mismatch."
 verify_installed_file "$STAGE_DIR/bin/run-tailplan" "$APP_DIR/bin/run-tailplan" 755
 verify_installed_file "$STAGE_DIR/bin/tailplan-share" "$BIN_DIR/tailplan-share" 755
 verify_installed_file "$STAGE_DIR/bin/tailplan" "$BIN_DIR/tailplan" 755

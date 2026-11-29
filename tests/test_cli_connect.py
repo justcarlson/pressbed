@@ -199,6 +199,43 @@ def test_connect_warns_when_account_cannot_publish(home, capsys):
     assert KEY not in out + err
 
 
+@pytest.mark.parametrize("reply", [
+    (302, {}), (200, {"apiKey": 123}), (200, {"apiKey": "tp_a\r\nb"}),
+])
+def test_connect_rejects_redirect_and_malformed_key(home, capsys, monkeypatch, reply):
+    def fake(base, path, **kwargs):
+        return (200, {"ok": True}) if path == "/healthz" else reply
+    monkeypatch.setattr(cli, "_http_json", fake)
+    code, out, err = run_connect(capsys, "http://127.0.0.1:9", "--code", "X", "--allow-insecure-http")
+    assert code == 1 and "tailplan connect" in err and "Traceback" not in err
+    assert not (home / ".tailplan" / "credentials.json").exists()
+
+
+def test_connect_network_error_during_exchange_prints_hint(home, capsys, monkeypatch):
+    def fake(base, path, **kwargs):
+        if path == "/healthz":
+            return 200, {"ok": True}
+        raise cli.urllib.error.URLError("dropped")
+    monkeypatch.setattr(cli, "_http_json", fake)
+    code, out, err = run_connect(capsys, "http://127.0.0.1:9", "--code", "X", "--allow-insecure-http")
+    assert code == 1 and "Tailscale" in err and "Could not save" not in err
+
+
+def test_device_login_rejects_incomplete_start(tmp_path):
+    with (tmp_path / "err").open("w") as sink:
+        with pytest.raises(cli.ConfigurationFailure):
+            cli.device_login(lambda *a, **k: {"ok": True}, "http://x", client_name="n", stderr=sink)
+
+
+def test_skill_install_skips_symlinked_parent(tmp_path, capsys):
+    real = tmp_path / "real"
+    real.mkdir()
+    (tmp_path / "skills").mkdir()
+    (tmp_path / "skills" / "tailplan").symlink_to(real, target_is_directory=True)
+    results = cli.install_skill_files([tmp_path / "skills" / "tailplan" / "SKILL.md"])
+    assert results[0]["status"] == "skipped" and not (real / "SKILL.md").exists()
+
+
 def test_connect_json_hides_key(home, capsys):
     with FakeTailplan() as server:
         code, out, err = run_connect(capsys, server.url, "--code", "GOOD-CODE", "--allow-insecure-http",
@@ -252,6 +289,43 @@ class TestCredentialOrder:
         assert cli.lookup_api_key("https://one.example.test/path") == "tp_one"
         assert (home / ".tailplan" / "token").read_text().strip() == "tp_two"
         assert cli.default_base_url() == "https://two.example.test"
+
+    def test_key_is_never_sent_to_an_unconnected_origin(self, home):
+        cli.save_credentials("https://work.example.test", "tp_work")
+        with pytest.raises(cli.MissingToken):
+            cli.lookup_api_key("https://other.example.test")
+        assert cli.lookup_api_key("https://work.example.test") == "tp_work"
+
+    def test_mirror_keeps_server_settings_and_unsafe_urls_out(self, home, monkeypatch):
+        state = home / ".tailplan"
+        state.mkdir()
+        (state / "env").write_text("TAILPLAN_DATA_DIR=/srv/tailplan\n")
+        (state / "token").write_text("server-upload-token\n")
+        cli.save_credentials("https://one.example.test", "tp_one")
+        assert (state / "env").read_text() == "TAILPLAN_DATA_DIR=/srv/tailplan\n"
+        assert (state / "token").read_text().strip() == "server-upload-token"
+        assert cli.lookup_api_key("https://one.example.test") == "tp_one"
+
+    def test_mirror_skips_url_with_shell_characters(self, home):
+        cli.save_credentials("https://one.example.test/$(id)", "tp_one")
+        assert not (home / ".tailplan" / "env").exists()
+
+    def test_mirror_skips_when_token_file_is_set(self, home, monkeypatch, tmp_path):
+        separate = tmp_path / "separate-token"
+        separate.write_text("keep\n")
+        monkeypatch.setenv("TAILPLAN_TOKEN_FILE", str(separate))
+        cli.save_credentials("https://one.example.test", "tp_one")
+        assert separate.read_text() == "keep\n"
+
+    def test_logout_of_another_origin_keeps_default_mirror(self, home, capsys):
+        cli.save_credentials("https://a.example.test", "tp_a")
+        cli.save_credentials("https://b.example.test", "tp_b")
+        cli.remove_credentials("https://a.example.test")
+        assert (home / ".tailplan" / "token").read_text().strip() == "tp_b"
+        cli.remove_credentials("https://b.example.test")
+        assert not (home / ".tailplan" / "token").exists()
+        assert not (home / ".tailplan" / "env").exists()
+        assert cli.read_credentials()["defaultBaseUrl"] == ""
 
     def test_damaged_file_reads_as_empty(self, home):
         state = home / ".tailplan"

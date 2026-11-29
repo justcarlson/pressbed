@@ -11,8 +11,9 @@ from http.client import HTTPConnection
 from pathlib import Path
 from unittest import mock
 
-import tailplan_server as server
 from auth_harness import TOKEN, AuthCase, cookie_pair
+
+import tailplan_server as server
 from tailplan_web import render
 
 

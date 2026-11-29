@@ -1036,7 +1036,11 @@ def render_dashboard(base_url: str, session: dict, drafts: list[dict], *, shared
     filtered = bool(state.get("q") or state.get("tag") or state.get("repo"))
 
     connect = f'<a class="button secondary sm" href="{base}/connect">Connect</a>' if can_publish else ""
-    body = f'<div class="page-head"><h1>My drafts <span class="count">{total}</span></h1>{connect}</div>'
+    if not can_publish and view == "shared":  # A read-only user starts here, so name the list they see.
+        heading = f'Shared with me <span class="count">{int(counts.get("shared") or 0)}</span>'
+    else:
+        heading = f'My drafts <span class="count">{total}</span>'
+    body = f'<div class="page-head"><h1>{heading}</h1>{connect}</div>'
     if not can_publish:
         spaces = ", ".join(f"<strong>{esc(name)}</strong>" for name in readable or [])
         access = f"Read-only access in {spaces}" if spaces else "No publish access"

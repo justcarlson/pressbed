@@ -5330,7 +5330,7 @@ class Store:
             raw = "".join(secrets.choice(USER_CODE_ALPHABET) for _ in range(8))
             user_code = f"{raw[:4]}-{raw[4:]}"
             try:
-                self._write(lambda connection: (
+                self._write(lambda connection, user_code=user_code: (
                     connection.execute("DELETE FROM device_codes WHERE expires_at < ?", (int(time.time()) - 3600,)),
                     connection.execute(
                         "INSERT INTO device_codes (device_code_hash, user_code, client_name, status, account_id,"
@@ -5914,7 +5914,7 @@ def publish_workspaces(identity: dict | None, auth: AuthConfig) -> list[str]:
         names |= set(roles) | {default, policy.default_workspace}
     if not names:
         return []
-    first = default if default in names else sorted(names)[0]
+    first = default if default in names else min(names)
     return [first, *sorted(names - {first})]
 
 
@@ -7129,9 +7129,7 @@ class Handler(BaseHTTPRequestHandler):
             value = values[0]
             if not value.isascii() or len(value) > 253:
                 return None
-            host = value.strip().lower()
-            if host.endswith("."):
-                host = host[:-1]
+            host = value.strip().lower().removesuffix(".")
             return f"https://{host}" if TS_NET_HOST_RE.fullmatch(host) else None
         return None
 

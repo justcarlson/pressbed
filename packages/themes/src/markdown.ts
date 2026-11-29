@@ -573,7 +573,7 @@ export const markdownToBody = (
       }
       const callout = brief ? CALLOUT.exec(pyStrip(quoted[0] ?? "")) : null;
       const kind = callout?.[1]?.toLowerCase();
-      if (Predicate.isNotUndefined(kind) && kind in CALLOUT_TITLES) {
+      if (Predicate.isNotUndefined(kind) && Object.hasOwn(CALLOUT_TITLES, kind)) {
         const title = pyStrip(callout?.[2] ?? "") || (CALLOUT_TITLES[kind] ?? "");
         const quoteBody = markdownToBody(quoted.slice(1).join("\n"), true, quoteDepth + 1);
         out.push(
@@ -617,12 +617,14 @@ const TITLE_LINE = pyRegex("^#\\s+(.+)$", "s");
 export const codePointSlice = (text: string, count: number): string =>
   Array.from(text).slice(0, count).join("");
 
-/** Python `PurePosixPath(path).stem`. */
+const LEADING_DOTS = /^\.+/;
+
+/** Python 3.14 `PurePosixPath(path).stem`. */
 const pathStem = (path: string): string => {
   const parts = path.split("/").filter((part) => part !== "" && part !== ".");
   const name = parts[parts.length - 1] ?? "";
   const dot = name.lastIndexOf(".");
-  return dot > 0 && dot < name.length - 1 ? name.slice(0, dot) : name;
+  return name.replace(LEADING_DOTS, "").includes(".") ? name.slice(0, dot) : name;
 };
 
 const isCased = (char: string): boolean =>

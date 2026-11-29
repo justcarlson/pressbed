@@ -172,7 +172,7 @@ export class HtmlParser {
 
   /** Feed one string and do not close: Python `feed(data)` alone. Text at the very end may stay unread. */
   feed(data: string): void {
-    this.rawdata = data;
+    this.rawdata += data;
     this.goahead(false);
   }
 

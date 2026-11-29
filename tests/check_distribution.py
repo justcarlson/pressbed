@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys
 
+import tailplan_cli
+import tailplan_cli_templates
 import tailplan_server as server
 import tailplan_themes as themes
 import tailplan_ui as ui
@@ -64,6 +66,14 @@ def main():
     gallery = ui_gallery.render_gallery('')
     report = verify_html(gallery)
     assert not report['errors'] and not report['warnings'] and report['bundled'], report
+    root = Path(sys.argv[1]).resolve()
+    assert Path(tailplan_cli.__file__).resolve().is_relative_to(prefix), tailplan_cli.__file__
+    assert Path(tailplan_cli.__file__).read_bytes() == (root / 'tailplan_cli.py').read_bytes()
+    templates = Path(tailplan_cli_templates.__file__).resolve().parent
+    for name in ('compose.yaml', 'serve.json'):
+        assert (templates / name).read_bytes() == (root / 'tailplan_cli_templates' / name).read_bytes(), name
+    assert tailplan_cli.bundled_skill_text().encode() == (root / 'skills/tailplan/SKILL.md').read_bytes()
+    assert tailplan_cli.template_dir().resolve() == templates
     print(f'Installed artifact: {len(expected)} matching assets; {count} render combinations and {len(web_expected)} web assets passed')
 
 

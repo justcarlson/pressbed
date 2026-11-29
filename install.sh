@@ -569,6 +569,9 @@ fi
 # The installer validates each required source file before it changes installed files.
 for source in \
   tailplan_server.py \
+  tailplan_cli.py \
+  tailplan_cli_templates/compose.yaml \
+  tailplan_cli_templates/serve.json \
   tailplan_themes/__init__.py \
   tailplan_themes/markdown.py \
   tailplan_themes/schema.json \
@@ -613,6 +616,10 @@ cp -a "$SCRIPT_DIR/tailplan_web" "$STAGE_DIR/tailplan_web"
 find "$STAGE_DIR/tailplan_web" -type d -name __pycache__ -prune -exec rm -rf {} +
 (cd "$STAGE_DIR" && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$STAGE_DIR" python3 -c 'import tailplan_web.assets as a, tailplan_web.render; a.check_ready()')
 install -m 755 "$SCRIPT_DIR/tailplan_server.py" "$STAGE_DIR/tailplan_server.py"
+install -m 644 "$SCRIPT_DIR/tailplan_cli.py" "$STAGE_DIR/tailplan_cli.py"
+mkdir -p "$STAGE_DIR/tailplan_cli_templates"
+install -m 644 "$SCRIPT_DIR/tailplan_cli_templates/compose.yaml" "$STAGE_DIR/tailplan_cli_templates/compose.yaml"
+install -m 644 "$SCRIPT_DIR/tailplan_cli_templates/serve.json" "$STAGE_DIR/tailplan_cli_templates/serve.json"
 install -m 755 "$SCRIPT_DIR/bin/run-tailplan" "$STAGE_DIR/bin/run-tailplan"
 install -m 755 "$SCRIPT_DIR/bin/tailplan-share" "$STAGE_DIR/bin/tailplan-share"
 install -m 755 "$SCRIPT_DIR/bin/tailplan" "$STAGE_DIR/bin/tailplan"
@@ -622,6 +629,7 @@ install -m 644 "$SCRIPT_DIR/systemd/tailplan.service" "$STAGE_DIR/systemd/tailpl
 bash -n "$STAGE_DIR/bin/run-tailplan"
 python3 - \
   "$STAGE_DIR/tailplan_server.py" \
+  "$STAGE_DIR/tailplan_cli.py" \
   "$STAGE_DIR/bin/tailplan-share" \
   "$STAGE_DIR/bin/tailplan" \
   "$STAGE_DIR/bin/tailplan-share-public" <<'PY'
@@ -841,6 +849,8 @@ backup_item app-themes "$APP_DIR/tailplan_themes"
 backup_item app-web "$APP_DIR/tailplan_web"
 backup_item app-ui "$APP_DIR/tailplan_ui"
 backup_item app-server "$APP_DIR/tailplan_server.py"
+backup_item app-cli "$APP_DIR/tailplan_cli.py"
+backup_item app-cli-templates "$APP_DIR/tailplan_cli_templates"
 backup_item app-runner "$APP_DIR/bin/run-tailplan"
 backup_item cli-share "$BIN_DIR/tailplan-share"
 backup_item cli-management "$BIN_DIR/tailplan"
@@ -906,6 +916,11 @@ rollback() {
     cp -a -- "$BACKUP_DIR/files/app-ui" "$APP_DIR/tailplan_ui" || rollback_failed=1
   fi
   restore_item app-server "$APP_DIR/tailplan_server.py" || rollback_failed=1
+  restore_item app-cli "$APP_DIR/tailplan_cli.py" || rollback_failed=1
+  rm -rf -- "$APP_DIR/tailplan_cli_templates"
+  if [[ -f "$BACKUP_DIR/state/app-cli-templates.existed" ]]; then
+    cp -a -- "$BACKUP_DIR/files/app-cli-templates" "$APP_DIR/tailplan_cli_templates" || rollback_failed=1
+  fi
   restore_item app-runner "$APP_DIR/bin/run-tailplan" || rollback_failed=1
   restore_item cli-share "$BIN_DIR/tailplan-share" || rollback_failed=1
   restore_item cli-management "$BIN_DIR/tailplan" || rollback_failed=1
@@ -1081,6 +1096,11 @@ cp -a "$STAGE_DIR/tailplan_ui" "$APP_DIR/tailplan_ui"
 find "$APP_DIR/tailplan_ui" -type d -exec chmod 755 {} +
 find "$APP_DIR/tailplan_ui" -type f -exec chmod 644 {} +
 install -m 755 "$STAGE_DIR/tailplan_server.py" "$APP_DIR/tailplan_server.py"
+install -m 644 "$STAGE_DIR/tailplan_cli.py" "$APP_DIR/tailplan_cli.py"
+rm -rf -- "$APP_DIR/tailplan_cli_templates"
+cp -a "$STAGE_DIR/tailplan_cli_templates" "$APP_DIR/tailplan_cli_templates"
+find "$APP_DIR/tailplan_cli_templates" -type d -exec chmod 755 {} +
+find "$APP_DIR/tailplan_cli_templates" -type f -exec chmod 644 {} +
 install -m 755 "$STAGE_DIR/bin/run-tailplan" "$APP_DIR/bin/run-tailplan"
 install -m 755 "$STAGE_DIR/bin/tailplan-share" "$BIN_DIR/tailplan-share"
 install -m 755 "$STAGE_DIR/bin/tailplan" "$BIN_DIR/tailplan"
@@ -1272,11 +1292,12 @@ mv -f -- "$unit_tmp" "$UNIT_FILE"
 if [[ "$INSTALL_SCOPE" == system ]]; then
   chown -R -P --no-dereference root:root "$APP_DIR/tailplan_themes"
   chown -R -P --no-dereference root:root "$APP_DIR/tailplan_web"
-  chown -R -P --no-dereference root:root "$APP_DIR/tailplan_ui"
+  chown -R -P --no-dereference root:root "$APP_DIR/tailplan_ui" "$APP_DIR/tailplan_cli_templates"
   chown root:root \
     "$APP_DIR" \
     "$APP_DIR/bin" \
     "$APP_DIR/tailplan_server.py" \
+    "$APP_DIR/tailplan_cli.py" \
     "$APP_DIR/bin/run-tailplan" \
     "$BIN_DIR/tailplan-share" \
     "$BIN_DIR/tailplan-share-public" \
@@ -1297,6 +1318,8 @@ diff -r --exclude=__pycache__ "$STAGE_DIR/tailplan_themes" "$APP_DIR/tailplan_th
 diff -r --exclude=__pycache__ "$STAGE_DIR/tailplan_web" "$APP_DIR/tailplan_web" >/dev/null || die "Installed web assets mismatch."
 diff -r --exclude=__pycache__ "$STAGE_DIR/tailplan_ui" "$APP_DIR/tailplan_ui" >/dev/null || die "Installed UI assets mismatch."
 verify_installed_file "$STAGE_DIR/tailplan_server.py" "$APP_DIR/tailplan_server.py" 755
+verify_installed_file "$STAGE_DIR/tailplan_cli.py" "$APP_DIR/tailplan_cli.py" 644
+diff -r "$STAGE_DIR/tailplan_cli_templates" "$APP_DIR/tailplan_cli_templates" >/dev/null || die "Installed CLI templates mismatch."
 verify_installed_file "$STAGE_DIR/bin/run-tailplan" "$APP_DIR/bin/run-tailplan" 755
 verify_installed_file "$STAGE_DIR/bin/tailplan-share" "$BIN_DIR/tailplan-share" 755
 verify_installed_file "$STAGE_DIR/bin/tailplan" "$BIN_DIR/tailplan" 755

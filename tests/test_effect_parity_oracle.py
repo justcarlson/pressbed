@@ -834,10 +834,14 @@ class ParityMixin:
 
     @classmethod
     def tearDownClass(cls) -> None:
-        for handle in cls.handles:
-            handle.stop()
-        cls.temporary.cleanup()
-        cls.environment.stop()
+        try:
+            for handle in cls.handles:
+                handle.stop()
+        finally:
+            try:
+                cls.temporary.cleanup()
+            finally:
+                cls.environment.stop()
 
     @classmethod
     def spawn(cls, name: str, **settings):
@@ -1144,9 +1148,8 @@ class ParityMixin:
         stranger = {"Tailscale-User-Login": "stranger@example.com", "Tailscale-User-Name": "Stranger"}
         status, _headers, _body = client.call(f"/d/{draft}", token=None, proxy=True, accept="text/html", headers=stranger)
         self.assertIn(status, {302, 403, 404})
-        self.assertNotEqual(200, status)
         status, _headers, _body = client.call(f"/d/{draft}", token=None, proxy=True, accept="text/html")
-        self.assertNotEqual(200, status)
+        self.assertIn(status, {302, 403, 404})
 
     def test_direct_port_redirects_viewers_with_308(self) -> None:
         handle = self.tailscale_handle("tailscale-redirect")
@@ -1181,7 +1184,7 @@ class ParityMixin:
         self.assertEqual(200, status)
         self.assertIn(b"<p>Body</p>", reply)
         status, reply = view("stranger@example.com", "owner@example.com")
-        self.assertNotEqual(200, status)
+        self.assertIn(status, {302, 403, 404})
         self.assertNotIn(b"<p>Body</p>", reply)
 
 

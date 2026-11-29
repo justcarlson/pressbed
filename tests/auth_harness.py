@@ -334,6 +334,9 @@ class ServerProcess:
         return raw_http(self.proxy_port if proxy else self.port, method, path, body, headers)
 
 
+_UNSET = object()
+
+
 class InProcessServer:
     """Run the Python server in the test process, with the same handle as `ServerProcess`."""
 
@@ -360,7 +363,25 @@ class InProcessServer:
     def proxy_base(self) -> str:
         return f"http://127.0.0.1:{self.proxy_port}"
 
+    _saved_audit_key: object = _UNSET
+
+    def _restore_audit_key(self) -> None:
+        saved, self._saved_audit_key = self._saved_audit_key, _UNSET
+        if saved is _UNSET:
+            return
+        if saved is None:
+            os.environ.pop("TAILPLAN_AUDIT_HMAC_KEY", None)
+        else:
+            os.environ["TAILPLAN_AUDIT_HMAC_KEY"] = str(saved)
+
     def start(self) -> InProcessServer:
+        try:
+            return self._start()
+        except BaseException:
+            self._restore_audit_key()
+            raise
+
+    def _start(self) -> InProcessServer:
         settings = self.settings
         if settings.get("audit_hmac_key"):
             # The audit code reads the key from the environment, so set it for the life of the handle.
@@ -413,12 +434,7 @@ class InProcessServer:
                 listener.server_close()
         for thread in self.threads:
             thread.join()
-        if self.settings.get("audit_hmac_key"):
-            saved = getattr(self, "_saved_audit_key", None)
-            if saved is None:
-                os.environ.pop("TAILPLAN_AUDIT_HMAC_KEY", None)
-            else:
-                os.environ["TAILPLAN_AUDIT_HMAC_KEY"] = saved
+        self._restore_audit_key()
         self.primary = self.proxy_listener = None
         self.threads = []
 

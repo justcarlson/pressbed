@@ -119,7 +119,7 @@ RELEASE_SIGNING_KEY='<path-to-private-release-signing-key>'
 git \
   -c gpg.format=ssh \
   -c user.signingkey="$RELEASE_SIGNING_KEY" \
-  tag --sign v0.2.1 -m 'Tailplan v0.2.1'
+  tag --sign v0.2.1 -m 'Pressbed v0.2.1'
 git \
   -c gpg.format=ssh \
   -c gpg.ssh.allowedSignersFile=.github/release-allowed-signers \

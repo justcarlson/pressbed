@@ -6,6 +6,13 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+- Rename the CLI, packages, skill and docs to Pressbed (#89).
+  The Python and npm package is `pressbed`, with only the `pressbed` and `pressbed-server` commands.
+  `pressbed init` scaffolds a Pressbed pod, and `pressbed skill install` writes `~/.agents/skills/pressbed/SKILL.md`.
+  `PRESSBED_*` variables win over `TAILPLAN_*`, and a new install uses `~/.pressbed`.
+  `tailplan` and `tailplan-share` print a deprecation notice on stderr and still run.
+  The release workflow publishes `pressbed` to PyPI and npm with OIDC trusted publishing after a signed tag passes.
+  The project never publishes a `tailplan` package.
 - Add a browser proof gate for the iPhone Duo share UI (#72).
   `tests/test_share_duo_browser.py` runs the share page and the Dashboard share sheet at six sizes, in light and dark mode.
   It checks overflow, first-paint controls, columns, matched control geometry, 44px touch targets, and scripts-off use.

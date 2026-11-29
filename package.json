@@ -1,20 +1,20 @@
 {
-  "name": "tailplan",
+  "name": "pressbed",
   "version": "0.6.0",
-  "description": "Connect to a Tailplan server, publish drafts and scaffold a self-hosted pod",
-  "private": true,
+  "description": "Connect to a Pressbed server, publish static HTML and Markdown artifacts, and scaffold a self-hosted pod",
   "type": "module",
   "license": "MIT",
   "bin": {
-    "tailplan": "./npm/bin/tailplan.mjs",
-    "tailplan-share": "./npm/bin/tailplan.mjs"
+    "pressbed": "./npm/bin/pressbed.mjs"
   },
   "files": [
-    "npm/bin/tailplan.mjs",
+    "npm/bin/pressbed.mjs",
+    "pressbed_brand.py",
+    "pressbed_cli.py",
     "tailplan_cli.py",
     "tailplan_cli_templates/",
     "tailplan_ui/",
-    "skills/tailplan/SKILL.md",
+    "skills/pressbed/SKILL.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md"
   ],
@@ -44,6 +44,6 @@
   "packageManager": "pnpm@12.23.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/justcarlson/taildoc.git"
+    "url": "git+https://github.com/justcarlson/pressbed.git"
   }
 }

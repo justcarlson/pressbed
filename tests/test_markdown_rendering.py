@@ -348,7 +348,7 @@ class DocumentRenderingTests(unittest.TestCase):
             first_document,
         )
         self.assertIn('id="tp-ui"', first_document)
-        source_marker = "Published from kitchen-&amp;-sink.md via Tailplan."
+        source_marker = "Published from kitchen-&amp;-sink.md via Pressbed."
         self.assertEqual(first_document.count(source_marker), 1)
         self.assertEqual(first_document.count("<main>"), 1)
         self.assertNotIn("<script>", first_document)

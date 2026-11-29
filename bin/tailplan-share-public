@@ -13,7 +13,20 @@ import sys
 import tempfile
 from pathlib import Path
 
-TAILPLAN_META = Path.home() / ".tailplan" / "metadata.json"
+
+def _config_dir() -> Path:
+    """Return ~/.pressbed, or the legacy ~/.tailplan when only that one exists."""
+    try:
+        import pressbed_brand
+
+        return pressbed_brand.resolve_config_dir()
+    except ImportError:
+        home = Path.home()
+        legacy = home / ".tailplan"
+        return legacy if legacy.exists() and not (home / ".pressbed").exists() else home / ".pressbed"
+
+
+TAILPLAN_META = _config_dir() / "metadata.json"
 APPROVAL = "--i-approve-public-sharing"
 
 

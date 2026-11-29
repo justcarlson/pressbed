@@ -296,8 +296,8 @@ def test_documented_publisher_removal_removes_the_installed_copy() -> None:
 def test_documented_upgrade_requires_an_isolated_publisher_refresh() -> None:
     instructions = README.read_text(encoding="utf-8")
 
-    assert "Run the same SSH publisher installer command after every Tailplan upgrade." in instructions
-    assert "The normal Tailplan installer does not update the isolated local publisher." in instructions
+    assert "Run the same SSH publisher installer command after every Pressbed upgrade." in instructions
+    assert "The normal Pressbed installer does not update the isolated local publisher." in instructions
 
 
 @pytest.mark.parametrize("arguments", [

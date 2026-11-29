@@ -17,6 +17,8 @@ Upgrade before you report a defect in an older version.
 | Tailscale Serve | Current stable Tailscale release |
 
 The native installer needs Bash, curl, GNU core utilities, and systemd.
+Pressbed works with Tailscale Serve.
+Pressbed is not made by or affiliated with Tailscale.
 Tailscale is optional when you use `--no-serve` and an HTTPS proxy.
 The container does not include Tailscale or an HTTPS proxy.
 

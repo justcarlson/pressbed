@@ -1540,7 +1540,7 @@ def render_detail(base_url: str, session: dict, detail: dict, *, sharing: dict |
 def render_keys(base_url: str, session: dict, keys: list[dict], *, theme: str = "system",
                 script_nonce: str | None = None) -> str:
     base = esc(base_url.rstrip("/")) + "/cli/auth/keys"
-    body = ('<h1>Connect your CLI</h1><p class="muted lead">Run <code>tailplan auth login</code>, '
+    body = ('<h1>Connect your CLI</h1><p class="muted lead">Run <code>pressbed auth login</code>, '
             'then paste a new key into the terminal.</p>')
     body += (f'<form method="post" action="{base}" class="card inline">{csrf_field(session["csrf"])}'
              '<div><label for="name">Key name</label>'
@@ -1569,7 +1569,7 @@ def render_key(base_url: str, session: dict, result: dict, *, theme: str = "syst
             '<p class="muted lead">Copy this key now. Pressbed shows each key once.</p>')
     body += (f'<div class="card"><label for="key">{esc(result["apiKey"]["name"])}</label>'
              f'<input id="key" readonly value="{esc(result["token"])}">')
-    body += '<p class="after">Paste the key into <code>tailplan auth login</code>.</p></div>'
+    body += '<p class="after">Paste the key into <code>pressbed auth login</code>.</p></div>'
     body += f'<p><a href="{esc(base_url.rstrip("/"))}/cli/auth">← Back to CLI setup</a></p></div>'
     # No theme switch: it posts away from this page, and the key is shown only once.
     return web_page("New API key", body, base_url, session, theme=theme, nav="connect", next_path=None)
@@ -1577,7 +1577,7 @@ def render_key(base_url: str, session: dict, result: dict, *, theme: str = "syst
 
 # -- Connect -------------------------------------------------------------------------------
 
-CONNECT_SPEC_DEFAULTS = {"npx": "github:justcarlson/taildoc", "uvx": "git+https://github.com/justcarlson/taildoc"}
+CONNECT_SPEC_DEFAULTS = {"npx": "github:justcarlson/pressbed", "uvx": "git+https://github.com/justcarlson/pressbed"}
 # A package spec goes into a shell command that people copy. Allow no spaces, quotes, or a leading dash.
 _SPEC_RE = re.compile(r"[A-Za-z0-9@][A-Za-z0-9@:/._+#=~-]{0,199}")
 
@@ -1606,8 +1606,8 @@ def connect_commands(base_url: str, code: str | None, specs: dict, workspaces: l
     base = shlex.quote(base_url.rstrip("/"))
     npx, uvx = specs["npx"], specs["uvx"]
     npx_browser = f"npx -y {npx} connect {base}"
-    uvx_browser = f"uvx --from {uvx} tailplan connect {base}"
-    compose = "docker compose -f ./tailplan/compose.yaml up -d"
+    uvx_browser = f"uvx --from {uvx} pressbed connect {base}"
+    compose = "docker compose -f ./pressbed/compose.yaml up -d"
     check = (f"2. Check that the output lists these workspaces: {', '.join(workspaces)}.\n" if workspaces
              else "2. Check that the output names your account and workspaces.\n")
     follow = "3. Then follow the skill that the command installs to publish drafts."
@@ -1617,10 +1617,10 @@ def connect_commands(base_url: str, code: str | None, specs: dict, workspaces: l
         "agentBrowser": (f"Connect this machine to the Pressbed at {base_url.rstrip('/')}.\n"
                          f"1. Run: {npx_browser}\n   It prints a code and a link. Ask me to approve the code in "
                          f"my browser.\n{check}{follow}"),
-        "selfHostNpx": f"npx -y {npx} init ./tailplan\n{compose}",
-        "selfHostUvx": f"uvx --from {uvx} tailplan init ./tailplan\n{compose}",
+        "selfHostNpx": f"npx -y {npx} init ./pressbed\n{compose}",
+        "selfHostUvx": f"uvx --from {uvx} pressbed init ./pressbed\n{compose}",
         "selfHostAgent": ("Deploy a self-hosted Pressbed on this machine. It must have Docker. It works with "
-                          f"Tailscale Serve.\n1. Run: npx -y {npx} init ./tailplan\n2. Run: {compose}\n"
+                          f"Tailscale Serve.\n1. Run: npx -y {npx} init ./pressbed\n2. Run: {compose}\n"
                           "3. Follow the next steps that init prints, then tell me the Pressbed URL."),
     }
     if code:

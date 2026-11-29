@@ -1,20 +1,21 @@
-# Tailplan pod: a Tailscale sidecar and the Tailplan server in one network namespace.
-# Created by `tailplan init`. Set TS_AUTHKEY in .env, then run `docker compose up -d`.
-name: tailplan
+# Pressbed pod: a Tailscale sidecar and the Pressbed server in one network namespace.
+# Created by `pressbed init`. Works with Tailscale Serve. Pressbed is not made by or affiliated with Tailscale.
+# Set TS_AUTHKEY in .env, then run `docker compose up -d`.
+name: pressbed
 
 services:
-  ts-tailplan:
+  ts-pressbed:
     image: tailscale/tailscale:stable
-    hostname: ${TS_HOSTNAME:-tailplan}
+    hostname: ${TS_HOSTNAME:-pressbed}
     restart: unless-stopped
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY:-}
-      TS_HOSTNAME: ${TS_HOSTNAME:-tailplan}
+      TS_HOSTNAME: ${TS_HOSTNAME:-pressbed}
       TS_STATE_DIR: /var/lib/tailscale
       TS_SERVE_CONFIG: /config/serve.json
       TS_USERSPACE: "false"
     volumes:
-      - ts-tailplan-state:/var/lib/tailscale
+      - ts-pressbed-state:/var/lib/tailscale
       - ./serve.json:/config/serve.json:ro
     devices:
       - /dev/net/tun:/dev/net/tun
@@ -23,31 +24,31 @@ services:
     security_opt:
       - no-new-privileges:true
 
-  tailplan:
+  pressbed:
     image: @@IMAGE@@
     restart: unless-stopped
     init: true
-    network_mode: "service:ts-tailplan"
+    network_mode: "service:ts-pressbed"
     depends_on:
-      - ts-tailplan
+      - ts-pressbed
     environment:
-      TAILPLAN_HOST: 127.0.0.1
-      TAILPLAN_PORT: 9127
-      TAILPLAN_PROXY_HOST: 127.0.0.1
-      TAILPLAN_PROXY_PORT: 9128
-      TAILPLAN_DATA_DIR: /var/lib/tailplan
-      TAILPLAN_TOKEN_FILE: /run/secrets/tailplan_upload_token
-      TAILPLAN_SESSION_SECRET_FILE: /run/secrets/tailplan_session_secret
-      TAILPLAN_AUTH_MODES: tailscale,api_key
-      TAILPLAN_TRUST_TAILSCALE_IDENTITY: "1"
-      TAILPLAN_TAILSCALE_VIEWER: "1"
-      TAILPLAN_BASE_URL: ${TAILPLAN_BASE_URL:-auto}
-      TAILPLAN_OWNER_LOGIN: ${TAILPLAN_OWNER_LOGIN:-}
+      PRESSBED_HOST: 127.0.0.1
+      PRESSBED_PORT: 9127
+      PRESSBED_PROXY_HOST: 127.0.0.1
+      PRESSBED_PROXY_PORT: 9128
+      PRESSBED_DATA_DIR: /var/lib/tailplan
+      PRESSBED_TOKEN_FILE: /run/secrets/pressbed_upload_token
+      PRESSBED_SESSION_SECRET_FILE: /run/secrets/pressbed_session_secret
+      PRESSBED_AUTH_MODES: tailscale,api_key
+      PRESSBED_TRUST_TAILSCALE_IDENTITY: "1"
+      PRESSBED_TAILSCALE_VIEWER: "1"
+      PRESSBED_BASE_URL: ${PRESSBED_BASE_URL:-auto}
+      PRESSBED_OWNER_LOGIN: ${PRESSBED_OWNER_LOGIN:-}
     volumes:
-      - tailplan-data:/var/lib/tailplan
+      - pressbed-data:/var/lib/tailplan
     secrets:
-      - tailplan_upload_token
-      - tailplan_session_secret
+      - pressbed_upload_token
+      - pressbed_session_secret
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777
@@ -64,11 +65,11 @@ services:
       - no-new-privileges:true
 
 volumes:
-  ts-tailplan-state:
-  tailplan-data:
+  ts-pressbed-state:
+  pressbed-data:
 
 secrets:
-  tailplan_upload_token:
+  pressbed_upload_token:
     file: ./secrets/upload_token
-  tailplan_session_secret:
+  pressbed_session_secret:
     file: ./secrets/session_secret

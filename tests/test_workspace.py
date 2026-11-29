@@ -279,7 +279,7 @@ class WorkspaceTests(unittest.TestCase):
             return json.loads(run.stdout)
 
         self.assertEqual("local", cli("auth", "set", "--json", stdin="bootstrap-test\n")["accountId"])
-        self.assertEqual(0o600, (home / ".tailplan/token").stat().st_mode & 0o777)
+        self.assertEqual(0o600, (home / ".pressbed/token").stat().st_mode & 0o777)
         first = cli("upload", str(source), "--description", "CLI draft", "--json")
         self.assertTrue(first["rawUrl"].endswith("/raw"))
         _, _, content = self.request(first["rawUrl"].removeprefix(self.base), token=None)

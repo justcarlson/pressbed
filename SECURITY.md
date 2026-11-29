@@ -14,8 +14,8 @@ The installer does not change the OpenSSH password-authentication policy.
 The installer copies the selected publisher to `/usr/local/libexec/tailplan-share`.
 Root owns the installed copy, and the file mode is `0755`.
 The forced-command guard uses only the installed copy.
-The normal Tailplan installer does not update this isolated copy.
-Run the SSH publisher installer again after every Tailplan upgrade.
+The normal Pressbed installer does not update this isolated copy.
+Run the SSH publisher installer again after every Pressbed upgrade.
 
 ## Release source authenticity
 
@@ -54,5 +54,5 @@ Do not include exploit details, tokens, private hostnames, or personal data in t
 Revoke an exposed upload token immediately.
 Create a new random upload token on the server.
 Set the upload-token file mode to `0600`.
-Restart the Tailplan service after upload-token replacement.
+Restart the Pressbed service after upload-token replacement.
 Remove any draft that contains content prohibited by `docs/security.md`.

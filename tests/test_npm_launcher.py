@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-LAUNCHER = ROOT / "npm" / "bin" / "tailplan.mjs"
+LAUNCHER = ROOT / "npm" / "bin" / "pressbed.mjs"
 
 def _real_node():
     """Resolve the real binary, since a version-manager shim may need the user's HOME."""
@@ -38,7 +38,7 @@ def run_launcher(*args, env=None, home=None):
 def test_package_json_shape():
     package = json.loads((ROOT / "package.json").read_text())
     assert package["type"] == "module"
-    assert package["bin"] == {"tailplan": "./npm/bin/tailplan.mjs", "tailplan-share": "./npm/bin/tailplan.mjs"}
+    assert package["bin"] == {"pressbed": "./npm/bin/pressbed.mjs"}
     assert not package.get("dependencies") and not package.get("scripts", {}).get("postinstall")
     for entry in package["files"]:
         assert (ROOT / entry).exists(), entry
@@ -47,7 +47,7 @@ def test_package_json_shape():
 def test_launcher_runs_version():
     result = run_launcher("--version")
     assert result.returncode == 0, result.stderr
-    assert result.stdout.startswith("tailplan ")
+    assert result.stdout.startswith("pressbed ")
 
 
 def test_launcher_passes_arguments_and_exit_code(tmp_path):
@@ -83,7 +83,7 @@ def test_launcher_skips_old_python_and_uses_uv(tmp_path):
                                  "HOME": str(tmp_path)}, timeout=60)
     assert result.returncode == 0, result.stderr
     arguments = log.read_text().split()
-    assert arguments[:5] == ["run", "--no-project", "--python", "3.11", str(ROOT / "tailplan_cli.py")]
+    assert arguments[:5] == ["run", "--no-project", "--python", "3.11", str(ROOT / "pressbed_cli.py")]
     assert arguments[5:] == ["connect", "https://x.example.test"]
 
 

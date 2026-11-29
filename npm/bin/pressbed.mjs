@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// Zero-dependency launcher. It runs tailplan_cli.py with Python 3.9+ or with uv.
+// Zero-dependency launcher. It runs pressbed_cli.py with Python 3.9+ or with uv.
+// PRESSBED_PYTHON (or the legacy TAILPLAN_PYTHON) names a Python 3.9+ to use first.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const cli = join(root, "tailplan_cli.py");
+const cli = join(root, "pressbed_cli.py");
 const isWindows = process.platform === "win32";
 const MISSING = 69;
 const HINT = "Python 3.9+ or uv is required. Install uv: https://docs.astral.sh/uv/";
@@ -43,7 +44,8 @@ function versionAtLeast(text, major, minor) {
 }
 
 function findPython() {
-  const candidates = [...expand("python3"), ...expand("python")];
+  const chosen = process.env.PRESSBED_PYTHON || process.env.TAILPLAN_PYTHON;
+  const candidates = [...(chosen ? [[chosen]] : []), ...expand("python3"), ...expand("python")];
   if (isWindows) candidates.push(["py", "-3"]);
   for (const [command, ...prefix] of candidates) {
     const probe = run(command, [...prefix, "-c", PROBE]);
@@ -67,7 +69,7 @@ function launch(command, args) {
     env: { ...process.env, PYTHONPATH: pythonPath, PYTHONUTF8: "1" },
   });
   if (result.error) {
-    console.error(`tailplan: could not start ${command}: ${result.error.message}`);
+    console.error(`pressbed: could not start ${command}: ${result.error.message}`);
     return 1;
   }
   if (result.signal) return 128;

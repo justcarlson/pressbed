@@ -341,7 +341,7 @@ class ShareCliTests(AuthCase):
 
     def test_version_is_current(self) -> None:
         result = self.run_cli("--version")
-        self.assertEqual(f"tailplan {server.TAILPLAN_VERSION}", result.stdout.strip())
+        self.assertEqual(f"pressbed {server.TAILPLAN_VERSION}", result.stdout.strip())
 
 
 class DeviceCliTests(AuthCase):

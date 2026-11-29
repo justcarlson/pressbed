@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Thin entry point for tailplan_cli. It works from a checkout and from an install.
 
-Run as a program, it calls tailplan_cli.main. Loaded as a library, it runs the same
+Run as a program, it calls tailplan_cli.main. Run as `tailplan-share`, it first prints a
+deprecation notice on stderr. Loaded as a library, it runs the same
 source file in its own namespace, so callers can patch names and see the effect.
 """
 import os
@@ -13,7 +14,7 @@ _HERE = Path(__file__).resolve()
 
 def _find_cli_path():
     roots = []
-    for name in ("TAILPLAN_SHARE_DIR", "TAILPLAN_APP_DIR"):
+    for name in ("PRESSBED_SHARE_DIR", "TAILPLAN_SHARE_DIR", "PRESSBED_APP_DIR", "TAILPLAN_APP_DIR"):
         if os.getenv(name):
             roots.append(Path(os.environ[name]).expanduser())
     try:
@@ -28,12 +29,14 @@ def _find_cli_path():
     for root in roots:
         if (root / "tailplan_cli.py").is_file():
             return root / "tailplan_cli.py"
-    raise SystemExit("tailplan: tailplan_cli.py is missing. Reinstall Tailplan.")
+    raise SystemExit("pressbed: tailplan_cli.py is missing. Reinstall Pressbed.")
 
 
 _CLI_PATH = _find_cli_path()
 
 if __name__ == "__main__":
+    if not globals().get("_WRAPPED") and Path(sys.argv[0]).name == "tailplan-share":
+        print("tailplan-share is deprecated; use pressbed instead.", file=sys.stderr)
     sys.path.insert(0, str(_CLI_PATH.parent))
     import tailplan_cli
 

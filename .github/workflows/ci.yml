@@ -126,7 +126,7 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked --python "$pythonLocation/bin/python"
-      - run: uv run --no-sync tailplan-server --help
+      - run: uv run --no-sync pressbed-server --help
       - run: uv run --no-sync python -m pytest -n auto -q -rs --strict-config --strict-markers --ignore=tests/test_theme_browser.py --ignore=tests/test_duo_themes.py --ignore=tests/test_oidc_browser.py --ignore=tests/test_dashboard_interactive.py --ignore=tests/test_oidc_interop.py --ignore=tests/test_tailplan_ui_wireframes_browser.py --ignore=tests/test_ui_gallery_browser.py --ignore=tests/test_chrome_bar_browser.py --ignore=tests/test_share_duo_browser.py --ignore=tests/test_connect_browser.py -k "not (system or failed_rotation_restores_both_private_token_copies) or system_install_requires_root" --junitxml=test-results/unit.xml
       - run: uv run --no-sync python tests/check_junit.py test-results/unit.xml --minimum 1700
       - run: uv run --no-sync bash tests/smoke.sh
@@ -273,7 +273,7 @@ jobs:
             uv pip install --python "$environment/bin/python" "$artifact"
             (
               cd "$RUNNER_TEMP"
-              "$environment/bin/tailplan-server" --help
+              "$environment/bin/pressbed-server" --help
               "$environment/bin/python" -I "$GITHUB_WORKSPACE/tests/check_distribution.py" "$GITHUB_WORKSPACE"
             )
           done
@@ -287,7 +287,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build --tag tailplan:ci .
+      - run: docker build --tag pressbed:ci .
 
   quality-gate:
     # The one required check. It fails when any job fails or is cancelled. A

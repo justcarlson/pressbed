@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Run the Tailplan publishing and management CLI."""
+"""Run the legacy `tailplan` command. It prints a notice on stderr, then runs `pressbed`."""
 import runpy
+import sys
 from pathlib import Path
 
 if __name__ == "__main__":
-    runpy.run_path(str(Path(__file__).resolve().with_name("tailplan-share")), run_name="__main__")
+    print("tailplan is deprecated; use pressbed instead.", file=sys.stderr)
+    runpy.run_path(str(Path(__file__).resolve().with_name("tailplan-share")), run_name="__main__",
+                    init_globals={"_WRAPPED": True})

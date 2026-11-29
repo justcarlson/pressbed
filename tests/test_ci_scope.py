@@ -16,7 +16,7 @@ spec.loader.exec_module(scope)
 
 ENTRY_TESTS = {
     'browser': ['test_theme_browser', 'test_duo_themes', 'test_oidc_browser', 'test_dashboard_interactive',
-                'test_tailplan_ui_wireframes_browser', 'test_ui_gallery_browser', 'test_chrome_bar_browser'],
+                'test_tailplan_ui_wireframes_browser', 'test_ui_gallery_browser', 'test_chrome_bar_browser', 'test_share_duo_browser'],
     'interop': ['test_oidc_interop'],
     'system_installer': ['test_install', 'test_ssh_publisher'],
     'distributions': ['check_distribution'],

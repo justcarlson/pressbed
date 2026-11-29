@@ -191,6 +191,39 @@ fails until the fixture exists. The browser lane then renders the fixture with
 every palette and typography preset at 320px and 390px. A new server page must
 be added to `_server_pages()` in `tests/test_theme_browser.py`.
 
+## Duo share UI contract
+
+The share page and the Dashboard share sheet use one panel. Both fit an iPhone Duo.
+The proof gate is `tests/test_share_duo_browser.py`. It runs on Chromium and WebKit.
+It uses touch input and a stub of `navigator.share`.
+It signs in to a real server with four workspaces, four visibilities, two grants, and seven directory picks.
+
+| Screen | Size | Layout |
+| --- | --- | --- |
+| Folded, portrait | 382x580 and 466x580 | One column |
+| Folded, landscape | 594x368 and 678x368 | Two columns |
+| iPhone | 390x844 | One column |
+| Desktop | 1280x900 | The wide panel |
+
+Each size runs in light and dark mode. Folded and iPhone sizes also run with scripts off.
+The gate checks these rules:
+
+- Neither the page nor the sheet scrolls sideways.
+- On the first paint, Copy link, General access, the Add field, and the first grant show.
+  On the share page, their bottoms stay above the 64px Safari pill.
+- Landscape shows two columns. Portrait shows one.
+- Copy link, Share, and Open match in height, radius, and vertical midpoint, within 1px.
+  The Add field and the Add button match the same way.
+- In each grant, the name and the role button share a midpoint, within 1px.
+  At 382px, the name is at least 200px wide.
+- On a coarse pointer, each control is a 44px target. The `::after` box adds the missing height.
+  The landscape fields stay 36px tall, because 368px of height leaves no room for more.
+- With scripts off, the page shows the read-only link and the Save button. The forms still work.
+
+The `share` entry in `_server_pages()` adds the page to the phone and desktop fit checks.
+The suggestion list and the long-name text scroll or clip inside their own box.
+`LOCAL_SCROLLERS` in `tests/test_theme_browser.py` names them.
+
 ## Tablet and desktop layout contract
 
 The reading layout has three ranges:

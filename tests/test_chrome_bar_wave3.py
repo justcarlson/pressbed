@@ -132,7 +132,8 @@ class InjectionTests(unittest.TestCase):
         self.assertIn("font-weight:400;font-size:13px;line-height:18px;", server.CHROME_BAR_CSS)
         # Review F5: the host is fixed to the viewport, and every root rule is for screens only.
         self.assertIn("position:fixed!important;top:0!important", server.CHROME_BAR_CSS)
-        self.assertNotIn("position:absolute", server.CHROME_BAR_CSS)
+        host_rule = server.CHROME_BAR_CSS.split("}", 1)[0]
+        self.assertNotIn("position:absolute", host_rule)
         self.assertIn("animation-timeline:scroll(root block)", server.CHROME_BAR_CSS)
         root = server.CHROME_ROOT_CSS
         self.assertTrue(root.startswith("@media screen{"))

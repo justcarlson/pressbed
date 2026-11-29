@@ -309,7 +309,8 @@ class ScopedDirectoryTests(Wave1Case):
         self.assertEqual({"type": "email", "value": "viewer@example.test", "displayName": "Vic Viewer",
                           "workspaces": ["collab"]}, person)
         group = body["directory"]["groups"][0]
-        self.assertEqual({"value": "collabteam", "displayName": "Collab team", "workspaces": ["collab"]}, group)
+        self.assertEqual({"value": "collabteam", "displayName": "Collab team", "workspaces": ["collab"],
+                          "memberCount": 0}, group)
 
     def test_family_member_sees_only_the_family_workspace(self) -> None:
         mom_key = self.create_key(self.mom)
@@ -360,7 +361,7 @@ class ScopedDirectoryTests(Wave1Case):
         self.assertEqual(401, status)
         status, _body = self.api(f"/api/drafts/{self.draft_id}/sharing", token="not-a-key")
         self.assertEqual(401, status)
-        empty = {"people": [], "groups": [], "workspaces": []}
+        empty = {"people": [], "groups": [], "workspaces": [], "ranked": []}
         handler = bare_handler(self)
         for identity in (None, {"passive": True, "accountId": None, "workspaces": {"collab": "editor"}},
                          {"accountId": "anonymous", "workspaces": {"collab": "editor"}}):
@@ -491,6 +492,115 @@ class AudienceSummaryTests(Wave1Case):
         self.assertEqual("Ops workspace and staff group can view", summary("owner", "private", "team", grants))
         self.assertEqual("Everyone signed in can open this", summary("owner", "authenticated", "team", []))
         self.assertEqual("Only the owner can open this", summary("editor", "private", "team", []))
+
+
+class SmartSummaryTests(Wave1Case):
+    def summary(self, key: str | None = None) -> str:
+        return self.sharing(key or self.zach_key)[1]["audienceSummary"]
+
+    def test_general_access_comes_first_and_feeds_the_copy_note(self) -> None:
+        self.sharing(self.zach_key, "POST", {"type": "email", "value": "collab@example.test"}, "/grants")
+        self.assertEqual("Members of the collab workspace can open this; You and Casey Collab can view",
+                         self.summary())
+        self.assertEqual("members of the collab workspace can open it",
+                         self.sharing(self.zach_key)[1]["copyNote"])
+
+    def test_one_or_two_people_are_named_and_more_are_counted(self) -> None:
+        self.sharing(self.zach_key, "POST", {"visibility": "private"})
+        self.sharing(self.zach_key, "POST", {"type": "email", "value": "collab@example.test", "role": "editor"},
+                     "/grants")
+        self.assertEqual("You and Casey Collab can edit", self.summary())
+        self.sharing(self.zach_key, "POST", {"type": "email", "value": "viewer@example.test"}, "/grants")
+        self.assertEqual("You and Casey Collab can edit; Vic Viewer can view", self.summary())
+        self.sharing(self.zach_key, "POST", {"type": "email", "value": "x@example.test"}, "/grants")
+        self.sharing(self.zach_key, "POST", {"type": "email", "value": "y@example.test"}, "/grants")
+        self.assertEqual("You and Casey Collab can edit; 3 people can view", self.summary())
+
+    def test_pure_function_names_two_people_and_counts_the_rest(self) -> None:
+        def person(name: str | None, value: str, role: str = "viewer") -> dict:
+            return {"type": "email", "value": value, "role": role, "displayName": name}
+        summary = server.audience_summary
+        self.assertEqual("You and Zach Vivier can edit",
+                         summary("owner", "private", "team", [person("Zach Vivier", "z@e.test", "editor")]))
+        self.assertEqual("The owner, Zach Vivier and Stacey can view",
+                         summary("editor", "private", "team", [person("Zach Vivier", "z@e.test"),
+                                                                person("Stacey", "s@e.test")]))
+        self.assertEqual("You and 1 person can view",
+                         summary("owner", "private", "team", [person(None, "z@e.test")]))
+        self.assertEqual("You and 3 people can view",
+                         summary("owner", "private", "team", [person("A", "a@e.test"), person("B", "b@e.test"),
+                                                              person("C", "c@e.test")]))
+
+
+class RankedDirectoryTests(Wave1Case):
+    def ranked(self, key: str) -> list[dict]:
+        status, body = self.sharing(key)
+        self.assertEqual(200, status, body)
+        return body["directory"]["ranked"]
+
+    def test_ranked_keeps_the_scoped_lists_and_skips_granted(self) -> None:
+        self.sharing(self.zach_key, "POST", {"type": "email", "value": "viewer@example.test"}, "/grants")
+        ranked = self.ranked(self.zach_key)
+        self.assertEqual([("email", "collab@example.test"), ("group", "collabteam")],
+                         [(item["type"], item["value"]) for item in ranked])
+        self.assertEqual(0, ranked[1]["memberCount"])
+        self.assertNotIn("memberCount", ranked[0])
+        dump = json.dumps(ranked)
+        for secret in ("mom@family.test", "family", "boss@example.test"):
+            self.assertNotIn(secret, dump)
+
+    def test_group_member_count_counts_only_actual_visible_members(self) -> None:
+        self.oidc_login(sub="member1", email="member1@example.test", name="Member One", groups=["collabteam"])
+        status, body = self.sharing(self.zach_key)
+        self.assertEqual(200, status, body)
+        group = next(item for item in body["directory"]["groups"] if item["value"] == "collabteam")
+        self.assertEqual(1, group["memberCount"])
+
+    def test_hidden_workspace_membership_never_leaks_via_member_count_or_rank(self) -> None:
+        # Aaron belongs to family and hidden collab; Zoe belongs only to family.
+        self.oidc_login(sub="aaron", email="aaron@example.test", name="Aaron HiddenCollab",
+                        groups=["family", "collabteam"])
+        self.oidc_login(sub="zoe", email="zoe@example.test", name="Zoe FamilyOnly", groups=["family"])
+        status, body = self.sharing(self.zach_key)
+        self.assertEqual(200, status, body)
+        self.assertFalse(any(item["value"] == "family" for item in body["directory"]["groups"]))
+        self.assertNotIn("zoe@example.test", json.dumps(body["directory"]))
+        # Grant mom editor access on the collab draft; ranking uses only mom's visible workspaces.
+        self.sharing(self.boss_key, "POST", {"visibility": "workspace"})
+        self.sharing(self.boss_key, "POST", {"type": "email", "value": "mom@family.test", "role": "editor"},
+                     "/grants")
+        mom_key = self.create_key(self.mom)
+        status, mom_body = self.sharing(mom_key)
+        self.assertEqual(200, status, mom_body)
+        ranked_people = [item["value"] for item in mom_body["directory"]["ranked"] if item["type"] != "group"]
+        self.assertEqual(["aaron@example.test", "zoe@example.test"], ranked_people)
+
+    def test_recent_grants_by_this_caller_come_first(self) -> None:
+        other = self.upload("<title>Other</title>", token=self.zach_key, workspace="collab", visibility="private")
+        self.api(f"/api/drafts/{other['draftId']}/sharing/grants", "POST",
+                 {"type": "email", "value": "viewer@example.test"}, token=self.zach_key)
+        ranked = self.ranked(self.zach_key)
+        self.assertEqual(["viewer@example.test", "collab@example.test", "collabteam"],
+                         [item["value"] for item in ranked])
+
+    def test_entries_outside_the_general_access_come_before_covered_ones(self) -> None:
+        self.sharing(self.boss_key, "POST", {"visibility": "workspace"})
+        ranked = self.ranked(self.boss_key)
+        values = [item["value"] for item in ranked]
+        covered = {"collab@example.test", "viewer@example.test", "collabteam"}
+        first_covered = min(values.index(value) for value in covered)
+        self.assertTrue(all(value not in covered for value in values[:first_covered]))
+        self.assertIn("mom@family.test", values[:first_covered])
+        people = [item for item in ranked if item["type"] != "group"]
+        groups = [item for item in ranked if item["type"] == "group"]
+        self.assertLess(values.index(people[0]["value"]), values.index(groups[0]["value"]))
+        uncovered_people = [item["displayName"].casefold() for item in people if item["value"] not in covered]
+        self.assertEqual(sorted(uncovered_people), uncovered_people)
+
+    def test_private_draft_covers_nobody(self) -> None:
+        self.sharing(self.zach_key, "POST", {"visibility": "private"})
+        self.assertEqual(["collab@example.test", "viewer@example.test", "collabteam"],
+                         [item["value"] for item in self.ranked(self.zach_key)])
 
 
 class SeenByTests(Wave1Case):

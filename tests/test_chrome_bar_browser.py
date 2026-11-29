@@ -330,3 +330,103 @@ def test_scripted_draft_keeps_its_sandbox_and_bar_links_work(browser, bar):
         assert page.get_by_role("link", name="← Back to draft").count() == 1
     finally:
         context.close()
+
+
+def touch_page(browser, case, draft: str, size: tuple[int, int], cookie: str | None = None):
+    """Open a draft share page as a touch device, so the coarse pointer rules apply."""
+    context = browser.new_context(viewport={"width": size[0], "height": size[1]}, has_touch=True)
+    sign_in(context, case, cookie)
+    context.route(f"{case.base}/d/**", open_root)
+    page = context.new_page()
+    assert page.goto(f"{case.base}/d/{case.ids[draft]}/share").status == 200
+    return context, page
+
+
+def deep_hit(page, x: float, y: float) -> str:
+    """Return the class of the element in the bar shadow root at a point. Needs an open root."""
+    return page.evaluate("""([x, y]) => {
+        const node = document.querySelector('tailplan-bar').shadowRoot.elementFromPoint(x, y);
+        return node ? node.className || node.localName : '';
+    }""", [x, y])
+
+
+def test_touch_targets_are_44px_tall_but_look_32px(browser, bar):
+    for size in ((382, 580), (594, 368)):
+        context, page = touch_page(browser, bar, "plain", size, cookie=bar.zach)
+        try:
+            for sel in (".btn.primary", ".btn:not(.primary)", ".brand"):
+                box = page.locator("tailplan-bar").locator(f"css={sel}").bounding_box()
+                assert 31.5 <= box["height"] <= 32.5, (size, sel, box)
+                after_h = page.evaluate("""(sel) => {
+                    const el = document.querySelector('tailplan-bar').shadowRoot.querySelector(sel);
+                    return parseFloat(getComputedStyle(el, '::after').height);
+                }""", sel)
+                assert 43.5 <= after_h <= 44.5, (size, sel, after_h)
+                x = box["x"] + box["width"] / 2
+                for y in (0, 43):
+                    assert deep_hit(page, x, y) in {"btn primary", "btn", "brand"}, (size, sel, y)
+            assert overflow(page) <= 0
+        finally:
+            context.close()
+
+
+def test_fine_pointer_keeps_the_32px_hit_area(browser, bar):
+    context, page = open_page(browser, bar, "plain", size=(1280, 900), inspect=True)
+    try:
+        box = page.locator("tailplan-bar").get_by_text("Share", exact=True).bounding_box()
+        assert deep_hit(page, box["x"] + box["width"] / 2, 1) == "bar"
+    finally:
+        context.close()
+
+
+def test_duo_portrait_has_room_between_actions(browser, bar):
+    context, page = touch_page(browser, bar, "plain", (382, 580), cookie=bar.zach)
+    try:
+        brand = page.locator("tailplan-bar").locator("css=.brand").bounding_box()
+        details = page.locator("tailplan-bar").get_by_text("Details", exact=True).bounding_box()
+        share = page.locator("tailplan-bar").get_by_text("Share", exact=True).bounding_box()
+        assert share["x"] - (details["x"] + details["width"]) == 6
+        assert details["x"] - (brand["x"] + brand["width"]) >= 6
+        assert share["x"] + share["width"] <= 382 - 12 + 0.5
+    finally:
+        context.close()
+
+
+def test_popover_fits_a_short_landscape_viewport(browser, bar):
+    folder = Path(os.getenv("TAILPLAN_BAR_SHOTS") or "")
+    for size in ((382, 580), (594, 368)):
+        context, page = touch_page(browser, bar, "plain", size, cookie=bar.viewer)
+        try:
+            click_bar(page, "Copy link")
+            page.wait_for_timeout(200)
+            box = page.evaluate("""() => document.querySelector('tailplan-bar').shadowRoot
+                .getElementById('tp-bar-link').getBoundingClientRect().toJSON()""")
+            assert box["top"] >= 44 and box["bottom"] <= size[1], (size, box)
+            assert box["right"] <= size[0] and box["left"] >= 0, (size, box)
+            if os.getenv("TAILPLAN_BAR_SHOTS"):
+                folder.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=str(folder / f"bar-popover-{size[0]}x{size[1]}.png"))
+        finally:
+            context.close()
+    # Also force actual clamping in a very short viewport so max-height and scroll are proven.
+    context, page = touch_page(browser, bar, "plain", (382, 130), cookie=bar.viewer)
+    try:
+        click_bar(page, "Copy link")
+        page.wait_for_timeout(200)
+        pop = page.evaluate("""() => {
+            const el = document.querySelector('tailplan-bar').shadowRoot.getElementById('tp-bar-link');
+            const rect = el.getBoundingClientRect();
+            return {
+                height: rect.height,
+                bottom: rect.bottom,
+                scrollHeight: el.scrollHeight,
+                clientHeight: el.clientHeight,
+                overflowY: getComputedStyle(el).overflowY,
+            };
+        }""")
+        assert pop["scrollHeight"] > pop["clientHeight"], pop
+        assert pop["height"] <= 130 - 64 + 0.5, pop
+        assert pop["bottom"] <= 130 + 0.5, pop
+        assert pop["overflowY"] == "auto", pop
+    finally:
+        context.close()

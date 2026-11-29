@@ -1,0 +1,145 @@
+{
+ "cases": [
+  {
+   "expected": {
+    "bytes": 7728,
+    "height": 630,
+    "pixelSha256": "4ac887c85d1c3b77a9db0607c975501e9372d441ac20e375cf677516118b0b78",
+    "sha256": "989096e529d3ff3203e2176b2c16718a3e9e31a5e9b81c73cab0be6bb7f04c60",
+    "width": 1200
+   },
+   "id": "ascii",
+   "input": {
+    "host": "tailplan.example.test",
+    "title": "Quarterly plan"
+   }
+  },
+  {
+   "expected": {
+    "bytes": 13296,
+    "height": 630,
+    "pixelSha256": "faec3ab0fc59bce40958890366bf298ec99b732fa0fd9242719eb04bd35bd965",
+    "sha256": "213fb068c60ac4b1808afd38a3017f9233f5f4335f65b9f2b6cfdbdae2442db3",
+    "width": 1200
+   },
+   "id": "ascii-with-subtitle",
+   "input": {
+    "host": "docs.example.test",
+    "title": "Quarterly plan: roadmap, risks and owners"
+   }
+  },
+  {
+   "expected": {
+    "bytes": 8798,
+    "height": 630,
+    "pixelSha256": "db8ca0e82514a736678322536407940ce44eacd2466533392e32f82d298cf1a7",
+    "sha256": "4c7d0c62c7730adc9d9f1e2a21220cdbf512b99827135b5e766e369809e7f9e1",
+    "width": 1200
+   },
+   "id": "unicode-fallback",
+   "input": {
+    "host": "caf\u00e9.example.test",
+    "title": "Caf\u00e9 \u2013 na\u00efve \u201cquotes\u201d \u2026 \u65e5\u672c\u8a9e \ud83d\ude00"
+   }
+  },
+  {
+   "expected": {
+    "bytes": 10622,
+    "height": 630,
+    "pixelSha256": "62cd93d979dbffff5e312fa1541918b2ac097b7247639f2fe68639249d362df8",
+    "sha256": "5dd391b4d99ec4aaf819c7b0dce5a1f7f1ac842f201c1c8cb900d998531a8063",
+    "width": 1200
+   },
+   "id": "control-and-space-runs",
+   "input": {
+    "host": "example.test",
+    "title": "  Tabs\tand\n\nnewlines   collapse  "
+   }
+  },
+  {
+   "expected": {
+    "bytes": 21306,
+    "height": 630,
+    "pixelSha256": "01e163e5e26da6348e7579a1d8bee2cdf263f41ee6961090430d5a4a0f709e61",
+    "sha256": "ae35bf27b8fa299d16dce10625d1ea7c8edbdb43044312ed7cce5a04043880dd",
+    "width": 1200
+   },
+   "id": "long-wrapping-title",
+   "input": {
+    "host": "wrap.example.test",
+    "title": "A very long title that keeps going so the card must wrap it across several lines and then shrink the type until it fits inside the frame without running off the edge A very long title that keeps going so the card must wrap it across several lines and then shrink the type until it fits inside the frame without running off the edge "
+   }
+  },
+  {
+   "expected": {
+    "bytes": 5924,
+    "height": 630,
+    "pixelSha256": "6cace824152c245fa8a427e2b371d49ac442dcffe6d669ba770c1281b6fb9962",
+    "sha256": "f74431b3742a1e29b4bfcc17ab160ad1f6ad6a463dd33172413e6d8120578d6e",
+    "width": 1200
+   },
+   "id": "long-unbroken-word",
+   "input": {
+    "host": "unbroken.example.test",
+    "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  },
+  {
+   "expected": {
+    "bytes": 10397,
+    "height": 630,
+    "pixelSha256": "5ee1832778e36d7230194b0a91f332db866b0cd1c9f05d28996eb2cfe29177ba",
+    "sha256": "ccd8203f57926ea0554923bd2fd657963550aa292d27a66b2ff5d615afb23726",
+    "width": 1200
+   },
+   "id": "title-over-limit",
+   "input": {
+    "host": "limit.example.test",
+    "title": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+   }
+  },
+  {
+   "expected": {
+    "bytes": 7058,
+    "height": 630,
+    "pixelSha256": "26c25538db4473b207228900989171b381171ac9f602581d59237d2219026c8f",
+    "sha256": "75558cab20bef73afee528b52dda1afaa9b3d956a41b6a129362cf6f79474e6a",
+    "width": 1200
+   },
+   "id": "long-domain",
+   "input": {
+    "host": "a-very-long-subdomain-name.another-long-label.yet-another-label.example.test",
+    "title": "Short title"
+   }
+  },
+  {
+   "expected": {
+    "bytes": 7168,
+    "height": 630,
+    "pixelSha256": "cd1abccd14d641b7d80fed885a22bc889ab056228e7321422f76d495c209b8c0",
+    "sha256": "1aef7964154017af3faaa919dd358e2d0113e3bb1cde12bfca0586676d86a27a",
+    "width": 1200
+   },
+   "id": "empty-title",
+   "input": {
+    "host": "empty.example.test",
+    "title": ""
+   }
+  },
+  {
+   "expected": {
+    "bytes": 4594,
+    "height": 630,
+    "pixelSha256": "bbed0444477bb952d251749bfcdd136038d38810d6002cb7b572770082637399",
+    "sha256": "a747e46b144b0afaa5ebe33f5945a7a1046b4d0ddba5cfa620c2f3dfc111efbb",
+    "width": 1200
+   },
+   "id": "empty-host",
+   "input": {
+    "host": "",
+    "title": "No host"
+   }
+  }
+ ],
+ "version": 1
+}

@@ -1,0 +1,850 @@
+{
+ "cases": [
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"\",\"actor_kind\":\"anonymous\",\"created\":true,\"draft_version\":1,\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.draft.upload\",\"event_version\":1,\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"abc123def456\",\"target_type\":\"draft\"}",
+    "row": {
+     "actor_hash": "",
+     "actor_kind": "anonymous",
+     "created": true,
+     "draft_version": 1,
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.draft.upload",
+     "event_version": 1,
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "abc123def456",
+     "target_type": "draft"
+    }
+   },
+   "id": "event.anonymous-actor",
+   "input": {
+    "actor": null,
+    "detail": {
+     "created": true,
+     "version": 1
+    },
+    "event": "draft.upload",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": "abc123def456",
+    "targetType": "draft"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"74d98e6cd6cf0c90\",\"actor_kind\":\"local\",\"created\":false,\"draft_version\":4,\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.draft.upload\",\"event_version\":1,\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"abc123def456\",\"target_type\":\"draft\",\"visibility\":\"link\",\"workspace\":\"owner\"}",
+    "row": {
+     "actor_hash": "74d98e6cd6cf0c90",
+     "actor_kind": "local",
+     "created": false,
+     "draft_version": 4,
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.draft.upload",
+     "event_version": 1,
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "abc123def456",
+     "target_type": "draft",
+     "visibility": "link",
+     "workspace": "owner"
+    }
+   },
+   "id": "event.local-actor",
+   "input": {
+    "actor": {
+     "accountId": "local",
+     "apiKeyId": "bootstrap"
+    },
+    "detail": {
+     "created": false,
+     "version": 4,
+     "visibility": "link",
+     "workspace": "owner"
+    },
+    "event": "draft.upload",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": "abc123def456",
+    "targetType": "draft"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"action\":\"archive\",\"actor_hash\":\"5ea4560823bca1e3\",\"actor_kind\":\"member\",\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.draft.change\",\"event_version\":1,\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"abc123def456\",\"target_type\":\"draft\"}",
+    "row": {
+     "action": "archive",
+     "actor_hash": "5ea4560823bca1e3",
+     "actor_kind": "member",
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.draft.change",
+     "event_version": 1,
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "abc123def456",
+     "target_type": "draft"
+    }
+   },
+   "id": "event.member-actor",
+   "input": {
+    "actor": {
+     "accountId": "acct-member-1",
+     "apiKeyId": "oidc"
+    },
+    "detail": {
+     "action": "archive"
+    },
+    "event": "draft.change",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": "abc123def456",
+    "targetType": "draft"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"8a8932805cc1273c\",\"actor_kind\":\"owner\",\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.sharing.update\",\"event_version\":1,\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"abc123def456\",\"target_type\":\"draft\",\"visibility\":\"workspace\",\"workspace\":\"collab\"}",
+    "row": {
+     "actor_hash": "8a8932805cc1273c",
+     "actor_kind": "owner",
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.sharing.update",
+     "event_version": 1,
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "abc123def456",
+     "target_type": "draft",
+     "visibility": "workspace",
+     "workspace": "collab"
+    }
+   },
+   "id": "event.owner-actor",
+   "input": {
+    "actor": {
+     "accountId": "acct-admin-1",
+     "apiKeyId": "oidc",
+     "instanceRole": "admin"
+    },
+    "detail": {
+     "visibility": "workspace",
+     "workspace": "collab"
+    },
+    "event": "sharing.update",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": "abc123def456",
+    "targetType": "draft"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"4bbfa8b406768c9f\",\"actor_kind\":\"api_key\",\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.draft.upload\",\"event_version\":1,\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"abc123def456\",\"target_type\":\"draft\"}",
+    "row": {
+     "actor_hash": "4bbfa8b406768c9f",
+     "actor_kind": "api_key",
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.draft.upload",
+     "event_version": 1,
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "abc123def456",
+     "target_type": "draft"
+    }
+   },
+   "id": "event.api-key-actor",
+   "input": {
+    "actor": {
+     "accountId": "acct-key-1",
+     "apiKeyId": "k0m8ipp5w8om"
+    },
+    "detail": {},
+    "event": "draft.upload",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": "abc123def456",
+    "targetType": "draft"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"94fef6e856f57e5c\",\"actor_kind\":\"member\",\"auth_method\":\"oidc\",\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.auth.login\",\"event_version\":1,\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"acct-1\",\"target_type\":\"account\"}",
+    "row": {
+     "actor_hash": "94fef6e856f57e5c",
+     "actor_kind": "member",
+     "auth_method": "oidc",
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.auth.login",
+     "event_version": 1,
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "acct-1",
+     "target_type": "account"
+    }
+   },
+   "id": "event.email-only-actor-normalised",
+   "input": {
+    "actor": {
+     "email": "  Alice@Example.COM "
+    },
+    "detail": {
+     "method": "oidc"
+    },
+    "event": "auth.login",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": "acct-1",
+    "targetType": "account"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"8caf71b2a8dd0cd7\",\"actor_kind\":\"anonymous\",\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.draft.view\",\"event_version\":1,\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"abc123def456\",\"target_type\":\"draft\"}",
+    "row": {
+     "actor_hash": "8caf71b2a8dd0cd7",
+     "actor_kind": "anonymous",
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.draft.view",
+     "event_version": 1,
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "abc123def456",
+     "target_type": "draft"
+    }
+   },
+   "id": "event.anonymous-account",
+   "input": {
+    "actor": {
+     "accountId": "anonymous",
+     "apiKeyId": "anonymous"
+    },
+    "detail": {},
+    "event": "draft.view",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": "abc123def456",
+    "targetType": "draft"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"5ea4560823bca1e3\",\"actor_kind\":\"anonymous\",\"auth_method\":\"oidc\",\"duration_ms\":0,\"error_type\":\"denied\",\"event\":\"tailplan.auth.login\",\"event_version\":1,\"outcome\":\"error\",\"reason\":\"no_matching_rule\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"\",\"target_type\":\"other\"}",
+    "row": {
+     "actor_hash": "5ea4560823bca1e3",
+     "actor_kind": "anonymous",
+     "auth_method": "oidc",
+     "duration_ms": 0,
+     "error_type": "denied",
+     "event": "tailplan.auth.login",
+     "event_version": 1,
+     "outcome": "error",
+     "reason": "no_matching_rule",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "",
+     "target_type": "other"
+    }
+   },
+   "id": "event.denied-outcome",
+   "input": {
+    "actor": {
+     "accountId": "acct-member-1"
+    },
+    "detail": {
+     "method": "oidc",
+     "reason": "no_matching_rule"
+    },
+    "event": "auth.login",
+    "op": "wide_event",
+    "outcome": "denied",
+    "targetId": "",
+    "targetType": "other"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"\",\"actor_kind\":\"anonymous\",\"auth_method\":\"api_key\",\"duration_ms\":0,\"error_type\":\"failure\",\"event\":\"tailplan.auth.login\",\"event_version\":1,\"outcome\":\"error\",\"reason\":\"token\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"\",\"target_type\":\"other\"}",
+    "row": {
+     "actor_hash": "",
+     "actor_kind": "anonymous",
+     "auth_method": "api_key",
+     "duration_ms": 0,
+     "error_type": "failure",
+     "event": "tailplan.auth.login",
+     "event_version": 1,
+     "outcome": "error",
+     "reason": "token",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "",
+     "target_type": "other"
+    }
+   },
+   "id": "event.failure-outcome",
+   "input": {
+    "actor": null,
+    "detail": {
+     "method": "api_key",
+     "reason": "token"
+    },
+    "event": "auth.login",
+    "op": "wide_event",
+    "outcome": "failure",
+    "targetId": null,
+    "targetType": "other"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"8a8932805cc1273c\",\"actor_kind\":\"member\",\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.sharing.grant\",\"event_version\":1,\"grant_hash\":\"af819e5f7e4a6d6b\",\"grant_role\":\"viewer\",\"grant_type\":\"email\",\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"465bed40c3f89d0e\",\"target_type\":\"principal\"}",
+    "row": {
+     "actor_hash": "8a8932805cc1273c",
+     "actor_kind": "member",
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.sharing.grant",
+     "event_version": 1,
+     "grant_hash": "af819e5f7e4a6d6b",
+     "grant_role": "viewer",
+     "grant_type": "email",
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "465bed40c3f89d0e",
+     "target_type": "principal"
+    }
+   },
+   "id": "event.principal-target-hashed",
+   "input": {
+    "actor": {
+     "accountId": "acct-admin-1"
+    },
+    "detail": {
+     "role": "viewer",
+     "type": "email",
+     "value": " Zach@Example.com "
+    },
+    "event": "sharing.grant",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": " Zach@Example.com ",
+    "targetType": "principal"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"\",\"actor_kind\":\"anonymous\",\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.other\",\"event_version\":1,\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"ok-id\",\"target_type\":\"other\"}",
+    "row": {
+     "actor_hash": "",
+     "actor_kind": "anonymous",
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.other",
+     "event_version": 1,
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "ok-id",
+     "target_type": "other"
+    }
+   },
+   "id": "event.unknown-event-name",
+   "input": {
+    "actor": null,
+    "detail": {},
+    "event": "Not A Name!",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": "ok-id",
+    "targetType": "nonsense"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"\",\"actor_kind\":\"anonymous\",\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.draft.view\",\"event_version\":1,\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"other\",\"target_type\":\"draft\"}",
+    "row": {
+     "actor_hash": "",
+     "actor_kind": "anonymous",
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.draft.view",
+     "event_version": 1,
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "other",
+     "target_type": "draft"
+    }
+   },
+   "id": "event.target-id-with-email-shape",
+   "input": {
+    "actor": null,
+    "detail": {},
+    "event": "draft.view",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": "someone@example.test",
+    "targetType": "draft"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"74d98e6cd6cf0c90\",\"actor_kind\":\"local\",\"custom_css_bytes\":0,\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.draft.upload\",\"event_version\":1,\"has_dark_mode\":true,\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"abc123def456\",\"target_type\":\"draft\",\"ui_css_bytes\":3813,\"ui_theme\":\"nord\",\"ui_version\":\"1.0.0\",\"ui_viz\":\"editorial\"}",
+    "row": {
+     "actor_hash": "74d98e6cd6cf0c90",
+     "actor_kind": "local",
+     "custom_css_bytes": 0,
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.draft.upload",
+     "event_version": 1,
+     "has_dark_mode": true,
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "abc123def456",
+     "target_type": "draft",
+     "ui_css_bytes": 3813,
+     "ui_theme": "nord",
+     "ui_version": "1.0.0",
+     "ui_viz": "editorial"
+    }
+   },
+   "id": "event.ui-detail-fields",
+   "input": {
+    "actor": {
+     "accountId": "local"
+    },
+    "detail": {
+     "customCssBytes": 0,
+     "hasDarkMode": true,
+     "uiAccent": "#336699",
+     "uiCssBytes": 3813,
+     "uiTheme": "nord",
+     "uiVersion": "1.0.0",
+     "uiViz": "editorial"
+    },
+    "event": "draft.upload",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": "abc123def456",
+    "targetType": "draft"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"74d98e6cd6cf0c90\",\"actor_kind\":\"local\",\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.draft.upload\",\"event_version\":1,\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"abc123def456\",\"target_type\":\"draft\",\"ui_version\":\"1.0.0\"}",
+    "row": {
+     "actor_hash": "74d98e6cd6cf0c90",
+     "actor_kind": "local",
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.draft.upload",
+     "event_version": 1,
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "abc123def456",
+     "target_type": "draft",
+     "ui_version": "1.0.0"
+    }
+   },
+   "id": "event.ui-detail-custom-theme",
+   "input": {
+    "actor": {
+     "accountId": "local"
+    },
+    "detail": {
+     "uiAccent": "200",
+     "uiTheme": "my-own-theme",
+     "uiVersion": "1.0.0"
+    },
+    "event": "draft.upload",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": "abc123def456",
+    "targetType": "draft"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"\",\"actor_kind\":\"anonymous\",\"client.address\":\"2001:db8::1\",\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.draft.view\",\"event_version\":1,\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"abc123def456\",\"target_type\":\"draft\"}",
+    "row": {
+     "actor_hash": "",
+     "actor_kind": "anonymous",
+     "client.address": "2001:db8::1",
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.draft.view",
+     "event_version": 1,
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "abc123def456",
+     "target_type": "draft"
+    }
+   },
+   "id": "event.source-address-forms",
+   "input": {
+    "actor": null,
+    "detail": {
+     "sourceIp": "2001:0DB8:0000:0000:0000:0000:0000:0001"
+    },
+    "event": "draft.view",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": "abc123def456",
+    "targetType": "draft"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"\",\"actor_kind\":\"anonymous\",\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.draft.view\",\"event_version\":1,\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"abc123def456\",\"target_type\":\"draft\"}",
+    "row": {
+     "actor_hash": "",
+     "actor_kind": "anonymous",
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.draft.view",
+     "event_version": 1,
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "abc123def456",
+     "target_type": "draft"
+    }
+   },
+   "id": "event.source-address-with-scope-id",
+   "input": {
+    "actor": null,
+    "detail": {
+     "sourceIp": "fe80::1%eth0"
+    },
+    "event": "draft.view",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": "abc123def456",
+    "targetType": "draft"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"74d98e6cd6cf0c90\",\"actor_kind\":\"local\",\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.draft.upload\",\"event_version\":1,\"grant_count\":2,\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"abc123def456\",\"target_type\":\"draft\"}",
+    "row": {
+     "actor_hash": "74d98e6cd6cf0c90",
+     "actor_kind": "local",
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.draft.upload",
+     "event_version": 1,
+     "grant_count": 2,
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "abc123def456",
+     "target_type": "draft"
+    }
+   },
+   "id": "event.grants-counted",
+   "input": {
+    "actor": {
+     "accountId": "local"
+    },
+    "detail": {
+     "grants": [
+      {
+       "type": "email",
+       "value": "a@example.test"
+      },
+      {
+       "type": "group",
+       "value": "staff"
+      }
+     ]
+    },
+    "event": "draft.upload",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": "abc123def456",
+    "targetType": "draft"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"\",\"actor_kind\":\"anonymous\",\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.draft.upload\",\"event_version\":1,\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"abc123def456\",\"target_type\":\"draft\"}",
+    "row": {
+     "actor_hash": "",
+     "actor_kind": "anonymous",
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.draft.upload",
+     "event_version": 1,
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "abc123def456",
+     "target_type": "draft"
+    }
+   },
+   "id": "event.secret-shaped-values-dropped",
+   "input": {
+    "actor": null,
+    "detail": {
+     "action": "rm -rf",
+     "count": true,
+     "reason": "free text",
+     "version": -3,
+     "workspace": "password=hunter2"
+    },
+    "event": "draft.upload",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": "abc123def456",
+    "targetType": "draft"
+   }
+  },
+  {
+   "expected": {
+    "line": "{\"actor_hash\":\"74d98e6cd6cf0c90\",\"actor_kind\":\"local\",\"duration_ms\":0,\"error_type\":\"\",\"event\":\"tailplan.draft.upload\",\"event_version\":1,\"outcome\":\"success\",\"release\":\"<release>\",\"run_id\":\"<run_id>\",\"started_at\":\"<started_at>\",\"target_id\":\"abc123def456\",\"target_type\":\"draft\"}",
+    "row": {
+     "actor_hash": "74d98e6cd6cf0c90",
+     "actor_kind": "local",
+     "duration_ms": 0,
+     "error_type": "",
+     "event": "tailplan.draft.upload",
+     "event_version": 1,
+     "outcome": "success",
+     "release": "<release>",
+     "run_id": "<run_id>",
+     "started_at": "<started_at>",
+     "target_id": "abc123def456",
+     "target_type": "draft"
+    }
+   },
+   "id": "event.free-text-never-leaves",
+   "input": {
+    "actor": {
+     "accountId": "local"
+    },
+    "detail": {
+     "description": "private words",
+     "title": "Secret",
+     "userAgent": "curl/8"
+    },
+    "event": "draft.upload",
+    "op": "wide_event",
+    "outcome": "success",
+    "targetId": "abc123def456",
+    "targetType": "draft"
+   }
+  },
+  {
+   "expected": {
+    "hash": "28e5c16c1dd6f425"
+   },
+   "id": "hmac.0.16d5621c",
+   "input": {
+    "key": "parity-key-one",
+    "op": "hmac",
+    "value": "account:local"
+   }
+  },
+  {
+   "expected": {
+    "hash": "f94ae336175b709c"
+   },
+   "id": "hmac.0.9c9bebed",
+   "input": {
+    "key": "parity-key-one",
+    "op": "hmac",
+    "value": "account:acct-member-1"
+   }
+  },
+  {
+   "expected": {
+    "hash": "24059e454f96a42e"
+   },
+   "id": "hmac.0.889e87fc",
+   "input": {
+    "key": "parity-key-one",
+    "op": "hmac",
+    "value": "email:alice@example.com"
+   }
+  },
+  {
+   "expected": {
+    "hash": "5b12575cfa51e942"
+   },
+   "id": "hmac.0.5532ea8d",
+   "input": {
+    "key": "parity-key-one",
+    "op": "hmac",
+    "value": "principal:zach@example.com"
+   }
+  },
+  {
+   "expected": {
+    "hash": "98b355c3222d9471"
+   },
+   "id": "hmac.0.5713cc00",
+   "input": {
+    "key": "parity-key-one",
+    "op": "hmac",
+    "value": "grant:friend@example.test"
+   }
+  },
+  {
+   "expected": {
+    "hash": "2aaec4cd49f22f1a"
+   },
+   "id": "hmac.0.e3b0c442",
+   "input": {
+    "key": "parity-key-one",
+    "op": "hmac",
+    "value": ""
+   }
+  },
+  {
+   "expected": {
+    "hash": "6d68e44fe15dbcd6"
+   },
+   "id": "hmac.0.af97ddc1",
+   "input": {
+    "key": "parity-key-one",
+    "op": "hmac",
+    "value": "unicode:caf\u00e9"
+   }
+  },
+  {
+   "expected": {
+    "hash": "2758c50875c79158"
+   },
+   "id": "hmac.0.8dae4044",
+   "input": {
+    "key": "parity-key-one",
+    "op": "hmac",
+    "value": "long:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  },
+  {
+   "expected": {
+    "hash": "cb77c5fe30fba7f0"
+   },
+   "id": "hmac.1.16d5621c",
+   "input": {
+    "key": "parity-key-two-\u00fc",
+    "op": "hmac",
+    "value": "account:local"
+   }
+  },
+  {
+   "expected": {
+    "hash": "09f64d28e7e0bbb8"
+   },
+   "id": "hmac.1.9c9bebed",
+   "input": {
+    "key": "parity-key-two-\u00fc",
+    "op": "hmac",
+    "value": "account:acct-member-1"
+   }
+  },
+  {
+   "expected": {
+    "hash": "ebd50ce0977955ad"
+   },
+   "id": "hmac.1.889e87fc",
+   "input": {
+    "key": "parity-key-two-\u00fc",
+    "op": "hmac",
+    "value": "email:alice@example.com"
+   }
+  },
+  {
+   "expected": {
+    "hash": "a06f744ed3b5ba91"
+   },
+   "id": "hmac.1.5532ea8d",
+   "input": {
+    "key": "parity-key-two-\u00fc",
+    "op": "hmac",
+    "value": "principal:zach@example.com"
+   }
+  },
+  {
+   "expected": {
+    "hash": "83af173cdfccafdf"
+   },
+   "id": "hmac.1.5713cc00",
+   "input": {
+    "key": "parity-key-two-\u00fc",
+    "op": "hmac",
+    "value": "grant:friend@example.test"
+   }
+  },
+  {
+   "expected": {
+    "hash": "f39e22168c4e0f63"
+   },
+   "id": "hmac.1.e3b0c442",
+   "input": {
+    "key": "parity-key-two-\u00fc",
+    "op": "hmac",
+    "value": ""
+   }
+  },
+  {
+   "expected": {
+    "hash": "4c569429ed27daff"
+   },
+   "id": "hmac.1.af97ddc1",
+   "input": {
+    "key": "parity-key-two-\u00fc",
+    "op": "hmac",
+    "value": "unicode:caf\u00e9"
+   }
+  },
+  {
+   "expected": {
+    "hash": "52cf87e40a9c0e91"
+   },
+   "id": "hmac.1.8dae4044",
+   "input": {
+    "key": "parity-key-two-\u00fc",
+    "op": "hmac",
+    "value": "long:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  }
+ ],
+ "version": 1
+}

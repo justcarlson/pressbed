@@ -1,0 +1,2345 @@
+{
+ "cases": [
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><h1>Title</h1>\n<p>Intro with <em>emphasis</em>, <strong>strong</strong>, <code>code</code> and ~~strike~~.</p>\n<h2>Second</h2>\n<h3>Third</h3>\n<h4>Fourth</h4>\n<p>Last paragraph.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "warm-editorial",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "warm-editorial",
+     "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/warm-editorial.txt",
+      "revision": "original",
+      "url": "https://github.com/justcarlson/taildoc"
+     },
+     "tokens": {
+      "accent": "#536447",
+      "background": "#faf6ee",
+      "border": "#d8d7c9",
+      "code-background": "#e9ecdf",
+      "code-text": "#26352e",
+      "heading": "#26352e",
+      "muted": "#536447",
+      "surface": "#fffdf8",
+      "text": "#26352e"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10357,
+    "htmlSha256": "5208f4ad2fcb6b096543d9b57126f350eaf3d28180d997937774d1fab88e87b1"
+   },
+   "id": "headings.warm-editorial.serif-sans",
+   "input": {
+    "content": "# Title\n\nIntro with *emphasis*, **strong**, `code` and ~~strike~~.\n\n## Second\n\n### Third\n\n#### Fourth\n\nLast paragraph.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "warm-editorial",
+    "typography": "serif-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><h1>Title</h1>\n<p>Intro with <em>emphasis</em>, <strong>strong</strong>, <code>code</code> and ~~strike~~.</p>\n<h2>Second</h2>\n<h3>Third</h3>\n<h4>Fourth</h4>\n<p>Last paragraph.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "flexoki-light",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "flexoki-light",
+     "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/flexoki-light.txt",
+      "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+      "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+     },
+     "tokens": {
+      "accent": "#205ea6",
+      "background": "#fffcf0",
+      "border": "#dad8ce",
+      "code-background": "#f2f0e5",
+      "code-text": "#100f0f",
+      "heading": "#100f0f",
+      "muted": "#656460",
+      "surface": "#f2f0e5",
+      "text": "#100f0f"
+     },
+     "typography": {
+      "id": "all-sans",
+      "name": "Sans-serif headings and body",
+      "schemaVersion": 1,
+      "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+      },
+      "version": 1
+     },
+     "version": 1
+    },
+    "htmlBytes": 10400,
+    "htmlSha256": "9105bf7cb89f81ef064e9d44ee74ee2a4cd52631beee7520f8b611dd3a016884"
+   },
+   "id": "headings.flexoki-light.all-sans",
+   "input": {
+    "content": "# Title\n\nIntro with *emphasis*, **strong**, `code` and ~~strike~~.\n\n## Second\n\n### Third\n\n#### Fourth\n\nLast paragraph.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "flexoki-light",
+    "typography": "all-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><h1>Title</h1>\n<p>Intro with <em>emphasis</em>, <strong>strong</strong>, <code>code</code> and ~~strike~~.</p>\n<h2>Second</h2>\n<h3>Third</h3>\n<h4>Fourth</h4>\n<p>Last paragraph.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "tokyo-night",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "dark",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "tokyo-night",
+     "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
+     "source": {
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/tokyo-night.txt",
+      "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+      "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+     },
+     "tokens": {
+      "accent": "#7aa2f7",
+      "background": "#1a1b26",
+      "border": "#3b4261",
+      "code-background": "#24283b",
+      "code-text": "#c0caf5",
+      "heading": "#c0caf5",
+      "muted": "#a9b1d6",
+      "surface": "#16161e",
+      "text": "#c0caf5"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10464,
+    "htmlSha256": "47a79613aca064cf1c621ca9a4cab9456011b392c1f1f7caea4f541a1e178eb7"
+   },
+   "id": "headings.tokyo-night.default",
+   "input": {
+    "content": "# Title\n\nIntro with *emphasis*, **strong**, `code` and ~~strike~~.\n\n## Second\n\n### Third\n\n#### Fourth\n\nLast paragraph.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "tokyo-night",
+    "typography": null
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><pre tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code class=\"language-python\">print(&quot;&lt;b&gt;&amp;amp;&lt;/b&gt;&quot;)\n</code></pre>\n<pre tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code>plain &lt;tag&gt;\n</code></pre>\n<p>indented code</p>\n<p>Inline <code>a &lt; b</code>.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "warm-editorial",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "warm-editorial",
+     "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/warm-editorial.txt",
+      "revision": "original",
+      "url": "https://github.com/justcarlson/taildoc"
+     },
+     "tokens": {
+      "accent": "#536447",
+      "background": "#faf6ee",
+      "border": "#d8d7c9",
+      "code-background": "#e9ecdf",
+      "code-text": "#26352e",
+      "heading": "#26352e",
+      "muted": "#536447",
+      "surface": "#fffdf8",
+      "text": "#26352e"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10475,
+    "htmlSha256": "cb7d1695c3404e3ff14dcf06a22e28bc18767dbe182b47ef3b1e1ce6ee28ee5f"
+   },
+   "id": "code-blocks.warm-editorial.serif-sans",
+   "input": {
+    "content": "```python\nprint(\"<b>&amp;</b>\")\n```\n\n~~~\nplain <tag>\n~~~\n\n    indented code\n\nInline `a < b`.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "warm-editorial",
+    "typography": "serif-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><pre tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code class=\"language-python\">print(&quot;&lt;b&gt;&amp;amp;&lt;/b&gt;&quot;)\n</code></pre>\n<pre tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code>plain &lt;tag&gt;\n</code></pre>\n<p>indented code</p>\n<p>Inline <code>a &lt; b</code>.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "flexoki-light",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "flexoki-light",
+     "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/flexoki-light.txt",
+      "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+      "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+     },
+     "tokens": {
+      "accent": "#205ea6",
+      "background": "#fffcf0",
+      "border": "#dad8ce",
+      "code-background": "#f2f0e5",
+      "code-text": "#100f0f",
+      "heading": "#100f0f",
+      "muted": "#656460",
+      "surface": "#f2f0e5",
+      "text": "#100f0f"
+     },
+     "typography": {
+      "id": "all-sans",
+      "name": "Sans-serif headings and body",
+      "schemaVersion": 1,
+      "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+      },
+      "version": 1
+     },
+     "version": 1
+    },
+    "htmlBytes": 10518,
+    "htmlSha256": "cb08cb66cd18b6ad2eb6204bd3b534be68d177847401aaf86858592618f647fe"
+   },
+   "id": "code-blocks.flexoki-light.all-sans",
+   "input": {
+    "content": "```python\nprint(\"<b>&amp;</b>\")\n```\n\n~~~\nplain <tag>\n~~~\n\n    indented code\n\nInline `a < b`.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "flexoki-light",
+    "typography": "all-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><pre tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code class=\"language-python\">print(&quot;&lt;b&gt;&amp;amp;&lt;/b&gt;&quot;)\n</code></pre>\n<pre tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code>plain &lt;tag&gt;\n</code></pre>\n<p>indented code</p>\n<p>Inline <code>a &lt; b</code>.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "tokyo-night",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "dark",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "tokyo-night",
+     "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
+     "source": {
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/tokyo-night.txt",
+      "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+      "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+     },
+     "tokens": {
+      "accent": "#7aa2f7",
+      "background": "#1a1b26",
+      "border": "#3b4261",
+      "code-background": "#24283b",
+      "code-text": "#c0caf5",
+      "heading": "#c0caf5",
+      "muted": "#a9b1d6",
+      "surface": "#16161e",
+      "text": "#c0caf5"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10582,
+    "htmlSha256": "af79013c7d39eb4cac6dfc9ea8453aa348bb81a44b0044c80c88bb6005d63e7a"
+   },
+   "id": "code-blocks.tokyo-night.default",
+   "input": {
+    "content": "```python\nprint(\"<b>&amp;</b>\")\n```\n\n~~~\nplain <tag>\n~~~\n\n    indented code\n\nInline `a < b`.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "tokyo-night",
+    "typography": null
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><p><a href=\"https://example.test/a?x=1&amp;y=2\" target=\"_blank\" rel=\"noopener noreferrer\">ok</a> [js](javascript:alert(1)) [data](data:text/html,x) [vb](vbscript:x) [rel](/path) [mail](mailto:a@example.test) &lt;https://auto.example.test&gt; bare <a href=\"https://bare.example.test/x\" target=\"_blank\" rel=\"noopener noreferrer\">https://bare.example.test/x</a>.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "warm-editorial",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "warm-editorial",
+     "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/warm-editorial.txt",
+      "revision": "original",
+      "url": "https://github.com/justcarlson/taildoc"
+     },
+     "tokens": {
+      "accent": "#536447",
+      "background": "#faf6ee",
+      "border": "#d8d7c9",
+      "code-background": "#e9ecdf",
+      "code-text": "#26352e",
+      "heading": "#26352e",
+      "muted": "#536447",
+      "surface": "#fffdf8",
+      "text": "#26352e"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10539,
+    "htmlSha256": "1ce4cf7e7c56a3b6dba7f068c2a2c8a138940534cf4ab0af5ff48437f19d118e"
+   },
+   "id": "unsafe-links.warm-editorial.serif-sans",
+   "input": {
+    "content": "[ok](https://example.test/a?x=1&y=2) [js](javascript:alert(1)) [data](data:text/html,x) [vb](vbscript:x) [rel](/path) [mail](mailto:a@example.test) <https://auto.example.test> bare https://bare.example.test/x.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "warm-editorial",
+    "typography": "serif-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><p><a href=\"https://example.test/a?x=1&amp;y=2\" target=\"_blank\" rel=\"noopener noreferrer\">ok</a> [js](javascript:alert(1)) [data](data:text/html,x) [vb](vbscript:x) [rel](/path) [mail](mailto:a@example.test) &lt;https://auto.example.test&gt; bare <a href=\"https://bare.example.test/x\" target=\"_blank\" rel=\"noopener noreferrer\">https://bare.example.test/x</a>.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "flexoki-light",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "flexoki-light",
+     "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/flexoki-light.txt",
+      "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+      "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+     },
+     "tokens": {
+      "accent": "#205ea6",
+      "background": "#fffcf0",
+      "border": "#dad8ce",
+      "code-background": "#f2f0e5",
+      "code-text": "#100f0f",
+      "heading": "#100f0f",
+      "muted": "#656460",
+      "surface": "#f2f0e5",
+      "text": "#100f0f"
+     },
+     "typography": {
+      "id": "all-sans",
+      "name": "Sans-serif headings and body",
+      "schemaVersion": 1,
+      "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+      },
+      "version": 1
+     },
+     "version": 1
+    },
+    "htmlBytes": 10582,
+    "htmlSha256": "6fbd514f6d96101f7aa79cd7aa0d332f0205086bb31c85f4c64a1aadce3b7d8d"
+   },
+   "id": "unsafe-links.flexoki-light.all-sans",
+   "input": {
+    "content": "[ok](https://example.test/a?x=1&y=2) [js](javascript:alert(1)) [data](data:text/html,x) [vb](vbscript:x) [rel](/path) [mail](mailto:a@example.test) <https://auto.example.test> bare https://bare.example.test/x.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "flexoki-light",
+    "typography": "all-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><p><a href=\"https://example.test/a?x=1&amp;y=2\" target=\"_blank\" rel=\"noopener noreferrer\">ok</a> [js](javascript:alert(1)) [data](data:text/html,x) [vb](vbscript:x) [rel](/path) [mail](mailto:a@example.test) &lt;https://auto.example.test&gt; bare <a href=\"https://bare.example.test/x\" target=\"_blank\" rel=\"noopener noreferrer\">https://bare.example.test/x</a>.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "tokyo-night",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "dark",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "tokyo-night",
+     "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
+     "source": {
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/tokyo-night.txt",
+      "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+      "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+     },
+     "tokens": {
+      "accent": "#7aa2f7",
+      "background": "#1a1b26",
+      "border": "#3b4261",
+      "code-background": "#24283b",
+      "code-text": "#c0caf5",
+      "heading": "#c0caf5",
+      "muted": "#a9b1d6",
+      "surface": "#16161e",
+      "text": "#c0caf5"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10646,
+    "htmlSha256": "b57ccaa8cd5a8c3dac60df1979bdb5f3edda5f17a8057ce11e01985c453c9f15"
+   },
+   "id": "unsafe-links.tokyo-night.default",
+   "input": {
+    "content": "[ok](https://example.test/a?x=1&y=2) [js](javascript:alert(1)) [data](data:text/html,x) [vb](vbscript:x) [rel](/path) [mail](mailto:a@example.test) <https://auto.example.test> bare https://bare.example.test/x.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "tokyo-night",
+    "typography": null
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><div class=\"table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"Table\"><table role=\"table\">\n<thead role=\"rowgroup\"><tr role=\"row\"><th role=\"columnheader\" scope=\"col\" style=\"text-align: left\">Name</th><th role=\"columnheader\" scope=\"col\" style=\"text-align: right\">Qty</th><th role=\"columnheader\" scope=\"col\" style=\"text-align: center\">Note</th></tr></thead>\n<tbody role=\"rowgroup\">\n<tr role=\"row\"><td role=\"cell\" style=\"text-align: left\"><span class=\"table-cell-label\" aria-hidden=\"true\">Name</span><span class=\"table-cell-value\">Apple</span></td><td role=\"cell\" style=\"text-align: right\"><span class=\"table-cell-label\" aria-hidden=\"true\">Qty</span><span class=\"table-cell-value\">3</span></td><td role=\"cell\" style=\"text-align: center\"><span class=\"table-cell-label\" aria-hidden=\"true\">Note</span><span class=\"table-cell-value\"><code>a|b</code></span></td></tr>\n<tr role=\"row\"><td role=\"cell\" style=\"text-align: left\"><span class=\"table-cell-label\" aria-hidden=\"true\">Name</span><span class=\"table-cell-value\">Pear</span></td><td role=\"cell\" style=\"text-align: right\"><span class=\"table-cell-label\" aria-hidden=\"true\">Qty</span><span class=\"table-cell-value\">12</span></td><td role=\"cell\" style=\"text-align: center\"><span class=\"table-cell-label\" aria-hidden=\"true\">Note</span><span class=\"table-cell-value\"><em>ripe</em></span></td></tr>\n</tbody>\n</table></div>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "warm-editorial",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "warm-editorial",
+     "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/warm-editorial.txt",
+      "revision": "original",
+      "url": "https://github.com/justcarlson/taildoc"
+     },
+     "tokens": {
+      "accent": "#536447",
+      "background": "#faf6ee",
+      "border": "#d8d7c9",
+      "code-background": "#e9ecdf",
+      "code-text": "#26352e",
+      "heading": "#26352e",
+      "muted": "#536447",
+      "surface": "#fffdf8",
+      "text": "#26352e"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 11535,
+    "htmlSha256": "a917853a7ce3787a0943b20e788930e5ff75c72926b66de2a84ed0ce34bd2de4"
+   },
+   "id": "tables.warm-editorial.serif-sans",
+   "input": {
+    "content": "| Name | Qty | Note |\n|:-----|----:|:----:|\n| Apple | 3 | `a\\|b` |\n| Pear | 12 | *ripe* |\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "warm-editorial",
+    "typography": "serif-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><div class=\"table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"Table\"><table role=\"table\">\n<thead role=\"rowgroup\"><tr role=\"row\"><th role=\"columnheader\" scope=\"col\" style=\"text-align: left\">Name</th><th role=\"columnheader\" scope=\"col\" style=\"text-align: right\">Qty</th><th role=\"columnheader\" scope=\"col\" style=\"text-align: center\">Note</th></tr></thead>\n<tbody role=\"rowgroup\">\n<tr role=\"row\"><td role=\"cell\" style=\"text-align: left\"><span class=\"table-cell-label\" aria-hidden=\"true\">Name</span><span class=\"table-cell-value\">Apple</span></td><td role=\"cell\" style=\"text-align: right\"><span class=\"table-cell-label\" aria-hidden=\"true\">Qty</span><span class=\"table-cell-value\">3</span></td><td role=\"cell\" style=\"text-align: center\"><span class=\"table-cell-label\" aria-hidden=\"true\">Note</span><span class=\"table-cell-value\"><code>a|b</code></span></td></tr>\n<tr role=\"row\"><td role=\"cell\" style=\"text-align: left\"><span class=\"table-cell-label\" aria-hidden=\"true\">Name</span><span class=\"table-cell-value\">Pear</span></td><td role=\"cell\" style=\"text-align: right\"><span class=\"table-cell-label\" aria-hidden=\"true\">Qty</span><span class=\"table-cell-value\">12</span></td><td role=\"cell\" style=\"text-align: center\"><span class=\"table-cell-label\" aria-hidden=\"true\">Note</span><span class=\"table-cell-value\"><em>ripe</em></span></td></tr>\n</tbody>\n</table></div>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "flexoki-light",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "flexoki-light",
+     "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/flexoki-light.txt",
+      "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+      "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+     },
+     "tokens": {
+      "accent": "#205ea6",
+      "background": "#fffcf0",
+      "border": "#dad8ce",
+      "code-background": "#f2f0e5",
+      "code-text": "#100f0f",
+      "heading": "#100f0f",
+      "muted": "#656460",
+      "surface": "#f2f0e5",
+      "text": "#100f0f"
+     },
+     "typography": {
+      "id": "all-sans",
+      "name": "Sans-serif headings and body",
+      "schemaVersion": 1,
+      "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+      },
+      "version": 1
+     },
+     "version": 1
+    },
+    "htmlBytes": 11578,
+    "htmlSha256": "a88a42eed325e6ced32a201c4251edbd10144691306c0f0ead285e0a2684d3be"
+   },
+   "id": "tables.flexoki-light.all-sans",
+   "input": {
+    "content": "| Name | Qty | Note |\n|:-----|----:|:----:|\n| Apple | 3 | `a\\|b` |\n| Pear | 12 | *ripe* |\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "flexoki-light",
+    "typography": "all-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><div class=\"table-wrap\" tabindex=\"0\" role=\"region\" aria-label=\"Table\"><table role=\"table\">\n<thead role=\"rowgroup\"><tr role=\"row\"><th role=\"columnheader\" scope=\"col\" style=\"text-align: left\">Name</th><th role=\"columnheader\" scope=\"col\" style=\"text-align: right\">Qty</th><th role=\"columnheader\" scope=\"col\" style=\"text-align: center\">Note</th></tr></thead>\n<tbody role=\"rowgroup\">\n<tr role=\"row\"><td role=\"cell\" style=\"text-align: left\"><span class=\"table-cell-label\" aria-hidden=\"true\">Name</span><span class=\"table-cell-value\">Apple</span></td><td role=\"cell\" style=\"text-align: right\"><span class=\"table-cell-label\" aria-hidden=\"true\">Qty</span><span class=\"table-cell-value\">3</span></td><td role=\"cell\" style=\"text-align: center\"><span class=\"table-cell-label\" aria-hidden=\"true\">Note</span><span class=\"table-cell-value\"><code>a|b</code></span></td></tr>\n<tr role=\"row\"><td role=\"cell\" style=\"text-align: left\"><span class=\"table-cell-label\" aria-hidden=\"true\">Name</span><span class=\"table-cell-value\">Pear</span></td><td role=\"cell\" style=\"text-align: right\"><span class=\"table-cell-label\" aria-hidden=\"true\">Qty</span><span class=\"table-cell-value\">12</span></td><td role=\"cell\" style=\"text-align: center\"><span class=\"table-cell-label\" aria-hidden=\"true\">Note</span><span class=\"table-cell-value\"><em>ripe</em></span></td></tr>\n</tbody>\n</table></div>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "tokyo-night",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "dark",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "tokyo-night",
+     "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
+     "source": {
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/tokyo-night.txt",
+      "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+      "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+     },
+     "tokens": {
+      "accent": "#7aa2f7",
+      "background": "#1a1b26",
+      "border": "#3b4261",
+      "code-background": "#24283b",
+      "code-text": "#c0caf5",
+      "heading": "#c0caf5",
+      "muted": "#a9b1d6",
+      "surface": "#16161e",
+      "text": "#c0caf5"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 11642,
+    "htmlSha256": "5d812377f404588e98d913a33f85dfdbda18234565af75bbb9ff0816edf90746"
+   },
+   "id": "tables.tokyo-night.default",
+   "input": {
+    "content": "| Name | Qty | Note |\n|:-----|----:|:----:|\n| Apple | 3 | `a\\|b` |\n| Pear | 12 | *ripe* |\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "tokyo-night",
+    "typography": null
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><blockquote>\n<p>One</p>\n<blockquote>\n<p>Nested <strong>quote</strong></p>\n</blockquote>\n</blockquote>\n<p>After.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "warm-editorial",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "warm-editorial",
+     "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/warm-editorial.txt",
+      "revision": "original",
+      "url": "https://github.com/justcarlson/taildoc"
+     },
+     "tokens": {
+      "accent": "#536447",
+      "background": "#faf6ee",
+      "border": "#d8d7c9",
+      "code-background": "#e9ecdf",
+      "code-text": "#26352e",
+      "heading": "#26352e",
+      "muted": "#536447",
+      "surface": "#fffdf8",
+      "text": "#26352e"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10291,
+    "htmlSha256": "f67839ce3923740f66ae61e8eb2eb3ececfbe173990f5487008c102cbfd9f221"
+   },
+   "id": "blockquotes.warm-editorial.serif-sans",
+   "input": {
+    "content": "> One\n>\n> > Nested **quote**\n\nAfter.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "warm-editorial",
+    "typography": "serif-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><blockquote>\n<p>One</p>\n<blockquote>\n<p>Nested <strong>quote</strong></p>\n</blockquote>\n</blockquote>\n<p>After.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "flexoki-light",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "flexoki-light",
+     "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/flexoki-light.txt",
+      "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+      "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+     },
+     "tokens": {
+      "accent": "#205ea6",
+      "background": "#fffcf0",
+      "border": "#dad8ce",
+      "code-background": "#f2f0e5",
+      "code-text": "#100f0f",
+      "heading": "#100f0f",
+      "muted": "#656460",
+      "surface": "#f2f0e5",
+      "text": "#100f0f"
+     },
+     "typography": {
+      "id": "all-sans",
+      "name": "Sans-serif headings and body",
+      "schemaVersion": 1,
+      "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+      },
+      "version": 1
+     },
+     "version": 1
+    },
+    "htmlBytes": 10334,
+    "htmlSha256": "9b789d9db0dba9c9754c0dfa60d9bff66968fa98b48ae026d0cfd264c2876abb"
+   },
+   "id": "blockquotes.flexoki-light.all-sans",
+   "input": {
+    "content": "> One\n>\n> > Nested **quote**\n\nAfter.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "flexoki-light",
+    "typography": "all-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><blockquote>\n<p>One</p>\n<blockquote>\n<p>Nested <strong>quote</strong></p>\n</blockquote>\n</blockquote>\n<p>After.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "tokyo-night",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "dark",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "tokyo-night",
+     "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
+     "source": {
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/tokyo-night.txt",
+      "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+      "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+     },
+     "tokens": {
+      "accent": "#7aa2f7",
+      "background": "#1a1b26",
+      "border": "#3b4261",
+      "code-background": "#24283b",
+      "code-text": "#c0caf5",
+      "heading": "#c0caf5",
+      "muted": "#a9b1d6",
+      "surface": "#16161e",
+      "text": "#c0caf5"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10398,
+    "htmlSha256": "9009cc800e61579bd45d1242e1566a2677fb69fc3725b3ce45743eb45701a00c"
+   },
+   "id": "blockquotes.tokyo-night.default",
+   "input": {
+    "content": "> One\n>\n> > Nested **quote**\n\nAfter.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "tokyo-night",
+    "typography": null
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><blockquote>\n<p>[!note] Heads up Body of the note.</p>\n</blockquote>\n<blockquote>\n<p>[!warning] Careful here.</p>\n</blockquote>\n<blockquote>\n<p>[!summary] Short</p>\n<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n</blockquote>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "warm-editorial",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "warm-editorial",
+     "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/warm-editorial.txt",
+      "revision": "original",
+      "url": "https://github.com/justcarlson/taildoc"
+     },
+     "tokens": {
+      "accent": "#536447",
+      "background": "#faf6ee",
+      "border": "#d8d7c9",
+      "code-background": "#e9ecdf",
+      "code-text": "#26352e",
+      "heading": "#26352e",
+      "muted": "#536447",
+      "surface": "#fffdf8",
+      "text": "#26352e"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10387,
+    "htmlSha256": "91b5cfa80e340a139ec9d46a26bf11d4e1e54c81d0a00103a55f1ebf5ab2e3e7"
+   },
+   "id": "callouts.warm-editorial.serif-sans",
+   "input": {
+    "content": "> [!note] Heads up\n> Body of the note.\n\n> [!warning]\n> Careful here.\n\n> [!summary] Short\n> - a\n> - b\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "warm-editorial",
+    "typography": "serif-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><blockquote>\n<p>[!note] Heads up Body of the note.</p>\n</blockquote>\n<blockquote>\n<p>[!warning] Careful here.</p>\n</blockquote>\n<blockquote>\n<p>[!summary] Short</p>\n<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n</blockquote>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "flexoki-light",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "flexoki-light",
+     "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/flexoki-light.txt",
+      "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+      "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+     },
+     "tokens": {
+      "accent": "#205ea6",
+      "background": "#fffcf0",
+      "border": "#dad8ce",
+      "code-background": "#f2f0e5",
+      "code-text": "#100f0f",
+      "heading": "#100f0f",
+      "muted": "#656460",
+      "surface": "#f2f0e5",
+      "text": "#100f0f"
+     },
+     "typography": {
+      "id": "all-sans",
+      "name": "Sans-serif headings and body",
+      "schemaVersion": 1,
+      "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+      },
+      "version": 1
+     },
+     "version": 1
+    },
+    "htmlBytes": 10430,
+    "htmlSha256": "79947ed788abf428ae2be01c64a9e1c134501220bf60e66dae8d0dc7313465a9"
+   },
+   "id": "callouts.flexoki-light.all-sans",
+   "input": {
+    "content": "> [!note] Heads up\n> Body of the note.\n\n> [!warning]\n> Careful here.\n\n> [!summary] Short\n> - a\n> - b\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "flexoki-light",
+    "typography": "all-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><blockquote>\n<p>[!note] Heads up Body of the note.</p>\n</blockquote>\n<blockquote>\n<p>[!warning] Careful here.</p>\n</blockquote>\n<blockquote>\n<p>[!summary] Short</p>\n<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n</blockquote>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "tokyo-night",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "dark",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "tokyo-night",
+     "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
+     "source": {
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/tokyo-night.txt",
+      "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+      "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+     },
+     "tokens": {
+      "accent": "#7aa2f7",
+      "background": "#1a1b26",
+      "border": "#3b4261",
+      "code-background": "#24283b",
+      "code-text": "#c0caf5",
+      "heading": "#c0caf5",
+      "muted": "#a9b1d6",
+      "surface": "#16161e",
+      "text": "#c0caf5"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10494,
+    "htmlSha256": "47204e06509268a0f11d507c8120df9086cfb00f9946617d503c85f357500937"
+   },
+   "id": "callouts.tokyo-night.default",
+   "input": {
+    "content": "> [!note] Heads up\n> Body of the note.\n\n> [!warning]\n> Careful here.\n\n> [!summary] Short\n> - a\n> - b\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "tokyo-night",
+    "typography": null
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><ul>\n<li>one</li>\n<li>nested</li>\n<li>two</li>\n</ul>\n<ol>\n<li>first</li>\n<li>second</li>\n</ol>\n<ul>\n<li>[x] done</li>\n<li>[ ] open</li>\n</ul>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "warm-editorial",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "warm-editorial",
+     "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/warm-editorial.txt",
+      "revision": "original",
+      "url": "https://github.com/justcarlson/taildoc"
+     },
+     "tokens": {
+      "accent": "#536447",
+      "background": "#faf6ee",
+      "border": "#d8d7c9",
+      "code-background": "#e9ecdf",
+      "code-text": "#26352e",
+      "heading": "#26352e",
+      "muted": "#536447",
+      "surface": "#fffdf8",
+      "text": "#26352e"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10317,
+    "htmlSha256": "af3c19cacc4e7038d02d5b6e3473503a4e14da3c454057157d4f07a37af3fd75"
+   },
+   "id": "lists.warm-editorial.serif-sans",
+   "input": {
+    "content": "- one\n  - nested\n- two\n\n1. first\n2. second\n\n- [x] done\n- [ ] open\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "warm-editorial",
+    "typography": "serif-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><ul>\n<li>one</li>\n<li>nested</li>\n<li>two</li>\n</ul>\n<ol>\n<li>first</li>\n<li>second</li>\n</ol>\n<ul>\n<li>[x] done</li>\n<li>[ ] open</li>\n</ul>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "flexoki-light",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "flexoki-light",
+     "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/flexoki-light.txt",
+      "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+      "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+     },
+     "tokens": {
+      "accent": "#205ea6",
+      "background": "#fffcf0",
+      "border": "#dad8ce",
+      "code-background": "#f2f0e5",
+      "code-text": "#100f0f",
+      "heading": "#100f0f",
+      "muted": "#656460",
+      "surface": "#f2f0e5",
+      "text": "#100f0f"
+     },
+     "typography": {
+      "id": "all-sans",
+      "name": "Sans-serif headings and body",
+      "schemaVersion": 1,
+      "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+      },
+      "version": 1
+     },
+     "version": 1
+    },
+    "htmlBytes": 10360,
+    "htmlSha256": "dce9df696bf8ff6e60728648c0175a1aaa6636294df5457f0ba736ae7ad7ca7d"
+   },
+   "id": "lists.flexoki-light.all-sans",
+   "input": {
+    "content": "- one\n  - nested\n- two\n\n1. first\n2. second\n\n- [x] done\n- [ ] open\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "flexoki-light",
+    "typography": "all-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><ul>\n<li>one</li>\n<li>nested</li>\n<li>two</li>\n</ul>\n<ol>\n<li>first</li>\n<li>second</li>\n</ol>\n<ul>\n<li>[x] done</li>\n<li>[ ] open</li>\n</ul>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "tokyo-night",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "dark",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "tokyo-night",
+     "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
+     "source": {
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/tokyo-night.txt",
+      "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+      "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+     },
+     "tokens": {
+      "accent": "#7aa2f7",
+      "background": "#1a1b26",
+      "border": "#3b4261",
+      "code-background": "#24283b",
+      "code-text": "#c0caf5",
+      "heading": "#c0caf5",
+      "muted": "#a9b1d6",
+      "surface": "#16161e",
+      "text": "#c0caf5"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10424,
+    "htmlSha256": "c9787bbc4a60231e6babd9ba9634159a39005cc04c76f65eb0335d1b5d4cbe00"
+   },
+   "id": "lists.tokyo-night.default",
+   "input": {
+    "content": "- one\n  - nested\n- two\n\n1. first\n2. second\n\n- [x] done\n- [ ] open\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "tokyo-night",
+    "typography": null
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><h2>Segment {at=0:30 topic=intro}</h2>\n<p>Text under a timed heading.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "warm-editorial",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "warm-editorial",
+     "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/warm-editorial.txt",
+      "revision": "original",
+      "url": "https://github.com/justcarlson/taildoc"
+     },
+     "tokens": {
+      "accent": "#536447",
+      "background": "#faf6ee",
+      "border": "#d8d7c9",
+      "code-background": "#e9ecdf",
+      "code-text": "#26352e",
+      "heading": "#26352e",
+      "muted": "#536447",
+      "surface": "#fffdf8",
+      "text": "#26352e"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10249,
+    "htmlSha256": "5ebfe12c716faab12b56a7686650e79f143871a17de3a1771825b9e1ffdbb5b5"
+   },
+   "id": "at-topic-in-markdown.warm-editorial.serif-sans",
+   "input": {
+    "content": "## Segment {at=0:30 topic=intro}\n\nText under a timed heading.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "warm-editorial",
+    "typography": "serif-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><h2>Segment {at=0:30 topic=intro}</h2>\n<p>Text under a timed heading.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "flexoki-light",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "flexoki-light",
+     "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/flexoki-light.txt",
+      "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+      "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+     },
+     "tokens": {
+      "accent": "#205ea6",
+      "background": "#fffcf0",
+      "border": "#dad8ce",
+      "code-background": "#f2f0e5",
+      "code-text": "#100f0f",
+      "heading": "#100f0f",
+      "muted": "#656460",
+      "surface": "#f2f0e5",
+      "text": "#100f0f"
+     },
+     "typography": {
+      "id": "all-sans",
+      "name": "Sans-serif headings and body",
+      "schemaVersion": 1,
+      "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+      },
+      "version": 1
+     },
+     "version": 1
+    },
+    "htmlBytes": 10292,
+    "htmlSha256": "7098de80b85278225b6aad1a8bd03987bb768c672131805d77af96f24ce2ab98"
+   },
+   "id": "at-topic-in-markdown.flexoki-light.all-sans",
+   "input": {
+    "content": "## Segment {at=0:30 topic=intro}\n\nText under a timed heading.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "flexoki-light",
+    "typography": "all-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><h2>Segment {at=0:30 topic=intro}</h2>\n<p>Text under a timed heading.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "tokyo-night",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "dark",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "tokyo-night",
+     "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
+     "source": {
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/tokyo-night.txt",
+      "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+      "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+     },
+     "tokens": {
+      "accent": "#7aa2f7",
+      "background": "#1a1b26",
+      "border": "#3b4261",
+      "code-background": "#24283b",
+      "code-text": "#c0caf5",
+      "heading": "#c0caf5",
+      "muted": "#a9b1d6",
+      "surface": "#16161e",
+      "text": "#c0caf5"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10356,
+    "htmlSha256": "7afdb124cdd0f97bed5ce9a5833c4d4ac16edb59e12f9ee29e2f28c5c9b97388"
+   },
+   "id": "at-topic-in-markdown.tokyo-night.default",
+   "input": {
+    "content": "## Segment {at=0:30 topic=intro}\n\nText under a timed heading.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "tokyo-night",
+    "typography": null
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><p>&lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;img src=x onerror=1&gt;</p>\n<p>&amp;lt;b&amp;gt; stays text.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "warm-editorial",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "warm-editorial",
+     "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/warm-editorial.txt",
+      "revision": "original",
+      "url": "https://github.com/justcarlson/taildoc"
+     },
+     "tokens": {
+      "accent": "#536447",
+      "background": "#faf6ee",
+      "border": "#d8d7c9",
+      "code-background": "#e9ecdf",
+      "code-text": "#26352e",
+      "heading": "#26352e",
+      "muted": "#536447",
+      "surface": "#fffdf8",
+      "text": "#26352e"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10291,
+    "htmlSha256": "5285ba1b5ccc284b700044f8839319ba0265374f88c6e5eacf664caa2af6c1f4"
+   },
+   "id": "html-injection.warm-editorial.serif-sans",
+   "input": {
+    "content": "<script>alert(1)</script> & <img src=x onerror=1>\n\n&lt;b&gt; stays text.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "warm-editorial",
+    "typography": "serif-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><p>&lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;img src=x onerror=1&gt;</p>\n<p>&amp;lt;b&amp;gt; stays text.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "flexoki-light",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "flexoki-light",
+     "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/flexoki-light.txt",
+      "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+      "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+     },
+     "tokens": {
+      "accent": "#205ea6",
+      "background": "#fffcf0",
+      "border": "#dad8ce",
+      "code-background": "#f2f0e5",
+      "code-text": "#100f0f",
+      "heading": "#100f0f",
+      "muted": "#656460",
+      "surface": "#f2f0e5",
+      "text": "#100f0f"
+     },
+     "typography": {
+      "id": "all-sans",
+      "name": "Sans-serif headings and body",
+      "schemaVersion": 1,
+      "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+      },
+      "version": 1
+     },
+     "version": 1
+    },
+    "htmlBytes": 10334,
+    "htmlSha256": "fa9b7ca2fd21f85f5e32166a369d1438cde5691e9634e35dcb945f9d0920932c"
+   },
+   "id": "html-injection.flexoki-light.all-sans",
+   "input": {
+    "content": "<script>alert(1)</script> & <img src=x onerror=1>\n\n&lt;b&gt; stays text.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "flexoki-light",
+    "typography": "all-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><p>&lt;script&gt;alert(1)&lt;/script&gt; &amp; &lt;img src=x onerror=1&gt;</p>\n<p>&amp;lt;b&amp;gt; stays text.</p>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "tokyo-night",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "dark",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "tokyo-night",
+     "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
+     "source": {
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/tokyo-night.txt",
+      "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+      "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+     },
+     "tokens": {
+      "accent": "#7aa2f7",
+      "background": "#1a1b26",
+      "border": "#3b4261",
+      "code-background": "#24283b",
+      "code-text": "#c0caf5",
+      "heading": "#c0caf5",
+      "muted": "#a9b1d6",
+      "surface": "#16161e",
+      "text": "#c0caf5"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10398,
+    "htmlSha256": "97e1bb391bcad65851efd6b73b440c37b53043e3e1136a4b5647995c21ffcacd"
+   },
+   "id": "html-injection.tokyo-night.default",
+   "input": {
+    "content": "<script>alert(1)</script> & <img src=x onerror=1>\n\n&lt;b&gt; stays text.\n",
+    "filename": "case.md",
+    "kind": "markdown",
+    "theme": "tokyo-night",
+    "typography": null
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><div class=\"plain-text\">Line one\n&lt;b&gt;not bold&lt;/b&gt;\n\n  indented line\n</div>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "warm-editorial",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "warm-editorial",
+     "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/warm-editorial.txt",
+      "revision": "original",
+      "url": "https://github.com/justcarlson/taildoc"
+     },
+     "tokens": {
+      "accent": "#536447",
+      "background": "#faf6ee",
+      "border": "#d8d7c9",
+      "code-background": "#e9ecdf",
+      "code-text": "#26352e",
+      "heading": "#26352e",
+      "muted": "#536447",
+      "surface": "#fffdf8",
+      "text": "#26352e"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10260,
+    "htmlSha256": "7a9eb60bd4d451b0dc867e9f987565861c2811d3d2c75d488c301ac770904600"
+   },
+   "id": "plain-text.warm-editorial.serif-sans",
+   "input": {
+    "content": "Line one\n<b>not bold</b>\n\n  indented line\n",
+    "filename": "case.md",
+    "kind": "text",
+    "theme": "warm-editorial",
+    "typography": "serif-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><div class=\"plain-text\">Line one\n&lt;b&gt;not bold&lt;/b&gt;\n\n  indented line\n</div>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "flexoki-light",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "flexoki-light",
+     "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/flexoki-light.txt",
+      "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+      "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+     },
+     "tokens": {
+      "accent": "#205ea6",
+      "background": "#fffcf0",
+      "border": "#dad8ce",
+      "code-background": "#f2f0e5",
+      "code-text": "#100f0f",
+      "heading": "#100f0f",
+      "muted": "#656460",
+      "surface": "#f2f0e5",
+      "text": "#100f0f"
+     },
+     "typography": {
+      "id": "all-sans",
+      "name": "Sans-serif headings and body",
+      "schemaVersion": 1,
+      "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+      },
+      "version": 1
+     },
+     "version": 1
+    },
+    "htmlBytes": 10303,
+    "htmlSha256": "e1f4c7f2379068acc3918fc6b803a8114a57059baef30305ea798c3629ab829a"
+   },
+   "id": "plain-text.flexoki-light.all-sans",
+   "input": {
+    "content": "Line one\n<b>not bold</b>\n\n  indented line\n",
+    "filename": "case.md",
+    "kind": "text",
+    "theme": "flexoki-light",
+    "typography": "all-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<div class=\"meta\">case.md</div><div class=\"plain-text\">Line one\n&lt;b&gt;not bold&lt;/b&gt;\n\n  indented line\n</div>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "tokyo-night",
+     "layout": "reading",
+     "layoutSha256": "c8fb3f5e4404f3336def745ddcfff215a173ab5c9cfcc701e8bf0e1dc8446327",
+     "layoutVersion": 5,
+     "mode": "dark",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "tokyo-night",
+     "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
+     "source": {
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/tokyo-night.txt",
+      "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+      "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+     },
+     "tokens": {
+      "accent": "#7aa2f7",
+      "background": "#1a1b26",
+      "border": "#3b4261",
+      "code-background": "#24283b",
+      "code-text": "#c0caf5",
+      "heading": "#c0caf5",
+      "muted": "#a9b1d6",
+      "surface": "#16161e",
+      "text": "#c0caf5"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 10367,
+    "htmlSha256": "2281d0527ba81bfec3535df2889f1260487f7d51e6bc7d1330f6e9350c06de75"
+   },
+   "id": "plain-text.tokyo-night.default",
+   "input": {
+    "content": "Line one\n<b>not bold</b>\n\n  indented line\n",
+    "filename": "case.md",
+    "kind": "text",
+    "theme": "tokyo-night",
+    "typography": null
+   }
+  },
+  {
+   "expected": {
+    "body": "<header class=\"brief-head\">\n<p class=\"kicker\">Test show</p>\n<h1>Tiny brief</h1>\n<p class=\"dek\">A tiny brief.</p>\n<div class=\"facts\"><span class=\"chip\">1 h</span></div>\n</header>\n<aside class=\"callout callout-summary\"><p class=\"callout-title\">Short version</p>\n<ul>\n<li>One thing happened.</li>\n</ul>\n</aside>\n<nav class=\"ros\" aria-label=\"Contents\"><h2>Contents</h2><p class=\"sub\">Bar widths show how long each part runs. Select a part to go to it.</p><div class=\"bar\"><a href=\"#s1\" title=\"Opening, 0:00\" aria-label=\"Opening, 0:00\" style=\"--k: var(--k1); flex: 754\"></a><a href=\"#s2\" title=\"Middle, 0:12:34\" aria-label=\"Middle, 0:12:34\" style=\"--k: var(--k2); flex: 2846\"></a></div><div class=\"axis\" aria-hidden=\"true\"><span style=\"left: 0.0%\">0:00</span><span style=\"left: 25.0%\">0:15</span><span style=\"left: 50.0%\">0:30</span><span style=\"left: 75.0%\">0:45</span><span style=\"left: 100.0%\">1:00 h</span></div><div class=\"legend\"><span style=\"--k: var(--k1)\">Alpha</span><span style=\"--k: var(--k2)\">Beta</span></div><ol class=\"toc\"><li><a href=\"#s1\" style=\"--k: var(--k1);\"><span class=\"ts\">0:00</span><span class=\"t\">Opening</span></a></li><li><a href=\"#s2\" style=\"--k: var(--k2);\"><span class=\"ts\">0:12:34</span><span class=\"t\">Middle</span></a></li></ol></nav>\n<section class=\"seg\" id=\"s1\" style=\"--k: var(--k1);\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Opening</h2><span class=\"time\">0:00\u20130:12:34</span></div><ul>\n<li>First point.</li>\n</ul></section>\n<section class=\"seg\" id=\"s2\" style=\"--k: var(--k2);\"><div class=\"seg-head\"><span class=\"n\">02</span><h2>Middle</h2><span class=\"time\">0:12:34\u20131:00</span></div><ul>\n<li>Second point.</li>\n</ul></section>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "warm-editorial",
+     "layout": "brief",
+     "layoutSha256": "27b55784a12f2118e0513f20a85e3ee537f252dcc1150a83d4ff395d0e05274b",
+     "layoutVersion": 2,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "warm-editorial",
+     "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/warm-editorial.txt",
+      "revision": "original",
+      "url": "https://github.com/justcarlson/taildoc"
+     },
+     "tokens": {
+      "accent": "#536447",
+      "background": "#faf6ee",
+      "border": "#d8d7c9",
+      "code-background": "#e9ecdf",
+      "code-text": "#26352e",
+      "heading": "#26352e",
+      "muted": "#536447",
+      "surface": "#fffdf8",
+      "text": "#26352e"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 18938,
+    "htmlSha256": "af246e29c7f3c4b1ef12e58575e444020dec2ee213b48d95f3e955ee07fb2cf9"
+   },
+   "id": "brief-minimal.warm-editorial.serif-sans",
+   "input": {
+    "content": "---\nkicker: Test show\ndek: A tiny brief.\nlength: 1:00:00\ntopics: a=Alpha, b=Beta\n---\n\n# Tiny brief\n\n> [!summary] Short version\n> - One thing happened.\n\n## Opening {at=0:00 topic=a}\n\n- First point.\n\n## Middle {at=12:34 topic=b}\n\n- Second point.\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "warm-editorial",
+    "typography": "serif-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<header class=\"brief-head\">\n<p class=\"kicker\">Test show</p>\n<h1>Tiny brief</h1>\n<p class=\"dek\">A tiny brief.</p>\n<div class=\"facts\"><span class=\"chip\">1 h</span></div>\n</header>\n<aside class=\"callout callout-summary\"><p class=\"callout-title\">Short version</p>\n<ul>\n<li>One thing happened.</li>\n</ul>\n</aside>\n<nav class=\"ros\" aria-label=\"Contents\"><h2>Contents</h2><p class=\"sub\">Bar widths show how long each part runs. Select a part to go to it.</p><div class=\"bar\"><a href=\"#s1\" title=\"Opening, 0:00\" aria-label=\"Opening, 0:00\" style=\"--k: var(--k1); flex: 754\"></a><a href=\"#s2\" title=\"Middle, 0:12:34\" aria-label=\"Middle, 0:12:34\" style=\"--k: var(--k2); flex: 2846\"></a></div><div class=\"axis\" aria-hidden=\"true\"><span style=\"left: 0.0%\">0:00</span><span style=\"left: 25.0%\">0:15</span><span style=\"left: 50.0%\">0:30</span><span style=\"left: 75.0%\">0:45</span><span style=\"left: 100.0%\">1:00 h</span></div><div class=\"legend\"><span style=\"--k: var(--k1)\">Alpha</span><span style=\"--k: var(--k2)\">Beta</span></div><ol class=\"toc\"><li><a href=\"#s1\" style=\"--k: var(--k1);\"><span class=\"ts\">0:00</span><span class=\"t\">Opening</span></a></li><li><a href=\"#s2\" style=\"--k: var(--k2);\"><span class=\"ts\">0:12:34</span><span class=\"t\">Middle</span></a></li></ol></nav>\n<section class=\"seg\" id=\"s1\" style=\"--k: var(--k1);\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Opening</h2><span class=\"time\">0:00\u20130:12:34</span></div><ul>\n<li>First point.</li>\n</ul></section>\n<section class=\"seg\" id=\"s2\" style=\"--k: var(--k2);\"><div class=\"seg-head\"><span class=\"n\">02</span><h2>Middle</h2><span class=\"time\">0:12:34\u20131:00</span></div><ul>\n<li>Second point.</li>\n</ul></section>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "flexoki-light",
+     "layout": "brief",
+     "layoutSha256": "27b55784a12f2118e0513f20a85e3ee537f252dcc1150a83d4ff395d0e05274b",
+     "layoutVersion": 2,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "flexoki-light",
+     "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/flexoki-light.txt",
+      "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+      "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+     },
+     "tokens": {
+      "accent": "#205ea6",
+      "background": "#fffcf0",
+      "border": "#dad8ce",
+      "code-background": "#f2f0e5",
+      "code-text": "#100f0f",
+      "heading": "#100f0f",
+      "muted": "#656460",
+      "surface": "#f2f0e5",
+      "text": "#100f0f"
+     },
+     "typography": {
+      "id": "all-sans",
+      "name": "Sans-serif headings and body",
+      "schemaVersion": 1,
+      "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+      },
+      "version": 1
+     },
+     "version": 1
+    },
+    "htmlBytes": 18981,
+    "htmlSha256": "cc96153a97483e1d4414828c6eb127ecc2b6bb23eff51f15503a04a43b19252b"
+   },
+   "id": "brief-minimal.flexoki-light.all-sans",
+   "input": {
+    "content": "---\nkicker: Test show\ndek: A tiny brief.\nlength: 1:00:00\ntopics: a=Alpha, b=Beta\n---\n\n# Tiny brief\n\n> [!summary] Short version\n> - One thing happened.\n\n## Opening {at=0:00 topic=a}\n\n- First point.\n\n## Middle {at=12:34 topic=b}\n\n- Second point.\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "flexoki-light",
+    "typography": "all-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<header class=\"brief-head\">\n<p class=\"kicker\">Test show</p>\n<h1>Tiny brief</h1>\n<p class=\"dek\">A tiny brief.</p>\n<div class=\"facts\"><span class=\"chip\">1 h</span></div>\n</header>\n<aside class=\"callout callout-summary\"><p class=\"callout-title\">Short version</p>\n<ul>\n<li>One thing happened.</li>\n</ul>\n</aside>\n<nav class=\"ros\" aria-label=\"Contents\"><h2>Contents</h2><p class=\"sub\">Bar widths show how long each part runs. Select a part to go to it.</p><div class=\"bar\"><a href=\"#s1\" title=\"Opening, 0:00\" aria-label=\"Opening, 0:00\" style=\"--k: var(--k1); flex: 754\"></a><a href=\"#s2\" title=\"Middle, 0:12:34\" aria-label=\"Middle, 0:12:34\" style=\"--k: var(--k2); flex: 2846\"></a></div><div class=\"axis\" aria-hidden=\"true\"><span style=\"left: 0.0%\">0:00</span><span style=\"left: 25.0%\">0:15</span><span style=\"left: 50.0%\">0:30</span><span style=\"left: 75.0%\">0:45</span><span style=\"left: 100.0%\">1:00 h</span></div><div class=\"legend\"><span style=\"--k: var(--k1)\">Alpha</span><span style=\"--k: var(--k2)\">Beta</span></div><ol class=\"toc\"><li><a href=\"#s1\" style=\"--k: var(--k1);\"><span class=\"ts\">0:00</span><span class=\"t\">Opening</span></a></li><li><a href=\"#s2\" style=\"--k: var(--k2);\"><span class=\"ts\">0:12:34</span><span class=\"t\">Middle</span></a></li></ol></nav>\n<section class=\"seg\" id=\"s1\" style=\"--k: var(--k1);\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Opening</h2><span class=\"time\">0:00\u20130:12:34</span></div><ul>\n<li>First point.</li>\n</ul></section>\n<section class=\"seg\" id=\"s2\" style=\"--k: var(--k2);\"><div class=\"seg-head\"><span class=\"n\">02</span><h2>Middle</h2><span class=\"time\">0:12:34\u20131:00</span></div><ul>\n<li>Second point.</li>\n</ul></section>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "tokyo-night",
+     "layout": "brief",
+     "layoutSha256": "27b55784a12f2118e0513f20a85e3ee537f252dcc1150a83d4ff395d0e05274b",
+     "layoutVersion": 2,
+     "mode": "dark",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "tokyo-night",
+     "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
+     "source": {
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/tokyo-night.txt",
+      "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+      "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+     },
+     "tokens": {
+      "accent": "#7aa2f7",
+      "background": "#1a1b26",
+      "border": "#3b4261",
+      "code-background": "#24283b",
+      "code-text": "#c0caf5",
+      "heading": "#c0caf5",
+      "muted": "#a9b1d6",
+      "surface": "#16161e",
+      "text": "#c0caf5"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 19044,
+    "htmlSha256": "456166a47404b2576edafa81e1caa7158d38582165148529815f1cd99732804c"
+   },
+   "id": "brief-minimal.tokyo-night.default",
+   "input": {
+    "content": "---\nkicker: Test show\ndek: A tiny brief.\nlength: 1:00:00\ntopics: a=Alpha, b=Beta\n---\n\n# Tiny brief\n\n> [!summary] Short version\n> - One thing happened.\n\n## Opening {at=0:00 topic=a}\n\n- First point.\n\n## Middle {at=12:34 topic=b}\n\n- Second point.\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "tokyo-night",
+    "typography": null
+   }
+  },
+  {
+   "expected": {
+    "body": "<header class=\"brief-head\">\n<p class=\"kicker\">Linked</p>\n<h1>Linked brief</h1>\n<div class=\"facts\"><a class=\"source\" href=\"https://video.example.test/watch?v=ABC\" target=\"_blank\" rel=\"noopener noreferrer\">Watch \u2197</a><span class=\"chip\">2 h 3 min</span><span class=\"chip\">Ann</span><span class=\"chip\">Bo</span></div>\n<p class=\"fine\">Times are approximate.</p>\n</header>\n<nav class=\"ros\" aria-label=\"Contents\"><h2>Contents</h2><p class=\"sub\">Bar widths show how long each part runs. Select a part to go to it.</p><div class=\"bar\"><span style=\"flex: 5\"></span><a href=\"#s1\" title=\"Start, 0:00:05\" aria-label=\"Start, 0:00:05\" style=\"--k: var(--k1); flex: 3718\"></a><a href=\"#s2\" title=\"Late, 1:02:03\" aria-label=\"Late, 1:02:03\" style=\"--k: var(--k2); flex: 3661\"></a></div><div class=\"axis\" aria-hidden=\"true\"><span style=\"left: 0.0%\">0:00</span><span style=\"left: 24.4%\">0:30</span><span style=\"left: 48.8%\">1:00</span><span style=\"left: 73.1%\">1:30</span><span style=\"left: 100.0%\">2:03 h</span></div><div class=\"legend\"><span style=\"--k: var(--k1)\">Ex</span><span style=\"--k: var(--k2)\">Why</span></div><ol class=\"toc\"><li><a href=\"#s1\" style=\"--k: var(--k1);\"><span class=\"ts\">0:00:05</span><span class=\"t\">Start</span></a></li><li><a href=\"#s2\" style=\"--k: var(--k2);\"><span class=\"ts\">1:02:03</span><span class=\"t\">Late</span></a></li></ol></nav>\n<section class=\"seg\" id=\"s1\" style=\"--k: var(--k1);\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Start</h2><a class=\"time\" href=\"https://video.example.test/watch?v=ABC#t=5\" target=\"_blank\" rel=\"noopener noreferrer\" title=\"Open the source at 0:00:05\">0:00:05\u20131:02:03</a></div><ul>\n<li>Opens at five seconds.</li>\n</ul></section>\n<section class=\"seg\" id=\"s2\" style=\"--k: var(--k2);\"><div class=\"seg-head\"><span class=\"n\">02</span><h2>Late</h2><a class=\"time\" href=\"https://video.example.test/watch?v=ABC#t=3723\" target=\"_blank\" rel=\"noopener noreferrer\" title=\"Open the source at 1:02:03\">1:02:03\u20132:03:04</a></div><aside class=\"callout callout-notes\"><p class=\"callout-title\">Panel notes</p>\n<p><strong>Ann:</strong> A remark.</p>\n</aside></section>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "warm-editorial",
+     "layout": "brief",
+     "layoutSha256": "27b55784a12f2118e0513f20a85e3ee537f252dcc1150a83d4ff395d0e05274b",
+     "layoutVersion": 2,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "warm-editorial",
+     "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/warm-editorial.txt",
+      "revision": "original",
+      "url": "https://github.com/justcarlson/taildoc"
+     },
+     "tokens": {
+      "accent": "#536447",
+      "background": "#faf6ee",
+      "border": "#d8d7c9",
+      "code-background": "#e9ecdf",
+      "code-text": "#26352e",
+      "heading": "#26352e",
+      "muted": "#536447",
+      "surface": "#fffdf8",
+      "text": "#26352e"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 19372,
+    "htmlSha256": "aebc4dc1bc51b0dbd9fe6affd863667755a2055a07bf37d6440b18d03e4d269b"
+   },
+   "id": "brief-source-links.warm-editorial.serif-sans",
+   "input": {
+    "content": "---\nkicker: Linked\nsource: https://video.example.test/watch?v=ABC\nsource-label: Watch\nkind: video\nlength: 2:03:04\npeople: Ann, Bo\ntopics: x=Ex, y=Why\nnote: Times are approximate.\n---\n\n# Linked brief\n\n## Start {at=0:05 topic=x}\n\n- Opens at five seconds.\n\n## Late {at=1:02:03 topic=y}\n\n> [!notes] Panel notes\n> **Ann:** A remark.\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "warm-editorial",
+    "typography": "serif-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<header class=\"brief-head\">\n<p class=\"kicker\">Linked</p>\n<h1>Linked brief</h1>\n<div class=\"facts\"><a class=\"source\" href=\"https://video.example.test/watch?v=ABC\" target=\"_blank\" rel=\"noopener noreferrer\">Watch \u2197</a><span class=\"chip\">2 h 3 min</span><span class=\"chip\">Ann</span><span class=\"chip\">Bo</span></div>\n<p class=\"fine\">Times are approximate.</p>\n</header>\n<nav class=\"ros\" aria-label=\"Contents\"><h2>Contents</h2><p class=\"sub\">Bar widths show how long each part runs. Select a part to go to it.</p><div class=\"bar\"><span style=\"flex: 5\"></span><a href=\"#s1\" title=\"Start, 0:00:05\" aria-label=\"Start, 0:00:05\" style=\"--k: var(--k1); flex: 3718\"></a><a href=\"#s2\" title=\"Late, 1:02:03\" aria-label=\"Late, 1:02:03\" style=\"--k: var(--k2); flex: 3661\"></a></div><div class=\"axis\" aria-hidden=\"true\"><span style=\"left: 0.0%\">0:00</span><span style=\"left: 24.4%\">0:30</span><span style=\"left: 48.8%\">1:00</span><span style=\"left: 73.1%\">1:30</span><span style=\"left: 100.0%\">2:03 h</span></div><div class=\"legend\"><span style=\"--k: var(--k1)\">Ex</span><span style=\"--k: var(--k2)\">Why</span></div><ol class=\"toc\"><li><a href=\"#s1\" style=\"--k: var(--k1);\"><span class=\"ts\">0:00:05</span><span class=\"t\">Start</span></a></li><li><a href=\"#s2\" style=\"--k: var(--k2);\"><span class=\"ts\">1:02:03</span><span class=\"t\">Late</span></a></li></ol></nav>\n<section class=\"seg\" id=\"s1\" style=\"--k: var(--k1);\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Start</h2><a class=\"time\" href=\"https://video.example.test/watch?v=ABC#t=5\" target=\"_blank\" rel=\"noopener noreferrer\" title=\"Open the source at 0:00:05\">0:00:05\u20131:02:03</a></div><ul>\n<li>Opens at five seconds.</li>\n</ul></section>\n<section class=\"seg\" id=\"s2\" style=\"--k: var(--k2);\"><div class=\"seg-head\"><span class=\"n\">02</span><h2>Late</h2><a class=\"time\" href=\"https://video.example.test/watch?v=ABC#t=3723\" target=\"_blank\" rel=\"noopener noreferrer\" title=\"Open the source at 1:02:03\">1:02:03\u20132:03:04</a></div><aside class=\"callout callout-notes\"><p class=\"callout-title\">Panel notes</p>\n<p><strong>Ann:</strong> A remark.</p>\n</aside></section>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "flexoki-light",
+     "layout": "brief",
+     "layoutSha256": "27b55784a12f2118e0513f20a85e3ee537f252dcc1150a83d4ff395d0e05274b",
+     "layoutVersion": 2,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "flexoki-light",
+     "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/flexoki-light.txt",
+      "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+      "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+     },
+     "tokens": {
+      "accent": "#205ea6",
+      "background": "#fffcf0",
+      "border": "#dad8ce",
+      "code-background": "#f2f0e5",
+      "code-text": "#100f0f",
+      "heading": "#100f0f",
+      "muted": "#656460",
+      "surface": "#f2f0e5",
+      "text": "#100f0f"
+     },
+     "typography": {
+      "id": "all-sans",
+      "name": "Sans-serif headings and body",
+      "schemaVersion": 1,
+      "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+      },
+      "version": 1
+     },
+     "version": 1
+    },
+    "htmlBytes": 19415,
+    "htmlSha256": "6b1ff3dc457f0d74ec0bb2c1339e64815d06098f3caad7020136e02b92606375"
+   },
+   "id": "brief-source-links.flexoki-light.all-sans",
+   "input": {
+    "content": "---\nkicker: Linked\nsource: https://video.example.test/watch?v=ABC\nsource-label: Watch\nkind: video\nlength: 2:03:04\npeople: Ann, Bo\ntopics: x=Ex, y=Why\nnote: Times are approximate.\n---\n\n# Linked brief\n\n## Start {at=0:05 topic=x}\n\n- Opens at five seconds.\n\n## Late {at=1:02:03 topic=y}\n\n> [!notes] Panel notes\n> **Ann:** A remark.\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "flexoki-light",
+    "typography": "all-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<header class=\"brief-head\">\n<p class=\"kicker\">Linked</p>\n<h1>Linked brief</h1>\n<div class=\"facts\"><a class=\"source\" href=\"https://video.example.test/watch?v=ABC\" target=\"_blank\" rel=\"noopener noreferrer\">Watch \u2197</a><span class=\"chip\">2 h 3 min</span><span class=\"chip\">Ann</span><span class=\"chip\">Bo</span></div>\n<p class=\"fine\">Times are approximate.</p>\n</header>\n<nav class=\"ros\" aria-label=\"Contents\"><h2>Contents</h2><p class=\"sub\">Bar widths show how long each part runs. Select a part to go to it.</p><div class=\"bar\"><span style=\"flex: 5\"></span><a href=\"#s1\" title=\"Start, 0:00:05\" aria-label=\"Start, 0:00:05\" style=\"--k: var(--k1); flex: 3718\"></a><a href=\"#s2\" title=\"Late, 1:02:03\" aria-label=\"Late, 1:02:03\" style=\"--k: var(--k2); flex: 3661\"></a></div><div class=\"axis\" aria-hidden=\"true\"><span style=\"left: 0.0%\">0:00</span><span style=\"left: 24.4%\">0:30</span><span style=\"left: 48.8%\">1:00</span><span style=\"left: 73.1%\">1:30</span><span style=\"left: 100.0%\">2:03 h</span></div><div class=\"legend\"><span style=\"--k: var(--k1)\">Ex</span><span style=\"--k: var(--k2)\">Why</span></div><ol class=\"toc\"><li><a href=\"#s1\" style=\"--k: var(--k1);\"><span class=\"ts\">0:00:05</span><span class=\"t\">Start</span></a></li><li><a href=\"#s2\" style=\"--k: var(--k2);\"><span class=\"ts\">1:02:03</span><span class=\"t\">Late</span></a></li></ol></nav>\n<section class=\"seg\" id=\"s1\" style=\"--k: var(--k1);\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Start</h2><a class=\"time\" href=\"https://video.example.test/watch?v=ABC#t=5\" target=\"_blank\" rel=\"noopener noreferrer\" title=\"Open the source at 0:00:05\">0:00:05\u20131:02:03</a></div><ul>\n<li>Opens at five seconds.</li>\n</ul></section>\n<section class=\"seg\" id=\"s2\" style=\"--k: var(--k2);\"><div class=\"seg-head\"><span class=\"n\">02</span><h2>Late</h2><a class=\"time\" href=\"https://video.example.test/watch?v=ABC#t=3723\" target=\"_blank\" rel=\"noopener noreferrer\" title=\"Open the source at 1:02:03\">1:02:03\u20132:03:04</a></div><aside class=\"callout callout-notes\"><p class=\"callout-title\">Panel notes</p>\n<p><strong>Ann:</strong> A remark.</p>\n</aside></section>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "tokyo-night",
+     "layout": "brief",
+     "layoutSha256": "27b55784a12f2118e0513f20a85e3ee537f252dcc1150a83d4ff395d0e05274b",
+     "layoutVersion": 2,
+     "mode": "dark",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "tokyo-night",
+     "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
+     "source": {
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/tokyo-night.txt",
+      "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+      "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+     },
+     "tokens": {
+      "accent": "#7aa2f7",
+      "background": "#1a1b26",
+      "border": "#3b4261",
+      "code-background": "#24283b",
+      "code-text": "#c0caf5",
+      "heading": "#c0caf5",
+      "muted": "#a9b1d6",
+      "surface": "#16161e",
+      "text": "#c0caf5"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 19478,
+    "htmlSha256": "bb3861372a350aa9ef7cfda5f7ffa27437ce22640a70ba93c589b1377ba99e48"
+   },
+   "id": "brief-source-links.tokyo-night.default",
+   "input": {
+    "content": "---\nkicker: Linked\nsource: https://video.example.test/watch?v=ABC\nsource-label: Watch\nkind: video\nlength: 2:03:04\npeople: Ann, Bo\ntopics: x=Ex, y=Why\nnote: Times are approximate.\n---\n\n# Linked brief\n\n## Start {at=0:05 topic=x}\n\n- Opens at five seconds.\n\n## Late {at=1:02:03 topic=y}\n\n> [!notes] Panel notes\n> **Ann:** A remark.\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "tokyo-night",
+    "typography": null
+   }
+  },
+  {
+   "expected": {
+    "body": "<header class=\"brief-head\">\n<h1>No front matter</h1>\n</header>\n<section class=\"seg\" id=\"s1\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Part</h2><span class=\"time\">0:10</span></div><ul>\n<li>text</li>\n</ul></section>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "warm-editorial",
+     "layout": "brief",
+     "layoutSha256": "27b55784a12f2118e0513f20a85e3ee537f252dcc1150a83d4ff395d0e05274b",
+     "layoutVersion": 2,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "warm-editorial",
+     "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/warm-editorial.txt",
+      "revision": "original",
+      "url": "https://github.com/justcarlson/taildoc"
+     },
+     "tokens": {
+      "accent": "#536447",
+      "background": "#faf6ee",
+      "border": "#d8d7c9",
+      "code-background": "#e9ecdf",
+      "code-text": "#26352e",
+      "heading": "#26352e",
+      "muted": "#536447",
+      "surface": "#fffdf8",
+      "text": "#26352e"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 17490,
+    "htmlSha256": "a7ac2eb3d586e0411b87b1cdfb991da13e02faa40d2f964792bd454a598b5c1d"
+   },
+   "id": "brief-missing-front-matter.warm-editorial.serif-sans",
+   "input": {
+    "content": "# No front matter\n\n## Part {at=0:10}\n\n- text\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "warm-editorial",
+    "typography": "serif-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<header class=\"brief-head\">\n<h1>No front matter</h1>\n</header>\n<section class=\"seg\" id=\"s1\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Part</h2><span class=\"time\">0:10</span></div><ul>\n<li>text</li>\n</ul></section>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "flexoki-light",
+     "layout": "brief",
+     "layoutSha256": "27b55784a12f2118e0513f20a85e3ee537f252dcc1150a83d4ff395d0e05274b",
+     "layoutVersion": 2,
+     "mode": "light",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "flexoki-light",
+     "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
+     "source": {
+      "license": "MIT",
+      "licenseFile": "licenses/flexoki-light.txt",
+      "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+      "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+     },
+     "tokens": {
+      "accent": "#205ea6",
+      "background": "#fffcf0",
+      "border": "#dad8ce",
+      "code-background": "#f2f0e5",
+      "code-text": "#100f0f",
+      "heading": "#100f0f",
+      "muted": "#656460",
+      "surface": "#f2f0e5",
+      "text": "#100f0f"
+     },
+     "typography": {
+      "id": "all-sans",
+      "name": "Sans-serif headings and body",
+      "schemaVersion": 1,
+      "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+      },
+      "version": 1
+     },
+     "version": 1
+    },
+    "htmlBytes": 17533,
+    "htmlSha256": "12aea295362c9b455ba0df064502ff11b3da66f28360647ba01854eedb4316ab"
+   },
+   "id": "brief-missing-front-matter.flexoki-light.all-sans",
+   "input": {
+    "content": "# No front matter\n\n## Part {at=0:10}\n\n- text\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "flexoki-light",
+    "typography": "all-sans"
+   }
+  },
+  {
+   "expected": {
+    "body": "<header class=\"brief-head\">\n<h1>No front matter</h1>\n</header>\n<section class=\"seg\" id=\"s1\"><div class=\"seg-head\"><span class=\"n\">01</span><h2>Part</h2><span class=\"time\">0:10</span></div><ul>\n<li>text</li>\n</ul></section>",
+    "frozen": {
+     "documentType": "document",
+     "engine": "ui",
+     "id": "tokyo-night",
+     "layout": "brief",
+     "layoutSha256": "27b55784a12f2118e0513f20a85e3ee537f252dcc1150a83d4ff395d0e05274b",
+     "layoutVersion": 2,
+     "mode": "dark",
+     "rendererVersion": 5,
+     "schemaVersion": 1,
+     "selection": "tokyo-night",
+     "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
+     "source": {
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/tokyo-night.txt",
+      "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+      "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+     },
+     "tokens": {
+      "accent": "#7aa2f7",
+      "background": "#1a1b26",
+      "border": "#3b4261",
+      "code-background": "#24283b",
+      "code-text": "#c0caf5",
+      "heading": "#c0caf5",
+      "muted": "#a9b1d6",
+      "surface": "#16161e",
+      "text": "#c0caf5"
+     },
+     "typography": {
+      "id": "serif-sans",
+      "name": "Serif headings and sans-serif body",
+      "schemaVersion": 1,
+      "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+      "tokens": {
+       "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+       "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+      },
+      "version": 2
+     },
+     "version": 1
+    },
+    "htmlBytes": 17596,
+    "htmlSha256": "7ac47a3bff418f7895fdc7a9d45e5bf4eef972bb0c8d55b80d3886ee9cd47497"
+   },
+   "id": "brief-missing-front-matter.tokyo-night.default",
+   "input": {
+    "content": "# No front matter\n\n## Part {at=0:10}\n\n- text\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "tokyo-night",
+    "typography": null
+   }
+  },
+  {
+   "expected": {
+    "error": "Each topic must be id=Label, for example pol=Politics"
+   },
+   "id": "brief-error-topic-format.warm-editorial.serif-sans",
+   "input": {
+    "content": "---\nkicker: x\ntopics: a\n---\n\n# t\n\n## S {at=0:00}\n\n- x\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "warm-editorial",
+    "typography": "serif-sans"
+   }
+  },
+  {
+   "expected": {
+    "error": "Each topic must be id=Label, for example pol=Politics"
+   },
+   "id": "brief-error-topic-format.flexoki-light.all-sans",
+   "input": {
+    "content": "---\nkicker: x\ntopics: a\n---\n\n# t\n\n## S {at=0:00}\n\n- x\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "flexoki-light",
+    "typography": "all-sans"
+   }
+  },
+  {
+   "expected": {
+    "error": "Each topic must be id=Label, for example pol=Politics"
+   },
+   "id": "brief-error-topic-format.tokyo-night.default",
+   "input": {
+    "content": "---\nkicker: x\ntopics: a\n---\n\n# t\n\n## S {at=0:00}\n\n- x\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "tokyo-night",
+    "typography": null
+   }
+  },
+  {
+   "expected": {
+    "error": "Unknown topic zzz in heading S. Define it in topics"
+   },
+   "id": "brief-error-unknown-topic.warm-editorial.serif-sans",
+   "input": {
+    "content": "---\nkicker: x\ntopics: a=Alpha\n---\n\n# t\n\n## S {at=0:00 topic=zzz}\n\n- x\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "warm-editorial",
+    "typography": "serif-sans"
+   }
+  },
+  {
+   "expected": {
+    "error": "Unknown topic zzz in heading S. Define it in topics"
+   },
+   "id": "brief-error-unknown-topic.flexoki-light.all-sans",
+   "input": {
+    "content": "---\nkicker: x\ntopics: a=Alpha\n---\n\n# t\n\n## S {at=0:00 topic=zzz}\n\n- x\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "flexoki-light",
+    "typography": "all-sans"
+   }
+  },
+  {
+   "expected": {
+    "error": "Unknown topic zzz in heading S. Define it in topics"
+   },
+   "id": "brief-error-unknown-topic.tokyo-night.default",
+   "input": {
+    "content": "---\nkicker: x\ntopics: a=Alpha\n---\n\n# t\n\n## S {at=0:00 topic=zzz}\n\n- x\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "tokyo-night",
+    "typography": null
+   }
+  },
+  {
+   "expected": {
+    "error": "Source must be an absolute http or https URL"
+   },
+   "id": "brief-error-source-scheme.warm-editorial.serif-sans",
+   "input": {
+    "content": "---\nkicker: x\nsource: javascript:alert(1)\n---\n\n# t\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "warm-editorial",
+    "typography": "serif-sans"
+   }
+  },
+  {
+   "expected": {
+    "error": "Source must be an absolute http or https URL"
+   },
+   "id": "brief-error-source-scheme.flexoki-light.all-sans",
+   "input": {
+    "content": "---\nkicker: x\nsource: javascript:alert(1)\n---\n\n# t\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "flexoki-light",
+    "typography": "all-sans"
+   }
+  },
+  {
+   "expected": {
+    "error": "Source must be an absolute http or https URL"
+   },
+   "id": "brief-error-source-scheme.tokyo-night.default",
+   "input": {
+    "content": "---\nkicker: x\nsource: javascript:alert(1)\n---\n\n# t\n",
+    "filename": "case.md",
+    "kind": "brief",
+    "theme": "tokyo-night",
+    "typography": null
+   }
+  }
+ ],
+ "version": 1
+}

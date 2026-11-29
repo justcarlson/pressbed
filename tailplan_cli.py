@@ -2568,6 +2568,10 @@ def save_credentials(
         if make_default or not document["defaultBaseUrl"]:
             document["defaultBaseUrl"] = base_url.rstrip("/")
         _atomic_write_text(credentials_path(), json.dumps(document, indent=2, sort_keys=True) + "\n")
+        explicit_token_file = os.getenv("TAILPLAN_TOKEN_FILE")
+        if explicit_token_file:
+            # lookup_api_key reads this file first, so it must hold the key just saved.
+            _atomic_write_text(Path(explicit_token_file).expanduser(), api_key + "\n", 0o600)
         _mirror_default(document)
     return credentials_path()
 
@@ -4840,8 +4844,8 @@ def management_main(argv: list[str]) -> int:
 
         if args.command == "auth":
             if args.action == "logout":
-                if not read_credentials()["origins"]:
-                    token_path.unlink(missing_ok=True)  # legacy-only setup: no origin entries
+                if os.getenv("TAILPLAN_TOKEN_FILE") or not read_credentials()["origins"]:
+                    token_path.unlink(missing_ok=True)  # explicit file, or legacy-only setup
                 remove_credentials(base)
                 result = {"ok": True, "message": "Local credentials removed."}
             else:

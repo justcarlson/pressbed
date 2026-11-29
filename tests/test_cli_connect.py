@@ -310,12 +310,35 @@ class TestCredentialOrder:
         cli.save_credentials("https://one.example.test/$(id)", "tp_one")
         assert not (home / ".tailplan" / "env").exists()
 
-    def test_mirror_skips_when_token_file_is_set(self, home, monkeypatch, tmp_path):
+    def test_explicit_token_file_receives_the_saved_key(self, home, monkeypatch, tmp_path):
         separate = tmp_path / "separate-token"
-        separate.write_text("keep\n")
+        separate.write_text("old\n")
         monkeypatch.setenv("TAILPLAN_TOKEN_FILE", str(separate))
         cli.save_credentials("https://one.example.test", "tp_one")
-        assert separate.read_text() == "keep\n"
+        assert separate.read_text() == "tp_one\n"
+        assert cli.lookup_api_key("https://one.example.test") == "tp_one"
+        assert not (home / ".tailplan" / "token").exists()
+        if os.name == "posix":
+            assert stat.S_IMODE(separate.stat().st_mode) == 0o600
+
+    def test_connect_with_explicit_token_file_updates_it(self, home, monkeypatch, tmp_path, capsys):
+        separate = tmp_path / "separate-token"
+        monkeypatch.setenv("TAILPLAN_TOKEN_FILE", str(separate))
+        with FakeTailplan() as server:
+            code, out, err = run_connect(capsys, server.url, "--code", "GOOD-CODE", "--allow-insecure-http")
+        assert code == 0, err
+        assert separate.read_text() == KEY + "\n"
+        assert KEY not in out + err
+
+    def test_auth_set_with_explicit_token_file_updates_it(self, home, monkeypatch, tmp_path, capsys):
+        separate = tmp_path / "separate-token"
+        separate.write_text("stale\n")
+        monkeypatch.setenv("TAILPLAN_TOKEN_FILE", str(separate))
+        with FakeTailplan() as server:
+            code = cli.main(["auth", "set", KEY, "--base-url", server.url, "--json"])
+        capsys.readouterr()
+        assert code == 0
+        assert separate.read_text() == KEY + "\n"
 
     def test_logout_of_another_origin_keeps_default_mirror(self, home, capsys):
         cli.save_credentials("https://a.example.test", "tp_a")

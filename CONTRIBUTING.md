@@ -11,7 +11,7 @@ Run the required checks:
 
 ```sh
 uv sync --locked
-uv run --no-sync python -m pytest -q --ignore=tests/test_theme_browser.py --ignore=tests/test_duo_themes.py \
+uv run --no-sync python -m pytest -n auto -q --ignore=tests/test_theme_browser.py --ignore=tests/test_duo_themes.py \
   --ignore=tests/test_dashboard_interactive.py
 uv run --no-sync bash tests/smoke.sh
 uv run --no-sync python tests/check_ste100.py
@@ -51,8 +51,20 @@ Failed tests retain screenshots and traces in CI artifacts for seven days.
 Open a trace with `uv run playwright show-trace <trace.zip>`.
 
 The `quality-gate` job requires every CI lane to pass.
-Keep this check required on the protected main branch.
+Keep this check required on the protected main branch, and require no other check.
 The signed release workflow runs the same CI before creating release assets.
+
+A pull request runs the unit lane on Python 3.11 and 3.13.
+Each other lane runs only when the change can affect it.
+The `.github/scripts/ci_scope.py` script decides this and fails closed.
+A file that no rule names turns every lane on.
+A failed diff turns every lane on.
+The gate accepts a skipped lane only when the script scopes that lane out.
+A release call, a manual run, and the weekly run on Monday run every lane.
+These runs use Python 3.11, 3.12, and 3.13.
+CI does not run on a push to `main`: the container workflow builds `main`.
+The unit lane and the browser lane run with `pytest-xdist`.
+Add a lane or a lane input to the rules in `ci_scope.py` and to its self-test.
 Unit, browser, and root-installer reports reject skipped tests.
 CI selects privileged installer tests only in the root lane.
 Hosted unprivileged runners cannot reliably create user namespaces.

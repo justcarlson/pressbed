@@ -1,11 +1,15 @@
 name: CI
 
+# A pull request runs the lanes its change needs, on the oldest and newest
+# Python. A release call, a manual run, and the weekly schedule run every lane
+# on every Python. Main gets no run on push: the container workflow builds it.
 on:
-  push:
-    branches: [main]
   pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
   workflow_call:
   workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * 1'
 
 permissions:
   contents: read
@@ -15,13 +19,102 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    # Decide which lanes run. The script fails closed: it skips a lane only for
+    # a pull request whose every changed file is named safe for that lane.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      browser: ${{ steps.scope.outputs.browser }}
+      interop: ${{ steps.scope.outputs.interop }}
+      system_installer: ${{ steps.scope.outputs.system_installer }}
+      distributions: ${{ steps.scope.outputs.distributions }}
+      container: ${{ steps.scope.outputs.container }}
+      python_versions: ${{ steps.scope.outputs.python_versions }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request checks out a merge commit. Its first parent is the base.
+          fetch-depth: 2
+          persist-credentials: false
+      - id: scope
+        run: python3 .github/scripts/ci_scope.py
+
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install verified actionlint
+        env:
+          ACTIONLINT_VERSION: '1.7.12'
+          ACTIONLINT_SHA256: '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8'
+        run: |
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}" \
+            --output "$RUNNER_TEMP/$archive"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+      - name: Check workflows
+        run: '"$RUNNER_TEMP/actionlint" -color'
+      - name: Check the scope rules
+        run: python3 .github/scripts/ci_scope.py --self-test
+      - name: Check the body follows the pr skill
+        # Bots such as Dependabot write their own bodies.
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+
+          body = (os.environ.get("PR_BODY") or "").replace("\r\n", "\n")
+          errors = []
+          # Headings inside fenced blocks do not count.
+          text = re.sub(r"(?ms)^(```|~~~).*?^\1[^\n]*$", lambda m: re.sub(r"(?m)^#", " ", m.group(0)), body)
+          headings = re.findall(r"(?m)^## +(.+?)\s*$", text)
+          wanted = ["Summary", "Evidence", "Merge Danger"]
+          if [h for h in headings if h in wanted] != wanted:
+              errors.append("Use the headings ## Summary, ## Evidence, ## Merge Danger, once each and in that order.")
+          if not body.lstrip().startswith("## Summary"):
+              errors.append("Start the body at ## Summary, with no preamble.")
+
+          def section(name):
+              match = re.search(rf"(?ms)^## +{re.escape(name)}\s*$(.*?)(?=^## |\Z)", text)
+              return match.group(1) if match else ""
+
+          if not re.search(r"(?m)^(```|~~~)", section("Summary")) and "![" not in section("Summary"):
+              errors.append("Summary needs a visual: a fenced diagram, tree, diff, or code block.")
+          evidence = section("Evidence")
+          for label in ("Before", "After"):
+              if not re.search(rf"\*\*{label}:\*\* *\S", evidence):
+                  errors.append(f"Evidence needs a filled **{label}:** line.")
+          danger = section("Merge Danger")
+          if not re.search(r"\*\*Door:\*\* *(one|two)-way\b", danger, re.I):
+              errors.append("Merge Danger needs **Door:** one-way or two-way.")
+          if not re.search(r"\*\*Blast Radius:\*\* *\S", danger):
+              errors.append("Merge Danger needs a filled **Blast Radius:** line.")
+          placeholders = re.findall(r"<(?:diagram, diff-sketch, or tree|screenshot/output/[^>]*|one-way or two-way|one-word description|optional:[^>]*)>", body)
+          if placeholders:
+              errors.append("Replace template placeholders: " + ", ".join(sorted(set(placeholders))))
+          for error in errors:
+              print(f"::error title=PR body::{error}")
+          if errors:
+              print("Template: https://github.com/mattpocock/skills/blob/main/skills/engineering/pr/SKILL.md")
+          sys.exit(1 if errors else 0)
+          PY
+
   tests:
+    needs: scope
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ${{ fromJSON(needs.scope.outputs.python_versions) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,7 +127,7 @@ jobs:
           enable-cache: true
       - run: uv sync --locked --python "$pythonLocation/bin/python"
       - run: uv run --no-sync tailplan-server --help
-      - run: uv run --no-sync python -m pytest -q -rs --strict-config --strict-markers --ignore=tests/test_theme_browser.py --ignore=tests/test_duo_themes.py --ignore=tests/test_oidc_browser.py --ignore=tests/test_dashboard_interactive.py --ignore=tests/test_oidc_interop.py --ignore=tests/test_tailplan_ui_wireframes_browser.py --ignore=tests/test_ui_gallery_browser.py --ignore=tests/test_chrome_bar_browser.py -k "not (system or failed_rotation_restores_both_private_token_copies) or system_install_requires_root" --junitxml=test-results/unit.xml
+      - run: uv run --no-sync python -m pytest -n auto -q -rs --strict-config --strict-markers --ignore=tests/test_theme_browser.py --ignore=tests/test_duo_themes.py --ignore=tests/test_oidc_browser.py --ignore=tests/test_dashboard_interactive.py --ignore=tests/test_oidc_interop.py --ignore=tests/test_tailplan_ui_wireframes_browser.py --ignore=tests/test_ui_gallery_browser.py --ignore=tests/test_chrome_bar_browser.py -k "not (system or failed_rotation_restores_both_private_token_copies) or system_install_requires_root" --junitxml=test-results/unit.xml
       - run: uv run --no-sync python tests/check_junit.py test-results/unit.xml --minimum 1700
       - run: uv run --no-sync bash tests/smoke.sh
       - run: uv run --no-sync python tests/check_ste100.py
@@ -49,6 +142,8 @@ jobs:
   system-installer:
     # The root installer drives systemd, useradd, and getent on the host.
     # Keep 24.04 until the installer is checked on Ubuntu 26.04.
+    needs: scope
+    if: needs.scope.outputs.system_installer == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -76,7 +171,10 @@ jobs:
           if-no-files-found: error
 
   browser:
-    # `playwright install --with-deps` installs apt packages for this OS.
+    # `playwright install-deps` installs apt packages for this OS.
+    # A change to any page, style, script, theme, or browser test runs both engines.
+    needs: scope
+    if: needs.scope.outputs.browser == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -92,12 +190,20 @@ jobs:
           python-version: "3.13"
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - run: uv sync --locked --extra oidc --python "$pythonLocation/bin/python"
-      - run: uv run --no-sync python -m playwright install --with-deps "${{ matrix.browser }}"
+      - name: Cache the Playwright browser
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('uv.lock') }}
+      # The apt packages are not in the cache, so install them on every run.
+      - run: uv run --no-sync python -m playwright install-deps "${{ matrix.browser }}"
+      # This step downloads the browser only when the cache has no copy.
+      - run: uv run --no-sync python -m playwright install "${{ matrix.browser }}"
       - name: Verify layout, accessibility, print, and single sign-on
         env:
           TAILPLAN_BROWSER_TESTS: "1"
         run: >-
-          uv run --no-sync python -m pytest -q tests/test_theme_browser.py tests/test_duo_themes.py tests/test_oidc_browser.py
+          uv run --no-sync python -m pytest -n auto -q tests/test_theme_browser.py tests/test_duo_themes.py tests/test_oidc_browser.py
           tests/test_dashboard_interactive.py tests/test_tailplan_ui_wireframes_browser.py tests/test_ui_gallery_browser.py
           tests/test_chrome_bar_browser.py
           --browser "${{ matrix.browser }}" --tracing retain-on-failure
@@ -115,6 +221,8 @@ jobs:
 
   interop:
     # Sign in through a disposable Keycloak 26 with its real login form.
+    needs: scope
+    if: needs.scope.outputs.interop == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -142,6 +250,8 @@ jobs:
           if-no-files-found: error
 
   distributions:
+    needs: scope
+    if: needs.scope.outputs.distributions == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -169,6 +279,8 @@ jobs:
           done
 
   container:
+    needs: scope
+    if: needs.scope.outputs.container == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -178,19 +290,43 @@ jobs:
       - run: docker build --tag tailplan:ci .
 
   quality-gate:
+    # The one required check. It fails when any job fails or is cancelled. A
+    # path-scoped job may be skipped only when the scope job said `false` for it.
     if: always()
-    needs: [tests, system-installer, browser, interop, distributions, container]
+    needs: [scope, lint, tests, system-installer, browser, interop, distributions, container]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - name: Require every job to pass
+      - name: Require every job to pass or be scoped out
         env:
           RESULTS: ${{ toJSON(needs) }}
         run: |
-          python - <<'PY'
+          python3 - <<'PY'
           import json, os
           results = json.loads(os.environ['RESULTS'])
-          failed = {name: job['result'] for name, job in results.items() if job['result'] != 'success'}
-          assert len(results) == 6 and not failed, failed
-          print('All required CI jobs passed')
+          always = {'scope', 'lint', 'tests'}
+          scoped = {
+              'system-installer': 'system_installer',
+              'browser': 'browser',
+              'interop': 'interop',
+              'distributions': 'distributions',
+              'container': 'container',
+          }
+          assert set(results) == always | set(scoped), sorted(results)
+          problems = {name: results[name]['result'] for name in always if results[name]['result'] != 'success'}
+          outputs = results['scope'].get('outputs') or {}
+          for name, key in scoped.items():
+              result = results[name]['result']
+              wanted = outputs.get(key)
+              if wanted == 'true':
+                  expected = 'success'
+              elif wanted == 'false':
+                  expected = 'skipped'
+              else:
+                  problems[name] = f'scope output {key!r} is {wanted!r}'
+                  continue
+              if result != expected:
+                  problems[name] = f'{result} (expected {expected})'
+          assert not problems, problems
+          print('All required CI jobs passed or were scoped out:', {k: outputs.get(k) for k in scoped.values()})
           PY

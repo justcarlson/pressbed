@@ -414,10 +414,14 @@ class ContainerWorkflowTests(unittest.TestCase):
         self.assertIn("type=raw,value=latest,enable={{is_default_branch}}", text)
         self.assertIn("type=semver,pattern={{version}}", text)
         self.assertIn("type=raw,value=${{ github.ref_name }},enable=${{ startsWith(github.ref, 'refs/tags/v') }}", text)
-        self.assertIn("platforms: linux/amd64", text)
+        self.assertIn("platforms: linux/amd64,linux/arm64", text)
         steps = self.workflow()["jobs"]["publish"]["steps"]
         names = [step.get("uses", "").split("@")[0] for step in steps]
+        self.assertLess(names.index("docker/setup-qemu-action"), names.index("docker/setup-buildx-action"))
         self.assertLess(names.index("docker/build-push-action"), names.index("actions/attest-build-provenance"))
+        build = next(step for step in steps if step.get("uses", "").startswith("docker/build-push-action@"))
+        self.assertEqual({"linux/amd64", "linux/arm64"}, set(build["with"]["platforms"].split(",")))
+        self.assertEqual("false", build["with"]["provenance"])
         attest = next(step for step in steps if step.get("uses", "").startswith("actions/attest-build-provenance@"))
         self.assertEqual("${{ steps.push.outputs.digest }}", attest["with"]["subject-digest"])
         self.assertEqual("true", attest["with"]["push-to-registry"])

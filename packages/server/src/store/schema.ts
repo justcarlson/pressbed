@@ -50,6 +50,11 @@ export const prepareDatabase = (db: Db): Effect.Effect<void, StorageError> =>
       Effect.gen(function* () {
         // Re-read inside the write lock: another process may have migrated first.
         const locked = yield* readUserVersion(db);
+        if (locked > SCHEMA_VERSION) {
+          return yield* new StorageError({
+            message: "Metadata database was written by a newer Pressbed version.",
+          });
+        }
         for (let version = locked + 1; version <= SCHEMA_VERSION; version += 1) {
           for (const statement of SCHEMA_STATEMENTS[version] ?? []) {
             yield* db.run(statement);

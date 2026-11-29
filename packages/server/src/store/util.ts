@@ -40,6 +40,20 @@ export const parseIsoMillis = (value: string): number | undefined => {
   if (Number.isNaN(base)) {
     return undefined;
   }
+  // Python rejects an out-of-range field; `Date.UTC` would roll it over into another date.
+  const check = new Date(base);
+  if (
+    check.getUTCFullYear() !== Number(y) ||
+    check.getUTCMonth() !== Number(mo) - 1 ||
+    check.getUTCDate() !== Number(d) ||
+    check.getUTCHours() !== Number(h) ||
+    check.getUTCMinutes() !== Number(mi) ||
+    check.getUTCSeconds() !== Number(s) ||
+    Number(oh) > 23 ||
+    Number(om) > 59
+  ) {
+    return undefined;
+  }
   const offset = (Number(oh) * 60 + Number(om)) * 60_000 * (sign === "-" ? -1 : 1);
   return base + Math.floor(Number(`0.${frac}`) * 1000) - offset;
 };

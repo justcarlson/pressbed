@@ -26,7 +26,7 @@ import { chmodPrivateFile, ensurePrivateDir, isRegularFile, probeWritable } from
 import { SCHEMA_VERSION, prepareDatabase, readUserVersion } from "./schema.ts";
 import * as sharing from "./sharing.ts";
 import { upsertDraft, type UpsertInput } from "./upsert.ts";
-import { type Doc } from "./util.ts";
+import { truthy, type Doc } from "./util.ts";
 
 /** One audit event as the server calls it. */
 export interface AuditCall {
@@ -67,10 +67,11 @@ const checkReady = (ctx: DraftsCtx, root: string): Effect.Effect<void, StorageEr
         message: "Metadata database has an unexpected schema version.",
       });
     }
+    // Python writes the schema version inside a write transaction: this proves the database takes writes.
+    yield* db.tx(db.run(`PRAGMA user_version = ${SCHEMA_VERSION}`));
     // Only the object path is read from each row: no document is parsed.
     const objects = yield* db.all<{ readonly path: string | null }>(
-      "SELECT json_extract(doc, '$.currentObject') AS path FROM drafts" +
-        " WHERE json_extract(doc, '$.currentObject') IS NOT NULL",
+      "SELECT json_extract(doc, '$.currentObject') AS path FROM drafts",
     );
     for (const object of objects) {
       if (object.path === null || !(yield* isRegularFile(object.path))) {
@@ -115,7 +116,12 @@ const buildStore = (db: Db, root: string, audit: Context.Service.Shape<typeof Au
     upsert: (input: UpsertInput) => upsertDraft(ctx, input),
 
     // Drafts: read.
-    resolveDraft: bindDb(db, drafts.resolveDraft),
+    // Python `resolve_draft`: a live draft only. Internal helpers use `drafts.resolveDraft`, which
+    // also returns a deleted draft (`_resolve_ref`).
+    resolveDraft: (ref: string) =>
+      Effect.map(drafts.resolveDraft(db, ref), (draft) =>
+        draft === undefined || truthy(draft["deletedAt"]) ? undefined : draft,
+      ),
     findBySlug: bindDb(db, drafts.findBySlug),
     getPage: bindCtx(ctx, drafts.getPage),
     getSource: bindCtx(ctx, drafts.getSource),

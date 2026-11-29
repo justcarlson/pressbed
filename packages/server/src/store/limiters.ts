@@ -1,7 +1,7 @@
 /**
  * `RateLimiter` and `MissLimiter`: ports of the Python classes of the same names.
  *
- * Time comes from `Clock.currentTimeMillis`, so a test drives them with `TestClock` and sleeps
+ * Time comes from `Clock.monotonicTimeNanos`, so a test drives them with `TestClock` and sleeps
  * for no real time. Entries are capped at 8192 keys, oldest first (LRU).
  */
 import { Clock, Context, Effect, Layer, Ref } from "effect";
@@ -34,7 +34,8 @@ const MAX_ENTRIES = 8192;
 const retryAfter = (windowSeconds: number, elapsedSeconds: number): number =>
   Math.max(1, Math.trunc(windowSeconds - elapsedSeconds) + 1);
 
-const nowSeconds = Effect.map(Clock.currentTimeMillis, (ms) => ms / 1000);
+/** Monotonic seconds, like Python `time.monotonic()`: a wall-clock step cannot move a window. */
+const nowSeconds = Effect.map(Clock.monotonicTimeNanos, (nanos) => Number(nanos) / 1e9);
 
 const touch = <V>(map: Map<string, V>, key: string, value: V): void => {
   map.delete(key);

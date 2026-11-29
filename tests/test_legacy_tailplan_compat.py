@@ -378,3 +378,46 @@ def test_docker_entrypoint_env_fallback_and_conflict() -> None:
             "DATA_DIR",
             {"PRESSBED_DATA_DIR": "/tmp/new-ep", "TAILPLAN_DATA_DIR": "/tmp/old-ep"},
         )
+
+
+def test_server_starts_when_home_is_unreadable_in_container(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    unreadable_home = tmp_path / "root-home"
+    unreadable_home.mkdir(mode=0o000)
+    try:
+        port = free_port()
+        token_file = tmp_path / "token"
+        token_file.write_text(TOKEN + "\n")
+        environment = clean_environment()
+        environment.update({
+            "HOME": str(unreadable_home),
+            "TAILPLAN_HOST": "127.0.0.1",
+            "TAILPLAN_PORT": str(port),
+            "TAILPLAN_DATA_DIR": str(data),
+            "TAILPLAN_TOKEN_FILE": str(token_file),
+            "TAILPLAN_BASE_URL": f"http://127.0.0.1:{port}",
+        })
+        proc = subprocess.Popen(
+            [sys.executable, str(ROOT / "pressbed_server.py")],
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline:
+                if proc.poll() is not None:
+                    raise AssertionError(f"server exited early: {proc.stderr.read()}")
+                try:
+                    with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+                        break
+                except OSError:
+                    time.sleep(0.05)
+            status, _headers, body = request(port, "/readyz")
+            assert status == 200 and b"ok" in body.lower()
+        finally:
+            proc.terminate()
+            proc.wait(timeout=5)
+    finally:
+        unreadable_home.chmod(0o700)

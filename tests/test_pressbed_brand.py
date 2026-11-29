@@ -5,6 +5,7 @@ import ast
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import pressbed_brand as brand
@@ -123,6 +124,13 @@ class ResolveDbPathTests(unittest.TestCase):
 
 
 class ResolveConfigDirTests(unittest.TestCase):
+    def test_unreadable_home_returns_primary_without_raising(self) -> None:
+        with unittest.mock.patch.object(Path, "exists", side_effect=PermissionError(13, "Permission denied")):
+            self.assertEqual(
+                Path("/root/.pressbed"),
+                brand.resolve_config_dir(Path("/root")),
+            )
+
     def test_fresh_home_uses_new_name(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(Path(tmp) / ".pressbed", brand.resolve_config_dir(tmp))

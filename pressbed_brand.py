@@ -159,11 +159,14 @@ def resolve_config_dir(home: Path | str | None = None) -> Path:
     """Return the client config directory under `home`, legacy name if only it exists."""
     base = Path(home) if home is not None else Path.home()
     primary = base / CONFIG_DIR_NAME
-    if primary.exists():
+    try:
+        if primary.exists():
+            return primary
+        legacy = base / LEGACY_CONFIG_DIR_NAME
+        if legacy.exists():
+            return legacy
+    except OSError:
         return primary
-    legacy = base / LEGACY_CONFIG_DIR_NAME
-    if legacy.exists():
-        return legacy
     return primary
 
 

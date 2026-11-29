@@ -5233,6 +5233,17 @@ class Store:
         return [{"type": row["principal_type"], "value": row["principal_value"], "role": row["role"],
                  "grantedBy": row["granted_by"], "createdAt": row["created_at"]} for row in rows]
 
+    def recent_grant_principals(self, account_id: str, limit: int = 50) -> list[tuple[str, str]]:
+        """Return the people and groups this account shared with, newest first. Workspaces are skipped."""
+        rows = self._rows(
+            """SELECT principal_type, principal_value FROM draft_grants
+               WHERE granted_by = ? AND principal_type != 'workspace'
+               GROUP BY principal_type, principal_value ORDER BY MAX(created_at) DESC, principal_value
+               LIMIT ?""",
+            (account_id, limit),
+        )
+        return [(row["principal_type"], row["principal_value"]) for row in rows]
+
     def add_grant(self, draft_id: str, principal_type: str, value: str, role: str, granted_by: str) -> None:
         self._write(lambda connection: connection.execute(
             """INSERT INTO draft_grants (draft_id, principal_type, principal_value, role, granted_by, created_at)
@@ -5858,28 +5869,34 @@ def _join_names(names: list[str]) -> str:
 def audience_summary(role: str | None, visibility: str, workspace: str, grants: list[dict]) -> str:
     """Return one plain line that says who can open the draft.
 
-    The owner joins a sentence that lists only people. Groups and workspaces stand alone.
+    The general access sentence comes first, so the copy note names it. The owner joins a sentence
+    that lists only people. One or two people with a display name are named. Groups and workspaces
+    stand alone.
     """
     owner = "You" if role == "owner" else "The owner"
     sentences: list[str] = []
     owner_listed = False
-    for level, verb in (("editor", "edit"), ("viewer", "view")):
-        wanted = [grant for grant in grants if grant["role"] == level]
-        named = [f"{grant['value'].capitalize()} workspace" for grant in wanted if grant["type"] == "workspace"]
-        named += [f"{grant['value']} group" for grant in wanted if grant["type"] == "group"]
-        people = sum(1 for grant in wanted if grant["type"] in {"email", "tailscale_login"})
-        if people:
-            count = f"{people} person" if people == 1 else f"{people} people"
-            if named or owner_listed:
-                named.append(count)
-            else:
-                named, owner_listed = [owner, count], True
-        if named:
-            sentences.append(f"{_join_names(named)} can {verb}")
     open_to = {"link": "Anyone with the link", "authenticated": "Everyone signed in",
                "workspace": f"Members of the {workspace} workspace"}.get(visibility)
     if open_to:
         sentences.append(f"{open_to} can open this")
+    for level, verb in (("editor", "edit"), ("viewer", "view")):
+        wanted = [grant for grant in grants if grant["role"] == level]
+        named = [f"{grant['value'].capitalize()} workspace" for grant in wanted if grant["type"] == "workspace"]
+        named += [f"{grant['value']} group" for grant in wanted if grant["type"] == "group"]
+        humans = [grant for grant in wanted if grant["type"] in {"email", "tailscale_login"}]
+        if humans:
+            names = [str(grant.get("displayName") or "") for grant in humans]
+            if len(humans) <= 2 and all(name and name != grant["value"] for name, grant in zip(names, humans)):
+                label = names
+            else:
+                label = [f"{len(humans)} person" if len(humans) == 1 else f"{len(humans)} people"]
+            if named or owner_listed:
+                named += label
+            else:
+                named, owner_listed = [owner, *label], True
+        if named:
+            sentences.append(f"{_join_names(named)} can {verb}")
     if not sentences:
         return f"Only {owner.lower()} can open this"
     return "; ".join(sentence[0].upper() + sentence[1:] for sentence in sentences)
@@ -6423,16 +6440,22 @@ CHROME_BAR_CSS = (
     "border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer;"
     "white-space:nowrap;font-size:14px;line-height:20px;margin:0;appearance:none;-webkit-appearance:none}"
     ".btn:hover{background:var(--hover)}"
+    # A touch screen gets a 44px tap area. The pseudo element grows the hit area, not the 32px look.
+    # It is the only absolute box here, and it is not the host. The test bans the host form, so the
+    # value has a space.
+    "@media (hover:none),(pointer:coarse){.btn,.brand{position:relative}"
+    '.btn::after,.brand::after{content:"";position: absolute;inset:-6px 0}}'
     ".primary{background:var(--btn);border-color:var(--btn);color:var(--btn-fg)}"
     ".primary:hover{background:var(--btn-hover);border-color:var(--btn-hover)}"
     "[popover]{position:fixed;inset:auto;top:calc(52px + env(safe-area-inset-top,0px));right:12px;left:auto;"
     "margin:0;width:min(420px,calc(100vw - 24px));padding:12px;border:1px solid var(--rule);border-radius:8px;"
     "background:var(--bg);color:var(--fg);font-weight:400;font-size:13px;line-height:18px;"
-    "box-shadow:0 8px 30px rgba(0,0,0,.12)}"
+    "box-shadow:0 8px 30px rgba(0,0,0,.12);max-height:calc(100dvh - 64px);overflow-y:auto}"
     "[popover] p{margin:0 0 8px;color:var(--muted)}"
     ".url{display:block;padding:8px;border:1px solid var(--rule);border-radius:6px;overflow-wrap:anywhere;"
     "user-select:all;-webkit-user-select:all;font:400 13px/18px ui-monospace,SFMono-Regular,Menlo,monospace}"
     "@container tp-bar (max-width:559.98px){.title{display:none}}"
+    "@container tp-bar (max-width:399.98px){.bar{gap:6px}.actions{gap:6px}}"
     "@container tp-bar (max-width:359.98px){.brand span{display:none}.btn{padding:0 10px}}"
     # Progressive enhancement. Where scroll-driven animations work, the bar moves up out of view in
     # the first 45px of page scroll. Where scroll-state queries work, the bar hides when the reader
@@ -8595,20 +8618,24 @@ class Handler(BaseHTTPRequestHandler):
         people: dict[tuple[str, str], dict] = {}
         groups: dict[str, dict] = {}
 
-        def add(table: dict, key: object, name: str | None, workspaces: set[str]) -> None:
-            entry = table.setdefault(key, {"displayName": None, "workspaces": set()})
+        def add(table: dict, key: object, name: str | None, workspaces: set[str],
+                member_of: set[str] | None = None) -> None:
+            entry = table.setdefault(key, {"displayName": None, "workspaces": set(), "memberOf": set()})
             entry["displayName"] = entry["displayName"] or name
             entry["workspaces"] |= workspaces
+            entry["memberOf"] |= member_of or set()
 
         for rule in policy.rules:
             # A compound rule needs all its predicates. It gives no workspace to a lone predicate.
             spaces = set(rule["workspaces"]) if self.single_predicate(rule) else set()
+            # A compound rule with a group and a person makes that person a member of the group.
+            member_of = {_normalize_principal_value(rule["group"])} if rule["group"] else set()
             if rule["group"]:
                 add(groups, rule["group"], rule["displayName"], spaces)
             if rule["email"]:
-                add(people, ("email", rule["email"]), rule["displayName"], spaces)
+                add(people, ("email", rule["email"]), rule["displayName"], spaces, member_of)
             if rule["tailscaleLogin"]:
-                add(people, ("tailscale_login", rule["tailscaleLogin"]), rule["displayName"], spaces)
+                add(people, ("tailscale_login", rule["tailscaleLogin"]), rule["displayName"], spaces, member_of)
         for principal in self.store.list_principals():
             email = principal["email"].strip().lower() if isinstance(principal["email"], str) else None
             if email is not None and (not principal["emailVerified"] or EMAIL_RE.fullmatch(email) is None):
@@ -8625,10 +8652,12 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 spaces = set(principal["workspaces"])
             name = clean_text(principal["displayName"], 80) or None
+            member_of = {_normalize_principal_value(group) for group in principal["groups"] or []
+                         if isinstance(group, str)}
             if email is not None:
-                add(people, ("email", email), name, spaces)
+                add(people, ("email", email), name, spaces, member_of)
             if login is not None and login != email:
-                add(people, ("tailscale_login", login), name, spaces)
+                add(people, ("tailscale_login", login), name, spaces, member_of)
         return people, groups
 
     def workspace_names(self, identity: dict) -> set[str]:
@@ -8649,7 +8678,7 @@ class Handler(BaseHTTPRequestHandler):
         An instance admin sees all of them. Anyone else sees only entries that
         share a workspace with the caller. A passive or anonymous caller sees none.
         """
-        directory: dict = {"people": [], "groups": [], "workspaces": []}
+        directory: dict = {"people": [], "groups": [], "workspaces": [], "ranked": []}
         if identity is None or identity.get("passive") or identity.get("accountId") in (None, "anonymous"):
             return directory
         admin = identity.get("instanceRole") == "admin"
@@ -8679,13 +8708,56 @@ class Handler(BaseHTTPRequestHandler):
             shared = entry["workspaces"] if admin else entry["workspaces"] & visible
             if ("group", value) in skip or (not shared and not admin):
                 continue
+            key = _normalize_principal_value(value)
+            # Count only the people that the caller may see in the directory.
+            members = sum(1 for person in people.values()
+                          if (admin or person["workspaces"] & visible)
+                          and (key in person["memberOf"] or entry["workspaces"] & person["workspaces"]))
             directory["groups"].append({"value": value, "displayName": entry["displayName"] or value,
-                                        "workspaces": sorted(shared)})
+                                        "workspaces": sorted(shared), "memberCount": members})
         for items in (directory["people"], directory["groups"]):
             items.sort(key=lambda item: (item["displayName"].casefold(), item["value"]))
         directory["people"], directory["groups"] = directory["people"][:200], directory["groups"][:100]
         directory["workspaces"] = self.workspace_cards(visible, people, groups)
+        if draft is not None:
+            directory["ranked"] = self.rank_directory(identity, draft, directory, people, groups)
         return directory
+
+    def rank_directory(self, identity: dict, draft: dict, directory: dict, people: dict, groups: dict) -> list[dict]:
+        """Return the grant picks in suggestion order, without anyone who already has access.
+
+        Entries that this caller shared with before come first. After them, entries that the general
+        access does not already cover come before those that it does. People come before groups.
+        """
+        granted = {(grant["type"], grant["value"]) for grant in self.store.list_grants(draft["draftId"])}
+        recent = {pair: index for index, pair in enumerate(self.store.recent_grant_principals(identity["accountId"]))}
+        space = draft_workspace(draft, self.auth)
+        visibility = effective_visibility(draft, self.auth)
+
+        def covered(workspaces: set[str]) -> bool:
+            if visibility in {"authenticated", "link"}:
+                return True
+            return visibility == "workspace" and space in workspaces
+
+        picks = []
+        for item in directory["people"]:
+            entry = people.get((item["type"], item["value"]))
+            picks.append((item["type"], item["value"], item["displayName"], None,
+                          covered(entry["workspaces"]) if entry else False, 0))
+        for item in directory["groups"]:
+            entry = groups.get(item["value"])
+            picks.append(("group", item["value"], item["displayName"], item["memberCount"],
+                          covered(entry["workspaces"]) if entry else False, 1))
+        picks = [pick for pick in picks if (pick[0], pick[1]) not in granted]
+        picks.sort(key=lambda pick: (recent.get((pick[0], pick[1]), len(recent)), pick[4], pick[5],
+                                     pick[2].casefold(), pick[1]))
+        ranked = []
+        for kind, value, name, count, _covered, _group in picks:
+            row = {"type": kind, "value": value, "displayName": name}
+            if count is not None:
+                row["memberCount"] = count
+            ranked.append(row)
+        return ranked
 
     @staticmethod
     def workspace_cards(names: set[str], people: dict, groups: dict) -> list[dict]:

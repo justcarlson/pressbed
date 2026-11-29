@@ -66,7 +66,7 @@ const BOTTOM_ZERO_RE = pyRegex(
 );
 const SVG_RE = pyRegex(R`<svg\b([^>]*)>(.*?)</svg\s*>`, "gsi");
 const SHAPE_RE = pyRegex(R`<(?:rect|circle|ellipse|path|line|polyline|polygon)\b`, "gi");
-const GENERATED_RE = pyRegex(R`<meta\b[^>]*\bname\s*=\s*["']?tailplan-theme\b`, "i");
+const GENERATED_RE = pyRegex(R`<meta\b[^>]*\bname\s*=\s*["']?(?:pressbed|tailplan)-theme\b`, "i");
 const LINK_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "i");
 const LINK_ALL_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "gi");
 const SYMBOL_RE = pyRegex(R`<(?:symbol|use)\b`, "i");

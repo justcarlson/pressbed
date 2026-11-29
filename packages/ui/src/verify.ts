@@ -40,7 +40,7 @@ class SafetyParser extends Parser {
       this.add(
         "ui-script",
         "The page has a script element.",
-        "Remove it. Tailplan UI needs no JavaScript.",
+        "Remove it. Pressbed UI needs no JavaScript.",
       );
     else if (tag === "form")
       this.add(
@@ -78,7 +78,7 @@ export interface VerifyReport {
 }
 
 const bundlerWarning = (message: string): LintIssue => {
-  if (message.startsWith("Unknown tailplan-ui meta key:")) {
+  if (message.startsWith("Unknown pressbed-ui meta key:")) {
     return { code: "ui-meta-key", message, fix: `Use only these keys: ${META_KEYS.join(", ")}.` };
   }
   if (message.includes("--tp-hue")) {
@@ -110,14 +110,14 @@ export const verifyHtml = (source: string): VerifyReport => {
   if (!features.optedIn) {
     warnings.push({
       code: "ui-not-opted-in",
-      message: "The page has no tailplan-ui meta tag, so it gets no Tailplan UI CSS.",
-      fix: 'Add <meta name="tailplan-ui" content="1"> to the head.',
+      message: "The page has no pressbed-ui meta tag, so it gets no Pressbed UI CSS.",
+      fix: 'Add <meta name="pressbed-ui" content="1"> to the head.',
     });
   }
   if (stamped && !outputs.some(([out]) => out === source)) {
     warnings.push({
       code: "ui-stale-bundle",
-      message: "The Tailplan UI style block is out of date.",
+      message: "The Pressbed UI style block is out of date.",
       fix: `Run ${PROG} bundle FILE --in-place.`,
     });
   }

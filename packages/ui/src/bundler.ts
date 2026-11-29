@@ -342,17 +342,21 @@ const toAttrMap = (attrs: Attrs): ReadonlyMap<string, string> =>
 type Span = { readonly begin: Pos; readonly end: Pos; readonly closed: boolean };
 
 /** Find the spans of a Pigment style block and the meta tags it added. */
+/** The stamp attribute of either brand name. */
+const hasStampAttr = (a: ReadonlyMap<string, string>): boolean =>
+  a.has("data-pressbed-ui") || a.has("data-tailplan-ui");
+
 class StampFinder extends Parser {
   readonly spans: Array<Span> = [];
   private openStyle: Pos | undefined = undefined;
 
   protected override start(tag: string, a: ReadonlyMap<string, string>, closed: boolean): void {
     if (tag === "style") {
-      if (a.get("id") === "tp-ui" && a.has("data-tailplan-ui")) {
+      if ((a.get("id") === "tp-ui" || a.get("id") === "pb-ui") && hasStampAttr(a)) {
         if (closed) this.spans.push({ begin: this.getpos(), end: this.afterTag(), closed: true });
         else this.openStyle = this.getpos();
       }
-    } else if (tag === "meta" && a.has("data-tailplan-ui")) {
+    } else if (tag === "meta" && hasStampAttr(a)) {
       this.spans.push({ begin: this.getpos(), end: this.afterTag(), closed: true });
     }
   }
@@ -617,7 +621,7 @@ export class Composer {
     this.target = target;
     this.warnings = [...f.warnings];
     for (const key of f.meta.keys()) {
-      if (!META_KEYS.includes(key)) this.warnings.push(`Unknown tailplan-ui meta key: ${key}`);
+      if (!META_KEYS.includes(key)) this.warnings.push(`Unknown pressbed-ui meta key: ${key}`);
     }
     const metaAttrs = new Map(
       Array.from(f.meta)

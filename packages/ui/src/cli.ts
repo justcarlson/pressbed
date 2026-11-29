@@ -112,14 +112,14 @@ const bundleCommand = Command.make(
       yield* printJson(Option.isSome(path) ? report : { ...report, html });
     } else if (Option.isSome(path)) {
       yield* line(
-        `Wrote ${path.value}: ${report.outputBytes} bytes, ${meta.uiCssBytes} of them Tailplan UI CSS.`,
+        `Wrote ${path.value}: ${report.outputBytes} bytes, ${meta.uiCssBytes} of them Pressbed UI CSS.`,
       );
     } else {
       yield* out(html);
     }
     for (const message of meta.warnings) yield* warn(`warning: ${message}`);
   }),
-).pipe(Command.withDescription("Stamp the Tailplan UI style block into a page"));
+).pipe(Command.withDescription("Stamp the Pressbed UI style block into a page"));
 
 // check
 
@@ -416,7 +416,7 @@ const tokensCommand = Command.make(
 // Program
 
 export const root = Command.make(PROG).pipe(
-  Command.withDescription("Bundle, check, browse, and solve Tailplan UI pages offline."),
+  Command.withDescription("Bundle, check, browse, and solve Pressbed UI pages offline."),
   Command.withSubcommands([bundleCommand, checkCommand, catalogCommand, tokensCommand]),
 );
 

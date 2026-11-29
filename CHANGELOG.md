@@ -6,6 +6,17 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+- Add a browser proof gate for the iPhone Duo share UI (#72).
+  `tests/test_share_duo_browser.py` runs the share page and the Dashboard share sheet at six sizes, in light and dark mode.
+  It checks overflow, first-paint controls, columns, matched control geometry, 44px touch targets, and scripts-off use.
+  The share page is now in the server page fit checks.
+  The role button, the Share link, and the sheet close button now reach 44px on a touch screen.
+- Add an iPhone Duo layout to the Dashboard share sheet and the share page (#74).
+  The panel has a compact head, one General access menu, role menus, and a two-column landscape layout.
+  Copy link, Share, and Open match in size.
+- Add a ranked sharing directory and a scope-first audience summary (#73).
+  The directory lists people and groups by use, and hides a person or group that already has access.
+  The reader top bar fits a Duo screen.
 - Add a reader top bar to draft pages and share pages.
   An owner, editor, or admin gets links to the drafts list, the details page, and the Quick-Share page.
   A viewer gets a "Copy link" panel. A guest or a signed-out reader gets no bar.

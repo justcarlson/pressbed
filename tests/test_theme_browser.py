@@ -203,6 +203,11 @@ PHONE_CHECK = """() => {
 }"""
 
 
+# A box that clips or scrolls on purpose and never widens the page: the share suggestion chips,
+# and the share person name and address, which end in an ellipsis.
+LOCAL_SCROLLERS = {'DIV.sp-suggest', 'SPAN.sp-name', 'SPAN.sp-sub'}
+
+
 def assert_fits_phone(page, doc, width):
     page.set_viewport_size({'width': width, 'height': 800})
     page.set_content(doc)
@@ -210,8 +215,9 @@ def assert_fits_phone(page, doc, width):
     assert 'width=device-width' in result['viewport']
     assert result['scroll'] == width, result
     assert not result['escaped'], result
-    # Only code blocks and text fields may scroll sideways on a phone. Tables stack; text wraps.
-    assert not result['sideways'], result
+    # Only code blocks, text fields, and the share suggestion strip may scroll sideways on a phone.
+    # The strip scrolls inside its own box. Tables stack; text wraps.
+    assert not set(result['sideways']) - LOCAL_SCROLLERS, result
 
 
 @pytest.mark.parametrize('layout', [item['id'] for item in themes.catalog()['layouts']])
@@ -222,6 +228,35 @@ def test_every_layout_fits_a_phone(page, layout, ident, typography, width):
     source = (PHONE_FIXTURES / f'{layout}.md').read_text()
     doc, _ = themes.render(source, theme=ident, layout=layout, typography=typography)
     assert_fits_phone(page, doc, width)
+
+
+def _share_payload(base):
+    """Return a share payload in the shape of `GET /api/drafts/<id>/sharing`, with long real-world names."""
+    people = [('ann.lindqvist@example.com', 'Ann Lindqvist'), ('bo.okafor@example.com', 'Bo Okafor'),
+              ('cy.nakamura@example.com', 'Cy Nakamura'), ('dee.alvarez@example.com', 'Dee Alvarez')]
+    groups = [('platform-engineering', 'Platform engineering', 12), ('design', 'Design', 5),
+              ('family', 'Family', 4)]
+    ranked = [{'type': 'email', 'value': value, 'displayName': name} for value, name in people]
+    ranked += [{'type': 'group', 'value': value, 'displayName': name, 'memberCount': count}
+               for value, name, count in groups]
+    workspaces = [{'name': name, 'memberCount': count, 'groups': []}
+                  for name, count in (('team', 9), ('ops', 4), ('family', 4), ('zach', 1))]
+    return {
+        'ok': True, 'draftId': 'd1', 'workspace': 'team', 'visibility': 'workspace', 'maxVisibility': 'link',
+        'allowedVisibilities': ['private', 'workspace', 'authenticated', 'link'],
+        'shareUrl': base + '/d/quarterly-plan/share', 'publicUrl': base + '/d/quarterly-plan',
+        'grants': [{'type': 'email', 'value': 'pat.rivera-with-a-long-address@example.com', 'role': 'editor',
+                    'displayName': 'Pat Rivera-Hollingsworth'},
+                   {'type': 'group', 'value': 'leads', 'role': 'viewer', 'displayName': 'Leads', 'memberCount': 6}],
+        'canMoveWorkspace': True, 'movableWorkspaces': workspaces,
+        'directory': {'people': ranked[:4], 'groups': ranked[4:], 'workspaces': workspaces, 'ranked': ranked},
+        'audienceSummary': 'Members of the team workspace can open this; You and Pat Rivera-Hollingsworth can edit',
+        'copyNote': 'members of the team workspace can open it',
+        'seenBy': [{'displayName': 'Bo Okafor', 'viewer': 'bo.okafor@example.com', 'version': 2,
+                    'viewedAt': '2026-11-14T09:00:00Z'},
+                   {'displayName': 'Ann Lindqvist', 'viewer': 'ann.lindqvist@example.com', 'version': 1,
+                    'viewedAt': '2026-11-13T09:00:00Z'}],
+    }
 
 
 def _server_pages():
@@ -257,6 +292,7 @@ def _server_pages():
         '" hidden aria-label="Select', '" aria-label="Select')
     info = {'userCode': 'ABCD-EFGH', 'clientName': 'tailplan-cli on a-host-with-a-long-name.example',
             'expiresAt': '2026-11-14T10:10:00Z'}
+    sharing = _share_payload(base)
     return {
         'home': server.home(base),
         'not-found': server.not_found(),
@@ -273,6 +309,8 @@ def _server_pages():
         'activate': server.render_activate(base, session, 'ABCD-EFGH', info),
         'activate-done': server.render_activate(base, session, 'ABCD-EFGH', info, result='approved'),
         'detail': server.render_detail(base, session, {'draft': draft, 'versions': [version, dict(version, versionNumber=2)]}),
+        'share': server.render_share_page(base, session, dict(draft, title='Q4 launch plan'), sharing,
+                                          return_path='/dashboard'),
         'keys': server.render_keys(base, session, [key]),
         'new-key': server.render_key(base, session, {'apiKey': {'name': 'Laptop'}, 'token': 'tp_' + 'z' * 60}),
     }
@@ -308,7 +346,7 @@ def assert_fits_screen(page, doc, width, measure=None):
     assert 'width=device-width' in result['viewport']
     assert result['scroll'] == width, result
     assert not result['escaped'], result
-    allowed = {'DIV.table-wrap'} if width < 1024 else set()
+    allowed = ({'DIV.table-wrap'} if width < 1024 else set()) | LOCAL_SCROLLERS
     assert not set(result['sideways']) - allowed, result
     text = page.evaluate("""() => [...document.querySelectorAll('main > p, main > ul, main > ol, main > blockquote')]
       .map(e => e.getBoundingClientRect().width)""")

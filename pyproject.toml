@@ -9,7 +9,7 @@ license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 keywords = ["agents", "static-html", "tailscale"]
 classifiers = [
     "Development Status :: 4 - Beta",
-    "Operating System :: POSIX :: Linux",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -20,6 +20,8 @@ classifiers = [
 oidc = ["PyJWT[crypto]>=2.10,<3"]
 
 [project.scripts]
+tailplan = "tailplan_cli:main"
+tailplan-share = "tailplan_cli:main"
 tailplan-server = "tailplan_server:main"
 
 [build-system]
@@ -27,10 +29,15 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["tailplan_server"]
-packages = ["tailplan_themes", "tailplan_web", "tailplan_ui", "tailplan_ui.color"]
+py-modules = ["tailplan_server", "tailplan_cli"]
+packages = ["tailplan_themes", "tailplan_web", "tailplan_ui", "tailplan_ui.color", "tailplan_cli_templates", "tailplan_skill"]
+
+[tool.setuptools.package-dir]
+tailplan_skill = "skills/tailplan"
 
 [tool.setuptools.package-data]
+tailplan_cli_templates = ["compose.yaml", "serve.json"]
+tailplan_skill = ["SKILL.md"]
 tailplan_themes = ["*.json", "*.css", "palettes/*.json", "typography/*.json", "licenses/*.txt"]
 tailplan_web = ["static/*", "static/fonts/*"]
 tailplan_ui = ["css/*.css", "primitives/*.css", "blocks/*.css", "wireframes/*.css", "wireframes/*.json", "palettes/*.json", "licenses/*.txt", "registry.json"]

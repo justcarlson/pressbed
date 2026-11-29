@@ -1,0 +1,28 @@
+{
+  "name": "tailplan",
+  "version": "0.6.0",
+  "description": "Connect to a Tailplan server, publish drafts and scaffold a self-hosted pod",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "tailplan": "./npm/bin/tailplan.mjs",
+    "tailplan-share": "./npm/bin/tailplan.mjs"
+  },
+  "files": [
+    "npm/bin/tailplan.mjs",
+    "tailplan_cli.py",
+    "tailplan_cli_templates/",
+    "tailplan_ui/",
+    "skills/tailplan/SKILL.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/justcarlson/taildoc.git"
+  }
+}

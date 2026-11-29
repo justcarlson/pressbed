@@ -17,7 +17,9 @@ RUN groupadd --gid 10001 tailplan \
     && install -d -o tailplan -g tailplan -m 0700 /var/lib/tailplan
 
 WORKDIR /app
-COPY pyproject.toml README.md LICENSE THIRD_PARTY_NOTICES.md tailplan_server.py ./
+COPY pyproject.toml README.md LICENSE THIRD_PARTY_NOTICES.md tailplan_server.py tailplan_cli.py ./
+COPY tailplan_cli_templates ./tailplan_cli_templates
+COPY skills/tailplan ./skills/tailplan
 COPY tailplan_themes ./tailplan_themes
 COPY tailplan_web ./tailplan_web
 COPY tailplan_ui ./tailplan_ui

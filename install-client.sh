@@ -31,7 +31,8 @@ UI_DIR="$SHARE_DIR/tailplan_ui"
 
 if [[ "$ACTION" == uninstall ]]; then
   rm -f -- "$CLIENT_PATH" "$BIN_DIR/tailplan" "$BIN_DIR/tailplan-publisher" "$SHARE_MARKER" "$SKILL_PATH"
-  rm -rf -- "$UI_DIR" "$UI_DIR.tmp"
+  rm -rf -- "$UI_DIR" "$UI_DIR.tmp" "$SHARE_DIR/tailplan_cli_templates" "$SHARE_DIR/skills"
+  rm -f -- "$SHARE_DIR/tailplan_cli.py"
   rmdir -- "$SKILLS_ROOT/tailplan" 2>/dev/null || true
   rmdir -- "$SHARE_DIR" 2>/dev/null || true
   printf 'Removed Tailplan client: %s\n' "$CLIENT_PATH"
@@ -56,6 +57,9 @@ done
   exit 1
 }
 for source in \
+  tailplan_cli.py \
+  tailplan_cli_templates/compose.yaml \
+  tailplan_cli_templates/serve.json \
   bin/tailplan \
   bin/tailplan-share \
   tailplan_ui/__init__.py \
@@ -71,6 +75,11 @@ install -d "$BIN_DIR" "$SKILLS_ROOT/tailplan" "$SHARE_DIR"
 install -m 755 "$SCRIPT_DIR/bin/tailplan-share-remote" "$CLIENT_PATH"
 install -m 755 "$SCRIPT_DIR/bin/tailplan" "$BIN_DIR/tailplan"
 install -m 755 "$SCRIPT_DIR/bin/tailplan-share" "$BIN_DIR/tailplan-publisher"
+install -m 644 "$SCRIPT_DIR/tailplan_cli.py" "$SHARE_DIR/tailplan_cli.py"
+install -d "$SHARE_DIR/tailplan_cli_templates" "$SHARE_DIR/skills/tailplan"
+install -m 644 "$SCRIPT_DIR/tailplan_cli_templates/compose.yaml" "$SHARE_DIR/tailplan_cli_templates/compose.yaml"
+install -m 644 "$SCRIPT_DIR/tailplan_cli_templates/serve.json" "$SHARE_DIR/tailplan_cli_templates/serve.json"
+install -m 644 "$SCRIPT_DIR/skills/tailplan/SKILL.md" "$SHARE_DIR/skills/tailplan/SKILL.md"
 printf '%s\n' "$SHARE_DIR" > "$SHARE_MARKER"
 chmod 644 "$SHARE_MARKER"
 install -m 644 "$SCRIPT_DIR/skills/tailplan/SKILL.md" "$SKILL_PATH"

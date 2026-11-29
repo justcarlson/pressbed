@@ -217,6 +217,7 @@ def test_installed_client_runs_ui_offline(no_ssh, tmp_path):
     shutil.copytree(ROOT / "tailplan_ui", share / "tailplan_ui", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy(ROOT / "bin" / "tailplan-share-remote", bin_dir / "tailplan-share")
     shutil.copy(ROOT / "bin" / "tailplan-share", bin_dir / "tailplan-publisher")
+    shutil.copy(ROOT / "tailplan_cli.py", share / "tailplan_cli.py")
     shutil.copy(ROOT / "bin" / "tailplan", bin_dir / "tailplan")
     (bin_dir / ".tailplan-share-dir").write_text(f"{share}\n", encoding="utf-8")
     env = {k: v for k, v in env.items() if k != "PYTHONPATH"}
@@ -337,6 +338,7 @@ def test_server_install_layout_runs_ui_without_pythonpath(no_ssh, tmp_path, layo
     bin_dir.mkdir()
     home.mkdir()
     shutil.copy(ROOT / "bin" / "tailplan-share", bin_dir / "tailplan-share")
+    shutil.copy(ROOT / "tailplan_cli.py", bin_dir / "tailplan_cli.py")
     env = {k: v for k, v in env.items() if k not in ("PYTHONPATH", "TAILPLAN_SHARE_DIR", "TAILPLAN_APP_DIR")}
     env["HOME"] = str(home)
     # -I -S: no site-packages, no script directory, no PYTHONPATH. Only the share lookup can find tailplan_ui.

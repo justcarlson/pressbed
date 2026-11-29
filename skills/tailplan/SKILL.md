@@ -13,6 +13,29 @@ metadata:
 Tailplan is a private, tailnet-only draft publisher.
 The name Tailplan does not mean a checklist or an agent plan mode.
 
+## Connect to a Tailplan server
+
+Use the direct HTTPS client. It needs Python 3.9+ or `uv`, and a device on the tailnet.
+Run one command to sign in, save a key, and install this skill:
+
+```sh
+npx -y github:justcarlson/taildoc connect https://plans.example.ts.net
+uvx --from git+https://github.com/justcarlson/taildoc tailplan connect https://plans.example.ts.net
+```
+
+The command opens a browser approval. Give `--code CODE` to use a one-time code instead.
+The saved key never appears in command output.
+It lives in `~/.tailplan/credentials.json` with mode 0600, one entry for each server.
+`TAILPLAN_API_KEY` overrides the saved key.
+Add `--no-skill` to skip skill installation.
+An existing SSH-based skill stays in place. Add `--replace-ssh` to replace it.
+Run `tailplan skill install` to refresh the skill later.
+
+If the server is unreachable, accept the Tailscale share invite first.
+Then run the command on a device that is connected to Tailscale.
+
+To host a server, run `tailplan init` to scaffold a hardened Docker Compose folder.
+
 ## Publish a draft
 
 1. Read the complete source material.
@@ -28,7 +51,7 @@ The name Tailplan does not mean a checklist or an agent plan mode.
 7. Publish a new draft, or update an existing draft in place with `--draft <draft-id>`:
 
    ```sh
-   tailplan-share /path/to/artifact.html --new --tag <stream>
+   tailplan upload /path/to/artifact.html --new --tag <stream>
    ```
 
    Replace `<stream>` with the project or topic name. See "Tag drafts for the dashboard" below.
@@ -42,14 +65,17 @@ The name Tailplan does not mean a checklist or an agent plan mode.
 11. Return the URL and one short description.
 12. If step 5 created a durable repository document, report its repository path.
 
-The remote client transfers the source file and repository metadata through OpenSSH.
+The direct client sends the file over HTTPS with your saved key.
+The older SSH client transfers the source file through OpenSSH.
 The upload token remains on the Tailplan server.
-The local publisher uploads directly.
 
 Always produce a Tailplan URL when the user asks for a Tailplan.
 Do not return only the path to a Markdown source file as a fallback.
-If `tailplan-share` is unavailable, run `./install-client.sh` from the repository.
+If `tailplan` is unavailable, run the connect command above.
 Start a new agent session after skill installation.
+
+`tailplan-share` is the same program under its old name.
+Its commands and options work with `tailplan`.
 
 ## Tag drafts for the dashboard
 
@@ -104,7 +130,7 @@ List installed themes before choosing a non-default palette:
 ```sh
 tailplan themes --json
 tailplan upload /path/to/plan.md --new --theme warm-editorial
-tailplan-share /path/to/notes.md --new --theme flexoki-light
+tailplan upload /path/to/notes.md --new --theme flexoki-light
 tailplan upload /path/to/report.md --new --theme auto --document-type technical
 ```
 
@@ -126,8 +152,8 @@ Use system font stacks without external fonts or images.
 
 ```sh
 tailplan typography --json
-tailplan-share plan.md --new --typography serif-sans
-tailplan-share notes.md --new --theme flexoki-light --typography all-sans
+tailplan upload plan.md --new --typography serif-sans
+tailplan upload notes.md --new --theme flexoki-light --typography all-sans
 ```
 
 Direct, local, and SSH publication support `--typography ID`.
@@ -242,7 +268,7 @@ Read `docs/briefs.md` in the repository for the full format.
 6. Publish and return the URL:
 
    ```sh
-   tailplan-share brief.md --new --layout brief
+   tailplan upload brief.md --new --layout brief
    ```
 
 7. Open the URL at 390px wide in light and dark palettes. Check that nothing scrolls sideways.
@@ -256,7 +282,7 @@ Do not invent times, quotes, or verdicts. Use `Unverified` when a check is not c
 Update a draft only when the user requests a revision:
 
 ```sh
-tailplan-share /path/to/artifact.md --draft <draft-id>
+tailplan upload /path/to/artifact.md --draft <draft-id>
 ```
 
 Use `--new` for all other requests.

@@ -106,6 +106,14 @@ const FLAGS: ReadonlyArray<FlagSpec> = [
   ].map((name) => ({ name, boolean: true })),
 ];
 
+/** The flag names, for the `--help` text. Each takes a value unless it is in `BOOLEAN_FLAG_NAMES`. */
+export const VALUE_FLAG_NAMES: ReadonlyArray<string> = FLAGS.filter((flag) => !flag.boolean).map(
+  (flag) => flag.name,
+);
+export const BOOLEAN_FLAG_NAMES: ReadonlyArray<string> = FLAGS.filter((flag) => flag.boolean).map(
+  (flag) => flag.name,
+);
+
 /** Split argv into raw flag values. Accepts `--flag value` and `--flag=value`. */
 export const splitFlags = (
   argv: ReadonlyArray<string>,

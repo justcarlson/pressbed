@@ -5,9 +5,9 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { dashboardBundle } from "./bundle.ts";
+import { buildDashboardBundle } from "./bundle.ts";
 
-const bytes = dashboardBundle();
+const bytes = buildDashboardBundle();
 const dist = join(import.meta.dirname, "..", "..", "dist");
 mkdirSync(dist, { recursive: true });
 writeFileSync(join(dist, "dashboard.js"), bytes);

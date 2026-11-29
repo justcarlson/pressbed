@@ -21,6 +21,7 @@ ENTRY_TESTS = {
     'interop': ['test_oidc_interop'],
     'system_installer': ['test_install', 'test_ssh_publisher'],
     'distributions': ['check_distribution'],
+    'node': ['test_effect_parity_oracle', 'test_postplan_006'],
 }
 
 
@@ -112,7 +113,27 @@ def merge_commit(tmp_path):
 def test_script_reads_the_pull_request_diff_from_the_merge_commit(merge_commit):
     out = run_script(merge_commit('docs/guide.md'), 'pull_request')
     assert out == {'browser': 'false', 'interop': 'false', 'system_installer': 'false',
-                   'distributions': 'false', 'container': 'false', 'python_versions': '["3.11","3.13"]'}
+                   'distributions': 'false', 'container': 'false', 'node': 'false',
+                   'python_versions': '["3.11","3.13"]'}
+
+
+@pytest.mark.parametrize('path,lanes', [
+    ('packages/server/src/main.ts', {'node', 'container'}),
+    ('pnpm-lock.yaml', {'node', 'container'}),
+    ('docker-entrypoint.sh', {'container'}),
+    ('package.json', {'node', 'container', 'distributions'}),
+])
+def test_script_scopes_the_node_workspace_and_the_image(merge_commit, tmp_path, path, lanes):
+    out = run_script(merge_commit(path), 'pull_request')
+    assert {lane for lane in scope.LANES if out[lane] == 'true'} == lanes
+
+
+def test_the_node_lane_keeps_the_python_parity_inputs_on():
+    for path in ('tests/test_effect_parity_oracle.py', 'tests/fixtures/effect_parity/html_validator.json',
+                 'tests/fake_idp.py', 'tailplan_server.py', 'tailplan_ui/css/base.css', 'pressbed_brand.py'):
+        assert scope.lane_needed('node', [path]), path
+    for path in ('docs/themes.md', 'Dockerfile', 'docker-entrypoint.sh', 'tests/test_install.py'):
+        assert not scope.lane_needed('node', [path]), path
 
 
 def test_script_runs_the_browser_lane_for_a_style_change(merge_commit):

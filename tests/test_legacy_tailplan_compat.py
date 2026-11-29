@@ -25,6 +25,7 @@ import pytest
 
 import pressbed_brand
 import tailplan_server as server
+from entrypoint_harness import run_entrypoint
 
 ROOT = Path(__file__).resolve().parents[1]
 GUARD = ROOT / "bin" / "tailplan-publish-guard"
@@ -378,6 +379,27 @@ def test_docker_entrypoint_env_fallback_and_conflict() -> None:
             "DATA_DIR",
             {"PRESSBED_DATA_DIR": "/tmp/new-ep", "TAILPLAN_DATA_DIR": "/tmp/old-ep"},
         )
+
+
+def test_shell_entrypoint_env_fallback_and_conflict(tmp_path: Path) -> None:
+    """The POSIX entrypoint reads the legacy name like the Python one, and refuses a clash."""
+    token = tmp_path / "token"
+    token.write_text(TOKEN + "\n")
+    command = ("pressbed-server",)
+    legacy = run_entrypoint(tmp_path, {"TAILPLAN_TOKEN_FILE": str(token), "TAILPLAN_DATA_DIR": "/tmp/legacy-ep"}, *command)
+    assert legacy.returncode == 0, legacy.stderr
+    assert legacy.environment["PRESSBED_DATA_DIR"] == "/tmp/legacy-ep"
+    assert "TAILPLAN_DATA_DIR" not in legacy.environment
+    assert "TAILPLAN_DATA_DIR is deprecated; use PRESSBED_DATA_DIR instead" in legacy.stderr
+    clash_dir = tmp_path / "clash"
+    clash_dir.mkdir()
+    clash = run_entrypoint(clash_dir, {
+        "PRESSBED_TOKEN_FILE": str(token),
+        "PRESSBED_DATA_DIR": "/tmp/new-ep", "TAILPLAN_DATA_DIR": "/tmp/old-ep",
+    }, *command)
+    assert clash.returncode != 0
+    assert "PRESSBED_DATA_DIR" in clash.stderr and "TAILPLAN_DATA_DIR" in clash.stderr
+    assert not clash.called
 
 
 def test_server_starts_when_home_is_unreadable_in_container(tmp_path: Path) -> None:

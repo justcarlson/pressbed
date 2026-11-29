@@ -3,13 +3,13 @@
  * closes. `main.ts` runs it. The `healthcheck` subcommand is a probe for a container HEALTHCHECK.
  */
 import { NodeServices } from "@effect/platform-node";
-import { Audit, Oidc } from "@pressbed/core";
+import { Audit, Brand, Oidc } from "@pressbed/core";
 import { AuditSink } from "@pressbed/core/audit";
 import { Effect, Layer } from "effect";
 import { request } from "node:http";
 import { MissLimiter, RateLimiter } from "./store/limiters.ts";
 import { Store } from "./store/store.ts";
-import { ConfigError, loadConfig } from "./http/config.ts";
+import { BOOLEAN_FLAG_NAMES, ConfigError, VALUE_FLAG_NAMES, loadConfig } from "./http/config.ts";
 import type { ServerConfig } from "./http/config.ts";
 import { ListenerError, serve } from "./http/server.ts";
 
@@ -19,20 +19,15 @@ export const RELEASE = "0.6.0";
 const DEFAULT_PORT = "9127";
 const HEALTHCHECK_TIMEOUT_MS = 3000;
 
-/** `GET http://127.0.0.1:<port>/readyz`: exit 0 on a 200 reply, else 1. */
-export const healthcheck = (environ: NodeJS.ProcessEnv = process.env): Effect.Effect<number> =>
+const writeError = (message: string): Effect.Effect<void> =>
+  Effect.sync(() => {
+    process.stderr.write(`${message}\n`);
+  });
+
+/** One `GET /readyz` on loopback: 0 on a 200 reply, else 1. A timeout or a refusal is 1. */
+const probeReadyz = (port: number): Effect.Effect<number> =>
   Effect.callback<number>((resume) => {
-    // An empty variable counts as unset, like `resolveEnv` in the server.
-    const raw =
-      [environ["PRESSBED_PORT"], environ["TAILPLAN_PORT"]].find(
-        (value) => value !== undefined && value !== "",
-      ) ?? DEFAULT_PORT;
-    const port = Number.parseInt(raw, 10);
     const done = (code: number) => resume(Effect.succeed(code));
-    if (!Number.isInteger(port) || port < 1 || port > 65_535) {
-      done(1);
-      return;
-    }
     const probe = request(
       { host: "127.0.0.1", port, path: "/readyz", method: "GET", timeout: HEALTHCHECK_TIMEOUT_MS },
       (response) => {
@@ -51,10 +46,44 @@ export const healthcheck = (environ: NodeJS.ProcessEnv = process.env): Effect.Ef
     });
   });
 
-const writeError = (message: string): Effect.Effect<void> =>
-  Effect.sync(() => {
-    process.stderr.write(`${message}\n`);
-  });
+/**
+ * `GET http://127.0.0.1:<port>/readyz`: exit 0 on a 200 reply, else 1. The port comes from
+ * `PRESSBED_PORT` or `TAILPLAN_PORT` like the server reads it. An empty variable counts as unset.
+ * Both names set to different values is a conflict: print it and exit 1. No deprecation warning,
+ * because a container probe would repeat it every interval.
+ */
+export const healthcheck = (environ: NodeJS.ProcessEnv = process.env): Effect.Effect<number> =>
+  Brand.resolveEnv("PORT", {
+    environ,
+    default: DEFAULT_PORT,
+    warn: () => Effect.void,
+  }).pipe(
+    Effect.flatMap((raw) => {
+      const port = /^\d+$/.test(raw.trim()) ? Number.parseInt(raw, 10) : Number.NaN;
+      return Number.isInteger(port) && port >= 1 && port <= 65_535
+        ? probeReadyz(port)
+        : Effect.succeed(1);
+    }),
+    Effect.catchTag("EnvConflictError", (error) => Effect.as(writeError(error.message), 1)),
+  );
+
+/** The `--help` text. Every flag also reads `PRESSBED_<NAME>`, or the legacy `TAILPLAN_<NAME>`. */
+const helpText = (): string =>
+  [
+    "usage: pressbed-server [-h] [healthcheck] [flags]",
+    "",
+    "Run the Pressbed server. Each flag also reads PRESSBED_<NAME> from the environment,",
+    "and the legacy TAILPLAN_<NAME>, with dashes as underscores.",
+    "",
+    "  healthcheck   GET http://127.0.0.1:<port>/readyz and exit 0 on a 200 reply",
+    "",
+    "flags with a value:",
+    ...VALUE_FLAG_NAMES.map((name) => `  --${name} VALUE`),
+    "",
+    "flags with no value:",
+    ...BOOLEAN_FLAG_NAMES.map((name) => `  --${name}`),
+    "",
+  ].join("\n");
 
 /** Everything the server needs, built from the config. */
 const servicesFor = (config: ServerConfig) => {
@@ -93,10 +122,17 @@ export const run = (
 export const main = (argv: ReadonlyArray<string>): Effect.Effect<number> =>
   argv[0] === "healthcheck"
     ? healthcheck()
-    : run(argv).pipe(
-        Effect.map(() => 0),
-        Effect.catchTags({
-          ConfigError: (error) => Effect.as(writeError(error.message), error.exitCode),
-          ListenerError: (error) => Effect.as(writeError(error.message), 1),
-        }),
-      );
+    : argv.includes("--help") || argv.includes("-h")
+      ? Effect.as(
+          Effect.sync(() => {
+            process.stdout.write(helpText());
+          }),
+          0,
+        )
+      : run(argv).pipe(
+          Effect.map(() => 0),
+          Effect.catchTags({
+            ConfigError: (error) => Effect.as(writeError(error.message), error.exitCode),
+            ListenerError: (error) => Effect.as(writeError(error.message), 1),
+          }),
+        );

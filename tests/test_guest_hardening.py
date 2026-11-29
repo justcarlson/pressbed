@@ -370,8 +370,68 @@ class ContainerTests(unittest.TestCase):
         # No brand env in the image: a default under one name would clash with the operator's other name.
         self.assertNotIn("TAILPLAN_PORT=", text)
         self.assertNotIn("PRESSBED_PORT=", text)
-        self.assertIn("os.environ.get('PRESSBED_PORT') or os.environ.get('TAILPLAN_PORT') or '9127'", text)
         self.assertNotIn("PROXY_HOST=", text)  # Single-listener by default.
+        # `pressbed-server healthcheck` reads PRESSBED_PORT, then TAILPLAN_PORT, then 9127.
+        self.assertIn('--start-period=5s --retries=3 \\\n    CMD ["pressbed-server", "healthcheck"]', text)
+        self.assertIn("HEALTHCHECK --interval=30s --timeout=5s", text)
+        self.assertNotIn("urllib", text)
+
+    def test_dockerfile_builds_the_node_server_without_python(self) -> None:
+        text = (ROOT / "Dockerfile").read_text()
+        self.assertEqual(["FROM node:26-slim AS source", "FROM source AS dashboard",
+                          "FROM source AS production", "FROM node:26-slim AS runtime"],
+                         [line for line in text.splitlines() if line.startswith("FROM ")])
+        for banned in ("python", "pip install", "pyproject", "docker-entrypoint.py"):
+            self.assertNotIn(banned, text.lower())
+        # pnpm comes from the same version that package.json pins, through npm: Node 25+ has no corepack.
+        manager = json.loads((ROOT / "package.json").read_text())["packageManager"]
+        self.assertEqual("pnpm@12.23.0", manager)
+        self.assertIn(f"RUN npm install --global {manager}\n", text)
+        self.assertEqual(2, text.count("pnpm install --frozen-lockfile"))
+        self.assertIn("pnpm --filter @pressbed/server run build:dashboard", text)
+        self.assertIn("pnpm install --frozen-lockfile --prod --ignore-scripts", text)
+        # The server reads these data folders from the repository root.
+        for folder in ("tailplan_ui", "tailplan_themes", "tailplan_web"):
+            self.assertIn(f"COPY {folder} ./{folder}", text)
+
+    def test_dockerfile_runs_as_the_runtime_user_through_the_shell_entrypoint(self) -> None:
+        text = (ROOT / "Dockerfile").read_text()
+        self.assertIn("groupadd --gid 10001 tailplan", text)
+        self.assertIn("useradd --uid 10001 --gid tailplan --no-create-home --home-dir /var/lib/tailplan", text)
+        self.assertIn("install -d -o tailplan -g tailplan -m 0700 /var/lib/tailplan", text)
+        self.assertNotRegex(text, r"(?m)^USER ")  # The entrypoint starts as root and drops with setpriv.
+        self.assertIn("COPY --chmod=0755 docker-entrypoint.sh /usr/local/bin/tailplan-container-entrypoint", text)
+        self.assertIn('exec node /app/packages/server/src/main.ts "$@"', text)
+        self.assertIn("ln -s pressbed-server /usr/local/bin/tailplan-server", text)
+        self.assertIn("PRESSBED_DASHBOARD_BUNDLE", text)
+        self.assertIn("EXPOSE 9127", text)
+        self.assertIn('VOLUME ["/var/lib/tailplan"]', text)
+        self.assertTrue(text.rstrip().endswith('ENTRYPOINT ["tailplan-container-entrypoint"]\nCMD ["pressbed-server"]'))
+        for label in ('org.opencontainers.image.title="Pressbed"',
+                      'org.opencontainers.image.source="https://github.com/justcarlson/pressbed"',
+                      'org.opencontainers.image.licenses="MIT"'):
+            self.assertIn(label, text)
+
+    def test_dockerignore_sends_only_what_the_image_reads(self) -> None:
+        lines = [line.strip() for line in (ROOT / ".dockerignore").read_text().splitlines()]
+        rules = [line for line in lines if line and not line.startswith("#")]
+        self.assertEqual("*", rules[0])
+        for needed in ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json", "packages/",
+                       "tailplan_ui/", "tailplan_themes/", "tailplan_web/", "docker-entrypoint.sh", "README.md",
+                       "LICENSE", "THIRD_PARTY_NOTICES.md"):
+            self.assertIn("!" + needed, rules)
+        for excluded in (".venv", ".git", "**/node_modules", ".proof", "tests", "**/*.py"):
+            self.assertIn(excluded, rules)
+        self.assertNotIn("!tests/", rules)
+
+    def test_compose_hardening_matches_what_the_entrypoint_needs(self) -> None:
+        service = yaml.safe_load((ROOT / "compose.yaml").read_text())["services"]["tailplan"]
+        self.assertIs(True, service["read_only"])
+        self.assertEqual(["ALL"], service["cap_drop"])
+        self.assertEqual(["CHOWN", "DAC_READ_SEARCH", "FOWNER", "SETGID", "SETUID"], service["cap_add"])
+        self.assertTrue(any(entry.startswith("/run/tailplan:") for entry in service["tmpfs"]))
+        self.assertTrue(any(entry.startswith("/tmp:") for entry in service["tmpfs"]))
+        self.assertIn("no-new-privileges:true", service["security_opt"])
 
     def test_compose_keeps_the_single_container_default_and_passes_options(self) -> None:
         compose = yaml.safe_load((ROOT / "compose.yaml").read_text())

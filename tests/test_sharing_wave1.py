@@ -310,7 +310,7 @@ class ScopedDirectoryTests(Wave1Case):
                           "workspaces": ["collab"]}, person)
         group = body["directory"]["groups"][0]
         self.assertEqual({"value": "collabteam", "displayName": "Collab team", "workspaces": ["collab"],
-                          "memberCount": 3}, group)
+                          "memberCount": 0}, group)
 
     def test_family_member_sees_only_the_family_workspace(self) -> None:
         mom_key = self.create_key(self.mom)
@@ -543,11 +543,37 @@ class RankedDirectoryTests(Wave1Case):
         ranked = self.ranked(self.zach_key)
         self.assertEqual([("email", "collab@example.test"), ("group", "collabteam")],
                          [(item["type"], item["value"]) for item in ranked])
-        self.assertEqual(3, ranked[1]["memberCount"])
+        self.assertEqual(0, ranked[1]["memberCount"])
         self.assertNotIn("memberCount", ranked[0])
         dump = json.dumps(ranked)
         for secret in ("mom@family.test", "family", "boss@example.test"):
             self.assertNotIn(secret, dump)
+
+    def test_group_member_count_counts_only_actual_visible_members(self) -> None:
+        self.oidc_login(sub="member1", email="member1@example.test", name="Member One", groups=["collabteam"])
+        status, body = self.sharing(self.zach_key)
+        self.assertEqual(200, status, body)
+        group = next(item for item in body["directory"]["groups"] if item["value"] == "collabteam")
+        self.assertEqual(1, group["memberCount"])
+
+    def test_hidden_workspace_membership_never_leaks_via_member_count_or_rank(self) -> None:
+        # Bob shares only a hidden workspace with family; Alice cannot see family at all.
+        bob_hidden = self.oidc_login(sub="hidden-fam", email="hidden@example.test", name="Hidden Member",
+                                     groups=["family"])
+        status, body = self.sharing(self.zach_key)
+        self.assertEqual(200, status, body)
+        self.assertFalse(any(item["value"] == "family" for item in body["directory"]["groups"]))
+        self.assertNotIn("hidden@example.test", json.dumps(body["directory"]))
+        # Grant mom editor access on a collab workspace draft; ranking uses only mom's visible workspaces.
+        self.sharing(self.boss_key, "POST", {"visibility": "workspace"})
+        self.sharing(self.boss_key, "POST", {"type": "email", "value": "mom@family.test", "role": "editor"},
+                     "/grants")
+        mom_key = self.create_key(self.mom)
+        status, mom_body = self.sharing(mom_key)
+        self.assertEqual(200, status, mom_body)
+        ranked_people = [item["value"] for item in mom_body["directory"]["ranked"] if item["type"] != "group"]
+        self.assertEqual(sorted(ranked_people), ranked_people)
+        del bob_hidden
 
     def test_recent_grants_by_this_caller_come_first(self) -> None:
         other = self.upload("<title>Other</title>", token=self.zach_key, workspace="collab", visibility="private")

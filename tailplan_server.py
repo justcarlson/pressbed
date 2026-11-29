@@ -6441,16 +6441,17 @@ CHROME_BAR_CSS = (
     "white-space:nowrap;font-size:14px;line-height:20px;margin:0;appearance:none;-webkit-appearance:none}"
     ".btn:hover{background:var(--hover)}"
     # A touch screen gets a 44px tap area. The pseudo element grows the hit area, not the 32px look.
-    # It is the only absolute box here, and it is not the host. The test bans the host form, so the
-    # value has a space.
+    # A bordered button has a 30px padding box, so it expands by 7px vertically and 1px horizontally.
     "@media (hover:none),(pointer:coarse){.btn,.brand{position:relative}"
-    '.btn::after,.brand::after{content:"";position: absolute;inset:-6px 0}}'
+    '.brand::after{content:"";position:absolute;inset:-6px 0}'
+    '.btn::after{content:"";position:absolute;inset:-7px -1px}}'
     ".primary{background:var(--btn);border-color:var(--btn);color:var(--btn-fg)}"
     ".primary:hover{background:var(--btn-hover);border-color:var(--btn-hover)}"
     "[popover]{position:fixed;inset:auto;top:calc(52px + env(safe-area-inset-top,0px));right:12px;left:auto;"
     "margin:0;width:min(420px,calc(100vw - 24px));padding:12px;border:1px solid var(--rule);border-radius:8px;"
     "background:var(--bg);color:var(--fg);font-weight:400;font-size:13px;line-height:18px;"
-    "box-shadow:0 8px 30px rgba(0,0,0,.12);max-height:calc(100dvh - 64px);overflow-y:auto}"
+    "box-shadow:0 8px 30px rgba(0,0,0,.12);"
+    "max-height:calc(100dvh - 64px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto}"
     "[popover] p{margin:0 0 8px;color:var(--muted)}"
     ".url{display:block;padding:8px;border:1px solid var(--rule);border-radius:6px;overflow-wrap:anywhere;"
     "user-select:all;-webkit-user-select:all;font:400 13px/18px ui-monospace,SFMono-Regular,Menlo,monospace}"
@@ -8628,14 +8629,12 @@ class Handler(BaseHTTPRequestHandler):
         for rule in policy.rules:
             # A compound rule needs all its predicates. It gives no workspace to a lone predicate.
             spaces = set(rule["workspaces"]) if self.single_predicate(rule) else set()
-            # A compound rule with a group and a person makes that person a member of the group.
-            member_of = {_normalize_principal_value(rule["group"])} if rule["group"] else set()
             if rule["group"]:
                 add(groups, rule["group"], rule["displayName"], spaces)
             if rule["email"]:
-                add(people, ("email", rule["email"]), rule["displayName"], spaces, member_of)
+                add(people, ("email", rule["email"]), rule["displayName"], spaces)
             if rule["tailscaleLogin"]:
-                add(people, ("tailscale_login", rule["tailscaleLogin"]), rule["displayName"], spaces, member_of)
+                add(people, ("tailscale_login", rule["tailscaleLogin"]), rule["displayName"], spaces)
         for principal in self.store.list_principals():
             email = principal["email"].strip().lower() if isinstance(principal["email"], str) else None
             if email is not None and (not principal["emailVerified"] or EMAIL_RE.fullmatch(email) is None):
@@ -8709,27 +8708,26 @@ class Handler(BaseHTTPRequestHandler):
             if ("group", value) in skip or (not shared and not admin):
                 continue
             key = _normalize_principal_value(value)
-            # Count only the people that the caller may see in the directory.
+            # Count only actual group members that the caller may see in the directory.
             members = sum(1 for person in people.values()
-                          if (admin or person["workspaces"] & visible)
-                          and (key in person["memberOf"] or entry["workspaces"] & person["workspaces"]))
+                          if (admin or person["workspaces"] & visible) and key in person["memberOf"])
             directory["groups"].append({"value": value, "displayName": entry["displayName"] or value,
                                         "workspaces": sorted(shared), "memberCount": members})
         for items in (directory["people"], directory["groups"]):
             items.sort(key=lambda item: (item["displayName"].casefold(), item["value"]))
+        if draft is not None:
+            directory["ranked"] = self.rank_directory(identity, draft, directory["people"], directory["groups"])
         directory["people"], directory["groups"] = directory["people"][:200], directory["groups"][:100]
         directory["workspaces"] = self.workspace_cards(visible, people, groups)
-        if draft is not None:
-            directory["ranked"] = self.rank_directory(identity, draft, directory, people, groups)
         return directory
 
-    def rank_directory(self, identity: dict, draft: dict, directory: dict, people: dict, groups: dict) -> list[dict]:
-        """Return the grant picks in suggestion order, without anyone who already has access.
+    def rank_directory(self, identity: dict, draft: dict, people_items: list[dict],
+                       groups_items: list[dict]) -> list[dict]:
+        """Return the grant picks in suggestion order, using only caller-visible workspaces.
 
         Entries that this caller shared with before come first. After them, entries that the general
         access does not already cover come before those that it does. People come before groups.
         """
-        granted = {(grant["type"], grant["value"]) for grant in self.store.list_grants(draft["draftId"])}
         recent = {pair: index for index, pair in enumerate(self.store.recent_grant_principals(identity["accountId"]))}
         space = draft_workspace(draft, self.auth)
         visibility = effective_visibility(draft, self.auth)
@@ -8740,19 +8738,16 @@ class Handler(BaseHTTPRequestHandler):
             return visibility == "workspace" and space in workspaces
 
         picks = []
-        for item in directory["people"]:
-            entry = people.get((item["type"], item["value"]))
+        for item in people_items:
             picks.append((item["type"], item["value"], item["displayName"], None,
-                          covered(entry["workspaces"]) if entry else False, 0))
-        for item in directory["groups"]:
-            entry = groups.get(item["value"])
+                          covered(set(item["workspaces"])), 0))
+        for item in groups_items:
             picks.append(("group", item["value"], item["displayName"], item["memberCount"],
-                          covered(entry["workspaces"]) if entry else False, 1))
-        picks = [pick for pick in picks if (pick[0], pick[1]) not in granted]
+                          covered(set(item["workspaces"])), 1))
         picks.sort(key=lambda pick: (recent.get((pick[0], pick[1]), len(recent)), pick[4], pick[5],
                                      pick[2].casefold(), pick[1]))
         ranked = []
-        for kind, value, name, count, _covered, _group in picks:
+        for kind, value, name, count, _covered, _group in picks[:300]:
             row = {"type": kind, "value": value, "displayName": name}
             if count is not None:
                 row["memberCount"] = count

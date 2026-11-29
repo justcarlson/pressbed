@@ -354,15 +354,17 @@ def test_touch_targets_are_44px_tall_but_look_32px(browser, bar):
     for size in ((382, 580), (594, 368)):
         context, page = touch_page(browser, bar, "plain", size, cookie=bar.zach)
         try:
-            for label in ("Share", "Details", "Drafts"):
-                node = page.locator("tailplan-bar").get_by_text(label, exact=True)
-                box = node.bounding_box()
-                if label == "Drafts":
-                    box = page.locator("tailplan-bar").locator("css=.brand").bounding_box()
-                assert 31.5 <= box["height"] <= 32.5, (size, label, box)
+            for sel in (".btn.primary", ".btn:not(.primary)", ".brand"):
+                box = page.locator("tailplan-bar").locator(f"css={sel}").bounding_box()
+                assert 31.5 <= box["height"] <= 32.5, (size, sel, box)
+                after_h = page.evaluate("""(sel) => {
+                    const el = document.querySelector('tailplan-bar').shadowRoot.querySelector(sel);
+                    return parseFloat(getComputedStyle(el, '::after').height);
+                }""", sel)
+                assert 43.5 <= after_h <= 44.5, (size, sel, after_h)
                 x = box["x"] + box["width"] / 2
-                for y in (1, 42):  # The 44px bar ends in a 1px rule, and the tap area spans -0.5 to 43.5.
-                    assert deep_hit(page, x, y) in {"btn primary", "btn", "brand"}, (size, label, y)
+                for y in (0, 43):
+                    assert deep_hit(page, x, y) in {"btn primary", "btn", "brand"}, (size, sel, y)
             assert overflow(page) <= 0
         finally:
             context.close()
@@ -406,3 +408,25 @@ def test_popover_fits_a_short_landscape_viewport(browser, bar):
                 page.screenshot(path=str(folder / f"bar-popover-{size[0]}x{size[1]}.png"))
         finally:
             context.close()
+    # Also force actual clamping in a very short viewport so max-height and scroll are proven.
+    context, page = touch_page(browser, bar, "plain", (382, 130), cookie=bar.viewer)
+    try:
+        click_bar(page, "Copy link")
+        page.wait_for_timeout(200)
+        pop = page.evaluate("""() => {
+            const el = document.querySelector('tailplan-bar').shadowRoot.getElementById('tp-bar-link');
+            const rect = el.getBoundingClientRect();
+            return {
+                height: rect.height,
+                bottom: rect.bottom,
+                scrollHeight: el.scrollHeight,
+                clientHeight: el.clientHeight,
+                overflowY: getComputedStyle(el).overflowY,
+            };
+        }""")
+        assert pop["scrollHeight"] > pop["clientHeight"], pop
+        assert pop["height"] <= 130 - 64 + 0.5, pop
+        assert pop["bottom"] <= 130 + 0.5, pop
+        assert pop["overflowY"] == "auto", pop
+    finally:
+        context.close()

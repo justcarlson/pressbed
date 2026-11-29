@@ -132,7 +132,10 @@ const readOnce = (doc: string, scriptingEnabled: boolean, issues: IssueList): vo
     if (isElement(node)) {
       inspectElement(node, issues);
     }
-    stack.push(...childrenOf(node));
+    // A loop, not a spread: a flat page with ~130k children would overflow the call stack.
+    for (const child of childrenOf(node)) {
+      stack.push(child);
+    }
   }
 };
 

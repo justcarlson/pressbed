@@ -182,3 +182,17 @@ describe("parse5 pass", () => {
     assert.include(codes, "unsafe-url");
   });
 });
+
+describe("wide pages", () => {
+  it("reads 130000 sibling elements without overflowing the stack", () => {
+    const page = `<!doctype html><html><body>${"<br>".repeat(130_000)}</body></html>`;
+    assert.deepStrictEqual(parse5Reading(page), []);
+    const [ok] = validateHtml(page, true);
+    assert.isTrue(ok);
+  });
+
+  it("collects many script sources without overflowing the stack", () => {
+    const page = `<!doctype html><html><body>${'<script src="https://x.test/a.js"></script>'.repeat(20_000)}</body></html>`;
+    assert.doesNotThrow(() => validateHtmlDetailed(page, { maxBytes: 4_000_000, parse5: true }));
+  });
+});

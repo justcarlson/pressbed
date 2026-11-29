@@ -1007,7 +1007,9 @@ export const validateHtmlDetailed = (
     }
     tooDeep = tooDeep || extra.tooDeep;
     hasScripts = hasScripts || extra.hasInlineScript;
-    scriptSources.push(...extra.scriptSources);
+    for (const source of extra.scriptSources) {
+      scriptSources.push(source);
+    }
     for (const host of extra.externalImageHosts) {
       externalHosts.add(host);
     }

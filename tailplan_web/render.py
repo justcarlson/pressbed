@@ -6,7 +6,9 @@ loads ``dashboard.js``, which adds instant actions. Every action also works with
 from __future__ import annotations
 
 import html
+import os
 import re
+import shlex
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote, urlencode, urlparse
 
@@ -18,7 +20,8 @@ __all__ = [
     "WEB_CSS", "VISIBILITY_LABELS", "THEMES", "esc", "csrf_field", "web_page", "render_login",
     "external_link", "sharing_badges", "render_dashboard", "render_sharing", "render_share_page",
     "render_share_summary", "share_access_options", "share_back_label", "SHARE_ACCESS_LABELS",
-    "render_activate", "render_detail", "render_keys", "render_key",
+    "render_activate", "render_detail", "render_keys", "render_key", "render_connect", "connect_commands",
+    "connect_specs",
 ]
 
 THEMES = ("system", "light", "dark")
@@ -418,7 +421,40 @@ dialog.share-sheet[open]{display:block}
 .kb-open .toasts{top:calc(8px + env(safe-area-inset-top, 0px));bottom:auto}
 """
 
-WEB_CSS = (_BASE_CSS + _DASH_CSS + _ADAPTIVE_CSS + _SHARE_CSS).strip() % {"light": _LIGHT, "dark": _DARK}
+# The connect page: two sections of copy cards. Every command wraps, so no width scrolls sideways.
+_CONNECT_CSS = """
+.connect{max-width:760px}
+.connect .page-head{margin-bottom:4px}
+.connect section.card{margin:16px 0}
+.connect section.featured{border-color:var(--border-strong);box-shadow:0 0 0 1px var(--border-strong)}
+.connect h2{font-size:16px}
+.connect h3{font-size:13px;font-weight:600}
+.connect .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 12px}
+.connect .meta .label{color:var(--muted);font-size:13px}
+.copy-card{border:1px solid var(--border);border-radius:var(--radius);padding:12px;margin:12px 0;min-width:0;background:var(--bg)}
+.copy-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
+.copy-head h3{margin:0}
+.copy-card pre{margin:8px 0 0;padding:12px;font-size:12.5px;line-height:1.55;max-width:100%%;user-select:all;-webkit-user-select:all}
+.variant-toggle{width:18px;height:18px;margin:0 8px 0 0;padding:0;vertical-align:middle;accent-color:var(--text)}
+.toggle-label{display:inline-flex;align-items:center;min-height:36px;margin:4px 0 0;font-weight:400;font-size:13px;color:var(--muted);cursor:pointer}
+.variant-browser{display:none}
+.variant-toggle:checked~.variant-code{display:none}
+.variant-toggle:checked~.variant-browser{display:block}
+.connect-timer{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:4px 0 8px}
+.connect-timer time{font-size:20px;font-weight:600;letter-spacing:-.02em}
+.connect-minted.expired pre{opacity:.45}
+.connect-minted.expired .connect-timer time{color:var(--danger)}
+.banner{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:8px 12px;margin:0 0 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);font-size:13px}
+.banner a{text-decoration:underline;text-underline-offset:3px}
+.empty .actions{justify-content:center}
+.confirm{display:flex;align-items:flex-start;gap:8px;font-weight:400;font-size:14px;margin:12px 0;cursor:pointer}
+.confirm input{width:18px;height:18px;flex:none;margin:2px 0 0;padding:0;accent-color:var(--text)}
+@media(max-width:480px),(max-height:480px){.connect .page-head{position:static;width:auto;height:auto;margin:8px 0 4px;overflow:visible;clip-path:none;white-space:normal}.connect section.card{padding:14px;margin:12px 0}.copy-card{padding:10px}.copy-card pre{padding:10px;font-size:12px}}
+@media(hover:none),(pointer:coarse){.toggle-label,.confirm{min-height:44px;align-items:center}.confirm input{margin:0}}
+"""
+
+WEB_CSS = (_BASE_CSS + _DASH_CSS + _ADAPTIVE_CSS + _SHARE_CSS + _CONNECT_CSS).strip() % {
+    "light": _LIGHT, "dark": _DARK}
 
 _MARK_SVG = ('<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor"/>'
              '<path d="M9 10.5h14M16 10.5v12" fill="none" stroke="var(--bg)" stroke-width="3" stroke-linecap="round"/></svg>')
@@ -504,7 +540,7 @@ def web_page(title: str, body: str, base_url: str, session: dict | None = None, 
     """
     theme = theme if theme in THEMES else "system"
     base = esc(base_url.rstrip("/"))
-    links = (("drafts", "/dashboard", "Drafts"), ("cli", "/cli/auth", "CLI setup"))
+    links = (("drafts", "/dashboard", "Drafts"), ("connect", "/connect", "Connect"))
     nav_html = "".join(
         f'<a href="{base}{href}"{_CURRENT_PAGE if key == nav else ""}>{label}</a>'
         for key, href, label in links
@@ -977,8 +1013,12 @@ def _favorites_shelf(raw: str, session: dict, state: dict, next_path: str) -> st
 
 
 def render_dashboard(base_url: str, session: dict, drafts: list[dict], *, shared: list[dict] | None = None,
-                     state: dict | None = None, theme: str = "system", script_nonce: str | None = None) -> str:
-    """Render the dashboard from the query state. Without a state, show the active drafts."""
+                     state: dict | None = None, theme: str = "system", script_nonce: str | None = None,
+                     can_publish: bool = True, readable: list[str] | None = None) -> str:
+    """Render the dashboard from the query state. Without a state, show the active drafts.
+
+    A read-only user sees a banner that names their workspaces and links to self-hosting.
+    """
     shared = shared or []
     if state is None:
         state = _default_state(drafts, shared)
@@ -995,8 +1035,13 @@ def render_dashboard(base_url: str, session: dict, drafts: list[dict], *, shared
     total = sum(int(counts.get(key) or 0) for key in ("active", "archived"))
     filtered = bool(state.get("q") or state.get("tag") or state.get("repo"))
 
-    body = (f'<div class="page-head"><h1>My drafts <span class="count">{total}</span></h1>'
-            '<span class="muted">Publish with <code>tailplan upload plan.html</code></span></div>')
+    connect = f'<a class="button secondary sm" href="{base}/connect">Connect</a>' if can_publish else ""
+    body = f'<div class="page-head"><h1>My drafts <span class="count">{total}</span></h1>{connect}</div>'
+    if not can_publish:
+        spaces = ", ".join(f"<strong>{esc(name)}</strong>" for name in readable or [])
+        access = f"Read-only access in {spaces}" if spaces else "No publish access"
+        body += (f'<p class="banner" role="note"><span>{access}</span><span aria-hidden="true">·</span>'
+                 f'<a href="{base}/connect#self-host">Deploy your own Tailplan</a></p>')
     body += _tabs(raw, state) + _toolbar(raw, state) + _facets(raw, state)
     body += _favorites_shelf(raw, session, state, next_path)
 
@@ -1006,9 +1051,14 @@ def render_dashboard(base_url: str, session: dict, drafts: list[dict], *, shared
                      f'<p><a href="{esc(raw + _dash_path(state, q="", tag="", repo=""))}">Clear filters</a></p></div>')
         elif view == "shared":
             body += '<div class="empty"><p>No one has shared a draft with you yet.</p></div>'
+        elif view == "active" and not total and can_publish:
+            body += ('<div class="empty connect-empty"><h2>Connect to publish</h2>'
+                     '<p class="after">Connect your terminal or agent, then publish your first draft.</p>'
+                     f'<p class="actions"><a class="button" href="{base}/connect">Connect</a>'
+                     f'<a class="button secondary" href="{base}/connect#self-host">Deploy your own</a></p></div>')
         elif view == "active" and not total:
-            body += ('<div class="empty"><p>No drafts yet.</p>'
-                     '<p>Publish one with <code>tailplan upload plan.html</code>.</p></div>')
+            body += ('<div class="empty"><p>You have no drafts of your own.</p>'
+                     f'<p><a href="{esc(raw + _dash_path(state, view="shared"))}">Drafts shared with you</a></p></div>')
         else:
             body += f'<div class="empty"><p>No {esc(view)} drafts.</p></div>'
     elif view == "shared":
@@ -1336,17 +1386,22 @@ def render_share_page(base_url: str, session: dict, draft: dict, sharing: dict, 
 
 
 def render_activate(base_url: str, session: dict, code: str | None, info: dict | None, *,
-                    result: str | None = None, theme: str = "system", script_nonce: str | None = None) -> str:
+                    result: str | None = None, workspaces: list[str] | None = None, source_ip: str | None = None,
+                    confirm_error: bool = False, theme: str = "system", script_nonce: str | None = None) -> str:
+    """Show a device code for approval. RFC 8628 asks the page to name the client and what it gets.
+
+    Approve needs a checked box that says the code matches the terminal.
+    """
     base = esc(base_url.rstrip("/"))
     next_path = f"/cli/activate?code={quote(code, safe='')}" if code else "/cli/activate"
-    page = {"theme": theme, "nav": "cli", "next_path": next_path, "script_nonce": script_nonce}
+    page = {"theme": theme, "nav": "connect", "next_path": next_path, "script_nonce": script_nonce}
     if result is not None:
         message = {
             "approved": ("CLI approved", "Return to your terminal. The CLI finishes sign-in."),
             "denied": ("CLI denied", "The CLI does not get a key."),
         }.get(result, ("Code not found", "The code is wrong, used, or expired. Start again in the terminal."))
         body = f'<div class="narrow"><h1>{esc(message[0])}</h1><p class="muted lead">{esc(message[1])}</p>'
-        body += f'<p><a class="button secondary" href="{base}/cli/auth">CLI setup</a></p></div>'
+        body += f'<p><a class="button secondary" href="{base}/connect">Back to Connect</a></p></div>'
         return web_page(message[0], body, base_url, session, **page)
     body = '<div class="narrow"><h1>Connect a CLI</h1><div class="card">'
     if info is None:
@@ -1357,13 +1412,24 @@ def render_activate(base_url: str, session: dict, code: str | None, info: dict |
                  f'value="{esc(code or "")}">')
         body += '<p class="after"><button>Continue</button></p></form></div></div>'
         return web_page("Connect a CLI", body, base_url, session, **page)
+    source = (f'<code>{esc(source_ip)}</code>' if source_ip
+              else '<span class="muted">Not known. Approve only a sign-in that you started.</span>')
+    spaces = ", ".join(f"<code>{esc(name)}</code>" for name in workspaces or [])
+    grant = (f"This creates a 90-day key that can publish to: {spaces}." if spaces
+             else "This creates a 90-day key. Your account cannot publish to a workspace yet.")
     body += (f'<p>A CLI asks for an API key on <strong>{esc(session["accountName"])}</strong>.</p>'
              f'<dl><dt>Code</dt><dd><code>{esc(info["userCode"])}</code></dd>'
              f'<dt>Client</dt><dd>{esc(info.get("clientName") or "tailplan CLI")}</dd>'
+             f'<dt>From</dt><dd>{source}</dd>'
              f'<dt>Expires</dt><dd><time>{esc(_exact(info["expiresAt"]))}</time></dd></dl>'
-             '<p class="muted">Approve only when this code matches your terminal.</p><div class="actions">')
+             f'<p>{grant}</p>')
+    if confirm_error:
+        body += '<p class="notice" role="alert">Confirm that the code matches your terminal, then approve.</p>'
+    body += ('<label class="confirm"><input type="checkbox" name="confirm" value="1" required form="approve-form">'
+             '<span>I started this sign-in, and this code matches my terminal.</span></label><div class="actions">')
     for decision, label, css in (("approve", "Approve", ""), ("deny", "Deny", "secondary")):
-        body += (f'<form method="post" action="{base}/cli/activate">{csrf_field(session["csrf"])}'
+        form_id = ' id="approve-form"' if decision == "approve" else ""
+        body += (f'<form method="post" action="{base}/cli/activate"{form_id}>{csrf_field(session["csrf"])}'
                  f'<input type="hidden" name="code" value="{esc(info["userCode"])}">'
                  f'<input type="hidden" name="decision" value="{decision}">'
                  f'<button class="{css}">{label}</button></form>')
@@ -1476,7 +1542,7 @@ def render_keys(base_url: str, session: dict, keys: list[dict], *, theme: str = 
     body += '<div class="section-head"><h2>Active keys</h2></div>'
     if not keys:
         body += '<p class="muted">No active API keys.</p>'
-        return web_page("CLI setup", body, base_url, session, theme=theme, nav="cli", next_path="/cli/auth",
+        return web_page("CLI setup", body, base_url, session, theme=theme, nav="connect", next_path="/cli/auth",
                         script_nonce=script_nonce)
     body += ('<div class="table-wrap"><table><thead><tr><th>Name</th>'
              '<th>Created</th><th>Last used</th><th>Action</th></tr></thead><tbody>')
@@ -1487,7 +1553,7 @@ def render_keys(base_url: str, session: dict, keys: list[dict], *, theme: str = 
         body += (f'<td data-label="Action"><form method="post" action="{base}/{esc(key["id"])}/revoke" class="flush">'
                  f'{csrf_field(session["csrf"])}<button class="secondary sm">Revoke</button></form></td></tr>')
     body += '</tbody></table></div>'
-    return web_page("CLI setup", body, base_url, session, theme=theme, nav="cli", next_path="/cli/auth",
+    return web_page("CLI setup", body, base_url, session, theme=theme, nav="connect", next_path="/cli/auth",
                     script_nonce=script_nonce)
 
 
@@ -1499,4 +1565,130 @@ def render_key(base_url: str, session: dict, result: dict, *, theme: str = "syst
     body += '<p class="after">Paste the key into <code>tailplan auth login</code>.</p></div>'
     body += f'<p><a href="{esc(base_url.rstrip("/"))}/cli/auth">← Back to CLI setup</a></p></div>'
     # No theme switch: it posts away from this page, and the key is shown only once.
-    return web_page("New API key", body, base_url, session, theme=theme, nav="cli", next_path=None)
+    return web_page("New API key", body, base_url, session, theme=theme, nav="connect", next_path=None)
+
+
+# -- Connect -------------------------------------------------------------------------------
+
+CONNECT_SPEC_DEFAULTS = {"npx": "github:justcarlson/taildoc", "uvx": "git+https://github.com/justcarlson/taildoc"}
+# A package spec goes into a shell command that people copy. Allow no spaces, quotes, or a leading dash.
+_SPEC_RE = re.compile(r"[A-Za-z0-9@][A-Za-z0-9@:/._+#=~-]{0,199}")
+
+
+def connect_specs() -> dict:
+    """Return the npx and uvx package specs from TAILPLAN_CONNECT_NPX_SPEC and TAILPLAN_CONNECT_UVX_SPEC."""
+    specs = {}
+    for name, default in CONNECT_SPEC_DEFAULTS.items():
+        value = os.environ.get(f"TAILPLAN_CONNECT_{name.upper()}_SPEC", "").strip()
+        specs[name] = value if _SPEC_RE.fullmatch(value) else default
+    return specs
+
+
+def connect_commands(base_url: str, code: str | None, specs: dict, workspaces: list[str] | None = None) -> dict:
+    """Return the copy text for the connect page: commands and agent prompts."""
+    base = shlex.quote(base_url.rstrip("/"))
+    npx, uvx = specs["npx"], specs["uvx"]
+    npx_browser = f"npx -y {npx} connect {base}"
+    uvx_browser = f"uvx --from {uvx} tailplan connect {base}"
+    compose = "docker compose -f ./tailplan/compose.yaml up -d"
+    check = (f"2. Check that the output lists these workspaces: {', '.join(workspaces)}.\n" if workspaces
+             else "2. Check that the output names your account and workspaces.\n")
+    follow = "3. Then follow the Tailplan skill that the command installs to publish drafts."
+    commands = {
+        "npxBrowser": npx_browser,
+        "uvxBrowser": uvx_browser,
+        "agentBrowser": (f"Connect this machine to the Tailplan at {base_url.rstrip('/')}.\n"
+                         f"1. Run: {npx_browser}\n   It prints a code and a link. Ask me to approve the code in "
+                         f"my browser.\n{check}{follow}"),
+        "selfHostNpx": f"npx -y {npx} init ./tailplan\n{compose}",
+        "selfHostUvx": f"uvx --from {uvx} tailplan init ./tailplan\n{compose}",
+        "selfHostAgent": ("Deploy a self-hosted Tailplan on this machine. It must have Docker and be connected "
+                          f"to Tailscale.\n1. Run: npx -y {npx} init ./tailplan\n2. Run: {compose}\n"
+                          "3. Follow the next steps that init prints, then tell me the Tailplan URL."),
+    }
+    if code:
+        quoted = shlex.quote(code)
+        commands["npxCode"] = f"{npx_browser} --code {quoted}"
+        commands["uvxCode"] = f"{uvx_browser} --code {quoted}"
+        commands["agentCode"] = (f"Connect this machine to the Tailplan at {base_url.rstrip('/')}.\n"
+                                 f"1. Run: {commands['npxCode']}\n   The code works once and expires in 10 "
+                                 f"minutes.\n{check}{follow}")
+    return commands
+
+
+def _copy_card(title: str, card_id: str, text: str, *, extra: str = "") -> str:
+    """One copy card. The text is selectable without the script; the script adds a Copy button."""
+    return (f'<div class="copy-card" id="{esc(card_id)}"><div class="copy-head"><h3>{esc(title)}</h3>'
+            '<button type="button" class="secondary sm copy-text-button" hidden>Copy</button></div>'
+            f'{extra}<pre class="copy-text">{esc(text)}</pre></div>')
+
+
+def _self_host_section(commands: dict, *, featured: bool) -> str:
+    css = "card featured" if featured else "card"
+    return (f'<section class="{css}" id="self-host" aria-labelledby="self-host-title">'
+            '<h2 id="self-host-title">Deploy your own</h2>'
+            '<p class="muted lead">Run your own Tailplan on a machine with Docker and Tailscale.</p>'
+            + _copy_card("Terminal · npx", "host-npx", commands["selfHostNpx"])
+            + _copy_card("Python · uvx", "host-uvx", commands["selfHostUvx"])
+            + _copy_card("Agent self-host prompt", "host-agent", commands["selfHostAgent"])
+            + '</section>')
+
+
+def render_connect(base_url: str, session: dict, *, can_publish: bool, workspaces: list[str],
+                   readable: list[str] | None = None, minted: dict | None = None, specs: dict | None = None,
+                   theme: str = "system", script_nonce: str | None = None) -> str:
+    """Render /connect. A publisher gets a one-time connect command. Everyone can deploy their own."""
+    base = esc(base_url.rstrip("/"))
+    specs = specs or connect_specs()
+    commands = connect_commands(base_url, minted["code"] if minted else None, specs, workspaces)
+    body = ('<div class="connect"><div class="page-head"><h1>Connect</h1>'
+            '<span class="muted">Publish drafts from your terminal or agent.</span></div>')
+    self_host = _self_host_section(commands, featured=not can_publish)
+    if not can_publish:
+        spaces = ", ".join(f"<strong>{esc(name)}</strong>" for name in readable or [])
+        access = f"Read-only access in {spaces}." if spaces else "You cannot publish here yet."
+        body += (f'<section class="card" id="use" aria-labelledby="use-title"><h2 id="use-title">Use this Tailplan</h2>'
+                 f'<p class="lead">{access} Ask your Tailplan admin for editor access to publish here.</p>'
+                 '<p class="muted">You can also deploy your own Tailplan below.</p></section>')
+        body += self_host
+    else:
+        default, others = (workspaces[0], workspaces[1:]) if workspaces else (None, [])
+        meta = f'<span class="label">Signed in as</span> <strong>{esc(session["accountName"])}</strong>'
+        if default:
+            meta += (f'<span aria-hidden="true">·</span><span class="label">Publishes to</span> '
+                     f'<code>{esc(default)}</code> <span class="label">by default</span>')
+        if others:
+            meta += ('<span aria-hidden="true">·</span><span class="label">Also</span> '
+                     + " ".join(f"<code>{esc(name)}</code>" for name in others))
+        body += ('<section class="card" id="use" aria-labelledby="use-title"><h2 id="use-title">Use this Tailplan</h2>'
+                 f'<p class="meta">{meta}</p>')
+        def mint_form(css: str, label: str) -> str:
+            return (f'<form method="post" action="{base}/connect/code" class="connect-mint">'
+                    f'{csrf_field(session["csrf"])}<button{css}>{label}</button></form>')
+        if minted:
+            body += (f'<div class="connect-minted" data-expires="{esc(minted["expiresAt"])}">'
+                     '<p class="connect-timer" aria-live="polite"><span class="muted">Expires in</span>'
+                     f'<time class="mono" datetime="{esc(minted["expiresAt"])}">10:00</time>'
+                     f'<span class="muted">at {esc(_exact(minted["expiresAt"]))}. The code works once.</span></p>'
+                     '<p class="notice expired-note" role="alert" hidden>This code expired. Generate a new command.</p>')
+            toggle = ('<input type="checkbox" class="variant-toggle" id="connect-browser-approval">'
+                      '<label class="toggle-label" for="connect-browser-approval">Use browser approval instead</label>')
+            body += (f'<div class="copy-card" id="connect-agent"><div class="copy-head"><h3>Copy for agent</h3>'
+                     '<button type="button" class="secondary sm copy-text-button" hidden>Copy</button></div>'
+                     f'{toggle}<pre class="copy-text variant-code">{esc(commands["agentCode"])}</pre>'
+                     f'<pre class="copy-text variant-browser">{esc(commands["agentBrowser"])}</pre></div>')
+            body += _copy_card("Terminal · npx", "connect-npx", commands["npxCode"])
+            body += _copy_card("Python · uvx", "connect-uvx", commands["uvxCode"])
+            body += '<p class="muted">Runs on a machine connected to Tailscale.</p></div>'
+            body += mint_form(' class="secondary"', "Generate a new command")
+        else:
+            body += ('<p>Generate a one-time command. Paste it into your terminal or agent on the machine '
+                     'that publishes.</p>')
+            body += mint_form("", "Generate 10-min connect command")
+            body += ('<p class="muted">Runs on a machine connected to Tailscale. Or run '
+                     f'<code>{esc(commands["npxBrowser"])}</code> and approve the code in this browser.</p>')
+        body += '</section>' + self_host
+    body += f'<p><a href="{base}/cli/auth">Manage API keys →</a></p></div>'
+    next_path = "/connect" if not minted else None  # No theme switch: it would post the one-time page away.
+    return web_page("Connect", body, base_url, session, theme=theme, nav="connect", next_path=next_path,
+                    script_nonce=script_nonce)

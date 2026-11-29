@@ -49,10 +49,13 @@ from tailplan_web.render import (  # noqa: F401
     WEB_CSS,
     _render_dashboard_row,
     _render_shared_row,
+    connect_commands,
+    connect_specs,
     csrf_field,
     esc,
     external_link,
     render_activate,
+    render_connect,
     render_dashboard,
     render_detail,
     render_key,
@@ -2918,6 +2921,13 @@ WORKSPACE_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,62}")
 DEVICE_CODE_TTL = 600
 DEVICE_KEY_TTL = 90 * 86400
 DEVICE_POLL_INTERVAL = 5
+# A dashboard connect code is a device code that the signed-in user approved at once.
+CONNECT_CLIENT_NAME = "Dashboard connect"
+CONNECT_CODE_PREFIX = "tpc_"
+CONNECT_CODE_LIMIT = 10  # Codes per account per hour.
+DEVICE_MISS_LIMIT = 15  # Unknown or expired device codes per source IP per 60 seconds.
+# Tailscale Serve names. ASCII labels only, with no port, path, or other characters.
+TS_NET_HOST_RE = re.compile(r"(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+ts\.net")
 USER_CODE_ALPHABET = "BCDFGHJKLMNPQRSTVWXZ"
 USER_CODE_RE = re.compile(r"[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}")
 
@@ -4863,7 +4873,8 @@ class Store:
                 if not last or last[:16] != stamp[:16]:
                     key["lastUsedAt"] = stamp
                     self.save_meta(data)
-                return {**self.account(key["accountId"]), "apiKeyId": key_id, "apiKeyName": key["name"]}
+                return {**self.account(key["accountId"]), "apiKeyId": key_id, "apiKeyName": key["name"],
+                        "apiKeyExpiresAt": key.get("expiresAt")}
         return None
 
     def create_key(self, account_id: str, name: str | None, ttl_seconds: int | None = None) -> dict:
@@ -5310,6 +5321,28 @@ class Store:
             return {"deviceCode": device_code, "userCode": user_code, "expiresIn": ttl}
         raise StorageError("Could not allocate a device code.")
 
+    def create_connect_code(self, account_id: str, ttl: int = DEVICE_CODE_TTL) -> dict:
+        """Store an approved device code for the account. The CLI redeems it once with the poll call."""
+        code = CONNECT_CODE_PREFIX + secrets.token_urlsafe(24)
+        stamp = now_iso()
+        expires_at = int(time.time()) + ttl
+        for _attempt in range(8):
+            raw = "".join(secrets.choice(USER_CODE_ALPHABET) for _ in range(8))
+            user_code = f"{raw[:4]}-{raw[4:]}"
+            try:
+                self._write(lambda connection: (
+                    connection.execute("DELETE FROM device_codes WHERE expires_at < ?", (int(time.time()) - 3600,)),
+                    connection.execute(
+                        "INSERT INTO device_codes (device_code_hash, user_code, client_name, status, account_id,"
+                        " expires_at, created_at) VALUES (?, ?, ?, 'approved', ?, ?, ?)",
+                        (sha256_text(code), user_code, CONNECT_CLIENT_NAME, account_id, expires_at, stamp)),
+                ))
+            except StorageError:
+                continue
+            return {"code": code, "userCode": user_code, "expiresIn": ttl,
+                    "expiresAt": datetime.fromtimestamp(expires_at, UTC).isoformat().replace("+00:00", "Z")}
+        raise StorageError("Could not allocate a connect code.")
+
     def device_login(self, user_code: str) -> dict | None:
         code = normalize_user_code(user_code)
         if code is None:
@@ -5331,8 +5364,11 @@ class Store:
             " AND expires_at > ?", (status, account_id, code, int(time.time()))).rowcount)
         return {"status": status} if changed else None
 
-    def poll_device_login(self, device_code: str) -> dict:
-        """Return the device login state. The first approved poll mints the key and consumes the code."""
+    def poll_device_login(self, device_code: str, client_name: object = None) -> dict:
+        """Return the device login state. The first approved poll mints the key and consumes the code.
+
+        A dashboard connect code takes its key name from the client name of the CLI that redeems it.
+        """
         if not isinstance(device_code, str) or not 16 <= len(device_code) <= 128:
             return {"status": "expired"}
         code_hash = sha256_text(device_code)
@@ -5348,7 +5384,10 @@ class Store:
                 (code_hash,)).rowcount)
             if not consumed:
                 return {"status": "expired"}
-            name = "Device login" + (f": {row['client_name']}" if row["client_name"] else "")
+            if row["client_name"] == CONNECT_CLIENT_NAME:
+                name = clean_text(client_name, 80) or CONNECT_CLIENT_NAME
+            else:
+                name = "Device login" + (f": {row['client_name']}" if row["client_name"] else "")
             created = self.create_key(row["account_id"], name, DEVICE_KEY_TTL)
             self._write(lambda connection: connection.execute(
                 "UPDATE device_codes SET issued_key = ? WHERE device_code_hash = ?",
@@ -5522,7 +5561,7 @@ def safe_next_path(value: object, default: str = "/dashboard") -> str:
         return default
     if any(segment in {".", ".."} for segment in unquote(path).split("/")):
         return default
-    if not (path in {"/dashboard", "/cli/auth", "/cli/activate"}
+    if not (path in {"/dashboard", "/cli/auth", "/cli/activate", "/connect"}
             or path.startswith(("/dashboard/", "/cli/auth/", "/d/"))):
         return default
     if query and not SAFE_QUERY_RE.fullmatch(query):
@@ -5856,6 +5895,41 @@ def workspace_allowed(identity: dict, workspace: str) -> bool:
     if identity.get("instanceRole") == "admin":
         return True
     return ROLE_RANK.get((identity.get("workspaces") or {}).get(workspace, ""), 0) >= ROLE_RANK["editor"]
+
+
+def publish_workspaces(identity: dict | None, auth: AuthConfig) -> list[str]:
+    """Return the workspaces the identity may publish to. The default workspace comes first.
+
+    With no RBAC policy, every signed-in user publishes to the default workspace.
+    """
+    if not identity:
+        return []
+    policy = auth.policy
+    default = identity.get("defaultWorkspace") or policy.default_workspace
+    roles = identity.get("workspaces") or {}
+    names = {name for name, level in roles.items() if ROLE_RANK.get(level, 0) >= ROLE_RANK["editor"]}
+    if not policy.configured:
+        names.add(default)
+    elif identity.get("instanceRole") == "admin":
+        names |= set(roles) | {default, policy.default_workspace}
+    if not names:
+        return []
+    first = default if default in names else sorted(names)[0]
+    return [first, *sorted(names - {first})]
+
+
+def can_publish(identity: dict | None, auth: AuthConfig) -> bool:
+    """Return True when the identity may publish drafts here.
+
+    That is when no RBAC policy is set, the identity is an instance admin, or it is
+    an editor or higher in one workspace.
+    """
+    if not identity:
+        return False
+    if not auth.policy.configured or identity.get("instanceRole") == "admin":
+        return True
+    return any(ROLE_RANK.get(level, 0) >= ROLE_RANK["editor"]
+               for level in (identity.get("workspaces") or {}).values())
 
 
 COLLABORATOR_HIDDEN_VERSION_FIELDS = frozenset(
@@ -6538,6 +6612,11 @@ class TailplanHTTPServer(ThreadingHTTPServer):
         self.viewer_404_limit = DEFAULT_VIEWER_404_LIMIT
         self.session_secret: str | None = None
         self.trust_tailscale_identity = False
+        # TAILPLAN_BASE_URL=auto: the trusted proxy takes its origin from a *.ts.net host header.
+        self.auto_base_url = False
+        # The source IP of each pending device code, for the approval page. In memory and bounded.
+        self.device_sources: OrderedDict = OrderedDict()
+        self.device_sources_lock = threading.Lock()
         # Passive Tailscale viewer: read-only draft access from the Serve header,
         # with no account, session, or cookie. Only the proxy listener sets it.
         self.tailscale_viewer = False
@@ -6881,6 +6960,9 @@ class Handler(BaseHTTPRequestHandler):
     @property
     def base_url(self) -> str:
         configured = self.server.base_url  # type: ignore[attr-defined]
+        derived = self.auto_origin()
+        if derived:
+            return derived
         if configured:
             return configured
         host, port = self.server.server_address[:2]
@@ -7028,6 +7110,30 @@ class Handler(BaseHTTPRequestHandler):
         if prefix and (path == prefix or path.startswith(prefix + "/")):
             path = path[len(prefix):] or "/"
         return path
+
+    def auto_origin(self) -> str | None:
+        """Return `https://<host>` for a Tailscale Serve host when TAILPLAN_BASE_URL=auto, else None.
+
+        Only the trusted loopback proxy may do this. The host must be one plain `*.ts.net`
+        name with no port, path, or control characters. Any other host uses the configured URL.
+        """
+        if not (getattr(self.server, "auto_base_url", False) and self.server.trust_tailscale_identity
+                and self.client_address[0] in {"127.0.0.1", "::1"}):
+            return None
+        for header in ("X-Forwarded-Host", "Host"):
+            values = self.headers.get_all(header) or []
+            if not values:
+                continue
+            if len(values) != 1:
+                return None
+            value = values[0]
+            if not value.isascii() or len(value) > 253:
+                return None
+            host = value.strip().lower()
+            if host.endswith("."):
+                host = host[:-1]
+            return f"https://{host}" if TS_NET_HOST_RE.fullmatch(host) else None
+        return None
 
     def source_ip(self) -> str:
         if self.server.trust_tailscale_identity and self.client_address[0] in {"127.0.0.1", "::1"}:
@@ -7634,7 +7740,7 @@ class Handler(BaseHTTPRequestHandler):
                 {"ok": True, "service": "tailplan", "build": BUILD_ID},
             )
             return
-        if path.startswith(("/api/", "/dashboard", "/cli/auth", "/auth/")) or path == "/cli/activate":
+        if path.startswith(("/api/", "/dashboard", "/cli/auth", "/auth/")) or path in {"/cli/activate", "/connect"}:
             self.management_request("GET", path)
             return
         route = self.parse_draft_route(path)
@@ -7647,7 +7753,7 @@ class Handler(BaseHTTPRequestHandler):
             )
             return
         if path == "/" or path == "":
-            self.send_html(200, home(self.base_url))
+            self.send_html(200, home(self.base_url, connect_specs()))
             return
         self.send_not_found()
 
@@ -8118,7 +8224,8 @@ class Handler(BaseHTTPRequestHandler):
                 return None
         elif key_id != "bootstrap":
             keys = self.store.list_keys(value["accountId"])
-            if not any(key["id"] == key_id for key in keys):
+            # An expiring CLI key never holds a web session.
+            if not any(key["id"] == key_id and not key.get("expiresAt") for key in keys):
                 return None
         return self.with_roles({**value, **account})
 
@@ -8418,7 +8525,8 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET" and path == "/api/me":
             self.send_json(200, {"ok": True, **{key: identity.get(key) for key in (
                 "accountId", "accountName", "apiKeyId", "apiKeyName", "instanceRole", "workspaces",
-                "defaultWorkspace", "email")}, "scope": "tailnet"})
+                "defaultWorkspace", "email")}, "canPublish": can_publish(identity, self.auth),
+                "publishWorkspaces": publish_workspaces(identity, self.auth), "scope": "tailnet"})
         elif method == "GET" and path == "/api/audit":
             if identity.get("instanceRole") not in INSTANCE_ROLES:
                 raise AccessDenied("Admin or auditor role required.")
@@ -8455,6 +8563,9 @@ class Handler(BaseHTTPRequestHandler):
         elif method == "GET" and path == "/api/api-keys":
             self.send_json(200, {"ok": True, "apiKeys": self.store.list_keys(account_id)})
         elif method == "POST" and path == "/api/api-keys":
+            if identity.get("apiKeyExpiresAt"):
+                self.send_json(403, {"ok": False, "error": "Expiring CLI keys cannot create new API keys."})
+                return
             if self.rate_allowed("keys:" + account_id, 10, 3600):
                 payload = self.read_control_body()
                 created = self.store.create_key(account_id, payload.get("name"))
@@ -8564,16 +8675,26 @@ class Handler(BaseHTTPRequestHandler):
         if not self.rate_allowed(("device-start:" if start else "device-poll:") + self.source_ip(),
                                  10 if start else 60):
             return
+        miss_key = "device-miss:" + self.source_ip()
+        if not start:
+            wait = self.server.viewer_limiter.wait(miss_key, DEVICE_MISS_LIMIT)
+            if wait:
+                self.send_json(429, {"ok": False, "error": "Too many unknown device codes. Try again later."},
+                               {"Retry-After": str(wait)})
+                return
         payload = self.read_control_body()
         if start:
             started = self.store.start_device_login(payload.get("clientName"))
+            self.remember_device_source(started["userCode"])
             uri = self.base_url.rstrip("/") + "/cli/activate"
             self.send_json(200, {"ok": True, **started, "verificationUri": uri,
                                  "verificationUriComplete": f"{uri}?code={started['userCode']}",
                                  "interval": DEVICE_POLL_INTERVAL})
             return
-        result = self.store.poll_device_login(payload.get("deviceCode"))
+        result = self.store.poll_device_login(payload.get("deviceCode"), payload.get("clientName"))
         status = result["status"]
+        if status == "expired":
+            self.server.viewer_limiter.record(miss_key, DEVICE_MISS_LIMIT)
         if status == "approved":
             account = self.store.account(result["accountId"]) or {"accountId": result["accountId"]}
             self.audit_event("key.create", self.with_roles(account), "api_key", result["keyId"],
@@ -8586,6 +8707,55 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(403, {"ok": False, "status": "denied", "error": "The device login was denied."})
         else:
             self.send_json(410, {"ok": False, "status": "expired", "error": "The device code expired."})
+
+    def remember_device_source(self, user_code: str) -> None:
+        """Keep the source IP of a new device code, so the approval page can show it."""
+        sources, lock = self.server.device_sources, self.server.device_sources_lock
+        with lock:
+            sources[user_code] = (self.source_ip(), time.monotonic() + DEVICE_CODE_TTL)
+            while len(sources) > 4096:
+                sources.popitem(last=False)
+
+    def device_source(self, user_code: str | None) -> str | None:
+        sources, lock = self.server.device_sources, self.server.device_sources_lock
+        with lock:
+            entry = sources.get(user_code) if user_code else None
+            if entry is None or entry[1] < time.monotonic():
+                return None
+            return entry[0]
+
+    def connect_page(self, session: dict, nonce: str, *, minted: dict | None = None, status: int = 200) -> None:
+        """Send the connect page. With `minted`, it shows the one-time connect command."""
+        workspaces = publish_workspaces(session, self.auth)
+        self.send_html(status, render_connect(
+            self.base_url, session, can_publish=can_publish(session, self.auth), workspaces=workspaces,
+            readable=sorted(session.get("workspaces") or {}), minted=minted, specs=connect_specs(),
+            theme=self.web_theme(), script_nonce=nonce), web=True, script_nonce=nonce)
+
+    def mint_connect_code(self, session: dict) -> None:
+        """Create a 10-minute connect code for a publisher. Send JSON or the connect page."""
+        if not can_publish(session, self.auth):
+            if self.wants_json():
+                self.send_json(403, {"ok": False, "error": "Editor access is required to publish here."})
+            else:
+                self.send_html(403, render_connect(
+                    self.base_url, session, can_publish=False, workspaces=[],
+                    readable=sorted(session.get("workspaces") or {}), specs=connect_specs(),
+                    theme=self.web_theme()), web=True)
+            return
+        if not self.rate_allowed("connect-code:" + session["accountId"], CONNECT_CODE_LIMIT, 3600):
+            return
+        minted = self.store.create_connect_code(session["accountId"])
+        self.audit_event("device.approve", session, "device_code", minted["userCode"], detail={"method": "device"})
+        if self.wants_json():
+            specs = connect_specs()
+            self.send_json(200, {"ok": True, "code": minted["code"], "expiresIn": minted["expiresIn"],
+                                 "expiresAt": minted["expiresAt"], "baseUrl": self.base_url.rstrip("/"),
+                                 "workspaces": publish_workspaces(session, self.auth),
+                                 "commands": connect_commands(self.base_url, minted["code"], specs,
+                                                              publish_workspaces(session, self.auth))})
+            return
+        self.connect_page(session, secrets.token_urlsafe(16), minted=minted)
 
     def sharing_target(self, identity: dict, ref: str) -> tuple[dict, str]:
         """Return a draft and the caller role. Sharing changes need editor or higher."""
@@ -8969,7 +9139,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def management_web(self, method: str, path: str) -> None:
         known = path in {"/dashboard", "/dashboard/bulk", "/dashboard/theme", "/cli/auth", "/cli/auth/keys",
-                         "/cli/activate", "/auth/sign-in", "/auth/sign-out"}
+                         "/cli/activate", "/auth/sign-in", "/auth/sign-out", "/connect", "/connect/code"}
         draft_match = DASHBOARD_DRAFT_RE.fullmatch(path)
         key_match = re.fullmatch(r"/cli/auth/keys/([a-z0-9]{6,32})/revoke", path)
         if not known and not draft_match and not key_match:
@@ -9003,6 +9173,11 @@ class Handler(BaseHTTPRequestHandler):
                 token = payload.get("token")
                 identity = self.store.authenticate(token, self.token) if isinstance(token, str) else None
                 method_name = "bootstrap" if identity and identity["apiKeyId"] == "bootstrap" else "api_key"
+                if identity is not None and identity.get("apiKeyExpiresAt"):
+                    self.audit_event("auth.denied", None, outcome="denied", detail={"method": "api_key"})
+                    self.send_json(403, {"ok": False, "error": "Expiring CLI keys cannot sign in to the web. "
+                                         "Sign in with single sign-on, Tailscale, or a named API key."})
+                    return
             if identity is None:
                 self.audit_event("auth.denied", None, outcome="denied", detail={"method": "api_key"})
                 self.unauthorized()
@@ -9053,8 +9228,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.audit_event("auth.logout", session, "account", account_id, detail={"method": "sign-out"})
                 self.redirect("/", [self.cookie_header("tailplan_session", "", 0),
                                     self.view_cookie_header("", 0)])
+            elif path == "/connect/code":
+                self.mint_connect_code(session)
             elif path == "/cli/activate":
                 approve = payload.get("decision") == "approve"
+                if approve and payload.get("confirm") != "1":
+                    # Anti-phishing: the user must say that the code matches the terminal.
+                    code = normalize_user_code(payload.get("code"))
+                    info = self.store.device_login(code) if code else None
+                    self.send_html(400 if info else 404, render_activate(
+                        self.base_url, session, code, info, workspaces=publish_workspaces(session, self.auth),
+                        source_ip=self.device_source(code), confirm_error=True,
+                        result=None if info else "missing", theme=self.web_theme()), web=True)
+                    return
                 result = self.store.decide_device_login(str(payload.get("code", "")), account_id, approve)
                 if result is not None:
                     self.audit_event("device.approve" if approve else "device.deny", session, "device_code",
@@ -9119,23 +9305,40 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/dashboard":
             query = {key: values[-1] for key, values in parse_qs(urlparse(self.path).query).items()}
             shared = self.shared_drafts(session)
-            state = query_dashboard(
-                self.store, self.auth, account_id, self.base_url, view=query.get("view", "active"),
-                q=query.get("q", ""), sort=query.get("sort", ""), direction=query.get("dir", ""),
-                group=query.get("group", "time"), tag=query.get("tag", ""), repo=query.get("repo", ""),
-                shared_drafts=shared)
+            publisher = can_publish(session, self.auth)
+
+            def dashboard_state(view: str) -> dict:
+                return query_dashboard(
+                    self.store, self.auth, account_id, self.base_url, view=view,
+                    q=query.get("q", ""), sort=query.get("sort", ""), direction=query.get("dir", ""),
+                    group=query.get("group", "time"), tag=query.get("tag", ""), repo=query.get("repo", ""),
+                    shared_drafts=shared)
+
+            state = dashboard_state(query.get("view", "active"))
+            counts = state.get("counts") or {}
+            if (not publisher and "view" not in query
+                    and not sum(int(counts.get(key) or 0) for key in ("active", "archived"))):
+                # A read-only user with no drafts of their own starts on the drafts shared with them.
+                state = dashboard_state("shared")
             state["theme"] = self.web_theme()
             if query.get("format") == "json" or "application/json" in self.headers.get("Accept", ""):
                 self.send_json(200, {"ok": True, **state})
             else:
                 owned = [] if state["view"] == "shared" else state["drafts"]
                 self.send_html(200, render_dashboard(self.base_url, session, owned, shared=shared,
-                                                     state=state, theme=state["theme"], script_nonce=nonce),
+                                                     state=state, theme=state["theme"], script_nonce=nonce,
+                                                     can_publish=publisher,
+                                                     readable=sorted(session.get("workspaces") or {})),
                                web=True, script_nonce=nonce)
+        elif path == "/connect":
+            self.connect_page(session, nonce)
         elif path == "/cli/activate":
             code = (parse_qs(urlparse(self.path).query).get("code") or [""])[0]
             info = self.store.device_login(code) if code else None
-            self.send_html(200, render_activate(self.base_url, session, normalize_user_code(code), info,
+            normalized = normalize_user_code(code)
+            self.send_html(200, render_activate(self.base_url, session, normalized, info,
+                                                workspaces=publish_workspaces(session, self.auth),
+                                                source_ip=self.device_source(normalized),
                                                 theme=self.web_theme(), script_nonce=nonce),
                            web=True, script_nonce=nonce)
         elif path == "/cli/auth":
@@ -9194,13 +9397,17 @@ def _shell_page(title: str, body: str) -> str:
     return tailplan_ui.bundle(raw, target="standalone")[0]
 
 
-def home(base_url: str) -> str:
+def home(base_url: str, specs: dict | None = None) -> str:
     base = html.escape(base_url.rstrip("/"))
+    commands = connect_commands(base_url, None, specs or connect_specs())
     return _shell_page("Tailplan", f'<main class="home"><h1>Tailplan</h1>'
                        '<p>Publish a draft. Keep its URL. Track every version.</p>'
-                       '<pre>tailplan upload ./plan.md</pre>'
+                       '<p>Connect this machine to this Tailplan:</p>'
+                       f'<pre>{html.escape(commands["npxBrowser"])}</pre>'
+                       '<p>Or deploy your own Tailplan:</p>'
+                       f'<pre>{html.escape(commands["selfHostNpx"])}</pre>'
                        f'<p><a href="{base}/dashboard">My drafts</a> · '
-                       f'<a href="{base}/cli/auth">CLI setup</a> · '
+                       f'<a href="{base}/connect">Connect</a> · '
                        f'<a href="{base}/ui">UI kit</a></p>'
                        f'<p>Health: <a href="{base}/healthz">/healthz</a></p></main>')
 
@@ -9242,7 +9449,8 @@ def create_servers(
                 f"failed to bind primary listener at {primary_address[0]}:{primary_address[1]}: {exc}"
             ) from exc
         raise
-    configured_base_url = base_url.rstrip("/")
+    auto_base_url = base_url.strip().lower() == "auto"
+    configured_base_url = "" if auto_base_url else base_url.rstrip("/")
     if not configured_base_url:
         host, port = primary.server_address[:2]
         configured_base_url = f"http://{host}:{port}"
@@ -9262,6 +9470,10 @@ def create_servers(
         proxy.redirect_view_base_url = ""
         proxy.limiter = primary.limiter
         proxy.viewer_limiter = primary.viewer_limiter
+        proxy.device_sources = primary.device_sources
+        proxy.device_sources_lock = primary.device_sources_lock
+        # Only the proxy derives its origin, and only when it trusts the Tailscale headers.
+        proxy.auto_base_url = auto_base_url
     return primary, proxy
 
 

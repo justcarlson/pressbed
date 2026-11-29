@@ -599,7 +599,7 @@ class DeviceLoginTests(AuthCase):
         self.assertIn(b"laptop", body)
         csrf = re.search(rb'name="csrf" value="([^"]+)"', body)[1].decode()
         status, _headers, body = self.request("/cli/activate", "POST", cookies=[cookie], form={
-            "csrf": csrf, "code": started["userCode"], "decision": "approve"})
+            "csrf": csrf, "code": started["userCode"], "decision": "approve", "confirm": "1"})
         self.assertEqual(200, status)
         self.assertIn(b"CLI approved", body)
         status, approved = self.api("/api/auth/cli/poll", "POST", {"deviceCode": started["deviceCode"]})

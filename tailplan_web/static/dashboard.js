@@ -342,17 +342,20 @@ document.addEventListener('submit', (event) => {
 });
 
 // Copy. The note names who can open the link, such as `only you can open it`.
-async function copyUrl(url, note = '') {
-  if (!url) return;
-  try { await navigator.clipboard.writeText(url); } catch {
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {
     const area = el('textarea', { readonly: '', style: 'position:fixed;opacity:0' });
-    area.value = url;
+    area.value = text;
     document.body.append(area);
     area.select();
     const ok = document.execCommand('copy');
     area.remove();
-    if (!ok) { toast('Copy failed. Select the URL and copy it by hand.', { error: true }); return; }
+    return ok;
   }
+}
+async function copyUrl(url, note = '') {
+  if (!url) return;
+  if (!await copyText(url)) { toast('Copy failed. Select the URL and copy it by hand.', { error: true }); return; }
   toast(note ? `Link copied · ${note}` : 'Link copied');
 }
 document.addEventListener('click', (event) => {
@@ -1149,3 +1152,34 @@ document.addEventListener('focusin', (event) => {
   const row = event.target.closest?.('.draft-row');
   if (row && row !== cursor) { if (cursor) delete cursor.dataset.cursor; cursor = row; row.dataset.cursor = '1'; }
 });
+
+// Connect: Copy buttons on each card, and a countdown for the one-time code. The page works without them.
+for (const button of $$('.copy-text-button')) {
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    const shown = $$('pre.copy-text', button.closest('.copy-card')).find((node) => node.getClientRects().length);
+    if (!shown) return;
+    if (await copyText(shown.textContent)) {
+      button.textContent = 'Copied';
+      setTimeout(() => { button.textContent = 'Copy'; }, 2000);
+      toast('Copied');
+    } else toast('Copy failed. Select the text and copy it by hand.', { error: true });
+  });
+}
+const minted = $('.connect-minted[data-expires]');
+if (minted) {
+  const clock = $('.connect-timer time', minted);
+  const ends = Date.parse(minted.dataset.expires);
+  let timer = null;
+  const tick = () => {
+    const left = Math.max(0, Math.round((ends - Date.now()) / 1000));
+    if (clock) clock.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    if (left > 0) return;
+    minted.classList.add('expired');
+    const note = $('.expired-note', minted);
+    if (note) note.hidden = false;
+    for (const button of $$('.copy-text-button', minted)) button.disabled = true;
+    clearInterval(timer);
+  };
+  if (Number.isFinite(ends)) { timer = setInterval(tick, 1000); tick(); }
+}

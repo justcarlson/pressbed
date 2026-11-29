@@ -18,6 +18,15 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import urlencode
 
+from auth_harness import (
+    ExternalListener,
+    HeaderMap,
+    ServerProcess,
+    enter_external_case,
+    leave_external_case,
+    server_command,
+)
+
 import tailplan_server as server
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,6 +51,17 @@ class Postplan006ServerTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.root = Path(self.temporary.name)
         self.store = server.Store(self.root / "data")
+        self.external = None
+        command = server_command()
+        if command is not None:
+            # TAILPLAN_SERVER_CMD: run that command as a child process. `self.store` opens the same
+            # data folder, and `self.httpd` forwards the settings that the child takes as options.
+            self.external = ServerProcess(self.root, command, token="bootstrap-test").start()
+            self.httpd = ExternalListener(self.external)
+            self.base = self.external.base
+            self.thread = None
+            enter_external_case()
+            return
         self.httpd, _ = server.create_servers(
             ("127.0.0.1", 0),
             None,
@@ -56,6 +76,11 @@ class Postplan006ServerTests(unittest.TestCase):
         self.thread.start()
 
     def tearDown(self) -> None:
+        if self.external is not None:
+            leave_external_case()
+            self.external.stop()
+            self.temporary.cleanup()
+            return
         self.httpd.shutdown()
         self.httpd.server_close()
         self.thread.join()
@@ -80,7 +105,7 @@ class Postplan006ServerTests(unittest.TestCase):
         try:
             conn.request(method, path, body=body, headers=req_headers)
             resp = conn.getresponse()
-            return resp.status, dict(resp.getheaders()), resp.read()
+            return resp.status, HeaderMap(resp.getheaders()), resp.read()
         finally:
             conn.close()
 

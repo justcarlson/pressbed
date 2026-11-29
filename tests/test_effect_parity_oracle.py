@@ -758,7 +758,7 @@ def encode_png(pixels: list[bytes], *, color: int, filter_kind: int, level: int 
 
 
 class PngPixelHashTests(unittest.TestCase):
-    ROWS = [bytes((x * 37 + y * 91 + x * y) & 255 for x in range(5 * 4)) for y in range(4)]
+    ROWS: ClassVar[list[bytes]] = [bytes((x * 37 + y * 91 + x * y) & 255 for x in range(5 * 4)) for y in range(4)]
 
     def test_the_hash_ignores_scanline_filter_and_zlib_level(self) -> None:
         hashes = {png_pixels_sha256(encode_png(self.ROWS, color=6, filter_kind=kind, level=level))

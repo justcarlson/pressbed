@@ -15,7 +15,7 @@ import * as R from "./audit-rules.ts";
 import { GRANT_TYPES, VISIBILITIES, WORKSPACE_ROLES, decodeAuditWideEvent } from "./schemas.ts";
 import type { AuditWideEvent } from "./schemas.ts";
 
-export { AUDIT_EVENT_VERSION } from "./audit-rules.ts";
+export { AUDIT_EVENT_VERSION, uiAuditFields } from "./audit-rules.ts";
 
 /** Who did it: the fields of a session or key that the audit reads. */
 export interface AuditActor {

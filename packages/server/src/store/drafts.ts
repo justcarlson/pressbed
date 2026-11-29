@@ -488,6 +488,8 @@ export interface PageRead {
   readonly allowScripts: boolean;
   /** `"slash"` when the page path must end with a slash. */
   readonly redirect: string | null;
+  /** The stored record of the served version, or `undefined` for a legacy draft without one. */
+  readonly record: Doc | undefined;
 }
 
 const MISSING_PAGE = "Recorded draft page is unavailable.";
@@ -534,7 +536,14 @@ export const getPage = (
             : yield* readPageObject(ctx.draftsDir, path, asString(record["fileSha256"]) ?? "");
       }
       const allow = record !== undefined && truthy(record["allowInlineScript"]);
-      return { draft, version: target, doc, allowScripts: allow && authenticated, redirect: null };
+      return {
+        draft,
+        version: target,
+        doc,
+        allowScripts: allow && authenticated,
+        redirect: null,
+        record,
+      };
     }
     if (!multiPage || record === undefined) {
       return undefined;
@@ -558,7 +567,7 @@ export const getPage = (
       return undefined;
     }
     if (matchedPath === `${pagePath}/index.html`) {
-      return { draft, version: target, doc: null, allowScripts: false, redirect: "slash" };
+      return { draft, version: target, doc: null, allowScripts: false, redirect: "slash", record };
     }
     const path =
       matchedPath === "index.html"
@@ -574,6 +583,7 @@ export const getPage = (
       doc,
       allowScripts: truthy(matched["allowInlineScript"]) && authenticated,
       redirect: null,
+      record,
     };
   });
 

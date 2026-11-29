@@ -37,3 +37,7 @@ export { Store } from "./store/store.ts";
 export type { AuditCall, StoreShape } from "./store/store.ts";
 export type { UpsertInput } from "./store/upsert.ts";
 export type { Doc } from "./store/util.ts";
+export { RELEASE, healthcheck, main, run } from "./cli.ts";
+export { ConfigError, loadConfig } from "./http/config.ts";
+export type { ServerConfig } from "./http/config.ts";
+export { ListenerError, serve } from "./http/server.ts";

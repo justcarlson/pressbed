@@ -1,0 +1,223 @@
+/**
+ * Reply builders: each one matches a `send_*` method of `tailplan_server.Handler`, header for
+ * header and in the same order.
+ */
+import { Brand, HtmlRewriters, HtmlValidator } from "@pressbed/core";
+import { createHash } from "node:crypto";
+import { SAFE_QUERY_RE } from "./security.ts";
+import { bytes, empty } from "./context.ts";
+import type { Ctx, Header, Reply } from "./context.ts";
+import { pyJson, quote } from "./pyurl.ts";
+
+const NO_STORE: Header = ["Cache-Control", "no-store"];
+
+export const sha256Text = (text: string): string =>
+  createHash("sha256").update(text, "utf8").digest("hex");
+
+/** Path part of a URL (`urlparse(url).path`), for the base-URL prefix. */
+export const urlPath = (url: string): string => {
+  const match = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/?#]*([^?#]*)/.exec(url);
+  return match === null ? "" : (match[1] ?? "");
+};
+
+/** The scheme in lowercase, like `urlparse(url).scheme`. */
+export const urlScheme = (url: string): string =>
+  /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(url)?.[1]?.toLowerCase() ?? "";
+
+/** `scheme://netloc` of a URL (`urlparse`), for the CSRF origin check. */
+export const urlOrigin = (url: string): string => {
+  const match = /^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^/?#]*)/.exec(url);
+  return match === null ? "" : `${(match[1] ?? "").toLowerCase()}://${match[2]}`;
+};
+
+/** `urlparse(url).hostname`: lowercase host, no port or brackets. */
+export const urlHostname = (url: string): string | undefined => {
+  const match = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/(?:[^/?#@]*@)?(\[[^\]]*\]|[^/?#:]*)/.exec(url);
+  const host = match?.[1];
+  if (host === undefined || host === "") {
+    return undefined;
+  }
+  return host.replace(/^\[|\]$/g, "").toLowerCase();
+};
+
+/** The base-URL path prefix, without a trailing slash. */
+export const prefixOf = (baseUrl: string): string => urlPath(baseUrl).replace(/\/+$/, "");
+
+export const json = (
+  status: number,
+  payload: unknown,
+  headers: ReadonlyArray<Header> = [],
+): Reply => {
+  const body = bytes(pyJson(payload));
+  return {
+    status,
+    headers: [
+      ["Content-Type", "application/json; charset=utf-8"],
+      NO_STORE,
+      ["X-Content-Type-Options", "nosniff"],
+      ["Content-Length", String(body.length)],
+      ...headers,
+    ],
+    body,
+  };
+};
+
+export interface HtmlOptions {
+  readonly web?: boolean;
+  readonly cookie?: string | ReadonlyArray<string> | undefined;
+  readonly scriptNonce?: string | undefined;
+}
+
+/** An HTML page. A management page with `scriptNonce` can run only its nonced scripts. */
+export const html = (status: number, body: string, options: HtmlOptions = {}): Reply => {
+  const raw = bytes(body);
+  const web = options.web === true;
+  const formPolicy = web ? "'self'" : "'none'";
+  const fontPolicy = web ? "font-src 'self'; " : "";
+  const scriptPolicy =
+    web && options.scriptNonce
+      ? `script-src 'nonce-${options.scriptNonce}'; connect-src 'self'; `
+      : "script-src 'none'; ";
+  const cookies =
+    options.cookie === undefined
+      ? []
+      : typeof options.cookie === "string"
+        ? [options.cookie]
+        : options.cookie;
+  return {
+    status,
+    headers: [
+      ["Content-Type", "text/html; charset=utf-8"],
+      NO_STORE,
+      ["X-Content-Type-Options", "nosniff"],
+      [
+        "Content-Security-Policy",
+        `default-src 'none'; ${scriptPolicy}style-src 'unsafe-inline'; img-src https: data:; ` +
+          `${fontPolicy}base-uri 'none'; frame-ancestors 'none'; form-action ${formPolicy}`,
+      ],
+      ["Referrer-Policy", web ? "same-origin" : "no-referrer"],
+      ["X-Frame-Options", "DENY"],
+      ...cookies.map((value): Header => ["Set-Cookie", value]),
+      ["Content-Length", String(raw.length)],
+    ],
+    body: raw,
+  };
+};
+
+/** A hashed static asset: immutable, with its own locked-down CSP. */
+export const asset = (body: Uint8Array, contentType: string, etag: string): Reply => ({
+  status: 200,
+  headers: [
+    ["Content-Type", contentType],
+    ["Cache-Control", "public, max-age=31536000, immutable"],
+    ["X-Content-Type-Options", "nosniff"],
+    ["Content-Security-Policy", "default-src 'none'"],
+    ["ETag", etag],
+    ["Content-Length", String(body.length)],
+  ],
+  body,
+});
+
+/** `redirect()`: a 303 to `baseUrl + path`, with optional cookies. */
+export const redirect = (
+  ctx: Pick<Ctx, "baseUrl">,
+  path: string,
+  cookie?: string | ReadonlyArray<string>,
+): Reply => {
+  const cookies = cookie === undefined ? [] : typeof cookie === "string" ? [cookie] : cookie;
+  return {
+    status: 303,
+    headers: [
+      ["Location", ctx.baseUrl.replace(/\/+$/, "") + path],
+      NO_STORE,
+      ["Content-Length", "0"],
+      ...cookies.map((value): Header => ["Set-Cookie", value]),
+    ],
+  };
+};
+
+const withQuery = (location: string, query: string): string =>
+  query !== "" && SAFE_QUERY_RE.test(query) ? `${location}?${query}` : location;
+
+/** `send_draft_redirect`: a 302 inside this server. */
+export const draftRedirect = (
+  ctx: Pick<Ctx, "baseUrl">,
+  targetPath: string,
+  query: string,
+): Reply => {
+  const prefix = prefixOf(ctx.baseUrl);
+  const location = prefix !== "" ? `${prefix}${targetPath}` : targetPath;
+  return empty(302, [["Location", withQuery(location, query)], NO_STORE, ["Content-Length", "0"]]);
+};
+
+/** `send_view_redirect`: a 308 to the view base URL. */
+export const viewRedirect = (redirectBase: string, path: string, query: string): Reply =>
+  empty(308, [
+    ["Location", withQuery(`${redirectBase}${path}`, query)],
+    NO_STORE,
+    ["Content-Length", "0"],
+  ]);
+
+/** `send_sign_in_redirect`: a 302 to sign-in, returning to `relativeTarget`. */
+export const signInRedirect = (ctx: Pick<Ctx, "baseUrl">, relativeTarget: string): Reply =>
+  empty(302, [
+    [
+      "Location",
+      `${ctx.baseUrl.replace(/\/+$/, "")}/auth/sign-in?next=${quote(relativeTarget, "/")}`,
+    ],
+    NO_STORE,
+    ["Content-Length", "0"],
+  ]);
+
+export const storageUnavailable = (): Reply =>
+  json(503, { ok: false, error: "Storage unavailable." });
+
+export const unauthorized = (): Reply =>
+  json(401, { ok: false, error: "Missing or invalid API token." });
+
+export interface DocumentOptions {
+  readonly headOnly?: boolean;
+  readonly draftId?: string;
+  readonly version?: number;
+  readonly allowInlineScripts?: boolean;
+  readonly cookies?: ReadonlyArray<string>;
+  readonly viewToken?: string | undefined;
+  readonly chrome?: string | undefined;
+}
+
+/** `send_document`: a stored draft page with view tokens and the optional top bar. */
+export const document = (body: string, options: DocumentOptions): Reply => {
+  // Add view tokens before the top bar, so no bar link gets a `tv` token.
+  let served = options.viewToken ? HtmlRewriters.addViewTokens(body, options.viewToken) : body;
+  let chrome = options.chrome;
+  if (chrome) {
+    const withBar = HtmlRewriters.injectChromeBar(served, chrome);
+    if (withBar === undefined) {
+      chrome = undefined;
+    } else {
+      served = withBar;
+    }
+  }
+  const raw = bytes(served);
+  return {
+    status: 200,
+    headers: [
+      ["Content-Type", "text/html; charset=utf-8"],
+      NO_STORE,
+      ["X-Content-Type-Options", "nosniff"],
+      ["Referrer-Policy", "no-referrer"],
+      ["X-Frame-Options", "DENY"],
+      ...Brand.draftResponseHeaders(options.draftId ?? "", options.version ?? 1, {
+        contentSha256: sha256Text(body),
+        ...(chrome ? { chrome: "bar" } : {}),
+      }),
+      [
+        "Content-Security-Policy",
+        HtmlValidator.draftContentSecurityPolicy(options.allowInlineScripts === true),
+      ],
+      ...(options.cookies ?? []).map((value): Header => ["Set-Cookie", value]),
+      ["Content-Length", String(raw.length)],
+    ],
+    body: raw,
+  };
+};

@@ -30,6 +30,7 @@ jobs:
       system_installer: ${{ steps.scope.outputs.system_installer }}
       distributions: ${{ steps.scope.outputs.distributions }}
       container: ${{ steps.scope.outputs.container }}
+      node: ${{ steps.scope.outputs.node }}
       python_versions: ${{ steps.scope.outputs.python_versions }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -278,22 +279,123 @@ jobs:
             )
           done
 
+  node:
+    # The Effect packages: format, lint, types, and unit tests. Then the same black-box tests
+    # that check the Python server run against `node packages/server/src/main.ts`.
+    needs: scope
+    if: needs.scope.outputs.node == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+      - run: uv sync --locked --python "$pythonLocation/bin/python"
+      # Node 25 and later do not ship corepack. Install the version that package.json pins.
+      - run: npm install --global pnpm@12.23.0
+      - run: pnpm install --frozen-lockfile
+      - name: Format, lint, typecheck, and test the packages
+        env:
+          PRESSBED_PYTHON: ${{ github.workspace }}/.venv/bin/python
+        run: pnpm run ci
+      - name: Run the parity tests against the Node server
+        env:
+          TAILPLAN_SERVER_CMD: node packages/server/src/main.ts
+        run: uv run --no-sync python -m pytest -q tests/test_effect_parity_oracle.py tests/test_postplan_006.py --junitxml=test-results/effect-parity.xml
+      - run: uv run --no-sync python tests/check_junit.py test-results/effect-parity.xml --minimum 80
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: node-parity
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: error
+
   container:
     needs: scope
     if: needs.scope.outputs.container == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: docker build --tag pressbed:ci .
+      - name: Check that the image has no Python
+        run: |
+          if docker run --rm --entrypoint /bin/sh pressbed:ci -c 'command -v python || command -v python3'; then
+            echo "The image must not contain Python." >&2
+            exit 1
+          fi
+      - name: Smoke test the hardened container
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/container-smoke"
+          mkdir -p "$work"
+          token="ci-smoke-$(openssl rand -hex 16)"
+          # A root-owned 0400 secret, as Docker secrets and Compose mount it.
+          printf '%s\n' "$token" | sudo tee "$work/upload-token" > /dev/null
+          sudo chown root:root "$work/upload-token"
+          sudo chmod 0400 "$work/upload-token"
+          docker volume create pressbed-smoke-data > /dev/null
+          cid="$(docker run --detach --read-only \
+            --cap-drop=ALL --cap-add=CHOWN --cap-add=DAC_READ_SEARCH --cap-add=FOWNER \
+            --cap-add=SETGID --cap-add=SETUID --security-opt no-new-privileges:true \
+            --tmpfs /tmp:size=16m,mode=1777 --tmpfs /run/tailplan:size=1m,mode=0700 \
+            --volume "$work/upload-token:/run/secrets/tailplan_upload_token:ro" \
+            --volume pressbed-smoke-data:/var/lib/tailplan \
+            --publish 127.0.0.1:9127:9127 pressbed:ci)"
+          cleanup() {
+            docker logs "$cid" || true
+            docker rm --force "$cid" > /dev/null || true
+            docker volume rm pressbed-smoke-data > /dev/null || true
+            sudo rm -rf "$work"
+          }
+          trap cleanup EXIT
+          base=http://127.0.0.1:9127
+          for _ in $(seq 1 60); do
+            curl --silent --fail "$base/readyz" > /dev/null && break
+            sleep 1
+          done
+          curl --silent --fail "$base/readyz" > /dev/null
+          # The server runs as the runtime user, and the staged secret is private to it.
+          test "$(docker exec "$cid" awk '/^Uid:/ {print $2, $3, $4, $5}' /proc/1/status)" = "10001 10001 10001 10001"
+          test "$(docker exec --user 10001:10001 "$cid" stat -c '%a %u:%g' /run/tailplan/upload-token)" = "400 10001:10001"
+          # The image filesystem is read-only.
+          if docker exec "$cid" touch /app/should-fail; then
+            echo "The image filesystem must be read-only." >&2
+            exit 1
+          fi
+          docker exec "$cid" pressbed-server healthcheck
+          docker exec "$cid" tailplan-server --help > /dev/null
+          # Upload, read back, and delete over HTTP.
+          page='<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>CI smoke</title></head><body><p>container smoke</p></body></html>'
+          body="$(jq --null-input --arg html "$page" '{html: $html, filename: "smoke.html"}')"
+          response="$(curl --silent --show-error --fail --request POST "$base/api/uploads" \
+            --header "Authorization: Bearer $token" --header 'Content-Type: application/json' --data "$body")"
+          draft="$(jq --raw-output .draftId <<< "$response")"
+          test -n "$draft" && test "$draft" != null
+          curl --silent --show-error --fail "$base/d/$draft/share" > /dev/null
+          view="$(curl --silent --show-error --fail "$base/d/$draft")"
+          grep --quiet 'container smoke' <<< "$view"
+          curl --silent --show-error --fail --request DELETE "$base/api/drafts/$draft" \
+            --header "Authorization: Bearer $token" > /dev/null
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/d/$draft")" = 404
 
   quality-gate:
     # The one required check. It fails when any job fails or is cancelled. A
     # path-scoped job may be skipped only when the scope job said `false` for it.
     if: always()
-    needs: [scope, lint, tests, system-installer, browser, interop, distributions, container]
+    needs: [scope, lint, tests, system-installer, browser, interop, distributions, container, node]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -311,6 +413,7 @@ jobs:
               'interop': 'interop',
               'distributions': 'distributions',
               'container': 'container',
+              'node': 'node',
           }
           assert set(results) == always | set(scoped), sorted(results)
           problems = {name: results[name]['result'] for name in always if results[name]['result'] != 'success'}

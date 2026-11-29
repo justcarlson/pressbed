@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, quote, urlparse
 
 import jwt
 
+import entrypoint_harness
 import tailplan_server as server
 from auth_harness import SESSION_SECRET, TOKEN, AuthCase, cookie_pair
 from fake_idp import CLIENT_ID, CLIENT_SECRET
@@ -683,7 +684,9 @@ class AuditTests(AuthCase):
 class InteropGateDocumentation(unittest.TestCase):
     def test_entrypoint_and_compose_pass_every_new_setting(self) -> None:
         compose = (ROOT / "compose.yaml").read_text()
-        entrypoint = (ROOT / "docker-entrypoint.py").read_text()
+        entrypoint = (ROOT / "docker-entrypoint.sh").read_text()
+        legacy_entrypoint = (ROOT / "docker-entrypoint.py").read_text()
+        suffixes = set(entrypoint_harness.optional_suffixes(entrypoint))
         source = (ROOT / "tailplan_server.py").read_text()
         for name in ("TAILPLAN_AUTH_MODES", "TAILPLAN_OIDC_ISSUER", "TAILPLAN_OIDC_CLIENT_ID",
                      "TAILPLAN_OIDC_CLIENT_SECRET_FILE", "TAILPLAN_OIDC_SCOPES", "TAILPLAN_OIDC_GROUPS_CLAIM",
@@ -692,10 +695,12 @@ class InteropGateDocumentation(unittest.TestCase):
                      "TAILPLAN_MAX_VISIBILITY", "TAILPLAN_TAILSCALE_VIEWER"):
             self.assertIn(name + ": ${" + name + ":-}", compose)
             suffix = name.removeprefix("TAILPLAN_")
-            self.assertIn(f'"{suffix}"', entrypoint)
+            self.assertIn(suffix, suffixes)
+            self.assertIn(f'"{suffix}"', legacy_entrypoint)  # Wave 5 retires the Python entrypoint.
             self.assertIn(f'"{suffix}"', source)
         self.assertIn("oidc-client-secret", entrypoint)
-        self.assertIn('".[oidc]"', (ROOT / "Dockerfile").read_text())
+        # The Node image has no Python extras to install: OIDC ships with the server packages.
+        self.assertNotIn("[oidc]", (ROOT / "Dockerfile").read_text())
         self.assertEqual(['PyJWT[crypto]>=2.10,<3'],
                          json.loads(json.dumps(__import__("tomllib").loads(
                              (ROOT / "pyproject.toml").read_text())["project"]["optional-dependencies"]["oidc"])))

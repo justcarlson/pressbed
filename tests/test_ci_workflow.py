@@ -28,6 +28,7 @@ SCOPED_JOBS = {
     'interop': 'interop',
     'distributions': 'distributions',
     'container': 'container',
+    'node': 'node',
 }
 
 
@@ -183,6 +184,37 @@ def test_interop_lane_signs_in_through_keycloak_and_rejects_skips():
                   'test_oidc_interop.py', 'test_tailplan_ui_wireframes_browser.py', 'test_ui_gallery_browser.py',
                   'test_chrome_bar_browser.py', 'test_share_duo_browser.py'):
         assert f'--ignore=tests/{gated}' in unit
+
+
+def test_node_lane_runs_the_packages_and_the_parity_tests_against_the_node_server():
+    job = workflow('ci.yml')['jobs']['node']
+    script = commands(job)
+    for required in ('npm install --global pnpm@12.23.0', 'pnpm install --frozen-lockfile', 'pnpm run ci',
+                     'tests/test_effect_parity_oracle.py', 'tests/test_postplan_006.py',
+                     '--junitxml=test-results/effect-parity.xml',
+                     'check_junit.py test-results/effect-parity.xml --minimum 80'):
+        assert required in script, required
+    assert 'uv sync --locked' in script
+    setup = next(step for step in job['steps'] if step.get('uses', '').startswith('actions/setup-node@'))
+    assert setup['with']['node-version'] == '26'
+    ci = next(step for step in job['steps'] if step.get('run') == 'pnpm run ci')
+    assert ci['env']['PRESSBED_PYTHON'] == '${{ github.workspace }}/.venv/bin/python'
+    parity = next(step for step in job['steps'] if 'test_effect_parity_oracle.py' in step.get('run', ''))
+    assert parity['env']['TAILPLAN_SERVER_CMD'] == 'node packages/server/src/main.ts'
+    upload = next(step for step in job['steps'] if step.get('uses', '').startswith('actions/upload-artifact@'))
+    assert upload['if'] == 'always()' and upload['with']['if-no-files-found'] == 'error'
+
+
+def test_container_lane_smoke_tests_the_hardened_image_without_python():
+    script = commands(workflow('ci.yml')['jobs']['container'])
+    for required in ('docker build', "command -v python || command -v python3",
+                     '--read-only', '--cap-drop=ALL', '--cap-add=SETUID', '--cap-add=SETGID',
+                     'no-new-privileges:true', '--tmpfs /tmp', '--tmpfs /run/tailplan',
+                     '10001 10001 10001 10001', '400 10001:10001', 'touch /app/should-fail',
+                     'pressbed-server healthcheck', 'tailplan-server --help',
+                     '/api/uploads', '/share', '--request DELETE'):
+        assert required in script, required
+    assert 'python' not in script.replace("command -v python || command -v python3", '')
 
 
 def test_packaging_cannot_be_satisfied_by_checkout_imports():

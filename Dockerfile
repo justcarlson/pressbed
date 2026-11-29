@@ -1,34 +1,63 @@
-FROM python:3.13-slim AS runtime
+# The image runs Node natively. Node 26 strips TypeScript types, so the server needs no compile step.
+FROM node:26-slim AS source
+
+# Node 25 and later do not ship corepack. Install the pnpm version that package.json pins.
+RUN npm install --global pnpm@12.23.0
+
+# pnpm stops to ask before it changes node_modules when it sees no terminal. CI=true answers for it.
+ENV CI=true
+WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
+COPY packages ./packages
+# The packages read these data folders from the repository root. The build context drops their .py files.
+COPY tailplan_ui ./tailplan_ui
+COPY tailplan_themes ./tailplan_themes
+COPY tailplan_web ./tailplan_web
+
+# Build the dashboard script now. The runtime filesystem is read-only and has no esbuild step.
+FROM source AS dashboard
+RUN pnpm install --frozen-lockfile --ignore-scripts \
+    && pnpm --filter @pressbed/server run build:dashboard
+
+# Install only the packages that the server needs at run time.
+FROM source AS production
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts
+COPY --from=dashboard /app/packages/server/dist/dashboard.js ./packages/server/dist/dashboard.js
+
+FROM node:26-slim AS runtime
 
 LABEL org.opencontainers.image.title="Pressbed" \
       org.opencontainers.image.source="https://github.com/justcarlson/pressbed" \
       org.opencontainers.image.licenses="MIT"
 
 # No PRESSBED_* or TAILPLAN_* defaults here: an image default would clash with whichever name
-# the operator sets. docker-entrypoint.py applies the defaults (host 0.0.0.0, port 9127, data
+# the operator sets. The entrypoint applies the defaults (host 0.0.0.0, port 9127, data
 # /var/lib/tailplan, token /run/secrets/tailplan_upload_token) when neither name is set.
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+ENV NODE_ENV=production
 
 RUN groupadd --gid 10001 tailplan \
     && useradd --uid 10001 --gid tailplan --no-create-home --home-dir /var/lib/tailplan --shell /usr/sbin/nologin tailplan \
     && install -d -o tailplan -g tailplan -m 0700 /var/lib/tailplan
 
 WORKDIR /app
-COPY pyproject.toml README.md LICENSE THIRD_PARTY_NOTICES.md pressbed_brand.py pressbed_cli.py pressbed_server.py tailplan_server.py tailplan_cli.py ./
-COPY tailplan_cli_templates ./tailplan_cli_templates
-COPY skills/pressbed ./skills/pressbed
-COPY tailplan_themes ./tailplan_themes
-COPY tailplan_web ./tailplan_web
-COPY tailplan_ui ./tailplan_ui
-COPY --chmod=0755 docker-entrypoint.py /usr/local/bin/tailplan-container-entrypoint
-RUN python -m pip install --no-cache-dir --no-compile ".[oidc]" \
-    && ln -s "$(command -v pressbed-server)" /usr/local/bin/tailplan-server
+COPY --from=production /app ./
+COPY README.md LICENSE THIRD_PARTY_NOTICES.md ./
+
+# The wrapper names the prebuilt dashboard script. The old command name stays as a link.
+RUN printf '%s\n' \
+      '#!/bin/sh' \
+      'PRESSBED_DASHBOARD_BUNDLE=${PRESSBED_DASHBOARD_BUNDLE:-/app/packages/server/dist/dashboard.js}' \
+      'export PRESSBED_DASHBOARD_BUNDLE' \
+      'exec node /app/packages/server/src/main.ts "$@"' \
+      > /usr/local/bin/pressbed-server \
+    && chmod 0755 /usr/local/bin/pressbed-server \
+    && ln -s pressbed-server /usr/local/bin/tailplan-server
+COPY --chmod=0755 docker-entrypoint.sh /usr/local/bin/tailplan-container-entrypoint
 
 EXPOSE 9127
 VOLUME ["/var/lib/tailplan"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-    CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/readyz' % (os.environ.get('PRESSBED_PORT') or os.environ.get('TAILPLAN_PORT') or '9127'), timeout=3).read()"]
+    CMD ["pressbed-server", "healthcheck"]
 
 ENTRYPOINT ["tailplan-container-entrypoint"]
 CMD ["pressbed-server"]

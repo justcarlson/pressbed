@@ -19,7 +19,7 @@ import re
 import subprocess
 import sys
 
-LANES = ("browser", "interop", "system_installer", "distributions", "container")
+LANES = ("browser", "interop", "system_installer", "distributions", "container", "node")
 PULL_REQUEST_PYTHON = ["3.11", "3.13"]
 FULL_PYTHON = ["3.11", "3.12", "3.13"]
 
@@ -32,9 +32,14 @@ COMMON_SKIP = (
     ".github/workflows/container.yml", ".github/workflows/release.yml",
     "tests/test_ci_workflow.py", "tests/test_ci_scope.py",
 )
-DOCKER_FILES = ("Dockerfile", ".dockerignore", "compose.yaml", "docker-entrypoint.py")
+DOCKER_FILES = ("Dockerfile", ".dockerignore", "compose.yaml", "docker-entrypoint.py", "docker-entrypoint.sh")
 INSTALL_FILES = ("install.sh", "install-client.sh", "install-ssh-publisher.sh", "systemd/**")
 PACKAGE_DOCS = ("README.md", "LICENSE", "THIRD_PARTY_NOTICES.md")
+# The Node workspace: the Effect packages and the files that pin their tools. The Python lanes
+# never read them. `package.json` is not here because the npm distribution is built from it.
+NODE_FILES = (
+    "packages/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json", ".oxlintrc.jsonc",
+)
 
 BROWSER_TESTS = (
     "tests/test_*_browser.py", "tests/test_theme_browser.py", "tests/test_duo_themes.py",
@@ -46,32 +51,47 @@ BROWSER_SUPPORT = (
     "tests/test_tailscale_viewer.py", "tests/check_junit.py", "tests/fixtures/**",
 )
 
+# The Node lane runs these Python files. A test checks that this list stays complete.
+NODE_TESTS = (
+    "tests/test_effect_parity_oracle.py", "tests/test_postplan_006.py", "tests/auth_harness.py",
+    "tests/fake_idp.py", "tests/check_junit.py", "tests/fixtures/**",
+)
+
 # lane -> (files that are safe to skip, files that always keep the lane on).
 # `keep` wins over `skip`. A file in neither list keeps the lane on.
 RULES = {
     "browser": (
-        COMMON_SKIP + DOCKER_FILES + INSTALL_FILES + PACKAGE_DOCS + ("bin/**", "tests/**"),
+        COMMON_SKIP + DOCKER_FILES + INSTALL_FILES + PACKAGE_DOCS + NODE_FILES
+        + ("package.json", "bin/**", "tests/**"),
         BROWSER_TESTS + BROWSER_SUPPORT,
     ),
     "interop": (
-        COMMON_SKIP + DOCKER_FILES + INSTALL_FILES + PACKAGE_DOCS
-        + ("bin/**", "scripts/**", "tailplan_themes/**", "tailplan_ui/**", "tests/**"),
+        COMMON_SKIP + DOCKER_FILES + INSTALL_FILES + PACKAGE_DOCS + NODE_FILES
+        + ("package.json", "bin/**", "scripts/**", "tailplan_themes/**", "tailplan_ui/**", "tests/**"),
         ("tests/test_oidc_interop.py", "tests/auth_harness.py", "tests/fake_idp.py",
          "tests/check_junit.py"),
     ),
     "system_installer": (
-        COMMON_SKIP + DOCKER_FILES + PACKAGE_DOCS
-        + ("scripts/**", "tailplan_themes/**", "tailplan_ui/**", "tailplan_web/**", "tests/**"),
+        COMMON_SKIP + DOCKER_FILES + PACKAGE_DOCS + NODE_FILES
+        + ("package.json", "scripts/**", "tailplan_themes/**", "tailplan_ui/**", "tailplan_web/**", "tests/**"),
         ("tests/test_install.py", "tests/test_ssh_publisher.py", "tests/check_junit.py"),
     ),
     "distributions": (
-        COMMON_SKIP + DOCKER_FILES + INSTALL_FILES
+        COMMON_SKIP + DOCKER_FILES + INSTALL_FILES + NODE_FILES
         + ("bin/**", "scripts/**", ".gitignore", "tests/**"),
         ("tests/check_distribution.py",),
     ),
+    # The image is built from the packages, the lockfile, the data folders, and the entrypoint.
     "container": (
-        COMMON_SKIP + INSTALL_FILES + ("bin/**", "scripts/**", ".gitignore", "tests/**"),
+        COMMON_SKIP + INSTALL_FILES + ("bin/**", "scripts/**", ".gitignore", ".oxlintrc.jsonc", "tests/**"),
         (),
+    ),
+    # The Node lane runs the Effect packages against the Python reference. It reads the parity
+    # tests, their helpers, and the golden fixtures. Python sources are not named, so they keep it on.
+    "node": (
+        COMMON_SKIP + DOCKER_FILES + INSTALL_FILES + PACKAGE_DOCS
+        + ("bin/**", "scripts/**", ".gitignore", "tests/**"),
+        NODE_TESTS,
     ),
 }
 
@@ -163,6 +183,19 @@ def self_test() -> None:
     assert pr("tests/test_install.py", "tests/test_ssh_publisher.py") == only("system_installer")
     assert pr("tests/check_distribution.py") == only("distributions")
     assert pr("Dockerfile") == only("container")
+    assert pr("docker-entrypoint.sh") == only("container")
+    assert pr("docker-entrypoint.py") == only("container")
+    # The Node workspace runs the Node lane and builds into the image. No Python lane reads it.
+    for path in ("packages/server/src/main.ts", "packages/core/test/oidc.test.ts", "pnpm-lock.yaml",
+                 "pnpm-workspace.yaml", "tsconfig.json"):
+        assert pr(path) == only("node", "container"), path
+    assert pr(".oxlintrc.jsonc") == only("node")
+    # The npm distribution is built from `package.json`, so that file also runs the build lane.
+    assert pr("package.json") == only("node", "container", "distributions")
+    # The parity tests and their fixtures run in the Node lane. Shared helpers keep the old lanes on.
+    assert pr("tests/test_effect_parity_oracle.py", "tests/fixtures/effect_parity/a.json") == only("browser", "node")
+    assert pr("tests/test_postplan_006.py") == only("node")
+    assert pr("tests/fake_idp.py") == only("browser", "interop", "node")
     assert pr("install.sh") == only("system_installer")
     assert pr("bin/tailplan-share") == only("system_installer")
     # Packaging and build inputs run the build lanes.

@@ -557,14 +557,15 @@ class RankedDirectoryTests(Wave1Case):
         self.assertEqual(1, group["memberCount"])
 
     def test_hidden_workspace_membership_never_leaks_via_member_count_or_rank(self) -> None:
-        # Bob shares only a hidden workspace with family; Alice cannot see family at all.
-        bob_hidden = self.oidc_login(sub="hidden-fam", email="hidden@example.test", name="Hidden Member",
-                                     groups=["family"])
+        # Aaron belongs to family and hidden collab; Zoe belongs only to family.
+        self.oidc_login(sub="aaron", email="aaron@example.test", name="Aaron HiddenCollab",
+                        groups=["family", "collabteam"])
+        self.oidc_login(sub="zoe", email="zoe@example.test", name="Zoe FamilyOnly", groups=["family"])
         status, body = self.sharing(self.zach_key)
         self.assertEqual(200, status, body)
         self.assertFalse(any(item["value"] == "family" for item in body["directory"]["groups"]))
-        self.assertNotIn("hidden@example.test", json.dumps(body["directory"]))
-        # Grant mom editor access on a collab workspace draft; ranking uses only mom's visible workspaces.
+        self.assertNotIn("zoe@example.test", json.dumps(body["directory"]))
+        # Grant mom editor access on the collab draft; ranking uses only mom's visible workspaces.
         self.sharing(self.boss_key, "POST", {"visibility": "workspace"})
         self.sharing(self.boss_key, "POST", {"type": "email", "value": "mom@family.test", "role": "editor"},
                      "/grants")
@@ -572,8 +573,7 @@ class RankedDirectoryTests(Wave1Case):
         status, mom_body = self.sharing(mom_key)
         self.assertEqual(200, status, mom_body)
         ranked_people = [item["value"] for item in mom_body["directory"]["ranked"] if item["type"] != "group"]
-        self.assertEqual(sorted(ranked_people), ranked_people)
-        del bob_hidden
+        self.assertEqual(["aaron@example.test", "zoe@example.test"], ranked_people)
 
     def test_recent_grants_by_this_caller_come_first(self) -> None:
         other = self.upload("<title>Other</title>", token=self.zach_key, workspace="collab", visibility="private")

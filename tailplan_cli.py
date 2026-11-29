@@ -2500,7 +2500,7 @@ def _legacy_mirror_allowed(state: Path) -> bool:
         return False
     for line in lines:
         text = line.strip()
-        if text and not text.startswith("#") and not text.startswith("TAILPLAN_BASE_URL="):
+        if text and not text.startswith("#") and not text.startswith(("PRESSBED_BASE_URL=", "TAILPLAN_BASE_URL=")):
             return False
     return True
 
@@ -2535,7 +2535,7 @@ def _import_legacy(document: dict, new_origin: str) -> None:
     if document["origins"] or _env("TOKEN_FILE"):
         return
     state = tailplan_state_dir()
-    legacy_url = _env_value(state / "env", "TAILPLAN_BASE_URL").strip('"')
+    legacy_url = (_env_value(state / "env", "PRESSBED_BASE_URL") or _env_value(state / "env", "TAILPLAN_BASE_URL")).strip('"')
     legacy_origin = origin_of(legacy_url)
     try:
         legacy_key = (state / "token").read_text(encoding="utf-8").strip()
@@ -2616,9 +2616,14 @@ def default_base_url() -> str:
         raise ConfigurationFailure(
             "Pressbed configuration could not be read; check ~/.pressbed/env permissions and UTF-8."
         ) from error
+    legacy_base = ""
     for line in env_text.splitlines():
-        if line.startswith("TAILPLAN_BASE_URL="):
+        if line.startswith("PRESSBED_BASE_URL="):
             return line.split("=", 1)[1].strip().strip('"')
+        if line.startswith("TAILPLAN_BASE_URL=") and not legacy_base:
+            legacy_base = line.split("=", 1)[1].strip().strip('"')
+    if legacy_base:
+        return legacy_base
     try:
         ip = subprocess.check_output(
             ["tailscale", "ip", "-4"], text=True, stderr=subprocess.DEVNULL
@@ -4335,7 +4340,10 @@ def clean_env_tag(text: str) -> str | None:
 def default_tags_from_env(environ=None) -> list[str]:
     """Read PRESSBED_PROJECT and PRESSBED_TAGS (or the legacy TAILPLAN_ names). Skip anything unusable. Never use the working folder."""
     environ = os.environ if environ is None else environ
-    candidates = [pressbed_brand.resolve_env("PROJECT", environ=environ)] + pressbed_brand.resolve_env("TAGS", environ=environ).split(",")
+    try:
+        candidates = [pressbed_brand.resolve_env("PROJECT", environ=environ)] + pressbed_brand.resolve_env("TAGS", environ=environ).split(",")
+    except ValueError as error:
+        raise ConfigurationFailure(str(error)) from error
     tags: list[str] = []
     for candidate in candidates:
         tag = clean_env_tag(candidate)

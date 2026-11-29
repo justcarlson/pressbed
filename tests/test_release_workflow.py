@@ -94,3 +94,19 @@ def test_release_actions_use_commit_pins() -> None:
         for step in job.get("steps", []):
             if "uses" in step:
                 assert re.fullmatch(r"[\w-]+/[\w-]+@[0-9a-f]{40}", step["uses"])
+
+
+def test_package_publish_jobs_are_gated_and_use_oidc() -> None:
+    jobs = yaml.load(WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)["jobs"]
+    for name in ("build-packages", "publish-pypi", "publish-npm"):
+        job = jobs[name]
+        assert job["if"] == "github.repository == 'justcarlson/pressbed'"
+        needs = job["needs"]
+        assert "verify-tag" in needs and "quality" in needs
+    for name in ("publish-pypi", "publish-npm"):
+        assert jobs[name]["permissions"]["id-token"] == "write"
+        assert "build-packages" in jobs[name]["needs"]
+    setup_node = next(
+        step for step in jobs["publish-npm"]["steps"] if step.get("uses", "").startswith("actions/setup-node@")
+    )
+    assert "registry-url" not in setup_node.get("with", {})

@@ -602,12 +602,13 @@ for source in \
   bin/tailplan-share \
   bin/tailplan \
   bin/tailplan-share-public \
+  skills/pressbed/SKILL.md \
   skills/tailplan/SKILL.md \
   systemd/tailplan.service; do
   [[ -f "$SCRIPT_DIR/$source" && ! -L "$SCRIPT_DIR/$source" ]] || die "Missing canonical source: $source"
 done
 STAGE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/tailplan-install.XXXXXX")"
-mkdir -p "$STAGE_DIR/bin" "$STAGE_DIR/skills/tailplan" "$STAGE_DIR/systemd"
+mkdir -p "$STAGE_DIR/bin" "$STAGE_DIR/skills/pressbed" "$STAGE_DIR/skills/tailplan" "$STAGE_DIR/systemd"
 cp -a "$SCRIPT_DIR/tailplan_ui" "$STAGE_DIR/tailplan_ui"
 find "$STAGE_DIR/tailplan_ui" -type d -name __pycache__ -prune -exec rm -rf {} +
 (cd "$STAGE_DIR" && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$STAGE_DIR" python3 -c 'import tailplan_ui; tailplan_ui.catalog(); tailplan_ui.bundler.chunks()')
@@ -628,6 +629,7 @@ install -m 755 "$SCRIPT_DIR/bin/run-tailplan" "$STAGE_DIR/bin/run-tailplan"
 install -m 755 "$SCRIPT_DIR/bin/tailplan-share" "$STAGE_DIR/bin/tailplan-share"
 install -m 755 "$SCRIPT_DIR/bin/tailplan" "$STAGE_DIR/bin/tailplan"
 install -m 755 "$SCRIPT_DIR/bin/tailplan-share-public" "$STAGE_DIR/bin/tailplan-share-public"
+install -m 644 "$SCRIPT_DIR/skills/pressbed/SKILL.md" "$STAGE_DIR/skills/pressbed/SKILL.md"
 install -m 644 "$SCRIPT_DIR/skills/tailplan/SKILL.md" "$STAGE_DIR/skills/tailplan/SKILL.md"
 install -m 644 "$SCRIPT_DIR/systemd/tailplan.service" "$STAGE_DIR/systemd/tailplan.service"
 bash -n "$STAGE_DIR/bin/run-tailplan"
@@ -1121,8 +1123,9 @@ cp -a "$STAGE_DIR/tailplan_cli_templates" "$APP_DIR/tailplan_cli_templates"
 find "$APP_DIR/tailplan_cli_templates" -type d -exec chmod 755 {} +
 find "$APP_DIR/tailplan_cli_templates" -type f -exec chmod 644 {} +
 rm -rf -- "$APP_DIR/skills"
-mkdir -p "$APP_DIR/skills/tailplan"
-chmod 755 "$APP_DIR/skills" "$APP_DIR/skills/tailplan"
+mkdir -p "$APP_DIR/skills/pressbed" "$APP_DIR/skills/tailplan"
+chmod 755 "$APP_DIR/skills" "$APP_DIR/skills/pressbed" "$APP_DIR/skills/tailplan"
+install -m 644 "$STAGE_DIR/skills/pressbed/SKILL.md" "$APP_DIR/skills/pressbed/SKILL.md"
 install -m 644 "$STAGE_DIR/skills/tailplan/SKILL.md" "$APP_DIR/skills/tailplan/SKILL.md"
 printf '%s\n' "$APP_DIR" > "$BIN_DIR/.tailplan-share-dir"
 chmod 644 "$BIN_DIR/.tailplan-share-dir"
@@ -1350,6 +1353,7 @@ verify_installed_file "$STAGE_DIR/pressbed_server.py" "$APP_DIR/pressbed_server.
 verify_installed_file "$STAGE_DIR/tailplan_server.py" "$APP_DIR/tailplan_server.py" 755
 verify_installed_file "$STAGE_DIR/tailplan_cli.py" "$APP_DIR/tailplan_cli.py" 644
 diff -r "$STAGE_DIR/tailplan_cli_templates" "$APP_DIR/tailplan_cli_templates" >/dev/null || die "Installed CLI templates mismatch."
+verify_installed_file "$STAGE_DIR/skills/pressbed/SKILL.md" "$APP_DIR/skills/pressbed/SKILL.md" 644
 verify_installed_file "$STAGE_DIR/skills/tailplan/SKILL.md" "$APP_DIR/skills/tailplan/SKILL.md" 644
 [[ "$(cat "$BIN_DIR/.tailplan-share-dir")" == "$APP_DIR" ]] || die "Installed CLI marker mismatch."
 verify_installed_file "$STAGE_DIR/bin/run-tailplan" "$APP_DIR/bin/run-tailplan" 755

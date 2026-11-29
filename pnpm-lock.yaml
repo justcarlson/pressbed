@@ -232,6 +232,27 @@ importers:
         specifier: 4.11.0
         version: 4.11.0
 
+  packages/server:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 4.1.7
+        version: 4.1.7(effect@4.1.7)(redis@6.4.0)
+      '@effect/sql-sqlite-node':
+        specifier: 4.1.7
+        version: 4.1.7(effect@4.1.7)
+      '@pressbed/core':
+        specifier: workspace:*
+        version: link:../core
+      '@pressbed/themes':
+        specifier: workspace:*
+        version: link:../themes
+      '@pressbed/ui':
+        specifier: workspace:*
+        version: link:../ui
+      effect:
+        specifier: 4.1.7
+        version: 4.1.7
+
   packages/themes:
     dependencies:
       '@pressbed/ui':
@@ -264,6 +285,11 @@ packages:
     peerDependencies:
       effect: ^4.1.7
       redis: '>=5.1.0 <7.0.0'
+
+  '@effect/sql-sqlite-node@4.1.7':
+    resolution: {integrity: sha512-xefsa1OXteTe4zJBFt0ze0B0lE7kHq6OYtyqqgACv8CzwEhuGw/0HDLrms3FbEr2ZDJn8t+HGtUQAjO5dvfcpA==}
+    peerDependencies:
+      effect: ^4.1.7
 
   '@effect/tsgo-darwin-arm64@0.74.1':
     resolution: {integrity: sha512-t4+bXeD8Fzesm2achI/SX3N5K3bId6SFXpOc3fxdmXBASLu0pPAuZlOK6hsI3bsUvezrf3UmixU7Q718Tllveg==}
@@ -1206,6 +1232,10 @@ snapshots:
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
+
+  '@effect/sql-sqlite-node@4.1.7(effect@4.1.7)':
+    dependencies:
+      effect: 4.1.7
 
   '@effect/tsgo-darwin-arm64@0.74.1':
     optional: true

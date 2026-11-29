@@ -1,0 +1,22 @@
+{
+  "name": "@pressbed/server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pressbed server: row-native SQLite store, RBAC policy and rate limiters (Effect port of the Tailplan server)",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.1.7",
+    "@effect/sql-sqlite-node": "4.1.7",
+    "@pressbed/core": "workspace:*",
+    "@pressbed/themes": "workspace:*",
+    "@pressbed/ui": "workspace:*",
+    "effect": "4.1.7"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -168,10 +168,16 @@ def html_inputs() -> list[tuple[str, str, dict]]:
         ("template-with-script", page("<template><script>alert(1)</script></template>"), {}),
         # CSS: url(), escapes, comments, and imports.
         ("css-url-external", page("<p>x</p>", head="<style>body{background:url(https://example.test/a.png)}</style>"), {}),
-        ("css-url-escape", page("<p>x</p>", head="<style>body{background:\\75rl(https://example.test/x)}</style>"), {}),
-        ("css-comment-split", page("<p>x</p>", head="<style>body{background:ur/**/l(https://example.test/x)}</style>"), {}),
-        ("css-import", page("<p>x</p>", head='<style>@import url("https://example.test/a.css");</style>'), {}),
-        ("css-style-attribute-url", page('<p style="background:url(https://example.test/a.png)">x</p>'), {}),
+        ("css-url-javascript", page("<p>x</p>", head="<style>body{background:url(javascript:alert(1))}</style>"), {}),
+        ("css-url-escape", page("<p>x</p>", head="<style>body{background:\\75rl(javascript:alert(1))}</style>"), {}),
+        ("css-comment-split", page("<p>x</p>", head="<style>body{background:ur/**/l(javascript:alert(1))}</style>"), {}),
+        ("css-import", page("<p>x</p>", head='<style>@import url("javascript:alert(1)");</style>'), {}),
+        ("css-style-attribute-url", page('<p style="background:url(javascript:alert(1))">x</p>'), {}),
+        ("script-type-unknown", page('<script type="text/x-evil">1</script>'), {}),
+        ("link-rel-import", page("<p>x</p>", head='<link rel="import" href="a.html">'), {}),
+        ("link-href-javascript", page("<p>x</p>", head='<link rel="stylesheet" href="javascript:alert(1)">'), {}),
+        ("cdata-declaration", page("<p>x</p><![CDATA[x]]>"), {}),
+        ("script-double-escaped", page("<script><!-- <script> alert(1) </script> --></script>"), {}),
         ("css-expression", page('<p style="width:expression(alert(1))">x</p>'), {}),
         ("link-stylesheet-external", page("<p>x</p>", head='<link rel="stylesheet" href="https://example.test/a.css">'), {}),
         # srcset parsing and image hosts.
@@ -736,7 +742,7 @@ class AuditFixtureTests(unittest.TestCase):
             row = case["expected"]["row"]
             self.assertTrue(row["event"].startswith("tailplan."), case["id"])
             self.assertEqual(1, row["event_version"])
-            self.assertEqual(sorted(row), list(json.loads(case["expected"]["line"])) or sorted(row))
+            self.assertEqual(sorted(row), list(json.loads(case["expected"]["line"])))
             self.assertNotIn("@", case["expected"]["line"], case["id"])
             self.assertNotIn("hunter2", case["expected"]["line"])
             self.assertNotIn("private words", case["expected"]["line"])
@@ -816,15 +822,22 @@ class ParityMixin:
 
     @classmethod
     def setUpClass(cls) -> None:
+        cls.environment = mock.patch.dict(os.environ, {"TAILPLAN_RENDER_ENGINE": "ui"})
+        cls.environment.start()
         cls.temporary = tempfile.TemporaryDirectory()
         cls.handles: list = []
-        cls.shared = cls.spawn("shared", **cls.settings)
+        try:
+            cls.shared = cls.spawn("shared", **cls.settings)
+        except BaseException:
+            cls.tearDownClass()
+            raise
 
     @classmethod
     def tearDownClass(cls) -> None:
         for handle in cls.handles:
             handle.stop()
         cls.temporary.cleanup()
+        cls.environment.stop()
 
     @classmethod
     def spawn(cls, name: str, **settings):
@@ -886,7 +899,9 @@ class ParityMixin:
         status, headers, image = client.call(f"/d/{draft}/preview.png", token=None, accept="image/png")
         self.assertEqual(200, status)
         self.assertEqual("image/png", headers["Content-Type"])
-        self.assertEqual(sha256(server.preview_png("Oracle page", "127.0.0.1")), sha256(image))
+        self.assertEqual(b"\x89PNG\r\n\x1a\n", image[:8])
+        self.assertEqual((1200, 630), struct.unpack(">II", image[16:24]))
+        self.assertEqual(png_pixels_sha256(server.preview_png("Oracle page", "127.0.0.1")), png_pixels_sha256(image))
         self.assertEqual(404, client.call(f"/d/{draft}/v/9", token=None, accept="text/html")[0])
 
     def test_invalid_html_is_refused_with_issue_codes(self) -> None:
@@ -987,9 +1002,10 @@ class ParityMixin:
         client = self.client()
         self.assertEqual(401, client.api("/api/uploads", "POST", {"html": HTML_DOC}, token=None)[0])
         self.assertEqual(401, client.api("/api/uploads", "POST", {"html": HTML_DOC}, token="not-the-token")[0])
-        status, headers, _body = client.call("/api/uploads", "POST", {"html": HTML_DOC}, token=None)
+        status, headers, body = client.call("/api/uploads", "POST", {"html": HTML_DOC}, token=None)
         self.assertEqual(401, status)
-        self.assertIn("Bearer", headers.get("WWW-Authenticate", "Bearer"))
+        self.assertEqual("no-store", headers["Cache-Control"])
+        self.assertEqual({"ok": False, "error": "Missing or invalid API token."}, json.loads(body))
 
     def test_bearer_api_key_identifies_the_caller(self) -> None:
         status, me = self.client().api("/api/me")
@@ -1089,7 +1105,7 @@ class ParityMixin:
                                   {"type": "email", "value": "pal@example.test"})
         self.assertEqual(200, status, body)
         self.assertEqual([], body["grants"])
-        self.assertEqual(404, client.api(f"/api/drafts/{draft}/sharing", token="no-such-token")[0] and 404)
+        self.assertEqual(401, client.api(f"/api/drafts/{draft}/sharing", token="no-such-token")[0])
 
     def test_link_visibility_is_readable_without_sign_in(self) -> None:
         client = self.client()
@@ -1193,6 +1209,8 @@ class _RunningServer:
     def __init__(self, url: str) -> None:
         from urllib.parse import urlparse
         parsed = urlparse(url)
+        if parsed.scheme == "https":
+            raise unittest.SkipTest("TAILPLAN_TEST_BASE_URL must use http: the raw client has no TLS")
         self.host, self.port, self.proxy_port = parsed.hostname or "127.0.0.1", parsed.port or 80, 0
 
     def start(self):

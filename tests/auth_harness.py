@@ -24,7 +24,7 @@ import tempfile
 import threading
 import time
 import unittest
-from http.client import HTTPConnection
+from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from typing import ClassVar
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -98,6 +98,36 @@ def free_ports(count: int) -> list[int]:
             probe.close()
 
 
+class HeaderMap(dict):
+    """A header dict that finds a key in any letter case, as HTTP clients do.
+
+    Servers differ: the Python server writes `Content-Type`, while others write `content-type`.
+    """
+
+    def __missing__(self, key):
+        wanted = str(key).lower()
+        for name, value in self.items():
+            if name.lower() == wanted:
+                return value
+        raise KeyError(key)
+
+    def get(self, key, default=None):
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+    def __contains__(self, key) -> bool:
+        return any(name.lower() == str(key).lower() for name in self)
+
+
+def split_cookies(pairs) -> HeaderMap:
+    """Build a header map from response pairs. `Set-Cookie` becomes a list."""
+    result = HeaderMap((key, value) for key, value in pairs if key.lower() != "set-cookie")
+    result["Set-Cookie"] = [value for key, value in pairs if key.lower() == "set-cookie"]
+    return result
+
+
 def raw_http(port: int, method: str, path: str, body: bytes | None = None, headers: dict | None = None,
              *, host: str = "127.0.0.1", timeout: float = 10) -> tuple[int, dict, bytes]:
     """Send one request. Return the status, the headers (`Set-Cookie` as a list) and the body."""
@@ -106,10 +136,7 @@ def raw_http(port: int, method: str, path: str, body: bytes | None = None, heade
         connection.request(method, path, body=body, headers=headers or {})
         response = connection.getresponse()
         raw = response.read()
-        pairs = response.getheaders()
-        result = {key: value for key, value in pairs if key != "Set-Cookie"}
-        result["Set-Cookie"] = [value for key, value in pairs if key == "Set-Cookie"]
-        return response.status, result, raw
+        return response.status, split_cookies(response.getheaders()), raw
     finally:
         connection.close()
 
@@ -225,6 +252,14 @@ class ServerProcess:
             return ""
 
     def _spawn(self) -> None:
+        try:
+            self._launch()
+        except BaseException:
+            # Never leave a child running when the start fails or the test run stops.
+            self.stop()
+            raise
+
+    def _launch(self) -> None:
         with self.log_path.open("ab") as log:
             self.process = subprocess.Popen(
                 self._arguments(), cwd=REPO_ROOT, env=self._environment(), stdout=log,
@@ -233,10 +268,11 @@ class ServerProcess:
         while True:
             if self.process.poll() is not None:
                 raise RuntimeError(f"server exited with {self.process.returncode}:\n{self.tail()}")
+            ports = [self.port, self.proxy_port] if self.settings["proxy"] else [self.port]
             try:
-                if raw_http(self.port, "GET", "/readyz", timeout=2)[0] == 200:
+                if all(raw_http(port, "GET", "/readyz", timeout=2)[0] == 200 for port in ports):
                     return
-            except OSError:
+            except (OSError, HTTPException):
                 pass
             if time.monotonic() > deadline:
                 raise RuntimeError("server did not answer /readyz with 200 in time:\n" + self.tail())
@@ -326,6 +362,10 @@ class InProcessServer:
 
     def start(self) -> InProcessServer:
         settings = self.settings
+        if settings.get("audit_hmac_key"):
+            # The audit code reads the key from the environment, so set it for the life of the handle.
+            self._saved_audit_key = os.environ.get("TAILPLAN_AUDIT_HMAC_KEY")
+            os.environ["TAILPLAN_AUDIT_HMAC_KEY"] = str(settings["audit_hmac_key"])
         self.store = server.Store(self.data_dir)
         self.store.audit_stream = self.audit_stream
         auth = server.AuthConfig(
@@ -344,11 +384,11 @@ class InProcessServer:
             if listener is None:
                 continue
             listener.allow_anonymous_uploads = bool(settings.get("allow_anonymous_uploads"))
-            if settings.get("upload_ip_limit"):
+            if settings.get("upload_ip_limit") is not None:
                 listener.upload_ip_limit = int(settings["upload_ip_limit"])
-            if settings.get("upload_key_limit"):
+            if settings.get("upload_key_limit") is not None:
                 listener.upload_key_limit = int(settings["upload_key_limit"])
-            if settings.get("viewer_404_limit"):
+            if settings.get("viewer_404_limit") is not None:
                 listener.viewer_404_limit = int(settings["viewer_404_limit"])
         if self.proxy_listener is not None:
             self.proxy_listener.trust_tailscale_identity = bool(settings.get("trust_tailscale_identity"))
@@ -373,6 +413,12 @@ class InProcessServer:
                 listener.server_close()
         for thread in self.threads:
             thread.join()
+        if self.settings.get("audit_hmac_key"):
+            saved = getattr(self, "_saved_audit_key", None)
+            if saved is None:
+                os.environ.pop("TAILPLAN_AUDIT_HMAC_KEY", None)
+            else:
+                os.environ["TAILPLAN_AUDIT_HMAC_KEY"] = saved
         self.primary = self.proxy_listener = None
         self.threads = []
 
@@ -640,9 +686,7 @@ class AuthCase(unittest.TestCase):
             connection.request(method, path, body=body, headers=request_headers)
             response = connection.getresponse()
             raw = response.read()
-            response_headers = {key: value for key, value in response.getheaders() if key != "Set-Cookie"}
-            response_headers["Set-Cookie"] = [value for key, value in response.getheaders() if key == "Set-Cookie"]
-            return response.status, response_headers, raw
+            return response.status, split_cookies(response.getheaders()), raw
         finally:
             connection.close()
 

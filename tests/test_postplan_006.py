@@ -20,6 +20,7 @@ from urllib.parse import urlencode
 
 from auth_harness import (
     ExternalListener,
+    HeaderMap,
     ServerProcess,
     enter_external_case,
     leave_external_case,
@@ -104,7 +105,7 @@ class Postplan006ServerTests(unittest.TestCase):
         try:
             conn.request(method, path, body=body, headers=req_headers)
             resp = conn.getresponse()
-            return resp.status, dict(resp.getheaders()), resp.read()
+            return resp.status, HeaderMap(resp.getheaders()), resp.read()
         finally:
             conn.close()
 

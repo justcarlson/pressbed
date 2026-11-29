@@ -1510,8 +1510,12 @@
   },
   {
    "expected": {
-    "bytes": 242,
+    "bytes": 237,
     "codes": [
+     [
+      "error",
+      "unsafe-css"
+     ],
      [
       "warning",
       "ui-no-dark-mode"
@@ -1522,33 +1526,100 @@
     "hasScripts": false,
     "issues": [
      {
+      "code": "unsafe-css",
+      "column": 147,
+      "count": 1,
+      "level": "error",
+      "line": 1
+     },
+     {
       "code": "ui-no-dark-mode",
       "count": 1,
       "level": "warning"
      }
     ],
-    "messagesSha256": "7a36263e4dc8d5426cbe1eb0f617b0ebba90f2b3b03dccaf34c07f9b8e926567",
-    "ok": true,
+    "messagesSha256": "93f63b71aaa0409cd69700b2be43641c3d00de41fc14ea0f4600ad9b17e33c5f",
+    "ok": false,
     "title": "Case",
     "upload": {
      "codes": [
+      [
+       "error",
+       "unsafe-css"
+      ],
       [
        "warning",
        "ui-no-dark-mode"
       ]
      ],
-     "ok": true
+     "ok": false
+    }
+   },
+   "id": "css-url-javascript",
+   "input": {
+    "doc": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Case</title><style>body{background:url(javascript:alert(1))}</style></head><body><p>x</p></body></html>"
+   }
+  },
+  {
+   "expected": {
+    "bytes": 239,
+    "codes": [
+     [
+      "error",
+      "unsafe-css"
+     ],
+     [
+      "warning",
+      "ui-no-dark-mode"
+     ]
+    ],
+    "csp": "default-src 'none'; script-src 'none'; script-src-attr 'none'; style-src 'unsafe-inline' https:; img-src https: data:; media-src https: data:; font-src https: data:; connect-src 'none'; worker-src 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "externalImageHosts": [],
+    "hasScripts": false,
+    "issues": [
+     {
+      "code": "unsafe-css",
+      "column": 147,
+      "count": 1,
+      "level": "error",
+      "line": 1
+     },
+     {
+      "code": "ui-no-dark-mode",
+      "count": 1,
+      "level": "warning"
+     }
+    ],
+    "messagesSha256": "93f63b71aaa0409cd69700b2be43641c3d00de41fc14ea0f4600ad9b17e33c5f",
+    "ok": false,
+    "title": "Case",
+    "upload": {
+     "codes": [
+      [
+       "error",
+       "unsafe-css"
+      ],
+      [
+       "warning",
+       "ui-no-dark-mode"
+      ]
+     ],
+     "ok": false
     }
    },
    "id": "css-url-escape",
    "input": {
-    "doc": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Case</title><style>body{background:\\75rl(https://example.test/x)}</style></head><body><p>x</p></body></html>"
+    "doc": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Case</title><style>body{background:\\75rl(javascript:alert(1))}</style></head><body><p>x</p></body></html>"
    }
   },
   {
    "expected": {
-    "bytes": 244,
+    "bytes": 241,
     "codes": [
+     [
+      "error",
+      "unsafe-css"
+     ],
      [
       "warning",
       "ui-no-dark-mode"
@@ -1559,69 +1630,341 @@
     "hasScripts": false,
     "issues": [
      {
+      "code": "unsafe-css",
+      "column": 147,
+      "count": 1,
+      "level": "error",
+      "line": 1
+     },
+     {
       "code": "ui-no-dark-mode",
       "count": 1,
       "level": "warning"
      }
     ],
-    "messagesSha256": "7a36263e4dc8d5426cbe1eb0f617b0ebba90f2b3b03dccaf34c07f9b8e926567",
-    "ok": true,
+    "messagesSha256": "93f63b71aaa0409cd69700b2be43641c3d00de41fc14ea0f4600ad9b17e33c5f",
+    "ok": false,
     "title": "Case",
     "upload": {
      "codes": [
+      [
+       "error",
+       "unsafe-css"
+      ],
       [
        "warning",
        "ui-no-dark-mode"
       ]
      ],
-     "ok": true
+     "ok": false
     }
    },
    "id": "css-comment-split",
    "input": {
-    "doc": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Case</title><style>body{background:ur/**/l(https://example.test/x)}</style></head><body><p>x</p></body></html>"
+    "doc": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Case</title><style>body{background:ur/**/l(javascript:alert(1))}</style></head><body><p>x</p></body></html>"
    }
   },
   {
    "expected": {
-    "bytes": 238,
-    "codes": [],
+    "bytes": 231,
+    "codes": [
+     [
+      "error",
+      "unsafe-css"
+     ]
+    ],
     "csp": "default-src 'none'; script-src 'none'; script-src-attr 'none'; style-src 'unsafe-inline' https:; img-src https: data:; media-src https: data:; font-src https: data:; connect-src 'none'; worker-src 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "externalImageHosts": [],
     "hasScripts": false,
-    "issues": [],
-    "messagesSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-    "ok": true,
+    "issues": [
+     {
+      "code": "unsafe-css",
+      "column": 147,
+      "count": 1,
+      "level": "error",
+      "line": 1
+     }
+    ],
+    "messagesSha256": "d54040803cb5d438b10c9f349bbf2d8205ab94729dba0fd3c45df5bed9d48487",
+    "ok": false,
     "title": "Case",
     "upload": {
-     "codes": [],
-     "ok": true
+     "codes": [
+      [
+       "error",
+       "unsafe-css"
+      ]
+     ],
+     "ok": false
     }
    },
    "id": "css-import",
    "input": {
-    "doc": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Case</title><style>@import url(\"https://example.test/a.css\");</style></head><body><p>x</p></body></html>"
+    "doc": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Case</title><style>@import url(\"javascript:alert(1)\");</style></head><body><p>x</p></body></html>"
    }
   },
   {
    "expected": {
-    "bytes": 232,
-    "codes": [],
+    "bytes": 225,
+    "codes": [
+     [
+      "error",
+      "unsafe-css"
+     ]
+    ],
     "csp": "default-src 'none'; script-src 'none'; script-src-attr 'none'; style-src 'unsafe-inline' https:; img-src https: data:; media-src https: data:; font-src https: data:; connect-src 'none'; worker-src 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "externalImageHosts": [],
     "hasScripts": false,
-    "issues": [],
-    "messagesSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-    "ok": true,
+    "issues": [
+     {
+      "code": "unsafe-css",
+      "column": 160,
+      "count": 1,
+      "level": "error",
+      "line": 1
+     }
+    ],
+    "messagesSha256": "d54040803cb5d438b10c9f349bbf2d8205ab94729dba0fd3c45df5bed9d48487",
+    "ok": false,
     "title": "Case",
     "upload": {
-     "codes": [],
-     "ok": true
+     "codes": [
+      [
+       "error",
+       "unsafe-css"
+      ]
+     ],
+     "ok": false
     }
    },
    "id": "css-style-attribute-url",
    "input": {
-    "doc": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Case</title></head><body><p style=\"background:url(https://example.test/a.png)\">x</p></body></html>"
+    "doc": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Case</title></head><body><p style=\"background:url(javascript:alert(1))\">x</p></body></html>"
+   }
+  },
+  {
+   "expected": {
+    "bytes": 210,
+    "codes": [
+     [
+      "error",
+      "script-type"
+     ]
+    ],
+    "csp": "default-src 'none'; script-src 'none'; script-src-attr 'none'; style-src 'unsafe-inline' https:; img-src https: data:; media-src https: data:; font-src https: data:; connect-src 'none'; worker-src 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "externalImageHosts": [],
+    "hasScripts": false,
+    "issues": [
+     {
+      "code": "script-type",
+      "column": 160,
+      "count": 1,
+      "level": "error",
+      "line": 1
+     }
+    ],
+    "messagesSha256": "7233e73cd8d6ab7877b378e1685b6f17c603bcbcd024110abac2d2cd7e6c19e6",
+    "ok": false,
+    "title": "Case",
+    "upload": {
+     "codes": [
+      [
+       "error",
+       "script-type"
+      ]
+     ],
+     "ok": false
+    }
+   },
+   "id": "script-type-unknown",
+   "input": {
+    "doc": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Case</title></head><body><script type=\"text/x-evil\">1</script></body></html>"
+   }
+  },
+  {
+   "expected": {
+    "bytes": 214,
+    "codes": [
+     [
+      "error",
+      "link-rel"
+     ]
+    ],
+    "csp": "default-src 'none'; script-src 'none'; script-src-attr 'none'; style-src 'unsafe-inline' https:; img-src https: data:; media-src https: data:; font-src https: data:; connect-src 'none'; worker-src 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "externalImageHosts": [],
+    "hasScripts": false,
+    "issues": [
+     {
+      "code": "link-rel",
+      "column": 147,
+      "count": 1,
+      "level": "error",
+      "line": 1
+     }
+    ],
+    "messagesSha256": "490bcc5e1755ddad6fdd85c7c22c06b9647c6dc31e446a63e2a0467a0ca6ae17",
+    "ok": false,
+    "title": "Case",
+    "upload": {
+     "codes": [
+      [
+       "error",
+       "link-rel"
+      ]
+     ],
+     "ok": false
+    }
+   },
+   "id": "link-rel-import",
+   "input": {
+    "doc": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Case</title><link rel=\"import\" href=\"a.html\"></head><body><p>x</p></body></html>"
+   }
+  },
+  {
+   "expected": {
+    "bytes": 231,
+    "codes": [
+     [
+      "error",
+      "link-href"
+     ],
+     [
+      "error",
+      "unsafe-url"
+     ]
+    ],
+    "csp": "default-src 'none'; script-src 'none'; script-src-attr 'none'; style-src 'unsafe-inline' https:; img-src https: data:; media-src https: data:; font-src https: data:; connect-src 'none'; worker-src 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "externalImageHosts": [],
+    "hasScripts": false,
+    "issues": [
+     {
+      "code": "link-href",
+      "column": 147,
+      "count": 1,
+      "level": "error",
+      "line": 1
+     },
+     {
+      "code": "unsafe-url",
+      "column": 147,
+      "count": 1,
+      "level": "error",
+      "line": 1
+     }
+    ],
+    "messagesSha256": "7d0f7091b93f0e7ea5968f3913ad0375d643a7869dc548809bc80cbe7bf0f157",
+    "ok": false,
+    "title": "Case",
+    "upload": {
+     "codes": [
+      [
+       "error",
+       "link-href"
+      ],
+      [
+       "error",
+       "unsafe-url"
+      ]
+     ],
+     "ok": false
+    }
+   },
+   "id": "link-href-javascript",
+   "input": {
+    "doc": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Case</title><link rel=\"stylesheet\" href=\"javascript:alert(1)\"></head><body><p>x</p></body></html>"
+   }
+  },
+  {
+   "expected": {
+    "bytes": 194,
+    "codes": [
+     [
+      "error",
+      "unsafe-declaration"
+     ]
+    ],
+    "csp": "default-src 'none'; script-src 'none'; script-src-attr 'none'; style-src 'unsafe-inline' https:; img-src https: data:; media-src https: data:; font-src https: data:; connect-src 'none'; worker-src 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "externalImageHosts": [],
+    "hasScripts": false,
+    "issues": [
+     {
+      "code": "unsafe-declaration",
+      "column": 168,
+      "count": 1,
+      "level": "error",
+      "line": 1
+     }
+    ],
+    "messagesSha256": "791d6a98a1bc56bfe4782a5c31ee4581119446621f642e1129cda36039c7e45c",
+    "ok": false,
+    "title": "Case",
+    "upload": {
+     "codes": [
+      [
+       "error",
+       "unsafe-declaration"
+      ]
+     ],
+     "ok": false
+    }
+   },
+   "id": "cdata-declaration",
+   "input": {
+    "doc": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Case</title></head><body><p>x</p><![CDATA[x]]></body></html>"
+   }
+  },
+  {
+   "expected": {
+    "bytes": 226,
+    "codes": [
+     [
+      "error",
+      "unsafe-script"
+     ],
+     [
+      "warning",
+      "sandbox-dialog"
+     ]
+    ],
+    "csp": "default-src 'none'; script-src 'unsafe-inline'; script-src-attr 'unsafe-inline'; style-src 'unsafe-inline' https:; img-src https: data:; media-src https: data:; font-src https: data:; connect-src 'none'; worker-src 'none'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox",
+    "externalImageHosts": [],
+    "hasScripts": true,
+    "issues": [
+     {
+      "code": "unsafe-script",
+      "column": 160,
+      "count": 1,
+      "level": "error",
+      "line": 1
+     },
+     {
+      "code": "sandbox-dialog",
+      "column": 160,
+      "count": 1,
+      "level": "warning",
+      "line": 1
+     }
+    ],
+    "messagesSha256": "8867c2ead1cb425a46e421bfaa5262a32313ad0d826075ca86654a67dadc9ad3",
+    "ok": false,
+    "title": "Case",
+    "upload": {
+     "codes": [
+      [
+       "error",
+       "unsafe-script"
+      ],
+      [
+       "warning",
+       "sandbox-dialog"
+      ]
+     ],
+     "ok": false
+    }
+   },
+   "id": "script-double-escaped",
+   "input": {
+    "doc": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Case</title></head><body><script><!-- <script> alert(1) </script> --></script></body></html>"
    }
   },
   {

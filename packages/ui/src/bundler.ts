@@ -341,11 +341,11 @@ const toAttrMap = (attrs: Attrs): ReadonlyMap<string, string> =>
 
 type Span = { readonly begin: Pos; readonly end: Pos; readonly closed: boolean };
 
-/** Find the spans of a Pigment style block and the meta tags it added. */
 /** The stamp attribute of either brand name. */
 const hasStampAttr = (a: ReadonlyMap<string, string>): boolean =>
   a.has("data-pressbed-ui") || a.has("data-tailplan-ui");
 
+/** Find the spans of a Pigment style block and the meta tags it added. */
 class StampFinder extends Parser {
   readonly spans: Array<Span> = [];
   private openStyle: Pos | undefined = undefined;

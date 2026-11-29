@@ -1,8 +1,8 @@
 /**
- * Static checks for Tailplan pages. Each finding is a warning, never an error.
+ * Static checks for Pressbed pages. Each finding is a warning, never an error.
  *
  * `lint(html)` returns a list of findings with a code, a message, and an optional fix and line.
- * The scan is text based. It first removes the Tailplan UI style block, so the bundled CSS
+ * The scan is text based. It first removes the Pressbed UI style block, so the bundled CSS
  * never trips a check.
  */
 import { Option } from "effect";
@@ -325,7 +325,7 @@ const blankComments = (source: string): string => {
 /** Return the warnings for one page. */
 export const lint = (html: string): ReadonlyArray<LintIssue> => {
   const source = stripStamp(html);
-  // Pages that Tailplan renders from Markdown carry their own checked CSS.
+  // Pages that Pressbed renders from Markdown carry their own checked CSS.
   if (GENERATED_RE.test(source)) return [];
   const text = blankComments(source);
   const optedIn = isOptedIn(source);

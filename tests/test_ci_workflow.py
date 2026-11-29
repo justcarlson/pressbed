@@ -1,6 +1,9 @@
 """Keep required CI lanes and failure evidence wired to the release gate."""
+import json
 from pathlib import Path
 import re
+import subprocess
+import sys
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -19,13 +22,119 @@ def commands(job):
     return '\n'.join(step.get('run', '') for step in job.get('steps', []))
 
 
+SCOPED_JOBS = {
+    'system-installer': 'system_installer',
+    'browser': 'browser',
+    'interop': 'interop',
+    'distributions': 'distributions',
+    'container': 'container',
+}
+
+
+def run_gate(results):
+    """Run the gate script from ci.yml against fake `needs` results."""
+    script = next(step['run'] for step in workflow('ci.yml')['jobs']['quality-gate']['steps']
+                  if 'run' in step)
+    body = script.split("<<'PY'\n", 1)[1].rsplit('\nPY', 1)[0]
+    return subprocess.run([sys.executable, '-I', '-c', body], env={'RESULTS': json.dumps(results)},
+                          capture_output=True, text=True)
+
+
+def gate_results(scope_outputs=None, **overrides):
+    """Return `needs` results where every job passed and every scoped job ran."""
+    outputs = {key: 'true' for key in SCOPED_JOBS.values()} | (scope_outputs or {})
+    results = {'scope': {'result': 'success', 'outputs': outputs},
+               'lint': {'result': 'success'}, 'tests': {'result': 'success'}}
+    for name, key in SCOPED_JOBS.items():
+        results[name] = {'result': 'success' if outputs[key] == 'true' else 'skipped'}
+    for name, result in overrides.items():
+        results[name.replace('_', '-')] = {'result': result}
+    return results
+
+
 def test_required_gate_covers_every_lane_and_rejects_skips():
     jobs = workflow('ci.yml')['jobs']
     gate = jobs['quality-gate']
     assert set(gate['needs']) == set(jobs) - {'quality-gate'}
     assert gate['if'] == 'always()'
-    assert "job['result'] != 'success'" in commands(gate)
     assert 'continue-on-error' not in str(jobs)
+    for name, key in SCOPED_JOBS.items():
+        assert jobs[name]['needs'] == 'scope'
+        assert jobs[name]['if'] == f"needs.scope.outputs.{key} == 'true'"
+    for name in ('tests', 'lint', 'scope'):
+        assert 'if' not in jobs[name]
+
+
+def test_gate_passes_a_full_run_and_a_fully_scoped_run():
+    assert run_gate(gate_results()).returncode == 0
+    scoped_out = {key: 'false' for key in SCOPED_JOBS.values()}
+    assert run_gate(gate_results(scoped_out)).returncode == 0
+
+
+@pytest.mark.parametrize('job', ['scope', 'lint', 'tests'])
+@pytest.mark.parametrize('result', ['failure', 'cancelled', 'skipped'])
+def test_gate_rejects_any_unscoped_job_that_did_not_pass(job, result):
+    assert run_gate(gate_results(**{job: result})).returncode != 0
+
+
+@pytest.mark.parametrize('job', SCOPED_JOBS)
+@pytest.mark.parametrize('result', ['failure', 'cancelled', 'skipped'])
+def test_gate_rejects_a_required_scoped_job_that_did_not_pass(job, result):
+    assert run_gate(gate_results(**{job: result})).returncode != 0
+
+
+@pytest.mark.parametrize('job', SCOPED_JOBS)
+def test_gate_accepts_a_skip_only_when_scope_said_false(job):
+    key = SCOPED_JOBS[job]
+    assert run_gate(gate_results({key: 'false'})).returncode == 0
+    for result in ('failure', 'cancelled', 'success'):
+        assert run_gate(gate_results({key: 'false'}, **{job: result})).returncode != 0
+
+
+def test_gate_fails_closed_when_scope_gave_no_answer():
+    results = gate_results()
+    results['scope'] = {'result': 'failure', 'outputs': {}}
+    for name in SCOPED_JOBS:
+        results[name] = {'result': 'skipped'}
+    assert run_gate(results).returncode != 0
+    results = gate_results()
+    del results['scope']['outputs']['browser']
+    assert run_gate(results).returncode != 0
+    missing = gate_results()
+    del missing['browser']
+    assert run_gate(missing).returncode != 0
+
+
+def test_pull_requests_are_scoped_and_every_other_event_runs_everything():
+    ci = workflow('ci.yml')
+    assert 'push' not in ci['on']
+    assert {'pull_request', 'workflow_call', 'workflow_dispatch', 'schedule'} <= set(ci['on'])
+    assert ci['on']['schedule'] == [{'cron': '17 6 * * 1'}]
+    assert ci['jobs']['scope']['outputs']['python_versions'] == '${{ steps.scope.outputs.python_versions }}'
+    scope = ci['jobs']['scope']
+    assert 'python3 .github/scripts/ci_scope.py' in commands(scope)
+    assert next(s for s in scope['steps'] if s.get('uses', '').startswith('actions/checkout@'))['with']['fetch-depth'] == '2'
+    matrix = ci['jobs']['tests']['strategy']['matrix']['python-version']
+    assert matrix == '${{ fromJSON(needs.scope.outputs.python_versions) }}'
+
+
+def test_standalone_lint_workflows_are_folded_into_ci():
+    assert not (ROOT / '.github/workflows/workflow-lint.yml').exists()
+    assert not (ROOT / '.github/workflows/pr-body.yml').exists()
+    lint = workflow('ci.yml')['jobs']['lint']
+    script = commands(lint)
+    assert 'actionlint' in script and 'ACTIONLINT_SHA256' in str(lint) and 'ci_scope.py --self-test' in script
+    body = next(step for step in lint['steps'] if 'PR_BODY' in str(step.get('env', '')))
+    assert body['if'] == "github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot'"
+
+
+def test_unit_tests_run_in_parallel_and_dependabot_is_monthly():
+    unit = commands(workflow('ci.yml')['jobs']['tests'])
+    assert 'pytest -n auto ' in unit and '--minimum 1700' in unit
+    assert 'pytest-xdist' in (ROOT / 'pyproject.toml').read_text()
+    assert 'name = "pytest-xdist"' in (ROOT / 'uv.lock').read_text()
+    dependabot = yaml.safe_load((ROOT / '.github/dependabot.yml').read_text())
+    assert {u['schedule']['interval'] for u in dependabot['updates']} == {'monthly'}
 
 
 def test_ci_permissions_actions_and_locked_dependencies():
@@ -41,7 +150,6 @@ def test_ci_permissions_actions_and_locked_dependencies():
                 assert step['with']['persist-credentials'] == 'false'
         if name in {'tests', 'system-installer', 'browser'}:
             assert 'uv sync --locked' in commands(job)
-    assert ci['jobs']['tests']['strategy']['matrix']['python-version'] == ['3.11', '3.12', '3.13']
 
 
 def test_browser_lane_is_cross_engine_and_keeps_failure_evidence():

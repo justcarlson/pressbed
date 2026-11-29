@@ -16,5 +16,8 @@
   "dependencies": {
     "@pressbed/ui": "workspace:*",
     "effect": "4.1.7"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

@@ -3615,7 +3615,7 @@ UNREACHABLE_HINT = (
 )
 SSH_SKILL_MARKERS = ("tailplan-share-remote", "install-client.sh")
 SKILL_AGENT_DIRS = (".claude", ".codex", ".cursor")
-DEFAULT_IMAGE = "ghcr.io/justcarlson/pressbed:latest"
+DEFAULT_IMAGE = "ghcr.io/brightera/pressbed:latest"
 DEFAULT_INIT_DIR = "pressbed"
 
 

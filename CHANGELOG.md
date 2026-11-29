@@ -6,6 +6,9 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+- Move the repository, container image, and default Connect specs to `BrightEra/pressbed` (#103).
+  `pressbed init` now uses `ghcr.io/brightera/pressbed:latest`, and default Connect commands point to `BrightEra/pressbed`.
+  The container workflow stops pushing `ghcr.io/justcarlson/tailplan` tags; older pinned digests remain pullable.
 - Rename the CLI, packages, skill and docs to Pressbed (#89).
   The Python and npm package is `pressbed`, with only the `pressbed` and `pressbed-server` commands.
   `pressbed init` scaffolds a Pressbed pod, and `pressbed skill install` writes `~/.agents/skills/pressbed/SKILL.md`.

@@ -14,13 +14,9 @@ concurrency:
   group: container-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  PRIMARY_IMAGE: ghcr.io/justcarlson/pressbed
-  LEGACY_IMAGE: ghcr.io/justcarlson/tailplan
-
 jobs:
   publish:
-    if: github.repository == 'justcarlson/pressbed' || github.repository == 'justcarlson/taildoc'
+    if: github.repository == 'BrightEra/pressbed' || github.repository == 'justcarlson/pressbed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -33,6 +29,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Resolve image name
+        id: image
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "primary=ghcr.io/${owner}/pressbed" >> "$GITHUB_OUTPUT"
       - name: Require release tags to point into main
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
@@ -59,9 +60,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: |
-            ${{ env.PRIMARY_IMAGE }}
-            ${{ env.LEGACY_IMAGE }}
+          images: ${{ steps.image.outputs.primary }}
           tags: |
             type=sha,prefix=sha-,format=short
             type=raw,value=latest,enable={{is_default_branch}}
@@ -77,15 +76,9 @@ jobs:
           provenance: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-      - name: Attest primary image provenance
+      - name: Attest image provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-name: ${{ env.PRIMARY_IMAGE }}
-          subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
-      - name: Attest legacy image provenance
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-name: ${{ env.LEGACY_IMAGE }}
+          subject-name: ${{ steps.image.outputs.primary }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true

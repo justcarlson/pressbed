@@ -27,7 +27,7 @@ COPY --from=dashboard /app/packages/server/dist/dashboard.js ./packages/server/d
 FROM node:26-slim AS runtime
 
 LABEL org.opencontainers.image.title="Pressbed" \
-      org.opencontainers.image.source="https://github.com/justcarlson/pressbed" \
+      org.opencontainers.image.source="https://github.com/BrightEra/pressbed" \
       org.opencontainers.image.licenses="MIT"
 
 # No PRESSBED_* or TAILPLAN_* defaults here: an image default would clash with whichever name

@@ -1577,7 +1577,7 @@ def render_key(base_url: str, session: dict, result: dict, *, theme: str = "syst
 
 # -- Connect -------------------------------------------------------------------------------
 
-CONNECT_SPEC_DEFAULTS = {"npx": "github:justcarlson/pressbed", "uvx": "git+https://github.com/justcarlson/pressbed"}
+CONNECT_SPEC_DEFAULTS = {"npx": "github:BrightEra/pressbed", "uvx": "git+https://github.com/BrightEra/pressbed"}
 # A package spec goes into a shell command that people copy. Allow no spaces, quotes, or a leading dash.
 _SPEC_RE = re.compile(r"[A-Za-z0-9@][A-Za-z0-9@:/._+#=~-]{0,199}")
 

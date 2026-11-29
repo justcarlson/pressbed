@@ -111,7 +111,7 @@ jobs:
 
   build-packages:
     needs: [verify-tag, quality, release]
-    if: github.repository == 'justcarlson/pressbed'
+    if: github.repository == 'BrightEra/pressbed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -140,7 +140,7 @@ jobs:
 
   publish-pypi:
     needs: [verify-tag, quality, build-packages]
-    if: github.repository == 'justcarlson/pressbed'
+    if: github.repository == 'BrightEra/pressbed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -156,7 +156,7 @@ jobs:
 
   publish-npm:
     needs: [verify-tag, quality, build-packages]
-    if: github.repository == 'justcarlson/pressbed'
+    if: github.repository == 'BrightEra/pressbed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

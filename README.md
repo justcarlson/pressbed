@@ -437,7 +437,7 @@ The Compose file does not include an HTTPS proxy or Tailscale.
 
 ### Container image and Tailscale sidecar
 
-The release workflow publishes `ghcr.io/justcarlson/tailplan` for each push to `main` and each `v*` tag.
+The Container workflow publishes `ghcr.io/brightera/pressbed` for each push to `main` and each `v*` tag.
 Each image has a build provenance attestation.
 Use the `sha-<short>` tag to pin a commit and the `<version>` tag to pin a release.
 
@@ -448,7 +448,7 @@ The proxy listener must use a loopback address:
 ```yaml
 services:
   tailplan:
-    image: ghcr.io/justcarlson/tailplan:0.6.0
+    image: ghcr.io/brightera/pressbed:0.6.0
     network_mode: service:ts-tailplan
     environment:
       TAILPLAN_HOST: 127.0.0.1

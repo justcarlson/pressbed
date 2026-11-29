@@ -11,7 +11,7 @@ from http.client import HTTPConnection
 from pathlib import Path
 from unittest import mock
 
-from auth_harness import TOKEN, AuthCase, cookie_pair
+from auth_harness import SESSION_SECRET, TOKEN, AuthCase, cookie_pair
 
 import tailplan_server as server
 from tailplan_web import render
@@ -56,6 +56,35 @@ class MeTests(ConnectCase):
         _status, me = self.api("/api/me", token=key)
         self.assertTrue(me["canPublish"])
         self.assertEqual("team", me["publishWorkspaces"][0])
+        # An instance admin publishes anywhere, so list every workspace the policy names.
+        self.assertEqual(["team", "ops", "owner"], me["publishWorkspaces"])
+
+    def test_activate_names_instance_admin_reach(self) -> None:
+        _status, started = self.api("/api/auth/cli/start", "POST", {"clientName": "laptop"})
+        cookie = self.oidc_login(email="boss@example.test", groups=[])
+        _status, _headers, body = self.request("/cli/activate?code=" + started["userCode"], cookies=[cookie])
+        self.assertIn(b"so the key can publish to every workspace", body)
+        _status, _headers, body = self.request("/cli/activate?code=" + started["userCode"],
+                                               cookies=[self.oidc_login(sub="e", email="e@example.test",
+                                                                        groups=["staff"])])
+        self.assertNotIn(b"every workspace", body)
+
+
+class ReadOnlyDefaultTests(ConnectCase):
+    """A viewer rule sets the default workspace, and a later rule grants editor elsewhere."""
+
+    policy = {"default_workspace": "team", "rules": [
+        {"match": {"group": "readers"}, "workspaces": {"team": "viewer"}, "default_workspace": "team"},
+        {"match": {"group": "ops"}, "workspaces": {"ops": "editor"}},
+    ]}
+
+    def test_upload_without_a_workspace_uses_the_listed_one(self) -> None:
+        key = self.create_key(self.oidc_login(groups=["readers", "ops"]))
+        _status, me = self.api("/api/me", token=key)
+        self.assertEqual(["ops"], me["publishWorkspaces"])
+        self.assertEqual("ops", self.upload(token=key)["workspace"])
+        status, _result = self.api("/api/uploads", "POST", {"html": "<p>x</p>", "workspace": "team"}, token=key)
+        self.assertEqual(403, status)
 
     def test_bootstrap_key_keeps_working(self) -> None:
         status, me = self.api("/api/me", token=TOKEN)
@@ -77,6 +106,16 @@ class OpenPolicyMeTests(ConnectCase):
         self.assertEqual([self.auth.policy.default_workspace], server.publish_workspaces(identity, self.auth))
         self.assertFalse(server.can_publish(None, self.auth))
         self.assertEqual([], server.publish_workspaces(None, self.auth))
+
+    def test_named_default_workspace_upload_works_for_any_account(self) -> None:
+        self.store.ensure_account("acct-open", "Open user")
+        key = self.store.create_key("acct-open", "k", None)["token"]
+        _status, me = self.api("/api/me", token=key)
+        default = me["publishWorkspaces"][0]
+        self.assertEqual(default, self.upload(token=key)["workspace"])
+        self.assertEqual(default, self.upload(token=key, workspace=default)["workspace"])
+        status, _result = self.api("/api/uploads", "POST", {"html": "<p>x</p>", "workspace": "elsewhere"}, token=key)
+        self.assertEqual(403, status)
 
 
 class ConnectCodeTests(ConnectCase):
@@ -138,6 +177,16 @@ class ConnectCodeTests(ConnectCase):
         _status, approved = self.redeem(started["deviceCode"], "other")
         _status, me = self.api("/api/me", token=approved["apiKey"])
         self.assertEqual("Device login: laptop", me["apiKeyName"])
+
+    def test_device_flow_cannot_pose_as_a_connect_code(self) -> None:
+        _status, started = self.api("/api/auth/cli/start", "POST", {"clientName": server.CONNECT_CLIENT_NAME})
+        cookie = self.oidc_login()
+        csrf = self.csrf(cookie, "/cli/activate?code=" + started["userCode"])
+        self.request("/cli/activate", "POST", cookies=[cookie],
+                     form={"csrf": csrf, "code": started["userCode"], "decision": "approve", "confirm": "1"})
+        _status, approved = self.redeem(started["deviceCode"], "prod-deploy")
+        _status, me = self.api("/api/me", token=approved["apiKey"])
+        self.assertEqual("Device login: Dashboard connect", me["apiKeyName"])
 
     def test_html_mint_shows_the_command(self) -> None:
         cookie = self.oidc_login()
@@ -273,6 +322,33 @@ class ExpiringKeyTests(ConnectCase):
         self.assertTrue(identity["apiKeyExpiresAt"])
         named = self.store.authenticate(self.create_key(self.oidc_login()), TOKEN)
         self.assertIsNone(named["apiKeyExpiresAt"])
+
+    def key_session(self, account: str, key_id: str) -> tuple[str, str]:
+        """Store a web session for an API key, as an older server did, and return its two cookies."""
+        csrf = "c" * 48
+        session_id = self.store.create_session(account_id=account, auth_method="api_key", csrf=csrf,
+                                               ttl=3600, api_key_id=key_id)
+        expires = int(server.time.time()) + 3600
+        session = server.signed_value({"accountId": account, "apiKeyId": key_id, "csrf": csrf, "sid": session_id,
+                                       "epoch": 0, "expires": expires}, SESSION_SECRET)
+        view = server.signed_value({"t": "cookie", "h": server.sha256_text(session_id), "expires": expires},
+                                   server.purpose_secret(SESSION_SECRET, "view"))
+        return f"tailplan_session={session}", f"tailplan_view={view}"
+
+    def test_old_web_sessions_from_an_expiring_key_stop_working(self) -> None:
+        cookie = self.oidc_login(groups=["staff"])
+        account = server.oidc_account_id(self.idp.issuer, "user-1")
+        draft = self.upload("<title>Team plan</title>", workspace="team", visibility="workspace")
+        path = f"/d/{draft['draftId']}/"
+        expiring = self.store.create_key(account, "cli", server.DEVICE_KEY_TTL)["apiKey"]["id"]
+        named = self.store.authenticate(self.create_key(cookie), TOKEN)["apiKeyId"]
+        for key_id, works in ((named, True), (expiring, False)):
+            with self.subTest(works=works):
+                session, view = self.key_session(account, key_id)
+                status, _headers, body = self.request("/dashboard", cookies=[session], headers={"Accept": "text/html"})
+                self.assertEqual(works, status == 200 and b"Team plan" in body, (status, body[:200]))
+                status, _headers, _body = self.request(path, cookies=[view], headers={"Accept": "text/html"})
+                self.assertEqual(200 if works else 302, status)
 
 
 class ActivateTests(ConnectCase):
@@ -473,7 +549,7 @@ class AutoBaseUrlTests(unittest.TestCase):
         self.assertEqual("https://b.tail1.ts.net/cli/activate", started["verificationUri"])
 
     def test_invalid_hosts_fall_back(self) -> None:
-        bad = ["evil.test", "tailplan.tail1.ts.net:8443", "tailplan.tail1.ts.net/x", "ts.net",
+        bad = ["evil.test", "tail1234.ts.net", "tailplan.tail1.ts.net:8443", "tailplan.tail1.ts.net/x", "ts.net",
                "a..ts.net", "-a.ts.net", "a_b.ts.net", "evil.test#.ts.net", "a.ts.net.evil.test",
                "user@a.ts.net", "a.ts.net%0d%0a", "xn--é.ts.net", "a" * 64 + ".ts.net"]
         for host in bad:

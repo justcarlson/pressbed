@@ -2927,7 +2927,7 @@ CONNECT_CODE_PREFIX = "tpc_"
 CONNECT_CODE_LIMIT = 10  # Codes per account per hour.
 DEVICE_MISS_LIMIT = 15  # Unknown or expired device codes per source IP per 60 seconds.
 # Tailscale Serve names. ASCII labels only, with no port, path, or other characters.
-TS_NET_HOST_RE = re.compile(r"(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+ts\.net")
+TS_NET_HOST_RE = re.compile(r"(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}ts\.net")
 USER_CODE_ALPHABET = "BCDFGHJKLMNPQRSTVWXZ"
 USER_CODE_RE = re.compile(r"[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}")
 
@@ -5303,9 +5303,11 @@ class Store:
 
     def start_device_login(self, client_name: str | None, ttl: int = DEVICE_CODE_TTL) -> dict:
         device_code = secrets.token_urlsafe(32)
+        while device_code.startswith(CONNECT_CODE_PREFIX):  # That prefix marks a dashboard connect code.
+            device_code = secrets.token_urlsafe(32)
         stamp = now_iso()
         for _attempt in range(8):
-            raw = "".join(secrets.choice(USER_CODE_ALPHABET) for _ in range(8))
+            raw ="".join(secrets.choice(USER_CODE_ALPHABET) for _ in range(8))
             user_code = f"{raw[:4]}-{raw[4:]}"
             try:
                 self._write(lambda connection: (
@@ -5384,7 +5386,8 @@ class Store:
                 (code_hash,)).rowcount)
             if not consumed:
                 return {"status": "expired"}
-            if row["client_name"] == CONNECT_CLIENT_NAME:
+            # A device flow can pick the same client name, so the code prefix marks a connect code.
+            if device_code.startswith(CONNECT_CODE_PREFIX) and row["client_name"] == CONNECT_CLIENT_NAME:
                 name = clean_text(client_name, 80) or CONNECT_CLIENT_NAME
             else:
                 name = "Device login" + (f": {row['client_name']}" if row["client_name"] else "")
@@ -5910,8 +5913,10 @@ def publish_workspaces(identity: dict | None, auth: AuthConfig) -> list[str]:
     names = {name for name, level in roles.items() if ROLE_RANK.get(level, 0) >= ROLE_RANK["editor"]}
     if not policy.configured:
         names.add(default)
-    elif identity.get("instanceRole") == "admin":
-        names |= set(roles) | {default, policy.default_workspace}
+    elif identity.get("instanceRole") == "admin":  # Match Handler.workspace_names.
+        names |= set(roles) | {default, policy.default_workspace, policy.legacy_workspace}
+        for rule in policy.rules:
+            names |= set(rule["workspaces"])
     if not names:
         return []
     first = default if default in names else min(names)
@@ -7484,7 +7489,9 @@ class Handler(BaseHTTPRequestHandler):
                 continue
             if record["authMethod"] == "api_key":
                 key_id = record.get("apiKeyId")
-                if not key_id or not any(key["id"] == key_id for key in self.store.list_keys(record["accountId"])):
+                # An expiring CLI key cannot sign in to the web, so its view tokens do not work.
+                if not key_id or not any(key["id"] == key_id and not key.get("expiresAt")
+                                         for key in self.store.list_keys(record["accountId"])):
                     continue
             elif record["authMethod"] == "bootstrap" and record["accountId"] != "local":
                 continue
@@ -8128,12 +8135,17 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(workspace, str) or WORKSPACE_RE.fullmatch(workspace) is None:
                 self.send_json(422, {"ok": False, "error": "workspace must be a lowercase workspace name."})
                 return None
-            if not workspace_allowed(roles, workspace):
+            # With no policy, /api/me lists the default workspace, so a named upload there works too.
+            open_default = not self.auth.policy.configured and workspace == (
+                roles.get("defaultWorkspace") or self.auth.policy.default_workspace)
+            if not (open_default or workspace_allowed(roles, workspace)):
                 self.send_json(403, {"ok": False, "error": "You cannot publish to that workspace."})
                 return None
         elif creating_new:
             default_ws = roles.get("defaultWorkspace") or self.auth.policy.default_workspace
             if self.auth.policy.configured and identity["accountId"] != "anonymous":
+                # Use the first workspace that /api/me and /connect show when the default is read-only.
+                default_ws = (publish_workspaces(roles, self.auth) or [default_ws])[0]
                 if not workspace_allowed(roles, default_ws):
                     self.send_json(403, {"ok": False, "error": "You cannot publish to that workspace."})
                     return None

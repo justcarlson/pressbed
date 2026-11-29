@@ -1178,8 +1178,17 @@ if (minted) {
     minted.classList.add('expired');
     const note = $('.expired-note', minted);
     if (note) note.hidden = false;
-    for (const button of $$('.copy-text-button', minted)) button.disabled = true;
+    sync();
     clearInterval(timer);
   };
+  // After expiry only the browser-approval prompt still works, because it has no code.
+  const browser = $('#connect-browser-approval', minted);
+  const sync = () => {
+    const expired = minted.classList.contains('expired');
+    for (const button of $$('.copy-text-button', minted)) {
+      button.disabled = expired && !(browser?.checked && button.closest('#connect-agent'));
+    }
+  };
+  browser?.addEventListener('change', sync);
   if (Number.isFinite(ends)) { timer = setInterval(tick, 1000); tick(); }
 }

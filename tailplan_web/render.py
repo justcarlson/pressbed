@@ -435,22 +435,22 @@ _CONNECT_CSS = """
 .copy-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
 .copy-head h3{margin:0}
 .copy-card pre{margin:8px 0 0;padding:12px;font-size:12.5px;line-height:1.55;max-width:100%%;user-select:all;-webkit-user-select:all}
-.variant-toggle{width:18px;height:18px;margin:0 8px 0 0;padding:0;vertical-align:middle;accent-color:var(--text)}
+.variant-toggle{position:relative;width:18px;height:18px;margin:0 8px 0 0;padding:0;vertical-align:middle;accent-color:var(--text)}
 .toggle-label{display:inline-flex;align-items:center;min-height:36px;margin:4px 0 0;font-weight:400;font-size:13px;color:var(--muted);cursor:pointer}
 .variant-browser{display:none}
 .variant-toggle:checked~.variant-code{display:none}
 .variant-toggle:checked~.variant-browser{display:block}
 .connect-timer{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:4px 0 8px}
 .connect-timer time{font-size:20px;font-weight:600;letter-spacing:-.02em}
-.connect-minted.expired pre{opacity:.45}
+.connect-minted.expired pre:not(.variant-browser){opacity:.45}
 .connect-minted.expired .connect-timer time{color:var(--danger)}
 .banner{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:8px 12px;margin:0 0 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);font-size:13px}
 .banner a{text-decoration:underline;text-underline-offset:3px}
 .empty .actions{justify-content:center}
 .confirm{display:flex;align-items:flex-start;gap:8px;font-weight:400;font-size:14px;margin:12px 0;cursor:pointer}
 .confirm input{width:18px;height:18px;flex:none;margin:2px 0 0;padding:0;accent-color:var(--text)}
-@media(max-width:480px),(max-height:480px){.connect .page-head{position:static;width:auto;height:auto;margin:8px 0 4px;overflow:visible;clip-path:none;white-space:normal}.connect section.card{padding:14px;margin:12px 0}.copy-card{padding:10px}.copy-card pre{padding:10px;font-size:12px}}
-@media(hover:none),(pointer:coarse){.toggle-label,.confirm{min-height:44px;align-items:center}.confirm input{margin:0}}
+@media(max-width:480px),(max-height:480px){.page-head .button{display:none}.connect .page-head{position:static;width:auto;height:auto;margin:8px 0 4px;overflow:visible;clip-path:none;white-space:normal}.connect section.card{padding:14px;margin:12px 0}.copy-card{padding:10px}.copy-card pre{padding:10px;font-size:12px}}
+@media(hover:none),(pointer:coarse){.toggle-label,.confirm{min-height:44px;align-items:center}.confirm input{margin:0}.variant-toggle::after{content:"";position:absolute;inset:-13px}}
 """
 
 WEB_CSS = (_BASE_CSS + _DASH_CSS + _ADAPTIVE_CSS + _SHARE_CSS + _CONNECT_CSS).strip() % {
@@ -1421,6 +1421,8 @@ def render_activate(base_url: str, session: dict, code: str | None, info: dict |
     spaces = ", ".join(f"<code>{esc(name)}</code>" for name in workspaces or [])
     grant = (f"This creates a 90-day key that can publish to: {spaces}." if spaces
              else "This creates a 90-day key. Your account cannot publish to a workspace yet.")
+    if session.get("instanceRole") == "admin":
+        grant += " You are an instance admin, so the key can publish to every workspace."
     body += (f'<p>A CLI asks for an API key on <strong>{esc(session["accountName"])}</strong>.</p>'
              f'<dl><dt>Code</dt><dd><code>{esc(info["userCode"])}</code></dd>'
              f'<dt>Client</dt><dd>{esc(info.get("clientName") or "tailplan CLI")}</dd>'
@@ -1671,7 +1673,7 @@ def render_connect(base_url: str, session: dict, *, can_publish: bool, workspace
                     f'{csrf_field(session["csrf"])}<button{css}>{label}</button></form>')
         if minted:
             body += (f'<div class="connect-minted" data-expires="{esc(minted["expiresAt"])}">'
-                     '<p class="connect-timer" aria-live="polite"><span class="muted">Expires in</span>'
+                     '<p class="connect-timer" role="timer"><span class="muted">Expires in</span>'
                      f'<time class="mono" datetime="{esc(minted["expiresAt"])}">10:00</time>'
                      f'<span class="muted">at {esc(_exact(minted["expiresAt"]))}. The code works once.</span></p>'
                      '<p class="notice expired-note" role="alert" hidden>This code expired. Generate a new command.</p>')

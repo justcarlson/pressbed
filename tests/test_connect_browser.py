@@ -110,6 +110,28 @@ def test_countdown_runs_and_the_code_expires(new_context, tp):
     for button in page.locator(".connect-minted .copy-text-button").all():
         expect(button).to_be_disabled()
     expect(page.get_by_role("button", name="Generate a new command")).to_be_enabled()
+    # The browser-approval prompt has no code, so it stays usable after expiry.
+    page.get_by_text("Use browser approval instead").click()
+    expect(page.locator("#connect-agent .copy-text-button")).to_be_enabled()
+    expect(page.locator("#connect-npx .copy-text-button")).to_be_disabled()
+    assert page.locator("#connect-agent .variant-browser").evaluate("(n) => getComputedStyle(n).opacity") == "1"
+    page.get_by_text("Use browser approval instead").click()
+    expect(page.locator("#connect-agent .copy-text-button")).to_be_disabled()
+    assert page.locator(".connect-timer").get_attribute("aria-live") is None
+    assert not tp.errors
+
+
+@pytest.mark.parametrize("width,height,shown", [(390, 844, False), (594, 368, False), (1280, 800, True)])
+def test_dashboard_connect_button_leaves_the_tab_order_when_hidden(new_context, tp, width, height, shown):
+    page = open_as(new_context, tp, tp.editor, width, height)
+    go(page, f"{tp.base}/dashboard")
+    button = page.locator(".page-head .button")
+    expect(button).to_have_count(1)
+    if shown:
+        expect(button).to_be_visible()
+    else:
+        assert button.evaluate("(n) => getComputedStyle(n).display") == "none"
+        expect(page.locator(".nav a", has_text="Connect")).to_be_visible()
     assert not tp.errors
 
 

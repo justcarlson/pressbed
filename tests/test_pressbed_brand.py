@@ -211,6 +211,7 @@ class UserAgentTests(unittest.TestCase):
     def test_cli_agents_match(self) -> None:
         self.assertTrue(brand.is_cli_user_agent("pressbed/0.7.0"))
         self.assertTrue(brand.is_cli_user_agent("tailplan-share/2.0"))
+        self.assertTrue(brand.is_cli_user_agent("tailplan/0.6.0"))
 
     def test_other_agents_do_not(self) -> None:
         self.assertFalse(brand.is_cli_user_agent("Mozilla/5.0 (X11; Linux x86_64)"))

@@ -409,6 +409,7 @@ class ContainerWorkflowTests(unittest.TestCase):
 
     def test_image_tags_platform_and_attestation(self) -> None:
         text = self.WORKFLOW.read_text()
+        self.assertIn("ghcr.io/justcarlson/pressbed", text)
         self.assertIn("ghcr.io/justcarlson/tailplan", text)
         self.assertIn("type=sha,prefix=sha-,format=short", text)
         self.assertIn("type=raw,value=latest,enable={{is_default_branch}}", text)

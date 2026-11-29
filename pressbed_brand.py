@@ -53,7 +53,7 @@ LEGACY_VIEW_COOKIE = "tailplan_view"
 OIDC_COOKIE = "pressbed_oidc"
 LEGACY_OIDC_COOKIE = "tailplan_oidc"
 
-USER_AGENT_PREFIXES = ("pressbed/", "tailplan-share/")
+USER_AGENT_PREFIXES = ("pressbed/", "tailplan/", "tailplan-share/")
 
 CONFIG_DIR_NAME = ".pressbed"
 LEGACY_CONFIG_DIR_NAME = ".tailplan"

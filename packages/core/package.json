@@ -1,0 +1,30 @@
+{
+  "name": "@pressbed/core",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pressbed core: brand constants, schemas, HTML validator and rewriters, OIDC, preview PNG and audit wide events (Effect port of the Tailplan server core)",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./brand": "./src/brand.ts",
+    "./schemas": "./src/schemas.ts",
+    "./html-validator": "./src/html-validator.ts",
+    "./html-rewriters": "./src/html-rewriters.ts",
+    "./oidc": "./src/oidc.ts",
+    "./preview-png": "./src/preview-png.ts",
+    "./audit": "./src/audit.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.1.7",
+    "@pressbed/ui": "workspace:*",
+    "effect": "4.1.7",
+    "parse5": "8.1.1"
+  },
+  "devDependencies": {
+    "fast-check": "4.11.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

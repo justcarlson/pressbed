@@ -44,6 +44,6 @@
   "packageManager": "pnpm@12.23.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/justcarlson/pressbed.git"
+    "url": "git+https://github.com/BrightEra/pressbed.git"
   }
 }

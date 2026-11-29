@@ -100,7 +100,7 @@ def test_package_publish_jobs_are_gated_and_use_oidc() -> None:
     jobs = yaml.load(WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)["jobs"]
     for name in ("build-packages", "publish-pypi", "publish-npm"):
         job = jobs[name]
-        assert job["if"] == "github.repository == 'justcarlson/pressbed'"
+        assert job["if"] == "github.repository == 'BrightEra/pressbed'"
         needs = job["needs"]
         assert "verify-tag" in needs and "quality" in needs
     for name in ("publish-pypi", "publish-npm"):

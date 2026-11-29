@@ -64,7 +64,7 @@ def test_init_compose_is_hardened(tmp_path):
     sidecar, app = compose["services"]["ts-pressbed"], compose["services"]["pressbed"]
     assert sidecar["image"].startswith("tailscale/tailscale")
     assert "/dev/net/tun:/dev/net/tun" in sidecar["devices"]
-    assert app["image"] == "ghcr.io/justcarlson/pressbed:latest"
+    assert app["image"] == "ghcr.io/brightera/pressbed:latest"
     assert app["network_mode"] == "service:ts-pressbed"
     assert app["read_only"] is True and app["cap_drop"] == ["ALL"]
     assert "no-new-privileges:true" in app["security_opt"]

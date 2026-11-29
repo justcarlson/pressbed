@@ -408,7 +408,7 @@ class ContainerTests(unittest.TestCase):
         self.assertIn('VOLUME ["/var/lib/tailplan"]', text)
         self.assertTrue(text.rstrip().endswith('ENTRYPOINT ["tailplan-container-entrypoint"]\nCMD ["pressbed-server"]'))
         for label in ('org.opencontainers.image.title="Pressbed"',
-                      'org.opencontainers.image.source="https://github.com/justcarlson/pressbed"',
+                      'org.opencontainers.image.source="https://github.com/BrightEra/pressbed"',
                       'org.opencontainers.image.licenses="MIT"'):
             self.assertIn(label, text)
 
@@ -471,8 +471,7 @@ class ContainerWorkflowTests(unittest.TestCase):
 
     def test_image_tags_platform_and_attestation(self) -> None:
         text = self.WORKFLOW.read_text()
-        self.assertIn("ghcr.io/justcarlson/pressbed", text)
-        self.assertIn("ghcr.io/justcarlson/tailplan", text)
+        self.assertIn("ghcr.io/${owner}/pressbed", text)
         self.assertIn("type=sha,prefix=sha-,format=short", text)
         self.assertIn("type=raw,value=latest,enable={{is_default_branch}}", text)
         self.assertIn("type=semver,pattern={{version}}", text)
@@ -486,21 +485,17 @@ class ContainerWorkflowTests(unittest.TestCase):
         self.assertEqual({"linux/amd64", "linux/arm64"}, set(build["with"]["platforms"].split(",")))
         self.assertEqual("false", build["with"]["provenance"])
         publish_if = self.workflow()["jobs"]["publish"]["if"]
+        self.assertIn("BrightEra/pressbed", publish_if)
         self.assertIn("justcarlson/pressbed", publish_if)
-        self.assertIn("justcarlson/taildoc", publish_if)
         attests = [
             step
             for step in steps
             if step.get("uses", "").startswith("actions/attest-build-provenance@")
         ]
-        self.assertEqual(2, len(attests))
-        self.assertEqual(
-            {"${{ env.PRIMARY_IMAGE }}", "${{ env.LEGACY_IMAGE }}"},
-            {step["with"]["subject-name"] for step in attests},
-        )
-        for attest in attests:
-            self.assertEqual("${{ steps.push.outputs.digest }}", attest["with"]["subject-digest"])
-            self.assertEqual("true", attest["with"]["push-to-registry"])
+        self.assertEqual(1, len(attests))
+        self.assertEqual("${{ steps.image.outputs.primary }}", attests[0]["with"]["subject-name"])
+        self.assertEqual("${{ steps.push.outputs.digest }}", attests[0]["with"]["subject-digest"])
+        self.assertEqual("true", attests[0]["with"]["push-to-registry"])
         checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
         self.assertEqual("false", checkout["with"]["persist-credentials"])
 

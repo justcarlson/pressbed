@@ -347,8 +347,8 @@ export const renderKey = (
 // -- Connect ---------------------------------------------------------------------------------
 
 export const CONNECT_SPEC_DEFAULTS: Readonly<Record<string, string>> = {
-  npx: "github:justcarlson/pressbed",
-  uvx: "git+https://github.com/justcarlson/pressbed",
+  npx: "github:BrightEra/pressbed",
+  uvx: "git+https://github.com/BrightEra/pressbed",
 };
 
 // A package spec goes into a shell command that people copy. Allow no spaces, quotes, or a leading dash.

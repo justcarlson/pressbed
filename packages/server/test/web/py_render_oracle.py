@@ -325,7 +325,7 @@ case("key_theme", "render_key", BASE, SESSION, {"apiKey": {"name": "n"}, "token"
 
 # Connect.
 SPECS = {"npx": "github:acme/pressbed#v1", "uvx": "git+https://example.com/pressbed"}
-DEFAULT_SPECS = {"npx": "github:justcarlson/pressbed", "uvx": "git+https://github.com/justcarlson/pressbed"}
+DEFAULT_SPECS = {"npx": "github:BrightEra/pressbed", "uvx": "git+https://github.com/BrightEra/pressbed"}
 for name, code, workspaces in (("nocode", None, None), ("code", "AB CD'1", ["eng", "ops"]),
                                ("plain", "ABCD1234", []), ("quoted", "a;b", ["x"])):
     case(f"commands_{name}", "connect_commands", BASE, code, SPECS, workspaces)

@@ -370,7 +370,7 @@ class HttpTests(AuthCase):
         for error in (OSError('gone'), ValueError('bad'), KeyError('icons')):
             with mock.patch.object(tailplan_ui, 'catalog', side_effect=error):
                 status, body = self.api('/api/ui', token=None)
-            assert status == 503 and body == {'ok': False, 'error': 'Tailplan UI catalog unavailable.'}
+            assert status == 503 and body == {'ok': False, 'error': 'Pressbed UI catalog unavailable.'}
         assert self.api('/api/ui', token=None)[0] == 200
 
     def test_readyz_checks_the_ui_catalog_and_chunks(self):

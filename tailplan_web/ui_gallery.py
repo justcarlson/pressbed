@@ -258,7 +258,7 @@ def _app(label: str) -> str:
         '<button type="button" data-part="action" aria-label="Back">‹</button>'
         f'<span data-part="title">{_e(label)}</span>'
         '<button type="button" data-part="action" aria-label="More">⋯</button></header>'
-        f'<nav data-slot="sidebar" aria-label="Sections"><span data-part="title">Tailplan</span>{tabs}</nav>'
+        f'<nav data-slot="sidebar" aria-label="Sections"><span data-part="title">Pressbed</span>{tabs}</nav>'
         f'<div data-part="body"><div data-slot="search"><span data-part="placeholder">Search plans</span></div>{body}</div>'
         f'<nav data-slot="tab-bar" aria-label="Tabs">{tabs}</nav></div>'
     )
@@ -320,12 +320,12 @@ def _header(base: str) -> str:
         ("wireframes", "Wireframes"), ("catalog", "Wireframe slots"), ("cli", "CLI")))
     return (
         '<header data-slot="doc-header">'
-        f'<p data-slot="doc-eyebrow">Tailplan UI {_e(UI_VERSION)}</p>'
-        '<h1 data-slot="doc-title">Tailplan UI</h1>'
+        f'<p data-slot="doc-eyebrow">Pressbed UI {_e(UI_VERSION)}</p>'
+        '<h1 data-slot="doc-title">Pressbed UI</h1>'
         '<p data-slot="doc-subtitle">Zero-JS primitives, plan blocks and wireframes with solved color. '
         'Add one meta tag and the bundler ships only what the page uses.</p>'
         f'<ul data-slot="doc-meta"><li>{counts["primitives"]} primitives</li><li>{counts["blocks"]} blocks</li>'
-        f'<li>{counts["wireframes"]} wireframe slots</li><li><a href="{base}/">Tailplan home</a></li></ul>'
+        f'<li>{counts["wireframes"]} wireframe slots</li><li><a href="{base}/">Pressbed home</a></li></ul>'
         f'</header><nav class="g-nav" aria-label="Sections">{nav}</nav>'
     )
 
@@ -337,7 +337,7 @@ def _cli() -> str:
 
 
 def source_html(base_url: str = "") -> str:
-    """Return the gallery page before the bundler adds Tailplan UI CSS."""
+    """Return the gallery page before the bundler adds Pressbed UI CSS."""
     base = _e(base_url.rstrip("/"))
     body = "".join((
         _header(base),
@@ -352,7 +352,7 @@ def source_html(base_url: str = "") -> str:
     return (
         f'<!doctype html><html lang="en" data-ui-theme="{PAGE_THEME}"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
-        '<meta name="tailplan-ui" content="1"><title>Tailplan UI</title>'
+        '<meta name="pressbed-ui" content="1"><title>Pressbed UI</title>'
         f'<style>{GALLERY_CSS}{mixer_css()}</style></head>'
         # The icon cards point at symbols in this sprite. Without it they draw nothing.
         f'<body>{tailplan_ui.icon_sprite()}<main class="g">{body}</main></body></html>'

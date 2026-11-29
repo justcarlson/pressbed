@@ -66,7 +66,7 @@ def test_init_bundle_and_verify(entry, no_ssh, tmp_path):
                          "--mode", "dark", "--title", "Q4 & plan"], env)
     assert result.returncode == 0, result.stderr
     text = page.read_text(encoding="utf-8")
-    assert '<meta name="tailplan-ui" content="1">' in text and 'data-slot="doc-header"' in text
+    assert '<meta name="pressbed-ui" content="1">' in text and 'data-slot="doc-header"' in text
     assert 'data-ui-theme="graphite" data-ui-accent="cobalt" data-ui-viz="okabe-ito" data-ui-mode="dark"' in text
     assert "<title>Q4 &amp; plan</title>" in text
     result = run(entry, ["init", str(page)], env)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tailplan: tailnet-only static HTML draft publisher."""
+"""Pressbed (formerly Tailplan): static HTML draft publisher for tailnets and teams."""
 from __future__ import annotations
 
 import argparse
@@ -40,6 +40,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, unquote_plus, urlencode, urlparse
 
+import pressbed_brand
 import tailplan_ui
 from tailplan_ui import lint as ui_lint
 from tailplan_web import assets as web_assets
@@ -117,7 +118,7 @@ BLOCKED_TAGS_WITH_FIX = {
     "applet": EMBED_FIX,
     "base": "Remove the base tag.",
     "embed": EMBED_FIX,
-    "form": "Forms cannot submit on Tailplan. Use inputs without a form wrapper.",
+    "form": "Forms cannot submit on Pressbed. Use inputs without a form wrapper.",
     "frame": EMBED_FIX,
     "iframe": EMBED_FIX,
     "noembed": "Remove obsolete noembed tags.",
@@ -183,31 +184,31 @@ SANDBOX_APIS = (
     (
         "sandbox-storage",
         re.compile(r"\b(?:localStorage|sessionStorage|indexedDB)\b"),
-        "Scripts use browser storage, which throws in the Tailplan sandbox.",
+        "Scripts use browser storage, which throws in the Pressbed sandbox.",
         "Keep state in memory or in location.hash.",
     ),
     (
         "sandbox-cookie",
         re.compile(r"\bdocument\.cookie\b"),
-        "Scripts use document.cookie, which throws in the Tailplan sandbox.",
+        "Scripts use document.cookie, which throws in the Pressbed sandbox.",
         "Keep state in memory or in location.hash.",
     ),
     (
         "sandbox-network",
         re.compile(r"\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b"),
-        "Scripts make network requests, which the Tailplan sandbox blocks.",
+        "Scripts make network requests, which the Pressbed sandbox blocks.",
         'Inline the data in the page, for example in a <script type="application/json"> block.',
     ),
     (
         "sandbox-dialog",
         re.compile(r"\b(?:alert|confirm|prompt)\s*\("),
-        "Scripts use alert/confirm/prompt, which do nothing in the Tailplan sandbox.",
+        "Scripts use alert/confirm/prompt, which do nothing in the Pressbed sandbox.",
         "Show messages in the page instead.",
     ),
     (
         "sandbox-worker",
         re.compile(r"\bnew\s+(?:Shared)?Worker\b"),
-        "Scripts start workers, which the Tailplan sandbox blocks.",
+        "Scripts start workers, which the Pressbed sandbox blocks.",
         "Run the code on the main thread.",
     ),
 )
@@ -293,6 +294,14 @@ CSS_IMPORT_RE = re.compile(
 )
 STORE_LOCK = threading.RLock()
 BUILD_ID = web_assets.build_id(__file__)
+
+
+def _env(suffix: str, default: str = "") -> str:
+    """Read `PRESSBED_<suffix>`, else legacy `TAILPLAN_<suffix>`. Fail fast on a conflict."""
+    try:
+        return pressbed_brand.resolve_env(suffix, default=default)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 # Copyright: Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved.
@@ -1033,7 +1042,7 @@ def preview_png(title: str, host: str) -> bytes:
         lines[-1] = lines[-1][:-3] + "..."
     for row, line in enumerate(lines):
         text(line, 126, 98 + row * (size * 5 // 4), size)
-    text("Taildoc", 128, 494, 28)
+    text("Pressbed", 128, 494, 28)
     host = preview_text(host)
     if len(host) > 55:
         host = host[:52] + "..."
@@ -1081,7 +1090,7 @@ class _PreviewHead(HTMLParser):
 
 def preview_document(doc: str, title: str, image_url: str, share_url: str) -> str:
     tags = {
-        "og:type": "article", "og:site_name": "Taildoc", "og:title": title,
+        "og:type": "article", "og:site_name": "Pressbed", "og:title": title,
         "og:url": share_url, "og:image": image_url, "og:image:secure_url": image_url,
         "og:image:type": "image/png", "og:image:width": "1200", "og:image:height": "630",
         "og:image:alt": title, "twitter:card": "summary_large_image",
@@ -2162,7 +2171,7 @@ class _HtmlValidator(HTMLParser):
                         if _is_local_reference(candidate):
                             self.issues.warning(
                                 "relative-asset",
-                                f'"{candidate}" will not load. Tailplan only hosts HTML pages.',
+                                f'"{candidate}" will not load. Pressbed only hosts HTML pages.',
                                 fix="Host the file over https, or inline it as a data: URL.",
                                 pos=pos,
                             )
@@ -2175,7 +2184,7 @@ class _HtmlValidator(HTMLParser):
                         if _is_local_reference(cleaned) and not _has_unsafe_scheme(cleaned):
                             self.issues.warning(
                                 "relative-asset",
-                                f'"{cleaned}" will not load. Tailplan only hosts HTML pages.',
+                                f'"{cleaned}" will not load. Pressbed only hosts HTML pages.',
                                 fix="Host the file over https, or inline it as a data: URL.",
                                 pos=pos,
                             )
@@ -2347,7 +2356,7 @@ def validate_html_detailed(
         if matched is not None:
             issues.warning(code, message, fix=fix, pos=matched[1])
     if not TITLE_RE.search(doc):
-        issues.warning("no-title", "No <title> found; Tailplan will use a generic title.")
+        issues.warning("no-title", "No <title> found; Pressbed will use a generic title.")
     if not VIEWPORT_RE.search(doc):
         issues.warning(
             "no-viewport",
@@ -2379,7 +2388,7 @@ def validate_html_detailed(
 
 
 def ui_bundle_pages(pages: object) -> tuple[object, dict | None]:
-    """Bundle each page that opts in with <meta name="tailplan-ui" content="1">.
+    """Bundle each page that opts in with <meta name="pressbed-ui" content="1"> (or the legacy tailplan-ui).
 
     A page without the meta tag stays byte for byte the same.
     Return the pages and the bundle metadata of the index page, or of the first bundled page.
@@ -2914,7 +2923,7 @@ def _atomic_write_text(path: Path, text: str) -> None:
         raise
 
 
-DB_FILENAME = "tailplan.db"
+DB_FILENAME = pressbed_brand.DB_FILENAME
 TAILPLAN_VERSION = "0.6.0"
 VISIBILITIES = ("private", "workspace", "authenticated", "link")
 WORKSPACE_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,62}")
@@ -2923,7 +2932,8 @@ DEVICE_KEY_TTL = 90 * 86400
 DEVICE_POLL_INTERVAL = 5
 # A dashboard connect code is a device code that the signed-in user approved at once.
 CONNECT_CLIENT_NAME = "Dashboard connect"
-CONNECT_CODE_PREFIX = "tpc_"
+CONNECT_CODE_PREFIX = pressbed_brand.CONNECT_CODE_PREFIX
+CONNECT_CODE_PREFIXES = (pressbed_brand.CONNECT_CODE_PREFIX, pressbed_brand.LEGACY_CONNECT_CODE_PREFIX)
 CONNECT_CODE_LIMIT = 10  # Codes per account per hour.
 DEVICE_MISS_LIMIT = 15  # Unknown or expired device codes per source IP per 60 seconds.
 # Tailscale Serve names. ASCII labels only, with no port, path, or other characters.
@@ -3221,9 +3231,11 @@ _audit_fallback_key = secrets.token_bytes(32)
 
 
 def audit_hmac_key() -> bytes:
-    """Return the key for `actor_hash`. Production sets TAILPLAN_AUDIT_HMAC_KEY; a process without it
-    uses a random key, so hashes then differ after a restart."""
-    configured = (os.getenv("TAILPLAN_AUDIT_HMAC_KEY") or "").strip()
+    """Return the key for `actor_hash`. Production sets PRESSBED_AUDIT_HMAC_KEY.
+
+    The legacy TAILPLAN_AUDIT_HMAC_KEY also works. A process without a key uses a random one,
+    so hashes then differ after a restart."""
+    configured = _env("AUDIT_HMAC_KEY").strip()
     return configured.encode() if configured else _audit_fallback_key
 
 
@@ -3468,7 +3480,7 @@ class Store:
     def __init__(self, root: Path):
         self.root = Path(os.path.abspath(root))
         self.drafts = self.root / "drafts"
-        self.db_path = self.root / DB_FILENAME
+        self.db_path = pressbed_brand.resolve_db_path(self.root)
         # `meta` and `backup` name the files that older versions wrote.
         self.meta = self.root / LEGACY_METADATA_FILENAME
         self.backup = self.root / LEGACY_BACKUP_FILENAME
@@ -3522,7 +3534,7 @@ class Store:
             raise StorageError("SQLite write-ahead logging is unavailable in the data directory.")
         version = connection.execute("PRAGMA user_version").fetchone()[0]
         if version > SCHEMA_VERSION:
-            raise StorageError("Metadata database was written by a newer Tailplan version.")
+            raise StorageError("Metadata database was written by a newer Pressbed version.")
         if version == SCHEMA_VERSION:
             return
         with self._write_transaction(connection):
@@ -3653,7 +3665,7 @@ class Store:
             Path(str(path) + suffix).unlink(missing_ok=True)
 
     def _migrate_legacy_metadata_locked(self) -> None:
-        """Import `metadata.json` into `tailplan.db` once, without changing draft files."""
+        """Import `metadata.json` into the SQLite database once, without changing draft files."""
         try:
             original = self.meta.read_bytes()
             data = json.loads(original.decode("utf-8"))
@@ -3669,7 +3681,7 @@ class Store:
             self._verify_rebase_object(canonical, draft)
             draft["currentObject"] = str(canonical)
         _validate_metadata_schema(data, self.root)
-        staging = self.root / f".{DB_FILENAME}.migrating.tmp"
+        staging = self.root / f".{self.db_path.name}.migrating.tmp"
         self._remove_database_files(staging)
         try:
             with self._connection(staging) as connection:
@@ -4838,7 +4850,7 @@ class Store:
 
     def account(self, account_id: str) -> dict | None:
         if account_id == "local":
-            return {"accountId": "local", "accountName": "Tailplan local"}
+            return {"accountId": "local", "accountName": "Pressbed local"}
         if account_id == "anonymous":
             return {"accountId": "anonymous", "accountName": "Anonymous"}
         value = self.load_meta().get("accounts", {}).get(account_id)
@@ -4882,7 +4894,7 @@ class Store:
             data = self.load_meta()
             if self.account(account_id) is None or account_id == "anonymous":
                 raise KeyError("Account not found.")
-            token = "tp_" + secrets.token_urlsafe(32)
+            token = pressbed_brand.API_KEY_PREFIX + secrets.token_urlsafe(32)
             key_id = new_id()
             key = {"accountId": account_id, "name": clean_text(name) or "CLI API key",
                    "keyHash": sha256_text(token), "createdAt": now_iso(), "lastUsedAt": None}
@@ -5303,7 +5315,7 @@ class Store:
 
     def start_device_login(self, client_name: str | None, ttl: int = DEVICE_CODE_TTL) -> dict:
         device_code = secrets.token_urlsafe(32)
-        while device_code.startswith(CONNECT_CODE_PREFIX):  # That prefix marks a dashboard connect code.
+        while device_code.startswith(CONNECT_CODE_PREFIXES):  # That prefix marks a dashboard connect code.
             device_code = secrets.token_urlsafe(32)
         stamp = now_iso()
         for _attempt in range(8):
@@ -5387,7 +5399,7 @@ class Store:
             if not consumed:
                 return {"status": "expired"}
             # A device flow can pick the same client name, so the code prefix marks a connect code.
-            if device_code.startswith(CONNECT_CODE_PREFIX) and row["client_name"] == CONNECT_CLIENT_NAME:
+            if device_code.startswith(CONNECT_CODE_PREFIXES) and row["client_name"] == CONNECT_CLIENT_NAME:
                 name = clean_text(client_name, 80) or CONNECT_CLIENT_NAME
             else:
                 name = "Device login" + (f": {row['client_name']}" if row["client_name"] else "")
@@ -5460,7 +5472,7 @@ def parse_allowed_logins(value: str | None) -> frozenset[str]:
     return frozenset(item.strip().lower() for item in (value or "").split(",") if item.strip())
 
 
-SESSION_SECRET_LABEL = b"tailplan-session-v1"
+SESSION_SECRET_LABEL = pressbed_brand.SESSION_SECRET_LABEL  # Permanent: never change the bytes.
 
 
 def derive_session_secret(upload_token: str) -> str:
@@ -5477,7 +5489,7 @@ def load_session_secret(path: str | None, value: str | None, upload_token: str) 
             raise SystemExit(f"cannot read session secret file: {exc}") from exc
         origin = "session secret file"
     elif value is not None and value.strip():
-        secret, origin = value.strip(), "TAILPLAN_SESSION_SECRET"
+        secret, origin = value.strip(), "PRESSBED_SESSION_SECRET"
     else:
         return None
     if not secret:
@@ -5543,11 +5555,11 @@ CGNAT_NETWORK = ipaddress.ip_network("100.64.0.0/10")
 
 def purpose_secret(secret: str, purpose: str) -> str:
     """Derive a separate signing key for one cookie or token type."""
-    return hmac.new(secret.encode(), f"tailplan-{purpose}-v1".encode(), hashlib.sha256).hexdigest()
+    return hmac.new(secret.encode(), pressbed_brand.KDF_PURPOSE_TEMPLATE.format(purpose=purpose).encode(), hashlib.sha256).hexdigest()
 
 
 def safe_next_path(value: object, default: str = "/dashboard") -> str:
-    """Return a relative path under a known Tailplan root, or the default.
+    """Return a relative path under a known Pressbed root, or the default.
 
     The check refuses schemes, `//` hosts, backslashes, control characters,
     encoded separators, and dot segments.
@@ -5762,7 +5774,7 @@ class AuthConfig:
         if any(mode not in AUTH_MODES for mode in modes):
             raise ValueError("auth modes must be api_key, tailscale, or oidc")
         if "oidc" in modes and oidc is None:
-            raise ValueError("the oidc auth mode needs TAILPLAN_OIDC_ISSUER")
+            raise ValueError("the oidc auth mode needs PRESSBED_OIDC_ISSUER")
         self.modes = tuple(modes)
         self.policy = policy or RBACPolicy(None)
         self.viewer_mode = viewer_mode
@@ -6096,9 +6108,9 @@ class OIDCClient:
         parsed = urlparse(issuer)
         if (parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.username
                 or parsed.password or parsed.query or parsed.fragment):
-            raise ValueError("TAILPLAN_OIDC_ISSUER must be an absolute URL without credentials or query")
+            raise ValueError("PRESSBED_OIDC_ISSUER must be an absolute URL without credentials or query")
         if parsed.scheme == "http" and not allow_private:
-            raise ValueError("TAILPLAN_OIDC_ISSUER must use HTTPS")
+            raise ValueError("PRESSBED_OIDC_ISSUER must use HTTPS")
         if not client_id or not client_secret:
             raise ValueError("OIDC needs a client ID and a client secret")
         self.issuer = issuer
@@ -6140,10 +6152,10 @@ class OIDCClient:
         deadline = time.monotonic() + self.timeout
         try:
             connection.request(method, target, body=body, headers={
-                "Accept": "application/json", "User-Agent": f"tailplan/{TAILPLAN_VERSION}", **(headers or {})})
+                "Accept": "application/json", "User-Agent": f"pressbed/{TAILPLAN_VERSION}", **(headers or {})})
             response = connection.getresponse()
             if 300 <= response.status < 400:
-                raise OIDCError("the identity provider sent a redirect; Tailplan does not follow redirects")
+                raise OIDCError("the identity provider sent a redirect; Pressbed does not follow redirects")
             declared = response.getheader("Content-Length")
             if declared and declared.isdigit() and int(declared) > self.max_bytes:
                 raise OIDCError("the identity provider response is too large")
@@ -6183,7 +6195,7 @@ class OIDCClient:
                 return self._metadata
         document = self.fetch_json(self.issuer.rstrip("/") + "/.well-known/openid-configuration")
         if document.get("issuer") != self.issuer:
-            raise OIDCError("the discovery issuer does not match TAILPLAN_OIDC_ISSUER exactly")
+            raise OIDCError("the discovery issuer does not match PRESSBED_OIDC_ISSUER exactly")
         for field in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
             if not isinstance(document.get(field), str):
                 raise OIDCError(f"the discovery document has no {field}")
@@ -6373,7 +6385,7 @@ _TEXT_TAGS = frozenset({"title", "textarea", "script", "style", "noscript"})
 
 
 class _BodyFinder(HTMLParser):
-    """Find where the top bar goes, and the `tailplan-chrome` opt-out, without rewriting bytes.
+    """Find where the top bar goes, and the `pressbed-chrome` opt-out (or legacy `tailplan-chrome`), without rewriting bytes.
 
     The parser skips comments, template content, and the text of script, style, title, and
     textarea, so a `<body>` there never counts. Character references stay unconverted, so the
@@ -6408,7 +6420,7 @@ class _BodyFinder(HTMLParser):
         if self.template_depth:
             return
         values = {name.lower(): (value or "") for name, value in attrs}
-        if (tag == "meta" and values.get("name", "").strip().lower() == "tailplan-chrome"
+        if (tag == "meta" and values.get("name", "").strip().lower() in pressbed_brand.CHROME_META_NAMES
                 and values.get("content", "").strip().lower() == "off"):
             self.chrome_off = True
         start = self.source_offset()
@@ -6572,13 +6584,13 @@ def chrome_bar_html(base: str, *, manage: bool, draft_id: str, title: str, versi
     else:
         inner = (
             f'<a class="brand" href="{esc(base + "/dashboard?view=shared")}" target="_top">{CHROME_MARK_SVG}'
-            "<span>Tailplan</span></a>"
+            "<span>Pressbed</span></a>"
             '<span class="actions"><button class="btn" type="button" popovertarget="tp-bar-link">Copy link</button>'
             '</span><div id="tp-bar-link" popover><p>Select the link, then copy it.</p>'
             f'<span class="url">{esc(share_url)}</span></div>'
         )
     return (f'<tailplan-bar><template shadowrootmode="closed"><style>{CHROME_BAR_CSS}</style>'
-            f'<nav class="bar" aria-label="Tailplan">{inner}</nav></template>'
+            f'<nav class="bar" aria-label="Pressbed">{inner}</nav></template>'
             f"<style>{CHROME_ROOT_CSS}</style></tailplan-bar>")
 
 
@@ -6939,7 +6951,7 @@ def query_dashboard(
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "Tailplan/1.0"
+    server_version = "Pressbed/1.0"
 
     @property
     def store(self) -> Store:
@@ -7059,13 +7071,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
-        self.send_header("X-Tailplan-Draft-Id", draft_id)
-        self.send_header("X-Tailplan-Draft-Version", str(version))
-        self.send_header("X-Postplan-Draft-Id", draft_id)
-        self.send_header("X-Postplan-Draft-Version", str(version))
-        self.send_header("X-Tailplan-Content-SHA256", sha256_text(body))
-        if chrome:
-            self.send_header("X-Tailplan-Chrome", "bar")
+        for name, value in pressbed_brand.draft_response_headers(
+                draft_id, version, content_sha256=sha256_text(body), chrome="bar" if chrome else None):
+            self.send_header(name, value)
         self.send_header(
             "Content-Security-Policy",
             draft_content_security_policy(allow_inline_scripts=allow_inline_scripts),
@@ -7258,7 +7266,7 @@ class Handler(BaseHTTPRequestHandler):
         """
         if self.headers.get("Authorization"):
             return True
-        if (self.headers.get("User-Agent") or "").startswith("tailplan-share/"):
+        if pressbed_brand.is_cli_user_agent(self.headers.get("User-Agent")):
             return True
         query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
         return "verify" in query or "0" in query.get("chrome", [])
@@ -7348,13 +7356,13 @@ class Handler(BaseHTTPRequestHandler):
         title = (draft["title"] if version == draft["latestVersionNumber"]
                  else title_from_html(doc, record.get("filename")))
         if match.group(3) == "preview.png":
-            raw = preview_png(title, urlparse(self.base_url).hostname or "Taildoc")
+            raw = preview_png(title, urlparse(self.base_url).hostname or "Pressbed")
             self.send_response(200)
             for name, value in {
                 "Content-Type": "image/png", "Content-Length": str(len(raw)),
                 "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
                 "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'none'",
-                "X-Tailplan-Draft-Id": draft["draftId"], "X-Tailplan-Draft-Version": str(version),
+                **dict(pressbed_brand.draft_response_headers(draft["draftId"], version)),
             }.items():
                 self.send_header(name, value)
             self.end_headers()
@@ -7475,7 +7483,7 @@ class Handler(BaseHTTPRequestHandler):
         """Return the identity from the view cookie or the `tv` view token."""
         key = self.purpose_key("view")
         candidates: list[tuple[str, dict]] = []
-        cookie = read_signed(self.cookie_value("tailplan_view"), key)
+        cookie = read_signed(self.cookie_value(pressbed_brand.VIEW_COOKIE, pressbed_brand.LEGACY_VIEW_COOKIE), key)
         if cookie and cookie.get("t") == "cookie":
             candidates.append(("cookie", cookie))
         if self.command in {"GET", "HEAD"}:
@@ -7625,9 +7633,10 @@ class Handler(BaseHTTPRequestHandler):
         token = signed_value({"t": "tv", "d": draft_id, "h": session_hash, "expires": expires}, key)
         return cookies, token if multi_page else None
 
-    def view_cookie_header(self, value: str, age: int) -> str:
+    def view_cookie_header(self, value: str, age: int, *, legacy: bool = False) -> str:
         prefix = urlparse(self.base_url).path.rstrip("/")
-        return f"tailplan_view={value}; Path={prefix}/d/; Max-Age={age}; HttpOnly; Secure; SameSite=None"
+        name = pressbed_brand.LEGACY_VIEW_COOKIE if legacy else pressbed_brand.VIEW_COOKIE
+        return f"{name}={value}; Path={prefix}/d/; Max-Age={age}; HttpOnly; Secure; SameSite=None"
 
     def relative_target(self) -> str:
         """Return this request path and query, without a view token, for a sign-in return."""
@@ -7640,7 +7649,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def send_not_found(self) -> None:
         """Send the 404 page, with a sign-in link for a reader who is not signed in."""
-        signed_in = bool(self.cookie_value("tailplan_session"))
+        signed_in = bool(self.cookie_value(pressbed_brand.SESSION_COOKIE, pressbed_brand.LEGACY_SESSION_COOKIE))
         self.send_html(404, not_found(None if signed_in else self.base_url.rstrip("/") + "/auth/sign-in"))
 
     def send_sign_in_redirect(self) -> None:
@@ -7709,7 +7718,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 self.send_json(200, tailplan_ui.catalog())
             except (OSError, ValueError, KeyError):
-                self.send_json(503, {"ok": False, "error": "Tailplan UI catalog unavailable."})
+                self.send_json(503, {"ok": False, "error": "Pressbed UI catalog unavailable."})
             return
         if path in {"/api/themes", "/api/typography"}:
             try:
@@ -8184,10 +8193,14 @@ class Handler(BaseHTTPRequestHandler):
             raise TypeError("Request body must be an object.")
         return value
 
-    def cookie_value(self, name: str) -> str:
+    def cookie_value(self, name: str, legacy: str | None = None) -> str:
+        """Return the cookie `name`, else the non-empty legacy cookie `legacy`, else ""."""
         try:
             cookies = SimpleCookie(self.headers.get("Cookie", ""))
-            return cookies[name].value if name in cookies else ""
+            values = {key: morsel.value for key, morsel in cookies.items()}
+            if legacy is None:
+                return values.get(name, "")
+            return pressbed_brand.resolve_cookie(values, name, legacy) or ""
         except CookieError:
             return ""
 
@@ -8203,7 +8216,8 @@ class Handler(BaseHTTPRequestHandler):
         return cookies[name].OutputString()
 
     def session(self) -> dict | None:
-        value = read_signed(self.cookie_value("tailplan_session"), self.session_secret)
+        value = read_signed(self.cookie_value(pressbed_brand.SESSION_COOKIE, pressbed_brand.LEGACY_SESSION_COOKIE),
+                            self.session_secret)
         if not value or not all(isinstance(value.get(field), str)
                                 for field in ("accountId", "apiKeyId", "csrf")):
             return None
@@ -8263,14 +8277,20 @@ class Handler(BaseHTTPRequestHandler):
         self.audit_event("auth.login", self.with_roles(identity), "account", identity["accountId"],
                          detail={"method": method})
         self.redirect(safe_next_path(next_path), [
-            self.cookie_header("tailplan_session", signed_value(session, self.session_secret), ttl),
+            self.cookie_header(pressbed_brand.SESSION_COOKIE, signed_value(session, self.session_secret), ttl),
             *(extra_cookies or []),
         ])
 
-    def oidc_cookie_header(self, value: str, age: int) -> str:
+    def oidc_cookie_header(self, value: str, age: int, *, name: str = pressbed_brand.OIDC_COOKIE) -> str:
         prefix = urlparse(self.base_url).path.rstrip("/")
         secure = "; Secure" if urlparse(self.base_url).scheme == "https" else ""
-        return f"tailplan_oidc={value}; Path={prefix}/auth/oidc/; Max-Age={age}; HttpOnly; SameSite=Lax{secure}"
+        return f"{name}={value}; Path={prefix}/auth/oidc/; Max-Age={age}; HttpOnly; SameSite=Lax{secure}"
+
+    def clear_oidc_cookies(self) -> list[str]:
+        return [
+            self.oidc_cookie_header("", 0, name=pressbed_brand.OIDC_COOKIE),
+            self.oidc_cookie_header("", 0, name=pressbed_brand.LEGACY_OIDC_COOKIE),
+        ]
 
     def oidc_request(self, method: str, path: str) -> None:
         client = self.auth.oidc
@@ -8307,7 +8327,7 @@ class Handler(BaseHTTPRequestHandler):
         except OIDCError as exc:
             self.log_message("oidc discovery error: %s", exc)
             self.send_html(502, web_page("Sign-in unavailable", "<h1>Sign-in is unavailable</h1>"
-                                         "<p>Tailplan cannot reach the identity provider. Try again later.</p>",
+                                         "<p>Pressbed cannot reach the identity provider. Try again later.</p>",
                                          self.base_url, theme=self.web_theme()), web=True)
             return
         self.send_response(HTTPStatus.FOUND)
@@ -8321,16 +8341,16 @@ class Handler(BaseHTTPRequestHandler):
     def oidc_denied(self, reason: str, *, email: str | None = None, subject: str | None = None) -> None:
         self.audit_event("auth.denied", {"email": email}, "principal", subject, outcome="denied",
                          detail={"method": "oidc", "reason": reason})
-        body = ("<h1>Sign-in failed</h1><p>Tailplan cannot sign you in with this account.</p>"
+        body = ("<h1>Sign-in failed</h1><p>Pressbed cannot sign you in with this account.</p>"
                 f'<p><a href="{esc(self.base_url.rstrip("/"))}/auth/sign-in">Back to sign-in</a></p>')
         self.send_html(403, web_page("Sign-in failed", body, self.base_url, theme=self.web_theme()), web=True,
-                       cookie=self.oidc_cookie_header("", 0))
+                       cookie=self.clear_oidc_cookies())
 
     def oidc_callback(self, client: OIDCClient) -> None:
         if not self.rate_allowed("login:" + self.source_ip(), 20):
             return
         query = {key: values[-1] for key, values in parse_qs(urlparse(self.path).query).items()}
-        flow = read_signed(self.cookie_value("tailplan_oidc"), self.purpose_key("oidc-flow"))
+        flow = read_signed(self.cookie_value(pressbed_brand.OIDC_COOKIE, pressbed_brand.LEGACY_OIDC_COOKIE), self.purpose_key("oidc-flow"))
         state = query.get("state", "")
         if (not flow or not all(isinstance(flow.get(key), str) for key in ("state", "nonce", "verifier", "next"))
                 or not hmac.compare_digest(state.encode(), flow["state"].encode())):
@@ -8381,7 +8401,7 @@ class Handler(BaseHTTPRequestHandler):
         )
         idp_session = claims.get("sid") if isinstance(claims.get("sid"), str) else None
         self.start_session({**account, "apiKeyId": "oidc"}, "oidc", flow["next"],
-                           extra_cookies=[self.oidc_cookie_header("", 0)], issuer=client.issuer,
+                           extra_cookies=self.clear_oidc_cookies(), issuer=client.issuer,
                            subject=subject, idp_session_id=idp_session, epoch=principal["sessionEpoch"])
 
     def oidc_backchannel_logout(self, client: OIDCClient) -> None:
@@ -9236,8 +9256,10 @@ class Handler(BaseHTTPRequestHandler):
                 if session.get("sid"):
                     self.store.revoke_session(session["sid"])
                 self.audit_event("auth.logout", session, "account", account_id, detail={"method": "sign-out"})
-                self.redirect("/", [self.cookie_header("tailplan_session", "", 0),
-                                    self.view_cookie_header("", 0)])
+                self.redirect("/", [self.cookie_header(pressbed_brand.SESSION_COOKIE, "", 0),
+                                    self.cookie_header(pressbed_brand.LEGACY_SESSION_COOKIE, "", 0),
+                                    self.view_cookie_header("", 0),
+                                    self.view_cookie_header("", 0, legacy=True)])
             elif path == "/connect/code":
                 self.mint_connect_code(session)
             elif path == "/cli/activate":
@@ -9400,7 +9422,7 @@ def _shell_page(title: str, body: str) -> str:
     raw = (
         '<!doctype html><html lang="en" data-ui-theme="graphite"><head>'
         '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-        '<meta name="tailplan-ui" content="1">'
+        '<meta name="pressbed-ui" content="1">'
         f'<title>{html.escape(title)}</title><style>{_SHELL_CSS}</style></head>'
         f'<body>{body}</body></html>'
     )
@@ -9410,11 +9432,11 @@ def _shell_page(title: str, body: str) -> str:
 def home(base_url: str, specs: dict | None = None) -> str:
     base = html.escape(base_url.rstrip("/"))
     commands = connect_commands(base_url, None, specs or connect_specs())
-    return _shell_page("Tailplan", f'<main class="home"><h1>Tailplan</h1>'
+    return _shell_page("Pressbed", f'<main class="home"><h1>Pressbed</h1>'
                        '<p>Publish a draft. Keep its URL. Track every version.</p>'
-                       '<p>Connect this machine to this Tailplan:</p>'
+                       '<p>Connect this machine to this Pressbed:</p>'
                        f'<pre>{html.escape(commands["npxBrowser"])}</pre>'
-                       '<p>Or deploy your own Tailplan:</p>'
+                       '<p>Or deploy your own Pressbed:</p>'
                        f'<pre>{html.escape(commands["selfHostNpx"])}</pre>'
                        f'<p><a href="{base}/dashboard">My drafts</a> · '
                        f'<a href="{base}/connect">Connect</a> · '
@@ -9426,7 +9448,7 @@ def not_found(sign_in_url: str | None = None) -> str:
     """Return the 404 page. Every 404 is the same, so it never shows that a draft exists."""
     sign_in = f'<p><a href="{html.escape(sign_in_url, quote=True)}">Sign in</a></p>' if sign_in_url else ""
     return _shell_page("Draft not found", '<main class="home"><h1>Draft not found</h1>'
-                       '<p>The requested Tailplan draft is unavailable.</p>' + sign_in + '</main>')
+                       '<p>The requested Pressbed draft is unavailable.</p>' + sign_in + '</main>')
 
 
 def create_servers(
@@ -9551,56 +9573,56 @@ def _redirect_base_url(value: str) -> str:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default=os.getenv("TAILPLAN_HOST", "127.0.0.1"))
-    ap.add_argument("--port", type=_tcp_port, default=os.getenv("TAILPLAN_PORT", "9127"))
-    ap.add_argument("--proxy-host", default=os.getenv("TAILPLAN_PROXY_HOST"))
-    ap.add_argument("--proxy-port", type=_tcp_port, default=os.getenv("TAILPLAN_PROXY_PORT"))
-    ap.add_argument("--data-dir", default=os.getenv("TAILPLAN_DATA_DIR", str(Path.home() / ".tailplan")))
-    ap.add_argument("--token-file", default=os.getenv("TAILPLAN_TOKEN_FILE", str(Path.home() / ".tailplan" / "token")))
-    ap.add_argument("--session-secret-file", default=os.getenv("TAILPLAN_SESSION_SECRET_FILE") or None,
+    ap.add_argument("--host", default=_env("HOST", "127.0.0.1"))
+    ap.add_argument("--port", type=_tcp_port, default=_env("PORT", "9127"))
+    ap.add_argument("--proxy-host", default=_env("PROXY_HOST") or None)
+    ap.add_argument("--proxy-port", type=_tcp_port, default=_env("PROXY_PORT") or None)
+    ap.add_argument("--data-dir", default=_env("DATA_DIR", str(pressbed_brand.resolve_config_dir())))
+    ap.add_argument("--token-file", default=_env("TOKEN_FILE", str(pressbed_brand.resolve_config_dir() / "token")))
+    ap.add_argument("--session-secret-file", default=_env("SESSION_SECRET_FILE") or None,
                     help="file with the secret that signs browser cookies; "
                          "default derives a key from the upload token")
-    ap.add_argument("--base-url", default=os.getenv("TAILPLAN_BASE_URL", ""))
+    ap.add_argument("--base-url", default=_env("BASE_URL", ""))
     ap.add_argument("--trust-tailscale-identity", action="store_true",
-                    default=os.getenv("TAILPLAN_TRUST_TAILSCALE_IDENTITY") == "1")
+                    default=_env("TRUST_TAILSCALE_IDENTITY") == "1")
     ap.add_argument("--tailscale-viewer", action="store_true",
-                    default=os.getenv("TAILPLAN_TAILSCALE_VIEWER") == "1",
+                    default=_env("TAILSCALE_VIEWER") == "1",
                     help="let the proxy listener show drafts to the Tailscale Serve login without "
                          "a sign-in; read-only, stateless, and needs --trust-tailscale-identity")
-    ap.add_argument("--owner-login", default=os.getenv("TAILPLAN_OWNER_LOGIN", ""))
+    ap.add_argument("--owner-login", default=_env("OWNER_LOGIN", ""))
     ap.add_argument("--allowed-logins", type=parse_allowed_logins,
-                    default=os.getenv("TAILPLAN_ALLOWED_LOGINS", ""),
+                    default=_env("ALLOWED_LOGINS", ""),
                     help="comma-separated Tailscale logins allowed to sign in; empty allows any")
     ap.add_argument("--viewer-404-limit", type=int,
-                    default=os.getenv("TAILPLAN_VIEWER_404_LIMIT", str(DEFAULT_VIEWER_404_LIMIT)),
+                    default=_env("VIEWER_404_LIMIT", str(DEFAULT_VIEWER_404_LIMIT)),
                     help="missing-draft responses per key per 60 seconds before 429")
     ap.add_argument("--allow-anonymous-uploads", action="store_true",
-                    default=os.getenv("TAILPLAN_ALLOW_ANONYMOUS_UPLOADS") == "1")
-    ap.add_argument("--upload-ip-limit", type=int, default=os.getenv("TAILPLAN_UPLOAD_IP_LIMIT", "60"))
-    ap.add_argument("--upload-key-limit", type=int, default=os.getenv("TAILPLAN_UPLOAD_KEY_LIMIT", "30"))
+                    default=_env("ALLOW_ANONYMOUS_UPLOADS") == "1")
+    ap.add_argument("--upload-ip-limit", type=int, default=_env("UPLOAD_IP_LIMIT", "60"))
+    ap.add_argument("--upload-key-limit", type=int, default=_env("UPLOAD_KEY_LIMIT", "30"))
     ap.add_argument(
         "--redirect-view-base-url",
         type=_redirect_base_url,
-        default=os.getenv("TAILPLAN_REDIRECT_VIEW_BASE_URL") or None,
+        default=_env("REDIRECT_VIEW_BASE_URL") or None,
     )
-    ap.add_argument("--auth-modes", default=os.getenv("TAILPLAN_AUTH_MODES", ""),
+    ap.add_argument("--auth-modes", default=_env("AUTH_MODES", ""),
                     help="comma-separated sign-in methods: api_key, tailscale, oidc")
-    ap.add_argument("--oidc-issuer", default=os.getenv("TAILPLAN_OIDC_ISSUER", ""))
-    ap.add_argument("--oidc-client-id", default=os.getenv("TAILPLAN_OIDC_CLIENT_ID", ""))
-    ap.add_argument("--oidc-client-secret-file", default=os.getenv("TAILPLAN_OIDC_CLIENT_SECRET_FILE") or None)
-    ap.add_argument("--oidc-scopes", default=os.getenv("TAILPLAN_OIDC_SCOPES", OIDC_DEFAULT_SCOPES))
-    ap.add_argument("--oidc-groups-claim", default=os.getenv("TAILPLAN_OIDC_GROUPS_CLAIM", "groups"))
+    ap.add_argument("--oidc-issuer", default=_env("OIDC_ISSUER", ""))
+    ap.add_argument("--oidc-client-id", default=_env("OIDC_CLIENT_ID", ""))
+    ap.add_argument("--oidc-client-secret-file", default=_env("OIDC_CLIENT_SECRET_FILE") or None)
+    ap.add_argument("--oidc-scopes", default=_env("OIDC_SCOPES", OIDC_DEFAULT_SCOPES))
+    ap.add_argument("--oidc-groups-claim", default=_env("OIDC_GROUPS_CLAIM", "groups"))
     ap.add_argument("--oidc-allow-private-issuer", action="store_true",
-                    default=os.getenv("TAILPLAN_OIDC_ALLOW_PRIVATE_ISSUER") == "1")
-    ap.add_argument("--oidc-link-emails", default=os.getenv("TAILPLAN_OIDC_LINK_EMAILS", ""),
+                    default=_env("OIDC_ALLOW_PRIVATE_ISSUER") == "1")
+    ap.add_argument("--oidc-link-emails", default=_env("OIDC_LINK_EMAILS", ""),
                     help="comma-separated verified emails that sign in as the local owner account")
     ap.add_argument("--session-ttl-seconds", type=int,
-                    default=os.getenv("TAILPLAN_SESSION_TTL_SECONDS", str(DEFAULT_SESSION_TTL)))
-    ap.add_argument("--rbac-policy-file", default=os.getenv("TAILPLAN_RBAC_POLICY_FILE") or None)
+                    default=_env("SESSION_TTL_SECONDS", str(DEFAULT_SESSION_TTL)))
+    ap.add_argument("--rbac-policy-file", default=_env("RBAC_POLICY_FILE") or None)
     ap.add_argument("--viewer-auth-mode", choices=VIEWER_AUTH_MODES,
-                    default=os.getenv("TAILPLAN_VIEWER_AUTH_MODE", "network"))
+                    default=_env("VIEWER_AUTH_MODE", "network"))
     ap.add_argument("--max-visibility", choices=VISIBILITIES,
-                    default=os.getenv("TAILPLAN_MAX_VISIBILITY", "link"))
+                    default=_env("MAX_VISIBILITY", "link"))
     args = ap.parse_args(argv)
     args.redirect_view_base_url = args.redirect_view_base_url or ""
     if not 300 <= args.session_ttl_seconds <= 90 * 86400:
@@ -9610,7 +9632,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     except ValueError as exc:
         ap.error(str(exc))
     if "oidc" in args.auth_modes and not args.oidc_issuer:
-        ap.error("the oidc auth mode needs TAILPLAN_OIDC_ISSUER")
+        ap.error("the oidc auth mode needs PRESSBED_OIDC_ISSUER")
     if args.upload_ip_limit < 1 or args.upload_key_limit < 1:
         ap.error("upload limits must be positive")
     if args.viewer_404_limit < 1:
@@ -9620,7 +9642,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     if (args.proxy_host is None) != (args.proxy_port is None):
         ap.error("--proxy-host and --proxy-port must be supplied together")
     if args.tailscale_viewer and not (args.trust_tailscale_identity and args.proxy_port is not None):
-        ap.error("--tailscale-viewer (TAILPLAN_TAILSCALE_VIEWER) requires --trust-tailscale-identity "
+        ap.error("--tailscale-viewer (PRESSBED_TAILSCALE_VIEWER) requires --trust-tailscale-identity "
                  "and --proxy-port: only the loopback proxy behind Tailscale Serve reads the header")
     if args.proxy_host == "":
         ap.error("--proxy-host must not be empty")
@@ -9639,9 +9661,9 @@ def read_oidc_client_secret(path: str | None) -> str:
         except (OSError, UnicodeError) as exc:
             raise ValueError(f"cannot read the OIDC client secret file: {exc}") from exc
     else:
-        value = (os.getenv("TAILPLAN_OIDC_CLIENT_SECRET") or "").strip()
+        value = _env("OIDC_CLIENT_SECRET").strip()
     if not value:
-        raise ValueError("OIDC needs TAILPLAN_OIDC_CLIENT_SECRET_FILE or TAILPLAN_OIDC_CLIENT_SECRET")
+        raise ValueError("OIDC needs PRESSBED_OIDC_CLIENT_SECRET_FILE or PRESSBED_OIDC_CLIENT_SECRET")
     return value
 
 
@@ -9655,9 +9677,9 @@ def build_auth_config(args: argparse.Namespace, session_secret: str | None) -> A
     oidc = None
     if issuer:
         if not session_secret:
-            raise ValueError("OIDC needs a dedicated session secret (TAILPLAN_SESSION_SECRET_FILE)")
+            raise ValueError("OIDC needs a dedicated session secret (PRESSBED_SESSION_SECRET_FILE)")
         if not option("oidc_client_id"):
-            raise ValueError("OIDC needs TAILPLAN_OIDC_CLIENT_ID")
+            raise ValueError("OIDC needs PRESSBED_OIDC_CLIENT_ID")
         try:
             oidc = OIDCClient(
                 issuer=issuer, client_id=option("oidc_client_id"),
@@ -9685,7 +9707,7 @@ def main() -> int:
         raise SystemExit("empty token file")
     session_secret = load_session_secret(
         getattr(args, "session_secret_file", None),
-        os.getenv("TAILPLAN_SESSION_SECRET"),
+        _env("SESSION_SECRET") or None,
         token,
     )
     try:
@@ -9722,11 +9744,11 @@ def main() -> int:
         proxy.owner_login = args.owner_login
         proxy.allowed_logins = args.allowed_logins
     primary_host, primary_port = primary.server_address[:2]
-    print(f"Tailplan listening on http://{primary_host}:{primary_port}", flush=True)
+    print(f"Pressbed listening on http://{primary_host}:{primary_port}", flush=True)
     if proxy is not None:
         proxy_host, proxy_port = proxy.server_address[:2]
         print(
-            f"Tailplan proxy backend listening on http://{proxy_host}:{proxy_port}",
+            f"Pressbed proxy backend listening on http://{proxy_host}:{proxy_port}",
             flush=True,
         )
     try:

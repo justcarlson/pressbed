@@ -568,6 +568,8 @@ fi
 
 # The installer validates each required source file before it changes installed files.
 for source in \
+  pressbed_brand.py \
+  pressbed_server.py \
   tailplan_server.py \
   tailplan_cli.py \
   tailplan_cli_templates/compose.yaml \
@@ -612,9 +614,11 @@ find "$STAGE_DIR/tailplan_ui" -type d -name __pycache__ -prune -exec rm -rf {} +
 cp -a "$SCRIPT_DIR/tailplan_themes" "$STAGE_DIR/tailplan_themes"
 find "$STAGE_DIR/tailplan_themes" -type d -name __pycache__ -prune -exec rm -rf {} +
 (cd "$STAGE_DIR" && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$STAGE_DIR" python3 -c 'import tailplan_themes; tailplan_themes.catalog()')
+install -m 644 "$SCRIPT_DIR/pressbed_brand.py" "$STAGE_DIR/pressbed_brand.py"
 cp -a "$SCRIPT_DIR/tailplan_web" "$STAGE_DIR/tailplan_web"
 find "$STAGE_DIR/tailplan_web" -type d -name __pycache__ -prune -exec rm -rf {} +
 (cd "$STAGE_DIR" && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$STAGE_DIR" python3 -c 'import tailplan_web.assets as a, tailplan_web.render; a.check_ready()')
+install -m 755 "$SCRIPT_DIR/pressbed_server.py" "$STAGE_DIR/pressbed_server.py"
 install -m 755 "$SCRIPT_DIR/tailplan_server.py" "$STAGE_DIR/tailplan_server.py"
 install -m 644 "$SCRIPT_DIR/tailplan_cli.py" "$STAGE_DIR/tailplan_cli.py"
 mkdir -p "$STAGE_DIR/tailplan_cli_templates"
@@ -628,6 +632,8 @@ install -m 644 "$SCRIPT_DIR/skills/tailplan/SKILL.md" "$STAGE_DIR/skills/tailpla
 install -m 644 "$SCRIPT_DIR/systemd/tailplan.service" "$STAGE_DIR/systemd/tailplan.service"
 bash -n "$STAGE_DIR/bin/run-tailplan"
 python3 - \
+  "$STAGE_DIR/pressbed_brand.py" \
+  "$STAGE_DIR/pressbed_server.py" \
   "$STAGE_DIR/tailplan_server.py" \
   "$STAGE_DIR/tailplan_cli.py" \
   "$STAGE_DIR/bin/tailplan-share" \
@@ -848,6 +854,8 @@ backup_item() {
 backup_item app-themes "$APP_DIR/tailplan_themes"
 backup_item app-web "$APP_DIR/tailplan_web"
 backup_item app-ui "$APP_DIR/tailplan_ui"
+backup_item app-brand "$APP_DIR/pressbed_brand.py"
+backup_item app-pressbed-server "$APP_DIR/pressbed_server.py"
 backup_item app-server "$APP_DIR/tailplan_server.py"
 backup_item app-cli "$APP_DIR/tailplan_cli.py"
 backup_item app-cli-templates "$APP_DIR/tailplan_cli_templates"
@@ -917,6 +925,8 @@ rollback() {
   if [[ -f "$BACKUP_DIR/state/app-ui.existed" ]]; then
     cp -a -- "$BACKUP_DIR/files/app-ui" "$APP_DIR/tailplan_ui" || rollback_failed=1
   fi
+  restore_item app-brand "$APP_DIR/pressbed_brand.py" || rollback_failed=1
+  restore_item app-pressbed-server "$APP_DIR/pressbed_server.py" || rollback_failed=1
   restore_item app-server "$APP_DIR/tailplan_server.py" || rollback_failed=1
   restore_item app-cli "$APP_DIR/tailplan_cli.py" || rollback_failed=1
   rm -rf -- "$APP_DIR/tailplan_cli_templates"
@@ -1102,6 +1112,8 @@ rm -rf -- "$APP_DIR/tailplan_ui"
 cp -a "$STAGE_DIR/tailplan_ui" "$APP_DIR/tailplan_ui"
 find "$APP_DIR/tailplan_ui" -type d -exec chmod 755 {} +
 find "$APP_DIR/tailplan_ui" -type f -exec chmod 644 {} +
+install -m 644 "$STAGE_DIR/pressbed_brand.py" "$APP_DIR/pressbed_brand.py"
+install -m 755 "$STAGE_DIR/pressbed_server.py" "$APP_DIR/pressbed_server.py"
 install -m 755 "$STAGE_DIR/tailplan_server.py" "$APP_DIR/tailplan_server.py"
 install -m 644 "$STAGE_DIR/tailplan_cli.py" "$APP_DIR/tailplan_cli.py"
 rm -rf -- "$APP_DIR/tailplan_cli_templates"
@@ -1310,6 +1322,8 @@ if [[ "$INSTALL_SCOPE" == system ]]; then
   chown root:root \
     "$APP_DIR" \
     "$APP_DIR/bin" \
+    "$APP_DIR/pressbed_brand.py" \
+    "$APP_DIR/pressbed_server.py" \
     "$APP_DIR/tailplan_server.py" \
     "$APP_DIR/tailplan_cli.py" \
     "$APP_DIR/bin/run-tailplan" \
@@ -1331,6 +1345,8 @@ verify_installed_file() {
 diff -r --exclude=__pycache__ "$STAGE_DIR/tailplan_themes" "$APP_DIR/tailplan_themes" >/dev/null || die "Installed theme assets mismatch."
 diff -r --exclude=__pycache__ "$STAGE_DIR/tailplan_web" "$APP_DIR/tailplan_web" >/dev/null || die "Installed web assets mismatch."
 diff -r --exclude=__pycache__ "$STAGE_DIR/tailplan_ui" "$APP_DIR/tailplan_ui" >/dev/null || die "Installed UI assets mismatch."
+verify_installed_file "$STAGE_DIR/pressbed_brand.py" "$APP_DIR/pressbed_brand.py" 644
+verify_installed_file "$STAGE_DIR/pressbed_server.py" "$APP_DIR/pressbed_server.py" 755
 verify_installed_file "$STAGE_DIR/tailplan_server.py" "$APP_DIR/tailplan_server.py" 755
 verify_installed_file "$STAGE_DIR/tailplan_cli.py" "$APP_DIR/tailplan_cli.py" 644
 diff -r "$STAGE_DIR/tailplan_cli_templates" "$APP_DIR/tailplan_cli_templates" >/dev/null || die "Installed CLI templates mismatch."

@@ -161,8 +161,8 @@ class SharingApiTests(AuthCase):
             form={"csrf": csrf, "token": key_token, "next": "/dashboard"},
         )
         self.assertEqual(303, status)
-        sess_cookie = [c for c in headers["Set-Cookie"] if c.startswith("tailplan_session=")][0].split(";", 1)[0]
-        # Open a multi-page private draft to mint a tailplan_view cookie and a ?tv= view token.
+        sess_cookie = [c for c in headers["Set-Cookie"] if c.startswith("pressbed_session=")][0].split(";", 1)[0]
+        # Open a multi-page private draft to mint a pressbed_view cookie and a ?tv= view token.
         multi = self.upload(
             files=[
                 {"path": "index.html", "html": '<title>M</title><a href="two.html">Two</a>'},
@@ -172,7 +172,7 @@ class SharingApiTests(AuthCase):
         )
         status, headers, body = self.request(f"/d/{multi['draftId']}/", cookies=[sess_cookie])
         self.assertEqual(200, status)
-        view_cookie = [c for c in headers["Set-Cookie"] if c.startswith("tailplan_view=")][0].split(";", 1)[0]
+        view_cookie = [c for c in headers["Set-Cookie"] if c.startswith("pressbed_view=")][0].split(";", 1)[0]
         tv_match = _re.search(r'href="(two\.html\?tv=[^"]+)"', body.decode())
         self.assertIsNotNone(tv_match)
         tv_href = tv_match.group(1)

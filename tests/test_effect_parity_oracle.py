@@ -1116,7 +1116,7 @@ class ParityMixin:
         status, created = client.api("/api/api-keys", "POST", {"name": "ci key"})
         self.assertEqual(201, status)
         key, key_id = created["token"], created["apiKey"]["id"]
-        self.assertTrue(key.startswith("tp_"))
+        self.assertTrue(key.startswith("pb_"))
         self.assertNotIn(key, json.dumps(client.api("/api/api-keys")[1]))
         self.assertEqual(201, client.api("/api/uploads", "POST", {"html": HTML_DOC}, token=key)[0])
         self.assertEqual(200, client.api(f"/api/api-keys/{key_id}/revoke", "POST", {})[0])

@@ -124,11 +124,11 @@ class ConnectCodeTests(ConnectCase):
         status, headers, body = self.request("/connect", cookies=[cookie])
         self.assertEqual(200, status)
         self.assertIn(b"Generate 10-min connect command", body)
-        self.assertNotIn(b"tpc_", body)
+        self.assertNotIn(b"pbc_", body)
         self.assertNotIn("device.approve", self.event_names())
         self.assertIn(b'aria-current="page"', body)
         self.assertIn(b">Connect<", body)
-        self.assertIn(b"Use this Tailplan", body)
+        self.assertIn(b"Use this Pressbed", body)
         self.assertIn(b'id="self-host"', body)
         self.assertIn("nonce-", headers.get("Content-Security-Policy", ""))
 
@@ -144,7 +144,7 @@ class ConnectCodeTests(ConnectCase):
         self.assertEqual(200, status, body)
         self.assertIn("no-store", headers.get("Cache-Control", ""))
         minted = json.loads(body)
-        self.assertTrue(minted["code"].startswith("tpc_"))
+        self.assertTrue(minted["code"].startswith("pbc_"))
         self.assertGreaterEqual(len(minted["code"]), 36)
         self.assertEqual(600, minted["expiresIn"])
         self.assertEqual(self.base, minted["baseUrl"])
@@ -153,7 +153,7 @@ class ConnectCodeTests(ConnectCase):
         self.assertIn("--code " + minted["code"], minted["commands"]["uvxCode"])
         status, approved = self.redeem(minted["code"], "  work laptop  ")
         self.assertEqual(200, status, approved)
-        self.assertTrue(approved["apiKey"].startswith("tp_"))
+        self.assertTrue(approved["apiKey"].startswith("pb_"))
         expires = server.datetime.fromisoformat(approved["expiresAt"].replace("Z", "+00:00"))
         self.assertIn((expires - server.datetime.now(server.UTC)).days, {89, 90})
         _status, me = self.api("/api/me", token=approved["apiKey"])
@@ -193,11 +193,11 @@ class ConnectCodeTests(ConnectCase):
         status, headers, body = self.mint(cookie, json_reply=False)
         self.assertEqual(200, status, body[:300])
         self.assertIn("no-store", headers.get("Cache-Control", ""))
-        code = re.search(rb"--code (tpc_[A-Za-z0-9_-]+)", body)[1].decode()
+        code = re.search(rb"--code (pbc_[A-Za-z0-9_-]+)", body)[1].decode()
         self.assertIn(b"Expires in", body)
         self.assertIn(b"10:00", body)
         self.assertIn(b"Use browser approval instead", body)
-        self.assertIn(b"Runs on a machine connected to Tailscale.", body)
+        self.assertIn(b"Works with Tailscale Serve.", body)
         self.assertIn(b"Generate a new command", body)
         self.assertIn(b"npx -y github:justcarlson/taildoc connect", body)
         self.assertIn(b"uvx --from git+https://github.com/justcarlson/taildoc tailplan connect", body)
@@ -224,7 +224,7 @@ class ConnectCodeTests(ConnectCase):
         self.assertFalse(json.loads(body)["ok"])
         status, _headers, body = self.mint(cookie, json_reply=False)
         self.assertEqual(403, status)
-        self.assertNotIn(b"tpc_", body)
+        self.assertNotIn(b"pbc_", body)
         self.assertNotIn("device.approve", self.event_names())
 
     def test_audit_row_names_the_user_code(self) -> None:
@@ -235,7 +235,7 @@ class ConnectCodeTests(ConnectCase):
         self.assertIs(row, server.check_audit_row(row))
         self.assertEqual("device_code", row.get("target_type"))
         self.assertRegex(row.get("target_id", ""), r"^[A-Z]{4}-[A-Z]{4}$")
-        self.assertNotIn("tpc_", self.audit_lines.getvalue())
+        self.assertNotIn("pbc_", self.audit_lines.getvalue())
 
     def test_mint_rate_limit(self) -> None:
         cookie = self.oidc_login()
@@ -259,10 +259,10 @@ class DeviceMissTests(ConnectCase):
     def test_unknown_codes_hit_a_limit(self) -> None:
         statuses = []
         for index in range(server.DEVICE_MISS_LIMIT + 1):
-            status, _result = self.redeem(f"tpc_unknown-code-{index:04d}-padding")
+            status, _result = self.redeem(f"pbc_unknown-code-{index:04d}-padding")
             statuses.append(status)
         self.assertEqual([410] * server.DEVICE_MISS_LIMIT + [429], statuses)
-        status, headers, _body = self.request("/api/auth/cli/poll", "POST", {"deviceCode": "tpc_valid-length-code"},
+        status, headers, _body = self.request("/api/auth/cli/poll", "POST", {"deviceCode": "pbc_valid-length-code"},
                                               headers={"Accept": "application/json"})
         self.assertEqual(429, status)
         self.assertGreaterEqual(int(headers["Retry-After"]), 1)
@@ -302,11 +302,11 @@ class ExpiringKeyTests(ConnectCase):
                                              form={"csrf": form_csrf(body), "next": "/dashboard", "token": key})
         self.assertEqual(403, status)
         self.assertIn(b"Expiring CLI keys cannot sign in to the web.", body)
-        self.assertFalse([value for value in headers["Set-Cookie"] if value.startswith("tailplan_session=")])
+        self.assertFalse([value for value in headers["Set-Cookie"] if value.startswith("pressbed_session=")])
         self.assertIn("auth.denied", self.event_names())
 
     def test_bootstrap_and_named_keys_still_sign_in(self) -> None:
-        self.assertTrue(self.bootstrap_session().startswith("tailplan_session="))
+        self.assertTrue(self.bootstrap_session().startswith("pressbed_session="))
         key = self.create_key(self.oidc_login())
         status, headers, body = self.request("/auth/sign-in")
         login = cookie_pair(headers["Set-Cookie"][0])
@@ -333,7 +333,7 @@ class ExpiringKeyTests(ConnectCase):
                                        "epoch": 0, "expires": expires}, SESSION_SECRET)
         view = server.signed_value({"t": "cookie", "h": server.sha256_text(session_id), "expires": expires},
                                    server.purpose_secret(SESSION_SECRET, "view"))
-        return f"tailplan_session={session}", f"tailplan_view={view}"
+        return f"pressbed_session={session}", f"pressbed_view={view}"
 
     def test_old_web_sessions_from_an_expiring_key_stop_working(self) -> None:
         cookie = self.oidc_login(groups=["staff"])
@@ -415,7 +415,7 @@ class DashboardTests(ConnectCase):
         self.assertEqual(200, status)
         self.assertIn(b'data-view="shared"', body)
         self.assertIn(b"Read-only access in <strong>team</strong>", body)
-        self.assertIn(b'/connect#self-host">Deploy your own Tailplan</a>', body)
+        self.assertIn(b'/connect#self-host">Deploy your own Pressbed</a>', body)
         self.assertNotIn(b"tailplan upload", body)
         self.assertNotIn(b"Connect to publish", body)
         status, _headers, body = self.request("/dashboard?view=active", cookies=[cookie])
@@ -436,7 +436,7 @@ class DashboardTests(ConnectCase):
         cookie = self.oidc_login(groups=["readers"])
         _status, _headers, body = self.request("/connect", cookies=[cookie])
         self.assertIn(b"Read-only access in <strong>team</strong>.", body)
-        self.assertIn(b"Ask your Tailplan admin for editor access to publish here.", body)
+        self.assertIn(b"Ask your Pressbed admin for editor access to publish here.", body)
         self.assertIn(b'class="card featured" id="self-host"', body)
         self.assertNotIn(b"Generate 10-min connect command", body)
         self.assertIn(b"init ./tailplan", body)
@@ -466,8 +466,8 @@ class HomeAndPathTests(unittest.TestCase):
                 self.assertEqual(render.CONNECT_SPEC_DEFAULTS["npx"], render.connect_specs()["npx"])
 
     def test_commands_quote_the_base_url_and_code(self) -> None:
-        commands = render.connect_commands("https://a.test/x y", "tpc_abc", render.CONNECT_SPEC_DEFAULTS, ["team"])
-        self.assertIn("connect 'https://a.test/x y' --code tpc_abc", commands["npxCode"])
+        commands = render.connect_commands("https://a.test/x y", "pbc_abc", render.CONNECT_SPEC_DEFAULTS, ["team"])
+        self.assertIn("connect 'https://a.test/x y' --code pbc_abc", commands["npxCode"])
         self.assertIn("team", commands["agentCode"])
         self.assertNotIn("npxCode", render.connect_commands("https://a.test", None, render.CONNECT_SPEC_DEFAULTS))
 

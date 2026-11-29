@@ -88,9 +88,9 @@ def test_connect_page_loads_under_a_nonce_and_mints_on_post(new_context, tp):
     page.get_by_role("button", name="Generate 10-min connect command").click()
     page.wait_for_selector(".connect-minted")
     npx = page.locator("#connect-npx pre").inner_text()
-    assert re.search(r"--code tpc_[A-Za-z0-9_-]{30,}$", npx), npx
+    assert re.search(r"--code pbc_[A-Za-z0-9_-]{30,}$", npx), npx
     expect(page.locator("#connect-npx .copy-text-button")).to_be_visible()
-    expect(page.get_by_text("Runs on a machine connected to Tailscale.").first).to_be_visible()
+    expect(page.get_by_text("Works with Tailscale Serve.").first).to_be_visible()
     assert not tp.errors
 
 
@@ -162,7 +162,7 @@ def test_connect_works_without_javascript(new_context, tp):
     page.goto(f"{tp.base}/connect")
     page.get_by_role("button", name="Generate 10-min connect command").click()
     page.wait_for_selector(".connect-minted")
-    assert "--code tpc_" in page.locator("#connect-npx pre").inner_text()
+    assert "--code pbc_" in page.locator("#connect-npx pre").inner_text()
     # Without the script, the text stays selectable and the Copy buttons stay hidden.
     expect(page.locator("#connect-npx .copy-text-button")).to_be_hidden()
     page.locator("#connect-agent .toggle-label").click()
@@ -178,7 +178,7 @@ def test_viewer_sees_read_only_and_self_host(new_context, tp):
     page.locator(".banner a").click()
     page.wait_for_url(re.compile(r"/connect#self-host$"))
     expect(page.locator("#self-host.featured")).to_be_visible()
-    expect(page.get_by_text("Ask your Tailplan admin for editor access to publish here.")).to_be_visible()
+    expect(page.get_by_text("Ask your Pressbed admin for editor access to publish here.")).to_be_visible()
     expect(page.get_by_role("button", name="Generate 10-min connect command")).to_have_count(0)
     assert not tp.errors
 

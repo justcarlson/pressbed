@@ -1,4 +1,4 @@
-"""Run the Tailplan UI command line: python3 -m tailplan_ui COMMAND."""
+"""Run the Pressbed UI command line: python3 -m tailplan_ui COMMAND."""
 from __future__ import annotations
 
 from .cli import main

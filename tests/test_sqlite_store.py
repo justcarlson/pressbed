@@ -25,7 +25,7 @@ BASE_URL = "https://tailplan.test"
 
 def write_legacy_metadata(root: Path, data: dict) -> bytes:
     """Make `root` look like a v0.4.0 data directory. Return the file bytes."""
-    for path in root.glob("tailplan.db*"):
+    for path in root.glob("pressbed.db*"):
         path.unlink()
     payload = (json.dumps(data, indent=2) + "\n").encode()
     (root / "metadata.json").write_bytes(payload)
@@ -192,7 +192,7 @@ class MigrationTests(unittest.TestCase):
             server.Store(self.root)
 
         self.assertEqual(original, (self.root / "metadata.json").read_bytes())
-        self.assertFalse((self.root / "tailplan.db").exists())
+        self.assertFalse((self.root / "pressbed.db").exists())
         self.assertFalse((self.root / "metadata.json.pre-sqlite.bak").exists())
         self.assertEqual([], list(self.root.glob(".*.tmp")))
         self.assertEqual([], list(self.root.glob(".*migrating*")))
@@ -352,7 +352,7 @@ class SessionCookieTests(unittest.TestCase):
             "accountId": "local", "apiKeyId": "bootstrap", "csrf": "csrf",
             "expires": int(time.time()) + 600,
         }
-        return "tailplan_session=" + server.signed_value(payload, secret)
+        return "pressbed_session=" + server.signed_value(payload, secret)
 
     def dashboard_requires_sign_in(self, cookie: str) -> bool:
         _status, _headers, body = self.request("/dashboard", headers={"Cookie": cookie})

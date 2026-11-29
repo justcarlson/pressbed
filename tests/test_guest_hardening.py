@@ -342,8 +342,8 @@ class ContainerTests(unittest.TestCase):
     def test_entrypoint_settings_all_have_server_options(self) -> None:
         module = self.entrypoint()
         source = (ROOT / "tailplan_server.py").read_text()
-        for name in module.OPTIONAL_ENVIRONMENT:
-            self.assertIn(f'"{name}"', source)
+        for suffix in module.OPTIONAL_SUFFIXES:
+            self.assertIn(f'"{suffix}"', source)
 
     def test_dual_listener_environment_parses_to_the_container_layout(self) -> None:
         environment = {
@@ -367,9 +367,11 @@ class ContainerTests(unittest.TestCase):
 
     def test_dockerfile_health_check_follows_the_primary_port(self) -> None:
         text = (ROOT / "Dockerfile").read_text()
-        self.assertIn("TAILPLAN_PORT=9127", text)
-        self.assertIn("http://127.0.0.1:%s/readyz' % os.environ.get('TAILPLAN_PORT', '9127')", text)
-        self.assertNotIn("TAILPLAN_PROXY_HOST=", text)  # Single-listener by default.
+        # No brand env in the image: a default under one name would clash with the operator's other name.
+        self.assertNotIn("TAILPLAN_PORT=", text)
+        self.assertNotIn("PRESSBED_PORT=", text)
+        self.assertIn("os.environ.get('PRESSBED_PORT') or os.environ.get('TAILPLAN_PORT') or '9127'", text)
+        self.assertNotIn("PROXY_HOST=", text)  # Single-listener by default.
 
     def test_compose_keeps_the_single_container_default_and_passes_options(self) -> None:
         compose = yaml.safe_load((ROOT / "compose.yaml").read_text())

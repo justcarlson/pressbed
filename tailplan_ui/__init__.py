@@ -1,4 +1,4 @@
-"""Tailplan UI: layered CSS, solved color tokens, and a stdlib bundler."""
+"""Pressbed UI: layered CSS, solved color tokens, and a stdlib bundler."""
 from .bundler import UI_VERSION as __version__
 from .bundler import build_css, bundle, is_opted_in, scan
 from .registry import catalog, get_item, icon_sprite, known_slots

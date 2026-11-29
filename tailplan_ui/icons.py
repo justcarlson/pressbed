@@ -1,4 +1,4 @@
-"""Twenty-four 24 by 24 stroke icons, written for Tailplan, and the sprite that carries them.
+"""Twenty-four 24 by 24 stroke icons, written for Pressbed, and the sprite that carries them.
 
 Use an icon with <svg data-slot="icon"><use href="#tp-icon-check"/></svg>.
 The primitives CSS gives the stroke, width, and color.

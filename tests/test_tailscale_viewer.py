@@ -122,7 +122,7 @@ class ViewerCase(unittest.TestCase):
             "/auth/sign-in", "POST", login=login, cookies=[login_cookie],
             form={"csrf": csrf, "method": "tailscale", "next": "/dashboard"})
         session = next((value.split(";", 1)[0] for value in headers.get_all("Set-Cookie") or []
-                        if value.startswith("tailplan_session=")), None)
+                        if value.startswith("pressbed_session=")), None)
         return status, session
 
 

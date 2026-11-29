@@ -732,7 +732,7 @@ class AuthCase(unittest.TestCase):
         callback = urlparse(response.getheader("Location"))
         status, headers, body = self.request(callback.path + "?" + callback.query, cookies=[flow_cookie])
         self.assertEqual(303, status, body)
-        session = [value for value in headers["Set-Cookie"] if value.startswith("tailplan_session=")]
+        session = [value for value in headers["Set-Cookie"] if value.startswith("pressbed_session=")]
         return cookie_pair(session[0])
 
     def oidc_attempt(self, **claims) -> tuple[int, bytes]:

@@ -159,7 +159,7 @@ STARTER = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="tailplan-ui" content="1">
+<meta name="pressbed-ui" content="1">
 <title>{title}</title>
 <style>
 main {{ max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }}
@@ -192,7 +192,7 @@ main {{ max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid;
 </ol>
 <aside data-slot="callout" data-variant="info"><strong data-slot="callout-title">Next step</strong><p>Run tailplan ui verify on this file, then publish it.</p></aside>
 <ol data-slot="decisions">
-<li data-slot="decision" data-state="accepted"><span data-slot="decision-title">Use Tailplan UI</span><span data-slot="decision-meta">Today</span><p data-slot="decision-reason">Solved contrast in light and dark mode.</p></li>
+<li data-slot="decision" data-state="accepted"><span data-slot="decision-title">Use Pressbed UI</span><span data-slot="decision-meta">Today</span><p data-slot="decision-reason">Solved contrast in light and dark mode.</p></li>
 </ol>
 <ol data-slot="sources">
 <li data-slot="source" id="src-1"><a data-slot="source-title" href="https://example.com">Source title</a><span data-slot="source-meta">Publisher, 2026</span></li>
@@ -294,7 +294,7 @@ def cmd_bundle(args) -> int:
             json.dump(meta, stream, indent=2)
             print(file=stream)
         elif path:
-            _out(f"Wrote {path}: {report['outputBytes']} bytes, {meta['uiCssBytes']} of them Tailplan UI CSS.")
+            _out(f"Wrote {path}: {report['outputBytes']} bytes, {meta['uiCssBytes']} of them Pressbed UI CSS.")
     for warning in meta["warnings"]:
         print(f"warning: {warning}", file=sys.stderr)
     return 0
@@ -317,7 +317,7 @@ class _SafetyParser(_HTMLParser):
 
     def start(self, tag: str, attrs: dict, closed: bool) -> None:
         if tag == "script":
-            self._add("ui-script", "The page has a script element.", "Remove it. Tailplan UI needs no JavaScript.")
+            self._add("ui-script", "The page has a script element.", "Remove it. Pressbed UI needs no JavaScript.")
         elif tag == "form":
             self._add("ui-form", "The page has a form element.", "Remove it. Use native inputs without a form.")
         for name, value in attrs.items():
@@ -342,7 +342,7 @@ def verify_html(source: str) -> dict:
     outputs = {t: bundle(source, target=t) for t in (TARGETS if stamped else TARGETS[:1])}
     # The bundler checks the meta tag and the root attributes, so its warnings cover more than scan.
     for message in dict.fromkeys(outputs[TARGETS[0]][1]["warnings"]):
-        if message.startswith("Unknown tailplan-ui meta key:"):
+        if message.startswith("Unknown pressbed-ui meta key:"):
             code, fix = "ui-meta-key", f"Use only these keys: {', '.join(META_KEYS)}."
         elif "--tp-hue" in message:
             code, fix = "ui-hue-var", "Add data-ui-hue-var to the elements that the style sheet gives --tp-hue."
@@ -350,10 +350,10 @@ def verify_html(source: str) -> dict:
             code, fix = "ui-attribute", f'Run "{PROG} color presets" for the valid values.'
         warnings.append({"code": code, "message": message, "fix": fix})
     if not features.opted_in:
-        warnings.append({"code": "ui-not-opted-in", "message": "The page has no tailplan-ui meta tag, so it gets no Tailplan UI CSS.",
-                         "fix": 'Add <meta name="tailplan-ui" content="1"> to the head.'})
+        warnings.append({"code": "ui-not-opted-in", "message": "The page has no pressbed-ui meta tag, so it gets no Pressbed UI CSS.",
+                         "fix": 'Add <meta name="pressbed-ui" content="1"> to the head.'})
     if stamped and source not in {out for out, _ in outputs.values()}:
-        warnings.append({"code": "ui-stale-bundle", "message": "The Tailplan UI style block is out of date.",
+        warnings.append({"code": "ui-stale-bundle", "message": "The Pressbed UI style block is out of date.",
                          "fix": f"Run {PROG} bundle FILE --in-place."})
     return {
         "ok": not errors and not warnings, "uiVersion": UI_VERSION, "optedIn": features.opted_in,
@@ -554,8 +554,8 @@ def cmd_solve(args) -> int:
 # parser
 
 def build_parser(prog: str = PROG) -> argparse.ArgumentParser:
-    parser = _Parser(prog=prog, description="Browse, start, bundle, and check Tailplan UI pages offline.")
-    parser.add_argument("--version", action="version", version=f"tailplan-ui {UI_VERSION}")
+    parser = _Parser(prog=prog, description="Browse, start, bundle, and check Pressbed UI pages offline.")
+    parser.add_argument("--version", action="version", version=f"pressbed-ui {UI_VERSION}")
     parser.set_defaults(prog=prog)
     sub = parser.add_subparsers(dest="command", required=True, parser_class=_Parser, metavar="COMMAND")
 
@@ -582,7 +582,7 @@ def build_parser(prog: str = PROG) -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="print the result as JSON")
     p.set_defaults(func=cmd_init)
 
-    p = sub.add_parser("bundle", help="stamp the Tailplan UI style block into a page")
+    p = sub.add_parser("bundle", help="stamp the Pressbed UI style block into a page")
     p.add_argument("input", help="HTML file, or - for stdin")
     p.add_argument("-o", "--output", help="output file (default: stdout)")
     p.add_argument("--in-place", action="store_true", help="replace the input file")

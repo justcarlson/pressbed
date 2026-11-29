@@ -325,7 +325,7 @@ class OidcChromeTests(Wave1Case):
                 self.assertEqual(200, status)
                 self.assertEqual("bar", headers["X-Tailplan-Chrome"])
                 self.assertNotIn("tv=", bar_of(body))
-                self.assertTrue(any(cookie.startswith("tailplan_view=") for cookie in headers["Set-Cookie"]))
+                self.assertTrue(any(cookie.startswith("pressbed_view=") for cookie in headers["Set-Cookie"]))
         _status, _headers, body = self.get(f"/d/{draft_id}/share", self.zach)
         self.assertRegex(without_bar(body), r'href="about\.html\?tv=[^"]+"')
 
@@ -401,7 +401,7 @@ class PassiveChromeTests(ViewerCase):
                 self.assertIn(status, {302, 303})
                 self.assertTrue(headers["Location"].endswith(share_path), headers["Location"])
                 session = next(value.split(";", 1)[0] for value in headers.get_all("Set-Cookie")
-                               if value.startswith("tailplan_session="))
+                               if value.startswith("pressbed_session="))
                 status, _headers, body = self.get(share_path, login, cookies=[session])
                 self.assertEqual(200, status)
                 self.assertIn(f'href="{self.proxy.base_url.rstrip("/")}{back}">← Back to draft</a>', body)

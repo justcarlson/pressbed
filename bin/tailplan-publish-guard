@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Allow the exact remote commands that the Tailplan OpenSSH client uses."""
+"""Allow the exact remote commands that the Pressbed (and legacy Tailplan) OpenSSH client uses."""
 from __future__ import annotations
 
 import json
@@ -10,10 +10,15 @@ import stat
 import sys
 from pathlib import Path
 
+# Both brand names stay valid for ever: old workstation SSH clients still send `tailplan-share`
+# and `/tmp/tailplan-upload.*`; new ones send `pressbed-share` and `/tmp/pressbed-upload.*`.
+PRESSBED_CONFIG_PATH = Path("/etc/pressbed-publisher.json")
 CONFIG_PATH = Path("/etc/tailplan-publisher.json")
-DIRECTORY_RE = re.compile(r"/tmp/tailplan-upload\.[A-Za-z0-9]{8}")
+SHARE_COMMAND_NAMES = frozenset({"pressbed-share", "pressbed", "tailplan-share"})
+UPLOAD_PREFIXES = ("pressbed-upload", "tailplan-upload")
+DIRECTORY_RE = re.compile(r"/tmp/(?:pressbed|tailplan)-upload\.[A-Za-z0-9]{8}")
 FILE_RE = re.compile(
-    r"(/tmp/tailplan-upload\.[A-Za-z0-9]{8})/([A-Za-z0-9_][A-Za-z0-9_.-]{0,254})"
+    r"(/tmp/(?:pressbed|tailplan)-upload\.[A-Za-z0-9]{8})/([A-Za-z0-9_][A-Za-z0-9_.-]{0,254})"
 )
 DRAFT_RE = re.compile(r"[a-z0-9]{6,32}")
 SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]{1,38}[a-z0-9]")
@@ -75,14 +80,15 @@ PUBLISH_SHARING_OPTIONS = {
 
 
 def deny(detail: str) -> None:
-    print(f"tailplan-publish-guard: {detail}", file=sys.stderr)
+    print(f"pressbed-publish-guard: {detail}", file=sys.stderr)
     raise SystemExit(126)
 
 
 def configured_share_command() -> str:
+    config_path = PRESSBED_CONFIG_PATH if PRESSBED_CONFIG_PATH.exists() else CONFIG_PATH
     try:
-        config_stat = CONFIG_PATH.stat(follow_symlinks=False)
-        config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+        config_stat = config_path.stat(follow_symlinks=False)
+        config = json.loads(config_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         deny(f"publisher configuration is not available: {error}")
     if not stat.S_ISREG(config_stat.st_mode) or config_stat.st_uid != 0:
@@ -215,7 +221,9 @@ def check_tag_command(values: list[str]) -> None:
 
 
 def execute(argv: list[str]) -> None:
-    if argv == ["mktemp", "-d", "/tmp/tailplan-upload.XXXXXXXX"]:
+    if len(argv) == 3 and argv[:2] == ["mktemp", "-d"] and argv[2] in {
+        f"/tmp/{prefix}.XXXXXXXX" for prefix in UPLOAD_PREFIXES
+    }:
         os.execv("/usr/bin/mktemp", argv)
 
     if len(argv) == 3 and argv[:2] == ["scp", "-t"] and FILE_RE.fullmatch(argv[2]):
@@ -228,7 +236,7 @@ def execute(argv: list[str]) -> None:
             deny("upload directory has an invalid owner or type")
         os.execv("/usr/bin/scp", argv)
 
-    if argv and argv[0] == "tailplan-share" and len(argv) > 1 and argv[1] in {
+    if argv and argv[0] in SHARE_COMMAND_NAMES and len(argv) > 1 and argv[1] in {
         "list", "whoami", "history", "disable", "enable", "delete",
         "favorite", "unfavorite", "archive", "unarchive", "tag",
         "keys", "themes", "typography", "download", "check", "share",
@@ -297,7 +305,7 @@ def execute(argv: list[str]) -> None:
         command = configured_share_command()
         os.execv(command, [command, *argv[1:]])
 
-    if 2 <= len(argv) <= 23 + MAX_SHARING_ARGS + 2 * MAX_TAGS and argv[0] == "tailplan-share":
+    if 2 <= len(argv) <= 23 + MAX_SHARING_ARGS + 2 * MAX_TAGS and argv[0] in SHARE_COMMAND_NAMES:
         if argv[1] == "--files-json":
             if len(argv) < 3 or FILE_RE.fullmatch(argv[2]) is None:
                 deny("publish path is invalid")

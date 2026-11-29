@@ -1,4 +1,4 @@
-"""Scan an HTML page and stamp a tree-shaken Tailplan UI style block into it.
+"""Scan an HTML page and stamp a tree-shaken Pressbed UI style block into it.
 
 The scanner uses the standard library HTMLParser.
 The block goes before the first author style, so unlayered author CSS wins.
@@ -16,6 +16,9 @@ from .color import solve as S
 from .color import tokens as T
 
 UI_VERSION = "1.0.0"
+# Both brand names stay valid for ever. This package must work alone in an installed client,
+# so it holds its own copy of the names that pressbed_brand.py also holds.
+UI_META_NAMES = ("pressbed-ui", "tailplan-ui")
 TARGETS = ("standalone", "t3-embed")
 UI_DIR = Path(__file__).resolve().parent
 CSS_FILES = ("layers.css", "reset.css", "density.css", "base.css")
@@ -196,8 +199,13 @@ class _Parser(HTMLParser):
         pass
 
 
+def _has_stamp_attr(attrs: dict) -> bool:
+    """Return True for the stamp attribute of either brand name."""
+    return "data-pressbed-ui" in attrs or "data-tailplan-ui" in attrs
+
+
 class _StampFinder(_Parser):
-    """Find the spans of a Tailplan UI style block and the meta tags it added."""
+    """Find the spans of a Pressbed UI style block and the meta tags it added."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -206,12 +214,12 @@ class _StampFinder(_Parser):
 
     def start(self, tag, a, closed):
         if tag == "style":
-            if a.get("id") == "tp-ui" and "data-tailplan-ui" in a:
+            if a.get("id") in ("tp-ui", "pb-ui") and _has_stamp_attr(a):
                 if closed:
                     self.spans.append((self.getpos(), self._after_tag()))
                 else:
                     self.open_style = self.getpos()
-        elif tag == "meta" and "data-tailplan-ui" in a:
+        elif tag == "meta" and _has_stamp_attr(a):
             self.spans.append((self.getpos(), self._after_tag()))
 
     def end(self, tag):
@@ -222,7 +230,7 @@ class _StampFinder(_Parser):
 
 
 class Scanner(_Parser):
-    """Collect the Tailplan UI features that one page uses."""
+    """Collect the Pressbed UI features that one page uses."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -253,7 +261,7 @@ class Scanner(_Parser):
             self.body_started = True
         if tag == "meta":
             name = a.get("name", "").lower()
-            if name == "tailplan-ui":
+            if name in UI_META_NAMES:
                 content = a.get("content", "")
                 f.opted_in = content.strip().lower() not in ("0", "false")
                 f.meta.update(_parse_meta(content))
@@ -432,7 +440,7 @@ class Composer:
         self.warnings = list(f.warnings)
         for key in f.meta:
             if key not in META_KEYS:
-                self.warnings.append(f"Unknown tailplan-ui meta key: {key}")
+                self.warnings.append(f"Unknown pressbed-ui meta key: {key}")
         meta_attrs = {f"data-ui-{k}": v for k, v in f.meta.items() if k in META_KEYS}
         root = {**meta_attrs, **f.root_attrs}
         self.root_attrs = root
@@ -647,7 +655,7 @@ def _line_starts(text: str) -> list[int]:
 
 
 def strip_stamp(html: str) -> str:
-    """Remove a Tailplan UI style block and the meta tags it added.
+    """Remove a Pressbed UI style block and the meta tags it added.
 
     The parser skips comments, scripts, and RCDATA, so text that looks like a stamp stays.
     """
@@ -682,19 +690,19 @@ def scan(html: str) -> Features:
 
 
 def is_opted_in(html: str) -> bool:
-    """Return True when a page has a tailplan-ui meta tag whose content is not 0 or false."""
+    """Return True when a page has a pressbed-ui (or legacy tailplan-ui) meta tag whose content is not 0 or false."""
     return scan(strip_stamp(html)).opted_in
 
 
 def build_css(html: str, target: str = "standalone") -> str:
-    """Return only the Tailplan UI CSS for one page."""
+    """Return only the Pressbed UI CSS for one page."""
     if target not in TARGETS:
         raise ValueError(f"target must be one of {', '.join(TARGETS)}")
     return Composer(scan(strip_stamp(html)), target).css()
 
 
 def bundle(html: str, target: str = "standalone") -> tuple[str, dict]:
-    """Stamp the Tailplan UI style block into a page.
+    """Stamp the Pressbed UI style block into a page.
 
     The function returns the new page and a metadata dict.
     A second run gives the same page.

@@ -226,6 +226,7 @@ def test_install_sh_stages_tailplan_ui_first_and_imports_from_outside_repo(tmp_p
     stage.mkdir()
     for pkg in ("tailplan_ui", "tailplan_themes", "tailplan_web"):
         shutil.copytree(ROOT / pkg, stage / pkg, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.copy2(ROOT / "pressbed_brand.py", stage / "pressbed_brand.py")
 
     check = subprocess.run(
         [

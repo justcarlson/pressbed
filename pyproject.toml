@@ -23,13 +23,14 @@ oidc = ["PyJWT[crypto]>=2.10,<3"]
 tailplan = "tailplan_cli:main"
 tailplan-share = "tailplan_cli:main"
 tailplan-server = "tailplan_server:main"
+pressbed-server = "pressbed_server:main"
 
 [build-system]
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["tailplan_server", "tailplan_cli"]
+py-modules = ["pressbed_brand", "pressbed_server", "tailplan_server", "tailplan_cli"]
 packages = ["tailplan_themes", "tailplan_web", "tailplan_ui", "tailplan_ui.color", "tailplan_cli_templates", "tailplan_skill"]
 
 [tool.setuptools.package-dir]

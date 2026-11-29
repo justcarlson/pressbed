@@ -1,4 +1,4 @@
-"""The Tailplan UI slot catalog.
+"""The Pressbed UI slot catalog.
 
 registry.json lists the primitives and blocks. When tailplan_ui/wireframes/registry_items.json
 exists, its items join the catalog. The color lists come from the color package.

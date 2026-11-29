@@ -1,7 +1,7 @@
-"""Static checks for Tailplan pages. Each finding is a warning, never an error.
+"""Static checks for Pressbed pages. Each finding is a warning, never an error.
 
 lint(html) returns a list of dicts with code, message, and optional fix and line.
-The scan is text based. It first removes the Tailplan UI style block, so the
+The scan is text based. It first removes the Pressbed UI style block, so the
 bundled CSS never trips a check.
 """
 from __future__ import annotations
@@ -43,7 +43,7 @@ BOTTOM_ZERO_RE = re.compile(
     rf"|(?<![\w-])inset-block\s*:\s*auto\s+{ZERO}\s*(?:;|$|!)", re.I)
 SVG_RE = re.compile(r"<svg\b([^>]*)>(.*?)</svg\s*>", re.S | re.I)
 SHAPE_RE = re.compile(r"<(?:rect|circle|ellipse|path|line|polyline|polygon)\b", re.I)
-GENERATED_RE = re.compile(r"<meta\b[^>]*\bname\s*=\s*[\"']?tailplan-theme\b", re.I)
+GENERATED_RE = re.compile(r"<meta\b[^>]*\bname\s*=\s*[\"']?(?:pressbed|tailplan)-theme\b", re.I)
 LINK_RE = re.compile(r"<a\b[^>]*\bhref\s*=", re.I)
 
 
@@ -222,7 +222,7 @@ def lint(html: str) -> list[dict]:
         return []
     source = strip_stamp(html)
     if GENERATED_RE.search(source):
-        return []  # Pages that Tailplan renders from Markdown carry their own checked CSS.
+        return []  # Pages that Pressbed renders from Markdown carry their own checked CSS.
     text = _blank_comments(source)
     opted_in = is_opted_in(source)
     issues: list[dict] = []

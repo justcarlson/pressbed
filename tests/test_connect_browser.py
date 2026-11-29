@@ -90,7 +90,7 @@ def test_connect_page_loads_under_a_nonce_and_mints_on_post(new_context, tp):
     npx = page.locator("#connect-npx pre").inner_text()
     assert re.search(r"--code tpc_[A-Za-z0-9_-]{30,}$", npx), npx
     expect(page.locator("#connect-npx .copy-text-button")).to_be_visible()
-    expect(page.get_by_text("Runs on a machine connected to Tailscale.").first).to_be_visible()
+    expect(page.get_by_text("Works with Tailscale Serve.").first).to_be_visible()
     assert not tp.errors
 
 

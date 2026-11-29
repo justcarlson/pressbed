@@ -30,8 +30,9 @@ def draft_ref_from_value(value: str) -> str:
 
 
 def read_drafts() -> dict:
-    """Read draft records from tailplan.db, or from metadata.json in an older data directory."""
-    database = TAILPLAN_META.with_name("tailplan.db")
+    """Read draft records from tailplan.db or pressbed.db, or from metadata.json in an older data directory."""
+    legacy_database = TAILPLAN_META.with_name("tailplan.db")
+    database = legacy_database if legacy_database.exists() else TAILPLAN_META.with_name("pressbed.db")
     if database.exists():
         try:
             connection = sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True, timeout=5)

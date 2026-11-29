@@ -56,8 +56,8 @@ def sign_in(page, tailplan) -> str:
 def test_single_sign_on_returns_to_the_draft(page, tailplan):
     sign_in(page, tailplan)
     names = {cookie["name"]: cookie for cookie in page.context.cookies()}
-    assert names["tailplan_session"]["httpOnly"]
-    assert names["tailplan_session"]["sameSite"] == "Lax"
+    assert names["pressbed_session"]["httpOnly"]
+    assert names["pressbed_session"]["sameSite"] == "Lax"
     assert "tailplan_oidc_flow" not in names or names["tailplan_oidc_flow"]["value"] == ""
     assert tailplan.events("auth.login")[-1]["auth_method"] == "oidc"
 
@@ -126,7 +126,7 @@ def test_tailscale_header_renders_a_shared_draft_with_zero_clicks(page, tailnet)
     # The header never opens the dashboard. It shows the usual sign-in form.
     page.goto(f"{base}/dashboard")
     assert "Owner only" not in page.content()
-    assert "tailplan_session" not in {cookie["name"] for cookie in page.context.cookies()}
+    assert "pressbed_session" not in {cookie["name"] for cookie in page.context.cookies()}
     assert tailnet.state() == (0, 0, 0)
 
 

@@ -1,4 +1,4 @@
-"""Server-rendered HTML for the Tailplan web dashboard and sign-in pages.
+"""Server-rendered HTML for the Pressbed web dashboard and sign-in pages.
 
 Every page uses one inline Geist style sheet. A management page with a script nonce also
 loads ``dashboard.js``, which adds instant actions. Every action also works without the script.
@@ -6,12 +6,12 @@ loads ``dashboard.js``, which adds instant actions. Every action also works with
 from __future__ import annotations
 
 import html
-import os
 import re
 import shlex
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote, urlencode, urlparse
 
+import pressbed_brand
 from tailplan_ui.color import solve as ui_solve
 from tailplan_ui.color import tokens as ui_tokens
 from tailplan_web.assets import asset_url
@@ -546,7 +546,7 @@ def web_page(title: str, body: str, base_url: str, session: dict | None = None, 
         for key, href, label in links
     )
     header = (f'<header class="top"><div class="wrap"><a class="brand" href="{base}/dashboard">{_MARK_SVG}'
-              f'<span>Tailplan</span></a><nav class="nav" aria-label="Main">{nav_html}</nav>')
+              f'<span>Pressbed</span></a><nav class="nav" aria-label="Main">{nav_html}</nav>')
     if session:
         switch = _theme_form(base_url, session, theme, next_path) if next_path is not None else ""
         header += f'<div class="account">{switch}'
@@ -559,7 +559,7 @@ def web_page(title: str, body: str, base_url: str, session: dict | None = None, 
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             '<meta name="color-scheme" content="light dark">'
             f'{_theme_color_meta(theme)}'
-            f'<title>{esc(title)} · Tailplan</title><style>{_font_faces(base_url)}{WEB_CSS}</style>'
+            f'<title>{esc(title)} · Pressbed</title><style>{_font_faces(base_url)}{WEB_CSS}</style>'
             f'{_script_tag(base_url, script_nonce)}</head>'
             f'<body>{header}<main{main_attrs}>{body}</main></body></html>')
 
@@ -582,7 +582,7 @@ def render_login(base_url: str, csrf: str, next_path: str, tailscale: bool, *,
         body += f'<form method="post" action="{action}">{fields}<label for="token">API key</label>'
         body += ('<input id="token" name="token" type="password" autocomplete="current-password" required maxlength="512">'
                  '<p class="after"><button>Sign in with API key</button></p></form>')
-        body += '<p class="muted">Use your installed Tailplan token or a named API key.</p>'
+        body += '<p class="muted">Use your installed Pressbed token or a named API key.</p>'
     body += '</div></div>'
     return web_page("Sign in", body, base_url, theme=theme)
 
@@ -1045,7 +1045,7 @@ def render_dashboard(base_url: str, session: dict, drafts: list[dict], *, shared
         spaces = ", ".join(f"<strong>{esc(name)}</strong>" for name in readable or [])
         access = f"Read-only access in {spaces}" if spaces else "No publish access"
         body += (f'<p class="banner" role="note"><span>{access}</span><span aria-hidden="true">·</span>'
-                 f'<a href="{base}/connect#self-host">Deploy your own Tailplan</a></p>')
+                 f'<a href="{base}/connect#self-host">Deploy your own Pressbed</a></p>')
     body += _tabs(raw, state) + _toolbar(raw, state) + _facets(raw, state)
     body += _favorites_shelf(raw, session, state, next_path)
 
@@ -1410,7 +1410,7 @@ def render_activate(base_url: str, session: dict, code: str | None, info: dict |
     body = '<div class="narrow"><h1>Connect a CLI</h1><div class="card">'
     if info is None:
         if code:
-            body += '<p class="notice">Tailplan cannot find that code. It can be wrong or expired.</p>'
+            body += '<p class="notice">Pressbed cannot find that code. It can be wrong or expired.</p>'
         body += f'<form method="get" action="{base}/cli/activate"><label for="code">Code from your terminal</label>'
         body += (f'<input id="code" name="code" class="mono" required maxlength="16" autocomplete="off" '
                  f'value="{esc(code or "")}">')
@@ -1565,7 +1565,7 @@ def render_keys(base_url: str, session: dict, keys: list[dict], *, theme: str = 
 
 def render_key(base_url: str, session: dict, result: dict, *, theme: str = "system") -> str:
     body = ('<div class="narrow"><h1>Your new API key</h1>'
-            '<p class="muted lead">Copy this key now. Tailplan shows each key once.</p>')
+            '<p class="muted lead">Copy this key now. Pressbed shows each key once.</p>')
     body += (f'<div class="card"><label for="key">{esc(result["apiKey"]["name"])}</label>'
              f'<input id="key" readonly value="{esc(result["token"])}">')
     body += '<p class="after">Paste the key into <code>tailplan auth login</code>.</p></div>'
@@ -1581,11 +1581,20 @@ CONNECT_SPEC_DEFAULTS = {"npx": "github:justcarlson/taildoc", "uvx": "git+https:
 _SPEC_RE = re.compile(r"[A-Za-z0-9@][A-Za-z0-9@:/._+#=~-]{0,199}")
 
 
+def _connect_spec_env(name: str) -> str:
+    try:
+        return pressbed_brand.resolve_env(f"CONNECT_{name.upper()}_SPEC").strip()
+    except ValueError:
+        return ""  # A conflict names no safe spec, so the built-in default applies.
+
+
 def connect_specs() -> dict:
-    """Return the npx and uvx package specs from TAILPLAN_CONNECT_NPX_SPEC and TAILPLAN_CONNECT_UVX_SPEC."""
+    """Return the npx and uvx package specs from PRESSBED_CONNECT_NPX_SPEC and PRESSBED_CONNECT_UVX_SPEC.
+
+    The legacy TAILPLAN_CONNECT_* names still work."""
     specs = {}
     for name, default in CONNECT_SPEC_DEFAULTS.items():
-        value = os.environ.get(f"TAILPLAN_CONNECT_{name.upper()}_SPEC", "").strip()
+        value = _connect_spec_env(name)
         specs[name] = value if _SPEC_RE.fullmatch(value) else default
     return specs
 
@@ -1599,24 +1608,24 @@ def connect_commands(base_url: str, code: str | None, specs: dict, workspaces: l
     compose = "docker compose -f ./tailplan/compose.yaml up -d"
     check = (f"2. Check that the output lists these workspaces: {', '.join(workspaces)}.\n" if workspaces
              else "2. Check that the output names your account and workspaces.\n")
-    follow = "3. Then follow the Tailplan skill that the command installs to publish drafts."
+    follow = "3. Then follow the skill that the command installs to publish drafts."
     commands = {
         "npxBrowser": npx_browser,
         "uvxBrowser": uvx_browser,
-        "agentBrowser": (f"Connect this machine to the Tailplan at {base_url.rstrip('/')}.\n"
+        "agentBrowser": (f"Connect this machine to the Pressbed at {base_url.rstrip('/')}.\n"
                          f"1. Run: {npx_browser}\n   It prints a code and a link. Ask me to approve the code in "
                          f"my browser.\n{check}{follow}"),
         "selfHostNpx": f"npx -y {npx} init ./tailplan\n{compose}",
         "selfHostUvx": f"uvx --from {uvx} tailplan init ./tailplan\n{compose}",
-        "selfHostAgent": ("Deploy a self-hosted Tailplan on this machine. It must have Docker and be connected "
-                          f"to Tailscale.\n1. Run: npx -y {npx} init ./tailplan\n2. Run: {compose}\n"
-                          "3. Follow the next steps that init prints, then tell me the Tailplan URL."),
+        "selfHostAgent": ("Deploy a self-hosted Pressbed on this machine. It must have Docker. It works with "
+                          f"Tailscale Serve.\n1. Run: npx -y {npx} init ./tailplan\n2. Run: {compose}\n"
+                          "3. Follow the next steps that init prints, then tell me the Pressbed URL."),
     }
     if code:
         quoted = shlex.quote(code)
         commands["npxCode"] = f"{npx_browser} --code {quoted}"
         commands["uvxCode"] = f"{uvx_browser} --code {quoted}"
-        commands["agentCode"] = (f"Connect this machine to the Tailplan at {base_url.rstrip('/')}.\n"
+        commands["agentCode"] = (f"Connect this machine to the Pressbed at {base_url.rstrip('/')}.\n"
                                  f"1. Run: {commands['npxCode']}\n   The code works once and expires in 10 "
                                  f"minutes.\n{check}{follow}")
     return commands
@@ -1633,7 +1642,7 @@ def _self_host_section(commands: dict, *, featured: bool) -> str:
     css = "card featured" if featured else "card"
     return (f'<section class="{css}" id="self-host" aria-labelledby="self-host-title">'
             '<h2 id="self-host-title">Deploy your own</h2>'
-            '<p class="muted lead">Run your own Tailplan on a machine with Docker and Tailscale.</p>'
+            '<p class="muted lead">Run your own Pressbed on a machine with Docker. It works with Tailscale Serve.</p>'
             + _copy_card("Terminal · npx", "host-npx", commands["selfHostNpx"])
             + _copy_card("Python · uvx", "host-uvx", commands["selfHostUvx"])
             + _copy_card("Agent self-host prompt", "host-agent", commands["selfHostAgent"])
@@ -1653,9 +1662,9 @@ def render_connect(base_url: str, session: dict, *, can_publish: bool, workspace
     if not can_publish:
         spaces = ", ".join(f"<strong>{esc(name)}</strong>" for name in readable or [])
         access = f"Read-only access in {spaces}." if spaces else "You cannot publish here yet."
-        body += (f'<section class="card" id="use" aria-labelledby="use-title"><h2 id="use-title">Use this Tailplan</h2>'
-                 f'<p class="lead">{access} Ask your Tailplan admin for editor access to publish here.</p>'
-                 '<p class="muted">You can also deploy your own Tailplan below.</p></section>')
+        body += (f'<section class="card" id="use" aria-labelledby="use-title"><h2 id="use-title">Use this Pressbed</h2>'
+                 f'<p class="lead">{access} Ask your Pressbed admin for editor access to publish here.</p>'
+                 '<p class="muted">You can also deploy your own Pressbed below.</p></section>')
         body += self_host
     else:
         default, others = (workspaces[0], workspaces[1:]) if workspaces else (None, [])
@@ -1666,7 +1675,7 @@ def render_connect(base_url: str, session: dict, *, can_publish: bool, workspace
         if others:
             meta += ('<span aria-hidden="true">·</span><span class="label">Also</span> '
                      + " ".join(f"<code>{esc(name)}</code>" for name in others))
-        body += ('<section class="card" id="use" aria-labelledby="use-title"><h2 id="use-title">Use this Tailplan</h2>'
+        body += ('<section class="card" id="use" aria-labelledby="use-title"><h2 id="use-title">Use this Pressbed</h2>'
                  f'<p class="meta">{meta}</p>')
         def mint_form(css: str, label: str) -> str:
             return (f'<form method="post" action="{base}/connect/code" class="connect-mint">'
@@ -1685,13 +1694,13 @@ def render_connect(base_url: str, session: dict, *, can_publish: bool, workspace
                      f'<pre class="copy-text variant-browser">{esc(commands["agentBrowser"])}</pre></div>')
             body += _copy_card("Terminal · npx", "connect-npx", commands["npxCode"])
             body += _copy_card("Python · uvx", "connect-uvx", commands["uvxCode"])
-            body += '<p class="muted">Runs on a machine connected to Tailscale.</p></div>'
+            body += '<p class="muted">Works with Tailscale Serve.</p></div>'
             body += mint_form(' class="secondary"', "Generate a new command")
         else:
             body += ('<p>Generate a one-time command. Paste it into your terminal or agent on the machine '
                      'that publishes.</p>')
             body += mint_form("", "Generate 10-min connect command")
-            body += ('<p class="muted">Runs on a machine connected to Tailscale. Or run '
+            body += ('<p class="muted">Works with Tailscale Serve. Or run '
                      f'<code>{esc(commands["npxBrowser"])}</code> and approve the code in this browser.</p>')
         body += '</section>' + self_host
     body += f'<p><a href="{base}/cli/auth">Manage API keys →</a></p></div>'

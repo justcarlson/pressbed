@@ -9,7 +9,7 @@
     --wf-shadow: 0 1px 3px color-mix(in oklab, var(--foreground) 18%, transparent);
     --wf-hatch: none;
   }
-  :where([data-ui-theme="wire"], [data-ui-surface="wire"], :root:has(meta[name="tailplan-ui"][content*="theme=wire"])) {
+  :where([data-ui-theme="wire"], [data-ui-surface="wire"], :root:has(meta[name="tailplan-ui"][content*="theme=wire"], meta[name="pressbed-ui"][content*="theme=wire"])) {
     --wf-font: var(--font-mono);
     --wf-pill: var(--radius, 3px);
     --wf-shadow: none;

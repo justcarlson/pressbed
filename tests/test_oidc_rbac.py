@@ -422,7 +422,7 @@ class BackchannelLogoutTests(AuthCase):
         csrf = self.csrf(cookie)
         status, headers, _body = self.request("/auth/sign-out", "POST", cookies=[cookie], form={"csrf": csrf})
         self.assertEqual(303, status)
-        self.assertTrue(any(value.startswith("tailplan_view=;") for value in headers["Set-Cookie"]))
+        self.assertTrue(any(value.startswith("pressbed_view=;") for value in headers["Set-Cookie"]))
         status, _headers, body = self.request("/dashboard", cookies=[cookie])
         self.assertIn(b"Sign in", body)
 
@@ -491,7 +491,7 @@ class SessionViewerGateTests(AuthCase):
         cookie = self.oidc_login(groups=["readers"])
         status, headers, body = self.request(self.draft_path, cookies=[cookie])
         self.assertEqual(200, status)
-        view_cookie = [value for value in headers["Set-Cookie"] if value.startswith("tailplan_view=")][0]
+        view_cookie = [value for value in headers["Set-Cookie"] if value.startswith("pressbed_view=")][0]
         for attribute in ("Path=/d/", "HttpOnly", "Secure", "SameSite=None"):
             self.assertIn(attribute, view_cookie)
         self.assertRegex(body.decode(), r'href="two\.html\?tv=[^"]+"')
@@ -515,14 +515,14 @@ class SessionViewerGateTests(AuthCase):
         self.assertEqual(302, status)
         status, _headers, _body = self.request(self.draft_path + "?tv=" + token, "POST")
         self.assertNotEqual(200, status)
-        status, _headers, _body = self.request("/dashboard", cookies=[f"tailplan_session={token}"])
+        status, _headers, _body = self.request("/dashboard", cookies=[f"pressbed_session={token}"])
         self.assertNotIn(b"Book", _body)
 
     def test_view_token_dies_with_the_session(self) -> None:
         cookie = self.oidc_login(groups=["readers"])
         _status, headers, body = self.request(self.draft_path, cookies=[cookie])
         token = re.search(r'\?tv=([^"]+)"', body.decode())[1]
-        view_cookie = cookie_pair([value for value in headers["Set-Cookie"] if value.startswith("tailplan_view=")][0])
+        view_cookie = cookie_pair([value for value in headers["Set-Cookie"] if value.startswith("pressbed_view=")][0])
         self.request("/auth/oidc/backchannel-logout", "POST", form={"logout_token": self.idp.logout_token()})
         for options in ({"path": self.draft_path + "two.html?tv=" + token},
                         {"path": self.draft_path + "two.html", "cookies": [view_cookie]}):
@@ -605,7 +605,7 @@ class DeviceLoginTests(AuthCase):
         status, approved = self.api("/api/auth/cli/poll", "POST", {"deviceCode": started["deviceCode"]})
         self.assertEqual(200, status)
         self.assertTrue(approved["ok"])
-        self.assertTrue(approved["apiKey"].startswith("tp_"))
+        self.assertTrue(approved["apiKey"].startswith("pb_"))
         expires = server.datetime.fromisoformat(approved["expiresAt"].replace("Z", "+00:00"))
         days = (expires - server.datetime.now(server.UTC)).days
         self.assertIn(days, {89, 90})
@@ -691,8 +691,9 @@ class InteropGateDocumentation(unittest.TestCase):
                      "TAILPLAN_SESSION_TTL_SECONDS", "TAILPLAN_RBAC_POLICY_FILE", "TAILPLAN_VIEWER_AUTH_MODE",
                      "TAILPLAN_MAX_VISIBILITY", "TAILPLAN_TAILSCALE_VIEWER"):
             self.assertIn(name + ": ${" + name + ":-}", compose)
-            self.assertIn(f'"{name}"', entrypoint)
-            self.assertIn(f'"{name}"', source)
+            suffix = name.removeprefix("TAILPLAN_")
+            self.assertIn(f'"{suffix}"', entrypoint)
+            self.assertIn(f'"{suffix}"', source)
         self.assertIn("oidc-client-secret", entrypoint)
         self.assertIn('".[oidc]"', (ROOT / "Dockerfile").read_text())
         self.assertEqual(['PyJWT[crypto]>=2.10,<3'],

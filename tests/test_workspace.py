@@ -151,7 +151,7 @@ class WorkspaceTests(unittest.TestCase):
         identity = self.api("/api/me", token=token)[2]
         self.assertEqual("local", identity["accountId"])
         self.assertEqual("Agent", identity["apiKeyName"])
-        for stored in self.store.root.glob("tailplan.db*"):
+        for stored in self.store.root.glob("pressbed.db*"):
             self.assertNotIn(token.encode(), stored.read_bytes())
         first = self.upload()
         for path, method, payload in (

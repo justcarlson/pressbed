@@ -261,7 +261,7 @@ class HtmlValidationTests(unittest.TestCase):
 
 def write_legacy_metadata(root: Path, data: dict) -> str:
     """Make `root` look like a v0.4.0 data directory. Return the file text."""
-    for path in root.glob("tailplan.db*"):
+    for path in root.glob("pressbed.db*"):
         path.unlink()
     text = server.json.dumps(data, indent=2) + "\n"
     (root / "metadata.json").write_text(text, encoding="utf-8")
@@ -458,7 +458,7 @@ class StoreTests(unittest.TestCase):
                 self.assertEqual(original_text, metadata_path.read_text(encoding="utf-8"))
                 self.assertFalse((new_root / "metadata.json.bak").exists())
                 self.assertFalse((new_root / "metadata.json.pre-sqlite.bak").exists())
-                self.assertFalse((new_root / "tailplan.db").exists())
+                self.assertFalse((new_root / "pressbed.db").exists())
                 self.assertEqual([], list(new_root.glob(".*.tmp")))
 
     def test_failed_startup_rewrite_keeps_original_metadata_and_backup(self) -> None:
@@ -492,7 +492,7 @@ class StoreTests(unittest.TestCase):
                 server.Store(new_root)
 
             self.assertEqual(original, metadata_path.read_text(encoding="utf-8"))
-            self.assertFalse((new_root / "tailplan.db").exists())
+            self.assertFalse((new_root / "pressbed.db").exists())
             self.assertEqual([], list(new_root.glob(".*.tmp")))
             # A later start, without the fault, still migrates the same file.
             migrated = server.Store(new_root)
@@ -527,7 +527,7 @@ class StoreTests(unittest.TestCase):
 
                 with self.assertRaises(server.StorageError):
                     server.Store(root)
-                self.assertFalse((root / "tailplan.db").exists())
+                self.assertFalse((root / "pressbed.db").exists())
 
     def test_malformed_inner_drafts_and_idempotency_receipts_fail_closed(self) -> None:
         with TemporaryDirectory() as td:

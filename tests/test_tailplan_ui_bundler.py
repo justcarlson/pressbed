@@ -408,7 +408,7 @@ def test_root_warnings_are_not_repeated():
 def test_unknown_meta_keys_and_bad_root_values_warn_and_fall_back():
     doc = page(head='<meta name="tailplan-ui" content="theme=nord colour=red contrast=max mode=sepia">')
     out, meta = B.bundle(doc)
-    assert meta['warnings'] == ['Unknown tailplan-ui meta key: colour', 'Unknown root data-ui-contrast: max',
+    assert meta['warnings'] == ['Unknown pressbed-ui meta key: colour', 'Unknown root data-ui-contrast: max',
                                 'Unknown root data-ui-mode: sepia']
     assert ':root{color-scheme:light dark;' in ui_css(out)
     assert meta['uiTheme'] == 'nord'

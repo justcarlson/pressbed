@@ -200,7 +200,7 @@ class KeycloakTests(AuthCase):
         status, headers, body = self.request(callback.path + "?" + callback.query, cookies=[flow_cookie])
         self.assertEqual(303, status, body[:300])
         self.assertEqual(self.base + next_path, headers["Location"])
-        session = [value for value in headers["Set-Cookie"] if value.startswith("tailplan_session=")]
+        session = [value for value in headers["Set-Cookie"] if value.startswith("pressbed_session=")]
         return cookie_pair(session[0])
 
     def test_keycloak_sign_in_maps_groups_to_workspace_roles(self):

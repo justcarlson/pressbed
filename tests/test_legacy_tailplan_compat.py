@@ -307,3 +307,74 @@ def test_guard_runs_the_configured_command_for_every_share_name(tmp_path: Path, 
         guard.execute([name, str(source), "--draft", "draft123"])
     assert exited.value.code == 0
     execute.assert_called_once_with("/publisher", ["/publisher", str(source), "--draft", "draft123"])
+
+
+
+
+def test_legacy_connect_code_tpc_redeems_end_to_end(tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    store = server.Store(data)
+    with patch.object(server, "CONNECT_CODE_PREFIX", pressbed_brand.LEGACY_CONNECT_CODE_PREFIX):
+        minted = store.create_connect_code("local")
+    legacy_code = minted["code"]
+    assert legacy_code.startswith("tpc_")
+    with running_server(tmp_path, data, "PRESSBED_") as (port, _proc):
+        status, _headers, body = request(
+            port,
+            "/api/auth/cli/poll",
+            "POST",
+            {"deviceCode": legacy_code},
+        )
+        assert status == 200, body
+        payload = json.loads(body)
+        assert payload["status"] == "approved"
+        assert payload["apiKey"].startswith("pb_")
+
+
+def test_sign_out_clears_both_pressbed_and_tailplan_cookies(tmp_path: Path) -> None:
+    data, _key = make_legacy_data_dir(tmp_path)
+    cookie_header = legacy_session_cookie(TOKEN)
+    with running_server(tmp_path, data, "TAILPLAN_") as (port, _proc):
+        status, _headers, body = request(port, "/dashboard", headers={"Cookie": cookie_header})
+        assert status == 200
+        csrf_match = re.search(rb'name="csrf" value="([^"]+)"', body)
+        assert csrf_match, "missing csrf input on dashboard"
+        csrf = csrf_match.group(1).decode()
+        conn = HTTPConnection("127.0.0.1", port, timeout=10)
+        try:
+            conn.request(
+                "POST",
+                "/auth/sign-out",
+                body=f"csrf={csrf}".encode(),
+                headers={
+                    "Cookie": cookie_header,
+                    "Content-Type": "application/x-www-form-urlencoded",
+                },
+            )
+            resp = conn.getresponse()
+            resp.read()
+            assert resp.status in (302, 303), resp.status
+            set_cookies = resp.headers.get_all("Set-Cookie") or []
+        finally:
+            conn.close()
+        joined = "\n".join(set_cookies)
+        for name in ("pressbed_session=", "tailplan_session=", "pressbed_view=", "tailplan_view="):
+            assert name in joined, set_cookies
+
+
+def test_docker_entrypoint_env_fallback_and_conflict() -> None:
+    entrypoint_path = ROOT / "docker-entrypoint.py"
+    ep_loader = importlib.machinery.SourceFileLoader("pressbed_docker_entrypoint_test", str(entrypoint_path))
+    ep_spec = importlib.util.spec_from_loader(ep_loader.name, ep_loader)
+    assert ep_spec and ep_spec.loader
+    ep_mod = importlib.util.module_from_spec(ep_spec)
+    ep_spec.loader.exec_module(ep_mod)
+    env = {"TAILPLAN_DATA_DIR": "/tmp/legacy-ep"}
+    ep_mod.apply_container_defaults(env)
+    assert env["PRESSBED_DATA_DIR"] == "/tmp/legacy-ep"
+    assert "TAILPLAN_DATA_DIR" not in env
+    with pytest.raises(SystemExit):
+        ep_mod.resolve(
+            "DATA_DIR",
+            {"PRESSBED_DATA_DIR": "/tmp/new-ep", "TAILPLAN_DATA_DIR": "/tmp/old-ep"},
+        )

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import html
 import re
+import sys
 import shlex
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote, urlencode, urlparse
@@ -1584,7 +1585,8 @@ _SPEC_RE = re.compile(r"[A-Za-z0-9@][A-Za-z0-9@:/._+#=~-]{0,199}")
 def _connect_spec_env(name: str) -> str:
     try:
         return pressbed_brand.resolve_env(f"CONNECT_{name.upper()}_SPEC").strip()
-    except ValueError:
+    except ValueError as exc:
+        print(f"Warning: {exc}; falling back to default {name} connect spec.", file=sys.stderr)
         return ""  # A conflict names no safe spec, so the built-in default applies.
 
 

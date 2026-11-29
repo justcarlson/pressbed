@@ -1042,7 +1042,7 @@ def preview_png(title: str, host: str) -> bytes:
         lines[-1] = lines[-1][:-3] + "..."
     for row, line in enumerate(lines):
         text(line, 126, 98 + row * (size * 5 // 4), size)
-    text("Taildoc", 128, 494, 28)
+    text("Pressbed", 128, 494, 28)
     host = preview_text(host)
     if len(host) > 55:
         host = host[:52] + "..."
@@ -1090,7 +1090,7 @@ class _PreviewHead(HTMLParser):
 
 def preview_document(doc: str, title: str, image_url: str, share_url: str) -> str:
     tags = {
-        "og:type": "article", "og:site_name": "Taildoc", "og:title": title,
+        "og:type": "article", "og:site_name": "Pressbed", "og:title": title,
         "og:url": share_url, "og:image": image_url, "og:image:secure_url": image_url,
         "og:image:type": "image/png", "og:image:width": "1200", "og:image:height": "630",
         "og:image:alt": title, "twitter:card": "summary_large_image",
@@ -3534,7 +3534,7 @@ class Store:
             raise StorageError("SQLite write-ahead logging is unavailable in the data directory.")
         version = connection.execute("PRAGMA user_version").fetchone()[0]
         if version > SCHEMA_VERSION:
-            raise StorageError("Metadata database was written by a newer Tailplan version.")
+            raise StorageError("Metadata database was written by a newer Pressbed version.")
         if version == SCHEMA_VERSION:
             return
         with self._write_transaction(connection):
@@ -7356,7 +7356,7 @@ class Handler(BaseHTTPRequestHandler):
         title = (draft["title"] if version == draft["latestVersionNumber"]
                  else title_from_html(doc, record.get("filename")))
         if match.group(3) == "preview.png":
-            raw = preview_png(title, urlparse(self.base_url).hostname or "Taildoc")
+            raw = preview_png(title, urlparse(self.base_url).hostname or "Pressbed")
             self.send_response(200)
             for name, value in {
                 "Content-Type": "image/png", "Content-Length": str(len(raw)),
@@ -7718,7 +7718,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 self.send_json(200, tailplan_ui.catalog())
             except (OSError, ValueError, KeyError):
-                self.send_json(503, {"ok": False, "error": "Tailplan UI catalog unavailable."})
+                self.send_json(503, {"ok": False, "error": "Pressbed UI catalog unavailable."})
             return
         if path in {"/api/themes", "/api/typography"}:
             try:
@@ -8281,10 +8281,16 @@ class Handler(BaseHTTPRequestHandler):
             *(extra_cookies or []),
         ])
 
-    def oidc_cookie_header(self, value: str, age: int) -> str:
+    def oidc_cookie_header(self, value: str, age: int, *, name: str = pressbed_brand.OIDC_COOKIE) -> str:
         prefix = urlparse(self.base_url).path.rstrip("/")
         secure = "; Secure" if urlparse(self.base_url).scheme == "https" else ""
-        return f"{pressbed_brand.OIDC_COOKIE}={value}; Path={prefix}/auth/oidc/; Max-Age={age}; HttpOnly; SameSite=Lax{secure}"
+        return f"{name}={value}; Path={prefix}/auth/oidc/; Max-Age={age}; HttpOnly; SameSite=Lax{secure}"
+
+    def clear_oidc_cookies(self) -> list[str]:
+        return [
+            self.oidc_cookie_header("", 0, name=pressbed_brand.OIDC_COOKIE),
+            self.oidc_cookie_header("", 0, name=pressbed_brand.LEGACY_OIDC_COOKIE),
+        ]
 
     def oidc_request(self, method: str, path: str) -> None:
         client = self.auth.oidc
@@ -8338,7 +8344,7 @@ class Handler(BaseHTTPRequestHandler):
         body = ("<h1>Sign-in failed</h1><p>Pressbed cannot sign you in with this account.</p>"
                 f'<p><a href="{esc(self.base_url.rstrip("/"))}/auth/sign-in">Back to sign-in</a></p>')
         self.send_html(403, web_page("Sign-in failed", body, self.base_url, theme=self.web_theme()), web=True,
-                       cookie=self.oidc_cookie_header("", 0))
+                       cookie=self.clear_oidc_cookies())
 
     def oidc_callback(self, client: OIDCClient) -> None:
         if not self.rate_allowed("login:" + self.source_ip(), 20):
@@ -8395,7 +8401,7 @@ class Handler(BaseHTTPRequestHandler):
         )
         idp_session = claims.get("sid") if isinstance(claims.get("sid"), str) else None
         self.start_session({**account, "apiKeyId": "oidc"}, "oidc", flow["next"],
-                           extra_cookies=[self.oidc_cookie_header("", 0)], issuer=client.issuer,
+                           extra_cookies=self.clear_oidc_cookies(), issuer=client.issuer,
                            subject=subject, idp_session_id=idp_session, epoch=principal["sessionEpoch"])
 
     def oidc_backchannel_logout(self, client: OIDCClient) -> None:

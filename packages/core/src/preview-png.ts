@@ -74,8 +74,11 @@ export const wrapText = (text: string, width: number): ReadonlyArray<string> => 
     const head = chunks[chunks.length - 1];
     if (head !== undefined && head.length > width) {
       const spaceLeft = width < 1 ? 1 : width - lineLength;
-      line.push(head.slice(0, spaceLeft));
-      chunks[chunks.length - 1] = head.slice(spaceLeft);
+      // Python skips an empty piece, so a line that is full keeps no trailing space.
+      if (spaceLeft > 0) {
+        line.push(head.slice(0, spaceLeft));
+        chunks[chunks.length - 1] = head.slice(spaceLeft);
+      }
     }
     const last = line[line.length - 1];
     if (last !== undefined && last.trim() === "") {

@@ -17,6 +17,7 @@ import {
   Option,
   Predicate,
   Schema,
+  Scope,
   Semaphore,
   Stream,
 } from "effect";
@@ -272,16 +273,19 @@ export class OidcTransport extends Context.Service<
     );
 }
 
-const transportFailure = (error: unknown): OidcError => {
+/** The `OidcError` that an outer error carries, as itself or as the cause of its `reason`. */
+const oidcCause = (error: unknown): OidcError | undefined => {
   if (isOidcError(error)) {
     return error;
   }
   const reason = Predicate.hasProperty(error, "reason") ? error.reason : undefined;
   const cause = Predicate.hasProperty(reason, "cause") ? reason.cause : undefined;
-  return isOidcError(cause)
-    ? cause
-    : new OidcError({ kind: "transport", message: "the identity provider request failed" });
+  return isOidcError(cause) ? cause : undefined;
 };
+
+const transportFailure = (error: unknown): OidcError =>
+  oidcCause(error) ??
+  new OidcError({ kind: "transport", message: "the identity provider request failed" });
 
 const checkEndpoint = Effect.fnUntraced(function* (
   url: string,
@@ -317,7 +321,7 @@ const checkEndpoint = Effect.fnUntraced(function* (
 
 const makeTransport = (options: TransportOptions) =>
   Effect.gen(function* () {
-    const client = yield* HttpClient.HttpClient;
+    const client = HttpClient.withScope(yield* HttpClient.HttpClient);
     const allowPrivate = options.allowPrivate === true;
     const timeoutMs = options.timeoutMs ?? OIDC_HTTP_TIMEOUT_MS;
     const maxBytes = options.maxBytes ?? OIDC_MAX_RESPONSE_BYTES;
@@ -325,16 +329,18 @@ const makeTransport = (options: TransportOptions) =>
     const tooLarge = () =>
       new OidcError({ kind: "too-large", message: "the identity provider response is too large" });
 
-    const send = Effect.fnUntraced(function* (
+    const sendScoped = Effect.fnUntraced(function* (
       url: string,
       request: TransportRequest = {},
-    ): Effect.fn.Return<TransportResponse, OidcError> {
+    ): Effect.fn.Return<TransportResponse, OidcError, Scope.Scope> {
       yield* checkEndpoint(url, allowPrivate);
       const base = HttpClientRequest.make(request.method ?? "GET")(url, {
         headers: { accept: "application/json", "user-agent": userAgent, ...request.headers },
       });
       const prepared =
-        request.body === undefined ? base : HttpClientRequest.bodyText(base, request.body);
+        request.body === undefined
+          ? base
+          : HttpClientRequest.bodyText(base, request.body, request.headers?.["content-type"]);
       const response = yield* client.execute(prepared).pipe(Effect.mapError(transportFailure));
       if (response.status >= 300 && response.status < 400) {
         return yield* new OidcError({
@@ -360,6 +366,10 @@ const makeTransport = (options: TransportOptions) =>
       ).pipe(Effect.mapError(transportFailure));
       return { status: response.status, body: Buffer.concat(chunks) };
     });
+
+    // The scope aborts a response body that the code leaves unread, such as a redirect.
+    const send = (url: string, request?: TransportRequest) =>
+      Effect.scoped(sendScoped(url, request));
 
     return OidcTransport.of({
       fetch: (url, request) =>
@@ -638,6 +648,7 @@ export const makeOidcClient = Effect.fnUntraced(function* (
     timeToLive: ttl,
   });
   const refreshLock = yield* Semaphore.make(1);
+  let lastAttempt = 0;
 
   // One refresh at a time. A caller that waited reuses a set that is newer than the one it saw.
   const refreshKeys = (seenAt: number): Effect.Effect<LoadedKeys, OidcError> =>
@@ -647,8 +658,11 @@ export const makeOidcClient = Effect.fnUntraced(function* (
         if (Option.isSome(current) && current.value.at > seenAt) {
           return current.value;
         }
-        yield* Cache.invalidate(keysCache, "keys");
-        return yield* Cache.get(keysCache, "keys");
+        // Load aside, then swap in: a failed refresh keeps the key set that works.
+        lastAttempt = yield* Clock.currentTimeMillis;
+        const loaded = yield* loadKeys();
+        yield* Cache.set(keysCache, "keys", loaded);
+        return loaded;
       }),
     );
 
@@ -668,7 +682,7 @@ export const makeOidcClient = Effect.fnUntraced(function* (
           Effect.catch((failure) =>
             Effect.gen(function* () {
               const now = yield* Clock.currentTimeMillis;
-              if (now - loaded.at < OIDC_JWKS_REFRESH_FLOOR_SECONDS * 1000) {
+              if (now - Math.max(loaded.at, lastAttempt) < OIDC_JWKS_REFRESH_FLOOR_SECONDS * 1000) {
                 return yield* failure;
               }
               const refreshed = yield* refreshKeys(loaded.at).pipe(Effect.mapError(unavailable));
@@ -695,9 +709,7 @@ export const makeOidcClient = Effect.fnUntraced(function* (
     }).pipe(
       Effect.provideService(Jwks.Jwks, jwks),
       Effect.provideService(Signature.Signature, signature),
-      Effect.mapError((error) =>
-        isOidcError(error) ? error : fail("token", describeJwtError(error)),
-      ),
+      Effect.mapError((error) => oidcCause(error) ?? fail("token", describeJwtError(error))),
     );
     const claims = verified.claims;
     const now = Math.floor((yield* Clock.currentTimeMillis) / 1000);

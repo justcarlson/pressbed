@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Schema } from "effect";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { inflateSync } from "node:zlib";
 import { join } from "node:path";
@@ -25,6 +26,10 @@ const Fixture = Schema.Struct({
   ),
 });
 const decodeFixture = Schema.decodeUnknownSync(Schema.fromJsonString(Fixture));
+
+const decodeWraps = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Array(Schema.Array(Schema.String))),
+);
 
 const sha256 = (data: Uint8Array): string => createHash("sha256").update(data).digest("hex");
 
@@ -97,5 +102,43 @@ describe("preview text helpers", () => {
   it("wraps like textwrap with long-word breaks", () => {
     assert.deepStrictEqual(wrapText("aaaaaaaaaa bb", 4), ["aaaa", "aaaa", "aa", "bb"]);
     assert.deepStrictEqual(wrapText("one two three", 7), ["one two", "three"]);
+  });
+
+  it("drops the space before a long word that starts on a full line", () => {
+    assert.deepStrictEqual(wrapText(`${"a".repeat(23)} ${"x".repeat(40)}`, 24), [
+      "a".repeat(23),
+      "x".repeat(24),
+      "x".repeat(16),
+    ]);
+  });
+
+  it("matches textwrap.wrap on generated text", () => {
+    let state = 20261129;
+    const next = (bound: number): number => {
+      state = (state * 1103515245 + 12345) % 2147483648;
+      return state % bound;
+    };
+    const cases = Array.from({ length: 3000 }, () => {
+      const words = Array.from({ length: 1 + next(8) }, () =>
+        "abcdef".charAt(next(6)).repeat(1 + next(40)),
+      );
+      return [words.join(" "), 1 + next(30)] as const;
+    });
+    const run = spawnSync(
+      "python3",
+      ["-I", join(import.meta.dirname, "support", "py_wrap_oracle.py")],
+      {
+        input: JSON.stringify(cases),
+        encoding: "utf8",
+      },
+    );
+    assert.strictEqual(run.status, 0, run.stderr);
+    const expected = decodeWraps(run.stdout);
+    const mismatches = cases.flatMap(([text, width], index) =>
+      JSON.stringify(wrapText(text, width)) === JSON.stringify(expected[index])
+        ? []
+        : [`${JSON.stringify([text, width])}`],
+    );
+    assert.deepStrictEqual(mismatches.slice(0, 3), []);
   });
 });

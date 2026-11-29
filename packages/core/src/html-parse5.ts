@@ -56,7 +56,12 @@ const textOf = (element: Element): string =>
 const inspectElement = (element: Element, issues: IssueList): void => {
   const tag = element.tagName.toLowerCase();
   const pos = locationOf(element);
-  const attrs = new Map(element.attrs.map((attr) => [attr.name.toLowerCase(), attr.value]));
+  const attrs = new Map(
+    element.attrs.map((attr) => [
+      `${attr.prefix === undefined || attr.prefix === "" ? "" : `${attr.prefix}:`}${attr.name}`.toLowerCase(),
+      attr.value,
+    ]),
+  );
   const blockedFix = BLOCKED_TAGS_WITH_FIX.get(tag);
   if (Predicate.isNotUndefined(blockedFix)) {
     issues.error("blocked-tag", `Blocked "${tag}" tag.`, { fix: blockedFix, pos });

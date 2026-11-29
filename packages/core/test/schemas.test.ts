@@ -151,11 +151,14 @@ describe("uploads and codes", () => {
 });
 
 describe("draft records", () => {
-  const version = { number: 1 };
+  const version = { versionNumber: 1, fileSha256: "b".repeat(64), fileSize: 10 };
   it("accepts only positive whole-number version keys", () => {
     const decode = Schema.decodeUnknownResult(DraftRecord);
     const base = { fileSha256: "a".repeat(64), latestVersionNumber: 1 };
     assert.isTrue(Result.isSuccess(decode({ ...base, versions: {} })));
+    assert.isTrue(
+      Result.isSuccess(decode({ ...base, versions: { "1": version, "123456789": version } })),
+    );
     for (const key of ["0", "01", "-1", "1.5", "a", "", "1234567890"]) {
       assert.isTrue(Result.isFailure(decode({ ...base, versions: { [key]: version } })), key);
     }

@@ -1,5 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Context, Effect, Layer, Schema, Scope } from "effect";
+import { SecureRandom, Signature } from "effect/crypto";
+import { HttpClient, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -9,6 +11,7 @@ import {
   BACKCHANNEL_LOGOUT_EVENT,
   OIDC_MAX_RESPONSE_BYTES,
   OidcClient,
+  OidcError,
   OidcTransport,
   groupsFromClaim,
   isPublicAddress,
@@ -16,7 +19,7 @@ import {
   pkceChallenge,
   urlOrigin,
 } from "../src/oidc.ts";
-import type { OidcConfig, OidcError } from "../src/oidc.ts";
+import type { OidcConfig } from "../src/oidc.ts";
 
 const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
 const LAUNCHER = join(import.meta.dirname, "support", "py_idp_server.py");
@@ -517,9 +520,11 @@ describe("oidc against the Python fake IdP", () => {
       const large = yield* fresh("large");
       assert.strictEqual(large.kind, "too-large");
       assert.isAbove(1024 * 1024, OIDC_MAX_RESPONSE_BYTES);
-      // A failure is not cached: a good answer succeeds right after.
+      // A failure is not cached: the same client succeeds once the answer is good.
+      yield* idp.send({ op: "mode", mode: "redirect" });
+      const client = yield* clientFor(idp, { timeoutMs: 2_000 });
+      assert.strictEqual((yield* Effect.flip(client.metadata)).kind, "redirect");
       yield* idp.send({ op: "mode", mode: "normal" });
-      const client = yield* clientFor(idp);
       assert.strictEqual((yield* client.metadata).jwksUri, `${idp.issuer}/jwks`);
     }).pipe(Effect.scoped),
   );
@@ -556,6 +561,131 @@ describe("oidc against the Python fake IdP", () => {
         }),
       ).pipe(Effect.flip);
       assert.strictEqual(strict.kind, "config");
+    }).pipe(Effect.scoped),
+  );
+});
+
+const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+
+// --- Transport and key-set behaviour with scripted answers ----------------------------------------
+
+describe("oidc with scripted answers", () => {
+  it.effect("sends the token request with the caller's content type", () =>
+    Effect.gen(function* () {
+      const seen: Array<string | undefined> = [];
+      const client = HttpClient.make((request) =>
+        Effect.sync(() => {
+          seen.push(request.headers["content-type"]);
+          return HttpClientResponse.fromWeb(request, new Response("{}"));
+        }),
+      );
+      const transport = yield* OidcTransport.pipe(
+        Effect.provide(
+          OidcTransport.layer().pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, client))),
+        ),
+      );
+      yield* transport.fetch("https://idp.example.test/token", {
+        method: "POST",
+        body: "grant_type=authorization_code",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+      });
+      assert.deepStrictEqual(seen, ["application/x-www-form-urlencoded"]);
+    }),
+  );
+
+  const b64 = (text: string): string => Buffer.from(text, "utf8").toString("base64url");
+  const ISSUER = "https://idp.example.test";
+
+  const makeSigner = Effect.promise(async () => {
+    const pair = await crypto.subtle.generateKey(
+      {
+        name: "RSASSA-PKCS1-v1_5",
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: "SHA-256",
+      },
+      true,
+      ["sign", "verify"],
+    );
+    const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+    const sign = async (kid: string, nonce: string): Promise<string> => {
+      const at = Math.floor(Date.now() / 1000);
+      const head = b64(encodeJson({ alg: "RS256", typ: "JWT", kid }));
+      const body = b64(
+        encodeJson({ iss: ISSUER, aud: "c", sub: "u", nonce, iat: at, exp: at + 300 }),
+      );
+      const bytes = await crypto.subtle.sign(
+        "RSASSA-PKCS1-v1_5",
+        pair.privateKey,
+        new TextEncoder().encode(`${head}.${body}`),
+      );
+      return `${head}.${body}.${Buffer.from(bytes).toString("base64url")}`;
+    };
+    return { jwk: { ...jwk, kid: "k1", use: "sig", alg: "RS256" }, sign };
+  });
+
+  it.effect("keeps the working key set when a refresh fails, and throttles retries", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.now());
+      const signer = yield* makeSigner;
+      const calls = { jwks: 0 };
+      const transport = OidcTransport.of({
+        fetch: (url) =>
+          Effect.gen(function* () {
+            const body = (value: unknown) => ({
+              status: 200,
+              body: new TextEncoder().encode(encodeJson(value)),
+            });
+            if (url.endsWith("/.well-known/openid-configuration")) {
+              return body({
+                issuer: ISSUER,
+                authorization_endpoint: `${ISSUER}/authorize`,
+                token_endpoint: `${ISSUER}/token`,
+                jwks_uri: `${ISSUER}/jwks`,
+              });
+            }
+            calls.jwks += 1;
+            if (calls.jwks === 1) {
+              return body({ keys: [signer.jwk] });
+            }
+            return yield* new OidcError({ kind: "status", message: "the key set is down" });
+          }),
+      });
+      const context = yield* Layer.build(
+        OidcClient.layer({ issuer: ISSUER, clientId: "c", clientSecret: "s" }).pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              Layer.succeed(OidcTransport, transport),
+              Signature.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto)),
+            ),
+          ),
+        ),
+      );
+      const client = Context.get(context, OidcClient);
+      const verdict = (kid: string) =>
+        Effect.promise(() => signer.sign(kid, "n")).pipe(
+          Effect.flatMap((token) => client.verifyIdToken(token, "n")),
+          Effect.map(() => "ok"),
+          Effect.catch((error) => Effect.succeed(error.kind)),
+        );
+      assert.strictEqual(yield* verdict("k1"), "ok");
+      assert.strictEqual(calls.jwks, 1);
+      // An unknown key ID inside the first minute does not fetch.
+      assert.strictEqual(yield* verdict("k2"), "token");
+      assert.strictEqual(calls.jwks, 1);
+      yield* TestClock.adjust("61 seconds");
+      // After the floor, an unknown key ID tries once. The fetch fails with its own error kind.
+      assert.strictEqual(yield* verdict("k2"), "status");
+      assert.strictEqual(calls.jwks, 2);
+      // The failed attempt starts a new floor, so a second unknown key ID does not fetch.
+      assert.strictEqual(yield* verdict("k2"), "token");
+      assert.strictEqual(calls.jwks, 2);
+      // The old key set still works: the failed refresh did not evict it.
+      assert.strictEqual(yield* verdict("k1"), "ok");
+      assert.strictEqual(calls.jwks, 2);
+      yield* TestClock.adjust("61 seconds");
+      assert.strictEqual(yield* verdict("k2"), "status");
+      assert.strictEqual(calls.jwks, 3);
     }).pipe(Effect.scoped),
   );
 });

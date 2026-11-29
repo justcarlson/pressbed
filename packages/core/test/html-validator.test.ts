@@ -173,3 +173,12 @@ describe("parse5 reading", () => {
     assert.deepStrictEqual(codes("<p>fine</p>"), []);
   });
 });
+
+describe("parse5 pass", () => {
+  it("keeps a prefixed attribute apart from a plain one of the same name", () => {
+    const codes = parse5Reading(
+      '<svg><a xlink:href="javascript:alert(1)" href="https://ok.test">x</a></svg>',
+    ).map((issue) => issue.code);
+    assert.include(codes, "unsafe-url");
+  });
+});

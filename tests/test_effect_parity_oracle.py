@@ -410,16 +410,52 @@ PREVIEW_INPUTS: list[tuple[str, str, str]] = [
 
 
 def png_pixels_sha256(data: bytes) -> str:
-    """Hash the decoded scanlines. This stays stable if another zlib packs the same pixels differently."""
+    """Hash the raw pixels and the header fields.
+
+    The hash is the same for any zlib level and any scanline filter that holds the same pixels.
+    """
     assert data.startswith(PNG_MAGIC)
-    offset, idat = len(PNG_MAGIC), b""
+    offset, idat, header = len(PNG_MAGIC), b"", b""
     while offset < len(data):
         (length,) = struct.unpack(">I", data[offset:offset + 4])
         kind = data[offset + 4:offset + 8]
-        if kind == b"IDAT":
+        if kind == b"IHDR":
+            header = data[offset + 8:offset + 8 + length]
+        elif kind == b"IDAT":
             idat += data[offset + 8:offset + 8 + length]
         offset += 12 + length
-    return sha256(zlib.decompress(idat))
+    width, height, depth, color, _compression, _filter, interlace = struct.unpack(">IIBBBBB", header)
+    assert interlace == 0, "interlaced PNG is not supported"
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[color]
+    stride = (width * channels * depth + 7) // 8
+    step = max(1, channels * depth // 8)
+    raw = zlib.decompress(idat)
+    assert len(raw) == height * (stride + 1)
+    rows: list[bytearray] = []
+    previous = bytearray(stride)
+    for y in range(height):
+        kind = raw[y * (stride + 1)]
+        row = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for x in range(stride):
+            left = row[x - step] if x >= step else 0
+            up = previous[x]
+            upper_left = previous[x - step] if x >= step else 0
+            if kind == 1:
+                row[x] = (row[x] + left) & 255
+            elif kind == 2:
+                row[x] = (row[x] + up) & 255
+            elif kind == 3:
+                row[x] = (row[x] + (left + up) // 2) & 255
+            elif kind == 4:
+                estimate = left + up - upper_left
+                distances = (abs(estimate - left), abs(estimate - up), abs(estimate - upper_left))
+                nearest = distances.index(min(distances))
+                row[x] = (row[x] + (left, up, upper_left)[nearest]) & 255
+            else:
+                assert kind == 0, f"unknown PNG filter {kind}"
+        rows.append(row)
+        previous = row
+    return sha256(struct.pack(">IIBB", width, height, depth, color) + b"".join(bytes(row) for row in rows))
 
 
 def build_preview_png() -> dict:
@@ -684,6 +720,65 @@ class UiBundlerFixtureTests(unittest.TestCase):
                 self.assertTrue(all(ui_solve.is_hex(value) for value in values.values() if value.startswith("#")))
                 self.assertIn("primary", values)
                 self.assertEqual(3, len(case["expected"]["primaryOklch"]))
+
+
+def encode_png(pixels: list[bytes], *, color: int, filter_kind: int, level: int = 6) -> bytes:
+    """Encode 8-bit rows with one scanline filter. Only for the pixel-hash test."""
+    channels = {0: 1, 2: 3, 4: 2, 6: 4}[color]
+    width = len(pixels[0]) // channels
+    previous = bytes(len(pixels[0]))
+    raw = b""
+    for row in pixels:
+        filtered = bytearray()
+        for x, value in enumerate(row):
+            left = row[x - channels] if x >= channels else 0
+            up = previous[x]
+            upper_left = previous[x - channels] if x >= channels else 0
+            if filter_kind == 1:
+                predicted = left
+            elif filter_kind == 2:
+                predicted = up
+            elif filter_kind == 3:
+                predicted = (left + up) // 2
+            elif filter_kind == 4:
+                estimate = left + up - upper_left
+                distances = (abs(estimate - left), abs(estimate - up), abs(estimate - upper_left))
+                predicted = (left, up, upper_left)[distances.index(min(distances))]
+            else:
+                predicted = 0
+            filtered.append((value - predicted) & 255)
+        raw += bytes([filter_kind]) + bytes(filtered)
+        previous = row
+
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+    header = struct.pack(">IIBBBBB", width, len(pixels), 8, color, 0, 0, 0)
+    return PNG_MAGIC + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw, level)) + chunk(b"IEND", b"")
+
+
+class PngPixelHashTests(unittest.TestCase):
+    ROWS = [bytes((x * 37 + y * 91 + x * y) & 255 for x in range(5 * 4)) for y in range(4)]
+
+    def test_the_hash_ignores_scanline_filter_and_zlib_level(self) -> None:
+        hashes = {png_pixels_sha256(encode_png(self.ROWS, color=6, filter_kind=kind, level=level))
+                  for kind in range(5) for level in (0, 9)}
+        self.assertEqual(1, len(hashes))
+
+    def test_none_and_sub_filters_hash_the_same_pixels(self) -> None:
+        none = encode_png(self.ROWS, color=6, filter_kind=0)
+        sub = encode_png(self.ROWS, color=6, filter_kind=1)
+        self.assertNotEqual(zlib.decompress(none[41:-16]), zlib.decompress(sub[41:-16]), "filtered bytes differ")
+        self.assertEqual(png_pixels_sha256(none), png_pixels_sha256(sub))
+
+    def test_changed_pixels_and_other_formats_change_the_hash(self) -> None:
+        base = png_pixels_sha256(encode_png(self.ROWS, color=6, filter_kind=1))
+        changed = [bytes([self.ROWS[0][0] ^ 1]) + self.ROWS[0][1:], *self.ROWS[1:]]
+        self.assertNotEqual(base, png_pixels_sha256(encode_png(changed, color=6, filter_kind=1)))
+        rgb = [row[:15] for row in self.ROWS]
+        grey = rgb  # same raw bytes, other color type
+        self.assertNotEqual(png_pixels_sha256(encode_png(rgb, color=2, filter_kind=0)),
+                            png_pixels_sha256(encode_png(grey, color=0, filter_kind=0)))
 
 
 class PreviewFixtureTests(unittest.TestCase):

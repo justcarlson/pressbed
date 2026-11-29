@@ -1,0 +1,20 @@
+{
+  "name": "@pressbed/themes",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pressbed themes: palette and typography catalog, Markdown and Brief rendering (Effect port of tailplan_themes)",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./markdown": "./src/markdown.ts",
+    "./brief": "./src/brief.ts",
+    "./catalog": "./src/catalog.ts",
+    "./render": "./src/render.ts",
+    "./pyurl": "./src/pyurl.ts"
+  },
+  "dependencies": {
+    "@pressbed/ui": "workspace:*",
+    "effect": "4.1.7"
+  }
+}

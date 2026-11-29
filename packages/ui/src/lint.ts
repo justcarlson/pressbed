@@ -1,0 +1,339 @@
+/**
+ * Static checks for Tailplan pages. Each finding is a warning, never an error.
+ *
+ * `lint(html)` returns a list of findings with a code, a message, and an optional fix and line.
+ * The scan is text based. It first removes the Tailplan UI style block, so the bundled CSS
+ * never trips a check.
+ */
+import { Option } from "effect";
+import { CSS_TOKEN_RE, isOptedIn, Parser, stripStamp } from "./bundler.ts";
+import { getCloseMatches } from "./difflib.ts";
+import type { Attrs } from "./html-parser.ts";
+import { pyStrip } from "./py.ts";
+import { pyRegex } from "./pyre.ts";
+import { knownSlots } from "./registry.ts";
+
+const R = String.raw;
+
+const HTML_COMMENT_RE = pyRegex(R`<!--.*?-->`, "gs");
+const STYLE_RE = pyRegex(R`<style\b[^>]*>(.*?)</style\s*>`, "gsid");
+const SCRIPT_RE = pyRegex(R`<script\b[^>]*>.*?</script\s*>`, "gsi");
+const INLINE_STYLE_RE = pyRegex(
+  R`<([a-zA-Z][\w-]*)\b[^>]*?\sstyle\s*=\s*("([^"]*)"|'([^']*)')`,
+  "gsd",
+);
+const RULE_RE = pyRegex(R`([^{}]+)\{([^{}]*)\}`, "g");
+const MEDIA_RE = pyRegex(R`@media([^{]*)\{`, "gi");
+const BAD_WIDTH_RE = pyRegex(R`(?<![\d.])(?:600|640)(?:\.0+)?px\b`);
+const UI_MODE_RE = pyRegex(R`<html\b[^>]*\bdata-ui-mode\s*=\s*["']?(?:light|dark)\b`, "i");
+const DARK_RE = pyRegex(
+  R`light-dark\s*\(|prefers-color-scheme|color-scheme\s*:[^;{}]*\bdark\b`,
+  "i",
+);
+const DARK_META_RE = pyRegex(
+  R`<meta\b(?=[^>]*\bname\s*=\s*["']?color-scheme\b)[^>]*\bcontent\s*=\s*["'][^"']*\bdark\b`,
+  "i",
+);
+const COLOR_DECL_RE = pyRegex(
+  R`(?<![\w-])(?:color|background(?:-color|-image)?|(?:border|outline)(?:-[a-z]+)*-color|fill|stroke)\s*:` +
+    R`|--[\w-]+\s*:\s*(?:#|rgba?\(|hsla?\(|oklch\(|oklab\(|lab\(|lch\(|hwb\(|color\()`,
+  "i",
+);
+const NOWRAP_RE = pyRegex(R`white-space\s*:\s*nowrap`, "i");
+const ELLIPSIS_RE = pyRegex(R`text-overflow\s*:\s*ellipsis`, "i");
+const PROSE_SEL_RE = pyRegex(
+  R`(?<![\w-])(?:p|h[1-6]|td|th|li|dd|dt|blockquote|figcaption|summary|article)(?![\w-])` +
+    R`|prose|heading|title|\bcell\b|-cell|-body|-text|-description|-reason`,
+  "i",
+);
+const CONTROL_SEL_RE = pyRegex(
+  R`(?<![\w-])(?:input|select|textarea)(?![\w-])|data-slot=["']?(?:input|select|textarea)`,
+  "i",
+);
+const SKIP_CONTROL_RE = pyRegex(R`checkbox|radio|range|color|file|hidden`, "i");
+const FONT_SIZE_RE = pyRegex(R`(?<![\w-])font-size\s*:\s*([0-9.]+)(px|rem|em)\b`, "gi");
+const VIEWPORT_HEIGHT_RE = pyRegex(
+  R`(?<![\w-])(?:min-|max-)?(?:height|block-size)\s*:\s*100d?vh\b`,
+  "i",
+);
+const FIXED_RE = pyRegex(R`(?<![\w-])position\s*:\s*fixed`, "i");
+const ZERO = R`0(?:px|rem|em)?`;
+const BOTTOM_ZERO_RE = pyRegex(
+  R`(?<![\w-])(?:bottom|inset-block-end)\s*:\s*${ZERO}\s*(?:;|$|!)` +
+    R`|(?<![\w-])inset\s*:\s*auto\s+${ZERO}\s+${ZERO}(?:\s+${ZERO})?\s*(?:;|$|!)` +
+    R`|(?<![\w-])inset-block\s*:\s*auto\s+${ZERO}\s*(?:;|$|!)`,
+  "i",
+);
+const SVG_RE = pyRegex(R`<svg\b([^>]*)>(.*?)</svg\s*>`, "gsi");
+const SHAPE_RE = pyRegex(R`<(?:rect|circle|ellipse|path|line|polyline|polygon)\b`, "gi");
+const GENERATED_RE = pyRegex(R`<meta\b[^>]*\bname\s*=\s*["']?tailplan-theme\b`, "i");
+const LINK_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "i");
+const LINK_ALL_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "gi");
+const SYMBOL_RE = pyRegex(R`<(?:symbol|use)\b`, "i");
+const HIDDEN_RE = pyRegex(R`aria-hidden\s*=\s*["']?true|\bhidden\b`, "i");
+const CHARTISH_RE = pyRegex(R`<text\b|data-series|role\s*=\s*["']img`, "i");
+const NOT_NEWLINE_RE = /[^\n]/gu;
+
+export interface LintIssue {
+  readonly code: string;
+  readonly message: string;
+  readonly fix?: string;
+  readonly line?: number;
+}
+
+const blank = (text: string): string => text.replace(NOT_NEWLINE_RE, " ");
+
+const lineOf = (text: string, offset: number): number => {
+  let count = 1;
+  for (let i = text.indexOf("\n"); i !== -1 && i < offset; i = text.indexOf("\n", i + 1))
+    count += 1;
+  return count;
+};
+
+const issue = (code: string, message: string, fix?: string, line?: number): LintIssue => ({
+  code,
+  message,
+  ...(fix !== undefined && fix.length > 0 ? { fix } : {}),
+  ...(line !== undefined ? { line } : {}),
+});
+
+/** The offset of group `n` of a match that the `d` flag indexed. */
+const groupStart = (match: RegExpMatchArray, n: number): number =>
+  match.indices?.[n]?.[0] ?? match.index ?? 0;
+
+interface Block {
+  readonly offset: number;
+  readonly css: string;
+}
+
+/** Each style block with the offset of its text. */
+const cssBlocks = (text: string): ReadonlyArray<Block> =>
+  [...text.matchAll(STYLE_RE)].map((m) => ({ offset: groupStart(m, 1), css: m[1] ?? "" }));
+
+interface Rule {
+  readonly offset: number;
+  readonly selector: string;
+  readonly decls: string;
+}
+
+/** Each style rule and each inline style, with the offset where it starts. */
+const rules = (text: string): ReadonlyArray<Rule> => [
+  ...cssBlocks(text).flatMap(({ offset, css }) =>
+    [...css.matchAll(RULE_RE)].map((r) => ({
+      offset: offset + (r.index ?? 0),
+      selector: pyStrip(r[1] ?? ""),
+      decls: r[2] ?? "",
+    })),
+  ),
+  ...[...text.matchAll(INLINE_STYLE_RE)].map((m) => ({
+    offset: groupStart(m, 2),
+    selector: (m[1] ?? "").toLowerCase(),
+    decls: m[3] ?? m[4] ?? "",
+  })),
+];
+
+/** Collect the data-slot attributes of real tags. Prose, code, and pre text never count. */
+class SlotParser extends Parser {
+  readonly slots: Array<readonly [value: string, line: number]> = [];
+
+  protected override handleStartTag(tag: string, attrs: Attrs): void {
+    for (const [name, value] of attrs) {
+      if (name.toLowerCase() === "data-slot" && value !== undefined)
+        this.slots.push([pyStrip(value), this.getpos()[0]]);
+    }
+    super.handleStartTag(tag, attrs);
+  }
+}
+
+const checkSlots = (text: string, issues: Array<LintIssue>): void => {
+  const known = knownSlots();
+  const sample = [...known].sort();
+  const seen = new Set<string>();
+  const parser = new SlotParser();
+  parser.parse(text);
+  for (const [value, line] of parser.slots) {
+    if (value.length === 0 || known.has(value) || seen.has(value)) continue;
+    seen.add(value);
+    const hint = Option.match(Option.fromNullishOr(getCloseMatches(value, sample, 1)[0]), {
+      onNone: () => "",
+      onSome: (close) => ` Did you mean "${close}"?`,
+    });
+    issues.push(
+      issue(
+        "ui-unknown-slot",
+        `Unknown data-slot "${value}".${hint}`,
+        "Use a slot from GET /api/ui.",
+        line,
+      ),
+    );
+  }
+};
+
+const checkBreakpoints = (text: string, issues: Array<LintIssue>): void => {
+  for (const { offset, css } of cssBlocks(text)) {
+    for (const match of css.matchAll(MEDIA_RE)) {
+      if (BAD_WIDTH_RE.test(match[1] ?? "")) {
+        issues.push(
+          issue(
+            "ui-breakpoint",
+            "A media query uses 600px or 640px. Folded iPhone screens are 594px wide.",
+            "Use 560px, 700px, or 900px.",
+            lineOf(text, offset + (match.index ?? 0)),
+          ),
+        );
+      }
+    }
+  }
+};
+
+const checkRules = (text: string, issues: Array<LintIssue>): void => {
+  const flagged = new Set<string>();
+  const flag = (key: string, code: string, message: string, fix: string, line: number): void => {
+    if (flagged.has(key)) return;
+    flagged.add(key);
+    issues.push(issue(code, message, fix, line));
+  };
+  for (const { offset, selector, decls } of rules(text)) {
+    const line = lineOf(text, offset);
+    if (NOWRAP_RE.test(decls) && ELLIPSIS_RE.test(decls) && PROSE_SEL_RE.test(selector)) {
+      flag(
+        "nowrap",
+        "ui-nowrap-ellipsis",
+        "Prose, a heading, or a cell is cut with nowrap and an ellipsis.",
+        "Let the text wrap, or clamp lines with line-clamp.",
+        line,
+      );
+    }
+    if (CONTROL_SEL_RE.test(selector) && !SKIP_CONTROL_RE.test(selector)) {
+      for (const size of decls.matchAll(FONT_SIZE_RE)) {
+        const value = Number(size[1]);
+        const px = (size[2] ?? "").toLowerCase() === "px" ? value : value * 16;
+        if (px < 16) {
+          flag(
+            "input",
+            "ui-input-font-size",
+            "An input, select, or textarea has text smaller than 16px. iOS zooms in on focus.",
+            "Set font-size to 16px or more.",
+            line,
+          );
+        }
+      }
+    }
+    if (VIEWPORT_HEIGHT_RE.test(decls)) {
+      flag(
+        "vh",
+        "ui-viewport-height",
+        "A height of 100vh or 100dvh hides content behind the Safari bars.",
+        "Use min-height with 100svh, or let content set the height.",
+        line,
+      );
+    }
+    if (FIXED_RE.test(decls) && BOTTOM_ZERO_RE.test(`${decls};`)) {
+      flag(
+        "fixed",
+        "ui-fixed-bottom",
+        "A fixed element sits at bottom 0. The Safari URL pill covers it.",
+        "Add padding with env(safe-area-inset-bottom) and keep a gap of 64px.",
+        line,
+      );
+    }
+  }
+};
+
+const checkDarkMode = (text: string, optedIn: boolean, issues: Array<LintIssue>): void => {
+  if (optedIn || UI_MODE_RE.test(text)) return;
+  const css = cssBlocks(text)
+    .map((b) => b.css)
+    .join("");
+  if (COLOR_DECL_RE.test(css) && !DARK_RE.test(css) && !DARK_META_RE.test(text)) {
+    issues.push(
+      issue(
+        "ui-no-dark-mode",
+        "The page sets its own CSS and has no dark mode.",
+        'Add a prefers-color-scheme query, or set <html data-ui-mode="light"> to opt out.',
+      ),
+    );
+  }
+};
+
+/** Return true when an open `<a href>` wraps the span from start to end. */
+const insideLink = (text: string, start: number, end: number): boolean => {
+  const opened = [...text.slice(0, start).matchAll(LINK_ALL_RE)].map((m) => m.index ?? 0);
+  const last = opened[opened.length - 1];
+  if (last === undefined) return false;
+  const lower = text.toLowerCase();
+  const lastClose = lower.slice(0, start).lastIndexOf("</a");
+  return last > lastClose && lower.indexOf("</a", end) !== -1;
+};
+
+const countMatches = (re: RegExp, text: string): number => [...text.matchAll(re)].length;
+
+const checkCharts = (text: string, issues: Array<LintIssue>): void => {
+  const scrubbed = text.replace(SCRIPT_RE, blank);
+  const lower = scrubbed.toLowerCase();
+  for (const match of scrubbed.matchAll(SVG_RE)) {
+    const attrs = match[1] ?? "";
+    const body = match[2] ?? "";
+    const from = match.index ?? 0;
+    const to = from + match[0].length;
+    if (SYMBOL_RE.test(body) || HIDDEN_RE.test(attrs)) continue;
+    if (countMatches(SHAPE_RE, body) < 3 || !CHARTISH_RE.test(attrs + body) || LINK_RE.test(body))
+      continue;
+    if (insideLink(scrubbed, from, to)) continue;
+    const figure = scrubbed.slice(0, from).lastIndexOf("<figure");
+    if (figure !== -1 && !scrubbed.slice(figure, from).toLowerCase().includes("</figure")) {
+      const close = lower.indexOf("</figure", to);
+      if (close !== -1 && LINK_RE.test(scrubbed.slice(figure, close))) continue;
+    }
+    issues.push(
+      issue(
+        "ui-chart-unlinked",
+        "A chart has no link to its source.",
+        "Link each mark or label, or add a source link in the figure.",
+        lineOf(scrubbed, from),
+      ),
+    );
+    return;
+  }
+};
+
+/** Blank the CSS comments of one style block. Strings stay as they are. */
+const blankCssComments = (match: RegExpMatchArray): string => {
+  const whole = match[0];
+  const css = match[1] ?? "";
+  const at = groupStart(match, 1) - (match.index ?? 0);
+  const cleaned = css.replace(CSS_TOKEN_RE, (all, str: string | undefined) =>
+    str !== undefined && str.length > 0 ? str : blank(all),
+  );
+  return whole.slice(0, at) + cleaned + whole.slice(at + css.length);
+};
+
+/** Blank HTML comments, and CSS comments inside style blocks. Strings in CSS stay as they are. */
+const blankComments = (source: string): string => {
+  const text = source.replace(HTML_COMMENT_RE, blank);
+  const parts: Array<string> = [];
+  let at = 0;
+  for (const match of text.matchAll(STYLE_RE)) {
+    const from = match.index ?? 0;
+    parts.push(text.slice(at, from), blankCssComments(match));
+    at = from + match[0].length;
+  }
+  parts.push(text.slice(at));
+  return parts.join("");
+};
+
+/** Return the warnings for one page. */
+export const lint = (html: string): ReadonlyArray<LintIssue> => {
+  const source = stripStamp(html);
+  // Pages that Tailplan renders from Markdown carry their own checked CSS.
+  if (GENERATED_RE.test(source)) return [];
+  const text = blankComments(source);
+  const optedIn = isOptedIn(source);
+  const issues: Array<LintIssue> = [];
+  if (optedIn) checkSlots(text, issues);
+  checkBreakpoints(text, issues);
+  checkRules(text, issues);
+  checkDarkMode(text, optedIn, issues);
+  checkCharts(text, issues);
+  return issues;
+};

@@ -11,3 +11,6 @@ build/
 tailplan-data*.tar.gz
 .DS_Store
 test-results/
+node_modules/
+packages/*/dist/
+.proof/

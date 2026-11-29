@@ -437,7 +437,7 @@ The Compose file does not include an HTTPS proxy or Tailscale.
 
 ### Container image and Tailscale sidecar
 
-The release workflow publishes `ghcr.io/brightera/pressbed` for each push to `main` and each `v*` tag.
+The Container workflow publishes `ghcr.io/brightera/pressbed` for each push to `main` and each `v*` tag.
 Each image has a build provenance attestation.
 Use the `sha-<short>` tag to pin a commit and the `<version>` tag to pin a release.
 

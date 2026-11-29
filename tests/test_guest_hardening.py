@@ -471,6 +471,7 @@ class ContainerWorkflowTests(unittest.TestCase):
 
     def test_image_tags_platform_and_attestation(self) -> None:
         text = self.WORKFLOW.read_text()
+        self.assertIn('owner="${GITHUB_REPOSITORY_OWNER,,}"', text)
         self.assertIn("ghcr.io/${owner}/pressbed", text)
         self.assertIn("type=sha,prefix=sha-,format=short", text)
         self.assertIn("type=raw,value=latest,enable={{is_default_branch}}", text)
@@ -481,6 +482,8 @@ class ContainerWorkflowTests(unittest.TestCase):
         names = [step.get("uses", "").split("@")[0] for step in steps]
         self.assertLess(names.index("docker/setup-qemu-action"), names.index("docker/setup-buildx-action"))
         self.assertLess(names.index("docker/build-push-action"), names.index("actions/attest-build-provenance"))
+        meta = next(step for step in steps if step.get("uses", "").startswith("docker/metadata-action@"))
+        self.assertEqual("${{ steps.image.outputs.primary }}", meta["with"]["images"])
         build = next(step for step in steps if step.get("uses", "").startswith("docker/build-push-action@"))
         self.assertEqual({"linux/amd64", "linux/arm64"}, set(build["with"]["platforms"].split(",")))
         self.assertEqual("false", build["with"]["provenance"])

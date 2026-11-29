@@ -89,7 +89,7 @@ class SourceIdentityTests(unittest.TestCase):
             second_output = share.build_html(second, home=home)
 
             self.assertNotEqual(first_output, second_output)
-            self.assertEqual(home / ".tailplan" / "generated", first_output.parent)
+            self.assertEqual(home / ".pressbed" / "generated", first_output.parent)
             self.assertIn(hashlib.sha256(str(first.resolve()).encode()).hexdigest()[:12], first_output.name)
             self.assertIn(hashlib.sha256(str(second.resolve()).encode()).hexdigest()[:12], second_output.name)
             mappings = {"files": {str(first.resolve()): {"draftId": "first12"}}}
@@ -101,9 +101,9 @@ class SourceIdentityTests(unittest.TestCase):
             root = Path(td)
             source = root / "notes.md"
             source.write_text("# Notes", encoding="utf-8")
-            mapping_path = root / ".tailplan" / "drafts.json"
+            mapping_path = root / ".pressbed" / "drafts.json"
             mapping_path.parent.mkdir(parents=True)
-            legacy_generated = root / ".tailplan" / "generated" / "notes.html"
+            legacy_generated = root / ".pressbed" / "generated" / "notes.html"
             mapping_path.write_text(
                 json.dumps({"files": {str(legacy_generated): {"draftId": "legacy"}}}),
                 encoding="utf-8",
@@ -131,9 +131,9 @@ class SourceIdentityTests(unittest.TestCase):
             root = Path(td)
             source = root / "notes.md"
             source.write_text("# Notes", encoding="utf-8")
-            mapping_path = root / ".tailplan" / "drafts.json"
+            mapping_path = root / ".pressbed" / "drafts.json"
             mapping_path.parent.mkdir(parents=True)
-            legacy_generated = root / ".tailplan" / "generated" / "notes.html"
+            legacy_generated = root / ".pressbed" / "generated" / "notes.html"
             mapping_path.write_text(
                 json.dumps({"files": {str(legacy_generated): {"draftId": "legacy"}}}),
                 encoding="utf-8",
@@ -163,7 +163,7 @@ class SourceIdentityTests(unittest.TestCase):
                 self.assertEqual(0, exit_code)
 
             self.assertEqual(["legacy", "legacy"], requested_drafts)
-            binding = share.find_draft_binding(root / ".tailplan", "https://tailplan.test", source)
+            binding = share.find_draft_binding(root / ".pressbed", "https://tailplan.test", source)
             self.assertEqual("legacy", binding["draftId"])
             self.assertEqual(3, binding["versionNumber"])
             mappings = share.load_mappings(mapping_path)
@@ -473,8 +473,8 @@ class MappingTests(unittest.TestCase):
             self.assertEqual("lineage1", second_draft)
             self.assertEqual(1, creates.value)
             self.assertEqual(2, versions.value)
-            mapping_path = home / ".tailplan" / "drafts.json"
-            binding = share.find_draft_binding(home / ".tailplan", "https://tailplan.test", source)
+            mapping_path = home / ".pressbed" / "drafts.json"
+            binding = share.find_draft_binding(home / ".pressbed", "https://tailplan.test", source)
             self.assertEqual("lineage1", binding["draftId"])
             self.assertEqual(2, binding["versionNumber"])
             lock_path = share.source_publish_lock_path(mapping_path, source)
@@ -493,7 +493,7 @@ class MappingTests(unittest.TestCase):
             home = root / "home"
             source = root / "report.md"
             source.write_text("# Concurrent update", encoding="utf-8")
-            mapping_path = home / ".tailplan" / "drafts.json"
+            mapping_path = home / ".pressbed" / "drafts.json"
             mapping_path.parent.mkdir(parents=True)
             mapping_path.write_text(
                 json.dumps(
@@ -612,7 +612,7 @@ class MappingTests(unittest.TestCase):
             )
             self.assertEqual(0, creates.value)
             self.assertEqual(9, versions.value)
-            binding = share.find_draft_binding(home / ".tailplan", "https://tailplan.test", source)
+            binding = share.find_draft_binding(home / ".pressbed", "https://tailplan.test", source)
             self.assertEqual("existing123", binding["draftId"])
             self.assertEqual(9, binding["versionNumber"])
 
@@ -642,7 +642,7 @@ class MappingTests(unittest.TestCase):
             root = Path(td)
             source = root / "page.html"
             source.write_text("<title>Page</title>", encoding="utf-8")
-            mapping_path = root / "home" / ".tailplan" / "drafts.json"
+            mapping_path = root / "home" / ".pressbed" / "drafts.json"
             mapping_path.parent.mkdir(parents=True)
             invalid_entries = (
                 "not-an-object",
@@ -732,7 +732,7 @@ class MappingTests(unittest.TestCase):
                 self.assertEqual(0, exit_code)
 
             self.assertEqual([None, "mapped1", None, "chosen3"], requested_drafts)
-            binding = share.find_draft_binding(home / ".tailplan", "https://tailplan.test", source)
+            binding = share.find_draft_binding(home / ".pressbed", "https://tailplan.test", source)
             self.assertEqual("chosen3", binding["draftId"])
 
     def test_stale_implicit_mapping_falls_back_once_to_create_and_replaces_mapping(self) -> None:
@@ -741,7 +741,7 @@ class MappingTests(unittest.TestCase):
             home = root / "home"
             source = root / "report.md"
             source.write_text("# Report\nstale mapping recovery", encoding="utf-8")
-            mapping_path = home / ".tailplan" / "drafts.json"
+            mapping_path = home / ".pressbed" / "drafts.json"
             mapping_path.parent.mkdir(parents=True)
             mapping_path.write_text(
                 json.dumps({"files": {str(source.resolve()): {"draftId": "gone123"}}}),
@@ -774,7 +774,7 @@ class MappingTests(unittest.TestCase):
             self.assertEqual(0, exit_code)
             self.assertEqual(["gone123", None], requested_drafts)
             self.assertEqual(["https://tailplan.test/d/fresh123"], verified)
-            binding = share.find_draft_binding(home / ".tailplan", "https://tailplan.test", source)
+            binding = share.find_draft_binding(home / ".pressbed", "https://tailplan.test", source)
             self.assertEqual("fresh123", binding["draftId"])
 
     def test_explicit_missing_draft_fails_closed_without_fallback(self) -> None:
@@ -809,7 +809,7 @@ class MappingTests(unittest.TestCase):
             home = root / "home"
             source = root / "page.html"
             source.write_text("<title>Page</title>", encoding="utf-8")
-            mapping_path = home / ".tailplan" / "drafts.json"
+            mapping_path = home / ".pressbed" / "drafts.json"
             mapping_path.parent.mkdir(parents=True)
             mapping_path.write_text(
                 json.dumps({"files": {str(source.resolve()): {"draftId": "stale123"}}}),
@@ -946,14 +946,14 @@ class UploadRetryTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as td:
                 root = Path(td)
                 home = root / "home"
-                token_path = home / ".tailplan" / "token"
+                token_path = home / ".pressbed" / "token"
                 token_path.parent.mkdir(parents=True)
                 token_path.write_text("truncated-error-token", encoding="utf-8")
                 source = root / "page.html"
                 source.write_text("<title>Truncated error</title>", encoding="utf-8")
                 base_command = [
                     sys.executable,
-                    str(SHARE),
+                    str(ROOT / "bin" / "pressbed"),
                     str(source),
                     "--base-url",
                     f"http://127.0.0.1:{server.server_port}",
@@ -1041,7 +1041,7 @@ class UploadRetryTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as td:
                 root = Path(td)
                 home = root / "home"
-                token_path = home / ".tailplan" / "token"
+                token_path = home / ".pressbed" / "token"
                 token_path.parent.mkdir(parents=True)
                 token_path.write_text("redirect-secret", encoding="utf-8")
                 source = root / "page.html"
@@ -1574,7 +1574,7 @@ class ResponseSchemaTests(unittest.TestCase):
 
                 self.assertEqual(1, exit_code)
                 self.assertEqual([], verifications)
-                self.assertFalse((root / "home" / ".tailplan" / "drafts.json").exists())
+                self.assertFalse((root / "home" / ".pressbed" / "drafts.json").exists())
                 self.assertNotIn("https://", stdout.getvalue())
                 self.assertIn("protocol", stderr.getvalue().lower())
 
@@ -1782,7 +1782,7 @@ class VerificationTests(unittest.TestCase):
             self.assertNotIn("https://tailplan.test/d/saved123", stdout.getvalue())
             self.assertNotIn("URL:", stdout.getvalue())
             self.assertIn("verification failed", stderr.getvalue().lower())
-            binding = share.find_draft_binding(home / ".tailplan", "https://tailplan.test", source)
+            binding = share.find_draft_binding(home / ".pressbed", "https://tailplan.test", source)
             self.assertEqual("saved123", binding["draftId"])
 
     def test_verification_uses_the_uploaded_document_snapshot(self) -> None:
@@ -1978,7 +1978,7 @@ class CliContractTests(unittest.TestCase):
                 home = root / "home"
                 source = root / "page.html"
                 source.write_text("<title>Page</title>", encoding="utf-8")
-                token_path = home / ".tailplan" / "token"
+                token_path = home / ".pressbed" / "token"
                 if token_bytes is not None:
                     token_path.parent.mkdir(parents=True)
                     token_path.write_bytes(token_bytes)
@@ -2006,7 +2006,7 @@ class CliContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             home = root / "home"
-            token_path = home / ".tailplan" / "token"
+            token_path = home / ".pressbed" / "token"
             token_path.parent.mkdir(parents=True)
             token_path.write_text("truncation-secret", encoding="utf-8")
             source = root / "page.html"
@@ -2063,7 +2063,7 @@ class CliContractTests(unittest.TestCase):
             self.assertEqual("usage", json.loads(stdout.getvalue())["category"])
             self.assertEqual(1, len(stdout.getvalue().splitlines()))
 
-            mapping_path = root / "home" / ".tailplan" / "drafts.json"
+            mapping_path = root / "home" / ".pressbed" / "drafts.json"
             mapping_path.parent.mkdir(parents=True)
             mapping_path.write_text("{broken", encoding="utf-8")
             stdout = io.StringIO()
@@ -2089,7 +2089,7 @@ class CliContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             home = root / "home"
-            token_path = home / ".tailplan" / "token"
+            token_path = home / ".pressbed" / "token"
             token_path.parent.mkdir(parents=True)
             token_path.write_text("cli-token\n", encoding="utf-8")
             data_dir = root / "data"
@@ -2149,7 +2149,7 @@ class CliContractTests(unittest.TestCase):
                 self.assertEqual(1, result["versionNumber"])
                 self.assertEqual([], result["warnings"])
                 self.assertEqual(1, len(stdout.getvalue().splitlines()))
-                binding = share.find_draft_binding(home / ".tailplan", base_url, source)
+                binding = share.find_draft_binding(home / ".pressbed", base_url, source)
                 self.assertEqual(result["draftId"], binding["draftId"])
             finally:
                 stop_process(process)
@@ -2174,7 +2174,7 @@ class BundledReadbackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             home = root / "home"
-            token_path = home / ".tailplan" / "token"
+            token_path = home / ".pressbed" / "token"
             token_path.parent.mkdir(parents=True)
             token_path.write_text("cli-token\n", encoding="utf-8")
             data_dir = root / "data"

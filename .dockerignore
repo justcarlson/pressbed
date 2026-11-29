@@ -13,6 +13,8 @@ build
 dist
 docs
 skills
+!skills/pressbed
+!skills/pressbed/SKILL.md
 !skills/tailplan
 !skills/tailplan/SKILL.md
 systemd

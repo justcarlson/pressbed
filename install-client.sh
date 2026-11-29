@@ -32,7 +32,7 @@ UI_DIR="$SHARE_DIR/tailplan_ui"
 if [[ "$ACTION" == uninstall ]]; then
   rm -f -- "$CLIENT_PATH" "$BIN_DIR/tailplan" "$BIN_DIR/tailplan-publisher" "$SHARE_MARKER" "$SKILL_PATH"
   rm -rf -- "$UI_DIR" "$UI_DIR.tmp" "$SHARE_DIR/tailplan_cli_templates" "$SHARE_DIR/skills"
-  rm -f -- "$SHARE_DIR/tailplan_cli.py"
+  rm -f -- "$SHARE_DIR/tailplan_cli.py" "$SHARE_DIR/pressbed_cli.py" "$SHARE_DIR/pressbed_brand.py"
   rmdir -- "$SKILLS_ROOT/tailplan" 2>/dev/null || true
   rmdir -- "$SHARE_DIR" 2>/dev/null || true
   printf 'Removed Tailplan client: %s\n' "$CLIENT_PATH"
@@ -52,11 +52,17 @@ done
   printf 'Client source is missing: %s\n' "$SCRIPT_DIR/bin/tailplan-share-remote" >&2
   exit 1
 }
+[[ -f "$SCRIPT_DIR/skills/pressbed/SKILL.md" ]] || {
+  printf 'Skill source is missing: %s\n' "$SCRIPT_DIR/skills/pressbed/SKILL.md" >&2
+  exit 1
+}
 [[ -f "$SCRIPT_DIR/skills/tailplan/SKILL.md" ]] || {
   printf 'Skill source is missing: %s\n' "$SCRIPT_DIR/skills/tailplan/SKILL.md" >&2
   exit 1
 }
 for source in \
+  pressbed_brand.py \
+  pressbed_cli.py \
   tailplan_cli.py \
   tailplan_cli_templates/compose.yaml \
   tailplan_cli_templates/serve.json \
@@ -75,11 +81,14 @@ install -d "$BIN_DIR" "$SKILLS_ROOT/tailplan" "$SHARE_DIR"
 install -m 755 "$SCRIPT_DIR/bin/tailplan-share-remote" "$CLIENT_PATH"
 install -m 755 "$SCRIPT_DIR/bin/tailplan" "$BIN_DIR/tailplan"
 install -m 755 "$SCRIPT_DIR/bin/tailplan-share" "$BIN_DIR/tailplan-publisher"
+install -m 644 "$SCRIPT_DIR/pressbed_brand.py" "$SHARE_DIR/pressbed_brand.py"
+install -m 644 "$SCRIPT_DIR/pressbed_cli.py" "$SHARE_DIR/pressbed_cli.py"
 install -m 644 "$SCRIPT_DIR/tailplan_cli.py" "$SHARE_DIR/tailplan_cli.py"
-install -d "$SHARE_DIR/tailplan_cli_templates" "$SHARE_DIR/skills/tailplan"
+install -d "$SHARE_DIR/tailplan_cli_templates" "$SHARE_DIR/skills/tailplan" "$SHARE_DIR/skills/pressbed"
 install -m 644 "$SCRIPT_DIR/tailplan_cli_templates/compose.yaml" "$SHARE_DIR/tailplan_cli_templates/compose.yaml"
 install -m 644 "$SCRIPT_DIR/tailplan_cli_templates/serve.json" "$SHARE_DIR/tailplan_cli_templates/serve.json"
 install -m 644 "$SCRIPT_DIR/skills/tailplan/SKILL.md" "$SHARE_DIR/skills/tailplan/SKILL.md"
+install -m 644 "$SCRIPT_DIR/skills/pressbed/SKILL.md" "$SHARE_DIR/skills/pressbed/SKILL.md"
 printf '%s\n' "$SHARE_DIR" > "$SHARE_MARKER"
 chmod 644 "$SHARE_MARKER"
 install -m 644 "$SCRIPT_DIR/skills/tailplan/SKILL.md" "$SKILL_PATH"

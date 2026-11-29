@@ -25,8 +25,8 @@ Taildoc uses its existing disk store, API-key sign-in, and optional Tailscale id
 | Exact HTML for all clients | `/d/REF`, `/d/REF/raw`, `/d/ID/v/N`, and `/d/ID/v/N/raw`. |
 | Multi-page folders | Folder uploads with `index.html`, clean URLs, and directory slash redirects. |
 | Custom URL slugs | `--slug` DNS-label slugs, portable updates, renames, conflicts, and release on delete. |
-| Pre-flight validator | `POST /api/check` and `tailplan check` with local offline fallback. |
-| Download to edit | `GET /api/drafts/REF/source` and `tailplan download` with non-clobbering paths. |
+| Pre-flight validator | `POST /api/check` and `pressbed check` with local offline fallback. |
+| Download to edit | `GET /api/drafts/REF/source` and `pressbed download` with non-clobbering paths. |
 | Favorites | `POST /api/drafts/REF/favorite`, CLI commands, and dashboard star toggles. |
 | Per-draft CLI bindings | Atomic `~/.tailplan/drafts/<sha256>.json` files with read-only `drafts.json` fallback. |
 | Draft response headers | Draft ID, version, and content hash headers. |

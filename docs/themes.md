@@ -1,19 +1,19 @@
 # Document themes
 
-Tailplan separates content, layout, palette, and typography.
+Pressbed separates content, layout, palette, and typography.
 The server renders Markdown or plain text once, when you publish a version.
 Each version stores complete HTML, inline CSS, and resolved theme metadata.
 Later palette changes do not change stored versions.
-Static HTML uploads keep their original bytes and styles, unless the page opts in to Tailplan UI.
+Static HTML uploads keep their original bytes and styles, unless the page opts in to Pressbed UI.
 Theme options on HTML uploads return an error.
 
 ## List and select
 
 ```sh
-tailplan themes --json
-tailplan upload plan.md --new
-tailplan upload notes.md --new --theme flexoki-light
-tailplan upload report.md --new --theme auto --document-type technical
+pressbed themes --json
+pressbed upload plan.md --new
+pressbed upload notes.md --new --theme flexoki-light
+pressbed upload report.md --new --theme auto --document-type technical
 tailplan-share report.md --new --theme nord --layout reading
 ```
 
@@ -74,7 +74,7 @@ The upstream links below identify the original projects.
 
 | Stable ID | Variant | Upstream | License |
 | --- | --- | --- | --- |
-| warm-editorial | Original cream and olive | Tailplan | MIT |
+| warm-editorial | Original cream and olive | Pressbed | MIT |
 | flexoki-light | Light | [Flexoki](https://github.com/kepano/flexoki) | MIT |
 | catppuccin-latte | Latte | [Catppuccin palette](https://github.com/catppuccin/palette) | MIT |
 | dracula | Classic | [Dracula](https://github.com/dracula/dracula-theme) | MIT |
@@ -277,10 +277,10 @@ Code always uses the layout's monospace stack, including code inside headings.
 System fonts require no downloads, images, or network requests.
 
 ```sh
-tailplan typography --json
-tailplan upload plan.md --new --typography serif-sans
+pressbed typography --json
+pressbed upload plan.md --new --typography serif-sans
 tailplan-share notes.md --new --theme flexoki-light --typography all-sans
-tailplan upload report.md --new --theme auto --document-type technical --typography all-sans
+pressbed upload report.md --new --theme auto --document-type technical --typography all-sans
 ```
 
 Direct, local, and SSH clients support these commands.
@@ -321,10 +321,10 @@ Clients need no font assets.
 Browser tests cover both presets with every palette at mobile and desktop sizes.
 They verify heading, body, and code fonts, print output, and horizontal overflow.
 
-## Tailplan UI
+## Pressbed UI
 
-Tailplan UI is a set of CSS slots for HTML pages. It needs no JavaScript and no `<form>` element.
-Add `<meta name="tailplan-ui" content="1">` to opt in.
+Pressbed UI is a set of CSS slots for HTML pages. It needs no JavaScript and no `<form>` element.
+Add `<meta name="pressbed-ui" content="1">` to opt in. The legacy `tailplan-ui` name still works.
 At upload, the server adds one `<style id="tp-ui">` block with only the CSS that the page uses.
 A page without the meta tag keeps its exact bytes.
 The 512 KB size limit applies to the page after bundling.
@@ -344,7 +344,7 @@ Do not use 600px or 640px breakpoints. Use 560px, 700px, or 900px.
 
 ### Checks
 
-`tailplan check` and every upload run eight static checks. Each result is a warning, never an error.
+`pressbed check` and every upload run eight static checks. Each result is a warning, never an error.
 
 | Code | Finding |
 | --- | --- |
@@ -357,7 +357,7 @@ Do not use 600px or 640px breakpoints. Use 560px, 700px, or 900px.
 | `ui-fixed-bottom` | A fixed element sits at `bottom: 0`. The Safari URL pill covers it. |
 | `ui-chart-unlinked` | A chart has no link to its source. |
 
-Pages that Tailplan renders from Markdown skip these checks.
+Pages that Pressbed renders from Markdown skip these checks.
 Opted-in pages already have dark mode.
 
 ### Extend the catalog

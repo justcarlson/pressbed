@@ -2,6 +2,7 @@
 from pathlib import Path
 import sys
 
+import pressbed_cli
 import tailplan_cli
 import tailplan_cli_templates
 import tailplan_server as server
@@ -69,10 +70,12 @@ def main():
     root = Path(sys.argv[1]).resolve()
     assert Path(tailplan_cli.__file__).resolve().is_relative_to(prefix), tailplan_cli.__file__
     assert Path(tailplan_cli.__file__).read_bytes() == (root / 'tailplan_cli.py').read_bytes()
+    assert Path(pressbed_cli.__file__).resolve().is_relative_to(prefix), pressbed_cli.__file__
+    assert pressbed_cli.main is tailplan_cli.main
     templates = Path(tailplan_cli_templates.__file__).resolve().parent
     for name in ('compose.yaml', 'serve.json'):
         assert (templates / name).read_bytes() == (root / 'tailplan_cli_templates' / name).read_bytes(), name
-    assert tailplan_cli.bundled_skill_text().encode() == (root / 'skills/tailplan/SKILL.md').read_bytes()
+    assert tailplan_cli.bundled_skill_text().encode() == (root / 'skills/pressbed/SKILL.md').read_bytes()
     assert tailplan_cli.template_dir().resolve() == templates
     print(f'Installed artifact: {len(expected)} matching assets; {count} render combinations and {len(web_expected)} web assets passed')
 

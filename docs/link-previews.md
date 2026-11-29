@@ -4,7 +4,7 @@ Taildoc renders a 1200 x 630 PNG from each document title. The card uses a bold
 monospace font, an offset border, and the configured server hostname. It needs
 no image service, browser renderer, network font, or extra runtime package.
 
-`tailplan-share` and `tailplan upload` print a preview-ready URL by default.
+`tailplan-share` and `pressbed upload` print a preview-ready URL by default.
 JSON responses retain `publicUrl` and add `shareUrl`. Clients that need exact
 uploaded bytes can keep using `publicUrl`, `rawUrl`, or `/content`.
 
@@ -46,8 +46,9 @@ moves up out of view when the reader scrolls down. It comes back at the top of
 the page. Other browsers always show the bar. Anchor links stop below the bar.
 Print removes the bar.
 
-Responses with the bar include `X-Tailplan-Chrome: bar`.
-`X-Tailplan-Content-SHA256` stays the hash of the stored document.
+Responses with the bar include `Pressbed-Chrome: bar`.
+The legacy `X-Tailplan-Chrome: bar` header stays.
+`Pressbed-Content-SHA256` stays the hash of the stored document.
 
 The server does not add the bar in these conditions:
 

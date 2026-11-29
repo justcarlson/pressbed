@@ -1,4 +1,4 @@
-"""Tests for tailplan init: the self-host scaffold."""
+"""Tests for pressbed init: the self-host scaffold."""
 import json
 import os
 import shutil
@@ -35,10 +35,10 @@ def test_init_writes_expected_files(tmp_path, capsys):
     assert not [n for n in names if n.endswith(".sh")]
     assert (target / ".gitignore").read_text().split() == ["secrets/", ".env"]
     env = dict(line.split("=", 1) for line in (target / ".env").read_text().splitlines())
-    assert env == {"TS_HOSTNAME": "plans", "TAILPLAN_BASE_URL": "auto",
-                   "TAILPLAN_OWNER_LOGIN": "ada@example.test", "TS_AUTHKEY": ""}
+    assert env == {"TS_HOSTNAME": "plans", "PRESSBED_BASE_URL": "auto",
+                   "PRESSBED_OWNER_LOGIN": "ada@example.test", "TS_AUTHKEY": ""}
     assert f"docker compose -f {target}/compose.yaml up -d" in out
-    assert "npx -y github:justcarlson/taildoc connect https://plans." in out
+    assert "npx pressbed connect https://plans." in out
 
 
 @pytest.mark.skipif(not POSIX, reason="POSIX modes")
@@ -61,20 +61,20 @@ def test_init_compose_is_hardened(tmp_path):
     code, target = init(tmp_path)
     assert code == 0
     compose = yaml.safe_load((target / "compose.yaml").read_text())
-    sidecar, app = compose["services"]["ts-tailplan"], compose["services"]["tailplan"]
+    sidecar, app = compose["services"]["ts-pressbed"], compose["services"]["pressbed"]
     assert sidecar["image"].startswith("tailscale/tailscale")
     assert "/dev/net/tun:/dev/net/tun" in sidecar["devices"]
-    assert app["image"] == "ghcr.io/justcarlson/tailplan:latest"
-    assert app["network_mode"] == "service:ts-tailplan"
+    assert app["image"] == "ghcr.io/justcarlson/pressbed:latest"
+    assert app["network_mode"] == "service:ts-pressbed"
     assert app["read_only"] is True and app["cap_drop"] == ["ALL"]
     assert "no-new-privileges:true" in app["security_opt"]
     assert not any("ports" in service for service in compose["services"].values())
     environment = app["environment"]
-    assert environment["TAILPLAN_AUTH_MODES"] == "tailscale,api_key"
-    assert environment["TAILPLAN_TRUST_TAILSCALE_IDENTITY"] == "1"
-    assert environment["TAILPLAN_TAILSCALE_VIEWER"] == "1"
-    assert environment["TAILPLAN_BASE_URL"] == "${TAILPLAN_BASE_URL:-auto}"
-    assert "TAILPLAN_OWNER_LOGIN" in environment
+    assert environment["PRESSBED_AUTH_MODES"] == "tailscale,api_key"
+    assert environment["PRESSBED_TRUST_TAILSCALE_IDENTITY"] == "1"
+    assert environment["PRESSBED_TAILSCALE_VIEWER"] == "1"
+    assert environment["PRESSBED_BASE_URL"] == "${PRESSBED_BASE_URL:-auto}"
+    assert "PRESSBED_OWNER_LOGIN" in environment
     serve = json.loads((target / "serve.json").read_text())
     handler = serve["Web"]["${TS_CERT_DOMAIN}:443"]["Handlers"]["/"]
     assert handler["Proxy"] == "http://127.0.0.1:9128" and serve["TCP"]["443"]["HTTPS"] is True
@@ -84,9 +84,9 @@ def test_init_custom_image_and_base_url(tmp_path):
     code, target = init(tmp_path, "--image", "registry.example.test/tp:1.2", "--base-url",
                         "https://plans.example.ts.net/")
     assert code == 0
-    assert yaml.safe_load((target / "compose.yaml").read_text())["services"]["tailplan"]["image"] == \
+    assert yaml.safe_load((target / "compose.yaml").read_text())["services"]["pressbed"]["image"] == \
         "registry.example.test/tp:1.2"
-    assert "TAILPLAN_BASE_URL=https://plans.example.ts.net\n" in (target / ".env").read_text()
+    assert "PRESSBED_BASE_URL=https://plans.example.ts.net\n" in (target / ".env").read_text()
 
 
 @pytest.mark.parametrize("flag,value", [
@@ -95,7 +95,7 @@ def test_init_custom_image_and_base_url(tmp_path):
 ])
 def test_init_rejects_bad_values(tmp_path, capsys, flag, value):
     code, target = init(tmp_path, flag, value)
-    assert code == 1 and "tailplan init" in capsys.readouterr().err
+    assert code == 1 and "pressbed init" in capsys.readouterr().err
     assert not (target / "compose.yaml").exists()
 
 
@@ -163,10 +163,10 @@ def test_init_json_output(tmp_path, capsys):
     assert not any(value.startswith("tp_") for value in result["nextSteps"])
 
 
-def test_init_default_directory_is_tailplan(tmp_path, monkeypatch):
+def test_init_default_directory_is_pressbed(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert cli.main(["init"]) == 0
-    assert (tmp_path / "tailplan" / "compose.yaml").is_file()
+    assert (tmp_path / "pressbed" / "compose.yaml").is_file()
 
 
 @pytest.mark.skipif(shutil.which("docker") is None, reason="docker is not installed")

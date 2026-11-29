@@ -93,7 +93,7 @@ Record each legal-text or required-code-identifier exception in the pull request
 
 ## Prepare a release
 
-1. Update the version in `pyproject.toml` and `uv.lock`.
+1. Update the version in `pyproject.toml`, `package.json`, and `uv.lock`.
 2. Keep an empty `Unreleased` section at the top of `CHANGELOG.md`.
 3. Add the version and release date below the `Unreleased` section.
 4. Run all commands from the required check section.
@@ -105,7 +105,7 @@ Record each legal-text or required-code-identifier exception in the pull request
 10. Wait for the Release workflow to create a draft GitHub release.
 11. Download the archive and checksum from the draft release.
 12. Run both attestation verification commands from `README.md`.
-13. Run `sha256sum --check tailplan-<version>.tar.gz.sha256`.
+13. Run `sha256sum --check pressbed-<version>.tar.gz.sha256`.
 14. Test both native installers from the extracted release archive.
 15. Test the remote client installer from the extracted release archive.
 16. Compare the generated release notes with `CHANGELOG.md`.
@@ -119,7 +119,7 @@ RELEASE_SIGNING_KEY='<path-to-private-release-signing-key>'
 git \
   -c gpg.format=ssh \
   -c user.signingkey="$RELEASE_SIGNING_KEY" \
-  tag --sign v0.2.1 -m 'Tailplan v0.2.1'
+  tag --sign v0.2.1 -m 'Pressbed v0.2.1'
 git \
   -c gpg.format=ssh \
   -c gpg.ssh.allowedSignersFile=.github/release-allowed-signers \

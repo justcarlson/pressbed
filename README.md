@@ -1,8 +1,27 @@
-# Tailplan
+# Pressbed
 
-Tailplan publishes static drafts inside a Tailscale tailnet.
-Agents can publish plans, reports, Markdown files, text files, and static HTML files.
-Tailplan returns a URL that tailnet devices can open.
+Private pages for what your agents write.
+
+Pressbed is a self-hosted, private-first static document and artifact publisher for coding agents and engineering teams.
+Agents publish plans, reports, Markdown files, text files, and static HTML files.
+Pressbed returns a private URL that only the right people can open.
+Pressbed works with Tailscale Serve.
+Pressbed is not made by or affiliated with Tailscale.
+
+## Quick start
+
+```sh
+npx pressbed init
+npx pressbed connect https://pressbed.<your-tailnet>.ts.net
+pressbed upload report.html
+pressbed ui bundle report.html -o report.out.html
+```
+
+`uvx pressbed` and `pip install pressbed` also work.
+`init` writes a Docker Compose scaffold with a Tailscale sidecar.
+`connect` saves a named key for your server.
+`upload` publishes a file and prints its URL.
+`ui bundle` builds one standalone page with the Pigment color system.
 
 Read [SUPPORT.md](SUPPORT.md) for compatibility and support information.
 Read [CHANGELOG.md](CHANGELOG.md) for release changes.
@@ -11,16 +30,28 @@ Read [document themes](docs/themes.md) for built-in palettes, CLI/API selection,
 Read [briefs](docs/briefs.md) for reports on a video, podcast, article, or other source.
 Read [single sign-on, roles, and sharing](#single-sign-on-roles-and-sharing) to control who can read each draft.
 
+## Compatibility with Tailplan
+
+Pressbed was called Tailplan before this release.
+Existing installs keep working with no change.
+
+- The `tailplan` and `tailplan-share` commands still run. They print a short deprecation notice on stderr.
+- `PRESSBED_*` variables win. Pressbed falls back to `TAILPLAN_*` when no `PRESSBED_*` value exists.
+- A new install uses `~/.pressbed`. Pressbed still reads `~/.tailplan` and never deletes it.
+- A server keeps its `tailplan.db` file. Existing `tp_` API keys keep working.
+- Pages with the `tailplan-ui` meta tag still work. New pages use `pressbed-ui`.
+- Responses include both `Pressbed-*` and `X-Tailplan-*` headers.
+
 ## Features
 
-- Tailplan serves each draft at `/d/<draft-id>`.
-- Tailplan accepts authenticated uploads at `POST /api/uploads`.
-- Tailplan stores each draft on local disk.
-- Tailplan binds the primary listener to a Tailscale address by default.
-- Tailplan can use Tailscale Serve for HTTPS access.
-- Tailplan runs inline HTML scripts inside an opaque CSP sandbox and rejects external scripts, forms, embeds, and unsafe URLs.
-- Tailplan renders Markdown tables as responsive HTML tables.
-- Tailplan can mirror one approved draft to Postplan.
+- Pressbed serves each draft at `/d/<draft-id>`.
+- Pressbed accepts authenticated uploads at `POST /api/uploads`.
+- Pressbed stores each draft on local disk.
+- Pressbed binds the primary listener to a Tailscale address by default.
+- Pressbed can use Tailscale Serve for HTTPS access.
+- Pressbed runs inline HTML scripts inside an opaque CSP sandbox and rejects external scripts, forms, embeds, and unsafe URLs.
+- Pressbed renders Markdown tables as responsive HTML tables.
+- Pressbed can mirror one approved draft to Postplan.
 - The dashboard groups drafts by repository and displays every version.
 - Named API keys identify the account that owns each draft.
 - Draft descriptions and Git metadata remain available through the dashboard and CLI.
@@ -32,36 +63,36 @@ Read [Postplan compatibility](docs/postplan-parity.md) for the observed API and 
 
 ## Draft dashboard and CLI
 
-Open `/dashboard` under your Tailplan base URL.
+Open `/dashboard` under your Pressbed base URL.
 Sign in with an existing API key, or use configured Tailscale identity sign-in.
 The existing upload token opens the local account, which owns all earlier drafts.
 
 Open `/cli/auth` to generate a named key.
-Tailplan shows the key once and stores only its hash.
+Pressbed shows the key once and stores only its hash.
 Use a named key with the direct client:
 
 ```sh
-tailplan auth login --api-url https://host.example.ts.net/tailplan
-tailplan whoami
-tailplan check ./plan.html --slug migration-plan
-tailplan upload ./plan.html --slug migration-plan --description "Migration plan"
-tailplan upload ./site-folder/
-tailplan download migration-plan
-tailplan favorite migration-plan
-tailplan unfavorite migration-plan
-tailplan list --json
-tailplan history migration-plan --json
-tailplan disable <draft-id> --reason "Revision in progress"
-tailplan enable <draft-id>
-tailplan delete <draft-id>
-tailplan keys create "Build agent"
-tailplan keys list
-tailplan keys revoke <key-id>
-tailplan auth login --device --base-url https://tailplan.example.test
-tailplan upload ./plan.html --workspace team --visibility workspace
-tailplan share migration-plan --visibility authenticated --grant-email reader@example.test
-tailplan upload ./plan.html --visibility private --grant-email reader@example.test --grant-tailscale alice@github
-tailplan share migration-plan --grant-tailscale alice@github --revoke-tailscale bob@passkey
+pressbed auth login --api-url https://host.example.ts.net/tailplan
+pressbed whoami
+pressbed check ./plan.html --slug migration-plan
+pressbed upload ./plan.html --slug migration-plan --description "Migration plan"
+pressbed upload ./site-folder/
+pressbed download migration-plan
+pressbed favorite migration-plan
+pressbed unfavorite migration-plan
+pressbed list --json
+pressbed history migration-plan --json
+pressbed disable <draft-id> --reason "Revision in progress"
+pressbed enable <draft-id>
+pressbed delete <draft-id>
+pressbed keys create "Build agent"
+pressbed keys list
+pressbed keys revoke <key-id>
+pressbed auth login --device --base-url https://tailplan.example.test
+pressbed upload ./plan.html --workspace team --visibility workspace
+pressbed share migration-plan --visibility authenticated --grant-email reader@example.test
+pressbed upload ./plan.html --visibility private --grant-email reader@example.test --grant-tailscale alice@github
+pressbed share migration-plan --grant-tailscale alice@github --revoke-tailscale bob@passkey
 ```
 
 The `tailplan-share FILE` command remains available.
@@ -82,7 +113,8 @@ Re-uploading identical content keeps the current version and returns `"unchanged
 The `/raw` and `/content` routes return identical uploaded bytes.
 For a signed-in reader, the canonical URL also shows a top bar. See [link previews](docs/link-previews.md#reader-top-bar).
 Append `/v/N` or `/v/N/raw` to retrieve an immutable version.
-Draft responses include `X-Tailplan-Draft-Id`, `X-Tailplan-Draft-Version`, and `X-Tailplan-Content-SHA256` headers.
+Draft responses include `Pressbed-Draft-Id`, `Pressbed-Draft-Version`, and `Pressbed-Content-SHA256` headers.
+The legacy `X-Tailplan-*` headers carry the same values.
 Equivalent `X-Postplan-Draft-Id` and `X-Postplan-Draft-Version` headers support existing Postplan clients.
 
 Authenticated HTML drafts may run inline JavaScript, including `type="module"` scripts and standard `on*` handlers, inside a sandboxed CSP.
@@ -135,17 +167,17 @@ Read [the security policy](SECURITY.md) before a public deployment.
 
 ## Single sign-on, roles, and sharing
 
-Tailplan 0.5.0 adds optional OpenID Connect (OIDC) sign-in.
-Install the `oidc` extra to get PyJWT, for example `pip install "tailplan[oidc]"`.
+Pressbed 0.5.0 adds optional OpenID Connect (OIDC) sign-in.
+Install the `oidc` extra to get PyJWT, for example `pip install "pressbed[oidc]"`.
 The container image includes it.
 Without `TAILPLAN_OIDC_ISSUER`, the server does not import PyJWT, and the standard library install works as before.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
 | `TAILPLAN_OIDC_ISSUER` | Empty | Issuer URL. Setting it turns on single sign-on. |
-| `TAILPLAN_OIDC_CLIENT_ID` | Empty | Client ID that the identity provider gave Tailplan. |
+| `TAILPLAN_OIDC_CLIENT_ID` | Empty | Client ID that the identity provider gave Pressbed. |
 | `TAILPLAN_OIDC_CLIENT_SECRET_FILE` | Empty | File with the client secret. Use mode `0600`. |
-| `TAILPLAN_OIDC_SCOPES` | `openid profile email groups` | Scopes that Tailplan asks for. |
+| `TAILPLAN_OIDC_SCOPES` | `openid profile email groups` | Scopes that Pressbed asks for. |
 | `TAILPLAN_OIDC_GROUPS_CLAIM` | `groups` | Claim that holds the group list. |
 | `TAILPLAN_OIDC_ALLOW_PRIVATE_ISSUER` | `0` | Allow an issuer on a private address or plain HTTP. Use it only for tests. |
 | `TAILPLAN_OIDC_LINK_EMAILS` | Empty | Verified emails whose first sign-in may link to an existing account. |
@@ -209,9 +241,9 @@ A signed-in reader without access gets `404`, so the draft stays hidden.
 
 The dashboard shows a sharing card on each draft, a visibility badge, and a "Shared with me" section.
 The API has `GET` and `POST /api/drafts/<ref>/sharing`, plus `POST` and `DELETE /api/drafts/<ref>/sharing/grants`.
-The `tailplan share` command uses these routes.
+The `pressbed share` command uses these routes.
 Grant types are `email`, `tailscale_login`, `group`, and `workspace`.
-`tailplan upload` can also send `--grant-email`, `--grant-tailscale`, `--grant-group`, and `--grant-role`.
+`pressbed upload` can also send `--grant-email`, `--grant-tailscale`, `--grant-group`, and `--grant-role`.
 The server writes those grants with the draft in one transaction.
 
 With `TAILPLAN_TAILSCALE_VIEWER=1`, a tailnet user or sharee opens a draft link and reads it at once.
@@ -219,7 +251,7 @@ The server reads the Tailscale login header on the proxy listener, for draft pag
 It gives the `viewer` role and keeps no session.
 The dashboard, the API, and every change still need a sign-in or an API key.
 
-`tailplan auth login --device` prints a link and a code.
+`pressbed auth login --device` prints a link and a code.
 Open the link, check the code, and approve.
 The CLI then saves a new API key that expires after 90 days.
 
@@ -231,10 +263,10 @@ Read [the security model](docs/security.md) for the details.
 
 | Deployment | Use |
 | --- | --- |
-| Local process | Evaluate Tailplan or develop it without a service. |
+| Local process | Evaluate Pressbed or develop it without a service. |
 | Docker Compose | Run an isolated server with persistent container data. |
-| Native user service | Run Tailplan for one Linux user. |
-| Native system service | Run Tailplan as a dedicated system account. |
+| Native user service | Run Pressbed for one Linux user. |
+| Native system service | Run Pressbed as a dedicated system account. |
 | Remote client | Publish from a tailnet workstation without an upload token. |
 
 The local process and Docker Compose do not configure HTTPS or Tailscale Serve.
@@ -242,7 +274,7 @@ Before you give other devices access, use an HTTPS proxy with a certificate that
 
 ## Requirements
 
-All server deployments need a verified Tailplan release.
+All server deployments need a verified Pressbed release.
 
 A local process needs Linux and Python 3.11 through 3.13.
 The local publisher also needs Bash and curl.
@@ -328,9 +360,9 @@ The SHA-256 result proves that the downloaded archive matches the attested check
 Do not install the archive when an attestation or checksum command fails.
 Keep the verified commit, attestation results, and checksum result with the deployment record.
 
-## Run Tailplan locally
+## Run Pressbed locally
 
-Use the local process to evaluate or develop Tailplan.
+Use the local process to evaluate or develop Pressbed.
 Run these commands in sequence:
 
 ```sh
@@ -352,7 +384,7 @@ Keep the server process open.
 Run the following commands in a second shell:
 
 ```sh
-printf '# First Tailplan draft\n' > /tmp/tailplan-example.md
+printf '# First Pressbed draft\n' > /tmp/tailplan-example.md
 bin/tailplan-share /tmp/tailplan-example.md \
   --new \
   --base-url http://127.0.0.1:9127 \
@@ -361,9 +393,9 @@ curl -fsS http://127.0.0.1:9127/readyz
 ```
 
 Use HTTP only for a loopback evaluation.
-Press `Ctrl-C` in the server shell to stop Tailplan.
+Press `Ctrl-C` in the server shell to stop Pressbed.
 
-## Run Tailplan with Docker Compose
+## Run Pressbed with Docker Compose
 
 Create the upload token on the Docker host:
 
@@ -390,8 +422,8 @@ The entrypoint copies that file to the same memory-backed directory.
 The default port binds only to host loopback.
 Set the bind address, port, and public base URL for an HTTPS proxy:
 
-WARNING: Do not bind the Tailplan HTTP listener to `0.0.0.0` until an HTTPS proxy and network access controls are active.
-Without these controls, other network devices can read Tailplan drafts over HTTP.
+WARNING: Do not bind the Pressbed HTTP listener to `0.0.0.0` until an HTTPS proxy and network access controls are active.
+Without these controls, other network devices can read Pressbed drafts over HTTP.
 
 ```sh
 TAILPLAN_BIND_ADDRESS=0.0.0.0 \
@@ -544,7 +576,7 @@ Install the previous verified release to restore the previous application versio
 
 ### Deployment without Tailscale Serve
 
-Use `--no-serve` when an external HTTPS proxy serves Tailplan.
+Use `--no-serve` when an external HTTPS proxy serves Pressbed.
 Set `TAILPLAN_BASE_URL` to the absolute HTTPS URL of the proxy.
 If `tailscale ip -4` does not return an IPv4 address, set `TAILPLAN_HOST` to the listener address.
 
@@ -636,14 +668,14 @@ Set `TAILPLAN_SSH_TARGET` to change the default for a shell or service.
 
 Install the native server before you create the publisher account.
 Create a dedicated SSH key for the publisher.
-Run this command when Tailplan uses the native system service:
+Run this command when Pressbed uses the native system service:
 
 ```sh
 sudo ./install-ssh-publisher.sh \
   --public-key-file ./tailplan-publisher.pub
 ```
 
-Supply these paths when Tailplan uses the native user service:
+Supply these paths when Pressbed uses the native user service:
 
 ```sh
 sudo ./install-ssh-publisher.sh \
@@ -665,8 +697,8 @@ No password can produce this value.
 OpenSSH can still use the configured public key because the account is not locked.
 The installer does not change the OpenSSH password-authentication policy.
 Run `./install-ssh-publisher.sh --help` for account and path overrides.
-Run the same SSH publisher installer command after every Tailplan upgrade.
-The normal Tailplan installer does not update the isolated local publisher.
+Run the same SSH publisher installer command after every Pressbed upgrade.
+The normal Pressbed installer does not update the isolated local publisher.
 Complete this step before the next forced-command publication.
 
 The installer writes this forced-command key form:
@@ -731,7 +763,7 @@ Use Markdown pipe tables for tabular data:
 | Verify mobile layout | Release team | Done |
 ```
 
-Tailplan adds a horizontal scroll area around each table.
+Pressbed adds a horizontal scroll area around each table.
 
 ## Mirror one draft publicly
 
@@ -743,7 +775,7 @@ tailplan-share-public '<tailplan-url-or-draft-id>' \
 ```
 
 The command creates a separate public Postplan URL.
-The command does not expose the Tailplan service.
+The command does not expose the Pressbed service.
 
 ## Service operations
 
@@ -775,7 +807,7 @@ The proxy listener must use a loopback address.
 
 ## Metadata storage
 
-Tailplan keeps draft metadata in `tailplan.db`, a SQLite database in the data directory.
+Pressbed keeps draft metadata in `tailplan.db`, a SQLite database in the data directory.
 Draft HTML files stay on disk under `drafts/`, as in earlier releases.
 The database holds accounts, drafts, versions, API key hashes, and request keys.
 The server opens it in write-ahead log mode, so a running server also uses `tailplan.db-wal` and `tailplan.db-shm`.
@@ -810,7 +842,7 @@ Keep `~/.tailplan` when you must keep the upload token, drafts, or source mappin
 
 ### Docker Compose
 
-Stop Tailplan before an upgrade.
+Stop Pressbed before an upgrade.
 Back up the named volume:
 
 ```sh
@@ -902,11 +934,11 @@ sudo rmdir -- "$skills_root/tailplan" 2>/dev/null || true
 
 Use the configured paths instead when the installation used overrides.
 Use the same `TAILPLAN_SKILLS_ROOT` value that the installer used.
-Each `rmdir` command removes only an empty Tailplan skill directory.
+Each `rmdir` command removes only an empty Pressbed skill directory.
 Files for other skills remain in the skills root.
 
 System-service removal keeps the operator upload-token file and environment file.
-Remove the operator copies when this operator will not publish to this Tailplan server:
+Remove the operator copies when this operator will not publish to this Pressbed server:
 
 ```sh
 rm -f -- "$HOME/.tailplan/token" "$HOME/.tailplan/env"
@@ -942,7 +974,7 @@ sudo rm -f /etc/tailplan-publisher.json
 ```
 
 Use the configured account name when the publisher installation used an override.
-This removal does not remove the upload token on the Tailplan server or drafts.
+This removal does not remove the upload token on the Pressbed server or drafts.
 
 ## Development
 
@@ -979,7 +1011,7 @@ tests/                       Test suite and smoke test
 
 ## License
 
-Tailplan uses the MIT License.
+Pressbed uses the MIT License.
 Read [LICENSE](LICENSE) for the legal terms.
 
 ## Choose document typography
@@ -990,8 +1022,8 @@ The `all-sans` preset uses system sans-serif headings and body text.
 Code stays monospace with both presets.
 
 ```sh
-tailplan typography --json
-tailplan upload plan.md --new --typography serif-sans
+pressbed typography --json
+pressbed upload plan.md --new --typography serif-sans
 tailplan-share notes.md --new --theme nord --typography all-sans
 ```
 

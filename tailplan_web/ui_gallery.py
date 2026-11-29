@@ -27,13 +27,13 @@ FRAMES = (
     ("duo-wide", "951 × 585", "Wide Duo. The sidebar shows because the screen is wider than 620 px.", 971),
 )
 STAGE_VIEWPORTS = (("duo-folded", "Duo folded"), ("duo-landscape", "Duo landscape"), ("duo-wide", "Duo wide"))
-CLI = """tailplan ui list --category blocks
-tailplan ui show verdict
-tailplan ui init plan.html --theme graphite --accent cobalt
-tailplan ui color seed '#ffd400' --surface slate
-tailplan ui color check --preset nord
-tailplan ui bundle plan.html -o plan.out.html
-tailplan ui verify plan.out.html --strict"""
+CLI = """pressbed ui list --category blocks
+pressbed ui show verdict
+pressbed ui init plan.html --theme graphite --accent cobalt
+pressbed ui color seed '#ffd400' --surface slate
+pressbed ui color check --preset nord
+pressbed ui bundle plan.html -o plan.out.html
+pressbed ui verify plan.out.html --strict"""
 
 GALLERY_CSS = """
 .g{max-width:80rem;margin:0 auto;padding:var(--gutter);padding-bottom:calc(64px + env(safe-area-inset-bottom,0px));display:grid;gap:calc(var(--space)*2.5);min-width:0}

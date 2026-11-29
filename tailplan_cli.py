@@ -1,6 +1,7 @@
-"""Tailplan CLI: publish drafts, manage keys, connect to an instance and scaffold a pod.
+"""Pressbed CLI: publish drafts, manage keys, connect to an instance and scaffold a pod.
 
-This module is the single source for the ``tailplan`` and ``tailplan-share`` commands.
+This module is the single source for the ``pressbed`` command. It also runs the legacy
+``tailplan`` and ``tailplan-share`` wrappers. ``pressbed_cli`` re-exports it.
 Keep it compatible with Python 3.9 and with Windows.
 """
 from __future__ import annotations
@@ -40,6 +41,18 @@ except ImportError:  # Windows
 _MODULE_DIR = Path(__file__).resolve().parent
 _SCRIPT_PATH = Path(__file__).resolve()
 _POSIX = os.name == "posix"
+
+if str(_MODULE_DIR) not in sys.path:
+    sys.path.append(str(_MODULE_DIR))
+import pressbed_brand  # noqa: E402
+
+
+def _env(suffix: str, default: str = "") -> str:
+    """Read PRESSBED_<suffix>, falling back to the legacy TAILPLAN_<suffix>."""
+    try:
+        return pressbed_brand.resolve_env(suffix, default=default)
+    except ValueError as error:
+        raise ConfigurationFailure(str(error)) from None
 
 
 def _lock_exclusive(fd: int) -> None:
@@ -93,7 +106,7 @@ def _fsync_dir(path) -> None:
 def _share_dir_candidates() -> list[Path]:
     """Return candidate directories that may hold an installed tailplan_ui package."""
     candidates: list[Path] = []
-    env_dir = os.getenv("TAILPLAN_SHARE_DIR")
+    env_dir = _env("SHARE_DIR")
     if env_dir:
         candidates.append(Path(env_dir).expanduser())
     marker = _SCRIPT_PATH.with_name(".tailplan-share-dir")
@@ -108,7 +121,7 @@ def _share_dir_candidates() -> list[Path]:
     candidates.append(Path.home() / ".local" / "share" / "tailplan")
     candidates.append(Path("/usr/local/lib/tailplan"))
     # install.sh puts the server packages in the app directory.
-    app_dir = os.getenv("TAILPLAN_APP_DIR")
+    app_dir = _env("APP_DIR")
     if app_dir:
         candidates.append(Path(app_dir).expanduser())
     candidates.append(Path.home() / "apps" / "tailplan")
@@ -165,7 +178,7 @@ BLOCKED_TAGS_WITH_FIX = {
     "applet": "Link to the page instead of embedding it.",
     "base": "Remove the base tag.",
     "embed": "Link to the page instead of embedding it.",
-    "form": "Forms cannot submit on Tailplan. Use inputs without a form wrapper.",
+    "form": "Forms cannot submit on Pressbed. Use inputs without a form wrapper.",
     "frame": "Link to the page instead of embedding it.",
     "iframe": "Link to the page instead of embedding it.",
     "noembed": "Remove obsolete noembed tags.",
@@ -284,36 +297,36 @@ SANDBOX_APIS = (
     (
         "sandbox-storage",
         re.compile(r"\b(?:localStorage|sessionStorage|indexedDB)\b"),
-        "Scripts use browser storage, which throws in the Tailplan sandbox.",
+        "Scripts use browser storage, which throws in the Pressbed sandbox.",
         "Keep state in memory or in location.hash.",
     ),
     (
         "sandbox-cookie",
         re.compile(r"\bdocument\.cookie\b"),
-        "Scripts use document.cookie, which throws in the Tailplan sandbox.",
+        "Scripts use document.cookie, which throws in the Pressbed sandbox.",
         "Keep state in memory or in location.hash.",
     ),
     (
         "sandbox-network",
         re.compile(r"\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bEventSource\b"),
-        "Scripts make network requests, which the Tailplan sandbox blocks.",
+        "Scripts make network requests, which the Pressbed sandbox blocks.",
         'Inline the data in the page, for example in a <script type="application/json"> block.',
     ),
     (
         "sandbox-dialog",
         re.compile(r"\b(?:alert|confirm|prompt)\s*\("),
-        "Scripts use alert/confirm/prompt, which do nothing in the Tailplan sandbox.",
+        "Scripts use alert/confirm/prompt, which do nothing in the Pressbed sandbox.",
         "Show messages in the page instead.",
     ),
     (
         "sandbox-worker",
         re.compile(r"\bnew\s+(?:Shared)?Worker\b"),
-        "Scripts start workers, which the Tailplan sandbox blocks.",
+        "Scripts start workers, which the Pressbed sandbox blocks.",
         "Run the code on the main thread.",
     ),
 )
-# Tailplan limits blockquote depth to `MAX_QUOTE_DEPTH` to protect the Python recursion limit.
-# Tailplan renders additional blockquote markers as escaped text.
+# Pressbed limits blockquote depth to `MAX_QUOTE_DEPTH` to protect the Python recursion limit.
+# Pressbed renders additional blockquote markers as escaped text.
 MAX_QUOTE_DEPTH = 16
 
 
@@ -387,7 +400,7 @@ def parse_draft_ref(value: str, base_url: str | None = None) -> str:
                 base = urllib.parse.urlsplit(base_url.rstrip("/"))
                 base_port = base.port
             except ValueError as exc:
-                raise ConfigurationFailure(f"Configured Tailplan URL is invalid: {base_url}") from exc
+                raise ConfigurationFailure(f"Configured Pressbed URL is invalid: {base_url}") from exc
             default_port = 443 if parsed.scheme.lower() == "https" else 80
             base_default_port = 443 if base.scheme.lower() == "https" else 80
             same_host = (
@@ -405,14 +418,14 @@ def parse_draft_ref(value: str, base_url: str | None = None) -> str:
             path_ok = (not base_prefix) or parsed.path.startswith(base_prefix + "/d/")
             if not same_host or not path_ok:
                 raise ConfigurationFailure(
-                    f"{raw} does not match configured Tailplan server {base_url}."
+                    f"{raw} does not match configured Pressbed server {base_url}."
                 )
             rel_path = parsed.path[len(base_prefix):] if base_prefix else parsed.path
             match = re.match(r"^/d/([^/]+)", rel_path)
         else:
             match = re.search(r"(?:^|/)d/([^/]+)", parsed.path)
         if not match:
-            raise ConfigurationFailure(f"{raw} is not a Tailplan draft URL.")
+            raise ConfigurationFailure(f"{raw} is not a Pressbed draft URL.")
         ref = match.group(1).lower()
     else:
         ref = raw.lower()
@@ -1209,7 +1222,7 @@ class _OfflineHtmlValidator(HTMLParser):
                     elif tag in EMBED_SRC_TAGS:
                         low = candidate.strip().lower()
                         if candidate.strip() and not low.startswith("#") and not re.match(r"^(?:https?:|data:|blob:|//)", low):
-                            self._add("warning", "relative-asset", f'"{candidate}" will not load. Tailplan only hosts HTML pages.',
+                            self._add("warning", "relative-asset", f'"{candidate}" will not load. Pressbed only hosts HTML pages.',
                                       fix="Host the file over https, or inline it as a data: URL.", pos=pos)
         if tag in EMBED_SRC_TAGS:
             for attr_name in ("src", "poster"):
@@ -1217,7 +1230,7 @@ class _OfflineHtmlValidator(HTMLParser):
                     cleaned = ref.strip()
                     low = cleaned.lower()
                     if cleaned and not low.startswith("#") and not re.match(r"^(?:https?:|data:|blob:|//)", low) and not _has_unsafe_scheme_offline(cleaned):
-                        self._add("warning", "relative-asset", f'"{cleaned}" will not load. Tailplan only hosts HTML pages.',
+                        self._add("warning", "relative-asset", f'"{cleaned}" will not load. Pressbed only hosts HTML pages.',
                                   fix="Host the file over https, or inline it as a data: URL.", pos=pos)
         if tag in SMIL_ANIMATION_TAGS:
             for attr_name in ("to", "from", "by", "values"):
@@ -1249,7 +1262,7 @@ class _OfflineHtmlValidator(HTMLParser):
 
 
 def validate_upload_offline(pages: list[dict]) -> dict:
-    """Validate HTML pages locally when the Tailplan server is unreachable."""
+    """Validate HTML pages locally when the Pressbed server is unreachable."""
     issues: list[dict] = []
     results: list[dict] = []
     multi_page = len(pages) > 1
@@ -1361,7 +1374,7 @@ def validate_upload_offline(pages: list[dict]) -> dict:
                 page_issues.append({"level": "warning", "code": code, "message": message, "fix": fix,
                                     "line": matched[1][0], "column": matched[1][1] + 1, "count": 1})
         if not TITLE_RE.search(doc):
-            page_issues.append({"level": "warning", "code": "no-title", "message": "No <title> found; Tailplan will use a generic title.", "count": 1})
+            page_issues.append({"level": "warning", "code": "no-title", "message": "No <title> found; Pressbed will use a generic title.", "count": 1})
         if not VIEWPORT_RE.search(doc):
             page_issues.append({"level": "warning", "code": "no-viewport",
                                 "message": "No viewport meta tag found; phones will show a shrunken desktop page. "
@@ -1900,7 +1913,7 @@ def title_from_content(path: Path, text: str) -> str:
         m = re.match(r"^#\s+(.+)", line.strip())
         if m:
             return m.group(1).strip()[:100]
-    return path.stem.replace("-", " ").replace("_", " ").strip().title() or "Tailplan Draft"
+    return path.stem.replace("-", " ").replace("_", " ").strip().title() or "Pressbed Draft"
 
 
 _LOCAL_DOC_CSS = (
@@ -1915,11 +1928,11 @@ def html_document(title: str, body: str, source_name: str) -> str:
         '<!doctype html>\n<html lang="en" data-ui-theme="warm-editorial">\n<head>\n'
         '<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        '<meta name="tailplan-ui" content="1">\n'
+        '<meta name="pressbed-ui" content="1">\n'
         f'<title>{html.escape(title)}</title>\n'
         f'<style>{_LOCAL_DOC_CSS}</style>\n'
         '</head>\n<body>\n<main>\n<div data-slot="prose">\n'
-        f'<div class="meta">Published from {html.escape(source_name)} via Tailplan.</div>\n'
+        f'<div class="meta">Published from {html.escape(source_name)} via Pressbed.</div>\n'
         f'{body}\n</div>\n</main>\n</body>\n</html>\n'
     )
     ui = _import_tailplan_ui()
@@ -1933,7 +1946,7 @@ def build_html(path: Path, *, home: Path | None = None) -> Path:
     text = path.read_text(encoding="utf-8")
     if path.suffix.lower() in {".html", ".htm"}:
         return path
-    out_dir = (home or Path.home()) / ".tailplan" / "generated"
+    out_dir = pressbed_brand.resolve_config_dir(home) / "generated"
     out_dir.mkdir(parents=True, exist_ok=True)
     os.chmod(out_dir, 0o700)
     safe_stem = re.sub(r"[^A-Za-z0-9_.-]+", "-", path.stem).strip("-") or "draft"
@@ -1954,7 +1967,7 @@ class MappingFailure(RuntimeError):
         self.category = "mapping"
         self.detail = detail
         super().__init__(
-            f"Draft mapping error: {detail} Fix or move ~/.tailplan/drafts.json, then retry."
+            f"Draft mapping error: {detail} Fix or move ~/.pressbed/drafts.json, then retry."
         )
 
 
@@ -1984,7 +1997,7 @@ def legacy_generated_path(source: Path, state_home: Path) -> Path | None:
     if source.suffix.lower() not in {".md", ".txt"}:
         return None
     safe_stem = re.sub(r"[^A-Za-z0-9_.-]+", "-", source.stem).strip("-") or "draft"
-    return state_home / ".tailplan" / "generated" / f"{safe_stem}.html"
+    return pressbed_brand.resolve_config_dir(state_home) / "generated" / f"{safe_stem}.html"
 
 
 def legacy_mapped_draft_id(mappings: dict, source: Path, state_home: Path) -> str | None:
@@ -2347,7 +2360,7 @@ CREDENTIALS_VERSION = 1
 
 
 def tailplan_state_dir() -> Path:
-    return Path.home() / ".tailplan"
+    return pressbed_brand.resolve_config_dir()
 
 
 def credentials_path() -> Path:
@@ -2416,14 +2429,14 @@ class MissingToken(ConfigurationFailure):
 
 
 def _read_legacy_token(token_path: Path | None) -> str:
-    token_file = token_path or Path(os.getenv("TAILPLAN_TOKEN_FILE", str(tailplan_state_dir() / "token")))
+    token_file = token_path or Path(_env("TOKEN_FILE", str(tailplan_state_dir() / "token")))
     try:
         return token_file.read_text(encoding="utf-8").strip()
     except FileNotFoundError:
-        raise MissingToken("Tailplan token is missing; create ~/.tailplan/token, then retry.") from None
+        raise MissingToken("Pressbed token is missing; create ~/.pressbed/token, then retry.") from None
     except (OSError, UnicodeError):
         raise ConfigurationFailure(
-            "Tailplan token could not be read; check its permissions and UTF-8 encoding."
+            "Pressbed token could not be read; check its permissions and UTF-8 encoding."
         ) from None
 
 
@@ -2431,12 +2444,12 @@ def lookup_api_key(base_url: str | None = None, *, token_path: Path | None = Non
     """Return the API key for a server.
 
     The order is TAILPLAN_API_KEY, then an explicit token file, then the matching origin
-    in credentials.json, then the legacy ~/.tailplan/token file.
+    in credentials.json, then the legacy ~/.pressbed/token file.
     """
-    env_key = os.getenv("TAILPLAN_API_KEY")
+    env_key = _env("API_KEY")
     if env_key:
         return env_key
-    explicit = token_path is not None or bool(os.getenv("TAILPLAN_TOKEN_FILE"))
+    explicit = token_path is not None or bool(_env("TOKEN_FILE"))
     if not explicit:
         document = read_credentials()
         origin = origin_of(base_url) if base_url else origin_of(document["defaultBaseUrl"])
@@ -2447,7 +2460,7 @@ def lookup_api_key(base_url: str | None = None, *, token_path: Path | None = Non
         if document["origins"]:
             # The legacy token mirrors the default origin. Never send it to another server.
             raise MissingToken(
-                "No Tailplan key is stored for this server. Run: tailplan connect <url>"
+                "No Pressbed key is stored for this server. Run: pressbed connect <url>"
             )
     return _read_legacy_token(token_path)
 
@@ -2476,8 +2489,8 @@ UNSAFE_ENV_CHARS = re.compile(r"[\s\"'$`\\;&|<>()]")
 
 
 def _legacy_mirror_allowed(state: Path) -> bool:
-    """Mirror only when ~/.tailplan/env holds no server settings and no token file is set."""
-    if os.getenv("TAILPLAN_TOKEN_FILE"):
+    """Mirror only when ~/.pressbed/env holds no server settings and no token file is set."""
+    if _env("TOKEN_FILE"):
         return False
     try:
         lines = (state / "env").read_text(encoding="utf-8").splitlines()
@@ -2487,7 +2500,7 @@ def _legacy_mirror_allowed(state: Path) -> bool:
         return False
     for line in lines:
         text = line.strip()
-        if text and not text.startswith("#") and not text.startswith("TAILPLAN_BASE_URL="):
+        if text and not text.startswith("#") and not text.startswith(("PRESSBED_BASE_URL=", "TAILPLAN_BASE_URL=")):
             return False
     return True
 
@@ -2519,10 +2532,10 @@ def _clear_mirror(removed_default: bool) -> None:
 
 def _import_legacy(document: dict, new_origin: str) -> None:
     """Keep a legacy token and env pair as its own origin before a first save replaces it."""
-    if document["origins"] or os.getenv("TAILPLAN_TOKEN_FILE"):
+    if document["origins"] or _env("TOKEN_FILE"):
         return
     state = tailplan_state_dir()
-    legacy_url = _env_value(state / "env", "TAILPLAN_BASE_URL").strip('"')
+    legacy_url = (_env_value(state / "env", "PRESSBED_BASE_URL") or _env_value(state / "env", "TAILPLAN_BASE_URL")).strip('"')
     legacy_origin = origin_of(legacy_url)
     try:
         legacy_key = (state / "token").read_text(encoding="utf-8").strip()
@@ -2568,7 +2581,7 @@ def save_credentials(
         if make_default or not document["defaultBaseUrl"]:
             document["defaultBaseUrl"] = base_url.rstrip("/")
         _atomic_write_text(credentials_path(), json.dumps(document, indent=2, sort_keys=True) + "\n")
-        explicit_token_file = os.getenv("TAILPLAN_TOKEN_FILE")
+        explicit_token_file = _env("TOKEN_FILE")
         if explicit_token_file:
             # lookup_api_key reads this file first, so it must hold the key just saved.
             _atomic_write_text(Path(explicit_token_file).expanduser(), api_key + "\n", 0o600)
@@ -2594,18 +2607,23 @@ def default_base_url() -> str:
     default = _credentials_default_base_url()
     if default:
         return default
-    env_path = Path.home() / ".tailplan" / "env"
+    env_path = tailplan_state_dir() / "env"
     try:
         env_text = env_path.read_text(encoding="utf-8")
     except FileNotFoundError:
         env_text = ""
     except (OSError, UnicodeError) as error:
         raise ConfigurationFailure(
-            "Tailplan configuration could not be read; check ~/.tailplan/env permissions and UTF-8."
+            "Pressbed configuration could not be read; check ~/.pressbed/env permissions and UTF-8."
         ) from error
+    legacy_base = ""
     for line in env_text.splitlines():
-        if line.startswith("TAILPLAN_BASE_URL="):
+        if line.startswith("PRESSBED_BASE_URL="):
             return line.split("=", 1)[1].strip().strip('"')
+        if line.startswith("TAILPLAN_BASE_URL=") and not legacy_base:
+            legacy_base = line.split("=", 1)[1].strip().strip('"')
+    if legacy_base:
+        return legacy_base
     try:
         ip = subprocess.check_output(
             ["tailscale", "ip", "-4"], text=True, stderr=subprocess.DEVNULL
@@ -2785,7 +2803,7 @@ def upload(
 ) -> dict:
     token = lookup_api_key(base_url, token_path=token_path)
     if not token:
-        raise ConfigurationFailure("Tailplan token is empty; replace ~/.tailplan/token, then retry.")
+        raise ConfigurationFailure("Pressbed token is empty; replace ~/.pressbed/token, then retry.")
     upload_base_url = validate_base_url(
         base_url,
         allow_insecure_http=allow_insecure_http,
@@ -2825,7 +2843,7 @@ def upload(
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {token}",
                 "Idempotency-Key": request_key,
-                "User-Agent": "tailplan-share/2.0",
+                "User-Agent": f"pressbed/{CLI_VERSION}",
             },
         )
         try:
@@ -2895,7 +2913,7 @@ def slug_may_name_existing_draft(
             data=json.dumps({"slug": slug}).encode("utf-8"),
             method="POST",
             headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}",
-                     "User-Agent": "tailplan-share/2.0"},
+                     "User-Agent": f"pressbed/{CLI_VERSION}"},
         )
         with (opener or _open_without_redirects)(request, timeout=timeout) as response:
             report = json.loads(response.read().decode("utf-8"))
@@ -2938,7 +2956,7 @@ def verify_readback(
     request = urllib.request.Request(
         verification_url,
         method="GET",
-        headers={"User-Agent": "tailplan-share/2.0", "Accept": "text/html",
+        headers={"User-Agent": f"pressbed/{CLI_VERSION}", "Accept": "text/html",
                  **({"Authorization": "Bearer " + token} if token else {})},
     )
     open_request = opener or _open_without_redirects
@@ -3008,7 +3026,7 @@ def verify_readback(
         OSError,
         http.client.HTTPException,
     ) as error:
-        raise VerificationFailure("read-back unavailable; check Tailplan connectivity and retry") from error
+        raise VerificationFailure("read-back unavailable; check Pressbed connectivity and retry") from error
 
     if expected_sha256 is not None:
         if not re.fullmatch(r"[0-9a-f]{64}", expected_sha256) or hashlib.sha256(actual_bytes).hexdigest() != expected_sha256:
@@ -3034,13 +3052,16 @@ def verify_readback(
 
 
 TAILPLAN_UI_META_RE = re.compile(
-    r"<meta\b[^>]*\bname\s*=\s*[\"']?tailplan-ui\b[^>]*>", re.IGNORECASE
+    r"<meta\b[^>]*\bname\s*=\s*[\"']?(?:%s)\b[^>]*>" % "|".join(
+        re.escape(name) for name in pressbed_brand.UI_META_NAMES
+    ),
+    re.IGNORECASE,
 )
 TAILPLAN_UI_OFF_RE = re.compile(r"\bcontent\s*=\s*[\"']?\s*(?:0|false)\b", re.IGNORECASE)
 
 
 def _opts_into_tailplan_ui(html: str) -> bool:
-    """Tell whether a page opts into Tailplan UI, so the server bundles its CSS at ingest."""
+    """Tell whether a page opts into Pressbed UI, so the server bundles its CSS at ingest."""
     ui = _import_tailplan_ui()
     if ui is not None:
         try:
@@ -3172,7 +3193,7 @@ def _publish_locked(
     resolved_source = source.expanduser().resolve()
     staged_upload = bool(STAGED_UPLOAD_RE.match(str(resolved_source)))
     state_home = home or Path.home()
-    state_dir = state_home / ".tailplan"
+    state_dir = pressbed_brand.resolve_config_dir(state_home)
     is_folder = files is not None or resolved_source.is_dir()
     is_html = is_folder or resolved_source.suffix.lower() in {".html", ".htm"}
     if is_html and any(value is not None for value in (theme, document_type, layout, typography, mode)):
@@ -3440,7 +3461,7 @@ def _publish_locked(
                 verify_url = verify_url.rstrip("/") + "/"
             bundled_digest = _bundled_index_digest(expected, result) if verifier is None else None
             if bundled_digest is not None:
-                # The server bundled the Tailplan UI CSS at ingest: check the stored page.
+                # The server bundled the Pressbed UI CSS at ingest: check the stored page.
                 verify_function(verify_url, None, expected_sha256=bundled_digest)
             else:
                 verify_function(verify_url, expected)
@@ -3486,7 +3507,7 @@ def publish(
 ) -> int:
     resolved_source = source.expanduser().resolve()
     state_home = home or Path.home()
-    mapping_path = state_home / ".tailplan" / "drafts.json"
+    mapping_path = pressbed_brand.resolve_config_dir(state_home) / "drafts.json"
     if STAGED_UPLOAD_RE.match(str(resolved_source)):
         return _publish_locked(
             resolved_source,
@@ -3547,7 +3568,7 @@ def publish(
     except OSError:
         return _emit_failure(
             "mapping",
-            "Could not acquire the local source publish lock; check ~/.tailplan permissions, "
+            "Could not acquire the local source publish lock; check ~/.pressbed permissions, "
             "then retry.",
             json_output=json_output,
             stdout=stdout,
@@ -3577,16 +3598,16 @@ def _load_files_json(path: Path) -> tuple[list[dict], str | None]:
 
 
 def ui_main(argv: list[str]) -> int:
-    """Run tailplan ui offline. It needs no server and no SSH."""
+    """Run pressbed ui offline. It needs no server and no SSH."""
     ui = _import_tailplan_ui()
     if ui is None:
         message = "the tailplan_ui package is missing. Run install-client.sh again."
-        print(f"tailplan ui: {message}", file=sys.stderr)
+        print(f"pressbed ui: {message}", file=sys.stderr)
         if "--json" in argv:
             print(json.dumps({"ok": False, "error": message}))
         return 2
     from tailplan_ui.cli import main as cli_main
-    return cli_main(argv, prog="tailplan ui")
+    return cli_main(argv, prog="pressbed ui")
 
 
 UNREACHABLE_HINT = (
@@ -3594,8 +3615,8 @@ UNREACHABLE_HINT = (
 )
 SSH_SKILL_MARKERS = ("tailplan-share-remote", "install-client.sh")
 SKILL_AGENT_DIRS = (".claude", ".codex", ".cursor")
-DEFAULT_IMAGE = "ghcr.io/justcarlson/tailplan:latest"
-DEFAULT_INIT_DIR = "tailplan"
+DEFAULT_IMAGE = "ghcr.io/justcarlson/pressbed:latest"
+DEFAULT_INIT_DIR = "pressbed"
 
 
 class ConnectFailure(RuntimeError):
@@ -3623,7 +3644,7 @@ def _http_json(base: str, path: str, *, method: str = "GET", payload: dict | Non
                token: str = "", timeout: float = 20) -> tuple[int, dict]:
     """Send one request. Return the status and the JSON object, without raising on HTTP errors."""
     body = json.dumps(payload).encode("utf-8") if payload is not None else None
-    headers = {"Content-Type": "application/json", "User-Agent": f"tailplan/{CLI_VERSION}"}
+    headers = {"Content-Type": "application/json", "User-Agent": f"pressbed/{CLI_VERSION}"}
     if token:
         headers["Authorization"] = "Bearer " + token
     request = urllib.request.Request(base + path, data=body, method=method, headers=headers)
@@ -3646,7 +3667,7 @@ def _preflight(base: str) -> None:
     except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException):
         raise ConnectFailure(unreachable) from None
     if status != 200 or data.get("ok") is not True:
-        raise ConnectFailure(f"{base} answered, but it is not a Tailplan server.")
+        raise ConnectFailure(f"{base} answered, but it is not a Pressbed server.")
 
 
 def _exchange_code(base: str, code: str, client_name: str) -> dict:
@@ -3728,11 +3749,11 @@ def _skill_source_candidates() -> list[Path]:
         roots.append(_SCRIPT_PATH.parents[1])
     candidates: list[Path] = []
     for root in roots:
-        candidates.append(root / "skills" / "tailplan" / "SKILL.md")
-        candidates.append(root / "tailplan_skill" / "SKILL.md")
+        candidates.append(root / "skills" / "pressbed" / "SKILL.md")
+        candidates.append(root / "pressbed_skill" / "SKILL.md")
     for root in _share_dir_candidates():
-        candidates.append(root / "skills" / "tailplan" / "SKILL.md")
-        candidates.append(root / "tailplan_skill" / "SKILL.md")
+        candidates.append(root / "skills" / "pressbed" / "SKILL.md")
+        candidates.append(root / "pressbed_skill" / "SKILL.md")
     return candidates
 
 
@@ -3742,15 +3763,15 @@ def bundled_skill_text() -> str:
             return candidate.read_text(encoding="utf-8")
         except (OSError, UnicodeError):
             continue
-    raise ConnectFailure("The bundled SKILL.md is missing. Reinstall Tailplan.")
+    raise ConnectFailure("The bundled SKILL.md is missing. Reinstall Pressbed.")
 
 
 def skill_targets(home: Path | None = None) -> list[Path]:
     home = home or Path.home()
-    targets = [home / ".agents" / "skills" / "tailplan" / "SKILL.md"]
+    targets = [home / ".agents" / "skills" / "pressbed" / "SKILL.md"]
     for name in SKILL_AGENT_DIRS:
         if (home / name).is_dir():
-            targets.append(home / name / "skills" / "tailplan" / "SKILL.md")
+            targets.append(home / name / "skills" / "pressbed" / "SKILL.md")
     return targets
 
 
@@ -3788,7 +3809,7 @@ def _print_skill_results(results: list[dict], stream) -> None:
 
 
 def connect_main(argv: list[str]) -> int:
-    parser = TailplanArgumentParser(prog="tailplan connect", description="Connect to a Tailplan server.")
+    parser = TailplanArgumentParser(prog="pressbed connect", description="Connect to a Pressbed server.")
     parser.add_argument("url")
     parser.add_argument("--code", help="One-time connect code from the server owner")
     parser.add_argument("--no-skill", action="store_true", help="Do not install the agent skill")
@@ -3800,7 +3821,7 @@ def connect_main(argv: list[str]) -> int:
     try:
         args = parser.parse_args(argv)
     except CliUsageFailure as error:
-        print(f"tailplan connect: {error}", file=sys.stderr)
+        print(f"pressbed connect: {error}", file=sys.stderr)
         return 2
     try:
         base = _connect_base_url(args.url, allow_insecure_http=args.allow_insecure_http)
@@ -3839,14 +3860,14 @@ def connect_main(argv: list[str]) -> int:
         if args.json:
             _emit_json({"ok": False, "error": str(error)})
         else:
-            print(f"tailplan connect: {error}", file=sys.stderr)
+            print(f"pressbed connect: {error}", file=sys.stderr)
         return 1
     except (ConfigurationFailure, OSError, ValueError) as error:
         message = str(error) if isinstance(error, ConfigurationFailure) else "Could not save or read local state."
         if args.json:
             _emit_json({"ok": False, "error": message})
         else:
-            print(f"tailplan connect: {message}", file=sys.stderr)
+            print(f"pressbed connect: {message}", file=sys.stderr)
         return 1
     if args.json:
         _emit_json({
@@ -3863,33 +3884,33 @@ def connect_main(argv: list[str]) -> int:
     _print_skill_results(skills, sys.stdout)
     if any(item["status"] == "skipped" and "--replace-ssh" in item.get("note", "") for item in skills):
         print("Run connect again with --replace-ssh to replace an SSH-based skill.")
-    print("Next: tailplan upload FILE --new")
+    print("Next: pressbed upload FILE --new")
     return 0
 
 
 def skill_main(argv: list[str]) -> int:
-    parser = TailplanArgumentParser(prog="tailplan skill", description="Manage the Tailplan agent skill.")
+    parser = TailplanArgumentParser(prog="pressbed skill", description="Manage the Pressbed agent skill.")
     commands = parser.add_subparsers(dest="action")
     install = commands.add_parser("install", help="Install the bundled SKILL.md")
     install.add_argument("--replace-ssh", action="store_true", help="Replace an SSH-based skill")
-    install.add_argument("--dir", help="Install only into DIR/tailplan/SKILL.md")
+    install.add_argument("--dir", help="Install only into DIR/pressbed/SKILL.md")
     install.add_argument("--json", action="store_true")
     try:
         args = parser.parse_args(argv)
         if args.action != "install":
-            raise CliUsageFailure("use: tailplan skill install [--replace-ssh] [--dir PATH] [--json]")
+            raise CliUsageFailure("use: pressbed skill install [--replace-ssh] [--dir PATH] [--json]")
     except CliUsageFailure as error:
-        print(f"tailplan skill: {error}", file=sys.stderr)
+        print(f"pressbed skill: {error}", file=sys.stderr)
         return 2
     try:
-        targets = ([Path(args.dir).expanduser() / "tailplan" / "SKILL.md"] if args.dir
+        targets = ([Path(args.dir).expanduser() / "pressbed" / "SKILL.md"] if args.dir
                    else skill_targets())
         results = install_skill_files(targets, replace_ssh=args.replace_ssh)
     except ConnectFailure as error:
         if args.json:
             _emit_json({"ok": False, "error": str(error)})
         else:
-            print(f"tailplan skill: {error}", file=sys.stderr)
+            print(f"pressbed skill: {error}", file=sys.stderr)
         return 1
     failed = any(item["status"] == "failed" for item in results)
     if args.json:
@@ -3911,7 +3932,7 @@ def template_dir() -> Path:
         candidate = root / "tailplan_cli_templates"
         if (candidate / "compose.yaml").is_file():
             return candidate
-    raise ConnectFailure("The self-host templates are missing. Reinstall Tailplan.")
+    raise ConnectFailure("The self-host templates are missing. Reinstall Pressbed.")
 
 
 def _env_value(path: Path, name: str) -> str:
@@ -3926,7 +3947,7 @@ def _env_value(path: Path, name: str) -> str:
 
 def init_stack(directory: Path, *, hostname: str, owner: str, base_url: str, image: str,
                force: bool = False) -> dict:
-    """Write a hardened two-container Tailplan pod into a new folder."""
+    """Write a hardened two-container Pressbed pod into a new folder."""
     if not TS_HOSTNAME_RE.match(hostname):
         raise ConnectFailure("The hostname must be a DNS label: lower-case letters, digits and hyphens.")
     if owner and not OWNER_LOGIN_RE.match(owner):
@@ -3969,8 +3990,8 @@ def init_stack(directory: Path, *, hostname: str, owner: str, base_url: str, ima
     authkey = "" if env_file.is_symlink() else _env_value(env_file, "TS_AUTHKEY")
     env_text = (
         f"TS_HOSTNAME={hostname}\n"
-        f"TAILPLAN_BASE_URL={base_url}\n"
-        f"TAILPLAN_OWNER_LOGIN={owner}\n"
+        f"PRESSBED_BASE_URL={base_url}\n"
+        f"PRESSBED_OWNER_LOGIN={owner}\n"
         f"TS_AUTHKEY={authkey}\n"
     )
     _atomic_write_text(directory / "compose.yaml", compose, 0o644)
@@ -3989,15 +4010,15 @@ def init_stack(directory: Path, *, hostname: str, owner: str, base_url: str, ima
         "nextSteps": [
             f"Set TS_AUTHKEY in {directory / '.env'} (create a key at https://login.tailscale.com/admin/settings/keys).",
             f"docker compose -f {shell_quote(str(compose_path))} up -d",
-            f"npx -y github:justcarlson/taildoc connect {shown}",
+            f"npx pressbed connect {shown}",
         ],
     }
 
 
 def init_main(argv: list[str]) -> int:
-    parser = TailplanArgumentParser(prog="tailplan init", description="Scaffold a self-hosted Tailplan pod.")
+    parser = TailplanArgumentParser(prog="pressbed init", description="Scaffold a self-hosted Pressbed pod.")
     parser.add_argument("dir", nargs="?", default=DEFAULT_INIT_DIR)
-    parser.add_argument("--hostname", default="tailplan", help="Tailscale machine name")
+    parser.add_argument("--hostname", default="pressbed", help="Tailscale machine name")
     parser.add_argument("--owner", default="", help="Tailscale login of the owner")
     parser.add_argument("--base-url", default="auto", help="Public HTTPS URL, or auto")
     parser.add_argument("--image", default=DEFAULT_IMAGE)
@@ -4006,7 +4027,7 @@ def init_main(argv: list[str]) -> int:
     try:
         args = parser.parse_args(argv)
     except CliUsageFailure as error:
-        print(f"tailplan init: {error}", file=sys.stderr)
+        print(f"pressbed init: {error}", file=sys.stderr)
         return 2
     try:
         result = init_stack(
@@ -4017,14 +4038,14 @@ def init_main(argv: list[str]) -> int:
         if args.json:
             _emit_json({"ok": False, "error": str(error)})
         else:
-            print(f"tailplan init: {error}", file=sys.stderr)
+            print(f"pressbed init: {error}", file=sys.stderr)
         return 1
     except OSError as error:
         message = f"Could not write the scaffold: {error.strerror or type(error).__name__}."
         if args.json:
             _emit_json({"ok": False, "error": message})
         else:
-            print(f"tailplan init: {message}", file=sys.stderr)
+            print(f"pressbed init: {message}", file=sys.stderr)
         return 1
     if args.json:
         _emit_json({"ok": True, **result})
@@ -4058,22 +4079,23 @@ def main(argv: list[str] | None = None) -> int:
         raw_argv.pop(0)
     json_output = "--json" in raw_argv
     parser = TailplanArgumentParser(
-        description="Share a markdown/text/html artifact or HTML folder through Tailplan.",
+        prog="pressbed",
+        description="Share a markdown/text/html artifact or HTML folder through Pressbed.",
         epilog=(
             "Commands: connect, init, skill, upload, check, download, share, favorite, unfavorite, "
             "tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, ui. "
             "Use COMMAND --help."
         ),
     )
-    parser.add_argument("--version", action="version", version=f"tailplan {CLI_VERSION}")
+    parser.add_argument("--version", action="version", version=f"pressbed {CLI_VERSION}")
     parser.add_argument("file", nargs="?", help="Path to .md, .txt, .html, .htm file, or HTML folder")
     parser.add_argument("--files-json", dest="files_json", help="Read multi-page files array from a JSON file")
     parser.add_argument("--base-url", "--api-url", dest="base_url")
     parser.add_argument("--slug", help="Set or update a custom URL slug")
     parser.add_argument("--description", help="Set a stable draft description")
-    parser.add_argument("--theme", help="Theme ID or auto; list with tailplan themes")
+    parser.add_argument("--theme", help="Theme ID or auto; list with pressbed themes")
     parser.add_argument("--document-type", help="Deterministic selection hint, such as plan or technical")
-    parser.add_argument("--typography", help="Font preset ID; list with tailplan typography")
+    parser.add_argument("--typography", help="Font preset ID; list with pressbed typography")
     parser.add_argument("--layout", help="Document layout: reading or brief")
     parser.add_argument("--mode", choices=("auto", "light", "dark"), help="Color mode: auto, light, or dark")
     parser.add_argument("--metadata-file", help="Read source provenance from a JSON file")
@@ -4208,7 +4230,7 @@ def main(argv: list[str] | None = None) -> int:
         configured_base_url = (
             args.base_url
             if args.base_url is not None
-            else (os.getenv("TAILPLAN_BASE_URL") or default_base_url())
+            else (_env("BASE_URL") or default_base_url())
         )
         base_url = validate_base_url(
             configured_base_url,
@@ -4316,9 +4338,12 @@ def clean_env_tag(text: str) -> str | None:
 
 
 def default_tags_from_env(environ=None) -> list[str]:
-    """Read TAILPLAN_PROJECT and TAILPLAN_TAGS. Skip anything unusable. Never use the working folder."""
+    """Read PRESSBED_PROJECT and PRESSBED_TAGS (or the legacy TAILPLAN_ names). Skip anything unusable. Never use the working folder."""
     environ = os.environ if environ is None else environ
-    candidates = [environ.get("TAILPLAN_PROJECT", "")] + environ.get("TAILPLAN_TAGS", "").split(",")
+    try:
+        candidates = [pressbed_brand.resolve_env("PROJECT", environ=environ)] + pressbed_brand.resolve_env("TAGS", environ=environ).split(",")
+    except ValueError as error:
+        raise ConfigurationFailure(str(error)) from error
     tags: list[str] = []
     for candidate in candidates:
         tag = clean_env_tag(candidate)
@@ -4370,7 +4395,7 @@ def collect_provenance(cwd: Path) -> dict:
 
 
 def _print_check_report(report: dict, *, stdout=sys.stdout) -> None:
-    print(f"tailplan {report.get('cliVersion', CLI_VERSION)} -> {report.get('apiUrl', '')}", file=stdout)
+    print(f"pressbed {report.get('cliVersion', CLI_VERSION)} -> {report.get('apiUrl', '')}", file=stdout)
     if report.get("offline"):
         print(f"Offline: {report.get('networkError', 'server unreachable')}", file=stdout)
         print("Checked markup locally. Account and server limits were not checked.", file=stdout)
@@ -4522,7 +4547,7 @@ def write_downloaded_source(
 def default_client_name() -> str:
     import socket
 
-    return f"tailplan CLI on {socket.gethostname()[:60] or 'this computer'}"
+    return f"pressbed CLI on {socket.gethostname()[:60] or 'this computer'}"
 
 
 def device_login(request, base: str, *, client_name: str, stderr=sys.stderr, sleeper=time.sleep,
@@ -4614,7 +4639,7 @@ def tag_changes(args: argparse.Namespace) -> dict:
 
 
 def management_main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="Manage Tailplan drafts and API keys.")
+    parser = argparse.ArgumentParser(description="Manage Pressbed drafts and API keys.")
     commands = parser.add_subparsers(dest="command", required=True)
 
     def options(command):
@@ -4674,10 +4699,10 @@ def management_main(argv: list[str]) -> int:
     options(keys.add_parser("revoke")).add_argument("key_id")
     args = parser.parse_args(rewrite_tag_tokens(argv))
     try:
-        base = validate_base_url(args.base_url or os.getenv("TAILPLAN_BASE_URL") or default_base_url(),
+        base = validate_base_url(args.base_url or _env("BASE_URL") or default_base_url(),
                                  allow_insecure_http=args.allow_insecure_http)
-        state = Path.home() / ".tailplan"
-        token_path = Path(os.getenv("TAILPLAN_TOKEN_FILE", str(state / "token")))
+        state = tailplan_state_dir()
+        token_path = Path(_env("TOKEN_FILE", str(state / "token")))
 
         def read_credential(*, optional: bool = False) -> str:
             try:
@@ -4697,7 +4722,7 @@ def management_main(argv: list[str]) -> int:
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
             headers = {
                 "Content-Type": "application/json",
-                "User-Agent": f"tailplan/{CLI_VERSION}",
+                "User-Agent": f"pressbed/{CLI_VERSION}",
             }
             if credential:
                 headers["Authorization"] = "Bearer " + credential
@@ -4844,7 +4869,7 @@ def management_main(argv: list[str]) -> int:
 
         if args.command == "auth":
             if args.action == "logout":
-                if os.getenv("TAILPLAN_TOKEN_FILE") or not read_credentials()["origins"]:
+                if _env("TOKEN_FILE") or not read_credentials()["origins"]:
                     token_path.unlink(missing_ok=True)  # explicit file, or legacy-only setup
                 remove_credentials(base)
                 result = {"ok": True, "message": "Local credentials removed."}
@@ -4852,7 +4877,7 @@ def management_main(argv: list[str]) -> int:
                 key = getattr(args, "key", None)
                 if not key:
                     if args.action == "login":
-                        print(f"Or run: tailplan auth login --device --base-url {base}", file=sys.stderr)
+                        print(f"Or run: pressbed auth login --device --base-url {base}", file=sys.stderr)
                     if args.action == "login":
                         print(f"Open {base}/cli/auth\nGenerate a key, then paste it here.", file=sys.stderr)
                     key = getpass.getpass("API key: ") if sys.stdin.isatty() else sys.stdin.readline().strip()
@@ -4923,7 +4948,7 @@ def management_main(argv: list[str]) -> int:
                 if draft.get("description"):
                     print(f"  {draft['description']}")
             if not result["drafts"]:
-                print("No drafts yet. Publish with: tailplan upload FILE")
+                print("No drafts yet. Publish with: pressbed upload FILE")
         elif result.get("message"):
             print(result["message"])
         else:

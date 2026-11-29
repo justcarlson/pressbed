@@ -14,7 +14,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 REMOTE_CLIENT = ROOT / "bin" / "tailplan-share-remote"
 CLIENT_INSTALLER = ROOT / "install-client.sh"
-SKILL = ROOT / "skills" / "tailplan" / "SKILL.md"
+SKILL = ROOT / "skills" / "pressbed" / "SKILL.md"
 
 loader = importlib.machinery.SourceFileLoader("tailplan_share_remote", str(REMOTE_CLIENT))
 spec = importlib.util.spec_from_loader(loader.name, loader)
@@ -251,7 +251,7 @@ def test_client_installer_installs_and_removes_only_client_files(tmp_path: Path)
     marker = bin_dir / ".tailplan-share-dir"
     ui_dir = share_dir / "tailplan_ui"
     assert client.read_bytes() == REMOTE_CLIENT.read_bytes()
-    assert skill.read_bytes() == SKILL.read_bytes()
+    assert skill.read_bytes() == (ROOT / "skills" / "tailplan" / "SKILL.md").read_bytes()
     assert marker.read_text(encoding="utf-8").strip() == str(share_dir)
     assert (ui_dir / "__init__.py").is_file()
     assert (ui_dir / "registry.json").is_file()
@@ -275,9 +275,9 @@ def test_client_installer_installs_and_removes_only_client_files(tmp_path: Path)
 def test_tailplan_skill_routes_plain_language_to_the_app() -> None:
     text = SKILL.read_text()
 
-    assert "requests a Tailplan" in text
+    assert "requests a Pressbed" in text
     assert "tailplan-share" in text
-    assert "The upload token remains on the Tailplan server." in text
+    assert "The upload token remains on the Pressbed server." in text
 
 
 
@@ -296,7 +296,7 @@ def test_tailplan_skill_preserves_artifact_safety_and_placement_rules() -> None:
 def test_tailplan_skill_prohibits_an_ordinary_markdown_fallback() -> None:
     rules = [" ".join(line.casefold().split()) for line in SKILL.read_text().splitlines()]
 
-    assert any("tailplan url" in line and ("always" in line or "must" in line) for line in rules)
+    assert any("pressbed url" in line and ("always" in line or "must" in line) for line in rules)
     assert any(
         "markdown" in line and "fallback" in line and ("do not" in line or "never" in line)
         for line in rules

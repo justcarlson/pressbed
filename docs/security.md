@@ -1,6 +1,6 @@
 # Security model
 
-Tailplan uses the tailnet as the viewer security boundary.
+Pressbed uses the tailnet as the viewer security boundary.
 The upload API requires an upload token unless anonymous publication is explicitly enabled.
 Management accounts restrict draft listings, changes, history, and API key operations.
 Viewer URLs remain accessible to authorized tailnet devices.
@@ -131,7 +131,7 @@ Forms, external scripts, unsupported script types, embeds, meta refresh, and uns
 
 ## Single sign-on
 
-Tailplan uses the OpenID Connect authorization code flow with PKCE `S256`.
+Pressbed uses the OpenID Connect authorization code flow with PKCE `S256`.
 It sends the client secret with HTTP Basic authentication (`client_secret_basic`).
 Discovery is lazy: the server makes no identity provider request until the first sign-in.
 The server checks that the discovery `issuer` is equal to `TAILPLAN_OIDC_ISSUER`.
@@ -193,7 +193,7 @@ One bad grant rejects the whole upload with `422`.
 
 ## Device login
 
-`tailplan auth login --device` starts a device code flow.
+`pressbed auth login --device` starts a device code flow.
 The signed-in user opens `/cli/activate`, checks the code, and approves.
 The code expires after 10 minutes and works once.
 The new API key expires after 90 days.
@@ -222,7 +222,7 @@ Each line has these fields:
 | `duration_ms` | `0`. The server does not time an event. |
 | `outcome` | `success` or `error` |
 | `error_type` | An empty string on success. `denied` or `failure` on error. |
-| `release` | The Tailplan version |
+| `release` | The Pressbed version |
 | `actor_hash` | The first 16 hex characters of an HMAC-SHA256 of the account id, or of the lowercase email. Empty when there is no actor. |
 | `actor_kind` | `owner`, `member`, `local`, `api_key`, `anonymous`, `system`, or `other` |
 | `target_type` | `draft`, `account`, `principal`, `api_key`, `device_code`, or `other` |
@@ -231,7 +231,7 @@ Each line has these fields:
 An event can add more fields. The server adds a field only when its value passes a check.
 The fields are `client.address`, `auth_method`, `reason`, `action`, `created`, `draft_version`, `visibility`, and `workspace`.
 The other fields are `grant_count`, `grant_type`, `grant_role`, `grant_hash`, `session_count`, and `item_count`.
-A page upload can add fields for Tailplan UI.
+A page upload can add fields for Pressbed UI.
 They are `ui_version`, `ui_theme`, `ui_accent`, and `ui_viz`.
 The other fields are `ui_css_bytes`, `custom_css_bytes`, and `has_dark_mode`.
 They are metadata only. `ui_theme` is a known preset or surface, or `custom`.
@@ -247,9 +247,9 @@ Set `TAILPLAN_AUDIT_HMAC_KEY` to a secret value so that hashes stay the same aft
 Without it, the server uses a random key for each process.
 The `ts` and `service` fields are not on the line: the log driver adds the time and the container name.
 
-## Tailplan UI bundling
+## Pressbed UI bundling
 
-A page that has `<meta name="tailplan-ui" content="1">` gets a generated `<style>` block at upload.
+A page that has `<meta name="pressbed-ui" content="1">` (or the legacy `tailplan-ui`) gets a generated `<style>` block at upload.
 The CSS comes from files in the server package. No request data becomes CSS, except a checked color seed or hue.
 The bundle adds no script and no remote URL.
 Pages still run in the same sandbox and the same content security policy.
@@ -257,7 +257,7 @@ The static checks only warn. They never block an upload.
 
 ## Suitable content
 
-Tailplan is suitable for these file types only if the files contain no restricted content:
+Pressbed is suitable for these file types only if the files contain no restricted content:
 
 - Agent plans
 - Draft reports
@@ -270,12 +270,12 @@ Tailplan is suitable for these file types only if the files contain no restricte
 Do not upload secrets or credentials.
 Do not upload links that grant access.
 Do not upload mailbox, medical, legal, tax, or financial records.
-Do not upload a document if only a subset of the authorized Tailplan viewers can view it.
+Do not upload a document if only a subset of the authorized Pressbed viewers can view it.
 
 ## Access controls
 
 Keep the upload-token file at mode `0600`.
-Keep the upload token only on the Tailplan server.
+Keep the upload token only on the Pressbed server.
 Use Tailscale access controls to restrict viewer access.
 Use `TAILPLAN_VIEWER_AUTH_MODE=session` when the tailnet alone is too wide a boundary.
 Keep the OIDC client secret in a file with mode `0600`.
@@ -285,4 +285,4 @@ Use a forced-command SSH account for remote publishers.
 
 Use `tailplan-share-public` only after the user explicitly approves public access for the selected draft.
 The command copies one draft to public Postplan storage.
-The command does not expose the Tailplan service.
+The command does not expose the Pressbed service.

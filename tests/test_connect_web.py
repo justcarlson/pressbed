@@ -199,8 +199,8 @@ class ConnectCodeTests(ConnectCase):
         self.assertIn(b"Use browser approval instead", body)
         self.assertIn(b"Works with Tailscale Serve.", body)
         self.assertIn(b"Generate a new command", body)
-        self.assertIn(b"npx -y github:justcarlson/taildoc connect", body)
-        self.assertIn(b"uvx --from git+https://github.com/justcarlson/taildoc tailplan connect", body)
+        self.assertIn(b"npx -y github:justcarlson/pressbed connect", body)
+        self.assertIn(b"uvx --from git+https://github.com/justcarlson/pressbed pressbed connect", body)
         self.assertIn(b"data-expires=", body)
         status, approved = self.redeem(code)
         self.assertEqual(200, status, approved)
@@ -439,15 +439,15 @@ class DashboardTests(ConnectCase):
         self.assertIn(b"Ask your Pressbed admin for editor access to publish here.", body)
         self.assertIn(b'class="card featured" id="self-host"', body)
         self.assertNotIn(b"Generate 10-min connect command", body)
-        self.assertIn(b"init ./tailplan", body)
+        self.assertIn(b"init ./pressbed", body)
         self.assertIn(b"docker compose", body)
 
 
 class HomeAndPathTests(unittest.TestCase):
     def test_home_shows_connect_and_init(self) -> None:
         page = server.home("http://host.test", render.CONNECT_SPEC_DEFAULTS)
-        self.assertIn("npx -y github:justcarlson/taildoc connect http://host.test", page)
-        self.assertIn("npx -y github:justcarlson/taildoc init ./tailplan", page)
+        self.assertIn("npx -y github:justcarlson/pressbed connect http://host.test", page)
+        self.assertIn("npx -y github:justcarlson/pressbed init ./pressbed", page)
         for link in ("/dashboard", "/connect", "/ui"):
             self.assertIn(f'href="http://host.test{link}"', page)
         self.assertNotIn("tailplan upload", page)

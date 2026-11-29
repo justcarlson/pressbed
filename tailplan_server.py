@@ -9577,7 +9577,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--port", type=_tcp_port, default=_env("PORT", "9127"))
     ap.add_argument("--proxy-host", default=_env("PROXY_HOST") or None)
     ap.add_argument("--proxy-port", type=_tcp_port, default=_env("PROXY_PORT") or None)
-    ap.add_argument("--data-dir", default=_env("DATA_DIR", str(pressbed_brand.resolve_config_dir())))
+    ap.add_argument("--data-dir", default=_env("DATA_DIR") or str(pressbed_brand.resolve_config_dir()))
     ap.add_argument("--token-file", default=_env("TOKEN_FILE", str(pressbed_brand.resolve_config_dir() / "token")))
     ap.add_argument("--session-secret-file", default=_env("SESSION_SECRET_FILE") or None,
                     help="file with the secret that signs browser cookies; "

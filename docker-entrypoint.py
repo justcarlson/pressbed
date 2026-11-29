@@ -137,6 +137,7 @@ def main() -> None:
     os.chown(RUNTIME_DIRECTORY, RUNTIME_UID, RUNTIME_GID)
 
     set_setting("TOKEN_FILE", str(RUNTIME_TOKEN), os.environ)
+    os.environ["HOME"] = resolve("DATA_DIR") or "/var/lib/tailplan"
     os.setgroups([])
     os.setgid(RUNTIME_GID)
     os.setuid(RUNTIME_UID)

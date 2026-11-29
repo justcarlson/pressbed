@@ -79,7 +79,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: docker build --tag tailplan:release .
+      - run: docker build --tag pressbed:release .
       - name: Build release assets
         env:
           RELEASE_COMMIT: ${{ needs.verify-tag.outputs.commit-sha }}
@@ -88,23 +88,23 @@ jobs:
           package_version="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
           test "$version" = "$package_version"
           python -c 'import os, pathlib, re; text=pathlib.Path("CHANGELOG.md").read_text(); version=os.environ["GITHUB_REF_NAME"][1:]; headings=[line[3:] for line in text.splitlines() if line.startswith("## ")]; empty=text.split("## Unreleased", 1)[1].split("## ", 1)[0].strip() == ""; valid=bool(headings and headings[0] == "Unreleased" and empty and any(re.fullmatch(re.escape(version) + r" - \d{4}-\d{2}-\d{2}", heading) for heading in headings)); raise SystemExit(0 if valid else 1)'
-          git archive --format=tar.gz --prefix="tailplan-${version}/" --output="tailplan-${version}.tar.gz" "$RELEASE_COMMIT"
-          sha256sum "tailplan-${version}.tar.gz" > "tailplan-${version}.tar.gz.sha256"
+          git archive --format=tar.gz --prefix="pressbed-${version}/" --output="pressbed-${version}.tar.gz" "$RELEASE_COMMIT"
+          sha256sum "pressbed-${version}.tar.gz" > "pressbed-${version}.tar.gz.sha256"
       - name: Attest release assets
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
-            tailplan-${{ needs.verify-tag.outputs.version }}.tar.gz
-            tailplan-${{ needs.verify-tag.outputs.version }}.tar.gz.sha256
+            pressbed-${{ needs.verify-tag.outputs.version }}.tar.gz
+            pressbed-${{ needs.verify-tag.outputs.version }}.tar.gz.sha256
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" \
-            "tailplan-${version}.tar.gz" \
-            "tailplan-${version}.tar.gz.sha256" \
+            "pressbed-${version}.tar.gz" \
+            "pressbed-${version}.tar.gz.sha256" \
             --generate-notes \
-            --title "Tailplan $GITHUB_REF_NAME" \
+            --title "Pressbed $GITHUB_REF_NAME" \
             --draft \
             --verify-tag

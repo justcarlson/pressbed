@@ -409,6 +409,7 @@ class ContainerWorkflowTests(unittest.TestCase):
 
     def test_image_tags_platform_and_attestation(self) -> None:
         text = self.WORKFLOW.read_text()
+        self.assertIn("ghcr.io/justcarlson/pressbed", text)
         self.assertIn("ghcr.io/justcarlson/tailplan", text)
         self.assertIn("type=sha,prefix=sha-,format=short", text)
         self.assertIn("type=raw,value=latest,enable={{is_default_branch}}", text)
@@ -422,9 +423,22 @@ class ContainerWorkflowTests(unittest.TestCase):
         build = next(step for step in steps if step.get("uses", "").startswith("docker/build-push-action@"))
         self.assertEqual({"linux/amd64", "linux/arm64"}, set(build["with"]["platforms"].split(",")))
         self.assertEqual("false", build["with"]["provenance"])
-        attest = next(step for step in steps if step.get("uses", "").startswith("actions/attest-build-provenance@"))
-        self.assertEqual("${{ steps.push.outputs.digest }}", attest["with"]["subject-digest"])
-        self.assertEqual("true", attest["with"]["push-to-registry"])
+        publish_if = self.workflow()["jobs"]["publish"]["if"]
+        self.assertIn("justcarlson/pressbed", publish_if)
+        self.assertIn("justcarlson/taildoc", publish_if)
+        attests = [
+            step
+            for step in steps
+            if step.get("uses", "").startswith("actions/attest-build-provenance@")
+        ]
+        self.assertEqual(2, len(attests))
+        self.assertEqual(
+            {"${{ env.PRIMARY_IMAGE }}", "${{ env.LEGACY_IMAGE }}"},
+            {step["with"]["subject-name"] for step in attests},
+        )
+        for attest in attests:
+            self.assertEqual("${{ steps.push.outputs.digest }}", attest["with"]["subject-digest"])
+            self.assertEqual("true", attest["with"]["push-to-registry"])
         checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
         self.assertEqual("false", checkout["with"]["persist-credentials"])
 

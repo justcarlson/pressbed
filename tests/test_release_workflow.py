@@ -71,8 +71,8 @@ def test_release_attests_versioned_assets_before_upload() -> None:
         "attestations: write",
     }
     assert re.search(r"uses: actions/attest-build-provenance@[0-9a-f]{40}(?:\s|$)", release)
-    assert "tailplan-${{ needs.verify-tag.outputs.version }}.tar.gz" in release
-    assert "tailplan-${{ needs.verify-tag.outputs.version }}.tar.gz.sha256" in release
+    assert "pressbed-${{ needs.verify-tag.outputs.version }}.tar.gz" in release
+    assert "pressbed-${{ needs.verify-tag.outputs.version }}.tar.gz.sha256" in release
 
     archive = release.index("git archive --format=tar.gz")
     attest = release.index("uses: actions/attest-build-provenance@")

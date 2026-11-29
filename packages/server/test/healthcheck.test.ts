@@ -180,4 +180,22 @@ describe("prebuilt dashboard bundle", () => {
       }),
     ),
   );
+
+  it.effect(
+    "does not reuse an earlier bundle for a different file, and a missing file is an error",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const dir = yield* tempDir;
+          const first = join(dir, "first.js");
+          const second = join(dir, "second.js");
+          writeFileSync(first, "/* first */");
+          writeFileSync(second, "/* second */");
+          dashboardBundle({ [PREBUILT_BUNDLE_ENV]: first });
+          const bytes = dashboardBundle({ [PREBUILT_BUNDLE_ENV]: second });
+          assert.strictEqual(new TextDecoder().decode(bytes), "/* second */");
+          assert.throws(() => dashboardBundle({ [PREBUILT_BUNDLE_ENV]: join(dir, "missing.js") }));
+        }),
+      ),
+  );
 });

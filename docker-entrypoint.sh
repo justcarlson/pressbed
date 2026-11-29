@@ -106,7 +106,7 @@ apply_default() {
 # Check that the file named by $2 exists and holds more than whitespace. $1 names it in errors.
 require_secret() {
     [ -f "$2" ] && [ -r "$2" ] || fail "$1 cannot be read: $2"
-    case $(cat "$2") in
+    case $(cat -- "$2") in
         *[![:space:]]*) ;;
         *) fail "$1 is empty" ;;
     esac

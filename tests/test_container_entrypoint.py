@@ -86,8 +86,6 @@ def test_every_empty_optional_setting_is_dropped_under_both_names(tmp_path: Path
             continue
         for prefix in ("PRESSBED_", "TAILPLAN_"):
             name = prefix + suffix
-            if name == "PRESSBED_SESSION_SECRET_FILE" or name == "PRESSBED_OIDC_CLIENT_SECRET_FILE":
-                continue
             assert name not in seen, name
     assert seen["PRESSBED_OWNER_LOGIN"] == "owner@example.test"
     # Only an optional setting is dropped. A legacy value is moved to the PRESSBED_ name.

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import os
 import re
-import shlex
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -129,7 +128,3 @@ def secret(directory: Path, name: str, content: str = "s3cret-value\n", mode: in
     path.write_text(content)
     path.chmod(mode)
     return path
-
-
-def quote(values: list[str]) -> str:
-    return " ".join(shlex.quote(value) for value in values)

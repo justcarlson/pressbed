@@ -13,7 +13,8 @@ import { buildSync } from "esbuild";
 /** The environment variable that names a bundle built ahead of time. */
 export const PREBUILT_BUNDLE_ENV = "PRESSBED_DASHBOARD_BUNDLE";
 
-let cached: Uint8Array | undefined;
+/** The last bundle, keyed by the prebuilt path that made it ("" for a fresh build). */
+let cached: { readonly source: string; readonly bytes: Uint8Array } | undefined;
 
 /** Build the bundle with esbuild. Never reads or writes the cache. */
 export const buildDashboardBundle = (): Uint8Array => {
@@ -36,11 +37,9 @@ export const buildDashboardBundle = (): Uint8Array => {
 
 /** Return the dashboard script as UTF-8 bytes: the prebuilt file when named, else a fresh build. */
 export const dashboardBundle = (environ: NodeJS.ProcessEnv = process.env): Uint8Array => {
-  if (cached !== undefined) return cached;
-  const prebuilt = environ[PREBUILT_BUNDLE_ENV];
-  cached =
-    prebuilt === undefined || prebuilt === ""
-      ? buildDashboardBundle()
-      : new Uint8Array(readFileSync(prebuilt));
-  return cached;
+  const prebuilt = environ[PREBUILT_BUNDLE_ENV] ?? "";
+  if (cached !== undefined && cached.source === prebuilt) return cached.bytes;
+  const bytes = prebuilt === "" ? buildDashboardBundle() : new Uint8Array(readFileSync(prebuilt));
+  cached = { source: prebuilt, bytes };
+  return bytes;
 };

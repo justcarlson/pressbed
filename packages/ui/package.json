@@ -1,0 +1,35 @@
+{
+  "name": "@pressbed/ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pressbed UI: Pigment color solver, token builder and tree-shaking HTML bundler (Effect port of tailplan_ui)",
+  "license": "MIT",
+  "bin": {
+    "pressbed-ui": "./src/bin.ts"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./color/solve": "./src/color/solve.ts",
+    "./color/tokens": "./src/color/tokens.ts",
+    "./color/validate": "./src/color/validate.ts",
+    "./bundler": "./src/bundler.ts",
+    "./registry": "./src/registry.ts",
+    "./lint": "./src/lint.ts",
+    "./verify": "./src/verify.ts",
+    "./icons": "./src/icons.ts",
+    "./html-parser": "./src/html-parser.ts",
+    "./difflib": "./src/difflib.ts",
+    "./pyre": "./src/pyre.ts",
+    "./pyjson": "./src/pyjson.ts",
+    "./py": "./src/py.ts",
+    "./cli": "./src/cli.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.1.7",
+    "effect": "4.1.7"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

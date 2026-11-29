@@ -1,0 +1,1007 @@
+/**
+ * Scan an HTML page and stamp a tree-shaken Pigment style block into it.
+ *
+ * The scanner reads the page with the CPython-faithful tokenizer in `html-parser.ts`.
+ * The block goes before the first author style, so unlayered author CSS wins.
+ * A page opts in with `<meta name="pressbed-ui">` or the legacy `<meta name="tailplan-ui">`.
+ */
+import { createHash } from "node:crypto";
+import { join } from "node:path";
+import { Option, Predicate } from "effect";
+import { listDir, readText, UI_DIR } from "./assets.ts";
+import * as S from "./color/solve.ts";
+import * as T from "./color/tokens.ts";
+import { HtmlParser, type Attrs, type Pos } from "./html-parser.ts";
+import { PY_SPACE, pyRound, pyStrip } from "./py.ts";
+
+export const UI_VERSION = "1.0.0";
+export const TARGETS = ["standalone", "t3-embed"] as const;
+export type Target = (typeof TARGETS)[number];
+
+/** The meta names that opt a page in: the Pressbed name and the legacy Tailplan name. */
+export const UI_META_NAMES: ReadonlyArray<string> = ["pressbed-ui", "tailplan-ui"];
+
+export const isTarget = (value: string): value is Target => TARGETS.some((t) => t === value);
+
+export const CSS_FILES = ["layers.css", "reset.css", "density.css", "base.css"];
+const LAYER_DIRS = ["primitives", "blocks", "wireframes"];
+const TOKENS_AFTER = "reset.css";
+
+const WS = `[${PY_SPACE}]`;
+const CHUNK_RE = new RegExp(`/\\*${WS}*@chunk${WS}+(\\S+)${WS}+when=(\\S+)${WS}*\\*/`, "g");
+// Strings and comments in one pass, so "/*" in a string and a quote in a comment stay safe.
+export const CSS_TOKEN_RE = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\/\*.*?\*\//gs;
+const HUE_RE = /^[0-9]{1,3}(?:\.[0-9]+)?$/;
+const VIZ_VAR_RE = /--(?:chart|seq|div)-\p{Nd}/u;
+const TP_HUE_SET_RE = new RegExp(`--tp-hue${WS}*:`);
+// Slots whose CSS reads --chart-N. They need the viz tokens even without data-ui-viz.
+const VIZ_SLOTS: ReadonlyArray<string> = [
+  "chart",
+  "chart-legend",
+  "legend-item",
+  "timeline-bar",
+  "timeline-seg",
+  "timeline-item",
+];
+const VOID_TAGS: ReadonlyArray<string> = [
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr",
+];
+const RCDATA_TAGS: ReadonlyArray<string> = ["title", "textarea"];
+// Style tags in these elements do not style the page, or do not parse as HTML.
+const INERT_TAGS: ReadonlyArray<string> = ["svg", "math", "template", "noscript"];
+const HEAD_TAGS: ReadonlyArray<string> = [
+  "title",
+  "meta",
+  "link",
+  "style",
+  "script",
+  "base",
+  "noscript",
+  "template",
+];
+export const MODES = ["auto", "light", "dark"] as const;
+type RootMode = (typeof MODES)[number];
+const META_KEYS: ReadonlyArray<string> = [
+  "theme",
+  "surface",
+  "accent",
+  "seed",
+  "hue",
+  "viz",
+  "mode",
+  "contrast",
+];
+const HUE_VAR_SEL = '[data-ui-hue-var],[style*="--tp-hue"]';
+const ISLAND_LIMIT = "([data-ui-theme],[data-ui-surface])";
+const ROOT = "root";
+const SCHEME: Readonly<Record<RootMode, string>> = {
+  auto: "light dark",
+  light: "light",
+  dark: "dark",
+};
+
+const isRootMode = (value: string): value is RootMode => MODES.some((m) => m === value);
+const isContrast = (value: string): value is S.Contrast => S.CONTRASTS.some((c) => c === value);
+
+/** Return true for an ASCII hue from 0 to 360. */
+export const isHue = (value: string): boolean => HUE_RE.test(value) && Number(value) <= 360;
+
+/** Remove CSS comments and keep string literals. */
+export const stripComments = (css: string): string =>
+  css.replace(CSS_TOKEN_RE, (_all, str: string | undefined) => str ?? "");
+
+const WS_RUN = new RegExp(`${WS}+`, "g");
+const PUNCT_SPACE = new RegExp(`${WS}*([{};,>])${WS}*`, "g");
+const COLON_SPACE = new RegExp(`:${WS}+`, "g");
+// oxlint-disable-next-line no-control-regex
+const MASK_RE = /\u0000(\d+)\u0000/g;
+
+/** Remove comments and extra white space from CSS. String literals stay as they are. */
+export const minify = (css: string): string => {
+  const strings: Array<string> = [];
+  const masked = css.replace(CSS_TOKEN_RE, (_all, str: string | undefined) => {
+    if (Predicate.isUndefined(str)) return " ";
+    strings.push(str);
+    return `\u0000${strings.length - 1}\u0000`;
+  });
+  const squeezed = masked
+    .replace(WS_RUN, " ")
+    .replace(PUNCT_SPACE, "$1")
+    .replace(COLON_SPACE, ":")
+    .replaceAll(";}", "}");
+  return pyStrip(squeezed).replace(MASK_RE, (_all, index: string) => strings[Number(index)] ?? "");
+};
+
+// Chunks.
+
+type Condition =
+  | { readonly kind: "always" }
+  | { readonly kind: "standalone" }
+  | { readonly kind: "island" }
+  | { readonly kind: "slot" | "attr"; readonly values: ReadonlyArray<string> };
+
+const parseCondition = (condition: string): Option.Option<Condition> => {
+  if (condition === "always" || condition === "standalone" || condition === "island") {
+    return Option.some({ kind: condition });
+  }
+  const at = condition.indexOf(":");
+  if (at < 0) return Option.none();
+  const kind = condition.slice(0, at);
+  const value = condition.slice(at + 1);
+  if ((kind === "slot" || kind === "attr") && value.length > 0) {
+    return Option.some({ kind, values: value.split("|") });
+  }
+  return Option.none();
+};
+
+export interface Chunk {
+  readonly file: string;
+  readonly id: string;
+  readonly condition: Condition;
+  readonly css: string;
+}
+
+const cssFiles = (): ReadonlyArray<string> => [
+  ...CSS_FILES.map((name) => join(UI_DIR, "css", name)),
+  ...LAYER_DIRS.flatMap((layer) =>
+    listDir(join(UI_DIR, layer))
+      .filter((name) => name.endsWith(".css"))
+      .map((name) => join(UI_DIR, layer, name)),
+  ),
+];
+
+let chunkCache: ReadonlyArray<Chunk> | undefined;
+
+/**
+ * Return each chunk in cascade order. A file with no chunk marker is one chunk
+ * that always loads, named for its file stem.
+ */
+export const chunks = (): ReadonlyArray<Chunk> => {
+  if (Predicate.isNotUndefined(chunkCache)) return chunkCache;
+  const out: Array<Chunk> = [];
+  for (const path of cssFiles()) {
+    const file = path.slice(path.lastIndexOf("/") + 1);
+    const text = readText(path);
+    const marks = Array.from(text.matchAll(CHUNK_RE));
+    if (marks.length === 0) {
+      out.push({
+        file,
+        id: file.replace(/\.css$/, ""),
+        condition: { kind: "always" },
+        css: minify(text),
+      });
+    }
+    marks.forEach((mark, i) => {
+      const stop = marks[i + 1]?.index ?? text.length;
+      // A condition the scanner cannot read means a broken checkout, so it is a defect.
+      const condition = Option.getOrThrow(parseCondition(mark[2] ?? ""));
+      out.push({
+        file,
+        id: mark[1] ?? "",
+        condition,
+        css: minify(text.slice(mark.index + mark[0].length, stop)),
+      });
+    });
+  }
+  chunkCache = out;
+  return out;
+};
+
+// Features.
+
+type Ctx = readonly [kind: T.Kind, value: string];
+type CtxKey = Ctx | typeof ROOT;
+type AccentRef = readonly [kind: string, value: string, spec: string | number];
+type Modifier = readonly [ctx: CtxKey, kind: string, value: string, spec: string | number];
+type ContrastEntry = readonly [ctx: CtxKey, accent: AccentRef | undefined, contrast: S.Contrast];
+
+interface Frame {
+  readonly tag: string;
+  readonly ctx: CtxKey;
+  readonly accent: AccentRef | undefined;
+  readonly contrast: S.Contrast | undefined;
+}
+
+export interface Features {
+  rootAttrs: Map<string, string>;
+  meta: Map<string, string>;
+  optedIn: boolean;
+  slots: Map<string, number>;
+  slotCount: number;
+  attrs: Set<string>;
+  contexts: Array<Ctx>;
+  modifiers: Array<Modifier>;
+  contrasts: Array<ContrastEntry>;
+  modes: Set<string>;
+  attrKinds: Set<string>;
+  tpHueInline: boolean;
+  tpHueSheet: boolean;
+  hueVar: boolean;
+  vizNeeded: boolean;
+  customCss: Array<string>;
+  themeColor: boolean;
+  warnings: Array<string>;
+  seeds: Array<string>;
+  firstStyle: Pos | undefined;
+  headEnd: Pos | undefined;
+  headOpen: Pos | undefined;
+  htmlOpen: Pos | undefined;
+}
+
+const newFeatures = (): Features => ({
+  rootAttrs: new Map(),
+  meta: new Map(),
+  optedIn: false,
+  slots: new Map(),
+  slotCount: 0,
+  attrs: new Set(),
+  contexts: [],
+  modifiers: [],
+  contrasts: [],
+  modes: new Set(),
+  attrKinds: new Set(),
+  tpHueInline: false,
+  tpHueSheet: false,
+  hueVar: false,
+  vizNeeded: false,
+  customCss: [],
+  themeColor: false,
+  warnings: [],
+  seeds: [],
+  firstStyle: undefined,
+  headEnd: undefined,
+  headOpen: undefined,
+  htmlOpen: undefined,
+});
+
+const SPLIT_META = new RegExp(`[${PY_SPACE};,]+`);
+
+const parseMeta = (content: string): ReadonlyArray<readonly [string, string]> =>
+  pyStrip(content)
+    .split(SPLIT_META)
+    .flatMap((part) => {
+      const at = part.indexOf("=");
+      return at < 0
+        ? []
+        : [[pyStrip(part.slice(0, at)).toLowerCase(), pyStrip(part.slice(at + 1))] as const];
+    });
+
+const sameCtx = (a: CtxKey, b: CtxKey): boolean =>
+  a === ROOT || b === ROOT ? a === b : a[0] === b[0] && a[1] === b[1];
+
+const sameAccent = (a: AccentRef | undefined, b: AccentRef | undefined): boolean =>
+  Predicate.isUndefined(a) || Predicate.isUndefined(b)
+    ? Predicate.isUndefined(a) && Predicate.isUndefined(b)
+    : a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+
+// Parser base.
+
+/** An HTML parser that treats title and textarea as RCDATA on every Python version. */
+export class Parser extends HtmlParser {
+  private rcdata: string | undefined = undefined;
+
+  protected override setCdataMode(elem: string, escapable: boolean): void {
+    // In RCDATA, a <style> or <script> is text. It must not start a CDATA run.
+    if (Predicate.isNotUndefined(this.rcdata) && elem !== this.rcdata) return;
+    super.setCdataMode(elem, escapable);
+  }
+
+  /** Return the position just after the current start tag. */
+  protected afterTag(): Pos {
+    const [line, col] = this.getpos();
+    const text = this.getStartTagText() ?? "";
+    const lines = text.split("\n");
+    if (lines.length === 1) return [line, col + text.length];
+    return [line + lines.length - 1, (lines[lines.length - 1] ?? "").length];
+  }
+
+  protected override handleStartTag(tag: string, attrs: Attrs): void {
+    if (Predicate.isUndefined(this.rcdata)) {
+      this.start(tag, toAttrMap(attrs), false);
+      if (RCDATA_TAGS.includes(tag)) this.rcdata = tag;
+    }
+  }
+
+  protected override handleStartEndTag(tag: string, attrs: Attrs): void {
+    if (Predicate.isUndefined(this.rcdata)) this.start(tag, toAttrMap(attrs), true);
+  }
+
+  protected override handleEndTag(tag: string): void {
+    if (Predicate.isNotUndefined(this.rcdata)) {
+      if (tag !== this.rcdata) return;
+      this.rcdata = undefined;
+    }
+    this.end(tag);
+  }
+
+  protected override handleData(data: string): void {
+    if (Predicate.isUndefined(this.rcdata)) this.data(data);
+  }
+
+  protected start(_tag: string, _attrs: ReadonlyMap<string, string>, _closed: boolean): void {}
+  protected end(_tag: string): void {}
+  protected data(_data: string): void {}
+}
+
+const toAttrMap = (attrs: Attrs): ReadonlyMap<string, string> =>
+  new Map(attrs.map(([name, value]) => [name.toLowerCase(), value ?? ""] as const));
+
+type Span = { readonly begin: Pos; readonly end: Pos; readonly closed: boolean };
+
+/** The stamp attribute of either brand name. */
+const hasStampAttr = (a: ReadonlyMap<string, string>): boolean =>
+  a.has("data-pressbed-ui") || a.has("data-tailplan-ui");
+
+/** Find the spans of a Pigment style block and the meta tags it added. */
+class StampFinder extends Parser {
+  readonly spans: Array<Span> = [];
+  private openStyle: Pos | undefined = undefined;
+
+  protected override start(tag: string, a: ReadonlyMap<string, string>, closed: boolean): void {
+    if (tag === "style") {
+      if ((a.get("id") === "tp-ui" || a.get("id") === "pb-ui") && hasStampAttr(a)) {
+        if (closed) this.spans.push({ begin: this.getpos(), end: this.afterTag(), closed: true });
+        else this.openStyle = this.getpos();
+      }
+    } else if (tag === "meta" && hasStampAttr(a)) {
+      this.spans.push({ begin: this.getpos(), end: this.afterTag(), closed: true });
+    }
+  }
+
+  protected override end(tag: string): void {
+    if (tag === "style" && Predicate.isNotUndefined(this.openStyle)) {
+      this.spans.push({ begin: this.openStyle, end: this.getpos(), closed: false });
+      this.openStyle = undefined;
+    }
+  }
+}
+
+// Context and modifier validation.
+
+const validContext = (kind: T.Kind, value: string): boolean =>
+  kind === "theme" ? Option.isSome(T.resolveTheme(value)) : Object.hasOwn(T.surfaces(), value);
+
+/** Return (selector value, solver spec) for a modifier attribute, or a warning. */
+const modifier = (
+  kind: string,
+  value: string,
+  warnings: Array<string>,
+): readonly [string, string | number] | undefined => {
+  if (kind === "accent") {
+    if (Object.hasOwn(T.accents(), value)) return [value, value];
+  } else if (kind === "viz") {
+    if (Object.hasOwn(T.vizSets(), value)) return [value, value];
+  } else if (kind === "seed") {
+    if (S.isHex(value)) return [value.toLowerCase(), S.normalizeHex(value)];
+  } else if (kind === "hue") {
+    if (isHue(value)) return [value, Number(value)];
+  }
+  warnings.push(`Unknown data-ui-${kind}: ${value}`);
+  return undefined;
+};
+
+const attrSelector = (kind: string, value: string): string =>
+  `[data-ui-${kind}="${value}"${kind === "seed" ? " i" : ""}]`;
+
+/** Return the preset id and pinned mode for a context key. */
+const resolve = (ctx: Ctx): readonly [T.Kind, string, S.Mode | undefined] => {
+  const [kind, value] = ctx;
+  if (kind === "theme") {
+    // Contexts are validated when they are collected, so a miss here is a defect.
+    const [ident, pinned] = Option.getOrThrow(T.resolveTheme(value));
+    return ["theme", ident, pinned];
+  }
+  return ["surface", value, undefined];
+};
+
+/**
+ * Return selectors for one contrast value X and an optional accent A.
+ *
+ * In an island scope, a plain selector matches only descendants of the scope root.
+ * The :scope forms reach the island root and its ancestors outside the scope.
+ */
+const contrastForms = (
+  x: string,
+  a: string | undefined,
+  island: boolean,
+): ReadonlyArray<string> => {
+  if (Predicate.isUndefined(a)) return island ? [`:scope${x}`, x, `${x} :scope`] : [x];
+  const forms = [x + a, `${x} ${a}`, `${a} ${x}`];
+  if (island)
+    forms.push(
+      `:scope${x}${a}`,
+      `:scope${x} ${a}`,
+      `:scope${a} ${x}`,
+      `${x} :scope${a}`,
+      `${x} :scope ${a}`,
+    );
+  return forms;
+};
+
+// Scanner.
+
+/** Collect the Pigment features that one page uses. */
+export class Scanner extends Parser {
+  readonly f: Features = newFeatures();
+  private readonly stack: Array<Frame> = [];
+  private inStyle = false;
+  private bodyStarted = false;
+  private seenHtml = false;
+
+  private top(): Frame {
+    return (
+      this.stack[this.stack.length - 1] ?? {
+        tag: "",
+        ctx: ROOT,
+        accent: undefined,
+        contrast: undefined,
+      }
+    );
+  }
+
+  private inInert(): boolean {
+    return this.stack.some((fr) => INERT_TAGS.includes(fr.tag));
+  }
+
+  protected override start(tag: string, a: ReadonlyMap<string, string>, closed: boolean): void {
+    const f = this.f;
+    for (const key of a.keys()) f.attrs.add(key);
+    const isRoot = tag === "html" && !this.seenHtml;
+    if (isRoot) {
+      this.seenHtml = true;
+      f.htmlOpen = this.afterTag();
+      f.rootAttrs = new Map(Array.from(a).filter(([k]) => k.startsWith("data-ui-")));
+    } else if (tag === "head" && Predicate.isUndefined(f.headOpen)) {
+      f.headOpen = this.afterTag();
+    } else if (
+      tag === "body" ||
+      (!HEAD_TAGS.includes(tag) && tag !== "html" && tag !== "head" && !this.inInert())
+    ) {
+      this.bodyStarted = true;
+    }
+    if (tag === "meta") {
+      const name = (a.get("name") ?? "").toLowerCase();
+      if (UI_META_NAMES.includes(name)) {
+        const content = a.get("content") ?? "";
+        const lowered = pyStrip(content).toLowerCase();
+        f.optedIn = lowered !== "0" && lowered !== "false";
+        for (const [key, value] of parseMeta(content)) f.meta.set(key, value);
+      } else if (name === "theme-color") {
+        f.themeColor = true;
+      }
+    }
+    const isSheet =
+      tag === "style" ||
+      (tag === "link" && (a.get("rel") ?? "").toLowerCase().includes("stylesheet"));
+    if (Predicate.isUndefined(f.firstStyle) && isSheet && !this.bodyStarted && !this.inInert()) {
+      f.firstStyle = this.getpos();
+    }
+    const style = a.get("style");
+    if (Predicate.isNotUndefined(style) && style.length > 0) {
+      f.customCss.push(style);
+      const plain = stripComments(style);
+      if (plain.includes("--tp-hue")) f.tpHueInline = true;
+      if (VIZ_VAR_RE.test(plain)) f.vizNeeded = true;
+    }
+    if (a.has("data-ui-hue-var")) f.hueVar = true;
+    const slot = a.get("data-slot");
+    if (Predicate.isNotUndefined(slot)) {
+      f.slotCount += 1;
+      f.slots.set(slot, (f.slots.get(slot) ?? 0) + 1);
+      if (VIZ_SLOTS.includes(slot)) f.vizNeeded = true;
+    }
+    const parent = this.top();
+    // The Composer checks the root attributes once, with the meta tag.
+    const frame = isRoot ? parent : this.frame(tag, a, parent);
+    if (tag === "style" && !closed) this.inStyle = true;
+    if (!closed && !VOID_TAGS.includes(tag)) {
+      this.stack.push({ tag, ctx: frame.ctx, accent: frame.accent, contrast: frame.contrast });
+    }
+  }
+
+  private frame(tag: string, a: ReadonlyMap<string, string>, parent: Frame): Frame {
+    const f = this.f;
+    let ctx: CtxKey = parent.ctx;
+    let accent = parent.accent;
+    let contrast = parent.contrast;
+    for (const kind of ["theme", "surface"] as const) {
+      const value = a.get(`data-ui-${kind}`);
+      if (Predicate.isUndefined(value)) continue;
+      f.attrKinds.add(kind);
+      if (!validContext(kind, value)) {
+        f.warnings.push(`Unknown data-ui-${kind}: ${value}`);
+        continue;
+      }
+      const next: Ctx = [kind, value];
+      ctx = next;
+      accent = undefined;
+      if (!f.contexts.some((c) => sameCtx(c, next))) f.contexts.push(next);
+    }
+    let spec: AccentRef | undefined = undefined;
+    for (const kind of ["accent", "seed", "hue", "viz"]) {
+      const value = a.get(`data-ui-${kind}`);
+      if (Predicate.isUndefined(value)) continue;
+      const parsed = modifier(kind, value, f.warnings);
+      if (Predicate.isUndefined(parsed)) continue;
+      f.attrKinds.add(kind);
+      if (kind === "viz") f.vizNeeded = true;
+      if (kind === "seed") f.seeds.push(S.normalizeHex(value));
+      const entry: Modifier = [ctx, kind, parsed[0], parsed[1]];
+      if (
+        !f.modifiers.some(
+          (m) =>
+            sameCtx(m[0], entry[0]) && m[1] === entry[1] && m[2] === entry[2] && m[3] === entry[3],
+        )
+      ) {
+        f.modifiers.push(entry);
+      }
+      if (kind !== "viz") spec = [kind, parsed[0], parsed[1]];
+    }
+    if (Predicate.isNotUndefined(spec)) accent = spec;
+    const contrastValue = a.get("data-ui-contrast");
+    let explicit = false;
+    if (Predicate.isNotUndefined(contrastValue)) {
+      if (isContrast(contrastValue)) {
+        f.attrKinds.add("contrast");
+        contrast = contrastValue;
+        explicit = true;
+      } else {
+        f.warnings.push(`Unknown data-ui-contrast: ${contrastValue}`);
+      }
+    }
+    const mode = a.get("data-ui-mode");
+    if (Predicate.isNotUndefined(mode)) {
+      if (isRootMode(mode)) f.modes.add(mode);
+      else f.warnings.push(`Unknown data-ui-mode: ${mode}`);
+    }
+    const changed = Predicate.isNotUndefined(spec) || explicit || !sameCtx(ctx, parent.ctx);
+    if (Predicate.isNotUndefined(contrast) && changed) {
+      const entry: ContrastEntry = [ctx, accent, contrast];
+      const seen = f.contrasts.some(
+        (c) => sameCtx(c[0], entry[0]) && sameAccent(c[1], entry[1]) && c[2] === entry[2],
+      );
+      if (!seen) f.contrasts.push(entry);
+    }
+    return { tag, ctx, accent, contrast };
+  }
+
+  protected override end(tag: string): void {
+    if (tag === "head") {
+      if (Predicate.isUndefined(this.f.headEnd)) this.f.headEnd = this.getpos();
+      this.bodyStarted = true;
+    }
+    if (tag === "style") this.inStyle = false;
+    for (let i = this.stack.length - 1; i >= 0; i--) {
+      if (this.stack[i]?.tag === tag) {
+        this.stack.length = i;
+        break;
+      }
+    }
+  }
+
+  protected override data(data: string): void {
+    if (this.inStyle) {
+      this.f.customCss.push(data);
+      if (TP_HUE_SET_RE.test(data.replace(CSS_TOKEN_RE, " "))) this.f.tpHueSheet = true;
+      if (VIZ_VAR_RE.test(stripComments(data))) this.f.vizNeeded = true;
+    }
+  }
+}
+
+// Composer.
+
+/** Turn scanned features into the tp.tokens rules. */
+export class Composer {
+  readonly f: Features;
+  readonly target: Target;
+  readonly warnings: Array<string>;
+  readonly rootAttrs: ReadonlyMap<string, string>;
+  readonly rootCtx: Ctx;
+  readonly rootAccent: AccentRef | undefined;
+  readonly rootViz: string | undefined;
+  readonly vizNeeded: boolean;
+  readonly rootContrast: S.Contrast;
+  readonly rootMode: RootMode;
+
+  constructor(f: Features, target: Target) {
+    this.f = f;
+    this.target = target;
+    this.warnings = [...f.warnings];
+    for (const key of f.meta.keys()) {
+      if (!META_KEYS.includes(key)) this.warnings.push(`Unknown pressbed-ui meta key: ${key}`);
+    }
+    const metaAttrs = new Map(
+      Array.from(f.meta)
+        .filter(([k]) => META_KEYS.includes(k))
+        .map(([k, v]) => [`data-ui-${k}`, v] as const),
+    );
+    const root = new Map([...metaAttrs, ...f.rootAttrs]);
+    this.rootAttrs = root;
+    const sources = [
+      { map: f.rootAttrs, isMeta: false },
+      { map: metaAttrs, isMeta: true },
+    ];
+    let rootCtx: Ctx | undefined = undefined;
+    for (const { map, isMeta } of sources) {
+      for (const kind of ["theme", "surface"] as const) {
+        const key = `data-ui-${kind}`;
+        const value = map.get(key);
+        if (Predicate.isUndefined(value) || (isMeta && f.rootAttrs.has(key))) continue;
+        if (!validContext(kind, value))
+          this.warnings.push(`Unknown root data-ui-${kind}: ${value}`);
+        else if (Predicate.isUndefined(rootCtx)) rootCtx = [kind, value];
+      }
+    }
+    this.rootCtx = rootCtx ?? ["theme", T.DEFAULT_THEME];
+    let rootAccent: AccentRef | undefined = undefined;
+    for (const { map, isMeta } of sources) {
+      for (const kind of ["accent", "seed", "hue"]) {
+        const key = `data-ui-${kind}`;
+        const value = map.get(key);
+        if (Predicate.isUndefined(value) || (isMeta && f.rootAttrs.has(key))) continue;
+        const parsed = modifier(kind, value, this.warnings);
+        if (Predicate.isNotUndefined(parsed) && Predicate.isUndefined(rootAccent)) {
+          rootAccent = [kind, parsed[0], parsed[1]];
+          const spec = parsed[1];
+          if (kind === "seed" && Predicate.isString(spec) && !f.seeds.includes(spec))
+            f.seeds.push(spec);
+        }
+      }
+    }
+    this.rootAccent = rootAccent;
+    const viz = root.get("data-ui-viz");
+    this.rootViz =
+      Predicate.isNotUndefined(viz) && Object.hasOwn(T.vizSets(), viz) ? viz : undefined;
+    if (Predicate.isNotUndefined(viz) && Predicate.isUndefined(this.rootViz)) {
+      this.warnings.push(`Unknown root data-ui-viz: ${viz}`);
+    }
+    this.vizNeeded = f.vizNeeded || Predicate.isNotUndefined(this.rootViz);
+    const contrast = root.get("data-ui-contrast") ?? "normal";
+    if (isContrast(contrast)) {
+      this.rootContrast = contrast;
+    } else {
+      this.warnings.push(`Unknown root data-ui-contrast: ${contrast}`);
+      this.rootContrast = "normal";
+    }
+    const mode = root.get("data-ui-mode") ?? "auto";
+    if (isRootMode(mode)) {
+      this.rootMode = mode;
+    } else {
+      this.warnings.push(`Unknown root data-ui-mode: ${mode}`);
+      this.rootMode = "auto";
+    }
+    if (f.tpHueSheet && !f.hueVar) {
+      this.warnings.push("A style sheet sets --tp-hue. Add data-ui-hue-var to those elements.");
+    }
+  }
+
+  /** Return (kind, ident, pinned, scope prelude) for a context key. */
+  ctx(ctx: CtxKey): readonly [T.Kind, string, S.Mode | undefined, string | undefined] {
+    const key = ctx === ROOT ? this.rootCtx : ctx;
+    const [kind, ident, pinned] = resolve(key);
+    const sel = ctx === ROOT ? undefined : `${attrSelector(ctx[0], ctx[1])}:not(:root)`;
+    return [kind, ident, pinned, sel];
+  }
+
+  contextRule(ctx: CtxKey): string {
+    const [kind, ident, pinned] = this.ctx(ctx);
+    const accent = ctx === ROOT ? this.rootAccent : undefined;
+    const viz = ctx === ROOT ? this.rootViz : undefined;
+    const decls = this.contextDecls(kind, ident, pinned, accent, viz);
+    if (ctx === ROOT) {
+      if (Predicate.isUndefined(pinned)) decls.unshift(`color-scheme:${SCHEME[this.rootMode]}`);
+      return T.rule(":root", decls);
+    }
+    // Zero-specificity :not(:root), so a root attribute never takes island paint.
+    return T.rule(`:where(:not(:root))${attrSelector(ctx[0], ctx[1])}`, decls);
+  }
+
+  private contextDecls(
+    kind: T.Kind,
+    ident: string,
+    pinned: S.Mode | undefined,
+    accent: AccentRef | undefined,
+    viz: string | undefined,
+  ): Array<string> {
+    const contrast = this.rootContrast;
+    let decls = [...T.contextDecls(kind, ident, { pinned, contrast })];
+    if (Predicate.isNotUndefined(accent)) {
+      const extra = T.accentDecls(kind, ident, accent[2], { pinned, contrast });
+      const names = new Set(extra.map((d) => d.split(":", 1)[0]));
+      decls = [...decls.filter((d) => !names.has(d.split(":", 1)[0])), ...extra];
+    }
+    if (this.vizNeeded) {
+      decls.push(
+        ...T.vizDecls(
+          kind,
+          ident,
+          Predicate.isNotUndefined(viz) && viz.length > 0 ? viz : T.contextViz(kind, ident),
+          { pinned },
+        ),
+      );
+    }
+    return decls;
+  }
+
+  private modifierRules(ctx: CtxKey): ReadonlyArray<string> {
+    const out: Array<string> = [];
+    const [ckind, ident, pinned, sel] = this.ctx(ctx);
+    for (const [entryCtx, kind, value, spec] of this.f.modifiers) {
+      if (!sameCtx(entryCtx, ctx)) continue;
+      const attr = attrSelector(kind, value);
+      const selector = Predicate.isUndefined(sel) ? attr : `:scope${attr},${attr}`;
+      if (kind === "viz") {
+        out.push(T.rule(selector, T.vizDecls(ckind, ident, String(spec), { pinned })));
+      } else {
+        out.push(
+          T.rule(
+            selector,
+            T.accentDecls(ckind, ident, spec, { pinned, contrast: this.rootContrast }),
+          ),
+        );
+      }
+    }
+    return out;
+  }
+
+  /** Return the contrast entries to emit, in document order. */
+  private contrastEntries(): ReadonlyArray<ContrastEntry> {
+    const entries = [...this.f.contrasts];
+    // Later rules win at equal specificity, so a nested override comes after its region.
+    return entries.some(([, , c]) => c !== this.rootContrast) ? entries : [];
+  }
+
+  private contrastRules(ctx: CtxKey): ReadonlyArray<string> {
+    const out: Array<string> = [];
+    const [kind, ident, pinned, sel] = this.ctx(ctx);
+    for (const [entryCtx, accent, contrast] of this.contrastEntries()) {
+      if (!sameCtx(entryCtx, ctx)) continue;
+      const x = attrSelector("contrast", contrast);
+      const island = Predicate.isNotUndefined(sel);
+      let inner: ReadonlyArray<string>;
+      let spec: string | number | undefined;
+      if (Predicate.isUndefined(accent)) {
+        inner = contrastForms(x, undefined, island);
+        spec =
+          ctx === ROOT && Predicate.isNotUndefined(this.rootAccent)
+            ? this.rootAccent[2]
+            : undefined;
+      } else {
+        inner = contrastForms(x, attrSelector(accent[0], accent[1]), island);
+        spec = accent[2];
+      }
+      out.push(T.rule(inner.join(","), T.contrastDecls(kind, ident, spec, pinned, contrast)));
+    }
+    return out;
+  }
+
+  /**
+   * Return the modifier and contrast rules for one context.
+   * Rules sit in a donut scope when islands exist, so they stop at nested themes and surfaces.
+   */
+  scopedRules(ctx: CtxKey): string {
+    const rules = [...this.modifierRules(ctx), ...this.contrastRules(ctx)].join("");
+    if (rules.length === 0) return "";
+    const [, , , sel] = this.ctx(ctx);
+    if (Predicate.isUndefined(sel)) {
+      return this.f.contexts.length > 0 ? `@scope (:root) to ${ISLAND_LIMIT}{${rules}}` : rules;
+    }
+    return `@scope (${sel}) to ${ISLAND_LIMIT}{${rules}}`;
+  }
+
+  modifierRuleList(): ReadonlyArray<string> {
+    return [ROOT as CtxKey, ...this.f.contexts].flatMap((ctx) => this.modifierRules(ctx));
+  }
+
+  contrastRuleList(): ReadonlyArray<string> {
+    return [ROOT as CtxKey, ...this.f.contexts].flatMap((ctx) => this.contrastRules(ctx));
+  }
+
+  hasEnvelope(): boolean {
+    return this.f.tpHueInline || this.f.hueVar;
+  }
+
+  hueEnvelope(): string {
+    if (!this.hasEnvelope()) return "";
+    const [kind, ident] = this.ctx(ROOT);
+    const primary = T.modeTokens(kind, ident, S.LIGHT)["primary"] ?? "";
+    const hue = pyRound(S.hexToOklch(primary)[2]);
+    // Never on :root: the envelope binds only to elements that opt in.
+    return `${HUE_VAR_SEL}{${S.hueEnvelopeCss(hue)}}`;
+  }
+
+  modeRules(): ReadonlyArray<string> {
+    return MODES.filter((m) => this.f.modes.has(m)).map(
+      (m) => `${attrSelector("mode", m)}{color-scheme:${SCHEME[m]}}`,
+    );
+  }
+
+  hoverRule(): string {
+    const selectors = [
+      ":root",
+      ...["theme", "surface", "accent", "seed", "hue", "contrast"]
+        .filter((k) => this.f.attrKinds.has(k))
+        .map((k) => `[data-ui-${k}]`),
+    ];
+    if (this.hasEnvelope()) selectors.push(HUE_VAR_SEL);
+    return T.rule(selectors.join(","), [
+      "--primary-hover:color-mix(in oklab,var(--primary) 86%,var(--foreground))",
+      "--primary-hover-ink:color-mix(in oklab,var(--primary-ink) 78%,var(--foreground))",
+      "--accent-hover:color-mix(in oklab,var(--accent) 82%,var(--primary))",
+    ]);
+  }
+
+  tokensCss(): string {
+    const contexts: ReadonlyArray<CtxKey> = [ROOT, ...this.f.contexts];
+    const rules = [
+      this.contextRule(ROOT),
+      ...this.f.contexts.map((ctx) => this.contextRule(ctx)),
+      this.hueEnvelope(),
+      ...contexts.map((ctx) => this.scopedRules(ctx)),
+      ...this.modeRules(),
+      this.hoverRule(),
+    ];
+    return `@layer tp.tokens{${rules.filter((r) => r.length > 0).join("")}}`;
+  }
+
+  wants(condition: Condition): boolean {
+    if (condition.kind === "always") return true;
+    if (condition.kind === "standalone") return this.target === "standalone";
+    if (condition.kind === "island") return this.f.contexts.length > 0 || this.f.modes.size > 0;
+    if (condition.kind === "slot") return condition.values.some((v) => this.f.slots.has(v));
+    return condition.values.some((v) => this.f.attrs.has(v));
+  }
+
+  css(): string {
+    const parts: Array<string> = [];
+    for (const chunk of chunks()) {
+      if (this.wants(chunk.condition)) parts.push(chunk.css);
+      if (chunk.file === TOKENS_AFTER && chunk.id === "canvas") parts.push(this.tokensCss());
+    }
+    return parts.join("");
+  }
+}
+
+// Offsets.
+
+const lineStarts = (text: string): ReadonlyArray<number> => {
+  const starts = [0];
+  for (let i = 0; i < text.length; i++) if (text.charAt(i) === "\n") starts.push(i + 1);
+  return starts;
+};
+
+const offsetOf = (lines: ReadonlyArray<number>, pos: Pos): number =>
+  (lines[pos[0] - 1] ?? 0) + pos[1];
+
+const run = <P extends HtmlParser>(parser: P, html: string): P => {
+  parser.parse(html);
+  return parser;
+};
+
+/** Remove a Pigment style block and the meta tags it added. */
+export const stripStamp = (html: string): string => {
+  const { spans } = run(new StampFinder(), html);
+  if (spans.length === 0) return html;
+  const lines = lineStarts(html);
+  const cuts = spans
+    .map(({ begin, end, closed }) => {
+      const a = offsetOf(lines, begin);
+      const b = closed ? offsetOf(lines, end) : html.indexOf(">", offsetOf(lines, end)) + 1;
+      return [a, b] as const;
+    })
+    .sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  const out: Array<string> = [];
+  let at = 0;
+  for (const [a, b] of cuts) {
+    out.push(html.slice(at, a));
+    at = b;
+  }
+  out.push(html.slice(at));
+  return out.join("");
+};
+
+/** Return the features that one page uses. */
+export const scan = (html: string): Features => run(new Scanner(), html).f;
+
+/** Return true when a page has a pressbed-ui or tailplan-ui meta tag whose content is not 0 or false. */
+export const isOptedIn = (html: string): boolean => scan(stripStamp(html)).optedIn;
+
+/** Return only the Pigment CSS for one page. */
+export const buildCss = (html: string, target: Target = "standalone"): string =>
+  new Composer(scan(stripStamp(html)), target).css();
+
+export interface BundleMeta {
+  readonly uiVersion: string;
+  readonly target: Target;
+  readonly uiTheme: string | null;
+  readonly uiSurface: string | null;
+  readonly uiAccent: string;
+  readonly uiViz: string | null;
+  readonly uiCssBytes: number;
+  readonly customCssBytes: number;
+  readonly uiSlotCount: number;
+  readonly hasDarkMode: boolean;
+  readonly sha256: string;
+  readonly seeds: ReadonlyArray<string>;
+  readonly warnings: ReadonlyArray<string>;
+}
+
+const DOCTYPE_RE = new RegExp(`^(?:${WS}|<!--.*?-->)*<!doctype[^>]*>`, "is");
+const utf8Length = (text: string): number => Buffer.byteLength(text, "utf8");
+
+/**
+ * Stamp the Pigment style block into a page.
+ * The function returns the new page and a metadata record. A second run gives the same page.
+ */
+export const bundle = (
+  html: string,
+  target: Target = "standalone",
+): readonly [string, BundleMeta] => {
+  const source = stripStamp(html);
+  const features = scan(source);
+  const composer = new Composer(features, target);
+  const css = composer.css();
+  const style = `<style id="tp-ui" data-tailplan-ui="${UI_VERSION}">${css}</style>`;
+  const [kind, ident, pinned] = composer.ctx(ROOT);
+  let metas = "";
+  if (target === "standalone" && !features.themeColor) {
+    const colors = T.themeColor(kind, ident);
+    const forced =
+      pinned ??
+      (composer.rootMode === "light" ? S.LIGHT : composer.rootMode === "dark" ? S.DARK : undefined);
+    for (const mode of S.MODES) {
+      metas +=
+        `<meta name="theme-color" media="(prefers-color-scheme: ${mode})" ` +
+        `content="${colors[forced ?? mode]}" data-tailplan-ui>`;
+    }
+  }
+  const lines = lineStarts(source);
+  const anchor = features.firstStyle ?? features.headEnd ?? features.headOpen ?? features.htmlOpen;
+  let at: number;
+  if (Predicate.isNotUndefined(anchor)) {
+    at = offsetOf(lines, anchor);
+  } else {
+    const doctype = DOCTYPE_RE.exec(source);
+    at = doctype === null ? 0 : doctype[0].length;
+  }
+  const out = source.slice(0, at) + metas + style + source.slice(at);
+  const rootAccent = composer.rootAccent;
+  let uiAccent: string;
+  if (Predicate.isNotUndefined(rootAccent)) {
+    uiAccent = rootAccent[1];
+  } else if (kind === "theme") {
+    uiAccent = T.presets().get(ident)?.accentName ?? ident;
+  } else {
+    uiAccent = T.surfaces()[ident]?.accent ?? ident;
+  }
+  const custom = features.customCss.join("");
+  const meta: BundleMeta = {
+    uiVersion: UI_VERSION,
+    target,
+    uiTheme: composer.rootCtx[0] === "theme" ? composer.rootCtx[1] : null,
+    uiSurface: composer.rootCtx[0] === "surface" ? composer.rootCtx[1] : null,
+    uiAccent,
+    uiViz: composer.vizNeeded ? (composer.rootViz ?? T.contextViz(kind, ident)) : null,
+    uiCssBytes: utf8Length(css),
+    customCssBytes: utf8Length(custom),
+    uiSlotCount: features.slotCount,
+    hasDarkMode: pinned !== S.LIGHT && composer.rootMode !== "light",
+    sha256: createHash("sha256").update(out, "utf8").digest("hex"),
+    seeds: Array.from(new Set(features.seeds)).sort(),
+    warnings: Array.from(new Set(composer.warnings)),
+  };
+  return [out, meta];
+};

@@ -18,9 +18,30 @@
     "LICENSE",
     "THIRD_PARTY_NOTICES.md"
   ],
+  "scripts": {
+    "format": "oxfmt packages",
+    "format:check": "oxfmt --check packages",
+    "lint": "oxlint -c .oxlintrc.jsonc packages --deny-warnings",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "ci": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test",
+    "prepare": "effect-tsgo patch"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.1.7",
+    "@effect/tsgo": "0.74.1",
+    "@effect/vitest": "4.1.7",
+    "@types/node": "26.6.11",
+    "effect": "4.1.7",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
   "engines": {
     "node": ">=18"
   },
+  "packageManager": "pnpm@12.23.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/justcarlson/taildoc.git"

@@ -8,8 +8,8 @@
  * `Store.layer(dataDir)` needs `Audit` (from `@pressbed/core`), `FileSystem` and `Path`. The database
  * file is `pressbed.db`, or an existing `tailplan.db` opened in place.
  */
-import { Context, Effect, Layer } from "effect";
-import type { FileSystem, Path } from "effect";
+import { Context, Effect, FileSystem, Layer } from "effect";
+import type { Path } from "effect";
 import * as Client from "effect/sql/SqlClient";
 import { SqliteClient } from "@effect/sql-sqlite-node";
 import { join, resolve } from "node:path";
@@ -214,9 +214,20 @@ export class Store extends Context.Service<Store, StoreShape>()("@pressbed/serve
     const root = resolve(dataDir);
     return Layer.unwrap(
       Effect.gen(function* () {
+        // Check before anything is created: an empty `pressbed.db` would hide a pre-SQLite folder.
+        const fs = yield* FileSystem.FileSystem;
+        const filename = yield* resolveDbPath(root).pipe(Effect.mapError(unavailable));
+        const hasDatabase = yield* fs.exists(filename).pipe(Effect.mapError(unavailable));
+        const hasLegacy = yield* fs
+          .exists(join(root, "metadata.json"))
+          .pipe(Effect.mapError(unavailable));
+        if (!hasDatabase && hasLegacy) {
+          return yield* new StorageError({
+            message: "Found a legacy metadata.json and no SQLite database. Migrate it first.",
+          });
+        }
         yield* ensurePrivateDir(join(root, "drafts"));
         yield* ensurePrivateDir(root);
-        const filename = yield* resolveDbPath(root).pipe(Effect.mapError(unavailable));
         const sqlite = SqliteClient.layer({ filename }).pipe(
           Layer.catchTag("SqlError", () => Layer.effectContext(Effect.fail(unavailable()))),
         );

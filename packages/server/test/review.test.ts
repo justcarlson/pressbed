@@ -5,7 +5,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Predicate } from "effect";
 import { TestClock } from "effect/testing";
-import { rmSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { AuthConfig, draftRole } from "../src/store/rbac.ts";
@@ -208,4 +208,55 @@ describe("draftRole", () => {
     assert.strictEqual(draftRole(verified, private_, grants, auth), "editor");
     assert.isNull(draftRole({ ...verified, emailVerified: false }, private_, grants, auth));
   });
+});
+
+describe("workspace names that match Object.prototype", () => {
+  const stranger = { accountId: "acct-2", workspaces: { alpha: "viewer" } };
+  const draft = { draftId: "abc", accountId: "local", visibility: "private", workspace: "alpha" };
+  const auth = new AuthConfig();
+
+  it("does not grant access through a workspace grant named after a prototype property", () => {
+    for (const name of ["constructor", "toString", "hasOwnProperty", "__proto__"]) {
+      const grants = [{ type: "workspace", value: name, role: "viewer" }];
+      assert.isNull(draftRole(stranger, { ...draft, workspace: "other" }, grants, auth), name);
+      assert.isNull(draftRole({ accountId: "acct-2" }, draft, grants, auth), name);
+    }
+  });
+
+  it("does not make a draft in such a workspace visible to a non-member", () => {
+    for (const name of ["constructor", "toString", "__proto__"]) {
+      const inside = { ...draft, visibility: "workspace", workspace: name };
+      assert.isNull(draftRole(stranger, inside, [], auth), name);
+    }
+  });
+
+  it("still grants a real workspace grant", () => {
+    const grants = [{ type: "workspace", value: "alpha", role: "editor" }];
+    assert.strictEqual(draftRole(stranger, draft, grants, auth), "editor");
+  });
+});
+
+describe("legacy metadata.json", () => {
+  it.live("fails closed and creates no database", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const dir = yield* tempDir;
+        const data = join(dir, "legacy");
+        mkdirSync(data, { recursive: true });
+        writeFileSync(join(data, "metadata.json"), '{"drafts": {}}');
+        const failure = yield* Effect.flip(
+          Effect.gen(function* () {
+            const store = yield* Store;
+            return store.root;
+          }).pipe(Effect.provide(storeLayer(data))),
+        );
+        assert.isTrue(Predicate.isTagged(failure, "StorageError"));
+        assert.deepStrictEqual(
+          readdirSync(data).filter((name) => name.includes(".db")),
+          [],
+        );
+        assert.deepStrictEqual(readdirSync(data), ["metadata.json"]);
+      }),
+    ),
+  );
 });

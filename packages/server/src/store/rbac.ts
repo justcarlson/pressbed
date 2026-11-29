@@ -25,6 +25,14 @@ import { asDoc, asString } from "./util.ts";
 export const VISIBILITY_RANK: Readonly<Record<string, number>> = Object.fromEntries(
   VISIBILITIES.map((name, rank) => [name, rank]),
 );
+
+/**
+ * The level of a workspace by name, from the record's own keys only. A name such as `constructor`
+ * or `toString` is user data and must never reach `Object.prototype`.
+ */
+const ownLevel = (workspaces: Readonly<Record<string, string>>, name: string): string | undefined =>
+  Object.hasOwn(workspaces, name) ? workspaces[name] : undefined;
+
 export const ROLE_RANK: Readonly<Record<string, number>> = {
   viewer: 1,
   editor: 2,
@@ -123,8 +131,14 @@ export class RBACPolicy {
         instanceRole = rule.instanceRole;
       }
       for (const [name, level] of Object.entries(rule.workspaces)) {
-        if ((ROLE_RANK[level] ?? 0) > (ROLE_RANK[workspaces[name] ?? ""] ?? 0)) {
-          workspaces[name] = level;
+        if ((ROLE_RANK[level] ?? 0) > (ROLE_RANK[ownLevel(workspaces, name) ?? ""] ?? 0)) {
+          // `defineProperty`, so a workspace named `__proto__` stays a plain own key.
+          Object.defineProperty(workspaces, name, {
+            value: level,
+            enumerable: true,
+            writable: true,
+            configurable: true,
+          });
         }
       }
       preferred = preferred ?? rule.defaultWorkspace;
@@ -211,7 +225,7 @@ export interface Grant {
 export const effectiveVisibility = (draft: Doc, auth: AuthConfig): string => {
   const raw = asString(draft["visibility"]);
   let value = raw !== undefined && raw !== "" ? raw : auth.defaultVisibility;
-  if (VISIBILITY_RANK[value] === undefined) {
+  if (!Object.hasOwn(VISIBILITY_RANK, value)) {
     value = "private";
   }
   return (VISIBILITY_RANK[value] ?? 0) <= (VISIBILITY_RANK[auth.maxVisibility] ?? 0)
@@ -255,12 +269,12 @@ export const sharedRole = (
       (grant.type === "email" && email !== null && grant.value === email.toLowerCase()) ||
       (grant.type === "tailscale_login" && login !== null && grant.value === login) ||
       (grant.type === "group" && groups.has(grant.value)) ||
-      (grant.type === "workspace" && grant.value in workspaces)
+      (grant.type === "workspace" && ownLevel(workspaces, grant.value) !== undefined)
     ) {
       roles.push(grant.role);
     }
   }
-  const member = workspaces[draftWorkspace(draft, auth)];
+  const member = ownLevel(workspaces, draftWorkspace(draft, auth));
   if (member === "admin") {
     roles.push("editor");
   } else if (
@@ -331,7 +345,8 @@ export const draftRole = (
 /** True when the identity may place drafts in the workspace by name. */
 export const workspaceAllowed = (identity: Identity, workspace: string): boolean =>
   identity.instanceRole === "admin" ||
-  (ROLE_RANK[(identity.workspaces ?? {})[workspace] ?? ""] ?? 0) >= (ROLE_RANK["editor"] ?? 0);
+  (ROLE_RANK[ownLevel(identity.workspaces ?? {}, workspace) ?? ""] ?? 0) >=
+    (ROLE_RANK["editor"] ?? 0);
 
 /** The workspaces the identity may publish to. The default workspace comes first. */
 export const publishWorkspaces = (

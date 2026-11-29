@@ -1228,13 +1228,32 @@ class _RunningServer:
         return raw_http(self.port, method, path, body, headers, host=self.host)
 
 
-@unittest.skipUnless(base_url_target(), "Set TAILPLAN_TEST_BASE_URL to check a server that already runs")
 class BaseUrlSmokeTests(unittest.TestCase):
-    """Read-only checks plus one upload round trip when `TAILPLAN_TEST_TOKEN` is set."""
+    """Check a server by its base URL.
+
+    `TAILPLAN_TEST_BASE_URL` (and `TAILPLAN_TEST_TOKEN`) point at a server that already runs.
+    When it is unset, the class starts its own server and uses the same URL path, so CI skips nothing.
+    """
+
+    own_server: ClassVar[object | None] = None
+    base_url: ClassVar[str] = ""
+    token: ClassVar[str | None] = None
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temporary = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.temporary.cleanup)
+        if base_url_target():
+            cls.base_url = base_url_target() or ""
+            cls.token = os.environ.get("TAILPLAN_TEST_TOKEN") or None
+            return
+        cls.own_server = ServerProcess(Path(cls.temporary.name), default_server_command()).start()
+        cls.addClassCleanup(cls.own_server.stop)
+        cls.base_url = f"http://127.0.0.1:{cls.own_server.port}"
+        cls.token = TOKEN
 
     def setUp(self) -> None:
-        self.handle = _RunningServer(base_url_target() or "")
-        self.token = os.environ.get("TAILPLAN_TEST_TOKEN") or None
+        self.handle = _RunningServer(self.base_url)
 
     def test_probes_and_catalogs(self) -> None:
         client = Client(self.handle, None)
@@ -1251,7 +1270,7 @@ class BaseUrlSmokeTests(unittest.TestCase):
 
     def test_upload_round_trip(self) -> None:
         if not self.token:
-            self.skipTest("Set TAILPLAN_TEST_TOKEN to upload")
+            self.skipTest("Set TAILPLAN_TEST_TOKEN to upload")  # only when a server URL is given without a token
         client = Client(self.handle, self.token)
         result = client.upload({"html": HTML_DOC})
         self.assertEqual(sha256(HTML_DOC), result["fileSha256"])

@@ -141,22 +141,28 @@ class ResolveConfigDirTests(unittest.TestCase):
     def test_home_defaults_to_user_home(self) -> None:
         from unittest.mock import patch
 
-        with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_value=Path(tmp)):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(Path, "home", return_value=Path(tmp)),
+        ):
             self.assertEqual(Path(tmp) / ".pressbed", brand.resolve_config_dir())
 
 
 class ResolveCookieTests(unittest.TestCase):
     def test_primary_wins(self) -> None:
         cookies = {"pressbed_session": "new", "tailplan_session": "old"}
-        self.assertEqual("new", brand.resolve_cookie(cookies, brand.SESSION_COOKIE, brand.LEGACY_SESSION_COOKIE))
+        got = brand.resolve_cookie(cookies, brand.SESSION_COOKIE, brand.LEGACY_SESSION_COOKIE)
+        self.assertEqual("new", got)
 
     def test_legacy_fallback(self) -> None:
         cookies = {"tailplan_session": "old"}
-        self.assertEqual("old", brand.resolve_cookie(cookies, brand.SESSION_COOKIE, brand.LEGACY_SESSION_COOKIE))
+        got = brand.resolve_cookie(cookies, brand.SESSION_COOKIE, brand.LEGACY_SESSION_COOKIE)
+        self.assertEqual("old", got)
 
     def test_empty_primary_falls_back(self) -> None:
         cookies = {"pressbed_session": "", "tailplan_session": "old"}
-        self.assertEqual("old", brand.resolve_cookie(cookies, brand.SESSION_COOKIE, brand.LEGACY_SESSION_COOKIE))
+        got = brand.resolve_cookie(cookies, brand.SESSION_COOKIE, brand.LEGACY_SESSION_COOKIE)
+        self.assertEqual("old", got)
 
     def test_missing_or_empty_is_none(self) -> None:
         self.assertIsNone(brand.resolve_cookie({}, "a", "b"))
@@ -238,9 +244,18 @@ class ConstantTests(unittest.TestCase):
         self.assertEqual("PRESSBED_", brand.ENV_PREFIX)
         self.assertEqual("TAILPLAN_", brand.LEGACY_ENV_PREFIX)
         self.assertEqual(("pb_", "tp_"), (brand.API_KEY_PREFIX, brand.LEGACY_API_KEY_PREFIX))
-        self.assertEqual(("pbc_", "tpc_"), (brand.CONNECT_CODE_PREFIX, brand.LEGACY_CONNECT_CODE_PREFIX))
-        self.assertEqual((".pressbed", ".tailplan"), (brand.CONFIG_DIR_NAME, brand.LEGACY_CONFIG_DIR_NAME))
-        self.assertEqual(("pressbed.db", "tailplan.db"), (brand.DB_FILENAME, brand.LEGACY_DB_FILENAME))
+        self.assertEqual(
+            ("pbc_", "tpc_"),
+            (brand.CONNECT_CODE_PREFIX, brand.LEGACY_CONNECT_CODE_PREFIX),
+        )
+        self.assertEqual(
+            (".pressbed", ".tailplan"),
+            (brand.CONFIG_DIR_NAME, brand.LEGACY_CONFIG_DIR_NAME),
+        )
+        self.assertEqual(
+            ("pressbed.db", "tailplan.db"),
+            (brand.DB_FILENAME, brand.LEGACY_DB_FILENAME),
+        )
 
     def test_cookie_names(self) -> None:
         self.assertEqual("pressbed_view", brand.VIEW_COOKIE)

@@ -423,9 +423,22 @@ class ContainerWorkflowTests(unittest.TestCase):
         build = next(step for step in steps if step.get("uses", "").startswith("docker/build-push-action@"))
         self.assertEqual({"linux/amd64", "linux/arm64"}, set(build["with"]["platforms"].split(",")))
         self.assertEqual("false", build["with"]["provenance"])
-        attest = next(step for step in steps if step.get("uses", "").startswith("actions/attest-build-provenance@"))
-        self.assertEqual("${{ steps.push.outputs.digest }}", attest["with"]["subject-digest"])
-        self.assertEqual("true", attest["with"]["push-to-registry"])
+        publish_if = self.workflow()["jobs"]["publish"]["if"]
+        self.assertIn("justcarlson/pressbed", publish_if)
+        self.assertIn("justcarlson/taildoc", publish_if)
+        attests = [
+            step
+            for step in steps
+            if step.get("uses", "").startswith("actions/attest-build-provenance@")
+        ]
+        self.assertEqual(2, len(attests))
+        self.assertEqual(
+            {"${{ env.PRIMARY_IMAGE }}", "${{ env.LEGACY_IMAGE }}"},
+            {step["with"]["subject-name"] for step in attests},
+        )
+        for attest in attests:
+            self.assertEqual("${{ steps.push.outputs.digest }}", attest["with"]["subject-digest"])
+            self.assertEqual("true", attest["with"]["push-to-registry"])
         checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
         self.assertEqual("false", checkout["with"]["persist-credentials"])
 

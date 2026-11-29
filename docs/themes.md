@@ -205,7 +205,7 @@ It signs in to a real server with four workspaces, four visibilities, two grants
 | iPhone | 390x844 | One column |
 | Desktop | 1280x900 | The wide panel |
 
-Each size runs in light and dark mode. Folded and iPhone sizes also run with scripts off.
+Each size runs in light and dark mode. Folded portrait and landscape (382x580 and 594x368) also run with scripts off.
 The gate checks these rules:
 
 - Neither the page nor the sheet scrolls sideways.

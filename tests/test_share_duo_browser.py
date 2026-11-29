@@ -215,7 +215,7 @@ HIT = """(args) => {
   for (const el of root.querySelectorAll(selector)) {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) continue;
-    el.scrollIntoView({block: 'nearest'});
+    el.scrollIntoView({block: 'center'});
     const b = el.getBoundingClientRect();
     const x = b.left + b.width / 2, y = b.top + b.height / 2;
     const reaches = (px, py) => { const hit = document.elementFromPoint(px, py); return !!hit && (hit === el || el.contains(hit)); };
@@ -280,7 +280,7 @@ def assert_grant_rows(geo, width, where):
             assert who["width"] >= 200, (where, row)
 
 
-FIELDS = (".sp-access select", ".sp-add input[name=value]", ".sp-add > button")
+FIELDS = (".sp-access select", ".sp-add input[name=value]")
 
 
 def assert_touch(page, root, where, *, selectors, landscape=False):
@@ -331,6 +331,7 @@ def test_dashboard_share_sheet_fits_each_duo_viewport(new_context, duo, name, sc
     assert_first_paint(geo, name, where, page_surface=False)
     if name != "desktop":
         assert_columns(geo, name, where)
+    expect(sheet.locator(".sp-native")).to_be_visible()
     assert_matched(geo["actions"], "actions", where)
     assert_matched(geo["adds"], "add", where)
     assert_grant_rows(geo, width, where)

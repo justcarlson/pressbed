@@ -287,7 +287,8 @@ dialog[open]{display:flex;flex-direction:column}
 # These bands stay clear of the widths that a Safari side strip toggles between (382-466, 594-678).
 _ADAPTIVE_CSS = """
 @media(max-width:700px),(max-height:480px){.page-head{margin-bottom:8px}.tabs{flex-wrap:nowrap;gap:0;margin-bottom:4px;align-items:stretch}.tab{min-height:44px;padding:0 8px;font-size:13px;gap:4px;flex:none;white-space:nowrap}.tab[data-more]{display:none}.views-more{display:block;position:relative;flex:none;margin:0 0 -1px auto}.toolbar{position:relative;flex-wrap:nowrap;gap:8px;min-height:48px;padding:2px 0;margin:0 0 4px}.search{flex:1 1 auto}.search input{height:44px;font-size:16px}.filters-menu{display:block;flex:none;margin:0}.filters-sheet{display:none}.filters-menu[open]+.filters-sheet{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:end;gap:10px 8px;position:absolute;top:calc(100%% + 4px);right:0;z-index:20;width:min(340px,100%%);max-height:min(65svh,360px);overflow-y:auto;padding:12px;background:var(--bg);border:1px solid var(--border-strong);border-radius:var(--radius);box-shadow:0 10px 40px rgba(0,0,0,.18)}.filters-sheet>*{grid-column:1/-1}.filters-sheet .field{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin:0}.filters-sheet .field:first-of-type{grid-column:1}.filters-sheet .field select{width:100%%;height:44px;font-size:16px}.filters-sheet .dir{grid-column:2;width:44px;min-height:44px}.filters-sheet .sheet-facets{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.filters-sheet .sheet-facets .label{width:100%%;font-size:12px;color:var(--muted)}.filters-sheet .apply,.filters-sheet .clear{min-height:44px}.filters-sheet .clear{display:flex;align-items:center;justify-content:center}.list{container-type:inline-size}.draft-row,.draft-row.shared,.draft-row:has(>.row-select:not([hidden])){min-height:48px;padding-top:0;padding-bottom:0}.draft-row{grid-template-columns:44px minmax(0,1fr) auto}.draft-row.shared{grid-template-columns:minmax(0,1fr) auto}.draft-row:has(>.row-select:not([hidden])){grid-template-columns:32px 44px minmax(0,1fr) auto}.draft-row .row-meta,.draft-row.shared .row-meta,.draft-row:has(>.row-select:not([hidden])) .row-meta{grid-column:auto;flex-wrap:nowrap;justify-content:flex-end;padding:0;gap:8px}.row-main{padding:0}.draft-row .row-meta>:not(time):not(.details):not(.share-link){display:none}.draft-row .row-meta .pill{height:22px;min-height:0;max-width:160px;overflow:hidden}.row-meta time{white-space:nowrap;text-align:right}}
-@container(max-width:340px){.list .draft-row:has(.share-link) .row-meta>time{display:none}}
+@container(max-width:380px){.list .draft-row:has(.share-link) .row-meta>time{display:none}}
+@container(max-width:340px){.list .draft-row .share-link .dot{display:none}}
 @container(min-width:520px){.list .draft-row .row-meta>a.pill:first-child{display:inline-flex}}
 @container(min-width:720px){.list .draft-row .row-meta>.ver,.list .draft-row .row-meta>.vis{display:inline-flex}}
 @media(max-width:480px),(max-height:480px){.page-head{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%%);white-space:nowrap;border:0}.tab:not([aria-current]) .num{display:none}.facets{margin:0 0 4px}.facets:not(:has(.pill.on)),.facets .label,.facets .pill:not(.on){display:none}.section-head{margin:8px 0 4px}.shelf{display:flex;align-items:center;gap:8px;margin:0 0 4px;min-width:0}.shelf .section-head{display:contents}.shelf h2{flex:none;font-size:13px}.shelf .section-head a{order:2;flex:none;font-size:13px;white-space:nowrap}}
@@ -296,90 +297,128 @@ _ADAPTIVE_CSS = """
 @media(min-width:701px) and (max-height:640px){.shelf-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.pin:nth-child(n+4 of .pin:not([hidden])){display:none}}
 @media(max-height:480px){.shelf{height:32px}.shelf-grid{display:none}#dashboard-root{display:flex;flex-wrap:wrap;align-items:flex-start;column-gap:8px}#dashboard-root>*{flex:1 1 100%%;min-width:0}#dashboard-root>.tabs{flex:0 0 auto;border-bottom:0;margin:0}#dashboard-root>.toolbar{flex:1 1 200px;margin:0}.draft-row,.draft-row.shared,.draft-row:has(>.row-select:not([hidden])){min-height:44px}.section-head{margin:4px 0 2px}}
 @media(max-height:480px) and (min-width:560px){.shelf{position:absolute;top:0;left:50%%;transform:translateX(-50%%);z-index:6;height:44px;margin:0;max-width:calc(100vw - 400px)}}
-@media(hover:none),(pointer:coarse){.tab{min-height:44px}.search input,.field select,.bulk-bar input,.tag-editor input{height:44px}.bulk-bar input,.tag-editor input,.palette input{font-size:16px}.dir{width:44px;min-height:44px}main button:not(.pill),main .button,.bulk-bar button,.toast button{min-height:44px}}
+@media(hover:none),(pointer:coarse){.tab{min-height:44px}.search input,.field select,.bulk-bar input,.tag-editor input{height:44px}.bulk-bar input,.tag-editor input,.palette input{font-size:16px}.dir{width:44px;min-height:44px}main button:not(.pill),main .button,main .button.sm,.bulk-bar button,.toast button{min-height:44px}}
 @media(hover:hover) and (pointer:fine) and (min-width:701px){.search kbd{display:inline-block}.search input{padding-right:44px}}
 @media(hover:hover) and (pointer:fine) and (min-width:1024px){.shortcut-hints{display:flex}}
 @media(max-width:700px),(max-height:500px),(hover:none),(pointer:coarse){.bulk-bar{top:0;bottom:auto;left:0;right:0;transform:none;width:auto;max-width:none;border-width:0 0 1px;border-radius:0;padding:calc(6px + env(safe-area-inset-top, 0px)) 12px 6px;box-shadow:0 6px 24px rgba(0,0,0,.14)}.toasts,.has-bulk .toasts{bottom:calc(64px + env(safe-area-inset-bottom, 0px))}}
 """
 
-# The share panel is one Ruled Register: a label column, hairline rules, and a sticky copy footer.
-# It is a page card, the top of a draft page, and a sheet: a bottom sheet <= 700px, a right drawer
-# >= 701px, and a short two-column dialog <= 480px high.
+# The share panel puts the actions first: Copy link, Share, and Open sit in one row under the title.
+# General access and the people list follow. Workspace and Seen by fold into More at the end.
+# It is a page, a summary card on a draft page, and a sheet: a bottom sheet <= 700px, a right drawer
+# >= 701px, and a two-column dialog <= 480px high. The share page uses the same two columns.
+# One height scale sets every sibling control: --sp-h is 36px, 44px on touch, and 36px in landscape.
 _SHARE_CSS = """
-.share-link{display:inline-flex;align-items:center;min-height:28px;padding:0 9px;border:1px solid var(--border-strong);border-radius:6px;color:var(--text);font-size:13px;font-weight:500;white-space:nowrap}
+.share-link{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 9px;border:1px solid var(--border-strong);border-radius:6px;color:var(--text);font-size:13px;font-weight:500;white-space:nowrap}
 .share-link:hover{background:var(--hover);text-decoration:none}
-.share-summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:16px 0 0 48px;padding:12px 16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
-.share-summary .sp-audience{padding:0;flex:1 1 240px}
-.share-summary .actions{flex:0 1 auto}
-.share-summary .button.share-link{min-height:36px;padding:0 14px;font-size:14px}
+.share-summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:16px 0 0 48px;padding:12px 16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.share-summary .sp-audience{flex:1 1 240px;display:flex;align-items:center;gap:8px;margin:0;font-size:14px;line-height:1.35;min-width:0}
+.share-summary .sp-audience .badge{flex:none}
+.share-summary .actions{flex:0 1 auto;flex-wrap:nowrap}
+.share-summary .actions>*{height:36px;min-height:36px;padding:0 14px;font-size:14px;border-radius:8px;margin:0}
+.share-summary .actions>.share-link{gap:6px}
 .share-page{max-width:720px}
 .share-title{overflow-wrap:anywhere}
 .share-role{margin:6px 0 0}
-.sp{padding:0;margin:16px 0 0}
-.share-summary+.sp{margin-top:12px}
-.sp-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:16px 20px 0}
-.sp-head h2{margin:0;outline:none}
-.sp-badges{display:inline-flex;gap:4px;flex-wrap:wrap;margin-left:auto;min-width:0}
-.sp-audience{margin:0;padding:6px 20px 14px;font-size:15px;font-weight:500;letter-spacing:-.01em;line-height:1.4}
-.sp-row{margin:0;padding:12px 20px;border-top:1px solid var(--border);display:grid;grid-template-columns:140px minmax(0,1fr);gap:8px 16px;align-items:start}
-.sp-label{font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:8px;margin:0}
-.sp-body{min-width:0;display:flex;flex-direction:column;gap:8px}
-fieldset.sp-body{border:0;margin:0;padding:0}
-.sp-chips{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px}
-.sp-chips form{margin:0;display:contents}
-.chip{background:var(--bg);color:var(--text);border:1px solid var(--border-strong);border-radius:999px;min-height:32px;padding:0 12px;font-size:13px;font-weight:500;gap:6px;max-width:100%%;overflow-wrap:anywhere;text-align:left;line-height:1.2}
-.chip:hover{background:var(--hover);opacity:1}
-.chip[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
-.chip .num{font-size:12px;font-weight:400;opacity:.72}
-.chip.add{border-style:dashed;color:var(--muted);font-weight:400}
-.chip.add:hover{color:var(--text)}
-.sp-radios{gap:0}
-.sp-radio{display:flex;align-items:center;gap:10px;margin:0;min-height:40px;font-size:14px;font-weight:400;border-bottom:1px solid var(--border);cursor:pointer}
-.sp-radio:last-of-type{border-bottom:0}
-.sp-radio input{width:16px;height:16px;margin:0;flex:none;accent-color:var(--text)}
-.sp-save{align-self:flex-start}
-.js-ready .sp-save{display:none}
-.sp-grants{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--border)}
-.sp-grant{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;align-items:center;gap:4px 10px;min-height:48px;padding:4px 0;border-top:1px solid var(--border)}
-.sp-grant:first-child{border-top:0}
-.sp-grant form{margin:0}
-.sp-av{width:28px;height:28px;border-radius:50%%;display:grid;place-items:center;background:var(--hover);color:var(--text);font-size:11px;font-weight:600;letter-spacing:.02em}
-.sp-who{min-width:0;display:flex;flex-direction:column;line-height:1.3}
-.sp-name{font-weight:500;overflow-wrap:anywhere}
-.sp-sub{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
-.sp-role{display:inline-flex;border:1px solid var(--border-strong);border-radius:6px;padding:2px;gap:2px}
-.sp-role button{background:none;border:0;color:var(--muted);min-height:26px;padding:0 8px;font-size:12px;border-radius:4px}
-.sp-role button:hover{color:var(--text);opacity:1}
-.sp-role button[aria-pressed=true]{background:var(--hover);color:var(--text);box-shadow:inset 0 0 0 1px var(--border)}
-.sp-x button{background:none;border:0;color:var(--muted);width:32px;min-height:32px;padding:0;font-size:18px;border-radius:6px}
-.sp-x button:hover{color:var(--danger);background:var(--hover);opacity:1}
-.sp-none{margin:6px 0 0}
-.sp-add{display:flex;gap:8px;margin:0}
-.sp-add input{flex:1 1 auto;min-width:0;max-width:none}
-.sp-seen{font-size:13px}
-.sp-seen .sp-body{display:block;padding-top:6px;color:var(--muted);overflow-wrap:anywhere}
-.sp-foot{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 20px calc(12px + env(safe-area-inset-bottom, 0px));border-top:1px solid var(--border);background:var(--bg);border-radius:0 0 var(--radius) var(--radius)}
-.sp-url{flex:1 1 220px;min-width:0;max-width:none;-webkit-user-select:all;user-select:all;color:var(--muted)}
-.sp-foot .sp-open{flex:none}
-.sp-copy{flex:0 0 auto}
-dialog.share-sheet{width:100%%;max-width:none;max-height:min(88dvh,calc(100dvh - 24px));margin:auto 0 0;padding:0;overflow-y:auto;overscroll-behavior:contain;border-width:1px 0 0;border-radius:14px 14px 0 0}
+.sp{--sp-h:36px;--sp-r:8px;--sp-x:20px;padding:0;margin:16px 0 0;overflow:visible}
+.sp details{margin:0}
+.sp form{margin:0}
+.sp-top{display:block}
+.sp-head{display:flex;align-items:center;gap:10px;min-width:0;height:52px;padding:0 var(--sp-x);border-bottom:1px solid var(--border)}
+.sp-head h2{flex:1 1 auto;min-width:0;margin:0;font-size:15px;font-weight:600;line-height:20px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;outline:none}
+.sp-head h2:has(.sheet-title) .sp-kicker,.sheet-title>[aria-hidden]{color:var(--muted);font-weight:500}
+.sp-back{display:none;flex:none;align-items:center;gap:4px;min-height:44px;color:var(--muted);font-size:14px;font-weight:500;white-space:nowrap}
+.sp-back:hover{color:var(--text);text-decoration:none}
+.sheet-close{flex:none;position:relative;background:none;border:0;color:var(--muted);width:44px;height:44px;min-height:44px;padding:0;font-size:22px;font-weight:400;border-radius:8px}
+.sheet-close:hover{color:var(--text);background:var(--hover);opacity:1}
+.sp-actions{display:flex;align-items:center;gap:8px;padding:12px var(--sp-x)}
+.sp .sp-actions>button,.sp .sp-actions>.button,.sp .sp-actions>input{position:relative;box-sizing:border-box;height:var(--sp-h);min-height:var(--sp-h);margin:0;padding:0 14px;border-radius:var(--sp-r);font-size:14px;line-height:1}
+.sp .sp-actions>.sp-copy{flex:1 1 auto;min-width:0}
+.sp .sp-actions>.sp-native{flex:none}
+.sp .sp-actions>.sp-open{flex:none;width:var(--sp-h);padding:0;font-size:16px}
+.sp .sp-actions>.sp-url{order:-1;flex:1 1 200px;width:auto;min-width:0;max-width:none;padding:0 10px;-webkit-user-select:all;user-select:all;color:var(--muted)}
+.js-ready .sp .sp-actions>.sp-url{display:none}
+.sp-main{display:flex;flex-direction:column}
+.sp-left{display:contents}
+.sp-audience{order:0;margin:0;padding:0 var(--sp-x) 12px;font-size:13px;line-height:1.35;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.sp-audience:empty{display:none}
+.sp-access{order:1;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;padding:0 var(--sp-x);border-top:1px solid var(--border)}
+.sp .sp-label{display:inline;margin:0;font-size:14px;font-weight:500;white-space:nowrap}
+.sp .sp-access select{flex:0 1 auto;width:auto;min-width:0;max-width:62%%;height:var(--sp-h);padding:0 10px;border-radius:var(--sp-r);font-weight:500}
+.sp .sp-access .sp-save{flex:none;height:var(--sp-h);min-height:var(--sp-h);border-radius:var(--sp-r)}
+.js-ready .sp .sp-save{display:none}
+.sp-right{order:2;display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px var(--sp-x) 4px;border-top:1px solid var(--border)}
+.sp-add{display:flex;align-items:center;gap:8px}
+.sp .sp-add input[name=value]{flex:1 1 auto;width:auto;min-width:0;max-width:none;height:var(--sp-h);padding:0 12px;border-radius:var(--sp-r)}
+.sp .sp-add>button{flex:none;height:var(--sp-h);min-height:var(--sp-h);margin:0;padding:0 16px;border-radius:var(--sp-r)}
+.sp-suggest{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+.sp-suggest::after{content:"";position:sticky;right:0;flex:none;width:1px;margin-left:-7px;box-shadow:-10px 0 14px 10px var(--bg);pointer-events:none}
+.sp-suggest::-webkit-scrollbar{display:none}
+.sp-suggest:empty,.sp-suggest[hidden]{display:none}
+.sp-suggest form,.sp-chips form{display:contents}
+.sp .chip{flex:none;display:inline-flex;align-items:center;gap:4px;height:32px;min-height:32px;margin:0;padding:0 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);font-size:13px;font-weight:500;white-space:nowrap;line-height:1}
+.sp .chip:hover{background:var(--hover);opacity:1}
+.sp .chip[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.sp .chip>[aria-hidden],.sp .chip .num{color:var(--muted);font-weight:400}
+.sp .chip[aria-pressed=true] .num{color:inherit;opacity:.72}
+.sp-grants{list-style:none;margin:0;padding:0}
+.sp-grant{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:4px 0;border-top:1px solid var(--border)}
+.sp-av{flex:none;width:28px;height:28px;border-radius:50%%;display:grid;place-items:center;background:var(--hover);color:var(--text);font-size:11px;font-weight:600;letter-spacing:.02em}
+.sp-who{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.sp-name,.sp-sub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-name{font-size:14px;font-weight:500;line-height:18px}
+.sp-sub{font-size:12px;line-height:16px;color:var(--muted)}
+.sp-none{padding:14px 0;border-top:1px solid var(--border);color:var(--muted);font-size:13px}
+.sp-role-menu{position:relative;flex:none}
+.sp-role-trigger{position:relative;display:inline-flex;align-items:center;justify-content:space-between;gap:8px;box-sizing:border-box;min-width:92px;height:36px;padding:0 10px 0 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg);color:var(--text);font-size:14px;font-weight:500;line-height:1;list-style:none;white-space:nowrap}
+.sp-role-trigger::-webkit-details-marker{display:none}
+.sp-role-trigger::after{content:"";position:absolute;inset:-4px 0}
+.sp-role-trigger:hover,.sp-role-menu[open]>.sp-role-trigger{background:var(--hover);color:var(--text)}
+.sp-caret{flex:none;width:6px;height:6px;margin-right:2px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:translateY(-25%%) rotate(45deg)}
+.sp-menu{position:absolute;right:0;top:calc(100%% + 4px);z-index:20;display:flex;flex-direction:column;min-width:184px;padding:4px;background:var(--bg);border:1px solid var(--border-strong);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.16)}
+.sp-menu.up{top:auto;bottom:calc(100%% + 4px)}
+.sp-menu .sp-role{display:flex;flex-direction:column}
+.sp .sp-menu button{justify-content:space-between;width:100%%;height:40px;min-height:40px;padding:0 12px;background:none;border:0;border-radius:6px;color:var(--text);font-size:14px;font-weight:400}
+.sp .sp-menu button:hover{background:var(--hover);opacity:1}
+.sp .sp-menu button[aria-pressed=true]{font-weight:500}
+.sp .sp-menu button[aria-pressed=true]::after{content:"✓";color:var(--text)}
+.sp-menu .sp-x{margin-top:4px;padding-top:4px;border-top:1px solid var(--border)}
+.sp .sp-menu .sp-x button{color:var(--danger)}
+.sp-more{order:3;border-top:1px solid var(--border)}
+.sp-more[hidden]{display:none}
+.sp-more>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;height:44px;padding:0 var(--sp-x);list-style:none;color:var(--muted);font-size:13px}
+.sp-more>summary::-webkit-details-marker{display:none}
+.sp-more-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-chev{flex:none;font-size:16px;line-height:1;transition:transform .15s}
+.sp-more[open] .sp-chev{transform:rotate(90deg)}
+.sp-more-body{display:flex;flex-direction:column;gap:12px;padding:0 var(--sp-x) 14px}
+.sp-more .sp-label{display:block;margin:0 0 6px;font-size:12px;color:var(--muted)}
+.sp-chips{display:flex;flex-wrap:wrap;gap:6px}
+.sp-seen{margin:0;font-size:13px}
+.sp-seen-list{display:block;color:var(--muted);overflow-wrap:anywhere}
+dialog.share-sheet{width:100%%;max-width:none;max-height:min(88dvh,calc(100dvh - 24px));margin:auto 0 0;padding:0 0 env(safe-area-inset-bottom, 0px);overflow-y:auto;overscroll-behavior:contain;border-width:1px 0 0;border-radius:14px 14px 0 0}
 dialog.share-sheet[open]{display:block}
 .share-sheet .sp{margin:0;border:0;border-radius:0}
-.share-sheet .sp-row{grid-template-columns:minmax(0,1fr);gap:6px}
-.share-sheet .sp-label{padding-top:0}
-.share-sheet .sp-head{padding-right:8px;position:sticky;top:0;z-index:2;background:var(--bg);padding-bottom:4px}
-.share-sheet .sp-foot{border-radius:0}
-.sheet-title{font-size:13px;color:var(--muted);font-weight:400;flex:1 1 100%%;order:3;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
-.sheet-close{background:none;border:0;color:var(--muted);width:44px;height:44px;min-height:44px;padding:0;font-size:22px;border-radius:6px;flex:none}
-.sheet-close:hover{color:var(--text);background:var(--hover);opacity:1}
-.share-sheet .sp-badges{margin-left:auto}
-@media(min-width:701px){dialog.share-sheet{width:min(440px,100%%);height:100dvh;max-height:none;margin:0 0 0 auto;border-width:0 0 0 1px;border-radius:0}.share-sheet .sp{min-height:100%%;display:flex;flex-direction:column}.share-sheet .sp-foot{margin-top:auto}.share-sheet .sp-foot .sp-copy{flex:1 1 auto}}
-@media(max-height:480px) and (min-width:481px){dialog.share-sheet{width:min(760px,calc(100vw - 24px));height:auto;max-height:calc(100dvh - 16px);margin:auto;border-width:1px;border-radius:12px}.share-sheet .sp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"head head" "aud people" "ws people" "acc people" "seen people" "foot foot";grid-template-rows:auto auto auto auto 1fr auto;min-height:0}.share-sheet .sp-head{grid-area:head;padding:6px 8px 0 16px}.share-sheet .sp-audience{grid-area:aud;padding:4px 16px 8px;font-size:14px}.share-sheet .sp-ws{grid-area:ws}.share-sheet .sp-access{grid-area:acc}.share-sheet .sp-people{grid-area:people;border-left:1px solid var(--border)}.share-sheet .sp-seen{grid-area:seen}.share-sheet .sp-foot{grid-area:foot;margin:0}.share-sheet .sp-row{padding:8px 16px}.share-sheet .sp-radio{min-height:34px}.share-sheet .sp-grant{grid-template-columns:28px minmax(0,1fr) auto}.share-sheet .sp-grant .sp-role{grid-area:2/2;justify-self:start}.sheet-title{display:none}}
-@media(max-width:700px){.share-summary{margin-left:0}.sp-row{grid-template-columns:minmax(0,1fr);gap:6px;padding:12px 16px}.sp-label{padding-top:0}.sp-head{padding:14px 16px 0}.sp-audience{padding:4px 16px 12px}.sp-foot{padding:10px 16px calc(10px + env(safe-area-inset-bottom, 0px))}.sp-url{flex-basis:100%%}.sp-foot .sp-copy{flex:1 1 auto}.draft-row .row-meta .share-link{display:inline-flex}}
-@media(hover:none),(pointer:coarse){.chip,.sp-role button,.sp-x button,.share-link{min-height:44px}.sp-x button{width:44px}.sp-radio{min-height:44px}.sp-add input{height:44px;font-size:16px}.draft-row .row-meta .share-link{min-height:36px}}
+.share-sheet .sp-top{position:sticky;top:0;z-index:3;background:var(--bg)}
+.share-sheet .sp-head{padding-right:4px}
+.sheet-title{overflow:hidden;text-overflow:ellipsis}
+@media(min-width:701px){.share-page .sp-head .sheet-title{display:none}}
+@media(min-width:701px) and (min-height:481px){dialog.share-sheet{width:min(440px,100%%);height:100dvh;max-height:none;margin:0 0 0 auto;border-width:0 0 0 1px;border-radius:0}}
+@media(max-width:700px){.sp{--sp-x:14px}.sp-head{height:44px}.sp-actions{padding:8px var(--sp-x)}.share-summary{margin-left:0}.share-summary .actions{flex:1 1 100%%}.share-summary .actions>.sp-copy{flex:1 1 auto}.draft-row .row-meta .share-link{display:inline-flex}}
+@media(max-width:480px),(max-height:480px){.sp-av{display:none}}
+@media(pointer:coarse){.draft-row{-webkit-touch-callout:none}}
+@media(hover:none),(pointer:coarse){.sp{--sp-h:44px;--sp-r:10px}.sp .chip{height:36px;min-height:36px}.sp .sp-menu button{height:44px;min-height:44px}.share-summary .actions>*{height:44px;min-height:44px;border-radius:10px}.share-link::after{content:"";position:absolute;inset:-8px -3px}}
+@media(max-width:700px),(max-height:480px){body:has(.share-page) .top{display:none}body:has(.share-page) main{padding:0 0 calc(64px + env(safe-area-inset-bottom, 0px))}.share-crumb,.share-role{display:none}.share-title{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%%);white-space:nowrap;border:0}.share-page{max-width:none}.share-page .sp{--sp-x:14px;margin:0;border:0;border-radius:0}.share-page .sp-back{display:inline-flex}.share-page .sp-head{height:44px}}
+@media(max-height:480px) and (min-width:481px){.sp{--sp-h:36px;--sp-r:8px;--sp-x:14px}dialog.share-sheet{width:min(760px,calc(100vw - 24px));height:calc(100dvh - 16px);max-height:none;margin:auto;padding:0;overflow:hidden;border-width:1px;border-radius:12px}dialog.share-sheet[open]{display:flex;flex-direction:column}.share-sheet .sp{flex:1 1 auto}.share-sheet .sp,.share-page .sp{display:flex;flex-direction:column;min-height:0}.share-page .sp{height:calc(100dvh - 64px - env(safe-area-inset-bottom, 0px))}.sp-top{display:flex;align-items:center;gap:8px;flex:none;height:48px;padding:0 12px;border-bottom:1px solid var(--border)}.share-sheet .sp-top{position:static;padding-right:4px}.sp-head{display:contents}.sp-back{order:0}.sp-head h2{order:1}.sp-actions{order:2;flex:none;gap:6px;padding:0}.sheet-close{order:3;width:36px;height:36px;min-height:36px;font-size:20px}.sp .sp-actions>.sp-copy{flex:none;padding:0 12px;font-size:13px}.sp .sp-actions>.sp-native{padding:0 12px;font-size:13px}.sp .sp-actions>button::after,.sp .sp-actions>.button::after,.sheet-close::after{content:"";position:absolute;inset:-4px 0}.sp-main{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr)}.sp-col{display:flex;flex-direction:column;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px 14px}.sp-left{gap:10px}.sp-right{gap:8px;border-top:0;border-left:1px solid var(--border)}.sp-audience{padding:0}.sp-access{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;min-height:0;padding:0;border:0}.sp-access .sp-label{font-size:12px;font-weight:500;color:var(--muted)}.sp .sp-access select{width:100%%;max-width:none}.sp-more{margin-top:auto;border:0}.sp-more>summary{height:40px;padding:0}.sp-more-body{padding:0 0 4px}.sp .chip{height:30px;min-height:30px}.sp-grant{min-height:48px}.sp-role-trigger{height:32px;min-width:88px}.sp-role-trigger::after{inset:-6px 0}}
+.kb-open .sp-actions,.kb-open .sp-audience,.kb-open .sp-access,.kb-open .sp-more{display:none}
+.kb-open .sp-left{display:none}
+.kb-open .sp-main{grid-template-columns:minmax(0,1fr)}
+.kb-open .sp-right{border-left:0}
+.kb-open dialog.share-sheet{inset:var(--vvt, 0px) 0 auto;height:auto;max-height:var(--vvh, 100dvh);margin:0 auto;border-radius:0 0 12px 12px}
+.kb-open .toasts,.kb-open.has-bulk .toasts{top:calc(8px + env(safe-area-inset-top, 0px));bottom:auto}
 """
 
-WEB_CSS = (_BASE_CSS + _DASH_CSS + _SHARE_CSS + _ADAPTIVE_CSS).strip() % {"light": _LIGHT, "dark": _DARK}
+WEB_CSS = (_BASE_CSS + _DASH_CSS + _ADAPTIVE_CSS + _SHARE_CSS).strip() % {"light": _LIGHT, "dark": _DARK}
 
 _MARK_SVG = ('<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor"/>'
              '<path d="M9 10.5h14M16 10.5v12" fill="none" stroke="var(--bg)" stroke-width="3" stroke-linecap="round"/></svg>')
@@ -755,7 +794,8 @@ def _render_dashboard_row(base_url: str, session: dict, draft: dict, *, show_rep
             f'<button class="ghost sm" type="submit">{label}</button></form>')
     share_page = f'{detail_url}/share?return={esc(quote(next_path, safe="/"))}'
     row += (f'<a class="share-link" href="{share_page}" data-draft-id="{draft_id}"'
-            f' aria-label="Share {esc(draft.get("title") or "Untitled")}">Share</a>')
+            f' aria-label="Share {esc(draft.get("title") or "Untitled")}">'
+            f'<span class="dot vis-{esc(visibility)}" aria-hidden="true"></span>Share</a>')
     row += f'<a class="details" href="{detail_url}">Details</a></div></article>'
     return row
 
@@ -1063,12 +1103,43 @@ def share_access_options(sharing: dict) -> list[tuple[str, str]]:
             for value in _VISIBILITY_ORDER[:limit + 1] if value in allowed]
 
 
-def render_sharing(base_url: str, session: dict, sharing: dict, *, next_path: str | None = None,
-                   now: datetime | None = None) -> str:
-    """Render the share panel: one Ruled Register list of who can open the draft.
+def _grant_sub(grant: dict, name: str, counts: dict[str, int]) -> str:
+    """Return the second line of a grant row: the address of a person, or the kind and size of a group."""
+    kind = str(grant.get("type") or "")
+    value = str(grant.get("value") or "")
+    if kind == "group":
+        count = grant.get("memberCount", counts.get(value))
+        if isinstance(count, int) and count > 0:
+            return f'Group · {count} member{"" if count == 1 else "s"}'
+        return "Group"
+    if kind == "workspace":
+        return "Workspace"
+    if kind in {"email", "tailscale_login"} and name != value:
+        return value
+    return str(_PRINCIPAL_LABELS.get(kind, kind)).capitalize()
 
-    Every control is a plain form, so the panel works with no script. dashboard.js
-    sends the same forms as JSON and draws the panel again from the reply.
+
+def _share_picks(directory: dict, granted: set) -> list[tuple[str, dict]]:
+    """Return the grant picks in suggestion order, without principals that already have access.
+
+    The server order in `ranked` comes first. With no ranked list, people come before groups.
+    """
+    ranked = directory.get("ranked")
+    if ranked:
+        picks = [(str(item.get("type") or "email"), item) for item in ranked]
+    else:
+        picks = [(person.get("type") or "email", person) for person in directory.get("people") or []]
+        picks += [("group", group) for group in directory.get("groups") or []]
+    return [(kind, item) for kind, item in picks if item.get("value") and (kind, item.get("value")) not in granted]
+
+
+def render_sharing(base_url: str, session: dict, sharing: dict, *, next_path: str | None = None,
+                   now: datetime | None = None, title: str | None = None,
+                   back: tuple[str, str] | None = None) -> str:
+    """Render the share panel. The actions come first, then general access, then the people.
+
+    Every control is a plain form, so the panel works with no script. dashboard.js sends the same
+    forms as JSON. It patches each `data-part` region from the reply and keeps the Add field.
     """
     now = now or datetime.now(UTC)
     raw_id = str(sharing["draftId"])
@@ -1085,111 +1156,149 @@ def render_sharing(base_url: str, session: dict, sharing: dict, *, next_path: st
             f' data-share-url="{esc(share_url)}" data-copy-note="{esc(sharing.get("copyNote") or "")}"'
             f' data-workspace="{esc(workspace)}" data-visibility="{esc(visibility)}"'
             f' data-next="{esc(next_path or "")}" aria-labelledby="sharing-title">')
-    body += (f'<div class="sp-head"><h2 id="sharing-title" tabindex="-1">Share</h2><span class="sp-badges">'
-             f'<span class="badge ws">{esc(workspace)}</span>'
-             f'<span class="badge scope">{esc(visibility)}</span></span></div>')
-    body += f'<p class="sp-audience" aria-live="polite">{esc(audience)}{"." if audience else ""}</p>'
+    # The head row: the title, then the actions. A short landscape screen puts them on one 48px row.
+    body += '<div class="sp-top"><div class="sp-head">'
+    if back:
+        body += (f'<a class="sp-back" href="{esc(back[0])}" aria-label="{esc(back[1].lstrip("← "))}">'
+                 '<span aria-hidden="true">←</span> Back</a>')
+    body += '<h2 id="sharing-title" tabindex="-1"><span class="sp-kicker">Share</span>'
+    if title:
+        body += f'<span class="sheet-title"><span aria-hidden="true"> · </span>{esc(title)}</span>'
+    body += '</h2></div><div class="sp-actions" data-part="head-attrs">'
+    body += '<button type="button" class="sp-copy" hidden>Copy link</button>'
+    body += '<button type="button" class="sp-native secondary" hidden>Share…</button>'
+    if share_url:
+        body += (f'<a class="button secondary sp-open" href="{esc(share_url)}" target="_blank"'
+                 ' rel="noopener noreferrer" aria-label="Open" title="Open">↗</a>')
+    body += (f'<input class="sp-url" readonly value="{esc(share_url)}" aria-label="Share link"></div></div>'
+             '<div class="sp-main"><div class="sp-col sp-left">')
+    body += (f'<p class="sp-audience" data-part="audience" aria-live="polite">'
+             f'{esc(audience)}{"." if audience else ""}</p>')
+    body += (f'<form method="post" action="{action_base}" class="sp-access" data-part="access">{hidden}'
+             f'<label class="sp-label" for="sp-vis-{draft_id}">General access</label>'
+             f'<select id="sp-vis-{draft_id}" name="visibility">')
+    for value, label in share_access_options(sharing):
+        selected = " selected" if value == visibility else ""
+        body += f'<option value="{esc(value)}"{selected}>{esc(label)}</option>'
+    body += '</select><button class="secondary sp-save">Save</button></form>'
+    body += _render_share_more(action_base, hidden, sharing, workspace, now)
+    grants = sharing.get("grants") or []
+    directory = sharing.get("directory") or {}
+    counts = {str(group.get("value")): group["memberCount"] for group in directory.get("groups") or []
+              if isinstance(group.get("memberCount"), int)}
+    list_id = f"sp-dir-{draft_id}"
+    granted = {(grant.get("type"), grant.get("value")) for grant in grants}
+    picks = _share_picks(directory, granted)
+    body += ('</div><div class="sp-col sp-right sp-people" role="group" aria-label="People with access">'
+             f'<form method="post" action="{action_base}/grants" class="sp-add">{hidden}'
+             '<input type="hidden" name="role" value="viewer">'
+             f'<label class="sr-only" for="sp-add-{draft_id}">Add people or groups</label>'
+             f'<input id="sp-add-{draft_id}" name="value" list="{list_id}" required maxlength="255" autocomplete="off"'
+             ' autocapitalize="none" spellcheck="false" inputmode="email" enterkeyhint="done"'
+             f' placeholder="Add people or groups"><datalist id="{list_id}">')
+    for kind, item in picks:
+        count = item.get("memberCount", counts.get(str(item["value"]))) if kind == "group" else None
+        more = f' data-count="{count}"' if isinstance(count, int) else ""
+        body += (f'<option value="{esc(item["value"])}" data-type="{esc(kind)}"{more}>'
+                 f'{esc(item.get("displayName") or item["value"])}</option>')
+    body += '</datalist><button class="secondary sp-go">Add</button></form>'
+    body += '<div class="sp-suggest" data-part="suggest" role="group" aria-label="Suggested people and groups">'
+    for kind, item in picks[:6]:
+        name = str(item.get("displayName") or item["value"])
+        count = item.get("memberCount", counts.get(str(item["value"]))) if kind == "group" else None
+        tail = f' <span class="num">· {count}</span>' if isinstance(count, int) else ""
+        body += (f'<form method="post" action="{action_base}/grants" class="sp-pick">{hidden}'
+                 f'<input type="hidden" name="type" value="{esc(kind)}">'
+                 f'<input type="hidden" name="value" value="{esc(item["value"])}">'
+                 '<input type="hidden" name="role" value="viewer">'
+                 f'<button type="submit" class="chip add" data-s="{esc((name + " " + str(item["value"])).lower())}"'
+                 f' title="Add {esc(item["value"])} as a viewer"><span aria-hidden="true">+</span> {esc(name)}{tail}'
+                 '</button></form>')
+    body += '</div><ul class="sp-grants" data-part="grants">'
+    for grant in grants:
+        body += _render_grant_row(action_base, hidden, grant, counts)
+    if not grants:
+        body += '<li class="sp-none">No one else has access yet.</li>'
+    return body + '</ul></div></div></section>'
+
+
+def _render_share_more(action_base: str, hidden: str, sharing: dict, workspace: str, now: datetime) -> str:
+    """Render the folded More row: the workspace chips and Seen by. It is closed in the HTML."""
     movable = [item for item in sharing.get("movableWorkspaces") or [] if item.get("name")]
-    if sharing.get("canMoveWorkspace") and movable:
-        body += (f'<form method="post" action="{action_base}" class="sp-row sp-ws">{hidden}'
-                 '<span class="sp-label" id="sp-ws-label">Workspace</span>'
-                 '<div class="sp-body sp-chips" role="group" aria-labelledby="sp-ws-label">')
+    chips = bool(sharing.get("canMoveWorkspace") and movable)
+    seen = sharing.get("seenBy") or []
+    label, inner = [], ""
+    if chips:
+        current = next((item for item in movable if item["name"] == workspace), None)
+        count = int(current.get("memberCount") or 0) if current else 0
+        label.append(f"Workspace · {workspace} ({count})" if current else f"Workspace · {workspace}")
+        inner += (f'<form method="post" action="{action_base}" class="sp-ws">{hidden}'
+                  '<span class="sp-label" id="sp-ws-label">Workspace</span>'
+                  '<div class="sp-chips" role="group" aria-labelledby="sp-ws-label">')
         for item in movable:
             name = str(item["name"])
-            count = int(item.get("memberCount") or 0)
-            noun = "member" if count == 1 else "members"
+            members = int(item.get("memberCount") or 0)
+            noun = "member" if members == 1 else "members"
             pressed = "true" if name == workspace else "false"
-            body += (f'<button type="submit" class="chip" name="workspace" value="{esc(name)}" aria-pressed="{pressed}"'
-                     f' title="{count} {noun}">{esc(name)} <span class="num">{count}</span></button>')
-        body += '</div></form>'
-    body += (f'<form method="post" action="{action_base}" class="sp-row sp-access">{hidden}'
-             '<span class="sp-label" aria-hidden="true">General access</span>'
-             '<fieldset class="sp-body sp-radios"><legend class="sr-only">General access</legend>')
-    for value, label in share_access_options(sharing):
-        checked = " checked" if value == visibility else ""
-        body += (f'<label class="sp-radio"><input type="radio" name="visibility" value="{esc(value)}"{checked}>'
-                 f'<span>{esc(label)}</span></label>')
-    body += '<button class="secondary sm sp-save">Save access</button></fieldset></form>'
-    grants = sharing.get("grants") or []
-    body += ('<div class="sp-row sp-people"><span class="sp-label" id="sp-people-label">People with access</span>'
-             '<div class="sp-body">')
-    if grants:
-        body += '<ul class="sp-grants" aria-labelledby="sp-people-label">'
-        for grant in grants:
-            name = _grant_name(grant)
-            kind = str(grant.get("type") or "")
-            value = str(grant.get("value") or "")
-            role = str(grant.get("role") or "viewer")
-            principal = (f'<input type="hidden" name="type" value="{esc(kind)}">'
-                         f'<input type="hidden" name="value" value="{esc(value)}">')
-            sub = _PRINCIPAL_LABELS.get(kind, kind)
-            if name != value:
-                sub = f"{value} · {sub}"
-            body += (f'<li class="sp-grant" data-type="{esc(kind)}" data-value="{esc(value)}" data-role="{esc(role)}">'
-                     f'<span class="sp-av" aria-hidden="true">{esc(_initials(name))}</span>'
-                     f'<span class="sp-who"><span class="sp-name">{esc(name)}</span>'
-                     f'<span class="sp-sub">{esc(sub)}</span></span>'
-                     f'<form method="post" action="{action_base}/grants" class="sp-role" role="group"'
-                     f' aria-label="Role of {esc(name)}">{hidden}{principal}')
-            for option in ("viewer", "editor"):
-                pressed = "true" if option == role else "false"
-                body += (f'<button type="submit" name="role" value="{option}" aria-pressed="{pressed}">'
-                         f'{option.capitalize()}</button>')
-            body += (f'</form><form method="post" action="{action_base}/revoke" class="sp-x">{hidden}{principal}'
-                     f'<button type="submit" aria-label="Remove {esc(name)}" title="Remove">×</button></form></li>')
-        body += '</ul>'
-    else:
-        body += '<p class="muted sp-none">No one else has access yet.</p>'
-    directory = sharing.get("directory") or {}
-    granted = {(grant.get("type"), grant.get("value")) for grant in grants}
-    picks = [("group", group) for group in directory.get("groups") or []]
-    picks += [(person.get("type") or "email", person) for person in directory.get("people") or []]
-    picks = [(kind, item) for kind, item in picks if (kind, item.get("value")) not in granted and item.get("value")]
-    if picks:
-        body += '<div class="sp-chips sp-suggest" role="group" aria-label="Suggested people and groups">'
-        for kind, item in picks[:8]:
-            name = str(item.get("displayName") or item["value"])
-            label = f"{name} group" if kind == "group" and not name.lower().endswith("group") else name
-            body += (f'<form method="post" action="{action_base}/grants" class="sp-pick">{hidden}'
-                     f'<input type="hidden" name="type" value="{esc(kind)}">'
-                     f'<input type="hidden" name="value" value="{esc(item["value"])}">'
-                     '<input type="hidden" name="role" value="viewer">'
-                     f'<button type="submit" class="chip add" title="Add {esc(item["value"])} as a viewer">'
-                     f'+ {esc(label)}</button></form>')
-        body += '</div>'
-    list_id = f"sp-dir-{draft_id}"
-    body += (f'<form method="post" action="{action_base}/grants" class="sp-add">{hidden}'
-             '<input type="hidden" name="role" value="viewer">'
-             f'<label class="sr-only" for="sp-add-{draft_id}">Add someone</label>'
-             f'<input id="sp-add-{draft_id}" name="value" list="{list_id}" required maxlength="255" autocomplete="off"'
-             ' autocapitalize="none" spellcheck="false" placeholder="Add someone: email, login, or group">'
-             f'<datalist id="{list_id}">')
-    for kind, item in picks:
-        body += f'<option value="{esc(item["value"])}">{esc(item.get("displayName") or item["value"])}</option>'
-    body += '</datalist><button class="secondary sm">Add</button></form></div></div>'
-    if sharing.get("seenBy"):
-        body += ('<p class="sp-row sp-seen"><span class="sp-label">Seen by</span><span class="sp-body">'
-                 + ", ".join(_seen_label(seen, now) for seen in sharing["seenBy"][:3]) + '</span></p>')
-    body += (f'<div class="sp-foot"><input class="sp-url" readonly value="{esc(share_url)}" aria-label="Share link">'
-             f'{external_link(share_url, "Open", css="button secondary sm sp-open")}'
-             '<button type="button" class="sp-native secondary" hidden>Share…</button>'
-             '<button type="button" class="sp-copy" hidden>Copy share link</button></div>')
-    return body + '</section>'
+            inner += (f'<button type="submit" class="chip" name="workspace" value="{esc(name)}"'
+                      f' aria-pressed="{pressed}" title="{members} {noun}">{esc(name)}'
+                      f' <span class="num">{members}</span></button>')
+        inner += '</div></form>'
+    if seen:
+        label.append(f"Seen by {len(seen)}")
+        inner += ('<p class="sp-seen"><span class="sp-label">Seen by</span><span class="sp-seen-list">'
+                  + ", ".join(_seen_label(item, now) for item in seen[:3]) + '</span></p>')
+    shown = "" if inner else " hidden"
+    return (f'<details class="sp-more" data-part="more"{shown}><summary><span class="sp-more-label">'
+            f'{esc(" · ".join(label))}</span><span class="sp-chev" aria-hidden="true">›</span></summary>'
+            f'<div class="sp-more-body">{inner}</div></details>')
 
 
-def render_share_summary(base_url: str, sharing: dict, *, return_path: str) -> str:
-    """Render the short share block at the top of a draft page: who can open it, Copy, and Share."""
+def _render_grant_row(action_base: str, hidden: str, grant: dict, counts: dict[str, int]) -> str:
+    """Render one person or group with access, and the role menu: Viewer, Editor, and Remove access."""
+    name = _grant_name(grant)
+    kind = str(grant.get("type") or "")
+    value = str(grant.get("value") or "")
+    role = str(grant.get("role") or "viewer")
+    principal = (f'<input type="hidden" name="type" value="{esc(kind)}">'
+                 f'<input type="hidden" name="value" value="{esc(value)}">')
+    row = (f'<li class="sp-grant" data-type="{esc(kind)}" data-value="{esc(value)}" data-role="{esc(role)}">'
+           f'<span class="sp-av" aria-hidden="true">{esc(_initials(name))}</span>'
+           f'<span class="sp-who"><span class="sp-name">{esc(name)}</span>'
+           f'<span class="sp-sub">{esc(_grant_sub(grant, name, counts))}</span></span>'
+           f'<details class="sp-role-menu"><summary class="sp-role-trigger">{role.capitalize()}'
+           f'<span class="sr-only">, role of {esc(name)}</span><span class="sp-caret" aria-hidden="true"></span></summary>'
+           f'<div class="sp-menu"><form method="post" action="{action_base}/grants" class="sp-role" role="group"'
+           f' aria-label="Role of {esc(name)}">{hidden}{principal}')
+    for option in ("viewer", "editor"):
+        pressed = "true" if option == role else "false"
+        row += (f'<button type="submit" name="role" value="{option}" aria-pressed="{pressed}">'
+                f'{option.capitalize()}</button>')
+    row += (f'</form><form method="post" action="{action_base}/revoke" class="sp-x">{hidden}{principal}'
+            f'<button type="submit" aria-label="Remove {esc(name)}">Remove access</button></form></div></details></li>')
+    return row
+
+
+def render_share_summary(base_url: str, sharing: dict, *, return_path: str, title: str = "") -> str:
+    """Render the share card at the top of a draft page: who can open it, Copy, Share, and Manage.
+
+    With a script, Manage opens the share sheet. With no script, it goes to the share page.
+    """
     raw_id = str(sharing["draftId"])
     share_page = (f'{base_url.rstrip("/")}/dashboard/drafts/{quote(raw_id, safe="")}/share'
                   f'?return={quote(return_path, safe="/")}')
     audience = str(sharing.get("audienceSummary") or "")
-    return (f'<div class="share-summary" data-share-summary data-draft-id="{esc(raw_id)}"'
+    visibility = str(sharing.get("visibility") or "")
+    return (f'<div class="share-summary" data-share-summary data-draft-id="{esc(raw_id)}" data-title="{esc(title)}"'
             f' data-share-url="{esc(_http_url(sharing.get("shareUrl")))}"'
             f' data-copy-note="{esc(sharing.get("copyNote") or "")}">'
-            f'<p class="sp-audience">{esc(audience)}{"." if audience else ""}</p><div class="actions">'
-            '<button type="button" class="sp-copy" hidden>Copy share link</button>'
-            f'<a class="button secondary share-link" data-draft-id="{esc(raw_id)}" href="{esc(share_page)}">Share</a>'
-            '<a class="muted" href="#sharing">Manage access</a></div></div>')
+            f'<p class="sp-audience"><span class="dot vis-{esc(visibility)}" aria-hidden="true"></span>'
+            f'<span class="sp-audience-text">{esc(audience)}{"." if audience else ""}</span>'
+            f' <span class="badge scope">{esc(visibility)}</span></p><div class="actions">'
+            '<button type="button" class="sp-copy" hidden>Copy link</button>'
+            '<button type="button" class="sp-native secondary" hidden>Share…</button>'
+            f'<a class="button secondary share-link" data-draft-id="{esc(raw_id)}" href="{esc(share_page)}">Manage</a>'
+            '</div></div>')
 
 
 _ROLE_NOTES = {"owner": "You own this draft.", "editor": "You can edit this draft and its sharing.",
@@ -1215,11 +1324,13 @@ def render_share_page(base_url: str, session: dict, draft: dict, sharing: dict, 
     self_path = f"/dashboard/drafts/{raw_id}/share"
     if return_path != f"/dashboard/drafts/{raw_id}":
         self_path += f"?return={quote(return_path, safe='/')}"
-    body = (f'<p class="crumb"><a class="muted" href="{esc(base_url.rstrip("/") + return_path)}">'
-            f'{share_back_label(return_path)}</a></p>'
+    back = (base_url.rstrip("/") + return_path, share_back_label(return_path))
+    # A small or short screen hides the site bar, the crumb, and the role note. The panel head then
+    # holds Back and the title in one row.
+    body = (f'<p class="crumb share-crumb"><a class="muted" href="{esc(back[0])}">{back[1]}</a></p>'
             f'<div class="share-page"><h1 class="share-title">{esc(title)}</h1>'
             f'<p class="muted share-role">{_ROLE_NOTES.get(role, "")}</p>'
-            f'{render_sharing(base_url, session, sharing, next_path=self_path)}</div>')
+            f'{render_sharing(base_url, session, sharing, next_path=self_path, title=title, back=back)}</div>')
     return web_page(f"Share {title}", body, base_url, session, theme=theme, nav="drafts", next_path=self_path,
                     script_nonce=script_nonce)
 
@@ -1315,8 +1426,10 @@ def render_detail(base_url: str, session: dict, detail: dict, *, sharing: dict |
     if draft["disabled"]:
         body += f'<p class="notice">Disabled: {esc(draft["disabledReason"])}</p>'
     if sharing is not None:
-        body += render_share_summary(base_url, sharing, return_path=next_path)
-        body += render_sharing(base_url, session, sharing, next_path=next_path)
+        # One summary card. With a script, Manage opens the share sheet. With no script, the full panel
+        # shows below the card, so every share control still works.
+        body += render_share_summary(base_url, sharing, return_path=next_path, title=str(draft.get("title") or ""))
+        body += f'<noscript>{render_sharing(base_url, session, sharing, next_path=next_path)}</noscript>'
     body += ('<div class="section-head"><h2>Version history</h2></div><div class="table-wrap"><table><thead><tr>'
              '<th>Version</th><th>Commit</th><th>Ref</th><th>Published</th><th>Source</th></tr></thead><tbody>')
     version_base = draft.get("versionBaseUrl") or f'{base_url.rstrip("/")}/d/{draft["draftId"]}'

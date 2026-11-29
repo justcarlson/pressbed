@@ -25,7 +25,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "ci": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test",
-    "prepare": "effect-tsgo patch"
+    "prepare": "node --input-type=commonjs -e \"const fs=require('node:fs'),cp=require('node:child_process'),bin='node_modules/.bin/effect-tsgo';if(fs.existsSync(bin)){const r=cp.spawnSync(bin,['patch'],{stdio:'inherit',shell:process.platform==='win32'});process.exit(r.status??1)}\""
   },
   "devDependencies": {
     "@effect/platform-node": "4.1.7",

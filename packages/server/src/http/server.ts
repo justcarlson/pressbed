@@ -247,6 +247,16 @@ const closeServer = (server: Server): Effect.Effect<void> =>
     server.closeAllConnections();
   });
 
+/**
+ * Allow one request per connection. The server already answers with `Connection: close`, but a
+ * client can pipeline more requests on the socket before the first reply. Node drops those with a
+ * 503 before it emits `request`, so no extra handler fiber starts and `maxHandlers` (which counts
+ * sockets) bounds the work.
+ */
+export const limitToOneRequestPerSocket = (server: Server): void => {
+  server.maxRequestsPerSocket = 1;
+};
+
 /** One scoped listener. Not yet bound: `bind` does that. */
 const makeListener = (
   settings: Deferred.Deferred<ListenerSettings>,
@@ -280,6 +290,7 @@ const makeListener = (
           },
         );
         server.setTimeout(readTimeoutMs);
+        limitToOneRequestPerSocket(server);
         server.on("connection", (socket) => {
           // Bounded admission: past `maxHandlers` open connections, drop the new one.
           if (!Effect.runSync(slots.takeIfAvailable(1))) {

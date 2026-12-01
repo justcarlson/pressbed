@@ -876,6 +876,59 @@ describe("sharing and visibility", () => {
     },
   );
 
+  it.layer(
+    serverLayer({
+      files: { "policy.json": POLICY },
+      args: [
+        "--trust-tailscale-identity",
+        "--tailscale-viewer",
+        "--owner-login",
+        "owner@example.com",
+        "--allowed-logins",
+        "someone@example.com",
+        "--auth-modes",
+        "api_key,tailscale",
+        "--viewer-auth-mode",
+        "session",
+        "--rbac-policy-file",
+        "{dir}/policy.json",
+      ],
+    }),
+  )("Tailscale login allow list", (it) => {
+    it.effect("turns away a login that the list leaves out, even the owner", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const draft: string = created(
+          yield* upload(server, { html: HTML_DOC, visibility: "private" }),
+        ).body["draftId"];
+        const owner = yield* text(server, `/d/${draft}`, {
+          proxy: true,
+          headers: { "Tailscale-User-Login": "owner@example.com", "Tailscale-User-Name": "Owner" },
+        });
+        assert.include([302, 403, 404], owner.status);
+        assert.notInclude(owner.text, "<p>Body</p>");
+      }),
+    );
+  });
+
+  it.layer(serverLayer({ args: ["--viewer-404-limit", "3"] }))("viewer miss limit", (it) => {
+    it.effect("answers 429 with Retry-After after three misses and keeps probes up", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const statuses: number[] = [];
+        let last = yield* text(server, "/d/missingdraft1");
+        for (let tries = 0; tries < 6 && last.status === 404; tries += 1) {
+          statuses.push(last.status);
+          last = yield* text(server, "/d/missingdraft1");
+        }
+        assert.deepStrictEqual(statuses, [404, 404, 404]);
+        assert.strictEqual(last.status, 429);
+        assert.match(last.headers["retry-after"] ?? "", /^[1-9]\d*$/u);
+        assert.strictEqual((yield* api(server, "/healthz", { token: null })).status, 200);
+      }),
+    );
+  });
+
   it.layer(serverLayer())("network viewer", (it) => {
     it.effect("lets a link draft be read without sign-in and keeps the rest private", () =>
       Effect.gen(function* () {

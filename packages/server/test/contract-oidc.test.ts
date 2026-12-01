@@ -22,6 +22,7 @@ const POLICY = JSON.stringify({
     { match: { group: "staff" }, workspaces: { team: "editor" }, default_workspace: "team" },
     { match: { group: "readers" }, workspaces: { team: "viewer" } },
     { match: { group: "outsiders" } },
+    { match: { email: "boss@example.test" }, workspaces: { team: "viewer" } },
   ],
 });
 
@@ -187,12 +188,15 @@ describe("OIDC sign-in and role checks", () => {
         assert.strictEqual(sessionCookie(stranger.done), "");
         const outsider = yield* attempt(server, idp, { sub: "user-2", groups: ["outsiders"] });
         assert.strictEqual(outsider.done.status, 303);
-        const unverified = yield* attempt(server, idp, {
-          sub: "user-3",
-          groups: ["nobody"],
-          email_verified: "true",
-        });
-        assert.strictEqual(unverified.done.status, 403);
+        // An email rule counts only when the provider says the email is verified: boolean `true`.
+        const boss = { sub: "user-3", email: "boss@example.test", groups: [] };
+        for (const unverified of [false, "true", undefined]) {
+          const denied = yield* attempt(server, idp, { ...boss, email_verified: unverified });
+          assert.strictEqual(denied.done.status, 403, String(unverified));
+          assert.strictEqual(sessionCookie(denied.done), "");
+        }
+        const verified = yield* attempt(server, idp, { ...boss, email_verified: true });
+        assert.strictEqual(verified.done.status, 303);
       }),
     ),
   );

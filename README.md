@@ -358,13 +358,11 @@ Use the local process to evaluate or develop Pressbed.
 Run these commands in sequence:
 
 ```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -e .
+pnpm install --frozen-lockfile
 install -d -m 700 "$HOME/.tailplan"
 umask 077
-python -c 'import secrets; print(secrets.token_urlsafe(32))' > "$HOME/.tailplan/token"
-tailplan-server \
+head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' > "$HOME/.tailplan/token"
+node packages/server/src/main.ts \
   --host 127.0.0.1 \
   --port 9127 \
   --data-dir "$HOME/.tailplan" \
@@ -676,9 +674,9 @@ A 0.5.0 release refuses to open a version 3 database.
 
 ### Local process
 
-Activate the virtual environment.
-Run `python -m pip install -e .` again after each verified source update.
-Remove `.venv` to remove the local Python installation.
+Stop the process and update the checkout to the verified commit.
+Run `pnpm install --frozen-lockfile` again, then start the process.
+Remove `node_modules` to remove the local Node installation.
 Keep `~/.tailplan` when you must keep the upload token, drafts, or source mappings.
 
 ### Docker Compose

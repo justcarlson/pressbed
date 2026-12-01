@@ -857,19 +857,24 @@ describe("sharing and visibility", () => {
         );
       }),
     );
-
-    it.effect("asks every reader to sign in, even for a link draft", () =>
-      Effect.gen(function* () {
-        const server = yield* Server;
-        const draft: string = created(
-          yield* upload(server, { html: HTML_DOC, visibility: "authenticated" }),
-        ).body["draftId"];
-        const res = yield* text(server, `/d/${draft}`);
-        assert.strictEqual(res.status, 302);
-        assert.include(res.headers["location"] ?? "", `/auth/sign-in?next=/d/${draft}`);
-      }),
-    );
   });
+
+  it.layer(serverLayer({ args: ["--viewer-auth-mode", "session"] }))(
+    "session viewer with the default maximum",
+    (it) => {
+      it.effect("asks every reader to sign in, even for a link draft", () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const draft: string = created(
+            yield* upload(server, { html: HTML_DOC, visibility: "link" }),
+          ).body["draftId"];
+          const res = yield* text(server, `/d/${draft}`);
+          assert.strictEqual(res.status, 302);
+          assert.include(res.headers["location"] ?? "", `/auth/sign-in?next=/d/${draft}`);
+        }),
+      );
+    },
+  );
 
   it.layer(serverLayer())("network viewer", (it) => {
     it.effect("lets a link draft be read without sign-in and keeps the rest private", () =>

@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
-import { execFileSync } from "node:child_process";
-import { homedir } from "node:os";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   mixerCss,
@@ -11,21 +11,21 @@ import {
   wireframesHtml,
 } from "../../src/web/gallery.ts";
 
-const REPO_ROOT = join(import.meta.dirname, "..", "..", "..", "..");
-const ORACLE = join(import.meta.dirname, "py_gallery_oracle.py");
-const PYTHON =
-  process.env["PRESSBED_PYTHON"] ??
-  join(homedir(), "projects", "taildoc", ".venv", "bin", "python");
-
-const Oracle = Schema.Record(Schema.String, Schema.String);
-const decode = Schema.decodeUnknownSync(Schema.fromJsonString(Oracle));
-
-const expected = decode(
-  execFileSync(PYTHON, [ORACLE, REPO_ROOT], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }),
+// SHA-256 and length of what the retired Python `tailplan_web.ui_gallery` rendered, recorded at tag
+// `pre-prune-2026-12`. The pages are 150-370 KB each, so the fixture keeps the hash.
+const Frozen = Schema.Record(
+  Schema.String,
+  Schema.Struct({ sha256: Schema.String, length: Schema.Finite }),
+);
+const expected = Schema.decodeUnknownSync(Schema.fromJsonString(Frozen))(
+  readFileSync(join(import.meta.dirname, "..", "fixtures", "gallery.json"), "utf8"),
 );
 
 const same = (actual: string, key: string): void => {
-  assert.strictEqual(actual, expected[key]);
+  const frozen = expected[key];
+  assert.isDefined(frozen, key);
+  assert.strictEqual(actual.length, frozen?.length, `${key} length`);
+  assert.strictEqual(createHash("sha256").update(actual).digest("hex"), frozen?.sha256, key);
 };
 
 describe("gallery matches Python", () => {

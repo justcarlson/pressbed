@@ -3,10 +3,6 @@ import { Context, Effect, Layer, Schema, Scope } from "effect";
 import { SecureRandom, Signature } from "effect/crypto";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
-import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { createInterface } from "node:readline";
 import {
   BACKCHANNEL_LOGOUT_EVENT,
   OIDC_MAX_RESPONSE_BYTES,
@@ -20,9 +16,7 @@ import {
   urlOrigin,
 } from "../src/oidc.ts";
 import type { OidcConfig } from "../src/oidc.ts";
-
-const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
-const LAUNCHER = join(import.meta.dirname, "support", "py_idp_server.py");
+import { CLIENT_ID, CLIENT_SECRET, FakeIdp } from "./support/fake-idp.ts";
 
 // --- Address and URL rules -----------------------------------------------------------------------
 
@@ -182,33 +176,8 @@ describe("oidc transport", () => {
   );
 });
 
-// --- Live tests against tests/fake_idp.py --------------------------------------------------------
+// --- Live tests against the in-process fake IdP --------------------------------------------------------
 
-const pythonCandidates = (): ReadonlyArray<string> => [
-  ...(process.env["PRESSBED_PYTHON"] === undefined ? [] : [process.env["PRESSBED_PYTHON"]]),
-  join(REPO_ROOT, ".venv", "bin", "python"),
-  "python3",
-];
-
-const findPython = (): string => {
-  const found = pythonCandidates().find(
-    (candidate) =>
-      (candidate === "python3" || existsSync(candidate)) &&
-      spawnSync(candidate, ["-I", "-c", "import jwt, cryptography"]).status === 0,
-  );
-  assert.isDefined(
-    found,
-    "the OIDC test needs Python with PyJWT and cryptography; set PRESSBED_PYTHON or run `uv sync`",
-  );
-  return found ?? "python3";
-};
-
-const Ready = Schema.Struct({
-  issuer: Schema.String,
-  kid: Schema.String,
-  client_id: Schema.String,
-  client_secret: Schema.String,
-});
 const TokenReply = Schema.Struct({ token: Schema.String });
 const AuthorizeReply = Schema.Struct({
   status: Schema.Finite,
@@ -223,11 +192,9 @@ const StateReply = Schema.Struct({
     }),
   ),
 });
-const decodeReady = Schema.decodeUnknownSync(Schema.fromJsonString(Ready));
 const decodeToken = Schema.decodeUnknownSync(Schema.fromJsonString(TokenReply));
 const decodeAuthorize = Schema.decodeUnknownSync(Schema.fromJsonString(AuthorizeReply));
 const decodeState = Schema.decodeUnknownSync(Schema.fromJsonString(StateReply));
-const encodeCommand = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 
 interface Idp {
   readonly issuer: string;
@@ -240,30 +207,24 @@ interface Idp {
 
 const startIdp: Effect.Effect<Idp, never, Scope.Scope> = Effect.acquireRelease(
   Effect.promise(async () => {
-    const child = spawn(findPython(), ["-I", LAUNCHER, REPO_ROOT], {
-      stdio: ["pipe", "pipe", "inherit"],
-    });
-    const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-    const read = async (): Promise<string> => (await lines.next()).value ?? "";
-    const ready = decodeReady(await read());
+    const fake = await FakeIdp.start();
     const send = (command: Schema.Json) =>
-      Effect.promise(async () => {
-        child.stdin.write(`${encodeCommand(command)}\n`);
-        return read();
-      });
+      Effect.promise(async () =>
+        JSON.stringify(await fake.command(command as Record<string, unknown>)),
+      );
     return {
-      child,
+      fake,
       idp: {
-        issuer: ready.issuer,
-        kid: ready.kid,
-        clientId: ready.client_id,
-        clientSecret: ready.client_secret,
+        issuer: fake.issuer,
+        kid: fake.kid,
+        clientId: CLIENT_ID,
+        clientSecret: CLIENT_SECRET,
         send,
         token: (command) => Effect.map(send(command), (line) => decodeToken(line).token),
       } satisfies Idp,
     };
   }),
-  ({ child }) => Effect.sync(() => child.kill()),
+  ({ fake }) => Effect.promise(() => fake.close()),
 ).pipe(Effect.map(({ idp }) => idp));
 
 const clientFor = (idp: Idp, extra: Partial<OidcConfig> = {}) =>
@@ -285,7 +246,7 @@ const VERIFIER = "v".repeat(64);
 
 const now = () => Math.floor(Date.now() / 1000);
 
-describe("oidc against the Python fake IdP", () => {
+describe("oidc against the fake IdP", () => {
   it.live("signs in with code, PKCE and nonce, then reads userinfo", () =>
     Effect.gen(function* () {
       const idp = yield* startIdp;

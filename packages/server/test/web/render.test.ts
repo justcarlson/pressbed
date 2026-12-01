@@ -1,10 +1,9 @@
 /** Byte-exact parity of the web render port with `tailplan_web/render.py`, through a Python oracle. */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Predicate, Schema } from "effect";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import {
   assetUrl,
   assetsDigest,
@@ -43,11 +42,9 @@ import {
   VISIBILITY_LABELS,
   webPage,
 } from "../../src/web/render.ts";
+import { tempDir } from "../support/harness.ts";
 
-const REPO_ROOT = join(import.meta.dirname, "..", "..", "..", "..");
-const ORACLE = join(import.meta.dirname, "py_render_oracle.py");
-const PYTHON =
-  process.env["PRESSBED_PYTHON"] ?? join(homedir(), "projects/taildoc/.venv/bin/python");
+const FIXTURE = join(import.meta.dirname, "..", "fixtures", "render.json.gz");
 
 const OracleOutput = Schema.fromJsonString(
   Schema.Struct({
@@ -57,12 +54,10 @@ const OracleOutput = Schema.fromJsonString(
   }),
 );
 
+// Frozen output of the retired Python `tailplan_web.render`, recorded at tag `pre-prune-2026-12`
+// with the clock fixed at 2026-11-29T12:00:00Z.
 const oracle = Schema.decodeUnknownSync(OracleOutput)(
-  execFileSync(PYTHON, ["-I", ORACLE, REPO_ROOT], {
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-    stdio: ["ignore", "pipe", "ignore"],
-  }),
+  gunzipSync(readFileSync(FIXTURE)).toString("utf8"),
 );
 const NOW = Date.parse(oracle.now);
 const isWebAssetError = Schema.is(WebAssetError);
@@ -228,19 +223,32 @@ describe("web assets", () => {
 
   it.effect("rejects a path that is not a hashed asset", () =>
     Effect.sync(() => {
-      assert.isUndefined(lookupAsset("../tailplan_server.py"));
+      assert.isUndefined(lookupAsset("../package.json"));
       assert.isUndefined(lookupAsset("geist-sans.woff2"));
     }),
   );
 
   it.effect("matches the Python digest and build id", () =>
-    Effect.sync(() => {
-      assert.strictEqual(assetsDigest(), expected["digest"]);
-      const sources = list(expected["sources"]).map(text);
-      const id = buildId(text(expected["serverFile"]), sources);
-      assert.strictEqual(id, expected["buildId"]);
-      assert.match(id, /^[0-9a-f]{12}$/u);
-    }),
+    Effect.scoped(
+      Effect.gen(function* () {
+        assert.strictEqual(assetsDigest(), expected["digest"]);
+        // The id below was computed by the Python `build_id` algorithm over these exact bytes.
+        const dir = yield* tempDir;
+        const files: Readonly<Record<string, string>> = {
+          "_c.py": "c\n",
+          "B.py": "bee\n",
+          "a.py": "ay\n",
+        };
+        writeFileSync(join(dir, "server.py"), "server entry\n");
+        for (const [name, body] of Object.entries(files)) writeFileSync(join(dir, name), body);
+        const id = buildId(
+          join(dir, "server.py"),
+          Object.keys(files).map((name) => join(dir, name)),
+        );
+        assert.strictEqual(id, "634b0351a22e");
+        assert.match(id, /^[0-9a-f]{12}$/u);
+      }),
+    ),
   );
 
   it.effect("is ready with every required asset", () =>

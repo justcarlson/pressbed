@@ -4,11 +4,12 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Predicate } from "effect";
+import { TestClock } from "effect/testing";
 import { cpSync, rmSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { Store } from "../src/store/store.ts";
-import { BASE, page, python, storeLayer, tempDir } from "./support/harness.ts";
+import { BASE, copySeed, page, storeLayer, tempDir } from "./support/harness.ts";
 
 const currentObjects = (file: string): ReadonlyArray<string> => {
   const db = new DatabaseSync(file, { readOnly: true });
@@ -21,16 +22,17 @@ const currentObjects = (file: string): ReadonlyArray<string> => {
 };
 
 describe("startup path rebasing", () => {
-  it.live("moves every currentObject to the new folder and keeps all pages readable", () =>
+  it.effect("moves every currentObject to the new folder and keeps all pages readable", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const dir = yield* tempDir;
         const original = join(dir, "original");
         const restored = join(dir, "restored", "nested");
-        const seed = python("seed", original);
-        const alphaId = String(seed.draftId);
-        const docsId = String(seed.docsId);
-        const otherId = String(seed.otherId);
+        const seed = copySeed(original);
+        yield* TestClock.setTime(seed.seededAtMs + 60_000);
+        const alphaId = seed.draftId;
+        const docsId = seed.docsId;
+        const otherId = seed.otherId;
 
         // The TS Store adds a draft too, so the copy mixes Python and TS rows.
         const tsId = yield* Effect.gen(function* () {
@@ -77,34 +79,41 @@ describe("startup path rebasing", () => {
         assert.isTrue(after.every((path) => path.startsWith(join(restored, "drafts"))));
         assert.isFalse(after.some((path) => path.startsWith(join(original, "drafts"))));
 
-        // Python opens the moved folder and finds the same pages.
-        const verified = python("verify", restored, {
-          draftIds: [alphaId, docsId, tsId],
-          terms: ["zebra", "walrus", "marker"],
-          tokens: {},
-          sessions: {},
-        });
-        assert.deepStrictEqual(verified.quickCheck, ["ok"]);
-        assert.strictEqual(verified.userVersion, 4);
-        const search = verified.search as Record<string, ReadonlyArray<string>>;
-        assert.deepStrictEqual(search["zebra"], [alphaId]);
-        assert.deepStrictEqual(search["walrus"], [docsId]);
-        assert.deepStrictEqual(search["marker"], [tsId]);
+        // A fresh Store on the moved folder finds the same pages.
+        const db = new DatabaseSync(join(restored, "pressbed.db"), { readOnly: true });
+        assert.deepStrictEqual(
+          db
+            .prepare("PRAGMA quick_check")
+            .all()
+            .map((row) => row["quick_check"]),
+          ["ok"],
+        );
+        assert.strictEqual(db.prepare("PRAGMA user_version").get()?.["user_version"], 4);
+        db.close();
+        yield* Effect.gen(function* () {
+          const store = yield* Store;
+          const hits = (term: string) =>
+            store.searchFts("local", term).pipe(Effect.map((found) => [...found.keys()]));
+          assert.deepStrictEqual(yield* hits("zebra"), [alphaId]);
+          assert.deepStrictEqual(yield* hits("walrus"), [docsId]);
+          assert.deepStrictEqual(yield* hits("marker"), [tsId]);
+        }).pipe(Effect.provide(storeLayer(restored)));
       }),
     ),
   );
 
-  it.live("refuses to rebase onto a missing or altered file", () =>
+  it.effect("refuses to rebase onto a missing or altered file", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const dir = yield* tempDir;
         const original = join(dir, "original");
         const restored = join(dir, "restored");
-        const seed = python("seed", original);
+        const seed = copySeed(original);
+        yield* TestClock.setTime(seed.seededAtMs + 60_000);
         cpSync(original, restored, { recursive: true });
         rmSync(join(restored, "pressbed.db-wal"), { force: true });
         rmSync(join(restored, "pressbed.db-shm"), { force: true });
-        rmSync(join(restored, "drafts", String(seed.draftId), "v2.html"));
+        rmSync(join(restored, "drafts", seed.draftId, "v2.html"));
         const failure = yield* Effect.flip(
           Effect.gen(function* () {
             const store = yield* Store;

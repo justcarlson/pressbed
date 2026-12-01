@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-import tailplan_server as server
 from tailplan_ui import catalog
 from tailplan_ui.color import solve as S
 from tailplan_ui.color import tokens as T
@@ -197,15 +196,13 @@ def test_help_lists_ui():
     assert " ui." in " ".join(result.stdout.split())
 
 
-def test_ui_slug_is_reserved_in_the_cli_and_server(no_ssh, tmp_path):
+def test_ui_slug_is_reserved_in_the_cli(no_ssh, tmp_path):
     env, _ = no_ssh
-    assert "ui" in server.RESERVED_SLUGS
     doc = tmp_path / "plan.md"
     doc.write_text("# Plan\n", encoding="utf-8")
     result = subprocess.run([sys.executable, str(ROOT / "bin" / "tailplan-share"), str(doc), "--slug", "ui", "--json"],
                             capture_output=True, text=True, env=env, timeout=60)
     assert result.returncode == 2 and json.loads(result.stdout)["category"] == "usage"
-    assert server.slug_problem("ui") is not None
 
 
 def test_installed_client_runs_ui_offline(no_ssh, tmp_path):

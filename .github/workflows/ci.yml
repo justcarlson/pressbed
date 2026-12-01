@@ -1,15 +1,16 @@
 name: CI
 
-# A pull request runs the lanes its change needs, on the oldest and newest
-# Python. A release call, a manual run, and the weekly schedule run every lane
-# on every Python. Main gets no run on push: the container workflow builds it.
+# Every pull request runs `lint` and `node`. The `python-cli` and `container` jobs run only
+# when the change can affect them. A release call and a manual run run every job. A push to
+# main that changes a lockfile runs the install jobs, so that PR runs find a warm cache.
 on:
   pull_request:
-    types: [opened, edited, reopened, synchronize, ready_for_review]
+    types: [opened, reopened, synchronize, ready_for_review]
+  push:
+    branches: [main]
+    paths: ['pnpm-lock.yaml', 'uv.lock']
   workflow_call:
   workflow_dispatch:
-  schedule:
-    - cron: '17 6 * * 1'
 
 permissions:
   contents: read
@@ -19,19 +20,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  scope:
-    # Decide which lanes run. The script fails closed: it skips a lane only for
-    # a pull request whose every changed file is named safe for that lane.
+  lint:
+    # Decide which lanes run, then check the workflows, the scope rules, the writing, and the
+    # PR body. The scope script fails closed: it skips a lane only for a pull request whose
+    # every changed file is named safe for that lane.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      browser: ${{ steps.scope.outputs.browser }}
-      interop: ${{ steps.scope.outputs.interop }}
-      system_installer: ${{ steps.scope.outputs.system_installer }}
-      distributions: ${{ steps.scope.outputs.distributions }}
+      python_cli: ${{ steps.scope.outputs.python_cli }}
       container: ${{ steps.scope.outputs.container }}
-      node: ${{ steps.scope.outputs.node }}
-      python_versions: ${{ steps.scope.outputs.python_versions }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,14 +37,10 @@ jobs:
           persist-credentials: false
       - id: scope
         run: python3 .github/scripts/ci_scope.py
-
-  lint:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - name: Check the scope rules
+        run: python3 .github/scripts/ci_scope.py --self-test
+      - name: Check the writing
+        run: python3 tests/check_ste100.py
       - name: Install verified actionlint
         env:
           ACTIONLINT_VERSION: '1.7.12'
@@ -61,8 +54,6 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
       - name: Check workflows
         run: '"$RUNNER_TEMP/actionlint" -color'
-      - name: Check the scope rules
-        run: python3 .github/scripts/ci_scope.py --self-test
       - name: Check the body follows the pr skill
         # Bots such as Dependabot write their own bodies.
         if: github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot'
@@ -108,184 +99,11 @@ jobs:
           sys.exit(1 if errors else 0)
           PY
 
-  tests:
-    needs: scope
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ${{ fromJSON(needs.scope.outputs.python_versions) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python-version }}
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          enable-cache: true
-      - run: uv sync --locked --python "$pythonLocation/bin/python"
-      - run: uv run --no-sync pressbed-server --help
-      - run: uv run --no-sync python -m pytest -n auto -q -rs --strict-config --strict-markers --ignore=tests/test_theme_browser.py --ignore=tests/test_duo_themes.py --ignore=tests/test_oidc_browser.py --ignore=tests/test_dashboard_interactive.py --ignore=tests/test_oidc_interop.py --ignore=tests/test_tailplan_ui_wireframes_browser.py --ignore=tests/test_ui_gallery_browser.py --ignore=tests/test_chrome_bar_browser.py --ignore=tests/test_share_duo_browser.py --ignore=tests/test_connect_browser.py -k "not (system or failed_rotation_restores_both_private_token_copies) or system_install_requires_root" --junitxml=test-results/unit.xml
-      - run: uv run --no-sync python tests/check_junit.py test-results/unit.xml --minimum 1700
-      - run: uv run --no-sync bash tests/smoke.sh
-      - run: uv run --no-sync python tests/check_ste100.py
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: unit-${{ matrix.python-version }}
-          path: test-results/
-          retention-days: 7
-          if-no-files-found: error
-
-  system-installer:
-    # The root installer drives systemd, useradd, and getent on the host.
-    # Keep 24.04 until the installer is checked on Ubuntu 26.04.
-    needs: scope
-    if: needs.scope.outputs.system_installer == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-      - run: uv sync --locked --python "$pythonLocation/bin/python"
-      - name: Test the system installer as root
-        run: >-
-          sudo -- "$PWD/.venv/bin/python" -m pytest -q
-          tests/test_install.py tests/test_ssh_publisher.py
-          -k "(system or failed_rotation_restores_both_private_token_copies) and not system_install_requires_root"
-          --junitxml=test-results/system.xml
-      - run: uv run --no-sync python tests/check_junit.py test-results/system.xml --minimum 18
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: system-installer
-          path: test-results/
-          retention-days: 7
-          if-no-files-found: error
-
-  browser:
-    # `playwright install-deps` installs apt packages for this OS.
-    # A change to any page, style, script, theme, or browser test runs both engines.
-    needs: scope
-    if: needs.scope.outputs.browser == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [chromium, webkit]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-      - run: uv sync --locked --extra oidc --python "$pythonLocation/bin/python"
-      - name: Cache the Playwright browser
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('uv.lock') }}
-      # The apt packages are not in the cache, so install them on every run.
-      - run: uv run --no-sync python -m playwright install-deps "${{ matrix.browser }}"
-      # This step downloads the browser only when the cache has no copy.
-      - run: uv run --no-sync python -m playwright install "${{ matrix.browser }}"
-      - name: Verify layout, accessibility, print, and single sign-on
-        env:
-          TAILPLAN_BROWSER_TESTS: "1"
-        run: >-
-          uv run --no-sync python -m pytest -n auto -q tests/test_theme_browser.py tests/test_duo_themes.py tests/test_oidc_browser.py
-          tests/test_dashboard_interactive.py tests/test_tailplan_ui_wireframes_browser.py tests/test_ui_gallery_browser.py
-          tests/test_chrome_bar_browser.py tests/test_share_duo_browser.py tests/test_connect_browser.py
-          --browser "${{ matrix.browser }}" --tracing retain-on-failure
-          --screenshot only-on-failure --output test-results/browser
-          --junitxml=test-results/browser.xml
-      - name: Reject skipped or incomplete browser coverage
-        run: uv run --no-sync python tests/check_junit.py test-results/browser.xml --minimum 531
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: browser-${{ matrix.browser }}
-          path: test-results/
-          retention-days: 7
-          if-no-files-found: error
-
-  interop:
-    # Sign in through a disposable Keycloak 26 with its real login form.
-    needs: scope
-    if: needs.scope.outputs.interop == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-      - run: uv sync --locked --extra oidc --python "$pythonLocation/bin/python"
-      - name: Sign in through Keycloak 26
-        env:
-          TAILPLAN_INTEROP_DOCKER: "1"
-        run: >-
-          uv run --no-sync python -m pytest -q -rs tests/test_oidc_interop.py -k Keycloak
-          --junitxml=test-results/interop.xml
-      - run: uv run --no-sync python tests/check_junit.py test-results/interop.xml --minimum 3
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: interop
-          path: test-results/
-          retention-days: 7
-          if-no-files-found: error
-
-  distributions:
-    needs: scope
-    if: needs.scope.outputs.distributions == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-      - run: uv build
-      - name: Verify wheel and source distribution in clean environments
-        shell: bash
-        run: |
-          set -euo pipefail
-          for artifact in dist/*.whl dist/*.tar.gz; do
-            environment="$RUNNER_TEMP/$(basename "$artifact").venv"
-            uv venv --python "$pythonLocation/bin/python" "$environment"
-            uv pip install --python "$environment/bin/python" "$artifact"
-            (
-              cd "$RUNNER_TEMP"
-              "$environment/bin/pressbed-server" --help
-              "$environment/bin/python" -I "$GITHUB_WORKSPACE/tests/check_distribution.py" "$GITHUB_WORKSPACE"
-            )
-          done
-
   node:
-    # The Effect packages: format, lint, types, and unit tests. Then the same black-box tests
-    # that check the Python server run against `node packages/server/src/main.ts`.
-    needs: scope
-    if: needs.scope.outputs.node == 'true'
+    # The Effect packages: format, lint, types, and every unit and black-box test. The report
+    # check fails the run on a skipped test or an empty run.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -293,6 +111,40 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '26'
+      # Node 25 and later do not ship corepack. Install the version that package.json pins.
+      - run: npm install --global pnpm@12.23.0
+      - id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Cache the pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      - name: Format, lint, typecheck, and test the packages
+        run: pnpm run ci
+      - name: Reject skipped, failed, or empty test runs
+        run: python3 tests/check_junit.py test-results/vitest.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: node-results
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  python-cli:
+    # The Python CLI on one Python: its tests, the root-only installer test, the smoke test,
+    # and the wheel and source distribution in clean environments.
+    needs: lint
+    if: needs.lint.outputs.python_cli == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
@@ -300,29 +152,42 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked --python "$pythonLocation/bin/python"
-      # Node 25 and later do not ship corepack. Install the version that package.json pins.
-      - run: npm install --global pnpm@12.23.0
-      - run: pnpm install --frozen-lockfile
-      - name: Format, lint, typecheck, and test the packages
-        env:
-          PRESSBED_PYTHON: ${{ github.workspace }}/.venv/bin/python
-        run: pnpm run ci
-      - name: Run the parity tests against the Node server
-        env:
-          TAILPLAN_SERVER_CMD: node packages/server/src/main.ts
-        run: uv run --no-sync python -m pytest -q tests/test_effect_parity_oracle.py tests/test_postplan_006.py --junitxml=test-results/effect-parity.xml
-      - run: uv run --no-sync python tests/check_junit.py test-results/effect-parity.xml --minimum 80
+      - name: Test the CLI
+        run: uv run --no-sync python -m pytest -q -rs --strict-config --strict-markers -k "not system_publisher_installer" --junitxml=test-results/unit.xml
+      - run: uv run --no-sync python tests/check_junit.py test-results/unit.xml
+      - name: Test the SSH publisher installer as root
+        run: >-
+          sudo -- "$PWD/.venv/bin/python" -m pytest -q -rs --strict-config --strict-markers
+          tests/test_ssh_publisher.py -k system_publisher_installer
+          --junitxml=test-results/system.xml
+      - run: uv run --no-sync python tests/check_junit.py test-results/system.xml
+      - run: uv run --no-sync bash tests/smoke.sh
+      - name: Verify wheel and source distribution in clean environments
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv build
+          for artifact in dist/*.whl dist/*.tar.gz; do
+            environment="$RUNNER_TEMP/$(basename "$artifact").venv"
+            uv venv --python "$pythonLocation/bin/python" "$environment"
+            uv pip install --python "$environment/bin/python" "$artifact"
+            (
+              cd "$RUNNER_TEMP"
+              "$environment/bin/pressbed" --version
+              "$environment/bin/python" -I "$GITHUB_WORKSPACE/tests/check_distribution.py" "$GITHUB_WORKSPACE"
+            )
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: failure()
         with:
-          name: node-parity
+          name: python-cli-results
           path: test-results/
           retention-days: 7
-          if-no-files-found: error
+          if-no-files-found: ignore
 
   container:
-    needs: scope
-    if: needs.scope.outputs.container == 'true'
+    needs: lint
+    if: needs.lint.outputs.container == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -393,9 +258,9 @@ jobs:
 
   quality-gate:
     # The one required check. It fails when any job fails or is cancelled. A
-    # path-scoped job may be skipped only when the scope job said `false` for it.
+    # path-scoped job may be skipped only when the lint job said `false` for it.
     if: always()
-    needs: [scope, lint, tests, system-installer, browser, interop, distributions, container, node]
+    needs: [lint, node, python-cli, container]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -406,18 +271,14 @@ jobs:
           python3 - <<'PY'
           import json, os
           results = json.loads(os.environ['RESULTS'])
-          always = {'scope', 'lint', 'tests'}
+          always = {'lint', 'node'}
           scoped = {
-              'system-installer': 'system_installer',
-              'browser': 'browser',
-              'interop': 'interop',
-              'distributions': 'distributions',
+              'python-cli': 'python_cli',
               'container': 'container',
-              'node': 'node',
           }
           assert set(results) == always | set(scoped), sorted(results)
           problems = {name: results[name]['result'] for name in always if results[name]['result'] != 'success'}
-          outputs = results['scope'].get('outputs') or {}
+          outputs = results['lint'].get('outputs') or {}
           for name, key in scoped.items():
               result = results[name]['result']
               wanted = outputs.get(key)

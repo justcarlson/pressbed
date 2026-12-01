@@ -6,6 +6,15 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+- Retire the Python server and its 28,000 lines of tests (#104).
+  The Node server in `packages/server` is the only server.
+  A black-box suite runs the real server and checks upload, CSP, mXSS, sign-in, role and sharing rules.
+  The native installer, the `systemd` unit and the Python `pressbed-server` entry point are gone.
+  Tag `pre-prune-2026-12` keeps them.
+  The Python package keeps only the CLI.
+  CI has no test-count minimum: it rejects a skipped test and an empty run.
+  A pull request runs a fast `lint` job and a fast `node` job.
+  The CLI job and the container job run only when the change can affect them.
 - Rename the CLI, packages, skill and docs to Pressbed (#89).
   The Python and npm package is `pressbed`, with only the `pressbed` and `pressbed-server` commands.
   `pressbed init` scaffolds a Pressbed pod, and `pressbed skill install` writes `~/.agents/skills/pressbed/SKILL.md`.

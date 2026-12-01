@@ -1,7 +1,7 @@
 [project]
 name = "pressbed"
 version = "0.6.0"
-description = "Self-hosted private static document and artifact publisher for coding agents and engineering teams"
+description = "Command-line client for the self-hosted Pressbed document and artifact publisher"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -16,20 +16,16 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
 ]
 
-[project.optional-dependencies]
-oidc = ["PyJWT[crypto]>=2.10,<3"]
-
 [project.scripts]
 pressbed = "pressbed_cli:main"
-pressbed-server = "pressbed_server:main"
 
 [build-system]
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["pressbed_brand", "pressbed_cli", "pressbed_server", "tailplan_server", "tailplan_cli"]
-packages = ["tailplan_themes", "tailplan_web", "tailplan_ui", "tailplan_ui.color", "tailplan_cli_templates", "pressbed_skill"]
+py-modules = ["pressbed_brand", "pressbed_cli", "tailplan_cli"]
+packages = ["tailplan_ui", "tailplan_ui.color", "tailplan_cli_templates", "pressbed_skill"]
 
 [tool.setuptools.package-dir]
 pressbed_skill = "skills/pressbed"
@@ -37,8 +33,6 @@ pressbed_skill = "skills/pressbed"
 [tool.setuptools.package-data]
 tailplan_cli_templates = ["compose.yaml", "serve.json"]
 pressbed_skill = ["SKILL.md"]
-tailplan_themes = ["*.json", "*.css", "palettes/*.json", "typography/*.json", "licenses/*.txt"]
-tailplan_web = ["static/*", "static/fonts/*"]
 tailplan_ui = ["css/*.css", "primitives/*.css", "blocks/*.css", "wireframes/*.css", "wireframes/*.json", "palettes/*.json", "licenses/*.txt", "registry.json"]
 "tailplan_ui.color" = ["*.json"]
 
@@ -47,10 +41,6 @@ line-length = 100
 
 [dependency-groups]
 dev = [
-    "jsonschema>=4.26.0",
-    "PyJWT[crypto]>=2.10,<3",
     "pytest>=9.1.1",
-    "pytest-playwright>=0.9.0",
-    "pytest-xdist>=3.8.0",
     "pyyaml>=6.0.3",
 ]

@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-import tailplan_server as server
 import tailplan_ui
 from tailplan_ui import bundler as B
 from tailplan_ui.color import solve as S
@@ -181,12 +180,9 @@ def test_unknown_values_warn_and_do_not_break_the_page():
     assert 'nope' not in ui_css(out)
 
 
-def test_dogfood_duo_plan_passes_server_validation_in_both_modes():
+def test_dogfood_duo_plan_bundles_small_with_dark_mode():
     source = DUO.read_text(encoding='utf-8')
     out, meta = B.bundle(source)
-    ok, errors, warnings = server.validate_html(out)
-    assert ok, errors
-    assert warnings == []
     assert meta['customCssBytes'] < 2048
     assert meta['hasDarkMode'] is True
     css = ui_css(out)

@@ -10,7 +10,11 @@ import { makeDb } from "../src/store/db.ts";
 import { prepareDatabase, readUserVersion } from "../src/store/schema.ts";
 import { SCHEMA_STATEMENTS, SCHEMA_VERSION } from "../src/store/schema-statements.ts";
 import { Store } from "../src/store/store.ts";
-import { BASE, FIXED_NOW, page, python, storeLayer, tempDir } from "./support/harness.ts";
+import { golden } from "./support/golden.ts";
+import { BASE, FIXED_NOW, page, storeLayer, tempDir } from "./support/harness.ts";
+
+/** The database that the retired Python server wrote, kept as a fixture. */
+const PYTHON_DB = join(import.meta.dirname, "fixtures", "seed", "data", "pressbed.db");
 
 interface SchemaRow {
   readonly type: string;
@@ -66,11 +70,9 @@ describe("schema", () => {
         yield* TestClock.setTime(FIXED_NOW);
         const dir = yield* tempDir;
         const typescript = join(dir, "ts");
-        const reference = join(dir, "py");
         yield* openOnce(typescript);
-        python("seed", reference);
         const ours = schemaOf(join(typescript, "pressbed.db"));
-        const theirs = schemaOf(join(reference, "pressbed.db"));
+        const theirs = schemaOf(PYTHON_DB);
         assert.deepStrictEqual(ours, theirs);
         assert.strictEqual(pragmaOf(join(typescript, "pressbed.db"), "user_version"), 4);
         assert.strictEqual(pragmaOf(join(typescript, "pressbed.db"), "journal_mode"), "wal");
@@ -81,7 +83,7 @@ describe("schema", () => {
 
   it.effect("holds the same DDL as the Python migrations", () =>
     Effect.sync(() => {
-      const statements = python("ddl", "-").statements;
+      const statements = golden("ddl").statements;
       assert.isObject(statements);
       const expected = Object.fromEntries(
         Object.entries(SCHEMA_STATEMENTS).map(([version, list]) => [version, [...list]]),
@@ -115,8 +117,7 @@ describe("schema", () => {
           1,
         );
         after.close();
-        python("seed", join(dir, "py"));
-        assert.deepStrictEqual(schemaOf(file), schemaOf(join(dir, "py", "pressbed.db")));
+        assert.deepStrictEqual(schemaOf(file), schemaOf(PYTHON_DB));
       }),
     ),
   );

@@ -1,11 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option, Schema } from "effect";
-import { spawnSync } from "node:child_process";
-import { join } from "node:path";
+import { golden } from "./support/golden.ts";
 import * as brand from "../src/brand.ts";
-
-const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
-const ORACLE = join(import.meta.dirname, "support", "py_brand_oracle.py");
 
 const EnvCase = Schema.Struct({
   value: Schema.optionalKey(Schema.String),
@@ -25,9 +21,7 @@ const Oracle = Schema.Struct({
 });
 const decodeOracle = Schema.decodeUnknownSync(Schema.fromJsonString(Oracle));
 
-const run = spawnSync("python3", ["-I", ORACLE, REPO_ROOT], { encoding: "utf8" });
-assert.strictEqual(run.status, 0, run.stderr);
-const python = decodeOracle(run.stdout);
+const python = decodeOracle(golden("brand", "brand"));
 
 describe("brand parity with pressbed_brand.py", () => {
   it("exports every Python constant with the same value", () => {

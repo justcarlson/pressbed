@@ -1,16 +1,14 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Schema } from "effect";
 import * as fc from "fast-check";
-import { spawnSync } from "node:child_process";
-import { join } from "node:path";
+import { golden } from "./support/golden.ts";
 import { validateHtmlDetailed } from "../src/html-validator.ts";
 
 /**
- * Differential fuzz against the Python validator. The default run is 1,000 cases. The proof pack
- * sets `PRESSBED_FUZZ_RUNS=10000` (or more). `PRESSBED_FUZZ_SEED` makes a failure repeatable.
+ * Differential fuzz against the frozen Python validator verdicts (`fixtures/golden/validator.json`,
+ * recorded at tag `pre-prune-2026-12`). The corpus is 1,000 cases from seed 20261129. Other
+ * values of `PRESSBED_FUZZ_RUNS` or `PRESSBED_FUZZ_SEED` have no frozen answers.
  */
-const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
-const ORACLE = join(import.meta.dirname, "support", "py_validator_oracle.py");
 const RUNS = Number(process.env["PRESSBED_FUZZ_RUNS"] ?? "1000");
 const SEED = Number(process.env["PRESSBED_FUZZ_SEED"] ?? "20261129");
 const CHUNK = 500;
@@ -164,13 +162,7 @@ const htmlArb: fc.Arbitrary<string> = fc
   .map((parts) => parts.join(""));
 
 const askPython = (docs: ReadonlyArray<string>): ReturnType<typeof decodeVerdicts> => {
-  const run = spawnSync("python3", ["-I", ORACLE, REPO_ROOT], {
-    input: encodeDocs(docs),
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-  });
-  assert.strictEqual(run.status, 0, run.stderr);
-  return decodeVerdicts(run.stdout);
+  return decodeVerdicts(golden("validator", encodeDocs(docs)));
 };
 
 describe("html validator differential fuzz", () => {

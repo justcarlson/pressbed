@@ -1,8 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Schema } from "effect";
 import * as fc from "fast-check";
-import { spawnSync } from "node:child_process";
-import { join } from "node:path";
+import { golden } from "./support/golden.ts";
 import {
   addViewToken,
   addViewTokens,
@@ -15,11 +14,10 @@ import {
 } from "../src/html-rewriters.ts";
 
 /**
- * Differential test against the Python rewriters. The default run is 1,000 cases.
- * `PRESSBED_FUZZ_RUNS` raises it. `PRESSBED_FUZZ_SEED` makes a failure repeatable.
+ * Differential test against the frozen Python rewriter answers (`fixtures/golden/rewriters.json`,
+ * recorded at tag `pre-prune-2026-12`). The corpus is 1,000 cases from seed 20261129. Other
+ * values of `PRESSBED_FUZZ_RUNS` or `PRESSBED_FUZZ_SEED` have no frozen answers.
  */
-const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
-const ORACLE = join(import.meta.dirname, "support", "py_rewriter_oracle.py");
 const RUNS = Number(process.env["PRESSBED_FUZZ_RUNS"] ?? "1000");
 const SEED = Number(process.env["PRESSBED_FUZZ_SEED"] ?? "20261129");
 const CHUNK = 500;
@@ -142,13 +140,7 @@ const HREFS = [
 ];
 
 const ask = (docs: ReadonlyArray<string>): ReturnType<typeof decodeOracle> => {
-  const run = spawnSync("python3", ["-I", ORACLE, REPO_ROOT], {
-    input: encodeDocs(docs),
-    encoding: "utf8",
-    maxBuffer: 512 * 1024 * 1024,
-  });
-  assert.strictEqual(run.status, 0, run.stderr);
-  return decodeOracle(run.stdout);
+  return decodeOracle(golden("rewriters", encodeDocs(docs)));
 };
 
 const bar = chromeBarHtml({

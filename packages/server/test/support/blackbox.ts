@@ -1,0 +1,223 @@
+/**
+ * Black-box support: a real `main.ts` child process on loopback ports, and a raw HTTP client that
+ * sends the path exactly as given (no URL normalisation), with repeated headers allowed.
+ */
+import { Context, Effect, Layer, Schema } from "effect";
+import type { Scope } from "effect";
+import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { request as httpRequest } from "node:http";
+import { createServer } from "node:net";
+import { dirname, join } from "node:path";
+import { tempDir } from "./harness.ts";
+
+export class StartError extends Schema.TaggedError<StartError>()("StartError", {
+  message: Schema.String,
+}) {}
+
+export const MAIN = join(import.meta.dirname, "..", "..", "src", "main.ts");
+export const TOKEN = "contract-token-0123456789";
+
+export interface Running {
+  readonly child: ChildProcess;
+  readonly port: number;
+  readonly proxyPort: number;
+  readonly dir: string;
+}
+
+export class Server extends Context.Service<Server, Running>()("pressbed/test/Server") {}
+
+export interface StartOptions {
+  /** Extra flags. `{dir}` in a value becomes the temp folder. */
+  readonly args?: ReadonlyArray<string>;
+  /** Files to write under the temp folder before the start, by relative path. */
+  readonly files?: Readonly<Record<string, string>>;
+}
+
+const freePort = (): Promise<number> =>
+  new Promise((resolve) => {
+    const probe = createServer();
+    probe.listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      const port = typeof address === "object" && address !== null ? address.port : 0;
+      probe.close(() => resolve(port));
+    });
+  });
+
+/** Start `main.ts` on two loopback ports, wait for the banner, and stop it with the scope. */
+export const startServer = (
+  options: StartOptions = {},
+): Effect.Effect<Running, StartError, Scope.Scope> =>
+  Effect.acquireRelease(
+    Effect.gen(function* () {
+      const dir = yield* tempDir;
+      writeFileSync(join(dir, "token"), `${TOKEN}\n`);
+      for (const [name, body] of Object.entries(options.files ?? {})) {
+        mkdirSync(dirname(join(dir, name)), { recursive: true });
+        writeFileSync(join(dir, name), body);
+      }
+      const port = yield* Effect.promise(freePort);
+      const proxyPort = yield* Effect.promise(freePort);
+      const child = spawn(
+        process.execPath,
+        [
+          MAIN,
+          "--port",
+          String(port),
+          "--proxy-host",
+          "127.0.0.1",
+          "--proxy-port",
+          String(proxyPort),
+          "--data-dir",
+          join(dir, "data"),
+          "--token-file",
+          join(dir, "token"),
+          "--upload-ip-limit",
+          "100000",
+          "--upload-key-limit",
+          "100000",
+          ...(options.args ?? []).map((arg) => arg.replaceAll("{dir}", dir)),
+        ],
+        { stdio: ["ignore", "pipe", "pipe"] },
+      );
+      let out = "";
+      child.stdout?.on("data", (chunk: Buffer) => {
+        out += chunk.toString();
+      });
+      child.stderr?.on("data", (chunk: Buffer) => {
+        out += chunk.toString();
+      });
+      yield* Effect.callback<void, StartError>((resume) => {
+        const timer = setInterval(() => {
+          if (out.includes("proxy backend listening")) {
+            clearInterval(timer);
+            resume(Effect.void);
+          }
+        }, 20);
+        child.once("exit", () => {
+          clearInterval(timer);
+          resume(Effect.fail(new StartError({ message: `server exited early: ${out}` })));
+        });
+        return Effect.sync(() => clearInterval(timer));
+      });
+      return { child, port, proxyPort, dir };
+    }),
+    (running) =>
+      Effect.promise(
+        () =>
+          new Promise<void>((resolve) => {
+            running.child.once("exit", () => resolve());
+            running.child.kill("SIGTERM");
+          }),
+      ),
+  );
+
+/** A layer that starts one server for every test under `it.layer`. */
+export const serverLayer = (options: StartOptions = {}) =>
+  Layer.effect(Server, startServer(options));
+
+export interface Res {
+  readonly status: number;
+  /** Header values by lower-case name. Repeated headers are joined with ", ". */
+  readonly headers: Readonly<Record<string, string>>;
+  readonly bytes: Uint8Array;
+  readonly text: string;
+}
+
+export interface Req {
+  readonly method?: string;
+  /** A JSON body. */
+  readonly json?: unknown;
+  /** A raw body. */
+  readonly body?: string;
+  /** A bearer token. Defaults to the bootstrap token. Pass `null` to send none. */
+  readonly token?: string | null;
+  readonly headers?: Readonly<Record<string, string | ReadonlyArray<string>>>;
+  readonly accept?: string;
+  /** Send to the proxy listener instead of the direct one. */
+  readonly proxy?: boolean;
+}
+
+/** Send one request. The path goes on the wire unchanged. */
+export const send = (server: Running, path: string, req: Req = {}): Effect.Effect<Res> =>
+  Effect.callback((resume) => {
+    const token = req.token === undefined ? TOKEN : req.token;
+    const payload =
+      req.json === undefined
+        ? req.body === undefined
+          ? undefined
+          : req.body
+        : JSON.stringify(req.json);
+    const headers: Record<string, string | Array<string>> = {
+      Accept: req.accept ?? "application/json",
+      Connection: "close",
+    };
+    if (token !== null) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+    if (req.json !== undefined) {
+      headers["Content-Type"] = "application/json";
+    }
+    if (payload !== undefined) {
+      headers["Content-Length"] = String(Buffer.byteLength(payload));
+    }
+    for (const [name, value] of Object.entries(req.headers ?? {})) {
+      headers[name] = typeof value === "string" ? value : [...value];
+    }
+    const outgoing = httpRequest(
+      {
+        host: "127.0.0.1",
+        port: req.proxy === true ? server.proxyPort : server.port,
+        path,
+        method: req.method ?? (payload === undefined ? "GET" : "POST"),
+        headers,
+      },
+      (incoming) => {
+        const chunks: Array<Buffer> = [];
+        incoming.on("data", (chunk: Buffer) => chunks.push(chunk));
+        incoming.on("end", () => {
+          const bytes = Buffer.concat(chunks);
+          const flat: Record<string, string> = {};
+          for (const [name, value] of Object.entries(incoming.headers)) {
+            flat[name] = Array.isArray(value) ? value.join(", ") : (value ?? "");
+          }
+          resume(
+            Effect.succeed({
+              status: incoming.statusCode ?? 0,
+              headers: flat,
+              bytes,
+              text: bytes.toString("utf8"),
+            }),
+          );
+        });
+      },
+    );
+    outgoing.on("error", () =>
+      resume(Effect.succeed({ status: 0, headers: {}, bytes: new Uint8Array(), text: "" })),
+    );
+    outgoing.end(payload);
+    return Effect.sync(() => outgoing.destroy());
+  });
+
+const JsonRecord = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Any));
+const decodeJson = Schema.decodeUnknownSync(JsonRecord);
+
+export interface ApiRes {
+  readonly status: number;
+  readonly headers: Readonly<Record<string, string>>;
+  // oxlint-disable-next-line typescript/no-explicit-any -- the tests read many shapes
+  readonly body: Record<string, any>;
+}
+
+/** Send a request and decode the JSON reply. A non-JSON reply gives an empty body. */
+export const api = (server: Running, path: string, req: Req = {}): Effect.Effect<ApiRes> =>
+  Effect.map(send(server, path, req), (res) => ({
+    status: res.status,
+    headers: res.headers,
+    body: res.text.startsWith("{") ? decodeJson(res.text) : {},
+  }));
+
+/** Every Set-Cookie value is flattened into `headers`; read the first cookie pair back. */
+export const firstCookie = (res: Res): string =>
+  (res.headers["set-cookie"] ?? "").split(";")[0] ?? "";

@@ -1,37 +1,37 @@
 /**
- * Cross-engine proof: the Python `tailplan_server.Store` writes a data folder, the Effect `Store`
- * reads and changes it, and the Python `Store` opens it again and finds every row and file intact.
+ * Cross-engine proof: the retired Python `tailplan_server.Store` wrote a data folder (kept as the
+ * fixture `fixtures/seed`). The Effect `Store` reads and changes it, then a second Effect `Store`
+ * opens it again and finds every row and file intact.
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Predicate } from "effect";
+import { TestClock } from "effect/testing";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { Store } from "../src/store/store.ts";
-import { auditCapture, BASE, page, python, storeLayer, tempDir } from "./support/harness.ts";
+import { auditCapture, BASE, copySeed, page, storeLayer, tempDir } from "./support/harness.ts";
 
 const sha = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
 
-const record = (value: unknown): Record<string, unknown> =>
-  Predicate.isObject(value) && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
-const array = (value: unknown): ReadonlyArray<unknown> => (Array.isArray(value) ? value : []);
-
 describe("Python and Effect Store interop", () => {
-  it.live("opens, queries and changes a Python folder, and Python reads the result", () =>
+  it.effect("opens, queries and changes a Python folder, and a new Store reads the result", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const dir = yield* tempDir;
         const data = join(dir, "data");
-        const seed = python("seed", data);
-        const alphaId = text(seed.draftId);
-        const docsId = text(seed.docsId);
-        const otherId = text(seed.otherId);
-        const pyKey = text(record(seed.key).token);
-        const pySession = text(seed.session);
-        const device = record(seed.device);
+        const seed = copySeed(data);
+        // The key, the session and the device code in the seed are alive for the next hour.
+        yield* TestClock.setTime(seed.seededAtMs + 60_000);
+        const alphaId = seed.draftId;
+        const docsId = seed.docsId;
+        const otherId = seed.otherId;
+        const pyKey = seed.key.token;
+        const pySession = seed.session;
+        const device = seed.device;
         const capture = auditCapture();
 
         const typescript = yield* Effect.gen(function* () {
@@ -77,9 +77,9 @@ describe("Python and Effect Store interop", () => {
           assert.strictEqual(session?.["accountId"], "local");
           assert.strictEqual(session?.["authMethod"], "oidc");
 
-          const polled = yield* store.pollDeviceLogin(text(device.deviceCode));
+          const polled = yield* store.pollDeviceLogin(device.deviceCode);
           assert.strictEqual(polled["status"], "pending");
-          const login = yield* store.deviceLogin(text(device.userCode));
+          const login = yield* store.deviceLogin(device.userCode);
           assert.isDefined(login);
 
           const principal = yield* store.principal("https://idp.example.com", "sub-1");
@@ -154,46 +154,63 @@ describe("Python and Effect Store interop", () => {
         assert.notInclude(capture.lines[0]?.line ?? "", "alice@example.com");
         assert.include(capture.lines[0]?.line ?? "", "draft.update");
 
-        // Python opens the folder again.
-        const verified = python("verify", data, {
-          draftIds: [alphaId, docsId, typescript.freshId],
-          terms: ["okapi", "zebra", "walrus", "quokka"],
-          tokens: { ts: typescript.tsKey, py: pyKey, bad: "pb_nope" },
-          sessions: { ts: typescript.tsSession, py: pySession, bad: "x".repeat(40) },
-        });
-        assert.deepStrictEqual(verified.quickCheck, ["ok"]);
-        assert.strictEqual(verified.userVersion, 4);
-        const pages = record(verified.pages);
-        assert.deepStrictEqual(record(pages[alphaId]), {
-          "1": seed.alphaV1Sha,
-          "2": seed.alphaV2Sha,
-          "3": typescript.thirdSha,
-        });
-        assert.strictEqual(Object.keys(record(pages[typescript.freshId])).length, 1);
-        const search = record(verified.search);
-        assert.deepStrictEqual(search.okapi, [alphaId]);
-        assert.deepStrictEqual(search.zebra, []);
-        assert.deepStrictEqual(search.walrus, [docsId]);
-        assert.deepStrictEqual(search.quokka, [typescript.freshId]);
-        const grants = record(verified.grants);
+        // A new Store opens the folder again.
+        const db = new DatabaseSync(join(data, "pressbed.db"), { readOnly: true });
         assert.deepStrictEqual(
-          array(grants[alphaId])
-            .map((row) => JSON.stringify(row))
-            .sort(),
-          [
-            ["email", "bob@example.com", "viewer"],
-            ["email", "dave@example.com", "editor"],
-            ["tailscale_login", "carol@github", "editor"],
-          ].map((row) => JSON.stringify(row)),
+          db
+            .prepare("PRAGMA quick_check")
+            .all()
+            .map((row) => row["quick_check"]),
+          ["ok"],
         );
-        assert.deepStrictEqual(
-          array(verified.audit).map((row) => array(row)[0]),
-          ["draft.publish", "draft.update"],
-        );
-        assert.deepStrictEqual(verified.authenticated, { ts: true, py: true, bad: false });
-        assert.deepStrictEqual(verified.sessions, { ts: true, py: true, bad: false });
-        const titles = array(verified.drafts).map((row) => array(row)[1]);
-        assert.sameMembers(titles, ["Alpha plan", "Docs home", "Turing note"]);
+        assert.strictEqual(db.prepare("PRAGMA user_version").get()?.["user_version"], 4);
+        db.close();
+
+        yield* Effect.gen(function* () {
+          const store = yield* Store;
+          const versions = (draftId: string, count: number) =>
+            Effect.forEach(
+              Array.from({ length: count }, (_, index) => index + 1),
+              (number) =>
+                store.getPage(draftId, number, "").pipe(Effect.map((got) => sha(got?.doc ?? ""))),
+            );
+          assert.deepStrictEqual(yield* versions(alphaId, 3), [
+            seed.alphaV1Sha,
+            seed.alphaV2Sha,
+            typescript.thirdSha,
+          ]);
+          assert.strictEqual((yield* versions(typescript.freshId, 1)).length, 1);
+          const search = (term: string) =>
+            store.searchFts("local", term).pipe(Effect.map((hits) => [...hits.keys()]));
+          assert.deepStrictEqual(yield* search("okapi"), [alphaId]);
+          assert.deepStrictEqual(yield* search("zebra"), []);
+          assert.deepStrictEqual(yield* search("walrus"), [docsId]);
+          assert.deepStrictEqual(yield* search("quokka"), [typescript.freshId]);
+          assert.deepStrictEqual(
+            (yield* store.listGrants(alphaId))
+              .map((grant) => JSON.stringify([grant["type"], grant["value"], grant["role"]]))
+              .sort(),
+            [
+              ["email", "bob@example.com", "viewer"],
+              ["email", "dave@example.com", "editor"],
+              ["tailscale_login", "carol@github", "editor"],
+            ].map((row) => JSON.stringify(row)),
+          );
+          assert.sameMembers(
+            (yield* store.listAudit({ limit: 50 })).map((row) => text(row["event"])),
+            ["draft.publish", "draft.update"],
+          );
+          assert.isDefined(yield* store.authenticate(typescript.tsKey, "bootstrap-secret"));
+          assert.isDefined(yield* store.authenticate(pyKey, "bootstrap-secret"));
+          assert.isUndefined(yield* store.authenticate("pb_nope", "bootstrap-secret"));
+          assert.isDefined(yield* store.sessionRecord(typescript.tsSession));
+          assert.isDefined(yield* store.sessionRecord(pySession));
+          assert.isUndefined(yield* store.sessionRecord("x".repeat(40)));
+          assert.sameMembers(
+            (yield* store.listDrafts("local", BASE, true)).map((draft) => text(draft["title"])),
+            ["Alpha plan", "Docs home", "Turing note"],
+          );
+        }).pipe(Effect.provide(storeLayer(data)));
 
         // The HTML file bytes on disk are what was published.
         const v3 = readFileSync(join(data, "drafts", alphaId, "v3.html"), "utf8");

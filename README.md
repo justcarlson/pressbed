@@ -136,8 +136,7 @@ External scripts, unsupported script types, forms, embeds, meta refresh, and uns
 | `TAILPLAN_UPLOAD_IP_LIMIT` | `60` | Maximum uploads per client address each minute. |
 | `TAILPLAN_UPLOAD_KEY_LIMIT` | `30` | Maximum uploads per API key each minute. |
 
-Set these values in the installer environment or service environment file.
-The native installer preserves existing values on later installations.
+Set these values in the container environment or the process environment.
 Enable identity-header trust only when Tailscale Serve is the sole remote path to the proxy listener.
 Other tailnet users receive separate accounts when they sign in.
 The owner mapping does not transfer drafts between accounts.
@@ -168,9 +167,7 @@ Read [the security policy](SECURITY.md) before a public deployment.
 ## Single sign-on, roles, and sharing
 
 Pressbed 0.5.0 adds optional OpenID Connect (OIDC) sign-in.
-Install the `oidc` extra to get PyJWT, for example `pip install "pressbed[oidc]"`.
-The container image includes it.
-Without `TAILPLAN_OIDC_ISSUER`, the server does not import PyJWT, and the standard library install works as before.
+The server needs no extra package for it.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
@@ -265,8 +262,6 @@ Read [the security model](docs/security.md) for the details.
 | --- | --- |
 | Local process | Evaluate Pressbed or develop it without a service. |
 | Docker Compose | Run an isolated server with persistent container data. |
-| Native user service | Run Pressbed for one Linux user. |
-| Native system service | Run Pressbed as a dedicated system account. |
 | Remote client | Publish from a tailnet workstation without an upload token. |
 
 The local process and Docker Compose do not configure HTTPS or Tailscale Serve.
@@ -276,13 +271,10 @@ Before you give other devices access, use an HTTPS proxy with a certificate that
 
 All server deployments need a verified Pressbed release.
 
-A local process needs Linux and Python 3.11 through 3.13.
-The local publisher also needs Bash and curl.
+A local process needs Node 26 and pnpm 12.
+The local publisher also needs Bash, curl, and Python 3.11 through 3.13.
 
 The Docker deployment needs Docker Engine and Docker Compose v2.
-
-A native service needs Linux, Python 3.11 through 3.13, Bash, curl, GNU core utilities, and systemd.
-The default native deployment also needs Tailscale.
 
 A remote client installation needs Bash, Python 3.11 through 3.13, OpenSSH `ssh`, and OpenSSH `scp`.
 The remote client uses legacy SCP protocol mode with a forced-command upload path.
@@ -366,13 +358,11 @@ Use the local process to evaluate or develop Pressbed.
 Run these commands in sequence:
 
 ```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -e .
+pnpm install --frozen-lockfile
 install -d -m 700 "$HOME/.tailplan"
 umask 077
-python -c 'import secrets; print(secrets.token_urlsafe(32))' > "$HOME/.tailplan/token"
-tailplan-server \
+head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' > "$HOME/.tailplan/token"
+node packages/server/src/main.ts \
   --host 127.0.0.1 \
   --port 9127 \
   --data-dir "$HOME/.tailplan" \
@@ -473,150 +463,21 @@ bin/tailplan-share ./plan.md \
   --allow-insecure-http
 ```
 
-## Install a native server
-### User service
+## Run the server without Docker
 
-Run the installer as the service user:
+The server is the Node program in `packages/server`.
+Pressbed 0.6.0 retired the Python server and the native installer.
+Git tag `pre-prune-2026-12` keeps both for reference.
 
-```sh
-./install.sh
-```
-
-The user service starts after the user systemd instance starts.
-The default data directory is `~/.tailplan`.
-The installer keeps an existing upload token.
-
-### System service
-
-Run the installer with root privileges.
-Name the non-root account that will run the local publisher:
+Run the server from a checkout:
 
 ```sh
-sudo ./install.sh --system --operator "$USER"
+pnpm install --frozen-lockfile
+node packages/server/src/main.ts --help
 ```
 
-The operator must be an existing non-root login account.
-The operator must own a non-symlink home directory.
-The home directory must not be writable by a group or other users.
-The installer validates the account before it changes the host.
-
-The installer creates `~/.tailplan` in the operator home with mode `0700`.
-The installer copies the upload token to `~/.tailplan/token` and the base URL to `~/.tailplan/env`.
-Both files have mode `0600`, and the operator owns both files.
-
-A direct `sudo ./install.sh --system` invocation can infer `SUDO_USER`.
-The installer accepts the inferred account only after the same account and home checks.
-For automation, set the operator explicitly:
-
-```sh
-sudo TAILPLAN_OPERATOR="$USER" ./install.sh --system
-```
-
-If the `tailplan` service account does not exist, the installer creates and locks the account.
-The system service starts with the machine.
-The default data directory is `/var/lib/tailplan`.
-
-Use this command to rotate the upload token:
-
-```sh
-sudo ./install.sh --system --operator "$USER" --rotate-token
-```
-
-Upload-token rotation invalidates the previous upload token.
-Run `install-ssh-publisher.sh` again with the same options after upload-token rotation.
-
-Rerun the initial `--operator` command if either operator file is missing.
-The installer keeps the upload token and creates both operator files again.
-
-### Installation paths
-
-| Item | User service | System service |
-| --- | --- | --- |
-| Application | `~/apps/tailplan` | `/opt/tailplan` |
-| Commands | `~/.local/bin` | `/usr/local/bin` |
-| Data and upload-token file | `~/.tailplan` | `/var/lib/tailplan` |
-| Environment | `~/.tailplan/env` | `/etc/tailplan.env` |
-| Unit | `~/.config/systemd/user/tailplan.service` | `/etc/systemd/system/tailplan.service` |
-| Backups | `~/.tailplan-backups` | `/var/backups/tailplan` |
-
-The installer validates all source files before the installer changes the host.
-The installer creates a mode `0700` backup before each installation.
-The installer verifies the service and each managed endpoint.
-The installer restores the previous deployment after an installation failure.
-The installer never prints the upload token.
-
-### Tailscale Serve deployment
-
-The default deployment creates two listeners:
-
-- The primary listener uses the Tailscale IPv4 address and port `9127`.
-- The proxy listener uses `127.0.0.1` and port `9128`.
-
-The installer adds only the `/tailplan` Serve handler.
-The installer keeps unrelated Serve handlers.
-The public base format is `https://<node>.<tailnet>.ts.net/tailplan`.
-Replace each bracketed value with local Tailscale data.
-
-Use loopback for a container that uses Tailscale userspace networking:
-
-```sh
-sudo env TAILPLAN_HOST=127.0.0.1 \
-  ./install.sh --system --defer-https-verify
-```
-
-Then verify HTTPS from a second tailnet device:
-
-```sh
-curl -fsS https://<node>.<tailnet>.ts.net/tailplan/healthz
-curl -fsS https://<node>.<tailnet>.ts.net/tailplan/readyz
-```
-
-If either `curl` command fails, do not complete the cutover.
-Install the previous verified release to restore the previous application version.
-
-### Deployment without Tailscale Serve
-
-Use `--no-serve` when an external HTTPS proxy serves Pressbed.
-Set `TAILPLAN_BASE_URL` to the absolute HTTPS URL of the proxy.
-If `tailscale ip -4` does not return an IPv4 address, set `TAILPLAN_HOST` to the listener address.
-
-```sh
-TAILPLAN_HOST=127.0.0.1 \
-TAILPLAN_BASE_URL=https://tailplan.example.test/tailplan \
-./install.sh --no-serve
-```
-
-Add `--system` for a system service.
-The loopback proxy listener remains available on port `9128`.
-
-The installer supports these common overrides:
-
-- `TAILPLAN_APP_DIR`
-- `TAILPLAN_BIN_DIR`
-- `TAILPLAN_DATA_DIR`
-- `TAILPLAN_BACKUP_DIR`
-- `TAILPLAN_HOST`
-- `TAILPLAN_PORT`
-- `TAILPLAN_PROXY_HOST`
-- `TAILPLAN_PROXY_PORT`
-- `TAILPLAN_BASE_URL`
-
-System mode also supports these overrides:
-
-- `TAILPLAN_ENV_FILE`
-- `TAILPLAN_UNIT_FILE`
-- `TAILPLAN_USER`
-- `TAILPLAN_GROUP`
-
-Run `./install.sh --help` for installation modes.
-
-Set common overrides in the environment for a user service:
-
-```sh
-TAILPLAN_APP_DIR="$HOME/apps/tailplan" \
-TAILPLAN_DATA_DIR="$HOME/.tailplan" \
-./install.sh
-```
+Use a process manager of your choice to keep the process running.
+The container image is the supported way to run the server in production.
 
 ## Install only the remote client
 
@@ -666,24 +527,16 @@ Set `TAILPLAN_SSH_TARGET` to change the default for a shell or service.
 
 ### Install a forced-command SSH publisher account
 
-Install the native server before you create the publisher account.
+Start the Pressbed server before you create the publisher account.
 Create a dedicated SSH key for the publisher.
-Run this command when Pressbed uses the native system service:
+Run this command to install the publisher account:
 
 ```sh
 sudo ./install-ssh-publisher.sh \
   --public-key-file ./tailplan-publisher.pub
 ```
 
-Supply these paths when Pressbed uses the native user service:
-
-```sh
-sudo ./install-ssh-publisher.sh \
-  --public-key-file ./tailplan-publisher.pub \
-  --token-file "$HOME/.tailplan/token" \
-  --env-file "$HOME/.tailplan/env" \
-  --share-command "$HOME/.local/bin/tailplan-share"
-```
+Pass `--token-file`, `--env-file`, and `--share-command` when the server uses other paths.
 
 The installer creates a dedicated `tailplan-publisher` account by default.
 The installer installs the forced-command guard.
@@ -779,20 +632,6 @@ The command does not expose the Pressbed service.
 
 ## Service operations
 
-Check a user service:
-
-```sh
-systemctl --user status tailplan.service
-journalctl --user -u tailplan.service -n 100 --no-pager
-```
-
-Check a system service:
-
-```sh
-sudo systemctl status tailplan.service
-sudo journalctl -u tailplan.service -n 100 --no-pager
-```
-
 Verify the listeners:
 
 ```sh
@@ -835,9 +674,9 @@ A 0.5.0 release refuses to open a version 3 database.
 
 ### Local process
 
-Activate the virtual environment.
-Run `python -m pip install -e .` again after each verified source update.
-Remove `.venv` to remove the local Python installation.
+Stop the process and update the checkout to the verified commit.
+Run `pnpm install --frozen-lockfile` again, then start the process.
+Remove `node_modules` to remove the local Node installation.
 Keep `~/.tailplan` when you must keep the upload token, drafts, or source mappings.
 
 ### Docker Compose
@@ -890,68 +729,11 @@ docker image rm tailplan:0.4.0
 docker image rm tailplan:0.5.0
 ```
 
-### Native service
+### Server process
 
-Verify the new release.
-Extract the new release.
-Run the same installer command that created the service.
-The installer keeps the upload token and drafts.
-The installer creates a backup and prints its path.
-If this server has an SSH publisher account, rerun the SSH publisher installer next.
-Use the same options that created the publisher account.
-
-Use the previous verified release for an application rollback.
-Run the same installer command again.
-The installer verifies the restored version.
-
-Remove a user service:
-
-```sh
-systemctl --user disable --now tailplan.service
-rm -f "$HOME/.config/systemd/user/tailplan.service"
-systemctl --user daemon-reload
-rm -rf "$HOME/apps/tailplan"
-rm -f "$HOME/.local/bin/tailplan-share"
-rm -f "$HOME/.local/bin/tailplan-share-public"
-skills_root="${TAILPLAN_SKILLS_ROOT:-$HOME/.agents/skills}"
-rm -f -- "$skills_root/tailplan/SKILL.md"
-rmdir -- "$skills_root/tailplan" 2>/dev/null || true
-```
-
-Remove a system service:
-
-```sh
-sudo systemctl disable --now tailplan.service
-sudo rm -f /etc/systemd/system/tailplan.service
-sudo systemctl daemon-reload
-sudo rm -rf /opt/tailplan
-sudo rm -f /usr/local/bin/tailplan-share
-sudo rm -f /usr/local/bin/tailplan-share-public
-skills_root="${TAILPLAN_SKILLS_ROOT:-$HOME/.agents/skills}"
-sudo rm -f -- "$skills_root/tailplan/SKILL.md"
-sudo rmdir -- "$skills_root/tailplan" 2>/dev/null || true
-```
-
-Use the configured paths instead when the installation used overrides.
-Use the same `TAILPLAN_SKILLS_ROOT` value that the installer used.
-Each `rmdir` command removes only an empty Pressbed skill directory.
-Files for other skills remain in the skills root.
-
-System-service removal keeps the operator upload-token file and environment file.
-Remove the operator copies when this operator will not publish to this Pressbed server:
-
-```sh
-rm -f -- "$HOME/.tailplan/token" "$HOME/.tailplan/env"
-```
-The service removal commands keep server data, the server upload-token file, the server environment file, backups, and the service account.
-Copy the drafts before you remove the data directory.
-Remove the dedicated `tailplan` account only after you remove all owned data.
-
-Remove the Tailscale Serve handler when the installer configured it:
-
-```sh
-sudo tailscale serve --https=443 --set-path=/tailplan off
-```
+Pull the new image or checkout and restart the process.
+The server keeps the upload token and drafts in its data folder.
+Use the previous verified release for a rollback.
 
 ### Remote client
 
@@ -978,12 +760,20 @@ This removal does not remove the upload token on the Pressbed server or drafts.
 
 ## Development
 
-Run these checks:
+Run these checks for the server packages:
 
 ```sh
-python -m pytest -q
-bash tests/smoke.sh
-python tests/check_ste100.py
+pnpm install --frozen-lockfile
+pnpm run ci
+```
+
+Run these checks for the Python CLI:
+
+```sh
+uv sync --locked
+uv run --no-sync python -m pytest -q
+uv run --no-sync bash tests/smoke.sh
+python3 tests/check_ste100.py
 ```
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before a change.
@@ -994,19 +784,19 @@ The project uses ASD-STE100 Simplified Technical English for documents and sourc
 ```text
 Dockerfile                   Container image
 compose.yaml                 Container deployment example
-tailplan_server.py           HTTP service
-tailplan_web/                Web page renderers and hashed static assets
-install.sh                   Native server installer
+packages/                    Effect TypeScript packages: core, server, themes, ui
+tailplan_themes/             Theme data that the packages read
+tailplan_web/static/         Web assets that the server reads
+tailplan_ui/                 UI data that the packages and the CLI read
+tailplan_cli.py              Python command line client
 install-client.sh            Remote client installer
-install-ssh-publisher.sh      Forced-command publisher installer
-bin/run-tailplan             Service launcher
+install-ssh-publisher.sh     Forced-command publisher installer
 bin/tailplan-share           Local publisher
 bin/tailplan-share-remote    Remote client
-bin/tailplan-publish-guard    Forced-command publisher guard
+bin/tailplan-publish-guard   Forced-command publisher guard
 bin/tailplan-share-public    Approval-gated public mirror
 skills/tailplan/SKILL.md     Agent publishing skill
-systemd/tailplan.service     Service unit template
-tests/                       Test suite and smoke test
+tests/                       Python CLI tests and smoke test
 ```
 
 ## License

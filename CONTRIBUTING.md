@@ -7,71 +7,54 @@ Give each change one clear purpose.
 Add a test for each new observable contract.
 Do not add a test for an internal implementation detail.
 
-Run the required checks:
+Run the required checks for the server packages:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run ci
+python3 tests/check_junit.py test-results/vitest.xml
+```
+
+Run the required checks for the Python CLI:
 
 ```sh
 uv sync --locked
-uv run --no-sync python -m pytest -n auto -q --ignore=tests/test_theme_browser.py --ignore=tests/test_duo_themes.py \
-  --ignore=tests/test_dashboard_interactive.py --ignore=tests/test_share_duo_browser.py
+uv run --no-sync python -m pytest -q -rs --junitxml=test-results/unit.xml
+uv run --no-sync python tests/check_junit.py test-results/unit.xml
 uv run --no-sync bash tests/smoke.sh
-uv run --no-sync python tests/check_ste100.py
+python3 tests/check_ste100.py
 ```
 
-## Verify browser changes
+The Python lane covers only the CLI.
+Server behavior has its tests in `packages/server/test`.
+The black-box suite `packages/server/test/contract.test.ts` starts the real server.
+It checks upload, CSP, HTML-sanitizer bypass, sign-in, role, and sharing rules.
 
-Install both browser engines and run the same checks as CI:
-
-```sh
-uv run python -m playwright install --with-deps chromium webkit
-TAILPLAN_BROWSER_TESTS=1 uv run python -m pytest -q tests/test_theme_browser.py tests/test_duo_themes.py \
-  tests/test_dashboard_interactive.py tests/test_share_duo_browser.py \
-  --browser chromium --browser webkit --tracing retain-on-failure \
-  --screenshot only-on-failure --output test-results/browser \
-  --junitxml=test-results/browser.xml
-uv run python tests/check_junit.py test-results/browser.xml --minimum 266
-```
-
-WebKit exercises the Safari engine, not an actual iPhone.
-
-Playwright builds its browsers for Ubuntu.
-On other Linux hosts, such as Arch, WebKit cannot start.
-Run that lane in the official Playwright image instead:
-
-```sh
-scripts/browser-container.sh webkit
-```
-
-The script uses the Playwright version from `uv.lock` and Docker.
-Set `CONTAINER_ENGINE=podman` to use Podman.
-Results go to `test-results/browser-webkit/`.
-Both engines check phone, desktop, accessible table roles, and print CSS.
-Every layout and server page must pass the phone contract in `docs/themes.md`.
-Chromium also verifies PDF generation.
-Failed tests retain screenshots and traces in CI artifacts for seven days.
-Open a trace with `uv run playwright show-trace <trace.zip>`.
-
-The `quality-gate` job requires every CI lane to pass.
+The `quality-gate` job requires every CI job to pass.
 Keep this check required on the protected main branch, and require no other check.
 The signed release workflow runs the same CI before creating release assets.
 
-A pull request runs the unit lane on Python 3.11 and 3.13.
-Each other lane runs only when the change can affect it.
+Every pull request runs the `lint` job and the `node` job.
+The `lint` job runs `actionlint`, the scope self-test, the writing check, and the PR body check.
+The `node` job runs `pnpm run ci` and rejects a skipped test or an empty run.
+The `python-cli` job runs on one Python, 3.13.
+The `container` job builds the image and runs the hardened-container smoke test.
+Each of these two jobs runs only when the change can affect it.
 The `.github/scripts/ci_scope.py` script decides this and fails closed.
-A file that no rule names turns every lane on.
-A failed diff turns every lane on.
-The gate accepts a skipped lane only when the script scopes that lane out.
-A release call, a manual run, and the weekly run on Monday run every lane.
-These runs use Python 3.11, 3.12, and 3.13.
-CI does not run on a push to `main`: the container workflow builds `main`.
-The unit lane and the browser lane run with `pytest-xdist`.
+A file that no rule names turns both jobs on.
+A failed diff turns both jobs on.
+The gate accepts a skipped job only when the script scopes that job out.
+A release call and a manual run run every job.
+A push to `main` that changes `pnpm-lock.yaml` or `uv.lock` runs the install jobs.
+That run warms the dependency caches for later pull requests.
+CI does not run on any other push to `main`: the container workflow builds `main`.
 Add a lane or a lane input to the rules in `ci_scope.py` and to its self-test.
-Unit, browser, and root-installer reports reject skipped tests.
-CI selects privileged installer tests only in the root lane.
-Hosted unprivileged runners cannot reliably create user namespaces.
-Update minimum counts only when an intentional coverage change explains the difference.
+`tests/check_junit.py` rejects an empty report and any failed, errored, or skipped test.
+It has no minimum count: a deleted test never needs a ratchet update.
+CI runs the one root-only installer test in its own step, because hosted runners cannot reliably create user namespaces.
 
-The distribution lane installs wheels and source archives outside the checkout.
-It verifies all packaged assets and every palette and typography combination.
+The `python-cli` job installs the wheel and the source archive outside the checkout.
+It verifies the packaged assets.
 Runtime tests must not import editable source or depend on development packages.
 
 ## Write controlled text
@@ -106,10 +89,9 @@ Record each legal-text or required-code-identifier exception in the pull request
 11. Download the archive and checksum from the draft release.
 12. Run both attestation verification commands from `README.md`.
 13. Run `sha256sum --check pressbed-<version>.tar.gz.sha256`.
-14. Test both native installers from the extracted release archive.
-15. Test the remote client installer from the extracted release archive.
-16. Compare the generated release notes with `CHANGELOG.md`.
-17. Publish the draft release after all release checks pass.
+14. Test the remote client installer from the extracted release archive.
+15. Compare the generated release notes with `CHANGELOG.md`.
+16. Publish the draft release after all release checks pass.
 
 Use these commands for release 0.2.1.
 Keep the private release signing key outside the repository:

@@ -1,7 +1,6 @@
 """Check `docker-entrypoint.sh` in POSIX sh: settings, secret staging, and the privilege drop."""
 from __future__ import annotations
 
-import importlib.util
 import stat
 import subprocess
 from pathlib import Path
@@ -10,7 +9,6 @@ import pytest
 
 from entrypoint_harness import (
     PRODUCTION_CONSTANTS,
-    ROOT,
     SCRIPT,
     constants,
     optional_suffixes,
@@ -49,18 +47,10 @@ def test_runtime_user_and_folder_are_fixed_in_the_script() -> None:
     assert text.rstrip().splitlines()[-1].startswith("exec setpriv ")
 
 
-def test_optional_settings_match_the_python_entrypoint() -> None:
-    # Wave 5 deletes docker-entrypoint.py. Delete this check with it.
-    spec = importlib.util.spec_from_file_location("legacy_entrypoint", ROOT / "docker-entrypoint.py")
-    legacy = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(legacy)
-    assert optional_suffixes() == list(legacy.OPTIONAL_SUFFIXES)
-    assert len(optional_suffixes()) == 24
-    assert len(set(optional_suffixes())) == 24
-    assert dict(legacy.CONTAINER_DEFAULTS) == {
-        "HOST": "0.0.0.0", "PORT": "9127", "DATA_DIR": "/var/lib/tailplan",
-        "TOKEN_FILE": "/run/secrets/tailplan_upload_token", "BASE_URL": "http://127.0.0.1:9127",
-    }
+def test_optional_settings_have_no_duplicates() -> None:
+    suffixes = optional_suffixes()
+    assert suffixes
+    assert len(set(suffixes)) == len(suffixes)
 
 
 def test_a_command_is_required(tmp_path: Path, token: Path) -> None:

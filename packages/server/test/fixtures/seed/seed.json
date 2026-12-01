@@ -1,0 +1,29 @@
+{
+  "draftId": "zus39l6g2ak4",
+  "docsId": "yzji4eqqeayj",
+  "otherId": "t311vhdyy35h",
+  "alphaV1Sha": "a4f6efadacc8a47510869e4a4a33dd7274f4d28577ab38e92b4eae4d3943e5b2",
+  "alphaV2Sha": "f8555e9c484844f259115e1ea7d7c2fefc867bde3a6e06288d846e279ee3ae95",
+  "key": {
+    "ok": true,
+    "apiKey": {
+      "id": "l64ybtpjtfug",
+      "name": "ci key",
+      "expiresAt": "2026-12-01T03:22:46.952275Z"
+    },
+    "token": "pb_vsYsBiLs9JdLCZGMTSK-vLan4JUlik8BkZoHDn01ldc"
+  },
+  "session": "_T9ZOFNFA96EgFijU91d1lymcic4Th4y4-UuHa7lubc",
+  "device": {
+    "deviceCode": "EHOSFM7ab3Ahj-Q2QkWZ2Y42YXMgX-5S9lEyX6eEtCg",
+    "userCode": "PZXQ-KXXZ",
+    "expiresIn": 600
+  },
+  "connect": {
+    "code": "pbc_qJqg5EnlMo99K64fZxrrYFSYPte4LHlw",
+    "userCode": "JRWZ-ZPSJ",
+    "expiresIn": 600,
+    "expiresAt": "2026-12-01T02:32:46Z"
+  },
+  "seededAtMs": 1796091767017
+}

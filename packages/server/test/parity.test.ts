@@ -6,7 +6,8 @@ import { parseDashboardQuery } from "../src/store/dashboard.ts";
 import { AuthConfig, RBACPolicy } from "../src/store/rbac.ts";
 import { extractPagesText, extractSearchableText } from "../src/store/search-text.ts";
 import { fingerprintText } from "../src/store/util.ts";
-import { page, python, tempDir } from "./support/harness.ts";
+import { golden } from "./support/golden.ts";
+import { page, tempDir } from "./support/harness.ts";
 
 const strings = (value: unknown): ReadonlyArray<string> =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
@@ -23,7 +24,7 @@ describe("idempotency fingerprint", () => {
         "plain",
         { n: -0.5, big: 12345678901234, e: 1e21 },
       ];
-      const expected = strings(python("fingerprint", "-", { values }).texts);
+      const expected = strings(golden("fingerprint", { values }).texts);
       assert.deepStrictEqual(values.map(fingerprintText), expected);
     }),
   );
@@ -43,7 +44,7 @@ describe("search text extraction", () => {
 
   it.effect("matches Python for pages and for the shared cap", () =>
     Effect.sync(() => {
-      const expected = strings(python("pagesText", "-", { groups }).texts);
+      const expected = strings(golden("pagesText", { groups }).texts);
       assert.deepStrictEqual(
         groups.map((group) => extractPagesText(group)),
         expected,
@@ -80,7 +81,7 @@ describe("dashboard query parser", () => {
 
   it.effect("matches the Python parser field for field", () =>
     Effect.sync(() => {
-      const expected = python("parseQuery", "-", { queries }).parsed;
+      const expected = golden("parseQuery", { queries }).parsed;
       const actual = queries.map((query) => {
         const parsed = parseDashboardQuery(query);
         return {

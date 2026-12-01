@@ -62,17 +62,6 @@ def http_error(status: int, body: dict) -> urllib.error.HTTPError:
     )
 
 
-def stop_process(process: subprocess.Popen[str]) -> None:
-    """Stop a child process and deterministically close its captured pipes."""
-    if process.poll() is None:
-        process.terminate()
-    try:
-        process.communicate(timeout=2)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        process.communicate(timeout=2)
-
-
 class SourceIdentityTests(unittest.TestCase):
     def test_same_basename_sources_have_distinct_generated_paths_and_mapping_keys(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -1330,66 +1319,6 @@ class UploadRetryTests(unittest.TestCase):
         self.assertIn("xxx", detail)
         self.assertLessEqual(len(detail), 500)
 
-    def test_real_isolated_server_422_errors_shape_is_reported(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            token_path = root / "token"
-            token_path.write_text("isolated-token\n", encoding="utf-8")
-            data_dir = root / "data"
-            data_dir.mkdir()
-            html_path = root / "blocked.html"
-            html_path.write_text('<title>Blocked</title><iframe src="https://example.test"></iframe>', encoding="utf-8")
-            with socket.socket() as sock:
-                sock.bind(("127.0.0.1", 0))
-                port = sock.getsockname()[1]
-            process = subprocess.Popen(
-                [
-                    sys.executable,
-                    str(ROOT / "tailplan_server.py"),
-                    "--host",
-                    "127.0.0.1",
-                    "--port",
-                    str(port),
-                    "--data-dir",
-                    str(data_dir),
-                    "--token-file",
-                    str(token_path),
-                    "--base-url",
-                    f"http://127.0.0.1:{port}",
-                ],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-            )
-            try:
-                base_url = f"http://127.0.0.1:{port}"
-                for _ in range(50):
-                    try:
-                        with urllib.request.urlopen(base_url + "/healthz", timeout=1):
-                            break
-                    except urllib.error.URLError:
-                        if process.poll() is not None:
-                            self.fail("isolated Tailplan server exited during startup")
-                        time.sleep(0.05)
-                else:
-                    self.fail("isolated Tailplan server did not become healthy")
-
-                with self.assertRaises(share.UploadFailure) as raised:
-                    share.upload(
-                        html_path,
-                        base_url,
-                        None,
-                        token_path=token_path,
-                        max_attempts=1,
-                    )
-
-                self.assertEqual("validation", raised.exception.category)
-                self.assertIn('Blocked "iframe" tag.', raised.exception.detail)
-                self.assertNotIn("<script>", raised.exception.detail)
-                self.assertNotIn("isolated-token", raised.exception.detail)
-            finally:
-                stop_process(process)
-
 
 class UrlValidationTests(unittest.TestCase):
     def test_base_url_normalizes_paths_and_rejects_malformed_or_ambiguous_values(self) -> None:
@@ -2085,75 +2014,6 @@ class CliContractTests(unittest.TestCase):
             self.assertEqual("mapping", json.loads(stdout.getvalue())["category"])
             self.assertEqual("{broken", mapping_path.read_text(encoding="utf-8"))
 
-    def test_main_json_real_server_publish_and_readback(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            home = root / "home"
-            token_path = home / ".pressbed" / "token"
-            token_path.parent.mkdir(parents=True)
-            token_path.write_text("cli-token\n", encoding="utf-8")
-            data_dir = root / "data"
-            data_dir.mkdir()
-            source = root / "report.md"
-            source.write_text("# CLI Integration\n\nreal-main-marker", encoding="utf-8")
-            with socket.socket() as sock:
-                sock.bind(("127.0.0.1", 0))
-                port = sock.getsockname()[1]
-            process = subprocess.Popen(
-                [
-                    sys.executable,
-                    str(ROOT / "tailplan_server.py"),
-                    "--host",
-                    "127.0.0.1",
-                    "--port",
-                    str(port),
-                    "--data-dir",
-                    str(data_dir),
-                    "--token-file",
-                    str(token_path),
-                    "--base-url",
-                    f"http://127.0.0.1:{port}",
-                ],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-            )
-            try:
-                base_url = f"http://127.0.0.1:{port}"
-                for _ in range(50):
-                    try:
-                        with urllib.request.urlopen(base_url + "/healthz", timeout=1):
-                            break
-                    except urllib.error.URLError:
-                        if process.poll() is not None:
-                            self.fail("isolated Tailplan server exited during startup")
-                        time.sleep(0.05)
-                else:
-                    self.fail("isolated Tailplan server did not become healthy")
-
-                stdout = io.StringIO()
-                stderr = io.StringIO()
-                with (
-                    patch.object(share.Path, "home", return_value=home),
-                    patch.object(share.sys, "stdout", stdout),
-                    patch.object(share.sys, "stderr", stderr),
-                ):
-                    exit_code = share.main(
-                        [str(source), "--base-url", base_url, "--json"]
-                    )
-
-                self.assertEqual(0, exit_code)
-                self.assertEqual("", stderr.getvalue())
-                result = json.loads(stdout.getvalue())
-                self.assertIs(result["ok"], True)
-                self.assertEqual(1, result["versionNumber"])
-                self.assertEqual([], result["warnings"])
-                self.assertEqual(1, len(stdout.getvalue().splitlines()))
-                binding = share.find_draft_binding(home / ".pressbed", base_url, source)
-                self.assertEqual(result["draftId"], binding["draftId"])
-            finally:
-                stop_process(process)
-
 
 UI_OPT_IN = '<meta name="tailplan-ui" content="1">'
 
@@ -2168,99 +2028,6 @@ def ui_page(title: str = "UI page", *, opt: bool = True, body: str = "<p>ui-mark
 
 class BundledReadbackTests(unittest.TestCase):
     """Publish through a live local server: ingest bundles opted-in pages, so read-back must follow."""
-
-    @contextlib.contextmanager
-    def live_server(self):
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            home = root / "home"
-            token_path = home / ".pressbed" / "token"
-            token_path.parent.mkdir(parents=True)
-            token_path.write_text("cli-token\n", encoding="utf-8")
-            data_dir = root / "data"
-            data_dir.mkdir()
-            with socket.socket() as sock:
-                sock.bind(("127.0.0.1", 0))
-                port = sock.getsockname()[1]
-            base_url = f"http://127.0.0.1:{port}"
-            process = subprocess.Popen(
-                [
-                    sys.executable, str(ROOT / "tailplan_server.py"),
-                    "--host", "127.0.0.1", "--port", str(port),
-                    "--data-dir", str(data_dir), "--token-file", str(token_path),
-                    "--base-url", base_url,
-                ],
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-            )
-            try:
-                for _ in range(100):
-                    try:
-                        with urllib.request.urlopen(base_url + "/healthz", timeout=1):
-                            break
-                    except urllib.error.URLError:
-                        if process.poll() is not None:
-                            self.fail("isolated Tailplan server exited during startup")
-                        time.sleep(0.05)
-                else:
-                    self.fail("isolated Tailplan server did not become healthy")
-                yield root, home, base_url
-            finally:
-                stop_process(process)
-
-    def publish(self, source: Path, home: Path, base_url: str) -> dict:
-        stdout, stderr = io.StringIO(), io.StringIO()
-        with patch.object(share.Path, "home", return_value=home):
-            exit_code = share.publish(
-                source, base_url, home=home, stdout=stdout, stderr=stderr, json_output=True,
-            )
-        self.assertEqual("", stderr.getvalue())
-        result = json.loads(stdout.getvalue())
-        self.assertEqual(0, exit_code, result)
-        self.assertIs(result["ok"], True)
-        return result
-
-    def stored(self, result: dict, path: str = "") -> str:
-        url = result["publicUrl"].rstrip("/") + "/" + path
-        request = urllib.request.Request(url, headers={"Authorization": "Bearer cli-token"})
-        with urllib.request.urlopen(request, timeout=5) as response:
-            return response.read().decode("utf-8")
-
-    def test_unbundled_opt_in_page_publishes_and_verifies_the_bundled_page(self) -> None:
-        with self.live_server() as (root, home, base_url):
-            source = root / "ui.html"
-            raw = ui_page()
-            source.write_text(raw, encoding="utf-8")
-            result = self.publish(source, home, base_url)
-            self.assertNotEqual(hashlib.sha256(raw.encode("utf-8")).hexdigest(), result["fileSha256"])
-            stored = self.stored(result)
-            self.assertIn('<style id="tp-ui"', stored)
-            self.assertEqual(hashlib.sha256(stored.encode("utf-8")).hexdigest(), result["fileSha256"])
-
-    def test_opt_in_folder_publish_verifies_the_bundled_index(self) -> None:
-        with self.live_server() as (root, home, base_url):
-            folder = root / "site"
-            folder.mkdir()
-            (folder / "index.html").write_text(ui_page("Home"), encoding="utf-8")
-            (folder / "about.html").write_text(ui_page("About"), encoding="utf-8")
-            result = self.publish(folder, home, base_url)
-            self.assertTrue(result.get("pages"))
-            self.assertIn('<style id="tp-ui"', self.stored(result))
-
-    def test_plain_page_still_verifies_byte_for_byte(self) -> None:
-        with self.live_server() as (root, home, base_url):
-            source = root / "plain.html"
-            raw = ui_page("Plain", opt=False)
-            source.write_text(raw, encoding="utf-8")
-            calls = []
-            real = share.verify_readback
-
-            def spy(url, expected, **kwargs):
-                calls.append((expected, kwargs))
-                return real(url, expected, **kwargs)
-
-            with patch.object(share, "verify_readback", spy):
-                self.publish(source, home, base_url)
-            self.assertEqual([(raw, {})], calls)
 
     def test_a_mutated_plain_page_fails_readback(self) -> None:
         raw = ui_page("Plain", opt=False)

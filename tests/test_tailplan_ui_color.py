@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-import tailplan_themes as legacy
 from tailplan_ui.color import solve as S
 from tailplan_ui.color import tokens as T
 from tailplan_ui.color import validate as V
@@ -211,9 +210,8 @@ def test_more_contrast_lifts_every_ink():
             assert V.check_mode(tokens, contrast='more') == []
 
 
-def test_legacy_alias_map_covers_every_old_theme():
-    assert set(T.LEGACY_ALIASES) == set(legacy.registry())
-    for old in legacy.registry():
+def test_legacy_alias_map_resolves_to_known_presets():
+    for old in T.LEGACY_ALIASES:
         new = T.legacy_theme(old)
         assert new['theme'] in T.presets() and new['mode'] in S.MODES
 

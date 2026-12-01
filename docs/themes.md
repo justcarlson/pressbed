@@ -154,27 +154,13 @@ The content parser supports escaped Markdown headings, paragraphs, links, lists,
 ## Validate
 
 ```sh
-python -m pytest -q
-python -c 'import tailplan_themes; tailplan_themes.catalog()'
+pnpm run ci
 ```
 
 The runtime validator enforces the schema and a minimum 4.5:1 contrast ratio for text roles.
 Decorative borders do not carry text information and use the source palette border colors.
-To run the browser tests, install Playwright and Chromium in a development environment:
-
-```sh
-python -m pip install playwright
-python -m playwright install chromium
-TAILPLAN_BROWSER_TESTS=1 python -m pytest -q tests/test_theme_browser.py
-```
-
-Set `TAILPLAN_CHROMIUM` to use an existing Chromium executable.
-Browser tests check every palette and typography preset at 375px, 768px, 1024px, 1280px, and 1920px.
-Prose table tests also cover 320px, 390px, and both sides of the 640px and 1200px breakpoints.
-Phone tests render every layout in the catalog and every server page at 320px and 390px.
-Tablet and desktop tests render them at 768px, 1024px, 1280px, and 1920px.
-CI runs these browser tests in a separate required-to-pass job.
-The checks cover readable cell widths, accessible table roles, links, code scrolling, and print output.
+The Node theme tests check every palette and typography preset.
+CI runs them in the `node` job.
 
 ## Phone layout contract
 

@@ -83,22 +83,13 @@ The card supports ASCII and Latin-1 glyphs. It normalizes common smart punctuati
 Other characters appear as `?` in the PNG; HTML metadata retains the Unicode title.
 Long titles wrap and shrink within a fixed title area. Excess text gets an ellipsis.
 
-To rebuild the atlas for development, use Pillow 12.3.0 and run:
-
-```sh
-python scripts/build_preview_font.py /path/to/DejaVuSansMono-Bold.ttf
-```
-
-The command prints the Python constant for `tailplan_server.py`. Pillow is not a
-server dependency. The renderer builds and compresses the PNG with Python's
-standard library.
+To rebuild the atlas, run the font script from tag `pre-prune-2026-12`.
+The Node server embeds the same atlas.
 
 ## Verify
 
 ```sh
-python -m pytest -q tests/test_preview.py
-python -m pytest -q -rs
-bash tests/smoke.sh
+pnpm run ci
 ```
 
 Check both GET and HEAD responses, fixed-version titles, disabled drafts,

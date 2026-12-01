@@ -120,7 +120,7 @@ def _share_dir_candidates() -> list[Path]:
     candidates.append(_MODULE_DIR)
     candidates.append(Path.home() / ".local" / "share" / "tailplan")
     candidates.append(Path("/usr/local/lib/tailplan"))
-    # install.sh puts the server packages in the app directory.
+    # An app directory can hold the data folders that the server reads.
     app_dir = _env("APP_DIR")
     if app_dir:
         candidates.append(Path(app_dir).expanduser())

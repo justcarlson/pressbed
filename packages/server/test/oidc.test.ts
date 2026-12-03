@@ -492,6 +492,50 @@ describe("oidc callback", () => {
       },
     ),
   );
+
+  it.live("revokes local account access when linkEmails no longer authorizes the principal", () =>
+    withApp(
+      (shared) =>
+        Effect.gen(function* () {
+          yield* shared.store.upsertPrincipal({
+            issuer: ISSUER,
+            subject: "owner-1",
+            accountId: "local",
+            relinkAccount: true,
+            email: "ada@example.com",
+            emailVerified: true,
+            displayName: "Former Owner",
+            groups: ["ops"],
+            instanceRole: "admin",
+            workspaces: { owner: "admin" },
+          });
+          const { pair, flow } = yield* started(shared);
+          const reply = yield* run(shared, {
+            target: `/auth/oidc/callback?state=${String(flow?.["state"])}&code=abc`,
+            headers: { Cookie: pair },
+          });
+          expect(reply.status).toBe(303);
+          const expected = Oidc.oidcAccountId(ISSUER, "owner-1");
+          const session = readSigned(
+            (cookies(reply)[0] ?? "").split(";")[0]?.slice(Brand.SESSION_COOKIE.length + 1) ?? "",
+            SECRET,
+          );
+          expect(session?.["accountId"]).toBe(expected);
+          const principal = yield* shared.store.principal(ISSUER, "owner-1");
+          expect(principal?.["accountId"]).toBe(expected);
+        }),
+      {
+        client: fakeClient({
+          claims: {
+            sub: "owner-1",
+            email: "ada@example.com",
+            email_verified: true,
+            groups: ["ops"],
+          },
+        }),
+      },
+    ),
+  );
 });
 
 describe("oidc back-channel logout", () => {

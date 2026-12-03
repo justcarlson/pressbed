@@ -218,10 +218,12 @@ const oidcCallback = (
     const named = [merged["name"], merged["preferred_username"], email, subject].find(truthy);
     const display = cleanText(named) ?? subject;
     // Principal first: a row for this (issuer, subject) names its account, linked by hand or by an
-    // earlier login. The hash is only for a principal that has no row yet.
+    // earlier login. Never retain implicit "local" owner access when linkEmails no longer matches.
     const known = linked ? undefined : yield* store.principal(client.issuer, subject);
-    const knownAccountId =
+    const rawKnownAccountId =
       typeof known?.["accountId"] === "string" ? known["accountId"] : undefined;
+    const revokedLocalLink = !linked && rawKnownAccountId === "local";
+    const knownAccountId = revokedLocalLink ? undefined : rawKnownAccountId;
     const account = linked
       ? yield* store.account("local")
       : yield* store.ensureAccount(
@@ -235,7 +237,7 @@ const oidcCallback = (
       issuer: client.issuer,
       subject,
       accountId: String(account["accountId"]),
-      relinkAccount: linked,
+      relinkAccount: linked || revokedLocalLink,
       email,
       emailVerified: verified,
       displayName: display,

@@ -44,10 +44,24 @@ COPY --from=production /app ./
 COPY README.md LICENSE THIRD_PARTY_NOTICES.md ./
 
 # The wrapper names the prebuilt dashboard script. The old command name stays as a link.
+# It also makes `docker exec <container> pressbed-server link-principal ...` work. With no data
+# folder set, it uses /var/lib/tailplan. A root exec drops to the runtime user first: the hardened
+# container has no CAP_DAC_OVERRIDE, and root must not create root-owned WAL or SHM files.
 RUN printf '%s\n' \
       '#!/bin/sh' \
       'PRESSBED_DASHBOARD_BUNDLE=${PRESSBED_DASHBOARD_BUNDLE:-/app/packages/server/dist/dashboard.js}' \
       'export PRESSBED_DASHBOARD_BUNDLE' \
+      'is_blank() { case $1 in *[![:space:]]*) return 1 ;; *) return 0 ;; esac; }' \
+      'if is_blank "${PRESSBED_DATA_DIR-}" && is_blank "${TAILPLAN_DATA_DIR-}"; then' \
+      '  unset TAILPLAN_DATA_DIR' \
+      '  PRESSBED_DATA_DIR=/var/lib/tailplan' \
+      '  export PRESSBED_DATA_DIR' \
+      'fi' \
+      'if [ "$(id -u)" = 0 ]; then' \
+      '  HOME=/var/lib/tailplan' \
+      '  export HOME' \
+      '  exec setpriv --reuid=10001 --regid=10001 --clear-groups -- node /app/packages/server/src/main.ts "$@"' \
+      'fi' \
       'exec node /app/packages/server/src/main.ts "$@"' \
       > /usr/local/bin/pressbed-server \
     && chmod 0755 /usr/local/bin/pressbed-server \

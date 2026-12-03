@@ -7,15 +7,22 @@
  *
  * The command is idempotent. A repeat of the same link changes nothing. A principal that already
  * points at another account is a conflict: nothing is written and the exit status is 1.
+ *
+ * It opens the SQLite file directly, not through `Store.layer`. The store open creates folders,
+ * switches to WAL, migrates, rebases draft paths and backfills search, which is wrong for a dry run
+ * and for a snapshot with no `drafts/` folder. A dry run opens the file read-only and runs only
+ * `SELECT` statements. An apply runs one transaction over `principals`, `accounts` and `audit_events`.
  */
 import { NodeServices } from "@effect/platform-node";
 import { Audit, Brand } from "@pressbed/core";
 import { AuditSink } from "@pressbed/core/audit";
-import { Effect, FileSystem, Layer } from "effect";
+import { Effect, Exit, FileSystem, Layer, Option, Schema, type Scope } from "effect";
+import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
-import type { StorageError } from "./store/errors.ts";
-import { Store } from "./store/store.ts";
+import { DatabaseSync } from "node:sqlite";
+import { pathToFileURL } from "node:url";
+import { isoFromMillis } from "./store/util.ts";
 
 export interface LinkPrincipalArgs {
   readonly dataDir: string | undefined;
@@ -97,6 +104,8 @@ export const parseLinkPrincipalArgs = (
 export interface LinkPrincipalOutcome {
   readonly exitCode: number;
   readonly summary: Readonly<Record<string, unknown>>;
+  /** True when a row was written, so the caller emits the audit event after the commit. */
+  readonly audited: boolean;
 }
 
 const failure = (
@@ -105,20 +114,58 @@ const failure = (
   extra: Readonly<Record<string, unknown>> = {},
 ): LinkPrincipalOutcome => ({
   exitCode: 1,
+  audited: false,
   summary: { ok: false, status, dryRun: args.dryRun, applied: false, ...extra },
 });
 
-/** Resolve the account, then link. Never writes on a dry run, a repeat or a conflict. */
-export const linkPrincipal = (
-  store: Store["Service"],
+/** Any SQLite failure maps to this. Its message never carries a path or a statement. */
+class LinkDatabaseError extends Schema.TaggedError<LinkDatabaseError>()("LinkDatabaseError", {
+  message: Schema.String,
+}) {}
+
+/** Run one synchronous SQLite call. An exception becomes a typed failure. */
+const sqlite = <A>(run: () => A): Effect.Effect<A, LinkDatabaseError> =>
+  Effect.try({
+    try: run,
+    catch: () => new LinkDatabaseError({ message: "SQLite call failed" }),
+  });
+
+const AccountDoc = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
+const decodeAccountDoc = Schema.decodeUnknownOption(AccountDoc);
+
+/** The built-in ids, or a stored account whose record is a non-empty JSON object. */
+const accountExists = (
+  db: DatabaseSync,
+  accountId: string,
+): Effect.Effect<boolean, LinkDatabaseError> =>
+  accountId === "local" || accountId === "anonymous"
+    ? Effect.succeed(true)
+    : Effect.map(
+        sqlite(() => db.prepare("SELECT doc FROM accounts WHERE account_id = ?").get(accountId)),
+        (row) => {
+          const doc = row === undefined ? Option.none() : decodeAccountDoc(row["doc"]);
+          return Option.isSome(doc) && Object.keys(doc.value).length > 0;
+        },
+      );
+
+const resolveAndLink = (
+  db: DatabaseSync,
   args: LinkPrincipalArgs,
-): Effect.Effect<LinkPrincipalOutcome, StorageError> =>
+  nowMillis: number,
+): Effect.Effect<LinkPrincipalOutcome, LinkDatabaseError> =>
   Effect.gen(function* () {
     let accountId = args.accountId;
     let email: string | undefined;
     if (accountId === undefined) {
       email = (args.email ?? "").trim().toLowerCase();
-      const matches = yield* store.principalAccountIdsByEmail(args.fromIssuer ?? "", email);
+      const matches = (yield* sqlite(() =>
+        db
+          .prepare(
+            "SELECT DISTINCT account_id FROM principals WHERE issuer = ? AND lower(email) = ?" +
+              " ORDER BY account_id",
+          )
+          .all(args.fromIssuer ?? "", email ?? ""),
+      )).map((row) => String(row["account_id"]));
       if (matches.length === 0) {
         return failure("account_not_found", args);
       }
@@ -127,34 +174,133 @@ export const linkPrincipal = (
       }
       accountId = matches[0];
     }
-    if (accountId === undefined || (yield* store.account(accountId)) === undefined) {
+    if (accountId === undefined || !(yield* accountExists(db, accountId))) {
       return failure("account_not_found", args);
     }
-    const result = yield* store.linkPrincipal({
-      issuer: args.toIssuer,
-      subject: args.toSubject,
-      accountId,
-      email: email ?? null,
-      dryRun: args.dryRun,
-    });
-    if (result.applied) {
-      yield* store.audit({
-        event: "principal.link",
-        targetType: "principal",
-        targetId: args.toSubject,
-        detail: { method: "bootstrap" },
+    const target = accountId;
+    const existing = yield* sqlite(() =>
+      db
+        .prepare("SELECT account_id FROM principals WHERE issuer = ? AND subject = ?")
+        .get(args.toIssuer, args.toSubject),
+    );
+    let status: "linked" | "unchanged" | "conflict" = "linked";
+    let linkedTo = target;
+    let applied = false;
+    if (existing !== undefined) {
+      linkedTo = String(existing["account_id"]);
+      status = linkedTo === target ? "unchanged" : "conflict";
+    } else if (!args.dryRun) {
+      const stamp = isoFromMillis(nowMillis);
+      yield* sqlite(() => {
+        db.prepare(
+          "INSERT INTO principals (issuer, subject, account_id, email, email_verified, groups_json," +
+            " workspaces_json, session_epoch, created_at, updated_at)" +
+            " VALUES (?, ?, ?, ?, 0, '[]', '{}', 0, ?, ?)",
+        ).run(args.toIssuer, args.toSubject, target, email ?? null, stamp, stamp);
+        db.prepare(
+          "INSERT INTO audit_events (ts, event_type, actor_account_id, actor_email, target_type," +
+            " target_id, outcome, detail_json) VALUES (?, ?, NULL, NULL, ?, ?, ?, ?)",
+        ).run(
+          stamp,
+          "principal.link",
+          "principal",
+          args.toSubject,
+          "success",
+          JSON.stringify({ method: "bootstrap" }),
+        );
       });
+      applied = true;
     }
-    const summary = {
-      ok: result.status !== "conflict",
-      status: result.status,
-      dryRun: args.dryRun,
-      applied: result.applied,
-      accountId: result.accountId,
-      to: { iss: args.toIssuer, sub: args.toSubject },
+    return {
+      exitCode: status === "conflict" ? 1 : 0,
+      audited: applied,
+      summary: {
+        ok: status !== "conflict",
+        status,
+        dryRun: args.dryRun,
+        applied,
+        accountId: linkedTo,
+        to: { iss: args.toIssuer, sub: args.toSubject },
+      },
     };
-    return { exitCode: result.status === "conflict" ? 1 : 0, summary };
   });
+
+/**
+ * Resolve the account, then link. Never writes on a dry run, a repeat or a conflict. The caller
+ * opens `db` read-only for a dry run: that path runs no pragma and no transaction. An apply runs
+ * one `BEGIN IMMEDIATE` transaction, and rolls it back on any failure.
+ */
+export const linkPrincipal = (
+  db: DatabaseSync,
+  args: LinkPrincipalArgs,
+  nowMillis: number,
+): Effect.Effect<LinkPrincipalOutcome, LinkDatabaseError> =>
+  args.dryRun
+    ? resolveAndLink(db, args, nowMillis)
+    : Effect.acquireUseRelease(
+        sqlite(() => {
+          db.exec("BEGIN IMMEDIATE");
+        }),
+        () =>
+          Effect.tap(
+            resolveAndLink(db, args, nowMillis),
+            sqlite(() => {
+              db.exec("COMMIT");
+            }),
+          ),
+        (_, exit) =>
+          Exit.isFailure(exit)
+            ? Effect.ignore(
+                sqlite(() => {
+                  db.exec("ROLLBACK");
+                }),
+              )
+            : Effect.void,
+      );
+
+/** True when the `-wal` file next to the database holds data that a reader must see. */
+const hasPendingWal = (dbPath: string): Effect.Effect<boolean> =>
+  Effect.orElseSucceed(
+    sqlite(() => statSync(`${dbPath}-wal`).size > 0),
+    () => false,
+  );
+
+/** Open read-only, and prove the open by one read: a WAL file that cannot map `-shm` fails here. */
+const openReadOnly = (target: string) =>
+  Effect.tap(
+    Effect.acquireRelease(
+      sqlite(() => new DatabaseSync(target, { readOnly: true })),
+      (db) => Effect.sync(() => db.close()),
+    ),
+    (db) => sqlite(() => db.prepare("SELECT 1 FROM sqlite_master LIMIT 1").get()),
+  );
+
+/** Read-only for a dry run. Read-write with a busy timeout and foreign keys on for an apply. */
+const openDatabase = (
+  dbPath: string,
+  dryRun: boolean,
+): Effect.Effect<DatabaseSync, LinkDatabaseError, Scope.Scope> => {
+  if (!dryRun) {
+    return Effect.acquireRelease(
+      sqlite(() => {
+        const db = new DatabaseSync(dbPath);
+        db.exec("PRAGMA busy_timeout = 5000");
+        db.exec("PRAGMA foreign_keys = ON");
+        return db;
+      }),
+      (db) => Effect.sync(() => db.close()),
+    );
+  }
+  return openReadOnly(dbPath).pipe(
+    // A WAL database on a read-only mount cannot create its `-shm` file. With no pending WAL
+    // content, an immutable read-only open sees the whole database and takes no lock.
+    Effect.catch((error) =>
+      Effect.flatMap(hasPendingWal(dbPath), (pending) =>
+        pending ? Effect.fail(error) : openReadOnly(`${pathToFileURL(dbPath).href}?immutable=1`),
+      ),
+    ),
+  );
+};
 
 const home = (): string => process.env["HOME"] ?? homedir();
 
@@ -195,9 +341,8 @@ export const runLinkPrincipal = (
       return 2;
     }
     const fs = yield* FileSystem.FileSystem;
-    const configured =
-      parsed.dataDir ??
-      (yield* Brand.resolveEnv("DATA_DIR").pipe(Effect.catch(() => Effect.succeed(""))));
+    // Two DATA_DIR names set to different values fail here, with a message that names both.
+    const configured = parsed.dataDir ?? (yield* Brand.resolveEnv("DATA_DIR", { default: "" }));
     const dataDir = resolve(
       configured === ""
         ? yield* Brand.resolveConfigDir(home()).pipe(Effect.catch(() => Effect.succeed(home())))
@@ -212,20 +357,28 @@ export const runLinkPrincipal = (
       );
       return 1;
     }
-    const audit = Audit.layerFromEnv(release).pipe(Layer.provide(stderrSink));
-    const services = Store.layer(dataDir).pipe(
-      Layer.provideMerge(Layer.mergeAll(audit, NodeServices.layer)),
+    const audit = yield* Effect.gen(function* () {
+      return yield* Audit.Audit;
+    }).pipe(Effect.provide(Audit.layerFromEnv(release).pipe(Layer.provide(stderrSink))));
+    const outcome = yield* Effect.scoped(
+      Effect.flatMap(openDatabase(dbPath, parsed.dryRun), (db) =>
+        linkPrincipal(db, parsed, Date.now()),
+      ),
     );
-    return yield* Effect.scoped(
-      Effect.gen(function* () {
-        const store = yield* Store;
-        const outcome = yield* linkPrincipal(store, parsed);
-        yield* emit(JSON.stringify(outcome.summary), "stdout");
-        return outcome.exitCode;
-      }).pipe(Effect.provide(services)),
-    );
+    if (outcome.audited) {
+      yield* audit.emit({
+        event: "principal.link",
+        targetType: "principal",
+        targetId: parsed.toSubject,
+        outcome: "success",
+        detail: { method: "bootstrap" },
+      });
+    }
+    yield* emit(JSON.stringify(outcome.summary), "stdout");
+    return outcome.exitCode;
   }).pipe(
     Effect.provide(NodeServices.layer),
+    Effect.catchTag("EnvConflictError", (error) => Effect.as(emit(error.message, "stderr"), 1)),
     // One fixed line: a storage, audit-key or file-system failure never prints its details.
     Effect.catch(() =>
       Effect.as(

@@ -255,6 +255,17 @@ jobs:
           curl --silent --show-error --fail --request DELETE "$base/api/drafts/$draft" \
             --header "Authorization: Bearer $token" > /dev/null
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/d/$draft")" = 404
+          # An operator exec runs as root. The wrapper must pick the data folder and drop to the
+          # runtime user, because the container has no CAP_DAC_OVERRIDE to open a 10001-owned file.
+          link=(pressbed-server link-principal --account-id local --to-iss https://idp.example.com --to-sub ci-smoke)
+          dry="$(docker exec "$cid" "${link[@]}" --dry-run)"
+          test "$(jq --raw-output '[.ok, .status, .applied] | join(",")' <<< "$dry")" = "true,linked,false"
+          applied="$(docker exec "$cid" "${link[@]}" 2> /dev/null)"
+          test "$(jq --raw-output '[.ok, .status, .applied] | join(",")' <<< "$applied")" = "true,linked,true"
+          again="$(docker exec "$cid" "${link[@]}" 2> /dev/null)"
+          test "$(jq --raw-output '[.ok, .status, .applied] | join(",")' <<< "$again")" = "true,unchanged,false"
+          # No file under the data folder may end up owned by root.
+          test -z "$(docker exec "$cid" find /var/lib/tailplan -not -user 10001)"
 
   quality-gate:
     # The one required check. It fails when any job fails or is cancelled. A

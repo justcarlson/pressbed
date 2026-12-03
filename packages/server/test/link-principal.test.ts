@@ -1,5 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
+import { createHash } from "node:crypto";
+import { chmodSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parseLinkPrincipalArgs, runLinkPrincipal } from "../src/link-principal.ts";
@@ -174,6 +176,117 @@ describe("link-principal", () => {
         }).pipe(Effect.provide(storeLayer(dataDir)));
       }),
     ),
+  );
+
+  it.effect(
+    "a dry run on a read-only, database-only snapshot changes no byte and adds no file",
+    () =>
+      withFolder((dataDir) =>
+        Effect.gen(function* () {
+          // `VACUUM INTO` writes one file: no `drafts/` folder, no WAL, no SHM.
+          const snapshot = join(dataDir, "..", "snapshot");
+          mkdirSync(snapshot);
+          const source = new DatabaseSync(join(dataDir, "pressbed.db"));
+          source.exec(`VACUUM INTO '${join(snapshot, "pressbed.db")}'`);
+          source.close();
+          const dbFile = join(snapshot, "pressbed.db");
+          const digest = () => createHash("sha256").update(readFileSync(dbFile)).digest("hex");
+          const before = { sha: digest(), names: readdirSync(snapshot).sort() };
+          chmodSync(dbFile, 0o400);
+          chmodSync(snapshot, 0o500);
+          yield* Effect.gen(function* () {
+            const dry = yield* cli(snapshot, ...LINK, "--email", "ada@example.com", "--dry-run");
+            assert.deepStrictEqual(
+              [dry.code, dry.out["status"], dry.out["dryRun"], dry.out["applied"]],
+              [0, "linked", true, false],
+            );
+            assert.strictEqual(dry.out["accountId"], "acct-ada");
+            const missing = yield* cli(
+              snapshot,
+              ...LINK,
+              "--email",
+              "nobody@example.com",
+              "--dry-run",
+            );
+            assert.deepStrictEqual([missing.code, missing.out["status"]], [1, "account_not_found"]);
+          }).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                chmodSync(snapshot, 0o700);
+                chmodSync(dbFile, 0o600);
+              }),
+            ),
+          );
+          assert.deepStrictEqual({ sha: digest(), names: readdirSync(snapshot).sort() }, before);
+          assert.deepStrictEqual(before.names, ["pressbed.db"]);
+        }),
+      ),
+  );
+
+  it.effect("a dry run on a full data folder leaves the database file byte for byte", () =>
+    withFolder((dataDir) =>
+      Effect.gen(function* () {
+        const dbFile = join(dataDir, "pressbed.db");
+        const digest = () => createHash("sha256").update(readFileSync(dbFile)).digest("hex");
+        // A read-only reader of a WAL database may add `-wal` and `-shm`. The main file and the
+        // draft files must not change.
+        const names = () =>
+          readdirSync(dataDir)
+            .filter((name) => !name.includes("-"))
+            .sort();
+        const before = { sha: digest(), names: names() };
+        const dry = yield* cli(dataDir, ...LINK, "--email", "ada@example.com", "--dry-run");
+        assert.strictEqual(dry.code, 0);
+        assert.deepStrictEqual({ sha: digest(), names: names() }, before);
+      }),
+    ),
+  );
+
+  it.effect("reports an env conflict on stderr and exits 1", () =>
+    Effect.gen(function* () {
+      const saved = {
+        pressbed: process.env["PRESSBED_DATA_DIR"],
+        legacy: process.env["TAILPLAN_DATA_DIR"],
+      };
+      process.env["PRESSBED_DATA_DIR"] = "/data/one";
+      process.env["TAILPLAN_DATA_DIR"] = "/data/two";
+      const lines: Array<string> = [];
+      let stdout = "";
+      const code = yield* runLinkPrincipal(
+        ["--to-iss", NEW_ISS, "--to-sub", "s", "--account-id", "acct-ada", "--dry-run"],
+        "test",
+        {
+          write: (stream, text) => {
+            if (stream === "stderr") {
+              lines.push(text.trim());
+            } else {
+              stdout += text;
+            }
+          },
+        },
+      ).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            for (const [key, value] of [
+              ["PRESSBED_DATA_DIR", saved.pressbed],
+              ["TAILPLAN_DATA_DIR", saved.legacy],
+            ] as const) {
+              if (value === undefined) {
+                delete process.env[key];
+              } else {
+                process.env[key] = value;
+              }
+            }
+          }),
+        ),
+      );
+      assert.strictEqual(code, 1);
+      assert.strictEqual(stdout, "");
+      assert.deepStrictEqual(lines, [
+        "PRESSBED_DATA_DIR and TAILPLAN_DATA_DIR are both set to different values; " +
+          "unset TAILPLAN_DATA_DIR or make them match",
+      ]);
+    }),
   );
 
   it("rejects incomplete or mixed selectors", () => {

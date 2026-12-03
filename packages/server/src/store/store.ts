@@ -160,6 +160,8 @@ const buildStore = (db: Db, root: string, audit: Context.Service.Shape<typeof Au
     // Principals and sessions.
     principal: bindDb(db, accounts.principal),
     upsertPrincipal: bindDb(db, accounts.upsertPrincipal),
+    linkPrincipal: bindDb(db, accounts.linkPrincipal),
+    principalAccountIdsByEmail: bindDb(db, accounts.principalAccountIdsByEmail),
     accountPrincipal: bindDb(db, accounts.accountPrincipal),
     listPrincipals: bindDb(db, accounts.listPrincipals),
     createSession: bindDb(db, accounts.createSession),

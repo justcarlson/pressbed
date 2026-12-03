@@ -217,9 +217,17 @@ const oidcCallback = (
     };
     const named = [merged["name"], merged["preferred_username"], email, subject].find(truthy);
     const display = cleanText(named) ?? subject;
+    // Principal first: a row for this (issuer, subject) names its account, linked by hand or by an
+    // earlier login. The hash is only for a principal that has no row yet.
+    const known = linked ? undefined : yield* store.principal(client.issuer, subject);
+    const knownAccountId =
+      typeof known?.["accountId"] === "string" ? known["accountId"] : undefined;
     const account = linked
       ? yield* store.account("local")
-      : yield* store.ensureAccount(Oidc.oidcAccountId(client.issuer, subject), display);
+      : yield* store.ensureAccount(
+          knownAccountId ?? Oidc.oidcAccountId(client.issuer, subject),
+          display,
+        );
     if (account === undefined) {
       return yield* new StorageError({ message: "Account is unavailable." });
     }
@@ -227,6 +235,7 @@ const oidcCallback = (
       issuer: client.issuer,
       subject,
       accountId: String(account["accountId"]),
+      relinkAccount: linked,
       email,
       emailVerified: verified,
       displayName: display,

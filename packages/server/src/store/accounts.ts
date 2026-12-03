@@ -396,6 +396,11 @@ export interface PrincipalInput {
   readonly instanceRole: string | null;
   readonly workspaces: Readonly<Record<string, string>>;
   readonly defaultWorkspace?: string | null | undefined;
+  /**
+   * Move an existing principal to `accountId`. Off by default: a login refreshes the profile but
+   * keeps the account the principal is already linked to (`link-principal` relies on that).
+   */
+  readonly relinkAccount?: boolean | undefined;
 }
 
 export const principal = (
@@ -411,7 +416,10 @@ export const principal = (
     return row === undefined ? undefined : yield* principalFromRow(row);
   });
 
-/** Create or refresh a sign-in principal; the session epoch stays (`upsert_principal`). */
+/**
+ * Create or refresh a sign-in principal; the session epoch stays (`upsert_principal`). An existing
+ * row keeps its `account_id` unless `relinkAccount` is set.
+ */
 export const upsertPrincipal = (
   db: Db,
   input: PrincipalInput,
@@ -424,7 +432,8 @@ export const upsertPrincipal = (
         "INSERT INTO principals (issuer, subject, account_id, email, email_verified, display_name," +
           " groups_json, instance_role, workspaces_json, session_epoch, last_login_at, created_at," +
           " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)" +
-          " ON CONFLICT (issuer, subject) DO UPDATE SET account_id = excluded.account_id," +
+          " ON CONFLICT (issuer, subject) DO UPDATE SET" +
+          " account_id = CASE WHEN ? = 1 THEN excluded.account_id ELSE principals.account_id END," +
           " email = excluded.email, email_verified = excluded.email_verified," +
           " display_name = excluded.display_name, groups_json = excluded.groups_json," +
           " instance_role = excluded.instance_role, workspaces_json = excluded.workspaces_json," +
@@ -442,11 +451,76 @@ export const upsertPrincipal = (
           stamp,
           stamp,
           stamp,
+          input.relinkAccount === true ? 1 : 0,
         ],
       ),
     );
     return yield* principal(db, input.issuer, input.subject);
   });
+
+export interface LinkPrincipalInput {
+  readonly issuer: string;
+  readonly subject: string;
+  readonly accountId: string;
+  readonly email?: string | null | undefined;
+  readonly dryRun?: boolean | undefined;
+}
+
+export interface LinkPrincipalResult {
+  /** `linked`: a new row (or, in a dry run, one that would be added). `unchanged`: already linked. */
+  readonly status: "linked" | "unchanged" | "conflict";
+  /** The account the principal is linked to after this call; on a conflict, the other account. */
+  readonly accountId: string;
+  readonly applied: boolean;
+}
+
+/**
+ * Link a sign-in principal to an existing account without touching any other principal row. A
+ * principal that already points at the same account is left as it is; one that points at another
+ * account is a conflict and stays unchanged.
+ */
+export const linkPrincipal = (
+  db: Db,
+  input: LinkPrincipalInput,
+): Effect.Effect<LinkPrincipalResult, StorageError> =>
+  db.tx(
+    Effect.gen(function* () {
+      const row = yield* db.get<{ readonly account_id: string }>(
+        "SELECT account_id FROM principals WHERE issuer = ? AND subject = ?",
+        [input.issuer, input.subject],
+      );
+      if (row !== undefined) {
+        const status = row.account_id === input.accountId ? "unchanged" : "conflict";
+        return { status, accountId: row.account_id, applied: false } as const;
+      }
+      if (input.dryRun === true) {
+        return { status: "linked", accountId: input.accountId, applied: false } as const;
+      }
+      const stamp = yield* nowIso;
+      yield* db.run(
+        "INSERT INTO principals (issuer, subject, account_id, email, email_verified, groups_json," +
+          " workspaces_json, session_epoch, created_at, updated_at)" +
+          " VALUES (?, ?, ?, ?, 0, '[]', '{}', 0, ?, ?)",
+        [input.issuer, input.subject, input.accountId, input.email ?? null, stamp, stamp],
+      );
+      return { status: "linked", accountId: input.accountId, applied: true } as const;
+    }),
+  );
+
+/** The distinct accounts that principals of one issuer with this email are linked to. */
+export const principalAccountIdsByEmail = (
+  db: Db,
+  issuer: string,
+  email: string,
+): Effect.Effect<Array<string>, StorageError> =>
+  Effect.map(
+    db.all<{ readonly account_id: string }>(
+      "SELECT DISTINCT account_id FROM principals WHERE issuer = ? AND lower(email) = ?" +
+        " ORDER BY account_id",
+      [issuer, email.toLowerCase()],
+    ),
+    (rows) => rows.map((row) => row.account_id),
+  );
 
 /** The principal that signed in to the account most recently (`account_principal`). */
 export const accountPrincipal = (

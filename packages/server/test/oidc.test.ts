@@ -398,6 +398,52 @@ describe("oidc callback", () => {
     ),
   );
 
+  it.live("keeps the account a principal is already linked to, with its drafts and API key", () =>
+    withApp((shared) =>
+      Effect.gen(function* () {
+        // The account belongs to the old identity provider: its id is not a hash of this issuer.
+        const oldAccount = "old-idp-account";
+        yield* shared.store.ensureAccount(oldAccount, "Ada");
+        const key = yield* shared.store.createKey(oldAccount, "laptop");
+        const draft = yield* shared.store.upsert({
+          html: "<!doctype html><title>Plan</title><p>kept</p>",
+          filename: "plan.html",
+          baseUrl: BASE,
+          accountId: oldAccount,
+        });
+        yield* shared.store.linkPrincipal({
+          issuer: ISSUER,
+          subject: "user-1",
+          accountId: oldAccount,
+        });
+        for (const attempt of [1, 2]) {
+          const { pair, flow } = yield* started(shared);
+          const reply = yield* run(shared, {
+            target: `/auth/oidc/callback?state=${String(flow?.["state"])}&code=abc${attempt}`,
+            headers: { Cookie: pair },
+          });
+          expect(reply.status).toBe(303);
+          const session = readSigned(
+            (cookies(reply)[0] ?? "").split(";")[0]?.slice(Brand.SESSION_COOKIE.length + 1) ?? "",
+            SECRET,
+          );
+          expect(session?.["accountId"]).toBe(oldAccount);
+        }
+        const principal = yield* shared.store.principal(ISSUER, "user-1");
+        expect(principal?.["accountId"]).toBe(oldAccount);
+        expect(principal?.["email"]).toBe("ada@example.com");
+        expect((yield* shared.store.listDrafts(oldAccount, BASE)).map((d) => d["draftId"])).toEqual(
+          [draft["draftId"]],
+        );
+        expect(
+          (yield* shared.store.authenticate(String(key["token"]), "other"))?.["accountId"],
+        ).toBe(oldAccount);
+        // No second account was minted from the hash.
+        expect(yield* shared.store.account(Oidc.oidcAccountId(ISSUER, "user-1"))).toBeUndefined();
+      }),
+    ),
+  );
+
   it.live("reads the groups from the userinfo answer when the token has none", () =>
     withApp(
       (shared) =>

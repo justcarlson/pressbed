@@ -12,7 +12,7 @@
  * Move order: freeze the source (`READ_ONLY`), export, import to an empty target, check the receipt,
  * then switch traffic.
  */
-import { Clock, Effect, Exit, Option, Predicate, Result, Schema } from "effect";
+import { Clock, Effect, Exit, Option, Predicate, Result, Schema, Semaphore } from "effect";
 import * as Base64 from "effect/encoding/Base64";
 import { isDraftObjectKey, sha256Bytes } from "./blob-store.ts";
 import { ConflictError, InvalidInput, StorageError } from "./errors.ts";
@@ -504,6 +504,22 @@ const clearBlobs = (store: StoreShape): Effect.Effect<void, StorageError> =>
     Effect.forEach(listed, (item) => store.blobs.deleteBytes(item.key), { discard: true }),
   );
 
+/** One import at a time per store: a second import would see the first one's half-written state. */
+const importLocks = new WeakMap<object, Semaphore.Semaphore>();
+const importLock = (store: StoreShape): Semaphore.Semaphore => {
+  const held = importLocks.get(store.db);
+  if (held !== undefined) {
+    return held;
+  }
+  const made = Semaphore.makeUnsafe(1);
+  importLocks.set(store.db, made);
+  return made;
+};
+
+/** Remove the objects of a failed import, unless rows have committed: then they belong to them. */
+const clearUncommitted = (store: StoreShape): Effect.Effect<void, StorageError> =>
+  Effect.flatMap(hasRows(store), (committed) => (committed ? Effect.void : clearBlobs(store)));
+
 /**
  * Import `snapshot` into an empty target. Blobs go in first (content-addressed, no SQL transaction
  * open across blob I/O), then all rows in one transaction. Returns the parity receipt; a receipt
@@ -511,7 +527,8 @@ const clearBlobs = (store: StoreShape): Effect.Effect<void, StorageError> =>
  *
  * "Empty" means no committed rows. Objects with no rows are the leftovers of an import that never
  * committed, so they are cleared and do not block a retry; an import that fails before its rows
- * commit removes the objects it wrote.
+ * commit removes the objects it wrote. Imports into one store run one at a time, so an overlapping
+ * retry waits, then finds the committed rows and gets `target_not_empty`.
  */
 export const importSnapshot = (
   store: StoreShape,
@@ -519,6 +536,15 @@ export const importSnapshot = (
 ): Effect.Effect<ParityReceipt, StorageError | InvalidInput | ConflictError> =>
   Effect.gen(function* () {
     const blobs = yield* checkPayload(snapshot);
+    return yield* importLock(store).withPermit(importChecked(store, snapshot, blobs));
+  });
+
+const importChecked = (
+  store: StoreShape,
+  snapshot: Snapshot,
+  blobs: ReadonlyArray<{ readonly key: string; readonly bytes: Uint8Array }>,
+): Effect.Effect<ParityReceipt, StorageError | ConflictError> =>
+  Effect.gen(function* () {
     if (yield* hasRows(store)) {
       return yield* new ConflictError({
         message: "Snapshot import needs an empty target.",
@@ -539,7 +565,7 @@ export const importSnapshot = (
       ),
       Effect.andThen(store.db.tx(Effect.forEach(tables, (table) => insertRows(store, table)))),
       Effect.onExit((exit) =>
-        Exit.isFailure(exit) ? Effect.ignore(clearBlobs(store)) : Effect.void,
+        Exit.isFailure(exit) ? Effect.ignore(clearUncommitted(store)) : Effect.void,
       ),
     );
     // Point `currentObject` at the target's own refs; this also checks each object's SHA-256.

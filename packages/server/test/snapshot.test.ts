@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-node";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Layer, Predicate, Schema } from "effect";
+import { Effect, Layer, Predicate, Result, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { existsSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -205,9 +205,14 @@ const flakyTarget = (state: { failAt: number | undefined; writes: number }) =>
         ...real,
         putBytes: (key, bytes) => {
           state.writes += 1;
-          return state.failAt !== undefined && state.writes >= state.failAt
-            ? Effect.fail(new StorageError({ message: "Object storage is unavailable." }))
-            : real.putBytes(key, bytes);
+          // Yield, so that overlapping imports interleave here.
+          return Effect.yieldNow.pipe(
+            Effect.andThen(
+              state.failAt !== undefined && state.writes >= state.failAt
+                ? Effect.fail(new StorageError({ message: "Object storage is unavailable." }))
+                : real.putBytes(key, bytes),
+            ),
+          );
         },
       };
     },
@@ -299,6 +304,44 @@ describe("snapshot import retry", () => {
             );
           }),
         );
+      }),
+    ),
+  );
+
+  it.effect("serializes overlapping imports: the first commits, the second leaves it intact", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const snapshot = yield* onPortable((store) =>
+          Effect.gen(function* () {
+            yield* store.upsert({
+              files: [
+                { path: "index.html", html: page("Site", '<a href="a.html">a</a>') },
+                { path: "a.html", html: page("A", "<p>inner</p>") },
+              ],
+              baseUrl: BASE,
+            });
+            return yield* exportSnapshot(store, { frozen: true });
+          }),
+        );
+        const state = { failAt: undefined as number | undefined, writes: 0 };
+        yield* Effect.gen(function* () {
+          const store = yield* Store;
+          const results = yield* Effect.all(
+            [
+              Effect.result(importSnapshot(store, snapshot)),
+              Effect.result(importSnapshot(store, snapshot)),
+            ],
+            { concurrency: "unbounded" },
+          );
+          const done = results.filter(Result.isSuccess);
+          const refused = results.filter(Result.isFailure);
+          assert.strictEqual(done.length, 1);
+          assert.strictEqual(refused.length, 1);
+          assert.isTrue(Predicate.isTagged(refused[0]?.failure, "ConflictError"));
+          assert.isTrue(done[0]?.success.ok);
+          assert.isTrue((yield* verifyParity(store, snapshot.manifest)).ok);
+        }).pipe(Effect.provide(flakyTarget(state)));
       }),
     ),
   );

@@ -8,7 +8,7 @@
 import { Data, Deferred, Effect, Option, Ref } from "effect";
 import type { Context } from "effect";
 import type { Audit, Oidc } from "@pressbed/core";
-import type { StoreError } from "../store/errors.ts";
+import type { StorageError, StoreError } from "../store/errors.ts";
 import type { MissLimiterShape, RateLimiterShape } from "../store/limiters.ts";
 import type { StoreShape } from "../store/store.ts";
 import type { Doc } from "../store/util.ts";
@@ -62,9 +62,10 @@ export interface WriteFence {
   /**
    * Turn the fence on or off. Turning it on stops new writes at once and then waits for every
    * write already admitted to finish, so a caller that sees it return knows no write is still
-   * running and none will commit later. Interrupting the wait leaves the fence on.
+   * running and none will commit later. Interrupting the wait leaves the fence on. With a
+   * persistence hook the new state is saved first, and a failed save leaves the fence unchanged.
    */
-  readonly set: (readOnly: boolean) => Effect.Effect<void>;
+  readonly set: (readOnly: boolean) => Effect.Effect<void, StorageError>;
   /**
    * Run `write` as an admitted write, or give `None` without running it while the fence is on. The
    * check and the in-flight count are one step, so a write is either refused or counted, and
@@ -81,8 +82,14 @@ interface FenceState {
   readonly idle: ReadonlyArray<Deferred.Deferred<void>>;
 }
 
-/** A fence in memory, starting as `initial`. */
-export const makeWriteFence = (initial: boolean): Effect.Effect<WriteFence> =>
+/**
+ * A fence in memory, starting as `initial`. `persist` saves each change before it takes effect, for
+ * a host (a Durable Object) that can be rebuilt and must come back in the same state.
+ */
+export const makeWriteFence = (
+  initial: boolean,
+  persist: (readOnly: boolean) => Effect.Effect<void, StorageError> = () => Effect.void,
+): Effect.Effect<WriteFence> =>
   Effect.map(Ref.make<FenceState>({ readOnly: initial, active: 0, idle: [] }), (state) => {
     const release = Effect.flatMap(
       Ref.modify(state, (current): [ReadonlyArray<Deferred.Deferred<void>>, FenceState] => {
@@ -97,21 +104,25 @@ export const makeWriteFence = (initial: boolean): Effect.Effect<WriteFence> =>
     return {
       isReadOnly: Effect.map(Ref.get(state), (current) => current.readOnly),
       set: (readOnly: boolean) =>
-        readOnly
-          ? Effect.uninterruptibleMask((restore) =>
-              Effect.gen(function* () {
-                const gate = yield* Deferred.make<void>();
-                const mustWait = yield* Ref.modify(state, (current): [boolean, FenceState] =>
-                  current.active === 0
-                    ? [false, { ...current, readOnly: true }]
-                    : [true, { ...current, readOnly: true, idle: [...current.idle, gate] }],
-                );
-                if (mustWait) {
-                  yield* restore(Deferred.await(gate));
-                }
-              }),
-            )
-          : Ref.update(state, (current) => ({ ...current, readOnly: false })),
+        persist(readOnly).pipe(
+          Effect.andThen(
+            readOnly
+              ? Effect.uninterruptibleMask((restore) =>
+                  Effect.gen(function* () {
+                    const gate = yield* Deferred.make<void>();
+                    const mustWait = yield* Ref.modify(state, (current): [boolean, FenceState] =>
+                      current.active === 0
+                        ? [false, { ...current, readOnly: true }]
+                        : [true, { ...current, readOnly: true, idle: [...current.idle, gate] }],
+                    );
+                    if (mustWait) {
+                      yield* restore(Deferred.await(gate));
+                    }
+                  }),
+                )
+              : Ref.update(state, (current) => ({ ...current, readOnly: false })),
+          ),
+        ),
       admit: <A, E, R>(write: Effect.Effect<A, E, R>) =>
         Effect.uninterruptibleMask((restore) =>
           Effect.flatMap(

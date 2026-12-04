@@ -7,7 +7,8 @@ import { assert, afterAll, beforeAll, describe, it } from "@effect/vitest";
 import { Effect, Predicate, Schema } from "effect";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import type { KeyObject } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { Miniflare } from "miniflare";
@@ -68,6 +69,7 @@ const instance = async (
   script: string,
   bindings: Record<string, string>,
   outbound?: (request: Request) => Response,
+  persist?: string,
 ): Promise<Miniflare> => {
   const mf = new Miniflare({
     modules: true,
@@ -78,6 +80,7 @@ const instance = async (
     durableObjects: { PRESSBED: { className: "PressbedDO", useSQLite: true } },
     bindings,
     ...(outbound === undefined ? {} : { outboundService: outbound }),
+    ...(persist === undefined ? {} : { durableObjectsPersist: persist }),
   });
   await mf.ready;
   return mf;
@@ -103,10 +106,11 @@ const withInstance = <A>(
   script: string,
   bindings: Record<string, string>,
   use: (instance: Miniflare) => Promise<A>,
+  persist?: string,
 ): Promise<A> =>
   Effect.runPromise(
     Effect.acquireUseRelease(
-      Effect.promise(() => instance(script, bindings)),
+      Effect.promise(() => instance(script, bindings, undefined, persist)),
       (created) => Effect.promise(() => use(created)),
       (created) => Effect.promise(() => created.dispose()),
     ),
@@ -324,6 +328,54 @@ describe("READ_ONLY fence on workerd", () => {
     );
     assert.strictEqual((await upload(mf, page("After", "<p>after</p>"), "after.html")).status, 201);
   });
+
+  it("stays fenced when the Durable Object restarts, until it is lifted", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pressbed-do-"));
+    const bindings = { PRESSBED_TOKEN: TOKEN, PRESSBED_BASE_URL: ORIGIN };
+    const setFence = (target: Miniflare, readOnly: boolean) =>
+      call(target, "/api/admin/read-only", {
+        method: "POST",
+        body: JSON.stringify({ readOnly }),
+      });
+    const id = await withInstance(
+      script,
+      bindings,
+      async (first) => {
+        const created = await upload(first, page("Kept", "<p>kept</p>"), "kept.html");
+        assert.strictEqual((await setFence(first, true)).status, 200);
+        return String(parse(created.text)["draftId"]);
+      },
+      dir,
+    );
+    // A new isolate over the same Durable Object storage; `PRESSBED_READ_ONLY` is not set.
+    await withInstance(
+      script,
+      bindings,
+      async (second) => {
+        const state = await call(second, "/api/admin/read-only");
+        assert.isTrue(parse(state.text)["readOnly"] === true);
+        assert.strictEqual((await call(second, `/d/${id}`)).status, 200);
+        assert.strictEqual((await upload(second, page("No", "<p>no</p>"), "no.html")).status, 503);
+        assert.strictEqual((await setFence(second, false)).status, 200);
+        assert.strictEqual(
+          (await upload(second, page("Yes", "<p>yes</p>"), "yes.html")).status,
+          201,
+        );
+      },
+      dir,
+    );
+    // The lifted fence persists as well.
+    await withInstance(
+      script,
+      bindings,
+      async (third) => {
+        const state = await call(third, "/api/admin/read-only");
+        assert.isTrue(parse(state.text)["readOnly"] === false);
+      },
+      dir,
+    );
+    rmSync(dir, { recursive: true, force: true });
+  }, 120_000);
 
   it("starts fenced from PRESSBED_READ_ONLY", () =>
     withInstance(

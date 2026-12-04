@@ -12,7 +12,7 @@
  * Move order: freeze the source (`READ_ONLY`), export, import to an empty target, check the receipt,
  * then switch traffic.
  */
-import { Clock, Effect, Option, Predicate, Result, Schema } from "effect";
+import { Clock, Effect, Exit, Option, Predicate, Result, Schema } from "effect";
 import * as Base64 from "effect/encoding/Base64";
 import { isDraftObjectKey, sha256Bytes } from "./blob-store.ts";
 import { ConflictError, InvalidInput, StorageError } from "./errors.ts";
@@ -487,21 +487,31 @@ const insertRows = (
     }
   });
 
-/** True when the target has no rows and no blobs. */
-const isEmpty = (store: StoreShape): Effect.Effect<boolean, StorageError> =>
+/** True when any snapshot table holds a row: the target has committed data. */
+const hasRows = (store: StoreShape): Effect.Effect<boolean, StorageError> =>
   Effect.gen(function* () {
     for (const spec of SNAPSHOT_TABLES) {
       if ((yield* countOf(store, spec.name)) > 0) {
-        return false;
+        return true;
       }
     }
-    return (yield* store.blobs.list).length === 0;
+    return false;
   });
+
+/** Remove every stored object. Only for a target whose rows say that nothing refers to them. */
+const clearBlobs = (store: StoreShape): Effect.Effect<void, StorageError> =>
+  Effect.flatMap(store.blobs.list, (listed) =>
+    Effect.forEach(listed, (item) => store.blobs.deleteBytes(item.key), { discard: true }),
+  );
 
 /**
  * Import `snapshot` into an empty target. Blobs go in first (content-addressed, no SQL transaction
  * open across blob I/O), then all rows in one transaction. Returns the parity receipt; a receipt
  * with `ok: false` means the target does not match and must not take traffic.
+ *
+ * "Empty" means no committed rows. Objects with no rows are the leftovers of an import that never
+ * committed, so they are cleared and do not block a retry; an import that fails before its rows
+ * commit removes the objects it wrote.
  */
 export const importSnapshot = (
   store: StoreShape,
@@ -509,20 +519,29 @@ export const importSnapshot = (
 ): Effect.Effect<ParityReceipt, StorageError | InvalidInput | ConflictError> =>
   Effect.gen(function* () {
     const blobs = yield* checkPayload(snapshot);
-    if (!(yield* isEmpty(store))) {
+    if (yield* hasRows(store)) {
       return yield* new ConflictError({
         message: "Snapshot import needs an empty target.",
         code: "target_not_empty",
       });
     }
-    for (const blob of blobs) {
-      yield* store.blobs.putBytes(blob.key, blob.bytes);
-    }
     const order = new Map(SNAPSHOT_TABLES.map((spec, index) => [spec.name, index] as const));
     const tables = [...snapshot.tables].sort(
       (a, b) => (order.get(a.name) ?? 0) - (order.get(b.name) ?? 0),
     );
-    yield* store.db.tx(Effect.forEach(tables, (table) => insertRows(store, table)));
+    // Until the rows commit, the objects belong to no one: on any failure or interruption, remove
+    // them, so the target is still empty and the same snapshot can be imported again.
+    yield* clearBlobs(store).pipe(
+      Effect.andThen(
+        Effect.forEach(blobs, (blob) => store.blobs.putBytes(blob.key, blob.bytes), {
+          discard: true,
+        }),
+      ),
+      Effect.andThen(store.db.tx(Effect.forEach(tables, (table) => insertRows(store, table)))),
+      Effect.onExit((exit) =>
+        Exit.isFailure(exit) ? Effect.ignore(clearBlobs(store)) : Effect.void,
+      ),
+    );
     // Point `currentObject` at the target's own refs; this also checks each object's SHA-256.
     yield* store.rebasePaths;
     // A Node target gets `PRAGMA user_version = 4` again; a DO target keeps `schema_meta`.

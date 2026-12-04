@@ -93,6 +93,8 @@ export interface BlobStoreShape {
   readonly getBytes: (key: string) => Effect.Effect<Uint8Array, StorageError>;
   /** Write raw bytes by key (snapshot import). */
   readonly putBytes: (key: string, bytes: Uint8Array) => Effect.Effect<void, StorageError>;
+  /** Remove one object by key (a failed snapshot import). Succeeds when there is none. */
+  readonly deleteBytes: (key: string) => Effect.Effect<void, StorageError>;
 }
 
 export class BlobStore extends Context.Service<BlobStore, BlobStoreShape>()(
@@ -162,6 +164,8 @@ export interface RawBackend {
     bytes: Uint8Array,
     createdAt: number,
   ) => Effect.Effect<void, StorageError>;
+  /** Remove one object. Succeeds when there is none. */
+  readonly delete: (key: string) => Effect.Effect<void, StorageError>;
   /** Store `bytes` only when `key` is free; `true` when created. Without it, `head` then `put`. */
   readonly create?: (
     key: string,
@@ -342,6 +346,10 @@ export const makePortableBlobStore = (backend: RawBackend): BlobStoreShape => {
         }
         yield* backend.put(key, bytes, yield* Clock.currentTimeMillis);
       }),
+    deleteBytes: (key) =>
+      isDraftObjectKey(key)
+        ? backend.delete(key)
+        : Effect.fail(new StorageError({ message: "Blob key is not a draft object key." })),
   };
   return store;
 };
@@ -364,6 +372,10 @@ export const MemoryBlobStore = (): BlobStoreShape => {
     put: (key, bytes, createdAt) =>
       Effect.sync(() => {
         objects.set(key, { bytes: bytes.slice(), createdAt });
+      }),
+    delete: (key) =>
+      Effect.sync(() => {
+        objects.delete(key);
       }),
     list: (prefix) =>
       Effect.sync(() =>
@@ -471,6 +483,7 @@ export const sqlRawBackend = (db: Db): RawBackend => ({
         }),
       )
       .pipe(Effect.asVoid),
+  delete: (key) => Effect.asVoid(db.run("DELETE FROM blob_objects WHERE key = ?", [key])),
   list: (prefix) =>
     Effect.map(
       db.all<{ readonly key: string; readonly size: number | bigint }>(
@@ -505,6 +518,7 @@ export interface R2BucketLike {
   readonly head: (
     key: string,
   ) => Promise<{ readonly size: number; readonly uploaded: Date } | null>;
+  readonly delete: (key: string) => Promise<unknown>;
   readonly list: (options: {
     readonly prefix: string;
     readonly cursor?: string | undefined;
@@ -546,6 +560,8 @@ export const R2BlobStore = (bucket: R2BucketLike): BlobStoreShape =>
       }),
     put: (key, bytes) =>
       Effect.tryPromise({ try: () => bucket.put(key, bytes), catch: r2Failed }).pipe(Effect.asVoid),
+    delete: (key) =>
+      Effect.tryPromise({ try: () => bucket.delete(key), catch: r2Failed }).pipe(Effect.asVoid),
     // R2 answers `null` when the `onlyIf` condition fails: the object is already there.
     create: (key, bytes) =>
       Effect.tryPromise({

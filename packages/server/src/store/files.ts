@@ -20,6 +20,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  rmSync,
   readSync,
   realpathSync,
   renameSync,
@@ -213,6 +214,10 @@ export const writeObjectFile = (
       typeof content === "string" ? Buffer.from(content, "utf8") : content,
     );
   });
+
+/** Remove one object file. Succeeds when it is already gone. */
+export const removeObjectFile = (target: string): Effect.Effect<void, StorageError> =>
+  attempt(() => rmSync(target, { force: true }), WRITE_FAILED);
 
 /** Create one object file unless it exists, making its folder first. See `createFileExclusive`. */
 export const createObjectFile = (

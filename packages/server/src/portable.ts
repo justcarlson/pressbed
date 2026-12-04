@@ -32,6 +32,7 @@ export {
   verifyParity,
 } from "./store/snapshot.ts";
 export type { ParityReceipt, Snapshot } from "./store/snapshot.ts";
+export { readPersistedFence, writePersistedFence } from "./store/schema.ts";
 export { Store } from "./store/store.ts";
 export type { StoreOptions, StoreShape } from "./store/store.ts";
 export { assetsDigest, registerAsset } from "./web/assets.ts";

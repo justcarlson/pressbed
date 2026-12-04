@@ -9,6 +9,7 @@ import { KEY_PREFIX, isDraftObjectKey, legacyNumber } from "./blob-store.ts";
 import { StorageError } from "./errors.ts";
 import {
   createObjectFile,
+  removeObjectFile,
   draftRoot,
   isRegularFile,
   listLegacyVersionFiles,
@@ -80,5 +81,6 @@ export const FileSystemBlobStore = (root: string): BlobStoreShape => {
     ),
     getBytes: (key) => Effect.flatMap(fromKey(key), (path) => readObjectBytes(draftsDir, path)),
     putBytes: (key, bytes) => Effect.flatMap(fromKey(key), (path) => writeObjectFile(path, bytes)),
+    deleteBytes: (key) => Effect.flatMap(fromKey(key), removeObjectFile),
   };
 };

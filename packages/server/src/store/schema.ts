@@ -62,6 +62,29 @@ export const writeUserVersion = (
         ),
       );
 
+const FENCE_KEY = "read_only";
+
+/**
+ * The runtime READ_ONLY fence that an admin last set, kept in `schema_meta` (a Durable Object
+ * database has that table). A Durable Object can be evicted and rebuilt at any time, and the
+ * rebuilt one must not come back writable in the middle of a move. `false` when none was set.
+ */
+export const readPersistedFence = (db: Db): Effect.Effect<boolean, StorageError> =>
+  Effect.map(
+    db.get<{ readonly value: string }>("SELECT value FROM schema_meta WHERE key = ?", [FENCE_KEY]),
+    (row) => row?.value === "1",
+  );
+
+/** Record the runtime fence. A freeze is acknowledged only after this write. */
+export const writePersistedFence = (db: Db, readOnly: boolean): Effect.Effect<void, StorageError> =>
+  Effect.asVoid(
+    db.run(
+      "INSERT INTO schema_meta (key, value) VALUES (?, ?)" +
+        " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+      [FENCE_KEY, readOnly ? "1" : "0"],
+    ),
+  );
+
 /** Apply connection pragmas, refuse a newer database, and migrate an older one. */
 export const prepareDatabase = (
   db: Db,

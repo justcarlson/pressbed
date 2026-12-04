@@ -21,6 +21,8 @@ import {
   deriveSessionSecret,
   dispatch,
   makeWriteFence,
+  readPersistedFence,
+  writePersistedFence,
   prefixOf,
   registerAsset,
   splitTarget,
@@ -262,7 +264,12 @@ export const startApp = async (storage: DurableObjectStorage, env: Env): Promise
           : yield* makeAccessVerifier(access).pipe(Effect.provide(context));
       const shared: Shared = {
         config,
-        writeFence: yield* makeWriteFence(config.readOnly),
+        // The env flag always freezes at start. Otherwise the fence an admin last set comes back, so
+        // an evicted and rebuilt Durable Object does not unfreeze a source in the middle of a move.
+        writeFence: yield* makeWriteFence(
+          config.readOnly || (yield* readPersistedFence(store.db)),
+          (readOnly) => writePersistedFence(store.db, readOnly),
+        ),
         store,
         rateLimiter: yield* RateLimiter.make,
         missLimiter: yield* MissLimiter.make,

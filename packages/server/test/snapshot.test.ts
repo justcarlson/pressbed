@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { SqlBlobStore, sha256Bytes } from "../src/store/blob-store.ts";
+import { StorageError } from "../src/store/errors.ts";
 import {
   SnapshotJson,
   exportSnapshot,
@@ -188,6 +189,116 @@ describe("snapshot move", () => {
         };
         const rejected = yield* onPortable((store) => Effect.flip(importSnapshot(store, corrupt)));
         assert.isTrue(Predicate.isTagged(rejected, "InvalidInput"));
+      }),
+    ),
+  );
+});
+
+/** A portable target whose blob writes fail from the `failAt`-th one on, while `failAt` is set. */
+const flakyTarget = (state: { failAt: number | undefined; writes: number }) =>
+  Store.layerWith({
+    root: "portable",
+    versions: "table",
+    blobs: (db) => {
+      const real = SqlBlobStore(db);
+      return {
+        ...real,
+        putBytes: (key, bytes) => {
+          state.writes += 1;
+          return state.failAt !== undefined && state.writes >= state.failAt
+            ? Effect.fail(new StorageError({ message: "Object storage is unavailable." }))
+            : real.putBytes(key, bytes);
+        },
+      };
+    },
+  }).pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        auditCapture().layer,
+        SqliteClient.layer({ filename: ":memory:" }).pipe(Layer.orDie),
+      ),
+    ),
+  );
+
+describe("snapshot import retry", () => {
+  it.effect("removes the blobs of a failed import and lets the same snapshot import again", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const snapshot = yield* onPortable((store) =>
+          Effect.gen(function* () {
+            yield* store.upsert({
+              files: [
+                { path: "index.html", html: page("Site", '<a href="a.html">a</a>') },
+                { path: "a.html", html: page("A", "<p>inner</p>") },
+              ],
+              baseUrl: BASE,
+            });
+            return yield* exportSnapshot(store, { frozen: true });
+          }),
+        );
+        assert.isAtLeast(snapshot.blobs.length, 2);
+
+        const state = { failAt: 2 as number | undefined, writes: 0 };
+        yield* Effect.gen(function* () {
+          const store = yield* Store;
+          // The second blob write fails: the first one is already stored.
+          const failed = yield* Effect.flip(importSnapshot(store, snapshot));
+          assert.isTrue(Predicate.isTagged(failed, "StorageError"));
+          assert.strictEqual((yield* store.blobs.list).length, 0);
+          assert.strictEqual((yield* store.allLiveDrafts).length, 0);
+
+          // A crash leaves objects behind that no rollback could remove. They have no rows, so
+          // they are the leftovers of an aborted import and do not block the retry.
+          state.failAt = undefined;
+          yield* store.blobs.putBytes("drafts/stray/v1.html", new TextEncoder().encode("stray"));
+          const receipt = yield* importSnapshot(store, snapshot);
+          assert.isTrue(receipt.ok);
+          assert.deepStrictEqual(
+            (yield* store.blobs.list).map((blob) => blob.key),
+            snapshot.blobs.map((blob) => blob.key).sort(),
+          );
+          assert.isTrue((yield* verifyParity(store, snapshot.manifest)).ok);
+
+          // With committed rows the target is not empty, and nothing is deleted.
+          const again = yield* Effect.flip(importSnapshot(store, snapshot));
+          assert.isTrue(Predicate.isTagged(again, "ConflictError"));
+          assert.strictEqual((yield* store.blobs.list).length, snapshot.blobs.length);
+        }).pipe(Effect.provide(flakyTarget(state)));
+      }),
+    ),
+  );
+
+  it.effect("keeps every object of a target that has a draft, even beside leftovers", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const snapshot = yield* onPortable((store) =>
+          Effect.gen(function* () {
+            yield* store.upsert({
+              html: page("Src", "<p>src</p>"),
+              filename: "src.html",
+              baseUrl: BASE,
+            });
+            return yield* exportSnapshot(store, { frozen: false });
+          }),
+        );
+        yield* onPortable((store) =>
+          Effect.gen(function* () {
+            yield* store.upsert({
+              html: page("Own", "<p>own</p>"),
+              filename: "own.html",
+              baseUrl: BASE,
+            });
+            const before = (yield* store.blobs.list).map((blob) => blob.key);
+            const refused = yield* Effect.flip(importSnapshot(store, snapshot));
+            assert.isTrue(Predicate.isTagged(refused, "ConflictError"));
+            assert.deepStrictEqual(
+              (yield* store.blobs.list).map((blob) => blob.key),
+              before,
+            );
+          }),
+        );
       }),
     ),
   );

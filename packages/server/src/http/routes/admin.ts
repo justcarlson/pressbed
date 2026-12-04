@@ -141,7 +141,10 @@ export const adminApi = (
 
     if (path === SNAPSHOT_IMPORT_ROUTE && method === "POST") {
       const raw = yield* readSnapshotBody(ctx);
-      const text = new TextDecoder("utf-8", { fatal: false }).decode(raw);
+      const text = yield* Effect.try({
+        try: () => new TextDecoder("utf-8", { fatal: true }).decode(raw),
+        catch: () => new InvalidInput({ message: "Body is not valid UTF-8." }),
+      });
       const snapshot = yield* Effect.mapError(
         Schema.decodeUnknownEffect(SnapshotJson)(text),
         () => new InvalidInput({ message: "Body is not a Pressbed snapshot." }),

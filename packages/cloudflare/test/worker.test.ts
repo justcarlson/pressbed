@@ -252,6 +252,33 @@ describe("Worker on workerd", () => {
     assert.strictEqual((await call(mf, "/api/drafts", { token: null })).status, 401);
     assert.strictEqual((await call(mf, "/api/drafts", { token: "wrong-token" })).status, 401);
   });
+
+  it("stops a chunked body at the cap with 413, though it has no Content-Length", async () => {
+    const chunk = new Uint8Array(1024 * 1024);
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        // 101 MiB in all: the Worker must stop reading near 100 MiB.
+        if (sent >= 101) {
+          controller.close();
+          return;
+        }
+        sent += 1;
+        controller.enqueue(chunk);
+      },
+    });
+    // `duplex` is a real fetch option that the workers types do not list.
+    const init: NonNullable<Parameters<Miniflare["dispatchFetch"]>[1]> & { duplex: "half" } = {
+      method: "POST",
+      redirect: "manual",
+      headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/octet-stream" },
+      body,
+      duplex: "half",
+    };
+    const response = await mf.dispatchFetch(`${ORIGIN}/api/uploads`, init);
+    assert.strictEqual(response.status, 413);
+    await response.text();
+  });
 });
 
 describe("READ_ONLY fence on workerd", () => {

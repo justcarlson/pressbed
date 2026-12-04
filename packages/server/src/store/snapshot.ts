@@ -14,7 +14,7 @@
  */
 import { Clock, Effect, Option, Predicate, Result, Schema } from "effect";
 import * as Base64 from "effect/encoding/Base64";
-import { sha256Bytes } from "./blob-store.ts";
+import { isDraftObjectKey, sha256Bytes } from "./blob-store.ts";
 import { ConflictError, InvalidInput, StorageError } from "./errors.ts";
 import { SCHEMA_VERSION, readUserVersion, writeUserVersion } from "./schema.ts";
 import type { StoreShape } from "./store.ts";
@@ -435,6 +435,19 @@ const checkPayload = (
       if ((snapshot.manifest.tables[table.name] ?? 0) !== table.rows.length) {
         return yield* invalid(`Snapshot table ${table.name} does not match its manifest.`);
       }
+    }
+    for (const [name, count] of Object.entries(snapshot.manifest.tables)) {
+      if (count > 0 && !seen.has(name)) {
+        return yield* invalid(`Snapshot table ${name} is in its manifest but missing.`);
+      }
+    }
+    const blobKeys = new Set(snapshot.blobs.map((blob) => blob.key));
+    if (blobKeys.size !== snapshot.blobs.length) {
+      return yield* invalid("Snapshot repeats a blob key.");
+    }
+    const badKey = snapshot.blobs.find((blob) => !isDraftObjectKey(blob.key));
+    if (badKey !== undefined) {
+      return yield* invalid(`Snapshot blob key ${badKey.key} is not a draft object key.`);
     }
     const manifest = new Map(snapshot.manifest.blobs.map((entry) => [entry.key, entry] as const));
     if (manifest.size !== snapshot.blobs.length) {

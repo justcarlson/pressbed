@@ -77,12 +77,39 @@ const readBody =
       ? Effect.succeed(body.subarray(0, length))
       : Effect.fail(new BodyReadError({ message: "Request body was incomplete." }));
 
-/** The whole body, or `undefined` when the stream breaks. */
-const bufferBody = (request: Request): Effect.Effect<Uint8Array | undefined> =>
+/** Read a body stream and stop as soon as it passes the cap: a chunked body has no declared size. */
+const readCapped = async (request: Request): Promise<Uint8Array | "too_large"> => {
+  const stream = request.body;
+  if (stream === null) {
+    return new Uint8Array(0);
+  }
+  const reader = stream.getReader();
+  const chunks: Array<Uint8Array> = [];
+  let size = 0;
+  let next = await reader.read();
+  while (!next.done) {
+    size += next.value.byteLength;
+    if (size > MAX_BUFFERED_BODY) {
+      await reader.cancel();
+      return "too_large";
+    }
+    chunks.push(next.value);
+    next = await reader.read();
+  }
+  const whole = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    whole.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return whole;
+};
+
+/** The whole body, `"too_large"` past the cap, or `undefined` when the stream breaks. */
+const bufferBody = (request: Request): Effect.Effect<Uint8Array | "too_large" | undefined> =>
   BODYLESS.has(request.method.toUpperCase())
     ? Effect.succeed(new Uint8Array(0))
-    : Effect.tryPromise(() => request.arrayBuffer()).pipe(
-        Effect.map((buffer): Uint8Array | undefined => new Uint8Array(buffer)),
+    : Effect.tryPromise(() => readCapped(request)).pipe(
         Effect.catch(() => Effect.succeed(undefined)),
       );
 
@@ -259,11 +286,17 @@ export const startApp = async (storage: DurableObjectStorage, env: Env): Promise
   const { shared, verifier } = built.success;
   const handle = (request: Request): Effect.Effect<Response> =>
     Effect.gen(function* () {
-      const declared = Number(request.headers.get("content-length") ?? 0);
-      if (declared > MAX_BUFFERED_BODY) {
+      const declaredText = request.headers.get("content-length");
+      if (declaredText !== null && !/^\d+$/.test(declaredText.trim())) {
+        return failure(400, "Content-Length is not a number.");
+      }
+      if (declaredText !== null && Number(declaredText) > MAX_BUFFERED_BODY) {
         return failure(413, "Request body too large.");
       }
       const body = yield* bufferBody(request);
+      if (body === "too_large") {
+        return failure(413, "Request body too large.");
+      }
       if (body === undefined) {
         return failure(400, "Request body was incomplete.");
       }

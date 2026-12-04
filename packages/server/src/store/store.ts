@@ -39,6 +39,8 @@ export interface AuditCall {
   readonly targetId?: string | null | undefined;
   readonly outcome?: string | undefined;
   readonly detail?: unknown;
+  /** `false` logs the event but writes no row: a read-only server must not write. */
+  readonly persist?: boolean | undefined;
 }
 
 const bindDb =
@@ -104,7 +106,8 @@ const buildStore = (
   const record = (input: AuditCall): Effect.Effect<Doc, StorageError> =>
     Effect.gen(function* () {
       const outcome = input.outcome ?? "success";
-      const row = yield* accounts.insertAuditRow(db, { ...input, outcome });
+      const row =
+        input.persist === false ? {} : yield* accounts.insertAuditRow(db, { ...input, outcome });
       yield* audit.emit({
         event: input.event,
         actor: input.actor,

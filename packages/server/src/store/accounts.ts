@@ -164,6 +164,7 @@ export const authenticate = (
   db: Db,
   token: string,
   bootstrap: string,
+  touch = true,
 ): Effect.Effect<Doc | undefined, StorageError> =>
   Effect.gen(function* () {
     if (token !== "" && safeEqual(token, bootstrap)) {
@@ -187,7 +188,10 @@ export const authenticate = (
       }
       const stamp = yield* nowIso;
       const last = asString(key["lastUsedAt"]);
-      if (!truthy(last) || last === undefined || last.slice(0, 16) !== stamp.slice(0, 16)) {
+      if (
+        touch &&
+        (!truthy(last) || last === undefined || last.slice(0, 16) !== stamp.slice(0, 16))
+      ) {
         yield* touchKey(db, row.key_id, stamp);
       }
       const account = yield* accountRecord(db, asString(key["accountId"]) ?? "");

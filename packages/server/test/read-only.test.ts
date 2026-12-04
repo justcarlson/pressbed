@@ -20,16 +20,17 @@ interface Request {
   readonly path: string;
   readonly token?: string | null;
   readonly body?: string;
+  readonly bytes?: Uint8Array;
 }
 
 const makeCtx = (shared: Shared, request: Request): Ctx => {
-  const data = new TextEncoder().encode(request.body ?? "");
+  const data = request.bytes ?? new TextEncoder().encode(request.body ?? "");
   const headers = new Map<string, string>();
   const token = request.token === undefined ? TOKEN : request.token;
   if (token !== null) {
     headers.set("authorization", `Bearer ${token}`);
   }
-  if (request.body !== undefined) {
+  if (request.body !== undefined || request.bytes !== undefined) {
     headers.set("content-length", String(data.length));
     headers.set("content-type", "application/json");
   }
@@ -191,6 +192,54 @@ describe("READ_ONLY write fence", () => {
     ),
   );
 
+  it.effect("writes nothing for an authenticated read, not even an audit row or a key stamp", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withServer(dir, "data", true, (send, _shared, store) =>
+          Effect.gen(function* () {
+            yield* store.ensureAccount("acct-read", "Reader");
+            const key = String((yield* store.createKey("acct-read", "reader"))["token"]);
+            const created = yield* store.upsert({
+              html: page("Quiet", "<p>quiet</p>"),
+              filename: "quiet.html",
+              baseUrl: BASE,
+            });
+            const draftId = String(created["draftId"]);
+            const snapshot = Effect.gen(function* () {
+              const audits = yield* store.db.all<{ readonly n: number }>(
+                "SELECT COUNT(*) AS n FROM audit_events",
+              );
+              const keys = yield* store.db.all<{ readonly doc: string }>(
+                "SELECT doc FROM api_keys ORDER BY rowid",
+              );
+              return JSON.stringify({ audits, keys });
+            });
+            const before = yield* snapshot;
+            for (const path of [
+              "/api/me",
+              "/api/drafts",
+              `/d/${draftId}`,
+              `/api/drafts/${draftId}/source`,
+              "/api/admin/snapshot/export",
+            ]) {
+              yield* send({ method: "GET", path, token: key });
+              yield* send({ method: "GET", path });
+            }
+            // A freeze that is already on is a no-op, and it writes no row either.
+            yield* send({
+              method: "POST",
+              path: "/api/admin/read-only",
+              body: '{"readOnly":true}',
+            });
+            assert.strictEqual(yield* snapshot, before);
+          }),
+        );
+      }),
+    ),
+  );
+
   it.effect("flips at run time and needs an admin", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -259,6 +308,73 @@ describe("READ_ONLY write fence", () => {
 });
 
 describe("admin snapshot routes", () => {
+  it.effect("refuse a malformed snapshot with 400 and leave the target empty", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        const exported = yield* withServer(dir, "source", false, (send, _shared, store) =>
+          Effect.gen(function* () {
+            yield* store.upsert({
+              html: page("Shape", "<p>shape</p>"),
+              filename: "shape.html",
+              baseUrl: BASE,
+            });
+            const reply = yield* send({ method: "GET", path: "/api/admin/snapshot/export" });
+            return decode(reply);
+          }),
+        );
+        const tables = exported["tables"] as ReadonlyArray<Doc>;
+        const blobs = exported["blobs"] as ReadonlyArray<Doc>;
+        const manifest = exported["manifest"] as Doc;
+        const manifestBlobs = manifest["blobs"] as ReadonlyArray<Doc>;
+        const first = blobs[0] as Doc;
+        const broken: ReadonlyArray<readonly [string, Doc]> = [
+          [
+            "table missing",
+            { ...exported, tables: tables.filter((table) => table["name"] !== "drafts") },
+          ],
+          ["blob key repeated", { ...exported, blobs: [first, first, ...blobs.slice(1)] }],
+          [
+            "blob key outside the draft layout",
+            {
+              ...exported,
+              blobs: [{ ...first, key: "../escape.html" }],
+              manifest: { ...manifest, blobs: [{ ...manifestBlobs[0], key: "../escape.html" }] },
+            },
+          ],
+        ];
+        yield* withServer(dir, "target", false, (send, _shared, store) =>
+          Effect.gen(function* () {
+            for (const [label, payload] of broken) {
+              const reply = yield* send({
+                method: "POST",
+                path: "/api/admin/snapshot/import",
+                body: JSON.stringify(payload),
+              });
+              assert.strictEqual(reply.status, 400, label);
+            }
+            const invalidUtf8 = yield* send({
+              method: "POST",
+              path: "/api/admin/snapshot/import",
+              bytes: new Uint8Array([0x7b, 0xff, 0xfe, 0x7d]),
+            });
+            assert.strictEqual(invalidUtf8.status, 400);
+            assert.strictEqual((yield* store.blobs.list).length, 0);
+            assert.strictEqual((yield* store.allLiveDrafts).length, 0);
+            // The target still takes the real snapshot.
+            const good = yield* send({
+              method: "POST",
+              path: "/api/admin/snapshot/import",
+              body: JSON.stringify(exported),
+            });
+            assert.strictEqual(good.status, 200);
+          }),
+        );
+      }),
+    ),
+  );
+
   it.effect("move a fenced source into a fenced, empty target with a parity receipt", () =>
     Effect.scoped(
       Effect.gen(function* () {

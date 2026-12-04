@@ -61,7 +61,13 @@ const request = (
       return value === undefined ? [] : [value];
     },
     readBody: () => Effect.succeed(bytes),
-    shared: { config, store, rateLimiter: limiter, token: TOKEN },
+    shared: {
+      config,
+      store,
+      rateLimiter: limiter,
+      token: TOKEN,
+      writeFence: { isReadOnly: Effect.succeed(false), set: () => Effect.void },
+    },
   } as unknown as Ctx;
   return handler(ctx).pipe(Effect.catchTag("Early", (early) => Effect.succeed<Reply>(early.reply)));
 };

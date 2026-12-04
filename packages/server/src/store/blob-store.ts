@@ -48,6 +48,13 @@ export interface BlobStoreShape {
   readonly canonicalRef: (draftId: string, version: number) => string;
   /** Store one object. Overwrites an unused object left by a failed earlier write. */
   readonly put: (ref: string, text: string) => Effect.Effect<void, StorageError>;
+  /**
+   * Store one object only when none exists at `ref`, and never replace one. `true` when the object
+   * at `ref` now holds exactly `text` (this call created it, or an identical one was there);
+   * `false` when a different object is in the way. A writer that planned a stale version uses it
+   * so it cannot overwrite the object another writer has committed.
+   */
+  readonly create: (ref: string, text: string) => Effect.Effect<boolean, StorageError>;
   /** Read a recorded object. It must match its checksum. */
   readonly read: (ref: string, expectedSha256: string) => Effect.Effect<string, StorageError>;
   /** Read a historical `v<N>.html` that has no version record. */
@@ -155,6 +162,12 @@ export interface RawBackend {
     bytes: Uint8Array,
     createdAt: number,
   ) => Effect.Effect<void, StorageError>;
+  /** Store `bytes` only when `key` is free; `true` when created. Without it, `head` then `put`. */
+  readonly create?: (
+    key: string,
+    bytes: Uint8Array,
+    createdAt: number,
+  ) => Effect.Effect<boolean, StorageError>;
   /** Keys that start with `prefix`, in key order. */
   readonly list: (prefix: string) => Effect.Effect<ReadonlyArray<BlobInfo>, StorageError>;
 }
@@ -184,6 +197,25 @@ export const makePortableBlobStore = (backend: RawBackend): BlobStoreShape => {
           return yield* new StorageError({ message: "Draft page path escapes storage root." });
         }
         yield* backend.put(ref, encoder.encode(text), yield* Clock.currentTimeMillis);
+      }),
+    create: (ref, text) =>
+      Effect.gen(function* () {
+        if (!safeRef(ref)) {
+          return yield* new StorageError({ message: "Draft page path escapes storage root." });
+        }
+        const bytes = encoder.encode(text);
+        const now = yield* Clock.currentTimeMillis;
+        // Without an atomic create, head-then-put: one writer owns a Durable Object or a memory store.
+        const created =
+          backend.create !== undefined
+            ? yield* backend.create(ref, bytes, now)
+            : (yield* backend.head(ref)) === undefined &&
+              (yield* Effect.as(backend.put(ref, bytes, now), true));
+        if (created) {
+          return true;
+        }
+        const existing = yield* backend.get(ref);
+        return existing !== undefined && sha256Bytes(existing.bytes) === sha256Bytes(bytes);
       }),
     read: (ref, expectedSha256) =>
       Effect.gen(function* () {
@@ -461,7 +493,11 @@ export const DurableObjectBlobStore = SqlBlobStore;
 
 /** The part of an R2 bucket binding the store uses. */
 export interface R2BucketLike {
-  readonly put: (key: string, value: ArrayBuffer | Uint8Array | string) => Promise<unknown>;
+  readonly put: (
+    key: string,
+    value: ArrayBuffer | Uint8Array | string,
+    options?: { readonly onlyIf: { readonly etagDoesNotMatch: string } },
+  ) => Promise<unknown>;
   readonly get: (key: string) => Promise<{
     readonly arrayBuffer: () => Promise<ArrayBuffer>;
     readonly uploaded: Date;
@@ -510,6 +546,13 @@ export const R2BlobStore = (bucket: R2BucketLike): BlobStoreShape =>
       }),
     put: (key, bytes) =>
       Effect.tryPromise({ try: () => bucket.put(key, bytes), catch: r2Failed }).pipe(Effect.asVoid),
+    // R2 answers `null` when the `onlyIf` condition fails: the object is already there.
+    create: (key, bytes) =>
+      Effect.tryPromise({
+        try: async () =>
+          (await bucket.put(key, bytes, { onlyIf: { etagDoesNotMatch: "*" } })) !== null,
+        catch: r2Failed,
+      }),
     list: (prefix) =>
       Effect.tryPromise({
         try: async () => {

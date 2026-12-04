@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Layer, Schema } from "effect";
+import { Deferred, Effect, Fiber, Layer, Ref, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { join } from "node:path";
 import { Audit } from "@pressbed/core/audit";
@@ -21,6 +21,11 @@ interface Request {
   readonly token?: string | null;
   readonly body?: string;
   readonly bytes?: Uint8Array;
+  /** Hold the body read: signal `entered`, then wait for `release`. The write is then in flight. */
+  readonly hold?: {
+    readonly entered: Deferred.Deferred<void>;
+    readonly release: Deferred.Deferred<void>;
+  };
 }
 
 const makeCtx = (shared: Shared, request: Request): Ctx => {
@@ -62,7 +67,13 @@ const makeCtx = (shared: Shared, request: Request): Ctx => {
       const value = headers.get(name.toLowerCase());
       return value === undefined ? [] : [value];
     },
-    readBody: (length) => Effect.succeed(data.slice(0, length)),
+    readBody: (length) =>
+      request.hold === undefined
+        ? Effect.succeed(data.slice(0, length))
+        : Deferred.succeed(request.hold.entered, undefined).pipe(
+            Effect.andThen(Deferred.await(request.hold.release)),
+            Effect.as(data.slice(0, length)),
+          ),
     sourceIp: "127.0.0.1",
     duplicateTailscaleLogin: false,
   };
@@ -234,6 +245,86 @@ describe("READ_ONLY write fence", () => {
               body: '{"readOnly":true}',
             });
             assert.strictEqual(yield* snapshot, before);
+          }),
+        );
+      }),
+    ),
+  );
+
+  it.effect("acknowledges a freeze only after admitted writes finish, and exports them", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withServer(dir, "data", false, (send, shared, store) =>
+          Effect.gen(function* () {
+            const entered = yield* Deferred.make<void>();
+            const release = yield* Deferred.make<void>();
+            // A write that is past the fence check and stuck reading its body.
+            const write = yield* Effect.forkChild(
+              send({
+                method: "POST",
+                path: "/api/api-keys",
+                body: '{"name":"drained-write"}',
+                hold: { entered, release },
+              }),
+            );
+            yield* Deferred.await(entered);
+
+            const frozen = yield* Ref.make(false);
+            const freeze = yield* Effect.forkChild(
+              send({
+                method: "POST",
+                path: "/api/admin/read-only",
+                body: '{"readOnly":true}',
+              }).pipe(Effect.tap(() => Ref.set(frozen, true))),
+            );
+            yield* Effect.yieldNow;
+            yield* Effect.yieldNow;
+            // New writes stop at once, but the freeze is not acknowledged while one is in flight.
+            assert.isTrue(yield* shared.writeFence.isReadOnly);
+            const late = yield* send({
+              method: "POST",
+              path: "/api/api-keys",
+              body: '{"name":"late"}',
+            });
+            assert.strictEqual(late.status, 503);
+            assert.isFalse(yield* Ref.get(frozen));
+
+            yield* Deferred.succeed(release, undefined);
+            const written = yield* Fiber.join(write);
+            assert.isBelow(written.status, 300);
+            const acknowledged = yield* Fiber.join(freeze);
+            assert.strictEqual(acknowledged.status, 200);
+
+            // The export taken after the acknowledgement holds the drained write, not the late one.
+            const keys = yield* store.listKeys("local");
+            assert.deepStrictEqual(
+              keys.map((key) => key["name"]),
+              ["drained-write"],
+            );
+            const exported = yield* send({ method: "GET", path: "/api/admin/snapshot/export" });
+            assert.strictEqual(exported.status, 200);
+            const text = new TextDecoder().decode(exported.body);
+            assert.isTrue(text.includes("drained-write"));
+            assert.isFalse(text.includes('"late"'));
+          }),
+        );
+      }),
+    ),
+  );
+
+  it.effect("counts a write that fails, so a freeze does not wait for it forever", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withServer(dir, "data", false, (send, shared) =>
+          Effect.gen(function* () {
+            const bad = yield* send({ method: "POST", path: "/api/api-keys", body: "not json" });
+            assert.strictEqual(bad.status, 400);
+            yield* shared.writeFence.set(true);
+            assert.isTrue(yield* shared.writeFence.isReadOnly);
           }),
         );
       }),

@@ -6,7 +6,7 @@
  * are written before the rows, as in Python; a failed transaction leaves only unused, immutable
  * version files.
  */
-import { Effect } from "effect";
+import { Clock, Duration, Effect } from "effect";
 import { uploadContentHash, validateHtmlDetailed } from "@pressbed/core/html-validator";
 import { MAX_VERSION_NUMBER, slugProblem } from "@pressbed/core/schemas";
 import {
@@ -276,8 +276,15 @@ export const upsertDraft = (ctx: DraftsCtx, input: UpsertInput): Effect.Effect<D
           }
           // Content is stored outside any SQL transaction: a Durable Object transaction must not
           // stay open across blob I/O (R2 is async), and unused objects are harmless.
+          let stored = true;
           for (const write of planned.writes) {
-            yield* ctx.blobs.put(write.ref, write.text);
+            stored = stored && (yield* storeObject(ctx, write));
+          }
+          if (!stored) {
+            // Another writer owns the object this plan targets. Wait a beat, then replan: if it
+            // committed, the next plan numbers the version after it.
+            yield* Effect.sleep(Duration.millis(25 * (attempt + 1)));
+            continue;
           }
           const committed = yield* ctx.db.tx(
             Effect.gen(function* () {
@@ -294,6 +301,31 @@ export const upsertDraft = (ctx: DraftsCtx, input: UpsertInput): Effect.Effect<D
   });
 
 const MAX_COMMIT_ATTEMPTS = 5;
+
+/** An object nobody committed for this long is the leftover of a failed write, so it may be replaced. */
+const ORPHAN_GRACE_MS = 60_000;
+
+/**
+ * Store one planned object without replacing another writer's. Two `Store`s on one data folder
+ * hold separate locks and can plan the same next version, so a plain overwrite could corrupt the
+ * version the other one committed. `false` when a different, recent object is in the way.
+ */
+const storeObject = (
+  ctx: DraftsCtx,
+  write: { readonly ref: string; readonly text: string },
+): Effect.Effect<boolean, StorageError> =>
+  Effect.gen(function* () {
+    if (yield* ctx.blobs.create(write.ref, write.text)) {
+      return true;
+    }
+    const modified = yield* ctx.blobs.modifiedAt(write.ref);
+    const now = yield* Clock.currentTimeMillis;
+    if (modified === undefined || now - modified <= ORPHAN_GRACE_MS) {
+      return false;
+    }
+    yield* ctx.blobs.put(write.ref, write.text);
+    return true;
+  });
 
 /** What the plan read, so the commit can tell whether any of it changed. */
 interface Expectation {

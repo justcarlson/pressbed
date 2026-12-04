@@ -55,6 +55,19 @@ const publish = (store: Store["Service"], title: string, body: string, extra = {
 
 for (const flavour of ["memory", "sql"] as const) {
   describe(`portable store (${flavour} blobs)`, () => {
+    it.effect("create never replaces an object and accepts an identical one", () =>
+      withPortable(flavour, (store) =>
+        Effect.gen(function* () {
+          const key = "drafts/d1/v2.html";
+          assert.isTrue(yield* store.blobs.create(key, "<p>first</p>"));
+          assert.isTrue(yield* store.blobs.create(key, "<p>first</p>"));
+          assert.isFalse(yield* store.blobs.create(key, "<p>other</p>"));
+          const keys = (yield* store.blobs.list).map((blob) => blob.key);
+          assert.deepStrictEqual(keys, [key]);
+        }),
+      ),
+    );
+
     it.effect("publishes versions under logical keys and reads them back", () =>
       withPortable(flavour, (store) =>
         Effect.gen(function* () {

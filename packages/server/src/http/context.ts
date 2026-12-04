@@ -5,7 +5,7 @@
  * one writer sends it, so HEAD, headers and `Set-Cookie` follow one path. A helper that must stop
  * the route (an auth refusal) fails with `Early`, and the dispatcher turns it into its reply.
  */
-import { Data, Effect, Ref } from "effect";
+import { Data, Deferred, Effect, Option, Ref } from "effect";
 import type { Context } from "effect";
 import type { Audit, Oidc } from "@pressbed/core";
 import type { StoreError } from "../store/errors.ts";
@@ -59,15 +59,75 @@ export interface ListenerSettings {
  */
 export interface WriteFence {
   readonly isReadOnly: Effect.Effect<boolean>;
+  /**
+   * Turn the fence on or off. Turning it on stops new writes at once and then waits for every
+   * write already admitted to finish, so a caller that sees it return knows no write is still
+   * running and none will commit later. Interrupting the wait leaves the fence on.
+   */
   readonly set: (readOnly: boolean) => Effect.Effect<void>;
+  /**
+   * Run `write` as an admitted write, or give `None` without running it while the fence is on. The
+   * check and the in-flight count are one step, so a write is either refused or counted, and
+   * `set(true)` waits for the count to reach zero.
+   */
+  readonly admit: <A, E, R>(write: Effect.Effect<A, E, R>) => Effect.Effect<Option.Option<A>, E, R>;
+}
+
+interface FenceState {
+  readonly readOnly: boolean;
+  /** Admitted writes that have not finished. */
+  readonly active: number;
+  /** Gates a freeze waits on, opened when `active` reaches zero. */
+  readonly idle: ReadonlyArray<Deferred.Deferred<void>>;
 }
 
 /** A fence in memory, starting as `initial`. */
 export const makeWriteFence = (initial: boolean): Effect.Effect<WriteFence> =>
-  Effect.map(Ref.make(initial), (state) => ({
-    isReadOnly: Ref.get(state),
-    set: (readOnly: boolean) => Ref.set(state, readOnly),
-  }));
+  Effect.map(Ref.make<FenceState>({ readOnly: initial, active: 0, idle: [] }), (state) => {
+    const release = Effect.flatMap(
+      Ref.modify(state, (current): [ReadonlyArray<Deferred.Deferred<void>>, FenceState] => {
+        const active = current.active - 1;
+        return active === 0
+          ? [current.idle, { ...current, active, idle: [] }]
+          : [[], { ...current, active }];
+      }),
+      (gates) =>
+        Effect.forEach(gates, (gate) => Deferred.succeed(gate, undefined), { discard: true }),
+    );
+    return {
+      isReadOnly: Effect.map(Ref.get(state), (current) => current.readOnly),
+      set: (readOnly: boolean) =>
+        readOnly
+          ? Effect.uninterruptibleMask((restore) =>
+              Effect.gen(function* () {
+                const gate = yield* Deferred.make<void>();
+                const mustWait = yield* Ref.modify(state, (current): [boolean, FenceState] =>
+                  current.active === 0
+                    ? [false, { ...current, readOnly: true }]
+                    : [true, { ...current, readOnly: true, idle: [...current.idle, gate] }],
+                );
+                if (mustWait) {
+                  yield* restore(Deferred.await(gate));
+                }
+              }),
+            )
+          : Ref.update(state, (current) => ({ ...current, readOnly: false })),
+      admit: <A, E, R>(write: Effect.Effect<A, E, R>) =>
+        Effect.uninterruptibleMask((restore) =>
+          Effect.flatMap(
+            Ref.modify(state, (current): [boolean, FenceState] =>
+              current.readOnly
+                ? [false, current]
+                : [true, { ...current, active: current.active + 1 }],
+            ),
+            (admitted): Effect.Effect<Option.Option<A>, E, R> =>
+              admitted
+                ? restore(write).pipe(Effect.map(Option.some), Effect.ensuring(release))
+                : Effect.succeed(Option.none()),
+          ),
+        ),
+    };
+  });
 
 /** True for `1`, `true`, `yes` or `on` in either brand's `READ_ONLY` variable. */
 export const readOnlyFromEnv = (environ: Readonly<Record<string, string | undefined>>): boolean =>

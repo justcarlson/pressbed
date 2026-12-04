@@ -11,7 +11,7 @@
  * Export and import write no audit row, so the exported counts stay exact on the source and the
  * parity counts stay exact on the target. They go to the audit log sink only.
  */
-import { Effect, Predicate, Schema } from "effect";
+import { Duration, Effect, Option, Predicate, Schema } from "effect";
 import { InvalidInput, PermissionDenied } from "../../store/errors.ts";
 import type { StoreError } from "../../store/errors.ts";
 import { exportSnapshot, importSnapshot, SnapshotJson } from "../../store/snapshot.ts";
@@ -21,6 +21,9 @@ import { bytes, stop } from "../context.ts";
 import type { Ctx, Early, Reply, Who } from "../context.ts";
 import { json } from "../reply.ts";
 import { auditEvent } from "../session.ts";
+
+/** How long a freeze waits for admitted writes. The fence stays on after a timeout, so a retry waits again. */
+const DRAIN_TIMEOUT_MS = 30_000;
 
 export const READ_ONLY_ROUTE = "/api/admin/read-only";
 export const SNAPSHOT_EXPORT_ROUTE = "/api/admin/snapshot/export";
@@ -113,7 +116,19 @@ export const adminApi = (
           yield* auditEvent(ctx, "admin.read_only", who, "instance", "write-fence", {
             detail: { readOnly: true },
           });
-          yield* writeFence.set(true);
+          // Answer only after every write already admitted has finished: an acknowledged freeze
+          // means the export that follows holds every write the server ever accepted.
+          const drained = yield* Effect.timeoutOption(
+            writeFence.set(true),
+            Duration.millis(DRAIN_TIMEOUT_MS),
+          );
+          if (Option.isNone(drained)) {
+            return json(504, {
+              ok: false,
+              code: "drain_timeout",
+              error: "Writes already running did not finish. Retry to wait again.",
+            });
+          }
         } else {
           yield* writeFence.set(false);
           yield* auditEvent(ctx, "admin.read_only", who, "instance", "write-fence", {

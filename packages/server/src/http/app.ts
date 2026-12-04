@@ -5,7 +5,7 @@
 /* oxlint-disable executor/no-switch-statement, executor/no-manual-tag-check, executor/no-unknown-error-message, executor/no-redundant-primitive-cast -- exhaustive match over the typed store errors, and regex groups that are always strings */
 import * as Themes from "@pressbed/themes";
 import * as Ui from "@pressbed/ui";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import type { StoreError } from "../store/errors.ts";
 import { nowIso } from "../store/util.ts";
 import { checkReady, lookupAsset } from "../web/assets.ts";
@@ -277,9 +277,10 @@ export const dispatch = (ctx: Ctx): Effect.Effect<Reply> => {
     default:
       return Effect.succeed(unsupported());
   }
-  const fenced = Effect.flatMap(ctx.shared.writeFence.isReadOnly, (readOnly) =>
-    readOnly && isWrite(ctx) ? Effect.succeed(readOnlyReply()) : route,
-  );
+  // A write is admitted and counted in one step, so a freeze waits for it; reads skip the fence.
+  const fenced = isWrite(ctx)
+    ? Effect.map(ctx.shared.writeFence.admit(route), Option.getOrElse(readOnlyReply))
+    : route;
   return fenced.pipe(
     Effect.catch((error) =>
       Effect.succeed(error instanceof Early ? error.reply : storeErrorReply(error)),

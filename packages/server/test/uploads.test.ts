@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { TestClock } from "effect/testing";
 import { join } from "node:path";
 import { Schemas } from "@pressbed/core";
@@ -66,7 +66,11 @@ const request = (
       store,
       rateLimiter: limiter,
       token: TOKEN,
-      writeFence: { isReadOnly: Effect.succeed(false), set: () => Effect.void },
+      writeFence: {
+        isReadOnly: Effect.succeed(false),
+        set: () => Effect.void,
+        admit: <A, E, R>(write: Effect.Effect<A, E, R>) => Effect.map(write, Option.some),
+      },
     },
   } as unknown as Ctx;
   return handler(ctx).pipe(Effect.catchTag("Early", (early) => Effect.succeed<Reply>(early.reply)));

@@ -8,6 +8,7 @@ import type { BlobStoreShape } from "./blob-store.ts";
 import { KEY_PREFIX, isDraftObjectKey, legacyNumber } from "./blob-store.ts";
 import { StorageError } from "./errors.ts";
 import {
+  createObjectFile,
   draftRoot,
   isRegularFile,
   listLegacyVersionFiles,
@@ -48,6 +49,7 @@ export const FileSystemBlobStore = (root: string): BlobStoreShape => {
     ref: (draftId, version, pagePath) => pageObjectPath(draftsDir, draftId, version, pagePath),
     canonicalRef: (draftId, version) => join(draftsDir, draftId, `v${version}.html`),
     put: (ref, text) => writeObjectFile(ref, text),
+    create: (ref, text) => createObjectFile(ref, text),
     read: (ref, sha) => readPageObject(draftsDir, ref, sha),
     readLegacy: (ref) => readLegacyVersion(draftsDir, ref),
     exists: pathExists,

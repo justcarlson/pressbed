@@ -134,6 +134,11 @@ const buildStore = (
     db,
     /** Rewrite `currentObject` to this storage's refs, checking each object (after a snapshot import). */
     rebasePaths: drafts.rebaseDatabasePaths(ctx),
+    /**
+     * The one writer lock: every operation that stores page objects and then commits rows holds it,
+     * and so does a snapshot import, which clears and fills the object store.
+     */
+    writeLock: ctx.writeLock,
     /** Where the schema version lives: `PRAGMA user_version` or the `schema_meta` row. */
     versions,
 

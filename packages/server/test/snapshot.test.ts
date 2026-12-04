@@ -203,6 +203,8 @@ const flakyTarget = (state: { failAt: number | undefined; writes: number }) =>
       const real = SqlBlobStore(db);
       return {
         ...real,
+        // Yield after the object is stored and before its rows commit.
+        create: (ref, text) => Effect.tap(real.create(ref, text), () => Effect.yieldNow),
         putBytes: (key, bytes) => {
           state.writes += 1;
           // Yield, so that overlapping imports interleave here.
@@ -341,6 +343,55 @@ describe("snapshot import retry", () => {
           assert.isTrue(Predicate.isTagged(refused[0]?.failure, "ConflictError"));
           assert.isTrue(done[0]?.success.ok);
           assert.isTrue((yield* verifyParity(store, snapshot.manifest)).ok);
+        }).pipe(Effect.provide(flakyTarget(state)));
+      }),
+    ),
+  );
+
+  it.effect("holds the upload lock: an overlapping upload and import leave no missing object", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const snapshot = yield* onPortable((store) =>
+          Effect.gen(function* () {
+            yield* store.upsert({
+              html: page("Src", "<p>src</p>"),
+              filename: "src.html",
+              baseUrl: BASE,
+            });
+            return yield* exportSnapshot(store, { frozen: true });
+          }),
+        );
+        const state = { failAt: undefined as number | undefined, writes: 0 };
+        yield* Effect.gen(function* () {
+          const store = yield* Store;
+          const [uploaded, imported] = yield* Effect.all(
+            [
+              Effect.result(
+                store.upsert({
+                  html: page("Own", "<p>own</p>"),
+                  filename: "own.html",
+                  baseUrl: BASE,
+                }),
+              ),
+              Effect.result(importSnapshot(store, snapshot)),
+            ],
+            { concurrency: "unbounded" },
+          );
+          assert.isTrue(Result.isSuccess(uploaded));
+          // The upload ran first, so the target had rows; or the import ran first and the upload
+          // committed on top of it. Either way every recorded object must exist.
+          if (Result.isFailure(imported)) {
+            assert.isTrue(Predicate.isTagged(imported.failure, "ConflictError"));
+          }
+          const drafts = yield* store.allLiveDrafts;
+          assert.isAtLeast(drafts.length, 1);
+          for (const draft of drafts) {
+            const object = String(draft["currentObject"]);
+            assert.isTrue(yield* store.blobs.isObject(object), `${object} is missing`);
+            assert.isTrue((yield* store.blobs.list).length >= 1);
+          }
+          yield* store.checkReady;
         }).pipe(Effect.provide(flakyTarget(state)));
       }),
     ),

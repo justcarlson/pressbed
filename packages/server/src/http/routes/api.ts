@@ -22,6 +22,7 @@ import { parseQs } from "../pyurl.ts";
 import { json, unauthorized } from "../reply.ts";
 import { DEVICE_CODE_TTL, DEVICE_POLL_INTERVAL, DRAFT_REF_RE } from "../security.ts";
 import { apiIdentity, asIdentity, auditEvent, withRoles } from "../session.ts";
+import { adminApi, isAdminRoute } from "./admin.ts";
 import { changeSharing, sharedDrafts, sharingPayload, sharingTarget } from "./sharing.ts";
 
 const { INSTANCE_ROLES } = Schemas;
@@ -352,6 +353,9 @@ export const managementApi = (
     const identity = asIdentity(who);
     if (who === undefined || identity === null) {
       return unauthorized();
+    }
+    if (isAdminRoute(path)) {
+      return yield* adminApi(ctx, method, path, who);
     }
     const accountId = String(who["accountId"]);
     const sharing = SHARING_RE.exec(path);

@@ -174,7 +174,13 @@ export const signIn = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
       }
       const token = payload["token"];
       identity =
-        typeof token === "string" ? yield* store.authenticate(token, ctx.shared.token) : undefined;
+        typeof token === "string"
+          ? yield* store.authenticate(
+              token,
+              ctx.shared.token,
+              !(yield* ctx.shared.writeFence.isReadOnly),
+            )
+          : undefined;
       methodName =
         identity !== undefined && identity["apiKeyId"] === "bootstrap" ? "bootstrap" : "api_key";
       if (identity !== undefined && truthy(identity["apiKeyExpiresAt"])) {

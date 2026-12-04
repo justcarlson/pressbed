@@ -1,0 +1,324 @@
+/**
+ * The Pressbed server inside one Durable Object: its SQLite is the metadata store, its
+ * `blob_objects` table (or an R2 bucket) holds the page objects, and `dispatch` serves every
+ * request. One object serves the whole instance, so the in-process write lock is the only
+ * writer lock that the store needs.
+ */
+import { Audit } from "@pressbed/core";
+import { AuditSink, layer as auditLayer } from "@pressbed/core/audit";
+import { SqliteClient } from "@effect/sql-sqlite-do";
+import type { DurableObjectStorage } from "@cloudflare/workers-types";
+import { Effect, Layer, ManagedRuntime, Result } from "effect";
+import { FetchHttpClient } from "effect/http";
+import {
+  BodyReadError,
+  MissLimiter,
+  R2BlobStore,
+  RateLimiter,
+  SqlBlobStore,
+  Store,
+  assetsDigest,
+  deriveSessionSecret,
+  dispatch,
+  makeWriteFence,
+  readPersistedFence,
+  writePersistedFence,
+  prefixOf,
+  registerAsset,
+  splitTarget,
+} from "@pressbed/server/portable";
+import type { Ctx, ListenerSettings, Reply, ServerConfig, Shared } from "@pressbed/server/portable";
+import { makeAccessVerifier } from "./access.ts";
+import type { AccessIdentity, AccessVerifier } from "./access.ts";
+import {
+  accessSettings,
+  configProblem,
+  serverConfigFromEnv,
+  setting,
+  stringBindings,
+} from "./env.ts";
+import type { Env } from "./env.ts";
+import { dashboardBundle } from "pressbed:dashboard";
+
+/** The release that audit rows carry. */
+export const RELEASE = "pressbed-cloudflare";
+
+const ACCESS_HEADER = "cf-access-jwt-assertion";
+
+/** The request headers that the server trusts only from a verified Access identity. */
+const TRUSTED_HEADERS = ["tailscale-user-login", "tailscale-user-name"] as const;
+
+const consoleSink = Layer.succeed(
+  AuditSink,
+  AuditSink.of({
+    write: (stream, line) =>
+      Effect.sync(() => {
+        if (stream === "stdout") {
+          console.log(line);
+        } else {
+          console.error(line);
+        }
+      }),
+  }),
+);
+
+/** The largest request body that the Worker buffers. A bigger one answers 413 before any read. */
+export const MAX_BUFFERED_BODY = 100 * 1024 * 1024;
+
+const BODYLESS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * The body is read whole, up front. The platform decodes the framing (a client may send chunked
+ * data, and the Worker-to-Durable-Object hop always may), so the Worker sets `Content-Length` to
+ * the real size and drops `Transfer-Encoding`: the handlers then check one true length.
+ */
+const readBody =
+  (body: Uint8Array) =>
+  (length: number): Effect.Effect<Uint8Array, BodyReadError> =>
+    length <= body.length
+      ? Effect.succeed(body.subarray(0, length))
+      : Effect.fail(new BodyReadError({ message: "Request body was incomplete." }));
+
+/** Read a body stream and stop as soon as it passes the cap: a chunked body has no declared size. */
+const readCapped = async (request: Request): Promise<Uint8Array | "too_large"> => {
+  const stream = request.body;
+  if (stream === null) {
+    return new Uint8Array(0);
+  }
+  const reader = stream.getReader();
+  const chunks: Array<Uint8Array> = [];
+  let size = 0;
+  let next = await reader.read();
+  while (!next.done) {
+    size += next.value.byteLength;
+    if (size > MAX_BUFFERED_BODY) {
+      await reader.cancel();
+      return "too_large";
+    }
+    chunks.push(next.value);
+    next = await reader.read();
+  }
+  const whole = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    whole.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return whole;
+};
+
+/** The whole body, `"too_large"` past the cap, or `undefined` when the stream breaks. */
+const bufferBody = (request: Request): Effect.Effect<Uint8Array | "too_large" | undefined> =>
+  BODYLESS.has(request.method.toUpperCase())
+    ? Effect.succeed(new Uint8Array(0))
+    : Effect.tryPromise(() => readCapped(request)).pipe(
+        Effect.catch(() => Effect.succeed(undefined)),
+      );
+
+const headerView = (headers: Headers) => ({
+  header: (name: string) => headers.get(name) ?? undefined,
+  headerAll: (name: string) => {
+    const value = headers.get(name);
+    return value === null ? [] : [value];
+  },
+});
+
+interface BuildInput {
+  readonly request: Request;
+  readonly body: Uint8Array;
+  readonly shared: Shared;
+  readonly identity: AccessIdentity | undefined;
+}
+
+/** The `Ctx` for one Worker request. */
+export const buildCtx = ({ request, body, shared, identity }: BuildInput): Ctx => {
+  const url = new URL(request.url);
+  const method = request.method.toUpperCase();
+  const target = `${url.pathname}${url.search}`;
+  const { path, query } = splitTarget(target);
+  const headers = new Headers(request.headers);
+  // Only this Worker may say who the caller is.
+  for (const name of TRUSTED_HEADERS) {
+    headers.delete(name);
+  }
+  headers.delete("transfer-encoding");
+  if (BODYLESS.has(method) && body.length === 0) {
+    headers.delete("content-length");
+  } else {
+    headers.set("content-length", String(body.length));
+  }
+  if (identity !== undefined) {
+    headers.set("tailscale-user-login", identity.login);
+    headers.set("tailscale-user-name", identity.name);
+  }
+  const baseUrl = (shared.config.baseUrl !== "" ? shared.config.baseUrl : url.origin).replace(
+    /\/+$/u,
+    "",
+  );
+  const prefix = prefixOf(baseUrl);
+  const routePath =
+    prefix !== "" && (path === prefix || path.startsWith(`${prefix}/`))
+      ? path.slice(prefix.length) || "/"
+      : path;
+  const peer = request.headers.get("cf-connecting-ip") ?? "0.0.0.0";
+  const listener: ListenerSettings = {
+    name: "proxy",
+    host: url.hostname,
+    port: 443,
+    trustTailscale: shared.config.trustTailscale,
+    tailscaleViewer: false,
+    ownerLogin: shared.config.ownerLogin === "" ? undefined : shared.config.ownerLogin,
+    allowedLogins: shared.config.allowedLogins,
+    redirectViewBaseUrl: undefined,
+    autoBaseUrl: false,
+    baseUrl,
+  };
+  return {
+    method,
+    isHead: method === "HEAD",
+    target,
+    path,
+    query,
+    routePath,
+    clientAddress: peer,
+    // A verified Access identity stands where the loopback Tailscale proxy stands on Node.
+    fromLoopback: identity !== undefined,
+    listener,
+    shared,
+    baseUrl,
+    ...headerView(headers),
+    readBody: readBody(body),
+    sourceIp: peer,
+    duplicateTailscaleLogin: false,
+  };
+};
+
+/** A `Reply` as a Worker `Response`. The platform sets Content-Length. */
+export const toResponse = (reply: Reply, head: boolean): Response => {
+  const headers = new Headers();
+  for (const [name, value] of reply.headers) {
+    if (name.toLowerCase() !== "content-length") {
+      headers.append(name, value);
+    }
+  }
+  const bodyless = head || reply.body === undefined || [101, 204, 205, 304].includes(reply.status);
+  return new Response(bodyless ? null : (reply.body as Uint8Array<ArrayBuffer>), {
+    status: reply.status,
+    headers,
+  });
+};
+
+const failure = (status: number, message: string): Response =>
+  Response.json(
+    { ok: false, error: message },
+    { status, headers: { "cache-control": "no-store" } },
+  );
+
+export interface App {
+  readonly fetch: (request: Request) => Promise<Response>;
+  readonly dispose: () => Promise<void>;
+}
+
+/** The Effect pieces that the app needs, built once per Durable Object start. */
+const appLayer = (storage: DurableObjectStorage, env: Env, config: ServerConfig) => {
+  const environ = stringBindings(env);
+  const audit = auditLayer({
+    release: RELEASE,
+    hmacKey: setting(environ, "AUDIT_HMAC_KEY") || deriveSessionSecret(config.token),
+  }).pipe(Layer.provide(consoleSink));
+  const sql = SqliteClient.layer({ storage });
+  const store = Store.layerWith({
+    root: "durable-object",
+    blobs: env.BLOBS === undefined ? (db) => SqlBlobStore(db) : R2BlobStore(env.BLOBS),
+    versions: "table",
+  }).pipe(Layer.provide(Layer.mergeAll(sql, audit)));
+  return Layer.mergeAll(store, audit, FetchHttpClient.layer);
+};
+
+/**
+ * Start the app over a Durable Object's storage. The result never rejects: a bad configuration or a
+ * store that will not open answers every request with a 503.
+ */
+export const startApp = async (storage: DurableObjectStorage, env: Env): Promise<App> => {
+  const environ = stringBindings(env);
+  const problem = configProblem(environ);
+  if (problem !== undefined) {
+    return {
+      fetch: () => Promise.resolve(failure(503, `Pressbed is not configured. ${problem}`)),
+      dispose: () => Promise.resolve(),
+    };
+  }
+  const config = serverConfigFromEnv(environ);
+  const runtime = ManagedRuntime.make(appLayer(storage, env, config));
+  const dispose = () => runtime.dispose();
+  const built = await Effect.runPromise(
+    Effect.gen(function* () {
+      const context = yield* runtime.contextEffect;
+      const store = yield* Store.pipe(Effect.provide(context));
+      const audit = yield* Audit.Audit.pipe(Effect.provide(context));
+      registerAsset("dashboard.js", dashboardBundle(), "text/javascript; charset=utf-8");
+      const access = accessSettings(environ);
+      const verifier: AccessVerifier | undefined =
+        access === undefined
+          ? undefined
+          : yield* makeAccessVerifier(access).pipe(Effect.provide(context));
+      const shared: Shared = {
+        config,
+        // The env flag always freezes at start. Otherwise the fence an admin last set comes back, so
+        // an evicted and rebuilt Durable Object does not unfreeze a source in the middle of a move.
+        writeFence: yield* makeWriteFence(
+          config.readOnly || (yield* readPersistedFence(store.db)),
+          (readOnly) => writePersistedFence(store.db, readOnly),
+        ),
+        store,
+        rateLimiter: yield* RateLimiter.make,
+        missLimiter: yield* MissLimiter.make,
+        audit,
+        oidc: undefined,
+        token: config.token,
+        sessionSecret: config.sessionSecret ?? deriveSessionSecret(config.token),
+        deviceSources: new Map(),
+        buildId: assetsDigest().slice(0, 12),
+      };
+      return { shared, verifier };
+    }).pipe(Effect.result),
+  );
+  if (!Result.isSuccess(built)) {
+    await dispose();
+    return {
+      fetch: () => Promise.resolve(failure(503, "Pressbed storage is unavailable.")),
+      dispose: () => Promise.resolve(),
+    };
+  }
+  const { shared, verifier } = built.success;
+  const handle = (request: Request): Effect.Effect<Response> =>
+    Effect.gen(function* () {
+      const declaredText = request.headers.get("content-length");
+      if (declaredText !== null && !/^\d+$/.test(declaredText.trim())) {
+        return failure(400, "Content-Length is not a number.");
+      }
+      if (declaredText !== null && Number(declaredText) > MAX_BUFFERED_BODY) {
+        return failure(413, "Request body too large.");
+      }
+      const body = yield* bufferBody(request);
+      if (body === "too_large") {
+        return failure(413, "Request body too large.");
+      }
+      if (body === undefined) {
+        return failure(400, "Request body was incomplete.");
+      }
+      const token = request.headers.get(ACCESS_HEADER);
+      const identity =
+        verifier === undefined || token === null ? undefined : yield* verifier.verify(token);
+      const ctx = buildCtx({ request, body, shared, identity });
+      const reply = yield* dispatch(ctx);
+      return toResponse(reply, ctx.isHead);
+    }).pipe(
+      Effect.provide(FetchHttpClient.layer),
+      Effect.catchDefect(() => Effect.succeed(failure(500, "Internal server error."))),
+    );
+  return {
+    fetch: (request) => Effect.runPromise(handle(request)),
+    dispose,
+  };
+};

@@ -52,6 +52,8 @@ export interface ServerConfig {
   readonly allowedLogins: ReadonlySet<string>;
   readonly viewer404Limit: number;
   readonly allowAnonymousUploads: boolean;
+  /** Start with the write fence on (`PRESSBED_READ_ONLY=1` or `TAILPLAN_READ_ONLY=1`). */
+  readonly readOnly: boolean;
   readonly uploadIpLimit: number;
   readonly uploadKeyLimit: number;
   readonly redirectViewBaseUrl: string;
@@ -270,6 +272,9 @@ export const loadConfig = (
       "allow-anonymous-uploads",
       "ALLOW_ANONYMOUS_UPLOADS",
     );
+    const readOnly = ["1", "true", "yes", "on"].includes(
+      (yield* env("READ_ONLY")).trim().toLowerCase(),
+    );
     const uploadIpLimit = yield* parseInteger(
       "upload-ip-limit",
       yield* option("upload-ip-limit", "UPLOAD_IP_LIMIT", "60"),
@@ -464,6 +469,7 @@ export const loadConfig = (
       allowedLogins,
       viewer404Limit,
       allowAnonymousUploads,
+      readOnly,
       uploadIpLimit,
       uploadKeyLimit,
       redirectViewBaseUrl,

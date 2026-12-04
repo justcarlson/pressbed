@@ -9,7 +9,8 @@
   },
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./portable": "./src/portable.ts"
   },
   "scripts": {
     "build:dashboard": "node src/dashboard/build.ts",

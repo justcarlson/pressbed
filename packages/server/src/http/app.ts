@@ -5,7 +5,7 @@
 /* oxlint-disable executor/no-switch-statement, executor/no-manual-tag-check, executor/no-unknown-error-message, executor/no-redundant-primitive-cast -- exhaustive match over the typed store errors, and regex groups that are always strings */
 import * as Themes from "@pressbed/themes";
 import * as Ui from "@pressbed/ui";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import type { StoreError } from "../store/errors.ts";
 import { nowIso } from "../store/util.ts";
 import { checkReady, lookupAsset } from "../web/assets.ts";
@@ -14,6 +14,7 @@ import { home, connectSpecs } from "../web/home.ts";
 import { Early } from "./context.ts";
 import type { Ctx, Reply } from "./context.ts";
 import { asset, html, json } from "./reply.ts";
+import { READ_ONLY_ROUTE, SNAPSHOT_IMPORT_ROUTE } from "./routes/admin.ts";
 import { managementApi } from "./routes/api.ts";
 import { oidcRequest } from "./routes/oidc.ts";
 import { managementWeb } from "./routes/pages.ts";
@@ -82,7 +83,10 @@ const withMissLimit = (
 
 const readiness = (ctx: Ctx): Effect.Effect<void, unknown> =>
   Effect.gen(function* () {
-    yield* ctx.shared.store.checkReady;
+    // A read-only server serves reads: its readiness must not need a write.
+    yield* (yield* ctx.shared.writeFence.isReadOnly)
+      ? ctx.shared.store.checkReadable
+      : ctx.shared.store.checkReady;
     yield* Themes.renderEngine;
     yield* Themes.catalog;
     yield* Effect.try(() => Ui.catalog());
@@ -234,6 +238,27 @@ const doPost = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> => {
 
 const unsupported = (): Reply => html(501, "Unsupported method");
 
+/** The reply for a write that the READ_ONLY fence stops. */
+export const readOnlyReply = (): Reply =>
+  json(503, { ok: false, code: "read_only", error: "Pressbed is read-only. Writes are paused." }, [
+    ["Retry-After", "30"],
+  ]);
+
+/**
+ * A request that changes state: every POST, PATCH and DELETE, and the OIDC callback, which mints a
+ * session on a GET. The admin read-only toggle is exempt, so an admin can always lift the fence.
+ */
+const isWrite = (ctx: Ctx): boolean =>
+  ctx.routePath !== READ_ONLY_ROUTE &&
+  // The one write a fenced server takes: a snapshot into an empty store.
+  ctx.routePath !== SNAPSHOT_IMPORT_ROUTE &&
+  // A dry-run upload check stores nothing.
+  ctx.routePath !== "/api/check" &&
+  (ctx.method === "POST" ||
+    ctx.method === "PATCH" ||
+    ctx.method === "DELETE" ||
+    ctx.routePath === "/auth/oidc/callback");
+
 /** Answer one request. Never fails: every failure becomes a reply. */
 export const dispatch = (ctx: Ctx): Effect.Effect<Reply> => {
   let route: Effect.Effect<Reply, Early | StoreError>;
@@ -252,7 +277,11 @@ export const dispatch = (ctx: Ctx): Effect.Effect<Reply> => {
     default:
       return Effect.succeed(unsupported());
   }
-  return route.pipe(
+  // A write is admitted and counted in one step, so a freeze waits for it; reads skip the fence.
+  const fenced = isWrite(ctx)
+    ? Effect.map(ctx.shared.writeFence.admit(route), Option.getOrElse(readOnlyReply))
+    : route;
+  return fenced.pipe(
     Effect.catch((error) =>
       Effect.succeed(error instanceof Early ? error.reply : storeErrorReply(error)),
     ),

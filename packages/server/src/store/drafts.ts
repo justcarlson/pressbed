@@ -6,8 +6,8 @@
  * Here each call reads and writes only the rows it needs. The `drafts.doc` JSON stays the exact
  * Python document (without `versions`), so a Python `Store` can open the same file.
  */
-import { Effect } from "effect";
-import { join } from "node:path";
+import { Effect, Option } from "effect";
+import type { Semaphore } from "effect";
 import { validateHtml } from "@pressbed/core/html-validator";
 import {
   MAX_BULK_DRAFTS,
@@ -17,19 +17,9 @@ import {
   slugProblem,
 } from "@pressbed/core/schemas";
 import { pyStrip } from "@pressbed/ui/py";
+import type { BlobStoreShape } from "./blob-store.ts";
 import type { Db, Param } from "./db.ts";
 import { InvalidInput, NotFoundError, StorageError } from "./errors.ts";
-import {
-  draftRoot,
-  isRegularFile,
-  listLegacyVersionFiles,
-  mtimeMillis,
-  pathExists,
-  readLegacyVersion,
-  readPageObject,
-  readSearchFile,
-  verifyRebaseObject,
-} from "./files.ts";
 import { extractPagesText } from "./search-text.ts";
 import type { Doc } from "./util.ts";
 import {
@@ -53,7 +43,10 @@ import {
 
 export interface DraftsCtx {
   readonly db: Db;
-  readonly draftsDir: string;
+  /** Where the page objects live: local disk, DO SQLite chunks or R2. */
+  readonly blobs: BlobStoreShape;
+  /** Serializes upserts: one writer plans, stores its objects and commits at a time. */
+  readonly writeLock: Semaphore.Semaphore;
 }
 
 export const MALFORMED = "Metadata is unreadable or malformed.";
@@ -259,13 +252,13 @@ export const versionRecords = (
   Effect.gen(function* () {
     const records = new Map(rows);
     const latest = asInt(draft["latestVersionNumber"]) ?? 0;
-    const files = yield* listLegacyVersionFiles(join(ctx.draftsDir, draftIdOf(draft)));
+    const files = yield* ctx.blobs.listLegacy(draftIdOf(draft));
     for (const file of files) {
       if (file.number > latest || records.has(file.number)) {
         continue;
       }
-      const doc = yield* readLegacyVersion(ctx.draftsDir, file.path);
-      const mtime = yield* mtimeMillis(file.path);
+      const doc = yield* ctx.blobs.readLegacy(file.ref);
+      const mtime = yield* ctx.blobs.modifiedAt(file.ref);
       records.set(file.number, {
         versionNumber: file.number,
         versionId: `legacy-${file.number}`,
@@ -520,20 +513,19 @@ export const getPage = (
     if (pagePath === "" || pagePath === "index.html") {
       let doc: string;
       if (target === latest) {
-        doc = yield* readPageObject(
-          ctx.draftsDir,
+        doc = yield* ctx.blobs.read(
           asString(draft["currentObject"]) ?? "",
           asString(draft["fileSha256"]) ?? "",
         );
       } else {
-        const path = join(ctx.draftsDir, draftId, `v${target}.html`);
-        if (!(yield* pathExists(path))) {
+        const path = ctx.blobs.canonicalRef(draftId, target);
+        if (!(yield* ctx.blobs.exists(path))) {
           return undefined;
         }
         doc =
           record === undefined
-            ? yield* readLegacyVersion(ctx.draftsDir, path)
-            : yield* readPageObject(ctx.draftsDir, path, asString(record["fileSha256"]) ?? "");
+            ? yield* ctx.blobs.readLegacy(path)
+            : yield* ctx.blobs.read(path, asString(record["fileSha256"]) ?? "");
       }
       const allow = record !== undefined && truthy(record["allowInlineScript"]);
       return {
@@ -569,14 +561,11 @@ export const getPage = (
     if (matchedPath === `${pagePath}/index.html`) {
       return { draft, version: target, doc: null, allowScripts: false, redirect: "slash", record };
     }
-    const path =
-      matchedPath === "index.html"
-        ? join(ctx.draftsDir, draftId, `v${target}.html`)
-        : join(ctx.draftsDir, draftId, `v${target}`, matchedPath);
-    if (!(yield* pathExists(path))) {
+    const path = yield* ctx.blobs.ref(draftId, target, matchedPath);
+    if (!(yield* ctx.blobs.exists(path))) {
       return yield* new StorageError({ message: MISSING_PAGE });
     }
-    const doc = yield* readPageObject(ctx.draftsDir, path, asString(matched["fileSha256"]) ?? "");
+    const doc = yield* ctx.blobs.read(path, asString(matched["fileSha256"]) ?? "");
     return {
       draft,
       version: target,
@@ -622,7 +611,7 @@ export const getSource = (
       if (item.path !== "index.html") {
         specs.push({
           path: item.path,
-          file: join(ctx.draftsDir, draftId, `v${latest}`, item.path),
+          file: yield* ctx.blobs.ref(draftId, latest, item.path),
           sha: asString(item.page["fileSha256"]) ?? "",
         });
       }
@@ -631,7 +620,7 @@ export const getSource = (
     for (const spec of specs) {
       pages.push({
         path: spec.path,
-        html: yield* readPageObject(ctx.draftsDir, spec.file, spec.sha),
+        html: yield* ctx.blobs.read(spec.file, spec.sha),
       });
     }
     return {
@@ -999,15 +988,12 @@ export const indexDraft = (db: Db, draft: Doc, body: string): Effect.Effect<void
 
 /** The text of every page of the latest version for the index (`_read_search_body`). */
 export const readSearchBody = (
-  draftsDir: string,
+  blobs: BlobStoreShape,
   draft: Doc,
   pagePaths: ReadonlyArray<string>,
 ): Effect.Effect<string> =>
   Effect.gen(function* () {
-    const root = yield* draftRoot(draftsDir, draftIdOf(draft));
-    if (root === undefined) {
-      return "";
-    }
+    const draftId = draftIdOf(draft);
     const sources = [asString(draft["currentObject"]) ?? ""];
     const latest = asInt(draft["latestVersionNumber"]);
     for (const pagePath of [...pagePaths].sort(compareText)) {
@@ -1017,14 +1003,14 @@ export const readSearchBody = (
         latest > 0 &&
         pagePathProblem(pagePath) === undefined
       ) {
-        sources.push(join(root, `v${latest}`, pagePath));
+        const ref = yield* blobs.ref(draftId, latest, pagePath).pipe(Effect.option);
+        if (Option.isSome(ref)) {
+          sources.push(ref.value);
+        }
       }
     }
-    const texts: Array<string> = [];
-    for (const source of sources) {
-      texts.push(yield* readSearchFile(source, root));
-    }
-    return extractPagesText(texts);
+    const texts = yield* blobs.searchTexts(draftId, sources);
+    return texts === undefined ? "" : extractPagesText(texts);
   });
 
 const BACKFILL_BATCH = 100;
@@ -1058,7 +1044,7 @@ export const backfillSearch = (ctx: DraftsCtx): Effect.Effect<void, StorageError
           const path = asString(asDoc(item)?.["path"]);
           return path === undefined ? [] : [path];
         });
-        batch.push({ draft, body: yield* readSearchBody(ctx.draftsDir, draft, paths) });
+        batch.push({ draft, body: yield* readSearchBody(ctx.blobs, draft, paths) });
       }
       yield* ctx.db.tx(Effect.forEach(batch, (item) => indexDraft(ctx.db, item.draft, item.body)));
     }
@@ -1077,7 +1063,7 @@ export const rebaseDatabasePaths = (ctx: DraftsCtx): Effect.Effect<void, Storage
       "SELECT draft_id, doc FROM drafts WHERE latest_version >= 1" +
         " AND COALESCE(json_extract(doc, '$.currentObject'), '') <>" +
         " (? || '/' || draft_id || '/v' || latest_version || '.html') ORDER BY rowid",
-      [ctx.draftsDir],
+      [ctx.blobs.base],
     );
     const changes: Array<Doc> = [];
     for (const row of rows) {
@@ -1086,12 +1072,11 @@ export const rebaseDatabasePaths = (ctx: DraftsCtx): Effect.Effect<void, Storage
       if (latest === undefined || latest < 1) {
         continue;
       }
-      const canonical = join(ctx.draftsDir, row.draft_id, `v${latest}.html`);
+      const canonical = ctx.blobs.canonicalRef(row.draft_id, latest);
       if (draft["currentObject"] === canonical) {
         continue;
       }
-      yield* verifyRebaseObject(
-        ctx.draftsDir,
+      yield* ctx.blobs.verifyCanonical(
         canonical,
         draft["fileSha256"],
         (doc) => validateHtml(doc)[0],
@@ -1102,6 +1087,3 @@ export const rebaseDatabasePaths = (ctx: DraftsCtx): Effect.Effect<void, Storage
       yield* ctx.db.tx(Effect.forEach(changes, (doc) => saveDraftRow(ctx.db, doc)));
     }
   });
-
-/** True when `path` is a regular file (re-exported for the Store's readiness probe). */
-export const regularFile = isRegularFile;

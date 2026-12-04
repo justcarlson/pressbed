@@ -4,7 +4,7 @@ import { Audit } from "@pressbed/core/audit";
 import { Effect, Layer, Schema } from "effect";
 import { join } from "node:path";
 import type { Ctx, Reply, Shared } from "../src/http/context.ts";
-import { Early } from "../src/http/context.ts";
+import { Early, makeWriteFence } from "../src/http/context.ts";
 import { oidcRequest } from "../src/http/routes/oidc.ts";
 import { OIDC_FLOW_TTL, readSigned, signedValue } from "../src/http/security.ts";
 import { purposeKey } from "../src/http/session.ts";
@@ -141,6 +141,7 @@ const withApp = <A, E>(
               linkEmails: options.linkEmails ?? [],
             }),
           } as never,
+          writeFence: yield* makeWriteFence(false),
           store,
           rateLimiter: yield* RateLimiter.make,
           missLimiter: yield* MissLimiter.make,

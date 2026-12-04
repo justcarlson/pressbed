@@ -22,7 +22,7 @@ import {
   Stream,
 } from "effect";
 import { SecureRandom, Signature } from "effect/crypto";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { JoseError, Jwks, Jwt } from "effect/jose";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { lookup as dnsLookup } from "node:dns";
@@ -270,6 +270,17 @@ export class OidcTransport extends Context.Service<
           lookup: guardedLookup(options.allowPrivate === true),
         }),
       ),
+    );
+
+  /**
+   * The transport over `fetch`, for a runtime with no Node sockets (a Worker). Redirects stay
+   * manual, so the transport still sees a 3xx and refuses it. The platform dials the host: it
+   * cannot pin an address, so `checkEndpoint` still rejects IP literals and non-https endpoints.
+   */
+  static readonly layerFetch = (options: TransportOptions = {}) =>
+    OidcTransport.layer(options).pipe(
+      Layer.provide(FetchHttpClient.layer),
+      Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual" })),
     );
 }
 
@@ -851,6 +862,22 @@ export class OidcClient extends Context.Service<OidcClient, OidcClientApi>()(
       Layer.provide(
         Layer.mergeAll(
           OidcTransport.layerNode({
+            allowPrivate: config.allowPrivate,
+            timeoutMs: config.timeoutMs,
+            maxBytes: config.maxBytes,
+            userAgent: config.userAgent,
+          }),
+          signatureLayer,
+        ),
+      ),
+    );
+
+  /** The client over `fetch` and Web Crypto signatures, for a Worker. */
+  static readonly layerFetch = (config: OidcConfig) =>
+    OidcClient.layer(config).pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          OidcTransport.layerFetch({
             allowPrivate: config.allowPrivate,
             timeoutMs: config.timeoutMs,
             maxBytes: config.maxBytes,

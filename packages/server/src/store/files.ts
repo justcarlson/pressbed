@@ -5,7 +5,7 @@
  * Writes go to a temp file in the target folder (mode 0600), are fsynced, renamed over the target,
  * and the parent folder is fsynced. A version file is written once and never changed.
  */
-import { Effect } from "effect";
+import { Effect, Predicate } from "effect";
 import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync,
@@ -14,11 +14,13 @@ import {
   fchmodSync,
   fstatSync,
   fsyncSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   openSync,
   readdirSync,
   readFileSync,
+  rmSync,
   readSync,
   realpathSync,
   renameSync,
@@ -58,36 +60,125 @@ const WRITE_FAILED = "Draft file could not be written.";
 
 /** Write text through a temp file in the same folder, then rename it over `path`. */
 export const atomicWriteText = (path: string, text: string): Effect.Effect<void, StorageError> =>
+  atomicWriteBytes(path, Buffer.from(text, "utf8"));
+
+const writeAll = (fd: number, body: Uint8Array): void => {
+  fchmodSync(fd, 0o600);
+  let offset = 0;
+  while (offset < body.length) {
+    offset += writeSync(fd, body, offset);
+  }
+  fsyncSync(fd);
+};
+
+/** Write `body` to a new temp file next to `path` and return the temp path. */
+const stageTemp = (path: string, body: Uint8Array): Effect.Effect<string, StorageError> =>
   Effect.gen(function* () {
-    const dir = dirname(path);
-    const tmp = join(dir, `.${basename(path)}.${randomBytes(6).toString("hex")}.tmp`);
-    const body = Buffer.from(text, "utf8");
-    const removeTmp = quietly(() => unlinkSync(tmp));
+    const tmp = join(dirname(path), `.${basename(path)}.${randomBytes(6).toString("hex")}.tmp`);
     yield* Effect.acquireUseRelease(
       attempt(
         () => openSync(tmp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600),
         WRITE_FAILED,
       ),
-      (fd) =>
-        attempt(() => {
-          fchmodSync(fd, 0o600);
-          let offset = 0;
-          while (offset < body.length) {
-            offset += writeSync(fd, body, offset);
-          }
-          fsyncSync(fd);
-        }, WRITE_FAILED),
+      (fd) => attempt(() => writeAll(fd, body), WRITE_FAILED),
       (fd) => quietly(() => closeSync(fd)),
-    ).pipe(Effect.tapError(() => removeTmp));
-    yield* attempt(() => renameSync(tmp, path), WRITE_FAILED).pipe(
-      Effect.tapError(() => removeTmp),
-    );
-    yield* Effect.acquireUseRelease(
-      attempt(() => openSync(dir, constants.O_RDONLY), WRITE_FAILED),
-      (fd) => attempt(() => fsyncSync(fd), WRITE_FAILED),
-      (fd) => quietly(() => closeSync(fd)),
-    );
+    ).pipe(Effect.tapError(() => quietly(() => unlinkSync(tmp))));
+    return tmp;
   });
+
+const syncFolder = (dir: string): Effect.Effect<void, StorageError> =>
+  Effect.acquireUseRelease(
+    attempt(() => openSync(dir, constants.O_RDONLY), WRITE_FAILED),
+    (fd) => attempt(() => fsyncSync(fd), WRITE_FAILED),
+    (fd) => quietly(() => closeSync(fd)),
+  );
+
+/** Write bytes through a temp file in the same folder, then rename it over `path`. */
+export const atomicWriteBytes = (
+  path: string,
+  body: Uint8Array,
+): Effect.Effect<void, StorageError> =>
+  Effect.gen(function* () {
+    const tmp = yield* stageTemp(path, body);
+    yield* attempt(() => renameSync(tmp, path), WRITE_FAILED).pipe(
+      Effect.tapError(() => quietly(() => unlinkSync(tmp))),
+    );
+    yield* syncFolder(dirname(path));
+  });
+
+const errnoCode = (error: unknown): string | undefined =>
+  Predicate.hasProperty(error, "code") && typeof error.code === "string" ? error.code : undefined;
+
+/** Errors that mean "this folder cannot hard-link", not "the target exists". */
+const NO_HARD_LINKS = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "EXDEV", "ENOSYS", "EACCES"]);
+
+const sameContent = (path: string, body: Uint8Array): Effect.Effect<boolean> =>
+  Effect.try({ try: () => readFileSync(path), catch: () => undefined }).pipe(
+    Effect.match({
+      onFailure: () => false,
+      onSuccess: (existing) => Buffer.from(body).equals(existing),
+    }),
+  );
+
+/**
+ * Create `path` with `body` unless a file is already there; never replace one. The bytes go through a
+ * temp file, then a hard link publishes them: the link fails with `EEXIST` when the target exists,
+ * so a reader never sees a part-written file and a concurrent writer is never overwritten. A folder
+ * that cannot hard-link falls back to an exclusive create. `true` when `path` now holds `body`
+ * (created here, or already identical); `false` when a different file is in the way.
+ */
+export const createFileExclusive = (
+  path: string,
+  body: Uint8Array,
+): Effect.Effect<boolean, StorageError> =>
+  Effect.gen(function* () {
+    const tmp = yield* stageTemp(path, body);
+    const published = yield* Effect.try({
+      try: () => {
+        linkSync(tmp, path);
+        return true;
+      },
+      catch: errnoCode,
+    }).pipe(
+      Effect.catch((code) =>
+        code === "EEXIST"
+          ? Effect.succeed(false)
+          : code !== undefined && NO_HARD_LINKS.has(code)
+            ? exclusiveCopy(path, body)
+            : Effect.fail(new StorageError({ message: WRITE_FAILED })),
+      ),
+      Effect.ensuring(quietly(() => unlinkSync(tmp))),
+    );
+    if (!published) {
+      return yield* sameContent(path, body);
+    }
+    yield* syncFolder(dirname(path));
+    return true;
+  });
+
+/** The fallback for a folder without hard links: an exclusive create written in place. */
+const exclusiveCopy = (path: string, body: Uint8Array): Effect.Effect<boolean, StorageError> =>
+  Effect.acquireUseRelease(
+    Effect.try({
+      try: () => openSync(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600),
+      catch: errnoCode,
+    }).pipe(
+      Effect.map((fd): number | undefined => fd),
+      Effect.catch((code) =>
+        code === "EEXIST"
+          ? Effect.succeed(undefined)
+          : Effect.fail(new StorageError({ message: WRITE_FAILED })),
+      ),
+    ),
+    (fd) =>
+      fd === undefined
+        ? Effect.succeed(false)
+        : attempt(() => writeAll(fd, body), WRITE_FAILED).pipe(
+            Effect.as(true),
+            Effect.tapError(() => quietly(() => unlinkSync(path))),
+          ),
+    (fd) => (fd === undefined ? Effect.void : quietly(() => closeSync(fd))),
+  );
 
 /** The file of one page of one version. `index.html` is `v<N>.html`; others sit in `v<N>/`. */
 export const pageObjectPath = (
@@ -108,6 +199,42 @@ export const pageObjectPath = (
     return target;
   });
 
+/** Write one object file, making its folder first. */
+export const writeObjectFile = (
+  target: string,
+  content: Uint8Array | string,
+): Effect.Effect<void, StorageError> =>
+  Effect.gen(function* () {
+    yield* attempt(
+      () => mkdirSync(dirname(target), { recursive: true, mode: 0o700 }),
+      WRITE_FAILED,
+    );
+    yield* atomicWriteBytes(
+      target,
+      typeof content === "string" ? Buffer.from(content, "utf8") : content,
+    );
+  });
+
+/** Remove one object file. Succeeds when it is already gone. */
+export const removeObjectFile = (target: string): Effect.Effect<void, StorageError> =>
+  attempt(() => rmSync(target, { force: true }), WRITE_FAILED);
+
+/** Create one object file unless it exists, making its folder first. See `createFileExclusive`. */
+export const createObjectFile = (
+  target: string,
+  content: Uint8Array | string,
+): Effect.Effect<boolean, StorageError> =>
+  Effect.gen(function* () {
+    yield* attempt(
+      () => mkdirSync(dirname(target), { recursive: true, mode: 0o700 }),
+      WRITE_FAILED,
+    );
+    return yield* createFileExclusive(
+      target,
+      typeof content === "string" ? Buffer.from(content, "utf8") : content,
+    );
+  });
+
 /** Write one page object and return its path. */
 export const writePageObject = (
   draftsDir: string,
@@ -118,12 +245,61 @@ export const writePageObject = (
 ): Effect.Effect<string, StorageError> =>
   Effect.gen(function* () {
     const target = yield* pageObjectPath(draftsDir, draftId, version, pagePath);
-    yield* attempt(
-      () => mkdirSync(dirname(target), { recursive: true, mode: 0o700 }),
-      WRITE_FAILED,
-    );
-    yield* atomicWriteText(target, content);
+    yield* writeObjectFile(target, content);
     return target;
+  });
+
+/** Every regular, non-link file under the drafts folder: relative POSIX path and size. */
+export const walkObjectFiles = (
+  draftsDir: string,
+): Effect.Effect<
+  ReadonlyArray<{ readonly relative: string; readonly size: number }>,
+  StorageError
+> =>
+  attempt(() => {
+    const found: Array<{ relative: string; size: number }> = [];
+    const visit = (dir: string, prefix: string): void => {
+      for (const name of readdirSync(dir).sort()) {
+        if (name.startsWith(".")) {
+          continue;
+        }
+        const path = join(dir, name);
+        const info = lstatSync(path);
+        const relative = prefix === "" ? name : `${prefix}/${name}`;
+        if (info.isSymbolicLink()) {
+          continue;
+        }
+        if (info.isDirectory()) {
+          visit(path, relative);
+        } else if (info.isFile()) {
+          found.push({ relative, size: info.size });
+        }
+      }
+    };
+    visit(draftsDir, "");
+    return found;
+  }, "Draft storage could not be listed.");
+
+/** Read the raw bytes of one object file that lies inside the drafts folder. */
+export const readObjectBytes = (
+  draftsDir: string,
+  path: string,
+): Effect.Effect<Uint8Array, StorageError> =>
+  Effect.gen(function* () {
+    const bytes = yield* attempt(() => {
+      if (isLink(path)) {
+        return undefined;
+      }
+      const resolved = realpathSync(path);
+      if (!isInside(resolved, realpathSync(draftsDir)) || !statSync(resolved).isFile()) {
+        return undefined;
+      }
+      return new Uint8Array(readFileSync(resolved));
+    }, "Recorded draft object is unavailable or unreadable.");
+    if (bytes === undefined) {
+      return yield* new StorageError({ message: "Recorded draft object path is invalid." });
+    }
+    return bytes;
   });
 
 /** Read a recorded page object. It must lie in the drafts folder and match its checksum. */

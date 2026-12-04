@@ -133,19 +133,22 @@ export const auditEvent = (
   targetId?: string | null,
   options: { readonly outcome?: string; readonly detail?: Doc } = {},
 ): Effect.Effect<void> =>
-  ctx.shared.store
-    .audit({
-      event,
-      actor: actor as never,
-      targetType: targetType ?? null,
-      targetId: targetId ?? null,
-      outcome: options.outcome ?? "success",
-      detail: { sourceIp: ctx.sourceIp, ...options.detail },
-    })
-    .pipe(
-      Effect.asVoid,
-      Effect.catch(() => Effect.void),
-    );
+  Effect.flatMap(ctx.shared.writeFence.isReadOnly, (fenced) =>
+    ctx.shared.store
+      .audit({
+        event,
+        actor: actor as never,
+        targetType: targetType ?? null,
+        targetId: targetId ?? null,
+        outcome: options.outcome ?? "success",
+        detail: { sourceIp: ctx.sourceIp, ...options.detail },
+        persist: !fenced,
+      })
+      .pipe(
+        Effect.asVoid,
+        Effect.catch(() => Effect.void),
+      ),
+  );
 
 // --- Tailscale ---------------------------------------------------------------------------------
 
@@ -265,7 +268,8 @@ export const tailscaleIdentity = (
       return undefined;
     }
     const account = yield* store.identityAccount(login, name, owner);
-    if (!isOwner) {
+    // The passive Tailscale login writes a principal row on a GET: the READ_ONLY fence skips it.
+    if (!isOwner && !(yield* ctx.shared.writeFence.isReadOnly)) {
       roles = roles ?? policy.openRoles();
       yield* store.upsertPrincipal({
         issuer: "tailscale",
@@ -288,9 +292,14 @@ export const tailscaleIdentity = (
 /** The Bearer key's identity, or `undefined`. */
 export const apiIdentity = (ctx: Ctx): Effect.Effect<Doc | undefined, StoreError> => {
   const match = /^Bearer\s+(\S+)$/i.exec(ctx.header("Authorization") ?? "");
-  return match === null
-    ? Effect.succeed(undefined)
-    : ctx.shared.store.authenticate(match[1] as string, ctx.shared.token);
+  if (match === null) {
+    return Effect.succeed(undefined);
+  }
+  const token = match[1] as string;
+  // A fenced server must not write, so it skips the "last used" stamp.
+  return Effect.flatMap(ctx.shared.writeFence.isReadOnly, (fenced) =>
+    ctx.shared.store.authenticate(token, ctx.shared.token, !fenced),
+  );
 };
 
 /** Add the instance role, workspace roles and verified email to an identity. */

@@ -1,9 +1,14 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Predicate } from "effect";
+import { NodeServices } from "@effect/platform-node";
+import { SqliteClient } from "@effect/sql-sqlite-node";
+import { Context, Deferred, Effect, Fiber, Layer, Predicate } from "effect";
 import { TestClock } from "effect/testing";
-import { readFileSync, statSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { resolveDbPath } from "@pressbed/core/brand";
+import { FileSystemBlobStore } from "../src/store/blob-store-fs.ts";
+import { sha256Bytes } from "../src/store/blob-store.ts";
 import { AuthConfig } from "../src/store/rbac.ts";
 import { Store } from "../src/store/store.ts";
 import { auditCapture, BASE, FIXED_NOW, page, storeLayer, tempDir } from "./support/harness.ts";
@@ -481,5 +486,113 @@ describe("health", () => {
         assert.isDefined(created);
       }),
     ),
+  );
+});
+
+/**
+ * A second `Store` over the same data folder, as a second process would open it. Its blob `create`
+ * stops at `gate` so a test can let another writer commit between this writer's plan and its write.
+ */
+const secondStore = (
+  dataDir: string,
+  gate: { readonly entered: Deferred.Deferred<void>; readonly release: Deferred.Deferred<void> },
+) =>
+  Effect.gen(function* () {
+    const root = resolve(dataDir);
+    const filename = yield* Effect.orDie(resolveDbPath(root)).pipe(
+      Effect.provide(NodeServices.layer),
+    );
+    const files = FileSystemBlobStore(root);
+    const layer = Store.layerWith({
+      root,
+      versions: "pragma",
+      blobs: {
+        ...files,
+        create: (ref, content) =>
+          Deferred.succeed(gate.entered, undefined).pipe(
+            Effect.andThen(Deferred.await(gate.release)),
+            Effect.andThen(files.create(ref, content)),
+          ),
+      },
+    }).pipe(
+      Layer.provide(
+        Layer.mergeAll(auditCapture().layer, SqliteClient.layer({ filename }).pipe(Layer.orDie)),
+      ),
+    );
+    return Context.get(yield* Layer.build(layer), Store);
+  });
+
+describe("two stores on one data folder", () => {
+  it.effect("keep both versions intact when they plan the same next version", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        const data = join(dir, "data");
+        yield* Effect.gen(function* () {
+          const first = yield* Store;
+          const created = yield* publish(first, "Plan", "<p>one</p>");
+          const id = text(created["draftId"]);
+
+          const gate = {
+            entered: yield* Deferred.make<void>(),
+            release: yield* Deferred.make<void>(),
+          };
+          const second = yield* secondStore(data, gate);
+          // The second writer plans v2, then parks just before it writes the object.
+          const slow = yield* Effect.forkChild(
+            publish(second, "Plan", "<p>from the second store</p>", { draftId: id }),
+          );
+          yield* Deferred.await(gate.entered);
+          // The first writer commits v2 while the second is parked.
+          const winner = yield* publish(first, "Plan", "<p>from the first store</p>", {
+            draftId: id,
+          });
+          assert.strictEqual(winner["versionNumber"], 2);
+          const v2Path = join(data, "drafts", id, "v2.html");
+          const committed = readFileSync(v2Path);
+
+          // The stale plan must not overwrite v2. It replans and takes v3.
+          yield* Deferred.succeed(gate.release, undefined);
+          for (let tick = 0; tick < 20; tick += 1) {
+            yield* TestClock.adjust("50 millis");
+            yield* Effect.yieldNow;
+          }
+          const loser = yield* Fiber.join(slow);
+          assert.strictEqual(loser["versionNumber"], 3);
+
+          assert.isTrue(committed.equals(readFileSync(v2Path)));
+          assert.include(committed.toString("utf8"), "from the first store");
+          // `getPage` checks each object against the checksum its version row recorded.
+          const v2 = yield* first.getPage(id, 2, "");
+          assert.include(v2?.doc ?? "", "from the first store");
+          const v3 = yield* first.getPage(id, 3, "");
+          assert.include(v3?.doc ?? "", "from the second store");
+          assert.strictEqual(sha256Bytes(committed), sha256Bytes(readFileSync(v2Path)));
+        }).pipe(Effect.provide(storeLayer(data)));
+      }),
+    ),
+  );
+});
+
+describe("FileSystemBlobStore.create", () => {
+  it.effect("never replaces a file, accepts an identical one and leaves no temp file", () =>
+    Effect.gen(function* () {
+      const dir = yield* Effect.scoped(tempDir);
+      const root = resolve(dir, "data");
+      mkdirSync(join(root, "drafts"), { recursive: true });
+      const blobs = FileSystemBlobStore(root);
+      const ref = yield* blobs.ref("d1", 2, "index.html");
+      assert.isTrue(yield* blobs.create(ref, "<p>first</p>"));
+      // The same bytes again are already stored, so a retry is safe.
+      assert.isTrue(yield* blobs.create(ref, "<p>first</p>"));
+      // A different object is refused, and the stored one is untouched.
+      assert.isFalse(yield* blobs.create(ref, "<p>other</p>"));
+      assert.strictEqual(readFileSync(ref, "utf8"), "<p>first</p>");
+      assert.strictEqual(statSync(ref).mode & 0o777, 0o600);
+      writeFileSync(join(root, "marker"), "");
+      const names = readdirSync(join(root, "drafts", "d1"));
+      assert.deepStrictEqual(names, ["v2.html"]);
+    }),
   );
 });

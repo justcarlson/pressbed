@@ -4,6 +4,10 @@
   "rules": {
     "typescript/no-explicit-any": "error",
     "executor/no-vitest-import": "error",
+    "executor/no-direct-cloud-executor-schema-import": "error",
+    "executor/no-promise-client-surface": "error",
+    "executor/require-reactivity-keys": "error",
+    "executor/no-raw-durable-object-id": "error",
     "executor/no-conditional-tests": "error",
     "executor/no-double-cast": "error",
     "executor/no-effect-escape-hatch": "error",

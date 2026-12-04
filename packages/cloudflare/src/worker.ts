@@ -7,11 +7,9 @@
  */
 import type { DurableObjectState } from "@cloudflare/workers-types";
 import type { Env } from "./env.ts";
+import { instanceStub } from "./instance-stub.ts";
 import { startApp } from "./runtime.ts";
 import type { App } from "./runtime.ts";
-
-/** The Durable Object name of the one instance. Not exported: workerd reads every export as an entrypoint. */
-const INSTANCE = "pressbed";
 
 export class PressbedDO {
   readonly #app: Promise<App>;
@@ -27,6 +25,5 @@ export class PressbedDO {
 }
 
 export default {
-  fetch: (request: Request, env: Env): Promise<Response> =>
-    env.PRESSBED.get(env.PRESSBED.idFromName(INSTANCE)).fetch(request),
+  fetch: (request: Request, env: Env): Promise<Response> => instanceStub(env).fetch(request),
 };

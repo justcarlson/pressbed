@@ -168,7 +168,7 @@ pressbed upload notes.md --new --theme flexoki-light --typography all-sans
 Direct, local, and SSH publication support `--typography ID`.
 The API accepts `typography` on Markdown or text uploads.
 List presets at `GET /api/typography`.
-Add presets through `tailplan_themes/typography/*.json` and its schema, as described in `docs/themes.md`.
+Add presets through `tailplan_themes/typography/*.json` and its schema.
 Each version stores resolved font tokens and a preset checksum.
 Never regenerate historical documents to change typography.
 
@@ -264,7 +264,6 @@ Pressbed UI pages carry no scripts and no forms.
 
 Use the `brief` layout for a report on one source.
 The source can be a video, podcast, talk, article, paper, book, meeting, or thread.
-Read `docs/briefs.md` in the repository for the full format.
 
 1. Get the source text. For video or audio, download captions only:
 

@@ -1,9 +1,12 @@
-# Learning more about Effect
+# Pressbed
 
-This repository uses the Effect Typescript library.
+Pressbed is a private-first publisher for agent documents.
+It is an Effect TypeScript monorepo in `packages/*`, plus a Python command line client.
 
-Before writing any Effect code, first read `node_modules/effect/AGENTS.md`
-**completely**, and follow the links in the file when required.
+Before you write Effect code, read `node_modules/effect/AGENTS.md` completely.
+If it lacks an API, search `node_modules/effect/src`.
 
-If the guide does not cover an Effect api or concept, search the source code in
-`node_modules/effect/src`.
+Check everything with `pnpm run check`.
+Check the Python client with `uv sync --locked && uv run --no-sync python -m pytest -q`.
+
+Never share a draft publicly or push a release tag without the user's explicit approval.

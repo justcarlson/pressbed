@@ -55,4 +55,4 @@ Revoke an exposed upload token immediately.
 Create a new random upload token on the server.
 Set the upload-token file mode to `0600`.
 Restart the Pressbed service after upload-token replacement.
-Remove any draft that contains content prohibited by `docs/security.md`.
+Remove any draft that holds a secret, a credential, an access link, or a private record.

@@ -1,9 +1,20 @@
 {
   // Rules and plugin copied from UsefulSoftwareCo/executor (MIT). See scripts/oxlint-plugin-executor.
+  "plugins": ["oxc", "typescript", "unicorn", "vitest"],
   "jsPlugins": [{ "name": "executor", "specifier": "./scripts/oxlint-plugin-executor.js" }],
   "rules": {
     "typescript/no-explicit-any": "error",
+    // The vitest plugin ships only for no-identical-title. The other vitest rules duplicate
+    // executor/no-conditional-tests or misread @effect/vitest, so they stay off.
+    "vitest/no-identical-title": "error",
+    "vitest/no-conditional-tests": "off",
+    "vitest/no-standalone-expect": "off",
+    "vitest/valid-title": "off",
     "executor/no-vitest-import": "error",
+    "executor/no-direct-cloud-executor-schema-import": "error",
+    "executor/no-promise-client-surface": "error",
+    "executor/require-reactivity-keys": "error",
+    "executor/no-raw-durable-object-id": "error",
     "executor/no-conditional-tests": "error",
     "executor/no-double-cast": "error",
     "executor/no-effect-escape-hatch": "error",

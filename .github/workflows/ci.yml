@@ -41,6 +41,8 @@ jobs:
         run: python3 .github/scripts/ci_scope.py --self-test
       - name: Check the writing
         run: python3 tests/check_ste100.py
+      - name: Check the release versions
+        run: python3 tests/check_release_versions.py
       - name: Install verified actionlint
         env:
           ACTIONLINT_VERSION: '1.7.12'

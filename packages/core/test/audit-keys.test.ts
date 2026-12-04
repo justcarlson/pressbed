@@ -5,8 +5,10 @@
  * The `Record` type below fails `pnpm run typecheck` when a key has no case.
  */
 import { assert, describe, it } from "@effect/vitest";
+import { bundle } from "@pressbed/ui/bundler";
+import * as T from "@pressbed/ui/color/tokens";
 import { Effect, Layer, Result } from "effect";
-import { Audit, AuditSink, layer } from "../src/audit.ts";
+import { Audit, AuditSink, layer, uiAuditFields } from "../src/audit.ts";
 import { AUDIT_DETAIL_KEYS, HEX16_RE, uiThemes, uiViz } from "../src/audit-rules.ts";
 import {
   AuditWideEvent,
@@ -25,6 +27,8 @@ interface KeyCase {
   readonly kept: (value: unknown) => boolean;
   /** A value of the right JSON type that the row must still reject. */
   readonly bad: unknown;
+  /** The server detail field that feeds an integer count. Set only for `auditCount` keys. */
+  readonly countField?: string;
 }
 
 const first = <T>(values: Iterable<T>): T | undefined => values[Symbol.iterator]().next().value;
@@ -39,7 +43,12 @@ const CASES: Record<DetailKey, KeyCase> = {
   reason: { detail: { reason: "state" }, kept: (v) => v === "state", bad: "zzz" },
   action: { detail: { action: "delete" }, kept: (v) => v === "delete", bad: "zzz" },
   created: { detail: { created: true }, kept: (v) => v === true, bad: "yes" },
-  draft_version: { detail: { version: 3 }, kept: (v) => v === 3, bad: -1 },
+  draft_version: {
+    detail: { version: 3 },
+    kept: (v) => v === 3,
+    bad: -1,
+    countField: "version",
+  },
   visibility: {
     detail: { visibility: VISIBILITIES[0] },
     kept: (v) => v === VISIBILITIES[0],
@@ -62,8 +71,18 @@ const CASES: Record<DetailKey, KeyCase> = {
     kept: (v) => typeof v === "string" && HEX16_RE.test(v),
     bad: "xyz",
   },
-  session_count: { detail: { sessions: 2 }, kept: (v) => v === 2, bad: -1 },
-  item_count: { detail: { count: 5 }, kept: (v) => v === 5, bad: -1 },
+  session_count: {
+    detail: { sessions: 2 },
+    kept: (v) => v === 2,
+    bad: -1,
+    countField: "sessions",
+  },
+  item_count: {
+    detail: { count: 5 },
+    kept: (v) => v === 5,
+    bad: -1,
+    countField: "count",
+  },
   ui_version: { detail: { uiVersion: "1.2.3" }, kept: (v) => v === "1.2.3", bad: "x" },
   ui_theme: {
     detail: { uiTheme: first(uiThemes()) },
@@ -76,8 +95,18 @@ const CASES: Record<DetailKey, KeyCase> = {
     kept: (v) => v === first(uiViz()),
     bad: "no-such-viz",
   },
-  ui_css_bytes: { detail: { uiCssBytes: 10 }, kept: (v) => v === 10, bad: -1 },
-  custom_css_bytes: { detail: { customCssBytes: 20 }, kept: (v) => v === 20, bad: -1 },
+  ui_css_bytes: {
+    detail: { uiCssBytes: 10 },
+    kept: (v) => v === 10,
+    bad: -1,
+    countField: "uiCssBytes",
+  },
+  custom_css_bytes: {
+    detail: { customCssBytes: 20 },
+    kept: (v) => v === 20,
+    bad: -1,
+    countField: "customCssBytes",
+  },
   has_dark_mode: { detail: { hasDarkMode: false }, kept: (v) => v === false, bad: "yes" },
 };
 
@@ -116,6 +145,168 @@ const auditLayer = layer({ release: "0.6.0", hmacKey: "audit-keys-test" }).pipe(
 );
 
 const detailKeys: ReadonlyArray<string> = AUDIT_DETAIL_KEYS;
+
+/** Not a non-negative safe integer: the row must drop each of these and keep its siblings. */
+const INVALID_COUNTS: ReadonlyArray<readonly [label: string, value: unknown]> = [
+  ["negative", -1],
+  ["fraction", 1.5],
+  ["NaN", Number.NaN],
+  ["positive infinity", Number.POSITIVE_INFINITY],
+  ["negative infinity", Number.NEGATIVE_INFINITY],
+  ["above MAX_SAFE_INTEGER", 2 ** 53],
+  ["numeric string", "3"],
+  ["boolean", true],
+  ["null", null],
+  ["object", {}],
+  ["array", []],
+];
+
+/** A valid detail field of another key. It must survive when a count field is dropped. */
+const SIBLING = { detail: { action: "delete" }, key: "action", value: "delete" } as const;
+
+const emit = (detail: Record<string, unknown>) =>
+  Effect.gen(function* () {
+    const audit = yield* Audit;
+    return yield* audit.event({
+      event: "x",
+      targetType: "draft",
+      targetId: "abc",
+      outcome: "success",
+      detail,
+    });
+  }).pipe(Effect.provide(auditLayer));
+
+const rowValue = (row: AuditWideEvent, key: string): unknown => Reflect.get(row, key);
+
+const COUNT_KEYS = AUDIT_DETAIL_KEYS.filter((key) => CASES[key].countField !== undefined);
+
+describe("audit count detail keys", () => {
+  it.effect("the count keys are the ones a case marks", () =>
+    Effect.sync(() => {
+      assert.deepStrictEqual(COUNT_KEYS.slice(), [
+        "draft_version",
+        "session_count",
+        "item_count",
+        "ui_css_bytes",
+        "custom_css_bytes",
+      ]);
+    }),
+  );
+
+  for (const key of COUNT_KEYS) {
+    const field = CASES[key].countField ?? "";
+
+    for (const [label, value] of [
+      ["zero", 0],
+      ["MAX_SAFE_INTEGER", Number.MAX_SAFE_INTEGER],
+    ] as const) {
+      it.effect(`${key} keeps ${label} and its sibling`, () =>
+        Effect.gen(function* () {
+          const row = yield* emit({ ...SIBLING.detail, [field]: value });
+          assert.notStrictEqual(row.event, "tailplan.audit.invalid");
+          assert.strictEqual(rowValue(row, key), value);
+          assert.strictEqual(rowValue(row, SIBLING.key), SIBLING.value);
+        }),
+      );
+    }
+
+    for (const [label, value] of INVALID_COUNTS) {
+      it.effect(`${key} drops ${label} and keeps its sibling`, () =>
+        Effect.gen(function* () {
+          const row = yield* emit({ ...SIBLING.detail, [field]: value });
+          assert.notStrictEqual(row.event, "tailplan.audit.invalid");
+          assert.strictEqual(rowValue(row, key), undefined);
+          assert.strictEqual(rowValue(row, SIBLING.key), SIBLING.value);
+          assert.isTrue(Result.isSuccess(decodeAuditWideEvent(row)), `${key} row decodes`);
+        }),
+      );
+    }
+  }
+
+  const NOT_AN_ARRAY = INVALID_COUNTS.filter(([, value]) => !Array.isArray(value));
+
+  it.effect("grant_count is the length of an empty list, 0, and keeps its sibling", () =>
+    Effect.gen(function* () {
+      const row = yield* emit({ ...SIBLING.detail, grants: [] });
+      assert.strictEqual(rowValue(row, "grant_count"), 0);
+      assert.strictEqual(rowValue(row, SIBLING.key), SIBLING.value);
+    }),
+  );
+
+  for (const [label, value] of NOT_AN_ARRAY) {
+    it.effect(`grant_count drops ${label} and keeps its sibling`, () =>
+      Effect.gen(function* () {
+        const row = yield* emit({ ...SIBLING.detail, grants: value });
+        assert.strictEqual(rowValue(row, "grant_count"), undefined);
+        assert.strictEqual(rowValue(row, SIBLING.key), SIBLING.value);
+      }),
+    );
+  }
+});
+
+describe("bundler to audit event", () => {
+  const themed = (T.presets().keys().next().value ?? "") as string;
+  const accent = Object.keys(T.accents())[0] ?? "";
+  const viz = Object.keys(T.vizSets())[0] ?? "";
+  const page = (rootAttrs: string): string =>
+    `<!doctype html><html ${rootAttrs}><head><meta charset="utf-8">` +
+    '<meta name="pressbed-ui" content="1"><title>t</title></head>' +
+    '<body><main style="color:red"><div data-slot="stat-strip"><div data-slot="stat"></div>' +
+    '</div><div data-slot="chart"></div></main></body></html>';
+
+  const pages: ReadonlyArray<readonly [string, string]> = [
+    ["a default page", page("")],
+    [
+      "a page that picks theme, accent, viz and light mode",
+      page(
+        `data-ui-theme="${themed}" data-ui-accent="${accent}" data-ui-viz="${viz}" data-ui-mode="light"`,
+      ),
+    ],
+  ];
+
+  for (const [label, html] of pages) {
+    it.effect(`every UI audit key from a real bundle of ${label} lands in the row`, () =>
+      Effect.gen(function* () {
+        const [, meta] = bundle(html, "standalone");
+        assert.isTrue(meta.uiCssBytes > 0, "the bundle holds Pigment CSS");
+        assert.isTrue(meta.customCssBytes > 0, "the page holds custom CSS");
+        const row = yield* emit(uiAuditFields(meta));
+        assert.notStrictEqual(row.event, "tailplan.audit.invalid");
+        assert.isTrue(Result.isSuccess(decodeAuditWideEvent(row)), "the row decodes");
+        assert.deepStrictEqual(
+          {
+            ui_version: rowValue(row, "ui_version"),
+            ui_theme: rowValue(row, "ui_theme"),
+            ui_accent: rowValue(row, "ui_accent"),
+            ui_viz: rowValue(row, "ui_viz"),
+            ui_css_bytes: rowValue(row, "ui_css_bytes"),
+            custom_css_bytes: rowValue(row, "custom_css_bytes"),
+            has_dark_mode: rowValue(row, "has_dark_mode"),
+          },
+          {
+            ui_version: meta.uiVersion,
+            ui_theme: meta.uiTheme ?? meta.uiSurface,
+            ui_accent: meta.uiAccent,
+            ui_viz: meta.uiViz,
+            ui_css_bytes: meta.uiCssBytes,
+            custom_css_bytes: meta.customCssBytes,
+            has_dark_mode: meta.hasDarkMode,
+          },
+        );
+      }),
+    );
+  }
+
+  it.effect("the themed page really sets the bundler theme and light mode", () =>
+    Effect.sync(() => {
+      const [, meta] = bundle(pages[1]?.[1] ?? "", "standalone");
+      assert.strictEqual(meta.uiTheme ?? meta.uiSurface, themed);
+      assert.strictEqual(meta.uiAccent, accent);
+      assert.strictEqual(meta.uiViz, viz);
+      assert.isFalse(meta.hasDarkMode);
+    }),
+  );
+});
 
 describe("audit detail keys", () => {
   it.effect("the wide event schema holds the base keys and the detail keys, no more", () =>

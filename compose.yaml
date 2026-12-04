@@ -22,11 +22,11 @@ services:
       TAILPLAN_ALLOWED_LOGINS: ${TAILPLAN_ALLOWED_LOGINS:-}
       TAILPLAN_VIEWER_404_LIMIT: ${TAILPLAN_VIEWER_404_LIMIT:-}
       TAILPLAN_REDIRECT_VIEW_BASE_URL: ${TAILPLAN_REDIRECT_VIEW_BASE_URL:-}
-      # Optional. Path inside the container to a cookie signing secret. See docs/security.md.
+      # Optional. Path inside the container to a cookie signing secret.
       TAILPLAN_SESSION_SECRET_FILE: ${TAILPLAN_SESSION_SECRET_FILE:-}
-      # Optional. Key for the actor hashes in the audit log. See docs/security.md.
+      # Optional. Key for the actor hashes in the audit log.
       TAILPLAN_AUDIT_HMAC_KEY: ${TAILPLAN_AUDIT_HMAC_KEY:-}
-      # Optional. Single sign-on, roles, and sharing. See docs/security.md.
+      # Optional. Single sign-on, roles, and sharing.
       TAILPLAN_AUTH_MODES: ${TAILPLAN_AUTH_MODES:-}
       TAILPLAN_OIDC_ISSUER: ${TAILPLAN_OIDC_ISSUER:-}
       TAILPLAN_OIDC_CLIENT_ID: ${TAILPLAN_OIDC_CLIENT_ID:-}

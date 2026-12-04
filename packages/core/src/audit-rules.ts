@@ -5,7 +5,7 @@
  */
 import { isHex } from "@pressbed/ui/color/solve";
 import * as T from "@pressbed/ui/color/tokens";
-import { isHue } from "@pressbed/ui/bundler";
+import { isHue, type BundleMeta } from "@pressbed/ui/bundler";
 import { PY_SPACE } from "@pressbed/ui/py";
 import { isIPv4, isIPv6 } from "node:net";
 
@@ -254,7 +254,18 @@ export const uiViz = (): ReadonlySet<string> => {
   return vizSet;
 };
 
-type Meta = Readonly<Record<string, unknown>>;
+/** The `bundle(...)` metadata fields that reach an audit row. A new bundler key fails here first. */
+type Meta = Pick<
+  BundleMeta,
+  | "uiVersion"
+  | "uiTheme"
+  | "uiSurface"
+  | "uiAccent"
+  | "uiViz"
+  | "uiCssBytes"
+  | "customCssBytes"
+  | "hasDarkMode"
+>;
 
 /** The UI numbers and enum names for an audit detail. A raw seed, text or HTML never passes. */
 export const uiAuditFields = (meta: Meta | null | undefined): Record<string, unknown> => {

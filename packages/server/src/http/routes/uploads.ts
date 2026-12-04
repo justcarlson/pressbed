@@ -565,7 +565,7 @@ const upload = (ctx: Ctx, identity: Doc) =>
         created,
         version: rest["versionNumber"] ?? null,
         ...auditSharing,
-        ...uiAuditFields(bundled?.meta as Doc | undefined),
+        ...uiAuditFields(bundled?.meta),
       },
     });
     if (!rest["replayed"]) {

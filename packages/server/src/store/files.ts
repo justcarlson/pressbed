@@ -58,10 +58,16 @@ const WRITE_FAILED = "Draft file could not be written.";
 
 /** Write text through a temp file in the same folder, then rename it over `path`. */
 export const atomicWriteText = (path: string, text: string): Effect.Effect<void, StorageError> =>
+  atomicWriteBytes(path, Buffer.from(text, "utf8"));
+
+/** Write bytes through a temp file in the same folder, then rename it over `path`. */
+export const atomicWriteBytes = (
+  path: string,
+  body: Uint8Array,
+): Effect.Effect<void, StorageError> =>
   Effect.gen(function* () {
     const dir = dirname(path);
     const tmp = join(dir, `.${basename(path)}.${randomBytes(6).toString("hex")}.tmp`);
-    const body = Buffer.from(text, "utf8");
     const removeTmp = quietly(() => unlinkSync(tmp));
     yield* Effect.acquireUseRelease(
       attempt(
@@ -108,6 +114,22 @@ export const pageObjectPath = (
     return target;
   });
 
+/** Write one object file, making its folder first. */
+export const writeObjectFile = (
+  target: string,
+  content: Uint8Array | string,
+): Effect.Effect<void, StorageError> =>
+  Effect.gen(function* () {
+    yield* attempt(
+      () => mkdirSync(dirname(target), { recursive: true, mode: 0o700 }),
+      WRITE_FAILED,
+    );
+    yield* atomicWriteBytes(
+      target,
+      typeof content === "string" ? Buffer.from(content, "utf8") : content,
+    );
+  });
+
 /** Write one page object and return its path. */
 export const writePageObject = (
   draftsDir: string,
@@ -118,12 +140,61 @@ export const writePageObject = (
 ): Effect.Effect<string, StorageError> =>
   Effect.gen(function* () {
     const target = yield* pageObjectPath(draftsDir, draftId, version, pagePath);
-    yield* attempt(
-      () => mkdirSync(dirname(target), { recursive: true, mode: 0o700 }),
-      WRITE_FAILED,
-    );
-    yield* atomicWriteText(target, content);
+    yield* writeObjectFile(target, content);
     return target;
+  });
+
+/** Every regular, non-link file under the drafts folder: relative POSIX path and size. */
+export const walkObjectFiles = (
+  draftsDir: string,
+): Effect.Effect<
+  ReadonlyArray<{ readonly relative: string; readonly size: number }>,
+  StorageError
+> =>
+  attempt(() => {
+    const found: Array<{ relative: string; size: number }> = [];
+    const visit = (dir: string, prefix: string): void => {
+      for (const name of readdirSync(dir).sort()) {
+        if (name.startsWith(".")) {
+          continue;
+        }
+        const path = join(dir, name);
+        const info = lstatSync(path);
+        const relative = prefix === "" ? name : `${prefix}/${name}`;
+        if (info.isSymbolicLink()) {
+          continue;
+        }
+        if (info.isDirectory()) {
+          visit(path, relative);
+        } else if (info.isFile()) {
+          found.push({ relative, size: info.size });
+        }
+      }
+    };
+    visit(draftsDir, "");
+    return found;
+  }, "Draft storage could not be listed.");
+
+/** Read the raw bytes of one object file that lies inside the drafts folder. */
+export const readObjectBytes = (
+  draftsDir: string,
+  path: string,
+): Effect.Effect<Uint8Array, StorageError> =>
+  Effect.gen(function* () {
+    const bytes = yield* attempt(() => {
+      if (isLink(path)) {
+        return undefined;
+      }
+      const resolved = realpathSync(path);
+      if (!isInside(resolved, realpathSync(draftsDir)) || !statSync(resolved).isFile()) {
+        return undefined;
+      }
+      return new Uint8Array(readFileSync(resolved));
+    }, "Recorded draft object is unavailable or unreadable.");
+    if (bytes === undefined) {
+      return yield* new StorageError({ message: "Recorded draft object path is invalid." });
+    }
+    return bytes;
   });
 
 /** Read a recorded page object. It must lie in the drafts folder and match its checksum. */

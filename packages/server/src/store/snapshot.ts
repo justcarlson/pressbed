@@ -1,0 +1,515 @@
+/**
+ * Logical snapshots: the `StatefulMove` between Node (SQLite + local disk) and the Cloudflare
+ * Durable Object (SQLite + blob table).
+ *
+ * A snapshot holds every SQLite table as plain rows, and every page object as base64 bytes with its
+ * key, size and SHA-256. It carries no file path: `drafts.doc.currentObject` is stored as the logical
+ * key (`drafts/<id>/v<N>.html`). Import writes the blobs first, then the rows in one transaction,
+ * rebases `currentObject` to the target's own refs, re-stamps the schema version, and returns a
+ * parity receipt. The receipt compares row counts per table and the SHA-256 of every blob that it
+ * reads back from the target, so a clean `ok: true` means the move lost nothing.
+ *
+ * Move order: freeze the source (`READ_ONLY`), export, import to an empty target, check the receipt,
+ * then switch traffic.
+ */
+import { Clock, Effect, Option, Predicate, Result, Schema } from "effect";
+import * as Base64 from "effect/encoding/Base64";
+import { sha256Bytes } from "./blob-store.ts";
+import { ConflictError, InvalidInput, StorageError } from "./errors.ts";
+import { SCHEMA_VERSION, readUserVersion, writeUserVersion } from "./schema.ts";
+import type { StoreShape } from "./store.ts";
+import { docJson, parseDoc } from "./util.ts";
+
+export const SNAPSHOT_FORMAT = "pressbed-snapshot";
+export const SNAPSHOT_VERSION = 1;
+
+type Cell = string | number | null;
+
+interface TableSpec {
+  readonly name: string;
+  readonly columns: ReadonlyArray<string>;
+  /** A stable order, so two exports of one database are identical. */
+  readonly order: string;
+}
+
+/** Every table that holds data, in an order that keeps foreign keys valid on import. */
+export const SNAPSHOT_TABLES: ReadonlyArray<TableSpec> = [
+  { name: "meta_extra", columns: ["key", "value"], order: "key" },
+  { name: "accounts", columns: ["account_id", "name", "doc"], order: "account_id" },
+  {
+    name: "drafts",
+    columns: [
+      "draft_id",
+      "account_id",
+      "slug",
+      "title",
+      "latest_version",
+      "created_at",
+      "updated_at",
+      "deleted_at",
+      "disabled_at",
+      "favorited_at",
+      "doc",
+      "archived_at",
+    ],
+    order: "rowid",
+  },
+  {
+    name: "draft_versions",
+    columns: ["draft_id", "version_number", "version_id", "created_at", "file_sha256", "doc"],
+    order: "draft_id, version_number",
+  },
+  { name: "draft_tags", columns: ["draft_id", "tag"], order: "draft_id, tag" },
+  {
+    name: "api_keys",
+    columns: [
+      "key_id",
+      "account_id",
+      "name",
+      "key_hash",
+      "created_at",
+      "last_used_at",
+      "revoked_at",
+      "doc",
+    ],
+    order: "rowid",
+  },
+  {
+    name: "idempotency_keys",
+    columns: ["seq", "request_key", "fingerprint", "doc"],
+    order: "seq",
+  },
+  {
+    name: "principals",
+    columns: [
+      "issuer",
+      "subject",
+      "account_id",
+      "email",
+      "email_verified",
+      "display_name",
+      "groups_json",
+      "instance_role",
+      "workspaces_json",
+      "session_epoch",
+      "last_login_at",
+      "created_at",
+      "updated_at",
+    ],
+    order: "issuer, subject",
+  },
+  {
+    name: "sessions",
+    columns: [
+      "session_id",
+      "account_id",
+      "principal_issuer",
+      "principal_subject",
+      "idp_session_id",
+      "api_key_id",
+      "csrf",
+      "auth_method",
+      "epoch",
+      "expires_at",
+      "revoked_at",
+      "created_at",
+    ],
+    order: "rowid",
+  },
+  {
+    name: "draft_grants",
+    columns: ["draft_id", "principal_type", "principal_value", "role", "granted_by", "created_at"],
+    order: "draft_id, principal_type, principal_value",
+  },
+  {
+    name: "device_codes",
+    columns: [
+      "device_code_hash",
+      "user_code",
+      "client_name",
+      "status",
+      "account_id",
+      "issued_key",
+      "expires_at",
+      "created_at",
+    ],
+    order: "rowid",
+  },
+  {
+    name: "audit_events",
+    columns: [
+      "id",
+      "ts",
+      "event_type",
+      "actor_account_id",
+      "actor_email",
+      "target_type",
+      "target_id",
+      "outcome",
+      "detail_json",
+    ],
+    order: "id",
+  },
+  {
+    name: "draft_search",
+    columns: ["draft_id", "title", "slug", "description", "tags", "body"],
+    order: "rowid",
+  },
+];
+
+const CellSchema = Schema.Union([Schema.String, Schema.Number, Schema.Null]);
+const TableDump = Schema.Struct({
+  name: Schema.String,
+  columns: Schema.Array(Schema.String),
+  rows: Schema.Array(Schema.Array(CellSchema)),
+});
+const BlobEntry = Schema.Struct({
+  key: Schema.String,
+  size: Schema.Number,
+  sha256: Schema.String,
+});
+const BlobDump = Schema.Struct({
+  key: Schema.String,
+  size: Schema.Number,
+  sha256: Schema.String,
+  /** The object bytes, base64. */
+  data: Schema.String,
+});
+export const Snapshot = Schema.Struct({
+  format: Schema.Literal(SNAPSHOT_FORMAT),
+  version: Schema.Number,
+  schemaVersion: Schema.Number,
+  createdAt: Schema.String,
+  /** True when the source was fenced read-only while it was exported. */
+  frozen: Schema.Boolean,
+  manifest: Schema.Struct({
+    tables: Schema.Record(Schema.String, Schema.Number),
+    blobs: Schema.Array(BlobEntry),
+  }),
+  tables: Schema.Array(TableDump),
+  blobs: Schema.Array(BlobDump),
+});
+export type Snapshot = typeof Snapshot.Type;
+export type SnapshotManifest = Snapshot["manifest"];
+
+/** Snapshot JSON text, for the admin routes and the CLI. */
+export const SnapshotJson = Schema.fromJsonString(Snapshot);
+
+export interface TableParity {
+  readonly table: string;
+  readonly expected: number;
+  readonly actual: number;
+  readonly ok: boolean;
+}
+
+export interface BlobParity {
+  readonly key: string;
+  readonly size: number;
+  readonly sha256: string;
+  readonly ok: boolean;
+  readonly reason?: string;
+}
+
+/** What `importSnapshot` and `verifyParity` return. */
+export interface ParityReceipt {
+  readonly ok: boolean;
+  readonly format: typeof SNAPSHOT_FORMAT;
+  readonly schemaVersion: number;
+  /** The schema version that the target database reports (`PRAGMA user_version` or `schema_meta`). */
+  readonly targetSchemaVersion: number;
+  readonly versionStore: "pragma" | "table";
+  readonly tables: ReadonlyArray<TableParity>;
+  readonly blobs: {
+    readonly expected: number;
+    readonly actual: number;
+    readonly matched: number;
+    readonly mismatches: ReadonlyArray<BlobParity>;
+  };
+}
+
+const unavailable = (message: string): StorageError => new StorageError({ message });
+
+const cellOf = (value: unknown): Cell | undefined => {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (Predicate.isString(value) || Predicate.isNumber(value)) {
+    return value;
+  }
+  if (Predicate.isBigInt(value)) {
+    return Number(value);
+  }
+  return undefined;
+};
+
+const readTable = (
+  store: StoreShape,
+  spec: TableSpec,
+): Effect.Effect<typeof TableDump.Type, StorageError> =>
+  Effect.gen(function* () {
+    const rows = yield* store.db.all<Record<string, unknown>>(
+      `SELECT ${spec.columns.join(", ")} FROM ${spec.name} ORDER BY ${spec.order}`,
+    );
+    const out: Array<Array<Cell>> = [];
+    for (const row of rows) {
+      const cells: Array<Cell> = [];
+      for (const column of spec.columns) {
+        const cell = cellOf(row[column]);
+        if (cell === undefined) {
+          return yield* unavailable(`Table ${spec.name} has a value that a snapshot cannot hold.`);
+        }
+        cells.push(cell);
+      }
+      out.push(cells);
+    }
+    return { name: spec.name, columns: spec.columns, rows: out };
+  });
+
+/** Store `currentObject` as a logical key, so a snapshot names no path of the source machine. */
+const logicalDraftRows = (
+  store: StoreShape,
+  table: typeof TableDump.Type,
+): Effect.Effect<typeof TableDump.Type, StorageError> =>
+  Effect.gen(function* () {
+    const docAt = table.columns.indexOf("doc");
+    if (table.name !== "drafts" || docAt < 0) {
+      return table;
+    }
+    const rows: Array<Array<Cell>> = [];
+    for (const row of table.rows) {
+      const text = row[docAt];
+      if (!Predicate.isString(text)) {
+        rows.push([...row]);
+        continue;
+      }
+      const doc = yield* parseDoc(text, "draft");
+      const current = doc["currentObject"];
+      const key = Predicate.isString(current) ? store.blobs.toKey(current) : undefined;
+      if (key === undefined || key === current) {
+        rows.push([...row]);
+        continue;
+      }
+      const next = [...row];
+      next[docAt] = docJson({ ...doc, currentObject: key });
+      rows.push(next);
+    }
+    return { ...table, rows };
+  });
+
+export interface ExportOptions {
+  /** Record whether the source is fenced read-only. */
+  readonly frozen: boolean;
+}
+
+/** Export every table and every blob. Run it while the source is read-only for an exact copy. */
+export const exportSnapshot = (
+  store: StoreShape,
+  options: ExportOptions,
+): Effect.Effect<Snapshot, StorageError> =>
+  Effect.gen(function* () {
+    // One transaction, so the tables agree with each other.
+    const raw = yield* store.db.tx(
+      Effect.forEach(SNAPSHOT_TABLES, (spec) => readTable(store, spec)),
+    );
+    const tables = yield* Effect.forEach(raw, (table) => logicalDraftRows(store, table));
+    const listed = [...(yield* store.blobs.list)].sort((a, b) =>
+      a.key < b.key ? -1 : a.key > b.key ? 1 : 0,
+    );
+    const blobs: Array<typeof BlobDump.Type> = [];
+    for (const item of listed) {
+      const bytes = yield* store.blobs.getBytes(item.key);
+      blobs.push({
+        key: item.key,
+        size: bytes.byteLength,
+        sha256: sha256Bytes(bytes),
+        data: Base64.encode(bytes),
+      });
+    }
+    const createdAt = new Date(yield* Clock.currentTimeMillis);
+    return {
+      format: SNAPSHOT_FORMAT,
+      version: SNAPSHOT_VERSION,
+      schemaVersion: yield* readUserVersion(store.db, store.versions),
+      createdAt: createdAt.toISOString(),
+      frozen: options.frozen,
+      manifest: {
+        tables: Object.fromEntries(tables.map((table) => [table.name, table.rows.length])),
+        blobs: blobs.map(({ key, size, sha256 }) => ({ key, size, sha256 })),
+      },
+      tables,
+      blobs,
+    };
+  });
+
+const countOf = (store: StoreShape, table: string): Effect.Effect<number, StorageError> =>
+  Effect.map(
+    store.db.get<{ readonly n: number | bigint }>(`SELECT COUNT(*) AS n FROM ${table}`),
+    (row) => Number(row?.n ?? 0),
+  );
+
+/** Compare a target with a manifest: row counts per table, then every blob's size and SHA-256. */
+export const verifyParity = (
+  store: StoreShape,
+  manifest: SnapshotManifest,
+): Effect.Effect<ParityReceipt, StorageError> =>
+  Effect.gen(function* () {
+    const tables: Array<TableParity> = [];
+    for (const spec of SNAPSHOT_TABLES) {
+      const expected = manifest.tables[spec.name] ?? 0;
+      const actual = yield* countOf(store, spec.name);
+      tables.push({ table: spec.name, expected, actual, ok: expected === actual });
+    }
+    const present = yield* store.blobs.list;
+    const mismatches: Array<BlobParity> = [];
+    let matched = 0;
+    for (const entry of manifest.blobs) {
+      const found = Option.getOrUndefined(yield* Effect.option(store.blobs.getBytes(entry.key)));
+      if (found === undefined) {
+        mismatches.push({ ...entry, ok: false, reason: "missing" });
+      } else if (found.byteLength !== entry.size) {
+        mismatches.push({ ...entry, ok: false, reason: "size" });
+      } else if (sha256Bytes(found) !== entry.sha256) {
+        mismatches.push({ ...entry, ok: false, reason: "sha256" });
+      } else {
+        matched += 1;
+      }
+    }
+    const wanted = new Set(manifest.blobs.map((entry) => entry.key));
+    for (const item of present) {
+      if (!wanted.has(item.key)) {
+        mismatches.push({ key: item.key, size: item.size, sha256: "", ok: false, reason: "extra" });
+      }
+    }
+    const targetSchemaVersion = yield* readUserVersion(store.db, store.versions);
+    return {
+      ok:
+        tables.every((table) => table.ok) &&
+        mismatches.length === 0 &&
+        targetSchemaVersion === SCHEMA_VERSION,
+      format: SNAPSHOT_FORMAT,
+      schemaVersion: SCHEMA_VERSION,
+      targetSchemaVersion,
+      versionStore: store.versions,
+      tables,
+      blobs: {
+        expected: manifest.blobs.length,
+        actual: present.length,
+        matched,
+        mismatches,
+      },
+    };
+  });
+
+const invalid = (message: string): InvalidInput => new InvalidInput({ message });
+
+/** The payload, checked against its own manifest. Returns each blob's bytes. */
+const checkPayload = (
+  snapshot: Snapshot,
+): Effect.Effect<
+  ReadonlyArray<{ readonly key: string; readonly bytes: Uint8Array }>,
+  InvalidInput
+> =>
+  Effect.gen(function* () {
+    if (snapshot.version !== SNAPSHOT_VERSION) {
+      return yield* invalid(`Unsupported snapshot version ${snapshot.version}.`);
+    }
+    if (snapshot.schemaVersion !== SCHEMA_VERSION) {
+      return yield* invalid(
+        `Snapshot schema version ${snapshot.schemaVersion} does not match ${SCHEMA_VERSION}.`,
+      );
+    }
+    const known = new Map(SNAPSHOT_TABLES.map((spec) => [spec.name, spec] as const));
+    const seen = new Set<string>();
+    for (const table of snapshot.tables) {
+      const spec = known.get(table.name);
+      if (spec === undefined || seen.has(table.name)) {
+        return yield* invalid(`Snapshot table ${table.name} is not known or is repeated.`);
+      }
+      seen.add(table.name);
+      if (table.columns.join(",") !== spec.columns.join(",")) {
+        return yield* invalid(`Snapshot table ${table.name} has unexpected columns.`);
+      }
+      if (table.rows.some((row) => row.length !== spec.columns.length)) {
+        return yield* invalid(`Snapshot table ${table.name} has a short or long row.`);
+      }
+      if ((snapshot.manifest.tables[table.name] ?? 0) !== table.rows.length) {
+        return yield* invalid(`Snapshot table ${table.name} does not match its manifest.`);
+      }
+    }
+    const manifest = new Map(snapshot.manifest.blobs.map((entry) => [entry.key, entry] as const));
+    if (manifest.size !== snapshot.blobs.length) {
+      return yield* invalid("Snapshot blobs do not match its manifest.");
+    }
+    const out: Array<{ readonly key: string; readonly bytes: Uint8Array }> = [];
+    for (const blob of snapshot.blobs) {
+      const entry = manifest.get(blob.key);
+      const decoded = Base64.decode(blob.data);
+      if (
+        entry === undefined ||
+        entry.size !== blob.size ||
+        entry.sha256 !== blob.sha256 ||
+        Result.isFailure(decoded) ||
+        decoded.success.byteLength !== blob.size ||
+        sha256Bytes(decoded.success) !== blob.sha256
+      ) {
+        return yield* invalid(`Snapshot blob ${blob.key} is corrupt.`);
+      }
+      out.push({ key: blob.key, bytes: decoded.success });
+    }
+    return out;
+  });
+
+const insertRows = (
+  store: StoreShape,
+  table: typeof TableDump.Type,
+): Effect.Effect<void, StorageError> =>
+  Effect.gen(function* () {
+    const marks = table.columns.map(() => "?").join(", ");
+    const sql = `INSERT INTO ${table.name} (${table.columns.join(", ")}) VALUES (${marks})`;
+    for (const row of table.rows) {
+      yield* store.db.run(sql, row);
+    }
+  });
+
+/** True when the target has no rows and no blobs. */
+const isEmpty = (store: StoreShape): Effect.Effect<boolean, StorageError> =>
+  Effect.gen(function* () {
+    for (const spec of SNAPSHOT_TABLES) {
+      if ((yield* countOf(store, spec.name)) > 0) {
+        return false;
+      }
+    }
+    return (yield* store.blobs.list).length === 0;
+  });
+
+/**
+ * Import `snapshot` into an empty target. Blobs go in first (content-addressed, no SQL transaction
+ * open across blob I/O), then all rows in one transaction. Returns the parity receipt; a receipt
+ * with `ok: false` means the target does not match and must not take traffic.
+ */
+export const importSnapshot = (
+  store: StoreShape,
+  snapshot: Snapshot,
+): Effect.Effect<ParityReceipt, StorageError | InvalidInput | ConflictError> =>
+  Effect.gen(function* () {
+    const blobs = yield* checkPayload(snapshot);
+    if (!(yield* isEmpty(store))) {
+      return yield* new ConflictError({
+        message: "Snapshot import needs an empty target.",
+        code: "target_not_empty",
+      });
+    }
+    for (const blob of blobs) {
+      yield* store.blobs.putBytes(blob.key, blob.bytes);
+    }
+    const order = new Map(SNAPSHOT_TABLES.map((spec, index) => [spec.name, index] as const));
+    const tables = [...snapshot.tables].sort(
+      (a, b) => (order.get(a.name) ?? 0) - (order.get(b.name) ?? 0),
+    );
+    yield* store.db.tx(Effect.forEach(tables, (table) => insertRows(store, table)));
+    // Point `currentObject` at the target's own refs; this also checks each object's SHA-256.
+    yield* store.rebasePaths;
+    // A Node target gets `PRAGMA user_version = 4` again; a DO target keeps `schema_meta`.
+    yield* store.db.tx(writeUserVersion(store.db, SCHEMA_VERSION, store.versions));
+    return yield* verifyParity(store, snapshot.manifest);
+  });

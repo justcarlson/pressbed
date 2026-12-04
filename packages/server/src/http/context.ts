@@ -5,7 +5,7 @@
  * one writer sends it, so HEAD, headers and `Set-Cookie` follow one path. A helper that must stop
  * the route (an auth refusal) fails with `Early`, and the dispatcher turns it into its reply.
  */
-import { Data, Effect } from "effect";
+import { Data, Effect, Ref } from "effect";
 import type { Context } from "effect";
 import type { Audit, Oidc } from "@pressbed/core";
 import type { StoreError } from "../store/errors.ts";
@@ -52,9 +52,33 @@ export interface ListenerSettings {
   readonly baseUrl: string | undefined;
 }
 
+/**
+ * The READ_ONLY write fence. While it is on, every request that changes state answers 503 and
+ * reads are served. It starts from `PRESSBED_READ_ONLY=1` (or `TAILPLAN_READ_ONLY=1`) and an admin
+ * can flip it at run time, which is how a stateful move freezes the source.
+ */
+export interface WriteFence {
+  readonly isReadOnly: Effect.Effect<boolean>;
+  readonly set: (readOnly: boolean) => Effect.Effect<void>;
+}
+
+/** A fence in memory, starting as `initial`. */
+export const makeWriteFence = (initial: boolean): Effect.Effect<WriteFence> =>
+  Effect.map(Ref.make(initial), (state) => ({
+    isReadOnly: Ref.get(state),
+    set: (readOnly: boolean) => Ref.set(state, readOnly),
+  }));
+
+/** True for `1`, `true`, `yes` or `on` in either brand's `READ_ONLY` variable. */
+export const readOnlyFromEnv = (environ: Readonly<Record<string, string | undefined>>): boolean =>
+  ["PRESSBED_READ_ONLY", "TAILPLAN_READ_ONLY"].some((name) =>
+    ["1", "true", "yes", "on"].includes((environ[name] ?? "").trim().toLowerCase()),
+  );
+
 /** State shared by both listeners. */
 export interface Shared {
   readonly config: ServerConfig;
+  readonly writeFence: WriteFence;
   readonly store: StoreShape;
   readonly rateLimiter: RateLimiterShape;
   readonly missLimiter: MissLimiterShape;

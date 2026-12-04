@@ -4,7 +4,7 @@ import { Audit } from "@pressbed/core/audit";
 import { Effect, Layer, Schema } from "effect";
 import { join } from "node:path";
 import type { Ctx, Reply, Shared } from "../src/http/context.ts";
-import { Early } from "../src/http/context.ts";
+import { Early, makeWriteFence } from "../src/http/context.ts";
 import { LOGIN_COOKIE } from "../src/http/routes/auth.ts";
 import { managementWeb } from "../src/http/routes/pages.ts";
 import { readSigned } from "../src/http/security.ts";
@@ -84,6 +84,7 @@ const withApp = <A, E>(
         const audit = yield* Audit;
         const shared: Shared = {
           config: { auth: new AuthConfig({ modes }) } as never,
+          writeFence: yield* makeWriteFence(false),
           store,
           rateLimiter: yield* RateLimiter.make,
           missLimiter: yield* MissLimiter.make,

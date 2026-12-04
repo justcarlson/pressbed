@@ -17,7 +17,6 @@ import {
   PermissionDenied,
   StorageError,
 } from "./errors.ts";
-import { writePageObject } from "./files.ts";
 import { MAX_IDEMPOTENCY_RECEIPTS } from "./limits.ts";
 import { extractPagesText } from "./search-text.ts";
 import type { Doc } from "./util.ts";
@@ -170,6 +169,29 @@ const legacyFingerprints = (
   return found;
 };
 
+/** Everything `upsertDraft` derives from the input before it opens a transaction. */
+interface Prepared {
+  readonly accountId: string;
+  readonly filename: string | null;
+  readonly draftId: string | null;
+  readonly description: string | null;
+  readonly metadata: Doc;
+  readonly audit: Doc;
+  readonly slug: string | null;
+  readonly workspace: string | null;
+  readonly visibility: string | null;
+  readonly grants: ReadonlyArray<GrantInput>;
+  readonly baseUrl: string;
+  readonly favorite: boolean | null;
+  readonly tags: ReadonlyArray<string> | null;
+  readonly pages: ReadonlyArray<PageInput>;
+  readonly indexHtml: string;
+  readonly extraPages: ReadonlyArray<PageInput>;
+  readonly multiPage: boolean;
+  readonly contentHash: string;
+  readonly totalBytes: number;
+}
+
 export const upsertDraft = (ctx: DraftsCtx, input: UpsertInput): Effect.Effect<Doc, UpsertError> =>
   Effect.gen(function* () {
     const accountId = input.accountId ?? "local";
@@ -221,315 +243,442 @@ export const upsertDraft = (ctx: DraftsCtx, input: UpsertInput): Effect.Effect<D
       }
     }
 
-    return yield* ctx.db.tx(
+    const plan = planUpsert(ctx, input, {
+      accountId,
+      filename,
+      draftId,
+      description,
+      metadata,
+      audit,
+      slug,
+      workspace,
+      visibility,
+      grants,
+      baseUrl,
+      favorite,
+      tags,
+      pages,
+      indexHtml,
+      extraPages,
+      multiPage,
+      contentHash,
+      totalBytes,
+    });
+
+    // One writer at a time: plan, store the objects, then commit the rows. A failed or stale commit
+    // retries from the plan, because the plan reads the rows the commit would replace.
+    return yield* ctx.writeLock.withPermit(
       Effect.gen(function* () {
-        if (slug !== null && (yield* draftIdTaken(ctx.db, slug))) {
+        for (let attempt = 0; attempt < MAX_COMMIT_ATTEMPTS; attempt += 1) {
+          const planned = yield* plan;
+          if (planned.kind === "done") {
+            return planned.doc;
+          }
+          // Content is stored outside any SQL transaction: a Durable Object transaction must not
+          // stay open across blob I/O (R2 is async), and unused objects are harmless.
+          for (const write of planned.writes) {
+            yield* ctx.blobs.put(write.ref, write.text);
+          }
+          const committed = yield* ctx.db.tx(
+            Effect.gen(function* () {
+              return (yield* stillCurrent(ctx, planned.expect)) ? yield* planned.commit : undefined;
+            }),
+          );
+          if (committed !== undefined) {
+            return committed;
+          }
+        }
+        return yield* new StorageError({ message: "Draft changed while it was being saved." });
+      }),
+    );
+  });
+
+const MAX_COMMIT_ATTEMPTS = 5;
+
+/** What the plan read, so the commit can tell whether any of it changed. */
+interface Expectation {
+  readonly draftId: string;
+  /** The draft row's `doc` at plan time, or `null` for a draft that does not exist yet. */
+  readonly doc: string | null;
+  readonly requestKey: string | null;
+  readonly slug: string | null;
+  readonly slugOwner: string | null;
+}
+
+const stillCurrent = (ctx: DraftsCtx, expect: Expectation): Effect.Effect<boolean, StorageError> =>
+  Effect.gen(function* () {
+    const row = yield* ctx.db.get<{ readonly doc: string }>(
+      "SELECT doc FROM drafts WHERE draft_id = ?",
+      [expect.draftId],
+    );
+    if ((row?.doc ?? null) !== expect.doc) {
+      return false;
+    }
+    if (expect.requestKey !== null) {
+      const receipt = yield* ctx.db.get<{ readonly doc: string }>(
+        "SELECT doc FROM idempotency_keys WHERE request_key = ?",
+        [expect.requestKey],
+      );
+      if (receipt !== undefined) {
+        return false;
+      }
+    }
+    if (expect.slug !== null) {
+      const owner = yield* findBySlug(ctx.db, expect.slug);
+      if ((owner === undefined ? null : draftIdOf(owner)) !== expect.slugOwner) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+type Planned =
+  | { readonly kind: "done"; readonly doc: Doc }
+  | {
+      readonly kind: "stored";
+      readonly writes: ReadonlyArray<{ readonly ref: string; readonly text: string }>;
+      readonly expect: Expectation;
+      readonly commit: Effect.Effect<Doc, UpsertError>;
+    };
+
+const planUpsert = (
+  ctx: DraftsCtx,
+  input: UpsertInput,
+  prepared: Prepared,
+): Effect.Effect<Planned, UpsertError> =>
+  ctx.db.tx(
+    Effect.gen(function* () {
+      const {
+        accountId,
+        filename,
+        draftId,
+        description,
+        metadata,
+        audit,
+        slug,
+        workspace,
+        visibility,
+        grants,
+        baseUrl,
+        favorite,
+        tags,
+        pages,
+        indexHtml,
+        extraPages,
+        multiPage,
+        contentHash,
+        totalBytes,
+      } = prepared;
+      if (slug !== null && (yield* draftIdTaken(ctx.db, slug))) {
+        return yield* new ConflictError({
+          message: `The custom URL "${slug}" conflicts with an existing draft ID.`,
+        });
+      }
+      const slugDraft = truthy(slug) && slug !== null ? yield* findBySlug(ctx.db, slug) : undefined;
+      if (slugDraft !== undefined) {
+        if (accountOf(slugDraft) !== accountId) {
           return yield* new ConflictError({
-            message: `The custom URL "${slug}" conflicts with an existing draft ID.`,
+            message: `The custom URL "${slug}" belongs to another account.`,
           });
         }
-        const slugDraft =
-          truthy(slug) && slug !== null ? yield* findBySlug(ctx.db, slug) : undefined;
-        if (slugDraft !== undefined) {
-          if (accountOf(slugDraft) !== accountId) {
-            return yield* new ConflictError({
-              message: `The custom URL "${slug}" belongs to another account.`,
-            });
-          }
-          if (truthy(draftId) && draftIdOf(slugDraft) !== draftId) {
-            return yield* new ConflictError({
-              message:
-                `The custom URL "${slug}" already names draft ${draftIdOf(slugDraft)}. ` +
-                "Upload with --slug alone to update it.",
-              code: "slug_names_other_draft",
-            });
-          }
+        if (truthy(draftId) && draftIdOf(slugDraft) !== draftId) {
+          return yield* new ConflictError({
+            message:
+              `The custom URL "${slug}" already names draft ${draftIdOf(slugDraft)}. ` +
+              "Upload with --slug alone to update it.",
+            code: "slug_names_other_draft",
+          });
         }
-        const resolvedId = slugDraft !== undefined ? draftIdOf(slugDraft) : draftId;
-        if (truthy(resolvedId) && resolvedId !== null) {
-          yield* ownedDraft(ctx.db, resolvedId, accountId);
-        }
-        const requestKey =
-          truthy(input.requestKey) && input.requestKey !== null && input.requestKey !== undefined
-            ? accountId === "local"
-              ? input.requestKey
-              : sha256Text(`${accountId}:${input.requestKey}`)
-            : null;
+      }
+      const resolvedId = slugDraft !== undefined ? draftIdOf(slugDraft) : draftId;
+      if (truthy(resolvedId) && resolvedId !== null) {
+        yield* ownedDraft(ctx.db, resolvedId, accountId);
+      }
+      const requestKey =
+        truthy(input.requestKey) && input.requestKey !== null && input.requestKey !== undefined
+          ? accountId === "local"
+            ? input.requestKey
+            : sha256Text(`${accountId}:${input.requestKey}`)
+          : null;
 
-        const fingerprintPayload: Doc = {
-          html: extraPages.length === 0 ? indexHtml : null,
-          contentHash: extraPages.length > 0 ? contentHash : null,
-          filename,
-          draftId,
-          slug,
-          accountId,
-          description,
-          metadata,
-          ...(grants.length > 0 ? { grants } : {}),
-          ...(workspace !== null ? { workspace } : {}),
-          ...(visibility !== null ? { visibility } : {}),
-          ...(tags !== null ? { tags } : {}),
-          ...(favorite !== null ? { favorite } : {}),
-        };
-        const fingerprint = sha256Text(fingerprintText(fingerprintPayload));
+      const fingerprintPayload: Doc = {
+        html: extraPages.length === 0 ? indexHtml : null,
+        contentHash: extraPages.length > 0 ? contentHash : null,
+        filename,
+        draftId,
+        slug,
+        accountId,
+        description,
+        metadata,
+        ...(grants.length > 0 ? { grants } : {}),
+        ...(workspace !== null ? { workspace } : {}),
+        ...(visibility !== null ? { visibility } : {}),
+        ...(tags !== null ? { tags } : {}),
+        ...(favorite !== null ? { favorite } : {}),
+      };
+      const fingerprint = sha256Text(fingerprintText(fingerprintPayload));
 
-        // --- Replay ---
-        if (requestKey !== null) {
-          const stored = yield* ctx.db.get<{ readonly doc: string }>(
-            "SELECT doc FROM idempotency_keys WHERE request_key = ?",
-            [requestKey],
+      // --- Replay ---
+      if (requestKey !== null) {
+        const stored = yield* ctx.db.get<{ readonly doc: string }>(
+          "SELECT doc FROM idempotency_keys WHERE request_key = ?",
+          [requestKey],
+        );
+        if (stored !== undefined) {
+          const receipt = yield* parseDoc(stored.doc, "request receipt").pipe(
+            Effect.mapError(malformed),
           );
-          if (stored !== undefined) {
-            const receipt = yield* parseDoc(stored.doc, "request receipt").pipe(
-              Effect.mapError(malformed),
-            );
-            const result = asDoc(receipt["result"]);
-            const receiptDraft = asString(result?.["draftId"]);
-            if (result === undefined || receiptDraft === undefined) {
-              return yield* malformed();
-            }
-            const current = yield* ownedDraft(ctx.db, receiptDraft, accountId);
-            const plainSharing =
-              grants.length === 0 &&
-              workspace === null &&
-              visibility === null &&
-              tags === null &&
-              favorite === null;
-            let legacyMatch = false;
-            if (plainSharing && extraPages.length === 0 && slug === null) {
-              const eligibleForFirst =
-                accountId === "local" &&
-                result["versionId"] === undefined &&
-                description === null &&
-                Object.values(metadata).every((value) => value === null || value === undefined);
-              legacyMatch = legacyFingerprints(
-                { indexHtml, filename, draftId, accountId, description, metadata },
-                eligibleForFirst,
-              ).includes(asString(receipt["fingerprint"]) ?? "");
-            }
-            if (receipt["fingerprint"] !== fingerprint && !legacyMatch) {
-              return yield* new IdempotencyConflict({
-                message: "Request key was reused with a different payload.",
-              });
-            }
-            const replayed: Doc = { ...result };
-            const currentSlug = current["slug"] ?? null;
-            const publicUrl = `${baseUrl}/d/${truthy(currentSlug) ? String(currentSlug) : draftIdOf(current)}`;
-            replayed["slug"] = currentSlug;
-            replayed["publicUrl"] = publicUrl;
-            replayed["rawUrl"] = `${publicUrl}/raw`;
-            if (Array.isArray(replayed["pages"])) {
-              replayed["pages"] = replayed["pages"].flatMap((item: unknown) => {
-                const page = asDoc(item);
-                const path = asString(page?.["path"]);
-                return page === undefined || path === undefined
-                  ? []
-                  : [{ ...page, url: `${publicUrl}/${path}` }];
-              });
-            }
-            return {
+          const result = asDoc(receipt["result"]);
+          const receiptDraft = asString(result?.["draftId"]);
+          if (result === undefined || receiptDraft === undefined) {
+            return yield* malformed();
+          }
+          const current = yield* ownedDraft(ctx.db, receiptDraft, accountId);
+          const plainSharing =
+            grants.length === 0 &&
+            workspace === null &&
+            visibility === null &&
+            tags === null &&
+            favorite === null;
+          let legacyMatch = false;
+          if (plainSharing && extraPages.length === 0 && slug === null) {
+            const eligibleForFirst =
+              accountId === "local" &&
+              result["versionId"] === undefined &&
+              description === null &&
+              Object.values(metadata).every((value) => value === null || value === undefined);
+            legacyMatch = legacyFingerprints(
+              { indexHtml, filename, draftId, accountId, description, metadata },
+              eligibleForFirst,
+            ).includes(asString(receipt["fingerprint"]) ?? "");
+          }
+          if (receipt["fingerprint"] !== fingerprint && !legacyMatch) {
+            return yield* new IdempotencyConflict({
+              message: "Request key was reused with a different payload.",
+            });
+          }
+          const replayed: Doc = { ...result };
+          const currentSlug = current["slug"] ?? null;
+          const publicUrl = `${baseUrl}/d/${truthy(currentSlug) ? String(currentSlug) : draftIdOf(current)}`;
+          replayed["slug"] = currentSlug;
+          replayed["publicUrl"] = publicUrl;
+          replayed["rawUrl"] = `${publicUrl}/raw`;
+          if (Array.isArray(replayed["pages"])) {
+            replayed["pages"] = replayed["pages"].flatMap((item: unknown) => {
+              const page = asDoc(item);
+              const path = asString(page?.["path"]);
+              return page === undefined || path === undefined
+                ? []
+                : [{ ...page, url: `${publicUrl}/${path}` }];
+            });
+          }
+          return {
+            kind: "done" as const,
+            doc: {
               ...replayed,
               created: false,
               replayed: true,
               unchanged: truthy(result["unchanged"]),
-            } as Doc;
-          }
+            } as Doc,
+          };
         }
+      }
 
-        // --- Load or create ---
-        const creating = !truthy(resolvedId);
-        if (!creating && resolvedId !== null && !(yield* draftIdTaken(ctx.db, resolvedId))) {
-          return yield* new NotFoundError({ message: DRAFT_NOT_FOUND });
-        }
-        let targetId = creating ? "" : (resolvedId ?? "");
-        if (creating) {
+      // --- Load or create ---
+      const creating = !truthy(resolvedId);
+      if (!creating && resolvedId !== null && !(yield* draftIdTaken(ctx.db, resolvedId))) {
+        return yield* new NotFoundError({ message: DRAFT_NOT_FOUND });
+      }
+      let targetId = creating ? "" : (resolvedId ?? "");
+      if (creating) {
+        targetId = newId();
+        while (
+          (yield* draftIdTaken(ctx.db, targetId)) ||
+          (yield* findBySlug(ctx.db, targetId)) !== undefined
+        ) {
           targetId = newId();
-          while (
-            (yield* draftIdTaken(ctx.db, targetId)) ||
-            (yield* findBySlug(ctx.db, targetId)) !== undefined
-          ) {
-            targetId = newId();
-          }
         }
-        const existingRow = creating
-          ? undefined
-          : yield* ctx.db.get<{ readonly doc: string }>(
-              "SELECT doc FROM drafts WHERE draft_id = ?",
-              [targetId],
-            );
-        const draft: Doc = existingRow === undefined ? {} : yield* decodeDraft(existingRow.doc);
-        const draftExists = existingRow !== undefined;
-        const latestVersion = asInt(draft["latestVersionNumber"]) ?? 0;
-        const rows = draftExists ? yield* versionRows(ctx.db, targetId) : new Map<number, Doc>();
-        const records = draftExists
-          ? yield* versionRecords(ctx, draft, rows)
-          : new Map<number, Doc>();
-        const latestRecord = latestVersion > 0 ? records.get(latestVersion) : undefined;
-        let latestHash: unknown = null;
-        if (latestRecord !== undefined) {
-          latestHash = truthy(latestRecord["contentHash"])
-            ? latestRecord["contentHash"]
-            : (asInt(latestRecord["pageCount"]) || 1) === 1
-              ? (latestRecord["fileSha256"] ?? null)
-              : null;
-        } else if (draftExists) {
-          latestHash = draft["fileSha256"] ?? null;
-        }
-        const unchanged = !creating && latestHash === contentHash;
-        const effectiveSlug = truthy(slug) ? slug : (draft["slug"] ?? null);
-        const publicUrl = `${baseUrl}/d/${truthy(effectiveSlug) ? String(effectiveSlug) : targetId}`;
-        const title = titleFromHtml(indexHtml, asString(orElse(filename, draft["filename"])));
-        const stamp = yield* nowIso;
-        const indexSha = sha256Text(indexHtml);
-
-        let version: number;
-        let versionId: string;
-        let stored: Doc;
-        // Version rows reference the draft row, so they are written after `saveDraftRow`.
-        const pendingVersions: Array<readonly [number, Doc]> = [];
-        if (unchanged) {
-          version = latestVersion;
-          versionId =
-            latestRecord !== undefined && truthy(latestRecord["versionId"])
-              ? String(latestRecord["versionId"])
-              : `legacy-${version}`;
-          stored = {
-            ...draft,
-            title,
-            slug: effectiveSlug,
-            publicUrl,
-            description: cleanText(description, 1000) ?? draft["description"] ?? null,
-            ...(workspace !== null ? { workspace } : {}),
-            ...(visibility !== null ? { visibility } : {}),
-            ...repoFields(metadata, draft),
-          };
-        } else {
-          if (latestVersion >= MAX_VERSION_NUMBER) {
-            return yield* new StorageError({
-              message: "Draft has reached the maximum version number.",
-            });
-          }
-          version = latestVersion + 1;
-          versionId = newId();
-          const authenticated = accountId !== "anonymous";
-          const externalHosts = new Set<string>();
-          let indexHasScript = false;
-          const pageRecords: Array<Doc> = [];
-          for (const page of pages) {
-            const checked = checkOf(page, input.validation);
-            for (const host of checked.externalImageHosts) {
-              externalHosts.add(host);
-            }
-            if (page.path === "index.html") {
-              indexHasScript = checked.hasScripts;
-            }
-            pageRecords.push({
-              path: page.path,
-              fileSha256: sha256Text(page.html),
-              fileSize: checked.bytes,
-              title: checked.title,
-              hasInlineScript: checked.hasScripts,
-              allowInlineScript: checked.hasScripts && authenticated,
-            });
-          }
-          const versionEntry: Doc = {
-            ...metadata,
-            ...audit,
-            versionId,
-            versionNumber: version,
-            createdAt: stamp,
-            fileSize: totalBytes,
-            fileSha256: indexSha,
-            contentHash,
-            filename,
-            hasInlineScript: indexHasScript,
-            allowInlineScript: indexHasScript && authenticated,
-            externalImageHosts: sortedUnique(externalHosts),
-            pageCount: pages.length,
-            eventType: creating ? "draft.created" : "draft.updated",
-          };
-          if (multiPage) {
-            versionEntry["pages"] = pageRecords;
-          }
-          const objectPath = yield* writePageObject(
-            ctx.draftsDir,
+      }
+      const existingRow = creating
+        ? undefined
+        : yield* ctx.db.get<{ readonly doc: string }>("SELECT doc FROM drafts WHERE draft_id = ?", [
             targetId,
-            version,
-            "index.html",
-            indexHtml,
-          );
-          for (const page of extraPages) {
-            yield* writePageObject(ctx.draftsDir, targetId, version, page.path, page.html);
-          }
-          // Legacy files that had no row become rows now, as Python persists `versions`.
-          for (const [number, record] of records) {
-            if (!rows.has(number)) {
-              pendingVersions.push([number, record]);
-            }
-          }
-          pendingVersions.push([version, versionEntry]);
-          const storedWorkspace = workspace ?? (creating ? (input.defaultWorkspace ?? null) : null);
-          stored = {
-            ...draft,
-            draftId: targetId,
-            slug: effectiveSlug,
-            title,
-            filename,
-            latestVersionNumber: version,
-            currentObject: objectPath,
-            fileSha256: indexSha,
-            createdAt: orElse(draft["createdAt"], stamp),
-            updatedAt: stamp,
-            publicUrl,
-            accountId,
-            description: cleanText(description, 1000) ?? draft["description"] ?? null,
-            ...(storedWorkspace !== null ? { workspace: storedWorkspace } : {}),
-            ...(visibility !== null ? { visibility } : {}),
-            ...repoFields(metadata, draft),
-          };
-        }
+          ]);
+      const draft: Doc = existingRow === undefined ? {} : yield* decodeDraft(existingRow.doc);
+      const draftExists = existingRow !== undefined;
+      const latestVersion = asInt(draft["latestVersionNumber"]) ?? 0;
+      const rows = draftExists ? yield* versionRows(ctx.db, targetId) : new Map<number, Doc>();
+      const records = draftExists
+        ? yield* versionRecords(ctx, draft, rows)
+        : new Map<number, Doc>();
+      const latestRecord = latestVersion > 0 ? records.get(latestVersion) : undefined;
+      let latestHash: unknown = null;
+      if (latestRecord !== undefined) {
+        latestHash = truthy(latestRecord["contentHash"])
+          ? latestRecord["contentHash"]
+          : (asInt(latestRecord["pageCount"]) || 1) === 1
+            ? (latestRecord["fileSha256"] ?? null)
+            : null;
+      } else if (draftExists) {
+        latestHash = draft["fileSha256"] ?? null;
+      }
+      const unchanged = !creating && latestHash === contentHash;
+      const effectiveSlug = truthy(slug) ? slug : (draft["slug"] ?? null);
+      const publicUrl = `${baseUrl}/d/${truthy(effectiveSlug) ? String(effectiveSlug) : targetId}`;
+      const title = titleFromHtml(indexHtml, asString(orElse(filename, draft["filename"])));
+      const stamp = yield* nowIso;
+      const indexSha = sha256Text(indexHtml);
 
-        if (tags !== null) {
-          stored["tags"] = tags;
+      let version: number;
+      let versionId: string;
+      let stored: Doc;
+      // Version rows reference the draft row, so they are written after `saveDraftRow`.
+      const pendingVersions: Array<readonly [number, Doc]> = [];
+      const blobWrites: Array<{ readonly ref: string; readonly text: string }> = [];
+      if (unchanged) {
+        version = latestVersion;
+        versionId =
+          latestRecord !== undefined && truthy(latestRecord["versionId"])
+            ? String(latestRecord["versionId"])
+            : `legacy-${version}`;
+        stored = {
+          ...draft,
+          title,
+          slug: effectiveSlug,
+          publicUrl,
+          description: cleanText(description, 1000) ?? draft["description"] ?? null,
+          ...(workspace !== null ? { workspace } : {}),
+          ...(visibility !== null ? { visibility } : {}),
+          ...repoFields(metadata, draft),
+        };
+      } else {
+        if (latestVersion >= MAX_VERSION_NUMBER) {
+          return yield* new StorageError({
+            message: "Draft has reached the maximum version number.",
+          });
         }
-        if (favorite === true) {
-          stored["favoritedAt"] = orElse(stored["favoritedAt"], stamp);
-        } else if (favorite === false) {
-          stored["favoritedAt"] = null;
+        version = latestVersion + 1;
+        versionId = newId();
+        const authenticated = accountId !== "anonymous";
+        const externalHosts = new Set<string>();
+        let indexHasScript = false;
+        const pageRecords: Array<Doc> = [];
+        for (const page of pages) {
+          const checked = checkOf(page, input.validation);
+          for (const host of checked.externalImageHosts) {
+            externalHosts.add(host);
+          }
+          if (page.path === "index.html") {
+            indexHasScript = checked.hasScripts;
+          }
+          pageRecords.push({
+            path: page.path,
+            fileSha256: sha256Text(page.html),
+            fileSize: checked.bytes,
+            title: checked.title,
+            hasInlineScript: checked.hasScripts,
+            allowInlineScript: checked.hasScripts && authenticated,
+          });
         }
-        const searchBody = extractPagesText(
-          [...pages]
-            .sort(
-              (a, b) =>
-                Number(a.path !== "index.html") - Number(b.path !== "index.html") ||
-                compareText(a.path, b.path),
-            )
-            .map((page) => page.html),
-        );
-
-        const versionUrl = `${baseUrl}/d/${targetId}/v/${version}${multiPage ? "/" : ""}`;
-        const result: Doc = {
+        const versionEntry: Doc = {
+          ...metadata,
+          ...audit,
+          versionId,
+          versionNumber: version,
+          createdAt: stamp,
+          fileSize: totalBytes,
+          fileSha256: indexSha,
+          contentHash,
+          filename,
+          hasInlineScript: indexHasScript,
+          allowInlineScript: indexHasScript && authenticated,
+          externalImageHosts: sortedUnique(externalHosts),
+          pageCount: pages.length,
+          eventType: creating ? "draft.created" : "draft.updated",
+        };
+        if (multiPage) {
+          versionEntry["pages"] = pageRecords;
+        }
+        // Objects are stored after this planning pass and before the metadata rows commit.
+        const objectPath = yield* ctx.blobs.ref(targetId, version, "index.html");
+        blobWrites.push({ ref: objectPath, text: indexHtml });
+        for (const page of extraPages) {
+          blobWrites.push({
+            ref: yield* ctx.blobs.ref(targetId, version, page.path),
+            text: page.html,
+          });
+        }
+        // Legacy files that had no row become rows now, as Python persists `versions`.
+        for (const [number, record] of records) {
+          if (!rows.has(number)) {
+            pendingVersions.push([number, record]);
+          }
+        }
+        pendingVersions.push([version, versionEntry]);
+        const storedWorkspace = workspace ?? (creating ? (input.defaultWorkspace ?? null) : null);
+        stored = {
+          ...draft,
           draftId: targetId,
           slug: effectiveSlug,
           title,
-          versionNumber: version,
-          publicUrl,
-          rawUrl: `${publicUrl}/raw`,
-          versionUrl,
-          versionId,
+          filename,
+          latestVersionNumber: version,
+          currentObject: objectPath,
           fileSha256: indexSha,
-          contentHash,
-          totalBytes,
-          unchanged,
-          requestId: audit["requestId"] ?? null,
-          ...(multiPage
-            ? {
-                pages: pages.map((page) => ({ path: page.path, url: `${publicUrl}/${page.path}` })),
-              }
-            : {}),
-          ...(Object.hasOwn(metadata, "theme") ? { theme: metadata["theme"] } : {}),
+          createdAt: orElse(draft["createdAt"], stamp),
+          updatedAt: stamp,
+          publicUrl,
+          accountId,
+          description: cleanText(description, 1000) ?? draft["description"] ?? null,
+          ...(storedWorkspace !== null ? { workspace: storedWorkspace } : {}),
+          ...(visibility !== null ? { visibility } : {}),
+          ...repoFields(metadata, draft),
         };
+      }
 
+      if (tags !== null) {
+        stored["tags"] = tags;
+      }
+      if (favorite === true) {
+        stored["favoritedAt"] = orElse(stored["favoritedAt"], stamp);
+      } else if (favorite === false) {
+        stored["favoritedAt"] = null;
+      }
+      const searchBody = extractPagesText(
+        [...pages]
+          .sort(
+            (a, b) =>
+              Number(a.path !== "index.html") - Number(b.path !== "index.html") ||
+              compareText(a.path, b.path),
+          )
+          .map((page) => page.html),
+      );
+
+      const versionUrl = `${baseUrl}/d/${targetId}/v/${version}${multiPage ? "/" : ""}`;
+      const result: Doc = {
+        draftId: targetId,
+        slug: effectiveSlug,
+        title,
+        versionNumber: version,
+        publicUrl,
+        rawUrl: `${publicUrl}/raw`,
+        versionUrl,
+        versionId,
+        fileSha256: indexSha,
+        contentHash,
+        totalBytes,
+        unchanged,
+        requestId: audit["requestId"] ?? null,
+        ...(multiPage
+          ? {
+              pages: pages.map((page) => ({ path: page.path, url: `${publicUrl}/${page.path}` })),
+            }
+          : {}),
+        ...(Object.hasOwn(metadata, "theme") ? { theme: metadata["theme"] } : {}),
+      };
+
+      // The row writes. They run at once when nothing is stored, else after the objects are.
+      const commit: Effect.Effect<Doc, UpsertError> = Effect.gen(function* () {
         yield* saveDraftRow(ctx.db, stored);
         for (const [number, record] of pendingVersions) {
           yield* insertVersionRow(ctx.db, targetId, number, record);
@@ -560,9 +709,24 @@ export const upsertDraft = (ctx: DraftsCtx, input: UpsertInput): Effect.Effect<D
           }
         }
         return { ...result, created: creating, replayed: false } as Doc;
-      }),
-    );
-  });
+      });
+      if (blobWrites.length === 0) {
+        return { kind: "done" as const, doc: yield* commit };
+      }
+      return {
+        kind: "stored" as const,
+        writes: blobWrites,
+        commit,
+        expect: {
+          draftId: targetId,
+          doc: existingRow?.doc ?? null,
+          requestKey,
+          slug,
+          slugOwner: slugDraft === undefined ? null : draftIdOf(slugDraft),
+        },
+      };
+    }),
+  );
 
 const tagsOf = (doc: Doc): ReadonlyArray<string> =>
   Array.isArray(doc["tags"])

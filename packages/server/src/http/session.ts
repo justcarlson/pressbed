@@ -265,7 +265,8 @@ export const tailscaleIdentity = (
       return undefined;
     }
     const account = yield* store.identityAccount(login, name, owner);
-    if (!isOwner) {
+    // The passive Tailscale login writes a principal row on a GET: the READ_ONLY fence skips it.
+    if (!isOwner && !(yield* ctx.shared.writeFence.isReadOnly)) {
       roles = roles ?? policy.openRoles();
       yield* store.upsertPrincipal({
         issuer: "tailscale",

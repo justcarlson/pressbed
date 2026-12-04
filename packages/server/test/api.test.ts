@@ -4,6 +4,7 @@ import { TestClock } from "effect/testing";
 import { join } from "node:path";
 import { Audit } from "@pressbed/core/audit";
 import type { Ctx, Early, Reply, Shared } from "../src/http/context.ts";
+import { makeWriteFence } from "../src/http/context.ts";
 import type { ServerConfig } from "../src/http/config.ts";
 import {
   deviceApi,
@@ -118,6 +119,7 @@ const testConfig = (auth: AuthConfig): ServerConfig => ({
   redirectViewBaseUrl: "",
   auth,
   oidc: undefined,
+  readOnly: false,
   readTimeoutSeconds: 30,
   maxHandlers: 8,
 });
@@ -137,6 +139,7 @@ const withApi = <A, E>(
         const store = yield* Store;
         const shared: Shared = {
           config: testConfig(auth),
+          writeFence: yield* makeWriteFence(false),
           store,
           rateLimiter: yield* RateLimiter.make,
           missLimiter: yield* MissLimiter.make,

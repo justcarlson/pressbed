@@ -140,6 +140,21 @@ describe("oidc transport", () => {
     }),
   );
 
+  it.live("applies the same endpoint rules over fetch, for a Worker", () =>
+    Effect.gen(function* () {
+      const kind = (url: string) =>
+        Effect.gen(function* () {
+          const transport = yield* OidcTransport;
+          return (yield* Effect.flip(transport.fetch(url))).kind;
+        }).pipe(Effect.provide(OidcTransport.layerFetch({ timeoutMs: 2_000 })));
+      assert.strictEqual(yield* kind("https://127.0.0.1/"), "address");
+      assert.strictEqual(yield* kind("https://[::1]/"), "address");
+      assert.strictEqual(yield* kind("http://example.test/"), "scheme");
+      assert.strictEqual(yield* kind("https://user:pw@example.test/"), "endpoint");
+      assert.strictEqual(yield* kind("nonsense"), "endpoint");
+    }),
+  );
+
   it.live("refuses a host name that resolves to a private address", () =>
     Effect.gen(function* () {
       assert.strictEqual(yield* transportKind("https://localhost:9/"), "address");

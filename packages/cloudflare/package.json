@@ -1,0 +1,30 @@
+{
+  "name": "@pressbed/cloudflare",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pressbed on Cloudflare: Worker and Durable Object entrypoint over the portable Store",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "node build.ts"
+  },
+  "dependencies": {
+    "@effect/sql-sqlite-do": "4.1.7",
+    "@pressbed/core": "workspace:*",
+    "@pressbed/server": "workspace:*",
+    "@pressbed/themes": "workspace:*",
+    "@pressbed/ui": "workspace:*",
+    "effect": "4.1.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261201.1",
+    "esbuild": "0.28.2",
+    "miniflare": "4.20260730.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

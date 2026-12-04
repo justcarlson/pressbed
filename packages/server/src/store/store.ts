@@ -8,22 +8,25 @@
  * `Store.layer(dataDir)` needs `Audit` (from `@pressbed/core`), `FileSystem` and `Path`. The database
  * file is `pressbed.db`, or an existing `tailplan.db` opened in place.
  */
-import { Context, Effect, FileSystem, Layer } from "effect";
-import type { Path } from "effect";
+import { Context, Effect, Layer, Semaphore } from "effect";
+import type { FileSystem, Path } from "effect";
 import * as Client from "effect/sql/SqlClient";
-import { SqliteClient } from "@effect/sql-sqlite-node";
-import { join, resolve } from "node:path";
 import { Audit, type AuditActor } from "@pressbed/core/audit";
-import { resolveDbPath } from "@pressbed/core/brand";
 import * as accounts from "./accounts.ts";
+import { ensureBlobSchema, type BlobStoreShape } from "./blob-store.ts";
 import type { AuthConfig, Identity } from "./rbac.ts";
 import * as dashboard from "./dashboard.ts";
 import { makeDb, type Db } from "./db.ts";
 import * as drafts from "./drafts.ts";
 import type { DraftsCtx } from "./drafts.ts";
 import { StorageError } from "./errors.ts";
-import { chmodPrivateFile, ensurePrivateDir, isRegularFile, probeWritable } from "./files.ts";
-import { SCHEMA_VERSION, prepareDatabase, readUserVersion } from "./schema.ts";
+import {
+  SCHEMA_VERSION,
+  prepareDatabase,
+  readUserVersion,
+  writeUserVersion,
+  type VersionStore,
+} from "./schema.ts";
 import * as sharing from "./sharing.ts";
 import { upsertDraft, type UpsertInput } from "./upsert.ts";
 import { truthy, type Doc } from "./util.ts";
@@ -55,36 +58,48 @@ const integrityFailed = (): StorageError =>
   new StorageError({ message: "Metadata database failed its integrity check." });
 
 /** `check_ready`: integrity, schema version, current draft objects and a writable folder. */
-const checkReady = (ctx: DraftsCtx, root: string): Effect.Effect<void, StorageError> =>
+/** `writable: false` skips the two probes that write, for a store behind the READ_ONLY fence. */
+const checkReady = (
+  ctx: DraftsCtx,
+  versions: VersionStore,
+  writable: boolean,
+): Effect.Effect<void, StorageError> =>
   Effect.gen(function* () {
     const { db } = ctx;
     const check = yield* db.all<{ readonly quick_check: string }>("PRAGMA quick_check");
     if (check.length !== 1 || check[0]?.quick_check !== "ok") {
       return yield* integrityFailed();
     }
-    if ((yield* readUserVersion(db)) !== SCHEMA_VERSION) {
+    if ((yield* readUserVersion(db, versions)) !== SCHEMA_VERSION) {
       return yield* new StorageError({
         message: "Metadata database has an unexpected schema version.",
       });
     }
     // Python writes the schema version inside a write transaction: this proves the database takes writes.
-    yield* db.tx(db.run(`PRAGMA user_version = ${SCHEMA_VERSION}`));
+    if (writable) {
+      yield* db.tx(writeUserVersion(db, SCHEMA_VERSION, versions));
+    }
     // Only the object path is read from each row: no document is parsed.
     const objects = yield* db.all<{ readonly path: string | null }>(
       "SELECT json_extract(doc, '$.currentObject') AS path FROM drafts",
     );
     for (const object of objects) {
-      if (object.path === null || !(yield* isRegularFile(object.path))) {
+      if (object.path === null || !(yield* ctx.blobs.isObject(object.path))) {
         return yield* new StorageError({ message: "Recorded draft object is unavailable." });
       }
     }
-    if (!(yield* probeWritable(root))) {
+    if (writable && !(yield* ctx.blobs.ready)) {
       return yield* new StorageError({ message: "Draft storage is not writable." });
     }
   });
 
-const buildStore = (db: Db, root: string, audit: Context.Service.Shape<typeof Audit>) => {
-  const ctx: DraftsCtx = { db, draftsDir: join(root, "drafts") };
+const buildStore = (
+  ctx: DraftsCtx,
+  root: string,
+  versions: VersionStore,
+  audit: Context.Service.Shape<typeof Audit>,
+) => {
+  const { db } = ctx;
 
   const record = (input: AuditCall): Effect.Effect<Doc, StorageError> =>
     Effect.gen(function* () {
@@ -110,7 +125,14 @@ const buildStore = (db: Db, root: string, audit: Context.Service.Shape<typeof Au
 
   return {
     root,
-    draftsDir: ctx.draftsDir,
+    /** The storage layer of the page objects: disk, Durable Object SQLite or R2. */
+    blobs: ctx.blobs,
+    /** The row-level SQL helper, for snapshots and tooling. */
+    db,
+    /** Rewrite `currentObject` to this storage's refs, checking each object (after a snapshot import). */
+    rebasePaths: drafts.rebaseDatabasePaths(ctx),
+    /** Where the schema version lives: `PRAGMA user_version` or the `schema_meta` row. */
+    versions,
 
     // Drafts: write.
     upsert: (input: UpsertInput) => upsertDraft(ctx, input),
@@ -199,55 +221,69 @@ const buildStore = (db: Db, root: string, audit: Context.Service.Shape<typeof Au
     listAudit: bindDb(db, accounts.listAudit),
 
     // Health.
-    checkReady: checkReady(ctx, root),
+    checkReady: checkReady(ctx, versions, true),
+    /** Readiness for a read-only server: every check except the ones that write. */
+    checkReadable: checkReady(ctx, versions, false),
   };
 };
 
 export type StoreShape = ReturnType<typeof buildStore>;
 
-const unavailable = (): StorageError =>
+export const unavailable = (): StorageError =>
   new StorageError({ message: "Metadata database is unavailable or unreadable." });
 
+/** How to open a Store over an existing `SqlClient`. */
+export interface StoreOptions {
+  /** The data folder on Node; a label (any text) on Workers. */
+  readonly root: string;
+  /** The page objects: a ready store, or one built from the open database. */
+  readonly blobs: BlobStoreShape | ((db: Db) => BlobStoreShape);
+  /** `pragma` on Node SQLite, `table` on Durable Object SQLite. */
+  readonly versions: VersionStore;
+  /** Runs after the schema is ready, for example to set the database file mode. */
+  readonly afterOpen?: Effect.Effect<void>;
+}
+
 export class Store extends Context.Service<Store, StoreShape>()("@pressbed/server/Store") {
-  /** Open `dataDir` as a Store. Fails with `StorageError` when the folder or database is unusable. */
+  /**
+   * Open `dataDir` as a Store on local disk and Node SQLite. Fails with `StorageError` when the
+   * folder or database is unusable. The Node pieces load on first use, so a Worker bundle that
+   * stubs `node-layer.ts` never pulls in `node:fs`.
+   */
   static layer(
     dataDir: string,
   ): Layer.Layer<Store, StorageError, Audit | FileSystem.FileSystem | Path.Path> {
-    const root = resolve(dataDir);
     return Layer.unwrap(
-      Effect.gen(function* () {
-        // Check before anything is created: an empty `pressbed.db` would hide a pre-SQLite folder.
-        const fs = yield* FileSystem.FileSystem;
-        const filename = yield* resolveDbPath(root).pipe(Effect.mapError(unavailable));
-        const hasDatabase = yield* fs.exists(filename).pipe(Effect.mapError(unavailable));
-        const hasLegacy = yield* fs
-          .exists(join(root, "metadata.json"))
-          .pipe(Effect.mapError(unavailable));
-        if (!hasDatabase && hasLegacy) {
-          return yield* new StorageError({
-            message: "Found a legacy metadata.json and no SQLite database. Migrate it first.",
-          });
-        }
-        yield* ensurePrivateDir(join(root, "drafts"));
-        yield* ensurePrivateDir(root);
-        const sqlite = SqliteClient.layer({ filename }).pipe(
-          Layer.catchTag("SqlError", () => Layer.effectContext(Effect.fail(unavailable()))),
-        );
-        return Layer.effect(Store, openStore(root, filename)).pipe(Layer.provide(sqlite));
-      }),
+      Effect.tryPromise({ try: () => import("./node-layer.ts"), catch: unavailable }).pipe(
+        Effect.map((node) => node.nodeStoreLayer(dataDir)),
+      ),
     );
+  }
+
+  /** Open a Store over a `SqlClient` in the context (Node SQLite or Durable Object SQLite). */
+  static layerWith(
+    options: StoreOptions,
+  ): Layer.Layer<Store, StorageError, Audit | Client.SqlClient> {
+    return Layer.effect(Store, openStore(options));
   }
 }
 
-const openStore = (root: string, dbPath: string) =>
+const openStore = (options: StoreOptions) =>
   Effect.gen(function* () {
     const sql = yield* Client.SqlClient;
     const audit = yield* Audit;
     const db = makeDb(sql);
-    const ctx: DraftsCtx = { db, draftsDir: join(root, "drafts") };
-    yield* prepareDatabase(db);
+    const blobs = typeof options.blobs === "function" ? options.blobs(db) : options.blobs;
+    const writeLock = yield* Semaphore.make(1);
+    const ctx: DraftsCtx = { db, blobs, writeLock };
+    yield* prepareDatabase(db, options.versions);
+    if (blobs.kind === "portable" && options.versions === "table") {
+      yield* ensureBlobSchema(db);
+    }
     yield* drafts.rebaseDatabasePaths(ctx);
     yield* drafts.backfillSearch(ctx);
-    yield* chmodPrivateFile(dbPath);
-    return Store.of(buildStore(db, root, audit));
+    if (options.afterOpen !== undefined) {
+      yield* options.afterOpen;
+    }
+    return Store.of(buildStore(ctx, options.root, options.versions, audit));
   });

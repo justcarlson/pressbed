@@ -23,7 +23,7 @@ import { buildId, registerAsset } from "../web/assets.ts";
 import { dashboardBundle } from "../dashboard/bundle.ts";
 import { dispatch } from "./app.ts";
 import type { ServerConfig } from "./config.ts";
-import { BodyReadError } from "./context.ts";
+import { BodyReadError, makeWriteFence } from "./context.ts";
 import type { Ctx, ListenerSettings, Reply, Shared } from "./context.ts";
 import { splitTarget } from "./pyurl.ts";
 import { prefixOf } from "./reply.ts";
@@ -345,6 +345,7 @@ export const serve = (
 
     const shared: Shared = {
       config,
+      writeFence: yield* makeWriteFence(config.readOnly),
       store,
       rateLimiter,
       missLimiter,

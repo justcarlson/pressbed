@@ -1,0 +1,194 @@
+import { SqliteClient } from "@effect/sql-sqlite-node";
+import { assert, describe, it } from "@effect/vitest";
+import { Effect, Layer, Predicate, Schema } from "effect";
+import { TestClock } from "effect/testing";
+import { existsSync, readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
+import { SqlBlobStore, sha256Bytes } from "../src/store/blob-store.ts";
+import {
+  SnapshotJson,
+  exportSnapshot,
+  importSnapshot,
+  verifyParity,
+  type Snapshot,
+} from "../src/store/snapshot.ts";
+import { Store } from "../src/store/store.ts";
+import {
+  auditCapture,
+  BASE,
+  FIXED_NOW,
+  copySeed,
+  page,
+  storeLayer,
+  tempDir,
+} from "./support/harness.ts";
+
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+
+const portableLayer = Store.layerWith({
+  root: "portable",
+  versions: "table",
+  blobs: (db) => SqlBlobStore(db),
+}).pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      auditCapture().layer,
+      SqliteClient.layer({ filename: ":memory:" }).pipe(Layer.orDie),
+    ),
+  ),
+);
+
+/** Run `body` on a Node store at `dir/<name>`. */
+const onNode = <A, E>(
+  dir: string,
+  name: string,
+  body: (store: Store["Service"]) => Effect.Effect<A, E>,
+) =>
+  Effect.gen(function* () {
+    const store = yield* Store;
+    return yield* body(store);
+  }).pipe(Effect.provide(storeLayer(join(dir, name))));
+
+const onPortable = <A, E>(body: (store: Store["Service"]) => Effect.Effect<A, E>) =>
+  Effect.gen(function* () {
+    const store = yield* Store;
+    return yield* body(store);
+  }).pipe(Effect.provide(portableLayer));
+
+const blobHashes = (snapshot: Snapshot): ReadonlyArray<readonly [string, string]> =>
+  snapshot.blobs.map((blob) => [blob.key, blob.sha256] as const);
+
+describe("snapshot move", () => {
+  it.effect("round-trips Node -> portable (Durable Object flavour) -> Node with exact parity", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        // Source: the folder that the retired Python server wrote, plus one new multi-page draft.
+        copySeed(join(dir, "source"));
+        const first = yield* onNode(dir, "source", (store) =>
+          Effect.gen(function* () {
+            yield* store.upsert({
+              files: [
+                { path: "index.html", html: page("Site", '<a href="a.html">a</a>') },
+                { path: "a.html", html: page("A", "<p>inner aardvark</p>") },
+              ],
+              baseUrl: BASE,
+            });
+            return yield* exportSnapshot(store, { frozen: true });
+          }),
+        );
+        assert.isTrue(first.blobs.length >= 4);
+        assert.strictEqual(first.manifest.tables["drafts"], 4);
+        // No path of the source machine in the snapshot.
+        assert.notInclude(JSON.stringify(first), dir);
+        const encoded = yield* Schema.encodeEffect(SnapshotJson)(first);
+        const wire = yield* Schema.decodeUnknownEffect(SnapshotJson)(encoded);
+        assert.deepStrictEqual(wire.manifest, first.manifest);
+
+        // Move 1: into a portable store (the Durable Object runtime shape).
+        const second = yield* onPortable((store) =>
+          Effect.gen(function* () {
+            const receipt = yield* importSnapshot(store, wire);
+            assert.isTrue(receipt.ok);
+            assert.strictEqual(receipt.versionStore, "table");
+            assert.strictEqual(receipt.targetSchemaVersion, 4);
+            assert.isTrue(receipt.tables.every((table) => table.ok));
+            assert.strictEqual(receipt.blobs.matched, first.blobs.length);
+            assert.deepStrictEqual(receipt.blobs.mismatches, []);
+            yield* store.checkReady;
+            // A new write on the moved data, then a new version of a moved draft.
+            const drafts = yield* store.allLiveDrafts;
+            const moved = text(drafts[0]?.["draftId"]);
+            const added = yield* store.upsert({
+              html: page("After", "<p>written after the move</p>"),
+              filename: "after.html",
+              baseUrl: BASE,
+            });
+            const bumped = yield* store.upsert({
+              html: page("Bumped", "<p>new version</p>"),
+              filename: "bumped.html",
+              draftId: moved,
+              baseUrl: BASE,
+            });
+            assert.isTrue(Number(bumped["versionNumber"]) >= 2);
+            const read = yield* store.getPage(text(added["draftId"]), null, "");
+            assert.include(read?.doc ?? "", "written after the move");
+            return yield* exportSnapshot(store, { frozen: true });
+          }),
+        );
+        assert.strictEqual(second.manifest.tables["drafts"], 5);
+        assert.strictEqual(second.blobs.length, first.blobs.length + 2);
+
+        // Move 2: back to a clean Node folder.
+        yield* onNode(dir, "target", (store) =>
+          Effect.gen(function* () {
+            const receipt = yield* importSnapshot(store, second);
+            assert.isTrue(receipt.ok);
+            assert.strictEqual(receipt.versionStore, "pragma");
+            assert.strictEqual(receipt.targetSchemaVersion, 4);
+            assert.deepStrictEqual(receipt.blobs.mismatches, []);
+            for (const table of receipt.tables) {
+              assert.strictEqual(table.actual, second.manifest.tables[table.table] ?? 0);
+            }
+            yield* store.checkReady;
+            const again = yield* exportSnapshot(store, { frozen: true });
+            assert.deepStrictEqual(blobHashes(again), blobHashes(second));
+            assert.deepStrictEqual(again.manifest, second.manifest);
+            const parity = yield* verifyParity(store, second.manifest);
+            assert.isTrue(parity.ok);
+          }),
+        );
+        const dbFile = join(dir, "target", "pressbed.db");
+        const raw = new DatabaseSync(dbFile, { readOnly: true });
+        const version = raw.prepare("PRAGMA user_version").get();
+        raw.close();
+        assert.strictEqual(Object.values(version ?? {})[0], 4);
+        for (const blob of second.blobs) {
+          const file = join(dir, "target", ...blob.key.split("/"));
+          assert.isTrue(existsSync(file));
+          assert.strictEqual(sha256Bytes(readFileSync(file)), blob.sha256);
+        }
+      }),
+    ),
+  );
+
+  it.effect("refuses a non-empty target and a corrupt payload", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        const snapshot = yield* onNode(dir, "one", (store) =>
+          Effect.gen(function* () {
+            yield* store.upsert({
+              html: page("One", "<p>x</p>"),
+              filename: "one.html",
+              baseUrl: BASE,
+            });
+            return yield* exportSnapshot(store, { frozen: false });
+          }),
+        );
+        assert.isFalse(snapshot.frozen);
+        const busy = yield* onNode(dir, "two", (store) =>
+          Effect.gen(function* () {
+            yield* store.upsert({
+              html: page("Two", "<p>y</p>"),
+              filename: "two.html",
+              baseUrl: BASE,
+            });
+            return yield* Effect.flip(importSnapshot(store, snapshot));
+          }),
+        );
+        assert.isTrue(Predicate.isTagged(busy, "ConflictError"));
+        const [first, ...rest] = snapshot.blobs;
+        const corrupt = {
+          ...snapshot,
+          blobs: first === undefined ? [] : [{ ...first, sha256: "0".repeat(64) }, ...rest],
+        };
+        const rejected = yield* onPortable((store) => Effect.flip(importSnapshot(store, corrupt)));
+        assert.isTrue(Predicate.isTagged(rejected, "InvalidInput"));
+      }),
+    ),
+  );
+});

@@ -4,6 +4,10 @@
  * The migration is the exact DDL of `tailplan_server._SCHEMA_STATEMENTS`, applied in one
  * `BEGIN IMMEDIATE` transaction with `PRAGMA user_version`. It never uses `SqliteMigrator`, so no
  * `effect_sql_migrations` table is created and a Python `Store` can open the file at any time.
+ *
+ * Durable Object SQLite (workerd) refuses `PRAGMA user_version`, `journal_mode` and `busy_timeout`.
+ * There the `portable` flavour keeps the version in a `schema_meta` row, and DO storage already
+ * provides durability and locking. A logical restore into Node SQLite stamps `user_version` again.
  */
 import { Effect } from "effect";
 import type { Db } from "./db.ts";
@@ -14,6 +18,12 @@ export { SCHEMA_VERSION };
 
 export const BUSY_TIMEOUT_MS = 5000;
 
+/** `pragma`: `PRAGMA user_version` (Node SQLite, Python-compatible). `table`: `schema_meta` row. */
+export type VersionStore = "pragma" | "table";
+
+export const SCHEMA_META_STATEMENT =
+  "CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID";
+
 interface VersionRow {
   readonly user_version: number | bigint;
 }
@@ -22,22 +32,55 @@ interface ModeRow {
   readonly journal_mode: string;
 }
 
-/** The `PRAGMA user_version` of the open database. */
-export const readUserVersion = (db: Db): Effect.Effect<number, StorageError> =>
-  Effect.map(db.get<VersionRow>("PRAGMA user_version"), (row) => Number(row?.user_version ?? 0));
+/** The schema version of the open database. */
+export const readUserVersion = (
+  db: Db,
+  versions: VersionStore = "pragma",
+): Effect.Effect<number, StorageError> =>
+  versions === "pragma"
+    ? Effect.map(db.get<VersionRow>("PRAGMA user_version"), (row) => Number(row?.user_version ?? 0))
+    : Effect.map(
+        db.get<{ readonly value: string }>(
+          "SELECT value FROM schema_meta WHERE key = 'user_version'",
+        ),
+        (row) => Number(row?.value ?? 0),
+      );
+
+/** Record a schema version. Call it inside the transaction that applied the statements. */
+export const writeUserVersion = (
+  db: Db,
+  version: number,
+  versions: VersionStore = "pragma",
+): Effect.Effect<void, StorageError> =>
+  versions === "pragma"
+    ? Effect.asVoid(db.run(`PRAGMA user_version = ${version}`))
+    : Effect.asVoid(
+        db.run(
+          "INSERT INTO schema_meta (key, value) VALUES ('user_version', ?)" +
+            " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+          [String(version)],
+        ),
+      );
 
 /** Apply connection pragmas, refuse a newer database, and migrate an older one. */
-export const prepareDatabase = (db: Db): Effect.Effect<void, StorageError> =>
+export const prepareDatabase = (
+  db: Db,
+  versions: VersionStore = "pragma",
+): Effect.Effect<void, StorageError> =>
   Effect.gen(function* () {
-    const mode = yield* db.get<ModeRow>("PRAGMA journal_mode=WAL");
-    if (String(mode?.journal_mode ?? "").toLowerCase() !== "wal") {
-      return yield* new StorageError({
-        message: "SQLite write-ahead logging is unavailable in the data directory.",
-      });
+    if (versions === "pragma") {
+      const mode = yield* db.get<ModeRow>("PRAGMA journal_mode=WAL");
+      if (String(mode?.journal_mode ?? "").toLowerCase() !== "wal") {
+        return yield* new StorageError({
+          message: "SQLite write-ahead logging is unavailable in the data directory.",
+        });
+      }
+      yield* db.run(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+    } else {
+      yield* db.run(SCHEMA_META_STATEMENT);
     }
-    yield* db.run(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
     yield* db.run("PRAGMA foreign_keys = ON");
-    const current = yield* readUserVersion(db);
+    const current = yield* readUserVersion(db, versions);
     if (current > SCHEMA_VERSION) {
       return yield* new StorageError({
         message: "Metadata database was written by a newer Pressbed version.",
@@ -49,7 +92,7 @@ export const prepareDatabase = (db: Db): Effect.Effect<void, StorageError> =>
     yield* db.tx(
       Effect.gen(function* () {
         // Re-read inside the write lock: another process may have migrated first.
-        const locked = yield* readUserVersion(db);
+        const locked = yield* readUserVersion(db, versions);
         if (locked > SCHEMA_VERSION) {
           return yield* new StorageError({
             message: "Metadata database was written by a newer Pressbed version.",
@@ -59,7 +102,7 @@ export const prepareDatabase = (db: Db): Effect.Effect<void, StorageError> =>
           for (const statement of SCHEMA_STATEMENTS[version] ?? []) {
             yield* db.run(statement);
           }
-          yield* db.run(`PRAGMA user_version = ${version}`);
+          yield* writeUserVersion(db, version, versions);
         }
       }),
     );

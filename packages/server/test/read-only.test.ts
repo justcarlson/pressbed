@@ -336,6 +336,18 @@ describe("admin snapshot routes", () => {
           ],
           ["blob key repeated", { ...exported, blobs: [first, first, ...blobs.slice(1)] }],
           [
+            "manifest repeats a blob",
+            { ...exported, manifest: { ...manifest, blobs: [...manifestBlobs, manifestBlobs[0]] } },
+          ],
+          [
+            "negative manifest count for a missing table",
+            {
+              ...exported,
+              tables: tables.filter((table) => table["name"] !== "drafts"),
+              manifest: { ...manifest, tables: { ...(manifest["tables"] as Doc), drafts: -1 } },
+            },
+          ],
+          [
             "blob key outside the draft layout",
             {
               ...exported,

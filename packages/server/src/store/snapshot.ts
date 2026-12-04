@@ -437,7 +437,7 @@ const checkPayload = (
       }
     }
     for (const [name, count] of Object.entries(snapshot.manifest.tables)) {
-      if (count > 0 && !seen.has(name)) {
+      if (count !== 0 && !seen.has(name)) {
         return yield* invalid(`Snapshot table ${name} is in its manifest but missing.`);
       }
     }
@@ -450,7 +450,10 @@ const checkPayload = (
       return yield* invalid(`Snapshot blob key ${badKey.key} is not a draft object key.`);
     }
     const manifest = new Map(snapshot.manifest.blobs.map((entry) => [entry.key, entry] as const));
-    if (manifest.size !== snapshot.blobs.length) {
+    if (
+      manifest.size !== snapshot.manifest.blobs.length ||
+      manifest.size !== snapshot.blobs.length
+    ) {
       return yield* invalid("Snapshot blobs do not match its manifest.");
     }
     const out: Array<{ readonly key: string; readonly bytes: Uint8Array }> = [];

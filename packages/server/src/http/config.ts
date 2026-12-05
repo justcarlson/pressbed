@@ -61,11 +61,11 @@ export interface ServerConfig {
   readonly oidc: Oidc.OidcConfig | undefined;
   readonly readTimeoutSeconds: number;
   readonly maxHandlers: number;
-  /** The share-card renderer (`PRESSBED_PREVIEW_RENDERER`). Server-only; default `classic-v1`. */
+  /** The share-card renderer (`PRESSBED_PREVIEW_RENDERER`). Server-only; default `pressbed-v2`, `classic-v1` rolls back. */
   readonly previewRenderer: PreviewPngV2.PreviewRendererVersion;
 }
 
-const PREVIEW_RENDERER_DEFAULT: PreviewPngV2.PreviewRendererVersion = "classic-v1";
+const PREVIEW_RENDERER_DEFAULT: PreviewPngV2.PreviewRendererVersion = "pressbed-v2";
 const decodePreviewRenderer = Schema.decodeUnknownEffect(PreviewPngV2.PreviewRendererVersion);
 
 // --- Flag parsing ------------------------------------------------------------------------------

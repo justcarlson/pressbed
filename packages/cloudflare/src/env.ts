@@ -13,7 +13,7 @@
  *   PRESSBED_OWNER_LOGIN      the Access email that owns this instance.
  *   PRESSBED_ALLOWED_LOGINS   comma-separated Access emails that may sign in. Empty allows any.
  *   PRESSBED_AUDIT_HMAC_KEY   the key for the audit `actor_hash`.
- *   PRESSBED_PREVIEW_RENDERER the share-card renderer: `classic-v1` (default) or `pressbed-v2`.
+ *   PRESSBED_PREVIEW_RENDERER the share-card renderer: `pressbed-v2` (default) or `classic-v1` (rollback).
  *
  * Each also reads its `TAILPLAN_*` alias.
  */
@@ -59,10 +59,10 @@ export const setting = (environ: Environ, suffix: string): string => {
 
 const decodePreviewRenderer = Schema.decodeUnknownOption(PreviewRendererVersion);
 
-/** The share-card renderer: `PRESSBED_PREVIEW_RENDERER`, default `classic-v1`. None when invalid. */
+/** The share-card renderer: `PRESSBED_PREVIEW_RENDERER`, default `pressbed-v2`. None when invalid. */
 const previewRendererOf = (environ: Environ): Option.Option<PreviewRendererVersion> => {
   const text = setting(environ, "PREVIEW_RENDERER");
-  return decodePreviewRenderer(text === "" ? "classic-v1" : text);
+  return decodePreviewRenderer(text === "" ? "pressbed-v2" : text);
 };
 
 export interface AccessSettings {
@@ -90,7 +90,7 @@ export const configProblem = (environ: Environ): string | undefined => {
     return "PRESSBED_SESSION_SECRET must differ from PRESSBED_TOKEN.";
   }
   if (Option.isNone(previewRendererOf(environ))) {
-    return "PRESSBED_PREVIEW_RENDERER must be classic-v1 or pressbed-v2.";
+    return "PRESSBED_PREVIEW_RENDERER must be pressbed-v2 or classic-v1.";
   }
   const hasTeam = setting(environ, "ACCESS_TEAM") !== "";
   const hasAud = setting(environ, "ACCESS_AUD") !== "";
@@ -135,6 +135,6 @@ export const serverConfigFromEnv = (environ: Environ): ServerConfig => {
     oidc: undefined,
     readTimeoutSeconds: 30,
     maxHandlers: 64,
-    previewRenderer: Option.getOrElse(previewRendererOf(environ), () => "classic-v1" as const),
+    previewRenderer: Option.getOrElse(previewRendererOf(environ), () => "pressbed-v2" as const),
   };
 };

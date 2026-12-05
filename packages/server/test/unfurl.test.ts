@@ -251,7 +251,7 @@ describe("black-box unfurl round-trip", () => {
 
               // Parse OG/Twitter tags from served HTML.
               const meta = parseMetaTags(res.text);
-              const expectedImage = `${base}/d/${draftId}/v/${route.expectedVersion}/preview.png`;
+              const expectedImage = `${base}/d/${draftId}/v/${route.expectedVersion}/preview.png?card=pressbed-v2`;
               assert.strictEqual(meta.get("og:title"), route.expectedTitle, ctx);
               assert.strictEqual(meta.get("og:url"), route.expectedUrl, ctx);
               assert.strictEqual(meta.get("og:image"), expectedImage, ctx);
@@ -265,7 +265,8 @@ describe("black-box unfurl round-trip", () => {
               assert.notInclude(res.text, "Spoofed", ctx);
 
               // Fetch the og:image URL with the same passive Tailscale caller (token: null).
-              const imagePath = new URL(meta.get("og:image") ?? "").pathname;
+              const imageUrl = new URL(meta.get("og:image") ?? "");
+              const imagePath = `${imageUrl.pathname}${imageUrl.search}`;
               const img = yield* passive(server, imagePath, caller.login, {
                 accept: "image/png",
               });

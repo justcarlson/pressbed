@@ -482,12 +482,17 @@ export const flowSharePageNav = (ctx: FlowContext): Promise<Outcome> =>
         () => page.locator(".pb-subnav a", { hasText: "API keys" }),
         (next) => next.pathname === "/cli/auth",
       ),
-      via(
-        // Pressbed > Drafts > <title> > Share: the third crumb is the draft title.
-        "the breadcrumb draft title",
-        () => page.locator("nav.pb-breadcrumb li:nth-child(3)"),
-        (next) => next.pathname === `/dashboard/drafts/${draftId}`,
-      ),
+      // Below 480 px the stylesheet hides the third crumb on purpose.
+      ...(ctx.viewportId === "mobile" || ctx.viewportId === "folded-portrait"
+        ? []
+        : [
+            via(
+              // Pressbed > Drafts > <title> > Share: the third crumb is the draft title.
+              "the breadcrumb draft title",
+              () => page.locator("nav.pb-breadcrumb li:nth-child(3) a"),
+              (next) => next.pathname === `/dashboard/drafts/${draftId}`,
+            ),
+          ]),
       via(
         "Done",
         () => page.getByRole("link", { name: "Done" }),

@@ -429,7 +429,8 @@ export const runAudit = (
     (browser) =>
       Effect.gen(function* () {
         const jobs = planJobs(rubric, args.filter);
-        if (jobs.length === 0) {
+        const flows = planFlows(rubric, args.filter);
+        if (jobs.length === 0 && flows.length === 0) {
           return yield* new AuditError({ message: "The filter matches no capture." });
         }
         const captures = yield* Effect.forEach(
@@ -437,11 +438,9 @@ export const runAudit = (
           (job) => captureOne(browser, target, rubric, args.out, job),
           { concurrency: CONCURRENCY },
         );
-        const flowResults = yield* Effect.forEach(
-          planFlows(rubric, args.filter),
-          (job) => runFlow(browser, target, job),
-          { concurrency: 2 },
-        );
+        const flowResults = yield* Effect.forEach(flows, (job) => runFlow(browser, target, job), {
+          concurrency: 2,
+        });
         const captureResults = captures.flatMap((capture) =>
           capture.checks.map((check): SurfaceCheckResultType => ({
             surface: capture.job.surface.id,

@@ -207,14 +207,19 @@ const collect = (args: CollectArgs): PageMeasure => {
       textOverflow: getComputedStyle(input).textOverflow,
     }));
 
-  // The open popup: the outermost match of each overlay selector.
+  // The open popup: the outermost match of each overlay selector. An inline dialog is page
+  // content, not an overlay. A floating .pb-popup (an open select inside a dialog) stays
+  // measured even when a dialog contains it.
   const overlaySelector =
-    '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], .pb-popover-popup, .pb-drawer-popup, .pb-popup:not([hidden])';
+    '[role="dialog"]:not([data-inline]), [role="alertdialog"]:not([data-inline]), [role="menu"], [role="listbox"], .pb-popover-popup, .pb-drawer-popup, .pb-popup:not([hidden]):not([data-inline])';
   const matches = [...document.querySelectorAll(overlaySelector)];
   const itemSelector =
     'button, a[href], input:not([type="hidden"]), select, textarea, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="tab"]';
   const overlays = matches
-    .filter((el) => !matches.some((other) => other !== el && other.contains(el)))
+    .filter(
+      (el) =>
+        el.matches(".pb-popup") || !matches.some((other) => other !== el && other.contains(el)),
+    )
     .map((el) => {
       const rect = el.getBoundingClientRect();
       const isVisible = visible(el);

@@ -1,0 +1,349 @@
+{
+  "round": 2,
+  "rubricVersion": "1.0.0",
+  "reviewers": [
+    {
+      "reviewer": "claude-fable-5-2",
+      "model": "claude-fable-5-2",
+      "overall": 8.33
+    },
+    {
+      "reviewer": "claude-opus-5-5",
+      "model": "claude-opus-5-5",
+      "overall": 8.74
+    },
+    {
+      "reviewer": "gemini-4-carbon",
+      "model": "gemini-4-carbon",
+      "overall": 9.83
+    }
+  ],
+  "overall": {
+    "mean": 8.97,
+    "median": 8.74
+  },
+  "byDimension": {
+    "D1": {
+      "mean": 9.11,
+      "median": 8.92
+    },
+    "D2": {
+      "mean": 8.98,
+      "median": 8.7
+    },
+    "D3": {
+      "mean": 8.69,
+      "median": 8.48
+    },
+    "D4": {
+      "mean": 9.2,
+      "median": 8.96
+    },
+    "D5": {
+      "mean": 9.03,
+      "median": 8.77
+    },
+    "D6": {
+      "mean": 8.79,
+      "median": 8.63
+    }
+  },
+  "bySurface": {
+    "dashboard": {
+      "mean": 8.79,
+      "median": 8.52,
+      "byDimension": {
+        "D1": {
+          "mean": 9.03,
+          "median": 8.8
+        },
+        "D2": {
+          "mean": 8.93,
+          "median": 8.6
+        },
+        "D3": {
+          "mean": 8.27,
+          "median": 8
+        },
+        "D4": {
+          "mean": 8.9,
+          "median": 8.8
+        },
+        "D5": {
+          "mean": 8.93,
+          "median": 8.5
+        },
+        "D6": {
+          "mean": 8.67,
+          "median": 8.4
+        }
+      }
+    },
+    "dashboard-favorites": {
+      "mean": 8.99,
+      "median": 8.72,
+      "byDimension": {
+        "D1": {
+          "mean": 9.1,
+          "median": 8.9
+        },
+        "D2": {
+          "mean": 9.17,
+          "median": 9
+        },
+        "D3": {
+          "mean": 8.6,
+          "median": 8.3
+        },
+        "D4": {
+          "mean": 9.3,
+          "median": 9
+        },
+        "D5": {
+          "mean": 9.03,
+          "median": 8.8
+        },
+        "D6": {
+          "mean": 8.77,
+          "median": 8.6
+        }
+      }
+    },
+    "dashboard-empty": {
+      "mean": 9.12,
+      "median": 8.87,
+      "byDimension": {
+        "D1": {
+          "mean": 9.3,
+          "median": 9
+        },
+        "D2": {
+          "mean": 9.3,
+          "median": 9
+        },
+        "D3": {
+          "mean": 8.77,
+          "median": 8.7
+        },
+        "D4": {
+          "mean": 9.33,
+          "median": 9
+        },
+        "D5": {
+          "mean": 9.03,
+          "median": 8.8
+        },
+        "D6": {
+          "mean": 9,
+          "median": 8.7
+        }
+      }
+    },
+    "connect": {
+      "mean": 9.11,
+      "median": 9,
+      "byDimension": {
+        "D1": {
+          "mean": 9.17,
+          "median": 9.1
+        },
+        "D2": {
+          "mean": 9.13,
+          "median": 9
+        },
+        "D3": {
+          "mean": 9.13,
+          "median": 9
+        },
+        "D4": {
+          "mean": 9.2,
+          "median": 9.1
+        },
+        "D5": {
+          "mean": 9.1,
+          "median": 8.9
+        },
+        "D6": {
+          "mean": 8.93,
+          "median": 8.9
+        }
+      }
+    },
+    "draft-detail": {
+      "mean": 8.79,
+      "median": 8.48,
+      "byDimension": {
+        "D1": {
+          "mean": 9.1,
+          "median": 8.9
+        },
+        "D2": {
+          "mean": 8.47,
+          "median": 8
+        },
+        "D3": {
+          "mean": 8.53,
+          "median": 8.2
+        },
+        "D4": {
+          "mean": 9.1,
+          "median": 8.9
+        },
+        "D5": {
+          "mean": 8.97,
+          "median": 8.5
+        },
+        "D6": {
+          "mean": 8.6,
+          "median": 8.4
+        }
+      }
+    },
+    "draft-share": {
+      "mean": 8.73,
+      "median": 8.58,
+      "byDimension": {
+        "D1": {
+          "mean": 8.97,
+          "median": 8.7
+        },
+        "D2": {
+          "mean": 8.8,
+          "median": 8.6
+        },
+        "D3": {
+          "mean": 7.97,
+          "median": 8
+        },
+        "D4": {
+          "mean": 9.07,
+          "median": 8.9
+        },
+        "D5": {
+          "mean": 9.03,
+          "median": 8.8
+        },
+        "D6": {
+          "mean": 8.57,
+          "median": 8.5
+        }
+      }
+    },
+    "sign-in": {
+      "mean": 9.16,
+      "median": 9.07,
+      "byDimension": {
+        "D1": {
+          "mean": 9.2,
+          "median": 9.2
+        },
+        "D2": {
+          "mean": 9.13,
+          "median": 9
+        },
+        "D3": {
+          "mean": 9.17,
+          "median": 9
+        },
+        "D4": {
+          "mean": 9.37,
+          "median": 9.2
+        },
+        "D5": {
+          "mean": 9.1,
+          "median": 9
+        },
+        "D6": {
+          "mean": 8.97,
+          "median": 9
+        }
+      }
+    },
+    "cli-auth": {
+      "mean": 9.03,
+      "median": 8.73,
+      "byDimension": {
+        "D1": {
+          "mean": 9.07,
+          "median": 8.9
+        },
+        "D2": {
+          "mean": 9.07,
+          "median": 8.8
+        },
+        "D3": {
+          "mean": 9,
+          "median": 8.6
+        },
+        "D4": {
+          "mean": 9.23,
+          "median": 9
+        },
+        "D5": {
+          "mean": 9,
+          "median": 8.7
+        },
+        "D6": {
+          "mean": 8.8,
+          "median": 8.6
+        }
+      }
+    },
+    "cli-activate": {
+      "mean": 8.98,
+      "median": 8.72,
+      "byDimension": {
+        "D1": {
+          "mean": 9.07,
+          "median": 8.8
+        },
+        "D2": {
+          "mean": 8.83,
+          "median": 8.6
+        },
+        "D3": {
+          "mean": 8.8,
+          "median": 8.5
+        },
+        "D4": {
+          "mean": 9.27,
+          "median": 9
+        },
+        "D5": {
+          "mean": 9.1,
+          "median": 8.9
+        },
+        "D6": {
+          "mean": 8.83,
+          "median": 8.6
+        }
+      }
+    }
+  },
+  "deltaVsPrev": {
+    "overall": 1.99,
+    "byDimension": {
+      "D1": 1.84,
+      "D2": 1.81,
+      "D3": 2.07,
+      "D4": 2.04,
+      "D5": 1.99,
+      "D6": 2.18
+    }
+  },
+  "agreedDefects": [],
+  "deterministic": {
+    "passRate": 1,
+    "failed": 0,
+    "regressions": 0
+  },
+  "stop": {
+    "pass": false,
+    "reachedTarget": false,
+    "target": 10,
+    "convergenceFloor": 9.5,
+    "reasons": [
+      "Consensus 8.97 is under the floor 9.5."
+    ]
+  }
+}

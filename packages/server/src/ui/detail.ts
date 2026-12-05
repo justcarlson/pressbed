@@ -1,7 +1,7 @@
 /**
- * `/dashboard/drafts/:ref`: one draft. A header with the actions, the latest-version summary, the
- * version history and the danger zone, plus a properties rail. Below 1024px the cards stack in
- * reading order with the danger zone last; a phone keeps the header actions under the title.
+ * `/dashboard/drafts/:ref`: one draft. A header with the actions, the latest-version summary beside
+ * a properties rail, then the version history and the danger zone across the full width. Below
+ * 1024px the cards stack in that order; a phone keeps the header actions under the title.
  */
 import type { Html } from "effect/ui/html";
 import {
@@ -528,13 +528,7 @@ export const detailPage = (h: H, chrome: Chrome, model: Model, initial: DetailDa
       header(h, model, live),
       noticeOf(h, model),
       h.div.class("pb-detail-grid").children(
-        h.div
-          .class("pb-detail-main")
-          .children(
-            summaryCard(h, chrome, model, live),
-            versionTable(h, chrome, live),
-            owner ? dangerZone(h, model, live) : undefined,
-          ),
+        h.div.class("pb-detail-main").children(summaryCard(h, chrome, model, live)),
         h.aside
           .class("pb-detail-rail")
           .attr("aria-label", "Properties")
@@ -543,6 +537,8 @@ export const detailPage = (h: H, chrome: Chrome, model: Model, initial: DetailDa
             owner ? tagsCard(h, model, live) : undefined,
             metaCard(h, live),
           ),
+        h.div.class("pb-detail-wide").children(versionTable(h, chrome, live)),
+        owner ? h.div.class("pb-detail-wide").children(dangerZone(h, model, live)) : undefined,
       ),
       shareDialog(h, model, live.title, sharing),
       auditDrawer(h, model, live),

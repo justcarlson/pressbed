@@ -36,11 +36,11 @@ export const MANAGEMENT_CSS = `
 .pb-page-head { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-4); }
 .pb-page-head h1 { margin: 0; font-size: var(--text-24); line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
 .pb-count { color: var(--muted-foreground); font-size: var(--text-14); font-variant-numeric: tabular-nums; }
-.pb-page-sub { margin: 0 0 var(--space-4); color: var(--muted-foreground); }
+.pb-page-sub { margin: 0 0 var(--space-4); max-width: 56ch; color: var(--muted-foreground); text-wrap: balance; }
 .pb-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 36px; margin-bottom: var(--space-3); }
-.pb-view-tabs { display: flex; gap: var(--space-1); min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.pb-view-tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .pb-view-tab {
-  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 var(--space-3);
+  display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 12px;
   border-radius: var(--radius-sm); color: var(--muted-foreground); text-decoration: none;
   font-size: var(--text-13); font-weight: 500; white-space: nowrap;
   transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
@@ -91,9 +91,10 @@ export const MANAGEMENT_CSS = `
    actions overlay the right end on hover, so a resting row has no empty track. A touch screen has
    no hover: there the row keeps one 44px menu track at the end and no checkbox. */
 :root { --row-cols: 28px minmax(0, 1fr) 200px minmax(88px, 112px) 40px 56px; }
-@media (max-width: 1024px) { :root { --row-cols: 28px minmax(0, 1fr) 120px minmax(88px, 112px) 32px 48px; } }
 @media (hover: none) { :root { --row-cols: 44px minmax(0, 1fr) 200px minmax(88px, 112px) 40px 56px 44px; } }
-@media (hover: none) and (max-width: 1024px) { :root { --row-cols: 44px minmax(0, 1fr) 120px minmax(88px, 112px) 32px 48px 44px; } }
+/* Up to 1024px is tablet class: the touch row whatever pointer the browser reports, so every view
+   at 768px draws the same 44px controls and row menu. */
+@media (max-width: 1024px) { :root { --row-cols: 44px minmax(0, 1fr) 120px minmax(88px, 112px) 32px 48px 44px; } }
 .pb-list { display: block; }
 .pb-group-head {
   position: sticky; top: var(--sticky-top); z-index: 5; display: flex; align-items: center; gap: var(--space-2);
@@ -117,7 +118,7 @@ export const MANAGEMENT_CSS = `
 .pb-row-version { grid-column: 5; }
 .pb-row-age { grid-column: 6; }
 .pb-row-select { display: none; }
-@media (hover: hover) {
+@media (hover: hover) and (min-width: 1025px) {
   .pb-row-select {
     position: absolute; z-index: 1; left: calc(var(--gutter) * -1); top: 0; bottom: 0; width: var(--gutter);
     display: grid; place-items: center; opacity: 0;
@@ -149,7 +150,7 @@ export const MANAGEMENT_CSS = `
 .pb-row-actions { position: relative; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); }
 .pb-row-actions .pb-button { height: 28px; }
 .pb-row-actions .pb-icon-button { width: 28px; }
-@media (hover: hover) {
+@media (hover: hover) and (min-width: 1025px) {
   /* An opaque overlay on the right end: it covers version and age only while the row is active. */
   .pb-row-actions {
     position: absolute; top: 0; bottom: 1px; right: 0; padding: 0 var(--space-3) 0 var(--space-4);
@@ -158,7 +159,7 @@ export const MANAGEMENT_CSS = `
   .pb-row[data-selected] .pb-row-actions { background: color-mix(in srgb, var(--accent) 10%, var(--background)); }
   .pb-row:hover .pb-row-actions, .pb-row:focus-within .pb-row-actions, .pb-row[data-selected] .pb-row-actions, .pb-row[data-cursor] .pb-row-actions { opacity: 1; }
 }
-@media (hover: none) {
+@media (hover: none), (max-width: 1024px) {
   .pb-row > .pb-row-actions { grid-column: 7; justify-content: center; }
   .pb-row-actions .pb-button:not(.pb-icon-button) { display: none; }
   .pb-row-actions .pb-icon-button { width: 44px; height: 44px; }
@@ -186,6 +187,7 @@ export const MANAGEMENT_CSS = `
 /* Mobile and the folded phone: a two-line touch row with the same menu in every view. */
 @media (max-width: 767px) {
   .pb-search > .pb-kbd { display: none; }
+  .pb-search .pb-input { padding-right: 12px; }
   .pb-row {
     grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-rows: auto auto; column-gap: var(--space-1);
     height: auto; min-height: 56px; padding: 0 var(--space-1);
@@ -194,8 +196,11 @@ export const MANAGEMENT_CSS = `
   .pb-row > .pb-row-main { grid-area: 1 / 2; padding: 0; }
   .pb-row > .pb-row-meta {
     grid-area: 2 / 2; display: grid; grid-template-columns: minmax(0, 1fr) auto 28px 48px; align-items: center;
-    column-gap: var(--space-2); margin-top: -8px; padding-bottom: var(--space-2); min-width: 0;
+    column-gap: var(--space-3); margin-top: -8px; padding-bottom: var(--space-2); min-width: 0;
   }
+  /* Tags shrink before "+N" does: the count chip always shows whole, never a clipped sliver. */
+  .pb-row-tags .pb-tag { flex: 0 1 auto; min-width: 0; }
+  .pb-row-tags .pb-more-n { flex: none; white-space: nowrap; }
   .pb-row-meta > .pb-row-tags { grid-column: 1; }
   .pb-row-meta > .pb-row-access { grid-column: 2; }
   .pb-row-meta > .pb-row-version { grid-column: 3; }
@@ -218,7 +223,11 @@ export const MANAGEMENT_CSS = `
 @media (min-width: 768px) and (max-width: 1023px) {
   .pb-fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (max-width: 640px) {
+  .pb-tag { max-width: 78px; }
+}
 @media (max-width: 420px) {
+  .pb-toolbar-right .pb-popover-root .pb-button { padding: 0 10px; }
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
   .pb-toolbar { gap: var(--space-1); margin-bottom: var(--space-1); }
@@ -288,7 +297,9 @@ export const MANAGEMENT_CSS = `
 .pb-page-head-stack { display: grid; gap: var(--space-2); }
 .pb-page-head-stack .pb-page-sub { margin: 0; }
 .pb-cmd-pill { display: inline-block; padding: 1px var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); font: var(--text-13)/20px var(--font-mono); }
-.pb-keys .pb-card-pad, .pb-activate .pb-card-pad { padding: var(--space-5); }
+.pb-keys .pb-card-pad, .pb-activate .pb-card-pad { padding: var(--space-6); }
+.pb-activate .pb-card { max-width: 520px; }
+.pb-activate .pb-code-input.pb-input { flex: 1 1 240px; max-width: none; }
 .pb-key-form > .pb-field-label, .pb-activate-form > .pb-field-label { font-size: var(--text-13); font-weight: 500; }
 .pb-keys .pb-card h2 { margin: 0 0 var(--space-3); }
 .pb-key-form, .pb-activate-form { display: grid; gap: var(--space-2); margin: 0; }
@@ -321,7 +332,7 @@ export const MANAGEMENT_CSS = `
 .pb-auth-card label { font-size: var(--text-13); font-weight: 500; }
 .pb-auth-card .pb-input { height: var(--control-md); background: var(--card); border-color: var(--border-strong); }
 .pb-auth-card .pb-button { width: 100%; height: var(--control-md); text-decoration: none; }
-.pb-auth-note code { font: var(--text-12) var(--font-mono); color: var(--foreground); }
+.pb-auth-note code { font: var(--text-12) var(--font-mono); color: var(--foreground); white-space: nowrap; }
 .pb-auth-divider { display: flex; align-items: center; gap: var(--space-3); color: var(--muted-foreground); font-size: var(--text-12); }
 .pb-auth-divider::before, .pb-auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .pb-auth-note { margin: 0; color: var(--muted-foreground); font-size: var(--text-12); }
@@ -329,7 +340,8 @@ export const MANAGEMENT_CSS = `
   .pb-auth-page { place-items: start center; overflow: auto; }
 }
 
-/* Draft page: 8 + 4 columns. Below 1024px the cards stack in reading order, danger zone last. */
+/* Draft page: the latest version (8 columns) beside the properties rail (4), then the version
+   history and the danger zone across the full width. Below 1024px every card stacks in that order. */
 .pb-detail { display: grid; gap: var(--space-4); }
 .pb-detail > .pb-notice { margin: 0; }
 .pb-detail-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-4); }
@@ -340,6 +352,7 @@ export const MANAGEMENT_CSS = `
 .pb-detail-sub { grid-column: 1 / -1; margin: 0; color: var(--muted-foreground); }
 .pb-detail-head > .pb-notice { grid-column: 1 / -1; margin: 0; }
 .pb-detail-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.pb-detail-wide { grid-column: 1 / -1; min-width: 0; }
 .pb-detail-main { grid-column: span 8; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
 .pb-detail-rail { grid-column: span 4; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
 .pb-card h2 { margin: 0; font-size: var(--text-16); line-height: 24px; font-weight: 600; }
@@ -362,10 +375,12 @@ export const MANAGEMENT_CSS = `
 /* Commit takes whatever width is left and truncates; the other columns keep their content width. */
 .pb-version-commit { width: 100%; max-width: 0; }
 .pb-version-commit .pb-td-val { display: flex; }
-.pb-version-ref .pb-td-val { max-width: 150px; }
-.pb-version-ref .pb-td-val > .pb-truncate { flex: 0 1 auto; }
-/* A narrow main column keeps Commit readable: the ref moves into the commit tooltip. */
-@media (min-width: 768px) and (max-width: 1279px) { .pb-version-table .pb-version-ref { display: none; } }
+/* Branch and short SHA in two tracks, so every SHA starts on one left edge. */
+.pb-version-table .pb-version-ref { width: 280px; }
+.pb-version-ref .pb-td-val { display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: var(--space-2); align-items: baseline; width: 208px; }
+.pb-version-ref .pb-td-val > code { grid-column: 2; }
+/* A tablet keeps Commit readable: the ref moves into the commit tooltip. */
+@media (min-width: 768px) and (max-width: 1023px) { .pb-version-table .pb-version-ref { display: none; } }
 .pb-version-num { font-weight: 600; }
 .pb-version-table code { flex: none; font: var(--text-12) var(--font-mono); color: var(--muted-foreground); }
 .pb-version-actions { display: flex; justify-content: flex-end; align-items: center; gap: 2px; flex-wrap: nowrap; }
@@ -393,14 +408,13 @@ export const MANAGEMENT_CSS = `
 .pb-meta-url { display: flex; align-items: center; gap: var(--space-1); }
 .pb-meta-url .pb-icon-button { flex: none; }
 .pb-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.pb-audit { font-size: var(--text-13); }
+.pb-audit { font-size: var(--text-13); align-items: baseline; }
 .pb-audit-hash { display: flex; align-items: center; gap: var(--space-1); }
 .pb-audit-hash .pb-icon-button { flex: none; }
 @media (max-width: 1023px) {
   /* The two columns dissolve so every card joins one list: main, then rail, then the danger zone. */
   .pb-detail-main, .pb-detail-rail { display: contents; }
   .pb-detail-grid > * , .pb-detail-main > *, .pb-detail-rail > * { grid-column: 1 / -1; min-width: 0; }
-  .pb-detail-main > .pb-danger { order: 1; }
 }
 @media (max-width: 767px) {
   .pb-detail-head { grid-template-columns: minmax(0, 1fr); }
@@ -411,18 +425,34 @@ export const MANAGEMENT_CSS = `
   .pb-detail-actions .pb-icon-button { width: 44px; height: 44px; }
   .pb-summary-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pb-danger-row { flex-direction: column; align-items: stretch; }
-  /* The version table becomes one card per version. */
+  /* The version table becomes one compact card per version:
+       v5 Current ............ 62.5 KB · 2m ago
+       Commit message ........ main · a1b8192
+       Open  Raw  Audit */
   .pb-version-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .pb-version-table, .pb-version-table tbody, .pb-version-table tr, .pb-version-table td { display: block; }
-  .pb-version-table tr { padding: var(--space-3); border-bottom: 1px solid var(--border); }
+  .pb-version-table, .pb-version-table tbody { display: block; }
+  .pb-version-table tr {
+    display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); row-gap: 0;
+    padding: var(--space-2) var(--space-3) 0; border-bottom: 1px solid var(--border); line-height: 18px;
+  }
+  .pb-version-table tr::before, .pb-version-table tr::after { content: ""; flex-basis: 100%; height: 0; }
+  .pb-version-table tr::before { order: 4; }
+  .pb-version-table tr::after { order: 7; }
   .pb-version-table tr:last-child { border-bottom: 0; }
-  .pb-version-table td { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: var(--space-2); height: auto; padding: var(--space-1) 0; border: 0; text-align: left; white-space: normal; }
-  .pb-version-table td .pb-td-val, .pb-version-commit .pb-td-val, .pb-version-ref .pb-td-val { max-width: 100%; }
-  .pb-version-table td.pb-version-commit { width: auto; max-width: none; }
-  .pb-version-table td::before { content: attr(data-label); color: var(--muted-foreground); font-size: var(--text-12); }
-  .pb-version-table td.pb-version-cell-actions::before { content: none; }
-  .pb-version-table td.pb-version-cell-actions { display: block; }
-  .pb-version-actions { justify-content: flex-start; flex-wrap: wrap; }
+  .pb-version-table td { display: block; height: auto; padding: 0; border: 0; text-align: left; white-space: nowrap; min-width: 0; }
+  .pb-version-table td:nth-child(1) { order: 1; flex: 1 1 auto; }
+  .pb-version-table td[data-label="Size"] { order: 2; flex: none; color: var(--muted-foreground); font-size: var(--text-12); }
+  .pb-version-table td[data-label="Published"] { order: 3; flex: none; color: var(--muted-foreground); font-size: var(--text-12); font-variant-numeric: tabular-nums; }
+  .pb-version-table td[data-label="Published"]::before { content: "·" / ""; margin-right: var(--space-2); }
+  .pb-version-table td.pb-version-commit { order: 5; flex: 1 1 0; width: auto; max-width: none; }
+  .pb-version-table td.pb-version-ref { order: 6; flex: 0 1 auto; width: auto; max-width: 45%; color: var(--muted-foreground); }
+  .pb-version-ref .pb-td-val { display: flex; gap: 0; width: auto; }
+  .pb-version-ref .pb-td-val > .pb-truncate { flex: 0 1 auto; font-size: var(--text-12); }
+  .pb-version-ref .pb-td-val > .pb-truncate + code::before { content: "·" / ""; margin: 0 6px; }
+  .pb-version-table td.pb-version-cell-actions { order: 8; flex: 1 1 100%; margin: 0 0 0 -8px; }
+  .pb-version-table td:nth-child(1) .pb-badge { line-height: 16px; }
+  .pb-version-table td .pb-td-val { max-width: 100%; }
+  .pb-version-actions { justify-content: flex-start; flex-wrap: nowrap; gap: var(--space-1); }
   .pb-version-actions > * { min-height: 44px; min-width: 44px; }
 }
 
@@ -434,7 +464,7 @@ export const MANAGEMENT_CSS = `
 /* Invite and people rows share one grid, so role selects and the trailing buttons line up. */
 .pb-share-col { display: grid; grid-template-columns: minmax(0, 1fr) 112px auto; gap: var(--space-3) var(--space-2); align-content: start; min-width: 0; }
 .pb-share-col > * { grid-column: 1 / -1; min-width: 0; }
-.pb-share-invite { display: grid; grid-template-columns: subgrid; column-gap: var(--space-2); align-items: center; margin: 0; }
+.pb-share-invite { display: grid; grid-template-columns: subgrid; gap: var(--space-2); align-items: center; margin: 0; }
 .pb-share-invite .pb-select, .pb-share-invite .pb-select-trigger, .pb-share-person .pb-select, .pb-share-person .pb-select-trigger { width: 100%; min-width: 0; }
 .pb-share-access-row .pb-select { flex: 0 1 auto; min-width: 0; }
 .pb-share-heading, .pb-share-access h3 { margin: 0; font-size: var(--text-13); font-weight: 600; }
@@ -456,6 +486,8 @@ export const MANAGEMENT_CSS = `
 .pb-share-footer a.pb-icon-button { flex: none; }
 @media (max-width: 560px) {
   .pb-share-card.pb-dialog { width: 100%; padding: var(--space-4); }
+  .pb-share-col { grid-template-columns: minmax(0, 1fr) 104px auto; }
+  .pb-share-ident { gap: var(--space-2); }
   .pb-share-invite > :first-child { grid-column: 1 / -1; }
   .pb-share-invite > :nth-child(2) { grid-column: 1 / 3; }
   .pb-share-footer { flex-wrap: wrap; }
@@ -503,7 +535,7 @@ export const MANAGEMENT_CSS = `
 }
 
 /* Touch: every control on a phone or a coarse pointer is at least 44px. */
-@media (pointer: coarse), (max-width: 767px) {
+@media (pointer: coarse), (max-width: 1024px) {
   .pb-mark { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
   .pb-breadcrumb a { min-width: 44px; min-height: 44px; line-height: 44px; text-align: center; }
   .pb-subnav a, .pb-view-tab { height: 44px; min-width: 44px; justify-content: center; }

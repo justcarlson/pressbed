@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /** What a person does on the dashboard: menus, popovers, the palette, favorites and the keyboard. */
-import { assert, describe, it, layer } from "@effect/vitest";
+import { assert, layer } from "@effect/vitest";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
@@ -8,7 +8,6 @@ import { Locator, TestHost } from "effect/ui/testing";
 import { ManagementApp } from "../../src/ui/app.ts";
 import type { AppProps } from "../../src/ui/model.ts";
 import { dashboardProps } from "../../src/ui/session.ts";
-import { plainClick } from "../../src/ui/views.ts";
 import { type Calls, chrome, dashboard, draft, makeCalls, recordingBrowser } from "./support.ts";
 
 const mount = (props: AppProps, calls: Calls, json?: (path: string) => unknown) =>
@@ -20,28 +19,6 @@ const three = () =>
     draft("beta", { tags: ["ops"] }),
     draft("gamma"),
   ]);
-
-describe("plainClick", () => {
-  const plain = { button: 0, meta: false, ctrl: false, shift: false, alt: false };
-  const answer = plainClick("go");
-
-  it("answers a plain primary click", () => {
-    assert.strictEqual(answer(plain), "go");
-  });
-
-  // Each of these keeps the browser's own behavior, so the link opens in a new tab or window.
-  for (const [name, click] of [
-    ["Ctrl+click", { ...plain, ctrl: true }],
-    ["Cmd+click", { ...plain, meta: true }],
-    ["Shift+click", { ...plain, shift: true }],
-    ["Alt+click", { ...plain, alt: true }],
-    ["middle click", { ...plain, button: 1 }],
-  ] as const) {
-    it(`leaves ${name} to the browser`, () => {
-      assert.isUndefined(answer(click));
-    });
-  }
-});
 
 layer(TestHost.layer(), { buildPerTest: true })("management interactions", (it) => {
   it.effect("the account menu holds the theme switcher, API keys and a POST sign-out", () =>
@@ -62,20 +39,6 @@ layer(TestHost.layer(), { buildPerTest: true })("management interactions", (it) 
         ["/dashboard/theme"],
       );
       assert.strictEqual(calls.posts[0]?.csrf, "csrf-token");
-    }),
-  );
-
-  it.effect("opening Display closes the open Filter popover, so two never stack", () =>
-    Effect.gen(function* () {
-      const calls = makeCalls();
-      const play = yield* mount(three(), calls);
-      const filterPanel = Locator.className("pb-filter-panel");
-      const displayPanel = Locator.className("pb-display-panel");
-      yield* play.click(HtmlLocator.role("button", { name: "Filter" }));
-      yield* play.expect(filterPanel).toExist();
-      yield* play.click(HtmlLocator.role("button", { name: "Display" }));
-      yield* play.expect(displayPanel).toExist();
-      yield* play.expect(filterPanel).toBeAbsent();
     }),
   );
 

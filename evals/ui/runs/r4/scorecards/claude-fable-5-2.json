@@ -1,0 +1,171 @@
+{
+  "reviewer": "claude-fable-5-2",
+  "model": "claude-fable-5-2",
+  "round": 4,
+  "rubricVersion": "1.0.0",
+  "surfaces": [
+    {
+      "surface": "dashboard",
+      "scores": { "D1": 9.6, "D2": 9.6, "D3": 9.4, "D4": 9.6, "D5": 9.4, "D6": 9.4 },
+      "evidence": {
+        "D1": "Title-first rows, muted description, quiet tag pills and one amber accent for stars and Disabled hold in both themes; favorites cards have calm elevation in light and hairline borders in dark.",
+        "D2": "Humanized times (2m, 1d, Nov 28), tabular right-aligned time column, +N overflow chips; mobile Disabled row now reads a whole '2 tags' chip. Mobile tag chips still ellipsize to 'design-o…', which is acceptable at 390px.",
+        "D3": "Tags, Link, version and time columns hold plumb lines at all five viewports and the mobile tab strip fades cleanly over 'Arc…'. On every touch viewport the header logo sits 11px right of the content gutter (measured 28 vs 17 on mobile, 32 vs 21 on tablet; 1px on desktop).",
+        "D4": "One tab, chip, button, popover and segmented-control family throughout; Filter and Display popovers use system toggles, no raw selects. Global search is a pill while the local search is a rounded rectangle, a small shape divergence.",
+        "D5": "Slash and Ctrl K shortcuts are surfaced, Display popover applies instantly, kebab targets are 44px on touch. In Cmd-K for 'platform', 5 of 8 results show no highlighted match and 'Latency budget' shows the non-matching tag 'design-ops'.",
+        "D6": "Desktop list reads at Linear or Vercel density and restraint; the touch chrome inset and Cmd-K match hints are the remaining tells against Linear and Raycast."
+      },
+      "defects": [
+        {
+          "key": "touch-header-logo-inset-off-gutter",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On tablet, mobile and both folded viewports the header logo sits 11px right of the content gutter (28 vs 17, 32 vs 21) while desktop aligns within 1px; applies to every signed-in surface."
+        },
+        {
+          "key": "cmd-k-match-reason-not-shown",
+          "dimension": "D5",
+          "severity": "minor",
+          "summary": "Cmd-K results that match by tag show no highlight, and some show a non-matching tag as meta (query 'platform' lists 'Latency budget — design-ops'), so 5 of 8 results give no visible match reason."
+        }
+      ]
+    },
+    {
+      "surface": "dashboard-favorites",
+      "scores": { "D1": 9.5, "D2": 9.6, "D3": 9.5, "D4": 9.6, "D5": 9.5, "D6": 9.3 },
+      "evidence": {
+        "D1": "Same row system with filled amber stars and the Favorites tab selected; the redundant favorites card strip is correctly dropped in this view.",
+        "D2": "Group headers with counts (Today 1, This week 2, This month 1) and tabular time column; tablet hides descriptions and collapses tags to one chip plus +N.",
+        "D3": "Columns match the main dashboard at every viewport with no wrap or overflow; shares the 11px touch header logo inset.",
+        "D4": "Identical components to the Active view; no one-offs.",
+        "D5": "Star toggle, kebab and search behave as on the main list with 44px touch targets.",
+        "D6": "Clean and correct, though four rows on a large empty canvas feel plainer than Linear's favorites; no view-specific affordance."
+      },
+      "defects": []
+    },
+    {
+      "surface": "dashboard-empty",
+      "scores": { "D1": 9.6, "D2": 9.6, "D3": 9.6, "D4": 9.6, "D5": 9.5, "D6": 9.5 },
+      "evidence": {
+        "D1": "One bordered empty-state card with a terminal glyph, a single primary Connect button and a secondary Deploy your own; clear focal point in both themes.",
+        "D2": "Short heading, one-line body and an inline 'npx pressbed connect' code chip; copy wraps to two balanced lines on mobile.",
+        "D3": "Card spans the container and stays centered at all five viewports; the toolbar stacks cleanly under the tabs on tablet and folded-landscape.",
+        "D4": "System buttons, code chip and tabs; zero-count tabs render consistently.",
+        "D5": "Two direct next actions plus the CLI command; search and filters stay available.",
+        "D6": "On par with Vercel's empty project state."
+      },
+      "defects": []
+    },
+    {
+      "surface": "connect",
+      "scores": { "D1": 9.5, "D2": 9.6, "D3": 9.6, "D4": 9.5, "D5": 9.5, "D6": 9.4 },
+      "evidence": {
+        "D1": "Two-column card layout on desktop with a clear primary 'Generate 10-min connect command' action; side cards for identity and privacy are quieter.",
+        "D2": "Numbered steps, mono command blocks with dimmed prompts; long commands fade at the right edge on narrow viewports instead of wrapping.",
+        "D3": "Cards stack in a sensible order on tablet and mobile with consistent 16 or 20px gutters and no overflow.",
+        "D4": "System tabs, buttons, badges and copy buttons. On touch viewports the 'npx' tab underline is 44px wide and wider than its label, so tab spacing looks uneven beside 'uvx'.",
+        "D5": "Copy buttons on every command and a time-boxed one-time command; step chips are informative but not interactive.",
+        "D6": "Reads like Vercel or Stripe CLI onboarding; slightly plainer step indicator."
+      },
+      "defects": []
+    },
+    {
+      "surface": "draft-detail",
+      "scores": { "D1": 9.5, "D2": 9.3, "D3": 9.4, "D4": 9.6, "D5": 9.6, "D6": 9.4 },
+      "evidence": {
+        "D1": "Clear title and action bar, stat card, full-width version table and a restrained red-bordered danger zone; badges for Current and Sandboxed are subtle.",
+        "D2": "Humanized sizes (62.5 KB, 883 B) right-aligned with tabular numerals, mono refs and short SHAs. On mobile and folded-portrait the ref is cut to 'featur…' with a dead gap before the SHA and the commit message is also ellipsized.",
+        "D3": "Desktop columns start and end level (y≈203 and y≈529) and 'feature/reliability-review' is no longer truncated. On mobile and folded-portrait the URL field hard-clips mid-glyph at '4053' with no ellipsis or fade.",
+        "D4": "System cards, table, badges and ghost row actions; mobile converts the table into consistent stacked rows.",
+        "D5": "Copy link, Open, Raw and Audit per version, an audit drawer with SHA copy, and a typed 'delete' confirmation that lists the links that stop working.",
+        "D6": "Desktop and tablet match a Vercel deployment detail page; the mobile version list truncation is the visible gap."
+      },
+      "defects": [
+        {
+          "key": "mobile-version-ref-truncated",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "On mobile and folded-portrait the version history ref column truncates to 'featur…' with empty space before '· a1b7081', while the commit message is also ellipsized."
+        },
+        {
+          "key": "url-field-clipped-mid-glyph",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On mobile and folded-portrait the Latest version URL field cuts the text mid-character ('http://127.0.0.1:4053') with no ellipsis or fade, unlike the faded code blocks on Connect."
+        }
+      ]
+    },
+    {
+      "surface": "draft-share",
+      "scores": { "D1": 9.5, "D2": 9.3, "D3": 9.3, "D4": 9.6, "D5": 9.5, "D6": 9.4 },
+      "evidence": {
+        "D1": "Single centered card with invite row, people list, general access and link row in a clear top-down order; the modal variant has a clean scrim in both themes.",
+        "D2": "Name plus kind label per principal and a plain-language access summary. On mobile and folded-portrait names truncate to 'sam.patel@ex…' and 'design-ops wo…' beside a 104px role select.",
+        "D3": "Role selects, remove buttons and Invite share one right edge; mobile now shows the full URL above Copy link. On desktop, tablet and folded-landscape the standalone page still clips the last slug character mid-glyph ('…r3a' plus half a character).",
+        "D4": "System combobox, selects, avatars and buttons; no raw select. The 720px modal and the 520px page use the same parts.",
+        "D5": "Autofocused combobox, disabled Invite until input, per-row remove, copy and open-in-new-tab actions with 44px touch targets.",
+        "D6": "Close to Notion and Google-style share sheets; the clipped URL and truncated mobile names keep it a notch below."
+      },
+      "defects": [
+        {
+          "key": "url-field-clipped-mid-glyph",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On the standalone share page at desktop, tablet and folded-landscape the link field cuts the final slug character mid-glyph with no ellipsis; the wider modal and the mobile layout show the full URL."
+        },
+        {
+          "key": "mobile-share-principal-name-truncated",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "On mobile and folded-portrait principal names truncate to 'sam.patel@ex…' and 'design-ops wo…' because the role select keeps a fixed 104px width."
+        }
+      ]
+    },
+    {
+      "surface": "sign-in",
+      "scores": { "D1": 9.4, "D2": 9.6, "D3": 9.3, "D4": 9.6, "D5": 9.4, "D6": 9.2 },
+      "evidence": {
+        "D1": "One quiet card with logo, heading, single field and a full-width primary button; correct in both themes.",
+        "D2": "Clear heading and helper hierarchy, mono 'pressbed auth login' hint that wraps cleanly on mobile.",
+        "D3": "Card is centered on tall viewports and fits folded-landscape with 16px above and 30px below. On tablet, mobile and both folded viewports the logo sits 7px right of the heading, label and input edge (50 vs 43 on mobile; 1px on desktop).",
+        "D4": "System input, label and button; no one-offs.",
+        "D5": "44px input and button on touch; a single API-key path with a CLI alternative in the helper text.",
+        "D6": "Tidy but spare next to Vercel or Linear sign-in, and the off-line logo is noticeable on phones."
+      },
+      "defects": [
+        {
+          "key": "touch-sign-in-logo-off-plumb-line",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On tablet, mobile and both folded viewports the sign-in logo is inset 7px from the left edge shared by the heading, label and input; desktop aligns within 1px."
+        }
+      ]
+    },
+    {
+      "surface": "cli-auth",
+      "scores": { "D1": 9.4, "D2": 9.5, "D3": 9.5, "D4": 9.6, "D5": 9.4, "D6": 9.3 },
+      "evidence": {
+        "D1": "Two stacked cards, Create a key and Active keys, with one primary button; the empty table state is calm.",
+        "D2": "Inline code chip in the subtitle, clear label and column headers; the empty message is centered and legible.",
+        "D3": "Tablet cards are now flush with the 20px header gutter and mobile stacks the button full width. Desktop uses a 720px column and leaves the right third empty; shares the touch header logo inset.",
+        "D4": "System input, button, card and table.",
+        "D5": "One-step key creation with 44px targets; only the empty state is captured, so row actions such as revoke are not visible to judge.",
+        "D6": "Comparable to GitHub or Vercel token settings, a little bare on desktop."
+      },
+      "defects": []
+    },
+    {
+      "surface": "cli-activate",
+      "scores": { "D1": 9.4, "D2": 9.5, "D3": 9.4, "D4": 9.6, "D5": 9.5, "D6": 9.3 },
+      "evidence": {
+        "D1": "Single focused card with an autofocused code field and one Continue action.",
+        "D2": "Letter-spaced mono 'ABCD-EFGH' placeholder signals the format; mobile subtitle now fills the column in three even lines.",
+        "D3": "Fits all five viewports with no wrap. On desktop and tablet the subtitle wraps at about 400px above a 520px card, and on folded-landscape the 520px card stops 42px short of the right gutter that cli-auth cards reach.",
+        "D4": "System input, label and button with the shared focus ring.",
+        "D5": "Autofocus, visible focus ring, expiry stated up front, full-width 44px Continue on mobile.",
+        "D6": "Matches GitHub device activation in clarity; the left-anchored small card on a wide desktop canvas is plainer than Vercel's."
+      },
+      "defects": []
+    }
+  ]
+}

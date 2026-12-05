@@ -147,11 +147,115 @@ export const ActivateData = Schema.Struct({
 });
 export type ActivateData = typeof ActivateData.Type;
 
+export const Field = Schema.Struct({ name: Schema.String, value: Schema.String });
+export type Field = typeof Field.Type;
+
+export const VersionRow = Schema.Struct({
+  number: Schema.Number,
+  createdAt: Schema.String,
+  size: Schema.Number,
+  subject: Schema.String,
+  dirty: Schema.Boolean,
+  branch: Schema.String,
+  sha: Schema.String,
+  ciRunUrl: Schema.String,
+  pages: Schema.Number,
+  scripts: Schema.Boolean,
+  /** Owner and admin only. A collaborator gets an empty list. */
+  audit: Schema.Array(Field),
+});
+export type VersionRow = typeof VersionRow.Type;
+
+export const Choice = Schema.Struct({ value: Schema.String, label: Schema.String });
+export type Choice = typeof Choice.Type;
+
+export const Grantee = Schema.Struct({
+  type: Schema.String,
+  value: Schema.String,
+  role: Schema.String,
+  name: Schema.String,
+  sub: Schema.String,
+});
+export type Grantee = typeof Grantee.Type;
+
+export const Candidate = Schema.Struct({
+  type: Schema.String,
+  value: Schema.String,
+  name: Schema.String,
+  detail: Schema.String,
+});
+export type Candidate = typeof Candidate.Type;
+
+export const WorkspaceChoice = Schema.Struct({ name: Schema.String, members: Schema.Number });
+export type WorkspaceChoice = typeof WorkspaceChoice.Type;
+
+export const SharingData = Schema.Struct({
+  draftId: Schema.String,
+  workspace: Schema.String,
+  visibility: Schema.String,
+  access: Schema.Array(Choice),
+  grants: Schema.Array(Grantee),
+  picks: Schema.Array(Candidate),
+  workspaces: Schema.Array(WorkspaceChoice),
+  canMove: Schema.Boolean,
+  shareUrl: Schema.String,
+  publicUrl: Schema.String,
+});
+export type SharingData = typeof SharingData.Type;
+
+export const DetailData = Schema.Struct({
+  draftId: Schema.String,
+  title: Schema.String,
+  description: Schema.String,
+  tags: Schema.Array(Schema.String),
+  favorite: Schema.Boolean,
+  archived: Schema.Boolean,
+  disabled: Schema.Boolean,
+  disabledReason: Schema.String,
+  shareUrl: Schema.String,
+  rawUrl: Schema.String,
+  versionBase: Schema.String,
+  updatedAt: Schema.String,
+  repo: Schema.String,
+  role: Schema.String,
+  versions: Schema.Array(VersionRow),
+  sharing: SharingData,
+});
+export type DetailData = typeof DetailData.Type;
+
+export const ShareData = Schema.Struct({
+  title: Schema.String,
+  role: Schema.String,
+  returnPath: Schema.String,
+  sharing: SharingData,
+});
+export type ShareData = typeof ShareData.Type;
+
+export const ConnectCommands = Schema.Struct({
+  npxBrowser: Schema.String,
+  uvxBrowser: Schema.String,
+  agentBrowser: Schema.String,
+  selfHostNpx: Schema.String,
+  selfHostUvx: Schema.String,
+  selfHostAgent: Schema.String,
+});
+export type ConnectCommands = typeof ConnectCommands.Type;
+
+export const ConnectData = Schema.Struct({
+  publishTo: Schema.Array(Schema.String),
+  readable: Schema.Array(Schema.String),
+  commands: ConnectCommands,
+});
+export type ConnectData = typeof ConnectData.Type;
+
 /** What the page body shows. */
 export const Page = UiSchema.TaggedEnum({
   Dashboard: { data: DashboardData },
   Keys: { keys: Schema.Array(KeyRow) },
   Activate: { activate: ActivateData },
+  Detail: { detail: DetailData },
+  Share: { share: ShareData },
+  Connect: { connect: ConnectData },
 });
 export type Page = typeof Page.Type;
 
@@ -255,6 +359,231 @@ export const normalizeDashboard = (raw: unknown): DashboardData => {
     drafts: drafts(state["drafts"]),
   };
 };
+
+// ---------------------------------------------------------------------------------------------
+// Draft detail and sharing.
+// ---------------------------------------------------------------------------------------------
+
+const AUDIT_LABELS: ReadonlyArray<readonly [string, string]> = [
+  ["fileSha256", "File SHA-256"],
+  ["requestId", "Request"],
+  ["apiKeyId", "API key"],
+  ["sourceIp", "Source IP"],
+  ["cliVersion", "CLI version"],
+  ["ciActor", "CI actor"],
+  ["hasInlineScript", "Inline script"],
+  ["externalImageHosts", "External image hosts"],
+];
+
+const fieldText = (value: unknown): string =>
+  typeof value === "boolean"
+    ? value
+      ? "Yes"
+      : "No"
+    : Array.isArray(value)
+      ? value.map((item) => text(item)).join(", ")
+      : text(value);
+
+const WEB_URL_RE = /^https?:\/\/(?![^/?#]*@)(?:\[[^\]]+\]|[^/?#:\s]+)(?::\d+)?(?:[/?#]|$)/iu;
+
+/** Only allow safe absolute `http:`/`https:` URLs with a host and no `@` userinfo. */
+export const webUrl = (raw: unknown): string => {
+  const value = text(raw).trim();
+  return WEB_URL_RE.test(value) && URL.canParse(value) ? value : "";
+};
+
+/** One store version row. `audit` is false for a collaborator: the audit list stays empty. */
+export const normalizeVersion = (raw: unknown, audit: boolean): VersionRow | undefined => {
+  if (!isLoose(raw)) return undefined;
+  const number = count(raw["versionNumber"]);
+  if (number === 0) return undefined;
+  return {
+    number,
+    createdAt: text(raw["createdAt"]),
+    size: count(raw["fileSize"]),
+    subject: text(raw["gitCommitSubject"]),
+    dirty: flag(raw["gitDirty"]),
+    branch: text(raw["gitBranch"]),
+    sha: text(raw["gitCommitSha"]).slice(0, 12),
+    ciRunUrl: webUrl(raw["ciRunUrl"]),
+    pages: Math.max(1, count(raw["pageCount"])),
+    scripts: flag(raw["allowInlineScript"]),
+    audit: audit
+      ? AUDIT_LABELS.flatMap(([key, name]) => {
+          const value = raw[key];
+          return value === undefined || value === null ? [] : [{ name, value: fieldText(value) }];
+        })
+      : [],
+  };
+};
+
+const VISIBILITY_ORDER = ["private", "workspace", "authenticated", "link"] as const;
+
+export const accessLabel = (visibility: string, workspace: string): string =>
+  visibility === "workspace"
+    ? `Everyone in ${workspace === "" ? "this workspace" : workspace}`
+    : visibility === "authenticated"
+      ? "Anyone signed in"
+      : visibility === "link"
+        ? "Anyone with the link"
+        : "Only invited people";
+
+const capitalized = (value: string): string =>
+  value === "" ? "" : `${value.slice(0, 1).toUpperCase()}${value.slice(1).replaceAll("_", " ")}`;
+
+const members = (count: number): string => `${count} member${count === 1 ? "" : "s"}`;
+
+/** The sharing JSON of `sharingPayload` as `SharingData`. */
+export const normalizeSharing = (raw: unknown): SharingData => {
+  const sharing: Loose = isLoose(raw) ? raw : {};
+  const workspace = text(sharing["workspace"]);
+  const directory: Loose = isLoose(sharing["directory"]) ? sharing["directory"] : {};
+  const counts = new Map<string, number>();
+  for (const group of list(directory["groups"])) {
+    if (isLoose(group)) counts.set(text(group["value"]), count(group["memberCount"]));
+  }
+  const allowed = list(sharing["allowedVisibilities"]);
+  const top = VISIBILITY_ORDER.indexOf(oneOf(sharing["maxVisibility"], VISIBILITY_ORDER, "link"));
+  const visibility = text(sharing["visibility"], "private");
+  const access = VISIBILITY_ORDER.slice(0, top + 1)
+    .filter((value) => allowed.length === 0 || allowed.includes(value) || value === visibility)
+    .map((value) => ({ value, label: accessLabel(value, workspace) }));
+  const grants = list(sharing["grants"]).flatMap((item): ReadonlyArray<Grantee> => {
+    if (!isLoose(item)) return [];
+    const type = text(item["type"]);
+    const value = text(item["value"]);
+    if (value === "") return [];
+    const name =
+      text(item["displayName"]) !== ""
+        ? text(item["displayName"])
+        : type === "workspace"
+          ? `${value} workspace`
+          : value;
+    const groupCount = counts.get(value) ?? 0;
+    const sub =
+      type === "group"
+        ? groupCount > 0
+          ? `Group · ${members(groupCount)}`
+          : "Group"
+        : type === "workspace"
+          ? "Workspace"
+          : (type === "email" || type === "tailscale_login") && name !== value
+            ? value
+            : capitalized(type);
+    return [{ type, value, role: text(item["role"], "viewer"), name, sub }];
+  });
+  const granted = new Set(grants.map((grant) => `${grant.type}\u0000${grant.value}`));
+  const ranked = list(directory["ranked"]);
+  const source =
+    ranked.length > 0
+      ? ranked
+      : [
+          ...list(directory["people"]),
+          ...list(directory["groups"]).map((item) =>
+            isLoose(item) ? { ...item, type: "group" } : item,
+          ),
+        ];
+  const picks = source.flatMap((item): ReadonlyArray<Candidate> => {
+    if (!isLoose(item)) return [];
+    const type = text(item["type"], "email");
+    const value = text(item["value"]);
+    if (value === "" || granted.has(`${type}\u0000${value}`)) return [];
+    const name = text(item["displayName"]) === "" ? value : text(item["displayName"]);
+    const detail =
+      type === "group"
+        ? members(count(item["memberCount"] ?? counts.get(value)))
+        : name === value
+          ? capitalized(type)
+          : value;
+    return [{ type, value, name, detail }];
+  });
+  const workspaces = list(sharing["movableWorkspaces"]).flatMap((item) =>
+    isLoose(item) && text(item["name"]) !== ""
+      ? [{ name: text(item["name"]), members: count(item["memberCount"]) }]
+      : [],
+  );
+  return {
+    draftId: text(sharing["draftId"]),
+    workspace,
+    visibility,
+    access,
+    grants,
+    picks,
+    workspaces,
+    canMove: flag(sharing["canMoveWorkspace"]),
+    shareUrl: text(sharing["shareUrl"]),
+    publicUrl: text(sharing["publicUrl"]),
+  };
+};
+
+/**
+ * The store's draft detail JSON as `DetailData`. A collaborator's versions carry no audit fields:
+ * only `owner` and `admin` get them.
+ */
+export const normalizeDetail = (
+  raw: unknown,
+  sharing: unknown,
+  role: string,
+  baseUrl: string,
+): DetailData => {
+  const detail: Loose = isLoose(raw) ? raw : {};
+  const draft: Loose = isLoose(detail["draft"]) ? detail["draft"] : {};
+  const draftId = text(draft["draftId"]);
+  const audit = role === "owner" || role === "admin";
+  const versions = list(detail["versions"]).flatMap((item) => {
+    const version = normalizeVersion(item, audit);
+    return version === undefined ? [] : [version];
+  });
+  const base = text(draft["versionBaseUrl"]);
+  return {
+    draftId,
+    title: text(draft["title"], draftId),
+    description: text(draft["description"]),
+    tags: list(draft["tags"]).filter((tag): tag is string => typeof tag === "string" && tag !== ""),
+    favorite: flag(draft["favorite"]),
+    archived: flag(draft["archived"]),
+    disabled: flag(draft["disabled"]),
+    disabledReason: text(draft["disabledReason"]),
+    shareUrl: text(draft["shareUrl"]),
+    rawUrl: text(draft["rawUrl"]),
+    versionBase:
+      base !== "" ? base : `${baseUrl.replace(/\/+$/u, "")}/d/${encodeURIComponent(draftId)}`,
+    updatedAt: text(draft["updatedAt"]),
+    repo: repoLabel(draft["repoOrg"], draft["repoName"]),
+    role,
+    versions,
+    sharing: normalizeSharing(sharing),
+  };
+};
+
+const joinNames = (names: ReadonlyArray<string>): string => {
+  if (names.length <= 1) return names[0] ?? "";
+  const shown = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} others`] : names;
+  return `${shown.slice(0, -1).join(", ")} and ${shown.at(-1) ?? ""}`;
+};
+
+/** Who can open the draft, as full sentences: `Only invited people can open this. Zach can edit.` */
+export const accessSentence = (sharing: SharingData): string => {
+  const open =
+    sharing.visibility === "private"
+      ? "Only you and the people you invite can open this."
+      : `${accessLabel(sharing.visibility, sharing.workspace)} can open this.`;
+  const editors = sharing.grants.filter((grant) => grant.role === "editor").map((g) => g.name);
+  const viewers = sharing.grants.filter((grant) => grant.role !== "editor").map((g) => g.name);
+  const verb = (names: ReadonlyArray<string>, action: string): string =>
+    names.length === 0 ? "" : ` ${joinNames(names)} can ${action}.`;
+  return `${open}${verb(editors, "edit")}${verb(viewers, "view")}`;
+};
+
+/** `62.5 KB`: a size for people. The exact byte count goes in a tooltip. */
+export const humanSize = (bytes: number): string => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+export const exactBytes = (bytes: number): string =>
+  `${bytes.toLocaleString("en-US")} byte${bytes === 1 ? "" : "s"}`;
 
 // ---------------------------------------------------------------------------------------------
 // Time.

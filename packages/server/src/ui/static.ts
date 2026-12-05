@@ -1,11 +1,12 @@
 /**
- * The static pages: sign-in, the one-time key and the sign-in error pages. They carry a secret or
+ * The static pages: sign-in, the one-time key, the one-time connect command and the sign-in error
+ * pages. They carry a secret or
  * run before a session exists, so the server renders them to plain HTML. They ship no script and
  * no state, and their CSP keeps `script-src 'none'`. Each page is a leaf component without a model.
  */
 import { Schema } from "effect";
 import { Html } from "effect/ui/html";
-import { Icon, PressbedMark } from "../design-system/index.ts";
+import { AppShell, CodeBlock, Icon, PressbedMark } from "../design-system/index.ts";
 
 type H = Html.H<never>;
 
@@ -186,5 +187,97 @@ export const NoticePage = Html.component({
             linkButton(h, `${baseUrl}/auth/sign-in`, backLabel, "secondary"),
           ),
       );
+  },
+});
+
+// --- One-time connect command ----------------------------------------------------------------
+
+export const ConnectCodeProps = props({
+  baseUrl: Schema.String,
+  csrf: Schema.String,
+  account: Schema.String,
+  expiresInMinutes: Schema.Number,
+  expiresAt: Schema.String,
+  expiresExact: Schema.String,
+  agentCode: Schema.String,
+  npxCode: Schema.String,
+  uvxCode: Schema.String,
+});
+
+const SECTIONS = [
+  { label: "Drafts", path: "/dashboard" },
+  { label: "Connect", path: "/connect" },
+  { label: "API keys", path: "/cli/auth" },
+] as const;
+
+/**
+ * The page after "Generate 10-min connect command". The commands hold a one-time code, so this page
+ * is plain HTML: no state, no script. The user selects and copies the text.
+ */
+export const ConnectCodePage = Html.component({
+  name: "ConnectCodePage",
+  props: ConnectCodeProps,
+  model: Schema.Null,
+  message: Schema.Never,
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) => {
+    const { baseUrl, csrf, account, expiresInMinutes, expiresAt, expiresExact } = h.props;
+    const minutes = `${expiresInMinutes} minute${expiresInMinutes === 1 ? "" : "s"}`;
+    return AppShell(h, {
+      homeHref: `${baseUrl}/dashboard`,
+      breadcrumb: [
+        { label: "Pressbed", href: `${baseUrl}/dashboard` },
+        { label: "Connect", href: `${baseUrl}/connect` },
+        { label: "Connect command" },
+      ],
+      subnav: SECTIONS.map((item) => ({
+        label: item.label,
+        href: `${baseUrl}${item.path}`,
+        current: item.path === "/connect",
+      })),
+      children: [
+        h.div.class("pb-connect pb-connect-code").children(
+          h.div
+            .class("pb-page-head")
+            .children(
+              h.h1.children("Your connect command"),
+              h.p
+                .class("pb-muted")
+                .children(
+                  account === ""
+                    ? "Paste one of these on the machine that publishes."
+                    : `For ${account}. Paste one of these on the machine that publishes.`,
+                ),
+            ),
+          h.section
+            .class("pb-card pb-card-pad pb-connect-card")
+            .attrs({ id: "use", "aria-labelledby": "pb-code-title" })
+            .children(
+              h.h2.attr("id", "pb-code-title").children("Use this Pressbed"),
+              h.p
+                .class("pb-connect-timer")
+                .attr("role", "timer")
+                .children(
+                  h.span.class("pb-muted").children("Expires in "),
+                  h.time.attrs({ datetime: expiresAt }).children(minutes),
+                  h.span.class("pb-muted").children(` at ${expiresExact}. The code works once.`),
+                ),
+              h.h3.children("Copy for agent"),
+              CodeBlock(h, { code: h.props.agentCode, label: "Prompt for your agent" }),
+              h.h3.children("Terminal · npx"),
+              CodeBlock(h, { code: h.props.npxCode, prompt: true, label: "Connect with npx" }),
+              h.h3.children("Python · uvx"),
+              CodeBlock(h, { code: h.props.uvxCode, prompt: true, label: "Connect with uvx" }),
+              h.p.class("pb-muted").children("Works with Tailscale Serve."),
+              h.form
+                .class("pb-connect-form")
+                .attrs({ method: "post", action: `${baseUrl}/connect/code` })
+                .children(csrfInput(h, csrf), button(h, "Generate a new command")),
+            ),
+        ),
+      ],
+    });
   },
 });

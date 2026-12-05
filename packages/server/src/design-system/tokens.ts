@@ -185,7 +185,8 @@ body {
 .pb-badge[data-tone="success"] { color: var(--success); }
 .pb-badge[data-tone="warning"] { color: var(--warning); }
 .pb-badge[data-tone="destructive"] { color: var(--destructive); }
-.pb-badge[data-tone="accent"] { color: var(--accent); }
+/* Mixed toward the text color: plain accent on surface-2 is 4.48:1 in light mode. */
+.pb-badge[data-tone="accent"] { color: color-mix(in oklab, var(--accent) 85%, var(--foreground)); }
 .pb-kbd {
   display: inline-flex; align-items: center; min-width: 20px; height: 20px; padding: 0 var(--space-1);
   border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px;
@@ -215,6 +216,14 @@ body {
 .pb-breadcrumb li:last-child { color: var(--foreground); font-weight: 500; }
 .pb-breadcrumb a { color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-breadcrumb a:hover { color: var(--foreground); }
+.pb-breadcrumb li { flex: none; }
+.pb-breadcrumb li:last-child { flex: 0 1 auto; }
+.pb-breadcrumb span[aria-current] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) {
+  .pb-breadcrumb li:not(:nth-last-child(-n+2)) { display: none; }
+  .pb-breadcrumb li:nth-last-child(2) > .pb-icon:first-child { display: none; }
+  .pb-breadcrumb li:nth-last-child(2) { flex: 0 1 auto; max-width: 40%; }
+}
 
 /* Empty state, skeleton */
 .pb-empty {
@@ -322,7 +331,9 @@ body {
 .pb-tab[data-active]::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground);
 }
-.pb-tab-panel { padding-top: var(--space-4); }
+.pb-tab-panel { padding-top: var(--space-4); min-width: 0; }
+.pb-tabs { min-width: 0; }
+@media (pointer: coarse), (max-width: 767px) { .pb-tab { height: 44px; min-width: 44px; } }
 .pb-collapsible-trigger { display: inline-flex; align-items: center; gap: var(--space-1); }
 .pb-collapsible-trigger .pb-icon { transition: transform var(--fast) var(--ease); }
 .pb-collapsible-trigger[data-panel-open] .pb-icon { transform: rotate(90deg); }

@@ -13,16 +13,30 @@ import { ROLE_RANK, canPublish, publishWorkspaces } from "../../store/rbac.ts";
 import type { Identity } from "../../store/rbac.ts";
 import { tokenUrlsafe, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
-import { connectCommands, connectSpecs, renderConnect, renderDetail } from "../../web/pages.ts";
+import { connectCommands, connectSpecs } from "../../web/connect.ts";
 import { rstripSlash } from "../../web/pyx.ts";
-import { renderKeyOnce, renderManagement } from "../../ui/document.ts";
+import { exactTime } from "../../ui/model.ts";
+import {
+  renderConnectCode,
+  renderKeyOnce,
+  renderManagement,
+  renderManagementStatic,
+} from "../../ui/document.ts";
 import { pageReply } from "../../ui/reply.ts";
-import { activateProps, chromeOf, dashboardProps, keysProps, themeOf } from "../../ui/session.ts";
+import {
+  activateProps,
+  chromeOf,
+  connectProps,
+  dashboardProps,
+  detailProps,
+  keysProps,
+  themeOf,
+} from "../../ui/session.ts";
 import { readControlBody } from "../body.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
 import { stop } from "../context.ts";
 import { parseQs } from "../pyurl.ts";
-import { html, json, prefixOf, redirect, unauthorized, urlScheme } from "../reply.ts";
+import { json, prefixOf, redirect, unauthorized, urlScheme } from "../reply.ts";
 import { DASHBOARD_DRAFT_RE, DASHBOARD_THEMES, safeNextPath } from "../security.ts";
 import {
   auditEvent,
@@ -128,29 +142,30 @@ const fail = (error: string): Effect.Effect<never, Early> => stop(json(403, { ok
 
 // --- Connect -----------------------------------------------------------------------------------
 
-/** `connect_page`: the connect page. With `minted`, it shows the one-time connect command. */
+/** `connect_page`: the connect page. It never holds a connect code: see `mintConnectCode`. */
 export const connectPage = (
   ctx: Ctx,
   session: Doc,
-  nonce: string,
-  options: { readonly minted?: Doc | null; readonly status?: number } = {},
-): Reply => {
-  const { auth } = ctx.shared.config;
-  const identity = identityOf(session);
-  return html(
-    options.status ?? 200,
-    renderConnect(ctx.baseUrl, session, {
-      canPublish: canPublish(identity, auth),
-      workspaces: publishWorkspaces(identity, auth),
+  /** The page nonce, or `null` for a static reply with no script. */
+  nonce: string | null,
+  status = 200,
+): Effect.Effect<Reply> =>
+  Effect.gen(function* () {
+    const { auth } = ctx.shared.config;
+    const identity = identityOf(session);
+    const publisher = canPublish(identity, auth);
+    const publishTo = publisher ? publishWorkspaces(identity, auth) : [];
+    const props = connectProps(chromeFor(ctx, session, "connect", webTheme(ctx), publisher), {
+      publishTo,
       readable: readableOf(session),
-      minted: options.minted ?? null,
-      specs: connectSpecs(),
-      theme: webTheme(ctx),
-      scriptNonce: nonce,
-    }),
-    { web: true, scriptNonce: nonce },
-  );
-};
+      commands: connectCommands(ctx.baseUrl, null, connectSpecs(), publishTo),
+    });
+    if (nonce === null) {
+      return pageReply(status, yield* renderManagementStatic(props, "Connect"), { web: true });
+    }
+    const rendered = yield* renderManagement(props, nonce, "Connect");
+    return pageReply(status, rendered, { web: true, scriptNonce: nonce });
+  });
 
 /** `mint_connect_code`: a 10-minute connect code for a publisher. JSON or the connect page. */
 export const mintConnectCode = (ctx: Ctx, session: Doc): Effect.Effect<Reply, Early | StoreError> =>
@@ -161,17 +176,7 @@ export const mintConnectCode = (ctx: Ctx, session: Doc): Effect.Effect<Reply, Ea
       if (wantsJson(ctx)) {
         return json(403, { ok: false, error: "Editor access is required to publish here." });
       }
-      return html(
-        403,
-        renderConnect(ctx.baseUrl, session, {
-          canPublish: false,
-          workspaces: [],
-          readable: readableOf(session),
-          specs: connectSpecs(),
-          theme: webTheme(ctx),
-        }),
-        { web: true },
-      );
+      return yield* connectPage(ctx, session, null, 403);
     }
     const accountId = String(session["accountId"]);
     yield* rateAllowed(ctx, `connect-code:${accountId}`, CONNECT_CODE_LIMIT, 3600);
@@ -179,8 +184,8 @@ export const mintConnectCode = (ctx: Ctx, session: Doc): Effect.Effect<Reply, Ea
     yield* auditEvent(ctx, "device.approve", session, "device_code", String(minted["userCode"]), {
       detail: { method: "device" },
     });
+    const workspaces = publishWorkspaces(identity, config.auth);
     if (wantsJson(ctx)) {
-      const workspaces = publishWorkspaces(identity, config.auth);
       return json(200, {
         ok: true,
         code: minted["code"],
@@ -191,7 +196,29 @@ export const mintConnectCode = (ctx: Ctx, session: Doc): Effect.Effect<Reply, Ea
         commands: connectCommands(ctx.baseUrl, String(minted["code"]), connectSpecs(), workspaces),
       });
     }
-    return connectPage(ctx, session, tokenUrlsafe(16), { minted });
+    // The code goes into static HTML only: no page state, no script, `script-src 'none'`.
+    const commands = connectCommands(
+      ctx.baseUrl,
+      String(minted["code"]),
+      connectSpecs(),
+      workspaces,
+    );
+    const expiresAt = typeof minted["expiresAt"] === "string" ? minted["expiresAt"] : "";
+    const expiresIn = Number(minted["expiresIn"] ?? 600);
+    const shown = yield* renderConnectCode(ctx.baseUrl, themeOf(webTheme(ctx)), {
+      csrf: typeof session["csrf"] === "string" ? session["csrf"] : "",
+      account: typeof session["accountName"] === "string" ? session["accountName"] : "",
+      expiresInMinutes: Math.max(
+        1,
+        Math.round((Number.isFinite(expiresIn) ? expiresIn : 600) / 60),
+      ),
+      expiresAt,
+      expiresExact: exactTime(expiresAt),
+      agentCode: commands["agentCode"] ?? "",
+      npxCode: commands["npxCode"] ?? "",
+      uvxCode: commands["uvxCode"] ?? "",
+    });
+    return pageReply(200, shown, { web: true });
   });
 
 // --- POST routes -------------------------------------------------------------------------------
@@ -318,9 +345,7 @@ const postDraftAction = (
       const result = yield* changeSharing(ctx, identity, ref, sharingAction, payload);
       // The share page sends `next`, so a form post returns to it with its `?return=`.
       const nextPath = safeNextPath(nextField(payload), `/dashboard/drafts/${ref}`);
-      return wantsJson(ctx)
-        ? json(200, shareJson(ctx, identity, result, nextPath))
-        : redirect(ctx, nextPath);
+      return wantsJson(ctx) ? json(200, shareJson(result)) : redirect(ctx, nextPath);
     }
     if (role !== "owner" || sharingAction !== undefined) {
       return json(403, { ok: false, error: "Forbidden" });
@@ -506,16 +531,12 @@ const getDraftDetail = (
       );
     }
     const sharing = yield* sharingPayload(ctx, draft, identity, role);
-    return html(
-      200,
-      renderDetail(ctx.baseUrl, session, detail, {
-        sharing,
-        role,
-        theme: webTheme(ctx),
-        scriptNonce: nonce,
-      }),
-      { web: true, scriptNonce: nonce },
+    const rendered = yield* renderManagement(
+      detailProps(chromeFor(ctx, session, "drafts", webTheme(ctx)), detail, sharing, role),
+      nonce,
+      typeof shown["title"] === "string" && shown["title"] !== "" ? shown["title"] : draftId,
     );
+    return pageReply(200, rendered, { web: true, scriptNonce: nonce });
   });
 
 const handleGet = (
@@ -531,7 +552,7 @@ const handleGet = (
       return yield* getDashboard(ctx, session, nonce);
     }
     if (path === "/connect") {
-      return connectPage(ctx, session, nonce);
+      return yield* connectPage(ctx, session, nonce);
     }
     if (path === "/cli/activate") {
       return yield* getActivate(ctx, session, nonce);

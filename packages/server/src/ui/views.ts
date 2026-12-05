@@ -8,6 +8,7 @@ import {
   AppShell,
   Avatar,
   Badge,
+  type BreadcrumbItem,
   Button,
   EmptyState,
   Icon,
@@ -58,7 +59,7 @@ const FAVORITE_CAP = 8;
 
 const aria = (value: boolean): "true" | "false" => (value ? "true" : "false");
 
-const csrfInput = (h: H, csrf: string) =>
+export const csrfInput = (h: H, csrf: string) =>
   h.input.attrs({ type: "hidden", name: "csrf", value: csrf });
 
 // ---------------------------------------------------------------------------------------------
@@ -162,14 +163,14 @@ export const shell = <C extends ReadonlyArray<unknown>>(
   h: H,
   chrome: Chrome,
   model: Model,
-  crumb: string,
+  crumb: string | ReadonlyArray<BreadcrumbItem>,
   // The body: any children `h` accepts.
   children: C,
 ) =>
   AppShell(h, {
     breadcrumb: [
       { label: "Pressbed", href: `${pathPrefix(chrome.baseUrl)}/dashboard` },
-      { label: crumb },
+      ...(typeof crumb === "string" ? [{ label: crumb }] : crumb),
     ],
     homeHref: `${pathPrefix(chrome.baseUrl)}/dashboard`,
     onCommand: Msg.OpenedPalette(),

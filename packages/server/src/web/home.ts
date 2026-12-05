@@ -1,11 +1,8 @@
 /**
  * The home page and the 404 page: `_shell_page`, `home` and `not_found` of `tailplan_server.py`.
- *
- * `session.ts` imports `notFound` from `web/page.ts`, which has none. The export here is the one
- * that file needs.
  */
 import { bundle } from "@pressbed/ui/bundler";
-import { connectCommands, connectSpecs } from "./pages.ts";
+import { connectCommands, connectSpecs } from "./connect.ts";
 import { type Json, esc, rstripSlash } from "./pyx.ts";
 
 const SHELL_CSS =

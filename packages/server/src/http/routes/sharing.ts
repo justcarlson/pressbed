@@ -11,6 +11,7 @@ import { InvalidInput, NotFoundError, PermissionDenied, PolicyLimit } from "../.
 import type { StorageError, StoreError } from "../../store/errors.ts";
 import {
   ROLE_RANK,
+  canPublish,
   VISIBILITY_RANK,
   audienceSummary,
   draftRole,
@@ -25,10 +26,12 @@ import * as Sharing from "../../store/sharing.ts";
 import type { Roster } from "../../store/sharing.ts";
 import { asDoc, asString, compareText, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
-import { renderSharePage, renderSharing } from "../../web/share-view.ts";
+import { renderManagement } from "../../ui/document.ts";
+import { pageReply } from "../../ui/reply.ts";
+import { chromeOf, shareProps } from "../../ui/session.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
 import { parseQs } from "../pyurl.ts";
-import { html, json, prefixOf, redirect } from "../reply.ts";
+import { json, prefixOf, redirect } from "../reply.ts";
 import { DASHBOARD_THEMES, WORKSPACE_RE, safeNextPath } from "../security.ts";
 import { auditEvent, cookieValue, notFoundReply, wantsJson } from "../session.ts";
 
@@ -455,11 +458,8 @@ export const shareReturnPath = (ctx: Ctx, value: unknown, fallback: string): str
   return fallback;
 };
 
-/** `share_json`: the sharing JSON plus the rendered share panel, so the page script draws it. */
-export const shareJson = (ctx: Ctx, session: Identity, sharing: Doc, nextPath: string): Doc => ({
-  ...sharing,
-  panelHtml: renderSharing(ctx.baseUrl, session as Doc, sharing, { nextPath }),
-});
+/** `share_json`: the sharing JSON. The page app draws the panel from it. */
+export const shareJson = (sharing: Doc): Doc => ({ ...sharing });
 
 /** `share_page`: the Quick-Share page, or its sharing JSON for the dashboard sheet. */
 export const sharePage = (
@@ -486,16 +486,24 @@ export const sharePage = (
       `/dashboard/drafts/${asString(draft["draftId"]) ?? ""}`,
     );
     if (asJson) {
-      return json(200, shareJson(ctx, session, sharing, returnPath));
+      return json(200, shareJson(sharing));
     }
-    return html(
-      200,
-      renderSharePage(ctx.baseUrl, session as Doc, draft, sharing, {
-        role,
-        returnPath,
-        theme: webTheme(ctx),
-        scriptNonce: nonce,
-      }),
-      { web: true, scriptNonce: nonce },
+    const workspaces = session.workspaces;
+    const chrome = chromeOf({
+      baseUrl: ctx.baseUrl,
+      session: session as Doc,
+      theme: webTheme(ctx),
+      nav: "drafts",
+      canPublish: canPublish(session, ctx.shared.config.auth),
+      workspaces:
+        typeof workspaces === "object" && workspaces !== null ? Object.keys(workspaces).sort() : [],
+      now: Date.now(),
+    });
+    const title = asString(draft["title"]) ?? asString(draft["draftId"]) ?? "Draft";
+    const rendered = yield* renderManagement(
+      shareProps(chrome, { title: title === "" ? "Draft" : title, role, returnPath }, sharing),
+      nonce,
+      "Share",
     );
+    return pageReply(200, rendered, { web: true, scriptNonce: nonce });
   });

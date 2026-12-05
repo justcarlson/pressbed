@@ -14,12 +14,15 @@ import {
   AppProps,
   type Chrome,
   type DashboardData,
+  DetailData,
   dashPath,
   defaultDirection,
   type Draft,
   draftPath,
   normalizeDashboard,
+  normalizeSharing,
   openHref,
+  pathPrefix,
   Page,
   queryOf,
   type Theme,
@@ -33,6 +36,9 @@ import {
   toggleStarLocal,
   withQuery,
 } from "./state.ts";
+import { connectPage } from "./connect.ts";
+import { detailPage } from "./detail.ts";
+import { pickValue, sharePage } from "./share.ts";
 import { activatePage, dashboardPage, keysPage, palette, shell } from "./views.ts";
 
 // ---------------------------------------------------------------------------------------------
@@ -246,6 +252,104 @@ export class OpenCursor extends Command.Service<OpenCursor>()("pressbed/ui/OpenC
   );
 }
 
+/** A draft detail change (with or without a JSON body), rolling back on failure. */
+export class PostBody extends Command.Service<PostBody>()("pressbed/ui/PostBody", {
+  args: {
+    path: Schema.String,
+    csrf: Schema.String,
+    body: Schema.NullOr(Schema.Record(Schema.String, Schema.String)),
+    previous: DetailData,
+  },
+  success: Msg,
+  mode: "queue",
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const browser = yield* Browser;
+      return ({ path, csrf, body, previous }): Effect.Effect<Msg> =>
+        browser
+          .post(path, csrf, body === null ? undefined : body)
+          .pipe(Effect.map((ok) => Msg.FinishedDetail({ ok, previous })));
+    }),
+  );
+}
+
+/** A sharing change. The reply is the new sharing JSON. */
+export class PostSharing extends Command.Service<PostSharing>()("pressbed/ui/PostSharing", {
+  args: {
+    path: Schema.String,
+    csrf: Schema.String,
+    body: Schema.Record(Schema.String, Schema.String),
+  },
+  success: Msg,
+  mode: "queue",
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const browser = yield* Browser;
+      return ({ path, csrf, body }): Effect.Effect<Msg> =>
+        browser
+          .postJson(path, csrf, body)
+          .pipe(
+            Effect.map((raw) =>
+              raw === undefined
+                ? Msg.FailedRequest({ message: "That sharing change did not save. Try again." })
+                : Msg.LoadedSharing({ sharing: normalizeSharing(raw) }),
+            ),
+          );
+    }),
+  );
+}
+
+/** Delete a draft, then go to the dashboard. */
+export class DeleteDraft extends Command.Service<DeleteDraft>()("pressbed/ui/DeleteDraft", {
+  args: { id: Schema.String, csrf: Schema.String },
+  success: Msg,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const browser = yield* Browser;
+      return ({ id, csrf }): Effect.Effect<Msg> =>
+        Effect.gen(function* () {
+          const ok = yield* browser.post(
+            `/dashboard/drafts/${encodeURIComponent(id)}/delete`,
+            csrf,
+          );
+          if (!ok) return Msg.FailedRequest({ message: "Pressbed could not delete the draft." });
+          yield* browser.navigate("/dashboard");
+          return Msg.Ignored();
+        });
+    }),
+  );
+}
+
+/** Copy text for one copy button, which then shows "Copied". */
+export class CopyKey extends Command.Service<CopyKey>()("pressbed/ui/CopyKey", {
+  args: { key: Schema.String, text: Schema.String },
+  success: Msg,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const browser = yield* Browser;
+      return ({ key, text }): Effect.Effect<Msg> =>
+        browser.copy(text).pipe(Effect.map((ok) => Msg.Copied({ key, ok })));
+    }),
+  );
+}
+
+/** "Copied" goes back to "Copy link" after 1.5 seconds. */
+export class ResetCopy extends Command.Service<ResetCopy>()("pressbed/ui/ResetCopy", {
+  args: { seq: Schema.Number },
+  success: Msg,
+  mode: "switch",
+}) {
+  static readonly layer = this.toLayer(
+    Effect.succeed(({ seq }): Effect.Effect<Msg> =>
+      Effect.sleep("1500 millis").pipe(Effect.as(Msg.ResetCopied({ seq }))),
+    ),
+  );
+}
+
 /** Every Command layer. They need `Browser` and `Toaster`. */
 export const ManagementCommands = Layer.mergeAll(
   LoadDashboard.layer,
@@ -262,6 +366,11 @@ export const ManagementCommands = Layer.mergeAll(
   DismissToast.layer,
   FlipTheme.layer,
   OpenCursor.layer,
+  PostBody.layer,
+  PostSharing.layer,
+  DeleteDraft.layer,
+  CopyKey.layer,
+  ResetCopy.layer,
 );
 
 // ---------------------------------------------------------------------------------------------
@@ -285,6 +394,13 @@ export const emptyData: DashboardData = {
 
 const initialModel = (props: AppProps): Model => {
   const data = Page.is("Dashboard")(props.page) ? props.page.data : emptyData;
+  const detail = Page.is("Detail")(props.page) ? props.page.detail : null;
+  const sharing =
+    detail !== null
+      ? detail.sharing
+      : Page.is("Share")(props.page)
+        ? props.page.share.sharing
+        : null;
   return {
     data,
     theme: props.chrome.theme,
@@ -304,6 +420,23 @@ const initialModel = (props: AppProps): Model => {
     highlighted: "",
     undos: [],
     toastSeq: 0,
+    detail,
+    sharing,
+    shareOpen: false,
+    moreMenu: false,
+    deleteOpen: false,
+    deleteText: "",
+    auditVersion: 0,
+    copied: "",
+    copySeq: 0,
+    tagInput: "",
+    inviteOpen: false,
+    inviteInput: "",
+    invitePick: null,
+    inviteRole: "viewer",
+    openSelect: "",
+    connectTab: "npx",
+    busy: false,
   };
 };
 
@@ -415,6 +548,74 @@ const cursorDraft = (model: Model): Draft | undefined =>
 
 const rowSelector = (id: string): string => `[data-draft-id="${id.replaceAll('"', '\\"')}"]`;
 
+const draftAction = (id: string, action: string): string =>
+  `/dashboard/drafts/${encodeURIComponent(id)}/${action}`;
+
+const TAG_RE = /^[a-z0-9][a-z0-9._-]{0,31}$/u;
+const MAX_TAGS_PER_DRAFT = 10;
+
+/** The draft page: flip a local field, then post the change with rollback on failure. */
+const detailStep = (
+  $: U,
+  change: Partial<DetailData>,
+  action: string,
+  body?: Readonly<Record<string, string>>,
+  extra: Partial<Model> = {},
+) => {
+  const detail = $.model.detail;
+  if (detail === null) return $.model;
+  const path = draftAction(detail.draftId, action);
+  return $.evolve({
+    ...extra,
+    notice: "",
+    detail: { ...detail, ...change },
+    moreMenu: false,
+    openSelect: "",
+  }).run(
+    PostBody.make({
+      path,
+      csrf: $.props.chrome.csrf,
+      body: body === undefined ? null : body,
+      previous: detail,
+    }),
+  );
+};
+
+/** Archive or unarchive the open draft, with an Undo toast. */
+const archiveDetail = ($: U, action: UndoAction) => {
+  const detail = $.model.detail;
+  if (detail === null) return $.model;
+  const seq = $.model.toastSeq + 1;
+  const entry: UndoEntry = { toastId: `undo:${seq}`, ids: [detail.draftId], action };
+  return $.evolve({
+    detail: { ...detail, archived: action === "archive" },
+    moreMenu: false,
+    openSelect: "",
+    undos: [...$.model.undos, entry].slice(-UNDO_LIMIT),
+    toastSeq: seq,
+  }).run(
+    Notify.make(undoToast(entry.toastId, [detail.draftId], action)),
+    PostBulk.make({ ids: [detail.draftId], action, csrf: $.props.chrome.csrf }),
+  );
+};
+
+/** The draft the share panel changes. */
+const sharingDraft = (model: Model): string =>
+  model.sharing?.draftId ?? model.detail?.draftId ?? "";
+
+const shareStep = (
+  $: U,
+  action: string,
+  body: Readonly<Record<string, string>>,
+  extra: Partial<Model> = {},
+) => {
+  const id = sharingDraft($.model);
+  if (id === "") return $.model;
+  return $.evolve({ ...extra, busy: true, openSelect: "" }).run(
+    PostSharing.make({ path: draftAction(id, action), csrf: $.props.chrome.csrf, body }),
+  );
+};
+
 // ---------------------------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------------------------
@@ -486,11 +687,19 @@ export const ManagementApp = Html.component({
       ClearedFilters: ($) =>
         requery($, { q: "", tag: "", repo: "" }, { search: "", seq: $.model.seq + 1 }),
       LoadedDashboard: ($, { data }) => $.evolve({ data, loading: false }),
-      FailedRequest: ($, { message }) => $.evolve({ loading: false, notice: message }),
+      FailedRequest: ($, { message }) => $.evolve({ loading: false, busy: false, notice: message }),
 
       // Rows
       ToggledFavOpen: ($, { open }) => $.evolve({ favOpen: open }),
-      ToggledStar: ($, { id }) => starStep($, id),
+      ToggledStar: ($, { id }) => {
+        const detail = $.model.detail;
+        if (detail === null || !Page.is("Detail")($.props.page)) return starStep($, id);
+        return detailStep(
+          $,
+          { favorite: !detail.favorite },
+          detail.favorite ? "unfavorite" : "favorite",
+        );
+      },
       ToggledSelect: ($, { id, checked }) =>
         $.evolve({
           selected: checked
@@ -505,9 +714,12 @@ export const ManagementApp = Html.component({
       Undid: ($, { toastId }) => {
         const undo = $.model.undos.find((entry) => entry.toastId === toastId);
         if (undo === undefined) return $.run(DismissToast.make({ id: toastId }));
+        const detail = $.model.detail;
         return $.evolve({
           undos: $.model.undos.filter((entry) => entry.toastId !== toastId),
-          loading: true,
+          ...(detail === null
+            ? { loading: true }
+            : { detail: { ...detail, archived: undo.action !== "archive" } }),
         }).run(
           DismissToast.make({ id: toastId }),
           PostBulk.make({
@@ -518,11 +730,22 @@ export const ManagementApp = Html.component({
         );
       },
       FinishedPost: ($, { ok, refresh }) =>
-        ok && !refresh
+        !Page.is("Dashboard")($.props.page)
+          ? ok
+            ? $.model
+            : $.evolve({ notice: "That change did not save. Reload the page and try again." })
+          : ok && !refresh
+            ? $.model
+            : ok
+              ? reload($)
+              : reload($).evolve({ notice: "That change did not save. The list is reloaded." }),
+      FinishedDetail: ($, { ok, previous }) =>
+        ok
           ? $.model
-          : ok
-            ? reload($)
-            : reload($).evolve({ notice: "That change did not save. The list is reloaded." }),
+          : $.evolve({
+              detail: previous,
+              notice: "That change did not save. Try again.",
+            }),
       PickedRowMenu: ($, { id, value }) => {
         const draft = findDraft($.model.data, id);
         const closed = $.evolve({ rowMenu: "" });
@@ -601,6 +824,136 @@ export const ManagementApp = Html.component({
           : archiveOne($, draft);
       },
       FocusedSearch: ($) => $.run(FocusElement.make({ selector: "#pb-search" })),
+
+      // Draft detail
+      SetShare: ($, { open }) =>
+        $.evolve({ shareOpen: open, moreMenu: false, openSelect: "", inviteOpen: false }),
+      SetMoreMenu: ($, { open }) => $.evolve({ moreMenu: open }),
+      PickedMore: ($, { value }) => {
+        const detail = $.model.detail;
+        const closed = $.evolve({ moreMenu: false, openSelect: "" });
+        if (detail === null) return closed;
+        if (value === "raw") return closed.run(Go.make({ href: detail.rawUrl }));
+        if (detail.role !== "owner") return closed;
+        if (value === "archive" || value === "unarchive") return archiveDetail($, value);
+        if (value === "disable" || value === "enable") {
+          return detailStep($, { disabled: value === "disable" }, value);
+        }
+        return closed;
+      },
+      SetDelete: ($, { open }) =>
+        $.evolve({ deleteOpen: open, deleteText: "", moreMenu: false, openSelect: "" }),
+      EditedDelete: ($, { value }) => $.evolve({ deleteText: value }),
+      ConfirmedDelete: ($) => {
+        const detail = $.model.detail;
+        if (detail === null || detail.role !== "owner") return $.model;
+        if ($.model.deleteText.trim().toLowerCase() !== "delete") return $.model;
+        return $.evolve({ busy: true }).run(
+          DeleteDraft.make({ id: detail.draftId, csrf: $.props.chrome.csrf }),
+        );
+      },
+      SetAudit: ($, { version }) => $.evolve({ auditVersion: version }),
+      Copy: ($, { key, text }) => $.run(CopyKey.make({ key, text })),
+      Copied: ($, { key, ok }) => {
+        if (!ok) {
+          return $.run(
+            Notify.make({ id: "copied", title: "Could not copy the link", type: "error" }),
+          );
+        }
+        const seq = $.model.copySeq + 1;
+        return $.evolve({ copied: key, copySeq: seq }).run(ResetCopy.make({ seq }));
+      },
+      ResetCopied: ($, { seq }) => (seq === $.model.copySeq ? $.evolve({ copied: "" }) : $.model),
+      EditedTag: ($, { value }) => $.evolve({ tagInput: value }),
+      AddedTag: ($) => {
+        const detail = $.model.detail;
+        const tag = $.model.tagInput.trim().toLowerCase();
+        if (detail === null || tag === "") return $.model;
+        if (detail.tags.includes(tag)) return $.evolve({ tagInput: "", notice: "" });
+        if (!TAG_RE.test(tag)) {
+          return $.evolve({
+            notice:
+              "Tags must be 1 to 32 lowercase letters, digits, dots, underscores, or hyphens.",
+          });
+        }
+        if (detail.tags.length >= MAX_TAGS_PER_DRAFT) {
+          return $.evolve({
+            notice: `A draft can hold at most ${MAX_TAGS_PER_DRAFT} tags.`,
+          });
+        }
+        return detailStep(
+          $,
+          { tags: [...detail.tags, tag] },
+          "tags",
+          { add_tag: tag },
+          {
+            tagInput: "",
+          },
+        );
+      },
+      RemovedTag: ($, { tag }) => {
+        const detail = $.model.detail;
+        if (detail === null) return $.model;
+        return detailStep($, { tags: detail.tags.filter((item) => item !== tag) }, "tags", {
+          remove_tag: tag,
+        });
+      },
+
+      // Share panel
+      SetInvite: ($, { open }) => $.evolve({ inviteOpen: open }),
+      EditedInvite: ($, { value }) => $.evolve({ inviteInput: value, invitePick: null }),
+      PickedInvite: ($, { value }) => {
+        const pick = $.model.sharing?.picks.find(
+          (item) => pickValue(item.type, item.value) === value,
+        );
+        return $.evolve({
+          invitePick: value,
+          inviteInput: pick === undefined ? $.model.inviteInput : pick.name,
+          inviteOpen: false,
+        });
+      },
+      ChoseInviteRole: ($, { role }) =>
+        $.evolve({ inviteRole: role === "editor" ? "editor" : "viewer", openSelect: "" }),
+      Invited: ($) => {
+        const pick =
+          $.model.invitePick === null
+            ? undefined
+            : $.model.sharing?.picks.find(
+                (item) => pickValue(item.type, item.value) === $.model.invitePick,
+              );
+        const text = $.model.inviteInput.trim();
+        if (pick === undefined && text === "") return $.model;
+        const body =
+          pick === undefined
+            ? { type: "auto", value: text, role: $.model.inviteRole }
+            : { type: pick.type, value: pick.value, role: $.model.inviteRole };
+        return shareStep($, "sharing/grants", body, {
+          inviteInput: "",
+          invitePick: null,
+          inviteOpen: false,
+        });
+      },
+      SetSelect: ($, { key, open }) =>
+        $.evolve({ openSelect: open ? key : $.model.openSelect === key ? "" : $.model.openSelect }),
+      ChoseGrantRole: ($, { type, value, role }) =>
+        shareStep($, "sharing/grants", { type, value, role }),
+      Revoked: ($, { type, value }) => shareStep($, "sharing/revoke", { type, value }),
+      ChoseAccess: ($, { value }) => shareStep($, "sharing", { visibility: value }),
+      ChoseWorkspace: ($, { value }) => shareStep($, "sharing", { workspace: value }),
+      LoadedSharing: ($, { sharing }) =>
+        $.evolve({
+          sharing,
+          busy: false,
+          notice: "",
+          ...($.model.detail === null ? {} : { detail: { ...$.model.detail, sharing } }),
+        }),
+      ClosedSharePage: ($) =>
+        Page.is("Share")($.props.page)
+          ? $.run(Go.make({ href: $.props.page.share.returnPath }))
+          : $.model,
+
+      // Connect
+      ChoseConnectTab: ($, { value }) => $.evolve({ connectTab: value }),
     },
     view: (h, model) => {
       const chrome = h.props.chrome;
@@ -609,11 +962,18 @@ export const ManagementApp = Html.component({
         Dashboard: () => dashboardPage(h, chrome, model),
         Keys: ({ keys }) => keysPage(h, chrome, keys),
         Activate: ({ activate }) => activatePage(h, chrome, activate),
+        Detail: ({ detail }) => detailPage(h, chrome, model, detail),
+        Share: ({ share }) => sharePage(h, chrome, model, share),
+        Connect: ({ connect }) => connectPage(h, chrome, model, connect),
       });
+      const drafts = { label: "Drafts", href: `${pathPrefix(chrome.baseUrl)}/dashboard` };
       const crumb = Page.match(page, {
         Dashboard: () => "Drafts",
         Keys: () => "API keys",
         Activate: () => "Activate CLI",
+        Detail: ({ detail }) => [drafts, { label: (model.detail ?? detail).title }],
+        Share: ({ share }) => [drafts, { label: share.title }, { label: "Share" }],
+        Connect: () => "Connect",
       });
       return PbToastHost(h, {
         action: {

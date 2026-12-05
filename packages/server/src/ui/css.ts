@@ -350,7 +350,7 @@ export const MANAGEMENT_CSS = `
 .pb-copy-bar { display: flex; gap: var(--space-2); min-width: 0; }
 .pb-copy-url { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: var(--text-13); color: var(--muted-foreground); }
 .pb-copy-bar .pb-button { flex: none; }
-.pb-num { text-align: right; font-variant-numeric: tabular-nums; }
+.pb-num, .pb-table th.pb-num { text-align: right; font-variant-numeric: tabular-nums; }
 .pb-version-table th, .pb-version-table td { padding-left: 10px; padding-right: 10px; }
 .pb-version-table td { vertical-align: middle; height: 44px; padding-top: var(--space-1); padding-bottom: var(--space-1); }
 .pb-nowrap, .pb-version-table th { white-space: nowrap; }

@@ -31,11 +31,12 @@
     "prepare": "node --input-type=commonjs -e \"const fs=require('node:fs'),cp=require('node:child_process'),bin='node_modules/.bin/effect-tsgo';if(fs.existsSync(bin)){const r=cp.spawnSync(bin,['patch'],{stdio:'inherit',shell:process.platform==='win32'});process.exit(r.status??1)}\""
   },
   "devDependencies": {
-    "@effect/platform-node": "4.1.7",
-    "@effect/tsgo": "0.74.1",
-    "@effect/vitest": "4.1.7",
+    "@effect/platform-node": "4.2.0",
+    "@effect/tsgo": "0.76.0",
+    "@effect/vitest": "4.2.0",
     "@types/node": "26.6.11",
-    "effect": "4.1.7",
+    "happy-dom": "21.0.4",
+    "effect": "4.2.0",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
     "typescript": "7.0.2",

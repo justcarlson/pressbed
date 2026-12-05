@@ -24,6 +24,7 @@ export const buildDashboardBundle = (): Uint8Array => {
     format: "iife",
     target: "es2022",
     platform: "browser",
+    conditions: ["production"],
     minify: true,
     legalComments: "none",
     sourcemap: false,

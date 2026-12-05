@@ -26,8 +26,8 @@
     "./cli": "./src/cli.ts"
   },
   "dependencies": {
-    "@effect/platform-node": "4.1.7",
-    "effect": "4.1.7"
+    "@effect/platform-node": "4.2.0",
+    "effect": "4.2.0"
   },
   "engines": {
     "node": ">=24"

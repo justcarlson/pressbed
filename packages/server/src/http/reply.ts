@@ -8,6 +8,7 @@ import { SAFE_QUERY_RE } from "./security.ts";
 import { bytes, empty } from "./context.ts";
 import type { Ctx, Header, Reply } from "./context.ts";
 import { pyJson, quote } from "./pyurl.ts";
+import { acceptsGzip, gzipOnce, isCompressible } from "./gzip.ts";
 
 const NO_STORE: Header = ["Cache-Control", "no-store"];
 
@@ -104,19 +105,31 @@ export const html = (status: number, body: string, options: HtmlOptions = {}): R
   };
 };
 
-/** A hashed static asset: immutable, with its own locked-down CSP. */
-export const asset = (body: Uint8Array, contentType: string, etag: string): Reply => ({
-  status: 200,
-  headers: [
+/**
+ * A hashed static asset: immutable, with its own locked-down CSP. A text asset (JS, CSS, SVG) goes
+ * out gzipped when `acceptEncoding` accepts gzip; otherwise the body is sent byte for byte.
+ */
+export const asset = (
+  body: Uint8Array,
+  contentType: string,
+  etag: string,
+  acceptEncoding?: string | undefined,
+): Reply => {
+  const compressible = isCompressible(contentType);
+  const gzip = compressible && acceptsGzip(acceptEncoding);
+  const sent = gzip ? gzipOnce(body) : body;
+  const headers: Array<Header> = [
     ["Content-Type", contentType],
     ["Cache-Control", "public, max-age=31536000, immutable"],
     ["X-Content-Type-Options", "nosniff"],
     ["Content-Security-Policy", "default-src 'none'"],
     ["ETag", etag],
-    ["Content-Length", String(body.length)],
-  ],
-  body,
-});
+  ];
+  if (compressible) headers.push(["Vary", "Accept-Encoding"]);
+  if (gzip) headers.push(["Content-Encoding", "gzip"]);
+  headers.push(["Content-Length", String(sent.length)]);
+  return { status: 200, headers, body: sent };
+};
 
 /** `redirect()`: a 303 to `baseUrl + path`, with optional cookies. */
 export const redirect = (

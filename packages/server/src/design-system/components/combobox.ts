@@ -1,0 +1,82 @@
+/** `PbCombobox`: type to filter a list, then pick one value. */
+import type { Html } from "effect/ui/html";
+import { Combobox } from "effect/ui/kit";
+import { Icon } from "../icons.ts";
+import type { PbOption } from "./select.ts";
+
+export interface PbComboboxOptions<M> {
+  readonly key?: string | undefined;
+  readonly open: boolean;
+  readonly value: string | null;
+  readonly inputValue: string;
+  readonly items: ReadonlyArray<PbOption>;
+  readonly label: string;
+  readonly placeholder?: string | undefined;
+  readonly emptyText?: string | undefined;
+  readonly name?: string | undefined;
+  readonly onOpenChange: (open: boolean) => M | undefined;
+  readonly onPick: (value: string | null) => M | undefined;
+  readonly onInput: (inputValue: string) => M | undefined;
+}
+
+export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) =>
+  Combobox(h, {
+    ...(options.key === undefined ? {} : { key: options.key }),
+    props: {
+      open: options.open,
+      value: options.value,
+      inputValue: options.inputValue,
+      items: options.items.map((item) =>
+        item.disabled === true
+          ? { value: item.value, label: item.label, disabled: true }
+          : { value: item.value, label: item.label },
+      ),
+      ...(options.placeholder === undefined ? {} : { placeholder: options.placeholder }),
+      ...(options.name === undefined ? {} : { name: options.name }),
+    },
+    onEmit: {
+      RequestedOpen: () => options.onOpenChange(true),
+      RequestedClose: () => options.onOpenChange(false),
+      Picked: ({ value }) =>
+        typeof value === "string" || value === null ? options.onPick(value) : undefined,
+      RequestedInputValue: ({ inputValue }) => options.onInput(inputValue),
+      Highlighted: () => undefined,
+      Settled: () => undefined,
+    },
+    view: (combobox) =>
+      h.div.class("pb-combobox-root").children(
+        combobox.label(h.div.class("pb-sr-only")).children(options.label),
+        combobox
+          .inputGroup(h.div.class("pb-combobox"))
+          .children(
+            combobox.input(h.input.class("pb-input")),
+            combobox
+              .trigger(
+                h.button
+                  .class("pb-button pb-icon-button")
+                  .attrs({ "data-variant": "ghost", "data-size": "sm" }),
+              )
+              .children(combobox.icon(h.span).children(Icon(h, "chevronDown"))),
+          ),
+        combobox.positioner(h.div.class("pb-positioner")).children(
+          combobox.popup(h.div.class("pb-overlay pb-popup")).children(
+            combobox
+              .empty(h.div.class("pb-combobox-empty"))
+              .children(options.emptyText ?? "No matches"),
+            combobox.list(h.div).children(
+              combobox.items.map((item) =>
+                combobox.item({ element: h.div.class("pb-option"), value: item.value }).children(
+                  item.label,
+                  combobox
+                    .itemIndicator({
+                      element: h.span.class("pb-option-indicator"),
+                      value: item.value,
+                    })
+                    ?.children(Icon(h, "check")),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+  });

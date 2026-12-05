@@ -202,10 +202,11 @@ export const toResponse = (reply: Reply, head: boolean): Response => {
     }
   }
   const bodyless = head || reply.body === undefined || [101, 204, 205, 304].includes(reply.status);
-  return new Response(bodyless ? null : (reply.body as Uint8Array<ArrayBuffer>), {
-    status: reply.status,
-    headers,
-  });
+  // A gzipped asset body is already encoded; `manual` stops workerd from compressing it again.
+  const init: ResponseInit & { readonly encodeBody?: "manual" } = headers.has("content-encoding")
+    ? { status: reply.status, headers, encodeBody: "manual" }
+    : { status: reply.status, headers };
+  return new Response(bodyless ? null : (reply.body as Uint8Array<ArrayBuffer>), init);
 };
 
 const failure = (status: number, message: string): Response =>

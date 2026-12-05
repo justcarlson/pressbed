@@ -180,6 +180,29 @@ describe("Worker on workerd", () => {
     }
   });
 
+  it("gzips a hashed text asset only when the client accepts gzip", async () => {
+    const mark = readFileSync(
+      new URL("../../../tailplan_web/static/tailplan-mark.svg", import.meta.url),
+    );
+    const sha8 = createHash("sha256").update(mark).digest("hex").slice(0, 8);
+    const path = `/assets/tailplan-mark.${sha8}.svg`;
+    const plain = await call(mf, path, { token: null, headers: { "accept-encoding": "identity" } });
+    assert.strictEqual(plain.status, 200);
+    assert.isNull(plain.headers.get("content-encoding"));
+    assert.isNull(plain.headers.get("mf-content-encoding"));
+    assert.strictEqual(plain.headers.get("vary"), "Accept-Encoding");
+    assert.strictEqual(plain.text, mark.toString("utf8"));
+    const gzipped = await call(mf, path, { token: null, headers: { "accept-encoding": "gzip" } });
+    assert.strictEqual(gzipped.status, 200);
+    // Miniflare decodes the body and reports the wire encoding as `MF-Content-Encoding`.
+    const encoding =
+      gzipped.headers.get("content-encoding") ?? gzipped.headers.get("mf-content-encoding");
+    assert.strictEqual(encoding, "gzip");
+    assert.isBelow(Number(gzipped.headers.get("content-length")), mark.length);
+    assert.strictEqual(gzipped.headers.get("vary"), "Accept-Encoding");
+    assert.strictEqual(gzipped.text, mark.toString("utf8"));
+  });
+
   it("publishes, lists, views and shares a draft", async () => {
     const created = await upload(
       mf,

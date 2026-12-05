@@ -94,7 +94,8 @@ const servicesFor = (config: ServerConfig) => {
   const base = Layer.mergeAll(audit, NodeServices.layer);
   const store = Store.layer(config.dataDir).pipe(Layer.provide(base));
   const oidc = config.oidc === undefined ? Layer.empty : Oidc.OidcClient.layerNode(config.oidc);
-  return Layer.mergeAll(base, store, RateLimiter.layer, MissLimiter.layer, PreviewCard.layer, oidc);
+  const previewCard = PreviewCard.layerWith({ rendererVersion: config.previewRenderer });
+  return Layer.mergeAll(base, store, RateLimiter.layer, MissLimiter.layer, previewCard, oidc);
 };
 
 /**

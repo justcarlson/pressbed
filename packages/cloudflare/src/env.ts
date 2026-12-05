@@ -13,10 +13,13 @@
  *   PRESSBED_OWNER_LOGIN      the Access email that owns this instance.
  *   PRESSBED_ALLOWED_LOGINS   comma-separated Access emails that may sign in. Empty allows any.
  *   PRESSBED_AUDIT_HMAC_KEY   the key for the audit `actor_hash`.
+ *   PRESSBED_PREVIEW_RENDERER the share-card renderer: `classic-v1` (default) or `pressbed-v2`.
  *
  * Each also reads its `TAILPLAN_*` alias.
  */
 import type { Environ } from "@pressbed/core/brand";
+import { PreviewRendererVersion } from "@pressbed/core/preview-png-v2";
+import { Option, Schema } from "effect";
 import { AuthConfig } from "@pressbed/server/portable";
 import type { R2BucketLike, ServerConfig } from "@pressbed/server/portable";
 
@@ -54,6 +57,14 @@ export const setting = (environ: Environ, suffix: string): string => {
   return (primary ?? legacy ?? "").trim();
 };
 
+const decodePreviewRenderer = Schema.decodeUnknownOption(PreviewRendererVersion);
+
+/** The share-card renderer: `PRESSBED_PREVIEW_RENDERER`, default `classic-v1`. None when invalid. */
+const previewRendererOf = (environ: Environ): Option.Option<PreviewRendererVersion> => {
+  const text = setting(environ, "PREVIEW_RENDERER");
+  return decodePreviewRenderer(text === "" ? "classic-v1" : text);
+};
+
 export interface AccessSettings {
   readonly team: string;
   readonly audience: string;
@@ -77,6 +88,9 @@ export const configProblem = (environ: Environ): string | undefined => {
   const secret = setting(environ, "SESSION_SECRET");
   if (secret !== "" && secret === token) {
     return "PRESSBED_SESSION_SECRET must differ from PRESSBED_TOKEN.";
+  }
+  if (Option.isNone(previewRendererOf(environ))) {
+    return "PRESSBED_PREVIEW_RENDERER must be classic-v1 or pressbed-v2.";
   }
   const hasTeam = setting(environ, "ACCESS_TEAM") !== "";
   const hasAud = setting(environ, "ACCESS_AUD") !== "";
@@ -121,5 +135,6 @@ export const serverConfigFromEnv = (environ: Environ): ServerConfig => {
     oidc: undefined,
     readTimeoutSeconds: 30,
     maxHandlers: 64,
+    previewRenderer: Option.getOrElse(previewRendererOf(environ), () => "classic-v1" as const),
   };
 };

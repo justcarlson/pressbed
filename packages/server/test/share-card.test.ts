@@ -4,11 +4,20 @@
  * interaction, `/share/` 302 redirects, multi-page `og:url`, and bounded `PreviewCard` caching.
  */
 import { assert, describe, it } from "@effect/vitest";
-import { PreviewPng } from "@pressbed/core";
+import { PreviewPng, PreviewPngV2 } from "@pressbed/core";
 import { Effect } from "effect";
 import { createHash } from "node:crypto";
 import { PreviewCard } from "../src/http/preview-card.ts";
-import { api, csrfOf, firstCookie, send, Server, serverLayer, TOKEN } from "./support/blackbox.ts";
+import {
+  api,
+  csrfOf,
+  firstCookie,
+  send,
+  Server,
+  serverLayer,
+  startServer,
+  TOKEN,
+} from "./support/blackbox.ts";
 import type { ApiRes, Req, Running } from "./support/blackbox.ts";
 
 const VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1">';
@@ -31,40 +40,89 @@ const created = (res: ApiRes): ApiRes => {
 };
 
 describe("PreviewCard service", () => {
-  it.effect(
-    "caches classic 1200x630 PNGs by (title, host, rendererVersion) with bounded capacity",
-    () =>
-      Effect.gen(function* () {
-        const rendered: Array<string> = [];
-        const service = yield* PreviewCard.make({
-          capacity: 2,
-          render: (title, host) => {
-            rendered.push(`${title}@${host}`);
-            return PreviewPng.previewPng(title, host);
+  it.effect("caches classic 1200x630 PNGs by canonical key with bounded capacity", () =>
+    Effect.gen(function* () {
+      const rendered: Array<string> = [];
+      const service = yield* PreviewCard.make({
+        capacity: 2,
+        renderers: {
+          "classic-v1": (card) => {
+            rendered.push(`${card.title}@${card.host}`);
+            return PreviewPng.previewPng(card.title, card.host);
           },
-        });
-        const first = yield* service.render("Alpha", "pressbed.test");
-        const second = yield* service.render("Alpha", "pressbed.test");
-        assert.deepStrictEqual(first, PreviewPng.previewPng("Alpha", "pressbed.test"));
-        assert.strictEqual(first, second);
-        assert.strictEqual(rendered.length, 1);
+        },
+      });
+      const first = yield* service.render({ title: "Alpha", host: "pressbed.test" });
+      const second = yield* service.render({ title: "Alpha", host: "pressbed.test" });
+      assert.deepStrictEqual(first, PreviewPng.previewPng("Alpha", "pressbed.test"));
+      assert.strictEqual(first, second);
+      assert.strictEqual(rendered.length, 1);
 
-        // Different rendererVersion gets its own cache entry.
-        const v2 = yield* service.render("Alpha", "pressbed.test", "next-v2");
-        assert.deepStrictEqual(v2, first);
-        assert.strictEqual(rendered.length, 2);
+      // `undefined` and "" are the same key, so neither renders again.
+      const blank = yield* service.render({
+        title: "Alpha",
+        host: "pressbed.test",
+        subtitle: "",
+        versionLabel: undefined,
+      });
+      assert.strictEqual(blank, first);
+      assert.strictEqual(rendered.length, 1);
 
-        // Adding a third distinct key exceeds capacity=2 and evicts an older entry.
-        const beta = yield* service.render("Beta", "other.test");
-        assert.deepStrictEqual(beta, PreviewPng.previewPng("Beta", "other.test"));
-        assert.notStrictEqual(sha256(beta), sha256(first));
-        assert.strictEqual(rendered.length, 3);
+      // Adding a third distinct key exceeds capacity=2 and evicts an older entry.
+      yield* service.render({ title: "Gamma", host: "pressbed.test" });
+      const beta = yield* service.render({ title: "Beta", host: "other.test" });
+      assert.deepStrictEqual(beta, PreviewPng.previewPng("Beta", "other.test"));
+      assert.notStrictEqual(sha256(beta), sha256(first));
+      assert.strictEqual(rendered.length, 3);
 
-        // Re-requesting the evicted key triggers a fresh render.
-        const reRendered = yield* service.render("Alpha", "pressbed.test");
-        assert.deepStrictEqual(reRendered, first);
-        assert.strictEqual(rendered.length, 4);
-      }),
+      // Re-requesting the evicted key triggers a fresh render.
+      const reRendered = yield* service.render({ title: "Alpha", host: "pressbed.test" });
+      assert.deepStrictEqual(reRendered, first);
+      assert.strictEqual(rendered.length, 4);
+    }),
+  );
+
+  it.effect("dispatches the lookup on rendererVersion and never mixes cached bytes", () =>
+    Effect.gen(function* () {
+      const card = {
+        title: "Roadmap",
+        host: "docs.test",
+        subtitle: "Quarterly plan",
+        versionLabel: "v2",
+      };
+      const service = yield* PreviewCard.make();
+      const classic = yield* service.render(card);
+      const v2 = yield* service.render(card, "pressbed-v2");
+      assert.deepStrictEqual(classic, PreviewPng.previewPng("Roadmap", "docs.test"));
+      assert.deepStrictEqual(v2, PreviewPngV2.previewPngV2(card));
+      assert.notStrictEqual(sha256(v2), sha256(classic));
+      // The same key again is the same cached object, per renderer.
+      assert.strictEqual(yield* service.render(card, "pressbed-v2"), v2);
+      assert.strictEqual(yield* service.render(card), classic);
+
+      // A server default of pressbed-v2 changes calls that name no renderer.
+      const v2Default = yield* PreviewCard.make({ rendererVersion: "pressbed-v2" });
+      assert.deepStrictEqual(yield* v2Default.render(card), v2);
+      assert.deepStrictEqual(yield* v2Default.render(card, "classic-v1"), classic);
+    }),
+  );
+
+  it.effect("keys the card by subtitle and versionLabel, and classic ignores both", () =>
+    Effect.gen(function* () {
+      const service = yield* PreviewCard.make();
+      const base = { title: "Roadmap", host: "docs.test" };
+      const plain = yield* service.render(base, "pressbed-v2");
+      const withSubtitle = yield* service.render({ ...base, subtitle: "Plan" }, "pressbed-v2");
+      const withVersion = yield* service.render({ ...base, versionLabel: "v3" }, "pressbed-v2");
+      assert.strictEqual(
+        new Set([sha256(plain), sha256(withSubtitle), sha256(withVersion)]).size,
+        3,
+      );
+      assert.deepStrictEqual(
+        yield* service.render({ ...base, subtitle: "Plan", versionLabel: "v3" }),
+        PreviewPng.previewPng("Roadmap", "docs.test"),
+      );
+    }),
   );
 });
 
@@ -318,4 +376,79 @@ describe("canonical share cards and headers", () => {
       }),
     );
   });
+});
+
+describe("PRESSBED_PREVIEW_RENDERER", () => {
+  const doc = (title: string) =>
+    `<!doctype html><html><head>${VIEWPORT}<title>${title}</title></head><body><p>Hi</p></body></html>`;
+
+  it.layer(serverLayer({ env: { PRESSBED_PREVIEW_RENDERER: "pressbed-v2" } }))(
+    "pressbed-v2 server",
+    (it) => {
+      it.effect(
+        "serves v2 cards, shows the subtitle on the latest version only, and ignores ?card=",
+        () =>
+          Effect.gen(function* () {
+            const server = yield* Server;
+            const first = created(
+              yield* upload(server, {
+                html: doc("Roadmap"),
+                slug: "v2-card",
+                description: "Quarterly plan",
+              }),
+            ).body;
+            const draftId = String(first["draftId"]);
+            created(
+              yield* upload(server, {
+                html: doc("Roadmap two"),
+                draftId,
+                description: "Newer plan",
+              }),
+            );
+            const png = (path: string) =>
+              send(server, path, { accept: "image/png", token: null }).pipe(
+                Effect.map((res) => new Uint8Array(res.bytes)),
+              );
+            const host = "127.0.0.1";
+
+            // Version 2 is the latest: it carries the draft title, description and its label.
+            assert.deepStrictEqual(
+              yield* png(`/d/${draftId}/v/2/preview.png`),
+              PreviewPngV2.previewPngV2({
+                title: "Roadmap two",
+                host,
+                subtitle: "Newer plan",
+                versionLabel: "v2",
+              }),
+            );
+            // Version 1 is not the latest: the title comes from its HTML and the subtitle is gone.
+            assert.deepStrictEqual(
+              yield* png(`/d/${draftId}/v/1/preview.png`),
+              PreviewPngV2.previewPngV2({ title: "Roadmap", host, versionLabel: "v1" }),
+            );
+            // A query parameter never picks the renderer.
+            assert.deepStrictEqual(
+              yield* png(`/d/${draftId}/v/2/preview.png?card=classic-v1`),
+              yield* png(`/d/${draftId}/v/2/preview.png`),
+            );
+            // The og:image URL does not name a renderer.
+            const page = yield* view(server, `/d/${draftId}/share`);
+            assert.include(
+              page.text,
+              `<meta property="og:image" content="http://127.0.0.1:${server.port}/d/${draftId}/v/2/preview.png">`,
+            );
+          }),
+      );
+    },
+  );
+
+  it.effect("fails at boot with a ConfigError for an unknown renderer name", () =>
+    Effect.gen(function* () {
+      const failure = yield* Effect.scoped(
+        startServer({ env: { PRESSBED_PREVIEW_RENDERER: "next-v3" } }),
+      ).pipe(Effect.flip);
+      assert.include(failure.message, "PRESSBED_PREVIEW_RENDERER: invalid value 'next-v3'");
+      assert.include(failure.message, "'classic-v1', 'pressbed-v2'");
+    }),
+  );
 });

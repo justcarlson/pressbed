@@ -6,7 +6,7 @@
  * `resolveEnv`. A bad value fails with `ConfigError`, which `main.ts` prints and maps to exit 2.
  */
 /* oxlint-disable no-control-regex, executor/no-try-catch-or-throw, executor/no-unknown-error-message -- argv, URL and file-read boundary: Python argparse and urlparse semantics, platform error text */
-import { Brand, Oidc, Schemas } from "@pressbed/core";
+import { Brand, Oidc, PreviewPngV2, Schemas } from "@pressbed/core";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { homedir } from "node:os";
 import { AuthConfig, RBACPolicy } from "../store/rbac.ts";
@@ -61,7 +61,12 @@ export interface ServerConfig {
   readonly oidc: Oidc.OidcConfig | undefined;
   readonly readTimeoutSeconds: number;
   readonly maxHandlers: number;
+  /** The share-card renderer (`PRESSBED_PREVIEW_RENDERER`). Server-only; default `classic-v1`. */
+  readonly previewRenderer: PreviewPngV2.PreviewRendererVersion;
 }
+
+const PREVIEW_RENDERER_DEFAULT: PreviewPngV2.PreviewRendererVersion = "classic-v1";
+const decodePreviewRenderer = Schema.decodeUnknownEffect(PreviewPngV2.PreviewRendererVersion);
 
 // --- Flag parsing ------------------------------------------------------------------------------
 
@@ -315,6 +320,16 @@ export const loadConfig = (
       String(DEFAULT_MAX_HANDLERS),
     );
 
+    // Server-only: there is no flag, and no request input can reach this value.
+    const previewRendererText = yield* env("PREVIEW_RENDERER", PREVIEW_RENDERER_DEFAULT);
+    const previewRenderer = yield* decodePreviewRenderer(previewRendererText).pipe(
+      Effect.mapError(() =>
+        usage(
+          `PRESSBED_PREVIEW_RENDERER: invalid value '${previewRendererText}' (choose from ${PreviewPngV2.PreviewRendererVersion.literals.map((name) => `'${name}'`).join(", ")})`,
+        ),
+      ),
+    );
+
     const viewerModes: ReadonlyArray<string> = Schemas.VIEWER_AUTH_MODES;
     if (!viewerModes.includes(viewerAuthMode)) {
       return yield* usage(
@@ -477,5 +492,6 @@ export const loadConfig = (
       oidc,
       readTimeoutSeconds,
       maxHandlers,
+      previewRenderer,
     } satisfies ServerConfig;
   });

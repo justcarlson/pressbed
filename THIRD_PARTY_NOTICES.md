@@ -190,3 +190,20 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
+
+## Pressbed v2 preview card fonts
+
+The `pressbed-v2` preview card renderer in `packages/core/src/preview-atlases/` embeds glyph data
+baked from three fonts. Each font uses the SIL Open Font License, Version 1.1. The license text is
+in "Dashboard fonts" above. No font service is contacted at runtime.
+`scripts/build_preview_atlases.py` bakes the data.
+
+- Geist Sans and Geist Mono, from the Geist project by Vercel.
+  Copyright 2026 The Geist Project Authors (https://github.com/vercel/geist-font).
+- GNU Unifont 18.0.02, a fallback for the Basic Multilingual Plane and CJK.
+  Copyright (c) 1998-2026 Roman Czyborra, Paul Hardy, Qianqian Fang, Andrew Miller,
+  Johnnie Weaver, David Corbett, Ælla Chiana Moskopp, Rebecca Bettencourt, Ho-Seok Ee, et al.
+  Unifont has a dual license. Pressbed uses it under the SIL Open Font License, Version 1.1
+  (https://scripts.sil.org/OFL).
+- Noto Color Emoji 2.057, reduced to small indexed-color sprites.
+  Copyright 2022 Google Inc. (http://scripts.sil.org/OFL).

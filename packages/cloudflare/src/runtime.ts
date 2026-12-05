@@ -275,7 +275,7 @@ export const startApp = async (storage: DurableObjectStorage, env: Env): Promise
         store,
         rateLimiter: yield* RateLimiter.make,
         missLimiter: yield* MissLimiter.make,
-        previewCard: yield* PreviewCard.make(),
+        previewCard: yield* PreviewCard.make({ rendererVersion: config.previewRenderer }),
         audit,
         oidc: undefined,
         token: config.token,

@@ -28,7 +28,12 @@ export {
   PreviewCard,
   PreviewCardKey,
 } from "./http/preview-card.ts";
-export type { PreviewCardOptions, PreviewCardShape } from "./http/preview-card.ts";
+export type {
+  PreviewCardInput,
+  PreviewCardOptions,
+  PreviewCardShape,
+  PreviewRendererVersion,
+} from "./http/preview-card.ts";
 export { AuthConfig } from "./store/rbac.ts";
 export {
   SNAPSHOT_FORMAT,

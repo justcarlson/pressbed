@@ -1,0 +1,136 @@
+// @vitest-environment happy-dom
+/** The server markup of every management page hydrates with no mismatch (`ssr` fails on SsrError). */
+import { assert, layer } from "@effect/vitest";
+import { Effect } from "effect";
+import { ssr } from "effect/ui/html/testing";
+import { TestHost } from "effect/ui/testing";
+import { ManagementApp } from "../../src/ui/app.ts";
+import { Browser } from "../../src/ui/browser.ts";
+import { type AppProps, Page } from "../../src/ui/model.ts";
+import { activateProps, keysProps } from "../../src/ui/session.ts";
+import { chrome, dashboard, draft } from "./support.ts";
+
+const render = (props: AppProps) =>
+  ssr(ManagementApp, props).pipe(Effect.provide(Browser.layerServer), Effect.scoped);
+
+layer(TestHost.layer(), { buildPerTest: true })("management SSR", (it) => {
+  it.effect("renders the dashboard shell, toolbar and rows", () =>
+    Effect.gen(function* () {
+      const fav = draft("alpha", { favorite: true, tags: ["plans", "q4", "ops"] });
+      const result = yield* render(dashboard([fav, draft("beta"), draft("gamma")]));
+      const html = result.html;
+      assert.include(html, "Drafts");
+      assert.include(html, "Draft alpha");
+      assert.include(html, 'aria-label="Search drafts"');
+      // The toolbar uses popovers: no native select or details element.
+      assert.notInclude(html, "<select");
+      assert.notInclude(html, "<details");
+      assert.notInclude(html, "<noscript");
+      assert.include(html, 'aria-label="Views"');
+      // One group header, with a count.
+      assert.include(html, "Today");
+      assert.deepStrictEqual(result.misses, []);
+    }),
+  );
+
+  it.effect("shows the favorites section on the active view", () =>
+    Effect.gen(function* () {
+      const result = yield* render(dashboard([draft("a", { favorite: true }), draft("b")]));
+      assert.include(result.html, 'class="pb-fav"');
+      assert.include(result.html, "Favorites");
+      assert.include(result.html, "Unstar Draft a");
+    }),
+  );
+
+  it.effect("has no favorites section when none exist", () =>
+    Effect.gen(function* () {
+      const result = yield* render(dashboard([draft("a")]));
+      assert.notInclude(result.html, 'class="pb-fav"');
+    }),
+  );
+
+  it.effect("shows the onboarding empty state with no drafts", () =>
+    Effect.gen(function* () {
+      const result = yield* render(dashboard([]));
+      assert.include(result.html, 'href="/connect"');
+      assert.notInclude(result.html, "Clear filters");
+    }),
+  );
+
+  it.effect("shows the no-results empty state with a search", () =>
+    Effect.gen(function* () {
+      const props = dashboard([]);
+      const page = props.page;
+      if (!Page.is("Dashboard")(page)) return assert.fail("expected the dashboard page");
+      const searched: AppProps = {
+        ...props,
+        page: { ...page, data: { ...page.data, q: "nothing" } },
+      };
+      const result = yield* render(searched);
+      assert.include(result.html, "Clear filters");
+    }),
+  );
+
+  it.effect("renders the key list page", () =>
+    Effect.gen(function* () {
+      const result = yield* render(
+        keysProps(chrome({ nav: "keys" }), [
+          { id: "k1", name: "laptop", createdAt: "2026-12-01T00:00:00Z", lastUsedAt: "" },
+        ]),
+      );
+      assert.include(result.html, "laptop");
+      assert.include(result.html, 'action="/cli/auth/keys"');
+      assert.include(result.html, 'method="post"');
+    }),
+  );
+
+  it.effect("renders the activate page with a code and real POST forms", () =>
+    Effect.gen(function* () {
+      const result = yield* render(
+        activateProps(chrome({ nav: "connect" }), {
+          code: "ABCD-EFGH",
+          info: { userCode: "ABCD-EFGH", clientName: "tailplan CLI", expiresAt: "" },
+          sourceIp: "10.0.0.2",
+          workspaces: ["main"],
+          isAdmin: false,
+        }),
+      );
+      assert.include(result.html, "ABCD-EFGH");
+      assert.include(result.html, 'action="/cli/activate"');
+      assert.include(result.html, 'name="confirm"');
+      assert.include(result.html, 'value="1"');
+    }),
+  );
+  it.effect(
+    "marks rows and columns for the layout audit and links Share back to the dashboard",
+    () =>
+      Effect.gen(function* () {
+        const result = yield* render(dashboard([draft("beta", { disabled: true })]));
+        const html = result.html;
+        assert.include(html, "data-draft-row");
+        assert.include(html, 'data-draft-id="beta"');
+        for (const col of ["title", "version", "age"]) assert.include(html, `data-col="${col}"`);
+        assert.include(html, 'data-row-action="share"');
+        assert.include(html, 'data-row-action="more"');
+        assert.include(html, 'href="/dashboard/drafts/beta/share?return=%2Fdashboard"');
+        assert.include(html, "data-theme-toggle");
+        assert.include(html, 'aria-label="Toggle theme"');
+        assert.deepStrictEqual(result.misses, []);
+      }),
+  );
+
+  it.effect("tells the person when the activate code is not found", () =>
+    Effect.gen(function* () {
+      const result = yield* render(
+        activateProps(chrome({ nav: "connect" }), {
+          code: "WXYZ-0000",
+          info: undefined,
+          sourceIp: "10.0.0.2",
+          workspaces: ["main"],
+          isAdmin: false,
+        }),
+      );
+      assert.include(result.html, "Pressbed cannot find that code");
+    }),
+  );
+});

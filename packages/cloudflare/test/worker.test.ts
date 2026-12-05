@@ -500,9 +500,11 @@ describe("Cloudflare Access sign-in", () => {
     const anonymous = await call(access, "/dashboard", { token: null });
     const dashboard = await call(access, "/dashboard", { token: null, headers: { cookie } });
     assert.strictEqual(dashboard.status, 200, dashboard.text.slice(0, 200));
-    // Only the signed-in page carries the sign-out form.
-    assert.include(dashboard.text, "/auth/sign-out");
-    assert.notInclude(anonymous.text, "/auth/sign-out");
+    // Only the signed-in page is the hydrated app with a session CSRF token (the sign-out form
+    // sits in the account menu, which opens in the browser).
+    assert.include(dashboard.text, 'id="pb-app"');
+    assert.match(dashboard.text, /"csrf":"[^"]+"/u);
+    assert.notInclude(anonymous.text, 'id="pb-app"');
   });
 
   it("answers a verified service token without a user session", async () => {

@@ -11,7 +11,7 @@ const CURRENT_PAGE = ' aria-current="page"';
 export const csrfField = (value: unknown): string =>
   `<input type="hidden" name="csrf" value="${esc(value)}">`;
 
-const fontFaces = (baseUrl: string): string => {
+export const fontFaces = (baseUrl: string): string => {
   let faces = "";
   for (const [family, name] of [
     ["Geist", "geist-sans.woff2"],

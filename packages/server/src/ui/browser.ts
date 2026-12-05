@@ -1,0 +1,160 @@
+/**
+ * `Browser`: everything the management app does to the page outside its own view: fetch, navigate,
+ * focus, theme and clipboard. Commands call it, so a test swaps in a fake and the server renders
+ * with a no-op copy. Nothing here fails: a failed request is `undefined` or `false`.
+ */
+import { Context, Effect, Layer } from "effect";
+import { THEME_COLORS, type Theme } from "./model.ts";
+
+/** Elements that act on Enter themselves, so the dashboard's Enter shortcut leaves them alone. */
+const INTERACTIVE =
+  'a, button, input, select, textarea, summary, [role="button"], [role="menuitem"], [role="checkbox"]';
+
+export interface BrowserApi {
+  /** GET a JSON document, or `undefined` when the request fails. */
+  readonly getJson: (path: string) => Effect.Effect<unknown>;
+  /** POST to a management route as the signed-in person. `true` when the server accepted it. */
+  readonly post: (path: string, csrf: string, body?: unknown) => Effect.Effect<boolean>;
+  readonly navigate: (href: string) => Effect.Effect<void>;
+  /** Replace the address bar with `path`, without a reload. */
+  readonly replaceUrl: (path: string) => Effect.Effect<void>;
+  readonly focus: (selector: string) => Effect.Effect<void>;
+  /** Scroll the element that `selector` names into view, if it is not. */
+  readonly reveal: (selector: string) => Effect.Effect<void>;
+  /** Submit the form that `selector` names, so a real POST leaves the page. */
+  readonly submit: (selector: string) => Effect.Effect<void>;
+  /** Set `<html data-theme>` and the `theme-color` meta. */
+  readonly applyTheme: (theme: Theme) => Effect.Effect<void>;
+  /** The theme the page shows now: `<html data-theme>`, else the system's. */
+  readonly shownTheme: Effect.Effect<"light" | "dark">;
+  /** `true` when focus is on a link, button, field or other control that handles Enter. */
+  readonly focusHandlesEnter: Effect.Effect<boolean>;
+  readonly copy: (text: string) => Effect.Effect<boolean>;
+}
+
+export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui/Browser") {
+  /** The server renders views only. Every method does nothing. */
+  static readonly layerServer = Layer.succeed(
+    Browser,
+    Browser.of({
+      getJson: () => Effect.succeed(undefined),
+      post: () => Effect.succeed(false),
+      navigate: () => Effect.void,
+      replaceUrl: () => Effect.void,
+      focus: () => Effect.void,
+      reveal: () => Effect.void,
+      submit: () => Effect.void,
+      applyTheme: () => Effect.void,
+      shownTheme: Effect.succeed("light"),
+      focusHandlesEnter: Effect.succeed(false),
+      copy: () => Effect.succeed(false),
+    }),
+  );
+
+  /** The real page. `prefix` is the server's base path (empty at the root); it leads every path. */
+  static readonly live = (prefix: string): Layer.Layer<Browser> => {
+    const at = (path: string): string => (path.startsWith("/") ? `${prefix}${path}` : path);
+    return Layer.succeed(
+      Browser,
+      Browser.of({
+        getJson: (path) =>
+          Effect.promise(async () => {
+            // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: a failed fetch or clipboard call becomes a plain result
+            try {
+              const response = await fetch(at(path), {
+                headers: { Accept: "application/json" },
+                credentials: "same-origin",
+              });
+              return response.ok ? ((await response.json()) as unknown) : undefined;
+            } catch {
+              return undefined;
+            }
+          }),
+        post: (path, csrf, body) =>
+          Effect.promise(async () => {
+            // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: a failed fetch or clipboard call becomes a plain result
+            try {
+              const response = await fetch(at(path), {
+                method: "POST",
+                headers: {
+                  Accept: "application/json",
+                  "X-CSRF-Token": csrf,
+                  ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+                },
+                credentials: "same-origin",
+                ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+              });
+              return response.ok;
+            } catch {
+              return false;
+            }
+          }),
+        navigate: (href) =>
+          Effect.sync(() => {
+            window.location.assign(at(href));
+          }),
+        replaceUrl: (path) =>
+          Effect.sync(() => {
+            window.history.replaceState(window.history.state, "", at(path));
+          }),
+        focus: (selector) =>
+          Effect.sync(() => {
+            const element = document.querySelector(selector);
+            if (element instanceof HTMLElement) {
+              element.focus();
+              if (element instanceof HTMLInputElement) element.select();
+            }
+          }),
+        reveal: (selector) =>
+          Effect.sync(() => {
+            const element = document.querySelector(selector);
+            if (element instanceof HTMLElement) element.scrollIntoView({ block: "nearest" });
+          }),
+        submit: (selector) =>
+          Effect.sync(() => {
+            const form = document.querySelector(selector);
+            if (form instanceof HTMLFormElement) form.requestSubmit();
+          }),
+        applyTheme: (theme) =>
+          Effect.sync(() => {
+            const root = document.documentElement;
+            if (theme === "system") delete root.dataset["theme"];
+            else root.dataset["theme"] = theme;
+            for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.remove();
+            const add = (content: string, media?: string): void => {
+              const meta = document.createElement("meta");
+              meta.name = "theme-color";
+              meta.content = content;
+              if (media !== undefined) meta.media = media;
+              document.head.append(meta);
+            };
+            if (theme === "system") {
+              add(THEME_COLORS.light, "(prefers-color-scheme: light)");
+              add(THEME_COLORS.dark, "(prefers-color-scheme: dark)");
+            } else add(THEME_COLORS[theme]);
+          }),
+        shownTheme: Effect.sync(() => {
+          const theme = document.documentElement.dataset["theme"];
+          if (theme === "light" || theme === "dark") return theme;
+          return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }),
+        focusHandlesEnter: Effect.sync(() => {
+          const active = document.activeElement;
+          return (
+            active !== null && active !== document.body && active.closest(INTERACTIVE) !== null
+          );
+        }),
+        copy: (text) =>
+          Effect.promise(async () => {
+            // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: a failed fetch or clipboard call becomes a plain result
+            try {
+              await navigator.clipboard.writeText(text);
+              return true;
+            } catch {
+              return false;
+            }
+          }),
+      }),
+    );
+  };
+}

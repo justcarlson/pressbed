@@ -1,5 +1,5 @@
 /**
- * The dashboard script. esbuild bundles `dashboard.ts` into one minified browser IIFE.
+ * The dashboard script. esbuild bundles `entry.ts` into one minified browser IIFE.
  * The bytes are the same on every run, so the asset URL can carry a hash of them.
  *
  * A container cannot build at start-up: its filesystem is read-only and it has no need of esbuild.
@@ -19,7 +19,7 @@ let cached: { readonly source: string; readonly bytes: Uint8Array } | undefined;
 /** Build the bundle with esbuild. Never reads or writes the cache. */
 export const buildDashboardBundle = (): Uint8Array => {
   const result = buildSync({
-    entryPoints: [join(import.meta.dirname, "dashboard.ts")],
+    entryPoints: [join(import.meta.dirname, "entry.ts")],
     bundle: true,
     format: "iife",
     target: "es2022",

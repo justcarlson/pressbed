@@ -9,6 +9,8 @@ export interface PbCheckboxOptions<M> {
   readonly label: string;
   readonly name?: string | undefined;
   readonly disabled?: boolean | undefined;
+  /** Keeps the label for screen readers and draws no text. */
+  readonly hideLabel?: boolean | undefined;
   readonly onCheckedChange: (checked: boolean) => M | undefined;
 }
 
@@ -31,6 +33,8 @@ export const PbCheckbox = <M>(h: Html.H<M>, options: PbCheckboxOptions<M>) =>
               checkbox.checked &&
                 checkbox.indicator(h.span).children(Icon(h, "check", { size: 12 })),
             ),
-          options.label,
+          options.hideLabel === true
+            ? h.span.class("pb-sr-only").children(options.label)
+            : options.label,
         ),
   });

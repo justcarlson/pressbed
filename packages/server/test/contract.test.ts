@@ -12,7 +12,7 @@ import { Effect, Schema } from "effect";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { api, firstCookie, send, Server, serverLayer, TOKEN } from "./support/blackbox.ts";
+import { api, csrfOf, firstCookie, send, Server, serverLayer, TOKEN } from "./support/blackbox.ts";
 import type { ApiRes, Req, Running } from "./support/blackbox.ts";
 
 const FIXTURES = join(import.meta.dirname, "..", "..", "..", "tests", "fixtures", "effect_parity");
@@ -738,9 +738,9 @@ describe("probes, catalogs and uploads", () => {
         const session = firstCookie(signIn);
         const dashboard = yield* text(server, "/dashboard", { headers: { Cookie: session } });
         assert.strictEqual(dashboard.status, 200);
-        assert.include(dashboard.text, "<h2>Favorites</h2>");
-        assert.include(dashboard.text, `/dashboard/drafts/${first["draftId"]}/unfavorite`);
-        const csrf2 = /name="csrf" value="([^"]+)"/u.exec(dashboard.text)?.[1] ?? "";
+        assert.include(dashboard.text, 'id="pb-app"');
+        assert.include(dashboard.text, `"draftId":"${first["draftId"]}"`);
+        const csrf2 = csrfOf(dashboard.text);
         const toggle = yield* text(server, `/dashboard/drafts/${first["draftId"]}/unfavorite`, {
           method: "POST",
           body: form({ csrf: csrf2 }),
@@ -1065,7 +1065,7 @@ describe("sharing and visibility", () => {
         const cookie = firstCookie(signIn);
         const dash = yield* proxied("/dashboard", { headers: { Cookie: cookie } });
         assert.strictEqual(dash.status, 200);
-        const csrf2 = /name="csrf" value="([^"]+)"/u.exec(dash.text)?.[1] ?? "";
+        const csrf2 = csrfOf(dash.text);
         const minted = yield* proxied("/cli/auth/keys", {
           method: "POST",
           body: new URLSearchParams({ csrf: csrf2, name: "zach" }).toString(),

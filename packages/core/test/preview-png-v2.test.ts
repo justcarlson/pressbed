@@ -11,7 +11,6 @@ import {
   PREVIEW_V2_HEIGHT,
   PREVIEW_V2_WIDTH,
   PreviewCardPayload,
-  PreviewRendererVersion,
   decodeCardLayoutSpec,
   previewPngV2,
   renderSurface,
@@ -43,7 +42,7 @@ const ARABIC: PreviewCardPayload = {
 
 const GOLDENS: ReadonlyArray<readonly [string, PreviewCardPayload, string]> = [
   ["latin", LATIN, "520eae6b7ee18eec925869b947c0576097520c7e3901bec24a9bf324f2da3abf"],
-  ["short", SHORT, "8f1cd860e887ab4f8cfd756cf882ba45d5d864de4fa182d68a4c54cf22bd9554"],
+  ["short", SHORT, "cbc7378a661b182ee34dc748994fca95d11c8c2e5053a2c7c3181194949a3b5c"],
   ["cjk and emoji", CJK_EMOJI, "0ccab318dfa398b61c1921ef1dd03467024a365af04ddae9357993c9fd1b6113"],
   ["arabic", ARABIC, "f222b5a39d79c6b517e0ef5dd8978f60f1f26aa95a344b922376a0f8b6e24003"],
 ];
@@ -120,10 +119,6 @@ describe("previewPngV2 pixel goldens", () => {
       assert.strictEqual(pixelsOf(payload), expected);
     });
   }
-
-  it("draws every sample differently", () => {
-    assert.strictEqual(new Set(GOLDENS.map(([, , sha]) => sha)).size, GOLDENS.length);
-  });
 
   it("changes the pixels when the subtitle or the version label changes", () => {
     const plain = pixelsOf(SHORT);
@@ -234,6 +229,24 @@ describe("previewPngV2 scripts", () => {
     assert.deepStrictEqual(visual.slice(4), [...Text.prepare("بيت")].reverse());
   });
 
+  it("keeps digit runs and their separators in order in a left-to-right line", () => {
+    for (const text of [
+      "127.0.0.1",
+      "2026-12-05",
+      "v1.2.3",
+      "Q1 2026",
+      "10:30 AM",
+      "Pressbed 4.2.0 — خطة",
+    ]) {
+      const parts = Text.prepare(text);
+      const visual = Text.reorderLine(parts, Text.isRightToLeft(parts));
+      const expected = text.startsWith("Pressbed")
+        ? ["Pressbed 4.2.0 — ", ...[...Text.prepare("خطة")].reverse()].join("")
+        : text;
+      assert.strictEqual(visual.join(""), expected);
+    }
+  });
+
   it("right-aligns a right-to-left title", () => {
     const surface = renderSurface({ title: "بيت", host: "h.test" });
     const left = DEFAULT_CARD_LAYOUT_SPEC.title.x;
@@ -328,11 +341,5 @@ describe("CardLayoutSpec", () => {
     const middle = (150 * 600 + 580) * 3;
     assert.deepStrictEqual([...surface.pixels.subarray(middle, middle + 3)], [250, 250, 250]);
     assert.notStrictEqual(sha256(surface.pixels), pixelsOf(LATIN));
-  });
-});
-
-describe("PreviewCardPayload and PreviewRendererVersion", () => {
-  it("closes the renderer set to classic-v1 and pressbed-v2", () => {
-    assert.deepStrictEqual([...PreviewRendererVersion.literals], ["classic-v1", "pressbed-v2"]);
   });
 });

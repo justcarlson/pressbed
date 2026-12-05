@@ -166,7 +166,8 @@ export const clusterOf = (grapheme: string, font: FontId): Cluster => {
   const known = cache.get(grapheme);
   if (known !== undefined) return known;
   const made = resolveCluster(grapheme, font);
-  cache.set(grapheme, made);
+  // Bound the cache: user text must not grow memory without limit.
+  if (grapheme.length <= 4 && cache.size < 4096) cache.set(grapheme, made);
   return made;
 };
 
@@ -320,7 +321,7 @@ export const isRightToLeft = (parts: ReadonlyArray<string>): boolean => {
 
 /**
  * Reorder one wrapped line into visual order with a reduced Unicode bidi algorithm (UAX #9): the
- * weak and neutral rules W2, N1 and N2, the implicit levels of I1 and I2, the reversal of L2 and
+ * weak and neutral rules W2, W4, W7, N1 and N2, the implicit levels of I1 and I2, the reversal of L2 and
  * the mirroring of paired brackets. Explicit embeddings and overrides were removed by `cleanText`.
  */
 export const reorderLine = (
@@ -340,6 +341,22 @@ export const reorderLine = (
     } else if (cls === "EN" && strong === "R" && arabicContext) {
       types[index] = "AN";
     }
+  }
+  // W4: one separator between two numbers of the same type joins them.
+  for (let at = 1; at < parts.length - 1; at++) {
+    if (types[at] !== "N") continue;
+    const before = types[at - 1];
+    if (before !== types[at + 1]) continue;
+    const mark = parts[at] ?? "";
+    if (before === "EN" && ".,:/+-".includes(mark) && mark.length === 1) types[at] = "EN";
+    else if (before === "AN" && ".,:".includes(mark) && mark.length === 1) types[at] = "AN";
+  }
+  // W7: a European digit after a left-to-right letter (or start) is left to right.
+  let lastStrong: BidiClass = paragraphRtl ? "R" : "L";
+  for (let at = 0; at < parts.length; at++) {
+    const cls = types[at];
+    if (cls === "L" || cls === "R") lastStrong = cls;
+    else if (cls === "EN" && lastStrong === "L") types[at] = "L";
   }
   const direction = (cls: BidiClass): BidiClass => (cls === "EN" || cls === "AN" ? "R" : cls);
   const levels = Array.from<number>({ length: parts.length }).fill(base);

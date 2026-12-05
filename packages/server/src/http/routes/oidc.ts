@@ -10,13 +10,15 @@ import { StorageError } from "../../store/errors.ts";
 import type { StoreError } from "../../store/errors.ts";
 import { cleanText, tokenUrlsafe, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
-import { esc, rstripSlash } from "../../web/pyx.ts";
-import { webPage } from "../../web/page.ts";
+import { rstripSlash } from "../../web/pyx.ts";
+import { renderNotice } from "../../ui/document.ts";
+import { pageReply } from "../../ui/reply.ts";
+import { themeOf } from "../../ui/session.ts";
 import { readControlBody } from "../body.ts";
 import { empty } from "../context.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
 import { parseQs } from "../pyurl.ts";
-import { html, json } from "../reply.ts";
+import { json } from "../reply.ts";
 import {
   OIDC_FLOW_TTL,
   constantTimeEqual,
@@ -77,17 +79,12 @@ export const oidcDenied = (
       options.subject ?? null,
       { outcome: "denied", detail: { method: "oidc", reason } },
     );
-    const body =
-      "<h1>Sign-in failed</h1><p>Pressbed cannot sign you in with this account.</p>" +
-      `<p><a href="${esc(rstripSlash(ctx.baseUrl))}/auth/sign-in">Back to sign-in</a></p>`;
-    return html(
-      403,
-      webPage("Sign-in failed", body, ctx.baseUrl, undefined, { theme: webTheme(ctx) }),
-      {
-        web: true,
-        cookie: clearOidcCookies(ctx),
-      },
-    );
+    const page = yield* renderNotice(ctx.baseUrl, themeOf(webTheme(ctx)), {
+      title: "Sign-in failed",
+      body: "Pressbed cannot sign you in with this account.",
+      backLabel: "Back to sign-in",
+    });
+    return pageReply(403, page, { web: true, cookie: clearOidcCookies(ctx) });
   });
 
 /** `GET /auth/oidc/start`: send the browser to the identity provider. */
@@ -115,18 +112,12 @@ const oidcStart = (
     );
     if (Result.isFailure(located)) {
       yield* Effect.logWarning(`oidc discovery error: ${located.failure.message}`);
-      return html(
-        502,
-        webPage(
-          "Sign-in unavailable",
-          "<h1>Sign-in is unavailable</h1>" +
-            "<p>Pressbed cannot reach the identity provider. Try again later.</p>",
-          ctx.baseUrl,
-          undefined,
-          { theme: webTheme(ctx) },
-        ),
-        { web: true },
-      );
+      const page = yield* renderNotice(ctx.baseUrl, themeOf(webTheme(ctx)), {
+        title: "Sign-in is unavailable",
+        body: "Pressbed cannot reach the identity provider. Try again later.",
+        backLabel: "Back to sign-in",
+      });
+      return pageReply(502, page, { web: true });
     }
     return empty(302, [
       ["Location", located.success],

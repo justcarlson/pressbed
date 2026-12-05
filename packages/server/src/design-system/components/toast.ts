@@ -18,6 +18,10 @@ export interface PbToastHostOptions<M, C extends View.Children<M>> {
   readonly limit?: number | undefined;
   /** `false` draws the stack in place instead of in the top layer. */
   readonly topLayer?: boolean | undefined;
+  /** A button drawn on every toast of `type`, such as "Undo". Its press sends `onPress`. */
+  readonly action?:
+    | { readonly type: string; readonly label: string; readonly onPress: M }
+    | undefined;
   readonly children?: C | undefined;
 }
 
@@ -52,6 +56,17 @@ export const PbToastHost = <M, C extends View.Children<M> = []>(
                         .description({ element: h.p.class("pb-toast-description"), toast })
                         .children(toast.description),
                 ),
+              options.action !== undefined && toast.type === options.action.type
+                ? toasts
+                    .action({
+                      element: h.button
+                        .class("pb-button pb-toast-action")
+                        .attrs({ "data-variant": "secondary", "data-size": "sm" })
+                        .on("click", options.action.onPress),
+                      toast,
+                    })
+                    .children(options.action.label)
+                : undefined,
               toasts
                 .close({
                   element: h.button.class("pb-button pb-icon-button pb-toast-close").attrs({

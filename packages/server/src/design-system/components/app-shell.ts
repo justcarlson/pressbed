@@ -56,7 +56,9 @@ export const AppShell = <M, A extends View.Children<M> = [], C extends View.Chil
                 .children(
                   Icon(h, "search"),
                   h.span.class("pb-command-label").children("Search…"),
-                  Kbd(h).children("⌘K"),
+                  // Both labels render; the entry script sets `data-platform="mac"` to pick one.
+                  Kbd(h).class("pb-kbd-mac").children("⌘K"),
+                  Kbd(h).class("pb-kbd-pc").children("Ctrl K"),
                 ),
           options.account,
         ),

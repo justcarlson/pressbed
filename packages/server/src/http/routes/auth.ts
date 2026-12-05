@@ -10,10 +10,12 @@ import { randomBytes } from "node:crypto";
 import type { StoreError } from "../../store/errors.ts";
 import type { Doc } from "../../store/util.ts";
 import { truthy } from "../../store/util.ts";
-import { renderLogin } from "../../web/page.ts";
+import { renderSignIn } from "../../ui/document.ts";
+import { pageReply } from "../../ui/reply.ts";
+import { themeOf } from "../../ui/session.ts";
 import { stop } from "../context.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
-import { html, json, redirect, unauthorized } from "../reply.ts";
+import { json, redirect, unauthorized } from "../reply.ts";
 import { DASHBOARD_THEMES, readSigned, safeNextPath, signedValue } from "../security.ts";
 import {
   auditEvent,
@@ -119,28 +121,32 @@ export const startSession = (
   });
 
 /** `GET /auth/sign-in`: the login page, with a signed CSRF cookie (`sign_in_page`). */
-export const signInPage = (ctx: Ctx, nextPath: unknown = "/dashboard"): Reply => {
-  const { auth } = ctx.shared.config;
-  const state = { csrf: tokenHex(24), expires: nowSeconds() + LOGIN_TTL };
-  const cookie = cookieHeader(
-    ctx,
-    LOGIN_COOKIE,
-    signedValue(state, ctx.shared.sessionSecret),
-    LOGIN_TTL,
-  );
-  const identity = tailscaleLogin(ctx);
-  const offerTailscale =
-    identity !== undefined &&
-    TAILSCALE_LOGIN_RE.test(identity.login.trim().toLowerCase()) &&
-    loginAllowed(ctx, identity.login) &&
-    auth.modes.includes("tailscale");
-  const body = renderLogin(ctx.baseUrl, state.csrf, safeNextPath(nextPath), offerTailscale, {
-    apiKey: auth.modes.includes("api_key"),
-    oidc: auth.modes.includes("oidc") && ctx.shared.oidc !== undefined,
-    theme: webTheme(ctx),
+export const signInPage = (ctx: Ctx, nextPath: unknown = "/dashboard"): Effect.Effect<Reply> =>
+  Effect.gen(function* () {
+    const { auth } = ctx.shared.config;
+    const state = { csrf: tokenHex(24), expires: nowSeconds() + LOGIN_TTL };
+    const cookie = cookieHeader(
+      ctx,
+      LOGIN_COOKIE,
+      signedValue(state, ctx.shared.sessionSecret),
+      LOGIN_TTL,
+    );
+    const identity = tailscaleLogin(ctx);
+    const offerTailscale =
+      identity !== undefined &&
+      TAILSCALE_LOGIN_RE.test(identity.login.trim().toLowerCase()) &&
+      loginAllowed(ctx, identity.login) &&
+      auth.modes.includes("tailscale");
+    // Static markup only: no script, no state, so the page keeps `script-src 'none'`.
+    const page = yield* renderSignIn(ctx.baseUrl, themeOf(webTheme(ctx)), {
+      csrf: state.csrf,
+      next: safeNextPath(nextPath),
+      tailscale: offerTailscale,
+      apiKey: auth.modes.includes("api_key"),
+      oidc: auth.modes.includes("oidc") && ctx.shared.oidc !== undefined,
+    });
+    return pageReply(200, page, { web: true, cookie });
   });
-  return html(200, body, { web: true, cookie });
-};
 
 const forbidden = (error: string): Effect.Effect<never, Early> =>
   stop(json(403, { ok: false, error }));

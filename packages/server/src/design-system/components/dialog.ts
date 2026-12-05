@@ -18,12 +18,19 @@ export interface PbDialogOptions<M, C extends View.Children<M>, F extends View.C
   /** `false` draws the dialog in place: never modal, and `hidden` while closed. */
   readonly topLayer?: boolean | undefined;
   readonly size?: "md" | "lg" | undefined;
+  /** Extra classes for the popup, the viewport and the title, such as a command palette's. */
+  readonly popupClass?: string | undefined;
+  readonly viewportClass?: string | undefined;
+  readonly titleClass?: string | undefined;
   /** Asked with `true` to open and `false` to close. Return `undefined` to refuse. */
   readonly onOpenChange: (open: boolean, reason: string) => M | undefined;
   readonly children?: C | undefined;
   /** The actions row, such as Cancel and Save. */
   readonly footer?: F | undefined;
 }
+
+const joinClass = (base: string, extra: string | undefined): string =>
+  extra === undefined || extra === "" ? base : `${base} ${extra}`;
 
 export const PbDialog = <M, C extends View.Children<M> = [], F extends View.Children<M> = []>(
   h: Html.H<M>,
@@ -46,17 +53,19 @@ export const PbDialog = <M, C extends View.Children<M> = [], F extends View.Chil
         dialog.portal(h.div)?.children(
           options.topLayer !== false && dialog.backdrop(h.div.class("pb-backdrop")),
           dialog
-            .viewport(h.div.class("pb-dialog-viewport"))
+            .viewport(h.div.class(joinClass("pb-dialog-viewport", options.viewportClass)))
             .attr("data-inline", options.topLayer === false ? "" : undefined)
             .children(
               dialog
-                .popup(h.div.class("pb-dialog pb-popup"))
+                .popup(h.div.class(joinClass("pb-dialog pb-popup", options.popupClass)))
                 .attrs({
                   "data-size": options.size ?? "md",
                   "data-inline": options.topLayer === false ? "" : undefined,
                 })
                 .children(
-                  dialog.title(h.h2.class("pb-dialog-title")).children(options.title),
+                  dialog
+                    .title(h.h2.class(joinClass("pb-dialog-title", options.titleClass)))
+                    .children(options.title),
                   options.description !== undefined &&
                     dialog
                       .description(h.p.class("pb-dialog-description"))

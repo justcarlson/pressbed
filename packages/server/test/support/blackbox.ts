@@ -221,3 +221,10 @@ export const api = (server: Running, path: string, req: Req = {}): Effect.Effect
 /** Every Set-Cookie value is flattened into `headers`; read the first cookie pair back. */
 export const firstCookie = (res: Res): string =>
   (res.headers["set-cookie"] ?? "").split(";")[0] ?? "";
+
+/**
+ * The CSRF token of a page. A form page carries it in a hidden input. The hydrated management
+ * pages keep it in the `#pb-state` JSON, because their account menu is closed in the server HTML.
+ */
+export const csrfOf = (page: string): string =>
+  /name="csrf" value="([^"]+)"/u.exec(page)?.[1] ?? /"csrf":"([^"]+)"/u.exec(page)?.[1] ?? "";

@@ -9,7 +9,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { FakeIdp, CLIENT_ID, CLIENT_SECRET } from "../../core/test/support/fake-idp.ts";
-import { api, send, startServer, TOKEN } from "./support/blackbox.ts";
+import { api, csrfOf, send, startServer, TOKEN } from "./support/blackbox.ts";
 import type { Req, Res, Running } from "./support/blackbox.ts";
 
 const HTML_DOC =
@@ -141,7 +141,7 @@ describe("OIDC sign-in and role checks", () => {
         const dash = yield* text(server, "/dashboard", { headers: { Cookie: cookie } });
         assert.strictEqual(dash.status, 200);
         assert.include(dash.text, "Test User");
-        const csrf = /name="csrf" value="([^"]+)"/u.exec(dash.text)?.[1] ?? "";
+        const csrf = csrfOf(dash.text);
         const out = yield* text(server, "/auth/sign-out", {
           method: "POST",
           ...form({ csrf }),

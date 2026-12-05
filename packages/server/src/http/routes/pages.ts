@@ -13,17 +13,11 @@ import { ROLE_RANK, canPublish, publishWorkspaces } from "../../store/rbac.ts";
 import type { Identity } from "../../store/rbac.ts";
 import { tokenUrlsafe, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
-import { renderDashboard } from "../../web/dashboard-view.ts";
-import {
-  connectCommands,
-  connectSpecs,
-  renderActivate,
-  renderConnect,
-  renderDetail,
-  renderKey,
-  renderKeys,
-} from "../../web/pages.ts";
+import { connectCommands, connectSpecs, renderConnect, renderDetail } from "../../web/pages.ts";
 import { rstripSlash } from "../../web/pyx.ts";
+import { renderKeyOnce, renderManagement } from "../../ui/document.ts";
+import { pageReply } from "../../ui/reply.ts";
+import { activateProps, chromeOf, dashboardProps, keysProps, themeOf } from "../../ui/session.ts";
 import { readControlBody } from "../body.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
 import { stop } from "../context.ts";
@@ -111,6 +105,24 @@ const readableOf = (session: Doc): Array<string> => {
     ? Object.keys(workspaces).sort()
     : [];
 };
+
+/** The page frame for a signed-in session. `canPublish` defaults to what the session allows. */
+const chromeFor = (
+  ctx: Ctx,
+  session: Doc,
+  nav: "drafts" | "connect" | "keys",
+  theme: unknown,
+  publisher: boolean = canPublish(identityOf(session), ctx.shared.config.auth),
+) =>
+  chromeOf({
+    baseUrl: ctx.baseUrl,
+    session,
+    theme,
+    nav,
+    canPublish: publisher,
+    workspaces: readableOf(session),
+    now: Date.now(),
+  });
 
 const fail = (error: string): Effect.Effect<never, Early> => stop(json(403, { ok: false, error }));
 
@@ -234,17 +246,21 @@ const postActivate = (ctx: Ctx, session: Doc, payload: Doc): Effect.Effect<Reply
       const code = normalizeUserCode(payload["code"]);
       const info = code === undefined ? undefined : yield* store.deviceLogin(code);
       const sourceIp = yield* deviceSource(ctx, code);
-      return html(
-        info !== undefined ? 400 : 404,
-        renderActivate(ctx.baseUrl, session, code ?? null, info ?? null, {
+      const nonce = tokenUrlsafe(16);
+      const rendered = yield* renderManagement(
+        activateProps(chromeFor(ctx, session, "connect", theme), {
+          code: code ?? "",
+          info,
+          sourceIp,
           workspaces: publishWorkspaces(identity, config.auth),
-          sourceIp: sourceIp ?? null,
+          isAdmin: session["instanceRole"] === "admin",
           confirmError: true,
-          result: info !== undefined ? null : "missing",
-          theme,
+          ...(info === undefined ? { result: "missing" as const } : {}),
         }),
-        { web: true },
+        nonce,
+        "Connect a CLI",
       );
+      return pageReply(info !== undefined ? 400 : 404, rendered, { web: true, scriptNonce: nonce });
     }
     const rawCode = payload["code"];
     const result = yield* store.decideDeviceLogin(
@@ -261,14 +277,21 @@ const postActivate = (ctx: Ctx, session: Doc, payload: Doc): Effect.Effect<Reply
         normalizeUserCode(rawCode) ?? null,
       );
     }
-    return html(
-      result !== undefined ? 200 : 404,
-      renderActivate(ctx.baseUrl, session, null, null, {
-        result: result !== undefined ? String(result["status"]) : "missing",
-        theme,
+    const status = result === undefined ? "missing" : String(result["status"]);
+    const nonce = tokenUrlsafe(16);
+    const rendered = yield* renderManagement(
+      activateProps(chromeFor(ctx, session, "connect", theme), {
+        code: "",
+        info: undefined,
+        sourceIp: undefined,
+        workspaces: [],
+        isAdmin: false,
+        result: status === "approved" || status === "denied" ? status : "missing",
       }),
-      { web: true },
+      nonce,
+      "Connect a CLI",
     );
+    return pageReply(result !== undefined ? 200 : 404, rendered, { web: true, scriptNonce: nonce });
   });
 
 const postDraftAction = (
@@ -362,9 +385,12 @@ const handlePost = (
       const result = yield* store.createKey(accountId, typeof name === "string" ? name : null);
       const apiKey = result["apiKey"] as Doc;
       yield* auditEvent(ctx, "key.create", session, "api_key", String(apiKey["id"]));
-      return html(200, renderKey(ctx.baseUrl, session, result, { theme: webTheme(ctx) }), {
-        web: true,
+      // A secret page: server markup only, no state and no script.
+      const shown = yield* renderKeyOnce(ctx.baseUrl, themeOf(webTheme(ctx)), {
+        name: String(apiKey["name"] ?? ""),
+        token: String(result["token"] ?? ""),
       });
+      return pageReply(200, shown, { web: true });
     }
     if (keyMatch !== null) {
       const keyId = keyMatch[1] ?? "";
@@ -411,19 +437,12 @@ const getDashboard = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Repl
     if (query["format"] === "json" || (ctx.header("Accept") ?? "").includes("application/json")) {
       return json(200, { ok: true, ...state });
     }
-    const drafts = state["view"] === "shared" ? [] : (state["drafts"] as Array<Doc>);
-    return html(
-      200,
-      renderDashboard(ctx.baseUrl, session, drafts, {
-        shared,
-        state,
-        theme: String(state["theme"]),
-        scriptNonce: nonce,
-        canPublish: publisher,
-        readable: readableOf(session),
-      }),
-      { web: true, scriptNonce: nonce },
+    const rendered = yield* renderManagement(
+      dashboardProps(chromeFor(ctx, session, "drafts", state["theme"], publisher), state),
+      nonce,
+      "Drafts",
     );
+    return pageReply(200, rendered, { web: true, scriptNonce: nonce });
   });
 
 const getActivate = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Reply, StoreError> =>
@@ -433,16 +452,18 @@ const getActivate = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Reply
     const info = code === "" ? undefined : yield* store.deviceLogin(code);
     const normalized = normalizeUserCode(code);
     const sourceIp = yield* deviceSource(ctx, normalized);
-    return html(
-      200,
-      renderActivate(ctx.baseUrl, session, normalized ?? null, info ?? null, {
+    const rendered = yield* renderManagement(
+      activateProps(chromeFor(ctx, session, "connect", webTheme(ctx)), {
+        code: normalized ?? code,
+        info,
+        sourceIp,
         workspaces: publishWorkspaces(identityOf(session), config.auth),
-        sourceIp: sourceIp ?? null,
-        theme: webTheme(ctx),
-        scriptNonce: nonce,
+        isAdmin: session["instanceRole"] === "admin",
       }),
-      { web: true, scriptNonce: nonce },
+      nonce,
+      "Connect a CLI",
     );
+    return pageReply(200, rendered, { web: true, scriptNonce: nonce });
   });
 
 const getDraftDetail = (
@@ -517,11 +538,12 @@ const handleGet = (
     }
     if (path === "/cli/auth") {
       const keys = yield* ctx.shared.store.listKeys(String(session["accountId"]));
-      return html(
-        200,
-        renderKeys(ctx.baseUrl, session, keys, { theme: webTheme(ctx), scriptNonce: nonce }),
-        { web: true, scriptNonce: nonce },
+      const rendered = yield* renderManagement(
+        keysProps(chromeFor(ctx, session, "keys", webTheme(ctx)), keys),
+        nonce,
+        "API keys",
       );
+      return pageReply(200, rendered, { web: true, scriptNonce: nonce });
     }
     if (draftMatch !== null && draftMatch[2] === "share") {
       return yield* sharePage(ctx, identityOf(session), draftMatch[1] ?? "", nonce);
@@ -545,14 +567,16 @@ export const managementWeb = (
       return notFoundReply(ctx);
     }
     if (method === "GET" && path === "/auth/sign-in") {
-      return signInPage(ctx, parseQs(ctx.query)["next"]?.[0] ?? "");
+      return yield* signInPage(ctx, parseQs(ctx.query)["next"]?.[0] ?? "");
     }
     if (method === "POST" && path === "/auth/sign-in") {
       return yield* signIn(ctx);
     }
     const found = yield* readSession(ctx);
     if (found === undefined) {
-      return method === "GET" ? signInPage(ctx, relativeTarget(ctx)) : yield* stop(unauthorized());
+      return method === "GET"
+        ? yield* signInPage(ctx, relativeTarget(ctx))
+        : yield* stop(unauthorized());
     }
     if (method === "POST") {
       return yield* handlePost(ctx, found, path, draftMatch, keyMatch);

@@ -25,13 +25,8 @@ import {
   csrfField,
   esc,
   externalLink,
-  renderActivate,
   renderConnect,
-  renderDashboard,
   renderDetail,
-  renderKey,
-  renderKeys,
-  renderLogin,
   renderSharePage,
   renderSharing,
   renderShareSummary,
@@ -95,21 +90,13 @@ const calls: Readonly<Record<string, Call>> = {
   external_link: (a, kw) => externalLink(a[0], text(a[1]), options(kw)),
   sharing_badges: (a) => sharingBadges(json(a[0])),
   web_page: (a, kw) => webPage(a[0], text(a[1]), text(a[2]), jsonOrNull(a[3]), options(kw)),
-  render_login: (a, kw) =>
-    renderLogin(text(a[0]), text(a[1]), text(a[2]), a[3] === true, options(kw)),
-  render_dashboard: (a, kw) =>
-    renderDashboard(text(a[0]), json(a[1]), list(a[2]).map(json), options(kw, true)),
   render_sharing: (a, kw) => renderSharing(text(a[0]), json(a[1]), json(a[2]), options(kw, true)),
   render_share_summary: (a, kw) => renderShareSummary(text(a[0]), json(a[1]), options(kw)),
   share_access_options: (a) => shareAccessOptions(json(a[0])),
   share_back_label: (a) => shareBackLabel(text(a[0])),
   render_share_page: (a, kw) =>
     renderSharePage(text(a[0]), json(a[1]), json(a[2]), json(a[3]), options(kw, true)),
-  render_activate: (a, kw) =>
-    renderActivate(text(a[0]), json(a[1]), textOrNull(a[2]), jsonOrNull(a[3]), options(kw)),
   render_detail: (a, kw) => renderDetail(text(a[0]), json(a[1]), json(a[2]), options(kw, true)),
-  render_keys: (a, kw) => renderKeys(text(a[0]), json(a[1]), list(a[2]).map(json), options(kw)),
-  render_key: (a, kw) => renderKey(text(a[0]), json(a[1]), json(a[2]), options(kw)),
   connect_commands: (a) =>
     connectCommands(
       text(a[0]),
@@ -159,8 +146,20 @@ const same = (name: string, actual: unknown, expected: unknown): void => {
   assert.deepStrictEqual(actual, expected, name);
 };
 
+// The dashboard, sign-in, activate and key pages moved to `effect/ui` (`src/ui`, tested in
+// `test/ui`). Their frozen Python output no longer describes them. The fixture stays until the
+// last legacy page moves.
+const RETIRED = new Set([
+  "render_login",
+  "render_dashboard",
+  "render_activate",
+  "render_keys",
+  "render_key",
+]);
+
 describe("render parity with Python", () => {
   for (const [name, spec] of Object.entries(oracle.cases)) {
+    if (RETIRED.has(String(spec["fn"]))) continue;
     it.effect(name, () =>
       Effect.sync(() => {
         same(name, run(spec), spec["out"]);
@@ -175,19 +174,14 @@ describe("render parity with Python", () => {
         "esc",
         "csrf_field",
         "web_page",
-        "render_login",
         "external_link",
         "sharing_badges",
-        "render_dashboard",
         "render_sharing",
         "render_share_page",
         "render_share_summary",
         "share_access_options",
         "share_back_label",
-        "render_activate",
         "render_detail",
-        "render_keys",
-        "render_key",
         "render_connect",
         "connect_commands",
         "connect_specs",

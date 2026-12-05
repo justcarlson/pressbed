@@ -257,14 +257,15 @@ body {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .pb-breadcrumb a:hover { color: var(--foreground); }
-.pb-breadcrumb li { flex: none; white-space: nowrap; }
-.pb-breadcrumb li:first-child { flex-shrink: 0; }
+.pb-breadcrumb li { flex: 0 1 auto; white-space: nowrap; }
+.pb-breadcrumb li:first-child, .pb-breadcrumb li:nth-child(2):not(:last-child) { flex: none; }
 .pb-breadcrumb li:last-child { flex: 0 1 auto; }
+.pb-breadcrumb li:nth-child(4):last-child { flex: none; }
 .pb-breadcrumb li > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 767px) {
+@media (max-width: 900px) {
   .pb-breadcrumb li:not(:nth-last-child(-n+2)) { display: none; }
   .pb-breadcrumb li:nth-last-child(2) > .pb-icon:first-child { display: none; }
-  .pb-breadcrumb li:nth-last-child(2) { flex: 0 1 auto; max-width: 60%; }
+  .pb-breadcrumb li:nth-last-child(2) { flex: 0 1 auto; max-width: 72%; }
 }
 @media (max-width: 479px) {
   .pb-breadcrumb li:not(:last-child) { display: none; }
@@ -450,7 +451,7 @@ body {
 .pb-mark svg { width: 24px; height: 24px; }
 .pb-mark-letter { stroke: var(--background); }
 /* 12px gap plus 4px: a truncated breadcrumb keeps a 16px gutter before the search pill. */
-.pb-header-crumbs { flex: 1; min-width: 0; margin-right: var(--space-1); }
+.pb-header-crumbs { flex: 1; min-width: 0; overflow: hidden; margin-right: var(--space-1); }
 .pb-header-actions { display: flex; align-items: center; gap: var(--space-2); }
 .pb-command-trigger {
   color: var(--muted-foreground); width: 200px; justify-content: space-between;

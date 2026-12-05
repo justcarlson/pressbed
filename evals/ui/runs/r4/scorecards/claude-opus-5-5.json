@@ -1,0 +1,132 @@
+{
+  "reviewer": "claude-opus-5-5",
+  "model": "claude-opus-5-5",
+  "round": 4,
+  "rubricVersion": "1.0.0",
+  "surfaces": [
+    {
+      "surface": "dashboard",
+      "scores": { "D1": 9.6, "D2": 9.6, "D3": 9.6, "D4": 9.6, "D5": 9.5, "D6": 9.5 },
+      "evidence": {
+        "D1": "Desktop dark: hairline row dividers, quiet group headers (Today 7 / This week 8), amber stars and one amber Disabled pill are the only accents. Favorites cards share radius and border with the toolbar. Reads like Linear's issue list.",
+        "D2": "Right-aligned relative times (2m, 18m, Nov 28) and v-numbers on a fixed column. Descriptions sit in muted weight after bold titles. Mobile Disabled row now shows a whole '2 tags' chip beside 'Disabled', never 'on...'.",
+        "D3": "Link/v/time columns hold a plumb line at desktop and tablet. Mobile and folded-landscape wrap meta to line 2 with the kebab on the right. Mobile view tabs end in a clean fade on 'Arch...', so the scroll is clear. 'design-o...' chip truncation is controlled.",
+        "D4": "One chip component for tags and '+N' overflow, one segmented tab with counts, shared Filter/Display ghost buttons and a '/' kbd hint in search. Same tokens in light and dark.",
+        "D5": "Cmd-K palette highlights matches in bold, shows repo/tag hints and an arrow/enter/esc footer. Row kebab on touch viewports is a full-height target. Filter and Display popovers captured in interactive set.",
+        "D6": "Side by side with Linear and Vercel's project list, the density, rhythm and dark palette are at parity. Only gap: no hover/selection state visible in static captures."
+      },
+      "defects": []
+    },
+    {
+      "surface": "dashboard-favorites",
+      "scores": { "D1": 9.6, "D2": 9.6, "D3": 9.6, "D4": 9.6, "D5": 9.5, "D6": 9.5 },
+      "evidence": {
+        "D1": "Folded-portrait dark: Favorites 4 tab carries the active fill; four starred rows with amber stars and no other accent. Clean.",
+        "D2": "Groups collapse to what exists (Today 1, This week 2, This month 1). Chips '+5'/'+1' and right-aligned times stay tabular.",
+        "D3": "At 382px the toolbar fits search + Filter + Display on one line with 16px gutters; tab strip fades at 'Ar...'. No overflow.",
+        "D4": "Same row, chip and tab components as Active view; no one-off styling.",
+        "D5": "Favorite toggle and kebab are large touch targets; view switch keeps search/filter state in one toolbar.",
+        "D6": "Matches Linear's filtered-view feel; parity with benchmarks."
+      },
+      "defects": []
+    },
+    {
+      "surface": "dashboard-empty",
+      "scores": { "D1": 9.5, "D2": 9.5, "D3": 9.5, "D4": 9.6, "D5": 9.5, "D6": 9.4 },
+      "evidence": {
+        "D1": "Desktop light: one bordered card with a terminal glyph tile, bold 'Connect to publish', primary Connect + secondary 'Deploy your own'. Clear focal point.",
+        "D2": "Short title, one-line body, mono 'npx pressbed connect' in a code chip. Tab counts show 0 except Shared 23, which is honest.",
+        "D3": "Card spans the content column and aligns with the toolbar edges. Folded-portrait centers the body text in two balanced lines with buttons side by side.",
+        "D4": "Primary/secondary buttons and code chip are the same system parts used on Connect and API keys.",
+        "D5": "Two clear next steps plus a copyable command; toolbar stays live for Shared view.",
+        "D6": "Comparable to Vercel's empty project state; the card is a little sparse versus Vercel's illustrated empties, but deliberate."
+      },
+      "defects": []
+    },
+    {
+      "surface": "connect",
+      "scores": { "D1": 9.5, "D2": 9.5, "D3": 9.5, "D4": 9.5, "D5": 9.5, "D6": 9.4 },
+      "evidence": {
+        "D1": "Desktop dark: two-column card grid; 'Use this Pressbed' leads with a numbered 1-2-3 stepper and a light primary command button. Side cards (Signed in as, Private by default) are quieter.",
+        "D2": "Mono command blocks with '$' prompts, numbered step circles, 'Default' badge in blue. Copy is short.",
+        "D3": "Left and right column tops align at y=203; mobile stacks to one column with steps going vertical. Long commands clip under a fade inside the code block with the copy icon fixed on the right.",
+        "D4": "Shared code-block component with copy button, shared underline tabs (npx / uvx / Agent prompt), shared outline button for Manage API keys.",
+        "D5": "Copy buttons on every command, one-click 10-min command generation. Mobile code blocks scroll rather than wrap.",
+        "D6": "On par with Vercel's CLI/deploy onboarding cards."
+      },
+      "defects": []
+    },
+    {
+      "surface": "draft-detail",
+      "scores": { "D1": 9.6, "D2": 9.5, "D3": 9.3, "D4": 9.6, "D5": 9.5, "D6": 9.5 },
+      "evidence": {
+        "D1": "Desktop light: primary 'Open latest draft', outline Share, kebab. Cards use one radius; Danger zone has a red-tinted border and outline destructive button. 'v5 - Current' and 'Sandboxed' badges are the only color.",
+        "D2": "Humanized size (62.5 KB, 883 B), relative times, mono ref and short SHAs. 'feature/reliability-review' now shows in full in Version History. Mobile history rows collapse to title + 'KB - ago' + ref - SHA.",
+        "D3": "Top grid bottoms align level at y~528 (Details and Tags), and the first row tops align at y=203. Second-row tops still differ (Tags ~374 vs Details ~398) because Access is shorter than Latest version; acceptable but not a single plumb line. Tablet drops the Ref column cleanly.",
+        "D4": "Same table, badge, input+Add and outline buttons as elsewhere. Open/Raw/Audit are consistent text actions.",
+        "D5": "Copy link beside the URL, Manage access from Access card, delete confirmed via alert (delete-alert capture). Mobile Delete is full width.",
+        "D6": "Reads like a Vercel deployment detail page crossed with GitHub's commit list. At parity."
+      },
+      "defects": []
+    },
+    {
+      "surface": "draft-share",
+      "scores": { "D1": 9.5, "D2": 9.4, "D3": 9.2, "D4": 9.5, "D5": 9.5, "D6": 9.4 },
+      "evidence": {
+        "D1": "Desktop dark: focused combobox with blue ring, disabled grey Invite, avatar initials for Email/Group/Workspace grants, light primary Copy link. Same composition in the modal (share-dialog light).",
+        "D2": "Grant type under each name (Email / Group / Workspace) and a plain summary sentence of who can do what. In the light modal the summary breaks 'design-' / 'ops' across lines at the hyphen.",
+        "D3": "Mobile now shows the full URL on line 1 with a full-width Copy link below it; fixed. But on the desktop standalone /share page (520px card) the read-only URL input clips mid-glyph at '...d40r3a|u' with no ellipsis, while the wider modal fits it.",
+        "D4": "Role dropdowns, combobox, General access select and outline Done are system components; remove is a consistent icon button.",
+        "D5": "Role change inline per grant, explicit Invite, Copy link plus open-in-new-tab. Done closes. 44px rows on mobile.",
+        "D6": "Close to Notion/Google share sheets; the desktop URL clip is the one tell."
+      },
+      "defects": [
+        {
+          "key": "share-url-input-clipped-desktop",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On /dashboard/drafts/{id}/share at desktop (1440, dark and light), the read-only share URL input clips the last character mid-glyph ('...d40r3a|u') with no ellipsis or fade, because Copy link and the open icon share one row in the 520px card."
+        }
+      ]
+    },
+    {
+      "surface": "sign-in",
+      "scores": { "D1": 9.5, "D2": 9.5, "D3": 9.6, "D4": 9.6, "D5": 9.5, "D6": 9.4 },
+      "evidence": {
+        "D1": "Desktop dark: centered 380px card with logo tile, title, muted subtitle, full-width light primary. Nothing competes.",
+        "D2": "Clear label 'API key', 'pb_...' placeholder, small helper with mono 'pressbed auth login'.",
+        "D3": "Vertically centered on desktop and mobile; mobile card keeps 16px gutters.",
+        "D4": "Standard input and primary button tokens shared with the app.",
+        "D5": "One field, one action, helper explains where to get a key.",
+        "D6": "Comparable to Raycast/Vercel token sign-in screens; deliberately minimal."
+      },
+      "defects": []
+    },
+    {
+      "surface": "cli-auth",
+      "scores": { "D1": 9.5, "D2": 9.5, "D3": 9.6, "D4": 9.6, "D5": 9.5, "D6": 9.4 },
+      "evidence": {
+        "D1": "Tablet light: 'Create a key' and 'Active keys' cards with one primary 'Generate API key'. Mono command chip in the subtitle.",
+        "D2": "Table headers Name / Created / Last used and a one-line empty row 'No active keys yet. Generate one above.'",
+        "D3": "Tablet cards now sit flush with the 20px header gutter. Mobile stacks input over a full-width button.",
+        "D4": "Shared table, input, primary button and code chip.",
+        "D5": "Placeholder suggests a name ('Laptop agent'); generate is one click.",
+        "D6": "At parity with GitHub/Vercel token pages for an empty state."
+      },
+      "defects": []
+    },
+    {
+      "surface": "cli-activate",
+      "scores": { "D1": 9.5, "D2": 9.5, "D3": 9.4, "D4": 9.6, "D5": 9.5, "D6": 9.4 },
+      "evidence": {
+        "D1": "Mobile dark: focused code input with blue ring and spaced mono 'ABCD-EFGH', light primary Continue in one card.",
+        "D2": "Subtitle names the signed-in account and the 10-minute expiry; it now fills the full mobile column width.",
+        "D3": "Mobile stacks input over a full-width button. Folded-landscape keeps 20px top room and puts Continue inline; the card stops at a max width, leaving a wider right margin than the 16px left gutter, which reads as intentional.",
+        "D4": "Same input, card and primary button tokens as sign-in.",
+        "D5": "Autofocused code field, one action.",
+        "D6": "Comparable to GitHub's device-activation page."
+      },
+      "defects": []
+    }
+  ]
+}

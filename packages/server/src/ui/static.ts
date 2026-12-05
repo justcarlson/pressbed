@@ -7,6 +7,7 @@
 import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { AppShell, CodeBlock, Icon, PressbedMark } from "../design-system/index.ts";
+import { NAV_HREFS, NAV_LABELS, NAVS } from "./nav.ts";
 
 type H = Html.H<never>;
 
@@ -211,11 +212,13 @@ export const ConnectCodeProps = props({
   uvxCode: Schema.String,
 });
 
-const SECTIONS = [
-  { label: "Drafts", path: "/dashboard" },
-  { label: "Connect", path: "/connect" },
-  { label: "API keys", path: "/cli/auth" },
-] as const;
+/** The sub-nav, from the same table the hydrated shell reads. `connect` is the current section. */
+const subnav = (baseUrl: string) =>
+  NAVS.map((nav) => ({
+    label: NAV_LABELS[nav],
+    href: `${baseUrl}${NAV_HREFS[nav]}`,
+    current: nav === "connect",
+  }));
 
 /**
  * The page after "Generate 10-min connect command". The commands hold a one-time code, so this page
@@ -239,11 +242,7 @@ export const ConnectCodePage = Html.component({
         { label: "Connect", href: `${baseUrl}/connect` },
         { label: "Connect command" },
       ],
-      subnav: SECTIONS.map((item) => ({
-        label: item.label,
-        href: `${baseUrl}${item.path}`,
-        current: item.path === "/connect",
-      })),
+      subnav: subnav(baseUrl),
       children: [
         h.div.class("pb-connect pb-connect-code").children(
           h.div
@@ -282,6 +281,75 @@ export const ConnectCodePage = Html.component({
                 .class("pb-connect-form")
                 .attrs({ method: "post", action: `${baseUrl}/connect/code` })
                 .children(csrfInput(h, csrf), button(h, "Generate a new command")),
+            ),
+        ),
+      ],
+    });
+  },
+});
+
+// --- Refused connect command -----------------------------------------------------------------
+
+export const ConnectRefusedProps = props({
+  baseUrl: Schema.String,
+  /** The workspaces this account can read, for the one-line notice. */
+  readable: Schema.Array(Schema.String),
+});
+
+/**
+ * The reply to `POST /connect/code` for an account that cannot publish. It is plain HTML like
+ * the page it replaces a command on: the CSP keeps `script-src 'none'`, so a button that needs a
+ * script, such as a copy button or the command palette, would be dead. It has a notice and two
+ * links back.
+ */
+export const ConnectRefusedPage = Html.component({
+  name: "ConnectRefusedPage",
+  props: ConnectRefusedProps,
+  model: Schema.Null,
+  message: Schema.Never,
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) => {
+    const { baseUrl, readable } = h.props;
+    return AppShell(h, {
+      homeHref: `${baseUrl}/dashboard`,
+      breadcrumb: [
+        { label: "Pressbed", href: `${baseUrl}/dashboard` },
+        { label: "Connect", href: `${baseUrl}/connect` },
+        { label: "Read-only" },
+      ],
+      subnav: subnav(baseUrl),
+      children: [
+        h.div.class("pb-connect").children(
+          h.div
+            .class("pb-page-head")
+            .children(
+              h.h1.children("No connect command"),
+              h.p.class("pb-muted").children("This account can read drafts but not publish."),
+            ),
+          h.section
+            .class("pb-card pb-card-pad pb-connect-card")
+            .attrs({ "aria-labelledby": "pb-refused-title" })
+            .children(
+              h.h2.attr("id", "pb-refused-title").children("Editor access is required"),
+              h.div
+                .class("pb-notice")
+                .attr("role", "status")
+                .children(
+                  h.p.children(
+                    readable.length > 0
+                      ? `Read-only access in ${readable.join(", ")}.`
+                      : "You cannot publish here yet.",
+                  ),
+                  h.p.children("Ask your Pressbed admin for editor access to publish here."),
+                ),
+              h.div
+                .class("pb-connect-form")
+                .children(
+                  linkButton(h, `${baseUrl}/connect`, "Back to Connect", "secondary"),
+                  linkButton(h, `${baseUrl}/dashboard`, "Open drafts", "secondary"),
+                ),
             ),
         ),
       ],

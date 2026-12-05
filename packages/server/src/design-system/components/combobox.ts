@@ -1,6 +1,7 @@
 /** `PbCombobox`: type to filter a list, then pick one value. */
 import type { Html } from "effect/ui/html";
-import { Combobox } from "effect/ui/kit";
+import { Mount } from "effect/ui";
+import { Combobox, Dismissal } from "effect/ui/kit";
 import { Icon } from "../icons.ts";
 import type { PbOption } from "./select.ts";
 
@@ -24,12 +25,31 @@ export interface PbComboboxOptions<M> {
   readonly onInput: (inputValue: string, reason: string) => M | undefined;
 }
 
+/** While open, claim Escape and outside presses so a parent dialog stays open. */
+const dismissing = <M, E extends { onMount: (...args: never[]) => E }>(
+  popup: E,
+  options: PbComboboxOptions<M>,
+): E => {
+  if (!options.open) return popup;
+  const close = options.onOpenChange(false);
+  const mount = Dismissal.TrackDismissal({
+    insideSelector: "[data-combobox-inside]",
+    reasons: ["escape-key", "outside-press"],
+  });
+  return (popup.onMount as (mount: unknown) => E)(
+    close === undefined ? mount : Mount.map(mount, () => close),
+  );
+};
+
 export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) => {
   const details = new Map(options.items.map((item) => [item.value, item.detail]));
   return Combobox(h, {
     ...(options.key === undefined ? {} : { key: options.key }),
     props: {
       open: options.open,
+      // Not modal: a modal combobox blocks its sibling controls (such as the Invite button next
+      // to it) and hides them from assistive tech. The popup joins the dialog dismissal stack
+      // instead, so a press outside or Escape closes only this popup, not a parent dialog.
       value: options.value,
       inputValue: options.inputValue,
       items: options.items.map((item) =>
@@ -53,7 +73,7 @@ export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) => {
       h.div.class("pb-combobox-root").children(
         combobox.label(h.div.class("pb-sr-only")).children(options.label),
         combobox
-          .inputGroup(h.div.class("pb-combobox"))
+          .inputGroup(h.div.class("pb-combobox").attr("data-combobox-inside", ""))
           .children(
             combobox.input(
               h.input.class("pb-input pb-combobox-input").attr("placeholder", options.placeholder),
@@ -67,7 +87,10 @@ export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) => {
               .children(combobox.icon(h.span).children(Icon(h, "chevronDown"))),
           ),
         combobox.positioner(h.div.class("pb-positioner")).children(
-          combobox.popup(h.div.class("pb-overlay pb-combobox-popup pb-popup")).children(
+          dismissing(
+            combobox.popup(h.div.class("pb-overlay pb-combobox-popup pb-popup")),
+            options,
+          ).children(
             combobox
               .empty(h.div.class("pb-combobox-empty"))
               .children(options.emptyText ?? "No matches"),

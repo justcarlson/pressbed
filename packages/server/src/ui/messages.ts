@@ -129,7 +129,7 @@ export const Msg = UiSchema.TaggedEnum({
   PressedArchive: {},
   FocusedSearch: {},
   // Draft detail
-  SetShare: { open: Schema.Boolean },
+  SetShare: { open: Schema.Boolean, reason: Schema.optional(Schema.String) },
   SetMoreMenu: { open: Schema.Boolean },
   PickedMore: { value: Schema.String },
   SetDelete: { open: Schema.Boolean },

@@ -15,7 +15,7 @@ import { Browser } from "./browser.ts";
 import { MANAGEMENT_CSS } from "./css.ts";
 import { ManagementApp } from "./app.ts";
 import { type AppProps, pathPrefix, THEME_COLORS, type Theme } from "./model.ts";
-import { ConnectCodePage, KeyPage, NoticePage, SignInPage } from "./static.ts";
+import { ConnectCodePage, ConnectRefusedPage, KeyPage, NoticePage, SignInPage } from "./static.ts";
 
 interface Parts {
   readonly html: string;
@@ -105,27 +105,6 @@ export const renderManagement = (
     ),
   );
 
-/**
- * The management app as plain HTML: no `#pb-state`, no script, no nonce. For a reply to a POST
- * that must keep `script-src 'none'`, such as a refused connect code.
- */
-export const renderManagementStatic = (
-  props: AppProps,
-  title: string,
-): Effect.Effect<string | undefined> =>
-  HtmlServer.renderToHtml(ManagementApp, props, { static: true }).pipe(
-    Effect.provide(Browser.layerServer),
-    Effect.map((rendered) =>
-      rendered.failures.length > 0
-        ? undefined
-        : documentOf(rendered, {
-            title,
-            theme: props.chrome.theme,
-            baseUrl: props.chrome.baseUrl,
-          }),
-    ),
-  );
-
 interface StaticOptions {
   readonly baseUrl: string;
   readonly theme: Theme;
@@ -185,6 +164,18 @@ export interface ConnectCodeInput {
   readonly npxCode: string;
   readonly uvxCode: string;
 }
+
+/** The reply to a connect-command request from an account that cannot publish. Static, no script. */
+export const renderConnectRefused = (
+  baseUrl: string,
+  theme: Theme,
+  input: { readonly readable: ReadonlyArray<string> },
+): Effect.Effect<string | undefined> =>
+  HtmlServer.renderToHtml(
+    ConnectRefusedPage,
+    { baseUrl: rtrim(baseUrl), ...input },
+    { static: true },
+  ).pipe(Effect.map((rendered) => finish(rendered, "Connect", { baseUrl, theme })));
 
 /** The one-time connect command. Static: the code never reaches page state or a script. */
 export const renderConnectCode = (

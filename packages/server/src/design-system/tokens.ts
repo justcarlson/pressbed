@@ -352,6 +352,10 @@ body {
   transform: translateY(var(--drawer-swipe-movement-y, 0px));
   transition: transform var(--slow) var(--ease);
 }
+/* A scroll that reaches the sheet's end stays in the sheet and never moves the page behind it. */
+.pb-drawer { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.pb-drawer-handle { width: 36px; height: 4px; margin: calc(var(--space-2) * -1) auto var(--space-3); border-radius: 999px; background: var(--border-strong); }
+@media (min-width: 768px) { .pb-drawer-handle { display: none; } }
 .pb-drawer-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
 .pb-drawer-header .pb-dialog-title { margin: 0; }
 .pb-drawer[data-starting-style], .pb-drawer[data-ending-style] { transform: translateY(100%); }
@@ -440,6 +444,14 @@ body {
 
 /* App shell */
 .pb-shell { min-height: 100dvh; padding-bottom: var(--safe-bottom); }
+/* Off-screen until it has focus, then a pill at the top left, above the sticky header. */
+.pb-skip {
+  position: fixed; top: var(--space-2); left: var(--space-2); z-index: 70;
+  padding: var(--space-2) var(--space-4); border-radius: 999px;
+  background: var(--foreground); color: var(--background); font-size: var(--text-13); font-weight: 600;
+  text-decoration: none; transform: translateY(-200%);
+}
+.pb-skip:focus-visible { transform: none; outline: 2px solid var(--ring); outline-offset: 2px; }
 .pb-container { width: 100%; max-width: var(--container); margin: 0 auto; padding: 0 var(--gutter); }
 .pb-header {
   position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--background) 85%, transparent);
@@ -448,7 +460,7 @@ body {
 .pb-header-bar { display: flex; align-items: center; gap: var(--space-3); height: var(--header-h); }
 
 .pb-mark { display: inline-flex; color: var(--foreground); text-decoration: none; }
-.pb-mark svg { width: 24px; height: 24px; }
+.pb-mark svg { width: 24px; height: 24px; margin-left: -2px; }
 .pb-mark-letter { stroke: var(--background); }
 /* 12px gap plus 4px: a truncated breadcrumb keeps a 16px gutter before the search pill. */
 .pb-header-crumbs { flex: 1; min-width: 0; overflow: hidden; margin-right: var(--space-1); }

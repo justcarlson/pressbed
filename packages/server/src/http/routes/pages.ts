@@ -18,9 +18,9 @@ import { rstripSlash } from "../../web/pyx.ts";
 import { exactTime } from "../../ui/model.ts";
 import {
   renderConnectCode,
+  renderConnectRefused,
   renderKeyOnce,
   renderManagement,
-  renderManagementStatic,
 } from "../../ui/document.ts";
 import { pageReply } from "../../ui/reply.ts";
 import {
@@ -143,13 +143,7 @@ const fail = (error: string): Effect.Effect<never, Early> => stop(json(403, { ok
 // --- Connect -----------------------------------------------------------------------------------
 
 /** `connect_page`: the connect page. It never holds a connect code: see `mintConnectCode`. */
-export const connectPage = (
-  ctx: Ctx,
-  session: Doc,
-  /** The page nonce, or `null` for a static reply with no script. */
-  nonce: string | null,
-  status = 200,
-): Effect.Effect<Reply> =>
+export const connectPage = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Reply> =>
   Effect.gen(function* () {
     const { auth } = ctx.shared.config;
     const identity = identityOf(session);
@@ -160,11 +154,8 @@ export const connectPage = (
       readable: readableOf(session),
       commands: connectCommands(ctx.baseUrl, null, connectSpecs(), publishTo),
     });
-    if (nonce === null) {
-      return pageReply(status, yield* renderManagementStatic(props, "Connect"), { web: true });
-    }
     const rendered = yield* renderManagement(props, nonce, "Connect");
-    return pageReply(status, rendered, { web: true, scriptNonce: nonce });
+    return pageReply(200, rendered, { web: true, scriptNonce: nonce });
   });
 
 /** `mint_connect_code`: a 10-minute connect code for a publisher. JSON or the connect page. */
@@ -176,7 +167,12 @@ export const mintConnectCode = (ctx: Ctx, session: Doc): Effect.Effect<Reply, Ea
       if (wantsJson(ctx)) {
         return json(403, { ok: false, error: "Editor access is required to publish here." });
       }
-      return yield* connectPage(ctx, session, null, 403);
+      // Static, like the code page: this reply keeps `script-src 'none'`, so it draws no chrome
+      // that needs a script (the palette, the theme toggle, the account menu, copy buttons).
+      const refused = yield* renderConnectRefused(ctx.baseUrl, themeOf(webTheme(ctx)), {
+        readable: readableOf(session),
+      });
+      return pageReply(403, refused, { web: true });
     }
     const accountId = String(session["accountId"]);
     yield* rateAllowed(ctx, `connect-code:${accountId}`, CONNECT_CODE_LIMIT, 3600);

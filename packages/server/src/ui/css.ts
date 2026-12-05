@@ -29,7 +29,9 @@ export const MANAGEMENT_CSS = `
 .pb-segmented .pb-button:hover { color: var(--foreground); }
 .pb-segmented .pb-button[aria-pressed="true"] { background: var(--surface-2); border-color: var(--border-strong); color: var(--foreground); }
 .pb-link-row { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-md); padding: 0 var(--space-2); margin: 0 calc(var(--space-2) * -1); border-radius: var(--radius-sm); color: var(--foreground); text-decoration: none; font-size: var(--text-13); background: none; border: 0; width: calc(100% + var(--space-4)); font-family: inherit; cursor: pointer; text-align: left; }
-.pb-link-row:hover { background: var(--surface-2); }
+.pb-link-row:hover, .pb-link-row:focus-visible { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); }
+.pb-link-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.pb-link-row:hover:not(:focus-visible) { outline: 0; }
 .pb-signout-form { margin: 0; }
 
 /* Page head and toolbar */
@@ -268,6 +270,8 @@ export const MANAGEMENT_CSS = `
   max-width: calc(100vw - 24px); background: var(--card); border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay);
 }
+/* On a narrow screen the bulk bar spans the bottom, so a toast sits above it instead of under it. */
+@media (max-width: 767px) { body:has(.pb-bulk) .pb-toasts { bottom: calc(var(--safe-bottom) + 64px); } }
 .pb-bulk-count { font-weight: 600; font-size: var(--text-13); font-variant-numeric: tabular-nums; padding-right: var(--space-2); white-space: nowrap; }
 
 /* Empty states and notices */
@@ -283,7 +287,11 @@ export const MANAGEMENT_CSS = `
 .pb-palette-input { display: flex; align-items: center; gap: var(--space-3); height: 48px; padding: 0 var(--space-4); border-bottom: 1px solid var(--border); }
 .pb-palette-input .pb-input { height: 46px; border: 0; background: none; padding: 0; font-size: var(--text-16); outline: none; }
 .pb-palette-input .pb-input:focus-visible { outline: none; }
-.pb-palette-input > .pb-icon { color: var(--muted-foreground); }
+/* The input has no outline of its own, so the bar shows where the keyboard is. */
+.pb-palette-input:focus-within { border-bottom-color: var(--ring); box-shadow: inset 0 -1px 0 var(--ring); }
+.pb-palette-input > .pb-icon { color: var(--muted-foreground); flex: none; }
+.pb-palette-input .pb-input { flex: 1; min-width: 0; }
+.pb-palette-close { display: none; flex: none; }
 .pb-palette-list { overflow-y: auto; padding: var(--space-2); min-height: 0; }
 .pb-palette-group-label { padding: var(--space-2) var(--space-2) var(--space-1); color: var(--muted-foreground); font-size: var(--text-12); font-weight: 600; }
 .pb-palette-item { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; padding: 0 var(--space-2); border-radius: var(--radius-sm); cursor: pointer; font-size: var(--text-14); }
@@ -297,9 +305,18 @@ export const MANAGEMENT_CSS = `
 .pb-palette-foot span { display: inline-flex; align-items: center; gap: var(--space-1); }
 @media (max-width: 767px) {
   .pb-palette-viewport { padding: 0; }
-  .pb-palette { width: 100%; height: 100dvh; max-height: none; border-radius: 0; border: 0; }
+  .pb-palette { width: 100%; height: 100dvh; max-height: none; border-radius: 0; border: 0; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
   .pb-palette-foot { display: none; }
+  .pb-palette-close { display: inline-flex; }
+  .pb-palette-input { height: 56px; padding-right: var(--space-2); }
+  .pb-palette-input .pb-input { height: 54px; }
 }
+@media (max-width: 767px) and (pointer: coarse) {
+  .pb-palette-close { min-width: 44px; min-height: 44px; }
+}
+
+/* The one-time command is plain text with no copy button, so a click selects the whole line. */
+.pb-connect-code .pb-code code { user-select: all; -webkit-user-select: all; }
 
 /* Auth and CLI cards */
 .pb-page-narrow { max-width: 720px; margin: 0; }
@@ -341,7 +358,8 @@ export const MANAGEMENT_CSS = `
 .pb-auth-card { width: min(100%, 380px); padding: var(--space-6); display: grid; gap: var(--space-4); box-shadow: var(--shadow-card); }
 .pb-auth-card-wide { width: min(100%, 460px); }
 .pb-auth-head { display: grid; justify-items: start; gap: var(--space-2); }
-.pb-auth-head .pb-mark-svg { width: 32px; height: 32px; }
+/* The mark's tile starts 2/24 inside its viewBox: pull it left so its edge sits on the text's plumb line. */
+.pb-auth-head .pb-mark-svg { width: 32px; height: 32px; margin-left: calc(-32px * 2 / 24); }
 .pb-auth-head h1 { margin: 0; font-size: var(--text-20); line-height: 28px; font-weight: 600; }
 .pb-auth-head p { margin: 0; color: var(--muted-foreground); }
 .pb-auth-card form { display: grid; gap: var(--space-3); margin: 0; }
@@ -504,7 +522,7 @@ export const MANAGEMENT_CSS = `
 .pb-share-person { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: var(--space-2); align-items: center; min-height: 48px; }
 .pb-share-ident { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .pb-share-person .pb-share-remove { justify-self: end; }
-.pb-share-who { display: grid; min-width: 0; }
+.pb-share-who { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .pb-share-name, .pb-share-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-share-name { font-weight: 500; }
 .pb-share-sub { color: var(--muted-foreground); font-size: var(--text-12); }
@@ -576,7 +594,8 @@ export const MANAGEMENT_CSS = `
 
 /* Touch: every control on a phone or a coarse pointer is at least 44px. */
 @media (pointer: coarse), (max-width: 1024px) {
-  .pb-mark { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  /* A 44px hit area that grows to the right: the glyph itself stays on the gutter line. */
+  .pb-mark { min-width: 44px; min-height: 44px; align-items: center; justify-content: flex-start; }
   .pb-breadcrumb a { min-width: 44px; min-height: 44px; line-height: 44px; text-align: center; }
   .pb-subnav a, .pb-view-tab { height: 44px; min-width: 44px; justify-content: center; }
   .pb-search .pb-input, .pb-toolbar .pb-button, .pb-fav-summary { height: 44px; }

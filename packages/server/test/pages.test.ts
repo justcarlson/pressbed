@@ -8,8 +8,8 @@ import { Early, makeWriteFence } from "../src/http/context.ts";
 import { PreviewCard } from "../src/http/preview-card.ts";
 import { LOGIN_COOKIE } from "../src/http/routes/auth.ts";
 import { managementWeb } from "../src/http/routes/pages.ts";
-import { readSigned } from "../src/http/security.ts";
-import { AuthConfig } from "../src/store/rbac.ts";
+import { readSigned, signedValue } from "../src/http/security.ts";
+import { AuthConfig, RBACPolicy } from "../src/store/rbac.ts";
 import { MissLimiter, RateLimiter } from "../src/store/limiters.ts";
 import { Store } from "../src/store/store.ts";
 import { auditCapture, BASE, storeLayer, tempDir } from "./support/harness.ts";
@@ -74,6 +74,7 @@ const makeCtx = (shared: Shared, request: Request): Ctx => {
 const withApp = <A, E>(
   body: (shared: Shared) => Effect.Effect<A, E, Store | Audit>,
   modes: ReadonlyArray<string> = ["api_key"],
+  policy?: RBACPolicy,
 ) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -84,7 +85,9 @@ const withApp = <A, E>(
         const store = yield* Store;
         const audit = yield* Audit;
         const shared: Shared = {
-          config: { auth: new AuthConfig({ modes }) } as never,
+          config: {
+            auth: new AuthConfig({ modes, ...(policy === undefined ? {} : { policy }) }),
+          } as never,
           writeFence: yield* makeWriteFence(false),
           store,
           rateLimiter: yield* RateLimiter.make,
@@ -154,6 +157,30 @@ const signedIn = (shared: Shared) =>
     const session = readSigned(cookie.slice(Brand.SESSION_COOKIE.length + 1), SECRET);
     return { reply, cookie, csrf: String(session?.["csrf"]), sessionCookie };
   });
+
+/**
+ * A session for an account the policy gives no role: it can sign in and read, but not publish.
+ * The cookie is signed by hand because the bootstrap token always signs in as the admin account.
+ */
+const readOnlySession = (shared: Shared) =>
+  Effect.gen(function* () {
+    yield* shared.store.ensureAccount("reader", "Reader");
+    const key = yield* shared.store.createKey("reader", "reader key");
+    const csrf = "reader-csrf";
+    const value = signedValue(
+      {
+        accountId: "reader",
+        apiKeyId: (key["apiKey"] as { readonly id: string }).id,
+        csrf,
+        expires: Math.floor(Date.now() / 1000) + 3600,
+      },
+      SECRET,
+    );
+    return { cookie: `${Brand.SESSION_COOKIE}=${value}`, csrf };
+  });
+
+/** A policy with no rule: every account but the bootstrap admin has no role. */
+const closedPolicy = new RBACPolicy({ rules: [] });
 
 describe("sign-in", () => {
   it.live("serves the page with a signed login cookie and a locked-down CSP", () =>
@@ -522,6 +549,65 @@ describe("connect", () => {
       }),
     ),
   );
+
+  describe("an account that cannot publish", () => {
+    const refuse = (accept: string, body: (csrf: string) => string, type: string) =>
+      withApp(
+        (shared) =>
+          Effect.gen(function* () {
+            const { cookie, csrf } = yield* readOnlySession(shared);
+            return yield* run(shared, {
+              method: "POST",
+              target: "/connect/code",
+              headers: { "Content-Type": type, Cookie: cookie, Accept: accept },
+              body: body(csrf),
+            });
+          }),
+        ["api_key"],
+        closedPolicy,
+      );
+
+    it.live("gets a static 403 page: CSP script-src none, no script, no dead controls", () =>
+      Effect.gen(function* () {
+        const reply = yield* refuse(
+          "text/html",
+          (csrf) => form({ csrf }),
+          "application/x-www-form-urlencoded",
+        );
+        expect(reply.status).toBe(403);
+        expect(header(reply, "Content-Type")).toMatch(/^text\/html/u);
+        const csp = header(reply, "Content-Security-Policy") ?? "";
+        expect(csp).toMatch(/script-src 'none'/u);
+        expect(csp).not.toMatch(/nonce-/u);
+        const html = bodyText(reply);
+        expect(html).not.toMatch(/<script/iu);
+        expect(html).not.toMatch(/nonce=/iu);
+        expect(html).not.toContain("pb-state");
+        expect(html).not.toContain('id="pb-app"');
+        // Any button must submit a real form. A bare button has no script to run.
+        const outsideForms = html.replace(/<form\b[\s\S]*?<\/form>/giu, "");
+        expect(outsideForms).not.toMatch(/<button\b/iu);
+        // The way out is plain links.
+        expect(html).toMatch(/<a [^>]*href="[^"]*\/dashboard"/u);
+        expect(html).toMatch(/<a [^>]*href="[^"]*\/connect"/u);
+        expect(html).toMatch(/Editor access is required|cannot publish|editor/iu);
+      }),
+    );
+
+    it.live("still gets a JSON 403 from a JSON client", () =>
+      Effect.gen(function* () {
+        const reply = yield* refuse(
+          "application/json",
+          (csrf) => JSON.stringify({ csrf }),
+          "application/json",
+        );
+        expect(reply.status).toBe(403);
+        const payload = parseBody(reply);
+        expect(payload["ok"]).toBe(false);
+        expect(payload["error"]).toBe("Editor access is required to publish here.");
+      }),
+    );
+  });
 
   it.live("limits connect codes to ten an hour", () =>
     withApp((shared) =>

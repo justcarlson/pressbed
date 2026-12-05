@@ -312,6 +312,78 @@ layer(TestHost.layer(), { buildPerTest: true })("draft page", (it) => {
     }),
   );
 
+  describe("overlays stack without trapping each other", () => {
+    const palette = HtmlLocator.role("dialog", { name: "Command palette" });
+    const shareDialog = HtmlLocator.role("dialog", { name: /^Share/u });
+
+    it.effect("Escape in the invite list closes only the list, and Share stays open", () =>
+      Effect.gen(function* () {
+        const calls = makeCalls();
+        const play = yield* mount(detail(), calls, () => sharingRaw());
+        yield* play.click(shareButton);
+        yield* play.click(HtmlLocator.role("combobox", { name: "Add people or groups" }));
+        yield* play.expect(HtmlLocator.role("listbox")).toExist();
+        yield* play.press("Escape");
+        yield* play.expect(HtmlLocator.role("listbox")).toBeAbsent();
+        yield* play.expect(shareDialog).toExist();
+      }),
+    );
+
+    it.effect("Escape in an open Access select closes only the select, and Share stays open", () =>
+      Effect.gen(function* () {
+        const calls = makeCalls();
+        const play = yield* mount(detail(), calls, () => sharingRaw());
+        yield* play.click(shareButton);
+        yield* play.click(HtmlLocator.role("combobox", { name: /Who can open this draft/u }));
+        yield* play.expect(HtmlLocator.role("listbox")).toExist();
+        yield* play.press("Escape");
+        yield* play.expect(HtmlLocator.role("listbox")).toBeAbsent();
+        yield* play.expect(shareDialog).toExist();
+      }),
+    );
+
+    it.effect("Cmd+K over Share swaps in the palette, and a second Cmd+K closes it", () =>
+      Effect.gen(function* () {
+        const calls = makeCalls();
+        const play = yield* mount(detail(), calls, () => sharingRaw());
+        yield* play.click(shareButton);
+        yield* play.expect(shareDialog).toExist();
+        yield* play.press("k", { ctrl: true });
+        yield* play.expect(palette).toExist();
+        yield* play.expect(shareDialog).toBeAbsent();
+        yield* play.press("k", { ctrl: true });
+        yield* play.expect(palette).toBeAbsent();
+      }),
+    );
+
+    it.effect("Cmd+K does nothing while the Delete confirm is open", () =>
+      Effect.gen(function* () {
+        const calls = makeCalls();
+        const play = yield* mount(detail(), calls);
+        yield* play.click(Locator.attr("data-action", "delete"));
+        yield* play.expect(HtmlLocator.role("alertdialog")).toExist();
+        yield* play.press("k", { ctrl: true });
+        // No Cmd+K binding is active, so the press makes no message.
+        yield* play.expectIgnored();
+        yield* play.expect(palette).toBeAbsent();
+        yield* play.expect(HtmlLocator.role("alertdialog")).toExist();
+        yield* play.click(HtmlLocator.role("button", { name: "Cancel" }));
+        yield* play.expect(HtmlLocator.role("alertdialog")).toBeAbsent();
+      }),
+    );
+
+    it.effect("the palette has a Close button for a phone, and it closes the palette", () =>
+      Effect.gen(function* () {
+        const calls = makeCalls();
+        const play = yield* mount(detail(), calls);
+        yield* play.press("k", { ctrl: true });
+        yield* play.expect(palette).toExist();
+        yield* play.click(HtmlLocator.role("button", { name: "Close command palette" }));
+        yield* play.expect(palette).toBeAbsent();
+      }),
+    );
+  });
+
   it.effect("Audit opens a drawer with the version's fields", () =>
     Effect.gen(function* () {
       const calls = makeCalls();
@@ -319,6 +391,17 @@ layer(TestHost.layer(), { buildPerTest: true })("draft page", (it) => {
       yield* play.click(HtmlLocator.role("button", { name: "Audit v2" }));
       yield* play.expect(Locator.text("Audit · v2")).toExist();
       yield* play.expect(Locator.text("10.9.8.7")).toExist();
+      // The phone sheet has a grab bar and a Close button, and Close dismisses it.
+      yield* play
+        .expect(Locator.className("pb-drawer-handle"))
+        .toHaveAttribute("aria-hidden", "true");
+      yield* play.click(
+        HtmlLocator.role("button", { name: "Close" }).pipe(
+          Locator.inside(Locator.className("pb-drawer")),
+        ),
+      );
+      yield* TestHost.settle;
+      yield* play.expect(Locator.text("10.9.8.7")).toBeAbsent();
     }),
   );
 

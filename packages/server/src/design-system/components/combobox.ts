@@ -30,6 +30,9 @@ export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) => {
     ...(options.key === undefined ? {} : { key: options.key }),
     props: {
       open: options.open,
+      // Modal, like `PbSelect`: a press outside lands on the kit's blocker and closes only this
+      // popup. Without it the press reaches a parent dialog's backdrop and dismisses that too.
+      modal: true,
       value: options.value,
       inputValue: options.inputValue,
       items: options.items.map((item) =>

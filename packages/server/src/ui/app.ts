@@ -494,6 +494,15 @@ const reload = ($: U) => $.evolve({ loading: true }).run(loadCommand($.model.dat
 
 const CLOSED = { palette: false, query: "", highlighted: "" } as const;
 
+/** Every popover that anchors to the page, all closed. Spread it first to open one and shut its peers. */
+const PEER_POPOVERS = {
+  account: false,
+  filter: false,
+  display: false,
+  rowMenu: "",
+  moreMenu: false,
+} as const;
+
 /** Undo toasts kept at once. Older entries have closed toasts. */
 const UNDO_LIMIT = 10;
 
@@ -655,16 +664,20 @@ export const ManagementApp = Html.component({
       Ignored: ($) => $.model,
 
       // Palette
+      // A confirm dialog blocks the palette. Anything else gives way to it.
       OpenedPalette: ($) =>
-        $.evolve({
-          palette: true,
-          query: "",
-          highlighted: "",
-          account: false,
-          filter: false,
-          display: false,
-          rowMenu: "",
-        }),
+        $.model.deleteOpen
+          ? $.model
+          : $.evolve({
+              ...PEER_POPOVERS,
+              palette: true,
+              query: "",
+              highlighted: "",
+              shareOpen: false,
+              auditVersion: 0,
+              openSelect: "",
+              inviteOpen: false,
+            }),
       ClosedPalette: ($) => $.evolve({ ...CLOSED }),
       EditedPalette: ($, { value }) => $.evolve({ query: value }),
       HighlightedPalette: ($, { value }) => $.evolve({ highlighted: value ?? "" }),
@@ -675,11 +688,19 @@ export const ManagementApp = Html.component({
       },
 
       // Overlays
-      SetAccount: ($, { open }) => $.evolve({ account: open }),
-      SetFilter: ($, { open }) => $.evolve({ filter: open }),
-      SetDisplay: ($, { open }) => $.evolve({ display: open }),
+      // Opening one popover closes its peers, so two never stack.
+      SetAccount: ($, { open }) =>
+        $.evolve(open ? { ...PEER_POPOVERS, account: true } : { account: false }),
+      SetFilter: ($, { open }) =>
+        $.evolve(open ? { ...PEER_POPOVERS, filter: true } : { filter: false }),
+      SetDisplay: ($, { open }) =>
+        $.evolve(open ? { ...PEER_POPOVERS, display: true } : { display: false }),
       SetRowMenu: ($, { id, open }) =>
-        $.evolve({ rowMenu: open ? id : $.model.rowMenu === id ? "" : $.model.rowMenu }),
+        $.evolve(
+          open
+            ? { ...PEER_POPOVERS, rowMenu: id }
+            : { rowMenu: $.model.rowMenu === id ? "" : $.model.rowMenu },
+        ),
       ChoseTheme: ($, { theme }) =>
         $.evolve({ theme }).run(SaveTheme.make({ theme, csrf: $.props.chrome.csrf })),
       ToggledTheme: ($) =>
@@ -853,9 +874,16 @@ export const ManagementApp = Html.component({
       FocusedSearch: ($) => $.run(FocusElement.make({ selector: "#pb-search" })),
 
       // Draft detail
-      SetShare: ($, { open }) =>
-        $.evolve({ shareOpen: open, moreMenu: false, openSelect: "", inviteOpen: false }),
-      SetMoreMenu: ($, { open }) => $.evolve({ moreMenu: open }),
+      SetShare: ($, { open, reason }) => {
+        // Escape or an outside press while an inner popup is open closes only that popup.
+        const inner = $.model.inviteOpen || $.model.openSelect !== "";
+        if (!open && inner && (reason === "escape-key" || reason === "outside-press")) {
+          return $.evolve({ inviteOpen: false, openSelect: "" });
+        }
+        return $.evolve({ shareOpen: open, moreMenu: false, openSelect: "", inviteOpen: false });
+      },
+      SetMoreMenu: ($, { open }) =>
+        $.evolve(open ? { ...PEER_POPOVERS, moreMenu: true } : { moreMenu: false }),
       PickedMore: ($, { value }) => {
         const detail = $.model.detail;
         const closed = $.evolve({ moreMenu: false, openSelect: "" });
@@ -942,7 +970,8 @@ export const ManagementApp = Html.component({
       },
 
       // Share panel
-      SetInvite: ($, { open }) => $.evolve({ inviteOpen: open }),
+      SetInvite: ($, { open }) =>
+        $.evolve(open ? { inviteOpen: true, openSelect: "" } : { inviteOpen: false }),
       EditedInvite: ($, { value }) => $.evolve({ inviteInput: value, invitePick: null }),
       PickedInvite: ($, { value }) => {
         const pick = $.model.sharing?.picks.find(
@@ -976,7 +1005,9 @@ export const ManagementApp = Html.component({
         });
       },
       SetSelect: ($, { key, open }) =>
-        $.evolve({ openSelect: open ? key : $.model.openSelect === key ? "" : $.model.openSelect }),
+        open
+          ? $.evolve({ openSelect: key, inviteOpen: false })
+          : $.evolve({ openSelect: $.model.openSelect === key ? "" : $.model.openSelect }),
       ChoseGrantRole: ($, { type, value, role }) =>
         shareStep($, "sharing/grants", { type, value, role }),
       Revoked: ($, { type, value }) => shareStep($, "sharing/revoke", { type, value }),
@@ -1041,13 +1072,19 @@ export const ManagementApp = Html.component({
       const lastUndo = model.undos.at(-1);
       return [
         HtmlSubscription.keySequences([
-          {
-            key: "k",
-            mod: true,
-            message: model.palette ? Msg.ClosedPalette() : Msg.OpenedPalette(),
-            whileTyping: true,
-            whileModal: true,
-          },
+          // Off only while the delete confirm is open: it needs a deliberate answer. Over any
+          // other overlay the shortcut still toggles the palette.
+          ...(model.deleteOpen
+            ? []
+            : [
+                {
+                  key: "k",
+                  mod: true,
+                  message: model.palette ? Msg.ClosedPalette() : Msg.OpenedPalette(),
+                  whileTyping: true,
+                  whileModal: true,
+                },
+              ]),
           ...(dashboard
             ? [
                 { key: "j", message: Msg.MovedCursor({ delta: 1 }) },

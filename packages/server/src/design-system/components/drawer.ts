@@ -28,33 +28,27 @@ export const PbDrawer = <M, C extends View.Children<M> = []>(
       Snapped: () => undefined,
     },
     view: (drawer) =>
-      h.div
-        .class("pb-dialog-root")
-        .children(
-          options.trigger !== undefined && drawer.trigger(Button(h)).children(options.trigger),
-          drawer
-            .portal(h.div)
-            ?.children(
-              drawer.backdrop(h.div.class("pb-backdrop")),
-              drawer
-                .viewport(h.div.class("pb-drawer-viewport"))
+      h.div.class("pb-dialog-root").children(
+        options.trigger !== undefined && drawer.trigger(Button(h)).children(options.trigger),
+        drawer.portal(h.div)?.children(
+          drawer.backdrop(h.div.class("pb-backdrop")),
+          drawer.viewport(h.div.class("pb-drawer-viewport")).children(
+            drawer.popup(h.div.class("pb-drawer")).children(
+              // A grab bar that shows on the phone sheet only; CSS hides it on the side panel.
+              h.div.class("pb-drawer-handle").attr("aria-hidden", "true"),
+              h.div
+                .class("pb-drawer-header")
                 .children(
-                  drawer
-                    .popup(h.div.class("pb-drawer"))
-                    .children(
-                      h.div
-                        .class("pb-drawer-header")
-                        .children(
-                          drawer.title(h.h2.class("pb-dialog-title")).children(options.title),
-                          drawer.close(IconButton(h, { icon: "x", label: "Close" })),
-                        ),
-                      options.description !== undefined &&
-                        drawer
-                          .description(h.p.class("pb-dialog-description"))
-                          .children(options.description),
-                      options.children,
-                    ),
+                  drawer.title(h.h2.class("pb-dialog-title")).children(options.title),
+                  drawer.close(IconButton(h, { icon: "x", label: "Close", size: "sm" })),
                 ),
+              options.description !== undefined &&
+                drawer
+                  .description(h.p.class("pb-dialog-description"))
+                  .children(options.description),
+              options.children,
             ),
+          ),
         ),
+      ),
   });

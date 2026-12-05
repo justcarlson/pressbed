@@ -8,23 +8,30 @@ import { Locator, TestHost } from "effect/ui/testing";
 import { ManagementApp } from "../../src/ui/app.ts";
 import { Browser } from "../../src/ui/browser.ts";
 import { middleTruncate } from "../../src/ui/detail.ts";
-import type { AppProps } from "../../src/ui/model.ts";
+import { type AppProps, normalizeSharing } from "../../src/ui/model.ts";
 import { connectProps, detailProps, shareProps } from "../../src/ui/session.ts";
+import { draftLink } from "../../src/ui/share.ts";
 import {
   type Calls,
   chrome,
   detailRaw,
   makeCalls,
   recordingBrowser,
+  type RecordingBrowserOptions,
   sharingRaw,
 } from "./support.ts";
 
 const render = (props: AppProps) =>
   ssr(ManagementApp, props).pipe(Effect.provide(Browser.layerServer), Effect.scoped);
 
-const mount = (props: AppProps, calls: Calls, answer?: (path: string, body: unknown) => unknown) =>
+const mount = (
+  props: AppProps,
+  calls: Calls,
+  answer?: (path: string, body: unknown) => unknown,
+  options?: RecordingBrowserOptions,
+) =>
   HtmlPlay.make(ManagementApp, props).pipe(
-    Effect.provide(recordingBrowser(calls, undefined, answer)),
+    Effect.provide(recordingBrowser(calls, undefined, answer, options)),
   );
 
 const detail = (role = "owner", patch: Readonly<Record<string, unknown>> = {}) =>
@@ -139,16 +146,146 @@ layer(TestHost.layer(), { buildPerTest: true })("draft page", (it) => {
     }),
   );
 
-  it.effect("Copy link shows Copied for 1.5 seconds", () =>
+  it("draftLink prefers shareUrl over non-empty publicUrl and falls back only when shareUrl is empty", () => {
+    const both = normalizeSharing(
+      sharingRaw({
+        publicUrl: "https://tailplan.example/d/plan-1",
+        shareUrl: "https://tailplan.example/d/plan-1/share",
+      }),
+    );
+    assert.strictEqual(draftLink(both), "https://tailplan.example/d/plan-1/share");
+
+    const fallback = normalizeSharing(
+      sharingRaw({
+        publicUrl: "https://tailplan.example/d/plan-1",
+        shareUrl: "",
+      }),
+    );
+    assert.strictEqual(draftLink(fallback), "https://tailplan.example/d/plan-1");
+  });
+
+  it.effect("Copy link copies shareUrl, confirms the audience, and resets after 1.5 seconds", () =>
     Effect.gen(function* () {
       const calls = makeCalls();
       const play = yield* mount(detail(), calls);
       const copy = Locator.attr("data-copy", "summary");
       yield* play.click(copy);
+      assert.deepStrictEqual(calls.copied, ["https://pb.example/d/alpha/share"]);
       yield* play.expect(Locator.text("Copied ✓")).toExist();
+      yield* play.expect(Locator.text("Link copied · you and Ana can edit")).toExist();
       yield* TestClock.adjust("1600 millis");
       yield* TestHost.settle;
       yield* play.expect(Locator.text("Copied ✓")).toBeAbsent();
+    }),
+  );
+
+  it.effect("Share dialog copies shareUrl and updates copyNote after a sharing change", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* mount(detail(), calls, () =>
+        sharingRaw({ grants: [], copyNote: "only you can open it" }),
+      );
+      yield* play.click(shareButton);
+      yield* play
+        .expect(HtmlLocator.role("link", { name: "Open draft in new tab" }))
+        .toHaveAttribute("href", "https://pb.example/d/alpha/share");
+      yield* play.click(Locator.attr("data-copy", "share-link"));
+      assert.deepStrictEqual(calls.copied, ["https://pb.example/d/alpha/share"]);
+      yield* play.expect(Locator.text("Link copied · you and Ana can edit")).toExist();
+
+      yield* play.click(HtmlLocator.role("button", { name: "Remove Ana" }));
+      yield* play.click(Locator.attr("data-copy", "share-link"));
+      assert.deepStrictEqual(calls.copied, [
+        "https://pb.example/d/alpha/share",
+        "https://pb.example/d/alpha/share",
+      ]);
+      yield* play.expect(Locator.text("Link copied · only you can open it")).toExist();
+    }),
+  );
+
+  it.effect(
+    "mobile native Share appears only when supported, shares shareUrl, and ignores cancellation",
+    () =>
+      Effect.gen(function* () {
+        // Desktop: navigator.share absent -> no Share… button.
+        const desktopCalls = makeCalls();
+        const desktop = yield* mount(detail(), desktopCalls, undefined, { canShare: false });
+        yield* desktop.expect(Locator.attr("data-native-share", "summary")).toBeAbsent();
+
+        // Mobile: navigator.share present -> Share… shares shareUrl and title.
+        const mobileCalls = makeCalls();
+        const mobile = yield* mount(detail(), mobileCalls, undefined, {
+          canShare: true,
+          shareOutcome: "ok",
+        });
+        yield* mobile.expect(Locator.attr("data-native-share", "summary")).toExist();
+        yield* mobile.click(Locator.attr("data-native-share", "summary"));
+        assert.deepStrictEqual(mobileCalls.shared, [
+          { title: "Launch plan", url: "https://pb.example/d/alpha/share" },
+        ]);
+        yield* mobile.expect(Locator.text("Could not share the link")).toBeAbsent();
+
+        // Share dialog on mobile also exposes Share… with shareUrl.
+        yield* mobile.click(shareButton);
+        yield* mobile.click(Locator.attr("data-native-share", "share-link"));
+        assert.deepStrictEqual(mobileCalls.shared, [
+          { title: "Launch plan", url: "https://pb.example/d/alpha/share" },
+          { title: "Launch plan", url: "https://pb.example/d/alpha/share" },
+        ]);
+
+        // Cancelled share sheet (AbortError): no error toast or alert.
+        const cancelCalls = makeCalls();
+        const cancelled = yield* mount(detail(), cancelCalls, undefined, {
+          canShare: true,
+          shareOutcome: "cancelled",
+        });
+        yield* cancelled.click(Locator.attr("data-native-share", "summary"));
+        assert.strictEqual(cancelCalls.shared.length, 1);
+        yield* cancelled.expect(Locator.text("Could not share the link")).toBeAbsent();
+
+        // Non-abort share error shows a clear toast.
+        const failCalls = makeCalls();
+        const failed = yield* mount(detail(), failCalls, undefined, {
+          canShare: true,
+          shareOutcome: "failed",
+        });
+        yield* failed.click(Locator.attr("data-native-share", "summary"));
+        yield* failed.expect(Locator.text("Could not share the link")).toExist();
+      }),
+  );
+
+  it.effect("Browser.live maps navigator.share AbortError to cancelled without throwing", () =>
+    Effect.suspend(() => {
+      const descriptor = Object.getOwnPropertyDescriptor(navigator, "share");
+      const seen: Array<ShareData> = [];
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: (data: ShareData) => {
+          seen.push(data);
+          // oxlint-disable-next-line executor/no-promise-reject -- browser adapter test: navigator.share rejects with DOMException AbortError
+          return Promise.reject(new DOMException("Share canceled", "AbortError"));
+        },
+      });
+      return Effect.gen(function* () {
+        const browser = yield* Browser;
+        const supported = yield* browser.canShare;
+        const outcome = yield* browser.share({
+          title: "Launch plan",
+          url: "https://pb.example/d/alpha/share",
+        });
+        assert.deepStrictEqual({ supported, outcome }, { supported: true, outcome: "cancelled" });
+        assert.deepStrictEqual(seen, [
+          { title: "Launch plan", url: "https://pb.example/d/alpha/share" },
+        ]);
+      }).pipe(
+        Effect.provide(Browser.live("")),
+        Effect.ensuring(
+          Effect.sync(() => {
+            if (descriptor === undefined) Reflect.deleteProperty(navigator, "share");
+            else Object.defineProperty(navigator, "share", descriptor);
+          }),
+        ),
+      );
     }),
   );
 
@@ -211,9 +348,37 @@ layer(TestHost.layer(), { buildPerTest: true })("share page", (it) => {
       assert.include(html, "General access");
       assert.include(html, "pb-share-card");
       assert.include(html, 'aria-label="Open draft in new tab"');
+      assert.include(html, 'href="https://pb.example/d/alpha/share"');
       assert.include(html, 'href="/dashboard"');
       assert.deepStrictEqual(result.misses, []);
     }),
+  );
+
+  it.effect(
+    "copies shareUrl with copyNote and supports mobile Share on the standalone share page",
+    () =>
+      Effect.gen(function* () {
+        const calls = makeCalls();
+        const props = shareProps(
+          chrome(),
+          { title: "Launch plan", role: "owner", returnPath: "/dashboard" },
+          sharingRaw({
+            visibility: "link",
+            copyNote: "anyone with the link can open it",
+          }),
+        );
+        const play = yield* mount(props, calls, undefined, { canShare: true });
+        yield* play.click(Locator.attr("data-copy", "share-link"));
+        assert.deepStrictEqual(calls.copied, ["https://pb.example/d/alpha/share"]);
+        yield* play
+          .expect(Locator.text("Link copied · anyone with the link can open it"))
+          .toExist();
+
+        yield* play.click(Locator.attr("data-native-share", "share-link"));
+        assert.deepStrictEqual(calls.shared, [
+          { title: "Launch plan", url: "https://pb.example/d/alpha/share" },
+        ]);
+      }),
   );
 });
 

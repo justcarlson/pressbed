@@ -17,6 +17,7 @@ import { type Model, Msg } from "./messages.ts";
 import {
   accessSentence,
   type Chrome,
+  copyNoteOf,
   pathPrefix,
   type ShareData,
   type SharingData,
@@ -40,9 +41,9 @@ const accessIcon = (visibility: string): IconName =>
         ? "globe"
         : "lock";
 
-/** The link that opens the draft. */
+/** The link that opens and shares the draft: `/d/<ref>/share`, falling back to `publicUrl`. */
 export const draftLink = (sharing: SharingData): string =>
-  sharing.publicUrl === "" ? sharing.shareUrl : sharing.publicUrl;
+  sharing.shareUrl === "" ? sharing.publicUrl : sharing.shareUrl;
 
 /** The last failed change, if any. */
 export const noticeOf = (h: H, model: Model) =>
@@ -50,15 +51,31 @@ export const noticeOf = (h: H, model: Model) =>
     ? undefined
     : h.p.class("pb-notice").attr("role", "alert").children(model.notice);
 
-/** A read-only URL field with a Copy button that shows "Copied ✓" for a moment. */
-export const copyBar = (h: H, model: Model, key: string, url: string, primary: boolean) =>
-  h.div.class("pb-copy-bar").children(
+export interface CopyBarOptions {
+  /** Audience confirmation shown in the copy toast, such as `only you can open it`. */
+  readonly note?: string | undefined;
+  /** Draft title for mobile `navigator.share`. Present only for shareable draft links. */
+  readonly shareTitle?: string | undefined;
+}
+
+/** A read-only URL field with a Copy button (and mobile Share button when supported). */
+export const copyBar = (
+  h: H,
+  model: Model,
+  key: string,
+  url: string,
+  primary: boolean,
+  options: CopyBarOptions = {},
+) => {
+  const note = options.note;
+  return h.div.class("pb-copy-bar").children(
     h.input
       .class("pb-input pb-copy-url")
       .attrs({ type: "text", readonly: "", value: url, "aria-label": "Draft link" }),
     Button(h, {
       variant: primary ? "primary" : "secondary",
-      onPress: Msg.Copy({ key, text: url }),
+      onPress:
+        note === undefined ? Msg.Copy({ key, text: url }) : Msg.Copy({ key, text: url, note }),
     })
       .attr("data-copy", key)
       .children(
@@ -67,7 +84,16 @@ export const copyBar = (h: H, model: Model, key: string, url: string, primary: b
           .attr("aria-live", "polite")
           .children(model.copied === key ? "Copied ✓" : "Copy link"),
       ),
+    model.canShare && options.shareTitle !== undefined && url !== ""
+      ? Button(h, {
+          variant: "secondary",
+          onPress: Msg.Shared({ title: options.shareTitle, url }),
+        })
+          .attr("data-native-share", key)
+          .children(Icon(h, "share", { size: 16 }), "Share…")
+      : undefined,
   );
+};
 
 const inviteRow = (h: H, model: Model, sharing: SharingData) => {
   const ready = model.invitePick !== null || model.inviteInput.trim() !== "";
@@ -206,10 +232,10 @@ const generalAccess = (h: H, model: Model, sharing: SharingData) =>
       h.p.class("pb-share-helper").children(accessSentence(sharing)),
     );
 
-const footer = (h: H, model: Model, sharing: SharingData) => {
+const footer = (h: H, model: Model, sharing: SharingData, title: string) => {
   const url = draftLink(sharing);
   return h.div.class("pb-share-footer").children(
-    copyBar(h, model, "share-link", url, true),
+    copyBar(h, model, "share-link", url, true, { note: copyNoteOf(sharing), shareTitle: title }),
     h.a
       .class("pb-button pb-icon-button")
       .attrs({
@@ -226,7 +252,13 @@ const footer = (h: H, model: Model, sharing: SharingData) => {
 };
 
 /** The panel. `editable` is false for a role that may only look. */
-export const SharePanel = (h: H, model: Model, sharing: SharingData, editable: boolean) =>
+export const SharePanel = (
+  h: H,
+  model: Model,
+  sharing: SharingData,
+  editable: boolean,
+  title = "",
+) =>
   h.div
     .class("pb-share-panel")
     .children(
@@ -239,7 +271,7 @@ export const SharePanel = (h: H, model: Model, sharing: SharingData, editable: b
         ),
       h.div
         .class("pb-share-col")
-        .children(generalAccess(h, model, sharing), footer(h, model, sharing)),
+        .children(generalAccess(h, model, sharing), footer(h, model, sharing, title)),
     );
 
 /** The Share dialog on the draft page. */
@@ -251,7 +283,7 @@ export const shareDialog = (h: H, model: Model, title: string, sharing: SharingD
     size: "lg",
     popupClass: "pb-share-dialog",
     onOpenChange: (open) => Msg.SetShare({ open }),
-    children: [SharePanel(h, model, sharing, true)],
+    children: [SharePanel(h, model, sharing, true, title)],
     closeButton: true,
     footer: [Button(h, { onPress: Msg.SetShare({ open: false }) }).children("Done")],
   });
@@ -270,7 +302,7 @@ export const sharePage = (h: H, chrome: Chrome, model: Model, share: ShareData) 
         title: `Share “${share.title}”`,
         popupClass: "pb-share-card",
         onOpenChange: (open) => (open ? undefined : Msg.ClosedSharePage()),
-        children: [SharePanel(h, model, sharing, true)],
+        children: [SharePanel(h, model, sharing, true, share.title)],
         footer: [
           h.a
             .class("pb-button")

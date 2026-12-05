@@ -518,8 +518,11 @@ export const MANAGEMENT_CSS = `
   .pb-share-invite > :nth-child(2) { grid-column: 1 / 3; }
   .pb-share-footer { flex-wrap: wrap; }
 }
-/* A phone: the whole link on line 1, then Copy link and the open-link icon together on line 2. */
+/* A phone: the whole link on line 1, then Copy link (and Share on mobile) and open-link on line 2. */
 @media (max-width: 480px) {
+  .pb-copy-bar:has([data-native-share]) { flex-wrap: wrap; }
+  .pb-copy-bar:has([data-native-share]) .pb-copy-url { flex: 1 1 100%; }
+  .pb-copy-bar:has([data-native-share]) .pb-button { flex: 1 1 auto; }
   .pb-share-footer .pb-copy-bar { display: contents; }
   .pb-share-footer .pb-copy-url { flex: 1 1 100%; }
   .pb-share-footer .pb-copy-bar .pb-button { flex: 1 1 auto; }

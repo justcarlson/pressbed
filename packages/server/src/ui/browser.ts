@@ -3,8 +3,8 @@
  * focus, theme and clipboard. Commands call it, so a test swaps in a fake and the server renders
  * with a no-op copy. Nothing here fails: a failed request is `undefined` or `false`.
  */
-import { Context, Effect, Layer } from "effect";
-import { THEME_COLORS, type Theme } from "./model.ts";
+import { Context, Effect, Layer, Predicate } from "effect";
+import { THEME_COLORS, type ShareOutcome, type Theme } from "./model.ts";
 
 /** Elements that act on Enter themselves, so the dashboard's Enter shortcut leaves them alone. */
 const INTERACTIVE =
@@ -32,6 +32,13 @@ export interface BrowserApi {
   /** `true` when focus is on a link, button, field or other control that handles Enter. */
   readonly focusHandlesEnter: Effect.Effect<boolean>;
   readonly copy: (text: string) => Effect.Effect<boolean>;
+  /** `true` when the browser offers native sharing (`navigator.share`). */
+  readonly canShare: Effect.Effect<boolean>;
+  /** Open the browser's native share sheet. `AbortError` becomes `"cancelled"`. */
+  readonly share: (input: {
+    readonly title: string;
+    readonly url: string;
+  }) => Effect.Effect<ShareOutcome>;
 }
 
 export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui/Browser") {
@@ -51,6 +58,8 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
       shownTheme: Effect.succeed("light"),
       focusHandlesEnter: Effect.succeed(false),
       copy: () => Effect.succeed(false),
+      canShare: Effect.succeed(false),
+      share: () => Effect.succeed("failed"),
     }),
   );
 
@@ -174,6 +183,24 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
               return true;
             } catch {
               return false;
+            }
+          }),
+        canShare: Effect.sync(
+          () => typeof navigator !== "undefined" && typeof navigator.share === "function",
+        ),
+        share: ({ title, url }) =>
+          Effect.promise(async (): Promise<ShareOutcome> => {
+            if (typeof navigator === "undefined" || typeof navigator.share !== "function") {
+              return "failed";
+            }
+            // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: native share rejection becomes a plain result
+            try {
+              await navigator.share({ title, url });
+              return "ok";
+            } catch (error) {
+              return Predicate.isObject(error) && error["name"] === "AbortError"
+                ? "cancelled"
+                : "failed";
             }
           }),
       }),

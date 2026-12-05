@@ -3,21 +3,29 @@ import { Effect, Exit, Schema } from "effect";
 import {
   aggregate,
   agreedDefects,
+  blockerOrMajorDefects,
   CouncilError,
+  countRegressions,
+  missingAuditCells,
+  missingAuditFlows,
   median,
   mean,
   renderScorecard,
   validateScorecards,
 } from "../src/council-eval.ts";
-import { summarize, matchesFilter } from "../src/capture-and-audit.ts";
+import { summarize, matchesFilter, fileName } from "../src/capture-and-audit.ts";
+import { FLOW_RUNNERS } from "../src/flows.ts";
 import {
   checkConsoleClean,
   checkContrast,
+  checkInputNotClipped,
   checkNoEmptyCode,
+  checkNoInertControls,
   checkNoRawBytes,
   checkNoRawDetails,
   checkNoRawSelect,
   checkOverflow,
+  checkOverlayInViewport,
   checkPlumbLine,
   checkRowActionWrap,
   checkTabularNums,
@@ -28,15 +36,18 @@ import {
   parseColor,
   runCaptureChecks,
 } from "../src/checks.ts";
-import type { PageMeasure, RowGeometry } from "../src/checks.ts";
+import type { OverlayMeasure, PageMeasure, RowGeometry } from "../src/checks.ts";
 import { readJson, loadRubric, REPO_ROOT } from "../src/files.ts";
-import { renderContactSheet } from "../src/contact-sheet.ts";
+import { failuresFor, renderContactSheet } from "../src/contact-sheet.ts";
 import {
   CouncilMemberScorecard,
   CouncilRoundSummary,
   DeterministicAuditReport,
   DIMENSION_IDS,
+  FLOW_IDS,
+  OVERLAY_STATE_IDS,
   Rubric,
+  AuditReportJson,
   RoundSummaryJson,
   SURFACE_IDS,
 } from "../src/schema.ts";
@@ -44,11 +55,12 @@ import type {
   CouncilMemberScorecardType,
   DefectType,
   DeterministicAuditReportType,
+  StateIdType,
   SurfaceCheckResultType,
   SurfaceIdType,
 } from "../src/schema.ts";
 import { DRAFT_COUNT, PROBE_BYTES, startSeeded } from "../src/seed.ts";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const rubric = Effect.runSync(loadRubric());
@@ -83,12 +95,41 @@ describe("rubric", () => {
     );
   });
 
-  it("sets the exit predicate: target 10, floor 9.5, full deterministic pass, no agreed defect", () => {
+  it("is version 2.0.0 with ten overlay states and every flow", () => {
+    assert.strictEqual(rubric.version, "2.0.0");
+    assert.deepStrictEqual(
+      rubric.states.map((state) => state.id),
+      [...OVERLAY_STATE_IDS],
+    );
+    assert.strictEqual(rubric.states.length, 10);
+    assert.deepStrictEqual(
+      rubric.flows.map((flow) => flow.id),
+      [...FLOW_IDS],
+    );
+    const flow = (id: string) => rubric.flows.find((entry) => entry.id === id)?.viewports;
+    assert.deepStrictEqual(flow("flow-share-page-nav"), ["desktop", "mobile"]);
+    assert.deepStrictEqual(flow("flow-overlay-exclusivity-and-cmdk"), [
+      "desktop",
+      "mobile",
+      "folded-portrait",
+    ]);
+    assert.deepStrictEqual(flow("flow-dashboard-interactions"), ["desktop"]);
+    // Only the sign-in page stays unhydrated; connect and the CLI pages hydrate.
+    assert.deepStrictEqual(
+      rubric.surfaces.filter((surface) => !surface.hydrated).map((surface) => surface.id),
+      ["sign-in"],
+    );
+  });
+
+  it("sets the exit predicate: target 10, floor 9.8, dimension floor 9.5, no defect", () => {
     const { thresholds } = rubric;
     assert.strictEqual(thresholds.target, 10);
-    assert.strictEqual(thresholds.convergenceFloor, 9.5);
+    assert.strictEqual(thresholds.convergenceFloor, 9.8);
+    assert.strictEqual(thresholds.dimensionFloor, 9.5);
+    assert.strictEqual(thresholds.minReviewers, 3);
     assert.strictEqual(thresholds.deterministicPassRate, 1);
     assert.strictEqual(thresholds.maxAgreedDefects, 0);
+    assert.strictEqual(thresholds.maxBlockerOrMajorDefects, 0);
     assert.strictEqual(thresholds.agreedDefectMinReviewers, 2);
     assert.strictEqual(thresholds.maxDeterministicRegression, 0);
     assert.strictEqual(thresholds.plumbLinePx, 2);
@@ -120,6 +161,23 @@ describe("baseline round 0", () => {
   });
 });
 
+describe("committed v1 runs still decode", () => {
+  const R4 = join(REPO_ROOT, "evals", "ui", "runs", "r4");
+  it("decodes the r4 audit with every result on the base state", () => {
+    assert.isTrue(existsSync(join(R4, "audit.json")));
+    const audit = Effect.runSync(readJson(AuditReportJson, join(R4, "audit.json")));
+    assert.isAbove(audit.results.length, 0);
+    assert.isTrue(audit.results.every((entry) => entry.state === "base"));
+  });
+
+  it("decodes the baseline-r0 scorecard and r4 summary as previous runs", () => {
+    const base = Effect.runSync(readJson(RoundSummaryJson, join(BASELINE, "scorecard.json")));
+    assert.strictEqual(base.overall.mean, 4.9);
+    const r4 = Effect.runSync(readJson(RoundSummaryJson, join(R4, "summary.json")));
+    assert.isAbove(r4.overall.mean, base.overall.mean);
+  });
+});
+
 // --- Deterministic checks: fault injection -----------------------------------------------------
 
 const row = (id: string, x: number, overrides: Partial<RowGeometry> = {}): RowGeometry => ({
@@ -138,6 +196,13 @@ const row = (id: string, x: number, overrides: Partial<RowGeometry> = {}): RowGe
 
 const CLEAN: PageMeasure = {
   viewport: { width: 1440, height: 900 },
+  jsReady: true,
+  readonlyInputs: [
+    { label: "Draft link", scrollWidth: 300, clientWidth: 320, textOverflow: "clip" },
+  ],
+  overlays: [],
+  buttons: [{ label: "Share", formSubmit: false, popoverTarget: false }],
+  links: [{ label: "Drafts", href: "/dashboard" }],
   scrollWidth: 1440,
   clientWidth: 1440,
   root: "app",
@@ -171,8 +236,22 @@ describe("checks pass on clean geometry", () => {
     assert.isTrue(checkContrast(CLEAN, rubric.thresholds.contrast).pass);
     assert.isTrue(checkTouchTargets(CLEAN, 44).pass);
     assert.isTrue(checkConsoleClean({ consoleErrors: [], pageErrors: [], httpErrors: [] }).pass);
+    assert.isTrue(checkInputNotClipped(CLEAN, "desktop").pass);
+    assert.isTrue(checkNoInertControls(CLEAN).pass);
   });
 });
+
+const POPUP: OverlayMeasure = {
+  name: 'dialog "Share"',
+  visible: true,
+  rect: { left: 100, top: 100, right: 500, bottom: 400 },
+  scrollable: false,
+  items: [{ label: "Copy", occluded: false }],
+  contrast: [],
+  touchTargets: [],
+};
+const withPopup = (overrides: Partial<OverlayMeasure> = {}) =>
+  measure({ overlays: [{ ...POPUP, ...overrides }] });
 
 describe("checks fail on an injected fault", () => {
   it("fails on horizontal overflow", () => {
@@ -257,20 +336,136 @@ describe("checks fail on an injected fault", () => {
   });
 });
 
+describe("checks fail on an injected v2 fault", () => {
+  const thresholds = rubric.thresholds;
+
+  it("input-not-clipped fails on a clipped share URL and tolerates an ellipsis on a phone", () => {
+    const clipped = measure({
+      readonlyInputs: [
+        { label: "Draft link", scrollWidth: 335, clientWidth: 285, textOverflow: "clip" },
+      ],
+    });
+    assert.isFalse(checkInputNotClipped(clipped, "desktop").pass);
+    assert.isFalse(checkInputNotClipped(clipped, "tablet").pass);
+    const phone = measure({
+      viewport: { width: 390, height: 844 },
+      readonlyInputs: [
+        { label: "Draft link", scrollWidth: 335, clientWidth: 298, textOverflow: "clip" },
+      ],
+    });
+    assert.isFalse(checkInputNotClipped(phone, "mobile").pass);
+    const ellipsis = measure({
+      viewport: { width: 390, height: 844 },
+      readonlyInputs: [
+        { label: "Draft link", scrollWidth: 335, clientWidth: 298, textOverflow: "ellipsis" },
+      ],
+    });
+    assert.isTrue(checkInputNotClipped(ellipsis, "mobile").pass);
+  });
+
+  it("overlay-in-viewport fails on a popup off the top, off a side and with nothing open", () => {
+    assert.isTrue(checkOverlayInViewport(withPopup(), thresholds, false).pass);
+    const high = withPopup({ rect: { left: 37, top: -198, right: 557, bottom: 402 } });
+    assert.isFalse(checkOverlayInViewport(high, thresholds, false).pass);
+    const wide = withPopup({ rect: { left: 100, top: 100, right: 1600, bottom: 400 } });
+    assert.isFalse(checkOverlayInViewport(wide, thresholds, false).pass);
+    assert.isFalse(checkOverlayInViewport(measure({ overlays: [] }), thresholds, false).pass);
+    assert.isFalse(
+      checkOverlayInViewport(withPopup({ visible: false }), thresholds, false).pass,
+      "a hidden popup is not an open one",
+    );
+  });
+
+  it("overlay-in-viewport allows a tall popup only when it scrolls", () => {
+    const tall = { left: 100, top: 100, right: 500, bottom: 1200 };
+    assert.isFalse(checkOverlayInViewport(withPopup({ rect: tall }), thresholds, false).pass);
+    assert.isTrue(
+      checkOverlayInViewport(withPopup({ rect: tall, scrollable: true }), thresholds, false).pass,
+    );
+  });
+
+  it("overlay-in-viewport fails on a covered control and on small touch targets on a phone", () => {
+    const covered = withPopup({ items: [{ label: "Archive", occluded: true }] });
+    assert.isFalse(checkOverlayInViewport(covered, thresholds, false).pass);
+    const small = withPopup({
+      touchTargets: [{ label: "Launch checklist", width: 374, height: 40 }],
+    });
+    assert.isFalse(checkOverlayInViewport(small, thresholds, true).pass);
+    assert.isTrue(checkOverlayInViewport(small, thresholds, false).pass);
+  });
+
+  it("no-inert-controls fails on a dead button before hydration and on a link with no href", () => {
+    const dead = measure({
+      jsReady: false,
+      buttons: [{ label: "Share", formSubmit: false, popoverTarget: false }],
+    });
+    assert.isFalse(checkNoInertControls(dead).pass);
+    const submit = measure({
+      jsReady: false,
+      buttons: [
+        { label: "Sign in", formSubmit: true, popoverTarget: false },
+        { label: "Menu", formSubmit: false, popoverTarget: true },
+      ],
+    });
+    assert.isTrue(checkNoInertControls(submit).pass);
+    // After hydration script owns the button, so it is not inert.
+    assert.isTrue(
+      checkNoInertControls(
+        measure({ buttons: [{ label: "Share", formSubmit: false, popoverTarget: false }] }),
+      ).pass,
+    );
+    for (const href of [null, "", "#", "javascript:void(0)"]) {
+      assert.isFalse(
+        checkNoInertControls(measure({ links: [{ label: "Go", href }] })).pass,
+        `href ${String(href)}`,
+      );
+    }
+  });
+});
+
 describe("check plan", () => {
-  const plan = (surfaceId: string, viewportId: string, hydrated: boolean) => ({
+  const plan = (
+    surfaceId: string,
+    viewportId: string,
+    hydrated: boolean,
+    state: StateIdType = "base",
+  ) => ({
     rubric,
     theme: "dark" as const,
     viewportId,
     surfaceId,
+    state,
     hydrated,
   });
-  const names = (surfaceId: string, viewportId: string, hydrated: boolean) =>
-    runCaptureChecks(plan(surfaceId, viewportId, hydrated), CLEAN, {
+  const names = (
+    surfaceId: string,
+    viewportId: string,
+    hydrated: boolean,
+    state: StateIdType = "base",
+    over: Partial<PageMeasure> = {},
+  ) =>
+    runCaptureChecks(plan(surfaceId, viewportId, hydrated, state), measure(over), {
       consoleErrors: [],
       pageErrors: [],
       httpErrors: [],
     }).map((entry) => entry.check);
+
+  it("adds overlay-in-viewport on a state capture only, with a small check set", () => {
+    assert.notInclude(names("dashboard", "desktop", true), "overlay-in-viewport");
+    const state = names("dashboard", "desktop", true, "dashboard-palette-open", {
+      overlays: [POPUP],
+    });
+    assert.include(state, "overlay-in-viewport");
+    assert.include(state, "input-not-clipped");
+    assert.include(state, "no-inert-controls");
+    assert.notInclude(state, "plumb-line");
+    assert.notInclude(state, "contrast");
+  });
+
+  it("runs the pure checks over the measure and never clicks", () => {
+    assert.include(names("draft-share", "desktop", true), "input-not-clipped");
+    assert.include(names("connect", "desktop", true), "no-inert-controls");
+  });
 
   it("runs plumb-line and row-action-wrap on the dashboard only", () => {
     assert.include(names("dashboard", "desktop", true), "plumb-line");
@@ -288,6 +483,26 @@ describe("check plan", () => {
     assert.include(names("connect", "folded-portrait", false), "touch-targets");
     assert.notInclude(names("connect", "tablet", false), "touch-targets");
     assert.notInclude(names("connect", "folded-landscape", false), "touch-targets");
+  });
+
+  it("has a browser runner for every rubric flow and a distinct file for every state", () => {
+    for (const flow of rubric.flows) {
+      assert.isFunction(FLOW_RUNNERS[flow.id], flow.id);
+    }
+    const base = fileName({
+      surface: { id: "dashboard" },
+      state: "base",
+      viewport: { id: "desktop" },
+      theme: "dark",
+    });
+    const open = fileName({
+      surface: { id: "dashboard" },
+      state: "dashboard-palette-open",
+      viewport: { id: "desktop" },
+      theme: "dark",
+    });
+    assert.notStrictEqual(base, open);
+    assert.include(open, "dashboard-palette-open");
   });
 
   it("matches a filter by substring", () => {
@@ -316,6 +531,7 @@ const card = (
     evidence: all("Seen in the capture."),
     defects: defects[surface.id] ?? [],
   })),
+  viewedStates: [...OVERLAY_STATE_IDS],
 });
 
 const auditOf = (results: ReadonlyArray<SurfaceCheckResultType>): DeterministicAuditReportType => ({
@@ -328,6 +544,7 @@ const auditOf = (results: ReadonlyArray<SurfaceCheckResultType>): DeterministicA
 });
 const result = (check: SurfaceCheckResultType["check"], pass: boolean): SurfaceCheckResultType => ({
   surface: "dashboard",
+  state: "base",
   viewport: "desktop",
   theme: "dark",
   check,
@@ -390,9 +607,23 @@ describe("council scorecard validation", () => {
       ),
     );
     assert.isTrue(
-      validateScorecards(rubric, [card("a", 8)]).some((issue) => issue.includes("at least 2")),
+      validateScorecards(rubric, [card("a", 8), card("b", 8)]).some((issue) =>
+        issue.includes("at least 3"),
+      ),
     );
-    assert.deepStrictEqual(validateScorecards(rubric, [card("a", 8), card("b", 9)]), []);
+    assert.deepStrictEqual(
+      validateScorecards(rubric, [card("a", 8), card("b", 9), card("c", 9)]),
+      [],
+    );
+  });
+
+  it("rejects a scorecard with no viewedStates, or one that misses a state", () => {
+    const { viewedStates: _omit, ...bare } = card("a", 9);
+    const issues = validateScorecards(rubric, [bare, card("b", 9), card("c", 9)]);
+    assert.isTrue(issues.some((issue) => issue.includes("a: no viewedStates attestation")));
+    const partial = { ...card("a", 9), viewedStates: OVERLAY_STATE_IDS.slice(1) };
+    const missing = validateScorecards(rubric, [partial, card("b", 9), card("c", 9)]);
+    assert.isTrue(missing.some((issue) => issue.includes("misses dashboard-palette-open")));
   });
 
   it.effect("fails the round with a CouncilError that lists the issues", () =>
@@ -437,7 +668,7 @@ describe("council aggregation", () => {
     Effect.gen(function* () {
       const summary = yield* aggregate({
         rubric,
-        scorecards: [card("a", 7), card("b", 7)],
+        scorecards: [card("a", 7), card("b", 7), card("c", 7)],
         prev: baseline,
       });
       assert.strictEqual(summary.deltaVsPrev?.overall, 2.1);
@@ -464,14 +695,34 @@ describe("council aggregation", () => {
 
   const fullResults = (): Array<SurfaceCheckResultType> => {
     const out: Array<SurfaceCheckResultType> = [];
-    for (const surface of rubric.surfaces) {
+    const cells = [
+      ...rubric.surfaces.map((surface) => ({ surface: surface.id, state: "base" as StateIdType })),
+      ...rubric.states.map((entry) => ({ surface: entry.surface, state: entry.id as StateIdType })),
+    ];
+    for (const cell of cells) {
       for (const viewport of rubric.viewports) {
         for (const theme of rubric.themes) {
           out.push({
-            surface: surface.id,
+            surface: cell.surface,
+            state: cell.state,
             viewport: viewport.id,
             theme,
             check: "overflow",
+            pass: true,
+            detail: "ok",
+          });
+        }
+      }
+    }
+    for (const flow of rubric.flows) {
+      for (const viewport of flow.viewports) {
+        for (const theme of flow.themes) {
+          out.push({
+            surface: flow.surface,
+            state: "base",
+            viewport,
+            theme,
+            check: flow.id,
             pass: true,
             detail: "ok",
           });
@@ -487,7 +738,7 @@ describe("council aggregation", () => {
       const partial = auditOf([result("overflow", true)]);
       const summary = yield* aggregate({
         rubric,
-        scorecards: [card("a", 10), card("b", 10)],
+        scorecards: [card("a", 10), card("b", 10), card("c", 10)],
         audit: partial,
       });
       assert.isFalse(summary.stop.pass);
@@ -515,7 +766,7 @@ describe("council aggregation", () => {
     Effect.gen(function* () {
       const summary = yield* aggregate({
         rubric,
-        scorecards: [card("a", 9.6), card("b", 9.6)],
+        scorecards: [card("a", 9.9), card("b", 9.9), card("c", 9.9)],
         audit: cleanAudit,
       });
       assert.isTrue(summary.stop.pass);
@@ -527,7 +778,7 @@ describe("council aggregation", () => {
     Effect.gen(function* () {
       const summary = yield* aggregate({
         rubric,
-        scorecards: [card("a", 9.4), card("b", 9.4)],
+        scorecards: [card("a", 9.7), card("b", 9.7), card("c", 9.7)],
         audit: cleanAudit,
       });
       assert.isFalse(summary.stop.pass);
@@ -540,8 +791,9 @@ describe("council aggregation", () => {
       const agreed = yield* aggregate({
         rubric,
         scorecards: [
-          card("a", 10, { dashboard: [defect("x")] }),
-          card("b", 10, { dashboard: [defect("x")] }),
+          card("a", 10, { dashboard: [defect("x", "minor")] }),
+          card("b", 10, { dashboard: [defect("x", "minor")] }),
+          card("c", 10),
         ],
         audit: cleanAudit,
       });
@@ -549,7 +801,11 @@ describe("council aggregation", () => {
       assert.strictEqual(agreed.agreedDefects?.length, 1);
       const lone = yield* aggregate({
         rubric,
-        scorecards: [card("a", 10, { dashboard: [defect("x")] }), card("b", 10)],
+        scorecards: [
+          card("a", 10, { dashboard: [defect("x", "minor")] }),
+          card("b", 10),
+          card("c", 10),
+        ],
         audit: cleanAudit,
       });
       assert.isTrue(lone.stop.pass);
@@ -558,16 +814,20 @@ describe("council aggregation", () => {
 
   it.effect("stops the pass on a failed deterministic check, a regression or a missing audit", () =>
     Effect.gen(function* () {
-      const cards = [card("a", 10), card("b", 10)];
+      const cards = [card("a", 10), card("b", 10), card("c", 10)];
       const failing = auditOf([result("overflow", false), result("contrast", true)]);
       const failed = yield* aggregate({ rubric, scorecards: cards, audit: failing });
       assert.isFalse(failed.stop.pass);
       assert.strictEqual(failed.deterministic?.failed, 1);
       assert.strictEqual(failed.deterministic?.regressions, 0);
+      // One passing key turns red in an otherwise complete audit: exactly one regression.
+      const oneRed = auditOf(
+        fullResults().map((entry, index) => (index === 0 ? { ...entry, pass: false } : entry)),
+      );
       const regressed = yield* aggregate({
         rubric,
         scorecards: cards,
-        audit: failing,
+        audit: oneRed,
         prevAudit: cleanAudit,
       });
       assert.strictEqual(regressed.deterministic?.regressions, 1);
@@ -576,6 +836,170 @@ describe("council aggregation", () => {
       assert.isFalse(missing.stop.pass);
     }),
   );
+
+  it.effect("fails when the dimension floor is missed even if the consensus clears 9.8", () =>
+    Effect.gen(function* () {
+      // D1 averages 9.0 and the other five dimensions 10, so the overall mean is 9.83.
+      const lowD1 = (reviewer: string) => {
+        const base = card(reviewer, 10);
+        return {
+          ...base,
+          surfaces: base.surfaces.map((entry) => ({
+            ...entry,
+            scores: { ...entry.scores, D1: 9 },
+          })),
+        };
+      };
+      const summary = yield* aggregate({
+        rubric,
+        scorecards: [lowD1("a"), lowD1("b"), lowD1("c")],
+        audit: cleanAudit,
+      });
+      assert.isAtLeast(summary.overall.mean, rubric.thresholds.convergenceFloor);
+      assert.isFalse(summary.stop.pass);
+      assert.isTrue(
+        summary.stop.reasons.some(
+          (reason) => reason.includes("D1") && reason.includes("dimension floor"),
+        ),
+      );
+      assert.strictEqual(summary.stop.reasons.length, 1);
+    }),
+  );
+
+  it.effect("fails on a lone blocker or major defect and passes with a lone minor one", () =>
+    Effect.gen(function* () {
+      for (const severity of ["blocker", "major"] as const) {
+        const summary = yield* aggregate({
+          rubric,
+          scorecards: [
+            card("a", 10, { connect: [defect("lone", severity)] }),
+            card("b", 10),
+            card("c", 10),
+          ],
+          audit: cleanAudit,
+        });
+        assert.isFalse(summary.stop.pass, severity);
+        assert.strictEqual(summary.agreedDefects?.length, 0);
+        assert.strictEqual(summary.blockerOrMajorDefects, 1);
+        assert.isTrue(summary.stop.reasons.some((reason) => reason.includes("blocker or major")));
+      }
+      const minor = yield* aggregate({
+        rubric,
+        scorecards: [
+          card("a", 10, { connect: [defect("lone", "minor")] }),
+          card("b", 10),
+          card("c", 10),
+        ],
+        audit: cleanAudit,
+      });
+      assert.isTrue(minor.stop.pass);
+      assert.strictEqual(minor.blockerOrMajorDefects, 0);
+      assert.deepStrictEqual(
+        blockerOrMajorDefects([card("a", 10, { connect: [defect("k"), defect("k", "blocker")] })]),
+        ["connect/k"],
+      );
+    }),
+  );
+
+  it.effect("rejects the round when a scorecard has no viewedStates", () =>
+    Effect.gen(function* () {
+      const { viewedStates: _omit, ...bare } = card("c", 10);
+      const error = yield* Effect.flip(
+        aggregate({ rubric, scorecards: [card("a", 10), card("b", 10), bare], audit: cleanAudit }),
+      );
+      assert.isTrue(error.issues.some((issue) => issue.includes("no viewedStates")));
+    }),
+  );
+
+  it.effect("fails when an audit key is missing: a state cell or a flow", () =>
+    Effect.gen(function* () {
+      const cards = [card("a", 10), card("b", 10), card("c", 10)];
+      const noState = auditOf(
+        fullResults().filter((entry) => entry.state !== "detail-share-modal-open"),
+      );
+      assert.strictEqual(missingAuditCells(rubric, noState).length, 10);
+      const state = yield* aggregate({ rubric, scorecards: cards, audit: noState });
+      assert.isFalse(state.stop.pass);
+      assert.strictEqual(state.deterministic?.missingCells, 10);
+      assert.isTrue(
+        state.stop.reasons.some((reason) => reason.includes("detail-share-modal-open")),
+      );
+
+      const noFlow = auditOf(
+        fullResults().filter(
+          (entry) => !(entry.check === "flow-share-page-nav" && entry.viewport === "mobile"),
+        ),
+      );
+      assert.deepStrictEqual(missingAuditFlows(rubric, noFlow), [
+        "flow-share-page-nav/mobile/dark",
+      ]);
+      const flow = yield* aggregate({ rubric, scorecards: cards, audit: noFlow });
+      assert.isFalse(flow.stop.pass);
+      assert.strictEqual(flow.deterministic?.missingFlows, 1);
+      assert.isTrue(flow.stop.reasons.some((reason) => reason.includes("flow-share-page-nav")));
+
+      // A v1 audit has only base cells and the four v1 flows: it cannot pass v2.
+      const v1 = auditOf(
+        fullResults().filter(
+          (entry) =>
+            entry.state === "base" &&
+            ["flow-search", "flow-theme", "flow-share", "flow-delete", "overflow"].includes(
+              entry.check,
+            ),
+        ),
+      );
+      assert.isFalse((yield* aggregate({ rubric, scorecards: cards, audit: v1 })).stop.pass);
+      assert.isTrue((yield* aggregate({ rubric, scorecards: cards, audit: cleanAudit })).stop.pass);
+    }),
+  );
+
+  it("counts a passing key that now fails or disappeared as a regression", () => {
+    const before = auditOf(fullResults());
+    assert.strictEqual(countRegressions(before, before), 0);
+    assert.strictEqual(countRegressions(before, undefined), 0);
+    const dropped = auditOf(
+      fullResults().filter(
+        (entry) => !(entry.state === "detail-audit-drawer-open" && entry.viewport === "mobile"),
+      ),
+    );
+    // 2 themes of the overflow check on one state and viewport.
+    assert.strictEqual(countRegressions(dropped, before), 2);
+    const failing = auditOf(
+      fullResults().map((entry) =>
+        entry.check === "flow-draft-detail-chrome" && entry.viewport === "mobile"
+          ? { ...entry, pass: false }
+          : entry,
+      ),
+    );
+    assert.strictEqual(countRegressions(failing, before), 1);
+    // A key that is new, or that failed before, is not a regression.
+    assert.strictEqual(countRegressions(before, dropped), 0);
+    assert.strictEqual(countRegressions(failing, failing), 0);
+  });
+
+  it.effect("holds a disappearing key against the round through the exit predicate", () =>
+    Effect.gen(function* () {
+      const cards = [card("a", 10), card("b", 10), card("c", 10)];
+      const dropped = auditOf(fullResults().filter((entry) => entry.check !== "flow-delete"));
+      const summary = yield* aggregate({
+        rubric,
+        scorecards: cards,
+        audit: dropped,
+        prevAudit: cleanAudit,
+      });
+      assert.isFalse(summary.stop.pass);
+      assert.isAbove(summary.deterministic?.regressions ?? 0, 0);
+      assert.isTrue(summary.stop.reasons.some((reason) => reason.includes("went missing")));
+    }),
+  );
+
+  it("keeps a v1 prev audit decodable and comparable", () => {
+    const r4 = Effect.runSync(
+      readJson(AuditReportJson, join(REPO_ROOT, "evals", "ui", "runs", "r4", "audit.json")),
+    );
+    assert.strictEqual(countRegressions(r4, r4), 0);
+    assert.isAtLeast(countRegressions(auditOf([]), r4), 1);
+  });
 
   it("summarizes an audit", () => {
     const summary = summarize([result("overflow", true), result("contrast", false)]);
@@ -591,6 +1015,50 @@ describe("council aggregation", () => {
         Schema.decodeUnknownExit(DeterministicAuditReport)(auditOf([result("overflow", true)])),
       ),
     );
+  });
+
+  it("isolates an overlay failure to its own card: the base card stays passing", () => {
+    const overlayFail: SurfaceCheckResultType = {
+      ...result("overlay-in-viewport", false),
+      state: "dashboard-palette-open",
+    };
+    const audit = auditOf([result("overflow", true), overlayFail]);
+    const thumb = { surface: "dashboard", viewport: "desktop", theme: "dark" } as const;
+    assert.strictEqual(failuresFor(audit.results, thumb).length, 0);
+    assert.strictEqual(
+      failuresFor(audit.results, { ...thumb, state: "dashboard-palette-open" }).length,
+      1,
+    );
+    const html = renderContactSheet(audit, [
+      { ...thumb, file: "base.png", dataUri: "data:image/jpeg;base64,AAAA" },
+      {
+        ...thumb,
+        state: "dashboard-palette-open",
+        file: "palette.png",
+        dataUri: "data:image/jpeg;base64,BBBB",
+      },
+    ]);
+    const cards = html.split("<figure").slice(1);
+    const base = cards.find((card) => card.includes("AAAA")) ?? "";
+    const overlay = cards.find((card) => card.includes("BBBB")) ?? "";
+    assert.include(base, '<span class="good">pass</span>');
+    assert.notInclude(base, "overlay-in-viewport");
+    assert.include(overlay, '<span class="bad">1 failed</span>');
+    assert.include(overlay, "overlay-in-viewport");
+  });
+
+  it("keeps a flow failure out of every card and lists it under Flows", () => {
+    const flow: SurfaceCheckResultType = {
+      ...result("flow-share-page-nav", false),
+      surface: "draft-share",
+    };
+    const thumb = { surface: "draft-share", viewport: "desktop", theme: "dark" } as const;
+    assert.strictEqual(failuresFor([flow], thumb).length, 0);
+    const html = renderContactSheet(auditOf([flow]), [
+      { ...thumb, file: "a.png", dataUri: "data:image/jpeg;base64,AAAA" },
+    ]);
+    assert.include(html, "flow-share-page-nav");
+    assert.include(html, "Flows");
   });
 
   it("renders a contact sheet that links to nothing outside itself", () => {

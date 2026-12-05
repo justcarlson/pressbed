@@ -6,7 +6,7 @@
  * Every file the suite reads or writes decodes through one of these. Nothing here needs a browser
  * or the network.
  */
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 export const DIMENSION_IDS = ["D1", "D2", "D3", "D4", "D5", "D6"] as const;
 export const VIEWPORT_IDS = [
@@ -28,6 +28,33 @@ export const SURFACE_IDS = [
   "cli-auth",
   "cli-activate",
 ] as const;
+/** The ten interactive states: a surface with one overlay open. `base` is the plain page. */
+export const OVERLAY_STATE_IDS = [
+  "dashboard-palette-open",
+  "dashboard-account-open",
+  "dashboard-filter-open",
+  "dashboard-display-open",
+  "dashboard-row-menu-open",
+  "detail-share-modal-open",
+  "detail-audit-drawer-open",
+  "detail-delete-dialog-open",
+  "detail-more-menu-open",
+  "share-page-select-open",
+] as const;
+export const STATE_IDS = ["base", ...OVERLAY_STATE_IDS] as const;
+/** The interactive browser flows. The first four are the v1 flows and stay for old audits. */
+export const FLOW_IDS = [
+  "flow-search",
+  "flow-theme",
+  "flow-share",
+  "flow-delete",
+  "flow-share-page-nav",
+  "flow-share-modal-nested",
+  "flow-overlay-exclusivity-and-cmdk",
+  "flow-draft-detail-chrome",
+  "flow-dashboard-interactions",
+  "flow-nav-matrix-all-pages",
+] as const;
 export const CHECK_IDS = [
   "overflow",
   "plumb-line",
@@ -41,10 +68,10 @@ export const CHECK_IDS = [
   "no-raw-bytes",
   "theme-color",
   "touch-targets",
-  "flow-search",
-  "flow-theme",
-  "flow-share",
-  "flow-delete",
+  "input-not-clipped",
+  "overlay-in-viewport",
+  "no-inert-controls",
+  ...FLOW_IDS,
 ] as const;
 
 export const DimensionId = Schema.Literals(DIMENSION_IDS);
@@ -52,12 +79,21 @@ export const ViewportId = Schema.Literals(VIEWPORT_IDS);
 export const ThemeId = Schema.Literals(THEME_IDS);
 export const SurfaceId = Schema.Literals(SURFACE_IDS);
 export const CheckId = Schema.Literals(CHECK_IDS);
+export const StateId = Schema.Literals(STATE_IDS);
+export const OverlayStateId = Schema.Literals(OVERLAY_STATE_IDS);
+export const FlowId = Schema.Literals(FLOW_IDS);
 
 export type DimensionIdType = typeof DimensionId.Type;
 export type ViewportIdType = typeof ViewportId.Type;
 export type ThemeIdType = typeof ThemeId.Type;
 export type SurfaceIdType = typeof SurfaceId.Type;
 export type CheckIdType = typeof CheckId.Type;
+export type StateIdType = typeof StateId.Type;
+export type OverlayStateIdType = typeof OverlayStateId.Type;
+export type FlowIdType = typeof FlowId.Type;
+
+/** `state` is `base` when an older file has no such key, so a v1 audit or manifest still decodes. */
+const stateField = StateId.pipe(Schema.withDecodingDefaultKey(Effect.succeed("base" as const)));
 
 const Text = Schema.String.check(Schema.isNonEmpty());
 /** A score from 0 to 10. */
@@ -105,9 +141,26 @@ export const Rubric = Schema.Struct({
       description: Text,
     }),
   ).check(Schema.isMinLength(9), Schema.isMaxLength(9)),
+  /** The open-overlay states. Every one is captured on every viewport and theme. */
+  states: Schema.Array(
+    Schema.Struct({ id: OverlayStateId, surface: SurfaceId, description: Text }),
+  ).check(Schema.isMinLength(10), Schema.isMaxLength(10)),
+  /** The flows the audit must hold a result for, by viewport and theme. */
+  flows: Schema.Array(
+    Schema.Struct({
+      id: FlowId,
+      surface: SurfaceId,
+      viewports: Schema.Array(ViewportId).check(Schema.isMinLength(1)),
+      themes: Schema.Array(ThemeId).check(Schema.isMinLength(1)),
+    }),
+  ).check(Schema.isMinLength(1)),
   thresholds: Schema.Struct({
     target: Score,
     convergenceFloor: Score,
+    /** Every dimension's consensus mean must reach this. */
+    dimensionFloor: Score,
+    /** The most blocker or major defects, raised by even one reviewer, that a passing round allows. */
+    maxBlockerOrMajorDefects: Count,
     deterministicPassRate: Ratio,
     maxAgreedDefects: Count,
     agreedDefectMinReviewers: Schema.Int.check(Schema.isGreaterThanOrEqualTo(2)),
@@ -124,6 +177,7 @@ export type RubricType = typeof Rubric.Type;
 
 export const SurfaceCheckResult = Schema.Struct({
   surface: SurfaceId,
+  state: stateField,
   viewport: ViewportId,
   theme: ThemeId,
   check: CheckId,
@@ -156,6 +210,7 @@ export const CaptureManifest = Schema.Struct({
   captures: Schema.Array(
     Schema.Struct({
       surface: SurfaceId,
+      state: stateField,
       viewport: ViewportId,
       theme: ThemeId,
       file: Text,
@@ -192,6 +247,8 @@ export const CouncilMemberScorecard = Schema.Struct({
   round: Count,
   rubricVersion: Text,
   surfaces: Schema.Array(SurfaceScorecard).check(Schema.isMinLength(1)),
+  /** The overlay states this reviewer looked at. It must cover every state in the rubric. */
+  viewedStates: Schema.optionalKey(Schema.Array(StateId)),
 });
 export type CouncilMemberScorecardType = typeof CouncilMemberScorecard.Type;
 
@@ -237,10 +294,16 @@ export const CouncilRoundSummary = Schema.Struct({
     Schema.Struct({
       passRate: Ratio,
       failed: Count,
-      /** Checks that passed in the previous audit and fail now. */
+      /** Checks that passed in the previous audit and fail or are missing now. */
       regressions: Count,
+      /** Rubric surface, state, viewport and theme cells with no result. */
+      missingCells: Schema.optionalKey(Count),
+      /** Rubric flow, viewport and theme keys with no result. */
+      missingFlows: Schema.optionalKey(Count),
     }),
   ),
+  /** Defects of severity blocker or major, even when one reviewer raised them. */
+  blockerOrMajorDefects: Schema.optionalKey(Count),
   stop: Schema.Struct({
     pass: Schema.Boolean,
     reachedTarget: Schema.Boolean,

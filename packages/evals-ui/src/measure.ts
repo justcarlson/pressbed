@@ -143,47 +143,171 @@ const collect = (args: CollectArgs): PageMeasure => {
     }
     return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
   };
-  const seen = new Set<string>();
-  const contrast: Array<PageMeasure["contrast"][number]> = [];
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (
-    let node = walker.nextNode();
-    node !== null && contrast.length < 400;
-    node = walker.nextNode()
-  ) {
-    const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
-    const el = node.parentElement;
-    if (text === "" || el === null) continue;
-    if (el.closest("script, style, noscript, option, [aria-hidden='true'], [disabled], [hidden]"))
-      continue;
-    if (!visible(el)) continue;
-    const style = getComputedStyle(el);
-    const bg = backdrop(el);
-    if (bg === null) continue;
-    const fontPx = Number.parseFloat(style.fontSize) || 14;
-    const bold = Number.parseInt(style.fontWeight, 10) >= 700;
-    const fg = toRgbString(channels(style.color));
-    const key = `${fg}|${bg}|${fontPx}|${bold}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    contrast.push({ text, fg, bg, fontPx, bold });
-  }
+  const contrastIn = (scope: Element, cap: number): Array<PageMeasure["contrast"][number]> => {
+    const seen = new Set<string>();
+    const samples: Array<PageMeasure["contrast"][number]> = [];
+    const textWalker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    for (
+      let node = textWalker.nextNode();
+      node !== null && samples.length < cap;
+      node = textWalker.nextNode()
+    ) {
+      const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+      const el = node.parentElement;
+      if (text === "" || el === null) continue;
+      if (el.closest("script, style, noscript, option, [aria-hidden='true'], [disabled], [hidden]"))
+        continue;
+      if (!visible(el)) continue;
+      const style = getComputedStyle(el);
+      const bg = backdrop(el);
+      if (bg === null) continue;
+      const fontPx = Number.parseFloat(style.fontSize) || 14;
+      const bold = Number.parseInt(style.fontWeight, 10) >= 700;
+      const fg = toRgbString(channels(style.color));
+      const key = `${fg}|${bg}|${fontPx}|${bold}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      samples.push({ text, fg, bg, fontPx, bold });
+    }
+    return samples;
+  };
+  const contrast = contrastIn(document.body, 400);
 
   // Touch targets: every visible control. Inline links inside a sentence are exempt (WCAG 2.5.8).
   const targetSelector =
-    "a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab]";
-  const touchTargets = [...document.querySelectorAll(targetSelector)]
+    "a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=menuitem], [role=option]";
+  const targetsIn = (scope: ParentNode): Array<PageMeasure["touchTargets"][number]> =>
+    [...scope.querySelectorAll(targetSelector)]
+      .filter(visible)
+      .filter((el) => el.tagName !== "A" || getComputedStyle(el).display !== "inline")
+      .map((el) => {
+        const own = el.getBoundingClientRect();
+        const wrap = el.closest("label");
+        const role = el.getAttribute("role");
+        const wrapLabel =
+          wrap !== null && (el.tagName === "INPUT" || role === "checkbox" || role === "switch");
+        const rect = wrapLabel ? wrap.getBoundingClientRect() : own;
+        return { label: label(el), width: rect.width, height: rect.height };
+      });
+  const touchTargets = targetsIn(document);
+
+  // Read-only inputs, such as the share URL.
+  const readonlyInputs = [
+    ...new Set(
+      [...document.querySelectorAll(".pb-copy-url, input[readonly]")]
+        .map((el) => (el instanceof HTMLInputElement ? el : el.querySelector("input")))
+        .filter((el): el is HTMLInputElement => el !== null && el.type !== "hidden"),
+    ),
+  ]
     .filter(visible)
-    .filter((el) => el.tagName !== "A" || getComputedStyle(el).display !== "inline")
+    .map((input) => ({
+      label: input.getAttribute("aria-label") ?? (input.value.slice(0, 60) || input.name),
+      scrollWidth: input.scrollWidth,
+      clientWidth: input.clientWidth,
+      textOverflow: getComputedStyle(input).textOverflow,
+    }));
+
+  // The open popup: the outermost match of each overlay selector.
+  const overlaySelector =
+    '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], .pb-popover-popup, .pb-drawer-popup, .pb-popup:not([hidden])';
+  const matches = [...document.querySelectorAll(overlaySelector)];
+  const itemSelector =
+    'button, a[href], input:not([type="hidden"]), select, textarea, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="tab"]';
+  const overlays = matches
+    .filter((el) => !matches.some((other) => other !== el && other.contains(el)))
     .map((el) => {
-      const own = el.getBoundingClientRect();
-      const wrap = el.closest("label");
-      const role = el.getAttribute("role");
-      const wrapLabel =
-        wrap !== null && (el.tagName === "INPUT" || role === "checkbox" || role === "switch");
-      const rect = wrapLabel ? wrap.getBoundingClientRect() : own;
-      return { label: label(el), width: rect.width, height: rect.height };
+      const rect = el.getBoundingClientRect();
+      const isVisible = visible(el);
+      const scrolls = (node: Element): boolean => {
+        const overflowY = getComputedStyle(node).overflowY;
+        return (
+          (overflowY === "auto" || overflowY === "scroll") &&
+          node.scrollHeight > node.clientHeight + 1
+        );
+      };
+      const chain: Array<Element> = [];
+      for (let node: Element | null = el; node !== null; node = node.parentElement) {
+        chain.push(node);
+      }
+      // Something scrolls it: itself, a child, an ancestor, or the page when it is not fixed.
+      const scrollable =
+        [el, ...el.querySelectorAll("*")].some(scrolls) ||
+        chain.some(scrolls) ||
+        (!chain.some((node) => getComputedStyle(node).position === "fixed") &&
+          document.documentElement.scrollHeight > window.innerHeight + 1);
+      const items = [...el.querySelectorAll(itemSelector)]
+        .filter(visible)
+        .slice(0, 40)
+        .map((item) => {
+          const r = item.getBoundingClientRect();
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          // A point outside the viewport has no hit; the bounds check already judges that.
+          const offscreen = cy < 0 || cy > window.innerHeight || cx < 0 || cx > window.innerWidth;
+          // Clipped by a scroller between the item and the popup: reachable by scrolling it.
+          let clipped = false;
+          for (
+            let node = item.parentElement;
+            node !== null && node !== el;
+            node = node.parentElement
+          ) {
+            const style = getComputedStyle(node);
+            if (/auto|scroll|hidden|clip/.test(style.overflowY)) {
+              const box = node.getBoundingClientRect();
+              if (cy < box.top || cy > box.bottom) {
+                clipped = true;
+              }
+            }
+          }
+          const scrolledAway =
+            offscreen ||
+            clipped ||
+            (scrollable &&
+              (cy < rect.top || cy > rect.bottom || cx < rect.left || cx > rect.right));
+          const hit = document.elementFromPoint(cx, cy);
+          // An item under a nested popup (an open select inside a dialog) is covered on purpose.
+          // Its positioner is a full-size outside-press layer, so every other control sits under it.
+          const nested = hit === null ? null : hit.closest(overlaySelector);
+          const layer = hit === null ? null : hit.closest('.pb-positioner, [role="presentation"]');
+          const underNestedPopup =
+            (nested !== null && nested !== el) ||
+            (layer !== null &&
+              layer !== el &&
+              !layer.contains(el) &&
+              !/backdrop/i.test(String(layer.className)));
+          const covered =
+            !scrolledAway &&
+            !underNestedPopup &&
+            (hit === null || !(item === hit || item.contains(hit) || hit.contains(item)));
+          return { label: label(item), occluded: covered };
+        });
+      const role = el.getAttribute("role") ?? el.className.toString().split(/\s+/)[0] ?? el.tagName;
+      return {
+        name: `${role} "${(el.getAttribute("aria-label") ?? label(el)).slice(0, 20)}"`,
+        visible: isVisible,
+        rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
+        scrollable,
+        items,
+        contrast: isVisible ? contrastIn(el, 80) : [],
+        touchTargets: isVisible ? targetsIn(el) : [],
+      };
     });
+
+  // Controls for the static no-inert-controls rule.
+  const buttons = [...document.querySelectorAll("button")]
+    .filter(visible)
+    .filter((el) => !el.disabled)
+    .map((el) => ({
+      label: label(el),
+      formSubmit:
+        el.type === "submit" &&
+        (el.hasAttribute("formaction") || (el.form?.getAttribute("action") ?? null) !== null),
+      popoverTarget: el.hasAttribute("popovertarget"),
+    }));
+  const links = [...document.querySelectorAll("a")].filter(visible).map((el) => ({
+    label: label(el),
+    href: el.getAttribute("href"),
+  }));
 
   const tabular = [...document.querySelectorAll(".pb-tabular")];
   const metas = [...document.querySelectorAll('meta[name="theme-color"]')];
@@ -200,6 +324,11 @@ const collect = (args: CollectArgs): PageMeasure => {
 
   return {
     viewport: { width: window.innerWidth, height: window.innerHeight },
+    jsReady: document.documentElement.classList.contains("js-ready"),
+    readonlyInputs,
+    overlays,
+    buttons,
+    links,
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
     root: document.querySelector("#app, #pb-app") === null ? "body" : "app",

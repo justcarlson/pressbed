@@ -1,0 +1,521 @@
+{
+  "reviewer": "claude-fable-5-2",
+  "model": "claude-fable-5-2",
+  "round": 1,
+  "rubricVersion": "1.0.0",
+  "surfaces": [
+    {
+      "surface": "dashboard",
+      "scores": {
+        "D1": 7.5,
+        "D2": 7.0,
+        "D3": 6.0,
+        "D4": 7.0,
+        "D5": 7.5,
+        "D6": 6.5
+      },
+      "evidence": {
+        "D1": "Desktop dark and light read as one calm system: hairline row dividers, quiet tag chips, one gold star accent. But the Filter popover is translucent with no blur, so the 'Launch checklist' card title and the 'Link', 'Disabled' and 'now' cells show through its body. Light theme turns the favorite star rust brown, which reads as a warning, not a favorite.",
+        "D2": "Titles, muted descriptions, v1 and 'now' form a clear scale. The access label 'Link' is set in primary color at title size on 20 of 22 rows, so the default state outweighs version and time. '22' appears three times (H1, Active tab, Today group). Every row reads 'now' under one 'Today' group, so the time column carries no information.",
+        "D3": "Desktop columns hold a plumb line, but 'Workspace' ends 4 px before 'v1' and the '+4' chip ends 10 px before the globe. Tablet (768) and folded landscape (594) print the 'Disabled' badge on top of 'v1'. Folded landscape hard-clips titles with no ellipsis ('Quarterly platf', 'Pricing page c') and the star touches the title. Tabs are cut at the edge with no fade on tablet ('Shared (') and mobile ('Archived 2'). Four left edges: 144 (H1), 152 (Today), 157 (Favorites chevron), 190 (row star).",
+        "D4": "Tabs, chips, buttons and inputs are system components. The Display popover uses loose bordered buttons that wrap ('Versions' drops to a second row alone) in place of a segmented control, with a heavy white fill for the selected state. In the Filter popover 'owner' under Workspace is plain text while tags and repository are chips. Cmd-K rows use a folder icon for a draft.",
+        "D5": "Cmd-K has arrow, enter and Esc hints and filters as you type; '/' focuses list search. Cmd-K shows no match highlight, so 'Design system audit' and 'Latency budget' appear for 'platform' with no reason shown, and it lists drafts only, no commands. Mobile rows on this capture show no overflow action, while the favorites capture shows a kebab on each row. The mobile header search button is 32 px here and 44 px on favorites.",
+        "D6": "At 1440 this passes for a good Linear-style list at a glance. The tablet and folded overlaps, the see-through popover and the clipped tabs are defects that Vercel and Linear do not ship."
+      },
+      "defects": [
+        {
+          "key": "status-version-overlap",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "At 768 px and 594 px the 'Disabled' badge prints over the 'v1' cell. Give the access column a min-width that fits its widest badge, or let the status badge replace the access cell and keep the version in its own grid track."
+        },
+        {
+          "key": "popover-translucent-bleed",
+          "dimension": "D1",
+          "severity": "major",
+          "summary": "Filter (and partly Display) popover lets the list show through: 'Launch checklist', 'Link', 'Disabled' and 'now' are readable inside the popover. Set an opaque popover surface token and add a shadow or border lift."
+        },
+        {
+          "key": "folded-landscape-title-clip",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "At 594x368 titles cut mid-letter with no ellipsis and the star touches the title. Use the two-line mobile row below 640 px, or add text-overflow: ellipsis and an 8 px gap."
+        },
+        {
+          "key": "access-column-collision",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On desktop 'Workspace' ends 4 px before 'v1' and '+4' ends 10 px before the globe. Widen the access track to about 112 px and keep a 16 px column gap."
+        },
+        {
+          "key": "tabs-clip-no-fade",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "View tabs are cut at the container edge on tablet ('Shared (') and mobile ('Archived 2') with no fade or scroll cue. Add an edge fade mask, or move the overflow tabs into a 'More' menu."
+        },
+        {
+          "key": "access-label-weight",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "'Link' repeats on 20 rows in primary color at title size and outweighs version and time. Show the globe icon only with a tooltip, or set the label in the muted 13 px metadata style and reserve emphasis for non-default access."
+        },
+        {
+          "key": "display-segmented-wrap",
+          "dimension": "D4",
+          "severity": "minor",
+          "summary": "Display popover options are loose buttons that wrap; 'Versions' sits alone on a second row and the selected state is a solid white fill. Use one segmented control per group at full popover width with a subtle selected surface."
+        },
+        {
+          "key": "light-star-rust",
+          "dimension": "D1",
+          "severity": "minor",
+          "summary": "In light theme the favorite star is rust brown, and the collapsed Favorites row on mobile uses a black star. Use one amber token that passes contrast on white for every favorite star."
+        },
+        {
+          "key": "cmdk-no-match-highlight",
+          "dimension": "D5",
+          "severity": "minor",
+          "summary": "Cmd-K results for 'platform' include titles with no visible match, every row repeats the label 'Draft', and rows use a folder icon. Highlight the matched text, show the matched tag or repo as the right-hand meta, and use a document icon."
+        },
+        {
+          "key": "count-triplicate",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "The total '22' appears in the H1, the Active tab and the Today group header. Drop the H1 count, or drop the group header when there is only one group."
+        },
+        {
+          "key": "mobile-header-size-drift",
+          "dimension": "D4",
+          "severity": "minor",
+          "summary": "The mobile header search button is 32 px on this capture and 44 px on favorites and the CLI pages, and the row kebab is missing here. Render one header and one row template at 44 px in every state."
+        }
+      ]
+    },
+    {
+      "surface": "dashboard-favorites",
+      "scores": {
+        "D1": 7.5,
+        "D2": 7.5,
+        "D3": 7.5,
+        "D4": 7.5,
+        "D5": 7.5,
+        "D6": 7.0
+      },
+      "evidence": {
+        "D1": "Four rows on a quiet surface in dark and light; the selected tab pill and gold stars are the only emphasis. Light theme stars are rust brown. The list ends on a bare divider with a 470 px void and no footer or hint.",
+        "D2": "Same scale as the main list and it holds. 'Drafts 4' in the H1 repeats the tab count and the 'Today 4' group. All four rows read 'now'. 'Link' keeps the heavier label style.",
+        "D3": "Desktop columns align on the same tracks as the main list. Mobile uses a clean two-line row with a 44 px kebab, but the 'Archived 2' tab is cut at the right edge and rows with no tags leave the globe floating mid-row.",
+        "D4": "Same row, chip and tab components as the main dashboard. The star column is redundant in a view where every row is starred, but it stays consistent.",
+        "D5": "The mobile kebab and 44 px header controls are present here. The filled star gives a one-tap unfavorite. No visible empty-space hint for adding more favorites.",
+        "D6": "Clean and plausible next to Linear's favorites view. It lacks the small finish details: count dedupe, a tuned star color in light, and tab overflow handling."
+      },
+      "defects": [
+        {
+          "key": "light-star-rust",
+          "dimension": "D1",
+          "severity": "minor",
+          "summary": "Favorite stars render rust brown in light theme. Use an amber token that passes contrast on white."
+        },
+        {
+          "key": "tabs-clip-no-fade",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On mobile 'Archived 2' is cut at the viewport edge with no fade. Add an edge fade mask or a 'More' overflow."
+        },
+        {
+          "key": "count-triplicate",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "'4' appears in the H1, the Favorites tab and the Today header. Keep the tab count only."
+        },
+        {
+          "key": "access-label-weight",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "'Link' label is primary color and title size on every row. Use the muted metadata style or icon only."
+        },
+        {
+          "key": "mobile-meta-float",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On mobile, rows with no tags leave an empty left half on the second line and the globe floats at x=217. Left-align the metadata line under the title when there are no tags."
+        }
+      ]
+    },
+    {
+      "surface": "dashboard-empty",
+      "scores": {
+        "D1": 7.0,
+        "D2": 7.5,
+        "D3": 7.5,
+        "D4": 6.5,
+        "D5": 7.0,
+        "D6": 6.5
+      },
+      "evidence": {
+        "D1": "A dashed card with a terminal glyph, a title and two buttons. The focal point is clear, but the glyph is 14 px and the dashed outline reads as a drop zone. Both button labels are underlined, which makes the primary action look like a styled link.",
+        "D2": "Title and body sizes are right. On desktop the body wraps to leave 'draft.' alone on a second line. 'Drafts 0' and five tabs with '0' counts add noise to a first-run screen.",
+        "D3": "Centered and stable on desktop and mobile, no overflow. The empty card hugs the top and leaves 420 px of void below on desktop; the search, Filter and Display toolbar stays on screen with nothing to filter.",
+        "D4": "'Connect' and 'Deploy your own' render with underlined labels inside button chrome, which no other button in the product does. The rest uses system tabs and inputs.",
+        "D5": "Two clear next steps and 44 px targets on mobile. Search, Filter and Display are live controls with no data. No inline copyable command, so the user must leave the page to start.",
+        "D6": "Vercel and Linear use the empty state to teach with an illustration or an inline command. This is a correct but generic placeholder with one visible bug (underlines)."
+      },
+      "defects": [
+        {
+          "key": "button-link-underline",
+          "dimension": "D4",
+          "severity": "major",
+          "summary": "'Connect' and 'Deploy your own' show underlined labels inside buttons. Add text-decoration: none to the anchor-as-button variant in the design system."
+        },
+        {
+          "key": "empty-toolbar-noise",
+          "dimension": "D5",
+          "severity": "minor",
+          "summary": "Search, Filter and Display and five zero-count tabs show on an account with no drafts. Hide the toolbar and zero counts until the first draft exists."
+        },
+        {
+          "key": "empty-body-orphan",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "The body text wraps to leave 'draft.' alone on line two on desktop. Add text-wrap: balance and widen max-width to about 44ch."
+        },
+        {
+          "key": "empty-state-thin",
+          "dimension": "D6",
+          "severity": "minor",
+          "summary": "The 14 px glyph and dashed border read as a placeholder. Use a 32 px icon tile on a solid subtle surface and show the copyable connect command inline."
+        }
+      ]
+    },
+    {
+      "surface": "connect",
+      "scores": {
+        "D1": 7.5,
+        "D2": 7.5,
+        "D3": 6.5,
+        "D4": 7.0,
+        "D5": 7.0,
+        "D6": 7.0
+      },
+      "evidence": {
+        "D1": "Two-column card layout in dark and light with one primary button and a single blue 'Default' badge. The three step chips are bordered boxes that look like inputs or buttons but do nothing, so the card holds three levels of nested boxes.",
+        "D2": "Clear title, body and mono command scale. Each step is numbered twice: a '1' badge and a '1.' prefix in the label. Steps 1 and 2 wrap to two lines while step 3 stays on one.",
+        "D3": "Desktop grid aligns at 144 and 1296 with even 16 px gaps. On mobile and folded portrait the copy icon sits on top of the command text ('pressbed c...'), and the command is cut at the block edge with no fade or scroll cue. Mobile page gutter is 12 px.",
+        "D4": "Cards, tabs, badge and buttons are system parts. The code block copy button changes position between desktop (right, centered) and mobile (overlapping the text, lower right). The primary button is 32 px high next to 46 px code blocks.",
+        "D5": "The one-click generate flow and copy buttons are right. On mobile the clipped command cannot be read in full and the copy target overlaps it. No visible copied state in the captures.",
+        "D6": "The desktop view is close to a Vercel onboarding card. The mobile code block overlap and the doubled step numbers are visible rough edges."
+      },
+      "defects": [
+        {
+          "key": "code-copy-overlap",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "On mobile and folded portrait the copy icon covers the end of the command and the command is cut with no cue. Reserve a 44 px right gutter in the code block (padding-right), add horizontal scroll with an edge fade, and center the button vertically."
+        },
+        {
+          "key": "step-number-duplicate",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "Steps show a numbered badge and a '1.' text prefix. Remove the text prefix."
+        },
+        {
+          "key": "step-chip-false-affordance",
+          "dimension": "D1",
+          "severity": "minor",
+          "summary": "Step chips are bordered boxes that look interactive. Render the steps as a borderless numbered list with a connector line, and keep step labels on one line at 1440."
+        },
+        {
+          "key": "mobile-gutter-tight",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "Mobile page gutter is 12 px and the H1 sits 12 px under the nav. Use a 16 px gutter and 24 px top padding."
+        }
+      ]
+    },
+    {
+      "surface": "draft-detail",
+      "scores": {
+        "D1": 7.0,
+        "D2": 6.0,
+        "D3": 6.0,
+        "D4": 6.5,
+        "D5": 7.0,
+        "D6": 6.0
+      },
+      "evidence": {
+        "D1": "Clear header with one primary action, and cards for Latest version, Version history, Access, Tags and Details. The Danger zone is a permanent red-bordered card with a salmon button that pulls the eye on every visit; on mobile it becomes a full-width salmon block placed above Access, Tags and Details.",
+        "D2": "The version table wraps almost every cell at 1440: size splits as '62.5' over 'KB' and '883' over 'B', the ref breaks as 'feature/reliability-' over 'review a1b...', and commits take two lines, so rows are 81 px high for five short facts. On mobile the 'Ref' label is mono while other labels are sans, and the commit hash drops to its own outdented line. Version, size, updated and share URL appear in both Latest version and Details. The audit drawer wraps the SHA to three lines ending in an orphan '13' and shows a dash for an empty field.",
+        "D3": "Desktop two-column grid aligns. Row actions wrap to 'Open Raw' over 'Audit' on desktop and stack three high at tablet with ragged right edges. Tablet puts Access, Tags and Details above the primary content; mobile puts them below the Danger zone. On folded landscape the sticky action bar and its dead band take about 123 px of a 368 px viewport.",
+        "D4": "'Open' and 'Raw' are underlined links while 'Audit' is a plain text button in the same cell. The 'Current' badge stretches to a wide left-aligned pill on mobile. The delete dialog and audit drawer use system dialog and sheet parts.",
+        "D5": "Delete is gated by a typed confirmation that lists the links that stop working, with the destructive button disabled until typed: this is the best flow in the product. The audit drawer has no copy action on the hash. The sticky mobile action bar is a good idea but oversized.",
+        "D6": "Vercel's deployment detail keeps one line per row and tucks destructive actions away. The wrapped table and loud Danger zone place this below that bar."
+      },
+      "defects": [
+        {
+          "key": "version-table-wrap",
+          "dimension": "D2",
+          "severity": "major",
+          "summary": "Version history cells wrap at 1440: '62.5' over 'KB', ref split over two lines, two-line commits, 81 px rows. Set white-space: nowrap on size, published and version, truncate commit and ref with ellipsis and a tooltip, right-align the Size header, and aim for 44 px rows."
+        },
+        {
+          "key": "row-actions-wrap",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "Row actions wrap to two lines on desktop and three at tablet, with 'Open' and 'Raw' underlined and 'Audit' plain. Use one nowrap group of three identical ghost buttons, or 'Open' plus a kebab menu."
+        },
+        {
+          "key": "danger-zone-prominence",
+          "dimension": "D1",
+          "severity": "minor",
+          "summary": "The Danger zone card and salmon button draw the eye on every viewport, and on mobile it sits above Access, Tags and Details. Move Delete into the kebab menu or make it the last block, with an outline destructive button."
+        },
+        {
+          "key": "responsive-section-order",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "Tablet shows Access, Tags and Details before Latest version; mobile shows them after the Danger zone. Use one order below 1024 px: Latest version, Version history, Access, Tags, Details, Danger zone."
+        },
+        {
+          "key": "mobile-version-card-ragged",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "On mobile the 'Ref' label is mono, the commit hash drops to its own outdented line and the 'Current' badge stretches wide. Set labels in sans, keep ref and hash in one value cell, and size the badge to its content beside the version."
+        },
+        {
+          "key": "sticky-bar-height",
+          "dimension": "D5",
+          "severity": "minor",
+          "summary": "The sticky action bar plus its empty band covers about a third of the folded landscape viewport. Collapse the bar to one 56 px row and hide it when the viewport is under 480 px high."
+        },
+        {
+          "key": "details-duplicate-fields",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "Version, size, updated and share URL appear in both Latest version and Details. Keep only repository, workspace and owner in Details."
+        },
+        {
+          "key": "audit-hash-orphan",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "The audit drawer wraps the SHA-256 to three lines ending in '13', has no copy button and shows a dash for External image hosts. Truncate the hash in the middle with a copy button and hide empty fields."
+        }
+      ]
+    },
+    {
+      "surface": "draft-share",
+      "scores": {
+        "D1": 7.0,
+        "D2": 7.0,
+        "D3": 4.5,
+        "D4": 6.5,
+        "D5": 6.5,
+        "D6": 6.0
+      },
+      "evidence": {
+        "D1": "A tidy card on desktop in both themes with avatars, role selects and a general access block. The invite field is an empty box with a thick blue focus ring and no placeholder, and the disabled Invite button is a flat mid-gray block that reads as a broken primary. 'Copy link' is the only primary fill.",
+        "D2": "Name over type ('Email', 'Group', 'Workspace') is a clear two-line pattern. The copy 'Everyone in owner' with an 'owner' badge beside it says the workspace name twice and reads oddly. The summary sentence is helpful.",
+        "D3": "At 594x368 the layout collapses: the invite field shrinks to a 48 px chevron box, the Invite button sits on top of the 'General access' heading, all three names vanish, the remove buttons overlap the summary text and the URL field shows only 'http://'. On mobile names cut to 'sam.pa...', 'platfor...', 'design-...' because each role select holds a fixed 160 px, and the breadcrumb wraps to two lines in the header. On desktop the invite row and the people rows do not share edges (role selects at 727 and 751, right edges 955 and 947).",
+        "D4": "Selects are system components. 'Done' is an underlined link in a button on the page version but a plain button in the dialog version. Group and workspace grants use initials avatars, not type icons.",
+        "D5": "Roles change in place and each grant has a remove button, with 44 px targets on mobile. The invite field gives no hint of what to type, and remove has no visible confirm or undo. On folded landscape the form cannot be used.",
+        "D6": "Notion and Linear share dialogs hold their layout at every width and keep the name readable. This one breaks on one of the five required viewports."
+      },
+      "defects": [
+        {
+          "key": "share-folded-landscape-collapse",
+          "dimension": "D3",
+          "severity": "blocker",
+          "summary": "At 594x368 the share form splits into two columns that overlap: Invite covers 'General access', names disappear, remove buttons sit on the summary text, and the URL field shows 'http://'. Keep a single column below 720 px and give the invite field min-width: 0 with flex: 1."
+        },
+        {
+          "key": "share-name-truncation",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "On mobile the grant names cut to 7 characters because each role select holds 160 px. Make the role select hug its content (about 96 px) or move it to a second line under the name."
+        },
+        {
+          "key": "done-link-underline",
+          "dimension": "D4",
+          "severity": "major",
+          "summary": "'Done' on the share page is an underlined link inside a button with a back arrow; the dialog version is a plain button. Remove the underline in the anchor-as-button variant and use one label and style in both."
+        },
+        {
+          "key": "invite-input-no-placeholder",
+          "dimension": "D5",
+          "severity": "minor",
+          "summary": "The invite combobox is empty with no placeholder and a 2 px blue ring. Add the placeholder 'Email, group or workspace' and use the standard 1 px focus ring token."
+        },
+        {
+          "key": "breadcrumb-mobile-wrap",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On mobile the breadcrumb 'Onboarding flow notes' wraps to two lines in the header. Set nowrap with ellipsis and show only the parent and current crumb."
+        },
+        {
+          "key": "share-row-misalign",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "The invite row and the people rows use different column edges for the role select and the trailing control. Put both in one grid: 1fr, 160 px, 40 px."
+        },
+        {
+          "key": "disabled-invite-muddy",
+          "dimension": "D1",
+          "severity": "minor",
+          "summary": "The disabled Invite button is a solid mid-gray fill. Use the primary fill at 40 percent opacity or the secondary outline style for the disabled state."
+        },
+        {
+          "key": "general-access-copy",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "'Everyone in owner' plus an 'owner' badge repeats the workspace name and reads as a role. Write 'Everyone in the owner workspace' and drop the badge."
+        }
+      ]
+    },
+    {
+      "surface": "sign-in",
+      "scores": {
+        "D1": 7.5,
+        "D2": 7.5,
+        "D3": 8.0,
+        "D4": 7.0,
+        "D5": 6.5,
+        "D6": 6.5
+      },
+      "evidence": {
+        "D1": "One centered card with the logo mark, a title, one field and one primary button in dark and light. It is clean but plain: a flat page with no brand moment. In light theme the input has a gray fill on a white card and looks disabled.",
+        "D2": "Title, subtitle, label and helper form a clear four-step scale. The helper text at 12 px is the only guidance and gives no link to where a key comes from.",
+        "D3": "The card is centered at 1440 and fills the width with 16 px gutters at 390. The input is 32 px high and the button is 36 px, with only 8 px between them, on desktop.",
+        "D4": "Card, input and button are system parts, but the input and button heights differ and the light input fill is darker than its card.",
+        "D5": "One field and one button make a short path, and mobile targets are 44 px. The key field has no placeholder showing the key format, no show or hide toggle and no link to the Connect docs.",
+        "D6": "Vercel and Linear sign-in pages have the same simplicity plus tuned spacing, a help path and a brand cue. This one is correct but generic."
+      },
+      "defects": [
+        {
+          "key": "input-button-height-mismatch",
+          "dimension": "D4",
+          "severity": "minor",
+          "summary": "On desktop the API key input is 32 px high and the button is 36 px, 8 px apart. Use one 36 px control height and a 12 px gap."
+        },
+        {
+          "key": "light-input-fill-disabled",
+          "dimension": "D1",
+          "severity": "minor",
+          "summary": "In light theme inputs have a gray fill on a white card and read as disabled. Use the card background with a 1 px border for the resting input."
+        },
+        {
+          "key": "signin-no-key-help",
+          "dimension": "D5",
+          "severity": "minor",
+          "summary": "The key field has no placeholder, no reveal toggle and no link to get a key. Add a format placeholder, a show or hide button and a 'Where do I find my key?' link."
+        }
+      ]
+    },
+    {
+      "surface": "cli-auth",
+      "scores": {
+        "D1": 7.0,
+        "D2": 7.0,
+        "D3": 6.5,
+        "D4": 7.0,
+        "D5": 6.5,
+        "D6": 6.0
+      },
+      "evidence": {
+        "D1": "Two cards under a title and one primary button. The 'Active keys' empty card is a line of muted text in a box. The light theme input is gray-filled on white.",
+        "D2": "The nav tab and breadcrumb say 'API keys' while the H1 says 'Connect your CLI'. The 'Create a key' heading sits 5 px above its input, 'Active keys' sits tight on its text, and the same card has about 40 px of space at the bottom. The H1 to intro gap is 40 px here and 20 px on Connect.",
+        "D3": "The content column is 720 px wide and starts at x=360, while the header, nav and every other page start at 144, so the H1 does not sit under the nav. On mobile the button drops under the input and hugs its label on the left.",
+        "D4": "Card, input and button are system parts. The key name input has no label, only a placeholder. Page width differs from the Connect page, which belongs to the same flow.",
+        "D5": "Creating a key takes one field and one click. The empty key list shows no columns, so the user cannot see what a key row will hold (name, created, last used, revoke).",
+        "D6": "Vercel's token page and GitHub's token list show a real table with an empty state and scopes. This is a form in a box."
+      },
+      "defects": [
+        {
+          "key": "content-column-misalign",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "The page body is a 720 px column at x=360 while the header and nav start at x=144. Left-align the column to the 144 px page edge, or use the same 1152 px grid as Connect."
+        },
+        {
+          "key": "page-title-mismatch",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "The tab and breadcrumb say 'API keys' and the H1 says 'Connect your CLI'. Use 'API keys' as the H1 and move the CLI line into the description."
+        },
+        {
+          "key": "card-padding-unbalanced",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "Card headings sit 5 px above their content and the Active keys card has about 40 px of bottom space. Use a 12 px heading gap and equal 24 px card padding."
+        },
+        {
+          "key": "keys-empty-state-bare",
+          "dimension": "D5",
+          "severity": "minor",
+          "summary": "The empty key list is one line of text. Show the table header (Name, Created, Last used) with an empty row message."
+        },
+        {
+          "key": "light-input-fill-disabled",
+          "dimension": "D1",
+          "severity": "minor",
+          "summary": "Light theme input has a gray fill on a white card. Use the card background with a border."
+        }
+      ]
+    },
+    {
+      "surface": "cli-activate",
+      "scores": {
+        "D1": 6.5,
+        "D2": 6.5,
+        "D3": 6.5,
+        "D4": 7.0,
+        "D5": 6.0,
+        "D6": 5.5
+      },
+      "evidence": {
+        "D1": "One card with one empty input and a secondary 'Look up' button, and no primary action on the page. About 600 px of the desktop viewport is empty. The light input is gray-filled on white.",
+        "D2": "Three names for one page: breadcrumb 'Activate CLI', active tab 'Connect', H1 'Approve CLI sign-in'. The code field uses the body font, not mono, and shows no format. There is no line that says what happens after lookup.",
+        "D3": "The 720 px column starts at x=360, off the 144 px nav edge. On mobile the breadcrumb is cut on both sides: 'Pressbed' loses its first letter and 'Activate' truncates.",
+        "D4": "Card, input and button are system parts. The action is a secondary button, so the page has no primary. The device code uses a plain text input.",
+        "D5": "A device-code screen should make the code entry obvious and safe: here there is no placeholder, no format hint, no mono or grouped entry and no note on what the user approves. The mobile button is 44 px high.",
+        "D6": "GitHub's device activation page uses large segmented code boxes and a clear consent step. This looks like an unstyled form."
+      },
+      "defects": [
+        {
+          "key": "device-code-input-plain",
+          "dimension": "D5",
+          "severity": "major",
+          "summary": "The device code field is an empty body-font input with no placeholder or format. Use a mono, uppercase, letter-spaced or segmented input with the format as placeholder, autofocus it, and make the action a primary button."
+        },
+        {
+          "key": "content-column-misalign",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "The page body starts at x=360 while the header and nav start at x=144. Align to the 144 px page edge or center the card as a deliberate narrow auth layout with a centered title."
+        },
+        {
+          "key": "breadcrumb-mobile-clip",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On mobile the breadcrumb is cut on the left ('ressbed') and right ('Activate ...'). Show only the current crumb below 480 px and truncate with ellipsis at the end only."
+        },
+        {
+          "key": "page-title-mismatch",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "Breadcrumb 'Activate CLI', tab 'Connect' and H1 'Approve CLI sign-in' name one page three ways. Use 'Approve CLI sign-in' in the breadcrumb and H1."
+        },
+        {
+          "key": "activate-no-context",
+          "dimension": "D5",
+          "severity": "minor",
+          "summary": "No text says what the code grants or what happens next. Add one line under the title: which device asked, what it gets, and that the code expires in 10 minutes."
+        },
+        {
+          "key": "light-input-fill-disabled",
+          "dimension": "D1",
+          "severity": "minor",
+          "summary": "Light theme input has a gray fill on a white card. Use the card background with a border."
+        }
+      ]
+    }
+  ]
+}

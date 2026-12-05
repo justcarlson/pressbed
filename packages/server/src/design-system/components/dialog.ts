@@ -5,7 +5,7 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { AlertDialog, Dialog } from "effect/ui/kit";
-import { Button } from "./button.ts";
+import { Button, IconButton } from "./button.ts";
 
 export interface PbDialogOptions<M, C extends View.Children<M>, F extends View.Children<M>> {
   /** Needed when one view draws two dialogs. */
@@ -18,6 +18,8 @@ export interface PbDialogOptions<M, C extends View.Children<M>, F extends View.C
   /** `false` draws the dialog in place: never modal, and `hidden` while closed. */
   readonly topLayer?: boolean | undefined;
   readonly size?: "md" | "lg" | undefined;
+  /** Draws a top-right × button that closes the dialog. */
+  readonly closeButton?: boolean | undefined;
   /** Extra classes for the popup, the viewport and the title, such as a command palette's. */
   readonly popupClass?: string | undefined;
   readonly viewportClass?: string | undefined;
@@ -63,6 +65,10 @@ export const PbDialog = <M, C extends View.Children<M> = [], F extends View.Chil
                   "data-inline": options.topLayer === false ? "" : undefined,
                 })
                 .children(
+                  options.closeButton === true &&
+                    dialog
+                      .close(IconButton(h, { icon: "x", label: "Close", size: "sm" }))
+                      .class("pb-dialog-close"),
                   dialog
                     .title(h.h2.class(joinClass("pb-dialog-title", options.titleClass)))
                     .children(options.title),

@@ -5,7 +5,6 @@
 import type { Html } from "effect/ui/html";
 import {
   Avatar,
-  Badge,
   Button,
   Icon,
   IconButton,
@@ -88,7 +87,7 @@ const inviteRow = (h: H, model: Model, sharing: SharingData) => {
           detail: pick.detail,
         })),
         label: "Add people or groups",
-        placeholder: "Add people, groups or emails",
+        placeholder: "Add people, groups or emails…",
         emptyText: "Press Invite to add this email or login.",
         onOpenChange: (open) => Msg.SetInvite({ open }),
         onPick: (value) => Msg.PickedInvite({ value }),
@@ -122,12 +121,16 @@ const people = (h: H, model: Model, sharing: SharingData) =>
             .key(key)
             .class("pb-share-person")
             .children(
-              Avatar(h, { name: grant.name }),
               h.div
-                .class("pb-share-who")
+                .class("pb-share-ident")
                 .children(
-                  h.span.class("pb-share-name").children(grant.name),
-                  h.span.class("pb-share-sub").children(grant.sub),
+                  Avatar(h, { name: grant.name }),
+                  h.div
+                    .class("pb-share-who")
+                    .children(
+                      h.span.class("pb-share-name").children(grant.name),
+                      h.span.class("pb-share-sub").children(grant.sub),
+                    ),
                 ),
               PbSelect(h, {
                 key,
@@ -152,11 +155,8 @@ const workspacePicker = (h: H, model: Model, sharing: SharingData) => {
   const hasDestination = sharing.workspaces.some(
     (workspace) => workspace.name !== sharing.workspace,
   );
-  if (!sharing.canMove || !hasDestination) {
-    return sharing.workspace === ""
-      ? undefined
-      : Badge(h).class("pb-share-workspace").children(sharing.workspace);
-  }
+  // With nowhere to move, the helper sentence already names the workspace: no second badge.
+  if (!sharing.canMove || !hasDestination) return undefined;
   const hasCurrent = sharing.workspaces.some((workspace) => workspace.name === sharing.workspace);
   const items = [
     ...(!hasCurrent && sharing.workspace !== ""
@@ -252,6 +252,7 @@ export const shareDialog = (h: H, model: Model, title: string, sharing: SharingD
     popupClass: "pb-share-dialog",
     onOpenChange: (open) => Msg.SetShare({ open }),
     children: [SharePanel(h, model, sharing, true)],
+    closeButton: true,
     footer: [Button(h, { onPress: Msg.SetShare({ open: false }) }).children("Done")],
   });
 
@@ -274,7 +275,7 @@ export const sharePage = (h: H, chrome: Chrome, model: Model, share: ShareData) 
           h.a
             .class("pb-button")
             .attrs({ href: back, "data-variant": "secondary", "data-size": "md" })
-            .children(Icon(h, "arrowLeft", { size: 16 }), "Done"),
+            .children("Done"),
         ],
       }),
     ),

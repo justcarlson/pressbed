@@ -288,28 +288,46 @@ export const shareDialog = (h: H, model: Model, title: string, sharing: SharingD
     footer: [Button(h, { onPress: Msg.SetShare({ open: false }) }).children("Done")],
   });
 
-/** `/dashboard/drafts/:ref/share`: the same panel as an in-place card that SSR shows with no script. */
+/**
+ * `/dashboard/drafts/:ref/share`: the same panel as an in-page card that SSR shows with no script.
+ * It is a plain section, not a dialog: nothing outside it can dismiss it, and `Done` is a link.
+ */
 export const sharePage = (h: H, chrome: Chrome, model: Model, share: ShareData) => {
   const sharing = model.sharing ?? share.sharing;
   const back = `${pathPrefix(chrome.baseUrl)}${share.returnPath}`;
   return [
     h.div.class("pb-share-page").children(
       noticeOf(h, model),
-      PbDialog(h, {
-        key: "share-page",
-        open: true,
-        topLayer: false,
-        title: `Share “${share.title}”`,
-        popupClass: "pb-share-card",
-        onOpenChange: (open) => (open ? undefined : Msg.ClosedSharePage()),
-        children: [SharePanel(h, model, sharing, true, share.title)],
-        footer: [
-          h.a
-            .class("pb-button")
-            .attrs({ href: back, "data-variant": "secondary", "data-size": "md" })
-            .children("Done"),
-        ],
-      }),
+      h.section
+        .class("pb-card pb-share-card")
+        .attr("aria-labelledby", "pb-share-page-title")
+        .children(
+          h.header.class("pb-share-card-head").children(
+            h.h1
+              .class("pb-share-card-title")
+              .attr("id", "pb-share-page-title")
+              .children(`Share “${share.title}”`),
+            h.a
+              .class("pb-button pb-icon-button")
+              .attrs({
+                href: back,
+                "data-variant": "ghost",
+                "data-size": "md",
+                "aria-label": "Close and go back",
+                title: "Close and go back",
+              })
+              .children(Icon(h, "x")),
+          ),
+          SharePanel(h, model, sharing, true, share.title),
+          h.footer
+            .class("pb-share-card-foot")
+            .children(
+              h.a
+                .class("pb-button")
+                .attrs({ href: back, "data-variant": "secondary", "data-size": "md" })
+                .children("Done"),
+            ),
+        ),
     ),
   ];
 };

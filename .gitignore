@@ -14,3 +14,5 @@ test-results/
 node_modules/
 packages/*/dist/
 .proof/
+evals/ui/runs/**/*.png
+evals/ui/captures/

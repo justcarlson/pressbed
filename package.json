@@ -28,7 +28,9 @@
     "ci": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test:ci",
     "check:versions": "python3 tests/check_release_versions.py",
     "check": "pnpm run ci && python3 tests/check_junit.py test-results/vitest.xml && pnpm run check:versions && python3 tests/check_ste100.py",
-    "prepare": "node --input-type=commonjs -e \"const fs=require('node:fs'),cp=require('node:child_process'),bin='node_modules/.bin/effect-tsgo';if(fs.existsSync(bin)){const r=cp.spawnSync(bin,['patch'],{stdio:'inherit',shell:process.platform==='win32'});process.exit(r.status??1)}\""
+    "prepare": "node --input-type=commonjs -e \"const fs=require('node:fs'),cp=require('node:child_process'),bin='node_modules/.bin/effect-tsgo';if(fs.existsSync(bin)){const r=cp.spawnSync(bin,['patch'],{stdio:'inherit',shell:process.platform==='win32'});process.exit(r.status??1)}\"",
+    "eval:ui": "vitest run packages/evals-ui/test",
+    "eval:ui:browser": "node packages/evals-ui/src/capture-and-audit.ts"
   },
   "devDependencies": {
     "@effect/platform-node": "4.2.0",
@@ -39,6 +41,7 @@
     "effect": "4.2.0",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
+    "playwright-core": "1.65.2",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   },

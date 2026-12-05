@@ -20,6 +20,9 @@
 **/*.pyc
 **/__pycache__
 packages/*/test
+packages/evals-ui/src
+packages/evals-ui/test
+evals
 .git
 .venv
 .proof

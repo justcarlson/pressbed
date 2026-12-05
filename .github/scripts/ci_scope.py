@@ -35,8 +35,12 @@ COMMON_SKIP = (
 # never reads them. `package.json` is not here because the npm launcher test reads it.
 NODE_FILES = (
     "packages/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json", ".oxlintrc.jsonc",
-    "scripts/**",
+    "scripts/**", "evals/**",
 )
+# The UI eval suite is dev-only. The image build never installs or reads it, so the source, the
+# tests and the `evals` folder skip the image lane. Its `package.json` is still copied for the
+# workspace, so a change there runs the image lane.
+EVALS_ONLY = ("evals/**", "packages/evals-ui/src/**", "packages/evals-ui/test/**")
 # The image reads the data folders and the packages. The Python lane reads none of the Node
 # side, except `tailplan_ui`, which the CLI imports.
 IMAGE_FILES = ("Dockerfile", ".dockerignore", "compose.yaml", "tailplan_themes/**", "tailplan_web/**")
@@ -53,7 +57,7 @@ RULES = {
     "python_cli": COMMON_SKIP + NODE_FILES + IMAGE_FILES,
     # The image is built from the packages, the lockfile, the data folders, the entrypoint, and
     # three package documents. The entrypoint test is in the Python lane too.
-    "container": COMMON_SKIP + PYTHON_FILES + ("scripts/**", ".oxlintrc.jsonc"),
+    "container": COMMON_SKIP + PYTHON_FILES + ("scripts/**", ".oxlintrc.jsonc") + EVALS_ONLY,
 }
 
 
@@ -135,6 +139,11 @@ def self_test() -> None:
                  "pnpm-workspace.yaml", "tsconfig.json"):
         assert pr(path) == only("container"), path
     assert pr(".oxlintrc.jsonc", "scripts/oxlint-plugin-executor.js") == none
+    # The UI eval suite is dev-only: neither lane reads its source, tests or data. Its manifest
+    # is copied into the image for the workspace, so a change there runs the image lane.
+    assert pr("evals/ui/rubric.json", "packages/evals-ui/src/checks.ts",
+              "packages/evals-ui/test/evals-ui.test.ts") == none
+    assert pr("packages/evals-ui/package.json") == only("container")
     # The image inputs run the image lane. The entrypoint test is a Python test, so it runs both.
     assert pr("Dockerfile") == only("container")
     assert pr(".dockerignore", "compose.yaml") == only("container")

@@ -89,6 +89,10 @@ def test_script_reads_the_pull_request_diff_from_the_merge_commit(merge_commit):
 @pytest.mark.parametrize('path,lanes', [
     ('packages/server/src/main.ts', {'container'}),
     ('pnpm-lock.yaml', {'container'}),
+    ('packages/evals-ui/package.json', {'container'}),
+    ('packages/evals-ui/src/checks.ts', set()),
+    ('packages/evals-ui/test/evals-ui.test.ts', set()),
+    ('evals/ui/rubric.json', set()),
     ('Dockerfile', {'container'}),
     ('uv.lock', {'python_cli'}),
     ('tailplan_cli.py', {'python_cli'}),

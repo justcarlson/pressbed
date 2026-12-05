@@ -1,7 +1,7 @@
 /** Hashed web assets and the connect command specs. The values were recorded from the Python port. */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   assetUrl,
@@ -11,7 +11,6 @@ import {
   lookupAsset,
   registerAsset,
   REQUIRED,
-  STATIC_DIR,
   WebAssetError,
 } from "../../src/web/assets.ts";
 import { connectSpecs } from "../../src/web/connect.ts";
@@ -19,10 +18,11 @@ import { tempDir } from "../support/harness.ts";
 
 const isWebAssetError = Schema.is(WebAssetError);
 
-// The dashboard bundler registers dashboard.js. The test registers the committed bytes.
+// The dashboard bundler registers dashboard.js at runtime. The test registers fixed synthetic
+// bytes, so the pinned hash and digest never move when the dashboard UI changes.
 registerAsset(
   "dashboard.js",
-  readFileSync(join(STATIC_DIR, "dashboard.js")),
+  Buffer.from("/* synthetic dashboard.js for assets.test.ts */\n", "utf8"),
   "text/javascript; charset=utf-8",
 );
 
@@ -30,7 +30,7 @@ const URLS: Readonly<Record<string, string>> = {
   "tailplan-mark.svg": "https://pb.example/assets/tailplan-mark.9bfa7c74.svg",
   "geist-sans.woff2": "https://pb.example/assets/geist-sans.3626eba5.woff2",
   "fonts/geist-mono.woff2": "https://pb.example/assets/geist-mono.5d93ee62.woff2",
-  "dashboard.js": "https://pb.example/assets/dashboard.66663a82.js",
+  "dashboard.js": "https://pb.example/assets/dashboard.ce45972f.js",
 };
 
 describe("web assets", () => {
@@ -47,7 +47,7 @@ describe("web assets", () => {
       const hashedName = (URLS["dashboard.js"] ?? "").split("/").at(-1) ?? "";
       const asset = lookupAsset(hashedName);
       assert.isDefined(asset);
-      assert.strictEqual(asset?.etag, '"66663a82"');
+      assert.strictEqual(asset?.etag, '"ce45972f"');
       assert.strictEqual(asset?.contentType, "text/javascript; charset=utf-8");
       assert.match(hashedName, /^dashboard\.[0-9a-f]{8}\.js$/u);
     }),
@@ -65,9 +65,10 @@ describe("web assets", () => {
       Effect.gen(function* () {
         assert.strictEqual(
           assetsDigest(),
-          "ea5688988505d5658a3a5376bf8a3fb0832d024c28b0a460d1be9666df1804d2",
+          "f240e476d041cd33df901397e14212182ab42617bcca92aeb97129e12b615b00",
         );
-        // The id below was computed by the Python `build_id` algorithm over these exact bytes.
+        // The id mixes in `assetsDigest()`, so it is pinned to the synthetic dashboard.js above.
+        // The algorithm matches the Python `build_id`.
         const dir = yield* tempDir;
         const files: Readonly<Record<string, string>> = {
           "_c.py": "c\n",
@@ -80,7 +81,7 @@ describe("web assets", () => {
           join(dir, "server.py"),
           Object.keys(files).map((name) => join(dir, name)),
         );
-        assert.strictEqual(id, "634b0351a22e");
+        assert.strictEqual(id, "e37945cb7e25");
       }),
     ),
   );

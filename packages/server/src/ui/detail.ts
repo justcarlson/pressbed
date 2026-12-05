@@ -504,7 +504,7 @@ const tagsCard = (h: H, model: Model, detail: DetailData) =>
 
 const metaCard = (h: H, detail: DetailData) =>
   h.section
-    .class("pb-card pb-card-pad pb-rail-card")
+    .class("pb-card pb-card-pad pb-rail-card pb-detail-meta")
     .attr("aria-labelledby", "pb-meta-title")
     .children(
       h.h2.attr("id", "pb-meta-title").children("Details"),
@@ -528,14 +528,18 @@ export const detailPage = (h: H, chrome: Chrome, model: Model, initial: DetailDa
       header(h, model, live),
       noticeOf(h, model),
       h.div.class("pb-detail-grid").children(
-        h.div.class("pb-detail-main").children(summaryCard(h, chrome, model, live)),
+        // An owner's rail holds Access and Tags, so Details moves under the latest version and both
+        // columns end level. Without Tags the rail is short, and Details stays in it.
+        h.div
+          .class("pb-detail-main")
+          .children(summaryCard(h, chrome, model, live), owner ? metaCard(h, live) : undefined),
         h.aside
           .class("pb-detail-rail")
           .attr("aria-label", "Properties")
           .children(
             accessCard(h, live),
             owner ? tagsCard(h, model, live) : undefined,
-            metaCard(h, live),
+            owner ? undefined : metaCard(h, live),
           ),
         h.div.class("pb-detail-wide").children(versionTable(h, chrome, live)),
         owner ? h.div.class("pb-detail-wide").children(dangerZone(h, model, live)) : undefined,

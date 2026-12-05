@@ -284,14 +284,37 @@ export const aggregate = (
                 }),
           };
 
+    const missingAuditCells = (rubric: RubricType, audit: DeterministicAuditReportType): number => {
+      const seen = new Set(
+        audit.results.map((entry) => `${entry.surface}|${entry.viewport}|${entry.theme}`),
+      );
+      let missing = 0;
+      for (const surface of rubric.surfaces) {
+        for (const viewport of rubric.viewports) {
+          for (const theme of rubric.themes) {
+            if (!seen.has(`${surface.id}|${viewport.id}|${theme}`)) {
+              missing += 1;
+            }
+          }
+        }
+      }
+      return missing;
+    };
+
     const { thresholds } = rubric;
     const reasons: Array<string> = [];
     if (overall.mean < thresholds.convergenceFloor) {
       reasons.push(`Consensus ${overall.mean} is under the floor ${thresholds.convergenceFloor}.`);
     }
-    if (deterministic === undefined) {
+    if (deterministic === undefined || audit === undefined) {
       reasons.push("No deterministic audit was given.");
     } else {
+      const missing = missingAuditCells(rubric, audit);
+      if (missing > 0) {
+        reasons.push(
+          `Deterministic audit is missing ${missing} rubric surface/viewport/theme cells.`,
+        );
+      }
       if (deterministic.passRate < thresholds.deterministicPassRate) {
         reasons.push(
           `${deterministic.failed} deterministic checks fail (pass rate ${round(deterministic.passRate * 100)}%).`,

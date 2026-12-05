@@ -462,7 +462,38 @@ describe("council aggregation", () => {
     assert.deepStrictEqual(found[0]?.reviewers, ["a", "b"]);
   });
 
-  const cleanAudit = auditOf([result("overflow", true), result("contrast", true)]);
+  const fullResults = (): Array<SurfaceCheckResultType> => {
+    const out: Array<SurfaceCheckResultType> = [];
+    for (const surface of rubric.surfaces) {
+      for (const viewport of rubric.viewports) {
+        for (const theme of rubric.themes) {
+          out.push({
+            surface: surface.id,
+            viewport: viewport.id,
+            theme,
+            check: "overflow",
+            pass: true,
+            detail: "ok",
+          });
+        }
+      }
+    }
+    return out;
+  };
+  const cleanAudit = auditOf(fullResults());
+
+  it.effect("rejects a partial filtered audit missing rubric cells", () =>
+    Effect.gen(function* () {
+      const partial = auditOf([result("overflow", true)]);
+      const summary = yield* aggregate({
+        rubric,
+        scorecards: [card("a", 10), card("b", 10)],
+        audit: partial,
+      });
+      assert.isFalse(summary.stop.pass);
+      assert.isTrue(summary.stop.reasons.some((reason) => reason.includes("missing")));
+    }),
+  );
 
   it.effect("passes at 10 with a clean audit and no agreed defect", () =>
     Effect.gen(function* () {

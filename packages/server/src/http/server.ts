@@ -25,6 +25,7 @@ import { dispatch } from "./app.ts";
 import type { ServerConfig } from "./config.ts";
 import { BodyReadError, makeWriteFence } from "./context.ts";
 import type { Ctx, ListenerSettings, Reply, Shared } from "./context.ts";
+import { PreviewCard } from "./preview-card.ts";
 import { splitTarget } from "./pyurl.ts";
 import { prefixOf } from "./reply.ts";
 import { LOOPBACK_ADDRESSES, deriveSessionSecret, tsNetOrigin } from "./security.ts";
@@ -331,12 +332,13 @@ export const serve = (
 ): Effect.Effect<
   void,
   ListenerError,
-  Scope.Scope | Store | RateLimiter | MissLimiter | Audit.Audit | Oidc.OidcClient
+  Scope.Scope | Store | RateLimiter | MissLimiter | PreviewCard | Audit.Audit | Oidc.OidcClient
 > =>
   Effect.gen(function* () {
     const store = yield* Store;
     const rateLimiter = yield* RateLimiter;
     const missLimiter = yield* MissLimiter;
+    const previewCard = yield* PreviewCard;
     const audit = yield* Audit.Audit;
     const oidc = config.oidc === undefined ? undefined : yield* Oidc.OidcClient;
 
@@ -349,6 +351,7 @@ export const serve = (
       store,
       rateLimiter,
       missLimiter,
+      previewCard,
       audit,
       oidc,
       token: config.token,

@@ -13,6 +13,7 @@ import { FetchHttpClient } from "effect/http";
 import {
   BodyReadError,
   MissLimiter,
+  PreviewCard,
   R2BlobStore,
   RateLimiter,
   SqlBlobStore,
@@ -274,6 +275,7 @@ export const startApp = async (storage: DurableObjectStorage, env: Env): Promise
         store,
         rateLimiter: yield* RateLimiter.make,
         missLimiter: yield* MissLimiter.make,
+        previewCard: yield* PreviewCard.make(),
         audit,
         oidc: undefined,
         token: config.token,

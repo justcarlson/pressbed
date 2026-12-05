@@ -11,6 +11,7 @@ import { MissLimiter, RateLimiter } from "./store/limiters.ts";
 import { Store } from "./store/store.ts";
 import { BOOLEAN_FLAG_NAMES, ConfigError, VALUE_FLAG_NAMES, loadConfig } from "./http/config.ts";
 import type { ServerConfig } from "./http/config.ts";
+import { PreviewCard } from "./http/preview-card.ts";
 import { ListenerError, serve } from "./http/server.ts";
 import { runLinkPrincipal } from "./link-principal.ts";
 
@@ -93,7 +94,7 @@ const servicesFor = (config: ServerConfig) => {
   const base = Layer.mergeAll(audit, NodeServices.layer);
   const store = Store.layer(config.dataDir).pipe(Layer.provide(base));
   const oidc = config.oidc === undefined ? Layer.empty : Oidc.OidcClient.layerNode(config.oidc);
-  return Layer.mergeAll(base, store, RateLimiter.layer, MissLimiter.layer, oidc);
+  return Layer.mergeAll(base, store, RateLimiter.layer, MissLimiter.layer, PreviewCard.layer, oidc);
 };
 
 /**

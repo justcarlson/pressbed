@@ -13,6 +13,7 @@ import type { MissLimiterShape, RateLimiterShape } from "../store/limiters.ts";
 import type { StoreShape } from "../store/store.ts";
 import type { Doc } from "../store/util.ts";
 import type { ServerConfig } from "./config.ts";
+import type { PreviewCardShape } from "./preview-card.ts";
 
 export type Header = readonly [name: string, value: string];
 
@@ -153,6 +154,7 @@ export interface Shared {
   readonly store: StoreShape;
   readonly rateLimiter: RateLimiterShape;
   readonly missLimiter: MissLimiterShape;
+  readonly previewCard: PreviewCardShape;
   readonly audit: Context.Service.Shape<typeof Audit.Audit>;
   readonly oidc: Oidc.OidcClientApi | undefined;
   /** The upload token (bootstrap key). */

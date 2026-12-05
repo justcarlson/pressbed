@@ -1,0 +1,160 @@
+{
+  "version": "1.0.0",
+  "name": "Pressbed UI and Design Council rubric",
+  "scale": { "min": 0, "max": 10 },
+  "dimensions": [
+    {
+      "id": "D1",
+      "name": "Visual Craft & Surface Hierarchy",
+      "description": "Surfaces, borders, radius, elevation and color read as one deliberate system. The eye lands on the primary content first.",
+      "anchors": {
+        "low": "Flat or noisy surfaces, competing accents, no clear focal point.",
+        "mid": "Consistent tokens, but some surfaces or states feel unfinished.",
+        "high": "Every surface, state and accent is deliberate. Matches the craft bar of the benchmarks."
+      }
+    },
+    {
+      "id": "D2",
+      "name": "Typography & Information Density",
+      "description": "Type scale, weight, numerals and line length keep dense data scannable. Metadata is humanized and empty fields are hidden.",
+      "anchors": {
+        "low": "Mixed type sizes, raw numbers such as byte counts, empty pills, ragged columns.",
+        "mid": "A clear scale, but density or numerals are uneven in places.",
+        "high": "Tabular numerals, humanized units and exact rhythm. Dense without clutter."
+      }
+    },
+    {
+      "id": "D3",
+      "name": "Layout, Wireframe Discipline & Viewport Fit",
+      "description": "Grid, alignment and spacing hold on all five viewports. Rows align on a plumb line and nothing overflows or wraps by accident.",
+      "anchors": {
+        "low": "Horizontal overflow, wrapped actions, orphan cards, drifting columns.",
+        "mid": "Fits every viewport, with small alignment or spacing lapses.",
+        "high": "Pixel-aligned columns, no orphan or wrap, and a deliberate layout at every viewport."
+      }
+    },
+    {
+      "id": "D4",
+      "name": "Component Standardization & Design System Purity",
+      "description": "One component for each job. No raw browser controls where the design system has a component. Tokens, not one-off values.",
+      "anchors": {
+        "low": "Raw select or details elements, one-off buttons, inline styles.",
+        "mid": "Mostly system components, with a few one-offs.",
+        "high": "Every control is a system component with shared states and tokens."
+      }
+    },
+    {
+      "id": "D5",
+      "name": "Interaction Polish & Ergonomics",
+      "description": "Search, keyboard shortcuts, theme switch, share and destructive flows feel instant and safe. Touch targets are large enough.",
+      "anchors": {
+        "low": "Apply buttons, silent destructive actions, tiny touch targets.",
+        "mid": "Flows work, with some friction or missing feedback.",
+        "high": "Instant filtering, keyboard first, confirmed destructive actions, 44 px targets."
+      }
+    },
+    {
+      "id": "D6",
+      "name": "Competitive Parity / Craft Bar vs Vercel & Linear",
+      "description": "Side by side with the benchmark products, a first-time visitor would not guess that Pressbed is the smaller product.",
+      "anchors": {
+        "low": "Clearly behind every benchmark.",
+        "mid": "Comparable to a good open-source dashboard.",
+        "high": "Indistinguishable in craft from Vercel Dashboard and Linear."
+      }
+    }
+  ],
+  "benchmarks": [
+    { "id": "vercel", "name": "Vercel Dashboard" },
+    { "id": "linear", "name": "Linear" },
+    { "id": "stripe", "name": "Stripe Dashboard" },
+    { "id": "raycast", "name": "Raycast" },
+    { "id": "notion", "name": "Notion" },
+    { "id": "github", "name": "GitHub" }
+  ],
+  "viewports": [
+    { "id": "desktop", "width": 1440, "height": 900, "hasTouch": false, "isMobile": false },
+    { "id": "tablet", "width": 768, "height": 1024, "hasTouch": true, "isMobile": false },
+    { "id": "mobile", "width": 390, "height": 844, "hasTouch": true, "isMobile": true },
+    { "id": "folded-portrait", "width": 382, "height": 580, "hasTouch": true, "isMobile": true },
+    { "id": "folded-landscape", "width": 594, "height": 368, "hasTouch": true, "isMobile": true }
+  ],
+  "themes": ["dark", "light"],
+  "surfaces": [
+    {
+      "id": "dashboard",
+      "path": "/dashboard",
+      "session": "owner",
+      "hydrated": true,
+      "description": "Active drafts list for the account that owns the 24 seeded drafts."
+    },
+    {
+      "id": "dashboard-favorites",
+      "path": "/dashboard?view=favorites",
+      "session": "owner",
+      "hydrated": true,
+      "description": "Favorites view with four starred drafts."
+    },
+    {
+      "id": "dashboard-empty",
+      "path": "/dashboard",
+      "session": "empty",
+      "hydrated": true,
+      "description": "Dashboard of a new account with no drafts."
+    },
+    {
+      "id": "connect",
+      "path": "/connect",
+      "session": "owner",
+      "hydrated": false,
+      "description": "Connect a CLI or agent to this server."
+    },
+    {
+      "id": "draft-detail",
+      "path": "/dashboard/drafts/{livingDraftWithGit}",
+      "session": "owner",
+      "hydrated": true,
+      "description": "Detail of a five-version living draft with git metadata."
+    },
+    {
+      "id": "draft-share",
+      "path": "/dashboard/drafts/{sharedDraft}/share",
+      "session": "owner",
+      "hydrated": true,
+      "description": "Share dialog of a draft with workspace, person and group grants."
+    },
+    {
+      "id": "sign-in",
+      "path": "/auth/sign-in",
+      "session": "none",
+      "hydrated": false,
+      "description": "Sign-in page for a visitor with no session."
+    },
+    {
+      "id": "cli-auth",
+      "path": "/cli/auth",
+      "session": "owner",
+      "hydrated": false,
+      "description": "CLI key list and creation."
+    },
+    {
+      "id": "cli-activate",
+      "path": "/cli/activate",
+      "session": "owner",
+      "hydrated": false,
+      "description": "Device code activation."
+    }
+  ],
+  "thresholds": {
+    "target": 10.0,
+    "convergenceFloor": 9.5,
+    "deterministicPassRate": 1.0,
+    "maxAgreedDefects": 0,
+    "agreedDefectMinReviewers": 2,
+    "maxDeterministicRegression": 0.0,
+    "minReviewers": 2,
+    "contrast": { "normalText": 4.5, "largeText": 3.0 },
+    "plumbLinePx": 2,
+    "touchTargetPx": 44
+  }
+}

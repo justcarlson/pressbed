@@ -209,6 +209,9 @@ importers:
       oxlint:
         specifier: 1.95.0
         version: 1.95.0
+      playwright-core:
+        specifier: 1.65.2
+        version: 1.65.2
       typescript:
         specifier: 7.0.2
         version: 7.0.2
@@ -265,6 +268,27 @@ importers:
       fast-check:
         specifier: 4.11.0
         version: 4.11.0
+
+  packages/evals-ui:
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.4.0)
+      '@effect/vitest':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)))
+      '@pressbed/core':
+        specifier: workspace:*
+        version: link:../core
+      '@pressbed/server':
+        specifier: workspace:*
+        version: link:../server
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      playwright-core:
+        specifier: 1.65.2
+        version: 1.65.2
 
   packages/server:
     dependencies:
@@ -1515,6 +1539,11 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
+  playwright-core@1.65.2:
+    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   postcss@8.5.34:
     resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==}
     engines: {node: ^10 || ^12 || >=14}
@@ -2503,6 +2532,8 @@ snapshots:
   picocolors@1.1.1: {}
 
   picomatch@4.0.7: {}
+
+  playwright-core@1.65.2: {}
 
   postcss@8.5.34:
     dependencies:

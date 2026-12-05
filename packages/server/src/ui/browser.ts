@@ -6,6 +6,10 @@
 import { Context, Effect, Layer } from "effect";
 import { THEME_COLORS, type Theme } from "./model.ts";
 
+/** Elements that act on Enter themselves, so the dashboard's Enter shortcut leaves them alone. */
+const INTERACTIVE =
+  'a, button, input, select, textarea, summary, [role="button"], [role="menuitem"], [role="checkbox"]';
+
 export interface BrowserApi {
   /** GET a JSON document, or `undefined` when the request fails. */
   readonly getJson: (path: string) => Effect.Effect<unknown>;
@@ -21,6 +25,10 @@ export interface BrowserApi {
   readonly submit: (selector: string) => Effect.Effect<void>;
   /** Set `<html data-theme>` and the `theme-color` meta. */
   readonly applyTheme: (theme: Theme) => Effect.Effect<void>;
+  /** The theme the page shows now: `<html data-theme>`, else the system's. */
+  readonly shownTheme: Effect.Effect<"light" | "dark">;
+  /** `true` when focus is on a link, button, field or other control that handles Enter. */
+  readonly focusHandlesEnter: Effect.Effect<boolean>;
   readonly copy: (text: string) => Effect.Effect<boolean>;
 }
 
@@ -37,6 +45,8 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
       reveal: () => Effect.void,
       submit: () => Effect.void,
       applyTheme: () => Effect.void,
+      shownTheme: Effect.succeed("light"),
+      focusHandlesEnter: Effect.succeed(false),
       copy: () => Effect.succeed(false),
     }),
   );
@@ -123,6 +133,17 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
               add(THEME_COLORS.dark, "(prefers-color-scheme: dark)");
             } else add(THEME_COLORS[theme]);
           }),
+        shownTheme: Effect.sync(() => {
+          const theme = document.documentElement.dataset["theme"];
+          if (theme === "light" || theme === "dark") return theme;
+          return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }),
+        focusHandlesEnter: Effect.sync(() => {
+          const active = document.activeElement;
+          return (
+            active !== null && active !== document.body && active.closest(INTERACTIVE) !== null
+          );
+        }),
         copy: (text) =>
           Effect.promise(async () => {
             // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: a failed fetch or clipboard call becomes a plain result

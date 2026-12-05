@@ -92,7 +92,7 @@ export const SignInPage = Html.component({
               required: "",
               maxlength: "512",
             }),
-            button(h, "Sign in with API key"),
+            button(h, "Sign in with API key", oidc || tailscale ? "secondary" : "primary"),
             h.p.class("pb-auth-note").children("Use your installed Pressbed token or a named key."),
           )
         : undefined,

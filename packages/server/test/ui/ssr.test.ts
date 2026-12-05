@@ -101,4 +101,36 @@ layer(TestHost.layer(), { buildPerTest: true })("management SSR", (it) => {
       assert.include(result.html, 'value="1"');
     }),
   );
+  it.effect(
+    "marks rows and columns for the layout audit and links Share back to the dashboard",
+    () =>
+      Effect.gen(function* () {
+        const result = yield* render(dashboard([draft("beta", { disabled: true })]));
+        const html = result.html;
+        assert.include(html, "data-draft-row");
+        assert.include(html, 'data-draft-id="beta"');
+        for (const col of ["title", "version", "age"]) assert.include(html, `data-col="${col}"`);
+        assert.include(html, 'data-row-action="share"');
+        assert.include(html, 'data-row-action="more"');
+        assert.include(html, 'href="/dashboard/drafts/beta/share?return=%2Fdashboard"');
+        assert.include(html, "data-theme-toggle");
+        assert.include(html, 'aria-label="Toggle theme"');
+        assert.deepStrictEqual(result.misses, []);
+      }),
+  );
+
+  it.effect("tells the person when the activate code is not found", () =>
+    Effect.gen(function* () {
+      const result = yield* render(
+        activateProps(chrome({ nav: "connect" }), {
+          code: "WXYZ-0000",
+          info: undefined,
+          sourceIp: "10.0.0.2",
+          workspaces: ["main"],
+          isAdmin: false,
+        }),
+      );
+      assert.include(result.html, "Pressbed cannot find that code");
+    }),
+  );
 });

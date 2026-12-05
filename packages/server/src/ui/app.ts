@@ -9,7 +9,7 @@ import { Html, HtmlSubscription } from "effect/ui/html";
 import { Toaster } from "effect/ui/kit";
 import { PbToastHost } from "../design-system/index.ts";
 import { Browser } from "./browser.ts";
-import { Model, Msg, UndoAction } from "./messages.ts";
+import { Model, Msg, UndoAction, type UndoEntry } from "./messages.ts";
 import {
   AppProps,
   type Chrome,
@@ -200,6 +200,52 @@ export class Notify extends Command.Service<Notify>()("pressbed/ui/Notify", {
   );
 }
 
+export class DismissToast extends Command.Service<DismissToast>()("pressbed/ui/DismissToast", {
+  args: { id: Schema.String },
+  success: Msg,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const toaster = yield* Toaster;
+      return ({ id }): Effect.Effect<Msg> => toaster.close(id).pipe(Effect.as(Msg.Ignored()));
+    }),
+  );
+}
+
+/** Flip the shown theme. Under "system" it reads which theme the page shows first. */
+export class FlipTheme extends Command.Service<FlipTheme>()("pressbed/ui/FlipTheme", {
+  args: {},
+  success: Msg,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const browser = yield* Browser;
+      return (): Effect.Effect<Msg> =>
+        browser.shownTheme.pipe(
+          Effect.map((shown) => Msg.ChoseTheme({ theme: shown === "light" ? "dark" : "light" })),
+        );
+    }),
+  );
+}
+
+/** Enter on the cursor row, unless focus is on a control that handles Enter itself. */
+export class OpenCursor extends Command.Service<OpenCursor>()("pressbed/ui/OpenCursor", {
+  args: { href: Schema.String },
+  success: Msg,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const browser = yield* Browser;
+      return ({ href }): Effect.Effect<Msg> =>
+        Effect.gen(function* () {
+          if (yield* browser.focusHandlesEnter) return Msg.Ignored();
+          yield* browser.navigate(href);
+          return Msg.Ignored();
+        });
+    }),
+  );
+}
+
 /** Every Command layer. They need `Browser` and `Toaster`. */
 export const ManagementCommands = Layer.mergeAll(
   LoadDashboard.layer,
@@ -213,6 +259,9 @@ export const ManagementCommands = Layer.mergeAll(
   CopyText.layer,
   SignOut.layer,
   Notify.layer,
+  DismissToast.layer,
+  FlipTheme.layer,
+  OpenCursor.layer,
 );
 
 // ---------------------------------------------------------------------------------------------
@@ -253,7 +302,8 @@ const initialModel = (props: AppProps): Model => {
     palette: false,
     query: "",
     highlighted: "",
-    undo: null,
+    undos: [],
+    toastSeq: 0,
   };
 };
 
@@ -288,8 +338,11 @@ const reload = ($: U) => $.evolve({ loading: true }).run(loadCommand($.model.dat
 
 const CLOSED = { palette: false, query: "", highlighted: "" } as const;
 
-const undoToast = (ids: ReadonlyArray<string>, action: UndoAction) => ({
-  id: `undo:${action}:${ids.join(",")}`,
+/** Undo toasts kept at once. Older entries have closed toasts. */
+const UNDO_LIMIT = 10;
+
+const undoToast = (id: string, ids: ReadonlyArray<string>, action: UndoAction) => ({
+  id,
   title: `${action === "archive" ? "Archived" : "Unarchived"} ${ids.length} ${
     ids.length === 1 ? "draft" : "drafts"
   }`,
@@ -301,18 +354,21 @@ const moveToArchive = (
   ids: ReadonlyArray<string>,
   action: UndoAction,
   extra: Partial<Model> = {},
-) =>
-  ids.length === 0
-    ? $.model
-    : $.evolve({
-        ...extra,
-        data: removeLocal($.model.data, ids),
-        selected: [],
-        undo: { ids: [...ids], action },
-      }).run(
-        Notify.make(undoToast(ids, action)),
-        PostBulk.make({ ids, action, csrf: $.props.chrome.csrf }),
-      );
+) => {
+  if (ids.length === 0) return $.model;
+  const seq = $.model.toastSeq + 1;
+  const entry: UndoEntry = { toastId: `undo:${seq}`, ids: [...ids], action };
+  return $.evolve({
+    ...extra,
+    data: removeLocal($.model.data, ids),
+    selected: [],
+    undos: [...$.model.undos, entry].slice(-UNDO_LIMIT),
+    toastSeq: seq,
+  }).run(
+    Notify.make(undoToast(entry.toastId, ids, action)),
+    PostBulk.make({ ids, action, csrf: $.props.chrome.csrf }),
+  );
+};
 
 const archiveOne = ($: U, draft: Draft) =>
   moveToArchive(
@@ -388,13 +444,9 @@ export const ManagementApp = Html.component({
       ClosedPalette: ($) => $.evolve({ ...CLOSED }),
       EditedPalette: ($, { value }) => $.evolve({ query: value }),
       HighlightedPalette: ($, { value }) => $.evolve({ highlighted: value ?? "" }),
-      PickedPalette: ($, { label }) => {
+      PickedPalette: ($, { value }) => {
         const items = paletteItems($.props.chrome, $.model.data, $.model.theme, $.model.query);
-        const highlighted = items.find((item) => item.value === $.model.highlighted);
-        const item =
-          highlighted !== undefined && highlighted.label === label
-            ? highlighted
-            : items.find((entry) => entry.label === label);
+        const item = items.find((entry) => entry.value === value);
         return item === undefined ? $.evolve({ ...CLOSED }) : chooseItem($, item);
       },
 
@@ -406,6 +458,15 @@ export const ManagementApp = Html.component({
         $.evolve({ rowMenu: open ? id : $.model.rowMenu === id ? "" : $.model.rowMenu }),
       ChoseTheme: ($, { theme }) =>
         $.evolve({ theme }).run(SaveTheme.make({ theme, csrf: $.props.chrome.csrf })),
+      ToggledTheme: ($) =>
+        $.model.theme === "system"
+          ? $.run(FlipTheme.make({}))
+          : $.evolve({ theme: $.model.theme === "light" ? "dark" : "light" }).run(
+              SaveTheme.make({
+                theme: $.model.theme === "light" ? "dark" : "light",
+                csrf: $.props.chrome.csrf,
+              }),
+            ),
 
       // Query
       EditedSearch: ($, { value }) =>
@@ -441,10 +502,14 @@ export const ManagementApp = Html.component({
       ClearedSelection: ($) => $.evolve({ selected: [] }),
       RequestedArchive: ($, { ids }) => moveToArchive($, ids, "archive"),
       RequestedUnarchive: ($, { ids }) => moveToArchive($, ids, "unarchive"),
-      Undid: ($) => {
-        const undo = $.model.undo;
-        if (undo === null) return $.model;
-        return $.evolve({ undo: null, loading: true }).run(
+      Undid: ($, { toastId }) => {
+        const undo = $.model.undos.find((entry) => entry.toastId === toastId);
+        if (undo === undefined) return $.run(DismissToast.make({ id: toastId }));
+        return $.evolve({
+          undos: $.model.undos.filter((entry) => entry.toastId !== toastId),
+          loading: true,
+        }).run(
+          DismissToast.make({ id: toastId }),
           PostBulk.make({
             ids: undo.ids,
             action: undo.action === "archive" ? "unarchive" : "archive",
@@ -504,15 +569,21 @@ export const ManagementApp = Html.component({
       },
       PressedEnter: ($) => {
         const draft = cursorDraft($.model);
-        return draft === undefined ? $.model : $.run(Go.make({ href: draftPath(draft.draftId) }));
+        if (draft === undefined) return $.model;
+        const href = $.model.data.view === "shared" ? openHref(draft) : draftPath(draft.draftId);
+        return $.run(OpenCursor.make({ href }));
       },
+      PressedEscape: ($) =>
+        $.model.selected.length === 0 && $.model.cursor === ""
+          ? $.model
+          : $.evolve({ selected: [], cursor: "" }),
       PressedOpen: ($) => {
         const draft = cursorDraft($.model);
         return draft === undefined ? $.model : $.run(Go.make({ href: openHref(draft) }));
       },
       PressedSelect: ($) => {
         const id = $.model.cursor;
-        if (id === "") return $.model;
+        if (id === "" || $.model.data.view === "shared") return $.model;
         return $.evolve({
           selected: $.model.selected.includes(id)
             ? $.model.selected.filter((item) => item !== id)
@@ -520,10 +591,14 @@ export const ManagementApp = Html.component({
         });
       },
       PressedStar: ($) =>
-        cursorDraft($.model) === undefined ? $.model : starStep($, $.model.cursor),
+        cursorDraft($.model) === undefined || $.model.data.view === "shared"
+          ? $.model
+          : starStep($, $.model.cursor),
       PressedArchive: ($) => {
         const draft = cursorDraft($.model);
-        return draft === undefined ? $.model : archiveOne($, draft);
+        return draft === undefined || $.model.data.view === "shared"
+          ? $.model
+          : archiveOne($, draft);
       },
       FocusedSearch: ($) => $.run(FocusElement.make({ selector: "#pb-search" })),
     },
@@ -541,12 +616,24 @@ export const ManagementApp = Html.component({
         Activate: () => "Activate CLI",
       });
       return PbToastHost(h, {
-        action: { type: "undo", label: "Undo", onPress: Msg.Undid() },
+        action: {
+          type: "undo",
+          label: "Undo",
+          onPress: (toast) => Msg.Undid({ toastId: toast.id }),
+        },
         children: [shell(h, chrome, model, crumb, body), palette(h, chrome, model)],
       });
     },
     subscriptions: ({ model, props }) => {
-      const dashboard = Page.is("Dashboard")(props.page) && !model.palette;
+      // Shortcuts stay off while the palette, a popover or a row menu has the keyboard.
+      const dashboard =
+        Page.is("Dashboard")(props.page) &&
+        !model.palette &&
+        !model.account &&
+        !model.filter &&
+        !model.display &&
+        model.rowMenu === "";
+      const lastUndo = model.undos.at(-1);
       return [
         HtmlSubscription.keySequences([
           {
@@ -567,7 +654,12 @@ export const ManagementApp = Html.component({
                 { key: "e", message: Msg.PressedArchive() },
                 { key: "/", message: Msg.FocusedSearch() },
                 ...(model.cursor === "" ? [] : [{ key: "Enter", message: Msg.PressedEnter() }]),
-                ...(model.undo === null ? [] : [{ key: "z", message: Msg.Undid() }]),
+                ...(model.selected.length === 0 && model.cursor === ""
+                  ? []
+                  : [{ key: "Escape", message: Msg.PressedEscape() }]),
+                ...(lastUndo === undefined
+                  ? []
+                  : [{ key: "z", message: Msg.Undid({ toastId: lastUndo.toastId }) }]),
               ]
             : []),
         ]),

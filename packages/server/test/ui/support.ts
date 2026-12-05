@@ -94,6 +94,8 @@ export const recordingBrowser = (calls: Calls, json?: (path: string) => unknown)
       reveal: () => Effect.void,
       submit: () => Effect.void,
       applyTheme: (theme) => Effect.sync(() => void calls.themes.push(theme)),
+      shownTheme: Effect.succeed("dark"),
+      focusHandlesEnter: Effect.succeed(false),
       copy: () => Effect.succeed(true),
     } satisfies BrowserApi),
   );

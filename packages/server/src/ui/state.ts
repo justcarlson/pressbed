@@ -79,7 +79,14 @@ export const withQuery = (
   change: Partial<
     Pick<DashboardData, "view" | "q" | "sort" | "direction" | "group" | "tag" | "repo">
   >,
-): DashboardData => ({ ...data, ...change });
+): DashboardData => {
+  const next = { ...data, ...change };
+  if (change.sort !== undefined || change.q === undefined || change.q === data.q) return next;
+  // A new search ranks by relevance unless the person chose a sort; a cleared one cannot rank.
+  if (next.q !== "" && data.sort === "updated") return { ...next, sort: "relevance" };
+  if (next.q === "" && next.sort === "relevance") return { ...next, sort: "updated" };
+  return next;
+};
 
 // ---------------------------------------------------------------------------------------------
 // Command palette

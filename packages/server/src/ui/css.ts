@@ -270,4 +270,35 @@ export const MANAGEMENT_CSS = `
 @media (max-height: 420px) and (orientation: landscape) {
   .pb-auth-page { place-items: start center; overflow: auto; }
 }
+
+/* Touch: every control on a phone or a coarse pointer is at least 44px. */
+@media (pointer: coarse), (max-width: 767px) {
+  .pb-mark { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  .pb-breadcrumb a {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 44px; min-height: 44px;
+  }
+  .pb-subnav a, .pb-view-tab { height: 44px; min-width: 44px; justify-content: center; }
+  .pb-search .pb-input, .pb-toolbar .pb-button, .pb-fav-summary { height: 44px; }
+  .pb-search > .pb-icon { top: 15px; }
+  .pb-search > .pb-kbd { top: 12px; }
+  .pb-toolbar { min-height: 44px; }
+  .pb-row-select .pb-checkbox-label { min-width: 44px; min-height: 44px; justify-content: center; }
+  .pb-row-star, .pb-row .pb-star, .pb-fav-card .pb-star { width: 44px; height: 44px; }
+  .pb-row-title, .pb-fav-title { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@media (max-width: 560px) {
+  /* No row checkboxes on a phone: the star and the title take their column. */
+  .pb-row { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+  .pb-row > .pb-row-select { display: none; }
+  .pb-row > .pb-star, .pb-row > .pb-star-slot { grid-area: 1 / 1 / 3 / 2; }
+  .pb-row > .pb-row-main { grid-area: 1 / 2; padding: 0; }
+  .pb-row > .pb-row-meta {
+    grid-area: 2 / 2; display: grid; grid-template-columns: minmax(0, 1fr) auto 32px 56px;
+    margin-top: -6px;
+  }
+  .pb-row > .pb-row-actions { grid-area: 1 / 3 / 3 / 4; }
+  .pb-row-title { display: flex; }
+  .pb-row-age { margin-left: 0; }
+}
 `;

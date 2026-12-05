@@ -7,7 +7,8 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { ManagementApp } from "../../src/ui/app.ts";
 import type { AppProps } from "../../src/ui/model.ts";
-import { type Calls, dashboard, draft, makeCalls, recordingBrowser } from "./support.ts";
+import { dashboardProps } from "../../src/ui/session.ts";
+import { type Calls, chrome, dashboard, draft, makeCalls, recordingBrowser } from "./support.ts";
 
 const mount = (props: AppProps, calls: Calls, json?: (path: string) => unknown) =>
   HtmlPlay.make(ManagementApp, props).pipe(Effect.provide(recordingBrowser(calls, json)));
@@ -143,6 +144,103 @@ layer(TestHost.layer(), { buildPerTest: true })("management interactions", (it) 
       yield* TestHost.settle;
       assert.isTrue(calls.fetched.some((path) => path.includes("format=json")));
       assert.isTrue(calls.urls.some((path) => path.includes("q=beta")));
+    }),
+  );
+  it.effect("the header theme toggle flips the theme the page shows", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* mount(three(), calls);
+      // System mode shows dark in the fake browser, so the toggle picks light.
+      yield* play.click(HtmlLocator.role("button", { name: "Toggle theme" }));
+      assert.deepStrictEqual(calls.themes, ["light"]);
+      yield* play.click(HtmlLocator.role("button", { name: "Toggle theme" }));
+      assert.deepStrictEqual(calls.themes, ["light", "dark"]);
+    }),
+  );
+
+  it.effect("picking a palette item runs it by value", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* mount(three(), calls);
+      yield* play.press("k", { ctrl: true });
+      yield* play.type(HtmlLocator.role("combobox"), "gam");
+      yield* play.click(HtmlLocator.role("option", { name: /Draft gamma/u }));
+      assert.deepStrictEqual(calls.navigations, ["/dashboard/drafts/gamma"]);
+    }),
+  );
+
+  it.effect("each Undo reverses its own archive and closes its toast", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* mount(three(), calls);
+      yield* play.press("j");
+      yield* play.press("e");
+      yield* play.press("j");
+      yield* play.press("e");
+      const bodies = () =>
+        calls.posts.filter((post) => post.path === "/dashboard/bulk").map((post) => post.body);
+      assert.strictEqual(bodies().length, 2);
+      const undo = HtmlLocator.role("button", { name: "Undo" });
+      // Toasts stack newest first. The older toast's Undo must reverse the older archive.
+      const olderUndo = Locator.make("the older Undo", (root) => undo.all(root).slice(-1));
+      yield* play.click(olderUndo);
+      const [archived, , undone] = bodies() as Array<{ draftIds: Array<string>; action: string }>;
+      assert.deepStrictEqual(undone, { draftIds: archived?.draftIds, action: "unarchive" });
+      yield* TestHost.settle;
+      // A closed toast stays for its exit transition, marked `data-ending-style`.
+      const open = Locator.and(
+        Locator.className("pb-toast"),
+        Locator.not(Locator.attr("data-ending-style")),
+      );
+      yield* play.expect(Locator.inside(open, undo)).toHaveCount(1);
+    }),
+  );
+
+  it.effect("Escape clears the selection and the cursor", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* mount(three(), calls);
+      yield* play.press("j");
+      yield* play.press("x");
+      yield* play.expect(HtmlLocator.role("region", { name: "Bulk actions" })).toExist();
+      yield* play.press("Escape");
+      yield* play.expect(HtmlLocator.role("region", { name: "Bulk actions" })).toBeAbsent();
+    }),
+  );
+
+  it.effect("keys do nothing while a menu is open", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* mount(three(), calls);
+      yield* play.click(HtmlLocator.role("button", { name: "Account menu" }));
+      yield* play.press("j");
+      yield* play.expectIgnored();
+      yield* play.press("e");
+      yield* play.expectIgnored();
+      assert.isFalse(calls.posts.some((post) => post.path === "/dashboard/bulk"));
+    }),
+  );
+
+  it.effect("in the shared view Enter opens the share link and e does nothing", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const shared = draft("beta", {
+        visibility: "shared",
+        shareUrl: "https://example.test/s/beta",
+      });
+      const props = dashboardProps(chrome(), {
+        view: "shared",
+        counts: { shared: 1 },
+        drafts: [shared],
+      });
+      const play = yield* mount(props, calls);
+      yield* play.press("j");
+      yield* play.press("e");
+      yield* play.press("x");
+      yield* play.press("s");
+      yield* play.press("Enter");
+      assert.deepStrictEqual(calls.posts, []);
+      assert.deepStrictEqual(calls.navigations, ["https://example.test/s/beta"]);
     }),
   );
 });

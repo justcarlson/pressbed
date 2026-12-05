@@ -21,6 +21,8 @@ export interface PbMenuOptions<M> {
   readonly label: string;
   /** The trigger's icon. Without it the trigger shows the label as text. */
   readonly icon?: IconName | undefined;
+  /** Extra attributes on the trigger, such as `data-*` hooks. */
+  readonly triggerAttrs?: Readonly<Record<string, string>> | undefined;
   readonly onOpenChange: (open: boolean) => M | undefined;
   readonly onPick: (value: string) => M | undefined;
 }
@@ -51,10 +53,16 @@ export const PbMenu = <M>(h: Html.H<M>, options: PbMenuOptions<M>) =>
         menu.trigger({
           element:
             options.icon === undefined
-              ? Button(h).children(options.label, Icon(h, "chevronDown"))
+              ? Button(h)
+                  .attrs(options.triggerAttrs ?? {})
+                  .children(options.label, Icon(h, "chevronDown"))
               : Button(h, { variant: "ghost" })
                   .class("pb-icon-button")
-                  .attrs({ "aria-label": options.label, title: options.label })
+                  .attrs({
+                    ...options.triggerAttrs,
+                    "aria-label": options.label,
+                    title: options.label,
+                  })
                   .children(Icon(h, options.icon)),
         }),
         menu.positioner(h.div.class("pb-positioner")).children(

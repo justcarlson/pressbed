@@ -3,7 +3,7 @@
  * them to messages in `app.ts`; the static pages reuse the same pieces without a model.
  */
 import type { Html } from "effect/ui/html";
-import { Autocomplete } from "effect/ui/kit";
+import { Combobox } from "effect/ui/kit";
 import {
   AppShell,
   Avatar,
@@ -11,6 +11,7 @@ import {
   Button,
   EmptyState,
   Icon,
+  IconButton,
   type IconName,
   Kbd,
   PbCheckbox,
@@ -95,7 +96,7 @@ export const accountMenu = (h: H, chrome: Chrome, model: Model) => {
           .children(
             THEMES.map((theme) =>
               Button(h, { size: "sm", onPress: Msg.ChoseTheme({ theme }) })
-                .attr("aria-pressed", aria(model.theme === theme))
+                .attrs({ "aria-pressed": aria(model.theme === theme), "data-theme-option": theme })
                 .children(THEME_LABELS[theme]),
             ),
           ),
@@ -148,6 +149,15 @@ const NAV_HREFS: Readonly<Record<Nav, string>> = {
 };
 const NAVS: ReadonlyArray<Nav> = ["drafts", "connect", "keys"];
 
+const themeToggle = (h: H, model: Model) =>
+  IconButton(h, {
+    icon: model.theme === "light" ? "moon" : "sun",
+    label: "Toggle theme",
+    onPress: Msg.ToggledTheme(),
+  })
+    .class("pb-theme-toggle")
+    .attr("data-theme-toggle", "");
+
 export const shell = <C extends ReadonlyArray<unknown>>(
   h: H,
   chrome: Chrome,
@@ -161,8 +171,9 @@ export const shell = <C extends ReadonlyArray<unknown>>(
       { label: "Pressbed", href: `${pathPrefix(chrome.baseUrl)}/dashboard` },
       { label: crumb },
     ],
+    homeHref: `${pathPrefix(chrome.baseUrl)}/dashboard`,
     onCommand: Msg.OpenedPalette(),
-    account: [accountMenu(h, chrome, model)],
+    account: [themeToggle(h, model), accountMenu(h, chrome, model)],
     subnav: NAVS.map((nav) => ({
       label: NAV_LABELS[nav],
       href: `${pathPrefix(chrome.baseUrl)}${NAV_HREFS[nav]}`,
@@ -241,7 +252,7 @@ const displayPanel = (h: H, data: DashboardData) => [
     h.div
       .class("pb-choice-row")
       .children(
-        SORTS.map((sort) =>
+        SORTS.filter((sort) => sort !== "relevance" || data.q !== "").map((sort) =>
           choice(h, SORT_LABELS[sort], data.sort === sort, Msg.ChoseSort({ sort })),
         ),
       ),
@@ -496,6 +507,7 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
     .key(id)
     .class("pb-row")
     .attrs({
+      "data-draft-row": "",
       "data-draft-id": id,
       "data-cursor": model.cursor === id ? "" : undefined,
       "data-selected": selected ? "" : undefined,
@@ -503,7 +515,7 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
     })
     .children(
       shared
-        ? h.span
+        ? h.span.class("pb-row-select")
         : h.div.class("pb-row-select").children(
             PbCheckbox(h, {
               key: `select:${id}`,
@@ -513,7 +525,7 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
               onCheckedChange: (checked) => Msg.ToggledSelect({ id, checked }),
             }),
           ),
-      shared ? h.span : starButton(h, draft),
+      shared ? h.span.class("pb-star-slot") : starButton(h, draft),
       h.div.class("pb-row-main").children(
         shared
           ? h.a
@@ -521,9 +533,13 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
               .attrs({
                 href: draft.shareUrl === "" ? draftPath(id, prefix) : draft.shareUrl,
                 rel: "noopener",
+                "data-col": "title",
               })
               .children(draft.title)
-          : h.a.class("pb-row-title").attr("href", draftPath(id, prefix)).children(draft.title),
+          : h.a
+              .class("pb-row-title")
+              .attrs({ href: draftPath(id, prefix), "data-col": "title" })
+              .children(draft.title),
         h.span.class("pb-row-desc").children(descriptionNodes(h, draft)),
       ),
       h.div.class("pb-row-meta").children(
@@ -541,7 +557,7 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
           ),
         h.div.class("pb-row-access").children(
           draft.disabled ? Badge(h, { tone: "warning" }).children("Disabled") : undefined,
-          draft.visibility === "" || draft.visibility === "private"
+          draft.disabled || draft.visibility === "" || draft.visibility === "private"
             ? undefined
             : h.span
                 .attrs({ title: accessLabel(draft.visibility) })
@@ -551,8 +567,14 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
                   h.span.class("pb-access-text").children(accessLabel(draft.visibility)),
                 ),
         ),
-        h.span.class("pb-row-version").children(`v${Math.max(draft.versionCount, 1)}`),
-        h.span.class("pb-row-age").attr("title", exactTime(draft.updatedAt)).children(age),
+        h.span
+          .class("pb-row-version")
+          .attr("data-col", "version")
+          .children(`v${Math.max(draft.versionCount, 1)}`),
+        h.span
+          .class("pb-row-age")
+          .attrs({ title: exactTime(draft.updatedAt), "data-col": "age" })
+          .children(age),
       ),
       h.div.class("pb-row-actions").children(
         shared
@@ -563,6 +585,7 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
                 "data-size": "sm",
                 href: draft.shareUrl === "" ? draftPath(id, prefix) : draft.shareUrl,
                 rel: "noopener",
+                "data-row-action": "open",
               })
               .children("Open")
           : [
@@ -571,7 +594,8 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
                 .attrs({
                   "data-variant": "secondary",
                   "data-size": "sm",
-                  href: `${draftPath(id, prefix)}#share`,
+                  href: `${draftPath(id, prefix)}/share?return=${encodeURIComponent(dashPath(queryOf(model.data)))}`,
+                  "data-row-action": "share",
                 })
                 .children("Share"),
               PbMenu(h, {
@@ -579,6 +603,7 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
                 open: model.rowMenu === id,
                 label: `More actions for ${draft.title}`,
                 icon: "moreHorizontal",
+                triggerAttrs: { "data-row-action": "more" },
                 items: rowMenuItems(draft, model.data.view),
                 onOpenChange: (open) => Msg.SetRowMenu({ id, open }),
                 onPick: (value) => Msg.PickedRowMenu({ id, value }),
@@ -737,32 +762,32 @@ export const palette = (h: H, chrome: Chrome, model: Model) => {
     titleClass: "pb-palette-title",
     onOpenChange: (open) => (open ? Msg.OpenedPalette() : Msg.ClosedPalette()),
     children: [
-      Autocomplete(h, {
+      Combobox(h, {
         key: "palette-list",
         props: {
           open: false,
-          value: model.query,
+          value: null,
+          inputValue: model.query,
           items: items.map((item) => ({ value: item.value, label: item.label, group: item.group })),
           filter: "none",
-          mode: "list",
           inline: true,
-          autoHighlight: "always",
+          autoHighlight: true,
         },
         onEmit: {
           RequestedOpen: () => undefined,
           RequestedClose: () => undefined,
-          Updated: ({ value, reason }) =>
-            reason === "item-press"
-              ? Msg.PickedPalette({ label: value })
-              : Msg.EditedPalette({ value }),
+          Picked: ({ value }) =>
+            typeof value === "string" ? Msg.PickedPalette({ value }) : undefined,
+          RequestedInputValue: ({ inputValue, reason }) =>
+            reason === "item-press" ? undefined : Msg.EditedPalette({ value: inputValue }),
           Highlighted: ({ value }) => Msg.HighlightedPalette({ value }),
           Settled: () => undefined,
         },
-        view: (autocomplete) =>
+        view: (combobox) =>
           h.div.class("pb-palette-body").children(
-            autocomplete.inputGroup(h.div.class("pb-palette-input")).children(
+            combobox.inputGroup(h.div.class("pb-palette-input")).children(
               Icon(h, "search", { size: 16 }),
-              autocomplete.input(
+              combobox.input(
                 h.input.class("pb-input").attrs({
                   placeholder: "Search drafts and commands",
                   "aria-label": "Search drafts and commands",
@@ -771,10 +796,10 @@ export const palette = (h: H, chrome: Chrome, model: Model) => {
                 }),
               ),
             ),
-            autocomplete.list(h.div.class("pb-palette-list")).children(
-              autocomplete.groups.map((group) =>
-                autocomplete.group({ element: h.div, group: group.key ?? "" }).children(
-                  autocomplete
+            combobox.list(h.div.class("pb-palette-list")).children(
+              combobox.groups.map((group) =>
+                combobox.group({ element: h.div, group: group.key ?? "" }).children(
+                  combobox
                     .groupLabel({
                       element: h.div.class("pb-palette-group-label"),
                       group: group.key ?? "",
@@ -782,7 +807,7 @@ export const palette = (h: H, chrome: Chrome, model: Model) => {
                     .children(group.key ?? ""),
                   group.items.map((entry) => {
                     const item = byValue.get(entry.value);
-                    return autocomplete
+                    return combobox
                       .item({ element: h.div.class("pb-palette-item"), value: entry.value })
                       .children(
                         Icon(h, item?.icon ?? "search", { size: 16 }),
@@ -793,7 +818,7 @@ export const palette = (h: H, chrome: Chrome, model: Model) => {
                 ),
               ),
             ),
-            autocomplete.empty(h.div.class("pb-palette-empty")).children("No results"),
+            combobox.empty(h.div.class("pb-palette-empty")).children("No results"),
           ),
       }),
       h.div
@@ -958,6 +983,12 @@ export const activatePage = (h: H, chrome: Chrome, data: ActivateData) => {
             ),
           ),
       ),
+      data.code !== "" && !data.found
+        ? h.p
+            .class("pb-notice")
+            .attr("role", "alert")
+            .children("Pressbed cannot find that code. It can be wrong or expired.")
+        : undefined,
       data.found
         ? h.section.class("pb-card pb-card-pad").children(
             h.h2.children("Confirm this code"),

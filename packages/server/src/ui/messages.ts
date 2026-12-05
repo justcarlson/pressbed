@@ -6,6 +6,14 @@ import { DashboardData, Direction, GroupName, SortName, Theme, ViewName } from "
 export const UndoAction = Schema.Literals(["archive", "unarchive"]);
 export type UndoAction = typeof UndoAction.Type;
 
+/** One archive or unarchive that its toast can undo. `toastId` names that toast. */
+export const UndoEntry = Schema.Struct({
+  toastId: Schema.String,
+  ids: Schema.Array(Schema.String),
+  action: UndoAction,
+});
+export type UndoEntry = typeof UndoEntry.Type;
+
 export const Model = Schema.Struct({
   data: DashboardData,
   theme: Theme,
@@ -28,7 +36,10 @@ export const Model = Schema.Struct({
   query: Schema.String,
   /** The palette item the highlight is on, or "". */
   highlighted: Schema.String,
-  undo: Schema.NullOr(Schema.Struct({ ids: Schema.Array(Schema.String), action: UndoAction })),
+  /** The changes that open Undo toasts can still reverse, oldest first. */
+  undos: Schema.Array(UndoEntry),
+  /** Counts Undo toasts, so each one gets its own id. */
+  toastSeq: Schema.Number,
 });
 export type Model = typeof Model.Type;
 
@@ -39,13 +50,14 @@ export const Msg = UiSchema.TaggedEnum({
   ClosedPalette: {},
   EditedPalette: { value: Schema.String },
   HighlightedPalette: { value: Schema.NullOr(Schema.String) },
-  PickedPalette: { label: Schema.String },
+  PickedPalette: { value: Schema.String },
   // Overlays
   SetAccount: { open: Schema.Boolean },
   SetFilter: { open: Schema.Boolean },
   SetDisplay: { open: Schema.Boolean },
   SetRowMenu: { id: Schema.String, open: Schema.Boolean },
   ChoseTheme: { theme: Theme },
+  ToggledTheme: {},
   // Query
   EditedSearch: { value: Schema.String },
   SettledSearch: { seq: Schema.Number },
@@ -65,13 +77,15 @@ export const Msg = UiSchema.TaggedEnum({
   ClearedSelection: {},
   RequestedArchive: { ids: Schema.Array(Schema.String) },
   RequestedUnarchive: { ids: Schema.Array(Schema.String) },
-  Undid: {},
+  /** Undo the change behind the toast `toastId`. */
+  Undid: { toastId: Schema.String },
   FinishedPost: { ok: Schema.Boolean, refresh: Schema.Boolean },
   PickedRowMenu: { id: Schema.String, value: Schema.String },
   CopiedLink: { ok: Schema.Boolean },
   // Keyboard
   MovedCursor: { delta: Schema.Number },
   PressedEnter: {},
+  PressedEscape: {},
   PressedOpen: {},
   PressedSelect: {},
   PressedStar: {},

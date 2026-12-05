@@ -26,10 +26,18 @@ export const VIEW_LABELS: Readonly<Record<ViewName, string>> = {
   archived: "Archived",
 };
 
-export const SortName = Schema.Literals(["updated", "created", "title", "versions"]);
+export const SortName = Schema.Literals(["relevance", "updated", "created", "title", "versions"]);
 export type SortName = typeof SortName.Type;
-export const SORTS: ReadonlyArray<SortName> = ["updated", "created", "title", "versions"];
+/** Every sort. `relevance` ranks search results, so it applies only while `q` is set. */
+export const SORTS: ReadonlyArray<SortName> = [
+  "relevance",
+  "updated",
+  "created",
+  "title",
+  "versions",
+];
 export const SORT_LABELS: Readonly<Record<SortName, string>> = {
+  relevance: "Relevance",
   updated: "Updated",
   created: "Created",
   title: "Title",
@@ -37,6 +45,7 @@ export const SORT_LABELS: Readonly<Record<SortName, string>> = {
 };
 /** The sort names the store understands. `versions` is the store's `living`. */
 export const SORT_PARAM: Readonly<Record<SortName, string>> = {
+  relevance: "relevance",
   updated: "updated",
   created: "created",
   title: "title",
@@ -222,10 +231,13 @@ export const normalizeDashboard = (raw: unknown): DashboardData => {
   const state: Loose = isLoose(raw) ? raw : {};
   const counts: Loose = isLoose(state["counts"]) ? state["counts"] : {};
   const sort = text(state["sort"]);
+  const q = text(state["q"]);
+  const named =
+    sort === "living" ? "versions" : oneOf(sort, SORTS, q === "" ? "updated" : "relevance");
   return {
     view: oneOf(state["view"], VIEWS, "active"),
-    q: text(state["q"]),
-    sort: sort === "living" ? "versions" : oneOf(sort, SORTS, "updated"),
+    q,
+    sort: named === "relevance" && q === "" ? "updated" : named,
     direction: oneOf(state["direction"], ["asc", "desc"] as const, "desc"),
     group: oneOf(state["group"], GROUPS, "time"),
     tag: text(state["tag"]),
@@ -381,7 +393,14 @@ export const dashPath = (
   const params = new URLSearchParams();
   if (query.view !== "active") params.set("view", query.view);
   if (query.q !== "") params.set("q", query.q);
-  if (query.sort !== "updated") params.set("sort", SORT_PARAM[query.sort]);
+  // With a search, the store ranks by relevance unless it gets a sort, so `updated` is explicit.
+  if (
+    query.q !== ""
+      ? query.sort !== "relevance"
+      : query.sort !== "updated" && query.sort !== "relevance"
+  ) {
+    params.set("sort", SORT_PARAM[query.sort]);
+  }
   if (query.direction !== defaultDirection(query.sort)) params.set("dir", query.direction);
   if (query.group !== "time") params.set("group", query.group);
   if (query.tag !== "") params.set("tag", query.tag);
@@ -440,6 +459,15 @@ export interface SnippetPart {
   readonly mark: boolean;
 }
 
+/** The store escapes snippet text. Decode it once, with `&amp;` last so `&amp;lt;` stays `&lt;`. */
+const decodeEntities = (text: string): string =>
+  text
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&");
+
 export const snippetParts = (snippet: string): ReadonlyArray<SnippetPart> => {
   if (snippet === "") return [];
   const pieces = snippet.split(/(<mark>|<\/mark>)/u);
@@ -451,7 +479,8 @@ export const snippetParts = (snippet: string): ReadonlyArray<SnippetPart> => {
     else if (piece !== "") parts.push({ text: piece, mark: marked });
   }
   // Anything that still looks like markup is shown as plain text.
-  return parts.some((part) => /[<>]/u.test(part.text)) ? [{ text: snippet, mark: false }] : parts;
+  if (parts.some((part) => /[<>]/u.test(part.text))) return [{ text: snippet, mark: false }];
+  return parts.map((part) => ({ text: decodeEntities(part.text), mark: part.mark }));
 };
 
 export const THEME_COLORS: Readonly<Record<"light" | "dark", string>> = {

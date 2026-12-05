@@ -24,8 +24,8 @@ export const MANAGEMENT_CSS = `
 .pb-account-who span { color: var(--muted-foreground); font-size: var(--text-12); overflow-wrap: anywhere; }
 .pb-account-section { display: grid; gap: var(--space-1); padding-top: var(--space-3); border-top: 1px solid var(--border); }
 .pb-account-section > .pb-account-heading { color: var(--muted-foreground); font-size: var(--text-12); font-weight: 500; }
-.pb-segmented { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; width: 100%; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--background); }
-.pb-segmented .pb-button { border-color: transparent; background: transparent; height: var(--control-sm); padding: 0 var(--space-2); color: var(--muted-foreground); font-weight: 500; box-shadow: none; }
+.pb-segmented { display: flex; align-items: stretch; gap: 2px; width: 100%; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--background); }
+.pb-segmented .pb-button { flex: 1 0 auto; border-color: transparent; background: transparent; height: var(--control-sm); padding: 0 var(--space-2); color: var(--muted-foreground); font-weight: 500; box-shadow: none; white-space: nowrap; }
 .pb-segmented .pb-button:hover { color: var(--foreground); }
 .pb-segmented .pb-button[aria-pressed="true"] { background: var(--surface-2); border-color: var(--border-strong); color: var(--foreground); }
 .pb-link-row { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-md); padding: 0 var(--space-2); margin: 0 calc(var(--space-2) * -1); border-radius: var(--radius-sm); color: var(--foreground); text-decoration: none; font-size: var(--text-13); background: none; border: 0; width: calc(100% + var(--space-4)); font-family: inherit; cursor: pointer; text-align: left; }
@@ -55,7 +55,8 @@ export const MANAGEMENT_CSS = `
 .pb-search > .pb-kbd { position: absolute; right: 8px; top: 8px; }
 .pb-toolbar .pb-button { height: 36px; }
 .pb-toolbar .pb-popover-root .pb-button { gap: 6px; }
-.pb-filter-panel, .pb-display-panel { display: grid; gap: var(--space-3); min-width: 280px; }
+.pb-filter-panel { display: grid; gap: var(--space-3); min-width: 280px; }
+.pb-display-panel { display: grid; gap: var(--space-3); min-width: min(356px, calc(100vw - 32px)); }
 .pb-field { display: grid; gap: var(--space-1); }
 .pb-field > .pb-field-label { color: var(--muted-foreground); font-size: var(--text-12); font-weight: 500; }
 .pb-choice-row { display: flex; flex-wrap: wrap; gap: var(--space-1); }
@@ -118,10 +119,13 @@ export const MANAGEMENT_CSS = `
 .pb-row-select { display: none; }
 @media (hover: hover) {
   .pb-row-select {
-    position: absolute; z-index: 1; left: -26px; top: 0; bottom: 0; width: 24px;
+    position: absolute; z-index: 1; left: calc(var(--gutter) * -1); top: 0; bottom: 0; width: var(--gutter);
     display: grid; place-items: center; opacity: 0;
   }
   .pb-row:hover .pb-row-select, .pb-row:focus-within .pb-row-select, .pb-row[data-selected] .pb-row-select, .pb-list[data-selecting] .pb-row-select { opacity: 1; }
+}
+@media (hover: hover) and (min-width: 1260px) {
+  .pb-row-select { left: -28px; width: 28px; padding-right: 4px; }
 }
 .pb-row .pb-checkbox-label { justify-content: center; }
 .pb-star { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted-foreground); cursor: pointer; }

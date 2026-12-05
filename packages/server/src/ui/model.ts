@@ -421,7 +421,9 @@ const VISIBILITY_ORDER = ["private", "workspace", "authenticated", "link"] as co
 
 export const accessLabel = (visibility: string, workspace: string): string =>
   visibility === "workspace"
-    ? `Everyone in ${workspace === "" ? "this workspace" : workspace}`
+    ? workspace === ""
+      ? "Everyone in this workspace"
+      : `Everyone in the ${workspace} workspace`
     : visibility === "authenticated"
       ? "Anyone signed in"
       : visibility === "link"
@@ -449,8 +451,7 @@ export const normalizeSharing = (raw: unknown): SharingData => {
     .filter((value) => allowed.length === 0 || allowed.includes(value) || value === visibility)
     .map((value) => ({
       value,
-      label:
-        value === "workspace" ? "Everyone in the owner workspace" : accessLabel(value, workspace),
+      label: accessLabel(value, workspace),
     }));
   const grants = list(sharing["grants"]).flatMap((item): ReadonlyArray<Grantee> => {
     if (!isLoose(item)) return [];

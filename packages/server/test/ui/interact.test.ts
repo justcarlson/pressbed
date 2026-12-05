@@ -97,7 +97,7 @@ layer(TestHost.layer(), { buildPerTest: true })("management interactions", (it) 
     Effect.gen(function* () {
       const calls = makeCalls();
       const play = yield* mount(three(), calls);
-      const toggle = HtmlLocator.role("button", { name: /Favorites · 1/u });
+      const toggle = HtmlLocator.role("button", { name: /Favorites 1/u });
       yield* play.expect(toggle).toHaveAttribute("aria-expanded", "true");
       yield* play.click(toggle);
       yield* play.expect(toggle).toHaveAttribute("aria-expanded", "false");

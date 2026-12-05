@@ -446,7 +446,8 @@ const favorites = (h: H, model: Model, prefix: string) => {
         PbCollapsible(h, {
           key: "favorites",
           open: model.favOpen,
-          trigger: `Favorites · ${data.favorites.length}`,
+          trigger: "Favorites",
+          count: data.favorites.length,
           onOpenChange: (open) => Msg.ToggledFavOpen({ open }),
           children: [
             h.div

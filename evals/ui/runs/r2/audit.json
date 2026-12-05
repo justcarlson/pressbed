@@ -1,0 +1,5375 @@
+{
+  "runId": "ui-2026-12-05T08-30-52-823Z",
+  "baseUrl": "http://127.0.0.1:39657",
+  "rubricVersion": "1.0.0",
+  "generatedAt": "2026-12-05T08:32:23.289Z",
+  "results": [
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "14 samples, lowest 6.91"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "plumb-line",
+      "pass": true,
+      "detail": "4 columns within 2px (max 0px)"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "row-action-wrap",
+      "pass": true,
+      "detail": "22 rows, no wrap"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "10 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "14 samples, lowest 6.45"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "plumb-line",
+      "pass": true,
+      "detail": "4 columns within 2px (max 0px)"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "row-action-wrap",
+      "pass": true,
+      "detail": "22 rows, no wrap"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "10 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "13 samples, lowest 6.91"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "plumb-line",
+      "pass": true,
+      "detail": "4 columns within 2px (max 0px)"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "row-action-wrap",
+      "pass": true,
+      "detail": "22 rows, no wrap"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "10 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "13 samples, lowest 6.45"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "plumb-line",
+      "pass": true,
+      "detail": "4 columns within 2px (max 0px)"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "row-action-wrap",
+      "pass": true,
+      "detail": "22 rows, no wrap"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "10 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 6.91"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "plumb-line",
+      "pass": true,
+      "detail": "4 columns within 2px (max 0px)"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "row-action-wrap",
+      "pass": true,
+      "detail": "22 rows, no wrap"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "10 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "82 targets, all 44px or more"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 6.45"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "plumb-line",
+      "pass": true,
+      "detail": "4 columns within 2px (max 0px)"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "row-action-wrap",
+      "pass": true,
+      "detail": "22 rows, no wrap"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "10 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "82 targets, all 44px or more"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 6.91"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "plumb-line",
+      "pass": true,
+      "detail": "4 columns within 2px (max 0px)"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "row-action-wrap",
+      "pass": true,
+      "detail": "22 rows, no wrap"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "10 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "82 targets, all 44px or more"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 6.45"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "plumb-line",
+      "pass": true,
+      "detail": "4 columns within 2px (max 0px)"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "row-action-wrap",
+      "pass": true,
+      "detail": "22 rows, no wrap"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "10 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "82 targets, all 44px or more"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 6.91"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "plumb-line",
+      "pass": true,
+      "detail": "4 columns within 2px (max 0px)"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "row-action-wrap",
+      "pass": true,
+      "detail": "22 rows, no wrap"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "10 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 6.45"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "plumb-line",
+      "pass": true,
+      "detail": "4 columns within 2px (max 0px)"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "row-action-wrap",
+      "pass": true,
+      "detail": "22 rows, no wrap"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "10 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "11 samples, lowest 6.91"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "8 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "11 samples, lowest 7.03"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "8 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 6.91"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "8 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 7.03"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "8 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "8 samples, lowest 6.91"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "8 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "27 targets, all 44px or more"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "8 samples, lowest 7.03"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "8 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "27 targets, all 44px or more"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "8 samples, lowest 6.91"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "8 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "27 targets, all 44px or more"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "8 samples, lowest 7.03"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "8 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "27 targets, all 44px or more"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "9 samples, lowest 6.91"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "8 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "9 samples, lowest 7.03"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "8 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-favorites",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "14 samples, lowest 6.91"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "5 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "14 samples, lowest 7.03"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "5 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "14 samples, lowest 6.91"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "5 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "14 samples, lowest 7.03"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "5 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "13 samples, lowest 6.91"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "5 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "17 targets, all 44px or more"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "13 samples, lowest 7.03"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "5 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "17 targets, all 44px or more"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "13 samples, lowest 6.91"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "5 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "17 targets, all 44px or more"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "13 samples, lowest 7.03"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "5 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "17 targets, all 44px or more"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "14 samples, lowest 6.91"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "5 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "14 samples, lowest 7.03"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "5 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "dashboard-empty",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "connect",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "connect",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "connect",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "15 samples, lowest 5.87"
+    },
+    {
+      "surface": "connect",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "connect",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "connect",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "connect",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "15 samples, lowest 5.55"
+    },
+    {
+      "surface": "connect",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "connect",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "connect",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "connect",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "15 samples, lowest 5.87"
+    },
+    {
+      "surface": "connect",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "connect",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "connect",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "connect",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "15 samples, lowest 5.55"
+    },
+    {
+      "surface": "connect",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "connect",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "connect",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "connect",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "13 samples, lowest 5.87"
+    },
+    {
+      "surface": "connect",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "connect",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "14 targets, all 44px or more"
+    },
+    {
+      "surface": "connect",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "connect",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "connect",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "13 samples, lowest 5.55"
+    },
+    {
+      "surface": "connect",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "connect",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "14 targets, all 44px or more"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "13 samples, lowest 5.87"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "14 targets, all 44px or more"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "13 samples, lowest 5.55"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "14 targets, all 44px or more"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "13 samples, lowest 5.87"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "13 samples, lowest 5.55"
+    },
+    {
+      "surface": "connect",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "18 samples, lowest 5.87"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "13 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "18 samples, lowest 4.56"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "13 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "18 samples, lowest 5.87"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "13 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "18 samples, lowest 4.56"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "13 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "17 samples, lowest 5.87"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "13 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "32 targets, all 44px or more"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "17 samples, lowest 4.56"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "13 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "32 targets, all 44px or more"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "17 samples, lowest 5.87"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "13 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "32 targets, all 44px or more"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "17 samples, lowest 4.56"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "13 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "32 targets, all 44px or more"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "17 samples, lowest 5.87"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "13 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "17 samples, lowest 4.56"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "13 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "11 samples, lowest 6.91"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "0 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "11 samples, lowest 7.03"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "0 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 6.91"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "0 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 7.03"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "0 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "9 samples, lowest 7.36"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "0 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "22 targets, all 44px or more"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "9 samples, lowest 7.41"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "0 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "22 targets, all 44px or more"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "9 samples, lowest 7.36"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "0 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "22 targets, all 44px or more"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "9 samples, lowest 7.41"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "0 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "22 targets, all 44px or more"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 7.36"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "0 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 7.41"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-raw-select",
+      "pass": true,
+      "detail": "no raw <select> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-raw-details",
+      "pass": true,
+      "detail": "no raw <details> in app"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "tabular-nums",
+      "pass": true,
+      "detail": "0 .pb-tabular use tabular-nums"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-empty-code",
+      "pass": true,
+      "detail": "no empty <code>"
+    },
+    {
+      "surface": "draft-share",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "no-raw-bytes",
+      "pass": true,
+      "detail": "no raw byte counts"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "6 samples, lowest 7.36"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "6 samples, lowest 7.73"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "6 samples, lowest 7.36"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "6 samples, lowest 7.73"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "6 samples, lowest 7.36"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "2 targets, all 44px or more"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "6 samples, lowest 7.73"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "2 targets, all 44px or more"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "6 samples, lowest 7.36"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "2 targets, all 44px or more"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "6 samples, lowest 7.73"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "2 targets, all 44px or more"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "6 samples, lowest 7.36"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "6 samples, lowest 7.73"
+    },
+    {
+      "surface": "sign-in",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "12 samples, lowest 6.91"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "12 samples, lowest 7.03"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "12 samples, lowest 6.91"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "12 samples, lowest 7.03"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 7.36"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "9 targets, all 44px or more"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 7.41"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "9 targets, all 44px or more"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 7.36"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "9 targets, all 44px or more"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 7.41"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "9 targets, all 44px or more"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 7.36"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "10 samples, lowest 7.41"
+    },
+    {
+      "surface": "cli-auth",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "9 samples, lowest 6.91"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 1440 fits 1440"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "9 samples, lowest 7.03"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "desktop",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "9 samples, lowest 6.91"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "tablet",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 768 fits 768"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "9 samples, lowest 7.03"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "tablet",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "7 samples, lowest 7.76"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "mobile",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "9 targets, all 44px or more"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 390 fits 390"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "7 samples, lowest 7.41"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "mobile",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "9 targets, all 44px or more"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "7 samples, lowest 7.76"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-portrait",
+      "theme": "dark",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "9 targets, all 44px or more"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 382 fits 382"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "7 samples, lowest 7.41"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-portrait",
+      "theme": "light",
+      "check": "touch-targets",
+      "pass": true,
+      "detail": "9 targets, all 44px or more"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "contrast",
+      "pass": true,
+      "detail": "7 samples, lowest 7.76"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-landscape",
+      "theme": "dark",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#09090b matches the dark page"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "overflow",
+      "pass": true,
+      "detail": "scrollWidth 594 fits 594"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "console-clean",
+      "pass": true,
+      "detail": "no console error, page error or HTTP 400+"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "contrast",
+      "pass": true,
+      "detail": "7 samples, lowest 7.41"
+    },
+    {
+      "surface": "cli-activate",
+      "viewport": "folded-landscape",
+      "theme": "light",
+      "check": "theme-color",
+      "pass": true,
+      "detail": "#fafafa matches the light page"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "flow-search",
+      "pass": true,
+      "detail": "rows 22 -> 0 with no Apply button"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "flow-theme",
+      "pass": true,
+      "detail": "data-theme dark -> light"
+    },
+    {
+      "surface": "dashboard",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "flow-share",
+      "pass": true,
+      "detail": "the share page opened"
+    },
+    {
+      "surface": "draft-detail",
+      "viewport": "desktop",
+      "theme": "dark",
+      "check": "flow-delete",
+      "pass": true,
+      "detail": "a confirmation dialog asked first"
+    }
+  ],
+  "summary": {
+    "total": 670,
+    "passed": 670,
+    "failed": 0,
+    "passRate": 1,
+    "failedByCheck": {}
+  }
+}

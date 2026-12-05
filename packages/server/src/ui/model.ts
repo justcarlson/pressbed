@@ -9,6 +9,9 @@ import { UiSchema } from "effect/ui";
 export const Theme = Schema.Literals(["system", "light", "dark"]);
 export type Theme = typeof Theme.Type;
 
+export const ShareOutcome = Schema.Literals(["ok", "cancelled", "failed"]);
+export type ShareOutcome = typeof ShareOutcome.Type;
+
 export const ViewName = Schema.Literals(["active", "favorites", "living", "shared", "archived"]);
 export type ViewName = typeof ViewName.Type;
 export const VIEWS: ReadonlyArray<ViewName> = [
@@ -200,6 +203,7 @@ export const SharingData = Schema.Struct({
   canMove: Schema.Boolean,
   shareUrl: Schema.String,
   publicUrl: Schema.String,
+  copyNote: Schema.String,
 });
 export type SharingData = typeof SharingData.Type;
 
@@ -507,6 +511,7 @@ export const normalizeSharing = (raw: unknown): SharingData => {
       ? [{ name: text(item["name"]), members: count(item["memberCount"]) }]
       : [],
   );
+  const rawCopyNote = text(sharing["copyNote"]).trim();
   return {
     draftId: text(sharing["draftId"]),
     workspace,
@@ -518,6 +523,7 @@ export const normalizeSharing = (raw: unknown): SharingData => {
     canMove: flag(sharing["canMoveWorkspace"]),
     shareUrl: text(sharing["shareUrl"]),
     publicUrl: text(sharing["publicUrl"]),
+    copyNote: rawCopyNote !== "" ? rawCopyNote : defaultCopyNote(visibility, workspace, grants),
   };
 };
 
@@ -565,6 +571,33 @@ const joinNames = (names: ReadonlyArray<string>): string => {
   if (names.length <= 1) return names[0] ?? "";
   const shown = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} others`] : names;
   return `${shown.slice(0, -1).join(", ")} and ${shown.at(-1) ?? ""}`;
+};
+
+const defaultCopyNote = (
+  visibility: string,
+  workspace: string,
+  grants: ReadonlyArray<Grantee>,
+): string => {
+  if (visibility === "link") return "anyone with the link can open it";
+  if (visibility === "authenticated") return "everyone signed in can open it";
+  if (visibility === "workspace") {
+    return workspace === ""
+      ? "members of this workspace can open it"
+      : `members of the ${workspace} workspace can open it`;
+  }
+  const editors = grants.filter((grant) => grant.role === "editor").map((grant) => grant.name);
+  const viewers = grants.filter((grant) => grant.role !== "editor").map((grant) => grant.name);
+  if (editors.length > 0) return `you and ${joinNames(editors)} can edit`;
+  if (viewers.length > 0) return `you and ${joinNames(viewers)} can view`;
+  return "only you can open it";
+};
+
+/** The audience part of the copy confirmation toast, such as `only you can open it`. */
+export const copyNoteOf = (sharing: SharingData): string => {
+  const note = sharing.copyNote.trim();
+  return note !== ""
+    ? note
+    : defaultCopyNote(sharing.visibility, sharing.workspace, sharing.grants);
 };
 
 /** Who can open the draft, as full sentences: `Only invited people can open this. Zach can edit.` */

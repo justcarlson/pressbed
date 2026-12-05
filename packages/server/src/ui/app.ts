@@ -4,7 +4,8 @@
  * Everything outside the view goes through the `Browser` service, so tests swap in a fake.
  */
 import { Effect, Layer, Schema } from "effect";
-import { Command, Component } from "effect/ui";
+import { fromEffect } from "effect/Stream";
+import { Command, Component, Subscription } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Toaster } from "effect/ui/kit";
 import { PbToastHost } from "../design-system/index.ts";
@@ -325,14 +326,34 @@ export class DeleteDraft extends Command.Service<DeleteDraft>()("pressbed/ui/Del
 
 /** Copy text for one copy button, which then shows "Copied". */
 export class CopyKey extends Command.Service<CopyKey>()("pressbed/ui/CopyKey", {
-  args: { key: Schema.String, text: Schema.String },
+  args: { key: Schema.String, text: Schema.String, note: Schema.optional(Schema.String) },
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const browser = yield* Browser;
-      return ({ key, text }): Effect.Effect<Msg> =>
-        browser.copy(text).pipe(Effect.map((ok) => Msg.Copied({ key, ok })));
+      return ({ key, text, note }): Effect.Effect<Msg> =>
+        browser
+          .copy(text)
+          .pipe(
+            Effect.map((ok) =>
+              note === undefined ? Msg.Copied({ key, ok }) : Msg.Copied({ key, ok, note }),
+            ),
+          );
+    }),
+  );
+}
+
+/** Share a link through the browser's native share sheet. */
+export class ShareLink extends Command.Service<ShareLink>()("pressbed/ui/ShareLink", {
+  args: { title: Schema.String, url: Schema.String },
+  success: Msg,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const browser = yield* Browser;
+      return ({ title, url }): Effect.Effect<Msg> =>
+        browser.share({ title, url }).pipe(Effect.map((outcome) => Msg.FinishedShare({ outcome })));
     }),
   );
 }
@@ -370,6 +391,7 @@ export const ManagementCommands = Layer.mergeAll(
   PostSharing.layer,
   DeleteDraft.layer,
   CopyKey.layer,
+  ShareLink.layer,
   ResetCopy.layer,
 );
 
@@ -429,6 +451,7 @@ const initialModel = (props: AppProps): Model => {
     auditVersion: 0,
     copied: "",
     copySeq: 0,
+    canShare: false,
     tagInput: "",
     inviteOpen: false,
     inviteInput: "",
@@ -857,17 +880,32 @@ export const ManagementApp = Html.component({
         );
       },
       SetAudit: ($, { version }) => $.evolve({ auditVersion: version }),
-      Copy: ($, { key, text }) => $.run(CopyKey.make({ key, text })),
-      Copied: ($, { key, ok }) => {
+      Copy: ($, { key, text, note }) =>
+        $.run(CopyKey.make(note === undefined ? { key, text } : { key, text, note })),
+      Copied: ($, { key, ok, note }) => {
         if (!ok) {
           return $.run(
             Notify.make({ id: "copied", title: "Could not copy the link", type: "error" }),
           );
         }
         const seq = $.model.copySeq + 1;
-        return $.evolve({ copied: key, copySeq: seq }).run(ResetCopy.make({ seq }));
+        const next = $.evolve({ copied: key, copySeq: seq });
+        const trimmed = (note ?? "").trim();
+        return trimmed === ""
+          ? next.run(ResetCopy.make({ seq }))
+          : next.run(
+              ResetCopy.make({ seq }),
+              Notify.make({ id: "copied", title: `Link copied · ${trimmed}`, type: "success" }),
+            );
       },
       ResetCopied: ($, { seq }) => (seq === $.model.copySeq ? $.evolve({ copied: "" }) : $.model),
+      DetectedShare: ($, { available }) =>
+        available === $.model.canShare ? $.model : $.evolve({ canShare: available }),
+      Shared: ($, { title, url }) => (url === "" ? $.model : $.run(ShareLink.make({ title, url }))),
+      FinishedShare: ($, { outcome }) =>
+        outcome === "failed"
+          ? $.run(Notify.make({ id: "shared", title: "Could not share the link", type: "error" }))
+          : $.model,
       EditedTag: ($, { value }) => $.evolve({ tagInput: value }),
       AddedTag: ($) => {
         const detail = $.model.detail;
@@ -1027,6 +1065,18 @@ export const ManagementApp = Html.component({
               ]
             : []),
         ]),
+        ...(Page.is("Detail")(props.page) || Page.is("Share")(props.page)
+          ? [
+              Subscription.make(
+                "native-share",
+                fromEffect(
+                  Effect.flatMap(Browser, (browser) => browser.canShare).pipe(
+                    Effect.map((available) => Msg.DetectedShare({ available })),
+                  ),
+                ),
+              ),
+            ]
+          : []),
       ];
     },
   })

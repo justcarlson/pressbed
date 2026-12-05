@@ -19,6 +19,7 @@ import { type Model, Msg } from "./messages.ts";
 import {
   accessSentence,
   type Chrome,
+  copyNoteOf,
   type DetailData,
   exactBytes,
   exactTime,
@@ -193,7 +194,12 @@ const summaryCard = (h: H, chrome: Chrome, model: Model, detail: DetailData) => 
                 h.dd.children(timeTag(h, latest.createdAt, chrome.now)),
               ),
             ),
-      link === "" ? undefined : copyBar(h, model, "summary", link, false),
+      link === ""
+        ? undefined
+        : copyBar(h, model, "summary", link, false, {
+            note: copyNoteOf(detail.sharing),
+            shareTitle: detail.title,
+          }),
     );
 };
 

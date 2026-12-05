@@ -1,7 +1,7 @@
 /** Fixtures and a recording `Browser` for the management app tests. */
 import { Effect, Layer } from "effect";
 import { Browser, type BrowserApi } from "../../src/ui/browser.ts";
-import type { AppProps, Chrome, Draft } from "../../src/ui/model.ts";
+import type { AppProps, Chrome, Draft, ShareOutcome } from "../../src/ui/model.ts";
 import { dashboardProps } from "../../src/ui/session.ts";
 
 export const NOW = Date.parse("2026-12-05T12:00:00Z");
@@ -62,6 +62,8 @@ export interface Calls {
   readonly themes: Array<string>;
   readonly fetched: Array<string>;
   readonly focused: Array<string>;
+  readonly copied: Array<string>;
+  readonly shared: Array<{ readonly title: string; readonly url: string }>;
 }
 
 export const makeCalls = (): Calls => ({
@@ -71,13 +73,22 @@ export const makeCalls = (): Calls => ({
   themes: [],
   fetched: [],
   focused: [],
+  copied: [],
+  shared: [],
 });
+
+export interface RecordingBrowserOptions {
+  readonly canShare?: boolean;
+  readonly shareOutcome?: ShareOutcome;
+  readonly copyOk?: boolean;
+}
 
 /** A `Browser` that records what the app asks of the page. `json` answers `getJson`. */
 export const recordingBrowser = (
   calls: Calls,
   json?: (path: string) => unknown,
   answer?: (path: string, body: unknown) => unknown,
+  options: RecordingBrowserOptions = {},
 ) =>
   Layer.succeed(
     Browser,
@@ -105,7 +116,17 @@ export const recordingBrowser = (
       applyTheme: (theme) => Effect.sync(() => void calls.themes.push(theme)),
       shownTheme: Effect.succeed("dark"),
       focusHandlesEnter: Effect.succeed(false),
-      copy: () => Effect.succeed(true),
+      copy: (text) =>
+        Effect.sync(() => {
+          calls.copied.push(text);
+          return options.copyOk ?? true;
+        }),
+      canShare: Effect.succeed(options.canShare ?? false),
+      share: (input) =>
+        Effect.sync(() => {
+          calls.shared.push(input);
+          return options.shareOutcome ?? "ok";
+        }),
     } satisfies BrowserApi),
   );
 
@@ -123,8 +144,8 @@ export const sharingRaw = (patch: Readonly<Record<string, unknown>> = {}) => ({
   },
   movableWorkspaces: [],
   canMoveWorkspace: false,
-  shareUrl: "https://pb.example/d/alpha",
-  publicUrl: "",
+  shareUrl: "https://pb.example/d/alpha/share",
+  publicUrl: "https://pb.example/d/alpha",
   ...patch,
 });
 
@@ -138,7 +159,7 @@ export const detailRaw = (patch: Readonly<Record<string, unknown>> = {}) => ({
     favorite: false,
     archived: false,
     disabled: false,
-    shareUrl: "https://pb.example/d/alpha",
+    shareUrl: "https://pb.example/d/alpha/share",
     versionBaseUrl: "https://pb.example/d/alpha",
     updatedAt: "2026-12-05T10:00:00Z",
     ...patch,

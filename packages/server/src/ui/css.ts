@@ -382,7 +382,7 @@ export const MANAGEMENT_CSS = `
 .pb-summary-stats dt { color: var(--muted-foreground); font-size: var(--text-12); }
 .pb-summary-stats dd { margin: 0; font-weight: 500; }
 .pb-copy-bar { display: flex; gap: var(--space-2); min-width: 0; }
-.pb-copy-url { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: var(--text-13); color: var(--muted-foreground); }
+.pb-copy-url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono); font-size: var(--text-13); color: var(--muted-foreground); }
 .pb-copy-bar .pb-button { flex: none; }
 .pb-num, .pb-table th.pb-num { text-align: right; font-variant-numeric: tabular-nums; }
 .pb-version-table th, .pb-version-table td { padding-left: 10px; padding-right: 10px; }
@@ -484,8 +484,13 @@ export const MANAGEMENT_CSS = `
 
 /* Share panel: one view in the dialog and on the standalone page. */
 .pb-share-page { display: grid; justify-items: center; gap: var(--space-3); }
-.pb-share-page > .pb-notice { width: min(100%, 520px); margin: 0; }
-.pb-share-card.pb-dialog { width: min(100%, 520px); max-height: none; overflow: visible; box-shadow: var(--shadow-card); border: 1px solid var(--border); }
+.pb-share-page > .pb-notice { width: min(100%, 720px); margin: 0; }
+/* Wide enough that a seeded share URL (about 340-400px of mono text) fits the read-only field. */
+.pb-share-card { display: grid; gap: var(--space-5); width: min(100%, 720px); min-width: 0; padding: var(--space-6); }
+.pb-share-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 0; }
+.pb-share-card-title { margin: 0; min-width: 0; font-size: var(--text-16); line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
+.pb-share-card-head .pb-icon-button { flex: none; }
+.pb-share-card-foot { display: flex; justify-content: flex-end; gap: var(--space-2); }
 .pb-share-panel { display: grid; gap: var(--space-5); min-width: 0; }
 /* Invite and people rows share one grid, so role selects and the trailing buttons line up. */
 .pb-share-col { display: grid; grid-template-columns: minmax(0, 1fr) 112px auto; gap: var(--space-3) var(--space-2); align-content: start; min-width: 0; }
@@ -511,7 +516,7 @@ export const MANAGEMENT_CSS = `
 .pb-share-footer .pb-copy-bar { flex: 1; }
 .pb-share-footer a.pb-icon-button { flex: none; }
 @media (max-width: 560px) {
-  .pb-share-card.pb-dialog { width: 100%; padding: var(--space-4); }
+  .pb-share-card { width: 100%; padding: var(--space-4); }
   .pb-share-col { grid-template-columns: minmax(0, 1fr) 104px auto; }
   .pb-share-ident { gap: var(--space-2); }
   .pb-share-invite > :first-child { grid-column: 1 / -1; }
@@ -520,15 +525,15 @@ export const MANAGEMENT_CSS = `
 }
 /* A phone: the whole link on line 1, then Copy link (and Share on mobile) and open-link on line 2. */
 @media (max-width: 480px) {
-  .pb-copy-bar:has([data-native-share]) { flex-wrap: wrap; }
-  .pb-copy-bar:has([data-native-share]) .pb-copy-url { flex: 1 1 100%; }
-  .pb-copy-bar:has([data-native-share]) .pb-button { flex: 1 1 auto; }
+  .pb-copy-bar { flex-wrap: wrap; }
+  .pb-copy-bar .pb-copy-url { flex: 1 1 100%; }
+  .pb-copy-bar .pb-button { flex: 1 1 auto; }
   .pb-share-footer .pb-copy-bar { display: contents; }
   .pb-share-footer .pb-copy-url { flex: 1 1 100%; }
   .pb-share-footer .pb-copy-bar .pb-button { flex: 1 1 auto; }
 }
 @media (max-height: 420px) and (orientation: landscape) and (min-width: 820px) {
-  .pb-share-card.pb-dialog { width: min(100%, 880px); }
+  .pb-share-card { width: min(100%, 880px); }
   .pb-share-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
   .pb-share-dialog.pb-dialog { width: min(100%, 880px); }
 }

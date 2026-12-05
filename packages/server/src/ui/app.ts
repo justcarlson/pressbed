@@ -989,10 +989,6 @@ export const ManagementApp = Html.component({
           notice: "",
           ...($.model.detail === null ? {} : { detail: { ...$.model.detail, sharing } }),
         }),
-      ClosedSharePage: ($) =>
-        Page.is("Share")($.props.page)
-          ? $.run(Go.make({ href: $.props.page.share.returnPath }))
-          : $.model,
 
       // Connect
       ChoseConnectTab: ($, { value }) => $.evolve({ connectTab: value }),
@@ -1014,7 +1010,14 @@ export const ManagementApp = Html.component({
         Keys: () => "API keys",
         Activate: () => "Activate CLI",
         Detail: ({ detail }) => [drafts, { label: (model.detail ?? detail).title }],
-        Share: ({ share }) => [drafts, { label: share.title }, { label: "Share" }],
+        Share: ({ share }) => [
+          drafts,
+          {
+            label: share.title,
+            href: draftPath(share.sharing.draftId, pathPrefix(chrome.baseUrl)),
+          },
+          { label: "Share" },
+        ],
         Connect: () => "Connect",
       });
       return PbToastHost(h, {

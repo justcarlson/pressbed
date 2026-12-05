@@ -198,7 +198,7 @@ const choice = (h: H, label: string, pressed: boolean, message: Msg) =>
   Button(h, { size: "sm", onPress: message })
     .class("pb-choice")
     .attr("aria-pressed", aria(pressed))
-    .children(label);
+    .children(pressed ? Icon(h, "check", { size: 12 }) : undefined, label);
 
 const field = (h: H, label: string, body: ReadonlyArray<unknown>) =>
   h.div.class("pb-field").children(h.span.class("pb-field-label").children(label), body as never);
@@ -540,6 +540,7 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
       "data-draft-row": "",
       "data-draft-id": id,
       "data-cursor": model.cursor === id ? "" : undefined,
+      "data-menu-open": model.rowMenu === id ? "" : undefined,
       "data-selected": selected ? "" : undefined,
       "data-archived": draft.archived ? "" : undefined,
       "data-disabled": draft.disabled ? "" : undefined,
@@ -650,6 +651,13 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
     );
 };
 
+/** The same terminal command the Connect page shows first: the default npx spec, then this server. */
+const CONNECT_NPX_SPEC = "github:justcarlson/pressbed";
+const shellWord = (text: string): string =>
+  /^[\w@%+=:,./-]+$/u.test(text) ? text : `'${text.replace(/'/gu, `'"'"'`)}'`;
+const connectCommand = (baseUrl: string): string =>
+  `npx -y ${CONNECT_NPX_SPEC} connect ${shellWord(baseUrl.replace(/\/+$/u, ""))}`;
+
 const emptyState = (h: H, chrome: Chrome, data: DashboardData) => {
   if (hasActiveFilter(data)) {
     return EmptyState(h, {
@@ -671,7 +679,7 @@ const emptyState = (h: H, chrome: Chrome, data: DashboardData) => {
       icon: "terminal",
       title: "Connect to publish",
       description: "Connect your terminal or agent, then publish your first draft.",
-      command: "npx pressbed connect",
+      command: connectCommand(chrome.baseUrl),
       actions: [
         h.a
           .class("pb-button")
@@ -689,6 +697,12 @@ const emptyState = (h: H, chrome: Chrome, data: DashboardData) => {
             href: `${pathPrefix(chrome.baseUrl)}/connect#self-host`,
           })
           .children("Deploy your own"),
+        // Drafts others shared are one press away, so a quiet Active view never feels like a dead end.
+        data.counts.shared > 0
+          ? Button(h, { variant: "ghost", onPress: Msg.ChoseView({ view: "shared" }) }).children(
+              `Shared (${data.counts.shared})`,
+            )
+          : undefined,
       ],
     });
   }
@@ -916,9 +930,9 @@ export const keysPage = (h: H, chrome: Chrome, keys: ReadonlyArray<KeyRow>) => [
         h.p
           .class("pb-page-sub")
           .children(
-            "Run ",
+            "In a terminal, run ",
             h.code.class("pb-cmd-pill").children("pressbed auth login"),
-            ", then paste a new key into the terminal.",
+            " and paste a new key when it asks.",
           ),
       ),
     h.section.class("pb-card pb-card-pad").children(
@@ -948,27 +962,20 @@ export const keysPage = (h: H, chrome: Chrome, keys: ReadonlyArray<KeyRow>) => [
     ),
     h.section.class("pb-card pb-card-pad").children(
       h.h2.children("Active keys"),
-      h.div.class("pb-table-wrap").children(
-        h.table.class("pb-table pb-keys-table").children(
-          h.thead.children(
-            h.tr.children(
-              h.th.children("Name"),
-              h.th.children("Created"),
-              h.th.children("Last used"),
-              keys.length === 0
-                ? undefined
-                : h.th.children(h.span.class("pb-sr-only").children("Action")),
-            ),
-          ),
-          h.tbody.children(
-            keys.length === 0
-              ? h.tr.children(
-                  h.td
-                    .class("pb-table-empty")
-                    .attr("colspan", "3")
-                    .children("No active keys yet. Generate one above."),
-                )
-              : keys.map((key) =>
+      keys.length === 0
+        ? h.p.class("pb-keys-empty").children("No active keys yet. Generate one above.")
+        : h.div.class("pb-table-wrap").children(
+            h.table.class("pb-table pb-keys-table").children(
+              h.thead.children(
+                h.tr.children(
+                  h.th.children("Name"),
+                  h.th.children("Created"),
+                  h.th.children("Last used"),
+                  h.th.children(h.span.class("pb-sr-only").children("Action")),
+                ),
+              ),
+              h.tbody.children(
+                keys.map((key) =>
                   h.tr.key(key.keyId).children(
                     h.td.children(key.name),
                     h.td.class("pb-tabular").children(keyTime(key.createdAt)),
@@ -995,9 +1002,9 @@ export const keysPage = (h: H, chrome: Chrome, keys: ReadonlyArray<KeyRow>) => [
                     ),
                   ),
                 ),
+              ),
+            ),
           ),
-        ),
-      ),
     ),
   ),
 ];

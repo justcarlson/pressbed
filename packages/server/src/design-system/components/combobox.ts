@@ -52,6 +52,7 @@ export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) => {
       // instead, so a press outside or Escape closes only this popup, not a parent dialog.
       value: options.value,
       inputValue: options.inputValue,
+      collisionPadding: 12,
       items: options.items.map((item) =>
         item.disabled === true
           ? { value: item.value, label: item.label, disabled: true }

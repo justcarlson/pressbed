@@ -613,6 +613,10 @@ export const accessSentence = (sharing: SharingData): string => {
   return `${open}${verb(editors, "edit")}${verb(viewers, "view")}`;
 };
 
+/** `accessSentence` for the screen: a hyphen inside a name never breaks the line (`design-ops`). */
+export const accessSentenceWhole = (sharing: SharingData): string =>
+  accessSentence(sharing).replace(/(\w)-(?=\w)/g, "$1‑");
+
 /** `62.5 KB` with a no-break space: a size for people. The exact byte count goes in a tooltip. */
 export const humanSize = (bytes: number): string => {
   if (bytes < 1024) return `${bytes}\u00a0B`;

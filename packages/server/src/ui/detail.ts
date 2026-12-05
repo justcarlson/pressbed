@@ -17,7 +17,7 @@ import {
 } from "../design-system/index.ts";
 import { type Model, Msg } from "./messages.ts";
 import {
-  accessSentence,
+  accessSentenceWhole,
   type Chrome,
   copyNoteOf,
   type DetailData,
@@ -460,7 +460,7 @@ const accessCard = (h: H, detail: DetailData) =>
     .attr("aria-labelledby", "pb-access-title")
     .children(
       h.h2.attr("id", "pb-access-title").children("Access"),
-      h.p.children(accessSentence(detail.sharing)),
+      h.p.children(accessSentenceWhole(detail.sharing)),
       Button(h, { onPress: Msg.SetShare({ open: true }) }).children(
         Icon(h, "users", { size: 16 }),
         "Manage access",

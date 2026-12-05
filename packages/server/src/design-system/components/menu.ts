@@ -27,6 +27,8 @@ export interface PbMenuOptions<M> {
   readonly onPick: (value: string) => M | undefined;
 }
 
+const isDestructive = (item: PbMenuItem): boolean => item.destructive === true;
+
 export const PbMenu = <M>(h: Html.H<M>, options: PbMenuOptions<M>) =>
   Menu(h, {
     ...(options.key === undefined ? {} : { key: options.key }),
@@ -34,6 +36,7 @@ export const PbMenu = <M>(h: Html.H<M>, options: PbMenuOptions<M>) =>
       open: options.open,
       sideOffset: 4,
       align: "end",
+      collisionPadding: 12,
       items: options.items.map((item) =>
         item.disabled === true
           ? { value: item.value, label: item.label, disabled: true }
@@ -67,16 +70,25 @@ export const PbMenu = <M>(h: Html.H<M>, options: PbMenuOptions<M>) =>
         }),
         menu.positioner(h.div.class("pb-positioner")).children(
           menu.popup(h.div.class("pb-overlay pb-menu pb-popup")).children(
-            options.items.map((item) =>
-              menu
-                .item({
-                  element: h.div
-                    .class("pb-menu-item")
-                    .attr("data-tone", item.destructive === true ? "destructive" : undefined),
-                  value: item.value,
-                })
-                .children(item.icon !== undefined && Icon(h, item.icon), item.label),
-            ),
+            options.items.flatMap((item, index) => {
+              const destructive = item.destructive === true;
+              // A hairline before the first destructive item, unless nothing safe comes before it.
+              const firstDestructive =
+                destructive && index > 0 && !options.items.slice(0, index).some(isDestructive);
+              return [
+                firstDestructive
+                  ? h.div.key(`sep:${item.value}`).class("pb-menu-sep").attr("role", "separator")
+                  : undefined,
+                menu
+                  .item({
+                    element: h.div
+                      .class("pb-menu-item")
+                      .attr("data-tone", destructive ? "destructive" : undefined),
+                    value: item.value,
+                  })
+                  .children(item.icon !== undefined && Icon(h, item.icon), item.label),
+              ];
+            }),
           ),
         ),
       ),

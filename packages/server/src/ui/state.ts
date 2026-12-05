@@ -144,7 +144,8 @@ export const themeAction = (theme: Theme): PaletteItem => ({
   label: "Toggle theme",
   group: "Actions",
   icon: theme === "dark" ? "moon" : theme === "light" ? "sun" : "monitor",
-  hint: `Switch to ${THEME_LABELS[nextTheme(theme)]}`,
+  // The hint names the current theme in every theme, so the row reads the same in light and dark.
+  hint: `Theme: ${THEME_LABELS[theme]}`,
   kind: "theme",
   target: nextTheme(theme),
 });

@@ -12,10 +12,11 @@ export const MANAGEMENT_CSS = `
 
 /* Header: account menu, no permanent theme/sign-out/connect buttons */
 .pb-header-actions { flex: none; }
-.pb-account-trigger { gap: var(--space-2); padding: 0 var(--space-2) 0 var(--space-1); height: var(--control-md); }
+/* The account button and the search pill beside it share one height and one radius. */
+.pb-account-trigger { gap: var(--space-2); padding: 0 var(--space-2) 0 var(--space-1); height: var(--control-md); border-radius: 999px; }
 .pb-account-label { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 767px) {
-  .pb-account-trigger { padding: 0; width: 44px; height: 44px; justify-content: center; border-color: transparent; background: transparent; }
+  .pb-account-trigger { padding: 0; width: 44px; height: 44px; justify-content: center; border-color: transparent; background: transparent; border-radius: var(--radius); }
   .pb-account-label, .pb-account-trigger > .pb-icon { display: none; }
 }
 .pb-account-panel { display: grid; gap: var(--space-3); min-width: 248px; }
@@ -62,8 +63,10 @@ export const MANAGEMENT_CSS = `
 .pb-field { display: grid; gap: var(--space-1); }
 .pb-field > .pb-field-label { color: var(--muted-foreground); font-size: var(--text-12); font-weight: 500; }
 .pb-choice-row { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.pb-choice { height: var(--control-sm); padding: 0 var(--space-2); font-size: var(--text-12); }
-.pb-choice[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.pb-choice { gap: 4px; height: var(--control-sm); padding: 0 var(--space-2); font-size: var(--text-12); }
+/* The chosen option: an accent tint, an accent edge and a check, so it never relies on color alone. */
+.pb-choice[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--card)); color: var(--foreground); border-color: var(--accent); font-weight: 600; }
+.pb-choice[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--accent) 22%, var(--card)); }
 .pb-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
 .pb-chip { display: inline-flex; align-items: center; gap: var(--space-1); height: 24px; padding: 0 var(--space-1) 0 var(--space-2); border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface-2); font-size: var(--text-12); }
 .pb-chip button { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted-foreground); cursor: pointer; }
@@ -72,7 +75,8 @@ export const MANAGEMENT_CSS = `
 /* Favorites */
 .pb-fav { margin-bottom: var(--space-4); }
 .pb-fav-head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
-.pb-fav-head .pb-button { padding: 0 var(--space-2) 0 var(--space-1); height: 28px; font-weight: 600; }
+/* 9px of padding plus the 1px border puts the star's center on the rows' star line (18px). */
+.pb-fav-head .pb-button { padding: 0 var(--space-2) 0 9px; height: 28px; font-weight: 600; }
 .pb-fav-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
 .pb-fav-card {
   position: relative; display: grid; gap: var(--space-1); min-width: 0; padding: var(--space-3);
@@ -159,7 +163,17 @@ export const MANAGEMENT_CSS = `
     background: var(--row-hover); opacity: 0;
   }
   .pb-row[data-selected] .pb-row-actions { background: color-mix(in srgb, var(--accent) 10%, var(--background)); }
-  .pb-row:hover .pb-row-actions, .pb-row:focus-within .pb-row-actions, .pb-row[data-selected] .pb-row-actions, .pb-row[data-cursor] .pb-row-actions { opacity: 1; }
+  .pb-row:hover .pb-row-actions, .pb-row:focus-within .pb-row-actions, .pb-row[data-selected] .pb-row-actions, .pb-row[data-cursor] .pb-row-actions,
+  .pb-row[data-menu-open] .pb-row-actions, .pb-row:has([aria-expanded="true"]) .pb-row-actions { opacity: 1; }
+  /* Version and age fade out while the actions show, so the overlay never slices "v5" or "2m". */
+  .pb-row-version, .pb-row-age { transition: opacity var(--fast) var(--ease); }
+  .pb-row:hover .pb-row-version, .pb-row:hover .pb-row-age,
+  .pb-row:focus-within .pb-row-version, .pb-row:focus-within .pb-row-age,
+  .pb-row[data-selected] .pb-row-version, .pb-row[data-selected] .pb-row-age,
+  .pb-row[data-cursor] .pb-row-version, .pb-row[data-cursor] .pb-row-age,
+  .pb-row[data-menu-open] .pb-row-version, .pb-row[data-menu-open] .pb-row-age,
+  .pb-row:has([aria-expanded="true"]) .pb-row-version, .pb-row:has([aria-expanded="true"]) .pb-row-age { opacity: 0; }
+  .pb-row[data-menu-open], .pb-row:has([aria-expanded="true"]) { background: var(--row-hover); }
 }
 @media (hover: none), (max-width: 1024px) {
   .pb-row > .pb-row-actions { grid-column: 7; justify-content: center; }
@@ -230,7 +244,7 @@ export const MANAGEMENT_CSS = `
   .pb-row-desc { display: none; }
 }
 @media (max-width: 640px) {
-  .pb-tag { max-width: 78px; }
+  /* A tag keeps its default 96px cap here: "design-ops" shows whole at 594px. It still shrinks when the track is tight. */
   /* A disabled row also carries the "Disabled" badge: one whole "N tags" chip, never a crushed tag. */
   .pb-row[data-disabled] .pb-tag:not(.pb-more-all) { display: none; }
   .pb-row[data-disabled] .pb-more-all { display: inline-block; flex: none; max-width: none; }
@@ -281,27 +295,31 @@ export const MANAGEMENT_CSS = `
 
 /* Command palette */
 .pb-palette-viewport { align-items: start; padding: 15vh var(--space-4) var(--space-4); }
-.pb-palette { width: min(100%, 600px); padding: 0; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(70dvh, 560px); }
-.pb-palette-body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; max-height: inherit; height: 100%; }
+/* On a short screen the palette sits near the top, so its footer is never pushed below the fold. */
+@media (max-height: 700px) { .pb-palette-viewport { padding-top: var(--space-4); } }
+.pb-palette { width: min(100%, 600px); padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: min(540px, calc(100dvh - 32px)); }
+.pb-palette-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; max-height: inherit; }
 .pb-palette-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
-.pb-palette-input { display: flex; align-items: center; gap: var(--space-3); height: 48px; padding: 0 var(--space-4); border-bottom: 1px solid var(--border); }
-.pb-palette-input .pb-input { height: 46px; border: 0; background: none; padding: 0; font-size: var(--text-16); outline: none; }
-.pb-palette-input .pb-input:focus-visible { outline: none; }
-/* The input has no outline of its own, so the bar shows where the keyboard is. */
-.pb-palette-input:focus-within { border-bottom-color: var(--ring); box-shadow: inset 0 -1px 0 var(--ring); }
+.pb-palette-input { display: flex; flex: none; align-items: center; gap: var(--space-3); height: 48px; padding: 0 var(--space-4); border-bottom: 1px solid var(--border); }
+.pb-palette-input .pb-input { height: 46px; border: 0; background: none; padding: 0; font-size: var(--text-16); outline: none; box-shadow: none; }
+.pb-palette-input .pb-input:focus-visible { outline: none; box-shadow: none; }
+/* The input has no outline of its own, so a calm 1px accent underline shows where the keyboard is. */
+.pb-palette-input:focus-within { border-bottom-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
 .pb-palette-input > .pb-icon { color: var(--muted-foreground); flex: none; }
 .pb-palette-input .pb-input { flex: 1; min-width: 0; }
 .pb-palette-close { display: none; flex: none; }
-.pb-palette-list { overflow-y: auto; padding: var(--space-2); min-height: 0; }
+.pb-palette-list { flex: 1 1 auto; overflow-y: auto; padding: var(--space-2) var(--space-2) 10px; min-height: 0; overscroll-behavior: contain; }
 .pb-palette-group-label { padding: var(--space-2) var(--space-2) var(--space-1); color: var(--muted-foreground); font-size: var(--text-12); font-weight: 600; }
 .pb-palette-item { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; padding: 0 var(--space-2); border-radius: var(--radius-sm); cursor: pointer; font-size: var(--text-14); }
-.pb-palette-item[data-highlighted] { background: var(--surface-2); }
+.pb-palette-item[data-highlighted] { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); box-shadow: inset 2px 0 0 var(--accent); }
+.pb-palette-item[data-highlighted] > .pb-icon { color: var(--foreground); }
+@media (pointer: coarse), (max-width: 1024px) { .pb-palette-item { min-height: var(--control-md); } }
 .pb-palette-item > .pb-icon { color: var(--muted-foreground); }
 .pb-palette-item .pb-palette-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-palette-item .pb-palette-hint { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; color: var(--muted-foreground); font-size: var(--text-12); white-space: nowrap; }
 .pb-palette-label mark { background: none; color: var(--foreground); font-weight: 600; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .pb-palette-empty { padding: var(--space-6) var(--space-4); text-align: center; color: var(--muted-foreground); }
-.pb-palette-foot { display: flex; align-items: center; gap: var(--space-4); height: 40px; padding: 0 var(--space-4); border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: var(--text-12); }
+.pb-palette-foot { display: flex; flex: none; align-items: center; gap: var(--space-4); height: 40px; padding: 0 var(--space-4); border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: var(--text-12); }
 .pb-palette-foot span { display: inline-flex; align-items: center; gap: var(--space-1); }
 @media (max-width: 767px) {
   .pb-palette-viewport { padding: 0; }
@@ -319,7 +337,7 @@ export const MANAGEMENT_CSS = `
 .pb-connect-code .pb-code code { user-select: all; -webkit-user-select: all; }
 
 /* Auth and CLI cards */
-.pb-page-narrow { max-width: 720px; margin: 0; }
+.pb-page-narrow { max-width: 720px; margin: 0 auto; }
 /* On a tablet the narrow page fills the content area, so cards end on the header's right gutter. */
 @media (max-width: 820px) { .pb-page-narrow { max-width: none; } }
 .pb-card-pad { padding: var(--space-6); }
@@ -332,7 +350,9 @@ export const MANAGEMENT_CSS = `
 .pb-page-head-stack .pb-page-sub { margin: 0; }
 .pb-cmd-pill { display: inline-block; padding: 1px var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); font: var(--text-13)/20px var(--font-mono); }
 .pb-keys .pb-card-pad, .pb-activate .pb-card-pad { padding: var(--space-6); }
-.pb-activate .pb-card { max-width: 520px; }
+.pb-activate .pb-card { max-width: 520px; margin-inline: auto; }
+.pb-keys-empty { margin: 0; color: var(--muted-foreground); }
+.pb-empty-hint { overflow-wrap: anywhere; }
 .pb-activate .pb-code-input.pb-input { flex: 1 1 240px; max-width: none; }
 .pb-key-form > .pb-field-label, .pb-activate-form > .pb-field-label { font-size: var(--text-13); font-weight: 500; }
 .pb-keys .pb-card h2 { margin: 0 0 var(--space-3); }
@@ -340,7 +360,15 @@ export const MANAGEMENT_CSS = `
 .pb-key-form .pb-input, .pb-activate-form .pb-input { background: var(--card); border-color: var(--border-strong); }
 .pb-table-empty { color: var(--muted-foreground); text-align: center; padding: var(--space-5) var(--space-3) !important; }
 .pb-code-input.pb-input { flex: 0 1 240px; max-width: 240px; font: 500 18px/1 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; text-align: center; }
-.pb-code-input::placeholder { letter-spacing: 0.14em; }
+.pb-code-input::placeholder { letter-spacing: 0.14em; color: var(--muted-foreground); opacity: 0.5; }
+/* A calm focus ring: one accent edge and a soft halo, not the 2px browser ring around a big field. */
+.pb-code-input.pb-input:focus-visible { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+@media (max-height: 420px) and (orientation: landscape) {
+  .pb-activate .pb-card-pad, .pb-keys .pb-card-pad { padding: var(--space-4); }
+  .pb-activate .pb-page-head, .pb-keys .pb-page-head { margin-bottom: var(--space-2); }
+  .pb-activate .pb-stack { gap: var(--space-3); }
+  .pb-user-code { font-size: 22px; margin: var(--space-1) 0; }
+}
 @media (max-width: 559px) {
   .pb-key-form .pb-form-row .pb-button, .pb-activate-form .pb-form-row .pb-button { flex: 1 1 100%; }
   .pb-code-input.pb-input { flex-basis: 100%; max-width: none; }
@@ -386,7 +414,8 @@ export const MANAGEMENT_CSS = `
 .pb-detail-actions .pb-button { text-decoration: none; }
 .pb-detail-sub { grid-column: 1 / -1; margin: 0; color: var(--muted-foreground); }
 .pb-detail-head > .pb-notice { grid-column: 1 / -1; margin: 0; }
-.pb-detail-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+/* The two columns of the top row end level: stretch the tracks, and keep each card's content at its top. */
+.pb-detail-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-4); align-items: stretch; }
 .pb-detail-wide { grid-column: 1 / -1; min-width: 0; }
 .pb-detail-main { grid-column: span 8; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
 .pb-detail-rail { grid-column: span 4; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
@@ -434,7 +463,8 @@ export const MANAGEMENT_CSS = `
 .pb-danger-row p { margin: var(--space-1) 0 0; }
 .pb-danger-row .pb-button { flex: none; }
 .pb-delete-scope { display: grid; gap: var(--space-1); margin-bottom: var(--space-4); }
-.pb-delete-url { font-size: var(--text-12); overflow-wrap: anywhere; }
+/* A long link breaks into even lines, so the last line is never a lone letter. */
+.pb-delete-url { font-size: var(--text-12); overflow-wrap: anywhere; text-wrap: balance; hyphens: none; }
 .pb-code-chip { display: inline-block; padding: 0 var(--space-1); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); font: 500 var(--text-12)/18px var(--font-mono); }
 .pb-tag-list { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .pb-tag-chip { display: inline-flex; align-items: center; gap: 2px; height: 28px; padding: 0 2px 0 var(--space-2); border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); font-size: var(--text-12); }
@@ -448,8 +478,14 @@ export const MANAGEMENT_CSS = `
 .pb-meta-url { display: flex; align-items: center; gap: var(--space-1); }
 .pb-meta-url .pb-icon-button { flex: none; }
 .pb-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.pb-audit { font-size: var(--text-13); align-items: baseline; }
-.pb-audit-hash { display: flex; align-items: center; gap: var(--space-1); }
+/* Audit inspector: label and value on a hairline grid, values in one mono column. */
+.pb-drawer { max-width: min(420px, 100%); }
+.pb-audit { grid-template-columns: minmax(88px, max-content) minmax(0, 1fr); gap: 0 var(--space-4); font-size: var(--text-13); align-items: center; }
+.pb-audit dt, .pb-audit dd { padding: var(--space-2) 0; border-top: 1px solid var(--border); min-height: 40px; display: flex; align-items: center; }
+.pb-audit > :first-child, .pb-audit > :nth-child(2) { border-top: 0; }
+.pb-audit dt { font-size: var(--text-12); }
+.pb-audit dd.pb-mono, .pb-audit .pb-audit-hash > .pb-mono { font: var(--text-12)/18px var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pb-audit-hash { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); }
 .pb-audit-hash .pb-icon-button { flex: none; }
 @media (max-width: 1023px) {
   /* The two columns dissolve so every card joins one list: main, then rail, then the danger zone. */
@@ -488,8 +524,9 @@ export const MANAGEMENT_CSS = `
   .pb-version-table td[data-label="Size"] { order: 2; flex: none; color: var(--muted-foreground); font-size: var(--text-12); }
   .pb-version-table td[data-label="Published"] { order: 3; flex: none; color: var(--muted-foreground); font-size: var(--text-12); font-variant-numeric: tabular-nums; }
   .pb-version-table td[data-label="Published"]::before { content: "·" / ""; margin-right: var(--space-2); }
+  /* The commit subject gives way first: the ref ("main · a1b8192") keeps its whole width up to 60%. */
   .pb-version-table td.pb-version-commit { order: 5; flex: 1 1 0; width: auto; max-width: none; }
-  .pb-version-table td.pb-version-ref { order: 6; flex: 0 1 auto; width: auto; max-width: 45%; color: var(--muted-foreground); }
+  .pb-version-table td.pb-version-ref { order: 6; flex: 0 0 auto; width: auto; max-width: 60%; color: var(--muted-foreground); }
   .pb-version-ref .pb-td-val { display: flex; gap: 0; width: auto; }
   .pb-version-ref .pb-td-val > .pb-truncate { flex: 0 1 auto; font-size: var(--text-12); }
   .pb-version-ref .pb-td-val > .pb-truncate + code::before { content: "·" / ""; margin: 0 6px; }
@@ -506,7 +543,11 @@ export const MANAGEMENT_CSS = `
 /* Wide enough that a seeded share URL (about 340-400px of mono text) fits the read-only field. */
 .pb-share-card { display: grid; gap: var(--space-5); width: min(100%, 720px); min-width: 0; padding: var(--space-6); }
 .pb-share-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 0; }
-.pb-share-card-title { margin: 0; min-width: 0; font-size: var(--text-16); line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
+.pb-share-card-title, .pb-share-dialog .pb-dialog-title { margin: 0; min-width: 0; font-size: var(--text-16); line-height: 24px; font-weight: 600; overflow-wrap: break-word; text-wrap: balance; hyphens: none; }
+.pb-share-dialog .pb-dialog-title { margin-bottom: var(--space-4); }
+/* A name such as "design-ops" stays whole: the helper line breaks between words, never inside one. */
+.pb-share-helper, .pb-share-sub, .pb-share-name { hyphens: none; }
+.pb-share-helper b, .pb-share-helper strong, .pb-share-helper .pb-nobreak, .pb-nobreak { white-space: nowrap; }
 .pb-share-card-head .pb-icon-button { flex: none; }
 .pb-share-card-foot { display: flex; justify-content: flex-end; gap: var(--space-2); }
 .pb-share-panel { display: grid; gap: var(--space-5); min-width: 0; }
@@ -535,8 +576,9 @@ export const MANAGEMENT_CSS = `
 .pb-share-footer a.pb-icon-button { flex: none; }
 @media (max-width: 560px) {
   .pb-share-card { width: 100%; padding: var(--space-4); }
-  .pb-share-col { grid-template-columns: minmax(0, 1fr) 104px auto; }
-  .pb-share-ident { gap: var(--space-2); }
+  .pb-share-col { grid-template-columns: minmax(0, 1fr) 96px auto; }
+  /* The grantee column takes every pixel the role select and remove button leave. */
+  .pb-share-ident { flex: 1; min-width: 0; gap: var(--space-2); }
   .pb-share-invite > :first-child { grid-column: 1 / -1; }
   .pb-share-invite > :nth-child(2) { grid-column: 1 / 3; }
   .pb-share-footer { flex-wrap: wrap; }
@@ -549,6 +591,14 @@ export const MANAGEMENT_CSS = `
   .pb-share-footer .pb-copy-bar { display: contents; }
   .pb-share-footer .pb-copy-url { flex: 1 1 100%; }
   .pb-share-footer .pb-copy-bar .pb-button { flex: 1 1 auto; }
+}
+/* The folded phone in landscape (594x368): a 566px card with 16px padding leaves the draft link 360px
+   or more, so the whole URL shows. The dialog and the standalone card share one width and one rhythm. */
+@media (max-height: 420px) and (orientation: landscape) and (max-width: 819px) {
+  .pb-share-card { width: min(566px, calc(100vw - 24px)); max-width: none; padding: 14px 16px; gap: var(--space-3); }
+  .pb-dialog.pb-share-dialog:not([data-inline]) { width: min(566px, calc(100vw - 24px)); max-width: none; padding: 14px 16px; }
+  .pb-share-panel { gap: var(--space-3); }
+  .pb-copy-bar, .pb-share-footer { gap: 8px; }
 }
 @media (max-height: 420px) and (orientation: landscape) and (min-width: 820px) {
   .pb-share-card { width: min(100%, 880px); }

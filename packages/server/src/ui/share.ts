@@ -15,7 +15,7 @@ import {
 } from "../design-system/index.ts";
 import { type Model, Msg } from "./messages.ts";
 import {
-  accessSentence,
+  accessSentenceWhole,
   type Chrome,
   copyNoteOf,
   pathPrefix,
@@ -229,7 +229,7 @@ const generalAccess = (h: H, model: Model, sharing: SharingData) =>
         }),
         workspacePicker(h, model, sharing),
       ),
-      h.p.class("pb-share-helper").children(accessSentence(sharing)),
+      h.p.class("pb-share-helper").children(accessSentenceWhole(sharing)),
     );
 
 const footer = (h: H, model: Model, sharing: SharingData, title: string) => {

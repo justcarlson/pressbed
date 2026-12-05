@@ -208,6 +208,9 @@ body {
 }
 .pb-button[data-disabled], .pb-button:disabled { opacity: 0.45; cursor: not-allowed; }
 .pb-button[data-disabled]:hover, .pb-button:disabled:hover { opacity: 0.45; }
+/* A disabled primary reads as muted, not as a dimmed call to action. */
+.pb-button[data-variant="primary"][data-disabled], .pb-button[data-variant="primary"]:disabled { opacity: 0.42; cursor: not-allowed; }
+.pb-button[data-variant="primary"][data-disabled]:hover, .pb-button[data-variant="primary"]:disabled:hover { opacity: 0.42; }
 .pb-icon-button { width: var(--control-md); padding: 0; }
 .pb-icon-button[data-size="sm"] { width: var(--control-sm); }
 .pb-icon-button[data-size="lg"] { width: var(--control-lg); }
@@ -305,6 +308,15 @@ body {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
 }
+/* A phone scrolls long commands sideways: a wider right fade says so, and end padding lets the last
+   characters clear the fade once scrolled to the end. */
+@media (max-width: 767px) {
+  .pb-code pre {
+    padding-right: 32px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
+}
 .pb-code:not(:has(.pb-code-copy)) { grid-template-columns: minmax(0, 1fr); }
 .pb-code-prompt { user-select: none; -webkit-user-select: none; color: var(--muted-foreground); }
 .pb-code-copy { position: static; margin-right: var(--space-1); align-self: center; }
@@ -336,6 +348,25 @@ body {
   background: var(--surface-dialog); border-color: var(--border-dialog); box-shadow: var(--shadow-dialog);
 }
 .pb-dialog { position: relative; width: min(100%, 480px); max-height: calc(100dvh - 32px); overflow: auto; padding: var(--space-6); }
+.pb-dialog-body { display: contents; }
+/* A short landscape screen: the dialog is a flex column. The title stays, the body scrolls and the
+   actions stay in view under a hairline. The command palette lays itself out and is left alone. */
+@media (max-height: 420px) and (orientation: landscape) {
+  .pb-dialog-viewport:not([data-inline]) { padding: var(--space-2); }
+  .pb-dialog:not([data-inline]):not(.pb-palette) {
+    display: flex; flex-direction: column; overflow: hidden; max-height: calc(100dvh - 16px);
+    padding: var(--space-4);
+  }
+  .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-body {
+    display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  }
+  .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-title,
+  .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-description { flex: none; }
+  .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-description { margin-bottom: var(--space-3); }
+  .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-actions {
+    flex: none; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border);
+  }
+}
 .pb-dialog-close { position: absolute; top: var(--space-3); right: var(--space-3); color: var(--muted-foreground); }
 .pb-dialog:has(.pb-dialog-close) .pb-dialog-title { padding-right: var(--space-8); }
 .pb-dialog[data-size="lg"] { width: min(100%, 720px); }
@@ -378,6 +409,13 @@ body {
 .pb-menu-item[data-highlighted], .pb-option[data-highlighted] { background: var(--surface-2); }
 .pb-menu-item[data-disabled], .pb-option[data-disabled] { opacity: 0.5; }
 .pb-menu-item[data-tone="destructive"] { color: var(--destructive); }
+/* A hairline sets the first destructive item apart from the safe ones above it. */
+.pb-menu-sep { height: 1px; margin: var(--space-1) calc(var(--space-1) * -1); background: var(--border); }
+/* A popup never outgrows the screen: it scrolls inside its own box. */
+.pb-select-popup { max-height: min(260px, calc(100dvh - 24px)); overflow-y: auto; overscroll-behavior: contain; }
+.pb-menu { max-height: min(320px, calc(100dvh - 24px)); overflow-y: auto; overscroll-behavior: contain; }
+.pb-popover { max-height: min(320px, calc(100dvh - 80px)); overflow-y: auto; overscroll-behavior: contain; }
+.pb-combobox-popup { max-height: min(260px, calc(100dvh - 24px)); overflow-y: auto; overscroll-behavior: contain; }
 .pb-option-indicator { margin-left: auto; }
 .pb-select-trigger { justify-content: space-between; min-width: 100px; width: auto; background: var(--card); }
 .pb-select-trigger[data-popup-open] { border-color: var(--ring); }
@@ -447,7 +485,8 @@ body {
 /* Off-screen until it has focus, then a pill at the top left, above the sticky header. */
 .pb-skip {
   position: fixed; top: var(--space-2); left: var(--space-2); z-index: 70;
-  padding: var(--space-2) var(--space-4); border-radius: 999px;
+  display: inline-flex; align-items: center; min-height: 44px;
+  padding: 0 var(--space-4); border-radius: 999px;
   background: var(--foreground); color: var(--background); font-size: var(--text-13); font-weight: 600;
   text-decoration: none; transform: translateY(-200%);
 }

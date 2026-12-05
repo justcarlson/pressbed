@@ -34,6 +34,7 @@ export const PbPopover = <M, C extends View.Children<M> = [], T extends View.Chi
     props: {
       open: options.open,
       sideOffset: 6,
+      collisionPadding: 12,
       ...(options.align === undefined ? {} : { align: options.align }),
     },
     onEmit: {

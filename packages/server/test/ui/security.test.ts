@@ -169,5 +169,108 @@ describe("management pages", () => {
         assert.include(csp(dashboard), "nonce-");
       }),
     );
+
+    it.effect("the connect code page is static: no state, no script, script-src 'none'", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const { cookie, csrf } = yield* signIn(server);
+        const connect = yield* page(server, "/connect", { Cookie: cookie });
+        assert.strictEqual(connect.status, 200);
+        assert.include(connect.text, 'id="pb-state"');
+        assert.include(csp(connect), "nonce-");
+
+        const minted = yield* send(server, "/connect/code", {
+          method: "POST",
+          accept: "text/html",
+          token: null,
+          body: form({ csrf }),
+          headers: { ...FORM, Cookie: cookie },
+        });
+        assert.strictEqual(minted.status, 200);
+        const text = minted.text;
+        assert.strictEqual(count(text.toLowerCase(), "<script"), 0);
+        assert.notInclude(text, 'id="pb-state"');
+        assert.notInclude(text, "serializeState");
+        assert.notInclude(text, "nonce=");
+        assert.include(csp(minted), "script-src 'none'");
+        assert.notInclude(csp(minted), "nonce-");
+        assert.include(text, "Expires in");
+        assert.include(text, "The code works once.");
+        assert.include(text, "Generate a new command");
+        assert.include(text, 'name="csrf"');
+        // The one-time code is in the commands, and the connect page never shows it.
+        const code = /pbc_[A-Za-z0-9_-]{10,}/u.exec(text)?.[0] ?? "";
+        assert.isAbove(code.length, 10);
+        const again = yield* page(server, "/connect", { Cookie: cookie });
+        assert.notInclude(again.text, code);
+
+        // Without the CSRF token there is no code.
+        const refused = yield* send(server, "/connect/code", {
+          method: "POST",
+          accept: "text/html",
+          token: null,
+          body: form({}),
+          headers: { ...FORM, Cookie: cookie },
+        });
+        assert.strictEqual(refused.status, 403);
+        assert.notMatch(refused.text, /pbc_[A-Za-z0-9_-]{10,}/u);
+      }),
+    );
+
+    it.effect("the draft and share pages escape draft text and keep their forms safe", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const evil = "<img src=x onerror=alert(3)>";
+        const uploaded = yield* api(server, "/api/uploads", {
+          json: {
+            html:
+              `<!doctype html><title>${evil}</title>` +
+              '<meta name="viewport" content="width=device-width, initial-scale=1"><p>Body</p>',
+            description: "</script><script>alert(4)</script>",
+          },
+        });
+        assert.isTrue([200, 201].includes(uploaded.status), JSON.stringify(uploaded.body));
+        const draft = uploaded.body["draft"];
+        const id = String(
+          typeof draft === "object" && draft !== null && "draftId" in draft
+            ? draft.draftId
+            : uploaded.body["draftId"],
+        );
+        const { cookie } = yield* signIn(server);
+        for (const path of [`/dashboard/drafts/${id}`, `/dashboard/drafts/${id}/share`]) {
+          const shown = yield* page(server, path, { Cookie: cookie });
+          assert.strictEqual(shown.status, 200, path);
+          assert.notInclude(shown.text, evil);
+          assert.notInclude(shown.text, "<script>alert(4)</script>");
+          const scripts = shown.text.match(/<script\b[^>]*>/giu) ?? [];
+          assert.strictEqual(scripts.length, 2, path);
+          assert.include(csp(shown), "nonce-");
+        }
+        // The share page draws the panel on the server, so it works before the script runs.
+        const share = yield* page(server, `/dashboard/drafts/${id}/share`, { Cookie: cookie });
+        assert.include(share.text, "People with access");
+        assert.include(share.text, "General access");
+        const json = yield* send(server, `/dashboard/drafts/${id}/share?format=json`, {
+          accept: "application/json",
+          token: null,
+          headers: { Cookie: cookie },
+        });
+        assert.strictEqual(json.status, 200);
+        assert.notInclude(json.text, "panelHtml");
+        assert.include(json.text, '"visibility"');
+
+        // Delete without the CSRF token fails and the draft stays.
+        const refused = yield* send(server, `/dashboard/drafts/${id}/delete`, {
+          method: "POST",
+          accept: "text/html",
+          token: null,
+          body: form({}),
+          headers: { ...FORM, Cookie: cookie },
+        });
+        assert.strictEqual(refused.status, 403);
+        const still = yield* page(server, `/dashboard/drafts/${id}`, { Cookie: cookie });
+        assert.strictEqual(still.status, 200);
+      }),
+    );
   });
 });

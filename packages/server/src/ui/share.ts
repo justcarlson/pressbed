@@ -1,0 +1,269 @@
+/**
+ * The share panel: one view behind the draft page's Share dialog and the standalone share page.
+ * Invite people or groups, change a role, remove access, set general access and copy the link.
+ */
+import type { Html } from "effect/ui/html";
+import {
+  Avatar,
+  Badge,
+  Button,
+  Icon,
+  IconButton,
+  type IconName,
+  PbCombobox,
+  PbDialog,
+  PbSelect,
+} from "../design-system/index.ts";
+import { type Model, Msg } from "./messages.ts";
+import {
+  accessSentence,
+  type Chrome,
+  pathPrefix,
+  type ShareData,
+  type SharingData,
+} from "./model.ts";
+
+type H = Html.H<Msg>;
+
+const ROLES = [
+  { value: "viewer", label: "Viewer" },
+  { value: "editor", label: "Editor" },
+] as const;
+
+export const pickValue = (type: string, value: string): string => `${type}:${value}`;
+
+const accessIcon = (visibility: string): IconName =>
+  visibility === "workspace"
+    ? "users"
+    : visibility === "authenticated"
+      ? "key"
+      : visibility === "link"
+        ? "globe"
+        : "lock";
+
+/** The link that opens the draft. */
+export const draftLink = (sharing: SharingData): string =>
+  sharing.publicUrl === "" ? sharing.shareUrl : sharing.publicUrl;
+
+/** The last failed change, if any. */
+export const noticeOf = (h: H, model: Model) =>
+  model.notice === ""
+    ? undefined
+    : h.p.class("pb-notice").attr("role", "alert").children(model.notice);
+
+/** A read-only URL field with a Copy button that shows "Copied ✓" for a moment. */
+export const copyBar = (h: H, model: Model, key: string, url: string, primary: boolean) =>
+  h.div.class("pb-copy-bar").children(
+    h.input
+      .class("pb-input pb-copy-url")
+      .attrs({ type: "text", readonly: "", value: url, "aria-label": "Draft link" }),
+    Button(h, {
+      variant: primary ? "primary" : "secondary",
+      onPress: Msg.Copy({ key, text: url }),
+    })
+      .attr("data-copy", key)
+      .children(
+        Icon(h, model.copied === key ? "check" : "copy", { size: 16 }),
+        h.span
+          .attr("aria-live", "polite")
+          .children(model.copied === key ? "Copied ✓" : "Copy link"),
+      ),
+  );
+
+const inviteRow = (h: H, model: Model, sharing: SharingData) => {
+  const ready = model.invitePick !== null || model.inviteInput.trim() !== "";
+  return h.form
+    .class("pb-share-invite")
+    .attr("aria-label", "Invite people")
+    .on("submit", Msg.Invited(), { preventDefault: true })
+    .children(
+      PbCombobox(h, {
+        key: "invite",
+        open: model.inviteOpen,
+        value: model.invitePick,
+        inputValue: model.inviteInput,
+        items: sharing.picks.map((pick) => ({
+          value: pickValue(pick.type, pick.value),
+          label: pick.name,
+          detail: pick.detail,
+        })),
+        label: "Add people or groups",
+        placeholder: "Add people, groups or emails",
+        emptyText: "Press Invite to add this email or login.",
+        onOpenChange: (open) => Msg.SetInvite({ open }),
+        onPick: (value) => Msg.PickedInvite({ value }),
+        onInput: (value) => Msg.EditedInvite({ value }),
+      }),
+      PbSelect(h, {
+        key: "invite-role",
+        open: model.openSelect === "invite-role",
+        value: model.inviteRole,
+        items: ROLES,
+        label: "Role for new people",
+        onOpenChange: (open) => Msg.SetSelect({ key: "invite-role", open }),
+        onPick: (role) => Msg.ChoseInviteRole({ role }),
+      }),
+      Button(h, { variant: "primary", type: "submit", disabled: !ready || model.busy }).children(
+        "Invite",
+      ),
+    );
+};
+
+const people = (h: H, model: Model, sharing: SharingData) =>
+  sharing.grants.length === 0
+    ? h.p.class("pb-muted pb-share-empty").children("No one is invited yet.")
+    : h.ul.class("pb-share-people").children(
+        sharing.grants.map((grant) => {
+          const key = `role:${grant.type}:${grant.value}`;
+          return h.li
+            .key(key)
+            .class("pb-share-person")
+            .children(
+              Avatar(h, { name: grant.name }),
+              h.div
+                .class("pb-share-who")
+                .children(
+                  h.span.class("pb-share-name").children(grant.name),
+                  h.span.class("pb-share-sub").children(grant.sub),
+                ),
+              PbSelect(h, {
+                key,
+                open: model.openSelect === key,
+                value: grant.role === "editor" ? "editor" : "viewer",
+                items: ROLES,
+                label: `Role for ${grant.name}`,
+                onOpenChange: (open) => Msg.SetSelect({ key, open }),
+                onPick: (role) =>
+                  Msg.ChoseGrantRole({ type: grant.type, value: grant.value, role }),
+              }),
+              IconButton(h, {
+                icon: "x",
+                label: `Remove ${grant.name}`,
+                onPress: Msg.Revoked({ type: grant.type, value: grant.value }),
+              }).class("pb-share-remove"),
+            );
+        }),
+      );
+
+const workspacePicker = (h: H, model: Model, sharing: SharingData) => {
+  if (!sharing.canMove || sharing.workspaces.length < 2) {
+    return sharing.workspace === ""
+      ? undefined
+      : Badge(h).class("pb-share-workspace").children(sharing.workspace);
+  }
+  return PbSelect(h, {
+    key: "workspace",
+    open: model.openSelect === "workspace",
+    value: sharing.workspace,
+    items: sharing.workspaces.map((workspace) => ({
+      value: workspace.name,
+      label:
+        workspace.members > 0
+          ? `${workspace.name} · ${workspace.members} member${workspace.members === 1 ? "" : "s"}`
+          : workspace.name,
+    })),
+    label: "Workspace",
+    onOpenChange: (open) => Msg.SetSelect({ key: "workspace", open }),
+    onPick: (value) => Msg.ChoseWorkspace({ value }),
+  });
+};
+
+const generalAccess = (h: H, model: Model, sharing: SharingData) =>
+  h.section
+    .class("pb-share-access")
+    .attr("aria-labelledby", "pb-share-access-title")
+    .children(
+      h.h3.attr("id", "pb-share-access-title").children("General access"),
+      h.div.class("pb-share-access-row").children(
+        h.span
+          .class("pb-share-access-icon")
+          .attr("aria-hidden", "true")
+          .children(Icon(h, accessIcon(sharing.visibility), { size: 18 })),
+        PbSelect(h, {
+          key: "access",
+          open: model.openSelect === "access",
+          value: sharing.visibility,
+          items: sharing.access,
+          label: "Who can open this draft",
+          onOpenChange: (open) => Msg.SetSelect({ key: "access", open }),
+          onPick: (value) => Msg.ChoseAccess({ value }),
+        }),
+        workspacePicker(h, model, sharing),
+      ),
+      h.p.class("pb-share-helper").children(accessSentence(sharing)),
+    );
+
+const footer = (h: H, model: Model, sharing: SharingData) => {
+  const url = draftLink(sharing);
+  return h.div.class("pb-share-footer").children(
+    copyBar(h, model, "share-link", url, true),
+    h.a
+      .class("pb-button pb-icon-button")
+      .attrs({
+        href: url,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        "data-variant": "ghost",
+        "data-size": "md",
+        "aria-label": "Open draft in new tab",
+        title: "Open draft in new tab",
+      })
+      .children(Icon(h, "externalLink")),
+  );
+};
+
+/** The panel. `editable` is false for a role that may only look. */
+export const SharePanel = (h: H, model: Model, sharing: SharingData, editable: boolean) =>
+  h.div
+    .class("pb-share-panel")
+    .children(
+      h.div
+        .class("pb-share-col")
+        .children(
+          editable ? inviteRow(h, model, sharing) : undefined,
+          h.h3.class("pb-share-heading").children("People with access"),
+          people(h, model, sharing),
+        ),
+      h.div
+        .class("pb-share-col")
+        .children(generalAccess(h, model, sharing), footer(h, model, sharing)),
+    );
+
+/** The Share dialog on the draft page. */
+export const shareDialog = (h: H, model: Model, title: string, sharing: SharingData) =>
+  PbDialog(h, {
+    key: "share",
+    open: model.shareOpen,
+    title: `Share “${title}”`,
+    size: "lg",
+    popupClass: "pb-share-dialog",
+    onOpenChange: (open) => Msg.SetShare({ open }),
+    children: [SharePanel(h, model, sharing, true)],
+    footer: [Button(h, { onPress: Msg.SetShare({ open: false }) }).children("Done")],
+  });
+
+/** `/dashboard/drafts/:ref/share`: the same panel as an in-place card that SSR shows with no script. */
+export const sharePage = (h: H, chrome: Chrome, model: Model, share: ShareData) => {
+  const sharing = model.sharing ?? share.sharing;
+  const back = `${pathPrefix(chrome.baseUrl)}${share.returnPath}`;
+  return [
+    h.div.class("pb-share-page").children(
+      noticeOf(h, model),
+      PbDialog(h, {
+        key: "share-page",
+        open: true,
+        topLayer: false,
+        title: `Share “${share.title}”`,
+        popupClass: "pb-share-card",
+        onOpenChange: (open) => (open ? undefined : Msg.ClosedSharePage()),
+        children: [SharePanel(h, model, sharing, true)],
+        footer: [
+          h.a
+            .class("pb-button")
+            .attrs({ href: back, "data-variant": "secondary", "data-size": "md" })
+            .children(Icon(h, "arrowLeft", { size: 16 }), "Done"),
+        ],
+      }),
+    ),
+  ];
+};

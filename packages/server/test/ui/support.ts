@@ -74,7 +74,11 @@ export const makeCalls = (): Calls => ({
 });
 
 /** A `Browser` that records what the app asks of the page. `json` answers `getJson`. */
-export const recordingBrowser = (calls: Calls, json?: (path: string) => unknown) =>
+export const recordingBrowser = (
+  calls: Calls,
+  json?: (path: string) => unknown,
+  answer?: (path: string, body: unknown) => unknown,
+) =>
   Layer.succeed(
     Browser,
     Browser.of({
@@ -88,6 +92,11 @@ export const recordingBrowser = (calls: Calls, json?: (path: string) => unknown)
           calls.posts.push({ path, csrf, body });
           return true;
         }),
+      postJson: (path, csrf, body) =>
+        Effect.sync(() => {
+          calls.posts.push({ path, csrf, body });
+          return answer?.(path, body);
+        }),
       navigate: (href) => Effect.sync(() => void calls.navigations.push(href)),
       replaceUrl: (path) => Effect.sync(() => void calls.urls.push(path)),
       focus: (selector) => Effect.sync(() => void calls.focused.push(selector)),
@@ -99,3 +108,50 @@ export const recordingBrowser = (calls: Calls, json?: (path: string) => unknown)
       copy: () => Effect.succeed(true),
     } satisfies BrowserApi),
   );
+
+/** The sharing JSON a route hands the page, as `sharingPayload` writes it. */
+export const sharingRaw = (patch: Readonly<Record<string, unknown>> = {}) => ({
+  draftId: "alpha",
+  workspace: "main",
+  visibility: "private",
+  maxVisibility: "link",
+  allowedVisibilities: ["private", "workspace", "authenticated", "link"],
+  grants: [{ type: "email", value: "ana@example.com", role: "editor", displayName: "Ana" }],
+  directory: {
+    people: [{ type: "email", value: "bo@example.com", displayName: "Bo" }],
+    groups: [{ value: "design", displayName: "Design", memberCount: 3 }],
+  },
+  movableWorkspaces: [],
+  canMoveWorkspace: false,
+  shareUrl: "https://pb.example/d/alpha",
+  publicUrl: "",
+  ...patch,
+});
+
+/** The store's draft detail JSON with two versions. The newer one has audit fields. */
+export const detailRaw = (patch: Readonly<Record<string, unknown>> = {}) => ({
+  draft: {
+    draftId: "alpha",
+    title: "Launch plan",
+    description: "Q1 launch",
+    tags: ["plans"],
+    favorite: false,
+    archived: false,
+    disabled: false,
+    shareUrl: "https://pb.example/d/alpha",
+    versionBaseUrl: "https://pb.example/d/alpha",
+    updatedAt: "2026-12-05T10:00:00Z",
+    ...patch,
+  },
+  versions: [
+    {
+      versionNumber: 2,
+      createdAt: "2026-12-05T10:00:00Z",
+      fileSize: 64_000,
+      pageCount: 1,
+      sourceIp: "10.9.8.7",
+      apiKeyId: "key-secret-id",
+    },
+    { versionNumber: 1, createdAt: "2026-12-01T10:00:00Z", fileSize: 512, pageCount: 1 },
+  ],
+});

@@ -1,7 +1,16 @@
 /** The management app's model and messages. */
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
-import { DashboardData, Direction, GroupName, SortName, Theme, ViewName } from "./model.ts";
+import {
+  DashboardData,
+  DetailData,
+  Direction,
+  GroupName,
+  SharingData,
+  SortName,
+  Theme,
+  ViewName,
+} from "./model.ts";
 
 export const UndoAction = Schema.Literals(["archive", "unarchive"]);
 export type UndoAction = typeof UndoAction.Type;
@@ -40,6 +49,30 @@ export const Model = Schema.Struct({
   undos: Schema.Array(UndoEntry),
   /** Counts Undo toasts, so each one gets its own id. */
   toastSeq: Schema.Number,
+  // Draft detail, share and connect
+  /** The draft page's live copy: star, archive, disable and tag changes land here first. */
+  detail: Schema.NullOr(DetailData),
+  /** The live sharing state of the detail or share page. */
+  sharing: Schema.NullOr(SharingData),
+  shareOpen: Schema.Boolean,
+  moreMenu: Schema.Boolean,
+  deleteOpen: Schema.Boolean,
+  /** What the user typed in the delete confirmation. */
+  deleteText: Schema.String,
+  /** The version whose audit drawer is open, or 0. */
+  auditVersion: Schema.Number,
+  /** The copy button that shows "Copied", or "". */
+  copied: Schema.String,
+  copySeq: Schema.Number,
+  tagInput: Schema.String,
+  inviteOpen: Schema.Boolean,
+  inviteInput: Schema.String,
+  invitePick: Schema.NullOr(Schema.String),
+  inviteRole: Schema.String,
+  /** The select whose list is open, or "". */
+  openSelect: Schema.String,
+  connectTab: Schema.String,
+  busy: Schema.Boolean,
 });
 export type Model = typeof Model.Type;
 
@@ -91,5 +124,34 @@ export const Msg = UiSchema.TaggedEnum({
   PressedStar: {},
   PressedArchive: {},
   FocusedSearch: {},
+  // Draft detail
+  SetShare: { open: Schema.Boolean },
+  SetMoreMenu: { open: Schema.Boolean },
+  PickedMore: { value: Schema.String },
+  SetDelete: { open: Schema.Boolean },
+  EditedDelete: { value: Schema.String },
+  ConfirmedDelete: {},
+  SetAudit: { version: Schema.Number },
+  Copy: { key: Schema.String, text: Schema.String },
+  Copied: { key: Schema.String, ok: Schema.Boolean },
+  ResetCopied: { seq: Schema.Number },
+  EditedTag: { value: Schema.String },
+  AddedTag: {},
+  RemovedTag: { tag: Schema.String },
+  // Share panel
+  SetInvite: { open: Schema.Boolean },
+  EditedInvite: { value: Schema.String },
+  PickedInvite: { value: Schema.NullOr(Schema.String) },
+  ChoseInviteRole: { role: Schema.String },
+  Invited: {},
+  SetSelect: { key: Schema.String, open: Schema.Boolean },
+  ChoseGrantRole: { type: Schema.String, value: Schema.String, role: Schema.String },
+  Revoked: { type: Schema.String, value: Schema.String },
+  ChoseAccess: { value: Schema.String },
+  ChoseWorkspace: { value: Schema.String },
+  LoadedSharing: { sharing: SharingData },
+  ClosedSharePage: {},
+  // Connect
+  ChoseConnectTab: { value: Schema.String },
 });
 export type Msg = typeof Msg.Type;

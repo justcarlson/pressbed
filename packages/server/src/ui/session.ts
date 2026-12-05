@@ -6,10 +6,13 @@ import {
   type ActivateData,
   type AppProps,
   type Chrome,
+  type ConnectCommands,
   type DashboardData,
   type KeyRow,
   type Nav,
   normalizeDashboard,
+  normalizeDetail,
+  normalizeSharing,
   exactTime,
   type Theme,
 } from "./model.ts";
@@ -85,4 +88,46 @@ export const activateProps = (chrome: Chrome, input: ActivateInput): AppProps =>
     result: input.result ?? "",
   };
   return { chrome, page: { _tag: "Activate", activate: data } };
+};
+
+/** The draft page. `detail` is the store's draft detail, `sharing` the sharing JSON. */
+export const detailProps = (chrome: Chrome, detail: Doc, sharing: Doc, role: string): AppProps => ({
+  chrome,
+  page: { _tag: "Detail", detail: normalizeDetail(detail, sharing, role, chrome.baseUrl) },
+});
+
+/** The standalone share page. */
+export const shareProps = (
+  chrome: Chrome,
+  input: { readonly title: string; readonly role: string; readonly returnPath: string },
+  sharing: Doc,
+): AppProps => ({
+  chrome,
+  page: { _tag: "Share", share: { ...input, sharing: normalizeSharing(sharing) } },
+});
+
+/** The connect page. `commands` holds the browser and self-host commands only: never a code. */
+export const connectProps = (
+  chrome: Chrome,
+  input: {
+    readonly publishTo: ReadonlyArray<string>;
+    readonly readable: ReadonlyArray<string>;
+    readonly commands: Readonly<Record<string, string>>;
+  },
+): AppProps => {
+  const commands: ConnectCommands = {
+    npxBrowser: input.commands["npxBrowser"] ?? "",
+    uvxBrowser: input.commands["uvxBrowser"] ?? "",
+    agentBrowser: input.commands["agentBrowser"] ?? "",
+    selfHostNpx: input.commands["selfHostNpx"] ?? "",
+    selfHostUvx: input.commands["selfHostUvx"] ?? "",
+    selfHostAgent: input.commands["selfHostAgent"] ?? "",
+  };
+  return {
+    chrome,
+    page: {
+      _tag: "Connect",
+      connect: { publishTo: input.publishTo, readable: input.readable, commands },
+    },
+  };
 };

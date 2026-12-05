@@ -10,13 +10,12 @@ import { Effect } from "effect";
 import { HtmlServer } from "effect/ui/html";
 import { DESIGN_SYSTEM_CSS } from "../design-system/index.ts";
 import { findAssetUrl } from "../web/assets.ts";
-import { fontFaces } from "../web/page.ts";
 import { esc } from "../web/pyx.ts";
 import { Browser } from "./browser.ts";
 import { MANAGEMENT_CSS } from "./css.ts";
 import { ManagementApp } from "./app.ts";
 import { type AppProps, pathPrefix, THEME_COLORS, type Theme } from "./model.ts";
-import { KeyPage, NoticePage, SignInPage } from "./static.ts";
+import { ConnectCodePage, KeyPage, NoticePage, SignInPage } from "./static.ts";
 
 interface Parts {
   readonly html: string;
@@ -35,6 +34,22 @@ const themeColorMeta = (theme: Theme): string =>
     ? `<meta name="theme-color" media="(prefers-color-scheme: light)" content="${THEME_COLORS.light}">` +
       `<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${THEME_COLORS.dark}">`
     : `<meta name="theme-color" content="${THEME_COLORS[theme]}">`;
+
+/** Geist faces from the hashed assets. A missing asset falls back to system fonts; /readyz reports it. */
+const fontFaces = (baseUrl: string): string => {
+  let faces = "";
+  for (const [family, name] of [
+    ["Geist", "geist-sans.woff2"],
+    ["Geist Mono", "geist-mono.woff2"],
+  ] as const) {
+    const url = findAssetUrl(baseUrl, name);
+    if (url === undefined) continue;
+    faces +=
+      `@font-face{font-family:"${family}";src:url("${esc(url)}") format("woff2");` +
+      "font-weight:100 900;font-style:normal;font-display:swap}";
+  }
+  return faces;
+};
 
 const attrs = (text: string): string => (text === "" ? "" : ` ${text}`);
 
@@ -90,6 +105,27 @@ export const renderManagement = (
     ),
   );
 
+/**
+ * The management app as plain HTML: no `#pb-state`, no script, no nonce. For a reply to a POST
+ * that must keep `script-src 'none'`, such as a refused connect code.
+ */
+export const renderManagementStatic = (
+  props: AppProps,
+  title: string,
+): Effect.Effect<string | undefined> =>
+  HtmlServer.renderToHtml(ManagementApp, props, { static: true }).pipe(
+    Effect.provide(Browser.layerServer),
+    Effect.map((rendered) =>
+      rendered.failures.length > 0
+        ? undefined
+        : documentOf(rendered, {
+            title,
+            theme: props.chrome.theme,
+            baseUrl: props.chrome.baseUrl,
+          }),
+    ),
+  );
+
 interface StaticOptions {
   readonly baseUrl: string;
   readonly theme: Theme;
@@ -138,3 +174,26 @@ export const renderNotice = (
   HtmlServer.renderToHtml(NoticePage, { baseUrl: rtrim(baseUrl), ...input }, { static: true }).pipe(
     Effect.map((rendered) => finish(rendered, input.title, { baseUrl, theme })),
   );
+
+export interface ConnectCodeInput {
+  readonly csrf: string;
+  readonly account: string;
+  readonly expiresInMinutes: number;
+  readonly expiresAt: string;
+  readonly expiresExact: string;
+  readonly agentCode: string;
+  readonly npxCode: string;
+  readonly uvxCode: string;
+}
+
+/** The one-time connect command. Static: the code never reaches page state or a script. */
+export const renderConnectCode = (
+  baseUrl: string,
+  theme: Theme,
+  input: ConnectCodeInput,
+): Effect.Effect<string | undefined> =>
+  HtmlServer.renderToHtml(
+    ConnectCodePage,
+    { baseUrl: rtrim(baseUrl), ...input },
+    { static: true },
+  ).pipe(Effect.map((rendered) => finish(rendered, "Connect command", { baseUrl, theme })));

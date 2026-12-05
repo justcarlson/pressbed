@@ -15,6 +15,8 @@ export interface BrowserApi {
   readonly getJson: (path: string) => Effect.Effect<unknown>;
   /** POST to a management route as the signed-in person. `true` when the server accepted it. */
   readonly post: (path: string, csrf: string, body?: unknown) => Effect.Effect<boolean>;
+  /** POST JSON and read the JSON answer, or `undefined` when the request fails. */
+  readonly postJson: (path: string, csrf: string, body: unknown) => Effect.Effect<unknown>;
   readonly navigate: (href: string) => Effect.Effect<void>;
   /** Replace the address bar with `path`, without a reload. */
   readonly replaceUrl: (path: string) => Effect.Effect<void>;
@@ -39,6 +41,7 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
     Browser.of({
       getJson: () => Effect.succeed(undefined),
       post: () => Effect.succeed(false),
+      postJson: () => Effect.succeed(undefined),
       navigate: () => Effect.void,
       replaceUrl: () => Effect.void,
       focus: () => Effect.void,
@@ -87,6 +90,25 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
               return response.ok;
             } catch {
               return false;
+            }
+          }),
+        postJson: (path, csrf, body) =>
+          Effect.promise(async () => {
+            // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: a failed fetch or clipboard call becomes a plain result
+            try {
+              const response = await fetch(at(path), {
+                method: "POST",
+                headers: {
+                  Accept: "application/json",
+                  "X-CSRF-Token": csrf,
+                  "Content-Type": "application/json",
+                },
+                credentials: "same-origin",
+                body: JSON.stringify(body),
+              });
+              return response.ok ? ((await response.json()) as unknown) : undefined;
+            } catch {
+              return undefined;
             }
           }),
         navigate: (href) =>

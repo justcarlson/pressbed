@@ -79,7 +79,7 @@ export const PbDialog = <M, C extends View.Children<M> = [], F extends View.Chil
       ),
   });
 
-export interface PbAlertDialogOptions<M> {
+export interface PbAlertDialogOptions<M, C extends View.Children<M> = []> {
   readonly key?: string | undefined;
   readonly open: boolean;
   readonly title: string;
@@ -93,13 +93,20 @@ export interface PbAlertDialogOptions<M> {
   readonly onOpenChange: (open: boolean, reason: string) => M | undefined;
   /** Sent by the confirm button. The caller closes the dialog when it is done. */
   readonly onConfirm: M;
+  /** Drawn between the description and the actions, such as a type-to-confirm field. */
+  readonly children?: C | undefined;
+  /** Holds the confirm button until the caller's check passes. */
+  readonly confirmDisabled?: boolean | undefined;
 }
 
 /**
  * A confirmation that interrupts. Cancel takes the first focus, so Enter never confirms by
  * accident, and a press outside does not dismiss it.
  */
-export const PbAlertDialog = <M>(h: Html.H<M>, options: PbAlertDialogOptions<M>) =>
+export const PbAlertDialog = <M, C extends View.Children<M> = []>(
+  h: Html.H<M>,
+  options: PbAlertDialogOptions<M, C>,
+) =>
   AlertDialog(h, {
     ...(options.key === undefined ? {} : { key: options.key }),
     props: { open: options.open },
@@ -122,14 +129,18 @@ export const PbAlertDialog = <M>(h: Html.H<M>, options: PbAlertDialogOptions<M>)
             dialog.popup(h.div.class("pb-dialog pb-popup")).children(
               dialog.title(h.h2.class("pb-dialog-title")).children(options.title),
               dialog.description(h.p.class("pb-dialog-description")).children(options.description),
+              options.children,
               h.div.class("pb-dialog-actions").children(
                 dialog
                   .close(dialog.initialFocus(Button(h)))
                   .children(options.cancelLabel ?? "Cancel"),
                 Button(h, {
                   variant: options.destructive === true ? "destructive" : "primary",
+                  disabled: options.confirmDisabled === true,
                   onPress: options.onConfirm,
-                }).children(options.confirmLabel),
+                })
+                  .attr("data-confirm", "")
+                  .children(options.confirmLabel),
               ),
             ),
           ),

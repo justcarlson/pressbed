@@ -4,12 +4,17 @@ import { Combobox } from "effect/ui/kit";
 import { Icon } from "../icons.ts";
 import type { PbOption } from "./select.ts";
 
+/** A combobox option. `detail` is a muted second line, such as an email or a member count. */
+export interface PbComboOption extends PbOption {
+  readonly detail?: string | undefined;
+}
+
 export interface PbComboboxOptions<M> {
   readonly key?: string | undefined;
   readonly open: boolean;
   readonly value: string | null;
   readonly inputValue: string;
-  readonly items: ReadonlyArray<PbOption>;
+  readonly items: ReadonlyArray<PbComboOption>;
   readonly label: string;
   readonly placeholder?: string | undefined;
   readonly emptyText?: string | undefined;
@@ -19,8 +24,9 @@ export interface PbComboboxOptions<M> {
   readonly onInput: (inputValue: string) => M | undefined;
 }
 
-export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) =>
-  Combobox(h, {
+export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) => {
+  const details = new Map(options.items.map((item) => [item.value, item.detail]));
+  return Combobox(h, {
     ...(options.key === undefined ? {} : { key: options.key }),
     props: {
       open: options.open,
@@ -66,7 +72,14 @@ export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) =>
             combobox.list(h.div).children(
               combobox.items.map((item) =>
                 combobox.item({ element: h.div.class("pb-option"), value: item.value }).children(
-                  item.label,
+                  details.get(item.value) === undefined
+                    ? item.label
+                    : h.span
+                        .class("pb-option-text")
+                        .children(
+                          h.span.class("pb-option-label").children(item.label),
+                          h.span.class("pb-option-detail").children(details.get(item.value) ?? ""),
+                        ),
                   combobox
                     .itemIndicator({
                       element: h.span.class("pb-option-indicator"),
@@ -80,3 +93,4 @@ export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) =>
         ),
       ),
   });
+};

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /** The draft page, the share panel and connect: server markup and what a person does on them. */
-import { assert, layer } from "@effect/vitest";
+import { assert, describe, it, layer } from "@effect/vitest";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { BrowserHost } from "effect/ui/html";
@@ -398,7 +398,7 @@ const mountReal = (props: AppProps, calls: Calls) =>
     return container;
   }).pipe(Effect.provide(recordingBrowser(calls)));
 
-const settleDom = Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 25)));
+const settleDom = Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 30)));
 
 const fire = (target: Element, event: Event) =>
   Effect.gen(function* () {
@@ -406,12 +406,22 @@ const fire = (target: Element, event: Event) =>
     yield* settleDom;
   });
 
+// A real primary-button mouse press. `Dialog` ignores a pointerdown that is not `isPrimary`.
 const pointer = (type: string) =>
-  new PointerEvent(type, { bubbles: true, cancelable: true, composed: true });
+  new PointerEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    isPrimary: true,
+    button: 0,
+    pointerType: "mouse",
+  });
 const mouse = (type: string) =>
-  new MouseEvent(type, { bubbles: true, cancelable: true, composed: true });
+  new MouseEvent(type, { bubbles: true, cancelable: true, composed: true, button: 0, detail: 1 });
 
-layer(TestHost.layer(), { buildPerTest: true })("standalone share page (real DOM mount)", (it) => {
+// No `TestHost.layer()` here: it injects a paused `Scheduler`, so `BrowserHost` would skip
+// `HtmlScheduler.makeDefault()` and the `onMount` streams (`TrackDialog`) would never flush.
+describe("standalone share page (real DOM mount)", () => {
   const shareFor = () =>
     shareProps(
       chrome(),
@@ -419,70 +429,72 @@ layer(TestHost.layer(), { buildPerTest: true })("standalone share page (real DOM
       sharingRaw(),
     );
 
-  it.effect("stays put on outside clicks, nav clicks and Escape, and links its breadcrumb", () =>
-    Effect.gen(function* () {
-      const calls = makeCalls();
-      const container = yield* mountReal(shareFor(), calls);
-      const card = container.querySelector(".pb-share-card");
-      assert.isNotNull(card);
+  it.live("stays put on outside clicks, nav clicks and Escape, and links its breadcrumb", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const calls = makeCalls();
+        const container = yield* mountReal(shareFor(), calls);
+        const card = container.querySelector(".pb-share-card");
+        assert.isNotNull(card);
 
-      // A Share card on its own page is not a dialog.
-      assert.strictEqual(card?.tagName, "SECTION");
-      assert.strictEqual(container.querySelectorAll("[data-dialog-portal]").length, 0);
-      assert.strictEqual(container.querySelectorAll("[role='dialog']").length, 0);
-      assert.strictEqual("ClosedSharePage" in Msg, false);
+        // A Share card on its own page is not a dialog.
+        assert.strictEqual(card?.tagName, "SECTION");
+        assert.strictEqual(container.querySelectorAll("[data-dialog-portal]").length, 0);
+        assert.strictEqual(container.querySelectorAll("[role='dialog']").length, 0);
+        assert.strictEqual("ClosedSharePage" in Msg, false);
 
-      // Click on whitespace outside the card.
-      const outside = container.querySelector(".pb-share-page") ?? container;
-      yield* fire(outside, pointer("pointerdown"));
-      yield* fire(outside, pointer("pointerup"));
-      yield* fire(outside, mouse("click"));
-      yield* fire(document.body, pointer("pointerdown"));
-      yield* fire(document.body, mouse("click"));
+        // Click on whitespace outside the card.
+        const outside = container.querySelector(".pb-share-page") ?? container;
+        yield* fire(outside, pointer("pointerdown"));
+        yield* fire(outside, pointer("pointerup"));
+        yield* fire(outside, mouse("click"));
+        yield* fire(document.body, pointer("pointerdown"));
+        yield* fire(document.body, mouse("click"));
 
-      // Top-bar navigation: focus moves out of the card, then a real click goes through.
-      const nav = (label: string) =>
-        Array.from(container.querySelectorAll("a")).find(
-          (link) => link.textContent?.trim() === label,
+        // Top-bar navigation: focus moves out of the card, then a real click goes through.
+        const nav = (label: string) =>
+          Array.from(container.querySelectorAll("a")).find(
+            (link) => link.textContent?.trim() === label,
+          );
+        for (const [label, href] of [
+          ["Connect", "/connect"],
+          ["API keys", "/cli/auth"],
+        ] as const) {
+          const link = nav(label);
+          assert.isDefined(link);
+          assert.strictEqual(link?.getAttribute("href"), href);
+          if (link === undefined) continue;
+          yield* fire(link, new FocusEvent("focusin", { bubbles: true, composed: true }));
+          yield* fire(link, pointer("pointerdown"));
+          const click = mouse("click");
+          yield* fire(link, click);
+          // The page did not swallow the click: the browser is free to follow the link.
+          assert.strictEqual(click.defaultPrevented, false);
+        }
+
+        // Escape does nothing on a page that is not a dialog.
+        yield* fire(document.body, new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        yield* fire(
+          card ?? container,
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
         );
-      for (const [label, href] of [
-        ["Connect", "/connect"],
-        ["API keys", "/cli/auth"],
-      ] as const) {
-        const link = nav(label);
-        assert.isDefined(link);
-        assert.strictEqual(link?.getAttribute("href"), href);
-        if (link === undefined) continue;
-        yield* fire(link, new FocusEvent("focusin", { bubbles: true, composed: true }));
-        yield* fire(link, pointer("pointerdown"));
-        const click = mouse("click");
-        yield* fire(link, click);
-        // The page did not swallow the click: the browser is free to follow the link.
-        assert.strictEqual(click.defaultPrevented, false);
-      }
 
-      // Escape does nothing on a page that is not a dialog.
-      yield* fire(document.body, new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      yield* fire(
-        card ?? container,
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-      );
+        assert.deepStrictEqual(calls.navigations, []);
+        assert.isNotNull(container.querySelector(".pb-share-card"));
+        assert.strictEqual(container.querySelectorAll("[data-dialog-portal]").length, 0);
+        assert.strictEqual(container.querySelectorAll("[role='dialog']").length, 0);
 
-      assert.deepStrictEqual(calls.navigations, []);
-      assert.isNotNull(container.querySelector(".pb-share-card"));
-      assert.strictEqual(container.querySelectorAll("[data-dialog-portal]").length, 0);
-      assert.strictEqual(container.querySelectorAll("[role='dialog']").length, 0);
-
-      // The middle crumb links to the draft; Done and Close link back to the return path.
-      const crumb = Array.from(container.querySelectorAll("a")).find(
-        (link) => link.textContent?.trim() === "Launch plan",
-      );
-      assert.strictEqual(crumb?.getAttribute("href"), "/dashboard/drafts/alpha");
-      const back = Array.from(container.querySelectorAll(".pb-share-card a")).filter(
-        (link) => link.getAttribute("href") === "/d/alpha",
-      );
-      assert.isAtLeast(back.length, 2);
-    }),
+        // The middle crumb links to the draft; Done and Close link back to the return path.
+        const crumb = Array.from(container.querySelectorAll("a")).find(
+          (link) => link.textContent?.trim() === "Launch plan",
+        );
+        assert.strictEqual(crumb?.getAttribute("href"), "/dashboard/drafts/alpha");
+        const back = Array.from(container.querySelectorAll(".pb-share-card a")).filter(
+          (link) => link.getAttribute("href") === "/d/alpha",
+        );
+        assert.isAtLeast(back.length, 2);
+      }),
+    ),
   );
 });
 

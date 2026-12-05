@@ -14,7 +14,7 @@ interface CollectArgs {
 
 /** Runs in the page. Keep it free of any outside reference. */
 const collect = (args: CollectArgs): PageMeasure => {
-  const root: Element = document.querySelector("#app") ?? document.body;
+  const root: Element = document.querySelector("#app, #pb-app") ?? document.body;
   const box = (el: Element) => {
     const rect = el.getBoundingClientRect();
     return {
@@ -46,8 +46,24 @@ const collect = (args: CollectArgs): PageMeasure => {
     version: '[data-col="version"], .ver',
     age: '[data-col="age"], time',
   };
-  const actionSelector =
-    "[data-row-action], button:not(.star):not([data-row-action-ignore]), a.share-link, a.details";
+  const fallbackActionSelector =
+    'button:not(.star):not([role="checkbox"]):not([data-row-action-ignore]), a.share-link, a.details';
+  const textBoxHeight = (el: Element): number => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let minTop = Number.POSITIVE_INFINITY;
+    let maxBottom = Number.NEGATIVE_INFINITY;
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      if ((node.textContent ?? "").trim() === "") continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rect = range.getBoundingClientRect();
+      if (rect.height > 0) {
+        if (rect.top < minTop) minTop = rect.top;
+        if (rect.bottom > maxBottom) maxBottom = rect.bottom;
+      }
+    }
+    return minTop <= maxBottom ? maxBottom - minTop : 0;
+  };
   const rows = [
     ...document.querySelectorAll('[data-draft-row], article.draft-row, [data-testid="draft-row"]'),
   ]
@@ -58,7 +74,11 @@ const collect = (args: CollectArgs): PageMeasure => {
         const el = [...row.querySelectorAll(selector)].find(visible);
         columns[name] = el === undefined ? null : box(el);
       }
-      const actionEls = [...row.querySelectorAll(actionSelector)].filter(visible);
+      const explicitActions = [...row.querySelectorAll("[data-row-action]")].filter(visible);
+      const actionEls =
+        explicitActions.length > 0
+          ? explicitActions
+          : [...row.querySelectorAll(fallbackActionSelector)].filter(visible);
       const first = actionEls[0];
       columns["actions"] = first === undefined ? null : box(first);
       return {
@@ -67,24 +87,45 @@ const collect = (args: CollectArgs): PageMeasure => {
         actions: actionEls.map((el) => {
           const style = getComputedStyle(el);
           const fontSize = Number.parseFloat(style.fontSize) || 14;
-          const lineHeight = Number.parseFloat(style.lineHeight);
+          const parsedLineHeight = Number.parseFloat(style.lineHeight);
+          const lineHeight = Math.max(
+            Number.isFinite(parsedLineHeight) ? parsedLineHeight : 0,
+            fontSize * 1.2,
+          );
           return {
             label: label(el),
             box: box(el),
-            lineHeight: Number.isFinite(lineHeight) ? lineHeight : fontSize * 1.2,
+            textHeight: textBoxHeight(el),
+            lineHeight,
           };
         }),
       };
     });
 
-  // Contrast: every visible text node, with its color laid over the backgrounds behind it.
+  // Contrast: normalize CSS Color 4 values (oklch, color(srgb ...)) via 1x1 canvas when needed.
+  const probeCanvas = document.createElement("canvas");
+  probeCanvas.width = 1;
+  probeCanvas.height = 1;
+  const probeCtx = probeCanvas.getContext("2d", { willReadFrequently: true });
   const channels = (color: string): [number, number, number, number] => {
     const m = /rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?/.exec(color);
-    if (m === null) return [0, 0, 0, 0];
-    const a =
-      m[4] === undefined ? 1 : m[4].endsWith("%") ? Number.parseFloat(m[4]) / 100 : Number(m[4]);
-    return [Number(m[1]), Number(m[2]), Number(m[3]), a];
+    if (m !== null) {
+      const a =
+        m[4] === undefined ? 1 : m[4].endsWith("%") ? Number.parseFloat(m[4]) / 100 : Number(m[4]);
+      return [Number(m[1]), Number(m[2]), Number(m[3]), a];
+    }
+    if (probeCtx === null || color === "" || color === "transparent") return [0, 0, 0, 0];
+    probeCtx.clearRect(0, 0, 1, 1);
+    probeCtx.fillStyle = "rgba(0, 0, 0, 0)";
+    probeCtx.fillStyle = color;
+    probeCtx.fillRect(0, 0, 1, 1);
+    const data = probeCtx.getImageData(0, 0, 1, 1).data;
+    return [data[0] ?? 0, data[1] ?? 0, data[2] ?? 0, (data[3] ?? 0) / 255];
   };
+  const toRgbString = (c: [number, number, number, number]): string =>
+    c[3] >= 0.999
+      ? `rgb(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])})`
+      : `rgba(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])}, ${Math.round(c[3] * 1000) / 1000})`;
   const backdrop = (el: Element): string | null => {
     const stack: Array<[number, number, number, number]> = [];
     for (let node: Element | null = el; node !== null; node = node.parentElement) {
@@ -121,10 +162,11 @@ const collect = (args: CollectArgs): PageMeasure => {
     if (bg === null) continue;
     const fontPx = Number.parseFloat(style.fontSize) || 14;
     const bold = Number.parseInt(style.fontWeight, 10) >= 700;
-    const key = `${style.color}|${bg}|${fontPx}|${bold}`;
+    const fg = toRgbString(channels(style.color));
+    const key = `${fg}|${bg}|${fontPx}|${bold}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    contrast.push({ text, fg: style.color, bg, fontPx, bold });
+    contrast.push({ text, fg, bg, fontPx, bold });
   }
 
   // Touch targets: every visible control. Inline links inside a sentence are exempt (WCAG 2.5.8).
@@ -136,7 +178,10 @@ const collect = (args: CollectArgs): PageMeasure => {
     .map((el) => {
       const own = el.getBoundingClientRect();
       const wrap = el.closest("label");
-      const rect = el.tagName === "INPUT" && wrap !== null ? wrap.getBoundingClientRect() : own;
+      const role = el.getAttribute("role");
+      const wrapLabel =
+        wrap !== null && (el.tagName === "INPUT" || role === "checkbox" || role === "switch");
+      const rect = wrapLabel ? wrap.getBoundingClientRect() : own;
       return { label: label(el), width: rect.width, height: rect.height };
     });
 
@@ -149,7 +194,7 @@ const collect = (args: CollectArgs): PageMeasure => {
     }) ?? null;
   const solid = (el: Element): string | null => {
     const c = channels(getComputedStyle(el).backgroundColor);
-    return c[3] > 0 ? getComputedStyle(el).backgroundColor : null;
+    return c[3] > 0 ? toRgbString(c) : null;
   };
   const rawBytesPattern = new RegExp(args.rawBytes, "g");
 
@@ -157,7 +202,7 @@ const collect = (args: CollectArgs): PageMeasure => {
     viewport: { width: window.innerWidth, height: window.innerHeight },
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
-    root: document.querySelector("#app") === null ? "body" : "app",
+    root: document.querySelector("#app, #pb-app") === null ? "body" : "app",
     rows,
     rawSelects: root.querySelectorAll("select").length,
     rawDetails: root.querySelectorAll("details").length,

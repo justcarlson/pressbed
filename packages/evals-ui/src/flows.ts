@@ -26,19 +26,29 @@ const isVisible = (page: Page, selector: string): Promise<boolean> =>
     );
 
 const activeIsSearch = (page: Page): Promise<boolean> =>
-  page.evaluate((selector) => document.activeElement?.matches(selector) ?? false, SEARCH);
+  page.evaluate(
+    (selector) =>
+      document.activeElement !== null &&
+      document.activeElement.matches(selector) &&
+      document.activeElement.closest('[role="dialog"], dialog') === null,
+    SEARCH,
+  );
 
-/** Cmd/Ctrl+K or `/` focuses the search. Typing filters the rows, and no Apply button is needed. */
+/** `/` or Cmd/Ctrl+K focuses the inline filter. Typing filters visible rows, with no Apply button. */
 export const flowSearch = async (page: Page): Promise<Outcome> => {
-  const before = await page.locator(ROWS).count();
+  const before = await page.locator(`${ROWS}:visible`).count();
   if (before === 0) {
     return fail("no draft rows to filter");
   }
-  await page.keyboard.press("Control+k");
+  await page.keyboard.press("/");
   let focused = await activeIsSearch(page);
   if (!focused) {
-    await page.keyboard.press("/");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+k");
     focused = await activeIsSearch(page);
+    if (!focused && (await isVisible(page, '[role="dialog"], dialog[open]'))) {
+      await page.keyboard.press("Escape");
+    }
   }
   if (!focused) {
     return fail("Ctrl+K and / do not focus the search field");
@@ -48,7 +58,7 @@ export const flowSearch = async (page: Page): Promise<Outcome> => {
   if (await isVisible(page, APPLY)) {
     return fail("the filter needs an Apply button");
   }
-  const after = await page.locator(ROWS).count();
+  const after = await page.locator(`${ROWS}:visible`).count();
   return after < before
     ? ok(`rows ${before} -> ${after} with no Apply button`)
     : fail(`typing did not filter: ${before} rows -> ${after}`);

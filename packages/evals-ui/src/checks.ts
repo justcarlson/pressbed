@@ -27,6 +27,7 @@ const round = (value: number): number => Math.round(value * 100) / 100;
 export interface RowAction {
   readonly label: string;
   readonly box: Box;
+  readonly textHeight?: number | undefined;
   readonly lineHeight: number;
 }
 
@@ -191,8 +192,9 @@ export const checkRowActionWrap = (measure: PageMeasure, stackBelow = 768): Outc
   const sameLine = measure.viewport.width >= stackBelow;
   for (const row of measure.rows) {
     for (const action of row.actions) {
-      if (action.lineHeight > 0 && action.box.height > action.lineHeight * 1.6) {
-        broken.push(`${row.id}: "${action.label}" wraps (${round(action.box.height)}px tall)`);
+      const measured = action.textHeight ?? action.box.height;
+      if (action.lineHeight > 0 && measured > action.lineHeight * 1.6) {
+        broken.push(`${row.id}: "${action.label}" wraps (${round(measured)}px tall)`);
       }
     }
     if (sameLine && row.actions.length > 1) {

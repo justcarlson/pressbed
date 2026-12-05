@@ -15,4 +15,7 @@ node_modules/
 packages/*/dist/
 .proof/
 evals/ui/runs/**/*.png
+evals/ui/runs/**/*.jpg
+evals/ui/runs/**/*.jpeg
+evals/ui/runs/**/contact-sheet.html
 evals/ui/captures/

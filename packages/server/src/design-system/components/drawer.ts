@@ -43,7 +43,7 @@ export const PbDrawer = <M, C extends View.Children<M> = []>(
                     .popup(h.div.class("pb-drawer"))
                     .children(
                       h.div
-                        .class("pb-header-bar")
+                        .class("pb-drawer-header")
                         .children(
                           drawer.title(h.h2.class("pb-dialog-title")).children(options.title),
                           drawer.close(IconButton(h, { icon: "x", label: "Close" })),

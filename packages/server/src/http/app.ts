@@ -133,7 +133,12 @@ const routeGet = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
       const found = lookupAsset(path.slice("/assets/".length));
       return found === undefined
         ? notFoundReply(ctx)
-        : asset(found.body, found.contentType, found.etag, ctx.header("accept-encoding"));
+        : asset(
+            found.body,
+            found.contentType,
+            found.etag,
+            ctx.headerAll("accept-encoding").join(", ") || undefined,
+          );
     }
     const source = SOURCE_ROUTE_RE.exec(path);
     if (source !== null) {

@@ -44,21 +44,22 @@ export const AppShell = <M, A extends View.Children<M> = [], C extends View.Chil
               ? undefined
               : Breadcrumb(h, { items: options.breadcrumb }),
           ),
-        h.div
-          .class("pb-header-actions")
-          .children(
-            options.onCommand === undefined
-              ? undefined
-              : Button(h, { variant: "secondary", size: "sm", onPress: options.onCommand })
-                  .class("pb-command-trigger")
-                  .attr("aria-keyshortcuts", "Meta+K Control+K")
-                  .children(
-                    Icon(h, "search"),
-                    h.span.class("pb-command-label").children("Search…"),
-                    Kbd(h).children("⌘K"),
-                  ),
-            options.account,
-          ),
+        h.div.class("pb-header-actions").children(
+          options.onCommand === undefined
+            ? undefined
+            : Button(h, { variant: "secondary", size: "sm", onPress: options.onCommand })
+                .class("pb-command-trigger")
+                .attrs({
+                  "aria-label": "Search commands",
+                  "aria-keyshortcuts": "Meta+K Control+K",
+                })
+                .children(
+                  Icon(h, "search"),
+                  h.span.class("pb-command-label").children("Search…"),
+                  Kbd(h).children("⌘K"),
+                ),
+          options.account,
+        ),
       ),
       options.subnav === undefined || options.subnav.length === 0
         ? undefined

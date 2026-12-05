@@ -33,6 +33,7 @@ describe("asset gzip", () => {
       assert.isDefined(sent);
       if (sent === undefined) return;
       assert.strictEqual(header(reply, "Content-Encoding"), "gzip");
+      assert.strictEqual(header(reply, "ETag"), '"abcd1234-gzip"');
       assert.strictEqual(header(reply, "Vary"), "Accept-Encoding");
       assert.strictEqual(header(reply, "Content-Length"), String(sent.length));
       assert.isBelow(sent.length, body.length);

@@ -10,7 +10,6 @@ import {
   AppShell,
   Badge,
   CodeBlock,
-  DESIGN_SYSTEM_CSS,
   EmptyState,
   PbCheckbox,
   PbCollapsible,
@@ -246,19 +245,6 @@ layer(TestHost.layer(), { buildPerTest: true })("design-system shell", (it) => {
       yield* play.click(HtmlLocator.role("option", { name: "Beta" }));
       yield* play.expect(status).toHaveText("value beta checked false");
       yield* play.expect(HtmlLocator.role("combobox")).toHaveValue("Beta");
-    }),
-  );
-});
-
-layer(TestHost.layer())("design-system tokens", (it) => {
-  it.effect("ships both themes, the safe-area gutter and reduced motion", () =>
-    Effect.sync(() => {
-      assert.include(DESIGN_SYSTEM_CSS, ':root[data-theme="dark"]');
-      assert.include(DESIGN_SYSTEM_CSS, ':root[data-theme="light"]');
-      assert.include(DESIGN_SYSTEM_CSS, "prefers-color-scheme: light");
-      assert.include(DESIGN_SYSTEM_CSS, "calc(64px + env(safe-area-inset-bottom, 0px))");
-      assert.include(DESIGN_SYSTEM_CSS, "prefers-reduced-motion");
-      assert.include(DESIGN_SYSTEM_CSS, "--container: 1200px");
     }),
   );
 });

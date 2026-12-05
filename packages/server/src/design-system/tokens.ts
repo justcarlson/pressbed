@@ -241,6 +241,7 @@ body {
 
 /* Overlays: dialog, alert dialog, drawer, popover, menu, select, combobox, tooltip */
 .pb-dialog-viewport { position: fixed; inset: 0; display: grid; place-items: center; padding: var(--space-4); }
+.pb-dialog-viewport[data-inline] { position: static; inset: auto; display: block; padding: 0; }
 .pb-dialog, .pb-overlay {
   background: var(--card); color: var(--foreground); border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay);
@@ -257,8 +258,11 @@ body {
   width: 100%; max-height: 85dvh; overflow: auto; padding: var(--space-4) var(--space-4) var(--safe-bottom);
   background: var(--card); border-top: 1px solid var(--border-strong);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--shadow-overlay);
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
   transition: transform var(--slow) var(--ease);
 }
+.pb-drawer-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
+.pb-drawer-header .pb-dialog-title { margin: 0; }
 .pb-drawer[data-starting-style], .pb-drawer[data-ending-style] { transform: translateY(100%); }
 @media (min-width: 768px) {
   .pb-drawer-viewport { justify-content: flex-end; align-items: stretch; }
@@ -279,7 +283,9 @@ body {
 .pb-select-trigger { justify-content: space-between; min-width: 160px; }
 .pb-select-trigger[data-popup-open] { border-color: var(--ring); }
 .pb-combobox { position: relative; display: flex; align-items: center; }
-.pb-combobox .pb-input { padding-right: var(--space-8); }
+.pb-combobox .pb-input { padding-right: var(--control-md); }
+.pb-combobox .pb-icon-button { position: absolute; right: 2px; }
+@media (pointer: coarse) { .pb-combobox .pb-icon-button { right: 0; } }
 .pb-combobox-empty { padding: var(--space-2); color: var(--muted-foreground); font-size: var(--text-13); }
 .pb-tooltip {
   padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--foreground);
@@ -296,7 +302,7 @@ body {
 .pb-tab:hover { color: var(--foreground); }
 .pb-tab[data-active] { color: var(--foreground); }
 .pb-tab[data-active]::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--foreground);
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground);
 }
 .pb-tab-panel { padding-top: var(--space-4); }
 .pb-collapsible-trigger { display: inline-flex; align-items: center; gap: var(--space-1); }
@@ -313,7 +319,7 @@ body {
 
 /* Toasts */
 .pb-toasts {
-  position: fixed; right: var(--space-4); bottom: var(--safe-bottom); z-index: 50;
+  position: fixed; inset: auto var(--space-4) var(--safe-bottom) auto; height: 0; z-index: 50;
   width: min(360px, calc(100vw - 32px)); border: 0; padding: 0; margin: 0; background: none; overflow: visible;
 }
 .pb-toast {
@@ -353,7 +359,7 @@ body {
   .pb-command-trigger { min-width: 0; width: var(--control-md); padding: 0; }
   .pb-command-trigger .pb-command-label, .pb-command-trigger .pb-kbd { display: none; }
 }
-.pb-subnav { display: flex; gap: var(--space-4); overflow-x: auto; scrollbar-width: none; }
+.pb-subnav > .pb-container { display: flex; gap: var(--space-4); overflow-x: auto; scrollbar-width: none; }
 .pb-subnav a {
   position: relative; display: inline-flex; align-items: center; height: 40px; color: var(--muted-foreground);
   text-decoration: none; font-size: var(--text-13); font-weight: 500; white-space: nowrap;
@@ -361,7 +367,7 @@ body {
 .pb-subnav a:hover { color: var(--foreground); }
 .pb-subnav a[aria-current="page"] { color: var(--foreground); }
 .pb-subnav a[aria-current="page"]::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--foreground);
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground);
 }
 .pb-main { padding-top: var(--space-6); }
 `;

@@ -123,7 +123,7 @@ export const asset = (
     ["Cache-Control", "public, max-age=31536000, immutable"],
     ["X-Content-Type-Options", "nosniff"],
     ["Content-Security-Policy", "default-src 'none'"],
-    ["ETag", etag],
+    ["ETag", gzip && etag.endsWith('"') ? `${etag.slice(0, -1)}-gzip"` : etag],
   ];
   if (compressible) headers.push(["Vary", "Accept-Encoding"]);
   if (gzip) headers.push(["Content-Encoding", "gzip"]);

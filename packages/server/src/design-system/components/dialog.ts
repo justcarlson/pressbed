@@ -45,24 +45,27 @@ export const PbDialog = <M, C extends View.Children<M> = [], F extends View.Chil
         options.trigger !== undefined && dialog.trigger(Button(h)).children(options.trigger),
         dialog.portal(h.div)?.children(
           options.topLayer !== false && dialog.backdrop(h.div.class("pb-backdrop")),
-          dialog.viewport(h.div.class("pb-dialog-viewport")).children(
-            dialog
-              .popup(h.div.class("pb-dialog pb-popup"))
-              .attrs({
-                "data-size": options.size ?? "md",
-                "data-inline": options.topLayer === false ? "" : undefined,
-              })
-              .children(
-                dialog.title(h.h2.class("pb-dialog-title")).children(options.title),
-                options.description !== undefined &&
-                  dialog
-                    .description(h.p.class("pb-dialog-description"))
-                    .children(options.description),
-                options.children,
-                options.footer !== undefined &&
-                  h.div.class("pb-dialog-actions").children(options.footer),
-              ),
-          ),
+          dialog
+            .viewport(h.div.class("pb-dialog-viewport"))
+            .attr("data-inline", options.topLayer === false ? "" : undefined)
+            .children(
+              dialog
+                .popup(h.div.class("pb-dialog pb-popup"))
+                .attrs({
+                  "data-size": options.size ?? "md",
+                  "data-inline": options.topLayer === false ? "" : undefined,
+                })
+                .children(
+                  dialog.title(h.h2.class("pb-dialog-title")).children(options.title),
+                  options.description !== undefined &&
+                    dialog
+                      .description(h.p.class("pb-dialog-description"))
+                      .children(options.description),
+                  options.children,
+                  options.footer !== undefined &&
+                    h.div.class("pb-dialog-actions").children(options.footer),
+                ),
+            ),
         ),
       ),
   });

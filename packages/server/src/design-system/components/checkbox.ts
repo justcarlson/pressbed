@@ -27,7 +27,10 @@ export const PbCheckbox = <M>(h: Html.H<M>, options: PbCheckboxOptions<M>) =>
         .children(
           checkbox
             .root(h.button.class("pb-checkbox"))
-            .children(checkbox.indicator(h.span)?.children(Icon(h, "check", { size: 12 }))),
+            .children(
+              checkbox.checked &&
+                checkbox.indicator(h.span).children(Icon(h, "check", { size: 12 })),
+            ),
           options.label,
         ),
   });

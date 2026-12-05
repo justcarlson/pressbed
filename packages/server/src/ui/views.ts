@@ -533,6 +533,7 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
       "data-cursor": model.cursor === id ? "" : undefined,
       "data-selected": selected ? "" : undefined,
       "data-archived": draft.archived ? "" : undefined,
+      "data-disabled": draft.disabled ? "" : undefined,
     })
     .children(
       shared
@@ -578,6 +579,11 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
                   : undefined,
                 tags.length > 1
                   ? h.span.class("pb-tag pb-more-n").children(`+${tags.length - 1}`)
+                  : undefined,
+                draft.disabled
+                  ? h.span
+                      .class("pb-tag pb-more-all")
+                      .children(`${tags.length} tag${tags.length === 1 ? "" : "s"}`)
                   : undefined,
               ),
         h.div

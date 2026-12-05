@@ -141,7 +141,7 @@ export const MANAGEMENT_CSS = `
 .pb-row-meta { display: contents; }
 .pb-row-tags { display: flex; align-items: center; gap: var(--space-1); min-width: 0; overflow: hidden; }
 .pb-tag { display: inline-block; flex-shrink: 0; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 20px; line-height: 18px; padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); color: var(--muted-foreground); font-size: var(--text-12); }
-.pb-more-n { display: none; flex-shrink: 0; white-space: nowrap; }
+.pb-more-n, .pb-more-all { display: none; flex-shrink: 0; white-space: nowrap; }
 .pb-row-access { display: flex; align-items: center; gap: var(--space-1); min-width: 0; overflow: hidden; white-space: nowrap; }
 .pb-access { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; color: var(--muted-foreground); font-size: var(--text-12); }
 .pb-access-link { color: var(--muted-foreground); font-size: var(--text-13); }
@@ -223,8 +223,23 @@ export const MANAGEMENT_CSS = `
 @media (min-width: 768px) and (max-width: 1023px) {
   .pb-fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* Tablet rows drop the description, so a title never shares its track with a 5-letter fragment. */
+@media (max-width: 900px) {
+  .pb-row-desc { display: none; }
+}
 @media (max-width: 640px) {
   .pb-tag { max-width: 78px; }
+  /* A disabled row also carries the "Disabled" badge: one whole "N tags" chip, never a crushed tag. */
+  .pb-row[data-disabled] .pb-tag:not(.pb-more-all) { display: none; }
+  .pb-row[data-disabled] .pb-more-all { display: inline-block; flex: none; max-width: none; }
+  /* Tighter tabs and a right-edge fade, so the next tab peeks in and the strip reads as scrollable. */
+  .pb-view-tabs {
+    gap: 2px; padding-right: 28px;
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+  }
+  .pb-view-tab { padding: 0 10px; }
+  .pb-page-sub { max-width: none; text-wrap: pretty; }
 }
 @media (max-width: 420px) {
   .pb-toolbar-right .pb-popover-root .pb-button { padding: 0 10px; }
@@ -239,7 +254,7 @@ export const MANAGEMENT_CSS = `
 @media (max-height: 420px) and (orientation: landscape) {
   :root { --sticky-top: calc(var(--header-h) + 37px); }
   .pb-subnav a { height: 36px; }
-  .pb-main { padding-top: var(--space-2); }
+  .pb-main { padding-top: var(--space-5); }
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
   .pb-fav { display: none; }
@@ -288,6 +303,8 @@ export const MANAGEMENT_CSS = `
 
 /* Auth and CLI cards */
 .pb-page-narrow { max-width: 720px; margin: 0; }
+/* On a tablet the narrow page fills the content area, so cards end on the header's right gutter. */
+@media (max-width: 820px) { .pb-page-narrow { max-width: none; } }
 .pb-card-pad { padding: var(--space-6); }
 .pb-card-pad h2 { margin: 0 0 var(--space-1); font-size: var(--text-16); font-weight: 600; }
 .pb-card-pad > p { margin: 0 0 var(--space-4); color: var(--muted-foreground); }
@@ -375,9 +392,14 @@ export const MANAGEMENT_CSS = `
 /* Commit takes whatever width is left and truncates; the other columns keep their content width. */
 .pb-version-commit { width: 100%; max-width: 0; }
 .pb-version-commit .pb-td-val { display: flex; }
-/* Branch and short SHA in two tracks, so every SHA starts on one left edge. */
+/* Branch and short SHA in two tracks, so every SHA starts on one left edge. From 1280px the branch
+   track fits a 26-character name such as feature/reliability-review whole; Commit has room to give. */
 .pb-version-table .pb-version-ref { width: 280px; }
 .pb-version-ref .pb-td-val { display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: var(--space-2); align-items: baseline; width: 208px; }
+@media (min-width: 1280px) {
+  .pb-version-table .pb-version-ref { width: 360px; }
+  .pb-version-ref .pb-td-val { width: 288px; }
+}
 .pb-version-ref .pb-td-val > code { grid-column: 2; }
 /* A tablet keeps Commit readable: the ref moves into the commit tooltip. */
 @media (min-width: 768px) and (max-width: 1023px) { .pb-version-table .pb-version-ref { display: none; } }
@@ -415,6 +437,10 @@ export const MANAGEMENT_CSS = `
   /* The two columns dissolve so every card joins one list: main, then rail, then the danger zone. */
   .pb-detail-main, .pb-detail-rail { display: contents; }
   .pb-detail-grid > * , .pb-detail-main > *, .pb-detail-rail > * { grid-column: 1 / -1; min-width: 0; }
+  /* On desktop Details sits under the latest version to balance the columns; stacked, it follows
+     Access and Tags, and the version history and danger zone come last. */
+  .pb-detail-main > .pb-detail-meta { order: 1; }
+  .pb-detail-grid > .pb-detail-wide { order: 2; }
 }
 @media (max-width: 767px) {
   .pb-detail-head { grid-template-columns: minmax(0, 1fr); }
@@ -491,6 +517,12 @@ export const MANAGEMENT_CSS = `
   .pb-share-invite > :first-child { grid-column: 1 / -1; }
   .pb-share-invite > :nth-child(2) { grid-column: 1 / 3; }
   .pb-share-footer { flex-wrap: wrap; }
+}
+/* A phone: the whole link on line 1, then Copy link and the open-link icon together on line 2. */
+@media (max-width: 480px) {
+  .pb-share-footer .pb-copy-bar { display: contents; }
+  .pb-share-footer .pb-copy-url { flex: 1 1 100%; }
+  .pb-share-footer .pb-copy-bar .pb-button { flex: 1 1 auto; }
 }
 @media (max-height: 420px) and (orientation: landscape) and (min-width: 820px) {
   .pb-share-card.pb-dialog { width: min(100%, 880px); }

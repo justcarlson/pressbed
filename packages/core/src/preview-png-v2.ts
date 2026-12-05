@@ -8,7 +8,7 @@
  * runs, so Node and workerd write the same bytes. `./preview-png.ts` (`classic-v1`) stays as it is.
  *
  * The layout is data: `CardLayoutSpec` describes every position, size and color, and
- * `DEFAULT_CARD_LAYOUT_SPEC` is the shipped card. The payload holds the title, the host, an
+ * `DEFAULT_CARD_LAYOUT_SPEC` is the shipped card (#09 Cobalt Framed). The payload holds the title, the host, an
  * optional subtitle and an optional version label. It never holds the workspace or the visibility.
  */
 import { crc32, deflateSync } from "node:zlib";
@@ -19,7 +19,8 @@ import * as Text from "./preview-text-v2.ts";
 export const PREVIEW_V2_WIDTH = 1200;
 export const PREVIEW_V2_HEIGHT = 630;
 
-/** The renderers that a server may choose. `classic-v1` is the default everywhere. */
+/** The renderers that a server may choose. `pressbed-v2` is the default; `classic-v1` stays as the
+ * instant rollback (`PRESSBED_PREVIEW_RENDERER=classic-v1`). */
 export const PreviewRendererVersion = Schema.Literals(["classic-v1", "pressbed-v2"]);
 export type PreviewRendererVersion = typeof PreviewRendererVersion.Type;
 
@@ -126,74 +127,75 @@ const decodeSpec = Schema.decodeUnknownSync(CardLayoutSpec);
 /** Check an untrusted layout. It fails with a schema error when a field is out of range. */
 export const decodeCardLayoutSpec = (input: unknown): CardLayoutSpec => decodeSpec(input);
 
-const ACCENT = [29, 132, 245] as const;
-const PANEL = [17, 21, 28] as const;
-
+/**
+ * The shipped card: "#09 Cobalt Framed". Near-black panel, a cobalt frame, a pale mark, and a
+ * cobalt host and version pill on a quiet divider.
+ */
 export const DEFAULT_CARD_LAYOUT_SPEC: CardLayoutSpec = {
   width: PREVIEW_V2_WIDTH,
   height: PREVIEW_V2_HEIGHT,
-  background: [9, 12, 17],
-  panel: { inset: 24, radius: 36, fill: PANEL, border: [40, 47, 60], borderWidth: 2 },
+  background: [9, 9, 11],
+  panel: { inset: 20, radius: 30, fill: [17, 17, 19], border: [59, 130, 246], borderWidth: 3 },
   mark: {
-    x: 88,
-    y: 76,
+    x: 84,
+    y: 72,
     size: 64,
     radius: 16,
-    fill: ACCENT,
+    fill: [237, 237, 237],
     letter: "P",
-    letterColor: PANEL,
+    letterColor: [17, 17, 19],
     letterScale: 640,
-    letterEmbolden: 30,
+    letterEmbolden: 40,
   },
   brand: {
     text: "Pressbed",
-    x: 168,
-    baseline: 120,
+    x: 166,
+    baseline: 116,
     size: 34,
-    color: [226, 232, 240],
-    embolden: 20,
+    color: [237, 237, 237],
+    embolden: 22,
   },
   title: {
-    x: 88,
-    top: 176,
-    maxWidth: 1024,
+    x: 84,
+    top: 172,
+    maxWidth: 1032,
     sizes: [84, 72, 62, 54],
-    lineHeight: 1140,
+    lineHeight: 1130,
     maxLines: 3,
-    color: [244, 247, 251],
-    embolden: 24,
+    color: [250, 250, 250],
+    embolden: 28,
   },
   subtitle: {
-    size: 34,
+    size: 30,
     lineHeight: 1300,
     maxLines: 2,
     gap: 20,
-    color: [148, 160, 178],
+    color: [161, 161, 170],
     embolden: 8,
   },
-  contentBottom: 470,
-  divider: { y: 490, x: 88, width: 1024, color: [32, 38, 49] },
+  contentBottom: 482,
+  divider: { y: 500, x: 84, width: 1032, color: [39, 39, 42] },
   host: {
-    x: 88,
-    baseline: 544,
-    size: 30,
+    x: 84,
+    baseline: 556,
+    size: 28,
     color: [96, 165, 250],
-    maxWidth: 1024,
-    embolden: 10,
+    maxWidth: 1032,
+    embolden: 12,
   },
   version: {
-    right: 1112,
-    baseline: 544,
-    size: 26,
-    color: [190, 200, 214],
-    maxWidth: 360,
-    padX: 20,
-    height: 48,
-    radius: 24,
-    fill: [24, 29, 38],
-    border: [58, 67, 84],
+    right: 1116,
+    baseline: 556,
+    size: 24,
+    color: [191, 219, 254],
+    maxWidth: 260,
+    padX: 18,
+    height: 44,
+    radius: 22,
+    fill: [22, 36, 71],
+    border: [59, 130, 246],
     borderWidth: 2,
-    embolden: 10,
+    embolden: 14,
   },
 };
 

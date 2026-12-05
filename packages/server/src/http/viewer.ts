@@ -13,6 +13,7 @@ import type { StoreError } from "../store/errors.ts";
 import { titleFromHtml } from "../store/util.ts";
 import type { Doc } from "../store/util.ts";
 import { stop } from "./context.ts";
+import type { PreviewRendererVersion } from "./preview-card.ts";
 import type { Ctx, Early, Reply, Who } from "./context.ts";
 import { parseQs, unquoteStrict } from "./pyurl.ts";
 import {
@@ -228,6 +229,8 @@ export interface BuildShareCardOptions {
   readonly versioned: boolean;
   readonly multiPage: boolean;
   readonly shareRoute: boolean;
+  /** The server's renderer. It goes on `imageUrl` as `?card=`, so a swap busts unfurl caches. */
+  readonly rendererVersion: PreviewRendererVersion;
 }
 
 /** Build canonical share-card metadata for `/d/<ref>` and `/d/<ref>/share`. */
@@ -241,7 +244,7 @@ export const buildShareCard = (
   const refForUrl = str(draft["slug"]) || draftId;
   const root = `${base}/d/${refForUrl}`;
   const idRoot = `${base}/d/${draftId}`;
-  const imageUrl = `${idRoot}/v/${options.version}/preview.png`;
+  const imageUrl = `${idRoot}/v/${options.version}/preview.png?card=${options.rendererVersion}`;
   const suffix = options.multiPage ? "/" : "";
   const url = options.shareRoute
     ? options.versioned
@@ -324,6 +327,7 @@ export const serveViewer = (
               versioned: route.version !== undefined,
               multiPage,
               shareRoute: false,
+              rendererVersion: ctx.shared.config.previewRenderer,
             })
           : undefined;
       return document(doc, {
@@ -406,6 +410,7 @@ export const servePreview = (
         versioned: match.version !== undefined,
         multiPage,
         shareRoute: true,
+        rendererVersion: ctx.shared.config.previewRenderer,
       });
       return document(doc, {
         draftId,

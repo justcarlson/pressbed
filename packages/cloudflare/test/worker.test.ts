@@ -455,40 +455,37 @@ describe("Share card renderer on workerd", () => {
   };
 
   it(
-    "renders pressbed-v2 PNG bytes identical to Node",
+    "renders pressbed-v2 PNG bytes identical to Node by default",
+    () =>
+      withInstance(script, { PRESSBED_TOKEN: TOKEN, PRESSBED_BASE_URL: ORIGIN }, async (v2) => {
+        const id = await publish(v2);
+        const bytes = await fetchPng(v2, `/d/${id}/v/1/preview.png`);
+        assert.strictEqual(sha256(bytes), sha256(PreviewPngV2.previewPngV2(card)));
+        // A query parameter never picks the renderer.
+        const probed = await fetchPng(v2, `/d/${id}/v/1/preview.png?card=classic-v1`);
+        assert.strictEqual(sha256(probed), sha256(bytes));
+      }),
+    120_000,
+  );
+
+  it(
+    "rolls back to classic-v1 bytes with PRESSBED_PREVIEW_RENDERER=classic-v1",
     () =>
       withInstance(
         script,
         {
           PRESSBED_TOKEN: TOKEN,
           PRESSBED_BASE_URL: ORIGIN,
-          PRESSBED_PREVIEW_RENDERER: "pressbed-v2",
+          PRESSBED_PREVIEW_RENDERER: "classic-v1",
         },
-        async (v2) => {
-          const id = await publish(v2);
-          const bytes = await fetchPng(v2, `/d/${id}/v/1/preview.png`);
-          assert.strictEqual(sha256(bytes), sha256(PreviewPngV2.previewPngV2(card)));
-          // A query parameter never picks the renderer.
-          const probed = await fetchPng(v2, `/d/${id}/v/1/preview.png?card=classic-v1`);
-          assert.strictEqual(sha256(probed), sha256(bytes));
-        },
-      ),
-    120_000,
-  );
-
-  it(
-    "keeps classic-v1 bytes by default",
-    () =>
-      withInstance(
-        script,
-        { PRESSBED_TOKEN: TOKEN, PRESSBED_BASE_URL: ORIGIN },
         async (classic) => {
           const id = await publish(classic);
+          const expected = sha256(PreviewPng.previewPng("Roadmap", "pressbed.example.com"));
           const bytes = await fetchPng(classic, `/d/${id}/v/1/preview.png`);
-          assert.strictEqual(
-            sha256(bytes),
-            sha256(PreviewPng.previewPng("Roadmap", "pressbed.example.com")),
-          );
+          assert.strictEqual(sha256(bytes), expected);
+          // A query parameter never picks the renderer.
+          const probed = await fetchPng(classic, `/d/${id}/v/1/preview.png?card=pressbed-v2`);
+          assert.strictEqual(sha256(probed), expected);
         },
       ),
     120_000,

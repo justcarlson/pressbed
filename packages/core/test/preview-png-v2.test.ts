@@ -41,10 +41,10 @@ const ARABIC: PreviewCardPayload = {
 };
 
 const GOLDENS: ReadonlyArray<readonly [string, PreviewCardPayload, string]> = [
-  ["latin", LATIN, "520eae6b7ee18eec925869b947c0576097520c7e3901bec24a9bf324f2da3abf"],
-  ["short", SHORT, "cbc7378a661b182ee34dc748994fca95d11c8c2e5053a2c7c3181194949a3b5c"],
-  ["cjk and emoji", CJK_EMOJI, "0ccab318dfa398b61c1921ef1dd03467024a365af04ddae9357993c9fd1b6113"],
-  ["arabic", ARABIC, "f222b5a39d79c6b517e0ef5dd8978f60f1f26aa95a344b922376a0f8b6e24003"],
+  ["latin", LATIN, "e64ef31543bd2678d016cebf9fa981f7bca9d9894a542c686f1727dc8ed36155"],
+  ["short", SHORT, "1ececf97b457b4bb182e812f03e59a38bab50a48c8e4e33b10aa51451d441a86"],
+  ["cjk and emoji", CJK_EMOJI, "358e6fdf6ae64a049b2bc360f05616691539e5235be470fd038ad624f17aa438"],
+  ["arabic", ARABIC, "08e83df8cb523c7414d1b12dc4e2f0a6c58c8a0b68e0a5ac0935a8ea6b6da1f5"],
 ];
 
 interface Chunk {
@@ -119,6 +119,35 @@ describe("previewPngV2 pixel goldens", () => {
       assert.strictEqual(pixelsOf(payload), expected);
     });
   }
+
+  it("draws the locked Cobalt Framed card: frame, panel, mark, divider and version pill", () => {
+    const surface = renderSurface(LATIN);
+    const at = (x: number, y: number) => {
+      const i = (y * surface.width + x) * 3;
+      return [...surface.pixels.subarray(i, i + 3)];
+    };
+    assert.deepStrictEqual(at(4, 4), [9, 9, 11], "outside the frame");
+    assert.deepStrictEqual(at(600, 21), [59, 130, 246], "cobalt frame, 3 px wide");
+    assert.deepStrictEqual(at(600, 24), [17, 17, 19], "panel just inside the frame");
+    assert.deepStrictEqual(at(600, 18), [9, 9, 11], "background just outside the frame");
+    assert.deepStrictEqual(at(88, 104), [237, 237, 237], "pale brand mark");
+    assert.deepStrictEqual(at(600, 500), [39, 39, 42], "divider");
+    assert.deepStrictEqual(at(600, 520), [17, 17, 19], "quiet panel under the divider");
+    // The version pill (fill 22,36,71) sits at the right end of the footer, and only with a label.
+    const pill = (payload: PreviewCardPayload): number => {
+      const px = renderSurface(payload).pixels;
+      let count = 0;
+      for (let y = 500; y < 600; y++) {
+        for (let x = 856; x < 1116; x++) {
+          const i = (y * surface.width + x) * 3;
+          if (px[i] === 22 && px[i + 1] === 36 && px[i + 2] === 71) count++;
+        }
+      }
+      return count;
+    };
+    assert.isAbove(pill(LATIN), 500);
+    assert.strictEqual(pill({ ...LATIN, versionLabel: "" }), 0);
+  });
 
   it("changes the pixels when the subtitle or the version label changes", () => {
     const plain = pixelsOf(SHORT);
@@ -285,7 +314,7 @@ describe("previewPngV2 scripts", () => {
     // The rocket has warm pixels (red above blue); the panel and the text do not.
     let warm = 0;
     for (let y = 176; y < 290; y++) {
-      for (let x = 88; x < 240; x++) {
+      for (let x = 84; x < 240; x++) {
         const at = (y * surface.width + x) * 3;
         if ((surface.pixels[at] ?? 0) > (surface.pixels[at + 2] ?? 0) + 60) warm++;
       }

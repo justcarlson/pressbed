@@ -7,14 +7,15 @@
  * never serves bytes cached for another one. HTTP responses keep `Cache-Control: private, no-store`
  * so private draft titles never sit in shared caches.
  *
- * `classic-v1` is the default. The server picks the renderer; no request input can change it.
+ * `pressbed-v2` is the default; `classic-v1` stays as the rollback. The server picks the renderer;
+ * no request input can change it.
  */
 import { PreviewPng, PreviewPngV2 } from "@pressbed/core";
 import { Cache, Context, Data, Effect, Layer } from "effect";
 
 export type PreviewRendererVersion = PreviewPngV2.PreviewRendererVersion;
 
-export const PREVIEW_CARD_RENDERER_VERSION: PreviewRendererVersion = "classic-v1";
+export const PREVIEW_CARD_RENDERER_VERSION: PreviewRendererVersion = "pressbed-v2";
 export const DEFAULT_PREVIEW_CARD_CAPACITY = 256;
 
 /** What a card shows. `subtitle` and `versionLabel` are optional; `""` means absent. */
@@ -43,7 +44,7 @@ const DEFAULT_RENDERERS: Readonly<Record<PreviewRendererVersion, CardRenderer>> 
 
 export interface PreviewCardOptions {
   readonly capacity?: number | undefined;
-  /** The renderer used when a call names none. Defaults to `classic-v1`. */
+  /** The renderer used when a call names none. Defaults to `pressbed-v2`. */
   readonly rendererVersion?: PreviewRendererVersion | undefined;
   /** Replace a renderer, for tests. */
   readonly renderers?: Partial<Readonly<Record<PreviewRendererVersion, CardRenderer>>> | undefined;

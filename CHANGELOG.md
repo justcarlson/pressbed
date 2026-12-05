@@ -6,6 +6,10 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+- Make `pressbed-v2` the default share-card renderer, with the "Cobalt Framed" layout (#132).
+  The `og:image` and `twitter:image` URLs now end in `?card=pressbed-v2`, so link previews fetch the new card.
+  Set `PRESSBED_PREVIEW_RENDERER=classic-v1` on the server to go back to the old card.
+  The `?card=` value in a request never picks the renderer.
 - Retire the Python server and its 28,000 lines of tests (#104).
   The Node server in `packages/server` is the only server.
   A black-box suite runs the real server and checks upload, CSP, mXSS, sign-in, role and sharing rules.

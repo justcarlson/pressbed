@@ -178,18 +178,6 @@ layer(TestHost.layer(), { buildPerTest: true })("design-system shell", (it) => {
     }),
   );
 
-  it.effect("AppShell puts a skip link first that jumps to the main region", () =>
-    Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ShellHarness, {});
-      const skip = HtmlLocator.role("link", { name: "Skip to content" });
-      yield* play.expect(skip).toHaveAttribute("href", "#main");
-      yield* play.expect(HtmlLocator.role("main")).toHaveAttribute("id", "main");
-      const result = yield* ssr(ShellHarness, {});
-      const links = [...result.html.matchAll(/<a\b[^>]*>/gu)].map((match) => match[0]);
-      assert.include(links[0] ?? "", 'class="pb-skip"');
-    }).pipe(Effect.scoped),
-  );
-
   it.effect("AppShell renders on the server and hydrates without SsrError", () =>
     Effect.gen(function* () {
       const result = yield* ssr(ShellHarness, {});

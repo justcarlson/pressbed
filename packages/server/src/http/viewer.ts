@@ -5,7 +5,7 @@
  * helpers and `audit_view` in `tailplan_server.py`.
  */
 /* oxlint-disable executor/no-redundant-primitive-cast, executor/no-double-cast -- store documents are untyped JSON rows (Doc) */
-import { Brand, HtmlRewriters, PreviewPng } from "@pressbed/core";
+import { Brand, HtmlRewriters, ShareCard } from "@pressbed/core";
 import { Effect } from "effect";
 import { ROLE_RANK, draftRole, sharedRole } from "../store/rbac.ts";
 import type { Grant } from "../store/rbac.ts";
@@ -16,6 +16,8 @@ import { stop } from "./context.ts";
 import type { Ctx, Early, Reply, Who } from "./context.ts";
 import { parseQs, unquoteStrict } from "./pyurl.ts";
 import {
+  PRIVATE_NO_STORE,
+  SHARE_CARD_VARY,
   document,
   draftRedirect,
   json,
@@ -220,6 +222,43 @@ const storage = <A>(
     stop(storageUnavailable()),
   ) as Effect.Effect<A, Early | StoreError>;
 
+export interface BuildShareCardOptions {
+  readonly title: string;
+  readonly version: number;
+  readonly versioned: boolean;
+  readonly multiPage: boolean;
+  readonly shareRoute: boolean;
+}
+
+/** Build canonical share-card metadata for `/d/<ref>` and `/d/<ref>/share`. */
+export const buildShareCard = (
+  ctx: Pick<Ctx, "baseUrl">,
+  draft: Doc,
+  options: BuildShareCardOptions,
+): ShareCard.ShareCard => {
+  const draftId = String(draft["draftId"]);
+  const base = ctx.baseUrl.replace(/\/+$/, "");
+  const refForUrl = str(draft["slug"]) || draftId;
+  const root = `${base}/d/${refForUrl}`;
+  const idRoot = `${base}/d/${draftId}`;
+  const imageUrl = `${idRoot}/v/${options.version}/preview.png`;
+  const suffix = options.multiPage ? "/" : "";
+  const url = options.shareRoute
+    ? options.versioned
+      ? `${idRoot}/v/${options.version}/share`
+      : `${root}/share`
+    : options.versioned
+      ? `${idRoot}/v/${options.version}${suffix}`
+      : `${root}${suffix}`;
+  const description = str(draft["description"])?.trim();
+  return {
+    title: options.title,
+    url,
+    imageUrl,
+    ...(description !== undefined && description !== "" ? { description } : {}),
+  };
+};
+
 /** `serve_viewer`: one draft page. */
 export const serveViewer = (
   ctx: Ctx,
@@ -277,6 +316,16 @@ export const serveViewer = (
             version,
             versioned: route.version !== undefined,
           });
+      const shareCard =
+        !route.rawAlias && route.pagePath === "" && !chromeBypassed(ctx)
+          ? buildShareCard(ctx, draft, {
+              title,
+              version,
+              versioned: route.version !== undefined,
+              multiPage,
+              shareRoute: false,
+            })
+          : undefined;
       return document(doc, {
         draftId,
         version,
@@ -284,6 +333,7 @@ export const serveViewer = (
         cookies: credentials.cookies,
         viewToken: credentials.viewToken,
         chrome,
+        shareCard,
       });
     }),
   );
@@ -306,6 +356,9 @@ export const servePreview = (
       if (page === undefined || page.doc === null) {
         return notFoundReply(ctx);
       }
+      if (match.kind === "share" && ctx.routePath.endsWith("/")) {
+        return draftRedirect(ctx, ctx.routePath.slice(0, -1), ctx.query);
+      }
       const { draft, version, doc, allowScripts } = page;
       const { identity, source } = gate;
       const draftId = String(draft["draftId"]);
@@ -318,13 +371,17 @@ export const servePreview = (
           ? String(draft["title"])
           : titleFromHtml(doc, str(record["filename"]));
       if (match.kind === "preview.png") {
-        const raw = PreviewPng.previewPng(title, urlHostname(ctx.baseUrl) ?? "Pressbed");
+        const raw = yield* ctx.shared.previewCard.render(
+          title,
+          urlHostname(ctx.baseUrl) ?? "Pressbed",
+        );
         return {
           status: 200,
           headers: [
             ["Content-Type", "image/png"],
             ["Content-Length", String(raw.length)],
-            ["Cache-Control", "private, no-store"],
+            PRIVATE_NO_STORE,
+            SHARE_CARD_VARY,
             ["X-Content-Type-Options", "nosniff"],
             ["Referrer-Policy", "no-referrer"],
             ["Content-Security-Policy", "default-src 'none'"],
@@ -333,26 +390,28 @@ export const servePreview = (
           body: raw,
         };
       }
-      const base = ctx.baseUrl.replace(/\/+$/, "");
-      const refForUrl = str(draft["slug"]) || draftId;
-      const root = `${base}/d/${refForUrl}`;
-      const idRoot = `${base}/d/${draftId}`;
-      const imageUrl = `${idRoot}/v/${version}/preview.png`;
-      const shareUrl =
-        match.version !== undefined ? `${idRoot}/v/${version}/share` : `${root}/share`;
-      const credentials = viewCredentials(ctx, identity, source, draftId, isMultiPage(record));
+      const multiPage = isMultiPage(record);
+      const credentials = viewCredentials(ctx, identity, source, draftId, multiPage);
       const chrome = yield* draftChrome(ctx, draft, identity, {
         title,
         version,
         versioned: match.version !== undefined,
       });
-      return document(HtmlRewriters.previewDocument(doc, title, imageUrl, shareUrl), {
+      const shareCard = buildShareCard(ctx, draft, {
+        title,
+        version,
+        versioned: match.version !== undefined,
+        multiPage,
+        shareRoute: true,
+      });
+      return document(doc, {
         draftId,
         version,
         allowInlineScripts: allowScripts,
         cookies: credentials.cookies,
         viewToken: credentials.viewToken,
         chrome,
+        shareCard,
       });
     }),
   );

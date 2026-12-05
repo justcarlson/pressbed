@@ -40,4 +40,11 @@ export type { Doc } from "./store/util.ts";
 export { RELEASE, healthcheck, main, run } from "./cli.ts";
 export { ConfigError, loadConfig } from "./http/config.ts";
 export type { ServerConfig } from "./http/config.ts";
+export {
+  DEFAULT_PREVIEW_CARD_CAPACITY,
+  PREVIEW_CARD_RENDERER_VERSION,
+  PreviewCard,
+  PreviewCardKey,
+} from "./http/preview-card.ts";
+export type { PreviewCardOptions, PreviewCardShape } from "./http/preview-card.ts";
 export { ListenerError, serve } from "./http/server.ts";

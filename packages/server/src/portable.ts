@@ -22,6 +22,13 @@ export {
 } from "./store/blob-store.ts";
 export type { BlobStoreShape, R2BucketLike } from "./store/blob-store.ts";
 export { MissLimiter, RateLimiter } from "./store/limiters.ts";
+export {
+  DEFAULT_PREVIEW_CARD_CAPACITY,
+  PREVIEW_CARD_RENDERER_VERSION,
+  PreviewCard,
+  PreviewCardKey,
+} from "./http/preview-card.ts";
+export type { PreviewCardOptions, PreviewCardShape } from "./http/preview-card.ts";
 export { AuthConfig } from "./store/rbac.ts";
 export {
   SNAPSHOT_FORMAT,

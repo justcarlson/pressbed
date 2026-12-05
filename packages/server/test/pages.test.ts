@@ -5,6 +5,7 @@ import { Effect, Layer, Schema } from "effect";
 import { join } from "node:path";
 import type { Ctx, Reply, Shared } from "../src/http/context.ts";
 import { Early, makeWriteFence } from "../src/http/context.ts";
+import { PreviewCard } from "../src/http/preview-card.ts";
 import { LOGIN_COOKIE } from "../src/http/routes/auth.ts";
 import { managementWeb } from "../src/http/routes/pages.ts";
 import { readSigned } from "../src/http/security.ts";
@@ -88,6 +89,7 @@ const withApp = <A, E>(
           store,
           rateLimiter: yield* RateLimiter.make,
           missLimiter: yield* MissLimiter.make,
+          previewCard: yield* PreviewCard.make(),
           audit,
           oidc: undefined,
           token: TOKEN,

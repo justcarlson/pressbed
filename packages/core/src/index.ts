@@ -6,3 +6,4 @@ export * as HtmlValidator from "./html-validator.ts";
 export * as Oidc from "./oidc.ts";
 export * as PreviewPng from "./preview-png.ts";
 export * as Schemas from "./schemas.ts";
+export * as ShareCard from "./share-card.ts";

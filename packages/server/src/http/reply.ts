@@ -2,7 +2,7 @@
  * Reply builders: each one matches a `send_*` method of `tailplan_server.Handler`, header for
  * header and in the same order.
  */
-import { Brand, HtmlRewriters, HtmlValidator } from "@pressbed/core";
+import { Brand, HtmlRewriters, HtmlValidator, ShareCard } from "@pressbed/core";
 import { createHash } from "node:crypto";
 import { SAFE_QUERY_RE } from "./security.ts";
 import { bytes, empty } from "./context.ts";
@@ -11,6 +11,8 @@ import { pyJson, quote } from "./pyurl.ts";
 import { acceptsGzip, gzipOnce, isCompressible } from "./gzip.ts";
 
 const NO_STORE: Header = ["Cache-Control", "no-store"];
+export const PRIVATE_NO_STORE: Header = ["Cache-Control", "private, no-store"];
+export const SHARE_CARD_VARY: Header = ["Vary", "Cookie, Authorization, Tailscale-User-Login"];
 
 export const sha256Text = (text: string): string =>
   createHash("sha256").update(text, "utf8").digest("hex");
@@ -196,12 +198,16 @@ export interface DocumentOptions {
   readonly cookies?: ReadonlyArray<string>;
   readonly viewToken?: string | undefined;
   readonly chrome?: string | undefined;
+  readonly shareCard?: ShareCard.ShareCard | undefined;
 }
 
-/** `send_document`: a stored draft page with view tokens and the optional top bar. */
+/** `send_document`: a stored draft page with share-card tags, view tokens and the optional top bar. */
 export const document = (body: string, options: DocumentOptions): Reply => {
+  // Hash the stored bytes before metadata, view-token, or top-bar injection.
+  const contentSha256 = sha256Text(body);
+  let served = options.shareCard ? ShareCard.injectShareCard(body, options.shareCard) : body;
   // Add view tokens before the top bar, so no bar link gets a `tv` token.
-  let served = options.viewToken ? HtmlRewriters.addViewTokens(body, options.viewToken) : body;
+  served = options.viewToken ? HtmlRewriters.addViewTokens(served, options.viewToken) : served;
   let chrome = options.chrome;
   if (chrome) {
     const withBar = HtmlRewriters.injectChromeBar(served, chrome);
@@ -216,12 +222,13 @@ export const document = (body: string, options: DocumentOptions): Reply => {
     status: 200,
     headers: [
       ["Content-Type", "text/html; charset=utf-8"],
-      NO_STORE,
+      options.shareCard !== undefined ? PRIVATE_NO_STORE : NO_STORE,
+      ...(options.shareCard !== undefined ? [SHARE_CARD_VARY] : []),
       ["X-Content-Type-Options", "nosniff"],
       ["Referrer-Policy", "no-referrer"],
       ["X-Frame-Options", "DENY"],
       ...Brand.draftResponseHeaders(options.draftId ?? "", options.version ?? 1, {
-        contentSha256: sha256Text(body),
+        contentSha256,
         ...(chrome ? { chrome: "bar" } : {}),
       }),
       [

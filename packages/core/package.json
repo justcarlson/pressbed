@@ -13,6 +13,7 @@
     "./html-rewriters": "./src/html-rewriters.ts",
     "./oidc": "./src/oidc.ts",
     "./preview-png": "./src/preview-png.ts",
+    "./share-card": "./src/share-card.ts",
     "./audit": "./src/audit.ts"
   },
   "dependencies": {

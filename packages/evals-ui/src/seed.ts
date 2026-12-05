@@ -15,7 +15,7 @@
 import { NodeServices } from "@effect/platform-node";
 import { Oidc } from "@pressbed/core";
 import { AuditSink, layer as auditLayer } from "@pressbed/core/audit";
-import { MissLimiter, RateLimiter, Store, loadConfig, serve } from "@pressbed/server";
+import { MissLimiter, PreviewCard, RateLimiter, Store, loadConfig, serve } from "@pressbed/server";
 import { Clock, Effect, Exit, Layer, Schema, Scope } from "effect";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
@@ -397,7 +397,7 @@ export const startSeeded: Effect.Effect<SeededServer, SeedError, Scope.Scope> = 
     // The server asks for an `OidcClient`; no OIDC flag is set, so the layer is empty.
     const oidc = config.oidc === undefined ? Layer.empty : Oidc.OidcClient.layerNode(config.oidc);
     const services = yield* Layer.build(
-      Layer.mergeAll(base, store, RateLimiter.layer, MissLimiter.layer, oidc),
+      Layer.mergeAll(base, store, RateLimiter.layer, MissLimiter.layer, PreviewCard.layer, oidc),
     ).pipe(Effect.mapError((error) => new SeedError({ message: error.message })));
 
     yield* serve(config).pipe(

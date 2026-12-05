@@ -6,6 +6,7 @@ import { Audit } from "@pressbed/core/audit";
 import type { Ctx, Early, Reply, Shared } from "../src/http/context.ts";
 import { makeWriteFence } from "../src/http/context.ts";
 import type { ServerConfig } from "../src/http/config.ts";
+import { PreviewCard } from "../src/http/preview-card.ts";
 import { managementApi } from "../src/http/routes/api.ts";
 import {
   changeSharing,
@@ -140,6 +141,7 @@ const withApi = <A, E>(
           store,
           rateLimiter: yield* RateLimiter.make,
           missLimiter: yield* MissLimiter.make,
+          previewCard: yield* PreviewCard.make(),
           audit: yield* Audit,
           oidc: undefined,
           token: TOKEN,

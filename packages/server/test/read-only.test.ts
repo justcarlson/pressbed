@@ -7,6 +7,7 @@ import { dispatch } from "../src/http/app.ts";
 import type { ServerConfig } from "../src/http/config.ts";
 import type { Ctx, Reply, Shared } from "../src/http/context.ts";
 import { makeWriteFence, readOnlyFromEnv } from "../src/http/context.ts";
+import { PreviewCard } from "../src/http/preview-card.ts";
 import { MissLimiter, RateLimiter } from "../src/store/limiters.ts";
 import { AuthConfig } from "../src/store/rbac.ts";
 import { Store } from "../src/store/store.ts";
@@ -132,6 +133,7 @@ const withServer = <A, E>(
         store,
         rateLimiter: yield* RateLimiter.make,
         missLimiter: yield* MissLimiter.make,
+        previewCard: yield* PreviewCard.make(),
         audit: yield* Audit,
         oidc: undefined,
         token: TOKEN,

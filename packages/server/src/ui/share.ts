@@ -92,7 +92,10 @@ const inviteRow = (h: H, model: Model, sharing: SharingData) => {
         emptyText: "Press Invite to add this email or login.",
         onOpenChange: (open) => Msg.SetInvite({ open }),
         onPick: (value) => Msg.PickedInvite({ value }),
-        onInput: (value) => Msg.EditedInvite({ value }),
+        onInput: (value, reason) =>
+          reason === "input-change" || reason === "clear-press"
+            ? Msg.EditedInvite({ value })
+            : undefined,
       }),
       PbSelect(h, {
         key: "invite-role",
@@ -146,22 +149,32 @@ const people = (h: H, model: Model, sharing: SharingData) =>
       );
 
 const workspacePicker = (h: H, model: Model, sharing: SharingData) => {
-  if (!sharing.canMove || sharing.workspaces.length < 2) {
+  const hasDestination = sharing.workspaces.some(
+    (workspace) => workspace.name !== sharing.workspace,
+  );
+  if (!sharing.canMove || !hasDestination) {
     return sharing.workspace === ""
       ? undefined
       : Badge(h).class("pb-share-workspace").children(sharing.workspace);
   }
-  return PbSelect(h, {
-    key: "workspace",
-    open: model.openSelect === "workspace",
-    value: sharing.workspace,
-    items: sharing.workspaces.map((workspace) => ({
+  const hasCurrent = sharing.workspaces.some((workspace) => workspace.name === sharing.workspace);
+  const items = [
+    ...(!hasCurrent && sharing.workspace !== ""
+      ? [{ value: sharing.workspace, label: `${sharing.workspace} (current)`, disabled: true }]
+      : []),
+    ...sharing.workspaces.map((workspace) => ({
       value: workspace.name,
       label:
         workspace.members > 0
           ? `${workspace.name} · ${workspace.members} member${workspace.members === 1 ? "" : "s"}`
           : workspace.name,
     })),
+  ];
+  return PbSelect(h, {
+    key: "workspace",
+    open: model.openSelect === "workspace",
+    value: sharing.workspace,
+    items,
     label: "Workspace",
     onOpenChange: (open) => Msg.SetSelect({ key: "workspace", open }),
     onPick: (value) => Msg.ChoseWorkspace({ value }),

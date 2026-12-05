@@ -21,7 +21,7 @@ export interface PbComboboxOptions<M> {
   readonly name?: string | undefined;
   readonly onOpenChange: (open: boolean) => M | undefined;
   readonly onPick: (value: string | null) => M | undefined;
-  readonly onInput: (inputValue: string) => M | undefined;
+  readonly onInput: (inputValue: string, reason: string) => M | undefined;
 }
 
 export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) => {
@@ -45,7 +45,7 @@ export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) => {
       RequestedClose: () => options.onOpenChange(false),
       Picked: ({ value }) =>
         typeof value === "string" || value === null ? options.onPick(value) : undefined,
-      RequestedInputValue: ({ inputValue }) => options.onInput(inputValue),
+      RequestedInputValue: ({ inputValue, reason }) => options.onInput(inputValue, reason),
       Highlighted: () => undefined,
       Settled: () => undefined,
     },

@@ -113,6 +113,7 @@ export const Msg = UiSchema.TaggedEnum({
   /** Undo the change behind the toast `toastId`. */
   Undid: { toastId: Schema.String },
   FinishedPost: { ok: Schema.Boolean, refresh: Schema.Boolean },
+  FinishedDetail: { ok: Schema.Boolean, previous: DetailData },
   PickedRowMenu: { id: Schema.String, value: Schema.String },
   CopiedLink: { ok: Schema.Boolean },
   // Keyboard

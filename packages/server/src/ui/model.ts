@@ -384,6 +384,14 @@ const fieldText = (value: unknown): string =>
       ? value.map((item) => text(item)).join(", ")
       : text(value);
 
+const WEB_URL_RE = /^https?:\/\/(?![^/?#]*@)(?:\[[^\]]+\]|[^/?#:\s]+)(?::\d+)?(?:[/?#]|$)/iu;
+
+/** Only allow safe absolute `http:`/`https:` URLs with a host and no `@` userinfo. */
+export const webUrl = (raw: unknown): string => {
+  const value = text(raw).trim();
+  return WEB_URL_RE.test(value) && URL.canParse(value) ? value : "";
+};
+
 /** One store version row. `audit` is false for a collaborator: the audit list stays empty. */
 export const normalizeVersion = (raw: unknown, audit: boolean): VersionRow | undefined => {
   if (!isLoose(raw)) return undefined;
@@ -397,7 +405,7 @@ export const normalizeVersion = (raw: unknown, audit: boolean): VersionRow | und
     dirty: flag(raw["gitDirty"]),
     branch: text(raw["gitBranch"]),
     sha: text(raw["gitCommitSha"]).slice(0, 12),
-    ciRunUrl: text(raw["ciRunUrl"]),
+    ciRunUrl: webUrl(raw["ciRunUrl"]),
     pages: Math.max(1, count(raw["pageCount"])),
     scripts: flag(raw["allowInlineScript"]),
     audit: audit

@@ -14,7 +14,7 @@ import {
   AppProps,
   type Chrome,
   type DashboardData,
-  type DetailData,
+  DetailData,
   dashPath,
   defaultDirection,
   type Draft,
@@ -252,12 +252,13 @@ export class OpenCursor extends Command.Service<OpenCursor>()("pressbed/ui/OpenC
   );
 }
 
-/** A draft change with a JSON body, such as a tag edit. */
+/** A draft detail change (with or without a JSON body), rolling back on failure. */
 export class PostBody extends Command.Service<PostBody>()("pressbed/ui/PostBody", {
   args: {
     path: Schema.String,
     csrf: Schema.String,
-    body: Schema.Record(Schema.String, Schema.String),
+    body: Schema.NullOr(Schema.Record(Schema.String, Schema.String)),
+    previous: DetailData,
   },
   success: Msg,
   mode: "queue",
@@ -265,10 +266,10 @@ export class PostBody extends Command.Service<PostBody>()("pressbed/ui/PostBody"
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const browser = yield* Browser;
-      return ({ path, csrf, body }): Effect.Effect<Msg> =>
+      return ({ path, csrf, body, previous }): Effect.Effect<Msg> =>
         browser
-          .post(path, csrf, body)
-          .pipe(Effect.map((ok) => Msg.FinishedPost({ ok, refresh: false })));
+          .post(path, csrf, body === null ? undefined : body)
+          .pipe(Effect.map((ok) => Msg.FinishedDetail({ ok, previous })));
     }),
   );
 }
@@ -550,7 +551,10 @@ const rowSelector = (id: string): string => `[data-draft-id="${id.replaceAll('"'
 const draftAction = (id: string, action: string): string =>
   `/dashboard/drafts/${encodeURIComponent(id)}/${action}`;
 
-/** The draft page: flip a local field, then post the change. */
+const TAG_RE = /^[a-z0-9][a-z0-9._-]{0,31}$/u;
+const MAX_TAGS_PER_DRAFT = 10;
+
+/** The draft page: flip a local field, then post the change with rollback on failure. */
 const detailStep = (
   $: U,
   change: Partial<DetailData>,
@@ -563,13 +567,17 @@ const detailStep = (
   const path = draftAction(detail.draftId, action);
   return $.evolve({
     ...extra,
+    notice: "",
     detail: { ...detail, ...change },
     moreMenu: false,
     openSelect: "",
   }).run(
-    body === undefined
-      ? PostAction.make({ path, csrf: $.props.chrome.csrf, refresh: false })
-      : PostBody.make({ path, csrf: $.props.chrome.csrf, body }),
+    PostBody.make({
+      path,
+      csrf: $.props.chrome.csrf,
+      body: body === undefined ? null : body,
+      previous: detail,
+    }),
   );
 };
 
@@ -731,6 +739,13 @@ export const ManagementApp = Html.component({
             : ok
               ? reload($)
               : reload($).evolve({ notice: "That change did not save. The list is reloaded." }),
+      FinishedDetail: ($, { ok, previous }) =>
+        ok
+          ? $.model
+          : $.evolve({
+              detail: previous,
+              notice: "That change did not save. Try again.",
+            }),
       PickedRowMenu: ($, { id, value }) => {
         const draft = findDraft($.model.data, id);
         const closed = $.evolve({ rowMenu: "" });
@@ -852,9 +867,20 @@ export const ManagementApp = Html.component({
       EditedTag: ($, { value }) => $.evolve({ tagInput: value }),
       AddedTag: ($) => {
         const detail = $.model.detail;
-        const tag = $.model.tagInput.trim();
+        const tag = $.model.tagInput.trim().toLowerCase();
         if (detail === null || tag === "") return $.model;
-        if (detail.tags.includes(tag)) return $.evolve({ tagInput: "" });
+        if (detail.tags.includes(tag)) return $.evolve({ tagInput: "", notice: "" });
+        if (!TAG_RE.test(tag)) {
+          return $.evolve({
+            notice:
+              "Tags must be 1 to 32 lowercase letters, digits, dots, underscores, or hyphens.",
+          });
+        }
+        if (detail.tags.length >= MAX_TAGS_PER_DRAFT) {
+          return $.evolve({
+            notice: `A draft can hold at most ${MAX_TAGS_PER_DRAFT} tags.`,
+          });
+        }
         return detailStep(
           $,
           { tags: [...detail.tags, tag] },
@@ -912,16 +938,8 @@ export const ManagementApp = Html.component({
       ChoseGrantRole: ($, { type, value, role }) =>
         shareStep($, "sharing/grants", { type, value, role }),
       Revoked: ($, { type, value }) => shareStep($, "sharing/revoke", { type, value }),
-      ChoseAccess: ($, { value }) =>
-        shareStep($, "sharing", {
-          visibility: value,
-          workspace: $.model.sharing?.workspace ?? "",
-        }),
-      ChoseWorkspace: ($, { value }) =>
-        shareStep($, "sharing", {
-          visibility: $.model.sharing?.visibility ?? "private",
-          workspace: value,
-        }),
+      ChoseAccess: ($, { value }) => shareStep($, "sharing", { visibility: value }),
+      ChoseWorkspace: ($, { value }) => shareStep($, "sharing", { workspace: value }),
       LoadedSharing: ($, { sharing }) =>
         $.evolve({
           sharing,

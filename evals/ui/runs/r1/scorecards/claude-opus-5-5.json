@@ -1,0 +1,169 @@
+{
+  "reviewer": "claude-opus-5-5",
+  "model": "claude-opus-5-5",
+  "round": 1,
+  "rubricVersion": "1.0.0",
+  "surfaces": [
+    {
+      "surface": "dashboard",
+      "scores": { "D1": 7.5, "D2": 7.0, "D3": 6.0, "D4": 7.5, "D5": 7.0, "D6": 6.5 },
+      "evidence": {
+        "D1": "Desktop dark and light share one token set: hairline row dividers, quiet favorite cards and a single amber star accent. A 46 px empty gutter sits left of every star (x 144 to 190), so rows read as indented with no reason. The light-theme star is a muddy brown-orange, not a crisp amber.",
+        "D2": "Title plus inline muted description, then tag pills, access, version and age columns. All 22 rows say 'now', and the age column is left-aligned with about 90 px of dead space to its right. The H1 count 'Drafts 22' repeats the 'Active 22' tab count.",
+        "D3": "Desktop columns hold a plumb line. On tablet the 'Disabled' badge overlaps the 'v1' cell ('Disav1led'). On folded landscape titles are hard-clipped without an ellipsis ('Quarterly platfo', 'Pricing page cc') and the star touches the title. On mobile the first row truncates its pills to 'onboa...' and '+...', and the tab strip clips 'Archived 2' with no fade.",
+        "D4": "Search, Filter, Display, tabs, pills and the Cmd-K trigger are consistent system components. In the Filter popover the Workspace value 'owner' is bare text, not a chip like the Tags and Repository options beside it.",
+        "D5": "Cmd-K is strong: fuzzy matches, a highlighted first row and a footer with Navigate, Select and Close hints. The Filter popover surface is translucent: 'Launch checklist', 'Link', 'Disabled' and 'now' from the page show through it. In Display, the Sort options wrap 'Versions' onto an orphan second line.",
+        "D6": "Desktop at a glance is close to Linear's list density. Tablet and folded-landscape breakage, the translucent popover and the uniform 'now' column put it clearly behind Linear and Vercel."
+      },
+      "defects": [
+        { "key": "disabled-badge-overlap", "dimension": "D3", "severity": "major", "summary": "Tablet: the 'Disabled' badge renders over the version cell ('Disav1led'). Give the access column a min-width that fits the badge, or show a lock icon with a tooltip below 900 px." },
+        { "key": "folded-title-clip", "dimension": "D3", "severity": "major", "summary": "Folded landscape (594 px): titles are cut without an ellipsis and the star touches the title. Hide the description and tags below 640 px, set the title to min-width:0 with text-overflow:ellipsis, and add a gap of 8 px after the star." },
+        { "key": "filter-popover-translucent", "dimension": "D1", "severity": "major", "summary": "The Filter popover background is translucent, so page rows and the 'Launch checklist' card show through. Use the opaque popover surface token, as the Display popover already does." },
+        { "key": "row-left-gutter", "dimension": "D1", "severity": "minor", "summary": "Every list row has a 46 px empty gutter before the star. Remove the reserved selection column, or show a checkbox there only on hover." },
+        { "key": "age-column-uniform", "dimension": "D2", "severity": "minor", "summary": "Every row shows 'now', and the age column is left-aligned with dead space after it. Right-align the age column to the row edge with tabular numerals, and use relative units such as '2m' or '3h'." },
+        { "key": "mobile-pill-truncation", "dimension": "D2", "severity": "minor", "summary": "Mobile row 1 truncates the tag pills to 'onboa...' and '+...'. Show one full pill plus '+N', and never truncate inside a pill." },
+        { "key": "display-sort-wrap", "dimension": "D3", "severity": "minor", "summary": "In the Display popover, the Sort group wraps 'Versions' onto its own line. Use a full-width segmented control, or a select for four or more options." },
+        { "key": "filter-workspace-raw", "dimension": "D4", "severity": "minor", "summary": "In the Filter popover, the Workspace value 'owner' is plain text. Render it as the same toggle chip used for Tags and Repository." }
+      ]
+    },
+    {
+      "surface": "dashboard-favorites",
+      "scores": { "D1": 7.5, "D2": 7.0, "D3": 7.5, "D4": 7.5, "D5": 7.0, "D6": 7.0 },
+      "evidence": {
+        "D1": "Four starred rows under 'Today 4' with the active tab filled. It is clean, but the bottom 470 px of the desktop viewport is an empty void with no footer or hint. In light theme the stars are brown.",
+        "D2": "The same column rhythm as the dashboard. 'Release train calendar' shows a description but no tags, so the tag column has a ragged hole. All rows say 'now'.",
+        "D3": "Desktop columns align. Mobile rows show a trailing '...' action button that the main Active dashboard on mobile does not have, so the two views of one list differ.",
+        "D4": "The same list, tab and toolbar components as the dashboard.",
+        "D5": "The view switches through the tab. Row actions are visible on mobile here but missing on the Active view, which makes them hard to discover.",
+        "D6": "Comparable to a good open-source dashboard. Linear's favorites view feels more intentional, with a count and an empty-hint footer."
+      },
+      "defects": [
+        { "key": "mobile-row-actions-inconsistent", "dimension": "D4", "severity": "minor", "summary": "The mobile Favorites rows show a '...' menu, but the mobile Active rows do not. Show the same row-action affordance in both views." },
+        { "key": "star-light-color", "dimension": "D1", "severity": "minor", "summary": "The light-theme star renders brown (about #9a4a12). Use an amber token with AA contrast, such as amber-500 or amber-600, to match the dark-theme hue." }
+      ]
+    },
+    {
+      "surface": "dashboard-empty",
+      "scores": { "D1": 7.0, "D2": 7.0, "D3": 7.5, "D4": 6.0, "D5": 6.5, "D6": 6.5 },
+      "evidence": {
+        "D1": "A dashed empty-state panel with a small terminal glyph, a heading, body text and two buttons. The glyph is tiny (about 12 px) and unframed, so the panel looks sparse rather than designed.",
+        "D2": "The desktop body copy wraps to leave the orphan 'draft.' on line two, because the max-width is too narrow for a 1150 px panel.",
+        "D3": "It fits all viewports. On mobile the panel and buttons are centered correctly, and the tab strip clips 'Archived 0' at the edge.",
+        "D4": "The 'Connect' and 'Deploy your own' buttons render underlined label text in both themes, so link styles leak into the button component.",
+        "D5": "Search, Filter and Display stay fully active with zero drafts. The 'Shared 23' tab has content, but the empty state does not point to it.",
+        "D6": "Vercel and Linear empty states use an illustrated or framed icon, one clear primary action and no dead toolbar. This one reads as a placeholder."
+      },
+      "defects": [
+        { "key": "empty-button-underline", "dimension": "D4", "severity": "major", "summary": "The empty-state 'Connect' and 'Deploy your own' buttons show underlined labels. Render them as Button asChild with text-decoration:none, so the link styling does not apply." },
+        { "key": "empty-copy-orphan", "dimension": "D2", "severity": "minor", "summary": "On desktop the copy wraps to leave 'draft.' alone on line two. Widen max-width to about 44ch, or use text-wrap:balance." },
+        { "key": "empty-toolbar-live", "dimension": "D5", "severity": "minor", "summary": "With zero drafts, the Search, Filter and Display controls are still live. Hide or disable them when the list is empty, and add a 'View 23 shared with you' secondary link." },
+        { "key": "empty-icon-scale", "dimension": "D1", "severity": "minor", "summary": "The terminal glyph is about 12 px and unframed. Put a 20 px icon in a 40 px muted rounded tile above the heading." }
+      ]
+    },
+    {
+      "surface": "connect",
+      "scores": { "D1": 7.5, "D2": 7.0, "D3": 6.5, "D4": 7.5, "D5": 7.5, "D6": 7.0 },
+      "evidence": {
+        "D1": "A two-column card layout with a clear primary card, mono code blocks and a quiet sidebar. The blue 'Default' pill is the only blue accent on the page and competes with it.",
+        "D2": "The step cards repeat the number: a '1' badge, then '1. Generate one-time command'. On desktop the step labels wrap to two lines inside about 230 px cards.",
+        "D3": "At desktop the right column ends at y 518 and the left column at 768, which is acceptable. On mobile and folded portrait the copy button sits over the clipped command text, below the text baseline, and the command clips with no fade.",
+        "D4": "Code blocks, tabs (npx, uvx, Agent prompt), buttons and the avatar are consistent system components.",
+        "D5": "Generate is the primary action and each command has a copy button. On mobile the copy target overlaps the text, so it is easy to mis-tap.",
+        "D6": "Close to Vercel's CLI onboarding cards, but the mobile code-block defect and the duplicated step numbers show the gap."
+      },
+      "defects": [
+        { "key": "code-copy-overlap", "dimension": "D3", "severity": "major", "summary": "Mobile and folded portrait: the copy button overlaps the command text and sits off-center vertically. Reserve padding-right for the button, center it with align-items:center, and let the code scroll horizontally with an edge fade." },
+        { "key": "step-number-duplicate", "dimension": "D2", "severity": "minor", "summary": "The step cards show both a numbered badge and a '1.' text prefix. Drop the text prefix, and shorten the labels so they fit one line at desktop width." }
+      ]
+    },
+    {
+      "surface": "draft-detail",
+      "scores": { "D1": 7.5, "D2": 6.0, "D3": 5.5, "D4": 7.0, "D5": 7.5, "D6": 6.0 },
+      "evidence": {
+        "D1": "A clear header with primary 'Open latest draft', secondary 'Share' and an overflow menu. The cards have a consistent radius, and the danger zone has a red border. Size appears three times (Latest version, the table and Details), which dilutes the hierarchy.",
+        "D2": "The version table breaks units across lines ('62.5 / KB', '883 / B'). Refs break mid-token ('feature/reliability- / review'). Commit messages wrap to two lines, and the Open, Raw and Audit links stack on two lines in every row.",
+        "D3": "At 1440 px the table is squeezed into the 760 px main column. On tablet the commits wrap to four lines and the actions stack in three. On mobile the danger zone sits above Access, Tags and Details, the sticky action bar covers the history cards, and each SHA drops to its own indented line under the Ref label.",
+        "D4": "The Open and Raw actions are underlined text links, but Audit is not, so one action group uses mixed styles. Badges, cards and buttons are system components.",
+        "D5": "The Audit drawer and the typed 'delete' confirmation are good safety patterns. With 'delete' typed, the destructive button still shows dark text on muted red, so it looks disabled.",
+        "D6": "Vercel's deployment detail keeps the table on one line per row, with right-aligned sizes and an overflow menu. This table's wrapping is the most visible craft gap in the product."
+      },
+      "defects": [
+        { "key": "version-table-wrap", "dimension": "D3", "severity": "blocker", "summary": "Every cell in the version table wraps (size units, refs, commits, actions) at desktop, tablet and mobile. Set white-space:nowrap on the version, published and size cells. Truncate commit and ref with an ellipsis and a tooltip. Collapse Open, Raw and Audit into one '...' row menu. Give the table full width below the two-column grid, or a 1fr column." },
+        { "key": "size-unit-break", "dimension": "D2", "severity": "major", "summary": "Sizes break between the number and the unit ('62.5' / 'KB'). Use a non-breaking space, tabular-nums and right alignment." },
+        { "key": "row-actions-mixed-style", "dimension": "D4", "severity": "minor", "summary": "Open and Raw are underlined but Audit is not, and the three stack on two lines. Use one ghost icon-button group or a DropdownMenu." },
+        { "key": "mobile-section-order", "dimension": "D3", "severity": "major", "summary": "On mobile the danger zone renders above Access, Tags and Details, and the sticky action bar overlaps the history list. Move the danger zone to the end, and give the sticky bar a page-bottom spacer plus safe-area padding." },
+        { "key": "delete-confirm-contrast", "dimension": "D5", "severity": "minor", "summary": "In the delete alert, with 'delete' typed, the button shows dark text on desaturated red and looks disabled. Use the solid destructive token with white text when it is enabled." },
+        { "key": "size-repeated", "dimension": "D1", "severity": "minor", "summary": "Size appears in Latest version, the history table and Details. Remove it from Details, and keep the Details card for metadata that appears nowhere else." }
+      ]
+    },
+    {
+      "surface": "draft-share",
+      "scores": { "D1": 7.0, "D2": 7.0, "D3": 6.5, "D4": 6.5, "D5": 7.0, "D6": 6.5 },
+      "evidence": {
+        "D1": "A centered card on the page, and a modal over the detail page. The rows have avatars, role selects and remove icons. The invite combobox has a blue focus ring at rest, which pulls the eye to an empty field.",
+        "D2": "'Everyone in owner' plus an 'owner' chip is redundant and unclear. The summary paragraph repeats the grant list in prose.",
+        "D3": "Desktop aligns. On mobile the 160 px role selects truncate names to 'sam.pa...' and 'platfor...', and the breadcrumb 'Onboarding flow notes' wraps to two lines in the header.",
+        "D4": "The 'Done' button on the share page has an underlined label and an arrow, but the dialog's 'Done' does not. The invite combobox has no placeholder.",
+        "D5": "The roles are inline selects with remove buttons, and Copy link is the primary action. The disabled Invite is a flat grey block, and the empty combobox gives no hint of what to type.",
+        "D6": "The pattern matches Notion and Google share dialogs, but the empty input, the forced focus ring and the copy make it look unfinished."
+      },
+      "defects": [
+        { "key": "invite-empty-placeholder", "dimension": "D4", "severity": "major", "summary": "The invite combobox is blank, with no placeholder, and shows a focus ring at rest. Add a placeholder such as 'Add people, groups or emails', and apply the focus ring only on :focus-visible." },
+        { "key": "done-link-underline", "dimension": "D4", "severity": "minor", "summary": "The share page 'Done' button shows an underlined label, but the dialog's 'Done' does not. Use one Button variant with no text-decoration." },
+        { "key": "share-mobile-name-clip", "dimension": "D3", "severity": "major", "summary": "At 390 px, the role selects truncate names to 'sam.pa...'. Below 480 px, put each grantee on two lines, or narrow the select to 'Editor' with a chevron (about 96 px)." },
+        { "key": "general-access-copy", "dimension": "D2", "severity": "minor", "summary": "'Everyone in owner' plus an 'owner' chip is confusing. Use the workspace display name, remove the duplicate chip, and shorten the summary to one line." },
+        { "key": "breadcrumb-wrap-mobile", "dimension": "D3", "severity": "minor", "summary": "On mobile the breadcrumb wraps 'Onboarding flow notes' to two lines. Collapse the middle crumbs to '...' and truncate the last crumb on one line." }
+      ]
+    },
+    {
+      "surface": "sign-in",
+      "scores": { "D1": 8.0, "D2": 8.0, "D3": 8.0, "D4": 8.0, "D5": 7.5, "D6": 7.5 },
+      "evidence": {
+        "D1": "A quiet centered card with a logo, heading, subtitle, field and full-width primary button. Dark and light are correct mirrors.",
+        "D2": "A clean hierarchy. The 12 px helper text sits under the button rather than under the field, which separates the hint from its input.",
+        "D3": "It is centered on desktop and mobile with even 24 px padding.",
+        "D4": "System Input and Button. No raw controls.",
+        "D5": "The API key field has no placeholder, no show or hide toggle and no paste affordance.",
+        "D6": "Close to Vercel's minimal auth card. Small hint and affordance gaps remain."
+      },
+      "defects": [
+        { "key": "signin-helper-position", "dimension": "D5", "severity": "minor", "summary": "The helper text sits below the button. Move it under the API key field as the field description, add a 'pb_...' placeholder, and add a show or hide toggle for the key." }
+      ]
+    },
+    {
+      "surface": "cli-auth",
+      "scores": { "D1": 7.0, "D2": 7.0, "D3": 7.0, "D4": 7.5, "D5": 7.0, "D6": 6.5 },
+      "evidence": {
+        "D1": "Two plain cards, 'Create a key' and 'Active keys'. The empty 'Active keys' card is a bare sentence with no empty-state treatment.",
+        "D2": "The page title is 'Connect your CLI', but the tab and breadcrumb say 'API keys'. The title-to-description gap is about 58 px, almost twice the rhythm of the Connect page.",
+        "D3": "The content column is 720 px wide and centered (x 360 to 1080), while Drafts and Connect use the 1152 px container (x 144 to 1296). The left edge jumps when the user switches tabs.",
+        "D4": "System Input and Button, and the inline code chip for 'pressbed auth login'.",
+        "D5": "Key creation is a single row. The empty key list gives no hint of what a key row shows, such as last used or revoke.",
+        "D6": "Vercel and GitHub token pages show a table with name, scope, last used and revoke, even when empty. This page reads as a stub."
+      },
+      "defects": [
+        { "key": "container-width-inconsistent", "dimension": "D3", "severity": "major", "summary": "API keys and Activate use a 720 px centered column, but Drafts and Connect use 1152 px. Left-align to the same 1152 container, with an optional max-width of 720 for the content." },
+        { "key": "title-tab-mismatch", "dimension": "D2", "severity": "minor", "summary": "The H1 'Connect your CLI' does not match the 'API keys' tab and breadcrumb. Rename the H1 to 'API keys', and cut the title-to-description gap to the 8 px used on Connect." },
+        { "key": "keys-empty-state", "dimension": "D1", "severity": "minor", "summary": "'No active API keys.' is a bare line. Show an empty table header (Name, Created, Last used) with a muted empty row, or the shared EmptyState component." }
+      ]
+    },
+    {
+      "surface": "cli-activate",
+      "scores": { "D1": 6.5, "D2": 7.0, "D3": 6.5, "D4": 7.0, "D5": 6.5, "D6": 6.0 },
+      "evidence": {
+        "D1": "One small card with a label, an empty input and a secondary 'Look up' button, followed by about 600 px of empty canvas. It has no icon and no explanation of what approval grants.",
+        "D2": "The label 'Code from your terminal' is clear, but there is no format hint, such as 'XXXX-XXXX'.",
+        "D3": "On mobile the breadcrumb is clipped from the left ('ressbec') and the current crumb is truncated ('Activate ...'). The page also uses the narrow 720 px column.",
+        "D4": "A generic text input where a device-code or OTP segmented input with mono numerals would be expected. The only action is styled as secondary.",
+        "D5": "The page has no placeholder, no autofocus and no auto-uppercase. The 'Connect' tab is active, but the breadcrumb says 'Activate CLI'.",
+        "D6": "GitHub's and Vercel's device-activation pages use a large segmented code input, an account confirmation and a clear primary 'Continue'. This page is well behind them."
+      },
+      "defects": [
+        { "key": "device-code-input", "dimension": "D4", "severity": "major", "summary": "The device code uses a plain text input. Use a segmented 8-cell code input with mono tabular numerals, autofocus, auto-uppercase and paste support, and add a 'XXXX-XXXX' hint." },
+        { "key": "lookup-primary-variant", "dimension": "D4", "severity": "minor", "summary": "The page's only action, 'Look up', uses the secondary style. Make it the primary 'Continue' button." },
+        { "key": "breadcrumb-left-clip", "dimension": "D3", "severity": "major", "summary": "On mobile the breadcrumb clips 'Pressbed' from the left ('ressbec'). Hide the root crumb below 480 px, or give the root crumb flex-shrink:0 and put the ellipsis only on the last crumb." },
+        { "key": "activate-context-missing", "dimension": "D1", "severity": "minor", "summary": "The page shows no account context and no explanation of what approval grants. Add 'Signed in as Pressbed local' and a one-line scope note, as GitHub's device flow does." }
+      ]
+    }
+  ]
+}

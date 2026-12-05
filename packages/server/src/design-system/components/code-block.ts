@@ -1,5 +1,6 @@
 /**
- * `CodeBlock`: monospace text that scrolls sideways, with a copy button at its top right. A shell
+ * `CodeBlock`: monospace text that scrolls sideways, with a copy button in its own column at the
+ * right, centered on the text. A shell
  * line can show a `$` prompt that selection and copy skip. The caller copies on `onCopy`, then sets
  * `copied` to show the check mark.
  */

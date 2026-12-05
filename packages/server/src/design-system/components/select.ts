@@ -54,7 +54,7 @@ export const PbSelect = <M>(h: Html.H<M>, options: PbSelectOptions<M>) => {
             select.icon(h.span).children(Icon(h, "chevronDown")),
           ),
         select.positioner(h.div.class("pb-positioner")).children(
-          select.popup(h.div.class("pb-overlay pb-popup")).children(
+          select.popup(h.div.class("pb-overlay pb-select-popup pb-popup")).children(
             options.items.map((item) =>
               select.item({ element: h.div.class("pb-option"), value: item.value }).children(
                 select.itemText(h.div).children(item.label),

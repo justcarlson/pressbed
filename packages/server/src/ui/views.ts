@@ -156,7 +156,7 @@ const themeToggle = (h: H, model: Model) =>
     label: "Toggle theme",
     onPress: Msg.ToggledTheme(),
   })
-    .class("pb-theme-toggle")
+    .class("pb-theme-toggle pb-header-icon")
     .attr("data-theme-toggle", "");
 
 export const shell = <C extends ReadonlyArray<unknown>>(
@@ -195,6 +195,13 @@ const choice = (h: H, label: string, pressed: boolean, message: Msg) =>
 
 const field = (h: H, label: string, body: ReadonlyArray<unknown>) =>
   h.div.class("pb-field").children(h.span.class("pb-field-label").children(label), body as never);
+
+/** One full-width segmented row: each choice takes an equal share. */
+const segmented = (h: H, label: string, children: ReadonlyArray<unknown>) =>
+  h.div
+    .class("pb-segmented")
+    .attrs({ role: "group", "aria-label": label })
+    .children(children as never);
 
 const filterPanel = (h: H, chrome: Chrome, data: DashboardData) => [
   field(
@@ -241,44 +248,43 @@ const filterPanel = (h: H, chrome: Chrome, data: DashboardData) => [
             ),
         ],
   ),
-  field(h, "Workspace", [
-    h.span
-      .class("pb-muted")
-      .children(chrome.workspaces.length === 0 ? "None" : chrome.workspaces.join(", ")),
-  ]),
+  chrome.workspaces.length < 2
+    ? undefined
+    : field(h, "Workspace", [
+        h.div
+          .class("pb-choice-row")
+          .children(
+            chrome.workspaces.map((workspace) =>
+              h.span.key(workspace).class("pb-tag").children(workspace),
+            ),
+          ),
+      ]),
 ];
 
 const displayPanel = (h: H, data: DashboardData) => [
   field(h, "Sort", [
-    h.div
-      .class("pb-choice-row")
-      .children(
-        SORTS.filter((sort) => sort !== "relevance" || data.q !== "").map((sort) =>
-          choice(h, SORT_LABELS[sort], data.sort === sort, Msg.ChoseSort({ sort })),
-        ),
+    segmented(
+      h,
+      "Sort",
+      SORTS.filter((sort) => sort !== "relevance" || data.q !== "").map((sort) =>
+        choice(h, SORT_LABELS[sort], data.sort === sort, Msg.ChoseSort({ sort })),
       ),
+    ),
   ]),
   field(h, "Direction", [
-    h.div
-      .class("pb-choice-row")
-      .children(
-        choice(h, "Ascending", data.direction === "asc", Msg.ChoseDirection({ direction: "asc" })),
-        choice(
-          h,
-          "Descending",
-          data.direction === "desc",
-          Msg.ChoseDirection({ direction: "desc" }),
-        ),
-      ),
+    segmented(h, "Direction", [
+      choice(h, "Asc", data.direction === "asc", Msg.ChoseDirection({ direction: "asc" })),
+      choice(h, "Desc", data.direction === "desc", Msg.ChoseDirection({ direction: "desc" })),
+    ]),
   ]),
   field(h, "Group", [
-    h.div
-      .class("pb-choice-row")
-      .children(
-        GROUPS.map((group) =>
-          choice(h, GROUP_LABELS[group], data.group === group, Msg.ChoseGroup({ group })),
-        ),
+    segmented(
+      h,
+      "Group",
+      GROUPS.map((group) =>
+        choice(h, GROUP_LABELS[group], data.group === group, Msg.ChoseGroup({ group })),
       ),
+    ),
   ]),
 ];
 
@@ -474,8 +480,21 @@ const accessIcon = (visibility: string): IconName =>
 const accessLabel = (visibility: string): string =>
   visibility === "" ? "" : visibility.charAt(0).toUpperCase() + visibility.slice(1);
 
+/** The access cell: a quiet word for the default link access, an icon and a word otherwise. */
+const accessNode = (h: H, visibility: string) =>
+  visibility === "link"
+    ? h.span.class("pb-access-link").attr("title", "Anyone with the link").children("Link")
+    : h.span
+        .attrs({ title: accessLabel(visibility) })
+        .class("pb-access")
+        .children(
+          Icon(h, accessIcon(visibility), { size: 14 }),
+          h.span.class("pb-access-text").children(accessLabel(visibility)),
+        );
+
 const rowMenuItems = (draft: Draft, view: ViewName): ReadonlyArray<PbMenuItem> => [
   { value: "open", label: "Open", icon: "externalLink" },
+  { value: "share", label: "Share", icon: "users" },
   { value: "details", label: "Details", icon: "eye" },
   { value: "copy", label: "Copy link", icon: "copy" },
   view === "archived" || draft.archived
@@ -544,30 +563,31 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
         h.span.class("pb-row-desc").children(descriptionNodes(h, draft)),
       ),
       h.div.class("pb-row-meta").children(
+        tags.length === 0
+          ? undefined
+          : h.div
+              .class("pb-row-tags")
+              .children(
+                h.span.class("pb-tag").children(tags[0]),
+                tags[1] === undefined
+                  ? undefined
+                  : h.span.class("pb-tag pb-tag-2").children(tags[1]),
+                tags.length > 2
+                  ? h.span.class("pb-tag pb-more-d").children(`+${tags.length - 2}`)
+                  : undefined,
+                tags.length > 1
+                  ? h.span.class("pb-tag pb-more-n").children(`+${tags.length - 1}`)
+                  : undefined,
+              ),
         h.div
-          .class("pb-row-tags")
+          .class("pb-row-access")
           .children(
-            tags[0] === undefined ? undefined : h.span.class("pb-tag").children(tags[0]),
-            tags[1] === undefined ? undefined : h.span.class("pb-tag pb-tag-2").children(tags[1]),
-            tags.length > 2
-              ? h.span.class("pb-tag pb-more-d").children(`+${tags.length - 2}`)
-              : undefined,
-            tags.length > 1
-              ? h.span.class("pb-tag pb-more-n").children(`+${tags.length - 1}`)
-              : undefined,
+            draft.disabled
+              ? Badge(h, { tone: "warning" }).children("Disabled")
+              : draft.visibility === "" || draft.visibility === "private"
+                ? undefined
+                : accessNode(h, draft.visibility),
           ),
-        h.div.class("pb-row-access").children(
-          draft.disabled ? Badge(h, { tone: "warning" }).children("Disabled") : undefined,
-          draft.disabled || draft.visibility === "" || draft.visibility === "private"
-            ? undefined
-            : h.span
-                .attrs({ title: accessLabel(draft.visibility) })
-                .class("pb-row-access")
-                .children(
-                  Icon(h, accessIcon(draft.visibility), { size: 14 }),
-                  h.span.class("pb-access-text").children(accessLabel(draft.visibility)),
-                ),
-        ),
         h.span
           .class("pb-row-version")
           .attr("data-col", "version")
@@ -635,6 +655,7 @@ const emptyState = (h: H, chrome: Chrome, data: DashboardData) => {
       icon: "terminal",
       title: "Connect to publish",
       description: "Connect your terminal or agent, then publish your first draft.",
+      command: "npx pressbed connect",
       actions: [
         h.a
           .class("pb-button")
@@ -695,20 +716,19 @@ const bulkBar = (h: H, model: Model) =>
           ),
         );
 
+/** A new account: nothing in any view and no search or filter. The toolbar has nothing to act on. */
+const noDraftsYet = (data: DashboardData): boolean =>
+  !hasActiveFilter(data) && VIEWS.every((view) => data.counts[view] === 0);
+
 export const dashboardPage = (h: H, chrome: Chrome, model: Model) => {
   const data = model.data;
   const groups = groupDrafts(data.drafts, data.group, chrome.now);
   return [
-    h.div
-      .class("pb-page-head")
-      .children(
-        h.h1.children("Drafts"),
-        h.span.class("pb-count").children(String(data.counts[data.view])),
-      ),
+    h.div.class("pb-page-head").children(h.h1.children("Drafts")),
     model.notice === ""
       ? undefined
       : h.p.class("pb-notice").attr("role", "alert").children(model.notice),
-    toolbar(h, chrome, model),
+    noDraftsYet(data) ? undefined : toolbar(h, chrome, model),
     chips(h, data),
     favorites(h, model, pathPrefix(chrome.baseUrl)),
     data.drafts.length === 0
@@ -731,7 +751,9 @@ export const dashboardPage = (h: H, chrome: Chrome, model: Model) => {
                         .class("pb-group-head")
                         .children(
                           group.label,
-                          h.span.class("pb-tabular").children(String(group.drafts.length)),
+                          groups.length < 2
+                            ? undefined
+                            : h.span.class("pb-tabular").children(String(group.drafts.length)),
                         ),
                   group.drafts.map((draft) =>
                     draftRow(h, model, chrome.now, pathPrefix(chrome.baseUrl), draft),
@@ -749,6 +771,26 @@ export const dashboardPage = (h: H, chrome: Chrome, model: Model) => {
 
 export const paletteItemsOf = (chrome: Chrome, model: Model): ReadonlyArray<PaletteItem> =>
   paletteItems(chrome, model.data, model.theme, model.query);
+
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** `label` with each word of `query` wrapped in `<mark>`, case-insensitive. */
+const highlighted = (h: H, label: string, query: string) => {
+  const words = query
+    .trim()
+    .split(/\s+/)
+    .filter((word) => word !== "");
+  if (words.length === 0) return [label];
+  const pattern = new RegExp(`(${words.map(escapeRegExp).join("|")})`, "gi");
+  return label
+    .split(pattern)
+    .filter((part) => part !== "")
+    .map((part, index) =>
+      words.some((word) => word.toLowerCase() === part.toLowerCase())
+        ? h.mark.key(`m${index}`).children(part)
+        : h.span.key(`t${index}`).children(part),
+    );
+};
 
 export const palette = (h: H, chrome: Chrome, model: Model) => {
   const items = paletteItemsOf(chrome, model);
@@ -812,7 +854,9 @@ export const palette = (h: H, chrome: Chrome, model: Model) => {
                       .item({ element: h.div.class("pb-palette-item"), value: entry.value })
                       .children(
                         Icon(h, item?.icon ?? "search", { size: 16 }),
-                        h.span.class("pb-palette-label").children(entry.label),
+                        h.span
+                          .class("pb-palette-label")
+                          .children(highlighted(h, entry.label, model.query)),
                         h.span.class("pb-palette-hint").children(item?.hint ?? ""),
                       );
                   }),
@@ -841,28 +885,34 @@ const keyTime = (value: string): string =>
   value === "" ? "" : value.slice(0, 16).replace("T", " ");
 
 export const keysPage = (h: H, chrome: Chrome, keys: ReadonlyArray<KeyRow>) => [
-  h.div.class("pb-page-narrow pb-stack").children(
-    h.div.class("pb-page-head").children(h.h1.children("Connect your CLI")),
-    h.p
-      .class("pb-page-sub")
+  h.div.class("pb-page-narrow pb-stack pb-keys").children(
+    h.div
+      .class("pb-page-head pb-page-head-stack")
       .children(
-        "Run ",
-        h.code.children("pressbed auth login"),
-        ", then paste a new key into the terminal.",
+        h.h1.children("API keys"),
+        h.p
+          .class("pb-page-sub")
+          .children(
+            "Run ",
+            h.code.class("pb-cmd-pill").children("pressbed auth login"),
+            ", then paste a new key into the terminal.",
+          ),
       ),
     h.section.class("pb-card pb-card-pad").children(
       h.h2.children("Create a key"),
       h.form
+        .class("pb-key-form")
         .attrs({ method: "post", action: `${pathPrefix(chrome.baseUrl)}/cli/auth/keys` })
         .children(
           csrfInput(h, chrome.csrf),
+          h.label.class("pb-field-label").attr("for", "key-name").children("Key name"),
           h.div.class("pb-form-row").children(
             h.input.class("pb-input").attrs({
+              id: "key-name",
               type: "text",
               name: "name",
               maxlength: "255",
               placeholder: "Laptop agent",
-              "aria-label": "Key name",
               required: "",
               autocomplete: "off",
             }),
@@ -875,20 +925,27 @@ export const keysPage = (h: H, chrome: Chrome, keys: ReadonlyArray<KeyRow>) => [
     ),
     h.section.class("pb-card pb-card-pad").children(
       h.h2.children("Active keys"),
-      keys.length === 0
-        ? h.p.class("pb-muted").children("No active API keys.")
-        : h.div.class("pb-table-wrap").children(
-            h.table.class("pb-table").children(
-              h.thead.children(
-                h.tr.children(
-                  h.th.children("Name"),
-                  h.th.children("Created"),
-                  h.th.children("Last used"),
-                  h.th.children("Action"),
-                ),
-              ),
-              h.tbody.children(
-                keys.map((key) =>
+      h.div.class("pb-table-wrap").children(
+        h.table.class("pb-table pb-keys-table").children(
+          h.thead.children(
+            h.tr.children(
+              h.th.children("Name"),
+              h.th.children("Created"),
+              h.th.children("Last used"),
+              keys.length === 0
+                ? undefined
+                : h.th.children(h.span.class("pb-sr-only").children("Action")),
+            ),
+          ),
+          h.tbody.children(
+            keys.length === 0
+              ? h.tr.children(
+                  h.td
+                    .class("pb-table-empty")
+                    .attr("colspan", "3")
+                    .children("No active keys yet. Generate one above."),
+                )
+              : keys.map((key) =>
                   h.tr.key(key.keyId).children(
                     h.td.children(key.name),
                     h.td.class("pb-tabular").children(keyTime(key.createdAt)),
@@ -907,7 +964,7 @@ export const keysPage = (h: H, chrome: Chrome, keys: ReadonlyArray<KeyRow>) => [
                             .class("pb-button")
                             .attrs({
                               type: "submit",
-                              "data-variant": "destructive",
+                              "data-variant": "destructive-outline",
                               "data-size": "sm",
                             })
                             .children("Revoke"),
@@ -915,9 +972,9 @@ export const keysPage = (h: H, chrome: Chrome, keys: ReadonlyArray<KeyRow>) => [
                     ),
                   ),
                 ),
-              ),
-            ),
           ),
+        ),
+      ),
     ),
   ),
 ];
@@ -958,29 +1015,41 @@ export const activatePage = (h: H, chrome: Chrome, data: ActivateData) => {
     ];
   }
   return [
-    h.div.class("pb-page-narrow pb-stack").children(
-      h.div.class("pb-page-head").children(h.h1.children("Approve CLI sign-in")),
+    h.div.class("pb-page-narrow pb-stack pb-activate").children(
+      h.div
+        .class("pb-page-head pb-page-head-stack")
+        .children(
+          h.h1.children("Activate CLI"),
+          h.p
+            .class("pb-page-sub")
+            .children(
+              chrome.account === "" ? "Enter" : `Signed in as ${chrome.account} — enter`,
+              " the code shown in your terminal to approve CLI access. Codes expire in 10 minutes.",
+            ),
+        ),
       h.section.class("pb-card pb-card-pad").children(
         h.form
-          .class("pb-stack")
+          .class("pb-activate-form")
           .attrs({ method: "get", action: `${pathPrefix(chrome.baseUrl)}/cli/activate` })
           .children(
-            h.label.attr("for", "code").children("Code from your terminal"),
+            h.label.class("pb-field-label").attr("for", "code").children("Code from your terminal"),
             h.div.class("pb-form-row").children(
-              h.input.class("pb-input").attrs({
+              h.input.class("pb-input pb-code-input").attrs({
                 id: "code",
                 name: "code",
                 type: "text",
                 maxlength: "16",
                 value: data.code,
-                autocomplete: "off",
+                placeholder: "ABCD-EFGH",
+                autocomplete: "one-time-code",
                 autocapitalize: "characters",
+                autofocus: "",
                 spellcheck: "false",
               }),
               h.button
                 .class("pb-button")
-                .attrs({ type: "submit", "data-variant": "secondary", "data-size": "md" })
-                .children("Look up"),
+                .attrs({ type: "submit", "data-variant": "primary", "data-size": "md" })
+                .children("Continue"),
             ),
           ),
       ),

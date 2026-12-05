@@ -10,6 +10,8 @@ export interface EmptyStateOptions<M, C extends View.Children<M>> {
   readonly description?: string | undefined;
   /** The next step, such as a primary button. */
   readonly actions?: C | undefined;
+  /** A terminal command shown under the actions as "Or run `command`". */
+  readonly command?: string | undefined;
 }
 
 export const EmptyState = <M, C extends View.Children<M> = []>(
@@ -20,8 +22,11 @@ export const EmptyState = <M, C extends View.Children<M> = []>(
     .class("pb-empty")
     .attr("role", "status")
     .children(
-      options.icon !== undefined && Icon(h, options.icon, { size: 24 }),
+      options.icon !== undefined &&
+        h.span.class("pb-empty-icon").children(Icon(h, options.icon, { size: 20 })),
       h.h3.children(options.title),
       options.description !== undefined && h.p.children(options.description),
       options.actions !== undefined && h.div.class("pb-dialog-actions").children(options.actions),
+      options.command !== undefined &&
+        h.p.class("pb-empty-hint").children("Or run ", h.code.children(options.command)),
     );

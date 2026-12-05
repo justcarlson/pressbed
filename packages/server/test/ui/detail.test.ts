@@ -7,6 +7,7 @@ import { HtmlLocator, HtmlPlay, ssr } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { ManagementApp } from "../../src/ui/app.ts";
 import { Browser } from "../../src/ui/browser.ts";
+import { middleTruncate } from "../../src/ui/detail.ts";
 import type { AppProps } from "../../src/ui/model.ts";
 import { connectProps, detailProps, shareProps } from "../../src/ui/session.ts";
 import {
@@ -44,6 +45,14 @@ const connect = (publishTo: ReadonlyArray<string>, readable: ReadonlyArray<strin
   connectProps(chrome({ nav: "connect" }), { publishTo, readable, commands: COMMANDS });
 
 layer(TestHost.layer(), { buildPerTest: true })("draft page", (it) => {
+  it("middle-truncates a long hash and keeps a short value whole", () => {
+    assert.strictEqual(
+      middleTruncate("068c7119aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaf13e4f13"),
+      "068c7119…f13e4f13",
+    );
+    assert.strictEqual(middleTruncate("abc123"), "abc123");
+  });
+
   it.effect("renders the header, summary, versions, rail and danger zone", () =>
     Effect.gen(function* () {
       const result = yield* render(detail());
@@ -51,10 +60,11 @@ layer(TestHost.layer(), { buildPerTest: true })("draft page", (it) => {
       assert.include(html, "Launch plan");
       assert.include(html, "Open latest draft");
       assert.include(html, "v2 · Current");
-      assert.include(html, "62.5 KB");
+      assert.include(html, "62.5\u00a0KB");
       assert.include(html, "64,000 bytes");
       assert.include(html, 'data-action="delete"');
-      assert.include(html, 'data-variant="destructive"');
+      assert.include(html, 'data-variant="destructive-outline"');
+      assert.notInclude(html, "pb-detail-bar");
       assert.include(html, 'aria-label="Properties"');
       // No commit or ref data: no empty columns and no empty code.
       assert.notInclude(html, ">Commit<");
@@ -212,8 +222,9 @@ layer(TestHost.layer(), { buildPerTest: true })("connect page", (it) => {
     Effect.gen(function* () {
       const result = yield* render(connect(["main", "ops"]));
       const html = result.html;
-      assert.include(html, "1. Generate one-time command");
-      assert.include(html, "3. Approve in Pressbed");
+      assert.include(html, "Generate one-time command");
+      assert.notInclude(html, "1. Generate");
+      assert.include(html, "Approve in Pressbed");
       assert.include(html, "Generate 10-min connect command");
       assert.include(html, 'action="/connect/code"');
       assert.include(html, 'name="csrf"');

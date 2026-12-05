@@ -1,6 +1,7 @@
 /**
  * `/dashboard/drafts/:ref`: one draft. A header with the actions, the latest-version summary, the
- * version history and the danger zone, plus a properties rail. Phones get a sticky action bar.
+ * version history and the danger zone, plus a properties rail. Below 1024px the cards stack in
+ * reading order with the danger zone last; a phone keeps the header actions under the title.
  */
 import type { Html } from "effect/ui/html";
 import {
@@ -47,11 +48,24 @@ const sizeTag = (h: H, bytes: number) =>
 
 const dash = (h: H) => h.span.class("pb-muted").attr("aria-label", "None").children("—");
 
-const external = (h: H, href: string, label: string, extra = "") =>
+/** A compact ghost button that opens `href` in a new tab. */
+const ghostLink = (h: H, href: string, label: string) =>
   h.a
-    .class(`pb-link ${extra}`.trim())
-    .attrs({ href, target: "_blank", rel: "noopener noreferrer" })
+    .class("pb-button")
+    .attrs({
+      href,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      "data-variant": "ghost",
+      "data-size": "sm",
+    })
     .children(label);
+
+/** `068c7119…f13e4f13`: a long hash cut in the middle. Short values stay whole. */
+export const middleTruncate = (value: string, keep = 8): string =>
+  value.length <= keep * 2 + 1 ? value : `${value.slice(0, keep)}…${value.slice(-keep)}`;
+
+const HASH = /^[0-9a-f]{20,}$/iu;
 
 const latestOf = (detail: DetailData): VersionRow | undefined =>
   detail.versions.reduce<VersionRow | undefined>(
@@ -186,17 +200,11 @@ const summaryCard = (h: H, chrome: Chrome, model: Model, detail: DetailData) => 
 const versionActions = (h: H, detail: DetailData, version: VersionRow, audit: boolean) => {
   const url = versionUrl(detail, version.number);
   return h.div.class("pb-version-actions").children(
-    external(h, url, "Open", "pb-touch").attr("aria-label", `Open v${version.number}`),
-    external(h, `${url}/raw`, "Raw", "pb-touch").attr(
-      "aria-label",
-      `Raw HTML of v${version.number}`,
-    ),
+    ghostLink(h, url, "Open").attr("aria-label", `Open v${version.number}`),
+    ghostLink(h, `${url}/raw`, "Raw").attr("aria-label", `Raw HTML of v${version.number}`),
     version.ciRunUrl === ""
       ? undefined
-      : external(h, version.ciRunUrl, "CI run", "pb-touch").attr(
-          "aria-label",
-          `CI run of v${version.number}`,
-        ),
+      : ghostLink(h, version.ciRunUrl, "CI").attr("aria-label", `CI run of v${version.number}`),
     audit && version.audit.length > 0
       ? Button(h, {
           variant: "ghost",
@@ -236,7 +244,9 @@ const versionTable = (h: H, chrome: Chrome, detail: DetailData) => {
                 h.tr.children(
                   h.th.attr("scope", "col").children("Version"),
                   hasCommit ? h.th.attr("scope", "col").children("Commit") : undefined,
-                  hasRef ? h.th.attr("scope", "col").children("Ref") : undefined,
+                  hasRef
+                    ? h.th.class("pb-version-ref").attr("scope", "col").children("Ref")
+                    : undefined,
                   h.th.attr("scope", "col").children("Published"),
                   h.th.class("pb-num").attr("scope", "col").children("Size"),
                   h.th
@@ -248,42 +258,81 @@ const versionTable = (h: H, chrome: Chrome, detail: DetailData) => {
                 detail.versions.map((version) =>
                   h.tr.key(`v${version.number}`).children(
                     h.td
+                      .class("pb-nowrap")
                       .attr("data-label", "Version")
                       .children(
-                        h.span.class("pb-version-num pb-tabular").children(`v${version.number}`),
-                        version.number === latest
-                          ? Badge(h, { tone: "accent" }).children("Current")
-                          : undefined,
+                        h.span
+                          .class("pb-td-val")
+                          .children(
+                            h.span
+                              .class("pb-version-num pb-tabular")
+                              .children(`v${version.number}`),
+                            version.number === latest
+                              ? Badge(h, { tone: "accent" }).children("Current")
+                              : undefined,
+                          ),
                       ),
                     hasCommit
                       ? h.td
+                          .class("pb-version-commit")
                           .attr("data-label", "Commit")
                           .children(
-                            version.subject === "" ? dash(h) : version.subject,
-                            version.dirty
-                              ? Badge(h, { tone: "warning" }).children("dirty")
-                              : undefined,
+                            h.span.class("pb-td-val").children(
+                              version.subject === ""
+                                ? dash(h)
+                                : h.span
+                                    .class("pb-truncate")
+                                    .attr(
+                                      "title",
+                                      [version.subject, version.branch, version.sha.slice(0, 7)]
+                                        .filter((part) => part !== "")
+                                        .join(" · "),
+                                    )
+                                    .children(version.subject),
+                              version.dirty
+                                ? Badge(h, { tone: "warning" }).children("dirty")
+                                : undefined,
+                            ),
                           )
                       : undefined,
                     hasRef
                       ? h.td
-                          .class("pb-mono")
+                          .class("pb-version-ref")
                           .attr("data-label", "Ref")
                           .children(
-                            version.branch === "" ? undefined : h.span.children(version.branch),
-                            version.sha === "" ? undefined : h.code.children(version.sha),
-                            version.branch === "" && version.sha === "" ? dash(h) : undefined,
+                            h.span
+                              .class("pb-td-val pb-mono")
+                              .attr(
+                                "title",
+                                [version.branch, version.sha]
+                                  .filter((part) => part !== "")
+                                  .join(" "),
+                              )
+                              .children(
+                                version.branch === ""
+                                  ? undefined
+                                  : h.span.class("pb-truncate").children(version.branch),
+                                version.sha === ""
+                                  ? undefined
+                                  : h.code.children(version.sha.slice(0, 7)),
+                                version.branch === "" && version.sha === "" ? dash(h) : undefined,
+                              ),
                           )
                       : undefined,
                     h.td
+                      .class("pb-nowrap")
                       .attr("data-label", "Published")
-                      .children(timeTag(h, version.createdAt, chrome.now)),
+                      .children(
+                        h.span
+                          .class("pb-td-val")
+                          .children(timeTag(h, version.createdAt, chrome.now)),
+                      ),
                     h.td
-                      .class("pb-num")
+                      .class("pb-num pb-nowrap")
                       .attr("data-label", "Size")
-                      .children(sizeTag(h, version.size)),
+                      .children(h.span.class("pb-td-val").children(sizeTag(h, version.size))),
                     h.td
-                      .class("pb-version-cell-actions")
+                      .class("pb-version-cell-actions pb-nowrap")
                       .attr("data-label", "Actions")
                       .children(versionActions(h, detail, version, audit)),
                   ),
@@ -305,20 +354,40 @@ const auditDrawer = (h: H, model: Model, detail: DetailData) => {
     children: [
       version === undefined
         ? undefined
-        : h.dl
-            .class("pb-dl pb-audit")
-            .children(
-              version.audit.flatMap((field) => [
-                h.dt.children(field.name),
-                h.dd.class("pb-mono").children(field.value === "" ? "—" : field.value),
+        : h.dl.class("pb-dl pb-audit").children(
+            version.audit
+              .filter((field) => field.value.trim() !== "")
+              .flatMap((field) => [
+                h.dt.key(`t:${field.name}`).children(field.name),
+                HASH.test(field.value)
+                  ? h.dd
+                      .key(`d:${field.name}`)
+                      .class("pb-audit-hash")
+                      .children(
+                        h.span
+                          .class("pb-mono")
+                          .attr("title", field.value)
+                          .children(middleTruncate(field.value)),
+                        IconButton(h, {
+                          icon: model.copied === `audit:${field.name}` ? "check" : "copy",
+                          label:
+                            model.copied === `audit:${field.name}`
+                              ? "Copied"
+                              : `Copy ${field.name}`,
+                          size: "sm",
+                          onPress: Msg.Copy({ key: `audit:${field.name}`, text: field.value }),
+                        }),
+                      )
+                  : h.dd.key(`d:${field.name}`).class("pb-mono").children(field.value),
               ]),
-            ),
+          ),
     ],
   });
 };
 
 const dangerZone = (h: H, model: Model, detail: DetailData) => {
   const count = detail.versions.length;
+  const link = draftLink(detail.sharing) === "" ? detail.shareUrl : draftLink(detail.sharing);
   const urls =
     count === 0
       ? detail.shareUrl
@@ -339,7 +408,7 @@ const dangerZone = (h: H, model: Model, detail: DetailData) => {
               "Pressbed removes it from every list and turns off its link and every version URL.",
             ),
         ),
-        Button(h, { variant: "destructive", onPress: Msg.SetDelete({ open: true }) })
+        Button(h, { variant: "destructive-outline", onPress: Msg.SetDelete({ open: true }) })
           .attr("data-action", "delete")
           .children(Icon(h, "trash", { size: 16 }), "Delete draft"),
       ),
@@ -360,11 +429,13 @@ const dangerZone = (h: H, model: Model, detail: DetailData) => {
             .class("pb-delete-scope")
             .children(
               h.span.class("pb-field-label").children("Links that stop working"),
-              h.span.class("pb-mono pb-delete-url").children(detail.shareUrl),
+              h.span.class("pb-mono pb-delete-url").children(link),
               count === 0 ? undefined : h.span.class("pb-mono pb-delete-url").children(urls),
             ),
           h.label.class("pb-field").children(
-            h.span.class("pb-field-label").children("Type delete to confirm"),
+            h.span
+              .class("pb-field-label")
+              .children("Type ", h.code.class("pb-code-chip").children("delete"), " to confirm"),
             Input(h, {
               value: model.deleteText,
               label: "Type delete to confirm",
@@ -431,44 +502,21 @@ const tagsCard = (h: H, model: Model, detail: DetailData) =>
         ),
     );
 
-const metaCard = (h: H, chrome: Chrome, model: Model, detail: DetailData) => {
-  const latest = latestOf(detail);
-  const link = draftLink(detail.sharing) === "" ? detail.shareUrl : draftLink(detail.sharing);
-  return h.section
+const metaCard = (h: H, detail: DetailData) =>
+  h.section
     .class("pb-card pb-card-pad pb-rail-card")
     .attr("aria-labelledby", "pb-meta-title")
     .children(
       h.h2.attr("id", "pb-meta-title").children("Details"),
-      h.dl.class("pb-meta").children(
-        h.dt.children("Version"),
-        h.dd.class("pb-tabular").children(latest === undefined ? "—" : `v${latest.number}`),
-        h.dt.children("Updated"),
-        h.dd.children(timeTag(h, detail.updatedAt, chrome.now)),
-        h.dt.children("Size"),
-        h.dd.children(latest === undefined ? "—" : sizeTag(h, latest.size)),
-        h.dt.children("Workspace"),
-        h.dd.children(detail.sharing.workspace === "" ? "—" : detail.sharing.workspace),
-        detail.repo === "" ? undefined : h.dt.children("Repository"),
-        detail.repo === "" ? undefined : h.dd.class("pb-mono").children(detail.repo),
-        h.dt.children("Share URL"),
-        h.dd.class("pb-meta-url").children(
-          h.span.class("pb-mono pb-truncate").attr("title", link).children(link),
-          IconButton(h, {
-            icon: model.copied === "rail" ? "check" : "copy",
-            label: model.copied === "rail" ? "Copied" : "Copy share URL",
-            size: "sm",
-            onPress: Msg.Copy({ key: "rail", text: link }),
-          }),
+      h.dl
+        .class("pb-meta")
+        .children(
+          h.dt.children("Workspace"),
+          h.dd.children(detail.sharing.workspace === "" ? "—" : detail.sharing.workspace),
+          detail.repo === "" ? undefined : h.dt.children("Repository"),
+          detail.repo === "" ? undefined : h.dd.class("pb-mono").children(detail.repo),
         ),
-      ),
     );
-};
-
-const mobileBar = (h: H, model: Model, detail: DetailData) =>
-  h.div
-    .class("pb-detail-bar")
-    .attr("aria-label", "Draft actions")
-    .children(openButton(h, detail), shareButton(h), moreMenu(h, model, detail, "more-bar"));
 
 export const detailPage = (h: H, chrome: Chrome, model: Model, initial: DetailData) => {
   const detail = model.detail ?? initial;
@@ -493,10 +541,9 @@ export const detailPage = (h: H, chrome: Chrome, model: Model, initial: DetailDa
           .children(
             accessCard(h, live),
             owner ? tagsCard(h, model, live) : undefined,
-            metaCard(h, chrome, model, live),
+            metaCard(h, live),
           ),
       ),
-      mobileBar(h, model, live),
       shareDialog(h, model, live.title, sharing),
       auditDrawer(h, model, live),
     ),

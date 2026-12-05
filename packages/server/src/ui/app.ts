@@ -752,6 +752,10 @@ export const ManagementApp = Html.component({
         if (draft === undefined) return closed;
         if (value === "open") return closed.run(Go.make({ href: openHref(draft) }));
         if (value === "details") return closed.run(Go.make({ href: draftPath(id) }));
+        if (value === "share") {
+          const back = encodeURIComponent(dashPath(queryOf($.model.data)));
+          return closed.run(Go.make({ href: `${draftPath(id)}/share?return=${back}` }));
+        }
         if (value === "copy") {
           return closed.run(CopyText.make({ text: absoluteLink($.props.chrome, draft) }));
         }

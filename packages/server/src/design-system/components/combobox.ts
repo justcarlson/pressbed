@@ -55,7 +55,9 @@ export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) => {
         combobox
           .inputGroup(h.div.class("pb-combobox"))
           .children(
-            combobox.input(h.input.class("pb-input")),
+            combobox.input(
+              h.input.class("pb-input pb-combobox-input").attr("placeholder", options.placeholder),
+            ),
             combobox
               .trigger(
                 h.button
@@ -65,7 +67,7 @@ export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) => {
               .children(combobox.icon(h.span).children(Icon(h, "chevronDown"))),
           ),
         combobox.positioner(h.div.class("pb-positioner")).children(
-          combobox.popup(h.div.class("pb-overlay pb-popup")).children(
+          combobox.popup(h.div.class("pb-overlay pb-combobox-popup pb-popup")).children(
             combobox
               .empty(h.div.class("pb-combobox-empty"))
               .children(options.emptyText ?? "No matches"),

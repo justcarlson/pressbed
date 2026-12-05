@@ -178,6 +178,10 @@ const matches = (query: string, item: PaletteItem): boolean =>
     snippet: "",
   }) > 0;
 
+/** A draft's palette hint: its repository, else its first tag, else its version. */
+const draftHint = (draft: Draft): string =>
+  draft.repo !== "" ? draft.repo : (draft.tags[0] ?? `v${Math.max(draft.versionCount, 1)}`);
+
 /** The palette's rows for `query`: drafts first (best match first), then navigation and actions. */
 export const paletteItems = (
   chrome: Chrome,
@@ -196,8 +200,8 @@ export const paletteItems = (
       value: `draft:${draft.draftId}`,
       label: draft.title,
       group: "Drafts",
-      icon: "folder",
-      hint: draft.repo !== "" ? draft.repo : "Draft",
+      icon: "fileText",
+      hint: draftHint(draft),
       kind: "draft",
       target: draft.draftId,
     }));

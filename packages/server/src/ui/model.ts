@@ -421,7 +421,9 @@ const VISIBILITY_ORDER = ["private", "workspace", "authenticated", "link"] as co
 
 export const accessLabel = (visibility: string, workspace: string): string =>
   visibility === "workspace"
-    ? `Everyone in ${workspace === "" ? "this workspace" : workspace}`
+    ? workspace === ""
+      ? "Everyone in this workspace"
+      : `Everyone in the ${workspace} workspace`
     : visibility === "authenticated"
       ? "Anyone signed in"
       : visibility === "link"
@@ -447,7 +449,10 @@ export const normalizeSharing = (raw: unknown): SharingData => {
   const visibility = text(sharing["visibility"], "private");
   const access = VISIBILITY_ORDER.slice(0, top + 1)
     .filter((value) => allowed.length === 0 || allowed.includes(value) || value === visibility)
-    .map((value) => ({ value, label: accessLabel(value, workspace) }));
+    .map((value) => ({
+      value,
+      label: accessLabel(value, workspace),
+    }));
   const grants = list(sharing["grants"]).flatMap((item): ReadonlyArray<Grantee> => {
     if (!isLoose(item)) return [];
     const type = text(item["type"]);
@@ -575,11 +580,11 @@ export const accessSentence = (sharing: SharingData): string => {
   return `${open}${verb(editors, "edit")}${verb(viewers, "view")}`;
 };
 
-/** `62.5 KB`: a size for people. The exact byte count goes in a tooltip. */
+/** `62.5 KB` with a no-break space: a size for people. The exact byte count goes in a tooltip. */
 export const humanSize = (bytes: number): string => {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024) return `${bytes}\u00a0B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}\u00a0KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)}\u00a0MB`;
 };
 
 export const exactBytes = (bytes: number): string =>

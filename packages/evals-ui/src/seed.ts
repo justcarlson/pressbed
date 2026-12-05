@@ -16,7 +16,7 @@ import { NodeServices } from "@effect/platform-node";
 import { Oidc } from "@pressbed/core";
 import { AuditSink, layer as auditLayer } from "@pressbed/core/audit";
 import { MissLimiter, RateLimiter, Store, loadConfig, serve } from "@pressbed/server";
-import { Effect, Exit, Layer, Schema, Scope } from "effect";
+import { Clock, Effect, Exit, Layer, Schema, Scope } from "effect";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { createServer } from "node:net";
@@ -166,6 +166,64 @@ export const draftSpecs: ReadonlyArray<DraftSpec> = TITLES.map((title, index) =>
           : {}),
   };
 });
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * How long ago each draft was last updated, newest first. The spread gives the dashboard a real
+ * mix of ages (2m, 18m, 1h, 4h, Yesterday, 3d, 1w, 2w) instead of 24 rows that all read "now".
+ */
+const AGES_MS: ReadonlyArray<number> = [
+  2 * MINUTE_MS,
+  18 * MINUTE_MS,
+  47 * MINUTE_MS,
+  1 * HOUR_MS + 5 * MINUTE_MS,
+  2 * HOUR_MS + 30 * MINUTE_MS,
+  4 * HOUR_MS,
+  7 * HOUR_MS,
+  11 * HOUR_MS,
+  DAY_MS + 3 * HOUR_MS,
+  DAY_MS + 9 * HOUR_MS,
+  2 * DAY_MS + 4 * HOUR_MS,
+  3 * DAY_MS,
+  4 * DAY_MS + 6 * HOUR_MS,
+  5 * DAY_MS,
+  6 * DAY_MS + 2 * HOUR_MS,
+  7 * DAY_MS + 3 * HOUR_MS,
+  9 * DAY_MS,
+  11 * DAY_MS,
+  12 * DAY_MS + 5 * HOUR_MS,
+  14 * DAY_MS,
+  17 * DAY_MS,
+  21 * DAY_MS,
+  26 * DAY_MS,
+  33 * DAY_MS,
+];
+
+/** Each earlier version of a draft is this much older than the next one. */
+const VERSION_STEP_MS = 6 * HOUR_MS;
+
+/** A clock that reads `offsetMs` in the past. The store stamps rows with it while it seeds. */
+const pastClock = (clock: Clock.Clock, offsetMs: number): Clock.Clock => ({
+  currentTimeMillisUnsafe: () => clock.currentTimeMillisUnsafe() - offsetMs,
+  currentTimeMillis: Effect.map(clock.currentTimeMillis, (millis) => millis - offsetMs),
+  currentTimeNanosUnsafe: () => clock.currentTimeNanosUnsafe() - BigInt(offsetMs) * 1_000_000n,
+  currentTimeNanos: Effect.map(
+    clock.currentTimeNanos,
+    (nanos) => nanos - BigInt(offsetMs) * 1_000_000n,
+  ),
+  monotonicTimeNanosUnsafe: () => clock.monotonicTimeNanosUnsafe(),
+  monotonicTimeNanos: clock.monotonicTimeNanos,
+  sleep: (duration) => clock.sleep(duration),
+});
+
+/** Run `effect` as if it were `offsetMs` ago. */
+const inThePast = <A, E, R>(offsetMs: number, effect: Effect.Effect<A, E, R>) =>
+  Clock.clockWith((clock) =>
+    effect.pipe(Effect.provideService(Clock.Clock, pastClock(clock, offsetMs))),
+  );
 
 const escapeHtml = (text: string): string =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -370,8 +428,10 @@ const seedStore = (baseUrl: string) =>
           version,
           index === GIT_INDEX && last ? PROBE_BYTES : undefined,
         );
-        const stored = yield* store
-          .upsert({
+        const age = (AGES_MS[index] ?? 0) + (spec.versions - version) * VERSION_STEP_MS;
+        const stored = yield* inThePast(
+          age,
+          store.upsert({
             html,
             baseUrl,
             accountId: owner,
@@ -380,30 +440,32 @@ const seedStore = (baseUrl: string) =>
             ...(spec.git === true ? { metadata: gitMetadata(version) } : {}),
             tags: spec.tags,
             ...(spec.visibility === undefined ? {} : { visibility: spec.visibility }),
-          })
-          .pipe(Effect.orDie);
+          }),
+        ).pipe(Effect.orDie);
         draftId = String(stored["draftId"]);
       }
       if (draftId === undefined) {
         return yield* Effect.die(`No draft was stored for ${spec.title}.`);
       }
-      if (spec.favorite === true) {
-        yield* store.setFavorite(owner, draftId, true).pipe(Effect.orDie);
-      }
-      for (const grant of spec.grants ?? []) {
-        yield* store
-          .addGrant(draftId, grant.type, grant.value, grant.role, owner)
-          .pipe(Effect.orDie);
-      }
-      if (spec.archived === true) {
-        yield* store.setArchived(owner, draftId, true).pipe(Effect.orDie);
-      }
-      if (spec.disabled === true) {
-        yield* store
-          .changeDraft(owner, draftId, "disable", "Disabled by Design Ops.")
-          .pipe(Effect.orDie);
-      }
-      ids.push(draftId);
+      const id = draftId;
+      yield* inThePast(
+        AGES_MS[index] ?? 0,
+        Effect.gen(function* () {
+          if (spec.favorite === true) {
+            yield* store.setFavorite(owner, id, true);
+          }
+          for (const grant of spec.grants ?? []) {
+            yield* store.addGrant(id, grant.type, grant.value, grant.role, owner);
+          }
+          if (spec.archived === true) {
+            yield* store.setArchived(owner, id, true);
+          }
+          if (spec.disabled === true) {
+            yield* store.changeDraft(owner, id, "disable", "Disabled by Design Ops.");
+          }
+        }),
+      ).pipe(Effect.orDie);
+      ids.push(id);
     }
     const at = (index: number): string => ids[index] ?? "";
     // Audit rows for the detail page of the git draft.

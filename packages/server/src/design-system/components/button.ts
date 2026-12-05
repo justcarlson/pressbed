@@ -4,7 +4,12 @@ import { Button as KitButton } from "effect/ui/kit";
 import { Icon } from "../icons.ts";
 import type { IconName } from "../icons.ts";
 
-export type ButtonVariant = "secondary" | "primary" | "ghost" | "destructive";
+export type ButtonVariant =
+  | "secondary"
+  | "primary"
+  | "ghost"
+  | "destructive"
+  | "destructive-outline";
 export type ButtonSize = "sm" | "md" | "lg";
 
 export interface ButtonOptions<M> {

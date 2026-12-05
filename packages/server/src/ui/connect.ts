@@ -49,7 +49,7 @@ const stepper = (h: H) =>
               .class("pb-step-num")
               .attr("aria-hidden", "true")
               .children(String(index + 1)),
-            h.span.class("pb-step-text").children(`${index + 1}. ${step}`),
+            h.span.class("pb-step-text").children(step),
           ),
       ),
     );

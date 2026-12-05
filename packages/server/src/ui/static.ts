@@ -90,11 +90,18 @@ export const SignInPage = Html.component({
               name: "token",
               type: "password",
               autocomplete: "current-password",
+              placeholder: "pb_...",
               required: "",
               maxlength: "512",
             }),
             button(h, "Sign in with API key", oidc || tailscale ? "secondary" : "primary"),
-            h.p.class("pb-auth-note").children("Use your installed Pressbed token or a named key."),
+            h.p
+              .class("pb-auth-note")
+              .children(
+                "Paste a key from API keys, or run ",
+                h.code.children("pressbed auth login"),
+                " from your terminal.",
+              ),
           )
         : undefined,
       !oidc && !tailscale && !apiKey

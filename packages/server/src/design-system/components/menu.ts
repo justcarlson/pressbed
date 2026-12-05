@@ -66,7 +66,7 @@ export const PbMenu = <M>(h: Html.H<M>, options: PbMenuOptions<M>) =>
                   .children(Icon(h, options.icon)),
         }),
         menu.positioner(h.div.class("pb-positioner")).children(
-          menu.popup(h.div.class("pb-overlay pb-popup")).children(
+          menu.popup(h.div.class("pb-overlay pb-menu pb-popup")).children(
             options.items.map((item) =>
               menu
                 .item({

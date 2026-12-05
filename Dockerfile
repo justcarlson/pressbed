@@ -60,9 +60,9 @@ RUN printf '%s\n' \
       'if [ "$(id -u)" = 0 ]; then' \
       '  HOME=/var/lib/tailplan' \
       '  export HOME' \
-      '  exec setpriv --reuid=10001 --regid=10001 --clear-groups -- node /app/packages/server/src/main.ts "$@"' \
+      '  exec setpriv --reuid=10001 --regid=10001 --clear-groups -- node --conditions=production /app/packages/server/src/main.ts "$@"' \
       'fi' \
-      'exec node /app/packages/server/src/main.ts "$@"' \
+      'exec node --conditions=production /app/packages/server/src/main.ts "$@"' \
       > /usr/local/bin/pressbed-server \
     && chmod 0755 /usr/local/bin/pressbed-server \
     && ln -s pressbed-server /usr/local/bin/tailplan-server

@@ -658,7 +658,7 @@ const shellWord = (text: string): string =>
 const connectCommand = (baseUrl: string): string =>
   `npx -y ${CONNECT_NPX_SPEC} connect ${shellWord(baseUrl.replace(/\/+$/u, ""))}`;
 
-const emptyState = (h: H, chrome: Chrome, data: DashboardData) => {
+const emptyState = (h: H, chrome: Chrome, data: DashboardData, model: Model) => {
   if (hasActiveFilter(data)) {
     return EmptyState(h, {
       icon: "search",
@@ -680,6 +680,8 @@ const emptyState = (h: H, chrome: Chrome, data: DashboardData) => {
       title: "Connect to publish",
       description: "Connect your terminal or agent, then publish your first draft.",
       command: connectCommand(chrome.baseUrl),
+      onCopyCommand: Msg.Copy({ key: "empty-connect", text: connectCommand(chrome.baseUrl) }),
+      commandCopied: model.copied === "empty-connect",
       actions: [
         h.a
           .class("pb-button")
@@ -762,7 +764,7 @@ export const dashboardPage = (h: H, chrome: Chrome, model: Model) => {
     chips(h, data),
     favorites(h, model, pathPrefix(chrome.baseUrl)),
     data.drafts.length === 0
-      ? emptyState(h, chrome, data)
+      ? emptyState(h, chrome, data, model)
       : h.div
           .class("pb-list")
           .attrs({
@@ -844,7 +846,10 @@ export const palette = (h: H, chrome: Chrome, model: Model) => {
           items: items.map((item) => ({ value: item.value, label: item.label, group: item.group })),
           filter: "none",
           inline: true,
-          autoHighlight: true,
+          // The engine takes "always" (the first row is lit on open, not only after typing); the
+          // kit's Combobox schema types the field as a boolean.
+          // oxlint-disable-next-line executor/no-double-cast -- the engine's "always" mode is missing from the kit's prop type
+          autoHighlight: "always" as unknown as boolean,
         },
         onEmit: {
           RequestedOpen: () => undefined,

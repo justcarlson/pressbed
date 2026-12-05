@@ -206,6 +206,7 @@ body {
 .pb-button[data-variant="destructive-outline"]:hover {
   background: color-mix(in srgb, var(--destructive) 10%, transparent);
 }
+.pb-button[data-variant="destructive"][data-disabled], .pb-button[data-variant="destructive"]:disabled { opacity: 0.42; }
 .pb-button[data-disabled], .pb-button:disabled { opacity: 0.45; cursor: not-allowed; }
 .pb-button[data-disabled]:hover, .pb-button:disabled:hover { opacity: 0.45; }
 /* A disabled primary reads as muted, not as a dimmed call to action. */
@@ -290,7 +291,16 @@ body {
 .pb-empty p { margin: 0; color: var(--muted-foreground); max-width: 44ch; text-wrap: balance; }
 .pb-empty .pb-dialog-actions { justify-content: center; margin-top: var(--space-4); flex-wrap: wrap; }
 .pb-empty p.pb-empty-hint { margin-top: var(--space-3); font-size: var(--text-12); }
-.pb-empty-hint code { font: var(--text-12)/1 var(--font-mono); padding: 2px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); }
+.pb-empty-command { display: grid; gap: var(--space-2); justify-items: center; width: min(100%, 520px); min-width: 0; }
+.pb-empty-command .pb-empty-hint { margin: var(--space-3) 0 0; }
+.pb-empty-command .pb-code { width: 100%; text-align: left; }
+/* A phone: the actions stack full width, so a lone "Shared (n)" never drops to a row of its own. */
+@media (max-width: 480px) {
+  .pb-empty .pb-empty-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .pb-empty .pb-empty-actions > :first-child { grid-column: 1 / -1; }
+  .pb-empty .pb-empty-actions > :last-child:nth-child(even) { grid-column: 1 / -1; }
+  .pb-empty .pb-empty-actions > * { justify-content: center; }
+}
 .pb-skeleton { display: block; height: 16px; border-radius: var(--radius-sm); background: var(--skeleton); }
 @media (prefers-reduced-motion: no-preference) {
   .pb-skeleton { animation: pb-pulse 1.4s ease-in-out infinite; }
@@ -352,13 +362,17 @@ body {
 /* A short landscape screen: the dialog is a flex column. The title stays, the body scrolls and the
    actions stay in view under a hairline. The command palette lays itself out and is left alone. */
 @media (max-height: 420px) and (orientation: landscape) {
-  .pb-dialog-viewport:not([data-inline]) { padding: var(--space-2); }
+  .pb-dialog-viewport:not([data-inline]):not(.pb-palette-viewport) { padding: var(--space-2); }
   .pb-dialog:not([data-inline]):not(.pb-palette) {
     display: flex; flex-direction: column; overflow: hidden; max-height: calc(100dvh - 16px);
     padding: var(--space-4);
   }
   .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-body {
     display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    /* A soft shadow at the foot shows only while more content waits below, so a cut line reads as scroll. */
+    background:
+      linear-gradient(var(--surface-dialog), var(--surface-dialog)) bottom / 100% 16px no-repeat local,
+      linear-gradient(to top, color-mix(in oklab, var(--foreground) 12%, transparent), transparent) bottom / 100% 16px no-repeat scroll;
   }
   .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-title,
   .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-description { flex: none; }
@@ -411,11 +425,14 @@ body {
 .pb-menu-item[data-tone="destructive"] { color: var(--destructive); }
 /* A hairline sets the first destructive item apart from the safe ones above it. */
 .pb-menu-sep { height: 1px; margin: var(--space-1) calc(var(--space-1) * -1); background: var(--border); }
-/* A popup never outgrows the screen: it scrolls inside its own box. */
-.pb-select-popup { max-height: min(260px, calc(100dvh - 24px)); overflow-y: auto; overscroll-behavior: contain; }
-.pb-menu { max-height: min(320px, calc(100dvh - 24px)); overflow-y: auto; overscroll-behavior: contain; }
-.pb-popover { max-height: min(320px, calc(100dvh - 80px)); overflow-y: auto; overscroll-behavior: contain; }
-.pb-combobox-popup { max-height: min(260px, calc(100dvh - 24px)); overflow-y: auto; overscroll-behavior: contain; }
+/* A popup never outgrows the screen: it scrolls inside its own box, clamped to the room the
+   positioner measured around its anchor. */
+.pb-select-popup, .pb-combobox-popup { max-height: min(260px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
+.pb-menu { max-height: min(320px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
+.pb-popover { max-height: min(460px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
+@media (max-height: 420px) and (orientation: landscape) {
+  .pb-select-popup .pb-option, .pb-combobox-popup .pb-option { min-height: 36px; }
+}
 .pb-option-indicator { margin-left: auto; }
 .pb-select-trigger { justify-content: space-between; min-width: 100px; width: auto; background: var(--card); }
 .pb-select-trigger[data-popup-open] { border-color: var(--ring); }

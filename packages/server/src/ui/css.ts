@@ -25,6 +25,10 @@ export const MANAGEMENT_CSS = `
 .pb-account-who span { color: var(--muted-foreground); font-size: var(--text-12); overflow-wrap: anywhere; }
 .pb-account-section { display: grid; gap: var(--space-1); padding-top: var(--space-3); border-top: 1px solid var(--border); }
 .pb-account-section > .pb-account-heading { color: var(--muted-foreground); font-size: var(--text-12); font-weight: 500; }
+@media (max-height: 420px) and (orientation: landscape) {
+  .pb-account-panel { gap: var(--space-2); }
+  .pb-account-section { padding-top: var(--space-2); }
+}
 .pb-segmented { display: flex; align-items: stretch; gap: 2px; width: 100%; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--background); }
 .pb-segmented .pb-button { flex: 1 0 auto; border-color: transparent; background: transparent; height: var(--control-sm); padding: 0 var(--space-2); color: var(--muted-foreground); font-weight: 500; box-shadow: none; white-space: nowrap; }
 .pb-segmented .pb-button:hover { color: var(--foreground); }
@@ -297,7 +301,7 @@ export const MANAGEMENT_CSS = `
 .pb-palette-viewport { align-items: start; padding: 15vh var(--space-4) var(--space-4); }
 /* On a short screen the palette sits near the top, so its footer is never pushed below the fold. */
 @media (max-height: 700px) { .pb-palette-viewport { padding-top: var(--space-4); } }
-.pb-palette { width: min(100%, 600px); padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: min(540px, calc(100dvh - 32px)); }
+.pb-palette { width: min(100%, 600px); padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: min(640px, calc(100dvh - 15vh - 24px)); }
 .pb-palette-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; max-height: inherit; }
 .pb-palette-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
 .pb-palette-input { display: flex; flex: none; align-items: center; gap: var(--space-3); height: 48px; padding: 0 var(--space-4); border-bottom: 1px solid var(--border); }
@@ -308,7 +312,13 @@ export const MANAGEMENT_CSS = `
 .pb-palette-input > .pb-icon { color: var(--muted-foreground); flex: none; }
 .pb-palette-input .pb-input { flex: 1; min-width: 0; }
 .pb-palette-close { display: none; flex: none; }
-.pb-palette-list { flex: 1 1 auto; overflow-y: auto; padding: var(--space-2) var(--space-2) 10px; min-height: 0; overscroll-behavior: contain; }
+.pb-palette-list {
+  flex: 1 1 auto; overflow-y: auto; padding: var(--space-2) var(--space-2) var(--space-2); min-height: 0; overscroll-behavior: contain;
+  /* A soft shadow shows at the foot only while more rows wait below the fold. */
+  background:
+    linear-gradient(var(--surface-dialog), var(--surface-dialog)) bottom / 100% 16px no-repeat local,
+    linear-gradient(to top, color-mix(in oklab, var(--foreground) 12%, transparent), transparent) bottom / 100% 16px no-repeat scroll;
+}
 .pb-palette-group-label { padding: var(--space-2) var(--space-2) var(--space-1); color: var(--muted-foreground); font-size: var(--text-12); font-weight: 600; }
 .pb-palette-item { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; padding: 0 var(--space-2); border-radius: var(--radius-sm); cursor: pointer; font-size: var(--text-14); }
 .pb-palette-item[data-highlighted] { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); box-shadow: inset 2px 0 0 var(--accent); }
@@ -318,6 +328,7 @@ export const MANAGEMENT_CSS = `
 .pb-palette-item .pb-palette-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-palette-item .pb-palette-hint { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; color: var(--muted-foreground); font-size: var(--text-12); white-space: nowrap; }
 .pb-palette-label mark { background: none; color: var(--foreground); font-weight: 600; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.pb-palette-empty:empty { padding: 0; }
 .pb-palette-empty { padding: var(--space-6) var(--space-4); text-align: center; color: var(--muted-foreground); }
 .pb-palette-foot { display: flex; flex: none; align-items: center; gap: var(--space-4); height: 40px; padding: 0 var(--space-4); border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: var(--text-12); }
 .pb-palette-foot span { display: inline-flex; align-items: center; gap: var(--space-1); }
@@ -337,7 +348,8 @@ export const MANAGEMENT_CSS = `
 .pb-connect-code .pb-code code { user-select: all; -webkit-user-select: all; }
 
 /* Auth and CLI cards */
-.pb-page-narrow { max-width: 720px; margin: 0 auto; }
+/* One column, one left edge: the heading and every card under it share this width. */
+.pb-page-narrow { width: 100%; max-width: 640px; margin-inline: auto; }
 /* On a tablet the narrow page fills the content area, so cards end on the header's right gutter. */
 @media (max-width: 820px) { .pb-page-narrow { max-width: none; } }
 .pb-card-pad { padding: var(--space-6); }
@@ -350,8 +362,7 @@ export const MANAGEMENT_CSS = `
 .pb-page-head-stack .pb-page-sub { margin: 0; }
 .pb-cmd-pill { display: inline-block; padding: 1px var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); font: var(--text-13)/20px var(--font-mono); }
 .pb-keys .pb-card-pad, .pb-activate .pb-card-pad { padding: var(--space-6); }
-.pb-activate .pb-card { max-width: 520px; margin-inline: auto; }
-.pb-keys-empty { margin: 0; color: var(--muted-foreground); }
+.pb-card-pad > p.pb-keys-empty { margin: 0; color: var(--muted-foreground); }
 .pb-empty-hint { overflow-wrap: anywhere; }
 .pb-activate .pb-code-input.pb-input { flex: 1 1 240px; max-width: none; }
 .pb-key-form > .pb-field-label, .pb-activate-form > .pb-field-label { font-size: var(--text-13); font-weight: 500; }
@@ -464,7 +475,8 @@ export const MANAGEMENT_CSS = `
 .pb-danger-row .pb-button { flex: none; }
 .pb-delete-scope { display: grid; gap: var(--space-1); margin-bottom: var(--space-4); }
 /* A long link breaks into even lines, so the last line is never a lone letter. */
-.pb-delete-url { font-size: var(--text-12); overflow-wrap: anywhere; text-wrap: balance; hyphens: none; }
+/* A long link stays on one line and ends in an ellipsis (the full URL is in its title), so it never breaks mid-word. */
+.pb-delete-url { display: block; max-width: 100%; font-size: var(--text-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-code-chip { display: inline-block; padding: 0 var(--space-1); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); font: 500 var(--text-12)/18px var(--font-mono); }
 .pb-tag-list { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .pb-tag-chip { display: inline-flex; align-items: center; gap: 2px; height: 28px; padding: 0 2px 0 var(--space-2); border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); font-size: var(--text-12); }
@@ -479,9 +491,9 @@ export const MANAGEMENT_CSS = `
 .pb-meta-url .pb-icon-button { flex: none; }
 .pb-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 /* Audit inspector: label and value on a hairline grid, values in one mono column. */
-.pb-drawer { max-width: min(420px, 100%); }
-.pb-audit { grid-template-columns: minmax(88px, max-content) minmax(0, 1fr); gap: 0 var(--space-4); font-size: var(--text-13); align-items: center; }
+.pb-audit { grid-template-columns: minmax(88px, max-content) minmax(0, 1fr); gap: 0; font-size: var(--text-13); align-items: stretch; }
 .pb-audit dt, .pb-audit dd { padding: var(--space-2) 0; border-top: 1px solid var(--border); min-height: 40px; display: flex; align-items: center; }
+.pb-audit dt { padding-right: var(--space-4); }
 .pb-audit > :first-child, .pb-audit > :nth-child(2) { border-top: 0; }
 .pb-audit dt { font-size: var(--text-12); }
 .pb-audit dd.pb-mono, .pb-audit .pb-audit-hash > .pb-mono { font: var(--text-12)/18px var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -583,6 +595,14 @@ export const MANAGEMENT_CSS = `
   .pb-share-invite > :nth-child(2) { grid-column: 1 / 3; }
   .pb-share-footer { flex-wrap: wrap; }
 }
+/* A phone: the grantee reads whole on row 1; the role select and remove button sit under it. */
+@media (max-width: 480px) {
+  .pb-share-person { row-gap: var(--space-1); padding-block: var(--space-1); }
+  .pb-share-person > .pb-share-ident { grid-column: 1 / -1; }
+  .pb-share-person > :nth-child(2) { grid-column: 2; }
+  .pb-share-person > :nth-child(3) { grid-column: 3; }
+  .pb-share-person .pb-share-name, .pb-share-person .pb-share-sub { white-space: normal; overflow-wrap: anywhere; }
+}
 /* A phone: the whole link on line 1, then Copy link (and Share on mobile) and open-link on line 2. */
 @media (max-width: 480px) {
   .pb-copy-bar { flex-wrap: wrap; }
@@ -597,8 +617,13 @@ export const MANAGEMENT_CSS = `
 @media (max-height: 420px) and (orientation: landscape) and (max-width: 819px) {
   .pb-share-card { width: min(566px, calc(100vw - 24px)); max-width: none; padding: 14px 16px; gap: var(--space-3); }
   .pb-dialog.pb-share-dialog:not([data-inline]) { width: min(566px, calc(100vw - 24px)); max-width: none; padding: 14px 16px; }
-  .pb-share-panel { gap: var(--space-3); }
+  .pb-share-panel { gap: var(--space-2); }
+  .pb-dialog.pb-share-dialog:not([data-inline]) .pb-dialog-title { margin-bottom: var(--space-2); }
+  .pb-dialog.pb-share-dialog:not([data-inline]) > .pb-dialog-actions { margin-top: var(--space-2); padding-top: var(--space-2); }
   .pb-copy-bar, .pb-share-footer { gap: 8px; }
+  /* The 44px close button centers on the 24px title line (14px padding + 12px) and the body keeps room above the footer rule. */
+  .pb-dialog.pb-share-dialog:not([data-inline]) .pb-dialog-close { top: 5px; right: 8px; }
+  .pb-dialog.pb-share-dialog:not([data-inline]) > .pb-dialog-body { padding-bottom: var(--space-2); }
 }
 @media (max-height: 420px) and (orientation: landscape) and (min-width: 820px) {
   .pb-share-card { width: min(100%, 880px); }

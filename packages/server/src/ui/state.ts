@@ -127,7 +127,7 @@ const NAVIGATION: ReadonlyArray<PaletteItem> = [
   },
   {
     value: "nav:keys",
-    label: "API Keys",
+    label: "API keys",
     group: "Navigation",
     icon: "key",
     hint: "Go to",

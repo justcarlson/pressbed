@@ -435,8 +435,10 @@ const dangerZone = (h: H, model: Model, detail: DetailData) => {
             .class("pb-delete-scope")
             .children(
               h.span.class("pb-field-label").children("Links that stop working"),
-              h.span.class("pb-mono pb-delete-url").children(link),
-              count === 0 ? undefined : h.span.class("pb-mono pb-delete-url").children(urls),
+              h.span.class("pb-mono pb-delete-url").attr("title", link).children(link),
+              count === 0
+                ? undefined
+                : h.span.class("pb-mono pb-delete-url").attr("title", urls).children(urls),
             ),
           h.label.class("pb-field").children(
             h.span

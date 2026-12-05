@@ -331,17 +331,31 @@
       "D6": 0.14
     }
   },
-  "agreedDefects": [],
+  "agreedDefects": [
+    {
+      "surface": "draft-share",
+      "key": "share-url-input-clipped-desktop",
+      "dimension": "D3",
+      "severity": "minor",
+      "summary": "On the standalone share page at desktop, tablet and folded-landscape the link field cuts the final slug character mid-glyph with no ellipsis; the wider modal and the mobile layout show the full URL.",
+      "reviewers": [
+        "claude-fable-5-2",
+        "claude-opus-5-5"
+      ]
+    }
+  ],
   "deterministic": {
     "passRate": 1,
     "failed": 0,
     "regressions": 0
   },
   "stop": {
-    "pass": true,
+    "pass": false,
     "reachedTarget": false,
     "target": 10,
     "convergenceFloor": 9.5,
-    "reasons": []
+    "reasons": [
+      "1 defects have the agreement of 2 or more reviewers."
+    ]
   }
 }

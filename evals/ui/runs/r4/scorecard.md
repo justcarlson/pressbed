@@ -1,6 +1,6 @@
 # UI council scorecard: round 4
 
-Rubric 1.0.0. Verdict: **PASS**.
+Rubric 1.0.0. Verdict: **FAIL**.
 
 Consensus (mean of 3 reviewers): **9.66** / 10 (median 9.51, target 10, floor 9.5).
 Change since the previous run: +0.15.
@@ -44,8 +44,8 @@ Pass rate 100%, 0 failed, 0 regressed.
 
 ## Agreed defects
 
-None.
+- [minor] draft-share share-url-input-clipped-desktop (D3): On the standalone share page at desktop, tablet and folded-landscape the link field cuts the final slug character mid-glyph with no ellipsis; the wider modal and the mobile layout show the full URL. (claude-fable-5-2, claude-opus-5-5)
 
 ## Exit predicate
 
-Every condition holds.
+- 1 defects have the agreement of 2 or more reviewers.

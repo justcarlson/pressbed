@@ -19,20 +19,26 @@ import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
 import type { Browser } from "playwright-core";
 import { runCaptureChecks } from "./checks.ts";
-import type { CaptureCheck, Outcome, PageLog } from "./checks.ts";
+import type { CaptureCheck, PageLog } from "./checks.ts";
 import { renderContactSheet } from "./contact-sheet.ts";
 import type { Thumbnail } from "./contact-sheet.ts";
 import { FileError, describe, loadRubric, writeText } from "./files.ts";
-import { flowDelete, flowSearch, flowShare, flowTheme } from "./flows.ts";
+import {
+  FLOW_RUNNERS,
+  FlowAssertion,
+  NAVIGATION_MS,
+  guarded,
+  openState,
+  waitReady,
+} from "./flows.ts";
 import { measurePage } from "./measure.ts";
 import { CaptureManifest, DeterministicAuditReport } from "./schema.ts";
 import type {
   CaptureManifestType,
-  CheckIdType,
   DeterministicAuditReportType,
   RubricType,
+  StateIdType,
   SurfaceCheckResultType,
-  SurfaceIdType,
   ThemeIdType,
   ViewportIdType,
 } from "./schema.ts";
@@ -45,8 +51,6 @@ export class AuditError extends Schema.TaggedError<AuditError>()("AuditError", {
 
 const CHROMIUM = "/usr/bin/chromium";
 const THEME_COOKIE = "tailplan_theme";
-const NAVIGATION_MS = 20_000;
-const HYDRATE_MS = 4_000;
 const CONCURRENCY = 4;
 
 // --- Arguments ---------------------------------------------------------------------------------
@@ -135,24 +139,40 @@ const resolvePath = (path: string, target: Target): string =>
     .replace("{livingDraftWithGit}", target.livingDraft)
     .replace("{sharedDraft}", target.sharedDraft);
 
-/** A filter matches `surface/viewport/theme` by substring. No filter matches everything. */
+/**
+ * A filter matches `surface/viewport/theme[/state-or-flow]` by substring. No filter matches
+ * everything. A base capture's key has no suffix, so `draft-share/desktop` also selects the
+ * overlay states and flows on that surface and viewport.
+ */
 export const matchesFilter = (filter: ReadonlyArray<string>, key: string): boolean =>
   filter.length === 0 || filter.some((part) => key.includes(part));
 
 interface Job {
   readonly surface: RubricType["surfaces"][number];
+  readonly state: StateIdType;
   readonly viewport: RubricType["viewports"][number];
   readonly theme: ThemeIdType;
 }
 
-const planJobs = (rubric: RubricType, filter: ReadonlyArray<string>): ReadonlyArray<Job> =>
-  rubric.surfaces.flatMap((surface) =>
+const jobKey = (job: Job): string =>
+  `${job.surface.id}/${job.viewport.id}/${job.theme}${job.state === "base" ? "" : `/${job.state}`}`;
+
+const planJobs = (rubric: RubricType, filter: ReadonlyArray<string>): ReadonlyArray<Job> => {
+  const base = rubric.surfaces.flatMap((surface) =>
     rubric.viewports.flatMap((viewport) =>
-      rubric.themes
-        .filter((theme) => matchesFilter(filter, `${surface.id}/${viewport.id}/${theme}`))
-        .map((theme) => ({ surface, viewport, theme })),
+      rubric.themes.map((theme): Job => ({ surface, state: "base", viewport, theme })),
     ),
   );
+  const states = rubric.states.flatMap((state) => {
+    const surface = rubric.surfaces.find((entry) => entry.id === state.surface);
+    return surface === undefined
+      ? []
+      : rubric.viewports.flatMap((viewport) =>
+          rubric.themes.map((theme): Job => ({ surface, state: state.id, viewport, theme })),
+        );
+  });
+  return [...base, ...states].filter((job) => matchesFilter(filter, jobKey(job)));
+};
 
 // --- Browser -----------------------------------------------------------------------------------
 
@@ -198,10 +218,16 @@ interface CaptureOutput {
   readonly checks: ReadonlyArray<CaptureCheck>;
 }
 
-const fileName = (job: Job): string => `${job.surface.id}__${job.viewport.id}__${job.theme}.png`;
+export const fileName = (job: {
+  readonly surface: { readonly id: string };
+  readonly state: StateIdType;
+  readonly viewport: { readonly id: string };
+  readonly theme: ThemeIdType;
+}): string =>
+  `${job.surface.id}${job.state === "base" ? "" : `~${job.state}`}__${job.viewport.id}__${job.theme}.png`;
 
 const captureOne = (browser: Browser, target: Target, rubric: RubricType, out: string, job: Job) =>
-  attempt(`${job.surface.id}/${job.viewport.id}/${job.theme}`, async (): Promise<CaptureOutput> => {
+  attempt(jobKey(job), async (): Promise<CaptureOutput> => {
     const context = await newContext(browser, target, job);
     const page = await context.newPage();
     const log = {
@@ -232,18 +258,21 @@ const captureOne = (browser: Browser, target: Target, rubric: RubricType, out: s
       log.httpErrors.push(`${response.status()} ${new URL(url).pathname}`);
     }
     if (job.surface.hydrated) {
-      await page
-        .locator("#app > *")
-        .first()
-        .waitFor({ timeout: HYDRATE_MS })
-        .then(
-          () => undefined,
-          () => undefined,
-        );
+      // A hydration timeout fails the whole run: a page that never hydrated is not audited.
+      await waitReady(page);
+    } else {
+      await page.waitForTimeout(150);
     }
-    await page.waitForTimeout(150);
+    // Opening an overlay clicks the page, so it happens here and never in `checks.ts`.
+    const openError =
+      job.state === "base"
+        ? undefined
+        : await openState(page, job.state).then(
+            () => undefined,
+            (cause: unknown) => describe(cause),
+          );
     const measure = await measurePage(page, job.theme);
-    const png = await page.screenshot({ fullPage: true, type: "png" });
+    const png = await page.screenshot({ fullPage: job.state === "base", type: "png" });
     const jpeg = await page.screenshot({ type: "jpeg", quality: 40 });
     await context.close();
 
@@ -255,12 +284,17 @@ const captureOne = (browser: Browser, target: Target, rubric: RubricType, out: s
       theme: job.theme,
       viewportId: job.viewport.id,
       surfaceId: job.surface.id,
+      state: job.state,
       hydrated: job.surface.hydrated,
     };
     const checks: ReadonlyArray<CaptureCheck> = runCaptureChecks(
       plan,
       measure,
       log satisfies PageLog,
+    ).map((entry): CaptureCheck =>
+      openError !== undefined && entry.check === "overlay-in-viewport"
+        ? { check: entry.check, outcome: { pass: false, detail: openError } }
+        : entry,
     );
     return {
       job,
@@ -269,6 +303,7 @@ const captureOne = (browser: Browser, target: Target, rubric: RubricType, out: s
       bytes: png.byteLength,
       thumbnail: {
         surface: job.surface.id,
+        state: job.state,
         viewport: job.viewport.id,
         theme: job.theme,
         file,
@@ -280,63 +315,74 @@ const captureOne = (browser: Browser, target: Target, rubric: RubricType, out: s
 
 // --- Flows -------------------------------------------------------------------------------------
 
-interface FlowSpec {
-  readonly check: CheckIdType;
-  readonly surface: SurfaceIdType;
-  readonly run: (page: import("playwright-core").Page) => Promise<Outcome>;
+interface FlowJob {
+  readonly flow: RubricType["flows"][number];
+  readonly surface: RubricType["surfaces"][number];
+  readonly viewport: RubricType["viewports"][number];
+  readonly theme: ThemeIdType;
 }
 
-const FLOWS: ReadonlyArray<FlowSpec> = [
-  { check: "flow-search", surface: "dashboard", run: flowSearch },
-  { check: "flow-theme", surface: "dashboard", run: flowTheme },
-  { check: "flow-share", surface: "dashboard", run: flowShare },
-  { check: "flow-delete", surface: "draft-detail", run: flowDelete },
-];
+const flowKey = (job: FlowJob): string =>
+  `${job.surface.id}/${job.viewport.id}/${job.theme}/${job.flow.id}`;
+
+const planFlows = (rubric: RubricType, filter: ReadonlyArray<string>): ReadonlyArray<FlowJob> =>
+  rubric.flows
+    .flatMap((flow) => {
+      const surface = rubric.surfaces.find((entry) => entry.id === flow.surface);
+      return surface === undefined
+        ? []
+        : flow.viewports.flatMap((viewportId) =>
+            flow.themes.flatMap((theme) => {
+              const viewport = rubric.viewports.find((entry) => entry.id === viewportId);
+              return viewport === undefined ? [] : [{ flow, surface, viewport, theme }];
+            }),
+          );
+    })
+    .filter((job) => matchesFilter(filter, flowKey(job)));
 
 const runFlow = (
   browser: Browser,
   target: Target,
-  rubric: RubricType,
-  spec: FlowSpec,
+  job: FlowJob,
 ): Effect.Effect<SurfaceCheckResultType, AuditError> =>
-  attempt(spec.check, async (): Promise<SurfaceCheckResultType> => {
-    const surface = rubric.surfaces.find((entry) => entry.id === spec.surface);
-    const viewport = rubric.viewports.find((entry) => entry.id === "desktop");
-    if (surface === undefined || viewport === undefined) {
-      return {
-        surface: spec.surface,
-        viewport: "desktop",
-        theme: "dark",
-        check: spec.check,
-        pass: false,
-        detail: "The rubric has no such surface or no desktop viewport.",
-      };
-    }
-    const job: Job = { surface, viewport, theme: "dark" };
-    const context = await newContext(browser, target, job);
-    const page = await context.newPage();
-    await page.goto(`${target.baseUrl}${resolvePath(surface.path, target)}`, {
-      waitUntil: "networkidle",
-      timeout: NAVIGATION_MS,
+  attempt(flowKey(job), async (): Promise<SurfaceCheckResultType> => {
+    const context = await newContext(browser, target, {
+      surface: job.surface,
+      state: "base",
+      viewport: job.viewport,
+      theme: job.theme,
     });
-    await page
-      .locator("#app > *")
-      .first()
-      .waitFor({ timeout: HYDRATE_MS })
-      .then(
-        () => undefined,
-        () => undefined,
-      );
-    const outcome = await spec.run(page).then(
-      (value) => value,
-      (cause: unknown): Outcome => ({ pass: false, detail: `flow threw: ${describe(cause)}` }),
-    );
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin: target.baseUrl,
+    });
+    const page = await context.newPage();
+    const outcome = await guarded(async () => {
+      await page.goto(`${target.baseUrl}${resolvePath(job.surface.path, target)}`, {
+        waitUntil: "networkidle",
+        timeout: NAVIGATION_MS,
+      });
+      await waitReady(page);
+      const outcome = await FLOW_RUNNERS[job.flow.id]({
+        page,
+        baseUrl: target.baseUrl,
+        viewportId: job.viewport.id,
+        livingDraft: target.livingDraft,
+        sharedDraft: target.sharedDraft,
+        touch: job.viewport.hasTouch,
+      });
+      if (!outcome.pass) {
+        // oxlint-disable-next-line executor/no-try-catch-or-throw -- `guarded` turns this FlowAssertion into the failed outcome
+        throw new FlowAssertion(outcome.detail);
+      }
+      return outcome.detail;
+    });
     await context.close();
     return {
-      surface: spec.surface,
-      viewport: "desktop",
-      theme: "dark",
-      check: spec.check,
+      surface: job.surface.id,
+      state: "base",
+      viewport: job.viewport.id,
+      theme: job.theme,
+      check: job.flow.id,
       ...outcome,
     };
   });
@@ -391,17 +437,15 @@ export const runAudit = (
           (job) => captureOne(browser, target, rubric, args.out, job),
           { concurrency: CONCURRENCY },
         );
-        const flowSpecs = FLOWS.filter((spec) =>
-          matchesFilter(args.filter, `${spec.surface}/desktop/dark`),
-        );
         const flowResults = yield* Effect.forEach(
-          flowSpecs,
-          (spec) => runFlow(browser, target, rubric, spec),
-          { concurrency: 1 },
+          planFlows(rubric, args.filter),
+          (job) => runFlow(browser, target, job),
+          { concurrency: 2 },
         );
         const captureResults = captures.flatMap((capture) =>
           capture.checks.map((check): SurfaceCheckResultType => ({
             surface: capture.job.surface.id,
+            state: capture.job.state,
             viewport: capture.job.viewport.id as ViewportIdType,
             theme: capture.job.theme,
             check: check.check,
@@ -424,6 +468,7 @@ export const runAudit = (
           generatedAt,
           captures: captures.map((capture) => ({
             surface: capture.job.surface.id,
+            state: capture.job.state,
             viewport: capture.job.viewport.id,
             theme: capture.job.theme,
             file: `captures/${capture.file}`,

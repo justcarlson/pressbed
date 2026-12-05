@@ -104,6 +104,7 @@ const testConfig = (readOnly: boolean): ServerConfig => ({
   readOnly,
   readTimeoutSeconds: 30,
   maxHandlers: 8,
+  previewRenderer: "classic-v1",
 });
 
 const DocJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));

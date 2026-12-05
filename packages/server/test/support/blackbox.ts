@@ -33,6 +33,8 @@ export interface StartOptions {
   readonly args?: ReadonlyArray<string>;
   /** Files to write under the temp folder before the start, by relative path. */
   readonly files?: Readonly<Record<string, string>>;
+  /** Extra environment variables for the server process. */
+  readonly env?: Readonly<Record<string, string>>;
 }
 
 const freePort = (): Promise<number> =>
@@ -79,7 +81,7 @@ export const startServer = (
           "100000",
           ...(options.args ?? []).map((arg) => arg.replaceAll("{dir}", dir)),
         ],
-        { stdio: ["ignore", "pipe", "pipe"] },
+        { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...options.env } },
       );
       let out = "";
       child.stdout?.on("data", (chunk: Buffer) => {

@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { Miniflare } from "miniflare";
+import { PreviewPng, PreviewPngV2 } from "@pressbed/core";
 import {
   SnapshotJson,
   exportSnapshot,
@@ -427,6 +428,82 @@ describe("Worker configuration", () => {
       assert.strictEqual(reply.status, 503);
       assert.include(reply.text, "PRESSBED_ACCESS_AUD");
     }));
+});
+
+describe("Share card renderer on workerd", () => {
+  const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+  const fetchPng = async (target: Miniflare, path: string): Promise<Uint8Array> => {
+    const response = await target.dispatchFetch(`${ORIGIN}${path}`, {
+      headers: { authorization: `Bearer ${TOKEN}` },
+    });
+    assert.strictEqual(response.status, 200);
+    assert.strictEqual(response.headers.get("content-type"), "image/png");
+    return new Uint8Array(await response.arrayBuffer());
+  };
+  const publish = async (target: Miniflare): Promise<string> => {
+    const created = await upload(target, page("Roadmap", "<p>Plan</p>"), "roadmap.html", {
+      description: "Quarterly plan and 計画 ✨",
+    });
+    assert.strictEqual(created.status, 201);
+    return String(parse(created.text)["draftId"]);
+  };
+  const card = {
+    title: "Roadmap",
+    host: "pressbed.example.com",
+    subtitle: "Quarterly plan and 計画 ✨",
+    versionLabel: "v1",
+  };
+
+  it(
+    "renders pressbed-v2 PNG bytes identical to Node",
+    () =>
+      withInstance(
+        script,
+        {
+          PRESSBED_TOKEN: TOKEN,
+          PRESSBED_BASE_URL: ORIGIN,
+          PRESSBED_PREVIEW_RENDERER: "pressbed-v2",
+        },
+        async (v2) => {
+          const id = await publish(v2);
+          const bytes = await fetchPng(v2, `/d/${id}/v/1/preview.png`);
+          assert.strictEqual(sha256(bytes), sha256(PreviewPngV2.previewPngV2(card)));
+          // A query parameter never picks the renderer.
+          const probed = await fetchPng(v2, `/d/${id}/v/1/preview.png?card=classic-v1`);
+          assert.strictEqual(sha256(probed), sha256(bytes));
+        },
+      ),
+    120_000,
+  );
+
+  it(
+    "keeps classic-v1 bytes by default",
+    () =>
+      withInstance(
+        script,
+        { PRESSBED_TOKEN: TOKEN, PRESSBED_BASE_URL: ORIGIN },
+        async (classic) => {
+          const id = await publish(classic);
+          const bytes = await fetchPng(classic, `/d/${id}/v/1/preview.png`);
+          assert.strictEqual(
+            sha256(bytes),
+            sha256(PreviewPng.previewPng("Roadmap", "pressbed.example.com")),
+          );
+        },
+      ),
+    120_000,
+  );
+
+  it("answers 503 for an unknown PRESSBED_PREVIEW_RENDERER", () =>
+    withInstance(
+      script,
+      { PRESSBED_TOKEN: TOKEN, PRESSBED_PREVIEW_RENDERER: "next-v3" },
+      async (bad) => {
+        const reply = await call(bad, "/healthz", { token: null });
+        assert.strictEqual(reply.status, 503);
+        assert.include(reply.text, "PRESSBED_PREVIEW_RENDERER");
+      },
+    ));
 });
 
 describe("Cloudflare Access sign-in", () => {

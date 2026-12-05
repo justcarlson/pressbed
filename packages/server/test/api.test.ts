@@ -123,6 +123,7 @@ const testConfig = (auth: AuthConfig): ServerConfig => ({
   readOnly: false,
   readTimeoutSeconds: 30,
   maxHandlers: 8,
+  previewRenderer: "classic-v1",
 });
 
 /** Run `body` with a fresh store and shared state at the fixed test time. */

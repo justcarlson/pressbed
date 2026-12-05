@@ -366,15 +366,18 @@ export const servePreview = (
         yield* auditView(ctx, identity, source, draftId, version, match.kind);
       }
       const record = page.record ?? {};
-      const title =
-        version === draft["latestVersionNumber"]
-          ? String(draft["title"])
-          : titleFromHtml(doc, str(record["filename"]));
+      const isLatest = version === draft["latestVersionNumber"];
+      const title = isLatest ? String(draft["title"]) : titleFromHtml(doc, str(record["filename"]));
       if (match.kind === "preview.png") {
-        const raw = yield* ctx.shared.previewCard.render(
+        // The draft description belongs to the latest version only, like the draft title. Neither
+        // the workspace nor the visibility ever reaches a card.
+        const subtitle = isLatest ? str(draft["description"])?.trim() : undefined;
+        const raw = yield* ctx.shared.previewCard.render({
           title,
-          urlHostname(ctx.baseUrl) ?? "Pressbed",
-        );
+          host: urlHostname(ctx.baseUrl) ?? "Pressbed",
+          subtitle,
+          versionLabel: `v${version}`,
+        });
         return {
           status: 200,
           headers: [

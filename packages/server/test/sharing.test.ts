@@ -121,6 +121,7 @@ const testConfig = (auth: AuthConfig): ServerConfig => ({
   readOnly: false,
   readTimeoutSeconds: 30,
   maxHandlers: 8,
+  previewRenderer: "classic-v1",
 });
 
 const withApi = <A, E>(

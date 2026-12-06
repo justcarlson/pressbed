@@ -197,16 +197,32 @@ describe("html rewriters differential fuzz", () => {
         chunk.forEach((doc, offset) => {
           const raw = python[offset];
           // Python counts code points. This port counts UTF-16 units, so convert before comparing.
+          // The frozen oracle carries the pre-fix bar CSS; swap only the bar payload at the
+          // expected offset so insertion offsets and opt-outs stay checked byte for byte.
+          const byteOffset =
+            raw === undefined ? 0 : [...doc].slice(0, raw.bodyInsert[0]).join("").length;
           const expected =
             raw === undefined
               ? undefined
               : {
                   ...raw,
-                  bodyInsert: [
-                    [...doc].slice(0, raw.bodyInsert[0]).join("").length,
-                    raw.bodyInsert[1],
-                  ],
+                  bodyInsert: [byteOffset, raw.bodyInsert[1]],
+                  inject:
+                    raw.inject === null
+                      ? null
+                      : doc.slice(0, byteOffset) + bar + doc.slice(byteOffset),
                 };
+          if (raw !== undefined && raw.inject !== null) {
+            assert.strictEqual(
+              raw.inject.slice(0, byteOffset),
+              doc.slice(0, byteOffset),
+              "frozen oracle prefix must match doc",
+            );
+            assert.isTrue(
+              raw.inject.slice(byteOffset).startsWith("<tailplan-bar>"),
+              "frozen oracle must splice the bar at bodyInsert",
+            );
+          }
           const actual = rewrite(doc);
           if (actual.links !== doc || actual.tokens !== doc) {
             changed += 1;

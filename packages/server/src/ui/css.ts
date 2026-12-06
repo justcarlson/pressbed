@@ -873,6 +873,8 @@ export const MANAGEMENT_CSS = `
 
 /* Touch: every control on a phone or a coarse pointer is at least 44px. */
 @media (pointer: coarse), (max-width: 1024px) {
+  /* Subnav links grow to 44px here (plus 1px header border), so sticky group headers clear them. */
+  :root { --sticky-top: calc(var(--header-h) + 45px); }
   /* A 44px hit area centered on the 24px glyph: 10px of negative margin on each side keeps the glyph
      on the gutter line and the breadcrumb exactly one 12px bar gap after it. */
   .pb-mark { width: 44px; height: 44px; align-items: center; justify-content: center; margin: 0 -10px; }

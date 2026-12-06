@@ -86,6 +86,7 @@ export const accountMenu = (h: H, chrome: Chrome, model: Model) => {
     ],
     popupClass: "pb-account-panel",
     align: "end",
+    stayOnAxis: true,
     onOpenChange: (open) => Msg.SetAccount({ open }),
     children: [
       h.div

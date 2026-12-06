@@ -215,12 +215,12 @@ body {
 /* A disabled button is plainly inert: flat muted surface and border, no hover change. */
 .pb-button[data-disabled], .pb-button:disabled,
 .pb-button[data-variant][data-disabled], .pb-button[data-variant]:disabled {
-  opacity: 0.45; cursor: not-allowed; pointer-events: auto;
+  opacity: 0.6; cursor: not-allowed; pointer-events: auto;
   background: var(--surface-2); border-color: var(--border); color: var(--muted-foreground);
 }
 .pb-button[data-disabled]:hover, .pb-button:disabled:hover,
 .pb-button[data-variant][data-disabled]:hover, .pb-button[data-variant]:disabled:hover {
-  opacity: 0.45; background: var(--surface-2); border-color: var(--border);
+  opacity: 0.6; background: var(--surface-2); border-color: var(--border);
 }
 .pb-icon-button { width: var(--control-md); padding: 0; }
 .pb-icon-button[data-size="sm"] { width: var(--control-sm); }
@@ -238,7 +238,8 @@ body {
 /* Mixed toward the text color: plain accent on surface-2 is 4.48:1 in light mode. */
 .pb-badge[data-tone="accent"] { color: color-mix(in oklab, var(--accent) 85%, var(--foreground)); }
 .pb-kbd {
-  display: inline-flex; align-items: center; min-width: 20px; height: 20px; padding: 0 var(--space-1);
+  display: inline-flex; flex: none; align-items: center; justify-content: center; white-space: nowrap;
+  min-width: 20px; height: 20px; padding: 0 var(--space-1);
   border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px;
   font: 500 var(--text-12)/1 var(--font-mono); color: var(--muted-foreground); background: var(--card);
 }
@@ -529,7 +530,7 @@ body {
 .pb-header-bar { display: flex; align-items: center; gap: var(--space-3); height: var(--header-h); }
 
 .pb-mark { display: inline-flex; color: var(--foreground); text-decoration: none; }
-.pb-mark svg { width: 24px; height: 24px; margin-left: -2px; }
+.pb-mark svg { flex: none; width: 24px; height: 24px; }
 .pb-mark-letter { stroke: var(--background); }
 /* 12px gap plus 4px: a truncated breadcrumb keeps a 16px gutter before the search pill. */
 .pb-header-crumbs { flex: 1; min-width: 0; overflow: hidden; margin-right: var(--space-1); }
@@ -538,17 +539,24 @@ body {
   color: var(--muted-foreground); width: 200px; justify-content: space-between;
   border-color: var(--border); border-radius: 999px; background: var(--surface-2); padding: 0 6px 0 12px;
 }
+/* One height for every topbar control: Search, Theme and Account match (36px on desktop, 44px on touch). */
+.pb-header-actions .pb-command-trigger { height: var(--control-md); }
 .pb-command-trigger:hover { color: var(--foreground); border-color: var(--border-strong); }
 .pb-command-trigger .pb-command-label { flex: 1; text-align: left; font-weight: 400; }
-.pb-command-trigger .pb-kbd { height: 18px; border-radius: 999px; border-bottom-width: 1px; padding: 0 6px; }
+.pb-command-trigger .pb-kbd { height: 20px; min-width: 22px; padding: 0 7px; border-radius: 999px; border-bottom-width: 1px; line-height: 1; }
 .pb-header-icon { width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: var(--radius); }
+.pb-theme-toggle.pb-header-icon { border-radius: 999px; }
+.pb-theme-toggle.pb-header-icon:hover { background: var(--surface-2); }
 @media (min-width: 1025px) and (pointer: fine) { .pb-header-icon { width: var(--control-md); height: var(--control-md); min-width: 0; } }
+/* A touch screen has no hardware keyboard: the pill drops its shortcut hint and keeps the label. */
+@media (pointer: coarse) { .pb-command-trigger .pb-kbd { display: none; } }
 @media (max-width: 767px) {
-  .pb-command-trigger {
+  .pb-header-actions { gap: 2px; }
+  .pb-header-actions .pb-command-trigger {
     width: 44px; height: 44px; min-width: 0; padding: 0; justify-content: center;
     border-radius: var(--radius); background: transparent; border-color: transparent;
   }
-  .pb-command-trigger .pb-command-label, .pb-command-trigger .pb-kbd { display: none; }
+  .pb-command-trigger .pb-command-label, .pb-command-trigger .pb-kbd, :root[data-platform="mac"] .pb-command-trigger .pb-kbd-mac { display: none; }
 }
 .pb-subnav > .pb-container { display: flex; gap: var(--space-4); overflow-x: auto; scrollbar-width: none; }
 .pb-subnav a {

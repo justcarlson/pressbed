@@ -1,0 +1,356 @@
+{
+  "reviewer": "carbon",
+  "model": "gemini-4-carbon",
+  "round": 3,
+  "rubricVersion": "3.0.0",
+  "surfaces": [
+    {
+      "surface": "dashboard",
+      "scores": {
+        "D1": 9.9,
+        "D2": 9.9,
+        "D3": 9.9,
+        "D4": 9.9,
+        "D5": 9.8,
+        "D6": 9.9
+      },
+      "evidence": {
+        "D1": "Crisp surface hierarchy across dark and light themes (6.45-6.91:1 minimum contrast), elevated Favorites cards, subtle hairlines, gold star accents, and semantic amber Disabled badge.",
+        "D2": "Time-grouped rows with counts, tabular version and age numerals, clean +N tag overflow pills, and SR-only Drafts heading on 594x368 exposing three full draft rows above the fold.",
+        "D3": "Zero-pixel (0px) plumb-line drift across all 7 viewports; Favorites strip adapts from 4-up to 2x2 to a summary pill, and inline Disabled badge on <768px preserves column alignment.",
+        "D4": "Unified system primitives across view tabs, search input, Filter/Display popovers, command palette, account menu, and row menus, with the / keyboard hint hidden on all touch viewports.",
+        "D5": "Instant search/filter/sort, >=44px touch targets on all 6 touch viewports, unobstructed 382x580 bottom-sheet row menu, and reachable Filter/Display buttons on 594x368; minor orphaned Actions heading at initial scroll edge of 951x585 palette.",
+        "D6": "Quiet, high-density list execution and responsive discipline directly comparable to Linear issue views and Vercel Dashboard."
+      },
+      "defects": []
+    },
+    {
+      "surface": "dashboard-favorites",
+      "scores": {
+        "D1": 9.9,
+        "D2": 9.9,
+        "D3": 10.0,
+        "D4": 10.0,
+        "D5": 9.9,
+        "D6": 9.9
+      },
+      "evidence": {
+        "D1": "Focused filtered list suppresses the redundant Favorites card strip while keeping active tab state, star accents, and surface contrast crisp in dark and light themes.",
+        "D2": "Scannable Today/This week/This month group headers, tabular relative and calendar dates (47m, 11h, 4d, Nov 22), and clean tag truncation.",
+        "D3": "Flawless alignment, spacing, and >=64px Safari bottom-bar clearance across all 7 display sizes from 1440x900 down to 382x580 and 594x368.",
+        "D4": "Reuses 100% of the standardized dashboard header, subnav, toolbar, and row primitives with zero one-off overrides.",
+        "D5": "One-tap star toggle, persistent 44px row-menu triggers on touch displays, and clean keyboard-hint suppression on coarse pointers.",
+        "D6": "Matches Linear's starred/filtered custom views in restraint and clarity."
+      },
+      "defects": []
+    },
+    {
+      "surface": "dashboard-empty",
+      "scores": {
+        "D1": 9.9,
+        "D2": 9.9,
+        "D3": 9.9,
+        "D4": 10.0,
+        "D5": 9.9,
+        "D6": 9.9
+      },
+      "evidence": {
+        "D1": "Well-proportioned onboarding card inside full dashboard chrome with terminal icon tile, clear primary Connect CTA, and balanced secondary actions in dark and light modes.",
+        "D2": "Accurate zeroed view counters alongside Shared 23, concise Connect to publish copy, and legible monospace npx command block.",
+        "D3": "Centered empty state adapts cleanly on every viewport; CTAs stack Connect above side-by-side Deploy your own and Shared 23 on 390x844 and 382x580 with smooth command fade mask.",
+        "D4": "Built strictly from shared Card, Button, Input, Avatar (CR), and code-copy primitives.",
+        "D5": "Immediate one-click CLI command copy and direct path to 23 shared drafts prevent dead-end onboarding.",
+        "D6": "Matches Vercel Dashboard's empty-project onboarding polish."
+      },
+      "defects": []
+    },
+    {
+      "surface": "connect",
+      "scores": {
+        "D1": 9.9,
+        "D2": 9.9,
+        "D3": 9.9,
+        "D4": 10.0,
+        "D5": 9.9,
+        "D6": 9.9
+      },
+      "evidence": {
+        "D1": "Deliberate asymmetric 2-column bento pairing Use this Pressbed and Deploy your own with Signed in as and Private by default cards.",
+        "D2": "Clear hierarchy across numbered steps, underline runner tabs (npx, uvx, Agent prompt), and multi-line monospace commands.",
+        "D3": "2-column grid on desktop and 951x585 collapses cleanly to a single column on <=768px with smooth right-edge gradient fades before sticky copy buttons on narrow phones.",
+        "D4": "Consistent system cards, underline tabs, avatar badge, Default workspace pill, and copy buttons with zero raw controls.",
+        "D5": "One-click 10-minute connect command generator, instant tab switching, and >=44px touch targets across all touch viewports.",
+        "D6": "Side by side with Vercel CLI and Stripe CLI setup pages in visual polish."
+      },
+      "defects": []
+    },
+    {
+      "surface": "draft-detail",
+      "scores": {
+        "D1": 9.8,
+        "D2": 9.9,
+        "D3": 9.9,
+        "D4": 9.9,
+        "D5": 9.8,
+        "D6": 9.9
+      },
+      "evidence": {
+        "D1": "Cohesive bento cards, semantic v5 Current and Sandboxed pills, and restrained red-tinted Danger zone; light-mode secondary labels pass AA right at 4.56:1.",
+        "D2": "Humanized file sizes (62.5 KB, 883 B), tabular ages, aligned monospace SHA column, and crisp 12px branch-to-SHA separation on 951x585.",
+        "D3": "7-column version table on desktop/951x585 transitions cleanly to scannable 2-row version cards on <=768px with exact header-over-value SHA alignment.",
+        "D4": "Shared modal, drawer/bottom-sheet, read-only link input, and menu primitives across all four detail overlay states.",
+        "D5": "Type-to-confirm delete dialog listing affected URLs, generous bottom padding on 594x368 Audit sheet, and instant Copy link; 382x580 More menu detaches to bottom edge without scrim.",
+        "D6": "Matches Vercel Deployment Detail craft across metadata, version history, audit provenance, and destructive safeguards."
+      },
+      "defects": []
+    },
+    {
+      "surface": "draft-share",
+      "scores": {
+        "D1": 9.9,
+        "D2": 9.9,
+        "D3": 9.9,
+        "D4": 10.0,
+        "D5": 9.9,
+        "D6": 9.9
+      },
+      "evidence": {
+        "D1": "Elevated share card with crisp SP/PT/DW principal avatars, clear section rhythm, and balanced dark/light borders and surfaces.",
+        "D2": "Clear principal vs Email/Group/Workspace role labels and plain-language General access summary sentence.",
+        "D3": "Horizontal invite/grant rows on >=594px stack cleanly on 390x844 and 382x580, while 594x368 uses a compact 2-column select popup.",
+        "D4": "100% custom accessible select/combobox popups (zero raw <select>), shared icon buttons, and standard dialog footer.",
+        "D5": "Collision-aware select popup flips upward on 390x844 and opens downward in view on 382x580, with disabled Invite state until input and 44px touch targets.",
+        "D6": "Matches Linear and Notion sharing dialogs in clarity and control fidelity."
+      },
+      "defects": []
+    },
+    {
+      "surface": "sign-in",
+      "scores": {
+        "D1": 9.9,
+        "D2": 9.9,
+        "D3": 9.9,
+        "D4": 10.0,
+        "D5": 9.9,
+        "D6": 9.9
+      },
+      "evidence": {
+        "D1": "Focused centered auth card with high-contrast P mark, subtle 1px border, and inverted primary CTA in both dark and light themes.",
+        "D2": "Clean typographic cadence from heading to helper copy, API key label, pb_... placeholder, and inline pressbed auth login code pill.",
+        "D3": "Centered cleanly on all 7 viewports, including tight 594x368 folded-landscape with symmetric top and bottom margins and zero clipping.",
+        "D4": "Uses shared Card, Input, Button, and inline code primitives with theme-color matching solid html background.",
+        "D5": "Full-width >=44px submit button and clear terminal login instruction right below the form.",
+        "D6": "Matches Linear and Vercel minimal token sign-in screens."
+      },
+      "defects": []
+    },
+    {
+      "surface": "cli-auth",
+      "scores": {
+        "D1": 9.8,
+        "D2": 9.9,
+        "D3": 9.8,
+        "D4": 10.0,
+        "D5": 9.9,
+        "D6": 9.8
+      },
+      "evidence": {
+        "D1": "Clean Create a key and Active keys card stack with crisp dark/light surface elevation and active API keys subnav underline.",
+        "D2": "Clear inline pressbed auth login code badge, legible Key name field label, and concise empty-keys guidance.",
+        "D3": "Inline input + Generate API key button on >=594px stacks cleanly to full width on 390x844 and 382x580; single-column max-width leaves open right canvas on 1440x900.",
+        "D4": "Pure system Card, Input, Button, and inline code tokens throughout.",
+        "D5": "Single-field key generation with >=44px touch controls and zero unnecessary steps.",
+        "D6": "Clean developer-settings execution on par with Vercel and Stripe API token pages."
+      },
+      "defects": []
+    },
+    {
+      "surface": "cli-activate",
+      "scores": {
+        "D1": 9.8,
+        "D2": 9.9,
+        "D3": 9.8,
+        "D4": 10.0,
+        "D5": 9.9,
+        "D6": 9.8
+      },
+      "evidence": {
+        "D1": "Restrained device-code card under Connect subnav with clean dark and light surface contrast.",
+        "D2": "Centered letter-spaced monospace ABCD-EFGH placeholder and clear 10-minute expiration copy.",
+        "D3": "Fits completely above the fold even on 594x368 and stacks Continue full-width below input on 390x844 and 382x580; left-aligned card leaves open right space on 1440x900.",
+        "D4": "Uses standard Card, Input, and primary Button components with zero custom hacks.",
+        "D5": "Fast paste-and-approve flow with >=44px touch targets on every touch viewport.",
+        "D6": "Matches GitHub and Vercel CLI device activation clarity."
+      },
+      "defects": []
+    }
+  ],
+  "viewports": [
+    {
+      "viewport": "desktop",
+      "scores": {
+        "D1": 9.9,
+        "D2": 10.0,
+        "D3": 9.9,
+        "D4": 10.0,
+        "D5": 10.0,
+        "D6": 9.9
+      },
+      "evidence": {
+        "D1": "1440x900 frames the 1200px shell with balanced whitespace, crisp 1px borders, full-height Audit side drawer, and clean dark/light contrast across all 19 surface/state captures.",
+        "D2": "Full breadcrumbs, inline descriptions, multi-tag pills, aligned SHA header over hashes, and contained Cmd+K and / shortcut pills.",
+        "D3": "0px plumb-line drift on dashboard, 4-up Favorites strip, and balanced 2-column grids on Connect and Draft Detail.",
+        "D4": "Every popover, modal, side drawer, and select popup uses cohesive design-system primitives.",
+        "D5": "Keyboard-first Cmd+K and / hints, palette navigation footer hints, hover Share + More row actions, and type-to-confirm delete protection.",
+        "D6": "Indistinguishable in desktop craft from Linear and Vercel Dashboard."
+      },
+      "defects": []
+    },
+    {
+      "viewport": "tablet",
+      "scores": {
+        "D1": 9.9,
+        "D2": 9.9,
+        "D3": 10.0,
+        "D4": 9.9,
+        "D5": 9.9,
+        "D6": 9.9
+      },
+      "evidence": {
+        "D1": "768x1024 maintains crisp card hierarchy, full-height right Audit drawer, and balanced modal backdrops in dark and light themes.",
+        "D2": "Intermediate breadcrumbs collapse cleanly on deeper routes (P Drafts > Platform reliability review) and Version history switches to scannable 2-row cards.",
+        "D3": "0px plumb-line drift, 2x2 Favorites grid, balanced 3-control topbar in 1:1 header closeups, and >=64px Safari bottom clearance.",
+        "D4": "Coarse-pointer adaptation cleanly hides Cmd+K, /, and palette keyboard-footer hints across all surfaces.",
+        "D5": "All 92 dashboard touch targets >=44px, persistent row More triggers, and explicit close button in the command palette.",
+        "D6": "Exceeds typical web-app tablet responsiveness, matching Linear's iPad polish."
+      },
+      "defects": []
+    },
+    {
+      "viewport": "unfolded-landscape",
+      "scores": {
+        "D1": 9.9,
+        "D2": 9.9,
+        "D3": 9.9,
+        "D4": 9.9,
+        "D5": 9.7,
+        "D6": 9.8
+      },
+      "evidence": {
+        "D1": "951x585 preserves desktop-class 4-up Favorites and 2-column bento layouts without crowding in dark or light mode.",
+        "D2": "Full 4-segment breadcrumb fits cleanly on draft-share, / hint is hidden on touch search, and Version history maintains a 12px gap between Branch and SHA.",
+        "D3": "0px plumb-line drift; Share, Delete, Audit drawer, and upward-flipping Share page select all stay cleanly within the 585px height.",
+        "D4": "Consistent touch-aware topbar and toolbar components paired with wide-screen table and bento primitives.",
+        "D5": "All touch targets >=44px and overlays are reachable, though dashboard-palette-open clips right under the Actions heading before Toggle theme at initial scroll.",
+        "D6": "High-craft foldable inner-screen landscape adaptation on par with Linear and Vercel."
+      },
+      "defects": [
+        {
+          "key": "palette-initial-scroll-orphans-actions-heading",
+          "dimension": "D5",
+          "severity": "minor",
+          "summary": "On 951x585 dashboard-palette-open, the scrollable command list cuts off immediately below the 'Actions' section label before 'Toggle theme', leaving an orphaned group heading at the bottom edge until scrolled."
+        }
+      ]
+    },
+    {
+      "viewport": "unfolded-portrait",
+      "scores": {
+        "D1": 9.9,
+        "D2": 9.9,
+        "D3": 9.9,
+        "D4": 9.8,
+        "D5": 9.9,
+        "D6": 9.9
+      },
+      "evidence": {
+        "D1": "669x867 balances iconized topbar controls (Search, Theme, PL/CR), collapsible Favorites 4 summary bar, and bottom-sheet Audit drawer with handle and scrim.",
+        "D2": "Single-line rows keep tags, access, version, and age crisp while placing Disabled beside the title so narrow access tracks never clip.",
+        "D3": "0px plumb-line drift, well-proportioned single-column Connect and Detail cards, and full-bleed touch command palette.",
+        "D4": "System popovers and sheets are consistent throughout; Filter and Display popovers sit just above the 639px phone breakpoint so their widths differ slightly.",
+        "D5": "Every interactive control meets >=44px touch targets with clean popover placement across all 10 overlay states.",
+        "D6": "Feels purpose-built for a foldable portrait screen alongside Linear and Vercel."
+      },
+      "defects": []
+    },
+    {
+      "viewport": "folded-landscape",
+      "scores": {
+        "D1": 9.8,
+        "D2": 9.9,
+        "D3": 9.8,
+        "D4": 9.9,
+        "D5": 9.8,
+        "D6": 9.8
+      },
+      "evidence": {
+        "D1": "594x368 keeps the 48px topbar clear above non-modal sheets, centers sign-in cleanly, and gives the Audit v5 bottom sheet generous bottom padding below Inline script: No.",
+        "D2": "SR-only Drafts h1 frees vertical space so 3 full draft rows show above the 368px fold; Filter wraps Tags 4+4 and keeps example-org/platform-docs · 1 on a single line.",
+        "D3": "0px plumb-line drift, 2-column compact Display/Menu/Select popups, horizontal General access row fitting Share modal in 368px, and cli-activate 100% above the fold.",
+        "D4": "Shared sheet, dialog, and scrollable account-popover primitives hold cleanly without falling back to native browser controls.",
+        "D5": "Filter and Display toolbar buttons stay visible and clickable beside open Filter/Display sheets, and all touch targets are >=44px.",
+        "D6": "Handles an extreme 368px-tall landscape viewport with far greater discipline than typical production dashboards."
+      },
+      "defects": []
+    },
+    {
+      "viewport": "mobile",
+      "scores": {
+        "D1": 9.9,
+        "D2": 9.9,
+        "D3": 9.8,
+        "D4": 10.0,
+        "D5": 9.9,
+        "D6": 9.9
+      },
+      "evidence": {
+        "D1": "390x844 delivers native-grade phone hierarchy with P + Title topbar, clean 2-line draft rows, bottom-sheet Audit drawer, and full-screen command palette.",
+        "D2": "Clear 2-line row metadata rhythm, inline Disabled badge beside title freeing line 2 for tags, and smooth fade masks on CLI code blocks.",
+        "D3": "0px plumb-line drift and identical 356px width on Filter and Display popovers aligned to the 16px gutters (with Tags wrapping 4+3+1 inside Filter).",
+        "D4": "Uniform 44px touch controls, upward-flipping custom Select popup on draft-share, and cohesive stacked form cards.",
+        "D5": "Anchored row and detail menus fit cleanly in view, >=64px Safari safe-bottom clearance holds on every base page, and zero overflow occurs.",
+        "D6": "Matches Linear Mobile Web and Vercel mobile dashboard polish."
+      },
+      "defects": []
+    },
+    {
+      "viewport": "folded-portrait",
+      "scores": {
+        "D1": 9.8,
+        "D2": 9.9,
+        "D3": 9.8,
+        "D4": 9.8,
+        "D5": 9.6,
+        "D6": 9.8
+      },
+      "evidence": {
+        "D1": "382x580 preserves calm spacing, crisp dark/light borders, and unclipped topbar titles even on Platform reliability review.",
+        "D2": "All five view tabs with counts fit on one row at 382px, design-ops +5 stays whole on row line 2, and version cards remain scannable.",
+        "D3": "0px plumb-line drift, matching 350px Filter and Display popover widths, and dashboard row 1's bottom-sheet menu stays completely clear of subnav, toolbar, and Favorites.",
+        "D4": "All controls use shared design-system components with 100% text-box containment and zero raw selects.",
+        "D5": "All touch targets >=44px and dashboard row menu works cleanly as a bottom sheet, though draft-detail's 3-item More menu also snaps to the bottom edge without a backdrop scrim or handle.",
+        "D6": "Strong responsive craft on the narrowest, shortest portrait phone viewport."
+      },
+      "defects": [
+        {
+          "key": "detail-more-menu-floating-bottom-sheet",
+          "dimension": "D5",
+          "severity": "minor",
+          "summary": "On 382x580 draft-detail, the global short-portrait .pb-menu rule detaches the 3-item More menu to the bottom viewport edge without a backdrop scrim or drag handle, floating 180px below its trigger."
+        }
+      ]
+    }
+  ],
+  "viewedStates": [
+    "dashboard-palette-open",
+    "dashboard-account-open",
+    "dashboard-filter-open",
+    "dashboard-display-open",
+    "dashboard-row-menu-open",
+    "detail-share-modal-open",
+    "detail-audit-drawer-open",
+    "detail-delete-dialog-open",
+    "detail-more-menu-open",
+    "share-page-select-open"
+  ]
+}

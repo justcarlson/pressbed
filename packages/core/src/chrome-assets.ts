@@ -1,16 +1,54 @@
 // Pressbed reader top bar assets.
 
-/** The brand mark rendered inside the closed `<tailplan-bar>` shadow root. */
+/**
+ * The brand mark rendered inside the closed `<tailplan-bar>` shadow root. The letter is cut out
+ * with `--cut`, a solid tone close to the page, so it stays crisp on the translucent glass pill.
+ */
 export const CHROME_MARK_SVG =
-  '<svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="M9 10.5h14M16 10.5v12" fill="none" stroke="var(--bg)" stroke-width="3" stroke-linecap="round"/></svg>';
+  '<svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="M9 10.5h14M16 10.5v12" fill="none" stroke="var(--cut, var(--bg))" stroke-width="3" stroke-linecap="round"/></svg>';
 
 /**
- * The shadow-root style of the reader top bar. Stays pinned cleanly at the top with no
- * scroll-driven animation or root scroll-state query, so scrolling never clips the bar or stutters.
+ * The shadow-root style of the reader top bar: a floating glass pill pinned to the top.
+ *
+ * The host inherits the page's `color-scheme`, and the tokens use `light-dark()`. A light page
+ * (or one with no `color-scheme`) gets the warm light glass even when the OS is dark; a dark page
+ * gets the dark glass even when the OS is light; a page that declares both follows the OS.
+ *
+ * It has no scroll-driven animation and no root scroll-state query, so scrolling never clips the
+ * bar or stutters.
  */
-export const CHROME_BAR_CSS =
-  ":host{all:initial!important;display:block!important;position:fixed!important;top:0!important;left:0!important;right:0!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;box-sizing:border-box!important;z-index:2147483000!important;color-scheme:light dark!important;container:tp-bar/inline-size!important;float:none!important;transform:none!important;pointer-events:none!important}@media print{:host{display:none!important}}*,*::before,*::after{box-sizing:border-box}.bar{--bg:#ffffff;--fg:#171717;--muted:#666666;--rule:#eaeaea;--hover:#f2f2f2;--btn:#171717;--btn-fg:#ffffff;--btn-hover:#383838;--ring:#0070f3;pointer-events:auto;display:flex;align-items:center;gap:12px;height:calc(44px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));margin:0;background:var(--bg);color:var(--fg);border-bottom:1px solid var(--rule);font:500 14px/20px Geist,'Geist Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;letter-spacing:0;text-align:left;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%}@media (prefers-color-scheme:dark){.bar{--bg:#0a0a0a;--fg:#ededed;--muted:#a1a1a1;--rule:#2e2e2e;--hover:#1f1f1f;--btn:#ededed;--btn-fg:#0a0a0a;--btn-hover:#cccccc;--ring:#52a8ff}}a,button{font:inherit;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}a:focus-visible,button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}.brand{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 8px 0 4px;margin-left:-4px;border-radius:6px;font-weight:600;white-space:nowrap;flex:0 0 auto}.brand:hover{background:var(--hover)}.brand svg{display:block;flex:0 0 20px;color:var(--fg)}.title{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted)}.name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}.chip{flex:0 0 auto;height:20px;padding:0 6px;border:1px solid var(--rule);border-radius:999px;font:500 12px/18px ui-monospace,'Geist Mono',SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted)}.spacer{flex:1 1 auto}.actions{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-left:auto}.btn{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 12px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer;white-space:nowrap;font-size:14px;line-height:20px;margin:0;appearance:none;-webkit-appearance:none}.btn:hover{background:var(--hover)}@media (hover:none),(pointer:coarse){.btn,.brand{position:relative}.brand::after{content:\"\";position:absolute;inset:-6px 0}.btn::after{content:\"\";position:absolute;inset:-7px -1px}}.primary{background:var(--btn);border-color:var(--btn);color:var(--btn-fg)}.primary:hover{background:var(--btn-hover);border-color:var(--btn-hover)}[popover]{position:fixed;inset:auto;top:calc(52px + env(safe-area-inset-top,0px));right:12px;left:auto;margin:0;width:min(420px,calc(100vw - 24px));padding:12px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--fg);font-weight:400;font-size:13px;line-height:18px;box-shadow:0 8px 30px rgba(0,0,0,.12);max-height:calc(100dvh - 64px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto}[popover] p{margin:0 0 8px;color:var(--muted)}.url{display:block;padding:8px;border:1px solid var(--rule);border-radius:6px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;font:400 13px/18px ui-monospace,SFMono-Regular,Menlo,monospace}@container tp-bar (max-width:559.98px){.title{display:none}}@container tp-bar (max-width:399.98px){.bar{gap:6px}.actions{gap:6px}}@container tp-bar (max-width:359.98px){.brand span{display:none}.btn{padding:0 10px}}";
+export const CHROME_BAR_CSS = [
+  ":host{all:initial!important;color-scheme:inherit!important;display:block!important;position:fixed!important;top:0!important;left:0!important;right:0!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;box-sizing:border-box!important;z-index:2147483000!important;container:tp-bar/inline-size!important;float:none!important;transform:none!important;pointer-events:none!important}",
+  "@media print{:host{display:none!important}}",
+  "*,*::before,*::after{box-sizing:border-box}",
+  ".bar{--bg:light-dark(rgba(255,253,248,.82),rgba(15,15,17,.82));--pop-bg:light-dark(#fffdf8,#161618);--fg:light-dark(#171717,#ededed);--cut:light-dark(#faf6ee,#141416);--muted:light-dark(#6a675d,#a1a1a1);--rule:light-dark(#d8d7c9,rgba(255,255,255,.12));--btn-rule:light-dark(#d8d7c9,rgba(255,255,255,.16));--hover:light-dark(rgba(23,23,23,.06),rgba(255,255,255,.08));--btn:light-dark(#171717,#ededed);--btn-fg:light-dark(#faf6ee,#0a0a0a);--btn-hover:light-dark(#333330,#d4d4d4);--ring:light-dark(#0070f3,#52a8ff);--hi:light-dark(rgba(255,255,255,.9),rgba(255,255,255,.07));--sh1:light-dark(rgba(70,55,20,.28),rgba(0,0,0,.45));--sh2:light-dark(rgba(70,55,20,.08),rgba(0,0,0,.2));pointer-events:auto;display:flex;align-items:center;gap:12px;height:44px;padding:0 6px 0 12px;margin:calc(8px + env(safe-area-inset-top,0px)) calc(8px + env(safe-area-inset-right,0px)) 0 calc(8px + env(safe-area-inset-left,0px));border:1px solid var(--rule);border-radius:999px;background:var(--bg);-webkit-backdrop-filter:blur(16px) saturate(1.5);backdrop-filter:blur(16px) saturate(1.5);box-shadow:inset 0 1px 0 var(--hi),0 10px 26px -10px var(--sh1),0 1px 2px var(--sh2);color:var(--fg);font:500 14px/20px Geist,'Geist Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;letter-spacing:0;text-align:left;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%}",
+  "@media (prefers-reduced-transparency:reduce){.bar{--bg:var(--pop-bg);-webkit-backdrop-filter:none;backdrop-filter:none}}",
+  "a,button{font:inherit;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}",
+  "a:focus-visible,button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}",
+  ".brand{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 8px 0 6px;margin-left:-6px;border-radius:999px;font-weight:600;white-space:nowrap;flex:0 0 auto}",
+  ".brand:hover{background:var(--hover)}",
+  ".brand svg{display:block;flex:0 0 20px;color:var(--fg)}",
+  ".title{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted)}",
+  ".name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}",
+  ".chip{flex:0 0 auto;height:20px;padding:0 6px;border:1px solid var(--rule);border-radius:999px;font:500 12px/18px ui-monospace,'Geist Mono',SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted)}",
+  ".spacer{flex:1 1 auto}",
+  ".actions{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-left:auto}",
+  ".btn{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 12px;border:1px solid var(--btn-rule);border-radius:999px;background:transparent;color:var(--fg);cursor:pointer;white-space:nowrap;font-size:14px;line-height:20px;margin:0;appearance:none;-webkit-appearance:none}",
+  ".btn:hover{background:var(--hover)}",
+  // A touch screen: grow each 32px control to a 44px hit area. The button inset is 1px larger
+  // because the pseudo-element sits inside the 1px border. The brand keeps 44px by 44px even
+  // when its label hides on a narrow bar.
+  '@media (hover:none),(pointer:coarse){.btn,.brand{position:relative}.brand::after{content:"";position:absolute;inset:-6px -5px}.btn::after{content:"";position:absolute;inset:-7px -1px}}',
+  ".primary{background:var(--btn);border-color:var(--btn);color:var(--btn-fg)}",
+  ".primary:hover{background:var(--btn-hover);border-color:var(--btn-hover)}",
+  "[popover]{position:fixed;inset:auto;top:calc(60px + env(safe-area-inset-top,0px));right:calc(8px + env(safe-area-inset-right,0px));left:auto;margin:0;width:min(420px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));padding:12px;border:1px solid var(--rule);border-radius:12px;background:var(--pop-bg);color:var(--fg);pointer-events:auto;font-weight:400;font-size:13px;line-height:18px;box-shadow:0 14px 34px -12px var(--sh1),0 1px 2px var(--sh2);max-height:calc(100dvh - 72px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto}",
+  "[popover] p{margin:0 0 8px;color:var(--muted)}",
+  ".url{display:block;padding:8px;border:1px solid var(--rule);border-radius:6px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;font:400 13px/18px ui-monospace,SFMono-Regular,Menlo,monospace}",
+  "@container tp-bar (max-width:559.98px){.title{display:none}}",
+  "@container tp-bar (max-width:399.98px){.bar{gap:6px}.actions{gap:6px}}",
+  "@container tp-bar (max-width:359.98px){.brand span{display:none}.btn{padding:0 10px}}",
+].join("");
 
-/** The light-DOM style that keeps room for the fixed bar and keeps anchor targets below it. */
+/** The light-DOM style that keeps room for the floating bar and keeps anchor targets below it. */
 export const CHROME_ROOT_CSS =
-  "@media screen{:where(html){padding-top:calc(44px + env(safe-area-inset-top,0px))!important;scroll-padding-top:calc(44px + env(safe-area-inset-top,0px))}}";
+  "@media screen{:where(html){padding-top:calc(60px + env(safe-area-inset-top,0px))!important;scroll-padding-top:calc(60px + env(safe-area-inset-top,0px))}}";

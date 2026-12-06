@@ -35,6 +35,8 @@ export const PbSelect = <M>(h: Html.H<M>, options: PbSelectOptions<M>) => {
     props: {
       open: options.open,
       value: options.value,
+      // Open below the trigger. The kit default covers the trigger with the selected item.
+      alignItemWithTrigger: false,
       items: kitItems(options.items),
       ...(options.name === undefined ? {} : { name: options.name }),
     },

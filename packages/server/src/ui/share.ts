@@ -282,7 +282,9 @@ export const shareDialog = (h: H, model: Model, title: string, sharing: SharingD
     title: `Share “${title}”`,
     size: "lg",
     popupClass: "pb-share-dialog",
-    onOpenChange: (open) => Msg.SetShare({ open }),
+    // The reason lets the update keep the dialog open when Escape or an outside press meant an
+    // inner popup: a Select or the invite Combobox.
+    onOpenChange: (open, reason) => Msg.SetShare({ open, reason }),
     children: [SharePanel(h, model, sharing, true, title)],
     closeButton: true,
     footer: [Button(h, { onPress: Msg.SetShare({ open: false }) }).children("Done")],

@@ -23,6 +23,7 @@ import {
   PbPopover,
 } from "../design-system/index.ts";
 import { type Model, Msg } from "./messages.ts";
+import { NAV_HREFS, NAV_LABELS, NAVS } from "./nav.ts";
 import {
   type ActivateData,
   type Chrome,
@@ -36,7 +37,6 @@ import {
   GROUPS,
   groupDrafts,
   type KeyRow,
-  type Nav,
   pathPrefix,
   queryOf,
   relativeAge,
@@ -138,17 +138,24 @@ export const accountMenu = (h: H, chrome: Chrome, model: Model) => {
   });
 };
 
-const NAV_LABELS: Readonly<Record<Nav, string>> = {
-  drafts: "Drafts",
-  connect: "Connect",
-  keys: "API keys",
-};
-const NAV_HREFS: Readonly<Record<Nav, string>> = {
-  drafts: "/dashboard",
-  connect: "/connect",
-  keys: "/cli/auth",
-};
-const NAVS: ReadonlyArray<Nav> = ["drafts", "connect", "keys"];
+/**
+ * A link's click handler that answers only a plain primary click. Ctrl, Cmd, Shift, Alt and the
+ * middle button keep the browser's own behavior, such as a new tab, because it never gets
+ * `preventDefault`: the handler returns no message for them.
+ */
+export const plainClick =
+  <M>(message: M) =>
+  (click: { readonly button: number } & Modifiers): M | undefined =>
+    click.button === 0 && !click.meta && !click.ctrl && !click.shift && !click.alt
+      ? message
+      : undefined;
+
+interface Modifiers {
+  readonly meta: boolean;
+  readonly ctrl: boolean;
+  readonly shift: boolean;
+  readonly alt: boolean;
+}
 
 const themeToggle = (h: H, model: Model) =>
   IconButton(h, {
@@ -301,7 +308,7 @@ const viewTabs = (h: H, data: DashboardData, prefix: string) =>
             href: dashPath({ ...queryOf(data), view }, "page", prefix),
             "aria-current": data.view === view ? "page" : undefined,
           })
-          .on("click", Msg.ChoseView({ view }), { preventDefault: true })
+          .on("click", plainClick(Msg.ChoseView({ view })), { preventDefault: true })
           .children(
             VIEW_LABELS[view],
             h.span.class("pb-tabular").children(String(data.counts[view])),
@@ -457,7 +464,9 @@ const favorites = (h: H, model: Model, prefix: string) => {
               ? h.a
                   .class("pb-link-row")
                   .attr("href", dashPath({ ...queryOf(data), view: "favorites" }, "page", prefix))
-                  .on("click", Msg.ChoseView({ view: "favorites" }), { preventDefault: true })
+                  .on("click", plainClick(Msg.ChoseView({ view: "favorites" })), {
+                    preventDefault: true,
+                  })
                   .children(`View all ${data.favorites.length}`)
               : undefined,
           ],
@@ -466,7 +475,7 @@ const favorites = (h: H, model: Model, prefix: string) => {
       h.a
         .class("pb-fav-summary")
         .attr("href", dashPath({ ...queryOf(data), view: "favorites" }, "page", prefix))
-        .on("click", Msg.ChoseView({ view: "favorites" }), { preventDefault: true })
+        .on("click", plainClick(Msg.ChoseView({ view: "favorites" })), { preventDefault: true })
         .children(
           Icon(h, "starFilled", { size: 14 }),
           "Favorites",
@@ -845,6 +854,13 @@ export const palette = (h: H, chrome: Chrome, model: Model) => {
                   spellcheck: "false",
                 }),
               ),
+              // On a phone the palette fills the screen and Esc is not on the keyboard. This is
+              // the way out; CSS hides it where the footer's Esc hint shows.
+              IconButton(h, {
+                icon: "x",
+                label: "Close command palette",
+                onPress: Msg.ClosedPalette(),
+              }).class("pb-palette-close"),
             ),
             combobox.list(h.div.class("pb-palette-list")).children(
               combobox.groups.map((group) =>

@@ -31,6 +31,8 @@ export const AppShell = <M, A extends View.Children<M> = [], C extends View.Chil
   options: AppShellOptions<M, A, C>,
 ) =>
   h.div.class("pb-shell").children(
+    // First in tab order. It lets a keyboard user skip the header and sub-nav.
+    h.a.class("pb-skip").attr("href", "#main").children("Skip to content"),
     h.header.class("pb-header").children(
       h.div.class("pb-container pb-header-bar").children(
         h.a

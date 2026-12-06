@@ -4,7 +4,7 @@
  *
  * A check returns `{ pass, detail }`. `detail` is one short line: what was measured, or what failed.
  */
-import type { CheckIdType, RubricType, ThemeIdType } from "./schema.ts";
+import type { CheckIdType, RubricType, StateIdType, ThemeIdType } from "./schema.ts";
 
 export interface Box {
   readonly x: number;
@@ -52,8 +52,56 @@ export interface TouchTarget {
   readonly height: number;
 }
 
+/** A visible read-only input, such as the share URL: how wide its text is against its box. */
+export interface ReadonlyInput {
+  readonly label: string;
+  readonly scrollWidth: number;
+  readonly clientWidth: number;
+  /** The computed `text-overflow`. */
+  readonly textOverflow: string;
+}
+
+/** The open popup of an overlay state: dialog, drawer, menu, listbox or popover. */
+export interface OverlayMeasure {
+  readonly name: string;
+  readonly visible: boolean;
+  /** Viewport coordinates, not page coordinates. */
+  readonly rect: {
+    readonly left: number;
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+  };
+  /** The popup, or a child of it, scrolls inside itself. */
+  readonly scrollable: boolean;
+  /** Controls and items inside the popup. `occluded` is true when another element covers the center. */
+  readonly items: ReadonlyArray<{ readonly label: string; readonly occluded: boolean }>;
+  readonly contrast: ReadonlyArray<ContrastSample>;
+  readonly touchTargets: ReadonlyArray<TouchTarget>;
+}
+
+export interface ButtonMeasure {
+  readonly label: string;
+  /** A submit button inside a `<form action>`, or with its own `formaction`. */
+  readonly formSubmit: boolean;
+  /** It carries `popovertarget`, so the browser opens the popover with no script. */
+  readonly popoverTarget: boolean;
+}
+
+export interface LinkMeasure {
+  readonly label: string;
+  /** The `href` attribute as written, or null when the link has none. */
+  readonly href: string | null;
+}
+
 export interface PageMeasure {
   readonly viewport: { readonly width: number; readonly height: number };
+  /** `html.js-ready`: the page hydrated, so script owns its controls. */
+  readonly jsReady: boolean;
+  readonly readonlyInputs: ReadonlyArray<ReadonlyInput>;
+  readonly overlays: ReadonlyArray<OverlayMeasure>;
+  readonly buttons: ReadonlyArray<ButtonMeasure>;
+  readonly links: ReadonlyArray<LinkMeasure>;
   readonly scrollWidth: number;
   readonly clientWidth: number;
   /** `#app` when the page hydrated into one, else `body`: the root that purity checks read. */
@@ -266,9 +314,21 @@ export const checkContrast = (
   measure: PageMeasure,
   thresholds: RubricType["thresholds"]["contrast"],
 ): Outcome => {
+  const { low, lowest } = lowContrast(measure.contrast, thresholds);
+  return low.length > 0
+    ? fail(`${low.length} low: ${low.slice(0, 3).join("; ")}`)
+    : ok(
+        `${measure.contrast.length} samples, lowest ${Number.isFinite(lowest) ? round(lowest) : "n/a"}`,
+      );
+};
+
+const lowContrast = (
+  samples: ReadonlyArray<ContrastSample>,
+  thresholds: RubricType["thresholds"]["contrast"],
+): { readonly low: ReadonlyArray<string>; readonly lowest: number } => {
   const low: Array<string> = [];
   let lowest = Number.POSITIVE_INFINITY;
-  for (const sample of measure.contrast) {
+  for (const sample of samples) {
     const fg = parseColor(sample.fg);
     const bg = parseColor(sample.bg);
     if (fg === undefined || bg === undefined) {
@@ -283,30 +343,153 @@ export const checkContrast = (
       low.push(`${round(ratio)} < ${need} "${sample.text.slice(0, 24)}"`);
     }
   }
-  return low.length > 0
-    ? fail(`${low.length} low: ${low.slice(0, 3).join("; ")}`)
-    : ok(
-        `${measure.contrast.length} samples, lowest ${Number.isFinite(lowest) ? round(lowest) : "n/a"}`,
-      );
+  return { low, lowest };
 };
+
+const undersized = (
+  targets: ReadonlyArray<TouchTarget>,
+  minimum: number,
+): ReadonlyArray<TouchTarget> =>
+  targets.filter((target) => target.width < minimum - 0.5 || target.height < minimum - 0.5);
+
+const describeTargets = (targets: ReadonlyArray<TouchTarget>): string =>
+  targets
+    .slice(0, 3)
+    .map(
+      (target) => `"${target.label.slice(0, 20)}" ${round(target.width)}x${round(target.height)}`,
+    )
+    .join("; ");
 
 /** Touch targets are at least `minimum` px in both directions. */
 export const checkTouchTargets = (measure: PageMeasure, minimum: number): Outcome => {
-  const small = measure.touchTargets.filter(
-    (target) => target.width < minimum - 0.5 || target.height < minimum - 0.5,
-  );
+  const small = undersized(measure.touchTargets, minimum);
   return small.length > 0
     ? fail(
-        `${small.length} of ${measure.touchTargets.length} under ${minimum}px: ` +
-          small
+        `${small.length} of ${measure.touchTargets.length} under ${minimum}px: ${describeTargets(small)}`,
+      )
+    : ok(`${measure.touchTargets.length} targets, all ${minimum}px or more`);
+};
+
+// --- v2 checks: inputs, overlays, inert controls -----------------------------------------------
+
+/** From this width up a viewport is "wide"; below it, "narrow" (folded-landscape counts as wide). */
+export const WIDE_MIN_PX = 768;
+
+export const isNarrowViewport = (width: number, viewportId: string): boolean =>
+  width < WIDE_MIN_PX && viewportId !== "folded-landscape";
+
+/**
+ * A read-only URL input shows its text. On a wide viewport the whole text fits (no scroll). On a
+ * narrow viewport it may overflow only when it ends in an ellipsis, so it never cuts mid-glyph.
+ */
+export const checkInputNotClipped = (measure: PageMeasure, viewportId: string): Outcome => {
+  const narrow = isNarrowViewport(measure.viewport.width, viewportId);
+  const clipped = measure.readonlyInputs.filter((input) =>
+    input.scrollWidth > input.clientWidth + 1
+      ? narrow
+        ? input.textOverflow !== "ellipsis"
+        : true
+      : false,
+  );
+  return clipped.length > 0
+    ? fail(
+        `${clipped.length} clipped: ` +
+          clipped
             .slice(0, 3)
             .map(
-              (target) =>
-                `"${target.label.slice(0, 20)}" ${round(target.width)}x${round(target.height)}`,
+              (input) =>
+                `"${input.label.slice(0, 24)}" ${input.scrollWidth}>${input.clientWidth}` +
+                (narrow ? ` (text-overflow ${input.textOverflow})` : ""),
             )
             .join("; "),
       )
-    : ok(`${measure.touchTargets.length} targets, all ${minimum}px or more`);
+    : ok(`${measure.readonlyInputs.length} read-only inputs, none clipped`);
+};
+
+/**
+ * The open popup of an overlay state is visible, inside the viewport (unless it scrolls inside
+ * itself), unoccluded, readable, and on a touch viewport its targets are big enough.
+ */
+export const checkOverlayInViewport = (
+  measure: PageMeasure,
+  thresholds: RubricType["thresholds"],
+  touch: boolean,
+): Outcome => {
+  const open = measure.overlays.filter((overlay) => overlay.visible);
+  if (open.length === 0) {
+    return fail("no open popup found in the state");
+  }
+  const problems: Array<string> = [];
+  const slack = 1;
+  for (const overlay of open) {
+    const { left, top, right, bottom } = overlay.rect;
+    const { width, height } = measure.viewport;
+    const sidesOut = left < -slack || right > width + slack;
+    // A top above the viewport cannot be scrolled to; a bottom below it can, when something scrolls.
+    const endsOut = top < -slack || (bottom > height + slack && !overlay.scrollable);
+    if (sidesOut || endsOut) {
+      problems.push(
+        `${overlay.name} outside viewport (${Math.round(left)},${Math.round(top)} to ${Math.round(right)},${Math.round(bottom)} in ${width}x${height})`,
+      );
+    }
+    const covered = overlay.items.filter((item) => item.occluded);
+    if (covered.length > 0) {
+      problems.push(
+        `${overlay.name}: ${covered.length} covered ("${covered[0]?.label.slice(0, 20) ?? ""}")`,
+      );
+    }
+    const { low } = lowContrast(overlay.contrast, thresholds.contrast);
+    if (low.length > 0) {
+      problems.push(`${overlay.name}: ${low.length} low contrast (${low[0]})`);
+    }
+    if (touch) {
+      const small = undersized(overlay.touchTargets, thresholds.touchTargetPx);
+      if (small.length > 0) {
+        problems.push(
+          `${overlay.name}: ${small.length} touch targets under ${thresholds.touchTargetPx}px (${describeTargets(small)})`,
+        );
+      }
+    }
+  }
+  return problems.length > 0
+    ? fail(problems.slice(0, 3).join("; "))
+    : ok(`${open.length} open popup, in view, clear, readable`);
+};
+
+/**
+ * A static structural rule, with no click. Before script runs (no `html.js-ready`) a button works
+ * only as a form submit or a `popovertarget`. On every page a link needs a real `href`.
+ */
+export const checkNoInertControls = (measure: PageMeasure): Outcome => {
+  const problems: Array<string> = [];
+  if (!measure.jsReady) {
+    const dead = measure.buttons.filter((button) => !button.formSubmit && !button.popoverTarget);
+    if (dead.length > 0) {
+      problems.push(
+        `${dead.length} inert button before hydration: ` +
+          dead
+            .slice(0, 3)
+            .map((button) => `"${button.label.slice(0, 20)}"`)
+            .join(", "),
+      );
+    }
+  }
+  const badLinks = measure.links.filter((link) => {
+    const href = link.href?.trim() ?? "";
+    return href === "" || href === "#" || href.toLowerCase().startsWith("javascript:");
+  });
+  if (badLinks.length > 0) {
+    problems.push(
+      `${badLinks.length} link with no real href: ` +
+        badLinks
+          .slice(0, 3)
+          .map((link) => `"${link.label.slice(0, 20)}" href=${link.href ?? "none"}`)
+          .join(", "),
+    );
+  }
+  return problems.length > 0
+    ? fail(problems.join("; "))
+    : ok(`${measure.buttons.length} buttons, ${measure.links.length} links, none inert`);
 };
 
 // --- Page console ------------------------------------------------------------------------------
@@ -336,6 +519,8 @@ export interface CheckPlan {
   readonly theme: ThemeIdType;
   readonly viewportId: string;
   readonly surfaceId: string;
+  /** `base` for the page at rest; any other id is an open-overlay state. */
+  readonly state: StateIdType;
   readonly hydrated: boolean;
 }
 
@@ -349,11 +534,31 @@ export const runCaptureChecks = (
   log: PageLog,
 ): ReadonlyArray<CaptureCheck> => {
   const { thresholds } = plan.rubric;
+  if (plan.state !== "base") {
+    // An open overlay dims and covers the page, so the page-wide checks would read the backdrop.
+    // The overlay's own contrast, touch targets and bounds are in `overlay-in-viewport`.
+    return [
+      { check: "overflow", outcome: checkOverflow(measure) },
+      { check: "console-clean", outcome: checkConsoleClean(log) },
+      { check: "input-not-clipped", outcome: checkInputNotClipped(measure, plan.viewportId) },
+      { check: "no-inert-controls", outcome: checkNoInertControls(measure) },
+      {
+        check: "overlay-in-viewport",
+        outcome: checkOverlayInViewport(
+          measure,
+          thresholds,
+          TOUCH_VIEWPORTS.includes(plan.viewportId),
+        ),
+      },
+    ];
+  }
   const checks: Array<CaptureCheck> = [
     { check: "overflow", outcome: checkOverflow(measure) },
     { check: "console-clean", outcome: checkConsoleClean(log) },
     { check: "contrast", outcome: checkContrast(measure, thresholds.contrast) },
     { check: "theme-color", outcome: checkThemeColor(measure, plan.theme) },
+    { check: "input-not-clipped", outcome: checkInputNotClipped(measure, plan.viewportId) },
+    { check: "no-inert-controls", outcome: checkNoInertControls(measure) },
   ];
   if (plan.surfaceId === "dashboard") {
     checks.push(

@@ -11,9 +11,18 @@
  * optional: it is the output of `capture-and-audit.ts`. The script writes `<dir>/summary.json` and
  * `<dir>/scorecard.md`.
  *
- * The exit predicate: the consensus (mean across reviewers) is at least the convergence floor,
- * every deterministic check passes, no check regressed, and no defect has the agreement of two
- * reviewers. The target is 10.0. Reaching it ends the loop with nothing left to fix.
+ * The exit predicate (rubric 2.0): all of these must hold.
+ *
+ *   - The consensus (mean across reviewers) is at least the convergence floor (9.8).
+ *   - Every dimension's consensus is at least the dimension floor (9.5).
+ *   - At least three reviewers scored, and each one attests that they viewed every overlay state.
+ *   - No defect has the agreement of two reviewers, and no blocker or major defect stands, even
+ *     when one reviewer raised it.
+ *   - The audit holds a result for every rubric surface, state, viewport and theme cell and for
+ *     every rubric flow, viewport and theme key. Every check passes. No check regressed: a key
+ *     that passed in the previous audit and now fails or is missing counts as a regression.
+ *
+ * The target is 10.0. Reaching it ends the loop with nothing left to fix.
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Effect, Schema } from "effect";
@@ -25,6 +34,7 @@ import {
   CouncilRoundSummary,
   DIMENSION_IDS,
   MemberScorecardJson,
+  FLOW_IDS,
   RoundSummaryJson,
 } from "./schema.ts";
 import type {
@@ -40,6 +50,8 @@ export class CouncilError extends Schema.TaggedError<CouncilError>()("CouncilErr
   message: Schema.String,
   issues: Schema.Array(Schema.String),
 }) {}
+
+const FLOW_ID_SET: ReadonlySet<string> = new Set(FLOW_IDS);
 
 // --- Arithmetic --------------------------------------------------------------------------------
 
@@ -100,6 +112,15 @@ export const validateScorecards = (
       issues.push(
         `${card.reviewer}: rubricVersion ${card.rubricVersion} is not ${rubric.version}.`,
       );
+    }
+    const viewed = new Set<string>(card.viewedStates ?? []);
+    if (card.viewedStates === undefined) {
+      issues.push(`${card.reviewer}: no viewedStates attestation.`);
+    } else {
+      const unviewed = rubric.states.map((state) => state.id).filter((id) => !viewed.has(id));
+      if (unviewed.length > 0) {
+        issues.push(`${card.reviewer}: viewedStates misses ${unviewed.join(", ")}.`);
+      }
     }
     const seen = new Set<string>();
     for (const surface of card.surfaces) {
@@ -178,10 +199,16 @@ export const agreedDefects = (
   );
 };
 
-const checkKey = (result: DeterministicAuditReportType["results"][number]): string =>
-  `${result.surface}/${result.viewport}/${result.theme}/${result.check}`;
+type AuditResult = DeterministicAuditReportType["results"][number];
 
-/** Checks that passed in `prev` and fail in `current`. A check that is new is not a regression. */
+/** One audit key: the surface, state, viewport, theme and check. A v1 result has the state "base". */
+export const checkKey = (result: AuditResult): string =>
+  `${result.surface}/${result.state ?? "base"}/${result.viewport}/${result.theme}/${result.check}`;
+
+/**
+ * Keys that passed in `prev` and now fail or are gone. A key that is new is not a regression. A
+ * key that disappears is: dropping a state or a flow from the audit must not hide a failure.
+ */
 export const countRegressions = (
   current: DeterministicAuditReportType,
   prev: DeterministicAuditReportType | undefined,
@@ -189,9 +216,82 @@ export const countRegressions = (
   if (prev === undefined) {
     return 0;
   }
+  const now = new Map(current.results.map((result) => [checkKey(result), result.pass] as const));
   const passedBefore = new Set(prev.results.filter((result) => result.pass).map(checkKey));
-  return current.results.filter((result) => !result.pass && passedBefore.has(checkKey(result)))
-    .length;
+  let regressions = 0;
+  for (const key of passedBefore) {
+    if (now.get(key) !== true) {
+      regressions += 1;
+    }
+  }
+  return regressions;
+};
+
+/** Rubric surface, state, viewport and theme cells that the audit holds no result for. */
+export const missingAuditCells = (
+  rubric: RubricType,
+  audit: DeterministicAuditReportType,
+): ReadonlyArray<string> => {
+  const seen = new Set(
+    audit.results
+      .filter((entry) => !FLOW_ID_SET.has(entry.check))
+      .map((entry) => `${entry.surface}/${entry.state ?? "base"}/${entry.viewport}/${entry.theme}`),
+  );
+  const wanted = [
+    ...rubric.surfaces.map((surface) => ({ surface: surface.id, state: "base" })),
+    ...rubric.states.map((state) => ({ surface: state.surface, state: state.id })),
+  ];
+  const missing: Array<string> = [];
+  for (const cell of wanted) {
+    for (const viewport of rubric.viewports) {
+      for (const theme of rubric.themes) {
+        const key = `${cell.surface}/${cell.state}/${viewport.id}/${theme}`;
+        if (!seen.has(key)) {
+          missing.push(key);
+        }
+      }
+    }
+  }
+  return missing;
+};
+
+/** Rubric flow, viewport and theme keys that the audit holds no result for. */
+export const missingAuditFlows = (
+  rubric: RubricType,
+  audit: DeterministicAuditReportType,
+): ReadonlyArray<string> => {
+  const seen = new Set(
+    audit.results.map((entry) => `${entry.check}/${entry.viewport}/${entry.theme}`),
+  );
+  const missing: Array<string> = [];
+  for (const flow of rubric.flows) {
+    for (const viewport of flow.viewports) {
+      for (const theme of flow.themes) {
+        const key = `${flow.id}/${viewport}/${theme}`;
+        if (!seen.has(key)) {
+          missing.push(key);
+        }
+      }
+    }
+  }
+  return missing;
+};
+
+/** Distinct (surface, key) defects of severity blocker or major, even from a single reviewer. */
+export const blockerOrMajorDefects = (
+  scorecards: ReadonlyArray<CouncilMemberScorecardType>,
+): ReadonlyArray<string> => {
+  const found = new Set<string>();
+  for (const card of scorecards) {
+    for (const surface of card.surfaces) {
+      for (const defect of surface.defects) {
+        if (defect.severity !== "minor") {
+          found.add(`${surface.surface}/${defect.key}`);
+        }
+      }
+    }
+  }
+  return [...found].sort();
 };
 
 export interface AggregateInput {
@@ -268,7 +368,10 @@ export const aggregate = (
             passRate: audit.summary.passRate,
             failed: audit.summary.failed,
             regressions: countRegressions(audit, prevAudit),
+            missingCells: missingAuditCells(rubric, audit).length,
+            missingFlows: missingAuditFlows(rubric, audit).length,
           };
+    const blockers = blockerOrMajorDefects(scorecards);
 
     const deltaVsPrev =
       prev === undefined
@@ -284,35 +387,32 @@ export const aggregate = (
                 }),
           };
 
-    const missingAuditCells = (rubric: RubricType, audit: DeterministicAuditReportType): number => {
-      const seen = new Set(
-        audit.results.map((entry) => `${entry.surface}|${entry.viewport}|${entry.theme}`),
-      );
-      let missing = 0;
-      for (const surface of rubric.surfaces) {
-        for (const viewport of rubric.viewports) {
-          for (const theme of rubric.themes) {
-            if (!seen.has(`${surface.id}|${viewport.id}|${theme}`)) {
-              missing += 1;
-            }
-          }
-        }
-      }
-      return missing;
-    };
-
     const { thresholds } = rubric;
     const reasons: Array<string> = [];
     if (overall.mean < thresholds.convergenceFloor) {
       reasons.push(`Consensus ${overall.mean} is under the floor ${thresholds.convergenceFloor}.`);
     }
+    for (const dimension of rubric.dimensions) {
+      const value = byDimension[dimension.id].mean;
+      if (value < thresholds.dimensionFloor) {
+        reasons.push(
+          `${dimension.id} ${dimension.name} consensus ${value} is under the dimension floor ${thresholds.dimensionFloor}.`,
+        );
+      }
+    }
     if (deterministic === undefined || audit === undefined) {
       reasons.push("No deterministic audit was given.");
     } else {
-      const missing = missingAuditCells(rubric, audit);
-      if (missing > 0) {
+      const cells = missingAuditCells(rubric, audit);
+      if (cells.length > 0) {
         reasons.push(
-          `Deterministic audit is missing ${missing} rubric surface/viewport/theme cells.`,
+          `Deterministic audit is missing ${cells.length} rubric surface/state/viewport/theme cells (first: ${cells[0] ?? ""}).`,
+        );
+      }
+      const flows = missingAuditFlows(rubric, audit);
+      if (flows.length > 0) {
+        reasons.push(
+          `Deterministic audit is missing ${flows.length} rubric flow/viewport/theme keys (first: ${flows[0] ?? ""}).`,
         );
       }
       if (deterministic.passRate < thresholds.deterministicPassRate) {
@@ -321,12 +421,20 @@ export const aggregate = (
         );
       }
       if (deterministic.regressions > thresholds.maxDeterministicRegression) {
-        reasons.push(`${deterministic.regressions} deterministic checks regressed.`);
+        reasons.push(
+          `${deterministic.regressions} deterministic checks regressed or went missing.`,
+        );
       }
     }
     if (agreed.length > thresholds.maxAgreedDefects) {
       reasons.push(
         `${agreed.length} defects have the agreement of ${thresholds.agreedDefectMinReviewers} or more reviewers.`,
+      );
+    }
+
+    if (blockers.length > thresholds.maxBlockerOrMajorDefects) {
+      reasons.push(
+        `${blockers.length} blocker or major defects stand, even from one reviewer (${blockers.slice(0, 3).join(", ")}).`,
       );
     }
 
@@ -340,6 +448,7 @@ export const aggregate = (
       ...(deltaVsPrev === undefined ? {} : { deltaVsPrev }),
       agreedDefects: agreed,
       ...(deterministic === undefined ? {} : { deterministic }),
+      blockerOrMajorDefects: blockers.length,
       stop: {
         pass: reasons.length === 0,
         reachedTarget: overall.mean >= thresholds.target,
@@ -402,8 +511,12 @@ export const renderScorecard = (summary: CouncilRoundSummaryType, rubric: Rubric
       "",
       "## Deterministic audit",
       "",
-      `Pass rate ${round(summary.deterministic.passRate * 100)}%, ${summary.deterministic.failed} failed, ${summary.deterministic.regressions} regressed.`,
+      `Pass rate ${round(summary.deterministic.passRate * 100)}%, ${summary.deterministic.failed} failed, ${summary.deterministic.regressions} regressed, ` +
+        `${summary.deterministic.missingCells ?? 0} cells and ${summary.deterministic.missingFlows ?? 0} flow keys missing.`,
     );
+  }
+  if (summary.blockerOrMajorDefects !== undefined) {
+    lines.push("", `Blocker or major defects standing: ${summary.blockerOrMajorDefects}.`);
   }
   lines.push("", "## Agreed defects", "");
   const defects = summary.agreedDefects ?? [];

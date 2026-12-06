@@ -1,7 +1,10 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "name": "Pressbed UI and Design Council rubric",
-  "scale": { "min": 0, "max": 10 },
+  "scale": {
+    "min": 0,
+    "max": 10
+  },
   "dimensions": [
     {
       "id": "D1",
@@ -65,21 +68,72 @@
     }
   ],
   "benchmarks": [
-    { "id": "vercel", "name": "Vercel Dashboard" },
-    { "id": "linear", "name": "Linear" },
-    { "id": "stripe", "name": "Stripe Dashboard" },
-    { "id": "raycast", "name": "Raycast" },
-    { "id": "notion", "name": "Notion" },
-    { "id": "github", "name": "GitHub" }
+    {
+      "id": "vercel",
+      "name": "Vercel Dashboard"
+    },
+    {
+      "id": "linear",
+      "name": "Linear"
+    },
+    {
+      "id": "stripe",
+      "name": "Stripe Dashboard"
+    },
+    {
+      "id": "raycast",
+      "name": "Raycast"
+    },
+    {
+      "id": "notion",
+      "name": "Notion"
+    },
+    {
+      "id": "github",
+      "name": "GitHub"
+    }
   ],
   "viewports": [
-    { "id": "desktop", "width": 1440, "height": 900, "hasTouch": false, "isMobile": false },
-    { "id": "tablet", "width": 768, "height": 1024, "hasTouch": true, "isMobile": false },
-    { "id": "mobile", "width": 390, "height": 844, "hasTouch": true, "isMobile": true },
-    { "id": "folded-portrait", "width": 382, "height": 580, "hasTouch": true, "isMobile": true },
-    { "id": "folded-landscape", "width": 594, "height": 368, "hasTouch": true, "isMobile": true }
+    {
+      "id": "desktop",
+      "width": 1440,
+      "height": 900,
+      "hasTouch": false,
+      "isMobile": false
+    },
+    {
+      "id": "tablet",
+      "width": 768,
+      "height": 1024,
+      "hasTouch": true,
+      "isMobile": false
+    },
+    {
+      "id": "mobile",
+      "width": 390,
+      "height": 844,
+      "hasTouch": true,
+      "isMobile": true
+    },
+    {
+      "id": "folded-portrait",
+      "width": 382,
+      "height": 580,
+      "hasTouch": true,
+      "isMobile": true
+    },
+    {
+      "id": "folded-landscape",
+      "width": 594,
+      "height": 368,
+      "hasTouch": true,
+      "isMobile": true
+    }
   ],
-  "themes": ["dark", "light"],
+  "themes": [
+    "dark",
+    "light"
+  ],
   "surfaces": [
     {
       "id": "dashboard",
@@ -106,7 +160,7 @@
       "id": "connect",
       "path": "/connect",
       "session": "owner",
-      "hydrated": false,
+      "hydrated": true,
       "description": "Connect a CLI or agent to this server."
     },
     {
@@ -134,27 +188,191 @@
       "id": "cli-auth",
       "path": "/cli/auth",
       "session": "owner",
-      "hydrated": false,
+      "hydrated": true,
       "description": "CLI key list and creation."
     },
     {
       "id": "cli-activate",
       "path": "/cli/activate",
       "session": "owner",
-      "hydrated": false,
+      "hydrated": true,
       "description": "Device code activation."
     }
   ],
   "thresholds": {
     "target": 10.0,
-    "convergenceFloor": 9.5,
+    "convergenceFloor": 9.8,
+    "dimensionFloor": 9.5,
+    "maxBlockerOrMajorDefects": 0,
     "deterministicPassRate": 1.0,
     "maxAgreedDefects": 0,
     "agreedDefectMinReviewers": 2,
     "maxDeterministicRegression": 0.0,
-    "minReviewers": 2,
-    "contrast": { "normalText": 4.5, "largeText": 3.0 },
+    "minReviewers": 3,
+    "contrast": {
+      "normalText": 4.5,
+      "largeText": 3.0
+    },
     "plumbLinePx": 2,
     "touchTargetPx": 44
-  }
+  },
+  "states": [
+    {
+      "id": "dashboard-palette-open",
+      "surface": "dashboard",
+      "description": "Dashboard with the command palette open."
+    },
+    {
+      "id": "dashboard-account-open",
+      "surface": "dashboard",
+      "description": "Dashboard with the account popover open."
+    },
+    {
+      "id": "dashboard-filter-open",
+      "surface": "dashboard",
+      "description": "Dashboard with the filter popover open."
+    },
+    {
+      "id": "dashboard-display-open",
+      "surface": "dashboard",
+      "description": "Dashboard with the display popover open."
+    },
+    {
+      "id": "dashboard-row-menu-open",
+      "surface": "dashboard",
+      "description": "Dashboard with the first draft row's more menu open."
+    },
+    {
+      "id": "detail-share-modal-open",
+      "surface": "draft-detail",
+      "description": "Draft detail with the Share dialog open."
+    },
+    {
+      "id": "detail-audit-drawer-open",
+      "surface": "draft-detail",
+      "description": "Draft detail with the audit drawer open."
+    },
+    {
+      "id": "detail-delete-dialog-open",
+      "surface": "draft-detail",
+      "description": "Draft detail with the delete confirmation open."
+    },
+    {
+      "id": "detail-more-menu-open",
+      "surface": "draft-detail",
+      "description": "Draft detail with the more actions menu open."
+    },
+    {
+      "id": "share-page-select-open",
+      "surface": "draft-share",
+      "description": "Share page with the Workspace access select open."
+    }
+  ],
+  "flows": [
+    {
+      "id": "flow-search",
+      "surface": "dashboard",
+      "viewports": [
+        "desktop"
+      ],
+      "themes": [
+        "dark"
+      ]
+    },
+    {
+      "id": "flow-theme",
+      "surface": "dashboard",
+      "viewports": [
+        "desktop"
+      ],
+      "themes": [
+        "dark"
+      ]
+    },
+    {
+      "id": "flow-share",
+      "surface": "dashboard",
+      "viewports": [
+        "desktop"
+      ],
+      "themes": [
+        "dark"
+      ]
+    },
+    {
+      "id": "flow-delete",
+      "surface": "draft-detail",
+      "viewports": [
+        "desktop"
+      ],
+      "themes": [
+        "dark"
+      ]
+    },
+    {
+      "id": "flow-share-page-nav",
+      "surface": "draft-share",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "themes": [
+        "dark"
+      ]
+    },
+    {
+      "id": "flow-share-modal-nested",
+      "surface": "draft-detail",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "themes": [
+        "dark"
+      ]
+    },
+    {
+      "id": "flow-overlay-exclusivity-and-cmdk",
+      "surface": "dashboard",
+      "viewports": [
+        "desktop",
+        "mobile",
+        "folded-portrait"
+      ],
+      "themes": [
+        "dark"
+      ]
+    },
+    {
+      "id": "flow-draft-detail-chrome",
+      "surface": "draft-detail",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "themes": [
+        "dark"
+      ]
+    },
+    {
+      "id": "flow-dashboard-interactions",
+      "surface": "dashboard",
+      "viewports": [
+        "desktop"
+      ],
+      "themes": [
+        "dark"
+      ]
+    },
+    {
+      "id": "flow-nav-matrix-all-pages",
+      "surface": "dashboard",
+      "viewports": [
+        "desktop"
+      ],
+      "themes": [
+        "dark"
+      ]
+    }
+  ]
 }

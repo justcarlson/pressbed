@@ -667,22 +667,12 @@ export const MANAGEMENT_CSS = `
   .pb-dialog.pb-share-dialog:not([data-inline]) .pb-dialog-close { top: 5px; right: 8px; }
   .pb-dialog.pb-share-dialog:not([data-inline]) > .pb-dialog-body { padding-bottom: var(--space-2); }
 }
-/* A short, mid-width screen (the folded phone in landscape): people and invite on the left, access
-   and the link on the right, so the Copy button sits whole above the footer rule with no scrolling. */
-@media (max-height: 440px) and (min-width: 560px) and (max-width: 819px) {
-  .pb-share-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-4); align-items: start; }
-  .pb-share-col { grid-template-columns: minmax(0, 1fr) 96px auto; }
-  .pb-share-invite > :first-child { grid-column: 1 / -1; }
-  .pb-share-invite > :nth-child(2) { grid-column: 1 / 3; }
-  /* The whole link on line 1; Copy link and open-link on line 2. */
-  .pb-share-footer { flex-wrap: wrap; }
-  .pb-share-footer .pb-copy-bar { display: contents; }
-  .pb-share-footer .pb-copy-url { flex: 1 1 100%; }
-  .pb-share-footer .pb-copy-bar .pb-button { flex: 1 1 auto; }
-}
 /* Any short viewport: tighter rhythm so the Copy bar stays above the bottom edge. */
 @media (max-height: 440px) {
   .pb-share-panel { --pb-share-rhythm: var(--space-3); }
+  /* General access: the heading on line 1; the access select and its helper sentence share line 2. */
+  .pb-share-access { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-3); align-items: center; }
+  .pb-share-access > h3 { grid-column: 1 / -1; }
   .pb-share-card { padding-block: 12px; gap: var(--space-2); }
   .pb-dialog.pb-share-dialog:not([data-inline]) { padding-block: 12px; }
   .pb-dialog.pb-share-dialog:not([data-inline]) .pb-dialog-title { margin-bottom: var(--space-1); }

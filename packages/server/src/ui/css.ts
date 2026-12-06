@@ -78,6 +78,9 @@ export const MANAGEMENT_CSS = `
     width: min(520px, calc(100vw - 24px)); max-width: none; min-width: 0; align-content: start;
   }
   .pb-popover.pb-filter-panel > .pb-field, .pb-popover.pb-display-panel > .pb-field { min-width: 0; align-content: start; }
+  /* Display: Sort runs the full width of row 1; Direction and Group share row 2, so no segmented control is squeezed. */
+  .pb-popover.pb-display-panel { grid-template-columns: auto minmax(0, 1fr); }
+  .pb-popover.pb-display-panel > .pb-field:first-child { grid-column: 1 / -1; }
 }
 .pb-field { display: grid; gap: var(--space-1); }
 .pb-field > .pb-field-label { color: var(--muted-foreground); font-size: var(--text-12); font-weight: 500; }

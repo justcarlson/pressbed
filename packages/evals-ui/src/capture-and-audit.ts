@@ -3,6 +3,7 @@
  * The deterministic half of the council. It drives a real Chromium over every surface, viewport
  * and theme, runs the pure checks in `checks.ts` on what it measures, runs the desktop-dark
  * flows, and writes PNGs, `manifest.json`, `audit.json` and a self-contained `contact-sheet.html`.
+ * Each base capture with a header also writes `captures/header__<name>.png`, a 1:1 topbar crop.
  *
  *   node packages/evals-ui/src/capture-and-audit.ts --out <dir> [--base-url <url>] [--filter a,b]
  *
@@ -52,6 +53,8 @@ export class AuditError extends Schema.TaggedError<AuditError>()("AuditError", {
 const CHROMIUM = "/usr/bin/chromium";
 const THEME_COOKIE = "tailplan_theme";
 const CONCURRENCY = 4;
+/** The height of the 1:1 header closeup. */
+const HEADER_CROP_PX = 112;
 
 // --- Arguments ---------------------------------------------------------------------------------
 
@@ -199,6 +202,11 @@ const newContext = (browser: Browser, target: Target, job: Job) => {
       reducedMotion: "reduce",
     })
     .then(async (context) => {
+      // Before any navigation: `entry.ts` reads `navigator.platform` once, as the page loads, to
+      // pick the ⌘K or Ctrl K label. Chromium on Linux would otherwise report "Linux x86_64".
+      await context.addInitScript((platform: string) => {
+        Object.defineProperty(navigator, "platform", { get: () => platform, configurable: true });
+      }, job.viewport.platform ?? "MacIntel");
       await context.addCookies([
         { name: THEME_COOKIE, value: job.theme, url: target.baseUrl },
         ...(session === undefined
@@ -274,11 +282,28 @@ const captureOne = (browser: Browser, target: Target, rubric: RubricType, out: s
     const measure = await measurePage(page, job.theme);
     const png = await page.screenshot({ fullPage: job.state === "base", type: "png" });
     const jpeg = await page.screenshot({ type: "jpeg", quality: 40 });
+    // A 1:1 crop of the topbar, so a reviewer can read the spacing and the ⌘K badge at full size.
+    const headerPng =
+      job.state === "base" && measure.topbar !== null
+        ? await page.screenshot({
+            type: "png",
+            fullPage: false,
+            clip: {
+              x: 0,
+              y: 0,
+              width: job.viewport.width,
+              height: Math.min(HEADER_CROP_PX, job.viewport.height),
+            },
+          })
+        : undefined;
     await context.close();
 
     const file = fileName(job);
     mkdirSync(join(out, "captures"), { recursive: true });
     writeFileSync(join(out, "captures", file), png);
+    if (headerPng !== undefined) {
+      writeFileSync(join(out, "captures", `header__${file}`), headerPng);
+    }
     const plan = {
       rubric,
       theme: job.theme,

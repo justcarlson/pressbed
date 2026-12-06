@@ -11,10 +11,12 @@
  * optional: it is the output of `capture-and-audit.ts`. The script writes `<dir>/summary.json` and
  * `<dir>/scorecard.md`.
  *
- * The exit predicate (rubric 2.0): all of these must hold.
+ * The exit predicate (rubric 3.0): all of these must hold.
  *
- *   - The consensus (mean across reviewers) is at least the convergence floor (9.8).
+ *   - The consensus (mean across reviewers) is at least the convergence floor (9.5).
  *   - Every dimension's consensus is at least the dimension floor (9.5).
+ *   - Every display size's consensus, and every display size and dimension consensus, is at
+ *     least the viewport floor (9.5). Each reviewer scores all seven viewports.
  *   - At least three reviewers scored, and each one attests that they viewed every overlay state.
  *   - No defect has the agreement of two reviewers, and no blocker or major defect stands, even
  *     when one reviewer raised it.
@@ -122,6 +124,34 @@ export const validateScorecards = (
         issues.push(`${card.reviewer}: viewedStates misses ${unviewed.join(", ")}.`);
       }
     }
+    if (rubric.version.startsWith("3.")) {
+      const rubricViewports = rubric.viewports.map((viewport) => viewport.id);
+      if (card.viewports === undefined) {
+        issues.push(`${card.reviewer}: no per-viewport scorecards (rubric ${rubric.version}).`);
+      } else {
+        const seenViewports = new Set<string>();
+        for (const entry of card.viewports) {
+          if (seenViewports.has(entry.viewport)) {
+            issues.push(`${card.reviewer}: viewport ${entry.viewport} appears twice.`);
+          }
+          seenViewports.add(entry.viewport);
+          if (!rubricViewports.includes(entry.viewport)) {
+            issues.push(`${card.reviewer}: viewport ${entry.viewport} is not in the rubric.`);
+          }
+          for (const defect of entry.defects) {
+            if (defect.summary.trim() === "") {
+              issues.push(
+                `${card.reviewer}/${entry.viewport}: defect ${defect.key} has no summary.`,
+              );
+            }
+          }
+        }
+        const unscored = rubricViewports.filter((id) => !seenViewports.has(id));
+        if (unscored.length > 0) {
+          issues.push(`${card.reviewer}: no scores for viewport ${unscored.join(", ")}.`);
+        }
+      }
+    }
     const seen = new Set<string>();
     for (const surface of card.surfaces) {
       if (seen.has(surface.surface)) {
@@ -147,28 +177,54 @@ export const validateScorecards = (
 
 const SEVERITY_RANK = { minor: 0, major: 1, blocker: 2 } as const;
 
-/** Defects that at least `minReviewers` reviewers raised with the same surface and key. */
+type DefectType = CouncilMemberScorecardType["surfaces"][number]["defects"][number];
+
+/** Where a reviewer raised a defect: on a surface, or (rubric 3.x) on a display size. */
+interface DefectEntry {
+  readonly reviewer: string;
+  readonly surface?: AgreedDefectType["surface"];
+  readonly viewport?: AgreedDefectType["viewport"];
+  readonly defect: DefectType;
+}
+
+const defectEntries = (
+  scorecards: ReadonlyArray<CouncilMemberScorecardType>,
+): ReadonlyArray<DefectEntry> =>
+  scorecards.flatMap((card) => [
+    ...card.surfaces.flatMap((surface) =>
+      surface.defects.map((defect) => ({
+        reviewer: card.reviewer,
+        surface: surface.surface,
+        defect,
+      })),
+    ),
+    ...(card.viewports ?? []).flatMap((entry) =>
+      entry.defects.map((defect) => ({
+        reviewer: card.reviewer,
+        viewport: entry.viewport,
+        defect,
+      })),
+    ),
+  ]);
+
+/** The place of a defect as one label: the surface id, or `viewport:<id>`. */
+const defectPlace = (entry: { surface?: string | undefined; viewport?: string | undefined }) =>
+  entry.surface ?? `viewport:${entry.viewport ?? ""}`;
+
+/**
+ * Defects that at least `minReviewers` reviewers raised with the same place and key. A place is
+ * a surface or a display size.
+ */
 export const agreedDefects = (
   scorecards: ReadonlyArray<CouncilMemberScorecardType>,
   minReviewers: number,
 ): ReadonlyArray<AgreedDefectType> => {
-  const groups = new Map<
-    string,
-    Array<{
-      reviewer: string;
-      surface: AgreedDefectType["surface"];
-      defect: CouncilMemberScorecardType["surfaces"][number]["defects"][number];
-    }>
-  >();
-  for (const card of scorecards) {
-    for (const surface of card.surfaces) {
-      for (const defect of surface.defects) {
-        const key = `${surface.surface}\u0000${defect.key}`;
-        const group = groups.get(key) ?? [];
-        group.push({ reviewer: card.reviewer, surface: surface.surface, defect });
-        groups.set(key, group);
-      }
-    }
+  const groups = new Map<string, Array<DefectEntry>>();
+  for (const entry of defectEntries(scorecards)) {
+    const key = `${defectPlace(entry)}\u0000${entry.defect.key}`;
+    const group = groups.get(key) ?? [];
+    group.push(entry);
+    groups.set(key, group);
   }
   const agreed: Array<AgreedDefectType> = [];
   for (const group of groups.values()) {
@@ -183,7 +239,8 @@ export const agreedDefects = (
       first.defect.severity,
     );
     agreed.push({
-      surface: first.surface,
+      ...(first.surface === undefined ? {} : { surface: first.surface }),
+      ...(first.viewport === undefined ? {} : { viewport: first.viewport }),
       key: first.defect.key,
       dimension: first.defect.dimension,
       severity: worst,
@@ -194,7 +251,7 @@ export const agreedDefects = (
   return agreed.sort(
     (a, b) =>
       SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] ||
-      a.surface.localeCompare(b.surface) ||
+      defectPlace(a).localeCompare(defectPlace(b)) ||
       a.key.localeCompare(b.key),
   );
 };
@@ -277,18 +334,17 @@ export const missingAuditFlows = (
   return missing;
 };
 
-/** Distinct (surface, key) defects of severity blocker or major, even from a single reviewer. */
+/**
+ * Distinct (place, key) defects of severity blocker or major, even from a single reviewer. The
+ * place is a surface id or `viewport:<id>`.
+ */
 export const blockerOrMajorDefects = (
   scorecards: ReadonlyArray<CouncilMemberScorecardType>,
 ): ReadonlyArray<string> => {
   const found = new Set<string>();
-  for (const card of scorecards) {
-    for (const surface of card.surfaces) {
-      for (const defect of surface.defects) {
-        if (defect.severity !== "minor") {
-          found.add(`${surface.surface}/${defect.key}`);
-        }
-      }
+  for (const entry of defectEntries(scorecards)) {
+    if (entry.defect.severity !== "minor") {
+      found.add(`${defectPlace(entry)}/${entry.defect.key}`);
     }
   }
   return [...found].sort();
@@ -358,6 +414,31 @@ export const aggregate = (
       }),
     );
 
+    // Rubric 3.x: one consensus for each display size, and for each size and dimension.
+    const viewportScoreOf = (
+      card: CouncilMemberScorecardType,
+      viewport: string,
+      dimension: DimensionIdType,
+    ) => card.viewports?.find((entry) => entry.viewport === viewport)?.scores[dimension] ?? 0;
+    const byViewport = scorecards.every((card) => card.viewports !== undefined)
+      ? Object.fromEntries(
+          rubric.viewports.map((viewport) => {
+            const perReviewer = scorecards.map((card) =>
+              mean(DIMENSION_IDS.map((dimension) => viewportScoreOf(card, viewport.id, dimension))),
+            );
+            return [
+              viewport.id,
+              {
+                ...stat(perReviewer),
+                byDimension: perDimension((dimension) =>
+                  stat(scorecards.map((card) => viewportScoreOf(card, viewport.id, dimension))),
+                ),
+              },
+            ] as const;
+          }),
+        )
+      : undefined;
+
     const overall = stat(reviewers.map((reviewer) => reviewer.overall));
     const agreed = agreedDefects(scorecards, rubric.thresholds.agreedDefectMinReviewers);
 
@@ -398,6 +479,29 @@ export const aggregate = (
         reasons.push(
           `${dimension.id} ${dimension.name} consensus ${value} is under the dimension floor ${thresholds.dimensionFloor}.`,
         );
+      }
+    }
+    // Every display size must clear the floor alone: a strong desktop must not hide a weak phone.
+    if (thresholds.viewportFloor !== undefined && byViewport !== undefined) {
+      const floor = thresholds.viewportFloor;
+      for (const viewport of rubric.viewports) {
+        const entry = byViewport[viewport.id];
+        if (entry === undefined) {
+          continue;
+        }
+        if (entry.mean < floor) {
+          reasons.push(
+            `Viewport ${viewport.id} consensus ${entry.mean} is under the viewport floor ${floor}.`,
+          );
+        }
+        const weak = rubric.dimensions
+          .filter((dimension) => entry.byDimension[dimension.id].mean < floor)
+          .map((dimension) => `${dimension.id} ${entry.byDimension[dimension.id].mean}`);
+        if (weak.length > 0) {
+          reasons.push(
+            `Viewport ${viewport.id} has dimensions under the viewport floor ${floor}: ${weak.join(", ")}.`,
+          );
+        }
       }
     }
     if (deterministic === undefined || audit === undefined) {
@@ -445,6 +549,7 @@ export const aggregate = (
       overall,
       byDimension,
       bySurface,
+      ...(byViewport === undefined ? {} : { byViewport }),
       ...(deltaVsPrev === undefined ? {} : { deltaVsPrev }),
       agreedDefects: agreed,
       ...(deterministic === undefined ? {} : { deterministic }),
@@ -506,6 +611,24 @@ export const renderScorecard = (summary: CouncilRoundSummaryType, rubric: Rubric
       }
     }
   }
+  if (summary.byViewport !== undefined) {
+    const floor = rubric.thresholds.viewportFloor;
+    lines.push("", "## Viewports", "", "| Viewport | Mean | Median | Weakest dimension | Floor |");
+    lines.push("| --- | --- | --- | --- | --- |");
+    for (const viewport of rubric.viewports) {
+      const value = summary.byViewport[viewport.id];
+      if (value === undefined) {
+        continue;
+      }
+      const weakest = rubric.dimensions
+        .map((dimension) => ({ id: dimension.id, mean: value.byDimension[dimension.id].mean }))
+        .reduce((low, next) => (next.mean < low.mean ? next : low));
+      const ok = floor === undefined || (value.mean >= floor && weakest.mean >= floor);
+      lines.push(
+        `| ${viewport.id} | ${value.mean} | ${value.median} | ${weakest.id} ${weakest.mean} | ${ok ? "ok" : "under"} |`,
+      );
+    }
+  }
   if (summary.deterministic !== undefined) {
     lines.push(
       "",
@@ -525,7 +648,7 @@ export const renderScorecard = (summary: CouncilRoundSummaryType, rubric: Rubric
   } else {
     for (const defect of defects) {
       lines.push(
-        `- [${defect.severity}] ${defect.surface} ${defect.key} (${defect.dimension}): ${defect.summary} (${defect.reviewers.join(", ")})`,
+        `- [${defect.severity}] ${defect.surface ?? `viewport:${defect.viewport ?? ""}`} ${defect.key} (${defect.dimension}): ${defect.summary} (${defect.reviewers.join(", ")})`,
       );
     }
   }

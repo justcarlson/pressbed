@@ -9,12 +9,19 @@
 import { Effect, Schema } from "effect";
 
 export const DIMENSION_IDS = ["D1", "D2", "D3", "D4", "D5", "D6"] as const;
+/**
+ * The seven display sizes of rubric 3.0, widest first: desktop, tablet, the iPhone Duo inner
+ * screen (landscape, portrait), the Duo outer screen folded (landscape), a standard iPhone, and
+ * the Duo outer screen folded (portrait). Older runs hold only five of these; the ids still decode.
+ */
 export const VIEWPORT_IDS = [
   "desktop",
   "tablet",
+  "unfolded-landscape",
+  "unfolded-portrait",
+  "folded-landscape",
   "mobile",
   "folded-portrait",
-  "folded-landscape",
 ] as const;
 export const THEME_IDS = ["dark", "light"] as const;
 export const SURFACE_IDS = [
@@ -71,6 +78,9 @@ export const CHECK_IDS = [
   "input-not-clipped",
   "overlay-in-viewport",
   "no-inert-controls",
+  "text-box-containment",
+  "topbar-layout",
+  "safari-safe-bottom",
   ...FLOW_IDS,
 ] as const;
 
@@ -129,8 +139,10 @@ export const Rubric = Schema.Struct({
       height: Schema.Int,
       hasTouch: Schema.Boolean,
       isMobile: Schema.Boolean,
+      /** The `navigator.platform` the page sees. Rubric 3.0 sets it on every viewport. */
+      platform: Schema.optionalKey(Schema.String),
     }),
-  ).check(Schema.isMinLength(5), Schema.isMaxLength(5)),
+  ).check(Schema.isMinLength(7), Schema.isMaxLength(7)),
   themes: Schema.Array(ThemeId).check(Schema.isMinLength(2), Schema.isMaxLength(2)),
   surfaces: Schema.Array(
     Schema.Struct({
@@ -159,6 +171,8 @@ export const Rubric = Schema.Struct({
     convergenceFloor: Score,
     /** Every dimension's consensus mean must reach this. */
     dimensionFloor: Score,
+    /** Rubric 3.x: every viewport, and every viewport and dimension, must reach this consensus. */
+    viewportFloor: Schema.optionalKey(Score),
     /** The most blocker or major defects, raised by even one reviewer, that a passing round allows. */
     maxBlockerOrMajorDefects: Count,
     deterministicPassRate: Ratio,
@@ -241,12 +255,23 @@ export const SurfaceScorecard = Schema.Struct({
 });
 export type SurfaceScorecardType = typeof SurfaceScorecard.Type;
 
+/** One reviewer's score of one display size, across every surface at that size. */
+export const ViewportScorecard = Schema.Struct({
+  viewport: ViewportId,
+  scores: perDimension(Score),
+  evidence: perDimension(Text),
+  defects: Schema.Array(Defect),
+});
+export type ViewportScorecardType = typeof ViewportScorecard.Type;
+
 export const CouncilMemberScorecard = Schema.Struct({
   reviewer: Slug,
   model: Text,
   round: Count,
   rubricVersion: Text,
   surfaces: Schema.Array(SurfaceScorecard).check(Schema.isMinLength(1)),
+  /** Rubric 3.x: one scorecard for each display size. Older scorecards have none. */
+  viewports: Schema.optionalKey(Schema.Array(ViewportScorecard)),
   /** The overlay states this reviewer looked at. It must cover every state in the rubric. */
   viewedStates: Schema.optionalKey(Schema.Array(StateId)),
 });
@@ -258,7 +283,10 @@ const MeanMedian = Schema.Struct({ mean: Score, median: Score });
 const Delta = Schema.Finite.check(Schema.isBetween({ minimum: -10, maximum: 10 }));
 
 export const AgreedDefect = Schema.Struct({
-  surface: SurfaceId,
+  /** Set when reviewers raised the defect on a surface. Absent for a viewport defect. */
+  surface: Schema.optionalKey(SurfaceId),
+  /** Set when reviewers raised the defect on a display size (rubric 3.x). */
+  viewport: Schema.optionalKey(ViewportId),
   key: Slug,
   dimension: DimensionId,
   severity: Schema.Literals(["blocker", "major", "minor"]),
@@ -278,6 +306,13 @@ export const CouncilRoundSummary = Schema.Struct({
   overall: MeanMedian,
   byDimension: Schema.optionalKey(perDimension(MeanMedian)),
   bySurface: Schema.optionalKey(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({ mean: Score, median: Score, byDimension: perDimension(MeanMedian) }),
+    ),
+  ),
+  /** Rubric 3.x: the consensus for each display size. */
+  byViewport: Schema.optionalKey(
     Schema.Record(
       Schema.String,
       Schema.Struct({ mean: Score, median: Score, byDimension: perDimension(MeanMedian) }),

@@ -21,6 +21,11 @@ export interface PbPopoverOptions<M, C extends View.Children<M>, T extends View.
   readonly popupClass?: string | undefined;
   /** Where the popup sits against the trigger. The default is `"center"`. */
   readonly align?: "start" | "center" | "end" | undefined;
+  /**
+   * Keep the popup above or below its trigger. Without it a popup that fits neither side moves
+   * beside the trigger, where it can slide over the page header on a short screen.
+   */
+  readonly stayOnAxis?: boolean | undefined;
   readonly onOpenChange: (open: boolean, reason: string) => M | undefined;
   readonly children?: C | undefined;
 }
@@ -34,7 +39,11 @@ export const PbPopover = <M, C extends View.Children<M> = [], T extends View.Chi
     props: {
       open: options.open,
       sideOffset: 6,
+      collisionPadding: 12,
       ...(options.align === undefined ? {} : { align: options.align }),
+      ...(options.stayOnAxis === true
+        ? { collisionAvoidance: { side: "flip", fallbackAxisSide: "none" } as const }
+        : {}),
     },
     onEmit: {
       RequestedOpen: ({ reason }) => options.onOpenChange(true, reason),

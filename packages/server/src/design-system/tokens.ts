@@ -206,8 +206,22 @@ body {
 .pb-button[data-variant="destructive-outline"]:hover {
   background: color-mix(in srgb, var(--destructive) 10%, transparent);
 }
+.pb-button[data-variant="destructive"][data-disabled], .pb-button[data-variant="destructive"]:disabled { opacity: 0.42; }
 .pb-button[data-disabled], .pb-button:disabled { opacity: 0.45; cursor: not-allowed; }
 .pb-button[data-disabled]:hover, .pb-button:disabled:hover { opacity: 0.45; }
+/* A disabled primary reads as muted, not as a dimmed call to action. */
+.pb-button[data-variant="primary"][data-disabled], .pb-button[data-variant="primary"]:disabled { opacity: 0.42; cursor: not-allowed; }
+.pb-button[data-variant="primary"][data-disabled]:hover, .pb-button[data-variant="primary"]:disabled:hover { opacity: 0.42; }
+/* A disabled button is plainly inert: flat muted surface and border, no hover change. */
+.pb-button[data-disabled], .pb-button:disabled,
+.pb-button[data-variant][data-disabled], .pb-button[data-variant]:disabled {
+  opacity: 0.45; cursor: not-allowed; pointer-events: auto;
+  background: var(--surface-2); border-color: var(--border); color: var(--muted-foreground);
+}
+.pb-button[data-disabled]:hover, .pb-button:disabled:hover,
+.pb-button[data-variant][data-disabled]:hover, .pb-button[data-variant]:disabled:hover {
+  opacity: 0.45; background: var(--surface-2); border-color: var(--border);
+}
 .pb-icon-button { width: var(--control-md); padding: 0; }
 .pb-icon-button[data-size="sm"] { width: var(--control-sm); }
 .pb-icon-button[data-size="lg"] { width: var(--control-lg); }
@@ -242,7 +256,7 @@ body {
   background: var(--card); color: var(--foreground); font: var(--text-14)/1 var(--font-sans);
   transition: border-color var(--fast) var(--ease);
 }
-.pb-input::placeholder { color: var(--muted-foreground); }
+.pb-input::placeholder { color: color-mix(in srgb, var(--muted-foreground) 62%, transparent); opacity: 1; }
 .pb-input[aria-invalid="true"] { border-color: var(--destructive); }
 .pb-input:focus { outline: none; }
 .pb-input:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; border-color: var(--ring); }
@@ -287,7 +301,21 @@ body {
 .pb-empty p { margin: 0; color: var(--muted-foreground); max-width: 44ch; text-wrap: balance; }
 .pb-empty .pb-dialog-actions { justify-content: center; margin-top: var(--space-4); flex-wrap: wrap; }
 .pb-empty p.pb-empty-hint { margin-top: var(--space-3); font-size: var(--text-12); }
-.pb-empty-hint code { font: var(--text-12)/1 var(--font-mono); padding: 2px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); }
+/* Wide enough that the whole connect command (about 590px with a five-digit port) shows on a desktop or tablet card. */
+.pb-empty-command { display: grid; gap: var(--space-2); justify-items: center; width: min(100%, 680px); min-width: 0; }
+.pb-empty-command .pb-empty-hint { margin: var(--space-3) 0 0; }
+.pb-empty-command .pb-code { width: 100%; text-align: left; }
+/* A count inside a button reads like the count in a tab: small and muted. */
+.pb-btn-count { margin-left: 6px; color: var(--muted-foreground); font-size: var(--text-12); }
+/* A phone: the primary action spans the row and the others share the row below in equal columns, so no button is left on a row of its own. */
+@media (max-width: 480px) {
+  .pb-empty .pb-empty-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); width: 100%; }
+  .pb-empty .pb-empty-actions > :first-child { grid-column: 1 / -1; }
+  .pb-empty .pb-empty-actions > :last-child:nth-child(even) { grid-column: 1 / -1; }
+  .pb-empty .pb-empty-actions > * { justify-content: center; }
+  /* The quiet action keeps a hairline here, so it matches the bordered button beside it. */
+  .pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"] { border-color: var(--border-strong); background: var(--card); }
+}
 .pb-skeleton { display: block; height: 16px; border-radius: var(--radius-sm); background: var(--skeleton); }
 @media (prefers-reduced-motion: no-preference) {
   .pb-skeleton { animation: pb-pulse 1.4s ease-in-out infinite; }
@@ -304,6 +332,15 @@ body {
   overflow-x: auto; font: var(--text-13)/1.6 var(--font-mono); white-space: pre;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+}
+/* A phone scrolls long commands sideways: a wider right fade says so, and end padding lets the last
+   characters clear the fade once scrolled to the end. */
+@media (max-width: 767px) {
+  .pb-code pre {
+    padding-right: 32px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
 }
 .pb-code:not(:has(.pb-code-copy)) { grid-template-columns: minmax(0, 1fr); }
 .pb-code-prompt { user-select: none; -webkit-user-select: none; color: var(--muted-foreground); }
@@ -336,6 +373,29 @@ body {
   background: var(--surface-dialog); border-color: var(--border-dialog); box-shadow: var(--shadow-dialog);
 }
 .pb-dialog { position: relative; width: min(100%, 480px); max-height: calc(100dvh - 32px); overflow: auto; padding: var(--space-6); }
+.pb-dialog-body { display: contents; }
+/* A short landscape screen: the dialog is a flex column. The title stays, the body scrolls and the
+   actions stay in view under a hairline. The command palette lays itself out and is left alone. */
+@media (max-height: 420px) and (orientation: landscape) {
+  .pb-dialog-viewport:not([data-inline]):not(.pb-palette-viewport) { padding: var(--space-2); }
+  .pb-dialog:not([data-inline]):not(.pb-palette) {
+    display: flex; flex-direction: column; overflow: hidden; max-height: calc(100dvh - 16px);
+    padding: var(--space-4);
+  }
+  .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-body {
+    display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    /* A soft shadow at the foot shows only while more content waits below, so a cut line reads as scroll. */
+    background:
+      linear-gradient(var(--surface-dialog), var(--surface-dialog)) bottom / 100% 16px no-repeat local,
+      linear-gradient(to top, color-mix(in oklab, var(--foreground) 12%, transparent), transparent) bottom / 100% 16px no-repeat scroll;
+  }
+  .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-title,
+  .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-description { flex: none; }
+  .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-description { margin-bottom: var(--space-3); }
+  .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-actions {
+    flex: none; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border);
+  }
+}
 .pb-dialog-close { position: absolute; top: var(--space-3); right: var(--space-3); color: var(--muted-foreground); }
 .pb-dialog:has(.pb-dialog-close) .pb-dialog-title { padding-right: var(--space-8); }
 .pb-dialog[data-size="lg"] { width: min(100%, 720px); }
@@ -378,6 +438,13 @@ body {
 .pb-menu-item[data-highlighted], .pb-option[data-highlighted] { background: var(--surface-2); }
 .pb-menu-item[data-disabled], .pb-option[data-disabled] { opacity: 0.5; }
 .pb-menu-item[data-tone="destructive"] { color: var(--destructive); }
+/* A hairline sets the first destructive item apart from the safe ones above it. */
+.pb-menu-sep { height: 1px; margin: var(--space-1) calc(var(--space-1) * -1); background: var(--border); }
+/* A popup never outgrows the screen: it scrolls inside its own box, clamped to the room the
+   positioner measured around its anchor. */
+.pb-select-popup, .pb-combobox-popup { max-height: min(260px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
+.pb-menu { max-height: min(320px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
+.pb-popover { max-height: min(460px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
 .pb-option-indicator { margin-left: auto; }
 .pb-select-trigger { justify-content: space-between; min-width: 100px; width: auto; background: var(--card); }
 .pb-select-trigger[data-popup-open] { border-color: var(--ring); }
@@ -405,7 +472,8 @@ body {
 }
 .pb-tab-panel { padding-top: var(--space-4); min-width: 0; }
 .pb-tabs { min-width: 0; }
-@media (pointer: coarse), (max-width: 1024px) { .pb-tab { height: 44px; min-width: 44px; } }
+/* The label starts on the plumb line: a 44px touch box grows to the right of it, never around it. */
+@media (pointer: coarse), (max-width: 1024px) { .pb-tab { display: inline-flex; align-items: center; justify-content: flex-start; height: 44px; min-width: 44px; text-align: left; } }
 .pb-collapsible-trigger { display: inline-flex; align-items: center; gap: var(--space-1); }
 .pb-collapsible-trigger .pb-icon { transition: transform var(--fast) var(--ease); }
 .pb-collapsible-trigger[data-panel-open] .pb-icon { transform: rotate(90deg); }
@@ -447,7 +515,8 @@ body {
 /* Off-screen until it has focus, then a pill at the top left, above the sticky header. */
 .pb-skip {
   position: fixed; top: var(--space-2); left: var(--space-2); z-index: 70;
-  padding: var(--space-2) var(--space-4); border-radius: 999px;
+  display: inline-flex; align-items: center; min-height: 44px;
+  padding: 0 var(--space-4); border-radius: 999px;
   background: var(--foreground); color: var(--background); font-size: var(--text-13); font-weight: 600;
   text-decoration: none; transform: translateY(-200%);
 }

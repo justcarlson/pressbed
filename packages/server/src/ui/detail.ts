@@ -17,7 +17,7 @@ import {
 } from "../design-system/index.ts";
 import { type Model, Msg } from "./messages.ts";
 import {
-  accessSentence,
+  accessSentenceWhole,
   type Chrome,
   copyNoteOf,
   type DetailData,
@@ -26,6 +26,7 @@ import {
   humanSize,
   relativeAge,
   type VersionRow,
+  workspaceLabel,
 } from "./model.ts";
 import { copyBar, draftLink, noticeOf, shareDialog } from "./share.ts";
 
@@ -251,7 +252,16 @@ const versionTable = (h: H, chrome: Chrome, detail: DetailData) => {
                   h.th.attr("scope", "col").children("Version"),
                   hasCommit ? h.th.attr("scope", "col").children("Commit") : undefined,
                   hasRef
-                    ? h.th.class("pb-version-ref").attr("scope", "col").children("Ref")
+                    ? h.th
+                        .class("pb-version-ref")
+                        .attr("scope", "col")
+                        .children(
+                          h.span.class("pb-sr-only").children("Ref"),
+                          h.span
+                            .class("pb-version-ref-head")
+                            .attr("aria-hidden", "true")
+                            .children(h.span.children("Branch"), h.span.children("SHA")),
+                        )
                     : undefined,
                   h.th.attr("scope", "col").children("Published"),
                   h.th.class("pb-num").attr("scope", "col").children("Size"),
@@ -273,6 +283,9 @@ const versionTable = (h: H, chrome: Chrome, detail: DetailData) => {
                             h.span
                               .class("pb-version-num pb-tabular")
                               .children(`v${version.number}`),
+                            version.sha === ""
+                              ? undefined
+                              : h.code.class("pb-version-sha").children(version.sha.slice(0, 7)),
                             version.number === latest
                               ? Badge(h, { tone: "accent" }).children("Current")
                               : undefined,
@@ -360,6 +373,24 @@ const auditDrawer = (h: H, model: Model, detail: DetailData) => {
     children: [
       version === undefined
         ? undefined
+        : h.p
+            .class("pb-audit-context")
+            .children(
+              h.strong.class("pb-audit-title").children(detail.title),
+              h.span
+                .class("pb-muted")
+                .children(
+                  [
+                    `Version ${version.number} of ${detail.versions.length}`,
+                    version.branch,
+                    version.sha.slice(0, 7),
+                  ]
+                    .filter((part) => part !== "")
+                    .join(" · "),
+                ),
+            ),
+      version === undefined
+        ? undefined
         : h.dl.class("pb-dl pb-audit").children(
             version.audit
               .filter((field) => field.value.trim() !== "")
@@ -394,12 +425,11 @@ const auditDrawer = (h: H, model: Model, detail: DetailData) => {
 const dangerZone = (h: H, model: Model, detail: DetailData) => {
   const count = detail.versions.length;
   const link = draftLink(detail.sharing) === "" ? detail.shareUrl : draftLink(detail.sharing);
-  const urls =
-    count === 0
-      ? detail.shareUrl
-      : count === 1
-        ? versionUrl(detail, 1)
-        : `${versionUrl(detail, 1)} … /v/${latestOf(detail)?.number ?? count}`;
+  // The host and slug may shrink to an ellipsis. The version range after them never does.
+  const urlHead = count === 0 ? detail.shareUrl : detail.versionBase;
+  const urlTail =
+    count === 0 ? "" : count === 1 ? "/v/1" : `/v/1 … /v/${latestOf(detail)?.number ?? count}`;
+  const urls = `${urlHead}${urlTail}`;
   return h.section
     .class("pb-card pb-card-pad pb-danger")
     .attr("aria-labelledby", "pb-danger-title")
@@ -431,13 +461,21 @@ const dangerZone = (h: H, model: Model, detail: DetailData) => {
         onOpenChange: (open) => Msg.SetDelete({ open }),
         onConfirm: Msg.ConfirmedDelete(),
         children: [
-          h.div
-            .class("pb-delete-scope")
-            .children(
-              h.span.class("pb-field-label").children("Links that stop working"),
-              h.span.class("pb-mono pb-delete-url").children(link),
-              count === 0 ? undefined : h.span.class("pb-mono pb-delete-url").children(urls),
-            ),
+          h.div.class("pb-delete-scope").children(
+            h.span.class("pb-field-label").children("Links that stop working"),
+            h.span.class("pb-mono pb-delete-url").attr("title", link).children(link),
+            count === 0
+              ? undefined
+              : h.span
+                  .class("pb-mono pb-delete-url pb-delete-url-split")
+                  .attr("title", urls)
+                  .children(
+                    h.span.class("pb-delete-url-head").children(urlHead),
+                    urlTail === ""
+                      ? undefined
+                      : h.span.class("pb-delete-url-tail").children(urlTail),
+                  ),
+          ),
           h.label.class("pb-field").children(
             h.span
               .class("pb-field-label")
@@ -460,7 +498,7 @@ const accessCard = (h: H, detail: DetailData) =>
     .attr("aria-labelledby", "pb-access-title")
     .children(
       h.h2.attr("id", "pb-access-title").children("Access"),
-      h.p.children(accessSentence(detail.sharing)),
+      h.p.children(accessSentenceWhole(detail.sharing)),
       Button(h, { onPress: Msg.SetShare({ open: true }) }).children(
         Icon(h, "users", { size: 16 }),
         "Manage access",
@@ -518,7 +556,9 @@ const metaCard = (h: H, detail: DetailData) =>
         .class("pb-meta")
         .children(
           h.dt.children("Workspace"),
-          h.dd.children(detail.sharing.workspace === "" ? "—" : detail.sharing.workspace),
+          h.dd.children(
+            detail.sharing.workspace === "" ? "—" : workspaceLabel(detail.sharing.workspace),
+          ),
           detail.repo === "" ? undefined : h.dt.children("Repository"),
           detail.repo === "" ? undefined : h.dd.class("pb-mono").children(detail.repo),
         ),

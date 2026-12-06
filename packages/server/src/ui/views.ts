@@ -40,6 +40,7 @@ import {
   pathPrefix,
   queryOf,
   relativeAge,
+  roleName,
   SORT_LABELS,
   SORTS,
   snippetParts,
@@ -48,6 +49,7 @@ import {
   VIEW_LABELS,
   VIEWS,
   type ViewName,
+  workspaceLabel,
 } from "./model.ts";
 import { hasActiveFilter, type PaletteItem, paletteItems } from "./state.ts";
 
@@ -67,7 +69,7 @@ export const csrfInput = (h: H, csrf: string) =>
 // ---------------------------------------------------------------------------------------------
 
 const roleLabel = (chrome: Chrome): string =>
-  chrome.role === "" ? "Signed in" : chrome.role.charAt(0).toUpperCase() + chrome.role.slice(1);
+  chrome.role === "" ? "Signed in" : roleName(chrome.role);
 
 export const accountMenu = (h: H, chrome: Chrome, model: Model) => {
   const name = chrome.account === "" ? "Account" : chrome.account;
@@ -109,7 +111,9 @@ export const accountMenu = (h: H, chrome: Chrome, model: Model) => {
           h.span
             .class("pb-muted")
             .children(
-              chrome.workspaces.length === 0 ? "No workspace yet" : chrome.workspaces.join(", "),
+              chrome.workspaces.length === 0
+                ? "No workspace yet"
+                : chrome.workspaces.map(workspaceLabel).join(", "),
             ),
         ),
       h.div.class("pb-account-section").children(
@@ -198,7 +202,7 @@ const choice = (h: H, label: string, pressed: boolean, message: Msg) =>
   Button(h, { size: "sm", onPress: message })
     .class("pb-choice")
     .attr("aria-pressed", aria(pressed))
-    .children(label);
+    .children(pressed ? Icon(h, "check", { size: 12 }) : undefined, label);
 
 const field = (h: H, label: string, body: ReadonlyArray<unknown>) =>
   h.div.class("pb-field").children(h.span.class("pb-field-label").children(label), body as never);
@@ -262,7 +266,7 @@ const filterPanel = (h: H, chrome: Chrome, data: DashboardData) => [
           .class("pb-choice-row")
           .children(
             chrome.workspaces.map((workspace) =>
-              h.span.key(workspace).class("pb-tag").children(workspace),
+              h.span.key(workspace).class("pb-tag").children(workspaceLabel(workspace)),
             ),
           ),
       ]),
@@ -363,6 +367,7 @@ const toolbar = (h: H, chrome: Chrome, model: Model) => {
         ],
         popupClass: "pb-filter-panel",
         align: "end",
+        stayOnAxis: true,
         onOpenChange: (open) => Msg.SetFilter({ open }),
         children: filterPanel(h, chrome, data),
       }),
@@ -373,6 +378,7 @@ const toolbar = (h: H, chrome: Chrome, model: Model) => {
         triggerContent: [Icon(h, "sliders", { size: 14 }), "Display"],
         popupClass: "pb-display-panel",
         align: "end",
+        stayOnAxis: true,
         onOpenChange: (open) => Msg.SetDisplay({ open }),
         children: displayPanel(h, data),
       }),
@@ -540,6 +546,7 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
       "data-draft-row": "",
       "data-draft-id": id,
       "data-cursor": model.cursor === id ? "" : undefined,
+      "data-menu-open": model.rowMenu === id ? "" : undefined,
       "data-selected": selected ? "" : undefined,
       "data-archived": draft.archived ? "" : undefined,
       "data-disabled": draft.disabled ? "" : undefined,
@@ -571,6 +578,10 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
               .class("pb-row-title")
               .attrs({ href: draftPath(id, prefix), "data-col": "title" })
               .children(draft.title),
+        // On a narrow phone the badge sits beside the title, so the tags keep the whole second line.
+        draft.disabled
+          ? Badge(h, { tone: "warning" }).attr("data-row-disabled", "").children("Disabled")
+          : undefined,
         h.span.class("pb-row-desc").children(descriptionNodes(h, draft)),
       ),
       h.div.class("pb-row-meta").children(
@@ -588,11 +599,6 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
                   : undefined,
                 tags.length > 1
                   ? h.span.class("pb-tag pb-more-n").children(`+${tags.length - 1}`)
-                  : undefined,
-                draft.disabled
-                  ? h.span
-                      .class("pb-tag pb-more-all")
-                      .children(`${tags.length} tag${tags.length === 1 ? "" : "s"}`)
                   : undefined,
               ),
         h.div
@@ -650,7 +656,14 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
     );
 };
 
-const emptyState = (h: H, chrome: Chrome, data: DashboardData) => {
+/** The same terminal command the Connect page shows first: the default npx spec, then this server. */
+const CONNECT_NPX_SPEC = "github:justcarlson/pressbed";
+const shellWord = (text: string): string =>
+  /^[\w@%+=:,./-]+$/u.test(text) ? text : `'${text.replace(/'/gu, `'"'"'`)}'`;
+const connectCommand = (baseUrl: string): string =>
+  `npx -y ${CONNECT_NPX_SPEC} connect ${shellWord(baseUrl.replace(/\/+$/u, ""))}`;
+
+const emptyState = (h: H, chrome: Chrome, data: DashboardData, model: Model) => {
   if (hasActiveFilter(data)) {
     return EmptyState(h, {
       icon: "search",
@@ -671,7 +684,9 @@ const emptyState = (h: H, chrome: Chrome, data: DashboardData) => {
       icon: "terminal",
       title: "Connect to publish",
       description: "Connect your terminal or agent, then publish your first draft.",
-      command: "npx pressbed connect",
+      command: connectCommand(chrome.baseUrl),
+      onCopyCommand: Msg.Copy({ key: "empty-connect", text: connectCommand(chrome.baseUrl) }),
+      commandCopied: model.copied === "empty-connect",
       actions: [
         h.a
           .class("pb-button")
@@ -689,6 +704,13 @@ const emptyState = (h: H, chrome: Chrome, data: DashboardData) => {
             href: `${pathPrefix(chrome.baseUrl)}/connect#self-host`,
           })
           .children("Deploy your own"),
+        // Drafts others shared are one press away, so a quiet Active view never feels like a dead end.
+        data.counts.shared > 0
+          ? Button(h, { variant: "ghost", onPress: Msg.ChoseView({ view: "shared" }) }).children(
+              "Shared",
+              h.span.class("pb-btn-count pb-tabular").children(String(data.counts.shared)),
+            )
+          : undefined,
       ],
     });
   }
@@ -748,7 +770,7 @@ export const dashboardPage = (h: H, chrome: Chrome, model: Model) => {
     chips(h, data),
     favorites(h, model, pathPrefix(chrome.baseUrl)),
     data.drafts.length === 0
-      ? emptyState(h, chrome, data)
+      ? emptyState(h, chrome, data, model)
       : h.div
           .class("pb-list")
           .attrs({
@@ -830,7 +852,10 @@ export const palette = (h: H, chrome: Chrome, model: Model) => {
           items: items.map((item) => ({ value: item.value, label: item.label, group: item.group })),
           filter: "none",
           inline: true,
-          autoHighlight: true,
+          // The engine takes "always" (the first row is lit on open, not only after typing); the
+          // kit's Combobox schema types the field as a boolean.
+          // oxlint-disable-next-line executor/no-double-cast -- the engine's "always" mode is missing from the kit's prop type
+          autoHighlight: "always" as unknown as boolean,
         },
         onEmit: {
           RequestedOpen: () => undefined,
@@ -916,9 +941,9 @@ export const keysPage = (h: H, chrome: Chrome, keys: ReadonlyArray<KeyRow>) => [
         h.p
           .class("pb-page-sub")
           .children(
-            "Run ",
+            "In a terminal, run ",
             h.code.class("pb-cmd-pill").children("pressbed auth login"),
-            ", then paste a new key into the terminal.",
+            " and paste a new key when it asks.",
           ),
       ),
     h.section.class("pb-card pb-card-pad").children(
@@ -948,27 +973,20 @@ export const keysPage = (h: H, chrome: Chrome, keys: ReadonlyArray<KeyRow>) => [
     ),
     h.section.class("pb-card pb-card-pad").children(
       h.h2.children("Active keys"),
-      h.div.class("pb-table-wrap").children(
-        h.table.class("pb-table pb-keys-table").children(
-          h.thead.children(
-            h.tr.children(
-              h.th.children("Name"),
-              h.th.children("Created"),
-              h.th.children("Last used"),
-              keys.length === 0
-                ? undefined
-                : h.th.children(h.span.class("pb-sr-only").children("Action")),
-            ),
-          ),
-          h.tbody.children(
-            keys.length === 0
-              ? h.tr.children(
-                  h.td
-                    .class("pb-table-empty")
-                    .attr("colspan", "3")
-                    .children("No active keys yet. Generate one above."),
-                )
-              : keys.map((key) =>
+      keys.length === 0
+        ? h.p.class("pb-keys-empty").children("No active keys yet. Generate one above.")
+        : h.div.class("pb-table-wrap").children(
+            h.table.class("pb-table pb-keys-table").children(
+              h.thead.children(
+                h.tr.children(
+                  h.th.children("Name"),
+                  h.th.children("Created"),
+                  h.th.children("Last used"),
+                  h.th.children(h.span.class("pb-sr-only").children("Action")),
+                ),
+              ),
+              h.tbody.children(
+                keys.map((key) =>
                   h.tr.key(key.keyId).children(
                     h.td.children(key.name),
                     h.td.class("pb-tabular").children(keyTime(key.createdAt)),
@@ -995,9 +1013,9 @@ export const keysPage = (h: H, chrome: Chrome, keys: ReadonlyArray<KeyRow>) => [
                     ),
                   ),
                 ),
+              ),
+            ),
           ),
-        ),
-      ),
     ),
   ),
 ];
@@ -1102,8 +1120,9 @@ export const activatePage = (h: H, chrome: Chrome, data: ActivateData) => {
               ),
             h.p.children(
               data.publishTo.length > 0
-                ? `This creates a 90-day key that can publish to: ${data.publishTo.join(", ")}.`
+                ? `This creates a 90-day key that can publish to: ${data.publishTo.map(workspaceLabel).join(", ")}.`
                 : "This creates a 90-day key. Your account cannot publish to a workspace yet.",
+              " Approving lets the CLI publish drafts as you until you revoke the key.",
             ),
             data.isAdmin
               ? h.p.class("pb-muted").children("The key acts as an admin on this server.")

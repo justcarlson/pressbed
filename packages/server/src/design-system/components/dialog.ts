@@ -76,7 +76,8 @@ export const PbDialog = <M, C extends View.Children<M> = [], F extends View.Chil
                     dialog
                       .description(h.p.class("pb-dialog-description"))
                       .children(options.description),
-                  options.children,
+                  options.children !== undefined &&
+                    h.div.class("pb-dialog-body").children(options.children),
                   options.footer !== undefined &&
                     h.div.class("pb-dialog-actions").children(options.footer),
                 ),
@@ -135,7 +136,8 @@ export const PbAlertDialog = <M, C extends View.Children<M> = []>(
             dialog.popup(h.div.class("pb-dialog pb-popup")).children(
               dialog.title(h.h2.class("pb-dialog-title")).children(options.title),
               dialog.description(h.p.class("pb-dialog-description")).children(options.description),
-              options.children,
+              options.children !== undefined &&
+                h.div.class("pb-dialog-body").children(options.children),
               h.div.class("pb-dialog-actions").children(
                 dialog
                   .close(dialog.initialFocus(Button(h)))

@@ -37,6 +37,8 @@ export const PbSelect = <M>(h: Html.H<M>, options: PbSelectOptions<M>) => {
       value: options.value,
       // Open below the trigger. The kit default covers the trigger with the selected item.
       alignItemWithTrigger: false,
+      // Flip above the trigger when there is no room below, and keep 12px from every edge.
+      collisionPadding: 12,
       items: kitItems(options.items),
       ...(options.name === undefined ? {} : { name: options.name }),
     },

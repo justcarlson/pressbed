@@ -423,11 +423,30 @@ export const normalizeVersion = (raw: unknown, audit: boolean): VersionRow | und
 
 const VISIBILITY_ORDER = ["private", "workspace", "authenticated", "link"] as const;
 
+const ROLE_LABELS: Readonly<Record<string, string>> = {
+  owner: "Workspace owner",
+  admin: "Admin",
+  editor: "Editor",
+  viewer: "Viewer",
+};
+
+/** The signed-in role as people read it, or "" when the role is not known. */
+export const roleName = (role: string): string =>
+  role === "" ? "" : (ROLE_LABELS[role] ?? `${role.charAt(0).toUpperCase()}${role.slice(1)}`);
+
+/** A workspace slug as people read it: "design-ops" is "Design Ops", "owner" is "Owner". */
+export const workspaceLabel = (name: string): string =>
+  name
+    .split(/[-_\s]+/u)
+    .filter((word) => word !== "")
+    .map((word) => `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`)
+    .join(" ");
+
 export const accessLabel = (visibility: string, workspace: string): string =>
   visibility === "workspace"
     ? workspace === ""
       ? "Everyone in this workspace"
-      : `Everyone in the ${workspace} workspace`
+      : `Everyone in the ${workspaceLabel(workspace)} workspace`
     : visibility === "authenticated"
       ? "Anyone signed in"
       : visibility === "link"
@@ -466,7 +485,7 @@ export const normalizeSharing = (raw: unknown): SharingData => {
       text(item["displayName"]) !== ""
         ? text(item["displayName"])
         : type === "workspace"
-          ? `${value} workspace`
+          ? `${workspaceLabel(value)} workspace`
           : value;
     const groupCount = counts.get(value) ?? 0;
     const sub =
@@ -583,7 +602,7 @@ const defaultCopyNote = (
   if (visibility === "workspace") {
     return workspace === ""
       ? "members of this workspace can open it"
-      : `members of the ${workspace} workspace can open it`;
+      : `members of the ${workspaceLabel(workspace)} workspace can open it`;
   }
   const editors = grants.filter((grant) => grant.role === "editor").map((grant) => grant.name);
   const viewers = grants.filter((grant) => grant.role !== "editor").map((grant) => grant.name);
@@ -612,6 +631,10 @@ export const accessSentence = (sharing: SharingData): string => {
     names.length === 0 ? "" : ` ${joinNames(names)} can ${action}.`;
   return `${open}${verb(editors, "edit")}${verb(viewers, "view")}`;
 };
+
+/** `accessSentence` for the screen: a hyphen inside a name never breaks the line (`design-ops`). */
+export const accessSentenceWhole = (sharing: SharingData): string =>
+  accessSentence(sharing).replace(/(\w)-(?=\w)/g, "$1‑");
 
 /** `62.5 KB` with a no-break space: a size for people. The exact byte count goes in a tooltip. */
 export const humanSize = (bytes: number): string => {

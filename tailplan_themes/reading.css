@@ -45,8 +45,9 @@ main > .table-wrap { width: max-content; min-width: min(100%, 690px); max-width:
 @media screen and (min-width: 641px) and (max-width: 1199px) {
   th, td { min-width: 10rem; }
 }
-/* On screen, leave room under Safari's floating URL pill. Phones also get tighter gutters. */
+/* On screen, reserve the top safe area for standalone views and room under Safari's floating URL pill. */
 @media screen {
+  html { padding-top: env(safe-area-inset-top, 0px); }
   main { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
 }
 @media screen and (max-width: 480px) {

@@ -406,7 +406,7 @@ export const render = (
     const metadata = htmlEscape(canonical(frozen));
     const doc =
       '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">' +
-      '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' +
       themeColorMetas(target) +
       `<meta name="tailplan-theme" content="${metadata}">` +
       `<title>${htmlEscape(title)}</title><style>${styleCss}</style></head>` +

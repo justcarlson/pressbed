@@ -5,7 +5,7 @@
  */
 
 export const MANAGEMENT_CSS = `
-:root { --sticky-top: calc(var(--header-h) + 41px); }
+:root { --sticky-top: calc(var(--header-h) + 41px + env(safe-area-inset-top, 0px)); }
 .pb-kbd-mac { display: none; }
 /* :where() keeps the platform switch at one class of specificity, so a media query that hides a
    shortcut badge (a phone, a touch screen) always wins over it. */
@@ -352,15 +352,15 @@ export const MANAGEMENT_CSS = `
    opens as a sheet along the bottom edge and never covers the subnav or the toolbar. */
 @media (max-width: 420px) and (max-height: 640px) {
   .pb-positioner:popover-open:has(> .pb-menu) {
-    position: fixed !important; inset: auto 12px 12px 12px !important; transform: none !important; width: auto !important;
+    position: fixed !important; inset: auto calc(12px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)) !important; transform: none !important; width: auto !important;
     max-width: none !important; display: flex; justify-content: center;
   }
-  .pb-positioner:popover-open > .pb-menu { width: 100%; max-height: calc(100dvh - 140px); overflow-y: auto; }
+  .pb-positioner:popover-open > .pb-menu { width: 100%; max-height: calc(100dvh - 140px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
 }
 
 /* Short landscape: dense rows, no favorites strip */
 @media (max-height: 420px) and (orientation: landscape) {
-  :root { --sticky-top: calc(var(--header-h) + 37px); }
+  :root { --sticky-top: calc(var(--header-h) + 37px + env(safe-area-inset-top, 0px)); }
   .pb-subnav a { height: 36px; }
   .pb-main { padding-top: var(--space-2); }
   .pb-page-head { margin-bottom: var(--space-1); }
@@ -378,11 +378,11 @@ export const MANAGEMENT_CSS = `
    menu opens as a two-column sheet along the bottom edge. */
 @media (max-height: 420px) and (orientation: landscape) {
   .pb-positioner:has(> .pb-popover.pb-filter-panel), .pb-positioner:has(> .pb-popover.pb-display-panel) {
-    position: fixed !important; top: 56px !important; left: 12px !important; right: auto !important; bottom: auto !important;
-    transform: none !important; width: min(378px, calc(100vw - 24px)) !important; max-width: none !important;
+    position: fixed !important; top: calc(56px + env(safe-area-inset-top, 0px)) !important; left: calc(12px + env(safe-area-inset-left, 0px)) !important; right: auto !important; bottom: auto !important;
+    transform: none !important; width: min(378px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))) !important; max-width: none !important;
   }
   .pb-popover.pb-filter-panel, .pb-popover.pb-display-panel {
-    width: 100%; max-width: none; min-width: 0; padding: var(--space-3); max-height: calc(100dvh - 68px); overflow-y: auto;
+    width: 100%; max-width: none; min-width: 0; padding: var(--space-3); max-height: calc(100dvh - 68px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto;
   }
   /* The sheet stays left of the Filter and Display buttons, so both stay reachable. One column gives
      the repository chip the full row, so it reads on one line, and Tags wrap into even rows. */
@@ -390,12 +390,12 @@ export const MANAGEMENT_CSS = `
   /* A long repository name wraps inside the sheet instead of running past its edge. */
   .pb-popover.pb-filter-panel .pb-choice { max-width: 100%; min-width: 0; height: auto; min-height: var(--control-sm); padding-block: 4px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
   .pb-positioner:popover-open:has(> .pb-menu) {
-    position: fixed !important; inset: auto 12px 12px 12px !important; transform: none !important; width: auto !important;
+    position: fixed !important; inset: auto calc(12px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)) !important; transform: none !important; width: auto !important;
     max-width: none !important; display: flex; justify-content: center;
   }
   .pb-positioner:popover-open > .pb-menu {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; padding: var(--space-2);
-    width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 64px); overflow-y: auto;
+    width: min(440px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); max-height: calc(100dvh - 64px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto;
   }
   .pb-menu > .pb-menu-sep { grid-column: 1 / -1; margin: 2px calc(var(--space-2) * -1); }
 }
@@ -405,7 +405,7 @@ export const MANAGEMENT_CSS = `
 @media (max-height: 420px) and (orientation: landscape) {
   .pb-select-popup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; min-width: min(520px, calc(100vw - 24px)); max-width: calc(100vw - 24px); }
   .pb-select-popup .pb-option { min-width: 0; }
-  .pb-drawer { max-height: 92dvh; padding: var(--space-3) var(--space-4) var(--space-5); }
+  .pb-drawer { max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top, 0px))); padding: calc(var(--space-3) + env(safe-area-inset-top, 0px)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-5) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
   .pb-drawer-handle { margin-bottom: var(--space-2); }
   .pb-drawer-header { margin-bottom: var(--space-1); }
   .pb-drawer .pb-dialog-description { margin-bottom: var(--space-2); }
@@ -417,7 +417,7 @@ export const MANAGEMENT_CSS = `
 .pb-bulk {
   position: fixed; left: 50%; bottom: var(--safe-bottom); z-index: 45; transform: translateX(-50%);
   display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3);
-  max-width: calc(100vw - 24px); background: var(--card); border: 1px solid var(--border-strong);
+  max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); background: var(--card); border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay);
 }
 /* On a narrow screen the bulk bar spans the bottom, so a toast sits above it instead of under it. */
@@ -430,10 +430,10 @@ export const MANAGEMENT_CSS = `
 .pb-list[aria-busy="true"] { opacity: 0.6; transition: opacity var(--fast) var(--ease); }
 
 /* Command palette */
-.pb-palette-viewport { align-items: start; padding: 15vh var(--space-4) var(--space-4); }
+.pb-palette-viewport { align-items: start; padding: calc(15vh + env(safe-area-inset-top, 0px)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
 /* On a short screen the palette sits near the top, so its footer is never pushed below the fold. */
-@media (max-height: 700px) { .pb-palette-viewport { padding-top: var(--space-4); } }
-.pb-palette { width: min(100%, 600px); padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: min(640px, calc(100dvh - 15vh - 24px)); }
+@media (max-height: 700px) { .pb-palette-viewport { padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px)); } }
+.pb-palette { width: min(100%, 600px); padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: min(640px, calc(100dvh - 15vh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); }
 .pb-palette-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; max-height: inherit; }
 .pb-palette-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
 .pb-palette-input { display: flex; flex: none; align-items: center; gap: var(--space-3); height: 48px; padding: 0 var(--space-4); border-bottom: 1px solid var(--border); }
@@ -450,11 +450,11 @@ export const MANAGEMENT_CSS = `
   .pb-palette-close { display: inline-flex; min-width: 44px; min-height: 44px; }
   .pb-palette-input { padding-right: var(--space-2); }
 }
-@media (max-height: 700px) { .pb-palette { max-height: calc(100dvh - 32px); } }
+@media (max-height: 700px) { .pb-palette { max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); } }
 /* A short tablet or unfolded landscape screen: the palette starts under the 48px topbar, never over it. */
 @media (min-width: 768px) and (max-height: 700px) {
-  .pb-palette-viewport { padding-top: 56px; padding-bottom: var(--space-4); }
-  .pb-palette { max-height: calc(100dvh - 72px); }
+  .pb-palette-viewport { padding-top: calc(56px + env(safe-area-inset-top, 0px)); padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
+  .pb-palette { max-height: calc(100dvh - 72px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
 }
 .pb-palette-list {
   flex: 1 1 auto; overflow-y: auto; padding: var(--space-2) var(--space-2) var(--space-2); min-height: 0; overscroll-behavior: contain;
@@ -483,7 +483,7 @@ export const MANAGEMENT_CSS = `
 @media (pointer: coarse), (max-width: 1024px) { .pb-palette-foot { display: none; } }
 @media (max-width: 767px) {
   .pb-palette-viewport { padding: 0; }
-  .pb-palette { width: 100%; height: 100dvh; max-height: none; border-radius: 0; border: 0; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .pb-palette { width: 100%; height: 100dvh; max-height: none; border-radius: 0; border: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
   .pb-palette-foot { display: none; }
   .pb-palette-close { display: inline-flex; }
   .pb-palette-input { height: 56px; padding-right: var(--space-2); }
@@ -544,7 +544,7 @@ export const MANAGEMENT_CSS = `
 .pb-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .pb-actions form { margin: 0; }
 .pb-key-value { font: var(--text-14)/1.4 var(--font-mono); }
-.pb-auth-page { min-height: 100dvh; display: grid; place-items: center; padding: var(--space-4) var(--space-4) max(var(--space-4), 8vh); }
+.pb-auth-page { min-height: 100dvh; display: grid; place-items: center; padding: calc(var(--space-4) + env(safe-area-inset-top, 0px)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) max(calc(var(--space-4) + env(safe-area-inset-bottom, 0px)), 8vh) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
 .pb-auth-card { width: min(100%, 380px); padding: var(--space-6); display: grid; gap: var(--space-4); box-shadow: var(--shadow-card); }
 .pb-auth-card-wide { width: min(100%, 460px); }
 .pb-auth-head { display: grid; justify-items: start; gap: var(--space-2); }
@@ -568,7 +568,7 @@ export const MANAGEMENT_CSS = `
   .pb-auth-page { place-items: safe center; overflow: auto; }
 }
 @media (max-height: 440px) {
-  .pb-auth-page { min-height: 100dvh; padding: var(--space-3) var(--space-4); }
+  .pb-auth-page { min-height: 100dvh; padding: calc(var(--space-3) + env(safe-area-inset-top, 0px)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-3) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
   .pb-auth-card { padding: var(--space-4) var(--space-5); gap: var(--space-3); }
   .pb-auth-head { gap: var(--space-1); }
   .pb-auth-head .pb-mark-svg { width: 24px; height: 24px; margin-left: calc(-24px * 2 / 24); }
@@ -874,7 +874,7 @@ export const MANAGEMENT_CSS = `
 /* Touch: every control on a phone or a coarse pointer is at least 44px. */
 @media (pointer: coarse), (max-width: 1024px) {
   /* Subnav links grow to 44px here (plus 1px header border), so sticky group headers clear them. */
-  :root { --sticky-top: calc(var(--header-h) + 45px); }
+  :root { --sticky-top: calc(var(--header-h) + 45px + env(safe-area-inset-top, 0px)); }
   /* A 44px hit area centered on the 24px glyph: 10px of negative margin on each side keeps the glyph
      on the gutter line and the breadcrumb exactly one 12px bar gap after it. */
   .pb-mark { width: 44px; height: 44px; align-items: center; justify-content: center; margin: 0 -10px; }

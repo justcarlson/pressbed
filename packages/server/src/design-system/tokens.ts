@@ -364,7 +364,7 @@ body {
 .pb-table tr:last-child td { border-bottom: 0; }
 
 /* Overlays: dialog, alert dialog, drawer, popover, menu, select, combobox, tooltip */
-.pb-dialog-viewport { position: fixed; inset: 0; display: grid; place-items: center; padding: var(--space-4); }
+.pb-dialog-viewport { position: fixed; inset: 0; display: grid; place-items: center; padding: calc(var(--space-4) + env(safe-area-inset-top, 0px)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
 .pb-dialog-viewport[data-inline] { position: static; inset: auto; display: block; padding: 0; }
 .pb-dialog, .pb-overlay {
   background: var(--card); color: var(--foreground); border: 1px solid var(--border-strong);
@@ -373,14 +373,14 @@ body {
 .pb-dialog:not([data-inline]), .pb-drawer {
   background: var(--surface-dialog); border-color: var(--border-dialog); box-shadow: var(--shadow-dialog);
 }
-.pb-dialog { position: relative; width: min(100%, 480px); max-height: calc(100dvh - 32px); overflow: auto; padding: var(--space-6); }
+.pb-dialog { position: relative; width: min(100%, 480px); max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow: auto; padding: var(--space-6); }
 .pb-dialog-body { display: contents; }
 /* A short landscape screen: the dialog is a flex column. The title stays, the body scrolls and the
    actions stay in view under a hairline. The command palette lays itself out and is left alone. */
 @media (max-height: 420px) and (orientation: landscape) {
-  .pb-dialog-viewport:not([data-inline]):not(.pb-palette-viewport) { padding: var(--space-2); }
+  .pb-dialog-viewport:not([data-inline]):not(.pb-palette-viewport) { padding: calc(var(--space-2) + env(safe-area-inset-top, 0px)) calc(var(--space-2) + env(safe-area-inset-right, 0px)) calc(var(--space-2) + env(safe-area-inset-bottom, 0px)) calc(var(--space-2) + env(safe-area-inset-left, 0px)); }
   .pb-dialog:not([data-inline]):not(.pb-palette) {
-    display: flex; flex-direction: column; overflow: hidden; max-height: calc(100dvh - 16px);
+    display: flex; flex-direction: column; overflow: hidden; max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     padding: var(--space-4);
   }
   .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-body {
@@ -407,7 +407,7 @@ body {
 .pb-dialog[hidden] { display: none; }
 .pb-drawer-viewport { position: fixed; inset: 0; display: flex; align-items: flex-end; }
 .pb-drawer {
-  width: 100%; max-height: 85dvh; overflow: auto; padding: var(--space-4) var(--space-4) var(--safe-bottom);
+  width: 100%; max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top, 0px))); overflow: auto; padding: var(--space-4) calc(var(--space-4) + env(safe-area-inset-right, 0px)) var(--safe-bottom) calc(var(--space-4) + env(safe-area-inset-left, 0px));
   background: var(--card); border-top: 1px solid var(--border-strong);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--shadow-overlay);
   transform: translateY(var(--drawer-swipe-movement-y, 0px));
@@ -422,7 +422,7 @@ body {
 .pb-drawer[data-starting-style], .pb-drawer[data-ending-style] { transform: translateY(100%); }
 @media (min-width: 768px) {
   .pb-drawer-viewport { justify-content: flex-end; align-items: stretch; }
-  .pb-drawer { width: 420px; max-height: none; border-radius: 0; border-top: 0; border-left: 1px solid var(--border-strong); }
+  .pb-drawer { width: calc(420px + env(safe-area-inset-right, 0px)); max-height: none; padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px)); border-radius: 0; border-top: 0; border-left: 1px solid var(--border-strong); }
   .pb-drawer[data-starting-style], .pb-drawer[data-ending-style] { transform: translateX(100%); }
 }
 .pb-overlay, .pb-popover, .pb-menu, .pb-select-popup, .pb-combobox-popup {
@@ -489,8 +489,8 @@ body {
 
 /* Toasts */
 .pb-toasts {
-  position: fixed; inset: auto var(--space-4) var(--safe-bottom) auto; height: 0; z-index: 50;
-  width: min(360px, calc(100vw - 32px)); border: 0; padding: 0; margin: 0; background: none; overflow: visible;
+  position: fixed; inset: auto calc(var(--space-4) + env(safe-area-inset-right, 0px)) var(--safe-bottom) auto; height: 0; z-index: 50;
+  width: min(360px, calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); border: 0; padding: 0; margin: 0; background: none; overflow: visible;
 }
 .pb-toast {
   position: absolute; right: 0; bottom: 0; width: 100%;
@@ -515,16 +515,16 @@ body {
 .pb-shell { min-height: 100dvh; padding-bottom: var(--safe-bottom); }
 /* Off-screen until it has focus, then a pill at the top left, above the sticky header. */
 .pb-skip {
-  position: fixed; top: var(--space-2); left: var(--space-2); z-index: 70;
+  position: fixed; top: calc(var(--space-2) + env(safe-area-inset-top, 0px)); left: calc(var(--space-2) + env(safe-area-inset-left, 0px)); z-index: 70;
   display: inline-flex; align-items: center; min-height: 44px;
   padding: 0 var(--space-4); border-radius: 999px;
   background: var(--foreground); color: var(--background); font-size: var(--text-13); font-weight: 600;
   text-decoration: none; transform: translateY(-200%);
 }
 .pb-skip:focus-visible { transform: none; outline: 2px solid var(--ring); outline-offset: 2px; }
-.pb-container { width: 100%; max-width: var(--container); margin: 0 auto; padding: 0 var(--gutter); }
+.pb-container { width: 100%; max-width: var(--container); margin: 0 auto; padding: 0 calc(var(--gutter) + env(safe-area-inset-right, 0px)) 0 calc(var(--gutter) + env(safe-area-inset-left, 0px)); }
 .pb-header {
-  position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--background) 85%, transparent);
+  position: sticky; top: 0; z-index: 40; padding-top: env(safe-area-inset-top, 0px); background: color-mix(in srgb, var(--background) 85%, transparent);
   backdrop-filter: saturate(1.8) blur(12px); border-bottom: 1px solid var(--border);
 }
 .pb-header-bar { display: flex; align-items: center; gap: var(--space-3); height: var(--header-h); }

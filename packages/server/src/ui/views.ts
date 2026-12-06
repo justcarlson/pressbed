@@ -763,7 +763,7 @@ export const dashboardPage = (h: H, chrome: Chrome, model: Model) => {
   const data = model.data;
   const groups = groupDrafts(data.drafts, data.group, chrome.now);
   return [
-    h.div.class("pb-page-head").children(h.h1.children("Drafts")),
+    h.div.class("pb-page-head pb-page-head-list").children(h.h1.children("Drafts")),
     model.notice === ""
       ? undefined
       : h.p.class("pb-notice").attr("role", "alert").children(model.notice),

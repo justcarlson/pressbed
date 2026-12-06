@@ -157,7 +157,6 @@ export const Msg = UiSchema.TaggedEnum({
   ChoseAccess: { value: Schema.String },
   ChoseWorkspace: { value: Schema.String },
   LoadedSharing: { sharing: SharingData },
-  ClosedSharePage: {},
   // Connect
   ChoseConnectTab: { value: Schema.String },
 });

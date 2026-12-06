@@ -373,6 +373,24 @@ const auditDrawer = (h: H, model: Model, detail: DetailData) => {
     children: [
       version === undefined
         ? undefined
+        : h.p
+            .class("pb-audit-context")
+            .children(
+              h.strong.class("pb-audit-title").children(detail.title),
+              h.span
+                .class("pb-muted")
+                .children(
+                  [
+                    `Version ${version.number} of ${detail.versions.length}`,
+                    version.branch,
+                    version.sha.slice(0, 7),
+                  ]
+                    .filter((part) => part !== "")
+                    .join(" · "),
+                ),
+            ),
+      version === undefined
+        ? undefined
         : h.dl.class("pb-dl pb-audit").children(
             version.audit
               .filter((field) => field.value.trim() !== "")

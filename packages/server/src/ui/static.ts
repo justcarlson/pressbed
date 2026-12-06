@@ -99,8 +99,10 @@ export const SignInPage = Html.component({
             h.p
               .class("pb-auth-note")
               .children(
-                "Paste a key from API keys, or run ",
-                h.code.class("pb-cmd-pill").children("pressbed auth login"),
+                "Paste a key from API keys, ",
+                h.span
+                  .class("pb-keep")
+                  .children("or run ", h.code.class("pb-cmd-pill").children("pressbed auth login")),
                 " from your terminal.",
               ),
           )

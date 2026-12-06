@@ -214,10 +214,17 @@ const workspacePicker = (h: H, model: Model, sharing: SharingData) => {
   });
 };
 
-const generalAccess = (h: H, model: Model, sharing: SharingData) =>
-  h.section
+const generalAccess = (h: H, model: Model, sharing: SharingData) => {
+  const picker = workspacePicker(h, model, sharing);
+  const sentence = accessSentenceWhole(sharing);
+  // A short sentence beside a lone select reads as one line on a short screen; a long one stacks below at full width.
+  const inline = picker === undefined && sentence.length <= 40;
+  return h.section
     .class("pb-share-access")
-    .attr("aria-labelledby", "pb-share-access-title")
+    .attrs({
+      "aria-labelledby": "pb-share-access-title",
+      "data-helper": inline ? "inline" : "stacked",
+    })
     .children(
       h.h3.attr("id", "pb-share-access-title").children("General access"),
       h.div.class("pb-share-access-row").children(
@@ -234,10 +241,11 @@ const generalAccess = (h: H, model: Model, sharing: SharingData) =>
           onOpenChange: (open) => Msg.SetSelect({ key: "access", open }),
           onPick: (value) => Msg.ChoseAccess({ value }),
         }),
-        workspacePicker(h, model, sharing),
+        picker,
       ),
-      h.p.class("pb-share-helper").children(accessSentenceWhole(sharing)),
+      h.p.class("pb-share-helper").children(sentence),
     );
+};
 
 const footer = (h: H, model: Model, sharing: SharingData, title: string) => {
   const url = draftLink(sharing);

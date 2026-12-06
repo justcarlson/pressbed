@@ -40,6 +40,7 @@ import {
   pathPrefix,
   queryOf,
   relativeAge,
+  roleName,
   SORT_LABELS,
   SORTS,
   snippetParts,
@@ -67,17 +68,8 @@ export const csrfInput = (h: H, csrf: string) =>
 // Shell and account menu
 // ---------------------------------------------------------------------------------------------
 
-const ROLE_LABELS: Readonly<Record<string, string>> = {
-  owner: "Workspace owner",
-  admin: "Admin",
-  editor: "Editor",
-  viewer: "Viewer",
-};
-
 const roleLabel = (chrome: Chrome): string =>
-  chrome.role === ""
-    ? "Signed in"
-    : (ROLE_LABELS[chrome.role] ?? chrome.role.charAt(0).toUpperCase() + chrome.role.slice(1));
+  chrome.role === "" ? "Signed in" : roleName(chrome.role);
 
 export const accountMenu = (h: H, chrome: Chrome, model: Model) => {
   const name = chrome.account === "" ? "Account" : chrome.account;
@@ -586,6 +578,10 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
               .class("pb-row-title")
               .attrs({ href: draftPath(id, prefix), "data-col": "title" })
               .children(draft.title),
+        // On a narrow phone the badge sits beside the title, so the tags keep the whole second line.
+        draft.disabled
+          ? Badge(h, { tone: "warning" }).attr("data-row-disabled", "").children("Disabled")
+          : undefined,
         h.span.class("pb-row-desc").children(descriptionNodes(h, draft)),
       ),
       h.div.class("pb-row-meta").children(

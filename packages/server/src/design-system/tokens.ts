@@ -445,9 +445,6 @@ body {
 .pb-select-popup, .pb-combobox-popup { max-height: min(260px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
 .pb-menu { max-height: min(320px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
 .pb-popover { max-height: min(460px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
-@media (max-height: 420px) and (orientation: landscape) {
-  .pb-select-popup .pb-option, .pb-combobox-popup .pb-option { min-height: 36px; }
-}
 .pb-option-indicator { margin-left: auto; }
 .pb-select-trigger { justify-content: space-between; min-width: 100px; width: auto; background: var(--card); }
 .pb-select-trigger[data-popup-open] { border-color: var(--ring); }

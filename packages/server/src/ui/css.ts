@@ -70,6 +70,15 @@ export const MANAGEMENT_CSS = `
   .pb-popover.pb-filter-panel, .pb-popover.pb-display-panel { gap: var(--space-2); padding: var(--space-2) var(--space-3); max-height: min(220px, var(--available-height, calc(100dvh - 24px))); }
   .pb-popover.pb-filter-panel .pb-field, .pb-popover.pb-display-panel .pb-field { gap: 2px; }
 }
+/* Wide enough for two columns: every section sits whole beside the next, so no section is sliced by the
+   panel's height and the panel stays short enough to sit beside its trigger. */
+@media (max-height: 440px) and (min-width: 480px) {
+  .pb-popover.pb-filter-panel, .pb-popover.pb-display-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-3); row-gap: var(--space-2);
+    width: min(520px, calc(100vw - 24px)); max-width: none; min-width: 0; align-content: start;
+  }
+  .pb-popover.pb-filter-panel > .pb-field, .pb-popover.pb-display-panel > .pb-field { min-width: 0; align-content: start; }
+}
 .pb-field { display: grid; gap: var(--space-1); }
 .pb-field > .pb-field-label { color: var(--muted-foreground); font-size: var(--text-12); font-weight: 500; }
 .pb-choice-row { display: flex; flex-wrap: wrap; gap: var(--space-1); }
@@ -153,6 +162,7 @@ export const MANAGEMENT_CSS = `
 .pb-row-title { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--foreground); text-decoration: none; }
 .pb-row-title::after { content: ""; position: absolute; inset: 0; z-index: 0; }
 .pb-row-desc { min-width: 0; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); font-size: var(--text-13); }
+.pb-row-main > .pb-badge[data-row-disabled] { display: none; }
 .pb-row-desc mark { background: color-mix(in srgb, var(--warning) 30%, transparent); color: inherit; border-radius: 2px; }
 .pb-row-meta { display: contents; }
 .pb-row-tags { display: flex; align-items: center; gap: var(--space-1); min-width: 0; overflow: hidden; }
@@ -270,6 +280,10 @@ export const MANAGEMENT_CSS = `
   .pb-view-tabs { gap: 0; }
   .pb-view-tab { padding: 0 8px; gap: 4px; }
   .pb-row > .pb-row-meta { column-gap: var(--space-2); }
+  /* A disabled draft's badge moves up beside its title, so the tags keep the whole second line. */
+  .pb-row-main > .pb-badge[data-row-disabled] { display: inline-flex; flex: none; align-self: center; }
+  .pb-row[data-disabled] .pb-row-access { display: none; }
+  .pb-toolbar { margin-bottom: var(--space-3); }
 }
 /* The folded phone (382px): five tabs plus their counts still end inside the right gutter. */
 @media (max-width: 400px) {
@@ -279,7 +293,7 @@ export const MANAGEMENT_CSS = `
   .pb-toolbar-right .pb-popover-root .pb-button { padding: 0 10px; }
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
-  .pb-toolbar { gap: var(--space-1); margin-bottom: var(--space-1); }
+  .pb-toolbar { gap: var(--space-1); margin-bottom: var(--space-3); }
   .pb-subnav a { height: 36px; }
   .pb-fav { margin-bottom: var(--space-1); }
 }
@@ -365,7 +379,7 @@ export const MANAGEMENT_CSS = `
 /* One column, one left edge: the heading and every card under it share this width. */
 .pb-page-narrow { width: 100%; max-width: 640px; margin-inline: 0 auto; }
 /* The activate description ends where the card below it ends. */
-.pb-activate .pb-page-sub { max-width: none; }
+.pb-activate .pb-page-sub { max-width: 640px; }
 /* On a tablet the narrow page fills the content area, so cards end on the header's right gutter. */
 @media (max-width: 820px) { .pb-page-narrow { max-width: none; } }
 .pb-card-pad { padding: var(--space-6); }
@@ -426,12 +440,14 @@ export const MANAGEMENT_CSS = `
 .pb-auth-divider { display: flex; align-items: center; gap: var(--space-3); color: var(--muted-foreground); font-size: var(--text-12); }
 .pb-auth-divider::before, .pb-auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .pb-auth-note { margin: 0; color: var(--muted-foreground); font-size: var(--text-12); }
+.pb-auth-note { text-wrap: balance; }
+.pb-auth-note .pb-keep { white-space: nowrap; }
+/* A short screen: the card sits centered with equal air above and below, and scrolls only when it must. */
 @media (max-height: 420px) and (orientation: landscape) {
-  .pb-auth-page { place-items: start center; overflow: auto; }
+  .pb-auth-page { place-items: safe center; overflow: auto; }
 }
-/* A short screen: less air above and below the sign-in card, so its last helper line stays on screen. */
 @media (max-height: 440px) {
-  .pb-auth-page { min-height: 0; padding: var(--space-2) var(--space-4) var(--space-3); }
+  .pb-auth-page { min-height: 100dvh; padding: var(--space-3) var(--space-4); }
   .pb-auth-card { padding: var(--space-4) var(--space-5); gap: var(--space-3); }
   .pb-auth-head { gap: var(--space-1); }
   .pb-auth-head .pb-mark-svg { width: 24px; height: 24px; margin-left: calc(-24px * 2 / 24); }
@@ -522,6 +538,9 @@ export const MANAGEMENT_CSS = `
 .pb-meta-url .pb-icon-button { flex: none; }
 .pb-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 /* Audit inspector: label and value on a hairline grid, values in one mono column. */
+.pb-audit-context { display: grid; gap: 2px; margin: 0 0 var(--space-3); padding-bottom: var(--space-3); border-bottom: 1px solid var(--border); font-size: var(--text-13); }
+.pb-audit-title { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.pb-audit-context .pb-muted { font-size: var(--text-12); overflow-wrap: anywhere; }
 .pb-audit { grid-template-columns: minmax(88px, max-content) minmax(0, 1fr); gap: 0; font-size: var(--text-13); align-items: stretch; }
 .pb-audit dt, .pb-audit dd { padding: var(--space-2) 0; border-top: 1px solid var(--border); min-height: 40px; display: flex; align-items: center; }
 .pb-audit dt { padding-right: var(--space-4); }
@@ -568,8 +587,10 @@ export const MANAGEMENT_CSS = `
   .pb-version-table td[data-label="Published"] { order: 3; flex: none; color: var(--muted-foreground); font-size: var(--text-12); font-variant-numeric: tabular-nums; }
   .pb-version-table td[data-label="Published"]::before { content: "·" / ""; margin-right: var(--space-2); }
   /* The commit subject gives way first: the ref ("main · a1b8192") keeps its whole width up to 60%. */
-  .pb-version-table td.pb-version-commit { order: 5; flex: 1 1 0; width: auto; max-width: none; }
-  .pb-version-table td.pb-version-ref { order: 6; flex: 0 0 auto; width: auto; max-width: 60%; color: var(--muted-foreground); }
+  .pb-version-table td.pb-version-commit { order: 5; flex: 1 1 0; width: auto; max-width: none; white-space: normal; }
+  /* The subject wraps to two lines, so "(revision 4)" reads on every row; only a longer one ends in an ellipsis. */
+  .pb-version-commit .pb-truncate { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+  .pb-version-table td.pb-version-ref { order: 6; flex: 0 0 auto; width: auto; max-width: 38%; color: var(--muted-foreground); }
   .pb-version-table td.pb-version-ref:not(:has(.pb-truncate)) { display: none; }
   .pb-version-table .pb-version-sha { display: inline; color: var(--muted-foreground); font-size: var(--text-12); }
   .pb-version-ref .pb-td-val > code { display: none; }
@@ -671,13 +692,13 @@ export const MANAGEMENT_CSS = `
 @media (max-height: 440px) {
   .pb-share-panel { --pb-share-rhythm: var(--space-3); }
   /* General access: the heading on line 1; the access select and its helper sentence share line 2. */
-  .pb-share-access { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-3); align-items: center; }
-  .pb-share-access > h3 { grid-column: 1 / -1; }
+  .pb-share-access[data-helper="inline"] { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-3); align-items: center; }
+  .pb-share-access[data-helper="inline"] > h3 { grid-column: 1 / -1; }
   .pb-share-card { padding-block: 12px; gap: var(--space-2); }
   .pb-dialog.pb-share-dialog:not([data-inline]) { padding-block: 12px; }
-  .pb-dialog.pb-share-dialog:not([data-inline]) .pb-dialog-title { margin-bottom: var(--space-1); }
-  .pb-dialog.pb-share-dialog:not([data-inline]) > .pb-dialog-body { padding-bottom: var(--space-1); }
-  .pb-dialog.pb-share-dialog:not([data-inline]) > .pb-dialog-actions { margin-top: var(--space-1); padding-top: var(--space-1); }
+  .pb-dialog.pb-share-dialog:not([data-inline]) .pb-dialog-title { margin-bottom: 0; }
+  .pb-dialog.pb-share-dialog:not([data-inline]) > .pb-dialog-body { padding-bottom: var(--space-2); }
+  .pb-dialog.pb-share-dialog:not([data-inline]) > .pb-dialog-actions { margin-top: 0; padding-top: var(--space-2); }
 }
 @media (max-height: 420px) and (orientation: landscape) and (min-width: 820px) {
   .pb-share-card { width: min(100%, 880px); }
@@ -733,6 +754,8 @@ export const MANAGEMENT_CSS = `
   .pb-toolbar { min-height: 44px; }
   .pb-row-select .pb-checkbox-label { min-width: 44px; min-height: 44px; justify-content: center; }
   .pb-row-star, .pb-row .pb-star, .pb-fav-card .pb-star { width: 44px; height: 44px; }
+  /* The favorite card's star keeps its 44px hit area, but its glyph sits flush with the card's right padding edge. */
+  .pb-fav-card .pb-star { place-items: center start; }
   .pb-row-title, .pb-fav-title { min-height: 44px; line-height: 44px; }
   .pb-touch { min-height: 44px; min-width: 44px; justify-content: center; }
   .pb-tag-chip { height: 44px; }

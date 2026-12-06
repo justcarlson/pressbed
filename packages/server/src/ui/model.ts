@@ -423,6 +423,17 @@ export const normalizeVersion = (raw: unknown, audit: boolean): VersionRow | und
 
 const VISIBILITY_ORDER = ["private", "workspace", "authenticated", "link"] as const;
 
+const ROLE_LABELS: Readonly<Record<string, string>> = {
+  owner: "Workspace owner",
+  admin: "Admin",
+  editor: "Editor",
+  viewer: "Viewer",
+};
+
+/** The signed-in role as people read it, or "" when the role is not known. */
+export const roleName = (role: string): string =>
+  role === "" ? "" : (ROLE_LABELS[role] ?? `${role.charAt(0).toUpperCase()}${role.slice(1)}`);
+
 /** A workspace slug as people read it: "design-ops" is "Design Ops", "owner" is "Owner". */
 export const workspaceLabel = (name: string): string =>
   name

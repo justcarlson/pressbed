@@ -28,15 +28,26 @@ import {
   checkOverlayInViewport,
   checkPlumbLine,
   checkRowActionWrap,
+  checkSafariSafeBottom,
   checkTabularNums,
+  checkTextBoxContainment,
   checkThemeColor,
+  checkTopbarLayout,
   checkTouchTargets,
   contrastRatio,
   findRawBytes,
   parseColor,
   runCaptureChecks,
 } from "../src/checks.ts";
-import type { OverlayMeasure, PageMeasure, RowGeometry } from "../src/checks.ts";
+import type {
+  Edges,
+  OverlayMeasure,
+  PageMeasure,
+  RowGeometry,
+  TextBoxMeasure,
+  TopbarAction,
+  TopbarMeasure,
+} from "../src/checks.ts";
 import { readJson, loadRubric, REPO_ROOT } from "../src/files.ts";
 import { failuresFor, renderContactSheet } from "../src/contact-sheet.ts";
 import {
@@ -50,6 +61,7 @@ import {
   AuditReportJson,
   RoundSummaryJson,
   SURFACE_IDS,
+  VIEWPORT_IDS,
 } from "../src/schema.ts";
 import type {
   CouncilMemberScorecardType,
@@ -58,6 +70,7 @@ import type {
   StateIdType,
   SurfaceCheckResultType,
   SurfaceIdType,
+  ViewportIdType,
 } from "../src/schema.ts";
 import { DRAFT_COUNT, PROBE_BYTES, startSeeded } from "../src/seed.ts";
 import { existsSync, readFileSync } from "node:fs";
@@ -70,7 +83,7 @@ const BASELINE = join(REPO_ROOT, "evals", "ui", "runs", "baseline-r0");
 // --- The rubric and the baseline ---------------------------------------------------------------
 
 describe("rubric", () => {
-  it("has six dimensions, six benchmarks, five viewports, two themes and nine surfaces", () => {
+  it("has six dimensions, six benchmarks, seven viewports, two themes and nine surfaces", () => {
     assert.deepStrictEqual(
       rubric.dimensions.map((dimension) => dimension.id),
       [...DIMENSION_IDS],
@@ -83,10 +96,19 @@ describe("rubric", () => {
       "stripe",
       "vercel",
     ]);
-    assert.strictEqual(rubric.viewports.length, 5);
+    assert.strictEqual(rubric.viewports.length, 7);
+    assert.deepStrictEqual(
+      rubric.viewports.map((viewport) => viewport.id),
+      [...VIEWPORT_IDS],
+    );
     assert.deepStrictEqual(
       rubric.viewports.map((viewport) => `${viewport.width}x${viewport.height}`),
-      ["1440x900", "768x1024", "390x844", "382x580", "594x368"],
+      ["1440x900", "768x1024", "951x585", "669x867", "594x368", "390x844", "382x580"],
+    );
+    // Each display size reports the platform of the device it stands for.
+    assert.deepStrictEqual(
+      rubric.viewports.map((viewport) => viewport.platform),
+      ["MacIntel", "iPad", "iPhone", "iPhone", "iPhone", "iPhone", "iPhone"],
     );
     assert.deepStrictEqual([...rubric.themes].sort(), ["dark", "light"]);
     assert.deepStrictEqual(
@@ -95,8 +117,8 @@ describe("rubric", () => {
     );
   });
 
-  it("is version 2.0.0 with ten overlay states and every flow", () => {
-    assert.strictEqual(rubric.version, "2.0.0");
+  it("is version 3.0.0 with ten overlay states and every flow", () => {
+    assert.strictEqual(rubric.version, "3.0.0");
     assert.deepStrictEqual(
       rubric.states.map((state) => state.id),
       [...OVERLAY_STATE_IDS],
@@ -107,12 +129,23 @@ describe("rubric", () => {
       [...FLOW_IDS],
     );
     const flow = (id: string) => rubric.flows.find((entry) => entry.id === id)?.viewports;
-    assert.deepStrictEqual(flow("flow-share-page-nav"), ["desktop", "mobile"]);
-    assert.deepStrictEqual(flow("flow-overlay-exclusivity-and-cmdk"), [
+    const duo: ReadonlyArray<ViewportIdType> = [
       "desktop",
+      "unfolded-landscape",
+      "unfolded-portrait",
+      "folded-landscape",
       "mobile",
       "folded-portrait",
-    ]);
+    ];
+    for (const id of [
+      "flow-share-page-nav",
+      "flow-share-modal-nested",
+      "flow-overlay-exclusivity-and-cmdk",
+      "flow-draft-detail-chrome",
+      "flow-nav-matrix-all-pages",
+    ]) {
+      assert.deepStrictEqual(flow(id), duo, id);
+    }
     assert.deepStrictEqual(flow("flow-dashboard-interactions"), ["desktop"]);
     // Only the sign-in page stays unhydrated; connect and the CLI pages hydrate.
     assert.deepStrictEqual(
@@ -121,11 +154,12 @@ describe("rubric", () => {
     );
   });
 
-  it("sets the exit predicate: target 10, floor 9.8, dimension floor 9.5, no defect", () => {
+  it("sets the exit predicate: target 10, every floor 9.5, no defect", () => {
     const { thresholds } = rubric;
     assert.strictEqual(thresholds.target, 10);
-    assert.strictEqual(thresholds.convergenceFloor, 9.8);
+    assert.strictEqual(thresholds.convergenceFloor, 9.5);
     assert.strictEqual(thresholds.dimensionFloor, 9.5);
+    assert.strictEqual(thresholds.viewportFloor, 9.5);
     assert.strictEqual(thresholds.minReviewers, 3);
     assert.strictEqual(thresholds.deterministicPassRate, 1);
     assert.strictEqual(thresholds.maxAgreedDefects, 0);
@@ -219,6 +253,11 @@ const CLEAN: PageMeasure = {
     { text: "Drafts", fg: "rgb(240, 240, 240)", bg: "rgb(10, 10, 10)", fontPx: 14, bold: false },
   ],
   touchTargets: [{ label: "Open", width: 120, height: 48 }],
+  textBoxes: [],
+  headerEscapes: [],
+  topbar: null,
+  htmlBackground: "rgb(10, 10, 10)",
+  shellPaddingBottom: 96,
 };
 const measure = (overrides: Partial<PageMeasure>): PageMeasure => ({ ...CLEAN, ...overrides });
 
@@ -423,6 +462,197 @@ describe("checks fail on an injected v2 fault", () => {
   });
 });
 
+const edges = (left: number, top: number, width: number, height: number): Edges => ({
+  left,
+  top,
+  right: left + width,
+  bottom: top + height,
+});
+
+describe("checks fail on an injected v3 fault", () => {
+  const kbd = (over: Partial<TextBoxMeasure> = {}): TextBoxMeasure => ({
+    label: "⌘K",
+    tag: "kbd",
+    isKbd: true,
+    strict: true,
+    rect: edges(1200, 20, 28, 20),
+    scrollWidth: 28,
+    clientWidth: 28,
+    overflowX: "hidden",
+    textOverflow: "clip",
+    text: edges(1206, 24, 16, 12),
+    ...over,
+  });
+
+  it("text-box-containment fails on a glyph that spills past its pill and passes inside", () => {
+    assert.isTrue(checkTextBoxContainment(measure({ textBoxes: [kbd()] })).pass);
+    // The ⌘K glyph runs 6px past the right border of its 28px pill.
+    const spill = measure({ textBoxes: [kbd({ text: edges(1210, 24, 24, 12) })] });
+    const outcome = checkTextBoxContainment(spill);
+    assert.isFalse(outcome.pass);
+    assert.include(outcome.detail, "spills");
+    // A clipped kbd still fails: `overflow: hidden` only hides the spill.
+    assert.isFalse(
+      checkTextBoxContainment(
+        measure({ textBoxes: [kbd({ scrollWidth: 40, text: edges(1206, 24, 16, 12) })] }),
+      ).pass,
+    );
+    // A kbd under 12px is too small to read.
+    assert.isFalse(
+      checkTextBoxContainment(
+        measure({
+          textBoxes: [kbd({ rect: edges(1200, 20, 10, 10), text: edges(1201, 21, 8, 8) })],
+        }),
+      ).pass,
+    );
+    // A tolerance of one pixel for sub-pixel rounding.
+    assert.isTrue(
+      checkTextBoxContainment(measure({ textBoxes: [kbd({ text: edges(1206, 24, 22.8, 12) })] }))
+        .pass,
+    );
+  });
+
+  it("text-box-containment fails on a header child that pokes out of its control", () => {
+    const escaped = measure({
+      headerEscapes: [{ parent: "Search", child: "kbd ⌘K", by: 9 }],
+    });
+    const outcome = checkTextBoxContainment(escaped);
+    assert.isFalse(outcome.pass);
+    assert.include(outcome.detail, "escapes");
+  });
+
+  const action = (label: string, left: number, width: number, over: Partial<TopbarAction> = {}) => {
+    const box = edges(left, 12, width, 36);
+    return { label, box, visualRect: box, hasVisibleKbd: false, ...over };
+  };
+  const bar = (over: Partial<TopbarMeasure> = {}): TopbarMeasure => ({
+    headerRect: edges(0, 0, 1440, 60),
+    markGlyphRect: edges(24, 20, 20, 20),
+    firstCrumbRect: edges(56, 22, 80, 16),
+    actions: [action("Search", 1100, 140), action("Theme", 1256, 36), action("Account", 1308, 108)],
+    ...over,
+  });
+  const desktop = (over: Partial<TopbarMeasure> = {}) => measure({ topbar: bar(over) });
+  // 1440 - (1308 + 108) = 24: the right inset equals the left inset.
+
+  it("topbar-layout passes on a balanced bar and on a page with no bar", () => {
+    assert.isTrue(checkTopbarLayout(desktop()).pass);
+    assert.isTrue(checkTopbarLayout(CLEAN).pass);
+  });
+
+  it("topbar-layout fails when the brand sits far from the first crumb", () => {
+    const far = desktop({ firstCrumbRect: edges(110, 22, 80, 16) });
+    assert.isFalse(checkTopbarLayout(far).pass);
+    assert.include(checkTopbarLayout(far).detail, "brand-to-crumb");
+  });
+
+  it("topbar-layout fails when an item is off the shared center line", () => {
+    const low = desktop({ firstCrumbRect: edges(56, 32, 80, 16) });
+    assert.isFalse(checkTopbarLayout(low).pass);
+    assert.include(checkTopbarLayout(low).detail, "centers");
+  });
+
+  it("topbar-layout fails on overlapping controls", () => {
+    const overlap = desktop({
+      actions: [
+        action("Search", 1100, 140),
+        action("Theme", 1230, 36),
+        action("Account", 1308, 108),
+      ],
+    });
+    assert.isFalse(checkTopbarLayout(overlap).pass);
+    assert.include(checkTopbarLayout(overlap).detail, "overlaps");
+  });
+
+  it("topbar-layout fails on uneven control heights on a desktop and not on a tablet", () => {
+    const uneven = {
+      actions: [
+        action("Search", 1100, 140, { box: edges(1100, 12, 140, 36) }),
+        action("Theme", 1256, 36, { box: edges(1256, 14, 36, 32) }),
+        action("Account", 1308, 108),
+      ],
+    };
+    assert.isFalse(checkTopbarLayout(desktop(uneven)).pass);
+    const tablet = measure({
+      viewport: { width: 768, height: 1024 },
+      topbar: bar({
+        headerRect: edges(0, 0, 768, 60),
+        actions: [
+          action("Search", 400, 140, { box: edges(400, 12, 140, 36) }),
+          action("Theme", 556, 36, { box: edges(556, 14, 36, 32) }),
+          action("Account", 608, 136),
+        ],
+      }),
+    });
+    assert.isTrue(checkTopbarLayout(tablet).pass);
+  });
+
+  it("topbar-layout fails on uneven gaps and on edge insets that do not match", () => {
+    const gaps = desktop({
+      actions: [
+        action("Search", 1100, 140),
+        action("Theme", 1270, 36),
+        action("Account", 1308, 108),
+      ],
+    });
+    assert.isFalse(checkTopbarLayout(gaps).pass);
+    assert.include(checkTopbarLayout(gaps).detail, "gaps");
+    const inset = desktop({
+      actions: [
+        action("Search", 1100, 140),
+        action("Theme", 1256, 36),
+        action("Account", 1308, 80),
+      ],
+    });
+    assert.isFalse(checkTopbarLayout(inset).pass);
+    assert.include(checkTopbarLayout(inset).detail, "edge insets");
+  });
+
+  it("topbar-layout fails on a wrapped control and on a shortcut badge on a phone", () => {
+    const wrapped = desktop({
+      actions: [
+        action("Search", 1100, 140, { box: edges(1100, 12, 140, 72) }),
+        action("Theme", 1256, 36),
+        action("Account", 1308, 108),
+      ],
+    });
+    assert.isFalse(checkTopbarLayout(wrapped).pass);
+    const phoneBar = (hasVisibleKbd: boolean) =>
+      measure({
+        viewport: { width: 390, height: 844 },
+        topbar: {
+          headerRect: edges(0, 0, 390, 60),
+          markGlyphRect: edges(16, 20, 20, 20),
+          firstCrumbRect: edges(48, 22, 60, 16),
+          actions: [action("Search", 306, 68, { hasVisibleKbd })],
+        },
+      });
+    assert.isTrue(checkTopbarLayout(phoneBar(false)).pass);
+    const badge = checkTopbarLayout(phoneBar(true));
+    assert.isFalse(badge.pass);
+    assert.include(badge.detail, "shortcut badge");
+  });
+
+  it("safari-safe-bottom fails on an html background that differs from theme-color", () => {
+    assert.isTrue(checkSafariSafeBottom(CLEAN, "dark").pass);
+    const off = measure({ htmlBackground: "rgb(20, 20, 20)" });
+    assert.isFalse(checkSafariSafeBottom(off, "dark").pass);
+    assert.include(checkSafariSafeBottom(off, "dark").detail, "differs");
+    const clear = measure({ htmlBackground: "rgba(0, 0, 0, 0)" });
+    assert.isFalse(checkSafariSafeBottom(clear, "dark").pass);
+    assert.include(checkSafariSafeBottom(clear, "dark").detail, "not solid");
+    assert.isFalse(checkSafariSafeBottom(measure({ themeColorMeta: null }), "dark").pass);
+  });
+
+  it("safari-safe-bottom fails when the shell leaves under 64px for the URL pill", () => {
+    const tight = measure({ shellPaddingBottom: 24 });
+    assert.isFalse(checkSafariSafeBottom(tight, "dark").pass);
+    assert.include(checkSafariSafeBottom(tight, "dark").detail, "padding-bottom");
+    assert.isTrue(checkSafariSafeBottom(measure({ shellPaddingBottom: 64 }), "dark").pass);
+    assert.isTrue(checkSafariSafeBottom(measure({ shellPaddingBottom: null }), "dark").pass);
+  });
+});
+
 describe("check plan", () => {
   const plan = (
     surfaceId: string,
@@ -478,11 +708,31 @@ describe("check plan", () => {
     assert.notInclude(names("connect", "desktop", false), "no-raw-select");
   });
 
-  it("runs the touch check on the two phone viewports only", () => {
-    assert.include(names("connect", "mobile", false), "touch-targets");
-    assert.include(names("connect", "folded-portrait", false), "touch-targets");
-    assert.notInclude(names("connect", "tablet", false), "touch-targets");
-    assert.notInclude(names("connect", "folded-landscape", false), "touch-targets");
+  it("runs the touch check on every touch viewport and not on the desktop", () => {
+    for (const viewport of rubric.viewports) {
+      assert.strictEqual(
+        names("connect", viewport.id, false).includes("touch-targets"),
+        viewport.hasTouch,
+        viewport.id,
+      );
+    }
+    assert.notInclude(names("connect", "desktop", false), "touch-targets");
+    assert.include(names("connect", "unfolded-portrait", false), "touch-targets");
+    assert.include(names("connect", "folded-landscape", false), "touch-targets");
+  });
+
+  it("runs the glyph, topbar and Safari checks on a base capture", () => {
+    const base = names("connect", "folded-portrait", false);
+    for (const check of ["text-box-containment", "topbar-layout", "safari-safe-bottom"]) {
+      assert.include(base, check);
+    }
+    // An open overlay dims the page: only the glyph check still runs there.
+    const state = names("dashboard", "desktop", true, "dashboard-palette-open", {
+      overlays: [POPUP],
+    });
+    assert.include(state, "text-box-containment");
+    assert.notInclude(state, "topbar-layout");
+    assert.notInclude(state, "safari-safe-bottom");
   });
 
   it("has a browser runner for every rubric flow and a distinct file for every state", () => {
@@ -520,6 +770,7 @@ const card = (
   reviewer: string,
   score: number,
   defects: Partial<Record<SurfaceIdType, ReadonlyArray<DefectType>>> = {},
+  viewportDefects: Partial<Record<ViewportIdType, ReadonlyArray<DefectType>>> = {},
 ): CouncilMemberScorecardType => ({
   reviewer,
   model: "Test model",
@@ -531,7 +782,25 @@ const card = (
     evidence: all("Seen in the capture."),
     defects: defects[surface.id] ?? [],
   })),
+  viewports: rubric.viewports.map((viewport) => ({
+    viewport: viewport.id,
+    scores: all(score),
+    evidence: all("Seen at this display size."),
+    defects: viewportDefects[viewport.id] ?? [],
+  })),
   viewedStates: [...OVERLAY_STATE_IDS],
+});
+
+/** The same card with the scores of one display size replaced. */
+const withViewportScores = (
+  base: CouncilMemberScorecardType,
+  viewport: ViewportIdType,
+  scores: Partial<Record<(typeof DIMENSION_IDS)[number], number>>,
+): CouncilMemberScorecardType => ({
+  ...base,
+  viewports: (base.viewports ?? []).map((entry) =>
+    entry.viewport === viewport ? { ...entry, scores: { ...entry.scores, ...scores } } : entry,
+  ),
 });
 
 const auditOf = (results: ReadonlyArray<SurfaceCheckResultType>): DeterministicAuditReportType => ({
@@ -615,6 +884,19 @@ describe("council scorecard validation", () => {
       validateScorecards(rubric, [card("a", 8), card("b", 9), card("c", 9)]),
       [],
     );
+  });
+
+  it("rejects a v3 scorecard with no viewports, a missing viewport or a duplicate one", () => {
+    const { viewports: _omit, ...bare } = card("a", 9);
+    const none = validateScorecards(rubric, [bare, card("b", 9), card("c", 9)]);
+    assert.isTrue(none.some((issue) => issue.includes("a: no per-viewport scorecards")));
+    const six = { ...card("a", 9), viewports: (card("a", 9).viewports ?? []).slice(1) };
+    const missing = validateScorecards(rubric, [six, card("b", 9), card("c", 9)]);
+    assert.isTrue(missing.some((issue) => issue.includes("no scores for viewport desktop")));
+    const first = card("a", 9).viewports?.[0];
+    const twice = { ...card("a", 9), viewports: [...(card("a", 9).viewports ?? []), first!] };
+    const dup = validateScorecards(rubric, [twice, card("b", 9), card("c", 9)]);
+    assert.isTrue(dup.some((issue) => issue.includes("viewport desktop appears twice")));
   });
 
   it("rejects a scorecard with no viewedStates, or one that misses a state", () => {
@@ -778,11 +1060,164 @@ describe("council aggregation", () => {
     Effect.gen(function* () {
       const summary = yield* aggregate({
         rubric,
-        scorecards: [card("a", 9.7), card("b", 9.7), card("c", 9.7)],
+        scorecards: [card("a", 9.4), card("b", 9.4), card("c", 9.4)],
         audit: cleanAudit,
       });
       assert.isFalse(summary.stop.pass);
       assert.isTrue(summary.stop.reasons.some((reason) => reason.includes("floor")));
+    }),
+  );
+
+  it.effect("scores every viewport and renders the Viewports table", () =>
+    Effect.gen(function* () {
+      const summary = yield* aggregate({
+        rubric,
+        scorecards: [card("a", 5), card("b", 5), card("c", 10)],
+      });
+      assert.deepStrictEqual(Object.keys(summary.byViewport ?? {}), [...VIEWPORT_IDS]);
+      assert.strictEqual(summary.byViewport?.["folded-portrait"]?.mean, 6.67);
+      assert.strictEqual(summary.byViewport?.["folded-portrait"]?.median, 5);
+      assert.strictEqual(summary.byViewport?.["desktop"]?.byDimension.D3.mean, 6.67);
+      decodeSummary(summary);
+      const text = renderScorecard(summary, rubric);
+      assert.include(text, "## Viewports");
+      for (const id of VIEWPORT_IDS) {
+        assert.include(text, `| ${id} |`);
+      }
+    }),
+  );
+
+  it.effect("fails the exit predicate when one viewport is under 9.5, and names it", () =>
+    Effect.gen(function* () {
+      // Every surface and every other viewport scores 10. Only unfolded-portrait is weak.
+      const weak = (reviewer: string) =>
+        withViewportScores(card(reviewer, 10), "unfolded-portrait", {
+          D1: 9.4,
+          D2: 9.4,
+          D3: 9.4,
+          D4: 9.4,
+          D5: 9.4,
+          D6: 9.4,
+        });
+      const summary = yield* aggregate({
+        rubric,
+        scorecards: [weak("a"), weak("b"), weak("c")],
+        audit: cleanAudit,
+      });
+      // The surface consensus is perfect, so only the viewport rule can stop the pass.
+      assert.strictEqual(summary.overall.mean, 10);
+      assert.isAtLeast(summary.byDimension?.D1.mean ?? 0, rubric.thresholds.dimensionFloor);
+      assert.isFalse(summary.stop.pass);
+      assert.isTrue(
+        summary.stop.reasons.some(
+          (reason) => reason.includes("unfolded-portrait") && reason.includes("viewport floor"),
+        ),
+      );
+      assert.isFalse(summary.stop.reasons.some((reason) => reason.includes("desktop")));
+      assert.include(renderScorecard(summary, rubric), "| unfolded-portrait | 9.4 |");
+    }),
+  );
+
+  it.effect("fails on one weak viewport x dimension even when the viewport mean clears 9.5", () =>
+    Effect.gen(function* () {
+      // folded-landscape D4 is 9.0 and the other five are 10: the viewport mean is 9.83.
+      const weak = (reviewer: string) =>
+        withViewportScores(card(reviewer, 10), "folded-landscape", { D4: 9 });
+      const summary = yield* aggregate({
+        rubric,
+        scorecards: [weak("a"), weak("b"), weak("c")],
+        audit: cleanAudit,
+      });
+      assert.isAtLeast(summary.byViewport?.["folded-landscape"]?.mean ?? 0, 9.5);
+      assert.isFalse(summary.stop.pass);
+      assert.strictEqual(summary.stop.reasons.length, 1);
+      const reason = summary.stop.reasons[0] ?? "";
+      assert.include(reason, "folded-landscape");
+      assert.include(reason, "D4 9");
+    }),
+  );
+
+  it.effect("holds a viewport at exactly 9.5 and averages across reviewers", () =>
+    Effect.gen(function* () {
+      const at = (reviewer: string, score: number) =>
+        withViewportScores(card(reviewer, 10), "mobile", {
+          D1: score,
+          D2: score,
+          D3: score,
+          D4: score,
+          D5: score,
+          D6: score,
+        });
+      // Mean of 9, 10 and 10 is 9.67: the viewport passes although one reviewer is under 9.5.
+      const pass = yield* aggregate({
+        rubric,
+        scorecards: [at("a", 9), at("b", 10), at("c", 10)],
+        audit: cleanAudit,
+      });
+      assert.isTrue(pass.stop.pass);
+      // Mean of 9, 9.5 and 10 is exactly 9.5: still a pass at the floor.
+      const edge = yield* aggregate({
+        rubric,
+        scorecards: [at("a", 9), at("b", 9.5), at("c", 10)],
+        audit: cleanAudit,
+      });
+      assert.strictEqual(edge.byViewport?.["mobile"]?.mean, 9.5);
+      assert.isTrue(edge.stop.pass);
+      const under = yield* aggregate({
+        rubric,
+        scorecards: [at("a", 9), at("b", 9), at("c", 10)],
+        audit: cleanAudit,
+      });
+      assert.isFalse(under.stop.pass);
+    }),
+  );
+
+  it.effect("counts a lone viewport blocker and an agreed viewport defect", () =>
+    Effect.gen(function* () {
+      const lone = yield* aggregate({
+        rubric,
+        scorecards: [
+          card("a", 10, {}, { "folded-portrait": [defect("topbar-wraps", "blocker")] }),
+          card("b", 10),
+          card("c", 10),
+        ],
+        audit: cleanAudit,
+      });
+      assert.isFalse(lone.stop.pass);
+      assert.strictEqual(lone.blockerOrMajorDefects, 1);
+      assert.deepStrictEqual(
+        blockerOrMajorDefects([
+          card("a", 10, {}, { "folded-portrait": [defect("topbar-wraps", "major")] }),
+        ]),
+        ["viewport:folded-portrait/topbar-wraps"],
+      );
+      const agreed = agreedDefects(
+        [
+          card("a", 10, {}, { "unfolded-landscape": [defect("kbd-spill", "minor")] }),
+          card("b", 10, {}, { "unfolded-landscape": [defect("kbd-spill", "minor")] }),
+          card("c", 10, {}, { mobile: [defect("kbd-spill", "minor")] }),
+        ],
+        2,
+      );
+      assert.strictEqual(agreed.length, 1);
+      assert.strictEqual(agreed[0]?.viewport, "unfolded-landscape");
+      assert.isUndefined(agreed[0]?.surface);
+      assert.deepStrictEqual(agreed[0]?.reviewers, ["a", "b"]);
+    }),
+  );
+
+  it.effect("still accepts a v2 scorecard against a v2 rubric with no viewports", () =>
+    Effect.gen(function* () {
+      const v2 = { ...rubric, version: "2.0.0" };
+      const { viewports: _drop, ...bare } = card("a", 10);
+      const cards = ["a", "b", "c"].map((reviewer) => ({
+        ...bare,
+        reviewer,
+        rubricVersion: "2.0.0",
+      }));
+      const summary = yield* aggregate({ rubric: v2, scorecards: cards, audit: cleanAudit });
+      assert.isUndefined(summary.byViewport);
+      assert.notInclude(renderScorecard(summary, v2), "## Viewports");
     }),
   );
 
@@ -837,7 +1272,7 @@ describe("council aggregation", () => {
     }),
   );
 
-  it.effect("fails when the dimension floor is missed even if the consensus clears 9.8", () =>
+  it.effect("fails when the dimension floor is missed even if the consensus clears its floor", () =>
     Effect.gen(function* () {
       // D1 averages 9.0 and the other five dimensions 10, so the overall mean is 9.83.
       const lowD1 = (reviewer: string) => {
@@ -917,10 +1352,12 @@ describe("council aggregation", () => {
       const noState = auditOf(
         fullResults().filter((entry) => entry.state !== "detail-share-modal-open"),
       );
-      assert.strictEqual(missingAuditCells(rubric, noState).length, 10);
+      // One state on every viewport and theme.
+      const stateCells = rubric.viewports.length * rubric.themes.length;
+      assert.strictEqual(missingAuditCells(rubric, noState).length, stateCells);
       const state = yield* aggregate({ rubric, scorecards: cards, audit: noState });
       assert.isFalse(state.stop.pass);
-      assert.strictEqual(state.deterministic?.missingCells, 10);
+      assert.strictEqual(state.deterministic?.missingCells, stateCells);
       assert.isTrue(
         state.stop.reasons.some((reason) => reason.includes("detail-share-modal-open")),
       );

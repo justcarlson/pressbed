@@ -327,6 +327,146 @@ const collect = (args: CollectArgs): PageMeasure => {
   };
   const rawBytesPattern = new RegExp(args.rawBytes, "g");
 
+  // --- v3: text containment ---------------------------------------------------------------------
+  const edges = (rect: DOMRect | { left: number; top: number; right: number; bottom: number }) => ({
+    left: rect.left,
+    top: rect.top,
+    right: rect.right,
+    bottom: rect.bottom,
+  });
+  const unionOf = (
+    rects: ReadonlyArray<{ left: number; top: number; right: number; bottom: number }>,
+  ) =>
+    rects.length === 0
+      ? null
+      : {
+          left: Math.min(...rects.map((r) => r.left)),
+          top: Math.min(...rects.map((r) => r.top)),
+          right: Math.max(...rects.map((r) => r.right)),
+          bottom: Math.max(...rects.map((r) => r.bottom)),
+        };
+  /** Every painted line box of the non-empty text under `el`, as page-viewport rectangles. */
+  const textRects = (el: Element) => {
+    const rects: Array<{ left: number; top: number; right: number; bottom: number }> = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      if ((node.textContent ?? "").trim() === "") continue;
+      const parent = node.parentElement;
+      if (parent === null) continue;
+      const parentStyle = getComputedStyle(parent);
+      if (parentStyle.visibility === "hidden" || parentStyle.display === "none") continue;
+      const parentRect = parent.getBoundingClientRect();
+      // Visually hidden text (a 1 px screen-reader span) is not painted.
+      if (parentRect.width < 2 || parentRect.height < 2) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const rect of range.getClientRects()) {
+        if (rect.width > 0 && rect.height > 0) rects.push(edges(rect));
+      }
+    }
+    return rects;
+  };
+  const containmentSelector =
+    "kbd, .pb-badge, .pb-tag, .pb-chip, .pb-cmd-pill, .pb-button, .pb-header-bar button, .pb-header-bar a";
+  const textBoxes = [...document.querySelectorAll(containmentSelector)]
+    .filter(visible)
+    .slice(0, 300)
+    .map((el) => {
+      const style = getComputedStyle(el);
+      return {
+        label: label(el).slice(0, 40),
+        tag: el.tagName.toLowerCase(),
+        isKbd: el.tagName === "KBD",
+        strict: el.matches("kbd, .pb-button"),
+        rect: edges(el.getBoundingClientRect()),
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+        overflowX: style.overflowX,
+        textOverflow: style.textOverflow,
+        text: unionOf(textRects(el)),
+      };
+    });
+  const headerEscapes = [...document.querySelectorAll(".pb-header-bar button, .pb-header-bar a")]
+    .filter(visible)
+    .flatMap((parent) => {
+      const outer = parent.getBoundingClientRect();
+      return [...parent.querySelectorAll("*")].filter(visible).flatMap((child) => {
+        const inner = child.getBoundingClientRect();
+        const by = Math.max(
+          outer.left - inner.left,
+          inner.right - outer.right,
+          outer.top - inner.top,
+          inner.bottom - outer.bottom,
+        );
+        return by > 1.5
+          ? [{ parent: label(parent).slice(0, 30), child: label(child).slice(0, 30), by }]
+          : [];
+      });
+    })
+    .slice(0, 20);
+
+  // --- v3: the topbar ---------------------------------------------------------------------------
+  const headerBar = [...document.querySelectorAll(".pb-header-bar")].find(visible);
+  const popupSelector =
+    '[role="dialog"], [role="menu"], [role="listbox"], .pb-popover-popup, .pb-drawer-popup, .pb-popup, [popover]';
+  const hasChrome = (el: Element): boolean => {
+    const style = getComputedStyle(el);
+    const borderWidth = Number.parseFloat(style.borderTopWidth) || 0;
+    return (
+      channels(style.backgroundColor)[3] > 0.08 ||
+      (borderWidth > 0 && channels(style.borderTopColor)[3] > 0.08)
+    );
+  };
+  const visualOf = (el: Element) => {
+    const own = edges(el.getBoundingClientRect());
+    if (hasChrome(el)) return own;
+    const inner = [
+      ...[...el.querySelectorAll("svg, img, .pb-avatar")]
+        .filter(visible)
+        .map((child) => edges(child.getBoundingClientRect())),
+      ...textRects(el),
+    ];
+    return unionOf(inner) ?? own;
+  };
+  let topbar: PageMeasure["topbar"] = null;
+  if (headerBar !== undefined) {
+    const mark = headerBar.querySelector(".pb-mark svg") ?? headerBar.querySelector(".pb-mark");
+    const crumbs = headerBar.querySelector(".pb-header-crumbs");
+    const firstCrumb = crumbs === null ? [] : textRects(crumbs);
+    // The first painted breadcrumb text: the leftmost line box of the first text node.
+    const firstCrumbRect =
+      firstCrumb.length === 0
+        ? null
+        : (firstCrumb.reduce((best, rect) => (rect.left < best.left ? rect : best)) ?? null);
+    const controls: Array<Element> = [];
+    for (const child of headerBar.querySelectorAll(".pb-header-actions > *")) {
+      if (!visible(child)) continue;
+      const found = child.matches("button, a")
+        ? [child]
+        : [...child.querySelectorAll("button, a")].filter(
+            (el) => visible(el) && el.closest(popupSelector) === null,
+          );
+      controls.push(...found);
+    }
+    topbar = {
+      headerRect: edges(headerBar.getBoundingClientRect()),
+      markGlyphRect: mark !== null && visible(mark) ? edges(mark.getBoundingClientRect()) : null,
+      firstCrumbRect,
+      actions: controls.map((el) => ({
+        label: label(el).slice(0, 30),
+        box: edges(el.getBoundingClientRect()),
+        visualRect: visualOf(el),
+        hasVisibleKbd: [...el.querySelectorAll(".pb-kbd, kbd")].some(visible),
+      })),
+    };
+  }
+
+  // --- v3: Safari chrome ------------------------------------------------------------------------
+  const htmlColor = channels(getComputedStyle(document.documentElement).backgroundColor);
+  const shell = document.querySelector(".pb-shell");
+  const shellPadding =
+    shell === null ? null : Number.parseFloat(getComputedStyle(shell).paddingBottom) || 0;
+
   return {
     viewport: { width: window.innerWidth, height: window.innerHeight },
     jsReady: document.documentElement.classList.contains("js-ready"),
@@ -352,6 +492,11 @@ const collect = (args: CollectArgs): PageMeasure => {
     pageBackground: solid(document.body) ?? solid(document.documentElement) ?? "rgb(255, 255, 255)",
     contrast,
     touchTargets,
+    textBoxes,
+    headerEscapes,
+    topbar,
+    htmlBackground: toRgbString(htmlColor),
+    shellPaddingBottom: shellPadding,
   };
 };
 

@@ -7,8 +7,10 @@
 export const MANAGEMENT_CSS = `
 :root { --sticky-top: calc(var(--header-h) + 41px); }
 .pb-kbd-mac { display: none; }
-:root[data-platform="mac"] .pb-kbd-mac { display: inline-flex; }
-:root[data-platform="mac"] .pb-kbd-pc { display: none; }
+/* :where() keeps the platform switch at one class of specificity, so a media query that hides a
+   shortcut badge (a phone, a touch screen) always wins over it. */
+:where(:root[data-platform="mac"]) .pb-kbd-mac { display: inline-flex; }
+:where(:root[data-platform="mac"]) .pb-kbd-pc { display: none; }
 
 /* Header: account menu, no permanent theme/sign-out/connect buttons */
 .pb-header-actions { flex: none; }
@@ -18,6 +20,9 @@ export const MANAGEMENT_CSS = `
 @media (max-width: 767px) {
   .pb-account-trigger { padding: 0; width: 44px; height: 44px; justify-content: center; border-color: transparent; background: transparent; border-radius: var(--radius); }
   .pb-account-label, .pb-account-trigger > .pb-icon { display: none; }
+  /* The 28px avatar sits centered in the 44px target: pull the target out so the avatar's right edge
+     lands on the gutter line, level with the brand mark's left edge. */
+  .pb-account-trigger { margin-right: -8px; }
 }
 .pb-account-panel { display: grid; gap: var(--space-3); min-width: 248px; }
 .pb-account-who { display: grid; gap: 2px; min-width: 0; }
@@ -26,8 +31,11 @@ export const MANAGEMENT_CSS = `
 .pb-account-section { display: grid; gap: var(--space-1); padding-top: var(--space-3); border-top: 1px solid var(--border); }
 .pb-account-section > .pb-account-heading { color: var(--muted-foreground); font-size: var(--text-12); font-weight: 500; }
 @media (max-height: 420px) and (orientation: landscape) {
-  .pb-account-panel { gap: var(--space-2); }
+  /* The popup stays right-aligned under the Account button and scrolls inside a clamped height, so it
+     never slides over the toolbar's left side. */
+  .pb-account-panel { gap: var(--space-2); padding: var(--space-2) var(--space-3); width: min(280px, calc(100vw - 24px)); max-height: min(300px, var(--available-height, calc(100dvh - 64px))); overflow-y: auto; padding-bottom: var(--space-3); }
   .pb-account-section { padding-top: var(--space-2); }
+  .pb-account-who { gap: 0; }
 }
 .pb-segmented { display: flex; align-items: stretch; gap: 2px; width: 100%; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--background); }
 .pb-segmented .pb-button { flex: 1 0 auto; border-color: transparent; background: transparent; height: var(--control-sm); padding: 0 var(--space-2); color: var(--muted-foreground); font-weight: 500; box-shadow: none; white-space: nowrap; }
@@ -79,7 +87,7 @@ export const MANAGEMENT_CSS = `
   }
   .pb-popover.pb-filter-panel > .pb-field, .pb-popover.pb-display-panel > .pb-field { min-width: 0; align-content: start; }
   /* Display: Sort runs the full width of row 1; Direction and Group share row 2, so no segmented control is squeezed. */
-  .pb-popover.pb-display-panel { grid-template-columns: auto minmax(0, 1fr); }
+  .pb-popover.pb-display-panel { grid-template-columns: minmax(116px, auto) minmax(0, 1fr); }
   .pb-popover.pb-display-panel > .pb-field:first-child { grid-column: 1 / -1; }
 }
 .pb-field { display: grid; gap: var(--space-1); }
@@ -152,6 +160,8 @@ export const MANAGEMENT_CSS = `
     display: grid; place-items: center; opacity: 0;
   }
   .pb-row:hover .pb-row-select, .pb-row:focus-within .pb-row-select, .pb-row[data-selected] .pb-row-select, .pb-list[data-selecting] .pb-row-select { opacity: 1; }
+  /* While a row's menu is open the checkbox rests: it never floats beside the open menu. */
+  .pb-row:not([data-selected]):has([aria-expanded="true"]) .pb-row-select, .pb-list:not([data-selecting]) .pb-row[data-menu-open]:not([data-selected]) .pb-row-select { opacity: 0; }
 }
 @media (hover: hover) and (min-width: 1260px) {
   .pb-row-select { left: -28px; width: 28px; padding-right: 4px; }
@@ -233,18 +243,22 @@ export const MANAGEMENT_CSS = `
   }
   .pb-row > .pb-star, .pb-row > .pb-star-slot { grid-area: 1 / 1 / 3 / 2; justify-self: center; }
   .pb-row > .pb-row-main { grid-area: 1 / 2; padding: 0; }
+  /* Line 2 sits under the title and reads left to right: access, version and age in fixed tracks (so
+     every row shares one plumb line), then the tags take the rest. A row with no tags has no void. */
   .pb-row > .pb-row-meta {
-    grid-area: 2 / 2; display: grid; grid-template-columns: minmax(0, 1fr) auto 28px 48px; align-items: center;
-    column-gap: var(--space-3); margin-top: -8px; padding-bottom: var(--space-2); min-width: 0;
+    grid-area: 2 / 2; display: grid; grid-template-columns: 40px 28px 48px minmax(0, 1fr); align-items: center;
+    column-gap: var(--space-2); margin-top: -8px; padding-bottom: var(--space-2); min-width: 0;
   }
+  .pb-row-meta > * { grid-row: 1; }
+  .pb-row-meta > .pb-row-age { text-align: left; }
   /* Tags shrink before "+N" does: the count chip always shows whole, never a clipped sliver. A tag may
      grow to 120px here, so "design-ops" shows whole whenever the track has room. */
   .pb-row-tags .pb-tag { flex: 0 1 auto; min-width: 0; max-width: 120px; }
   .pb-row-tags .pb-more-n { flex: none; white-space: nowrap; }
-  .pb-row-meta > .pb-row-tags { grid-column: 1; }
-  .pb-row-meta > .pb-row-access { grid-column: 2; }
-  .pb-row-meta > .pb-row-version { grid-column: 3; }
-  .pb-row-meta > .pb-row-age { grid-column: 4; }
+  .pb-row-meta > .pb-row-access { grid-column: 1; }
+  .pb-row-meta > .pb-row-version { grid-column: 2; }
+  .pb-row-meta > .pb-row-age { grid-column: 3; }
+  .pb-row-meta > .pb-row-tags { grid-column: 4; }
   .pb-row > .pb-row-select { display: none; }
   .pb-row > .pb-row-actions {
     grid-area: 1 / 3 / 3 / 4; justify-content: center; position: static; opacity: 1; padding: 0; background: none;
@@ -253,6 +267,10 @@ export const MANAGEMENT_CSS = `
   .pb-row-actions .pb-icon-button { width: 44px; height: 44px; }
   .pb-row-desc { display: none; }
   .pb-access-text { display: none; }
+  /* A disabled draft's badge sits beside its title on every phone width, so it is never clipped inside the
+     36px access track; the empty track keeps version and age on the same plumb line as every other row. */
+  .pb-row-main > .pb-badge[data-row-disabled] { display: inline-flex; flex: none; align-self: center; }
+  .pb-row[data-disabled] .pb-row-access { display: none; }
   .pb-group-head { padding: 0 var(--space-3); }
   .pb-fav-wide { display: none; }
   .pb-fav-summary { display: flex; }
@@ -260,8 +278,31 @@ export const MANAGEMENT_CSS = `
 @media (min-width: 561px) and (max-width: 767px) {
   .pb-fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* The folded phone in landscape and the unfolded phone in portrait (560-767px) have room for the whole
+   row on one 48px line: star, title, one tag, access, version, age and the menu. Twice the drafts show. */
+@media (min-width: 560px) and (max-width: 767px) {
+  .pb-row {
+    grid-template-columns: 44px minmax(0, 1fr) minmax(0, 132px) 36px 32px 48px 44px; grid-template-rows: none;
+    column-gap: var(--space-2); height: 48px; min-height: 48px; padding: 0 var(--space-1);
+  }
+  .pb-row > .pb-star, .pb-row > .pb-star-slot { grid-area: 1 / 1; }
+  .pb-row > .pb-row-main { grid-area: 1 / 2; }
+  .pb-row > .pb-row-meta { display: contents; margin: 0; padding: 0; }
+  .pb-row-meta > .pb-row-tags { grid-area: 1 / 3; }
+  .pb-row-meta > .pb-row-access { grid-area: 1 / 4; }
+  .pb-row-meta > .pb-row-version { grid-area: 1 / 5; }
+  .pb-row-meta > .pb-row-age { grid-area: 1 / 6; text-align: right; }
+  .pb-row > .pb-row-actions { grid-area: 1 / 7; }
+}
 @media (min-width: 768px) and (max-width: 1023px) {
   .pb-fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* The unfolded phone in landscape (951x585): all four favorites in one compact row, so drafts show above the fold. */
+@media (min-width: 768px) and (max-height: 620px) {
+  .pb-fav-card { padding: var(--space-2) var(--space-3); }
+}
+@media (min-width: 900px) and (max-height: 620px) {
+  .pb-fav-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
 }
 /* Tablet rows drop the description, so a title never shares its track with a 5-letter fragment. */
 @media (max-width: 900px) {
@@ -282,34 +323,94 @@ export const MANAGEMENT_CSS = `
 @media (max-width: 480px) {
   .pb-view-tabs { gap: 0; }
   .pb-view-tab { padding: 0 8px; gap: 4px; }
-  .pb-row > .pb-row-meta { column-gap: var(--space-2); }
-  /* A disabled draft's badge moves up beside its title, so the tags keep the whole second line. */
-  .pb-row-main > .pb-badge[data-row-disabled] { display: inline-flex; flex: none; align-self: center; }
-  .pb-row[data-disabled] .pb-row-access { display: none; }
+  /* Tighter access, version and age tracks (same on every row, so the plumb line holds) give tags the
+     width, so "design-ops" shows whole beside its "+N". */
+  .pb-row > .pb-row-meta { grid-template-columns: 32px 24px 44px minmax(0, 1fr); column-gap: 6px; }
   .pb-toolbar { margin-bottom: var(--space-3); }
+  /* Filter and Display open at one width on a phone. */
+  .pb-filter-panel, .pb-display-panel { width: min(356px, calc(100vw - 32px)); min-width: min(356px, calc(100vw - 32px)); }
 }
 /* The folded phone (382px): five tabs plus their counts still end inside the right gutter. */
 @media (max-width: 400px) {
-  .pb-view-tab { padding: 0 6px; gap: 3px; }
+  .pb-view-tabs { padding-right: 0; mask-image: none; -webkit-mask-image: none; }
+  .pb-view-tab { padding: 0 5px; gap: 3px; font-size: 12px; }
 }
 @media (max-width: 420px) {
+  /* Row 1's menu opens downward: a little less air above the list leaves it room below. */
+  .pb-main { padding-top: var(--space-3); }
+  .pb-menu { padding: 3px; }
+  .pb-menu-sep { margin: 2px -3px; }
   .pb-toolbar-right .pb-popover-root .pb-button { padding: 0 10px; }
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
-  .pb-toolbar { gap: var(--space-1); margin-bottom: var(--space-3); }
+  .pb-toolbar { gap: var(--space-1); margin-bottom: var(--space-2); }
   .pb-subnav a { height: 36px; }
-  .pb-fav { margin-bottom: var(--space-1); }
+  .pb-fav { margin-bottom: var(--space-2); }
+  .pb-group-head { height: 28px; }
+}
+/* A short phone in portrait (the folded 382x580): the 277px row menu cannot open below row 1, so it
+   opens as a sheet along the bottom edge and never covers the subnav or the toolbar. */
+@media (max-width: 420px) and (max-height: 640px) {
+  .pb-positioner:popover-open:has(> .pb-menu) {
+    position: fixed !important; inset: auto 12px 12px 12px !important; transform: none !important; width: auto !important;
+    max-width: none !important; display: flex; justify-content: center;
+  }
+  .pb-positioner:popover-open > .pb-menu { width: 100%; max-height: calc(100dvh - 140px); overflow-y: auto; }
 }
 
 /* Short landscape: dense rows, no favorites strip */
 @media (max-height: 420px) and (orientation: landscape) {
   :root { --sticky-top: calc(var(--header-h) + 37px); }
   .pb-subnav a { height: 36px; }
-  .pb-main { padding-top: var(--space-5); }
+  .pb-main { padding-top: var(--space-2); }
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
   .pb-fav { display: none; }
-  .pb-toolbar { margin-bottom: var(--space-1); }
+  /* The topbar breadcrumb and the subnav already name the list, so its heading stays for screen readers
+     only: that frees 32px, and a third draft row shows above the fold. */
+  .pb-page-head-list { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pb-toolbar { margin-bottom: var(--space-2); gap: 6px var(--space-2); }
+}
+
+/* Short landscape (the folded phone, 594x368): an overlay never covers the 48px topbar and never clips
+   its own items. Filter and Display open as a sheet right under the topbar, left of their own buttons
+   (so Filter, Display and Account stay reachable while one is open); a row or detail
+   menu opens as a two-column sheet along the bottom edge. */
+@media (max-height: 420px) and (orientation: landscape) {
+  .pb-positioner:has(> .pb-popover.pb-filter-panel), .pb-positioner:has(> .pb-popover.pb-display-panel) {
+    position: fixed !important; top: 56px !important; left: 12px !important; right: auto !important; bottom: auto !important;
+    transform: none !important; width: min(378px, calc(100vw - 24px)) !important; max-width: none !important;
+  }
+  .pb-popover.pb-filter-panel, .pb-popover.pb-display-panel {
+    width: 100%; max-width: none; min-width: 0; padding: var(--space-3); max-height: calc(100dvh - 68px); overflow-y: auto;
+  }
+  /* The sheet stays left of the Filter and Display buttons, so both stay reachable. One column gives
+     the repository chip the full row, so it reads on one line, and Tags wrap into even rows. */
+  .pb-popover.pb-filter-panel { grid-template-columns: minmax(0, 1fr); }
+  /* A long repository name wraps inside the sheet instead of running past its edge. */
+  .pb-popover.pb-filter-panel .pb-choice { max-width: 100%; min-width: 0; height: auto; min-height: var(--control-sm); padding-block: 4px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+  .pb-positioner:popover-open:has(> .pb-menu) {
+    position: fixed !important; inset: auto 12px 12px 12px !important; transform: none !important; width: auto !important;
+    max-width: none !important; display: flex; justify-content: center;
+  }
+  .pb-positioner:popover-open > .pb-menu {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; padding: var(--space-2);
+    width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 64px); overflow-y: auto;
+  }
+  .pb-menu > .pb-menu-sep { grid-column: 1 / -1; margin: 2px calc(var(--space-2) * -1); }
+}
+
+/* Short landscape overlays: a select lists its options in two columns so every option shows whole
+   beside its trigger, and the audit sheet packs its rows tighter and scrolls to its last row. */
+@media (max-height: 420px) and (orientation: landscape) {
+  .pb-select-popup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; min-width: min(520px, calc(100vw - 24px)); max-width: calc(100vw - 24px); }
+  .pb-select-popup .pb-option { min-width: 0; }
+  .pb-drawer { max-height: 92dvh; padding: var(--space-3) var(--space-4) var(--space-5); }
+  .pb-drawer-handle { margin-bottom: var(--space-2); }
+  .pb-drawer-header { margin-bottom: var(--space-1); }
+  .pb-drawer .pb-dialog-description { margin-bottom: var(--space-2); }
+  .pb-drawer .pb-audit dt, .pb-drawer .pb-audit dd { padding: 6px 0; min-height: 32px; }
+  .pb-audit-context { margin-bottom: var(--space-2); padding-bottom: var(--space-2); }
 }
 
 /* Bulk bar */
@@ -343,6 +444,18 @@ export const MANAGEMENT_CSS = `
 .pb-palette-input > .pb-icon { color: var(--muted-foreground); flex: none; }
 .pb-palette-input .pb-input { flex: 1; min-width: 0; }
 .pb-palette-close { display: none; flex: none; }
+/* Every touch viewport (a phone, a tablet, a folded phone in landscape) gets a 44px Close button and no
+   keyboard hints. */
+@media (max-width: 767px), (pointer: coarse), (max-width: 1024px) {
+  .pb-palette-close { display: inline-flex; min-width: 44px; min-height: 44px; }
+  .pb-palette-input { padding-right: var(--space-2); }
+}
+@media (max-height: 700px) { .pb-palette { max-height: calc(100dvh - 32px); } }
+/* A short tablet or unfolded landscape screen: the palette starts under the 48px topbar, never over it. */
+@media (min-width: 768px) and (max-height: 700px) {
+  .pb-palette-viewport { padding-top: 56px; padding-bottom: var(--space-4); }
+  .pb-palette { max-height: calc(100dvh - 72px); }
+}
 .pb-palette-list {
   flex: 1 1 auto; overflow-y: auto; padding: var(--space-2) var(--space-2) var(--space-2); min-height: 0; overscroll-behavior: contain;
   /* A soft shadow shows at the foot only while more rows wait below the fold. */
@@ -353,6 +466,9 @@ export const MANAGEMENT_CSS = `
 .pb-palette-group-label { padding: var(--space-2) var(--space-2) var(--space-1); color: var(--muted-foreground); font-size: var(--text-12); font-weight: 600; }
 .pb-palette-item { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; padding: 0 var(--space-2); border-radius: var(--radius-sm); cursor: pointer; font-size: var(--text-14); }
 .pb-palette-item[data-highlighted] { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); box-shadow: inset 2px 0 0 var(--accent); }
+/* In the light theme the active row is a plain surface tint: the 10% foreground mix reads as heavy gray. */
+:root[data-theme="light"] .pb-palette-item[data-highlighted] { background: var(--surface-2); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .pb-palette-item[data-highlighted] { background: var(--surface-2); } }
 .pb-palette-item[data-highlighted] > .pb-icon { color: var(--foreground); }
 @media (pointer: coarse), (max-width: 1024px) { .pb-palette-item { min-height: var(--control-md); } }
 .pb-palette-item > .pb-icon { color: var(--muted-foreground); }
@@ -363,6 +479,8 @@ export const MANAGEMENT_CSS = `
 .pb-palette-empty { padding: var(--space-6) var(--space-4); text-align: center; color: var(--muted-foreground); }
 .pb-palette-foot { display: flex; flex: none; align-items: center; gap: var(--space-4); height: 40px; padding: 0 var(--space-4); border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: var(--text-12); }
 .pb-palette-foot span { display: inline-flex; align-items: center; gap: var(--space-1); }
+/* ↑ ↓ ↵ Esc hints are for a keyboard: a touch screen gets the height back. */
+@media (pointer: coarse), (max-width: 1024px) { .pb-palette-foot { display: none; } }
 @media (max-width: 767px) {
   .pb-palette-viewport { padding: 0; }
   .pb-palette { width: 100%; height: 100dvh; max-height: none; border-radius: 0; border: 0; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
@@ -380,11 +498,11 @@ export const MANAGEMENT_CSS = `
 
 /* Auth and CLI cards */
 /* One column, one left edge: the heading and every card under it share this width. */
-.pb-page-narrow { width: 100%; max-width: 640px; margin-inline: 0 auto; }
+.pb-page-narrow { width: 100%; max-width: 800px; margin-inline: 0 auto; }
 /* The activate description ends where the card below it ends. */
-.pb-activate .pb-page-sub { max-width: 640px; }
-/* On a tablet the narrow page fills the content area, so cards end on the header's right gutter. */
-@media (max-width: 820px) { .pb-page-narrow { max-width: none; } }
+.pb-activate .pb-page-sub { max-width: 720px; }
+/* Up to 1024px the narrow page fills the content area, so cards start and end on the header's gutters. */
+@media (max-width: 1024px) { .pb-page-narrow { max-width: none; } }
 .pb-card-pad { padding: var(--space-6); }
 .pb-card-pad h2 { margin: 0 0 var(--space-1); font-size: var(--text-16); font-weight: 600; }
 .pb-card-pad > p { margin: 0 0 var(--space-4); color: var(--muted-foreground); }
@@ -403,10 +521,10 @@ export const MANAGEMENT_CSS = `
 .pb-key-form, .pb-activate-form { display: grid; gap: var(--space-2); margin: 0; }
 .pb-key-form .pb-input, .pb-activate-form .pb-input { background: var(--card); border-color: var(--border-strong); }
 .pb-table-empty { color: var(--muted-foreground); text-align: center; padding: var(--space-5) var(--space-3) !important; }
-.pb-code-input.pb-input { flex: 0 1 240px; max-width: 240px; font: 500 18px/1 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; text-align: center; }
+.pb-code-input.pb-input { flex: 0 1 240px; max-width: 240px; border-color: var(--border-strong); font: 500 18px/1 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; text-align: center; }
 .pb-code-input::placeholder { letter-spacing: 0.14em; color: var(--muted-foreground); opacity: 0.5; }
 /* A calm focus ring: one accent edge and a soft halo, not the 2px browser ring around a big field. */
-.pb-code-input.pb-input:focus-visible { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.pb-code-input.pb-input:focus-visible { outline: 0; border-color: color-mix(in srgb, var(--foreground) 70%, var(--border-strong)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--foreground) 14%, transparent); }
 @media (max-height: 420px) and (orientation: landscape) {
   .pb-activate .pb-card-pad, .pb-keys .pb-card-pad { padding: var(--space-4); }
   .pb-activate .pb-page-head, .pb-keys .pb-page-head { margin-bottom: var(--space-2); }
@@ -495,20 +613,23 @@ export const MANAGEMENT_CSS = `
 .pb-version-commit .pb-td-val { display: flex; }
 /* Branch and short SHA in two tracks, so every SHA starts on one left edge. From 1280px the branch
    track fits a 26-character name such as feature/reliability-review whole; Commit has room to give. */
-.pb-version-table .pb-version-ref { width: 280px; }
-.pb-version-ref .pb-td-val { display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: var(--space-2); align-items: baseline; width: 208px; }
+/* The header and every cell share one track definition and one fixed width (the column minus its 20px of
+   padding), so "SHA" sits exactly over the SHA values at every width. A percentage width would let the
+   auto table layout squeeze the column to nothing. */
+.pb-version-table .pb-version-ref { --ref-w: 176px; width: var(--ref-w); }
+.pb-version-ref .pb-td-val, .pb-version-ref-head { display: grid; grid-template-columns: minmax(0, 1fr) 62px; gap: var(--space-3); width: calc(var(--ref-w) - 20px); max-width: none; }
+.pb-version-ref .pb-td-val { align-items: baseline; }
+@media (min-width: 900px) and (max-width: 1279px) {
+  .pb-version-table .pb-version-ref { --ref-w: 210px; }
+}
 @media (min-width: 1280px) {
-  .pb-version-table .pb-version-ref { width: 360px; }
-  .pb-version-ref .pb-td-val { width: 288px; }
+  .pb-version-table .pb-version-ref { --ref-w: 360px; }
+  .pb-version-ref .pb-td-val, .pb-version-ref-head { grid-template-columns: minmax(0, 1fr) 64px; }
 }
 .pb-version-ref .pb-td-val > code { grid-column: 2; }
-/* A tablet keeps Commit readable: the ref moves into the commit tooltip. */
-@media (min-width: 768px) and (max-width: 1023px) { .pb-version-table .pb-version-ref { display: none; } }
 .pb-version-num { font-weight: 600; }
 /* The short SHA beside the version number is for the phone card; desktop has the SHA column. */
 .pb-version-table .pb-version-sha { display: none; }
-.pb-version-ref-head { display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: var(--space-2); width: 208px; }
-@media (min-width: 1280px) { .pb-version-ref-head { width: 288px; } }
 .pb-version-table code { flex: none; font: var(--text-12) var(--font-mono); color: var(--muted-foreground); }
 .pb-version-actions { display: flex; justify-content: flex-end; align-items: center; gap: 2px; flex-wrap: nowrap; }
 .pb-version-actions .pb-button { text-decoration: none; }
@@ -552,8 +673,9 @@ export const MANAGEMENT_CSS = `
 .pb-audit dd.pb-mono, .pb-audit .pb-audit-hash > .pb-mono { font: var(--text-12)/18px var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .pb-audit-hash { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); }
 .pb-audit-hash .pb-icon-button { flex: none; }
-@media (max-width: 1023px) {
-  /* The two columns dissolve so every card joins one list: main, then rail, then the danger zone. */
+@media (max-width: 899px) {
+  /* The two columns dissolve so every card joins one list: main, then rail, then the danger zone.
+     From 900px (the unfolded phone in landscape included) the 8 + 4 grid stays. */
   .pb-detail-main, .pb-detail-rail { display: contents; }
   .pb-detail-grid > * , .pb-detail-main > *, .pb-detail-rail > * { grid-column: 1 / -1; min-width: 0; }
   /* On desktop Details sits under the latest version to balance the columns; stacked, it follows
@@ -570,7 +692,9 @@ export const MANAGEMENT_CSS = `
   .pb-detail-actions .pb-icon-button { width: 44px; height: 44px; }
   .pb-summary-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pb-danger-row { flex-direction: column; align-items: stretch; }
-  /* The version table becomes one compact card per version:
+}
+@media (max-width: 899px) {
+  /* Up to 899px (a tablet included) the version table becomes one compact card per version:
        v5 Current ............ 62.5 KB · 2m ago
        Commit message ........ main · a1b8192
        Open  Raw  Audit */
@@ -662,10 +786,12 @@ export const MANAGEMENT_CSS = `
   .pb-share-person { row-gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--border); }
   .pb-share-person:last-child { border-bottom: 0; }
   .pb-share-person .pb-share-ident { gap: 6px; }
-  /* The invite role select sits in the same 96px track as every People role select. */
-  .pb-share-invite > :nth-child(2) { grid-column: 2; }
+  /* Line 2 spans the card: the role select takes every pixel the Invite (or remove) button leaves, so
+     no row has a void at its left. */
+  .pb-share-invite > :nth-child(2) { grid-column: 1 / 3; }
+  .pb-share-invite > :nth-child(3) { grid-column: 3; }
   .pb-share-person > .pb-share-ident { grid-column: 1 / -1; }
-  .pb-share-person > :nth-child(2) { grid-column: 2; }
+  .pb-share-person > :nth-child(2) { grid-column: 1 / 3; }
   .pb-share-person > :nth-child(3) { grid-column: 3; }
   .pb-share-person .pb-share-name, .pb-share-person .pb-share-sub { white-space: normal; overflow-wrap: anywhere; }
 }
@@ -747,18 +873,21 @@ export const MANAGEMENT_CSS = `
 
 /* Touch: every control on a phone or a coarse pointer is at least 44px. */
 @media (pointer: coarse), (max-width: 1024px) {
-  /* A 44px hit area that grows to the right: the glyph itself stays on the gutter line. */
-  .pb-mark { min-width: 44px; min-height: 44px; align-items: center; justify-content: flex-start; }
-  .pb-breadcrumb a { min-width: 44px; min-height: 44px; line-height: 44px; text-align: center; }
+  /* A 44px hit area centered on the 24px glyph: 10px of negative margin on each side keeps the glyph
+     on the gutter line and the breadcrumb exactly one 12px bar gap after it. */
+  .pb-mark { width: 44px; height: 44px; align-items: center; justify-content: center; margin: 0 -10px; }
+  .pb-breadcrumb a { min-width: 44px; min-height: 44px; line-height: 44px; text-align: left; }
   .pb-subnav a, .pb-view-tab { height: 44px; min-width: 44px; justify-content: center; }
   .pb-search .pb-input, .pb-toolbar .pb-button, .pb-fav-summary { height: 44px; }
   .pb-search > .pb-icon { top: 15px; }
-  .pb-search > .pb-kbd { top: 12px; }
+  /* The "/" hint is a keyboard hint: it hides on every touch and tablet viewport, like the topbar and palette hints. */
+  .pb-search > .pb-kbd { display: none; }
+  .pb-search .pb-input { padding-right: 12px; }
   .pb-toolbar { min-height: 44px; }
   .pb-row-select .pb-checkbox-label { min-width: 44px; min-height: 44px; justify-content: center; }
   .pb-row-star, .pb-row .pb-star, .pb-fav-card .pb-star { width: 44px; height: 44px; }
   /* The favorite card's star keeps its 44px hit area, but its glyph sits flush with the card's right padding edge. */
-  .pb-fav-card .pb-star { place-items: center start; }
+  .pb-fav-card .pb-star { place-items: center start; margin: -10px -24px -10px 0; }
   .pb-row-title, .pb-fav-title { min-height: 44px; line-height: 44px; }
   .pb-touch { min-height: 44px; min-width: 44px; justify-content: center; }
   .pb-tag-chip { height: 44px; }
@@ -769,5 +898,8 @@ export const MANAGEMENT_CSS = `
   .pb-share-remove { width: 44px; height: 44px; }
   .pb-detail .pb-button, .pb-connect .pb-button, .pb-share-panel .pb-button, .pb-share-page .pb-button { min-height: 44px; }
   .pb-share-panel .pb-icon-button { min-width: 44px; }
+  /* Open, Raw and Audit in Version history are 44x44 on every touch viewport. */
+  .pb-version-actions .pb-button { min-width: 44px; min-height: 44px; }
+  .pb-segmented .pb-button { min-width: 44px; }
 }
 `;

@@ -483,7 +483,8 @@ export const flowSharePageNav = (ctx: FlowContext): Promise<Outcome> =>
         (next) => next.pathname === "/cli/auth",
       ),
       // Below 480 px the stylesheet hides the third crumb on purpose.
-      ...(ctx.viewportId === "mobile" || ctx.viewportId === "folded-portrait"
+      // The rule is a width rule, so it holds on every viewport, including the Duo screens.
+      ...((ctx.page.viewportSize()?.width ?? Number.POSITIVE_INFINITY) < 480
         ? []
         : [
             via(

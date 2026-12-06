@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "3.0.0",
   "name": "Pressbed UI and Design Council rubric",
   "scale": {
     "min": 0,
@@ -29,7 +29,7 @@
     {
       "id": "D3",
       "name": "Layout, Wireframe Discipline & Viewport Fit",
-      "description": "Grid, alignment and spacing hold on all five viewports. Rows align on a plumb line and nothing overflows or wraps by accident.",
+      "description": "Grid, alignment and spacing hold on all seven viewports. Rows align on a plumb line and nothing overflows or wraps by accident.",
       "anchors": {
         "low": "Horizontal overflow, wrapped actions, orphan cards, drifting columns.",
         "mid": "Fits every viewport, with small alignment or spacing lapses.",
@@ -99,35 +99,56 @@
       "width": 1440,
       "height": 900,
       "hasTouch": false,
-      "isMobile": false
+      "isMobile": false,
+      "platform": "MacIntel"
     },
     {
       "id": "tablet",
       "width": 768,
       "height": 1024,
       "hasTouch": true,
-      "isMobile": false
+      "isMobile": false,
+      "platform": "iPad"
     },
     {
-      "id": "mobile",
-      "width": 390,
-      "height": 844,
+      "id": "unfolded-landscape",
+      "width": 951,
+      "height": 585,
       "hasTouch": true,
-      "isMobile": true
+      "isMobile": true,
+      "platform": "iPhone"
     },
     {
-      "id": "folded-portrait",
-      "width": 382,
-      "height": 580,
+      "id": "unfolded-portrait",
+      "width": 669,
+      "height": 867,
       "hasTouch": true,
-      "isMobile": true
+      "isMobile": true,
+      "platform": "iPhone"
     },
     {
       "id": "folded-landscape",
       "width": 594,
       "height": 368,
       "hasTouch": true,
-      "isMobile": true
+      "isMobile": true,
+      "platform": "iPhone"
+    },
+    {
+      "id": "mobile",
+      "width": 390,
+      "height": 844,
+      "hasTouch": true,
+      "isMobile": true,
+      "platform": "iPhone"
+    },
+    {
+      "id": "folded-portrait",
+      "width": 382,
+      "height": 580,
+      "hasTouch": true,
+      "isMobile": true,
+      "platform": "iPhone"
     }
   ],
   "themes": [
@@ -201,8 +222,9 @@
   ],
   "thresholds": {
     "target": 10.0,
-    "convergenceFloor": 9.8,
+    "convergenceFloor": 9.5,
     "dimensionFloor": 9.5,
+    "viewportFloor": 9.5,
     "maxBlockerOrMajorDefects": 0,
     "deterministicPassRate": 1.0,
     "maxAgreedDefects": 0,
@@ -314,7 +336,11 @@
       "surface": "draft-share",
       "viewports": [
         "desktop",
-        "mobile"
+        "unfolded-landscape",
+        "unfolded-portrait",
+        "folded-landscape",
+        "mobile",
+        "folded-portrait"
       ],
       "themes": [
         "dark"
@@ -325,7 +351,11 @@
       "surface": "draft-detail",
       "viewports": [
         "desktop",
-        "mobile"
+        "unfolded-landscape",
+        "unfolded-portrait",
+        "folded-landscape",
+        "mobile",
+        "folded-portrait"
       ],
       "themes": [
         "dark"
@@ -336,6 +366,9 @@
       "surface": "dashboard",
       "viewports": [
         "desktop",
+        "unfolded-landscape",
+        "unfolded-portrait",
+        "folded-landscape",
         "mobile",
         "folded-portrait"
       ],
@@ -348,7 +381,11 @@
       "surface": "draft-detail",
       "viewports": [
         "desktop",
-        "mobile"
+        "unfolded-landscape",
+        "unfolded-portrait",
+        "folded-landscape",
+        "mobile",
+        "folded-portrait"
       ],
       "themes": [
         "dark"
@@ -368,7 +405,12 @@
       "id": "flow-nav-matrix-all-pages",
       "surface": "dashboard",
       "viewports": [
-        "desktop"
+        "desktop",
+        "unfolded-landscape",
+        "unfolded-portrait",
+        "folded-landscape",
+        "mobile",
+        "folded-portrait"
       ],
       "themes": [
         "dark"

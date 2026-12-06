@@ -94,6 +94,54 @@ export interface LinkMeasure {
   readonly href: string | null;
 }
 
+/** A rectangle by its four edges, in viewport coordinates. */
+export interface Edges {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+/** A small text-bearing control (kbd, badge, pill, button) with the extent of its painted text. */
+export interface TextBoxMeasure {
+  readonly label: string;
+  readonly tag: string;
+  readonly isKbd: boolean;
+  /** A `<kbd>` or `.pb-button`: its text must stay inside the box even when `overflow` clips. */
+  readonly strict: boolean;
+  readonly rect: Edges;
+  readonly scrollWidth: number;
+  readonly clientWidth: number;
+  readonly overflowX: string;
+  readonly textOverflow: string;
+  /** The union of every non-empty text line box, or null when the element paints no text. */
+  readonly text: Edges | null;
+}
+
+/** A visible child that pokes out of the header button or link that holds it. */
+export interface HeaderEscape {
+  readonly parent: string;
+  readonly child: string;
+  readonly by: number;
+}
+
+export interface TopbarAction {
+  readonly label: string;
+  /** The outer border box of the control. */
+  readonly box: Edges;
+  /** What a person sees: the box when the control has a fill or border, else its icon and text. */
+  readonly visualRect: Edges;
+  /** A `.pb-kbd` inside the control is painted. */
+  readonly hasVisibleKbd: boolean;
+}
+
+export interface TopbarMeasure {
+  readonly headerRect: Edges;
+  readonly markGlyphRect: Edges | null;
+  readonly firstCrumbRect: Edges | null;
+  readonly actions: ReadonlyArray<TopbarAction>;
+}
+
 export interface PageMeasure {
   readonly viewport: { readonly width: number; readonly height: number };
   /** `html.js-ready`: the page hydrated, so script owns its controls. */
@@ -120,6 +168,14 @@ export interface PageMeasure {
   readonly pageBackground: string;
   readonly contrast: ReadonlyArray<ContrastSample>;
   readonly touchTargets: ReadonlyArray<TouchTarget>;
+  readonly textBoxes: ReadonlyArray<TextBoxMeasure>;
+  readonly headerEscapes: ReadonlyArray<HeaderEscape>;
+  /** Null when the page has no visible `.pb-header-bar`. */
+  readonly topbar: TopbarMeasure | null;
+  /** The computed `background-color` of `<html>`, as `rgb(...)`; `rgba(..., 0)` when transparent. */
+  readonly htmlBackground: string;
+  /** The computed `padding-bottom` of `.pb-shell` in px, or null when the page has no shell. */
+  readonly shellPaddingBottom: number | null;
 }
 
 // --- Colors ------------------------------------------------------------------------------------
@@ -492,6 +548,204 @@ export const checkNoInertControls = (measure: PageMeasure): Outcome => {
     : ok(`${measure.buttons.length} buttons, ${measure.links.length} links, none inert`);
 };
 
+// --- v3 checks: glyph containment, topbar, Safari chrome ---------------------------------------
+
+/** Text may leave its box by this many px (sub-pixel rounding) before it counts as spill. */
+const SPILL_PX = 1.5;
+
+const spillOf = (rect: Edges, text: Edges): number =>
+  Math.max(
+    rect.left - text.left,
+    text.right - rect.right,
+    rect.top - text.top,
+    text.bottom - rect.bottom,
+  );
+
+/**
+ * Text stays inside the box that holds it. Every kbd, badge, tag, chip, pill, button and header
+ * control is measured. A `⌘K` that spills past its pill border fails here.
+ */
+export const checkTextBoxContainment = (measure: PageMeasure): Outcome => {
+  const problems: Array<string> = [];
+  for (const item of measure.textBoxes) {
+    const width = item.rect.right - item.rect.left;
+    const height = item.rect.bottom - item.rect.top;
+    if (item.text !== null && (item.overflowX === "visible" || item.strict)) {
+      const spill = spillOf(item.rect, item.text);
+      if (spill > SPILL_PX) {
+        problems.push(`<${item.tag}> "${item.label}" text spills ${round(spill)}px past its box`);
+      }
+    }
+    if (item.isKbd) {
+      if (item.scrollWidth > item.clientWidth + 1) {
+        problems.push(
+          `<kbd> "${item.label}" scrollWidth ${item.scrollWidth} > ${item.clientWidth}`,
+        );
+      }
+      if (width < 12 || height < 12) {
+        problems.push(`<kbd> "${item.label}" is ${round(width)}x${round(height)}, under 12px`);
+      }
+    }
+  }
+  for (const escape of measure.headerEscapes) {
+    problems.push(
+      `header "${escape.parent}": child "${escape.child}" escapes by ${round(escape.by)}px`,
+    );
+  }
+  return problems.length > 0
+    ? fail(`${problems.length}: ${problems.slice(0, 3).join("; ")}`)
+    : ok(`${measure.textBoxes.length} text boxes contain their text`);
+};
+
+const centerY = (rect: Edges): number => (rect.top + rect.bottom) / 2;
+
+/** From this width up the header shows the search pill with its shortcut badge. */
+export const TOPBAR_FULL_MIN_PX = 768;
+/** From this width up the controls share one height. */
+export const TOPBAR_DESKTOP_MIN_PX = 1025;
+
+/**
+ * The topbar is one balanced row. The brand sits close to the first crumb, every item shares a
+ * center line, controls do not overlap or wrap, the right controls are spaced alike and the left
+ * and right edge insets match. A phone shows no shortcut badge.
+ */
+export const checkTopbarLayout = (measure: PageMeasure): Outcome => {
+  const bar = measure.topbar;
+  if (bar === null) {
+    return ok("no header bar on this page");
+  }
+  const problems: Array<string> = [];
+  const width = measure.viewport.width;
+  const { actions, markGlyphRect: mark, firstCrumbRect: crumb, headerRect } = bar;
+
+  if (width < TOPBAR_FULL_MIN_PX) {
+    const shown = actions.filter((action) => action.hasVisibleKbd);
+    if (shown.length > 0) {
+      problems.push(`shortcut badge visible on a ${width}px viewport ("${shown[0]?.label ?? ""}")`);
+    }
+  }
+  if (mark !== null && crumb !== null) {
+    const gap = crumb.left - mark.right;
+    if (gap < 6 || gap > 20) {
+      problems.push(`brand-to-crumb gap ${round(gap)}px, want 6 to 20`);
+    }
+  }
+  const centers = [
+    ...(mark === null ? [] : [centerY(mark)]),
+    ...(crumb === null ? [] : [centerY(crumb)]),
+    ...actions.map((action) => centerY(action.box)),
+  ];
+  if (centers.length > 1) {
+    const spread = Math.max(...centers) - Math.min(...centers);
+    if (spread > 3) {
+      problems.push(`item centers differ by ${round(spread)}px, want 3 or less`);
+    }
+  }
+  const byLeft = [...actions].sort((a, b) => a.box.left - b.box.left);
+  for (let index = 1; index < byLeft.length; index += 1) {
+    const prev = byLeft[index - 1];
+    const next = byLeft[index];
+    if (prev !== undefined && next !== undefined && next.box.left < prev.box.right - 1) {
+      problems.push(
+        `"${next.label}" overlaps "${prev.label}" by ${round(prev.box.right - next.box.left)}px`,
+      );
+    }
+  }
+  if (width >= TOPBAR_DESKTOP_MIN_PX && actions.length > 1) {
+    const heights = actions.map((action) => action.box.bottom - action.box.top);
+    const spread = Math.max(...heights) - Math.min(...heights);
+    if (spread > 2) {
+      problems.push(
+        `control heights differ by ${round(spread)}px (${heights.map(round).join(", ")})`,
+      );
+    }
+  }
+  if (byLeft.length > 1) {
+    const outer = byLeft
+      .slice(1)
+      .map((next, index) => next.box.left - (byLeft[index]?.box.right ?? 0));
+    const visual = byLeft
+      .slice(1)
+      .map((next, index) => next.visualRect.left - (byLeft[index]?.visualRect.right ?? 0));
+    const outerSpread = Math.max(...outer) - Math.min(...outer);
+    if (outerSpread > 2) {
+      problems.push(
+        `outer gaps differ by ${round(outerSpread)}px (${outer.map(round).join(", ")})`,
+      );
+    }
+    const visualSpread = Math.max(...visual) - Math.min(...visual);
+    if (visual.some((gap) => gap < 6 || gap > 32) || visualSpread > 10) {
+      problems.push(
+        `visual gaps ${visual.map(round).join(", ")}px, want 6 to 32 within 10px of each other`,
+      );
+    }
+  }
+  if (mark !== null && actions.length > 0) {
+    const right = Math.max(...actions.map((action) => action.visualRect.right));
+    const leftInset = mark.left;
+    const rightInset = width - right;
+    if (Math.abs(rightInset - leftInset) > 5) {
+      problems.push(`edge insets differ: left ${round(leftInset)}px, right ${round(rightInset)}px`);
+    }
+  }
+  const limit = headerRect.bottom - headerRect.top + 1;
+  const tall = [
+    ...(mark === null ? [] : [{ name: "brand", height: mark.bottom - mark.top }]),
+    ...(crumb === null ? [] : [{ name: "breadcrumb", height: crumb.bottom - crumb.top }]),
+    ...actions.map((action) => ({
+      name: action.label,
+      height: action.box.bottom - action.box.top,
+    })),
+  ].filter((item) => item.height > limit);
+  if (tall.length > 0) {
+    problems.push(
+      `"${tall[0]?.name ?? ""}" wraps: ${round(tall[0]?.height ?? 0)}px in a ${round(limit - 1)}px bar`,
+    );
+  }
+  return problems.length > 0
+    ? fail(`${problems.length}: ${problems.slice(0, 3).join("; ")}`)
+    : ok(`${actions.length} controls aligned and balanced at ${width}px`);
+};
+
+/** The floating Safari URL pill needs this much room under the content. */
+export const SAFE_BOTTOM_MIN_PX = 64;
+
+/**
+ * Safari's chrome: the `<html>` background equals `theme-color`, so the 84 pt side strip and the
+ * overscroll area match the page, and a page with a shell leaves room for the floating URL pill.
+ */
+export const checkSafariSafeBottom = (measure: PageMeasure, theme: ThemeIdType): Outcome => {
+  const problems: Array<string> = [];
+  const meta = measure.themeColorMeta === null ? undefined : parseColor(measure.themeColorMeta);
+  const html = parseColor(measure.htmlBackground);
+  if (measure.themeColorMeta === null || meta === undefined) {
+    problems.push(`no readable theme-color meta for ${theme}`);
+  } else if (html === undefined || html.a < 0.999) {
+    problems.push(
+      `<html> background ${measure.htmlBackground} is not solid; theme-color is ${hex(meta)}`,
+    );
+  } else if (hex(meta) !== hex(html)) {
+    problems.push(`<html> background ${hex(html)} differs from theme-color ${hex(meta)}`);
+  }
+  if (
+    measure.shellPaddingBottom !== null &&
+    measure.shellPaddingBottom < SAFE_BOTTOM_MIN_PX - 0.5
+  ) {
+    problems.push(
+      `.pb-shell padding-bottom ${round(measure.shellPaddingBottom)}px, want ${SAFE_BOTTOM_MIN_PX} or more`,
+    );
+  }
+  return problems.length > 0
+    ? fail(problems.join("; "))
+    : ok(
+        `html matches theme-color; ${
+          measure.shellPaddingBottom === null
+            ? "no shell"
+            : `shell clears ${round(measure.shellPaddingBottom)}px`
+        }`,
+      );
+};
+
 // --- Page console ------------------------------------------------------------------------------
 
 export interface PageLog {
@@ -524,8 +778,15 @@ export interface CheckPlan {
   readonly hydrated: boolean;
 }
 
-/** The viewports where touch targets count: the two phone sizes. */
-export const TOUCH_VIEWPORTS: ReadonlyArray<string> = ["mobile", "folded-portrait"];
+/** The viewports where touch targets count: every viewport with `hasTouch`. */
+export const TOUCH_VIEWPORTS: ReadonlyArray<string> = [
+  "tablet",
+  "unfolded-landscape",
+  "unfolded-portrait",
+  "folded-landscape",
+  "mobile",
+  "folded-portrait",
+];
 
 /** Run every check that applies to one capture. */
 export const runCaptureChecks = (
@@ -542,6 +803,7 @@ export const runCaptureChecks = (
       { check: "console-clean", outcome: checkConsoleClean(log) },
       { check: "input-not-clipped", outcome: checkInputNotClipped(measure, plan.viewportId) },
       { check: "no-inert-controls", outcome: checkNoInertControls(measure) },
+      { check: "text-box-containment", outcome: checkTextBoxContainment(measure) },
       {
         check: "overlay-in-viewport",
         outcome: checkOverlayInViewport(
@@ -559,6 +821,9 @@ export const runCaptureChecks = (
     { check: "theme-color", outcome: checkThemeColor(measure, plan.theme) },
     { check: "input-not-clipped", outcome: checkInputNotClipped(measure, plan.viewportId) },
     { check: "no-inert-controls", outcome: checkNoInertControls(measure) },
+    { check: "text-box-containment", outcome: checkTextBoxContainment(measure) },
+    { check: "topbar-layout", outcome: checkTopbarLayout(measure) },
+    { check: "safari-safe-bottom", outcome: checkSafariSafeBottom(measure, plan.theme) },
   ];
   if (plan.surfaceId === "dashboard") {
     checks.push(

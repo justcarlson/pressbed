@@ -249,15 +249,15 @@ const collect = (args: CollectArgs): PageMeasure => {
           const cy = r.top + r.height / 2;
           // A point outside the viewport has no hit; the bounds check already judges that.
           const offscreen = cy < 0 || cy > window.innerHeight || cx < 0 || cx > window.innerWidth;
-          // Clipped by a scroller between the item and the popup: reachable by scrolling it.
+          // Clipped by a user-scrollable container between the item and the popup: reachable by
+          // scrolling it. `hidden` and `clip` containers do not count, so they stay occluded.
           let clipped = false;
           for (
             let node = item.parentElement;
             node !== null && node !== el;
             node = node.parentElement
           ) {
-            const style = getComputedStyle(node);
-            if (/auto|scroll|hidden|clip/.test(style.overflowY)) {
+            if (scrolls(node)) {
               const box = node.getBoundingClientRect();
               if (cy < box.top || cy > box.bottom) {
                 clipped = true;

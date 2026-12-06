@@ -314,9 +314,9 @@ body {
   .pb-empty .pb-empty-actions > :first-child { grid-column: 1 / -1; }
   .pb-empty .pb-empty-actions > :last-child:nth-child(even) { grid-column: 1 / -1; }
   .pb-empty .pb-empty-actions > * { justify-content: center; }
-  /* The quiet action keeps a hairline here, so it matches the bordered button beside it. */
-  .pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"] { border-color: var(--border-strong); background: var(--card); }
 }
+/* The quiet action keeps a hairline on every screen, so it matches the bordered button beside it. */
+.pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"] { border-color: var(--border-strong); background: var(--card); }
 .pb-skeleton { display: block; height: 16px; border-radius: var(--radius-sm); background: var(--skeleton); }
 @media (prefers-reduced-motion: no-preference) {
   .pb-skeleton { animation: pb-pulse 1.4s ease-in-out infinite; }
@@ -448,7 +448,7 @@ body {
 .pb-popover { max-height: min(460px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
 .pb-option-indicator { margin-left: auto; }
 .pb-select-trigger { justify-content: space-between; min-width: 100px; width: auto; background: var(--card); }
-.pb-select-trigger[data-popup-open] { border-color: var(--ring); }
+.pb-select-trigger[data-popup-open] { border-color: color-mix(in srgb, var(--foreground) 45%, transparent); }
 .pb-combobox { position: relative; display: flex; align-items: center; }
 .pb-combobox .pb-input { padding-right: var(--control-md); }
 .pb-combobox .pb-icon-button { position: absolute; right: 2px; }
@@ -549,7 +549,7 @@ body {
 .pb-theme-toggle.pb-header-icon:hover { background: var(--surface-2); }
 @media (min-width: 1025px) and (pointer: fine) { .pb-header-icon { width: var(--control-md); height: var(--control-md); min-width: 0; } }
 /* A touch screen has no hardware keyboard: the pill drops its shortcut hint and keeps the label. */
-@media (pointer: coarse) { .pb-command-trigger .pb-kbd { display: none; } }
+@media (pointer: coarse), (max-width: 1024px) { .pb-command-trigger .pb-kbd { display: none; } }
 @media (max-width: 767px) {
   .pb-header-actions { gap: 2px; }
   .pb-header-actions .pb-command-trigger {

@@ -323,7 +323,9 @@ export const MANAGEMENT_CSS = `
 @media (max-width: 480px) {
   .pb-view-tabs { gap: 0; }
   .pb-view-tab { padding: 0 8px; gap: 4px; }
-  .pb-row > .pb-row-meta { column-gap: var(--space-2); }
+  /* Tighter access, version and age tracks (same on every row, so the plumb line holds) give tags the
+     width, so "design-ops" shows whole beside its "+N". */
+  .pb-row > .pb-row-meta { grid-template-columns: 32px 24px 44px minmax(0, 1fr); column-gap: 6px; }
   .pb-toolbar { margin-bottom: var(--space-3); }
 }
 /* The folded phone (382px): five tabs plus their counts still end inside the right gutter. */
@@ -356,21 +358,24 @@ export const MANAGEMENT_CSS = `
 }
 
 /* Short landscape (the folded phone, 594x368): an overlay never covers the 48px topbar and never clips
-   its own items. Filter and Display open as a centered sheet right under the topbar; a row or detail
+   its own items. Filter and Display open as a sheet right under the topbar, left of their own buttons
+   (so Filter, Display and Account stay reachable while one is open); a row or detail
    menu opens as a two-column sheet along the bottom edge. */
 @media (max-height: 420px) and (orientation: landscape) {
   .pb-positioner:has(> .pb-popover.pb-filter-panel), .pb-positioner:has(> .pb-popover.pb-display-panel) {
-    position: fixed !important; top: 56px !important; left: 50% !important; right: auto !important; bottom: auto !important;
-    transform: translateX(-50%) !important; width: min(540px, calc(100vw - 24px)) !important; max-width: none !important;
+    position: fixed !important; top: 56px !important; left: 12px !important; right: auto !important; bottom: auto !important;
+    transform: none !important; width: min(378px, calc(100vw - 24px)) !important; max-width: none !important;
   }
   .pb-popover.pb-filter-panel, .pb-popover.pb-display-panel {
     width: 100%; max-width: none; min-width: 0; padding: var(--space-3); max-height: calc(100dvh - 68px); overflow-y: auto;
   }
-  .pb-positioner:has(> .pb-menu) {
+  /* A long repository name wraps inside the sheet instead of running past its edge. */
+  .pb-popover.pb-filter-panel .pb-choice { max-width: 100%; min-width: 0; height: auto; min-height: var(--control-sm); padding-block: 4px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+  .pb-positioner:popover-open:has(> .pb-menu) {
     position: fixed !important; inset: auto 12px 12px 12px !important; transform: none !important; width: auto !important;
     max-width: none !important; display: flex; justify-content: center;
   }
-  .pb-menu {
+  .pb-positioner:popover-open > .pb-menu {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; padding: var(--space-2);
     width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 64px); overflow-y: auto;
   }
@@ -587,13 +592,14 @@ export const MANAGEMENT_CSS = `
 .pb-version-commit .pb-td-val { display: flex; }
 /* Branch and short SHA in two tracks, so every SHA starts on one left edge. From 1280px the branch
    track fits a 26-character name such as feature/reliability-review whole; Commit has room to give. */
-/* The header and every cell share one track definition and fill their column, so "SHA" sits exactly over
-   the SHA values at every width. */
-.pb-version-table .pb-version-ref { width: 176px; }
-.pb-version-ref .pb-td-val, .pb-version-ref-head { display: grid; grid-template-columns: minmax(0, 1fr) 62px; gap: var(--space-2); width: 100%; }
+/* The header and every cell share one track definition and one fixed width (the column minus its 20px of
+   padding), so "SHA" sits exactly over the SHA values at every width. A percentage width would let the
+   auto table layout squeeze the column to nothing. */
+.pb-version-table .pb-version-ref { --ref-w: 176px; width: var(--ref-w); }
+.pb-version-ref .pb-td-val, .pb-version-ref-head { display: grid; grid-template-columns: minmax(0, 1fr) 62px; gap: var(--space-2); width: calc(var(--ref-w) - 20px); max-width: none; }
 .pb-version-ref .pb-td-val { align-items: baseline; }
 @media (min-width: 1280px) {
-  .pb-version-table .pb-version-ref { width: 360px; }
+  .pb-version-table .pb-version-ref { --ref-w: 360px; }
   .pb-version-ref .pb-td-val, .pb-version-ref-head { grid-template-columns: minmax(0, 1fr) 64px; }
 }
 .pb-version-ref .pb-td-val > code { grid-column: 2; }

@@ -64,6 +64,12 @@ export const MANAGEMENT_CSS = `
 .pb-toolbar .pb-popover-root .pb-button { gap: 6px; }
 .pb-filter-panel { display: grid; gap: var(--space-3); min-width: 280px; }
 .pb-display-panel { display: grid; gap: var(--space-3); min-width: min(356px, calc(100vw - 32px)); }
+/* A short screen (the folded phone in landscape): the toolbar popovers get tighter rows and a clamped
+   height, so they stay above or below their own trigger and scroll inside instead of sliding over the header. */
+@media (max-height: 440px) {
+  .pb-popover.pb-filter-panel, .pb-popover.pb-display-panel { gap: var(--space-2); padding: var(--space-2) var(--space-3); max-height: min(220px, var(--available-height, calc(100dvh - 24px))); }
+  .pb-popover.pb-filter-panel .pb-field, .pb-popover.pb-display-panel .pb-field { gap: 2px; }
+}
 .pb-field { display: grid; gap: var(--space-1); }
 .pb-field > .pb-field-label { color: var(--muted-foreground); font-size: var(--text-12); font-weight: 500; }
 .pb-choice-row { display: flex; flex-wrap: wrap; gap: var(--space-1); }
@@ -151,7 +157,7 @@ export const MANAGEMENT_CSS = `
 .pb-row-meta { display: contents; }
 .pb-row-tags { display: flex; align-items: center; gap: var(--space-1); min-width: 0; overflow: hidden; }
 .pb-tag { display: inline-block; flex-shrink: 0; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 20px; line-height: 18px; padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); color: var(--muted-foreground); font-size: var(--text-12); }
-.pb-more-n, .pb-more-all { display: none; flex-shrink: 0; white-space: nowrap; }
+.pb-more-n { display: none; flex-shrink: 0; white-space: nowrap; }
 .pb-row-access { display: flex; align-items: center; gap: var(--space-1); min-width: 0; overflow: hidden; white-space: nowrap; }
 .pb-access { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; color: var(--muted-foreground); font-size: var(--text-12); }
 .pb-access-link { color: var(--muted-foreground); font-size: var(--text-13); }
@@ -218,8 +224,9 @@ export const MANAGEMENT_CSS = `
     grid-area: 2 / 2; display: grid; grid-template-columns: minmax(0, 1fr) auto 28px 48px; align-items: center;
     column-gap: var(--space-3); margin-top: -8px; padding-bottom: var(--space-2); min-width: 0;
   }
-  /* Tags shrink before "+N" does: the count chip always shows whole, never a clipped sliver. */
-  .pb-row-tags .pb-tag { flex: 0 1 auto; min-width: 0; }
+  /* Tags shrink before "+N" does: the count chip always shows whole, never a clipped sliver. A tag may
+     grow to 120px here, so "design-ops" shows whole whenever the track has room. */
+  .pb-row-tags .pb-tag { flex: 0 1 auto; min-width: 0; max-width: 120px; }
   .pb-row-tags .pb-more-n { flex: none; white-space: nowrap; }
   .pb-row-meta > .pb-row-tags { grid-column: 1; }
   .pb-row-meta > .pb-row-access { grid-column: 2; }
@@ -248,10 +255,6 @@ export const MANAGEMENT_CSS = `
   .pb-row-desc { display: none; }
 }
 @media (max-width: 640px) {
-  /* A tag keeps its default 96px cap here: "design-ops" shows whole at 594px. It still shrinks when the track is tight. */
-  /* A disabled row also carries the "Disabled" badge: one whole "N tags" chip, never a crushed tag. */
-  .pb-row[data-disabled] .pb-tag:not(.pb-more-all) { display: none; }
-  .pb-row[data-disabled] .pb-more-all { display: inline-block; flex: none; max-width: none; }
   /* Tighter tabs and a right-edge fade, so the next tab peeks in and the strip reads as scrollable. */
   .pb-view-tabs {
     gap: 2px; padding-right: 28px;
@@ -260,6 +263,17 @@ export const MANAGEMENT_CSS = `
   }
   .pb-view-tab { padding: 0 10px; }
   .pb-page-sub { max-width: none; text-wrap: pretty; }
+}
+/* A narrow phone: tabs sit closer so the strip shows more of its tabs whole, and the row's meta line
+   gives tags the width the gaps took. Touch height stays 44px. */
+@media (max-width: 480px) {
+  .pb-view-tabs { gap: 0; }
+  .pb-view-tab { padding: 0 8px; gap: 4px; }
+  .pb-row > .pb-row-meta { column-gap: var(--space-2); }
+}
+/* The folded phone (382px): five tabs plus their counts still end inside the right gutter. */
+@media (max-width: 400px) {
+  .pb-view-tab { padding: 0 6px; gap: 3px; }
 }
 @media (max-width: 420px) {
   .pb-toolbar-right .pb-popover-root .pb-button { padding: 0 10px; }
@@ -307,8 +321,8 @@ export const MANAGEMENT_CSS = `
 .pb-palette-input { display: flex; flex: none; align-items: center; gap: var(--space-3); height: 48px; padding: 0 var(--space-4); border-bottom: 1px solid var(--border); }
 .pb-palette-input .pb-input { height: 46px; border: 0; background: none; padding: 0; font-size: var(--text-16); outline: none; box-shadow: none; }
 .pb-palette-input .pb-input:focus-visible { outline: none; box-shadow: none; }
-/* The input has no outline of its own, so a calm 1px accent underline shows where the keyboard is. */
-.pb-palette-input:focus-within { border-bottom-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
+/* The input has no outline of its own and keeps a plain 1px header divider: the blue bar belongs to the active row below it. */
+.pb-palette-input:focus-within { border-bottom-color: var(--border-strong); box-shadow: none; }
 .pb-palette-input > .pb-icon { color: var(--muted-foreground); flex: none; }
 .pb-palette-input .pb-input { flex: 1; min-width: 0; }
 .pb-palette-close { display: none; flex: none; }
@@ -349,7 +363,9 @@ export const MANAGEMENT_CSS = `
 
 /* Auth and CLI cards */
 /* One column, one left edge: the heading and every card under it share this width. */
-.pb-page-narrow { width: 100%; max-width: 640px; margin-inline: auto; }
+.pb-page-narrow { width: 100%; max-width: 640px; margin-inline: 0 auto; }
+/* The activate description ends where the card below it ends. */
+.pb-activate .pb-page-sub { max-width: none; }
 /* On a tablet the narrow page fills the content area, so cards end on the header's right gutter. */
 @media (max-width: 820px) { .pb-page-narrow { max-width: none; } }
 .pb-card-pad { padding: var(--space-6); }
@@ -413,6 +429,14 @@ export const MANAGEMENT_CSS = `
 @media (max-height: 420px) and (orientation: landscape) {
   .pb-auth-page { place-items: start center; overflow: auto; }
 }
+/* A short screen: less air above and below the sign-in card, so its last helper line stays on screen. */
+@media (max-height: 440px) {
+  .pb-auth-page { min-height: 0; padding: var(--space-2) var(--space-4) var(--space-3); }
+  .pb-auth-card { padding: var(--space-4) var(--space-5); gap: var(--space-3); }
+  .pb-auth-head { gap: var(--space-1); }
+  .pb-auth-head .pb-mark-svg { width: 24px; height: 24px; margin-left: calc(-24px * 2 / 24); }
+  .pb-auth-card form { gap: var(--space-2); }
+}
 
 /* Draft page: the latest version (8 columns) beside the properties rail (4), then the version
    history and the danger zone across the full width. Below 1024px every card stacks in that order. */
@@ -462,6 +486,10 @@ export const MANAGEMENT_CSS = `
 /* A tablet keeps Commit readable: the ref moves into the commit tooltip. */
 @media (min-width: 768px) and (max-width: 1023px) { .pb-version-table .pb-version-ref { display: none; } }
 .pb-version-num { font-weight: 600; }
+/* The short SHA beside the version number is for the phone card; desktop has the SHA column. */
+.pb-version-table .pb-version-sha { display: none; }
+.pb-version-ref-head { display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: var(--space-2); width: 208px; }
+@media (min-width: 1280px) { .pb-version-ref-head { width: 288px; } }
 .pb-version-table code { flex: none; font: var(--text-12) var(--font-mono); color: var(--muted-foreground); }
 .pb-version-actions { display: flex; justify-content: flex-end; align-items: center; gap: 2px; flex-wrap: nowrap; }
 .pb-version-actions .pb-button { text-decoration: none; }
@@ -477,6 +505,9 @@ export const MANAGEMENT_CSS = `
 /* A long link breaks into even lines, so the last line is never a lone letter. */
 /* A long link stays on one line and ends in an ellipsis (the full URL is in its title), so it never breaks mid-word. */
 .pb-delete-url { display: block; max-width: 100%; font-size: var(--text-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-delete-url-split { display: flex; min-width: 0; }
+.pb-delete-url-head { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-delete-url-tail { flex: 0 0 auto; flex-shrink: 0; white-space: nowrap; }
 .pb-code-chip { display: inline-block; padding: 0 var(--space-1); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); font: 500 var(--text-12)/18px var(--font-mono); }
 .pb-tag-list { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .pb-tag-chip { display: inline-flex; align-items: center; gap: 2px; height: 28px; padding: 0 2px 0 var(--space-2); border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); font-size: var(--text-12); }
@@ -539,6 +570,9 @@ export const MANAGEMENT_CSS = `
   /* The commit subject gives way first: the ref ("main · a1b8192") keeps its whole width up to 60%. */
   .pb-version-table td.pb-version-commit { order: 5; flex: 1 1 0; width: auto; max-width: none; }
   .pb-version-table td.pb-version-ref { order: 6; flex: 0 0 auto; width: auto; max-width: 60%; color: var(--muted-foreground); }
+  .pb-version-table td.pb-version-ref:not(:has(.pb-truncate)) { display: none; }
+  .pb-version-table .pb-version-sha { display: inline; color: var(--muted-foreground); font-size: var(--text-12); }
+  .pb-version-ref .pb-td-val > code { display: none; }
   .pb-version-ref .pb-td-val { display: flex; gap: 0; width: auto; }
   .pb-version-ref .pb-td-val > .pb-truncate { flex: 0 1 auto; font-size: var(--text-12); }
   .pb-version-ref .pb-td-val > .pb-truncate + code::before { content: "·" / ""; margin: 0 6px; }
@@ -562,9 +596,13 @@ export const MANAGEMENT_CSS = `
 .pb-share-helper b, .pb-share-helper strong, .pb-share-helper .pb-nobreak, .pb-nobreak { white-space: nowrap; }
 .pb-share-card-head .pb-icon-button { flex: none; }
 .pb-share-card-foot { display: flex; justify-content: flex-end; gap: var(--space-2); }
-.pb-share-panel { display: grid; gap: var(--space-5); min-width: 0; }
+.pb-share-panel { --pb-share-rhythm: var(--space-5); display: grid; gap: var(--pb-share-rhythm); min-width: 0; }
 /* Invite and people rows share one grid, so role selects and the trailing buttons line up. */
 .pb-share-col { display: grid; grid-template-columns: minmax(0, 1fr) 112px auto; gap: var(--space-3) var(--space-2); align-content: start; min-width: 0; }
+/* Sections sit one rhythm apart (invite, people, access, link); a heading hugs its own list. */
+.pb-share-panel > .pb-share-col { row-gap: var(--pb-share-rhythm); }
+.pb-share-heading + .pb-share-people, .pb-share-heading + .pb-share-empty { margin-top: calc(var(--space-2) - var(--pb-share-rhythm)); }
+.pb-share-access { gap: var(--space-2); }
 .pb-share-col > * { grid-column: 1 / -1; min-width: 0; }
 .pb-share-invite { display: grid; grid-template-columns: subgrid; gap: var(--space-2); align-items: center; margin: 0; }
 .pb-share-invite .pb-select, .pb-share-invite .pb-select-trigger, .pb-share-person .pb-select, .pb-share-person .pb-select-trigger { width: 100%; min-width: 0; }
@@ -590,14 +628,18 @@ export const MANAGEMENT_CSS = `
   .pb-share-card { width: 100%; padding: var(--space-4); }
   .pb-share-col { grid-template-columns: minmax(0, 1fr) 96px auto; }
   /* The grantee column takes every pixel the role select and remove button leave. */
-  .pb-share-ident { flex: 1; min-width: 0; gap: var(--space-2); }
+  .pb-share-ident { flex: 1; min-width: 0; gap: 6px; }
   .pb-share-invite > :first-child { grid-column: 1 / -1; }
   .pb-share-invite > :nth-child(2) { grid-column: 1 / 3; }
   .pb-share-footer { flex-wrap: wrap; }
 }
 /* A phone: the grantee reads whole on row 1; the role select and remove button sit under it. */
 @media (max-width: 480px) {
-  .pb-share-person { row-gap: var(--space-1); padding-block: var(--space-1); }
+  .pb-share-person { row-gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .pb-share-person:last-child { border-bottom: 0; }
+  .pb-share-person .pb-share-ident { gap: 6px; }
+  /* The invite role select sits in the same 96px track as every People role select. */
+  .pb-share-invite > :nth-child(2) { grid-column: 2; }
   .pb-share-person > .pb-share-ident { grid-column: 1 / -1; }
   .pb-share-person > :nth-child(2) { grid-column: 2; }
   .pb-share-person > :nth-child(3) { grid-column: 3; }
@@ -625,6 +667,28 @@ export const MANAGEMENT_CSS = `
   .pb-dialog.pb-share-dialog:not([data-inline]) .pb-dialog-close { top: 5px; right: 8px; }
   .pb-dialog.pb-share-dialog:not([data-inline]) > .pb-dialog-body { padding-bottom: var(--space-2); }
 }
+/* A short, mid-width screen (the folded phone in landscape): people and invite on the left, access
+   and the link on the right, so the Copy button sits whole above the footer rule with no scrolling. */
+@media (max-height: 440px) and (min-width: 560px) and (max-width: 819px) {
+  .pb-share-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-4); align-items: start; }
+  .pb-share-col { grid-template-columns: minmax(0, 1fr) 96px auto; }
+  .pb-share-invite > :first-child { grid-column: 1 / -1; }
+  .pb-share-invite > :nth-child(2) { grid-column: 1 / 3; }
+  /* The whole link on line 1; Copy link and open-link on line 2. */
+  .pb-share-footer { flex-wrap: wrap; }
+  .pb-share-footer .pb-copy-bar { display: contents; }
+  .pb-share-footer .pb-copy-url { flex: 1 1 100%; }
+  .pb-share-footer .pb-copy-bar .pb-button { flex: 1 1 auto; }
+}
+/* Any short viewport: tighter rhythm so the Copy bar stays above the bottom edge. */
+@media (max-height: 440px) {
+  .pb-share-panel { --pb-share-rhythm: var(--space-3); }
+  .pb-share-card { padding-block: 12px; gap: var(--space-2); }
+  .pb-dialog.pb-share-dialog:not([data-inline]) { padding-block: 12px; }
+  .pb-dialog.pb-share-dialog:not([data-inline]) .pb-dialog-title { margin-bottom: var(--space-1); }
+  .pb-dialog.pb-share-dialog:not([data-inline]) > .pb-dialog-body { padding-bottom: var(--space-1); }
+  .pb-dialog.pb-share-dialog:not([data-inline]) > .pb-dialog-actions { margin-top: var(--space-1); padding-top: var(--space-1); }
+}
 @media (max-height: 420px) and (orientation: landscape) and (min-width: 820px) {
   .pb-share-card { width: min(100%, 880px); }
   .pb-share-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
@@ -635,9 +699,9 @@ export const MANAGEMENT_CSS = `
 .pb-connect { display: grid; gap: var(--space-2); }
 .pb-connect .pb-page-head { display: grid; gap: var(--space-1); }
 .pb-connect .pb-page-head p { margin: 0; }
-.pb-connect-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
-.pb-connect-main { grid-column: span 8; display: grid; gap: var(--space-4); min-width: 0; }
-.pb-connect-aside { grid-column: span 4; display: grid; gap: var(--space-4); min-width: 0; }
+.pb-connect-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: var(--space-4); align-items: start; }
+.pb-connect-main { display: grid; gap: var(--space-4); min-width: 0; }
+.pb-connect-aside { display: grid; gap: var(--space-4); min-width: 0; }
 .pb-connect-card { display: grid; gap: var(--space-3); min-width: 0; }
 .pb-connect-card > *, .pb-connect-alt > *, .pb-rail-card > *, .pb-summary > * { min-width: 0; }
 .pb-connect-card > p { margin: 0; }
@@ -660,11 +724,11 @@ export const MANAGEMENT_CSS = `
   .pb-step { white-space: normal; }
 }
 @media (max-width: 819px) {
-  .pb-connect-main, .pb-connect-aside { grid-column: 1 / -1; }
+  .pb-connect-grid { grid-template-columns: minmax(0, 1fr); }
 }
+/* A short landscape screen gives the aside a little more, and the page stops padding the bottom. */
 @media (max-height: 420px) and (orientation: landscape) and (min-width: 820px) {
-  .pb-connect-main { grid-column: span 7; }
-  .pb-connect-aside { grid-column: span 5; }
+  .pb-connect-grid { grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); }
 }
 
 /* Touch: every control on a phone or a coarse pointer is at least 44px. */

@@ -48,6 +48,7 @@ import {
   VIEW_LABELS,
   VIEWS,
   type ViewName,
+  workspaceLabel,
 } from "./model.ts";
 import { hasActiveFilter, type PaletteItem, paletteItems } from "./state.ts";
 
@@ -66,8 +67,17 @@ export const csrfInput = (h: H, csrf: string) =>
 // Shell and account menu
 // ---------------------------------------------------------------------------------------------
 
+const ROLE_LABELS: Readonly<Record<string, string>> = {
+  owner: "Workspace owner",
+  admin: "Admin",
+  editor: "Editor",
+  viewer: "Viewer",
+};
+
 const roleLabel = (chrome: Chrome): string =>
-  chrome.role === "" ? "Signed in" : chrome.role.charAt(0).toUpperCase() + chrome.role.slice(1);
+  chrome.role === ""
+    ? "Signed in"
+    : (ROLE_LABELS[chrome.role] ?? chrome.role.charAt(0).toUpperCase() + chrome.role.slice(1));
 
 export const accountMenu = (h: H, chrome: Chrome, model: Model) => {
   const name = chrome.account === "" ? "Account" : chrome.account;
@@ -109,7 +119,9 @@ export const accountMenu = (h: H, chrome: Chrome, model: Model) => {
           h.span
             .class("pb-muted")
             .children(
-              chrome.workspaces.length === 0 ? "No workspace yet" : chrome.workspaces.join(", "),
+              chrome.workspaces.length === 0
+                ? "No workspace yet"
+                : chrome.workspaces.map(workspaceLabel).join(", "),
             ),
         ),
       h.div.class("pb-account-section").children(
@@ -262,7 +274,7 @@ const filterPanel = (h: H, chrome: Chrome, data: DashboardData) => [
           .class("pb-choice-row")
           .children(
             chrome.workspaces.map((workspace) =>
-              h.span.key(workspace).class("pb-tag").children(workspace),
+              h.span.key(workspace).class("pb-tag").children(workspaceLabel(workspace)),
             ),
           ),
       ]),
@@ -363,6 +375,7 @@ const toolbar = (h: H, chrome: Chrome, model: Model) => {
         ],
         popupClass: "pb-filter-panel",
         align: "end",
+        stayOnAxis: true,
         onOpenChange: (open) => Msg.SetFilter({ open }),
         children: filterPanel(h, chrome, data),
       }),
@@ -373,6 +386,7 @@ const toolbar = (h: H, chrome: Chrome, model: Model) => {
         triggerContent: [Icon(h, "sliders", { size: 14 }), "Display"],
         popupClass: "pb-display-panel",
         align: "end",
+        stayOnAxis: true,
         onOpenChange: (open) => Msg.SetDisplay({ open }),
         children: displayPanel(h, data),
       }),
@@ -590,11 +604,6 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
                 tags.length > 1
                   ? h.span.class("pb-tag pb-more-n").children(`+${tags.length - 1}`)
                   : undefined,
-                draft.disabled
-                  ? h.span
-                      .class("pb-tag pb-more-all")
-                      .children(`${tags.length} tag${tags.length === 1 ? "" : "s"}`)
-                  : undefined,
               ),
         h.div
           .class("pb-row-access")
@@ -702,7 +711,8 @@ const emptyState = (h: H, chrome: Chrome, data: DashboardData, model: Model) => 
         // Drafts others shared are one press away, so a quiet Active view never feels like a dead end.
         data.counts.shared > 0
           ? Button(h, { variant: "ghost", onPress: Msg.ChoseView({ view: "shared" }) }).children(
-              `Shared (${data.counts.shared})`,
+              "Shared",
+              h.span.class("pb-btn-count pb-tabular").children(String(data.counts.shared)),
             )
           : undefined,
       ],
@@ -1114,8 +1124,9 @@ export const activatePage = (h: H, chrome: Chrome, data: ActivateData) => {
               ),
             h.p.children(
               data.publishTo.length > 0
-                ? `This creates a 90-day key that can publish to: ${data.publishTo.join(", ")}.`
+                ? `This creates a 90-day key that can publish to: ${data.publishTo.map(workspaceLabel).join(", ")}.`
                 : "This creates a 90-day key. Your account cannot publish to a workspace yet.",
+              " Approving lets the CLI publish drafts as you until you revoke the key.",
             ),
             data.isAdmin
               ? h.p.class("pb-muted").children("The key acts as an admin on this server.")

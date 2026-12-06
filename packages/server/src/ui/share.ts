@@ -21,6 +21,7 @@ import {
   pathPrefix,
   type ShareData,
   type SharingData,
+  workspaceLabel,
 } from "./model.ts";
 
 type H = Html.H<Msg>;
@@ -186,14 +187,20 @@ const workspacePicker = (h: H, model: Model, sharing: SharingData) => {
   const hasCurrent = sharing.workspaces.some((workspace) => workspace.name === sharing.workspace);
   const items = [
     ...(!hasCurrent && sharing.workspace !== ""
-      ? [{ value: sharing.workspace, label: `${sharing.workspace} (current)`, disabled: true }]
+      ? [
+          {
+            value: sharing.workspace,
+            label: `${workspaceLabel(sharing.workspace)} (current)`,
+            disabled: true,
+          },
+        ]
       : []),
     ...sharing.workspaces.map((workspace) => ({
       value: workspace.name,
       label:
         workspace.members > 0
-          ? `${workspace.name} · ${workspace.members} member${workspace.members === 1 ? "" : "s"}`
-          : workspace.name,
+          ? `${workspaceLabel(workspace.name)} · ${workspace.members} member${workspace.members === 1 ? "" : "s"}`
+          : workspaceLabel(workspace.name),
     })),
   ];
   return PbSelect(h, {

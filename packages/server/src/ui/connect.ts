@@ -5,7 +5,7 @@
 import type { Html } from "effect/ui/html";
 import { Avatar, Badge, CodeBlock, Icon, PbTabs } from "../design-system/index.ts";
 import { type Model, Msg } from "./messages.ts";
-import { type Chrome, type ConnectData, pathPrefix } from "./model.ts";
+import { type Chrome, type ConnectData, pathPrefix, workspaceLabel } from "./model.ts";
 import { csrfInput } from "./views.ts";
 
 type H = Html.H<Msg>;
@@ -153,12 +153,16 @@ const identityCard = (h: H, chrome: Chrome, connect: ConnectData) => {
                 ? h.span.class("pb-muted").children("No publishing workspace")
                 : h.span
                     .class("pb-identity-ws")
-                    .children(primary, " ", Badge(h, { tone: "accent" }).children("Default")),
+                    .children(
+                      workspaceLabel(primary),
+                      " ",
+                      Badge(h, { tone: "accent" }).children("Default"),
+                    ),
             ),
         ),
       others.length === 0
         ? undefined
-        : h.p.class("pb-muted").children(`Also: ${others.join(", ")}`),
+        : h.p.class("pb-muted").children(`Also: ${others.map(workspaceLabel).join(", ")}`),
       h.a
         .class("pb-button")
         .attrs({

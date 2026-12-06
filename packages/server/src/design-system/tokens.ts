@@ -212,6 +212,16 @@ body {
 /* A disabled primary reads as muted, not as a dimmed call to action. */
 .pb-button[data-variant="primary"][data-disabled], .pb-button[data-variant="primary"]:disabled { opacity: 0.42; cursor: not-allowed; }
 .pb-button[data-variant="primary"][data-disabled]:hover, .pb-button[data-variant="primary"]:disabled:hover { opacity: 0.42; }
+/* A disabled button is plainly inert: flat muted surface and border, no hover change. */
+.pb-button[data-disabled], .pb-button:disabled,
+.pb-button[data-variant][data-disabled], .pb-button[data-variant]:disabled {
+  opacity: 0.45; cursor: not-allowed; pointer-events: auto;
+  background: var(--surface-2); border-color: var(--border); color: var(--muted-foreground);
+}
+.pb-button[data-disabled]:hover, .pb-button:disabled:hover,
+.pb-button[data-variant][data-disabled]:hover, .pb-button[data-variant]:disabled:hover {
+  opacity: 0.45; background: var(--surface-2); border-color: var(--border);
+}
 .pb-icon-button { width: var(--control-md); padding: 0; }
 .pb-icon-button[data-size="sm"] { width: var(--control-sm); }
 .pb-icon-button[data-size="lg"] { width: var(--control-lg); }
@@ -246,7 +256,7 @@ body {
   background: var(--card); color: var(--foreground); font: var(--text-14)/1 var(--font-sans);
   transition: border-color var(--fast) var(--ease);
 }
-.pb-input::placeholder { color: var(--muted-foreground); }
+.pb-input::placeholder { color: color-mix(in srgb, var(--muted-foreground) 62%, transparent); opacity: 1; }
 .pb-input[aria-invalid="true"] { border-color: var(--destructive); }
 .pb-input:focus { outline: none; }
 .pb-input:focus-visible { outline: 2px solid var(--ring); outline-offset: -1px; border-color: var(--ring); }
@@ -291,15 +301,20 @@ body {
 .pb-empty p { margin: 0; color: var(--muted-foreground); max-width: 44ch; text-wrap: balance; }
 .pb-empty .pb-dialog-actions { justify-content: center; margin-top: var(--space-4); flex-wrap: wrap; }
 .pb-empty p.pb-empty-hint { margin-top: var(--space-3); font-size: var(--text-12); }
-.pb-empty-command { display: grid; gap: var(--space-2); justify-items: center; width: min(100%, 520px); min-width: 0; }
+/* Wide enough that the whole connect command (about 590px with a five-digit port) shows on a desktop or tablet card. */
+.pb-empty-command { display: grid; gap: var(--space-2); justify-items: center; width: min(100%, 680px); min-width: 0; }
 .pb-empty-command .pb-empty-hint { margin: var(--space-3) 0 0; }
 .pb-empty-command .pb-code { width: 100%; text-align: left; }
-/* A phone: the actions stack full width, so a lone "Shared (n)" never drops to a row of its own. */
+/* A count inside a button reads like the count in a tab: small and muted. */
+.pb-btn-count { margin-left: 6px; color: var(--muted-foreground); font-size: var(--text-12); }
+/* A phone: the primary action spans the row and the others share the row below in equal columns, so no button is left on a row of its own. */
 @media (max-width: 480px) {
-  .pb-empty .pb-empty-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .pb-empty .pb-empty-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); width: 100%; }
   .pb-empty .pb-empty-actions > :first-child { grid-column: 1 / -1; }
   .pb-empty .pb-empty-actions > :last-child:nth-child(even) { grid-column: 1 / -1; }
   .pb-empty .pb-empty-actions > * { justify-content: center; }
+  /* The quiet action keeps a hairline here, so it matches the bordered button beside it. */
+  .pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"] { border-color: var(--border-strong); background: var(--card); }
 }
 .pb-skeleton { display: block; height: 16px; border-radius: var(--radius-sm); background: var(--skeleton); }
 @media (prefers-reduced-motion: no-preference) {
@@ -460,7 +475,8 @@ body {
 }
 .pb-tab-panel { padding-top: var(--space-4); min-width: 0; }
 .pb-tabs { min-width: 0; }
-@media (pointer: coarse), (max-width: 1024px) { .pb-tab { height: 44px; min-width: 44px; } }
+/* The label starts on the plumb line: a 44px touch box grows to the right of it, never around it. */
+@media (pointer: coarse), (max-width: 1024px) { .pb-tab { display: inline-flex; align-items: center; justify-content: flex-start; height: 44px; min-width: 44px; text-align: left; } }
 .pb-collapsible-trigger { display: inline-flex; align-items: center; gap: var(--space-1); }
 .pb-collapsible-trigger .pb-icon { transition: transform var(--fast) var(--ease); }
 .pb-collapsible-trigger[data-panel-open] .pb-icon { transform: rotate(90deg); }

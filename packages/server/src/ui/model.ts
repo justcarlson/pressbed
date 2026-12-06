@@ -423,11 +423,19 @@ export const normalizeVersion = (raw: unknown, audit: boolean): VersionRow | und
 
 const VISIBILITY_ORDER = ["private", "workspace", "authenticated", "link"] as const;
 
+/** A workspace slug as people read it: "design-ops" is "Design Ops", "owner" is "Owner". */
+export const workspaceLabel = (name: string): string =>
+  name
+    .split(/[-_\s]+/u)
+    .filter((word) => word !== "")
+    .map((word) => `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`)
+    .join(" ");
+
 export const accessLabel = (visibility: string, workspace: string): string =>
   visibility === "workspace"
     ? workspace === ""
       ? "Everyone in this workspace"
-      : `Everyone in the ${workspace} workspace`
+      : `Everyone in the ${workspaceLabel(workspace)} workspace`
     : visibility === "authenticated"
       ? "Anyone signed in"
       : visibility === "link"
@@ -466,7 +474,7 @@ export const normalizeSharing = (raw: unknown): SharingData => {
       text(item["displayName"]) !== ""
         ? text(item["displayName"])
         : type === "workspace"
-          ? `${value} workspace`
+          ? `${workspaceLabel(value)} workspace`
           : value;
     const groupCount = counts.get(value) ?? 0;
     const sub =
@@ -583,7 +591,7 @@ const defaultCopyNote = (
   if (visibility === "workspace") {
     return workspace === ""
       ? "members of this workspace can open it"
-      : `members of the ${workspace} workspace can open it`;
+      : `members of the ${workspaceLabel(workspace)} workspace can open it`;
   }
   const editors = grants.filter((grant) => grant.role === "editor").map((grant) => grant.name);
   const viewers = grants.filter((grant) => grant.role !== "editor").map((grant) => grant.name);

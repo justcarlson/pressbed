@@ -1,0 +1,55 @@
+schema = "jstack.climb/1"
+name = "pressbed-buttons-hill-climb"
+goal = "Dramatically elevate button design, state choreography, ergonomics, contrast, and cross-page standardization across every Pressbed page and all 15 breakpoints/device classes."
+
+mutable_globs = [
+  "packages/server/src/design-system/**/*.ts",
+  "packages/server/src/ui/**/*.ts",
+  "packages/server/src/web/home.ts",
+  "packages/core/src/chrome-assets.ts",
+  "packages/core/src/html-rewriters.ts",
+]
+
+[evaluator]
+command = "node packages/evals-ui/src/buttons/dev.ts --json"
+pin_files = [
+  "packages/evals-ui/src/buttons/dev.ts",
+  "packages/evals-ui/src/buttons/measure.ts",
+  "packages/evals-ui/src/buttons/score.ts",
+  "packages/evals-ui/src/buttons/matrix.ts",
+  "packages/evals-ui/src/buttons/seed-extra.ts",
+  "packages/evals-ui/src/checks.ts",
+  "packages/evals-ui/src/measure.ts",
+  "packages/evals-ui/src/seed.ts",
+  "packages/evals-ui/src/schema.ts",
+  "packages/evals-ui/src/files.ts",
+  "packages/evals-ui/src/flows.ts",
+  "evals/ui/rubric.json",
+]
+isolation = "none"
+
+[objectives]
+button_craft_score = ["max", 0.0, 1.0]
+
+[guardrails]
+max_net_loc_per_rung = 280
+require_tests_pass = true
+
+[holdout]
+command = "node .climb/holdout/holdout.mjs"
+pin_files = [
+  ".climb/holdout/holdout.mjs",
+  ".climb/holdout/baseline.json",
+]
+max_goodhart_gap = 4.0
+cadence_keeps = 3
+
+[search]
+mode = "A"
+simplify_every = 6
+cost_regime = "cheap"
+
+[budget]
+max_rungs = 24
+max_cost_usd = 40.0
+max_wall_hours = 12

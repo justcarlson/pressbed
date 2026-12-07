@@ -34,6 +34,12 @@ const DARK = `
   --shadow-popover: 0 12px 32px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.4);
   --backdrop: rgba(0, 0, 0, 0.72);
   --skeleton: rgba(255, 255, 255, 0.06);
+  --btn-shadow: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 1px 2px rgb(0 0 0 / 0.45);
+  --btn-shadow-hover: 0 1px 0 rgb(255 255 255 / 0.09) inset, 0 2px 6px rgb(0 0 0 / 0.5);
+  --btn-shadow-active: 0 1px 3px rgb(0 0 0 / 0.55) inset;
+  --btn-primary-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 1px 2px rgb(0 0 0 / 0.5);
+  --btn-primary-shadow-hover: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 3px 8px rgb(0 0 0 / 0.5);
+  --btn-destructive-shadow: 0 1px 0 rgb(255 255 255 / 0.22) inset, 0 1px 2px rgb(0 0 0 / 0.5);
 `;
 
 const LIGHT = `
@@ -66,6 +72,12 @@ const LIGHT = `
   --shadow-popover: 0 12px 32px rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.06);
   --backdrop: rgb(0 0 0 / 0.32);
   --skeleton: rgba(0, 0, 0, 0.06);
+  --btn-shadow: 0 1px 0 rgb(255 255 255 / 0.9) inset, 0 1px 2px rgb(0 0 0 / 0.08);
+  --btn-shadow-hover: 0 1px 0 rgb(255 255 255 / 0.9) inset, 0 2px 5px rgb(0 0 0 / 0.12);
+  --btn-shadow-active: 0 1px 3px rgb(0 0 0 / 0.16) inset;
+  --btn-primary-shadow: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 1px 2px rgb(0 0 0 / 0.25);
+  --btn-primary-shadow-hover: 0 1px 0 rgb(255 255 255 / 0.22) inset, 0 3px 8px rgb(0 0 0 / 0.25);
+  --btn-destructive-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset, 0 1px 2px rgb(0 0 0 / 0.25);
 `;
 
 const SHARED = `
@@ -99,6 +111,22 @@ const SHARED = `
   --slow: 200ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --safe-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  --btn-bg: var(--card);
+  --btn-bg-hover: color-mix(in oklab, var(--card) 94%, var(--foreground));
+  --btn-bg-active: color-mix(in oklab, var(--card) 86%, var(--foreground));
+  --btn-border: var(--border-strong);
+  --btn-border-hover: color-mix(in oklab, var(--border-strong), var(--foreground) 22%);
+  --btn-primary-bg: var(--primary);
+  --btn-primary-fg: var(--primary-foreground);
+  --btn-primary-hover: color-mix(in oklab, var(--primary) 88%, var(--primary-foreground));
+  --btn-primary-active: color-mix(in oklab, var(--primary) 76%, var(--primary-foreground));
+  --btn-ghost-hover: color-mix(in oklab, var(--foreground) 9%, transparent);
+  --btn-ghost-active: color-mix(in oklab, var(--foreground) 15%, transparent);
+  --btn-destructive-bg: var(--destructive-solid);
+  --btn-destructive-fg: #fff;
+  --btn-destructive-hover: color-mix(in oklab, var(--destructive-solid) 82%, black);
+  --btn-destructive-active: color-mix(in oklab, var(--destructive-solid) 68%, black);
+  --btn-t: var(--fast) var(--ease);
 `;
 
 /**
@@ -155,7 +183,9 @@ body {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-.pb-icon { width: 16px; height: 16px; flex: none; }
+/* A scroll container clips an outer ring: inside these the ring sits inside the control. */
+:where(.pb-tabs-list, .pb-view-tabs, .pb-subnav, .pb-table-wrap, .pb-version-actions, .pb-palette) :focus-visible { outline-offset: -2px; }
+.pb-icon { display: block; width: 16px; height: 16px; flex: none; }
 
 /* UA popover resets: positioners and backdrops draw nothing by themselves. */
 .pb-positioner, .pb-backdrop, .pb-viewport {
@@ -174,57 +204,82 @@ body {
 
 /* Buttons */
 .pb-button {
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   height: var(--control-md); padding: 0 var(--space-3);
-  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
-  background: var(--card); color: var(--foreground);
+  border: 1px solid var(--btn-border); border-radius: var(--radius-sm);
+  background: var(--btn-bg); color: var(--foreground); box-shadow: var(--btn-shadow);
   font: 500 var(--text-13)/1 var(--font-sans); white-space: nowrap; cursor: pointer;
-  text-decoration: none;
-  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease),
-    color var(--fast) var(--ease);
+  text-decoration: none; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--btn-t), border-color var(--btn-t), color var(--btn-t),
+    box-shadow var(--btn-t), transform var(--btn-t);
 }
 .pb-button:hover, .pb-button:focus-visible, .pb-button:visited { text-decoration: none; }
-.pb-button:hover { background: var(--surface-2); }
 .pb-button[data-size="sm"] { height: var(--control-sm); padding: 0 var(--space-2); font-size: var(--text-12); }
-.pb-button[data-size="lg"] { height: var(--control-lg); padding: 0 var(--space-4); font-size: var(--text-14); }
-.pb-button[data-variant="primary"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
-.pb-button[data-variant="primary"]:hover { opacity: 0.9; }
-.pb-button[data-variant="ghost"] { background: transparent; border-color: transparent; }
-.pb-button[data-variant="ghost"]:hover { background: var(--surface-2); }
+.pb-button[data-size="lg"] { height: var(--control-lg); padding: 0 var(--space-4); font-size: var(--text-14); gap: var(--space-2); }
+.pb-button[data-variant="primary"] {
+  background: var(--btn-primary-bg); color: var(--btn-primary-fg); border-color: var(--btn-primary-bg);
+  box-shadow: var(--btn-primary-shadow);
+}
+.pb-button[data-variant="ghost"] { background: transparent; border-color: transparent; box-shadow: none; }
 .pb-button[data-variant="destructive"] {
-  background: var(--destructive-solid); color: #fff; border-color: var(--destructive-solid);
+  background: var(--btn-destructive-bg); color: var(--btn-destructive-fg); border-color: var(--btn-destructive-bg);
+  box-shadow: var(--btn-destructive-shadow);
 }
-.pb-button[data-variant="destructive"]:hover { background: var(--destructive-solid); opacity: 0.9; }
-.pb-button[data-variant="destructive"]:not(:disabled):not([data-disabled]) {
-  background: #dc2626; color: #ffffff; border-color: #dc2626; opacity: 1;
-}
-.pb-button[data-variant="destructive"]:not(:disabled):not([data-disabled]):hover { background: #b91c1c; border-color: #b91c1c; }
 .pb-button[data-variant="destructive-outline"] {
-  background: transparent; color: var(--destructive);
+  background: transparent; color: var(--destructive); box-shadow: var(--btn-shadow);
   border-color: color-mix(in srgb, var(--destructive) 45%, transparent);
 }
-.pb-button[data-variant="destructive-outline"]:hover {
-  background: color-mix(in srgb, var(--destructive) 10%, transparent);
+/* Hover needs a real pointer: a tap on touch never leaves a stuck hover fill. */
+@media (hover: hover) {
+  .pb-button:where(:not(:disabled):not([data-disabled])):hover {
+    background: var(--btn-bg-hover); border-color: var(--btn-border-hover); box-shadow: var(--btn-shadow-hover);
+  }
+  .pb-button[data-variant="primary"]:where(:not(:disabled):not([data-disabled])):hover {
+    background: var(--btn-primary-hover); border-color: var(--btn-primary-hover); box-shadow: var(--btn-primary-shadow-hover);
+  }
+  .pb-button[data-variant="ghost"]:where(:not(:disabled):not([data-disabled])):hover {
+    background: var(--btn-ghost-hover); border-color: transparent; box-shadow: none;
+  }
+  .pb-button[data-variant="destructive"]:where(:not(:disabled):not([data-disabled])):hover {
+    background: var(--btn-destructive-hover); border-color: var(--btn-destructive-hover); box-shadow: var(--btn-primary-shadow-hover);
+  }
+  .pb-button[data-variant="destructive-outline"]:where(:not(:disabled):not([data-disabled])):hover {
+    background: color-mix(in srgb, var(--destructive) 12%, transparent); border-color: var(--destructive); box-shadow: var(--btn-shadow-hover);
+  }
 }
-.pb-button[data-variant="destructive"][data-disabled], .pb-button[data-variant="destructive"]:disabled { opacity: 0.42; }
-.pb-button[data-disabled], .pb-button:disabled { opacity: 0.45; cursor: not-allowed; }
-.pb-button[data-disabled]:hover, .pb-button:disabled:hover { opacity: 0.45; }
-/* A disabled primary reads as muted, not as a dimmed call to action. */
-.pb-button[data-variant="primary"][data-disabled], .pb-button[data-variant="primary"]:disabled { opacity: 0.42; cursor: not-allowed; }
-.pb-button[data-variant="primary"][data-disabled]:hover, .pb-button[data-variant="primary"]:disabled:hover { opacity: 0.42; }
-/* A disabled button is plainly inert: flat muted surface and border, no hover change. */
-.pb-button[data-disabled], .pb-button:disabled,
-.pb-button[data-variant][data-disabled], .pb-button[data-variant]:disabled {
-  opacity: 0.6; cursor: not-allowed; pointer-events: auto;
-  background: var(--surface-2); border-color: var(--border); color: var(--muted-foreground);
+/* Press: the control sinks 1px and its fill deepens. */
+.pb-button:where(:not(:disabled):not([data-disabled])):active {
+  background: var(--btn-bg-active); box-shadow: var(--btn-shadow-active); transform: translateY(1px);
 }
-.pb-button[data-disabled]:hover, .pb-button:disabled:hover,
-.pb-button[data-variant][data-disabled]:hover, .pb-button[data-variant]:disabled:hover {
-  opacity: 0.6; background: var(--surface-2); border-color: var(--border);
+.pb-button[data-variant="primary"]:where(:not(:disabled):not([data-disabled])):active { background: var(--btn-primary-active); border-color: var(--btn-primary-active); }
+.pb-button[data-variant="ghost"]:where(:not(:disabled):not([data-disabled])):active { background: var(--btn-ghost-active); box-shadow: none; }
+.pb-button[data-variant="destructive"]:where(:not(:disabled):not([data-disabled])):active { background: var(--btn-destructive-active); border-color: var(--btn-destructive-active); }
+.pb-button[data-variant="destructive-outline"]:where(:not(:disabled):not([data-disabled])):active { background: color-mix(in srgb, var(--destructive) 20%, transparent); }
+/* Open popup: the trigger holds its pressed look and the chevron turns. */
+.pb-button:is([data-popup-open], [aria-expanded="true"]):where(:not([data-variant="primary"], [data-variant="destructive"])) {
+  background: var(--btn-bg-active); border-color: var(--btn-border-hover); box-shadow: var(--btn-shadow-active);
 }
-.pb-icon-button { width: var(--control-md); padding: 0; }
-.pb-icon-button[data-size="sm"] { width: var(--control-sm); }
-.pb-icon-button[data-size="lg"] { width: var(--control-lg); }
+.pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]) { background: var(--btn-ghost-active); border-color: transparent; box-shadow: none; }
+.pb-select-trigger > .pb-icon:last-child { transition: transform var(--btn-t); }
+.pb-select-trigger[data-popup-open] > .pb-icon:last-child { transform: rotate(180deg); }
+/* Loading: the label keeps its width and a spinner sits over it. */
+.pb-button:is([data-loading], [aria-busy="true"]) { cursor: progress; opacity: 1; -webkit-text-fill-color: transparent; }
+.pb-button:is([data-loading], [aria-busy="true"]) > .pb-icon { opacity: 0; }
+.pb-button:is([data-loading], [aria-busy="true"])::after {
+  content: ""; position: absolute; inset: 0; width: 14px; height: 14px; margin: auto;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: pb-spin 700ms linear infinite;
+}
+@keyframes pb-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pb-button[aria-busy="true"]::after { animation-duration: 2s; } }
+/* One disabled look for every variant: inert, flat and dim, with no hover change. */
+.pb-button:is(:disabled, [data-disabled]):not([aria-busy="true"]) {
+  cursor: not-allowed; opacity: 0.5; box-shadow: none; transform: none;
+}
+.pb-button.pb-icon-button { width: var(--control-md); padding: 0; }
+.pb-button.pb-icon-button[data-size="sm"] { width: var(--control-sm); }
+.pb-button.pb-icon-button[data-size="lg"] { width: var(--control-lg); }
+.pb-button.pb-command-trigger { padding: 0 6px 0 12px; }
 
 /* Badge, Kbd, Avatar */
 .pb-badge {
@@ -464,9 +519,11 @@ body {
 .pb-tab {
   position: relative; height: 40px; padding: 0; border: 0; background: none; cursor: pointer;
   color: var(--muted-foreground); font: 500 var(--text-13)/1 var(--font-sans); white-space: nowrap;
-  transition: color var(--fast) var(--ease);
+  user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: color var(--btn-t), background-color var(--btn-t), transform var(--btn-t);
 }
-.pb-tab:hover { color: var(--foreground); }
+@media (hover: hover) { .pb-tab:hover { color: var(--foreground); } }
+.pb-tab:active { background: var(--btn-ghost-active); transform: translateY(1px); }
 .pb-tab[data-active] { color: var(--foreground); }
 .pb-tab[data-active]::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground);
@@ -475,7 +532,7 @@ body {
 .pb-tabs { min-width: 0; }
 /* The label starts on the plumb line: a 44px touch box grows to the right of it, never around it. */
 @media (pointer: coarse), (max-width: 1024px) { .pb-tab { display: inline-flex; align-items: center; justify-content: flex-start; height: 44px; min-width: 44px; text-align: left; } }
-.pb-collapsible-trigger { display: inline-flex; align-items: center; gap: var(--space-1); }
+.pb-collapsible-trigger { display: inline-flex; align-items: center; gap: 6px; }
 .pb-collapsible-trigger .pb-icon { transition: transform var(--fast) var(--ease); }
 .pb-collapsible-trigger[data-panel-open] .pb-icon { transform: rotate(90deg); }
 .pb-checkbox {
@@ -537,7 +594,7 @@ body {
 .pb-header-actions { display: flex; align-items: center; gap: var(--space-2); }
 .pb-command-trigger {
   color: var(--muted-foreground); width: 200px; justify-content: space-between;
-  border-color: var(--border); border-radius: 999px; background: var(--surface-2); padding: 0 6px 0 12px;
+  border-color: var(--border); border-radius: 999px; background: var(--surface-2);
 }
 /* One height for every topbar control: Search, Theme and Account match (36px on desktop, 44px on touch). */
 .pb-header-actions .pb-command-trigger { height: var(--control-md); }
@@ -554,7 +611,7 @@ body {
   .pb-header-actions { gap: 2px; }
   .pb-header-actions .pb-command-trigger {
     width: 44px; height: 44px; min-width: 0; padding: 0; justify-content: center;
-    border-radius: var(--radius); background: transparent; border-color: transparent;
+    border-radius: var(--radius); background: transparent; border-color: transparent; box-shadow: none;
   }
   .pb-command-trigger .pb-command-label, .pb-command-trigger .pb-kbd, :root[data-platform="mac"] .pb-command-trigger .pb-kbd-mac { display: none; }
 }

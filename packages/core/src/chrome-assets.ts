@@ -17,15 +17,17 @@ export const CHROME_MARK_SVG =
  * A top scroll-edge scrim (`:host::before` solid + `:host::after` fade) in `var(--background)`
  * stops scrolled content from peeking above the floating pill or blurring behind iOS Safari's
  * status bar on themed pages, and stays transparent when `--background` is unset so raw HTML
- * drafts never get a mismatched band. `--tp-top` uses `max(10px, env(safe-area-inset-top, 0px))`
- * so dynamic 0–9px safe-area changes during Safari toolbar collapse never shift the bar or reflow
- * the document mid-scroll.
+ * drafts never get a mismatched band. Browser views keep a fixed `8px` top offset so Safari's
+ * collapsed-toolbar and Hide Toolbar `safe-area-inset-top` values (9–33px below an already-inset
+ * webview) never add dead space or reflow the document mid-scroll; standalone Home Screen web apps
+ * add `env(safe-area-inset-top, 0px)` under `@media (display-mode: standalone)`.
  *
  * It has no scroll-driven animation and no root scroll-state query, so scrolling never clips the
  * bar or stutters.
  */
 export const CHROME_BAR_CSS = [
-  ":host{all:initial!important;color-scheme:inherit!important;--tp-top:max(10px,env(safe-area-inset-top,0px));--tp-page-bg:var(--background,transparent);display:block!important;position:fixed!important;top:0!important;left:0!important;right:0!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;box-sizing:border-box!important;z-index:2147483000!important;container:tp-bar/inline-size!important;float:none!important;transform:none!important;pointer-events:none!important}",
+  ":host{all:initial!important;color-scheme:inherit!important;--tp-top:8px;--tp-page-bg:var(--background,transparent);display:block!important;position:fixed!important;top:0!important;left:0!important;right:0!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;box-sizing:border-box!important;z-index:2147483000!important;container:tp-bar/inline-size!important;float:none!important;transform:none!important;pointer-events:none!important}",
+  "@media (display-mode:standalone){:host{--tp-top:calc(8px + env(safe-area-inset-top,0px))}}",
   "@media print{:host{display:none!important}}",
   "*,*::before,*::after{box-sizing:border-box}",
   ':host::before{content:"";position:fixed;top:0;left:0;right:0;height:calc(var(--tp-top) + 20px);background-color:var(--tp-page-bg);pointer-events:none;z-index:0}',
@@ -60,4 +62,4 @@ export const CHROME_BAR_CSS = [
 
 /** The light-DOM style that keeps room for the floating bar and keeps anchor targets below it. */
 export const CHROME_ROOT_CSS =
-  "@media screen{:where(html){padding-top:calc(52px + max(10px,env(safe-area-inset-top,0px)))!important;scroll-padding-top:calc(52px + max(10px,env(safe-area-inset-top,0px)))}}";
+  "@media screen{:where(html){padding-top:60px!important;scroll-padding-top:60px}}@media screen and (display-mode:standalone){:where(html){padding-top:calc(60px + env(safe-area-inset-top,0px))!important;scroll-padding-top:calc(60px + env(safe-area-inset-top,0px))}}";

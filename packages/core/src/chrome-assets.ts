@@ -14,16 +14,18 @@ export const CHROME_MARK_SVG =
  * (or one with no `color-scheme`) gets the warm light glass even when the OS is dark; a dark page
  * gets the dark glass even when the OS is light; a page that declares both follows the OS.
  *
- * A top scroll-edge scrim (`:host::before` solid + `:host::after` fade) in the page background
+ * A top scroll-edge scrim (`:host::before` solid + `:host::after` fade) in `var(--background)`
  * stops scrolled content from peeking above the floating pill or blurring behind iOS Safari's
- * status bar. `--tp-top` uses `max(10px, env(safe-area-inset-top, 0px))` so dynamic 0–9px safe-area
- * changes during Safari toolbar collapse never shift the bar or reflow the document mid-scroll.
+ * status bar on themed pages, and stays transparent when `--background` is unset so raw HTML
+ * drafts never get a mismatched band. `--tp-top` uses `max(10px, env(safe-area-inset-top, 0px))`
+ * so dynamic 0–9px safe-area changes during Safari toolbar collapse never shift the bar or reflow
+ * the document mid-scroll.
  *
  * It has no scroll-driven animation and no root scroll-state query, so scrolling never clips the
  * bar or stutters.
  */
 export const CHROME_BAR_CSS = [
-  ":host{all:initial!important;color-scheme:inherit!important;--tp-top:max(10px,env(safe-area-inset-top,0px));--tp-page-bg:var(--background,var(--bg,light-dark(#ffffff,#0a0a0a)));display:block!important;position:fixed!important;top:0!important;left:0!important;right:0!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;box-sizing:border-box!important;z-index:2147483000!important;container:tp-bar/inline-size!important;float:none!important;transform:none!important;pointer-events:none!important}",
+  ":host{all:initial!important;color-scheme:inherit!important;--tp-top:max(10px,env(safe-area-inset-top,0px));--tp-page-bg:var(--background,transparent);display:block!important;position:fixed!important;top:0!important;left:0!important;right:0!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;box-sizing:border-box!important;z-index:2147483000!important;container:tp-bar/inline-size!important;float:none!important;transform:none!important;pointer-events:none!important}",
   "@media print{:host{display:none!important}}",
   "*,*::before,*::after{box-sizing:border-box}",
   ':host::before{content:"";position:fixed;top:0;left:0;right:0;height:calc(var(--tp-top) + 20px);background-color:var(--tp-page-bg);pointer-events:none;z-index:0}',

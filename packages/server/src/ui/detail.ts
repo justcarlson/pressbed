@@ -9,6 +9,7 @@ import {
   Button,
   Icon,
   IconButton,
+  LinkButton,
   Input,
   PbAlertDialog,
   PbDrawer,
@@ -52,15 +53,8 @@ const dash = (h: H) => h.span.class("pb-muted").attr("aria-label", "None").child
 
 /** A compact ghost button that opens `href` in a new tab. */
 const ghostLink = (h: H, href: string, label: string) =>
-  h.a
-    .class("pb-button")
-    .attrs({
-      href,
-      target: "_blank",
-      rel: "noopener noreferrer",
-      "data-variant": "ghost",
-      "data-size": "sm",
-    })
+  LinkButton(h, { variant: "ghost", size: "sm", href })
+    .attrs({ target: "_blank", rel: "noopener noreferrer" })
     .children(label);
 
 /** `068c7119…f13e4f13`: a long hash cut in the middle. Short values stay whole. */
@@ -96,15 +90,8 @@ const openLabel = (detail: DetailData): string =>
   detail.role === "owner" || detail.role === "admin" ? "Open latest draft" : "Open Draft";
 
 const openButton = (h: H, detail: DetailData) =>
-  h.a
-    .class("pb-button")
-    .attrs({
-      href: detail.shareUrl,
-      target: "_blank",
-      rel: "noopener noreferrer",
-      "data-variant": "primary",
-      "data-size": "md",
-    })
+  LinkButton(h, { variant: "primary", href: detail.shareUrl })
+    .attrs({ target: "_blank", rel: "noopener noreferrer" })
     .children(Icon(h, "externalLink", { size: 16 }), openLabel(detail));
 
 const shareButton = (h: H) =>

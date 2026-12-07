@@ -3,7 +3,15 @@
  * who is signed in and where they can publish. The one-time code page is static: see `static.ts`.
  */
 import type { Html } from "effect/ui/html";
-import { Avatar, Badge, CodeBlock, Icon, PbTabs } from "../design-system/index.ts";
+import {
+  Avatar,
+  Badge,
+  Button,
+  CodeBlock,
+  Icon,
+  LinkButton,
+  PbTabs,
+} from "../design-system/index.ts";
 import { type Model, Msg } from "./messages.ts";
 import { type Chrome, type ConnectData, pathPrefix, roleName, workspaceLabel } from "./model.ts";
 import { csrfInput } from "./views.ts";
@@ -69,10 +77,10 @@ const useCard = (h: H, chrome: Chrome, model: Model, connect: ConnectData) => {
             .attrs({ method: "post", action: `${pathPrefix(chrome.baseUrl)}/connect/code` })
             .children(
               csrfInput(h, chrome.csrf),
-              h.button
-                .class("pb-button")
-                .attrs({ type: "submit", "data-variant": "primary", "data-size": "md" })
-                .children(Icon(h, "terminal", { size: 16 }), "Generate 10-min connect command"),
+              Button(h, { variant: "primary", type: "submit" }).children(
+                Icon(h, "terminal", { size: 16 }),
+                "Generate 10-min connect command",
+              ),
             )
         : h.div
             .class("pb-notice")
@@ -159,14 +167,10 @@ const identityCard = (h: H, chrome: Chrome, connect: ConnectData) => {
       others.length === 0
         ? undefined
         : h.p.class("pb-muted").children(`Also: ${others.map(workspaceLabel).join(", ")}`),
-      h.a
-        .class("pb-button")
-        .attrs({
-          href: `${pathPrefix(chrome.baseUrl)}/cli/auth`,
-          "data-variant": "secondary",
-          "data-size": "md",
-        })
-        .children(Icon(h, "key", { size: 16 }), "Manage API keys"),
+      LinkButton(h, { href: `${pathPrefix(chrome.baseUrl)}/cli/auth` }).children(
+        Icon(h, "key", { size: 16 }),
+        "Manage API keys",
+      ),
     );
 };
 

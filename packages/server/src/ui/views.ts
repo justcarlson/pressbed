@@ -13,6 +13,7 @@ import {
   EmptyState,
   Icon,
   IconButton,
+  LinkButton,
   type IconName,
   Kbd,
   PbCheckbox,
@@ -622,25 +623,18 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
       ),
       h.div.class("pb-row-actions").children(
         shared
-          ? h.a
-              .class("pb-button")
-              .attrs({
-                "data-variant": "secondary",
-                "data-size": "sm",
-                href: draft.shareUrl === "" ? draftPath(id, prefix) : draft.shareUrl,
-                rel: "noopener",
-                "data-row-action": "open",
-              })
+          ? LinkButton(h, {
+              size: "sm",
+              href: draft.shareUrl === "" ? draftPath(id, prefix) : draft.shareUrl,
+            })
+              .attrs({ rel: "noopener", "data-row-action": "open" })
               .children("Open")
           : [
-              h.a
-                .class("pb-button")
-                .attrs({
-                  "data-variant": "secondary",
-                  "data-size": "sm",
-                  href: `${draftPath(id, prefix)}/share?return=${encodeURIComponent(dashPath(queryOf(model.data)))}`,
-                  "data-row-action": "share",
-                })
+              LinkButton(h, {
+                size: "sm",
+                href: `${draftPath(id, prefix)}/share?return=${encodeURIComponent(dashPath(queryOf(model.data)))}`,
+              })
+                .attr("data-row-action", "share")
                 .children("Share"),
               PbMenu(h, {
                 key: `menu:${id}`,
@@ -689,22 +683,13 @@ const emptyState = (h: H, chrome: Chrome, data: DashboardData, model: Model) => 
       onCopyCommand: Msg.Copy({ key: "empty-connect", text: connectCommand(chrome.baseUrl) }),
       commandCopied: model.copied === "empty-connect",
       actions: [
-        h.a
-          .class("pb-button")
-          .attrs({
-            "data-variant": "primary",
-            "data-size": "md",
-            href: `${pathPrefix(chrome.baseUrl)}/connect`,
-          })
-          .children("Connect"),
-        h.a
-          .class("pb-button")
-          .attrs({
-            "data-variant": "secondary",
-            "data-size": "md",
-            href: `${pathPrefix(chrome.baseUrl)}/connect#self-host`,
-          })
-          .children("Deploy your own"),
+        LinkButton(h, {
+          variant: "primary",
+          href: `${pathPrefix(chrome.baseUrl)}/connect`,
+        }).children("Connect"),
+        LinkButton(h, { href: `${pathPrefix(chrome.baseUrl)}/connect#self-host` }).children(
+          "Deploy your own",
+        ),
         // Drafts others shared are one press away, so a quiet Active view never feels like a dead end.
         data.counts.shared > 0
           ? Button(h, { variant: "ghost", onPress: Msg.ChoseView({ view: "shared" }) }).children(
@@ -965,10 +950,7 @@ export const keysPage = (h: H, chrome: Chrome, keys: ReadonlyArray<KeyRow>) => [
               required: "",
               autocomplete: "off",
             }),
-            h.button
-              .class("pb-button")
-              .attrs({ type: "submit", "data-variant": "primary", "data-size": "md" })
-              .children("Generate API key"),
+            Button(h, { variant: "primary", type: "submit" }).children("Generate API key"),
           ),
         ),
     ),
@@ -1002,14 +984,11 @@ export const keysPage = (h: H, chrome: Chrome, keys: ReadonlyArray<KeyRow>) => [
                         })
                         .children(
                           csrfInput(h, chrome.csrf),
-                          h.button
-                            .class("pb-button")
-                            .attrs({
-                              type: "submit",
-                              "data-variant": "destructive-outline",
-                              "data-size": "sm",
-                            })
-                            .children("Revoke"),
+                          Button(h, {
+                            variant: "destructive-outline",
+                            size: "sm",
+                            type: "submit",
+                          }).children("Revoke"),
                         ),
                     ),
                   ),
@@ -1036,14 +1015,9 @@ const RESULT_TEXT: Readonly<
 };
 
 export const activatePage = (h: H, chrome: Chrome, data: ActivateData) => {
-  const back = h.a
-    .class("pb-button")
-    .attrs({
-      "data-variant": "secondary",
-      "data-size": "md",
-      href: `${pathPrefix(chrome.baseUrl)}/dashboard`,
-    })
-    .children("Back to drafts");
+  const back = LinkButton(h, { href: `${pathPrefix(chrome.baseUrl)}/dashboard` }).children(
+    "Back to drafts",
+  );
   if (data.result !== "") {
     const text = RESULT_TEXT[data.result];
     return [
@@ -1088,10 +1062,7 @@ export const activatePage = (h: H, chrome: Chrome, data: ActivateData) => {
                 autofocus: "",
                 spellcheck: "false",
               }),
-              h.button
-                .class("pb-button")
-                .attrs({ type: "submit", "data-variant": "primary", "data-size": "md" })
-                .children("Continue"),
+              Button(h, { variant: "primary", type: "submit" }).children("Continue"),
             ),
           ),
       ),
@@ -1150,29 +1121,16 @@ export const activatePage = (h: H, chrome: Chrome, data: ActivateData) => {
                     h.input.attrs({ type: "checkbox", name: "confirm", value: "1" }),
                     h.span.children("I started this sign-in in my terminal."),
                   ),
-                h.div.class("pb-actions").children(
-                  h.button
-                    .class("pb-button")
-                    .attrs({
-                      type: "submit",
-                      name: "decision",
-                      value: "approve",
-                      "data-variant": "primary",
-                      "data-size": "md",
-                    })
-                    .children("Approve"),
-                  h.button
-                    .class("pb-button")
-                    .attrs({
-                      type: "submit",
-                      name: "decision",
-                      value: "deny",
-                      "data-variant": "secondary",
-                      "data-size": "md",
-                      formnovalidate: "",
-                    })
-                    .children("Deny"),
-                ),
+                h.div
+                  .class("pb-actions")
+                  .children(
+                    Button(h, { variant: "primary", type: "submit" })
+                      .attrs({ name: "decision", value: "approve" })
+                      .children("Approve"),
+                    Button(h, { type: "submit" })
+                      .attrs({ name: "decision", value: "deny", formnovalidate: "" })
+                      .children("Deny"),
+                  ),
               ),
           )
         : undefined,

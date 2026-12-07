@@ -23,15 +23,22 @@ export interface ButtonOptions<M> {
   readonly onPress?: M | undefined;
 }
 
+/** The Pressbed button element, for a kit slot (a toast action) that takes an `element`. */
+export const buttonElement = <M>(
+  h: Html.H<M>,
+  options: Pick<ButtonOptions<M>, "variant" | "size" | "loading"> = {},
+) =>
+  h.button.class("pb-button").attrs({
+    "data-variant": options.variant ?? "secondary",
+    "data-size": options.size ?? "md",
+    ...(options.loading === true ? { "data-loading": "", "aria-busy": "true" } : {}),
+  });
+
 /** A button builder. Chain children, classes and attributes onto it. */
 export const Button = <M>(h: Html.H<M>, options: ButtonOptions<M> = {}) => {
   const loading = options.loading === true;
   return KitButton(h, {
-    element: h.button.class("pb-button").attrs({
-      "data-variant": options.variant ?? "secondary",
-      "data-size": options.size ?? "md",
-      ...(loading ? { "data-loading": "", "aria-busy": "true" } : {}),
-    }),
+    element: buttonElement(h, options),
     props: {
       disabled: options.disabled === true || loading,
       focusableWhenDisabled: loading,

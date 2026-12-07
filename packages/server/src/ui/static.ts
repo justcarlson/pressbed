@@ -6,7 +6,14 @@
  */
 import { Schema } from "effect";
 import { Html } from "effect/ui/html";
-import { AppShell, CodeBlock, Icon, PressbedMark } from "../design-system/index.ts";
+import {
+  AppShell,
+  Button,
+  CodeBlock,
+  Icon,
+  LinkButton,
+  PressbedMark,
+} from "../design-system/index.ts";
 import { NAV_HREFS, NAV_LABELS, NAVS } from "./nav.ts";
 
 type H = Html.H<never>;
@@ -15,16 +22,10 @@ const csrfInput = (h: H, csrf: string) =>
   h.input.attrs({ type: "hidden", name: "csrf", value: csrf });
 
 const button = (h: H, label: string, variant: "primary" | "secondary" = "secondary") =>
-  h.button
-    .class("pb-button")
-    .attrs({ type: "submit", "data-variant": variant, "data-size": "lg" })
-    .children(label);
+  Button(h, { variant, size: "lg", type: "submit" }).children(label);
 
 const linkButton = (h: H, href: string, label: string, variant: "primary" | "secondary") =>
-  h.a
-    .class("pb-button")
-    .attrs({ href, "data-variant": variant, "data-size": "lg" })
-    .children(label);
+  LinkButton(h, { variant, size: "lg", href }).children(label);
 
 const head = (h: H, title: string, lead: string) =>
   h.div
@@ -162,10 +163,10 @@ export const KeyPage = Html.component({
               " in your terminal.",
             ),
         ),
-        h.a
-          .class("pb-button")
-          .attrs({ href: `${baseUrl}/cli/auth`, "data-variant": "secondary", "data-size": "lg" })
-          .children(Icon(h, "arrowLeft", { size: 16 }), "Back to CLI setup"),
+        LinkButton(h, { size: "lg", href: `${baseUrl}/cli/auth` }).children(
+          Icon(h, "arrowLeft", { size: 16 }),
+          "Back to CLI setup",
+        ),
       ),
     );
   },

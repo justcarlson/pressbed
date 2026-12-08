@@ -235,11 +235,7 @@ export const MANAGEMENT_CSS = `
 /* Below 1024px the toolbar wraps: tabs on one line, search and buttons on the next. */
 @media (max-width: 1023px) {
   .pb-toolbar { flex-wrap: wrap; align-items: stretch; }
-  .pb-view-tabs {
-    flex: 1 1 100%; padding-right: 28px;
-    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-  }
+  .pb-view-tabs { flex: 1 1 100%; }
   .pb-toolbar-right { flex: 1 1 100%; }
   .pb-search { flex: 1; width: auto; }
 }
@@ -312,13 +308,10 @@ export const MANAGEMENT_CSS = `
   .pb-row-desc { display: none; }
 }
 @media (max-width: 640px) {
-  /* Tighter tabs and a right-edge fade, so the next tab peeks in and the strip reads as scrollable. */
-  .pb-view-tabs {
-    gap: 2px; padding-right: 28px;
-    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
-    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
-  }
+  /* Tighter tabs; the hairline under them runs the full width, gutter to gutter. */
+  .pb-view-tabs { gap: 2px; }
   .pb-view-tab { padding: 0 10px; }
+  .pb-view-tab:first-child { padding-left: 0; }
   .pb-page-sub { max-width: none; text-wrap: pretty; }
 }
 /* A narrow phone: tabs sit closer so the strip shows more of its tabs whole, and the row's meta line
@@ -335,8 +328,8 @@ export const MANAGEMENT_CSS = `
 }
 /* The folded phone (382px): five tabs plus their counts still end inside the right gutter. */
 @media (max-width: 400px) {
-  .pb-view-tabs { padding-right: 0; mask-image: none; -webkit-mask-image: none; }
-  .pb-view-tab { padding: 0 5px; gap: 3px; font-size: 12px; }
+  .pb-view-tab { padding: 0 5px; gap: 3px; }
+  .pb-view-tab:first-child { padding-left: 0; }
 }
 @media (max-width: 420px) {
   /* Row 1's menu opens downward: a little less air above the list leaves it room below. */
@@ -346,7 +339,7 @@ export const MANAGEMENT_CSS = `
   .pb-toolbar-right .pb-popover-root .pb-button { padding: 0 10px; }
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
-  .pb-toolbar { gap: var(--space-1); margin-bottom: var(--space-2); }
+  .pb-toolbar { row-gap: var(--space-3); column-gap: var(--space-1); margin-bottom: var(--space-2); }
   .pb-fav { margin-bottom: var(--space-2); }
   .pb-group-head { height: 28px; }
 }
@@ -364,20 +357,23 @@ export const MANAGEMENT_CSS = `
      padding), never clips its own items and scrolls inside its own box. A row or detail menu lists its
      items in two columns so they fit whole. */
   .pb-popover.pb-filter-panel, .pb-popover.pb-display-panel {
-    width: min(378px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); max-width: none; min-width: 0;
+    width: min(560px, calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); max-width: none; min-width: 0;
   }
+  .pb-popover.pb-filter-panel { padding: 8px 10px; }
   .pb-popover.pb-display-panel { padding: 8px 10px; gap: 6px; }
   .pb-display-panel .pb-field { gap: 4px; }
   .pb-display-panel .pb-field-label { line-height: 14px; }
-  /* One column gives the repository chip the full row, so it reads on one line, and Tags wrap into even rows. */
-  .pb-popover.pb-filter-panel { grid-template-columns: minmax(0, 1fr); }
+  /* Tags and Repository sit side by side, so every chip shows whole. */
+  .pb-popover.pb-filter-panel { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+  .pb-filter-panel .pb-field { gap: 6px; }
   /* A long repository name wraps inside the sheet instead of running past its edge. */
   .pb-popover.pb-filter-panel .pb-choice { max-width: 100%; min-width: 0; height: auto; min-height: var(--control-sm); padding-block: 4px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
-  .pb-menu { padding: var(--space-2); }
-  .pb-menu:has(> .pb-menu-item:nth-of-type(5)) {
-    display: grid; grid-template-columns: repeat(2, minmax(140px, max-content)); gap: 2px 8px; width: max-content;
+  .pb-menu { padding: 4px; }
+  .pb-menu:has(.pb-menu-item ~ .pb-menu-item ~ .pb-menu-item) {
+    display: grid; grid-template-columns: repeat(2, minmax(128px, max-content)); gap: 2px 8px; width: max-content;
     max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   }
+  .pb-menu:has(.pb-menu-item ~ .pb-menu-item ~ .pb-menu-item) > .pb-menu-sep { grid-column: 1 / -1; }
   .pb-menu > .pb-menu-sep { grid-column: 1 / -1; margin: 2px calc(var(--space-2) * -1); }
   /* A select lists its options in two columns so every option shows whole beside its trigger, and the
      audit sheet packs its rows tighter and scrolls to its last row. */

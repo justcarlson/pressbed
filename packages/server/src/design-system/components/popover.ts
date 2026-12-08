@@ -42,7 +42,7 @@ export const PbPopover = <M, C extends View.Children<M> = [], T extends View.Chi
       open: options.open,
       sideOffset: 6,
       collisionPadding:
-        options.belowHeader === true ? { top: 96, right: 12, bottom: 12, left: 12 } : 12,
+        options.belowHeader === true ? { top: 96, right: 16, bottom: 12, left: 16 } : 12,
       ...(options.align === undefined ? {} : { align: options.align }),
       ...(options.stayOnAxis === true
         ? { collisionAvoidance: { side: "flip", fallbackAxisSide: "none" } as const }

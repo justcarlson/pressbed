@@ -498,7 +498,10 @@ body {
   box-shadow: var(--shadow-popover); opacity: 1; z-index: 60;
 }
 .pb-overlay { min-width: 180px; padding: var(--space-1); }
-.pb-popover { padding: var(--space-3); max-width: min(360px, calc(100vw - 32px)); max-height: min(460px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
+.pb-popover { padding: var(--space-3); max-width: min(360px, calc(100vw - 32px)); max-height: min(460px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain;
+  background:
+    linear-gradient(var(--surface-popover), var(--surface-popover)) bottom / 100% 16px no-repeat local,
+    linear-gradient(to top, var(--scroll-shadow), transparent) bottom / 100% 16px no-repeat scroll var(--surface-popover); }
 .pb-menu-item, .pb-option {
   display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-md);
   padding: 0 var(--space-2); border-radius: var(--radius-sm); cursor: default; user-select: none;
@@ -527,7 +530,7 @@ body {
 .pb-combobox { position: relative; display: flex; align-items: center; }
 .pb-combobox .pb-input { padding-right: var(--control-md); }
 .pb-combobox .pb-icon-button { position: absolute; right: 2px; border-radius: var(--radius-sm); }
-.pb-combobox .pb-button.pb-icon-button[data-popup-open] { background: var(--btn-ghost-hover); border-color: transparent; box-shadow: none; }
+.pb-combobox .pb-button.pb-icon-button[data-popup-open] { background: transparent; color: var(--foreground); border-color: transparent; box-shadow: none; }
 .pb-combobox .pb-icon-button[data-popup-open] .pb-icon { transform: rotate(180deg); }
 @media (pointer: coarse), (max-width: 1024px) { .pb-combobox .pb-icon-button { right: 0; } }
 .pb-combobox-empty { padding: var(--space-2); color: var(--muted-foreground); font-size: var(--text-13); }

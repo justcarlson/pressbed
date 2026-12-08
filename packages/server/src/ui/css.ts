@@ -812,8 +812,10 @@ export const MANAGEMENT_CSS = `
   .pb-share-dialog.pb-dialog { width: min(100%, 880px); }
 }
 
-/* Share with internet links: a Tailnet and an Internet tab. The title, the tab list and the footer stay
-   pinned at every viewport; only the active tab panel scrolls. */
+/* Share with internet links: a Tailnet and an Internet tab. In the modal dialog, the title, the tab
+   list and the footer stay pinned while only the active tab panel scrolls. On the standalone share
+   page, the card grows and scrolls with the page so tall composers never trap controls inside a
+   nested scroll box. */
 .pb-share-tabs, .pb-share-tabs > .pb-tabs { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .pb-share-tabs > .pb-tabs > .pb-tabs-list { flex: none; }
 .pb-share-tabs .pb-tab-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-4) 2px 2px; margin: 0 -2px; }
@@ -822,13 +824,13 @@ export const MANAGEMENT_CSS = `
 .pb-dialog.pb-share-dialog-tabs:not([data-inline]) > .pb-dialog-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; background: none; padding-bottom: 0; }
 .pb-dialog.pb-share-dialog-tabs:not([data-inline]) > .pb-dialog-body > .pb-share-tabs { flex: 1 1 auto; }
 .pb-dialog.pb-share-dialog-tabs:not([data-inline]) > .pb-dialog-actions { flex: none; margin-top: 0; padding-top: var(--space-3); border-top: 1px solid var(--border); }
-.pb-share-card.pb-share-card-tabs {
-  display: flex; flex-direction: column;
-  max-height: calc(100dvh - var(--sticky-top) - env(safe-area-inset-bottom, 0px) - 2 * var(--space-6));
-}
+.pb-share-card.pb-share-card-tabs { display: flex; flex-direction: column; max-height: none; }
 .pb-share-card-tabs > .pb-share-card-head, .pb-share-card-tabs > .pb-share-card-foot { flex: none; }
 .pb-share-card-tabs > .pb-share-tabs { flex: 1 1 auto; }
+.pb-share-card-tabs .pb-share-tabs .pb-tab-panel { flex: none; overflow: visible; overscroll-behavior: auto; }
 .pb-share-card-tabs > .pb-share-card-foot { padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.pb-share-card-tabs .pb-public-banner, .pb-share-card-tabs .pb-public-composer { scroll-margin-top: calc(var(--sticky-top) + var(--space-2)); }
+.pb-share-dialog-tabs .pb-public-banner, .pb-share-dialog-tabs .pb-public-composer { scroll-margin-top: var(--space-2); }
 
 .pb-public-panel { display: grid; gap: var(--space-5); min-width: 0; }
 .pb-public-panel > * { min-width: 0; }
@@ -907,14 +909,10 @@ export const MANAGEMENT_CSS = `
   .pb-public-banner, .pb-public-composer { padding: var(--space-3); }
   .pb-public-banner-actions .pb-button, .pb-public-create-actions .pb-button { flex: 1 1 auto; }
 }
-/* Short screens: the dialog keeps its title, tabs and footer pinned. The standalone card does not: a
-   pinned frame under the sticky header would leave the panel a slot about 70px tall, so the card grows
-   and scrolls with the page. */
+/* Short screens: tighten vertical gaps while the dialog keeps its title, tabs and footer pinned. */
 @media (max-height: 440px) {
   .pb-public-panel { gap: var(--space-3); }
   .pb-share-tabs .pb-tab-panel { padding-top: var(--space-2); }
-  .pb-share-card.pb-share-card-tabs { max-height: none; }
-  .pb-share-card-tabs .pb-share-tabs .pb-tab-panel { flex: none; overflow: visible; overscroll-behavior: auto; }
   .pb-share-card-tabs > .pb-share-card-foot { padding-top: var(--space-2); }
 }
 @media (forced-colors: active) {

@@ -385,8 +385,7 @@ const audit = async (
     const small = await smallTargets(target, frame.scope);
     check(`${label}: every control is at least 44px`, small.length === 0, small.join(", "));
   }
-  const short = frame === STANDALONE && view.height <= SHORT;
-  if (short) {
+  if (frame === STANDALONE) {
     const flow = await flowsWithPage(target);
     check(`${label}: the card scrolls with the page and clips nothing`, flow === "ok", flow);
   } else {
@@ -394,8 +393,10 @@ const audit = async (
     check(`${label}: header and footer stay pinned`, frameState === "ok", frameState);
   }
   await shot(target, name, view, scheme);
-  // The whole page too: the viewport shot shows only the slice the composer reveal scrolled to.
-  if (short) await shot(target, `${name}-fullpage`, view, scheme, true);
+  // The whole page too when the standalone card scrolls past the viewport.
+  if (frame === STANDALONE && (view.height <= SHORT || name === "standalone-public-composer")) {
+    await shot(target, `${name}-fullpage`, view, scheme, true);
+  }
 };
 
 const MODAL = {
@@ -644,22 +645,31 @@ const topologyAck = async (tab: Page, label: string): Promise<void> => {
   await copyBanner(tab);
 };
 
-/** Opening the composer scrolls it into view: its fields and its first action are on screen. */
+/** Opening the composer scrolls it into view: its title and first field clear the sticky header. */
 const revealed = async (target: Page, label: string, mode: string): Promise<void> => {
   await target.locator(".pb-public-composer").waitFor({ state: "visible", timeout: 5000 });
   await target.waitForTimeout(100);
   const state = await target.evaluate(() => {
     const composer = document.querySelector(".pb-public-composer");
+    const title = document.querySelector(".pb-public-composer h3");
     const field = document.querySelector(".pb-public-composer .pb-public-field");
-    if (composer === null || field === null) return "missing";
+    if (composer === null || title === null || field === null) return "missing";
+    const navBottom = Math.max(
+      0,
+      document.querySelector(".pb-header")?.getBoundingClientRect().bottom ?? 0,
+      document.querySelector(".pb-subnav")?.getBoundingClientRect().bottom ?? 0,
+    );
     const a = composer.getBoundingClientRect();
+    const t = title.getBoundingClientRect();
     const b = field.getBoundingClientRect();
     return a.top < window.innerHeight &&
-      a.bottom > 0 &&
-      b.top >= -1 &&
+      a.bottom > navBottom &&
+      t.top >= navBottom - 1 &&
+      t.bottom <= window.innerHeight + 1 &&
+      b.top >= navBottom - 1 &&
       b.bottom <= window.innerHeight + 1
       ? "ok"
-      : `composer ${a.top}-${a.bottom}, first field ${b.top}-${b.bottom}, viewport ${window.innerHeight}`;
+      : `navBottom ${navBottom}, composer ${a.top}-${a.bottom}, title ${t.top}-${t.bottom}, first field ${b.top}-${b.bottom}, viewport ${window.innerHeight}`;
   });
   check(`${label}: the ${mode} composer scrolls into view`, state === "ok", state);
 };

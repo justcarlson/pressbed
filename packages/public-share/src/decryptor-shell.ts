@@ -660,7 +660,7 @@ button:disabled{cursor:default;opacity:.35}
 .list a,.list button{display:flex;align-items:baseline;gap:.8em;width:100%;min-height:44px;padding:.7em 0;text-align:left;color:var(--tx);text-decoration:none;transition:color .1s ease}
 .list .i{flex:none;min-width:1.4em;font-size:.8em;color:var(--tx-2);font-variant-numeric:tabular-nums}
 .list .b{flex:1 1 auto;min-width:0}
-.list .t{display:block;line-height:1.35}
+.list .t{display:block;line-height:1.35;overflow-wrap:anywhere}
 .list .h{display:block;margin-top:.15em;font-size:.8em;color:var(--tx-2);overflow-wrap:anywhere}
 .list .ar{flex:none;color:var(--tx-2)}
 .list [aria-current=page] .t{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.28em}

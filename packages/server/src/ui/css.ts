@@ -57,15 +57,17 @@ export const MANAGEMENT_CSS = `
 .pb-count { color: var(--muted-foreground); font-size: var(--text-14); font-variant-numeric: tabular-nums; }
 .pb-page-sub { margin: 0 0 var(--space-4); max-width: 56ch; color: var(--muted-foreground); text-wrap: balance; }
 .pb-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 36px; margin-bottom: var(--space-3); }
-.pb-view-tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.pb-view-tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
 .pb-view-tab {
-  display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 12px;
-  border-radius: var(--radius-sm); color: var(--muted-foreground); text-decoration: none;
+  position: relative; display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 12px;
+  border-radius: 0; background: transparent; color: var(--muted-foreground); text-decoration: none;
   font-size: var(--text-13); font-weight: 500; white-space: nowrap;
-  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+  transition: color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
 }
-.pb-view-tab:hover { color: var(--foreground); background: var(--surface-2); }
-.pb-view-tab[aria-current="page"] { color: var(--foreground); background: var(--surface-2); }
+/* Hover previews the underline under every tab, the chosen one included; no grey box. */
+@media (hover: hover) and (pointer: fine) { .pb-view-tab:hover { color: var(--foreground); box-shadow: inset 0 -2px 0 var(--border-strong); } }
+.pb-view-tab[aria-current="page"] { color: var(--foreground); background: transparent; }
+.pb-view-tab[aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground); }
 .pb-view-tab .pb-tabular { font-size: var(--text-12); color: var(--muted-foreground); }
 .pb-toolbar-right { display: flex; align-items: center; gap: var(--space-2); flex: none; }
 .pb-search { position: relative; width: 240px; }
@@ -101,14 +103,15 @@ export const MANAGEMENT_CSS = `
 .pb-choice[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--card)); color: var(--foreground); border-color: var(--accent); box-shadow: inset 0 0 8px color-mix(in srgb, var(--accent) 28%, transparent); }
 @media (hover: hover) { .pb-choice[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--accent) 22%, var(--card)); } }
 .pb-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
-.pb-chip { display: inline-flex; align-items: center; gap: var(--space-1); height: 24px; padding: 0 var(--space-1) 0 var(--space-2); border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface-2); font-size: var(--text-12); }
-.pb-chip button { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted-foreground); cursor: pointer; }
+.pb-chip { display: inline-flex; align-items: center; gap: var(--space-1); height: 24px; padding: 0 var(--space-1) 0 var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--text-12); }
+.pb-chip button { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted-foreground); cursor: pointer; }
 @media (hover: hover) { .pb-chip button:hover { color: var(--foreground); background: var(--btn-ghost-hover); } }
-/* The 18px glyph button keeps its size; an invisible halo brings the hit area to 44px on touch. */
-@media (pointer: coarse), (max-width: 1024px) { .pb-chip button::after { content: ""; position: absolute; inset: -13px; } }
+/* The 18px glyph button keeps its size; an invisible halo brings the hit area to 24px, and to 44px on touch. */
+.pb-chip button::after { content: ""; position: absolute; inset: -3px; }
+@media (pointer: coarse), (max-width: 1024px) { .pb-chip button::after { inset: -13px; } }
 /* Every compact control shares the button's feel: a short transition, a press and no tap flash or text select. */
 .pb-star, .pb-view-tab, .pb-link-row, .pb-tag-remove, .pb-chip button { user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background-color var(--btn-t), color var(--btn-t), transform var(--btn-t); }
-.pb-star:active, .pb-view-tab:active, .pb-link-row:active, .pb-tag-remove:active, .pb-chip button:active { background: var(--btn-ghost-active); transform: translateY(1px); }
+.pb-star:active, .pb-link-row:active, .pb-tag-remove:active, .pb-chip button:active { background: var(--btn-ghost-active); transform: translateY(1px); }
 
 /* Favorites */
 .pb-fav { margin-bottom: var(--space-4); }
@@ -185,7 +188,7 @@ export const MANAGEMENT_CSS = `
 .pb-row-desc mark { background: color-mix(in srgb, var(--warning) 30%, transparent); color: inherit; border-radius: 2px; }
 .pb-row-meta { display: contents; }
 .pb-row-tags { display: flex; align-items: center; gap: var(--space-1); min-width: 0; overflow: hidden; }
-.pb-tag { display: inline-block; flex-shrink: 0; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 20px; line-height: 18px; padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); color: var(--muted-foreground); font-size: var(--text-12); }
+.pb-tag { display: inline-block; flex-shrink: 0; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 20px; line-height: 18px; padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--muted-foreground); font-size: var(--text-12); }
 .pb-more-n { display: none; flex-shrink: 0; white-space: nowrap; }
 .pb-row-access { display: flex; align-items: center; gap: var(--space-1); min-width: 0; overflow: hidden; white-space: nowrap; }
 .pb-access { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; color: var(--muted-foreground); font-size: var(--text-12); }
@@ -657,10 +660,12 @@ export const MANAGEMENT_CSS = `
 .pb-delete-url-head { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-delete-url-tail { flex: 0 0 auto; flex-shrink: 0; white-space: nowrap; }
 .pb-code-chip { display: inline-block; padding: 0 var(--space-1); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); font: 500 var(--text-12)/18px var(--font-mono); }
-.pb-tag-list { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
-.pb-tag-chip { display: inline-flex; align-items: center; gap: 2px; height: 28px; padding: 0 2px 0 var(--space-2); border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); font-size: var(--text-12); }
-.pb-tag-remove { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 999px; background: none; color: var(--muted-foreground); font: inherit; font-size: var(--text-14); cursor: pointer; }
-.pb-tag-remove:hover { background: var(--muted); color: var(--foreground); }
+.pb-tag-list { display: flex; flex-wrap: wrap; column-gap: var(--space-2); row-gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.pb-tag-chip { display: inline-flex; align-items: center; gap: 2px; height: 24px; padding: 0 2px 0 var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--text-12); line-height: 1; }
+.pb-tag-remove { position: relative; display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted-foreground); cursor: pointer; }
+/* The 20px glyph button keeps its size; an invisible halo brings the hit box to 24px, and to 44px on touch. */
+.pb-tag-remove::after { content: ""; position: absolute; inset: -2px; }
+@media (hover: hover) and (pointer: fine) { .pb-tag-remove:hover { background: var(--muted); color: var(--foreground); } }
 .pb-tag-form { display: flex; gap: var(--space-2); margin: 0; }
 .pb-tag-form .pb-input { flex: 1; min-width: 0; }
 .pb-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-3); margin: 0; font-size: var(--text-13); }
@@ -900,8 +905,9 @@ export const MANAGEMENT_CSS = `
   .pb-fav-card .pb-star { place-items: center start; margin: -10px -24px -10px 0; }
   .pb-row-title, .pb-fav-title { min-height: 44px; line-height: 44px; }
   .pb-touch { min-height: 44px; min-width: 44px; justify-content: center; }
-  .pb-tag-chip { height: 44px; }
-  .pb-tag-remove { width: 44px; height: 44px; }
+  /* 24px chip + 22px row gap leaves the 44px remove hit boxes of two stacked rows no overlap. */
+  .pb-tag-list { column-gap: var(--space-3); row-gap: 22px; }
+  .pb-tag-remove::after { inset: -12px; }
   .pb-meta-url .pb-icon-button, .pb-detail-title .pb-star { width: 44px; height: 44px; }
   .pb-copy-url, .pb-copy-bar .pb-button, .pb-tag-form .pb-input, .pb-tag-form .pb-button { height: 44px; }
   .pb-share-person { min-height: 56px; }

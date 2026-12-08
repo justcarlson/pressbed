@@ -517,6 +517,13 @@ body {
 .pb-select-popup, .pb-combobox-popup { max-height: min(260px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
 .pb-menu { max-height: min(320px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
 .pb-popover { max-height: min(460px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
+.pb-combobox-popup { width: var(--anchor-width); min-width: var(--anchor-width); max-width: min(var(--anchor-width), var(--available-width, calc(100vw - 24px))); }
+.pb-select-popup { min-width: max(var(--anchor-width), 180px); max-width: min(360px, var(--available-width, calc(100vw - 24px))); }
+.pb-option { min-height: 36px; padding: 6px var(--space-2); }
+@media (pointer: coarse), (max-width: 1024px) { .pb-option { min-height: 44px; } }
+.pb-option-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.pb-option-label { font-size: var(--text-13); font-weight: 500; line-height: 1.3; color: var(--foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-option-detail { font-size: var(--text-12); line-height: 1.25; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-option-indicator { margin-left: auto; }
 .pb-select-trigger { justify-content: space-between; min-width: 100px; width: auto; background: var(--card); }
 .pb-select-trigger[data-popup-open] { border-color: color-mix(in srgb, var(--foreground) 45%, transparent); }
@@ -540,7 +547,6 @@ body {
 }
 /* Hover previews the underline under every tab, the chosen one included, and lands at once. */
 @media (hover: hover) { .pb-tab:hover { color: var(--foreground); box-shadow: inset 0 -2px 0 var(--border-strong); } }
-.pb-tab:active { background: var(--btn-ghost-active); transform: translateY(1px); }
 .pb-tab[data-active] { color: var(--foreground); }
 .pb-tab[data-active]::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground);

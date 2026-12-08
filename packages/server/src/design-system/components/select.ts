@@ -39,6 +39,8 @@ export const PbSelect = <M>(h: Html.H<M>, options: PbSelectOptions<M>) => {
       alignItemWithTrigger: false,
       // Flip above the trigger when there is no room below, and keep 12px from every edge.
       collisionPadding: 12,
+      align: "start",
+      sideOffset: 4,
       items: kitItems(options.items),
       ...(options.name === undefined ? {} : { name: options.name }),
     },

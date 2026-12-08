@@ -53,6 +53,8 @@ export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) => {
       value: options.value,
       inputValue: options.inputValue,
       collisionPadding: 12,
+      align: "start",
+      sideOffset: 4,
       items: options.items.map((item) =>
         item.disabled === true
           ? { value: item.value, label: item.label, disabled: true }

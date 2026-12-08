@@ -5,7 +5,7 @@
  */
 
 export const MANAGEMENT_CSS = `
-:root { --sticky-top: calc(var(--header-h) + 41px + env(safe-area-inset-top, 0px)); }
+:root { --sticky-top: calc(var(--header-h) + var(--subnav-h) + 1px + var(--safe-top)); }
 .pb-kbd-mac { display: none; }
 /* :where() keeps the platform switch at one class of specificity, so a media query that hides a
    shortcut badge (a phone, a touch screen) always wins over it. */
@@ -148,7 +148,7 @@ export const MANAGEMENT_CSS = `
 .pb-row {
   position: relative; display: grid; align-items: center; height: 44px; padding: 0 var(--space-3) 0 var(--space-1);
   grid-template-columns: var(--row-cols); column-gap: 12px;
-  border-bottom: 1px solid var(--border); transition: background var(--fast) var(--ease);
+  border-bottom: 1px solid var(--border); transition: background var(--fast) var(--ease); contain: layout style;
 }
 @media (hover: hover) and (pointer: fine) { .pb-row:hover { background: var(--row-hover); } }
 .pb-row:has(:focus-visible) { background: var(--row-hover); }
@@ -353,14 +353,11 @@ export const MANAGEMENT_CSS = `
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
   .pb-toolbar { gap: var(--space-1); margin-bottom: var(--space-2); }
-  .pb-subnav a { height: 36px; }
   .pb-fav { margin-bottom: var(--space-2); }
   .pb-group-head { height: 28px; }
 }
 /* Short landscape: dense rows, no favorites strip */
 @media (max-height: 420px) and (orientation: landscape) {
-  :root { --sticky-top: calc(var(--header-h) + 37px + env(safe-area-inset-top, 0px)); }
-  .pb-subnav a { height: 36px; }
   .pb-main { padding-top: var(--space-2); }
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
@@ -394,7 +391,7 @@ export const MANAGEMENT_CSS = `
 @media (max-height: 420px) and (orientation: landscape) {
   .pb-select-popup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; min-width: min(520px, calc(100vw - 24px)); max-width: calc(100vw - 24px); }
   .pb-select-popup .pb-option { min-width: 0; }
-  .pb-drawer { max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top, 0px))); padding: calc(var(--space-3) + env(safe-area-inset-top, 0px)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-5) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
+  .pb-drawer { max-height: min(92dvh, calc(100dvh - var(--safe-top))); padding: calc(var(--space-3) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-5) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
   .pb-drawer-handle { margin-bottom: var(--space-2); }
   .pb-drawer-header { margin-bottom: var(--space-1); }
   .pb-drawer .pb-dialog-description { margin-bottom: var(--space-2); }
@@ -419,10 +416,10 @@ export const MANAGEMENT_CSS = `
 .pb-list[aria-busy="true"] { opacity: 0.6; transition: opacity var(--fast) var(--ease); }
 
 /* Command palette */
-.pb-palette-viewport { align-items: start; padding: calc(15vh + env(safe-area-inset-top, 0px)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
+.pb-palette-viewport { align-items: start; padding: calc(15vh + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
 /* On a short screen the palette sits near the top, so its footer is never pushed below the fold. */
-@media (max-height: 700px) { .pb-palette-viewport { padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px)); } }
-.pb-palette { width: min(100%, 600px); padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: min(640px, calc(100dvh - 15vh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); }
+@media (max-height: 700px) { .pb-palette-viewport { padding-top: calc(var(--space-4) + var(--safe-top)); } }
+.pb-palette { width: min(100%, 600px); padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: min(640px, calc(100dvh - 15vh - 24px - var(--safe-top) - env(safe-area-inset-bottom, 0px))); }
 .pb-palette-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; max-height: inherit; }
 .pb-palette-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
 .pb-palette-input { display: flex; flex: none; align-items: center; gap: var(--space-3); height: 48px; padding: 0 var(--space-4); border-bottom: 1px solid var(--border); }
@@ -439,11 +436,11 @@ export const MANAGEMENT_CSS = `
   .pb-palette-close { display: inline-flex; min-width: 44px; min-height: 44px; }
   .pb-palette-input { padding-right: var(--space-2); }
 }
-@media (max-height: 700px) { .pb-palette { max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); } }
+@media (max-height: 700px) { .pb-palette { max-height: calc(100dvh - 32px - var(--safe-top) - env(safe-area-inset-bottom, 0px)); } }
 /* A short tablet or unfolded landscape screen: the palette starts under the 48px topbar, never over it. */
 @media (min-width: 768px) and (max-height: 700px) {
-  .pb-palette-viewport { padding-top: calc(56px + env(safe-area-inset-top, 0px)); padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
-  .pb-palette { max-height: calc(100dvh - 72px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+  .pb-palette-viewport { padding-top: calc(56px + var(--safe-top)); padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
+  .pb-palette { max-height: calc(100dvh - 72px - var(--safe-top) - env(safe-area-inset-bottom, 0px)); }
 }
 .pb-palette-list {
   flex: 1 1 auto; overflow-y: auto; padding: var(--space-2) var(--space-2) var(--space-2); min-height: 0; overscroll-behavior: contain;
@@ -472,7 +469,7 @@ export const MANAGEMENT_CSS = `
 @media (pointer: coarse), (max-width: 1024px) { .pb-palette-foot { display: none; } }
 @media (max-width: 767px) {
   .pb-palette-viewport { padding: 0; }
-  .pb-palette { width: 100%; height: 100dvh; max-height: none; border-radius: 0; border: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+  .pb-palette { width: 100%; height: 100svh; max-height: none; border-radius: 0; border: 0; padding: var(--safe-top) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
   .pb-palette-foot { display: none; }
   .pb-palette-close { display: inline-flex; }
   .pb-palette-input { height: 56px; padding-right: var(--space-2); }
@@ -535,7 +532,7 @@ export const MANAGEMENT_CSS = `
 .pb-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .pb-actions form { margin: 0; }
 .pb-key-value { font: var(--text-14)/1.4 var(--font-mono); }
-.pb-auth-page { min-height: 100dvh; display: grid; place-items: center; padding: calc(var(--space-4) + env(safe-area-inset-top, 0px)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) max(calc(var(--space-4) + env(safe-area-inset-bottom, 0px)), 8vh) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
+.pb-auth-page { min-height: 100svh; display: grid; place-items: center; padding: calc(var(--space-4) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) max(calc(var(--space-4) + env(safe-area-inset-bottom, 0px)), 8vh) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
 .pb-auth-card { width: min(100%, 380px); padding: var(--space-6); display: grid; gap: var(--space-4); box-shadow: var(--shadow-card); }
 .pb-auth-card-wide { width: min(100%, 460px); }
 .pb-auth-head { display: grid; justify-items: start; gap: var(--space-2); }
@@ -559,7 +556,7 @@ export const MANAGEMENT_CSS = `
   .pb-auth-page { place-items: safe center; overflow: auto; }
 }
 @media (max-height: 440px) {
-  .pb-auth-page { min-height: 100dvh; padding: calc(var(--space-3) + env(safe-area-inset-top, 0px)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-3) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
+  .pb-auth-page { min-height: 100svh; padding: calc(var(--space-3) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-3) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
   .pb-auth-card { padding: var(--space-4) var(--space-5); gap: var(--space-3); }
   .pb-auth-head { gap: var(--space-1); }
   .pb-auth-head .pb-mark-svg { width: 24px; height: 24px; margin-left: calc(-24px * 2 / 24); }
@@ -866,13 +863,12 @@ export const MANAGEMENT_CSS = `
 
 /* Touch: every control on a phone or a coarse pointer is at least 44px. */
 @media (pointer: coarse), (max-width: 1024px) {
-  /* Subnav links grow to 44px here (plus 1px header border), so sticky group headers clear them. */
-  :root { --sticky-top: calc(var(--header-h) + 45px + env(safe-area-inset-top, 0px)); }
   /* A 44px hit area centered on the 24px glyph: 10px of negative margin on each side keeps the glyph
      on the gutter line and the breadcrumb exactly one 12px bar gap after it. */
   .pb-mark { width: 44px; height: 44px; align-items: center; justify-content: center; margin: 0 -10px; }
   .pb-breadcrumb a { min-width: 44px; min-height: 44px; line-height: 44px; text-align: left; }
-  .pb-subnav a, .pb-view-tab { height: 44px; min-width: 44px; justify-content: center; }
+  .pb-subnav a, .pb-view-tab { min-width: 44px; justify-content: center; }
+  .pb-view-tab { height: 44px; }
   .pb-search .pb-input, .pb-toolbar .pb-button, .pb-fav-summary { height: 44px; }
   .pb-search > .pb-icon { top: 15px; }
   /* The "/" hint is a keyboard hint: it hides on every touch and tablet viewport, like the topbar and palette hints. */

@@ -3,7 +3,7 @@
  * command palette. The server renders it from `AppProps`; the browser hydrates the same props.
  * Everything outside the view goes through the `Browser` service, so tests swap in a fake.
  */
-import { Effect, Layer, Schema, Stream } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { fromEffect } from "effect/Stream";
 import { Command, Component, Subscription } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
@@ -46,20 +46,14 @@ import { activatePage, dashboardPage, keysPage, palette, shell } from "./views.t
  * The page scrolling 12px or more under an open anchored overlay. It waits 250ms first, so the
  * scroll that brought the trigger into view as the overlay opened does not close it.
  */
-const pageScroll = Subscription.make(
-  "pressbed/ui/page-scroll",
-  Stream.suspend(() => {
-    let from = 0;
-    return fromEffect(Effect.sleep("250 millis")).pipe(
-      Stream.flatMap(() => {
-        from = window.scrollY;
-        return Stream.fromEventListener(window, "scroll", { passive: true });
-      }),
-      Stream.filter(() => Math.abs(window.scrollY - from) >= 12),
-      Stream.map(() => Msg.ScrolledPage()),
-    );
-  }),
-);
+const scrollGate = { openedAt: 0, from: 0 };
+const pageScroll = HtmlSubscription.onWindow("scroll", ({ top }) => {
+  if (Date.now() - scrollGate.openedAt < 250) {
+    scrollGate.from = top;
+    return undefined;
+  }
+  return Math.abs(top - scrollGate.from) >= 12 ? Msg.ScrolledPage() : undefined;
+});
 
 // ---------------------------------------------------------------------------------------------
 // Commands. Each one returns the app's own message, `Msg.Ignored` when nothing needs to follow.
@@ -1094,6 +1088,11 @@ export const ManagementApp = Html.component({
       const lastUndo = model.undos.at(-1);
       const floating =
         model.account || model.filter || model.display || model.rowMenu !== "" || model.moreMenu;
+      if (!floating) scrollGate.openedAt = 0;
+      else if (scrollGate.openedAt === 0) {
+        scrollGate.openedAt = Date.now();
+        scrollGate.from = typeof window === "undefined" ? 0 : window.scrollY;
+      }
       return [
         ...(floating ? [pageScroll] : []),
         HtmlSubscription.keySequences([

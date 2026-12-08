@@ -279,8 +279,7 @@ body {
 }
 @keyframes pb-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pb-button[aria-busy="true"]::after { animation-duration: 2s; } }
-/* One disabled look for every variant: inert, flat and muted, with no hover change. It dims the
-   colors, not the whole button (opacity stays 1), so the label keeps 2.2:1 or more in both themes. */
+/* One disabled look for every variant: inert, flat and muted. It dims the colors, not the button (opacity stays 1), so the label keeps 2.2:1 or more. */
 .pb-button:is(:disabled, [data-disabled]):not([aria-busy="true"]) {
   cursor: not-allowed; opacity: 1; box-shadow: none; transform: none;
   background: transparent; border-color: var(--border); color: var(--btn-disabled-fg);
@@ -384,10 +383,10 @@ body {
   .pb-empty .pb-empty-actions > :last-child:nth-child(even) { grid-column: 1 / -1; }
   .pb-empty .pb-empty-actions > * { justify-content: center; }
 }
-/* The quiet action keeps a hairline on every screen, so it matches the bordered button beside it. */
-.pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"] { border-color: var(--border-strong); background: var(--card); }
+/* The quiet action keeps a faint hairline on every screen, yet stays quieter than the secondary button beside it. */
+.pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"] { border-color: var(--border); }
 @media (hover: hover) {
-  .pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"]:where(:not(:disabled)):hover { border-color: var(--btn-border-hover); background: var(--btn-bg-hover); }
+  .pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"]:where(:not(:disabled)):hover { border-color: var(--border-strong); }
 }
 .pb-skeleton { display: block; height: 16px; border-radius: var(--radius-sm); background: var(--skeleton); }
 @media (prefers-reduced-motion: no-preference) {
@@ -519,7 +518,7 @@ body {
 .pb-menu { max-height: min(320px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
 .pb-popover { max-height: min(460px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
 .pb-option-indicator { margin-left: auto; }
-.pb-select-trigger { justify-content: flex-start; min-width: 100px; width: auto; background: var(--card); }
+.pb-select-trigger { justify-content: space-between; min-width: 100px; width: auto; background: var(--card); }
 .pb-select-trigger[data-popup-open] { border-color: color-mix(in srgb, var(--foreground) 45%, transparent); }
 .pb-combobox { position: relative; display: flex; align-items: center; }
 .pb-combobox .pb-input { padding-right: var(--control-md); }

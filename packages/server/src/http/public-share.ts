@@ -11,7 +11,7 @@
  *   disk, to SQLite or to a log.
  */
 import { randomBytes } from "node:crypto";
-import { Effect, Option, Semaphore } from "effect";
+import { Cause, Effect, Option, Predicate, Schema, Semaphore } from "effect";
 import type { Layer } from "effect";
 import type { Scope } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -36,7 +36,7 @@ import {
 import type { Ops } from "@pressbed/public-share/ops";
 import type { PagesOptions } from "@pressbed/public-share/pages-client";
 import { findAll, findingToken } from "@pressbed/public-share/scanner";
-import { FINDING_RE, PUBLIC_SLUG_RE } from "@pressbed/public-share/schema";
+import { FINDING_RE, PrepError, PUBLIC_SLUG_RE, UsageError } from "@pressbed/public-share/schema";
 import type { Ledger, LedgerEntry } from "@pressbed/public-share/schema";
 import type { WriteFence } from "./context.ts";
 import type {
@@ -86,26 +86,23 @@ interface JobFailure {
 
 const failure = (code: string, error: string): JobFailure => ({ code, error });
 
-/** Map any error of an operation to a job failure. Cloudflare text never reaches the browser. */
-const toFailure = (error: unknown): JobFailure => {
-  const tag =
-    typeof error === "object" && error !== null && "_tag" in error ? String(error._tag) : "";
-  const message =
-    typeof error === "object" && error !== null && "message" in error ? String(error.message) : "";
-  switch (tag) {
-    case "UsageError":
-      return failure("invalid_request", message);
-    case "ScanBlockedError":
-      return failure("scan_blocked", "The scanner blocked this publish.");
-    case "PagesError":
-      return failure("deploy_failed", "Cloudflare Pages did not take the deployment. Try again.");
-    case "PrepError":
-      return failure("prepare_failed", message);
-    case "CryptoError":
-      return failure("crypto_failed", "The document could not be sealed.");
-    default:
-      return failure("ledger_failed", "The share ledger could not be updated.");
+const isUsageError = Schema.is(UsageError);
+const isPrepError = Schema.is(PrepError);
+
+/** Map any failure of an operation to a job failure. Cloudflare text never reaches the browser. */
+const toFailure = (failed: unknown): JobFailure => {
+  if (isUsageError(failed)) return failure("invalid_request", failed.message);
+  if (isPrepError(failed)) return failure("prepare_failed", failed.message);
+  if (Predicate.isTagged(failed, "ScanBlockedError")) {
+    return failure("scan_blocked", "The scanner blocked this publish.");
   }
+  if (Predicate.isTagged(failed, "PagesError")) {
+    return failure("deploy_failed", "Cloudflare Pages did not take the deployment. Try again.");
+  }
+  if (Predicate.isTagged(failed, "CryptoError")) {
+    return failure("crypto_failed", "The document could not be sealed.");
+  }
+  return failure("ledger_failed", "The share ledger could not be updated.");
 };
 
 const newJobId = (): string => randomBytes(16).toString("base64url");
@@ -149,7 +146,8 @@ const sweepDeploys = (ledger: Ledger, now: Date): boolean =>
 const revokeDeploys = (entries: ReadonlyArray<LedgerEntry>): boolean =>
   entries.some(
     (entry) =>
-      entry.status === "active" || (entry.status === "revoking" && entry.tombstoneDeployed !== true),
+      entry.status === "active" ||
+      (entry.status === "revoking" && entry.tombstoneDeployed !== true),
   );
 
 /** Accepted TTLs: `none`, or 1 to 90 days. */
@@ -244,11 +242,9 @@ export const makePublicShare = (
               job.finishedAt = Date.now();
             },
             onFailure: (cause) => {
-              const found = cause.reasons.find((reason) => reason._tag === "Fail");
-              const fail =
-                found !== undefined && found._tag === "Fail"
-                  ? (found.error as JobFailure)
-                  : failure("internal", "The job stopped unexpectedly.");
+              const fail = Option.getOrElse(Cause.findErrorOption(cause), () =>
+                failure("internal", "The job stopped unexpectedly."),
+              );
               job.status = "failed";
               job.code = fail.code;
               job.error = fail.error;
@@ -316,9 +312,11 @@ export const makePublicShare = (
         }
 
         // The pre-scan runs here, before the 202, on the same text that the job publishes.
-        const prepared = yield* prepareSources(request.pages, { titleOverride: request.title }).pipe(
+        const prepared = yield* prepareSources(request.pages, {
+          titleOverride: request.title,
+        }).pipe(
           Effect.map((doc): PreparedDoc | string => doc),
-          Effect.catch((error) => Effect.succeed(error.message)),
+          Effect.catchTag("PrepError", (error) => Effect.succeed(error.message)),
         );
         if (typeof prepared === "string") {
           return refuse(422, "prepare_failed", prepared);
@@ -556,4 +554,6 @@ export const makePublicShare = (
 
 /** Days until `expiresAt`, rounded up, for a label. */
 export const daysLeft = (expiresAt: string | null, now: Date): number | null =>
-  expiresAt === null ? null : Math.max(0, Math.ceil((Date.parse(expiresAt) - now.getTime()) / DAY_MS));
+  expiresAt === null
+    ? null
+    : Math.max(0, Math.ceil((Date.parse(expiresAt) - now.getTime()) / DAY_MS));

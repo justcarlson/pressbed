@@ -10,6 +10,32 @@ import { THEME_COLORS, type ShareOutcome, type Theme } from "./model.ts";
 const INTERACTIVE =
   'a, button, input, select, textarea, summary, [role="button"], [role="menuitem"], [role="checkbox"]';
 
+/** A JSON answer with its HTTP status. `status` is 0 when the request never reached the server. */
+export interface DetailedJson {
+  readonly ok: boolean;
+  readonly status: number;
+  readonly data: unknown;
+}
+
+const FAILED: DetailedJson = { ok: false, status: 0, data: undefined };
+
+/** The JSON body of an answer, or `undefined` when it has none. */
+const bodyOf = async (response: Response): Promise<unknown> => {
+  // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: a body that is not JSON reads as none
+  try {
+    return (await response.json()) as unknown;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Warns before the page unloads while an unsaved one-time link is on screen. */
+const warnUnload = (event: BeforeUnloadEvent): void => {
+  event.preventDefault();
+  // Older browsers need a return value to show the prompt.
+  event.returnValue = "";
+};
+
 export interface BrowserApi {
   /** GET a JSON document, or `undefined` when the request fails. */
   readonly getJson: (path: string) => Effect.Effect<unknown>;
@@ -17,6 +43,18 @@ export interface BrowserApi {
   readonly post: (path: string, csrf: string, body?: unknown) => Effect.Effect<boolean>;
   /** POST JSON and read the JSON answer, or `undefined` when the request fails. */
   readonly postJson: (path: string, csrf: string, body: unknown) => Effect.Effect<unknown>;
+  /** GET JSON and keep the status, so a caller can tell a 404 from a network failure. */
+  readonly getJsonDetailed: (path: string) => Effect.Effect<DetailedJson>;
+  /** POST JSON and keep the status and the body of an error answer. */
+  readonly postJsonDetailed: (
+    path: string,
+    csrf: string,
+    body: unknown,
+  ) => Effect.Effect<DetailedJson>;
+  /** Turn the browser's "leave page?" prompt on or off. */
+  readonly setBeforeUnload: (active: boolean) => Effect.Effect<void>;
+  /** Select the text of the element that `selector` names, so a person can copy it by hand. */
+  readonly selectText: (selector: string) => Effect.Effect<void>;
   readonly navigate: (href: string) => Effect.Effect<void>;
   /** Replace the address bar with `path`, without a reload. */
   readonly replaceUrl: (path: string) => Effect.Effect<void>;
@@ -49,6 +87,10 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
       getJson: () => Effect.succeed(undefined),
       post: () => Effect.succeed(false),
       postJson: () => Effect.succeed(undefined),
+      getJsonDetailed: () => Effect.succeed(FAILED),
+      postJsonDetailed: () => Effect.succeed(FAILED),
+      setBeforeUnload: () => Effect.void,
+      selectText: () => Effect.void,
       navigate: () => Effect.void,
       replaceUrl: () => Effect.void,
       focus: () => Effect.void,
@@ -120,6 +162,57 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
               return undefined;
             }
           }),
+        getJsonDetailed: (path) =>
+          Effect.promise(async (): Promise<DetailedJson> => {
+            // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: a failed fetch becomes a plain result
+            try {
+              const response = await fetch(at(path), {
+                headers: { Accept: "application/json" },
+                credentials: "same-origin",
+                cache: "no-store",
+              });
+              const data = await bodyOf(response);
+              return { ok: response.ok, status: response.status, data };
+            } catch {
+              return FAILED;
+            }
+          }),
+        postJsonDetailed: (path, csrf, body) =>
+          Effect.promise(async (): Promise<DetailedJson> => {
+            // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: a failed fetch becomes a plain result
+            try {
+              const response = await fetch(at(path), {
+                method: "POST",
+                headers: {
+                  Accept: "application/json",
+                  "X-CSRF-Token": csrf,
+                  "Content-Type": "application/json",
+                },
+                credentials: "same-origin",
+                body: JSON.stringify(body),
+              });
+              const data = await bodyOf(response);
+              return { ok: response.ok, status: response.status, data };
+            } catch {
+              return FAILED;
+            }
+          }),
+        setBeforeUnload: (active) =>
+          Effect.sync(() => {
+            window.removeEventListener("beforeunload", warnUnload);
+            if (active) window.addEventListener("beforeunload", warnUnload);
+          }),
+        selectText: (selector) =>
+          Effect.sync(() => {
+            const element = document.querySelector(selector);
+            const selection = window.getSelection();
+            if (!(element instanceof HTMLElement) || selection === null) return;
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            element.focus();
+          }),
         navigate: (href) =>
           Effect.sync(() => {
             window.location.assign(at(href));
@@ -137,10 +230,17 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
             }
           }),
         reveal: (selector) =>
-          Effect.sync(() => {
-            const element = document.querySelector(selector);
-            if (element instanceof HTMLElement) element.scrollIntoView({ block: "nearest" });
-          }),
+          // One frame later, so an element the same update adds is on the page.
+          Effect.promise(
+            () =>
+              new Promise<void>((resolve) => {
+                requestAnimationFrame(() => {
+                  const element = document.querySelector(selector);
+                  if (element instanceof HTMLElement) element.scrollIntoView({ block: "nearest" });
+                  resolve();
+                });
+              }),
+          ),
         submit: (selector) =>
           Effect.sync(() => {
             const form = document.querySelector(selector);

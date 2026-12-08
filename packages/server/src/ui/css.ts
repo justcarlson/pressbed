@@ -812,6 +812,114 @@ export const MANAGEMENT_CSS = `
   .pb-share-dialog.pb-dialog { width: min(100%, 880px); }
 }
 
+/* Share with internet links: a Tailnet and an Internet tab. The title, the tab list and the footer stay
+   pinned at every viewport; only the active tab panel scrolls. */
+.pb-share-tabs, .pb-share-tabs > .pb-tabs { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.pb-share-tabs > .pb-tabs > .pb-tabs-list { flex: none; }
+.pb-share-tabs .pb-tab-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-4) 2px 2px; margin: 0 -2px; }
+.pb-dialog.pb-share-dialog-tabs:not([data-inline]) { display: flex; flex-direction: column; overflow: hidden; }
+.pb-dialog.pb-share-dialog-tabs:not([data-inline]) > .pb-dialog-title { flex: none; }
+.pb-dialog.pb-share-dialog-tabs:not([data-inline]) > .pb-dialog-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; background: none; padding-bottom: 0; }
+.pb-dialog.pb-share-dialog-tabs:not([data-inline]) > .pb-dialog-body > .pb-share-tabs { flex: 1 1 auto; }
+.pb-dialog.pb-share-dialog-tabs:not([data-inline]) > .pb-dialog-actions { flex: none; margin-top: 0; padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.pb-share-card.pb-share-card-tabs {
+  display: flex; flex-direction: column;
+  max-height: calc(100dvh - var(--sticky-top) - env(safe-area-inset-bottom, 0px) - 2 * var(--space-6));
+}
+.pb-share-card-tabs > .pb-share-card-head, .pb-share-card-tabs > .pb-share-card-foot { flex: none; }
+.pb-share-card-tabs > .pb-share-tabs { flex: 1 1 auto; }
+.pb-share-card-tabs > .pb-share-card-foot { padding-top: var(--space-3); border-top: 1px solid var(--border); }
+
+.pb-public-panel { display: grid; gap: var(--space-5); min-width: 0; }
+.pb-public-panel > * { min-width: 0; }
+.pb-public-panel p { margin: 0; }
+.pb-public-label, .pb-public-field > label { font-size: var(--text-13); font-weight: 600; }
+.pb-public-hint, .pb-public-nokey, .pb-public-disabled { color: var(--muted-foreground); font-size: var(--text-13); }
+
+/* The one-time banner: the URL is a read-only text box that wraps anywhere, so the key is never cut. */
+.pb-public-banner {
+  display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--success) 45%, var(--border)); background: color-mix(in srgb, var(--success) 7%, var(--surface-dialog));
+}
+.pb-public-banner[data-mode="e2ee"] { border-color: color-mix(in srgb, var(--warning) 50%, var(--border)); background: color-mix(in srgb, var(--warning) 7%, var(--surface-dialog)); }
+.pb-public-banner-title { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-14); font-weight: 600; }
+.pb-public-warn { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--warning); font-weight: 500; }
+.pb-public-warn .pb-icon { flex: none; margin-top: 2px; }
+.pb-public-url {
+  padding: var(--space-2) var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: var(--surface-2); font: 400 var(--text-13)/1.5 var(--font-mono); overflow-wrap: anywhere; word-break: break-all;
+  user-select: all; -webkit-user-select: all; cursor: text;
+}
+.pb-public-url:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.pb-public-banner-actions, .pb-public-row-actions, .pb-public-confirm-actions, .pb-public-create-actions, .pb-public-composer-actions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
+}
+.pb-public-composer-actions { justify-content: flex-end; }
+
+/* Active links. */
+.pb-public-list { display: grid; gap: var(--space-2); }
+.pb-public-rows { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
+.pb-public-row { display: grid; gap: var(--space-2); padding: var(--space-3) 0; border-bottom: 1px solid var(--border); min-width: 0; }
+.pb-public-row-head { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.pb-public-row-head .pb-badge { flex: none; }
+.pb-public-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 var(--text-13)/1.4 var(--font-mono); }
+.pb-public-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); color: var(--muted-foreground); font-size: var(--text-12); }
+.pb-public-confirm {
+  display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--destructive) 40%, var(--border)); background: color-mix(in srgb, var(--destructive) 6%, transparent);
+}
+
+/* Create. */
+.pb-public-create { display: grid; gap: var(--space-2); }
+.pb-public-composer { display: grid; gap: var(--space-4); margin: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.pb-public-composer-head { display: grid; gap: var(--space-1); }
+.pb-public-composer-head h3 { margin: 0; font-size: var(--text-14); font-weight: 600; }
+.pb-public-field { display: grid; gap: var(--space-2); min-width: 0; }
+.pb-chip-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.pb-option-chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 var(--space-4);
+  border: 1px solid var(--border-strong); border-radius: 999px; background: var(--background); color: var(--foreground);
+  font: 500 var(--text-13)/1 var(--font-sans); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--btn-t), border-color var(--btn-t);
+}
+@media (hover: hover) and (pointer: fine) { .pb-option-chip:hover { border-color: var(--foreground); } }
+.pb-option-chip[aria-pressed="true"] { border-color: var(--foreground); background: var(--foreground); color: var(--background); }
+.pb-option-chip:disabled { opacity: 0.5; cursor: not-allowed; }
+.pb-public-pass, .pb-public-slug { display: flex; align-items: stretch; gap: var(--space-2); min-width: 0; }
+.pb-public-pass > :first-child, .pb-public-slug > .pb-input, .pb-public-slug > :last-child { flex: 1 1 auto; min-width: 0; }
+.pb-public-pass .pb-icon-button { flex: none; }
+.pb-public-slug { flex-wrap: wrap; align-items: center; }
+.pb-public-prefix { color: var(--muted-foreground); font: 400 var(--text-13)/1.4 var(--font-mono); overflow-wrap: anywhere; }
+.pb-public-ack { display: grid; gap: var(--space-2); }
+
+/* Scan blocked. */
+.pb-scan-callout {
+  display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--destructive) 45%, var(--border)); background: color-mix(in srgb, var(--destructive) 6%, var(--surface-dialog));
+}
+.pb-scan-title { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; font-weight: 600; color: var(--destructive); }
+.pb-scan-title .pb-icon { flex: none; margin-top: 2px; }
+.pb-scan-groups { display: grid; gap: var(--space-1); margin: 0; padding-left: var(--space-5); font-size: var(--text-13); }
+.pb-scan-group { overflow-wrap: anywhere; }
+.pb-scan-group code { font: 400 var(--text-12)/1.4 var(--font-mono); }
+
+@media (max-width: 480px) {
+  .pb-public-banner, .pb-public-composer { padding: var(--space-3); }
+  .pb-public-banner-actions .pb-button, .pb-public-create-actions .pb-button { flex: 1 1 auto; }
+}
+/* Short screens: the pinned title, tabs and footer leave the panel the most room. The card fits under
+   the header and the sub-navigation (--sticky-top), so its footer stays above the bottom edge. */
+@media (max-height: 440px) {
+  .pb-public-panel { gap: var(--space-3); }
+  .pb-share-tabs .pb-tab-panel { padding-top: var(--space-2); }
+  .pb-share-card.pb-share-card-tabs { max-height: calc(100dvh - var(--sticky-top) - env(safe-area-inset-bottom, 0px) - 2 * var(--space-3)); }
+  .pb-share-card-tabs > .pb-share-card-foot { padding-top: var(--space-2); }
+}
+@media (forced-colors: active) {
+  .pb-option-chip[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .pb-public-url, .pb-public-banner, .pb-scan-callout, .pb-public-confirm { border-color: CanvasText; }
+}
+
 /* Connect: 8 + 4 columns, one column on a phone, two on a short landscape screen. */
 .pb-connect { display: grid; gap: var(--space-2); }
 .pb-connect .pb-page-head { display: grid; gap: var(--space-2); }

@@ -3,7 +3,7 @@
  * API and the dashboard, RBAC, the pre-scan, the audit rows and the draft lifecycle.
  */
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import { HttpClient } from "effect/http";
 import { join } from "node:path";
 import { Audit } from "@pressbed/core/audit";
@@ -17,10 +17,7 @@ import type { ServerConfig } from "../src/http/config.ts";
 import { PreviewCard } from "../src/http/preview-card.ts";
 import { makePublicShare } from "../src/http/public-share.ts";
 import type { PublicShareSettings } from "../src/http/public-share-config.ts";
-import {
-  MONTHLY_DEPLOY_BUDGET,
-  canExternalShare,
-} from "../src/http/public-share-contract.ts";
+import { MONTHLY_DEPLOY_BUDGET, canExternalShare } from "../src/http/public-share-contract.ts";
 import { managementApi } from "../src/http/routes/api.ts";
 import { mayExternalShare } from "../src/http/routes/public-shares.ts";
 import { sharingPayload } from "../src/http/routes/sharing.ts";
@@ -91,6 +88,7 @@ const makeCtx = (shared: Shared, request: Request): Ctx => {
 
 const DocJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
 const parseDoc = Schema.decodeUnknownSync(DocJson);
+const parseDocOption = Schema.decodeUnknownOption(DocJson);
 const decode = (reply: Reply): Doc =>
   parseDoc(new TextDecoder().decode(reply.body ?? new Uint8Array()));
 
@@ -177,32 +175,35 @@ const withWorld = <A, E>(body: (world: World) => Effect.Effect<A, E>, enabled = 
           buildId: "test-build-id",
         };
         const audit = (): ReadonlyArray<Doc> =>
-          capture.lines.flatMap((line) => {
-            try {
-              return [parseDoc(line.line)];
-            } catch {
-              return [];
-            }
-          });
+          capture.lines.flatMap((line) => Option.toArray(parseDocOption(line.line)));
         return yield* body({ shared, store, fake, stateDir, audit });
       }).pipe(Effect.provide(layer));
     }),
   );
 
+const refused = (status: number, tag: string): Reply => ({
+  status,
+  headers: [],
+  body: new TextEncoder().encode(JSON.stringify({ ok: false, tag })),
+});
+
 const call = (shared: Shared, request: Request) =>
   managementApi(makeCtx(shared, request), request.method, request.path).pipe(
-    Effect.catch((error) =>
-      Effect.succeed({
-        status: error._tag === "PermissionDenied" ? 403 : error._tag === "NotFoundError" ? 404 : 500,
-        headers: [],
-        body: new TextEncoder().encode(JSON.stringify({ ok: false, tag: error._tag })),
-      } as Reply),
-    ),
+    Effect.catchTags({
+      PermissionDenied: () => Effect.succeed(refused(403, "PermissionDenied")),
+      NotFoundError: () => Effect.succeed(refused(404, "NotFoundError")),
+    }),
+    Effect.orElseSucceed(() => refused(500, "Failure")),
   );
 
 const publish = (store: Store["Service"], title: string, body = `<p>${title}</p>`) =>
   Effect.map(
-    store.upsert({ html: page(title, body), filename: `${title}.html`, baseUrl: BASE, accountId: "local" }),
+    store.upsert({
+      html: page(title, body),
+      filename: `${title}.html`,
+      baseUrl: BASE,
+      accountId: "local",
+    }),
     (row) => String(row["draftId"]),
   );
 
@@ -217,7 +218,7 @@ const settle = (shared: Shared, path: string, token?: string) =>
       }
       yield* Effect.sleep("5 millis");
     }
-    return yield* Effect.die(new Error(`job did not end: ${path}`));
+    return yield* Effect.die(`job did not end: ${path}`);
   });
 
 const otherKey = (store: Store["Service"]) =>
@@ -252,15 +253,22 @@ describe("public share: RBAC", () => {
   });
 
   it("routes the dashboard paths and keeps public-shares out of the ref space", () => {
-    assert.strictEqual(DASHBOARD_DRAFT_RE.exec("/dashboard/drafts/abc/public-shares")?.[2], "public-shares");
+    assert.strictEqual(
+      DASHBOARD_DRAFT_RE.exec("/dashboard/drafts/abc/public-shares")?.[2],
+      "public-shares",
+    );
     assert.isNull(DASHBOARD_DRAFT_RE.exec("/dashboard/drafts/public-shares"));
-    const job = DASHBOARD_PUBLIC_SHARE_RE.exec("/dashboard/drafts/abc/public-shares/jobs/AAAAAAAAAAAAAAAAAAAAAA");
+    const job = DASHBOARD_PUBLIC_SHARE_RE.exec(
+      "/dashboard/drafts/abc/public-shares/jobs/AAAAAAAAAAAAAAAAAAAAAA",
+    );
     assert.strictEqual(job?.[2], "AAAAAAAAAAAAAAAAAAAAAA");
     const revoke = DASHBOARD_PUBLIC_SHARE_RE.exec(
       "/dashboard/drafts/abc/public-shares/BBBBBBBBBBBBBBBBBBBBBB/revoke",
     );
     assert.strictEqual(revoke?.[3], "BBBBBBBBBBBBBBBBBBBBBB");
-    assert.isNull(DASHBOARD_PUBLIC_SHARE_RE.exec("/dashboard/drafts/abc/public-shares/short/revoke"));
+    assert.isNull(
+      DASHBOARD_PUBLIC_SHARE_RE.exec("/dashboard/drafts/abc/public-shares/short/revoke"),
+    );
   });
 
   it.live("refuses a non-owner and a missing draft, and answers disabled without a service", () =>
@@ -274,9 +282,17 @@ describe("public share: RBAC", () => {
           // The other account can read the draft, but is no owner or admin of it.
           assert.strictEqual(list.status, 403);
           assert.strictEqual(decode(list)["code"], "forbidden");
-          const create = yield* call(shared, { method: "POST", path, token, body: { mode: "e2ee" } });
+          const create = yield* call(shared, {
+            method: "POST",
+            path,
+            token,
+            body: { mode: "e2ee" },
+          });
           assert.strictEqual(create.status, 403);
-          const missing = yield* call(shared, { method: "GET", path: "/api/drafts/nosuchdraft/public-shares" });
+          const missing = yield* call(shared, {
+            method: "GET",
+            path: "/api/drafts/nosuchdraft/public-shares",
+          });
           assert.strictEqual(missing.status, 404);
         }),
       );
@@ -291,7 +307,11 @@ describe("public share: RBAC", () => {
             });
             assert.strictEqual(reply.status, 404);
             assert.strictEqual(decode(reply)["code"], "public_share_disabled");
-            const sweep = yield* call(shared, { method: "POST", path: "/api/admin/public-shares/sweep", body: {} });
+            const sweep = yield* call(shared, {
+              method: "POST",
+              path: "/api/admin/public-shares/sweep",
+              body: {},
+            });
             assert.strictEqual(sweep.status, 200);
             assert.deepStrictEqual(decode(sweep), {
               ok: true,
@@ -321,7 +341,10 @@ describe("public share: sharing payload", () => {
         const payload = yield* sharingPayload(ctx, draft, owner, "owner");
         const block = payload["publicSharing"] as Doc;
         assert.strictEqual(block["enabled"], true);
-        assert.deepStrictEqual(block["hosts"], { s: "s.example.test", share: "share.example.test" });
+        assert.deepStrictEqual(block["hosts"], {
+          s: "s.example.test",
+          share: "share.example.test",
+        });
         assert.strictEqual(block["latestVersion"], 1);
         assert.strictEqual(block["disabled"], false);
         assert.deepStrictEqual(block["shares"], []);
@@ -348,7 +371,11 @@ describe("public share: create, poll and revoke", () => {
         assert.strictEqual(started.status, 202);
         const body = decode(started);
         assert.strictEqual(body["status"], "pending");
-        assert.isTrue(started.headers.some(([key, value]) => key === "Cache-Control" && value.includes("no-store")));
+        assert.isTrue(
+          started.headers.some(
+            ([key, value]) => key === "Cache-Control" && value.includes("no-store"),
+          ),
+        );
         const jobPath = `${path}/jobs/${String(body["jobId"])}`;
         const first = yield* settle(shared, jobPath);
         assert.strictEqual(first.body["status"], "succeeded", JSON.stringify(first.body));
@@ -384,7 +411,9 @@ describe("public share: create, poll and revoke", () => {
         assert.strictEqual(revoked.status, 202);
         const done = yield* settle(shared, `${path}/jobs/${String(decode(revoked)["jobId"])}`);
         assert.strictEqual(done.body["status"], "succeeded", JSON.stringify(done.body));
-        const after = (yield* readLedger(stateDir)).entries.find((entry) => entry.shareId === shareId);
+        const after = (yield* readLedger(stateDir)).entries.find(
+          (entry) => entry.shareId === shareId,
+        );
         assert.strictEqual(after?.status, "tombstoned");
         assert.strictEqual(events(audit, "draft.public_share.revoke").length, 1);
         assert.deepStrictEqual(decode(yield* call(shared, { method: "GET", path }))["shares"], []);
@@ -405,7 +434,10 @@ describe("public share: create, poll and revoke", () => {
         assert.strictEqual(started.status, 202, JSON.stringify(decode(started)));
         const jobPath = `${path}/jobs/${String(decode(started)["jobId"])}`;
         const token = yield* otherKey(store);
-        assert.strictEqual((yield* call(shared, { method: "GET", path: jobPath, token })).status, 403);
+        assert.strictEqual(
+          (yield* call(shared, { method: "GET", path: jobPath, token })).status,
+          403,
+        );
         const done = yield* settle(shared, jobPath);
         const share = done.body["share"] as Doc;
         assert.strictEqual(share["url"], "https://share.example.test/p/open-doc/");
@@ -437,7 +469,9 @@ describe("public share: create, poll and revoke", () => {
         // Topology only: blocked until each finding is acknowledged, in e2ee only.
         const topo = yield* publish(store, "Topo", `<p>${TOPOLOGY}</p>`);
         const topoPath = `/api/drafts/${topo}/public-shares`;
-        const first = decode(yield* call(shared, { method: "POST", path: topoPath, body: { mode: "e2ee" } }));
+        const first = decode(
+          yield* call(shared, { method: "POST", path: topoPath, body: { mode: "e2ee" } }),
+        );
         const tokens = (first["findings"] as Array<Doc>).map((item) => String(item["token"]));
         assert.isAbove(tokens.length, 0);
         const bad = yield* call(shared, {
@@ -447,7 +481,11 @@ describe("public share: create, poll and revoke", () => {
         });
         assert.strictEqual(bad.status, 400);
         assert.strictEqual(decode(bad)["code"], "invalid_finding_token");
-        const pub = yield* call(shared, { method: "POST", path: topoPath, body: { mode: "public" } });
+        const pub = yield* call(shared, {
+          method: "POST",
+          path: topoPath,
+          body: { mode: "public" },
+        });
         assert.strictEqual(pub.status, 422);
         const ok = yield* call(shared, {
           method: "POST",
@@ -468,7 +506,11 @@ describe("public share: create, poll and revoke", () => {
         const path = `/api/drafts/${id}/public-shares`;
         const mode = yield* call(shared, { method: "POST", path, body: { mode: "nope" } });
         assert.strictEqual(mode.status, 400);
-        const ttl = yield* call(shared, { method: "POST", path, body: { mode: "e2ee", ttl: "3d" } });
+        const ttl = yield* call(shared, {
+          method: "POST",
+          path,
+          body: { mode: "e2ee", ttl: "3d" },
+        });
         assert.strictEqual(ttl.status, 400);
         const phrase = yield* call(shared, {
           method: "POST",
@@ -499,7 +541,9 @@ describe("public share: lifecycle", () => {
       Effect.gen(function* () {
         const id = yield* publish(store, "Life");
         const path = `/api/drafts/${id}/public-shares`;
-        const started = decode(yield* call(shared, { method: "POST", path, body: { mode: "public" } }));
+        const started = decode(
+          yield* call(shared, { method: "POST", path, body: { mode: "public" } }),
+        );
         const done = yield* settle(shared, `${path}/jobs/${String(started["jobId"])}`);
         assert.strictEqual(done.body["status"], "succeeded", JSON.stringify(done.body));
 
@@ -511,7 +555,11 @@ describe("public share: lifecycle", () => {
         assert.strictEqual((yield* readLedger(stateDir)).entries[0]?.status, "active");
         yield* call(shared, { method: "POST", path: `/api/drafts/${id}/enable`, body: {} });
 
-        const deleted = yield* call(shared, { method: "DELETE", path: `/api/drafts/${id}`, body: {} });
+        const deleted = yield* call(shared, {
+          method: "DELETE",
+          path: `/api/drafts/${id}`,
+          body: {},
+        });
         assert.strictEqual(deleted.status, 200);
         for (let attempt = 0; attempt < 400; attempt += 1) {
           const entries = (yield* readLedger(stateDir)).entries;
@@ -528,12 +576,23 @@ describe("public share: lifecycle", () => {
   it.live("runs an admin sweep as a job with its metrics", () =>
     withWorld(({ shared }) =>
       Effect.gen(function* () {
-        const started = yield* call(shared, { method: "POST", path: "/api/admin/public-shares/sweep", body: {} });
+        const started = yield* call(shared, {
+          method: "POST",
+          path: "/api/admin/public-shares/sweep",
+          body: {},
+        });
         assert.strictEqual(started.status, 202);
         const jobId = String(decode(started)["jobId"]);
         const done = yield* settle(shared, `/api/admin/public-shares/jobs/${jobId}`);
         assert.strictEqual(done.body["status"], "succeeded", JSON.stringify(done.body));
-        for (const key of ["expired", "dropped", "pending", "active", "tombstones", "expiredSweptTotal"]) {
+        for (const key of [
+          "expired",
+          "dropped",
+          "pending",
+          "active",
+          "tombstones",
+          "expiredSweptTotal",
+        ]) {
           assert.isNumber(done.body[key], key);
         }
       }),

@@ -141,7 +141,10 @@ export const loadPublicShareSettings = <E>(options: {
     }
 
     const config = yield* Schema.decodeUnknownEffect(PublicConfig)({
-      hosts: { s: value("PUBLIC_HOST_S").toLowerCase(), share: value("PUBLIC_HOST_SHARE").toLowerCase() },
+      hosts: {
+        s: value("PUBLIC_HOST_S").toLowerCase(),
+        share: value("PUBLIC_HOST_SHARE").toLowerCase(),
+      },
       publicKeys,
     }).pipe(Effect.mapError(() => fail("the public hosts or the signing key id are not valid")));
 
@@ -150,7 +153,9 @@ export const loadPublicShareSettings = <E>(options: {
       const text = yield* fs
         .readFileString(expand(value("PUBLIC_SCANNER_RULES_FILE")))
         .pipe(Effect.mapError(() => fail("cannot read the scanner rules file")));
-      extra = yield* parseExtraRules(text).pipe(Effect.mapError((error) => fail(error.message)));
+      extra = yield* parseExtraRules(text).pipe(
+        Effect.catchTag("ScanBlockedError", (error) => Effect.fail(fail(error.message))),
+      );
     }
 
     let apiBase: string | undefined;

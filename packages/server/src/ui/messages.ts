@@ -6,6 +6,9 @@ import {
   DetailData,
   Direction,
   GroupName,
+  PublicShareRow,
+  PublicSharing,
+  ScanFindingRow,
   ShareOutcome,
   SharingData,
   SortName,
@@ -23,6 +26,22 @@ export const UndoEntry = Schema.Struct({
   action: UndoAction,
 });
 export type UndoEntry = typeof UndoEntry.Type;
+
+/**
+ * The link a create just made. An encrypted link's URL holds its key: it lives in memory only and
+ * is shown once. `copied` stays true once the person copied it.
+ */
+export const PublicBanner = Schema.Struct({
+  mode: Schema.Literals(["e2ee", "public"]),
+  url: Schema.String,
+  shareId: Schema.String,
+  copied: Schema.Boolean,
+  passphrase: Schema.Boolean,
+});
+export type PublicBanner = typeof PublicBanner.Type;
+
+export const ComposerMode = Schema.Literals(["", "e2ee", "public"]);
+export type ComposerMode = typeof ComposerMode.Type;
 
 export const Model = Schema.Struct({
   data: DashboardData,
@@ -76,6 +95,32 @@ export const Model = Schema.Struct({
   openSelect: Schema.String,
   connectTab: Schema.String,
   busy: Schema.Boolean,
+  // Internet links
+  /** The share panel tab: `tailnet` or `internet`. */
+  shareTab: Schema.String,
+  /** The open composer, or "". */
+  composer: ComposerMode,
+  publicHost: Schema.String,
+  publicTtl: Schema.String,
+  /** The optional passphrase. It is sent once and never kept after a create. */
+  passphrase: Schema.String,
+  showPassphrase: Schema.Boolean,
+  publicSlug: Schema.String,
+  publicReplace: Schema.Boolean,
+  /** The public-page acknowledgement. A public create needs it. */
+  publicAck: Schema.Boolean,
+  publicBusy: Schema.Boolean,
+  /** The findings of the last blocked create, and the mode it tried. */
+  findings: Schema.Array(ScanFindingRow),
+  findingsMode: ComposerMode,
+  /** The person reviewed the topology findings and still wants an encrypted link. */
+  topoAck: Schema.Boolean,
+  banner: Schema.NullOr(PublicBanner),
+  /** The share whose revoke asks for confirmation, or "". */
+  revokeConfirm: Schema.String,
+  /** Shares with a revoke in flight. */
+  revoking: Schema.Array(Schema.String),
+  publicError: Schema.String,
 });
 export type Model = typeof Model.Type;
 
@@ -158,6 +203,36 @@ export const Msg = UiSchema.TaggedEnum({
   ChoseAccess: { value: Schema.String },
   ChoseWorkspace: { value: Schema.String },
   LoadedSharing: { sharing: SharingData },
+  // Internet links
+  ChoseShareTab: { value: Schema.String },
+  OpenedComposer: { mode: ComposerMode },
+  ClosedComposer: {},
+  ChosePublicHost: { host: Schema.String },
+  ChosePublicTtl: { ttl: Schema.String },
+  EditedPassphrase: { value: Schema.String },
+  ToggledPassphrase: {},
+  EditedSlug: { value: Schema.String },
+  ToggledReplace: { checked: Schema.Boolean },
+  ToggledPublicAck: { checked: Schema.Boolean },
+  ToggledTopoAck: { checked: Schema.Boolean },
+  SubmittedPublic: {},
+  StartedPublicJob: { jobId: Schema.String, kind: Schema.String, shareId: Schema.String },
+  FinishedPublicJob: {
+    kind: Schema.String,
+    ok: Schema.Boolean,
+    shareId: Schema.String,
+    share: Schema.NullOr(PublicShareRow),
+    oneTimeUrl: Schema.String,
+    error: Schema.String,
+  },
+  BlockedPublic: { findings: Schema.Array(ScanFindingRow), message: Schema.String },
+  FailedPublic: { message: Schema.String, shareId: Schema.String },
+  SelectedBannerUrl: {},
+  DismissedBanner: {},
+  AskedRevoke: { shareId: Schema.String },
+  CancelledRevoke: {},
+  ConfirmedRevoke: { shareId: Schema.String },
+  LoadedPublic: { publicSharing: PublicSharing },
   // Connect
   ChoseConnectTab: { value: Schema.String },
 });

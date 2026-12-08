@@ -6,7 +6,7 @@
  * only on a draft where their role is owner or admin. A Worker host has no service: every route
  * answers as disabled.
  */
-import { Effect } from "effect";
+import { Effect, Match } from "effect";
 import type { StoreError } from "../../store/errors.ts";
 import type { Identity } from "../../store/rbac.ts";
 import { asString, truthy } from "../../store/util.ts";
@@ -54,10 +54,7 @@ const asInt = (value: unknown): number | null =>
   typeof value === "number" && Number.isInteger(value) ? value : null;
 
 /** The `publicSharing` block of the sharing payload. */
-export const publicSharingOf = (
-  ctx: Ctx,
-  draft: Doc,
-): Effect.Effect<Doc> =>
+export const publicSharingOf = (ctx: Ctx, draft: Doc): Effect.Effect<Doc> =>
   Effect.gen(function* () {
     const service = ctx.shared.publicShare;
     const base: Doc = {
@@ -89,11 +86,7 @@ interface Target {
 }
 
 /** The service and the draft, or the reply that refuses the caller. */
-const target = (
-  ctx: Ctx,
-  who: Who | Doc,
-  ref: string,
-): Effect.Effect<Target | Reply, StoreError> =>
+const target = (ctx: Ctx, who: Who | Doc, ref: string): Effect.Effect<Target | Reply, StoreError> =>
   Effect.gen(function* () {
     const service = ctx.shared.publicShare;
     if (service === undefined) {
@@ -240,26 +233,31 @@ export const createPublicShare = (
           detail: { ...auditDetail(share), shareId: share.shareId },
         }),
     });
-    switch (outcome._tag) {
-      case "Blocked":
-        yield* auditEvent(ctx, "draft.public_share.blocked", who, "draft", draftId, {
+    return yield* Match.valueTags(outcome, {
+      Blocked: (blocked) =>
+        auditEvent(ctx, "draft.public_share.blocked", who, "draft", draftId, {
           outcome: "failure",
           detail: { reason: "scan_blocked", shareMode, shareHost: hostKey },
-        });
-        return json(422, {
-          ok: false,
-          code: "scan_blocked",
-          error:
-            shareMode === "public"
-              ? "The scanner found text that must not go on a public page."
-              : "The scanner found text that must not leave the tailnet.",
-          findings: outcome.findings,
-        });
-      case "Refused":
-        return json(outcome.status, { ok: false, code: outcome.code, error: outcome.error });
-      case "Started":
-        return json(202, { ok: true, jobId: outcome.jobId, status: "pending" });
-    }
+        }).pipe(
+          Effect.as(
+            json(422, {
+              ok: false,
+              code: "scan_blocked",
+              error:
+                shareMode === "public"
+                  ? "The scanner found text that must not go on a public page."
+                  : "The scanner found text that must not leave the tailnet.",
+              findings: blocked.findings,
+            }),
+          ),
+        ),
+      Refused: (refused) =>
+        Effect.succeed(
+          json(refused.status, { ok: false, code: refused.code, error: refused.error }),
+        ),
+      Started: (started) =>
+        Effect.succeed(json(202, { ok: true, jobId: started.jobId, status: "pending" })),
+    });
   });
 
 /** POST or DELETE: queue the revoke of one internet link. */
@@ -271,7 +269,11 @@ export const revokePublicShare = (
 ): Effect.Effect<Reply, Early | StoreError> =>
   Effect.gen(function* () {
     if (!SHARE_ID_PATH_RE.test(shareId)) {
-      return json(404, { ok: false, code: "not_found", error: "That internet link was not found." });
+      return json(404, {
+        ok: false,
+        code: "not_found",
+        error: "That internet link was not found.",
+      });
     }
     const found = yield* target(ctx, who, ref);
     if (isReply(found)) return found;
@@ -291,9 +293,11 @@ export const revokePublicShare = (
           detail: { ...auditDetail(share), shareId: share.shareId },
         }),
     });
-    return outcome._tag === "Started"
-      ? json(202, { ok: true, jobId: outcome.jobId, status: "pending" })
-      : json(outcome.status, { ok: false, code: outcome.code, error: outcome.error });
+    return Match.valueTags(outcome, {
+      Started: (started) => json(202, { ok: true, jobId: started.jobId, status: "pending" }),
+      Refused: (refused) =>
+        json(refused.status, { ok: false, code: refused.code, error: refused.error }),
+    });
   });
 
 /** GET: one job of this draft that the caller started. */
@@ -304,7 +308,11 @@ export const publicShareJob = (
   jobId: string,
 ): Effect.Effect<Reply, StoreError> =>
   Effect.gen(function* () {
-    const missing = json(404, { ok: false, code: "job_not_found", error: "That job was not found." });
+    const missing = json(404, {
+      ok: false,
+      code: "job_not_found",
+      error: "That job was not found.",
+    });
     if (!JOB_ID_RE.test(jobId)) return missing;
     const found = yield* target(ctx, who, ref);
     if (isReply(found)) return found;
@@ -334,26 +342,34 @@ export const adminSweep = (ctx: Ctx): Effect.Effect<Reply> =>
       return json(200, DISABLED_SWEEP);
     }
     const outcome = yield* service.sweep;
-    return outcome._tag === "Started"
-      ? json(202, { ok: true, jobId: outcome.jobId })
-      : json(outcome.status, { ok: false, code: outcome.code, error: outcome.error });
+    return Match.valueTags(outcome, {
+      Started: (started) => json(202, { ok: true, jobId: started.jobId }),
+      Refused: (refused) =>
+        json(refused.status, { ok: false, code: refused.code, error: refused.error }),
+    });
   });
 
 /** Admin GET: a sweep job, its status and its metrics. */
 export const adminJob = (ctx: Ctx, jobId: string): Effect.Effect<Reply> =>
   Effect.gen(function* () {
     const service = ctx.shared.publicShare;
-    const missing = json(404, { ok: false, code: "job_not_found", error: "That job was not found." });
+    const missing = json(404, {
+      ok: false,
+      code: "job_not_found",
+      error: "That job was not found.",
+    });
     if (service === undefined || !JOB_ID_RE.test(jobId)) return missing;
     const view = yield* service.job(jobId, { admin: true });
     if (view === undefined) return missing;
     const { metrics, ...rest } = view;
-    return json(200, { ok: true, ...rest, ...(metrics ?? {}) });
+    return json(200, { ok: true, ...rest, ...metrics });
   });
 
 /** True while a share is active or revoking: a snapshot would lose the ledger state. */
 export const hasLivePublicShares = (ctx: Ctx): Effect.Effect<boolean> =>
-  ctx.shared.publicShare === undefined ? Effect.succeed(false) : ctx.shared.publicShare.hasLiveShares;
+  ctx.shared.publicShare === undefined
+    ? Effect.succeed(false)
+    : ctx.shared.publicShare.hasLiveShares;
 
 /** Queue the revoke of every live link of a draft that is being deleted. */
 export const revokeDraftShares = (ctx: Ctx, draftId: string | undefined): Effect.Effect<void> =>

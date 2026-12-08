@@ -192,6 +192,47 @@ export type Candidate = typeof Candidate.Type;
 export const WorkspaceChoice = Schema.Struct({ name: Schema.String, members: Schema.Number });
 export type WorkspaceChoice = typeof WorkspaceChoice.Type;
 
+/**
+ * One internet link of a draft, as the Share panel lists it. An encrypted link has no URL: its
+ * key is not stored. `expiresAt` is "" for a link that never expires.
+ */
+export const PublicShareRow = Schema.Struct({
+  shareId: Schema.String,
+  mode: Schema.Literals(["e2ee", "public"]),
+  hostKey: Schema.String,
+  host: Schema.String,
+  path: Schema.String,
+  url: Schema.String,
+  slug: Schema.String,
+  status: Schema.String,
+  draftVersion: Schema.Number,
+  publishedAt: Schema.String,
+  expiresAt: Schema.String,
+  hasPassphrase: Schema.Boolean,
+});
+export type PublicShareRow = typeof PublicShareRow.Type;
+
+/** The internet links block. Present only for a caller who may manage internet links. */
+export const PublicSharing = Schema.Struct({
+  enabled: Schema.Boolean,
+  latestVersion: Schema.Number,
+  disabled: Schema.Boolean,
+  hostS: Schema.String,
+  hostShare: Schema.String,
+  shares: Schema.Array(PublicShareRow),
+});
+export type PublicSharing = typeof PublicSharing.Type;
+
+/** One pre-scan finding. It never holds the matched text. */
+export const ScanFindingRow = Schema.Struct({
+  rule: Schema.String,
+  kind: Schema.String,
+  line: Schema.Number,
+  page: Schema.String,
+  token: Schema.String,
+});
+export type ScanFindingRow = typeof ScanFindingRow.Type;
+
 export const SharingData = Schema.Struct({
   draftId: Schema.String,
   workspace: Schema.String,
@@ -204,6 +245,7 @@ export const SharingData = Schema.Struct({
   shareUrl: Schema.String,
   publicUrl: Schema.String,
   copyNote: Schema.String,
+  publicSharing: Schema.NullOr(PublicSharing),
 });
 export type SharingData = typeof SharingData.Type;
 
@@ -231,6 +273,8 @@ export const ShareData = Schema.Struct({
   title: Schema.String,
   role: Schema.String,
   returnPath: Schema.String,
+  /** The tab the page opens on: `tailnet` or `internet`. */
+  tab: Schema.String,
   sharing: SharingData,
 });
 export type ShareData = typeof ShareData.Type;
@@ -458,6 +502,63 @@ const capitalized = (value: string): string =>
 
 const members = (count: number): string => `${count} member${count === 1 ? "" : "s"}`;
 
+const normalizeShareRow = (raw: unknown): ReadonlyArray<PublicShareRow> => {
+  if (!isLoose(raw)) return [];
+  const shareId = text(raw["shareId"]);
+  const status = text(raw["status"]);
+  if (shareId === "" || (status !== "active" && status !== "revoking")) return [];
+  return [
+    {
+      shareId,
+      mode: oneOf(raw["mode"], ["e2ee", "public"] as const, "e2ee"),
+      hostKey: text(raw["hostKey"]),
+      host: text(raw["host"]),
+      path: text(raw["path"]),
+      url: text(raw["url"]),
+      slug: text(raw["slug"]),
+      status,
+      draftVersion: count(raw["draftVersion"]),
+      publishedAt: text(raw["publishedAt"]),
+      expiresAt: text(raw["expiresAt"]),
+      hasPassphrase: flag(raw["hasPassphrase"]),
+    },
+  ];
+};
+
+/** The `publicSharing` block, or `null` when the caller may not manage internet links. */
+export const normalizePublicSharing = (raw: unknown): PublicSharing | null => {
+  if (!isLoose(raw)) return null;
+  const hosts: Loose = isLoose(raw["hosts"]) ? raw["hosts"] : {};
+  return {
+    enabled: flag(raw["enabled"]),
+    latestVersion: count(raw["latestVersion"]),
+    disabled: flag(raw["disabled"]),
+    hostS: text(hosts["s"]),
+    hostShare: text(hosts["share"]),
+    shares: list(raw["shares"]).flatMap(normalizeShareRow),
+  };
+};
+
+/** The findings of a 422 `scan_blocked` answer. */
+export const normalizeFindings = (raw: unknown): ReadonlyArray<ScanFindingRow> =>
+  list(raw).flatMap((item) =>
+    isLoose(item) && text(item["rule"]) !== ""
+      ? [
+          {
+            rule: text(item["rule"]),
+            kind: text(item["kind"]) === "topology" ? "topology" : "credential",
+            line: count(item["line"]),
+            page: text(item["page"]),
+            token: text(item["token"]),
+          },
+        ]
+      : [],
+  );
+
+/** May the caller create internet links here? The server sends the block only when they may. */
+export const canExternalShare = (sharing: SharingData): boolean =>
+  sharing.publicSharing !== null && sharing.publicSharing.enabled;
+
 /** The sharing JSON of `sharingPayload` as `SharingData`. */
 export const normalizeSharing = (raw: unknown): SharingData => {
   const sharing: Loose = isLoose(raw) ? raw : {};
@@ -543,6 +644,7 @@ export const normalizeSharing = (raw: unknown): SharingData => {
     shareUrl: text(sharing["shareUrl"]),
     publicUrl: text(sharing["publicUrl"]),
     copyNote: rawCopyNote !== "" ? rawCopyNote : defaultCopyNote(visibility, workspace, grants),
+    publicSharing: normalizePublicSharing(sharing["publicSharing"]),
   };
 };
 
@@ -693,6 +795,17 @@ export const relativeAge = (updatedAt: string, nowMs: number): string => {
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
   if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h`;
   if (seconds < 7 * 86_400) return `${Math.floor(seconds / 86_400)}d`;
+  const date = new Date(moment);
+  const label = `${MONTHS[date.getUTCMonth()] ?? ""} ${date.getUTCDate()}`;
+  return date.getUTCFullYear() === new Date(nowMs).getUTCFullYear()
+    ? label
+    : `${label}, ${date.getUTCFullYear()}`;
+};
+
+/** `Dec 22`, with the year when it is not this year. "" for an empty or bad stamp. */
+export const dayLabel = (stamp: string, nowMs: number): string => {
+  const moment = stampOf(stamp);
+  if (moment === undefined) return "";
   const date = new Date(moment);
   const label = `${MONTHS[date.getUTCMonth()] ?? ""} ${date.getUTCDate()}`;
   return date.getUTCFullYear() === new Date(nowMs).getUTCFullYear()

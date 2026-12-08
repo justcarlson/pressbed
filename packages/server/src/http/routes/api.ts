@@ -426,9 +426,7 @@ export const managementApi = (
         return method === "GET" ? yield* publicShareJob(ctx, who, ref, jobId) : notFound();
       }
       if (shareId !== undefined) {
-        return method === "DELETE"
-          ? yield* revokePublicShare(ctx, who, ref, shareId)
-          : notFound();
+        return method === "DELETE" ? yield* revokePublicShare(ctx, who, ref, shareId) : notFound();
       }
       if (method === "GET") {
         return yield* listPublicShares(ctx, who, ref);

@@ -606,7 +606,12 @@ export const managementWeb = (
     const draftMatch = DASHBOARD_DRAFT_RE.exec(path);
     const keyMatch = KEY_REVOKE_RE.exec(path);
     const publicMatch = DASHBOARD_PUBLIC_SHARE_RE.exec(path);
-    if (!KNOWN_PATHS.has(path) && draftMatch === null && keyMatch === null && publicMatch === null) {
+    if (
+      !KNOWN_PATHS.has(path) &&
+      draftMatch === null &&
+      keyMatch === null &&
+      publicMatch === null
+    ) {
       return notFoundReply(ctx);
     }
     if (method === "GET" && path === "/auth/sign-in") {

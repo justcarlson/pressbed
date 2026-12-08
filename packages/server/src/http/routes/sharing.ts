@@ -505,7 +505,11 @@ export const sharePage = (
     });
     const title = asString(draft["title"]) ?? asString(draft["draftId"]) ?? "Draft";
     const rendered = yield* renderManagement(
-      shareProps(chrome, { title: title === "" ? "Draft" : title, role, returnPath }, sharing),
+      shareProps(
+        chrome,
+        { title: title === "" ? "Draft" : title, role, returnPath, tab: query["tab"] },
+        sharing,
+      ),
       nonce,
       "Share",
     );

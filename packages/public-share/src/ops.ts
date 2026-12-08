@@ -1,0 +1,565 @@
+/**
+ * The operations: publish (Mode 1 and Mode 2), revoke, sweep and the capsule export.
+ *
+ * Order matters here, and it is the same every time:
+ *   1. change the ledger and the state folder, and write them to disk
+ *   2. rebuild the whole site and deploy it
+ *   3. only then clean up old deployments and check the live host
+ * A crash between two steps leaves a ledger that the next `sweep-expired` finishes.
+ *
+ * A revoked share goes `active` -> `revoking` -> `tombstoned` -> `dropped`:
+ *   - `revoking`: the site carries inert bytes on every path of the share, but an old deployment
+ *     that still holds the content may exist. Each is deleted, and the live host is checked.
+ *   - `tombstoned`: the old deployments are gone and the live host serves the inert bytes. The
+ *     inert bytes stay for 8 days, because Pages can serve a dropped asset for about a week.
+ *   - `dropped`: the paths leave the site. Nothing of the share is left.
+ * A warm preview cache never causes a loop: a failed live check is retried at the next sweep and
+ * needs no new deployment.
+ */
+import { Effect } from "effect";
+import type { HttpClient } from "effect/http";
+import { configPath } from "./config.ts";
+import type { LoadedConfig } from "./config.ts";
+import { encryptEnvelope, generateDocKey, generateShareId } from "./crypto.ts";
+import type { Signer } from "./crypto.ts";
+import { buildShellHtml } from "./decryptor-shell.ts";
+import { neutralizeLinks } from "./html-prep.ts";
+import type { PreparedDoc } from "./html-prep.ts";
+import {
+  readBundlesFor,
+  readCounters,
+  readEnvelopesFor,
+  readLedger,
+  removeEnvelope,
+  removePublicBundle,
+  siteDir,
+  upsertEntry,
+  writeCounters,
+  writeEnvelope,
+  writeLedger,
+  writeMetricsFile,
+  writePublicBundle,
+} from "./ledger.ts";
+import { deleteDeployment, deploy, tombstoneServed } from "./pages-client.ts";
+import type { PagesOptions, PagesTarget } from "./pages-client.ts";
+import { buildPublicBundle } from "./public-bundle.ts";
+import { DEFAULT_RULES, loadScannerRules, scanPages } from "./scanner.ts";
+import type { ScanRule } from "./scanner.ts";
+import { PUBLIC_SLUG_RE, UsageError, ttlSeconds } from "./schema.ts";
+import type {
+  CryptoError,
+  Ledger,
+  LedgerEntry,
+  LedgerError,
+  PagesError,
+  PrepError,
+  PublicConfig,
+  ScanBlockedError,
+} from "./schema.ts";
+import { REVOKED_HTML, e2eePagePath, planSite, writeSite } from "./site-builder.ts";
+
+const DAY_MS = 86_400_000;
+export const TOMBSTONE_DAYS = 8;
+const MAX_TRACKED_DEPLOYMENTS = 200;
+
+export interface Ops {
+  readonly config: PublicConfig;
+  readonly stateDir: string;
+  readonly target: PagesTarget;
+  readonly now: () => Date;
+  readonly pages?: PagesOptions | undefined;
+}
+
+type OpsError = LedgerError | PagesError;
+type Run<A, E = OpsError> = Effect.Effect<A, E, HttpClient.HttpClient>;
+
+const usage = (message: string) => new UsageError({ message });
+
+// --- Shared helpers ----------------------------------------------------------------------------
+
+/** The default rules plus the extra rules file named in the config. A bad file fails closed. */
+export const loadRules = (
+  loaded: LoadedConfig,
+): Effect.Effect<ReadonlyArray<ScanRule>, ScanBlockedError> =>
+  loadScannerRules(
+    loaded.config.scannerRulesPath === undefined
+      ? undefined
+      : configPath(loaded, loaded.config.scannerRulesPath),
+  ).pipe(Effect.map((extra) => [...DEFAULT_RULES, ...extra]));
+
+export const expiryOf = (ttl: string, now: Date): Effect.Effect<string | null, UsageError> => {
+  const seconds = ttlSeconds(ttl);
+  if (seconds === undefined)
+    return Effect.fail(usage("The TTL must be 'none' or 1d to 90d, such as 14d."));
+  return Effect.succeed(
+    seconds === null ? null : new Date(now.getTime() + seconds * 1000).toISOString(),
+  );
+};
+
+export const slugify = (title: string): string => {
+  const base = title
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, "-")
+    .replace(/^-+|-+$/gu, "")
+    .slice(0, 40)
+    .replace(/-+$/gu, "");
+  return base === "" ? "doc" : base;
+};
+
+const randomSuffix = (): string =>
+  generateShareId()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/gu, "x")
+    .slice(0, 5);
+
+const trackDeployment = (ledger: Ledger, deploymentId: string): Ledger => ({
+  ...ledger,
+  entries: ledger.entries.map((entry) =>
+    entry.status === "active"
+      ? {
+          ...entry,
+          deploymentIds: [...new Set([...entry.deploymentIds, deploymentId])].slice(
+            -MAX_TRACKED_DEPLOYMENTS,
+          ),
+        }
+      : entry,
+  ),
+});
+
+/** Rebuild the whole site from state, write it to the site folder and deploy it. */
+const deployAll = (ops: Ops, ledger: Ledger): Run<string> =>
+  Effect.gen(function* () {
+    const envelopes = yield* readEnvelopesFor(ops.stateDir, ledger);
+    const publicBundles = yield* readBundlesFor(ops.stateDir, ledger);
+    const files = yield* planSite({ config: ops.config, ledger, envelopes, publicBundles });
+    yield* writeSite(siteDir(ops.stateDir), files);
+    const deployment = yield* deploy(ops.target, files, ops.pages);
+    return deployment.id;
+  });
+
+const liveUrlOf = (config: PublicConfig, entry: LedgerEntry): string =>
+  `https://${entry.mode === "e2ee" ? config.hosts.s : config.hosts.share}/${entry.canonicalPath}`;
+
+// --- Publish: Mode 1 ---------------------------------------------------------------------------
+
+export interface PublishE2eeInput {
+  readonly doc: PreparedDoc;
+  readonly ttl: string;
+  readonly passphrase?: string | undefined;
+  readonly allowedFindings?: ReadonlyArray<string> | undefined;
+  readonly signer: Signer;
+  readonly rules: ReadonlyArray<ScanRule>;
+}
+
+export interface PublishE2eeResult {
+  readonly shareId: string;
+  /** The URL without the key. The caller adds `#k=<key>`. */
+  readonly url: string;
+  readonly key: string;
+  readonly expiresAt: string | null;
+  readonly allowed: number;
+}
+
+/** Seal a document into an envelope. No network and no state change. */
+export const sealDocument = (input: PublishE2eeInput, now: Date) =>
+  Effect.gen(function* () {
+    const expiresAt = yield* expiryOf(input.ttl, now);
+    const report = yield* scanPages(input.doc.pages, {
+      mode: "e2ee",
+      allowedFindings: input.allowedFindings,
+      rules: input.rules,
+    });
+    const neutral = neutralizeLinks(input.doc);
+    const shareId = generateShareId();
+    const key = generateDocKey();
+    const envelope = yield* encryptEnvelope({
+      archive: {
+        format: "pb-archive-v1",
+        entry: neutral.entry,
+        pages: neutral.pages,
+        externalLinks: neutral.externalLinks,
+      },
+      shareId,
+      docKey: key,
+      passphrase: input.passphrase,
+      pad: true,
+      expiresAt,
+      publishedAt: now.toISOString(),
+      signer: input.signer,
+    });
+    return { envelope, shareId, key, expiresAt, allowed: report.allowed.length };
+  });
+
+export const publishE2ee = (
+  ops: Ops,
+  input: PublishE2eeInput,
+): Run<PublishE2eeResult, OpsError | UsageError | ScanBlockedError | CryptoError> =>
+  Effect.gen(function* () {
+    const now = ops.now();
+    const sealed = yield* sealDocument(input, now);
+    const ledger = yield* readLedger(ops.stateDir);
+    const entry: LedgerEntry = {
+      shareId: sealed.shareId,
+      mode: "e2ee",
+      canonicalPath: `s/${sealed.shareId}`,
+      manifestPaths: [e2eePagePath(sealed.shareId)],
+      status: "active",
+      version: 1,
+      publishedAt: now.toISOString(),
+      expiresAt: sealed.expiresAt,
+      deploymentIds: [],
+      manifestSha256: sealed.envelope.manifest.payloadSha256,
+      kid: input.signer.kid,
+      ...(input.allowedFindings === undefined || input.allowedFindings.length === 0
+        ? {}
+        : { allowedFindings: input.allowedFindings }),
+    };
+    yield* writeEnvelope(ops.stateDir, sealed.envelope);
+    const next = upsertEntry(ledger, entry);
+    yield* writeLedger(ops.stateDir, next);
+    const undo = removeEnvelope(ops.stateDir, sealed.shareId).pipe(
+      Effect.flatMap(() => writeLedger(ops.stateDir, ledger)),
+      Effect.ignore,
+    );
+    const deploymentId = yield* deployAll(ops, next).pipe(Effect.tapError(() => undo));
+    yield* writeLedger(ops.stateDir, trackDeployment(next, deploymentId));
+    return {
+      shareId: sealed.shareId,
+      url: `https://${ops.config.hosts.s}/s/${sealed.shareId}`,
+      key: sealed.key,
+      expiresAt: sealed.expiresAt,
+      allowed: sealed.allowed,
+    };
+  });
+
+// --- Publish: Mode 2 ---------------------------------------------------------------------------
+
+export interface PublishPublicInput {
+  readonly doc: PreparedDoc;
+  readonly ttl: string;
+  readonly slug?: string | undefined;
+  readonly replace: boolean;
+  readonly signer: Signer;
+  readonly rules: ReadonlyArray<ScanRule>;
+}
+
+export interface PublishPublicResult {
+  readonly shareId: string;
+  readonly slug: string;
+  readonly url: string;
+  readonly expiresAt: string | null;
+}
+
+export const publishPublic = (
+  ops: Ops,
+  input: PublishPublicInput,
+): Run<PublishPublicResult, OpsError | UsageError | ScanBlockedError | CryptoError | PrepError> =>
+  Effect.gen(function* () {
+    const now = ops.now();
+    const expiresAt = yield* expiryOf(input.ttl, now);
+    if (input.slug !== undefined && !PUBLIC_SLUG_RE.test(input.slug)) {
+      return yield* usage(
+        "The slug must be lower case letters, digits and hyphens, at most 63 characters.",
+      );
+    }
+    // Mode 2 has no encryption. Every finding blocks and no override applies.
+    yield* scanPages(input.doc.pages, { mode: "public", rules: input.rules });
+    const ledger = yield* readLedger(ops.stateDir);
+    const taken = (slug: string): LedgerEntry | undefined =>
+      ledger.entries.find(
+        (entry) => entry.mode === "public" && entry.slug === slug && entry.status !== "dropped",
+      );
+
+    let slug = input.slug ?? slugify(input.doc.title);
+    const existing = taken(slug);
+    if (
+      existing !== undefined &&
+      !(input.slug !== undefined && input.replace && existing.status === "active")
+    ) {
+      if (input.slug !== undefined) {
+        return yield* usage(
+          existing.status === "active"
+            ? `The slug ${slug} is in use. Add --replace to publish a new version.`
+            : `The slug ${slug} belongs to a revoked share and is not free yet.`,
+        );
+      }
+      slug = `${slug.slice(0, 50)}-${randomSuffix()}`;
+    }
+    const previous = taken(slug);
+    const shareId = previous?.shareId ?? generateShareId();
+    const bundle = yield* buildPublicBundle({
+      doc: input.doc,
+      slug,
+      shareId,
+      host: ops.config.hosts.share,
+      publishedAt: now.toISOString(),
+      expiresAt,
+      signer: input.signer,
+    });
+    const entry: LedgerEntry = {
+      shareId,
+      mode: "public",
+      slug,
+      canonicalPath: `p/${slug}/`,
+      // Keep every path an earlier version owned, so a later revoke covers them all.
+      manifestPaths: [...new Set([...(previous?.manifestPaths ?? []), ...bundle.sitePaths])].sort(),
+      status: "active",
+      version: (previous?.version ?? 0) + 1,
+      publishedAt: now.toISOString(),
+      expiresAt,
+      deploymentIds: previous?.deploymentIds ?? [],
+      manifestSha256: bundle.manifestSha256,
+      kid: input.signer.kid,
+    };
+    yield* writePublicBundle(ops.stateDir, slug, bundle.files);
+    const next = upsertEntry(ledger, entry);
+    yield* writeLedger(ops.stateDir, next);
+    const undo =
+      previous === undefined
+        ? removePublicBundle(ops.stateDir, slug).pipe(
+            Effect.flatMap(() => writeLedger(ops.stateDir, ledger)),
+            Effect.ignore,
+          )
+        : writeLedger(ops.stateDir, ledger).pipe(Effect.ignore);
+    const deploymentId = yield* deployAll(ops, next).pipe(Effect.tapError(() => undo));
+    yield* writeLedger(ops.stateDir, trackDeployment(next, deploymentId));
+    return { shareId, slug, url: bundle.url, expiresAt };
+  });
+
+// --- Revoke and sweep --------------------------------------------------------------------------
+
+const beginRevoke = (entry: LedgerEntry, now: Date): LedgerEntry => ({
+  ...entry,
+  status: "revoking",
+  revokedAt: now.toISOString(),
+  tombstoneUntil: new Date(now.getTime() + TOMBSTONE_DAYS * DAY_MS).toISOString(),
+});
+
+/** Remove the secret material of a share from the state folder. */
+const forget = (stateDir: string, entry: LedgerEntry): Effect.Effect<void, LedgerError> =>
+  entry.mode === "e2ee"
+    ? removeEnvelope(stateDir, entry.shareId)
+    : entry.slug === undefined
+      ? Effect.void
+      : removePublicBundle(stateDir, entry.slug);
+
+/**
+ * Finish every `revoking` share: delete the deployments that held it, then check that the live
+ * host serves the inert bytes. A share that passes both becomes `tombstoned`. One that does not
+ * stays `revoking` and is tried again at the next sweep. It never triggers a new deployment.
+ */
+const reconcile = (ops: Ops, ledger: Ledger): Run<{ ledger: Ledger; pending: number }> =>
+  Effect.gen(function* () {
+    let current = ledger;
+    let pending = 0;
+    for (const entry of ledger.entries.filter((item) => item.status === "revoking")) {
+      if (entry.tombstoneDeployed !== true) {
+        pending += 1;
+        continue;
+      }
+      let clean = true;
+      for (const id of entry.deploymentIds) {
+        const outcome = yield* deleteDeployment(ops.target, id).pipe(
+          Effect.catch(() => Effect.succeed("failed" as const)),
+        );
+        if (outcome === "active-production" || outcome === "failed") clean = false;
+      }
+      const served =
+        clean &&
+        (yield* tombstoneServed(liveUrlOf(ops.config, entry), REVOKED_HTML).pipe(
+          Effect.catch(() => Effect.succeed(false)),
+        ));
+      if (clean && served) {
+        current = upsertEntry(current, { ...entry, status: "tombstoned", deploymentIds: [] });
+      } else {
+        // Nothing changes. A deleted id is "already-gone" on the next try.
+        pending += 1;
+      }
+    }
+    return { ledger: current, pending };
+  });
+
+/**
+ * Put the ledger and the live site in step. A deployment goes out when a share just began to
+ * revoke (`force`) or when an earlier deployment never carried the inert bytes. Then every
+ * revoking share is reconciled. The ledger is written last, so a crash repeats the same work.
+ */
+const settle = (
+  ops: Ops,
+  ledger: Ledger,
+  force: boolean,
+): Run<{ ledger: Ledger; pending: number }> =>
+  Effect.gen(function* () {
+    const needsDeploy =
+      force ||
+      ledger.entries.some(
+        (entry) => entry.status === "revoking" && entry.tombstoneDeployed !== true,
+      );
+    let current = ledger;
+    if (needsDeploy) {
+      const deploymentId = yield* deployAll(ops, ledger);
+      // Every share that is live now is also in this deployment, so a later revoke must delete it.
+      current = trackDeployment(
+        {
+          ...ledger,
+          entries: ledger.entries.map((entry) =>
+            entry.status === "revoking" ? { ...entry, tombstoneDeployed: true } : entry,
+          ),
+        },
+        deploymentId,
+      );
+      yield* writeLedger(ops.stateDir, current);
+    }
+    const done = yield* reconcile(ops, current);
+    if (done.ledger !== current) yield* writeLedger(ops.stateDir, done.ledger);
+    return done;
+  });
+
+export interface RevokeResult {
+  readonly shareId: string;
+  readonly status: LedgerEntry["status"];
+}
+
+export const revoke = (ops: Ops, ref: string): Run<RevokeResult, OpsError | UsageError> =>
+  Effect.gen(function* () {
+    const ledger = yield* readLedger(ops.stateDir);
+    const entry = ledger.entries.find(
+      (item) =>
+        item.shareId === ref ||
+        (item.mode === "public" && item.slug === ref && item.status !== "dropped"),
+    );
+    if (entry === undefined) return yield* usage("No share matches that id or slug.");
+    if (entry.status !== "active" && entry.status !== "revoking")
+      return { shareId: entry.shareId, status: entry.status };
+    const revoking =
+      entry.status === "active" ? upsertEntry(ledger, beginRevoke(entry, ops.now())) : ledger;
+    if (entry.status === "active") {
+      yield* writeLedger(ops.stateDir, revoking);
+      yield* forget(ops.stateDir, entry);
+    }
+    const done = yield* settle(ops, revoking, entry.status === "active");
+    const after = done.ledger.entries.find((item) => item.shareId === entry.shareId);
+    return { shareId: entry.shareId, status: after?.status ?? "revoking" };
+  });
+
+export interface SweepResult {
+  readonly expired: number;
+  readonly dropped: number;
+  readonly pending: number;
+  readonly active: number;
+}
+
+/**
+ * Expire what is due, drop tombstones that have aged out, deploy once if the site changed and
+ * finish pending revocations. The metrics file is written whether the sweep passes or fails.
+ */
+export const sweep = (ops: Ops, promFile?: string): Run<SweepResult, OpsError> => {
+  const body = Effect.gen(function* () {
+    const now = ops.now();
+    let ledger = yield* readLedger(ops.stateDir);
+    const due = ledger.entries.filter(
+      (entry) =>
+        entry.status === "active" &&
+        entry.expiresAt !== null &&
+        Date.parse(entry.expiresAt) < now.getTime(),
+    );
+    const aged = ledger.entries.filter(
+      (entry) =>
+        entry.status === "tombstoned" &&
+        entry.tombstoneUntil !== undefined &&
+        Date.parse(entry.tombstoneUntil) < now.getTime(),
+    );
+    for (const entry of due) ledger = upsertEntry(ledger, beginRevoke(entry, now));
+    for (const entry of aged) ledger = upsertEntry(ledger, { ...entry, status: "dropped" });
+    const changed = due.length > 0 || aged.length > 0;
+    if (changed) {
+      yield* writeLedger(ops.stateDir, ledger);
+      for (const entry of due) yield* forget(ops.stateDir, entry);
+      // Count at the durable transition, so a failed deployment never loses or repeats a count.
+      if (due.length > 0) {
+        const counters = yield* readCounters(ops.stateDir);
+        yield* writeCounters(ops.stateDir, {
+          expiredSweptTotal: counters.expiredSweptTotal + due.length,
+        });
+      }
+    }
+    const done = yield* settle(ops, ledger, changed);
+    return {
+      expired: due.length,
+      dropped: aged.length,
+      pending: done.pending,
+      active: done.ledger.entries.filter((entry) => entry.status === "active").length,
+      ledger: done.ledger,
+    };
+  });
+
+  const metrics = (success: boolean, ledger: Ledger) =>
+    promFile === undefined
+      ? Effect.void
+      : readCounters(ops.stateDir).pipe(
+          Effect.flatMap((counters) =>
+            writeMetricsFile(promFile, {
+              success,
+              timestampSeconds: ops.now().getTime() / 1000,
+              ledger,
+              expiredSweptTotal: counters.expiredSweptTotal,
+            }),
+          ),
+          Effect.ignore,
+        );
+
+  return body.pipe(
+    Effect.tap((result) => metrics(true, result.ledger)),
+    Effect.tapError(() =>
+      readLedger(ops.stateDir).pipe(
+        Effect.catch(() => Effect.succeed({ version: 1 as const, entries: [] })),
+        Effect.flatMap((ledger) => metrics(false, ledger)),
+      ),
+    ),
+    Effect.map(({ ledger: _ledger, ...result }) => result),
+  );
+};
+
+// --- Capsule -----------------------------------------------------------------------------------
+
+export interface CapsuleResult {
+  readonly html: string;
+  readonly shareId: string;
+  readonly key: string;
+  readonly expiresAt: string | null;
+}
+
+/** An offline encrypted `.html` file. It needs no host and no ledger. The key is returned apart. */
+export const exportCapsule = (input: PublishE2eeInput, config: PublicConfig, now: Date) =>
+  Effect.gen(function* () {
+    const sealed = yield* sealDocument(input, now);
+    return {
+      html: buildShellHtml({ envelope: sealed.envelope, publicKeys: config.publicKeys }),
+      shareId: sealed.shareId,
+      key: sealed.key,
+      expiresAt: sealed.expiresAt,
+    } satisfies CapsuleResult;
+  });
+
+// --- Read-only views ---------------------------------------------------------------------------
+
+export interface ListedShare {
+  readonly shareId: string;
+  readonly mode: LedgerEntry["mode"];
+  readonly slug: string | null;
+  readonly status: LedgerEntry["status"];
+  readonly publishedAt: string;
+  readonly expiresAt: string | null;
+}
+
+export const listShares = (ledger: Ledger): ReadonlyArray<ListedShare> =>
+  ledger.entries.map((entry) => ({
+    shareId: entry.shareId,
+    mode: entry.mode,
+    slug: entry.slug ?? null,
+    status: entry.status,
+    publishedAt: entry.publishedAt,
+    expiresAt: entry.expiresAt,
+  }));

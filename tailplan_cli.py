@@ -4059,8 +4059,62 @@ def init_main(argv: list[str]) -> int:
     return 0
 
 
+PUBLIC_SHARE_COMMANDS = frozenset({
+    "publish-public", "revoke-public", "sweep-expired", "open", "export-capsule", "list-public",
+})
+PUBLIC_SHARE_BINARY = "pressbed-public"
+EXIT_PUBLIC_SHARE_MISSING = 69  # EX_UNAVAILABLE
+
+
+def _option_value(argv: list[str], name: str) -> str | None:
+    """The value of `--name VALUE` or `--name=VALUE`, or None."""
+    for index, item in enumerate(argv):
+        if item == name and index + 1 < len(argv):
+            return argv[index + 1]
+        if item.startswith(name + "="):
+            return item[len(name) + 1:]
+    return None
+
+
+def public_share_main(argv: list[str]) -> int:
+    """Hand a public-share command to the `pressbed-public` program on PATH.
+
+    The program is a separate Node command. This shim does not parse the options. For
+    publish-public it passes the server and API key in the environment, never in arguments.
+    """
+    executable = shutil.which(PUBLIC_SHARE_BINARY)
+    if executable is None:
+        print(
+            f"pressbed {argv[0]}: the {PUBLIC_SHARE_BINARY} program is not on PATH. "
+            "Install the @pressbed/public-share build and try again.",
+            file=sys.stderr,
+        )
+        return EXIT_PUBLIC_SHARE_MISSING
+    env = dict(os.environ)
+    if argv[0] == "publish-public":
+        base_url = _option_value(argv, "--base-url")
+        try:
+            base_url = base_url or default_base_url()
+        except (ConfigurationFailure, OSError):
+            base_url = None
+        if base_url and not (env.get("PRESSBED_BASE_URL") or env.get("TAILPLAN_BASE_URL")):
+            env["PRESSBED_BASE_URL"] = base_url
+        if not (env.get("PRESSBED_API_KEY") or env.get("TAILPLAN_API_KEY")):
+            try:
+                env["PRESSBED_API_KEY"] = lookup_api_key(base_url)
+            except (MissingToken, ConfigurationFailure, OSError):
+                pass  # A local file needs no key. The program names a missing key for a draft.
+    try:
+        return subprocess.run([executable, *argv], env=env, check=False).returncode
+    except OSError as error:
+        print(f"pressbed {argv[0]}: {PUBLIC_SHARE_BINARY} could not start: {error.strerror or type(error).__name__}.", file=sys.stderr)
+        return EXIT_PUBLIC_SHARE_MISSING
+
+
 def main(argv: list[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if raw_argv and raw_argv[0] in PUBLIC_SHARE_COMMANDS:
+        return public_share_main(raw_argv)
     if raw_argv and raw_argv[0] == "ui":
         return ui_main(raw_argv[1:])
     if raw_argv and raw_argv[0] == "connect":
@@ -4083,7 +4137,8 @@ def main(argv: list[str] | None = None) -> int:
         description="Share a markdown/text/html artifact or HTML folder through Pressbed.",
         epilog=(
             "Commands: connect, init, skill, upload, check, download, share, favorite, unfavorite, "
-            "tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, ui. "
+            "tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, "
+            "publish-public, revoke-public, sweep-expired, open, export-capsule, list-public, ui. "
             "Use COMMAND --help."
         ),
     )

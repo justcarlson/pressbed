@@ -179,6 +179,10 @@ const detailOf = (
   flat["custom_css_bytes"] = R.auditCount(detail["customCssBytes"]);
   flat["has_dark_mode"] =
     typeof detail["hasDarkMode"] === "boolean" ? detail["hasDarkMode"] : undefined;
+  flat["share_mode"] = choice(detail["shareMode"], R.AUDIT_SHARE_MODES);
+  flat["share_host"] = choice(detail["shareHost"], R.AUDIT_SHARE_HOSTS);
+  flat["passphrase_protected"] =
+    typeof detail["passphraseProtected"] === "boolean" ? detail["passphraseProtected"] : undefined;
   if (unhashable) {
     return undefined;
   }

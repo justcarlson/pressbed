@@ -760,11 +760,17 @@ export interface ShellInput {
   readonly publicKeys: ReadonlyArray<PublicKeyEntry>;
   /** The public host that serves the page. It sets the absolute URL of the generic preview card. */
   readonly host?: string | undefined;
+  /** The site path of the preview card for `host`. Default `assets/encrypted-preview.png`. */
+  readonly previewPath?: string | undefined;
 }
 
-const ogTags = (host: string | undefined): ReadonlyArray<string> => {
+export const ENCRYPTED_PREVIEW_PATH = "assets/encrypted-preview.png";
+/** The preview card for the `share` host, when it differs from the `s` host. */
+export const ENCRYPTED_PREVIEW_SHARE_PATH = "assets/encrypted-preview-share.png";
+
+const ogTags = (host: string | undefined, previewPath: string): ReadonlyArray<string> => {
   if (host === undefined) return [];
-  const image = `https://${host}/assets/encrypted-preview.png`;
+  const image = `https://${host}/${previewPath}`;
   return [
     '<meta property="og:type" content="website">',
     `<meta property="og:title" content="${OG_TITLE}">`,
@@ -797,7 +803,7 @@ export const buildShellHtml = (input: ShellInput): string =>
     '<meta name="color-scheme" content="light dark">',
     '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFCF0">',
     '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#100F0F">',
-    ...ogTags(input.host),
+    ...ogTags(input.host, input.previewPath ?? ENCRYPTED_PREVIEW_PATH),
     `<title>${OG_TITLE}</title>`,
     `<style>${SHELL_STYLE}</style>`,
     "</head>",

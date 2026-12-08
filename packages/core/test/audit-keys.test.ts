@@ -108,6 +108,13 @@ const CASES: Record<DetailKey, KeyCase> = {
     countField: "customCssBytes",
   },
   has_dark_mode: { detail: { hasDarkMode: false }, kept: (v) => v === false, bad: "yes" },
+  share_mode: { detail: { shareMode: "e2ee" }, kept: (v) => v === "e2ee", bad: "private" },
+  share_host: { detail: { shareHost: "share" }, kept: (v) => v === "share", bad: "evil" },
+  passphrase_protected: {
+    detail: { passphraseProtected: true },
+    kept: (v) => v === true,
+    bad: "yes",
+  },
 };
 
 const BASE_KEYS = [
@@ -355,4 +362,52 @@ describe("audit detail keys", () => {
       }).pipe(Effect.provide(auditLayer)),
     );
   }
+});
+
+describe("public share audit events", () => {
+  const events: ReadonlyArray<
+    readonly [event: string, outcome: string, detail: Record<string, unknown>]
+  > = [
+    [
+      "draft.public_share.create",
+      "success",
+      { shareMode: "e2ee", shareHost: "s", passphraseProtected: true, version: 3 },
+    ],
+    ["draft.public_share.create", "success", { shareMode: "public", shareHost: "share" }],
+    ["draft.public_share.revoke", "success", { shareMode: "public", shareHost: "share" }],
+    [
+      "draft.public_share.blocked",
+      "failure",
+      { shareMode: "e2ee", shareHost: "s", reason: "scan_blocked", count: 2 },
+    ],
+  ];
+  for (const [event, outcome, detail] of events) {
+    it.effect(`${event} (${outcome}) decodes with no invalid fallback`, () =>
+      Effect.gen(function* () {
+        const audit = yield* Audit;
+        const row = yield* audit.event({
+          event,
+          targetType: "draft",
+          targetId: "abc",
+          outcome,
+          detail,
+        });
+        assert.strictEqual(row.event, `tailplan.${event}`);
+        assert.isTrue(Result.isSuccess(decodeAuditWideEvent(row)), "the row decodes");
+        assert.strictEqual(rowValue(row, "share_mode"), detail["shareMode"]);
+        assert.strictEqual(rowValue(row, "share_host"), detail["shareHost"]);
+        if (outcome === "failure") {
+          assert.strictEqual(row.outcome, "error");
+          assert.strictEqual(row.error_type, "failure");
+          assert.strictEqual(rowValue(row, "reason"), "scan_blocked");
+        }
+      }).pipe(Effect.provide(auditLayer)),
+    );
+  }
+
+  it.effect("no detail key ends in a secret-shaped name", () =>
+    Effect.sync(() => {
+      assert.isFalse(detailKeys.includes("has_passphrase"));
+    }),
+  );
 });

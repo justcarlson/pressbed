@@ -16,7 +16,7 @@
  * A warm preview cache never causes a loop: a failed live check is retried at the next sweep and
  * needs no new deployment.
  */
-import { Effect, Schema } from "effect";
+import { Cause, Effect, Exit, Option, Schema } from "effect";
 import type { HttpClient } from "effect/http";
 import { configPath } from "./config.ts";
 import type { LoadedConfig } from "./config.ts";
@@ -49,6 +49,7 @@ import type { ScanRule } from "./scanner.ts";
 import { PUBLIC_SLUG_RE, PagesError, UsageError, ttlSeconds } from "./schema.ts";
 import type {
   CryptoError,
+  HostKey,
   Ledger,
   LedgerEntry,
   LedgerError,
@@ -144,13 +145,50 @@ const isPagesError = Schema.is(PagesError);
 const wasAttempted = (error: unknown): error is PagesError =>
   isPagesError(error) && error.deploymentAttempted === true;
 
-const liveUrlOf = (config: PublicConfig, entry: LedgerEntry): string =>
-  `https://${entry.mode === "e2ee" ? config.hosts.s : config.hosts.share}/${entry.canonicalPath}`;
+/** The host key of a share: its own, else `s` for Mode 1 and `share` for Mode 2. */
+export const hostKeyOf = (entry: Pick<LedgerEntry, "mode" | "hostKey">): HostKey =>
+  entry.hostKey ?? (entry.mode === "e2ee" ? "s" : "share");
+
+export const liveUrlOf = (config: PublicConfig, entry: LedgerEntry): string =>
+  `https://${config.hosts[hostKeyOf(entry)]}/${entry.canonicalPath}`;
+
+/**
+ * The rollback of a publish, run on every exit of its deployment step. A typed error raised
+ * before `POST /deployments` went out runs `undo`. Any other end runs `keep`: a deployment error
+ * after the upload started, an interruption or a defect may leave the deployment live.
+ */
+const rollbackOnExit =
+  (keep: (deploymentId: string | undefined) => Effect.Effect<void>, undo: Effect.Effect<void>) =>
+  <A, E>(exit: Exit.Exit<A, E>): Effect.Effect<void> => {
+    if (Exit.isSuccess(exit)) return Effect.void;
+    const error = Cause.findErrorOption(exit.cause);
+    if (Option.isSome(error) && !Cause.hasInterrupts(exit.cause)) {
+      return wasAttempted(error.value) ? keep(error.value.deploymentId) : undo;
+    }
+    return keep(undefined);
+  };
+
+/** The optional server fields of a new ledger entry. */
+interface DraftFields {
+  readonly draftId?: string | undefined;
+  readonly draftVersion?: number | undefined;
+  readonly createdByAccountId?: string | undefined;
+}
+
+const draftFieldsOf = (input: DraftFields) => ({
+  ...(input.draftId === undefined ? {} : { draftId: input.draftId }),
+  ...(input.draftVersion === undefined ? {} : { draftVersion: input.draftVersion }),
+  ...(input.createdByAccountId === undefined
+    ? {}
+    : { createdByAccountId: input.createdByAccountId }),
+});
 
 // --- Publish: Mode 1 ---------------------------------------------------------------------------
 
-export interface PublishE2eeInput {
+export interface PublishE2eeInput extends DraftFields {
   readonly doc: PreparedDoc;
+  /** The host that serves the share. Default `s`. */
+  readonly hostKey?: HostKey | undefined;
   readonly ttl: string;
   readonly passphrase?: string | undefined;
   readonly allowedFindings?: ReadonlyArray<string> | undefined;
@@ -165,6 +203,7 @@ export interface PublishE2eeResult {
   readonly key: string;
   readonly expiresAt: string | null;
   readonly allowed: number;
+  readonly hostKey: HostKey;
 }
 
 /** Seal a document into an envelope. No network and no state change. */
@@ -205,6 +244,7 @@ export const publishE2ee = (
     const now = ops.now();
     const sealed = yield* sealDocument(input, now);
     const ledger = yield* readLedger(ops.stateDir);
+    const hostKey = input.hostKey ?? "s";
     const entry: LedgerEntry = {
       shareId: sealed.shareId,
       mode: "e2ee",
@@ -220,6 +260,9 @@ export const publishE2ee = (
       ...(input.allowedFindings === undefined || input.allowedFindings.length === 0
         ? {}
         : { allowedFindings: input.allowedFindings }),
+      ...draftFieldsOf(input),
+      hostKey,
+      hasPassphrase: input.passphrase !== undefined && input.passphrase !== "",
     };
     yield* writeEnvelope(ops.stateDir, sealed.envelope);
     const next = upsertEntry(ledger, entry);
@@ -230,30 +273,39 @@ export const publishE2ee = (
     );
     // The deployment may be live once `POST /deployments` went out, so the share must stay in the
     // ledger as `revoking`. Then `revoke` and `sweep` tombstone its path and prune the deployment.
-    const keep = (error: PagesError) =>
+    // An interruption after the upload began is treated the same way.
+    const keep = (deploymentId: string | undefined) =>
       removeEnvelope(ops.stateDir, sealed.shareId).pipe(
         Effect.flatMap(() =>
-          writeLedger(ops.stateDir, revokeAttempted(next, entry, error.deploymentId, ops.now())),
+          writeLedger(ops.stateDir, revokeAttempted(next, entry, deploymentId, ops.now())),
         ),
         Effect.ignore,
       );
     const deploymentId = yield* deployAll(ops, next).pipe(
-      Effect.tapError((error) => (wasAttempted(error) ? keep(error) : undo)),
+      Effect.onExit(rollbackOnExit(keep, undo)),
     );
     yield* writeLedger(ops.stateDir, trackDeployment(next, deploymentId));
     return {
       shareId: sealed.shareId,
-      url: `https://${ops.config.hosts.s}/s/${sealed.shareId}`,
+      url: `https://${ops.config.hosts[hostKey]}/s/${sealed.shareId}`,
       key: sealed.key,
       expiresAt: sealed.expiresAt,
       allowed: sealed.allowed,
+      hostKey,
     };
   });
 
 // --- Publish: Mode 2 ---------------------------------------------------------------------------
 
-export interface PublishPublicInput {
+export interface PublishPublicInput extends DraftFields {
   readonly doc: PreparedDoc;
+  /** The host that serves the share. Default `share`. */
+  readonly hostKey?: HostKey | undefined;
+  /**
+   * With `replace`, the draft that must own the active slug. A slug of another draft, or of a CLI
+   * share, is refused.
+   */
+  readonly expectedDraftId?: string | undefined;
   readonly ttl: string;
   readonly slug?: string | undefined;
   readonly replace: boolean;
@@ -266,6 +318,8 @@ export interface PublishPublicResult {
   readonly slug: string;
   readonly url: string;
   readonly expiresAt: string | null;
+  readonly hostKey: HostKey;
+  readonly version: number;
 }
 
 export const publishPublic = (
@@ -292,6 +346,15 @@ export const publishPublic = (
     const existing = taken(slug);
     if (
       existing !== undefined &&
+      input.replace &&
+      input.expectedDraftId !== undefined &&
+      existing.status === "active" &&
+      existing.draftId !== input.expectedDraftId
+    ) {
+      return yield* usage(`The slug ${slug} belongs to another document.`);
+    }
+    if (
+      existing !== undefined &&
       !(input.slug !== undefined && input.replace && existing.status === "active")
     ) {
       if (input.slug !== undefined) {
@@ -305,11 +368,12 @@ export const publishPublic = (
     }
     const previous = taken(slug);
     const shareId = previous?.shareId ?? generateShareId();
+    const hostKey = input.hostKey ?? "share";
     const bundle = yield* buildPublicBundle({
       doc: input.doc,
       slug,
       shareId,
-      host: ops.config.hosts.share,
+      host: ops.config.hosts[hostKey],
       publishedAt: now.toISOString(),
       expiresAt,
       signer: input.signer,
@@ -328,6 +392,8 @@ export const publishPublic = (
       deploymentIds: previous?.deploymentIds ?? [],
       manifestSha256: bundle.manifestSha256,
       kid: input.signer.kid,
+      ...draftFieldsOf(input),
+      hostKey,
     };
     // A replace overwrites the folder of the live version. Keep its files, so a failed deployment
     // puts them back and the next deployment still carries the version that is live.
@@ -350,15 +416,12 @@ export const publishPublic = (
     // The deployment may be live once `POST /deployments` went out. A new share stays in the ledger
     // as `revoking`. A replace keeps the prior version and every path of both versions, so a later
     // revoke or sweep tombstones each path that was ever uploaded.
-    const keep = (error: PagesError) =>
+    const keep = (deploymentId: string | undefined) =>
       previous === undefined
         ? forget(ops.stateDir, entry).pipe(
             Effect.ignore,
             Effect.flatMap(() =>
-              writeLedger(
-                ops.stateDir,
-                revokeAttempted(next, entry, error.deploymentId, ops.now()),
-              ),
+              writeLedger(ops.stateDir, revokeAttempted(next, entry, deploymentId, ops.now())),
             ),
             Effect.ignore,
           )
@@ -368,13 +431,11 @@ export const publishPublic = (
               writeLedger(
                 ops.stateDir,
                 upsertEntry(
-                  error.deploymentId === undefined
-                    ? ledger
-                    : trackDeployment(ledger, error.deploymentId),
+                  deploymentId === undefined ? ledger : trackDeployment(ledger, deploymentId),
                   {
                     ...previous,
                     manifestPaths: entry.manifestPaths,
-                    deploymentIds: addId(previous.deploymentIds, error.deploymentId),
+                    deploymentIds: addId(previous.deploymentIds, deploymentId),
                   },
                 ),
               ),
@@ -382,10 +443,10 @@ export const publishPublic = (
             Effect.ignore,
           );
     const deploymentId = yield* deployAll(ops, next).pipe(
-      Effect.tapError((error) => (wasAttempted(error) ? keep(error) : undo)),
+      Effect.onExit(rollbackOnExit(keep, undo)),
     );
     yield* writeLedger(ops.stateDir, trackDeployment(next, deploymentId));
-    return { shareId, slug, url: bundle.url, expiresAt };
+    return { shareId, slug, url: bundle.url, expiresAt, hostKey, version: entry.version };
   });
 
 // --- Revoke and sweep --------------------------------------------------------------------------
@@ -551,11 +612,47 @@ export const revoke = (ops: Ops, ref: string): Run<RevokeResult, OpsError | Usag
     return { shareId: entry.shareId, status: after?.status ?? "revoking" };
   });
 
+export interface RevokeByDraftResult {
+  readonly shares: ReadonlyArray<RevokeResult>;
+}
+
+/**
+ * Revoke every active share of one draft, such as when the draft is deleted. Each goes to
+ * `revoking` and loses its secret material first; then one deployment carries all the inert bytes.
+ */
+export const revokeByDraft = (ops: Ops, draftId: string): Run<RevokeByDraftResult> =>
+  Effect.gen(function* () {
+    const ledger = yield* readLedger(ops.stateDir);
+    const now = ops.now();
+    const owned = ledger.entries.filter((entry) => entry.draftId === draftId);
+    const starting = owned.filter((entry) => entry.status === "active");
+    if (!owned.some((entry) => entry.status === "active" || entry.status === "revoking")) {
+      return { shares: owned.map((entry) => ({ shareId: entry.shareId, status: entry.status })) };
+    }
+    let revoking = ledger;
+    for (const entry of starting) revoking = upsertEntry(revoking, beginRevoke(entry, now));
+    if (starting.length > 0) {
+      yield* writeLedger(ops.stateDir, revoking);
+      for (const entry of starting) yield* forget(ops.stateDir, entry);
+    }
+    const done = yield* settle(ops, revoking, starting.length > 0);
+    return {
+      shares: owned.map((entry) => ({
+        shareId: entry.shareId,
+        status:
+          done.ledger.entries.find((item) => item.shareId === entry.shareId)?.status ?? "revoking",
+      })),
+    };
+  });
+
 export interface SweepResult {
   readonly expired: number;
   readonly dropped: number;
   readonly pending: number;
   readonly active: number;
+  /** Shares whose paths still carry inert bytes: `revoking` plus `tombstoned`. */
+  readonly tombstones: number;
+  readonly expiredSweptTotal: number;
 }
 
 /**
@@ -592,16 +689,22 @@ export const sweep = (
       if (due.length > 0) {
         const counters = yield* readCounters(ops.stateDir);
         yield* writeCounters(ops.stateDir, {
+          ...counters,
           expiredSweptTotal: counters.expiredSweptTotal + due.length,
         });
       }
     }
     const done = yield* settle(ops, ledger, changed);
+    const counters = yield* readCounters(ops.stateDir);
     return {
       expired: due.length,
       dropped: aged.length,
       pending: done.pending,
       active: done.ledger.entries.filter((entry) => entry.status === "active").length,
+      tombstones: done.ledger.entries.filter(
+        (entry) => entry.status === "revoking" || entry.status === "tombstoned",
+      ).length,
+      expiredSweptTotal: counters.expiredSweptTotal,
       ledger: done.ledger,
     };
   });
@@ -622,13 +725,15 @@ export const sweep = (
           Effect.ignore,
         );
 
+  // The metrics are written on every exit, an interruption included.
   return body.pipe(
-    Effect.tap((result) => metrics(true, result.ledger)),
-    Effect.tapError(() =>
-      readLedger(ops.stateDir).pipe(
-        Effect.catch(() => Effect.succeed({ version: 1 as const, entries: [] })),
-        Effect.flatMap((ledger) => metrics(false, ledger)),
-      ),
+    Effect.onExit((exit) =>
+      Exit.isSuccess(exit)
+        ? metrics(true, exit.value.ledger)
+        : readLedger(ops.stateDir).pipe(
+            Effect.catch(() => Effect.succeed({ version: 1 as const, entries: [] })),
+            Effect.flatMap((ledger) => metrics(false, ledger)),
+          ),
     ),
     Effect.map(({ ledger: _ledger, ...result }) => result),
   );

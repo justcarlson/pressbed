@@ -539,12 +539,26 @@ describe("sweep", () => {
       const prom = join(stateDir, "..", "metrics", "pb.prom");
 
       const quiet = yield* provide(sweep(ops, prom));
-      expect(quiet).toEqual({ expired: 0, dropped: 0, pending: 0, active: 2 });
+      expect(quiet).toEqual({
+        expired: 0,
+        dropped: 0,
+        pending: 0,
+        active: 2,
+        tombstones: 0,
+        expiredSweptTotal: 0,
+      });
       const posts = fake.posts;
 
       clock.now = new Date(clock.now.getTime() + 2 * DAY);
       const first = yield* provide(sweep(ops, prom));
-      expect(first).toEqual({ expired: 1, dropped: 0, pending: 0, active: 1 });
+      expect(first).toEqual({
+        expired: 1,
+        dropped: 0,
+        pending: 0,
+        active: 1,
+        tombstones: 1,
+        expiredSweptTotal: 1,
+      });
       expect(fake.posts).toBe(posts + 1);
       expect(fake.latest(`s/${old.shareId}.html`)).toBe(REVOKED_HTML);
       expect(fake.latest(`s/${keep.shareId}.html`)).toContain("pb-envelope");
@@ -559,7 +573,14 @@ describe("sweep", () => {
 
       clock.now = new Date(clock.now.getTime() + 9 * DAY);
       const second = yield* provide(sweep(ops, prom));
-      expect(second).toEqual({ expired: 0, dropped: 1, pending: 0, active: 1 });
+      expect(second).toEqual({
+        expired: 0,
+        dropped: 1,
+        pending: 0,
+        active: 1,
+        tombstones: 0,
+        expiredSweptTotal: 1,
+      });
       expect(fake.latest(`s/${old.shareId}.html`)).toBeUndefined();
       expect(fake.latest(`s/${keep.shareId}.html`)).toBeDefined();
       expect(readFileSync(prom, "utf8")).toContain("pressbed_public_expired_swept_total 1");

@@ -604,6 +604,9 @@ const auditRowProblem = (row: Readonly<Record<string, unknown>>): string | undef
     ui_css_bytes: (v) => R.auditCount(v) === v,
     custom_css_bytes: (v) => R.auditCount(v) === v,
     has_dark_mode: (v) => typeof v === "boolean",
+    share_mode: (v) => (R.AUDIT_SHARE_MODES as ReadonlyArray<unknown>).includes(v),
+    share_host: (v) => (R.AUDIT_SHARE_HOSTS as ReadonlyArray<unknown>).includes(v),
+    passphrase_protected: (v) => typeof v === "boolean",
   };
   for (const key of R.AUDIT_DETAIL_KEYS) {
     const check = detail[key];
@@ -665,6 +668,9 @@ export const AuditWideEvent = Schema.Struct({
   ui_css_bytes: Schema.optionalKey(Schema.Int),
   custom_css_bytes: Schema.optionalKey(Schema.Int),
   has_dark_mode: Schema.optionalKey(Schema.Boolean),
+  share_mode: Schema.optionalKey(auditOne(R.AUDIT_SHARE_MODES)),
+  share_host: Schema.optionalKey(auditOne(R.AUDIT_SHARE_HOSTS)),
+  passphrase_protected: Schema.optionalKey(Schema.Boolean),
 }).check(Schema.makeFilter((row) => auditRowProblem(row) ?? true));
 export type AuditWideEvent = typeof AuditWideEvent.Type;
 

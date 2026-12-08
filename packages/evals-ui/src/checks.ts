@@ -50,6 +50,11 @@ export interface TouchTarget {
   readonly label: string;
   readonly width: number;
   readonly height: number;
+  /** The full hit rect in viewport pixels: the box united with its `::before` and `::after` hit areas. */
+  readonly left?: number;
+  readonly top?: number;
+  readonly right?: number;
+  readonly bottom?: number;
 }
 
 /** A visible read-only input, such as the share URL: how wide its text is against its box. */

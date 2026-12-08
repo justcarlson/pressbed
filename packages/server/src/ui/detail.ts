@@ -515,7 +515,7 @@ const tagsCard = (h: H, model: Model, detail: DetailData) =>
                       title: "Remove tag",
                     })
                     .on("click", Msg.RemovedTag({ tag }))
-                    .children("×"),
+                    .children(Icon(h, "x", { size: 12 })),
                 ),
             ),
           ),

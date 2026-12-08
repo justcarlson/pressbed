@@ -42,6 +42,19 @@ import { detailPage } from "./detail.ts";
 import { pickValue, sharePage } from "./share.ts";
 import { activatePage, dashboardPage, keysPage, palette, shell } from "./views.ts";
 
+/**
+ * The page scrolling 12px or more under an open anchored overlay. It waits 250ms first, so the
+ * scroll that brought the trigger into view as the overlay opened does not close it.
+ */
+const scrollGate = { openedAt: 0, from: 0 };
+const pageScroll = HtmlSubscription.onWindow("scroll", ({ top }) => {
+  if (Date.now() - scrollGate.openedAt < 250) {
+    scrollGate.from = top;
+    return undefined;
+  }
+  return Math.abs(top - scrollGate.from) >= 12 ? Msg.ScrolledPage() : undefined;
+});
+
 // ---------------------------------------------------------------------------------------------
 // Commands. Each one returns the app's own message, `Msg.Ignored` when nothing needs to follow.
 // ---------------------------------------------------------------------------------------------
@@ -695,6 +708,9 @@ export const ManagementApp = Html.component({
         $.evolve(open ? { ...PEER_POPOVERS, filter: true } : { filter: false }),
       SetDisplay: ($, { open }) =>
         $.evolve(open ? { ...PEER_POPOVERS, display: true } : { display: false }),
+      // An anchored overlay never outlives the page scrolling under it. Selects live in a modal that
+      // scrolls itself, and a dialog or the invite combobox must survive the keyboard's scroll.
+      ScrolledPage: ($) => $.evolve(PEER_POPOVERS),
       SetRowMenu: ($, { id, open }) =>
         $.evolve(
           open
@@ -1070,7 +1086,15 @@ export const ManagementApp = Html.component({
         !model.display &&
         model.rowMenu === "";
       const lastUndo = model.undos.at(-1);
+      const floating =
+        model.account || model.filter || model.display || model.rowMenu !== "" || model.moreMenu;
+      if (!floating) scrollGate.openedAt = 0;
+      else if (scrollGate.openedAt === 0) {
+        scrollGate.openedAt = Date.now();
+        scrollGate.from = typeof window === "undefined" ? 0 : window.scrollY;
+      }
       return [
+        ...(floating ? [pageScroll] : []),
         HtmlSubscription.keySequences([
           // Off only while the delete confirm is open: it needs a deliberate answer. Over any
           // other overlay the shortcut still toggles the palette.

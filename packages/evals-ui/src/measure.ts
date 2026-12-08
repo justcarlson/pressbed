@@ -176,6 +176,43 @@ const collect = (args: CollectArgs): PageMeasure => {
   // Touch targets: every visible control. Inline links inside a sentence are exempt (WCAG 2.5.8).
   const targetSelector =
     "a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=menuitem], [role=option]";
+  // The hit rect of a control: its box united with the `::before` and `::after` hit areas that a
+  // positioned control grows past its edge. A pseudo-element counts only when it renders content
+  // and takes pointer events. The insets of a positioned pseudo-element resolve to used pixels
+  // against the padding box of the control.
+  const hitBox = (el: Element, base: DOMRect) => {
+    let left = base.left;
+    let top = base.top;
+    let right = base.right;
+    let bottom = base.bottom;
+    const host = el as HTMLElement;
+    if (getComputedStyle(el).position !== "static" && host.clientWidth > 0) {
+      const own = el.getBoundingClientRect();
+      const padLeft = own.left + host.clientLeft;
+      const padTop = own.top + host.clientTop;
+      for (const pseudo of ["::before", "::after"]) {
+        const ps = getComputedStyle(el, pseudo);
+        if (ps.content === "none" || ps.content === "normal" || ps.pointerEvents === "none") {
+          continue;
+        }
+        if (ps.position !== "absolute") continue;
+        const num = (value: string): number => {
+          const parsed = Number.parseFloat(value);
+          return Number.isNaN(parsed) ? 0 : parsed;
+        };
+        const pl = padLeft + num(ps.left);
+        const pt = padTop + num(ps.top);
+        const pr = padLeft + host.clientWidth - num(ps.right);
+        const pb = padTop + host.clientHeight - num(ps.bottom);
+        if (pr - pl <= 0 || pb - pt <= 0) continue;
+        left = Math.min(left, pl);
+        top = Math.min(top, pt);
+        right = Math.max(right, pr);
+        bottom = Math.max(bottom, pb);
+      }
+    }
+    return { left, top, right, bottom, width: right - left, height: bottom - top };
+  };
   const targetsIn = (scope: ParentNode): Array<PageMeasure["touchTargets"][number]> =>
     [...scope.querySelectorAll(targetSelector)]
       .filter(visible)
@@ -186,8 +223,8 @@ const collect = (args: CollectArgs): PageMeasure => {
         const role = el.getAttribute("role");
         const wrapLabel =
           wrap !== null && (el.tagName === "INPUT" || role === "checkbox" || role === "switch");
-        const rect = wrapLabel ? wrap.getBoundingClientRect() : own;
-        return { label: label(el), width: rect.width, height: rect.height };
+        const hit = hitBox(el, wrapLabel ? wrap.getBoundingClientRect() : own);
+        return { label: label(el), ...hit };
       });
   const touchTargets = targetsIn(document);
 

@@ -5,7 +5,7 @@
  */
 
 export const MANAGEMENT_CSS = `
-:root { --sticky-top: calc(var(--header-h) + 41px + env(safe-area-inset-top, 0px)); }
+:root { --sticky-top: calc(var(--header-h) + var(--subnav-h) + 1px + var(--safe-top)); }
 .pb-kbd-mac { display: none; }
 /* :where() keeps the platform switch at one class of specificity, so a media query that hides a
    shortcut badge (a phone, a touch screen) always wins over it. */
@@ -18,11 +18,10 @@ export const MANAGEMENT_CSS = `
 .pb-account-trigger { gap: 6px; padding: 0 var(--space-2) 0 var(--space-1); height: var(--control-md); border-radius: 999px; }
 .pb-account-label { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 767px) {
-  .pb-account-trigger { padding: 0; width: 44px; height: 44px; justify-content: center; border-color: transparent; background: transparent; box-shadow: none; border-radius: var(--radius); }
-  .pb-account-label, .pb-account-trigger > .pb-icon { display: none; }
   /* The 28px avatar sits centered in the 44px target: pull the target out so the avatar's right edge
      lands on the gutter line, level with the brand mark's left edge. */
-  .pb-account-trigger { margin-right: -8px; }
+  .pb-account-trigger { padding: 0; width: 44px; height: 44px; justify-content: center; border-color: transparent; background: transparent; box-shadow: none; border-radius: var(--radius); margin-right: -8px; }
+  .pb-account-label, .pb-account-trigger > .pb-icon { display: none; }
 }
 .pb-account-panel { display: grid; gap: var(--space-3); min-width: 248px; }
 .pb-account-who { display: grid; gap: 2px; min-width: 0; }
@@ -37,18 +36,17 @@ export const MANAGEMENT_CSS = `
   .pb-account-section { padding-top: var(--space-2); }
   .pb-account-who { gap: 0; }
 }
-.pb-segmented { display: flex; align-items: stretch; gap: 2px; width: 100%; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--background); }
-.pb-segmented .pb-button { flex: 1 0 auto; border-color: transparent; background: transparent; height: var(--control-sm); padding: 0 var(--space-2); color: var(--muted-foreground); font-weight: 500; box-shadow: none; white-space: nowrap; }
-@media (hover: hover) {
+.pb-segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: stretch; gap: 2px; width: 100%; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.pb-segmented .pb-button { border-color: transparent; background: transparent; height: var(--control-sm); padding: 0 var(--space-2); color: var(--muted-foreground); font-weight: 500; box-shadow: none; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) {
   .pb-segmented .pb-button:not([aria-pressed="true"]):hover { color: var(--foreground); background: var(--btn-ghost-hover); box-shadow: none; }
   .pb-segmented .pb-button[aria-pressed="true"]:hover { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); }
 }
-/* The chosen segment is a raised thumb: card surface, strong edge, soft shadow. */
-.pb-segmented .pb-button[aria-pressed="true"] { background: var(--card); border-color: var(--border-strong); color: var(--foreground); box-shadow: var(--btn-shadow-hover); }
+/* The chosen segment is a raised thumb that lifts off the track in both themes. */
+.pb-segmented .pb-button[aria-pressed="true"] { background: var(--seg-thumb); border-color: var(--border); color: var(--foreground); box-shadow: var(--btn-shadow); }
 .pb-link-row { display: flex; align-items: center; gap: 6px; min-height: var(--control-md); padding: 0 var(--space-2); margin: 0 calc(var(--space-2) * -1); border-radius: var(--radius-sm); color: var(--foreground); text-decoration: none; font-size: var(--text-13); background: none; border: 0; width: calc(100% + var(--space-4)); font-family: inherit; cursor: pointer; text-align: left; }
-.pb-link-row:hover, .pb-link-row:focus-visible { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); }
-.pb-link-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-.pb-link-row:hover:not(:focus-visible) { outline: 0; }
+.pb-link-row:focus-visible { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); outline: 2px solid var(--ring); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .pb-link-row:hover { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); } }
 .pb-signout-form { margin: 0; }
 
 /* Page head and toolbar */
@@ -57,16 +55,20 @@ export const MANAGEMENT_CSS = `
 .pb-count { color: var(--muted-foreground); font-size: var(--text-14); font-variant-numeric: tabular-nums; }
 .pb-page-sub { margin: 0 0 var(--space-4); max-width: 56ch; color: var(--muted-foreground); text-wrap: balance; }
 .pb-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 36px; margin-bottom: var(--space-3); }
-.pb-view-tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.pb-view-tabs { display: flex; gap: var(--space-4); min-width: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
 .pb-view-tab {
-  display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 12px;
-  border-radius: var(--radius-sm); color: var(--muted-foreground); text-decoration: none;
+  position: relative; display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 2px;
+  border-radius: 0; background: transparent; color: var(--muted-foreground); text-decoration: none;
   font-size: var(--text-13); font-weight: 500; white-space: nowrap;
-  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+  transition: color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
 }
-.pb-view-tab:hover { color: var(--foreground); background: var(--surface-2); }
-.pb-view-tab[aria-current="page"] { color: var(--foreground); background: var(--surface-2); }
+/* Hover previews the underline under every tab, the chosen one included; no grey box. */
+@media (hover: hover) and (pointer: fine) { .pb-view-tab:hover { color: var(--foreground); box-shadow: inset 0 -2px 0 var(--border-strong); } }
+.pb-view-tab[aria-current="page"] { color: var(--foreground); background: transparent; }
+.pb-view-tab[aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground); }
 .pb-view-tab .pb-tabular { font-size: var(--text-12); color: var(--muted-foreground); }
+/* Desktop: one full-width hairline under the toolbar; the active underline rides on it. */
+@media (min-width: 1024px) { .pb-toolbar { border-bottom: 1px solid var(--border); } .pb-view-tabs { border-bottom: 0; } }
 .pb-toolbar-right { display: flex; align-items: center; gap: var(--space-2); flex: none; }
 .pb-search { position: relative; width: 240px; }
 .pb-search .pb-input { height: 36px; padding-left: 32px; padding-right: 36px; }
@@ -90,25 +92,27 @@ export const MANAGEMENT_CSS = `
   }
   .pb-popover.pb-filter-panel > .pb-field, .pb-popover.pb-display-panel > .pb-field { min-width: 0; align-content: start; }
   /* Display: Sort runs the full width of row 1; Direction and Group share row 2, so no segmented control is squeezed. */
-  .pb-popover.pb-display-panel { grid-template-columns: minmax(116px, auto) minmax(0, 1fr); }
+  .pb-popover.pb-display-panel { grid-template-columns: 2fr 3fr; column-gap: 10px; row-gap: 6px; }
   .pb-popover.pb-display-panel > .pb-field:first-child { grid-column: 1 / -1; }
 }
 .pb-field { display: grid; gap: var(--space-1); }
 .pb-field > .pb-field-label { color: var(--muted-foreground); font-size: var(--text-12); font-weight: 500; }
 .pb-choice-row { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .pb-choice { height: var(--control-sm); padding: 0 var(--space-2); font-size: var(--text-12); }
+.pb-filter-panel .pb-choice { box-shadow: none; }
 /* The chosen option: an accent tint, an accent edge and an inner glow. The weight stays 500, so the width never shifts. */
 .pb-choice[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--card)); color: var(--foreground); border-color: var(--accent); box-shadow: inset 0 0 8px color-mix(in srgb, var(--accent) 28%, transparent); }
-@media (hover: hover) { .pb-choice[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--accent) 22%, var(--card)); } }
+@media (hover: hover) and (pointer: fine) { .pb-choice[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--accent) 22%, var(--card)); } }
 .pb-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
-.pb-chip { display: inline-flex; align-items: center; gap: var(--space-1); height: 24px; padding: 0 var(--space-1) 0 var(--space-2); border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface-2); font-size: var(--text-12); }
-.pb-chip button { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted-foreground); cursor: pointer; }
-@media (hover: hover) { .pb-chip button:hover { color: var(--foreground); background: var(--btn-ghost-hover); } }
-/* The 18px glyph button keeps its size; an invisible halo brings the hit area to 44px on touch. */
-@media (pointer: coarse), (max-width: 1024px) { .pb-chip button::after { content: ""; position: absolute; inset: -13px; } }
+.pb-chip { display: inline-flex; align-items: center; gap: var(--space-1); height: 24px; padding: 0 var(--space-1) 0 var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--text-12); }
+.pb-chip button { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted-foreground); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .pb-chip button:hover { color: var(--foreground); background: var(--btn-ghost-hover); } }
+/* The 18px glyph button keeps its size; an invisible halo brings the hit area to 24px, and to 44px on touch. */
+.pb-chip button::after { content: ""; position: absolute; inset: -3px; }
+@media (pointer: coarse), (max-width: 1024px) { .pb-chip button::after { inset: -13px; } }
 /* Every compact control shares the button's feel: a short transition, a press and no tap flash or text select. */
 .pb-star, .pb-view-tab, .pb-link-row, .pb-tag-remove, .pb-chip button { user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background-color var(--btn-t), color var(--btn-t), transform var(--btn-t); }
-.pb-star:active, .pb-view-tab:active, .pb-link-row:active, .pb-tag-remove:active, .pb-chip button:active { background: var(--btn-ghost-active); transform: translateY(1px); }
+.pb-star:active, .pb-link-row:active, .pb-tag-remove:active, .pb-chip button:active { background: var(--btn-ghost-active); transform: translateY(1px); }
 
 /* Favorites */
 .pb-fav { margin-bottom: var(--space-4); }
@@ -118,8 +122,8 @@ export const MANAGEMENT_CSS = `
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card); transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
 }
-.pb-fav-card:hover { border-color: var(--border-strong); background: var(--surface-2); }
-.pb-fav-card:focus-within { border-color: var(--ring); }
+@media (hover: hover) and (pointer: fine) { .pb-fav-card:hover { border-color: var(--border-strong); background: var(--surface-2); } }
+.pb-fav-card:has(:focus-visible) { border-color: var(--ring); }
 .pb-fav-top { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .pb-fav-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: var(--text-14); color: var(--foreground); text-decoration: none; }
 .pb-fav-title::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
@@ -139,16 +143,17 @@ export const MANAGEMENT_CSS = `
 .pb-list { display: block; }
 .pb-group-head {
   position: sticky; top: var(--sticky-top); z-index: 5; display: flex; align-items: center; gap: var(--space-2);
-  height: 32px; padding: 0 var(--space-2); background: var(--background); border-bottom: 1px solid var(--border);
+  height: 32px; padding: 0; background: var(--background); border-bottom: 1px solid var(--border);
   color: var(--muted-foreground); font-size: var(--text-12); font-weight: 600; letter-spacing: 0.02em;
 }
 .pb-group-head .pb-tabular { font-weight: 400; }
 .pb-row {
   position: relative; display: grid; align-items: center; height: 44px; padding: 0 var(--space-3) 0 var(--space-1);
   grid-template-columns: var(--row-cols); column-gap: 12px;
-  border-bottom: 1px solid var(--border); transition: background var(--fast) var(--ease);
+  border-bottom: 1px solid var(--border); transition: background var(--fast) var(--ease); contain: layout style;
 }
-.pb-row:hover, .pb-row:focus-within { background: var(--row-hover); }
+@media (hover: hover) and (pointer: fine) { .pb-row:hover { background: var(--row-hover); } }
+.pb-row:has(:focus-visible) { background: var(--row-hover); }
 .pb-row[data-cursor] { background: var(--row-hover); box-shadow: inset 2px 0 0 var(--accent); }
 .pb-row[data-selected] { background: color-mix(in srgb, var(--accent) 10%, var(--background)); }
 .pb-row[data-archived] .pb-row-title { color: var(--muted-foreground); }
@@ -159,23 +164,23 @@ export const MANAGEMENT_CSS = `
 .pb-row-version { grid-column: 5; }
 .pb-row-age { grid-column: 6; }
 .pb-row-select { display: none; }
-@media (hover: hover) and (min-width: 1025px) {
+@media (hover: hover) and (pointer: fine) and (min-width: 1025px) {
   .pb-row-select {
     position: absolute; z-index: 1; left: calc(var(--gutter) * -1); top: 0; bottom: 0; width: var(--gutter);
     display: grid; place-items: center; opacity: 0;
   }
-  .pb-row:hover .pb-row-select, .pb-row:focus-within .pb-row-select, .pb-row[data-selected] .pb-row-select, .pb-list[data-selecting] .pb-row-select { opacity: 1; }
+  .pb-row:hover .pb-row-select, .pb-row:has(:focus-visible) .pb-row-select, .pb-row[data-selected] .pb-row-select, .pb-list[data-selecting] .pb-row-select { opacity: 1; }
   /* While a row's menu is open the checkbox rests: it never floats beside the open menu. */
   .pb-row:not([data-selected]):has([aria-expanded="true"]) .pb-row-select, .pb-list:not([data-selecting]) .pb-row[data-menu-open]:not([data-selected]) .pb-row-select { opacity: 0; }
 }
-@media (hover: hover) and (min-width: 1260px) {
+@media (hover: hover) and (pointer: fine) and (min-width: 1260px) {
   .pb-row-select { left: -28px; width: 28px; padding-right: 4px; }
 }
 .pb-row .pb-checkbox-label { justify-content: center; }
 .pb-star { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted-foreground); cursor: pointer; }
-.pb-star:hover { color: var(--foreground); background: var(--border); }
+@media (hover: hover) and (pointer: fine) { .pb-star:hover { color: var(--foreground); background: var(--border); } }
 .pb-star[aria-pressed="true"] { color: var(--star); }
-.pb-star[aria-pressed="true"]:hover { color: color-mix(in oklab, var(--star) 75%, var(--foreground)); }
+@media (hover: hover) and (pointer: fine) { .pb-star[aria-pressed="true"]:hover { color: color-mix(in oklab, var(--star) 75%, var(--foreground)); } }
 .pb-row .pb-star { position: relative; z-index: 1; }
 .pb-row-main { min-width: 0; display: flex; align-items: baseline; gap: var(--space-2); }
 .pb-row-title { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--foreground); text-decoration: none; }
@@ -185,7 +190,7 @@ export const MANAGEMENT_CSS = `
 .pb-row-desc mark { background: color-mix(in srgb, var(--warning) 30%, transparent); color: inherit; border-radius: 2px; }
 .pb-row-meta { display: contents; }
 .pb-row-tags { display: flex; align-items: center; gap: var(--space-1); min-width: 0; overflow: hidden; }
-.pb-tag { display: inline-block; flex-shrink: 0; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 20px; line-height: 18px; padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); color: var(--muted-foreground); font-size: var(--text-12); }
+.pb-tag { display: inline-block; flex-shrink: 0; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 20px; line-height: 18px; padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--muted-foreground); font-size: var(--text-12); }
 .pb-more-n { display: none; flex-shrink: 0; white-space: nowrap; }
 .pb-row-access { display: flex; align-items: center; gap: var(--space-1); min-width: 0; overflow: hidden; white-space: nowrap; }
 .pb-access { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; color: var(--muted-foreground); font-size: var(--text-12); }
@@ -195,19 +200,19 @@ export const MANAGEMENT_CSS = `
 .pb-row-actions { position: relative; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); }
 .pb-row-actions .pb-button { height: 28px; }
 .pb-row-actions .pb-icon-button { width: 28px; }
-@media (hover: hover) and (min-width: 1025px) {
+@media (hover: hover) and (pointer: fine) and (min-width: 1025px) {
   /* An opaque overlay on the right end: it covers version and age only while the row is active. */
   .pb-row-actions {
     position: absolute; top: 0; bottom: 1px; right: 0; padding: 0 var(--space-3) 0 var(--space-4);
     background: var(--row-hover); opacity: 0;
   }
   .pb-row[data-selected] .pb-row-actions { background: color-mix(in srgb, var(--accent) 10%, var(--background)); }
-  .pb-row:hover .pb-row-actions, .pb-row:focus-within .pb-row-actions, .pb-row[data-selected] .pb-row-actions, .pb-row[data-cursor] .pb-row-actions,
+  .pb-row:hover .pb-row-actions, .pb-row:has(:focus-visible) .pb-row-actions, .pb-row[data-selected] .pb-row-actions, .pb-row[data-cursor] .pb-row-actions,
   .pb-row[data-menu-open] .pb-row-actions, .pb-row:has([aria-expanded="true"]) .pb-row-actions { opacity: 1; }
   /* Version and age fade out while the actions show, so the overlay never slices "v5" or "2m". */
   .pb-row-version, .pb-row-age { transition: opacity var(--fast) var(--ease); }
   .pb-row:hover .pb-row-version, .pb-row:hover .pb-row-age,
-  .pb-row:focus-within .pb-row-version, .pb-row:focus-within .pb-row-age,
+  .pb-row:has(:focus-visible) .pb-row-version, .pb-row:has(:focus-visible) .pb-row-age,
   .pb-row[data-selected] .pb-row-version, .pb-row[data-selected] .pb-row-age,
   .pb-row[data-cursor] .pb-row-version, .pb-row[data-cursor] .pb-row-age,
   .pb-row[data-menu-open] .pb-row-version, .pb-row[data-menu-open] .pb-row-age,
@@ -230,19 +235,14 @@ export const MANAGEMENT_CSS = `
 /* Below 1024px the toolbar wraps: tabs on one line, search and buttons on the next. */
 @media (max-width: 1023px) {
   .pb-toolbar { flex-wrap: wrap; align-items: stretch; }
-  .pb-view-tabs {
-    flex: 1 1 100%; padding-right: 28px;
-    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-  }
+  .pb-view-tabs { flex: 1 1 100%; }
   .pb-toolbar-right { flex: 1 1 100%; }
   .pb-search { flex: 1; width: auto; }
 }
 
 /* Mobile and the folded phone: a two-line touch row with the same menu in every view. */
 @media (max-width: 767px) {
-  .pb-search > .pb-kbd { display: none; }
-  .pb-search .pb-input { padding-right: 12px; }
+  .pb-page-head-list { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .pb-row {
     grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-rows: auto auto; column-gap: var(--space-1);
     height: auto; min-height: 56px; padding: 0 var(--space-1);
@@ -269,19 +269,15 @@ export const MANAGEMENT_CSS = `
   .pb-row > .pb-row-actions {
     grid-area: 1 / 3 / 3 / 4; justify-content: center; position: static; opacity: 1; padding: 0; background: none;
   }
-  .pb-row-actions .pb-button:not(.pb-icon-button) { display: none; }
-  .pb-row-actions .pb-icon-button { width: 44px; height: 44px; }
-  .pb-row-desc { display: none; }
   .pb-access-text { display: none; }
   /* A disabled draft's badge sits beside its title on every phone width, so it is never clipped inside the
      36px access track; the empty track keeps version and age on the same plumb line as every other row. */
   .pb-row-main > .pb-badge[data-row-disabled] { display: inline-flex; flex: none; align-self: center; }
   .pb-row[data-disabled] .pb-row-access { display: none; }
-  .pb-group-head { padding: 0 var(--space-3); }
   .pb-fav-wide { display: none; }
   .pb-fav-summary { display: flex; }
 }
-@media (min-width: 561px) and (max-width: 767px) {
+@media (min-width: 561px) and (max-width: 1023px) {
   .pb-fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* The folded phone in landscape and the unfolded phone in portrait (560-767px) have room for the whole
@@ -300,9 +296,6 @@ export const MANAGEMENT_CSS = `
   .pb-row-meta > .pb-row-age { grid-area: 1 / 6; text-align: right; }
   .pb-row > .pb-row-actions { grid-area: 1 / 7; }
 }
-@media (min-width: 768px) and (max-width: 1023px) {
-  .pb-fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 /* The unfolded phone in landscape (951x585): all four favorites in one compact row, so drafts show above the fold. */
 @media (min-width: 768px) and (max-height: 620px) {
   .pb-fav-card { padding: var(--space-2) var(--space-3); }
@@ -315,13 +308,10 @@ export const MANAGEMENT_CSS = `
   .pb-row-desc { display: none; }
 }
 @media (max-width: 640px) {
-  /* Tighter tabs and a right-edge fade, so the next tab peeks in and the strip reads as scrollable. */
-  .pb-view-tabs {
-    gap: 2px; padding-right: 28px;
-    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
-    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
-  }
+  /* Tighter tabs; the hairline under them runs the full width, gutter to gutter. */
+  .pb-view-tabs { gap: 2px; }
   .pb-view-tab { padding: 0 10px; }
+  .pb-view-tab:first-child { padding-left: 0; }
   .pb-page-sub { max-width: none; text-wrap: pretty; }
 }
 /* A narrow phone: tabs sit closer so the strip shows more of its tabs whole, and the row's meta line
@@ -338,8 +328,8 @@ export const MANAGEMENT_CSS = `
 }
 /* The folded phone (382px): five tabs plus their counts still end inside the right gutter. */
 @media (max-width: 400px) {
-  .pb-view-tabs { padding-right: 0; mask-image: none; -webkit-mask-image: none; }
-  .pb-view-tab { padding: 0 5px; gap: 3px; font-size: 12px; }
+  .pb-view-tab { padding: 0 5px; gap: 3px; }
+  .pb-view-tab:first-child { padding-left: 0; }
 }
 @media (max-width: 420px) {
   /* Row 1's menu opens downward: a little less air above the list leaves it room below. */
@@ -349,25 +339,12 @@ export const MANAGEMENT_CSS = `
   .pb-toolbar-right .pb-popover-root .pb-button { padding: 0 10px; }
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
-  .pb-toolbar { gap: var(--space-1); margin-bottom: var(--space-2); }
-  .pb-subnav a { height: 36px; }
+  .pb-toolbar { row-gap: var(--space-3); column-gap: var(--space-1); margin-bottom: var(--space-2); }
   .pb-fav { margin-bottom: var(--space-2); }
   .pb-group-head { height: 28px; }
 }
-/* A short phone in portrait (the folded 382x580): the 277px row menu cannot open below row 1, so it
-   opens as a sheet along the bottom edge and never covers the subnav or the toolbar. */
-@media (max-width: 420px) and (max-height: 640px) {
-  .pb-positioner:popover-open:has(> .pb-menu) {
-    position: fixed !important; inset: auto calc(12px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)) !important; transform: none !important; width: auto !important;
-    max-width: none !important; display: flex; justify-content: center;
-  }
-  .pb-positioner:popover-open > .pb-menu { width: 100%; max-height: calc(100dvh - 140px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
-}
-
 /* Short landscape: dense rows, no favorites strip */
 @media (max-height: 420px) and (orientation: landscape) {
-  :root { --sticky-top: calc(var(--header-h) + 37px + env(safe-area-inset-top, 0px)); }
-  .pb-subnav a { height: 36px; }
   .pb-main { padding-top: var(--space-2); }
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
@@ -376,42 +353,33 @@ export const MANAGEMENT_CSS = `
      only: that frees 32px, and a third draft row shows above the fold. */
   .pb-page-head-list { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .pb-toolbar { margin-bottom: var(--space-2); gap: 6px var(--space-2); }
-}
-
-/* Short landscape (the folded phone, 594x368): an overlay never covers the 48px topbar and never clips
-   its own items. Filter and Display open as a sheet right under the topbar, left of their own buttons
-   (so Filter, Display and Account stay reachable while one is open); a row or detail
-   menu opens as a two-column sheet along the bottom edge. */
-@media (max-height: 420px) and (orientation: landscape) {
-  .pb-positioner:has(> .pb-popover.pb-filter-panel), .pb-positioner:has(> .pb-popover.pb-display-panel) {
-    position: fixed !important; top: calc(56px + env(safe-area-inset-top, 0px)) !important; left: calc(12px + env(safe-area-inset-left, 0px)) !important; right: auto !important; bottom: auto !important;
-    transform: none !important; width: min(378px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))) !important; max-width: none !important;
-  }
+  /* An overlay stays anchored to its trigger and clear of the 48px topbar (the positioner's collision
+     padding), never clips its own items and scrolls inside its own box. A row or detail menu lists its
+     items in two columns so they fit whole. */
   .pb-popover.pb-filter-panel, .pb-popover.pb-display-panel {
-    width: 100%; max-width: none; min-width: 0; padding: var(--space-3); max-height: calc(100dvh - 68px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto;
+    width: min(560px, calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); max-width: none; min-width: 0;
   }
-  /* The sheet stays left of the Filter and Display buttons, so both stay reachable. One column gives
-     the repository chip the full row, so it reads on one line, and Tags wrap into even rows. */
-  .pb-popover.pb-filter-panel { grid-template-columns: minmax(0, 1fr); }
+  .pb-popover.pb-filter-panel { padding: 8px 10px; }
+  .pb-popover.pb-display-panel { padding: 8px 10px; gap: 6px; }
+  .pb-display-panel .pb-field { gap: 4px; }
+  .pb-display-panel .pb-field-label { line-height: 14px; }
+  /* Tags and Repository sit side by side, so every chip shows whole. */
+  .pb-popover.pb-filter-panel { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+  .pb-filter-panel .pb-field { gap: 6px; }
   /* A long repository name wraps inside the sheet instead of running past its edge. */
   .pb-popover.pb-filter-panel .pb-choice { max-width: 100%; min-width: 0; height: auto; min-height: var(--control-sm); padding-block: 4px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
-  .pb-positioner:popover-open:has(> .pb-menu) {
-    position: fixed !important; inset: auto calc(12px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)) !important; transform: none !important; width: auto !important;
-    max-width: none !important; display: flex; justify-content: center;
+  .pb-menu { padding: 4px; }
+  .pb-menu:has(.pb-menu-item ~ .pb-menu-item ~ .pb-menu-item) {
+    display: grid; grid-template-columns: repeat(2, minmax(128px, max-content)); gap: 2px 8px; width: max-content;
+    max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   }
-  .pb-positioner:popover-open > .pb-menu {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; padding: var(--space-2);
-    width: min(440px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); max-height: calc(100dvh - 64px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto;
-  }
+  .pb-menu:has(.pb-menu-item ~ .pb-menu-item ~ .pb-menu-item) > .pb-menu-sep { grid-column: 1 / -1; }
   .pb-menu > .pb-menu-sep { grid-column: 1 / -1; margin: 2px calc(var(--space-2) * -1); }
-}
-
-/* Short landscape overlays: a select lists its options in two columns so every option shows whole
-   beside its trigger, and the audit sheet packs its rows tighter and scrolls to its last row. */
-@media (max-height: 420px) and (orientation: landscape) {
-  .pb-select-popup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; min-width: min(520px, calc(100vw - 24px)); max-width: calc(100vw - 24px); }
+  /* A select lists its options in two columns so every option shows whole beside its trigger, and the
+     audit sheet packs its rows tighter and scrolls to its last row. */
+  .pb-select-popup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; min-width: var(--anchor-width); max-width: min(520px, var(--available-width, calc(100vw - 24px))); }
   .pb-select-popup .pb-option { min-width: 0; }
-  .pb-drawer { max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top, 0px))); padding: calc(var(--space-3) + env(safe-area-inset-top, 0px)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-5) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
+  .pb-drawer { max-height: min(92dvh, calc(100dvh - var(--safe-top))); padding: calc(var(--space-3) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-5) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
   .pb-drawer-handle { margin-bottom: var(--space-2); }
   .pb-drawer-header { margin-bottom: var(--space-1); }
   .pb-drawer .pb-dialog-description { margin-bottom: var(--space-2); }
@@ -436,10 +404,10 @@ export const MANAGEMENT_CSS = `
 .pb-list[aria-busy="true"] { opacity: 0.6; transition: opacity var(--fast) var(--ease); }
 
 /* Command palette */
-.pb-palette-viewport { align-items: start; padding: calc(15vh + env(safe-area-inset-top, 0px)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
+.pb-palette-viewport { align-items: start; padding: calc(15vh + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
 /* On a short screen the palette sits near the top, so its footer is never pushed below the fold. */
-@media (max-height: 700px) { .pb-palette-viewport { padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px)); } }
-.pb-palette { width: min(100%, 600px); padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: min(640px, calc(100dvh - 15vh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); }
+@media (max-height: 700px) { .pb-palette-viewport { padding-top: calc(var(--space-4) + var(--safe-top)); } }
+.pb-palette { width: min(100%, 600px); padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: min(640px, calc(100dvh - 15vh - 24px - var(--safe-top) - env(safe-area-inset-bottom, 0px))); }
 .pb-palette-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; max-height: inherit; }
 .pb-palette-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
 .pb-palette-input { display: flex; flex: none; align-items: center; gap: var(--space-3); height: 48px; padding: 0 var(--space-4); border-bottom: 1px solid var(--border); }
@@ -456,22 +424,23 @@ export const MANAGEMENT_CSS = `
   .pb-palette-close { display: inline-flex; min-width: 44px; min-height: 44px; }
   .pb-palette-input { padding-right: var(--space-2); }
 }
-@media (max-height: 700px) { .pb-palette { max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); } }
+@media (max-height: 700px) { .pb-palette { max-height: calc(100dvh - 32px - var(--safe-top) - env(safe-area-inset-bottom, 0px)); } }
 /* A short tablet or unfolded landscape screen: the palette starts under the 48px topbar, never over it. */
 @media (min-width: 768px) and (max-height: 700px) {
-  .pb-palette-viewport { padding-top: calc(56px + env(safe-area-inset-top, 0px)); padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
-  .pb-palette { max-height: calc(100dvh - 72px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+  .pb-palette-viewport { padding-top: calc(56px + var(--safe-top)); padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
+  .pb-palette { max-height: calc(100dvh - 72px - var(--safe-top) - env(safe-area-inset-bottom, 0px)); }
 }
 .pb-palette-list {
   flex: 1 1 auto; overflow-y: auto; padding: var(--space-2) var(--space-2) var(--space-2); min-height: 0; overscroll-behavior: contain;
   /* A soft shadow shows at the foot only while more rows wait below the fold. */
   background:
     linear-gradient(var(--surface-dialog), var(--surface-dialog)) bottom / 100% 16px no-repeat local,
-    linear-gradient(to top, color-mix(in oklab, var(--foreground) 12%, transparent), transparent) bottom / 100% 16px no-repeat scroll;
+    linear-gradient(to top, var(--scroll-shadow), transparent) bottom / 100% 16px no-repeat scroll;
 }
 .pb-palette-group-label { padding: var(--space-2) var(--space-2) var(--space-1); color: var(--muted-foreground); font-size: var(--text-12); font-weight: 600; }
-.pb-palette-item { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; padding: 0 var(--space-2); border-radius: var(--radius-sm); cursor: pointer; font-size: var(--text-14); }
-.pb-palette-item[data-highlighted] { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); box-shadow: inset 2px 0 0 var(--accent); }
+.pb-palette-item { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: 40px; padding: 0 var(--space-2); border-radius: var(--radius-sm); cursor: pointer; font-size: var(--text-14); }
+.pb-palette-item[data-highlighted] { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); }
+.pb-palette-item[data-highlighted]::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--accent); }
 /* In the light theme the active row is a plain surface tint: the 10% foreground mix reads as heavy gray. */
 :root[data-theme="light"] .pb-palette-item[data-highlighted] { background: var(--surface-2); }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .pb-palette-item[data-highlighted] { background: var(--surface-2); } }
@@ -489,14 +458,10 @@ export const MANAGEMENT_CSS = `
 @media (pointer: coarse), (max-width: 1024px) { .pb-palette-foot { display: none; } }
 @media (max-width: 767px) {
   .pb-palette-viewport { padding: 0; }
-  .pb-palette { width: 100%; height: 100dvh; max-height: none; border-radius: 0; border: 0; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
-  .pb-palette-foot { display: none; }
-  .pb-palette-close { display: inline-flex; }
-  .pb-palette-input { height: 56px; padding-right: var(--space-2); }
+  .pb-palette { width: 100%; height: 100svh; max-height: none; border-radius: 0; border: 0; padding: var(--safe-top) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+  .pb-palette-list { padding-bottom: var(--safe-bottom); }
+  .pb-palette-input { height: 56px; }
   .pb-palette-input .pb-input { height: 54px; }
-}
-@media (max-width: 767px) and (pointer: coarse) {
-  .pb-palette-close { min-width: 44px; min-height: 44px; }
 }
 
 /* The one-time command is plain text with no copy button, so a click selects the whole line. */
@@ -504,14 +469,15 @@ export const MANAGEMENT_CSS = `
 
 /* Auth and CLI cards */
 /* One column, one left edge: the heading and every card under it share this width. */
-.pb-page-narrow { width: 100%; max-width: 800px; margin-inline: 0 auto; }
+.pb-page-narrow { width: 100%; max-width: 640px; margin-inline: 0 auto; }
 /* The activate description ends where the card below it ends. */
-.pb-activate .pb-page-sub { max-width: 720px; }
+.pb-activate .pb-page-sub { max-width: 640px; }
 /* Up to 1024px the narrow page fills the content area, so cards start and end on the header's gutters. */
 @media (max-width: 1024px) { .pb-page-narrow { max-width: none; } }
 .pb-card-pad { padding: var(--space-6); }
 .pb-card-pad h2 { margin: 0 0 var(--space-1); font-size: var(--text-16); font-weight: 600; }
-.pb-card-pad > p { margin: 0 0 var(--space-4); color: var(--muted-foreground); }
+.pb-card-pad > :where(p) { margin: 0 0 var(--space-4); color: var(--muted-foreground); }
+.pb-card-pad > .pb-dl { margin-bottom: var(--space-4); }
 .pb-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .pb-form-row { display: flex; gap: var(--space-2); align-items: stretch; flex-wrap: wrap; }
 .pb-form-row .pb-input { flex: 1 1 200px; width: auto; }
@@ -522,7 +488,7 @@ export const MANAGEMENT_CSS = `
 .pb-cmd-pill { display: inline-block; max-width: 100%; overflow-wrap: anywhere; padding: 1px var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); font: var(--text-13)/20px var(--font-mono); }
 .pb-card-pad > p.pb-keys-empty { margin: 0; color: var(--muted-foreground); }
 .pb-empty-hint { overflow-wrap: anywhere; }
-.pb-activate .pb-code-input.pb-input { flex: 1 1 240px; max-width: none; }
+.pb-activate .pb-code-input.pb-input { flex: 1 1 240px; }
 .pb-key-form > .pb-field-label, .pb-activate-form > .pb-field-label { font-size: var(--text-13); font-weight: 500; }
 .pb-keys .pb-card h2 { margin: 0 0 var(--space-3); }
 .pb-key-form, .pb-activate-form { display: grid; gap: var(--space-2); margin: 0; }
@@ -546,13 +512,27 @@ export const MANAGEMENT_CSS = `
 .pb-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0; }
 .pb-dl dt { color: var(--muted-foreground); }
 .pb-dl dd { margin: 0; overflow-wrap: anywhere; }
-.pb-user-code { font: 600 28px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; margin: var(--space-2) 0; overflow-wrap: anywhere; }
-.pb-confirm { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius); }
-.pb-confirm input { margin-top: 3px; accent-color: var(--primary); width: 16px; height: 16px; }
+.pb-user-code { color: var(--foreground); font: 600 28px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; margin: var(--space-2) 0; overflow-wrap: anywhere; }
+.pb-confirm { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius); cursor: pointer; }
+@media (pointer: coarse), (max-width: 1024px) { .pb-confirm { min-height: 44px; align-items: center; } }
+.pb-confirm input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; position: relative; flex: none; margin: 3px 0 0; width: 16px; height: 16px; cursor: pointer;
+  border: 1px solid var(--border-strong); border-radius: 4px; background: var(--card);
+  transition: background-color var(--btn-t), border-color var(--btn-t);
+}
+.pb-confirm input[type="checkbox"]::after {
+  content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; box-sizing: content-box;
+  border: solid var(--primary-foreground); border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0); transition: transform var(--btn-t);
+}
+.pb-confirm input[type="checkbox"]:checked { background: var(--primary); border-color: var(--primary); }
+.pb-confirm input[type="checkbox"]:checked::after { transform: rotate(45deg) scale(1); }
+.pb-confirm input[type="checkbox"]:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .pb-confirm input[type="checkbox"]:not(:checked):hover { border-color: color-mix(in oklab, var(--border-strong), var(--foreground) 45%); } }
+@media (prefers-reduced-motion: reduce) { .pb-confirm input[type="checkbox"], .pb-confirm input[type="checkbox"]::after { transition-duration: 0ms; } }
 .pb-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .pb-actions form { margin: 0; }
 .pb-key-value { font: var(--text-14)/1.4 var(--font-mono); }
-.pb-auth-page { min-height: 100dvh; display: grid; place-items: center; padding: calc(var(--space-4) + env(safe-area-inset-top, 0px)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) max(calc(var(--space-4) + env(safe-area-inset-bottom, 0px)), 8vh) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
+.pb-auth-page { min-height: 100svh; display: grid; place-items: center; padding: calc(var(--space-4) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) max(calc(var(--space-4) + env(safe-area-inset-bottom, 0px)), 8vh) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
 .pb-auth-card { width: min(100%, 380px); padding: var(--space-6); display: grid; gap: var(--space-4); box-shadow: var(--shadow-card); }
 .pb-auth-card-wide { width: min(100%, 460px); }
 .pb-auth-head { display: grid; justify-items: start; gap: var(--space-2); }
@@ -568,15 +548,14 @@ export const MANAGEMENT_CSS = `
 .pb-auth-note code { font: var(--text-12) var(--font-mono); color: var(--foreground); white-space: nowrap; }
 .pb-auth-divider { display: flex; align-items: center; gap: var(--space-3); color: var(--muted-foreground); font-size: var(--text-12); }
 .pb-auth-divider::before, .pb-auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
-.pb-auth-note { margin: 0; color: var(--muted-foreground); font-size: var(--text-12); }
-.pb-auth-note { text-wrap: balance; }
+.pb-auth-note { margin: 0; color: var(--muted-foreground); font-size: var(--text-12); text-wrap: balance; }
 .pb-auth-note .pb-keep { white-space: nowrap; }
 /* A short screen: the card sits centered with equal air above and below, and scrolls only when it must. */
 @media (max-height: 420px) and (orientation: landscape) {
   .pb-auth-page { place-items: safe center; overflow: auto; }
 }
 @media (max-height: 440px) {
-  .pb-auth-page { min-height: 100dvh; padding: calc(var(--space-3) + env(safe-area-inset-top, 0px)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-3) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
+  .pb-auth-page { min-height: 100svh; padding: calc(var(--space-3) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-3) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
   .pb-auth-card { padding: var(--space-4) var(--space-5); gap: var(--space-3); }
   .pb-auth-head { gap: var(--space-1); }
   .pb-auth-head .pb-mark-svg { width: 24px; height: 24px; margin-left: calc(-24px * 2 / 24); }
@@ -594,10 +573,10 @@ export const MANAGEMENT_CSS = `
 .pb-detail-actions .pb-button { text-decoration: none; }
 .pb-detail-sub { grid-column: 1 / -1; margin: 0; color: var(--muted-foreground); }
 .pb-detail-head > .pb-notice { grid-column: 1 / -1; margin: 0; }
-/* The two columns of the top row end level: stretch the tracks, and keep each card's content at its top. */
-.pb-detail-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-4); align-items: stretch; }
+/* Each column hugs its content: a short Details card never stretches into an empty box. */
+.pb-detail-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
 .pb-detail-wide { grid-column: 1 / -1; min-width: 0; }
-.pb-detail-main { grid-column: span 8; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+.pb-detail-main { grid-column: span 8; align-content: start; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
 .pb-detail-rail { grid-column: span 4; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
 .pb-card h2 { margin: 0; font-size: var(--text-16); line-height: 24px; font-weight: 600; }
 .pb-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
@@ -642,7 +621,7 @@ export const MANAGEMENT_CSS = `
 .pb-version-actions { display: flex; justify-content: flex-end; align-items: center; gap: 2px; flex-wrap: nowrap; }
 .pb-version-actions .pb-button { text-decoration: none; }
 .pb-link { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-strong); }
-.pb-link:hover { text-decoration-color: currentColor; }
+@media (hover: hover) and (pointer: fine) { .pb-link:hover { text-decoration-color: currentColor; } }
 .pb-touch { display: inline-flex; align-items: center; min-height: 32px; }
 .pb-danger { border-color: color-mix(in oklab, var(--destructive) 32%, var(--border)); }
 .pb-danger h2 { margin-bottom: var(--space-3); }
@@ -655,12 +634,14 @@ export const MANAGEMENT_CSS = `
 .pb-delete-url { display: block; max-width: 100%; font-size: var(--text-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-delete-url-split { display: flex; min-width: 0; }
 .pb-delete-url-head { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pb-delete-url-tail { flex: 0 0 auto; flex-shrink: 0; white-space: nowrap; }
+.pb-delete-url-tail { flex: 0 0 auto; white-space: nowrap; }
 .pb-code-chip { display: inline-block; padding: 0 var(--space-1); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); font: 500 var(--text-12)/18px var(--font-mono); }
-.pb-tag-list { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
-.pb-tag-chip { display: inline-flex; align-items: center; gap: 2px; height: 28px; padding: 0 2px 0 var(--space-2); border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); font-size: var(--text-12); }
-.pb-tag-remove { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 999px; background: none; color: var(--muted-foreground); font: inherit; font-size: var(--text-14); cursor: pointer; }
-.pb-tag-remove:hover { background: var(--muted); color: var(--foreground); }
+.pb-tag-list { display: flex; flex-wrap: wrap; column-gap: var(--space-2); row-gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.pb-tag-chip { display: inline-flex; align-items: center; gap: 2px; height: 24px; padding: 0 2px 0 var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--text-12); line-height: 1; }
+.pb-tag-remove { position: relative; display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted-foreground); cursor: pointer; }
+/* The 20px glyph button keeps its size; an invisible halo brings the hit box to 24px, and to 44px on touch. */
+.pb-tag-remove::after { content: ""; position: absolute; inset: -2px; }
+@media (hover: hover) and (pointer: fine) { .pb-tag-remove:hover { background: var(--muted); color: var(--foreground); } }
 .pb-tag-form { display: flex; gap: var(--space-2); margin: 0; }
 .pb-tag-form .pb-input { flex: 1; min-width: 0; }
 .pb-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-3); margin: 0; font-size: var(--text-13); }
@@ -673,7 +654,7 @@ export const MANAGEMENT_CSS = `
 .pb-audit-context { display: grid; gap: 2px; margin: 0 0 var(--space-3); padding-bottom: var(--space-3); border-bottom: 1px solid var(--border); font-size: var(--text-13); }
 .pb-audit-title { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
 .pb-audit-context .pb-muted { font-size: var(--text-12); overflow-wrap: anywhere; }
-.pb-audit { grid-template-columns: minmax(88px, max-content) minmax(0, 1fr); gap: 0; font-size: var(--text-13); align-items: stretch; }
+.pb-audit { border-bottom: 1px solid var(--border); grid-template-columns: minmax(88px, max-content) minmax(0, 1fr); gap: 0; font-size: var(--text-13); align-items: stretch; }
 .pb-audit dt, .pb-audit dd { padding: var(--space-2) 0; border-top: 1px solid var(--border); min-height: 40px; display: flex; align-items: center; }
 .pb-audit dt { padding-right: var(--space-4); }
 .pb-audit > :first-child, .pb-audit > :nth-child(2) { border-top: 0; }
@@ -681,16 +662,6 @@ export const MANAGEMENT_CSS = `
 .pb-audit dd.pb-mono, .pb-audit .pb-audit-hash > .pb-mono { font: var(--text-12)/18px var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .pb-audit-hash { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); }
 .pb-audit-hash .pb-icon-button { flex: none; }
-@media (max-width: 899px) {
-  /* The two columns dissolve so every card joins one list: main, then rail, then the danger zone.
-     From 900px (the unfolded phone in landscape included) the 8 + 4 grid stays. */
-  .pb-detail-main, .pb-detail-rail { display: contents; }
-  .pb-detail-grid > * , .pb-detail-main > *, .pb-detail-rail > * { grid-column: 1 / -1; min-width: 0; }
-  /* On desktop Details sits under the latest version to balance the columns; stacked, it follows
-     Access and Tags, and the version history and danger zone come last. */
-  .pb-detail-main > .pb-detail-meta { order: 1; }
-  .pb-detail-grid > .pb-detail-wide { order: 2; }
-}
 @media (max-width: 767px) {
   .pb-detail-head { grid-template-columns: minmax(0, 1fr); }
   .pb-detail-sub { order: 1; }
@@ -702,6 +673,14 @@ export const MANAGEMENT_CSS = `
   .pb-danger-row { flex-direction: column; align-items: stretch; }
 }
 @media (max-width: 899px) {
+  /* The two columns dissolve so every card joins one list: main, then rail, then the danger zone.
+     From 900px (the unfolded phone in landscape included) the 8 + 4 grid stays. */
+  .pb-detail-main, .pb-detail-rail { display: contents; }
+  .pb-detail-grid > * , .pb-detail-main > *, .pb-detail-rail > * { grid-column: 1 / -1; min-width: 0; }
+  /* On desktop Details sits under the latest version to balance the columns; stacked, it follows
+     Access and Tags, and the version history and danger zone come last. */
+  .pb-detail-main > .pb-detail-meta { order: 1; }
+  .pb-detail-grid > .pb-detail-wide { order: 2; }
   /* Up to 899px (a tablet included) the version table becomes one compact card per version:
        v5 Current ............ 62.5 KB · 2m ago
        Commit message ........ main · a1b8192
@@ -789,28 +768,18 @@ export const MANAGEMENT_CSS = `
   .pb-share-invite > :nth-child(2) { grid-column: 1 / 3; }
   .pb-share-footer { flex-wrap: wrap; }
 }
-/* A phone: the grantee reads whole on row 1; the role select and remove button sit under it. */
+/* A phone: grantee, role select and remove button share one row. */
 @media (max-width: 480px) {
-  .pb-share-person { row-gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .pb-share-person { grid-template-columns: minmax(0, 1fr) 96px auto; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--border); }
   .pb-share-person:last-child { border-bottom: 0; }
-  .pb-share-person .pb-share-ident { gap: 6px; }
   /* Line 2 spans the card: the role select takes every pixel the Invite (or remove) button leaves, so
      no row has a void at its left. */
-  .pb-share-invite > :nth-child(2) { grid-column: 1 / 3; }
   .pb-share-invite > :nth-child(3) { grid-column: 3; }
-  .pb-share-person > .pb-share-ident { grid-column: 1 / -1; }
-  .pb-share-person > :nth-child(2) { grid-column: 1 / 3; }
-  .pb-share-person > :nth-child(3) { grid-column: 3; }
-  .pb-share-person .pb-share-name, .pb-share-person .pb-share-sub { white-space: normal; overflow-wrap: anywhere; }
-}
-/* A phone: the whole link on line 1, then Copy link (and Share on mobile) and open-link on line 2. */
-@media (max-width: 480px) {
+  /* The whole link on line 1, then Copy link (and Share on mobile) and open-link on line 2. */
   .pb-copy-bar { flex-wrap: wrap; }
   .pb-copy-bar .pb-copy-url { flex: 1 1 100%; }
   .pb-copy-bar .pb-button { flex: 1 1 auto; }
   .pb-share-footer .pb-copy-bar { display: contents; }
-  .pb-share-footer .pb-copy-url { flex: 1 1 100%; }
-  .pb-share-footer .pb-copy-bar .pb-button { flex: 1 1 auto; }
 }
 /* The folded phone in landscape (594x368): a 566px card with 16px padding leaves the draft link 360px
    or more, so the whole URL shows. The dialog and the standalone card share one width and one rhythm. */
@@ -845,7 +814,7 @@ export const MANAGEMENT_CSS = `
 
 /* Connect: 8 + 4 columns, one column on a phone, two on a short landscape screen. */
 .pb-connect { display: grid; gap: var(--space-2); }
-.pb-connect .pb-page-head { display: grid; gap: var(--space-1); }
+.pb-connect .pb-page-head { display: grid; gap: var(--space-2); }
 .pb-connect .pb-page-head p { margin: 0; }
 .pb-connect-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: var(--space-4); align-items: start; }
 .pb-connect-main { display: grid; gap: var(--space-4); min-width: 0; }
@@ -856,7 +825,7 @@ export const MANAGEMENT_CSS = `
 .pb-connect-card .pb-notice { display: grid; gap: var(--space-1); margin: 0; }
 .pb-connect-card .pb-notice p { margin: 0; }
 .pb-connect-form { margin: 0; }
-.pb-connect-alt { display: grid; gap: var(--space-2); }
+.pb-connect-alt { display: grid; gap: var(--space-2); padding-top: var(--space-3); margin-top: var(--space-1); border-top: 1px solid var(--border); }
 .pb-connect-alt p { margin: 0; }
 .pb-connect-timer { margin: 0; }
 .pb-stepper { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); margin: 0; padding: 0; list-style: none; }
@@ -881,13 +850,12 @@ export const MANAGEMENT_CSS = `
 
 /* Touch: every control on a phone or a coarse pointer is at least 44px. */
 @media (pointer: coarse), (max-width: 1024px) {
-  /* Subnav links grow to 44px here (plus 1px header border), so sticky group headers clear them. */
-  :root { --sticky-top: calc(var(--header-h) + 45px + env(safe-area-inset-top, 0px)); }
   /* A 44px hit area centered on the 24px glyph: 10px of negative margin on each side keeps the glyph
      on the gutter line and the breadcrumb exactly one 12px bar gap after it. */
   .pb-mark { width: 44px; height: 44px; align-items: center; justify-content: center; margin: 0 -10px; }
   .pb-breadcrumb a { min-width: 44px; min-height: 44px; line-height: 44px; text-align: left; }
-  .pb-subnav a, .pb-view-tab { height: 44px; min-width: 44px; justify-content: center; }
+  .pb-subnav a, .pb-view-tab { min-width: 44px; justify-content: center; }
+  .pb-view-tab { height: 44px; }
   .pb-search .pb-input, .pb-toolbar .pb-button, .pb-fav-summary { height: 44px; }
   .pb-search > .pb-icon { top: 15px; }
   /* The "/" hint is a keyboard hint: it hides on every touch and tablet viewport, like the topbar and palette hints. */
@@ -900,8 +868,10 @@ export const MANAGEMENT_CSS = `
   .pb-fav-card .pb-star { place-items: center start; margin: -10px -24px -10px 0; }
   .pb-row-title, .pb-fav-title { min-height: 44px; line-height: 44px; }
   .pb-touch { min-height: 44px; min-width: 44px; justify-content: center; }
-  .pb-tag-chip { height: 44px; }
-  .pb-tag-remove { width: 44px; height: 44px; }
+  /* 28px chip + 16px row gap is a 44px pitch: the 44px remove hit boxes of two stacked rows never overlap. */
+  .pb-tag-chip { height: 28px; }
+  .pb-tag-list { column-gap: var(--space-3); row-gap: 16px; }
+  .pb-tag-remove::after { inset: -12px; }
   .pb-meta-url .pb-icon-button, .pb-detail-title .pb-star { width: 44px; height: 44px; }
   .pb-copy-url, .pb-copy-bar .pb-button, .pb-tag-form .pb-input, .pb-tag-form .pb-button { height: 44px; }
   .pb-share-person { min-height: 56px; }

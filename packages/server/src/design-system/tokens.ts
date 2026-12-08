@@ -40,6 +40,8 @@ const DARK = `
   --btn-primary-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 1px 2px rgb(0 0 0 / 0.5);
   --btn-primary-shadow-hover: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 3px 8px rgb(0 0 0 / 0.5);
   --btn-destructive-shadow: 0 1px 0 rgb(255 255 255 / 0.22) inset, 0 1px 2px rgb(0 0 0 / 0.5);
+  --scroll-shadow: rgb(0 0 0 / 0.36);
+  --seg-thumb: #232327;
 `;
 
 const LIGHT = `
@@ -78,6 +80,10 @@ const LIGHT = `
   --btn-primary-shadow: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 1px 2px rgb(0 0 0 / 0.25);
   --btn-primary-shadow-hover: 0 1px 0 rgb(255 255 255 / 0.22) inset, 0 3px 8px rgb(0 0 0 / 0.25);
   --btn-destructive-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset, 0 1px 2px rgb(0 0 0 / 0.25);
+  --btn-bg-active: #ececef;
+  --btn-ghost-active: #e8e8ec;
+  --scroll-shadow: rgb(0 0 0 / 0.08);
+  --seg-thumb: var(--card);
 `;
 
 const SHARED = `
@@ -105,6 +111,8 @@ const SHARED = `
   --control-md: 36px;
   --control-lg: 40px;
   --header-h: 56px;
+  --subnav-h: 40px;
+  --safe-top: 0px;
   --container: 1200px;
   --gutter: 16px;
   --fast: 120ms;
@@ -153,12 +161,13 @@ export const DESIGN_SYSTEM_CSS = /* @__PURE__ */ "".concat(
   ` }
 /* Up to 1024px is tablet class: touch sizes do not depend on how the browser reports its pointer. */
 @media (pointer: coarse), (max-width: 1024px) {
-  :root { --control-sm: 44px; --control-md: 44px; --control-lg: 44px; --header-h: 48px; }
+  :root { --control-sm: 44px; --control-md: 44px; --control-lg: 44px; --header-h: 48px; --subnav-h: 44px; }
 }
+/* Only an installed app draws under the status bar; a browser tab's inset moves with its toolbar, so the header ignores it. */
+@media (display-mode: standalone) { :root { --safe-top: env(safe-area-inset-top, 0px); } }
 :root { --gutter: 24px; }
 @media (max-width: 1023px) { :root { --gutter: 20px; } }
-@media (max-width: 767px) { :root { --header-h: 48px; --gutter: 16px; } }
-@media (max-width: 420px) { :root { --gutter: 16px; } }
+@media (max-width: 767px) { :root { --gutter: 16px; } }
 @media (max-height: 420px) and (orientation: landscape) { :root { --header-h: 48px; } }
 @media (prefers-reduced-motion: reduce) { :root { --fast: 0ms; --slow: 0ms; } }
 
@@ -203,6 +212,8 @@ body {
 /* Popups are opaque from the first frame: only a short scale, so no text shows through them. */
 .pb-popup { opacity: 1; transition: transform var(--fast) var(--ease); }
 .pb-popup[data-starting-style], .pb-popup[data-ending-style] { transform: scale(0.98); }
+/* An anchored popup leaves at once: scrolling or an outside tap never leaves it fading beside its trigger. */
+.pb-positioner > .pb-popup[data-ending-style] { transition: none; }
 
 /* Buttons */
 .pb-button {
@@ -215,7 +226,6 @@ body {
   transition: background-color var(--btn-t), border-color var(--btn-t), color var(--btn-t),
     box-shadow var(--btn-t), transform var(--btn-t);
 }
-.pb-button:hover, .pb-button:focus-visible, .pb-button:visited { text-decoration: none; }
 .pb-button[data-size="sm"] { height: var(--control-sm); padding: 0 var(--space-2); font-size: var(--text-12); }
 .pb-button[data-size="lg"] { height: var(--control-lg); padding: 0 var(--space-4); font-size: var(--text-14); gap: var(--space-2); }
 .pb-button[data-variant="primary"] {
@@ -232,7 +242,7 @@ body {
   border-color: color-mix(in srgb, var(--destructive) 45%, transparent);
 }
 /* Hover needs a real pointer: a tap on touch never leaves a stuck hover fill. */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .pb-button:where(:not(:disabled):not([data-disabled])):hover {
     background: var(--btn-bg-hover); border-color: var(--btn-border-hover); box-shadow: var(--btn-shadow-hover);
   }
@@ -258,15 +268,13 @@ body {
 .pb-button[data-variant="destructive"]:where(:not(:disabled):not([data-disabled])):active { background: var(--btn-destructive-active); border-color: var(--btn-destructive-active); }
 .pb-button[data-variant="destructive-outline"]:where(:not(:disabled):not([data-disabled])):active { background: color-mix(in srgb, var(--destructive) 20%, transparent); }
 /* Open popup: the trigger holds its pressed look and the chevron turns. */
-.pb-button:is([data-popup-open], [aria-expanded="true"]):where(:not([data-variant="primary"], [data-variant="destructive"])) {
+.pb-button:is([data-popup-open], [aria-expanded="true"]):where(:not([data-variant="primary"], [data-variant="destructive"], .pb-collapsible-trigger)) {
   background: var(--btn-bg-active); border-color: var(--btn-border-hover); box-shadow: var(--btn-shadow-active);
 }
 /* A ghost disclosure (aria-expanded alone) holds the hover tint; a popup (data-popup-open) holds the press tint. Hovering an open one deepens it. */
-.pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]) { background: var(--btn-ghost-hover); border-color: transparent; box-shadow: none; }
+.pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]):not(.pb-collapsible-trigger) { background: var(--btn-ghost-hover); border-color: transparent; box-shadow: none; }
 .pb-button[data-variant="ghost"][data-popup-open] { background: var(--btn-ghost-active); }
-@media (hover: hover) {
-  .pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]):where(:not(:disabled)):hover { background: color-mix(in oklab, var(--foreground) 21%, transparent); }
-}
+@media (hover: hover) and (pointer: fine) { .pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]):where(:not(:disabled)):hover { background: color-mix(in oklab, var(--foreground) 21%, transparent); } }
 .pb-select-trigger > :last-child > .pb-icon { transition: transform var(--btn-t); }
 .pb-select-trigger[data-popup-open] > :last-child > .pb-icon { transform: rotate(180deg); }
 /* Loading: the label keeps its width and a spinner sits over it. */
@@ -311,7 +319,7 @@ body {
   font: 500 var(--text-12)/1 var(--font-mono); color: var(--muted-foreground); background: var(--card);
 }
 .pb-avatar {
-  display: inline-grid; place-items: center; flex: none; flex-shrink: 0; width: 28px; height: 28px; border-radius: 999px;
+  display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 999px;
   background: var(--surface-2); border: 1px solid var(--border);
   font: 600 var(--text-12)/1 var(--font-sans); color: var(--foreground); overflow: hidden;
 }
@@ -323,8 +331,9 @@ body {
   height: var(--control-md); width: 100%; padding: 0 var(--space-3);
   border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   background: var(--card); color: var(--foreground); font: var(--text-14)/1 var(--font-sans);
-  transition: border-color var(--fast) var(--ease);
+  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
 }
+@media (hover: hover) and (pointer: fine) { .pb-input:hover:not(:focus-visible):not([aria-invalid="true"]) { border-color: var(--btn-border-hover); } }
 .pb-input::placeholder { color: color-mix(in srgb, var(--muted-foreground) 62%, transparent); opacity: 1; }
 .pb-input[aria-invalid="true"] { border-color: var(--destructive); }
 .pb-input:focus { outline: none; }
@@ -332,15 +341,14 @@ body {
 
 /* Breadcrumb */
 .pb-breadcrumb ol { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; list-style: none; min-width: 0; }
-.pb-breadcrumb li { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted-foreground); }
+.pb-breadcrumb li { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; color: var(--muted-foreground); white-space: nowrap; }
 .pb-breadcrumb li > .pb-icon { flex: none; }
 .pb-breadcrumb li:last-child { color: var(--foreground); font-weight: 500; }
 .pb-breadcrumb a {
   display: inline-block; min-width: 0; max-width: 100%; color: inherit; text-decoration: none;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.pb-breadcrumb a:hover { color: var(--foreground); }
-.pb-breadcrumb li { flex: 0 1 auto; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { .pb-breadcrumb a:hover { color: var(--foreground); } }
 .pb-breadcrumb li:first-child, .pb-breadcrumb li:nth-child(2):not(:last-child) { flex: none; }
 .pb-breadcrumb li:last-child { flex: 0 1 auto; }
 .pb-breadcrumb li:nth-child(4):last-child { flex: none; }
@@ -385,13 +393,9 @@ body {
 }
 /* The quiet action keeps a faint hairline on every screen, yet stays quieter than the secondary button beside it. */
 .pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"] { border-color: var(--border); }
-@media (hover: hover) {
-  .pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"]:where(:not(:disabled)):hover { border-color: var(--border-strong); }
-}
+@media (hover: hover) and (pointer: fine) { .pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"]:where(:not(:disabled)):hover { border-color: var(--border-strong); } }
 .pb-skeleton { display: block; height: 16px; border-radius: var(--radius-sm); background: var(--skeleton); }
-@media (prefers-reduced-motion: no-preference) {
-  .pb-skeleton { animation: pb-pulse 1.4s ease-in-out infinite; }
-}
+@media (prefers-reduced-motion: no-preference) { .pb-skeleton { animation: pb-pulse 1.4s ease-in-out infinite; } }
 @keyframes pb-pulse { 50% { opacity: 0.5; } }
 
 /* Code block */
@@ -402,18 +406,12 @@ body {
 .pb-code pre {
   margin: 0; padding: var(--space-3) 14px; min-width: 0;
   overflow-x: auto; font: var(--text-13)/1.6 var(--font-mono); white-space: pre;
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--fade, 20px)), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--fade, 20px)), transparent);
 }
 /* A phone scrolls long commands sideways: a wider right fade says so, and end padding lets the last
    characters clear the fade once scrolled to the end. */
-@media (max-width: 767px) {
-  .pb-code pre {
-    padding-right: 32px;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-  }
-}
+@media (max-width: 767px) { .pb-code pre { --fade: 32px; padding-right: var(--fade); } }
 .pb-code:not(:has(.pb-code-copy)) { grid-template-columns: minmax(0, 1fr); }
 .pb-code-prompt { user-select: none; -webkit-user-select: none; color: var(--muted-foreground); }
 .pb-code-copy { position: static; margin-right: var(--space-1); align-self: center; }
@@ -422,7 +420,7 @@ body {
 /* Cards and tables */
 .pb-card {
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-card); contain: layout style;
 }
 .pb-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 .pb-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); }
@@ -435,7 +433,7 @@ body {
 .pb-table tr:last-child td { border-bottom: 0; }
 
 /* Overlays: dialog, alert dialog, drawer, popover, menu, select, combobox, tooltip */
-.pb-dialog-viewport { position: fixed; inset: 0; display: grid; place-items: center; padding: calc(var(--space-4) + env(safe-area-inset-top, 0px)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
+.pb-dialog-viewport { position: fixed; inset: 0; display: grid; place-items: center; padding: calc(var(--space-4) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
 .pb-dialog-viewport[data-inline] { position: static; inset: auto; display: block; padding: 0; }
 .pb-dialog, .pb-overlay {
   background: var(--card); color: var(--foreground); border: 1px solid var(--border-strong);
@@ -444,14 +442,14 @@ body {
 .pb-dialog:not([data-inline]), .pb-drawer {
   background: var(--surface-dialog); border-color: var(--border-dialog); box-shadow: var(--shadow-dialog);
 }
-.pb-dialog { position: relative; width: min(100%, 480px); max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow: auto; padding: var(--space-6); }
+.pb-dialog { position: relative; width: min(100%, 480px); max-height: calc(100dvh - 32px - var(--safe-top) - env(safe-area-inset-bottom, 0px)); overflow: auto; overscroll-behavior: contain; padding: var(--space-6); }
 .pb-dialog-body { display: contents; }
 /* A short landscape screen: the dialog is a flex column. The title stays, the body scrolls and the
    actions stay in view under a hairline. The command palette lays itself out and is left alone. */
 @media (max-height: 420px) and (orientation: landscape) {
-  .pb-dialog-viewport:not([data-inline]):not(.pb-palette-viewport) { padding: calc(var(--space-2) + env(safe-area-inset-top, 0px)) calc(var(--space-2) + env(safe-area-inset-right, 0px)) calc(var(--space-2) + env(safe-area-inset-bottom, 0px)) calc(var(--space-2) + env(safe-area-inset-left, 0px)); }
+  .pb-dialog-viewport:not([data-inline]):not(.pb-palette-viewport) { padding: calc(var(--space-2) + var(--safe-top)) calc(var(--space-2) + env(safe-area-inset-right, 0px)) calc(var(--space-2) + env(safe-area-inset-bottom, 0px)) calc(var(--space-2) + env(safe-area-inset-left, 0px)); }
   .pb-dialog:not([data-inline]):not(.pb-palette) {
-    display: flex; flex-direction: column; overflow: hidden; max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    display: flex; flex-direction: column; overflow: hidden; max-height: calc(100dvh - 16px - var(--safe-top) - env(safe-area-inset-bottom, 0px));
     padding: var(--space-4);
   }
   .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-body {
@@ -459,7 +457,7 @@ body {
     /* A soft shadow at the foot shows only while more content waits below, so a cut line reads as scroll. */
     background:
       linear-gradient(var(--surface-dialog), var(--surface-dialog)) bottom / 100% 16px no-repeat local,
-      linear-gradient(to top, color-mix(in oklab, var(--foreground) 12%, transparent), transparent) bottom / 100% 16px no-repeat scroll;
+      linear-gradient(to top, var(--scroll-shadow), transparent) bottom / 100% 16px no-repeat scroll;
   }
   .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-title,
   .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-description { flex: none; }
@@ -478,14 +476,13 @@ body {
 .pb-dialog[hidden] { display: none; }
 .pb-drawer-viewport { position: fixed; inset: 0; display: flex; align-items: flex-end; }
 .pb-drawer {
-  width: 100%; max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top, 0px))); overflow: auto; padding: var(--space-4) calc(var(--space-4) + env(safe-area-inset-right, 0px)) var(--safe-bottom) calc(var(--space-4) + env(safe-area-inset-left, 0px));
-  background: var(--card); border-top: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--shadow-overlay);
+  width: 100%; max-height: min(85dvh, calc(100dvh - var(--safe-top))); overflow: auto; padding: var(--space-4) calc(var(--space-4) + env(safe-area-inset-right, 0px)) var(--safe-bottom) calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  border-top: 1px solid var(--border-strong); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   transform: translateY(var(--drawer-swipe-movement-y, 0px));
-  transition: transform var(--slow) var(--ease);
+  transition: transform var(--fast) var(--ease);
+  /* A scroll that reaches the sheet's end stays in the sheet and never moves the page behind it. */
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
 }
-/* A scroll that reaches the sheet's end stays in the sheet and never moves the page behind it. */
-.pb-drawer { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .pb-drawer-handle { width: 36px; height: 4px; margin: calc(var(--space-2) * -1) auto var(--space-3); border-radius: 999px; background: var(--border-strong); }
 @media (min-width: 768px) { .pb-drawer-handle { display: none; } }
 .pb-drawer-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
@@ -493,7 +490,7 @@ body {
 .pb-drawer[data-starting-style], .pb-drawer[data-ending-style] { transform: translateY(100%); }
 @media (min-width: 768px) {
   .pb-drawer-viewport { justify-content: flex-end; align-items: stretch; }
-  .pb-drawer { width: calc(420px + env(safe-area-inset-right, 0px)); max-height: none; padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px)); border-radius: 0; border-top: 0; border-left: 1px solid var(--border-strong); }
+  .pb-drawer { width: calc(420px + env(safe-area-inset-right, 0px)); max-width: 100vw; max-height: none; transform: translateX(var(--drawer-swipe-movement-x, 0px)); padding-top: calc(var(--space-4) + var(--safe-top)); border-radius: 0; border-top: 0; border-left: 1px solid var(--border-strong); }
   .pb-drawer[data-starting-style], .pb-drawer[data-ending-style] { transform: translateX(100%); }
 }
 .pb-overlay, .pb-popover, .pb-menu, .pb-select-popup, .pb-combobox-popup {
@@ -501,7 +498,10 @@ body {
   box-shadow: var(--shadow-popover); opacity: 1; z-index: 60;
 }
 .pb-overlay { min-width: 180px; padding: var(--space-1); }
-.pb-popover { padding: var(--space-3); max-width: min(360px, calc(100vw - 32px)); }
+.pb-popover { padding: var(--space-3); max-width: min(360px, calc(100vw - 32px)); max-height: min(460px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain;
+  background:
+    linear-gradient(var(--surface-popover), var(--surface-popover)) bottom / 100% 16px no-repeat local,
+    linear-gradient(to top, var(--scroll-shadow), transparent) bottom / 100% 16px no-repeat scroll var(--surface-popover); }
 .pb-menu-item, .pb-option {
   display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-md);
   padding: 0 var(--space-2); border-radius: var(--radius-sm); cursor: default; user-select: none;
@@ -515,14 +515,23 @@ body {
 /* A popup never outgrows the screen: it scrolls inside its own box, clamped to the room the
    positioner measured around its anchor. */
 .pb-select-popup, .pb-combobox-popup { max-height: min(260px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
-.pb-menu { max-height: min(320px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
-.pb-popover { max-height: min(460px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
+.pb-positioner[data-anchor-hidden] { visibility: hidden; pointer-events: none; }
+.pb-menu { max-height: min(320px, var(--available-height, calc(100svh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
+.pb-combobox-popup { width: var(--anchor-width); min-width: var(--anchor-width); max-width: min(var(--anchor-width), var(--available-width, calc(100vw - 24px))); }
+.pb-select-popup { min-width: max(var(--anchor-width), 180px); max-width: min(360px, var(--available-width, calc(100vw - 24px))); }
+.pb-option { min-height: 36px; padding: 6px var(--space-2); }
+@media (pointer: coarse), (max-width: 1024px) { .pb-option { min-height: 44px; } }
+.pb-option-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.pb-option-label { font-size: var(--text-13); font-weight: 500; line-height: 1.3; color: var(--foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-option-detail { font-size: var(--text-12); line-height: 1.25; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-option-indicator { margin-left: auto; }
 .pb-select-trigger { justify-content: space-between; min-width: 100px; width: auto; background: var(--card); }
 .pb-select-trigger[data-popup-open] { border-color: color-mix(in srgb, var(--foreground) 45%, transparent); }
 .pb-combobox { position: relative; display: flex; align-items: center; }
 .pb-combobox .pb-input { padding-right: var(--control-md); }
-.pb-combobox .pb-icon-button { position: absolute; right: 2px; }
+.pb-combobox .pb-icon-button { position: absolute; right: 2px; border-radius: var(--radius-sm); }
+.pb-combobox .pb-button.pb-icon-button[data-popup-open] { background: transparent; color: var(--foreground); border-color: transparent; box-shadow: none; }
+.pb-combobox .pb-icon-button[data-popup-open] .pb-icon { transform: rotate(180deg); }
 @media (pointer: coarse), (max-width: 1024px) { .pb-combobox .pb-icon-button { right: 0; } }
 .pb-combobox-empty { padding: var(--space-2); color: var(--muted-foreground); font-size: var(--text-13); }
 .pb-tooltip {
@@ -539,8 +548,7 @@ body {
   transition: color var(--btn-t), background-color var(--btn-t), transform var(--btn-t);
 }
 /* Hover previews the underline under every tab, the chosen one included, and lands at once. */
-@media (hover: hover) { .pb-tab:hover { color: var(--foreground); box-shadow: inset 0 -2px 0 var(--border-strong); } }
-.pb-tab:active { background: var(--btn-ghost-active); transform: translateY(1px); }
+@media (hover: hover) and (pointer: fine) { .pb-tab:hover { color: var(--foreground); box-shadow: inset 0 -2px 0 var(--border-strong); } }
 .pb-tab[data-active] { color: var(--foreground); }
 .pb-tab[data-active]::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground);
@@ -549,7 +557,7 @@ body {
 .pb-tabs { min-width: 0; }
 /* The label starts on the plumb line: a 44px touch box grows to the right of it, never around it. */
 @media (pointer: coarse), (max-width: 1024px) { .pb-tab { display: inline-flex; align-items: center; justify-content: flex-start; height: 44px; min-width: 44px; text-align: left; } }
-.pb-collapsible-trigger { display: inline-flex; align-items: center; gap: 6px; }
+.pb-collapsible-trigger { display: inline-flex; align-items: center; gap: 6px; margin-left: -8px; margin-bottom: var(--space-2); }
 .pb-collapsible-trigger .pb-icon { transition: transform var(--fast) var(--ease); }
 .pb-collapsible-trigger[data-panel-open] .pb-icon { transform: rotate(90deg); }
 .pb-checkbox {
@@ -558,7 +566,7 @@ body {
   color: var(--foreground); cursor: pointer; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   transition: background-color var(--btn-t), border-color var(--btn-t);
 }
-@media (hover: hover) { .pb-checkbox:hover { border-color: color-mix(in oklab, var(--border-strong), var(--foreground) 45%); } }
+@media (hover: hover) and (pointer: fine) { .pb-checkbox:hover { border-color: color-mix(in oklab, var(--border-strong), var(--foreground) 45%); } }
 .pb-checkbox[data-checked] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
 .pb-checkbox-label { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
 @media (pointer: coarse), (max-width: 1024px) { .pb-checkbox-label { min-height: 44px; } }
@@ -588,10 +596,10 @@ body {
 .pb-toast-description { margin: 0; color: var(--muted-foreground); font-size: var(--text-13); }
 
 /* App shell */
-.pb-shell { min-height: 100dvh; padding-bottom: var(--safe-bottom); }
+.pb-shell { min-height: 100svh; padding-bottom: var(--safe-bottom); }
 /* Off-screen until it has focus, then a pill at the top left, above the sticky header. */
 .pb-skip {
-  position: fixed; top: calc(var(--space-2) + env(safe-area-inset-top, 0px)); left: calc(var(--space-2) + env(safe-area-inset-left, 0px)); z-index: 70;
+  position: fixed; top: calc(var(--space-2) + var(--safe-top)); left: calc(var(--space-2) + env(safe-area-inset-left, 0px)); z-index: 70;
   display: inline-flex; align-items: center; min-height: 44px;
   padding: 0 var(--space-4); border-radius: 999px;
   background: var(--foreground); color: var(--background); font-size: var(--text-13); font-weight: 600;
@@ -600,8 +608,7 @@ body {
 .pb-skip:focus-visible { transform: none; outline: 2px solid var(--ring); outline-offset: 2px; }
 .pb-container { width: 100%; max-width: var(--container); margin: 0 auto; padding: 0 calc(var(--gutter) + env(safe-area-inset-right, 0px)) 0 calc(var(--gutter) + env(safe-area-inset-left, 0px)); }
 .pb-header {
-  position: sticky; top: 0; z-index: 40; padding-top: env(safe-area-inset-top, 0px); background: color-mix(in srgb, var(--background) 85%, transparent);
-  backdrop-filter: saturate(1.8) blur(12px); border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 40; padding-top: var(--safe-top); background: var(--background); border-bottom: 1px solid var(--border);
 }
 .pb-header-bar { display: flex; align-items: center; gap: var(--space-3); height: var(--header-h); }
 
@@ -617,7 +624,7 @@ body {
 }
 /* One height for every topbar control: Search, Theme and Account match (36px on desktop, 44px on touch). */
 .pb-header-actions .pb-command-trigger { height: var(--control-md); }
-.pb-command-trigger:hover { color: var(--foreground); border-color: var(--border-strong); }
+@media (hover: hover) and (pointer: fine) { .pb-command-trigger:hover { color: var(--foreground); border-color: var(--border-strong); } }
 .pb-command-trigger .pb-command-label { flex: 1; text-align: left; font-weight: 400; }
 .pb-command-trigger .pb-kbd { height: 20px; min-width: 22px; padding: 0 7px; border-radius: 999px; border-bottom-width: 1px; line-height: 1; }
 .pb-header-icon { width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: var(--radius); }
@@ -635,18 +642,15 @@ body {
 }
 .pb-subnav > .pb-container { display: flex; gap: var(--space-4); overflow-x: auto; scrollbar-width: none; }
 .pb-subnav a {
-  position: relative; display: inline-flex; align-items: center; height: 40px; color: var(--muted-foreground);
+  position: relative; display: inline-flex; align-items: center; height: var(--subnav-h); color: var(--muted-foreground);
   text-decoration: none; font-size: var(--text-13); font-weight: 500; white-space: nowrap;
 }
-.pb-subnav a:hover { color: var(--foreground); }
+@media (hover: hover) and (pointer: fine) { .pb-subnav a:hover { color: var(--foreground); } }
 .pb-subnav a[aria-current="page"] { color: var(--foreground); }
 .pb-subnav a[aria-current="page"]::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground);
 }
 .pb-main { padding-top: var(--space-6); }
-@media (max-width: 640px) {
-  :root { --gutter: 16px; }
-  .pb-main { padding-top: var(--space-5); }
-}
+@media (max-width: 640px) { .pb-main { padding-top: var(--space-5); } }
 `,
 );

@@ -201,11 +201,15 @@ export const shell = <C extends ReadonlyArray<unknown>>(
 // Dashboard
 // ---------------------------------------------------------------------------------------------
 
-const choice = (h: H, label: string, pressed: boolean, message: Msg) =>
+const choice = (h: H, label: string, pressed: boolean, message: Msg, count?: number) =>
   Button(h, { size: "sm", onPress: message })
     .class("pb-choice")
     .attr("aria-pressed", aria(pressed))
-    .children(pressed ? Icon(h, "check", { size: 12 }) : undefined, label);
+    .children(
+      pressed ? Icon(h, "check", { size: 12 }) : undefined,
+      label,
+      count === undefined ? undefined : h.span.class("pb-muted pb-tabular").children(String(count)),
+    );
 
 const field = (h: H, label: string, body: ReadonlyArray<unknown>) =>
   h.div.class("pb-field").children(h.span.class("pb-field-label").children(label), body as never);
@@ -232,9 +236,10 @@ const filterPanel = (h: H, chrome: Chrome, data: DashboardData) => [
                 .map((tag) =>
                   choice(
                     h,
-                    `${tag.name} · ${tag.count}`,
+                    tag.name,
                     data.tag === tag.name,
                     Msg.ChoseTag({ tag: data.tag === tag.name ? "" : tag.name }),
+                    tag.count,
                   ),
                 ),
             ),
@@ -371,6 +376,7 @@ const toolbar = (h: H, chrome: Chrome, model: Model) => {
         popupClass: "pb-filter-panel",
         align: "end",
         stayOnAxis: true,
+        belowHeader: true,
         onOpenChange: (open) => Msg.SetFilter({ open }),
         children: filterPanel(h, chrome, data),
       }),
@@ -382,6 +388,7 @@ const toolbar = (h: H, chrome: Chrome, model: Model) => {
         popupClass: "pb-display-panel",
         align: "end",
         stayOnAxis: true,
+        belowHeader: true,
         onOpenChange: (open) => Msg.SetDisplay({ open }),
         children: displayPanel(h, data),
       }),
@@ -1040,7 +1047,7 @@ export const activatePage = (h: H, chrome: Chrome, data: ActivateData) => {
           h.p
             .class("pb-page-sub")
             .children(
-              chrome.account === "" ? "Enter" : `Signed in as ${chrome.account} — enter`,
+              chrome.account === "" ? "Enter" : `Signed in as ${chrome.account}. Enter`,
               " the code shown in your terminal to approve CLI access. Codes expire in 10 minutes.",
             ),
         ),
@@ -1063,7 +1070,9 @@ export const activatePage = (h: H, chrome: Chrome, data: ActivateData) => {
                 autofocus: "",
                 spellcheck: "false",
               }),
-              Button(h, { variant: "primary", type: "submit" }).children("Continue"),
+              Button(h, { variant: data.found ? "secondary" : "primary", type: "submit" }).children(
+                "Continue",
+              ),
             ),
           ),
       ),

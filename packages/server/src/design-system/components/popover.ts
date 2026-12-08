@@ -26,6 +26,8 @@ export interface PbPopoverOptions<M, C extends View.Children<M>, T extends View.
    * beside the trigger, where it can slide over the page header on a short screen.
    */
   readonly stayOnAxis?: boolean | undefined;
+  /** Keep the popup clear of the sticky page header. For a trigger below the header. */
+  readonly belowHeader?: boolean | undefined;
   readonly onOpenChange: (open: boolean, reason: string) => M | undefined;
   readonly children?: C | undefined;
 }
@@ -39,7 +41,8 @@ export const PbPopover = <M, C extends View.Children<M> = [], T extends View.Chi
     props: {
       open: options.open,
       sideOffset: 6,
-      collisionPadding: 12,
+      collisionPadding:
+        options.belowHeader === true ? { top: 96, right: 16, bottom: 12, left: 16 } : 12,
       ...(options.align === undefined ? {} : { align: options.align }),
       ...(options.stayOnAxis === true
         ? { collisionAvoidance: { side: "flip", fallbackAxisSide: "none" } as const }

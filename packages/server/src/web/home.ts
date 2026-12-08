@@ -15,8 +15,7 @@ const SHELL_CSS =
   ".home [data-slot=button]{border-radius:6px;box-shadow:inset 0 1px 0 rgb(255 255 255/.14),0 1px 2px rgb(0 0 0/.14);" +
   "user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;" +
   "transition:120ms cubic-bezier(.2,0,0,1);transition-property:background-color,border-color,color,box-shadow,translate}" +
-  ".home [data-slot=button]:active{translate:0 1px;box-shadow:inset 0 1px 2px rgb(0 0 0/.22)}" +
-  "@media(hover:hover){.home [data-slot=button][data-variant=primary]:hover{background:color-mix(in oklab,var(--primary) 86%,var(--background));border-color:color-mix(in oklab,var(--primary) 86%,var(--background))}}" +
+  ".home [data-slot=button]:active{translate:0 1px;box-shadow:inset 0 1px 2px rgb(0 0 0/.22)}@media(hover:hover) and (pointer:fine){.home [data-slot=button][data-variant=primary]:hover{background:color-mix(in oklab,var(--primary) 86%,var(--background));border-color:color-mix(in oklab,var(--primary) 86%,var(--background))}}" +
   "@media(max-width:1024px){.home [data-slot=button]{min-width:44px;min-height:44px}}" +
   "@media(forced-colors:active){.home [data-slot=button]{border:1px solid ButtonText}}" +
   "@media(prefers-reduced-motion:reduce){.home [data-slot=button]{transition-duration:0ms}}" +

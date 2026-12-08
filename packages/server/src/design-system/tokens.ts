@@ -203,6 +203,8 @@ body {
 /* Popups are opaque from the first frame: only a short scale, so no text shows through them. */
 .pb-popup { opacity: 1; transition: transform var(--fast) var(--ease); }
 .pb-popup[data-starting-style], .pb-popup[data-ending-style] { transform: scale(0.98); }
+/* An anchored popup leaves at once: scrolling or an outside tap never leaves it fading beside its trigger. */
+.pb-positioner > .pb-popup[data-ending-style] { transition: none; }
 
 /* Buttons */
 .pb-button {
@@ -215,7 +217,6 @@ body {
   transition: background-color var(--btn-t), border-color var(--btn-t), color var(--btn-t),
     box-shadow var(--btn-t), transform var(--btn-t);
 }
-.pb-button:hover, .pb-button:focus-visible, .pb-button:visited { text-decoration: none; }
 .pb-button[data-size="sm"] { height: var(--control-sm); padding: 0 var(--space-2); font-size: var(--text-12); }
 .pb-button[data-size="lg"] { height: var(--control-lg); padding: 0 var(--space-4); font-size: var(--text-14); gap: var(--space-2); }
 .pb-button[data-variant="primary"] {
@@ -232,7 +233,7 @@ body {
   border-color: color-mix(in srgb, var(--destructive) 45%, transparent);
 }
 /* Hover needs a real pointer: a tap on touch never leaves a stuck hover fill. */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .pb-button:where(:not(:disabled):not([data-disabled])):hover {
     background: var(--btn-bg-hover); border-color: var(--btn-border-hover); box-shadow: var(--btn-shadow-hover);
   }
@@ -264,7 +265,7 @@ body {
 /* A ghost disclosure (aria-expanded alone) holds the hover tint; a popup (data-popup-open) holds the press tint. Hovering an open one deepens it. */
 .pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]) { background: var(--btn-ghost-hover); border-color: transparent; box-shadow: none; }
 .pb-button[data-variant="ghost"][data-popup-open] { background: var(--btn-ghost-active); }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]):where(:not(:disabled)):hover { background: color-mix(in oklab, var(--foreground) 21%, transparent); }
 }
 .pb-select-trigger > :last-child > .pb-icon { transition: transform var(--btn-t); }
@@ -339,7 +340,7 @@ body {
   display: inline-block; min-width: 0; max-width: 100%; color: inherit; text-decoration: none;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.pb-breadcrumb a:hover { color: var(--foreground); }
+@media (hover: hover) and (pointer: fine) { .pb-breadcrumb a:hover { color: var(--foreground); } }
 .pb-breadcrumb li { flex: 0 1 auto; white-space: nowrap; }
 .pb-breadcrumb li:first-child, .pb-breadcrumb li:nth-child(2):not(:last-child) { flex: none; }
 .pb-breadcrumb li:last-child { flex: 0 1 auto; }
@@ -385,7 +386,7 @@ body {
 }
 /* The quiet action keeps a faint hairline on every screen, yet stays quieter than the secondary button beside it. */
 .pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"] { border-color: var(--border); }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"]:where(:not(:disabled)):hover { border-color: var(--border-strong); }
 }
 .pb-skeleton { display: block; height: 16px; border-radius: var(--radius-sm); background: var(--skeleton); }
@@ -515,7 +516,8 @@ body {
 /* A popup never outgrows the screen: it scrolls inside its own box, clamped to the room the
    positioner measured around its anchor. */
 .pb-select-popup, .pb-combobox-popup { max-height: min(260px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
-.pb-menu { max-height: min(320px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
+.pb-positioner[data-anchor-hidden] { visibility: hidden; pointer-events: none; }
+.pb-menu { max-height: min(320px, var(--available-height, calc(100svh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
 .pb-popover { max-height: min(460px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
 .pb-combobox-popup { width: var(--anchor-width); min-width: var(--anchor-width); max-width: min(var(--anchor-width), var(--available-width, calc(100vw - 24px))); }
 .pb-select-popup { min-width: max(var(--anchor-width), 180px); max-width: min(360px, var(--available-width, calc(100vw - 24px))); }
@@ -546,7 +548,7 @@ body {
   transition: color var(--btn-t), background-color var(--btn-t), transform var(--btn-t);
 }
 /* Hover previews the underline under every tab, the chosen one included, and lands at once. */
-@media (hover: hover) { .pb-tab:hover { color: var(--foreground); box-shadow: inset 0 -2px 0 var(--border-strong); } }
+@media (hover: hover) and (pointer: fine) { .pb-tab:hover { color: var(--foreground); box-shadow: inset 0 -2px 0 var(--border-strong); } }
 .pb-tab[data-active] { color: var(--foreground); }
 .pb-tab[data-active]::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground);
@@ -564,7 +566,7 @@ body {
   color: var(--foreground); cursor: pointer; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   transition: background-color var(--btn-t), border-color var(--btn-t);
 }
-@media (hover: hover) { .pb-checkbox:hover { border-color: color-mix(in oklab, var(--border-strong), var(--foreground) 45%); } }
+@media (hover: hover) and (pointer: fine) { .pb-checkbox:hover { border-color: color-mix(in oklab, var(--border-strong), var(--foreground) 45%); } }
 .pb-checkbox[data-checked] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
 .pb-checkbox-label { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
 @media (pointer: coarse), (max-width: 1024px) { .pb-checkbox-label { min-height: 44px; } }
@@ -623,7 +625,7 @@ body {
 }
 /* One height for every topbar control: Search, Theme and Account match (36px on desktop, 44px on touch). */
 .pb-header-actions .pb-command-trigger { height: var(--control-md); }
-.pb-command-trigger:hover { color: var(--foreground); border-color: var(--border-strong); }
+@media (hover: hover) and (pointer: fine) { .pb-command-trigger:hover { color: var(--foreground); border-color: var(--border-strong); } }
 .pb-command-trigger .pb-command-label { flex: 1; text-align: left; font-weight: 400; }
 .pb-command-trigger .pb-kbd { height: 20px; min-width: 22px; padding: 0 7px; border-radius: 999px; border-bottom-width: 1px; line-height: 1; }
 .pb-header-icon { width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: var(--radius); }
@@ -644,7 +646,7 @@ body {
   position: relative; display: inline-flex; align-items: center; height: 40px; color: var(--muted-foreground);
   text-decoration: none; font-size: var(--text-13); font-weight: 500; white-space: nowrap;
 }
-.pb-subnav a:hover { color: var(--foreground); }
+@media (hover: hover) and (pointer: fine) { .pb-subnav a:hover { color: var(--foreground); } }
 .pb-subnav a[aria-current="page"] { color: var(--foreground); }
 .pb-subnav a[aria-current="page"]::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground);

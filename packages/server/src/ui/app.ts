@@ -3,7 +3,7 @@
  * command palette. The server renders it from `AppProps`; the browser hydrates the same props.
  * Everything outside the view goes through the `Browser` service, so tests swap in a fake.
  */
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Schema, Stream } from "effect";
 import { fromEffect } from "effect/Stream";
 import { Command, Component, Subscription } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
@@ -41,6 +41,25 @@ import { connectPage } from "./connect.ts";
 import { detailPage } from "./detail.ts";
 import { pickValue, sharePage } from "./share.ts";
 import { activatePage, dashboardPage, keysPage, palette, shell } from "./views.ts";
+
+/**
+ * The page scrolling 12px or more under an open anchored overlay. It waits 250ms first, so the
+ * scroll that brought the trigger into view as the overlay opened does not close it.
+ */
+const pageScroll = Subscription.make(
+  "pressbed/ui/page-scroll",
+  Stream.suspend(() => {
+    let from = 0;
+    return fromEffect(Effect.sleep("250 millis")).pipe(
+      Stream.flatMap(() => {
+        from = window.scrollY;
+        return Stream.fromEventListener(window, "scroll", { passive: true });
+      }),
+      Stream.filter(() => Math.abs(window.scrollY - from) >= 12),
+      Stream.map(() => Msg.ScrolledPage()),
+    );
+  }),
+);
 
 // ---------------------------------------------------------------------------------------------
 // Commands. Each one returns the app's own message, `Msg.Ignored` when nothing needs to follow.
@@ -695,6 +714,9 @@ export const ManagementApp = Html.component({
         $.evolve(open ? { ...PEER_POPOVERS, filter: true } : { filter: false }),
       SetDisplay: ($, { open }) =>
         $.evolve(open ? { ...PEER_POPOVERS, display: true } : { display: false }),
+      // An anchored overlay never outlives the page scrolling under it. Selects live in a modal that
+      // scrolls itself, and a dialog or the invite combobox must survive the keyboard's scroll.
+      ScrolledPage: ($) => $.evolve(PEER_POPOVERS),
       SetRowMenu: ($, { id, open }) =>
         $.evolve(
           open
@@ -1070,7 +1092,10 @@ export const ManagementApp = Html.component({
         !model.display &&
         model.rowMenu === "";
       const lastUndo = model.undos.at(-1);
+      const floating =
+        model.account || model.filter || model.display || model.rowMenu !== "" || model.moreMenu;
       return [
+        ...(floating ? [pageScroll] : []),
         HtmlSubscription.keySequences([
           // Off only while the delete confirm is open: it needs a deliberate answer. Over any
           // other overlay the shortcut still toggles the palette.

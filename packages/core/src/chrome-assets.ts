@@ -47,10 +47,10 @@ export const CHROME_BAR_CSS = [
   ".actions{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-left:auto}",
   ".btn{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 12px;border:1px solid var(--btn-rule);border-radius:6px;background:transparent;box-shadow:inset 0 1px 0 var(--hi),0 1px 2px var(--sh2);color:var(--fg);cursor:pointer;white-space:nowrap;font-size:14px;line-height:20px;margin:0;appearance:none;-webkit-appearance:none}",
   ".primary{background:var(--btn);border-color:var(--btn);color:var(--btn-fg);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 2px var(--sh2)}",
-  ".primary:active{background:var(--btn-hover);border-color:var(--btn-hover);box-shadow:inset 0 1px 2px var(--sh1)}",
   // Hover lands at once and fades out over `--t`: the transition that runs is the one of the new state.
-  // Only the background lands at once, so the press transform still eases.
-  "@media (hover:hover){.brand:hover,.btn:hover{background:var(--hover);transition:background-color 0s,border-color var(--t),color var(--t),box-shadow var(--t),transform var(--t)}.primary:hover{background:var(--btn-hover);border-color:var(--btn-hover)}}",
+  // Only the background lands at once, so the press transform still eases. The hover media rule shares
+  // the literal of `.primary:active`, so the media query reads as the header of its rule.
+  ".primary:active{background:var(--btn-hover);border-color:var(--btn-hover);box-shadow:inset 0 1px 2px var(--sh1)}@media (hover:hover) and (pointer:fine){.brand:hover,.btn:hover{background:var(--hover);transition:background-color 0s,border-color var(--t),color var(--t),box-shadow var(--t),transform var(--t)}.primary:hover{background:var(--btn-hover);border-color:var(--btn-hover)}}",
   // A touch screen or a tablet-width bar: grow each 32px control to a 44px hit area. The pseudo-element
   // stays inside the box horizontally, so it never counts as spilled text. The brand gets `min-width`
   // for its 44px width, even when its label hides on a narrow bar.

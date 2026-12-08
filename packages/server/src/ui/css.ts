@@ -39,16 +39,15 @@ export const MANAGEMENT_CSS = `
 }
 .pb-segmented { display: flex; align-items: stretch; gap: 2px; width: 100%; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--background); }
 .pb-segmented .pb-button { flex: 1 0 auto; border-color: transparent; background: transparent; height: var(--control-sm); padding: 0 var(--space-2); color: var(--muted-foreground); font-weight: 500; box-shadow: none; white-space: nowrap; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .pb-segmented .pb-button:not([aria-pressed="true"]):hover { color: var(--foreground); background: var(--btn-ghost-hover); box-shadow: none; }
   .pb-segmented .pb-button[aria-pressed="true"]:hover { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); }
 }
 /* The chosen segment is a raised thumb: card surface, strong edge, soft shadow. */
 .pb-segmented .pb-button[aria-pressed="true"] { background: var(--card); border-color: var(--border-strong); color: var(--foreground); box-shadow: var(--btn-shadow-hover); }
 .pb-link-row { display: flex; align-items: center; gap: 6px; min-height: var(--control-md); padding: 0 var(--space-2); margin: 0 calc(var(--space-2) * -1); border-radius: var(--radius-sm); color: var(--foreground); text-decoration: none; font-size: var(--text-13); background: none; border: 0; width: calc(100% + var(--space-4)); font-family: inherit; cursor: pointer; text-align: left; }
-.pb-link-row:hover, .pb-link-row:focus-visible { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); }
-.pb-link-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-.pb-link-row:hover:not(:focus-visible) { outline: 0; }
+.pb-link-row:focus-visible { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); outline: 2px solid var(--ring); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .pb-link-row:hover { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); } }
 .pb-signout-form { margin: 0; }
 
 /* Page head and toolbar */
@@ -101,11 +100,11 @@ export const MANAGEMENT_CSS = `
 .pb-choice { height: var(--control-sm); padding: 0 var(--space-2); font-size: var(--text-12); }
 /* The chosen option: an accent tint, an accent edge and an inner glow. The weight stays 500, so the width never shifts. */
 .pb-choice[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--card)); color: var(--foreground); border-color: var(--accent); box-shadow: inset 0 0 8px color-mix(in srgb, var(--accent) 28%, transparent); }
-@media (hover: hover) { .pb-choice[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--accent) 22%, var(--card)); } }
+@media (hover: hover) and (pointer: fine) { .pb-choice[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--accent) 22%, var(--card)); } }
 .pb-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
 .pb-chip { display: inline-flex; align-items: center; gap: var(--space-1); height: 24px; padding: 0 var(--space-1) 0 var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--text-12); }
 .pb-chip button { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted-foreground); cursor: pointer; }
-@media (hover: hover) { .pb-chip button:hover { color: var(--foreground); background: var(--btn-ghost-hover); } }
+@media (hover: hover) and (pointer: fine) { .pb-chip button:hover { color: var(--foreground); background: var(--btn-ghost-hover); } }
 /* The 18px glyph button keeps its size; an invisible halo brings the hit area to 24px, and to 44px on touch. */
 .pb-chip button::after { content: ""; position: absolute; inset: -3px; }
 @media (pointer: coarse), (max-width: 1024px) { .pb-chip button::after { inset: -13px; } }
@@ -121,8 +120,8 @@ export const MANAGEMENT_CSS = `
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card); transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
 }
-.pb-fav-card:hover { border-color: var(--border-strong); background: var(--surface-2); }
-.pb-fav-card:focus-within { border-color: var(--ring); }
+@media (hover: hover) and (pointer: fine) { .pb-fav-card:hover { border-color: var(--border-strong); background: var(--surface-2); } }
+.pb-fav-card:has(:focus-visible) { border-color: var(--ring); }
 .pb-fav-top { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .pb-fav-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: var(--text-14); color: var(--foreground); text-decoration: none; }
 .pb-fav-title::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
@@ -151,7 +150,8 @@ export const MANAGEMENT_CSS = `
   grid-template-columns: var(--row-cols); column-gap: 12px;
   border-bottom: 1px solid var(--border); transition: background var(--fast) var(--ease);
 }
-.pb-row:hover, .pb-row:focus-within { background: var(--row-hover); }
+@media (hover: hover) and (pointer: fine) { .pb-row:hover { background: var(--row-hover); } }
+.pb-row:has(:focus-visible) { background: var(--row-hover); }
 .pb-row[data-cursor] { background: var(--row-hover); box-shadow: inset 2px 0 0 var(--accent); }
 .pb-row[data-selected] { background: color-mix(in srgb, var(--accent) 10%, var(--background)); }
 .pb-row[data-archived] .pb-row-title { color: var(--muted-foreground); }
@@ -162,23 +162,23 @@ export const MANAGEMENT_CSS = `
 .pb-row-version { grid-column: 5; }
 .pb-row-age { grid-column: 6; }
 .pb-row-select { display: none; }
-@media (hover: hover) and (min-width: 1025px) {
+@media (hover: hover) and (pointer: fine) and (min-width: 1025px) {
   .pb-row-select {
     position: absolute; z-index: 1; left: calc(var(--gutter) * -1); top: 0; bottom: 0; width: var(--gutter);
     display: grid; place-items: center; opacity: 0;
   }
-  .pb-row:hover .pb-row-select, .pb-row:focus-within .pb-row-select, .pb-row[data-selected] .pb-row-select, .pb-list[data-selecting] .pb-row-select { opacity: 1; }
+  .pb-row:hover .pb-row-select, .pb-row:has(:focus-visible) .pb-row-select, .pb-row[data-selected] .pb-row-select, .pb-list[data-selecting] .pb-row-select { opacity: 1; }
   /* While a row's menu is open the checkbox rests: it never floats beside the open menu. */
   .pb-row:not([data-selected]):has([aria-expanded="true"]) .pb-row-select, .pb-list:not([data-selecting]) .pb-row[data-menu-open]:not([data-selected]) .pb-row-select { opacity: 0; }
 }
-@media (hover: hover) and (min-width: 1260px) {
+@media (hover: hover) and (pointer: fine) and (min-width: 1260px) {
   .pb-row-select { left: -28px; width: 28px; padding-right: 4px; }
 }
 .pb-row .pb-checkbox-label { justify-content: center; }
 .pb-star { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted-foreground); cursor: pointer; }
-.pb-star:hover { color: var(--foreground); background: var(--border); }
+@media (hover: hover) and (pointer: fine) { .pb-star:hover { color: var(--foreground); background: var(--border); } }
 .pb-star[aria-pressed="true"] { color: var(--star); }
-.pb-star[aria-pressed="true"]:hover { color: color-mix(in oklab, var(--star) 75%, var(--foreground)); }
+@media (hover: hover) and (pointer: fine) { .pb-star[aria-pressed="true"]:hover { color: color-mix(in oklab, var(--star) 75%, var(--foreground)); } }
 .pb-row .pb-star { position: relative; z-index: 1; }
 .pb-row-main { min-width: 0; display: flex; align-items: baseline; gap: var(--space-2); }
 .pb-row-title { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--foreground); text-decoration: none; }
@@ -198,19 +198,19 @@ export const MANAGEMENT_CSS = `
 .pb-row-actions { position: relative; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); }
 .pb-row-actions .pb-button { height: 28px; }
 .pb-row-actions .pb-icon-button { width: 28px; }
-@media (hover: hover) and (min-width: 1025px) {
+@media (hover: hover) and (pointer: fine) and (min-width: 1025px) {
   /* An opaque overlay on the right end: it covers version and age only while the row is active. */
   .pb-row-actions {
     position: absolute; top: 0; bottom: 1px; right: 0; padding: 0 var(--space-3) 0 var(--space-4);
     background: var(--row-hover); opacity: 0;
   }
   .pb-row[data-selected] .pb-row-actions { background: color-mix(in srgb, var(--accent) 10%, var(--background)); }
-  .pb-row:hover .pb-row-actions, .pb-row:focus-within .pb-row-actions, .pb-row[data-selected] .pb-row-actions, .pb-row[data-cursor] .pb-row-actions,
+  .pb-row:hover .pb-row-actions, .pb-row:has(:focus-visible) .pb-row-actions, .pb-row[data-selected] .pb-row-actions, .pb-row[data-cursor] .pb-row-actions,
   .pb-row[data-menu-open] .pb-row-actions, .pb-row:has([aria-expanded="true"]) .pb-row-actions { opacity: 1; }
   /* Version and age fade out while the actions show, so the overlay never slices "v5" or "2m". */
   .pb-row-version, .pb-row-age { transition: opacity var(--fast) var(--ease); }
   .pb-row:hover .pb-row-version, .pb-row:hover .pb-row-age,
-  .pb-row:focus-within .pb-row-version, .pb-row:focus-within .pb-row-age,
+  .pb-row:has(:focus-visible) .pb-row-version, .pb-row:has(:focus-visible) .pb-row-age,
   .pb-row[data-selected] .pb-row-version, .pb-row[data-selected] .pb-row-age,
   .pb-row[data-cursor] .pb-row-version, .pb-row[data-cursor] .pb-row-age,
   .pb-row[data-menu-open] .pb-row-version, .pb-row[data-menu-open] .pb-row-age,
@@ -357,16 +357,6 @@ export const MANAGEMENT_CSS = `
   .pb-fav { margin-bottom: var(--space-2); }
   .pb-group-head { height: 28px; }
 }
-/* A short phone in portrait (the folded 382x580): the 277px row menu cannot open below row 1, so it
-   opens as a sheet along the bottom edge and never covers the subnav or the toolbar. */
-@media (max-width: 420px) and (max-height: 640px) {
-  .pb-positioner:popover-open:has(> .pb-menu) {
-    position: fixed !important; inset: auto calc(12px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)) !important; transform: none !important; width: auto !important;
-    max-width: none !important; display: flex; justify-content: center;
-  }
-  .pb-positioner:popover-open > .pb-menu { width: 100%; max-height: calc(100dvh - 140px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
-}
-
 /* Short landscape: dense rows, no favorites strip */
 @media (max-height: 420px) and (orientation: landscape) {
   :root { --sticky-top: calc(var(--header-h) + 37px + env(safe-area-inset-top, 0px)); }
@@ -381,30 +371,20 @@ export const MANAGEMENT_CSS = `
   .pb-toolbar { margin-bottom: var(--space-2); gap: 6px var(--space-2); }
 }
 
-/* Short landscape (the folded phone, 594x368): an overlay never covers the 48px topbar and never clips
-   its own items. Filter and Display open as a sheet right under the topbar, left of their own buttons
-   (so Filter, Display and Account stay reachable while one is open); a row or detail
-   menu opens as a two-column sheet along the bottom edge. */
+/* Short landscape (the folded phone, 594x368): an overlay stays anchored to its trigger and clear of
+   the 48px topbar (the positioner's collision padding), never clips its own items and scrolls inside
+   its own box. A row or detail menu lists its items in two columns so they fit whole. */
 @media (max-height: 420px) and (orientation: landscape) {
-  .pb-positioner:has(> .pb-popover.pb-filter-panel), .pb-positioner:has(> .pb-popover.pb-display-panel) {
-    position: fixed !important; top: calc(56px + env(safe-area-inset-top, 0px)) !important; left: calc(12px + env(safe-area-inset-left, 0px)) !important; right: auto !important; bottom: auto !important;
-    transform: none !important; width: min(378px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))) !important; max-width: none !important;
-  }
   .pb-popover.pb-filter-panel, .pb-popover.pb-display-panel {
-    width: 100%; max-width: none; min-width: 0; padding: var(--space-3); max-height: calc(100dvh - 68px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto;
+    width: min(378px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); max-width: none; min-width: 0; padding: var(--space-3);
   }
-  /* The sheet stays left of the Filter and Display buttons, so both stay reachable. One column gives
-     the repository chip the full row, so it reads on one line, and Tags wrap into even rows. */
+  /* One column gives the repository chip the full row, so it reads on one line, and Tags wrap into even rows. */
   .pb-popover.pb-filter-panel { grid-template-columns: minmax(0, 1fr); }
   /* A long repository name wraps inside the sheet instead of running past its edge. */
   .pb-popover.pb-filter-panel .pb-choice { max-width: 100%; min-width: 0; height: auto; min-height: var(--control-sm); padding-block: 4px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
-  .pb-positioner:popover-open:has(> .pb-menu) {
-    position: fixed !important; inset: auto calc(12px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)) !important; transform: none !important; width: auto !important;
-    max-width: none !important; display: flex; justify-content: center;
-  }
-  .pb-positioner:popover-open > .pb-menu {
+  .pb-menu {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; padding: var(--space-2);
-    width: min(440px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); max-height: calc(100dvh - 64px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto;
+    width: min(440px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
   }
   .pb-menu > .pb-menu-sep { grid-column: 1 / -1; margin: 2px calc(var(--space-2) * -1); }
 }
@@ -645,7 +625,7 @@ export const MANAGEMENT_CSS = `
 .pb-version-actions { display: flex; justify-content: flex-end; align-items: center; gap: 2px; flex-wrap: nowrap; }
 .pb-version-actions .pb-button { text-decoration: none; }
 .pb-link { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-strong); }
-.pb-link:hover { text-decoration-color: currentColor; }
+@media (hover: hover) and (pointer: fine) { .pb-link:hover { text-decoration-color: currentColor; } }
 .pb-touch { display: inline-flex; align-items: center; min-height: 32px; }
 .pb-danger { border-color: color-mix(in oklab, var(--destructive) 32%, var(--border)); }
 .pb-danger h2 { margin-bottom: var(--space-3); }

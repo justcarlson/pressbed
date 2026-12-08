@@ -92,6 +92,7 @@ export const Msg = UiSchema.TaggedEnum({
   SetFilter: { open: Schema.Boolean },
   SetDisplay: { open: Schema.Boolean },
   SetRowMenu: { id: Schema.String, open: Schema.Boolean },
+  ScrolledPage: {},
   ChoseTheme: { theme: Theme },
   ToggledTheme: {},
   // Query

@@ -36,7 +36,8 @@ export const PbMenu = <M>(h: Html.H<M>, options: PbMenuOptions<M>) =>
       open: options.open,
       sideOffset: 4,
       align: "end",
-      collisionPadding: 12,
+      // The top edge clears the sticky header, so a menu shrinks and scrolls instead of covering it.
+      collisionPadding: { top: 96, right: 12, bottom: 12, left: 12 },
       items: options.items.map((item) =>
         item.disabled === true
           ? { value: item.value, label: item.label, disabled: true }

@@ -52,7 +52,9 @@ export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) => {
       // instead, so a press outside or Escape closes only this popup, not a parent dialog.
       value: options.value,
       inputValue: options.inputValue,
-      collisionPadding: 12,
+      // A short landscape screen: the popup keeps below the sticky header and never flips over it.
+      side: "bottom",
+      collisionPadding: { top: 96, right: 12, bottom: 12, left: 12 },
       align: "start",
       sideOffset: 4,
       items: options.items.map((item) =>

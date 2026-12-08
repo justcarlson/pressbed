@@ -179,9 +179,9 @@ const matches = (query: string, item: PaletteItem): boolean =>
     snippet: "",
   }) > 0;
 
-/** A draft's palette hint: its repository, else its first tag, else its version. */
+/** A draft's palette hint: its repository, else its first tag, else none. */
 const draftHint = (draft: Draft): string =>
-  draft.repo !== "" ? draft.repo : (draft.tags[0] ?? `v${Math.max(draft.versionCount, 1)}`);
+  draft.repo !== "" ? draft.repo : (draft.tags[0] ?? "");
 
 /** The palette's rows for `query`: drafts first (best match first), then navigation and actions. */
 export const paletteItems = (

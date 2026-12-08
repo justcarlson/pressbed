@@ -37,14 +37,14 @@ export const MANAGEMENT_CSS = `
   .pb-account-section { padding-top: var(--space-2); }
   .pb-account-who { gap: 0; }
 }
-.pb-segmented { display: flex; align-items: stretch; gap: 2px; width: 100%; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--background); }
-.pb-segmented .pb-button { flex: 1 0 auto; border-color: transparent; background: transparent; height: var(--control-sm); padding: 0 var(--space-2); color: var(--muted-foreground); font-weight: 500; box-shadow: none; white-space: nowrap; }
+.pb-segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: stretch; gap: 2px; width: 100%; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.pb-segmented .pb-button { border-color: transparent; background: transparent; height: var(--control-sm); padding: 0 var(--space-2); color: var(--muted-foreground); font-weight: 500; box-shadow: none; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) {
   .pb-segmented .pb-button:not([aria-pressed="true"]):hover { color: var(--foreground); background: var(--btn-ghost-hover); box-shadow: none; }
   .pb-segmented .pb-button[aria-pressed="true"]:hover { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); }
 }
-/* The chosen segment is a raised thumb: card surface, strong edge, soft shadow. */
-.pb-segmented .pb-button[aria-pressed="true"] { background: var(--card); border-color: var(--border-strong); color: var(--foreground); box-shadow: var(--btn-shadow-hover); }
+/* The chosen segment is a raised thumb that lifts off the track in both themes. */
+.pb-segmented .pb-button[aria-pressed="true"] { background: var(--seg-thumb); border-color: var(--border); color: var(--foreground); box-shadow: var(--btn-shadow); }
 .pb-link-row { display: flex; align-items: center; gap: 6px; min-height: var(--control-md); padding: 0 var(--space-2); margin: 0 calc(var(--space-2) * -1); border-radius: var(--radius-sm); color: var(--foreground); text-decoration: none; font-size: var(--text-13); background: none; border: 0; width: calc(100% + var(--space-4)); font-family: inherit; cursor: pointer; text-align: left; }
 .pb-link-row:focus-visible { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); outline: 2px solid var(--ring); outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) { .pb-link-row:hover { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); } }
@@ -56,9 +56,9 @@ export const MANAGEMENT_CSS = `
 .pb-count { color: var(--muted-foreground); font-size: var(--text-14); font-variant-numeric: tabular-nums; }
 .pb-page-sub { margin: 0 0 var(--space-4); max-width: 56ch; color: var(--muted-foreground); text-wrap: balance; }
 .pb-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 36px; margin-bottom: var(--space-3); }
-.pb-view-tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
+.pb-view-tabs { display: flex; gap: var(--space-4); min-width: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
 .pb-view-tab {
-  position: relative; display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 12px;
+  position: relative; display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 2px;
   border-radius: 0; background: transparent; color: var(--muted-foreground); text-decoration: none;
   font-size: var(--text-13); font-weight: 500; white-space: nowrap;
   transition: color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
@@ -68,6 +68,8 @@ export const MANAGEMENT_CSS = `
 .pb-view-tab[aria-current="page"] { color: var(--foreground); background: transparent; }
 .pb-view-tab[aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground); }
 .pb-view-tab .pb-tabular { font-size: var(--text-12); color: var(--muted-foreground); }
+/* Desktop: one full-width hairline under the toolbar; the active underline rides on it. */
+@media (min-width: 1024px) { .pb-toolbar { border-bottom: 1px solid var(--border); } .pb-view-tabs { border-bottom: 0; } }
 .pb-toolbar-right { display: flex; align-items: center; gap: var(--space-2); flex: none; }
 .pb-search { position: relative; width: 240px; }
 .pb-search .pb-input { height: 36px; padding-left: 32px; padding-right: 36px; }
@@ -91,13 +93,14 @@ export const MANAGEMENT_CSS = `
   }
   .pb-popover.pb-filter-panel > .pb-field, .pb-popover.pb-display-panel > .pb-field { min-width: 0; align-content: start; }
   /* Display: Sort runs the full width of row 1; Direction and Group share row 2, so no segmented control is squeezed. */
-  .pb-popover.pb-display-panel { grid-template-columns: minmax(116px, auto) minmax(0, 1fr); }
+  .pb-popover.pb-display-panel { grid-template-columns: 2fr 3fr; column-gap: 10px; row-gap: 6px; }
   .pb-popover.pb-display-panel > .pb-field:first-child { grid-column: 1 / -1; }
 }
 .pb-field { display: grid; gap: var(--space-1); }
 .pb-field > .pb-field-label { color: var(--muted-foreground); font-size: var(--text-12); font-weight: 500; }
 .pb-choice-row { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .pb-choice { height: var(--control-sm); padding: 0 var(--space-2); font-size: var(--text-12); }
+.pb-filter-panel .pb-choice { box-shadow: none; }
 /* The chosen option: an accent tint, an accent edge and an inner glow. The weight stays 500, so the width never shifts. */
 .pb-choice[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--card)); color: var(--foreground); border-color: var(--accent); box-shadow: inset 0 0 8px color-mix(in srgb, var(--accent) 28%, transparent); }
 @media (hover: hover) and (pointer: fine) { .pb-choice[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--accent) 22%, var(--card)); } }
@@ -141,7 +144,7 @@ export const MANAGEMENT_CSS = `
 .pb-list { display: block; }
 .pb-group-head {
   position: sticky; top: var(--sticky-top); z-index: 5; display: flex; align-items: center; gap: var(--space-2);
-  height: 32px; padding: 0 var(--space-2); background: var(--background); border-bottom: 1px solid var(--border);
+  height: 32px; padding: 0; background: var(--background); border-bottom: 1px solid var(--border);
   color: var(--muted-foreground); font-size: var(--text-12); font-weight: 600; letter-spacing: 0.02em;
 }
 .pb-group-head .pb-tabular { font-weight: 400; }
@@ -244,6 +247,7 @@ export const MANAGEMENT_CSS = `
 
 /* Mobile and the folded phone: a two-line touch row with the same menu in every view. */
 @media (max-width: 767px) {
+  .pb-page-head-list { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .pb-search > .pb-kbd { display: none; }
   .pb-search .pb-input { padding-right: 12px; }
   .pb-row {
@@ -280,7 +284,6 @@ export const MANAGEMENT_CSS = `
      36px access track; the empty track keeps version and age on the same plumb line as every other row. */
   .pb-row-main > .pb-badge[data-row-disabled] { display: inline-flex; flex: none; align-self: center; }
   .pb-row[data-disabled] .pb-row-access { display: none; }
-  .pb-group-head { padding: 0 var(--space-3); }
   .pb-fav-wide { display: none; }
   .pb-fav-summary { display: flex; }
 }
@@ -373,15 +376,19 @@ export const MANAGEMENT_CSS = `
    its own box. A row or detail menu lists its items in two columns so they fit whole. */
 @media (max-height: 420px) and (orientation: landscape) {
   .pb-popover.pb-filter-panel, .pb-popover.pb-display-panel {
-    width: min(378px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); max-width: none; min-width: 0; padding: var(--space-3);
+    width: min(378px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); max-width: none; min-width: 0;
   }
+  .pb-popover.pb-display-panel { padding: 8px 10px; gap: 6px; }
+  .pb-display-panel .pb-field { gap: 4px; }
+  .pb-display-panel .pb-field-label { line-height: 14px; }
   /* One column gives the repository chip the full row, so it reads on one line, and Tags wrap into even rows. */
   .pb-popover.pb-filter-panel { grid-template-columns: minmax(0, 1fr); }
   /* A long repository name wraps inside the sheet instead of running past its edge. */
   .pb-popover.pb-filter-panel .pb-choice { max-width: 100%; min-width: 0; height: auto; min-height: var(--control-sm); padding-block: 4px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
-  .pb-menu {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; padding: var(--space-2);
-    width: min(440px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  .pb-menu { padding: var(--space-2); }
+  .pb-menu:has(> .pb-menu-item:nth-of-type(5)) {
+    display: grid; grid-template-columns: repeat(2, minmax(140px, max-content)); gap: 2px 8px; width: max-content;
+    max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   }
   .pb-menu > .pb-menu-sep { grid-column: 1 / -1; margin: 2px calc(var(--space-2) * -1); }
 }
@@ -447,11 +454,12 @@ export const MANAGEMENT_CSS = `
   /* A soft shadow shows at the foot only while more rows wait below the fold. */
   background:
     linear-gradient(var(--surface-dialog), var(--surface-dialog)) bottom / 100% 16px no-repeat local,
-    linear-gradient(to top, color-mix(in oklab, var(--foreground) 12%, transparent), transparent) bottom / 100% 16px no-repeat scroll;
+    linear-gradient(to top, var(--scroll-shadow), transparent) bottom / 100% 16px no-repeat scroll;
 }
 .pb-palette-group-label { padding: var(--space-2) var(--space-2) var(--space-1); color: var(--muted-foreground); font-size: var(--text-12); font-weight: 600; }
-.pb-palette-item { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; padding: 0 var(--space-2); border-radius: var(--radius-sm); cursor: pointer; font-size: var(--text-14); }
-.pb-palette-item[data-highlighted] { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); box-shadow: inset 2px 0 0 var(--accent); }
+.pb-palette-item { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: 40px; padding: 0 var(--space-2); border-radius: var(--radius-sm); cursor: pointer; font-size: var(--text-14); }
+.pb-palette-item[data-highlighted] { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); }
+.pb-palette-item[data-highlighted]::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--accent); }
 /* In the light theme the active row is a plain surface tint: the 10% foreground mix reads as heavy gray. */
 :root[data-theme="light"] .pb-palette-item[data-highlighted] { background: var(--surface-2); }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .pb-palette-item[data-highlighted] { background: var(--surface-2); } }
@@ -471,6 +479,7 @@ export const MANAGEMENT_CSS = `
   .pb-palette-viewport { padding: 0; }
   .pb-palette { width: 100%; height: 100svh; max-height: none; border-radius: 0; border: 0; padding: var(--safe-top) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
   .pb-palette-foot { display: none; }
+  .pb-palette-list { padding-bottom: var(--safe-bottom); }
   .pb-palette-close { display: inline-flex; }
   .pb-palette-input { height: 56px; padding-right: var(--space-2); }
   .pb-palette-input .pb-input { height: 54px; }
@@ -484,14 +493,15 @@ export const MANAGEMENT_CSS = `
 
 /* Auth and CLI cards */
 /* One column, one left edge: the heading and every card under it share this width. */
-.pb-page-narrow { width: 100%; max-width: 800px; margin-inline: 0 auto; }
+.pb-page-narrow { width: 100%; max-width: 640px; margin-inline: 0 auto; }
 /* The activate description ends where the card below it ends. */
-.pb-activate .pb-page-sub { max-width: 720px; }
+.pb-activate .pb-page-sub { max-width: 640px; }
 /* Up to 1024px the narrow page fills the content area, so cards start and end on the header's gutters. */
 @media (max-width: 1024px) { .pb-page-narrow { max-width: none; } }
 .pb-card-pad { padding: var(--space-6); }
 .pb-card-pad h2 { margin: 0 0 var(--space-1); font-size: var(--text-16); font-weight: 600; }
-.pb-card-pad > p { margin: 0 0 var(--space-4); color: var(--muted-foreground); }
+.pb-card-pad > :where(p) { margin: 0 0 var(--space-4); color: var(--muted-foreground); }
+.pb-card-pad > .pb-dl { margin-bottom: var(--space-4); }
 .pb-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .pb-form-row { display: flex; gap: var(--space-2); align-items: stretch; flex-wrap: wrap; }
 .pb-form-row .pb-input { flex: 1 1 200px; width: auto; }
@@ -502,7 +512,7 @@ export const MANAGEMENT_CSS = `
 .pb-cmd-pill { display: inline-block; max-width: 100%; overflow-wrap: anywhere; padding: 1px var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); font: var(--text-13)/20px var(--font-mono); }
 .pb-card-pad > p.pb-keys-empty { margin: 0; color: var(--muted-foreground); }
 .pb-empty-hint { overflow-wrap: anywhere; }
-.pb-activate .pb-code-input.pb-input { flex: 1 1 240px; max-width: none; }
+.pb-activate .pb-code-input.pb-input { flex: 1 1 240px; }
 .pb-key-form > .pb-field-label, .pb-activate-form > .pb-field-label { font-size: var(--text-13); font-weight: 500; }
 .pb-keys .pb-card h2 { margin: 0 0 var(--space-3); }
 .pb-key-form, .pb-activate-form { display: grid; gap: var(--space-2); margin: 0; }
@@ -526,7 +536,7 @@ export const MANAGEMENT_CSS = `
 .pb-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0; }
 .pb-dl dt { color: var(--muted-foreground); }
 .pb-dl dd { margin: 0; overflow-wrap: anywhere; }
-.pb-user-code { font: 600 28px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; margin: var(--space-2) 0; overflow-wrap: anywhere; }
+.pb-user-code { color: var(--foreground); font: 600 28px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; margin: var(--space-2) 0; overflow-wrap: anywhere; }
 .pb-confirm { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius); }
 .pb-confirm { cursor: pointer; }
 @media (pointer: coarse), (max-width: 1024px) { .pb-confirm { min-height: 44px; align-items: center; } }
@@ -589,10 +599,10 @@ export const MANAGEMENT_CSS = `
 .pb-detail-actions .pb-button { text-decoration: none; }
 .pb-detail-sub { grid-column: 1 / -1; margin: 0; color: var(--muted-foreground); }
 .pb-detail-head > .pb-notice { grid-column: 1 / -1; margin: 0; }
-/* The two columns of the top row end level: stretch the tracks, and keep each card's content at its top. */
-.pb-detail-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-4); align-items: stretch; }
+/* Each column hugs its content: a short Details card never stretches into an empty box. */
+.pb-detail-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
 .pb-detail-wide { grid-column: 1 / -1; min-width: 0; }
-.pb-detail-main { grid-column: span 8; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+.pb-detail-main { grid-column: span 8; align-content: start; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
 .pb-detail-rail { grid-column: span 4; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
 .pb-card h2 { margin: 0; font-size: var(--text-16); line-height: 24px; font-weight: 600; }
 .pb-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
@@ -670,7 +680,7 @@ export const MANAGEMENT_CSS = `
 .pb-audit-context { display: grid; gap: 2px; margin: 0 0 var(--space-3); padding-bottom: var(--space-3); border-bottom: 1px solid var(--border); font-size: var(--text-13); }
 .pb-audit-title { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
 .pb-audit-context .pb-muted { font-size: var(--text-12); overflow-wrap: anywhere; }
-.pb-audit { grid-template-columns: minmax(88px, max-content) minmax(0, 1fr); gap: 0; font-size: var(--text-13); align-items: stretch; }
+.pb-audit { border-bottom: 1px solid var(--border); grid-template-columns: minmax(88px, max-content) minmax(0, 1fr); gap: 0; font-size: var(--text-13); align-items: stretch; }
 .pb-audit dt, .pb-audit dd { padding: var(--space-2) 0; border-top: 1px solid var(--border); min-height: 40px; display: flex; align-items: center; }
 .pb-audit dt { padding-right: var(--space-4); }
 .pb-audit > :first-child, .pb-audit > :nth-child(2) { border-top: 0; }
@@ -786,19 +796,15 @@ export const MANAGEMENT_CSS = `
   .pb-share-invite > :nth-child(2) { grid-column: 1 / 3; }
   .pb-share-footer { flex-wrap: wrap; }
 }
-/* A phone: the grantee reads whole on row 1; the role select and remove button sit under it. */
+/* A phone: grantee, role select and remove button share one row. */
 @media (max-width: 480px) {
-  .pb-share-person { row-gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .pb-share-person { grid-template-columns: minmax(0, 1fr) 96px auto; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--border); }
   .pb-share-person:last-child { border-bottom: 0; }
   .pb-share-person .pb-share-ident { gap: 6px; }
   /* Line 2 spans the card: the role select takes every pixel the Invite (or remove) button leaves, so
      no row has a void at its left. */
   .pb-share-invite > :nth-child(2) { grid-column: 1 / 3; }
   .pb-share-invite > :nth-child(3) { grid-column: 3; }
-  .pb-share-person > .pb-share-ident { grid-column: 1 / -1; }
-  .pb-share-person > :nth-child(2) { grid-column: 1 / 3; }
-  .pb-share-person > :nth-child(3) { grid-column: 3; }
-  .pb-share-person .pb-share-name, .pb-share-person .pb-share-sub { white-space: normal; overflow-wrap: anywhere; }
 }
 /* A phone: the whole link on line 1, then Copy link (and Share on mobile) and open-link on line 2. */
 @media (max-width: 480px) {
@@ -842,7 +848,7 @@ export const MANAGEMENT_CSS = `
 
 /* Connect: 8 + 4 columns, one column on a phone, two on a short landscape screen. */
 .pb-connect { display: grid; gap: var(--space-2); }
-.pb-connect .pb-page-head { display: grid; gap: var(--space-1); }
+.pb-connect .pb-page-head { display: grid; gap: var(--space-2); }
 .pb-connect .pb-page-head p { margin: 0; }
 .pb-connect-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: var(--space-4); align-items: start; }
 .pb-connect-main { display: grid; gap: var(--space-4); min-width: 0; }
@@ -853,7 +859,7 @@ export const MANAGEMENT_CSS = `
 .pb-connect-card .pb-notice { display: grid; gap: var(--space-1); margin: 0; }
 .pb-connect-card .pb-notice p { margin: 0; }
 .pb-connect-form { margin: 0; }
-.pb-connect-alt { display: grid; gap: var(--space-2); }
+.pb-connect-alt { display: grid; gap: var(--space-2); padding-top: var(--space-3); margin-top: var(--space-1); border-top: 1px solid var(--border); }
 .pb-connect-alt p { margin: 0; }
 .pb-connect-timer { margin: 0; }
 .pb-stepper { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); margin: 0; padding: 0; list-style: none; }
@@ -896,8 +902,9 @@ export const MANAGEMENT_CSS = `
   .pb-fav-card .pb-star { place-items: center start; margin: -10px -24px -10px 0; }
   .pb-row-title, .pb-fav-title { min-height: 44px; line-height: 44px; }
   .pb-touch { min-height: 44px; min-width: 44px; justify-content: center; }
-  /* 24px chip + 22px row gap leaves the 44px remove hit boxes of two stacked rows no overlap. */
-  .pb-tag-list { column-gap: var(--space-3); row-gap: 22px; }
+  /* 28px chip + 16px row gap is a 44px pitch: the 44px remove hit boxes of two stacked rows never overlap. */
+  .pb-tag-chip { height: 28px; }
+  .pb-tag-list { column-gap: var(--space-3); row-gap: 16px; }
   .pb-tag-remove::after { inset: -12px; }
   .pb-meta-url .pb-icon-button, .pb-detail-title .pb-star { width: 44px; height: 44px; }
   .pb-copy-url, .pb-copy-bar .pb-button, .pb-tag-form .pb-input, .pb-tag-form .pb-button { height: 44px; }

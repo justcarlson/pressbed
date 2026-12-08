@@ -40,6 +40,8 @@ const DARK = `
   --btn-primary-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset, 0 1px 2px rgb(0 0 0 / 0.5);
   --btn-primary-shadow-hover: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 3px 8px rgb(0 0 0 / 0.5);
   --btn-destructive-shadow: 0 1px 0 rgb(255 255 255 / 0.22) inset, 0 1px 2px rgb(0 0 0 / 0.5);
+  --scroll-shadow: rgb(0 0 0 / 0.36);
+  --seg-thumb: #232327;
 `;
 
 const LIGHT = `
@@ -78,6 +80,10 @@ const LIGHT = `
   --btn-primary-shadow: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 1px 2px rgb(0 0 0 / 0.25);
   --btn-primary-shadow-hover: 0 1px 0 rgb(255 255 255 / 0.22) inset, 0 3px 8px rgb(0 0 0 / 0.25);
   --btn-destructive-shadow: 0 1px 0 rgb(255 255 255 / 0.25) inset, 0 1px 2px rgb(0 0 0 / 0.25);
+  --btn-bg-active: #ececef;
+  --btn-ghost-active: #e8e8ec;
+  --scroll-shadow: rgb(0 0 0 / 0.08);
+  --seg-thumb: var(--card);
 `;
 
 const SHARED = `
@@ -263,11 +269,11 @@ body {
 .pb-button[data-variant="destructive"]:where(:not(:disabled):not([data-disabled])):active { background: var(--btn-destructive-active); border-color: var(--btn-destructive-active); }
 .pb-button[data-variant="destructive-outline"]:where(:not(:disabled):not([data-disabled])):active { background: color-mix(in srgb, var(--destructive) 20%, transparent); }
 /* Open popup: the trigger holds its pressed look and the chevron turns. */
-.pb-button:is([data-popup-open], [aria-expanded="true"]):where(:not([data-variant="primary"], [data-variant="destructive"])) {
+.pb-button:is([data-popup-open], [aria-expanded="true"]):where(:not([data-variant="primary"], [data-variant="destructive"], .pb-collapsible-trigger)) {
   background: var(--btn-bg-active); border-color: var(--btn-border-hover); box-shadow: var(--btn-shadow-active);
 }
 /* A ghost disclosure (aria-expanded alone) holds the hover tint; a popup (data-popup-open) holds the press tint. Hovering an open one deepens it. */
-.pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]) { background: var(--btn-ghost-hover); border-color: transparent; box-shadow: none; }
+.pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]):not(.pb-collapsible-trigger) { background: var(--btn-ghost-hover); border-color: transparent; box-shadow: none; }
 .pb-button[data-variant="ghost"][data-popup-open] { background: var(--btn-ghost-active); }
 @media (hover: hover) and (pointer: fine) {
   .pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]):where(:not(:disabled)):hover { background: color-mix(in oklab, var(--foreground) 21%, transparent); }
@@ -465,7 +471,7 @@ body {
     /* A soft shadow at the foot shows only while more content waits below, so a cut line reads as scroll. */
     background:
       linear-gradient(var(--surface-dialog), var(--surface-dialog)) bottom / 100% 16px no-repeat local,
-      linear-gradient(to top, color-mix(in oklab, var(--foreground) 12%, transparent), transparent) bottom / 100% 16px no-repeat scroll;
+      linear-gradient(to top, var(--scroll-shadow), transparent) bottom / 100% 16px no-repeat scroll;
   }
   .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-title,
   .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-description { flex: none; }
@@ -485,10 +491,9 @@ body {
 .pb-drawer-viewport { position: fixed; inset: 0; display: flex; align-items: flex-end; }
 .pb-drawer {
   width: 100%; max-height: min(85dvh, calc(100dvh - var(--safe-top))); overflow: auto; padding: var(--space-4) calc(var(--space-4) + env(safe-area-inset-right, 0px)) var(--safe-bottom) calc(var(--space-4) + env(safe-area-inset-left, 0px));
-  background: var(--card); border-top: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--shadow-overlay);
+  border-top: 1px solid var(--border-strong); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   transform: translateY(var(--drawer-swipe-movement-y, 0px));
-  transition: transform var(--slow) var(--ease);
+  transition: transform var(--fast) var(--ease);
 }
 /* A scroll that reaches the sheet's end stays in the sheet and never moves the page behind it. */
 .pb-drawer { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
@@ -499,7 +504,7 @@ body {
 .pb-drawer[data-starting-style], .pb-drawer[data-ending-style] { transform: translateY(100%); }
 @media (min-width: 768px) {
   .pb-drawer-viewport { justify-content: flex-end; align-items: stretch; }
-  .pb-drawer { width: calc(420px + env(safe-area-inset-right, 0px)); max-height: none; padding-top: calc(var(--space-4) + var(--safe-top)); border-radius: 0; border-top: 0; border-left: 1px solid var(--border-strong); }
+  .pb-drawer { width: calc(420px + env(safe-area-inset-right, 0px)); max-width: 100vw; max-height: none; transform: translateX(var(--drawer-swipe-movement-x, 0px)); padding-top: calc(var(--space-4) + var(--safe-top)); border-radius: 0; border-top: 0; border-left: 1px solid var(--border-strong); }
   .pb-drawer[data-starting-style], .pb-drawer[data-ending-style] { transform: translateX(100%); }
 }
 .pb-overlay, .pb-popover, .pb-menu, .pb-select-popup, .pb-combobox-popup {
@@ -536,7 +541,9 @@ body {
 .pb-select-trigger[data-popup-open] { border-color: color-mix(in srgb, var(--foreground) 45%, transparent); }
 .pb-combobox { position: relative; display: flex; align-items: center; }
 .pb-combobox .pb-input { padding-right: var(--control-md); }
-.pb-combobox .pb-icon-button { position: absolute; right: 2px; }
+.pb-combobox .pb-icon-button { position: absolute; right: 2px; border-radius: var(--radius-sm); }
+.pb-combobox .pb-button.pb-icon-button[data-popup-open] { background: var(--btn-ghost-hover); border-color: transparent; box-shadow: none; }
+.pb-combobox .pb-icon-button[data-popup-open] .pb-icon { transform: rotate(180deg); }
 @media (pointer: coarse), (max-width: 1024px) { .pb-combobox .pb-icon-button { right: 0; } }
 .pb-combobox-empty { padding: var(--space-2); color: var(--muted-foreground); font-size: var(--text-13); }
 .pb-tooltip {
@@ -562,7 +569,7 @@ body {
 .pb-tabs { min-width: 0; }
 /* The label starts on the plumb line: a 44px touch box grows to the right of it, never around it. */
 @media (pointer: coarse), (max-width: 1024px) { .pb-tab { display: inline-flex; align-items: center; justify-content: flex-start; height: 44px; min-width: 44px; text-align: left; } }
-.pb-collapsible-trigger { display: inline-flex; align-items: center; gap: 6px; }
+.pb-collapsible-trigger { display: inline-flex; align-items: center; gap: 6px; margin-left: -8px; margin-bottom: var(--space-2); }
 .pb-collapsible-trigger .pb-icon { transition: transform var(--fast) var(--ease); }
 .pb-collapsible-trigger[data-panel-open] .pb-icon { transform: rotate(90deg); }
 .pb-checkbox {
@@ -613,10 +620,8 @@ body {
 .pb-skip:focus-visible { transform: none; outline: 2px solid var(--ring); outline-offset: 2px; }
 .pb-container { width: 100%; max-width: var(--container); margin: 0 auto; padding: 0 calc(var(--gutter) + env(safe-area-inset-right, 0px)) 0 calc(var(--gutter) + env(safe-area-inset-left, 0px)); }
 .pb-header {
-  position: sticky; top: 0; z-index: 40; padding-top: var(--safe-top); background: color-mix(in srgb, var(--background) 85%, transparent);
-  -webkit-backdrop-filter: saturate(1.8) blur(12px); backdrop-filter: saturate(1.8) blur(12px); border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 40; padding-top: var(--safe-top); background: var(--background); border-bottom: 1px solid var(--border);
 }
-@media (prefers-reduced-transparency: reduce) { .pb-header { background: var(--background); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 .pb-header-bar { display: flex; align-items: center; gap: var(--space-3); height: var(--header-h); }
 
 .pb-mark { display: inline-flex; color: var(--foreground); text-decoration: none; }

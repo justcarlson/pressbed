@@ -330,7 +330,12 @@ export interface MetricsInput {
   readonly timestampSeconds: number;
   readonly ledger: Ledger;
   readonly expiredSweptTotal: number;
+  /** Metric name prefix. It matches `PROM_PREFIX_PATTERN`; the default is `pressbed_public_`. */
+  readonly prefix?: string;
 }
+
+export const DEFAULT_PROM_PREFIX = "pressbed_public_";
+export const PROM_PREFIX_PATTERN = /^[a-z][a-z0-9_]*_$/u;
 
 /** The Prometheus textfile body. It holds counts only: no id, slug, host or path. */
 export const renderMetrics = (input: MetricsInput): string => {
@@ -338,30 +343,33 @@ export const renderMetrics = (input: MetricsInput): string => {
   const tombstones = input.ledger.entries.filter(
     (entry) => entry.status === "revoking" || entry.status === "tombstoned",
   ).length;
-  const metric = (name: string, type: "gauge" | "counter", help: string, value: number): string =>
-    `# HELP ${name} ${help}\n# TYPE ${name} ${type}\n${name} ${value}\n`;
+  const prefix = input.prefix ?? DEFAULT_PROM_PREFIX;
+  const metric = (
+    suffix: string,
+    type: "gauge" | "counter",
+    help: string,
+    value: number,
+  ): string => {
+    const name = `${prefix}${suffix}`;
+    return `# HELP ${name} ${help}\n# TYPE ${name} ${type}\n${name} ${value}\n`;
+  };
   return [
     metric(
-      "sc_pressbed_public_sweep_success",
+      "sweep_success",
       "gauge",
       "1 when the last sweep finished without error.",
       input.success ? 1 : 0,
     ),
     metric(
-      "sc_pressbed_public_sweep_timestamp_seconds",
+      "sweep_timestamp_seconds",
       "gauge",
       "Unix time of the last sweep.",
       Math.trunc(input.timestampSeconds),
     ),
-    metric("sc_pressbed_public_active_shares", "gauge", "Shares that are live.", active),
+    metric("active_shares", "gauge", "Shares that are live.", active),
+    metric("tombstones", "gauge", "Shares that are revoked but not yet dropped.", tombstones),
     metric(
-      "sc_pressbed_public_tombstones",
-      "gauge",
-      "Shares that are revoked but not yet dropped.",
-      tombstones,
-    ),
-    metric(
-      "sc_pressbed_public_expired_swept_total",
+      "expired_swept_total",
       "counter",
       "Shares that the sweep revoked because they expired.",
       input.expiredSweptTotal,

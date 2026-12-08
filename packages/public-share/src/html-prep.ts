@@ -139,29 +139,47 @@ const labelOf = (element: Element, href: string): string => {
   return (text === "" ? href : text).slice(0, MAX_LABEL);
 };
 
+interface HrefAttr {
+  /** The name as written in the source: `href` or `xlink:href`. */
+  readonly name: string;
+  readonly value: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * Every link attribute of an `<a>` or `<area>`: `href`, and `xlink:href` on an SVG `<a>`. Parse5
+ * gives the second the name `href` and the prefix `xlink`. The plain one comes first, because a
+ * browser reads `href` before `xlink:href`.
+ */
+const hrefAttrsOf = (node: Element): ReadonlyArray<HrefAttr> => {
+  const found: HrefAttr[] = [];
+  for (const attr of node.attrs) {
+    if (attr.name !== "href") continue;
+    const name = attr.prefix === undefined || attr.prefix === "" ? "href" : `${attr.prefix}:href`;
+    const location = node.sourceCodeLocation?.attrs?.[name];
+    if (location === undefined) continue;
+    found.push({ name, value: attr.value, start: location.startOffset, end: location.endOffset });
+  }
+  return found.sort((a, b) => Number(b.name === "href") - Number(a.name === "href"));
+};
+
 const collectEdits = (node: Node, links: Map<string, ExternalLink>, edits: Edit[]): void => {
   if (isElement(node) && LINK_TAGS.has(node.tagName)) {
-    const href = node.attrs.find((attr) => attr.name === "href");
-    const location = node.sourceCodeLocation?.attrs?.["href"];
-    if (href !== undefined && location !== undefined) {
+    let extracted = false;
+    for (const href of hrefAttrsOf(node)) {
       const value = href.value.trim();
+      const span = { start: href.start, end: href.end };
       if (FRAGMENT_RE.test(value) && value.length > 1) {
-        edits.push({
-          start: location.startOffset,
-          end: location.endOffset,
-          text: `href="about:srcdoc${attrEscape(value)}"`,
-        });
-      } else if (LISTED_SCHEME_RE.test(value)) {
+        edits.push({ ...span, text: `${href.name}="about:srcdoc${attrEscape(value)}"` });
+      } else if (LISTED_SCHEME_RE.test(value) && !extracted) {
+        extracted = true;
         const known = links.get(value);
         const index = known === undefined ? links.size : [...links.keys()].indexOf(value);
         if (known === undefined) links.set(value, { label: labelOf(node, value), href: value });
-        edits.push({
-          start: location.startOffset,
-          end: location.endOffset,
-          text: `data-pb-ext="${index}"`,
-        });
+        edits.push({ ...span, text: `data-pb-ext="${index}"` });
       } else {
-        edits.push({ start: location.startOffset, end: location.endOffset, text: "" });
+        edits.push({ ...span, text: "" });
       }
     }
   }
@@ -282,16 +300,13 @@ const publicEdits = (
       }
     }
     if (LINK_TAGS.has(node.tagName)) {
-      const href = node.attrs.find((attr) => attr.name === "href");
-      const location = where?.attrs?.["href"];
-      if (href !== undefined && location !== undefined) {
-        const value = href.value.trim();
-        const rewritten = rewriteInternal(value, page, outputs);
+      for (const href of hrefAttrsOf(node)) {
+        const rewritten = rewriteInternal(href.value.trim(), page, outputs);
         if (rewritten !== undefined) {
           edits.push({
-            start: location.startOffset,
-            end: location.endOffset,
-            text: `href="${attrEscape(rewritten)}"`,
+            start: href.start,
+            end: href.end,
+            text: `${href.name}="${attrEscape(rewritten)}"`,
           });
         }
       }

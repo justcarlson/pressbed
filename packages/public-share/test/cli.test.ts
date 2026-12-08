@@ -234,9 +234,30 @@ describe("pressbed-public command line", () => {
     expect(swept.code).toBe(0);
     expect(parseJson(swept.out)).toMatchObject({ ok: true, expired: 1, pending: 0, active: 0 });
     const text = readFileSync(prom, "utf8");
-    expect(text).toContain("sc_pressbed_public_sweep_success 1");
-    expect(text).toContain("sc_pressbed_public_expired_swept_total 1");
+    expect(text).toContain("pressbed_public_sweep_success 1");
+    expect(text).toContain("pressbed_public_expired_swept_total 1");
     expect(text).not.toContain(shareId);
+  });
+
+  it("writes metrics under a custom --prom-prefix and rejects a bad one", async () => {
+    const r = await rig();
+    const prom = join(r.dir, "custom.prom");
+    const ok = await r.run([
+      "sweep-expired",
+      "--json",
+      "--prom-file",
+      prom,
+      "--prom-prefix",
+      "fleet_share_",
+    ]);
+    expect(ok.code).toBe(0);
+    const text = readFileSync(prom, "utf8");
+    expect(text).toContain("fleet_share_sweep_success 1");
+    expect(text).not.toContain("pressbed_public_");
+    for (const bad of ["Fleet_", "fleet", "9fleet_", "fl eet_"]) {
+      const refused = await r.run(["sweep-expired", "--prom-file", prom, "--prom-prefix", bad]);
+      expect(refused.code).not.toBe(0);
+    }
   });
 
   it("prints no free text on a failed sweep with --json", async () => {
@@ -250,7 +271,7 @@ describe("pressbed-public command line", () => {
     expect(swept.code).toBe(1);
     expect(swept.err).toBe("");
     expect(parseJson(swept.out)).toEqual({ ok: false, code: "pages" });
-    expect(readFileSync(prom, "utf8")).toContain("sc_pressbed_public_sweep_success 0");
+    expect(readFileSync(prom, "utf8")).toContain("pressbed_public_sweep_success 0");
   });
 
   it("exports an offline capsule and prints the key apart from the file", async () => {

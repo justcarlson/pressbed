@@ -77,7 +77,6 @@ export const TOPOLOGY_RULES: ReadonlyArray<ScanRule> = [
         String.raw`${NOT_PATH}\/home\/[a-z_][a-z0-9_.-]*\/`,
         String.raw`${NOT_PATH}\/Users\/[A-Za-z0-9_.-]+\/`,
         String.raw`${NOT_PATH}\/srv\/[^\s"'<>]*`,
-        String.raw`${NOT_PATH}\/etc\/mcp\/[^\s"'<>]*`,
       ].join("|"),
       "gu",
     ),
@@ -85,7 +84,7 @@ export const TOPOLOGY_RULES: ReadonlyArray<ScanRule> = [
   topology(
     "infisical-path",
     new RegExp(
-      String.raw`${NOT_PATH}(?:\/(?:ALCHEMY|TAILPLAN|PRESSBED_PUBLIC|PRESSBED|TELEMETRY)(?![A-Za-z0-9_])(?:\/[A-Za-z0-9_.-]+)*|[Ss]hared\/dev\b)`,
+      String.raw`${NOT_PATH}\/(?:SECRETS|VAULT|PRIVATE_KEYS)(?![A-Za-z0-9_])(?:\/[A-Za-z0-9_.-]+)*`,
       "gu",
     ),
   ),

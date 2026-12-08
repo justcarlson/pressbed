@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Predicate } from "effect";
 import { HttpClient } from "effect/http";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -209,6 +210,37 @@ describe("publishPublic", () => {
     }),
   );
 
+  it.effect("keeps the live version in the next deployment when a --replace deployment fails", () =>
+    Effect.gen(function* () {
+      const { ops, fake, signer, provide, stateDir } = yield* setup;
+      const publish = (body: string, slug: string, replace: boolean) =>
+        provide(
+          publishPublic(ops, {
+            doc: doc(body),
+            ttl: "none",
+            slug,
+            replace,
+            signer,
+            rules: DEFAULT_RULES,
+          }),
+        );
+      yield* publish("<p>version one</p>", "my-doc", false);
+      fake.failDeployments = true;
+      const failure = yield* Effect.flip(publish("<p>version two</p>", "my-doc", true));
+      expect(Predicate.isTagged(failure, "PagesError")).toBe(true);
+      fake.failDeployments = false;
+      // An unrelated share rebuilds the whole site from the state folder.
+      yield* publish("<p>other</p>", "other-doc", false);
+
+      expect(fake.latest("p/my-doc/index.html")).toContain("version one");
+      expect(fake.latest("p/my-doc/index.html")).not.toContain("version two");
+      const mine = (yield* readLedger(stateDir)).entries.find((item) => item.slug === "my-doc");
+      expect(mine?.version).toBe(1);
+      const manifest = fake.latest("p/my-doc/manifest.sig.json") ?? "";
+      expect(createHash("sha256").update(manifest).digest("hex")).toBe(mine?.manifestSha256);
+    }),
+  );
+
   it.effect("picks a free slug when none is given", () =>
     Effect.gen(function* () {
       const { ops, signer, provide } = yield* setup;
@@ -300,6 +332,47 @@ describe("revoke", () => {
     }),
   );
 
+  it.effect("deletes a deployment that failed while it was polled and is in no entry", () =>
+    Effect.gen(function* () {
+      const { ops, fake, signer, provide } = yield* setup;
+      const a = yield* provide(
+        publishE2ee(ops, { doc: doc("<p>share a</p>"), ttl: "none", signer, rules: DEFAULT_RULES }),
+      );
+      // dep-2 is created on the server, then reading it fails: no ledger entry names it.
+      fake.failPolling = true;
+      const failure = yield* Effect.flip(
+        provide(
+          publishE2ee(ops, {
+            doc: doc("<p>share b</p>"),
+            ttl: "none",
+            signer,
+            rules: DEFAULT_RULES,
+          }),
+        ),
+      );
+      expect(Predicate.isTagged(failure, "PagesError")).toBe(true);
+      expect(fake.sites.has("dep-2")).toBe(true);
+      fake.failPolling = false;
+
+      expect((yield* provide(revoke(ops, a.shareId))).status).toBe("tombstoned");
+      expect([...fake.deleted].sort()).toEqual(["dep-1", "dep-2"]);
+      expect(fake.deleted.has("dep-3")).toBe(false);
+    }),
+  );
+
+  it.effect("stays revoking when the deployment list cannot be read", () =>
+    Effect.gen(function* () {
+      const { ops, fake, signer, provide } = yield* setup;
+      const a = yield* provide(
+        publishE2ee(ops, { doc: doc(), ttl: "none", signer, rules: DEFAULT_RULES }),
+      );
+      fake.failListing = true;
+      expect((yield* provide(revoke(ops, a.shareId))).status).toBe("revoking");
+      fake.failListing = false;
+      expect((yield* provide(sweep(ops))).pending).toBe(0);
+    }),
+  );
+
   it.effect("fails on an unknown ref", () =>
     Effect.gen(function* () {
       const { ops, provide } = yield* setup;
@@ -368,16 +441,20 @@ describe("sweep", () => {
       expect(fake.latest(`s/${old.shareId}.html`)).toBe(REVOKED_HTML);
       expect(fake.latest(`s/${keep.shareId}.html`)).toContain("pb-envelope");
       const text = readFileSync(prom, "utf8");
-      expect(text).toContain("sc_pressbed_public_sweep_success 1");
-      expect(text).toContain("sc_pressbed_public_expired_swept_total 1");
-      expect(text).toContain("sc_pressbed_public_active_shares 1");
+      expect(text).toContain("pressbed_public_sweep_success 1");
+      expect(text).toContain("pressbed_public_expired_swept_total 1");
+      expect(text).toContain("pressbed_public_active_shares 1");
+      const fleet = join(stateDir, "..", "metrics", "fleet.prom");
+      yield* provide(sweep(ops, fleet, "fleet_share_"));
+      expect(readFileSync(fleet, "utf8")).toContain("fleet_share_active_shares 1");
+      expect(readFileSync(fleet, "utf8")).not.toContain("pressbed_public_");
 
       clock.now = new Date(clock.now.getTime() + 9 * DAY);
       const second = yield* provide(sweep(ops, prom));
       expect(second).toEqual({ expired: 0, dropped: 1, pending: 0, active: 1 });
       expect(fake.latest(`s/${old.shareId}.html`)).toBeUndefined();
       expect(fake.latest(`s/${keep.shareId}.html`)).toBeDefined();
-      expect(readFileSync(prom, "utf8")).toContain("sc_pressbed_public_expired_swept_total 1");
+      expect(readFileSync(prom, "utf8")).toContain("pressbed_public_expired_swept_total 1");
       const statuses = listShares(yield* readLedger(stateDir))
         .map((item) => item.status)
         .sort();
@@ -394,7 +471,7 @@ describe("sweep", () => {
       fake.failDeployments = true;
       const failure = yield* Effect.flip(provide(sweep(ops, prom)));
       expect(Predicate.isTagged(failure, "PagesError")).toBe(true);
-      expect(readFileSync(prom, "utf8")).toContain("sc_pressbed_public_sweep_success 0");
+      expect(readFileSync(prom, "utf8")).toContain("pressbed_public_sweep_success 0");
       // The share is already `revoking`, so a later sweep finishes the job.
       fake.failDeployments = false;
       const retry = yield* provide(sweep(ops, prom));

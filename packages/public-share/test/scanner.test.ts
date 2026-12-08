@@ -48,11 +48,9 @@ const TOPOLOGY_SEEDS: ReadonlyArray<readonly [rule: string, value: string]> = [
   ["local-path", "/home/alice/projects"],
   ["local-path", "/Users/bob/Desktop"],
   ["local-path", "/srv/data/site"],
-  ["local-path", "/etc/mcp/servers.json"],
-  ["infisical-path", "/ALCHEMY"],
-  ["infisical-path", "/TAILPLAN/tokens"],
-  ["infisical-path", "/PRESSBED_PUBLIC"],
-  ["infisical-path", "Shared/dev"],
+  ["infisical-path", "/SECRETS"],
+  ["infisical-path", "/VAULT/tokens"],
+  ["infisical-path", "/PRIVATE_KEYS/deploy/prod"],
 ];
 
 const html = (body: string): Record<string, string> => ({

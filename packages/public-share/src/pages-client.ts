@@ -353,6 +353,50 @@ export const deploy = (
     );
   });
 
+const ProductionResult = Schema.Struct({
+  canonical_deployment: Schema.optionalKey(Schema.NullOr(Schema.Struct({ id: Schema.String }))),
+});
+const DeploymentList = Schema.Array(Schema.Struct({ id: Schema.String }));
+const MAX_LIST_PAGES = 50;
+
+export interface DeploymentListing {
+  /** Every deployment the project holds, the live one included. */
+  readonly ids: ReadonlyArray<string>;
+  /** The live production deployment, or `undefined` when the project names none. */
+  readonly productionId: string | undefined;
+}
+
+/**
+ * List every deployment of the project. A deployment that was created but failed while it was
+ * polled is in no ledger entry, so a revoke uses this list to find it. A page that adds no new id
+ * ends the loop, so it works whatever the page size is.
+ */
+export const listDeployments = (
+  target: PagesTarget,
+): Effect.Effect<DeploymentListing, PagesError, HttpClient.HttpClient> =>
+  Effect.gen(function* () {
+    const project = yield* send(authed(HttpClientRequest.get(base(target)), target.token)).pipe(
+      Effect.flatMap((reply) => require("Reading the project", reply)),
+      Effect.flatMap((result) => decodeResult("Reading the project", ProductionResult, result)),
+    );
+    const ids = new Set<string>();
+    for (let page = 1; page <= MAX_LIST_PAGES; page++) {
+      const items = yield* send(
+        authed(
+          HttpClientRequest.get(`${base(target)}/deployments?per_page=100&page=${page}`),
+          target.token,
+        ),
+      ).pipe(
+        Effect.flatMap((reply) => require("Listing the deployments", reply)),
+        Effect.flatMap((result) => decodeResult("Listing the deployments", DeploymentList, result)),
+      );
+      const before = ids.size;
+      for (const item of items) ids.add(item.id);
+      if (ids.size === before) break;
+    }
+    return { ids: [...ids], productionId: project.canonical_deployment?.id };
+  });
+
 export type DeleteOutcome = "deleted" | "active-production" | "already-gone";
 
 /**

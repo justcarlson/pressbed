@@ -23,7 +23,13 @@ import type { LoadedConfig } from "./config.ts";
 import { generateEd25519KeyPair } from "./crypto.ts";
 import { prepareSources } from "./html-prep.ts";
 import type { PreparedDoc } from "./html-prep.ts";
-import { atomicWrite, defaultStateDir, readLedger } from "./ledger.ts";
+import {
+  atomicWrite,
+  DEFAULT_PROM_PREFIX,
+  defaultStateDir,
+  PROM_PREFIX_PATTERN,
+  readLedger,
+} from "./ledger.ts";
 import { openShare, writeArchive } from "./open.ts";
 import {
   exportCapsule,
@@ -101,6 +107,7 @@ const OPTION_TABLE = {
   "url-stdin": { type: "boolean" },
   "i-approve-public-sharing": { type: "boolean" },
   "prom-file": { type: "string" },
+  "prom-prefix": { type: "string" },
   out: { type: "string" },
   kid: { type: "string" },
 } as const;
@@ -122,7 +129,7 @@ const ALLOWED: Readonly<Record<Command, ReadonlyArray<string>>> = {
     "i-approve-public-sharing",
   ],
   "revoke-public": [...COMMON],
-  "sweep-expired": [...COMMON, "prom-file"],
+  "sweep-expired": [...COMMON, "prom-file", "prom-prefix"],
   open: [...COMMON, "key-stdin", "url-stdin", "passphrase-stdin", "out"],
   "export-capsule": [
     ...COMMON,
@@ -145,7 +152,7 @@ Commands:
   publish-public <source> --i-approve-public-sharing [--public] [--ttl 14d] [--slug S] [--replace]
                  [--passphrase-stdin] [--allow-finding RULE:HASH] [--draft --base-url URL]
   revoke-public <share-id|slug>
-  sweep-expired [--prom-file PATH] [--json]
+  sweep-expired [--prom-file PATH] [--prom-prefix PREFIX] [--json]
   open <url|capsule.html> [--url-stdin] [--key-stdin] [--passphrase-stdin] [--out DIR]
   export-capsule <source> [--out FILE] [--ttl 14d] [--passphrase-stdin]
   list-public [--json]
@@ -385,7 +392,10 @@ const sweepCommand = (context: Context): Effect.Effect<void, unknown, HttpClient
     const ops = yield* opsFor(context, loaded);
     const promFile =
       context.values["prom-file"] === undefined ? undefined : resolve(context.values["prom-file"]);
-    const result = yield* sweep(ops, promFile);
+    const promPrefix = context.values["prom-prefix"] ?? DEFAULT_PROM_PREFIX;
+    if (!PROM_PREFIX_PATTERN.test(promPrefix))
+      return yield* usage("--prom-prefix must be lower case words that end in an underscore.");
+    const result = yield* sweep(ops, promFile, promPrefix);
     print(
       context,
       `expired ${result.expired}, dropped ${result.dropped}, pending ${result.pending}, active ${result.active}`,

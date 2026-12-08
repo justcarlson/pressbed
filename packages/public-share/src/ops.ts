@@ -28,6 +28,7 @@ import type { PreparedDoc } from "./html-prep.ts";
 import {
   readBundlesFor,
   readCounters,
+  readPublicBundle,
   readEnvelopesFor,
   readLedger,
   removeEnvelope,
@@ -40,7 +41,7 @@ import {
   writeMetricsFile,
   writePublicBundle,
 } from "./ledger.ts";
-import { deleteDeployment, deploy, tombstoneServed } from "./pages-client.ts";
+import { deleteDeployment, deploy, listDeployments, tombstoneServed } from "./pages-client.ts";
 import type { PagesOptions, PagesTarget } from "./pages-client.ts";
 import { buildPublicBundle } from "./public-bundle.ts";
 import { DEFAULT_RULES, loadScannerRules, scanPages } from "./scanner.ts";
@@ -313,16 +314,24 @@ export const publishPublic = (
       manifestSha256: bundle.manifestSha256,
       kid: input.signer.kid,
     };
+    // A replace overwrites the folder of the live version. Keep its files, so a failed deployment
+    // puts them back and the next deployment still carries the version that is live.
+    const priorFiles =
+      previous === undefined ? undefined : yield* readPublicBundle(ops.stateDir, slug);
     yield* writePublicBundle(ops.stateDir, slug, bundle.files);
     const next = upsertEntry(ledger, entry);
     yield* writeLedger(ops.stateDir, next);
-    const undo =
+    const restoreFiles =
       previous === undefined
-        ? removePublicBundle(ops.stateDir, slug).pipe(
-            Effect.flatMap(() => writeLedger(ops.stateDir, ledger)),
-            Effect.ignore,
-          )
-        : writeLedger(ops.stateDir, ledger).pipe(Effect.ignore);
+        ? removePublicBundle(ops.stateDir, slug)
+        : priorFiles === undefined
+          ? Effect.void
+          : writePublicBundle(ops.stateDir, slug, priorFiles);
+    const undo = restoreFiles.pipe(
+      Effect.ignore,
+      Effect.flatMap(() => writeLedger(ops.stateDir, ledger)),
+      Effect.ignore,
+    );
     const deploymentId = yield* deployAll(ops, next).pipe(Effect.tapError(() => undo));
     yield* writeLedger(ops.stateDir, trackDeployment(next, deploymentId));
     return { shareId, slug, url: bundle.url, expiresAt };
@@ -354,6 +363,22 @@ const reconcile = (ops: Ops, ledger: Ledger): Run<{ ledger: Ledger; pending: num
   Effect.gen(function* () {
     let current = ledger;
     let pending = 0;
+    // A deployment that failed while it was polled sits in no entry. Any older deployment may hold
+    // the revoked share, so every deployment but the live one goes, tracked or not. A failed
+    // listing leaves the share `revoking` for the next sweep.
+    let untracked: ReadonlyArray<string> | undefined;
+    const listUntracked = Effect.gen(function* () {
+      if (untracked === undefined) {
+        const listing = yield* listDeployments(ops.target).pipe(
+          Effect.catch(() => Effect.succeed(undefined)),
+        );
+        untracked =
+          listing === undefined
+            ? undefined
+            : listing.ids.filter((id) => id !== listing.productionId);
+      }
+      return untracked;
+    });
     for (const entry of ledger.entries.filter((item) => item.status === "revoking")) {
       if (entry.tombstoneDeployed !== true) {
         pending += 1;
@@ -365,6 +390,18 @@ const reconcile = (ops: Ops, ledger: Ledger): Run<{ ledger: Ledger; pending: num
           Effect.catch(() => Effect.succeed("failed" as const)),
         );
         if (outcome === "active-production" || outcome === "failed") clean = false;
+      }
+      const others = yield* listUntracked;
+      if (others === undefined) clean = false;
+      else {
+        for (const id of others) {
+          if (entry.deploymentIds.includes(id)) continue;
+          const outcome = yield* deleteDeployment(ops.target, id).pipe(
+            Effect.catch(() => Effect.succeed("failed" as const)),
+          );
+          // The live deployment carries the inert bytes, so refusing to delete it is fine here.
+          if (outcome === "failed") clean = false;
+        }
       }
       const served =
         clean &&
@@ -455,7 +492,11 @@ export interface SweepResult {
  * Expire what is due, drop tombstones that have aged out, deploy once if the site changed and
  * finish pending revocations. The metrics file is written whether the sweep passes or fails.
  */
-export const sweep = (ops: Ops, promFile?: string): Run<SweepResult, OpsError> => {
+export const sweep = (
+  ops: Ops,
+  promFile?: string,
+  promPrefix?: string,
+): Run<SweepResult, OpsError> => {
   const body = Effect.gen(function* () {
     const now = ops.now();
     let ledger = yield* readLedger(ops.stateDir);
@@ -505,6 +546,7 @@ export const sweep = (ops: Ops, promFile?: string): Run<SweepResult, OpsError> =
               timestampSeconds: ops.now().getTime() / 1000,
               ledger,
               expiredSweptTotal: counters.expiredSweptTotal,
+              ...(promPrefix === undefined ? {} : { prefix: promPrefix }),
             }),
           ),
           Effect.ignore,

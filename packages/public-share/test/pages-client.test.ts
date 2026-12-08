@@ -2,7 +2,6 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect, Predicate } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
-import { blake3Hex } from "../src/blake3.ts";
 import {
   ERR_ACTIVE_PRODUCTION,
   ERR_NOT_FOUND,
@@ -119,11 +118,14 @@ describe("pages client", () => {
     expect(extensionOf("a/b/index.html")).toBe("html");
     expect(extensionOf("README")).toBe("");
     expect(extensionOf(".hidden")).toBe("");
-    const bytes = Uint8Array.from([1, 2, 3]);
-    expect(assetKey("x.png", bytes)).toBe(
-      blake3Hex(Buffer.from(bytes).toString("base64") + "png").slice(0, 32),
+    // Independent vector: the reference BLAKE3 (PyPI `blake3`, which also returns the official
+    // empty-input digest af1349b9...3262) of "aGVsbG8=html" is
+    // a2b82584e50075886b08927390f2f573607ceb153d42f92fc41c056339fa21c3. The key is its first 32 hex.
+    expect(assetKey("/index.html", "hello")).toBe("a2b82584e50075886b08927390f2f573");
+    expect(assetKey("/index.html", new TextEncoder().encode("hello"))).toBe(
+      "a2b82584e50075886b08927390f2f573",
     );
-    expect(assetKey("x.png", bytes)).toHaveLength(32);
+    expect(assetKey("x.png", Uint8Array.from([1, 2, 3]))).toHaveLength(32);
   });
 
   it("keeps special files out of the asset manifest and holds _headers apart", () => {

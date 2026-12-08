@@ -16,6 +16,10 @@ export class FakePages {
   /** When true, the live hosts keep serving the old site. */
   warm = false;
   failDeployments = false;
+  /** When true, a deployment is created on the server but reading its stage answers 500. */
+  failPolling = false;
+  /** When true, listing the deployments answers 500. */
+  failListing = false;
   posts = 0;
   deletes: string[] = [];
 
@@ -40,7 +44,18 @@ export class FakePages {
       if (url.host !== "api.test") return this.serve(url, reply);
       if (this.failDeployments) return failure(500, 1);
       if (request.method === "GET" && path.endsWith("/pages/projects/proj"))
-        return ok({ production_branch: "main" });
+        return ok({
+          production_branch: "main",
+          canonical_deployment: this.sites.size === 0 ? null : { id: `dep-${this.sites.size}` },
+        });
+      if (request.method === "GET" && path.endsWith("/deployments") && this.failListing)
+        return failure(500, 1);
+      if (request.method === "GET" && path.endsWith("/deployments"))
+        return ok(
+          url.searchParams.get("page") !== "1" && url.searchParams.has("page")
+            ? []
+            : [...this.sites.keys()].filter((id) => !this.deleted.has(id)).map((id) => ({ id })),
+        );
       if (path.endsWith("/upload-token")) return ok({ jwt: "jwt" });
       if (path.endsWith("/assets/check-missing"))
         return ok(
@@ -77,6 +92,8 @@ export class FakePages {
         return ok({ id, url: `https://${id}.proj.pages.dev` });
       }
       const match = /\/deployments\/([^/]+)$/u.exec(path);
+      if (request.method === "GET" && match?.[1] !== undefined && this.failPolling)
+        return failure(500, 1);
       if (request.method === "GET" && match?.[1] !== undefined)
         return ok({
           id: match[1],

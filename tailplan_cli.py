@@ -4063,6 +4063,8 @@ PUBLIC_SHARE_COMMANDS = frozenset({
     "publish-public", "revoke-public", "sweep-expired", "open", "export-capsule", "list-public",
 })
 PUBLIC_SHARE_BINARY = "pressbed-public"
+# These two read a private draft, so they get the stored key for their server.
+PUBLIC_SHARE_DRAFT_COMMANDS = frozenset({"publish-public", "export-capsule"})
 EXIT_PUBLIC_SHARE_MISSING = 69  # EX_UNAVAILABLE
 
 
@@ -4091,12 +4093,19 @@ def public_share_main(argv: list[str]) -> int:
         )
         return EXIT_PUBLIC_SHARE_MISSING
     env = dict(os.environ)
-    if argv[0] == "publish-public":
-        base_url = _option_value(argv, "--base-url")
-        try:
-            base_url = base_url or default_base_url()
-        except (ConfigurationFailure, OSError):
-            base_url = None
+    if argv[0] in PUBLIC_SHARE_DRAFT_COMMANDS:
+        # The server is --base-url, then PRESSBED_BASE_URL (or TAILPLAN_BASE_URL), then the stored
+        # default. The key is looked up for that same server, so one server never gets another's key.
+        base_url = (
+            _option_value(argv, "--base-url")
+            or env.get("PRESSBED_BASE_URL")
+            or env.get("TAILPLAN_BASE_URL")
+        )
+        if not base_url:
+            try:
+                base_url = default_base_url()
+            except (ConfigurationFailure, OSError):
+                base_url = None
         if base_url and not (env.get("PRESSBED_BASE_URL") or env.get("TAILPLAN_BASE_URL")):
             env["PRESSBED_BASE_URL"] = base_url
         if not (env.get("PRESSBED_API_KEY") or env.get("TAILPLAN_API_KEY")):

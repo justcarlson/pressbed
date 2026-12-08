@@ -196,12 +196,12 @@ describe("ledger", () => {
         ledger,
         expiredSweptTotal: 7,
       });
-      expect(text).toContain("sc_pressbed_public_sweep_success 1\n");
-      expect(text).toContain("sc_pressbed_public_sweep_timestamp_seconds 1700000000\n");
-      expect(text).toContain("sc_pressbed_public_active_shares 2\n");
-      expect(text).toContain("sc_pressbed_public_tombstones 2\n");
-      expect(text).toContain("sc_pressbed_public_expired_swept_total 7\n");
-      expect(text).toContain("# TYPE sc_pressbed_public_expired_swept_total counter");
+      expect(text).toContain("pressbed_public_sweep_success 1\n");
+      expect(text).toContain("pressbed_public_sweep_timestamp_seconds 1700000000\n");
+      expect(text).toContain("pressbed_public_active_shares 2\n");
+      expect(text).toContain("pressbed_public_tombstones 2\n");
+      expect(text).toContain("pressbed_public_expired_swept_total 7\n");
+      expect(text).toContain("# TYPE pressbed_public_expired_swept_total counter");
       expect(text).not.toContain(id);
       const dir = temp();
       const file = join(dir, "metrics", "pressbed.prom");
@@ -211,7 +211,17 @@ describe("ledger", () => {
         ledger,
         expiredSweptTotal: 0,
       });
-      expect(readFileSync(file, "utf8")).toContain("sc_pressbed_public_sweep_success 0\n");
+      expect(readFileSync(file, "utf8")).toContain("pressbed_public_sweep_success 0\n");
+      const custom = renderMetrics({
+        success: true,
+        timestampSeconds: 1,
+        ledger,
+        expiredSweptTotal: 0,
+        prefix: "fleet_share_",
+      });
+      expect(custom).toContain("fleet_share_sweep_success 1\n");
+      expect(custom).toContain("# TYPE fleet_share_tombstones gauge");
+      expect(custom).not.toContain("pressbed_public_");
       expect(readdirSync(join(dir, "metrics"))).toEqual(["pressbed.prom"]);
     }),
   );

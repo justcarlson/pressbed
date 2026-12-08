@@ -91,6 +91,57 @@ def test_publish_public_takes_the_key_from_the_stored_credentials(isolated, monk
     assert KEY not in " ".join(seen["argv"])
 
 
+def store_key(base_url: str, key: str, *, make_default: bool = True) -> None:
+    cli.save_credentials(base_url, key, make_default=make_default)
+
+
+def test_an_env_server_never_gets_the_default_servers_key(isolated, monkeypatch):
+    record = install_fake(isolated, monkeypatch)
+    store_key("https://default.example.test", KEY)
+    monkeypatch.setenv("PRESSBED_BASE_URL", "https://other.example.test")
+    for command in ("publish-public", "export-capsule"):
+        assert cli.main([command, "draft1"]) == 7
+        seen = json.loads(record.read_text())
+        assert seen["key"] is None
+        assert seen["base"] == "https://other.example.test"
+
+
+def test_the_legacy_env_server_never_gets_the_default_servers_key(isolated, monkeypatch):
+    record = install_fake(isolated, monkeypatch)
+    store_key("https://default.example.test", KEY)
+    monkeypatch.setenv("TAILPLAN_BASE_URL", "https://other.example.test")
+    assert cli.main(["publish-public", "draft1"]) == 7
+    assert json.loads(record.read_text())["key"] is None
+
+
+def test_the_flag_server_beats_the_env_server_for_the_key(isolated, monkeypatch):
+    record = install_fake(isolated, monkeypatch)
+    store_key("https://default.example.test", "tp_default", make_default=True)
+    store_key("https://flag.example.test", KEY, make_default=False)
+    monkeypatch.setenv("PRESSBED_BASE_URL", "https://other.example.test")
+    assert cli.main(["publish-public", "draft1", "--base-url=https://flag.example.test"]) == 7
+    assert json.loads(record.read_text())["key"] == KEY
+
+
+def test_publish_public_uses_the_stored_default_server_and_key(isolated, monkeypatch):
+    record = install_fake(isolated, monkeypatch)
+    store_key("https://default.example.test", KEY)
+    assert cli.main(["publish-public", "draft1"]) == 7
+    seen = json.loads(record.read_text())
+    assert (seen["key"], seen["base"]) == (KEY, "https://default.example.test")
+
+
+def test_export_capsule_gets_the_stored_key_for_its_server(isolated, monkeypatch):
+    record = install_fake(isolated, monkeypatch)
+    store_key("https://default.example.test", "tp_default")
+    store_key("https://capsule.example.test", KEY, make_default=False)
+    arguments = ["export-capsule", "draft1", "--base-url", "https://capsule.example.test"]
+    assert cli.main(arguments) == 7
+    seen = json.loads(record.read_text())
+    assert (seen["key"], seen["base"]) == (KEY, "https://capsule.example.test")
+    assert KEY not in " ".join(seen["argv"])
+
+
 def test_other_commands_never_receive_the_api_key(isolated, monkeypatch):
     record = install_fake(isolated, monkeypatch)
     token =isolated / "token"

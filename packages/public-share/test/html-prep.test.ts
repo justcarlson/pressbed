@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { neutralizeLinks, prepareSources } from "../src/html-prep.ts";
+import { neutralizeLinks, preparePublicPages, prepareSources } from "../src/html-prep.ts";
 import type { PreparedDoc } from "../src/html-prep.ts";
 
 const page = (body: string): string =>
@@ -136,6 +136,50 @@ describe("neutralizeLinks", () => {
     expect(out.externalLinks).toEqual([]);
   });
 
+  it("rewrites an SVG <a xlink:href> fragment to about:srcdoc", () => {
+    const out = neutralizeLinks(
+      doc({
+        "index.html": page(
+          '<svg xmlns:xlink="http://www.w3.org/1999/xlink"><a xlink:href="#sec-1"><text>Go</text></a></svg><h2 id="sec-1">S</h2>',
+        ),
+      }),
+    );
+    expect(out.pages["index.html"]).toContain('<a xlink:href="about:srcdoc#sec-1">');
+  });
+
+  it("moves an SVG <a xlink:href> external link into the archive", () => {
+    const out = neutralizeLinks(
+      doc({
+        "index.html": page(
+          '<svg xmlns:xlink="http://www.w3.org/1999/xlink"><a xlink:href="https://docs.example.test/svg"><text>Chart docs</text></a></svg>',
+        ),
+      }),
+    );
+    const html = out.pages["index.html"] ?? "";
+    expect(html).not.toContain("docs.example.test");
+    expect(html).not.toContain("xlink:href");
+    expect(html).toContain('data-pb-ext="0"');
+    expect(out.externalLinks).toEqual([
+      { label: "Chart docs", href: "https://docs.example.test/svg" },
+    ]);
+  });
+
+  it("handles both href and xlink:href on one SVG <a>, and drops other xlink targets", () => {
+    const out = neutralizeLinks(
+      doc({
+        "index.html": page(
+          '<svg><a href="https://one.example.test" xlink:href="https://two.example.test"><text>x</text></a><a xlink:href="javascript:alert(1)"><text>j</text></a><a xlink:href="other.html"><text>o</text></a></svg>',
+        ),
+      }),
+    );
+    const html = out.pages["index.html"] ?? "";
+    expect(html).not.toContain("example.test");
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain("other.html");
+    expect(html).not.toMatch(/href=/u);
+    expect(out.externalLinks.map((link) => link.href)).toEqual(["https://one.example.test"]);
+  });
+
   it("does not change its input", () => {
     const input = doc({ "index.html": page('<a href="https://x.example.test">x</a>') });
     const before = input.pages["index.html"];
@@ -143,4 +187,24 @@ describe("neutralizeLinks", () => {
     expect(input.pages["index.html"]).toBe(before);
     expect(input.externalLinks).toEqual([]);
   });
+});
+
+describe("preparePublicPages links", () => {
+  it.effect("rewrites an SVG <a xlink:href> to an internal page as a clean URL", () =>
+    Effect.gen(function* () {
+      const out = yield* preparePublicPages(
+        doc({
+          "index.html": page(
+            '<svg xmlns:xlink="http://www.w3.org/1999/xlink"><a xlink:href="other.html#part"><text>o</text></a><a href="other.html"><text>p</text></a><a xlink:href="https://e.example.test/x.html"><text>e</text></a></svg>',
+          ),
+          "other.html": page("<p>other</p>"),
+        }),
+      );
+      const html = out.pages["index.html"] ?? "";
+      expect(html).toContain('xlink:href="other#part"');
+      expect(html).toContain('<a href="other">');
+      expect(html).toContain('xlink:href="https://e.example.test/x.html"');
+      expect(html).not.toContain("other.html");
+    }),
+  );
 });

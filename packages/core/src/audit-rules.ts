@@ -44,7 +44,12 @@ export const AUDIT_REASONS = [
   "token",
   "no_matching_rule",
   "invalid_login",
+  "scan_blocked",
 ] as const;
+/** The two external share modes: an encrypted link, or a public page. */
+export const AUDIT_SHARE_MODES = ["e2ee", "public"] as const;
+/** The configured external hosts, by key. */
+export const AUDIT_SHARE_HOSTS = ["s", "share"] as const;
 export const AUDIT_ACTIONS = [
   "delete",
   "disable",
@@ -80,6 +85,10 @@ export const AUDIT_DETAIL_KEYS = [
   "ui_css_bytes",
   "custom_css_bytes",
   "has_dark_mode",
+  "share_mode",
+  "share_host",
+  // Never `has_passphrase`: AUDIT_KEY_NAME_RE refuses a key that ends in `passphrase`.
+  "passphrase_protected",
 ] as const;
 
 export const AUDIT_ID_RE = /^[A-Za-z0-9_.:-]{1,80}$/u;

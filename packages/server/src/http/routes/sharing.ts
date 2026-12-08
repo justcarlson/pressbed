@@ -34,6 +34,7 @@ import { parseQs } from "../pyurl.ts";
 import { json, prefixOf, redirect } from "../reply.ts";
 import { DASHBOARD_THEMES, WORKSPACE_RE, safeNextPath } from "../security.ts";
 import { auditEvent, cookieValue, notFoundReply, wantsJson } from "../session.ts";
+import { mayExternalShare, publicSharingOf } from "./public-shares.ts";
 
 const { EMAIL_RE, GRANT_ROLES, TAILSCALE_LOGIN_RE, normalizeGrant, revokeValue } = Schemas;
 
@@ -280,6 +281,9 @@ export const sharingPayload = (
     if (role === "owner") {
       payload["seenBy"] = yield* seenBy(ctx, draft);
     }
+    if (!truthy(identity.passive) && mayExternalShare(identity, role)) {
+      payload["publicSharing"] = yield* publicSharingOf(ctx, draft);
+    }
     return payload;
   });
 
@@ -501,7 +505,11 @@ export const sharePage = (
     });
     const title = asString(draft["title"]) ?? asString(draft["draftId"]) ?? "Draft";
     const rendered = yield* renderManagement(
-      shareProps(chrome, { title: title === "" ? "Draft" : title, role, returnPath }, sharing),
+      shareProps(
+        chrome,
+        { title: title === "" ? "Draft" : title, role, returnPath, tab: query["tab"] },
+        sharing,
+      ),
       nonce,
       "Share",
     );

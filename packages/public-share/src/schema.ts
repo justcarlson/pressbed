@@ -73,7 +73,7 @@ const BASE64URL_RE = /^[A-Za-z0-9_-]*$/u;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/u;
 const KID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
 const HOST_RE = /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?$/u;
-const FINDING_RE = /^[a-z0-9][a-z0-9-]{1,40}:[0-9a-f]{8}$/u;
+export const FINDING_RE = /^[a-z0-9][a-z0-9-]{1,40}:[0-9a-f]{8}$/u;
 
 /** 128 bits from a CSPRNG, as 22 base64url characters. */
 export const ShareId = Schema.String.check(Schema.isPattern(SHARE_ID_RE));
@@ -194,6 +194,10 @@ export const PublicConfigJson = Schema.fromJsonString(PublicConfig);
 
 // --- Ledger ------------------------------------------------------------------------------------
 
+/** A key of `PublicConfig.hosts`. */
+export const HostKey = Schema.Literals(["s", "share"]);
+export type HostKey = typeof HostKey.Type;
+
 export const EntryStatus = Schema.Literals(["active", "revoking", "tombstoned", "dropped"]);
 export type EntryStatus = typeof EntryStatus.Type;
 
@@ -216,6 +220,14 @@ export const LedgerEntry = Schema.Struct({
   manifestSha256: Sha256Hex,
   kid: Kid,
   allowedFindings: Schema.optionalKey(Schema.Array(FindingToken)),
+  /** The server draft this share was published from. Absent for a CLI share. */
+  draftId: Schema.optionalKey(Schema.String),
+  draftVersion: Schema.optionalKey(Schema.Int),
+  /** Which configured host serves the share. Absent means the mode default. */
+  hostKey: Schema.optionalKey(HostKey),
+  /** True when the e2ee envelope also needs a passphrase. The passphrase itself is never kept. */
+  hasPassphrase: Schema.optionalKey(Schema.Boolean),
+  createdByAccountId: Schema.optionalKey(Schema.String),
 });
 export type LedgerEntry = typeof LedgerEntry.Type;
 

@@ -84,9 +84,9 @@ const fetchPage = (
 ): Effect.Effect<string, UsageError | CryptoError, HttpClient.HttpClient> =>
   Effect.gen(function* () {
     const url = new URL(location);
-    // Only the configured share host. The key ring comes from the config, so another host would
-    // fail the signature check anyway, but a clear error is better.
-    if (url.host !== config.hosts.s)
+    // Only a configured host. The key ring comes from the config, so another host would fail the
+    // signature check anyway, but a clear error is better.
+    if (url.host !== config.hosts.s && url.host !== config.hosts.share)
       return yield* usage("The share URL is not on the configured share host.");
     const match = /^\/s\/([A-Za-z0-9_-]{22})\/?$/u.exec(url.pathname);
     if (match?.[1] === undefined || !SHARE_ID_RE.test(match[1]))

@@ -99,11 +99,26 @@ export const detailProps = (chrome: Chrome, detail: Doc, sharing: Doc, role: str
 /** The standalone share page. */
 export const shareProps = (
   chrome: Chrome,
-  input: { readonly title: string; readonly role: string; readonly returnPath: string },
+  input: {
+    readonly title: string;
+    readonly role: string;
+    readonly returnPath: string;
+    /** `?tab=`: `internet` opens the Internet tab. */
+    readonly tab?: string | undefined;
+  },
   sharing: Doc,
 ): AppProps => ({
   chrome,
-  page: { _tag: "Share", share: { ...input, sharing: normalizeSharing(sharing) } },
+  page: {
+    _tag: "Share",
+    share: {
+      title: input.title,
+      role: input.role,
+      returnPath: input.returnPath,
+      tab: input.tab === "internet" ? "internet" : "tailnet",
+      sharing: normalizeSharing(sharing),
+    },
+  },
 });
 
 /** The connect page. `commands` holds the browser and self-host commands only: never a code. */

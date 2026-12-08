@@ -1,6 +1,6 @@
 /** Fixtures and a recording `Browser` for the management app tests. */
 import { Effect, Layer } from "effect";
-import { Browser, type BrowserApi } from "../../src/ui/browser.ts";
+import { Browser, type BrowserApi, type DetailedJson } from "../../src/ui/browser.ts";
 import type { AppProps, Chrome, Draft, ShareOutcome } from "../../src/ui/model.ts";
 import { dashboardProps } from "../../src/ui/session.ts";
 
@@ -64,6 +64,9 @@ export interface Calls {
   readonly focused: Array<string>;
   readonly copied: Array<string>;
   readonly shared: Array<{ readonly title: string; readonly url: string }>;
+  readonly unload: Array<boolean>;
+  readonly revealed: Array<string>;
+  readonly selected: Array<string>;
 }
 
 export const makeCalls = (): Calls => ({
@@ -75,13 +78,24 @@ export const makeCalls = (): Calls => ({
   focused: [],
   copied: [],
   shared: [],
+  unload: [],
+  revealed: [],
+  selected: [],
 });
 
 export interface RecordingBrowserOptions {
   readonly canShare?: boolean;
   readonly shareOutcome?: ShareOutcome;
   readonly copyOk?: boolean;
+  /** Answers `getJsonDetailed` and `postJsonDetailed`. Unset: a failed request. */
+  readonly detailed?: (method: "GET" | "POST", path: string, body: unknown) => DetailedJson;
 }
+
+const NO_ANSWER: DetailedJson = {
+  ok: false,
+  status: 500,
+  data: { ok: false, error: "No answer." },
+};
 
 /** A `Browser` that records what the app asks of the page. `json` answers `getJson`. */
 export const recordingBrowser = (
@@ -108,10 +122,22 @@ export const recordingBrowser = (
           calls.posts.push({ path, csrf, body });
           return answer?.(path, body);
         }),
+      getJsonDetailed: (path) =>
+        Effect.sync(() => {
+          calls.fetched.push(path);
+          return options.detailed?.("GET", path, undefined) ?? NO_ANSWER;
+        }),
+      postJsonDetailed: (path, csrf, body) =>
+        Effect.sync(() => {
+          calls.posts.push({ path, csrf, body });
+          return options.detailed?.("POST", path, body) ?? NO_ANSWER;
+        }),
+      setBeforeUnload: (active) => Effect.sync(() => void calls.unload.push(active)),
+      selectText: (selector) => Effect.sync(() => void calls.selected.push(selector)),
       navigate: (href) => Effect.sync(() => void calls.navigations.push(href)),
       replaceUrl: (path) => Effect.sync(() => void calls.urls.push(path)),
       focus: (selector) => Effect.sync(() => void calls.focused.push(selector)),
-      reveal: () => Effect.void,
+      reveal: (selector) => Effect.sync(() => void calls.revealed.push(selector)),
       submit: () => Effect.void,
       applyTheme: (theme) => Effect.sync(() => void calls.themes.push(theme)),
       shownTheme: Effect.succeed("dark"),

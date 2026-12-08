@@ -28,6 +28,8 @@ export interface SourcePage {
 export interface PrepOptions {
   readonly entry?: string | undefined;
   readonly theme?: string | undefined;
+  /** Use this title in place of the first page title, such as the title of a server draft. */
+  readonly titleOverride?: string | undefined;
 }
 
 export interface PreparedDoc {
@@ -99,7 +101,9 @@ export const prepareSources = (
     const requested = options.entry === undefined ? undefined : htmlPathOf(options.entry);
     const entry = requested ?? (names.includes("index.html") ? "index.html" : (names[0] ?? ""));
     if (!(entry in pages)) return yield* prepFail(`The entry page ${entry} is not in the share.`);
-    return { entry, pages, externalLinks: [], title: firstTitle === "" ? entry : firstTitle };
+    const override = options.titleOverride?.trim() ?? "";
+    const title = override !== "" ? override : firstTitle === "" ? entry : firstTitle;
+    return { entry, pages, externalLinks: [], title };
   });
 
 // --- Mode 1 link handling ---------------------------------------------------------------------

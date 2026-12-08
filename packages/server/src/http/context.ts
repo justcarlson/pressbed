@@ -14,6 +14,7 @@ import type { StoreShape } from "../store/store.ts";
 import type { Doc } from "../store/util.ts";
 import type { ServerConfig } from "./config.ts";
 import type { PreviewCardShape } from "./preview-card.ts";
+import type { PublicShareShape } from "./public-share-contract.ts";
 
 export type Header = readonly [name: string, value: string];
 
@@ -73,6 +74,15 @@ export interface WriteFence {
    * `set(true)` waits for the count to reach zero.
    */
   readonly admit: <A, E, R>(write: Effect.Effect<A, E, R>) => Effect.Effect<Option.Option<A>, E, R>;
+  /**
+   * Like `admit`, but also admits `write` while a freeze waits, as long as an admitted write is
+   * still running. Call it only from inside an admitted write, to hand follow-up work to a
+   * background fiber: the freeze has not returned yet, so it waits for this write too. Gives
+   * `None` only after a freeze has returned.
+   */
+  readonly admitNested: <A, E, R>(
+    write: Effect.Effect<A, E, R>,
+  ) => Effect.Effect<Option.Option<A>, E, R>;
 }
 
 interface FenceState {
@@ -102,6 +112,24 @@ export const makeWriteFence = (
       (gates) =>
         Effect.forEach(gates, (gate) => Deferred.succeed(gate, undefined), { discard: true }),
     );
+    /** Count `write` in, or refuse it. `nested` also counts it in while a freeze still waits. */
+    const guarded = <A, E, R>(
+      write: Effect.Effect<A, E, R>,
+      nested: boolean,
+    ): Effect.Effect<Option.Option<A>, E, R> =>
+      Effect.uninterruptibleMask((restore) =>
+        Effect.flatMap(
+          Ref.modify(state, (current): [boolean, FenceState] =>
+            current.readOnly && !(nested && current.active > 0)
+              ? [false, current]
+              : [true, { ...current, active: current.active + 1 }],
+          ),
+          (admitted): Effect.Effect<Option.Option<A>, E, R> =>
+            admitted
+              ? restore(write).pipe(Effect.map(Option.some), Effect.ensuring(release))
+              : Effect.succeed(Option.none()),
+        ),
+      );
     return {
       isReadOnly: Effect.map(Ref.get(state), (current) => current.readOnly),
       set: (readOnly: boolean) =>
@@ -124,20 +152,8 @@ export const makeWriteFence = (
               : Ref.update(state, (current) => ({ ...current, readOnly: false })),
           ),
         ),
-      admit: <A, E, R>(write: Effect.Effect<A, E, R>) =>
-        Effect.uninterruptibleMask((restore) =>
-          Effect.flatMap(
-            Ref.modify(state, (current): [boolean, FenceState] =>
-              current.readOnly
-                ? [false, current]
-                : [true, { ...current, active: current.active + 1 }],
-            ),
-            (admitted): Effect.Effect<Option.Option<A>, E, R> =>
-              admitted
-                ? restore(write).pipe(Effect.map(Option.some), Effect.ensuring(release))
-                : Effect.succeed(Option.none()),
-          ),
-        ),
+      admit: <A, E, R>(write: Effect.Effect<A, E, R>) => guarded(write, false),
+      admitNested: <A, E, R>(write: Effect.Effect<A, E, R>) => guarded(write, true),
     };
   });
 
@@ -165,6 +181,8 @@ export interface Shared {
   readonly deviceSources: Map<string, number>;
   /** The 12-character build id, from the server entry file and the web assets. */
   readonly buildId: string;
+  /** Internet links. Absent when `PRESSBED_PUBLIC_*` is not set, and on a Worker. */
+  readonly publicShare?: PublicShareShape | undefined;
 }
 
 /** The request, as a route sees it. */

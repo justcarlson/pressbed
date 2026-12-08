@@ -3,7 +3,7 @@
  * command palette. The server renders it from `AppProps`; the browser hydrates the same props.
  * Everything outside the view goes through the `Browser` service, so tests swap in a fake.
  */
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Predicate, Schema } from "effect";
 import { fromEffect } from "effect/Stream";
 import { Command, Component, Subscription } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
@@ -21,10 +21,13 @@ import {
   type Draft,
   draftPath,
   normalizeDashboard,
+  normalizeFindings,
+  normalizePublicSharing,
   normalizeSharing,
   openHref,
   pathPrefix,
   Page,
+  type PublicSharing,
   queryOf,
   type Theme,
 } from "./model.ts";
@@ -39,7 +42,7 @@ import {
 } from "./state.ts";
 import { connectPage } from "./connect.ts";
 import { detailPage } from "./detail.ts";
-import { pickValue, sharePage } from "./share.ts";
+import { BANNER_KEY, pickValue, sharePage } from "./share.ts";
 import { activatePage, dashboardPage, keysPage, palette, shell } from "./views.ts";
 
 /**
@@ -384,6 +387,219 @@ export class ResetCopy extends Command.Service<ResetCopy>()("pressbed/ui/ResetCo
   );
 }
 
+// ---------------------------------------------------------------------------------------------
+// Internet links
+// ---------------------------------------------------------------------------------------------
+
+const publicSharesPath = (id: string): string =>
+  `/dashboard/drafts/${encodeURIComponent(id)}/public-shares`;
+
+const field = (data: unknown, key: string): unknown =>
+  typeof data === "object" && data !== null && !Array.isArray(data)
+    ? (data as Readonly<Record<string, unknown>>)[key]
+    : undefined;
+
+const textField = (data: unknown, key: string): string => {
+  const value = field(data, key);
+  return typeof value === "string" ? value : "";
+};
+
+const errorOf = (data: unknown, fallback: string): string => {
+  const message = textField(data, "error");
+  return message === "" ? fallback : message;
+};
+
+/** The poll interval and its cap: 800 polls is ten minutes. */
+const POLL_EVERY = "750 millis";
+const POLL_LIMIT = 800;
+
+/** Pre-scan and queue a new internet link. */
+export class CreatePublicShare extends Command.Service<CreatePublicShare>()(
+  "pressbed/ui/CreatePublicShare",
+  {
+    args: {
+      draftId: Schema.String,
+      csrf: Schema.String,
+      mode: Schema.String,
+      host: Schema.String,
+      ttl: Schema.String,
+      passphrase: Schema.String,
+      slug: Schema.String,
+      replace: Schema.Boolean,
+      allowedFindings: Schema.Array(Schema.String),
+    },
+    success: Msg,
+  },
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const browser = yield* Browser;
+      return (args): Effect.Effect<Msg> =>
+        Effect.gen(function* () {
+          const body = {
+            mode: args.mode,
+            host: args.host,
+            ttl: args.ttl,
+            replace: args.replace,
+            allowedFindings: args.allowedFindings,
+            ...(args.mode === "e2ee" && args.passphrase !== ""
+              ? { passphrase: args.passphrase }
+              : {}),
+            ...(args.mode === "public" && args.slug.trim() !== ""
+              ? { slug: args.slug.trim() }
+              : {}),
+          };
+          const reply = yield* browser.postJsonDetailed(
+            publicSharesPath(args.draftId),
+            args.csrf,
+            body,
+          );
+          const jobId = textField(reply.data, "jobId");
+          if (reply.status === 202 && jobId !== "") {
+            return Msg.StartedPublicJob({ jobId, kind: "create", shareId: "" });
+          }
+          if (reply.status === 422 && textField(reply.data, "code") === "scan_blocked") {
+            return Msg.BlockedPublic({
+              findings: normalizeFindings(field(reply.data, "findings")),
+              message: errorOf(reply.data, "The scanner blocked this link."),
+            });
+          }
+          return Msg.FailedPublic({
+            message: errorOf(reply.data, "Pressbed could not create the link. Try again."),
+            shareId: "",
+          });
+        });
+    }),
+  );
+}
+
+/** Poll a create or revoke job every 750ms until it ends. */
+export class PollPublicJob extends Command.Service<PollPublicJob>()("pressbed/ui/PollPublicJob", {
+  args: {
+    draftId: Schema.String,
+    jobId: Schema.String,
+    kind: Schema.String,
+    shareId: Schema.String,
+  },
+  success: Msg,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const browser = yield* Browser;
+      return ({ draftId, jobId, kind, shareId }): Effect.Effect<Msg> =>
+        Effect.gen(function* () {
+          const path = `${publicSharesPath(draftId)}/jobs/${encodeURIComponent(jobId)}`;
+          for (let poll = 0; poll < POLL_LIMIT; poll++) {
+            const reply = yield* browser.getJsonDetailed(path);
+            // A network blip retries; a refusal ends the poll.
+            if (!reply.ok && reply.status !== 0) {
+              return Msg.FailedPublic({
+                message: errorOf(reply.data, "Pressbed lost track of that job."),
+                shareId,
+              });
+            }
+            const status = textField(reply.data, "status");
+            if (status === "succeeded" || status === "failed") {
+              const rows = normalizePublicSharing({
+                shares: [field(reply.data, "share")].filter(Predicate.isNotUndefined),
+              });
+              return Msg.FinishedPublicJob({
+                kind,
+                ok: status === "succeeded",
+                shareId,
+                share: rows?.shares[0] ?? null,
+                oneTimeUrl: textField(reply.data, "oneTimeUrl"),
+                error: errorOf(reply.data, "The job failed. Try again."),
+              });
+            }
+            yield* Effect.sleep(POLL_EVERY);
+          }
+          return Msg.FailedPublic({
+            message: "This is taking longer than usual. Reload to see the result.",
+            shareId,
+          });
+        });
+    }),
+  );
+}
+
+/** Queue the revoke of one internet link. */
+export class RevokePublicShare extends Command.Service<RevokePublicShare>()(
+  "pressbed/ui/RevokePublicShare",
+  {
+    args: { draftId: Schema.String, shareId: Schema.String, csrf: Schema.String },
+    success: Msg,
+  },
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const browser = yield* Browser;
+      return ({ draftId, shareId, csrf }): Effect.Effect<Msg> =>
+        Effect.gen(function* () {
+          const reply = yield* browser.postJsonDetailed(
+            `${publicSharesPath(draftId)}/${encodeURIComponent(shareId)}/revoke`,
+            csrf,
+            {},
+          );
+          const jobId = textField(reply.data, "jobId");
+          return reply.status === 202 && jobId !== ""
+            ? Msg.StartedPublicJob({ jobId, kind: "revoke", shareId })
+            : Msg.FailedPublic({
+                message: errorOf(reply.data, "Pressbed could not revoke the link. Try again."),
+                shareId,
+              });
+        });
+    }),
+  );
+}
+
+/** Reload the draft's internet links. */
+export class LoadPublicShares extends Command.Service<LoadPublicShares>()(
+  "pressbed/ui/LoadPublicShares",
+  { args: { draftId: Schema.String }, success: Msg, mode: "switch" },
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const browser = yield* Browser;
+      return ({ draftId }): Effect.Effect<Msg> =>
+        browser.getJsonDetailed(publicSharesPath(draftId)).pipe(
+          Effect.map((reply) => {
+            const publicSharing = reply.ok ? normalizePublicSharing(reply.data) : null;
+            return publicSharing === null ? Msg.Ignored() : Msg.LoadedPublic({ publicSharing });
+          }),
+        );
+    }),
+  );
+}
+
+/** Warn before the page unloads while a one-time link is uncopied. */
+export class SetBeforeUnload extends Command.Service<SetBeforeUnload>()(
+  "pressbed/ui/SetBeforeUnload",
+  { args: { active: Schema.Boolean }, success: Msg },
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const browser = yield* Browser;
+      return ({ active }): Effect.Effect<Msg> =>
+        browser.setBeforeUnload(active).pipe(Effect.as(Msg.Ignored()));
+    }),
+  );
+}
+
+/** Select an element's text, so the person can copy it by hand. */
+export class SelectText extends Command.Service<SelectText>()("pressbed/ui/SelectText", {
+  args: { selector: Schema.String },
+  success: Msg,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const browser = yield* Browser;
+      return ({ selector }): Effect.Effect<Msg> =>
+        browser.selectText(selector).pipe(Effect.as(Msg.Ignored()));
+    }),
+  );
+}
+
 /** Every Command layer. They need `Browser` and `Toaster`. */
 export const ManagementCommands = Layer.mergeAll(
   LoadDashboard.layer,
@@ -406,6 +622,12 @@ export const ManagementCommands = Layer.mergeAll(
   CopyKey.layer,
   ShareLink.layer,
   ResetCopy.layer,
+  CreatePublicShare.layer,
+  PollPublicJob.layer,
+  RevokePublicShare.layer,
+  LoadPublicShares.layer,
+  SetBeforeUnload.layer,
+  SelectText.layer,
 );
 
 // ---------------------------------------------------------------------------------------------
@@ -426,6 +648,22 @@ export const emptyData: DashboardData = {
   favorites: [],
   drafts: [],
 };
+
+/** A fresh composer: every field back to its default. */
+const COMPOSER_RESET = {
+  composer: "",
+  publicHost: "",
+  publicTtl: "14d",
+  passphrase: "",
+  showPassphrase: false,
+  publicSlug: "",
+  publicReplace: false,
+  publicAck: false,
+  findings: [],
+  findingsMode: "",
+  topoAck: false,
+  publicError: "",
+} as const satisfies Partial<Model>;
 
 const initialModel = (props: AppProps): Model => {
   const data = Page.is("Dashboard")(props.page) ? props.page.data : emptyData;
@@ -473,6 +711,12 @@ const initialModel = (props: AppProps): Model => {
     openSelect: "",
     connectTab: "npx",
     busy: false,
+    shareTab: Page.is("Share")(props.page) ? props.page.share.tab : "tailnet",
+    ...COMPOSER_RESET,
+    publicBusy: false,
+    banner: null,
+    revokeConfirm: "",
+    revoking: [],
   };
 };
 
@@ -658,6 +902,58 @@ const shareStep = (
   if (id === "") return $.model;
   return $.evolve({ ...extra, busy: true, openSelect: "" }).run(
     PostSharing.make({ path: draftAction(id, action), csrf: $.props.chrome.csrf, body }),
+  );
+};
+
+/** The model with a new internet links block, in the panel and on the draft page. */
+const withPublic = (model: Model, publicSharing: PublicSharing): Partial<Model> => {
+  if (model.sharing === null) return {};
+  const sharing = { ...model.sharing, publicSharing };
+  return model.detail === null ? { sharing } : { sharing, detail: { ...model.detail, sharing } };
+};
+
+/** An encrypted link on screen that the person has not copied yet. */
+export const uncopiedKey = (model: Model): boolean =>
+  model.banner !== null && model.banner.mode === "e2ee" && !model.banner.copied;
+
+const BANNER_SELECTOR = ".pb-public-url";
+
+const createStep = ($: U) => {
+  const model = $.model;
+  const id = sharingDraft(model);
+  const block = model.sharing?.publicSharing ?? null;
+  const mode = model.composer;
+  const disabled = model.detail?.disabled ?? block?.disabled ?? false;
+  if (
+    id === "" ||
+    block === null ||
+    !block.enabled ||
+    mode === "" ||
+    model.publicBusy ||
+    disabled
+  ) {
+    return model;
+  }
+  if (mode === "public" && !model.publicAck) {
+    return $.evolve({ publicError: "Confirm that anyone with the link can read this page." });
+  }
+  // Only topology findings of an encrypted link can be acknowledged, and only after a block.
+  const allowedFindings =
+    mode === "e2ee" && model.findingsMode === "e2ee" && model.topoAck
+      ? model.findings.filter((item) => item.kind === "topology").map((item) => item.token)
+      : [];
+  return $.evolve({ publicBusy: true, publicError: "" }).run(
+    CreatePublicShare.make({
+      draftId: id,
+      csrf: $.props.chrome.csrf,
+      mode,
+      host: model.publicHost === "" ? (mode === "e2ee" ? "s" : "share") : model.publicHost,
+      ttl: model.publicTtl,
+      passphrase: mode === "e2ee" ? model.passphrase : "",
+      slug: mode === "public" ? model.publicSlug : "",
+      replace: mode === "public" && model.publicReplace,
+      allowedFindings,
+    }),
   );
 };
 
@@ -891,6 +1187,8 @@ export const ManagementApp = Html.component({
 
       // Draft detail
       SetShare: ($, { open, reason }) => {
+        // An outside press must not lose a one-time key the person has not copied yet.
+        if (!open && reason === "outside-press" && uncopiedKey($.model)) return $.model;
         // Escape or an outside press while an inner popup is open closes only that popup.
         const inner = $.model.inviteOpen || $.model.openSelect !== "";
         if (!open && inner && (reason === "escape-key" || reason === "outside-press")) {
@@ -927,6 +1225,22 @@ export const ManagementApp = Html.component({
       Copy: ($, { key, text, note }) =>
         $.run(CopyKey.make(note === undefined ? { key, text } : { key, text, note })),
       Copied: ($, { key, ok, note }) => {
+        if (key === BANNER_KEY && $.model.banner !== null) {
+          if (!ok) {
+            // The clipboard refused: select the link so the person can copy it by hand.
+            return $.run(
+              SelectText.make({ selector: BANNER_SELECTOR }),
+              Notify.make({
+                id: "copied",
+                title: "Could not copy. The link is selected: copy it by hand.",
+                type: "error",
+              }),
+            );
+          }
+          return $.evolve({ banner: { ...$.model.banner, copied: true } }).run(
+            SetBeforeUnload.make({ active: false }),
+          );
+        }
         if (!ok) {
           return $.run(
             Notify.make({ id: "copied", title: "Could not copy the link", type: "error" }),
@@ -1036,6 +1350,95 @@ export const ManagementApp = Html.component({
           notice: "",
           ...($.model.detail === null ? {} : { detail: { ...$.model.detail, sharing } }),
         }),
+
+      // Internet links
+      ChoseShareTab: ($, { value }) =>
+        $.evolve({ shareTab: value === "internet" ? "internet" : "tailnet", openSelect: "" }),
+      // On a short screen the composer opens below the fold: bring it into view.
+      OpenedComposer: ($, { mode }) =>
+        $.evolve({
+          ...COMPOSER_RESET,
+          composer: mode,
+          publicHost: mode === "public" ? "share" : "s",
+          revokeConfirm: "",
+        }).run(RevealElement.make({ selector: ".pb-public-composer" })),
+      ClosedComposer: ($) => $.evolve(COMPOSER_RESET),
+      ChosePublicHost: ($, { host }) => $.evolve({ publicHost: host === "share" ? "share" : "s" }),
+      ChosePublicTtl: ($, { ttl }) => $.evolve({ publicTtl: ttl }),
+      EditedPassphrase: ($, { value }) => $.evolve({ passphrase: value }),
+      ToggledPassphrase: ($) => $.evolve({ showPassphrase: !$.model.showPassphrase }),
+      EditedSlug: ($, { value }) => $.evolve({ publicSlug: value }),
+      ToggledReplace: ($, { checked }) => $.evolve({ publicReplace: checked }),
+      ToggledPublicAck: ($, { checked }) =>
+        $.evolve({ publicAck: checked, ...(checked ? { publicError: "" } : {}) }),
+      ToggledTopoAck: ($, { checked }) => $.evolve({ topoAck: checked }),
+      SubmittedPublic: ($) => createStep($),
+      StartedPublicJob: ($, { jobId, kind, shareId }) => {
+        const id = sharingDraft($.model);
+        return id === ""
+          ? $.model
+          : $.run(PollPublicJob.make({ draftId: id, jobId, kind, shareId }));
+      },
+      FinishedPublicJob: ($, { kind, ok, shareId, share, oneTimeUrl, error }) => {
+        const id = sharingDraft($.model);
+        const reload = LoadPublicShares.make({ draftId: id });
+        if (kind === "revoke") {
+          const revoking = $.model.revoking.filter((item) => item !== shareId);
+          if (!ok) return $.evolve({ revoking, publicError: error }).run(reload);
+          const dropBanner = $.model.banner !== null && $.model.banner.shareId === shareId;
+          const next = $.evolve({ revoking, ...(dropBanner ? { banner: null } : {}) });
+          return dropBanner
+            ? next.run(reload, SetBeforeUnload.make({ active: false }))
+            : next.run(reload);
+        }
+        if (!ok || share === null) {
+          return $.evolve({ publicBusy: false, publicError: error });
+        }
+        const url = share.mode === "e2ee" ? oneTimeUrl : share.url;
+        const banner = {
+          mode: share.mode,
+          url,
+          shareId: share.shareId,
+          copied: false,
+          passphrase: share.hasPassphrase,
+        };
+        const next = $.evolve({ ...COMPOSER_RESET, publicBusy: false, banner });
+        // The banner leads the panel; on a short screen the create button left it scrolled away.
+        const show = RevealElement.make({ selector: ".pb-public-banner" });
+        return share.mode === "e2ee" && url !== ""
+          ? next.run(reload, show, SetBeforeUnload.make({ active: true }))
+          : next.run(reload, show);
+      },
+      BlockedPublic: ($, { findings }) =>
+        $.evolve({
+          publicBusy: false,
+          findings,
+          findingsMode: $.model.composer,
+          topoAck: false,
+          publicError: "",
+        }),
+      FailedPublic: ($, { message, shareId }) =>
+        $.evolve({
+          publicError: message,
+          ...(shareId === ""
+            ? { publicBusy: false }
+            : { revoking: $.model.revoking.filter((item) => item !== shareId) }),
+        }),
+      SelectedBannerUrl: ($) => $.run(SelectText.make({ selector: BANNER_SELECTOR })),
+      DismissedBanner: ($) =>
+        $.evolve({ banner: null }).run(SetBeforeUnload.make({ active: false })),
+      AskedRevoke: ($, { shareId }) => $.evolve({ revokeConfirm: shareId }),
+      CancelledRevoke: ($) => $.evolve({ revokeConfirm: "" }),
+      ConfirmedRevoke: ($, { shareId }) => {
+        const id = sharingDraft($.model);
+        if (id === "" || $.model.revoking.includes(shareId)) return $.model;
+        return $.evolve({
+          revokeConfirm: "",
+          revoking: [...$.model.revoking, shareId],
+          publicError: "",
+        }).run(RevokePublicShare.make({ draftId: id, shareId, csrf: $.props.chrome.csrf }));
+      },
+      LoadedPublic: ($, { publicSharing }) => $.evolve(withPublic($.model, publicSharing)),
 
       // Connect
       ChoseConnectTab: ($, { value }) => $.evolve({ connectTab: value }),

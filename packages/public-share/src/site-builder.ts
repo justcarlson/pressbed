@@ -17,7 +17,13 @@ import { access, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { previewPngV2 } from "@pressbed/core/preview-png-v2";
 import { buildWellKnownPubkeyJson } from "./crypto.ts";
-import { OG_TITLE, buildShellHtml, shellHeaderCsp } from "./decryptor-shell.ts";
+import {
+  ENCRYPTED_PREVIEW_PATH,
+  ENCRYPTED_PREVIEW_SHARE_PATH,
+  OG_TITLE,
+  buildShellHtml,
+  shellHeaderCsp,
+} from "./decryptor-shell.ts";
 import { LedgerError } from "./schema.ts";
 import type { Ledger, LedgerEntry, PbEnvelopeV1, PublicConfig } from "./schema.ts";
 
@@ -153,9 +159,20 @@ export const planSite = (inputs: SiteInputs): Effect.Effect<SiteFiles, LedgerErr
     files.set("_headers", buildHeaders(config));
     files.set(".well-known/pressbed-pubkey.json", buildWellKnownPubkeyJson(config.publicKeys));
     files.set(
-      "assets/encrypted-preview.png",
+      ENCRYPTED_PREVIEW_PATH,
       previewPngV2({ title: OG_TITLE, host: config.hosts.s, subtitle: "End-to-end encrypted" }),
     );
+    const splitHosts = config.hosts.s !== config.hosts.share;
+    if (splitHosts) {
+      files.set(
+        ENCRYPTED_PREVIEW_SHARE_PATH,
+        previewPngV2({
+          title: OG_TITLE,
+          host: config.hosts.share,
+          subtitle: "End-to-end encrypted",
+        }),
+      );
+    }
 
     // Tombstones go in first. A live share that reuses a path then wins over a dead one.
     for (const entry of ledger.entries.filter(isRevoked)) {
@@ -167,9 +184,18 @@ export const planSite = (inputs: SiteInputs): Effect.Effect<SiteFiles, LedgerErr
         const envelope = envelopes[entry.shareId];
         if (envelope === undefined)
           return yield* ledgerFail(`The envelope for ${entry.shareId} is missing.`);
+        const hostKey = entry.hostKey ?? "s";
         files.set(
           e2eePagePath(entry.shareId),
-          buildShellHtml({ envelope, publicKeys: config.publicKeys, host: config.hosts.s }),
+          buildShellHtml({
+            envelope,
+            publicKeys: config.publicKeys,
+            host: config.hosts[hostKey],
+            previewPath:
+              hostKey === "share" && splitHosts
+                ? ENCRYPTED_PREVIEW_SHARE_PATH
+                : ENCRYPTED_PREVIEW_PATH,
+          }),
         );
       } else {
         const slug = entry.slug;

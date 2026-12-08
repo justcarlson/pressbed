@@ -26,6 +26,7 @@ import type { ServerConfig } from "./config.ts";
 import { BodyReadError, makeWriteFence } from "./context.ts";
 import type { Ctx, ListenerSettings, Reply, Shared } from "./context.ts";
 import { PreviewCard } from "./preview-card.ts";
+import { makePublicShare } from "./public-share.ts";
 import { splitTarget } from "./pyurl.ts";
 import { prefixOf } from "./reply.ts";
 import { LOOPBACK_ADDRESSES, deriveSessionSecret, tsNetOrigin } from "./security.ts";
@@ -345,9 +346,17 @@ export const serve = (
     // The dashboard script is a built asset: register it before the first readiness check.
     registerAsset("dashboard.js", dashboardBundle(), "text/javascript; charset=utf-8");
 
+    const writeFence = yield* makeWriteFence(config.readOnly);
+    // Internet links run their deployments in this scope, so shutdown waits for a job in flight.
+    const publicShare =
+      config.publicShare === undefined
+        ? undefined
+        : yield* makePublicShare(config.publicShare, writeFence);
+
     const shared: Shared = {
       config,
-      writeFence: yield* makeWriteFence(config.readOnly),
+      writeFence,
+      publicShare,
       store,
       rateLimiter,
       missLimiter,

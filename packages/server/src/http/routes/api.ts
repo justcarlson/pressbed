@@ -23,6 +23,13 @@ import { json, unauthorized } from "../reply.ts";
 import { DEVICE_CODE_TTL, DEVICE_POLL_INTERVAL, DRAFT_REF_RE } from "../security.ts";
 import { apiIdentity, asIdentity, auditEvent, withRoles } from "../session.ts";
 import { adminApi, isAdminRoute } from "./admin.ts";
+import {
+  createPublicShare,
+  listPublicShares,
+  publicShareJob,
+  revokeDraftShares,
+  revokePublicShare,
+} from "./public-shares.ts";
 import { changeSharing, sharedDrafts, sharingPayload, sharingTarget } from "./sharing.ts";
 
 const { INSTANCE_ROLES } = Schemas;
@@ -30,6 +37,9 @@ const { INSTANCE_ROLES } = Schemas;
 const REF = DRAFT_REF_RE.source.slice(1, -1);
 const SHARING_RE = new RegExp(`^/api/drafts/(${REF})/sharing(/grants)?$`);
 const KEY_REVOKE_RE = /^\/api\/api-keys\/([a-z0-9]{6,32})\/revoke$/;
+const PUBLIC_SHARES_RE = new RegExp(
+  `^/api/drafts/(${REF})/public-shares(?:/jobs/([A-Za-z0-9_-]{16,32})|/([A-Za-z0-9_-]{22}))?$`,
+);
 const DRAFT_RE = new RegExp(`^/api/drafts/(${REF})(?:/(versions|disable|enable|favorite))?$`);
 const DASHBOARD_QUERY_KEYS = ["view", "q", "sort", "dir", "tag", "archived", "group", "repo"];
 const DEVICE_SOURCE_LIMIT = 4096;
@@ -407,6 +417,25 @@ export const managementApi = (
       }
       return notFound();
     }
+    const publicShares = PUBLIC_SHARES_RE.exec(path);
+    if (publicShares !== null) {
+      const ref = publicShares[1] ?? "";
+      const jobId = publicShares[2];
+      const shareId = publicShares[3];
+      if (jobId !== undefined) {
+        return method === "GET" ? yield* publicShareJob(ctx, who, ref, jobId) : notFound();
+      }
+      if (shareId !== undefined) {
+        return method === "DELETE" ? yield* revokePublicShare(ctx, who, ref, shareId) : notFound();
+      }
+      if (method === "GET") {
+        return yield* listPublicShares(ctx, who, ref);
+      }
+      if (method === "POST") {
+        return yield* createPublicShare(ctx, who, ref, yield* readControlBody(ctx));
+      }
+      return notFound();
+    }
     if (method === "GET" && path === "/api/drafts") {
       const query = lastValues(ctx.query);
       if (!DASHBOARD_QUERY_KEYS.some((key) => Object.hasOwn(query, key))) {
@@ -468,8 +497,11 @@ export const managementApi = (
       return json(200, yield* store.draftDetail(accountId, ref, ctx.baseUrl));
     }
     if (method === "DELETE" && action === undefined) {
+      const draftId = asString((yield* store.resolveDraft(ref))?.["draftId"]);
       yield* store.changeDraft(accountId, ref, "delete", null);
       yield* auditEvent(ctx, "draft.change", who, "draft", ref, { detail: { action: "delete" } });
+      // A deleted draft must not stay on the internet: queue the revoke of its live links.
+      yield* revokeDraftShares(ctx, draftId);
       return json(200, { ok: true });
     }
     if (method === "POST" && (action === "disable" || action === "enable")) {

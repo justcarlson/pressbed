@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Deferred, Effect, Fiber, Layer, Ref, Schema } from "effect";
+import { Deferred, Effect, Fiber, Layer, Option, Ref, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { join } from "node:path";
 import { Audit } from "@pressbed/core/audit";
@@ -332,6 +332,33 @@ describe("READ_ONLY write fence", () => {
         );
       }),
     ),
+  );
+
+  it.effect("admits nested work while a freeze waits, and refuses it once the freeze returns", () =>
+    Effect.gen(function* () {
+      const fence = yield* makeWriteFence(false);
+      const release = yield* Deferred.make<void>();
+      const nested = yield* Deferred.make<boolean>();
+      const outer = yield* Effect.forkChild(
+        fence.admit(
+          Effect.gen(function* () {
+            yield* Deferred.await(release);
+            // A freeze already waits for this write: a plain admit is refused, a nested one is not.
+            assert.isTrue(Option.isNone(yield* fence.admit(Effect.void)));
+            const admitted = yield* fence.admitNested(Effect.succeed(true));
+            yield* Deferred.succeed(nested, Option.isSome(admitted));
+          }),
+        ),
+      );
+      yield* Effect.yieldNow;
+      const freeze = yield* Effect.forkChild(fence.set(true));
+      while (!(yield* fence.isReadOnly)) yield* Effect.yieldNow;
+      yield* Deferred.succeed(release, undefined);
+      assert.isTrue(yield* Deferred.await(nested));
+      yield* Fiber.join(outer);
+      yield* Fiber.join(freeze);
+      assert.isTrue(Option.isNone(yield* fence.admitNested(Effect.void)));
+    }),
   );
 
   it.effect("flips at run time and needs an admin", () =>

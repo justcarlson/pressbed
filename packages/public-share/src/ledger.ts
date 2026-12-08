@@ -138,7 +138,12 @@ export const removeEntry = (ledger: Ledger, shareId: string): Ledger => ({
 
 // --- Counters ----------------------------------------------------------------------------------
 
-const Counters = Schema.Struct({ expiredSweptTotal: Schema.Int });
+const Counters = Schema.Struct({
+  expiredSweptTotal: Schema.Int,
+  /** The UTC month (`YYYY-MM`) that `monthlyDeploys` counts. */
+  deployMonth: Schema.optionalKey(Schema.String),
+  monthlyDeploys: Schema.optionalKey(Schema.Int),
+});
 export type Counters = typeof Counters.Type;
 const CountersJson = Schema.fromJsonString(Counters);
 
@@ -155,6 +160,29 @@ export const readCounters = (dir: string): Effect.Effect<Counters, LedgerError> 
 
 export const writeCounters = (dir: string, counters: Counters): Effect.Effect<void, LedgerError> =>
   atomicWrite(countersPath(dir), `${JSON.stringify(counters)}\n`);
+
+/** The UTC month of `now` as `YYYY-MM`. */
+export const deployMonthOf = (now: Date): string => now.toISOString().slice(0, 7);
+
+/** Deploys counted in the month of `now`. A count from an earlier month reads as 0. */
+export const monthlyDeploysOf = (counters: Counters, now: Date): number =>
+  counters.deployMonth === deployMonthOf(now) ? (counters.monthlyDeploys ?? 0) : 0;
+
+/** True while the month of `now` has fewer than `budget` deploys. */
+export const deployBudgetLeft = (counters: Counters, now: Date, budget: number): boolean =>
+  monthlyDeploysOf(counters, now) < budget;
+
+/** Count one deploy attempt in the month of `now`. Returns the new count. */
+export const incrementMonthlyDeploys = (
+  dir: string,
+  now: Date,
+): Effect.Effect<number, LedgerError> =>
+  Effect.gen(function* () {
+    const counters = yield* readCounters(dir);
+    const monthlyDeploys = monthlyDeploysOf(counters, now) + 1;
+    yield* writeCounters(dir, { ...counters, deployMonth: deployMonthOf(now), monthlyDeploys });
+    return monthlyDeploys;
+  });
 
 // --- Envelopes ---------------------------------------------------------------------------------
 

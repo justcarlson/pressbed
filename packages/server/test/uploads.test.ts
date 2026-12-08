@@ -70,6 +70,7 @@ const request = (
         isReadOnly: Effect.succeed(false),
         set: () => Effect.void,
         admit: <A, E, R>(write: Effect.Effect<A, E, R>) => Effect.map(write, Option.some),
+        admitNested: <A, E, R>(write: Effect.Effect<A, E, R>) => Effect.map(write, Option.some),
       },
     },
   } as unknown as Ctx;

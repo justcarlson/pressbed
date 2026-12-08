@@ -19,6 +19,7 @@
     "./blake3": "./src/blake3.ts",
     "./pages-client": "./src/pages-client.ts",
     "./ledger": "./src/ledger.ts",
+    "./ops": "./src/ops.ts",
     "./cli": "./src/cli.ts"
   },
   "scripts": {

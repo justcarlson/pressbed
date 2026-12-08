@@ -142,7 +142,20 @@ const header = (h: H, model: Model, detail: DetailData) =>
               : `This draft is disabled: ${detail.disabledReason}`,
           )
       : undefined,
+    detail.disabled ? externalNotice(h, detail) : undefined,
   );
+
+/** Disabling a draft leaves its internet links live: say how many, and where to revoke them. */
+export const externalNotice = (h: H, detail: DetailData) => {
+  const live = detail.sharing.publicSharing?.shares.length ?? 0;
+  if (live === 0) return undefined;
+  return h.p
+    .class("pb-notice pb-external-notice")
+    .attr("role", "status")
+    .children(
+      `This draft is disabled on the tailnet. ${live} external internet ${live === 1 ? "link remains" : "links remain"} live until revoked in Share.`,
+    );
+};
 
 const summaryCard = (h: H, chrome: Chrome, model: Model, detail: DetailData) => {
   const latest = latestOf(detail);
@@ -462,6 +475,13 @@ const dangerZone = (h: H, model: Model, detail: DetailData) => {
                       ? undefined
                       : h.span.class("pb-delete-url-tail").children(urlTail),
                   ),
+            (detail.sharing.publicSharing?.shares ?? []).map((row) =>
+              h.span
+                .key(row.shareId)
+                .class("pb-mono pb-delete-url pb-delete-external")
+                .attrs({ title: `${row.host}/${row.path}`, "data-share-id": row.shareId })
+                .children(`${row.host}/${row.path}`),
+            ),
           ),
           h.label.class("pb-field").children(
             h.span
@@ -577,7 +597,7 @@ export const detailPage = (h: H, chrome: Chrome, model: Model, initial: DetailDa
         h.div.class("pb-detail-wide").children(versionTable(h, chrome, live)),
         owner ? h.div.class("pb-detail-wide").children(dangerZone(h, model, live)) : undefined,
       ),
-      shareDialog(h, model, live.title, sharing),
+      shareDialog(h, model, live.title, sharing, live.role, chrome.now),
       auditDrawer(h, model, live),
     ),
   ];

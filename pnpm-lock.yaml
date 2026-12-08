@@ -332,6 +332,9 @@ importers:
       '@pressbed/core':
         specifier: workspace:*
         version: link:../core
+      '@pressbed/public-share':
+        specifier: workspace:*
+        version: link:../public-share
       '@pressbed/themes':
         specifier: workspace:*
         version: link:../themes

@@ -11,7 +11,7 @@ import { InvalidInput } from "../../store/errors.ts";
 import type { StoreError } from "../../store/errors.ts";
 import { ROLE_RANK, canPublish, publishWorkspaces } from "../../store/rbac.ts";
 import type { Identity } from "../../store/rbac.ts";
-import { tokenUrlsafe, truthy } from "../../store/util.ts";
+import { asString, tokenUrlsafe, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
 import { connectCommands, connectSpecs } from "../../web/connect.ts";
 import { rstripSlash } from "../../web/pyx.ts";
@@ -37,7 +37,12 @@ import type { Ctx, Early, Reply } from "../context.ts";
 import { stop } from "../context.ts";
 import { parseQs } from "../pyurl.ts";
 import { json, prefixOf, redirect, unauthorized, urlScheme } from "../reply.ts";
-import { DASHBOARD_DRAFT_RE, DASHBOARD_THEMES, safeNextPath } from "../security.ts";
+import {
+  DASHBOARD_DRAFT_RE,
+  DASHBOARD_PUBLIC_SHARE_RE,
+  DASHBOARD_THEMES,
+  safeNextPath,
+} from "../security.ts";
 import {
   auditEvent,
   notFoundReply,
@@ -48,6 +53,13 @@ import {
 } from "../session.ts";
 import { deviceSource, draftEdit } from "./api.ts";
 import { rateAllowed, signIn, signInPage, signOut, THEME_COOKIE, webTheme } from "./auth.ts";
+import {
+  createPublicShare,
+  listPublicShares,
+  publicShareJob,
+  revokeDraftShares,
+  revokePublicShare,
+} from "./public-shares.ts";
 import {
   annotateDrafts,
   changeSharing,
@@ -329,7 +341,10 @@ const postDraftAction = (
     const identity = identityOf(session);
     const accountId = String(session["accountId"]);
     // `share` is a page, not an action. A POST to it is a miss, like an unknown path.
-    const [, role] =
+    if (action === "public-shares") {
+      return yield* createPublicShare(ctx, session, ref, payload);
+    }
+    const [draft, role] =
       action === "share" ? [undefined, null] : yield* dashboardRole(ctx, identity, ref);
     if (role === null) {
       return wantsJson(ctx)
@@ -361,8 +376,11 @@ const postDraftAction = (
       return redirect(ctx, `${safeNextPath(nextField(payload))}#d-${draftId}`);
     }
     const reason = payload["reason"];
+    const draftId = action === "delete" ? asString(draft?.["draftId"]) : undefined;
     yield* store.changeDraft(accountId, ref, action, typeof reason === "string" ? reason : null);
     yield* auditEvent(ctx, "draft.change", session, "draft", ref, { detail: { action } });
+    // A deleted draft must not stay on the internet: queue the revoke of its live links.
+    yield* revokeDraftShares(ctx, draftId);
     return redirect(ctx, action === "delete" ? "/dashboard" : `/dashboard/drafts/${ref}`);
   });
 
@@ -372,6 +390,7 @@ const handlePost = (
   path: string,
   draftMatch: RegExpExecArray | null,
   keyMatch: RegExpExecArray | null,
+  publicMatch: RegExpExecArray | null,
 ): Effect.Effect<Reply, Early | StoreError> =>
   Effect.gen(function* () {
     const { store } = ctx.shared;
@@ -418,6 +437,9 @@ const handlePost = (
       yield* store.revokeKey(accountId, keyId);
       yield* auditEvent(ctx, "key.revoke", session, "api_key", keyId);
       return redirect(ctx, "/cli/auth");
+    }
+    if (publicMatch !== null && publicMatch[3] !== undefined) {
+      return yield* revokePublicShare(ctx, session, publicMatch[1] ?? "", publicMatch[3]);
     }
     const action = draftMatch?.[2];
     if (draftMatch !== null && action !== undefined && action !== "") {
@@ -562,6 +584,9 @@ const handleGet = (
       );
       return pageReply(200, rendered, { web: true, scriptNonce: nonce });
     }
+    if (draftMatch !== null && draftMatch[2] === "public-shares") {
+      return yield* listPublicShares(ctx, session, draftMatch[1] ?? "");
+    }
     if (draftMatch !== null && draftMatch[2] === "share") {
       return yield* sharePage(ctx, identityOf(session), draftMatch[1] ?? "", nonce);
     }
@@ -580,7 +605,13 @@ export const managementWeb = (
   Effect.gen(function* () {
     const draftMatch = DASHBOARD_DRAFT_RE.exec(path);
     const keyMatch = KEY_REVOKE_RE.exec(path);
-    if (!KNOWN_PATHS.has(path) && draftMatch === null && keyMatch === null) {
+    const publicMatch = DASHBOARD_PUBLIC_SHARE_RE.exec(path);
+    if (
+      !KNOWN_PATHS.has(path) &&
+      draftMatch === null &&
+      keyMatch === null &&
+      publicMatch === null
+    ) {
       return notFoundReply(ctx);
     }
     if (method === "GET" && path === "/auth/sign-in") {
@@ -596,10 +627,15 @@ export const managementWeb = (
         : yield* stop(unauthorized());
     }
     if (method === "POST") {
-      return yield* handlePost(ctx, found, path, draftMatch, keyMatch);
+      return yield* handlePost(ctx, found, path, draftMatch, keyMatch, publicMatch);
     }
     if (method !== "GET") {
       return notFoundReply(ctx);
+    }
+    if (publicMatch !== null) {
+      return publicMatch[2] === undefined
+        ? notFoundReply(ctx)
+        : yield* publicShareJob(ctx, found, publicMatch[1] ?? "", publicMatch[2]);
     }
     return yield* handleGet(ctx, found, path, draftMatch);
   });

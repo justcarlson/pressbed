@@ -98,22 +98,65 @@ export const generateEd25519KeyPair = (kid: string): Effect.Effect<SigningKeyPai
     catch: () => fail("key", "Ed25519 key generation failed."),
   });
 
-const importPrivateKey = (pem: string): Effect.Effect<CryptoKey, CryptoError> => {
-  const trimmed = pem.trim();
-  if (!trimmed.startsWith(PEM_HEAD) || !trimmed.endsWith(PEM_FOOT)) {
-    return Effect.fail(fail("key", "The signing key is not a PKCS#8 PEM."));
+/**
+ * The PKCS#8 DER bytes of a private key. Accepts a PEM block, or the DER as one line of base64 or
+ * base64url, as a secret store holds it.
+ */
+const privateKeyDer = (text: string): Bytes | undefined => {
+  const trimmed = text.trim();
+  if (trimmed.startsWith(PEM_HEAD)) {
+    if (!trimmed.endsWith(PEM_FOOT)) return undefined;
+    const body = trimmed.slice(PEM_HEAD.length, trimmed.length - PEM_FOOT.length);
+    return /^[A-Za-z0-9+/=\s]+$/u.test(body)
+      ? toBytes(Buffer.from(body.replace(/\s+/gu, ""), "base64"))
+      : undefined;
   }
-  const der = toBytes(
-    Buffer.from(
-      trimmed.slice(PEM_HEAD.length, trimmed.length - PEM_FOOT.length).replace(/\s+/gu, ""),
-      "base64",
-    ),
-  );
+  if (!/^[A-Za-z0-9+/_-]+={0,2}$/u.test(trimmed)) return undefined;
+  const der = toBytes(Buffer.from(trimmed.replace(/-/gu, "+").replace(/_/gu, "/"), "base64"));
+  return der.length === 0 ? undefined : der;
+};
+
+const importPrivateKeyAs = (
+  text: string,
+  extractable: boolean,
+): Effect.Effect<CryptoKey, CryptoError> => {
+  const der = privateKeyDer(text);
+  if (der === undefined) {
+    return Effect.fail(fail("key", "The signing key is not a PKCS#8 PEM or base64 DER."));
+  }
   return Effect.tryPromise({
-    try: () => subtle.importKey("pkcs8", der, { name: "Ed25519" }, false, ["sign"]),
+    try: () => subtle.importKey("pkcs8", der, { name: "Ed25519" }, extractable, ["sign"]),
     catch: () => fail("key", "The signing key could not be imported."),
   });
 };
+
+const importPrivateKey = (pem: string): Effect.Effect<CryptoKey, CryptoError> =>
+  importPrivateKeyAs(pem, false);
+
+/** The key id of a raw public key: `pb-` and the first 8 hex digits of SHA-256 of its base64url. */
+export const kidOfPublicKey = (publicKey: string): string =>
+  `pb-${sha256Hex(publicKey).slice(0, 8)}`;
+
+/**
+ * The public half of an Ed25519 private key (PEM or base64 DER), as unpadded base64url, with its
+ * derived key id.
+ */
+export const derivePublicKeyFromPrivate = (
+  privateKeyPemOrDer: string,
+): Effect.Effect<{ readonly kid: string; readonly publicKey: string }, CryptoError> =>
+  importPrivateKeyAs(privateKeyPemOrDer, true).pipe(
+    Effect.flatMap((key) =>
+      Effect.tryPromise({
+        try: () => subtle.exportKey("jwk", key),
+        catch: () => fail("key", "The public key could not be derived."),
+      }),
+    ),
+    Effect.flatMap((jwk) =>
+      typeof jwk.x === "string" && jwk.x !== ""
+        ? Effect.succeed({ kid: kidOfPublicKey(jwk.x), publicKey: jwk.x })
+        : Effect.fail(fail("key", "The public key could not be derived.")),
+    ),
+  );
 
 export const importPublicKey = (publicKey: string): Effect.Effect<CryptoKey, CryptoError> =>
   decodeB64(publicKey, "The public key").pipe(

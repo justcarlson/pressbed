@@ -207,7 +207,7 @@ const installLib = (): void => {
     if (c.contains("pb-star")) return "toggle";
     if (c.contains("pb-link-row")) return "link-row";
     if (el.closest(".pb-segmented") && el.hasAttribute("aria-pressed")) return "segmented";
-    if (c.contains("pb-button")) return "button";
+    if (c.contains("pb-button") || el.getAttribute("data-slot") === "button") return "button";
     if (el.parentElement && el.parentElement.classList.contains("pb-chip")) return "chip";
     if (c.contains("pb-chip")) return "chip";
     if (el.hasAttribute("aria-pressed")) return "toggle";
@@ -509,7 +509,8 @@ const installLib = (): void => {
 
 const INSTALL = `(${installLib.toString()})()`;
 
-const BUTTON_SELECTOR = 'button, a.pb-button, a.pb-link-row, [role="button"]';
+const BUTTON_SELECTOR =
+  'button, a.pb-button, a.pb-link-row, a[data-slot="button"], [role="button"]';
 
 // --- Raw shapes from the page ------------------------------------------------------------------
 
@@ -1091,17 +1092,27 @@ const runJob = async (
           });
           await route.abort().catch(() => undefined);
         });
-        const primary = 'main .pb-button[data-variant="primary"]:not(:disabled)';
-        const handle = page.locator(primary).first();
+        const inviteInput = page.locator("form.pb-share-invite input").first();
+        if ((await inviteInput.count()) > 0) {
+          await inviteInput.fill("alex@example.com").catch(() => undefined);
+          await wait(50);
+        }
+        const submitSelector = 'form.pb-share-invite button[type="submit"]';
+        const fallbackSelector = 'main .pb-button[data-variant="primary"]';
+        const hasInviteSubmit = (await page.locator(submitSelector).count()) > 0;
+        const targetSelector = hasInviteSubmit ? submitSelector : fallbackSelector;
+        const handle = page.locator(`${targetSelector}:not(:disabled)`).first();
         if ((await handle.count()) > 0) {
           await handle.click({ timeout: 2_000, noWaitAfter: true }).catch(() => undefined);
           await wait(250);
           const state = await call<{ found: boolean; indicated: boolean }>(
             page,
             "busy",
-            'main .pb-button[data-variant="primary"]',
+            targetSelector,
           );
           live.push({ surface: surface.id, pressed: true, indicated: state.indicated });
+        } else {
+          live.push({ surface: surface.id, pressed: false, indicated: false });
         }
         release?.();
         await page.unroute("**/*").catch(() => undefined);

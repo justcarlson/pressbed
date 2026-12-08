@@ -126,6 +126,8 @@ const SHARED = `
   --btn-destructive-fg: #fff;
   --btn-destructive-hover: color-mix(in oklab, var(--destructive-solid) 82%, black);
   --btn-destructive-active: color-mix(in oklab, var(--destructive-solid) 68%, black);
+  --btn-disabled-bg: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --btn-disabled-fg: color-mix(in oklab, var(--foreground) 52%, transparent);
   --btn-t: var(--fast) var(--ease);
 `;
 
@@ -259,7 +261,12 @@ body {
 .pb-button:is([data-popup-open], [aria-expanded="true"]):where(:not([data-variant="primary"], [data-variant="destructive"])) {
   background: var(--btn-bg-active); border-color: var(--btn-border-hover); box-shadow: var(--btn-shadow-active);
 }
-.pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]) { background: var(--btn-ghost-active); border-color: transparent; box-shadow: none; }
+/* A ghost disclosure (aria-expanded alone) holds the hover tint; a popup (data-popup-open) holds the press tint. Hovering an open one deepens it. */
+.pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]) { background: var(--btn-ghost-hover); border-color: transparent; box-shadow: none; }
+.pb-button[data-variant="ghost"][data-popup-open] { background: var(--btn-ghost-active); }
+@media (hover: hover) {
+  .pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]):where(:not(:disabled)):hover { background: color-mix(in oklab, var(--foreground) 21%, transparent); }
+}
 .pb-select-trigger > .pb-icon:last-child { transition: transform var(--btn-t); }
 .pb-select-trigger[data-popup-open] > .pb-icon:last-child { transform: rotate(180deg); }
 /* Loading: the label keeps its width and a spinner sits over it. */
@@ -272,10 +279,16 @@ body {
 }
 @keyframes pb-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pb-button[aria-busy="true"]::after { animation-duration: 2s; } }
-/* One disabled look for every variant: inert, flat and dim, with no hover change. */
+/* One disabled look for every variant: inert, flat and muted, with no hover change. It dims the
+   colors, not the whole button (opacity stays 1), so the label keeps 2.2:1 or more in both themes. */
 .pb-button:is(:disabled, [data-disabled]):not([aria-busy="true"]) {
-  cursor: not-allowed; opacity: 0.5; box-shadow: none; transform: none;
+  cursor: not-allowed; opacity: 1; box-shadow: none; transform: none;
+  background: transparent; border-color: var(--border); color: var(--btn-disabled-fg);
 }
+.pb-button:is([data-variant="primary"], [data-variant="destructive"]):is(:disabled, [data-disabled]):not([aria-busy="true"]) {
+  background: var(--btn-disabled-bg); border-color: transparent;
+}
+.pb-button[data-variant="ghost"]:is(:disabled, [data-disabled]):not([aria-busy="true"]) { border-color: transparent; }
 .pb-button.pb-icon-button { width: var(--control-md); padding: 0; }
 .pb-button.pb-icon-button[data-size="sm"] { width: var(--control-sm); }
 .pb-button.pb-icon-button[data-size="lg"] { width: var(--control-lg); }
@@ -304,6 +317,7 @@ body {
   font: 600 var(--text-12)/1 var(--font-sans); color: var(--foreground); overflow: hidden;
 }
 .pb-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.pb-avatar[data-initials]::before { content: attr(data-initials); }
 
 /* Inputs */
 .pb-input {
@@ -372,6 +386,9 @@ body {
 }
 /* The quiet action keeps a hairline on every screen, so it matches the bordered button beside it. */
 .pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"] { border-color: var(--border-strong); background: var(--card); }
+@media (hover: hover) {
+  .pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"]:where(:not(:disabled)):hover { border-color: var(--btn-border-hover); background: var(--btn-bg-hover); }
+}
 .pb-skeleton { display: block; height: 16px; border-radius: var(--radius-sm); background: var(--skeleton); }
 @media (prefers-reduced-motion: no-preference) {
   .pb-skeleton { animation: pb-pulse 1.4s ease-in-out infinite; }
@@ -502,7 +519,7 @@ body {
 .pb-menu { max-height: min(320px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
 .pb-popover { max-height: min(460px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
 .pb-option-indicator { margin-left: auto; }
-.pb-select-trigger { justify-content: space-between; min-width: 100px; width: auto; background: var(--card); }
+.pb-select-trigger { justify-content: flex-start; min-width: 100px; width: auto; background: var(--card); }
 .pb-select-trigger[data-popup-open] { border-color: color-mix(in srgb, var(--foreground) 45%, transparent); }
 .pb-combobox { position: relative; display: flex; align-items: center; }
 .pb-combobox .pb-input { padding-right: var(--control-md); }
@@ -522,7 +539,8 @@ body {
   user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   transition: color var(--btn-t), background-color var(--btn-t), transform var(--btn-t);
 }
-@media (hover: hover) { .pb-tab:hover { color: var(--foreground); } }
+/* Hover previews the underline under every tab, the chosen one included, and lands at once. */
+@media (hover: hover) { .pb-tab:hover { color: var(--foreground); box-shadow: inset 0 -2px 0 var(--border-strong); } }
 .pb-tab:active { background: var(--btn-ghost-active); transform: translateY(1px); }
 .pb-tab[data-active] { color: var(--foreground); }
 .pb-tab[data-active]::after {
@@ -538,9 +556,11 @@ body {
 .pb-checkbox {
   display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0;
   border: 1px solid var(--border-strong); border-radius: 4px; background: var(--card);
-  color: var(--primary-foreground); cursor: pointer;
+  color: var(--foreground); cursor: pointer; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--btn-t), border-color var(--btn-t);
 }
-.pb-checkbox[data-checked] { background: var(--primary); border-color: var(--primary); }
+@media (hover: hover) { .pb-checkbox:hover { border-color: color-mix(in oklab, var(--border-strong), var(--foreground) 45%); } }
+.pb-checkbox[data-checked] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
 .pb-checkbox-label { display: inline-flex; align-items: center; gap: var(--space-2); cursor: pointer; }
 @media (pointer: coarse), (max-width: 1024px) { .pb-checkbox-label { min-height: 44px; } }
 
@@ -603,7 +623,6 @@ body {
 .pb-command-trigger .pb-kbd { height: 20px; min-width: 22px; padding: 0 7px; border-radius: 999px; border-bottom-width: 1px; line-height: 1; }
 .pb-header-icon { width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: var(--radius); }
 .pb-theme-toggle.pb-header-icon { border-radius: 999px; }
-.pb-theme-toggle.pb-header-icon:hover { background: var(--surface-2); }
 @media (min-width: 1025px) and (pointer: fine) { .pb-header-icon { width: var(--control-md); height: var(--control-md); min-width: 0; } }
 /* A touch screen has no hardware keyboard: the pill drops its shortcut hint and keeps the label. */
 @media (pointer: coarse), (max-width: 1024px) { .pb-command-trigger .pb-kbd { display: none; } }

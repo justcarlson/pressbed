@@ -121,6 +121,7 @@ export const accountMenu = (h: H, chrome: Chrome, model: Model) => {
       h.div.class("pb-account-section").children(
         h.a
           .class("pb-link-row")
+          .attr("data-size", "md")
           .attr("href", `${pathPrefix(chrome.baseUrl)}/cli/auth`)
           .children(Icon(h, "key"), "API keys"),
         chrome.csrf === ""
@@ -136,7 +137,7 @@ export const accountMenu = (h: H, chrome: Chrome, model: Model) => {
                 csrfInput(h, chrome.csrf),
                 h.button
                   .class("pb-link-row")
-                  .attr("type", "submit")
+                  .attrs({ "data-size": "md", type: "submit" })
                   .children(Icon(h, "logOut"), "Sign out"),
               ),
       ),

@@ -48,7 +48,8 @@ export const CHROME_BAR_CSS = [
   ".btn{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 12px;border:1px solid var(--btn-rule);border-radius:6px;background:transparent;box-shadow:inset 0 1px 0 var(--hi),0 1px 2px var(--sh2);color:var(--fg);cursor:pointer;white-space:nowrap;font-size:14px;line-height:20px;margin:0;appearance:none;-webkit-appearance:none}",
   ".primary{background:var(--btn);border-color:var(--btn);color:var(--btn-fg);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 2px var(--sh2)}",
   ".primary:active{background:var(--btn-hover);border-color:var(--btn-hover);box-shadow:inset 0 1px 2px var(--sh1)}",
-  "@media (hover:hover){.brand:hover,.btn:hover{background:var(--hover)}.primary:hover{background:var(--btn-hover);border-color:var(--btn-hover)}}",
+  // Hover lands at once and fades out over `--t`: the transition that runs is the one of the new state.
+  "@media (hover:hover){.brand:hover,.btn:hover{background:var(--hover);transition-duration:0s}.primary:hover{background:var(--btn-hover);border-color:var(--btn-hover)}}",
   // A touch screen or a tablet-width bar: grow each 32px control to a 44px hit area. The pseudo-element
   // stays inside the box horizontally, so it never counts as spilled text. The brand gets `min-width`
   // for its 44px width, even when its label hides on a narrow bar.

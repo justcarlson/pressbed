@@ -175,6 +175,7 @@ export const MANAGEMENT_CSS = `
 .pb-star { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted-foreground); cursor: pointer; }
 .pb-star:hover { color: var(--foreground); background: var(--border); }
 .pb-star[aria-pressed="true"] { color: var(--star); }
+.pb-star[aria-pressed="true"]:hover { color: color-mix(in oklab, var(--star) 75%, var(--foreground)); }
 .pb-row .pb-star { position: relative; z-index: 1; }
 .pb-row-main { min-width: 0; display: flex; align-items: baseline; gap: var(--space-2); }
 .pb-row-title { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--foreground); text-decoration: none; }
@@ -511,12 +512,14 @@ export const MANAGEMENT_CSS = `
 .pb-card-pad { padding: var(--space-6); }
 .pb-card-pad h2 { margin: 0 0 var(--space-1); font-size: var(--text-16); font-weight: 600; }
 .pb-card-pad > p { margin: 0 0 var(--space-4); color: var(--muted-foreground); }
-.pb-stack { display: grid; gap: var(--space-4); }
+.pb-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .pb-form-row { display: flex; gap: var(--space-2); align-items: stretch; flex-wrap: wrap; }
 .pb-form-row .pb-input { flex: 1 1 200px; width: auto; }
-.pb-page-head-stack { display: grid; gap: var(--space-2); }
+/* A grid or flex child may shrink below its content, so a long word never widens a card past the screen. */
+.pb-page-narrow > *, .pb-card, .pb-table-wrap, .pb-form-row, .pb-form-row .pb-input { min-width: 0; max-width: 100%; }
+.pb-user-code { overflow-wrap: anywhere; }.pb-page-head-stack { display: grid; gap: var(--space-2); }
 .pb-page-head-stack .pb-page-sub { margin: 0; }
-.pb-cmd-pill { display: inline-block; padding: 1px var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); font: var(--text-13)/20px var(--font-mono); }
+.pb-cmd-pill { display: inline-block; max-width: 100%; overflow-wrap: anywhere; padding: 1px var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); font: var(--text-13)/20px var(--font-mono); }
 .pb-keys .pb-card-pad, .pb-activate .pb-card-pad { padding: var(--space-6); }
 .pb-card-pad > p.pb-keys-empty { margin: 0; color: var(--muted-foreground); }
 .pb-empty-hint { overflow-wrap: anywhere; }
@@ -540,6 +543,7 @@ export const MANAGEMENT_CSS = `
   .pb-key-form .pb-form-row .pb-button, .pb-activate-form .pb-form-row .pb-button { flex: 1 1 100%; }
   .pb-code-input.pb-input { flex-basis: 100%; max-width: none; }
 }
+@media (max-width: 360px) { .pb-card-pad, .pb-keys .pb-card-pad, .pb-activate .pb-card-pad { padding: var(--space-4); } }
 .pb-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0; }
 .pb-dl dt { color: var(--muted-foreground); }
 .pb-dl dd { margin: 0; overflow-wrap: anywhere; }

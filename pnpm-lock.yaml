@@ -290,6 +290,37 @@ importers:
         specifier: 1.65.2
         version: 1.65.2
 
+  packages/public-share:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.4.0)
+      '@pressbed/core':
+        specifier: workspace:*
+        version: link:../core
+      '@pressbed/themes':
+        specifier: workspace:*
+        version: link:../themes
+      '@pressbed/ui':
+        specifier: workspace:*
+        version: link:../ui
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      parse5:
+        specifier: 8.1.1
+        version: 8.1.1
+    devDependencies:
+      '@effect/vitest':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)))
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+      playwright-core:
+        specifier: 1.65.2
+        version: 1.65.2
+
   packages/server:
     dependencies:
       '@effect/platform-node':

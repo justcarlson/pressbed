@@ -2440,13 +2440,16 @@ def _read_legacy_token(token_path: Path | None) -> str:
         ) from None
 
 
-def lookup_api_key(base_url: str | None = None, *, token_path: Path | None = None) -> str:
+def lookup_api_key(
+    base_url: str | None = None, *, token_path: Path | None = None, ignore_env_key: bool = False
+) -> str:
     """Return the API key for a server.
 
     The order is TAILPLAN_API_KEY, then an explicit token file, then the matching origin
-    in credentials.json, then the legacy ~/.pressbed/token file.
+    in credentials.json, then the legacy ~/.pressbed/token file. `ignore_env_key` skips the first
+    step, for a server that the environment key does not belong to.
     """
-    env_key = _env("API_KEY")
+    env_key = "" if ignore_env_key else _env("API_KEY")
     if env_key:
         return env_key
     explicit = token_path is not None or bool(_env("TOKEN_FILE"))
@@ -4059,8 +4062,90 @@ def init_main(argv: list[str]) -> int:
     return 0
 
 
+PUBLIC_SHARE_COMMANDS = frozenset({
+    "publish-public", "revoke-public", "sweep-expired", "open", "export-capsule", "list-public",
+})
+PUBLIC_SHARE_BINARY = "pressbed-public"
+# These two read a private draft, so they get the stored key for their server.
+PUBLIC_SHARE_DRAFT_COMMANDS = frozenset({"publish-public", "export-capsule"})
+EXIT_PUBLIC_SHARE_MISSING = 69  # EX_UNAVAILABLE
+
+
+def _option_value(argv: list[str], name: str) -> str | None:
+    """The last value of `--name VALUE` or `--name=VALUE`, or None.
+
+    This follows Node `parseArgs`: the last repeat wins, and nothing after a bare `--` is an option.
+    """
+    found: str | None = None
+    index = 0
+    while index < len(argv):
+        item = argv[index]
+        if item == "--":
+            break
+        if item == name and index + 1 < len(argv):
+            found = argv[index + 1]
+            index += 2
+            continue
+        if item.startswith(name + "="):
+            found = item[len(name) + 1:]
+        index += 1
+    return found
+
+
+def public_share_main(argv: list[str]) -> int:
+    """Hand a public-share command to the `pressbed-public` program on PATH.
+
+    The program is a separate Node command. This shim does not parse the options. For
+    publish-public it passes the server and API key in the environment, never in arguments.
+    """
+    executable = shutil.which(PUBLIC_SHARE_BINARY)
+    if executable is None:
+        print(
+            f"pressbed {argv[0]}: the {PUBLIC_SHARE_BINARY} program is not on PATH. "
+            "Install the @pressbed/public-share build and try again.",
+            file=sys.stderr,
+        )
+        return EXIT_PUBLIC_SHARE_MISSING
+    env = dict(os.environ)
+    if argv[0] in PUBLIC_SHARE_DRAFT_COMMANDS:
+        # The server is --base-url, then PRESSBED_BASE_URL (or TAILPLAN_BASE_URL), then the stored
+        # default. The key is looked up for that same server, so one server never gets another's key.
+        flag_url = _option_value(argv, "--base-url")
+        env_url = env.get("PRESSBED_BASE_URL") or env.get("TAILPLAN_BASE_URL")
+        base_url = flag_url or env_url
+        if not base_url:
+            try:
+                base_url = default_base_url()
+            except (ConfigurationFailure, OSError):
+                base_url = None
+        other_server = bool(
+            flag_url and env_url and (origin_of(flag_url) or flag_url) != (origin_of(env_url) or env_url)
+        )
+        if other_server:
+            # The key in the environment belongs to the environment's server. Another server never
+            # gets it. The key for the flag server comes from the stored credentials, if any.
+            env.pop("PRESSBED_API_KEY", None)
+            env.pop("TAILPLAN_API_KEY", None)
+            env["PRESSBED_BASE_URL"] = flag_url or ""
+            env.pop("TAILPLAN_BASE_URL", None)
+        elif base_url and not env_url:
+            env["PRESSBED_BASE_URL"] = base_url
+        if not (env.get("PRESSBED_API_KEY") or env.get("TAILPLAN_API_KEY")):
+            try:
+                env["PRESSBED_API_KEY"] = lookup_api_key(base_url, ignore_env_key=other_server)
+            except (MissingToken, ConfigurationFailure, OSError):
+                pass  # A local file needs no key. The program names a missing key for a draft.
+    try:
+        return subprocess.run([executable, *argv], env=env, check=False).returncode
+    except OSError as error:
+        print(f"pressbed {argv[0]}: {PUBLIC_SHARE_BINARY} could not start: {error.strerror or type(error).__name__}.", file=sys.stderr)
+        return EXIT_PUBLIC_SHARE_MISSING
+
+
 def main(argv: list[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if raw_argv and raw_argv[0] in PUBLIC_SHARE_COMMANDS:
+        return public_share_main(raw_argv)
     if raw_argv and raw_argv[0] == "ui":
         return ui_main(raw_argv[1:])
     if raw_argv and raw_argv[0] == "connect":
@@ -4083,7 +4168,8 @@ def main(argv: list[str] | None = None) -> int:
         description="Share a markdown/text/html artifact or HTML folder through Pressbed.",
         epilog=(
             "Commands: connect, init, skill, upload, check, download, share, favorite, unfavorite, "
-            "tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, ui. "
+            "tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, "
+            "publish-public, revoke-public, sweep-expired, open, export-capsule, list-public, ui. "
             "Use COMMAND --help."
         ),
     )

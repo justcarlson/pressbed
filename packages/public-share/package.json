@@ -1,0 +1,44 @@
+{
+  "name": "@pressbed/public-share",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pressbed public share: static-first E2EE and true public sharing through Cloudflare Pages Direct Upload",
+  "license": "MIT",
+  "bin": {
+    "pressbed-public": "./src/bin.ts"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts",
+    "./crypto": "./src/crypto.ts",
+    "./scanner": "./src/scanner.ts",
+    "./html-prep": "./src/html-prep.ts",
+    "./decryptor-shell": "./src/decryptor-shell.ts",
+    "./site-builder": "./src/site-builder.ts",
+    "./blake3": "./src/blake3.ts",
+    "./pages-client": "./src/pages-client.ts",
+    "./ledger": "./src/ledger.ts",
+    "./cli": "./src/cli.ts"
+  },
+  "scripts": {
+    "build": "node build.ts",
+    "l3": "node test/l3/run.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.2.0",
+    "@pressbed/core": "workspace:*",
+    "@pressbed/themes": "workspace:*",
+    "@pressbed/ui": "workspace:*",
+    "effect": "4.2.0",
+    "parse5": "8.1.1"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.2.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

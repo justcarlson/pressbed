@@ -14,6 +14,7 @@ import type { StoreShape } from "../store/store.ts";
 import type { Doc } from "../store/util.ts";
 import type { ServerConfig } from "./config.ts";
 import type { PreviewCardShape } from "./preview-card.ts";
+import type { PublicShareShape } from "./public-share-contract.ts";
 
 export type Header = readonly [name: string, value: string];
 
@@ -165,6 +166,8 @@ export interface Shared {
   readonly deviceSources: Map<string, number>;
   /** The 12-character build id, from the server entry file and the web assets. */
   readonly buildId: string;
+  /** Internet links. Absent when `PRESSBED_PUBLIC_*` is not set, and on a Worker. */
+  readonly publicShare?: PublicShareShape | undefined;
 }
 
 /** The request, as a route sees it. */

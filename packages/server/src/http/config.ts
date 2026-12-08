@@ -20,6 +20,8 @@ import {
   parseAllowedLogins,
   parseAuthModes,
 } from "./security.ts";
+import { loadPublicShareSettings } from "./public-share-config.ts";
+import type { PublicShareSettings } from "./public-share-config.ts";
 
 export class ConfigError extends Schema.TaggedError<ConfigError>()("ConfigError", {
   message: Schema.String,
@@ -63,6 +65,8 @@ export interface ServerConfig {
   readonly maxHandlers: number;
   /** The share-card renderer (`PRESSBED_PREVIEW_RENDERER`). Server-only; default `pressbed-v2`, `classic-v1` rolls back. */
   readonly previewRenderer: PreviewPngV2.PreviewRendererVersion;
+  /** Internet links (`PRESSBED_PUBLIC_*`). Absent when the feature is off. */
+  readonly publicShare?: PublicShareSettings | undefined;
 }
 
 const PREVIEW_RENDERER_DEFAULT: PreviewPngV2.PreviewRendererVersion = "pressbed-v2";
@@ -467,6 +471,13 @@ export const loadConfig = (
         .filter((item) => item !== ""),
     });
 
+    const publicShare = yield* loadPublicShareSettings({
+      env: (suffix) => env(suffix),
+      fail: (message) => refusal(message),
+      dataDir: expandUser(dataDir),
+      expand: expandUser,
+    });
+
     const autoBaseUrl = baseUrlRaw.trim().toLowerCase() === "auto";
     return {
       host,
@@ -493,5 +504,6 @@ export const loadConfig = (
       readTimeoutSeconds,
       maxHandlers,
       previewRenderer,
+      publicShare,
     } satisfies ServerConfig;
   });

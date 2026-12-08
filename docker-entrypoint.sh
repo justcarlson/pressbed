@@ -37,6 +37,17 @@ RBAC_POLICY_FILE
 VIEWER_AUTH_MODE
 MAX_VISIBILITY
 OIDC_CLIENT_SECRET
+PUBLIC_HOST_S
+PUBLIC_HOST_SHARE
+PUBLIC_CF_ACCOUNT_ID
+PUBLIC_CF_PROJECT
+PUBLIC_CF_TOKEN_FILE
+PUBLIC_SIGNING_KEY_FILE
+PUBLIC_SIGNING_KID
+PUBLIC_PUBLIC_KEYS_FILE
+PUBLIC_SCANNER_RULES_FILE
+PUBLIC_STATE_DIR
+PUBLIC_API_BASE
 "
 
 fail() {
@@ -134,6 +145,11 @@ resolve SESSION_SECRET_FILE
 SESSION_SOURCE=$RESOLVED
 resolve OIDC_CLIENT_SECRET_FILE
 OIDC_SOURCE=$RESOLVED
+# Internet links are optional. A file that is set but missing is left for the server to refuse.
+resolve PUBLIC_CF_TOKEN_FILE
+PUBLIC_TOKEN_SOURCE=$RESOLVED
+resolve PUBLIC_SIGNING_KEY_FILE
+PUBLIC_KEY_SOURCE=$RESOLVED
 
 require_secret "upload token" "$TOKEN_SOURCE"
 [ -z "$SESSION_SOURCE" ] || require_secret "session secret" "$SESSION_SOURCE"
@@ -151,6 +167,14 @@ fi
 if [ -n "$OIDC_SOURCE" ]; then
     install_runtime_secret "$OIDC_SOURCE" "$RUNTIME_DIRECTORY/oidc-client-secret"
     set_setting OIDC_CLIENT_SECRET_FILE "$RUNTIME_DIRECTORY/oidc-client-secret"
+fi
+if [ -n "$PUBLIC_TOKEN_SOURCE" ] && [ -f "$PUBLIC_TOKEN_SOURCE" ]; then
+    install_runtime_secret "$PUBLIC_TOKEN_SOURCE" "$RUNTIME_DIRECTORY/public-cf-token"
+    set_setting PUBLIC_CF_TOKEN_FILE "$RUNTIME_DIRECTORY/public-cf-token"
+fi
+if [ -n "$PUBLIC_KEY_SOURCE" ] && [ -f "$PUBLIC_KEY_SOURCE" ]; then
+    install_runtime_secret "$PUBLIC_KEY_SOURCE" "$RUNTIME_DIRECTORY/public-signing-key"
+    set_setting PUBLIC_SIGNING_KEY_FILE "$RUNTIME_DIRECTORY/public-signing-key"
 fi
 chown "$RUNTIME_UID:$RUNTIME_GID" -- "$RUNTIME_DIRECTORY"
 

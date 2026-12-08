@@ -20,6 +20,7 @@
     "@effect/platform-node": "4.2.0",
     "@effect/sql-sqlite-node": "4.2.0",
     "@pressbed/core": "workspace:*",
+    "@pressbed/public-share": "workspace:*",
     "@pressbed/themes": "workspace:*",
     "@pressbed/ui": "workspace:*",
     "effect": "4.2.0",

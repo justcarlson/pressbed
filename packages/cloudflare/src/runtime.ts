@@ -282,6 +282,8 @@ export const startApp = async (storage: DurableObjectStorage, env: Env): Promise
         sessionSecret: config.sessionSecret ?? deriveSessionSecret(config.token),
         deviceSources: new Map(),
         buildId: assetsDigest().slice(0, 12),
+        // Internet links need the Node file system: a Worker never offers them.
+        publicShare: undefined,
       };
       return { shared, verifier };
     }).pipe(Effect.result),

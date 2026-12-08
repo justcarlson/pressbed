@@ -21,6 +21,7 @@ import { bytes, stop } from "../context.ts";
 import type { Ctx, Early, Reply, Who } from "../context.ts";
 import { json } from "../reply.ts";
 import { auditEvent } from "../session.ts";
+import { adminJob, adminSweep, hasLivePublicShares } from "./public-shares.ts";
 
 /** How long a freeze waits for admitted writes. The fence stays on after a timeout, so a retry waits again. */
 const DRAIN_TIMEOUT_MS = 30_000;
@@ -28,6 +29,8 @@ const DRAIN_TIMEOUT_MS = 30_000;
 export const READ_ONLY_ROUTE = "/api/admin/read-only";
 export const SNAPSHOT_EXPORT_ROUTE = "/api/admin/snapshot/export";
 export const SNAPSHOT_IMPORT_ROUTE = "/api/admin/snapshot/import";
+export const PUBLIC_SHARE_SWEEP_ROUTE = "/api/admin/public-shares/sweep";
+const PUBLIC_SHARE_JOB_RE = /^\/api\/admin\/public-shares\/jobs\/([A-Za-z0-9_-]{16,32})$/;
 
 /** The largest snapshot a request may carry: 512 MiB of JSON. */
 export const MAX_SNAPSHOT_BYTES = 512 * 1024 * 1024;
@@ -139,7 +142,24 @@ export const adminApi = (
       }
     }
 
+    if (path === PUBLIC_SHARE_SWEEP_ROUTE && method === "POST") {
+      return yield* adminSweep(ctx);
+    }
+    const publicJob = PUBLIC_SHARE_JOB_RE.exec(path);
+    if (publicJob !== null && method === "GET") {
+      return yield* adminJob(ctx, publicJob[1] ?? "");
+    }
+
     if (path === SNAPSHOT_EXPORT_ROUTE && method === "GET") {
+      // The snapshot holds no share ledger: refuse while an internet link is live, so a restore
+      // cannot leave a link online that the new server does not know about.
+      if (yield* hasLivePublicShares(ctx)) {
+        return json(409, {
+          ok: false,
+          code: "active_public_shares",
+          error: "Revoke every internet link before you export a snapshot.",
+        });
+      }
       const frozen = yield* writeFence.isReadOnly;
       const snapshot = yield* exportSnapshot(store, { frozen });
       const encoded = yield* Effect.mapError(

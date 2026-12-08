@@ -49,14 +49,21 @@ export const DRAFT_ACTIONS = [
   "sharing/grants",
   "sharing/revoke",
   "share",
+  "public-shares",
 ] as const;
 
 /** A reserved action name is never a draft ref, so an action path cannot be read as a ref. */
 export const DASHBOARD_DRAFT_RE = new RegExp(
-  "^/dashboard/drafts/(?!(?:disable|enable|delete|favorite|unfavorite|archive|unarchive|tags|sharing|share)(?:/|$))" +
+  "^/dashboard/drafts/(?!(?:disable|enable|delete|favorite|unfavorite|archive|unarchive|tags|sharing|share|public-shares)(?:/|$))" +
     "([a-z0-9][a-z0-9-]{1,39})(?:/(" +
     DRAFT_ACTIONS.join("|") +
     "))?$",
+);
+
+/** The job poll and the revoke of one internet link, under a draft of the dashboard. */
+export const DASHBOARD_PUBLIC_SHARE_RE = new RegExp(
+  "^/dashboard/drafts/([a-z0-9][a-z0-9-]{1,39})/public-shares/" +
+    "(?:jobs/([A-Za-z0-9_-]{16,32})|([A-Za-z0-9_-]{22})/revoke)$",
 );
 
 export const SANDBOX_LIMITS: ReadonlyArray<string> = [

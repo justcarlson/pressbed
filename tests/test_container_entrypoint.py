@@ -274,3 +274,64 @@ def test_values_with_spaces_and_quotes_survive(tmp_path: Path, token: Path) -> N
     assert result.returncode == 0, result.stderr
     assert result.environment["PRESSBED_OWNER_LOGIN"] == owner
     assert result.environment["HOME"] == str(tmp_path / "data dir")
+
+
+PUBLIC_SUFFIXES = (
+    "PUBLIC_HOST_S", "PUBLIC_HOST_SHARE", "PUBLIC_CF_ACCOUNT_ID", "PUBLIC_CF_PROJECT",
+    "PUBLIC_CF_TOKEN_FILE", "PUBLIC_SIGNING_KEY_FILE", "PUBLIC_SIGNING_KID",
+    "PUBLIC_PUBLIC_KEYS_FILE", "PUBLIC_SCANNER_RULES_FILE", "PUBLIC_STATE_DIR", "PUBLIC_API_BASE",
+)
+
+
+def test_every_internet_link_setting_is_optional() -> None:
+    suffixes = optional_suffixes()
+    for suffix in PUBLIC_SUFFIXES:
+        assert suffix in suffixes, suffix
+
+
+def test_internet_link_secrets_are_staged_as_0400_runtime_files(tmp_path: Path, token: Path) -> None:
+    cf_token = secret(tmp_path, "cf-token-source", "cf-token-value\n", 0o600)
+    signing = secret(tmp_path, "signing-source", "-----BEGIN PRIVATE KEY-----\nAA\n-----END PRIVATE KEY-----\n", 0o600)
+    environ = base(
+        token,
+        PRESSBED_PUBLIC_HOST_S="s.example.test",
+        PRESSBED_PUBLIC_HOST_SHARE="share.example.test",
+        PRESSBED_PUBLIC_CF_ACCOUNT_ID="acct",
+        PRESSBED_PUBLIC_CF_PROJECT="proj",
+        PRESSBED_PUBLIC_CF_TOKEN_FILE=str(cf_token),
+        TAILPLAN_PUBLIC_SIGNING_KEY_FILE=str(signing),
+    )
+    result = run_entrypoint(tmp_path, environ, *COMMAND)
+    assert result.returncode == 0, result.stderr
+    runtime = result.runtime
+    assert sorted(path.name for path in runtime.iterdir()) == [
+        "public-cf-token", "public-signing-key", "upload-token",
+    ]
+    for name, source in (("public-cf-token", cf_token), ("public-signing-key", signing)):
+        staged(runtime / name, result.uid, result.gid)
+        assert (runtime / name).read_bytes() == source.read_bytes()
+    seen = result.environment
+    assert seen["PRESSBED_PUBLIC_CF_TOKEN_FILE"] == str(runtime / "public-cf-token")
+    assert seen["PRESSBED_PUBLIC_SIGNING_KEY_FILE"] == str(runtime / "public-signing-key")
+    assert "TAILPLAN_PUBLIC_SIGNING_KEY_FILE" not in seen
+    assert seen["PRESSBED_PUBLIC_HOST_S"] == "s.example.test"
+    # No secret value reaches the environment.
+    assert not [value for value in seen.values() if "cf-token-value" in value]
+
+
+def test_a_missing_internet_link_secret_is_left_for_the_server(tmp_path: Path, token: Path) -> None:
+    """The entrypoint never fails on these settings. The server refuses a bad set at start."""
+    absent = str(tmp_path / "absent")
+    environ = base(token, PRESSBED_PUBLIC_CF_TOKEN_FILE=absent, PRESSBED_PUBLIC_SIGNING_KEY_FILE=absent)
+    result = run_entrypoint(tmp_path, environ, *COMMAND)
+    assert result.returncode == 0, result.stderr
+    assert sorted(path.name for path in result.runtime.iterdir()) == ["upload-token"]
+    assert result.environment["PRESSBED_PUBLIC_CF_TOKEN_FILE"] == absent
+
+
+@pytest.mark.parametrize("suffix", ["PUBLIC_CF_TOKEN_FILE", "PUBLIC_SIGNING_KEY_FILE"])
+def test_different_internet_link_secret_names_fail(tmp_path: Path, token: Path, suffix: str) -> None:
+    environ = base(token, **{f"PRESSBED_{suffix}": "one", f"TAILPLAN_{suffix}": "two"})
+    result = run_entrypoint(tmp_path, environ, *COMMAND)
+    assert result.returncode != 0 and "different values" in result.stderr
+    assert not result.called

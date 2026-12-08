@@ -11,6 +11,7 @@
     "./schemas": "./src/schemas.ts",
     "./html-validator": "./src/html-validator.ts",
     "./html-rewriters": "./src/html-rewriters.ts",
+    "./chrome-assets": "./src/chrome-assets.ts",
     "./oidc": "./src/oidc.ts",
     "./preview-png": "./src/preview-png.ts",
     "./preview-png-v2": "./src/preview-png-v2.ts",

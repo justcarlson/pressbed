@@ -19,3 +19,6 @@ evals/ui/runs/**/*.jpg
 evals/ui/runs/**/*.jpeg
 evals/ui/runs/**/contact-sheet.html
 evals/ui/captures/
+
+# Button hill-climb sealed holdout and artifacts
+.climb/

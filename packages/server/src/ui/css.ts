@@ -15,10 +15,10 @@ export const MANAGEMENT_CSS = `
 /* Header: account menu, no permanent theme/sign-out/connect buttons */
 .pb-header-actions { flex: none; }
 /* The account button and the search pill beside it share one height and one radius. */
-.pb-account-trigger { gap: var(--space-2); padding: 0 var(--space-2) 0 var(--space-1); height: var(--control-md); border-radius: 999px; }
+.pb-account-trigger { gap: 6px; padding: 0 var(--space-2) 0 var(--space-1); height: var(--control-md); border-radius: 999px; }
 .pb-account-label { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 767px) {
-  .pb-account-trigger { padding: 0; width: 44px; height: 44px; justify-content: center; border-color: transparent; background: transparent; border-radius: var(--radius); }
+  .pb-account-trigger { padding: 0; width: 44px; height: 44px; justify-content: center; border-color: transparent; background: transparent; box-shadow: none; border-radius: var(--radius); }
   .pb-account-label, .pb-account-trigger > .pb-icon { display: none; }
   /* The 28px avatar sits centered in the 44px target: pull the target out so the avatar's right edge
      lands on the gutter line, level with the brand mark's left edge. */
@@ -39,9 +39,13 @@ export const MANAGEMENT_CSS = `
 }
 .pb-segmented { display: flex; align-items: stretch; gap: 2px; width: 100%; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--background); }
 .pb-segmented .pb-button { flex: 1 0 auto; border-color: transparent; background: transparent; height: var(--control-sm); padding: 0 var(--space-2); color: var(--muted-foreground); font-weight: 500; box-shadow: none; white-space: nowrap; }
-.pb-segmented .pb-button:hover { color: var(--foreground); }
-.pb-segmented .pb-button[aria-pressed="true"] { background: var(--surface-2); border-color: var(--border-strong); color: var(--foreground); }
-.pb-link-row { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-md); padding: 0 var(--space-2); margin: 0 calc(var(--space-2) * -1); border-radius: var(--radius-sm); color: var(--foreground); text-decoration: none; font-size: var(--text-13); background: none; border: 0; width: calc(100% + var(--space-4)); font-family: inherit; cursor: pointer; text-align: left; }
+@media (hover: hover) {
+  .pb-segmented .pb-button:not([aria-pressed="true"]):hover { color: var(--foreground); background: var(--btn-ghost-hover); box-shadow: none; }
+  .pb-segmented .pb-button[aria-pressed="true"]:hover { background: var(--btn-bg-hover); border-color: var(--btn-border-hover); }
+}
+/* The chosen segment is a raised thumb: card surface, strong edge, soft shadow. */
+.pb-segmented .pb-button[aria-pressed="true"] { background: var(--card); border-color: var(--border-strong); color: var(--foreground); box-shadow: var(--btn-shadow-hover); }
+.pb-link-row { display: flex; align-items: center; gap: 6px; min-height: var(--control-md); padding: 0 var(--space-2); margin: 0 calc(var(--space-2) * -1); border-radius: var(--radius-sm); color: var(--foreground); text-decoration: none; font-size: var(--text-13); background: none; border: 0; width: calc(100% + var(--space-4)); font-family: inherit; cursor: pointer; text-align: left; }
 .pb-link-row:hover, .pb-link-row:focus-visible { background: color-mix(in oklab, var(--surface-2) 70%, var(--foreground) 10%); }
 .pb-link-row:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .pb-link-row:hover:not(:focus-visible) { outline: 0; }
@@ -69,7 +73,6 @@ export const MANAGEMENT_CSS = `
 .pb-search > .pb-icon { position: absolute; left: 10px; top: 10px; color: var(--muted-foreground); pointer-events: none; }
 .pb-search > .pb-kbd { position: absolute; right: 8px; top: 8px; }
 .pb-toolbar .pb-button { height: 36px; }
-.pb-toolbar .pb-popover-root .pb-button { gap: 6px; }
 .pb-filter-panel { display: grid; gap: var(--space-3); min-width: 280px; }
 .pb-display-panel { display: grid; gap: var(--space-3); min-width: min(356px, calc(100vw - 32px)); }
 /* A short screen (the folded phone in landscape): the toolbar popovers get tighter rows and a clamped
@@ -93,20 +96,22 @@ export const MANAGEMENT_CSS = `
 .pb-field { display: grid; gap: var(--space-1); }
 .pb-field > .pb-field-label { color: var(--muted-foreground); font-size: var(--text-12); font-weight: 500; }
 .pb-choice-row { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.pb-choice { gap: 4px; height: var(--control-sm); padding: 0 var(--space-2); font-size: var(--text-12); }
-/* The chosen option: an accent tint, an accent edge and a check, so it never relies on color alone. */
-.pb-choice[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--card)); color: var(--foreground); border-color: var(--accent); font-weight: 600; }
-.pb-choice[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--accent) 22%, var(--card)); }
+.pb-choice { height: var(--control-sm); padding: 0 var(--space-2); font-size: var(--text-12); }
+/* The chosen option: an accent tint, an accent edge and an inner glow. The weight stays 500, so the width never shifts. */
+.pb-choice[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--card)); color: var(--foreground); border-color: var(--accent); box-shadow: inset 0 0 8px color-mix(in srgb, var(--accent) 28%, transparent); }
+@media (hover: hover) { .pb-choice[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--accent) 22%, var(--card)); } }
 .pb-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
 .pb-chip { display: inline-flex; align-items: center; gap: var(--space-1); height: 24px; padding: 0 var(--space-1) 0 var(--space-2); border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface-2); font-size: var(--text-12); }
-.pb-chip button { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted-foreground); cursor: pointer; }
-.pb-chip button:hover { color: var(--foreground); background: var(--border); }
+.pb-chip button { position: relative; display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted-foreground); cursor: pointer; }
+@media (hover: hover) { .pb-chip button:hover { color: var(--foreground); background: var(--btn-ghost-hover); } }
+/* The 18px glyph button keeps its size; an invisible halo brings the hit area to 44px on touch. */
+@media (pointer: coarse), (max-width: 1024px) { .pb-chip button::after { content: ""; position: absolute; inset: -13px; } }
+/* Every compact control shares the button's feel: a short transition, a press and no tap flash or text select. */
+.pb-star, .pb-view-tab, .pb-link-row, .pb-tag-remove, .pb-chip button { user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background-color var(--btn-t), color var(--btn-t), transform var(--btn-t); }
+.pb-star:active, .pb-view-tab:active, .pb-link-row:active, .pb-tag-remove:active, .pb-chip button:active { background: var(--btn-ghost-active); transform: translateY(1px); }
 
 /* Favorites */
 .pb-fav { margin-bottom: var(--space-4); }
-.pb-fav-head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
-/* 9px of padding plus the 1px border puts the star's center on the rows' star line (18px). */
-.pb-fav-head .pb-button { padding: 0 var(--space-2) 0 9px; height: 28px; font-weight: 600; }
 .pb-fav-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
 .pb-fav-card {
   position: relative; display: grid; gap: var(--space-1); min-width: 0; padding: var(--space-3);
@@ -120,7 +125,7 @@ export const MANAGEMENT_CSS = `
 .pb-fav-title::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .pb-fav-meta { display: flex; align-items: center; gap: var(--space-2); min-width: 0; color: var(--muted-foreground); font-size: var(--text-12); }
 .pb-fav-card .pb-star { position: relative; z-index: 1; }
-.pb-fav-summary { display: none; align-items: center; gap: var(--space-2); width: 100%; height: 36px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--foreground); font: 500 var(--text-13)/1 var(--font-sans); text-decoration: none; }
+.pb-fav-summary { display: none; align-items: center; gap: 6px; width: 100%; height: 36px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--foreground); font: 500 var(--text-13)/1 var(--font-sans); text-decoration: none; }
 .pb-fav-summary .pb-tabular { color: var(--muted-foreground); margin-left: auto; }
 
 /* Rows: star | title | tags | access | version | age. The checkbox sits in the left gutter and the
@@ -170,6 +175,7 @@ export const MANAGEMENT_CSS = `
 .pb-star { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted-foreground); cursor: pointer; }
 .pb-star:hover { color: var(--foreground); background: var(--border); }
 .pb-star[aria-pressed="true"] { color: var(--star); }
+.pb-star[aria-pressed="true"]:hover { color: color-mix(in oklab, var(--star) 75%, var(--foreground)); }
 .pb-row .pb-star { position: relative; z-index: 1; }
 .pb-row-main { min-width: 0; display: flex; align-items: baseline; gap: var(--space-2); }
 .pb-row-title { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--foreground); text-decoration: none; }
@@ -506,13 +512,14 @@ export const MANAGEMENT_CSS = `
 .pb-card-pad { padding: var(--space-6); }
 .pb-card-pad h2 { margin: 0 0 var(--space-1); font-size: var(--text-16); font-weight: 600; }
 .pb-card-pad > p { margin: 0 0 var(--space-4); color: var(--muted-foreground); }
-.pb-stack { display: grid; gap: var(--space-4); }
+.pb-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .pb-form-row { display: flex; gap: var(--space-2); align-items: stretch; flex-wrap: wrap; }
 .pb-form-row .pb-input { flex: 1 1 200px; width: auto; }
+/* A grid or flex child may shrink below its content, so a long word never widens a card past the screen. */
+.pb-page-narrow > *, .pb-card, .pb-table-wrap, .pb-form-row, .pb-form-row .pb-input { min-width: 0; max-width: 100%; }
 .pb-page-head-stack { display: grid; gap: var(--space-2); }
 .pb-page-head-stack .pb-page-sub { margin: 0; }
-.pb-cmd-pill { display: inline-block; padding: 1px var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); font: var(--text-13)/20px var(--font-mono); }
-.pb-keys .pb-card-pad, .pb-activate .pb-card-pad { padding: var(--space-6); }
+.pb-cmd-pill { display: inline-block; max-width: 100%; overflow-wrap: anywhere; padding: 1px var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); font: var(--text-13)/20px var(--font-mono); }
 .pb-card-pad > p.pb-keys-empty { margin: 0; color: var(--muted-foreground); }
 .pb-empty-hint { overflow-wrap: anywhere; }
 .pb-activate .pb-code-input.pb-input { flex: 1 1 240px; max-width: none; }
@@ -535,10 +542,11 @@ export const MANAGEMENT_CSS = `
   .pb-key-form .pb-form-row .pb-button, .pb-activate-form .pb-form-row .pb-button { flex: 1 1 100%; }
   .pb-code-input.pb-input { flex-basis: 100%; max-width: none; }
 }
+@media (max-width: 360px) { .pb-card-pad { padding: var(--space-4); } }
 .pb-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0; }
 .pb-dl dt { color: var(--muted-foreground); }
 .pb-dl dd { margin: 0; overflow-wrap: anywhere; }
-.pb-user-code { font: 600 28px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; margin: var(--space-2) 0; }
+.pb-user-code { font: 600 28px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; margin: var(--space-2) 0; overflow-wrap: anywhere; }
 .pb-confirm { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius); }
 .pb-confirm input { margin-top: 3px; accent-color: var(--primary); width: 16px; height: 16px; }
 .pb-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
@@ -903,5 +911,12 @@ export const MANAGEMENT_CSS = `
   /* Open, Raw and Audit in Version history are 44x44 on every touch viewport. */
   .pb-version-actions .pb-button { min-width: 44px; min-height: 44px; }
   .pb-segmented .pb-button { min-width: 44px; }
+}
+/* Forced colors: the system palette draws every control's edge, the chosen one and the focus ring. */
+@media (forced-colors: active) {
+  .pb-button, .pb-choice, .pb-star, .pb-tab, .pb-view-tab { border: 1px solid ButtonBorder; }
+  .pb-button[aria-pressed="true"], .pb-view-tab[aria-current="page"], .pb-tab[data-active] { border-color: Highlight; }
+  .pb-tab[data-active]::after { background: Highlight; }
+  :focus-visible { outline: 2px solid Highlight; }
 }
 `;

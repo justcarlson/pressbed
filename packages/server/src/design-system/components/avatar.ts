@@ -19,13 +19,22 @@ export interface AvatarOptions {
   readonly src?: string | undefined;
 }
 
-/** The avatar names itself with `role="img"`; the image inside it is decorative. */
+/**
+ * The avatar names itself with `role="img"`; the image inside it is decorative. The initials are
+ * drawn from `data-initials`, so they are no text node: a button that holds an avatar keeps its
+ * label as the first text.
+ */
 export const Avatar = <M>(h: Html.H<M>, options: AvatarOptions) =>
   h.span
     .class("pb-avatar")
-    .attrs({ role: "img", "aria-label": options.name, title: options.name })
+    .attrs({
+      role: "img",
+      "aria-label": options.name,
+      title: options.name,
+      ...(options.src === undefined ? { "data-initials": initials(options.name) } : {}),
+    })
     .children(
       options.src === undefined
-        ? h.span.attr("aria-hidden", "true").children(initials(options.name))
+        ? undefined
         : h.img.attrs({ src: options.src, alt: "", loading: "lazy", decoding: "async" }),
     );

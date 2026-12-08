@@ -62,6 +62,7 @@ export interface Calls {
   readonly themes: Array<string>;
   readonly fetched: Array<string>;
   readonly focused: Array<string>;
+  readonly blurred: Array<string>;
   readonly copied: Array<string>;
   readonly shared: Array<{ readonly title: string; readonly url: string }>;
   readonly unload: Array<boolean>;
@@ -76,6 +77,7 @@ export const makeCalls = (): Calls => ({
   themes: [],
   fetched: [],
   focused: [],
+  blurred: [],
   copied: [],
   shared: [],
   unload: [],
@@ -89,6 +91,7 @@ export interface RecordingBrowserOptions {
   readonly copyOk?: boolean;
   /** Answers `getJsonDetailed` and `postJsonDetailed`. Unset: a failed request. */
   readonly detailed?: (method: "GET" | "POST", path: string, body: unknown) => DetailedJson;
+  readonly getJsonEffect?: (path: string) => Effect.Effect<unknown>;
 }
 
 const NO_ANSWER: DetailedJson = {
@@ -108,10 +111,15 @@ export const recordingBrowser = (
     Browser,
     Browser.of({
       getJson: (path) =>
-        Effect.sync(() => {
-          calls.fetched.push(path);
-          return json?.(path);
-        }),
+        options.getJsonEffect !== undefined
+          ? Effect.suspend(() => {
+              calls.fetched.push(path);
+              return options.getJsonEffect!(path);
+            })
+          : Effect.sync(() => {
+              calls.fetched.push(path);
+              return json?.(path);
+            }),
       post: (path, csrf, body) =>
         Effect.sync(() => {
           calls.posts.push({ path, csrf, body });
@@ -137,6 +145,7 @@ export const recordingBrowser = (
       navigate: (href) => Effect.sync(() => void calls.navigations.push(href)),
       replaceUrl: (path) => Effect.sync(() => void calls.urls.push(path)),
       focus: (selector) => Effect.sync(() => void calls.focused.push(selector)),
+      blur: (selector) => Effect.sync(() => void calls.blurred.push(selector)),
       reveal: (selector) => Effect.sync(() => void calls.revealed.push(selector)),
       submit: () => Effect.void,
       applyTheme: (theme) => Effect.sync(() => void calls.themes.push(theme)),

@@ -88,6 +88,6 @@ export const AppShell = <M, A extends View.Children<M> = [], C extends View.Chil
     ),
     h.main
       .class("pb-main")
-      .attr("id", "main")
+      .attrs({ id: "main", tabindex: "-1" })
       .children(h.div.class("pb-container").children(options.children)),
   );

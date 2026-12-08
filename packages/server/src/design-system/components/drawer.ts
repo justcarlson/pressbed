@@ -46,7 +46,8 @@ export const PbDrawer = <M, C extends View.Children<M> = []>(
                 drawer
                   .description(h.p.class("pb-dialog-description"))
                   .children(options.description),
-              options.children,
+              // Content opts out of drag-to-dismiss, so selecting text in it does not move the sheet.
+              drawer.content(h.div.class("pb-drawer-content")).children(options.children),
             ),
           ),
         ),

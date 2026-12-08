@@ -66,4 +66,4 @@ export const CHROME_BAR_CSS = [
 
 /** The light-DOM style that keeps room for the floating bar and keeps anchor targets below it. */
 export const CHROME_ROOT_CSS =
-  "@media screen{:where(html){padding-top:60px!important;scroll-padding-top:60px}}@media screen and (display-mode:standalone){:where(html){padding-top:calc(60px + env(safe-area-inset-top,0px))!important;scroll-padding-top:calc(60px + env(safe-area-inset-top,0px))}}";
+  "@media screen{:where(html){padding-top:60px!important;scroll-padding-top:60px!important;scroll-padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))!important}}@media screen and (display-mode:standalone){:where(html){padding-top:calc(60px + env(safe-area-inset-top,0px))!important;scroll-padding-top:calc(60px + env(safe-area-inset-top,0px))!important}}";

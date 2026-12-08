@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 /** The server markup of every management page hydrates with no mismatch (`ssr` fails on SsrError). */
-import { assert, layer } from "@effect/vitest";
+import { assert, describe, it, layer } from "@effect/vitest";
 import { Effect } from "effect";
 import { ssr } from "effect/ui/html/testing";
 import { TestHost } from "effect/ui/testing";
 import { ManagementApp } from "../../src/ui/app.ts";
 import { Browser } from "../../src/ui/browser.ts";
+import { renderSignIn } from "../../src/ui/document.ts";
 import { type AppProps, Page } from "../../src/ui/model.ts";
+import { pageReply } from "../../src/ui/reply.ts";
 import { activateProps, keysProps } from "../../src/ui/session.ts";
 import { chrome, dashboard, draft } from "./support.ts";
 
@@ -131,6 +133,48 @@ layer(TestHost.layer(), { buildPerTest: true })("management SSR", (it) => {
         }),
       );
       assert.include(result.html, "Pressbed cannot find that code");
+    }),
+  );
+
+  it.effect("emits dual theme icons and focusable main landmark", () =>
+    Effect.gen(function* () {
+      const result = yield* render(dashboard([draft("alpha")]));
+      assert.include(result.html, "pb-theme-icon-sun");
+      assert.include(result.html, "pb-theme-icon-moon");
+      assert.include(result.html, 'id="main" tabindex="-1"');
+    }),
+  );
+});
+
+describe("document chrome standards", () => {
+  it.effect("emits forced color-scheme, media-paired theme-color, and safe 500 fallback", () =>
+    Effect.gen(function* () {
+      const darkDoc = yield* renderSignIn("https://pb.example", "dark", {
+        csrf: "tok",
+        next: "/dashboard",
+        tailscale: true,
+        apiKey: true,
+        oidc: false,
+      });
+      assert.isDefined(darkDoc);
+      assert.include(darkDoc!, '<meta name="color-scheme" content="dark">');
+      assert.include(
+        darkDoc!,
+        '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#09090b">',
+      );
+      assert.include(
+        darkDoc!,
+        '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b">',
+      );
+
+      const errReply = pageReply(200, undefined);
+      const errHtml =
+        typeof errReply.body === "string" ? errReply.body : new TextDecoder().decode(errReply.body);
+      assert.strictEqual(errReply.status, 500);
+      assert.include(errHtml, "viewport-fit=cover");
+      assert.include(errHtml, '<meta name="color-scheme" content="light dark">');
+      assert.include(errHtml, 'name="theme-color"');
+      assert.include(errHtml, "safe-area-inset-bottom");
     }),
   );
 });

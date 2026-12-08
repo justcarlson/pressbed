@@ -7,7 +7,14 @@ import { type HtmlOptions, html } from "../http/reply.ts";
 
 const FAILED =
   '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
-  '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Error · Pressbed</title></head>' +
+  '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
+  '<meta name="color-scheme" content="light dark">' +
+  '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa">' +
+  '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b">' +
+  "<style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#fafafa;color:#09090b}" +
+  "body{margin:0;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}" +
+  "@media(prefers-color-scheme:dark){html{background:#09090b;color:#fafafa}}</style>" +
+  "<title>Error · Pressbed</title></head>" +
   "<body><h1>Something went wrong</h1><p>Pressbed could not draw this page. Reload to try again.</p></body></html>";
 
 export const pageReply = (

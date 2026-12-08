@@ -164,14 +164,16 @@ interface Modifiers {
   readonly alt: boolean;
 }
 
-const themeToggle = (h: H, model: Model) =>
-  IconButton(h, {
-    icon: model.theme === "light" ? "moon" : "sun",
-    label: "Toggle theme",
-    onPress: Msg.ToggledTheme(),
-  })
-    .class("pb-theme-toggle pb-header-icon")
-    .attr("data-theme-toggle", "");
+// Both glyphs render; CSS shows one from `data-theme` or the system scheme, so a server render in
+// system mode never guesses the viewer's scheme.
+const themeToggle = (h: H) =>
+  Button(h, { variant: "ghost", onPress: Msg.ToggledTheme() })
+    .class("pb-icon-button pb-theme-toggle pb-header-icon")
+    .attrs({ "aria-label": "Toggle theme", title: "Toggle theme", "data-theme-toggle": "" })
+    .children(
+      Icon(h, "sun", { size: 16 }).class("pb-theme-icon-sun"),
+      Icon(h, "moon", { size: 16 }).class("pb-theme-icon-moon"),
+    );
 
 export const shell = <C extends ReadonlyArray<unknown>>(
   h: H,
@@ -188,7 +190,7 @@ export const shell = <C extends ReadonlyArray<unknown>>(
     ],
     homeHref: `${pathPrefix(chrome.baseUrl)}/dashboard`,
     onCommand: Msg.OpenedPalette(),
-    account: [themeToggle(h, model), accountMenu(h, chrome, model)],
+    account: [themeToggle(h), accountMenu(h, chrome, model)],
     subnav: NAVS.map((nav) => ({
       label: NAV_LABELS[nav],
       href: `${pathPrefix(chrome.baseUrl)}${NAV_HREFS[nav]}`,
@@ -332,7 +334,7 @@ const searchBox = (h: H, model: Model, prefix: string) =>
   h.form
     .class("pb-search")
     .attrs({ method: "get", action: `${prefix}/dashboard`, role: "search" })
-    .on("submit", Msg.Ignored(), { preventDefault: true })
+    .on("submit", Msg.SubmittedSearch(), { preventDefault: true })
     .children(
       Icon(h, "search", { size: 14 }),
       model.data.view === "active"

@@ -46,17 +46,37 @@ import { BANNER_KEY, pickValue, sharePage } from "./share.ts";
 import { activatePage, dashboardPage, keysPage, palette, shell } from "./views.ts";
 
 /**
- * The page scrolling 12px or more under an open anchored overlay. It waits 250ms first, so the
- * scroll that brought the trigger into view as the overlay opened does not close it.
+ * The page scrolling 12px or more under an open anchored overlay. The key names the overlay, so
+ * switching overlays restarts it. It sleeps 250ms on the Clock before it listens, so the scroll
+ * that brought the trigger into view as the overlay opened does not close it.
  */
-const scrollGate = { openedAt: 0, from: 0 };
-const pageScroll = HtmlSubscription.onWindow("scroll", ({ top }) => {
-  if (Date.now() - scrollGate.openedAt < 250) {
-    scrollGate.from = top;
-    return undefined;
-  }
-  return Math.abs(top - scrollGate.from) >= 12 ? Msg.ScrolledPage() : undefined;
-});
+const pageScroll = (key: string) =>
+  Subscription.make(
+    `scroll:${key}`,
+    fromEffect(
+      Effect.gen(function* () {
+        yield* Effect.sleep("250 millis");
+        const events = yield* HtmlSubscription.GlobalEvents;
+        const from = typeof window === "undefined" ? 0 : window.scrollY;
+        // One message ends it: `ScrolledPage` shuts the overlay, which drops this Subscription.
+        return yield* Effect.callback<Msg>((resume) => {
+          let stopped = false;
+          const stop = (): void => {
+            if (stopped) return;
+            stopped = true;
+            remove();
+          };
+          const remove = events.listen("window", "scroll", { capture: false }, (payload) => {
+            if (Math.abs((payload as { readonly top: number }).top - from) >= 12) {
+              stop();
+              resume(Effect.succeed(Msg.ScrolledPage()));
+            }
+          });
+          return Effect.sync(stop);
+        });
+      }),
+    ),
+  );
 
 // ---------------------------------------------------------------------------------------------
 // Commands. Each one returns the app's own message, `Msg.Ignored` when nothing needs to follow.
@@ -74,7 +94,7 @@ export class LoadDashboard extends Command.Service<LoadDashboard>()("pressbed/ui
         Effect.gen(function* () {
           const raw = yield* browser.getJson(json);
           if (raw === undefined) {
-            return Msg.FailedRequest({ message: "Could not load drafts. Try again." });
+            return Msg.FailedQuery({ message: "Could not load drafts. Try again." });
           }
           yield* browser.replaceUrl(page);
           return Msg.LoadedDashboard({ data: normalizeDashboard(raw) });
@@ -163,6 +183,19 @@ export class FocusElement extends Command.Service<FocusElement>()("pressbed/ui/F
       const browser = yield* Browser;
       return ({ selector }): Effect.Effect<Msg> =>
         browser.focus(selector).pipe(Effect.as(Msg.Ignored()));
+    }),
+  );
+}
+
+export class BlurElement extends Command.Service<BlurElement>()("pressbed/ui/BlurElement", {
+  args: { selector: Schema.String },
+  success: Msg,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const browser = yield* Browser;
+      return ({ selector }): Effect.Effect<Msg> =>
+        (browser.blur ?? (() => Effect.void))(selector).pipe(Effect.as(Msg.Ignored()));
     }),
   );
 }
@@ -609,6 +642,7 @@ export const ManagementCommands = Layer.mergeAll(
   SaveTheme.layer,
   Go.layer,
   FocusElement.layer,
+  BlurElement.layer,
   RevealElement.layer,
   CopyText.layer,
   SignOut.layer,
@@ -676,6 +710,7 @@ const initialModel = (props: AppProps): Model => {
         : null;
   return {
     data,
+    confirmedQuery: null,
     theme: props.chrome.theme,
     search: data.q,
     seq: 0,
@@ -722,6 +757,7 @@ const initialModel = (props: AppProps): Model => {
 
 type U = Component.Update<Model, Msg, never, AppProps>;
 
+/** Load `data`'s query. */
 const loadCommand = (data: DashboardData) =>
   LoadDashboard.make({
     json: dashPath(queryOf(data), "json"),
@@ -737,9 +773,12 @@ const requery = (
   extra: Partial<Model> = {},
 ) => {
   const data = withQuery($.model.data, change);
+  // Keep the first server-confirmed query across rapid in-flight switches until a load settles.
+  const confirmedQuery = $.model.confirmedQuery ?? queryOf($.model.data);
   return $.evolve({
     ...extra,
     data,
+    confirmedQuery,
     loading: true,
     selected: [],
     cursor: "",
@@ -780,9 +819,23 @@ const moveToArchive = (
   if (ids.length === 0) return $.model;
   const seq = $.model.toastSeq + 1;
   const entry: UndoEntry = { toastId: `undo:${seq}`, ids: [...ids], action };
+  // Keep the keyboard cursor on a row that survives: the next one, else the previous one.
+  const order = rowOrder($.model.data, $.props.chrome.now).map((draft) => draft.draftId);
+  const removed = new Set(ids);
+  const index = order.indexOf($.model.cursor);
+  const cursor =
+    index < 0 || !removed.has($.model.cursor)
+      ? $.model.cursor
+      : (order.slice(index + 1).find((id) => !removed.has(id)) ??
+        order
+          .slice(0, index)
+          .reverse()
+          .find((id) => !removed.has(id)) ??
+        "");
   return $.evolve({
     ...extra,
     data: removeLocal($.model.data, ids),
+    cursor,
     selected: [],
     undos: [...$.model.undos, entry].slice(-UNDO_LIMIT),
     toastSeq: seq,
@@ -1034,6 +1087,12 @@ export const ManagementApp = Html.component({
         seq !== $.model.seq || $.model.search.trim() === $.model.data.q
           ? $.model
           : requery($, { q: $.model.search.trim() }),
+      // The phone keyboard's Search key: fetch now, then drop focus so the keyboard closes.
+      SubmittedSearch: ($) => {
+        const blur = BlurElement.make({ selector: "#pb-search" });
+        const q = $.model.search.trim();
+        return q === $.model.data.q ? $.run(blur) : requery($, { q }).run(blur);
+      },
       ChoseView: ($, { view }) => requery($, { view }),
       ChoseSort: ($, { sort }) => requery($, { sort, direction: defaultDirection(sort) }),
       ChoseDirection: ($, { direction }) => requery($, { direction }),
@@ -1042,7 +1101,17 @@ export const ManagementApp = Html.component({
       ChoseRepo: ($, { repo }) => requery($, { repo }),
       ClearedFilters: ($) =>
         requery($, { q: "", tag: "", repo: "" }, { search: "", seq: $.model.seq + 1 }),
-      LoadedDashboard: ($, { data }) => $.evolve({ data, loading: false }),
+      LoadedDashboard: ($, { data }) => $.evolve({ data, confirmedQuery: null, loading: false }),
+      FailedQuery: ($, { message }) =>
+        $.model.confirmedQuery === null
+          ? $.evolve({ loading: false, notice: message })
+          : $.evolve({
+              data: withQuery($.model.data, $.model.confirmedQuery),
+              search: $.model.confirmedQuery.q,
+              confirmedQuery: null,
+              loading: false,
+              notice: message,
+            }),
       FailedRequest: ($, { message }) => $.evolve({ loading: false, busy: false, notice: message }),
 
       // Rows
@@ -1470,7 +1539,14 @@ export const ManagementApp = Html.component({
         ],
         Connect: () => "Connect",
       });
+      // Keep `.pb-toasts` out of the top layer at rest so an always-open `:popover-open` never
+      // freezes Mobile Safari 26/27 live theme-color / Liquid Glass chrome re-sampling, and
+      // promote it into `#top-layer` whenever a modal dialog or drawer is open so toasts stay
+      // above the backdrop, interactive, and announced by screen readers.
+      const modalOpen =
+        model.shareOpen || model.deleteOpen || model.palette || model.auditVersion !== 0;
       return PbToastHost(h, {
+        topLayer: modalOpen,
         action: {
           type: "undo",
           label: "Undo",
@@ -1489,15 +1565,19 @@ export const ManagementApp = Html.component({
         !model.display &&
         model.rowMenu === "";
       const lastUndo = model.undos.at(-1);
-      const floating =
-        model.account || model.filter || model.display || model.rowMenu !== "" || model.moreMenu;
-      if (!floating) scrollGate.openedAt = 0;
-      else if (scrollGate.openedAt === 0) {
-        scrollGate.openedAt = Date.now();
-        scrollGate.from = typeof window === "undefined" ? 0 : window.scrollY;
-      }
+      const scrollKey = model.account
+        ? "account"
+        : model.filter
+          ? "filter"
+          : model.display
+            ? "display"
+            : model.rowMenu !== ""
+              ? `row:${model.rowMenu}`
+              : model.moreMenu
+                ? "more"
+                : null;
       return [
-        ...(floating ? [pageScroll] : []),
+        ...(scrollKey === null ? [] : [pageScroll(scrollKey)]),
         HtmlSubscription.keySequences([
           // Off only while the delete confirm is open: it needs a deliberate answer. Over any
           // other overlay the shortcut still toggles the palette.

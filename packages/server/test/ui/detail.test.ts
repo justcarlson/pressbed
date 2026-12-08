@@ -205,6 +205,29 @@ layer(TestHost.layer(), { buildPerTest: true })("draft page", (it) => {
     }),
   );
 
+  it.effect("toast host stays out of the top layer at rest and promotes above open dialogs", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* mount(detail(), calls);
+      const toasts = Locator.className("pb-toasts");
+      yield* play.expect(Locator.and(toasts, Locator.attr("popover"))).toBeAbsent();
+
+      yield* play.click(shareButton);
+      yield* play.expect(toasts).toHaveAttribute("popover", "manual");
+      yield* play.click(Locator.attr("data-copy", "share-link"));
+      yield* play
+        .expect(Locator.inside(toasts, Locator.text("Link copied · you and Ana can edit")))
+        .toExist();
+
+      yield* play.click(HtmlLocator.role("button", { name: "Done" }));
+      yield* play.expect(Locator.className("pb-dialog")).toBeAbsent();
+      yield* play.expect(Locator.and(toasts, Locator.attr("popover"))).toBeAbsent();
+      yield* play
+        .expect(Locator.inside(toasts, Locator.text("Link copied · you and Ana can edit")))
+        .toExist();
+    }),
+  );
+
   it.effect(
     "mobile native Share appears only when supported, shares shareUrl, and ignores cancellation",
     () =>

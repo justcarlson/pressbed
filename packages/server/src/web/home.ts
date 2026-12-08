@@ -6,7 +6,8 @@ import { connectCommands, connectSpecs } from "./connect.ts";
 import { type Json, esc, rstripSlash } from "./pyx.ts";
 
 const SHELL_CSS =
-  ".home{width:min(100% - 32px,760px);margin:48px auto;padding:0;line-height:1.55}" +
+  "body{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}" +
+  ".home{width:auto;margin:48px max(calc(16px + env(safe-area-inset-right,0px)),calc((100% - 760px) / 2)) 48px max(calc(16px + env(safe-area-inset-left,0px)),calc((100% - 760px) / 2));padding:0;line-height:1.55}" +
   ".home h1{margin:0 0 12px;font-family:var(--font-sans);font-size:clamp(2rem,8vw,40px);line-height:1.1}" +
   ".home p{color:var(--muted-foreground);font-size:17px;overflow-wrap:anywhere}" +
   ".home pre{max-width:100%;overflow-x:auto;padding:14px;border:1px solid var(--border);" +
@@ -20,7 +21,7 @@ const SHELL_CSS =
   "@media(max-width:1024px){.home [data-slot=button]{min-width:44px;min-height:44px}}" +
   "@media(forced-colors:active){.home [data-slot=button]{border:1px solid ButtonText}}" +
   "@media(prefers-reduced-motion:reduce){.home [data-slot=button]{transition-duration:0ms}}" +
-  "@media(max-width:480px){.home{width:min(100% - 24px,760px);margin:32px auto}.home-actions>a{flex:1 1 auto}}";
+  "@media(max-width:480px){.home{margin:32px max(calc(12px + env(safe-area-inset-right,0px)),calc((100% - 760px) / 2)) 32px max(calc(12px + env(safe-area-inset-left,0px)),calc((100% - 760px) / 2))}.home-actions>a{flex:1 1 auto}}";
 
 const action = (
   href: string,
@@ -32,7 +33,8 @@ const action = (
 export const shellPage = (title: string, body: string): string => {
   const raw =
     '<!doctype html><html lang="en" data-ui-theme="graphite"><head>' +
-    '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' +
+    '<meta name="color-scheme" content="light dark">' +
     '<meta name="pressbed-ui" content="1">' +
     `<title>${esc(title)}</title><style>${SHELL_CSS}</style></head>` +
     `<body>${body}</body></html>`;

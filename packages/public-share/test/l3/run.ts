@@ -31,7 +31,15 @@ import { extname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { main } from "../../src/cli.ts";
 import type { Io } from "../../src/cli.ts";
-import { generateEd25519KeyPair } from "../../src/crypto.ts";
+import {
+  encryptEnvelope,
+  generateDocKey,
+  generateEd25519KeyPair,
+  generateShareId,
+} from "../../src/crypto.ts";
+import { buildShellHtml } from "../../src/decryptor-shell.ts";
+import type { SigningKeyPair } from "../../src/crypto.ts";
+import type { ArchivePayloadV1 } from "../../src/schema.ts";
 import { FakePages } from "../fake-pages.ts";
 
 const parseJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
@@ -57,7 +65,11 @@ const check = (name: string, ok: boolean, detail = ""): void => {
 // --- Publishing --------------------------------------------------------------------------------
 
 const APPROVE = "--i-approve-public-sharing";
-const SOURCE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>L3 Field Notes</title></head><body>
+const SOURCE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>L3 Field Notes</title>
+<meta name="color-scheme" content="light dark">
+<style>:root{color-scheme:light dark}body{font:17px/1.55 Georgia,serif;margin:0 auto;max-width:40em;padding:24px 20px}
+@media (prefers-color-scheme:dark){body{background:#100F0F;color:#CECDC3}a{color:#4385BE}}
+@media (prefers-color-scheme:light){body{background:#FFFCF0;color:#100F0F}}</style></head><body>
 <h1 id="top">L3 Field Notes</h1>
 <p>Opening paragraph of a private document.</p>
 <p><a href="#later">Jump to later</a> and <a href="https://example.org/out">Outside reference</a>.</p>
@@ -211,7 +223,11 @@ const startServer = (): Promise<Server> =>
       const found = candidates.find(
         (name) => name !== "" && (overrides.has(name) || site.has(name)),
       );
-      const headers = headersFor(rules, url.pathname);
+      // The `/fx/` fixtures use their own key ring, so the deployed header CSP (which pins the script
+      // hash for the config ring) does not apply. Their embedded meta CSP does.
+      const headers = url.pathname.startsWith("/fx/")
+        ? new Map<string, string>()
+        : headersFor(rules, url.pathname);
       if (found === undefined) {
         missed.push(url.pathname);
         response.writeHead(404, {
@@ -372,12 +388,19 @@ const mode1Flow = async (browser: Browser, view: Viewport, scheme: Scheme): Prom
   const dark = await background(page);
   check(
     `${label}: the colour scheme applies`,
-    scheme === "dark" ? dark === "rgb(12, 10, 9)" : dark === "rgb(250, 250, 249)",
+    scheme === "dark" ? dark === "rgb(16, 15, 15)" : dark === "rgb(255, 252, 240)",
     dark,
   );
   check(
     `${label}: the key is not in the page text or an attribute`,
     !(await page.content()).includes(new URL(plain.url).hash.slice(3)),
+  );
+  const published = await audit(page);
+  check(`${label}: zero box-shadow`, published.shadows.length === 0, published.shadows.join(","));
+  check(
+    `${label}: every control is at least 44px`,
+    published.small.length === 0,
+    published.small.join(","),
   );
   await shot(page, "mode1-document", view, scheme);
 
@@ -497,6 +520,18 @@ const keyFlows = async (browser: Browser, view: Viewport, scheme: Scheme): Promi
     /did not work/iu.test(document.getElementById("pb-msg")?.textContent ?? ""),
   );
   check(`${label}: a wrong passphrase gives an error`, await page.locator("#pb-pass").isVisible());
+  await transitionsDone(page);
+  const wrongFocus = await focusStyle(page);
+  check(
+    `${label}: a wrong passphrase shows one red underline and no box`,
+    wrongFocus.focused &&
+      wrongFocus.outline === "none" &&
+      wrongFocus.invalid &&
+      wrongFocus.image.includes(wrongFocus.red) &&
+      !wrongFocus.image.includes(wrongFocus.cyan),
+    JSON.stringify(wrongFocus),
+  );
+  await shot(page, "mode1-wrong-passphrase", view, scheme);
   await page.locator("#pb-pw").fill("correct horse battery");
   await page.getByRole("button", { name: "Open" }).click();
   await page.locator("#pb-doc").waitFor({ state: "visible", timeout: 15000 });
@@ -525,6 +560,17 @@ const capsuleFlow = async (browser: Browser, view: Viewport, scheme: Scheme): Pr
     `${label}: the capsule opened from a file shows the missing-key form`,
     /no key/iu.test(await page.locator("#pb-msg").innerText()),
   );
+  await page.locator("#pb-key").fill("A".repeat(43));
+  await page.getByRole("button", { name: "Unlock" }).click();
+  await page.waitForFunction(() =>
+    /did not work/iu.test(document.getElementById("pb-title")?.textContent ?? ""),
+  );
+  check(
+    `${label}: a wrong key is refused offline`,
+    (await page.locator("#pb-keyform").isVisible()) &&
+      (await page.locator("#pb-key").inputValue()) === "",
+  );
+  await shot(page, "capsule-wrong-key", view, scheme);
   await page.locator("#pb-key").fill(capsuleKey);
   await page.getByRole("button", { name: "Unlock" }).click();
   await page.locator("#pb-doc").waitFor({ state: "visible", timeout: 15000 });
@@ -586,6 +632,782 @@ const publicFlow = async (browser: Browser, view: Viewport, scheme: Scheme): Pro
   await context.close();
 };
 
+// --- Kepano / Flexoki shell: signed shares built here, checked state by state -----------------
+
+const FX_STEMS = [
+  "index",
+  "cryptography",
+  "benchmarks",
+  "threat-model",
+  "key-rotation",
+  "padding",
+  "envelope-format",
+  "browser-support",
+  "faq",
+  "changelog",
+  "glossary",
+  "appendix",
+] as const;
+
+const FX_LINKS = [
+  { href: "https://stephango.com/flexoki", label: "Flexoki Color System" },
+  { href: "https://developers.cloudflare.com/pages/", label: "Cloudflare Pages docs" },
+  { href: "https://www.w3.org/TR/WCAG22/", label: "WCAG 2.2" },
+  { href: "mailto:someone@example.org", label: "Email the author" },
+] as const;
+
+/** A document that declares `color-scheme: light dark`, so the frame can match the shell. */
+const fxDoc = (
+  title: string,
+  index: number,
+): string => `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
+<style>:root{color-scheme:light dark}body{font:17px/1.55 Georgia,serif;max-width:40em;margin:0 auto;padding:32px 20px}
+@media (prefers-color-scheme:light){body{background:#FFFCF0;color:#100F0F}}
+@media (prefers-color-scheme:dark){body{background:#100F0F;color:#CECDC3}}
+.w{overflow-x:auto}table{border-collapse:collapse;min-width:900px}td,th{border:1px solid #999;padding:4px 8px}</style></head>
+<body><h1>${title}</h1><p>Page ${index + 1}. The first paragraph of a real document sits right under the heading, so nothing should cover it.</p>
+<div class="w"><table><tr><th>Run</th><th>p50</th><th>p95</th><th>p99</th><th>Bytes</th><th>Notes on this row</th></tr>
+<tr><td>baseline</td><td>12ms</td><td>31ms</td><td>48ms</td><td>4096</td><td>A wide table that must not be clipped by the shell</td></tr></table></div>
+${"<p>Body text continues with enough lines to scroll the frame. </p>".repeat(30)}</body></html>`;
+
+const fxArchive = (pages: number, links: number): ArchivePayloadV1 => ({
+  format: "pb-archive-v1",
+  entry: "index.html",
+  pages: Object.fromEntries(
+    FX_STEMS.slice(0, pages).map((stem, i) => [`${stem}.html`, fxDoc(stem, i)]),
+  ),
+  externalLinks: FX_LINKS.slice(0, links),
+});
+
+const FX_PASSPHRASE = "correct horse";
+const fxPair = await Effect.runPromise(generateEd25519KeyPair("pb-pub-2026-q4"));
+const fxStranger = await Effect.runPromise(generateEd25519KeyPair("pb-pub-2025-q1"));
+const fxRing = [{ kid: fxPair.kid, publicKey: fxPair.publicKey }];
+/** Name to the path and fragment that open it. */
+const fxUrls = new Map<string, string>();
+
+const makeFixture = async (
+  name: string,
+  archive: ArchivePayloadV1,
+  options: {
+    readonly passphrase?: string;
+    readonly expiresAt?: string;
+    readonly signer?: SigningKeyPair;
+    readonly mutate?: (html: string) => string;
+    readonly withKey?: boolean;
+  } = {},
+): Promise<void> => {
+  const docKey = generateDocKey();
+  const envelope = await Effect.runPromise(
+    encryptEnvelope({
+      archive,
+      shareId: generateShareId(),
+      docKey,
+      passphrase: options.passphrase,
+      pad: true,
+      expiresAt: options.expiresAt ?? "2099-01-01T00:00:00.000Z",
+      publishedAt: "2026-12-07T00:00:00.000Z",
+      signer: options.signer ?? fxPair,
+    }),
+  );
+  const html = buildShellHtml({ envelope, publicKeys: fxRing, host: "s.example.test" });
+  const finished = options.mutate === undefined ? html : options.mutate(html);
+  overrides.set(`fx/${name}.html`, new TextEncoder().encode(finished));
+  fxUrls.set(name, `/fx/${name}.html${options.withKey === false ? "" : `#k=${docKey}`}`);
+};
+
+await makeFixture("one", fxArchive(1, 0));
+await makeFixture("three", fxArchive(3, 4));
+await makeFixture("twelve", fxArchive(12, 4));
+await makeFixture("locked", fxArchive(3, 4), { passphrase: FX_PASSPHRASE });
+await makeFixture("nokey", fxArchive(3, 4), { withKey: false });
+await makeFixture("expired", fxArchive(1, 0), { expiresAt: "2026-01-06T12:00:00.000Z" });
+const flipCiphertext = (html: string): string =>
+  html.replace(
+    /("ciphertext":")(.)/u,
+    (_all, head: string, ch: string) => `${head}${ch === "A" ? "B" : "A"}`,
+  );
+await makeFixture("tampered", fxArchive(1, 0), { mutate: flipCiphertext });
+await makeFixture("unknownkey", fxArchive(1, 0), { signer: fxStranger });
+await makeFixture("malformed", fxArchive(1, 0), {
+  mutate: (html) => html.replace('"fmt":"pb-e2ee-v1"', '"fmt":"pb-e2ee-v9"'),
+});
+await makeFixture("corrupt", fxArchive(1, 0), {
+  mutate: (html) =>
+    html.replace(
+      '<script type="application/json" id="pb-envelope">{',
+      '<script type="application/json" id="pb-envelope">{,',
+    ),
+});
+await makeFixture("unsupported", fxArchive(1, 0));
+
+const fxUrl = (name: string): string => `${origin}${fxUrls.get(name) ?? "/missing"}`;
+
+/** Decode real screenshot pixels in a blank page, so theme checks read what a reader sees. */
+let pixelPage: Page | undefined;
+const pixelsAt = (png: Buffer, points: ReadonlyArray<readonly [number, number]>) =>
+  (pixelPage as Page).evaluate(
+    async ({ data, at }) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const g = canvas.getContext("2d");
+      if (g === null) return [];
+      g.drawImage(img, 0, 0);
+      return at.map(([x, y]) =>
+        Array.from(g.getImageData(Math.round(x), Math.round(y), 1, 1).data.slice(0, 3)),
+      );
+    },
+    { data: png.toString("base64"), at: points },
+  );
+const luma = (rgb: ReadonlyArray<number>): number =>
+  ((rgb[0] ?? 0) * 0.2126 + (rgb[1] ?? 0) * 0.7152 + (rgb[2] ?? 0) * 0.0722) / 255;
+
+const THEME_COLORS = "(prefers-color-scheme: light)=#FFFCF0,(prefers-color-scheme: dark)=#100F0F";
+
+/** The nav and the rendered frame share one theme: no split white frame in dark mode. */
+const themeParity = async (page: Page, label: string, scheme: Scheme): Promise<void> => {
+  const at = await page.evaluate(() => {
+    const nav = document.getElementById("pb-nav")?.getBoundingClientRect();
+    const frame = document.getElementById("pb-frame")?.getBoundingClientRect();
+    return {
+      nav: [(nav?.left ?? 0) + 4, (nav?.top ?? 0) + 3] as const,
+      frame: [(frame?.left ?? 0) + 3, (frame?.bottom ?? 0) - 6] as const,
+    };
+  });
+  const [nav, frame] = await pixelsAt(await page.screenshot(), [at.nav, at.frame]);
+  const dark = scheme === "dark";
+  const fits = (rgb: ReadonlyArray<number> | undefined): boolean =>
+    rgb !== undefined && (dark ? luma(rgb) < 0.2 : luma(rgb) > 0.8);
+  check(`${label}: the nav pixel follows the ${scheme} scheme`, fits(nav), JSON.stringify(nav));
+  check(
+    `${label}: the frame pixel matches the nav`,
+    fits(nav) && fits(frame),
+    JSON.stringify({ nav, frame }),
+  );
+};
+
+interface Audit {
+  readonly state: string;
+  readonly overflow: boolean;
+  readonly small: ReadonlyArray<string>;
+  readonly shadows: ReadonlyArray<string>;
+  readonly clipped: ReadonlyArray<string>;
+  readonly brand: boolean;
+  readonly strip: boolean;
+  readonly pager: boolean;
+  readonly pagerText: string;
+  readonly ext: string | null;
+  readonly colo: boolean;
+  readonly bg: string;
+  readonly themeColor: string;
+  readonly toggle: boolean;
+  readonly scheme: string;
+}
+
+const audit = (page: Page): Promise<Audit> =>
+  page.evaluate(() => {
+    const byId = (id: string): HTMLElement | null => document.getElementById(id);
+    const vis = (el: Element | null): boolean => {
+      if (el === null) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+    };
+    const small: string[] = [];
+    for (const el of Array.from(document.querySelectorAll("button, input, a"))) {
+      if (!vis(el)) continue;
+      const r = el.getBoundingClientRect();
+      const icon = el.classList.contains("ib");
+      if (r.height < 43.5 || (icon && r.width < 43.5)) {
+        small.push(
+          `${el.id || el.className || el.tagName}:${Math.round(r.width)}x${Math.round(r.height)}`,
+        );
+      }
+    }
+    const shadows = Array.from(document.querySelectorAll("*"))
+      .filter((el) => getComputedStyle(el).boxShadow !== "none")
+      .map((el) => el.id || el.tagName);
+    const strip = byId("pb-tabs");
+    const clipped = Array.from(document.querySelectorAll("#pb-tabs .tab"))
+      .filter((tab) => vis(tab))
+      .filter((tab) => {
+        const r = tab.getBoundingClientRect();
+        const s = strip?.getBoundingClientRect();
+        return (
+          tab.scrollWidth > tab.clientWidth + 1 ||
+          r.right > (s?.right ?? 0) + 1 ||
+          r.left < (s?.left ?? 0) - 1
+        );
+      })
+      .map((tab) => tab.textContent ?? "");
+    const brand = document.querySelector(".brand");
+    const br = brand?.getBoundingClientRect();
+    const ext = byId("pb-ext");
+    return {
+      state: byId("pb-root")?.getAttribute("data-state") ?? "",
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+      small,
+      shadows,
+      clipped,
+      brand: vis(brand) && (br?.left ?? -1) >= 0 && (br?.right ?? 1e9) <= innerWidth,
+      strip: vis(strip),
+      pager: vis(byId("pb-pager")),
+      pagerText: byId("pb-pgbtn")?.textContent ?? "",
+      ext: vis(ext) ? (ext?.textContent ?? "") : null,
+      colo: vis(byId("pb-colo")),
+      bg: getComputedStyle(document.body).backgroundColor,
+      themeColor: Array.from(document.querySelectorAll('meta[name="theme-color"]'))
+        .map((m) => `${m.getAttribute("media")}=${m.getAttribute("content")}`)
+        .join(","),
+      toggle:
+        byId("pb-theme") !== null || document.querySelector(".i-sun,.i-moon,[data-theme]") !== null,
+      scheme: getComputedStyle(document.documentElement).colorScheme,
+    };
+  });
+
+interface Panel {
+  readonly open: boolean;
+  readonly within: boolean;
+  readonly docked: boolean;
+  readonly overlapsFrame: boolean;
+  readonly scrim: boolean;
+  readonly modal: string | null;
+  readonly section: string | null;
+  readonly tabs: ReadonlyArray<string>;
+  readonly top: number;
+  readonly pagerBottom: number;
+  readonly focus: string;
+}
+
+const panelState = (page: Page): Promise<Panel> =>
+  page.evaluate(() => {
+    const drawer = document.getElementById("pb-drawer") as HTMLElement;
+    const frame = document.getElementById("pb-frame") as HTMLElement;
+    const scrim = document.getElementById("pb-scrim") as HTMLElement;
+    const pager = document.getElementById("pb-pager") as HTMLElement;
+    const dr = drawer.getBoundingClientRect();
+    const fr = frame.getBoundingClientRect();
+    const tabs = Array.from(document.querySelectorAll("#pb-ptabs [role=tab]"));
+    const selected = tabs.find((tab) => tab.getAttribute("aria-selected") === "true");
+    return {
+      open: !drawer.hidden,
+      within: dr.left >= -1 && dr.right <= innerWidth + 1 && dr.bottom <= innerHeight + 1,
+      docked: getComputedStyle(drawer).position === "static",
+      overlapsFrame: dr.left < fr.right - 1 && fr.width > 0,
+      scrim: !scrim.hidden && getComputedStyle(scrim).display !== "none",
+      modal: drawer.getAttribute("aria-modal"),
+      section: selected?.id ?? null,
+      tabs: tabs.filter((tab) => !(tab as HTMLElement).hidden).map((tab) => tab.textContent ?? ""),
+      top: dr.top,
+      pagerBottom: pager.getBoundingClientRect().bottom,
+      focus: document.activeElement?.id ?? "",
+    };
+  });
+
+interface Focus {
+  readonly focused: boolean;
+  readonly invalid: boolean;
+  readonly outline: string;
+  readonly border: string;
+  readonly image: string;
+  readonly cyan: string;
+  readonly red: string;
+}
+
+/** Wait for the 100ms border transition, so a colour is read after it ends and not in between. */
+const transitionsDone = (page: Page): Promise<unknown> =>
+  page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+
+/** The focused input: no outline box; the underline is the only indicator. */
+const focusStyle = (page: Page): Promise<Focus> =>
+  page.evaluate(() => {
+    const el = document.activeElement as HTMLElement;
+    const style = getComputedStyle(el);
+    const probe = (name: string): string => {
+      const swatch = document.createElement("i");
+      swatch.style.color = `var(${name})`;
+      document.body.appendChild(swatch);
+      const color = getComputedStyle(swatch).color;
+      swatch.remove();
+      return color;
+    };
+    return {
+      focused: el.classList.contains("u-input"),
+      invalid: el.getAttribute("aria-invalid") === "true",
+      outline: style.outlineStyle,
+      border: style.borderBottomColor,
+      image: style.backgroundImage,
+      cyan: probe("--cy"),
+      red: probe("--re"),
+    };
+  });
+
+interface Row {
+  readonly k: string;
+  readonly v: string;
+  readonly lines: number;
+  readonly dtLines: number;
+}
+
+/** Colophon: one hairline above the first row, split Cipher and KDF rows, no value wraps in the dock. */
+const colophonCheck = async (
+  page: Page,
+  label: string,
+  view: Viewport,
+  scheme: Scheme,
+  shotName: string,
+  locked: boolean,
+): Promise<void> => {
+  const c = await page.evaluate(() => {
+    const dl = document.getElementById("pb-props") as HTMLElement;
+    const rows = Array.from(dl.querySelectorAll("dt")).map((dt) => {
+      const dd = dt.nextElementSibling as HTMLElement;
+      const lh = parseFloat(getComputedStyle(dd).lineHeight);
+      const lines = (el: HTMLElement): number =>
+        Math.round(
+          (el.getBoundingClientRect().height - parseFloat(getComputedStyle(el).paddingTop) * 2) /
+            lh,
+        );
+      return {
+        k: dt.textContent ?? "",
+        v: dd.textContent ?? "",
+        lines: lines(dd),
+        dtLines: lines(dt),
+      };
+    });
+    const first = dl.querySelector("dt") as HTMLElement;
+    const firstDd = dl.querySelector("dd") as HTMLElement;
+    return {
+      rows,
+      firstBorder: `${getComputedStyle(first).borderTopWidth}/${getComputedStyle(firstDd).borderTopWidth}`,
+      note: document.querySelector("#pb-s-colo .note")?.textContent ?? "",
+      width: Math.round(
+        (document.getElementById("pb-drawer") as HTMLElement).getBoundingClientRect().width,
+      ),
+    };
+  });
+  const get = (k: string): string | undefined => c.rows.find((row: Row) => row.k === k)?.v;
+  check(`${label}: the Colophon has one top hairline`, c.firstBorder === "0px/0px", c.firstBorder);
+  check(
+    `${label}: the Colophon has a Cipher row`,
+    get("Cipher") === "AES-256-GCM",
+    get("Cipher") ?? "",
+  );
+  check(
+    `${label}: the Colophon has a KDF row`,
+    get("KDF") === (locked ? "HKDF-SHA256 · PBKDF2" : "HKDF-SHA256"),
+    get("KDF") ?? "",
+  );
+  check(
+    `${label}: the Colophon note is exact`,
+    c.note === "Checked on this device before decryption. This page never sends the key anywhere.",
+    c.note,
+  );
+  if (view.width >= 1120) {
+    const wrapped = c.rows
+      .filter((row: Row) => row.lines > 1 || row.dtLines > 1)
+      .map((row: Row) => `${row.k}=${row.v}`);
+    check(
+      `${label}: the docked Colophon is ${c.width}px with no mid-token wrap`,
+      c.width === 300 && wrapped.length === 0,
+      wrapped.join(","),
+    );
+    await shot(page, shotName, view, scheme);
+  }
+};
+
+const settle = (page: Page): Promise<unknown> =>
+  page.waitForFunction(
+    () => document.getElementById("pb-root")?.getAttribute("data-state") !== "opening",
+    undefined,
+    { timeout: 15000 },
+  );
+
+const ready = async (page: Page, name: string): Promise<void> => {
+  await page.goto(fxUrl(name));
+  await page.waitForFunction(
+    () => document.getElementById("pb-root")?.getAttribute("data-state") === "ready",
+    undefined,
+    { timeout: 15000 },
+  );
+  await page.waitForTimeout(80);
+};
+
+const kepanoShares = async (browser: Browser, view: Viewport, scheme: Scheme): Promise<void> => {
+  const context = await browser.newContext({
+    viewport: view,
+    colorScheme: scheme,
+    deviceScaleFactor: 1,
+    hasTouch: view.width < 768,
+  });
+  const page = await context.newPage();
+  const seen = watch(page);
+  const docked = view.width >= 1120;
+  const compact = view.width <= 600;
+  for (const name of ["one", "three", "twelve"] as const) {
+    await ready(page, name);
+    const a = await audit(page);
+    const label = `kepano ${name} ${tag(view, scheme)}`;
+    check(`${label}: no horizontal overflow`, !a.overflow);
+    check(`${label}: the Pressbed wordmark shows`, a.brand);
+    check(`${label}: every control is at least 44px`, a.small.length === 0, a.small.join(","));
+    check(`${label}: zero box-shadow`, a.shadows.length === 0, a.shadows.join(","));
+    check(`${label}: the page tabs are not clipped`, a.clipped.length === 0, a.clipped.join(","));
+    check(
+      `${label}: the body is Flexoki ${scheme}`,
+      a.bg === (scheme === "dark" ? "rgb(16, 15, 15)" : "rgb(255, 252, 240)"),
+      a.bg,
+    );
+    check(`${label}: no theme toggle`, !a.toggle);
+    check(`${label}: the scheme follows the OS`, a.scheme === "light dark", a.scheme);
+    check(`${label}: theme-color metas are Flexoki`, a.themeColor === THEME_COLORS, a.themeColor);
+    check(`${label}: Colophon is reachable`, a.colo);
+    if (name === "one") {
+      check(`${label}: one page has no strip and no pager`, !a.strip && !a.pager);
+      check(`${label}: no links hides Links`, a.ext === null);
+    }
+    if (name === "three") {
+      check(
+        `${label}: three pages use the ${compact ? "compact pager" : "hairline tabs"}`,
+        compact ? a.pager && !a.strip : a.strip && !a.pager,
+        JSON.stringify({ strip: a.strip, pager: a.pager }),
+      );
+      if (compact) {
+        check(
+          `${label}: the pager reads index · 1/3`,
+          /^index\s*·\s*1\/3$/u.test(a.pagerText.trim()),
+          a.pagerText,
+        );
+      }
+      check(`${label}: Links shows four`, a.ext === "Links 4", String(a.ext));
+    }
+    if (name === "twelve") {
+      check(
+        `${label}: twelve pages use the compact pager`,
+        a.pager && !a.strip,
+        JSON.stringify({ strip: a.strip, pager: a.pager }),
+      );
+      check(`${label}: the pager reads index · 1/12`, /1\/12/u.test(a.pagerText), a.pagerText);
+    }
+    await themeParity(page, label, scheme);
+    await shot(page, `kepano-${name}`, view, scheme);
+
+    // The panel opens from Links, or from Colophon when there are no links.
+    const opener = name === "one" ? "#pb-colo" : "#pb-ext";
+    await page.click(opener);
+    let p = await panelState(page);
+    check(`${label}: the panel opens`, p.open);
+    check(`${label}: the panel fits the viewport`, p.within);
+    check(
+      `${label}: the panel opens on ${name === "one" ? "Colophon" : "Links"}`,
+      p.section === (name === "one" ? "pb-pt-colo" : "pb-pt-links"),
+      String(p.section),
+    );
+    if (docked) {
+      check(
+        `${label}: the panel is docked, with no scrim and no overlap`,
+        p.docked && !p.scrim && !p.overlapsFrame && p.modal === "false",
+        JSON.stringify(p),
+      );
+    } else {
+      check(
+        `${label}: the panel is a modal sheet with a scrim`,
+        !p.docked && p.scrim && p.modal === "true",
+        JSON.stringify(p),
+      );
+    }
+    const inPanel = await audit(page);
+    check(
+      `${label}: panel controls are at least 44px`,
+      inPanel.small.length === 0,
+      inPanel.small.join(","),
+    );
+    if (name !== "one") {
+      const hrefs = await page
+        .locator("#pb-links a")
+        .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
+      check(
+        `${label}: the links list holds the four links`,
+        hrefs.length === 4 && hrefs.includes("https://stephango.com/flexoki"),
+        hrefs.join(","),
+      );
+      check(
+        `${label}: the links list is an ordered list`,
+        (await page.locator("#pb-links").evaluate((node) => node.tagName)) === "OL",
+      );
+    }
+    await shot(page, `kepano-${name}-panel`, view, scheme);
+
+    // Escape closes the sheet and returns focus to the button that opened it.
+    await page.keyboard.press("Escape");
+    p = await panelState(page);
+    check(`${label}: Escape closes the panel`, !p.open);
+    check(
+      `${label}: the opener says it is collapsed`,
+      (await page.getAttribute(opener, "aria-expanded")) === "false",
+    );
+    check(`${label}: Escape returns focus to the opener`, p.focus === opener.slice(1), p.focus);
+
+    // The close button returns focus too.
+    await page.click(opener);
+    await page.click("#pb-close");
+    p = await panelState(page);
+    check(`${label}: the close button closes the panel`, !p.open);
+    check(
+      `${label}: the close button returns focus to the opener`,
+      p.focus === opener.slice(1),
+      p.focus,
+    );
+
+    if (name === "one") continue;
+
+    await page.click("#pb-colo");
+    p = await panelState(page);
+    check(`${label}: Colophon opens its own section`, p.section === "pb-pt-colo");
+    if (name === "three") {
+      await colophonCheck(page, label, view, scheme, "kepano-colophon", false);
+    }
+    if (name === "twelve" || compact) {
+      await page.click("#pb-close");
+      await page.click("#pb-pgbtn");
+      p = await panelState(page);
+      check(
+        `${label}: the pager opens the page list`,
+        p.section === "pb-pt-pages" && (p.tabs[0] ?? "").startsWith("Pages"),
+        JSON.stringify(p.tabs),
+      );
+      await shot(page, `kepano-${name}-pages`, view, scheme);
+      if (compact && view.height > view.width) {
+        check(
+          `${label}: the sheet clears the pager row by 8px`,
+          p.top >= p.pagerBottom + 8,
+          JSON.stringify({ top: p.top, pager: p.pagerBottom }),
+        );
+      }
+      await page.click("#pb-pagelist li:nth-child(2) button");
+      const second = await page.textContent("#pb-pgbtn");
+      check(`${label}: the page list picks page 2`, (second ?? "").includes("2/"), second ?? "");
+      if ((await panelState(page)).open) await page.click("#pb-close");
+      await page.click("#pb-next");
+      const third = await page.textContent("#pb-pgbtn");
+      check(`${label}: next goes to page 3`, (third ?? "").includes("3/"), third ?? "");
+      await page.click("#pb-prev");
+      const back = await page.textContent("#pb-pgbtn");
+      check(`${label}: previous goes back to page 2`, (back ?? "").includes("2/"), back ?? "");
+    } else {
+      await page.click("#pb-close");
+      await page.click("#pb-tabs [data-page='benchmarks.html']");
+      check(
+        `${label}: a hairline tab selects its page`,
+        (await page.getAttribute("#pb-tabs [data-page='benchmarks.html']", "aria-selected")) ===
+          "true",
+      );
+    }
+  }
+  check(
+    `kepano shares ${tag(view, scheme)}: zero egress`,
+    egress(seen, origin).length === 0,
+    egress(seen, origin).join(","),
+  );
+  check(
+    `kepano shares ${tag(view, scheme)}: zero console errors`,
+    realErrors(seen).length === 0,
+    realErrors(seen).join(" | "),
+  );
+  await context.close();
+};
+
+const STATE_FOR: Readonly<Record<string, string>> = {
+  expired: "expired",
+  tampered: "tampered",
+  unknownkey: "tampered",
+  nokey: "key-entry",
+  locked: "passphrase",
+  malformed: "malformed",
+  corrupt: "malformed",
+};
+const MISMATCH_COPY =
+  "Do not trust it. Its signature does not match, so it may have been changed after it was published. Nothing was decrypted.";
+const UNKNOWN_KEY_COPY =
+  "Do not trust it. It is signed with a key this page does not know, so it could not be checked. Nothing was decrypted.";
+
+const kepanoStates = async (browser: Browser, view: Viewport, scheme: Scheme): Promise<void> => {
+  const context = await browser.newContext({
+    viewport: view,
+    colorScheme: scheme,
+    deviceScaleFactor: 1,
+    hasTouch: view.width < 768,
+  });
+  const page = await context.newPage();
+  const seen = watch(page);
+  const suffix = tag(view, scheme);
+  for (const name of Object.keys(STATE_FOR)) {
+    await page.goto(fxUrl(name));
+    await settle(page);
+    const a = await audit(page);
+    const label = `kepano ${name} ${suffix}`;
+    check(`${label}: no horizontal overflow`, !a.overflow);
+    check(`${label}: every control is at least 44px`, a.small.length === 0, a.small.join(","));
+    check(`${label}: the wordmark shows`, a.brand);
+    check(`${label}: zero box-shadow`, a.shadows.length === 0, a.shadows.join(","));
+    check(
+      `${label}: the body is Flexoki ${scheme}`,
+      a.bg === (scheme === "dark" ? "rgb(16, 15, 15)" : "rgb(255, 252, 240)"),
+      a.bg,
+    );
+    check(`${label}: the state is ${STATE_FOR[name]}`, a.state === STATE_FOR[name], a.state);
+    const msg = (await page.textContent("#pb-msg")) ?? "";
+    if (name === "tampered") check(`${label}: the mismatch copy`, msg === MISMATCH_COPY, msg);
+    if (name === "unknownkey") {
+      check(`${label}: the unknown-key copy is distinct`, msg === UNKNOWN_KEY_COPY, msg);
+    }
+    if (name === "malformed" || name === "corrupt") {
+      check(
+        `${label}: the damaged title`,
+        (await page.textContent("#pb-title")) === "This document is damaged",
+      );
+    }
+    if (name === "locked" || name === "nokey") {
+      const f = await focusStyle(page);
+      check(
+        `${label}: the autofocused input has an underline and no box`,
+        f.focused && f.outline === "none" && f.image.includes(f.cyan),
+        JSON.stringify(f),
+      );
+    }
+    await shot(page, `kepano-${name}`, view, scheme);
+  }
+
+  // This browser has no Ed25519 in WebCrypto: the shell says so.
+  const unsupported = await context.newPage();
+  await unsupported.addInitScript(() => {
+    const importKey = crypto.subtle.importKey.bind(crypto.subtle) as (
+      ...args: unknown[]
+    ) => Promise<CryptoKey>;
+    Reflect.set(crypto.subtle, "importKey", async (...args: unknown[]) => {
+      const algorithm = args[2];
+      const name =
+        typeof algorithm === "object" && algorithm !== null
+          ? Reflect.get(algorithm, "name")
+          : algorithm;
+      if (name === "Ed25519") {
+        throw new DOMException("Algorithm: Unrecognized name", "NotSupportedError");
+      }
+      return importKey(...args);
+    });
+  });
+  await unsupported.goto(fxUrl("unsupported"));
+  await settle(unsupported);
+  const u = await audit(unsupported);
+  check(
+    `kepano unsupported ${suffix}: the state is unsupported`,
+    u.state === "unsupported",
+    u.state,
+  );
+  check(`kepano unsupported ${suffix}: no horizontal overflow`, !u.overflow);
+  await unsupported.close();
+
+  // A wrong key is refused and the key box is cleared.
+  await page.goto(fxUrl("nokey"));
+  await page.waitForSelector("#pb-keyform:not([hidden])");
+  await page.fill("#pb-key", "A".repeat(43));
+  await page.getByRole("button", { name: "Unlock" }).click();
+  await page.waitForFunction(() =>
+    /did not work/iu.test(document.getElementById("pb-title")?.textContent ?? ""),
+  );
+  check(
+    `kepano wrong key ${suffix}: the key form stays`,
+    await page.locator("#pb-keyform").isVisible(),
+  );
+  check(
+    `kepano wrong key ${suffix}: the key box is cleared`,
+    (await page.locator("#pb-key").inputValue()) === "",
+  );
+  await shot(page, "kepano-wrongkey", view, scheme);
+
+  // A wrong passphrase: one red underline and no box. A right one opens the document.
+  await page.goto(fxUrl("locked"));
+  await page.waitForSelector("#pb-pass:not([hidden])");
+  await page.fill("#pb-pw", "wrong");
+  await page.getByRole("button", { name: "Open" }).click();
+  await page.waitForFunction(() =>
+    /did not work/iu.test(document.getElementById("pb-msg")?.textContent ?? ""),
+  );
+  await transitionsDone(page);
+  const wf = await focusStyle(page);
+  check(
+    `kepano wrong passphrase ${suffix}: a single red underline and no box`,
+    wf.focused &&
+      wf.outline === "none" &&
+      wf.invalid &&
+      wf.border === wf.red &&
+      wf.image.includes(wf.red) &&
+      !wf.image.includes(wf.cyan),
+    JSON.stringify(wf),
+  );
+  await shot(page, "kepano-wrongpass", view, scheme);
+  await page.fill("#pb-pw", FX_PASSPHRASE);
+  await page.getByRole("button", { name: "Open" }).click();
+  await page.waitForFunction(
+    () => document.getElementById("pb-root")?.getAttribute("data-state") === "ready",
+    undefined,
+    { timeout: 15000 },
+  );
+  await shot(page, "kepano-unlocked", view, scheme);
+  await page.click("#pb-colo");
+  await colophonCheck(
+    page,
+    `kepano locked ${suffix}`,
+    view,
+    scheme,
+    "kepano-locked-colophon",
+    true,
+  );
+
+  check(
+    `kepano states ${suffix}: zero egress`,
+    egress(seen, origin).length === 0,
+    egress(seen, origin).join(","),
+  );
+  check(
+    `kepano states ${suffix}: zero console errors`,
+    realErrors(seen).length === 0,
+    realErrors(seen).join(" | "),
+  );
+  await context.close();
+};
+
+/** No JavaScript: the page says so plainly, after a quiet moment. */
+const noScriptFlow = async (browser: Browser): Promise<void> => {
+  const view: Viewport = { width: 390, height: 844 };
+  const context = await browser.newContext({ viewport: view, javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(fxUrl("three"));
+  const status = (): Promise<string> =>
+    page.evaluate(
+      () => getComputedStyle(document.getElementById("pb-status") as HTMLElement).visibility,
+    );
+  const early = await status();
+  await page.waitForTimeout(1700);
+  const late = await status();
+  check(
+    "kepano no-js: quiet first, then it explains",
+    early === "hidden" && late === "visible",
+    `${early}->${late}`,
+  );
+  check(
+    "kepano no-js: the heading is honest",
+    (await page.textContent("#pb-title")) === "This document needs JavaScript",
+  );
+  check("kepano no-js: no horizontal overflow", await noOverflow(page));
+  await shot(page, "kepano-nojs", view, "light");
+  await context.close();
+};
+
 // --- Run ---------------------------------------------------------------------------------------
 
 const executablePath = findChromium();
@@ -594,12 +1416,16 @@ const browser = await chromium.launch({
   ...(executablePath === undefined ? {} : { executablePath }),
 });
 try {
+  pixelPage = await (await browser.newContext()).newPage();
   for (const view of VIEWPORTS) {
     for (const scheme of SCHEMES) {
       await mode1Flow(browser, view, scheme);
       await publicFlow(browser, view, scheme);
+      await kepanoShares(browser, view, scheme);
+      await kepanoStates(browser, view, scheme);
     }
   }
+  await noScriptFlow(browser);
   // The key, passphrase and capsule flows run at the small, folded, tablet and desktop sizes.
   for (const view of VIEWPORTS) {
     const scheme: Scheme = view.width >= 768 ? "light" : "dark";

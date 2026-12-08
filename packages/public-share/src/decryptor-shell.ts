@@ -13,6 +13,10 @@
  *     navigate the parent and cannot reach the key.
  *   - Verify order: expiry, signature, key, then AES-GCM. A bad signature shows "tampered". A
  *     GCM failure after a good signature shows a wrong key or passphrase.
+ *   - The shell follows the OS light or dark setting (Flexoki tokens under `prefers-color-scheme`)
+ *     and has no theme toggle. It never styles or rewrites the document. The frame inherits only
+ *     `color-scheme`, so the document's own `prefers-color-scheme` rules match the shell.
+ *   - The script builds every node with DOM APIs and `textContent`. It never uses `innerHTML`.
  *
  * The script is plain browser JavaScript held in a string, so the shell is byte-identical for
  * every share and its hash never changes. Outside a browser (no `document`) it exposes its core
@@ -95,7 +99,11 @@ export const SHELL_SCRIPT: string = String.raw`
     if (!bound) throw fail("tampered");
     var entry = null;
     for (var i = 0; i < keys.length; i++) if (keys[i].kid === env.kid) entry = keys[i];
-    if (entry === null) throw fail("tampered");
+    if (entry === null) {
+      var unknown = fail("tampered");
+      unknown.pbDetail = "unknown-key";
+      throw unknown;
+    }
     var publicKey;
     try {
       publicKey = await subtle.importKey("raw", b64uDecode(entry.publicKey), { name: "Ed25519" }, false, ["verify"]);
@@ -197,24 +205,192 @@ export const SHELL_SCRIPT: string = String.raw`
   }
 
   // --- Browser UI ---------------------------------------------------------------------------
+  // [kicker, title, message]. The kicker carries the status mark; the copy stays in primary ink.
   var VIEWS = {
-    "expired": ["expired", "This link has expired", "The owner set a time limit and it has passed. Ask them for a new link."],
-    "tampered": ["tampered", "This document did not verify", "Its signature does not match, so it may have been changed after it was published. Do not trust it."],
-    "unsupported": ["unavailable", "This browser cannot open it", "It needs Ed25519 and AES-GCM in WebCrypto. Try a current Safari, Chrome or Firefox."],
-    "malformed": ["unavailable", "This document is damaged", "The data could not be read. Ask the owner to publish it again."]
+    "expired": ["Expired", "This link has expired", "The owner set a time limit and it has passed. Nothing was decrypted. Ask them for a new link."],
+    "tampered": ["Did not verify", "This document did not verify", "Do not trust it. Its signature does not match, so it may have been changed after it was published. Nothing was decrypted."],
+    "unsupported": ["", "This browser cannot open it", "It needs Ed25519 and AES-GCM in WebCrypto. Try a current Safari, Chrome or Firefox."],
+    "malformed": ["", "This document is damaged", "The data could not be read. Ask the owner to publish it again."]
   };
+  var UNKNOWN_KEY = "Do not trust it. It is signed with a key this page does not know, so it could not be checked. Nothing was decrypted.";
 
   function byId(id) { return document.getElementById(id); }
-  var root = byId("pb-root");
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
 
-  function show(state, title, message) {
+  var root = byId("pb-root");
+  var drawer = byId("pb-drawer");
+  var strip = byId("pb-tabs");
+  var pager = byId("pb-pager");
+  // Below 1120px the panel is a modal sheet. At 600px and below the pages always use the pager.
+  var SHEET = matchMedia("(max-width: 1119.98px)");
+  var COMPACT = matchMedia("(max-width: 600px)");
+  var slowTimer = 0;
+  var pages = [];
+  var archiveNow = null;
+  var current = "";
+  var section = "colo";
+  var opener = null;
+  root.setAttribute("data-js", "");
+
+  var envelope = null;
+  try { envelope = JSON.parse(byId("pb-envelope").textContent); } catch (error) { envelope = null; }
+
+  function field(name) {
+    var value = envelope && envelope[name];
+    return typeof value === "string" && value !== "" ? value : "unknown";
+  }
+
+  function when(iso) {
+    var time = Date.parse(iso);
+    return isNaN(time) ? iso : new Date(time).toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  }
+
+  /** rows: [label, value, mono]. Only facts the shell knows for this state. */
+  function facts(list, rows) {
+    list.textContent = "";
+    rows.forEach(function (row) {
+      list.appendChild(el("dt", "", row[0]));
+      var value = el("dd", row[2] ? "mono" : "", row[1]);
+      list.appendChild(value);
+    });
+  }
+
+  function show(state, title, message, kicker) {
+    clearTimeout(slowTimer);
+    root.removeAttribute("data-slow");
     root.setAttribute("data-state", state);
+    byId("pb-kicker").textContent = kicker || "";
     byId("pb-title").textContent = title || "";
     byId("pb-msg").textContent = message || "";
+    byId("pb-facts").textContent = "";
     byId("pb-status").hidden = state === "ready";
     byId("pb-pass").hidden = state !== "passphrase";
     byId("pb-keyform").hidden = state !== "key-entry";
     byId("pb-doc").hidden = state !== "ready";
+    if (state !== "ready") closePanel(false);
+  }
+
+  // --- Panel: Pages, Links and Colophon in one place ----------------------------------------
+  var SECTIONS = { pages: ["pb-pt-pages", "pb-s-pages"], links: ["pb-pt-links", "pb-s-links"], colo: ["pb-pt-colo", "pb-s-colo"] };
+
+  function panelOpen() { return !drawer.hidden; }
+
+  function syncExpanded() {
+    var open = panelOpen();
+    byId("pb-ext").setAttribute("aria-expanded", String(open && section === "links"));
+    byId("pb-colo").setAttribute("aria-expanded", String(open && section === "colo"));
+    byId("pb-pgbtn").setAttribute("aria-expanded", String(open && section === "pages"));
+  }
+
+  function syncModal() {
+    var modal = panelOpen() && SHEET.matches;
+    byId("pb-scrim").hidden = !modal;
+    drawer.setAttribute("aria-modal", String(modal));
+    byId("pb-nav").toggleAttribute("inert", modal);
+    byId("pb-frame").toggleAttribute("inert", modal);
+  }
+
+  function setSection(name) {
+    section = name;
+    Object.keys(SECTIONS).forEach(function (key) {
+      var on = key === name;
+      var tab = byId(SECTIONS[key][0]);
+      tab.setAttribute("aria-selected", String(on));
+      tab.tabIndex = on ? 0 : -1;
+      byId(SECTIONS[key][1]).hidden = !on;
+    });
+    syncExpanded();
+  }
+
+  function togglePanel(name, from) {
+    if (panelOpen() && section === name) { closePanel(true); return; }
+    opener = from;
+    setSection(name);
+    drawer.hidden = false;
+    syncModal();
+    syncExpanded();
+    if (SHEET.matches) byId(SECTIONS[name][0]).focus();
+  }
+
+  function closePanel(restore) {
+    if (drawer.hidden) return;
+    drawer.hidden = true;
+    syncModal();
+    syncExpanded();
+    if (restore && opener && opener.offsetParent !== null) opener.focus();
+  }
+
+  // --- Pages: hairline strip when it fits, compact pager when it does not -------------------
+  function stem(name) { return name.replace(/\.html$/, ""); }
+
+  function layoutNav() {
+    var many = pages.length > 1;
+    strip.hidden = !many;
+    pager.hidden = true;
+    if (many && (COMPACT.matches || strip.scrollWidth > strip.clientWidth + 1)) {
+      strip.hidden = true;
+      pager.hidden = false;
+    }
+    byId("pb-pt-pages").hidden = pager.hidden;
+    if (pager.hidden && section === "pages") {
+      if (panelOpen()) setSection(byId("pb-ext").hidden ? "colo" : "links");
+      else section = "colo";
+    }
+  }
+
+  var layoutQueued = false;
+  function queueLayout() {
+    if (layoutQueued) return;
+    layoutQueued = true;
+    requestAnimationFrame(function () { layoutQueued = false; if (pages.length) layoutNav(); });
+  }
+  addEventListener("resize", queueLayout);
+  COMPACT.addEventListener("change", queueLayout);
+  SHEET.addEventListener("change", syncModal);
+
+  function showPage(name) {
+    if (!archiveNow || typeof archiveNow.pages[name] !== "string") return;
+    current = name;
+    byId("pb-frame").srcdoc = archiveNow.pages[name];
+    var at = pages.indexOf(name);
+    var tabs = strip.children;
+    for (var i = 0; i < tabs.length; i++) {
+      var on = tabs[i].getAttribute("data-page") === name;
+      tabs[i].setAttribute("aria-selected", String(on));
+      tabs[i].tabIndex = on ? 0 : -1;
+    }
+    var items = byId("pb-pagelist").querySelectorAll("button");
+    for (var j = 0; j < items.length; j++) {
+      if (items[j].getAttribute("data-page") === name) items[j].setAttribute("aria-current", "page");
+      else items[j].removeAttribute("aria-current");
+    }
+    byId("pb-pgname").textContent = stem(name);
+    byId("pb-pgpos").textContent = (at + 1) + "/" + pages.length;
+    byId("pb-pgbtn").setAttribute("aria-label", "Page " + stem(name) + ", " + (at + 1) + " of " + pages.length + ". Show all pages");
+    byId("pb-prev").disabled = at <= 0;
+    byId("pb-next").disabled = at >= pages.length - 1;
+  }
+
+  function step(by) {
+    var at = pages.indexOf(current) + by;
+    if (at >= 0 && at < pages.length) showPage(pages[at]);
+  }
+
+  function arrows(list, event) {
+    var moves = { ArrowLeft: -1, ArrowRight: 1, Home: 0, End: 0 };
+    if (!Object.prototype.hasOwnProperty.call(moves, event.key)) return;
+    var items = Array.prototype.filter.call(list.querySelectorAll('[role="tab"]'), function (tab) { return !tab.hidden; });
+    var at = items.indexOf(document.activeElement);
+    if (at < 0) return;
+    var next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (at + moves[event.key] + items.length) % items.length;
+    event.preventDefault();
+    items[next].focus();
+    items[next].click();
   }
 
   function safeLink(href) { return /^(?:https?:|mailto:|tel:)/i.test(href); }
@@ -226,50 +402,88 @@ export const SHELL_SCRIPT: string = String.raw`
     links.forEach(function (link) {
       if (!safeLink(link.href)) return;
       shown += 1;
-      var item = document.createElement("li");
-      var anchor = document.createElement("a");
+      var item = el("li");
+      var anchor = el("a");
       anchor.href = link.href;
       anchor.target = "_blank";
       anchor.rel = "noopener noreferrer";
-      anchor.textContent = link.label;
-      var where = document.createElement("small");
-      where.textContent = link.href;
+      var body = el("span", "b");
+      body.appendChild(el("span", "t", link.label));
+      body.appendChild(el("span", "h", link.href));
+      anchor.appendChild(el("span", "i", String(shown)));
+      anchor.appendChild(body);
+      var arrow = el("span", "ar", "↗");
+      arrow.setAttribute("aria-hidden", "true");
+      anchor.appendChild(arrow);
       item.appendChild(anchor);
-      item.appendChild(where);
       list.appendChild(item);
     });
     byId("pb-extn").textContent = String(shown);
+    byId("pb-linkn").textContent = String(shown);
     byId("pb-ext").hidden = shown === 0;
+    byId("pb-pt-links").hidden = shown === 0;
   }
 
-  function showPage(archive, name) {
-    byId("pb-frame").srcdoc = archive.pages[name];
-    var tabs = byId("pb-tabs").children;
-    for (var i = 0; i < tabs.length; i++) {
-      tabs[i].setAttribute("aria-selected", String(tabs[i].getAttribute("data-page") === name));
-    }
+  function fillPages() {
+    var list = byId("pb-pagelist");
+    list.textContent = "";
+    strip.textContent = "";
+    pages.forEach(function (name, index) {
+      var tab = el("button", "tab", stem(name));
+      tab.type = "button";
+      tab.id = "pb-tab-" + index;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("data-page", name);
+      tab.setAttribute("aria-controls", "pb-frame");
+      tab.addEventListener("click", function () { showPage(name); });
+      strip.appendChild(tab);
+
+      var item = el("li");
+      var button = el("button");
+      button.type = "button";
+      button.setAttribute("data-page", name);
+      button.appendChild(el("span", "i", String(index + 1)));
+      var body = el("span", "b");
+      body.appendChild(el("span", "t", stem(name)));
+      button.appendChild(body);
+      button.addEventListener("click", function () {
+        showPage(name);
+        if (SHEET.matches) closePanel(true);
+      });
+      item.appendChild(button);
+      list.appendChild(item);
+    });
+    byId("pb-pgn").textContent = String(pages.length);
+  }
+
+  function fillColophon() {
+    var locked = envelope.passphrase === true;
+    facts(byId("pb-props"), [
+      ["Signature", "Ed25519 · Verified"],
+      ["Key ID", field("kid"), true],
+      ["Share ID", field("shareId"), true],
+      ["Cipher", "AES-256-GCM"],
+      ["KDF", "HKDF-SHA256" + (locked ? " · PBKDF2" : "")],
+      ["Passphrase", locked ? "Yes" : "No"],
+      ["Padding", envelope.padded === true ? "4 KiB blocks" : "None"],
+      ["Expires", envelope.expiresAt === null ? "Never" : when(field("expiresAt"))],
+      ["Format", "pb-e2ee-v" + String(envelope.version)],
+      ["Pages", String(pages.length)]
+    ]);
   }
 
   function renderDocument(archive) {
-    var names = Object.keys(archive.pages).sort();
-    var strip = byId("pb-tabs");
-    strip.textContent = "";
-    names.forEach(function (name) {
-      var tab = document.createElement("button");
-      tab.type = "button";
-      tab.setAttribute("role", "tab");
-      tab.setAttribute("data-page", name);
-      tab.textContent = name.replace(/\.html$/, "");
-      tab.addEventListener("click", function () { showPage(archive, name); });
-      strip.appendChild(tab);
-    });
-    strip.hidden = names.length < 2;
+    archiveNow = archive;
+    // Entry first, so the pager opens at 1/n; the rest stay in name order.
+    pages = [archive.entry].concat(Object.keys(archive.pages).sort().filter(function (name) { return name !== archive.entry; }));
+    fillPages();
     fillLinks(archive.externalLinks);
-    showPage(archive, archive.entry);
+    fillColophon();
     show("ready");
+    showPage(archive.entry);
+    layoutNav();
   }
 
-  var envelope = JSON.parse(byId("pb-envelope").textContent);
   // The key lives in a variable only. It is never written to storage, the page or an attribute.
   var k = new URLSearchParams(location.hash.slice(1)).get("k") || "";
   var secret = "";
@@ -279,16 +493,40 @@ export const SHELL_SCRIPT: string = String.raw`
     return (found ? found[1] : text).trim();
   }
 
+  function stopped(reason, detail) {
+    var unknownKey = reason === "tampered" && detail === "unknown-key";
+    var view = VIEWS[reason] || VIEWS.malformed;
+    show(VIEWS[reason] ? reason : "malformed", view[1], unknownKey ? UNKNOWN_KEY : view[2], view[0]);
+    if (reason === "expired") {
+      facts(byId("pb-facts"), [
+        ["Share ID", field("shareId"), true],
+        ["Expired", when(field("expiresAt"))],
+        ["Result", "Nothing decrypted"]
+      ]);
+    } else if (reason === "tampered") {
+      facts(byId("pb-facts"), [
+        ["Share ID", field("shareId"), true],
+        ["Key ID", field("kid"), true],
+        ["Reason", unknownKey ? "Unknown signing key" : "Signature or manifest does not match"],
+        ["Result", "Nothing decrypted"]
+      ]);
+    }
+  }
+
   async function attempt(passphrase) {
-    show("opening", "Opening…", "Checking the signature and unlocking.");
+    show("opening", "Opening…", "");
+    // Bare paper first. The line shows only when opening takes longer than 150ms.
+    slowTimer = setTimeout(function () { root.setAttribute("data-slow", ""); }, 150);
     try {
       renderDocument(await openEnvelope({ envelope: envelope, k: k, passphrase: passphrase }));
     } catch (error) {
       var reason = (error && error.pbReason) || "malformed";
       if (reason === "passphrase" || reason === "wrong-passphrase") {
+        var wrong = reason === "wrong-passphrase";
         secret = "";
-        show("passphrase", "This document needs a passphrase", reason === "wrong-passphrase" ? "That passphrase did not work. Try again." : "The owner set a passphrase. Type it to open the document.");
+        show("passphrase", "This document needs a passphrase", wrong ? "That passphrase did not work. Try again." : "The owner set a passphrase. Type it to open the document.");
         byId("pb-pw").value = "";
+        byId("pb-pw").setAttribute("aria-invalid", String(wrong));
         byId("pb-pw").focus();
         return;
       }
@@ -297,11 +535,11 @@ export const SHELL_SCRIPT: string = String.raw`
         k = "";
         show("key-entry", again ? "That key did not work" : "Enter the document key", again ? "Check the key and try again." : "This link has no key. Paste the key the owner sent you. It stays in this tab.");
         byId("pb-key").value = "";
+        byId("pb-key").setAttribute("aria-invalid", String(again));
         byId("pb-key").focus();
         return;
       }
-      var view = VIEWS[reason] || VIEWS.malformed;
-      show(view[0], view[1], view[2]);
+      stopped(reason, error && error.pbDetail);
     }
   }
 
@@ -316,55 +554,145 @@ export const SHELL_SCRIPT: string = String.raw`
     secret = byId("pb-pw").value;
     attempt(secret);
   });
-  byId("pb-ext").addEventListener("click", function () {
-    var drawer = byId("pb-drawer");
-    drawer.hidden = !drawer.hidden;
-    byId("pb-ext").setAttribute("aria-expanded", String(!drawer.hidden));
+  ["pb-key", "pb-pw"].forEach(function (id) {
+    byId(id).addEventListener("input", function () { byId(id).setAttribute("aria-invalid", "false"); });
   });
-  byId("pb-close").addEventListener("click", function () {
-    byId("pb-drawer").hidden = true;
-    byId("pb-ext").setAttribute("aria-expanded", "false");
+
+  byId("pb-ext").addEventListener("click", function () { togglePanel("links", byId("pb-ext")); });
+  byId("pb-colo").addEventListener("click", function () { togglePanel("colo", byId("pb-colo")); });
+  byId("pb-pgbtn").addEventListener("click", function () { togglePanel("pages", byId("pb-pgbtn")); });
+  byId("pb-close").addEventListener("click", function () { closePanel(true); });
+  byId("pb-scrim").addEventListener("click", function () { closePanel(true); });
+  byId("pb-prev").addEventListener("click", function () { step(-1); });
+  byId("pb-next").addEventListener("click", function () { step(1); });
+  Object.keys(SECTIONS).forEach(function (key) {
+    byId(SECTIONS[key][0]).addEventListener("click", function () { setSection(key); });
+  });
+  strip.addEventListener("keydown", function (event) { arrows(strip, event); });
+  byId("pb-ptabs").addEventListener("keydown", function (event) { arrows(byId("pb-ptabs"), event); });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && panelOpen()) closePanel(true);
   });
 
   attempt("");
 })();
 `;
 
+// Flexoki tokens. Only the ones the shell uses. `--in` is the input underline at rest (>= 3:1).
+const DARK_TOKENS =
+  "--bg:#100F0F;--ui:#282726;--tx:#CECDC3;--tx-2:#878580;--cy:#3AA99F;--ye:#D0A215;--re:#D14D41;--scrim:rgba(0,0,0,.5)";
+
 const SHELL_STYLE: string = String.raw`
-:root{color-scheme:light dark;--bg:#fafaf9;--fg:#1c1917;--muted:#57534e;--line:#d6d3d1;--card:#ffffff;--accent:#1d4ed8;--bad:#b91c1c}
-@media (prefers-color-scheme:dark){:root{--bg:#0c0a09;--fg:#fafaf9;--muted:#a8a29e;--line:#292524;--card:#1c1917;--accent:#93c5fd;--bad:#fca5a5}}
-*{box-sizing:border-box}
+:root{--bg:#FFFCF0;--ui:#E6E4D9;--tx:#100F0F;--tx-2:#6F6E69;--in:#878580;--cy:#24837B;--ye:#AD8301;--re:#AF3029;--scrim:rgba(16,15,15,.12);--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--col:calc(15px + .25vw);color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{${DARK_TOKENS}}}
+*,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
+html{background:var(--bg);-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{min-height:100dvh;display:flex;flex-direction:column;justify-content:center}
-#pb-status,#pb-pass,#pb-keyform{margin-left:auto;margin-right:auto;width:100%;max-width:30rem;padding:24px 16px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
-#pb-status h1{font-size:1.35rem;line-height:1.25;margin:0 0 8px}
-#pb-status p{margin:0;color:var(--muted)}
-[data-state=tampered] #pb-title{color:var(--bad)}
-#pb-pass,#pb-keyform{display:flex;flex-direction:column;gap:12px;padding-top:0;margin-top:0}
-#pb-pass label,#pb-keyform label{font-weight:600}
-#pb-keyform small{color:var(--muted)}
-#pb-status:has(~ form:not([hidden])){padding-bottom:12px}
-#pb-tabs{display:flex;gap:6px;overflow-x:auto;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--card)}
-#pb-tabs button{flex:none;border-radius:999px;min-height:36px;padding:0 14px;font-weight:500}
-#pb-tabs button[aria-selected=true]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
-input,button,select{font:inherit;color:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px}
-button{cursor:pointer;font-weight:600}
-button.primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-#pb-doc{position:relative;flex:1;display:flex;flex-direction:column;min-height:0;height:100dvh}
-.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));border-bottom:1px solid var(--line);background:var(--card)}
-.bar strong{flex:1;min-width:8rem}
-#pb-frame{flex:1;width:100%;border:0;min-height:0;padding-bottom:env(safe-area-inset-bottom)}
-#pb-drawer{position:absolute;z-index:2;left:0;right:0;bottom:0;max-height:70%;overflow:auto;background:var(--card);border-top:1px solid var(--line);padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom));padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
-#pb-drawer h2{font-size:1rem;margin:0 0 8px}
-#pb-drawer p{margin:0 0 12px;color:var(--muted);font-size:.9rem}
-#pb-links{list-style:none;margin:0 0 12px;padding:0}
-#pb-links li{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
-#pb-links a{color:var(--accent);display:block;min-height:24px}
-#pb-links small{display:block;color:var(--muted)}
-@media (min-width:768px){#pb-drawer{left:auto;top:0;width:24rem;max-height:none;border-top:0;border-left:1px solid var(--line)}}
+body{background:var(--bg);color:var(--tx);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input{font:inherit;color:inherit;margin:0}
+button{-webkit-appearance:none;appearance:none;background:none;border:0;border-radius:0;padding:0;cursor:pointer}
+button:disabled{cursor:default;opacity:.35}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.mono{font-family:var(--mono);font-size:.9em}
+#pb-root{height:100%;height:100dvh;display:flex;flex-direction:column}
+.nav{flex:none;border-bottom:1px solid var(--ui);padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
+.nav-in{display:flex;align-items:center;gap:22px;min-height:44px;max-width:calc(var(--col) * 37 + 32px);margin:0 auto;padding:0 16px}
+.brand{flex:none;font-weight:500;letter-spacing:-.01em;white-space:nowrap}
+.tabs{flex:1 1 auto;min-width:0;display:flex;gap:18px;overflow:hidden}
+.tab,.nb{flex:none;display:inline-flex;align-items:center;min-height:44px;white-space:nowrap;color:var(--tx-2);transition:color .1s ease}
+.tab[aria-selected=true]{color:var(--tx);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.32em}
+.nb{gap:.3em}
+.nb[aria-expanded=true]{color:var(--tx)}
+.n{color:var(--tx-2);font-variant-numeric:tabular-nums}
+.pager{flex:1 1 auto;min-width:0;display:flex;align-items:center}
+.pg{flex:0 1 auto;min-width:0;gap:.45em;color:var(--tx)}
+#pb-pgname{overflow:hidden;text-overflow:ellipsis}
+.ib{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;color:var(--tx-2);transition:color .1s ease}
+.ib svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.steps{flex:none;display:flex;margin-left:4px}
+.nav-r{flex:none;display:flex;align-items:center;gap:18px;margin-left:auto}
+#pb-root:not([data-state=ready]) .doc-only{display:none!important}
+.paper{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:clamp(24px,10vh,104px) max(16px,env(safe-area-inset-right,0px)) calc(64px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+#pb-root[data-state=ready] .paper{display:none}
+.sheet{max-width:37em;margin:0 auto;font-size:var(--col)}
+#pb-root[data-state=opening]:not([data-js]) #pb-status{animation:pb-late 0s 1.5s both}
+#pb-root[data-state=opening][data-js]:not([data-slow]) #pb-status{visibility:hidden}
+@keyframes pb-late{from{visibility:hidden}to{visibility:visible}}
+.kicker{display:flex;align-items:center;gap:.6em;margin:0 0 .5em;font-size:.8em;color:var(--tx-2)}
+.kicker:empty,#pb-msg:empty,.facts:empty{display:none}
+[data-state=expired] .kicker::before,[data-state=tampered] .kicker::before{content:"";flex:none;width:.6em;height:.6em;background:var(--ye)}
+[data-state=tampered] .kicker::before{background:var(--re)}
+#pb-title{font-weight:500;font-size:calc(1.35em + .55vw);letter-spacing:-.02em;line-height:1.25;margin:0 0 .45em}
+#pb-msg{margin:0 0 1.6em;max-width:31em;color:var(--tx-2)}
+[data-state=expired] #pb-msg,[data-state=tampered] #pb-msg{color:var(--tx)}
+.facts{display:grid;grid-template-columns:minmax(6.5em,max-content) minmax(0,1fr);column-gap:1.25em;margin:0;font-size:.875em;font-variant-numeric:tabular-nums}
+.facts dt,.facts dd{margin:0;padding:.55em 0;border-top:1px solid var(--ui);line-height:1.35}
+.facts dt{color:var(--tx-2)}
+.facts dd{overflow-wrap:anywhere}
+.sheet form{margin:0}
+.sheet label{display:block;font-size:.875em;padding-bottom:.1em}
+.row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 18px}
+.u-input{flex:1 1 13em;min-width:0;max-width:20em;min-height:44px;font-size:max(16px,1em);background:transparent;border:0;border-bottom:1px solid var(--in);border-radius:0;padding:.5em 0;-webkit-appearance:none;appearance:none;transition:border-color .1s ease}
+.u-input::placeholder{color:var(--tx-2);opacity:1}
+.u-input:focus{border-bottom-color:var(--cy);background:linear-gradient(var(--cy),var(--cy)) left bottom/100% 1px no-repeat}
+.u-input:focus-visible{outline:0}
+.u-input[aria-invalid=true]{border-bottom-color:var(--re)}
+.u-input[aria-invalid=true]:focus{background-image:linear-gradient(var(--re),var(--re))}
+.pill{flex:none;min-height:44px;padding:0 1.3em;border-radius:44px;background:var(--tx);color:var(--bg);font-size:max(15px,.94em);transition:background-color .1s ease}
+.pill:focus-visible{outline-offset:3px}
+.note{margin:1.2em 0 0;max-width:31em;font-size:.8em;color:var(--tx-2)}
+#pb-doc{flex:1 1 auto;min-height:0;display:flex;padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#pb-frame{flex:1 1 auto;min-width:0;width:100%;border:0;display:block;background:var(--bg);color-scheme:inherit}
+.scrim{position:fixed;inset:0;z-index:20;background:var(--scrim)}
+#pb-drawer{position:fixed;z-index:30;top:0;right:0;bottom:0;width:min(22em,calc(100vw - 48px));display:flex;flex-direction:column;background:var(--bg);border-left:1px solid var(--ui);padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) 0}
+.dh{flex:none;display:flex;align-items:center;gap:8px;padding-left:16px;border-bottom:1px solid var(--ui)}
+.ptabs{flex:1 1 auto;min-width:0;display:flex;gap:18px}
+.ptab{flex:none;min-height:44px;white-space:nowrap;color:var(--tx-2);border-bottom:1px solid transparent;margin-bottom:-1px;transition:color .1s ease}
+.ptab[aria-selected=true]{color:var(--tx);border-bottom-color:var(--tx)}
+.sec{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 24px}
+.sec .note{margin:.9em 0 .6em}
+.sec .facts{font-size:.93em;grid-template-columns:minmax(5em,max-content) minmax(0,1fr);column-gap:1em}
+.sec .facts dt:first-of-type,.sec .facts dd:first-of-type{border-top:0}
+.list{list-style:none;margin:0;padding:0}
+.list li{border-bottom:1px solid var(--ui)}
+.list a,.list button{display:flex;align-items:baseline;gap:.8em;width:100%;min-height:44px;padding:.7em 0;text-align:left;color:var(--tx);text-decoration:none;transition:color .1s ease}
+.list .i{flex:none;min-width:1.4em;font-size:.8em;color:var(--tx-2);font-variant-numeric:tabular-nums}
+.list .b{flex:1 1 auto;min-width:0}
+.list .t{display:block;line-height:1.35;overflow-wrap:anywhere}
+.list .h{display:block;margin-top:.15em;font-size:.8em;color:var(--tx-2);overflow-wrap:anywhere}
+.list .ar{flex:none;color:var(--tx-2)}
+.list [aria-current=page] .t{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.28em}
+@media (hover:hover) and (pointer:fine){
+.tab[aria-selected=false]:hover,.nb:hover,.ib:hover:not(:disabled),.ptab[aria-selected=false]:hover,.list a:hover,.list button:hover,.list a:hover .ar{color:var(--cy)}
+.pill:hover{background-color:var(--cy)}
+.u-input:hover:not(:focus):not([aria-invalid=true]){border-bottom-color:var(--tx-2)}
+}
+@media (min-width:1120px){
+#pb-drawer{position:static;z-index:auto;flex:none;width:300px;padding:0}
+.scrim{display:none!important}
+}
+@media (max-width:600px){
+.nav{font-size:14px}
+.nav-in,.nav-r{gap:14px}
+.paper{padding-top:clamp(20px,7vh,56px)}
+.u-input{max-width:none}
+}
+@media (max-width:600px) and (orientation:portrait){
+#pb-drawer{top:auto;left:0;width:auto;max-height:min(86dvh,calc(100dvh - 104px - env(safe-area-inset-top,0px)));border-left:0;border-top:1px solid var(--ui);padding-left:env(safe-area-inset-left,0px)}
+}
+@media (max-width:520px){
+.nav-in{flex-wrap:wrap;row-gap:0}
+.pager{order:3;flex:1 0 100%;margin:0 -16px;padding:0 4px 0 16px;border-top:1px solid var(--ui)}
+.steps{margin-left:auto}
+}
+@media (max-height:420px){
+.paper{padding-top:16px;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+#pb-title{margin-bottom:.3em}
+#pb-msg{margin-bottom:1em}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 `;
 
 const sha256Base64 = (text: string): string =>
@@ -378,8 +706,8 @@ const safeJson = (value: unknown): string =>
     .replaceAll("<", "\\u003c")
     .replaceAll(">", "\\u003e")
     .replaceAll("&", "\\u0026")
-    .replaceAll("\u2028", "\\u2028")
-    .replaceAll("\u2029", "\\u2029");
+    .replaceAll(" ", "\\u2028")
+    .replaceAll(" ", "\\u2029");
 
 /** The exact script the page carries: the static core with the public key ring baked in. */
 export const shellScript = (publicKeys: ReadonlyArray<PublicKeyEntry>): string =>
@@ -448,6 +776,13 @@ const ogTags = (host: string | undefined): ReadonlyArray<string> => {
   ];
 };
 
+// Inline icons live in the static markup, so the script never builds markup from strings.
+const svg = (className: string, body: string): string =>
+  `<svg class="${className}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${body}</svg>`;
+const PREV = svg("i-prev", '<path d="M15 18l-6-6 6-6"/>');
+const NEXT = svg("i-next", '<path d="M9 18l6-6-6-6"/>');
+const CLOSE = svg("i-close", '<path d="M18 6 6 18M6 6l12 12"/>');
+
 /** The full HTML page for one share. Everything except the envelope block and key ring is constant. */
 export const buildShellHtml = (input: ShellInput): string =>
   [
@@ -460,30 +795,50 @@ export const buildShellHtml = (input: ShellInput): string =>
     '<meta name="referrer" content="no-referrer">',
     '<meta name="robots" content="noindex, nofollow, noarchive">',
     '<meta name="color-scheme" content="light dark">',
-    '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafaf9">',
-    '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0a09">',
+    '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFCF0">',
+    '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#100F0F">',
     ...ogTags(input.host),
     `<title>${OG_TITLE}</title>`,
     `<style>${SHELL_STYLE}</style>`,
     "</head>",
     "<body>",
     '<main id="pb-root" data-state="opening">',
-    '<section id="pb-status" role="status" aria-live="polite"><h1 id="pb-title">Opening…</h1><p id="pb-msg">This private document needs JavaScript.</p></section>',
+    '<header class="nav" id="pb-nav"><nav class="nav-in" aria-label="Document">',
+    '<span class="brand">Pressbed</span>',
+    '<div id="pb-tabs" class="tabs doc-only" role="tablist" aria-label="Pages" hidden></div>',
+    '<div id="pb-pager" class="pager doc-only" hidden>',
+    '<button id="pb-pgbtn" class="nb pg" type="button" aria-haspopup="dialog" aria-controls="pb-drawer" aria-expanded="false"><span id="pb-pgname"></span><span class="n" aria-hidden="true">·</span><span id="pb-pgpos" class="n"></span></button>',
+    `<span class="steps"><button id="pb-prev" class="ib" type="button" aria-label="Previous page">${PREV}</button><button id="pb-next" class="ib" type="button" aria-label="Next page">${NEXT}</button></span></div>`,
+    '<div class="nav-r">',
+    '<button id="pb-ext" class="nb doc-only" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="pb-drawer" hidden>Links <span id="pb-extn" class="n">0</span></button>',
+    '<button id="pb-colo" class="nb doc-only" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="pb-drawer">Colophon</button>',
+    "</div></nav></header>",
+    '<div class="paper"><div class="sheet">',
+    '<section id="pb-status" role="status" aria-live="polite"><p id="pb-kicker" class="kicker"></p><h1 id="pb-title">This document needs JavaScript</h1>',
+    '<p id="pb-msg">It is decrypted in this browser, so it cannot open while JavaScript is off.</p><dl id="pb-facts" class="facts"></dl></section>',
     '<form id="pb-keyform" hidden autocomplete="off"><label for="pb-key">Document key</label>',
-    '<input id="pb-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>',
-    '<button class="primary" type="submit">Unlock</button>',
-    "<small>On iPhone, a Files or Mail preview cannot keep the link key. Choose Open in Safari, then paste the key here.</small></form>",
+    '<div class="row"><input id="pb-key" class="u-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the key or the full link" aria-describedby="pb-msg" required>',
+    '<button class="pill" type="submit">Unlock</button></div>',
+    '<p class="note">On iPhone, a Files or Mail preview cannot keep the link key. Choose Open in Safari, then paste the key here.</p></form>',
     '<form id="pb-pass" hidden autocomplete="off"><label for="pb-pw">Passphrase</label>',
-    '<input id="pb-pw" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>',
-    '<button class="primary" type="submit">Open</button></form>',
+    '<div class="row"><input id="pb-pw" class="u-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="pb-msg" required>',
+    '<button class="pill" type="submit">Open</button></div></form>',
+    "</div></div>",
     '<section id="pb-doc" hidden>',
-    '<header class="bar"><strong>Private document</strong>',
-    '<button id="pb-ext" type="button" aria-expanded="false" aria-controls="pb-drawer" hidden>External links (<span id="pb-extn">0</span>)</button></header>',
-    '<div id="pb-tabs" role="tablist" aria-label="Pages" hidden></div>',
     '<iframe id="pb-frame" sandbox="" title="Document" referrerpolicy="no-referrer"></iframe>',
-    '<aside id="pb-drawer" aria-label="External links" hidden><h2>External links</h2>',
-    "<p>Links in the document are off. Open one here only if you trust where it goes.</p>",
-    '<ul id="pb-links"></ul><button id="pb-close" type="button">Close</button></aside>',
+    '<div id="pb-scrim" class="scrim" hidden></div>',
+    '<aside id="pb-drawer" role="dialog" aria-label="Document details" aria-modal="false" hidden>',
+    '<div class="dh"><div id="pb-ptabs" class="ptabs" role="tablist" aria-label="Details">',
+    '<button id="pb-pt-pages" class="ptab" type="button" role="tab" aria-controls="pb-s-pages" aria-selected="false" tabindex="-1" hidden>Pages <span id="pb-pgn" class="n">0</span></button>',
+    '<button id="pb-pt-links" class="ptab" type="button" role="tab" aria-controls="pb-s-links" aria-selected="false" tabindex="-1" hidden>Links <span id="pb-linkn" class="n">0</span></button>',
+    '<button id="pb-pt-colo" class="ptab" type="button" role="tab" aria-controls="pb-s-colo" aria-selected="true">Colophon</button>',
+    `</div><button id="pb-close" class="ib" type="button" aria-label="Close">${CLOSE}</button></div>`,
+    '<section id="pb-s-pages" class="sec" role="tabpanel" aria-labelledby="pb-pt-pages" hidden><ol id="pb-pagelist" class="list"></ol></section>',
+    '<section id="pb-s-links" class="sec" role="tabpanel" aria-labelledby="pb-pt-links" hidden>',
+    '<p class="note">Links in the document are off. Open one here only if you trust where it goes.</p><ol id="pb-links" class="list"></ol></section>',
+    '<section id="pb-s-colo" class="sec" role="tabpanel" aria-labelledby="pb-pt-colo"><dl id="pb-props" class="facts"></dl>',
+    '<p class="note">Checked on this device before decryption. This page never sends the key anywhere.</p></section>',
+    "</aside>",
     "</section>",
     "</main>",
     `<script type="application/json" id="pb-envelope">${safeJson(input.envelope)}</script>`,

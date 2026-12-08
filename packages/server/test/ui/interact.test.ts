@@ -243,4 +243,95 @@ layer(TestHost.layer(), { buildPerTest: true })("management interactions", (it) 
       assert.deepStrictEqual(calls.navigations, ["https://example.test/s/beta"]);
     }),
   );
+
+  it.effect("submitting search flushes the query immediately and blurs the field", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* mount(three(), calls, () => ({
+        view: "active",
+        q: "beta",
+        tag: "",
+        repo: "",
+        sort: "updated",
+        direction: "desc",
+        counts: { active: 1, favorites: 0, living: 0, shared: 0, archived: 0 },
+        tags: [],
+        repos: [],
+        favorites: [],
+        drafts: [draft("beta")],
+      }));
+      const input = HtmlLocator.role("searchbox", { name: "Search drafts" });
+      yield* play.type(input, "beta");
+      yield* play.submit(Locator.className("pb-search"));
+      assert.include(calls.fetched, "/dashboard?q=beta&format=json");
+      assert.include(calls.blurred, "#pb-search");
+    }),
+  );
+
+  it.effect("a failed view requery rolls back the active tab and shows a notice", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* mount(three(), calls, () => undefined);
+      const tabs = Locator.className("pb-view-tabs");
+      yield* play.click(Locator.inside(tabs, HtmlLocator.role("link", { name: /^Favorites/ })));
+      yield* play
+        .expect(
+          Locator.inside(
+            tabs,
+            Locator.and(
+              HtmlLocator.role("link", { name: /^Active/ }),
+              Locator.attr("aria-current", "page"),
+            ),
+          ),
+        )
+        .toExist();
+      yield* play.expect(Locator.text("Could not load drafts. Try again.")).toExist();
+    }),
+  );
+
+  it.effect("a failed rapid double-requery rolls back to the last confirmed view tab", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const tabs = Locator.className("pb-view-tabs");
+      // First call stays pending until switched; second call fails.
+      const play = yield* HtmlPlay.make(ManagementApp, three()).pipe(
+        Effect.provide(
+          recordingBrowser(calls, undefined, undefined, {
+            getJsonEffect: () => Effect.sleep("50 millis").pipe(Effect.as(undefined)),
+          }),
+        ),
+      );
+      yield* play.click(Locator.inside(tabs, HtmlLocator.role("link", { name: /^Favorites/ })));
+      yield* play.click(Locator.inside(tabs, HtmlLocator.role("link", { name: /^Archived/ })));
+      yield* TestClock.adjust("100 millis");
+      yield* TestHost.settle;
+      yield* play
+        .expect(
+          Locator.inside(
+            tabs,
+            Locator.and(
+              HtmlLocator.role("link", { name: /^Active/ }),
+              Locator.attr("aria-current", "page"),
+            ),
+          ),
+        )
+        .toExist();
+      yield* play.expect(Locator.text("Could not load drafts. Try again.")).toExist();
+    }),
+  );
+
+  it.effect("archiving the focused row advances the keyboard cursor to the next survivor", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* mount(three(), calls);
+      yield* play.press("j");
+      yield* play.press("e");
+      // Without pressing j again, e now archives the next surviving row (`beta`).
+      yield* play.press("e");
+      const archivedIds = calls.posts
+        .filter((post) => post.path === "/dashboard/bulk")
+        .map((post) => (post.body as { readonly draftIds: ReadonlyArray<string> }).draftIds);
+      assert.deepStrictEqual(archivedIds, [["alpha"], ["beta"]]);
+    }),
+  );
 });

@@ -30,10 +30,8 @@ interface Hydration {
 }
 
 const themeColorMeta = (theme: Theme): string =>
-  theme === "system"
-    ? `<meta name="theme-color" media="(prefers-color-scheme: light)" content="${THEME_COLORS.light}">` +
-      `<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${THEME_COLORS.dark}">`
-    : `<meta name="theme-color" content="${THEME_COLORS[theme]}">`;
+  `<meta name="theme-color" media="(prefers-color-scheme: light)" content="${theme === "system" ? THEME_COLORS.light : THEME_COLORS[theme]}">` +
+  `<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${theme === "system" ? THEME_COLORS.dark : THEME_COLORS[theme]}">`;
 
 /** Geist faces from the hashed assets. A missing asset falls back to system fonts; /readyz reports it. */
 const fontFaces = (baseUrl: string): string => {
@@ -69,7 +67,7 @@ const documentOf = (
     `<!doctype html><html lang="en"${dataTheme}${attrs(parts.htmlAttributes)}><head>` +
     '<meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
-    '<meta name="color-scheme" content="light dark">' +
+    `<meta name="color-scheme" content="${theme === "system" ? "light dark" : theme}">` +
     themeColorMeta(theme) +
     `<title>${esc(options.title)} · Pressbed</title>` +
     `<style>${fontFaces(baseUrl)}${DESIGN_SYSTEM_CSS}${MANAGEMENT_CSS}</style>` +

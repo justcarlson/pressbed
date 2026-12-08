@@ -43,8 +43,21 @@ export type PublicBanner = typeof PublicBanner.Type;
 export const ComposerMode = Schema.Literals(["", "e2ee", "public"]);
 export type ComposerMode = typeof ComposerMode.Type;
 
+/** The last server-confirmed query fields, restored if an optimistic requery fails. */
+export const ConfirmedQuery = Schema.Struct({
+  view: ViewName,
+  q: Schema.String,
+  sort: SortName,
+  direction: Direction,
+  group: GroupName,
+  tag: Schema.String,
+  repo: Schema.String,
+});
+export type ConfirmedQuery = typeof ConfirmedQuery.Type;
+
 export const Model = Schema.Struct({
   data: DashboardData,
+  confirmedQuery: Schema.NullOr(ConfirmedQuery),
   theme: Theme,
   /** The text in the search box. It leads `data.q` while a request is in flight. */
   search: Schema.String,
@@ -150,7 +163,10 @@ export const Msg = UiSchema.TaggedEnum({
   ChoseTag: { tag: Schema.String },
   ChoseRepo: { repo: Schema.String },
   ClearedFilters: {},
+  SubmittedSearch: {},
   LoadedDashboard: { data: DashboardData },
+  /** A query failed: put back the last confirmed query and clear loading. */
+  FailedQuery: { message: Schema.String },
   FailedRequest: { message: Schema.String },
   // Rows
   ToggledFavOpen: { open: Schema.Boolean },

@@ -172,7 +172,11 @@ export const DESIGN_SYSTEM_CSS = /* @__PURE__ */ "".concat(
 @media (prefers-reduced-motion: reduce) { :root { --fast: 0ms; --slow: 0ms; } }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { background: var(--background); }
+html {
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  background-color: var(--background); min-height: 100%;
+  scroll-padding-top: calc(var(--sticky-top, 97px) + 36px); scroll-padding-bottom: var(--safe-bottom);
+}
 body {
   margin: 0;
   background: var(--background);
@@ -331,8 +335,11 @@ body {
   height: var(--control-md); width: 100%; padding: 0 var(--space-3);
   border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   background: var(--card); color: var(--foreground); font: var(--text-14)/1 var(--font-sans);
+  appearance: none; -webkit-appearance: none;
   transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
 }
+/* iOS Safari zooms the page on focus when a field's text is under 16px. */
+@media (pointer: coarse), (max-width: 1024px) { .pb-input { font-size: var(--text-16); } }
 @media (hover: hover) and (pointer: fine) { .pb-input:hover:not(:focus-visible):not([aria-invalid="true"]) { border-color: var(--btn-border-hover); } }
 .pb-input::placeholder { color: color-mix(in srgb, var(--muted-foreground) 62%, transparent); opacity: 1; }
 .pb-input[aria-invalid="true"] { border-color: var(--destructive); }
@@ -433,7 +440,7 @@ body {
 .pb-table tr:last-child td { border-bottom: 0; }
 
 /* Overlays: dialog, alert dialog, drawer, popover, menu, select, combobox, tooltip */
-.pb-dialog-viewport { position: fixed; inset: 0; display: grid; place-items: center; padding: calc(var(--space-4) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
+.pb-dialog-viewport { position: fixed; inset: 0; display: grid; place-items: center; padding: calc(var(--space-4) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) var(--safe-bottom) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
 .pb-dialog-viewport[data-inline] { position: static; inset: auto; display: block; padding: 0; }
 .pb-dialog, .pb-overlay {
   background: var(--card); color: var(--foreground); border: 1px solid var(--border-strong);
@@ -442,14 +449,14 @@ body {
 .pb-dialog:not([data-inline]), .pb-drawer {
   background: var(--surface-dialog); border-color: var(--border-dialog); box-shadow: var(--shadow-dialog);
 }
-.pb-dialog { position: relative; width: min(100%, 480px); max-height: calc(100dvh - 32px - var(--safe-top) - env(safe-area-inset-bottom, 0px)); overflow: auto; overscroll-behavior: contain; padding: var(--space-6); }
+.pb-dialog { position: relative; width: min(100%, 480px); max-height: calc(100dvh - var(--space-4) - var(--safe-top) - var(--safe-bottom)); overflow: auto; overscroll-behavior: contain; padding: var(--space-6); }
 .pb-dialog-body { display: contents; }
 /* A short landscape screen: the dialog is a flex column. The title stays, the body scrolls and the
    actions stay in view under a hairline. The command palette lays itself out and is left alone. */
 @media (max-height: 420px) and (orientation: landscape) {
-  .pb-dialog-viewport:not([data-inline]):not(.pb-palette-viewport) { padding: calc(var(--space-2) + var(--safe-top)) calc(var(--space-2) + env(safe-area-inset-right, 0px)) calc(var(--space-2) + env(safe-area-inset-bottom, 0px)) calc(var(--space-2) + env(safe-area-inset-left, 0px)); }
+  .pb-dialog-viewport:not([data-inline]):not(.pb-palette-viewport) { padding: calc(var(--space-2) + var(--safe-top)) calc(var(--space-2) + env(safe-area-inset-right, 0px)) var(--safe-bottom) calc(var(--space-2) + env(safe-area-inset-left, 0px)); }
   .pb-dialog:not([data-inline]):not(.pb-palette) {
-    display: flex; flex-direction: column; overflow: hidden; max-height: calc(100dvh - 16px - var(--safe-top) - env(safe-area-inset-bottom, 0px));
+    display: flex; flex-direction: column; overflow: hidden; max-height: calc(100dvh - var(--space-2) - var(--safe-top) - var(--safe-bottom));
     padding: var(--space-4);
   }
   .pb-dialog:not([data-inline]):not(.pb-palette) > .pb-dialog-body {
@@ -652,6 +659,6 @@ body {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground);
 }
 .pb-main { padding-top: var(--space-6); }
-@media (max-width: 640px) { .pb-main { padding-top: var(--space-5); } }
+@media (max-width: 700px) { .pb-main { padding-top: var(--space-5); } }
 `,
 );

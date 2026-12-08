@@ -74,6 +74,14 @@ export const MANAGEMENT_CSS = `
 .pb-search .pb-input { height: 36px; padding-left: 32px; padding-right: 36px; }
 .pb-search > .pb-icon { position: absolute; left: 10px; top: 10px; color: var(--muted-foreground); pointer-events: none; }
 .pb-search > .pb-kbd { position: absolute; right: 8px; top: 8px; }
+/* The native clear button takes the hint's corner once the field has focus or text. */
+.pb-search:has(.pb-input:focus, .pb-input:not(:placeholder-shown)) > .pb-kbd { display: none; }
+/* Both glyphs ship in the markup; the active scheme picks one (sun in dark, moon in light), so system mode renders right with no script. */
+.pb-theme-toggle .pb-theme-icon-sun, .pb-theme-toggle .pb-theme-icon-moon { display: none; }
+:root[data-theme="dark"] .pb-theme-toggle .pb-theme-icon-sun { display: block; }
+:root[data-theme="light"] .pb-theme-toggle .pb-theme-icon-moon { display: block; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pb-theme-toggle .pb-theme-icon-sun { display: block; } }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .pb-theme-toggle .pb-theme-icon-moon { display: block; } }
 .pb-toolbar .pb-button { height: 36px; }
 .pb-filter-panel { display: grid; gap: var(--space-3); min-width: 280px; }
 .pb-display-panel { display: grid; gap: var(--space-3); min-width: min(356px, calc(100vw - 32px)); }
@@ -307,7 +315,7 @@ export const MANAGEMENT_CSS = `
 @media (max-width: 900px) {
   .pb-row-desc { display: none; }
 }
-@media (max-width: 640px) {
+@media (max-width: 700px) {
   /* Tighter tabs; the hairline under them runs the full width, gutter to gutter. */
   .pb-view-tabs { gap: 2px; }
   .pb-view-tab { padding: 0 10px; }
@@ -319,6 +327,7 @@ export const MANAGEMENT_CSS = `
 @media (max-width: 480px) {
   .pb-view-tabs { gap: 0; }
   .pb-view-tab { padding: 0 8px; gap: 4px; }
+  .pb-view-tab:last-child { padding-right: 0; }
   /* Tighter access, version and age tracks (same on every row, so the plumb line holds) give tags the
      width, so "design-ops" shows whole beside its "+N". */
   .pb-row > .pb-row-meta { grid-template-columns: 32px 24px 44px minmax(0, 1fr); column-gap: 6px; }
@@ -330,6 +339,7 @@ export const MANAGEMENT_CSS = `
 @media (max-width: 400px) {
   .pb-view-tab { padding: 0 5px; gap: 3px; }
   .pb-view-tab:first-child { padding-left: 0; }
+  .pb-view-tab:last-child { padding-right: 0; }
 }
 @media (max-width: 420px) {
   /* Row 1's menu opens downward: a little less air above the list leaves it room below. */
@@ -379,7 +389,7 @@ export const MANAGEMENT_CSS = `
      audit sheet packs its rows tighter and scrolls to its last row. */
   .pb-select-popup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; min-width: var(--anchor-width); max-width: min(520px, var(--available-width, calc(100vw - 24px))); }
   .pb-select-popup .pb-option { min-width: 0; }
-  .pb-drawer { max-height: min(92dvh, calc(100dvh - var(--safe-top))); padding: calc(var(--space-3) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-5) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
+  .pb-drawer { max-height: min(92dvh, calc(100dvh - var(--safe-top))); padding: calc(var(--space-3) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) var(--safe-bottom) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
   .pb-drawer-handle { margin-bottom: var(--space-2); }
   .pb-drawer-header { margin-bottom: var(--space-1); }
   .pb-drawer .pb-dialog-description { margin-bottom: var(--space-2); }
@@ -458,7 +468,8 @@ export const MANAGEMENT_CSS = `
 @media (pointer: coarse), (max-width: 1024px) { .pb-palette-foot { display: none; } }
 @media (max-width: 767px) {
   .pb-palette-viewport { padding: 0; }
-  .pb-palette { width: 100%; height: 100svh; max-height: none; border-radius: 0; border: 0; padding: var(--safe-top) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+  /* The viewport is fixed to the screen, so 100% fills it; the list's own padding clears the bottom inset. */
+  .pb-palette { width: 100%; height: 100%; max-height: none; border-radius: 0; border: 0; padding: var(--safe-top) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); }
   .pb-palette-list { padding-bottom: var(--safe-bottom); }
   .pb-palette-input { height: 56px; }
   .pb-palette-input .pb-input { height: 54px; }
@@ -532,7 +543,7 @@ export const MANAGEMENT_CSS = `
 .pb-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .pb-actions form { margin: 0; }
 .pb-key-value { font: var(--text-14)/1.4 var(--font-mono); }
-.pb-auth-page { min-height: 100svh; display: grid; place-items: center; padding: calc(var(--space-4) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) max(calc(var(--space-4) + env(safe-area-inset-bottom, 0px)), 8vh) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
+.pb-auth-page { min-height: 100svh; display: grid; place-items: center; padding: calc(var(--space-4) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) max(var(--safe-bottom), 8vh) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
 .pb-auth-card { width: min(100%, 380px); padding: var(--space-6); display: grid; gap: var(--space-4); box-shadow: var(--shadow-card); }
 .pb-auth-card-wide { width: min(100%, 460px); }
 .pb-auth-head { display: grid; justify-items: start; gap: var(--space-2); }
@@ -555,7 +566,7 @@ export const MANAGEMENT_CSS = `
   .pb-auth-page { place-items: safe center; overflow: auto; }
 }
 @media (max-height: 440px) {
-  .pb-auth-page { min-height: 100svh; padding: calc(var(--space-3) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-3) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
+  .pb-auth-page { min-height: 100svh; padding: calc(var(--space-3) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) var(--safe-bottom) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
   .pb-auth-card { padding: var(--space-4) var(--space-5); gap: var(--space-3); }
   .pb-auth-head { gap: var(--space-1); }
   .pb-auth-head .pb-mark-svg { width: 24px; height: 24px; margin-left: calc(-24px * 2 / 24); }
@@ -969,6 +980,8 @@ export const MANAGEMENT_CSS = `
   /* The "/" hint is a keyboard hint: it hides on every touch and tablet viewport, like the topbar and palette hints. */
   .pb-search > .pb-kbd { display: none; }
   .pb-search .pb-input { padding-right: 12px; }
+  /* 16px stops iOS Safari zooming the page on focus. */
+  .pb-input, .pb-copy-url, .pb-key-value { font-size: var(--text-16); appearance: none; -webkit-appearance: none; }
   .pb-toolbar { min-height: 44px; }
   .pb-row-select .pb-checkbox-label { min-width: 44px; min-height: 44px; justify-content: center; }
   .pb-row-star, .pb-row .pb-star, .pb-fav-card .pb-star { width: 44px; height: 44px; }

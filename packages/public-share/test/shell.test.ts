@@ -172,6 +172,31 @@ describe("browser script verdicts", () => {
     );
   });
 
+  it("tells an unknown signing key apart from a signature that does not match", async () => {
+    const detailOf = (promise: Promise<unknown>): Promise<string> =>
+      promise.then(
+        () => "opened",
+        (error: unknown) =>
+          `${String(Reflect.get(Object(error), "pbReason"))}/${String(Reflect.get(Object(error), "pbDetail"))}`,
+      );
+    const strangers = [{ kid: "stranger-1", publicKey: publicKeys[0]?.publicKey ?? "" }];
+    expect(await detailOf(core.openEnvelope({ ...base, keys: strangers, envelope: plain }))).toBe(
+      "tampered/unknown-key",
+    );
+    expect(await detailOf(core.openEnvelope({ ...base, keys: [], envelope: plain }))).toBe(
+      "tampered/unknown-key",
+    );
+    const mismatch = [{ kid: "golden-1", publicKey: flip(vectors.publicKeys[0]?.publicKey ?? "") }];
+    expect(await detailOf(core.openEnvelope({ ...base, keys: mismatch, envelope: plain }))).toBe(
+      "tampered/undefined",
+    );
+    expect(
+      await detailOf(
+        core.openEnvelope({ ...base, envelope: { ...plain, signature: flip(plain.signature) } }),
+      ),
+    ).toBe("tampered/undefined");
+  });
+
   it("separates a missing key, a wrong key and a malformed key", async () => {
     expect(await reasonOf(core.openEnvelope({ ...base, k: "", envelope: plain }))).toBe(
       "missing-key",
@@ -225,6 +250,7 @@ describe("shell page", () => {
   const html = buildShellHtml({ envelope: plain, publicKeys, host: "s.example.test" });
   const all = elements(parse(html));
   const script = shellScript(publicKeys);
+  const style = textOf(all.find((element) => element.tagName === "style") as Element);
 
   it("pins its only executable script by hash in the embedded policy", () => {
     const executable = all.filter(
@@ -315,6 +341,69 @@ describe("shell page", () => {
       expect(ids).toContain(id);
     }
     expect(html).toContain("Open in Safari");
+  });
+
+  it("has the unified nav, pager, panel and Colophon", () => {
+    const ids = all.map((element) => attr(element, "id"));
+    for (const id of [
+      "pb-nav",
+      "pb-pager",
+      "pb-pgbtn",
+      "pb-prev",
+      "pb-next",
+      "pb-colo",
+      "pb-scrim",
+      "pb-ptabs",
+      "pb-pagelist",
+      "pb-props",
+      "pb-kicker",
+      "pb-facts",
+    ]) {
+      expect(ids).toContain(id);
+    }
+    const links = all.find((element) => attr(element, "id") === "pb-links") as Element;
+    expect(links.tagName).toBe("ol");
+    const drawer = all.find((element) => attr(element, "id") === "pb-drawer") as Element;
+    expect(attr(drawer, "aria-modal")).toBe("false");
+    expect(attr(drawer, "role")).toBe("dialog");
+    const brand = all.find((element) => attr(element, "class") === "brand") as Element;
+    expect(textOf(brand)).toBe("Pressbed");
+  });
+
+  it("follows the OS theme with Flexoki colours and has no theme toggle", () => {
+    const themeColors = all
+      .filter((element) => element.tagName === "meta" && attr(element, "name") === "theme-color")
+      .map((element) => `${attr(element, "media")}=${attr(element, "content")}`);
+    expect(themeColors).toEqual([
+      "(prefers-color-scheme: light)=#FFFCF0",
+      "(prefers-color-scheme: dark)=#100F0F",
+    ]);
+    const scheme = all.find(
+      (element) => element.tagName === "meta" && attr(element, "name") === "color-scheme",
+    ) as Element;
+    expect(attr(scheme, "content")).toBe("light dark");
+    const ids = all.map((element) => attr(element, "id"));
+    expect(ids).not.toContain("pb-theme");
+    expect(html).not.toMatch(/data-theme|i-sun|i-moon|syncTheme/u);
+    expect(style).toContain("prefers-color-scheme");
+  });
+
+  it("is flat: no shadow, no innerHTML, and a masked key and passphrase", () => {
+    expect(style.length).toBeGreaterThan(1000);
+    expect(style).not.toContain("box-shadow");
+    expect(SHELL_SCRIPT).not.toContain("innerHTML");
+    for (const id of ["pb-key", "pb-pw"]) {
+      const input = all.find((element) => attr(element, "id") === id) as Element;
+      expect(input.tagName).toBe("input");
+      expect(attr(input, "type")).toBe("password");
+    }
+  });
+
+  it("says plainly what happens with no JavaScript", () => {
+    const heading = all.find((element) => attr(element, "id") === "pb-title") as Element;
+    expect(textOf(heading)).toBe("This document needs JavaScript");
+    const status = all.find((element) => attr(element, "id") === "pb-status") as Element;
+    expect(attr(status, "role")).toBe("status");
   });
 
   it("is the same page for every share except the envelope block and card host", () => {

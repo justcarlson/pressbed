@@ -167,8 +167,7 @@ export const DESIGN_SYSTEM_CSS = /* @__PURE__ */ "".concat(
 @media (display-mode: standalone) { :root { --safe-top: env(safe-area-inset-top, 0px); } }
 :root { --gutter: 24px; }
 @media (max-width: 1023px) { :root { --gutter: 20px; } }
-@media (max-width: 767px) { :root { --header-h: 48px; --gutter: 16px; } }
-@media (max-width: 420px) { :root { --gutter: 16px; } }
+@media (max-width: 767px) { :root { --gutter: 16px; } }
 @media (max-height: 420px) and (orientation: landscape) { :root { --header-h: 48px; } }
 @media (prefers-reduced-motion: reduce) { :root { --fast: 0ms; --slow: 0ms; } }
 
@@ -275,9 +274,7 @@ body {
 /* A ghost disclosure (aria-expanded alone) holds the hover tint; a popup (data-popup-open) holds the press tint. Hovering an open one deepens it. */
 .pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]):not(.pb-collapsible-trigger) { background: var(--btn-ghost-hover); border-color: transparent; box-shadow: none; }
 .pb-button[data-variant="ghost"][data-popup-open] { background: var(--btn-ghost-active); }
-@media (hover: hover) and (pointer: fine) {
-  .pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]):where(:not(:disabled)):hover { background: color-mix(in oklab, var(--foreground) 21%, transparent); }
-}
+@media (hover: hover) and (pointer: fine) { .pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]):where(:not(:disabled)):hover { background: color-mix(in oklab, var(--foreground) 21%, transparent); } }
 .pb-select-trigger > :last-child > .pb-icon { transition: transform var(--btn-t); }
 .pb-select-trigger[data-popup-open] > :last-child > .pb-icon { transform: rotate(180deg); }
 /* Loading: the label keeps its width and a spinner sits over it. */
@@ -322,7 +319,7 @@ body {
   font: 500 var(--text-12)/1 var(--font-mono); color: var(--muted-foreground); background: var(--card);
 }
 .pb-avatar {
-  display: inline-grid; place-items: center; flex: none; flex-shrink: 0; width: 28px; height: 28px; border-radius: 999px;
+  display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 999px;
   background: var(--surface-2); border: 1px solid var(--border);
   font: 600 var(--text-12)/1 var(--font-sans); color: var(--foreground); overflow: hidden;
 }
@@ -344,7 +341,7 @@ body {
 
 /* Breadcrumb */
 .pb-breadcrumb ol { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; list-style: none; min-width: 0; }
-.pb-breadcrumb li { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted-foreground); }
+.pb-breadcrumb li { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; color: var(--muted-foreground); white-space: nowrap; }
 .pb-breadcrumb li > .pb-icon { flex: none; }
 .pb-breadcrumb li:last-child { color: var(--foreground); font-weight: 500; }
 .pb-breadcrumb a {
@@ -352,7 +349,6 @@ body {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 @media (hover: hover) and (pointer: fine) { .pb-breadcrumb a:hover { color: var(--foreground); } }
-.pb-breadcrumb li { flex: 0 1 auto; white-space: nowrap; }
 .pb-breadcrumb li:first-child, .pb-breadcrumb li:nth-child(2):not(:last-child) { flex: none; }
 .pb-breadcrumb li:last-child { flex: 0 1 auto; }
 .pb-breadcrumb li:nth-child(4):last-child { flex: none; }
@@ -397,13 +393,9 @@ body {
 }
 /* The quiet action keeps a faint hairline on every screen, yet stays quieter than the secondary button beside it. */
 .pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"] { border-color: var(--border); }
-@media (hover: hover) and (pointer: fine) {
-  .pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"]:where(:not(:disabled)):hover { border-color: var(--border-strong); }
-}
+@media (hover: hover) and (pointer: fine) { .pb-empty .pb-empty-actions > .pb-button[data-variant="ghost"]:where(:not(:disabled)):hover { border-color: var(--border-strong); } }
 .pb-skeleton { display: block; height: 16px; border-radius: var(--radius-sm); background: var(--skeleton); }
-@media (prefers-reduced-motion: no-preference) {
-  .pb-skeleton { animation: pb-pulse 1.4s ease-in-out infinite; }
-}
+@media (prefers-reduced-motion: no-preference) { .pb-skeleton { animation: pb-pulse 1.4s ease-in-out infinite; } }
 @keyframes pb-pulse { 50% { opacity: 0.5; } }
 
 /* Code block */
@@ -414,18 +406,12 @@ body {
 .pb-code pre {
   margin: 0; padding: var(--space-3) 14px; min-width: 0;
   overflow-x: auto; font: var(--text-13)/1.6 var(--font-mono); white-space: pre;
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--fade, 20px)), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--fade, 20px)), transparent);
 }
 /* A phone scrolls long commands sideways: a wider right fade says so, and end padding lets the last
    characters clear the fade once scrolled to the end. */
-@media (max-width: 767px) {
-  .pb-code pre {
-    padding-right: 32px;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-  }
-}
+@media (max-width: 767px) { .pb-code pre { --fade: 32px; padding-right: var(--fade); } }
 .pb-code:not(:has(.pb-code-copy)) { grid-template-columns: minmax(0, 1fr); }
 .pb-code-prompt { user-select: none; -webkit-user-select: none; color: var(--muted-foreground); }
 .pb-code-copy { position: static; margin-right: var(--space-1); align-self: center; }
@@ -494,9 +480,9 @@ body {
   border-top: 1px solid var(--border-strong); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   transform: translateY(var(--drawer-swipe-movement-y, 0px));
   transition: transform var(--fast) var(--ease);
+  /* A scroll that reaches the sheet's end stays in the sheet and never moves the page behind it. */
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
 }
-/* A scroll that reaches the sheet's end stays in the sheet and never moves the page behind it. */
-.pb-drawer { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .pb-drawer-handle { width: 36px; height: 4px; margin: calc(var(--space-2) * -1) auto var(--space-3); border-radius: 999px; background: var(--border-strong); }
 @media (min-width: 768px) { .pb-drawer-handle { display: none; } }
 .pb-drawer-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-2); }
@@ -512,7 +498,7 @@ body {
   box-shadow: var(--shadow-popover); opacity: 1; z-index: 60;
 }
 .pb-overlay { min-width: 180px; padding: var(--space-1); }
-.pb-popover { padding: var(--space-3); max-width: min(360px, calc(100vw - 32px)); }
+.pb-popover { padding: var(--space-3); max-width: min(360px, calc(100vw - 32px)); max-height: min(460px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
 .pb-menu-item, .pb-option {
   display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-md);
   padding: 0 var(--space-2); border-radius: var(--radius-sm); cursor: default; user-select: none;
@@ -528,7 +514,6 @@ body {
 .pb-select-popup, .pb-combobox-popup { max-height: min(260px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
 .pb-positioner[data-anchor-hidden] { visibility: hidden; pointer-events: none; }
 .pb-menu { max-height: min(320px, var(--available-height, calc(100svh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
-.pb-popover { max-height: min(460px, var(--available-height, calc(100dvh - 24px))); overflow-y: auto; overscroll-behavior: contain; }
 .pb-combobox-popup { width: var(--anchor-width); min-width: var(--anchor-width); max-width: min(var(--anchor-width), var(--available-width, calc(100vw - 24px))); }
 .pb-select-popup { min-width: max(var(--anchor-width), 180px); max-width: min(360px, var(--available-width, calc(100vw - 24px))); }
 .pb-option { min-height: 36px; padding: 6px var(--space-2); }
@@ -663,9 +648,6 @@ body {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground);
 }
 .pb-main { padding-top: var(--space-6); }
-@media (max-width: 640px) {
-  :root { --gutter: 16px; }
-  .pb-main { padding-top: var(--space-5); }
-}
+@media (max-width: 640px) { .pb-main { padding-top: var(--space-5); } }
 `,
 );

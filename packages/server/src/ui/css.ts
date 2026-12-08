@@ -18,11 +18,10 @@ export const MANAGEMENT_CSS = `
 .pb-account-trigger { gap: 6px; padding: 0 var(--space-2) 0 var(--space-1); height: var(--control-md); border-radius: 999px; }
 .pb-account-label { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 767px) {
-  .pb-account-trigger { padding: 0; width: 44px; height: 44px; justify-content: center; border-color: transparent; background: transparent; box-shadow: none; border-radius: var(--radius); }
-  .pb-account-label, .pb-account-trigger > .pb-icon { display: none; }
   /* The 28px avatar sits centered in the 44px target: pull the target out so the avatar's right edge
      lands on the gutter line, level with the brand mark's left edge. */
-  .pb-account-trigger { margin-right: -8px; }
+  .pb-account-trigger { padding: 0; width: 44px; height: 44px; justify-content: center; border-color: transparent; background: transparent; box-shadow: none; border-radius: var(--radius); margin-right: -8px; }
+  .pb-account-label, .pb-account-trigger > .pb-icon { display: none; }
 }
 .pb-account-panel { display: grid; gap: var(--space-3); min-width: 248px; }
 .pb-account-who { display: grid; gap: 2px; min-width: 0; }
@@ -248,8 +247,6 @@ export const MANAGEMENT_CSS = `
 /* Mobile and the folded phone: a two-line touch row with the same menu in every view. */
 @media (max-width: 767px) {
   .pb-page-head-list { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .pb-search > .pb-kbd { display: none; }
-  .pb-search .pb-input { padding-right: 12px; }
   .pb-row {
     grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-rows: auto auto; column-gap: var(--space-1);
     height: auto; min-height: 56px; padding: 0 var(--space-1);
@@ -276,9 +273,6 @@ export const MANAGEMENT_CSS = `
   .pb-row > .pb-row-actions {
     grid-area: 1 / 3 / 3 / 4; justify-content: center; position: static; opacity: 1; padding: 0; background: none;
   }
-  .pb-row-actions .pb-button:not(.pb-icon-button) { display: none; }
-  .pb-row-actions .pb-icon-button { width: 44px; height: 44px; }
-  .pb-row-desc { display: none; }
   .pb-access-text { display: none; }
   /* A disabled draft's badge sits beside its title on every phone width, so it is never clipped inside the
      36px access track; the empty track keeps version and age on the same plumb line as every other row. */
@@ -287,7 +281,7 @@ export const MANAGEMENT_CSS = `
   .pb-fav-wide { display: none; }
   .pb-fav-summary { display: flex; }
 }
-@media (min-width: 561px) and (max-width: 767px) {
+@media (min-width: 561px) and (max-width: 1023px) {
   .pb-fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* The folded phone in landscape and the unfolded phone in portrait (560-767px) have room for the whole
@@ -305,9 +299,6 @@ export const MANAGEMENT_CSS = `
   .pb-row-meta > .pb-row-version { grid-area: 1 / 5; }
   .pb-row-meta > .pb-row-age { grid-area: 1 / 6; text-align: right; }
   .pb-row > .pb-row-actions { grid-area: 1 / 7; }
-}
-@media (min-width: 768px) and (max-width: 1023px) {
-  .pb-fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* The unfolded phone in landscape (951x585): all four favorites in one compact row, so drafts show above the fold. */
 @media (min-width: 768px) and (max-height: 620px) {
@@ -369,12 +360,9 @@ export const MANAGEMENT_CSS = `
      only: that frees 32px, and a third draft row shows above the fold. */
   .pb-page-head-list { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .pb-toolbar { margin-bottom: var(--space-2); gap: 6px var(--space-2); }
-}
-
-/* Short landscape (the folded phone, 594x368): an overlay stays anchored to its trigger and clear of
-   the 48px topbar (the positioner's collision padding), never clips its own items and scrolls inside
-   its own box. A row or detail menu lists its items in two columns so they fit whole. */
-@media (max-height: 420px) and (orientation: landscape) {
+  /* An overlay stays anchored to its trigger and clear of the 48px topbar (the positioner's collision
+     padding), never clips its own items and scrolls inside its own box. A row or detail menu lists its
+     items in two columns so they fit whole. */
   .pb-popover.pb-filter-panel, .pb-popover.pb-display-panel {
     width: min(378px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))); max-width: none; min-width: 0;
   }
@@ -391,11 +379,8 @@ export const MANAGEMENT_CSS = `
     max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   }
   .pb-menu > .pb-menu-sep { grid-column: 1 / -1; margin: 2px calc(var(--space-2) * -1); }
-}
-
-/* Short landscape overlays: a select lists its options in two columns so every option shows whole
-   beside its trigger, and the audit sheet packs its rows tighter and scrolls to its last row. */
-@media (max-height: 420px) and (orientation: landscape) {
+  /* A select lists its options in two columns so every option shows whole beside its trigger, and the
+     audit sheet packs its rows tighter and scrolls to its last row. */
   .pb-select-popup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; min-width: var(--anchor-width); max-width: min(520px, var(--available-width, calc(100vw - 24px))); }
   .pb-select-popup .pb-option { min-width: 0; }
   .pb-drawer { max-height: min(92dvh, calc(100dvh - var(--safe-top))); padding: calc(var(--space-3) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-5) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
@@ -478,14 +463,9 @@ export const MANAGEMENT_CSS = `
 @media (max-width: 767px) {
   .pb-palette-viewport { padding: 0; }
   .pb-palette { width: 100%; height: 100svh; max-height: none; border-radius: 0; border: 0; padding: var(--safe-top) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
-  .pb-palette-foot { display: none; }
   .pb-palette-list { padding-bottom: var(--safe-bottom); }
-  .pb-palette-close { display: inline-flex; }
-  .pb-palette-input { height: 56px; padding-right: var(--space-2); }
+  .pb-palette-input { height: 56px; }
   .pb-palette-input .pb-input { height: 54px; }
-}
-@media (max-width: 767px) and (pointer: coarse) {
-  .pb-palette-close { min-width: 44px; min-height: 44px; }
 }
 
 /* The one-time command is plain text with no copy button, so a click selects the whole line. */
@@ -537,8 +517,7 @@ export const MANAGEMENT_CSS = `
 .pb-dl dt { color: var(--muted-foreground); }
 .pb-dl dd { margin: 0; overflow-wrap: anywhere; }
 .pb-user-code { color: var(--foreground); font: 600 28px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; margin: var(--space-2) 0; overflow-wrap: anywhere; }
-.pb-confirm { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius); }
-.pb-confirm { cursor: pointer; }
+.pb-confirm { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius); cursor: pointer; }
 @media (pointer: coarse), (max-width: 1024px) { .pb-confirm { min-height: 44px; align-items: center; } }
 .pb-confirm input[type="checkbox"] {
   appearance: none; -webkit-appearance: none; position: relative; flex: none; margin: 3px 0 0; width: 16px; height: 16px; cursor: pointer;
@@ -573,8 +552,7 @@ export const MANAGEMENT_CSS = `
 .pb-auth-note code { font: var(--text-12) var(--font-mono); color: var(--foreground); white-space: nowrap; }
 .pb-auth-divider { display: flex; align-items: center; gap: var(--space-3); color: var(--muted-foreground); font-size: var(--text-12); }
 .pb-auth-divider::before, .pb-auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
-.pb-auth-note { margin: 0; color: var(--muted-foreground); font-size: var(--text-12); }
-.pb-auth-note { text-wrap: balance; }
+.pb-auth-note { margin: 0; color: var(--muted-foreground); font-size: var(--text-12); text-wrap: balance; }
 .pb-auth-note .pb-keep { white-space: nowrap; }
 /* A short screen: the card sits centered with equal air above and below, and scrolls only when it must. */
 @media (max-height: 420px) and (orientation: landscape) {
@@ -660,7 +638,7 @@ export const MANAGEMENT_CSS = `
 .pb-delete-url { display: block; max-width: 100%; font-size: var(--text-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-delete-url-split { display: flex; min-width: 0; }
 .pb-delete-url-head { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pb-delete-url-tail { flex: 0 0 auto; flex-shrink: 0; white-space: nowrap; }
+.pb-delete-url-tail { flex: 0 0 auto; white-space: nowrap; }
 .pb-code-chip { display: inline-block; padding: 0 var(--space-1); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--foreground); font: 500 var(--text-12)/18px var(--font-mono); }
 .pb-tag-list { display: flex; flex-wrap: wrap; column-gap: var(--space-2); row-gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .pb-tag-chip { display: inline-flex; align-items: center; gap: 2px; height: 24px; padding: 0 2px 0 var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--text-12); line-height: 1; }
@@ -688,16 +666,6 @@ export const MANAGEMENT_CSS = `
 .pb-audit dd.pb-mono, .pb-audit .pb-audit-hash > .pb-mono { font: var(--text-12)/18px var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .pb-audit-hash { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); }
 .pb-audit-hash .pb-icon-button { flex: none; }
-@media (max-width: 899px) {
-  /* The two columns dissolve so every card joins one list: main, then rail, then the danger zone.
-     From 900px (the unfolded phone in landscape included) the 8 + 4 grid stays. */
-  .pb-detail-main, .pb-detail-rail { display: contents; }
-  .pb-detail-grid > * , .pb-detail-main > *, .pb-detail-rail > * { grid-column: 1 / -1; min-width: 0; }
-  /* On desktop Details sits under the latest version to balance the columns; stacked, it follows
-     Access and Tags, and the version history and danger zone come last. */
-  .pb-detail-main > .pb-detail-meta { order: 1; }
-  .pb-detail-grid > .pb-detail-wide { order: 2; }
-}
 @media (max-width: 767px) {
   .pb-detail-head { grid-template-columns: minmax(0, 1fr); }
   .pb-detail-sub { order: 1; }
@@ -709,6 +677,14 @@ export const MANAGEMENT_CSS = `
   .pb-danger-row { flex-direction: column; align-items: stretch; }
 }
 @media (max-width: 899px) {
+  /* The two columns dissolve so every card joins one list: main, then rail, then the danger zone.
+     From 900px (the unfolded phone in landscape included) the 8 + 4 grid stays. */
+  .pb-detail-main, .pb-detail-rail { display: contents; }
+  .pb-detail-grid > * , .pb-detail-main > *, .pb-detail-rail > * { grid-column: 1 / -1; min-width: 0; }
+  /* On desktop Details sits under the latest version to balance the columns; stacked, it follows
+     Access and Tags, and the version history and danger zone come last. */
+  .pb-detail-main > .pb-detail-meta { order: 1; }
+  .pb-detail-grid > .pb-detail-wide { order: 2; }
   /* Up to 899px (a tablet included) the version table becomes one compact card per version:
        v5 Current ............ 62.5 KB · 2m ago
        Commit message ........ main · a1b8192
@@ -800,20 +776,14 @@ export const MANAGEMENT_CSS = `
 @media (max-width: 480px) {
   .pb-share-person { grid-template-columns: minmax(0, 1fr) 96px auto; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--border); }
   .pb-share-person:last-child { border-bottom: 0; }
-  .pb-share-person .pb-share-ident { gap: 6px; }
   /* Line 2 spans the card: the role select takes every pixel the Invite (or remove) button leaves, so
      no row has a void at its left. */
-  .pb-share-invite > :nth-child(2) { grid-column: 1 / 3; }
   .pb-share-invite > :nth-child(3) { grid-column: 3; }
-}
-/* A phone: the whole link on line 1, then Copy link (and Share on mobile) and open-link on line 2. */
-@media (max-width: 480px) {
+  /* The whole link on line 1, then Copy link (and Share on mobile) and open-link on line 2. */
   .pb-copy-bar { flex-wrap: wrap; }
   .pb-copy-bar .pb-copy-url { flex: 1 1 100%; }
   .pb-copy-bar .pb-button { flex: 1 1 auto; }
   .pb-share-footer .pb-copy-bar { display: contents; }
-  .pb-share-footer .pb-copy-url { flex: 1 1 100%; }
-  .pb-share-footer .pb-copy-bar .pb-button { flex: 1 1 auto; }
 }
 /* The folded phone in landscape (594x368): a 566px card with 16px padding leaves the draft link 360px
    or more, so the whole URL shows. The dialog and the standalone card share one width and one rhythm. */

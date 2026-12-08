@@ -289,8 +289,16 @@ const smallTargets = (target: Page, scope: string): Promise<string[]> =>
     );
     const small: string[] = [];
     for (const control of controls) {
-      const box = control.getBoundingClientRect();
       const style = getComputedStyle(control);
+      // A checkbox box sits in its label, and the label is the target. The box must stay square.
+      const label = control.matches(".pb-checkbox") ? control.closest(".pb-checkbox-label") : null;
+      if (label !== null) {
+        const own = control.getBoundingClientRect();
+        if (Math.abs(own.width - own.height) > 0.5) {
+          small.push(`checkbox squashed ${own.width}x${own.height}`);
+        }
+      }
+      const box = (label ?? control).getBoundingClientRect();
       if (box.width === 0 || box.height === 0 || style.visibility === "hidden") continue;
       // A control inside a scroll area that is scrolled out of view still has its size.
       if (box.width < 43.5 || box.height < 43.5) {
@@ -320,11 +328,47 @@ const pinned = (target: Page, head: string, foot: string): Promise<string> =>
     [head, foot],
   );
 
-const shot = async (target: Page, name: string, view: Viewport, scheme: Scheme): Promise<void> => {
+const shot = async (
+  target: Page,
+  name: string,
+  view: Viewport,
+  scheme: Scheme,
+  fullPage = false,
+): Promise<void> => {
   const path = join(SHOTS, `${view.name}-${scheme}-${name}.png`);
-  await target.screenshot({ path });
+  await target.screenshot({ path, fullPage });
   shots.push(path);
 };
+
+/** A short screen: the standalone card scrolls with the page instead of pinning its frame. */
+const SHORT = 440;
+
+/**
+ * The standalone card on a short screen: no inner scroll box, and every control and field of the
+ * active tab panel shows in full once the page scrolls to it.
+ */
+const flowsWithPage = (target: Page): Promise<string> =>
+  target.evaluate(() => {
+    const card = document.querySelector(".pb-share-card");
+    const panel = document.querySelector<HTMLElement>(".pb-share-card .pb-tab-panel:not([hidden])");
+    if (card === null || panel === null) return "missing";
+    const problems: string[] = [];
+    if (getComputedStyle(card).maxHeight !== "none") problems.push("the card has a max height");
+    if (panel.scrollHeight > panel.clientHeight + 1) {
+      problems.push(`the panel clips ${panel.scrollHeight - panel.clientHeight}px`);
+    }
+    const panelBox = panel.getBoundingClientRect();
+    for (const field of panel.querySelectorAll<HTMLElement>(
+      ".pb-public-field, .pb-public-composer-actions, .pb-public-row, button, input",
+    )) {
+      const box = field.getBoundingClientRect();
+      if (box.width === 0 || box.height === 0) continue;
+      if (box.top < panelBox.top - 1 || box.bottom > panelBox.bottom + 1) {
+        problems.push(`${field.className || field.tagName} is cut`);
+      }
+    }
+    return problems.length === 0 ? "ok" : problems.join(", ");
+  });
 
 /** Overflow, targets and the pinned frame, then the screenshot. */
 const audit = async (
@@ -341,9 +385,17 @@ const audit = async (
     const small = await smallTargets(target, frame.scope);
     check(`${label}: every control is at least 44px`, small.length === 0, small.join(", "));
   }
-  const frameState = await pinned(target, frame.head, frame.foot);
-  check(`${label}: header and footer stay pinned`, frameState === "ok", frameState);
+  const short = frame === STANDALONE && view.height <= SHORT;
+  if (short) {
+    const flow = await flowsWithPage(target);
+    check(`${label}: the card scrolls with the page and clips nothing`, flow === "ok", flow);
+  } else {
+    const frameState = await pinned(target, frame.head, frame.foot);
+    check(`${label}: header and footer stay pinned`, frameState === "ok", frameState);
+  }
   await shot(target, name, view, scheme);
+  // The whole page too: the viewport shot shows only the slice the composer reveal scrolled to.
+  if (short) await shot(target, `${name}-fullpage`, view, scheme, true);
 };
 
 const MODAL = {
@@ -592,6 +644,26 @@ const topologyAck = async (tab: Page, label: string): Promise<void> => {
   await copyBanner(tab);
 };
 
+/** Opening the composer scrolls it into view: its fields and its first action are on screen. */
+const revealed = async (target: Page, label: string, mode: string): Promise<void> => {
+  await target.locator(".pb-public-composer").waitFor({ state: "visible", timeout: 5000 });
+  await target.waitForTimeout(100);
+  const state = await target.evaluate(() => {
+    const composer = document.querySelector(".pb-public-composer");
+    const field = document.querySelector(".pb-public-composer .pb-public-field");
+    if (composer === null || field === null) return "missing";
+    const a = composer.getBoundingClientRect();
+    const b = field.getBoundingClientRect();
+    return a.top < window.innerHeight &&
+      a.bottom > 0 &&
+      b.top >= -1 &&
+      b.bottom <= window.innerHeight + 1
+      ? "ok"
+      : `composer ${a.top}-${a.bottom}, first field ${b.top}-${b.bottom}, viewport ${window.innerHeight}`;
+  });
+  check(`${label}: the ${mode} composer scrolls into view`, state === "ok", state);
+};
+
 /**
  * The modal and the standalone page at one viewport. Light touch viewports also create a link,
  * show the banner and test the unload warning; the rest stay under the hourly create limit.
@@ -617,7 +689,12 @@ const viewportFlow = async (browser: Browser, view: Viewport, scheme: Scheme): P
   await openStandalone(tab, living);
   await audit(tab, "standalone-internet", view, scheme, STANDALONE);
   await tab.getByRole("button", { name: "New encrypted link" }).click();
+  await revealed(tab, label, "encrypted");
   await audit(tab, "standalone-composer", view, scheme, STANDALONE);
+  await tab.getByRole("button", { name: "Cancel" }).click();
+  await tab.getByRole("button", { name: "New public page" }).click();
+  await revealed(tab, label, "public");
+  await audit(tab, "standalone-public-composer", view, scheme, STANDALONE);
   check(
     `${label}: zero console errors`,
     realErrors(seen).length === 0,

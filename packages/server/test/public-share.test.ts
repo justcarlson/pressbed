@@ -3,21 +3,23 @@
  * API and the dashboard, RBAC, the pre-scan, the audit rows and the draft lifecycle.
  */
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Layer, Option, Schema } from "effect";
+import { Deferred, Effect, Fiber, Layer, Option, Predicate, Schema } from "effect";
 import { HttpClient } from "effect/http";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Audit } from "@pressbed/core/audit";
 import { generateEd25519KeyPair } from "@pressbed/public-share/crypto";
-import { incrementMonthlyDeploys, readLedger } from "@pressbed/public-share/ledger";
+import { incrementMonthlyDeploys, readCounters, readLedger } from "@pressbed/public-share/ledger";
 import { DEFAULT_RULES } from "@pressbed/public-share/scanner";
 import { FakePages } from "../../public-share/test/fake-pages.ts";
-import type { Ctx, Reply, Shared } from "../src/http/context.ts";
+import type { Ctx, Reply, Shared, WriteFence } from "../src/http/context.ts";
 import { makeWriteFence } from "../src/http/context.ts";
 import type { ServerConfig } from "../src/http/config.ts";
 import { PreviewCard } from "../src/http/preview-card.ts";
 import { makePublicShare } from "../src/http/public-share.ts";
 import type { PublicShareSettings } from "../src/http/public-share-config.ts";
 import { MONTHLY_DEPLOY_BUDGET, canExternalShare } from "../src/http/public-share-contract.ts";
+import type { CreateOutcome, PublicShareShape } from "../src/http/public-share-contract.ts";
 import { managementApi } from "../src/http/routes/api.ts";
 import { mayExternalShare } from "../src/http/routes/public-shares.ts";
 import { sharingPayload } from "../src/http/routes/sharing.ts";
@@ -596,6 +598,257 @@ describe("public share: lifecycle", () => {
           assert.isNumber(done.body[key], key);
         }
       }),
+    ),
+  );
+});
+
+/** The service alone over a fake Cloudflare, with a gate that can hold one deployment. */
+const withService = <A, E>(
+  body: (world: {
+    readonly service: PublicShareShape;
+    readonly writeFence: WriteFence;
+    readonly stateDir: string;
+    readonly hold: (draftTitle: string) => Effect.Effect<{
+      readonly entered: Deferred.Deferred<void>;
+      readonly release: Deferred.Deferred<void>;
+    }>;
+    readonly setClock: (date: Date) => void;
+  }) => Effect.Effect<A, E>,
+  start = new Date(),
+) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const dir = yield* tempDir;
+      const fake = new FakePages();
+      const keys = yield* generateEd25519KeyPair("k1");
+      const stateDir = join(dir, "public-share");
+      let clock = start;
+      let held:
+        | { readonly entered: Deferred.Deferred<void>; readonly release: Deferred.Deferred<void> }
+        | undefined;
+      const client = HttpClient.make((request, url) => {
+        const gate = held;
+        if (
+          gate !== undefined &&
+          request.method === "POST" &&
+          url.pathname.endsWith("/deployments")
+        ) {
+          held = undefined;
+          return Deferred.succeed(gate.entered, undefined).pipe(
+            Effect.andThen(Deferred.await(gate.release)),
+            Effect.andThen(fake.client.execute(request)),
+          );
+        }
+        return fake.client.execute(request);
+      });
+      const writeFence = yield* makeWriteFence(false);
+      const service = yield* makePublicShare(
+        {
+          config: {
+            hosts: { s: "s.example.test", share: "share.example.test" },
+            publicKeys: [{ kid: keys.kid, publicKey: keys.publicKey }],
+          },
+          accountId: "acct",
+          project: "proj",
+          token: "cf-token",
+          signer: { kid: keys.kid, privateKeyPem: keys.privateKeyPem },
+          rules: DEFAULT_RULES,
+          stateDir,
+          apiBase: "https://api.test/client/v4",
+        },
+        writeFence,
+        {
+          now: () => clock,
+          pages: { pollMs: 1 },
+          http: Layer.succeed(HttpClient.HttpClient, client),
+        },
+      );
+      const hold = () =>
+        Effect.gen(function* () {
+          const gate = {
+            entered: yield* Deferred.make<void>(),
+            release: yield* Deferred.make<void>(),
+          };
+          held = gate;
+          return gate;
+        });
+      return yield* body({
+        service,
+        writeFence,
+        stateDir,
+        hold,
+        setClock: (date) => {
+          clock = date;
+        },
+      });
+    }),
+  );
+
+const createFor = (
+  service: PublicShareShape,
+  draftId: string,
+  mode: "public" | "e2ee" = "public",
+) =>
+  service.create({
+    draftId,
+    draftVersion: 1,
+    title: draftId,
+    pages: [{ path: "index.html", content: page(draftId, `<p>${draftId}</p>`) }],
+    mode,
+    hostKey: mode === "public" ? "share" : "s",
+    ttl: "14d",
+    replace: false,
+    allowedFindings: [],
+    accountId: "local",
+    onCreated: () => Effect.void,
+  });
+
+const startedId = (outcome: CreateOutcome): string => {
+  assert.isTrue(Predicate.isTagged(outcome, "Started"), JSON.stringify(outcome));
+  return Predicate.isTagged(outcome, "Started") ? outcome.jobId : "";
+};
+
+const waitJob = (service: PublicShareShape, jobId: string, draftId: string) =>
+  Effect.gen(function* () {
+    for (let attempt = 0; attempt < 400; attempt += 1) {
+      const view = yield* service.job(jobId, { draftId, accountId: "local" });
+      if (view !== undefined && (view.status === "succeeded" || view.status === "failed")) {
+        return view;
+      }
+      yield* Effect.sleep("5 millis");
+    }
+    return yield* Effect.die(`job did not end: ${jobId}`);
+  });
+
+/** Wait until every share of `draftId` has left the active state, or fail. */
+const waitNotActive = (stateDir: string, draftId: string) =>
+  Effect.gen(function* () {
+    for (let attempt = 0; attempt < 400; attempt += 1) {
+      const entries = (yield* readLedger(stateDir)).entries.filter((e) => e.draftId === draftId);
+      if (entries.length > 0 && entries.every((entry) => entry.status === "tombstoned")) return;
+      yield* Effect.sleep("5 millis");
+    }
+    return yield* Effect.die(`shares of ${draftId} stayed live`);
+  });
+
+describe("public share: draft delete, freeze and budget races", () => {
+  it.live("stops a queued create when its draft is deleted after the 202 (S1a)", () =>
+    withService(({ service, stateDir, hold }) =>
+      Effect.gen(function* () {
+        const gate = yield* hold("other");
+        const first = startedId(yield* createFor(service, "draft-other"));
+        yield* Deferred.await(gate.entered);
+        const second = startedId(yield* createFor(service, "draft-deleted"));
+        yield* service.revokeForDraft("draft-deleted");
+        yield* Deferred.succeed(gate.release, undefined);
+
+        assert.strictEqual((yield* waitJob(service, first, "draft-other")).status, "succeeded");
+        const view = yield* waitJob(service, second, "draft-deleted");
+        assert.strictEqual(view.status, "failed");
+        assert.strictEqual(view.code, "draft_deleted");
+        const entries = (yield* readLedger(stateDir)).entries;
+        assert.isUndefined(entries.find((entry) => entry.draftId === "draft-deleted"));
+        assert.strictEqual(yield* service.hasLiveShares, true, "draft-other is still live");
+      }),
+    ),
+  );
+
+  it.live("revokes a create that was mid-deploy when its draft was deleted (S1a)", () =>
+    withService(({ service, stateDir, hold }) =>
+      Effect.gen(function* () {
+        const gate = yield* hold("racing");
+        const created = startedId(yield* createFor(service, "draft-racing"));
+        yield* Deferred.await(gate.entered);
+        // The ledger has nothing yet: only the running create job says a share is coming.
+        yield* service.revokeForDraft("draft-racing");
+        yield* Deferred.succeed(gate.release, undefined);
+        assert.strictEqual((yield* waitJob(service, created, "draft-racing")).status, "succeeded");
+        yield* waitNotActive(stateDir, "draft-racing");
+        assert.strictEqual(yield* service.hasLiveShares, false);
+      }),
+    ),
+  );
+
+  it.live("admits the draft revoke before the delete answers, so a freeze waits for it (S1b)", () =>
+    withService(({ service, writeFence, stateDir }) =>
+      Effect.gen(function* () {
+        const created = startedId(yield* createFor(service, "draft-live", "e2ee"));
+        assert.strictEqual((yield* waitJob(service, created, "draft-live")).status, "succeeded");
+
+        // As the DELETE route: an admitted write, and a freeze that starts while it runs.
+        const freezing = yield* Deferred.make<void>();
+        const freeze = yield* writeFence.admit(
+          Effect.gen(function* () {
+            const fiber = yield* Effect.forkChild(
+              Deferred.succeed(freezing, undefined).pipe(Effect.andThen(writeFence.set(true))),
+            );
+            yield* Deferred.await(freezing);
+            while (!(yield* writeFence.isReadOnly)) yield* Effect.yieldNow;
+            yield* service.revokeForDraft("draft-live");
+            return fiber;
+          }),
+        );
+        assert.isTrue(Option.isSome(freeze));
+        if (Option.isSome(freeze)) yield* Fiber.join(freeze.value);
+        // The freeze has returned: no write is left, so the share is already revoked.
+        assert.strictEqual((yield* readLedger(stateDir)).entries[0]?.status, "tombstoned");
+      }),
+    ),
+  );
+
+  it.live("refuses a create while the server is read-only, with no job left behind", () =>
+    withService(({ service, writeFence }) =>
+      Effect.gen(function* () {
+        yield* writeFence.set(true);
+        const outcome = yield* createFor(service, "draft-frozen");
+        assert.deepStrictEqual(outcome, {
+          _tag: "Refused",
+          status: 503,
+          code: "read_only",
+          error: "Pressbed is read-only. Try again later.",
+        });
+        assert.strictEqual(yield* service.hasLiveShares, false);
+      }),
+    ),
+  );
+
+  it.live("counts a create that is accepted but not yet written as live (S2a)", () =>
+    withService(({ service, hold }) =>
+      Effect.gen(function* () {
+        const gate = yield* hold("pending");
+        startedId(yield* createFor(service, "draft-pending"));
+        assert.strictEqual(yield* service.hasLiveShares, true);
+        yield* Deferred.await(gate.entered);
+        assert.strictEqual(yield* service.hasLiveShares, true);
+        yield* Deferred.succeed(gate.release, undefined);
+      }),
+    ),
+  );
+
+  it.live("fails closed when the ledger cannot be read (S2b)", () =>
+    withService(({ service, stateDir }) =>
+      Effect.gen(function* () {
+        yield* Effect.sync(() => {
+          mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+          writeFileSync(join(stateDir, "ledger.json"), "{corrupt-json", { mode: 0o600 });
+        });
+        assert.strictEqual(yield* service.hasLiveShares, true);
+      }),
+    ),
+  );
+
+  it.live("counts each deploy against the month it runs in (S3)", () =>
+    withService(
+      ({ service, stateDir, setClock }) =>
+        Effect.gen(function* () {
+          setClock(new Date("2027-01-01T00:10:00.000Z"));
+          const created = startedId(yield* createFor(service, "draft-jan"));
+          assert.strictEqual((yield* waitJob(service, created, "draft-jan")).status, "succeeded");
+          const counters = yield* readCounters(stateDir);
+          assert.strictEqual(counters.deployMonth, "2027-01");
+          assert.strictEqual(counters.monthlyDeploys, 1);
+        }),
+      new Date("2026-12-31T23:50:00.000Z"),
     ),
   );
 });

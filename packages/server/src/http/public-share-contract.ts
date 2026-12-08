@@ -120,7 +120,7 @@ export interface PublicShareShape {
   readonly hosts: { readonly s: string; readonly share: string };
   /** The active and revoking shares of one draft, newest first. */
   readonly listForDraft: (draftId: string) => Effect.Effect<ReadonlyArray<PublicShareItem>>;
-  /** True while any share in the ledger is active or revoking. */
+  /** True while a share is active or revoking, a share job has not ended, or the ledger is unreadable. */
   readonly hasLiveShares: Effect.Effect<boolean>;
   /** Pre-scan, then queue the publish. Never runs the deployment in the request fiber. */
   readonly create: (request: CreateRequest) => Effect.Effect<CreateOutcome>;

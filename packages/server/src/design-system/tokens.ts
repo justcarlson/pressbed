@@ -561,7 +561,8 @@ body {
 .pb-collapsible-trigger .pb-icon { transition: transform var(--fast) var(--ease); }
 .pb-collapsible-trigger[data-panel-open] .pb-icon { transform: rotate(90deg); }
 .pb-checkbox {
-  display: inline-grid; place-items: center; width: 16px; height: 16px; padding: 0;
+  /* flex: none keeps the box square next to a long label that wraps. */
+  display: inline-grid; flex: none; place-items: center; width: 16px; height: 16px; padding: 0;
   border: 1px solid var(--border-strong); border-radius: 4px; background: var(--card);
   color: var(--foreground); cursor: pointer; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   transition: background-color var(--btn-t), border-color var(--btn-t);

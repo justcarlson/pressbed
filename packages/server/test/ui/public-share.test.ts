@@ -278,8 +278,8 @@ layer(TestHost.layer(), { buildPerTest: true })("share panel: internet links", (
       assert.deepStrictEqual(calls.unload, [true]);
       assert.deepStrictEqual(
         calls.revealed,
-        [".pb-public-banner"],
-        "the new banner scrolls into view",
+        [".pb-public-composer", ".pb-public-banner"],
+        "the composer, then the new banner, scroll into view",
       );
 
       yield* play.click(
@@ -367,7 +367,7 @@ layer(TestHost.layer(), { buildPerTest: true })("share panel: internet links", (
         )
         .toHaveAttribute("href", "https://share.example.com/p/launch-plan");
       assert.deepStrictEqual(calls.unload, [], "a public link needs no beforeunload guard");
-      assert.deepStrictEqual(calls.revealed, [".pb-public-banner"]);
+      assert.deepStrictEqual(calls.revealed, [".pb-public-composer", ".pb-public-banner"]);
     }),
   );
 
@@ -480,6 +480,20 @@ layer(TestHost.layer(), { buildPerTest: true })("share panel: internet links", (
     }),
   );
 });
+
+it.effect("Story: opening the composer scrolls it into view", () =>
+  Effect.gen(function* () {
+    const s = yield* Story.make(ManagementApp, detailWith());
+    s.send(Msg.SetShare({ open: true }));
+    for (const mode of ["e2ee", "public"] as const) {
+      s.send(Msg.OpenedComposer({ mode }))
+        .expectHas(RevealElement.make({ selector: ".pb-public-composer" }))
+        .resolve(RevealElement, Msg.Ignored());
+      assert.strictEqual(s.model.composer, mode);
+      s.send(Msg.ClosedComposer());
+    }
+  }).pipe(Effect.scoped),
+);
 
 it.effect("Story: an uncopied key blocks an outside press but not Done", () =>
   Effect.gen(function* () {

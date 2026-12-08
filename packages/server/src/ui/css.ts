@@ -907,12 +907,14 @@ export const MANAGEMENT_CSS = `
   .pb-public-banner, .pb-public-composer { padding: var(--space-3); }
   .pb-public-banner-actions .pb-button, .pb-public-create-actions .pb-button { flex: 1 1 auto; }
 }
-/* Short screens: the pinned title, tabs and footer leave the panel the most room. The card fits under
-   the header and the sub-navigation (--sticky-top), so its footer stays above the bottom edge. */
+/* Short screens: the dialog keeps its title, tabs and footer pinned. The standalone card does not: a
+   pinned frame under the sticky header would leave the panel a slot about 70px tall, so the card grows
+   and scrolls with the page. */
 @media (max-height: 440px) {
   .pb-public-panel { gap: var(--space-3); }
   .pb-share-tabs .pb-tab-panel { padding-top: var(--space-2); }
-  .pb-share-card.pb-share-card-tabs { max-height: calc(100dvh - var(--sticky-top) - env(safe-area-inset-bottom, 0px) - 2 * var(--space-3)); }
+  .pb-share-card.pb-share-card-tabs { max-height: none; }
+  .pb-share-card-tabs .pb-share-tabs .pb-tab-panel { flex: none; overflow: visible; overscroll-behavior: auto; }
   .pb-share-card-tabs > .pb-share-card-foot { padding-top: var(--space-2); }
 }
 @media (forced-colors: active) {

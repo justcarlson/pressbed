@@ -1354,13 +1354,14 @@ export const ManagementApp = Html.component({
       // Internet links
       ChoseShareTab: ($, { value }) =>
         $.evolve({ shareTab: value === "internet" ? "internet" : "tailnet", openSelect: "" }),
+      // On a short screen the composer opens below the fold: bring it into view.
       OpenedComposer: ($, { mode }) =>
         $.evolve({
           ...COMPOSER_RESET,
           composer: mode,
           publicHost: mode === "public" ? "share" : "s",
           revokeConfirm: "",
-        }),
+        }).run(RevealElement.make({ selector: ".pb-public-composer" })),
       ClosedComposer: ($) => $.evolve(COMPOSER_RESET),
       ChosePublicHost: ($, { host }) => $.evolve({ publicHost: host === "share" ? "share" : "s" }),
       ChosePublicTtl: ($, { ttl }) => $.evolve({ publicTtl: ttl }),

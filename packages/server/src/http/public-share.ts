@@ -3,15 +3,18 @@
  *
  * - One semaphore covers every ledger read-modify-write, so two jobs never race on the ledger.
  * - A job runs in the service scope, not in the request fiber: the request fiber is interrupted
- *   when its response closes, and a deployment must not stop half way. Each job is admitted
- *   through the write fence and runs uninterruptible.
+ *   when its response closes, and a deployment must not stop half way. Each job runs
+ *   uninterruptible, and the write fence admits it before the request answers: a freeze that
+ *   starts after the answer waits for the job, and a job refused by the fence never starts.
+ * - A deleted draft is remembered: a create job for it that has not deployed yet stops, and the
+ *   revoke of the draft waits behind any create job still running for it.
  * - The job map keeps at most 64 jobs, each for 10 minutes after it ends.
  * - The one-time URL of an encrypted link (it holds the key) lives in the job only. The first
  *   poll that sees the job succeed takes it, and it is gone after that. It is never written to
  *   disk, to SQLite or to a log.
  */
 import { randomBytes } from "node:crypto";
-import { Cause, Effect, Option, Predicate, Schema, Semaphore } from "effect";
+import { Cause, Deferred, Effect, Option, Predicate, Schema, Semaphore } from "effect";
 import type { Layer } from "effect";
 import type { Scope } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -188,9 +191,23 @@ export const makePublicShare = (
       settings.rules.filter((rule) => rule.kind === "topology").map((rule) => rule.id),
     );
 
+    /** Drafts deleted while this server runs. A create job for one of them stops before it deploys. */
+    const deletedDrafts = new Set<string>();
+
     const ledgerOrEmpty = readLedger(settings.stateDir).pipe(
       Effect.catch(() => Effect.succeed<Ledger>({ version: 1, entries: [] })),
     );
+
+    const unfinished = (job: Job): boolean => job.status === "pending" || job.status === "running";
+
+    /** True while a job that can add, change or revoke a share has not ended. */
+    const shareJobRunning = (draftId?: string): boolean => {
+      for (const job of jobs.values()) {
+        if (job.kind === "sweep" || !unfinished(job)) continue;
+        if (draftId === undefined || job.draftId === draftId) return true;
+      }
+      return false;
+    };
 
     /** Drop finished jobs older than the TTL, then the oldest finished jobs over the cap. */
     const prune = (): boolean => {
@@ -212,28 +229,56 @@ export const makePublicShare = (
       error: "Too many internet-link jobs are running. Try again in a minute.",
     } as const;
 
+    const readOnlyRefusal = {
+      _tag: "Refused",
+      status: 503,
+      code: "read_only",
+      error: "Pressbed is read-only. Try again later.",
+    } as const;
+
+    type Started =
+      | { readonly _tag: "Started"; readonly jobId: string }
+      | typeof busy
+      | typeof readOnlyRefusal;
+
     /**
-     * Queue `work` as a job. It waits for the ledger lock, then the write fence, and runs to the
-     * end even when the request that started it is gone.
+     * Queue `work` as a job. The write fence admits the job before this returns, so a freeze that
+     * starts later waits for it; a job the fence refuses never starts. The job then waits for the
+     * ledger lock and runs to the end even when the request that started it is gone.
+     *
+     * `nested` admits the job while a freeze waits for the request that starts it (a draft
+     * delete). `force` starts it over the job cap.
      */
     const start = (
       fields: Pick<Job, "kind" | "draftId" | "accountId" | "admin">,
       work: (job: Job) => Effect.Effect<void, JobFailure>,
-    ): Effect.Effect<string | undefined> =>
+      options: { readonly nested?: boolean; readonly force?: boolean } = {},
+    ): Effect.Effect<Started> =>
       Effect.gen(function* () {
-        if (!prune()) return undefined;
+        if (!prune() && options.force !== true) return busy;
         const job: Job = { id: newJobId(), status: "pending", createdAt: Date.now(), ...fields };
         jobs.set(job.id, job);
-        const run = lock.withPermit(
-          Effect.gen(function* () {
-            job.status = "running";
-            const admitted = yield* writeFence.admit(work(job));
-            if (Option.isNone(admitted)) {
-              return yield* Effect.fail(
-                failure("read_only", "The server is read-only. Try again later."),
-              );
-            }
-          }),
+        const admitted = yield* Deferred.make<boolean>();
+        const admit = options.nested === true ? writeFence.admitNested : writeFence.admit;
+        const run = admit(
+          Deferred.succeed(admitted, true).pipe(
+            Effect.andThen(
+              lock.withPermit(
+                Effect.suspend(() => {
+                  job.status = "running";
+                  return work(job);
+                }),
+              ),
+            ),
+          ),
+        ).pipe(
+          Effect.flatMap((result) =>
+            Option.isSome(result)
+              ? Effect.void
+              : Deferred.succeed(admitted, false).pipe(
+                  Effect.andThen(Effect.fail(failure(readOnlyRefusal.code, readOnlyRefusal.error))),
+                ),
+          ),
         );
         yield* run.pipe(
           Effect.matchCause({
@@ -255,10 +300,15 @@ export const makePublicShare = (
           Effect.uninterruptible,
           Effect.forkIn(scope),
         );
-        return job.id;
+        if (yield* Deferred.await(admitted)) return { _tag: "Started", jobId: job.id } as const;
+        jobs.delete(job.id);
+        return readOnlyRefusal;
       });
 
-    const countDeploy = incrementMonthlyDeploys(settings.stateDir, now()).pipe(Effect.asVoid);
+    // Suspended: each deploy counts against the month it runs in, not the month the server started.
+    const countDeploy = Effect.suspend(() =>
+      incrementMonthlyDeploys(settings.stateDir, now()).pipe(Effect.asVoid),
+    );
 
     const budgetLeft = readCounters(settings.stateDir).pipe(
       Effect.map((counters) => monthlyDeploysOf(counters, now()) < MONTHLY_DEPLOY_BUDGET),
@@ -335,7 +385,7 @@ export const makePublicShare = (
         }
         if (!(yield* budgetLeft)) return budgetRefusal;
 
-        const jobId = yield* start(
+        return yield* start(
           {
             kind: "create",
             draftId: request.draftId,
@@ -344,6 +394,10 @@ export const makePublicShare = (
           },
           (job) =>
             Effect.gen(function* () {
+              // Checked under the ledger lock: a draft deleted after the 202 never goes online.
+              if (deletedDrafts.has(request.draftId)) {
+                return yield* Effect.fail(failure("draft_deleted", "Draft was deleted."));
+              }
               if (!(yield* budgetLeft)) {
                 return yield* Effect.fail(failure(budgetRefusal.code, budgetRefusal.error));
               }
@@ -394,7 +448,6 @@ export const makePublicShare = (
               ),
             ),
         );
-        return jobId === undefined ? busy : ({ _tag: "Started", jobId } as const);
       });
 
     const revokeShare = (request: RevokeRequest): Effect.Effect<RevokeOutcome> =>
@@ -411,7 +464,7 @@ export const makePublicShare = (
             error: "That internet link was not found.",
           } as const;
         }
-        const jobId = yield* start(
+        return yield* start(
           {
             kind: "revoke",
             draftId: request.draftId,
@@ -434,63 +487,52 @@ export const makePublicShare = (
               }
             }).pipe(Effect.provide(httpLayer), Effect.mapError(toFailure)),
         );
-        return jobId === undefined ? busy : ({ _tag: "Started", jobId } as const);
       });
 
+    /**
+     * Called from inside the admitted draft delete. The draft is marked deleted first, so a create
+     * job that has not deployed stops. A revoke job is queued when the ledger has a live share of
+     * the draft, or when a create job for it has not ended (it may deploy before it sees the
+     * mark). The job is admitted before this returns, so a freeze cannot cut in between, and runs
+     * over the job cap. A failed revoke leaves the shares `revoking`; the next sweep finishes them.
+     */
     const revokeForDraft = (draftId: string): Effect.Effect<void> =>
       Effect.gen(function* () {
-        const ledger = yield* ledgerOrEmpty;
-        if (!ledger.entries.some((entry) => entry.draftId === draftId && isLive(entry))) return;
-        // Over the job cap the revoke still runs: a deleted draft must not stay online.
-        prune();
-        const job: Job = {
-          id: newJobId(),
-          kind: "revoke-draft",
-          status: "pending",
-          createdAt: Date.now(),
-          draftId,
-          admin: true,
-        };
-        jobs.set(job.id, job);
-        yield* lock
-          .withPermit(
-            Effect.gen(function* () {
-              job.status = "running";
-              const admitted = yield* writeFence.admit(
-                Effect.gen(function* () {
-                  const current = (yield* readLedger(settings.stateDir)).entries.filter(
-                    (entry) => entry.draftId === draftId,
-                  );
-                  if (revokeDeploys(current)) yield* countDeploy;
-                  yield* revokeByDraft(ops, draftId);
-                }).pipe(Effect.provide(httpLayer), Effect.mapError(toFailure)),
-              );
-              if (Option.isNone(admitted)) {
-                return yield* Effect.fail(failure("read_only", "The server is read-only."));
-              }
-            }),
-          )
-          .pipe(
-            Effect.matchCause({
-              onSuccess: () => {
-                job.status = "succeeded";
-                job.finishedAt = Date.now();
-              },
-              onFailure: () => {
-                // The ledger keeps the shares `revoking`; the next sweep finishes them.
-                job.status = "failed";
-                job.code = "revoke_pending";
-                job.error = "The links are revoking. The next sweep finishes the job.";
-                job.finishedAt = Date.now();
-              },
-            }),
-            Effect.uninterruptible,
-            Effect.forkIn(scope),
+        deletedDrafts.add(draftId);
+        // Jobs first, then the ledger: a create job writes the ledger before it ends.
+        if (!shareJobRunning(draftId)) {
+          const live = yield* readLedger(settings.stateDir).pipe(
+            Effect.map((ledger) =>
+              ledger.entries.some((entry) => entry.draftId === draftId && isLive(entry)),
+            ),
+            Effect.catch(() => Effect.succeed(true)),
           );
+          if (!live) return;
+        }
+        yield* start(
+          { kind: "revoke-draft", draftId, admin: true },
+          () =>
+            Effect.gen(function* () {
+              const current = (yield* readLedger(settings.stateDir)).entries.filter(
+                (entry) => entry.draftId === draftId,
+              );
+              if (revokeDeploys(current)) yield* countDeploy;
+              yield* revokeByDraft(ops, draftId);
+            }).pipe(
+              Effect.provide(httpLayer),
+              Effect.mapError(() =>
+                failure(
+                  "revoke_pending",
+                  "The links are revoking. The next sweep finishes the job.",
+                ),
+              ),
+            ),
+          { nested: true, force: true },
+        );
       });
 
     const sweepJob: Effect.Effect<RevokeOutcome> = Effect.gen(function* () {
-      const jobId = yield* start({ kind: "sweep", admin: true }, (job) =>
+      return yield* start({ kind: "sweep", admin: true }, (job) =>
         Effect.gen(function* () {
           if (sweepDeploys(yield* readLedger(settings.stateDir), now())) yield* countDeploy;
           const result = yield* sweep(ops);
@@ -504,7 +546,6 @@ export const makePublicShare = (
           };
         }).pipe(Effect.provide(httpLayer), Effect.mapError(toFailure)),
       );
-      return jobId === undefined ? busy : ({ _tag: "Started", jobId } as const);
     });
 
     const jobView = (jobId: string, scopeOf: JobScope): Effect.Effect<JobView | undefined> =>
@@ -543,7 +584,22 @@ export const makePublicShare = (
             .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
             .map((entry) => itemOf(settings, entry)),
         ),
-      hasLiveShares: Effect.map(ledgerOrEmpty, (ledger) => ledger.entries.some(isLive)),
+      // Fails closed: a share job that has not ended, or a ledger that cannot be read, counts as
+      // live. The ledger is read under the lock, so no job changes it half way through the read.
+      hasLiveShares: Effect.suspend(() =>
+        shareJobRunning()
+          ? Effect.succeed(true)
+          : lock.withPermit(
+              Effect.suspend(() =>
+                shareJobRunning()
+                  ? Effect.succeed(true)
+                  : readLedger(settings.stateDir).pipe(
+                      Effect.map((ledger) => ledger.entries.some(isLive)),
+                      Effect.catch(() => Effect.succeed(true)),
+                    ),
+              ),
+            ),
+      ),
       create,
       revoke: revokeShare,
       revokeForDraft,

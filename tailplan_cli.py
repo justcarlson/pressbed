@@ -2440,13 +2440,16 @@ def _read_legacy_token(token_path: Path | None) -> str:
         ) from None
 
 
-def lookup_api_key(base_url: str | None = None, *, token_path: Path | None = None) -> str:
+def lookup_api_key(
+    base_url: str | None = None, *, token_path: Path | None = None, ignore_env_key: bool = False
+) -> str:
     """Return the API key for a server.
 
     The order is TAILPLAN_API_KEY, then an explicit token file, then the matching origin
-    in credentials.json, then the legacy ~/.pressbed/token file.
+    in credentials.json, then the legacy ~/.pressbed/token file. `ignore_env_key` skips the first
+    step, for a server that the environment key does not belong to.
     """
-    env_key = _env("API_KEY")
+    env_key = "" if ignore_env_key else _env("API_KEY")
     if env_key:
         return env_key
     explicit = token_path is not None or bool(_env("TOKEN_FILE"))
@@ -4069,13 +4072,24 @@ EXIT_PUBLIC_SHARE_MISSING = 69  # EX_UNAVAILABLE
 
 
 def _option_value(argv: list[str], name: str) -> str | None:
-    """The value of `--name VALUE` or `--name=VALUE`, or None."""
-    for index, item in enumerate(argv):
+    """The last value of `--name VALUE` or `--name=VALUE`, or None.
+
+    This follows Node `parseArgs`: the last repeat wins, and nothing after a bare `--` is an option.
+    """
+    found: str | None = None
+    index = 0
+    while index < len(argv):
+        item = argv[index]
+        if item == "--":
+            break
         if item == name and index + 1 < len(argv):
-            return argv[index + 1]
+            found = argv[index + 1]
+            index += 2
+            continue
         if item.startswith(name + "="):
-            return item[len(name) + 1:]
-    return None
+            found = item[len(name) + 1:]
+        index += 1
+    return found
 
 
 def public_share_main(argv: list[str]) -> int:
@@ -4096,21 +4110,29 @@ def public_share_main(argv: list[str]) -> int:
     if argv[0] in PUBLIC_SHARE_DRAFT_COMMANDS:
         # The server is --base-url, then PRESSBED_BASE_URL (or TAILPLAN_BASE_URL), then the stored
         # default. The key is looked up for that same server, so one server never gets another's key.
-        base_url = (
-            _option_value(argv, "--base-url")
-            or env.get("PRESSBED_BASE_URL")
-            or env.get("TAILPLAN_BASE_URL")
-        )
+        flag_url = _option_value(argv, "--base-url")
+        env_url = env.get("PRESSBED_BASE_URL") or env.get("TAILPLAN_BASE_URL")
+        base_url = flag_url or env_url
         if not base_url:
             try:
                 base_url = default_base_url()
             except (ConfigurationFailure, OSError):
                 base_url = None
-        if base_url and not (env.get("PRESSBED_BASE_URL") or env.get("TAILPLAN_BASE_URL")):
+        other_server = bool(
+            flag_url and env_url and (origin_of(flag_url) or flag_url) != (origin_of(env_url) or env_url)
+        )
+        if other_server:
+            # The key in the environment belongs to the environment's server. Another server never
+            # gets it. The key for the flag server comes from the stored credentials, if any.
+            env.pop("PRESSBED_API_KEY", None)
+            env.pop("TAILPLAN_API_KEY", None)
+            env["PRESSBED_BASE_URL"] = flag_url or ""
+            env.pop("TAILPLAN_BASE_URL", None)
+        elif base_url and not env_url:
             env["PRESSBED_BASE_URL"] = base_url
         if not (env.get("PRESSBED_API_KEY") or env.get("TAILPLAN_API_KEY")):
             try:
-                env["PRESSBED_API_KEY"] = lookup_api_key(base_url)
+                env["PRESSBED_API_KEY"] = lookup_api_key(base_url, ignore_env_key=other_server)
             except (MissingToken, ConfigurationFailure, OSError):
                 pass  # A local file needs no key. The program names a missing key for a draft.
     try:

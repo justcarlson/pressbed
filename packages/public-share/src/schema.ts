@@ -54,6 +54,10 @@ export class PagesError extends Schema.TaggedError<PagesError>()("PagesError", {
   message: Schema.String,
   code: Schema.optionalKey(Schema.Int),
   status: Schema.optionalKey(Schema.Int),
+  /** True once `POST /deployments` was sent: Cloudflare may have made the deployment live. */
+  deploymentAttempted: Schema.optionalKey(Schema.Boolean),
+  /** The id of the deployment the server created, when it is known. */
+  deploymentId: Schema.optionalKey(Schema.String),
 }) {}
 
 export class UsageError extends Schema.TaggedError<UsageError>()("UsageError", {

@@ -322,6 +322,47 @@ describe("pressbed-public command line", () => {
     expect(other.err).toContain("not on the configured");
   });
 
+  it("uses the last of a repeated --base-url, as parseArgs does", async () => {
+    const r = await rig();
+    const out = join(r.dir, "repeat.html");
+    const run = (first: string, second: string) =>
+      r.run([
+        "export-capsule",
+        "abc123",
+        "--draft",
+        "--base-url",
+        first,
+        "--base-url",
+        second,
+        "--out",
+        out,
+        "--json",
+      ]);
+    // The last server answers, so the draft is read from it.
+    expect((await run("https://a.example.test", `https://${SECOND_HOST}`)).code).toBe(0);
+    // The last server is not the one that answers, so the first one is never asked.
+    expect((await run(`https://${SECOND_HOST}`, "https://b.example.test")).code).not.toBe(0);
+  });
+
+  it("never sends the environment key to a --base-url on another origin", async () => {
+    const r = await rig();
+    r.env["PRESSBED_BASE_URL"] = "https://a.example.test";
+    const refused = await r.run([
+      "export-capsule",
+      "abc123",
+      "--draft",
+      "--base-url",
+      "https://a.example.test",
+      "--base-url",
+      `https://${SECOND_HOST}`,
+      "--out",
+      join(r.dir, "leak.html"),
+    ]);
+    expect(refused.code).toBe(2);
+    expect(refused.err).toContain("PRESSBED_BASE_URL");
+    expect(existsSync(join(r.dir, "leak.html"))).toBe(false);
+  });
+
   it("makes a signing key with mode 0600 and never overwrites one", async () => {
     const r = await rig();
     const dir = join(r.dir, "keys");

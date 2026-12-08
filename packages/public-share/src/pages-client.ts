@@ -149,6 +149,18 @@ const pagesFail = (message: string, reply?: Reply) =>
     ...(reply?.codes[0] === undefined ? {} : { code: reply.codes[0] }),
   });
 
+/** The same error, marked as raised at or after `POST /deployments`. */
+const attempted = (failure: PagesError, deploymentId?: string): PagesError => {
+  const id = deploymentId ?? failure.deploymentId;
+  return new PagesError({
+    message: failure.message,
+    ...(failure.status === undefined ? {} : { status: failure.status }),
+    ...(failure.code === undefined ? {} : { code: failure.code }),
+    deploymentAttempted: true,
+    ...(id === undefined ? {} : { deploymentId: id }),
+  });
+};
+
 const send = (
   request: HttpClientRequest.HttpClientRequest,
 ): Effect.Effect<Reply, PagesError, HttpClient.HttpClient> =>
@@ -320,6 +332,8 @@ export const deploy = (
     form.append("branch", project.production_branch);
     if (headers !== undefined)
       form.append("_headers", new Blob([headers], { type: "text/plain" }), "_headers");
+    // From here on a deployment may exist on the server, so every error says so. Cloudflare makes a
+    // deployment on the production branch live even when the later stage reads fail.
     const created = yield* send(
       HttpClientRequest.bodyFormData(
         authed(HttpClientRequest.post(`${base(target)}/deployments`), target.token),
@@ -328,6 +342,7 @@ export const deploy = (
     ).pipe(
       Effect.flatMap((reply) => require("Creating the deployment", reply)),
       Effect.flatMap((result) => decodeResult("Creating the deployment", StageResult, result)),
+      Effect.mapError((failure) => attempted(failure)),
     );
 
     return yield* poll<Deployment>(
@@ -350,14 +365,16 @@ export const deploy = (
       ),
       options,
       "The deployment",
-    );
+    ).pipe(Effect.mapError((failure) => attempted(failure, created.id)));
   });
 
 const ProductionResult = Schema.Struct({
   canonical_deployment: Schema.optionalKey(Schema.NullOr(Schema.Struct({ id: Schema.String }))),
 });
 const DeploymentList = Schema.Array(Schema.Struct({ id: Schema.String }));
-const MAX_LIST_PAGES = 50;
+/** Cloudflare Pages rejects a `per_page` above 25 with HTTP 400 (code 8000024). */
+export const LIST_PAGE_SIZE = 25;
+const MAX_LIST_PAGES = 200;
 
 export interface DeploymentListing {
   /** Every deployment the project holds, the live one included. */
@@ -383,7 +400,9 @@ export const listDeployments = (
     for (let page = 1; page <= MAX_LIST_PAGES; page++) {
       const items = yield* send(
         authed(
-          HttpClientRequest.get(`${base(target)}/deployments?per_page=100&page=${page}`),
+          HttpClientRequest.get(
+            `${base(target)}/deployments?per_page=${LIST_PAGE_SIZE}&page=${page}`,
+          ),
           target.token,
         ),
       ).pipe(

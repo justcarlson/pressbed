@@ -18,6 +18,7 @@ import {
   sweep,
 } from "../src/ops.ts";
 import type { Ops } from "../src/ops.ts";
+import { listDeployments } from "../src/pages-client.ts";
 import { DEFAULT_RULES } from "../src/scanner.ts";
 import { REVOKED_HTML } from "../src/site-builder.ts";
 import type { PublicConfig } from "../src/schema.ts";
@@ -357,6 +358,113 @@ describe("revoke", () => {
       expect((yield* provide(revoke(ops, a.shareId))).status).toBe("tombstoned");
       expect([...fake.deleted].sort()).toEqual(["dep-1", "dep-2"]);
       expect(fake.deleted.has("dep-3")).toBe(false);
+    }),
+  );
+
+  it.effect("keeps a new share as revoking when its deployment failed while it was polled", () =>
+    Effect.gen(function* () {
+      const { ops, fake, signer, provide, stateDir } = yield* setup;
+      fake.failPolling = true;
+      const failure = yield* Effect.flip(
+        provide(
+          publishE2ee(ops, {
+            doc: doc("<p>polled</p>"),
+            ttl: "none",
+            signer,
+            rules: DEFAULT_RULES,
+          }),
+        ),
+      );
+      expect(Predicate.isTagged(failure, "PagesError")).toBe(true);
+      // The server holds the deployment. The ledger still names the share, and the source is gone.
+      expect(fake.sites.has("dep-1")).toBe(true);
+      const kept = (yield* readLedger(stateDir)).entries;
+      expect(kept).toHaveLength(1);
+      expect(kept[0]?.status).toBe("revoking");
+      expect(kept[0]?.manifestPaths).toHaveLength(1);
+      expect(kept[0]?.deploymentIds).toEqual(["dep-1"]);
+      expect(readdirSync(join(stateDir, "envelopes"))).toEqual([]);
+      fake.failPolling = false;
+
+      const swept = yield* provide(sweep(ops));
+      expect(swept.pending).toBe(0);
+      const done = (yield* readLedger(stateDir)).entries[0];
+      expect(done?.status).toBe("tombstoned");
+      expect(fake.deleted.has("dep-1")).toBe(true);
+      const path = done?.manifestPaths[0] ?? "";
+      expect(fake.latest(path)).toBe(REVOKED_HTML);
+    }),
+  );
+
+  it.effect("revoke finishes a new share whose deployment failed while it was polled", () =>
+    Effect.gen(function* () {
+      const { ops, fake, signer, provide, stateDir } = yield* setup;
+      fake.failPolling = true;
+      yield* Effect.flip(
+        provide(
+          publishPublic(ops, {
+            doc: doc("<p>polled public</p>"),
+            ttl: "none",
+            slug: "my-doc",
+            replace: false,
+            signer,
+            rules: DEFAULT_RULES,
+          }),
+        ),
+      );
+      fake.failPolling = false;
+      const kept = (yield* readLedger(stateDir)).entries[0];
+      expect(kept?.status).toBe("revoking");
+      expect(kept?.manifestPaths.length).toBeGreaterThan(0);
+      expect((yield* provide(revoke(ops, "my-doc"))).status).toBe("tombstoned");
+      expect(fake.latest("p/my-doc/index.html")).toBe(REVOKED_HTML);
+      expect(fake.deleted.has("dep-1")).toBe(true);
+    }),
+  );
+
+  it.effect("keeps every path of both versions when a --replace failed while it was polled", () =>
+    Effect.gen(function* () {
+      const { ops, fake, signer, provide, stateDir } = yield* setup;
+      const publish = (body: string, replace: boolean) =>
+        provide(
+          publishPublic(ops, {
+            doc: doc(body),
+            ttl: "none",
+            slug: "my-doc",
+            replace,
+            signer,
+            rules: DEFAULT_RULES,
+          }),
+        );
+      yield* publish("<p>version one</p>", false);
+      const first = (yield* readLedger(stateDir)).entries[0];
+      fake.failPolling = true;
+      yield* Effect.flip(publish("<p>version two</p>", true));
+      fake.failPolling = false;
+
+      const kept = (yield* readLedger(stateDir)).entries[0];
+      expect(kept?.status).toBe("active");
+      expect(kept?.deploymentIds).toEqual(["dep-1", "dep-2"]);
+      for (const path of first?.manifestPaths ?? []) expect(kept?.manifestPaths).toContain(path);
+
+      expect((yield* provide(revoke(ops, "my-doc"))).status).toBe("tombstoned");
+      for (const path of kept?.manifestPaths ?? []) {
+        const served = fake.latest(path) ?? "";
+        expect(served).not.toContain("version one");
+        expect(served).not.toContain("version two");
+      }
+      expect(fake.deleted.has("dep-1")).toBe(true);
+      expect(fake.deleted.has("dep-2")).toBe(true);
+    }),
+  );
+
+  it.effect("lists more than 25 deployments, 25 to a page", () =>
+    Effect.gen(function* () {
+      const { ops, fake, provide } = yield* setup;
+      for (let index = 1; index <= 60; index++) fake.sites.set(`dep-${index}`, new Map());
+      const listing = yield* provide(listDeployments(ops.target));
+      expect(listing.ids).toHaveLength(60);
+      expect(listing.productionId).toBe("dep-60");
     }),
   );
 

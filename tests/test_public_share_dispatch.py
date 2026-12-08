@@ -123,6 +123,46 @@ def test_the_flag_server_beats_the_env_server_for_the_key(isolated, monkeypatch)
     assert json.loads(record.read_text())["key"] == KEY
 
 
+def test_the_last_repeated_base_url_picks_the_key(isolated, monkeypatch):
+    record = install_fake(isolated, monkeypatch)
+    store_key("https://a.example.test", "tp_a", make_default=False)
+    store_key("https://b.example.test", KEY, make_default=False)
+    arguments = [
+        "publish-public", "draft1",
+        "--base-url", "https://a.example.test",
+        "--base-url", "https://b.example.test",
+    ]
+    assert cli.main(arguments) == 7
+    seen = json.loads(record.read_text())
+    assert (seen["key"], seen["base"]) == (KEY, "https://b.example.test")
+
+
+def test_a_base_url_after_double_dash_is_not_an_option(isolated, monkeypatch):
+    record = install_fake(isolated, monkeypatch)
+    store_key("https://a.example.test", KEY, make_default=False)
+    store_key("https://b.example.test", "tp_b", make_default=False)
+    arguments = ["publish-public", "--base-url", "https://a.example.test", "--",
+                 "--base-url", "https://b.example.test"]
+    assert cli.main(arguments) == 7
+    seen = json.loads(record.read_text())
+    assert (seen["key"], seen["base"]) == (KEY, "https://a.example.test")
+
+
+def test_the_env_key_is_not_sent_to_a_flag_server_on_another_origin(isolated, monkeypatch):
+    record = install_fake(isolated, monkeypatch)
+    monkeypatch.setenv("PRESSBED_API_KEY", "tp_env")
+    monkeypatch.setenv("PRESSBED_BASE_URL", "https://a.example.test")
+    arguments = [
+        "publish-public", "draft1",
+        "--base-url", "https://a.example.test",
+        "--base-url", "https://b.example.test",
+    ]
+    assert cli.main(arguments) == 7
+    seen = json.loads(record.read_text())
+    assert seen["key"] is None
+    assert seen["base"] == "https://b.example.test"
+
+
 def test_publish_public_uses_the_stored_default_server_and_key(isolated, monkeypatch):
     record = install_fake(isolated, monkeypatch)
     store_key("https://default.example.test", KEY)

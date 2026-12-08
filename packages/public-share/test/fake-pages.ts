@@ -50,12 +50,18 @@ export class FakePages {
         });
       if (request.method === "GET" && path.endsWith("/deployments") && this.failListing)
         return failure(500, 1);
-      if (request.method === "GET" && path.endsWith("/deployments"))
-        return ok(
-          url.searchParams.get("page") !== "1" && url.searchParams.has("page")
-            ? []
-            : [...this.sites.keys()].filter((id) => !this.deleted.has(id)).map((id) => ({ id })),
-        );
+      if (request.method === "GET" && path.endsWith("/deployments")) {
+        // Cloudflare Pages caps per_page at 25 and answers HTTP 400 (8000024) above that.
+        const perPage = Number(url.searchParams.get("per_page") ?? "10");
+        if (!Number.isInteger(perPage) || perPage < 1 || perPage > 25)
+          return reply(400, {
+            success: false,
+            errors: [{ code: 8000024, message: "Invalid list options provided." }],
+          });
+        const page = Number(url.searchParams.get("page") ?? "1");
+        const live = [...this.sites.keys()].filter((id) => !this.deleted.has(id));
+        return ok(live.slice((page - 1) * perPage, page * perPage).map((id) => ({ id })));
+      }
       if (path.endsWith("/upload-token")) return ok({ jwt: "jwt" });
       if (path.endsWith("/assets/check-missing"))
         return ok(

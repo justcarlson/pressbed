@@ -280,6 +280,13 @@ const opsFor = (context: Context, loaded: LoadedConfig) =>
     } satisfies Ops;
   });
 
+const nonEmpty = (value: string | undefined): string | undefined =>
+  value === undefined || value === "" ? undefined : value;
+
+/** Scheme and host of a URL, lower case. Text that is not a URL stands for itself. */
+const originOf = (value: string): string =>
+  URL.canParse(value) ? new URL(value).origin.toLowerCase() : value.trim().toLowerCase();
+
 /** Read the source, from a local path or a private draft, and make it a document. */
 const documentFrom = (
   context: Context,
@@ -291,14 +298,26 @@ const documentFrom = (
     if (local !== "none") {
       pages = yield* readLocalSources(source);
     } else {
-      const server =
-        context.values["base-url"] ??
-        context.env["PRESSBED_BASE_URL"] ??
-        context.env["TAILPLAN_BASE_URL"];
+      const flagServer = context.values["base-url"];
+      const envServer = nonEmpty(
+        context.env["PRESSBED_BASE_URL"] ?? context.env["TAILPLAN_BASE_URL"],
+      );
+      const server = flagServer ?? envServer;
       const apiKey = context.env["PRESSBED_API_KEY"] ?? context.env["TAILPLAN_API_KEY"];
       if (server === undefined || server === "") {
         return yield* usage(
           "No such path. For a private draft, give --base-url or set PRESSBED_BASE_URL.",
+        );
+      }
+      // The key in the environment belongs to the server the environment names. Never send it to
+      // another origin, whatever the flag says.
+      if (
+        flagServer !== undefined &&
+        envServer !== undefined &&
+        originOf(flagServer) !== originOf(envServer)
+      ) {
+        return yield* usage(
+          "--base-url is not the server that PRESSBED_BASE_URL names, so the API key in the environment is not sent there. Make them match.",
         );
       }
       if (apiKey === undefined || apiKey === "") {

@@ -16,7 +16,7 @@
  * A warm preview cache never causes a loop: a failed live check is retried at the next sweep and
  * needs no new deployment.
  */
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import type { HttpClient } from "effect/http";
 import { configPath } from "./config.ts";
 import type { LoadedConfig } from "./config.ts";
@@ -46,13 +46,12 @@ import type { PagesOptions, PagesTarget } from "./pages-client.ts";
 import { buildPublicBundle } from "./public-bundle.ts";
 import { DEFAULT_RULES, loadScannerRules, scanPages } from "./scanner.ts";
 import type { ScanRule } from "./scanner.ts";
-import { PUBLIC_SLUG_RE, UsageError, ttlSeconds } from "./schema.ts";
+import { PUBLIC_SLUG_RE, PagesError, UsageError, ttlSeconds } from "./schema.ts";
 import type {
   CryptoError,
   Ledger,
   LedgerEntry,
   LedgerError,
-  PagesError,
   PrepError,
   PublicConfig,
   ScanBlockedError,
@@ -140,6 +139,11 @@ const deployAll = (ops: Ops, ledger: Ledger): Run<string> =>
     return deployment.id;
   });
 
+/** True when the error was raised at or after `POST /deployments`: the deployment may be live. */
+const isPagesError = Schema.is(PagesError);
+const wasAttempted = (error: unknown): error is PagesError =>
+  isPagesError(error) && error.deploymentAttempted === true;
+
 const liveUrlOf = (config: PublicConfig, entry: LedgerEntry): string =>
   `https://${entry.mode === "e2ee" ? config.hosts.s : config.hosts.share}/${entry.canonicalPath}`;
 
@@ -224,7 +228,18 @@ export const publishE2ee = (
       Effect.flatMap(() => writeLedger(ops.stateDir, ledger)),
       Effect.ignore,
     );
-    const deploymentId = yield* deployAll(ops, next).pipe(Effect.tapError(() => undo));
+    // The deployment may be live once `POST /deployments` went out, so the share must stay in the
+    // ledger as `revoking`. Then `revoke` and `sweep` tombstone its path and prune the deployment.
+    const keep = (error: PagesError) =>
+      removeEnvelope(ops.stateDir, sealed.shareId).pipe(
+        Effect.flatMap(() =>
+          writeLedger(ops.stateDir, revokeAttempted(next, entry, error.deploymentId, ops.now())),
+        ),
+        Effect.ignore,
+      );
+    const deploymentId = yield* deployAll(ops, next).pipe(
+      Effect.tapError((error) => (wasAttempted(error) ? keep(error) : undo)),
+    );
     yield* writeLedger(ops.stateDir, trackDeployment(next, deploymentId));
     return {
       shareId: sealed.shareId,
@@ -332,7 +347,43 @@ export const publishPublic = (
       Effect.flatMap(() => writeLedger(ops.stateDir, ledger)),
       Effect.ignore,
     );
-    const deploymentId = yield* deployAll(ops, next).pipe(Effect.tapError(() => undo));
+    // The deployment may be live once `POST /deployments` went out. A new share stays in the ledger
+    // as `revoking`. A replace keeps the prior version and every path of both versions, so a later
+    // revoke or sweep tombstones each path that was ever uploaded.
+    const keep = (error: PagesError) =>
+      previous === undefined
+        ? forget(ops.stateDir, entry).pipe(
+            Effect.ignore,
+            Effect.flatMap(() =>
+              writeLedger(
+                ops.stateDir,
+                revokeAttempted(next, entry, error.deploymentId, ops.now()),
+              ),
+            ),
+            Effect.ignore,
+          )
+        : restoreFiles.pipe(
+            Effect.ignore,
+            Effect.flatMap(() =>
+              writeLedger(
+                ops.stateDir,
+                upsertEntry(
+                  error.deploymentId === undefined
+                    ? ledger
+                    : trackDeployment(ledger, error.deploymentId),
+                  {
+                    ...previous,
+                    manifestPaths: entry.manifestPaths,
+                    deploymentIds: addId(previous.deploymentIds, error.deploymentId),
+                  },
+                ),
+              ),
+            ),
+            Effect.ignore,
+          );
+    const deploymentId = yield* deployAll(ops, next).pipe(
+      Effect.tapError((error) => (wasAttempted(error) ? keep(error) : undo)),
+    );
     yield* writeLedger(ops.stateDir, trackDeployment(next, deploymentId));
     return { shareId, slug, url: bundle.url, expiresAt };
   });
@@ -345,6 +396,25 @@ const beginRevoke = (entry: LedgerEntry, now: Date): LedgerEntry => ({
   revokedAt: now.toISOString(),
   tombstoneUntil: new Date(now.getTime() + TOMBSTONE_DAYS * DAY_MS).toISOString(),
 });
+
+const addId = (ids: ReadonlyArray<string>, id: string | undefined): ReadonlyArray<string> =>
+  id === undefined ? ids : [...new Set([...ids, id])].slice(-MAX_TRACKED_DEPLOYMENTS);
+
+/**
+ * The ledger after a deployment that may be live failed for a share that is new: the share is
+ * `revoking` with its full path list and the deployment id, if known. The next revoke or sweep
+ * deploys the inert bytes and prunes the deployment. The id goes into every active entry too.
+ */
+const revokeAttempted = (
+  ledger: Ledger,
+  entry: LedgerEntry,
+  deploymentId: string | undefined,
+  now: Date,
+): Ledger =>
+  upsertEntry(
+    deploymentId === undefined ? ledger : trackDeployment(ledger, deploymentId),
+    beginRevoke({ ...entry, deploymentIds: addId(entry.deploymentIds, deploymentId) }, now),
+  );
 
 /** Remove the secret material of a share from the state folder. */
 const forget = (stateDir: string, entry: LedgerEntry): Effect.Effect<void, LedgerError> =>

@@ -761,7 +761,8 @@ export const MANAGEMENT_CSS = `
 .pb-share-access { gap: var(--space-2); }
 .pb-share-col > * { grid-column: 1 / -1; min-width: 0; }
 .pb-share-invite { display: grid; grid-template-columns: subgrid; gap: var(--space-2); align-items: center; margin: 0; }
-.pb-share-invite .pb-select, .pb-share-invite .pb-select-trigger, .pb-share-person .pb-select, .pb-share-person .pb-select-trigger { width: 100%; min-width: 0; }.pb-share-access-row .pb-select { flex: 0 1 auto; min-width: 0; }
+.pb-share-invite .pb-select, .pb-share-invite .pb-select-trigger, .pb-share-person .pb-select, .pb-share-person .pb-select-trigger { width: 100%; min-width: 0; }
+.pb-share-access-row .pb-select { flex: 0 1 auto; min-width: 0; }
 .pb-share-heading, .pb-share-access h3 { margin: 0; font-size: var(--text-13); font-weight: 600; }
 .pb-share-empty { margin: 0; }
 .pb-share-people { display: grid; grid-template-columns: subgrid; margin: 0; padding: 0; list-style: none; }

@@ -267,8 +267,8 @@ body {
 @media (hover: hover) {
   .pb-button[data-variant="ghost"]:is([data-popup-open], [aria-expanded="true"]):where(:not(:disabled)):hover { background: color-mix(in oklab, var(--foreground) 21%, transparent); }
 }
-.pb-select-trigger > .pb-icon:last-child { transition: transform var(--btn-t); }
-.pb-select-trigger[data-popup-open] > .pb-icon:last-child { transform: rotate(180deg); }
+.pb-select-trigger > :last-child > .pb-icon { transition: transform var(--btn-t); }
+.pb-select-trigger[data-popup-open] > :last-child > .pb-icon { transform: rotate(180deg); }
 /* Loading: the label keeps its width and a spinner sits over it. */
 .pb-button:is([data-loading], [aria-busy="true"]) { cursor: progress; opacity: 1; -webkit-text-fill-color: transparent; }
 .pb-button:is([data-loading], [aria-busy="true"]) > .pb-icon { opacity: 0; }

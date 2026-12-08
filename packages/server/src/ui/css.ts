@@ -389,7 +389,7 @@ export const MANAGEMENT_CSS = `
 /* Short landscape overlays: a select lists its options in two columns so every option shows whole
    beside its trigger, and the audit sheet packs its rows tighter and scrolls to its last row. */
 @media (max-height: 420px) and (orientation: landscape) {
-  .pb-select-popup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; min-width: min(520px, calc(100vw - 24px)); max-width: calc(100vw - 24px); }
+  .pb-select-popup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; min-width: var(--anchor-width); max-width: min(520px, var(--available-width, calc(100vw - 24px))); }
   .pb-select-popup .pb-option { min-width: 0; }
   .pb-drawer { max-height: min(92dvh, calc(100dvh - var(--safe-top))); padding: calc(var(--space-3) + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-5) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }
   .pb-drawer-handle { margin-bottom: var(--space-2); }
@@ -528,7 +528,22 @@ export const MANAGEMENT_CSS = `
 .pb-dl dd { margin: 0; overflow-wrap: anywhere; }
 .pb-user-code { font: 600 28px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; margin: var(--space-2) 0; overflow-wrap: anywhere; }
 .pb-confirm { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius); }
-.pb-confirm input { margin-top: 3px; accent-color: var(--primary); width: 16px; height: 16px; }
+.pb-confirm { cursor: pointer; }
+@media (pointer: coarse), (max-width: 1024px) { .pb-confirm { min-height: 44px; align-items: center; } }
+.pb-confirm input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; position: relative; flex: none; margin: 3px 0 0; width: 16px; height: 16px; cursor: pointer;
+  border: 1px solid var(--border-strong); border-radius: 4px; background: var(--card);
+  transition: background-color var(--btn-t), border-color var(--btn-t);
+}
+.pb-confirm input[type="checkbox"]::after {
+  content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; box-sizing: content-box;
+  border: solid var(--primary-foreground); border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0); transition: transform var(--btn-t);
+}
+.pb-confirm input[type="checkbox"]:checked { background: var(--primary); border-color: var(--primary); }
+.pb-confirm input[type="checkbox"]:checked::after { transform: rotate(45deg) scale(1); }
+.pb-confirm input[type="checkbox"]:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .pb-confirm input[type="checkbox"]:not(:checked):hover { border-color: color-mix(in oklab, var(--border-strong), var(--foreground) 45%); } }
+@media (prefers-reduced-motion: reduce) { .pb-confirm input[type="checkbox"], .pb-confirm input[type="checkbox"]::after { transition-duration: 0ms; } }
 .pb-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .pb-actions form { margin: 0; }
 .pb-key-value { font: var(--text-14)/1.4 var(--font-mono); }

@@ -328,8 +328,9 @@ body {
   height: var(--control-md); width: 100%; padding: 0 var(--space-3);
   border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
   background: var(--card); color: var(--foreground); font: var(--text-14)/1 var(--font-sans);
-  transition: border-color var(--fast) var(--ease);
+  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
 }
+@media (hover: hover) and (pointer: fine) { .pb-input:hover:not(:focus-visible):not([aria-invalid="true"]) { border-color: var(--btn-border-hover); } }
 .pb-input::placeholder { color: color-mix(in srgb, var(--muted-foreground) 62%, transparent); opacity: 1; }
 .pb-input[aria-invalid="true"] { border-color: var(--destructive); }
 .pb-input:focus { outline: none; }
@@ -449,7 +450,7 @@ body {
 .pb-dialog:not([data-inline]), .pb-drawer {
   background: var(--surface-dialog); border-color: var(--border-dialog); box-shadow: var(--shadow-dialog);
 }
-.pb-dialog { position: relative; width: min(100%, 480px); max-height: calc(100dvh - 32px - var(--safe-top) - env(safe-area-inset-bottom, 0px)); overflow: auto; padding: var(--space-6); }
+.pb-dialog { position: relative; width: min(100%, 480px); max-height: calc(100dvh - 32px - var(--safe-top) - env(safe-area-inset-bottom, 0px)); overflow: auto; overscroll-behavior: contain; padding: var(--space-6); }
 .pb-dialog-body { display: contents; }
 /* A short landscape screen: the dialog is a flex column. The title stays, the body scrolls and the
    actions stay in view under a hairline. The command palette lays itself out and is left alone. */

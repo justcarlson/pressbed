@@ -1,4 +1,4 @@
-/** `Button` and `IconButton`: the kit's button with the Pressbed look, styled by `data-*`. */
+/** `Button`, `IconButton` and their link twins: the kit's button with the Pressbed look, styled by `data-*`. */
 import type { Html } from "effect/ui/html";
 import { Button as KitButton } from "effect/ui/kit";
 import { Icon } from "../icons.ts";
@@ -16,20 +16,47 @@ export interface ButtonOptions<M> {
   readonly variant?: ButtonVariant | undefined;
   readonly size?: ButtonSize | undefined;
   readonly disabled?: boolean | undefined;
+  /** A busy button keeps its size and focus, shows a spinner and ignores presses. */
+  readonly loading?: boolean | undefined;
   readonly type?: "button" | "submit" | "reset" | undefined;
   /** The message a press sends. Chain no click handler of your own when you set it. */
   readonly onPress?: M | undefined;
 }
 
+/** The Pressbed button element, for a kit slot (a toast action) that takes an `element`. */
+export const buttonElement = <M>(
+  h: Html.H<M>,
+  options: Pick<ButtonOptions<M>, "variant" | "size" | "loading"> = {},
+) =>
+  h.button.class("pb-button").attrs({
+    "data-variant": options.variant ?? "secondary",
+    "data-size": options.size ?? "md",
+    ...(options.loading === true ? { "data-loading": "", "aria-busy": "true" } : {}),
+  });
+
 /** A button builder. Chain children, classes and attributes onto it. */
-export const Button = <M>(h: Html.H<M>, options: ButtonOptions<M> = {}) =>
-  KitButton(h, {
-    element: h.button.class("pb-button").attrs({
-      "data-variant": options.variant ?? "secondary",
-      "data-size": options.size ?? "md",
-    }),
-    props: { disabled: options.disabled === true, type: options.type ?? "button" },
+export const Button = <M>(h: Html.H<M>, options: ButtonOptions<M> = {}) => {
+  const loading = options.loading === true;
+  return KitButton(h, {
+    element: buttonElement(h, options),
+    props: {
+      disabled: options.disabled === true || loading,
+      focusableWhenDisabled: loading,
+      type: options.type ?? "button",
+    },
     onPress: options.onPress,
+  });
+};
+
+/** A link that looks like a button: for navigation, never for an action. */
+export const LinkButton = <M>(
+  h: Html.H<M>,
+  options: Pick<ButtonOptions<M>, "variant" | "size"> & { readonly href: string },
+) =>
+  h.a.class("pb-button").attrs({
+    href: options.href,
+    "data-variant": options.variant ?? "secondary",
+    "data-size": options.size ?? "md",
   });
 
 export interface IconButtonOptions<M> extends ButtonOptions<M> {
@@ -41,6 +68,20 @@ export interface IconButtonOptions<M> extends ButtonOptions<M> {
 /** A square button that shows one icon and names itself with `aria-label`. */
 export const IconButton = <M>(h: Html.H<M>, options: IconButtonOptions<M>) =>
   Button(h, { variant: "ghost", ...options })
+    .class("pb-icon-button")
+    .attrs({ "aria-label": options.label, title: options.label })
+    .children(Icon(h, options.icon));
+
+/** A square link that shows one icon and names itself with `aria-label`. */
+export const IconLinkButton = <M>(
+  h: Html.H<M>,
+  options: Pick<ButtonOptions<M>, "variant" | "size"> & {
+    readonly href: string;
+    readonly icon: IconName;
+    readonly label: string;
+  },
+) =>
+  LinkButton(h, { variant: "ghost", ...options })
     .class("pb-icon-button")
     .attrs({ "aria-label": options.label, title: options.label })
     .children(Icon(h, options.icon));

@@ -8,6 +8,8 @@ import {
   Button,
   Icon,
   IconButton,
+  IconLinkButton,
+  LinkButton,
   type IconName,
   PbCombobox,
   PbDialog,
@@ -132,9 +134,12 @@ const inviteRow = (h: H, model: Model, sharing: SharingData) => {
         onOpenChange: (open) => Msg.SetSelect({ key: "invite-role", open }),
         onPick: (role) => Msg.ChoseInviteRole({ role }),
       }),
-      Button(h, { variant: "primary", type: "submit", disabled: !ready || model.busy }).children(
-        "Invite",
-      ),
+      Button(h, {
+        variant: "primary",
+        type: "submit",
+        disabled: !ready,
+        loading: model.busy,
+      }).children("Invite"),
     );
 };
 
@@ -251,18 +256,10 @@ const footer = (h: H, model: Model, sharing: SharingData, title: string) => {
   const url = draftLink(sharing);
   return h.div.class("pb-share-footer").children(
     copyBar(h, model, "share-link", url, true, { note: copyNoteOf(sharing), shareTitle: title }),
-    h.a
-      .class("pb-button pb-icon-button")
-      .attrs({
-        href: url,
-        target: "_blank",
-        rel: "noopener noreferrer",
-        "data-variant": "ghost",
-        "data-size": "md",
-        "aria-label": "Open draft in new tab",
-        title: "Open draft in new tab",
-      })
-      .children(Icon(h, "externalLink")),
+    IconLinkButton(h, { href: url, icon: "externalLink", label: "Open draft in new tab" }).attrs({
+      target: "_blank",
+      rel: "noopener noreferrer",
+    }),
   );
 };
 
@@ -319,31 +316,19 @@ export const sharePage = (h: H, chrome: Chrome, model: Model, share: ShareData) 
         .class("pb-card pb-share-card")
         .attr("aria-labelledby", "pb-share-page-title")
         .children(
-          h.header.class("pb-share-card-head").children(
-            h.h1
-              .class("pb-share-card-title")
-              .attr("id", "pb-share-page-title")
-              .children(`Share “${share.title}”`),
-            h.a
-              .class("pb-button pb-icon-button")
-              .attrs({
-                href: back,
-                "data-variant": "ghost",
-                "data-size": "md",
-                "aria-label": "Close and go back",
-                title: "Close and go back",
-              })
-              .children(Icon(h, "x")),
-          ),
+          h.header
+            .class("pb-share-card-head")
+            .children(
+              h.h1
+                .class("pb-share-card-title")
+                .attr("id", "pb-share-page-title")
+                .children(`Share “${share.title}”`),
+              IconLinkButton(h, { href: back, icon: "x", label: "Close and go back" }),
+            ),
           SharePanel(h, model, sharing, true, share.title),
           h.footer
             .class("pb-share-card-foot")
-            .children(
-              h.a
-                .class("pb-button")
-                .attrs({ href: back, "data-variant": "secondary", "data-size": "md" })
-                .children("Done"),
-            ),
+            .children(LinkButton(h, { href: back }).children("Done")),
         ),
     ),
   ];

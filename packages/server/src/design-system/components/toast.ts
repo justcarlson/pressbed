@@ -9,6 +9,7 @@ import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { ToasterRelay, ToastProvider } from "effect/ui/kit";
 import { Icon } from "../icons.ts";
+import { buttonElement } from "./button.ts";
 
 export interface PbToastHostOptions<M, C extends View.Children<M>> {
   readonly key?: string | undefined;
@@ -66,9 +67,8 @@ export const PbToastHost = <M, C extends View.Children<M> = []>(
               options.action !== undefined && toast.type === options.action.type
                 ? toasts
                     .action({
-                      element: h.button
-                        .class("pb-button pb-toast-action")
-                        .attrs({ "data-variant": "secondary", "data-size": "sm" })
+                      element: buttonElement(h, { size: "sm" })
+                        .class("pb-toast-action")
                         .on("click", options.action.onPress(toast)),
                       toast,
                     })
@@ -76,12 +76,9 @@ export const PbToastHost = <M, C extends View.Children<M> = []>(
                 : undefined,
               toasts
                 .close({
-                  element: h.button.class("pb-button pb-icon-button pb-toast-close").attrs({
-                    "data-variant": "ghost",
-                    "data-size": "sm",
-                    "aria-label": "Dismiss",
-                    title: "Dismiss",
-                  }),
+                  element: buttonElement(h, { variant: "ghost", size: "sm" })
+                    .class("pb-icon-button pb-toast-close")
+                    .attrs({ "aria-label": "Dismiss", title: "Dismiss" }),
                   toast,
                 })
                 .children(Icon(h, "x")),

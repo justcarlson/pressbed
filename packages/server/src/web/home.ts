@@ -11,7 +11,22 @@ const SHELL_CSS =
   ".home p{color:var(--muted-foreground);font-size:17px;overflow-wrap:anywhere}" +
   ".home pre{max-width:100%;overflow-x:auto;padding:14px;border:1px solid var(--border);" +
   "background:var(--code-background);color:var(--code-foreground);border-radius:var(--radius)}" +
-  "@media(max-width:480px){.home{width:min(100% - 24px,760px);margin:32px auto}}";
+  ".home-actions{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}" +
+  ".home [data-slot=button]{border-radius:6px;box-shadow:inset 0 1px 0 rgb(255 255 255/.14),0 1px 2px rgb(0 0 0/.14);" +
+  "user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;" +
+  "transition:120ms cubic-bezier(.2,0,0,1);transition-property:background-color,border-color,color,box-shadow,translate}" +
+  ".home [data-slot=button]:active{translate:0 1px;box-shadow:inset 0 1px 2px rgb(0 0 0/.22)}" +
+  "@media(hover:hover){.home [data-slot=button][data-variant=primary]:hover{background:color-mix(in oklab,var(--primary) 86%,var(--background));border-color:color-mix(in oklab,var(--primary) 86%,var(--background))}}" +
+  "@media(max-width:1024px){.home [data-slot=button]{min-width:44px;min-height:44px}}" +
+  "@media(forced-colors:active){.home [data-slot=button]{border:1px solid ButtonText}}" +
+  "@media(prefers-reduced-motion:reduce){.home [data-slot=button]{transition-duration:0ms}}" +
+  "@media(max-width:480px){.home{width:min(100% - 24px,760px);margin:32px auto}.home-actions>a{flex:1 1 auto}}";
+
+const action = (
+  href: string,
+  label: string,
+  variant: "primary" | "secondary" | "outline",
+): string => `<a data-slot="button" data-variant="${variant}" href="${href}">${label}</a>`;
 
 /** A small standalone page with the Pigment style block. */
 export const shellPage = (title: string, body: string): string => {
@@ -36,9 +51,11 @@ export const home = (baseUrl: string, specs?: Json | null): string => {
       `<pre>${esc(commands["npxBrowser"])}</pre>` +
       "<p>Or deploy your own Pressbed:</p>" +
       `<pre>${esc(commands["selfHostNpx"])}</pre>` +
-      `<p><a href="${base}/dashboard">My drafts</a> · ` +
-      `<a href="${base}/connect">Connect</a> · ` +
-      `<a href="${base}/ui">UI kit</a></p>` +
+      '<div class="home-actions">' +
+      action(`${base}/dashboard`, "My drafts", "primary") +
+      action(`${base}/connect`, "Connect", "secondary") +
+      action(`${base}/ui`, "UI kit", "outline") +
+      "</div>" +
       `<p>Health: <a href="${base}/healthz">/healthz</a></p></main>`,
   );
 };
@@ -47,7 +64,7 @@ export const home = (baseUrl: string, specs?: Json | null): string => {
 export const notFound = (signInUrl?: string | null): string => {
   const signIn =
     signInUrl !== undefined && signInUrl !== null && signInUrl !== ""
-      ? `<p><a href="${esc(signInUrl)}">Sign in</a></p>`
+      ? `<div class="home-actions">${action(esc(signInUrl), "Sign in", "primary")}</div>`
       : "";
   return shellPage(
     "Draft not found",

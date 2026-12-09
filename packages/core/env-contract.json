@@ -9,7 +9,7 @@
       "secret": false,
       "entrypoint": null,
       "entrypointDefault": null,
-      "description": "Comma-separated emails that get the admin role. Needs OIDC. Not with an RBAC policy file."
+      "description": "Comma-separated emails that get the admin role. Not with an RBAC policy file."
     },
     {
       "name": "PRESSBED_ALLOWED_LOGINS",
@@ -599,7 +599,7 @@
       "secret": false,
       "entrypoint": null,
       "entrypointDefault": null,
-      "description": "Comma-separated emails that get the viewer role. Needs OIDC. Not with an RBAC policy file."
+      "description": "Comma-separated emails that get the viewer role. Not with an RBAC policy file."
     }
   ]
 }

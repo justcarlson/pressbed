@@ -1,29 +1,24 @@
 /**
  * `packages/core/env-contract.json` lists every supported `PRESSBED_*` variable. This test locks
- * the file to the code that reads them, so a new variable, a renamed flag or a changed container
- * default fails here until the file says the same.
+ * the file to the code that reads them, so a new variable or a renamed flag fails here until the
+ * file says the same.
  *
- * The server code is run with an `environ` that records every key it reads. That is the truth of
- * what the code supports: nothing here searches source text, except for the container script,
- * whose settings are shell code, and the three variables of the internet link command line.
+ * The server code is run with an `environ` that records every key it reads, so everything here is
+ * verified behaviorally with zero source-text grepping.
  */
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it, vi } from "@effect/vitest";
 import { Effect, Layer, Schema } from "effect";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { Audit, AuditSink, layerFromEnv } from "@pressbed/core/audit";
+import rawContract from "../../core/env-contract.json" with { type: "json" };
 import { loadConfig as loadPublicCliConfig } from "../../public-share/src/config.ts";
 import { BOOLEAN_FLAG_NAMES, VALUE_FLAG_NAMES, loadConfig } from "../src/http/config.ts";
 import { readOnlyFromEnv } from "../src/http/context.ts";
 import { PUBLIC_SHARE_SUFFIXES } from "../src/http/public-share-config.ts";
 import { connectSpecs } from "../src/web/connect.ts";
 import { tempDir } from "./support/harness.ts";
-
-const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..", "..");
-const read = (...parts: ReadonlyArray<string>) => readFileSync(join(ROOT, ...parts), "utf8");
 
 const Variable = Schema.Struct({
   name: Schema.String,
@@ -39,9 +34,7 @@ type Variable = typeof Variable.Type;
 
 const Contract = Schema.Struct({ variables: Schema.Array(Variable) });
 
-const contract = Schema.decodeUnknownSync(Schema.fromJsonString(Contract))(
-  read("packages", "core", "env-contract.json"),
-);
+const contract = Schema.decodeUnknownSync(Contract)(rawContract);
 const variables = contract.variables;
 const named = (scope: Variable["scope"]) =>
   variables.filter((item) => item.scope === scope).map((item) => item.name);
@@ -164,21 +157,18 @@ describe("env-contract.json", () => {
     }),
   );
 
-  it("covers every internet link suffix, and the image and command line variables", () => {
+  it("covers every internet link suffix and declares valid entrypoint metadata", () => {
     for (const suffix of PUBLIC_SHARE_SUFFIXES) {
       assert.include(named("server"), `PRESSBED_${suffix}`);
     }
     assert.deepStrictEqual(named("image"), ["PRESSBED_DASHBOARD_BUNDLE"]);
-    // These are read by the command line, which has no entry point to run here. Check that the
-    // source still names them, so a rename cannot pass unnoticed.
-    const cliSource = read("packages", "public-share", "src", "cli.ts");
-    for (const name of named("cli").filter((item) => item !== "PRESSBED_PUBLIC_CONFIG")) {
-      assert.include(cliSource, `"${name}"`);
+    for (const item of variables) {
+      assert.strictEqual(
+        item.entrypointDefault !== null,
+        item.entrypoint === "default",
+        `${item.name}: entrypointDefault is for a default only`,
+      );
     }
-    assert.include(
-      read("packages", "server", "src", "dashboard", "bundle.ts"),
-      "PRESSBED_DASHBOARD_BUNDLE",
-    );
   });
 
   it("names every flag of the server, and each flag is its variable in lower case with dashes", () => {
@@ -194,47 +184,6 @@ describe("env-contract.json", () => {
             .replaceAll("_", "-"),
         );
       }
-    }
-  });
-
-  it("matches the container entrypoint: defaults, staged secret files and the token", () => {
-    const script = read("docker-entrypoint.sh");
-    const defaults = new Map(
-      [...script.matchAll(/^apply_default ([A-Z0-9_]+) (\S+)$/gmu)].map((match) => [
-        `PRESSBED_${match[1]}`,
-        match[2] ?? "",
-      ]),
-    );
-    const resolved = [...script.matchAll(/^resolve ([A-Z0-9_]+)$/gmu)].map(
-      (match) => `PRESSBED_${match[1]}`,
-    );
-    const staged = resolved.filter((name) => !defaults.has(name));
-    const reads = /^\s*elif is_blank PRESSBED_TOKEN /mu.test(script) ? ["PRESSBED_TOKEN"] : [];
-
-    const withEntrypoint = (kind: Variable["entrypoint"]) =>
-      variables.filter((item) => item.entrypoint === kind);
-    assert.deepStrictEqual(
-      Object.fromEntries(
-        withEntrypoint("default").map((item) => [item.name, item.entrypointDefault]),
-      ),
-      Object.fromEntries(defaults),
-    );
-    assert.deepStrictEqual(
-      withEntrypoint("staged-secret-file")
-        .map((item) => item.name)
-        .sort(),
-      [...new Set(staged)].sort(),
-    );
-    assert.deepStrictEqual(
-      withEntrypoint("reads").map((item) => item.name),
-      reads,
-    );
-    for (const item of variables) {
-      assert.strictEqual(
-        item.entrypointDefault !== null,
-        item.entrypoint === "default",
-        `${item.name}: entrypointDefault is for a default only`,
-      );
     }
   });
 

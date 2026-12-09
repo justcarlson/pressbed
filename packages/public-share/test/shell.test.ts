@@ -321,7 +321,9 @@ describe("shell page", () => {
         "content",
       );
     expect(meta("og:title")).toBe("Encrypted Pressbed Document");
-    expect(meta("og:image")).toBe("https://s.example.test/assets/encrypted-preview.png");
+    expect(meta("og:image")).toBe(
+      "https://s.example.test/assets/encrypted-preview.png?card=pressbed-v3",
+    );
     expect(meta("twitter:card")).toBe("summary_large_image");
     expect(buildShellHtml({ envelope: plain, publicKeys })).not.toContain("og:image");
   });

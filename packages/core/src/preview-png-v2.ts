@@ -19,9 +19,9 @@ import * as Text from "./preview-text-v2.ts";
 export const PREVIEW_V2_WIDTH = 1200;
 export const PREVIEW_V2_HEIGHT = 630;
 
-/** The renderers that a server may choose. `pressbed-v2` is the default; `classic-v1` stays as the
- * instant rollback (`PRESSBED_PREVIEW_RENDERER=classic-v1`). */
-export const PreviewRendererVersion = Schema.Literals(["classic-v1", "pressbed-v2"]);
+/** The renderers that a server may choose. `pressbed-v3` is the default; `pressbed-v2` and
+ * `classic-v1` stay as instant rollbacks (`PRESSBED_PREVIEW_RENDERER=pressbed-v2`). */
+export const PreviewRendererVersion = Schema.Literals(["classic-v1", "pressbed-v2", "pressbed-v3"]);
 export type PreviewRendererVersion = typeof PreviewRendererVersion.Type;
 
 /** What the card shows. Workspace and visibility are not part of it, by design. */
@@ -214,7 +214,13 @@ const clamp01 = (value: number): number => (value < 0 ? 0 : value > 1 ? 1 : valu
 const toAlpha = (coverage: number): number => Math.floor(clamp01(coverage) * 255 + 0.5);
 
 /** Blend `color` over the pixel at `(x, y)` with an 8-bit alpha, in integers. */
-const blend = (surface: Surface, x: number, y: number, color: Color, alpha: number): void => {
+export const blend = (
+  surface: Surface,
+  x: number,
+  y: number,
+  color: Color,
+  alpha: number,
+): void => {
   if (alpha <= 0 || x < 0 || y < 0 || x >= surface.width || y >= surface.height) return;
   const at = (y * surface.width + x) * 3;
   const pixels = surface.pixels;
@@ -230,7 +236,7 @@ const blend = (surface: Surface, x: number, y: number, color: Color, alpha: numb
   pixels[at + 2] = Math.floor((color[2] * alpha + (pixels[at + 2] ?? 0) * rest + 127) / 255);
 };
 
-const fillSurface = (surface: Surface, color: Color): void => {
+export const fillSurface = (surface: Surface, color: Color): void => {
   const pixels = surface.pixels;
   for (let at = 0; at < pixels.length; at += 3) {
     pixels[at] = color[0];
@@ -296,7 +302,7 @@ const paintRoundBox = (surface: Surface, box: RoundBox): void => {
 
 // --- Glyph painters ---------------------------------------------------------------------------
 
-const drawSdfGlyph = (
+export const drawSdfGlyph = (
   surface: Surface,
   atlas: Atlas.SdfAtlas,
   glyph: Atlas.SdfGlyph,
@@ -340,7 +346,7 @@ const smooth = (value: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-const drawBitmapGlyph = (
+export const drawBitmapGlyph = (
   surface: Surface,
   atlas: Atlas.UnifontAtlas,
   index: number,
@@ -377,7 +383,7 @@ const drawBitmapGlyph = (
   }
 };
 
-const drawEmoji = (
+export const drawEmoji = (
   surface: Surface,
   atlas: Atlas.EmojiAtlas,
   index: number,

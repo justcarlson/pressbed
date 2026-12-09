@@ -129,7 +129,7 @@ describe("buildPublicBundle", () => {
     return { keys, bundle, shareId, publicKeys: [{ kid: keys.kid, publicKey: keys.publicKey }] };
   });
 
-  it.effect("signs every file, adds the card and a Cobalt Framed preview.png", () =>
+  it.effect("signs every file, adds the card and a Horizon preview.png", () =>
     Effect.gen(function* () {
       const { bundle, publicKeys, keys } = yield* build;
       expect(Object.keys(bundle.files).sort()).toEqual([
@@ -149,10 +149,10 @@ describe("buildPublicBundle", () => {
       expect(Array.from(png.slice(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
       const index = String(bundle.files["index.html"]);
       expect(index).toContain(
-        'property="og:image" content="https://share.example.test/p/hello-doc/preview.png"',
+        'property="og:image" content="https://share.example.test/p/hello-doc/preview.png?card=pressbed-v3"',
       );
       expect(index).toContain(
-        'name="twitter:image" content="https://share.example.test/p/hello-doc/preview.png"',
+        'name="twitter:image" content="https://share.example.test/p/hello-doc/preview.png?card=pressbed-v3"',
       );
       expect(index).toContain(
         'property="og:url" content="https://share.example.test/p/hello-doc/"',

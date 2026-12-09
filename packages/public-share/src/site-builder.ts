@@ -15,12 +15,11 @@
 import { Effect } from "effect";
 import { access, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { previewPngV2 } from "@pressbed/core/preview-png-v2";
+import { previewPngV3 } from "@pressbed/core/preview-png-v3";
 import { buildWellKnownPubkeyJson } from "./crypto.ts";
 import {
   ENCRYPTED_PREVIEW_PATH,
   ENCRYPTED_PREVIEW_SHARE_PATH,
-  OG_TITLE,
   buildShellHtml,
   shellHeaderCsp,
 } from "./decryptor-shell.ts";
@@ -166,20 +165,11 @@ export const planSite = (inputs: SiteInputs): Effect.Effect<SiteFiles, LedgerErr
     files.set("index.html", INDEX_HTML);
     files.set("_headers", buildHeaders(config));
     files.set(".well-known/pressbed-pubkey.json", buildWellKnownPubkeyJson(config.publicKeys));
-    files.set(
-      ENCRYPTED_PREVIEW_PATH,
-      previewPngV2({ title: OG_TITLE, host: config.hosts.s, subtitle: "End-to-end encrypted" }),
-    );
+    const encryptedPreview = previewPngV3({ kind: "encrypted" });
+    files.set(ENCRYPTED_PREVIEW_PATH, encryptedPreview);
     const splitHosts = config.hosts.s !== config.hosts.share;
     if (splitHosts) {
-      files.set(
-        ENCRYPTED_PREVIEW_SHARE_PATH,
-        previewPngV2({
-          title: OG_TITLE,
-          host: config.hosts.share,
-          subtitle: "End-to-end encrypted",
-        }),
-      );
+      files.set(ENCRYPTED_PREVIEW_SHARE_PATH, encryptedPreview);
     }
 
     // Tombstones go in first. A live share that reuses a path then wins over a dead one.

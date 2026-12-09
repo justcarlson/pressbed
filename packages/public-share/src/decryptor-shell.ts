@@ -885,7 +885,7 @@ export const ENCRYPTED_PREVIEW_SHARE_PATH = "assets/encrypted-preview-share.png"
 
 const ogTags = (host: string | undefined, previewPath: string): ReadonlyArray<string> => {
   if (host === undefined) return [];
-  const image = `https://${host}/${previewPath}`;
+  const image = `https://${host}/${previewPath}?card=pressbed-v3`;
   return [
     '<meta property="og:type" content="website">',
     `<meta property="og:title" content="${OG_TITLE}">`,

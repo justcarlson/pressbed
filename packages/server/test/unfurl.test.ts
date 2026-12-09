@@ -251,7 +251,7 @@ describe("black-box unfurl round-trip", () => {
 
               // Parse OG/Twitter tags from served HTML.
               const meta = parseMetaTags(res.text);
-              const expectedImage = `${base}/d/${draftId}/v/${route.expectedVersion}/preview.png?card=pressbed-v2`;
+              const expectedImage = `${base}/d/${draftId}/v/${route.expectedVersion}/preview.png?card=pressbed-v3`;
               assert.strictEqual(meta.get("og:title"), route.expectedTitle, ctx);
               assert.strictEqual(meta.get("og:url"), route.expectedUrl, ctx);
               assert.strictEqual(meta.get("og:image"), expectedImage, ctx);

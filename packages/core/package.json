@@ -15,6 +15,7 @@
     "./oidc": "./src/oidc.ts",
     "./preview-png": "./src/preview-png.ts",
     "./preview-png-v2": "./src/preview-png-v2.ts",
+    "./preview-png-v3": "./src/preview-png-v3.ts",
     "./share-card": "./src/share-card.ts",
     "./audit": "./src/audit.ts"
   },

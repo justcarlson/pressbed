@@ -10,6 +10,7 @@ import { ARABIC_FORMS } from "./preview-atlases/arabic-forms.ts";
 import { EMOJI_ATLAS_BASE64 } from "./preview-atlases/emoji.ts";
 import { GEIST_MONO_ATLAS_BASE64 } from "./preview-atlases/geist-mono.ts";
 import { GEIST_SANS_ATLAS_BASE64 } from "./preview-atlases/geist-sans.ts";
+import { OPENMONO_BOLD_ATLAS_BASE64 } from "./preview-atlases/openmono-bold.ts";
 import { UNIFONT_ATLAS_BASE64 } from "./preview-atlases/unifont.ts";
 
 const lazy = <A extends object>(make: () => A): (() => A) => {
@@ -72,6 +73,7 @@ const readSdf = (text: string): SdfAtlas => {
 
 export const geistSans = lazy(() => readSdf(GEIST_SANS_ATLAS_BASE64));
 export const geistMono = lazy(() => readSdf(GEIST_MONO_ATLAS_BASE64));
+export const openmonoBold = lazy(() => readSdf(OPENMONO_BOLD_ATLAS_BASE64));
 
 /** The 16-row Unifont bitmaps of the Basic Multilingual Plane. */
 export interface UnifontAtlas {

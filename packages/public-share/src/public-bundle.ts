@@ -1,12 +1,12 @@
 /**
- * Build and check a Mode 2 (true public) bundle: the pages, a Cobalt Framed `preview.png` and a
+ * Build and check a Mode 2 (true public) bundle: the pages, a Horizon `preview.png` and a
  * signed `manifest.sig.json` that hashes every other file in the bundle.
  *
  * The bundle holds no secret. It is meant to be read by anyone with the link, so a reader can
  * check the hashes and the Ed25519 signature against `/.well-known/pressbed-pubkey.json`.
  */
 import { Effect, Schema } from "effect";
-import { previewPngV2 } from "@pressbed/core/preview-png-v2";
+import { previewPngV3 } from "@pressbed/core/preview-png-v3";
 import { injectShareCard } from "@pressbed/core/share-card";
 import { validateHtmlDetailed } from "@pressbed/core/html-validator";
 import { canonicalJson, sha256Hex, signBytes, utf8, verifyBytes } from "./crypto.ts";
@@ -90,7 +90,7 @@ export const buildPublicBundle = (
     const sandboxed = input.config?.sandboxOrigin !== undefined;
     const prepared = yield* preparePublicPages(input.doc, { preserveScripts: sandboxed });
     const base = `https://${input.host}/p/${input.slug}/`;
-    const imageUrl = `${base}${PUBLIC_PREVIEW_FILE}`;
+    const imageUrl = `${base}${PUBLIC_PREVIEW_FILE}?card=pressbed-v3`;
     const files: Record<string, string | Uint8Array> = {};
     for (const [path, html] of Object.entries(prepared.pages)) {
       const title = path === "index.html" ? input.doc.title : pageTitle(html, input.doc.title);
@@ -111,10 +111,9 @@ export const buildPublicBundle = (
         imageUrl,
       });
     }
-    files[PUBLIC_PREVIEW_FILE] = previewPngV2({
+    files[PUBLIC_PREVIEW_FILE] = previewPngV3({
+      kind: "public",
       title: input.doc.title,
-      host: input.host,
-      subtitle: "Public document",
     });
 
     const body: PublicManifestBody = {

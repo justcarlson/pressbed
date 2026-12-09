@@ -63,13 +63,13 @@ export interface ServerConfig {
   readonly oidc: Oidc.OidcConfig | undefined;
   readonly readTimeoutSeconds: number;
   readonly maxHandlers: number;
-  /** The share-card renderer (`PRESSBED_PREVIEW_RENDERER`). Server-only; default `pressbed-v2`, `classic-v1` rolls back. */
+  /** The share-card renderer (`PRESSBED_PREVIEW_RENDERER`). Server-only; default `pressbed-v3`, `pressbed-v2` and `classic-v1` roll back. */
   readonly previewRenderer: PreviewPngV2.PreviewRendererVersion;
   /** Internet links (`PRESSBED_PUBLIC_*`). Absent when the feature is off. */
   readonly publicShare?: PublicShareSettings | undefined;
 }
 
-const PREVIEW_RENDERER_DEFAULT: PreviewPngV2.PreviewRendererVersion = "pressbed-v2";
+const PREVIEW_RENDERER_DEFAULT: PreviewPngV2.PreviewRendererVersion = "pressbed-v3";
 const decodePreviewRenderer = Schema.decodeUnknownEffect(PreviewPngV2.PreviewRendererVersion);
 
 // --- Flag parsing ------------------------------------------------------------------------------

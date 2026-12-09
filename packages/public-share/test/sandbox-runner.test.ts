@@ -153,9 +153,9 @@ describe("cross-origin sandbox runner", () => {
           (el) => !el.attrs.some((a) => a.name === "type" && a.value === "application/json"),
         );
         expect(execScripts.length).toBe(1);
-        expect(textOf(execScripts[0])).toBe(publicWrapperScript(config));
+        expect(textOf(execScripts[0])).toBe(publicWrapperScript());
         expect(Buffer.from(sha256Hex(textOf(execScripts[0])), "hex").toString("base64")).toBe(
-          publicWrapperScriptSha256(config),
+          publicWrapperScriptSha256(),
         );
 
         // Static sibling stays direct HTML with a meta CSP that blocks all scripts and frames.
@@ -166,9 +166,15 @@ describe("cross-origin sandbox runner", () => {
         expect(aboutHtml).not.toContain('id="pb-sandbox"');
 
         // `_headers` pins the wrapper script hash on `/p/*` and shell script hash on `/s/*` with no unsafe-inline.
+        // Changing `aliasHosts` must keep previously published Mode 2 bundles valid under `/p/*`.
         const headers = buildHeaders(config);
+        const laterConfig: PublicConfig = {
+          ...config,
+          aliasHosts: ["s.example.test", "old.example.test"],
+        };
+        expect(publicHeaderCsp(laterConfig)).toBe(publicHeaderCsp(config));
         expect(headers).toContain(`Content-Security-Policy: ${publicHeaderCsp(config)}`);
-        expect(headers).toContain(`script-src 'sha256-${publicWrapperScriptSha256(config)}'`);
+        expect(headers).toContain(`script-src 'sha256-${publicWrapperScriptSha256()}'`);
         expect(headers).toContain("frame-src https://pressbed-sandbox.pages.dev");
         expect(headers).not.toMatch(/script-src[^;\n]*'unsafe-inline'/u);
         expect(headers).toContain(

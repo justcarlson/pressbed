@@ -183,28 +183,27 @@ export const buildSandboxSite = (
 
 // --- Mode 2 public wrapper shell (served on the share host) ------------------------------------
 
-const WRAPPER_CONFIG_PLACEHOLDER = "/*pb-wrapper-cfg*/null/*end-pb-wrapper-cfg*/";
-
-// Constant for a given PublicConfig so one SHA-256 hash covers every scripted Mode 2 page.
+// Constant across every config so one SHA-256 hash covers every stored Mode 2 page forever.
+// Per-page config (`sandboxUrl`, `canonicalHost`, `aliasHosts`) lives in `#pb-doc` and is bound
+// by `manifest.sig.json`; `frame-src` in `_headers` still enforces the allowed sandbox origin.
 const PUBLIC_WRAPPER_SCRIPT: string = String.raw`
 (function () {
   "use strict";
-  var CFG = /*pb-wrapper-cfg*/null/*end-pb-wrapper-cfg*/;
-  if (!CFG) return;
-  if (CFG.canonicalHost && Array.isArray(CFG.aliasHosts)) {
-    var cur = location.host.toLowerCase();
-    var curName = location.hostname.toLowerCase();
-    if (CFG.aliasHosts.indexOf(cur) !== -1 || CFG.aliasHosts.indexOf(curName) !== -1) {
-      location.replace(location.protocol + "//" + CFG.canonicalHost + location.pathname + location.search + location.hash);
-      return;
-    }
-  }
   var docNode = document.getElementById("pb-doc");
   var frame = document.getElementById("pb-sandbox");
-  if (!docNode || !frame || !CFG.sandboxUrl) return;
+  if (!docNode || !frame) return;
   var payload = null;
   try { payload = JSON.parse(docNode.textContent); } catch (_e) { return; }
   if (!payload || typeof payload.html !== "string") return;
+  if (payload.canonicalHost && Array.isArray(payload.aliasHosts)) {
+    var cur = location.host.toLowerCase();
+    var curName = location.hostname.toLowerCase();
+    if (payload.aliasHosts.indexOf(cur) !== -1 || payload.aliasHosts.indexOf(curName) !== -1) {
+      location.replace(location.protocol + "//" + payload.canonicalHost + location.pathname + location.search + location.hash);
+      return;
+    }
+  }
+  if (!payload.sandboxUrl) return;
   var navs = Array.isArray(payload.navs) ? payload.navs : [];
   var sent = false;
   window.addEventListener("message", function (event) {
@@ -220,34 +219,25 @@ const PUBLIC_WRAPPER_SCRIPT: string = String.raw`
       location.assign(data.href);
     }
   });
-  frame.src = CFG.sandboxUrl;
+  frame.src = payload.sandboxUrl;
 })();
 `;
 
-export const publicWrapperScript = (config: PublicConfig): string => {
-  const cfg = {
-    sandboxUrl: config.sandboxOrigin === undefined ? "" : sandboxRunnerUrl(config.sandboxOrigin),
-    canonicalHost: canonicalRedirectHost(config) ?? "",
-    aliasHosts: redirectAliasHosts(config),
-  };
-  return PUBLIC_WRAPPER_SCRIPT.replace(WRAPPER_CONFIG_PLACEHOLDER, () => safeJson(cfg));
-};
+export const publicWrapperScript = (): string => PUBLIC_WRAPPER_SCRIPT;
 
-export const publicWrapperScriptSha256 = (config: PublicConfig): string =>
-  sha256Base64(publicWrapperScript(config));
+export const publicWrapperScriptSha256 = (): string => sha256Base64(PUBLIC_WRAPPER_SCRIPT);
 
-export const publicWrapperScriptHash = (config: PublicConfig): string =>
-  `'sha256-${publicWrapperScriptSha256(config)}'`;
+export const publicWrapperScriptHash = (): string => `'sha256-${publicWrapperScriptSha256()}'`;
 
 export const STATIC_PUBLIC_CSP =
   "default-src 'none'; style-src 'unsafe-inline'; img-src data: 'self'; font-src data:; media-src data:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-/** The `/p/*` response-header CSP. Pins the wrapper loader by hash when a sandbox is configured. */
+/** The `/p/*` response-header CSP. Pins the constant wrapper loader by hash when a sandbox is configured. */
 export const publicHeaderCsp = (config: PublicConfig): string => {
   if (config.sandboxOrigin === undefined) return STATIC_PUBLIC_CSP;
   return [
     "default-src 'none'",
-    `script-src ${publicWrapperScriptHash(config)}`,
+    `script-src ${publicWrapperScriptHash()}`,
     "style-src 'unsafe-inline'",
     "img-src data: 'self'",
     "font-src data:",
@@ -361,7 +351,14 @@ export const buildPublicSandboxWrapper = (input: PublicWrapperInput): string => 
     "#pb-sandbox{display:block;border:0;width:100%;height:100%;height:100dvh;background:transparent;color-scheme:inherit}" +
     "noscript{display:grid;min-height:100dvh;place-items:center;padding:24px;font:16px/1.5 system-ui,-apple-system,sans-serif;color:#1c1917}" +
     "@media(prefers-color-scheme:dark){noscript{color:#fafaf9}}";
-  const payload = safeJson({ html: input.html, navs: input.navs });
+  const payload = safeJson({
+    html: input.html,
+    navs: input.navs,
+    sandboxUrl:
+      input.config.sandboxOrigin === undefined ? "" : sandboxRunnerUrl(input.config.sandboxOrigin),
+    canonicalHost: canonicalRedirectHost(input.config) ?? "",
+    aliasHosts: redirectAliasHosts(input.config),
+  });
 
   return [
     "<!doctype html>",
@@ -382,7 +379,7 @@ export const buildPublicSandboxWrapper = (input: PublicWrapperInput): string => 
     `<iframe id="pb-sandbox" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="${esc(input.title)}"></iframe>`,
     "<noscript><main><p>JavaScript is required to view this interactive document.</p></main></noscript>",
     `<script type="application/json" id="pb-doc">${payload}</script>`,
-    `<script>${publicWrapperScript(input.config)}</script>`,
+    `<script>${publicWrapperScript()}</script>`,
     "</body>",
     "</html>",
     "",

@@ -41,12 +41,25 @@ import {
   writeMetricsFile,
   writePublicBundle,
 } from "./ledger.ts";
-import { deleteDeployment, deploy, listDeployments, tombstoneServed } from "./pages-client.ts";
+import {
+  deleteDeployment,
+  deploy,
+  ensureProject,
+  listDeployments,
+  tombstoneServed,
+} from "./pages-client.ts";
 import type { PagesOptions, PagesTarget } from "./pages-client.ts";
 import { buildPublicBundle } from "./public-bundle.ts";
+import { buildSandboxSite, SANDBOX_RUNNER_ROUTE } from "./sandbox-runner.ts";
 import { DEFAULT_RULES, loadScannerRules, scanPages } from "./scanner.ts";
 import type { ScanRule } from "./scanner.ts";
-import { PUBLIC_SLUG_RE, PagesError, UsageError, ttlSeconds } from "./schema.ts";
+import {
+  PUBLIC_SLUG_RE,
+  PagesError,
+  UsageError,
+  allowedParentOrigins,
+  ttlSeconds,
+} from "./schema.ts";
 import type {
   CryptoError,
   HostKey,
@@ -244,7 +257,8 @@ export const publishE2ee = (
     const now = ops.now();
     const sealed = yield* sealDocument(input, now);
     const ledger = yield* readLedger(ops.stateDir);
-    const hostKey = input.hostKey ?? "s";
+    const hostKey =
+      input.hostKey ?? (ops.config.hosts.s === ops.config.hosts.share ? "share" : "s");
     const entry: LedgerEntry = {
       shareId: sealed.shareId,
       mode: "e2ee",
@@ -377,6 +391,7 @@ export const publishPublic = (
       publishedAt: now.toISOString(),
       expiresAt,
       signer: input.signer,
+      config: ops.config,
     });
     const entry: LedgerEntry = {
       shareId,
@@ -758,6 +773,44 @@ export const exportCapsule = (input: PublishE2eeInput, config: PublicConfig, now
       key: sealed.key,
       expiresAt: sealed.expiresAt,
     } satisfies CapsuleResult;
+  });
+
+// --- Sandbox runner deploy ---------------------------------------------------------------------
+
+export interface DeploySandboxResult {
+  readonly project: string;
+  readonly created: boolean;
+  readonly deploymentId: string;
+  readonly origin: string;
+  readonly runnerUrl: string;
+  readonly allowedOrigins: ReadonlyArray<string>;
+}
+
+/** Create (if missing) and deploy the stateless cross-origin sandbox Pages project. */
+export const deploySandbox = (
+  ops: Ops,
+  sandboxProject: string,
+): Run<DeploySandboxResult, PagesError | UsageError> =>
+  Effect.gen(function* () {
+    if (!/^[a-z0-9][a-z0-9-]*$/u.test(sandboxProject)) {
+      return yield* usage(
+        "The sandbox project name must be lower case letters, digits and hyphens.",
+      );
+    }
+    const target: PagesTarget = { ...ops.target, project: sandboxProject };
+    const ensured = yield* ensureProject(target);
+    const allowedOrigins = allowedParentOrigins(ops.config);
+    const files = buildSandboxSite(allowedOrigins);
+    const deployment = yield* deploy(target, files, ops.pages);
+    const origin = `https://${ensured.subdomain}`;
+    return {
+      project: sandboxProject,
+      created: ensured.created,
+      deploymentId: deployment.id,
+      origin,
+      runnerUrl: `${origin}/${SANDBOX_RUNNER_ROUTE}`,
+      allowedOrigins,
+    };
   });
 
 // --- Read-only views ---------------------------------------------------------------------------

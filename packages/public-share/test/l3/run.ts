@@ -38,6 +38,7 @@ import {
   generateShareId,
 } from "../../src/crypto.ts";
 import { buildShellHtml } from "../../src/decryptor-shell.ts";
+import { buildSandboxSite } from "../../src/sandbox-runner.ts";
 import type { SigningKeyPair } from "../../src/crypto.ts";
 import type { ArchivePayloadV1 } from "../../src/schema.ts";
 import { FakePages } from "../fake-pages.ts";
@@ -1408,6 +1409,330 @@ const noScriptFlow = async (browser: Browser): Promise<void> => {
   await context.close();
 };
 
+const sandboxFlow = async (browser: Browser): Promise<void> => {
+  // Two distinct origins: main share host on 127.0.0.1, stateless sandbox runner on localhost.
+  const sbWork = mkdtempSync(join(tmpdir(), "pb-l3-sandbox-"));
+  const sbFake = new FakePages();
+  let mainOrigin = "";
+  let sandboxOrigin = "";
+  let mainHeaders: ReadonlyArray<HeaderRule> = [];
+  let sandboxSite = new Map<string, Uint8Array>();
+  let sandboxHeaders: ReadonlyArray<HeaderRule> = [];
+  const sandboxRequests: string[] = [];
+
+  const toBytes = (v: string | Uint8Array): Uint8Array =>
+    typeof v === "string" ? new TextEncoder().encode(v) : v;
+
+  const mainSrv: Server = await new Promise((resolve) => {
+    const srv = createServer((req, res) => {
+      const site = sbFake.edge ?? new Map<string, Uint8Array>();
+      const url = new URL(req.url ?? "/", "http://local.test");
+      const clean = url.pathname.replace(/\/$/u, "");
+      const candidates = [
+        url.pathname.slice(1),
+        `${clean.slice(1)}.html`,
+        `${clean.slice(1)}/index.html`,
+      ];
+      const found = candidates.find((name) => name !== "" && site.has(name));
+      const hdrs = headersFor(mainHeaders, url.pathname);
+      if (found === undefined) {
+        res.writeHead(404, { ...Object.fromEntries(hdrs), "content-type": MIME[".html"] ?? "" });
+        res.end("not found");
+        return;
+      }
+      res.writeHead(200, {
+        ...Object.fromEntries(hdrs),
+        "content-type": MIME[extname(found)] ?? "application/octet-stream",
+      });
+      res.end(site.get(found));
+    });
+    srv.listen(0, "127.0.0.1", () => resolve(srv));
+  });
+
+  const sandboxSrv: Server = await new Promise((resolve) => {
+    const srv = createServer((req, res) => {
+      const url = new URL(req.url ?? "/", "http://local.test");
+      sandboxRequests.push(url.pathname);
+      const key = url.pathname.slice(1);
+      const hdrs = headersFor(sandboxHeaders, url.pathname);
+      const body = sandboxSite.get(key) ?? sandboxSite.get(`${key}.html`);
+      if (body === undefined) {
+        res.writeHead(404, { ...Object.fromEntries(hdrs), "content-type": MIME[".html"] ?? "" });
+        res.end("not found");
+        return;
+      }
+      const ext = extname(sandboxSite.has(key) ? key : `${key}.html`);
+      res.writeHead(200, {
+        ...Object.fromEntries(hdrs),
+        "content-type": MIME[ext] ?? "application/octet-stream",
+      });
+      res.end(body);
+    });
+    srv.listen(0, "127.0.0.1", () => resolve(srv));
+  });
+
+  try {
+    const mainAddr = mainSrv.address();
+    const sbAddr = sandboxSrv.address();
+    if (
+      mainAddr === null ||
+      typeof mainAddr === "string" ||
+      sbAddr === null ||
+      typeof sbAddr === "string"
+    ) {
+      throw new Error("sandbox test servers have no port");
+    }
+    mainOrigin = `http://127.0.0.1:${mainAddr.port}`;
+    sandboxOrigin = `http://localhost:${sbAddr.port}`;
+
+    const builtSandbox = buildSandboxSite([mainOrigin]);
+    sandboxHeaders = parseHeaders(String(builtSandbox.get("_headers") ?? ""));
+    for (const [k, v] of builtSandbox) {
+      if (k !== "_headers") sandboxSite.set(k, toBytes(v));
+    }
+
+    writeFileSync(join(sbWork, "signing-k1.pem"), keys.privateKeyPem, { mode: 0o600 });
+    const sbConfig = join(sbWork, "config.json");
+    writeFileSync(
+      sbConfig,
+      JSON.stringify({
+        hosts: { s: `127.0.0.1:${mainAddr.port}`, share: `127.0.0.1:${mainAddr.port}` },
+        sandboxOrigin,
+        publicKeys: [{ kid: "k1", publicKey: keys.publicKey }],
+        signing: { kid: "k1", keyFile: "signing-k1.pem" },
+        cloudflare: { accountId: "acct", project: "proj" },
+      }),
+    );
+
+    const interactiveDir = join(sbWork, "bundle");
+    mkdirSync(interactiveDir, { recursive: true });
+    writeFileSync(
+      join(interactiveDir, "index.html"),
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" media="(prefers-color-scheme: light)" content="#FAF7F2"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#151412"><title>Interactive L3</title><style>body{margin:0;padding:16px;font:16px/1.4 system-ui;background:#FAF7F2;color:#111}@media(prefers-color-scheme:dark){body{background:#151412;color:#eee}}canvas{display:block;border:1px solid #888}</style></head><body><h1>Interactive L3</h1><canvas id="chart" width="120" height="40"></canvas><button id="inc" type="button">Count: 0</button><p><a id="next-page" href="static-notes.html">Static Notes</a> <a id="ext-link" href="https://example.org/ref">External</a> <a id="jump-end" href="#end-sec">Jump</a></p><pre id="probes"></pre><div style="height:1000px"></div><h2 id="end-sec">End</h2><script type="application/json" id="cfg">{"step":5}</script><script>(function(){var cfg=JSON.parse(document.getElementById("cfg").textContent);var n=0;var btn=document.getElementById("inc");btn.addEventListener("click",function(){n+=cfg.step;btn.textContent="Count: "+n;});var c=document.getElementById("chart");var ctx=c.getContext("2d");ctx.fillStyle="#24837B";ctx.fillRect(0,0,120,40);var probes={origin:window.origin,localStorage:"ok",cookie:"ok",parentLoc:"ok",hasKeyInHash:location.hash.indexOf("k=")!==-1,fetchBlocked:false};try{window.localStorage.setItem("x","1");}catch(e){probes.localStorage="blocked";}try{document.cookie="a=1";if(document.cookie!=="")probes.cookie="leaked";else probes.cookie="blocked";}catch(e){probes.cookie="blocked";}try{var _h=window.parent.location.href;probes.parentLoc="leaked";}catch(e){probes.parentLoc="blocked";}Promise.resolve().then(function(){return fetch("https://example.org/blocked").then(function(){probes.fetchBlocked=false;},function(){probes.fetchBlocked=true;});}).then(function(){document.getElementById("probes").textContent=JSON.stringify(probes);});})();</script></body></html>`,
+    );
+    writeFileSync(
+      join(interactiveDir, "static-notes.html"),
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Static Sibling</title></head><body><h1>Static Sibling</h1><p>No scripts here.</p></body></html>`,
+    );
+
+    const sbEnv: Record<string, string> = {
+      CF_PAGES_API_TOKEN: "tok",
+      PRESSBED_PUBLIC_CF_API_BASE: "https://api.test/client/v4",
+      PRESSBED_PUBLIC_STATE_DIR: join(sbWork, "state"),
+    };
+    const runSb = async (
+      args: ReadonlyArray<string>,
+    ): Promise<{ code: number; out: string; err: string }> => {
+      let out = "";
+      let err = "";
+      const code = await main([...args, "--config", sbConfig], sbEnv, {
+        out: (t) => {
+          out += t;
+        },
+        err: (t) => {
+          err += t;
+        },
+        readStdin: () => Promise.resolve(""),
+        now: () => new Date("2026-12-08T12:00:00.000Z"),
+        httpClient: sbFake.client,
+      });
+      return { code, out, err };
+    };
+
+    const pubRes = await runSb([
+      "publish-public",
+      interactiveDir,
+      "--public",
+      "--slug",
+      "interactive",
+      APPROVE,
+      "--json",
+    ]);
+    check("sandbox: Mode 2 interactive publishes cleanly", pubRes.code === 0, pubRes.err);
+    const e2eeRes = await runSb(["publish-public", interactiveDir, APPROVE, "--json"]);
+    check("sandbox: Mode 1 interactive publishes cleanly", e2eeRes.code === 0, e2eeRes.err);
+    const e2eeJson = jsonOf<{ url: string }>(e2eeRes.out);
+    mainHeaders = parseHeaders((await sbFake.headersFile?.text()) ?? "");
+
+    const view = { width: 390, height: 844 };
+    const ctx = await browser.newContext({ viewport: view, colorScheme: "dark" });
+    const page = await ctx.newPage();
+    const externalReqs: string[] = [];
+    page.on("request", (req) => {
+      const u = req.url();
+      if (
+        u !== "https://example.org/blocked" &&
+        !u.startsWith(mainOrigin) &&
+        !u.startsWith(sandboxOrigin) &&
+        !u.startsWith("about:") &&
+        !u.startsWith("data:")
+      ) {
+        externalReqs.push(u);
+      }
+    });
+    page.on("response", (res) => {
+      const u = res.url();
+      if (u === "https://example.org/blocked") externalReqs.push(`answered:${u}`);
+    });
+
+    // 1. Mode 2 Public interactive page
+    const resp = await page.goto(`${mainOrigin}/p/interactive/`);
+    const pCsp = resp?.headers()["content-security-policy"] ?? "";
+    check(
+      "sandbox Mode 2: parent CSP pins script hash with no unsafe-inline",
+      !/script-src[^;]*'unsafe-inline'/u.test(pCsp) && /script-src 'sha256-/u.test(pCsp),
+      pCsp,
+    );
+    check(
+      "sandbox Mode 2: parent CSP restricts frame-src to sandbox origin",
+      pCsp.includes(`frame-src ${sandboxOrigin}`),
+      pCsp,
+    );
+
+    const frame = page.frameLocator("#pb-sandbox");
+    await frame.locator("#probes").waitFor({ state: "visible", timeout: 10000 });
+    await page.waitForFunction(
+      () => {
+        const f = document.getElementById("pb-sandbox") as HTMLIFrameElement | null;
+        return f !== null;
+      },
+      undefined,
+      { timeout: 10000 },
+    );
+    await frame.locator("#inc").click();
+    check(
+      "sandbox Mode 2: embedded JS runs and handles clicks",
+      (await frame.locator("#inc").textContent()) === "Count: 5",
+      String(await frame.locator("#inc").textContent()),
+    );
+    const probesText = await frame.locator("#probes").evaluate(async (el) => {
+      for (let i = 0; i < 40 && !el.textContent; i++) await new Promise((r) => setTimeout(r, 50));
+      return el.textContent ?? "";
+    });
+    const probes = jsonOf<{
+      origin: string;
+      localStorage: string;
+      cookie: string;
+      parentLoc: string;
+      fetchBlocked: boolean;
+    }>(probesText || "{}");
+    check("sandbox Mode 2: opaque null origin", probes.origin === "null", probesText);
+    check("sandbox Mode 2: localStorage blocked", probes.localStorage === "blocked", probesText);
+    check("sandbox Mode 2: document.cookie blocked", probes.cookie === "blocked", probesText);
+    check("sandbox Mode 2: parent.location blocked", probes.parentLoc === "blocked", probesText);
+    check("sandbox Mode 2: outbound fetch blocked", probes.fetchBlocked === true, probesText);
+    check(
+      "sandbox Mode 2: external link gets target=_blank rel=noopener noreferrer",
+      (await frame.locator("#ext-link").getAttribute("target")) === "_blank" &&
+        (await frame.locator("#ext-link").getAttribute("rel")) === "noopener noreferrer",
+    );
+    check("sandbox Mode 2: no horizontal overflow", await noOverflow(page));
+    await shot(page, "sandbox-mode2-interactive", view, "dark");
+
+    // Multi-page internal navigation from scripted page -> static sibling page
+    await Promise.all([
+      page.waitForURL(`${mainOrigin}/p/interactive/static-notes`),
+      frame.locator("#next-page").click(),
+    ]);
+    check(
+      "sandbox Mode 2: internal nav reaches static sibling without sandbox iframe",
+      (await page.locator("h1").textContent()) === "Static Sibling" &&
+        (await page.locator("#pb-sandbox").count()) === 0,
+    );
+
+    // 2. Mode 1 E2EE interactive page
+    const e2eeUrl = new URL(e2eeJson.url);
+    await page.goto(`${mainOrigin}${e2eeUrl.pathname}${e2eeUrl.hash}`);
+    await page.waitForFunction(
+      () => document.getElementById("pb-root")?.getAttribute("data-state") === "ready",
+      undefined,
+      { timeout: 15000 },
+    );
+    const e2eeFrame = page.frameLocator("#pb-frame");
+    await e2eeFrame.locator("#inc").waitFor({ state: "visible", timeout: 10000 });
+    await e2eeFrame.locator("#inc").click();
+    check(
+      "sandbox Mode 1: embedded JS runs after E2EE decryption",
+      (await e2eeFrame.locator("#inc").textContent()) === "Count: 5",
+      String(await e2eeFrame.locator("#inc").textContent()),
+    );
+    const e2eeProbesText = await e2eeFrame.locator("#probes").evaluate(async (el) => {
+      for (let i = 0; i < 40 && !el.textContent; i++) await new Promise((r) => setTimeout(r, 50));
+      return el.textContent ?? "";
+    });
+    const e2eeProbes = jsonOf<{
+      origin: string;
+      localStorage: string;
+      parentLoc: string;
+      hasKeyInHash: boolean;
+      fetchBlocked: boolean;
+    }>(e2eeProbesText || "{}");
+    check("sandbox Mode 1: opaque null origin", e2eeProbes.origin === "null", e2eeProbesText);
+    check(
+      "sandbox Mode 1: localStorage blocked",
+      e2eeProbes.localStorage === "blocked",
+      e2eeProbesText,
+    );
+    check(
+      "sandbox Mode 1: parent.location blocked",
+      e2eeProbes.parentLoc === "blocked",
+      e2eeProbesText,
+    );
+    check(
+      "sandbox Mode 1: decryption key #k never reaches iframe",
+      e2eeProbes.hasKeyInHash === false,
+      e2eeProbesText,
+    );
+    check(
+      "sandbox Mode 1: outbound fetch blocked",
+      e2eeProbes.fetchBlocked === true,
+      e2eeProbesText,
+    );
+
+    // Switch to static page 2 in Mode 1 and confirm frame drops back to sandbox=""
+    await page.locator("#pb-next").click();
+    await page.waitForFunction(
+      () => document.getElementById("pb-frame")?.getAttribute("sandbox") === "",
+      undefined,
+      { timeout: 5000 },
+    );
+    check(
+      "sandbox Mode 1: switching to static page restores empty sandbox",
+      (await page.locator("#pb-frame").getAttribute("sandbox")) === "" &&
+        (await page.frameLocator("#pb-frame").locator("h1").textContent()) === "Static Sibling",
+    );
+    check(
+      "sandbox: zero external egress across Mode 1 and Mode 2",
+      externalReqs.length === 0,
+      externalReqs.join(","),
+    );
+    check(
+      "sandbox: runner served from separate sandbox origin",
+      sandboxRequests.includes("/v1/sandbox"),
+    );
+
+    // Direct top-level visit to /v1/sandbox stays blank.
+    const directResp = await page.goto(`${sandboxOrigin}/v1/sandbox`);
+    const sbCsp = directResp?.headers()["content-security-policy"] ?? "";
+    check(
+      "sandbox: runner HTTP header enforces opaque sandbox and frame-ancestors",
+      sbCsp.includes("sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox") &&
+        !sbCsp.includes("allow-same-origin") &&
+        sbCsp.includes(`frame-ancestors ${mainOrigin}`),
+      sbCsp,
+    );
+    check(
+      "sandbox: direct visit renders empty body",
+      (await page.locator("body").innerText()).trim() === "",
+    );
+
+    await ctx.close();
+  } finally {
+    mainSrv.close();
+    sandboxSrv.close();
+  }
+};
+
 // --- Run ---------------------------------------------------------------------------------------
 
 const executablePath = findChromium();
@@ -1426,6 +1751,7 @@ try {
     }
   }
   await noScriptFlow(browser);
+  await sandboxFlow(browser);
   // The key, passphrase and capsule flows run at the small, folded, tablet and desktop sizes.
   for (const view of VIEWPORTS) {
     const scheme: Scheme = view.width >= 768 ? "light" : "dark";

@@ -17,7 +17,9 @@ import { makeWriteFence } from "../src/http/context.ts";
 import type { ServerConfig } from "../src/http/config.ts";
 import { PreviewCard } from "../src/http/preview-card.ts";
 import { makePublicShare } from "../src/http/public-share.ts";
+import { loadPublicShareSettings } from "../src/http/public-share-config.ts";
 import type { PublicShareSettings } from "../src/http/public-share-config.ts";
+import { NodeFileSystem } from "@effect/platform-node";
 import { MONTHLY_DEPLOY_BUDGET, canExternalShare } from "../src/http/public-share-contract.ts";
 import type { CreateOutcome, PublicShareShape } from "../src/http/public-share-contract.ts";
 import { managementApi } from "../src/http/routes/api.ts";
@@ -839,7 +841,7 @@ describe("public share: draft delete, freeze and budget races", () => {
 
   it.live("counts each deploy against the month it runs in (S3)", () =>
     withService(
-      ({ service, stateDir, setClock }) =>
+      ({ service, setClock, stateDir }) =>
         Effect.gen(function* () {
           setClock(new Date("2027-01-01T00:10:00.000Z"));
           const created = startedId(yield* createFor(service, "draft-jan"));
@@ -850,5 +852,48 @@ describe("public share: draft delete, freeze and budget races", () => {
         }),
       new Date("2026-12-31T23:50:00.000Z"),
     ),
+  );
+
+  it.effect("loads sandboxOrigin and aliasHosts from env and fails closed on invalid values", () =>
+    Effect.gen(function* () {
+      const dir = yield* tempDir;
+      const pair = yield* generateEd25519KeyPair("k1");
+      const tokenFile = join(dir, "token");
+      const keyFile = join(dir, "key.pem");
+      writeFileSync(tokenFile, "cf-token\n", { mode: 0o600 });
+      writeFileSync(keyFile, pair.privateKeyPem, { mode: 0o600 });
+      const baseEnv: Record<string, string> = {
+        PUBLIC_HOST_S: "share.example.test",
+        PUBLIC_HOST_SHARE: "share.example.test",
+        PUBLIC_CF_ACCOUNT_ID: "acct1",
+        PUBLIC_CF_PROJECT: "pressbed-public",
+        PUBLIC_CF_TOKEN_FILE: tokenFile,
+        PUBLIC_SIGNING_KEY_FILE: keyFile,
+        PUBLIC_SANDBOX_ORIGIN: "https://pressbed-sandbox.pages.dev/",
+        PUBLIC_ALIAS_HOSTS: "s.example.test, alias.example.test",
+      };
+      const loaded = yield* loadPublicShareSettings({
+        env: (suffix) => Effect.succeed(baseEnv[suffix] ?? ""),
+        fail: (message) => message,
+        dataDir: dir,
+        expand: (path) => path,
+      }).pipe(Effect.provide(NodeFileSystem.layer));
+      assert.strictEqual(loaded?.config.sandboxOrigin, "https://pressbed-sandbox.pages.dev");
+      assert.deepStrictEqual(loaded?.config.aliasHosts, ["s.example.test", "alias.example.test"]);
+
+      const badEnv: Record<string, string> = {
+        ...baseEnv,
+        PUBLIC_SANDBOX_ORIGIN: "https://sandbox.test/extra-path",
+      };
+      const err = yield* Effect.flip(
+        loadPublicShareSettings({
+          env: (suffix) => Effect.succeed(badEnv[suffix] ?? ""),
+          fail: (message) => message,
+          dataDir: dir,
+          expand: (path) => path,
+        }).pipe(Effect.provide(NodeFileSystem.layer)),
+      );
+      assert.include(err, "sandbox origin");
+    }),
   );
 });

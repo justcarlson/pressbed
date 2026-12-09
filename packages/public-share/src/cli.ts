@@ -32,6 +32,7 @@ import {
 } from "./ledger.ts";
 import { openShare, writeArchive } from "./open.ts";
 import {
+  deploySandbox,
   exportCapsule,
   listShares,
   loadRules,
@@ -82,6 +83,7 @@ const COMMANDS = [
   "export-capsule",
   "list-public",
   "keygen",
+  "deploy-sandbox",
 ] as const;
 type Command = (typeof COMMANDS)[number];
 
@@ -144,6 +146,7 @@ const ALLOWED: Readonly<Record<Command, ReadonlyArray<string>>> = {
   ],
   "list-public": [...COMMON],
   keygen: [...COMMON, "kid", "out"],
+  "deploy-sandbox": [...COMMON],
 };
 
 export const USAGE = `pressbed-public <command> [options]
@@ -157,6 +160,7 @@ Commands:
   export-capsule <source> [--out FILE] [--ttl 14d] [--passphrase-stdin]
   list-public [--json]
   keygen [--kid ID] [--out DIR]
+  deploy-sandbox <project> [--json]
 
 <source> is a .html, .md or .txt file, a folder, or a private draft id, slug or link.
 Common options: --config PATH, --state-dir DIR, --json, --help.
@@ -554,6 +558,17 @@ const keygenCommand = (context: Context): Effect.Effect<void, unknown> =>
     print(context, JSON.stringify(fragment, null, 2), { ok: true, ...fragment });
   });
 
+const deploySandboxCommand = (
+  context: Context,
+): Effect.Effect<void, unknown, HttpClient.HttpClient> =>
+  Effect.gen(function* () {
+    const project = yield* onePositional(context, "a Cloudflare Pages sandbox project name");
+    const loaded = yield* loadConfigFor(context);
+    const ops = yield* opsFor(context, loaded);
+    const result = yield* deploySandbox(ops, project);
+    print(context, result.runnerUrl, { ok: true, ...result });
+  });
+
 const RUNNERS: Readonly<
   Record<Command, (context: Context) => Effect.Effect<void, unknown, HttpClient.HttpClient>>
 > = {
@@ -564,6 +579,7 @@ const RUNNERS: Readonly<
   "export-capsule": capsuleCommand,
   "list-public": listCommand,
   keygen: keygenCommand,
+  "deploy-sandbox": deploySandboxCommand,
 };
 
 // --- Entry -------------------------------------------------------------------------------------

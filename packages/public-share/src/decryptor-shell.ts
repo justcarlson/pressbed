@@ -23,6 +23,7 @@
  * as `globalThis.__pbCore`, so tests can run the same code the browser runs.
  */
 import { createHash } from "node:crypto";
+import { sandboxRunnerUrl } from "./sandbox-runner.ts";
 import type { PbEnvelopeV1, PublicKeyEntry } from "./schema.ts";
 
 // The script must not contain a backtick or a template placeholder: it lives in `String.raw`.
@@ -33,8 +34,9 @@ export const SHELL_SCRIPT: string = String.raw`
   var enc = new TextEncoder();
   var dec = new TextDecoder("utf-8", { fatal: true });
   var PAD = 4096;
-  // The key ring is part of the script, so its hash pins it. A key change changes the hash.
+  // The key ring and sandbox config are part of the script, so its hash pins them.
   var KEYS = /*pb-keys*/[]/*end-pb-keys*/;
+  var SHELL_CFG = /*pb-shell-cfg*/null/*end-pb-shell-cfg*/;
 
   function fail(reason) {
     var error = new Error(reason);
@@ -353,10 +355,71 @@ export const SHELL_SCRIPT: string = String.raw`
   COMPACT.addEventListener("change", queueLayout);
   SHEET.addEventListener("change", syncModal);
 
+  var activeSandbox = null;
+
+  function hasExecutableScript(html) {
+    if (typeof DOMParser !== "function") return false;
+    var parsed = new DOMParser().parseFromString(html, "text/html");
+    var scripts = parsed.querySelectorAll("script");
+    var execTypes = { "": 1, "text/javascript": 1, "application/javascript": 1, "module": 1 };
+    for (var i = 0; i < scripts.length; i++) {
+      var kind = (scripts[i].getAttribute("type") || "").trim().toLowerCase();
+      if (scripts[i].hasAttribute("src") || execTypes[kind]) return true;
+    }
+    var nodes = parsed.querySelectorAll("*");
+    for (var j = 0; j < nodes.length; j++) {
+      var attrs = nodes[j].attributes;
+      for (var n = 0; n < attrs.length; n++) {
+        if (/^on[a-z]+$/i.test(attrs[n].name)) return true;
+      }
+    }
+    return false;
+  }
+
+  function replaceFrame(sandboxValue) {
+    var oldFrame = byId("pb-frame");
+    var nextFrame = document.createElement("iframe");
+    nextFrame.id = "pb-frame";
+    nextFrame.setAttribute("sandbox", sandboxValue);
+    nextFrame.title = "Document";
+    nextFrame.setAttribute("referrerpolicy", "no-referrer");
+    oldFrame.parentNode.replaceChild(nextFrame, oldFrame);
+    syncModal();
+    return nextFrame;
+  }
+
+  function mountPage(html) {
+    var sandboxUrl = SHELL_CFG && SHELL_CFG.sandboxUrl;
+    if (sandboxUrl && location.protocol !== "file:" && hasExecutableScript(html)) {
+      var sandboxHtml = html
+        .replace(/href="about:srcdoc#/g, 'href="#')
+        .replace(/xlink:href="about:srcdoc#/g, 'xlink:href="#');
+      var frame = replaceFrame("allow-scripts allow-popups allow-popups-to-escape-sandbox");
+      activeSandbox = { frame: frame, html: sandboxHtml, sent: false };
+      frame.src = sandboxUrl;
+      return;
+    }
+    activeSandbox = null;
+    var cur = byId("pb-frame");
+    if (cur.getAttribute("sandbox") !== "" || cur.hasAttribute("src")) {
+      cur = replaceFrame("");
+    }
+    cur.srcdoc = html;
+  }
+
+  window.addEventListener("message", function (event) {
+    if (!activeSandbox || activeSandbox.sent) return;
+    if (event.source !== activeSandbox.frame.contentWindow || event.origin !== "null") return;
+    if (event.data && event.data.type === "pb-sandbox-ready") {
+      activeSandbox.sent = true;
+      activeSandbox.frame.contentWindow.postMessage({ type: "pb-render", html: activeSandbox.html }, "*");
+    }
+  });
+
   function showPage(name) {
     if (!archiveNow || typeof archiveNow.pages[name] !== "string") return;
     current = name;
-    byId("pb-frame").srcdoc = archiveNow.pages[name];
+    mountPage(archiveNow.pages[name]);
     var at = pages.indexOf(name);
     var tabs = strip.children;
     for (var i = 0; i < tabs.length; i++) {
@@ -574,6 +637,15 @@ export const SHELL_SCRIPT: string = String.raw`
     if (event.key === "Escape" && panelOpen()) closePanel(true);
   });
 
+  if (SHELL_CFG && SHELL_CFG.canonicalHost && Array.isArray(SHELL_CFG.aliasHosts) && location.protocol !== "file:") {
+    var curHost = location.host.toLowerCase();
+    var curName = location.hostname.toLowerCase();
+    if (SHELL_CFG.aliasHosts.indexOf(curHost) !== -1 || SHELL_CFG.aliasHosts.indexOf(curName) !== -1) {
+      location.replace(location.protocol + "//" + SHELL_CFG.canonicalHost + location.pathname + location.search + location.hash);
+      return;
+    }
+  }
+
   attempt("");
 })();
 `;
@@ -699,6 +771,16 @@ const sha256Base64 = (text: string): string =>
   createHash("sha256").update(text, "utf8").digest("base64");
 
 const KEYS_PLACEHOLDER = "/*pb-keys*/[]/*end-pb-keys*/";
+const SHELL_CFG_PLACEHOLDER = "/*pb-shell-cfg*/null/*end-pb-shell-cfg*/";
+
+export interface ShellPolicyOptions {
+  /** Separate-origin sandbox runner origin (for example `https://pressbed-sandbox.pages.dev`). */
+  readonly sandboxOrigin?: string | undefined;
+  /** Canonical host to redirect alias hosts to (for example `share.justcarlson.com`). */
+  readonly canonicalHost?: string | undefined;
+  /** Alias hosts that should redirect to `canonicalHost` (for example `["s.justcarlson.com"]`). */
+  readonly aliasHosts?: ReadonlyArray<string> | undefined;
+}
 
 /** Escape what could end a script or break a line in a JS string. Used for JSON in HTML and JS. */
 const safeJson = (value: unknown): string =>
@@ -706,30 +788,58 @@ const safeJson = (value: unknown): string =>
     .replaceAll("<", "\\u003c")
     .replaceAll(">", "\\u003e")
     .replaceAll("&", "\\u0026")
-    .replaceAll(" ", "\\u2028")
-    .replaceAll(" ", "\\u2029");
+    .replaceAll("\u2028", "\\u2028")
+    .replaceAll("\u2029", "\\u2029");
 
-/** The exact script the page carries: the static core with the public key ring baked in. */
-export const shellScript = (publicKeys: ReadonlyArray<PublicKeyEntry>): string =>
-  SHELL_SCRIPT.replace(KEYS_PLACEHOLDER, () => safeJson(publicKeys));
+const shellCfgPayload = (options: ShellPolicyOptions | undefined): unknown => {
+  if (
+    options === undefined ||
+    (options.sandboxOrigin === undefined &&
+      (options.canonicalHost === undefined || (options.aliasHosts?.length ?? 0) === 0))
+  ) {
+    return null;
+  }
+  return {
+    sandboxUrl: options.sandboxOrigin === undefined ? "" : sandboxRunnerUrl(options.sandboxOrigin),
+    canonicalHost: options.canonicalHost ?? "",
+    aliasHosts: options.aliasHosts ?? [],
+  };
+};
 
-/** The base64 SHA-256 of the script for these keys. Another key ring gives another hash. */
-export const shellScriptSha256 = (publicKeys: ReadonlyArray<PublicKeyEntry>): string =>
-  sha256Base64(shellScript(publicKeys));
+/** The exact script the page carries: the static core with the public key ring and policy baked in. */
+export const shellScript = (
+  publicKeys: ReadonlyArray<PublicKeyEntry>,
+  options?: ShellPolicyOptions,
+): string =>
+  SHELL_SCRIPT.replace(KEYS_PLACEHOLDER, () => safeJson(publicKeys)).replace(
+    SHELL_CFG_PLACEHOLDER,
+    () => safeJson(shellCfgPayload(options)),
+  );
+
+/** The base64 SHA-256 of the script for these keys and options. */
+export const shellScriptSha256 = (
+  publicKeys: ReadonlyArray<PublicKeyEntry>,
+  options?: ShellPolicyOptions,
+): string => sha256Base64(shellScript(publicKeys, options));
 
 /** The `script-src` hash source for the shell script. */
-export const shellScriptHash = (publicKeys: ReadonlyArray<PublicKeyEntry>): string =>
-  `'sha256-${shellScriptSha256(publicKeys)}'`;
+export const shellScriptHash = (
+  publicKeys: ReadonlyArray<PublicKeyEntry>,
+  options?: ShellPolicyOptions,
+): string => `'sha256-${shellScriptSha256(publicKeys, options)}'`;
 
-const csp = (publicKeys: ReadonlyArray<PublicKeyEntry>): ReadonlyArray<string> => [
+const csp = (
+  publicKeys: ReadonlyArray<PublicKeyEntry>,
+  options?: ShellPolicyOptions,
+): ReadonlyArray<string> => [
   "default-src 'none'",
-  `script-src ${shellScriptHash(publicKeys)}`,
+  `script-src ${shellScriptHash(publicKeys, options)}`,
   "style-src 'unsafe-inline'",
   "img-src data:",
   "font-src data:",
   "media-src data:",
   "connect-src 'none'",
-  "frame-src 'none'",
+  `frame-src ${options?.sandboxOrigin ?? "'none'"}`,
   "base-uri 'none'",
   "form-action 'none'",
 ];
@@ -738,12 +848,16 @@ const csp = (publicKeys: ReadonlyArray<PublicKeyEntry>): ReadonlyArray<string> =
  * The CSP that the shell embeds as a `<meta>` tag. The `srcdoc` frame inherits it. Inline styles
  * stay allowed so the document can carry its own `<style>`.
  */
-export const shellCsp = (publicKeys: ReadonlyArray<PublicKeyEntry>): string =>
-  csp(publicKeys).join("; ");
+export const shellCsp = (
+  publicKeys: ReadonlyArray<PublicKeyEntry>,
+  options?: ShellPolicyOptions,
+): string => csp(publicKeys, options).join("; ");
 
 /** The same policy as a response header. A header can add `frame-ancestors`, a meta tag cannot. */
-export const shellHeaderCsp = (publicKeys: ReadonlyArray<PublicKeyEntry>): string =>
-  [...csp(publicKeys), "frame-ancestors 'none'"].join("; ");
+export const shellHeaderCsp = (
+  publicKeys: ReadonlyArray<PublicKeyEntry>,
+  options?: ShellPolicyOptions,
+): string => [...csp(publicKeys, options), "frame-ancestors 'none'"].join("; ");
 
 export const OG_TITLE = "Encrypted Pressbed Document";
 const OG_DESCRIPTION = "This document is end-to-end encrypted. Only the full link opens it.";
@@ -755,7 +869,7 @@ const esc = (text: string): string =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 
-export interface ShellInput {
+export interface ShellInput extends ShellPolicyOptions {
   readonly envelope: PbEnvelopeV1;
   readonly publicKeys: ReadonlyArray<PublicKeyEntry>;
   /** The public host that serves the page. It sets the absolute URL of the generic preview card. */
@@ -790,13 +904,18 @@ const NEXT = svg("i-next", '<path d="M9 18l6-6-6-6"/>');
 const CLOSE = svg("i-close", '<path d="M18 6 6 18M6 6l12 12"/>');
 
 /** The full HTML page for one share. Everything except the envelope block and key ring is constant. */
-export const buildShellHtml = (input: ShellInput): string =>
-  [
+export const buildShellHtml = (input: ShellInput): string => {
+  const policy: ShellPolicyOptions = {
+    sandboxOrigin: input.sandboxOrigin,
+    canonicalHost: input.canonicalHost,
+    aliasHosts: input.aliasHosts,
+  };
+  return [
     "<!doctype html>",
     '<html lang="en">',
     "<head>",
     '<meta charset="utf-8">',
-    `<meta http-equiv="Content-Security-Policy" content="${shellCsp(input.publicKeys)}">`,
+    `<meta http-equiv="Content-Security-Policy" content="${shellCsp(input.publicKeys, policy)}">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
     '<meta name="referrer" content="no-referrer">',
     '<meta name="robots" content="noindex, nofollow, noarchive">',
@@ -848,8 +967,9 @@ export const buildShellHtml = (input: ShellInput): string =>
     "</section>",
     "</main>",
     `<script type="application/json" id="pb-envelope">${safeJson(input.envelope)}</script>`,
-    `<script>${shellScript(input.publicKeys)}</script>`,
+    `<script>${shellScript(input.publicKeys, policy)}</script>`,
     "</body>",
     "</html>",
     "",
   ].join("\n");
+};

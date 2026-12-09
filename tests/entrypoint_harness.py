@@ -1,9 +1,14 @@
 """Run `docker-entrypoint.sh` in a sandbox, without root or Docker.
 
-The script fixes its runtime folder, user, group, and staging owner in four plain lines.
-No environment variable can change them. The harness copies the script and rewrites those
-four lines, then puts a fake `setpriv` first on PATH. The fake records its arguments and the
-environment it would give to the command.
+The script fixes five values in five plain lines: the runtime folder, user, group, staging owner
+and default token file. No environment variable can change them. The harness copies the script and
+rewrites those five lines. Then it puts fakes first on PATH:
+
+- `setpriv` records its arguments and the environment it would give to the command.
+- `id` answers `-u` with root (the default) or with a non-root user id. Both modes then run in a
+  test that is not root.
+- `pressbed-server` records its arguments and its environment. The non-root mode needs it, because
+  there the script starts the command itself.
 """
 from __future__ import annotations
 
@@ -22,6 +27,7 @@ PRODUCTION_CONSTANTS = {
     "RUNTIME_UID": "10001",
     "RUNTIME_GID": "10001",
     "STAGING_OWNER": "0:0",
+    "DEFAULT_TOKEN_FILE": "/run/secrets/tailplan_upload_token",
 }
 
 FAKE_SETPRIV = """#!/bin/sh
@@ -29,17 +35,22 @@ printf '%s\\n' "$@" > "$HARNESS_DIR/setpriv-args"
 env > "$HARNESS_DIR/setpriv-env"
 """
 
+FAKE_COMMAND = """#!/bin/sh
+printf '%s\\n' "$@" > "$HARNESS_DIR/command-args"
+env > "$HARNESS_DIR/command-env"
+"""
 
-def optional_suffixes(text: str | None = None) -> list[str]:
-    """Return the `OPTIONAL_SUFFIXES` list of the script."""
-    text = SCRIPT.read_text() if text is None else text
-    match = re.search(r'^OPTIONAL_SUFFIXES="\n(.*?)"$', text, re.S | re.M)
-    assert match, "OPTIONAL_SUFFIXES block not found"
-    return match.group(1).split()
+FAKE_ID = """#!/bin/sh
+if [ "$1" = "-u" ]; then
+    echo "${HARNESS_FAKE_UID:-0}"
+else
+    exec /usr/bin/id "$@"
+fi
+"""
 
 
 def constants(text: str | None = None) -> dict[str, str]:
-    """Return the four fixed values, as written in the script."""
+    """Return the fixed values, as written in the script."""
     text = SCRIPT.read_text() if text is None else text
     found = {}
     for name in PRODUCTION_CONSTANTS:
@@ -61,20 +72,39 @@ class Run:
 
     @property
     def called(self) -> bool:
+        """True when the script dropped privileges through `setpriv`."""
         return (self.directory / "setpriv-args").exists()
+
+    @property
+    def ran(self) -> bool:
+        """True when the script started the command itself, as a non-root user."""
+        return (self.directory / "command-args").exists()
+
+    @property
+    def started(self) -> bool:
+        return self.called or self.ran
 
     @property
     def setpriv_args(self) -> list[str]:
         return (self.directory / "setpriv-args").read_text().splitlines()
 
     @property
+    def command_args(self) -> list[str]:
+        return (self.directory / "command-args").read_text().splitlines()
+
+    @property
     def environment(self) -> dict[str, str]:
-        pairs = (self.directory / "setpriv-env").read_text().splitlines()
+        name = "setpriv-env" if self.called else "command-env"
+        pairs = (self.directory / name).read_text().splitlines()
         return dict(line.split("=", 1) for line in pairs if "=" in line)
 
 
-def sandbox_script(directory: Path) -> tuple[Path, Path]:
-    """Write the rewritten script and a fake bin folder. Return (script, runtime folder)."""
+def sandbox_script(directory: Path, default_token: Path | None = None) -> tuple[Path, Path]:
+    """Write the rewritten script and a fake bin folder. Return (script, runtime folder).
+
+    `default_token` replaces the default secret path. With none, it points at a file that does not
+    exist, so no test depends on the real `/run/secrets`.
+    """
     runtime = directory / "run-tailplan"
     owner = f"{os.getuid()}:{os.getgid()}"
     text = SCRIPT.read_text()
@@ -83,6 +113,7 @@ def sandbox_script(directory: Path) -> tuple[Path, Path]:
         "RUNTIME_UID": str(os.getuid()),
         "RUNTIME_GID": str(os.getgid()),
         "STAGING_OWNER": owner,
+        "DEFAULT_TOKEN_FILE": str(default_token or directory / "no-default-token"),
     }
     for name, value in replacements.items():
         text, count = re.subn(rf"^{name}=\S+$", f"{name}={value}", text, flags=re.M)
@@ -92,24 +123,28 @@ def sandbox_script(directory: Path) -> tuple[Path, Path]:
     script.chmod(0o755)
     fake_bin = directory / "bin"
     fake_bin.mkdir()
-    setpriv = fake_bin / "setpriv"
-    setpriv.write_text(FAKE_SETPRIV)
-    setpriv.chmod(0o755)
+    for name, body in (("setpriv", FAKE_SETPRIV), ("id", FAKE_ID), ("pressbed-server", FAKE_COMMAND)):
+        fake = fake_bin / name
+        fake.write_text(body)
+        fake.chmod(0o755)
     return script, runtime
 
 
 def run_entrypoint(directory: Path, environ: dict[str, str], *command: str,
-                   before: Callable[[Path], None] | None = None) -> Run:
+                   before: Callable[[Path], None] | None = None,
+                   as_root: bool = True, default_token: Path | None = None) -> Run:
     """Run the rewritten script with exactly `environ` and a minimal PATH.
 
     `before` gets the runtime folder path first, to plant files as an earlier start would.
+    `as_root` picks the mode: the fake `id` says root (staging and `setpriv`) or a runtime user.
     """
-    script, runtime = sandbox_script(directory)
+    script, runtime = sandbox_script(directory, default_token)
     if before is not None:
         before(runtime)
     env = {
         "PATH": f"{directory / 'bin'}:/usr/bin:/bin",
         "HARNESS_DIR": str(directory),
+        "HARNESS_FAKE_UID": "0" if as_root else "10001",
         **environ,
     }
     result = subprocess.run(

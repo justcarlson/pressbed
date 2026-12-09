@@ -112,7 +112,7 @@ export interface ResolveEnvOptions {
 /**
  * Read `PRESSBED_<suffix>`, falling back to `TAILPLAN_<suffix>`.
  *
- * A missing or empty variable counts as unset. If both are set to different values, fail with an
+ * A missing, empty or whitespace-only variable counts as unset. Values are trimmed. If both are set to different values, fail with an
  * `EnvConflictError` that names both. If only the legacy name is set, warn once per suffix and
  * return its value. If neither is set, return `default`.
  */
@@ -124,8 +124,8 @@ export const resolveEnv = (
     const env = options.environ ?? process.env;
     const newKey = ENV_PREFIX + suffix;
     const legacyKey = LEGACY_ENV_PREFIX + suffix;
-    const newValue = env[newKey] ?? "";
-    const legacyValue = env[legacyKey] ?? "";
+    const newValue = (env[newKey] ?? "").trim();
+    const legacyValue = (env[legacyKey] ?? "").trim();
     if (newValue !== "" && legacyValue !== "") {
       if (newValue !== legacyValue) {
         return yield* new EnvConflictError({

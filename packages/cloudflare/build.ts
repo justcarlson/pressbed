@@ -1,5 +1,4 @@
-/* oxlint-disable executor/no-try-catch-or-throw, executor/no-error-constructor -- a build script: it runs once in Node and fails by throwing */
-/**
+/* oxlint-disable executor/no-try-catch-or-throw, executor/no-error-constructor -- a build script: it runs once in Node and fails by throwing */ /**
  * Build the Worker: `src/worker.ts` to `dist/worker.js`, one ES module for workerd.
  *
  * The server reads three folders of data with `node:fs` at import time: `tailplan_web/static`,
@@ -13,7 +12,9 @@
  * The Node-only seams are stubbed, not loaded: `store/node-layer.ts` (disk and Node SQLite),
  * `@effect/platform-node` and `node:dns` (the OIDC client has a Fetch transport for the Worker).
  */
-import { readdirSync, readFileSync, statSync, mkdirSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, statSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -193,6 +194,51 @@ const workerPlugin = (dashboard: string): Plugin => ({
   },
 });
 
+const SKIPPED_FOLDERS = new Set(["node_modules", "dist", ".git"]);
+
+const sourceFiles = (path: string): ReadonlyArray<string> =>
+  statSync(path).isDirectory()
+    ? readdirSync(path)
+        .filter((entry) => !SKIPPED_FOLDERS.has(entry))
+        .sort()
+        .flatMap((entry) => sourceFiles(join(path, entry)))
+    : [path];
+
+const sourceDigest = (): string => {
+  const hash = createHash("sha256");
+  for (const root of ["packages", "tailplan_web", "tailplan_themes", "tailplan_ui"]) {
+    const absolute = join(repo, root);
+    if (!existsSync(absolute)) continue;
+    for (const file of sourceFiles(absolute)) {
+      hash.update(relative(repo, file)).update("\0").update(readFileSync(file)).update("\0");
+    }
+  }
+  return hash.digest("hex").slice(0, 12);
+};
+
+/**
+ * The id of this build: the git commit, or a digest of the sources outside a checkout. A checkout
+ * with edits to tracked files adds `-dirty` plus a digest of those edits (`git diff HEAD`), so an id
+ * never names code it did not build, and files that a running test writes cannot change it.
+ */
+export const workerBuildId = (): string => {
+  try {
+    const git = (...args: ReadonlyArray<string>) =>
+      execFileSync("git", ["-C", repo, ...args], {
+        encoding: "utf8",
+        maxBuffer: 256 * 1024 * 1024,
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+    const commit = git("rev-parse", "--short=12", "HEAD").trim();
+    const edits = git("diff", "HEAD");
+    return edits === ""
+      ? commit
+      : `${commit}-dirty-${createHash("sha256").update(edits).digest("hex").slice(0, 6)}`;
+  } catch {
+    return sourceDigest();
+  }
+};
+
 export const buildWorker = async (): Promise<string> => {
   const dashboard = new TextDecoder().decode(buildDashboardBundle());
   mkdirSync(dirname(outfile), { recursive: true });
@@ -212,6 +258,7 @@ export const buildWorker = async (): Promise<string> => {
     minify: true,
     metafile: true,
     logLevel: "warning",
+    define: { __PRESSBED_WORKER_BUILD_ID__: JSON.stringify(workerBuildId()) },
     plugins: [workerPlugin(dashboard)],
   });
   writeFileSync(

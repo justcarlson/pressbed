@@ -21,6 +21,7 @@ import {
   parseAuthModes,
 } from "./security.ts";
 import { loadPublicShareSettings } from "./public-share-config.ts";
+import { bootstrapToken } from "./token-bootstrap.ts";
 import type { PublicShareSettings } from "./public-share-config.ts";
 
 export class ConfigError extends Schema.TaggedError<ConfigError>()("ConfigError", {
@@ -180,6 +181,28 @@ const parsePort = (flag: string, text: string): Effect.Effect<number, ConfigErro
     return port;
   });
 
+/** A comma-separated list of email addresses, lower-cased and de-duplicated. A bad one is a usage error. */
+export const parseEmailList = (
+  name: string,
+  text: string,
+): Effect.Effect<ReadonlyArray<string>, ConfigError> =>
+  Effect.gen(function* () {
+    const emails: Array<string> = [];
+    for (const item of text.split(",")) {
+      const email = item.trim().toLowerCase();
+      if (email === "") {
+        continue;
+      }
+      if (!Schemas.EMAIL_RE.test(email)) {
+        return yield* usage(`${name}: '${item.trim()}' is not a valid email address`);
+      }
+      if (!emails.includes(email)) {
+        emails.push(email);
+      }
+    }
+    return emails;
+  });
+
 /** Port of `_redirect_base_url`: an absolute HTTPS URL without credentials, query or fragment. */
 export const parseRedirectBaseUrl = (value: string): Effect.Effect<string, ConfigError> =>
   Effect.gen(function* () {
@@ -265,7 +288,10 @@ export const loadConfig = (
       proxyPortText === "" ? undefined : yield* parsePort("proxy-port", proxyPortText);
     const dataDirText = yield* option("data-dir", "DATA_DIR");
     const dataDir = dataDirText === "" ? configDir : dataDirText;
-    const tokenFile = yield* option("token-file", "TOKEN_FILE", path.join(configDir, "token"));
+    // An explicit token file is the flag or a non-blank env value. The implicit default is
+    // resolved below, once the data directory is known.
+    const explicitTokenFile = (yield* option("token-file", "TOKEN_FILE")).trim();
+    const inlineToken = yield* env("TOKEN");
     const sessionSecretFileText = yield* option("session-secret-file", "SESSION_SECRET_FILE");
     const sessionSecretFile = sessionSecretFileText === "" ? undefined : sessionSecretFileText;
     const baseUrlRaw = yield* option("base-url", "BASE_URL");
@@ -389,14 +415,62 @@ export const loadConfig = (
       return yield* usage("proxy listener must differ from primary listener");
     }
 
+    if (inlineToken !== "" && explicitTokenFile !== "") {
+      return yield* usage(
+        "PRESSBED_TOKEN and a token file (--token-file or PRESSBED_TOKEN_FILE) are both set; use one",
+      );
+    }
+    const adminEmails = yield* parseEmailList("PRESSBED_ADMIN_EMAILS", yield* env("ADMIN_EMAILS"));
+    const viewerEmails = yield* parseEmailList(
+      "PRESSBED_VIEWER_EMAILS",
+      yield* env("VIEWER_EMAILS"),
+    );
+    if ((adminEmails.length > 0 || viewerEmails.length > 0) && rbacFileText.trim() !== "") {
+      return yield* usage(
+        "PRESSBED_ADMIN_EMAILS and PRESSBED_VIEWER_EMAILS cannot be combined with an RBAC policy file; use one",
+      );
+    }
+
     // Files. The token is required; the others are optional.
     const readText = (file: string, onFail: (cause: string) => ConfigError) =>
       fs.readFileString(expandUser(file)).pipe(Effect.mapError((error) => onFail(error.message)));
-    const token = (yield* readText(tokenFile, (cause) =>
-      refusal(`cannot read token file: ${cause}`),
-    )).trim();
-    if (token === "") {
-      return yield* refusal("empty token file");
+    // The token comes from, in order: PRESSBED_TOKEN, an explicit file (a missing or empty file
+    // fails closed, and never falls back to a new token), the data-dir file of an earlier run, the
+    // old `~/.pressbed/token` default, or a new random token that is stored in the data dir.
+    let token: string;
+    if (inlineToken !== "") {
+      token = inlineToken;
+    } else if (explicitTokenFile !== "") {
+      token = (yield* readText(explicitTokenFile, (cause) =>
+        refusal(`cannot read token file: ${cause}`),
+      )).trim();
+      if (token === "") {
+        return yield* refusal("empty token file");
+      }
+    } else {
+      const dataDirPath = expandUser(dataDir);
+      const legacyTokenFile = path.join(configDir, "token");
+      const dataDirTokenFile = path.join(dataDirPath, "token");
+      const exists = (file: string) => fs.exists(file).pipe(Effect.orElseSucceed(() => false));
+      const useLegacyFile =
+        legacyTokenFile !== dataDirTokenFile &&
+        !(yield* exists(dataDirTokenFile)) &&
+        (yield* exists(legacyTokenFile));
+      if (useLegacyFile) {
+        token = (yield* readText(legacyTokenFile, (cause) =>
+          refusal(`cannot read token file: ${cause}`),
+        )).trim();
+        if (token === "") {
+          return yield* refusal("empty token file");
+        }
+      } else {
+        const boot = yield* bootstrapToken(dataDirPath).pipe(
+          Effect.mapError((error) => refusal(error.message)),
+        );
+        // The path only: the token never reaches a log.
+        yield* Effect.sync(() => process.stderr.write(`Bootstrap token stored at ${boot.path}\n`));
+        token = boot.token;
+      }
     }
 
     let sessionSecret: string | undefined;
@@ -424,9 +498,12 @@ export const loadConfig = (
       }
     }
 
-    const policy = yield* RBACPolicy.load(
-      rbacFileText === "" ? null : expandUser(rbacFileText),
-    ).pipe(Effect.mapError((error) => refusal(error.message)));
+    const policy =
+      adminEmails.length > 0 || viewerEmails.length > 0
+        ? RBACPolicy.fromEmails({ admins: adminEmails, viewers: viewerEmails })
+        : yield* RBACPolicy.load(rbacFileText === "" ? null : expandUser(rbacFileText)).pipe(
+            Effect.mapError((error) => refusal(error.message)),
+          );
 
     let oidc: Oidc.OidcConfig | undefined;
     if (oidcIssuer !== "") {

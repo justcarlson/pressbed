@@ -88,6 +88,24 @@ describe("brand parity with pressbed_brand.py", () => {
     }),
   );
 
+  it.effect("treats whitespace-only values as unset and trims the rest", () =>
+    Effect.gen(function* () {
+      const warn = () => Effect.void;
+      const environ = {
+        PRESSBED_BLANK: "  \t ",
+        TAILPLAN_BLANK: "legacy",
+        PRESSBED_PADDED: "  value\n",
+        PRESSBED_ONLY_BLANK: " ",
+      };
+      assert.strictEqual(yield* brand.resolveEnv("BLANK", { environ, warn }), "legacy");
+      assert.strictEqual(yield* brand.resolveEnv("PADDED", { environ, warn }), "value");
+      assert.strictEqual(
+        yield* brand.resolveEnv("ONLY_BLANK", { environ, warn, default: "d" }),
+        "d",
+      );
+    }),
+  );
+
   it("builds draft headers in the Python order", () => {
     assert.deepStrictEqual(brand.draftResponseHeaders("d1", 3), python.headers["plain"]);
     assert.deepStrictEqual(

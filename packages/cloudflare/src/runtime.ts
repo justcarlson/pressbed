@@ -33,9 +33,9 @@ import { makeAccessVerifier } from "./access.ts";
 import type { AccessIdentity, AccessVerifier } from "./access.ts";
 import {
   accessSettings,
+  auditHmacKey,
   configProblem,
   serverConfigFromEnv,
-  setting,
   stringBindings,
 } from "./env.ts";
 import type { Env } from "./env.ts";
@@ -43,6 +43,16 @@ import { dashboardBundle } from "pressbed:dashboard";
 
 /** The release that audit rows carry. */
 export const RELEASE = "pressbed-cloudflare";
+
+/**
+ * The build id that the page assets carry. `build.ts` bakes in the git commit (or a digest of the
+ * sources, outside a checkout), so two builds of different code never share an id. Without the
+ * define, such as in a unit test over the sources, the digest of the assets stands in.
+ */
+export const workerBuildId = (): string =>
+  typeof __PRESSBED_WORKER_BUILD_ID__ !== "undefined" && __PRESSBED_WORKER_BUILD_ID__ !== ""
+    ? __PRESSBED_WORKER_BUILD_ID__
+    : assetsDigest().slice(0, 12);
 
 const ACCESS_HEADER = "cf-access-jwt-assertion";
 
@@ -226,7 +236,7 @@ const appLayer = (storage: DurableObjectStorage, env: Env, config: ServerConfig)
   const environ = stringBindings(env);
   const audit = auditLayer({
     release: RELEASE,
-    hmacKey: setting(environ, "AUDIT_HMAC_KEY") || deriveSessionSecret(config.token),
+    hmacKey: auditHmacKey(environ) || deriveSessionSecret(config.token),
   }).pipe(Layer.provide(consoleSink));
   const sql = SqliteClient.layer({ storage });
   const store = Store.layerWith({
@@ -281,7 +291,7 @@ export const startApp = async (storage: DurableObjectStorage, env: Env): Promise
         token: config.token,
         sessionSecret: config.sessionSecret ?? deriveSessionSecret(config.token),
         deviceSources: new Map(),
-        buildId: assetsDigest().slice(0, 12),
+        buildId: workerBuildId(),
         // Internet links need the Node file system: a Worker never offers them.
         publicShare: undefined,
       };

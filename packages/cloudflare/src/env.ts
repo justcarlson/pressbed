@@ -15,12 +15,15 @@
  *   PRESSBED_AUDIT_HMAC_KEY   the key for the audit `actor_hash`.
  *   PRESSBED_PREVIEW_RENDERER the share-card renderer: `pressbed-v3` (default), `pressbed-v2` or `classic-v1` (rollback).
  *
- * Each also reads its `TAILPLAN_*` alias.
+ * Each also reads its `TAILPLAN_*` alias, through `resolveEnv` like the Node server: values are
+ * trimmed, a legacy name warns once, and two names with different values stop the start with a
+ * configuration error (a 503), not a crash.
  */
-import type { Environ } from "@pressbed/core/brand";
+import { resolveEnv } from "@pressbed/core/brand";
+import type { Environ, EnvConflictError } from "@pressbed/core/brand";
 import { PreviewRendererVersion } from "@pressbed/core/preview-png-v2";
-import { Option, Schema } from "effect";
-import { AuthConfig } from "@pressbed/server/portable";
+import { Effect, Option, Schema } from "effect";
+import { AuthConfig, isOnFlag } from "@pressbed/server/portable";
 import type { R2BucketLike, ServerConfig } from "@pressbed/server/portable";
 
 export interface Env {
@@ -47,67 +50,109 @@ export const stringBindings = (env: Env): Environ => {
   return out;
 };
 
-const truthy = (value: string): boolean =>
-  ["1", "true", "yes", "on"].includes(value.trim().toLowerCase());
+/** The suffixes that the Worker reads. Each one goes through `resolveEnv`, so each is trimmed. */
+const SUFFIXES = [
+  "TOKEN",
+  "SESSION_SECRET",
+  "BASE_URL",
+  "READ_ONLY",
+  "ALLOW_ANONYMOUS_UPLOADS",
+  "ACCESS_TEAM",
+  "ACCESS_AUD",
+  "OWNER_LOGIN",
+  "ALLOWED_LOGINS",
+  "AUDIT_HMAC_KEY",
+  "PREVIEW_RENDERER",
+] as const;
 
-/** One setting by suffix, from `PRESSBED_<suffix>` or `TAILPLAN_<suffix>`. */
-export const setting = (environ: Environ, suffix: string): string => {
-  const primary = environ[`PRESSBED_${suffix}`];
-  const legacy = environ[`TAILPLAN_${suffix}`];
-  return (primary ?? legacy ?? "").trim();
-};
+type Suffix = (typeof SUFFIXES)[number];
+type Settings = Readonly<Record<Suffix, string>>;
+
+/** A Worker has no `process.stderr`: a legacy name warns once per isolate through the console. */
+const warnLegacy = (message: string): Effect.Effect<void> =>
+  Effect.sync(() => {
+    console.warn(message);
+  });
+
+/** Every setting, or an `EnvConflictError` when a `PRESSBED_` and a `TAILPLAN_` name disagree. */
+const readSettings = (environ: Environ): Effect.Effect<Settings, EnvConflictError> =>
+  Effect.forEach(SUFFIXES, (suffix) =>
+    resolveEnv(suffix, { environ, warn: warnLegacy }).pipe(
+      Effect.map((value) => [suffix, value] as const),
+    ),
+  ).pipe(Effect.map((pairs) => Object.fromEntries(pairs) as Settings));
+
+/** The settings of bindings that `configProblem` accepted. A conflict here is a bug, so it dies. */
+const settingsOf = (environ: Environ): Settings =>
+  // oxlint-disable-next-line executor/no-effect-escape-hatch -- sync runtime edge: startApp calls configProblem first, which turns a conflict into a 503
+  Effect.runSync(readSettings(environ).pipe(Effect.orDie));
 
 const decodePreviewRenderer = Schema.decodeUnknownOption(PreviewRendererVersion);
 
 /** The share-card renderer: `PRESSBED_PREVIEW_RENDERER`, default `pressbed-v3`. None when invalid. */
-const previewRendererOf = (environ: Environ): Option.Option<PreviewRendererVersion> => {
-  const text = setting(environ, "PREVIEW_RENDERER");
-  return decodePreviewRenderer(text === "" ? "pressbed-v3" : text);
-};
+const previewRendererOf = (settings: Settings): Option.Option<PreviewRendererVersion> =>
+  decodePreviewRenderer(
+    settings.PREVIEW_RENDERER === "" ? "pressbed-v3" : settings.PREVIEW_RENDERER,
+  );
 
 export interface AccessSettings {
   readonly team: string;
   readonly audience: string;
 }
 
-/** The Access settings, or `undefined` when Access is not set up. */
-export const accessSettings = (environ: Environ): AccessSettings | undefined => {
-  const team = setting(environ, "ACCESS_TEAM")
-    .replace(/^https?:\/\//u, "")
-    .replace(/\/+$/u, "");
-  const audience = setting(environ, "ACCESS_AUD");
+const accessOf = (settings: Settings): AccessSettings | undefined => {
+  const team = settings.ACCESS_TEAM.replace(/^https?:\/\//u, "").replace(/\/+$/u, "");
+  const audience = settings.ACCESS_AUD;
   return team === "" || audience === "" ? undefined : { team, audience };
 };
 
-/** Why the bindings cannot start a server, or `undefined` when they can. */
-export const configProblem = (environ: Environ): string | undefined => {
-  const token = setting(environ, "TOKEN");
+/** The Access settings, or `undefined` when Access is not set up. */
+export const accessSettings = (environ: Environ): AccessSettings | undefined =>
+  accessOf(settingsOf(environ));
+
+/** The key for the audit `actor_hash`, or `""` when none is set. */
+export const auditHmacKey = (environ: Environ): string => settingsOf(environ).AUDIT_HMAC_KEY;
+
+const problemOf = (settings: Settings): string | undefined => {
+  const token = settings.TOKEN;
   if (token === "") {
     return "PRESSBED_TOKEN is not set.";
   }
-  const secret = setting(environ, "SESSION_SECRET");
+  const secret = settings.SESSION_SECRET;
   if (secret !== "" && secret === token) {
     return "PRESSBED_SESSION_SECRET must differ from PRESSBED_TOKEN.";
   }
-  if (Option.isNone(previewRendererOf(environ))) {
+  if (Option.isNone(previewRendererOf(settings))) {
     return "PRESSBED_PREVIEW_RENDERER must be pressbed-v3, pressbed-v2 or classic-v1.";
   }
-  const hasTeam = setting(environ, "ACCESS_TEAM") !== "";
-  const hasAud = setting(environ, "ACCESS_AUD") !== "";
+  const hasTeam = settings.ACCESS_TEAM !== "";
+  const hasAud = settings.ACCESS_AUD !== "";
   if (hasTeam !== hasAud) {
     return "PRESSBED_ACCESS_TEAM and PRESSBED_ACCESS_AUD must be set together.";
   }
   return undefined;
 };
 
+/**
+ * Why the bindings cannot start a server, or `undefined` when they can. Two names for one setting
+ * with different values are a configuration error, not a crash.
+ */
+export const configProblem = (environ: Environ): string | undefined =>
+  Effect.runSync(
+    readSettings(environ).pipe(
+      Effect.map(problemOf),
+      Effect.catchTag("EnvConflictError", (conflict) => Effect.succeed(`${conflict.message}.`)),
+    ),
+  );
+
 /** The `ServerConfig` for a Worker. Call `configProblem` first. */
 export const serverConfigFromEnv = (environ: Environ): ServerConfig => {
-  const token = setting(environ, "TOKEN");
-  const secret = setting(environ, "SESSION_SECRET");
-  const baseUrl = setting(environ, "BASE_URL").replace(/\/+$/u, "");
-  const access = accessSettings(environ);
-  const allowed = setting(environ, "ALLOWED_LOGINS")
-    .split(",")
+  const settings = settingsOf(environ);
+  const token = settings.TOKEN;
+  const secret = settings.SESSION_SECRET;
+  const baseUrl = settings.BASE_URL.replace(/\/+$/u, "");
+  const access = accessOf(settings);
+  const allowed = settings.ALLOWED_LOGINS.split(",")
     .map((item) => item.trim().toLowerCase())
     .filter((item) => item !== "");
   return {
@@ -123,11 +168,11 @@ export const serverConfigFromEnv = (environ: Environ): ServerConfig => {
     // A verified Access identity is the only trusted one: the Worker sets the login header itself.
     trustTailscale: access !== undefined,
     tailscaleViewer: false,
-    ownerLogin: setting(environ, "OWNER_LOGIN"),
+    ownerLogin: settings.OWNER_LOGIN,
     allowedLogins: new Set(allowed),
     viewer404Limit: 30,
-    allowAnonymousUploads: truthy(setting(environ, "ALLOW_ANONYMOUS_UPLOADS")),
-    readOnly: truthy(setting(environ, "READ_ONLY")),
+    allowAnonymousUploads: isOnFlag(settings.ALLOW_ANONYMOUS_UPLOADS),
+    readOnly: isOnFlag(settings.READ_ONLY),
     uploadIpLimit: 60,
     uploadKeyLimit: 30,
     redirectViewBaseUrl: "",
@@ -135,6 +180,6 @@ export const serverConfigFromEnv = (environ: Environ): ServerConfig => {
     oidc: undefined,
     readTimeoutSeconds: 30,
     maxHandlers: 64,
-    previewRenderer: Option.getOrElse(previewRendererOf(environ), () => "pressbed-v3" as const),
+    previewRenderer: Option.getOrElse(previewRendererOf(settings), () => "pressbed-v3" as const),
   };
 };

@@ -1,0 +1,605 @@
+{
+  "$comment": "Every supported PRESSBED_* variable. A test in packages/server/test locks this file to the code that reads them. Edit it with the code.",
+  "variables": [
+    {
+      "name": "PRESSBED_ADMIN_EMAILS",
+      "legacy": "TAILPLAN_ADMIN_EMAILS",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Comma-separated emails that get the admin role. Not with an RBAC policy file."
+    },
+    {
+      "name": "PRESSBED_ALLOWED_LOGINS",
+      "legacy": "TAILPLAN_ALLOWED_LOGINS",
+      "flag": "allowed-logins",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Comma-separated logins that may sign in."
+    },
+    {
+      "name": "PRESSBED_ALLOW_ANONYMOUS_UPLOADS",
+      "legacy": "TAILPLAN_ALLOW_ANONYMOUS_UPLOADS",
+      "flag": "allow-anonymous-uploads",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Allow uploads with no key."
+    },
+    {
+      "name": "PRESSBED_API_KEY",
+      "legacy": "TAILPLAN_API_KEY",
+      "flag": null,
+      "scope": "cli",
+      "secret": true,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "API key of the internet link command line for private drafts."
+    },
+    {
+      "name": "PRESSBED_AUDIT_HMAC_KEY",
+      "legacy": "TAILPLAN_AUDIT_HMAC_KEY",
+      "flag": null,
+      "scope": "server",
+      "secret": true,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Key that signs audit identifiers."
+    },
+    {
+      "name": "PRESSBED_AUTH_MODES",
+      "legacy": "TAILPLAN_AUTH_MODES",
+      "flag": "auth-modes",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Comma-separated sign-in modes."
+    },
+    {
+      "name": "PRESSBED_BASE_URL",
+      "legacy": "TAILPLAN_BASE_URL",
+      "flag": "base-url",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": "default",
+      "entrypointDefault": "http://127.0.0.1:9127",
+      "description": "Public base URL of the server, or auto."
+    },
+    {
+      "name": "PRESSBED_CONNECT_NPX_SPEC",
+      "legacy": "TAILPLAN_CONNECT_NPX_SPEC",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Package spec in the npx command of the Connect page."
+    },
+    {
+      "name": "PRESSBED_CONNECT_UVX_SPEC",
+      "legacy": "TAILPLAN_CONNECT_UVX_SPEC",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Package spec in the uvx command of the Connect page."
+    },
+    {
+      "name": "PRESSBED_DASHBOARD_BUNDLE",
+      "legacy": null,
+      "flag": null,
+      "scope": "image",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Path of the prebuilt dashboard script. The image wrapper sets it."
+    },
+    {
+      "name": "PRESSBED_DATA_DIR",
+      "legacy": "TAILPLAN_DATA_DIR",
+      "flag": "data-dir",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": "default",
+      "entrypointDefault": "/var/lib/tailplan",
+      "description": "Data folder. It holds the database and the bootstrap token."
+    },
+    {
+      "name": "PRESSBED_HOST",
+      "legacy": "TAILPLAN_HOST",
+      "flag": "host",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": "default",
+      "entrypointDefault": "0.0.0.0",
+      "description": "Address of the main listener."
+    },
+    {
+      "name": "PRESSBED_MAX_HANDLERS",
+      "legacy": "TAILPLAN_MAX_HANDLERS",
+      "flag": "max-handlers",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Most requests that run at one time."
+    },
+    {
+      "name": "PRESSBED_MAX_VISIBILITY",
+      "legacy": "TAILPLAN_MAX_VISIBILITY",
+      "flag": "max-visibility",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Widest visibility that an upload may ask for."
+    },
+    {
+      "name": "PRESSBED_OIDC_ALLOW_PRIVATE_ISSUER",
+      "legacy": "TAILPLAN_OIDC_ALLOW_PRIVATE_ISSUER",
+      "flag": "oidc-allow-private-issuer",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Allow an OIDC issuer on a private address."
+    },
+    {
+      "name": "PRESSBED_OIDC_CLIENT_ID",
+      "legacy": "TAILPLAN_OIDC_CLIENT_ID",
+      "flag": "oidc-client-id",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "OIDC client id."
+    },
+    {
+      "name": "PRESSBED_OIDC_CLIENT_SECRET",
+      "legacy": "TAILPLAN_OIDC_CLIENT_SECRET",
+      "flag": null,
+      "scope": "server",
+      "secret": true,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "OIDC client secret as plain text."
+    },
+    {
+      "name": "PRESSBED_OIDC_CLIENT_SECRET_FILE",
+      "legacy": "TAILPLAN_OIDC_CLIENT_SECRET_FILE",
+      "flag": "oidc-client-secret-file",
+      "scope": "server",
+      "secret": true,
+      "entrypoint": "staged-secret-file",
+      "entrypointDefault": null,
+      "description": "File that holds the OIDC client secret."
+    },
+    {
+      "name": "PRESSBED_OIDC_GROUPS_CLAIM",
+      "legacy": "TAILPLAN_OIDC_GROUPS_CLAIM",
+      "flag": "oidc-groups-claim",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Name of the OIDC groups claim."
+    },
+    {
+      "name": "PRESSBED_OIDC_ISSUER",
+      "legacy": "TAILPLAN_OIDC_ISSUER",
+      "flag": "oidc-issuer",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "OIDC issuer URL."
+    },
+    {
+      "name": "PRESSBED_OIDC_LINK_EMAILS",
+      "legacy": "TAILPLAN_OIDC_LINK_EMAILS",
+      "flag": "oidc-link-emails",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Comma-separated emails that may link to an existing account."
+    },
+    {
+      "name": "PRESSBED_OIDC_SCOPES",
+      "legacy": "TAILPLAN_OIDC_SCOPES",
+      "flag": "oidc-scopes",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "OIDC scopes to request."
+    },
+    {
+      "name": "PRESSBED_OWNER_LOGIN",
+      "legacy": "TAILPLAN_OWNER_LOGIN",
+      "flag": "owner-login",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Login of the owner account."
+    },
+    {
+      "name": "PRESSBED_PORT",
+      "legacy": "TAILPLAN_PORT",
+      "flag": "port",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": "default",
+      "entrypointDefault": "9127",
+      "description": "Port of the main listener. The container health check reads it too."
+    },
+    {
+      "name": "PRESSBED_PREVIEW_RENDERER",
+      "legacy": "TAILPLAN_PREVIEW_RENDERER",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Share-card renderer version."
+    },
+    {
+      "name": "PRESSBED_PROXY_HOST",
+      "legacy": "TAILPLAN_PROXY_HOST",
+      "flag": "proxy-host",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Address of the loopback proxy listener behind Tailscale Serve."
+    },
+    {
+      "name": "PRESSBED_PROXY_PORT",
+      "legacy": "TAILPLAN_PROXY_PORT",
+      "flag": "proxy-port",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Port of the loopback proxy listener."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_ALIAS_HOSTS",
+      "legacy": "TAILPLAN_PUBLIC_ALIAS_HOSTS",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Comma-separated alias hosts."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_API_BASE",
+      "legacy": "TAILPLAN_PUBLIC_API_BASE",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Base URL of the public API."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_CF_ACCOUNT_ID",
+      "legacy": "TAILPLAN_PUBLIC_CF_ACCOUNT_ID",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Cloudflare account id."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_CF_API_BASE",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Cloudflare API base for the internet link command line. HTTPS or loopback only."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_CF_PROJECT",
+      "legacy": "TAILPLAN_PUBLIC_CF_PROJECT",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Cloudflare Pages project name."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_CF_TOKEN_FILE",
+      "legacy": "TAILPLAN_PUBLIC_CF_TOKEN_FILE",
+      "flag": null,
+      "scope": "server",
+      "secret": true,
+      "entrypoint": "staged-secret-file",
+      "entrypointDefault": null,
+      "description": "File that holds the Cloudflare API token."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_CONFIG",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Config file of the internet link command line."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_HOST",
+      "legacy": "TAILPLAN_PUBLIC_HOST",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Host for both internet link hosts. The two overrides below win."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_HOST_S",
+      "legacy": "TAILPLAN_PUBLIC_HOST_S",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Host of the sandbox pages. Overrides PUBLIC_HOST."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_HOST_SHARE",
+      "legacy": "TAILPLAN_PUBLIC_HOST_SHARE",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Host of the share pages. Overrides PUBLIC_HOST."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_PUBLIC_KEYS_FILE",
+      "legacy": "TAILPLAN_PUBLIC_PUBLIC_KEYS_FILE",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "File with earlier public keys that stay valid."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_SANDBOX_ORIGIN",
+      "legacy": "TAILPLAN_PUBLIC_SANDBOX_ORIGIN",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Origin of the sandbox host."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_SCANNER_RULES_FILE",
+      "legacy": "TAILPLAN_PUBLIC_SCANNER_RULES_FILE",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "File with extra scanner rules."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_SIGNING_KEY_FILE",
+      "legacy": "TAILPLAN_PUBLIC_SIGNING_KEY_FILE",
+      "flag": null,
+      "scope": "server",
+      "secret": true,
+      "entrypoint": "staged-secret-file",
+      "entrypointDefault": null,
+      "description": "File that holds the Ed25519 signing key."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_SIGNING_KID",
+      "legacy": "TAILPLAN_PUBLIC_SIGNING_KID",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Key id of the signing key. It is derived when unset."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_STATE_DIR",
+      "legacy": "TAILPLAN_PUBLIC_STATE_DIR",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "State folder of the internet link ledger."
+    },
+    {
+      "name": "PRESSBED_PUBLIC_SWEEP_INTERVAL",
+      "legacy": "TAILPLAN_PUBLIC_SWEEP_INTERVAL",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Interval of the expiry sweep: seconds, or a count with s, m or h. Off when unset."
+    },
+    {
+      "name": "PRESSBED_RBAC_POLICY_FILE",
+      "legacy": "TAILPLAN_RBAC_POLICY_FILE",
+      "flag": "rbac-policy-file",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "RBAC policy file. Not with the admin or viewer email lists."
+    },
+    {
+      "name": "PRESSBED_READ_ONLY",
+      "legacy": "TAILPLAN_READ_ONLY",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Start in read-only mode. An admin can lift it."
+    },
+    {
+      "name": "PRESSBED_READ_TIMEOUT",
+      "legacy": "TAILPLAN_READ_TIMEOUT",
+      "flag": "read-timeout",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Request read timeout in seconds."
+    },
+    {
+      "name": "PRESSBED_REDIRECT_VIEW_BASE_URL",
+      "legacy": "TAILPLAN_REDIRECT_VIEW_BASE_URL",
+      "flag": "redirect-view-base-url",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Base URL that view links redirect to."
+    },
+    {
+      "name": "PRESSBED_SESSION_SECRET",
+      "legacy": "TAILPLAN_SESSION_SECRET",
+      "flag": null,
+      "scope": "server",
+      "secret": true,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Session secret as plain text."
+    },
+    {
+      "name": "PRESSBED_SESSION_SECRET_FILE",
+      "legacy": "TAILPLAN_SESSION_SECRET_FILE",
+      "flag": "session-secret-file",
+      "scope": "server",
+      "secret": true,
+      "entrypoint": "staged-secret-file",
+      "entrypointDefault": null,
+      "description": "File that holds the session secret."
+    },
+    {
+      "name": "PRESSBED_SESSION_TTL_SECONDS",
+      "legacy": "TAILPLAN_SESSION_TTL_SECONDS",
+      "flag": "session-ttl-seconds",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Session lifetime in seconds."
+    },
+    {
+      "name": "PRESSBED_TAILSCALE_VIEWER",
+      "legacy": "TAILPLAN_TAILSCALE_VIEWER",
+      "flag": "tailscale-viewer",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Let a Tailscale identity view private pages."
+    },
+    {
+      "name": "PRESSBED_TOKEN",
+      "legacy": "TAILPLAN_TOKEN",
+      "flag": null,
+      "scope": "server",
+      "secret": true,
+      "entrypoint": "reads",
+      "entrypointDefault": null,
+      "description": "Upload token as plain text. Never combine it with a token file."
+    },
+    {
+      "name": "PRESSBED_TOKEN_FILE",
+      "legacy": "TAILPLAN_TOKEN_FILE",
+      "flag": "token-file",
+      "scope": "server",
+      "secret": true,
+      "entrypoint": "staged-secret-file",
+      "entrypointDefault": null,
+      "description": "File that holds the upload token. A named file that is missing is an error."
+    },
+    {
+      "name": "PRESSBED_TRUST_TAILSCALE_IDENTITY",
+      "legacy": "TAILPLAN_TRUST_TAILSCALE_IDENTITY",
+      "flag": "trust-tailscale-identity",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Trust the Tailscale identity header from the loopback proxy."
+    },
+    {
+      "name": "PRESSBED_UPLOAD_IP_LIMIT",
+      "legacy": "TAILPLAN_UPLOAD_IP_LIMIT",
+      "flag": "upload-ip-limit",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Uploads per IP address per window."
+    },
+    {
+      "name": "PRESSBED_UPLOAD_KEY_LIMIT",
+      "legacy": "TAILPLAN_UPLOAD_KEY_LIMIT",
+      "flag": "upload-key-limit",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Uploads per key per window."
+    },
+    {
+      "name": "PRESSBED_VIEWER_404_LIMIT",
+      "legacy": "TAILPLAN_VIEWER_404_LIMIT",
+      "flag": "viewer-404-limit",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Viewer 404 limit per window."
+    },
+    {
+      "name": "PRESSBED_VIEWER_AUTH_MODE",
+      "legacy": "TAILPLAN_VIEWER_AUTH_MODE",
+      "flag": "viewer-auth-mode",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "How viewers sign in."
+    },
+    {
+      "name": "PRESSBED_VIEWER_EMAILS",
+      "legacy": "TAILPLAN_VIEWER_EMAILS",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Comma-separated emails that get the viewer role. Not with an RBAC policy file."
+    }
+  ]
+}

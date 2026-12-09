@@ -8,10 +8,10 @@ from pathlib import Path
 import pytest
 
 from entrypoint_harness import (
+    Run,
     PRODUCTION_CONSTANTS,
     SCRIPT,
     constants,
-    optional_suffixes,
     run_entrypoint,
     secret,
 )
@@ -47,40 +47,55 @@ def test_runtime_user_and_folder_are_fixed_in_the_script() -> None:
     assert text.rstrip().splitlines()[-1].startswith("exec setpriv ")
 
 
-def test_optional_settings_have_no_duplicates() -> None:
-    suffixes = optional_suffixes()
-    assert suffixes
-    assert len(set(suffixes)) == len(suffixes)
-
-
 def test_a_command_is_required(tmp_path: Path, token: Path) -> None:
     result = run_entrypoint(tmp_path, base(token))
     assert result.returncode == 1
     assert "container command is required" in result.stderr
-    assert not result.called
+    assert not result.started
 
 
-def test_every_empty_optional_setting_is_dropped_under_both_names(tmp_path: Path, token: Path) -> None:
+# The script resolves these itself, so a blank value under either name means "not set" here.
+BLANK = ("", " ", "\t ", "  \n")
+RESOLVED_BY_SCRIPT = ("HOST", "PORT", "DATA_DIR", "BASE_URL", "SESSION_SECRET_FILE",
+                      "OIDC_CLIENT_SECRET_FILE", "PUBLIC_CF_TOKEN_FILE", "PUBLIC_SIGNING_KEY_FILE")
+
+
+@pytest.mark.parametrize("as_root", [True, False])
+def test_blank_settings_that_the_script_resolves_count_as_unset(tmp_path: Path, token: Path, as_root: bool) -> None:
     environ = base(token)
-    kept = {"PRESSBED_OWNER_LOGIN": "owner@example.test", "TAILPLAN_BASE_URL": "",
-            "TAILPLAN_HOST": "127.0.0.1"}
-    for index, suffix in enumerate(optional_suffixes()):
+    for index, suffix in enumerate(RESOLVED_BY_SCRIPT):
         for prefix in ("PRESSBED_", "TAILPLAN_"):
-            environ[prefix + suffix] = ("", " ", "\t ", "  \n")[index % 4]
-    environ.update(kept)
+            environ[prefix + suffix] = BLANK[index % 4]
+    environ["TAILPLAN_HOST"] = "127.0.0.1"
+    result = run_entrypoint(tmp_path, environ, *COMMAND, as_root=as_root)
+    assert result.returncode == 0, result.stderr
+    seen = result.environment
+    assert seen["PRESSBED_HOST"] == "127.0.0.1" and "TAILPLAN_HOST" not in seen
+    assert seen["PRESSBED_PORT"] == "9127"
+    assert seen["PRESSBED_BASE_URL"] == "http://127.0.0.1:9127"
+    assert seen["PRESSBED_DATA_DIR"] == seen["HOME"] == "/var/lib/tailplan"
+    for suffix in ("SESSION_SECRET_FILE", "OIDC_CLIENT_SECRET_FILE", "PUBLIC_CF_TOKEN_FILE",
+                   "PUBLIC_SIGNING_KEY_FILE"):
+        # A blank value stays blank: nothing is staged, and the server trims it to "not set".
+        for prefix in ("PRESSBED_", "TAILPLAN_"):
+            assert seen.get(prefix + suffix, "").strip() == "", prefix + suffix
+    assert staged_files(result) == (["upload-token"] if as_root else [])
+
+
+def staged_files(result: Run) -> list[str]:
+    """Names in the runtime folder. A root start may create the folder and leave it empty."""
+    return sorted(path.name for path in result.runtime.iterdir()) if result.runtime.exists() else []
+
+
+def test_a_blank_setting_that_the_server_resolves_passes_through_unchanged(tmp_path: Path, token: Path) -> None:
+    """The server trims every value and treats a blank one as unset, so the script keeps out of it."""
+    environ = base(token, PRESSBED_OWNER_LOGIN=" ", TAILPLAN_AUTH_MODES="\t", PRESSBED_ADMIN_EMAILS="")
     result = run_entrypoint(tmp_path, environ, *COMMAND)
     assert result.returncode == 0, result.stderr
     seen = result.environment
-    for suffix in optional_suffixes():
-        if suffix == "OWNER_LOGIN":
-            continue
-        for prefix in ("PRESSBED_", "TAILPLAN_"):
-            name = prefix + suffix
-            assert name not in seen, name
-    assert seen["PRESSBED_OWNER_LOGIN"] == "owner@example.test"
-    # Only an optional setting is dropped. A legacy value is moved to the PRESSBED_ name.
-    assert seen["PRESSBED_HOST"] == "127.0.0.1" and "TAILPLAN_HOST" not in seen
-    assert seen["PRESSBED_BASE_URL"] == "http://127.0.0.1:9127" and "TAILPLAN_BASE_URL" not in seen
+    assert seen["PRESSBED_OWNER_LOGIN"] == " "
+    assert seen["TAILPLAN_AUTH_MODES"] == "\t"
+    assert seen["PRESSBED_ADMIN_EMAILS"] == ""
 
 
 def test_defaults_apply_only_when_neither_name_is_set(tmp_path: Path, token: Path) -> None:
@@ -128,7 +143,7 @@ def test_different_values_under_both_names_fail_and_name_both(tmp_path: Path, to
     assert f"PRESSBED_{suffix}" in result.stderr and f"TAILPLAN_{suffix}" in result.stderr
     assert "different values" in result.stderr
     assert not result.called
-    assert not result.runtime.exists()
+    assert not staged_files(result)
 
 
 def test_other_optional_settings_pass_through_for_the_server_to_resolve(tmp_path: Path, token: Path) -> None:
@@ -161,11 +176,111 @@ def test_a_missing_token_file_is_refused(tmp_path: Path) -> None:
     assert not result.called
 
 
-def test_the_default_token_path_is_used_and_must_exist(tmp_path: Path) -> None:
-    result = run_entrypoint(tmp_path, {}, *COMMAND)
-    assert result.returncode != 0
-    assert "/run/secrets/tailplan_upload_token" in result.stderr
-    assert not result.called
+def test_a_token_file_that_the_operator_names_must_exist_even_with_a_token_in_the_environment(tmp_path: Path) -> None:
+    """A named file fails closed. It never falls back to a bootstrap token."""
+    environ = {"PRESSBED_TOKEN_FILE": str(tmp_path / "absent")}
+    for as_root in (True, False):
+        directory = tmp_path / f"root-{as_root}"
+        directory.mkdir()
+        result = run_entrypoint(directory, environ, *COMMAND, as_root=as_root)
+        assert result.returncode != 0 and "upload token cannot be read" in result.stderr
+        assert not result.started
+
+
+@pytest.mark.parametrize("as_root", [True, False])
+def test_with_no_token_source_nothing_is_exported_and_the_server_bootstraps(tmp_path: Path, as_root: bool) -> None:
+    result = run_entrypoint(tmp_path, {}, *COMMAND, as_root=as_root)
+    assert result.returncode == 0, result.stderr
+    seen = result.environment
+    assert not [name for name in seen if name.endswith("TOKEN_FILE") or name.endswith("_TOKEN")]
+    assert not staged_files(result)
+
+
+@pytest.mark.parametrize("name", ["PRESSBED_TOKEN", "TAILPLAN_TOKEN"])
+@pytest.mark.parametrize("as_root", [True, False])
+def test_a_token_in_the_environment_is_left_for_the_server(tmp_path: Path, name: str, as_root: bool) -> None:
+    """The default secret file is ignored when a token is set, and the token is not copied anywhere."""
+    default = secret(tmp_path, "default-token", "file-token\n")
+    result = run_entrypoint(tmp_path, {name: "env-token"}, *COMMAND, as_root=as_root, default_token=default)
+    assert result.returncode == 0, result.stderr
+    seen = result.environment
+    assert seen[name] == "env-token"
+    assert "PRESSBED_TOKEN_FILE" not in seen
+    assert not staged_files(result)
+
+
+def test_a_token_in_the_environment_does_not_bypass_a_named_token_file(tmp_path: Path) -> None:
+    """Both set is the server's usage error. The script still checks the file it is given."""
+    environ = {"PRESSBED_TOKEN": "env-token", "PRESSBED_TOKEN_FILE": str(tmp_path / "absent")}
+    result = run_entrypoint(tmp_path, environ, *COMMAND)
+    assert result.returncode != 0 and "upload token cannot be read" in result.stderr
+
+
+@pytest.mark.parametrize("as_root", [True, False])
+def test_a_blank_token_in_the_environment_is_no_token(tmp_path: Path, as_root: bool) -> None:
+    """Compose passes "" for an unset variable. The default secret file still applies then."""
+    default = secret(tmp_path, "default-token", "file-token\n")
+    environ = {"PRESSBED_TOKEN": "  ", "TAILPLAN_TOKEN": ""}
+    result = run_entrypoint(tmp_path, environ, *COMMAND, as_root=as_root, default_token=default)
+    assert result.returncode == 0, result.stderr
+    expected = str(result.runtime / "upload-token") if as_root else str(default)
+    assert result.environment["PRESSBED_TOKEN_FILE"] == expected
+
+
+def test_the_default_secret_file_is_staged_when_it_exists(tmp_path: Path) -> None:
+    default = secret(tmp_path, "default-token", "file-token\n")
+    result = run_entrypoint(tmp_path, {}, *COMMAND, default_token=default)
+    assert result.returncode == 0, result.stderr
+    staged(result.runtime / "upload-token", result.uid, result.gid)
+    assert (result.runtime / "upload-token").read_bytes() == default.read_bytes()
+    assert result.environment["PRESSBED_TOKEN_FILE"] == str(result.runtime / "upload-token")
+
+
+def test_the_default_secret_file_must_hold_more_than_whitespace(tmp_path: Path) -> None:
+    default = secret(tmp_path, "default-token", " \n")
+    result = run_entrypoint(tmp_path, {}, *COMMAND, default_token=default)
+    assert result.returncode != 0 and "upload token is empty" in result.stderr
+    assert not result.started
+
+
+def test_a_named_token_file_beats_the_default_secret_file(tmp_path: Path, token: Path) -> None:
+    default = secret(tmp_path, "default-token", "file-token\n")
+    result = run_entrypoint(tmp_path, base(token), *COMMAND, default_token=default)
+    assert result.returncode == 0, result.stderr
+    assert (result.runtime / "upload-token").read_bytes() == token.read_bytes()
+
+
+def test_as_a_non_root_user_the_command_starts_directly(tmp_path: Path, token: Path) -> None:
+    """No staging, no setpriv, no runtime folder. The named secret file is used where it is."""
+    session = secret(tmp_path, "session-source", "session-value\n")
+    environ = base(token, TAILPLAN_SESSION_SECRET_FILE=str(session))
+    result = run_entrypoint(tmp_path, environ, *COMMAND, as_root=False)
+    assert result.returncode == 0, result.stderr
+    assert not result.called and result.ran
+    assert result.command_args == ["--flag", "two words"]
+    assert not staged_files(result)
+    seen = result.environment
+    assert seen["PRESSBED_TOKEN_FILE"] == str(token)
+    # Only the legacy name moves. The path stays: nothing was copied.
+    assert "PRESSBED_SESSION_SECRET_FILE" not in seen and seen["TAILPLAN_SESSION_SECRET_FILE"] == str(session)
+    assert seen["PRESSBED_HOST"] == "0.0.0.0" and seen["HOME"] == "/var/lib/tailplan"
+
+
+def test_as_a_non_root_user_a_legacy_token_file_name_moves_to_the_new_name(tmp_path: Path, token: Path) -> None:
+    result = run_entrypoint(tmp_path, {"TAILPLAN_TOKEN_FILE": str(token)}, *COMMAND, as_root=False)
+    assert result.returncode == 0, result.stderr
+    assert result.environment["PRESSBED_TOKEN_FILE"] == str(token)
+    assert "TAILPLAN_TOKEN_FILE" not in result.environment
+
+
+def test_as_a_non_root_user_a_command_is_still_required_and_conflicts_still_fail(tmp_path: Path, token: Path) -> None:
+    first = tmp_path / "first"
+    first.mkdir()
+    assert run_entrypoint(first, base(token), as_root=False).returncode == 1
+    second = tmp_path / "second"
+    second.mkdir()
+    result = run_entrypoint(second, base(token, PRESSBED_PORT="1", TAILPLAN_PORT="2"), *COMMAND, as_root=False)
+    assert result.returncode != 0 and "different values" in result.stderr and not result.started
 
 
 @pytest.mark.parametrize("name,label", [
@@ -283,10 +398,20 @@ PUBLIC_SUFFIXES = (
 )
 
 
-def test_every_internet_link_setting_is_optional() -> None:
-    suffixes = optional_suffixes()
-    for suffix in PUBLIC_SUFFIXES:
-        assert suffix in suffixes, suffix
+def test_every_internet_link_setting_is_optional_and_passes_through(tmp_path: Path, token: Path) -> None:
+    unset = run_entrypoint(tmp_path, base(token), *COMMAND)
+    assert unset.returncode == 0, unset.stderr
+    assert not [name for name in unset.environment if "PUBLIC_" in name]
+    other = tmp_path / "other"
+    other.mkdir()
+    values = {f"PRESSBED_{suffix}": f"value-{suffix}" for suffix in PUBLIC_SUFFIXES
+              if not suffix.endswith(("TOKEN_FILE", "SIGNING_KEY_FILE"))}
+    values["PRESSBED_PUBLIC_HOST"] = "share.example.test"
+    values["PRESSBED_PUBLIC_SWEEP_INTERVAL"] = "1h"
+    result = run_entrypoint(other, base(token, **values), *COMMAND)
+    assert result.returncode == 0, result.stderr
+    for name, value in values.items():
+        assert result.environment[name] == value
 
 
 def test_internet_link_secrets_are_staged_as_0400_runtime_files(tmp_path: Path, token: Path) -> None:

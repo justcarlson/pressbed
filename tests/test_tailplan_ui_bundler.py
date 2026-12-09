@@ -12,7 +12,7 @@ from tailplan_ui import bundler as B
 from tailplan_ui.color import solve as S
 
 ROOT = Path(__file__).resolve().parents[1]
-DUO = ROOT / 'tailplan_ui' / 'examples' / 'duo-plan.html'
+DUO = ROOT / 'packages' / 'ui' / 'assets' / 'examples' / 'duo-plan.html'
 STYLE_RE = re.compile(r'<style id="tp-ui" data-tailplan-ui="1\.0\.0">(.*?)</style>', re.S)
 HEAD = '<!doctype html><html lang="en"><head><meta charset="utf-8">' \
        '<meta name="viewport" content="width=device-width, initial-scale=1"><title>T</title>'
@@ -421,7 +421,7 @@ def test_minify_drops_comments_with_quotes():
 
 def make_ui_dir(tmp_path):
     import shutil
-    shutil.copytree(ROOT / 'tailplan_ui' / 'css', tmp_path / 'css')
+    shutil.copytree(ROOT / 'packages' / 'ui' / 'assets' / 'css', tmp_path / 'css')
     for layer, name, text in [
             ('primitives', 'b.css', '/* @chunk tabs when=slot:tabs|tab */ @layer tp.primitives { x { a: b; } }'),
             ('primitives', 'a.css', '@layer tp.primitives { y { a: b; } }'),

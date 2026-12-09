@@ -9,7 +9,7 @@ from tailplan_ui.color import solve as S
 from tailplan_ui.color import tokens as T
 from tailplan_ui.color import validate as V
 
-UI = Path(__file__).resolve().parents[1] / 'tailplan_ui'
+UI = Path(__file__).resolve().parents[1] / 'packages' / 'ui' / 'assets'
 CSS = {p.name: p.read_text(encoding='utf-8') for p in (UI / 'css').glob('*.css')}
 HUES = range(0, 360, 5)
 LAYERS = '@layer tp.reset, tp.tokens, tp.density, tp.base, tp.primitives, tp.blocks, tp.wireframes;'

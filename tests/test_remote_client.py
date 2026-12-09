@@ -254,7 +254,7 @@ def test_client_installer_installs_and_removes_only_client_files(tmp_path: Path)
     assert skill.read_bytes() == (ROOT / "skills" / "tailplan" / "SKILL.md").read_bytes()
     assert marker.read_text(encoding="utf-8").strip() == str(share_dir)
     assert (ui_dir / "__init__.py").is_file()
-    assert (ui_dir / "registry.json").is_file()
+    assert (ui_dir / "assets" / "registry.json").is_file()
     assert "Configure the tailplan-server SSH alias" in installed.stdout
     assert not (tmp_path / "token").exists()
 

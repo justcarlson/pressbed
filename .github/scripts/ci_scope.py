@@ -42,15 +42,18 @@ NODE_FILES = (
 # workspace, so a change there runs the image lane.
 EVALS_ONLY = ("evals/**", "packages/evals-ui/src/**", "packages/evals-ui/test/**")
 # The image reads the data folders and the packages. The Python lane reads none of the Node
-# side, except `tailplan_ui`, which the CLI imports.
+# side, except `packages/ui/assets`, which the CLI reads through `tailplan_ui/assets`.
 IMAGE_FILES = ("Dockerfile", ".dockerignore", "compose.yaml", "tailplan_themes/**", "tailplan_web/**")
 # The Python CLI and its tests. The image never reads them.
 PYTHON_FILES = (
     "tailplan_cli.py", "pressbed_cli.py", "pressbed_brand.py", "tailplan_cli_templates/**",
     "pyproject.toml", "uv.lock", "bin/**", "npm/**", "skills/**", "tests/**",
-    "install-client.sh", "install-ssh-publisher.sh", ".github/dependabot.yml",
+    "install-client.sh", "install-ssh-publisher.sh", ".github/dependabot.yml", "tailplan_ui/**",
     ".github/release-allowed-signers", ".github/workflows/release.yml",
 )
+
+# The CLI reads these Node-side files, so a change keeps the Python lane on.
+PYTHON_READS = ("packages/ui/assets/**",)
 
 # lane -> files that are safe to skip. A file in no list keeps the lane on.
 RULES = {
@@ -84,7 +87,10 @@ def matches(path: str, patterns) -> bool:
 
 
 def lane_needed(lane: str, files: list[str]) -> bool:
-    return any(not matches(f, RULES[lane]) for f in files)
+    return any(
+        not matches(f, RULES[lane]) or (lane == "python_cli" and matches(f, PYTHON_READS))
+        for f in files
+    )
 
 
 def classify(event: str, files: list[str] | None, ref: str = "") -> dict[str, bool]:
@@ -155,8 +161,10 @@ def self_test() -> None:
                  "skills/pressbed/SKILL.md", "tests/test_share.py", "install-client.sh",
                  ".github/workflows/release.yml", ".github/dependabot.yml"):
         assert pr(path) == only("python_cli"), path
-    # The CLI imports `tailplan_ui`, and the image copies it.
-    assert pr("tailplan_ui/css/base.css") == full
+    # The CLI imports `tailplan_ui`. The image never copies it.
+    assert pr("tailplan_ui/registry.py") == only("python_cli")
+    # The UI assets live in the Node workspace, and the CLI reads them through a link.
+    assert pr("packages/ui/assets/css/base.css") == full
     # The npm launcher test reads `package.json`, and the image installs from it.
     assert pr("package.json") == full
     # The image copies these package documents, and the Python tests read the README.

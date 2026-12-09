@@ -47,7 +47,9 @@ const assetRoot: Plugin = {
 
 await rm(dist, { recursive: true, force: true });
 await mkdir(assets, { recursive: true });
-await cp(join(repo, "tailplan_ui"), join(assets, "tailplan_ui"), { recursive: true });
+await cp(join(repo, "packages", "ui", "assets"), join(assets, "packages", "ui", "assets"), {
+  recursive: true,
+});
 await cp(join(repo, "tailplan_themes"), join(assets, "tailplan_themes"), { recursive: true });
 await mkdir(join(assets, "packages", "ui", "src"), { recursive: true });
 await cp(

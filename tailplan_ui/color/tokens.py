@@ -3,13 +3,12 @@ from __future__ import annotations
 
 import json
 from functools import lru_cache
-from pathlib import Path
 
+from .._assets import ASSETS
 from . import solve as S
 
-ROOT = Path(__file__).resolve().parents[1]
-PALETTES = ROOT / "palettes"
-PRIMITIVES = Path(__file__).with_name("primitives.json")
+PALETTES = ASSETS / "palettes"
+PRIMITIVES = ASSETS / "color" / "primitives.json"
 DEFAULT_THEME = "warm-editorial"
 DEFAULT_VIZ = "editorial"
 CONTRASTS = ("normal", "more")

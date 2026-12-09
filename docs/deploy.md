@@ -24,13 +24,15 @@ To build the image from a checkout, comment out `image` in `compose.yaml` and en
 
 Pressbed picks the upload token from the first source that is set:
 
-1. `PRESSBED_TOKEN_FILE`, or a file at `/run/secrets/tailplan_upload_token`. A named file that is missing is an error.
+1. Explicit `PRESSBED_TOKEN_FILE`. A missing file stops the server at start.
 2. `PRESSBED_TOKEN`, as plain text. Never set both this and a token file.
-3. The file `/var/lib/tailplan/token`. Pressbed makes it on first start.
+3. `/run/secrets/tailplan_upload_token`, when that file exists and `PRESSBED_TOKEN` is blank.
+4. `/var/lib/tailplan/token`. Pressbed creates this file on first start.
 
 The generated token is 32 random bytes in base64url. The file has mode `0600`.
 Pressbed prints only the path of the file in its log, never the token.
-Read the token with `docker exec pressbed cat /var/lib/tailplan/token`.
+Read the token with `docker compose exec pressbed cat /var/lib/tailplan/token`.
+With `docker run --name pressbed`, use `docker exec pressbed` instead.
 To rotate it, stop the container, delete the file and start the container again.
 
 The token has the `admin` role. Do not copy it to workstations that do not need admin rights.
@@ -136,8 +138,8 @@ The passive viewer reads draft pages only. The dashboard, the API and every chan
 
 ## Environment reference
 
-`packages/core/env-contract.json` lists every supported `PRESSBED_*` variable.
-Each variable also has a flag, and an older `TAILPLAN_*` name that still works.
+`packages/core/env-contract.json` lists every supported `PRESSBED_*` variable, its CLI flag when one exists, and its legacy `TAILPLAN_*` alias.
+Secrets, email lists, `PRESSBED_READ_ONLY`, `PRESSBED_AUDIT_HMAC_KEY`, `PRESSBED_PREVIEW_RENDERER` and all `PRESSBED_PUBLIC_*` variables are environment-only.
 If both names hold different values, the server stops at start with a clear error.
 
 | Variable | Purpose |
@@ -146,7 +148,7 @@ If both names hold different values, the server stops at start with a clear erro
 | `PRESSBED_DATA_DIR` | Data folder. Default `/var/lib/tailplan` in the image. |
 | `PRESSBED_BASE_URL` | Public base URL, or `auto`. |
 | `PRESSBED_TOKEN`, `PRESSBED_TOKEN_FILE` | Upload token, as text or as a file. |
-| `PRESSBED_SESSION_SECRET`, `PRESSBED_SESSION_SECRET_FILE` | Cookie signing secret. Derived from the token when unset. |
+| `PRESSBED_SESSION_SECRET`, `PRESSBED_SESSION_SECRET_FILE` | Cookie signing secret. Required for OIDC; derived from the token otherwise. |
 | `PRESSBED_ADMIN_EMAILS`, `PRESSBED_VIEWER_EMAILS` | Small-team roles by email. See [sign-in and roles](auth-oidc.md). |
 | `PRESSBED_RBAC_POLICY_FILE` | Full role policy file. Not with the email lists. |
 | `PRESSBED_OIDC_*` | OpenID Connect sign-in. See [sign-in and roles](auth-oidc.md). |
@@ -199,7 +201,7 @@ Read [Cloudflare deployment](cloudflare.md#move-the-data) for the steps.
 When you change the OIDC issuer, link the new sign-in to the old account:
 
 ```sh
-docker exec pressbed pressbed-server link-principal \
+docker compose exec pressbed pressbed-server link-principal \
   --to-iss https://new.example.com --to-sub NEW_SUBJECT \
   --from-iss https://old.example.com --email user@example.com
 ```

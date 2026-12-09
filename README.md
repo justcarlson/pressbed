@@ -27,8 +27,8 @@ cd pressbed
 pnpm install --frozen-lockfile
 pnpm --filter @pressbed/cloudflare build
 cd packages/cloudflare
-pnpm exec wrangler secret put PRESSBED_TOKEN
-pnpm exec wrangler deploy
+pnpm dlx wrangler secret put PRESSBED_TOKEN
+pnpm dlx wrangler deploy
 ```
 
 `PRESSBED_TOKEN` is the admin upload token. Use a long random value.
@@ -62,15 +62,17 @@ On first start, Pressbed writes a random upload token to `/var/lib/tailplan/toke
 Read the token from the container:
 
 ```sh
-docker exec pressbed cat /var/lib/tailplan/token
+docker compose exec pressbed cat /var/lib/tailplan/token
 ```
+
+With `docker run --name pressbed`, use `docker exec pressbed` instead.
 
 To choose your own token, set `PRESSBED_TOKEN` in the environment instead.
 Save the token for the client, then publish a file:
 
 ```sh
 umask 077 && mkdir -p ~/.pressbed
-docker exec pressbed cat /var/lib/tailplan/token > ~/.pressbed/token
+docker compose exec pressbed cat /var/lib/tailplan/token > ~/.pressbed/token
 npx -y github:justcarlson/pressbed upload report.html \
   --base-url http://127.0.0.1:9127 --allow-insecure-http
 ```

@@ -14,13 +14,13 @@ cd pressbed
 pnpm install --frozen-lockfile
 pnpm --filter @pressbed/cloudflare build
 cd packages/cloudflare
-pnpm exec wrangler secret put PRESSBED_TOKEN
-pnpm exec wrangler deploy
+pnpm dlx wrangler secret put PRESSBED_TOKEN
+pnpm dlx wrangler deploy
 ```
 
 The build writes `dist/worker.js`. It bakes the web assets, themes and UI chunks into the bundle.
 `PressbedDO` is the only Durable Object class. `wrangler.jsonc` holds the binding and the SQLite migration.
-Run `pnpm exec wrangler dev` in `packages/cloudflare` for a local test.
+Run `pnpm dlx wrangler dev` in `packages/cloudflare` for a local test.
 
 To use R2, create a bucket and enable the `r2_buckets` entry in `wrangler.jsonc`.
 Set the binding name to `BLOBS`.
@@ -60,7 +60,7 @@ To set up Access:
 
 1. Create a self-hosted Access application for your Worker hostname.
 2. Copy the application AUD tag and your team domain, `<team>.cloudflareaccess.com`.
-3. Run `wrangler secret put PRESSBED_ACCESS_AUD` and the same for `PRESSBED_ACCESS_TEAM`.
+3. Run `pnpm dlx wrangler secret put PRESSBED_ACCESS_AUD` and the same for `PRESSBED_ACCESS_TEAM`.
 4. Set `PRESSBED_OWNER_LOGIN` to your Access email.
 
 ## The write fence
@@ -88,7 +88,7 @@ StatefulMove is a logical snapshot. It works the same on Node and on the Durable
 5. Point traffic at the target. Keep the old instance fenced.
 
 A restore to Node re-stamps `PRAGMA user_version`.
-The largest snapshot a request may carry is 512 MiB of JSON.
+The Worker caps every request body at 100 MiB of JSON. Node accepts up to 512 MiB.
 
 ## Tests
 

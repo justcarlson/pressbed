@@ -10,9 +10,9 @@ Read [Cloudflare deployment](../../docs/cloudflare.md) for the full guide.
 
 ```sh
 pnpm --filter @pressbed/cloudflare build   # writes dist/worker.js
-wrangler secret put PRESSBED_TOKEN         # in packages/cloudflare
-wrangler dev                               # in packages/cloudflare
-wrangler deploy
+pnpm dlx wrangler secret put PRESSBED_TOKEN # in packages/cloudflare
+pnpm dlx wrangler dev                       # in packages/cloudflare
+pnpm dlx wrangler deploy
 ```
 
 The build bakes the web assets, themes and UI chunks into the bundle.

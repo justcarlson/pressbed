@@ -66,7 +66,7 @@ Set `PRESSBED_PUBLIC_HOST_S` or `PRESSBED_PUBLIC_HOST_SHARE` to use a different 
 A page with embedded JavaScript must not run on your share host. Pressbed runs it in a cross-origin sandbox instead.
 The sandbox is a separate static origin, such as `https://pressbed-sandbox.pages.dev`.
 It has no cookies, no storage and no access to the parent page.
-Deploy it once with `pressbed-public deploy-sandbox`, then set `PRESSBED_PUBLIC_SANDBOX_ORIGIN` to its origin.
+Deploy it once with `pressbed-public deploy-sandbox <project>`, then set `PRESSBED_PUBLIC_SANDBOX_ORIGIN` to its origin.
 
 Set `PRESSBED_PUBLIC_ALIAS_HOSTS` when you have moved to a new canonical host.
 Each alias host redirects to the canonical share host, so old links keep working.
@@ -89,6 +89,9 @@ Each rule has an `id`, a `kind` and either a `pattern` or a `literal`.
 
 The dashboard has a Share action on each draft. An admin or the owner of the draft can use it.
 The `pressbed-public` command line has the same actions.
+It reads `~/.config/pressbed-public/config.json` (or `--config` / `PRESSBED_PUBLIC_CONFIG`), not `PRESSBED_PUBLIC_*`.
+Pass tokens via `CF_PAGES_API_TOKEN` or `CLOUDFLARE_API_TOKEN`.
+Set account and project via `CF_PAGES_ACCOUNT_ID`, `CF_PAGES_PROJECT_NAME`, `config.json`, or `0600` sibling files.
 The Docker image does not include it. Run it from a checkout with `pnpm install` done:
 
 ```sh

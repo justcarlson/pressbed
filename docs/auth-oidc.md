@@ -20,6 +20,7 @@ Set two comma-separated lists of emails:
 PRESSBED_OIDC_ISSUER=https://id.example.com
 PRESSBED_OIDC_CLIENT_ID=pressbed
 PRESSBED_OIDC_CLIENT_SECRET_FILE=/run/secrets/oidc_client_secret
+PRESSBED_SESSION_SECRET_FILE=/run/secrets/session_secret
 PRESSBED_ADMIN_EMAILS=owner@example.com
 PRESSBED_VIEWER_EMAILS=alice@example.com,bob@example.com
 ```
@@ -78,6 +79,7 @@ A signed-in reader with no access gets `404`, so the draft stays hidden.
 Register `<base URL>/auth/oidc/callback` as the redirect URI.
 Register `<base URL>/auth/oidc/backchannel-logout` as the back-channel logout URI, if the provider supports it.
 Use a confidential client, and keep the secret in a file with mode `0400` or `0600`.
+OIDC also requires `PRESSBED_SESSION_SECRET_FILE` or `PRESSBED_SESSION_SECRET` at start.
 `PRESSBED_OIDC_SCOPES` defaults to `openid profile email groups`. `PRESSBED_OIDC_GROUPS_CLAIM` defaults to `groups`.
 Setting an issuer turns on OIDC. The default sign-in modes are then `oidc` and `api_key`.
 
@@ -91,6 +93,7 @@ Setting an issuer turns on OIDC. The default sign-in modes are then `oidc` and `
 PRESSBED_OIDC_ISSUER=https://id.example.com
 PRESSBED_OIDC_CLIENT_ID=<client id>
 PRESSBED_OIDC_CLIENT_SECRET_FILE=/run/secrets/oidc_client_secret
+PRESSBED_SESSION_SECRET_FILE=/run/secrets/session_secret
 ```
 
 ### Authentik
@@ -103,6 +106,7 @@ PRESSBED_OIDC_CLIENT_SECRET_FILE=/run/secrets/oidc_client_secret
 PRESSBED_OIDC_ISSUER=https://authentik.example.com/application/o/pressbed/
 PRESSBED_OIDC_CLIENT_ID=<client id>
 PRESSBED_OIDC_CLIENT_SECRET_FILE=/run/secrets/oidc_client_secret
+PRESSBED_SESSION_SECRET_FILE=/run/secrets/session_secret
 ```
 
 ### Keycloak
@@ -115,6 +119,7 @@ PRESSBED_OIDC_CLIENT_SECRET_FILE=/run/secrets/oidc_client_secret
 PRESSBED_OIDC_ISSUER=https://keycloak.example.com/realms/<realm>
 PRESSBED_OIDC_CLIENT_ID=pressbed
 PRESSBED_OIDC_CLIENT_SECRET_FILE=/run/secrets/oidc_client_secret
+PRESSBED_SESSION_SECRET_FILE=/run/secrets/session_secret
 PRESSBED_OIDC_SCOPES="openid profile email"
 ```
 
@@ -126,7 +131,7 @@ A new issuer gives users new subject IDs, so they would get new accounts.
 `link-principal` points the new sign-in at the old account. The old sign-in keeps working.
 
 ```sh
-docker exec pressbed pressbed-server link-principal \
+docker compose exec pressbed pressbed-server link-principal \
   --to-iss https://new.example.com --to-sub NEW_SUBJECT \
   --from-iss https://old.example.com --email user@example.com
 ```

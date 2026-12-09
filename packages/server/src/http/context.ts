@@ -157,11 +157,13 @@ export const makeWriteFence = (
     };
   });
 
+/** True for `1`, `true`, `yes` or `on`, in any case and with spaces around it. */
+export const isOnFlag = (value: string | undefined): boolean =>
+  ["1", "true", "yes", "on"].includes((value ?? "").trim().toLowerCase());
+
 /** True for `1`, `true`, `yes` or `on` in either brand's `READ_ONLY` variable. */
 export const readOnlyFromEnv = (environ: Readonly<Record<string, string | undefined>>): boolean =>
-  ["PRESSBED_READ_ONLY", "TAILPLAN_READ_ONLY"].some((name) =>
-    ["1", "true", "yes", "on"].includes((environ[name] ?? "").trim().toLowerCase()),
-  );
+  ["PRESSBED_READ_ONLY", "TAILPLAN_READ_ONLY"].some((name) => isOnFlag(environ[name]));
 
 /** State shared by both listeners. */
 export interface Shared {

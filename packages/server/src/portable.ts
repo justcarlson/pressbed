@@ -4,7 +4,7 @@
  * request, the SQL client and the blob store.
  */
 export { dispatch } from "./http/app.ts";
-export { makeWriteFence, readOnlyFromEnv, BodyReadError } from "./http/context.ts";
+export { makeWriteFence, isOnFlag, readOnlyFromEnv, BodyReadError } from "./http/context.ts";
 export type { Ctx, ListenerSettings, Reply, Shared, WriteFence } from "./http/context.ts";
 export type { ServerConfig } from "./http/config.ts";
 export { splitTarget } from "./http/pyurl.ts";

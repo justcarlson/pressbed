@@ -22,7 +22,7 @@ import {
 import type { Snapshot } from "@pressbed/server/portable";
 import { Store } from "../../server/src/store/store.ts";
 import { BASE, copySeed, page, storeLayer, tempDir } from "../../server/test/support/harness.ts";
-import { buildWorker } from "../build.ts";
+import { buildWorker, workerBuildId } from "../build.ts";
 
 const TOKEN = "worker-token-0123456789-abcdefghij";
 const ORIGIN = "https://pressbed.example.com";
@@ -421,6 +421,39 @@ describe("Worker configuration", () => {
       assert.strictEqual(reply.status, 503);
       assert.include(reply.text, "PRESSBED_TOKEN");
     }));
+
+  it("answers 503 with both names when PRESSBED_ and TAILPLAN_ disagree", () =>
+    withInstance(
+      script,
+      { PRESSBED_TOKEN: TOKEN, TAILPLAN_TOKEN: "another-token-0123456789" },
+      async (clash) => {
+        const reply = await call(clash, "/healthz", { token: null });
+        assert.strictEqual(reply.status, 503);
+        assert.include(reply.text, "PRESSBED_TOKEN");
+        assert.include(reply.text, "TAILPLAN_TOKEN");
+        assert.notInclude(reply.text, TOKEN);
+      },
+    ));
+
+  it("trims a padded token and reads a legacy name when it stands alone", () =>
+    withInstance(
+      script,
+      { PRESSBED_TOKEN: `  ${TOKEN}\n`, TAILPLAN_BASE_URL: ORIGIN },
+      async (padded) => {
+        assert.strictEqual((await call(padded, "/api/drafts")).status, 200);
+      },
+    ));
+
+  it("treats a blank PRESSBED_TOKEN as unset and falls back to the legacy name", () =>
+    withInstance(script, { PRESSBED_TOKEN: "  ", TAILPLAN_TOKEN: TOKEN }, async (blank) => {
+      assert.strictEqual((await call(blank, "/api/drafts")).status, 200);
+    }));
+
+  it("reports the build id that build.ts baked in", async () => {
+    const health = parse((await call(mf, "/healthz", { token: null })).text);
+    assert.strictEqual(health["build"], workerBuildId());
+    assert.match(String(health["build"]), /^[0-9a-f]{12}(-dirty-[0-9a-f]{6})?$/u);
+  });
 
   it("refuses half an Access setup", () =>
     withInstance(script, { PRESSBED_TOKEN: TOKEN, PRESSBED_ACCESS_TEAM: TEAM }, async (half) => {

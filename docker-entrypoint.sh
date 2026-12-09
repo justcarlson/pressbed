@@ -1,54 +1,20 @@
 #!/bin/sh
-# Container entrypoint. It runs as root with only the capabilities that Compose adds.
-# It stages the secret files for the runtime user, then drops privileges and starts the command.
+# Container entrypoint. It runs in one of two modes, chosen by the user id of the container.
+#
+# Root (the Komodo and Compose default): root holds only the capabilities that the stack adds. The
+# script stages the secret files for the runtime user, then drops privileges and starts the command.
+#
+# Not root (`docker run --user 10001:10001 --cap-drop=ALL --read-only`): nothing to stage and no
+# privileges to drop. The script applies the defaults and starts the command as it is.
 set -eu
 
 # These values are fixed on purpose. No environment variable can change them.
-# The tests copy this script and change these four lines.
+# The tests copy this script and change these five lines.
 RUNTIME_DIRECTORY=/run/tailplan
 RUNTIME_UID=10001
 RUNTIME_GID=10001
 STAGING_OWNER=0:0
-
-# Optional settings, by suffix. Each one has a PRESSBED_ name and a legacy TAILPLAN_ name.
-# An empty value, such as Compose passes for an unset "${NAME:-}", means "not set".
-OPTIONAL_SUFFIXES="
-PROXY_HOST
-PROXY_PORT
-TRUST_TAILSCALE_IDENTITY
-TAILSCALE_VIEWER
-OWNER_LOGIN
-ALLOWED_LOGINS
-VIEWER_404_LIMIT
-REDIRECT_VIEW_BASE_URL
-SESSION_SECRET_FILE
-SESSION_SECRET
-AUDIT_HMAC_KEY
-AUTH_MODES
-OIDC_ISSUER
-OIDC_CLIENT_ID
-OIDC_CLIENT_SECRET_FILE
-OIDC_SCOPES
-OIDC_GROUPS_CLAIM
-OIDC_ALLOW_PRIVATE_ISSUER
-OIDC_LINK_EMAILS
-SESSION_TTL_SECONDS
-RBAC_POLICY_FILE
-VIEWER_AUTH_MODE
-MAX_VISIBILITY
-OIDC_CLIENT_SECRET
-PUBLIC_HOST_S
-PUBLIC_HOST_SHARE
-PUBLIC_CF_ACCOUNT_ID
-PUBLIC_CF_PROJECT
-PUBLIC_CF_TOKEN_FILE
-PUBLIC_SIGNING_KEY_FILE
-PUBLIC_SIGNING_KID
-PUBLIC_PUBLIC_KEYS_FILE
-PUBLIC_SCANNER_RULES_FILE
-PUBLIC_STATE_DIR
-PUBLIC_API_BASE
-"
+DEFAULT_TOKEN_FILE=/run/secrets/tailplan_upload_token
 
 fail() {
     printf '%s\n' "$1" >&2
@@ -65,25 +31,21 @@ is_blank() {
     esac
 }
 
-drop_empty_optional_environment() {
-    for _suffix in $OPTIONAL_SUFFIXES; do
-        for _prefix in PRESSBED_ TAILPLAN_; do
-            _name=$_prefix$_suffix
-            if eval "[ \"\${$_name+set}\" = set ]" && is_blank "$_name"; then
-                unset "$_name"
-            fi
-        done
-    done
-}
-
 # Set RESOLVED to the PRESSBED_ or legacy TAILPLAN_ value of suffix $1, or to nothing.
+# A blank value, such as Compose passes for an unset "${NAME:-}", means "not set".
 # Exit with a clear error when both names hold different values.
 resolve() {
     _new=PRESSBED_$1
     _legacy=TAILPLAN_$1
-    eval "_new_value=\${$_new-}"
-    eval "_legacy_value=\${$_legacy-}"
     RESOLVED=
+    _new_value=
+    _legacy_value=
+    if ! is_blank "$_new"; then
+        eval "_new_value=\${$_new}"
+    fi
+    if ! is_blank "$_legacy"; then
+        eval "_legacy_value=\${$_legacy}"
+    fi
     if [ -n "$_new_value" ] && [ -n "$_legacy_value" ]; then
         if [ "$_new_value" != "$_legacy_value" ]; then
             fail "$_new and $_legacy are both set to different values; unset $_legacy or make them match"
@@ -132,15 +94,25 @@ install_runtime_secret() {
 
 [ "$#" -ge 1 ] || fail "container command is required"
 
-drop_empty_optional_environment
 apply_default HOST 0.0.0.0
 apply_default PORT 9127
 apply_default DATA_DIR /var/lib/tailplan
-apply_default TOKEN_FILE /run/secrets/tailplan_upload_token
 apply_default BASE_URL http://127.0.0.1:9127
 
+# The upload token has three sources, in this order:
+#   1. A token file that the operator names. It must exist: a typo fails here, and never falls
+#      back to a made-up token.
+#   2. PRESSBED_TOKEN. The server reads it, so the script keeps out of the way.
+#   3. The default secret file, when a stack mounts one.
+# With none of the three, the server makes its own token in the data folder on first start.
 resolve TOKEN_FILE
 TOKEN_SOURCE=$RESOLVED
+if [ -n "$TOKEN_SOURCE" ]; then
+    require_secret "upload token" "$TOKEN_SOURCE"
+elif is_blank PRESSBED_TOKEN && is_blank TAILPLAN_TOKEN && [ -f "$DEFAULT_TOKEN_FILE" ]; then
+    TOKEN_SOURCE=$DEFAULT_TOKEN_FILE
+    require_secret "upload token" "$TOKEN_SOURCE"
+fi
 resolve SESSION_SECRET_FILE
 SESSION_SOURCE=$RESOLVED
 resolve OIDC_CLIENT_SECRET_FILE
@@ -151,15 +123,28 @@ PUBLIC_TOKEN_SOURCE=$RESOLVED
 resolve PUBLIC_SIGNING_KEY_FILE
 PUBLIC_KEY_SOURCE=$RESOLVED
 
-require_secret "upload token" "$TOKEN_SOURCE"
 [ -z "$SESSION_SOURCE" ] || require_secret "session secret" "$SESSION_SOURCE"
 [ -z "$OIDC_SOURCE" ] || require_secret "OIDC client secret" "$OIDC_SOURCE"
+
+resolve DATA_DIR
+HOME=${RESOLVED:-/var/lib/tailplan}
+export HOME
+
+if [ "$(id -u)" != "0" ]; then
+    if [ -n "$TOKEN_SOURCE" ]; then
+        set_setting TOKEN_FILE "$TOKEN_SOURCE"
+    fi
+    exec "$@"
+fi
 
 # The directory stays private to root while the files go in. The runtime user owns it afterwards.
 (umask 077 && mkdir -p -- "$RUNTIME_DIRECTORY")
 chown "$STAGING_OWNER" -- "$RUNTIME_DIRECTORY"
 chmod 0700 -- "$RUNTIME_DIRECTORY"
-install_runtime_secret "$TOKEN_SOURCE" "$RUNTIME_DIRECTORY/upload-token"
+if [ -n "$TOKEN_SOURCE" ]; then
+    install_runtime_secret "$TOKEN_SOURCE" "$RUNTIME_DIRECTORY/upload-token"
+    set_setting TOKEN_FILE "$RUNTIME_DIRECTORY/upload-token"
+fi
 if [ -n "$SESSION_SOURCE" ]; then
     install_runtime_secret "$SESSION_SOURCE" "$RUNTIME_DIRECTORY/session-secret"
     set_setting SESSION_SECRET_FILE "$RUNTIME_DIRECTORY/session-secret"
@@ -177,10 +162,5 @@ if [ -n "$PUBLIC_KEY_SOURCE" ] && [ -f "$PUBLIC_KEY_SOURCE" ]; then
     set_setting PUBLIC_SIGNING_KEY_FILE "$RUNTIME_DIRECTORY/public-signing-key"
 fi
 chown "$RUNTIME_UID:$RUNTIME_GID" -- "$RUNTIME_DIRECTORY"
-
-set_setting TOKEN_FILE "$RUNTIME_DIRECTORY/upload-token"
-resolve DATA_DIR
-HOME=${RESOLVED:-/var/lib/tailplan}
-export HOME
 
 exec setpriv --reuid="$RUNTIME_UID" --regid="$RUNTIME_GID" --clear-groups -- "$@"

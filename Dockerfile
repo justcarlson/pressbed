@@ -32,7 +32,9 @@ LABEL org.opencontainers.image.title="Pressbed" \
 
 # No PRESSBED_* or TAILPLAN_* defaults here: an image default would clash with whichever name
 # the operator sets. The entrypoint applies the defaults (host 0.0.0.0, port 9127, data
-# /var/lib/tailplan, token /run/secrets/tailplan_upload_token) when neither name is set.
+# /var/lib/tailplan) when neither name is set. The entrypoint uses the token file
+# /run/secrets/tailplan_upload_token only when it exists. With no token at all, the server makes one
+# in the data folder. The image also runs as `--user 10001:10001 --read-only --cap-drop=ALL`.
 ENV NODE_ENV=production
 
 RUN groupadd --gid 10001 tailplan \

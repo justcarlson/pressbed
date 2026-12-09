@@ -1,8 +1,9 @@
 /**
  * `PRESSBED_PUBLIC_*`: the server settings for internet links. Node only.
  *
- * Six variables are required as a set: both hosts, the Cloudflare account and project, and the
- * token and signing-key files. With none of them set the feature is off. A partial set, a file
+ * These are required as a set: a host (`PRESSBED_PUBLIC_HOST`, or both `_HOST_S` and
+ * `_HOST_SHARE`), the Cloudflare account and project, and the token and signing-key files. With
+ * none of them set the feature is off. A partial set, a file
  * that cannot be read, a bad key or a bad scanner-rules file stops the server at start.
  */
 import { Effect, FileSystem, Schema } from "effect";
@@ -23,16 +24,22 @@ export interface PublicShareSettings {
   readonly rules: ReadonlyArray<ScanRule>;
   readonly stateDir: string;
   readonly apiBase?: string | undefined;
+  /** The period of the expiry sweep, in milliseconds. Absent when the sweep timer is off. */
+  readonly sweepIntervalMs?: number | undefined;
 }
 
+/**
+ * Required as a set, with one host rule: `PUBLIC_HOST` alone serves both the `s` and `share`
+ * hosts, and `PUBLIC_HOST_S` or `PUBLIC_HOST_SHARE` overrides one of them.
+ */
 export const REQUIRED_SUFFIXES = [
-  "PUBLIC_HOST_S",
-  "PUBLIC_HOST_SHARE",
   "PUBLIC_CF_ACCOUNT_ID",
   "PUBLIC_CF_PROJECT",
   "PUBLIC_CF_TOKEN_FILE",
   "PUBLIC_SIGNING_KEY_FILE",
 ] as const;
+
+export const HOST_SUFFIXES = ["PUBLIC_HOST", "PUBLIC_HOST_S", "PUBLIC_HOST_SHARE"] as const;
 
 export const OPTIONAL_SUFFIXES = [
   "PUBLIC_SIGNING_KID",
@@ -42,7 +49,33 @@ export const OPTIONAL_SUFFIXES = [
   "PUBLIC_API_BASE",
   "PUBLIC_SANDBOX_ORIGIN",
   "PUBLIC_ALIAS_HOSTS",
+  "PUBLIC_SWEEP_INTERVAL",
 ] as const;
+
+/** Every suffix this module reads. */
+export const PUBLIC_SHARE_SUFFIXES: ReadonlyArray<string> = [
+  ...HOST_SUFFIXES,
+  ...REQUIRED_SUFFIXES,
+  ...OPTIONAL_SUFFIXES,
+];
+
+export const MIN_SWEEP_INTERVAL_MS = 60_000;
+export const MAX_SWEEP_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Parse `PRESSBED_PUBLIC_SWEEP_INTERVAL`: whole seconds (`900`) or a count with a unit (`30s`,
+ * `15m`, `1h`, `6h`). Returns milliseconds, or `undefined` for a bad or out-of-range value
+ * (below one minute or above seven days).
+ */
+export const parseSweepInterval = (text: string): number | undefined => {
+  const match = /^(\d{1,9})([smh]?)$/u.exec(text.trim().toLowerCase());
+  if (match === null) {
+    return undefined;
+  }
+  const unit = { "": 1000, s: 1000, m: 60_000, h: 3_600_000 }[match[2] ?? ""] ?? 1000;
+  const ms = Number(match[1]) * unit;
+  return ms >= MIN_SWEEP_INTERVAL_MS && ms <= MAX_SWEEP_INTERVAL_MS ? ms : undefined;
+};
 
 const KEY_RING = Schema.fromJsonString(Schema.Array(PublicKeyEntry));
 const ACCOUNT_RE = /^[A-Za-z0-9_-]+$/u;
@@ -62,22 +95,43 @@ export const loadPublicShareSettings = <E>(options: {
     const fs = yield* FileSystem.FileSystem;
     const { env, fail, expand } = options;
     const values: Record<string, string> = {};
-    for (const suffix of [...REQUIRED_SUFFIXES, ...OPTIONAL_SUFFIXES]) {
+    for (const suffix of PUBLIC_SHARE_SUFFIXES) {
       values[suffix] = (yield* env(suffix)).trim();
     }
     const set = (suffix: string) => (values[suffix] ?? "") !== "";
-    if (![...REQUIRED_SUFFIXES, ...OPTIONAL_SUFFIXES].some(set)) {
+    if (!PUBLIC_SHARE_SUFFIXES.some(set)) {
       return undefined;
     }
-    const missing = REQUIRED_SUFFIXES.filter((suffix) => !set(suffix));
+    const value = (suffix: string): string => values[suffix] ?? "";
+    const hostS = set("PUBLIC_HOST_S") ? value("PUBLIC_HOST_S") : value("PUBLIC_HOST");
+    const hostShare = set("PUBLIC_HOST_SHARE") ? value("PUBLIC_HOST_SHARE") : value("PUBLIC_HOST");
+    const missing: Array<string> = REQUIRED_SUFFIXES.filter((suffix) => !set(suffix));
+    if (hostS === "" || hostShare === "") {
+      missing.unshift(
+        ...(set("PUBLIC_HOST")
+          ? []
+          : ["PUBLIC_HOST (or both PUBLIC_HOST_S and PUBLIC_HOST_SHARE)"]),
+      );
+    }
     if (missing.length > 0) {
       return yield* Effect.fail(
         fail(
-          `internet sharing needs every one of PRESSBED_${REQUIRED_SUFFIXES.join(", PRESSBED_")}; missing PRESSBED_${missing.join(", PRESSBED_")}`,
+          `internet sharing needs PRESSBED_PUBLIC_HOST (or both PRESSBED_PUBLIC_HOST_S and PRESSBED_PUBLIC_HOST_SHARE) and every one of PRESSBED_${REQUIRED_SUFFIXES.join(", PRESSBED_")}; missing PRESSBED_${missing.join(", PRESSBED_")}`,
         ),
       );
     }
-    const value = (suffix: string): string => values[suffix] ?? "";
+
+    let sweepIntervalMs: number | undefined;
+    if (set("PUBLIC_SWEEP_INTERVAL")) {
+      sweepIntervalMs = parseSweepInterval(value("PUBLIC_SWEEP_INTERVAL"));
+      if (sweepIntervalMs === undefined) {
+        return yield* Effect.fail(
+          fail(
+            "PRESSBED_PUBLIC_SWEEP_INTERVAL must be whole seconds or a count with s, m or h (for example 900, 15m, 1h), from 1 minute to 7 days",
+          ),
+        );
+      }
+    }
 
     /** A secret file: a regular file with no group or other permission bit. */
     const readSecret = (suffix: string, what: string) =>
@@ -154,8 +208,8 @@ export const loadPublicShareSettings = <E>(options: {
 
     const config = yield* Schema.decodeUnknownEffect(PublicConfig)({
       hosts: {
-        s: value("PUBLIC_HOST_S").toLowerCase(),
-        share: value("PUBLIC_HOST_SHARE").toLowerCase(),
+        s: hostS.toLowerCase(),
+        share: hostShare.toLowerCase(),
       },
       ...(aliasHosts !== undefined && aliasHosts.length > 0 ? { aliasHosts } : {}),
       ...(sandboxOrigin === undefined ? {} : { sandboxOrigin }),
@@ -197,5 +251,6 @@ export const loadPublicShareSettings = <E>(options: {
         ? expand(value("PUBLIC_STATE_DIR"))
         : `${options.dataDir.replace(/\/+$/u, "")}/public-share`,
       ...(apiBase === undefined ? {} : { apiBase }),
+      ...(sweepIntervalMs === undefined ? {} : { sweepIntervalMs }),
     } satisfies PublicShareSettings;
   });

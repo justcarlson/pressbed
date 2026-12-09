@@ -27,6 +27,7 @@ import { BodyReadError, makeWriteFence } from "./context.ts";
 import type { Ctx, ListenerSettings, Reply, Shared } from "./context.ts";
 import { PreviewCard } from "./preview-card.ts";
 import { makePublicShare } from "./public-share.ts";
+import { stderrLog, sweepLoop } from "./public-share-sweep.ts";
 import { splitTarget } from "./pyurl.ts";
 import { prefixOf } from "./reply.ts";
 import { LOOPBACK_ADDRESSES, deriveSessionSecret, tsNetOrigin } from "./security.ts";
@@ -352,6 +353,17 @@ export const serve = (
       config.publicShare === undefined
         ? undefined
         : yield* makePublicShare(config.publicShare, writeFence);
+    // The optional expiry sweep timer. Off unless PRESSBED_PUBLIC_SWEEP_INTERVAL is set.
+    if (publicShare !== undefined && config.publicShare?.sweepIntervalMs !== undefined) {
+      yield* Effect.forkScoped(
+        sweepLoop({
+          intervalMs: config.publicShare.sweepIntervalMs,
+          fence: writeFence,
+          sweep: publicShare.sweep,
+          log: stderrLog,
+        }),
+      );
+    }
 
     const shared: Shared = {
       config,

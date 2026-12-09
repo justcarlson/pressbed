@@ -83,6 +83,41 @@ export class RBACPolicy {
   /** The policy of a data folder that has no `rbac-policy.json`. */
   static readonly open: RBACPolicy = new RBACPolicy(null);
 
+  /**
+   * A small-team policy from two email lists (`PRESSBED_ADMIN_EMAILS`, `PRESSBED_VIEWER_EMAILS`).
+   *
+   * The policy is `configured` and deny by default: a user with no listed email gets no roles. An
+   * email rule matches only a verified, well-formed address (see `resolve`). An admin gets the
+   * instance `admin` role and `admin` on the default workspace; a viewer gets `viewer` there. An
+   * address on both lists keeps the higher role. Each address must be a valid email.
+   */
+  static fromEmails(lists: {
+    readonly admins: ReadonlyArray<string>;
+    readonly viewers: ReadonlyArray<string>;
+  }): RBACPolicy {
+    const workspace = "owner";
+    const clean = (emails: ReadonlyArray<string>) => [
+      ...new Set(emails.map((email) => email.trim().toLowerCase()).filter((email) => email !== "")),
+    ];
+    return new RBACPolicy({
+      legacy_workspace: workspace,
+      default_workspace: workspace,
+      rules: [
+        ...clean(lists.admins).map((email) => ({
+          match: { email },
+          instance_role: "admin" as const,
+          workspaces: { [workspace]: "admin" as const },
+          default_workspace: workspace,
+        })),
+        ...clean(lists.viewers).map((email) => ({
+          match: { email },
+          workspaces: { [workspace]: "viewer" as const },
+          default_workspace: workspace,
+        })),
+      ],
+    });
+  }
+
   /** Load a policy file. An unreadable file or an invalid policy is a `PolicyLoadError`. */
   static load(path: string | null | undefined): Effect.Effect<RBACPolicy, PolicyLoadError> {
     if (path === null || path === undefined || path === "") {

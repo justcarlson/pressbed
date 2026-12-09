@@ -1455,15 +1455,16 @@ const sandboxFlow = async (browser: Browser): Promise<void> => {
       sandboxRequests.push(url.pathname);
       const key = url.pathname.slice(1);
       const hdrs = headersFor(sandboxHeaders, url.pathname);
-      const body = sandboxSite.get(key);
+      const body = sandboxSite.get(key) ?? sandboxSite.get(`${key}.html`);
       if (body === undefined) {
         res.writeHead(404, { ...Object.fromEntries(hdrs), "content-type": MIME[".html"] ?? "" });
         res.end("not found");
         return;
       }
+      const ext = extname(sandboxSite.has(key) ? key : `${key}.html`);
       res.writeHead(200, {
         ...Object.fromEntries(hdrs),
-        "content-type": MIME[extname(key)] ?? "application/octet-stream",
+        "content-type": MIME[ext] ?? "application/octet-stream",
       });
       res.end(body);
     });
@@ -1707,11 +1708,11 @@ const sandboxFlow = async (browser: Browser): Promise<void> => {
     );
     check(
       "sandbox: runner served from separate sandbox origin",
-      sandboxRequests.includes("/v1/sandbox.html"),
+      sandboxRequests.includes("/v1/sandbox"),
     );
 
-    // Direct top-level visit to sandbox.html stays blank.
-    const directResp = await page.goto(`${sandboxOrigin}/v1/sandbox.html`);
+    // Direct top-level visit to /v1/sandbox stays blank.
+    const directResp = await page.goto(`${sandboxOrigin}/v1/sandbox`);
     const sbCsp = directResp?.headers()["content-security-policy"] ?? "";
     check(
       "sandbox: runner HTTP header enforces opaque sandbox and frame-ancestors",

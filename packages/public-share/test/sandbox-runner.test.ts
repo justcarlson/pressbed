@@ -13,6 +13,7 @@ import { deploySandbox } from "../src/ops.ts";
 import { buildPublicBundle, verifyPublicBundle } from "../src/public-bundle.ts";
 import {
   SANDBOX_RUNNER_PATH,
+  SANDBOX_RUNNER_ROUTE,
   buildSandboxHeaders,
   buildSandboxRunnerHtml,
   buildSandboxSite,
@@ -71,6 +72,7 @@ describe("cross-origin sandbox runner", () => {
 
     const headers = buildSandboxHeaders(origins);
     expect(headers).toContain("Content-Security-Policy: sandbox; default-src 'none'");
+    expect(headers).toContain(`/${SANDBOX_RUNNER_ROUTE}`);
     expect(headers).toContain(`/${SANDBOX_RUNNER_PATH}`);
     expect(headers).toContain(`Content-Security-Policy: ${csp}`);
 
@@ -220,7 +222,7 @@ describe("cross-origin sandbox runner", () => {
       );
       expect(first.created).toBe(true);
       expect(first.origin).toBe("https://pressbed-sandbox.pages.dev");
-      expect(first.runnerUrl).toBe("https://pressbed-sandbox.pages.dev/v1/sandbox.html");
+      expect(first.runnerUrl).toBe("https://pressbed-sandbox.pages.dev/v1/sandbox");
       expect(fake.latest(SANDBOX_RUNNER_PATH)).toContain("pb-sandbox-ready");
       const headersText = yield* Effect.promise(
         () => fake.headersFile?.text() ?? Promise.resolve(""),

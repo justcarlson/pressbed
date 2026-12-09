@@ -50,7 +50,7 @@ import {
 } from "./pages-client.ts";
 import type { PagesOptions, PagesTarget } from "./pages-client.ts";
 import { buildPublicBundle } from "./public-bundle.ts";
-import { buildSandboxSite, SANDBOX_RUNNER_PATH } from "./sandbox-runner.ts";
+import { buildSandboxSite, SANDBOX_RUNNER_ROUTE } from "./sandbox-runner.ts";
 import { DEFAULT_RULES, loadScannerRules, scanPages } from "./scanner.ts";
 import type { ScanRule } from "./scanner.ts";
 import {
@@ -808,7 +808,7 @@ export const deploySandbox = (
       created: ensured.created,
       deploymentId: deployment.id,
       origin,
-      runnerUrl: `${origin}/${SANDBOX_RUNNER_PATH}`,
+      runnerUrl: `${origin}/${SANDBOX_RUNNER_ROUTE}`,
       allowedOrigins,
     };
   });

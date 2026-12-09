@@ -19,9 +19,10 @@ import { canonicalRedirectHost, redirectAliasHosts } from "./schema.ts";
 import type { PublicConfig } from "./schema.ts";
 
 export const SANDBOX_RUNNER_PATH = "v1/sandbox.html";
+export const SANDBOX_RUNNER_ROUTE = "v1/sandbox";
 
 export const sandboxRunnerUrl = (sandboxOrigin: string): string =>
-  `${sandboxOrigin}/${SANDBOX_RUNNER_PATH}`;
+  `${sandboxOrigin}/${SANDBOX_RUNNER_ROUTE}`;
 
 const sha256Base64 = (text: string): string =>
   createHash("sha256").update(text, "utf8").digest("base64");
@@ -154,20 +155,24 @@ const SANDBOX_INERT_HTML = [
   "",
 ].join("\n");
 
-export const buildSandboxHeaders = (allowedOrigins: ReadonlyArray<string>): string =>
-  [
+export const buildSandboxHeaders = (allowedOrigins: ReadonlyArray<string>): string => {
+  const csp = sandboxRunnerCsp(allowedOrigins);
+  return [
     "/*",
     "  X-Robots-Tag: noindex, nofollow, noarchive",
     "  Referrer-Policy: no-referrer",
     "  X-Content-Type-Options: nosniff",
     "  Content-Security-Policy: sandbox; default-src 'none'",
     "",
-    `/${SANDBOX_RUNNER_PATH}`,
-    "  ! Content-Security-Policy",
-    `  Content-Security-Policy: ${sandboxRunnerCsp(allowedOrigins)}`,
-    "  Cache-Control: public, max-age=300, must-revalidate",
-    "",
+    ...[`/${SANDBOX_RUNNER_ROUTE}`, `/${SANDBOX_RUNNER_PATH}`].flatMap((route) => [
+      route,
+      "  ! Content-Security-Policy",
+      `  Content-Security-Policy: ${csp}`,
+      "  Cache-Control: public, max-age=300, must-revalidate",
+      "",
+    ]),
   ].join("\n");
+};
 
 /** Build the complete static site for the separate Cloudflare Pages sandbox project. */
 export const buildSandboxSite = (

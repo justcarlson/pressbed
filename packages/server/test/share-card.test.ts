@@ -4,7 +4,7 @@
  * interaction, `/share/` 302 redirects, multi-page `og:url`, and bounded `PreviewCard` caching.
  */
 import { assert, describe, it } from "@effect/vitest";
-import { PreviewPng, PreviewPngV2 } from "@pressbed/core";
+import { PreviewPng, PreviewPngV2, PreviewPngV3 } from "@pressbed/core";
 import { Effect } from "effect";
 import { createHash } from "node:crypto";
 import { PreviewCard } from "../src/http/preview-card.ts";
@@ -93,37 +93,55 @@ describe("PreviewCard service", () => {
       };
       const service = yield* PreviewCard.make();
       const classic = yield* service.render(card, "classic-v1");
-      const v2 = yield* service.render(card);
+      const v2 = yield* service.render(card, "pressbed-v2");
+      const v3 = yield* service.render(card);
       assert.deepStrictEqual(classic, PreviewPng.previewPng("Roadmap", "docs.test"));
       assert.deepStrictEqual(v2, PreviewPngV2.previewPngV2(card));
-      assert.notStrictEqual(sha256(v2), sha256(classic));
+      assert.deepStrictEqual(v3, PreviewPngV3.previewPngV3({ kind: "draft", title: "Roadmap" }));
+      assert.strictEqual(new Set([sha256(v3), sha256(v2), sha256(classic)]).size, 3);
       // The same key again is the same cached object, per renderer.
+      assert.strictEqual(yield* service.render(card, "pressbed-v3"), v3);
       assert.strictEqual(yield* service.render(card, "pressbed-v2"), v2);
       assert.strictEqual(yield* service.render(card, "classic-v1"), classic);
 
-      // A server default of classic-v1 is the rollback: calls that name no renderer use it.
+      // A server default of pressbed-v2 or classic-v1 is the rollback.
+      const v2Default = yield* PreviewCard.make({ rendererVersion: "pressbed-v2" });
+      assert.deepStrictEqual(yield* v2Default.render(card), v2);
       const classicDefault = yield* PreviewCard.make({ rendererVersion: "classic-v1" });
       assert.deepStrictEqual(yield* classicDefault.render(card), classic);
-      assert.deepStrictEqual(yield* classicDefault.render(card, "pressbed-v2"), v2);
+      assert.deepStrictEqual(yield* classicDefault.render(card, "pressbed-v3"), v3);
     }),
   );
 
-  it.effect("keys the card by subtitle and versionLabel, and classic ignores both", () =>
-    Effect.gen(function* () {
-      const service = yield* PreviewCard.make();
-      const base = { title: "Roadmap", host: "docs.test" };
-      const plain = yield* service.render(base);
-      const withSubtitle = yield* service.render({ ...base, subtitle: "Plan" });
-      const withVersion = yield* service.render({ ...base, versionLabel: "v3" });
-      assert.strictEqual(
-        new Set([sha256(plain), sha256(withSubtitle), sha256(withVersion)]).size,
-        3,
-      );
-      assert.deepStrictEqual(
-        yield* service.render({ ...base, subtitle: "Plan", versionLabel: "v3" }, "classic-v1"),
-        PreviewPng.previewPng("Roadmap", "docs.test"),
-      );
-    }),
+  it.effect(
+    "keys pressbed-v2 by subtitle and versionLabel, while pressbed-v3 keys by kind and title",
+    () =>
+      Effect.gen(function* () {
+        const service = yield* PreviewCard.make();
+        const base = { title: "Roadmap", host: "docs.test" };
+        const plainV2 = yield* service.render(base, "pressbed-v2");
+        const withSubtitleV2 = yield* service.render({ ...base, subtitle: "Plan" }, "pressbed-v2");
+        const withVersionV2 = yield* service.render({ ...base, versionLabel: "v3" }, "pressbed-v2");
+        assert.strictEqual(
+          new Set([sha256(plainV2), sha256(withSubtitleV2), sha256(withVersionV2)]).size,
+          3,
+        );
+        const draftV3 = yield* service.render(base, "pressbed-v3");
+        // pressbed-v3 ignores host, subtitle, and versionLabel so one title shares one cache entry.
+        assert.strictEqual(
+          yield* service.render(
+            { title: "Roadmap", host: "other.test", subtitle: "Plan", versionLabel: "v3" },
+            "pressbed-v3",
+          ),
+          draftV3,
+        );
+        const publicV3 = yield* service.render({ ...base, kind: "public" }, "pressbed-v3");
+        assert.notStrictEqual(sha256(draftV3), sha256(publicV3));
+        assert.deepStrictEqual(
+          yield* service.render({ ...base, subtitle: "Plan", versionLabel: "v3" }, "classic-v1"),
+          PreviewPng.previewPng("Roadmap", "docs.test"),
+        );
+      }),
   );
 });
 
@@ -165,12 +183,12 @@ describe("canonical share cards and headers", () => {
             assert.include(res.text, `<meta property="og:url" content="${expectedUrl}">`, path);
             assert.include(
               res.text,
-              `<meta property="og:image" content="${base}/d/${draftId}/v/1/preview.png?card=pressbed-v2">`,
+              `<meta property="og:image" content="${base}/d/${draftId}/v/1/preview.png?card=pressbed-v3">`,
               path,
             );
             assert.include(
               res.text,
-              `<meta name="twitter:image" content="${base}/d/${draftId}/v/1/preview.png?card=pressbed-v2">`,
+              `<meta name="twitter:image" content="${base}/d/${draftId}/v/1/preview.png?card=pressbed-v3">`,
               path,
             );
             assert.include(
@@ -218,12 +236,7 @@ describe("canonical share cards and headers", () => {
           assert.strictEqual(png.headers["vary"], "Cookie, Authorization, Tailscale-User-Login");
           assert.deepStrictEqual(
             new Uint8Array(png.bytes),
-            PreviewPngV2.previewPngV2({
-              title: "Roadmap",
-              host: "127.0.0.1",
-              subtitle: "Quarterly plan & milestones",
-              versionLabel: "v1",
-            }),
+            PreviewPngV3.previewPngV3({ kind: "draft", title: "Roadmap" }),
           );
         }),
     );
@@ -422,41 +435,63 @@ describe("PRESSBED_PREVIEW_RENDERER", () => {
   };
 
   it.layer(serverLayer())("default server", (it) => {
-    it.effect(
-      "serves pressbed-v2 cards, shows the subtitle on the latest version only, and ignores ?card=",
-      () =>
-        Effect.gen(function* () {
-          const server = yield* Server;
-          const draftId = yield* publishTwo(server);
+    it.effect("serves pressbed-v3 Horizon cards by default and ignores ?card=", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const draftId = yield* publishTwo(server);
 
-          // Version 2 is the latest: it carries the draft title, description and its label.
-          assert.deepStrictEqual(
-            yield* png(server, `/d/${draftId}/v/2/preview.png`),
-            PreviewPngV2.previewPngV2({
-              title: "Roadmap two",
-              host,
-              subtitle: "Newer plan",
-              versionLabel: "v2",
-            }),
-          );
-          // Version 1 is not the latest: the title comes from its HTML and the subtitle is gone.
-          assert.deepStrictEqual(
-            yield* png(server, `/d/${draftId}/v/1/preview.png`),
-            PreviewPngV2.previewPngV2({ title: "Roadmap", host, versionLabel: "v1" }),
-          );
-          // A query parameter never picks the renderer.
-          assert.deepStrictEqual(
-            yield* png(server, `/d/${draftId}/v/2/preview.png?card=classic-v1`),
-            yield* png(server, `/d/${draftId}/v/2/preview.png`),
-          );
-          // The og:image and twitter:image URLs name the renderer, so a swap busts unfurl caches.
-          const page = yield* view(server, `/d/${draftId}/share`);
-          for (const tag of cardUrls(server, draftId, "pressbed-v2")) {
-            assert.include(page.text, tag);
-          }
-        }),
+        assert.deepStrictEqual(
+          yield* png(server, `/d/${draftId}/v/2/preview.png`),
+          PreviewPngV3.previewPngV3({ kind: "draft", title: "Roadmap two" }),
+        );
+        assert.deepStrictEqual(
+          yield* png(server, `/d/${draftId}/v/1/preview.png`),
+          PreviewPngV3.previewPngV3({ kind: "draft", title: "Roadmap" }),
+        );
+        // A query parameter never picks the renderer.
+        assert.deepStrictEqual(
+          yield* png(server, `/d/${draftId}/v/2/preview.png?card=classic-v1`),
+          yield* png(server, `/d/${draftId}/v/2/preview.png`),
+        );
+        // The og:image and twitter:image URLs name the renderer, so a swap busts unfurl caches.
+        const page = yield* view(server, `/d/${draftId}/share`);
+        for (const tag of cardUrls(server, draftId, "pressbed-v3")) {
+          assert.include(page.text, tag);
+        }
+      }),
     );
   });
+
+  it.layer(serverLayer({ env: { PRESSBED_PREVIEW_RENDERER: "pressbed-v2" } }))(
+    "pressbed-v2 rollback server",
+    (it) => {
+      it.effect(
+        "serves pressbed-v2 cards, shows the subtitle on the latest version only, and ignores ?card=",
+        () =>
+          Effect.gen(function* () {
+            const server = yield* Server;
+            const draftId = yield* publishTwo(server);
+            assert.deepStrictEqual(
+              yield* png(server, `/d/${draftId}/v/2/preview.png`),
+              PreviewPngV2.previewPngV2({
+                title: "Roadmap two",
+                host,
+                subtitle: "Newer plan",
+                versionLabel: "v2",
+              }),
+            );
+            assert.deepStrictEqual(
+              yield* png(server, `/d/${draftId}/v/1/preview.png`),
+              PreviewPngV2.previewPngV2({ title: "Roadmap", host, versionLabel: "v1" }),
+            );
+            const page = yield* view(server, `/d/${draftId}/share`);
+            for (const tag of cardUrls(server, draftId, "pressbed-v2")) {
+              assert.include(page.text, tag);
+            }
+          }),
+      );
+    },
+  );
 
   it.layer(serverLayer({ env: { PRESSBED_PREVIEW_RENDERER: "classic-v1" } }))(
     "classic-v1 rollback server",
@@ -489,7 +524,7 @@ describe("PRESSBED_PREVIEW_RENDERER", () => {
         startServer({ env: { PRESSBED_PREVIEW_RENDERER: "next-v3" } }),
       ).pipe(Effect.flip);
       assert.include(failure.message, "PRESSBED_PREVIEW_RENDERER: invalid value 'next-v3'");
-      assert.include(failure.message, "'classic-v1', 'pressbed-v2'");
+      assert.include(failure.message, "'classic-v1', 'pressbed-v2', 'pressbed-v3'");
     }),
   );
 });

@@ -207,3 +207,15 @@ in "Dashboard fonts" above. No font service is contacted at runtime.
   (https://scripts.sil.org/OFL).
 - Noto Color Emoji 2.057, reduced to small indexed-color sprites.
   Copyright 2022 Google Inc. (http://scripts.sil.org/OFL).
+
+## Pressbed v3 preview card font
+
+The `pressbed-v3` (Horizon) preview card renderer in `packages/core/src/preview-atlases/openmono-bold.ts`
+embeds glyph data baked from OpenMono Nerd Bold (`scripts/fonts/openmono-bold.woff2`).
+It uses the SIL Open Font License, Version 1.1 (license text in "Dashboard fonts" above), with
+GNU Unifont and Noto Color Emoji as fallbacks.
+
+- OpenMono Nerd Bold (Version 1.001).
+  Copyright 2015-2026, Renzhi Li (aka. Belleve Invis, belleve@typeof.net).
+  Copyright 2025, Ahmed Hatem (https://github.com/ahatem).
+  Copyright 2026, Anomaly.

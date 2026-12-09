@@ -62,6 +62,13 @@ SANS_RANGES = [
     (0x2212, 0x2212), (0x2260, 0x2265),
 ]
 MONO_RANGES = [(0x20, 0x7E), (0xA0, 0x17F), (0x2010, 0x2027), (0x2190, 0x2193), (0x2212, 0x2212)]
+OPENMONO_EM = 64  # larger SDF for 64-200 px display titles so square corners stay sharp
+OPENMONO_SPREAD = 6
+OPENMONO_RANGES = [
+    (0x20, 0x7E), (0xA0, 0x17F), (0x2010, 0x2027), (0x2030, 0x205E),
+    (0x20A0, 0x20BF), (0x2122, 0x2122), (0x2190, 0x2193), (0x2212, 0x2212),
+    (0x2260, 0x2265),
+]
 
 # Unifont: skip surrogates and private use, and the two blocks that cost 145 KB for little use.
 UNIFONT_SKIP = [(0xD800, 0xF8FF), (0x3400, 0x4DBF), (0xA000, 0xA4CF), (0xFFF0, 0xFFFC), (0xFFFE, 0xFFFF)]
@@ -104,23 +111,31 @@ def write_module(name: str, const: str, blob: bytes, doc: str) -> int:
     return len(text)
 
 
-def instance(path: Path, weight: int) -> Path:
+def instance(path: Path, weight: int | None) -> Path:
     font = TTFont(path)
-    instancer.instantiateVariableFont(font, {"wght": weight}, inplace=True)
-    out = Path(tempfile.gettempdir()) / f"preview-atlas-{path.stem}-{weight}.ttf"
+    if weight is not None and "fvar" in font:
+        instancer.instantiateVariableFont(font, {"wght": weight}, inplace=True)
+    suffix = f"-{weight}" if weight is not None else ""
+    out = Path(tempfile.gettempdir()) / f"preview-atlas-{path.stem}{suffix}.ttf"
     font.flavor = None
     font.save(out)
     return out
 
 
-def bake_sdf(path: Path, weight: int, ranges: list[tuple[int, int]]) -> bytes:
+def bake_sdf(
+    path: Path,
+    weight: int | None,
+    ranges: list[tuple[int, int]],
+    em: int = SDF_EM,
+    spread: int = SPREAD,
+) -> bytes:
     ttf = instance(path, weight)
     tt = TTFont(ttf)
     cmap = tt.getBestCmap()
     hmtx = tt["hmtx"]
     upem = tt["head"].unitsPerEm
     assert upem == 1000, upem
-    pil = ImageFont.truetype(str(ttf), SDF_EM * OVER, layout_engine=ImageFont.Layout.BASIC)
+    pil = ImageFont.truetype(str(ttf), em * OVER, layout_engine=ImageFont.Layout.BASIC)
     records: list[tuple] = []
     planes: list[bytes] = []
     offset = 0
@@ -128,7 +143,7 @@ def bake_sdf(path: Path, weight: int, ranges: list[tuple[int, int]]) -> bytes:
         ch = chr(cp)
         advance = hmtx[cmap[cp]][0]
         bbox = pil.getbbox(ch, anchor="ls")
-        pad = (SPREAD + 1) * OVER
+        pad = (spread + 1) * OVER
         if bbox is None or bbox[2] <= bbox[0] or bbox[3] <= bbox[1]:
             records.append((cp, advance, 0, 0, 0, 0, offset))
             continue
@@ -146,7 +161,7 @@ def bake_sdf(path: Path, weight: int, ranges: list[tuple[int, int]]) -> bytes:
         small = dist.reshape(h // OVER, OVER, w // OVER, OVER)[:, OVER // 2 - 1 : OVER // 2 + 1][
             :, :, :, OVER // 2 - 1 : OVER // 2 + 1
         ].mean(axis=(1, 3)) / OVER
-        value = np.clip(np.rint(127.5 + small * 127.5 / SPREAD), 0, 255).astype(np.uint8)
+        value = np.clip(np.rint(127.5 + small * 127.5 / spread), 0, 255).astype(np.uint8)
         # Trim empty (all-outside) border rows and columns.
         rows = np.where((value > 0).any(axis=1))[0]
         cols = np.where((value > 0).any(axis=0))[0]
@@ -157,7 +172,7 @@ def bake_sdf(path: Path, weight: int, ranges: list[tuple[int, int]]) -> bytes:
         records.append((cp, advance, bx, by, value.shape[1], value.shape[0], offset))
         planes.append(data)
         offset += len(data)
-    head = struct.pack("<BBH", SDF_EM, SPREAD, len(records))
+    head = struct.pack("<BBH", em, spread, len(records))
     body = b"".join(struct.pack("<HHhhHHI", *r) for r in records)
     return head + body + b"".join(planes)
 
@@ -243,11 +258,28 @@ def bake_emoji(font_path: Path, size: int, colors: int) -> bytes:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--unifont-hex", type=Path, required=True)
-    parser.add_argument("--emoji-font", type=Path, required=True)
+    parser.add_argument("--unifont-hex", type=Path)
+    parser.add_argument("--emoji-font", type=Path)
     parser.add_argument("--emoji-size", type=int, default=48)
     parser.add_argument("--emoji-colors", type=int, default=160)
+    parser.add_argument("--openmono-only", action="store_true")
     args = parser.parse_args()
+
+    write_module(
+        "openmono-bold.ts", "OPENMONO_BOLD_ATLAS_BASE64",
+        bake_sdf(
+            ROOT / "scripts" / "fonts" / "openmono-bold.woff2",
+            None,
+            OPENMONO_RANGES,
+            em=OPENMONO_EM,
+            spread=OPENMONO_SPREAD,
+        ),
+        f"OpenMono Nerd Bold signed-distance atlas ({OPENMONO_EM}px em, spread {OPENMONO_SPREAD}). SIL OFL 1.1.",
+    )
+    if args.openmono_only:
+        return 0
+    if args.unifont_hex is None or args.emoji_font is None:
+        parser.error("--unifont-hex and --emoji-font are required unless --openmono-only is set")
 
     write_module(
         "geist-sans.ts", "GEIST_SANS_ATLAS_BASE64",

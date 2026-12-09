@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { Miniflare } from "miniflare";
-import { PreviewPng, PreviewPngV2 } from "@pressbed/core";
+import { PreviewPng, PreviewPngV2, PreviewPngV3 } from "@pressbed/core";
 import {
   SnapshotJson,
   exportSnapshot,
@@ -455,16 +455,38 @@ describe("Share card renderer on workerd", () => {
   };
 
   it(
-    "renders pressbed-v2 PNG bytes identical to Node by default",
+    "renders pressbed-v3 PNG bytes identical to Node by default",
     () =>
-      withInstance(script, { PRESSBED_TOKEN: TOKEN, PRESSBED_BASE_URL: ORIGIN }, async (v2) => {
-        const id = await publish(v2);
-        const bytes = await fetchPng(v2, `/d/${id}/v/1/preview.png`);
-        assert.strictEqual(sha256(bytes), sha256(PreviewPngV2.previewPngV2(card)));
+      withInstance(script, { PRESSBED_TOKEN: TOKEN, PRESSBED_BASE_URL: ORIGIN }, async (v3) => {
+        const id = await publish(v3);
+        const bytes = await fetchPng(v3, `/d/${id}/v/1/preview.png`);
+        assert.strictEqual(
+          sha256(bytes),
+          sha256(PreviewPngV3.previewPngV3({ kind: "draft", title: card.title })),
+        );
         // A query parameter never picks the renderer.
-        const probed = await fetchPng(v2, `/d/${id}/v/1/preview.png?card=classic-v1`);
+        const probed = await fetchPng(v3, `/d/${id}/v/1/preview.png?card=classic-v1`);
         assert.strictEqual(sha256(probed), sha256(bytes));
       }),
+    120_000,
+  );
+
+  it(
+    "rolls back to pressbed-v2 bytes with PRESSBED_PREVIEW_RENDERER=pressbed-v2",
+    () =>
+      withInstance(
+        script,
+        {
+          PRESSBED_TOKEN: TOKEN,
+          PRESSBED_BASE_URL: ORIGIN,
+          PRESSBED_PREVIEW_RENDERER: "pressbed-v2",
+        },
+        async (v2) => {
+          const id = await publish(v2);
+          const bytes = await fetchPng(v2, `/d/${id}/v/1/preview.png`);
+          assert.strictEqual(sha256(bytes), sha256(PreviewPngV2.previewPngV2(card)));
+        },
+      ),
     120_000,
   );
 

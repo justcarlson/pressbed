@@ -10,7 +10,7 @@ import * as Atlas from "./preview-atlas-v2.ts";
 /** Raw input is cut at this many UTF-16 code units before any other work. */
 export const MAX_RAW_UNITS = 2048;
 
-export type FontId = "sans" | "mono";
+export type FontId = "sans" | "mono" | "openmono";
 
 /** A glyph to draw, resolved from the atlas chain Geist, then Unifont, then emoji. */
 export type GlyphRef =
@@ -118,7 +118,11 @@ export const graphemes = (text: string): ReadonlyArray<string> =>
 export const prepare = (raw: string): ReadonlyArray<string> =>
   graphemes(shapeArabic(cleanText(raw)));
 
-const clusterCaches: Record<FontId, Map<string, Cluster>> = { sans: new Map(), mono: new Map() };
+const clusterCaches: Record<FontId, Map<string, Cluster>> = {
+  sans: new Map(),
+  mono: new Map(),
+  openmono: new Map(),
+};
 
 const NONE: GlyphRef = { kind: "none" };
 
@@ -133,15 +137,19 @@ const resolveCluster = (grapheme: string, font: FontId): Cluster => {
     const index = sprites.keys.get(first);
     if (index !== undefined) return { glyph: { kind: "emoji", index }, advance: EMOJI_ADVANCE };
   }
-  const primary = font === "mono" ? Atlas.geistMono() : Atlas.geistSans();
-  const secondary = font === "mono" ? Atlas.geistSans() : Atlas.geistMono();
-  const own = primary.glyphs.get(first);
-  if (own !== undefined) {
-    return { glyph: { kind: "sdf", atlas: primary, glyph: own }, advance: own.advance };
-  }
-  const other = secondary.glyphs.get(first);
-  if (other !== undefined && first > 0x20) {
-    return { glyph: { kind: "sdf", atlas: secondary, glyph: other }, advance: other.advance };
+  const chain =
+    font === "openmono"
+      ? [Atlas.openmonoBold(), Atlas.geistMono(), Atlas.geistSans()]
+      : font === "mono"
+        ? [Atlas.geistMono(), Atlas.geistSans()]
+        : [Atlas.geistSans(), Atlas.geistMono()];
+  for (let index = 0; index < chain.length; index++) {
+    const atlas = chain[index]!;
+    if (index > 0 && first <= 0x20) continue;
+    const glyph = atlas.glyphs.get(first);
+    if (glyph !== undefined) {
+      return { glyph: { kind: "sdf", atlas, glyph }, advance: glyph.advance };
+    }
   }
   if (first <= 0xffff) {
     const bitmaps = Atlas.unifont();

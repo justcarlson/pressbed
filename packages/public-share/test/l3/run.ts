@@ -1627,6 +1627,37 @@ const sandboxFlow = async (browser: Browser): Promise<void> => {
         (await frame.locator("#ext-link").getAttribute("rel")) === "noopener noreferrer",
     );
     check("sandbox Mode 2: no horizontal overflow", await noOverflow(page));
+    const edgeCheck = await page.evaluate(() => {
+      const edge = document.getElementById("pb-edge");
+      const sandbox = document.getElementById("pb-sandbox");
+      if (edge === null || sandbox === null) return null;
+      const edgeRect = edge.getBoundingClientRect();
+      const boxRect = sandbox.getBoundingClientRect();
+      const cs = getComputedStyle(edge);
+      return {
+        position: cs.position,
+        pointerEvents: cs.pointerEvents,
+        bg: cs.backgroundColor,
+        top: edgeRect.top,
+        height: edgeRect.height,
+        width: edgeRect.width,
+        vw: document.documentElement.clientWidth,
+        iframeTop: boxRect.top,
+        edgeBottom: edgeRect.bottom,
+      };
+    });
+    check(
+      "sandbox Mode 2: opaque fixed top edge sentinel sits above iframe without overlap",
+      edgeCheck !== null &&
+        edgeCheck.position === "fixed" &&
+        edgeCheck.pointerEvents === "none" &&
+        edgeCheck.top === 0 &&
+        edgeCheck.height >= 5 &&
+        edgeCheck.width >= edgeCheck.vw - 1 &&
+        edgeCheck.bg !== "rgba(0, 0, 0, 0)" &&
+        edgeCheck.iframeTop >= edgeCheck.edgeBottom - 0.5,
+      JSON.stringify(edgeCheck),
+    );
     await shot(page, "sandbox-mode2-interactive", view, "dark");
 
     // Multi-page internal navigation from scripted page -> static sibling page
@@ -1687,6 +1718,28 @@ const sandboxFlow = async (browser: Browser): Promise<void> => {
       "sandbox Mode 1: outbound fetch blocked",
       e2eeProbes.fetchBlocked === true,
       e2eeProbesText,
+    );
+    const navCheck = await page.evaluate(() => {
+      const nav = document.getElementById("pb-nav");
+      if (nav === null) return null;
+      const cs = getComputedStyle(nav);
+      const r = nav.getBoundingClientRect();
+      return {
+        position: cs.position,
+        top: r.top,
+        bg: cs.backgroundColor,
+        width: r.width,
+        vw: document.documentElement.clientWidth,
+      };
+    });
+    check(
+      "sandbox Mode 1: top nav is sticky and opaque for Safari edge sampling",
+      navCheck !== null &&
+        navCheck.position === "sticky" &&
+        navCheck.top === 0 &&
+        navCheck.width >= navCheck.vw - 1 &&
+        navCheck.bg !== "rgba(0, 0, 0, 0)",
+      JSON.stringify(navCheck),
     );
 
     // Switch to static page 2 in Mode 1 and confirm frame drops back to sandbox=""

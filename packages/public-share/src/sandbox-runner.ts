@@ -295,8 +295,9 @@ const extractHeadMeta = (html: string): ExtractedHeadMeta => {
   let colorScheme: string | undefined;
   let description: string | undefined;
   const themeColors: Array<{ readonly content: string; readonly media: string | undefined }> = [];
-  let lightBg = "#FFFCF0";
-  let darkBg = "#100F0F";
+  let explicitLightBg: string | undefined;
+  let explicitDarkBg: string | undefined;
+  let fallbackBg: string | undefined;
 
   for (const el of elements) {
     if (el.tagName !== "meta") continue;
@@ -314,14 +315,16 @@ const extractHeadMeta = (html: string): ExtractedHeadMeta => {
       const media = el.attrs.find((a) => a.name === "media")?.value.trim();
       themeColors.push({ content, media: media === "" ? undefined : media });
       if (media !== undefined && /prefers-color-scheme\s*:\s*dark/iu.test(media)) {
-        darkBg = content;
+        explicitDarkBg = content;
       } else if (media !== undefined && /prefers-color-scheme\s*:\s*light/iu.test(media)) {
-        lightBg = content;
-      } else if (media === undefined) {
-        lightBg = content;
+        explicitLightBg = content;
+      } else if (media === undefined || media === "") {
+        fallbackBg = content;
       }
     }
   }
+  const lightBg = explicitLightBg ?? fallbackBg ?? "#FFFCF0";
+  const darkBg = explicitDarkBg ?? fallbackBg ?? "#100F0F";
   return { colorScheme, description, themeColors, lightBg, darkBg };
 };
 
@@ -335,6 +338,13 @@ export interface PublicWrapperInput {
 /**
  * Wrap one scripted Mode 2 page in the zero-untrusted-JS host shell.
  * Share cards (`injectShareCard`) can be applied to the returned HTML directly.
+ *
+ * iOS 26/27 Safari (Liquid Glass) paints a soft progressive top-edge blur (`UIScrollEdgeEffect`,
+ * ~52pt) over the top of a viewport whenever WebKit's main-frame `fixedContainerEdges` hit-test
+ * at `(50%, 4px)` finds no full-width opaque fixed/sticky container. Because WebKit cannot inspect
+ * sticky headers inside the cross-origin `#pb-sandbox` iframe, `#pb-edge` places a 6px opaque
+ * fixed sentinel at `top: 0` (switching Safari to its hard, unblurred edge) and `body` pads the
+ * iframe below it plus horizontal/standalone safe-area insets.
  */
 export const buildPublicSandboxWrapper = (input: PublicWrapperInput): string => {
   const meta = extractHeadMeta(input.html);
@@ -350,10 +360,14 @@ export const buildPublicSandboxWrapper = (input: PublicWrapperInput): string => 
           `<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${meta.darkBg}">`,
         ];
   const style =
-    `:root{color-scheme:${esc(meta.colorScheme ?? "light dark")}}` +
-    `html,body{height:100%;margin:0;overflow:hidden;background:${meta.lightBg}}` +
-    `@media(prefers-color-scheme:dark){html,body{background:${meta.darkBg}}}` +
-    "#pb-sandbox{display:block;border:0;width:100%;height:100%;height:100dvh;background:transparent;color-scheme:inherit}" +
+    `:root{color-scheme:${esc(meta.colorScheme ?? "light dark")};--pb-bg:${meta.lightBg};--pb-safe-top:0px}` +
+    `@media(prefers-color-scheme:dark){:root{--pb-bg:${meta.darkBg}}}` +
+    "@media(display-mode:standalone){:root{--pb-safe-top:env(safe-area-inset-top,0px)}}" +
+    "*,*::before,*::after{box-sizing:border-box}" +
+    "html{height:100%;background:var(--pb-bg)}" +
+    "body{height:100%;height:100dvh;margin:0;overflow:hidden;display:flex;flex-direction:column;background:var(--pb-bg);padding:calc(6px + var(--pb-safe-top)) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}" +
+    "#pb-edge{position:fixed;top:0;left:0;right:0;height:calc(6px + var(--pb-safe-top));background:var(--pb-bg);pointer-events:none;z-index:1}" +
+    "#pb-sandbox{flex:1 1 auto;min-height:0;display:block;border:0;width:100%;background:transparent;color-scheme:inherit}" +
     "noscript{display:grid;min-height:100dvh;place-items:center;padding:24px;font:16px/1.5 system-ui,-apple-system,sans-serif;color:#1c1917}" +
     "@media(prefers-color-scheme:dark){noscript{color:#fafaf9}}";
   const payload = safeJson({
@@ -381,6 +395,7 @@ export const buildPublicSandboxWrapper = (input: PublicWrapperInput): string => 
     `<style>${style}</style>`,
     "</head>",
     "<body>",
+    '<div id="pb-edge" aria-hidden="true"></div>',
     `<iframe id="pb-sandbox" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="${esc(input.title)}"></iframe>`,
     "<noscript><main><p>JavaScript is required to view this interactive document.</p></main></noscript>",
     `<script type="application/json" id="pb-doc">${payload}</script>`,

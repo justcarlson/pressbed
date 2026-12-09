@@ -14,6 +14,7 @@ import { buildPublicBundle, verifyPublicBundle } from "../src/public-bundle.ts";
 import {
   SANDBOX_RUNNER_PATH,
   SANDBOX_RUNNER_ROUTE,
+  buildPublicSandboxWrapper,
   buildSandboxHeaders,
   buildSandboxRunnerHtml,
   buildSandboxSite,
@@ -144,6 +145,13 @@ describe("cross-origin sandbox runner", () => {
         expect(indexHtml).toContain('property="og:title"');
         expect(indexHtml).toContain('content="#FAF7F2"');
         expect(indexHtml).toContain('content="#151412"');
+        expect(indexHtml).toContain('<div id="pb-edge" aria-hidden="true"></div>');
+        expect(indexHtml).toContain(
+          "#pb-edge{position:fixed;top:0;left:0;right:0;height:calc(6px + var(--pb-safe-top));background:var(--pb-bg);pointer-events:none;z-index:1}",
+        );
+        expect(indexHtml).toContain(
+          "@media(display-mode:standalone){:root{--pb-safe-top:env(safe-area-inset-top,0px)}}",
+        );
         expect(indexHtml).toContain(
           'sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"',
         );
@@ -196,6 +204,18 @@ describe("cross-origin sandbox runner", () => {
     ]);
     expect(redirectAliasHosts(config)).toEqual(["s.example.test"]);
     expect(canonicalRedirectHost(config)).toBe("share.example.test");
+  });
+
+  it("applies a single media-less theme-color to both light and dark wrapper backgrounds", () => {
+    const wrapped = buildPublicSandboxWrapper({
+      title: "Dark Only",
+      html: page("<script>1</script>", '<meta name="theme-color" content="#0D1117">'),
+      navs: [],
+      config: sandboxConfig([]),
+    });
+    expect(wrapped).toContain("--pb-bg:#0D1117");
+    expect(wrapped).toContain("@media(prefers-color-scheme:dark){:root{--pb-bg:#0D1117}}");
+    expect(wrapped).toContain('<div id="pb-edge" aria-hidden="true"></div>');
   });
 
   it.effect("deploySandbox creates a missing Pages project and deploys the stateless runner", () =>

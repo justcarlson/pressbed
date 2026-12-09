@@ -406,6 +406,15 @@ describe("shell page", () => {
     expect(attr(status, "role")).toBe("status");
   });
 
+  it("keeps the top nav sticky and opaque for Safari edge sampling and scopes top safe-area to standalone", () => {
+    expect(style).toContain(
+      ".nav{flex:none;position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--ui);padding:var(--safe-top) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}",
+    );
+    expect(style).toContain(
+      "@media (display-mode:standalone){:root{--safe-top:env(safe-area-inset-top,0px)}}",
+    );
+  });
+
   it("is the same page for every share except the envelope block and card host", () => {
     const other = buildShellHtml({ envelope: locked, publicKeys, host: "s.example.test" });
     const strip = (text: string): string =>

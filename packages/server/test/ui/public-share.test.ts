@@ -479,6 +479,28 @@ layer(TestHost.layer(), { buildPerTest: true })("share panel: internet links", (
       yield* play.expect(Locator.attr("data-share-id", "sh-public")).toExist();
     }),
   );
+
+  it.effect("single canonical host hides the host picker and submits host=share", () =>
+    Effect.gen(function* () {
+      const unifiedProps = shareProps(
+        chrome(),
+        { title: "Launch plan", role: "owner", returnPath: "/dashboard", tab: "internet" },
+        sharingRaw({
+          publicSharing: block([], {
+            hosts: { s: "share.example.com", share: "share.example.com" },
+          }),
+        }),
+      );
+      const html = (yield* render(unifiedProps)).html;
+      assert.notInclude(html, "pb-public-host-label");
+
+      const s = yield* Story.make(ManagementApp, unifiedProps);
+      s.send(Msg.OpenedComposer({ mode: "e2ee" }))
+        .expectHas(RevealElement.make({ selector: ".pb-public-composer" }))
+        .resolve(RevealElement, Msg.Ignored());
+      assert.strictEqual(s.model.publicHost, "share");
+    }).pipe(Effect.scoped),
+  );
 });
 
 it.effect("Story: opening the composer scrolls it into view", () =>

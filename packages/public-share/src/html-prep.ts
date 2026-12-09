@@ -225,10 +225,19 @@ export interface PublicPrepNote {
   readonly what: "chrome" | "script" | "event-handler";
 }
 
+export interface PublicPrepOptions {
+  /** Keep validated inline scripts so the page can run inside the cross-origin sandbox runner. */
+  readonly preserveScripts?: boolean | undefined;
+}
+
 export interface PublicPrepResult {
   readonly pages: Readonly<Record<string, string>>;
   /** The bundle path of each source page. The entry page is always `index.html`. */
   readonly outputPaths: Readonly<Record<string, string>>;
+  /** Output paths (e.g. `index.html`) that retain executable inline scripts. */
+  readonly scriptedPages: ReadonlySet<string>;
+  /** Allowed clean relative navigation targets per scripted output path. */
+  readonly allowedNavs: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly notes: ReadonlyArray<PublicPrepNote>;
 }
 
@@ -271,18 +280,67 @@ const relativeUrl = (fromDir: string, target: string): string => {
   return trailing ? `${joined}/` : joined;
 };
 
-const publicEdits = (
-  node: Node,
-  page: string,
-  outputs: Readonly<Record<string, string>>,
-  edits: Edit[],
-  notes: PublicPrepNote[],
-): void => {
+interface PublicEditCtx {
+  readonly html: string;
+  readonly page: string;
+  readonly outputs: Readonly<Record<string, string>>;
+  readonly keepScripts: boolean;
+  readonly edits: Edit[];
+  readonly notes: PublicPrepNote[];
+  readonly navs: Set<string>;
+}
+
+const ensureBlankTarget = (node: Element, ctx: PublicEditCtx): void => {
+  const where = node.sourceCodeLocation;
+  const startTag = where?.startTag;
+  if (startTag === undefined) return;
+  const targetAttr = node.attrs.find((a) => a.name === "target");
+  const relAttr = node.attrs.find((a) => a.name === "rel");
+  const extra: string[] = [];
+
+  if (targetAttr === undefined) {
+    extra.push('target="_blank"');
+  } else if (targetAttr.value.trim().toLowerCase() !== "_blank") {
+    const loc = where?.attrs?.["target"];
+    if (loc !== undefined) {
+      ctx.edits.push({ start: loc.startOffset, end: loc.endOffset, text: 'target="_blank"' });
+    }
+  }
+
+  if (relAttr === undefined) {
+    extra.push('rel="noopener noreferrer"');
+  } else {
+    const tokens = relAttr.value.split(/\s+/u).filter((t) => t !== "");
+    const lower = new Set(tokens.map((t) => t.toLowerCase()));
+    const merged = [...tokens];
+    if (!lower.has("noopener")) merged.push("noopener");
+    if (!lower.has("noreferrer")) merged.push("noreferrer");
+    if (merged.length !== tokens.length) {
+      const loc = where?.attrs?.["rel"];
+      if (loc !== undefined) {
+        ctx.edits.push({
+          start: loc.startOffset,
+          end: loc.endOffset,
+          text: `rel="${attrEscape(merged.join(" "))}"`,
+        });
+      }
+    }
+  }
+
+  if (extra.length > 0) {
+    const closeAt = ctx.html.slice(startTag.startOffset, startTag.endOffset).endsWith("/>")
+      ? startTag.endOffset - 2
+      : startTag.endOffset - 1;
+    ctx.edits.push({ start: closeAt, end: closeAt, text: ` ${extra.join(" ")}` });
+  }
+};
+
+const publicEdits = (node: Node, ctx: PublicEditCtx): void => {
   if (isElement(node)) {
     const where = node.sourceCodeLocation ?? undefined;
     if (CHROME_TAGS.has(node.tagName) && where !== undefined) {
-      edits.push({ start: where.startOffset, end: where.endOffset, text: "" });
-      notes.push({ page, what: "chrome" });
+      ctx.edits.push({ start: where.startOffset, end: where.endOffset, text: "" });
+      ctx.notes.push({ page: ctx.page, what: "chrome" });
       return;
     }
     if (node.tagName === "script" && where !== undefined) {
@@ -290,33 +348,47 @@ const publicEdits = (
         .trim()
         .toLowerCase();
       const external = node.attrs.some((attr) => attr.name === "src");
-      if (external || EXECUTABLE_TYPES.has(type)) {
-        edits.push({ start: where.startOffset, end: where.endOffset, text: "" });
-        notes.push({ page, what: "script" });
+      if (external || (!ctx.keepScripts && EXECUTABLE_TYPES.has(type))) {
+        ctx.edits.push({ start: where.startOffset, end: where.endOffset, text: "" });
+        ctx.notes.push({ page: ctx.page, what: "script" });
         return;
       }
     }
-    for (const attr of node.attrs) {
-      const location = where?.attrs?.[attr.name];
-      if (location !== undefined && EVENT_ATTR_RE.test(attr.name)) {
-        edits.push({ start: location.startOffset, end: location.endOffset, text: "" });
-        notes.push({ page, what: "event-handler" });
-      }
-    }
-    if (LINK_TAGS.has(node.tagName)) {
-      for (const href of hrefAttrsOf(node)) {
-        const rewritten = rewriteInternal(href.value.trim(), page, outputs);
-        if (rewritten !== undefined) {
-          edits.push({
-            start: href.start,
-            end: href.end,
-            text: `${href.name}="${attrEscape(rewritten)}"`,
-          });
+    if (!ctx.keepScripts) {
+      for (const attr of node.attrs) {
+        const location = where?.attrs?.[attr.name];
+        if (location !== undefined && EVENT_ATTR_RE.test(attr.name)) {
+          ctx.edits.push({ start: location.startOffset, end: location.endOffset, text: "" });
+          ctx.notes.push({ page: ctx.page, what: "event-handler" });
         }
       }
     }
+    if (LINK_TAGS.has(node.tagName)) {
+      let hasExternal = false;
+      let addedNav = false;
+      for (const href of hrefAttrsOf(node)) {
+        const trimmed = href.value.trim();
+        const rewritten = rewriteInternal(trimmed, ctx.page, ctx.outputs);
+        if (rewritten !== undefined) {
+          const escaped = attrEscape(rewritten);
+          const navAttr = ctx.keepScripts && !addedNav ? ` data-pb-nav="${escaped}"` : "";
+          if (ctx.keepScripts && !addedNav) {
+            addedNav = true;
+            ctx.navs.add(rewritten);
+          }
+          ctx.edits.push({
+            start: href.start,
+            end: href.end,
+            text: `${href.name}="${escaped}"${navAttr}`,
+          });
+        } else if (ctx.keepScripts && LISTED_SCHEME_RE.test(trimmed)) {
+          hasExternal = true;
+        }
+      }
+      if (hasExternal) ensureBlankTarget(node, ctx);
+    }
   }
-  for (const child of childrenOf(node)) publicEdits(child, page, outputs, edits, notes);
+  for (const child of childrenOf(node)) publicEdits(child, ctx);
 };
 
 /** An internal `.html` link as an extensionless clean URL. Other links stay as they are. */
@@ -342,11 +414,16 @@ const rewriteInternal = (
 };
 
 /**
- * Prepare the pages of a Mode 2 (true public) share. Each page loses the private Pressbed chrome,
- * every executable `<script>` and every `on*` handler, and its internal `.html` links become
- * extensionless clean URLs. The entry page moves to `index.html`. Nothing here adds a document key.
+ * Prepare the pages of a Mode 2 (true public) share. Each page loses the private Pressbed chrome
+ * and external scripts, and its internal `.html` links become extensionless clean URLs. When
+ * `preserveScripts` is false (default), executable inline scripts and `on*` handlers are stripped.
+ * When `preserveScripts` is true, validated inline scripts stay so the bundle can wrap them in
+ * the cross-origin sandbox shell. The entry page moves to `index.html`.
  */
-export const preparePublicPages = (doc: PreparedDoc): Effect.Effect<PublicPrepResult, PrepError> =>
+export const preparePublicPages = (
+  doc: PreparedDoc,
+  options: PublicPrepOptions = {},
+): Effect.Effect<PublicPrepResult, PrepError> =>
   Effect.gen(function* () {
     const outputs: Record<string, string> = {};
     for (const path of Object.keys(doc.pages))
@@ -358,10 +435,22 @@ export const preparePublicPages = (doc: PreparedDoc): Effect.Effect<PublicPrepRe
     }
     const pages: Record<string, string> = {};
     const notes: PublicPrepNote[] = [];
+    const scriptedPages = new Set<string>();
+    const allowedNavs: Record<string, ReadonlyArray<string>> = {};
     for (const page of Object.keys(doc.pages).sort()) {
       const html = doc.pages[page] ?? "";
+      const keepScripts = options.preserveScripts === true && validateHtmlDetailed(html).hasScripts;
       const edits: Edit[] = [];
-      publicEdits(parse(html, { sourceCodeLocationInfo: true }), page, outputs, edits, notes);
+      const navs = new Set<string>();
+      publicEdits(parse(html, { sourceCodeLocationInfo: true }), {
+        html,
+        page,
+        outputs,
+        keepScripts,
+        edits,
+        notes,
+        navs,
+      });
       let out = html;
       for (const edit of edits.sort((a, b) => b.start - a.start)) {
         out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
@@ -371,9 +460,14 @@ export const preparePublicPages = (doc: PreparedDoc): Effect.Effect<PublicPrepRe
         return yield* prepFail(
           `${page} failed validation after cleaning: ${verdict.errors.join(" ")}`,
         );
-      pages[outputs[page] ?? page] = out;
+      const outPath = outputs[page] ?? page;
+      pages[outPath] = out;
+      if (keepScripts && verdict.hasScripts) {
+        scriptedPages.add(outPath);
+        allowedNavs[outPath] = [...navs].sort();
+      }
     }
-    return { pages, outputPaths: outputs, notes };
+    return { pages, outputPaths: outputs, scriptedPages, allowedNavs, notes };
   });
 
 /** The clean URL path of a bundle page, such as `a/b` for `a/b.html`. Exported for the CLI output. */

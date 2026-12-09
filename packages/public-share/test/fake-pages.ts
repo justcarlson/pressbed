@@ -6,6 +6,7 @@ const decoder = new TextDecoder();
 
 /** A stateful fake of the Pages control plane and the live hosts. */
 export class FakePages {
+  readonly projects = new Set<string>(["proj"]);
   readonly sites = new Map<string, Map<string, Uint8Array>>();
   readonly blobs = new Map<string, Uint8Array>();
   readonly deleted = new Set<string>();
@@ -43,11 +44,25 @@ export class FakePages {
 
       if (url.host !== "api.test") return this.serve(url, reply);
       if (this.failDeployments) return failure(500, 1);
-      if (request.method === "GET" && path.endsWith("/pages/projects/proj"))
+      if (request.method === "POST" && path.endsWith("/pages/projects")) {
+        const payload = Reflect.apply(JSON.parse, JSON, [
+          decoder.decode((body as { body: Uint8Array }).body),
+        ]) as { name: string; production_branch?: string };
+        this.projects.add(payload.name);
+        return ok({
+          name: payload.name,
+          subdomain: `${payload.name}.pages.dev`,
+          production_branch: payload.production_branch ?? "main",
+        });
+      }
+      const projectMatch = /\/pages\/projects\/([^/]+)$/u.exec(path);
+      if (request.method === "GET" && projectMatch?.[1] !== undefined) {
+        if (!this.projects.has(projectMatch[1])) return failure(404, 8000007);
         return ok({
           production_branch: "main",
           canonical_deployment: this.sites.size === 0 ? null : { id: `dep-${this.sites.size}` },
         });
+      }
       if (request.method === "GET" && path.endsWith("/deployments") && this.failListing)
         return failure(500, 1);
       if (request.method === "GET" && path.endsWith("/deployments")) {

@@ -24,6 +24,7 @@ export const DEFAULT_API_BASE = "https://api.cloudflare.com/client/v4";
 /** Cloudflare error codes the client treats as success when it deletes a deployment. */
 export const ERR_ACTIVE_PRODUCTION = 8000034;
 export const ERR_NOT_FOUND = 8000009;
+export const ERR_PROJECT_NOT_FOUND = 8000007;
 
 export interface PagesTarget {
   readonly apiBase?: string | undefined;
@@ -469,6 +470,32 @@ export const tombstoneServed = (
       }),
     );
   }).pipe(Effect.mapError(() => pagesFail("The tombstone check could not reach the host.")));
+
+/** Ensure a Direct Upload Pages project exists, creating it on `main` when absent. */
+export const ensureProject = (
+  target: PagesTarget,
+): Effect.Effect<
+  { readonly created: boolean; readonly subdomain: string },
+  PagesError,
+  HttpClient.HttpClient
+> =>
+  Effect.gen(function* () {
+    const existing = yield* send(authed(HttpClientRequest.get(base(target)), target.token));
+    if (existing.success) {
+      return { created: false, subdomain: `${target.project}.pages.dev` };
+    }
+    if (existing.status !== 404 && !existing.codes.includes(ERR_PROJECT_NOT_FOUND)) {
+      return yield* Effect.fail(pagesFail("Reading the project failed.", existing));
+    }
+    const root = target.apiBase ?? DEFAULT_API_BASE;
+    const created = yield* jsonRequest(
+      HttpClientRequest.post(`${root}/accounts/${target.accountId}/pages/projects`),
+      target.token,
+      { name: target.project, production_branch: "main" },
+    );
+    yield* require("Creating the project", created);
+    return { created: true, subdomain: `${target.project}.pages.dev` };
+  });
 
 /** Attach a custom domain and wait until Cloudflare marks it active. */
 export const attachDomain = (

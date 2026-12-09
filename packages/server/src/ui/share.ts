@@ -635,11 +635,21 @@ const slugFields = (h: H, model: Model, block: PublicSharing) => {
 };
 
 const composerView = (h: H, model: Model, block: PublicSharing, mode: "e2ee" | "public") => {
-  const host = model.publicHost === "" ? (mode === "e2ee" ? "s" : "share") : model.publicHost;
-  const hosts = [
-    { value: "s", label: block.hostS },
-    { value: "share", label: block.hostShare },
-  ].filter((item) => item.label !== "");
+  const splitHosts =
+    block.hostS !== "" && block.hostShare !== "" && block.hostS !== block.hostShare;
+  const host = !splitHosts
+    ? "share"
+    : model.publicHost === ""
+      ? mode === "e2ee"
+        ? "s"
+        : "share"
+      : model.publicHost;
+  const hosts = splitHosts
+    ? [
+        { value: "s", label: block.hostS },
+        { value: "share", label: block.hostShare },
+      ]
+    : [];
   return h.form
     .class("pb-public-composer")
     .attrs({ "aria-labelledby": "pb-public-composer-title", "data-mode": mode })
@@ -653,22 +663,24 @@ const composerView = (h: H, model: Model, block: PublicSharing, mode: "e2ee" | "
             .children(mode === "e2ee" ? "New encrypted link" : "New public page"),
           h.p.class("pb-muted").children(`Publishes v${block.latestVersion} as it is now`),
         ),
-      h.div.class("pb-public-field").children(
-        h.span.class("pb-public-label").attr("id", "pb-public-host-label").children("Host"),
-        h.div
-          .class("pb-chip-row")
-          .attrs({ role: "group", "aria-labelledby": "pb-public-host-label" })
-          .children(
-            hosts.map((item) =>
-              optionChip(
-                h,
-                item.label,
-                host === item.value,
-                Msg.ChosePublicHost({ host: item.value }),
+      hosts.length > 1
+        ? h.div.class("pb-public-field").children(
+            h.span.class("pb-public-label").attr("id", "pb-public-host-label").children("Host"),
+            h.div
+              .class("pb-chip-row")
+              .attrs({ role: "group", "aria-labelledby": "pb-public-host-label" })
+              .children(
+                hosts.map((item) =>
+                  optionChip(
+                    h,
+                    item.label,
+                    host === item.value,
+                    Msg.ChosePublicHost({ host: item.value }),
+                  ),
+                ),
               ),
-            ),
-          ),
-      ),
+          )
+        : undefined,
       h.div.class("pb-public-field").children(
         h.span.class("pb-public-label").attr("id", "pb-public-ttl-label").children("Expires after"),
         h.div

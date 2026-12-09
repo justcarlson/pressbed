@@ -13,8 +13,9 @@ import { canonicalJson, sha256Hex, signBytes, utf8, verifyBytes } from "./crypto
 import type { Signer } from "./crypto.ts";
 import { cleanPathOf, preparePublicPages } from "./html-prep.ts";
 import type { PreparedDoc, PublicPrepNote } from "./html-prep.ts";
+import { buildPublicSandboxWrapper, injectStaticPublicMetaCsp } from "./sandbox-runner.ts";
 import { CryptoError, Kid, PrepError, PublicSlug, ShareId } from "./schema.ts";
-import type { PublicKeyEntry } from "./schema.ts";
+import type { PublicConfig, PublicKeyEntry } from "./schema.ts";
 
 export const PUBLIC_MANIFEST_FILE = "manifest.sig.json";
 export const PUBLIC_PREVIEW_FILE = "preview.png";
@@ -52,6 +53,8 @@ export interface PublicBundleInput {
   readonly publishedAt: string;
   readonly expiresAt: string | null;
   readonly signer: Signer;
+  /** When `config.sandboxOrigin` is set, scripted pages stay intact and wrap in the sandbox shell. */
+  readonly config?: PublicConfig | undefined;
 }
 
 export interface PublicBundle {
@@ -84,13 +87,29 @@ export const buildPublicBundle = (
   input: PublicBundleInput,
 ): Effect.Effect<PublicBundle, PrepError | CryptoError> =>
   Effect.gen(function* () {
-    const prepared = yield* preparePublicPages(input.doc);
+    const sandboxed = input.config?.sandboxOrigin !== undefined;
+    const prepared = yield* preparePublicPages(input.doc, { preserveScripts: sandboxed });
     const base = `https://${input.host}/p/${input.slug}/`;
     const imageUrl = `${base}${PUBLIC_PREVIEW_FILE}`;
     const files: Record<string, string | Uint8Array> = {};
     for (const [path, html] of Object.entries(prepared.pages)) {
       const title = path === "index.html" ? input.doc.title : pageTitle(html, input.doc.title);
-      files[path] = injectShareCard(html, { title, url: `${base}${cleanPathOf(path)}`, imageUrl });
+      const rendered =
+        sandboxed && input.config !== undefined
+          ? prepared.scriptedPages.has(path)
+            ? buildPublicSandboxWrapper({
+                title,
+                html,
+                navs: prepared.allowedNavs[path] ?? [],
+                config: input.config,
+              })
+            : injectStaticPublicMetaCsp(html)
+          : html;
+      files[path] = injectShareCard(rendered, {
+        title,
+        url: `${base}${cleanPathOf(path)}`,
+        imageUrl,
+      });
     }
     files[PUBLIC_PREVIEW_FILE] = previewPngV2({
       title: input.doc.title,

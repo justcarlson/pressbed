@@ -40,6 +40,8 @@ export const OPTIONAL_SUFFIXES = [
   "PUBLIC_SCANNER_RULES_FILE",
   "PUBLIC_STATE_DIR",
   "PUBLIC_API_BASE",
+  "PUBLIC_SANDBOX_ORIGIN",
+  "PUBLIC_ALIAS_HOSTS",
 ] as const;
 
 const KEY_RING = Schema.fromJsonString(Schema.Array(PublicKeyEntry));
@@ -140,13 +142,29 @@ export const loadPublicShareSettings = <E>(options: {
       }
     }
 
+    const sandboxOrigin = set("PUBLIC_SANDBOX_ORIGIN")
+      ? value("PUBLIC_SANDBOX_ORIGIN").replace(/\/+$/u, "").toLowerCase()
+      : undefined;
+    const aliasHosts = set("PUBLIC_ALIAS_HOSTS")
+      ? value("PUBLIC_ALIAS_HOSTS")
+          .split(",")
+          .map((item) => item.trim().toLowerCase())
+          .filter((item) => item !== "")
+      : undefined;
+
     const config = yield* Schema.decodeUnknownEffect(PublicConfig)({
       hosts: {
         s: value("PUBLIC_HOST_S").toLowerCase(),
         share: value("PUBLIC_HOST_SHARE").toLowerCase(),
       },
+      ...(aliasHosts !== undefined && aliasHosts.length > 0 ? { aliasHosts } : {}),
+      ...(sandboxOrigin === undefined ? {} : { sandboxOrigin }),
       publicKeys,
-    }).pipe(Effect.mapError(() => fail("the public hosts or the signing key id are not valid")));
+    }).pipe(
+      Effect.mapError(() =>
+        fail("the public hosts, sandbox origin or signing key id are not valid"),
+      ),
+    );
 
     let extra: ReadonlyArray<ScanRule> = [];
     if (set("PUBLIC_SCANNER_RULES_FILE")) {

@@ -11,7 +11,14 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { mkdir, readFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { decryptEnvelope } from "./crypto.ts";
-import { DOC_KEY_RE, CryptoError, PbEnvelopeV1, SHARE_ID_RE, UsageError } from "./schema.ts";
+import {
+  DOC_KEY_RE,
+  CryptoError,
+  PbEnvelopeV1,
+  SHARE_ID_RE,
+  UsageError,
+  allShareHosts,
+} from "./schema.ts";
 import type { ArchivePayloadV1, PublicConfig } from "./schema.ts";
 import { atomicWrite } from "./ledger.ts";
 
@@ -86,7 +93,7 @@ const fetchPage = (
     const url = new URL(location);
     // Only a configured host. The key ring comes from the config, so another host would fail the
     // signature check anyway, but a clear error is better.
-    if (url.host !== config.hosts.s && url.host !== config.hosts.share)
+    if (!allShareHosts(config).includes(url.host.toLowerCase()))
       return yield* usage("The share URL is not on the configured share host.");
     const match = /^\/s\/([A-Za-z0-9_-]{22})\/?$/u.exec(url.pathname);
     if (match?.[1] === undefined || !SHARE_ID_RE.test(match[1]))

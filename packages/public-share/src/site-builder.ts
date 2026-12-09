@@ -24,7 +24,9 @@ import {
   buildShellHtml,
   shellHeaderCsp,
 } from "./decryptor-shell.ts";
-import { LedgerError } from "./schema.ts";
+import type { ShellPolicyOptions } from "./decryptor-shell.ts";
+import { publicHeaderCsp } from "./sandbox-runner.ts";
+import { LedgerError, canonicalRedirectHost, redirectAliasHosts } from "./schema.ts";
 import type { Ledger, LedgerEntry, PbEnvelopeV1, PublicConfig } from "./schema.ts";
 
 export type SiteFiles = ReadonlyMap<string, string | Uint8Array>;
@@ -96,17 +98,22 @@ export const tombstoneFor = (path: string): string | Uint8Array => {
 
 const BASE_CSP =
   "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-const PUBLIC_CSP =
-  "default-src 'none'; style-src 'unsafe-inline'; img-src data: 'self'; font-src data:; media-src data:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const ROBOTS_HEADER = "noindex, nofollow, noarchive";
+
+export const shellPolicyOf = (config: PublicConfig): ShellPolicyOptions => ({
+  sandboxOrigin: config.sandboxOrigin,
+  canonicalHost: canonicalRedirectHost(config),
+  aliasHosts: redirectAliasHosts(config),
+});
 
 /**
  * The `_headers` file. Cloudflare applies matching rules in order and merges them, so the broad
  * rule comes first and a later rule detaches (`!`) a header before it sets its own. The two
  * `pages.dev` rules come last, so a preview URL gets a sandbox policy whatever the paths set.
  */
-export const buildHeaders = (config: PublicConfig): string =>
-  [
+export const buildHeaders = (config: PublicConfig): string => {
+  const shellPolicy = shellPolicyOf(config);
+  return [
     "/*",
     `  X-Robots-Tag: ${ROBOTS_HEADER}`,
     "  Referrer-Policy: no-referrer",
@@ -115,12 +122,12 @@ export const buildHeaders = (config: PublicConfig): string =>
     "",
     "/s/*",
     "  ! Content-Security-Policy",
-    `  Content-Security-Policy: ${shellHeaderCsp(config.publicKeys)}`,
+    `  Content-Security-Policy: ${shellHeaderCsp(config.publicKeys, shellPolicy)}`,
     "  Cache-Control: no-store",
     "",
     "/p/*",
     "  ! Content-Security-Policy",
-    `  Content-Security-Policy: ${PUBLIC_CSP}`,
+    `  Content-Security-Policy: ${publicHeaderCsp(config)}`,
     "  Cache-Control: public, max-age=300, must-revalidate",
     "",
     "/.well-known/*",
@@ -138,6 +145,7 @@ export const buildHeaders = (config: PublicConfig): string =>
       ],
     ),
   ].join("\n");
+};
 
 // --- Plan --------------------------------------------------------------------------------------
 
@@ -184,7 +192,7 @@ export const planSite = (inputs: SiteInputs): Effect.Effect<SiteFiles, LedgerErr
         const envelope = envelopes[entry.shareId];
         if (envelope === undefined)
           return yield* ledgerFail(`The envelope for ${entry.shareId} is missing.`);
-        const hostKey = entry.hostKey ?? "s";
+        const hostKey = entry.hostKey ?? (splitHosts ? "s" : "share");
         files.set(
           e2eePagePath(entry.shareId),
           buildShellHtml({
@@ -195,6 +203,7 @@ export const planSite = (inputs: SiteInputs): Effect.Effect<SiteFiles, LedgerErr
               hostKey === "share" && splitHosts
                 ? ENCRYPTED_PREVIEW_SHARE_PATH
                 : ENCRYPTED_PREVIEW_PATH,
+            ...shellPolicyOf(config),
           }),
         );
       } else {

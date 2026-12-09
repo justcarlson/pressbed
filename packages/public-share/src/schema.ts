@@ -73,6 +73,8 @@ const BASE64URL_RE = /^[A-Za-z0-9_-]*$/u;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/u;
 const KID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
 const HOST_RE = /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?$/u;
+export const SANDBOX_ORIGIN_RE =
+  /^(?:https:\/\/[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?(?::[0-9]{1,5})?|http:\/\/(?:127\.0\.0\.1|localhost)(?::[0-9]{1,5})?)$/u;
 export const FINDING_RE = /^[a-z0-9][a-z0-9-]{1,40}:[0-9a-f]{8}$/u;
 
 /** 128 bits from a CSPRNG, as 22 base64url characters. */
@@ -89,7 +91,8 @@ export type PublicSlug = typeof PublicSlug.Type;
 const Base64Url = Schema.String.check(Schema.isPattern(BASE64URL_RE));
 const Sha256Hex = Schema.String.check(Schema.isPattern(SHA256_HEX_RE));
 export const Kid = Schema.String.check(Schema.isPattern(KID_RE));
-const Host = Schema.String.check(Schema.isPattern(HOST_RE));
+export const Host = Schema.String.check(Schema.isPattern(HOST_RE));
+export const SandboxOrigin = Schema.String.check(Schema.isPattern(SANDBOX_ORIGIN_RE));
 export const FindingToken = Schema.String.check(Schema.isPattern(FINDING_RE));
 
 // --- TTL ---------------------------------------------------------------------------------------
@@ -182,6 +185,10 @@ export type PublicKeyEntry = typeof PublicKeyEntry.Type;
  */
 export const PublicConfig = Schema.Struct({
   hosts: Schema.Struct({ s: Host, share: Host }),
+  /** Alias hosts that redirect to `hosts.share`, such as `s.example.com` when `share.example.com` is canonical. */
+  aliasHosts: Schema.optionalKey(Schema.Array(Host)),
+  /** Separate-origin static runner (`https://pressbed-sandbox.pages.dev`) for embedded JS. */
+  sandboxOrigin: Schema.optionalKey(SandboxOrigin),
   publicKeys: Schema.Array(PublicKeyEntry),
   scannerRulesPath: Schema.optionalKey(Schema.String),
   signing: Schema.optionalKey(Schema.Struct({ kid: Kid, keyFile: Schema.String })),
@@ -191,6 +198,39 @@ export const PublicConfig = Schema.Struct({
 });
 export type PublicConfig = typeof PublicConfig.Type;
 export const PublicConfigJson = Schema.fromJsonString(PublicConfig);
+
+const LOOPBACK_HOST_RE = /^(?:127\.0\.0\.1|localhost)(?::[0-9]{1,5})?$/u;
+
+/** The origin of a configured host: `http://` for loopback test hosts, `https://` otherwise. */
+export const originForHost = (host: string): string =>
+  `${LOOPBACK_HOST_RE.test(host) ? "http" : "https"}://${host}`;
+
+/** Every configured share host (primary plus alias hosts), deduplicated and lower-cased. */
+export const allShareHosts = (config: PublicConfig): ReadonlyArray<string> => [
+  ...new Set(
+    [config.hosts.share, config.hosts.s, ...(config.aliasHosts ?? [])].map((host) =>
+      host.toLowerCase(),
+    ),
+  ),
+];
+
+/** Every parent origin allowed to embed the cross-origin sandbox runner. */
+export const allowedParentOrigins = (config: PublicConfig): ReadonlyArray<string> =>
+  allShareHosts(config).map(originForHost).sort();
+
+/** Alias hosts (excluding `hosts.share`) that should redirect to `hosts.share`. */
+export const redirectAliasHosts = (config: PublicConfig): ReadonlyArray<string> => {
+  const canonical = config.hosts.share.toLowerCase();
+  return [
+    ...new Set(
+      (config.aliasHosts ?? []).map((host) => host.toLowerCase()).filter((h) => h !== canonical),
+    ),
+  ].sort();
+};
+
+/** The canonical redirect target when `aliasHosts` are configured, else `undefined`. */
+export const canonicalRedirectHost = (config: PublicConfig): string | undefined =>
+  redirectAliasHosts(config).length > 0 ? config.hosts.share.toLowerCase() : undefined;
 
 // --- Ledger ------------------------------------------------------------------------------------
 

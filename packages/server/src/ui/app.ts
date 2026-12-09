@@ -995,12 +995,19 @@ const createStep = ($: U) => {
     mode === "e2ee" && model.findingsMode === "e2ee" && model.topoAck
       ? model.findings.filter((item) => item.kind === "topology").map((item) => item.token)
       : [];
+  const sameHost = block.hostS === block.hostShare;
   return $.evolve({ publicBusy: true, publicError: "" }).run(
     CreatePublicShare.make({
       draftId: id,
       csrf: $.props.chrome.csrf,
       mode,
-      host: model.publicHost === "" ? (mode === "e2ee" ? "s" : "share") : model.publicHost,
+      host: sameHost
+        ? "share"
+        : model.publicHost === ""
+          ? mode === "e2ee"
+            ? "s"
+            : "share"
+          : model.publicHost,
       ttl: model.publicTtl,
       passphrase: mode === "e2ee" ? model.passphrase : "",
       slug: mode === "public" ? model.publicSlug : "",
@@ -1424,13 +1431,17 @@ export const ManagementApp = Html.component({
       ChoseShareTab: ($, { value }) =>
         $.evolve({ shareTab: value === "internet" ? "internet" : "tailnet", openSelect: "" }),
       // On a short screen the composer opens below the fold: bring it into view.
-      OpenedComposer: ($, { mode }) =>
-        $.evolve({
+      OpenedComposer: ($, { mode }) => {
+        const block =
+          $.model.sharing?.publicSharing ?? $.model.detail?.sharing.publicSharing ?? null;
+        const sameHost = block !== null && block.hostS === block.hostShare;
+        return $.evolve({
           ...COMPOSER_RESET,
           composer: mode,
-          publicHost: mode === "public" ? "share" : "s",
+          publicHost: sameHost || mode === "public" ? "share" : "s",
           revokeConfirm: "",
-        }).run(RevealElement.make({ selector: ".pb-public-composer" })),
+        }).run(RevealElement.make({ selector: ".pb-public-composer" }));
+      },
       ClosedComposer: ($) => $.evolve(COMPOSER_RESET),
       ChosePublicHost: ($, { host }) => $.evolve({ publicHost: host === "share" ? "share" : "s" }),
       ChosePublicTtl: ($, { ttl }) => $.evolve({ publicTtl: ttl }),

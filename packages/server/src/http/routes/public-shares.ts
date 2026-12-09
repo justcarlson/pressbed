@@ -176,13 +176,16 @@ export const createPublicShare = (
       return invalid("mode must be e2ee or public.");
     }
     const hostRaw = payload["host"] ?? payload["hostKey"];
+    const sameHost = service.hosts.s === service.hosts.share;
     const hostKey: ShareHostKey | undefined =
       hostRaw === undefined || hostRaw === null || hostRaw === ""
-        ? mode === "e2ee"
-          ? "s"
-          : "share"
+        ? sameHost || mode === "public"
+          ? "share"
+          : "s"
         : hostRaw === "s" || hostRaw === "share"
-          ? hostRaw
+          ? sameHost
+            ? "share"
+            : hostRaw
           : undefined;
     if (hostKey === undefined) {
       return invalid("host must be s or share.");

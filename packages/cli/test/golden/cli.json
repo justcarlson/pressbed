@@ -1,0 +1,3811 @@
+{
+  "auth/auth logout": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "message": "Local credentials removed."
+    },
+    "stderr": ""
+  },
+  "auth/auth set from stdin": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "message": "Logged in as Pressbed local.",
+      "accountId": "local",
+      "accountName": "Pressbed local",
+      "apiKeyId": "<apiKeyId-7>",
+      "apiKeyName": "Bootstrap",
+      "instanceRole": "admin",
+      "workspaces": {
+        "owner": "admin"
+      },
+      "defaultWorkspace": "owner",
+      "email": null,
+      "canPublish": true,
+      "publishWorkspaces": ["owner"],
+      "scope": "tailnet"
+    },
+    "stderr": ""
+  },
+  "auth/credentials file": {
+    "exists": true,
+    "mode": 384
+  },
+  "auth/no key": {
+    "code": 1,
+    "stdout": {
+      "ok": false,
+      "category": "management",
+      "error": "Pressbed token is missing; create ~/.pressbed/token, then retry."
+    },
+    "stderr": ""
+  },
+  "auth/whoami after logout": {
+    "code": 1,
+    "stdout": {
+      "ok": false,
+      "category": "management",
+      "error": "Pressbed token is missing; create ~/.pressbed/token, then retry."
+    },
+    "stderr": ""
+  },
+  "auth/whoami from saved default": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "accountId": "local",
+      "accountName": "Pressbed local",
+      "apiKeyId": "<apiKeyId-7>",
+      "apiKeyName": "Bootstrap",
+      "instanceRole": "admin",
+      "workspaces": {
+        "owner": "admin"
+      },
+      "defaultWorkspace": "owner",
+      "email": null,
+      "canPublish": true,
+      "publishWorkspaces": ["owner"],
+      "scope": "tailnet"
+    },
+    "stderr": ""
+  },
+  "auth/whoami from saved key": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "accountId": "local",
+      "accountName": "Pressbed local",
+      "apiKeyId": "<apiKeyId-7>",
+      "apiKeyName": "Bootstrap",
+      "instanceRole": "admin",
+      "workspaces": {
+        "owner": "admin"
+      },
+      "defaultWorkspace": "owner",
+      "email": null,
+      "canPublish": true,
+      "publishWorkspaces": ["owner"],
+      "scope": "tailnet"
+    },
+    "stderr": ""
+  },
+  "check/check flagged": {
+    "code": 0,
+    "stdout": {
+      "cliVersion": "0.6.0",
+      "apiUrl": "http://<server>",
+      "path": "<work>/bad.html",
+      "ok": true,
+      "account": {
+        "id": "local",
+        "name": "Pressbed local",
+        "apiKeyName": "Bootstrap"
+      },
+      "flags": [],
+      "limits": {
+        "maxBytes": 524288,
+        "maxPages": 50
+      },
+      "capabilities": {
+        "inlineScripts": true,
+        "multiPage": true,
+        "customUrls": true,
+        "externalAssets": "https images, video, audio, fonts, and stylesheets",
+        "blockedInSandbox": [
+          "script src (external scripts)",
+          "fetch, XHR, WebSocket, and EventSource",
+          "localStorage, sessionStorage, indexedDB, and cookies",
+          "alert, confirm, and prompt",
+          "workers",
+          "forms",
+          "iframes, embeds, and objects",
+          "meta refresh"
+        ]
+      },
+      "totalBytes": 62,
+      "pages": [
+        {
+          "path": "index.html",
+          "bytes": 62,
+          "title": "x",
+          "hasScripts": true
+        }
+      ],
+      "issues": [
+        {
+          "level": "warning",
+          "code": "no-viewport",
+          "message": "No viewport meta tag found; phones will show a shrunken desktop page. Add <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">.",
+          "count": 1
+        }
+      ],
+      "errors": [],
+      "warnings": [
+        "No viewport meta tag found; phones will show a shrunken desktop page. Add <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">."
+      ]
+    },
+    "stderr": ""
+  },
+  "check/check ok": {
+    "code": 0,
+    "stdout": {
+      "cliVersion": "0.6.0",
+      "apiUrl": "http://<server>",
+      "path": "<work>/c.md",
+      "ok": true,
+      "account": {
+        "id": "local",
+        "name": "Pressbed local",
+        "apiKeyName": "Bootstrap"
+      },
+      "flags": [],
+      "limits": {
+        "maxBytes": 524288,
+        "maxPages": 50
+      },
+      "capabilities": {
+        "inlineScripts": true,
+        "multiPage": true,
+        "customUrls": true,
+        "externalAssets": "https images, video, audio, fonts, and stylesheets",
+        "blockedInSandbox": [
+          "script src (external scripts)",
+          "fetch, XHR, WebSocket, and EventSource",
+          "localStorage, sessionStorage, indexedDB, and cookies",
+          "alert, confirm, and prompt",
+          "workers",
+          "forms",
+          "iframes, embeds, and objects",
+          "meta refresh"
+        ]
+      },
+      "totalBytes": 10474,
+      "pages": [
+        {
+          "path": "index.html",
+          "bytes": 10474,
+          "title": "Checked",
+          "hasScripts": false
+        }
+      ],
+      "issues": [],
+      "errors": [],
+      "warnings": []
+    },
+    "stderr": ""
+  },
+  "check/check text": {
+    "code": 0,
+    "stdout": "pressbed 0.6.0 -> http://<server>\nAccount: Pressbed local (key: Bootstrap)\nLimit: 512 KiB per upload, 50 page(s)\nCustom URLs: enabled\n\n<work>/c.md (1 page, 10.2 KiB)\n\nReady.\n",
+    "stderr": ""
+  },
+  "check/create": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-39>",
+      "publicUrl": "http://<server>/d/parity-check",
+      "versionNumber": 1,
+      "warnings": [],
+      "rawUrl": "http://<server>/d/parity-check/raw",
+      "shareUrl": "http://<server>/d/parity-check/share",
+      "versionUrl": "http://<server>/d/<draftId-39>/v/1",
+      "versionId": "<versionId-41>",
+      "fileSha256": "3401e2c93d3d60f15f338dcab28d85ec3dcbcdd492a1f4b8c1d3735daf88c957",
+      "contentHash": "3401e2c93d3d60f15f338dcab28d85ec3dcbcdd492a1f4b8c1d3735daf88c957",
+      "totalBytes": 10474,
+      "requestId": "<requestId-40>",
+      "theme": {
+        "id": "<id-2>",
+        "version": 1,
+        "schemaVersion": 1,
+        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+        "mode": "light",
+        "engine": "ui",
+        "tokens": {
+          "background": "#faf6ee",
+          "text": "#26352e",
+          "heading": "#26352e",
+          "accent": "#536447",
+          "surface": "#fffdf8",
+          "border": "#d8d7c9",
+          "muted": "#536447",
+          "code-background": "#e9ecdf",
+          "code-text": "#26352e"
+        },
+        "source": {
+          "url": "https://github.com/justcarlson/taildoc",
+          "revision": "original",
+          "license": "MIT",
+          "licenseFile": "licenses/<id-2>.txt"
+        },
+        "typography": {
+          "schemaVersion": 1,
+          "id": "<id-3>",
+          "version": 2,
+          "name": "Serif headings and sans-serif body",
+          "tokens": {
+            "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          },
+          "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
+        },
+        "layout": "reading",
+        "layoutVersion": 5,
+        "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+        "rendererVersion": 5,
+        "documentType": "document",
+        "selection": "auto"
+      },
+      "slug": "parity-check",
+      "unchanged": false
+    },
+    "stderr": ""
+  },
+  "check/download": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-39>",
+      "slug": "parity-check",
+      "title": "Checked",
+      "versionNumber": 1,
+      "owned": true,
+      "path": "<work>/parity-check-v1.html",
+      "pages": ["index.html"],
+      "uploadCommand": "tailplan upload parity-check-v1.html"
+    },
+    "stderr": ""
+  },
+  "check/download again picks a new name": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-39>",
+      "slug": "parity-check",
+      "title": "Checked",
+      "versionNumber": 1,
+      "owned": true,
+      "path": "<work>/parity-check-v1-2.html",
+      "pages": ["index.html"],
+      "uploadCommand": "tailplan upload parity-check-v1-2.html"
+    },
+    "stderr": ""
+  },
+  "check/downloaded files": [
+    "# Alpha\n\nChanged.\n",
+    "# Managed\n\nBody text.\n",
+    "# Plan\n\nSecond version.\n",
+    "# Shared\n\nBody text.\n"
+  ],
+  "check/print source": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-39>",
+      "slug": "parity-check",
+      "title": "Checked",
+      "versionNumber": 1,
+      "owned": true,
+      "pages": [
+        {
+          "path": "index.html",
+          "html": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\"><meta name=\"theme-color\" content=\"#faf6ee\"><meta name=\"tailplan-theme\" content=\"{&quot;documentType&quot;:&quot;document&quot;,&quot;engine&quot;:&quot;ui&quot;,&quot;id&quot;:&quot;<id-2>&quot;,&quot;layout&quot;:&quot;reading&quot;,&quot;layoutSha256&quot;:&quot;05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351&quot;,&quot;layoutVersion&quot;:5,&quot;mode&quot;:&quot;light&quot;,&quot;rendererVersion&quot;:5,&quot;schemaVersion&quot;:1,&quot;selection&quot;:&quot;auto&quot;,&quot;sha256&quot;:&quot;142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48&quot;,&quot;source&quot;:{&quot;license&quot;:&quot;MIT&quot;,&quot;licenseFile&quot;:&quot;licenses/<id-2>.txt&quot;,&quot;revision&quot;:&quot;original&quot;,&quot;url&quot;:&quot;https://github.com/justcarlson/taildoc&quot;},&quot;tokens&quot;:{&quot;accent&quot;:&quot;#536447&quot;,&quot;background&quot;:&quot;#faf6ee&quot;,&quot;border&quot;:&quot;#d8d7c9&quot;,&quot;code-background&quot;:&quot;#e9ecdf&quot;,&quot;code-text&quot;:&quot;#26352e&quot;,&quot;heading&quot;:&quot;#26352e&quot;,&quot;muted&quot;:&quot;#536447&quot;,&quot;surface&quot;:&quot;#fffdf8&quot;,&quot;text&quot;:&quot;#26352e&quot;},&quot;typography&quot;:{&quot;id&quot;:&quot;<id-3>&quot;,&quot;name&quot;:&quot;Serif headings and sans-serif body&quot;,&quot;schemaVersion&quot;:1,&quot;sha256&quot;:&quot;80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c&quot;,&quot;tokens&quot;:{&quot;font-body&quot;:&quot;-apple-system, BlinkMacSystemFont, \\&quot;Segoe UI\\&quot;, Arial, system-ui, sans-serif&quot;,&quot;font-heading&quot;:&quot;\\&quot;Iowan Old Style\\&quot;, \\&quot;Palatino Linotype\\&quot;, Palatino, \\&quot;Book Antiqua\\&quot;, Georgia, serif&quot;},&quot;version&quot;:2},&quot;version&quot;:1}\"><title>Checked</title><style>@layer tp.reset,tp.tokens,tp.density,tp.base,tp.primitives,tp.blocks,tp.wireframes;@layer tp.reset{*,*::before,*::after{box-sizing:border-box}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0}:where(p,li,dd,dt,h1,h2,h3,h4,h5,h6,blockquote,figcaption,caption,label,a){overflow-wrap:anywhere}:where(td,th){overflow-wrap:break-word}img,svg,video,canvas{max-width:100%}:where(img,video){height:auto}pre{max-width:100%;overflow-x:auto}:where(table){max-width:100%}}@layer tp.reset{:root{background:var(--background);color:var(--foreground)}body{background:var(--background);color:var(--foreground);padding-bottom:var(--safe-bottom)}}@layer tp.density{:root{--tap:32px;--gutter:16px;--space:1rem;--measure:68ch;--safe-bottom:calc(64px + env(safe-area-inset-bottom,0px))}@media (max-width:480px){:root{--gutter:16px;--measure:100%}}@media (min-width:481px) and (max-width:700px){:root{--gutter:20px}}@media (min-width:701px){:root{--gutter:32px;--space:1.125rem}}@media (max-height:480px){:root{--space:0.75rem;--gutter:16px}}@media (pointer:coarse){:root{--tap:44px}input,select,textarea{font-size:max(16px,1em)}}}@layer tp.base{:root{--font-serif:\"Iowan Old Style\",\"Palatino Linotype\",Palatino,\"Book Antiqua\",Georgia,serif;--font-sans:system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",Arial,sans-serif;--font-heading:var(--font-serif);--font-mono:ui-monospace,\"SF Mono\",Menlo,Consolas,monospace;--heading-weight:600;--leading:1.6}body{font-family:var(--font-sans);line-height:var(--leading)}:where(h1,h2,h3,h4,h5,h6){font-family:var(--font-heading);font-weight:var(--heading-weight);line-height:1.2;color:var(--heading);text-wrap:balance}:where(code,kbd,samp,pre){font-family:var(--font-mono);font-size:0.9em}:where(a){color:var(--primary-ink);text-underline-offset:0.18em}:where(a:hover){color:var(--primary-hover-ink)}:where(:focus-visible){outline:2px solid var(--ring);outline-offset:2px}:where(button,input,select,textarea){font:inherit}}@layer tp.base{@media print{:root{color-scheme:light}:root,body{background:#fff;color:#000}body{padding:0}:where(a){color:inherit}pre{white-space:pre-wrap;overflow:visible}[data-slot=\"kbd-hint\"]{display:none}}}@layer tp.tokens{:root{color-scheme:light;--background:#faf6ee;--foreground:#26352e;--card:#fffdf8;--card-foreground:#26352e;--popover:#fffdf8;--popover-foreground:#26352e;--muted:#e9ecdf;--muted-foreground:#536447;--secondary:#e9ecdf;--secondary-foreground:#26352e;--border:#d8d7c9;--border-subtle:#e9e6db;--border-strong:#b9b7a4;--input:#b9b7a4;--code-background:#e9ecdf;--code-foreground:#26352e;--heading:#26352e;--text:#26352e;--surface:#e9ecdf;--destructive:#b03e2b;--destructive-surface:#f4e0d6;--warning:#8a5d00;--warning-surface:#efe5d5;--success:#4f6a2a;--success-surface:#e4e4d5;--info:#3d698c;--info-surface:#e2e5e3;--primary:#536447;--primary-foreground:#ffffff;--primary-edge:#536447;--primary-ink:#536447;--accent:#e1e0d5;--accent-foreground:#536447;--accent-surface:#eceae0;--accent-border:#b7bcab;--ring:#536447;--radius:10px;--line:solid}}\n@layer tp.blocks { :root { --font-heading: \"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif; --font-body: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif; } body { padding-bottom: 0; }\n* { box-sizing: border-box; }\nhtml { background: var(--background); -webkit-text-size-adjust: 100%; }\nbody { margin: 0; background: var(--background); color: var(--foreground); font: 17px/1.55 var(--font-body); }\nmain { max-width: 1152px; margin: 48px auto 72px; padding: 0 calc(24px + env(safe-area-inset-right, 0px)) 0 calc(24px + env(safe-area-inset-left, 0px)); }\nh1, h2, h3, h4, h5, h6 { color: var(--heading); font-family: var(--font-heading); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }\nh1 { font-size: clamp(2rem, 7vw, 2.8rem); margin: 0 0 1.2rem; }\nh2 { font-size: 1.5rem; margin: 2.2rem 0 0.8rem; }\nh3 { font-size: 1.2rem; }\np, ul, ol, pre, .table-wrap, blockquote { margin: 1rem 0; }\np, li, td, th { overflow-wrap: anywhere; }\na { color: var(--primary-ink); text-underline-offset: 0.18em; overflow-wrap: anywhere; }\na:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }\nul, ol { padding-left: 1.4rem; }\nli { margin: 0.35rem 0; }\nblockquote { margin-left: 0; margin-right: 0; border-left: 3px solid var(--primary-edge); background: var(--card); padding: 0.2rem 1rem; }\n.meta { color: var(--muted-foreground); font-size: 0.85rem; margin-bottom: 1.5rem; }\ncode { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em; background: var(--code-background); color: var(--code-foreground); padding: 0.12em 0.25em; border-radius: 3px; }\npre { max-width: 100%; overflow-x: auto; background: var(--code-background); color: var(--code-foreground); border: 1px solid var(--border); padding: 16px; border-radius: 5px; }\npre code { padding: 0; }\n.plain-text { white-space: pre-wrap; overflow-wrap: anywhere; }\n.table-wrap { width: 100%; overflow-x: auto; }\ntable { border-collapse: collapse; width: 100%; }\nth, td { min-width: 12rem; border: 1px solid var(--border); padding: 0.6rem 0.75rem; text-align: left; vertical-align: top; }\nth { background: var(--card); }\n.table-cell-label { display: none; }\nhr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }\nimg, svg { max-width: 100%; height: auto; }\n/* Prose keeps a 690px measure at every width. From tablet up, tables may widen to\n   1104px and stay centered on the text column, so wide tables fit on a desktop. */\nmain > * { max-width: 690px; margin-left: auto; margin-right: auto; }\nmain > .table-wrap { width: max-content; min-width: min(100%, 690px); max-width: min(100%, 1104px); margin-left: auto; margin-right: auto; }\n@media screen and (max-width: 640px) {\n  main { margin-top: 28px; margin-bottom: 48px; }\n  /* One semantic table, reflowed by CSS. Keep headers in the accessibility tree. */\n  main > .table-wrap { width: 100%; min-width: 0; max-width: 690px; }\n  table, tbody, tr, th, td { display: block; width: 100%; min-width: 0; }\n  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n  thead:only-child, thead:focus-within { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }\n  tbody tr { border: 1px solid var(--border); margin-bottom: 1rem; }\n  td { border: 0; text-align: left !important; }\n  td + td { border-top: 1px solid var(--border); }\n  .table-cell-label { display: block; font-weight: 600; color: var(--heading); margin-bottom: 0.25rem; }\n  .table-cell-value { display: block; }\n}\n@media screen and (min-width: 641px) and (max-width: 1199px) {\n  th, td { min-width: 10rem; }\n}\n/* On screen, reserve the top safe area for standalone views and room under Safari's floating URL pill. */\n@media screen {\n  html { padding-top: env(safe-area-inset-top, 0px); }\n  main { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }\n}\n@media screen and (max-width: 480px) {\n  main { padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px)); }\n}\n/* Short viewports, such as a folded iPhone Duo: more content above the fold. */\n@media screen and (max-height: 640px) {\n  main { margin-top: 20px; }\n  h1 { margin-bottom: 0.9rem; }\n  h2 { margin-top: 1.6rem; margin-bottom: 0.6rem; }\n}\n@media screen and (max-height: 440px) {\n  main { margin-top: 14px; }\n  h1 { margin-bottom: 0.6rem; }\n  h2 { margin-top: 1.2rem; }\n}\n@media print {\n  :root { color-scheme: light; --background: #ffffff; --foreground: #000000; --text: #000000; --heading: #000000; --primary: #000000; --primary-foreground: #ffffff; --primary-ink: #000000; --primary-edge: #000000; --ring: #000000; --accent: #000000; --card: #ffffff; --surface: #ffffff; --muted: #ffffff; --muted-foreground: #333333; --border: #777777; --code-background: #ffffff; --code-foreground: #000000; --code-text: #000000; }\n  main { max-width: none; margin: 0; padding: 0; }\n  main > *, main > .table-wrap { width: auto; min-width: 0; max-width: none; }\n  pre, .table-wrap { overflow: visible; }\n  pre { white-space: pre-wrap; overflow-wrap: anywhere; }\n  table, th, td { min-width: 0; }\n  thead { display: table-header-group; }\n  tr, blockquote { break-inside: avoid; }\n  h1, h2, h3 { break-after: avoid; }\n}\n\n}</style></head><body><main><div class=\"meta\">c.md</div><h1>Checked</h1>\n<p>Some <strong>bold</strong> text.</p></main></body></html>\n"
+        }
+      ]
+    },
+    "stderr": ""
+  },
+  "check/print source json": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-39>",
+      "slug": "parity-check",
+      "title": "Checked",
+      "versionNumber": 1,
+      "owned": true,
+      "pages": [
+        {
+          "path": "index.html",
+          "html": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\"><meta name=\"theme-color\" content=\"#faf6ee\"><meta name=\"tailplan-theme\" content=\"{&quot;documentType&quot;:&quot;document&quot;,&quot;engine&quot;:&quot;ui&quot;,&quot;id&quot;:&quot;<id-2>&quot;,&quot;layout&quot;:&quot;reading&quot;,&quot;layoutSha256&quot;:&quot;05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351&quot;,&quot;layoutVersion&quot;:5,&quot;mode&quot;:&quot;light&quot;,&quot;rendererVersion&quot;:5,&quot;schemaVersion&quot;:1,&quot;selection&quot;:&quot;auto&quot;,&quot;sha256&quot;:&quot;142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48&quot;,&quot;source&quot;:{&quot;license&quot;:&quot;MIT&quot;,&quot;licenseFile&quot;:&quot;licenses/<id-2>.txt&quot;,&quot;revision&quot;:&quot;original&quot;,&quot;url&quot;:&quot;https://github.com/justcarlson/taildoc&quot;},&quot;tokens&quot;:{&quot;accent&quot;:&quot;#536447&quot;,&quot;background&quot;:&quot;#faf6ee&quot;,&quot;border&quot;:&quot;#d8d7c9&quot;,&quot;code-background&quot;:&quot;#e9ecdf&quot;,&quot;code-text&quot;:&quot;#26352e&quot;,&quot;heading&quot;:&quot;#26352e&quot;,&quot;muted&quot;:&quot;#536447&quot;,&quot;surface&quot;:&quot;#fffdf8&quot;,&quot;text&quot;:&quot;#26352e&quot;},&quot;typography&quot;:{&quot;id&quot;:&quot;<id-3>&quot;,&quot;name&quot;:&quot;Serif headings and sans-serif body&quot;,&quot;schemaVersion&quot;:1,&quot;sha256&quot;:&quot;80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c&quot;,&quot;tokens&quot;:{&quot;font-body&quot;:&quot;-apple-system, BlinkMacSystemFont, \\&quot;Segoe UI\\&quot;, Arial, system-ui, sans-serif&quot;,&quot;font-heading&quot;:&quot;\\&quot;Iowan Old Style\\&quot;, \\&quot;Palatino Linotype\\&quot;, Palatino, \\&quot;Book Antiqua\\&quot;, Georgia, serif&quot;},&quot;version&quot;:2},&quot;version&quot;:1}\"><title>Checked</title><style>@layer tp.reset,tp.tokens,tp.density,tp.base,tp.primitives,tp.blocks,tp.wireframes;@layer tp.reset{*,*::before,*::after{box-sizing:border-box}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0}:where(p,li,dd,dt,h1,h2,h3,h4,h5,h6,blockquote,figcaption,caption,label,a){overflow-wrap:anywhere}:where(td,th){overflow-wrap:break-word}img,svg,video,canvas{max-width:100%}:where(img,video){height:auto}pre{max-width:100%;overflow-x:auto}:where(table){max-width:100%}}@layer tp.reset{:root{background:var(--background);color:var(--foreground)}body{background:var(--background);color:var(--foreground);padding-bottom:var(--safe-bottom)}}@layer tp.density{:root{--tap:32px;--gutter:16px;--space:1rem;--measure:68ch;--safe-bottom:calc(64px + env(safe-area-inset-bottom,0px))}@media (max-width:480px){:root{--gutter:16px;--measure:100%}}@media (min-width:481px) and (max-width:700px){:root{--gutter:20px}}@media (min-width:701px){:root{--gutter:32px;--space:1.125rem}}@media (max-height:480px){:root{--space:0.75rem;--gutter:16px}}@media (pointer:coarse){:root{--tap:44px}input,select,textarea{font-size:max(16px,1em)}}}@layer tp.base{:root{--font-serif:\"Iowan Old Style\",\"Palatino Linotype\",Palatino,\"Book Antiqua\",Georgia,serif;--font-sans:system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",Arial,sans-serif;--font-heading:var(--font-serif);--font-mono:ui-monospace,\"SF Mono\",Menlo,Consolas,monospace;--heading-weight:600;--leading:1.6}body{font-family:var(--font-sans);line-height:var(--leading)}:where(h1,h2,h3,h4,h5,h6){font-family:var(--font-heading);font-weight:var(--heading-weight);line-height:1.2;color:var(--heading);text-wrap:balance}:where(code,kbd,samp,pre){font-family:var(--font-mono);font-size:0.9em}:where(a){color:var(--primary-ink);text-underline-offset:0.18em}:where(a:hover){color:var(--primary-hover-ink)}:where(:focus-visible){outline:2px solid var(--ring);outline-offset:2px}:where(button,input,select,textarea){font:inherit}}@layer tp.base{@media print{:root{color-scheme:light}:root,body{background:#fff;color:#000}body{padding:0}:where(a){color:inherit}pre{white-space:pre-wrap;overflow:visible}[data-slot=\"kbd-hint\"]{display:none}}}@layer tp.tokens{:root{color-scheme:light;--background:#faf6ee;--foreground:#26352e;--card:#fffdf8;--card-foreground:#26352e;--popover:#fffdf8;--popover-foreground:#26352e;--muted:#e9ecdf;--muted-foreground:#536447;--secondary:#e9ecdf;--secondary-foreground:#26352e;--border:#d8d7c9;--border-subtle:#e9e6db;--border-strong:#b9b7a4;--input:#b9b7a4;--code-background:#e9ecdf;--code-foreground:#26352e;--heading:#26352e;--text:#26352e;--surface:#e9ecdf;--destructive:#b03e2b;--destructive-surface:#f4e0d6;--warning:#8a5d00;--warning-surface:#efe5d5;--success:#4f6a2a;--success-surface:#e4e4d5;--info:#3d698c;--info-surface:#e2e5e3;--primary:#536447;--primary-foreground:#ffffff;--primary-edge:#536447;--primary-ink:#536447;--accent:#e1e0d5;--accent-foreground:#536447;--accent-surface:#eceae0;--accent-border:#b7bcab;--ring:#536447;--radius:10px;--line:solid}}\n@layer tp.blocks { :root { --font-heading: \"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif; --font-body: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif; } body { padding-bottom: 0; }\n* { box-sizing: border-box; }\nhtml { background: var(--background); -webkit-text-size-adjust: 100%; }\nbody { margin: 0; background: var(--background); color: var(--foreground); font: 17px/1.55 var(--font-body); }\nmain { max-width: 1152px; margin: 48px auto 72px; padding: 0 calc(24px + env(safe-area-inset-right, 0px)) 0 calc(24px + env(safe-area-inset-left, 0px)); }\nh1, h2, h3, h4, h5, h6 { color: var(--heading); font-family: var(--font-heading); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }\nh1 { font-size: clamp(2rem, 7vw, 2.8rem); margin: 0 0 1.2rem; }\nh2 { font-size: 1.5rem; margin: 2.2rem 0 0.8rem; }\nh3 { font-size: 1.2rem; }\np, ul, ol, pre, .table-wrap, blockquote { margin: 1rem 0; }\np, li, td, th { overflow-wrap: anywhere; }\na { color: var(--primary-ink); text-underline-offset: 0.18em; overflow-wrap: anywhere; }\na:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }\nul, ol { padding-left: 1.4rem; }\nli { margin: 0.35rem 0; }\nblockquote { margin-left: 0; margin-right: 0; border-left: 3px solid var(--primary-edge); background: var(--card); padding: 0.2rem 1rem; }\n.meta { color: var(--muted-foreground); font-size: 0.85rem; margin-bottom: 1.5rem; }\ncode { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em; background: var(--code-background); color: var(--code-foreground); padding: 0.12em 0.25em; border-radius: 3px; }\npre { max-width: 100%; overflow-x: auto; background: var(--code-background); color: var(--code-foreground); border: 1px solid var(--border); padding: 16px; border-radius: 5px; }\npre code { padding: 0; }\n.plain-text { white-space: pre-wrap; overflow-wrap: anywhere; }\n.table-wrap { width: 100%; overflow-x: auto; }\ntable { border-collapse: collapse; width: 100%; }\nth, td { min-width: 12rem; border: 1px solid var(--border); padding: 0.6rem 0.75rem; text-align: left; vertical-align: top; }\nth { background: var(--card); }\n.table-cell-label { display: none; }\nhr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }\nimg, svg { max-width: 100%; height: auto; }\n/* Prose keeps a 690px measure at every width. From tablet up, tables may widen to\n   1104px and stay centered on the text column, so wide tables fit on a desktop. */\nmain > * { max-width: 690px; margin-left: auto; margin-right: auto; }\nmain > .table-wrap { width: max-content; min-width: min(100%, 690px); max-width: min(100%, 1104px); margin-left: auto; margin-right: auto; }\n@media screen and (max-width: 640px) {\n  main { margin-top: 28px; margin-bottom: 48px; }\n  /* One semantic table, reflowed by CSS. Keep headers in the accessibility tree. */\n  main > .table-wrap { width: 100%; min-width: 0; max-width: 690px; }\n  table, tbody, tr, th, td { display: block; width: 100%; min-width: 0; }\n  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n  thead:only-child, thead:focus-within { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }\n  tbody tr { border: 1px solid var(--border); margin-bottom: 1rem; }\n  td { border: 0; text-align: left !important; }\n  td + td { border-top: 1px solid var(--border); }\n  .table-cell-label { display: block; font-weight: 600; color: var(--heading); margin-bottom: 0.25rem; }\n  .table-cell-value { display: block; }\n}\n@media screen and (min-width: 641px) and (max-width: 1199px) {\n  th, td { min-width: 10rem; }\n}\n/* On screen, reserve the top safe area for standalone views and room under Safari's floating URL pill. */\n@media screen {\n  html { padding-top: env(safe-area-inset-top, 0px); }\n  main { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }\n}\n@media screen and (max-width: 480px) {\n  main { padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px)); }\n}\n/* Short viewports, such as a folded iPhone Duo: more content above the fold. */\n@media screen and (max-height: 640px) {\n  main { margin-top: 20px; }\n  h1 { margin-bottom: 0.9rem; }\n  h2 { margin-top: 1.6rem; margin-bottom: 0.6rem; }\n}\n@media screen and (max-height: 440px) {\n  main { margin-top: 14px; }\n  h1 { margin-bottom: 0.6rem; }\n  h2 { margin-top: 1.2rem; }\n}\n@media print {\n  :root { color-scheme: light; --background: #ffffff; --foreground: #000000; --text: #000000; --heading: #000000; --primary: #000000; --primary-foreground: #ffffff; --primary-ink: #000000; --primary-edge: #000000; --ring: #000000; --accent: #000000; --card: #ffffff; --surface: #ffffff; --muted: #ffffff; --muted-foreground: #333333; --border: #777777; --code-background: #ffffff; --code-foreground: #000000; --code-text: #000000; }\n  main { max-width: none; margin: 0; padding: 0; }\n  main > *, main > .table-wrap { width: auto; min-width: 0; max-width: none; }\n  pre, .table-wrap { overflow: visible; }\n  pre { white-space: pre-wrap; overflow-wrap: anywhere; }\n  table, th, td { min-width: 0; }\n  thead { display: table-header-group; }\n  tr, blockquote { break-inside: avoid; }\n  h1, h2, h3 { break-after: avoid; }\n}\n\n}</style></head><body><main><div class=\"meta\">c.md</div><h1>Checked</h1>\n<p>Some <strong>bold</strong> text.</p></main></body></html>\n"
+        }
+      ]
+    },
+    "stderr": ""
+  },
+  "connect/connect --code": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "baseUrl": "http://<server>",
+      "accountName": "Pressbed local",
+      "defaultWorkspace": "owner",
+      "publishWorkspaces": ["owner"],
+      "canPublish": true,
+      "warnings": [],
+      "credentials": "<home>/.pressbed/credentials.json",
+      "skills": [
+        {
+          "path": "<home>/.agents/skills/pressbed/SKILL.md",
+          "status": "installed"
+        }
+      ]
+    },
+    "stderr": ""
+  },
+  "connect/connect with a used code": {
+    "code": 1,
+    "stdout": {
+      "ok": false,
+      "error": "The connect code expired or was already used. Ask for a new one."
+    },
+    "stderr": ""
+  },
+  "connect/installed files": {
+    "skill": true,
+    "credentials": true
+  },
+  "connect/whoami with the connected key": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "accountId": "local",
+      "accountName": "Pressbed local",
+      "apiKeyId": "<apiKeyId-58>",
+      "apiKeyName": "parity",
+      "instanceRole": "admin",
+      "workspaces": {
+        "owner": "admin"
+      },
+      "defaultWorkspace": "owner",
+      "email": null,
+      "canPublish": true,
+      "publishWorkspaces": ["owner"],
+      "scope": "tailnet"
+    },
+    "stderr": ""
+  },
+  "keys/create": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "apiKey": {
+        "id": "<id-56>",
+        "name": "parity-key",
+        "expiresAt": null
+      },
+      "token": "<token-57>"
+    },
+    "stderr": ""
+  },
+  "keys/list": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "apiKeys": [
+        {
+          "id": "<id-56>",
+          "name": "parity-key",
+          "createdAt": "<time>",
+          "lastUsedAt": null,
+          "expiresAt": null
+        }
+      ]
+    },
+    "stderr": ""
+  },
+  "keys/list text": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "apiKeys": [
+        {
+          "id": "<id-56>",
+          "name": "parity-key",
+          "createdAt": "<time>",
+          "lastUsedAt": null,
+          "expiresAt": null
+        }
+      ]
+    },
+    "stderr": ""
+  },
+  "keys/revoke": {
+    "code": 0,
+    "stdout": {
+      "ok": true
+    },
+    "stderr": ""
+  },
+  "keys/revoke again": {
+    "code": 1,
+    "stdout": {
+      "ok": false,
+      "category": "management",
+      "error": "API key not found."
+    },
+    "stderr": ""
+  },
+  "legacy/conflicting names": {
+    "code": 1,
+    "stdout": {
+      "ok": false,
+      "category": "management",
+      "error": "PRESSBED_API_KEY and TAILPLAN_API_KEY are both set to different values; unset TAILPLAN_API_KEY or make them match"
+    },
+    "stderr": ""
+  },
+  "legacy/legacy config folder": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "accountId": "local",
+      "accountName": "Pressbed local",
+      "apiKeyId": "<apiKeyId-7>",
+      "apiKeyName": "Bootstrap",
+      "instanceRole": "admin",
+      "workspaces": {
+        "owner": "admin"
+      },
+      "defaultWorkspace": "owner",
+      "email": null,
+      "canPublish": true,
+      "publishWorkspaces": ["owner"],
+      "scope": "tailnet"
+    },
+    "stderr": ""
+  },
+  "legacy/legacy env names": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "accountId": "local",
+      "accountName": "Pressbed local",
+      "apiKeyId": "<apiKeyId-7>",
+      "apiKeyName": "Bootstrap",
+      "instanceRole": "admin",
+      "workspaces": {
+        "owner": "admin"
+      },
+      "defaultWorkspace": "owner",
+      "email": null,
+      "canPublish": true,
+      "publishWorkspaces": ["owner"],
+      "scope": "tailnet"
+    },
+    "stderr": "TAILPLAN_API_KEY is deprecated; use PRESSBED_API_KEY instead\n"
+  },
+  "manage/archive": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draft": {
+        "draftId": "<draftId-32>",
+        "slug": "parity-managed",
+        "title": "Managed",
+        "description": null,
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 1,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": null,
+        "archivedAt": "<time>",
+        "workspace": "owner",
+        "visibility": null,
+        "accountId": "local",
+        "favorite": false,
+        "archived": true,
+        "tags": [],
+        "versionCount": 1,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-managed",
+        "rawUrl": "http://<server>/d/parity-managed/raw",
+        "shareUrl": "http://<server>/d/parity-managed/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-32>"
+      },
+      "message": "Archived <draftId-32>. It leaves the dashboard. Its links still work."
+    },
+    "stderr": ""
+  },
+  "manage/create": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-32>",
+      "publicUrl": "http://<server>/d/parity-managed",
+      "versionNumber": 1,
+      "warnings": [],
+      "rawUrl": "http://<server>/d/parity-managed/raw",
+      "shareUrl": "http://<server>/d/parity-managed/share",
+      "versionUrl": "http://<server>/d/<draftId-32>/v/1",
+      "versionId": "<versionId-34>",
+      "fileSha256": "256f1bcb5949c9a25850768f1c03be72b839e3176e68db299f9a8809a28dbc60",
+      "contentHash": "256f1bcb5949c9a25850768f1c03be72b839e3176e68db299f9a8809a28dbc60",
+      "totalBytes": 10452,
+      "requestId": "<requestId-33>",
+      "theme": {
+        "id": "<id-2>",
+        "version": 1,
+        "schemaVersion": 1,
+        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+        "mode": "light",
+        "engine": "ui",
+        "tokens": {
+          "background": "#faf6ee",
+          "text": "#26352e",
+          "heading": "#26352e",
+          "accent": "#536447",
+          "surface": "#fffdf8",
+          "border": "#d8d7c9",
+          "muted": "#536447",
+          "code-background": "#e9ecdf",
+          "code-text": "#26352e"
+        },
+        "source": {
+          "url": "https://github.com/justcarlson/taildoc",
+          "revision": "original",
+          "license": "MIT",
+          "licenseFile": "licenses/<id-2>.txt"
+        },
+        "typography": {
+          "schemaVersion": 1,
+          "id": "<id-3>",
+          "version": 2,
+          "name": "Serif headings and sans-serif body",
+          "tokens": {
+            "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          },
+          "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
+        },
+        "layout": "reading",
+        "layoutVersion": 5,
+        "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+        "rendererVersion": 5,
+        "documentType": "document",
+        "selection": "auto"
+      },
+      "slug": "parity-managed",
+      "unchanged": false
+    },
+    "stderr": ""
+  },
+  "manage/delete": {
+    "code": 0,
+    "stdout": {
+      "ok": true
+    },
+    "stderr": ""
+  },
+  "manage/delete again": {
+    "code": 1,
+    "stdout": {
+      "ok": false,
+      "category": "management",
+      "error": "Draft not found."
+    },
+    "stderr": ""
+  },
+  "manage/disable": {
+    "code": 0,
+    "stdout": {
+      "ok": true
+    },
+    "stderr": ""
+  },
+  "manage/enable": {
+    "code": 0,
+    "stdout": {
+      "ok": true
+    },
+    "stderr": ""
+  },
+  "manage/favorite": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-32>",
+      "favorite": true,
+      "message": "Added <draftId-32> to favorites."
+    },
+    "stderr": ""
+  },
+  "manage/favorite missing": {
+    "code": 1,
+    "stdout": {
+      "ok": false,
+      "category": "management",
+      "error": "Draft not found."
+    },
+    "stderr": ""
+  },
+  "manage/list archived": {
+    "code": 0,
+    "stdout": [
+      {
+        "draftId": "<draftId-32>",
+        "slug": "parity-managed",
+        "title": "Managed",
+        "description": null,
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 1,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": null,
+        "archivedAt": "<time>",
+        "workspace": "owner",
+        "visibility": "link",
+        "accountId": "local",
+        "favorite": false,
+        "archived": true,
+        "tags": [],
+        "versionCount": 1,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-managed",
+        "rawUrl": "http://<server>/d/parity-managed/raw",
+        "shareUrl": "http://<server>/d/parity-managed/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-32>"
+      },
+      {
+        "draftId": "<draftId-27>",
+        "slug": "parity-draft",
+        "title": "Alpha",
+        "description": null,
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 2,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": null,
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": "link",
+        "accountId": "local",
+        "favorite": false,
+        "archived": false,
+        "tags": [],
+        "versionCount": 2,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-draft",
+        "rawUrl": "http://<server>/d/parity-draft/raw",
+        "shareUrl": "http://<server>/d/parity-draft/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-27>"
+      },
+      {
+        "draftId": "<draftId-24>",
+        "slug": null,
+        "title": "Note",
+        "description": null,
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 1,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": null,
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": "link",
+        "accountId": "local",
+        "favorite": false,
+        "archived": false,
+        "tags": [],
+        "versionCount": 1,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/<draftId-24>",
+        "rawUrl": "http://<server>/d/<draftId-24>/raw",
+        "shareUrl": "http://<server>/d/<draftId-24>/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-24>"
+      },
+      {
+        "draftId": "<draftId-21>",
+        "slug": null,
+        "title": "Note",
+        "description": null,
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 1,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": null,
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": "link",
+        "accountId": "local",
+        "favorite": false,
+        "archived": false,
+        "tags": [],
+        "versionCount": 1,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/<draftId-21>",
+        "rawUrl": "http://<server>/d/<draftId-21>/raw",
+        "shareUrl": "http://<server>/d/<draftId-21>/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-21>"
+      },
+      {
+        "draftId": "<draftId-17>",
+        "slug": "parity-multi",
+        "title": "Page",
+        "description": null,
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 1,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": null,
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": "link",
+        "accountId": "local",
+        "favorite": false,
+        "archived": false,
+        "tags": [],
+        "versionCount": 1,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-multi",
+        "rawUrl": "http://<server>/d/parity-multi/raw",
+        "shareUrl": "http://<server>/d/parity-multi/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-17>"
+      },
+      {
+        "draftId": "<draftId-14>",
+        "slug": "parity-site",
+        "title": "Site home",
+        "description": null,
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 1,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": null,
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": "link",
+        "accountId": "local",
+        "favorite": false,
+        "archived": false,
+        "tags": [],
+        "versionCount": 1,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-site",
+        "rawUrl": "http://<server>/d/parity-site/raw",
+        "shareUrl": "http://<server>/d/parity-site/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-14>"
+      },
+      {
+        "draftId": "<draftId-11>",
+        "slug": "parity-page",
+        "title": "Page",
+        "description": null,
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 1,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": null,
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": "link",
+        "accountId": "local",
+        "favorite": false,
+        "archived": false,
+        "tags": [],
+        "versionCount": 1,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-page",
+        "rawUrl": "http://<server>/d/parity-page/raw",
+        "shareUrl": "http://<server>/d/parity-page/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-11>"
+      },
+      {
+        "draftId": "<draftId-8>",
+        "slug": "parity-meta",
+        "title": "Note",
+        "description": null,
+        "repoHost": "github.com",
+        "repoOrg": "justcarlson",
+        "repoName": "pressbed",
+        "latestVersionNumber": 1,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": null,
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": "link",
+        "accountId": "local",
+        "favorite": false,
+        "archived": false,
+        "tags": [],
+        "versionCount": 1,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-meta",
+        "rawUrl": "http://<server>/d/parity-meta/raw",
+        "shareUrl": "http://<server>/d/parity-meta/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-8>"
+      },
+      {
+        "draftId": "<draftId-0>",
+        "slug": "parity-plan",
+        "title": "Plan",
+        "description": "A plan",
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 2,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": "<time>",
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": "link",
+        "accountId": "local",
+        "favorite": true,
+        "archived": false,
+        "tags": ["alpha", "beta"],
+        "versionCount": 2,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-plan",
+        "rawUrl": "http://<server>/d/parity-plan/raw",
+        "shareUrl": "http://<server>/d/parity-plan/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-0>"
+      }
+    ],
+    "stderr": ""
+  },
+  "manage/tag add": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draft": {
+        "draftId": "<draftId-32>",
+        "slug": "parity-managed",
+        "title": "Managed",
+        "description": null,
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 1,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": null,
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": null,
+        "accountId": "local",
+        "favorite": false,
+        "archived": false,
+        "tags": ["blue", "red"],
+        "versionCount": 1,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-managed",
+        "rawUrl": "http://<server>/d/parity-managed/raw",
+        "shareUrl": "http://<server>/d/parity-managed/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-32>"
+      },
+      "message": "Tags for <draftId-32>: blue, red"
+    },
+    "stderr": ""
+  },
+  "manage/tag bad": {
+    "code": 1,
+    "stdout": {
+      "ok": false,
+      "category": "management",
+      "error": "Invalid tag 'Bad Tag!': use 1 to 32 letters, digits, dots, underscores, or hyphens."
+    },
+    "stderr": ""
+  },
+  "manage/tag option add": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draft": {
+        "draftId": "<draftId-32>",
+        "slug": "parity-managed",
+        "title": "Managed",
+        "description": null,
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 1,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": null,
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": null,
+        "accountId": "local",
+        "favorite": false,
+        "archived": false,
+        "tags": ["one", "three", "two"],
+        "versionCount": 1,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-managed",
+        "rawUrl": "http://<server>/d/parity-managed/raw",
+        "shareUrl": "http://<server>/d/parity-managed/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-32>"
+      },
+      "message": "Tags for <draftId-32>: one, three, two"
+    },
+    "stderr": ""
+  },
+  "manage/tag remove": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draft": {
+        "draftId": "<draftId-32>",
+        "slug": "parity-managed",
+        "title": "Managed",
+        "description": null,
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 1,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": null,
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": null,
+        "accountId": "local",
+        "favorite": false,
+        "archived": false,
+        "tags": ["blue"],
+        "versionCount": 1,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-managed",
+        "rawUrl": "http://<server>/d/parity-managed/raw",
+        "shareUrl": "http://<server>/d/parity-managed/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-32>"
+      },
+      "message": "Tags for <draftId-32>: blue"
+    },
+    "stderr": ""
+  },
+  "manage/tag set": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draft": {
+        "draftId": "<draftId-32>",
+        "slug": "parity-managed",
+        "title": "Managed",
+        "description": null,
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 1,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": null,
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": null,
+        "accountId": "local",
+        "favorite": false,
+        "archived": false,
+        "tags": ["one", "two"],
+        "versionCount": 1,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-managed",
+        "rawUrl": "http://<server>/d/parity-managed/raw",
+        "shareUrl": "http://<server>/d/parity-managed/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-32>"
+      },
+      "message": "Tags for <draftId-32>: one, two"
+    },
+    "stderr": ""
+  },
+  "manage/unarchive": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draft": {
+        "draftId": "<draftId-32>",
+        "slug": "parity-managed",
+        "title": "Managed",
+        "description": null,
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 1,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": null,
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": null,
+        "accountId": "local",
+        "favorite": false,
+        "archived": false,
+        "tags": [],
+        "versionCount": 1,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-managed",
+        "rawUrl": "http://<server>/d/parity-managed/raw",
+        "shareUrl": "http://<server>/d/parity-managed/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-32>"
+      },
+      "message": "Restored <draftId-32> to the dashboard."
+    },
+    "stderr": ""
+  },
+  "manage/unfavorite": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-32>",
+      "favorite": false,
+      "message": "Removed <draftId-32> from favorites."
+    },
+    "stderr": ""
+  },
+  "markdown/history": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draft": {
+        "draftId": "<draftId-0>",
+        "slug": "parity-plan",
+        "title": "Plan",
+        "description": "A plan",
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 2,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": "<time>",
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": null,
+        "accountId": "local",
+        "favorite": true,
+        "archived": false,
+        "tags": ["alpha", "beta"],
+        "versionCount": 2,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-plan",
+        "rawUrl": "http://<server>/d/parity-plan/raw",
+        "shareUrl": "http://<server>/d/parity-plan/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-0>"
+      },
+      "versions": [
+        {
+          "repoOrg": null,
+          "repoName": null,
+          "repoHost": null,
+          "gitBranch": null,
+          "gitCommitSha": null,
+          "gitCommitSubject": null,
+          "ciRunUrl": null,
+          "ciActor": null,
+          "ciProvider": null,
+          "cliVersion": "0.6.0",
+          "gitDirty": null,
+          "theme": {
+            "id": "<id-2>",
+            "version": 1,
+            "schemaVersion": 1,
+            "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+            "mode": "light",
+            "engine": "ui",
+            "tokens": {
+              "background": "#faf6ee",
+              "text": "#26352e",
+              "heading": "#26352e",
+              "accent": "#536447",
+              "surface": "#fffdf8",
+              "border": "#d8d7c9",
+              "muted": "#536447",
+              "code-background": "#e9ecdf",
+              "code-text": "#26352e"
+            },
+            "source": {
+              "url": "https://github.com/justcarlson/taildoc",
+              "revision": "original",
+              "license": "MIT",
+              "licenseFile": "licenses/<id-2>.txt"
+            },
+            "typography": {
+              "schemaVersion": 1,
+              "id": "<id-3>",
+              "version": 2,
+              "name": "Serif headings and sans-serif body",
+              "tokens": {
+                "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+                "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+              },
+              "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
+            },
+            "layout": "reading",
+            "layoutVersion": 5,
+            "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+            "rendererVersion": 5,
+            "documentType": "document",
+            "selection": "auto"
+          },
+          "apiKeyId": "<apiKeyId-7>",
+          "sourceIp": "127.0.0.1",
+          "userAgent": "pressbed/0.6.0",
+          "requestId": "<requestId-5>",
+          "versionId": "<versionId-6>",
+          "versionNumber": 2,
+          "createdAt": "<time>",
+          "fileSize": 10454,
+          "fileSha256": "1027e825d27c5c57e09199b04129368fe418b300492589ef795333aaa262715c",
+          "contentHash": "1027e825d27c5c57e09199b04129368fe418b300492589ef795333aaa262715c",
+          "filename": "plan.md",
+          "hasInlineScript": false,
+          "allowInlineScript": false,
+          "externalImageHosts": [],
+          "pageCount": 1,
+          "eventType": "draft.updated"
+        },
+        {
+          "repoOrg": null,
+          "repoName": null,
+          "repoHost": null,
+          "gitBranch": null,
+          "gitCommitSha": null,
+          "gitCommitSubject": null,
+          "ciRunUrl": null,
+          "ciActor": null,
+          "ciProvider": null,
+          "cliVersion": "0.6.0",
+          "gitDirty": null,
+          "theme": {
+            "id": "<id-2>",
+            "version": 1,
+            "schemaVersion": 2,
+            "sha256": "f9dc67e6a2ff9c1fc931265b772a4d131ad5ed19bc1d67044e78a88dd04f6275",
+            "mode": "dark",
+            "engine": "ui",
+            "tokens": {
+              "background": "#1c1b18",
+              "text": "#ece6d8",
+              "heading": "#ece6d8",
+              "accent": "#9cb08a",
+              "surface": "#24231f",
+              "border": "#3d3a33",
+              "muted": "#b5b09f",
+              "code-background": "#2a2924",
+              "code-text": "#ece6d8"
+            },
+            "source": {
+              "url": "https://github.com/justcarlson/taildoc",
+              "revision": "original",
+              "license": "MIT",
+              "licenseFile": "licenses/<id-2>.txt"
+            },
+            "typography": {
+              "schemaVersion": 1,
+              "id": "<id-3>",
+              "version": 2,
+              "name": "Serif headings and sans-serif body",
+              "tokens": {
+                "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+                "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+              },
+              "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
+            },
+            "layout": "reading",
+            "layoutVersion": 5,
+            "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+            "rendererVersion": 5,
+            "documentType": "document",
+            "selection": "<id-2>"
+          },
+          "apiKeyId": "<apiKeyId-7>",
+          "sourceIp": "127.0.0.1",
+          "userAgent": "pressbed/0.6.0",
+          "requestId": "<requestId-1>",
+          "versionId": "<versionId-4>",
+          "versionNumber": 1,
+          "createdAt": "<time>",
+          "fileSize": 10461,
+          "fileSha256": "662aa1b4670b5341743637c991361df92d10a7ec46a271de2848fbb906820425",
+          "contentHash": "662aa1b4670b5341743637c991361df92d10a7ec46a271de2848fbb906820425",
+          "filename": "plan.md",
+          "hasInlineScript": false,
+          "allowInlineScript": false,
+          "externalImageHosts": [],
+          "pageCount": 1,
+          "eventType": "draft.created"
+        }
+      ]
+    },
+    "stderr": ""
+  },
+  "markdown/history text": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draft": {
+        "draftId": "<draftId-0>",
+        "slug": "parity-plan",
+        "title": "Plan",
+        "description": "A plan",
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 2,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": "<time>",
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": null,
+        "accountId": "local",
+        "favorite": true,
+        "archived": false,
+        "tags": ["alpha", "beta"],
+        "versionCount": 2,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-plan",
+        "rawUrl": "http://<server>/d/parity-plan/raw",
+        "shareUrl": "http://<server>/d/parity-plan/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-0>"
+      },
+      "versions": [
+        {
+          "repoOrg": null,
+          "repoName": null,
+          "repoHost": null,
+          "gitBranch": null,
+          "gitCommitSha": null,
+          "gitCommitSubject": null,
+          "ciRunUrl": null,
+          "ciActor": null,
+          "ciProvider": null,
+          "cliVersion": "0.6.0",
+          "gitDirty": null,
+          "theme": {
+            "id": "<id-2>",
+            "version": 1,
+            "schemaVersion": 1,
+            "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+            "mode": "light",
+            "engine": "ui",
+            "tokens": {
+              "background": "#faf6ee",
+              "text": "#26352e",
+              "heading": "#26352e",
+              "accent": "#536447",
+              "surface": "#fffdf8",
+              "border": "#d8d7c9",
+              "muted": "#536447",
+              "code-background": "#e9ecdf",
+              "code-text": "#26352e"
+            },
+            "source": {
+              "url": "https://github.com/justcarlson/taildoc",
+              "revision": "original",
+              "license": "MIT",
+              "licenseFile": "licenses/<id-2>.txt"
+            },
+            "typography": {
+              "schemaVersion": 1,
+              "id": "<id-3>",
+              "version": 2,
+              "name": "Serif headings and sans-serif body",
+              "tokens": {
+                "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+                "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+              },
+              "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
+            },
+            "layout": "reading",
+            "layoutVersion": 5,
+            "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+            "rendererVersion": 5,
+            "documentType": "document",
+            "selection": "auto"
+          },
+          "apiKeyId": "<apiKeyId-7>",
+          "sourceIp": "127.0.0.1",
+          "userAgent": "pressbed/0.6.0",
+          "requestId": "<requestId-5>",
+          "versionId": "<versionId-6>",
+          "versionNumber": 2,
+          "createdAt": "<time>",
+          "fileSize": 10454,
+          "fileSha256": "1027e825d27c5c57e09199b04129368fe418b300492589ef795333aaa262715c",
+          "contentHash": "1027e825d27c5c57e09199b04129368fe418b300492589ef795333aaa262715c",
+          "filename": "plan.md",
+          "hasInlineScript": false,
+          "allowInlineScript": false,
+          "externalImageHosts": [],
+          "pageCount": 1,
+          "eventType": "draft.updated"
+        },
+        {
+          "repoOrg": null,
+          "repoName": null,
+          "repoHost": null,
+          "gitBranch": null,
+          "gitCommitSha": null,
+          "gitCommitSubject": null,
+          "ciRunUrl": null,
+          "ciActor": null,
+          "ciProvider": null,
+          "cliVersion": "0.6.0",
+          "gitDirty": null,
+          "theme": {
+            "id": "<id-2>",
+            "version": 1,
+            "schemaVersion": 2,
+            "sha256": "f9dc67e6a2ff9c1fc931265b772a4d131ad5ed19bc1d67044e78a88dd04f6275",
+            "mode": "dark",
+            "engine": "ui",
+            "tokens": {
+              "background": "#1c1b18",
+              "text": "#ece6d8",
+              "heading": "#ece6d8",
+              "accent": "#9cb08a",
+              "surface": "#24231f",
+              "border": "#3d3a33",
+              "muted": "#b5b09f",
+              "code-background": "#2a2924",
+              "code-text": "#ece6d8"
+            },
+            "source": {
+              "url": "https://github.com/justcarlson/taildoc",
+              "revision": "original",
+              "license": "MIT",
+              "licenseFile": "licenses/<id-2>.txt"
+            },
+            "typography": {
+              "schemaVersion": 1,
+              "id": "<id-3>",
+              "version": 2,
+              "name": "Serif headings and sans-serif body",
+              "tokens": {
+                "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+                "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+              },
+              "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
+            },
+            "layout": "reading",
+            "layoutVersion": 5,
+            "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+            "rendererVersion": 5,
+            "documentType": "document",
+            "selection": "<id-2>"
+          },
+          "apiKeyId": "<apiKeyId-7>",
+          "sourceIp": "127.0.0.1",
+          "userAgent": "pressbed/0.6.0",
+          "requestId": "<requestId-1>",
+          "versionId": "<versionId-4>",
+          "versionNumber": 1,
+          "createdAt": "<time>",
+          "fileSize": 10461,
+          "fileSha256": "662aa1b4670b5341743637c991361df92d10a7ec46a271de2848fbb906820425",
+          "contentHash": "662aa1b4670b5341743637c991361df92d10a7ec46a271de2848fbb906820425",
+          "filename": "plan.md",
+          "hasInlineScript": false,
+          "allowInlineScript": false,
+          "externalImageHosts": [],
+          "pageCount": 1,
+          "eventType": "draft.created"
+        }
+      ]
+    },
+    "stderr": ""
+  },
+  "markdown/list": {
+    "code": 0,
+    "stdout": [
+      {
+        "draftId": "<draftId-0>",
+        "slug": "parity-plan",
+        "title": "Plan",
+        "description": "A plan",
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 2,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": "<time>",
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": null,
+        "accountId": "local",
+        "favorite": true,
+        "archived": false,
+        "tags": ["alpha", "beta"],
+        "versionCount": 2,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-plan",
+        "rawUrl": "http://<server>/d/parity-plan/raw",
+        "shareUrl": "http://<server>/d/parity-plan/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-0>"
+      }
+    ],
+    "stderr": ""
+  },
+  "markdown/list by tag": {
+    "code": 0,
+    "stdout": [
+      {
+        "draftId": "<draftId-0>",
+        "slug": "parity-plan",
+        "title": "Plan",
+        "description": "A plan",
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 2,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": "<time>",
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": "link",
+        "accountId": "local",
+        "favorite": true,
+        "archived": false,
+        "tags": ["alpha", "beta"],
+        "versionCount": 2,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-plan",
+        "rawUrl": "http://<server>/d/parity-plan/raw",
+        "shareUrl": "http://<server>/d/parity-plan/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-0>"
+      }
+    ],
+    "stderr": ""
+  },
+  "markdown/list favorites": {
+    "code": 0,
+    "stdout": [
+      {
+        "draftId": "<draftId-0>",
+        "slug": "parity-plan",
+        "title": "Plan",
+        "description": "A plan",
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 2,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": "<time>",
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": "link",
+        "accountId": "local",
+        "favorite": true,
+        "archived": false,
+        "tags": ["alpha", "beta"],
+        "versionCount": 2,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-plan",
+        "rawUrl": "http://<server>/d/parity-plan/raw",
+        "shareUrl": "http://<server>/d/parity-plan/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-0>"
+      }
+    ],
+    "stderr": ""
+  },
+  "markdown/list search": {
+    "code": 0,
+    "stdout": [
+      {
+        "draftId": "<draftId-0>",
+        "slug": "parity-plan",
+        "title": "Plan",
+        "description": "A plan",
+        "repoHost": null,
+        "repoOrg": null,
+        "repoName": null,
+        "latestVersionNumber": 2,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "disabledReason": null,
+        "favoritedAt": "<time>",
+        "archivedAt": null,
+        "workspace": "owner",
+        "visibility": "link",
+        "accountId": "local",
+        "favorite": true,
+        "archived": false,
+        "tags": ["alpha", "beta"],
+        "versionCount": 2,
+        "latestVersionAt": "<time>",
+        "disabled": false,
+        "publicUrl": "http://<server>/d/parity-plan",
+        "rawUrl": "http://<server>/d/parity-plan/raw",
+        "shareUrl": "http://<server>/d/parity-plan/share",
+        "versionBaseUrl": "http://<server>/d/<draftId-0>",
+        "rank": -0.0000020992366412213746,
+        "snippet": "<mark>Plan</mark> <mark>plan</mark>.md <mark>Plan</mark> Second version."
+      }
+    ],
+    "stderr": ""
+  },
+  "markdown/list text": {
+    "code": 0,
+    "stdout": "★ Plan\n  No repository · v2 · 2 versions · <time>\n  #alpha #beta\n  http://<server>/d/parity-plan/share\n  A plan\n",
+    "stderr": ""
+  },
+  "markdown/update": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-0>",
+      "publicUrl": "http://<server>/d/parity-plan",
+      "versionNumber": 2,
+      "warnings": [],
+      "rawUrl": "http://<server>/d/parity-plan/raw",
+      "shareUrl": "http://<server>/d/parity-plan/share",
+      "versionUrl": "http://<server>/d/<draftId-0>/v/2",
+      "versionId": "<versionId-6>",
+      "fileSha256": "1027e825d27c5c57e09199b04129368fe418b300492589ef795333aaa262715c",
+      "contentHash": "1027e825d27c5c57e09199b04129368fe418b300492589ef795333aaa262715c",
+      "totalBytes": 10454,
+      "requestId": "<requestId-5>",
+      "theme": {
+        "id": "<id-2>",
+        "version": 1,
+        "schemaVersion": 1,
+        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+        "mode": "light",
+        "engine": "ui",
+        "tokens": {
+          "background": "#faf6ee",
+          "text": "#26352e",
+          "heading": "#26352e",
+          "accent": "#536447",
+          "surface": "#fffdf8",
+          "border": "#d8d7c9",
+          "muted": "#536447",
+          "code-background": "#e9ecdf",
+          "code-text": "#26352e"
+        },
+        "source": {
+          "url": "https://github.com/justcarlson/taildoc",
+          "revision": "original",
+          "license": "MIT",
+          "licenseFile": "licenses/<id-2>.txt"
+        },
+        "typography": {
+          "schemaVersion": 1,
+          "id": "<id-3>",
+          "version": 2,
+          "name": "Serif headings and sans-serif body",
+          "tokens": {
+            "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          },
+          "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
+        },
+        "layout": "reading",
+        "layoutVersion": 5,
+        "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+        "rendererVersion": 5,
+        "documentType": "document",
+        "selection": "auto"
+      },
+      "slug": "parity-plan",
+      "unchanged": false
+    },
+    "stderr": ""
+  },
+  "markdown/upload": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-0>",
+      "publicUrl": "http://<server>/d/parity-plan",
+      "versionNumber": 1,
+      "warnings": [],
+      "rawUrl": "http://<server>/d/parity-plan/raw",
+      "shareUrl": "http://<server>/d/parity-plan/share",
+      "versionUrl": "http://<server>/d/<draftId-0>/v/1",
+      "versionId": "<versionId-4>",
+      "fileSha256": "662aa1b4670b5341743637c991361df92d10a7ec46a271de2848fbb906820425",
+      "contentHash": "662aa1b4670b5341743637c991361df92d10a7ec46a271de2848fbb906820425",
+      "totalBytes": 10461,
+      "requestId": "<requestId-1>",
+      "theme": {
+        "id": "<id-2>",
+        "version": 1,
+        "schemaVersion": 2,
+        "sha256": "f9dc67e6a2ff9c1fc931265b772a4d131ad5ed19bc1d67044e78a88dd04f6275",
+        "mode": "dark",
+        "engine": "ui",
+        "tokens": {
+          "background": "#1c1b18",
+          "text": "#ece6d8",
+          "heading": "#ece6d8",
+          "accent": "#9cb08a",
+          "surface": "#24231f",
+          "border": "#3d3a33",
+          "muted": "#b5b09f",
+          "code-background": "#2a2924",
+          "code-text": "#ece6d8"
+        },
+        "source": {
+          "url": "https://github.com/justcarlson/taildoc",
+          "revision": "original",
+          "license": "MIT",
+          "licenseFile": "licenses/<id-2>.txt"
+        },
+        "typography": {
+          "schemaVersion": 1,
+          "id": "<id-3>",
+          "version": 2,
+          "name": "Serif headings and sans-serif body",
+          "tokens": {
+            "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          },
+          "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
+        },
+        "layout": "reading",
+        "layoutVersion": 5,
+        "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+        "rendererVersion": 5,
+        "documentType": "document",
+        "selection": "<id-2>"
+      },
+      "slug": "parity-plan",
+      "unchanged": false
+    },
+    "stderr": ""
+  },
+  "reserved/check site": {
+    "code": 1,
+    "stdout": {
+      "cliVersion": "0.6.0",
+      "apiUrl": "http://<server>",
+      "path": "<work>/site",
+      "ok": false,
+      "account": {
+        "id": "local",
+        "name": "Pressbed local",
+        "apiKeyName": "Bootstrap"
+      },
+      "flags": [],
+      "limits": {
+        "maxBytes": 524288,
+        "maxPages": 50
+      },
+      "capabilities": {
+        "inlineScripts": true,
+        "multiPage": true,
+        "customUrls": true,
+        "externalAssets": "https images, video, audio, fonts, and stylesheets",
+        "blockedInSandbox": [
+          "script src (external scripts)",
+          "fetch, XHR, WebSocket, and EventSource",
+          "localStorage, sessionStorage, indexedDB, and cookies",
+          "alert, confirm, and prompt",
+          "workers",
+          "forms",
+          "iframes, embeds, and objects",
+          "meta refresh"
+        ]
+      },
+      "totalBytes": 254,
+      "pages": [
+        {
+          "path": "about.html",
+          "bytes": 201,
+          "title": "About",
+          "hasScripts": false
+        },
+        {
+          "path": "index.html",
+          "bytes": 53,
+          "title": "x",
+          "hasScripts": false
+        }
+      ],
+      "issues": [
+        {
+          "level": "error",
+          "code": "page-path",
+          "message": "Page path \"V/sub.html\" uses the reserved name \"v\".",
+          "count": 1
+        },
+        {
+          "level": "error",
+          "code": "page-path",
+          "message": "Page path \"api.html\" uses the reserved name \"api\".",
+          "count": 1
+        },
+        {
+          "path": "index.html",
+          "level": "warning",
+          "code": "no-viewport",
+          "message": "No viewport meta tag found; phones will show a shrunken desktop page. Add <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">.",
+          "count": 1
+        },
+        {
+          "level": "error",
+          "code": "page-path",
+          "message": "Page path \"raw.html\" uses the reserved name \"raw\".",
+          "count": 1
+        },
+        {
+          "level": "error",
+          "code": "page-path",
+          "message": "Page path \"share.html\" uses the reserved name \"share\".",
+          "count": 1
+        },
+        {
+          "level": "error",
+          "code": "page-path",
+          "message": "Page path \"v.html\" uses the reserved name \"v\".",
+          "count": 1
+        }
+      ],
+      "errors": [
+        "Page path \"V/sub.html\" uses the reserved name \"v\".",
+        "Page path \"api.html\" uses the reserved name \"api\".",
+        "Page path \"raw.html\" uses the reserved name \"raw\".",
+        "Page path \"share.html\" uses the reserved name \"share\".",
+        "Page path \"v.html\" uses the reserved name \"v\"."
+      ],
+      "warnings": [
+        "index.html: No viewport meta tag found; phones will show a shrunken desktop page. Add <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">."
+      ]
+    },
+    "stderr": ""
+  },
+  "share/create": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-35>",
+      "publicUrl": "http://<server>/d/parity-shared",
+      "versionNumber": 1,
+      "warnings": [],
+      "rawUrl": "http://<server>/d/parity-shared/raw",
+      "shareUrl": "http://<server>/d/parity-shared/share",
+      "versionUrl": "http://<server>/d/<draftId-35>/v/1",
+      "versionId": "<versionId-37>",
+      "fileSha256": "99eb7587ac31ea27b7795765113b5e38ce8ec5d43435a78254cdfe45020cf76b",
+      "contentHash": "99eb7587ac31ea27b7795765113b5e38ce8ec5d43435a78254cdfe45020cf76b",
+      "totalBytes": 10450,
+      "requestId": "<requestId-36>",
+      "theme": {
+        "id": "<id-2>",
+        "version": 1,
+        "schemaVersion": 1,
+        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+        "mode": "light",
+        "engine": "ui",
+        "tokens": {
+          "background": "#faf6ee",
+          "text": "#26352e",
+          "heading": "#26352e",
+          "accent": "#536447",
+          "surface": "#fffdf8",
+          "border": "#d8d7c9",
+          "muted": "#536447",
+          "code-background": "#e9ecdf",
+          "code-text": "#26352e"
+        },
+        "source": {
+          "url": "https://github.com/justcarlson/taildoc",
+          "revision": "original",
+          "license": "MIT",
+          "licenseFile": "licenses/<id-2>.txt"
+        },
+        "typography": {
+          "schemaVersion": 1,
+          "id": "<id-3>",
+          "version": 2,
+          "name": "Serif headings and sans-serif body",
+          "tokens": {
+            "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          },
+          "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
+        },
+        "layout": "reading",
+        "layoutVersion": 5,
+        "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+        "rendererVersion": 5,
+        "documentType": "document",
+        "selection": "auto"
+      },
+      "slug": "parity-shared",
+      "unchanged": false
+    },
+    "stderr": ""
+  },
+  "share/share grant": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-35>",
+      "workspace": "owner",
+      "visibility": "workspace",
+      "maxVisibility": "link",
+      "allowedVisibilities": ["private", "workspace", "authenticated", "link"],
+      "viewerAuthMode": "network",
+      "shareUrl": "http://<server>/d/parity-shared/share",
+      "publicUrl": "http://<server>/d/parity-shared",
+      "grants": [
+        {
+          "type": "email",
+          "value": "reader@example.test",
+          "role": "viewer",
+          "grantedBy": "local",
+          "createdAt": "<time>",
+          "displayName": null
+        }
+      ],
+      "canMoveWorkspace": false,
+      "movableWorkspaces": [
+        {
+          "name": "owner",
+          "memberCount": 0,
+          "groups": []
+        }
+      ],
+      "directory": {
+        "people": [],
+        "groups": [],
+        "workspaces": [
+          {
+            "name": "owner",
+            "memberCount": 0,
+            "groups": []
+          }
+        ],
+        "ranked": []
+      },
+      "audienceSummary": "Members of the owner workspace can open this; You and 1 person can view",
+      "copyNote": "members of the owner workspace can open it",
+      "seenBy": [],
+      "publicSharing": {
+        "enabled": false,
+        "latestVersion": 1,
+        "disabled": false,
+        "shares": []
+      }
+    },
+    "stderr": ""
+  },
+  "share/share revoke": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-35>",
+      "workspace": "owner",
+      "visibility": "workspace",
+      "maxVisibility": "link",
+      "allowedVisibilities": ["private", "workspace", "authenticated", "link"],
+      "viewerAuthMode": "network",
+      "shareUrl": "http://<server>/d/parity-shared/share",
+      "publicUrl": "http://<server>/d/parity-shared",
+      "grants": [],
+      "canMoveWorkspace": false,
+      "movableWorkspaces": [
+        {
+          "name": "owner",
+          "memberCount": 0,
+          "groups": []
+        }
+      ],
+      "directory": {
+        "people": [],
+        "groups": [],
+        "workspaces": [
+          {
+            "name": "owner",
+            "memberCount": 0,
+            "groups": []
+          }
+        ],
+        "ranked": []
+      },
+      "audienceSummary": "Members of the owner workspace can open this",
+      "copyNote": "members of the owner workspace can open it",
+      "seenBy": [],
+      "publicSharing": {
+        "enabled": false,
+        "latestVersion": 1,
+        "disabled": false,
+        "shares": []
+      }
+    },
+    "stderr": ""
+  },
+  "share/share show": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-35>",
+      "workspace": "owner",
+      "visibility": "workspace",
+      "maxVisibility": "link",
+      "allowedVisibilities": ["private", "workspace", "authenticated", "link"],
+      "viewerAuthMode": "network",
+      "shareUrl": "http://<server>/d/parity-shared/share",
+      "publicUrl": "http://<server>/d/parity-shared",
+      "grants": [
+        {
+          "type": "email",
+          "value": "reader@example.test",
+          "role": "viewer",
+          "grantedBy": "local",
+          "createdAt": "<time>",
+          "displayName": null
+        }
+      ],
+      "canMoveWorkspace": false,
+      "movableWorkspaces": [
+        {
+          "name": "owner",
+          "memberCount": 0,
+          "groups": []
+        }
+      ],
+      "directory": {
+        "people": [],
+        "groups": [],
+        "workspaces": [
+          {
+            "name": "owner",
+            "memberCount": 0,
+            "groups": []
+          }
+        ],
+        "ranked": []
+      },
+      "audienceSummary": "Members of the owner workspace can open this; You and 1 person can view",
+      "copyNote": "members of the owner workspace can open it",
+      "seenBy": [],
+      "publicSharing": {
+        "enabled": false,
+        "latestVersion": 1,
+        "disabled": false,
+        "shares": []
+      }
+    },
+    "stderr": ""
+  },
+  "share/share visibility": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-35>",
+      "workspace": "owner",
+      "visibility": "workspace",
+      "maxVisibility": "link",
+      "allowedVisibilities": ["private", "workspace", "authenticated", "link"],
+      "viewerAuthMode": "network",
+      "shareUrl": "http://<server>/d/parity-shared/share",
+      "publicUrl": "http://<server>/d/parity-shared",
+      "grants": [],
+      "canMoveWorkspace": false,
+      "movableWorkspaces": [
+        {
+          "name": "owner",
+          "memberCount": 0,
+          "groups": []
+        }
+      ],
+      "directory": {
+        "people": [],
+        "groups": [],
+        "workspaces": [
+          {
+            "name": "owner",
+            "memberCount": 0,
+            "groups": []
+          }
+        ],
+        "ranked": []
+      },
+      "audienceSummary": "Members of the owner workspace can open this",
+      "copyNote": "members of the owner workspace can open it",
+      "seenBy": [],
+      "publicSharing": {
+        "enabled": false,
+        "latestVersion": 1,
+        "disabled": false,
+        "shares": []
+      }
+    },
+    "stderr": ""
+  },
+  "share/upload with grants": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-35>",
+      "publicUrl": "http://<server>/d/parity-grants",
+      "versionNumber": 1,
+      "warnings": [],
+      "rawUrl": "http://<server>/d/parity-grants/raw",
+      "shareUrl": "http://<server>/d/parity-grants/share",
+      "versionUrl": "http://<server>/d/<draftId-35>/v/1",
+      "versionId": "<versionId-37>",
+      "fileSha256": "99eb7587ac31ea27b7795765113b5e38ce8ec5d43435a78254cdfe45020cf76b",
+      "contentHash": "99eb7587ac31ea27b7795765113b5e38ce8ec5d43435a78254cdfe45020cf76b",
+      "totalBytes": 10450,
+      "requestId": "<requestId-38>",
+      "theme": {
+        "id": "<id-2>",
+        "version": 1,
+        "schemaVersion": 1,
+        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+        "mode": "light",
+        "engine": "ui",
+        "tokens": {
+          "background": "#faf6ee",
+          "text": "#26352e",
+          "heading": "#26352e",
+          "accent": "#536447",
+          "surface": "#fffdf8",
+          "border": "#d8d7c9",
+          "muted": "#536447",
+          "code-background": "#e9ecdf",
+          "code-text": "#26352e"
+        },
+        "source": {
+          "url": "https://github.com/justcarlson/taildoc",
+          "revision": "original",
+          "license": "MIT",
+          "licenseFile": "licenses/<id-2>.txt"
+        },
+        "typography": {
+          "schemaVersion": 1,
+          "id": "<id-3>",
+          "version": 2,
+          "name": "Serif headings and sans-serif body",
+          "tokens": {
+            "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          },
+          "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
+        },
+        "layout": "reading",
+        "layoutVersion": 5,
+        "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+        "rendererVersion": 5,
+        "documentType": "document",
+        "selection": "auto"
+      },
+      "slug": "parity-grants",
+      "unchanged": true
+    },
+    "stderr": ""
+  },
+  "skill/folder digest": "fc8d4829d30c494b3b6730ebf98450f368aba02b49b0c27d239df66d468887e6",
+  "skill/home has skill": true,
+  "skill/skill install into a folder": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "skills": [
+        {
+          "path": "<work>/skills-out/pressbed/SKILL.md",
+          "status": "installed"
+        }
+      ]
+    },
+    "stderr": ""
+  },
+  "skill/skill install to home": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "skills": [
+        {
+          "path": "<home>/.agents/skills/pressbed/SKILL.md",
+          "status": "unchanged"
+        }
+      ]
+    },
+    "stderr": ""
+  },
+  "target/both draft and new": {
+    "code": 2,
+    "stdout": {
+      "ok": false,
+      "category": "usage",
+      "error": "Invalid arguments: argument --new: not allowed with argument --draft"
+    },
+    "stderr": ""
+  },
+  "target/by draft id": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-27>",
+      "publicUrl": "http://<server>/d/parity-draft",
+      "versionNumber": 2,
+      "warnings": [],
+      "rawUrl": "http://<server>/d/parity-draft/raw",
+      "shareUrl": "http://<server>/d/parity-draft/share",
+      "versionUrl": "http://<server>/d/<draftId-27>/v/2",
+      "versionId": "<versionId-31>",
+      "fileSha256": "4e2248f52a84cb908021b157a394b6c73d50564227217ddb0df2a421985ea8d6",
+      "contentHash": "4e2248f52a84cb908021b157a394b6c73d50564227217ddb0df2a421985ea8d6",
+      "totalBytes": 10446,
+      "requestId": "<requestId-30>",
+      "theme": {
+        "id": "<id-2>",
+        "version": 1,
+        "schemaVersion": 1,
+        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+        "mode": "light",
+        "engine": "ui",
+        "tokens": {
+          "background": "#faf6ee",
+          "text": "#26352e",
+          "heading": "#26352e",
+          "accent": "#536447",
+          "surface": "#fffdf8",
+          "border": "#d8d7c9",
+          "muted": "#536447",
+          "code-background": "#e9ecdf",
+          "code-text": "#26352e"
+        },
+        "source": {
+          "url": "https://github.com/justcarlson/taildoc",
+          "revision": "original",
+          "license": "MIT",
+          "licenseFile": "licenses/<id-2>.txt"
+        },
+        "typography": {
+          "schemaVersion": 1,
+          "id": "<id-3>",
+          "version": 2,
+          "name": "Serif headings and sans-serif body",
+          "tokens": {
+            "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          },
+          "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
+        },
+        "layout": "reading",
+        "layoutVersion": 5,
+        "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+        "rendererVersion": 5,
+        "documentType": "document",
+        "selection": "auto"
+      },
+      "slug": "parity-draft",
+      "unchanged": false
+    },
+    "stderr": ""
+  },
+  "target/create": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-27>",
+      "publicUrl": "http://<server>/d/parity-draft",
+      "versionNumber": 1,
+      "warnings": [],
+      "rawUrl": "http://<server>/d/parity-draft/raw",
+      "shareUrl": "http://<server>/d/parity-draft/share",
+      "versionUrl": "http://<server>/d/<draftId-27>/v/1",
+      "versionId": "<versionId-29>",
+      "fileSha256": "5b6e499c367c41fe6089a9c9f62d2444086b4fe04897dc40be01cbe23e919b17",
+      "contentHash": "5b6e499c367c41fe6089a9c9f62d2444086b4fe04897dc40be01cbe23e919b17",
+      "totalBytes": 10448,
+      "requestId": "<requestId-28>",
+      "theme": {
+        "id": "<id-2>",
+        "version": 1,
+        "schemaVersion": 1,
+        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+        "mode": "light",
+        "engine": "ui",
+        "tokens": {
+          "background": "#faf6ee",
+          "text": "#26352e",
+          "heading": "#26352e",
+          "accent": "#536447",
+          "surface": "#fffdf8",
+          "border": "#d8d7c9",
+          "muted": "#536447",
+          "code-background": "#e9ecdf",
+          "code-text": "#26352e"
+        },
+        "source": {
+          "url": "https://github.com/justcarlson/taildoc",
+          "revision": "original",
+          "license": "MIT",
+          "licenseFile": "licenses/<id-2>.txt"
+        },
+        "typography": {
+          "schemaVersion": 1,
+          "id": "<id-3>",
+          "version": 2,
+          "name": "Serif headings and sans-serif body",
+          "tokens": {
+            "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          },
+          "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
+        },
+        "layout": "reading",
+        "layoutVersion": 5,
+        "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+        "rendererVersion": 5,
+        "documentType": "document",
+        "selection": "auto"
+      },
+      "slug": "parity-draft",
+      "unchanged": false
+    },
+    "stderr": ""
+  },
+  "themes/themes": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "schemaVersion": 1,
+      "typography": [
+        {
+          "schemaVersion": 1,
+          "id": "<id-55>",
+          "version": 1,
+          "name": "Sans-serif headings and body",
+          "tokens": {
+            "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-3>",
+          "version": 2,
+          "name": "Serif headings and sans-serif body",
+          "tokens": {
+            "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          }
+        }
+      ],
+      "typographySelection": {
+        "schemaVersion": 1,
+        "default": "<id-3>"
+      },
+      "engine": "ui",
+      "themes": [
+        {
+          "schemaVersion": 2,
+          "id": "<id-43>",
+          "version": 1,
+          "name": "Catppuccin",
+          "variant": "Latte / Mocha",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/<id-43>/palette/blob/07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd/palette.json",
+            "revision": "07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-43>.txt"
+          },
+          "tokens": {
+            "background": "#eff1f5",
+            "text": "#4c4f69",
+            "heading": "#4c4f69",
+            "accent": "#771cd9",
+            "surface": "#e6e9ef",
+            "border": "#bcc0cc",
+            "muted": "#54566e",
+            "code-background": "#e6e9ef",
+            "code-text": "#4c4f69"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-44>",
+          "version": 1,
+          "name": "Catppuccin",
+          "variant": "Latte",
+          "mode": "light",
+          "source": {
+            "url": "https://github.com/<id-43>/palette/blob/07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd/palette.json",
+            "revision": "07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-44>.txt"
+          },
+          "tokens": {
+            "background": "#eff1f5",
+            "text": "#4c4f69",
+            "heading": "#8839ef",
+            "accent": "#4c4f69",
+            "surface": "#e6e9ef",
+            "border": "#bcc0cc",
+            "muted": "#5c5f77",
+            "code-background": "#e6e9ef",
+            "code-text": "#4c4f69"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-45>",
+          "version": 1,
+          "name": "Dracula",
+          "variant": "Classic",
+          "mode": "dark",
+          "source": {
+            "url": "https://github.com/<id-45>/<id-45>-theme/blob/5962daae54e4608d281cb6f4eee2349e605d9e3c/README.md",
+            "revision": "5962daae54e4608d281cb6f4eee2349e605d9e3c",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-45>.txt"
+          },
+          "tokens": {
+            "background": "#282a36",
+            "text": "#f8f8f2",
+            "heading": "#f8f8f2",
+            "accent": "#8be9fd",
+            "surface": "#44475a",
+            "border": "#6272a4",
+            "muted": "#f8f8f2",
+            "code-background": "#44475a",
+            "code-text": "#f8f8f2"
+          },
+          "modes": ["auto", "light", "dark"]
+        },
+        {
+          "schemaVersion": 2,
+          "id": "<id-46>",
+          "version": 1,
+          "name": "Flexoki",
+          "variant": "Paper / Black",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/kepano/<id-46>/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/<id-46>.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-46>.txt"
+          },
+          "tokens": {
+            "background": "#fffcf0",
+            "text": "#100f0f",
+            "heading": "#100f0f",
+            "accent": "#205ea6",
+            "surface": "#f2f0e5",
+            "border": "#dad8ce",
+            "muted": "#656460",
+            "code-background": "#f2f0e5",
+            "code-text": "#100f0f"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-47>",
+          "version": 1,
+          "name": "Flexoki Light",
+          "variant": "Light",
+          "mode": "light",
+          "source": {
+            "url": "https://github.com/kepano/<id-46>/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/<id-46>.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-47>.txt"
+          },
+          "tokens": {
+            "background": "#fffcf0",
+            "text": "#100f0f",
+            "heading": "#100f0f",
+            "accent": "#205ea6",
+            "surface": "#f2f0e5",
+            "border": "#dad8ce",
+            "muted": "#575653",
+            "code-background": "#f2f0e5",
+            "code-text": "#100f0f"
+          }
+        },
+        {
+          "schemaVersion": 2,
+          "id": "<id-48>",
+          "version": 1,
+          "name": "Graphite",
+          "variant": "Light / Dark",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/tailplan.txt"
+          },
+          "tokens": {
+            "background": "#ffffff",
+            "text": "#09090b",
+            "heading": "#09090b",
+            "accent": "#18181b",
+            "surface": "#fafafa",
+            "border": "#e4e4e7",
+            "muted": "#52525b",
+            "code-background": "#f4f4f5",
+            "code-text": "#09090b"
+          }
+        },
+        {
+          "schemaVersion": 2,
+          "id": "<id-49>",
+          "version": 1,
+          "name": "Gruvbox",
+          "variant": "Light / Dark",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/morhetz/<id-49>/blob/5d15b2765f59754d7ac263c88a0f6e3e58124951/colors/<id-49>.vim",
+            "revision": "5d15b2765f59754d7ac263c88a0f6e3e58124951",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-49>.txt"
+          },
+          "tokens": {
+            "background": "#fbf1c7",
+            "text": "#3c3836",
+            "heading": "#3c3836",
+            "accent": "#076678",
+            "surface": "#f2e5bc",
+            "border": "#d5c4a1",
+            "muted": "#504945",
+            "code-background": "#ebdbb2",
+            "code-text": "#3c3836"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-50>",
+          "version": 1,
+          "name": "Gruvbox",
+          "variant": "Light medium",
+          "mode": "light",
+          "source": {
+            "url": "https://github.com/morhetz/<id-49>/blob/5d15b2765f59754d7ac263c88a0f6e3e58124951/colors/<id-49>.vim",
+            "revision": "5d15b2765f59754d7ac263c88a0f6e3e58124951",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-50>.txt"
+          },
+          "tokens": {
+            "background": "#fbf1c7",
+            "text": "#3c3836",
+            "heading": "#3c3836",
+            "accent": "#076678",
+            "surface": "#ebdbb2",
+            "border": "#bdae93",
+            "muted": "#504945",
+            "code-background": "#ebdbb2",
+            "code-text": "#3c3836"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "nord",
+          "version": 1,
+          "name": "Nord",
+          "variant": "Polar Night",
+          "mode": "dark",
+          "source": {
+            "url": "https://github.com/nordtheme/nord/blob/1cef71605416a222e57225b544540ce0fcec18d4/src/nord.scss",
+            "revision": "1cef71605416a222e57225b544540ce0fcec18d4",
+            "license": "MIT",
+            "licenseFile": "licenses/nord.txt"
+          },
+          "tokens": {
+            "background": "#2e3440",
+            "text": "#eceff4",
+            "heading": "#eceff4",
+            "accent": "#88c0d0",
+            "surface": "#3b4252",
+            "border": "#4c566a",
+            "muted": "#d8dee9",
+            "code-background": "#3b4252",
+            "code-text": "#eceff4"
+          },
+          "modes": ["auto", "light", "dark"]
+        },
+        {
+          "schemaVersion": 2,
+          "id": "<id-51>",
+          "version": 1,
+          "name": "Radix Sand",
+          "variant": "Sand and Teal / Sand and Jade",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/radix-ui/colors/tree/v3.0.0",
+            "revision": "v3.0.0",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-51>.txt",
+            "modes": {
+              "light": "https://unpkg.com/@radix-ui/colors@3.0.0/sand.css",
+              "dark": "https://unpkg.com/@radix-ui/colors@3.0.0/sand-dark.css"
+            }
+          },
+          "tokens": {
+            "background": "#fdfdfc",
+            "text": "#21201c",
+            "heading": "#21201c",
+            "accent": "#00786c",
+            "surface": "#f9f9f8",
+            "border": "#dad9d6",
+            "muted": "#63635e",
+            "code-background": "#f1f0ef",
+            "code-text": "#21201c"
+          }
+        },
+        {
+          "schemaVersion": 2,
+          "id": "<id-52>",
+          "version": 1,
+          "name": "Solarized",
+          "variant": "Light / Dark",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/altercation/<id-52>/blob/62f656a02f93c5190a8753159e34b385588d5ff3/README.md",
+            "revision": "62f656a02f93c5190a8753159e34b385588d5ff3",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-52>.txt"
+          },
+          "tokens": {
+            "background": "#fdf6e3",
+            "text": "#073642",
+            "heading": "#073642",
+            "accent": "#006aa9",
+            "surface": "#eee8d5",
+            "border": "#93a1a1",
+            "muted": "#556a71",
+            "code-background": "#eee8d5",
+            "code-text": "#073642"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-53>",
+          "version": 1,
+          "name": "Solarized",
+          "variant": "Light",
+          "mode": "light",
+          "source": {
+            "url": "https://github.com/altercation/<id-52>/blob/62f656a02f93c5190a8753159e34b385588d5ff3/README.md",
+            "revision": "62f656a02f93c5190a8753159e34b385588d5ff3",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-53>.txt"
+          },
+          "tokens": {
+            "background": "#fdf6e3",
+            "text": "#073642",
+            "heading": "#073642",
+            "accent": "#073642",
+            "surface": "#eee8d5",
+            "border": "#93a1a1",
+            "muted": "#586e75",
+            "code-background": "#eee8d5",
+            "code-text": "#073642"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-54>",
+          "version": 1,
+          "name": "Tokyo Night",
+          "variant": "Night",
+          "mode": "dark",
+          "source": {
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
+            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/<id-54>.txt"
+          },
+          "tokens": {
+            "background": "#1a1b26",
+            "text": "#c0caf5",
+            "heading": "#c0caf5",
+            "accent": "#7aa2f7",
+            "surface": "#24283b",
+            "border": "#565f89",
+            "muted": "#a9b1d6",
+            "code-background": "#24283b",
+            "code-text": "#c0caf5"
+          },
+          "modes": ["auto", "light", "dark"]
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-2>",
+          "version": 1,
+          "name": "Warm editorial",
+          "variant": "Original",
+          "mode": "light",
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-2>.txt"
+          },
+          "tokens": {
+            "background": "#faf6ee",
+            "text": "#26352e",
+            "heading": "#26352e",
+            "accent": "#536447",
+            "surface": "#e9ecdf",
+            "border": "#d8d7c9",
+            "muted": "#536447",
+            "code-background": "#e9ecdf",
+            "code-text": "#26352e"
+          },
+          "modes": ["auto", "light", "dark"]
+        }
+      ],
+      "selection": {
+        "schemaVersion": 1,
+        "fallback": "<id-2>",
+        "documentTypes": {
+          "plan": "<id-2>",
+          "report": "<id-2>",
+          "essay": "<id-2>",
+          "notes": "<id-47>",
+          "reference": "<id-53>",
+          "technical": "<id-54>"
+        }
+      },
+      "layouts": [
+        {
+          "id": "<id-42>",
+          "version": 5
+        },
+        {
+          "id": "brief",
+          "version": 2
+        }
+      ]
+    },
+    "stderr": ""
+  },
+  "themes/themes text": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "schemaVersion": 1,
+      "typography": [
+        {
+          "schemaVersion": 1,
+          "id": "<id-55>",
+          "version": 1,
+          "name": "Sans-serif headings and body",
+          "tokens": {
+            "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-3>",
+          "version": 2,
+          "name": "Serif headings and sans-serif body",
+          "tokens": {
+            "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          }
+        }
+      ],
+      "typographySelection": {
+        "schemaVersion": 1,
+        "default": "<id-3>"
+      },
+      "engine": "ui",
+      "themes": [
+        {
+          "schemaVersion": 2,
+          "id": "<id-43>",
+          "version": 1,
+          "name": "Catppuccin",
+          "variant": "Latte / Mocha",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/<id-43>/palette/blob/07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd/palette.json",
+            "revision": "07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-43>.txt"
+          },
+          "tokens": {
+            "background": "#eff1f5",
+            "text": "#4c4f69",
+            "heading": "#4c4f69",
+            "accent": "#771cd9",
+            "surface": "#e6e9ef",
+            "border": "#bcc0cc",
+            "muted": "#54566e",
+            "code-background": "#e6e9ef",
+            "code-text": "#4c4f69"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-44>",
+          "version": 1,
+          "name": "Catppuccin",
+          "variant": "Latte",
+          "mode": "light",
+          "source": {
+            "url": "https://github.com/<id-43>/palette/blob/07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd/palette.json",
+            "revision": "07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-44>.txt"
+          },
+          "tokens": {
+            "background": "#eff1f5",
+            "text": "#4c4f69",
+            "heading": "#8839ef",
+            "accent": "#4c4f69",
+            "surface": "#e6e9ef",
+            "border": "#bcc0cc",
+            "muted": "#5c5f77",
+            "code-background": "#e6e9ef",
+            "code-text": "#4c4f69"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-45>",
+          "version": 1,
+          "name": "Dracula",
+          "variant": "Classic",
+          "mode": "dark",
+          "source": {
+            "url": "https://github.com/<id-45>/<id-45>-theme/blob/5962daae54e4608d281cb6f4eee2349e605d9e3c/README.md",
+            "revision": "5962daae54e4608d281cb6f4eee2349e605d9e3c",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-45>.txt"
+          },
+          "tokens": {
+            "background": "#282a36",
+            "text": "#f8f8f2",
+            "heading": "#f8f8f2",
+            "accent": "#8be9fd",
+            "surface": "#44475a",
+            "border": "#6272a4",
+            "muted": "#f8f8f2",
+            "code-background": "#44475a",
+            "code-text": "#f8f8f2"
+          },
+          "modes": ["auto", "light", "dark"]
+        },
+        {
+          "schemaVersion": 2,
+          "id": "<id-46>",
+          "version": 1,
+          "name": "Flexoki",
+          "variant": "Paper / Black",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/kepano/<id-46>/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/<id-46>.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-46>.txt"
+          },
+          "tokens": {
+            "background": "#fffcf0",
+            "text": "#100f0f",
+            "heading": "#100f0f",
+            "accent": "#205ea6",
+            "surface": "#f2f0e5",
+            "border": "#dad8ce",
+            "muted": "#656460",
+            "code-background": "#f2f0e5",
+            "code-text": "#100f0f"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-47>",
+          "version": 1,
+          "name": "Flexoki Light",
+          "variant": "Light",
+          "mode": "light",
+          "source": {
+            "url": "https://github.com/kepano/<id-46>/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/<id-46>.css",
+            "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-47>.txt"
+          },
+          "tokens": {
+            "background": "#fffcf0",
+            "text": "#100f0f",
+            "heading": "#100f0f",
+            "accent": "#205ea6",
+            "surface": "#f2f0e5",
+            "border": "#dad8ce",
+            "muted": "#575653",
+            "code-background": "#f2f0e5",
+            "code-text": "#100f0f"
+          }
+        },
+        {
+          "schemaVersion": 2,
+          "id": "<id-48>",
+          "version": 1,
+          "name": "Graphite",
+          "variant": "Light / Dark",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/tailplan.txt"
+          },
+          "tokens": {
+            "background": "#ffffff",
+            "text": "#09090b",
+            "heading": "#09090b",
+            "accent": "#18181b",
+            "surface": "#fafafa",
+            "border": "#e4e4e7",
+            "muted": "#52525b",
+            "code-background": "#f4f4f5",
+            "code-text": "#09090b"
+          }
+        },
+        {
+          "schemaVersion": 2,
+          "id": "<id-49>",
+          "version": 1,
+          "name": "Gruvbox",
+          "variant": "Light / Dark",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/morhetz/<id-49>/blob/5d15b2765f59754d7ac263c88a0f6e3e58124951/colors/<id-49>.vim",
+            "revision": "5d15b2765f59754d7ac263c88a0f6e3e58124951",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-49>.txt"
+          },
+          "tokens": {
+            "background": "#fbf1c7",
+            "text": "#3c3836",
+            "heading": "#3c3836",
+            "accent": "#076678",
+            "surface": "#f2e5bc",
+            "border": "#d5c4a1",
+            "muted": "#504945",
+            "code-background": "#ebdbb2",
+            "code-text": "#3c3836"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-50>",
+          "version": 1,
+          "name": "Gruvbox",
+          "variant": "Light medium",
+          "mode": "light",
+          "source": {
+            "url": "https://github.com/morhetz/<id-49>/blob/5d15b2765f59754d7ac263c88a0f6e3e58124951/colors/<id-49>.vim",
+            "revision": "5d15b2765f59754d7ac263c88a0f6e3e58124951",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-50>.txt"
+          },
+          "tokens": {
+            "background": "#fbf1c7",
+            "text": "#3c3836",
+            "heading": "#3c3836",
+            "accent": "#076678",
+            "surface": "#ebdbb2",
+            "border": "#bdae93",
+            "muted": "#504945",
+            "code-background": "#ebdbb2",
+            "code-text": "#3c3836"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "nord",
+          "version": 1,
+          "name": "Nord",
+          "variant": "Polar Night",
+          "mode": "dark",
+          "source": {
+            "url": "https://github.com/nordtheme/nord/blob/1cef71605416a222e57225b544540ce0fcec18d4/src/nord.scss",
+            "revision": "1cef71605416a222e57225b544540ce0fcec18d4",
+            "license": "MIT",
+            "licenseFile": "licenses/nord.txt"
+          },
+          "tokens": {
+            "background": "#2e3440",
+            "text": "#eceff4",
+            "heading": "#eceff4",
+            "accent": "#88c0d0",
+            "surface": "#3b4252",
+            "border": "#4c566a",
+            "muted": "#d8dee9",
+            "code-background": "#3b4252",
+            "code-text": "#eceff4"
+          },
+          "modes": ["auto", "light", "dark"]
+        },
+        {
+          "schemaVersion": 2,
+          "id": "<id-51>",
+          "version": 1,
+          "name": "Radix Sand",
+          "variant": "Sand and Teal / Sand and Jade",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/radix-ui/colors/tree/v3.0.0",
+            "revision": "v3.0.0",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-51>.txt",
+            "modes": {
+              "light": "https://unpkg.com/@radix-ui/colors@3.0.0/sand.css",
+              "dark": "https://unpkg.com/@radix-ui/colors@3.0.0/sand-dark.css"
+            }
+          },
+          "tokens": {
+            "background": "#fdfdfc",
+            "text": "#21201c",
+            "heading": "#21201c",
+            "accent": "#00786c",
+            "surface": "#f9f9f8",
+            "border": "#dad9d6",
+            "muted": "#63635e",
+            "code-background": "#f1f0ef",
+            "code-text": "#21201c"
+          }
+        },
+        {
+          "schemaVersion": 2,
+          "id": "<id-52>",
+          "version": 1,
+          "name": "Solarized",
+          "variant": "Light / Dark",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/altercation/<id-52>/blob/62f656a02f93c5190a8753159e34b385588d5ff3/README.md",
+            "revision": "62f656a02f93c5190a8753159e34b385588d5ff3",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-52>.txt"
+          },
+          "tokens": {
+            "background": "#fdf6e3",
+            "text": "#073642",
+            "heading": "#073642",
+            "accent": "#006aa9",
+            "surface": "#eee8d5",
+            "border": "#93a1a1",
+            "muted": "#556a71",
+            "code-background": "#eee8d5",
+            "code-text": "#073642"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-53>",
+          "version": 1,
+          "name": "Solarized",
+          "variant": "Light",
+          "mode": "light",
+          "source": {
+            "url": "https://github.com/altercation/<id-52>/blob/62f656a02f93c5190a8753159e34b385588d5ff3/README.md",
+            "revision": "62f656a02f93c5190a8753159e34b385588d5ff3",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-53>.txt"
+          },
+          "tokens": {
+            "background": "#fdf6e3",
+            "text": "#073642",
+            "heading": "#073642",
+            "accent": "#073642",
+            "surface": "#eee8d5",
+            "border": "#93a1a1",
+            "muted": "#586e75",
+            "code-background": "#eee8d5",
+            "code-text": "#073642"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-54>",
+          "version": 1,
+          "name": "Tokyo Night",
+          "variant": "Night",
+          "mode": "dark",
+          "source": {
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
+            "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/<id-54>.txt"
+          },
+          "tokens": {
+            "background": "#1a1b26",
+            "text": "#c0caf5",
+            "heading": "#c0caf5",
+            "accent": "#7aa2f7",
+            "surface": "#24283b",
+            "border": "#565f89",
+            "muted": "#a9b1d6",
+            "code-background": "#24283b",
+            "code-text": "#c0caf5"
+          },
+          "modes": ["auto", "light", "dark"]
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-2>",
+          "version": 1,
+          "name": "Warm editorial",
+          "variant": "Original",
+          "mode": "light",
+          "source": {
+            "url": "https://github.com/justcarlson/taildoc",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/<id-2>.txt"
+          },
+          "tokens": {
+            "background": "#faf6ee",
+            "text": "#26352e",
+            "heading": "#26352e",
+            "accent": "#536447",
+            "surface": "#e9ecdf",
+            "border": "#d8d7c9",
+            "muted": "#536447",
+            "code-background": "#e9ecdf",
+            "code-text": "#26352e"
+          },
+          "modes": ["auto", "light", "dark"]
+        }
+      ],
+      "selection": {
+        "schemaVersion": 1,
+        "fallback": "<id-2>",
+        "documentTypes": {
+          "plan": "<id-2>",
+          "report": "<id-2>",
+          "essay": "<id-2>",
+          "notes": "<id-47>",
+          "reference": "<id-53>",
+          "technical": "<id-54>"
+        }
+      },
+      "layouts": [
+        {
+          "id": "<id-42>",
+          "version": 5
+        },
+        {
+          "id": "brief",
+          "version": 2
+        }
+      ]
+    },
+    "stderr": ""
+  },
+  "themes/typography": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "schemaVersion": 1,
+      "typography": [
+        {
+          "schemaVersion": 1,
+          "id": "<id-55>",
+          "version": 1,
+          "name": "Sans-serif headings and body",
+          "tokens": {
+            "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-3>",
+          "version": 2,
+          "name": "Serif headings and sans-serif body",
+          "tokens": {
+            "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          }
+        }
+      ],
+      "typographySelection": {
+        "schemaVersion": 1,
+        "default": "<id-3>"
+      }
+    },
+    "stderr": ""
+  },
+  "themes/whoami": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "accountId": "local",
+      "accountName": "Pressbed local",
+      "apiKeyId": "<apiKeyId-7>",
+      "apiKeyName": "Bootstrap",
+      "instanceRole": "admin",
+      "workspaces": {
+        "owner": "admin"
+      },
+      "defaultWorkspace": "owner",
+      "email": null,
+      "canPublish": true,
+      "publishWorkspaces": ["owner"],
+      "scope": "tailnet"
+    },
+    "stderr": ""
+  },
+  "themes/whoami text": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "accountId": "local",
+      "accountName": "Pressbed local",
+      "apiKeyId": "<apiKeyId-7>",
+      "apiKeyName": "Bootstrap",
+      "instanceRole": "admin",
+      "workspaces": {
+        "owner": "admin"
+      },
+      "defaultWorkspace": "owner",
+      "email": null,
+      "canPublish": true,
+      "publishWorkspaces": ["owner"],
+      "scope": "tailnet"
+    },
+    "stderr": ""
+  },
+  "ui-bundle/ui bundle": {
+    "code": 0,
+    "stdout": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"tailplan-ui\" content=\"1\"><title>x</title><meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#faf6ee\" data-tailplan-ui><meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#1c1b18\" data-tailplan-ui><style id=\"tp-ui\" data-tailplan-ui=\"1.0.0\">@layer tp.reset,tp.tokens,tp.density,tp.base,tp.primitives,tp.blocks,tp.wireframes;@layer tp.reset{*,*::before,*::after{box-sizing:border-box}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0}:where(p,li,dd,dt,h1,h2,h3,h4,h5,h6,blockquote,figcaption,caption,label,a){overflow-wrap:anywhere}:where(td,th){overflow-wrap:break-word}img,svg,video,canvas{max-width:100%}:where(img,video){height:auto}pre{max-width:100%;overflow-x:auto}:where(table){max-width:100%}}@layer tp.reset{:root{background:var(--background);color:var(--foreground)}body{background:var(--background);color:var(--foreground);padding-bottom:var(--safe-bottom)}}@layer tp.tokens{:root{color-scheme:light dark;--background:light-dark(#faf6ee,#1c1b18);--foreground:light-dark(#26352e,#ece6d8);--card:light-dark(#fffdf8,#24231f);--card-foreground:light-dark(#26352e,#ece6d8);--popover:light-dark(#fffdf8,#24231f);--popover-foreground:light-dark(#26352e,#ece6d8);--muted:light-dark(#e9ecdf,#2e2c27);--muted-foreground:light-dark(#536447,#b5b09f);--secondary:light-dark(#e9ecdf,#2e2c27);--secondary-foreground:light-dark(#26352e,#ece6d8);--border:light-dark(#d8d7c9,#3d3a33);--border-subtle:light-dark(#e9e6db,#2c2a25);--border-strong:light-dark(#b9b7a4,#57534a);--input:light-dark(#b9b7a4,#57534a);--code-background:light-dark(#e9ecdf,#2a2924);--code-foreground:light-dark(#26352e,#ece6d8);--heading:light-dark(#26352e,#ece6d8);--text:light-dark(#26352e,#ece6d8);--surface:light-dark(#e9ecdf,#2e2c27);--destructive:light-dark(#b03e2b,#e77a66);--destructive-surface:light-dark(#f4e0d6,#3f2c26);--warning:light-dark(#8a5d00,#d6a046);--warning-surface:light-dark(#efe5d5,#3c3323);--success:light-dark(#4f6a2a,#a3b86c);--success-surface:light-dark(#e4e4d5,#343628);--info:light-dark(#3d698c,#78a3c9);--info-surface:light-dark(#e2e5e3,#2d3337);--primary:light-dark(#536447,#9cb08a);--primary-foreground:light-dark(#ffffff,#172408);--primary-edge:light-dark(#536447,#9cb08a);--primary-ink:light-dark(#536447,#9cb08a);--accent:light-dark(#e1e0d5,#33352c);--accent-foreground:light-dark(#536447,#9cb08a);--accent-surface:light-dark(#eceae0,#292a24);--accent-border:light-dark(#b7bcab,#515948);--ring:light-dark(#536447,#9cb08a);--radius:10px;--line:solid}:root{--primary-hover:color-mix(in oklab,var(--primary) 86%,var(--foreground));--primary-hover-ink:color-mix(in oklab,var(--primary-ink) 78%,var(--foreground));--accent-hover:color-mix(in oklab,var(--accent) 82%,var(--primary))}}@layer tp.density{:root{--tap:32px;--gutter:16px;--space:1rem;--measure:68ch;--safe-bottom:calc(64px + env(safe-area-inset-bottom,0px))}@media (max-width:480px){:root{--gutter:16px;--measure:100%}}@media (min-width:481px) and (max-width:700px){:root{--gutter:20px}}@media (min-width:701px){:root{--gutter:32px;--space:1.125rem}}@media (max-height:480px){:root{--space:0.75rem;--gutter:16px}}@media (pointer:coarse){:root{--tap:44px}input,select,textarea{font-size:max(16px,1em)}}}@layer tp.base{:root{--font-serif:\"Iowan Old Style\",\"Palatino Linotype\",Palatino,\"Book Antiqua\",Georgia,serif;--font-sans:system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",Arial,sans-serif;--font-heading:var(--font-serif);--font-mono:ui-monospace,\"SF Mono\",Menlo,Consolas,monospace;--heading-weight:600;--leading:1.6}body{font-family:var(--font-sans);line-height:var(--leading)}:where(h1,h2,h3,h4,h5,h6){font-family:var(--font-heading);font-weight:var(--heading-weight);line-height:1.2;color:var(--heading);text-wrap:balance}:where(code,kbd,samp,pre){font-family:var(--font-mono);font-size:0.9em}:where(a){color:var(--primary-ink);text-underline-offset:0.18em}:where(a:hover){color:var(--primary-hover-ink)}:where(:focus-visible){outline:2px solid var(--ring);outline-offset:2px}:where(button,input,select,textarea){font:inherit}}@layer tp.base{@media print{:root{color-scheme:light}:root,body{background:#fff;color:#000}body{padding:0}:where(a){color:inherit}pre{white-space:pre-wrap;overflow:visible}[data-slot=\"kbd-hint\"]{display:none}}}@layer tp.blocks{:where([data-slot=\"stat-strip\"]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr));gap:1px;margin-block:var(--space);overflow:hidden;background:var(--border);border:1px var(--line) var(--border);border-radius:var(--radius)}:where([data-slot=\"stat\"]){display:grid;align-content:start;gap:0.2rem;padding:0.85rem 1rem;background:var(--card);color:var(--card-foreground)}:where([data-slot=\"stat-label\"]){font-size:0.8125rem;color:var(--muted-foreground)}:where([data-slot=\"stat-value\"]){font-size:clamp(1.35rem,1.05rem + 1.4vw,1.9rem);font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--heading)}:where([data-slot=\"stat-delta\"]){justify-self:start;display:inline-flex;align-items:center;gap:0.25em;padding:0 0.5em;font-size:0.8125rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted-foreground);background:var(--muted);border-radius:999px}:where([data-slot=\"stat-delta\"][data-trend=\"up\"])::before{content:\"\\25B2\";font-size:0.7em}:where([data-slot=\"stat-delta\"][data-trend=\"down\"])::before{content:\"\\25BC\";font-size:0.7em}:where([data-slot=\"stat-delta\"][data-variant=\"success\"]){color:var(--success);background:var(--success-surface)}:where([data-slot=\"stat-delta\"][data-variant=\"warning\"]){color:var(--warning);background:var(--warning-surface)}:where([data-slot=\"stat-delta\"][data-variant=\"destructive\"]){color:var(--destructive);background:var(--destructive-surface)}}</style></head><body><main><div data-slot=\"stat-strip\"><div data-slot=\"stat\"></div></div></main></body></html>",
+    "stderr": ""
+  },
+  "ui-bundle/ui lint json": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "uiVersion": "1.0.0",
+      "optedIn": true,
+      "bundled": false,
+      "slotCount": 2,
+      "slots": {
+        "stat": 1,
+        "stat-strip": 1
+      },
+      "errors": [],
+      "warnings": [],
+      "file": "ok.html"
+    },
+    "stderr": ""
+  },
+  "ui-bundle/ui lint ok": {
+    "code": 0,
+    "stdout": "ok.html: 0 errors, 0 warnings, 2 slots.\n",
+    "stderr": ""
+  },
+  "ui-bundle/ui lint unsafe": {
+    "code": 1,
+    "stdout": "unsafe.html:1: error ui-script: The page has a script element. Fix: Remove it. Pressbed UI needs no JavaScript.\nunsafe.html: 1 errors, 0 warnings, 0 slots.\n",
+    "stderr": ""
+  },
+  "ui/ui init": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "output": "plan.html",
+      "attributes": {},
+      "bytes": 2608
+    },
+    "stderr": ""
+  },
+  "ui/ui init force": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "output": "plan.html",
+      "attributes": {},
+      "bytes": 2608
+    },
+    "stderr": ""
+  },
+  "ui/ui init refuses to replace": {
+    "code": 1,
+    "stdout": {
+      "ok": false,
+      "error": "plan.html exists. Use --force to replace it.",
+      "output": "plan.html"
+    },
+    "stderr": ""
+  },
+  "ui/ui init seed": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "output": "seed.html",
+      "attributes": {
+        "data-ui-seed": "#2563eb"
+      },
+      "bytes": 2631
+    },
+    "stderr": ""
+  },
+  "ui/ui init to stdout": {
+    "code": 0,
+    "stdout": "<!doctype html>\n<html lang=\"en\" data-ui-surface=\"slate\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1\">\n<title>Untitled plan</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header data-slot=\"doc-header\">\n<p data-slot=\"doc-eyebrow\">Plan</p>\n<h1 data-slot=\"doc-title\">Untitled plan</h1>\n<p data-slot=\"doc-subtitle\">One sentence on the problem and the proposed change.</p>\n<ul data-slot=\"doc-meta\"><li>Owner: you</li><li>Status: draft</li></ul>\n</header>\n<section data-slot=\"verdict\" data-variant=\"success\">\n<span data-slot=\"verdict-label\">Recommendation</span>\n<h2 data-slot=\"verdict-title\">Ship option A in two waves</h2>\n<p data-slot=\"verdict-body\">State the decision and the main reason.</p>\n</section>\n<div data-slot=\"stat-strip\">\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Pages</span><span data-slot=\"stat-value\">12</span><span data-slot=\"stat-delta\" data-trend=\"up\" data-variant=\"success\">+3</span></div>\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Risk</span><span data-slot=\"stat-value\">Low</span></div>\n</div>\n<ul data-slot=\"option-grid\">\n<li data-slot=\"option\" data-recommended><span data-slot=\"option-tag\">Pick</span><h3 data-slot=\"option-title\">Option A</h3><p data-slot=\"option-body\">Small change, fast rollout.</p></li>\n<li data-slot=\"option\"><h3 data-slot=\"option-title\">Option B</h3><p data-slot=\"option-body\">Larger change, more control.</p></li>\n</ul>\n<ol data-slot=\"wave-flow\">\n<li data-slot=\"wave\" data-state=\"active\"><span data-slot=\"wave-label\">Wave 1</span><strong data-slot=\"wave-title\">Foundation</strong><p data-slot=\"wave-body\">Tokens and tests.</p></li>\n<li data-slot=\"wave\"><span data-slot=\"wave-label\">Wave 2</span><strong data-slot=\"wave-title\">Rollout</strong><p data-slot=\"wave-body\">Ship to every page.</p></li>\n</ol>\n<aside data-slot=\"callout\" data-variant=\"info\"><strong data-slot=\"callout-title\">Next step</strong><p>Run tailplan ui verify on this file, then publish it.</p></aside>\n<ol data-slot=\"decisions\">\n<li data-slot=\"decision\" data-state=\"accepted\"><span data-slot=\"decision-title\">Use Pressbed UI</span><span data-slot=\"decision-meta\">Today</span><p data-slot=\"decision-reason\">Solved contrast in light and dark mode.</p></li>\n</ol>\n<ol data-slot=\"sources\">\n<li data-slot=\"source\" id=\"src-1\"><a data-slot=\"source-title\" href=\"https://example.com\">Source title</a><span data-slot=\"source-meta\">Publisher, 2026</span></li>\n</ol>\n</main>\n</body>\n</html>\n",
+    "stderr": ""
+  },
+  "ui/ui init to stdout json": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "output": "-",
+      "attributes": {},
+      "bytes": 2608,
+      "html": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1\">\n<title>Untitled plan</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header data-slot=\"doc-header\">\n<p data-slot=\"doc-eyebrow\">Plan</p>\n<h1 data-slot=\"doc-title\">Untitled plan</h1>\n<p data-slot=\"doc-subtitle\">One sentence on the problem and the proposed change.</p>\n<ul data-slot=\"doc-meta\"><li>Owner: you</li><li>Status: draft</li></ul>\n</header>\n<section data-slot=\"verdict\" data-variant=\"success\">\n<span data-slot=\"verdict-label\">Recommendation</span>\n<h2 data-slot=\"verdict-title\">Ship option A in two waves</h2>\n<p data-slot=\"verdict-body\">State the decision and the main reason.</p>\n</section>\n<div data-slot=\"stat-strip\">\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Pages</span><span data-slot=\"stat-value\">12</span><span data-slot=\"stat-delta\" data-trend=\"up\" data-variant=\"success\">+3</span></div>\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Risk</span><span data-slot=\"stat-value\">Low</span></div>\n</div>\n<ul data-slot=\"option-grid\">\n<li data-slot=\"option\" data-recommended><span data-slot=\"option-tag\">Pick</span><h3 data-slot=\"option-title\">Option A</h3><p data-slot=\"option-body\">Small change, fast rollout.</p></li>\n<li data-slot=\"option\"><h3 data-slot=\"option-title\">Option B</h3><p data-slot=\"option-body\">Larger change, more control.</p></li>\n</ul>\n<ol data-slot=\"wave-flow\">\n<li data-slot=\"wave\" data-state=\"active\"><span data-slot=\"wave-label\">Wave 1</span><strong data-slot=\"wave-title\">Foundation</strong><p data-slot=\"wave-body\">Tokens and tests.</p></li>\n<li data-slot=\"wave\"><span data-slot=\"wave-label\">Wave 2</span><strong data-slot=\"wave-title\">Rollout</strong><p data-slot=\"wave-body\">Ship to every page.</p></li>\n</ol>\n<aside data-slot=\"callout\" data-variant=\"info\"><strong data-slot=\"callout-title\">Next step</strong><p>Run tailplan ui verify on this file, then publish it.</p></aside>\n<ol data-slot=\"decisions\">\n<li data-slot=\"decision\" data-state=\"accepted\"><span data-slot=\"decision-title\">Use Pressbed UI</span><span data-slot=\"decision-meta\">Today</span><p data-slot=\"decision-reason\">Solved contrast in light and dark mode.</p></li>\n</ol>\n<ol data-slot=\"sources\">\n<li data-slot=\"source\" id=\"src-1\"><a data-slot=\"source-title\" href=\"https://example.com\">Source title</a><span data-slot=\"source-meta\">Publisher, 2026</span></li>\n</ol>\n</main>\n</body>\n</html>\n"
+    },
+    "stderr": ""
+  },
+  "ui/ui init with options": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "output": "dark.html",
+      "attributes": {
+        "data-ui-accent": "cobalt",
+        "data-ui-mode": "dark"
+      },
+      "bytes": 2664
+    },
+    "stderr": ""
+  },
+  "ui/ui verify starter": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "uiVersion": "1.0.0",
+      "optedIn": true,
+      "bundled": false,
+      "slotCount": 45,
+      "slots": {
+        "callout": 1,
+        "callout-title": 1,
+        "decision": 1,
+        "decision-meta": 1,
+        "decision-reason": 1,
+        "decision-title": 1,
+        "decisions": 1,
+        "doc-eyebrow": 1,
+        "doc-header": 1,
+        "doc-meta": 1,
+        "doc-subtitle": 1,
+        "doc-title": 1,
+        "option": 2,
+        "option-body": 2,
+        "option-grid": 1,
+        "option-tag": 1,
+        "option-title": 2,
+        "source": 1,
+        "source-meta": 1,
+        "source-title": 1,
+        "sources": 1,
+        "stat": 2,
+        "stat-delta": 1,
+        "stat-label": 2,
+        "stat-strip": 1,
+        "stat-value": 2,
+        "verdict": 1,
+        "verdict-body": 1,
+        "verdict-label": 1,
+        "verdict-title": 1,
+        "wave": 2,
+        "wave-body": 2,
+        "wave-flow": 1,
+        "wave-label": 2,
+        "wave-title": 2
+      },
+      "errors": [],
+      "warnings": [],
+      "file": "plan.html"
+    },
+    "stderr": ""
+  },
+  "ui/ui verify starter strict": {
+    "code": 0,
+    "stdout": "plan.html: 0 errors, 0 warnings, 45 slots.\n",
+    "stderr": ""
+  },
+  "ui/written pages": [
+    "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1\">\n<title>Untitled plan</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header data-slot=\"doc-header\">\n<p data-slot=\"doc-eyebrow\">Plan</p>\n<h1 data-slot=\"doc-title\">Untitled plan</h1>\n<p data-slot=\"doc-subtitle\">One sentence on the problem and the proposed change.</p>\n<ul data-slot=\"doc-meta\"><li>Owner: you</li><li>Status: draft</li></ul>\n</header>\n<section data-slot=\"verdict\" data-variant=\"success\">\n<span data-slot=\"verdict-label\">Recommendation</span>\n<h2 data-slot=\"verdict-title\">Ship option A in two waves</h2>\n<p data-slot=\"verdict-body\">State the decision and the main reason.</p>\n</section>\n<div data-slot=\"stat-strip\">\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Pages</span><span data-slot=\"stat-value\">12</span><span data-slot=\"stat-delta\" data-trend=\"up\" data-variant=\"success\">+3</span></div>\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Risk</span><span data-slot=\"stat-value\">Low</span></div>\n</div>\n<ul data-slot=\"option-grid\">\n<li data-slot=\"option\" data-recommended><span data-slot=\"option-tag\">Pick</span><h3 data-slot=\"option-title\">Option A</h3><p data-slot=\"option-body\">Small change, fast rollout.</p></li>\n<li data-slot=\"option\"><h3 data-slot=\"option-title\">Option B</h3><p data-slot=\"option-body\">Larger change, more control.</p></li>\n</ul>\n<ol data-slot=\"wave-flow\">\n<li data-slot=\"wave\" data-state=\"active\"><span data-slot=\"wave-label\">Wave 1</span><strong data-slot=\"wave-title\">Foundation</strong><p data-slot=\"wave-body\">Tokens and tests.</p></li>\n<li data-slot=\"wave\"><span data-slot=\"wave-label\">Wave 2</span><strong data-slot=\"wave-title\">Rollout</strong><p data-slot=\"wave-body\">Ship to every page.</p></li>\n</ol>\n<aside data-slot=\"callout\" data-variant=\"info\"><strong data-slot=\"callout-title\">Next step</strong><p>Run tailplan ui verify on this file, then publish it.</p></aside>\n<ol data-slot=\"decisions\">\n<li data-slot=\"decision\" data-state=\"accepted\"><span data-slot=\"decision-title\">Use Pressbed UI</span><span data-slot=\"decision-meta\">Today</span><p data-slot=\"decision-reason\">Solved contrast in light and dark mode.</p></li>\n</ol>\n<ol data-slot=\"sources\">\n<li data-slot=\"source\" id=\"src-1\"><a data-slot=\"source-title\" href=\"https://example.com\">Source title</a><span data-slot=\"source-meta\">Publisher, 2026</span></li>\n</ol>\n</main>\n</body>\n</html>\n",
+    "<!doctype html>\n<html lang=\"en\" data-ui-accent=\"cobalt\" data-ui-mode=\"dark\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1\">\n<title>Q &amp; A &lt;1&gt;</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header data-slot=\"doc-header\">\n<p data-slot=\"doc-eyebrow\">Plan</p>\n<h1 data-slot=\"doc-title\">Q &amp; A &lt;1&gt;</h1>\n<p data-slot=\"doc-subtitle\">One sentence on the problem and the proposed change.</p>\n<ul data-slot=\"doc-meta\"><li>Owner: you</li><li>Status: draft</li></ul>\n</header>\n<section data-slot=\"verdict\" data-variant=\"success\">\n<span data-slot=\"verdict-label\">Recommendation</span>\n<h2 data-slot=\"verdict-title\">Ship option A in two waves</h2>\n<p data-slot=\"verdict-body\">State the decision and the main reason.</p>\n</section>\n<div data-slot=\"stat-strip\">\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Pages</span><span data-slot=\"stat-value\">12</span><span data-slot=\"stat-delta\" data-trend=\"up\" data-variant=\"success\">+3</span></div>\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Risk</span><span data-slot=\"stat-value\">Low</span></div>\n</div>\n<ul data-slot=\"option-grid\">\n<li data-slot=\"option\" data-recommended><span data-slot=\"option-tag\">Pick</span><h3 data-slot=\"option-title\">Option A</h3><p data-slot=\"option-body\">Small change, fast rollout.</p></li>\n<li data-slot=\"option\"><h3 data-slot=\"option-title\">Option B</h3><p data-slot=\"option-body\">Larger change, more control.</p></li>\n</ul>\n<ol data-slot=\"wave-flow\">\n<li data-slot=\"wave\" data-state=\"active\"><span data-slot=\"wave-label\">Wave 1</span><strong data-slot=\"wave-title\">Foundation</strong><p data-slot=\"wave-body\">Tokens and tests.</p></li>\n<li data-slot=\"wave\"><span data-slot=\"wave-label\">Wave 2</span><strong data-slot=\"wave-title\">Rollout</strong><p data-slot=\"wave-body\">Ship to every page.</p></li>\n</ol>\n<aside data-slot=\"callout\" data-variant=\"info\"><strong data-slot=\"callout-title\">Next step</strong><p>Run tailplan ui verify on this file, then publish it.</p></aside>\n<ol data-slot=\"decisions\">\n<li data-slot=\"decision\" data-state=\"accepted\"><span data-slot=\"decision-title\">Use Pressbed UI</span><span data-slot=\"decision-meta\">Today</span><p data-slot=\"decision-reason\">Solved contrast in light and dark mode.</p></li>\n</ol>\n<ol data-slot=\"sources\">\n<li data-slot=\"source\" id=\"src-1\"><a data-slot=\"source-title\" href=\"https://example.com\">Source title</a><span data-slot=\"source-meta\">Publisher, 2026</span></li>\n</ol>\n</main>\n</body>\n</html>\n",
+    "<!doctype html>\n<html lang=\"en\" data-ui-seed=\"#2563eb\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1\">\n<title>Untitled plan</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header data-slot=\"doc-header\">\n<p data-slot=\"doc-eyebrow\">Plan</p>\n<h1 data-slot=\"doc-title\">Untitled plan</h1>\n<p data-slot=\"doc-subtitle\">One sentence on the problem and the proposed change.</p>\n<ul data-slot=\"doc-meta\"><li>Owner: you</li><li>Status: draft</li></ul>\n</header>\n<section data-slot=\"verdict\" data-variant=\"success\">\n<span data-slot=\"verdict-label\">Recommendation</span>\n<h2 data-slot=\"verdict-title\">Ship option A in two waves</h2>\n<p data-slot=\"verdict-body\">State the decision and the main reason.</p>\n</section>\n<div data-slot=\"stat-strip\">\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Pages</span><span data-slot=\"stat-value\">12</span><span data-slot=\"stat-delta\" data-trend=\"up\" data-variant=\"success\">+3</span></div>\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Risk</span><span data-slot=\"stat-value\">Low</span></div>\n</div>\n<ul data-slot=\"option-grid\">\n<li data-slot=\"option\" data-recommended><span data-slot=\"option-tag\">Pick</span><h3 data-slot=\"option-title\">Option A</h3><p data-slot=\"option-body\">Small change, fast rollout.</p></li>\n<li data-slot=\"option\"><h3 data-slot=\"option-title\">Option B</h3><p data-slot=\"option-body\">Larger change, more control.</p></li>\n</ul>\n<ol data-slot=\"wave-flow\">\n<li data-slot=\"wave\" data-state=\"active\"><span data-slot=\"wave-label\">Wave 1</span><strong data-slot=\"wave-title\">Foundation</strong><p data-slot=\"wave-body\">Tokens and tests.</p></li>\n<li data-slot=\"wave\"><span data-slot=\"wave-label\">Wave 2</span><strong data-slot=\"wave-title\">Rollout</strong><p data-slot=\"wave-body\">Ship to every page.</p></li>\n</ol>\n<aside data-slot=\"callout\" data-variant=\"info\"><strong data-slot=\"callout-title\">Next step</strong><p>Run tailplan ui verify on this file, then publish it.</p></aside>\n<ol data-slot=\"decisions\">\n<li data-slot=\"decision\" data-state=\"accepted\"><span data-slot=\"decision-title\">Use Pressbed UI</span><span data-slot=\"decision-meta\">Today</span><p data-slot=\"decision-reason\">Solved contrast in light and dark mode.</p></li>\n</ol>\n<ol data-slot=\"sources\">\n<li data-slot=\"source\" id=\"src-1\"><a data-slot=\"source-title\" href=\"https://example.com\">Source title</a><span data-slot=\"source-meta\">Publisher, 2026</span></li>\n</ol>\n</main>\n</body>\n</html>\n"
+  ],
+  "upload/empty folder": {
+    "code": 2,
+    "stdout": {
+      "ok": false,
+      "category": "file",
+      "error": "File does not exist or is not a regular file: <work>/empty-folder"
+    },
+    "stderr": ""
+  },
+  "upload/explicit subcommand": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-24>",
+      "publicUrl": "http://<server>/d/<draftId-24>",
+      "versionNumber": 1,
+      "warnings": [],
+      "rawUrl": "http://<server>/d/<draftId-24>/raw",
+      "shareUrl": "http://<server>/d/<draftId-24>/share",
+      "versionUrl": "http://<server>/d/<draftId-24>/v/1",
+      "versionId": "<versionId-26>",
+      "fileSha256": "3a4c91e2fd49c667f0609a8b95791e245099be04c7d868fd6ae3c20e1991a624",
+      "contentHash": "3a4c91e2fd49c667f0609a8b95791e245099be04c7d868fd6ae3c20e1991a624",
+      "totalBytes": 10473,
+      "requestId": "<requestId-25>",
+      "theme": {
+        "id": "<id-2>",
+        "version": 1,
+        "schemaVersion": 1,
+        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+        "mode": "light",
+        "engine": "ui",
+        "tokens": {
+          "background": "#faf6ee",
+          "text": "#26352e",
+          "heading": "#26352e",
+          "accent": "#536447",
+          "surface": "#fffdf8",
+          "border": "#d8d7c9",
+          "muted": "#536447",
+          "code-background": "#e9ecdf",
+          "code-text": "#26352e"
+        },
+        "source": {
+          "url": "https://github.com/justcarlson/taildoc",
+          "revision": "original",
+          "license": "MIT",
+          "licenseFile": "licenses/<id-2>.txt"
+        },
+        "typography": {
+          "schemaVersion": 1,
+          "id": "<id-3>",
+          "version": 2,
+          "name": "Serif headings and sans-serif body",
+          "tokens": {
+            "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          },
+          "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
+        },
+        "layout": "reading",
+        "layoutVersion": 5,
+        "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+        "rendererVersion": 5,
+        "documentType": "document",
+        "selection": "auto"
+      },
+      "slug": null,
+      "unchanged": false
+    },
+    "stderr": ""
+  },
+  "upload/file and files-json": {
+    "code": 2,
+    "stdout": {
+      "ok": false,
+      "category": "usage",
+      "error": "Invalid arguments: provide either a file path or --files-json, not both."
+    },
+    "stderr": ""
+  },
+  "upload/files-json": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-17>",
+      "publicUrl": "http://<server>/d/parity-multi",
+      "versionNumber": 1,
+      "warnings": [],
+      "rawUrl": "http://<server>/d/parity-multi/raw",
+      "shareUrl": "http://<server>/d/parity-multi/share",
+      "versionUrl": "http://<server>/d/<draftId-17>/v/1/",
+      "versionId": "<versionId-19>",
+      "fileSha256": "620db2041015d3e546d46e0fcb85a3426ab7829052c064de3c01d367d9e53de1",
+      "contentHash": "5d5d2f4a7b571bd307bdca4497d4500acbd33bcf6fe417e02caf424d4510edb3",
+      "totalBytes": 398,
+      "requestId": "<requestId-18>",
+      "slug": "parity-multi",
+      "unchanged": false,
+      "pages": [
+        {
+          "path": "index.html",
+          "url": "http://<server>/d/parity-multi/index.html"
+        },
+        {
+          "path": "more.html",
+          "url": "http://<server>/d/parity-multi/more.html"
+        }
+      ]
+    },
+    "stderr": ""
+  },
+  "upload/folder": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-14>",
+      "publicUrl": "http://<server>/d/parity-site",
+      "versionNumber": 1,
+      "warnings": [],
+      "rawUrl": "http://<server>/d/parity-site/raw",
+      "shareUrl": "http://<server>/d/parity-site/share",
+      "versionUrl": "http://<server>/d/<draftId-14>/v/1/",
+      "versionId": "<versionId-16>",
+      "fileSha256": "d4e2c8433227182b9da9dfebafbb5b1a88d0af960f09ebd0a19c483d9a610da4",
+      "contentHash": "61e6d424c89dbba54b28824a494c412a5764d3361e6c7e9ffc42401592b386d8",
+      "totalBytes": 405,
+      "requestId": "<requestId-15>",
+      "slug": "parity-site",
+      "unchanged": false,
+      "pages": [
+        {
+          "path": "about.html",
+          "url": "http://<server>/d/parity-site/about.html"
+        },
+        {
+          "path": "index.html",
+          "url": "http://<server>/d/parity-site/index.html"
+        }
+      ]
+    },
+    "stderr": ""
+  },
+  "upload/html": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-11>",
+      "publicUrl": "http://<server>/d/parity-page",
+      "versionNumber": 1,
+      "warnings": [],
+      "rawUrl": "http://<server>/d/parity-page/raw",
+      "shareUrl": "http://<server>/d/parity-page/share",
+      "versionUrl": "http://<server>/d/<draftId-11>/v/1",
+      "versionId": "<versionId-13>",
+      "fileSha256": "620db2041015d3e546d46e0fcb85a3426ab7829052c064de3c01d367d9e53de1",
+      "contentHash": "620db2041015d3e546d46e0fcb85a3426ab7829052c064de3c01d367d9e53de1",
+      "totalBytes": 199,
+      "requestId": "<requestId-12>",
+      "slug": "parity-page",
+      "unchanged": false
+    },
+    "stderr": ""
+  },
+  "upload/metadata": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-8>",
+      "publicUrl": "http://<server>/d/parity-meta",
+      "versionNumber": 1,
+      "warnings": [],
+      "rawUrl": "http://<server>/d/parity-meta/raw",
+      "shareUrl": "http://<server>/d/parity-meta/share",
+      "versionUrl": "http://<server>/d/<draftId-8>/v/1",
+      "versionId": "<versionId-10>",
+      "fileSha256": "3a4c91e2fd49c667f0609a8b95791e245099be04c7d868fd6ae3c20e1991a624",
+      "contentHash": "3a4c91e2fd49c667f0609a8b95791e245099be04c7d868fd6ae3c20e1991a624",
+      "totalBytes": 10473,
+      "requestId": "<requestId-20>",
+      "theme": {
+        "id": "<id-2>",
+        "version": 1,
+        "schemaVersion": 1,
+        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+        "mode": "light",
+        "engine": "ui",
+        "tokens": {
+          "background": "#faf6ee",
+          "text": "#26352e",
+          "heading": "#26352e",
+          "accent": "#536447",
+          "surface": "#fffdf8",
+          "border": "#d8d7c9",
+          "muted": "#536447",
+          "code-background": "#e9ecdf",
+          "code-text": "#26352e"
+        },
+        "source": {
+          "url": "https://github.com/justcarlson/taildoc",
+          "revision": "original",
+          "license": "MIT",
+          "licenseFile": "licenses/<id-2>.txt"
+        },
+        "typography": {
+          "schemaVersion": 1,
+          "id": "<id-3>",
+          "version": 2,
+          "name": "Serif headings and sans-serif body",
+          "tokens": {
+            "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          },
+          "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
+        },
+        "layout": "reading",
+        "layoutVersion": 5,
+        "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+        "rendererVersion": 5,
+        "documentType": "document",
+        "selection": "auto"
+      },
+      "slug": "parity-meta",
+      "unchanged": true
+    },
+    "stderr": ""
+  },
+  "upload/new draft": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-21>",
+      "publicUrl": "http://<server>/d/<draftId-21>",
+      "versionNumber": 1,
+      "warnings": [],
+      "rawUrl": "http://<server>/d/<draftId-21>/raw",
+      "shareUrl": "http://<server>/d/<draftId-21>/share",
+      "versionUrl": "http://<server>/d/<draftId-21>/v/1",
+      "versionId": "<versionId-23>",
+      "fileSha256": "3a4c91e2fd49c667f0609a8b95791e245099be04c7d868fd6ae3c20e1991a624",
+      "contentHash": "3a4c91e2fd49c667f0609a8b95791e245099be04c7d868fd6ae3c20e1991a624",
+      "totalBytes": 10473,
+      "requestId": "<requestId-22>",
+      "theme": {
+        "id": "<id-2>",
+        "version": 1,
+        "schemaVersion": 1,
+        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+        "mode": "light",
+        "engine": "ui",
+        "tokens": {
+          "background": "#faf6ee",
+          "text": "#26352e",
+          "heading": "#26352e",
+          "accent": "#536447",
+          "surface": "#fffdf8",
+          "border": "#d8d7c9",
+          "muted": "#536447",
+          "code-background": "#e9ecdf",
+          "code-text": "#26352e"
+        },
+        "source": {
+          "url": "https://github.com/justcarlson/taildoc",
+          "revision": "original",
+          "license": "MIT",
+          "licenseFile": "licenses/<id-2>.txt"
+        },
+        "typography": {
+          "schemaVersion": 1,
+          "id": "<id-3>",
+          "version": 2,
+          "name": "Serif headings and sans-serif body",
+          "tokens": {
+            "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          },
+          "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
+        },
+        "layout": "reading",
+        "layoutVersion": 5,
+        "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+        "rendererVersion": 5,
+        "documentType": "document",
+        "selection": "auto"
+      },
+      "slug": null,
+      "unchanged": false
+    },
+    "stderr": ""
+  },
+  "upload/text": {
+    "code": 0,
+    "stdout": {
+      "ok": true,
+      "draftId": "<draftId-8>",
+      "publicUrl": "http://<server>/d/parity-note",
+      "versionNumber": 1,
+      "warnings": [],
+      "rawUrl": "http://<server>/d/parity-note/raw",
+      "shareUrl": "http://<server>/d/parity-note/share",
+      "versionUrl": "http://<server>/d/<draftId-8>/v/1",
+      "versionId": "<versionId-10>",
+      "fileSha256": "3a4c91e2fd49c667f0609a8b95791e245099be04c7d868fd6ae3c20e1991a624",
+      "contentHash": "3a4c91e2fd49c667f0609a8b95791e245099be04c7d868fd6ae3c20e1991a624",
+      "totalBytes": 10473,
+      "requestId": "<requestId-9>",
+      "theme": {
+        "id": "<id-2>",
+        "version": 1,
+        "schemaVersion": 1,
+        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
+        "mode": "light",
+        "engine": "ui",
+        "tokens": {
+          "background": "#faf6ee",
+          "text": "#26352e",
+          "heading": "#26352e",
+          "accent": "#536447",
+          "surface": "#fffdf8",
+          "border": "#d8d7c9",
+          "muted": "#536447",
+          "code-background": "#e9ecdf",
+          "code-text": "#26352e"
+        },
+        "source": {
+          "url": "https://github.com/justcarlson/taildoc",
+          "revision": "original",
+          "license": "MIT",
+          "licenseFile": "licenses/<id-2>.txt"
+        },
+        "typography": {
+          "schemaVersion": 1,
+          "id": "<id-3>",
+          "version": 2,
+          "name": "Serif headings and sans-serif body",
+          "tokens": {
+            "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+            "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+          },
+          "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
+        },
+        "layout": "reading",
+        "layoutVersion": 5,
+        "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+        "rendererVersion": 5,
+        "documentType": "document",
+        "selection": "auto"
+      },
+      "slug": "parity-note",
+      "unchanged": false
+    },
+    "stderr": ""
+  },
+  "version/bad mode": {
+    "code": 2,
+    "stdout": {
+      "ok": false,
+      "category": "usage",
+      "error": "Invalid arguments: argument --mode: invalid choice: 'loud' (choose from 'auto', 'light', 'dark')"
+    },
+    "stderr": ""
+  },
+  "version/bad slug": {
+    "code": 2,
+    "stdout": {
+      "ok": false,
+      "category": "usage",
+      "error": "Invalid slug: Custom URLs are 3-40 characters of a-z, 0-9, and inner hyphens."
+    },
+    "stderr": ""
+  },
+  "version/missing file": {
+    "code": 2,
+    "stdout": {
+      "ok": false,
+      "category": "file",
+      "error": "File does not exist or is not a regular file: <work>/missing.md"
+    },
+    "stderr": ""
+  },
+  "version/new and slug": {
+    "code": 2,
+    "stdout": {
+      "ok": false,
+      "category": "usage",
+      "error": "Invalid arguments: --new cannot be combined with --slug."
+    },
+    "stderr": ""
+  },
+  "version/unknown option": {
+    "code": 2,
+    "stdout": "",
+    "stderr": "Invalid arguments: unrecognized arguments: --no-such-option\n"
+  },
+  "version/unknown option json": {
+    "code": 2,
+    "stdout": {
+      "ok": false,
+      "category": "usage",
+      "error": "Invalid arguments: unrecognized arguments: --no-such-option"
+    },
+    "stderr": ""
+  },
+  "version/version": {
+    "code": 0,
+    "stdout": "pressbed 0.6.0\n",
+    "stderr": ""
+  }
+}

@@ -4,7 +4,6 @@
 import json
 import re
 import sys
-import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -19,17 +18,12 @@ def literal(name: str, pattern: str) -> str:
     return match.group(1) if match else "<missing>"
 
 
-def lock_version() -> str:
-    packages = tomllib.loads(read("uv.lock")).get("package", [])
-    return next((p["version"] for p in packages if p["name"] == "pressbed"), "<missing>")
-
-
 def versions() -> dict[str, str]:
     return {
-        "pyproject.toml": tomllib.loads(read("pyproject.toml"))["project"]["version"],
         "package.json": json.loads(read("package.json"))["version"],
-        "uv.lock": lock_version(),
-        "tailplan_cli.py CLI_VERSION": literal("tailplan_cli.py", r'^CLI_VERSION = "([^"]+)"'),
+        "packages/cli/src/base.ts CLI_VERSION": literal(
+            "packages/cli/src/base.ts", r'^export const CLI_VERSION = "([^"]+)"'
+        ),
         "packages/server/src/cli.ts RELEASE": literal(
             "packages/server/src/cli.ts", r'^export const RELEASE = "([^"]+)"'
         ),

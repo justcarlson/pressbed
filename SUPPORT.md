@@ -11,12 +11,11 @@ Upgrade before you report a defect in an older version.
 | Component | Supported environment |
 | --- | --- |
 | Local server | Linux with Node 26 |
-| Python CLI | Python 3.11 through 3.13 |
+| npm command | Node 24 or later |
 | Container | Docker Engine with Docker Compose v2 |
-| Remote client | OpenSSH with legacy SCP protocol support |
 | Tailscale Serve | Current stable Tailscale release |
 
-The Python server and the native installer are retired. Use the container or run the Node server.
+The Python server, the Python client and the native installer are retired. Use the container or run the Node server.
 Pressbed works with Tailscale Serve.
 Pressbed is not made by or affiliated with Tailscale.
 Tailscale is optional when you use `--no-serve` and an HTTPS proxy.

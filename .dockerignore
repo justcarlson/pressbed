@@ -15,9 +15,6 @@
 # Never ship local installs, tests, build output, secrets, or version control data.
 **/node_modules
 **/dist
-**/*.py
-**/*.pyc
-**/__pycache__
 packages/*/test
 packages/evals-ui/src
 packages/evals-ui/test

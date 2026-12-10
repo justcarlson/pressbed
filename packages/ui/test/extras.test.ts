@@ -1,6 +1,6 @@
 /**
  * Parity of the smaller modules (lint, verify, catalog, icons, difflib, validate, JSON writer)
- * against values that the Python package produced. Regenerate with `fixtures/generate_extras.py`.
+ * against values that the retired Python package produced. The fixture is a frozen contract.
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option, Schema } from "effect";

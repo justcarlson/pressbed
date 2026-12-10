@@ -6,6 +6,11 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+- Retire the Python CLI (#165).
+  The `pressbed` command is now only the npm package, which is pure TypeScript.
+  The Python client, `tailplan_ui`, the shell installers, `pyproject.toml` and `uv.lock` are gone.
+  The release no longer publishes to PyPI, and CI has no Python CLI job.
+  A black-box suite runs `node npm/bin/pressbed.mjs` against a real server and holds its output to a recorded contract.
 - Make `pressbed-v2` the default share-card renderer, with the "Cobalt Framed" layout (#132).
   The `og:image` and `twitter:image` URLs now end in `?card=pressbed-v2`, so link previews fetch the new card.
   Set `PRESSBED_PREVIEW_RENDERER=classic-v1` on the server to go back to the old card.

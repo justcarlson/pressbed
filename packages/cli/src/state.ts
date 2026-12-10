@@ -113,7 +113,7 @@ const mirrorDefault = (ctx: Ctx, data: Credentials, tokenFile: string): void => 
 
 const lockFor = <A, E>(ctx: Ctx, body: Effect.Effect<A, E>) =>
   withLock(
-    join(stateDir(ctx), ".credentials.lock"),
+    join(stateDir(ctx), ".credentials.node.lock"),
     () =>
       configFailure("Could not lock local credentials; check ~/.pressbed permissions, then retry."),
     body,

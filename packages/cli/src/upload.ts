@@ -901,7 +901,7 @@ export const publish = (ctx: Ctx, input: PublishInput, json: boolean): Effect.Ef
   const run = staged
     ? body
     : withLock(
-        join(stateDir(ctx), `.source-${sha256Hex(input.source)}.lock`),
+        join(stateDir(ctx), `.source-${sha256Hex(input.source)}.node.lock`),
         () =>
           failure(
             "mapping",

@@ -25,10 +25,10 @@ const LOCAL_URL = "http://127.0.0.1:9127";
 
 // --- Templates -----------------------------------------------------------------------------------
 
-const HARDENED = `    read_only: true
+const hardened = (extraTmpfs = ""): string => `    read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777
-    cap_drop:
+${extraTmpfs}    cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
@@ -52,7 +52,7 @@ services:
       - "127.0.0.1:9127:9127"
     volumes:
       - pressbed-data:/var/lib/tailplan
-${HARDENED}
+${hardened()}
 volumes:
   pressbed-data:
 `;
@@ -82,7 +82,7 @@ services:
     secrets:
       - pressbed_upload_token
       - pressbed_session_secret
-${HARDENED}    cap_add:
+${hardened("      - /run/tailplan:size=1m,mode=0700\n")}    cap_add:
       - CHOWN
       - DAC_READ_SEARCH
       - FOWNER

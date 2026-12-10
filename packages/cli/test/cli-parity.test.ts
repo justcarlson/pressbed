@@ -6,12 +6,21 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option, Schema } from "effect";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { csrfOf, firstCookie, send, TOKEN } from "../../server/test/support/blackbox.ts";
 import { tempDir } from "../../server/test/support/harness.ts";
-import { exec, field, putBoth, runBoth, Sides, sidesLayer } from "./support/dual.ts";
+import { exec, field, putBoth, PYTHON, REPO, runBoth, Sides, sidesLayer } from "./support/dual.ts";
 import type { Args, Pair, RunOptions, Side } from "./support/dual.ts";
 
 const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
@@ -590,6 +599,11 @@ describe("cli parity", () => {
           assert.strictEqual(mode(join(home, "p1", "secrets", "upload_token")), 0o600);
           assert.strictEqual(mode(join(home, "p1", "secrets")), 0o700);
           assert.include(readFileSync(join(home, "p1", "Caddyfile"), "utf8"), "docs.example.test");
+          // The root entrypoint makes /run/tailplan before it drops privileges, so it needs a tmpfs.
+          assert.include(
+            readFileSync(join(home, "p1", "compose.yaml"), "utf8"),
+            "- /run/tailplan:size=1m,mode=0700",
+          );
           const tailscale = yield* runNode(
             ["init", join(home, "t1"), "--mode", "tailscale", "--hostname", "docs", "--json"],
             home,
@@ -677,16 +691,348 @@ describe("cli parity", () => {
             `${head}<div data-slot="stat-strip"><div data-slot="stat"></div></div></main></body></html>`,
           );
           putBoth(sides, "unsafe.html", `${head}<script>x</script></main></body></html>`);
-          const check =
-            (file: string, extra: ReadonlyArray<string> = []) =>
-            (s: Side) =>
-              s.label === "python"
-                ? ["ui", "verify", ...extra, file]
-                : ["ui", "check", ...extra, file];
+          const check = (file: string, extra: ReadonlyArray<string> = []) => [
+            "ui",
+            "verify",
+            ...extra,
+            file,
+          ];
           yield* same("ui lint ok", check("ok.html"), 0);
           yield* same("ui lint json", check("ok.html", ["--json"]), 0);
           yield* same("ui lint unsafe", check("unsafe.html"), 1);
           yield* same("ui bundle", ["ui", "bundle", "ok.html"], 0);
+        }),
+      TIMEOUT,
+    );
+
+    // --- Regressions found in review ---------------------------------------------------------------
+
+    /** Spawn the Node command with stdin held open, so a read that waits for end of input hangs. */
+    const spawnOpen = (side: Side, args: ReadonlyArray<string>, input: string, home: string) =>
+      Effect.callback<{ readonly code: number; readonly stdout: string; readonly ms: number }>(
+        (resume) => {
+          const started = Date.now();
+          const child = spawn(
+            process.execPath,
+            [join(REPO, "npm", "bin", "pressbed.mjs"), ...args],
+            {
+              cwd: side.work,
+              env: { PATH: process.env["PATH"] ?? "", HOME: home, NO_COLOR: "1" },
+              stdio: ["pipe", "pipe", "pipe"],
+            },
+          );
+          const stdout: Array<Buffer> = [];
+          child.stdout.on("data", (chunk: Buffer) => stdout.push(chunk));
+          child.on("close", (code) =>
+            resume(
+              Effect.succeed({
+                code: code ?? -1,
+                stdout: Buffer.concat(stdout).toString("utf8"),
+                ms: Date.now() - started,
+              }),
+            ),
+          );
+          child.stdin.write(input);
+          const timer = setTimeout(() => child.kill("SIGKILL"), 15_000);
+          return Effect.sync(() => {
+            clearTimeout(timer);
+            child.kill("SIGKILL");
+          });
+        },
+      );
+
+    it.effect(
+      "auth set returns after one line of a pipe, without waiting for end of input",
+      () =>
+        Effect.gen(function* () {
+          const sides = yield* Sides;
+          const home = yield* tempDir;
+          const done = yield* spawnOpen(
+            sides.node,
+            ["auth", "set", "--base-url", sides.node.base, "--json"],
+            `${TOKEN}\nignored second line\n`,
+            home,
+          );
+          assert.strictEqual(done.code, 0, done.stdout);
+          assert.isBelow(done.ms, 10_000, "the command must not wait for stdin to close");
+          assert.isTrue(existsSync(join(home, ".pressbed", "credentials.json")));
+        }),
+      TIMEOUT,
+    );
+
+    // A real terminal: the helper runs the command on a pty, types the key and reports what the
+    // terminal showed. Backspace edits the key. The key must never reach the screen.
+    const PTY_DRIVER = [
+      "import json, os, pty, select, subprocess, sys, time",
+      "node, script, base, home, secret = sys.argv[1:6]",
+      "master, slave = pty.openpty()",
+      "env = {'PATH': os.environ.get('PATH', ''), 'HOME': home, 'NO_COLOR': '1'}",
+      "child = subprocess.Popen([node, script, 'auth', 'set', '--base-url', base, '--json'],",
+      "                         stdin=slave, stdout=subprocess.PIPE, stderr=slave, env=env)",
+      "os.close(slave)",
+      "seen = b''",
+      "def pump(seconds):",
+      "    global seen",
+      "    end = time.time() + seconds",
+      "    while time.time() < end:",
+      "        ready, _, _ = select.select([master], [], [], 0.05)",
+      "        if ready:",
+      "            try:",
+      "                chunk = os.read(master, 4096)",
+      "            except OSError:",
+      "                return",
+      "            if not chunk:",
+      "                return",
+      "            seen += chunk",
+      "        if child.poll() is not None and not ready:",
+      "            return",
+      "pump_until = time.time() + 10",
+      "while b'API key: ' not in seen and time.time() < pump_until:",
+      "    pump(0.1)",
+      "started = time.time()",
+      "os.write(master, b'zz\\x7f\\x7f' + secret.encode() + b'\\r')",
+      "try:",
+      "    child.wait(timeout=10)",
+      "except subprocess.TimeoutExpired:",
+      "    child.kill()",
+      "pump(0.2)",
+      "print(json.dumps({'code': child.returncode, 'seconds': time.time() - started,",
+      "                  'screen': seen.decode('utf-8', 'replace'), 'stdout': child.stdout.read().decode()}))",
+    ].join("\n");
+
+    it.effect(
+      "auth set on a terminal hides the key and returns at Enter",
+      () =>
+        Effect.gen(function* () {
+          const sides = yield* Sides;
+          const home = yield* tempDir;
+          const driver = join(yield* tempDir, "pty_driver.py");
+          writeFileSync(driver, PTY_DRIVER);
+          const result = yield* Effect.callback<string>((resume) => {
+            const child = spawn(
+              PYTHON,
+              [
+                "-I",
+                driver,
+                process.execPath,
+                join(REPO, "npm", "bin", "pressbed.mjs"),
+                sides.node.base,
+                home,
+                TOKEN,
+              ],
+              { stdio: ["ignore", "pipe", "pipe"] },
+            );
+            const chunks: Array<Buffer> = [];
+            child.stdout.on("data", (chunk: Buffer) => chunks.push(chunk));
+            child.on("close", () => resume(Effect.succeed(Buffer.concat(chunks).toString("utf8"))));
+            return Effect.sync(() => child.kill("SIGKILL"));
+          });
+          const report = Option.getOrUndefined(decodeJson(result.trim()));
+          assert.isTrue(isRecord(report), `the pty driver gave: ${result}`);
+          const seen = isRecord(report) ? report : {};
+          assert.strictEqual(seen["code"], 0, String(seen["screen"]));
+          assert.isBelow(Number(seen["seconds"]), 8, "Enter must end the read at once");
+          assert.include(String(seen["screen"]), "API key: ");
+          assert.notInclude(String(seen["screen"]), TOKEN, "the key was echoed");
+          assert.notInclude(String(seen["screen"]), "zz", "typed text was echoed");
+          assert.include(String(seen["stdout"]), "Logged in");
+          assert.isTrue(existsSync(join(home, ".pressbed", "credentials.json")));
+        }),
+      TIMEOUT,
+    );
+
+    it.effect(
+      "a lock file left by the Python client does not block the Node command",
+      () =>
+        Effect.gen(function* () {
+          const sides = yield* Sides;
+          const home = yield* tempDir;
+          const shared = (side: Side) => ({
+            bare: true,
+            env: { HOME: home, PRESSBED_BASE_URL: side.base, PRESSBED_API_KEY: TOKEN },
+          });
+          const left = yield* exec(sides.python, ["auth", "set", TOKEN, "--json"], {
+            ...shared(sides.python),
+            stdin: "",
+          });
+          assert.strictEqual(left.code, 0, left.stderr);
+          const out = yield* exec(sides.python, ["auth", "logout", "--json"], shared(sides.python));
+          assert.strictEqual(out.code, 0, out.stderr);
+          assert.isTrue(
+            existsSync(join(home, ".pressbed", ".credentials.lock")),
+            "the Python client leaves its lock file behind",
+          );
+          const started = Date.now();
+          const set = yield* exec(sides.node, ["auth", "set", TOKEN, "--json"], shared(sides.node));
+          assert.strictEqual(set.code, 0, set.stderr);
+          const logout = yield* exec(sides.node, ["auth", "logout", "--json"], shared(sides.node));
+          assert.strictEqual(logout.code, 0, logout.stderr);
+          assert.isBelow(Date.now() - started, 5_000, "a stale Python lock must not delay Node");
+          // The same holds for the per-source publish lock.
+          putBoth(sides, "lock.md", doc("Lock check"));
+          const first = yield* exec(sides.python, ["lock.md", "--json"], shared(sides.python));
+          assert.strictEqual(first.code, 0, first.stderr);
+          const upStart = Date.now();
+          const second = yield* exec(sides.node, ["lock.md", "--json"], shared(sides.node));
+          assert.strictEqual(second.code, 0, second.stderr);
+          assert.isBelow(
+            Date.now() - upStart,
+            5_000,
+            "a stale Python source lock must not delay Node",
+          );
+        }),
+      TIMEOUT,
+    );
+
+    it.effect(
+      "public init refuses symbolic links, falls back for the short host and names the right command",
+      () =>
+        Effect.gen(function* () {
+          const home = yield* tempDir;
+          const victim = join(home, "victim.txt");
+          const dir = join(home, ".config", "pressbed-public");
+          mkdirSync(dir, { recursive: true });
+          // A dangling link: `existsSync` says no, but a write would follow it.
+          symlinkSync(victim, join(dir, "signing-k1.pem"));
+          for (const extra of [[], ["--force"]]) {
+            const blocked = yield* runNode(
+              ["public", "init", "--host", "share.example.test", ...extra, "--json"],
+              home,
+            );
+            assert.strictEqual(blocked.code, 1, blocked.stderr);
+            assert.include(String(blocked.json["error"]), "symbolic link");
+            assert.isFalse(existsSync(victim), "the key must not be written through the link");
+          }
+          const home2 = yield* tempDir;
+          const config = join(home2, "elsewhere", "config.json");
+          mkdirSync(join(home2, "elsewhere"), { recursive: true });
+          symlinkSync(join(home2, "target.json"), config);
+          const linked = yield* runNode(
+            [
+              "public",
+              "init",
+              "--host",
+              "share.example.test",
+              "--config",
+              config,
+              "--force",
+              "--json",
+            ],
+            home2,
+          );
+          assert.strictEqual(linked.code, 1, linked.stderr);
+          assert.include(String(linked.json["error"]), "symbolic link");
+          assert.isFalse(existsSync(join(home2, "target.json")));
+
+          const home3 = yield* tempDir;
+          const only = yield* runNode(
+            ["public", "init", "--share-host", "share.example.test", "--json"],
+            home3,
+          );
+          assert.strictEqual(only.code, 0, only.stderr);
+          assert.deepStrictEqual(only.json["hosts"], {
+            s: "share.example.test",
+            share: "share.example.test",
+          });
+          assert.isTrue(String(only.json["deployCommand"]).startsWith("pressbed deploy-sandbox "));
+          const text = yield* runNode(
+            ["public", "init", "--host", "share.example.test", "--force"],
+            home3,
+          );
+          assert.strictEqual(text.code, 0, text.stderr);
+          assert.include(text.stdout, "\n  pressbed deploy-sandbox ");
+          assert.notInclude(text.stdout, "pressbed-public deploy-sandbox");
+        }),
+      TIMEOUT,
+    );
+
+    /** Like `same`, but only the exit code and stdout: usage errors name the program in stderr. */
+    const sameExit = (label: string, args: Args, code: number) =>
+      Effect.gen(function* () {
+        const sides = yield* Sides;
+        const { pair } = yield* runBoth(sides, args);
+        assert.strictEqual(pair.python.code, code, `${label}: python exit\n${pair.python.stderr}`);
+        assert.strictEqual(pair.node.code, code, `${label}: node exit\n${pair.node.stderr}`);
+      });
+
+    it.effect(
+      "ui init and ui verify match the Python command",
+      () =>
+        Effect.gen(function* () {
+          const sides = yield* Sides;
+          yield* same("ui init", ["ui", "init", "plan.html", "--json"], 0);
+          yield* same(
+            "ui init with options",
+            [
+              "ui",
+              "init",
+              "dark.html",
+              "--accent",
+              "cobalt",
+              "--mode",
+              "dark",
+              "--title",
+              "Q & A <1>",
+              "--json",
+            ],
+            0,
+          );
+          yield* same(
+            "ui init seed",
+            ["ui", "init", "seed.html", "--seed", "#2563EB", "--json"],
+            0,
+          );
+          yield* same("ui init to stdout", ["ui", "init", "-", "--surface", "slate"], 0);
+          yield* same("ui init to stdout json", ["ui", "init", "-", "--json"], 0);
+          const written = [sides.python, sides.node].map((side) =>
+            ["plan.html", "dark.html", "seed.html"].map((name) =>
+              readFileSync(join(side.work, name), "utf8"),
+            ),
+          );
+          assert.deepStrictEqual(written[1], written[0]);
+          assert.include(written[1]?.[1] ?? "", 'data-ui-mode="dark"');
+          assert.include(written[1]?.[1] ?? "", "Q &amp; A &lt;1&gt;");
+          yield* same("ui init refuses to replace", ["ui", "init", "plan.html", "--json"], 1);
+          yield* same("ui init force", ["ui", "init", "plan.html", "--force", "--json"], 0);
+          yield* sameExit(
+            "ui init theme and surface",
+            ["ui", "init", "x.html", "--theme", "graphite", "--surface", "slate"],
+            2,
+          );
+          yield* sameExit("ui init bad seed", ["ui", "init", "x.html", "--seed", "blue"], 2);
+          const startVerify = yield* same(
+            "ui verify starter",
+            ["ui", "verify", "plan.html", "--json"],
+            0,
+          );
+          assert.strictEqual(startVerify.node.json !== undefined, true);
+          yield* same("ui verify starter strict", ["ui", "verify", "plan.html", "--strict"], 0);
+          yield* sameExit("ui verify missing", ["ui", "verify", "missing.html"], 2);
+        }),
+      TIMEOUT,
+    );
+
+    it.effect(
+      "offline check rejects reserved page names with or without .html",
+      () =>
+        Effect.gen(function* () {
+          const sides = yield* Sides;
+          const page = "<!doctype html><title>x</title><body><p>hi</p></body>";
+          for (const name of [
+            "index.html",
+            "api.html",
+            "share.html",
+            "raw.html",
+            "V/sub.html",
+            "v.html",
+          ])
+            putBoth(sides, join("site", name), page);
+          const { pair, seen } = yield* runBoth(sides, ["check", "site", "--json"]);
+          assert.deepStrictEqual(seen[1], seen[0], "node differs from python");
+          const text = JSON.stringify(pair.node.json);
+          for (const name of ["api.html", "share.html", "raw.html", "V/sub.html", "v.html"])
+            assert.include(text, `Page path \\"${name}\\" uses the reserved name`);
+          assert.notInclude(text, 'Page path \\"index.html\\"');
         }),
       TIMEOUT,
     );

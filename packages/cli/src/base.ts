@@ -76,7 +76,8 @@ export interface Ctx {
   readonly out: (text: string) => void;
   readonly err: (text: string) => void;
   readonly stdin: () => Promise<string>;
-  readonly stdinIsTty: boolean;
+  /** One line of a secret: hidden on a terminal, one line of a pipe. Returns without waiting for EOF. */
+  readonly readSecretLine: (prompt: string) => Promise<string>;
   /** Legacy env names that already warned. */
   readonly warned: Set<string>;
 }
@@ -186,7 +187,10 @@ const sleepSync = (ms: number): void => {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 };
 
-/** Hold an exclusive lock file while `body` runs. A lock older than a minute is stale. */
+/**
+ * Hold an exclusive lock file while `body` runs. A lock older than a minute is stale. Callers use a
+ * `.node.lock` name: the Python client leaves empty `flock` files on disk, which must not block us.
+ */
 export const withLock = <A, E>(
   lockPath: string,
   onBusy: () => Failure,
@@ -277,8 +281,10 @@ export const pagePathProblem = (path: unknown): string | undefined => {
   if (path.length > 200 || segments.length > 6) return `Page path "${path}" is too long.`;
   if (!path.endsWith(".html") || !segments.every((segment) => PAGE_SEGMENT_RE.test(segment)))
     return `Page path "${path}" must be a relative .html path of letters, numbers, ".", "_", and "-".`;
-  const root = segments[0] ?? "";
-  if (RESERVED_PAGE_ROOTS.has(root)) return `Page path "${path}" uses the reserved name "${root}".`;
+  const first = segments[0] ?? "";
+  const stem = (first.endsWith(".html") ? first.slice(0, -5) : first).toLowerCase();
+  if (RESERVED_PAGE_ROOTS.has(stem) || RESERVED_PAGE_ROOTS.has(first.toLowerCase()))
+    return `Page path "${path}" uses the reserved name "${stem}".`;
   return undefined;
 };
 

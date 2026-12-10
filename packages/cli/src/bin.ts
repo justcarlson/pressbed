@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { Effect } from "effect";
 import type { Ctx } from "./base.ts";
 import { run } from "./main.ts";
+import { readSecretLine } from "./secret.ts";
 
 const readStdin = async (): Promise<string> => {
   const chunks: Buffer[] = [];
@@ -17,7 +18,13 @@ const ctx: Ctx = {
   out: (text) => void process.stdout.write(text),
   err: (text) => void process.stderr.write(text),
   stdin: readStdin,
-  stdinIsTty: process.stdin.isTTY === true,
+  readSecretLine: (prompt) =>
+    readSecretLine(
+      process.stdin,
+      prompt,
+      (text) => void process.stderr.write(text),
+      () => void process.kill(process.pid, "SIGINT"),
+    ),
   warned: new Set(),
 };
 

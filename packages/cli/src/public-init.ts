@@ -5,7 +5,7 @@
  * It needs no Cloudflare token. Options have guided defaults, so only `--host` is needed.
  */
 import { Effect, Schema } from "effect";
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { generateEd25519KeyPair } from "@pressbed/public-share/crypto";
 import { Host, Kid, SandboxOrigin } from "@pressbed/public-share/schema";
@@ -49,11 +49,21 @@ const DEFAULT_PROJECT = "pressbed-share";
 const DEFAULT_TOKEN_FILE = "/run/secrets/cf_pages_token";
 const DEFAULT_KEY_FILE = "/run/secrets/public_signing_key";
 
+const isLink = (path: string): boolean => {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+};
+
 const publicInit = (ctx: Ctx, args: Parameters<typeof one>[0]): Effect.Effect<number, Failure> =>
   Effect.gen(function* () {
     const hostFlag = one(args, "host") ?? (yield* envVar(ctx, "PUBLIC_HOST"));
     const share = (one(args, "share-host") ?? hostFlag).trim().toLowerCase();
-    const short = (one(args, "s-host") ?? hostFlag).trim().toLowerCase();
+    const short = (one(args, "s-host") ?? (hostFlag === "" ? share : hostFlag))
+      .trim()
+      .toLowerCase();
     if (share === "")
       return yield* fail("Give the share host: pressbed public init --host share.example.com");
     for (const host of [share, short])
@@ -75,6 +85,11 @@ const publicInit = (ctx: Ctx, args: Parameters<typeof one>[0]): Effect.Effect<nu
     );
     const dir = dirname(configPath);
     const keyFile = join(dir, `signing-${kid}.pem`);
+    for (const path of [configPath, keyFile])
+      if (isLink(path))
+        return yield* fail(
+          `${path} is a symbolic link. Remove it first; pressbed will not write through it.`,
+        );
     if ((existsSync(configPath) || existsSync(keyFile)) && !flag(args, "force"))
       return yield* fail(
         `${existsSync(configPath) ? configPath : keyFile} already exists. Pass --force to replace the config and make a new key.`,
@@ -94,9 +109,8 @@ const publicInit = (ctx: Ctx, args: Parameters<typeof one>[0]): Effect.Effect<nu
       () => {
         mkdirSync(dir, { recursive: true, mode: 0o700 });
         chmodSync(dir, 0o700);
-        // The key is private. An old key is replaced only with --force.
-        writeFileSync(keyFile, pair.privateKeyPem, { mode: 0o600 });
-        chmodSync(keyFile, 0o600);
+        // The key is private: it is born 0600 in a temp file and renamed into place.
+        atomicWrite(keyFile, pair.privateKeyPem, 0o600);
         atomicWrite(configPath, stateJson(config), 0o600);
       },
       () => fail("Could not write the config. Check the folder permissions."),
@@ -112,7 +126,7 @@ const publicInit = (ctx: Ctx, args: Parameters<typeof one>[0]): Effect.Effect<nu
       `PRESSBED_PUBLIC_SIGNING_KID=${kid}`,
       ...(sandbox === undefined ? [] : [`PRESSBED_PUBLIC_SANDBOX_ORIGIN=${sandbox}`]),
     ];
-    const deploy = `pressbed-public deploy-sandbox ${shellQuote(`${project}-sandbox`)} --config ${shellQuote(configPath)}`;
+    const deploy = `pressbed deploy-sandbox ${shellQuote(`${project}-sandbox`)} --config ${shellQuote(configPath)}`;
     if (flag(args, "json")) {
       emitJson(ctx, {
         ok: true,

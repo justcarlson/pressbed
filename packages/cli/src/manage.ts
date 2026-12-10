@@ -678,11 +678,7 @@ const urlEncode = (params: ReadonlyArray<readonly [string, string]>): string =>
 // --- Dispatch ------------------------------------------------------------------------------------
 
 const readKeyLine = (ctx: Ctx): Effect.Effect<string, Failure> =>
-  Effect.gen(function* () {
-    if (ctx.stdinIsTty) ctx.err("API key: ");
-    const text = yield* Effect.tryPromise({ try: () => ctx.stdin(), catch: generic });
-    return (text.split("\n")[0] ?? "").trim();
-  });
+  Effect.tryPromise({ try: () => ctx.readSecretLine("API key: "), catch: generic });
 
 const command = (
   ctx: Ctx,

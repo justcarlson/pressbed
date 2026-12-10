@@ -17,7 +17,7 @@ import type { Running } from "../../../server/test/support/blackbox.ts";
 export { TOKEN };
 export const REPO = join(import.meta.dirname, "..", "..", "..", "..");
 const VENV_PYTHON = join(REPO, ".venv", "bin", "python");
-const PYTHON = existsSync(VENV_PYTHON) ? VENV_PYTHON : "python3";
+export const PYTHON = existsSync(VENV_PYTHON) ? VENV_PYTHON : "python3";
 
 export type Label = "python" | "node";
 

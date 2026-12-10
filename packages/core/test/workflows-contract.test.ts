@@ -7,8 +7,7 @@
  * - The `quality-gate` script is cut out of `ci.yml` and runs against fake `needs` results.
  * - The release tag check is cut out of `release.yml` and runs against a bare origin with real
  *   SSH-signed, lightweight, unsigned, foreign-signed and stale tags.
- * - The version check of `container.yml` runs in a temp folder that holds a `pyproject.toml` and
- *   a `package.json`, so the check can move from one to the other and this test still holds.
+ * - The version check of `container.yml` runs in a temp folder that holds a `package.json`.
  * - `check_junit.py` runs against good and bad reports.
  *
  * The rest parses the workflows as YAML and asserts on the structure: needs, permissions, pins
@@ -18,15 +17,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
@@ -205,7 +196,7 @@ const scopeFor = (path: string): ReadonlyArray<string> =>
     }),
   );
 
-const LANES = ["container", "python_cli"] as const;
+const LANES = ["container"] as const;
 const ALL: ReadonlyArray<string> = [...LANES];
 
 describe("ci_scope.py", () => {
@@ -244,33 +235,34 @@ describe("ci_scope.py", () => {
     });
   }
 
-  const PYTHON_FILES = [
-    ...readdirSync(join(CHECKOUT, "tests"))
-      .filter((name) => name.endsWith(".py"))
-      .map((name) => `tests/${name}`),
-    "tailplan_cli.py",
-    "pressbed_cli.py",
-    "pressbed_brand.py",
-    "pyproject.toml",
-    "uv.lock",
+  for (const path of [
     "docker-entrypoint.sh",
     "README.md",
     "package.json",
-    "tailplan_ui/registry.py",
     "packages/ui/assets/css/base.css",
-  ];
-  for (const path of PYTHON_FILES) {
-    quiet(`keeps the Python lane on for ${path}`, () => {
-      assert.include(scopeFor(path), "python_cli");
+    "uv.lock",
+  ]) {
+    quiet(`keeps the image lane on for ${path}`, () => {
+      assert.include(scopeFor(path), "container");
     });
   }
 
-  quiet("keeps the retired Python server gone", () => {
+  quiet("keeps the retired Python client and server gone", () => {
     for (const path of [
       "tailplan_server.py",
       "pressbed_server.py",
       "tailplan_themes/__init__.py",
       "tailplan_web/render.py",
+      "tailplan_cli.py",
+      "pressbed_cli.py",
+      "pressbed_brand.py",
+      "tailplan_cli_templates",
+      "tailplan_ui",
+      "bin",
+      "install-client.sh",
+      "install-ssh-publisher.sh",
+      "pyproject.toml",
+      "uv.lock",
     ]) {
       assert.isFalse(existsSync(join(CHECKOUT, path)), path);
     }
@@ -278,7 +270,7 @@ describe("ci_scope.py", () => {
 
   inTemp("reads the pull request diff from the merge commit", (dir) => {
     const result = runScope(mergeCommit(dir, "docs/guide.md"), "pull_request");
-    assert.deepStrictEqual(result.lanes, { python_cli: "false", container: "false" });
+    assert.deepStrictEqual(result.lanes, { container: "false" });
   });
 
   const SCOPES: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
@@ -289,12 +281,12 @@ describe("ci_scope.py", () => {
     ["packages/evals-ui/test/evals-ui.test.ts", []],
     ["evals/ui/rubric.json", []],
     ["Dockerfile", ["container"]],
-    ["uv.lock", ["python_cli"]],
-    ["tailplan_cli.py", ["python_cli"]],
-    ["tailplan_ui/registry.py", ["python_cli"]],
-    ["packages/ui/assets/css/base.css", ["container", "python_cli"]],
-    ["docker-entrypoint.sh", ["container", "python_cli"]],
-    ["package.json", ["container", "python_cli"]],
+    ["npm/bin/pressbed.mjs", []],
+    ["tests/check_junit.py", []],
+    [".github/workflows/release.yml", []],
+    ["packages/ui/assets/css/base.css", ["container"]],
+    ["docker-entrypoint.sh", ["container"]],
+    ["package.json", ["container"]],
   ];
   for (const [path, lanes] of SCOPES) {
     quiet(`scopes ${path} to ${lanes.join(" + ") || "no lane"}`, () => {
@@ -310,20 +302,22 @@ describe("ci_scope.py", () => {
   ] as const) {
     inTemp(`runs every lane on ${event} ${ref}`.trim(), (dir) => {
       const result = runScope(mergeCommit(dir, "docs/guide.md"), event, { GITHUB_REF: ref });
-      assert.deepStrictEqual(result.lanes, { python_cli: "true", container: "true" });
+      assert.deepStrictEqual(result.lanes, { container: "true" });
     });
   }
 
-  inTemp("warms only the install lanes on a branch push", (dir) => {
-    const result = runScope(mergeCommit(dir, "uv.lock"), "push", { GITHUB_REF: "refs/heads/main" });
-    assert.deepStrictEqual(result.lanes, { python_cli: "true", container: "false" });
+  inTemp("skips the image on a branch push", (dir) => {
+    const result = runScope(mergeCommit(dir, "pnpm-lock.yaml"), "push", {
+      GITHUB_REF: "refs/heads/main",
+    });
+    assert.deepStrictEqual(result.lanes, { container: "false" });
   });
 
   inTemp("runs every lane when the diff fails", (dir) => {
     git(dir, dir, "init", "-q", "-b", "main");
     const result = runScope(dir, "pull_request");
     assert.strictEqual(result.status, 0, result.stderr);
-    assert.deepStrictEqual(result.lanes, { python_cli: "true", container: "true" });
+    assert.deepStrictEqual(result.lanes, { container: "true" });
   });
 });
 
@@ -332,7 +326,6 @@ describe("ci_scope.py", () => {
 // ---------------------------------------------------------------------------------------------
 
 const SCOPED_JOBS: Readonly<Record<string, string>> = {
-  "python-cli": "python_cli",
   container: "container",
 };
 
@@ -379,15 +372,9 @@ const BAD_RESULTS = ["failure", "cancelled", "skipped"] as const;
 describe("ci.yml", () => {
   quiet("requires every lane in the one gate", () => {
     const jobs = CI.jobs;
-    assert.deepStrictEqual(Object.keys(jobs).sort(), [
-      "container",
-      "lint",
-      "node",
-      "python-cli",
-      "quality-gate",
-    ]);
+    assert.deepStrictEqual(Object.keys(jobs).sort(), ["container", "lint", "node", "quality-gate"]);
     const gate = job(CI, "quality-gate");
-    assert.deepStrictEqual([...needs(gate)].sort(), ["container", "lint", "node", "python-cli"]);
+    assert.deepStrictEqual([...needs(gate)].sort(), ["container", "lint", "node"]);
     assert.strictEqual(gate.if, "always()");
     for (const [name, key] of Object.entries(SCOPED_JOBS)) {
       assert.deepStrictEqual(needs(job(CI, name)), ["lint"]);
@@ -442,11 +429,11 @@ describe("ci.yml", () => {
     assert.notStrictEqual(runGate(failed).status, 0);
     const noOutput: Results = {
       ...gateResults(),
-      lint: { result: "success", outputs: { container: "true" } },
+      lint: { result: "success", outputs: { other: "true" } },
     };
     assert.notStrictEqual(runGate(noOutput).status, 0);
     const missing = Object.fromEntries(
-      Object.entries(gateResults()).filter(([name]) => name !== "python-cli"),
+      Object.entries(gateResults()).filter(([name]) => name !== "container"),
     );
     assert.notStrictEqual(runGate(missing).status, 0);
   });
@@ -463,11 +450,10 @@ describe("ci.yml", () => {
     });
     assert.deepStrictEqual(CI.on["push"], {
       branches: ["main"],
-      paths: ["pnpm-lock.yaml", "uv.lock"],
+      paths: ["pnpm-lock.yaml"],
     });
     const lint = job(CI, "lint");
     assert.deepStrictEqual(lint.outputs, {
-      python_cli: "${{ steps.scope.outputs.python_cli }}",
       container: "${{ steps.scope.outputs.container }}",
     });
     assert.include(commands(lint), "python3 .github/scripts/ci_scope.py");
@@ -514,7 +500,6 @@ describe("ci.yml", () => {
         }
       }
     }
-    assert.include(commands(job(CI, "python-cli")), "uv sync --locked");
     assert.include(commands(job(CI, "node")), "pnpm install --frozen-lockfile");
     const dependabot = loadYaml(DEPENDABOT_FILE) as {
       readonly updates: ReadonlyArray<{ readonly schedule: { readonly interval: string } }>;
@@ -548,40 +533,21 @@ describe("ci.yml", () => {
     assert.strictEqual(manifest.scripts["build:cli"], "node packages/cli/build.ts");
   });
 
-  quiet("runs the Python lane on one Python and rejects skips", () => {
-    const python = job(CI, "python-cli");
-    const script = commands(python);
-    assert.notProperty(python, "strategy");
-    assert.strictEqual(stepUsing(python, "actions/setup-python").with?.["python-version"], "3.13");
-    for (const required of [
-      "pytest -q -rs --strict-config --strict-markers",
-      "--junitxml=test-results/unit.xml",
-      "check_junit.py test-results/unit.xml",
-      "check_junit.py test-results/system.xml",
-      "bash tests/smoke.sh",
-      "check_distribution.py",
-      'pressbed" --version',
-      "system_publisher_installer",
+  quiet("has no Python lane, toolchain or lockfile", () => {
+    assert.notProperty(CI.jobs, "python-cli");
+    assert.notProperty(job(CI, "lint").outputs ?? {}, "python_cli");
+    const text = readText(join(WORKFLOWS, "ci.yml"));
+    for (const retired of [
+      "python-cli",
+      "python_cli",
+      "uv.lock",
+      "setup-python",
+      "setup-uv",
+      "uv sync",
+      "pytest",
+      "pyproject.toml",
     ]) {
-      assert.include(script, required);
-    }
-    for (const retired of ["pressbed-server", "playwright", "--extra oidc", "-n auto"]) {
-      assert.notInclude(script, retired);
-    }
-  });
-
-  quiet("cannot satisfy the packaging check with checkout imports", () => {
-    const script = commands(job(CI, "python-cli"));
-    for (const required of [
-      "uv build",
-      "dist/*.whl dist/*.tar.gz",
-      "uv venv",
-      "uv pip install",
-      'cd "$RUNNER_TEMP"',
-      '" -I ',
-      "check_distribution.py",
-    ]) {
-      assert.include(script, required);
+      assert.notInclude(text, retired);
     }
   });
 
@@ -781,7 +747,7 @@ describe("release.yml", () => {
     assert.deepStrictEqual(needs(job(RELEASE, "quality")), ["verify-tag"]);
     assert.strictEqual(job(RELEASE, "quality").uses, "./.github/workflows/ci.yml");
     assert.deepStrictEqual([...needs(job(RELEASE, "release"))].sort(), ["quality", "verify-tag"]);
-    for (const name of ["build-packages", "publish-pypi", "publish-npm"]) {
+    for (const name of ["publish-npm"]) {
       assert.include(needs(job(RELEASE, name)), "verify-tag", name);
       assert.include(needs(job(RELEASE, name)), "quality", name);
     }
@@ -789,8 +755,7 @@ describe("release.yml", () => {
 
   quiet("builds nothing, and builds no image, before the tag check", () => {
     for (const [name, j] of Object.entries(RELEASE.jobs)) {
-      const builds =
-        commands(j).includes("docker build") || commands(j).includes("python -m build");
+      const builds = commands(j).includes("docker build");
       assert.isTrue(
         !builds || needs(j).includes("verify-tag"),
         `${name} builds before the tag check`,
@@ -843,21 +808,49 @@ describe("release.yml", () => {
   });
 
   quiet("gates the package jobs on the repository and publishes with OIDC", () => {
-    for (const name of ["build-packages", "publish-pypi", "publish-npm"]) {
-      assert.strictEqual(
-        job(RELEASE, name).if,
-        "github.repository == 'justcarlson/pressbed'",
-        name,
-      );
-    }
-    for (const name of ["publish-pypi", "publish-npm"]) {
-      assert.strictEqual(job(RELEASE, name).permissions?.["id-token"], "write", name);
-      assert.include(needs(job(RELEASE, name)), "build-packages", name);
-    }
+    assert.strictEqual(
+      job(RELEASE, "publish-npm").if,
+      "github.repository == 'justcarlson/pressbed'",
+    );
+    assert.strictEqual(job(RELEASE, "publish-npm").permissions?.["id-token"], "write");
+    assert.include(needs(job(RELEASE, "publish-npm")), "release");
     assert.notProperty(
       stepUsing(job(RELEASE, "publish-npm"), "actions/setup-node").with ?? {},
       "registry-url",
     );
+  });
+
+  quiet("is Node only: no Python build, no PyPI and no pyproject", () => {
+    assert.deepStrictEqual(Object.keys(RELEASE.jobs).sort(), [
+      "publish-npm",
+      "quality",
+      "release",
+      "verify-tag",
+    ]);
+    for (const file of ["release.yml", "container.yml"]) {
+      const text = readText(join(WORKFLOWS, file));
+      for (const retired of [
+        "python-cli",
+        "publish-pypi",
+        "build-packages",
+        "pyproject.toml",
+        "pypi",
+        "setup-python",
+        "setup-uv",
+        "python -m build",
+        "tomllib",
+      ]) {
+        assert.notInclude(text, retired, `${file}: ${retired}`);
+      }
+    }
+    assert.notInclude(readText(DEPENDABOT_FILE), "uv");
+  });
+
+  quiet("reads the release version from package.json", () => {
+    const build = stepNamed(job(RELEASE, "release"), "Build release assets");
+    assert.include(build.run ?? "", 'require("./package.json").version');
+    const check = stepNamed(job(CONTAINER, "publish"), "Check the tag matches the package version");
+    assert.include(check.run ?? "", 'require("./package.json").version');
   });
 
   quiet("builds the standalone npm command before it publishes", () => {
@@ -874,10 +867,7 @@ describe("release.yml", () => {
 // container.yml
 // ---------------------------------------------------------------------------------------------
 
-/**
- * Run the "Check the tag matches the package version" step. The folder holds a `pyproject.toml`
- * and a `package.json` that both carry `version`, so the step can read either one.
- */
+/** Run the "Check the tag matches the package version" step in a folder with a `package.json`. */
 const versionCheck = (dir: string, tag: string, version: string) => {
   const step = stepNamed(job(CONTAINER, "publish"), "Check the tag matches the package version");
   assert.notStrictEqual(
@@ -885,7 +875,6 @@ const versionCheck = (dir: string, tag: string, version: string) => {
     undefined,
     "the container workflow checks the tag against a version",
   );
-  write(join(dir, "pyproject.toml"), `[project]\nname = "pressbed"\nversion = "${version}"\n`);
   write(join(dir, "package.json"), `{"name":"pressbed","version":"${version}"}\n`);
   const scriptFile = join(dir, "version-check.sh");
   writeFileSync(scriptFile, step.run ?? "");

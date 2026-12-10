@@ -36,8 +36,6 @@ def source_paths() -> list[Path]:
     paths.extend(ROOT.glob("*.yml"))
     paths.extend(ROOT.glob("*.yaml"))
     paths.extend(ROOT.glob("Dockerfile*"))
-    paths.extend((ROOT / "bin").iterdir())
-    paths.extend((ROOT / "tailplan_ui").rglob("*.py"))
     paths.extend((ROOT / "tests").glob("*.py"))
     paths.extend((ROOT / "tests").glob("*.sh"))
     paths.extend((ROOT / ".github").rglob("*.yml"))

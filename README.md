@@ -131,7 +131,7 @@ Open `/connect` to give an agent a one-time connect code.
 ## Development
 
 Run `pnpm run check` for the server packages and the document checks.
-Run `uv sync --locked && uv run --no-sync python -m pytest -q` for the Python client.
+Run `pnpm run build:cli` after a change in `packages/cli`, because the repository commits the `npm/bin/pressbed.mjs` bundle.
 
 ## License
 

@@ -9,7 +9,7 @@ ENV CI=true
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
 COPY packages ./packages
-# The packages read these data folders from the repository root. The build context drops their .py files.
+# The packages read these data folders from the repository root.
 COPY tailplan_themes ./tailplan_themes
 COPY tailplan_web ./tailplan_web
 

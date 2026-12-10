@@ -8,9 +8,9 @@
  */
 import { Effect } from "effect";
 import { HtmlServer } from "effect/ui/html";
+import { htmlEscape } from "@pressbed/ui/py";
 import { DESIGN_SYSTEM_CSS } from "../design-system/index.ts";
 import { findAssetUrl } from "../web/assets.ts";
-import { esc } from "../web/pyx.ts";
 import { Browser } from "./browser.ts";
 import { MANAGEMENT_CSS } from "./css.ts";
 import { ManagementApp } from "./app.ts";
@@ -43,7 +43,7 @@ const fontFaces = (baseUrl: string): string => {
     const url = findAssetUrl(baseUrl, name);
     if (url === undefined) continue;
     faces +=
-      `@font-face{font-family:"${family}";src:url("${esc(url)}") format("woff2");` +
+      `@font-face{font-family:"${family}";src:url("${htmlEscape(url)}") format("woff2");` +
       "font-weight:100 900;font-style:normal;font-display:swap}";
   }
   return faces;
@@ -69,16 +69,16 @@ const documentOf = (
     '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
     `<meta name="color-scheme" content="${theme === "system" ? "light dark" : theme}">` +
     themeColorMeta(theme) +
-    `<title>${esc(options.title)} · Pressbed</title>` +
+    `<title>${htmlEscape(options.title)} · Pressbed</title>` +
     `<style>${fontFaces(baseUrl)}${DESIGN_SYSTEM_CSS}${MANAGEMENT_CSS}</style>` +
     `${parts.head}</head><body${attrs(parts.bodyAttributes)}>` +
     (hydration === undefined
       ? parts.html
       : `<div id="pb-app">${parts.html}</div>` +
-        `<script type="application/json" id="pb-state" data-prefix="${esc(pathPrefix(baseUrl))}">${hydration.state}</script>` +
+        `<script type="application/json" id="pb-state" data-prefix="${htmlEscape(pathPrefix(baseUrl))}">${hydration.state}</script>` +
         (script === undefined
           ? ""
-          : `<script type="module" nonce="${esc(hydration.nonce)}" src="${esc(script)}" defer></script>`)) +
+          : `<script type="module" nonce="${htmlEscape(hydration.nonce)}" src="${htmlEscape(script)}" defer></script>`)) +
     "</body></html>"
   );
 };

@@ -2,6 +2,7 @@
 import type { Html } from "effect/ui/html";
 import { Select } from "effect/ui/kit";
 import { Icon } from "../icons.ts";
+import { type Controlled, defined, kitItems, openChangeEmits } from "./button.ts";
 
 export interface PbOption {
   readonly value: string;
@@ -9,29 +10,19 @@ export interface PbOption {
   readonly disabled?: boolean | undefined;
 }
 
-const kitItems = (items: ReadonlyArray<PbOption>) =>
-  items.map((item) =>
-    item.disabled === true
-      ? { value: item.value, label: item.label, disabled: true }
-      : { value: item.value, label: item.label },
-  );
-
-export interface PbSelectOptions<M> {
-  readonly key?: string | undefined;
-  readonly open: boolean;
+export interface PbSelectOptions<M> extends Controlled<M> {
   readonly value: string | null;
   readonly items: ReadonlyArray<PbOption>;
   readonly label: string;
   readonly placeholder?: string | undefined;
   readonly name?: string | undefined;
-  readonly onOpenChange: (open: boolean) => M | undefined;
   readonly onPick: (value: string) => M | undefined;
 }
 
 export const PbSelect = <M>(h: Html.H<M>, options: PbSelectOptions<M>) => {
   const selected = options.items.find((item) => item.value === options.value);
   return Select(h, {
-    ...(options.key === undefined ? {} : { key: options.key }),
+    ...defined({ key: options.key }),
     props: {
       open: options.open,
       value: options.value,
@@ -42,13 +33,11 @@ export const PbSelect = <M>(h: Html.H<M>, options: PbSelectOptions<M>) => {
       align: "start",
       sideOffset: 4,
       items: kitItems(options.items),
-      ...(options.name === undefined ? {} : { name: options.name }),
+      ...defined({ name: options.name }),
     },
     onEmit: {
-      RequestedOpen: () => options.onOpenChange(true),
-      RequestedClose: () => options.onOpenChange(false),
+      ...openChangeEmits(options.onOpenChange),
       Picked: ({ value }) => (typeof value === "string" ? options.onPick(value) : undefined),
-      Settled: () => undefined,
     },
     view: (select) =>
       h.div.class("pb-select").children(

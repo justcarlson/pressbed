@@ -11,9 +11,9 @@
  * `DEFAULT_CARD_LAYOUT_SPEC` is the shipped card (#09 Cobalt Framed). The payload holds the title, the host, an
  * optional subtitle and an optional version label. It never holds the workspace or the visibility.
  */
-import { crc32, deflateSync } from "node:zlib";
 import { Schema } from "effect";
 import * as Atlas from "./preview-atlas-v2.ts";
+import { encodePixels } from "./preview-png.ts";
 import * as Text from "./preview-text-v2.ts";
 
 export const PREVIEW_V2_WIDTH = 1200;
@@ -35,15 +35,15 @@ export type PreviewCardPayload = typeof PreviewCardPayload.Type;
 
 // --- Layout spec ------------------------------------------------------------------------------
 
-const between = (minimum: number, maximum: number) =>
+export const between = (minimum: number, maximum: number) =>
   Schema.Int.check(Schema.isBetween({ minimum, maximum }));
 const Channel = between(0, 255);
-const Rgb = Schema.Tuple([Channel, Channel, Channel]);
-const Coordinate = between(0, 4096);
-const Dimension = between(64, 2400);
+export const Rgb = Schema.Tuple([Channel, Channel, Channel]);
+export const Coordinate = between(0, 4096);
+export const Dimension = between(64, 2400);
 const FontSize = between(8, 400);
 /** Thousandths, such as a line height of 1140 for 1.14. */
-const Thousandths = between(0, 4000);
+export const Thousandths = between(0, 4000);
 
 export const CardLayoutSpec = Schema.Struct({
   width: Dimension,
@@ -210,7 +210,7 @@ export interface Surface {
   readonly pixels: Uint8Array;
 }
 
-const clamp01 = (value: number): number => (value < 0 ? 0 : value > 1 ? 1 : value);
+const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 const toAlpha = (coverage: number): number => Math.floor(clamp01(coverage) * 255 + 0.5);
 
 /** Blend `color` over the pixel at `(x, y)` with an 8-bit alpha, in integers. */
@@ -224,25 +224,19 @@ export const blend = (
   if (alpha <= 0 || x < 0 || y < 0 || x >= surface.width || y >= surface.height) return;
   const at = (y * surface.width + x) * 3;
   const pixels = surface.pixels;
-  if (alpha >= 255) {
-    pixels[at] = color[0];
-    pixels[at + 1] = color[1];
-    pixels[at + 2] = color[2];
-    return;
-  }
-  const rest = 255 - alpha;
-  pixels[at] = Math.floor((color[0] * alpha + (pixels[at] ?? 0) * rest + 127) / 255);
-  pixels[at + 1] = Math.floor((color[1] * alpha + (pixels[at + 1] ?? 0) * rest + 127) / 255);
-  pixels[at + 2] = Math.floor((color[2] * alpha + (pixels[at + 2] ?? 0) * rest + 127) / 255);
+  // At full alpha the rounded mix is exactly `color`.
+  const opacity = Math.min(alpha, 255);
+  color.forEach((channel, offset) => {
+    const below = pixels[at + offset] ?? 0;
+    pixels[at + offset] = Math.floor((channel * opacity + below * (255 - opacity) + 127) / 255);
+  });
 };
 
-export const fillSurface = (surface: Surface, color: Color): void => {
-  const pixels = surface.pixels;
-  for (let at = 0; at < pixels.length; at += 3) {
-    pixels[at] = color[0];
-    pixels[at + 1] = color[1];
-    pixels[at + 2] = color[2];
-  }
+/** A `width` by `height` surface filled with `background`. */
+export const newSurface = (width: number, height: number, background: Color): Surface => {
+  const pixels = new Uint8Array(width * height * 3);
+  for (let at = 0; at < pixels.length; at += 3) pixels.set(background, at);
+  return { width, height, pixels };
 };
 
 /** Signed distance from the pixel center `(px, py)` to a rounded box. Negative is inside. */
@@ -257,10 +251,9 @@ const roundBoxDistance = (
 ): number => {
   const qx = Math.abs(px - cx) - (halfWidth - radius);
   const qy = Math.abs(py - cy) - (halfHeight - radius);
-  const ox = qx > 0 ? qx : 0;
-  const oy = qy > 0 ? qy : 0;
-  const inner = qx > qy ? qx : qy;
-  return Math.sqrt(ox * ox + oy * oy) + (inner < 0 ? inner : 0) - radius;
+  const ox = Math.max(qx, 0);
+  const oy = Math.max(qy, 0);
+  return Math.sqrt(ox * ox + oy * oy) + Math.min(Math.max(qx, qy), 0) - radius;
 };
 
 interface RoundBox {
@@ -302,7 +295,7 @@ const paintRoundBox = (surface: Surface, box: RoundBox): void => {
 
 // --- Glyph painters ---------------------------------------------------------------------------
 
-export const drawSdfGlyph = (
+const drawSdfGlyph = (
   surface: Surface,
   atlas: Atlas.SdfAtlas,
   glyph: Atlas.SdfGlyph,
@@ -346,7 +339,7 @@ const smooth = (value: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-export const drawBitmapGlyph = (
+const drawBitmapGlyph = (
   surface: Surface,
   atlas: Atlas.UnifontAtlas,
   index: number,
@@ -383,7 +376,7 @@ export const drawBitmapGlyph = (
   }
 };
 
-export const drawEmoji = (
+const drawEmoji = (
   surface: Surface,
   atlas: Atlas.EmojiAtlas,
   index: number,
@@ -399,8 +392,8 @@ export const drawEmoji = (
   const planeAlpha = atlas.alphaBase + index * sprite * sprite;
   const bytes = atlas.indexes;
   const sample = (ix: number, iy: number): readonly [number, number, number, number] => {
-    const cx = ix < 0 ? 0 : ix >= sprite ? sprite - 1 : ix;
-    const cy = iy < 0 ? 0 : iy >= sprite ? sprite - 1 : iy;
+    const cx = Math.min(sprite - 1, Math.max(0, ix));
+    const cy = Math.min(sprite - 1, Math.max(0, iy));
     const alpha = bytes[planeAlpha + cy * sprite + cx] ?? 0;
     const entry = (bytes[planeIndex + cy * sprite + cx] ?? 0) * 3;
     return [
@@ -452,7 +445,26 @@ export const drawEmoji = (
   }
 };
 
-/** Draw one line, already in visual order, starting at `x`. Returns the pen position after it. */
+/** Draw one resolved glyph with the pen at `penX`. */
+export const drawGlyph = (
+  surface: Surface,
+  ref: Text.GlyphRef,
+  penX: number,
+  baseline: number,
+  size: number,
+  color: Color,
+  embolden: number,
+): void => {
+  if (ref.kind === "sdf") {
+    drawSdfGlyph(surface, ref.atlas, ref.glyph, penX, baseline, size, color, embolden);
+  } else if (ref.kind === "bitmap") {
+    drawBitmapGlyph(surface, Atlas.unifont(), ref.index, penX, baseline, size, color);
+  } else if (ref.kind === "emoji") {
+    drawEmoji(surface, Atlas.emoji(), ref.index, penX, baseline, size);
+  }
+};
+
+/** Draw one line, already in visual order, starting at `x`. */
 const drawRun = (
   surface: Surface,
   parts: ReadonlyArray<string>,
@@ -462,21 +474,13 @@ const drawRun = (
   baseline: number,
   color: Color,
   embolden: number,
-): number => {
+): void => {
   let pen = x;
   for (const part of parts) {
     const cluster = Text.clusterOf(part, font);
-    const ref = cluster.glyph;
-    if (ref.kind === "sdf") {
-      drawSdfGlyph(surface, ref.atlas, ref.glyph, pen, baseline, size, color, embolden);
-    } else if (ref.kind === "bitmap") {
-      drawBitmapGlyph(surface, Atlas.unifont(), ref.index, pen, baseline, size, color);
-    } else if (ref.kind === "emoji") {
-      drawEmoji(surface, Atlas.emoji(), ref.index, pen, baseline, size);
-    }
+    drawGlyph(surface, cluster.glyph, pen, baseline, size, color, embolden);
     pen += (cluster.advance * size) / 1000;
   }
-  return pen;
 };
 
 // --- Card -------------------------------------------------------------------------------------
@@ -528,12 +532,7 @@ export const renderSurface = (
   payload: PreviewCardPayload,
   spec: CardLayoutSpec = DEFAULT_CARD_LAYOUT_SPEC,
 ): Surface => {
-  const surface: Surface = {
-    width: spec.width,
-    height: spec.height,
-    pixels: new Uint8Array(spec.width * spec.height * 3),
-  };
-  fillSurface(surface, spec.background);
+  const surface = newSurface(spec.width, spec.height, spec.background);
   paintRoundBox(surface, {
     x: spec.panel.inset,
     y: spec.panel.inset,
@@ -670,14 +669,8 @@ export const renderSurface = (
     hostRight = Math.min(hostRight, pillLeft - 32);
   }
   const hostParts = Text.prepare(payload.host);
-  const hostLines = Text.wrapText(
-    hostParts,
-    "mono",
-    spec.host.size,
-    hostRight - spec.host.x,
-    1,
-  ).lines;
-  const hostLine = hostLines[0] ?? [];
+  const hostLine =
+    Text.wrapText(hostParts, "mono", spec.host.size, hostRight - spec.host.x, 1).lines[0] ?? [];
   const hostRtl = Text.isRightToLeft(hostParts);
   const hostVisual = Text.reorderLine(hostLine, hostRtl);
   const hostWidth = Text.measuredWidth(hostVisual, "mono", spec.host.size);
@@ -696,48 +689,9 @@ export const renderSurface = (
 
 // --- PNG --------------------------------------------------------------------------------------
 
-const PNG_MAGIC = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-
-const chunkBytes = (kind: string, data: Uint8Array): Uint8Array => {
-  const body = new Uint8Array(4 + data.length);
-  for (let index = 0; index < 4; index++) body[index] = kind.charCodeAt(index);
-  body.set(data, 4);
-  const out = new Uint8Array(12 + data.length);
-  const view = new DataView(out.buffer);
-  view.setUint32(0, data.length);
-  out.set(body, 4);
-  view.setUint32(8 + data.length, crc32(body));
-  return out;
-};
-
 /** Encode a surface as a non-interlaced 8-bit RGB PNG (color type 2), filter 0 on every row. */
-export const encodePng = (surface: Surface): Uint8Array => {
-  const { width, height, pixels } = surface;
-  const stride = width * 3;
-  const scanlines = new Uint8Array(height * (stride + 1));
-  for (let row = 0; row < height; row++) {
-    scanlines.set(pixels.subarray(row * stride, (row + 1) * stride), row * (stride + 1) + 1);
-  }
-  const header = new Uint8Array(13);
-  const view = new DataView(header.buffer);
-  view.setUint32(0, width);
-  view.setUint32(4, height);
-  header[8] = 8;
-  header[9] = 2;
-  const chunks = [
-    PNG_MAGIC,
-    chunkBytes("IHDR", header),
-    chunkBytes("IDAT", deflateSync(scanlines, { level: 6 })),
-    chunkBytes("IEND", new Uint8Array(0)),
-  ];
-  const out = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
-  let at = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, at);
-    at += chunk.length;
-  }
-  return out;
-};
+export const encodePng = (surface: Surface): Uint8Array =>
+  encodePixels(surface.width, surface.height, surface.pixels, 2);
 
 /** The `pressbed-v2` share card as PNG bytes. */
 export const previewPngV2 = (

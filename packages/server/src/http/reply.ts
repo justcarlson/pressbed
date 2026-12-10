@@ -5,9 +5,11 @@
 import { Brand, HtmlRewriters, HtmlValidator, ShareCard } from "@pressbed/core";
 import { createHash } from "node:crypto";
 import { SAFE_QUERY_RE } from "./security.ts";
-import { bytes, empty } from "./context.ts";
-import type { Ctx, Header, Reply } from "./context.ts";
-import { pyJson, quote } from "./pyurl.ts";
+import type { Effect } from "effect";
+import { bytes, empty, stop } from "./context.ts";
+import type { Ctx, Early, Header, Reply } from "./context.ts";
+import { parseQs, quote } from "@pressbed/themes/pyurl";
+import { dumps } from "@pressbed/ui/pyjson";
 import { acceptsGzip, gzipOnce, isCompressible } from "./gzip.ts";
 
 const NO_STORE: Header = ["Cache-Control", "no-store"];
@@ -46,12 +48,26 @@ export const urlHostname = (url: string): string | undefined => {
 /** The base-URL path prefix, without a trailing slash. */
 export const prefixOf = (baseUrl: string): string => urlPath(baseUrl).replace(/\/+$/, "");
 
+/** `{key: values[-1]}` of parsed query or form fields. */
+export const lastValues = (
+  fields: Readonly<Record<string, ReadonlyArray<string>>>,
+): Record<string, string> =>
+  Object.fromEntries(Object.entries(fields).map(([key, values]) => [key, values.at(-1) ?? ""]));
+
+/** The last value of every field of a query string. */
+export const queryValues = (query: string): Record<string, string> => lastValues(parseQs(query));
+
+const setCookies = (cookie: string | ReadonlyArray<string> | undefined): ReadonlyArray<Header> =>
+  (cookie === undefined ? [] : typeof cookie === "string" ? [cookie] : cookie).map(
+    (value): Header => ["Set-Cookie", value],
+  );
+
 export const json = (
   status: number,
   payload: unknown,
   headers: ReadonlyArray<Header> = [],
 ): Reply => {
-  const body = bytes(pyJson(payload));
+  const body = bytes(dumps(payload));
   return {
     status,
     headers: [
@@ -81,12 +97,6 @@ export const html = (status: number, body: string, options: HtmlOptions = {}): R
     web && options.scriptNonce
       ? `script-src 'nonce-${options.scriptNonce}'; connect-src 'self'; `
       : "script-src 'none'; ";
-  const cookies =
-    options.cookie === undefined
-      ? []
-      : typeof options.cookie === "string"
-        ? [options.cookie]
-        : options.cookie;
   return {
     status,
     headers: [
@@ -100,7 +110,7 @@ export const html = (status: number, body: string, options: HtmlOptions = {}): R
       ],
       ["Referrer-Policy", web ? "same-origin" : "no-referrer"],
       ["X-Frame-Options", "DENY"],
-      ...cookies.map((value): Header => ["Set-Cookie", value]),
+      ...setCookies(options.cookie),
       ["Content-Length", String(raw.length)],
     ],
     body: raw,
@@ -138,57 +148,46 @@ export const redirect = (
   ctx: Pick<Ctx, "baseUrl">,
   path: string,
   cookie?: string | ReadonlyArray<string>,
-): Reply => {
-  const cookies = cookie === undefined ? [] : typeof cookie === "string" ? [cookie] : cookie;
-  return {
-    status: 303,
-    headers: [
-      ["Location", ctx.baseUrl.replace(/\/+$/, "") + path],
-      NO_STORE,
-      ["Content-Length", "0"],
-      ...cookies.map((value): Header => ["Set-Cookie", value]),
-    ],
-  };
-};
+): Reply =>
+  empty(303, [
+    ["Location", ctx.baseUrl.replace(/\/+$/, "") + path],
+    NO_STORE,
+    ["Content-Length", "0"],
+    ...setCookies(cookie),
+  ]);
 
 const withQuery = (location: string, query: string): string =>
   query !== "" && SAFE_QUERY_RE.test(query) ? `${location}?${query}` : location;
 
+const locate = (status: number, location: string): Reply =>
+  empty(status, [["Location", location], NO_STORE, ["Content-Length", "0"]]);
+
 /** `send_draft_redirect`: a 302 inside this server. */
-export const draftRedirect = (
-  ctx: Pick<Ctx, "baseUrl">,
-  targetPath: string,
-  query: string,
-): Reply => {
-  const prefix = prefixOf(ctx.baseUrl);
-  const location = prefix !== "" ? `${prefix}${targetPath}` : targetPath;
-  return empty(302, [["Location", withQuery(location, query)], NO_STORE, ["Content-Length", "0"]]);
-};
+export const draftRedirect = (ctx: Pick<Ctx, "baseUrl">, targetPath: string, query: string) =>
+  locate(302, withQuery(prefixOf(ctx.baseUrl) + targetPath, query));
 
 /** `send_view_redirect`: a 308 to the view base URL. */
 export const viewRedirect = (redirectBase: string, path: string, query: string): Reply =>
-  empty(308, [
-    ["Location", withQuery(`${redirectBase}${path}`, query)],
-    NO_STORE,
-    ["Content-Length", "0"],
-  ]);
+  locate(308, withQuery(`${redirectBase}${path}`, query));
 
 /** `send_sign_in_redirect`: a 302 to sign-in, returning to `relativeTarget`. */
 export const signInRedirect = (ctx: Pick<Ctx, "baseUrl">, relativeTarget: string): Reply =>
-  empty(302, [
-    [
-      "Location",
-      `${ctx.baseUrl.replace(/\/+$/, "")}/auth/sign-in?next=${quote(relativeTarget, "/")}`,
-    ],
-    NO_STORE,
-    ["Content-Length", "0"],
-  ]);
+  locate(302, `${ctx.baseUrl.replace(/\/+$/, "")}/auth/sign-in?next=${quote(relativeTarget, "/")}`);
 
-export const storageUnavailable = (): Reply =>
-  json(503, { ok: false, error: "Storage unavailable." });
+/** The `{ok: false, error}` JSON reply. */
+export const jsonError = (status: number, error: string, headers?: ReadonlyArray<Header>): Reply =>
+  json(status, { ok: false, error }, headers);
 
-export const unauthorized = (): Reply =>
-  json(401, { ok: false, error: "Missing or invalid API token." });
+/** End the route with the `{ok: false, error}` JSON reply. */
+export const failJson = (status: number, error: string): Effect.Effect<never, Early> =>
+  stop(jsonError(status, error));
+
+export const rateLimited = (wait: number): Reply =>
+  jsonError(429, "Rate limit exceeded.", [["Retry-After", String(wait)]]);
+
+export const storageUnavailable = (): Reply => jsonError(503, "Storage unavailable.");
+
+export const unauthorized = (): Reply => jsonError(401, "Missing or invalid API token.");
 
 export interface DocumentOptions {
   readonly headOnly?: boolean;

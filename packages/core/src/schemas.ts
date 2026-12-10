@@ -42,57 +42,17 @@ export const EMAIL_RE =
 export const TAILSCALE_LOGIN_RE =
   /^[A-Za-z0-9_%+'][A-Za-z0-9._%+'-]{0,63}@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/u;
 
-export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
-  "admin",
-  "api",
-  "app",
-  "assets",
-  "auth",
-  "blog",
-  "cdn",
-  "cli",
-  "d",
-  "dashboard",
-  "docs",
-  "files",
-  "help",
-  "login",
-  "mail",
-  "postplan",
-  "raw",
-  "signin",
-  "static",
-  "status",
-  "support",
-  "taildoc",
-  "tailplan",
-  "ui",
-  "www",
-  "disable",
-  "enable",
-  "delete",
-  "favorite",
-  "unfavorite",
-  "archive",
-  "unarchive",
-  "tags",
-  "sharing",
-  "share",
-]);
+export const RESERVED_SLUGS: ReadonlySet<string> = new Set(
+  "admin api app assets auth blog cdn cli d dashboard docs files help login mail postplan raw signin static status support taildoc tailplan ui www disable enable delete favorite unfavorite archive unarchive tags sharing share".split(
+    " ",
+  ),
+);
 
-export const RESERVED_PAGE_ROOTS: ReadonlySet<string> = new Set([
-  "v",
-  "raw",
-  "content",
-  "share",
-  "preview.png",
-  "api",
-  "healthz",
-  "readyz",
-  "favicon.ico",
-  "favicon.png",
-  "favicon.svg",
-]);
+export const RESERVED_PAGE_ROOTS: ReadonlySet<string> = new Set(
+  "v raw content share preview.png api healthz readyz favicon.ico favicon.png favicon.svg".split(
+    " ",
+  ),
+);
 
 export const VISIBILITIES = ["private", "workspace", "authenticated", "link"] as const;
 export const INSTANCE_ROLES = ["admin", "auditor"] as const;
@@ -104,11 +64,14 @@ export const VIEWER_AUTH_MODES = ["network", "per-draft", "session"] as const;
 
 // --- Helpers -----------------------------------------------------------------------------------
 
-const hasControl = (value: string): boolean =>
-  Array.from(value).some((char) => {
-    const code = char.codePointAt(0) ?? 0;
-    return code < 32 || code === 127;
-  });
+/** True when `value` holds a C0 control character or DEL. */
+const hasControl = (value: string): boolean => /[^ -~\u0080-\u{10FFFF}]/u.test(value);
+
+/** A predicate: is the value one of `values`? */
+const oneOf =
+  (values: ReadonlyArray<unknown>) =>
+  (value: unknown): boolean =>
+    values.includes(value);
 
 const pattern = (rx: RegExp) => Schema.String.check(Schema.isPattern(rx));
 
@@ -138,19 +101,14 @@ export const slugProblem = (slug: unknown): string | undefined => {
   if (GENERATED_DRAFT_ID_RE.test(slug)) {
     return "Custom URLs cannot be 12 letters and numbers; that is the draft ID format.";
   }
-  if (RESERVED_SLUGS.has(slug)) {
-    return `"${slug}" is reserved.`;
-  }
-  return undefined;
+  return RESERVED_SLUGS.has(slug) ? `"${slug}" is reserved.` : undefined;
 };
 
 export const Slug = Schema.String.check(Schema.makeFilter((value) => slugProblem(value) ?? true));
 
 /** Why a multi-page relative path is invalid, or none: port of `page_path_problem`. */
 export const pagePathProblem = (path: unknown): string | undefined => {
-  if (typeof path !== "string" || path === "") {
-    return "Page path is missing.";
-  }
+  if (typeof path !== "string" || path === "") return "Page path is missing.";
   const segments = path.split("/");
   if (path.length > MAX_PAGE_PATH_LENGTH || segments.length > MAX_PAGE_PATH_SEGMENTS) {
     return `Page path "${path}" is too long.`;
@@ -162,11 +120,10 @@ export const pagePathProblem = (path: unknown): string | undefined => {
     );
   }
   const first = segments[0] ?? "";
-  const root = (first.endsWith(".html") ? first.slice(0, -5) : first).toLowerCase();
-  if (RESERVED_PAGE_ROOTS.has(root) || RESERVED_PAGE_ROOTS.has(first.toLowerCase())) {
-    return `Page path "${path}" uses the reserved name "${root}".`;
-  }
-  return undefined;
+  const root = first.replace(/\.html$/u, "").toLowerCase();
+  return RESERVED_PAGE_ROOTS.has(root) || RESERVED_PAGE_ROOTS.has(first.toLowerCase())
+    ? `Page path "${path}" uses the reserved name "${root}".`
+    : undefined;
 };
 
 export const PagePath = Schema.String.check(
@@ -186,27 +143,16 @@ export const normalizeTags = (
   value: unknown,
   limit: number | null = MAX_TAGS_PER_DRAFT,
 ): ReadonlyArray<string> | undefined => {
-  if (value === null || value === undefined) {
-    return [];
-  }
-  if (!Array.isArray(value)) {
-    return undefined;
-  }
+  if (value === null || value === undefined) return [];
+  if (!Array.isArray(value)) return undefined;
   const tags = new Set<string>();
   for (const item of value) {
-    if (typeof item !== "string") {
-      return undefined;
-    }
-    const tag = pyStrip(item).toLowerCase();
-    if (!TAG_RE.test(tag)) {
-      return undefined;
-    }
+    // An empty tag fails `TAG_RE`, so a non-string item fails too.
+    const tag = typeof item === "string" ? pyStrip(item).toLowerCase() : "";
+    if (!TAG_RE.test(tag)) return undefined;
     tags.add(tag);
   }
-  if (limit !== null && tags.size > limit) {
-    return undefined;
-  }
-  return [...tags].sort();
+  return limit !== null && tags.size > limit ? undefined : [...tags].sort();
 };
 
 /** Stored tags: already sorted, unique, lower case, at most ten. */
@@ -242,79 +188,54 @@ const normalizePrincipalValue = (value: string): string => {
   return stripped.replace(/^\/+/u, "").toLowerCase();
 };
 
+type GrantResult =
+  | { readonly ok: true; readonly value: string }
+  | { readonly ok: false; readonly error: string };
+
+const grantFail = (error: string): GrantResult => ({ ok: false, error });
+
+/** The checks that `normalize_grant` and `revoke_value` share, and the stored form of the value. */
+const checkGrant = (principalType: unknown, value: unknown): GrantResult => {
+  if (typeof principalType !== "string" || !oneOf(GRANT_TYPES)(principalType)) {
+    return grantFail("Grant type must be email, group, workspace, or tailscale_login.");
+  }
+  if (typeof value !== "string" || pyStrip(value) === "" || value.length > 255) {
+    return grantFail("Grant value is required.");
+  }
+  if (hasControl(value)) return grantFail("Grant value has control characters.");
+  const normalized =
+    principalType === "group" ? normalizePrincipalValue(value) : pyStrip(value).toLowerCase();
+  return { ok: true, value: normalized };
+};
+
+const requireValue = (result: GrantResult): GrantResult =>
+  result.ok && result.value === "" ? grantFail("Grant value is required.") : result;
+
+const GRANT_PATTERNS: Readonly<Record<string, readonly [RegExp, string]>> = {
+  email: [EMAIL_RE, "Grant email is invalid."],
+  workspace: [WORKSPACE_RE, "Grant workspace is invalid."],
+  tailscale_login: [TAILSCALE_LOGIN_RE, "Grant Tailscale login is invalid."],
+};
+
 /**
  * The stored form of a grant value: port of `normalize_grant`. Returns the problem text when the
  * grant is invalid, so callers can tell the user.
  */
-export const normalizeGrant = (
-  principalType: unknown,
-  value: unknown,
-):
-  | { readonly ok: true; readonly value: string }
-  | { readonly ok: false; readonly error: string } => {
-  if (
-    typeof principalType !== "string" ||
-    !(GRANT_TYPES as ReadonlyArray<string>).includes(principalType)
-  ) {
-    return {
-      ok: false,
-      error: "Grant type must be email, group, workspace, or tailscale_login.",
-    };
-  }
-  if (typeof value !== "string" || pyStrip(value) === "" || value.length > 255) {
-    return { ok: false, error: "Grant value is required." };
-  }
-  if (hasControl(value)) {
-    return { ok: false, error: "Grant value has control characters." };
-  }
-  const normalized =
-    principalType === "group" ? normalizePrincipalValue(value) : pyStrip(value).toLowerCase();
-  if (principalType === "email" && !EMAIL_RE.test(normalized)) {
-    return { ok: false, error: "Grant email is invalid." };
-  }
-  if (principalType === "workspace" && !WORKSPACE_RE.test(normalized)) {
-    return { ok: false, error: "Grant workspace is invalid." };
-  }
-  if (principalType === "tailscale_login" && !TAILSCALE_LOGIN_RE.test(normalized)) {
-    return { ok: false, error: "Grant Tailscale login is invalid." };
-  }
-  if (normalized === "") {
-    return { ok: false, error: "Grant value is required." };
-  }
-  return { ok: true, value: normalized };
+export const normalizeGrant = (principalType: unknown, value: unknown): GrantResult => {
+  const result = checkGrant(principalType, value);
+  // `checkGrant` passes only a known grant type, so the lookup never reaches the prototype.
+  const rule = result.ok ? GRANT_PATTERNS[String(principalType)] : undefined;
+  return rule !== undefined && result.ok && !rule[0].test(result.value)
+    ? grantFail(rule[1])
+    : requireValue(result);
 };
 
 /**
  * The stored form of a grant to revoke: port of `revoke_value`. It skips the email and login
  * patterns, so a legacy grant that the patterns now refuse can still be revoked.
  */
-export const revokeValue = (
-  principalType: unknown,
-  value: unknown,
-):
-  | { readonly ok: true; readonly value: string }
-  | { readonly ok: false; readonly error: string } => {
-  if (
-    typeof principalType !== "string" ||
-    !(GRANT_TYPES as ReadonlyArray<string>).includes(principalType)
-  ) {
-    return {
-      ok: false,
-      error: "Grant type must be email, group, workspace, or tailscale_login.",
-    };
-  }
-  if (typeof value !== "string" || pyStrip(value) === "" || value.length > 255) {
-    return { ok: false, error: "Grant value is required." };
-  }
-  if (hasControl(value)) {
-    return { ok: false, error: "Grant value has control characters." };
-  }
-  const normalized =
-    principalType === "group" ? normalizePrincipalValue(value) : pyStrip(value).toLowerCase();
-  return normalized === ""
-    ? { ok: false, error: "Grant value is required." }
-    : { ok: true, value: normalized };
-};
+export const revokeValue = (principalType: unknown, value: unknown): GrantResult =>
+  requireValue(checkGrant(principalType, value));
 
 /** A grant as a request carries it. The value passes `normalizeGrant` for its type. */
 export const GrantInput = Schema.Struct({
@@ -409,20 +330,19 @@ export interface NormalizedRbacRule {
   readonly displayName: string | null;
 }
 
+const lowerStrip = (text: string): string => pyStrip(text).toLowerCase();
+
+const cleanOrNull = (value: string | null | undefined, clean: (text: string) => string) =>
+  value === undefined || value === null ? null : clean(value);
+
 export const normalizeRule = (rule: RbacRule): NormalizedRbacRule => ({
-  group: rule.match.group === undefined ? null : normalizePrincipalValue(rule.match.group),
-  email: rule.match.email === undefined ? null : pyStrip(rule.match.email).toLowerCase(),
-  tailscaleLogin:
-    rule.match.tailscale_login === undefined
-      ? null
-      : pyStrip(rule.match.tailscale_login).toLowerCase(),
+  group: cleanOrNull(rule.match.group, normalizePrincipalValue),
+  email: cleanOrNull(rule.match.email, lowerStrip),
+  tailscaleLogin: cleanOrNull(rule.match.tailscale_login, lowerStrip),
   instanceRole: rule.instance_role ?? null,
   workspaces: { ...rule.workspaces },
   defaultWorkspace: rule.default_workspace ?? null,
-  displayName:
-    rule.display_name === undefined || rule.display_name === null
-      ? null
-      : pyStrip(rule.display_name),
+  displayName: cleanOrNull(rule.display_name, pyStrip),
 });
 
 // --- Versions, drafts, uploads -----------------------------------------------------------------
@@ -539,14 +459,10 @@ export const UserCode = pattern(USER_CODE_RE);
 
 /** Device user code in `XXXX-XXXX` form, or none: port of `normalize_user_code`. */
 export const normalizeUserCode = (value: unknown): string | undefined => {
-  if (typeof value !== "string" || value.length > 32) {
-    return undefined;
-  }
-  const raw = value.replace(new RegExp("[\\s-]", "gu"), "").toUpperCase();
-  if (raw.length !== 8) {
-    return undefined;
-  }
+  if (typeof value !== "string" || value.length > 32) return undefined;
+  const raw = value.replace(/[\s-]/gu, "").toUpperCase();
   const code = `${raw.slice(0, 4)}-${raw.slice(4)}`;
+  // `USER_CODE_RE` takes exactly eight letters, so a raw code of another length fails it.
   return USER_CODE_RE.test(code) ? code : undefined;
 };
 
@@ -569,65 +485,60 @@ const AuditText = Schema.String;
 const auditOne = <T extends ReadonlyArray<string>>(values: T) => Schema.Literals(values);
 
 const auditRowProblem = (row: Readonly<Record<string, unknown>>): string | undefined => {
-  const keys = Object.keys(row);
-  if (keys.some((key) => R.AUDIT_KEY_NAME_RE.test(key))) {
+  if (Object.keys(row).some((key) => R.AUDIT_KEY_NAME_RE.test(key))) {
     return "audit row: secret-shaped key";
   }
   for (const [key, value] of Object.entries(row)) {
-    if (typeof value === "string" && R.auditTextIsLeaky(value)) {
-      return `audit row: ${key} value`;
-    }
+    if (typeof value === "string" && R.auditTextIsLeaky(value)) return `audit row: ${key} value`;
   }
   const event = String(row["event"]);
   const targetType = row["target_type"];
   const targetId = String(row["target_id"]);
   const hashed = targetType === "principal";
+  const isCount = (v: unknown) => R.auditCount(v) === v;
+  const isBoolean = (v: unknown) => typeof v === "boolean";
+  const inSet = (values: () => ReadonlySet<string>) => (v: unknown) =>
+    typeof v === "string" && values().has(v);
   const detail: Record<string, (value: unknown) => boolean> = {
     "client.address": (v) => R.normalizeIp(v) === v,
-    auth_method: (v) => (R.AUDIT_METHODS as ReadonlyArray<unknown>).includes(v),
-    reason: (v) => (R.AUDIT_REASONS as ReadonlyArray<unknown>).includes(v),
-    action: (v) => (R.AUDIT_ACTIONS as ReadonlyArray<unknown>).includes(v),
-    created: (v) => typeof v === "boolean",
-    draft_version: (v) => R.auditCount(v) === v,
-    visibility: (v) => (VISIBILITIES as ReadonlyArray<unknown>).includes(v),
+    auth_method: oneOf(R.AUDIT_METHODS),
+    reason: oneOf(R.AUDIT_REASONS),
+    action: oneOf(R.AUDIT_ACTIONS),
+    created: isBoolean,
+    draft_version: isCount,
+    visibility: oneOf(VISIBILITIES),
     workspace: (v) => R.auditKeep(v) === v,
-    grant_count: (v) => R.auditCount(v) === v,
-    grant_type: (v) => (GRANT_TYPES as ReadonlyArray<unknown>).includes(v),
-    grant_role: (v) => (WORKSPACE_ROLES as ReadonlyArray<unknown>).includes(v),
+    grant_count: isCount,
+    grant_type: oneOf(GRANT_TYPES),
+    grant_role: oneOf(WORKSPACE_ROLES),
     grant_hash: (v) => typeof v === "string" && R.HEX16_RE.test(v),
-    session_count: (v) => R.auditCount(v) === v,
-    item_count: (v) => R.auditCount(v) === v,
+    session_count: isCount,
+    item_count: isCount,
     ui_version: (v) => R.auditKeep(v, R.UI_VERSION_RE) === v,
-    ui_theme: (v) => typeof v === "string" && R.uiThemes().has(v),
-    ui_accent: (v) => typeof v === "string" && R.uiAccents().has(v),
-    ui_viz: (v) => typeof v === "string" && R.uiViz().has(v),
-    ui_css_bytes: (v) => R.auditCount(v) === v,
-    custom_css_bytes: (v) => R.auditCount(v) === v,
-    has_dark_mode: (v) => typeof v === "boolean",
-    share_mode: (v) => (R.AUDIT_SHARE_MODES as ReadonlyArray<unknown>).includes(v),
-    share_host: (v) => (R.AUDIT_SHARE_HOSTS as ReadonlyArray<unknown>).includes(v),
-    passphrase_protected: (v) => typeof v === "boolean",
+    ui_theme: inSet(R.uiThemes),
+    ui_accent: inSet(R.uiAccents),
+    ui_viz: inSet(R.uiViz),
+    ui_css_bytes: isCount,
+    custom_css_bytes: isCount,
+    has_dark_mode: isBoolean,
+    share_mode: oneOf(R.AUDIT_SHARE_MODES),
+    share_host: oneOf(R.AUDIT_SHARE_HOSTS),
+    passphrase_protected: isBoolean,
   };
   for (const key of R.AUDIT_DETAIL_KEYS) {
     const check = detail[key];
-    if (key in row && check !== undefined && !check(row[key])) {
-      return `audit row: ${key} rule`;
-    }
+    if (key in row && check !== undefined && !check(row[key])) return `audit row: ${key} rule`;
   }
   if (!event.startsWith("tailplan.") || !R.AUDIT_NAME_RE.test(event.slice(9))) {
     return "audit row: event name";
   }
   const outcomeOk =
     (row["outcome"] === "success" && row["error_type"] === "") ||
-    (row["outcome"] === "error" &&
-      (R.AUDIT_ERROR_TYPES as ReadonlyArray<unknown>).includes(row["error_type"]));
-  if (!outcomeOk) {
-    return "audit row: outcome";
-  }
-  if (targetId !== "" && !(hashed ? R.HEX16_RE : R.AUDIT_ID_RE).test(targetId)) {
-    return "audit row: target_id";
-  }
-  return undefined;
+    (row["outcome"] === "error" && oneOf(R.AUDIT_ERROR_TYPES)(row["error_type"]));
+  if (!outcomeOk) return "audit row: outcome";
+  return targetId !== "" && !(hashed ? R.HEX16_RE : R.AUDIT_ID_RE).test(targetId)
+    ? "audit row: target_id"
+    : undefined;
 };
 
 /**

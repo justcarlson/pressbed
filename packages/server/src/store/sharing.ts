@@ -6,7 +6,7 @@
  * the RBAC policy and the verified sign-in principals, and it is filtered by workspace here, so a
  * caller never receives a person outside the workspaces they may see.
  */
-import { Effect } from "effect";
+import { Effect, Predicate } from "effect";
 import { EMAIL_RE, TAILSCALE_LOGIN_RE } from "@pressbed/core/schemas";
 import type { Db, Param } from "./db.ts";
 import { NotFoundError, StorageError } from "./errors.ts";
@@ -14,13 +14,23 @@ import { accountName, accountPrincipal, draftViewers, listPrincipals } from "./a
 import { decodeDraft, saveDraftRow } from "./drafts.ts";
 import type { AuthConfig, Identity } from "./rbac.ts";
 import {
+  adminWorkspaces,
   draftWorkspace,
   effectiveVisibility,
   normalizePrincipalValue,
   workspaceAllowed,
 } from "./rbac.ts";
 import type { Doc } from "./util.ts";
-import { asString, cleanText, compareText, nowIso, truthy } from "./util.ts";
+import {
+  asString,
+  asStringArray,
+  asText,
+  casefold,
+  cleanText,
+  compareText,
+  nowIso,
+  truthy,
+} from "./util.ts";
 
 // --- Grants -------------------------------------------------------------------------------------
 
@@ -140,12 +150,12 @@ export const setSharing = (
       if (draft === undefined || truthy(draft["deletedAt"])) {
         return yield* new NotFoundError({ message: "Draft not found." });
       }
-      let updated: Doc = draft;
-      if (change.workspace !== null && change.workspace !== undefined) {
-        updated = { ...updated, workspace: change.workspace };
-      }
-      if (change.visibility !== null && change.visibility !== undefined) {
-        updated = { ...updated, visibility: change.visibility };
+      const updated: Doc = { ...draft };
+      for (const field of ["workspace", "visibility"] as const) {
+        const value = change[field];
+        if (value !== null && value !== undefined) {
+          updated[field] = value;
+        }
       }
       yield* saveDraftRow(db, updated);
       return updated;
@@ -170,8 +180,6 @@ export interface Roster {
 
 const personKey = (kind: string, value: string): string => `${kind}\u0000${value}`;
 
-const casefold = (text: string): string => text.toLowerCase().replaceAll("ß", "ss");
-
 const addEntry = (
   table: Map<string, RosterEntry>,
   key: string,
@@ -181,18 +189,34 @@ const addEntry = (
   workspaces: Iterable<string>,
   memberOf: Iterable<string> = [],
 ): void => {
-  let entry = table.get(key);
-  if (entry === undefined) {
-    entry = { displayName: null, workspaces: new Set(), memberOf: new Set(), type, value };
-    table.set(key, entry);
+  const entry = table.get(key) ?? {
+    displayName: null,
+    workspaces: new Set<string>(),
+    memberOf: new Set<string>(),
+    type,
+    value,
+  };
+  table.set(key, entry);
+  entry.displayName ||= name;
+  [...workspaces].forEach((space) => entry.workspaces.add(space));
+  [...memberOf].forEach((group) => entry.memberOf.add(group));
+};
+
+/**
+ * The lowercased sign-in names of a principal: its email (verified only, unless `anyEmail`), then
+ * its Tailscale login.
+ */
+const principalLogins = (principal: Doc, anyEmail = false): Array<readonly [string, string]> => {
+  const logins: Array<readonly [string, string]> = [];
+  const email = principal["email"];
+  if (typeof email === "string" && (anyEmail || truthy(principal["emailVerified"]))) {
+    logins.push(["email", email.trim().toLowerCase()]);
   }
-  entry.displayName = truthy(entry.displayName) ? entry.displayName : name;
-  for (const space of workspaces) {
-    entry.workspaces.add(space);
+  const subject = principal["subject"];
+  if (principal["issuer"] === "tailscale" && typeof subject === "string") {
+    logins.push(["tailscale_login", subject.trim().toLowerCase()]);
   }
-  for (const group of memberOf) {
-    entry.memberOf.add(group);
-  }
+  return logins;
 };
 
 /** True when a rule matches on one predicate. A compound rule needs all of its predicates. */
@@ -215,80 +239,46 @@ export const sharingRoster = (db: Db, auth: AuthConfig): Effect.Effect<Roster, S
     for (const rule of policy.rules) {
       // A compound rule needs all its predicates. It gives no workspace to a lone predicate.
       const spaces = singlePredicate(rule) ? Object.keys(rule.workspaces) : [];
-      if (rule.group !== null && rule.group !== "") {
+      if (rule.group) {
         addEntry(groups, rule.group, "group", rule.group, rule.displayName, spaces);
       }
-      if (rule.email !== null && rule.email !== "") {
-        addEntry(
-          people,
-          personKey("email", rule.email),
-          "email",
-          rule.email,
-          rule.displayName,
-          spaces,
-        );
-      }
-      if (rule.tailscaleLogin !== null && rule.tailscaleLogin !== "") {
-        addEntry(
-          people,
-          personKey("tailscale_login", rule.tailscaleLogin),
-          "tailscale_login",
-          rule.tailscaleLogin,
-          rule.displayName,
-          spaces,
-        );
+      for (const [type, value] of [
+        ["email", rule.email],
+        ["tailscale_login", rule.tailscaleLogin],
+      ] as const) {
+        if (value) {
+          addEntry(people, personKey(type, value), type, value, rule.displayName, spaces);
+        }
       }
     }
     for (const principal of yield* listPrincipals(db)) {
-      const rawEmail = principal["email"];
-      let email: string | null =
-        typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : null;
-      if (email !== null && (!truthy(principal["emailVerified"]) || !EMAIL_RE.test(email))) {
-        email = null;
-      }
-      const subject = asString(principal["subject"]);
-      let login: string | null =
-        principal["issuer"] === "tailscale" && subject !== undefined
-          ? subject.trim().toLowerCase()
-          : null;
-      if (login !== null && !TAILSCALE_LOGIN_RE.test(login)) {
-        login = null;
-      }
-      if (email === null && login === null) {
+      const logins = principalLogins(principal).filter(([type, value]) =>
+        (type === "email" ? EMAIL_RE : TAILSCALE_LOGIN_RE).test(value),
+      );
+      if (logins.length === 0) {
         continue;
       }
-      const principalGroups = Array.isArray(principal["groups"])
-        ? principal["groups"].filter((group): group is string => typeof group === "string")
-        : [];
-      let spaces: Array<string>;
-      if (policy.configured) {
-        const resolved = policy.resolve({
-          email,
-          emailVerified: email !== null,
-          groups: principalGroups,
-          tailscaleLogin: login,
-        });
-        spaces = resolved === null ? [] : Object.keys(resolved.workspaces);
-      } else {
-        const own = principal["workspaces"];
-        spaces =
-          typeof own === "object" && own !== null && !Array.isArray(own) ? Object.keys(own) : [];
-      }
+      const email = logins.find(([type]) => type === "email")?.[1] ?? null;
+      const login = logins.find(([type]) => type === "tailscale_login")?.[1] ?? null;
+      const principalGroups = asStringArray(principal["groups"]);
+      const own = principal["workspaces"];
+      const roles = policy.configured
+        ? policy.resolve({
+            email,
+            emailVerified: email !== null,
+            groups: principalGroups,
+            tailscaleLogin: login,
+          })?.workspaces
+        : Predicate.isObject(own)
+          ? own
+          : undefined;
+      const spaces = Object.keys(roles ?? {});
       const name = cleanText(principal["displayName"], 80) ?? null;
       const memberOf = principalGroups.map(normalizePrincipalValue);
-      if (email !== null) {
-        addEntry(people, personKey("email", email), "email", email, name, spaces, memberOf);
-      }
-      if (login !== null && login !== email) {
-        addEntry(
-          people,
-          personKey("tailscale_login", login),
-          "tailscale_login",
-          login,
-          name,
-          spaces,
-          memberOf,
-        );
+      for (const [type, value] of logins) {
+        if (type === "email" || value !== email) {
+          addEntry(people, personKey(type, value), type, value, name, spaces, memberOf);
+        }
       }
     }
     return { people, groups };
@@ -296,18 +286,8 @@ export const sharingRoster = (db: Db, auth: AuthConfig): Effect.Effect<Roster, S
 
 /** The workspace names the caller may see in the directory (`workspace_names`). */
 export const workspaceNames = (identity: Identity, auth: AuthConfig): Set<string> => {
-  const mine = new Set(Object.keys(identity.workspaces ?? {}));
-  if (identity.instanceRole !== "admin") {
-    return mine;
-  }
-  const policy = auth.policy;
-  const names = new Set([...mine, policy.defaultWorkspace, policy.legacyWorkspace]);
-  for (const rule of policy.rules) {
-    for (const name of Object.keys(rule.workspaces)) {
-      names.add(name);
-    }
-  }
-  return names;
+  const mine = Object.keys(identity.workspaces ?? {});
+  return identity.instanceRole === "admin" ? adminWorkspaces(auth.policy, mine) : new Set(mine);
 };
 
 const intersect = (a: ReadonlySet<string>, b: ReadonlySet<string>): Array<string> =>
@@ -351,10 +331,8 @@ interface DirectoryItem {
   readonly memberCount?: number;
 }
 
-const byName = (a: DirectoryItem, b: DirectoryItem): number => {
-  const first = compareText(casefold(a.displayName), casefold(b.displayName));
-  return first !== 0 ? first : compareText(a.value, b.value);
-};
+const byName = (a: DirectoryItem, b: DirectoryItem): number =>
+  compareText(casefold(a.displayName), casefold(b.displayName)) || compareText(a.value, b.value);
 
 /** Grant picks in suggestion order: earlier shares first, then uncovered, then people, then groups. */
 const rankDirectory = (
@@ -369,60 +347,31 @@ const rankDirectory = (
   );
   const space = draftWorkspace(draft, auth);
   const visibility = effectiveVisibility(draft, auth);
-  const covered = (workspaces: ReadonlyArray<string>): boolean => {
-    if (visibility === "authenticated" || visibility === "link") {
-      return true;
-    }
-    return visibility === "workspace" && workspaces.includes(space);
-  };
-  interface Pick {
-    readonly kind: string;
-    readonly value: string;
-    readonly name: string;
-    readonly count: number | null;
-    readonly covered: boolean;
-    readonly group: number;
-  }
-  const picks: Array<Pick> = [
-    ...people.map((item): Pick => ({
-      kind: item.type,
-      value: item.value,
-      name: item.displayName,
-      count: null,
-      covered: covered(item.workspaces),
-      group: 0,
-    })),
-    ...groups.map((item): Pick => ({
-      kind: "group",
-      value: item.value,
-      name: item.displayName,
-      count: item.memberCount ?? 0,
-      covered: covered(item.workspaces),
-      group: 1,
-    })),
-  ];
-  const rank = (pick: Pick): number =>
-    recentIndex.get(personKey(pick.kind, pick.value)) ?? recent.length;
-  picks.sort((a, b) => {
-    if (rank(a) !== rank(b)) {
-      return rank(a) - rank(b);
-    }
-    if (a.covered !== b.covered) {
-      return a.covered ? 1 : -1;
-    }
-    if (a.group !== b.group) {
-      return a.group - b.group;
-    }
-    const named = compareText(casefold(a.name), casefold(b.name));
-    return named !== 0 ? named : compareText(a.value, b.value);
-  });
-  return picks.slice(0, 300).map((pick): Doc => {
-    const row: Doc = { type: pick.kind, value: pick.value, displayName: pick.name };
-    if (pick.count !== null) {
-      row["memberCount"] = pick.count;
-    }
-    return row;
-  });
+  const covered = (item: DirectoryItem): number =>
+    Number(
+      visibility === "authenticated" ||
+        visibility === "link" ||
+        (visibility === "workspace" && item.workspaces.includes(space)),
+    );
+  const rank = (item: DirectoryItem): number =>
+    recentIndex.get(personKey(item.type, item.value)) ?? recent.length;
+  // People come before groups when the rank and the coverage tie.
+  return [...people, ...groups]
+    .map((item, index) => ({ item, group: Number(index >= people.length) }))
+    .sort(
+      (a, b) =>
+        rank(a.item) - rank(b.item) ||
+        covered(a.item) - covered(b.item) ||
+        a.group - b.group ||
+        byName(a.item, b.item),
+    )
+    .slice(0, 300)
+    .map(({ item }): Doc => {
+      const { type, value, displayName, memberCount } = item;
+      return memberCount === undefined
+        ? { type, value, displayName }
+        : { type, value, displayName, memberCount };
+    });
 };
 
 /**
@@ -451,79 +400,66 @@ export const sharingDirectory = (
     const admin = identity.instanceRole === "admin";
     const visible = workspaceNames(identity, auth);
     const roster = knownRoster ?? (yield* sharingRoster(db, auth));
-    const skip = new Set<string>();
-    if (truthy(identity.emailVerified) && typeof identity.email === "string") {
-      skip.add(personKey("email", identity.email.trim().toLowerCase()));
-    }
-    if (truthy(identity.tailscaleLogin) && typeof identity.tailscaleLogin === "string") {
-      skip.add(personKey("tailscale_login", identity.tailscaleLogin.trim().toLowerCase()));
-    }
-    const draftId = draft === undefined ? undefined : asString(draft["draftId"]);
+    // The caller, and on a draft its grantees and owner, are never offered.
+    const taken = principalLogins({
+      email: identity.email,
+      emailVerified: identity.emailVerified,
+      issuer: "tailscale",
+      subject: identity.tailscaleLogin || undefined,
+    });
+    const draftId = asString(draft?.["draftId"]);
     if (draft !== undefined && draftId !== undefined) {
       for (const grant of yield* listGrants(db, draftId)) {
-        skip.add(personKey(asString(grant["type"]) ?? "", asString(grant["value"]) ?? ""));
+        taken.push([asText(grant["type"]), asText(grant["value"])]);
       }
       const ownerId = asString(draft["accountId"]);
-      const owner =
-        truthy(ownerId) && ownerId !== undefined ? yield* accountPrincipal(db, ownerId) : undefined;
-      if (owner !== undefined) {
-        if (truthy(owner["emailVerified"]) && typeof owner["email"] === "string") {
-          skip.add(personKey("email", owner["email"].trim().toLowerCase()));
-        }
-        if (owner["issuer"] === "tailscale" && typeof owner["subject"] === "string") {
-          skip.add(personKey("tailscale_login", owner["subject"].trim().toLowerCase()));
-        }
-      }
+      const owner = ownerId ? yield* accountPrincipal(db, ownerId) : undefined;
+      taken.push(...(owner === undefined ? [] : principalLogins(owner)));
     }
-    const people: Array<DirectoryItem> = [];
-    for (const [key, entry] of roster.people) {
-      const shared = admin ? [...entry.workspaces] : intersect(entry.workspaces, visible);
-      if (skip.has(key) || (shared.length === 0 && !admin)) {
-        continue;
-      }
-      people.push({
+    const skip = new Set(taken.map(([type, value]) => personKey(type, value)));
+    // The workspaces of an entry that the caller shares; an admin shares every workspace.
+    const sharedOf = (entry: RosterEntry): Array<string> =>
+      admin ? [...entry.workspaces] : intersect(entry.workspaces, visible);
+    const seen = (entry: RosterEntry): boolean => admin || sharedOf(entry).length > 0;
+    const listed = (key: string, entry: RosterEntry): boolean => !skip.has(key) && seen(entry);
+    const people: Array<DirectoryItem> = [...roster.people]
+      .filter(([key, entry]) => listed(key, entry))
+      .map(([, entry]) => ({
         type: entry.type,
         value: entry.value,
-        displayName:
-          truthy(entry.displayName) && entry.displayName !== null ? entry.displayName : entry.value,
-        workspaces: sortedNames(shared),
-      });
-    }
-    const groups: Array<DirectoryItem> = [];
-    for (const [value, entry] of roster.groups) {
-      const shared = admin ? [...entry.workspaces] : intersect(entry.workspaces, visible);
-      if (skip.has(personKey("group", value)) || (shared.length === 0 && !admin)) {
-        continue;
-      }
-      const key = normalizePrincipalValue(value);
-      // Count only actual group members that the caller may see in the directory.
-      const members = [...roster.people.values()].filter(
-        (person) =>
-          (admin || intersect(person.workspaces, visible).length > 0) && person.memberOf.has(key),
-      ).length;
-      groups.push({
-        type: "group",
-        value,
-        displayName:
-          truthy(entry.displayName) && entry.displayName !== null ? entry.displayName : value,
-        workspaces: sortedNames(shared),
-        memberCount: members,
-      });
-    }
-    people.sort(byName);
-    groups.sort(byName);
-    let ranked: Array<Doc> = [];
-    if (draft !== undefined) {
-      const recent = yield* recentGrantPrincipals(db, identity.accountId);
-      ranked = rankDirectory(recent, draft, auth, people, groups);
-    }
+        displayName: entry.displayName || entry.value,
+        workspaces: sortedNames(sharedOf(entry)),
+      }))
+      .sort(byName);
+    const groups: Array<DirectoryItem> = [...roster.groups]
+      .filter(([value, entry]) => listed(personKey("group", value), entry))
+      .map(([value, entry]) => {
+        const key = normalizePrincipalValue(value);
+        // Count only actual group members that the caller may see in the directory.
+        const members = [...roster.people.values()].filter(
+          (person) => seen(person) && person.memberOf.has(key),
+        ).length;
+        return {
+          type: "group",
+          value,
+          displayName: entry.displayName || value,
+          workspaces: sortedNames(sharedOf(entry)),
+          memberCount: members,
+        };
+      })
+      .sort(byName);
+    const ranked =
+      draft === undefined
+        ? []
+        : rankDirectory(
+            yield* recentGrantPrincipals(db, identity.accountId),
+            draft,
+            auth,
+            people,
+            groups,
+          );
     return {
-      people: people.slice(0, 200).map((item): Doc => ({
-        type: item.type,
-        value: item.value,
-        displayName: item.displayName,
-        workspaces: item.workspaces,
-      })),
+      people: people.slice(0, 200),
       groups: groups.slice(0, 100).map((item): Doc => ({
         value: item.value,
         displayName: item.displayName,
@@ -539,18 +475,13 @@ export const sharingDirectory = (
 export const visibleGroups = (identity: Identity, auth: AuthConfig): Set<string> => {
   const admin = identity.instanceRole === "admin";
   const mine = workspaceNames(identity, auth);
-  const groups = new Set<string>();
-  for (const rule of auth.policy.rules) {
-    if (
-      rule.group !== null &&
-      rule.group !== "" &&
-      (admin ||
-        (singlePredicate(rule) && Object.keys(rule.workspaces).some((name) => mine.has(name))))
-    ) {
-      groups.add(normalizePrincipalValue(rule.group));
-    }
-  }
-  return groups;
+  const shown = (rule: (typeof auth.policy.rules)[number]): boolean =>
+    admin || (singlePredicate(rule) && Object.keys(rule.workspaces).some((name) => mine.has(name)));
+  return new Set(
+    auth.policy.rules.flatMap((rule) =>
+      rule.group && shown(rule) ? [normalizePrincipalValue(rule.group)] : [],
+    ),
+  );
 };
 
 // --- Seen by ------------------------------------------------------------------------------------
@@ -565,38 +496,30 @@ export const seenBy = (
   ownerLogin: string | null,
 ): Effect.Effect<Array<Doc>, StorageError> =>
   Effect.gen(function* () {
-    const draftAccount = asString(draft["accountId"]);
-    const ownerId = truthy(draftAccount) && draftAccount !== undefined ? draftAccount : "local";
-    const ownerNames = new Set<string>();
+    const ownerId = asString(draft["accountId"]) || "local";
     const principal = yield* accountPrincipal(db, ownerId);
-    if (principal !== undefined) {
-      if (typeof principal["email"] === "string") {
-        ownerNames.add(principal["email"].trim().toLowerCase());
-      }
-      if (principal["issuer"] === "tailscale" && typeof principal["subject"] === "string") {
-        ownerNames.add(principal["subject"].trim().toLowerCase());
-      }
-    }
-    if (ownerId === "local" && ownerLogin !== null && ownerLogin !== "") {
+    const ownerNames = new Set(
+      (principal === undefined ? [] : principalLogins(principal, true)).map(([, value]) => value),
+    );
+    if (ownerId === "local" && ownerLogin) {
       ownerNames.add(ownerLogin.trim().toLowerCase());
     }
-    const rows = yield* draftViewers(db, asString(draft["draftId"]) ?? "", ownerId, 10, ownerNames);
-    const result: Array<Doc> = [];
-    for (const row of rows) {
-      let name: string | undefined;
-      const viewerAccount = asString(row["accountId"]);
-      if (truthy(viewerAccount) && viewerAccount !== undefined) {
-        const viewer = yield* accountPrincipal(db, viewerAccount);
-        name = viewer === undefined ? undefined : cleanText(viewer["displayName"], 80);
-        name = name ?? cleanText(yield* accountName(db, viewerAccount), 80);
-      }
-      const viewerLogin = row["viewer"];
-      result.push({
-        displayName: name ?? (truthy(viewerLogin) ? viewerLogin : "Someone"),
-        viewer: viewerLogin,
-        version: row["version"],
-        viewedAt: row["viewedAt"],
-      });
-    }
-    return result;
+    const rows = yield* draftViewers(db, asText(draft["draftId"]), ownerId, 10, ownerNames);
+    return yield* Effect.forEach(rows, (row) =>
+      Effect.gen(function* () {
+        const viewerAccount = asString(row["accountId"]);
+        const viewer = viewerAccount ? yield* accountPrincipal(db, viewerAccount) : undefined;
+        const name = viewerAccount
+          ? (cleanText(viewer?.["displayName"], 80) ??
+            cleanText(yield* accountName(db, viewerAccount), 80))
+          : undefined;
+        const viewerLogin = row["viewer"];
+        return {
+          displayName: name ?? (truthy(viewerLogin) ? viewerLogin : "Someone"),
+          viewer: viewerLogin,
+          version: row["version"],
+          viewedAt: row["viewedAt"],
+        };
+      }),
+    );
   });

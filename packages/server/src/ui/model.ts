@@ -14,13 +14,7 @@ export type ShareOutcome = typeof ShareOutcome.Type;
 
 export const ViewName = Schema.Literals(["active", "favorites", "living", "shared", "archived"]);
 export type ViewName = typeof ViewName.Type;
-export const VIEWS: ReadonlyArray<ViewName> = [
-  "active",
-  "favorites",
-  "living",
-  "shared",
-  "archived",
-];
+export const VIEWS: ReadonlyArray<ViewName> = ViewName.literals;
 export const VIEW_LABELS: Readonly<Record<ViewName, string>> = {
   active: "Active",
   favorites: "Favorites",
@@ -32,13 +26,7 @@ export const VIEW_LABELS: Readonly<Record<ViewName, string>> = {
 export const SortName = Schema.Literals(["relevance", "updated", "created", "title", "versions"]);
 export type SortName = typeof SortName.Type;
 /** Every sort. `relevance` ranks search results, so it applies only while `q` is set. */
-export const SORTS: ReadonlyArray<SortName> = [
-  "relevance",
-  "updated",
-  "created",
-  "title",
-  "versions",
-];
+export const SORTS: ReadonlyArray<SortName> = SortName.literals;
 export const SORT_LABELS: Readonly<Record<SortName, string>> = {
   relevance: "Relevance",
   updated: "Updated",
@@ -57,7 +45,7 @@ export const SORT_PARAM: Readonly<Record<SortName, string>> = {
 
 export const GroupName = Schema.Literals(["time", "repo", "none"]);
 export type GroupName = typeof GroupName.Type;
-export const GROUPS: ReadonlyArray<GroupName> = ["time", "repo", "none"];
+export const GROUPS: ReadonlyArray<GroupName> = GroupName.literals;
 export const GROUP_LABELS: Readonly<Record<GroupName, string>> = {
   time: "Time",
   repo: "Repo",
@@ -123,6 +111,24 @@ export type KeyRow = typeof KeyRow.Type;
 
 export const Nav = Schema.Literals(["drafts", "connect", "keys"]);
 export type Nav = typeof Nav.Type;
+
+/**
+ * The sub-nav every page frame shows: its order, labels and paths. The hydrated shell and the
+ * static pages read the same table, so a new section appears in both.
+ */
+export const NAVS = Nav.literals;
+
+export const NAV_LABELS: Readonly<Record<Nav, string>> = {
+  drafts: "Drafts",
+  connect: "Connect",
+  keys: "API keys",
+};
+
+export const NAV_HREFS: Readonly<Record<Nav, string>> = {
+  drafts: "/dashboard",
+  connect: "/connect",
+  keys: "/cli/auth",
+};
 
 export const Chrome = Schema.Struct({
   baseUrl: Schema.String,
@@ -327,6 +333,16 @@ const flag = (value: unknown): boolean => value === true || value === 1;
 
 const list = (value: unknown): ReadonlyArray<unknown> => (Array.isArray(value) ? value : []);
 
+/** The items `normalize` accepts, in order. */
+const kept = <A>(value: unknown, normalize: (item: unknown) => A | undefined): ReadonlyArray<A> =>
+  list(value).flatMap((item) => {
+    const normalized = normalize(item);
+    return normalized === undefined ? [] : [normalized];
+  });
+
+const tagList = (value: unknown): ReadonlyArray<string> =>
+  list(value).filter((tag): tag is string => typeof tag === "string" && tag !== "");
+
 const oneOf = <A extends string>(value: unknown, allowed: ReadonlyArray<A>, fallback: A): A =>
   allowed.find((item) => item === value) ?? fallback;
 
@@ -346,7 +362,7 @@ export const normalizeDraft = (raw: unknown): Draft | undefined => {
     draftId,
     title: text(raw["title"], draftId),
     description: text(raw["description"]),
-    tags: list(raw["tags"]).filter((tag): tag is string => typeof tag === "string" && tag !== ""),
+    tags: tagList(raw["tags"]),
     favorite: flag(raw["favorite"]),
     archived: flag(raw["archived"]),
     versionCount: Math.max(
@@ -362,12 +378,6 @@ export const normalizeDraft = (raw: unknown): Draft | undefined => {
     snippet: text(raw["snippet"]),
   };
 };
-
-const drafts = (value: unknown): ReadonlyArray<Draft> =>
-  list(value).flatMap((item) => {
-    const draft = normalizeDraft(item);
-    return draft === undefined ? [] : [draft];
-  });
 
 const facets = (value: unknown, nameKey: string): ReadonlyArray<Facet> =>
   list(value).flatMap((item) =>
@@ -401,8 +411,8 @@ export const normalizeDashboard = (raw: unknown): DashboardData => {
     },
     tags: facets(state["tags"], "tag"),
     repos: facets(state["repos"], "repo"),
-    favorites: drafts(state["favorites"]),
-    drafts: drafts(state["drafts"]),
+    favorites: kept(state["favorites"], normalizeDraft),
+    drafts: kept(state["drafts"], normalizeDraft),
   };
 };
 
@@ -484,21 +494,26 @@ export const workspaceLabel = (name: string): string =>
     .map((word) => `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`)
     .join(" ");
 
+const ACCESS_LABELS: Readonly<Record<string, string>> = {
+  authenticated: "Anyone signed in",
+  link: "Anyone with the link",
+};
+
 export const accessLabel = (visibility: string, workspace: string): string =>
-  visibility === "workspace"
-    ? workspace === ""
+  visibility !== "workspace"
+    ? (ACCESS_LABELS[visibility] ?? "Only invited people")
+    : workspace === ""
       ? "Everyone in this workspace"
-      : `Everyone in the ${workspaceLabel(workspace)} workspace`
-    : visibility === "authenticated"
-      ? "Anyone signed in"
-      : visibility === "link"
-        ? "Anyone with the link"
-        : "Only invited people";
+      : `Everyone in the ${workspaceLabel(workspace)} workspace`;
 
 const capitalized = (value: string): string =>
   value === "" ? "" : `${value.slice(0, 1).toUpperCase()}${value.slice(1).replaceAll("_", " ")}`;
 
-const members = (count: number): string => `${count} member${count === 1 ? "" : "s"}`;
+/** `1 match`, `3 matches`: a count with its noun. */
+export const plural = (count: number, one: string, many = `${one}s`): string =>
+  `${count} ${count === 1 ? one : many}`;
+
+const members = (count: number): string => plural(count, "member");
 
 const normalizeShareRow = (raw: unknown): ReadonlyArray<PublicShareRow> => {
   if (!isLoose(raw)) return [];
@@ -641,7 +656,7 @@ export const normalizeSharing = (raw: unknown): SharingData => {
     canMove: flag(sharing["canMoveWorkspace"]),
     shareUrl: text(sharing["shareUrl"]),
     publicUrl: text(sharing["publicUrl"]),
-    copyNote: rawCopyNote !== "" ? rawCopyNote : defaultCopyNote(visibility, workspace, grants),
+    copyNote: rawCopyNote || defaultCopyNote(visibility, workspace, grants),
     publicSharing: normalizePublicSharing(sharing["publicSharing"]),
   };
 };
@@ -660,16 +675,12 @@ export const normalizeDetail = (
   const draft: Loose = isLoose(detail["draft"]) ? detail["draft"] : {};
   const draftId = text(draft["draftId"]);
   const audit = role === "owner" || role === "admin";
-  const versions = list(detail["versions"]).flatMap((item) => {
-    const version = normalizeVersion(item, audit);
-    return version === undefined ? [] : [version];
-  });
   const base = text(draft["versionBaseUrl"]);
   return {
     draftId,
     title: text(draft["title"], draftId),
     description: text(draft["description"]),
-    tags: list(draft["tags"]).filter((tag): tag is string => typeof tag === "string" && tag !== ""),
+    tags: tagList(draft["tags"]),
     favorite: flag(draft["favorite"]),
     archived: flag(draft["archived"]),
     disabled: flag(draft["disabled"]),
@@ -681,7 +692,7 @@ export const normalizeDetail = (
     updatedAt: text(draft["updatedAt"]),
     repo: repoLabel(draft["repoOrg"], draft["repoName"]),
     role,
-    versions,
+    versions: kept(detail["versions"], (item) => normalizeVersion(item, audit)),
     sharing: normalizeSharing(sharing),
   };
 };
@@ -692,32 +703,36 @@ const joinNames = (names: ReadonlyArray<string>): string => {
   return `${shown.slice(0, -1).join(", ")} and ${shown.at(-1) ?? ""}`;
 };
 
+const COPY_AUDIENCE: Readonly<Record<string, string>> = {
+  link: "anyone with the link",
+  authenticated: "everyone signed in",
+};
+
+/** The names of the people who may edit, and of those who may only view. */
+const granteeNames = (grants: ReadonlyArray<Grantee>) => ({
+  editors: grants.filter((grant) => grant.role === "editor").map((grant) => grant.name),
+  viewers: grants.filter((grant) => grant.role !== "editor").map((grant) => grant.name),
+});
+
 const defaultCopyNote = (
   visibility: string,
   workspace: string,
   grants: ReadonlyArray<Grantee>,
 ): string => {
-  if (visibility === "link") return "anyone with the link can open it";
-  if (visibility === "authenticated") return "everyone signed in can open it";
-  if (visibility === "workspace") {
-    return workspace === ""
-      ? "members of this workspace can open it"
-      : `members of the ${workspaceLabel(workspace)} workspace can open it`;
-  }
-  const editors = grants.filter((grant) => grant.role === "editor").map((grant) => grant.name);
-  const viewers = grants.filter((grant) => grant.role !== "editor").map((grant) => grant.name);
+  const audience =
+    visibility === "workspace"
+      ? `members of ${workspace === "" ? "this" : `the ${workspaceLabel(workspace)}`} workspace`
+      : COPY_AUDIENCE[visibility];
+  if (audience !== undefined) return `${audience} can open it`;
+  const { editors, viewers } = granteeNames(grants);
   if (editors.length > 0) return `you and ${joinNames(editors)} can edit`;
   if (viewers.length > 0) return `you and ${joinNames(viewers)} can view`;
   return "only you can open it";
 };
 
 /** The audience part of the copy confirmation toast, such as `only you can open it`. */
-export const copyNoteOf = (sharing: SharingData): string => {
-  const note = sharing.copyNote.trim();
-  return note !== ""
-    ? note
-    : defaultCopyNote(sharing.visibility, sharing.workspace, sharing.grants);
-};
+export const copyNoteOf = (sharing: SharingData): string =>
+  sharing.copyNote.trim() || defaultCopyNote(sharing.visibility, sharing.workspace, sharing.grants);
 
 /** Who can open the draft, as full sentences: `Only invited people can open this. Zach can edit.` */
 export const accessSentence = (sharing: SharingData): string => {
@@ -725,8 +740,7 @@ export const accessSentence = (sharing: SharingData): string => {
     sharing.visibility === "private"
       ? "Only you and the people you invite can open this."
       : `${accessLabel(sharing.visibility, sharing.workspace)} can open this.`;
-  const editors = sharing.grants.filter((grant) => grant.role === "editor").map((g) => g.name);
-  const viewers = sharing.grants.filter((grant) => grant.role !== "editor").map((g) => g.name);
+  const { editors, viewers } = granteeNames(sharing.grants);
   const verb = (names: ReadonlyArray<string>, action: string): string =>
     names.length === 0 ? "" : ` ${joinNames(names)} can ${action}.`;
   return `${open}${verb(editors, "edit")}${verb(viewers, "view")}`;
@@ -737,11 +751,12 @@ export const accessSentenceWhole = (sharing: SharingData): string =>
   accessSentence(sharing).replace(/(\w)-(?=\w)/g, "$1‑");
 
 /** `62.5 KB` with a no-break space: a size for people. The exact byte count goes in a tooltip. */
-export const humanSize = (bytes: number): string => {
-  if (bytes < 1024) return `${bytes}\u00a0B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}\u00a0KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)}\u00a0MB`;
-};
+export const humanSize = (bytes: number): string =>
+  bytes < 1024
+    ? `${bytes}\u00a0B`
+    : bytes < 1024 * 1024
+      ? `${(bytes / 1024).toFixed(1)}\u00a0KB`
+      : `${(bytes / (1024 * 1024)).toFixed(1)}\u00a0MB`;
 
 export const exactBytes = (bytes: number): string =>
   `${bytes.toLocaleString("en-US")} byte${bytes === 1 ? "" : "s"}`;
@@ -751,20 +766,6 @@ export const exactBytes = (bytes: number): string =>
 // ---------------------------------------------------------------------------------------------
 
 const DAY_MS = 86_400_000;
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-] as const;
 
 export const stampOf = (value: string): number | undefined => {
   if (value === "") return undefined;
@@ -793,11 +794,7 @@ export const relativeAge = (updatedAt: string, nowMs: number): string => {
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
   if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h`;
   if (seconds < 7 * 86_400) return `${Math.floor(seconds / 86_400)}d`;
-  const date = new Date(moment);
-  const label = `${MONTHS[date.getUTCMonth()] ?? ""} ${date.getUTCDate()}`;
-  return date.getUTCFullYear() === new Date(nowMs).getUTCFullYear()
-    ? label
-    : `${label}, ${date.getUTCFullYear()}`;
+  return dayLabel(updatedAt, nowMs);
 };
 
 /** `Dec 22`, with the year when it is not this year. "" for an empty or bad stamp. */
@@ -805,7 +802,7 @@ export const dayLabel = (stamp: string, nowMs: number): string => {
   const moment = stampOf(stamp);
   if (moment === undefined) return "";
   const date = new Date(moment);
-  const label = `${MONTHS[date.getUTCMonth()] ?? ""} ${date.getUTCDate()}`;
+  const label = date.toLocaleString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
   return date.getUTCFullYear() === new Date(nowMs).getUTCFullYear()
     ? label
     : `${label}, ${date.getUTCFullYear()}`;
@@ -832,27 +829,21 @@ export const groupDrafts = (
   if (group === "none") {
     return list.length === 0 ? [] : [{ key: "all", label: "", drafts: list }];
   }
-  if (group === "repo") {
-    const byRepo = new Map<string, Array<Draft>>();
-    for (const draft of list) {
-      const label = draft.repo === "" ? "No repository" : draft.repo;
-      byRepo.set(label, [...(byRepo.get(label) ?? []), draft]);
-    }
-    return [...byRepo.entries()].map(([label, items]) => ({
-      key: `repo:${label}`,
-      label,
-      drafts: items,
-    }));
-  }
-  const byBucket = new Map<Bucket, Array<Draft>>();
+  const labelOf = (draft: Draft): string =>
+    group === "repo" ? draft.repo || "No repository" : timeBucket(draft.updatedAt, nowMs);
+  const byLabel = new Map<string, Array<Draft>>();
   for (const draft of list) {
-    const bucket = timeBucket(draft.updatedAt, nowMs);
-    byBucket.set(bucket, [...(byBucket.get(bucket) ?? []), draft]);
+    const label = labelOf(draft);
+    byLabel.set(label, [...(byLabel.get(label) ?? []), draft]);
   }
-  return BUCKETS.flatMap((bucket) => {
-    const items = byBucket.get(bucket);
-    return items === undefined ? [] : [{ key: `time:${bucket}`, label: bucket, drafts: items }];
-  });
+  // Repos keep the order they first appear in; time buckets keep their fixed order.
+  const labels =
+    group === "repo" ? [...byLabel.keys()] : BUCKETS.filter((bucket) => byLabel.has(bucket));
+  return labels.map((label) => ({
+    key: `${group}:${label}`,
+    label,
+    drafts: byLabel.get(label) ?? [],
+  }));
 };
 
 // ---------------------------------------------------------------------------------------------

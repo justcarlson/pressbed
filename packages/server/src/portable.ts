@@ -7,7 +7,7 @@ export { dispatch } from "./http/app.ts";
 export { makeWriteFence, isOnFlag, readOnlyFromEnv, BodyReadError } from "./http/context.ts";
 export type { Ctx, ListenerSettings, Reply, Shared, WriteFence } from "./http/context.ts";
 export type { ServerConfig } from "./http/config.ts";
-export { splitTarget } from "./http/pyurl.ts";
+export { splitTarget } from "@pressbed/themes/pyurl";
 export { prefixOf } from "./http/reply.ts";
 export { deriveSessionSecret } from "./http/security.ts";
 export {

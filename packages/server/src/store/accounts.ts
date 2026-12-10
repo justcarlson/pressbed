@@ -4,7 +4,7 @@
  * Each function reads and writes only the rows it needs. Python loads and rewrites the whole
  * `apiKeys` and `accounts` tables for one key check; here a key check is one indexed lookup.
  */
-import { Clock, Effect } from "effect";
+import { Clock, Effect, Predicate } from "effect";
 import {
   API_KEY_PREFIX,
   CONNECT_CODE_PREFIX,
@@ -15,27 +15,21 @@ import { pyStrip } from "@pressbed/ui/py";
 import { randomInt } from "node:crypto";
 import type { Db, Param } from "./db.ts";
 import { NotFoundError, StorageError } from "./errors.ts";
-import {
-  CONNECT_CLIENT_NAME,
-  DEFAULT_SESSION_TTL,
-  DEVICE_CODE_TTL,
-  DEVICE_KEY_TTL,
-  DRAFT_VIEW_SCAN,
-} from "./limits.ts";
 import type { Doc } from "./util.ts";
 import {
   asDoc,
   asInt,
   asString,
-  asStringArray,
+  asText,
   cleanText,
+  compareText,
   docJson,
   expiredIso,
   isoFromMillis,
   newId,
   nowIso,
   parseDoc,
-  parseJson,
+  parseJsonOr,
   safeEqual,
   sha256Text,
   sortedUnique,
@@ -44,17 +38,53 @@ import {
   truthy,
 } from "./util.ts";
 
+export const DEFAULT_SESSION_TTL = 7 * 86400;
+const DRAFT_VIEW_SCAN = 2000;
+const DEVICE_CODE_TTL = 600;
+const DEVICE_KEY_TTL = 90 * 86400;
+const CONNECT_CLIENT_NAME = "Dashboard connect";
+
 const malformed = (): StorageError =>
   new StorageError({ message: "Metadata is unreadable or malformed." });
 
-const nowSeconds = Effect.map(Clock.currentTimeMillis, (ms) => Math.floor(ms / 1000));
+/** Read one JSON column; any decode failure is the `malformed` error. */
+const readDoc = (text: string, what: string): Effect.Effect<Doc, StorageError> =>
+  parseDoc(text, what).pipe(Effect.mapError(malformed));
 
-const toNumber = (value: number | bigint): number => Number(value);
+const readJson = (
+  text: string | null,
+  empty: unknown,
+  what: string,
+): Effect.Effect<unknown, StorageError> =>
+  parseJsonOr(text, empty, what).pipe(Effect.mapError(malformed));
+
+/** The decoded `doc` of one row, or `undefined` when no row matches. */
+const docRow = (
+  db: Db,
+  sql: string,
+  id: string,
+  what: string,
+): Effect.Effect<Doc | undefined, StorageError> =>
+  Effect.flatMap(db.get<{ readonly doc: string }>(sql, [id]), (row) =>
+    row === undefined ? Effect.succeed(undefined) : readDoc(row.doc, what),
+  );
+
+const ACCOUNT_SQL = "SELECT doc FROM accounts WHERE account_id = ?";
+const KEY_SQL = "SELECT doc FROM api_keys WHERE key_id = ?";
+
+/** The named fields of `doc`, with `null` for a missing one. */
+const nullable = (doc: Doc, fields: ReadonlyArray<string>): Doc =>
+  Object.fromEntries(fields.map((field) => [field, doc[field] ?? null]));
+
+const nowSeconds = Effect.map(Clock.currentTimeMillis, (ms) => Math.floor(ms / 1000));
 
 // --- Accounts -----------------------------------------------------------------------------------
 
 const LOCAL_ACCOUNT: Doc = { accountId: "local", accountName: "Pressbed local" };
-const ANONYMOUS_ACCOUNT: Doc = { accountId: "anonymous", accountName: "Anonymous" };
+const BUILT_IN_ACCOUNTS = new Map<string, Doc>([
+  ["local", LOCAL_ACCOUNT],
+  ["anonymous", { accountId: "anonymous", accountName: "Anonymous" }],
+]);
 
 /** `Store.account`: the built-in accounts, or a stored one; `undefined` when unknown. */
 export const accountRecord = (
@@ -62,21 +92,12 @@ export const accountRecord = (
   accountId: string,
 ): Effect.Effect<Doc | undefined, StorageError> =>
   Effect.gen(function* () {
-    if (accountId === "local") {
-      return { ...LOCAL_ACCOUNT };
+    const builtIn = BUILT_IN_ACCOUNTS.get(accountId);
+    if (builtIn !== undefined) {
+      return { ...builtIn };
     }
-    if (accountId === "anonymous") {
-      return { ...ANONYMOUS_ACCOUNT };
-    }
-    const row = yield* db.get<{ readonly doc: string }>(
-      "SELECT doc FROM accounts WHERE account_id = ?",
-      [accountId],
-    );
-    if (row === undefined) {
-      return undefined;
-    }
-    const doc = yield* parseDoc(row.doc, "account record").pipe(Effect.mapError(malformed));
-    return truthy(doc) ? { accountId, accountName: doc["name"] } : undefined;
+    const doc = yield* docRow(db, ACCOUNT_SQL, accountId, "account record");
+    return truthy(doc) ? { accountId, accountName: doc?.["name"] } : undefined;
   });
 
 /** The stored name of one account, or `undefined` (`account_name`). */
@@ -114,10 +135,7 @@ export const identityAccount = (
     }
     const accountId = sha256Text(`tailscale:${normalized}`).slice(0, 32);
     const wanted: Doc = { name: cleanText(name) ?? login };
-    const existing = yield* db.get<{ readonly doc: string }>(
-      "SELECT doc FROM accounts WHERE account_id = ?",
-      [accountId],
-    );
+    const existing = yield* db.get<{ readonly doc: string }>(ACCOUNT_SQL, [accountId]);
     if (existing === undefined || existing.doc !== docJson(wanted)) {
       yield* writeAccount(db, accountId, wanted);
     }
@@ -131,19 +149,12 @@ export const ensureAccount = (
   name: string,
 ): Effect.Effect<Doc | undefined, StorageError> =>
   Effect.gen(function* () {
-    if (accountId === "local" || accountId === "anonymous") {
+    if (BUILT_IN_ACCOUNTS.has(accountId)) {
       return yield* accountRecord(db, accountId);
     }
     yield* db.tx(
       Effect.gen(function* () {
-        const row = yield* db.get<{ readonly doc: string }>(
-          "SELECT doc FROM accounts WHERE account_id = ?",
-          [accountId],
-        );
-        const current =
-          row === undefined
-            ? {}
-            : yield* parseDoc(row.doc, "account record").pipe(Effect.mapError(malformed));
+        const current = (yield* docRow(db, ACCOUNT_SQL, accountId, "account record")) ?? {};
         if (current["name"] !== name) {
           yield* writeAccount(db, accountId, { ...current, name });
         }
@@ -179,7 +190,7 @@ export const authenticate = (
     );
     const nowMs = yield* Clock.currentTimeMillis;
     for (const row of rows) {
-      const key = yield* parseDoc(row.doc, "API key record").pipe(Effect.mapError(malformed));
+      const key = yield* readDoc(row.doc, "API key record");
       if (truthy(key["revokedAt"])) {
         continue;
       }
@@ -188,13 +199,10 @@ export const authenticate = (
       }
       const stamp = yield* nowIso;
       const last = asString(key["lastUsedAt"]);
-      if (
-        touch &&
-        (!truthy(last) || last === undefined || last.slice(0, 16) !== stamp.slice(0, 16))
-      ) {
+      if (touch && last?.slice(0, 16) !== stamp.slice(0, 16)) {
         yield* touchKey(db, row.key_id, stamp);
       }
-      const account = yield* accountRecord(db, asString(key["accountId"]) ?? "");
+      const account = yield* accountRecord(db, asText(key["accountId"]));
       if (account === undefined) {
         return undefined;
       }
@@ -212,15 +220,8 @@ export const authenticate = (
 const touchKey = (db: Db, keyId: string, stamp: string): Effect.Effect<void, StorageError> =>
   db.tx(
     Effect.gen(function* () {
-      const row = yield* db.get<{ readonly doc: string }>(
-        "SELECT doc FROM api_keys WHERE key_id = ?",
-        [keyId],
-      );
-      if (row === undefined) {
-        return;
-      }
-      const key = yield* parseDoc(row.doc, "API key record").pipe(Effect.mapError(malformed));
-      if (truthy(key["revokedAt"])) {
+      const key = yield* docRow(db, KEY_SQL, keyId, "API key record");
+      if (key === undefined || truthy(key["revokedAt"])) {
         return;
       }
       yield* db.run("UPDATE api_keys SET last_used_at = ?, doc = ? WHERE key_id = ?", [
@@ -244,29 +245,17 @@ const createKeyRow = (
     const token = API_KEY_PREFIX + tokenUrlsafe(32);
     const keyId = newId();
     const nowMs = yield* Clock.currentTimeMillis;
-    const key: Doc = {
-      accountId,
-      name: cleanText(name) ?? "CLI API key",
-      keyHash: sha256Text(token),
-      createdAt: isoFromMillis(nowMs),
-      lastUsedAt: null,
-    };
-    if (truthy(ttlSeconds) && ttlSeconds !== null && ttlSeconds !== undefined) {
+    const keyName = cleanText(name) ?? "CLI API key";
+    const keyHash = sha256Text(token);
+    const createdAt = isoFromMillis(nowMs);
+    const key: Doc = { accountId, name: keyName, keyHash, createdAt, lastUsedAt: null };
+    if (ttlSeconds) {
       key["expiresAt"] = isoFromMillis(nowMs + ttlSeconds * 1000);
     }
     yield* db.run(
       "INSERT INTO api_keys (key_id, account_id, name, key_hash, created_at, last_used_at," +
-        " revoked_at, doc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-      [
-        keyId,
-        accountId,
-        textOrNull(key["name"]),
-        textOrNull(key["keyHash"]),
-        textOrNull(key["createdAt"]),
-        null,
-        null,
-        docJson(key),
-      ],
+        " revoked_at, doc) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?)",
+      [keyId, accountId, keyName, keyHash, createdAt, docJson(key)],
     );
     return {
       ok: true,
@@ -292,25 +281,20 @@ export const listKeys = (db: Db, accountId: string): Effect.Effect<Array<Doc>, S
       [accountId],
     );
     const nowMs = yield* Clock.currentTimeMillis;
-    const keys: Array<Doc> = [];
-    for (const row of rows) {
-      const key = yield* parseDoc(row.doc, "API key record").pipe(Effect.mapError(malformed));
-      if (truthy(key["revokedAt"]) || expiredIso(key["expiresAt"], nowMs)) {
-        continue;
-      }
-      keys.push({
-        id: row.key_id,
-        name: key["name"] ?? null,
-        createdAt: key["createdAt"] ?? null,
-        lastUsedAt: key["lastUsedAt"] ?? null,
-        expiresAt: key["expiresAt"] ?? null,
-      });
-    }
-    return keys.sort((a, b) => {
-      const left = asString(a["createdAt"]) ?? "";
-      const right = asString(b["createdAt"]) ?? "";
-      return left < right ? 1 : left > right ? -1 : 0;
-    });
+    const keys = (yield* Effect.forEach(rows, (row) =>
+      Effect.map(readDoc(row.doc, "API key record"), (key) =>
+        truthy(key["revokedAt"]) || expiredIso(key["expiresAt"], nowMs)
+          ? []
+          : [
+              {
+                id: row.key_id,
+                ...nullable(key, ["name", "createdAt", "lastUsedAt", "expiresAt"]),
+              },
+            ],
+      ),
+    )).flat();
+    const created = (key: Doc): string => asText(key["createdAt"]);
+    return keys.sort((a, b) => compareText(created(b), created(a)));
   });
 
 /** Revoke a key and the sessions made from it (`revoke_key`). */
@@ -321,14 +305,7 @@ export const revokeKey = (
 ): Effect.Effect<void, StorageError | NotFoundError> =>
   db.tx(
     Effect.gen(function* () {
-      const row = yield* db.get<{ readonly doc: string }>(
-        "SELECT doc FROM api_keys WHERE key_id = ?",
-        [keyId],
-      );
-      const key =
-        row === undefined
-          ? undefined
-          : yield* parseDoc(row.doc, "API key record").pipe(Effect.mapError(malformed));
+      const key = yield* docRow(db, KEY_SQL, keyId, "API key record");
       if (key === undefined || key["accountId"] !== accountId || truthy(key["revokedAt"])) {
         return yield* new NotFoundError({ message: "API key not found." });
       }
@@ -363,28 +340,20 @@ interface PrincipalRow {
 
 const principalFromRow = (row: PrincipalRow): Effect.Effect<Doc, StorageError> =>
   Effect.gen(function* () {
-    const workspaces = asDoc(
-      yield* parseJson(
-        row.workspaces_json === null || row.workspaces_json === "" ? "{}" : row.workspaces_json,
-        "principal workspaces",
-      ).pipe(Effect.mapError(malformed)),
-    );
-    const groups = yield* parseJson(
-      row.groups_json === null || row.groups_json === "" ? "[]" : row.groups_json,
-      "principal groups",
-    ).pipe(Effect.mapError(malformed));
+    const workspaces = asDoc(yield* readJson(row.workspaces_json, {}, "principal workspaces"));
+    const groups = yield* readJson(row.groups_json, [], "principal groups");
     return {
       issuer: row.issuer,
       subject: row.subject,
       accountId: row.account_id,
       email: row.email,
-      emailVerified: toNumber(row.email_verified) !== 0,
+      emailVerified: Number(row.email_verified) !== 0,
       displayName: row.display_name,
       groups: Array.isArray(groups) ? groups : [],
       instanceRole: row.instance_role,
       workspaces: asDoc(workspaces?.["roles"]) ?? {},
       defaultWorkspace: workspaces?.["default"] ?? null,
-      sessionEpoch: toNumber(row.session_epoch),
+      sessionEpoch: Number(row.session_epoch),
       lastLoginAt: row.last_login_at,
     };
   });
@@ -407,18 +376,25 @@ export interface PrincipalInput {
   readonly relinkAccount?: boolean | undefined;
 }
 
+/** The first principal row of a query, decoded. */
+const principalWhere = (
+  db: Db,
+  sql: string,
+  params: ReadonlyArray<Param>,
+): Effect.Effect<Doc | undefined, StorageError> =>
+  Effect.flatMap(db.get<PrincipalRow>(sql, params), (row) =>
+    row === undefined ? Effect.succeed(undefined) : principalFromRow(row),
+  );
+
 export const principal = (
   db: Db,
   issuer: string,
   subject: string,
 ): Effect.Effect<Doc | undefined, StorageError> =>
-  Effect.gen(function* () {
-    const row = yield* db.get<PrincipalRow>(
-      "SELECT * FROM principals WHERE issuer = ? AND subject = ?",
-      [issuer, subject],
-    );
-    return row === undefined ? undefined : yield* principalFromRow(row);
-  });
+  principalWhere(db, "SELECT * FROM principals WHERE issuer = ? AND subject = ?", [
+    issuer,
+    subject,
+  ]);
 
 /**
  * Create or refresh a sign-in principal; the session epoch stays (`upsert_principal`). An existing
@@ -511,33 +487,16 @@ export const linkPrincipal = (
     }),
   );
 
-/** The distinct accounts that principals of one issuer with this email are linked to. */
-export const principalAccountIdsByEmail = (
-  db: Db,
-  issuer: string,
-  email: string,
-): Effect.Effect<Array<string>, StorageError> =>
-  Effect.map(
-    db.all<{ readonly account_id: string }>(
-      "SELECT DISTINCT account_id FROM principals WHERE issuer = ? AND lower(email) = ?" +
-        " ORDER BY account_id",
-      [issuer, email.toLowerCase()],
-    ),
-    (rows) => rows.map((row) => row.account_id),
-  );
-
 /** The principal that signed in to the account most recently (`account_principal`). */
 export const accountPrincipal = (
   db: Db,
   accountId: string,
 ): Effect.Effect<Doc | undefined, StorageError> =>
-  Effect.gen(function* () {
-    const row = yield* db.get<PrincipalRow>(
-      "SELECT * FROM principals WHERE account_id = ? ORDER BY last_login_at DESC LIMIT 1",
-      [accountId],
-    );
-    return row === undefined ? undefined : yield* principalFromRow(row);
-  });
+  principalWhere(
+    db,
+    "SELECT * FROM principals WHERE account_id = ? ORDER BY last_login_at DESC LIMIT 1",
+    [accountId],
+  );
 
 /** Known sign-in principals, most recent first (`list_principals`). */
 export const listPrincipals = (db: Db, limit = 2000): Effect.Effect<Array<Doc>, StorageError> =>
@@ -550,6 +509,12 @@ export const listPrincipals = (db: Db, limit = 2000): Effect.Effect<Array<Doc>, 
   });
 
 // --- Sessions -----------------------------------------------------------------------------------
+
+/** A session ID or device code is 16 to 128 code points long. */
+const secretSized = (secret: string): boolean => {
+  const length = Array.from(secret).length;
+  return length >= 16 && length <= 128;
+};
 
 export interface SessionInput {
   readonly accountId: string;
@@ -621,17 +586,15 @@ export const sessionByHash = (
         " WHERE s.session_id = ?",
       [sessionHash],
     );
-    if (row === undefined) {
-      return undefined;
-    }
     const nowMs = yield* Clock.currentTimeMillis;
-    if (truthy(row.revoked_at) || toNumber(row.expires_at) <= nowMs / 1000) {
-      return undefined;
-    }
-    if (
-      row.principal_issuer !== null &&
-      (row.principal_epoch === null || toNumber(row.principal_epoch) !== toNumber(row.epoch))
-    ) {
+    // A principal's session dies when its epoch moves on (`revokePrincipalSessions`).
+    const live =
+      row !== undefined &&
+      !truthy(row.revoked_at) &&
+      Number(row.expires_at) > nowMs / 1000 &&
+      (row.principal_issuer === null ||
+        (row.principal_epoch !== null && Number(row.principal_epoch) === Number(row.epoch)));
+    if (!live) {
       return undefined;
     }
     return {
@@ -642,8 +605,8 @@ export const sessionByHash = (
       apiKeyId: row.api_key_id,
       issuer: row.principal_issuer,
       subject: row.principal_subject,
-      epoch: toNumber(row.epoch),
-      expiresAt: toNumber(row.expires_at),
+      epoch: Number(row.epoch),
+      expiresAt: Number(row.expires_at),
     };
   });
 
@@ -651,12 +614,8 @@ export const sessionByHash = (
 export const sessionRecord = (
   db: Db,
   sessionId: string,
-): Effect.Effect<Doc | undefined, StorageError> => {
-  const length = Array.from(sessionId).length;
-  return length >= 16 && length <= 128
-    ? sessionByHash(db, sha256Text(sessionId))
-    : Effect.succeed(undefined);
-};
+): Effect.Effect<Doc | undefined, StorageError> =>
+  secretSized(sessionId) ? sessionByHash(db, sha256Text(sessionId)) : Effect.succeed(undefined);
 
 export const revokeSession = (db: Db, sessionId: string): Effect.Effect<void, StorageError> =>
   Effect.gen(function* () {
@@ -679,6 +638,12 @@ export const revokePrincipalSessions = (
     const stamp = yield* nowIso;
     return yield* db.tx(
       Effect.gen(function* () {
+        const revoke = (column: string, value: string) =>
+          db.run(
+            `UPDATE sessions SET revoked_at = ? WHERE principal_issuer = ? AND ${column} = ?` +
+              " AND revoked_at IS NULL",
+            [stamp, issuer, value],
+          );
         let count = 0;
         if (options.subject !== null && options.subject !== undefined) {
           yield* db.run(
@@ -686,33 +651,21 @@ export const revokePrincipalSessions = (
               " WHERE issuer = ? AND subject = ?",
             [stamp, issuer, options.subject],
           );
-          count += (yield* db.run(
-            "UPDATE sessions SET revoked_at = ? WHERE principal_issuer = ? AND principal_subject = ?" +
-              " AND revoked_at IS NULL",
-            [stamp, issuer, options.subject],
-          )).changes;
+          count += (yield* revoke("principal_subject", options.subject)).changes;
         }
         if (options.idpSessionId !== null && options.idpSessionId !== undefined) {
-          count += (yield* db.run(
-            "UPDATE sessions SET revoked_at = ? WHERE principal_issuer = ? AND idp_session_id = ?" +
-              " AND revoked_at IS NULL",
-            [stamp, issuer, options.idpSessionId],
-          )).changes;
+          count += (yield* revoke("idp_session_id", options.idpSessionId)).changes;
         }
         return count;
       }),
     );
   });
 
-export { DEFAULT_SESSION_TTL };
-
 // --- Device login -------------------------------------------------------------------------------
 
 const userCode = (): string => {
-  let raw = "";
-  for (let i = 0; i < 8; i += 1) {
-    raw += USER_CODE_ALPHABET.charAt(randomInt(USER_CODE_ALPHABET.length));
-  }
+  const pick = () => USER_CODE_ALPHABET.charAt(randomInt(USER_CODE_ALPHABET.length));
+  const raw = Array.from({ length: 8 }, pick).join("");
   return `${raw.slice(0, 4)}-${raw.slice(4)}`;
 };
 
@@ -721,20 +674,31 @@ const isConnectCode = (code: string): boolean =>
 
 const DEVICE_ATTEMPTS = 8;
 
-/** Insert a code row; `false` when the user code is taken. */
+/**
+ * Insert a code row under a fresh user code, retrying when the user code is taken. `params` gets
+ * the user code and returns the row's values; the result is the user code that was stored.
+ */
 const insertDeviceCode = (
   db: Db,
   sql: string,
-  params: ReadonlyArray<Param>,
-): Effect.Effect<boolean, StorageError> =>
+  params: (userCode: string) => ReadonlyArray<Param>,
+  what: string,
+): Effect.Effect<string, StorageError> =>
   Effect.gen(function* () {
-    const seconds = yield* nowSeconds;
-    return yield* db.tx(
-      Effect.gen(function* () {
-        yield* db.run("DELETE FROM device_codes WHERE expires_at < ?", [seconds - 3600]);
-        return (yield* db.run(sql, params)).changes > 0;
-      }),
-    );
+    for (let attempt = 0; attempt < DEVICE_ATTEMPTS; attempt += 1) {
+      const code = userCode();
+      const seconds = yield* nowSeconds;
+      const inserted = yield* db.tx(
+        Effect.gen(function* () {
+          yield* db.run("DELETE FROM device_codes WHERE expires_at < ?", [seconds - 3600]);
+          return (yield* db.run(sql, params(code))).changes > 0;
+        }),
+      );
+      if (inserted) {
+        return code;
+      }
+    }
+    return yield* new StorageError({ message: `Could not allocate a ${what}.` });
   });
 
 /** Begin the device flow: a secret device code and a short user code (`start_device_login`). */
@@ -750,19 +714,20 @@ export const startDeviceLogin = (
     }
     const stamp = yield* nowIso;
     const seconds = yield* nowSeconds;
-    for (let attempt = 0; attempt < DEVICE_ATTEMPTS; attempt += 1) {
-      const code = userCode();
-      const inserted = yield* insertDeviceCode(
-        db,
-        "INSERT OR IGNORE INTO device_codes (device_code_hash, user_code, client_name, status," +
-          " expires_at, created_at) VALUES (?, ?, ?, 'pending', ?, ?)",
-        [sha256Text(deviceCode), code, cleanText(clientName, 80) ?? null, seconds + ttl, stamp],
-      );
-      if (inserted) {
-        return { deviceCode, userCode: code, expiresIn: ttl };
-      }
-    }
-    return yield* new StorageError({ message: "Could not allocate a device code." });
+    const code = yield* insertDeviceCode(
+      db,
+      "INSERT OR IGNORE INTO device_codes (device_code_hash, user_code, client_name, status," +
+        " expires_at, created_at) VALUES (?, ?, ?, 'pending', ?, ?)",
+      (code) => [
+        sha256Text(deviceCode),
+        code,
+        cleanText(clientName, 80) ?? null,
+        seconds + ttl,
+        stamp,
+      ],
+      "device code",
+    );
+    return { deviceCode, userCode: code, expiresIn: ttl };
   });
 
 /** An approved one-time code for a signed-in account (`create_connect_code`). */
@@ -775,24 +740,14 @@ export const createConnectCode = (
     const code = CONNECT_CODE_PREFIX + tokenUrlsafe(24);
     const stamp = yield* nowIso;
     const expiresAt = (yield* nowSeconds) + ttl;
-    for (let attempt = 0; attempt < DEVICE_ATTEMPTS; attempt += 1) {
-      const display = userCode();
-      const inserted = yield* insertDeviceCode(
-        db,
-        "INSERT OR IGNORE INTO device_codes (device_code_hash, user_code, client_name, status," +
-          " account_id, expires_at, created_at) VALUES (?, ?, ?, 'approved', ?, ?, ?)",
-        [sha256Text(code), display, CONNECT_CLIENT_NAME, accountId, expiresAt, stamp],
-      );
-      if (inserted) {
-        return {
-          code,
-          userCode: display,
-          expiresIn: ttl,
-          expiresAt: isoFromMillis(expiresAt * 1000),
-        };
-      }
-    }
-    return yield* new StorageError({ message: "Could not allocate a connect code." });
+    const display = yield* insertDeviceCode(
+      db,
+      "INSERT OR IGNORE INTO device_codes (device_code_hash, user_code, client_name, status," +
+        " account_id, expires_at, created_at) VALUES (?, ?, ?, 'approved', ?, ?, ?)",
+      (display) => [sha256Text(code), display, CONNECT_CLIENT_NAME, accountId, expiresAt, stamp],
+      "connect code",
+    );
+    return { code, userCode: display, expiresIn: ttl, expiresAt: isoFromMillis(expiresAt * 1000) };
   });
 
 interface DeviceRow {
@@ -815,13 +770,13 @@ export const deviceLogin = (
     }
     const row = yield* db.get<DeviceRow>("SELECT * FROM device_codes WHERE user_code = ?", [code]);
     const nowMs = yield* Clock.currentTimeMillis;
-    if (row === undefined || toNumber(row.expires_at) <= nowMs / 1000 || row.status !== "pending") {
+    if (row === undefined || Number(row.expires_at) <= nowMs / 1000 || row.status !== "pending") {
       return undefined;
     }
     return {
       userCode: row.user_code,
       clientName: row.client_name,
-      expiresAt: isoFromMillis(toNumber(row.expires_at) * 1000),
+      expiresAt: isoFromMillis(Number(row.expires_at) * 1000),
     };
   });
 
@@ -859,11 +814,7 @@ export const pollDeviceLogin = (
   clientName?: unknown,
 ): Effect.Effect<Doc, StorageError | NotFoundError> =>
   Effect.gen(function* () {
-    if (typeof deviceCode !== "string") {
-      return { status: "expired" };
-    }
-    const length = Array.from(deviceCode).length;
-    if (length < 16 || length > 128) {
+    if (typeof deviceCode !== "string" || !secretSized(deviceCode)) {
       return { status: "expired" };
     }
     const codeHash = sha256Text(deviceCode);
@@ -877,7 +828,7 @@ export const pollDeviceLogin = (
         if (
           row === undefined ||
           row.status === "consumed" ||
-          toNumber(row.expires_at) <= nowMs / 1000
+          Number(row.expires_at) <= nowMs / 1000
         ) {
           return { status: "expired" } as Doc;
         }
@@ -930,31 +881,18 @@ export const insertAuditRow = (db: Db, input: AuditRecordInput): Effect.Effect<D
     const actor = input.actor ?? {};
     const outcome = input.outcome ?? "success";
     const detail = truthy(input.detail) ? input.detail : {};
-    const record: Doc = {
-      ts,
-      service: "tailplan",
-      event: input.event,
+    const who: Doc = {
       actor_account_id: actor.accountId ?? null,
       actor_email: actor.email ?? null,
       target_type: input.targetType ?? null,
       target_id: input.targetId ?? null,
-      outcome,
-      detail,
     };
+    const record: Doc = { ts, service: "tailplan", event: input.event, ...who, outcome, detail };
     yield* db.tx(
       db.run(
         "INSERT INTO audit_events (ts, event_type, actor_account_id, actor_email, target_type," +
           " target_id, outcome, detail_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        [
-          ts,
-          input.event,
-          textOrNull(record["actor_account_id"]),
-          textOrNull(record["actor_email"]),
-          textOrNull(record["target_type"]),
-          textOrNull(record["target_id"]),
-          outcome,
-          docJson(detail),
-        ],
+        [ts, input.event, ...Object.values(who).map(textOrNull), outcome, docJson(detail)],
       ),
     );
     return record;
@@ -982,39 +920,32 @@ export const listAudit = (
   } = {},
 ): Effect.Effect<Array<Doc>, StorageError> =>
   Effect.gen(function* () {
-    const clauses: Array<string> = [];
-    const params: Array<Param> = [];
-    if (options.before !== null && options.before !== undefined) {
-      clauses.push("id < ?");
-      params.push(options.before);
-    }
-    if (truthy(options.event) && options.event !== null && options.event !== undefined) {
-      clauses.push("event_type = ?");
-      params.push(options.event);
-    }
+    const filters: ReadonlyArray<readonly [string, Param | null | undefined]> = [
+      ["id < ?", options.before],
+      ["event_type = ?", options.event || null],
+    ];
+    const active = filters.filter(
+      (filter): filter is readonly [string, Param] => filter[1] !== null && filter[1] !== undefined,
+    );
+    const clauses = active.map(([clause]) => clause);
+    const params = active.map(([, value]) => value);
     const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
     const rows = yield* db.all<AuditRow>(
       `SELECT * FROM audit_events ${where} ORDER BY id DESC LIMIT ?`,
       [...params, options.limit ?? 100],
     );
     return yield* Effect.forEach(rows, (row) =>
-      Effect.map(
-        parseJson(
-          row.detail_json === null || row.detail_json === "" ? "{}" : row.detail_json,
-          "audit detail",
-        ).pipe(Effect.mapError(malformed)),
-        (detail): Doc => ({
-          id: toNumber(row.id),
-          ts: row.ts,
-          event: row.event_type,
-          actorAccountId: row.actor_account_id,
-          actorEmail: row.actor_email,
-          targetType: row.target_type,
-          targetId: row.target_id,
-          outcome: row.outcome,
-          detail,
-        }),
-      ),
+      Effect.map(readJson(row.detail_json, {}, "audit detail"), (detail): Doc => ({
+        id: Number(row.id),
+        ts: row.ts,
+        event: row.event_type,
+        actorAccountId: row.actor_account_id,
+        actorEmail: row.actor_email,
+        targetType: row.target_type,
+        targetId: row.target_id,
+        outcome: row.outcome,
+        detail,
+      })),
     );
   });
 
@@ -1052,24 +983,20 @@ export const draftViewers = (
     const seen = new Set<string>();
     const result: Array<Doc> = [];
     for (const row of rows) {
-      const parsed = yield* parseJson(
-        row.detail_json === null || row.detail_json === "" ? "{}" : row.detail_json,
-        "audit detail",
-      ).pipe(Effect.orElseSucceed(() => ({})));
+      const parsed = yield* parseJsonOr(row.detail_json, {}, "audit detail").pipe(
+        Effect.orElseSucceed(() => ({})),
+      );
       const detail = asDoc(parsed) ?? {};
       const actorLogin = detail["actorLogin"];
       const login = truthy(row.actor_email) ? row.actor_email : actorLogin;
-      const names = new Set<string>();
-      for (const value of [row.actor_email, actorLogin]) {
-        const lowered = lowerStripped(value);
-        if (lowered !== undefined) {
-          names.add(lowered);
-        }
-      }
-      let account: string | null = row.actor_account_id;
-      if (account === null && typeof actorLogin === "string") {
-        account = sha256Text(`tailscale:${pyStrip(actorLogin).toLowerCase()}`).slice(0, 32);
-      }
+      const names = new Set(
+        [row.actor_email, actorLogin].map(lowerStripped).filter(Predicate.isNotUndefined),
+      );
+      const account =
+        row.actor_account_id ??
+        (Predicate.isString(actorLogin)
+          ? sha256Text(`tailscale:${pyStrip(actorLogin).toLowerCase()}`).slice(0, 32)
+          : null);
       if (account === ownerAccountId || [...names].some((name) => ownerNames.has(name))) {
         continue;
       }
@@ -1092,5 +1019,3 @@ export const draftViewers = (
     }
     return result;
   });
-
-export { asStringArray };

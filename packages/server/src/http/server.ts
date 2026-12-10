@@ -10,7 +10,6 @@
  * Like the Python server, a listener admits `maxHandlers` connections at once, drops the rest,
  * answers each connection once, and ends one that stalls longer than the read timeout.
  */
-/* oxlint-disable executor/no-redundant-primitive-cast, executor/no-try-catch-or-throw, executor/no-unknown-error-message -- node:http adapter boundary: raw header pairs and socket error text */
 import { Audit, Oidc } from "@pressbed/core";
 import { Deferred, Effect, Schema, Semaphore } from "effect";
 import type { Scope } from "effect";
@@ -28,7 +27,7 @@ import type { Ctx, ListenerSettings, Reply, Shared } from "./context.ts";
 import { PreviewCard } from "./preview-card.ts";
 import { makePublicShare } from "./public-share.ts";
 import { stderrLog, sweepLoop } from "./public-share-sweep.ts";
-import { splitTarget } from "./pyurl.ts";
+import { splitTarget } from "@pressbed/themes/pyurl";
 import { prefixOf } from "./reply.ts";
 import { LOOPBACK_ADDRESSES, deriveSessionSecret, tsNetOrigin } from "./security.ts";
 
@@ -48,13 +47,9 @@ const plainAddress = (address: string | undefined): string => {
 const headerTable = (raw: ReadonlyArray<string>): Map<string, Array<string>> => {
   const table = new Map<string, Array<string>>();
   for (let index = 0; index + 1 < raw.length; index += 2) {
-    const name = (raw[index] as string).toLowerCase();
-    const values = table.get(name);
-    if (values === undefined) {
-      table.set(name, [raw[index + 1] as string]);
-    } else {
-      values.push(raw[index + 1] as string);
-    }
+    const [name = "", value = ""] = raw.slice(index, index + 2);
+    const key = name.toLowerCase();
+    table.set(key, [...(table.get(key) ?? []), value]);
   }
   return table;
 };
@@ -64,11 +59,9 @@ const sourceAddress = (peer: string, trusted: boolean, forwarded: string | undef
   if (trusted && (peer === "127.0.0.1" || peer === "::1")) {
     const value = (forwarded ?? "").split(",").pop()?.trim() ?? "";
     if (isIP(value) !== 0) {
-      try {
-        return isIP(value) === 6 ? new URL(`http://[${value}]`).hostname.slice(1, -1) : value;
-      } catch {
-        return peer;
-      }
+      return isIP(value) === 6
+        ? (URL.parse(`http://[${value}]`)?.hostname.slice(1, -1) ?? peer)
+        : value;
     }
   }
   return peer;
@@ -219,11 +212,11 @@ const listen = (
   port: number,
 ): Effect.Effect<Bound, ListenerError> =>
   Effect.callback<Bound, ListenerError>((resume) => {
-    const onError = (error: Error) => {
+    const onError = (failure: Error) => {
       resume(
         Effect.fail(
           new ListenerError({
-            message: `failed to bind ${label} listener at ${host}:${port}: ${error.message}`,
+            message: `failed to bind ${label} listener at ${host}:${port}: ${failure.message}`,
           }),
         ),
       );

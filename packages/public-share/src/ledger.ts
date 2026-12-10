@@ -1,4 +1,3 @@
-/* oxlint-disable executor/no-try-catch-or-throw, executor/no-error-constructor, executor/no-promise-catch -- the Node file-system adapter: each step cleans up or rethrows inside one Effect.tryPromise, and the catch maps it to a LedgerError */
 /**
  * The local state of the publisher, under `~/.local/state/pressbed-public/` by default:
  *
@@ -12,10 +11,10 @@
  * into place, so a crash never leaves a half-written file. Nothing here ever holds a document key
  * or a passphrase: the schema has no field for either.
  */
-import { Effect, Schema } from "effect";
-import { chmod, mkdir, open, readFile, readdir, rename, rm, stat } from "node:fs/promises";
+import { Effect, Predicate, Schema } from "effect";
+import { chmod, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, join, posix, resolve, sep } from "node:path";
 import {
   EMPTY_LEDGER,
   LedgerError,
@@ -28,23 +27,34 @@ import type { Ledger, LedgerEntry, PbEnvelopeV1 } from "./schema.ts";
 import type { BundleFiles } from "./public-bundle.ts";
 
 const fail = (message: string) => new LedgerError({ message });
-const isLedgerError = Schema.is(LedgerError);
 
 export const FILE_MODE = 0o600;
 export const DIR_MODE = 0o700;
 
+const isMissing = (error: unknown): boolean =>
+  Predicate.hasProperty(error, "code") && error.code === "ENOENT";
+
+/** Run a Node file-system call. A missing file gives `undefined`; any other failure gives `error`. */
+export const tryIfPresent = <A, E>(
+  run: () => Promise<A>,
+  error: () => E,
+): Effect.Effect<A | undefined, E> =>
+  Effect.tryPromise({ try: run, catch: (cause) => (isMissing(cause) ? undefined : error()) }).pipe(
+    Effect.catchIf(Predicate.isUndefined, () => Effect.undefined),
+  );
+
+const tryIo = <A>(message: string, run: () => Promise<A>): Effect.Effect<A, LedgerError> =>
+  Effect.tryPromise({ try: run, catch: () => fail(message) });
+
 /** `$PRESSBED_PUBLIC_STATE_DIR`, else `$XDG_STATE_HOME/pressbed-public`, else `~/.local/state/pressbed-public`. */
 export const defaultStateDir = (
   env: Readonly<Record<string, string | undefined>> = process.env,
-): string => {
-  const explicit = env["PRESSBED_PUBLIC_STATE_DIR"];
-  if (explicit !== undefined && explicit !== "") return explicit;
-  const xdg = env["XDG_STATE_HOME"];
-  return join(
-    xdg !== undefined && xdg !== "" ? xdg : join(env["HOME"] ?? homedir(), ".local", "state"),
+): string =>
+  env["PRESSBED_PUBLIC_STATE_DIR"] ||
+  join(
+    env["XDG_STATE_HOME"] || join(env["HOME"] ?? homedir(), ".local", "state"),
     "pressbed-public",
   );
-};
 
 export const ledgerPath = (dir: string): string => join(dir, "ledger.json");
 export const countersPath = (dir: string): string => join(dir, "counters.json");
@@ -54,12 +64,9 @@ export const publicDir = (dir: string, slug: string): string => join(dir, "publi
 export const siteDir = (dir: string): string => join(dir, "site");
 
 export const ensureDir = (path: string): Effect.Effect<void, LedgerError> =>
-  Effect.tryPromise({
-    try: async () => {
-      await mkdir(path, { recursive: true, mode: DIR_MODE });
-      await chmod(path, DIR_MODE);
-    },
-    catch: () => fail("A state folder could not be made."),
+  tryIo("A state folder could not be made.", async () => {
+    await mkdir(path, { recursive: true, mode: DIR_MODE });
+    await chmod(path, DIR_MODE);
   });
 
 /** Write a file in one step with the given mode. The temporary file is created with that mode. */
@@ -68,67 +75,60 @@ export const atomicWrite = (
   data: string | Uint8Array,
   mode: number = FILE_MODE,
 ): Effect.Effect<void, LedgerError> =>
-  Effect.tryPromise({
-    try: async () => {
+  Effect.gen(function* () {
+    const message = "A state file could not be written.";
+    const temporary = `${path}.${process.pid}.${Date.now().toString(36)}.tmp`;
+    yield* tryIo(message, async () => {
       await mkdir(dirname(path), { recursive: true, mode: DIR_MODE });
-      const temporary = `${path}.${process.pid}.${Date.now().toString(36)}.tmp`;
-      const handle = await open(temporary, "w", mode);
-      try {
-        await handle.writeFile(data);
-        await handle.sync();
-      } finally {
-        await handle.close();
-      }
-      try {
-        await chmod(temporary, mode);
-        await rename(temporary, path);
-      } catch (error) {
-        await rm(temporary, { force: true });
-        throw error;
-      }
-    },
-    catch: () => fail("A state file could not be written."),
+      // `flush` syncs the data to disk before the file closes.
+      await writeFile(temporary, data, { mode, flush: true });
+    });
+    yield* tryIo(message, async () => {
+      await chmod(temporary, mode);
+      await rename(temporary, path);
+    }).pipe(Effect.tapError(() => tryIo(message, () => rm(temporary, { force: true }))));
   });
 
-const readIfPresent = (path: string): Effect.Effect<string | undefined, LedgerError> =>
-  Effect.tryPromise({
-    try: async () => {
-      try {
-        return await readFile(path, "utf8");
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-        throw error;
-      }
-    },
-    catch: () => fail("A state file could not be read."),
-  });
+/** Read and decode a JSON state file. A missing file gives `fallback`. */
+const readJson = <A, F>(
+  path: string,
+  schema: Schema.Codec<A, string>,
+  fallback: F,
+  invalid: string,
+): Effect.Effect<A | F, LedgerError> =>
+  tryIfPresent(
+    () => readFile(path, "utf8"),
+    () => fail("A state file could not be read."),
+  ).pipe(
+    Effect.flatMap((text): Effect.Effect<A | F, LedgerError> =>
+      text === undefined
+        ? Effect.succeed(fallback)
+        : Schema.decodeUnknownEffect(schema)(text).pipe(Effect.mapError(() => fail(invalid))),
+    ),
+  );
+
+const writeJson = <A>(
+  path: string,
+  schema: Schema.Codec<A, string>,
+  value: A,
+  what: string,
+): Effect.Effect<void, LedgerError> =>
+  Schema.encodeEffect(schema)(value).pipe(
+    Effect.mapError(() => fail(`The ${what} could not be encoded.`)),
+    Effect.flatMap((text) => atomicWrite(path, `${text}\n`)),
+  );
 
 // --- Ledger ------------------------------------------------------------------------------------
 
-const decodeLedger = Schema.decodeUnknownEffect(LedgerJson);
-const encodeLedger = Schema.encodeEffect(LedgerJson);
-
 export const readLedger = (dir: string): Effect.Effect<Ledger, LedgerError> =>
-  readIfPresent(ledgerPath(dir)).pipe(
-    Effect.flatMap((text) =>
-      text === undefined
-        ? Effect.succeed(EMPTY_LEDGER)
-        : decodeLedger(text).pipe(Effect.mapError(() => fail("The ledger is not valid."))),
-    ),
-  );
+  readJson(ledgerPath(dir), LedgerJson, EMPTY_LEDGER, "The ledger is not valid.");
 
 export const writeLedger = (dir: string, ledger: Ledger): Effect.Effect<void, LedgerError> =>
-  ensureDir(dir).pipe(
-    Effect.flatMap(() => encodeLedger(ledger)),
-    Effect.mapError((error) =>
-      isLedgerError(error) ? error : fail("The ledger could not be encoded."),
-    ),
-    Effect.flatMap((text) => atomicWrite(ledgerPath(dir), `${text}\n`)),
-  );
+  ensureDir(dir).pipe(Effect.andThen(writeJson(ledgerPath(dir), LedgerJson, ledger, "ledger")));
 
 export const upsertEntry = (ledger: Ledger, entry: LedgerEntry): Ledger => ({
   ...ledger,
-  entries: [...ledger.entries.filter((item) => item.shareId !== entry.shareId), entry],
+  entries: [...removeEntry(ledger, entry.shareId).entries, entry],
 });
 
 export const removeEntry = (ledger: Ledger, shareId: string): Ledger => ({
@@ -145,17 +145,13 @@ const Counters = Schema.Struct({
   monthlyDeploys: Schema.optionalKey(Schema.Int),
 });
 export type Counters = typeof Counters.Type;
-const CountersJson = Schema.fromJsonString(Counters);
 
 export const readCounters = (dir: string): Effect.Effect<Counters, LedgerError> =>
-  readIfPresent(countersPath(dir)).pipe(
-    Effect.flatMap((text) =>
-      text === undefined
-        ? Effect.succeed({ expiredSweptTotal: 0 })
-        : Schema.decodeUnknownEffect(CountersJson)(text).pipe(
-            Effect.mapError(() => fail("The counters are not valid.")),
-          ),
-    ),
+  readJson(
+    countersPath(dir),
+    Schema.fromJsonString(Counters),
+    { expiredSweptTotal: 0 },
+    "The counters are not valid.",
   );
 
 export const writeCounters = (dir: string, counters: Counters): Effect.Effect<void, LedgerError> =>
@@ -186,19 +182,22 @@ export const incrementMonthlyDeploys = (
 
 // --- Envelopes ---------------------------------------------------------------------------------
 
-const checkShareId = (shareId: string): Effect.Effect<void, LedgerError> =>
-  SHARE_ID_RE.test(shareId) ? Effect.void : Effect.fail(fail("The share id is not valid."));
+const checkWith =
+  (pattern: RegExp, what: string) =>
+  (value: string): Effect.Effect<void, LedgerError> =>
+    pattern.test(value) ? Effect.void : Effect.fail(fail(`The ${what} is not valid.`));
+
+const checkShareId = checkWith(SHARE_ID_RE, "share id");
+const checkSlug = checkWith(PUBLIC_SLUG_RE, "slug");
 
 export const writeEnvelope = (
   dir: string,
   envelope: PbEnvelopeV1,
 ): Effect.Effect<void, LedgerError> =>
   checkShareId(envelope.shareId).pipe(
-    Effect.flatMap(() => Schema.encodeEffect(PbEnvelopeJson)(envelope)),
-    Effect.mapError((error) =>
-      isLedgerError(error) ? error : fail("The envelope could not be encoded."),
+    Effect.andThen(
+      writeJson(envelopePath(dir, envelope.shareId), PbEnvelopeJson, envelope, "envelope"),
     ),
-    Effect.flatMap((text) => atomicWrite(envelopePath(dir, envelope.shareId), `${text}\n`)),
   );
 
 export const readEnvelope = (
@@ -206,48 +205,69 @@ export const readEnvelope = (
   shareId: string,
 ): Effect.Effect<PbEnvelopeV1 | undefined, LedgerError> =>
   checkShareId(shareId).pipe(
-    Effect.flatMap(() => readIfPresent(envelopePath(dir, shareId))),
-    Effect.flatMap((text) =>
-      text === undefined
-        ? Effect.succeed(undefined)
-        : Schema.decodeUnknownEffect(PbEnvelopeJson)(text).pipe(
-            Effect.mapError(() => fail("An envelope is not valid.")),
-          ),
+    Effect.andThen(
+      readJson(envelopePath(dir, shareId), PbEnvelopeJson, undefined, "An envelope is not valid."),
     ),
   );
 
 export const removeEnvelope = (dir: string, shareId: string): Effect.Effect<void, LedgerError> =>
   checkShareId(shareId).pipe(
-    Effect.flatMap(() =>
-      Effect.tryPromise({
-        try: () => rm(envelopePath(dir, shareId), { force: true }),
-        catch: () => fail("An envelope could not be removed."),
-      }),
+    Effect.andThen(
+      tryIo("An envelope could not be removed.", () =>
+        rm(envelopePath(dir, shareId), { force: true }),
+      ),
     ),
   );
+
+/** Read one value per active entry of `mode`, by its `key` field. A missing value is left out. */
+const readForActive = <A>(
+  ledger: Ledger,
+  mode: LedgerEntry["mode"],
+  key: "shareId" | "slug",
+  read: (key: string) => Effect.Effect<A | undefined, LedgerError>,
+): Effect.Effect<Record<string, A>, LedgerError> =>
+  Effect.gen(function* () {
+    const out: Record<string, A> = {};
+    const keys = ledger.entries
+      .filter((entry) => entry.mode === mode && entry.status === "active")
+      .map((entry) => entry[key])
+      .filter(Predicate.isNotUndefined);
+    for (const key of keys) {
+      const value = yield* read(key);
+      if (value !== undefined) out[key] = value;
+    }
+    return out;
+  });
 
 /** Every envelope that an active Mode 1 entry needs, by share id. A missing file is left out. */
 export const readEnvelopesFor = (
   dir: string,
   ledger: Ledger,
 ): Effect.Effect<Record<string, PbEnvelopeV1>, LedgerError> =>
-  Effect.gen(function* () {
-    const out: Record<string, PbEnvelopeV1> = {};
-    for (const entry of ledger.entries) {
-      if (entry.mode !== "e2ee" || entry.status !== "active") continue;
-      const envelope = yield* readEnvelope(dir, entry.shareId);
-      if (envelope !== undefined) out[entry.shareId] = envelope;
-    }
-    return out;
-  });
+  readForActive(ledger, "e2ee", "shareId", (shareId) => readEnvelope(dir, shareId));
 
 // --- Public bundles ----------------------------------------------------------------------------
 
-const checkSlug = (slug: string): Effect.Effect<void, LedgerError> =>
-  PUBLIC_SLUG_RE.test(slug) ? Effect.void : Effect.fail(fail("The slug is not valid."));
+/** Move the folder `staging` to `target`. An old `target` goes to `<target>.old` until the move is done. */
+export const swapFolder = (
+  staging: string,
+  target: string,
+  message: string,
+): Effect.Effect<void, LedgerError> =>
+  Effect.gen(function* () {
+    const old = `${target}.old`;
+    yield* tryIo(message, () => rm(old, { recursive: true, force: true }));
+    yield* tryIfPresent(
+      () => rename(target, old),
+      () => fail(message),
+    );
+    yield* tryIo(message, async () => {
+      await rename(staging, target);
+      await rm(old, { recursive: true, force: true });
+    });
+  });
 
 const safeRelative = (relative: string): boolean =>
-  relative !== "" &&
   !relative.startsWith("/") &&
   !relative.includes("\\") &&
   relative.split("/").every((part) => part !== "" && part !== "." && part !== "..");
@@ -261,34 +281,30 @@ export const writePublicBundle = (
     yield* checkSlug(slug);
     const target = publicDir(dir, slug);
     const staging = `${target}.new-${process.pid}`;
-    yield* Effect.tryPromise({
-      try: () => rm(staging, { recursive: true, force: true }),
-      catch: () => fail("A bundle folder could not be cleared."),
-    });
+    const message = "A bundle folder could not be written.";
+    yield* tryIo("A bundle folder could not be cleared.", () =>
+      rm(staging, { recursive: true, force: true }),
+    );
     for (const [relative, bytes] of Object.entries(files)) {
       if (!safeRelative(relative)) return yield* fail("A bundle path is not valid.");
       yield* atomicWrite(join(staging, relative), bytes);
     }
-    yield* Effect.tryPromise({
-      try: async () => {
-        await chmod(staging, DIR_MODE);
-        await rm(`${target}.old`, { recursive: true, force: true });
-        await rename(target, `${target}.old`).catch((error: NodeJS.ErrnoException) => {
-          if (error.code !== "ENOENT") throw error;
-        });
-        await rename(staging, target);
-        await rm(`${target}.old`, { recursive: true, force: true });
-      },
-      catch: () => fail("A bundle folder could not be written."),
-    });
+    yield* tryIo(message, () => chmod(staging, DIR_MODE));
+    yield* swapFolder(staging, target, message);
   });
 
-const walk = async (root: string, prefix = ""): Promise<Record<string, Uint8Array>> => {
-  const out: Record<string, Uint8Array> = {};
+/** Read every file under `root`. A `.html`, `.json` or `.txt` file is text, any other is bytes. */
+const walk = async (root: string, prefix = ""): Promise<Record<string, string | Uint8Array>> => {
+  const out: Record<string, string | Uint8Array> = {};
   for (const item of await readdir(join(root, prefix), { withFileTypes: true })) {
-    const relative = prefix === "" ? item.name : `${prefix}/${item.name}`;
+    const relative = posix.join(prefix, item.name);
     if (item.isDirectory()) Object.assign(out, await walk(root, relative));
-    else if (item.isFile()) out[relative] = new Uint8Array(await readFile(join(root, relative)));
+    else if (item.isFile()) {
+      const bytes = new Uint8Array(await readFile(join(root, relative)));
+      out[relative] = /\.(?:html|json|txt)$/u.test(relative)
+        ? new TextDecoder().decode(bytes)
+        : bytes;
+    }
   }
   return out;
 };
@@ -298,41 +314,23 @@ export const readPublicBundle = (
   slug: string,
 ): Effect.Effect<BundleFiles | undefined, LedgerError> =>
   checkSlug(slug).pipe(
-    Effect.flatMap(() =>
-      Effect.tryPromise({
-        try: async () => {
-          const root = publicDir(dir, slug);
-          const found = await stat(root).then(
-            () => true,
-            () => false,
-          );
-          if (!found) return undefined;
-          const raw = await walk(root);
-          const files: Record<string, string | Uint8Array> = {};
-          for (const [path, bytes] of Object.entries(raw)) {
-            files[path] = /\.(?:html|json|txt)$/u.test(path)
-              ? new TextDecoder().decode(bytes)
-              : bytes;
-          }
-          return files;
-        },
-        catch: () => fail("A bundle folder could not be read."),
-      }),
+    Effect.andThen(
+      tryIfPresent(
+        () => walk(publicDir(dir, slug)),
+        () => fail("A bundle folder could not be read."),
+      ),
     ),
   );
 
 export const removePublicBundle = (dir: string, slug: string): Effect.Effect<void, LedgerError> =>
   checkSlug(slug).pipe(
-    Effect.flatMap(() =>
-      Effect.tryPromise({
-        try: async () => {
-          const target = resolve(publicDir(dir, slug));
-          if (!target.startsWith(resolve(dir) + sep)) throw new Error("outside");
-          await rm(target, { recursive: true, force: true });
-        },
-        catch: () => fail("A bundle folder could not be removed."),
-      }),
-    ),
+    Effect.andThen(() => {
+      const target = resolve(publicDir(dir, slug));
+      const message = "A bundle folder could not be removed.";
+      return target.startsWith(resolve(dir) + sep)
+        ? tryIo(message, () => rm(target, { recursive: true, force: true }))
+        : Effect.fail(fail(message));
+    }),
   );
 
 /** Every Mode 2 bundle an active entry needs, by slug. */
@@ -340,16 +338,7 @@ export const readBundlesFor = (
   dir: string,
   ledger: Ledger,
 ): Effect.Effect<Record<string, BundleFiles>, LedgerError> =>
-  Effect.gen(function* () {
-    const out: Record<string, BundleFiles> = {};
-    for (const entry of ledger.entries) {
-      if (entry.mode !== "public" || entry.status !== "active" || entry.slug === undefined)
-        continue;
-      const files = yield* readPublicBundle(dir, entry.slug);
-      if (files !== undefined) out[entry.slug] = files;
-    }
-    return out;
-  });
+  readForActive(ledger, "public", "slug", (slug) => readPublicBundle(dir, slug));
 
 // --- Metrics -----------------------------------------------------------------------------------
 
@@ -367,42 +356,37 @@ export const PROM_PREFIX_PATTERN = /^[a-z][a-z0-9_]*_$/u;
 
 /** The Prometheus textfile body. It holds counts only: no id, slug, host or path. */
 export const renderMetrics = (input: MetricsInput): string => {
-  const active = input.ledger.entries.filter((entry) => entry.status === "active").length;
-  const tombstones = input.ledger.entries.filter(
-    (entry) => entry.status === "revoking" || entry.status === "tombstoned",
-  ).length;
+  const count = (...statuses: ReadonlyArray<LedgerEntry["status"]>): number =>
+    input.ledger.entries.filter((entry) => statuses.includes(entry.status)).length;
   const prefix = input.prefix ?? DEFAULT_PROM_PREFIX;
-  const metric = (
-    suffix: string,
-    type: "gauge" | "counter",
-    help: string,
-    value: number,
-  ): string => {
-    const name = `${prefix}${suffix}`;
-    return `# HELP ${name} ${help}\n# TYPE ${name} ${type}\n${name} ${value}\n`;
-  };
-  return [
-    metric(
-      "sweep_success",
-      "gauge",
-      "1 when the last sweep finished without error.",
-      input.success ? 1 : 0,
-    ),
-    metric(
+  const rows: ReadonlyArray<readonly [string, string, string, number]> = [
+    ["sweep_success", "gauge", "1 when the last sweep finished without error.", +input.success],
+    [
       "sweep_timestamp_seconds",
       "gauge",
       "Unix time of the last sweep.",
       Math.trunc(input.timestampSeconds),
-    ),
-    metric("active_shares", "gauge", "Shares that are live.", active),
-    metric("tombstones", "gauge", "Shares that are revoked but not yet dropped.", tombstones),
-    metric(
+    ],
+    ["active_shares", "gauge", "Shares that are live.", count("active")],
+    [
+      "tombstones",
+      "gauge",
+      "Shares that are revoked but not yet dropped.",
+      count("revoking", "tombstoned"),
+    ],
+    [
       "expired_swept_total",
       "counter",
       "Shares that the sweep revoked because they expired.",
       input.expiredSweptTotal,
-    ),
-  ].join("");
+    ],
+  ];
+  return rows
+    .map(
+      ([suffix, type, help, value]) =>
+        `# HELP ${prefix}${suffix} ${help}\n# TYPE ${prefix}${suffix} ${type}\n${prefix}${suffix} ${value}\n`,
+    )
+    .join("");
 };
 
 /** Write the metrics file in one step. A scraper may read it, so the mode is 0644. */

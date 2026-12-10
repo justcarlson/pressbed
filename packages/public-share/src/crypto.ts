@@ -13,7 +13,7 @@
  *   - An Ed25519 signature covers a manifest that holds the SHA-256 of the sealed payload and of
  *     the associated data, so the edge cannot swap or edit a share without the signing key.
  */
-import { Effect, Schema } from "effect";
+import { Effect, Schema, Struct } from "effect";
 import { createHash, randomBytes } from "node:crypto";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 import {
@@ -49,15 +49,33 @@ export const b64urlDecode = (text: string): Bytes | undefined =>
 const fail = (reason: CryptoError["reason"], message: string) =>
   new CryptoError({ reason, message });
 
-const decodeB64 = (text: string, what: string): Effect.Effect<Bytes, CryptoError> => {
-  const bytes = b64urlDecode(text);
-  return bytes === undefined
-    ? Effect.fail(fail("format", `${what} is not base64url.`))
-    : Effect.succeed(bytes);
-};
+/** `value`, or the failure when it is `undefined`. */
+const required = <A>(value: A | undefined, error: CryptoError): Effect.Effect<A, CryptoError> =>
+  Effect.fromNullishOr(value).pipe(Effect.mapError(() => error));
+
+/** Run a native call. Any throw or rejection becomes `error`. */
+const attempt = <A>(run: () => Promise<A>, error: CryptoError): Effect.Effect<A, CryptoError> =>
+  Effect.tryPromise({ try: run, catch: () => error });
+
+const attemptSync = <A>(run: () => A, error: CryptoError): Effect.Effect<A, CryptoError> =>
+  Effect.try({ try: run, catch: () => error });
+
+const decodeB64 = (text: string, what: string): Effect.Effect<Bytes, CryptoError> =>
+  required(b64urlDecode(text), fail("format", `${what} is not base64url.`));
+
+const decodeDocKey = (text: string): Effect.Effect<Bytes, CryptoError> =>
+  decodeB64(text, "The document key").pipe(
+    Effect.filterOrFail(
+      (key) => key.length === 32,
+      () => fail("key", "The document key must be 32 bytes."),
+    ),
+  );
 
 export const sha256Hex = (data: Uint8Array | string): string =>
   createHash("sha256").update(data).digest("hex");
+
+/** Code-unit order, the order of `canonicalJson` keys. */
+const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 // --- Identifiers and keys ----------------------------------------------------------------------
 
@@ -79,24 +97,22 @@ export interface SigningKeyPair {
 }
 
 export const generateEd25519KeyPair = (kid: string): Effect.Effect<SigningKeyPair, CryptoError> =>
-  Effect.tryPromise({
-    try: async () => {
+  attempt(
+    async () => {
       const pair = await subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
       const pkcs8 = new Uint8Array(await subtle.exportKey("pkcs8", pair.privateKey));
       const raw = new Uint8Array(await subtle.exportKey("raw", pair.publicKey));
-      const body = (
-        Buffer.from(pkcs8)
-          .toString("base64")
-          .match(/.{1,64}/gu) ?? []
-      ).join("\n");
+      const body = Buffer.from(pkcs8)
+        .toString("base64")
+        .replace(/.{64}(?=.)/gu, "$&\n");
       return {
         kid,
         privateKeyPem: `${PEM_HEAD}\n${body}\n${PEM_FOOT}\n`,
         publicKey: b64urlEncode(raw),
       };
     },
-    catch: () => fail("key", "Ed25519 key generation failed."),
-  });
+    fail("key", "Ed25519 key generation failed."),
+  );
 
 /**
  * The PKCS#8 DER bytes of a private key. Accepts a PEM block, or the DER as one line of base64 or
@@ -116,22 +132,21 @@ const privateKeyDer = (text: string): Bytes | undefined => {
   return der.length === 0 ? undefined : der;
 };
 
-const importPrivateKeyAs = (
+const importPrivateKey = (
   text: string,
-  extractable: boolean,
-): Effect.Effect<CryptoKey, CryptoError> => {
-  const der = privateKeyDer(text);
-  if (der === undefined) {
-    return Effect.fail(fail("key", "The signing key is not a PKCS#8 PEM or base64 DER."));
-  }
-  return Effect.tryPromise({
-    try: () => subtle.importKey("pkcs8", der, { name: "Ed25519" }, extractable, ["sign"]),
-    catch: () => fail("key", "The signing key could not be imported."),
-  });
-};
-
-const importPrivateKey = (pem: string): Effect.Effect<CryptoKey, CryptoError> =>
-  importPrivateKeyAs(pem, false);
+  extractable = false,
+): Effect.Effect<CryptoKey, CryptoError> =>
+  required(
+    privateKeyDer(text),
+    fail("key", "The signing key is not a PKCS#8 PEM or base64 DER."),
+  ).pipe(
+    Effect.flatMap((der) =>
+      attempt(
+        () => subtle.importKey("pkcs8", der, { name: "Ed25519" }, extractable, ["sign"]),
+        fail("key", "The signing key could not be imported."),
+      ),
+    ),
+  );
 
 /** The key id of a raw public key: `pb-` and the first 8 hex digits of SHA-256 of its base64url. */
 export const kidOfPublicKey = (publicKey: string): string =>
@@ -143,32 +158,28 @@ export const kidOfPublicKey = (publicKey: string): string =>
  */
 export const derivePublicKeyFromPrivate = (
   privateKeyPemOrDer: string,
-): Effect.Effect<{ readonly kid: string; readonly publicKey: string }, CryptoError> =>
-  importPrivateKeyAs(privateKeyPemOrDer, true).pipe(
-    Effect.flatMap((key) =>
-      Effect.tryPromise({
-        try: () => subtle.exportKey("jwk", key),
-        catch: () => fail("key", "The public key could not be derived."),
-      }),
-    ),
-    Effect.flatMap((jwk) =>
-      typeof jwk.x === "string" && jwk.x !== ""
-        ? Effect.succeed({ kid: kidOfPublicKey(jwk.x), publicKey: jwk.x })
-        : Effect.fail(fail("key", "The public key could not be derived.")),
-    ),
+): Effect.Effect<{ readonly kid: string; readonly publicKey: string }, CryptoError> => {
+  const underived = fail("key", "The public key could not be derived.");
+  return importPrivateKey(privateKeyPemOrDer, true).pipe(
+    Effect.flatMap((key) => attempt(() => subtle.exportKey("jwk", key), underived)),
+    Effect.flatMap((jwk) => required(jwk.x === "" ? undefined : jwk.x, underived)),
+    Effect.map((publicKey) => ({ kid: kidOfPublicKey(publicKey), publicKey })),
   );
+};
 
 export const importPublicKey = (publicKey: string): Effect.Effect<CryptoKey, CryptoError> =>
   decodeB64(publicKey, "The public key").pipe(
     Effect.flatMap((raw) =>
-      Effect.tryPromise({
-        try: () => subtle.importKey("raw", raw, { name: "Ed25519" }, false, ["verify"]),
-        catch: () => fail("key", "The public key could not be imported."),
-      }),
+      attempt(
+        () => subtle.importKey("raw", raw, { name: "Ed25519" }, false, ["verify"]),
+        fail("key", "The public key could not be imported."),
+      ),
     ),
   );
 
 // --- Canonical JSON ----------------------------------------------------------------------------
+
+const JSON_SCALARS = new Set(["boolean", "number", "string"]);
 
 /**
  * Deterministic JSON: object keys sorted by code unit, no whitespace, `undefined` members left
@@ -176,19 +187,16 @@ export const importPublicKey = (publicKey: string): Effect.Effect<CryptoKey, Cry
  * hold (a function, a `NaN`) become `null`; inputs here are always schema-typed JSON.
  */
 export const canonicalJson = (value: unknown): string => {
-  if (value === null || typeof value === "boolean" || typeof value === "string") {
-    return JSON.stringify(value);
-  }
-  if (typeof value === "number") return Number.isFinite(value) ? JSON.stringify(value) : "null";
-  if (Array.isArray(value))
-    return `[${value.map((item) => canonicalJson(item ?? null)).join(",")}]`;
-  if (typeof value === "object") {
-    const entries = Object.entries(value)
+  if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(",")}]`;
+  if (typeof value === "object" && value !== null) {
+    const members = Object.entries(value)
       .filter(([, item]) => item !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
+      .sort(([a], [b]) => byCodeUnit(a, b))
+      .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`);
+    return `{${members.join(",")}}`;
   }
-  return "null";
+  // `JSON.stringify` writes a non-finite number as `null`.
+  return value === null || JSON_SCALARS.has(typeof value) ? JSON.stringify(value) : "null";
 };
 
 // --- Key derivation ----------------------------------------------------------------------------
@@ -213,54 +221,39 @@ export interface DerivedKeys {
 export const normalizePassphrase = (passphrase: string): Bytes =>
   utf8(passphrase.normalize("NFKC"));
 
-const MIN_PBKDF2_ITERATIONS = PBKDF2_ITERATIONS;
 const MAX_PBKDF2_ITERATIONS = 10_000_000;
 
-const concat = (a: Uint8Array, b: Uint8Array): Bytes => {
-  const out = new Uint8Array(a.length + b.length);
-  out.set(a, 0);
-  out.set(b, a.length);
-  return out;
+/** PBKDF2-HMAC-SHA256 of the passphrase: 32 bytes. */
+const stretch = async (passphrase: string, salt: Uint8Array, iterations: number) => {
+  const material = await subtle.importKey("raw", normalizePassphrase(passphrase), "PBKDF2", false, [
+    "deriveBits",
+  ]);
+  const params = { name: "PBKDF2", hash: "SHA-256", salt: toBytes(salt), iterations };
+  return new Uint8Array(await subtle.deriveBits(params, material, 256));
 };
 
-export const deriveKeys = (input: DeriveInput): Effect.Effect<DerivedKeys, CryptoError> =>
-  Effect.tryPromise({
-    try: async () => {
-      let ikm: Bytes = toBytes(input.docKey);
-      if (input.passphrase !== undefined) {
-        const iterations = input.pbkdf2Iterations ?? PBKDF2_ITERATIONS;
-        if (
-          input.pbkdf2Salt === undefined ||
-          iterations < MIN_PBKDF2_ITERATIONS ||
-          iterations > MAX_PBKDF2_ITERATIONS
-        ) {
-          return undefined;
-        }
-        const material = await subtle.importKey(
-          "raw",
-          normalizePassphrase(input.passphrase),
-          "PBKDF2",
-          false,
-          ["deriveBits"],
-        );
-        const stretched = new Uint8Array(
-          await subtle.deriveBits(
-            { name: "PBKDF2", hash: "SHA-256", salt: toBytes(input.pbkdf2Salt), iterations },
-            material,
-            256,
-          ),
-        );
-        ikm = concat(input.docKey, stretched);
-      }
+export const deriveKeys = (input: DeriveInput): Effect.Effect<DerivedKeys, CryptoError> => {
+  const { passphrase, pbkdf2Salt } = input;
+  const iterations = input.pbkdf2Iterations ?? PBKDF2_ITERATIONS;
+  const outOfRange = iterations < PBKDF2_ITERATIONS || iterations > MAX_PBKDF2_ITERATIONS;
+  if (passphrase !== undefined && (pbkdf2Salt === undefined || outOfRange)) {
+    return Effect.fail(
+      fail("passphrase", "The passphrase parameters are missing or out of range."),
+    );
+  }
+  return attempt(
+    async () => {
+      const ikm =
+        passphrase === undefined || pbkdf2Salt === undefined
+          ? toBytes(input.docKey)
+          : toBytes(
+              Buffer.concat([input.docKey, await stretch(passphrase, pbkdf2Salt, iterations)]),
+            );
       const base = await subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
+      const hkdf = { name: "HKDF", hash: "SHA-256", salt: toBytes(input.salt) };
       const bits = (label: string) =>
         subtle.deriveBits(
-          {
-            name: "HKDF",
-            hash: "SHA-256",
-            salt: toBytes(input.salt),
-            info: utf8(`pressbed-e2ee-v1:${label}:${input.shareId}`),
-          },
+          { ...hkdf, info: utf8(`pressbed-e2ee-v1:${label}:${input.shareId}`) },
           base,
           256,
         );
@@ -270,37 +263,34 @@ export const deriveKeys = (input: DeriveInput): Effect.Effect<DerivedKeys, Crypt
       ]);
       return { content, meta: new Uint8Array(await bits("meta")) };
     },
-    catch: () => fail("key", "Key derivation failed."),
-  }).pipe(
-    Effect.flatMap((keys) =>
-      keys === undefined
-        ? Effect.fail(fail("passphrase", "The passphrase parameters are missing or out of range."))
-        : Effect.succeed(keys),
-    ),
+    fail("key", "Key derivation failed."),
   );
+};
 
 // --- Compression and padding -------------------------------------------------------------------
 
 export const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
 const PAD_BLOCK = 4096;
 
+/** The padded size of `length` bytes: the next multiple of 4096. */
+const paddedSize = (length: number): number => Math.ceil(length / PAD_BLOCK) * PAD_BLOCK;
+
 /** `deflate-raw`, then, when asked, a 4-byte big-endian length and zeros up to a 4096 multiple. */
 export const compressAndPad = (
   bytes: Uint8Array,
   pad4KiB: boolean,
 ): Effect.Effect<Bytes, CryptoError> =>
-  Effect.try({
-    try: () => {
+  attemptSync(
+    () => {
       const packed = toBytes(deflateRawSync(bytes, { level: 9 }));
       if (!pad4KiB) return packed;
-      const total = Math.ceil((4 + packed.length) / PAD_BLOCK) * PAD_BLOCK;
-      const out = new Uint8Array(total);
+      const out = new Uint8Array(paddedSize(4 + packed.length));
       new DataView(out.buffer).setUint32(0, packed.length);
       out.set(packed, 4);
       return out;
     },
-    catch: () => fail("format", "Compression failed."),
-  });
+    fail("format", "Compression failed."),
+  );
 
 /** The inverse of `compressAndPad`. The length, the zero fill and the block size are strict. */
 export const unpadAndDecompress = (
@@ -314,10 +304,8 @@ export const unpadAndDecompress = (
         return yield* fail("padding", "The padded payload is not a multiple of 4096 bytes.");
       }
       const length = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0);
-      if (
-        4 + length > bytes.length ||
-        Math.ceil((4 + length) / PAD_BLOCK) * PAD_BLOCK !== bytes.length
-      ) {
+      // A prefix that fits rounds up to exactly the payload size.
+      if (paddedSize(4 + length) !== bytes.length) {
         return yield* fail("padding", "The padded payload has a bad length prefix.");
       }
       if (bytes.subarray(4 + length).some((byte) => byte !== 0)) {
@@ -325,47 +313,41 @@ export const unpadAndDecompress = (
       }
       packed = bytes.subarray(4, 4 + length);
     }
-    return yield* Effect.try({
-      try: () => toBytes(inflateRawSync(packed, { maxOutputLength: MAX_ARCHIVE_BYTES })),
-      catch: () => fail("format", "The payload does not inflate."),
-    });
+    return yield* attemptSync(
+      () => toBytes(inflateRawSync(packed, { maxOutputLength: MAX_ARCHIVE_BYTES })),
+      fail("format", "The payload does not inflate."),
+    );
   });
 
 // --- Envelope ----------------------------------------------------------------------------------
 
-type AadFields = Pick<
-  PbEnvelopeV1,
-  "fmt" | "shareId" | "version" | "mode" | "expiresAt" | "passphrase" | "contentType"
->;
+const AAD_KEYS = [
+  "fmt",
+  "shareId",
+  "version",
+  "mode",
+  "expiresAt",
+  "passphrase",
+  "contentType",
+] as const;
+type AadFields = Pick<PbEnvelopeV1, (typeof AAD_KEYS)[number]>;
 
 export const aadOf = (envelope: AadFields): string =>
-  canonicalJson({
-    fmt: envelope.fmt,
-    shareId: envelope.shareId,
-    version: envelope.version,
-    mode: envelope.mode,
-    expiresAt: envelope.expiresAt,
-    passphrase: envelope.passphrase,
-    contentType: envelope.contentType,
-  });
+  canonicalJson(Struct.pick(envelope, AAD_KEYS));
 
-type PayloadFields = Pick<
-  PbEnvelopeV1,
-  "salt" | "pbkdf2Salt" | "pbkdf2Iterations" | "iv" | "padded" | "ciphertext"
->;
+const PAYLOAD_KEYS = [
+  "salt",
+  "pbkdf2Salt",
+  "pbkdf2Iterations",
+  "iv",
+  "padded",
+  "ciphertext",
+] as const;
+type PayloadFields = Pick<PbEnvelopeV1, (typeof PAYLOAD_KEYS)[number]>;
 
 /** Everything that decides how the sealed bytes open, hashed into the signed manifest. */
 export const payloadSha256Of = (envelope: PayloadFields): string =>
-  sha256Hex(
-    canonicalJson({
-      salt: envelope.salt,
-      pbkdf2Salt: envelope.pbkdf2Salt,
-      pbkdf2Iterations: envelope.pbkdf2Iterations,
-      iv: envelope.iv,
-      padded: envelope.padded,
-      ciphertext: envelope.ciphertext,
-    }),
-  );
+  sha256Hex(canonicalJson(Struct.pick(envelope, PAYLOAD_KEYS)));
 
 export interface Signer {
   readonly kid: string;
@@ -373,31 +355,14 @@ export interface Signer {
   readonly privateKeyPem: string;
 }
 
-export const signManifest = (
-  manifest: PbManifest,
-  signer: Signer,
-): Effect.Effect<string, CryptoError> =>
-  importPrivateKey(signer.privateKeyPem).pipe(
-    Effect.flatMap((key) =>
-      Effect.tryPromise({
-        try: async () =>
-          b64urlEncode(
-            new Uint8Array(await subtle.sign("Ed25519", key, utf8(canonicalJson(manifest)))),
-          ),
-        catch: () => fail("signature", "Signing failed."),
-      }),
-    ),
-  );
-
-/** Sign or verify raw bytes, for the Mode 2 `manifest.sig.json`. */
+/** Sign or verify raw bytes, such as the canonical manifest or the Mode 2 `manifest.sig.json`. */
 export const signBytes = (data: Uint8Array, signer: Signer): Effect.Effect<string, CryptoError> =>
   importPrivateKey(signer.privateKeyPem).pipe(
     Effect.flatMap((key) =>
-      Effect.tryPromise({
-        try: async () =>
-          b64urlEncode(new Uint8Array(await subtle.sign("Ed25519", key, toBytes(data)))),
-        catch: () => fail("signature", "Signing failed."),
-      }),
+      attempt(
+        async () => b64urlEncode(new Uint8Array(await subtle.sign("Ed25519", key, toBytes(data)))),
+        fail("signature", "Signing failed."),
+      ),
     ),
   );
 
@@ -408,20 +373,12 @@ export const verifyBytes = (
 ): Effect.Effect<boolean, CryptoError> =>
   Effect.all([importPublicKey(publicKey), decodeB64(signature, "The signature")]).pipe(
     Effect.flatMap(([key, sig]) =>
-      Effect.tryPromise({
-        try: () => subtle.verify("Ed25519", key, sig, toBytes(data)),
-        catch: () => fail("signature", "Verification failed."),
-      }),
+      attempt(
+        () => subtle.verify("Ed25519", key, sig, toBytes(data)),
+        fail("signature", "Verification failed."),
+      ),
     ),
   );
-
-/** Verify an Ed25519 signature over the canonical manifest. Fails closed on any mismatch. */
-export const verifyManifest = (
-  manifest: PbManifest,
-  signature: string,
-  publicKey: string,
-): Effect.Effect<boolean, CryptoError> =>
-  verifyBytes(utf8(canonicalJson(manifest)), signature, publicKey);
 
 export interface EncryptInput {
   readonly archive: ArchivePayloadV1;
@@ -436,28 +393,31 @@ export interface EncryptInput {
   readonly random?: ((length: number) => Uint8Array) | undefined;
 }
 
-const defaultRandom = (length: number): Uint8Array => randomBytes(length);
+/** The AES-256-GCM parameters of a sealed archive. */
+const gcm = (iv: Bytes, aad: string) => ({
+  name: "AES-GCM",
+  iv,
+  additionalData: utf8(aad),
+  tagLength: 128,
+});
 
 export const encryptEnvelope = (input: EncryptInput): Effect.Effect<PbEnvelopeV1, CryptoError> =>
   Effect.gen(function* () {
-    const random = input.random ?? defaultRandom;
+    const random = (length: number) => toBytes((input.random ?? randomBytes)(length));
     if (!SHARE_ID_RE.test(input.shareId))
       return yield* fail("format", "The share id must be 22 base64url characters.");
-    const docKey = yield* decodeB64(input.docKey, "The document key");
-    if (docKey.length !== 32) return yield* fail("key", "The document key must be 32 bytes.");
-    const plaintext = utf8(canonicalJson(input.archive));
-    const packed = yield* compressAndPad(plaintext, input.pad);
-    const salt = toBytes(random(16));
-    const iv = toBytes(random(12));
+    const docKey = yield* decodeDocKey(input.docKey);
+    const packed = yield* compressAndPad(utf8(canonicalJson(input.archive)), input.pad);
+    const salt = random(16);
+    const iv = random(12);
     const withPassphrase = input.passphrase !== undefined;
-    const pbkdf2Salt = withPassphrase ? toBytes(random(16)) : undefined;
+    const pbkdf2Salt = withPassphrase ? random(16) : undefined;
     const keys = yield* deriveKeys({
       docKey,
       shareId: input.shareId,
       salt,
       passphrase: input.passphrase,
       pbkdf2Salt,
-      pbkdf2Iterations: withPassphrase ? PBKDF2_ITERATIONS : undefined,
     });
     const aadFields: AadFields = {
       fmt: ENVELOPE_FORMAT,
@@ -469,17 +429,10 @@ export const encryptEnvelope = (input: EncryptInput): Effect.Effect<PbEnvelopeV1
       contentType: ARCHIVE_CONTENT_TYPE,
     };
     const aad = aadOf(aadFields);
-    const sealed = yield* Effect.tryPromise({
-      try: async () =>
-        new Uint8Array(
-          await subtle.encrypt(
-            { name: "AES-GCM", iv, additionalData: utf8(aad), tagLength: 128 },
-            keys.content,
-            packed,
-          ),
-        ),
-      catch: () => fail("ciphertext", "Encryption failed."),
-    });
+    const sealed = yield* attempt(
+      async () => new Uint8Array(await subtle.encrypt(gcm(iv, aad), keys.content, packed)),
+      fail("ciphertext", "Encryption failed."),
+    );
     const body: PayloadFields = {
       salt: b64urlEncode(salt),
       ...(pbkdf2Salt === undefined
@@ -499,9 +452,12 @@ export const encryptEnvelope = (input: EncryptInput): Effect.Effect<PbEnvelopeV1
       expiresAt: input.expiresAt,
       kid: input.signer.kid,
     };
-    const signature = yield* signManifest(manifest, input.signer);
+    const signature = yield* signBytes(utf8(canonicalJson(manifest)), input.signer);
     return { ...aadFields, ...body, manifest, signature, kid: input.signer.kid };
   });
+
+/** The manifest fields that must equal their envelope twins. */
+const BOUND_KEYS = ["shareId", "version", "mode", "expiresAt", "kid"] as const;
 
 /** Check the signature and every binding between the manifest and the envelope. */
 export const verifyEnvelope = (
@@ -511,17 +467,14 @@ export const verifyEnvelope = (
   Effect.gen(function* () {
     const { manifest } = envelope;
     const bound =
-      manifest.shareId === envelope.shareId &&
-      manifest.version === envelope.version &&
-      manifest.mode === envelope.mode &&
-      manifest.expiresAt === envelope.expiresAt &&
-      manifest.kid === envelope.kid &&
+      BOUND_KEYS.every((key) => manifest[key] === envelope[key]) &&
       manifest.aadSha256 === sha256Hex(aadOf(envelope)) &&
       manifest.payloadSha256 === payloadSha256Of(envelope);
     if (!bound) return yield* fail("signature", "The manifest does not match the envelope.");
     const entry = publicKeys.find((candidate) => candidate.kid === envelope.kid);
     if (entry === undefined) return yield* fail("signature", "No public key matches the key id.");
-    const valid = yield* verifyManifest(manifest, envelope.signature, entry.publicKey);
+    const data = utf8(canonicalJson(manifest));
+    const valid = yield* verifyBytes(data, envelope.signature, entry.publicKey);
     if (!valid) return yield* fail("signature", "The signature is not valid.");
   });
 
@@ -542,13 +495,11 @@ export const decryptEnvelope = (
   Effect.gen(function* () {
     const { envelope } = input;
     yield* verifyEnvelope(envelope, input.publicKeys);
-    if (envelope.expiresAt !== null) {
-      const now = (input.now ?? new Date()).getTime();
-      if (!(now <= Date.parse(envelope.expiresAt)))
-        return yield* fail("expired", "This share has expired.");
+    const now = (input.now ?? new Date()).getTime();
+    if (envelope.expiresAt !== null && !(now <= Date.parse(envelope.expiresAt))) {
+      return yield* fail("expired", "This share has expired.");
     }
-    const docKey = yield* decodeB64(input.docKey, "The document key");
-    if (docKey.length !== 32) return yield* fail("key", "The document key must be 32 bytes.");
+    const docKey = yield* decodeDocKey(input.docKey);
     if (envelope.passphrase && input.passphrase === undefined) {
       return yield* fail("passphrase", "This share needs a passphrase.");
     }
@@ -568,22 +519,16 @@ export const decryptEnvelope = (
       pbkdf2Iterations: envelope.pbkdf2Iterations,
     });
     const reason = envelope.passphrase ? "passphrase" : "key";
-    const packed = yield* Effect.tryPromise({
-      try: async () =>
-        new Uint8Array(
-          await subtle.decrypt(
-            { name: "AES-GCM", iv, additionalData: utf8(aadOf(envelope)), tagLength: 128 },
-            keys.content,
-            sealed,
-          ),
-        ),
-      catch: () => fail(reason, "The key or passphrase is wrong, or the data changed."),
-    });
+    const packed = yield* attempt(
+      async () =>
+        new Uint8Array(await subtle.decrypt(gcm(iv, aadOf(envelope)), keys.content, sealed)),
+      fail(reason, "The key or passphrase is wrong, or the data changed."),
+    );
     const plaintext = yield* unpadAndDecompress(packed, envelope.padded);
-    const text = yield* Effect.try({
-      try: () => decoder.decode(plaintext),
-      catch: () => fail("format", "The archive is not UTF-8."),
-    });
+    const text = yield* attemptSync(
+      () => decoder.decode(plaintext),
+      fail("format", "The archive is not UTF-8."),
+    );
     return yield* decodeArchive(text).pipe(
       Effect.mapError(() => fail("format", "The archive does not match pb-archive-v1.")),
     );
@@ -596,6 +541,6 @@ export const buildWellKnownPubkeyJson = (publicKeys: ReadonlyArray<PublicKeyEntr
   `${canonicalJson({
     format: "pressbed-pubkey-v1",
     keys: [...publicKeys]
-      .sort((a, b) => (a.kid < b.kid ? -1 : a.kid > b.kid ? 1 : 0))
+      .sort((a, b) => byCodeUnit(a.kid, b.kid))
       .map((entry) => ({ kid: entry.kid, alg: "Ed25519", publicKey: entry.publicKey })),
   })}\n`;

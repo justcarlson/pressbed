@@ -2,12 +2,11 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Tabs } from "effect/ui/kit";
+import { defined } from "./button.ts";
+import type { PbOption } from "./select.ts";
 
-export interface PbTab {
-  readonly value: string;
-  readonly label: string;
-  readonly disabled?: boolean | undefined;
-}
+/** A tab has the same fields as a list option. */
+export type PbTab = PbOption;
 
 export interface PbTabsOptions<M, C extends View.Children<M>> {
   readonly key?: string | undefined;
@@ -24,7 +23,7 @@ export const PbTabs = <M, C extends View.Children<M> = []>(
   options: PbTabsOptions<M, C>,
 ) =>
   Tabs(h, {
-    ...(options.key === undefined ? {} : { key: options.key }),
+    ...defined({ key: options.key }),
     props: {
       value: options.value,
       tabs: options.tabs.map((tab) =>
@@ -44,7 +43,7 @@ export const PbTabs = <M, C extends View.Children<M> = []>(
         options.tabs.map((tab) =>
           tabs
             .panel({ element: h.div.class("pb-tab-panel"), value: tab.value })
-            ?.children(tab.value === options.value ? options.children : undefined),
+            ?.children(tab.value === options.value && options.children),
         ),
       ),
   });

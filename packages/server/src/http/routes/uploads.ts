@@ -29,7 +29,14 @@ import type { Doc } from "../../store/util.ts";
 import { readLargeJsonBody } from "../body.ts";
 import { stop } from "../context.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
-import { json, storageUnavailable, unauthorized } from "../reply.ts";
+import {
+  failJson,
+  json,
+  jsonError,
+  rateLimited,
+  storageUnavailable,
+  unauthorized,
+} from "../reply.ts";
 import { DRAFT_ID_RE, SANDBOX_LIMITS, WORKSPACE_RE, uploadGrants } from "../security.ts";
 import type { UploadGrant } from "../security.ts";
 import { apiIdentity, auditEvent, withRoles } from "../session.ts";
@@ -39,8 +46,6 @@ const { IDEMPOTENCY_KEY_RE, MAX_HTML_BYTES, MAX_PAGES_PER_UPLOAD, pagePathProble
 
 /** A `TypeError`, `UnicodeEncodeError` or stray `ValueError`: the reply is 400 "Upload metadata is invalid." */
 class MetadataInvalid extends Data.TaggedError("MetadataInvalid")<{}> {}
-
-const fail = (status: number, error: string) => stop(json(status, { ok: false, error }));
 
 const own = (payload: Doc, key: string): boolean => Object.hasOwn(payload, key);
 
@@ -261,11 +266,7 @@ const callerIdentity = (ctx: Ctx, anonymous: Doc): Effect.Effect<Doc, Early | St
 /** `rate_allowed`: count the request, or end the route with 429 and `Retry-After`. */
 const rateAllowed = (ctx: Ctx, key: string, maximum: number): Effect.Effect<void, Early> =>
   Effect.flatMap(ctx.shared.rateLimiter.allow(key, maximum, 60), (wait) =>
-    wait === 0
-      ? Effect.void
-      : stop(
-          json(429, { ok: false, error: "Rate limit exceeded." }, [["Retry-After", String(wait)]]),
-        ),
+    wait === 0 ? Effect.void : stop(rateLimited(wait)),
   );
 
 // --- POST /api/check ---------------------------------------------------------------------------
@@ -310,15 +311,13 @@ export const handleCheck = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> 
         return validate(pages);
       }).pipe(
         Effect.map(Option.some),
-        Effect.catchTag("ThemeError", (error) =>
+        Effect.catchTag("ThemeError", (problem) =>
           Effect.sync(() => {
             report["ok"] = false;
             report["issues"] = [
-              // oxlint-disable-next-line executor/no-unknown-error-message -- ThemeError is a typed error with a message
-              { level: "error", code: "invalid-input", message: error.message, count: 1 },
+              { level: "error", code: "invalid-input", message: problem.message, count: 1 },
             ];
-            // oxlint-disable-next-line executor/no-unknown-error-message -- ThemeError is a typed error with a message
-            report["errors"] = [error.message];
+            report["errors"] = [problem.message];
             report["warnings"] = [];
             return Option.none<ReturnType<typeof validate>>();
           }),
@@ -385,7 +384,7 @@ const uploadSharing = (
         continue;
       }
       if (anonymous) {
-        return yield* fail(403, "Sharing options require an authenticated account.");
+        return yield* failJson(403, "Sharing options require an authenticated account.");
       }
       raw[field] = payload[field];
     }
@@ -397,10 +396,16 @@ const uploadSharing = (
         return yield* new MetadataInvalid();
       }
       if (!Predicate.isString(visibility) || !Object.hasOwn(VISIBILITY_RANK, visibility)) {
-        return yield* fail(422, "visibility must be private, workspace, authenticated, or link.");
+        return yield* failJson(
+          422,
+          "visibility must be private, workspace, authenticated, or link.",
+        );
       }
       if ((VISIBILITY_RANK[visibility] ?? 0) > (VISIBILITY_RANK[auth.maxVisibility] ?? 0)) {
-        return yield* fail(422, `visibility exceeds the server maximum (${auth.maxVisibility}).`);
+        return yield* failJson(
+          422,
+          `visibility exceeds the server maximum (${auth.maxVisibility}).`,
+        );
       }
     }
     // Keep Python's key order: workspace, visibility, grants, then defaultWorkspace.
@@ -412,18 +417,17 @@ const uploadSharing = (
         : auth.policy.defaultWorkspace;
     if (present(workspace)) {
       if (!Predicate.isString(workspace) || !WORKSPACE_RE.test(workspace)) {
-        return yield* fail(422, "workspace must be a lowercase workspace name.");
+        return yield* failJson(422, "workspace must be a lowercase workspace name.");
       }
       // With no policy, /api/me lists the default workspace, so a named upload there works too.
       const openDefault = !auth.policy.configured && workspace === preferred;
       if (!(openDefault || workspaceAllowed(roles as Identity, workspace))) {
-        return yield* fail(403, "You cannot publish to that workspace.");
+        return yield* failJson(403, "You cannot publish to that workspace.");
       }
       sharing.workspace = workspace;
     }
-    if (present(visibility)) {
-      // oxlint-disable-next-line executor/no-redundant-primitive-cast -- `present` does not narrow the type
-      sharing.visibility = visibility as string;
+    if (typeof visibility === "string") {
+      sharing.visibility = visibility;
     }
     if ("grants" in raw) {
       sharing.grants = [];
@@ -434,7 +438,7 @@ const uploadSharing = (
         // Use the first workspace that /api/me and /connect show when the default is read-only.
         defaultWs = publishWorkspaces(roles as Identity, auth)[0] ?? defaultWs;
         if (!workspaceAllowed(roles as Identity, defaultWs)) {
-          return yield* fail(403, "You cannot publish to that workspace.");
+          return yield* failJson(403, "You cannot publish to that workspace.");
         }
       }
       sharing.defaultWorkspace = defaultWs;
@@ -442,7 +446,7 @@ const uploadSharing = (
     if ("grants" in raw) {
       const grants = uploadGrants(raw["grants"]);
       if (!grants.ok) {
-        return yield* fail(422, grants.error);
+        return yield* failJson(422, grants.error);
       }
       sharing.grants = grants.grants;
     }
@@ -458,7 +462,7 @@ const upload = (ctx: Ctx, identity: Doc) =>
     const accountId = String(identity["accountId"]);
     const payload = yield* readLargeJsonBody(ctx);
     const extracted = yield* extractUploadPages(payload).pipe(
-      Effect.catchTag("ThemeError", (error) => fail(422, error.message)),
+      Effect.catchTag("ThemeError", (error) => failJson(422, error.message)),
     );
     const withContent = own(payload, "content");
     const bundled = withContent ? undefined : bundlePages(extracted.pages);
@@ -477,23 +481,23 @@ const upload = (ctx: Ctx, identity: Doc) =>
     const slug = own(payload, "slug") ? normalizeSlug(payload["slug"]) : undefined;
     if (slug !== undefined) {
       if (accountId === "anonymous") {
-        return yield* fail(403, "Custom URLs require an authenticated account.");
+        return yield* failJson(403, "Custom URLs require an authenticated account.");
       }
       const problem = slugProblem(slug);
       if (problem !== undefined) {
-        return yield* fail(422, problem);
+        return yield* failJson(422, problem);
       }
     }
     const filename = payload["filename"] ?? null;
     const draftId = payload["draftId"] ?? null;
     if (filename !== null && !Predicate.isString(filename)) {
-      return yield* fail(400, "filename must be a string.");
+      return yield* failJson(400, "filename must be a string.");
     }
     if (Predicate.isString(filename) && hasLoneSurrogate(filename)) {
-      return yield* fail(400, "filename contains invalid Unicode.");
+      return yield* failJson(400, "filename contains invalid Unicode.");
     }
     if (draftId !== null && (!Predicate.isString(draftId) || !DRAFT_ID_RE.test(draftId))) {
-      return yield* fail(400, "draftId is invalid.");
+      return yield* failJson(400, "draftId is invalid.");
     }
     const roles: Doc = (yield* withRoles(ctx, identity)) ?? {};
     const creatingNew =
@@ -501,18 +505,18 @@ const upload = (ctx: Ctx, identity: Doc) =>
     const sharing = yield* uploadSharing(ctx, identity, payload, roles, creatingNew);
     const requestKey = ctx.header("Idempotency-Key") ?? null;
     if (requestKey !== null && !IDEMPOTENCY_KEY_RE.test(requestKey)) {
-      return yield* fail(400, "Idempotency-Key is invalid.");
+      return yield* failJson(400, "Idempotency-Key is invalid.");
     }
     let tags: ReadonlyArray<string> | null = null;
     if (present(payload["tags"])) {
       tags = yield* normalizeTagList(payload["tags"]).pipe(
-        Effect.catchTag("InvalidInput", (error) => fail(422, error.message)),
+        Effect.catchTag("InvalidInput", (error) => failJson(422, error.message)),
       );
     }
     let favorite: boolean | null = null;
     if (present(payload["favorite"])) {
       if (typeof payload["favorite"] !== "boolean") {
-        return yield* fail(400, "favorite must be true or false.");
+        return yield* failJson(400, "favorite must be true or false.");
       }
       favorite = payload["favorite"];
     }
@@ -594,12 +598,9 @@ export const handleUpload = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError>
     yield* rateAllowed(ctx, "upload-key:" + String(identity["apiKeyId"]), config.uploadKeyLimit);
     return yield* upload(ctx, identity).pipe(
       Effect.catchTags({
-        MetadataInvalid: () =>
-          Effect.succeed(json(400, { ok: false, error: "Upload metadata is invalid." })),
-        InvalidInput: () =>
-          Effect.succeed(json(400, { ok: false, error: "Upload metadata is invalid." })),
-        IdempotencyConflict: (error) =>
-          Effect.succeed(json(409, { ok: false, error: error.message })),
+        MetadataInvalid: () => Effect.succeed(jsonError(400, "Upload metadata is invalid.")),
+        InvalidInput: () => Effect.succeed(jsonError(400, "Upload metadata is invalid.")),
+        IdempotencyConflict: (error) => Effect.succeed(jsonError(409, error.message)),
         ConflictError: (error) =>
           Effect.succeed(
             json(409, {
@@ -608,17 +609,13 @@ export const handleUpload = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError>
               ...(error.code ? { code: error.code } : {}),
             }),
           ),
-        NotFoundError: (error) =>
-          Effect.succeed(json(404, { ok: false, error: keyErrorText(error.message) })),
+        NotFoundError: (error) => Effect.succeed(jsonError(404, keyErrorText(error.message))),
         // `PermissionError` is an `OSError`, so Python answers 503 like a storage failure.
         StorageError: () => Effect.succeed(storageUnavailable()),
         PermissionDenied: () => Effect.succeed(storageUnavailable()),
         // `PolicyLimit` is a plain `Exception`: the catch-all answers 500.
-        PolicyLimit: () =>
-          Effect.succeed(json(500, { ok: false, error: "Internal server error." })),
+        PolicyLimit: () => Effect.succeed(jsonError(500, "Internal server error.")),
       }),
-      Effect.catchDefect(() =>
-        Effect.succeed(json(500, { ok: false, error: "Internal server error." })),
-      ),
+      Effect.catchDefect(() => Effect.succeed(jsonError(500, "Internal server error."))),
     );
   });

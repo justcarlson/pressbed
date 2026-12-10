@@ -10,15 +10,14 @@ import { StorageError } from "../../store/errors.ts";
 import type { StoreError } from "../../store/errors.ts";
 import { cleanText, tokenUrlsafe, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
-import { rstripSlash } from "../../web/pyx.ts";
 import { renderNotice } from "../../ui/document.ts";
 import { pageReply } from "../../ui/reply.ts";
 import { themeOf } from "../../ui/session.ts";
 import { readControlBody } from "../body.ts";
 import { empty } from "../context.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
-import { parseQs } from "../pyurl.ts";
-import { json } from "../reply.ts";
+import { parseQs } from "@pressbed/themes/pyurl";
+import { json, queryValues } from "../reply.ts";
 import {
   OIDC_FLOW_TTL,
   constantTimeEqual,
@@ -52,18 +51,13 @@ export const claimPath = (claims: Doc, path: string): unknown => {
 };
 
 export const oidcRedirectUri = (ctx: Ctx): string =>
-  `${rstripSlash(ctx.baseUrl)}/auth/oidc/callback`;
+  `${ctx.baseUrl.replace(/\/+$/u, "")}/auth/oidc/callback`;
 
 /** The first value of a query field, like `(query.get(key) or [""])[0]`. */
 const firstValue = (query: Record<string, Array<string>>, key: string): string =>
   query[key]?.[0] ?? "";
 
 /** The last value of every query field. */
-const lastValues = (query: Record<string, Array<string>>): Record<string, string> =>
-  Object.fromEntries(
-    Object.entries(query).map(([key, values]) => [key, values[values.length - 1] ?? ""]),
-  );
-
 /** `oidc_denied`: a generic 403 that clears the flow cookies and audits the reason. */
 export const oidcDenied = (
   ctx: Ctx,
@@ -141,7 +135,7 @@ const oidcCallback = (
   Effect.gen(function* () {
     const { store, config } = ctx.shared;
     yield* rateAllowed(ctx, `login:${ctx.sourceIp}`, 20);
-    const query = lastValues(parseQs(ctx.query));
+    const query = queryValues(ctx.query);
     const flow = readSigned(
       cookieValue(ctx, Brand.OIDC_COOKIE, Brand.LEGACY_OIDC_COOKIE),
       purposeKey(ctx, "oidc-flow"),

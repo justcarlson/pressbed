@@ -16,16 +16,11 @@ import { publicInitMain } from "./public-init.ts";
 import { defaultBaseUrl, lookupApiKey } from "./state.ts";
 import { UPLOAD_USAGE, uploadMain } from "./upload.ts";
 
-const PUBLIC_SHARE_COMMANDS: ReadonlySet<string> = new Set([
-  "publish-public",
-  "revoke-public",
-  "sweep-expired",
-  "open",
-  "export-capsule",
-  "list-public",
-  "keygen",
-  "deploy-sandbox",
-]);
+const PUBLIC_SHARE_COMMANDS: ReadonlySet<string> = new Set(
+  "publish-public revoke-public sweep-expired open export-capsule list-public keygen deploy-sandbox".split(
+    " ",
+  ),
+);
 /** These two read a private draft, so they get the stored key for their server. */
 const PUBLIC_SHARE_DRAFT_COMMANDS: ReadonlySet<string> = new Set([
   "publish-public",

@@ -9,9 +9,9 @@
  * frame, so a link cannot navigate. It rewrites in-page `#id` links to `about:srcdoc#id`, lifts
  * external links out of the HTML into the encrypted archive, and removes every other `href`.
  */
-import { Effect } from "effect";
+import { Array as Arr, Effect, Order, Predicate } from "effect";
 import { parse } from "parse5";
-import type { DefaultTreeAdapterMap } from "parse5";
+import type { DefaultTreeAdapterMap, Token } from "parse5";
 import { MAX_PAGES_PER_UPLOAD, validateHtmlDetailed } from "@pressbed/core/html-validator";
 import { pagePathProblem } from "@pressbed/core/schemas";
 import { render } from "@pressbed/themes/render";
@@ -46,29 +46,34 @@ const extensionOf = (path: string): string => {
   return dot === -1 ? "" : path.slice(dot).toLowerCase();
 };
 
-const htmlPathOf = (path: string): string => {
-  const ext = extensionOf(path);
-  return ext === "" ? `${path}.html` : `${path.slice(0, path.length - ext.length)}.html`;
-};
+const htmlPathOf = (path: string): string =>
+  `${path.slice(0, path.length - extensionOf(path).length)}.html`;
+
+/** How each source extension renders. `html` passes through as it is. */
+const SOURCE_FORMATS = new Map<string, "html" | "markdown" | "text">([
+  [".html", "html"],
+  [".htm", "html"],
+  [".md", "markdown"],
+  [".markdown", "markdown"],
+  [".txt", "text"],
+]);
 
 const renderPage = (
   source: SourcePage,
   theme: string | undefined,
 ): Effect.Effect<string, PrepError> => {
-  const ext = extensionOf(source.path);
-  if (ext === ".html" || ext === ".htm") return Effect.succeed(source.content);
-  if (ext === ".md" || ext === ".markdown" || ext === ".txt") {
-    return render(source.content, {
-      format: ext === ".txt" ? "text" : "markdown",
-      filename: source.path,
-      theme,
-    }).pipe(
-      Effect.map((rendered) => rendered.doc),
-      Effect.mapError((failure) => prepFail(`Could not render ${source.path}: ${failure.message}`)),
-    );
+  const format = SOURCE_FORMATS.get(extensionOf(source.path));
+  if (format === undefined) {
+    return Effect.fail(prepFail(`${source.path} is not HTML, Markdown or text.`));
   }
-  return Effect.fail(prepFail(`${source.path} is not HTML, Markdown or text.`));
+  if (format === "html") return Effect.succeed(source.content);
+  return render(source.content, { format, filename: source.path, theme }).pipe(
+    Effect.map((rendered) => rendered.doc),
+    Effect.mapError((failure) => prepFail(`Could not render ${source.path}: ${failure.message}`)),
+  );
 };
+
+const byPath = Order.mapInput(Order.String, (source: SourcePage) => source.path);
 
 export const prepareSources = (
   sources: ReadonlyArray<SourcePage>,
@@ -80,10 +85,8 @@ export const prepareSources = (
       return yield* prepFail(`A share holds at most ${MAX_PAGES_PER_UPLOAD} pages.`);
     }
     const pages: Record<string, string> = {};
-    let firstTitle = "";
-    for (const source of [...sources].sort((a, b) =>
-      a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
-    )) {
+    const titles: Array<string | null> = [];
+    for (const source of Arr.sort(sources, byPath)) {
       const path = htmlPathOf(source.path);
       const problem = pagePathProblem(path);
       if (problem !== undefined) return yield* prepFail(problem);
@@ -95,18 +98,18 @@ export const prepareSources = (
         return yield* prepFail(`${path} failed validation: ${verdict.errors.join(" ")}`);
       }
       pages[path] = doc;
-      if (firstTitle === "" && verdict.title !== null) firstTitle = verdict.title;
+      titles.push(verdict.title);
     }
     const names = Object.keys(pages);
     const requested = options.entry === undefined ? undefined : htmlPathOf(options.entry);
     const entry = requested ?? (names.includes("index.html") ? "index.html" : (names[0] ?? ""));
     if (!(entry in pages)) return yield* prepFail(`The entry page ${entry} is not in the share.`);
-    const override = options.titleOverride?.trim() ?? "";
-    const title = override !== "" ? override : firstTitle === "" ? entry : firstTitle;
+    // The override, else the first page title, else the entry path.
+    const title = [options.titleOverride?.trim(), ...titles].find(Predicate.isTruthy) ?? entry;
     return { entry, pages, externalLinks: [], title };
   });
 
-// --- Mode 1 link handling ---------------------------------------------------------------------
+// --- Shared edit plumbing ---------------------------------------------------------------------
 
 type Node = DefaultTreeAdapterMap["node"];
 type Element = DefaultTreeAdapterMap["element"];
@@ -124,9 +127,12 @@ const textOf = (node: Node): string =>
     .map((child) => ("value" in child && !isElement(child) ? child.value : textOf(child)))
     .join("");
 
+const attrValue = (node: Element, name: string): string | undefined =>
+  node.attrs.find((attr) => attr.name === name)?.value;
+
 const LINK_TAGS = new Set(["a", "area"]);
 const LISTED_SCHEME_RE = /^(?:https?:|mailto:|tel:)/iu;
-const FRAGMENT_RE = /^#[^\s"'<>]*$/u;
+const FRAGMENT_RE = /^#[^\s"'<>]+$/u;
 const MAX_LABEL = 160;
 
 interface Edit {
@@ -134,6 +140,23 @@ interface Edit {
   readonly end: number;
   readonly text: string;
 }
+
+const editAt = (location: Token.Location, text: string): Edit => ({
+  start: location.startOffset,
+  end: location.endOffset,
+  text,
+});
+
+/** Parse `html`, let `collect` list the edits, and apply them from the end backwards. */
+const rewriteHtml = (html: string, collect: (document: Node, edits: Edit[]) => void): string => {
+  const edits: Edit[] = [];
+  collect(parse(html, { sourceCodeLocationInfo: true }), edits);
+  let out = html;
+  for (const edit of edits.sort((a, b) => b.start - a.start)) {
+    out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
+  }
+  return out;
+};
 
 const attrEscape = (value: string): string =>
   value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
@@ -143,71 +166,51 @@ const labelOf = (element: Element, href: string): string => {
   return (text === "" ? href : text).slice(0, MAX_LABEL);
 };
 
-interface HrefAttr {
-  /** The name as written in the source: `href` or `xlink:href`. */
-  readonly name: string;
-  readonly value: string;
-  readonly start: number;
-  readonly end: number;
-}
-
 /**
  * Every link attribute of an `<a>` or `<area>`: `href`, and `xlink:href` on an SVG `<a>`. Parse5
- * gives the second the name `href` and the prefix `xlink`. The plain one comes first, because a
- * browser reads `href` before `xlink:href`.
+ * gives the second the name `href` and the prefix `xlink`. Each `name` is as written in the
+ * source and each `value` is trimmed. The plain one comes first, because a browser reads `href`
+ * before `xlink:href`.
  */
-const hrefAttrsOf = (node: Element): ReadonlyArray<HrefAttr> => {
-  const found: HrefAttr[] = [];
-  for (const attr of node.attrs) {
-    if (attr.name !== "href") continue;
-    const name = attr.prefix === undefined || attr.prefix === "" ? "href" : `${attr.prefix}:href`;
-    const location = node.sourceCodeLocation?.attrs?.[name];
-    if (location === undefined) continue;
-    found.push({ name, value: attr.value, start: location.startOffset, end: location.endOffset });
-  }
-  return found.sort((a, b) => Number(b.name === "href") - Number(a.name === "href"));
-};
+const hrefAttrsOf = (node: Element) =>
+  node.attrs
+    .filter((attr) => attr.name === "href")
+    .flatMap((attr) => {
+      const name = attr.prefix ? `${attr.prefix}:href` : "href";
+      const location = node.sourceCodeLocation?.attrs?.[name];
+      return location === undefined ? [] : [{ name, value: attr.value.trim(), location }];
+    })
+    .sort((a, b) => Number(b.name === "href") - Number(a.name === "href"));
+
+// --- Mode 1 link handling ---------------------------------------------------------------------
 
 const collectEdits = (node: Node, links: Map<string, ExternalLink>, edits: Edit[]): void => {
   if (isElement(node) && LINK_TAGS.has(node.tagName)) {
     let extracted = false;
-    for (const href of hrefAttrsOf(node)) {
-      const value = href.value.trim();
-      const span = { start: href.start, end: href.end };
-      if (FRAGMENT_RE.test(value) && value.length > 1) {
-        edits.push({ ...span, text: `${href.name}="about:srcdoc${attrEscape(value)}"` });
+    for (const { name, value, location } of hrefAttrsOf(node)) {
+      if (FRAGMENT_RE.test(value)) {
+        edits.push(editAt(location, `${name}="about:srcdoc${attrEscape(value)}"`));
       } else if (LISTED_SCHEME_RE.test(value) && !extracted) {
         extracted = true;
-        const known = links.get(value);
-        const index = known === undefined ? links.size : [...links.keys()].indexOf(value);
-        if (known === undefined) links.set(value, { label: labelOf(node, value), href: value });
-        edits.push({ ...span, text: `data-pb-ext="${index}"` });
+        if (!links.has(value)) links.set(value, { label: labelOf(node, value), href: value });
+        edits.push(editAt(location, `data-pb-ext="${[...links.keys()].indexOf(value)}"`));
       } else {
-        edits.push({ ...span, text: "" });
+        edits.push(editAt(location, ""));
       }
     }
   }
   for (const child of childrenOf(node)) collectEdits(child, links, edits);
 };
 
-/** Rewrite one page. External links are added to `links`, which is shared across pages. */
-const neutralizePage = (html: string, links: Map<string, ExternalLink>): string => {
-  const document = parse(html, { sourceCodeLocationInfo: true });
-  const edits: Edit[] = [];
-  collectEdits(document, links, edits);
-  let out = html;
-  for (const edit of edits.sort((a, b) => b.start - a.start)) {
-    out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
-  }
-  return out;
-};
-
 /** Apply the Mode 1 link rules to every page. The input is not changed. */
 export const neutralizeLinks = (doc: PreparedDoc): PreparedDoc => {
+  // External links are shared across pages.
   const links = new Map<string, ExternalLink>(doc.externalLinks.map((link) => [link.href, link]));
   const pages: Record<string, string> = {};
   for (const path of Object.keys(doc.pages).sort()) {
-    pages[path] = neutralizePage(doc.pages[path] ?? "", links);
+    pages[path] = rewriteHtml(doc.pages[path] ?? "", (document, edits) =>
+      collectEdits(document, links, edits),
+    );
   }
   return { ...doc, pages, externalLinks: [...links.values()] };
 };
@@ -218,16 +221,12 @@ export const neutralizeLinks = (doc: PreparedDoc): PreparedDoc => {
 const CHROME_TAGS = new Set(["tailplan-bar", "pressbed-bar"]);
 const EXECUTABLE_TYPES = new Set(["", "text/javascript", "application/javascript", "module"]);
 const EVENT_ATTR_RE = /^on[a-z]+$/iu;
-const SCHEME_RE = /^[a-z][a-z0-9+.-]*:/iu;
+/** A value that is never an internal page link: empty, query or fragment only, `//host`, or a scheme. */
+const NOT_INTERNAL_RE = /^(?:$|[?#]|\/\/|[a-z][a-z0-9+.-]*:)/iu;
 
 export interface PublicPrepNote {
   readonly page: string;
   readonly what: "chrome" | "script" | "event-handler";
-}
-
-export interface PublicPrepOptions {
-  /** Keep validated inline scripts so the page can run inside the cross-origin sandbox runner. */
-  readonly preserveScripts?: boolean | undefined;
 }
 
 export interface PublicPrepResult {
@@ -243,41 +242,53 @@ export interface PublicPrepResult {
 
 /** The clean URL of a bundle path, relative to the bundle root: `a/b.html` is `a/b`, `a/index.html` is `a/`. */
 const cleanUrlOf = (outPath: string): string => {
-  if (outPath === "index.html") return "";
-  if (outPath.endsWith("/index.html"))
-    return outPath.slice(0, outPath.length - "index.html".length);
-  return outPath.slice(0, outPath.length - ".html".length);
+  const suffix = /(?:^|\/)index\.html$/u.test(outPath) ? "index.html" : ".html";
+  return outPath.slice(0, outPath.length - suffix.length);
 };
 
-const dirOf = (path: string): string =>
-  path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+const dirOf = (path: string): string => path.slice(0, Math.max(path.lastIndexOf("/"), 0));
+
+const segments = (path: string): string[] => path.split("/").filter((part) => part !== "");
 
 const normalizeJoin = (dir: string, relative: string): string | undefined => {
-  const parts = dir === "" ? [] : dir.split("/");
-  for (const part of relative.split("/")) {
-    if (part === "" || part === ".") continue;
-    if (part === "..") {
-      if (parts.length === 0) return undefined;
-      parts.pop();
-    } else parts.push(part);
+  const parts = segments(dir);
+  for (const part of segments(relative)) {
+    if (part !== "..") {
+      if (part !== ".") parts.push(part);
+    } else if (parts.pop() === undefined) return undefined;
   }
   return parts.join("/");
 };
 
 /** The shortest relative URL from the folder `fromDir` to the clean URL `target`. */
 const relativeUrl = (fromDir: string, target: string): string => {
-  const from = fromDir === "" ? [] : fromDir.split("/");
-  const to = target.split("/");
-  const trailing = target === "" || target.endsWith("/");
-  const toParts = to.filter((part) => part !== "");
+  const from = segments(fromDir);
+  const to = segments(target);
   let common = 0;
-  while (common < from.length && common < toParts.length && from[common] === toParts[common])
-    common += 1;
-  const up = from.slice(common).map(() => "..");
-  const down = toParts.slice(common);
-  const joined = [...up, ...down].join("/");
+  while (common < from.length && from[common] === to[common]) common += 1;
+  const joined = [...from.slice(common).map(() => ".."), ...to.slice(common)].join("/");
   if (joined === "") return "./";
-  return trailing ? `${joined}/` : joined;
+  // A folder target (`""` or `a/`) keeps its trailing slash.
+  return /(?:^|\/)$/u.test(target) ? `${joined}/` : joined;
+};
+
+/** An internal `.html` link as an extensionless clean URL. Other links stay as they are. */
+const rewriteInternal = (
+  value: string,
+  page: string,
+  outputs: Readonly<Record<string, string>>,
+): string | undefined => {
+  if (NOT_INTERNAL_RE.test(value)) return undefined;
+  const cut = value.search(/[?#]|$/u);
+  const pathPart = value.slice(0, cut);
+  const resolved = normalizeJoin(dirOf(page), pathPart);
+  if (resolved === undefined) return undefined;
+  const key = pathPart.endsWith("/") ? `${resolved}/index.html`.replace(/^\//u, "") : resolved;
+  const target = [key, `${key}.html`, `${key}/index.html`]
+    .map((candidate) => outputs[candidate])
+    .find(Predicate.isNotUndefined);
+  if (target === undefined) return undefined;
+  return relativeUrl(dirOf(outputs[page] ?? page), cleanUrlOf(target)) + value.slice(cut);
 };
 
 interface PublicEditCtx {
@@ -290,127 +301,87 @@ interface PublicEditCtx {
   readonly navs: Set<string>;
 }
 
+const removeAs = (ctx: PublicEditCtx, location: Token.Location, what: PublicPrepNote["what"]) => {
+  ctx.edits.push(editAt(location, ""));
+  ctx.notes.push({ page: ctx.page, what });
+};
+
+/** Why a whole element leaves a public page, or `undefined` when it stays. */
+const removedAs = (node: Element, keepScripts: boolean): PublicPrepNote["what"] | undefined => {
+  if (CHROME_TAGS.has(node.tagName)) return "chrome";
+  if (node.tagName !== "script") return undefined;
+  const type = (attrValue(node, "type") ?? "").trim().toLowerCase();
+  const executable = !keepScripts && EXECUTABLE_TYPES.has(type);
+  return attrValue(node, "src") !== undefined || executable ? "script" : undefined;
+};
+
+/** What an external link needs: a `_blank` target and `noopener noreferrer`. `undefined` is fine. */
+const BLANK_TARGET_FIXES: ReadonlyArray<
+  readonly [string, (value: string | undefined) => string | undefined]
+> = [
+  ["target", (value) => (value?.trim().toLowerCase() === "_blank" ? undefined : "_blank")],
+  [
+    "rel",
+    (value) => {
+      const tokens = (value ?? "").split(/\s+/u).filter((token) => token !== "");
+      const lower = new Set(tokens.map((token) => token.toLowerCase()));
+      const missing = ["noopener", "noreferrer"].filter((token) => !lower.has(token));
+      return missing.length === 0 ? undefined : [...tokens, ...missing].join(" ");
+    },
+  ],
+];
+
 const ensureBlankTarget = (node: Element, ctx: PublicEditCtx): void => {
   const where = node.sourceCodeLocation;
   const startTag = where?.startTag;
   if (startTag === undefined) return;
-  const targetAttr = node.attrs.find((a) => a.name === "target");
-  const relAttr = node.attrs.find((a) => a.name === "rel");
   const extra: string[] = [];
-
-  if (targetAttr === undefined) {
-    extra.push('target="_blank"');
-  } else if (targetAttr.value.trim().toLowerCase() !== "_blank") {
-    const loc = where?.attrs?.["target"];
-    if (loc !== undefined) {
-      ctx.edits.push({ start: loc.startOffset, end: loc.endOffset, text: 'target="_blank"' });
-    }
+  for (const [name, fix] of BLANK_TARGET_FIXES) {
+    const current = attrValue(node, name);
+    const fixed = fix(current);
+    if (fixed === undefined) continue;
+    const text = `${name}="${attrEscape(fixed)}"`;
+    const location = where?.attrs?.[name];
+    if (current === undefined) extra.push(text);
+    else if (location !== undefined) ctx.edits.push(editAt(location, text));
   }
+  if (extra.length === 0) return;
+  const selfClosing = ctx.html.slice(startTag.startOffset, startTag.endOffset).endsWith("/>");
+  const closeAt = startTag.endOffset - (selfClosing ? 2 : 1);
+  ctx.edits.push({ start: closeAt, end: closeAt, text: ` ${extra.join(" ")}` });
+};
 
-  if (relAttr === undefined) {
-    extra.push('rel="noopener noreferrer"');
-  } else {
-    const tokens = relAttr.value.split(/\s+/u).filter((t) => t !== "");
-    const lower = new Set(tokens.map((t) => t.toLowerCase()));
-    const merged = [...tokens];
-    if (!lower.has("noopener")) merged.push("noopener");
-    if (!lower.has("noreferrer")) merged.push("noreferrer");
-    if (merged.length !== tokens.length) {
-      const loc = where?.attrs?.["rel"];
-      if (loc !== undefined) {
-        ctx.edits.push({
-          start: loc.startOffset,
-          end: loc.endOffset,
-          text: `rel="${attrEscape(merged.join(" "))}"`,
-        });
-      }
-    }
+const publicLinkEdits = (node: Element, ctx: PublicEditCtx): void => {
+  const hrefs = hrefAttrsOf(node);
+  // With scripts kept, the first internal link also names its target for the sandbox runner.
+  let navPending = ctx.keepScripts;
+  for (const { name, value, location } of hrefs) {
+    const rewritten = rewriteInternal(value, ctx.page, ctx.outputs);
+    if (rewritten === undefined) continue;
+    const escaped = attrEscape(rewritten);
+    const navAttr = navPending ? ` data-pb-nav="${escaped}"` : "";
+    if (navPending) ctx.navs.add(rewritten);
+    navPending = false;
+    ctx.edits.push(editAt(location, `${name}="${escaped}"${navAttr}`));
   }
-
-  if (extra.length > 0) {
-    const closeAt = ctx.html.slice(startTag.startOffset, startTag.endOffset).endsWith("/>")
-      ? startTag.endOffset - 2
-      : startTag.endOffset - 1;
-    ctx.edits.push({ start: closeAt, end: closeAt, text: ` ${extra.join(" ")}` });
+  if (ctx.keepScripts && hrefs.some((href) => LISTED_SCHEME_RE.test(href.value))) {
+    ensureBlankTarget(node, ctx);
   }
 };
 
 const publicEdits = (node: Node, ctx: PublicEditCtx): void => {
   if (isElement(node)) {
     const where = node.sourceCodeLocation ?? undefined;
-    if (CHROME_TAGS.has(node.tagName) && where !== undefined) {
-      ctx.edits.push({ start: where.startOffset, end: where.endOffset, text: "" });
-      ctx.notes.push({ page: ctx.page, what: "chrome" });
-      return;
+    const removed = removedAs(node, ctx.keepScripts);
+    if (removed !== undefined && where !== undefined) return removeAs(ctx, where, removed);
+    const handlers = ctx.keepScripts ? [] : node.attrs.filter((a) => EVENT_ATTR_RE.test(a.name));
+    for (const attr of handlers) {
+      const location = where?.attrs?.[attr.name];
+      if (location !== undefined) removeAs(ctx, location, "event-handler");
     }
-    if (node.tagName === "script" && where !== undefined) {
-      const type = (node.attrs.find((attr) => attr.name === "type")?.value ?? "")
-        .trim()
-        .toLowerCase();
-      const external = node.attrs.some((attr) => attr.name === "src");
-      if (external || (!ctx.keepScripts && EXECUTABLE_TYPES.has(type))) {
-        ctx.edits.push({ start: where.startOffset, end: where.endOffset, text: "" });
-        ctx.notes.push({ page: ctx.page, what: "script" });
-        return;
-      }
-    }
-    if (!ctx.keepScripts) {
-      for (const attr of node.attrs) {
-        const location = where?.attrs?.[attr.name];
-        if (location !== undefined && EVENT_ATTR_RE.test(attr.name)) {
-          ctx.edits.push({ start: location.startOffset, end: location.endOffset, text: "" });
-          ctx.notes.push({ page: ctx.page, what: "event-handler" });
-        }
-      }
-    }
-    if (LINK_TAGS.has(node.tagName)) {
-      let hasExternal = false;
-      let addedNav = false;
-      for (const href of hrefAttrsOf(node)) {
-        const trimmed = href.value.trim();
-        const rewritten = rewriteInternal(trimmed, ctx.page, ctx.outputs);
-        if (rewritten !== undefined) {
-          const escaped = attrEscape(rewritten);
-          const navAttr = ctx.keepScripts && !addedNav ? ` data-pb-nav="${escaped}"` : "";
-          if (ctx.keepScripts && !addedNav) {
-            addedNav = true;
-            ctx.navs.add(rewritten);
-          }
-          ctx.edits.push({
-            start: href.start,
-            end: href.end,
-            text: `${href.name}="${escaped}"${navAttr}`,
-          });
-        } else if (ctx.keepScripts && LISTED_SCHEME_RE.test(trimmed)) {
-          hasExternal = true;
-        }
-      }
-      if (hasExternal) ensureBlankTarget(node, ctx);
-    }
+    if (LINK_TAGS.has(node.tagName)) publicLinkEdits(node, ctx);
   }
   for (const child of childrenOf(node)) publicEdits(child, ctx);
-};
-
-/** An internal `.html` link as an extensionless clean URL. Other links stay as they are. */
-const rewriteInternal = (
-  value: string,
-  page: string,
-  outputs: Readonly<Record<string, string>>,
-): string | undefined => {
-  if (value === "" || value.startsWith("#") || value.startsWith("//") || SCHEME_RE.test(value))
-    return undefined;
-  const cut = value.search(/[?#]/u);
-  const pathPart = cut === -1 ? value : value.slice(0, cut);
-  const tail = cut === -1 ? "" : value.slice(cut);
-  if (pathPart === "") return undefined;
-  const resolved = normalizeJoin(dirOf(page), pathPart);
-  if (resolved === undefined) return undefined;
-  const key = pathPart.endsWith("/") ? `${resolved}/index.html`.replace(/^\//u, "") : resolved;
-  const target = outputs[key] ?? outputs[`${key}.html`] ?? outputs[`${key}/index.html`];
-  if (target === undefined) return undefined;
-  const clean = cleanUrlOf(target);
-  const outDir = dirOf(outputs[page] ?? page);
-  return relativeUrl(outDir, clean) + tail;
 };
 
 /**
@@ -422,17 +393,17 @@ const rewriteInternal = (
  */
 export const preparePublicPages = (
   doc: PreparedDoc,
-  options: PublicPrepOptions = {},
+  options: { readonly preserveScripts?: boolean | undefined } = {},
 ): Effect.Effect<PublicPrepResult, PrepError> =>
   Effect.gen(function* () {
-    const outputs: Record<string, string> = {};
-    for (const path of Object.keys(doc.pages))
-      outputs[path] = path === doc.entry ? "index.html" : path;
     if (doc.entry !== "index.html" && "index.html" in doc.pages) {
       return yield* prepFail(
         "A page named index.html and a different entry page cannot share one bundle.",
       );
     }
+    const outputs: Record<string, string> = {};
+    for (const path of Object.keys(doc.pages))
+      outputs[path] = path === doc.entry ? "index.html" : path;
     const pages: Record<string, string> = {};
     const notes: PublicPrepNote[] = [];
     const scriptedPages = new Set<string>();
@@ -440,21 +411,10 @@ export const preparePublicPages = (
     for (const page of Object.keys(doc.pages).sort()) {
       const html = doc.pages[page] ?? "";
       const keepScripts = options.preserveScripts === true && validateHtmlDetailed(html).hasScripts;
-      const edits: Edit[] = [];
       const navs = new Set<string>();
-      publicEdits(parse(html, { sourceCodeLocationInfo: true }), {
-        html,
-        page,
-        outputs,
-        keepScripts,
-        edits,
-        notes,
-        navs,
-      });
-      let out = html;
-      for (const edit of edits.sort((a, b) => b.start - a.start)) {
-        out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
-      }
+      const out = rewriteHtml(html, (document, edits) =>
+        publicEdits(document, { html, page, outputs, keepScripts, edits, notes, navs }),
+      );
       const verdict = validateHtmlDetailed(out);
       if (!verdict.ok)
         return yield* prepFail(

@@ -1,34 +1,45 @@
-/* oxlint-disable executor/no-try-catch-or-throw -- node fs boundary: a failed config write is one failure */
 /**
  * `pressbed public init` sets up public sharing on the operator's machine: it makes an Ed25519
  * signing key, writes a private `config.json` and prints the server settings and the next command.
  * It needs no Cloudflare token. Options have guided defaults, so only `--host` is needed.
  */
 import { Effect, Schema } from "effect";
-import { chmodSync, existsSync, lstatSync, mkdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { generateEd25519KeyPair } from "@pressbed/public-share/crypto";
 import { Host, Kid, SandboxOrigin } from "@pressbed/public-share/schema";
-import { flag, isParsed, one, parseArgv } from "./args.ts";
-import type { ArgSpec } from "./args.ts";
-import { atomicWrite, attempt, envVar, shellQuote, stateJson } from "./base.ts";
+import { flag, one, opts } from "./args.ts";
+import type { ArgSpec, Parsed } from "./args.ts";
+import {
+  atomicWrite,
+  attempt,
+  emitJson,
+  ensureDir,
+  envVar,
+  expandUser,
+  isLink,
+  runCommand,
+  shellQuote,
+  stateJson,
+} from "./base.ts";
 import type { Ctx, Failure } from "./base.ts";
-import { emitJson, fail, report, usageError } from "./connect.ts";
-import { expandUser } from "./upload.ts";
+import { fail } from "./connect.ts";
 
 const SPEC: ArgSpec = {
   opts: [
-    { names: ["--host"], kind: "one" },
-    { names: ["--share-host"], kind: "one" },
-    { names: ["--s-host"], kind: "one" },
-    { names: ["--cf-account-id"], kind: "one" },
-    { names: ["--cf-project"], kind: "one" },
-    { names: ["--cf-token-file"], kind: "one" },
-    { names: ["--sandbox-origin"], kind: "one" },
-    { names: ["--kid"], kind: "one" },
-    { names: ["--config"], kind: "one" },
-    { names: ["--force"], kind: "flag" },
-    { names: ["--json"], kind: "flag" },
+    ...opts(
+      "one",
+      "host",
+      "share-host",
+      "s-host",
+      "cf-account-id",
+      "cf-project",
+      "cf-token-file",
+      "sandbox-origin",
+      "kid",
+      "config",
+    ),
+    ...opts("flag", "force", "json"),
   ],
 };
 
@@ -49,15 +60,7 @@ const DEFAULT_PROJECT = "pressbed-share";
 const DEFAULT_TOKEN_FILE = "/run/secrets/cf_pages_token";
 const DEFAULT_KEY_FILE = "/run/secrets/public_signing_key";
 
-const isLink = (path: string): boolean => {
-  try {
-    return lstatSync(path).isSymbolicLink();
-  } catch {
-    return false;
-  }
-};
-
-const publicInit = (ctx: Ctx, args: Parameters<typeof one>[0]): Effect.Effect<number, Failure> =>
+const publicInit = (ctx: Ctx, args: Parsed, json: boolean): Effect.Effect<number, Failure> =>
   Effect.gen(function* () {
     const hostFlag = one(args, "host") ?? (yield* envVar(ctx, "PUBLIC_HOST"));
     const share = (one(args, "share-host") ?? hostFlag).trim().toLowerCase();
@@ -107,8 +110,7 @@ const publicInit = (ctx: Ctx, args: Parameters<typeof one>[0]): Effect.Effect<nu
     };
     yield* attempt(
       () => {
-        mkdirSync(dir, { recursive: true, mode: 0o700 });
-        chmodSync(dir, 0o700);
+        ensureDir(dir);
         // The key is private: it is born 0600 in a temp file and renamed into place.
         atomicWrite(keyFile, pair.privateKeyPem, 0o600);
         atomicWrite(configPath, stateJson(config), 0o600);
@@ -127,7 +129,7 @@ const publicInit = (ctx: Ctx, args: Parameters<typeof one>[0]): Effect.Effect<nu
       ...(sandbox === undefined ? [] : [`PRESSBED_PUBLIC_SANDBOX_ORIGIN=${sandbox}`]),
     ];
     const deploy = `pressbed deploy-sandbox ${shellQuote(`${project}-sandbox`)} --config ${shellQuote(configPath)}`;
-    if (flag(args, "json")) {
+    if (json) {
       emitJson(ctx, {
         ok: true,
         config: configPath,
@@ -153,15 +155,7 @@ const publicInit = (ctx: Ctx, args: Parameters<typeof one>[0]): Effect.Effect<nu
     return 0;
   });
 
-export const publicInitMain = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effect<number> => {
-  const prog = "pressbed public init";
-  const parsed = parseArgv(argv, SPEC);
-  if (!isParsed(parsed)) return Effect.succeed(usageError(ctx, prog, parsed));
-  if (flag(parsed, "help")) {
-    ctx.out(HELP);
-    return Effect.succeed(0);
-  }
-  return publicInit(ctx, parsed).pipe(
-    Effect.catch((problem) => Effect.succeed(report(ctx, prog, flag(parsed, "json"), problem))),
+export const publicInitMain = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effect<number> =>
+  runCommand(ctx, "pressbed public init", argv, SPEC, HELP, (parsed, json) =>
+    publicInit(ctx, parsed, json),
   );
-};

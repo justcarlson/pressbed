@@ -1,4 +1,3 @@
-/* oxlint-disable executor/no-unknown-error-message -- node net boundary: a thrown value has no type */
 /**
  * One HTTP exchange over `node:http` or `node:https`. It never follows a redirect, never throws
  * on an HTTP status and keeps the network failure apart from a server answer.
@@ -17,7 +16,7 @@ export interface HttpResult {
 
 export interface HttpRequest {
   readonly url: string;
-  readonly method?: string;
+  readonly method?: string | undefined;
   readonly headers?: Readonly<Record<string, string>>;
   readonly body?: string;
   readonly timeoutMs?: number;
@@ -75,9 +74,36 @@ export const send = (req: HttpRequest): Effect.Effect<HttpResult, NetError> =>
       call.destroy();
       resume(Effect.fail(new NetError({ message: "request timed out" })));
     });
-    call.on("error", (error) => resume(Effect.fail(new NetError({ message: error.message }))));
+    call.on("error", (problem) => resume(Effect.fail(new NetError({ message: problem.message }))));
     call.end(body);
     return Effect.sync(() => call.destroy());
+  });
+
+export interface JsonRequest {
+  readonly method?: string | undefined;
+  /** A bearer token. An empty one sends no Authorization header. */
+  readonly token?: string | undefined;
+  readonly payload?: unknown;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly timeoutMs?: number;
+  readonly maxBytes?: number;
+}
+
+/** One JSON call to the Pressbed API. */
+export const sendJson = (url: string, req: JsonRequest = {}): Effect.Effect<HttpResult, NetError> =>
+  send({
+    url,
+    method: req.method ?? "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...(req.token === undefined || req.token === ""
+        ? {}
+        : { Authorization: `Bearer ${req.token}` }),
+      ...req.headers,
+    },
+    ...(req.payload === undefined ? {} : { body: JSON.stringify(req.payload) }),
+    ...(req.timeoutMs === undefined ? {} : { timeoutMs: req.timeoutMs }),
+    ...(req.maxBytes === undefined ? {} : { maxBytes: req.maxBytes }),
   });
 
 /** The body as UTF-8 text. */

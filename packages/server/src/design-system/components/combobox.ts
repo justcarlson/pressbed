@@ -3,6 +3,7 @@ import type { Html } from "effect/ui/html";
 import { Mount } from "effect/ui";
 import { Combobox, Dismissal } from "effect/ui/kit";
 import { Icon } from "../icons.ts";
+import { type Controlled, buttonElement, defined, kitItems, openChangeEmits } from "./button.ts";
 import type { PbOption } from "./select.ts";
 
 /** A combobox option. `detail` is a muted second line, such as an email or a member count. */
@@ -10,9 +11,7 @@ export interface PbComboOption extends PbOption {
   readonly detail?: string | undefined;
 }
 
-export interface PbComboboxOptions<M> {
-  readonly key?: string | undefined;
-  readonly open: boolean;
+export interface PbComboboxOptions<M> extends Controlled<M> {
   readonly value: string | null;
   readonly inputValue: string;
   readonly items: ReadonlyArray<PbComboOption>;
@@ -20,7 +19,6 @@ export interface PbComboboxOptions<M> {
   readonly placeholder?: string | undefined;
   readonly emptyText?: string | undefined;
   readonly name?: string | undefined;
-  readonly onOpenChange: (open: boolean) => M | undefined;
   readonly onPick: (value: string | null) => M | undefined;
   readonly onInput: (inputValue: string, reason: string) => M | undefined;
 }
@@ -44,7 +42,7 @@ const dismissing = <M, E extends { onMount: (...args: never[]) => E }>(
 export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) => {
   const details = new Map(options.items.map((item) => [item.value, item.detail]));
   return Combobox(h, {
-    ...(options.key === undefined ? {} : { key: options.key }),
+    ...defined({ key: options.key }),
     props: {
       open: options.open,
       // Not modal: a modal combobox blocks its sibling controls (such as the Invite button next
@@ -57,22 +55,15 @@ export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) => {
       collisionPadding: { top: 96, right: 12, bottom: 12, left: 12 },
       align: "start",
       sideOffset: 4,
-      items: options.items.map((item) =>
-        item.disabled === true
-          ? { value: item.value, label: item.label, disabled: true }
-          : { value: item.value, label: item.label },
-      ),
-      ...(options.placeholder === undefined ? {} : { placeholder: options.placeholder }),
-      ...(options.name === undefined ? {} : { name: options.name }),
+      items: kitItems(options.items),
+      ...defined({ placeholder: options.placeholder, name: options.name }),
     },
     onEmit: {
-      RequestedOpen: () => options.onOpenChange(true),
-      RequestedClose: () => options.onOpenChange(false),
+      ...openChangeEmits(options.onOpenChange),
       Picked: ({ value }) =>
         typeof value === "string" || value === null ? options.onPick(value) : undefined,
       RequestedInputValue: ({ inputValue, reason }) => options.onInput(inputValue, reason),
       Highlighted: () => undefined,
-      Settled: () => undefined,
     },
     view: (combobox) =>
       h.div.class("pb-combobox-root").children(
@@ -84,11 +75,7 @@ export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) => {
               h.input.class("pb-input pb-combobox-input").attr("placeholder", options.placeholder),
             ),
             combobox
-              .trigger(
-                h.button
-                  .class("pb-button pb-icon-button")
-                  .attrs({ "data-variant": "ghost", "data-size": "sm" }),
-              )
+              .trigger(buttonElement(h, { variant: "ghost", size: "sm" }).class("pb-icon-button"))
               .children(combobox.icon(h.span).children(Icon(h, "chevronDown"))),
           ),
         combobox.positioner(h.div.class("pb-positioner")).children(
@@ -108,7 +95,7 @@ export const PbCombobox = <M>(h: Html.H<M>, options: PbComboboxOptions<M>) => {
                         .class("pb-option-text")
                         .children(
                           h.span.class("pb-option-label").children(item.label),
-                          h.span.class("pb-option-detail").children(details.get(item.value) ?? ""),
+                          h.span.class("pb-option-detail").children(details.get(item.value)),
                         ),
                   combobox
                     .itemIndicator({

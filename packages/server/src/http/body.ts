@@ -2,26 +2,18 @@
  * Request body readers. Each one fails the route with `Early` (a ready reply) or `InvalidInput`
  * (the management dispatcher maps it to `400` with the message), like the Python original.
  */
-/* oxlint-disable executor/no-try-catch-or-throw, executor/no-error-constructor, executor/no-json-parse, executor/no-redundant-primitive-cast -- request-body parse boundary: Python json.loads and strict UTF-8 decode semantics */
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
+import { isUtf8 } from "node:buffer";
 import { InvalidInput } from "../store/errors.ts";
 import type { Doc } from "../store/util.ts";
-import { MAX_CONTROL_BYTES, MAX_REQUEST_BYTES } from "./security.ts";
-import { stop } from "./context.ts";
+import { MAX_CONTROL_BYTES, MAX_REQUEST_BYTES, parseJson } from "./security.ts";
 import type { Ctx, Early } from "./context.ts";
-import { json } from "./reply.ts";
-import { parseQs } from "./pyurl.ts";
+import { failJson, lastValues } from "./reply.ts";
+import { parseQs } from "@pressbed/themes/pyurl";
 import { contentType } from "./session.ts";
 
-const fail = (status: number, error: string) => stop(json(status, { ok: false, error }));
-
-const decodeUtf8 = (raw: Uint8Array): string | undefined => {
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(raw);
-  } catch {
-    return undefined;
-  }
-};
+const decodeUtf8 = (raw: Uint8Array): string | undefined =>
+  isUtf8(raw) ? new TextDecoder("utf-8").decode(raw) : undefined;
 
 const isObject = (value: unknown): value is Doc =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -37,52 +29,47 @@ export const readLargeJsonBody = (
   Effect.gen(function* () {
     const allowEmpty = options.allowEmpty === true;
     if (ctx.header("Transfer-Encoding")) {
-      return yield* fail(400, "Transfer-Encoding is not supported.");
+      return yield* failJson(400, "Transfer-Encoding is not supported.");
     }
     const lengths = ctx.headerAll("Content-Length");
     if (lengths.length > 1) {
-      return yield* fail(400, "Multiple Content-Length headers are not allowed.");
+      return yield* failJson(400, "Multiple Content-Length headers are not allowed.");
     }
     const header = lengths[0];
     if (header === undefined) {
       if (allowEmpty) {
         return {};
       }
-      return yield* fail(411, "Content-Length is required.");
+      return yield* failJson(411, "Content-Length is required.");
     }
     if (!/^[0-9]+$/.test(header)) {
-      return yield* fail(400, "Content-Length must contain only ASCII decimal digits.");
+      return yield* failJson(400, "Content-Length must contain only ASCII decimal digits.");
     }
     if (header.length > String(MAX_REQUEST_BYTES).length) {
-      return yield* fail(413, "Upload body too large.");
+      return yield* failJson(413, "Upload body too large.");
     }
     const length = Number.parseInt(header, 10);
     if (length === 0) {
       if (allowEmpty) {
         return {};
       }
-      return yield* fail(400, "Content-Length must be positive.");
+      return yield* failJson(400, "Content-Length must be positive.");
     }
     if (length > MAX_REQUEST_BYTES) {
-      return yield* fail(413, "Upload body too large.");
+      return yield* failJson(413, "Upload body too large.");
     }
     const raw = yield* Effect.catchTag(ctx.readBody(length), "BodyReadError", () =>
-      fail(400, "Upload body was incomplete."),
+      failJson(400, "Upload body was incomplete."),
     );
     const text = decodeUtf8(raw);
-    let payload: unknown;
-    try {
-      if (text === undefined) {
-        throw new Error("utf-8");
-      }
-      payload = JSON.parse(text);
-    } catch {
-      return yield* fail(400, "Request body must be valid UTF-8 JSON.");
+    const payload = text === undefined ? Option.none() : parseJson(text);
+    if (Option.isNone(payload)) {
+      return yield* failJson(400, "Request body must be valid UTF-8 JSON.");
     }
-    if (!isObject(payload)) {
-      return yield* fail(400, "JSON payload must be an object.");
+    if (!isObject(payload.value)) {
+      return yield* failJson(400, "JSON payload must be an object.");
     }
-    return payload;
+    return payload.value;
   });
 
 /**
@@ -113,24 +100,13 @@ export const readControlBody = (ctx: Ctx): Effect.Effect<Doc, InvalidInput> =>
       return yield* new InvalidInput({ message: "" });
     }
     if (contentType(ctx) === "application/x-www-form-urlencoded") {
-      let fields: Record<string, Array<string>>;
-      try {
-        fields = parseQs(text, true, 20);
-      } catch {
+      // Python's `max_num_fields=20` limit.
+      if (text.split("&").length > 20) {
         return yield* new InvalidInput({ message: "" });
       }
-      const form: Doc = {};
-      for (const [key, values] of Object.entries(fields)) {
-        form[key] = values[values.length - 1] as string;
-      }
-      return form;
+      return lastValues(parseQs(text, true));
     }
-    let value: unknown;
-    try {
-      value = JSON.parse(text === "" ? "{}" : text);
-    } catch {
-      return yield* new InvalidInput({ message: "" });
-    }
+    const value = Option.getOrUndefined(parseJson(text === "" ? "{}" : text));
     if (!isObject(value)) {
       return yield* new InvalidInput({ message: "" });
     }

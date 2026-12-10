@@ -9,6 +9,9 @@ import { Schema } from "effect";
 
 // --- Errors ------------------------------------------------------------------------------------
 
+/** The fields of an error that carries only a message. */
+const Message = { message: Schema.String };
+
 /** A crypto step failed closed: bad key, bad passphrase, tampered bytes or a bad signature. */
 export class CryptoError extends Schema.TaggedError<CryptoError>()("CryptoError", {
   reason: Schema.Literals([
@@ -38,17 +41,11 @@ export class ScanBlockedError extends Schema.TaggedError<ScanBlockedError>()("Sc
   ),
 }) {}
 
-export class ConfigError extends Schema.TaggedError<ConfigError>()("ConfigError", {
-  message: Schema.String,
-}) {}
+export class ConfigError extends Schema.TaggedError<ConfigError>()("ConfigError", Message) {}
 
-export class LedgerError extends Schema.TaggedError<LedgerError>()("LedgerError", {
-  message: Schema.String,
-}) {}
+export class LedgerError extends Schema.TaggedError<LedgerError>()("LedgerError", Message) {}
 
-export class PrepError extends Schema.TaggedError<PrepError>()("PrepError", {
-  message: Schema.String,
-}) {}
+export class PrepError extends Schema.TaggedError<PrepError>()("PrepError", Message) {}
 
 export class PagesError extends Schema.TaggedError<PagesError>()("PagesError", {
   message: Schema.String,
@@ -60,9 +57,7 @@ export class PagesError extends Schema.TaggedError<PagesError>()("PagesError", {
   deploymentId: Schema.optionalKey(Schema.String),
 }) {}
 
-export class UsageError extends Schema.TaggedError<UsageError>()("UsageError", {
-  message: Schema.String,
-}) {}
+export class UsageError extends Schema.TaggedError<UsageError>()("UsageError", Message) {}
 
 // --- Identifiers -------------------------------------------------------------------------------
 
@@ -81,10 +76,6 @@ export const FINDING_RE = /^[a-z0-9][a-z0-9-]{1,40}:[0-9a-f]{8}$/u;
 export const ShareId = Schema.String.check(Schema.isPattern(SHARE_ID_RE));
 export type ShareId = typeof ShareId.Type;
 
-/** 256 bits from a CSPRNG, as 43 base64url characters. It lives only in a URL fragment. */
-export const DocKey = Schema.String.check(Schema.isPattern(DOC_KEY_RE));
-export type DocKey = typeof DocKey.Type;
-
 export const PublicSlug = Schema.String.check(Schema.isPattern(PUBLIC_SLUG_RE));
 export type PublicSlug = typeof PublicSlug.Type;
 
@@ -101,17 +92,6 @@ export const DEFAULT_TTL = "14d";
 export const MAX_TTL_DAYS = 90;
 const TTL_RE = /^(none|[1-9][0-9]{0,2}d)$/u;
 const SECONDS_PER_DAY = 86_400;
-
-/** `14d` by default, at most `90d`, or an explicit `none`. */
-export const TtlSpec = Schema.String.check(
-  Schema.isPattern(TTL_RE),
-  Schema.makeFilter((text: string) =>
-    text === "none" || Number.parseInt(text, 10) <= MAX_TTL_DAYS
-      ? undefined
-      : `The longest time to live is ${MAX_TTL_DAYS}d.`,
-  ),
-);
-export type TtlSpec = typeof TtlSpec.Type;
 
 /** Seconds for a valid spec, `null` for `none`, `undefined` for an invalid spec. */
 export const ttlSeconds = (spec: string): number | null | undefined => {
@@ -205,28 +185,23 @@ const LOOPBACK_HOST_RE = /^(?:127\.0\.0\.1|localhost)(?::[0-9]{1,5})?$/u;
 export const originForHost = (host: string): string =>
   `${LOOPBACK_HOST_RE.test(host) ? "http" : "https"}://${host}`;
 
-/** Every configured share host (primary plus alias hosts), deduplicated and lower-cased. */
-export const allShareHosts = (config: PublicConfig): ReadonlyArray<string> => [
-  ...new Set(
-    [config.hosts.share, config.hosts.s, ...(config.aliasHosts ?? [])].map((host) =>
-      host.toLowerCase(),
-    ),
-  ),
+const uniqueLower = (hosts: ReadonlyArray<string>): Array<string> => [
+  ...new Set(hosts.map((host) => host.toLowerCase())),
 ];
+
+/** Every configured share host (primary plus alias hosts), deduplicated and lower-cased. */
+export const allShareHosts = (config: PublicConfig): ReadonlyArray<string> =>
+  uniqueLower([config.hosts.share, config.hosts.s, ...(config.aliasHosts ?? [])]);
 
 /** Every parent origin allowed to embed the cross-origin sandbox runner. */
 export const allowedParentOrigins = (config: PublicConfig): ReadonlyArray<string> =>
   allShareHosts(config).map(originForHost).sort();
 
 /** Alias hosts (excluding `hosts.share`) that should redirect to `hosts.share`. */
-export const redirectAliasHosts = (config: PublicConfig): ReadonlyArray<string> => {
-  const canonical = config.hosts.share.toLowerCase();
-  return [
-    ...new Set(
-      (config.aliasHosts ?? []).map((host) => host.toLowerCase()).filter((h) => h !== canonical),
-    ),
-  ].sort();
-};
+export const redirectAliasHosts = (config: PublicConfig): ReadonlyArray<string> =>
+  uniqueLower(config.aliasHosts ?? [])
+    .filter((host) => host !== config.hosts.share.toLowerCase())
+    .sort();
 
 /** The canonical redirect target when `aliasHosts` are configured, else `undefined`. */
 export const canonicalRedirectHost = (config: PublicConfig): string | undefined =>

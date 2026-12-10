@@ -12,9 +12,9 @@ import { validateHtmlDetailed } from "@pressbed/core/html-validator";
 import { canonicalJson, sha256Hex, signBytes, utf8, verifyBytes } from "./crypto.ts";
 import type { Signer } from "./crypto.ts";
 import { cleanPathOf, preparePublicPages } from "./html-prep.ts";
-import type { PreparedDoc, PublicPrepNote } from "./html-prep.ts";
+import type { PreparedDoc } from "./html-prep.ts";
 import { buildPublicSandboxWrapper, injectStaticPublicMetaCsp } from "./sandbox-runner.ts";
-import { CryptoError, Kid, PrepError, PublicSlug, ShareId } from "./schema.ts";
+import { CryptoError, Kid, PublicSlug, ShareId } from "./schema.ts";
 import type { PublicConfig, PublicKeyEntry } from "./schema.ts";
 
 export const PUBLIC_MANIFEST_FILE = "manifest.sig.json";
@@ -57,64 +57,48 @@ export interface PublicBundleInput {
   readonly config?: PublicConfig | undefined;
 }
 
-export interface PublicBundle {
-  /** Bundle-relative path to bytes. It holds `manifest.sig.json` and `preview.png`. */
-  readonly files: BundleFiles;
-  /** Site paths (`p/<slug>/...`) of every file, for the ledger and tombstones. */
-  readonly sitePaths: ReadonlyArray<string>;
-  /** The canonical URL of the share. */
-  readonly url: string;
-  readonly manifestSha256: string;
-  readonly notes: ReadonlyArray<PublicPrepNote>;
-}
-
 const bytesOf = (value: string | Uint8Array): Uint8Array =>
   typeof value === "string" ? utf8(value) : value;
 
-const hashesOf = (files: BundleFiles): Record<string, string> => {
-  const out: Record<string, string> = {};
-  for (const path of Object.keys(files).sort()) {
-    if (path === PUBLIC_MANIFEST_FILE) continue;
-    out[path] = sha256Hex(bytesOf(files[path] ?? ""));
-  }
-  return out;
-};
+/** The hash of every file but the manifest, in sorted path order. */
+const hashesOf = (files: BundleFiles): Record<string, string> =>
+  Object.fromEntries(
+    Object.keys(files)
+      .sort()
+      .filter((path) => path !== PUBLIC_MANIFEST_FILE)
+      .map((path) => [path, sha256Hex(bytesOf(files[path] ?? ""))]),
+  );
 
-const pageTitle = (html: string, fallback: string): string =>
-  validateHtmlDetailed(html).title ?? fallback;
-
-export const buildPublicBundle = (
-  input: PublicBundleInput,
-): Effect.Effect<PublicBundle, PrepError | CryptoError> =>
+export const buildPublicBundle = (input: PublicBundleInput) =>
   Effect.gen(function* () {
     const sandboxed = input.config?.sandboxOrigin !== undefined;
     const prepared = yield* preparePublicPages(input.doc, { preserveScripts: sandboxed });
     const base = `https://${input.host}/p/${input.slug}/`;
     const imageUrl = `${base}${PUBLIC_PREVIEW_FILE}?card=pressbed-v3`;
+    // Bundle-relative path to bytes, `manifest.sig.json` and `preview.png` included.
     const files: Record<string, string | Uint8Array> = {};
     for (const [path, html] of Object.entries(prepared.pages)) {
-      const title = path === "index.html" ? input.doc.title : pageTitle(html, input.doc.title);
-      const rendered =
-        sandboxed && input.config !== undefined
-          ? prepared.scriptedPages.has(path)
-            ? buildPublicSandboxWrapper({
-                title,
-                html,
-                navs: prepared.allowedNavs[path] ?? [],
-                config: input.config,
-              })
-            : injectStaticPublicMetaCsp(html)
-          : html;
+      const title =
+        path === "index.html"
+          ? input.doc.title
+          : (validateHtmlDetailed(html).title ?? input.doc.title);
+      const rendered = sandboxed
+        ? prepared.scriptedPages.has(path)
+          ? buildPublicSandboxWrapper({
+              title,
+              html,
+              navs: prepared.allowedNavs[path] ?? [],
+              config: input.config,
+            })
+          : injectStaticPublicMetaCsp(html)
+        : html;
       files[path] = injectShareCard(rendered, {
         title,
         url: `${base}${cleanPathOf(path)}`,
         imageUrl,
       });
     }
-    files[PUBLIC_PREVIEW_FILE] = previewPngV3({
-      kind: "public",
-      title: input.doc.title,
-    });
+    files[PUBLIC_PREVIEW_FILE] = previewPngV3({ kind: "public", title: input.doc.title });
 
     const body: PublicManifestBody = {
       fmt: PUBLIC_MANIFEST_FORMAT,
@@ -130,6 +114,7 @@ export const buildPublicBundle = (
     files[PUBLIC_MANIFEST_FILE] = manifest;
     return {
       files,
+      // The site path of every file, for the ledger and tombstones.
       sitePaths: Object.keys(files)
         .sort()
         .map((path) => `p/${input.slug}/${path}`),
@@ -152,10 +137,9 @@ export const verifyPublicBundle = (
   Effect.gen(function* () {
     const raw = files[PUBLIC_MANIFEST_FILE];
     if (raw === undefined) return yield* bad("The bundle has no manifest.");
-    const parsed = yield* decodeManifestFile(
-      typeof raw === "string" ? raw : new TextDecoder().decode(raw),
+    const { signature, ...body } = yield* decodeManifestFile(
+      new TextDecoder().decode(bytesOf(raw)),
     ).pipe(Effect.mapError(() => bad("The bundle manifest is not valid.")));
-    const { signature, ...body } = parsed;
     const key = publicKeys.find((candidate) => candidate.kid === body.kid);
     if (key === undefined) return yield* bad("The bundle was signed with an unknown key.");
     const valid = yield* verifyBytes(utf8(canonicalJson(body)), signature, key.publicKey);

@@ -26,7 +26,7 @@ import {
   SHARE_ID_PATH_RE,
   canExternalShare,
 } from "../public-share-contract.ts";
-import { json } from "../reply.ts";
+import { json, jsonError } from "../reply.ts";
 import { auditEvent } from "../session.ts";
 import { rateAllowed } from "./auth.ts";
 import { dashboardRole } from "./sharing.ts";
@@ -41,7 +41,7 @@ const disabledReply = (): Reply =>
     error: "Internet links are not set up on this server.",
   });
 
-const draftNotFound = (): Reply => json(404, { ok: false, error: "Draft not found." });
+const draftNotFound = (): Reply => jsonError(404, "Draft not found.");
 
 const forbidden = (): Reply =>
   json(403, {

@@ -1,15 +1,14 @@
-/** `Avatar`: a round image of a person, or their initials. */
+/** Small inline marks: `Avatar`, `Badge` and `Kbd`. */
 import type { Html } from "effect/ui/html";
 
-/** Up to two initials from a name or an email address. */
+/** Up to two initials from a name or an email address: the first word and, if any, the last. */
 export const initials = (name: string): string => {
   const words = name
     .replace(/@.*$/u, "")
     .split(/[\s._-]+/u)
     .filter((word) => word !== "");
-  const letters = words.length > 1 ? [words[0], words[words.length - 1]] : [words[0]];
-  return letters
-    .map((word) => (word ?? "").slice(0, 1))
+  return [...words.slice(0, 1), ...words.slice(1).slice(-1)]
+    .map((word) => word.charAt(0))
     .join("")
     .toUpperCase();
 };
@@ -31,10 +30,18 @@ export const Avatar = <M>(h: Html.H<M>, options: AvatarOptions) =>
       role: "img",
       "aria-label": options.name,
       title: options.name,
-      ...(options.src === undefined ? { "data-initials": initials(options.name) } : {}),
+      "data-initials": options.src === undefined ? initials(options.name) : undefined,
     })
     .children(
-      options.src === undefined
-        ? undefined
-        : h.img.attrs({ src: options.src, alt: "", loading: "lazy", decoding: "async" }),
+      options.src !== undefined &&
+        h.img.attrs({ src: options.src, alt: "", loading: "lazy", decoding: "async" }),
     );
+
+export type BadgeTone = "neutral" | "accent" | "success" | "warning" | "destructive";
+
+/** A pill label. The tone sets its color through `data-tone`. */
+export const Badge = <M>(h: Html.H<M>, options: { readonly tone?: BadgeTone | undefined } = {}) =>
+  h.span.class("pb-badge").attr("data-tone", options.tone ?? "neutral");
+
+/** One key of a keyboard shortcut. */
+export const Kbd = <M>(h: Html.H<M>) => h.kbd.class("pb-kbd");

@@ -18,6 +18,7 @@ import {
   LAYOUTS,
   type LayoutId,
   MODES,
+  need,
   type PaletteV1,
   pigmentFamilies,
   policy,
@@ -36,10 +37,6 @@ import {
 import { codePointSlice, markdownToBody, titleFromContent } from "./markdown.ts";
 
 const fail = (message: string): ThemeError => new ThemeError({ message });
-
-/** Look up a key that the data guarantees. A miss is a broken checkout and a defect. */
-const need = <A>(record: Readonly<Record<string, A>>, key: string): A =>
-  Option.getOrThrow(Record.get(record, key));
 
 const sha256 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
 

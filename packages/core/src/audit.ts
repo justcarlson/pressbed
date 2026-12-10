@@ -92,6 +92,11 @@ const REJECTED_ACTOR_KEY_IDS: ReadonlySet<string> = new Set([
 
 const isoMillis = (date: Date): string => date.toISOString();
 
+const ERROR_TYPES: ReadonlyMap<string, string> = new Map([
+  ["success", ""],
+  ["denied", "denied"],
+]);
+
 interface Builder {
   readonly hash: (value: string) => string;
   readonly release: string;
@@ -149,6 +154,8 @@ const detailOf = (
     }
     return typeof value === "string" && allowed.has(value) ? value : undefined;
   };
+  const flag = (key: string): boolean | undefined =>
+    typeof detail[key] === "boolean" ? detail[key] : undefined;
   const grants = detail["grants"];
   const grantValue = detail["value"];
   flat["client.address"] = R.normalizeIp(detail["sourceIp"]);
@@ -158,7 +165,7 @@ const detailOf = (
   );
   flat["reason"] = choice(detail["reason"], R.AUDIT_REASONS);
   flat["action"] = choice(detail["action"], R.AUDIT_ACTIONS);
-  flat["created"] = typeof detail["created"] === "boolean" ? detail["created"] : undefined;
+  flat["created"] = flag("created");
   flat["draft_version"] = R.auditCount(detail["version"]);
   flat["visibility"] = choice(detail["visibility"], VISIBILITIES);
   flat["workspace"] = R.auditKeep(detail["workspace"]);
@@ -177,32 +184,22 @@ const detailOf = (
   flat["ui_viz"] = choiceSet(detail["uiViz"], R.uiViz());
   flat["ui_css_bytes"] = R.auditCount(detail["uiCssBytes"]);
   flat["custom_css_bytes"] = R.auditCount(detail["customCssBytes"]);
-  flat["has_dark_mode"] =
-    typeof detail["hasDarkMode"] === "boolean" ? detail["hasDarkMode"] : undefined;
+  flat["has_dark_mode"] = flag("hasDarkMode");
   flat["share_mode"] = choice(detail["shareMode"], R.AUDIT_SHARE_MODES);
   flat["share_host"] = choice(detail["shareHost"], R.AUDIT_SHARE_HOSTS);
-  flat["passphrase_protected"] =
-    typeof detail["passphraseProtected"] === "boolean" ? detail["passphraseProtected"] : undefined;
-  if (unhashable) {
-    return undefined;
-  }
-  const kept: Record<string, string | number | boolean> = {};
-  for (const [key, value] of Object.entries(flat)) {
-    if (value !== undefined) {
-      kept[key] = value;
-    }
-  }
-  return kept;
+  flat["passphrase_protected"] = flag("passphraseProtected");
+  if (unhashable) return undefined;
+  return Object.fromEntries(
+    Object.entries(flat).filter(
+      (entry): entry is [string, string | number | boolean] => entry[1] !== undefined,
+    ),
+  );
 };
 
 const rowOf = (builder: Builder, input: AuditInput): Record<string, unknown> | undefined => {
   const [actorHash, actorKindRaw] = actorOf(builder, input.actor);
   const actorKind = input.outcome === "denied" ? "anonymous" : actorKindRaw;
-  const kind =
-    typeof input.targetType === "string" &&
-    (R.AUDIT_TARGET_TYPES as ReadonlyArray<string>).includes(input.targetType)
-      ? input.targetType
-      : "other";
+  const kind: string = R.AUDIT_TARGET_TYPES.find((type) => type === input.targetType) ?? "other";
   const targetId = input.targetId;
   let target: string;
   if (!R.pyTruthy(targetId)) {
@@ -212,11 +209,8 @@ const rowOf = (builder: Builder, input: AuditInput): Record<string, unknown> | u
   } else {
     target = R.auditKeep(targetId) ?? "other";
   }
-  const failed = input.outcome !== "success";
   const detail = detailOf(builder, isRecord(input.detail) ? input.detail : {});
-  if (detail === undefined) {
-    return undefined;
-  }
+  if (detail === undefined) return undefined;
   const name =
     typeof input.event === "string" && R.AUDIT_NAME_RE.test(input.event) ? input.event : "other";
   return {
@@ -225,8 +219,8 @@ const rowOf = (builder: Builder, input: AuditInput): Record<string, unknown> | u
     run_id: builder.runId(),
     started_at: isoMillis(builder.now()),
     duration_ms: 0,
-    outcome: failed ? "error" : "success",
-    error_type: failed ? (input.outcome === "denied" ? "denied" : "failure") : "",
+    outcome: input.outcome === "success" ? "success" : "error",
+    error_type: ERROR_TYPES.get(input.outcome) ?? "failure",
     release: builder.release,
     actor_hash: actorHash,
     actor_kind: actorKind,
@@ -252,9 +246,7 @@ const fallbackRow = (builder: Builder): Record<string, unknown> => ({
 });
 
 const check = (row: Record<string, unknown> | undefined): AuditWideEvent | undefined => {
-  if (row === undefined) {
-    return undefined;
-  }
+  if (row === undefined) return undefined;
   const decoded = decodeAuditWideEvent(row);
   return Result.isSuccess(decoded) ? decoded.success : undefined;
 };

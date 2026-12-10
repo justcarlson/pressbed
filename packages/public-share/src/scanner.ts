@@ -15,7 +15,9 @@ import { readFile } from "node:fs/promises";
 import { sha256Hex } from "./crypto.ts";
 import { ScanBlockedError } from "./schema.ts";
 
-export type RuleKind = "credential" | "topology";
+/** One match: the rule, `hash8`, line and page. Never the matched value. */
+export type Finding = ScanBlockedError["findings"][number];
+export type RuleKind = Finding["kind"];
 export type ScanMode = "e2ee" | "public";
 
 export interface ScanRule {
@@ -23,14 +25,6 @@ export interface ScanRule {
   readonly kind: RuleKind;
   /** Must carry the `g` flag. */
   readonly pattern: RegExp;
-}
-
-export interface Finding {
-  readonly rule: string;
-  readonly kind: RuleKind;
-  readonly hash8: string;
-  readonly line: number;
-  readonly page: string;
 }
 
 const credential = (id: string, pattern: RegExp): ScanRule => ({ id, kind: "credential", pattern });
@@ -112,22 +106,19 @@ const decodeExtraRules = Schema.decodeUnknownEffect(Schema.fromJsonString(ExtraR
 const escapeRegExp = (text: string): string =>
   text.replace(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
+const blockedBy = (message: string) => new ScanBlockedError({ message, findings: [] });
+
 export const parseExtraRules = (
   text: string,
 ): Effect.Effect<ReadonlyArray<ScanRule>, ScanBlockedError> =>
   decodeExtraRules(text).pipe(
-    Effect.mapError(
-      () => new ScanBlockedError({ message: "The scanner rules file is not valid.", findings: [] }),
-    ),
+    Effect.mapError(() => blockedBy("The scanner rules file is not valid.")),
     Effect.flatMap((file) =>
       Effect.forEach(file.rules, (rule) => {
-        const invalid = new ScanBlockedError({
-          message: `The scanner rule ${rule.id} is not a valid pattern.`,
-          findings: [],
-        });
-        const source =
-          rule.pattern ?? (rule.literal === undefined ? undefined : escapeRegExp(rule.literal));
-        return (rule.pattern === undefined) === (rule.literal === undefined) || source === undefined
+        const invalid = blockedBy(`The scanner rule ${rule.id} is not a valid pattern.`);
+        // Exactly one of `pattern` and `literal` must be set.
+        const source = rule.literal === undefined ? rule.pattern : escapeRegExp(rule.literal);
+        return (rule.pattern !== undefined && rule.literal !== undefined) || source === undefined
           ? Effect.fail(invalid)
           : Effect.try({
               try: (): ScanRule => ({
@@ -149,38 +140,28 @@ export const loadScannerRules = (
     ? Effect.succeed([])
     : Effect.tryPromise({
         try: () => readFile(path, "utf8"),
-        catch: () =>
-          new ScanBlockedError({ message: "The scanner rules file cannot be read.", findings: [] }),
+        catch: () => blockedBy("The scanner rules file cannot be read."),
       }).pipe(Effect.flatMap(parseExtraRules));
-
-const lineOf = (text: string, index: number): number => {
-  let line = 1;
-  for (let i = 0; i < index; i++) if (text.charCodeAt(i) === 10) line += 1;
-  return line;
-};
 
 /** Every match in every page, in a stable order. Values never leave this function. */
 export const findAll = (
   pages: Readonly<Record<string, string>>,
   rules: ReadonlyArray<ScanRule> = DEFAULT_RULES,
-): ReadonlyArray<Finding> => {
-  const found: Finding[] = [];
-  for (const page of Object.keys(pages).sort()) {
-    const text = pages[page] ?? "";
-    for (const rule of rules) {
-      for (const match of text.matchAll(rule.pattern)) {
-        found.push({
+): ReadonlyArray<Finding> =>
+  Object.keys(pages)
+    .sort()
+    .flatMap((page) => {
+      const text = pages[page] ?? "";
+      return rules.flatMap((rule) =>
+        Array.from(text.matchAll(rule.pattern), (match) => ({
           rule: rule.id,
           kind: rule.kind,
           hash8: sha256Hex(match[0]).slice(0, 8),
-          line: lineOf(text, match.index),
+          line: text.slice(0, match.index).split("\n").length,
           page,
-        });
-      }
-    }
-  }
-  return found;
-};
+        })),
+      );
+    });
 
 export const findingToken = (finding: Pick<Finding, "rule" | "hash8">): string =>
   `${finding.rule}:${finding.hash8}`;

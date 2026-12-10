@@ -138,9 +138,7 @@ export const resolveEnv = (
       }
       return newValue;
     }
-    if (newValue !== "") {
-      return newValue;
-    }
+    if (newValue !== "") return newValue;
     if (legacyValue !== "") {
       const seen = options.warnedKeys ?? warnedEnvSuffixes;
       if (!seen.has(suffix)) {
@@ -154,6 +152,17 @@ export const resolveEnv = (
 
 // --- Paths -------------------------------------------------------------------------------------
 
+/** Return `dir/primary` if it exists, else `dir/legacy` if it exists, else `dir/primary`. */
+const preferExisting = (dir: string, primary: string, legacy: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const primaryPath = path.join(dir, primary);
+    if (yield* fs.exists(primaryPath)) return primaryPath;
+    const legacyPath = path.join(dir, legacy);
+    return (yield* fs.exists(legacyPath)) ? legacyPath : primaryPath;
+  });
+
 /**
  * Return the database path in `dataDir`.
  *
@@ -161,35 +170,11 @@ export const resolveEnv = (
  * database.
  */
 export const resolveDbPath = (dataDir: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const primary = path.join(dataDir, DB_FILENAME);
-    if (yield* fs.exists(primary)) {
-      return primary;
-    }
-    const legacy = path.join(dataDir, LEGACY_DB_FILENAME);
-    if (yield* fs.exists(legacy)) {
-      return legacy;
-    }
-    return primary;
-  });
+  preferExisting(dataDir, DB_FILENAME, LEGACY_DB_FILENAME);
 
 /** Return the client config directory under `home`, the legacy name if only it exists. */
 export const resolveConfigDir = (home: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const primary = path.join(home, CONFIG_DIR_NAME);
-    if (yield* fs.exists(primary)) {
-      return primary;
-    }
-    const legacy = path.join(home, LEGACY_CONFIG_DIR_NAME);
-    if (yield* fs.exists(legacy)) {
-      return legacy;
-    }
-    return primary;
-  });
+  preferExisting(home, CONFIG_DIR_NAME, LEGACY_CONFIG_DIR_NAME);
 
 // --- Cookies, headers, clients -----------------------------------------------------------------
 
@@ -199,12 +184,7 @@ export const resolveCookie = (
   primary: string,
   legacy: string,
 ): Option.Option<string> => {
-  const first = cookies[primary];
-  if (first !== undefined && first !== "") {
-    return Option.some(first);
-  }
-  const second = cookies[legacy];
-  return second !== undefined && second !== "" ? Option.some(second) : Option.none();
+  return Option.fromUndefinedOr([cookies[primary], cookies[legacy]].find(Boolean));
 };
 
 export interface DraftHeaderOptions {
@@ -218,26 +198,23 @@ export const draftResponseHeaders = (
   version: number | string,
   options: DraftHeaderOptions = {},
 ): ReadonlyArray<readonly [string, string]> => {
-  const versionText = String(version);
-  const headers: Array<readonly [string, string]> = [
-    [HEADER_DRAFT_ID, draftId],
-    [HEADER_DRAFT_VERSION, versionText],
+  const values = [draftId, String(version), options.contentSha256, options.chrome];
+  const families = [
+    [HEADER_DRAFT_ID, HEADER_DRAFT_VERSION, HEADER_CONTENT_SHA256, HEADER_CHROME],
+    [
+      LEGACY_HEADER_DRAFT_ID,
+      LEGACY_HEADER_DRAFT_VERSION,
+      LEGACY_HEADER_CONTENT_SHA256,
+      LEGACY_HEADER_CHROME,
+    ],
+    [POSTPLAN_HEADER_DRAFT_ID, POSTPLAN_HEADER_DRAFT_VERSION],
   ];
-  if (options.contentSha256 !== undefined) {
-    headers.push([HEADER_CONTENT_SHA256, options.contentSha256]);
-  }
-  if (options.chrome !== undefined) {
-    headers.push([HEADER_CHROME, options.chrome]);
-  }
-  headers.push([LEGACY_HEADER_DRAFT_ID, draftId], [LEGACY_HEADER_DRAFT_VERSION, versionText]);
-  if (options.contentSha256 !== undefined) {
-    headers.push([LEGACY_HEADER_CONTENT_SHA256, options.contentSha256]);
-  }
-  if (options.chrome !== undefined) {
-    headers.push([LEGACY_HEADER_CHROME, options.chrome]);
-  }
-  headers.push([POSTPLAN_HEADER_DRAFT_ID, draftId], [POSTPLAN_HEADER_DRAFT_VERSION, versionText]);
-  return headers;
+  return families.flatMap((names) =>
+    names.flatMap((name, index) => {
+      const value = values[index];
+      return value === undefined ? [] : [[name, value] as const];
+    }),
+  );
 };
 
 /** True when `userAgent` comes from the Pressbed or legacy share CLI. */

@@ -28,6 +28,7 @@ import {
   copyNoteOf,
   dayLabel,
   pathPrefix,
+  plural,
   type PublicShareRow,
   type PublicSharing,
   type ScanFindingRow,
@@ -45,24 +46,50 @@ const ROLES = [
 
 export const pickValue = (type: string, value: string): string => `${type}:${value}`;
 
-const accessIcon = (visibility: string): IconName =>
-  visibility === "workspace"
-    ? "users"
-    : visibility === "authenticated"
-      ? "key"
-      : visibility === "link"
-        ? "globe"
-        : "lock";
+const ACCESS_ICONS: Readonly<Record<string, IconName>> = {
+  workspace: "users",
+  authenticated: "key",
+  link: "globe",
+};
+
+/** The attributes of a link that opens in a new tab. */
+export const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" } as const;
+
+/** A Copy button whose label turns to `Copied ✓` for a moment. */
+const copyButton = (
+  h: H,
+  variant: "primary" | "secondary",
+  key: string,
+  copy: Msg,
+  copied: boolean,
+  label = "Copy link",
+) =>
+  Button(h, { variant, onPress: copy })
+    .attr("data-copy", key)
+    .children(
+      Icon(h, copied ? "check" : "copy", { size: 16 }),
+      h.span.attr("aria-live", "polite").children(copied ? "Copied ✓" : label),
+    );
+
+/** The phone's own Share sheet for `url`. */
+const nativeShareButton = (h: H, key: string, title: string, url: string) =>
+  Button(h, { variant: "secondary", onPress: Msg.Shared({ title, url }) })
+    .attr("data-native-share", key)
+    .children(Icon(h, "share", { size: 16 }), "Share…");
+
+/** A button that opens `href` in a new tab. */
+const openTabButton = (h: H, href: string) =>
+  LinkButton(h, { href })
+    .attrs(NEW_TAB)
+    .children(Icon(h, "externalLink", { size: 16 }), "Open");
 
 /** The link that opens and shares the draft: `/d/<ref>/share`, falling back to `publicUrl`. */
 export const draftLink = (sharing: SharingData): string =>
   sharing.shareUrl === "" ? sharing.publicUrl : sharing.shareUrl;
 
-/** The last failed change, if any. */
-export const noticeOf = (h: H, model: Model) =>
-  model.notice === ""
-    ? undefined
-    : h.p.class("pb-notice").attr("role", "alert").children(model.notice);
+/** An alert notice with `text`, or nothing when `text` is empty. */
+export const alertOf = (h: H, text: string) =>
+  text === "" ? undefined : h.p.class("pb-notice").attr("role", "alert").children(text);
 
 export interface CopyBarOptions {
   /** Audience confirmation shown in the copy toast, such as `only you can open it`. */
@@ -81,31 +108,23 @@ export const copyBar = (
   options: CopyBarOptions = {},
 ) => {
   const note = options.note;
-  return h.div.class("pb-copy-bar").children(
-    h.input
-      .class("pb-input pb-copy-url")
-      .attrs({ type: "text", readonly: "", value: url, "aria-label": "Draft link" }),
-    Button(h, {
-      variant: primary ? "primary" : "secondary",
-      onPress:
+  return h.div
+    .class("pb-copy-bar")
+    .children(
+      h.input
+        .class("pb-input pb-copy-url")
+        .attrs({ type: "text", readonly: "", value: url, "aria-label": "Draft link" }),
+      copyButton(
+        h,
+        primary ? "primary" : "secondary",
+        key,
         note === undefined ? Msg.Copy({ key, text: url }) : Msg.Copy({ key, text: url, note }),
-    })
-      .attr("data-copy", key)
-      .children(
-        Icon(h, model.copied === key ? "check" : "copy", { size: 16 }),
-        h.span
-          .attr("aria-live", "polite")
-          .children(model.copied === key ? "Copied ✓" : "Copy link"),
+        model.copied === key,
       ),
-    model.canShare && options.shareTitle !== undefined && url !== ""
-      ? Button(h, {
-          variant: "secondary",
-          onPress: Msg.Shared({ title: options.shareTitle, url }),
-        })
-          .attr("data-native-share", key)
-          .children(Icon(h, "share", { size: 16 }), "Share…")
-      : undefined,
-  );
+      model.canShare && options.shareTitle !== undefined && url !== ""
+        ? nativeShareButton(h, key, options.shareTitle, url)
+        : undefined,
+    );
 };
 
 const inviteRow = (h: H, model: Model, sharing: SharingData) => {
@@ -220,7 +239,7 @@ const workspacePicker = (h: H, model: Model, sharing: SharingData) => {
       value: workspace.name,
       label:
         workspace.members > 0
-          ? `${workspaceLabel(workspace.name)} · ${workspace.members} member${workspace.members === 1 ? "" : "s"}`
+          ? `${workspaceLabel(workspace.name)} · ${plural(workspace.members, "member")}`
           : workspaceLabel(workspace.name),
     })),
   ];
@@ -252,7 +271,7 @@ const generalAccess = (h: H, model: Model, sharing: SharingData, editable: boole
         h.span
           .class("pb-share-access-icon")
           .attr("aria-hidden", "true")
-          .children(Icon(h, accessIcon(sharing.visibility), { size: 18 })),
+          .children(Icon(h, ACCESS_ICONS[sharing.visibility] ?? "lock", { size: 18 })),
         editable
           ? PbSelect(h, {
               key: "access",
@@ -275,13 +294,14 @@ const generalAccess = (h: H, model: Model, sharing: SharingData, editable: boole
 
 const footer = (h: H, model: Model, sharing: SharingData, title: string) => {
   const url = draftLink(sharing);
-  return h.div.class("pb-share-footer").children(
-    copyBar(h, model, "share-link", url, true, { note: copyNoteOf(sharing), shareTitle: title }),
-    IconLinkButton(h, { href: url, icon: "externalLink", label: "Open draft in new tab" }).attrs({
-      target: "_blank",
-      rel: "noopener noreferrer",
-    }),
-  );
+  return h.div
+    .class("pb-share-footer")
+    .children(
+      copyBar(h, model, "share-link", url, true, { note: copyNoteOf(sharing), shareTitle: title }),
+      IconLinkButton(h, { href: url, icon: "externalLink", label: "Open draft in new tab" }).attrs(
+        NEW_TAB,
+      ),
+    );
 };
 
 /** The roles that may change who has access on the tailnet. */
@@ -328,8 +348,24 @@ const optionChip = (h: H, label: string, pressed: boolean, message: Msg) =>
     .on("click", message)
     .children(pressed ? Icon(h, "check", { size: 14 }) : undefined, label);
 
-const plural = (count: number, one: string, many = `${one}s`): string =>
-  `${count} ${count === 1 ? one : many}`;
+/** A labelled group of exclusive option chips. */
+const chipGroup = (
+  h: H,
+  id: string,
+  label: string,
+  items: ReadonlyArray<{ readonly value: string; readonly label: string }>,
+  current: string,
+  choose: (value: string) => Msg,
+) =>
+  h.div.class("pb-public-field").children(
+    h.span.class("pb-public-label").attr("id", `pb-public-${id}-label`).children(label),
+    h.div
+      .class("pb-chip-row")
+      .attrs({ role: "group", "aria-labelledby": `pb-public-${id}-label` })
+      .children(
+        items.map((item) => optionChip(h, item.label, current === item.value, choose(item.value))),
+      ),
+  );
 
 /** `s.example.com/s/abc…`: the link without its scheme or key. */
 const whereOf = (row: PublicShareRow): string => `${row.host}/${row.path}`;
@@ -368,27 +404,23 @@ const bannerView = (h: H, model: Model, title: string) => {
         })
         .on("focus", Msg.SelectedBannerUrl())
         .children(banner.url),
-      h.div.class("pb-public-banner-actions").children(
-        Button(h, {
-          variant: banner.copied ? "secondary" : "primary",
-          onPress: Msg.Copy({ key: BANNER_KEY, text: banner.url }),
-        })
-          .attr("data-copy", BANNER_KEY)
-          .children(
-            Icon(h, banner.copied ? "check" : "copy", { size: 16 }),
-            h.span.attr("aria-live", "polite").children(banner.copied ? "Copied ✓" : "Copy link"),
+      h.div
+        .class("pb-public-banner-actions")
+        .children(
+          copyButton(
+            h,
+            banner.copied ? "secondary" : "primary",
+            BANNER_KEY,
+            Msg.Copy({ key: BANNER_KEY, text: banner.url }),
+            banner.copied,
           ),
-        e2ee
-          ? model.canShare
-            ? Button(h, { variant: "secondary", onPress: Msg.Shared({ title, url: banner.url }) })
-                .attr("data-native-share", BANNER_KEY)
-                .children(Icon(h, "share", { size: 16 }), "Share…")
-            : undefined
-          : LinkButton(h, { href: banner.url })
-              .attrs({ target: "_blank", rel: "noopener noreferrer" })
-              .children(Icon(h, "externalLink", { size: 16 }), "Open"),
-        Button(h, { variant: "ghost", onPress: Msg.DismissedBanner() }).children("Dismiss"),
-      ),
+          e2ee
+            ? model.canShare
+              ? nativeShareButton(h, BANNER_KEY, title, banner.url)
+              : undefined
+            : openTabButton(h, banner.url),
+          Button(h, { variant: "ghost", onPress: Msg.DismissedBanner() }).children("Dismiss"),
+        ),
       e2ee && banner.passphrase
         ? h.p.class("pb-public-hint").children("Send the passphrase separately.")
         : undefined,
@@ -459,21 +491,16 @@ const shareRow = (h: H, model: Model, block: PublicSharing, row: PublicShareRow,
         ? revokeConfirm(h, row)
         : h.div.class("pb-public-row-actions").children(
             canCopy
-              ? Button(h, {
-                  variant: "secondary",
-                  onPress: Msg.Copy({ key: copyKey, text: copyText }),
-                })
-                  .attr("data-copy", copyKey)
-                  .children(
-                    Icon(h, copied ? "check" : "copy", { size: 16 }),
-                    h.span.attr("aria-live", "polite").children(copied ? "Copied ✓" : "Copy"),
-                  )
+              ? copyButton(
+                  h,
+                  "secondary",
+                  copyKey,
+                  Msg.Copy({ key: copyKey, text: copyText }),
+                  copied,
+                  "Copy",
+                )
               : undefined,
-            row.mode === "public" && row.url !== ""
-              ? LinkButton(h, { href: row.url })
-                  .attrs({ target: "_blank", rel: "noopener noreferrer" })
-                  .children(Icon(h, "externalLink", { size: 16 }), "Open")
-              : undefined,
+            row.mode === "public" && row.url !== "" ? openTabButton(h, row.url) : undefined,
             Button(h, {
               variant: "destructive-outline",
               disabled: revoking,
@@ -634,16 +661,16 @@ const slugFields = (h: H, model: Model, block: PublicSharing) => {
   ];
 };
 
+/** The host a new link uses: `share` when both hosts match, else the pick, else by mode. */
+export const composerHost = (block: PublicSharing | null, mode: string, picked = ""): string =>
+  block !== null && block.hostS === block.hostShare
+    ? "share"
+    : picked || (mode === "public" ? "share" : "s");
+
 const composerView = (h: H, model: Model, block: PublicSharing, mode: "e2ee" | "public") => {
   const splitHosts =
     block.hostS !== "" && block.hostShare !== "" && block.hostS !== block.hostShare;
-  const host = !splitHosts
-    ? "share"
-    : model.publicHost === ""
-      ? mode === "e2ee"
-        ? "s"
-        : "share"
-      : model.publicHost;
+  const host = splitHosts ? composerHost(block, mode, model.publicHost) : "share";
   const hosts = splitHosts
     ? [
         { value: "s", label: block.hostS },
@@ -664,44 +691,14 @@ const composerView = (h: H, model: Model, block: PublicSharing, mode: "e2ee" | "
           h.p.class("pb-muted").children(`Publishes v${block.latestVersion} as it is now`),
         ),
       hosts.length > 1
-        ? h.div.class("pb-public-field").children(
-            h.span.class("pb-public-label").attr("id", "pb-public-host-label").children("Host"),
-            h.div
-              .class("pb-chip-row")
-              .attrs({ role: "group", "aria-labelledby": "pb-public-host-label" })
-              .children(
-                hosts.map((item) =>
-                  optionChip(
-                    h,
-                    item.label,
-                    host === item.value,
-                    Msg.ChosePublicHost({ host: item.value }),
-                  ),
-                ),
-              ),
-          )
+        ? chipGroup(h, "host", "Host", hosts, host, (value) => Msg.ChosePublicHost({ host: value }))
         : undefined,
-      h.div.class("pb-public-field").children(
-        h.span.class("pb-public-label").attr("id", "pb-public-ttl-label").children("Expires after"),
-        h.div
-          .class("pb-chip-row")
-          .attrs({ role: "group", "aria-labelledby": "pb-public-ttl-label" })
-          .children(
-            TTLS.map((item) =>
-              optionChip(
-                h,
-                item.label,
-                model.publicTtl === item.value,
-                Msg.ChosePublicTtl({ ttl: item.value }),
-              ),
-            ),
-          ),
+      chipGroup(h, "ttl", "Expires after", TTLS, model.publicTtl, (ttl) =>
+        Msg.ChosePublicTtl({ ttl }),
       ),
       mode === "e2ee" ? passphraseField(h, model) : slugFields(h, model, block),
       scanCallout(h, model, mode),
-      model.publicError === ""
-        ? undefined
-        : h.p.class("pb-notice").attr("role", "alert").children(model.publicError),
+      alertOf(h, model.publicError),
       h.div.class("pb-public-composer-actions").children(
         Button(h, { variant: "secondary", onPress: Msg.ClosedComposer() }).children("Cancel"),
         Button(h, {
@@ -713,6 +710,11 @@ const composerView = (h: H, model: Model, block: PublicSharing, mode: "e2ee" | "
       ),
     );
 };
+
+const CREATE_MODES = [
+  { mode: "e2ee", icon: "lock", label: "New encrypted link" },
+  { mode: "public", icon: "globe", label: "New public page" },
+] as const;
 
 const createView = (h: H, model: Model, block: PublicSharing, disabled: boolean) => {
   if (!disabled && (model.composer === "e2ee" || model.composer === "public")) {
@@ -726,20 +728,15 @@ const createView = (h: H, model: Model, block: PublicSharing, disabled: boolean)
           .children("Enable this draft to create new internet links.")
       : undefined,
     h.div.class("pb-public-create-actions").children(
-      Button(h, {
-        variant: "secondary",
-        disabled,
-        onPress: Msg.OpenedComposer({ mode: "e2ee" }),
-      }).children(Icon(h, "lock", { size: 16 }), "New encrypted link"),
-      Button(h, {
-        variant: "secondary",
-        disabled,
-        onPress: Msg.OpenedComposer({ mode: "public" }),
-      }).children(Icon(h, "globe", { size: 16 }), "New public page"),
+      CREATE_MODES.map(({ mode, icon, label }) =>
+        Button(h, {
+          variant: "secondary",
+          disabled,
+          onPress: Msg.OpenedComposer({ mode }),
+        }).children(Icon(h, icon, { size: 16 }), label),
+      ),
     ),
-    model.publicError === "" || model.composer !== ""
-      ? undefined
-      : h.p.class("pb-notice").attr("role", "alert").children(model.publicError),
+    alertOf(h, model.composer === "" ? model.publicError : ""),
   );
 };
 
@@ -830,7 +827,7 @@ export const sharePage = (h: H, chrome: Chrome, model: Model, share: ShareData) 
   const external = canExternalShare(sharing);
   return [
     h.div.class("pb-share-page").children(
-      noticeOf(h, model),
+      alertOf(h, model.notice),
       h.section
         .class(external ? "pb-card pb-share-card pb-share-card-tabs" : "pb-card pb-share-card")
         .attr("aria-labelledby", "pb-share-page-title")

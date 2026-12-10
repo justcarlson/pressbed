@@ -23,8 +23,8 @@ import {
   type PbMenuItem,
   PbPopover,
 } from "../design-system/index.ts";
+import { stateItems } from "./detail.ts";
 import { type Model, Msg } from "./messages.ts";
-import { NAV_HREFS, NAV_LABELS, NAVS } from "./nav.ts";
 import {
   type ActivateData,
   type Chrome,
@@ -38,12 +38,16 @@ import {
   GROUPS,
   groupDrafts,
   type KeyRow,
+  NAV_HREFS,
+  NAV_LABELS,
+  NAVS,
   pathPrefix,
   queryOf,
   relativeAge,
   roleName,
   SORT_LABELS,
   SORTS,
+  type SnippetPart,
   snippetParts,
   THEME_LABELS,
   type Theme,
@@ -52,6 +56,7 @@ import {
   type ViewName,
   workspaceLabel,
 } from "./model.ts";
+import { alertOf } from "./share.ts";
 import { hasActiveFilter, type PaletteItem, paletteItems } from "./state.ts";
 
 type H = Html.H<Msg>;
@@ -216,58 +221,46 @@ const choice = (h: H, label: string, pressed: boolean, message: Msg, count?: num
 const field = (h: H, label: string, body: ReadonlyArray<unknown>) =>
   h.div.class("pb-field").children(h.span.class("pb-field-label").children(label), body as never);
 
-/** One full-width segmented row: each choice takes an equal share. */
+/** A field of one full-width segmented row: each choice takes an equal share. */
 const segmented = (h: H, label: string, children: ReadonlyArray<unknown>) =>
-  h.div
-    .class("pb-segmented")
-    .attrs({ role: "group", "aria-label": label })
-    .children(children as never);
+  field(h, label, [
+    h.div
+      .class("pb-segmented")
+      .attrs({ role: "group", "aria-label": label })
+      .children(children as never),
+  ]);
+
+/** A filter field of choice chips, or `empty` when there is nothing to choose. */
+const choiceField = (h: H, label: string, empty: string, chips: ReadonlyArray<unknown>) =>
+  field(h, label, [
+    chips.length === 0
+      ? h.span.class("pb-muted").children(empty)
+      : h.div.class("pb-choice-row").children(chips as never),
+  ]);
 
 const filterPanel = (h: H, chrome: Chrome, data: DashboardData) => [
-  field(
+  choiceField(
     h,
     "Tags",
-    data.tags.length === 0
-      ? [h.span.class("pb-muted").children("No tags yet")]
-      : [
-          h.div
-            .class("pb-choice-row")
-            .children(
-              data.tags
-                .slice(0, 30)
-                .map((tag) =>
-                  choice(
-                    h,
-                    tag.name,
-                    data.tag === tag.name,
-                    Msg.ChoseTag({ tag: data.tag === tag.name ? "" : tag.name }),
-                    tag.count,
-                  ),
-                ),
-            ),
-        ],
+    "No tags yet",
+    data.tags.slice(0, 30).map((tag) => {
+      const on = data.tag === tag.name;
+      return choice(h, tag.name, on, Msg.ChoseTag({ tag: on ? "" : tag.name }), tag.count);
+    }),
   ),
-  field(
+  choiceField(
     h,
     "Repository",
-    data.repos.length === 0
-      ? [h.span.class("pb-muted").children("No repositories yet")]
-      : [
-          h.div
-            .class("pb-choice-row")
-            .children(
-              data.repos
-                .slice(0, 30)
-                .map((repo) =>
-                  choice(
-                    h,
-                    `${repo.name} · ${repo.count}`,
-                    data.repo === repo.name,
-                    Msg.ChoseRepo({ repo: data.repo === repo.name ? "" : repo.name }),
-                  ),
-                ),
-            ),
-        ],
+    "No repositories yet",
+    data.repos.slice(0, 30).map((repo) => {
+      const on = data.repo === repo.name;
+      return choice(
+        h,
+        `${repo.name} · ${repo.count}`,
+        on,
+        Msg.ChoseRepo({ repo: on ? "" : repo.name }),
+      );
+    }),
   ),
   chrome.workspaces.length < 2
     ? undefined
@@ -283,31 +276,32 @@ const filterPanel = (h: H, chrome: Chrome, data: DashboardData) => [
 ];
 
 const displayPanel = (h: H, data: DashboardData) => [
-  field(h, "Sort", [
-    segmented(
-      h,
-      "Sort",
-      SORTS.filter((sort) => sort !== "relevance" || data.q !== "").map((sort) =>
-        choice(h, SORT_LABELS[sort], data.sort === sort, Msg.ChoseSort({ sort })),
-      ),
+  segmented(
+    h,
+    "Sort",
+    SORTS.filter((sort) => sort !== "relevance" || data.q !== "").map((sort) =>
+      choice(h, SORT_LABELS[sort], data.sort === sort, Msg.ChoseSort({ sort })),
     ),
+  ),
+  segmented(h, "Direction", [
+    choice(h, "Asc", data.direction === "asc", Msg.ChoseDirection({ direction: "asc" })),
+    choice(h, "Desc", data.direction === "desc", Msg.ChoseDirection({ direction: "desc" })),
   ]),
-  field(h, "Direction", [
-    segmented(h, "Direction", [
-      choice(h, "Asc", data.direction === "asc", Msg.ChoseDirection({ direction: "asc" })),
-      choice(h, "Desc", data.direction === "desc", Msg.ChoseDirection({ direction: "desc" })),
-    ]),
-  ]),
-  field(h, "Group", [
-    segmented(
-      h,
-      "Group",
-      GROUPS.map((group) =>
-        choice(h, GROUP_LABELS[group], data.group === group, Msg.ChoseGroup({ group })),
-      ),
+  segmented(
+    h,
+    "Group",
+    GROUPS.map((group) =>
+      choice(h, GROUP_LABELS[group], data.group === group, Msg.ChoseGroup({ group })),
     ),
-  ]),
+  ),
 ];
+
+/** A link to `view`. A plain click switches the view in place. */
+const viewLink = (h: H, data: DashboardData, prefix: string, view: ViewName, cls: string) =>
+  h.a
+    .class(cls)
+    .attr("href", dashPath({ ...queryOf(data), view }, "page", prefix))
+    .on("click", plainClick(Msg.ChoseView({ view })), { preventDefault: true });
 
 const viewTabs = (h: H, data: DashboardData, prefix: string) =>
   h.nav
@@ -315,14 +309,9 @@ const viewTabs = (h: H, data: DashboardData, prefix: string) =>
     .attr("aria-label", "Views")
     .children(
       VIEWS.map((view: ViewName) =>
-        h.a
+        viewLink(h, data, prefix, view, "pb-view-tab")
           .key(view)
-          .class("pb-view-tab")
-          .attrs({
-            href: dashPath({ ...queryOf(data), view }, "page", prefix),
-            "aria-current": data.view === view ? "page" : undefined,
-          })
-          .on("click", plainClick(Msg.ChoseView({ view })), { preventDefault: true })
+          .attrs({ "aria-current": data.view === view ? "page" : undefined })
           .children(
             VIEW_LABELS[view],
             h.span.class("pb-tabular").children(String(data.counts[view])),
@@ -359,6 +348,8 @@ const searchBox = (h: H, model: Model, prefix: string) =>
 const activeFilterCount = (data: DashboardData): number =>
   (data.tag === "" ? 0 : 1) + (data.repo === "" ? 0 : 1);
 
+const TOOLBAR_POPUP = { align: "end", stayOnAxis: true, belowHeader: true } as const;
+
 const toolbar = (h: H, chrome: Chrome, model: Model) => {
   const data = model.data;
   const filters = activeFilterCount(data);
@@ -376,9 +367,7 @@ const toolbar = (h: H, chrome: Chrome, model: Model) => {
           filters === 0 ? undefined : h.span.class("pb-tabular").children(String(filters)),
         ],
         popupClass: "pb-filter-panel",
-        align: "end",
-        stayOnAxis: true,
-        belowHeader: true,
+        ...TOOLBAR_POPUP,
         onOpenChange: (open) => Msg.SetFilter({ open }),
         children: filterPanel(h, chrome, data),
       }),
@@ -388,9 +377,7 @@ const toolbar = (h: H, chrome: Chrome, model: Model) => {
         trigger: "Display",
         triggerContent: [Icon(h, "sliders", { size: 14 }), "Display"],
         popupClass: "pb-display-panel",
-        align: "end",
-        stayOnAxis: true,
-        belowHeader: true,
+        ...TOOLBAR_POPUP,
         onOpenChange: (open) => Msg.SetDisplay({ open }),
         children: displayPanel(h, data),
       }),
@@ -479,26 +466,18 @@ const favorites = (h: H, model: Model, prefix: string) => {
               .class("pb-fav-grid")
               .children(shown.map((draft) => favoriteCard(h, draft, prefix))),
             more > 0
-              ? h.a
-                  .class("pb-link-row")
-                  .attr("href", dashPath({ ...queryOf(data), view: "favorites" }, "page", prefix))
-                  .on("click", plainClick(Msg.ChoseView({ view: "favorites" })), {
-                    preventDefault: true,
-                  })
-                  .children(`View all ${data.favorites.length}`)
+              ? viewLink(h, data, prefix, "favorites", "pb-link-row").children(
+                  `View all ${data.favorites.length}`,
+                )
               : undefined,
           ],
         }),
       ),
-      h.a
-        .class("pb-fav-summary")
-        .attr("href", dashPath({ ...queryOf(data), view: "favorites" }, "page", prefix))
-        .on("click", plainClick(Msg.ChoseView({ view: "favorites" })), { preventDefault: true })
-        .children(
-          Icon(h, "starFilled", { size: 14 }),
-          "Favorites",
-          h.span.class("pb-tabular").children(String(data.favorites.length)),
-        ),
+      viewLink(h, data, prefix, "favorites", "pb-fav-summary").children(
+        Icon(h, "starFilled", { size: 14 }),
+        "Favorites",
+        h.span.class("pb-tabular").children(String(data.favorites.length)),
+      ),
     );
 };
 
@@ -525,23 +504,20 @@ const rowMenuItems = (draft: Draft, view: ViewName): ReadonlyArray<PbMenuItem> =
   { value: "share", label: "Share", icon: "users" },
   { value: "details", label: "Details", icon: "eye" },
   { value: "copy", label: "Copy link", icon: "copy" },
-  view === "archived" || draft.archived
-    ? { value: "unarchive", label: "Unarchive", icon: "archive" }
-    : { value: "archive", label: "Archive", icon: "archive" },
-  draft.disabled
-    ? { value: "enable", label: "Enable", icon: "check" }
-    : { value: "disable", label: "Disable", icon: "lock", destructive: true },
+  ...stateItems(view === "archived" || draft.archived, draft.disabled),
 ];
+
+/** Text parts as keyed nodes: a marked part is a `<mark>`, the rest are spans. */
+const markedNodes = (h: H, parts: ReadonlyArray<SnippetPart>) =>
+  parts.map((part, index) =>
+    part.mark
+      ? h.mark.key(`m${index}`).children(part.text)
+      : h.span.key(`t${index}`).children(part.text),
+  );
 
 const descriptionNodes = (h: H, draft: Draft) => {
   const parts = snippetParts(draft.snippet);
-  if (parts.length > 0) {
-    return parts.map((part, index) =>
-      part.mark
-        ? h.mark.key(`m${index}`).children(part.text)
-        : h.span.key(`t${index}`).children(part.text),
-    );
-  }
+  if (parts.length > 0) return markedNodes(h, parts);
   return draft.description === "" ? [] : [draft.description];
 };
 
@@ -549,7 +525,7 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
   const id = draft.draftId;
   const shared = model.data.view === "shared";
   const selected = model.selected.includes(id);
-  const age = relativeAge(draft.updatedAt, now);
+  const openUrl = draft.shareUrl || draftPath(id, prefix);
   const tags = draft.tags;
   return h.article
     .key(id)
@@ -577,19 +553,14 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
           ),
       shared ? h.span.class("pb-star-slot") : starButton(h, draft),
       h.div.class("pb-row-main").children(
-        shared
-          ? h.a
-              .class("pb-row-title")
-              .attrs({
-                href: draft.shareUrl === "" ? draftPath(id, prefix) : draft.shareUrl,
-                rel: "noopener",
-                "data-col": "title",
-              })
-              .children(draft.title)
-          : h.a
-              .class("pb-row-title")
-              .attrs({ href: draftPath(id, prefix), "data-col": "title" })
-              .children(draft.title),
+        h.a
+          .class("pb-row-title")
+          .attrs({
+            href: shared ? openUrl : draftPath(id, prefix),
+            rel: shared ? "noopener" : undefined,
+            "data-col": "title",
+          })
+          .children(draft.title),
         // On a narrow phone the badge sits beside the title, so the tags keep the whole second line.
         draft.disabled
           ? Badge(h, { tone: "warning" }).attr("data-row-disabled", "").children("Disabled")
@@ -629,14 +600,11 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
         h.span
           .class("pb-row-age")
           .attrs({ title: exactTime(draft.updatedAt), "data-col": "age" })
-          .children(age),
+          .children(relativeAge(draft.updatedAt, now)),
       ),
       h.div.class("pb-row-actions").children(
         shared
-          ? LinkButton(h, {
-              size: "sm",
-              href: draft.shareUrl === "" ? draftPath(id, prefix) : draft.shareUrl,
-            })
+          ? LinkButton(h, { size: "sm", href: openUrl })
               .attrs({ rel: "noopener", "data-row-action": "open" })
               .children("Open")
           : [
@@ -728,27 +696,26 @@ const emptyState = (h: H, chrome: Chrome, data: DashboardData, model: Model) => 
   });
 };
 
-const bulkBar = (h: H, model: Model) =>
-  model.selected.length === 0
+const bulkBar = (h: H, model: Model) => {
+  const archived = model.data.view === "archived";
+  return model.selected.length === 0
     ? undefined
     : h.div
         .class("pb-bulk")
         .attrs({ role: "region", "aria-label": "Bulk actions" })
         .children(
           h.span.class("pb-bulk-count").children(`${model.selected.length} selected`),
-          model.data.view === "archived"
-            ? Button(h, {
-                size: "sm",
-                onPress: Msg.RequestedUnarchive({ ids: model.selected }),
-              }).children(Icon(h, "archive", { size: 14 }), "Unarchive")
-            : Button(h, {
-                size: "sm",
-                onPress: Msg.RequestedArchive({ ids: model.selected }),
-              }).children(Icon(h, "archive", { size: 14 }), "Archive"),
+          Button(h, {
+            size: "sm",
+            onPress: (archived ? Msg.RequestedUnarchive : Msg.RequestedArchive)({
+              ids: model.selected,
+            }),
+          }).children(Icon(h, "archive", { size: 14 }), archived ? "Unarchive" : "Archive"),
           Button(h, { size: "sm", variant: "ghost", onPress: Msg.ClearedSelection() }).children(
             "Clear selection",
           ),
         );
+};
 
 /** A new account: nothing in any view and no search or filter. The toolbar has nothing to act on. */
 const noDraftsYet = (data: DashboardData): boolean =>
@@ -759,9 +726,7 @@ export const dashboardPage = (h: H, chrome: Chrome, model: Model) => {
   const groups = groupDrafts(data.drafts, data.group, chrome.now);
   return [
     h.div.class("pb-page-head pb-page-head-list").children(h.h1.children("Drafts")),
-    model.notice === ""
-      ? undefined
-      : h.p.class("pb-notice").attr("role", "alert").children(model.notice),
+    alertOf(h, model.notice),
     noDraftsYet(data) ? undefined : toolbar(h, chrome, model),
     chips(h, data),
     favorites(h, model, pathPrefix(chrome.baseUrl)),
@@ -816,14 +781,16 @@ const highlighted = (h: H, label: string, query: string) => {
     .filter((word) => word !== "");
   if (words.length === 0) return [label];
   const pattern = new RegExp(`(${words.map(escapeRegExp).join("|")})`, "gi");
-  return label
-    .split(pattern)
-    .filter((part) => part !== "")
-    .map((part, index) =>
-      words.some((word) => word.toLowerCase() === part.toLowerCase())
-        ? h.mark.key(`m${index}`).children(part)
-        : h.span.key(`t${index}`).children(part),
-    );
+  return markedNodes(
+    h,
+    label
+      .split(pattern)
+      .filter((part) => part !== "")
+      .map((part) => ({
+        text: part,
+        mark: words.some((word) => word.toLowerCase() === part.toLowerCase()),
+      })),
+  );
 };
 
 export const palette = (h: H, chrome: Chrome, model: Model) => {
@@ -925,24 +892,27 @@ export const palette = (h: H, chrome: Chrome, model: Model) => {
 // Keys and activate pages
 // ---------------------------------------------------------------------------------------------
 
+/** A narrow page's heading with its subtitle below it. */
+const stackHead = (h: H, title: string, ...sub: ReadonlyArray<unknown>) =>
+  h.div
+    .class("pb-page-head pb-page-head-stack")
+    .children(h.h1.children(title), h.p.class("pb-page-sub").children(sub as never));
+
+const card = (h: H) => h.section.class("pb-card pb-card-pad");
+
 const keyTime = (value: string): string =>
   value === "" ? "" : value.slice(0, 16).replace("T", " ");
 
 export const keysPage = (h: H, chrome: Chrome, keys: ReadonlyArray<KeyRow>) => [
   h.div.class("pb-page-narrow pb-stack pb-keys").children(
-    h.div
-      .class("pb-page-head pb-page-head-stack")
-      .children(
-        h.h1.children("API keys"),
-        h.p
-          .class("pb-page-sub")
-          .children(
-            "In a terminal, run ",
-            h.code.class("pb-cmd-pill").children("pressbed auth login"),
-            " and paste a new key when it asks.",
-          ),
-      ),
-    h.section.class("pb-card pb-card-pad").children(
+    stackHead(
+      h,
+      "API keys",
+      "In a terminal, run ",
+      h.code.class("pb-cmd-pill").children("pressbed auth login"),
+      " and paste a new key when it asks.",
+    ),
+    card(h).children(
       h.h2.children("Create a key"),
       h.form
         .class("pb-key-form")
@@ -964,7 +934,7 @@ export const keysPage = (h: H, chrome: Chrome, keys: ReadonlyArray<KeyRow>) => [
           ),
         ),
     ),
-    h.section.class("pb-card pb-card-pad").children(
+    card(h).children(
       h.h2.children("Active keys"),
       keys.length === 0
         ? h.p.class("pb-keys-empty").children("No active keys yet. Generate one above.")
@@ -1033,27 +1003,18 @@ export const activatePage = (h: H, chrome: Chrome, data: ActivateData) => {
     return [
       h.div
         .class("pb-page-narrow pb-stack")
-        .children(
-          h.section
-            .class("pb-card pb-card-pad")
-            .children(h.h2.children(text.title), h.p.children(text.body), back),
-        ),
+        .children(card(h).children(h.h2.children(text.title), h.p.children(text.body), back)),
     ];
   }
   return [
     h.div.class("pb-page-narrow pb-stack pb-activate").children(
-      h.div
-        .class("pb-page-head pb-page-head-stack")
-        .children(
-          h.h1.children("Activate CLI"),
-          h.p
-            .class("pb-page-sub")
-            .children(
-              chrome.account === "" ? "Enter" : `Signed in as ${chrome.account}. Enter`,
-              " the code shown in your terminal to approve CLI access. Codes expire in 10 minutes.",
-            ),
-        ),
-      h.section.class("pb-card pb-card-pad").children(
+      stackHead(
+        h,
+        "Activate CLI",
+        chrome.account === "" ? "Enter" : `Signed in as ${chrome.account}. Enter`,
+        " the code shown in your terminal to approve CLI access. Codes expire in 10 minutes.",
+      ),
+      card(h).children(
         h.form
           .class("pb-activate-form")
           .attrs({ method: "get", action: `${pathPrefix(chrome.baseUrl)}/cli/activate` })
@@ -1078,14 +1039,14 @@ export const activatePage = (h: H, chrome: Chrome, data: ActivateData) => {
             ),
           ),
       ),
-      data.code !== "" && !data.found
-        ? h.p
-            .class("pb-notice")
-            .attr("role", "alert")
-            .children("Pressbed cannot find that code. It can be wrong or expired.")
-        : undefined,
+      alertOf(
+        h,
+        data.code !== "" && !data.found
+          ? "Pressbed cannot find that code. It can be wrong or expired."
+          : "",
+      ),
       data.found
-        ? h.section.class("pb-card pb-card-pad").children(
+        ? card(h).children(
             h.h2.children("Confirm this code"),
             h.p.class("pb-user-code").children(data.code),
             h.dl
@@ -1111,12 +1072,10 @@ export const activatePage = (h: H, chrome: Chrome, data: ActivateData) => {
             data.isAdmin
               ? h.p.class("pb-muted").children("The key acts as an admin on this server.")
               : undefined,
-            data.confirmError
-              ? h.p
-                  .class("pb-notice")
-                  .attr("role", "alert")
-                  .children("Confirm that you started this sign-in before you approve.")
-              : undefined,
+            alertOf(
+              h,
+              data.confirmError ? "Confirm that you started this sign-in before you approve." : "",
+            ),
             h.form
               .class("pb-stack")
               .attrs({

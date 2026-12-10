@@ -14,7 +14,7 @@
  */
 import { Clock, Effect, Exit, Option, Predicate, Result, Schema } from "effect";
 import * as Base64 from "effect/encoding/Base64";
-import { isDraftObjectKey, sha256Bytes } from "./blob-store.ts";
+import { byKey, isDraftObjectKey, sha256Bytes } from "./blob-store.ts";
 import { ConflictError, InvalidInput, StorageError } from "./errors.ts";
 import { SCHEMA_VERSION, readUserVersion, writeUserVersion } from "./schema.ts";
 import type { StoreShape } from "./store.ts";
@@ -250,18 +250,14 @@ const readTable = (
     const rows = yield* store.db.all<Record<string, unknown>>(
       `SELECT ${spec.columns.join(", ")} FROM ${spec.name} ORDER BY ${spec.order}`,
     );
-    const out: Array<Array<Cell>> = [];
-    for (const row of rows) {
-      const cells: Array<Cell> = [];
-      for (const column of spec.columns) {
+    const out = yield* Effect.forEach(rows, (row) =>
+      Effect.forEach(spec.columns, (column) => {
         const cell = cellOf(row[column]);
-        if (cell === undefined) {
-          return yield* unavailable(`Table ${spec.name} has a value that a snapshot cannot hold.`);
-        }
-        cells.push(cell);
-      }
-      out.push(cells);
-    }
+        return cell === undefined
+          ? Effect.fail(unavailable(`Table ${spec.name} has a value that a snapshot cannot hold.`))
+          : Effect.succeed(cell);
+      }),
+    );
     return { name: spec.name, columns: spec.columns, rows: out };
   });
 
@@ -275,24 +271,17 @@ const logicalDraftRows = (
     if (table.name !== "drafts" || docAt < 0) {
       return table;
     }
-    const rows: Array<Array<Cell>> = [];
-    for (const row of table.rows) {
-      const text = row[docAt];
-      if (!Predicate.isString(text)) {
-        rows.push([...row]);
-        continue;
-      }
-      const doc = yield* parseDoc(text, "draft");
-      const current = doc["currentObject"];
-      const key = Predicate.isString(current) ? store.blobs.toKey(current) : undefined;
-      if (key === undefined || key === current) {
-        rows.push([...row]);
-        continue;
-      }
-      const next = [...row];
-      next[docAt] = docJson({ ...doc, currentObject: key });
-      rows.push(next);
-    }
+    const rows = yield* Effect.forEach(table.rows, (row) =>
+      Effect.gen(function* () {
+        const text = row[docAt];
+        const doc = Predicate.isString(text) ? yield* parseDoc(text, "draft") : {};
+        const current = doc["currentObject"];
+        const key = Predicate.isString(current) ? store.blobs.toKey(current) : undefined;
+        return key === undefined || key === current
+          ? [...row]
+          : row.map((cell, at) => (at === docAt ? docJson({ ...doc, currentObject: key }) : cell));
+      }),
+    );
     return { ...table, rows };
   });
 
@@ -312,19 +301,15 @@ export const exportSnapshot = (
       Effect.forEach(SNAPSHOT_TABLES, (spec) => readTable(store, spec)),
     );
     const tables = yield* Effect.forEach(raw, (table) => logicalDraftRows(store, table));
-    const listed = [...(yield* store.blobs.list)].sort((a, b) =>
-      a.key < b.key ? -1 : a.key > b.key ? 1 : 0,
-    );
-    const blobs: Array<typeof BlobDump.Type> = [];
-    for (const item of listed) {
-      const bytes = yield* store.blobs.getBytes(item.key);
-      blobs.push({
+    const listed = [...(yield* store.blobs.list)].sort(byKey);
+    const blobs = yield* Effect.forEach(listed, (item) =>
+      Effect.map(store.blobs.getBytes(item.key), (bytes) => ({
         key: item.key,
         size: bytes.byteLength,
         sha256: sha256Bytes(bytes),
         data: Base64.encode(bytes),
-      });
-    }
+      })),
+    );
     const createdAt = new Date(yield* Clock.currentTimeMillis);
     return {
       format: SNAPSHOT_FORMAT,
@@ -353,32 +338,32 @@ export const verifyParity = (
   manifest: SnapshotManifest,
 ): Effect.Effect<ParityReceipt, StorageError> =>
   Effect.gen(function* () {
-    const tables: Array<TableParity> = [];
-    for (const spec of SNAPSHOT_TABLES) {
-      const expected = manifest.tables[spec.name] ?? 0;
-      const actual = yield* countOf(store, spec.name);
-      tables.push({ table: spec.name, expected, actual, ok: expected === actual });
-    }
+    const tables: Array<TableParity> = yield* Effect.forEach(SNAPSHOT_TABLES, (spec) =>
+      Effect.map(countOf(store, spec.name), (actual) => {
+        const expected = manifest.tables[spec.name] ?? 0;
+        return { table: spec.name, expected, actual, ok: expected === actual };
+      }),
+    );
     const present = yield* store.blobs.list;
     const mismatches: Array<BlobParity> = [];
-    let matched = 0;
     for (const entry of manifest.blobs) {
       const found = Option.getOrUndefined(yield* Effect.option(store.blobs.getBytes(entry.key)));
-      if (found === undefined) {
-        mismatches.push({ ...entry, ok: false, reason: "missing" });
-      } else if (found.byteLength !== entry.size) {
-        mismatches.push({ ...entry, ok: false, reason: "size" });
-      } else if (sha256Bytes(found) !== entry.sha256) {
-        mismatches.push({ ...entry, ok: false, reason: "sha256" });
-      } else {
-        matched += 1;
+      const reason =
+        found === undefined
+          ? "missing"
+          : found.byteLength !== entry.size
+            ? "size"
+            : sha256Bytes(found) !== entry.sha256
+              ? "sha256"
+              : undefined;
+      if (reason !== undefined) {
+        mismatches.push({ ...entry, ok: false, reason });
       }
     }
+    const matched = manifest.blobs.length - mismatches.length;
     const wanted = new Set(manifest.blobs.map((entry) => entry.key));
-    for (const item of present) {
-      if (!wanted.has(item.key)) {
-        mismatches.push({ key: item.key, size: item.size, sha256: "", ok: false, reason: "extra" });
-      }
+    for (const item of present.filter((found) => !wanted.has(found.key))) {
+      mismatches.push({ key: item.key, size: item.size, sha256: "", ok: false, reason: "extra" });
     }
     const targetSchemaVersion = yield* readUserVersion(store.db, store.versions);
     return {
@@ -489,14 +474,10 @@ const insertRows = (
 
 /** True when any snapshot table holds a row: the target has committed data. */
 const hasRows = (store: StoreShape): Effect.Effect<boolean, StorageError> =>
-  Effect.gen(function* () {
-    for (const spec of SNAPSHOT_TABLES) {
-      if ((yield* countOf(store, spec.name)) > 0) {
-        return true;
-      }
-    }
-    return false;
-  });
+  Effect.map(
+    Effect.forEach(SNAPSHOT_TABLES, (spec) => countOf(store, spec.name)),
+    (counts) => counts.some((count) => count > 0),
+  );
 
 /** Remove every stored object. Only for a target whose rows say that nothing refers to them. */
 const clearBlobs = (store: StoreShape): Effect.Effect<void, StorageError> =>

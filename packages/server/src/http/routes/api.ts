@@ -18,8 +18,7 @@ import { asString, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
 import { readControlBody } from "../body.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
-import { parseQs } from "../pyurl.ts";
-import { json, unauthorized } from "../reply.ts";
+import { json, jsonError, queryValues, rateLimited, unauthorized } from "../reply.ts";
 import { DEVICE_CODE_TTL, DEVICE_POLL_INTERVAL, DRAFT_REF_RE } from "../security.ts";
 import { apiIdentity, asIdentity, auditEvent, withRoles } from "../session.ts";
 import { adminApi, isAdminRoute } from "./admin.ts";
@@ -44,19 +43,7 @@ const DRAFT_RE = new RegExp(`^/api/drafts/(${REF})(?:/(versions|disable|enable|f
 const DASHBOARD_QUERY_KEYS = ["view", "q", "sort", "dir", "tag", "archived", "group", "repo"];
 const DEVICE_SOURCE_LIMIT = 4096;
 
-const notFound = (): Reply => json(404, { ok: false, error: "Not found." });
-
-const rateLimited = (wait: number): Reply =>
-  json(429, { ok: false, error: "Rate limit exceeded." }, [["Retry-After", String(wait)]]);
-
-/** `{key: values[-1]}` of a parsed query string. */
-const lastValues = (query: string): Record<string, string> => {
-  const result: Record<string, string> = {};
-  for (const [key, values] of Object.entries(parseQs(query))) {
-    result[key] = values.at(-1) ?? "";
-  }
-  return result;
-};
+const notFound = (): Reply => jsonError(404, "Not found.");
 
 /** Python `int(text)`: a sign, digits and single underscores between digits. */
 const pyInt = (text: string): Effect.Effect<number, InvalidInput> => {
@@ -292,7 +279,7 @@ export const deviceApi = (ctx: Ctx, path: string): Effect.Effect<Reply, Early | 
     if (!start) {
       const missWait = yield* missLimiter.wait(missKey, LIMITS.deviceMiss);
       if (missWait > 0) {
-        return json(429, { ok: false, error: "Too many unknown device codes. Try again later." }, [
+        return jsonError(429, "Too many unknown device codes. Try again later.", [
           ["Retry-After", String(missWait)],
         ]);
       }
@@ -391,7 +378,7 @@ export const managementApi = (
       if (typeof role !== "string" || !(INSTANCE_ROLES as ReadonlyArray<string>).includes(role)) {
         return yield* new PermissionDenied({ message: "Admin or auditor role required." });
       }
-      const query = lastValues(ctx.query);
+      const query = queryValues(ctx.query);
       const limit = Math.min(Math.max(yield* pyInt(query["limit"] ?? "100"), 1), 500);
       const before = truthy(query["before"]) ? yield* pyInt(query["before"] ?? "") : null;
       const event = truthy(query["event"]) ? (query["event"] ?? "") : null;
@@ -437,7 +424,7 @@ export const managementApi = (
       return notFound();
     }
     if (method === "GET" && path === "/api/drafts") {
-      const query = lastValues(ctx.query);
+      const query = queryValues(ctx.query);
       if (!DASHBOARD_QUERY_KEYS.some((key) => Object.hasOwn(query, key))) {
         return json(200, { ok: true, drafts: yield* store.listDrafts(accountId, ctx.baseUrl) });
       }
@@ -461,7 +448,7 @@ export const managementApi = (
     }
     if (method === "POST" && path === "/api/api-keys") {
       if (truthy(who["apiKeyExpiresAt"])) {
-        return json(403, { ok: false, error: "Expiring CLI keys cannot create new API keys." });
+        return jsonError(403, "Expiring CLI keys cannot create new API keys.");
       }
       const wait = yield* rateLimiter.allow(
         `keys:${accountId}`,
@@ -514,7 +501,7 @@ export const managementApi = (
       const payload = yield* readControlBody(ctx);
       const favorite = payload["favorite"];
       if (typeof favorite !== "boolean") {
-        return json(400, { ok: false, error: "favorite must be true or false." });
+        return jsonError(400, "favorite must be true or false.");
       }
       const draftId = yield* store.setFavorite(accountId, ref, favorite);
       return json(200, { ok: true, draftId, favorite });

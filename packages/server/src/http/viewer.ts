@@ -4,7 +4,6 @@
  * Port of `parse_draft_route`, `serve_viewer`, `serve_preview`, `serve_source`, the top-bar chrome
  * helpers and `audit_view` in `tailplan_server.py`.
  */
-/* oxlint-disable executor/no-redundant-primitive-cast, executor/no-double-cast -- store documents are untyped JSON rows (Doc) */
 import { Brand, HtmlRewriters, ShareCard } from "@pressbed/core";
 import { Effect } from "effect";
 import { ROLE_RANK, draftRole, sharedRole } from "../store/rbac.ts";
@@ -15,19 +14,22 @@ import type { Doc } from "../store/util.ts";
 import { stop } from "./context.ts";
 import type { PreviewRendererVersion } from "./preview-card.ts";
 import type { Ctx, Early, Reply, Who } from "./context.ts";
-import { parseQs, unquoteStrict } from "./pyurl.ts";
+import { parseQs, unquoteStrict } from "@pressbed/themes/pyurl";
 import {
-  PRIVATE_NO_STORE,
-  SHARE_CARD_VARY,
   document,
   draftRedirect,
   json,
+  jsonError,
+  PRIVATE_NO_STORE,
+  rateLimited,
+  SHARE_CARD_VARY,
   storageUnavailable,
   unauthorized,
   urlHostname,
   viewRedirect,
 } from "./reply.ts";
 import {
+  asGrant,
   asIdentity,
   apiIdentity,
   auditEvent,
@@ -68,17 +70,17 @@ export const parseDraftRoute = (path: string): DraftRoute | undefined => {
     }
     segments.push(decoded);
   }
-  if (segments.length < 2 || segments[0] !== "d" || !DRAFT_REF_RE.test(segments[1] as string)) {
+  if (segments.length < 2 || segments[0] !== "d" || !DRAFT_REF_RE.test(String(segments[1]))) {
     return undefined;
   }
-  const ref = (segments[1] as string).toLowerCase();
+  const ref = String(segments[1]).toLowerCase();
   let parts = segments.slice(2);
   let version: number | undefined;
   if (parts.length > 0 && parts[0] === "v") {
-    if (parts.length < 2 || !/^[1-9][0-9]{0,8}$/.test(parts[1] as string)) {
+    if (parts.length < 2 || !/^[1-9][0-9]{0,8}$/.test(String(parts[1]))) {
       return undefined;
     }
-    version = Number.parseInt(parts[1] as string, 10);
+    version = Number.parseInt(String(parts[1]), 10);
     parts = parts.slice(2);
   }
   let rawAlias = false;
@@ -142,9 +144,7 @@ const chromeMode = (
     if (identity === undefined || identity["policyMatched"] !== true) {
       return undefined; // An anonymous reader or a tailnet guest gets no bar.
     }
-    const grants = (yield* ctx.shared.store.listGrants(
-      String(draft["draftId"]),
-    )) as unknown as ReadonlyArray<Grant>;
+    const grants = (yield* ctx.shared.store.listGrants(String(draft["draftId"]))).map(asGrant);
     const role = draftRole(asIdentity(identity), draft, grants, ctx.shared.config.auth);
     if (role === null) {
       return undefined;
@@ -431,9 +431,7 @@ export const serveSource = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early |
       const { store, rateLimiter, config } = ctx.shared;
       const wait = yield* rateLimiter.allow(`source-ip:${ctx.sourceIp}`, config.uploadIpLimit);
       if (wait > 0) {
-        return json(429, { ok: false, error: "Rate limit exceeded." }, [
-          ["Retry-After", String(wait)],
-        ]);
+        return rateLimited(wait);
       }
       if (ctx.header("Authorization") && (yield* apiIdentity(ctx)) === undefined) {
         return unauthorized();
@@ -442,7 +440,7 @@ export const serveSource = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early |
       const accountId = identity === undefined ? null : String(identity["accountId"]);
       const source = yield* store.getSource(ref, accountId);
       if (source === undefined) {
-        return json(404, { ok: false, error: "Draft not found." });
+        return jsonError(404, "Draft not found.");
       }
       if (identity !== undefined) {
         yield* auditEvent(ctx, "draft.source", identity, "draft", String(source["draftId"]));

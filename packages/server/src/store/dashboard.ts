@@ -7,16 +7,30 @@
  */
 import { Clock, Effect } from "effect";
 import { TAG_RE, VISIBILITIES, WORKSPACE_RE } from "@pressbed/core/schemas";
-import { PY_SPACE, pyStrip } from "@pressbed/ui/py";
+import { PY_SPACE, htmlEscape, pyStrip } from "@pressbed/ui/py";
 import type { Param } from "./db.ts";
 import type { DraftsCtx } from "./drafts.ts";
 import { grantedDraftIds, listDrafts } from "./drafts.ts";
 import { StorageError } from "./errors.ts";
-import { MAX_FTS_TERMS, MAX_QUERY_CHARS, SEARCH_ID_CHUNK } from "./limits.ts";
 import type { AuthConfig } from "./rbac.ts";
 import { draftWorkspace, effectiveVisibility } from "./rbac.ts";
 import type { Doc } from "./util.ts";
-import { asInt, asString, compareText, parseIsoMillis, pySlice, truthy } from "./util.ts";
+import {
+  asArray,
+  asInt,
+  asStringArray,
+  asText,
+  casefold,
+  compareText,
+  orElse,
+  parseIsoMillis,
+  pySlice,
+  truthy,
+} from "./util.ts";
+
+const MAX_QUERY_CHARS = 500;
+const MAX_FTS_TERMS = 12;
+const SEARCH_ID_CHUNK = 500;
 
 export const DASHBOARD_VIEWS: ReadonlyArray<string> = [
   "active",
@@ -45,6 +59,16 @@ const IS_FLAGS = new Map<string, string>([
   ["disabled", "disabled"],
   ["shared", "shared"],
   ["untagged", "untagged"],
+]);
+
+type ListKey = "tags" | "repos" | "vis" | "ws";
+
+/** The list operators: the list each one fills, and the test its value must pass. */
+const LIST_OPERATORS = new Map<string, readonly [ListKey, (value: string) => boolean]>([
+  ["tag", ["tags", (value) => TAG_RE.test(value.toLowerCase())]],
+  ["repo", ["repos", (value) => Array.from(value).length > 0 && Array.from(value).length <= 100]],
+  ["vis", ["vis", (value) => VISIBILITIES.some((name) => name === value.toLowerCase())]],
+  ["ws", ["ws", (value) => WORKSPACE_RE.test(value.toLowerCase())]],
 ]);
 
 const TOKEN_RE = new RegExp(`(?:([A-Za-z]+):)?(?:"([^"]*)"|([^${PY_SPACE}"]+))`, "gu");
@@ -98,21 +122,9 @@ const applyOperator = (parsed: ParsedQuery, key: string, rawValue: string): bool
     parsed.versions.push([version[1] ?? "=", Number(version[2])]);
     return true;
   }
-  if (key === "tag" && TAG_RE.test(lower)) {
-    parsed.tags.push(lower);
-    return true;
-  }
-  const size = Array.from(value).length;
-  if (key === "repo" && size > 0 && size <= 100) {
-    parsed.repos.push(lower);
-    return true;
-  }
-  if (key === "vis" && VISIBILITIES.some((name) => name === lower)) {
-    parsed.vis.push(lower);
-    return true;
-  }
-  if (key === "ws" && WORKSPACE_RE.test(lower)) {
-    parsed.ws.push(lower);
+  const list = LIST_OPERATORS.get(key);
+  if (list !== undefined && list[1](value)) {
+    parsed[list[0]].push(lower);
     return true;
   }
   if (key === "after" || key === "before") {
@@ -120,11 +132,7 @@ const applyOperator = (parsed: ParsedQuery, key: string, rawValue: string): bool
     if (date === null || !validDate(Number(date[1]), Number(date[2]), Number(date[3]))) {
       return false;
     }
-    if (key === "after") {
-      parsed.after = value;
-    } else {
-      parsed.before = value;
-    }
+    parsed[key] = value;
     return true;
   }
   const age = key === "age" ? AGE_RE.exec(lower) : null;
@@ -183,9 +191,7 @@ export const parseDashboardQuery = (q: string): ParsedQuery => {
 // --- Suggested tags -----------------------------------------------------------------------------
 
 const draftStem = (draft: Doc): string | undefined => {
-  const slug = truthy(draft["slug"]) ? draft["slug"] : draft["title"];
-  const source = typeof slug === "string" ? slug : "";
-  const base = source
+  const base = asText(orElse(draft["slug"], draft["title"]))
     .toLowerCase()
     .replace(/[^a-z0-9]+/gu, "-")
     .replace(/^-+|-+$/gu, "");
@@ -210,17 +216,15 @@ export const inferSuggestedTags = (drafts: ReadonlyArray<Doc>): Doc => {
       groups.set(stem, [...(groups.get(stem) ?? []), draft]);
     }
   }
-  const result: Doc = {};
-  for (const [stem, members] of groups) {
-    if (members.length >= 2) {
-      for (const draft of members) {
-        if (!truthy(draft["tags"])) {
-          result[asString(draft["draftId"]) ?? ""] = stem;
-        }
-      }
-    }
-  }
-  return result;
+  return Object.fromEntries(
+    [...groups].flatMap(([stem, members]) =>
+      members.length < 2
+        ? []
+        : members
+            .filter((draft) => !truthy(draft["tags"]))
+            .map((draft) => [asText(draft["draftId"]), stem] as const),
+    ),
+  );
 };
 
 // --- Search -------------------------------------------------------------------------------------
@@ -243,14 +247,7 @@ const MARK = "char(1), char(2), '...', 16";
 
 /** Escape a snippet, then turn the match markers into `<mark>` tags (`safe_snippet`). */
 export const safeSnippet = (raw: string): string =>
-  raw
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#x27;")
-    .replaceAll("\u0001", "<mark>")
-    .replaceAll("\u0002", "</mark>");
+  htmlEscape(raw).replaceAll("\u0001", "<mark>").replaceAll("\u0002", "</mark>");
 
 /**
  * Run a safe FTS5 query and return `draft_id -> {rank, snippet}`, best rank first (`search_fts`).
@@ -301,60 +298,50 @@ export const searchFts = (
         });
       }
     }
-    const rows: Array<HitRow> = [];
-    const searched = yield* Effect.gen(function* () {
-      for (const query of queries) {
-        rows.push(...(yield* ctx.db.all<HitRow>(query.sql, query.params)));
-      }
-      return true;
-    }).pipe(Effect.orElseSucceed(() => false));
-    if (!searched) {
+    const searched = yield* Effect.forEach(queries, (query) =>
+      ctx.db.all<HitRow>(query.sql, query.params),
+    ).pipe(Effect.orElseSucceed(() => undefined));
+    if (searched === undefined) {
       return found;
     }
-    rows.sort((a, b) => a.rank - b.rank);
+    const rows = searched.flat().sort((a, b) => a.rank - b.rank);
     for (const row of rows) {
       const texts = [row.s0, row.s1, row.s2, row.s3];
       // A snippet from the first column that holds a marked match.
-      const snippet =
-        texts.find((text) => typeof text === "string" && text !== "" && text.includes("\u0001")) ??
-        texts[0] ??
-        "";
-      found.set(row.draft_id, { rank: row.rank, snippet: safeSnippet(snippet ?? "") });
+      const snippet = texts.find((text) => (text ?? "").includes("\u0001")) ?? texts[0] ?? "";
+      found.set(row.draft_id, { rank: row.rank, snippet: safeSnippet(snippet) });
     }
     return found;
   });
 
 // --- Matching and sorting -----------------------------------------------------------------------
 
+/** `org/name`, or whichever of the two the draft has. */
 const repoLabel = (draft: Doc): string | undefined => {
-  const org = draft["repoOrg"];
-  const name = draft["repoName"];
-  if (truthy(org) && truthy(name)) {
-    return `${String(org)}/${String(name)}`;
-  }
-  if (truthy(name)) {
-    return String(name);
-  }
-  return truthy(org) ? String(org) : undefined;
+  const parts = [draft["repoOrg"], draft["repoName"]].filter(truthy).map(String);
+  return parts.length > 0 ? parts.join("/") : undefined;
 };
 
 const numberOf = (value: unknown): number => asInt(value) ?? 0;
 
-const compareVersion = (op: string, count: number, number: number): boolean => {
-  if (op === ">") {
-    return count > number;
-  }
-  if (op === ">=") {
-    return count >= number;
-  }
-  if (op === "<") {
-    return count < number;
-  }
-  if (op === "<=") {
-    return count <= number;
-  }
-  return count === number;
-};
+const VERSION_TESTS = new Map<string, (count: number, number: number) => boolean>([
+  [">", (count, number) => count > number],
+  [">=", (count, number) => count >= number],
+  ["<", (count, number) => count < number],
+  ["<=", (count, number) => count <= number],
+]);
+
+const compareVersion = (op: string, count: number, number: number): boolean =>
+  VERSION_TESTS.get(op)?.(count, number) ?? count === number;
+
+/** The `is:` flags that test the draft alone: each returns true when the draft fails it. */
+const FLAG_MISSES = new Map<string, (draft: Doc) => boolean>([
+  ["archived", (draft) => !truthy(draft["archived"])],
+  ["favorite", (draft) => !truthy(draft["favorite"])],
+  ["living", (draft) => numberOf(draft["versionCount"]) <= 1],
+  ["disabled", (draft) => !truthy(draft["disabled"])],
+  ["untagged", (draft) => asArray(draft["tags"]).length > 0],
+]);
 
 const matchesQuery = (
   draft: Doc,
@@ -365,83 +352,49 @@ const matchesQuery = (
 ): boolean => {
   const flags = parsed.is;
   const count = numberOf(draft["versionCount"]);
-  const tags = Array.isArray(draft["tags"]) ? draft["tags"] : [];
-  const visibility = asString(draft["visibility"]) ?? "";
-  if (flags.has("archived") && !truthy(draft["archived"])) {
-    return false;
-  }
-  if (flags.has("favorite") && !truthy(draft["favorite"])) {
-    return false;
-  }
-  if (flags.has("living") && count <= 1) {
-    return false;
-  }
-  if (flags.has("disabled") && !truthy(draft["disabled"])) {
-    return false;
-  }
-  if (flags.has("untagged") && tags.length > 0) {
-    return false;
-  }
-  if (
-    flags.has("shared") &&
-    !sharedView &&
-    !(granted.has(asString(draft["draftId"]) ?? "") || visibility !== "private")
-  ) {
-    return false;
-  }
-  if (parsed.versions.some(([op, number]) => !compareVersion(op, count, number))) {
-    return false;
-  }
-  if (parsed.tags.some((tag) => !tags.includes(tag))) {
-    return false;
-  }
+  const tags = asArray(draft["tags"]);
+  const visibility = asText(draft["visibility"]);
   const label = (repoLabel(draft) ?? "").toLowerCase();
-  for (const wanted of parsed.repos) {
-    if (wanted === "none") {
-      if (label !== "") {
-        return false;
-      }
-    } else {
-      const host = truthy(draft["repoHost"]) ? String(draft["repoHost"]) : "";
-      if (label === "" || !`${host}/${label}`.toLowerCase().includes(wanted)) {
-        return false;
-      }
-    }
-  }
-  if (parsed.repoFacets.some((facet) => label !== facet)) {
-    return false;
-  }
-  if (parsed.vis.length > 0 && !parsed.vis.includes(visibility)) {
-    return false;
-  }
-  if (parsed.ws.length > 0 && !parsed.ws.includes(String(draft["workspace"]).toLowerCase())) {
-    return false;
-  }
-  const updated = asString(draft["updatedAt"]) ?? "";
-  if (parsed.after !== null && compareText(pySlice(updated, 10), parsed.after) < 0) {
-    return false;
-  }
-  if (parsed.before !== null && compareText(pySlice(updated, 10), parsed.before) >= 0) {
-    return false;
-  }
-  if (parsed.ages.length > 0) {
-    const stamp = updated === "" ? undefined : parseIsoMillis(updated);
-    if (stamp === undefined) {
-      return false;
-    }
-    const days = (nowMs - stamp) / 86_400_000;
-    if (parsed.ages.some(([op, number]) => (op === "<" ? days >= number : days <= number))) {
-      return false;
-    }
-  }
-  return true;
+  const host = truthy(draft["repoHost"]) ? String(draft["repoHost"]) : "";
+  const repoMiss = (wanted: string): boolean =>
+    wanted === "none"
+      ? label !== ""
+      : label === "" || !`${host}/${label}`.toLowerCase().includes(wanted);
+  const updated = asText(draft["updatedAt"]);
+  const day = pySlice(updated, 10);
+  const stamp = updated === "" ? undefined : parseIsoMillis(updated);
+  const days = stamp === undefined ? undefined : (nowMs - stamp) / 86_400_000;
+  const tooOld = ([op, number]: readonly [string, number]): boolean =>
+    days === undefined || (op === "<" ? days >= number : days <= number);
+  const misses = [
+    [...flags].some((flag) => FLAG_MISSES.get(flag)?.(draft) === true),
+    flags.has("shared") &&
+      !sharedView &&
+      !(granted.has(asText(draft["draftId"])) || visibility !== "private"),
+    parsed.versions.some(([op, number]) => !compareVersion(op, count, number)),
+    parsed.tags.some((tag) => !tags.includes(tag)),
+    parsed.repos.some(repoMiss) || parsed.repoFacets.some((facet) => label !== facet),
+    parsed.vis.length > 0 && !parsed.vis.includes(visibility),
+    parsed.ws.length > 0 && !parsed.ws.includes(String(draft["workspace"]).toLowerCase()),
+    parsed.after !== null && compareText(day, parsed.after) < 0,
+    parsed.before !== null && compareText(day, parsed.before) >= 0,
+    parsed.ages.some(tooOld),
+  ];
+  return !misses.includes(true);
 };
 
-const casefold = (text: string): string => text.toLowerCase().replaceAll("ß", "ss");
-
-const textOf = (value: unknown): string => (typeof value === "string" ? value : "");
-
 const rankOf = (draft: Doc): number => (typeof draft["rank"] === "number" ? draft["rank"] : 0);
+
+const byUpdated = (a: Doc, b: Doc): number =>
+  compareText(asText(a["updatedAt"]), asText(b["updatedAt"]));
+
+/** The ascending order of each sort; any other sort orders by `updatedAt`. */
+const SORT_ORDERS = new Map<string, (a: Doc, b: Doc) => number>([
+  ["living", (a, b) => numberOf(a["versionCount"]) - numberOf(b["versionCount"])],
+  ["created", (a, b) => compareText(asText(a["createdAt"]), asText(b["createdAt"]))],
+  ["title", (a, b) => compareText(casefold(asText(a["title"])), casefold(asText(b["title"])))],
+  ["relevance", (a, b) => -rankOf(a) - -rankOf(b)],
+]);
 
 export interface DashboardOptions {
   readonly view?: string;
@@ -482,20 +435,21 @@ export const queryDashboard = (
     if (pyStrip(repo) !== "") {
       parsed.repoFacets.push(pySlice(pyStrip(repo).toLowerCase(), 100));
     }
-    const noMatch =
-      invalidTag ||
-      (parsed.blank &&
-        parsed.fts === "" &&
-        parsed.is.size === 0 &&
-        parsed.versions.length === 0 &&
-        parsed.tags.length === 0 &&
-        parsed.repos.length === 0 &&
-        parsed.repoFacets.length === 0 &&
-        parsed.vis.length === 0 &&
-        parsed.ws.length === 0 &&
-        parsed.after === null &&
-        parsed.before === null &&
-        parsed.ages.length === 0);
+    const lists = [
+      parsed.versions,
+      parsed.tags,
+      parsed.repos,
+      parsed.repoFacets,
+      parsed.vis,
+      parsed.ws,
+      parsed.ages,
+    ];
+    const noFilter =
+      parsed.is.size === 0 &&
+      lists.every((list) => list.length === 0) &&
+      parsed.after === null &&
+      parsed.before === null;
+    const noMatch = invalidTag || (parsed.blank && parsed.fts === "" && noFilter);
     const own = (yield* listDrafts(ctx, accountId, baseUrl, true)).map((draft): Doc => ({
       ...draft,
       workspace: draftWorkspace(draft, auth),
@@ -541,18 +495,12 @@ export const queryDashboard = (
     const ranked = parsed.fts !== "";
     if (ranked) {
       const hits = yield* searchFts(ctx, accountId, parsed.fts, {
-        draftIds: sharedView
-          ? new Set(pool.map((draft) => asString(draft["draftId"]) ?? ""))
-          : undefined,
+        draftIds: sharedView ? new Set(pool.map((draft) => asText(draft["draftId"]))) : undefined,
         excludeTags: sharedView,
       });
       matched = matched.flatMap((draft) => {
-        const id = asString(draft["draftId"]) ?? "";
-        const hit = hits.get(id);
-        if (hit === undefined) {
-          return [];
-        }
-        return [{ ...draft, rank: hit.rank, snippet: hit.snippet }];
+        const hit = hits.get(asText(draft["draftId"]));
+        return hit === undefined ? [] : [{ ...draft, rank: hit.rank, snippet: hit.snippet }];
       });
     }
     let sort = DASHBOARD_SORTS.includes(options.sort ?? "") ? (options.sort ?? "") : "";
@@ -568,37 +516,21 @@ export const queryDashboard = (
           : "desc";
     const reverse = direction === "desc";
     const orient = (value: number): number => (reverse ? -value : value);
-    matched.sort((a, b) => compareText(textOf(b["updatedAt"]), textOf(a["updatedAt"])));
+    matched.sort((a, b) => byUpdated(b, a));
     if (sort === "favorited") {
       const starred = matched
         .filter((draft) => truthy(draft["favoritedAt"]))
-        .sort((a, b) => orient(compareText(textOf(a["favoritedAt"]), textOf(b["favoritedAt"]))));
+        .sort((a, b) => orient(compareText(asText(a["favoritedAt"]), asText(b["favoritedAt"]))));
       matched = [...starred, ...matched.filter((draft) => !truthy(draft["favoritedAt"]))];
     } else if (sort !== "updated" || !reverse) {
-      const compare = (a: Doc, b: Doc): number => {
-        if (sort === "living") {
-          return numberOf(a["versionCount"]) - numberOf(b["versionCount"]);
-        }
-        if (sort === "created") {
-          return compareText(textOf(a["createdAt"]), textOf(b["createdAt"]));
-        }
-        if (sort === "title") {
-          return compareText(casefold(textOf(a["title"])), casefold(textOf(b["title"])));
-        }
-        if (sort === "relevance") {
-          return -rankOf(a) - -rankOf(b);
-        }
-        return compareText(textOf(a["updatedAt"]), textOf(b["updatedAt"]));
-      };
+      const compare = SORT_ORDERS.get(sort) ?? byUpdated;
       matched.sort((a, b) => orient(compare(a, b)));
     }
     const tagCounts = new Map<string, number>();
     const repoCounts = new Map<string, number>();
     for (const draft of pool) {
-      for (const name of Array.isArray(draft["tags"]) ? draft["tags"] : []) {
-        if (typeof name === "string") {
-          tagCounts.set(name, (tagCounts.get(name) ?? 0) + 1);
-        }
+      for (const name of asStringArray(draft["tags"])) {
+        tagCounts.set(name, (tagCounts.get(name) ?? 0) + 1);
       }
       const label = repoLabel(draft);
       if (label !== undefined) {
@@ -609,7 +541,7 @@ export const queryDashboard = (
       [...table.entries()].sort((a, b) => b[1] - a[1] || compareText(a[0], b[0]));
     const favorites = own
       .filter((draft) => truthy(draft["favorite"]) && !archived(draft))
-      .sort((a, b) => compareText(textOf(b["updatedAt"]), textOf(a["updatedAt"])));
+      .sort((a, b) => byUpdated(b, a));
     return {
       view,
       q,

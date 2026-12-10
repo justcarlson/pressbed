@@ -43,18 +43,14 @@ export interface AuditCall {
   readonly persist?: boolean | undefined;
 }
 
-const bindDb =
-  <Args extends ReadonlyArray<unknown>, Result>(db: Db, run: (db: Db, ...args: Args) => Result) =>
-  (...args: Args): Result =>
-    run(db, ...args);
-
-const bindCtx =
-  <Args extends ReadonlyArray<unknown>, Result>(
-    ctx: DraftsCtx,
-    run: (ctx: DraftsCtx, ...args: Args) => Result,
+/** Fix the first argument of a store function: the database or the drafts context. */
+const bind =
+  <Target, Args extends ReadonlyArray<unknown>, Result>(
+    target: Target,
+    run: (target: Target, ...args: Args) => Result,
   ) =>
   (...args: Args): Result =>
-    run(ctx, ...args);
+    run(target, ...args);
 
 const integrityFailed = (): StorageError =>
   new StorageError({ message: "Metadata database failed its integrity check." });
@@ -152,81 +148,77 @@ const buildStore = (
       Effect.map(drafts.resolveDraft(db, ref), (draft) =>
         draft === undefined || truthy(draft["deletedAt"]) ? undefined : draft,
       ),
-    findBySlug: bindDb(db, drafts.findBySlug),
-    getPage: bindCtx(ctx, drafts.getPage),
-    getSource: bindCtx(ctx, drafts.getSource),
-    slugStatus: bindDb(db, drafts.slugStatus),
+    findBySlug: bind(db, drafts.findBySlug),
+    getPage: bind(ctx, drafts.getPage),
+    getSource: bind(ctx, drafts.getSource),
+    slugStatus: bind(db, drafts.slugStatus),
     publicDraft: drafts.publicDraft,
-    listDrafts: bindCtx(ctx, drafts.listDrafts),
-    foreignLiveDrafts: bindDb(db, drafts.foreignLiveDrafts),
-    draftDetail: bindCtx(ctx, drafts.draftDetail),
-    draftDetailAny: bindCtx(ctx, drafts.draftDetailAny),
+    listDrafts: bind(ctx, drafts.listDrafts),
+    foreignLiveDrafts: bind(db, drafts.foreignLiveDrafts),
+    draftDetail: bind(ctx, drafts.draftDetail),
+    draftDetailAny: bind(ctx, drafts.draftDetailAny),
     allLiveDrafts,
-    grantedDraftIds: bindDb(db, drafts.grantedDraftIds),
 
     // Drafts: edit.
-    setFavorite: bindCtx(ctx, drafts.setFavorite),
-    setArchived: bindCtx(ctx, drafts.setArchived),
-    setTags: bindCtx(ctx, drafts.setTags),
-    patchDraft: bindCtx(ctx, drafts.patchDraft),
-    bulkUpdate: bindCtx(ctx, drafts.bulkUpdate),
-    changeDraft: bindDb(db, drafts.changeDraft),
+    setFavorite: bind(ctx, drafts.setFavorite),
+    setArchived: bind(ctx, drafts.setArchived),
+    setTags: bind(ctx, drafts.setTags),
+    patchDraft: bind(ctx, drafts.patchDraft),
+    bulkUpdate: bind(ctx, drafts.bulkUpdate),
+    changeDraft: bind(db, drafts.changeDraft),
 
     // Dashboard and search.
-    safeSnippet: dashboard.safeSnippet,
-    searchFts: bindCtx(ctx, dashboard.searchFts),
-    queryDashboard: bindCtx(ctx, dashboard.queryDashboard),
+    searchFts: bind(ctx, dashboard.searchFts),
+    queryDashboard: bind(ctx, dashboard.queryDashboard),
 
     // Accounts and API keys.
-    account: bindDb(db, accounts.accountRecord),
-    accountName: bindDb(db, accounts.accountName),
-    identityAccount: bindDb(db, accounts.identityAccount),
-    ensureAccount: bindDb(db, accounts.ensureAccount),
-    authenticate: bindDb(db, accounts.authenticate),
-    createKey: bindDb(db, accounts.createKey),
-    listKeys: bindDb(db, accounts.listKeys),
-    revokeKey: bindDb(db, accounts.revokeKey),
+    account: bind(db, accounts.accountRecord),
+    accountName: bind(db, accounts.accountName),
+    identityAccount: bind(db, accounts.identityAccount),
+    ensureAccount: bind(db, accounts.ensureAccount),
+    authenticate: bind(db, accounts.authenticate),
+    createKey: bind(db, accounts.createKey),
+    listKeys: bind(db, accounts.listKeys),
+    revokeKey: bind(db, accounts.revokeKey),
 
     // Principals and sessions.
-    principal: bindDb(db, accounts.principal),
-    upsertPrincipal: bindDb(db, accounts.upsertPrincipal),
-    linkPrincipal: bindDb(db, accounts.linkPrincipal),
-    principalAccountIdsByEmail: bindDb(db, accounts.principalAccountIdsByEmail),
-    accountPrincipal: bindDb(db, accounts.accountPrincipal),
-    listPrincipals: bindDb(db, accounts.listPrincipals),
-    createSession: bindDb(db, accounts.createSession),
-    sessionByHash: bindDb(db, accounts.sessionByHash),
-    sessionRecord: bindDb(db, accounts.sessionRecord),
-    revokeSession: bindDb(db, accounts.revokeSession),
-    revokePrincipalSessions: bindDb(db, accounts.revokePrincipalSessions),
+    principal: bind(db, accounts.principal),
+    upsertPrincipal: bind(db, accounts.upsertPrincipal),
+    linkPrincipal: bind(db, accounts.linkPrincipal),
+    accountPrincipal: bind(db, accounts.accountPrincipal),
+    listPrincipals: bind(db, accounts.listPrincipals),
+    createSession: bind(db, accounts.createSession),
+    sessionByHash: bind(db, accounts.sessionByHash),
+    sessionRecord: bind(db, accounts.sessionRecord),
+    revokeSession: bind(db, accounts.revokeSession),
+    revokePrincipalSessions: bind(db, accounts.revokePrincipalSessions),
 
     // Device and connect codes.
-    startDeviceLogin: bindDb(db, accounts.startDeviceLogin),
-    createConnectCode: bindDb(db, accounts.createConnectCode),
-    deviceLogin: bindDb(db, accounts.deviceLogin),
-    decideDeviceLogin: bindDb(db, accounts.decideDeviceLogin),
-    pollDeviceLogin: bindDb(db, accounts.pollDeviceLogin),
+    startDeviceLogin: bind(db, accounts.startDeviceLogin),
+    createConnectCode: bind(db, accounts.createConnectCode),
+    deviceLogin: bind(db, accounts.deviceLogin),
+    decideDeviceLogin: bind(db, accounts.decideDeviceLogin),
+    pollDeviceLogin: bind(db, accounts.pollDeviceLogin),
 
     // Sharing.
-    listGrants: bindDb(db, sharing.listGrants),
-    recentGrantPrincipals: bindDb(db, sharing.recentGrantPrincipals),
-    addGrant: bindDb(db, sharing.addGrant),
-    removeGrant: bindDb(db, sharing.removeGrant),
-    grantsMatching: bindDb(db, sharing.grantsMatching),
-    setSharing: bindDb(db, sharing.setSharing),
-    sharingRoster: bindDb(db, sharing.sharingRoster),
+    listGrants: bind(db, sharing.listGrants),
+    recentGrantPrincipals: bind(db, sharing.recentGrantPrincipals),
+    addGrant: bind(db, sharing.addGrant),
+    removeGrant: bind(db, sharing.removeGrant),
+    grantsMatching: bind(db, sharing.grantsMatching),
+    setSharing: bind(db, sharing.setSharing),
+    sharingRoster: bind(db, sharing.sharingRoster),
     sharingDirectory: (
       auth: AuthConfig,
       identity: Identity | null,
       draft?: Doc,
       roster?: sharing.Roster,
     ) => sharing.sharingDirectory(db, auth, identity, draft, roster),
-    seenBy: bindDb(db, sharing.seenBy),
-    draftViewers: bindDb(db, accounts.draftViewers),
+    seenBy: bind(db, sharing.seenBy),
 
     // Audit.
     audit: record,
-    listAudit: bindDb(db, accounts.listAudit),
+    listAudit: bind(db, accounts.listAudit),
 
     // Health.
     checkReady: checkReady(ctx, versions, true),

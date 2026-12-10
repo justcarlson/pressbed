@@ -21,7 +21,7 @@ import {
 } from "./html-rules.ts";
 import { IssueList } from "./html-validator.ts";
 import type { Issue } from "./html-validator.ts";
-import type { Pos } from "./py-html-parser.ts";
+import type { Pos } from "@pressbed/ui/html-parser";
 
 type Node = DefaultTreeAdapterMap["node"];
 type Element = DefaultTreeAdapterMap["element"];
@@ -126,9 +126,7 @@ const readOnce = (doc: string, scriptingEnabled: boolean, issues: IssueList): vo
   const stack: Array<Node> = [tree];
   while (stack.length > 0) {
     const node = stack.pop();
-    if (Predicate.isUndefined(node)) {
-      break;
-    }
+    if (Predicate.isUndefined(node)) break;
     if (isElement(node)) {
       inspectElement(node, issues);
     }

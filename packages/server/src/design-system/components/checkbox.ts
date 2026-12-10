@@ -2,6 +2,7 @@
 import type { Html } from "effect/ui/html";
 import { Checkbox } from "effect/ui/kit";
 import { Icon } from "../icons.ts";
+import { defined } from "./button.ts";
 
 export interface PbCheckboxOptions<M> {
   readonly key?: string | undefined;
@@ -16,11 +17,11 @@ export interface PbCheckboxOptions<M> {
 
 export const PbCheckbox = <M>(h: Html.H<M>, options: PbCheckboxOptions<M>) =>
   Checkbox(h, {
-    ...(options.key === undefined ? {} : { key: options.key }),
+    ...defined({ key: options.key }),
     props: {
       checked: options.checked,
       disabled: options.disabled === true,
-      ...(options.name === undefined ? {} : { name: options.name }),
+      ...defined({ name: options.name }),
     },
     onEmit: { Toggled: ({ checked }) => options.onCheckedChange(checked) },
     view: (checkbox) =>

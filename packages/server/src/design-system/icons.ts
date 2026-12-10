@@ -155,50 +155,6 @@ export const Icon = <M>(h: Html.H<M>, name: IconName, options: IconOptions = {})
   return labelled.children(paths.map((d) => h.path.attr("d", d)));
 };
 
-const named =
-  (name: IconName) =>
-  <M>(h: Html.H<M>, options: IconOptions = {}) =>
-    Icon(h, name, options);
-
-/** Each icon as its own view function: `Icons.search(h)`. */
-export const Icons = {
-  search: named("search"),
-  star: named("star"),
-  starFilled: named("starFilled"),
-  share: named("share"),
-  archive: named("archive"),
-  trash: named("trash"),
-  copy: named("copy"),
-  check: named("check"),
-  chevronDown: named("chevronDown"),
-  chevronRight: named("chevronRight"),
-  moreHorizontal: named("moreHorizontal"),
-  sun: named("sun"),
-  moon: named("moon"),
-  monitor: named("monitor"),
-  command: named("command"),
-  filter: named("filter"),
-  sliders: named("sliders"),
-  plus: named("plus"),
-  x: named("x"),
-  externalLink: named("externalLink"),
-  lock: named("lock"),
-  globe: named("globe"),
-  users: named("users"),
-  key: named("key"),
-  terminal: named("terminal"),
-  folder: named("folder"),
-  tag: named("tag"),
-  alertTriangle: named("alertTriangle"),
-  info: named("info"),
-  clock: named("clock"),
-  eye: named("eye"),
-  code: named("code"),
-  logOut: named("logOut"),
-  arrowLeft: named("arrowLeft"),
-  fileText: named("fileText"),
-} as const;
-
 /**
  * The Pressbed mark: a rounded square with a `P` cut from it. The letter takes the page
  * background through `.pb-mark-letter`, so the mark works in both themes.

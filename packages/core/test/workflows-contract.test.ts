@@ -541,6 +541,11 @@ describe("ci.yml", () => {
     assert.include(manifest.scripts["test:ci"], "--reporter=junit");
     assert.include(manifest.scripts["test:ci"], "test-results/vitest.xml");
     assert.isTrue((manifest.scripts["ci"] ?? "").endsWith("pnpm run test:ci"));
+    // The committed npm bundle must match its source, and the packed package must run from an
+    // empty folder. The smoke script is the one file that the step runs.
+    assert.include(script, "pnpm run build:cli && git diff --exit-code npm/bin/pressbed.mjs");
+    assert.include(script, "bash .github/scripts/npm-smoke.sh");
+    assert.strictEqual(manifest.scripts["build:cli"], "node packages/cli/build.ts");
   });
 
   quiet("runs the Python lane on one Python and rejects skips", () => {
@@ -853,6 +858,15 @@ describe("release.yml", () => {
       stepUsing(job(RELEASE, "publish-npm"), "actions/setup-node").with ?? {},
       "registry-url",
     );
+  });
+
+  quiet("builds the standalone npm command before it publishes", () => {
+    const publish = job(RELEASE, "publish-npm");
+    const build = indexWhere(publish, (s) => (s.run ?? "").includes("pnpm run build:cli"));
+    const upload = indexWhere(publish, (s) => (s.run ?? "").includes("npm publish"));
+    assert.isAtLeast(build, 0);
+    assert.isBelow(build, upload);
+    assert.include(commands(publish), "pnpm install --frozen-lockfile");
   });
 });
 

@@ -6,7 +6,6 @@ import { get, type Json, pyStr, rstripSlash, shlexQuote } from "./pyx.ts";
 
 export const CONNECT_SPEC_DEFAULTS: Readonly<Record<string, string>> = {
   npx: "github:justcarlson/pressbed",
-  uvx: "git+https://github.com/justcarlson/pressbed",
 };
 
 // A package spec goes into a shell command that people copy. Allow no spaces, quotes, or a leading dash.
@@ -33,8 +32,8 @@ const connectSpecEnv = (
   );
 
 /**
- * The npx and uvx package specs from PRESSBED_CONNECT_NPX_SPEC and PRESSBED_CONNECT_UVX_SPEC. The
- * legacy TAILPLAN_CONNECT_* names still work.
+ * The npx package spec from PRESSBED_CONNECT_NPX_SPEC. The legacy TAILPLAN_CONNECT_NPX_SPEC name
+ * still works.
  */
 export const connectSpecs = (
   environ: Readonly<Record<string, string | undefined>> = process.env,
@@ -56,9 +55,7 @@ export const connectCommands = (
   const raw = rstripSlash(baseUrl);
   const base = shlexQuote(raw);
   const npx = pyStr(get(specs, "npx"));
-  const uvx = pyStr(get(specs, "uvx"));
   const npxBrowser = `npx -y ${npx} connect ${base}`;
-  const uvxBrowser = `uvx --from ${uvx} pressbed connect ${base}`;
   const compose = "docker compose -f ./pressbed/compose.yaml up -d";
   const check =
     workspaces !== null && workspaces !== undefined && workspaces.length > 0
@@ -67,13 +64,11 @@ export const connectCommands = (
   const follow = "3. Then follow the skill that the command installs to publish drafts.";
   const commands: Record<string, string> = {
     npxBrowser,
-    uvxBrowser,
     agentBrowser:
       `Connect this machine to the Pressbed at ${raw}.\n` +
       `1. Run: ${npxBrowser}\n   It prints a code and a link. Ask me to approve the code in ` +
       `my browser.\n${check}${follow}`,
     selfHostNpx: `npx -y ${npx} init ./pressbed\n${compose}`,
-    selfHostUvx: `uvx --from ${uvx} pressbed init ./pressbed\n${compose}`,
     selfHostAgent:
       "Deploy a self-hosted Pressbed on this machine. It must have Docker. It works with " +
       `Tailscale Serve.\n1. Run: npx -y ${npx} init ./pressbed\n2. Run: ${compose}\n` +
@@ -83,7 +78,6 @@ export const connectCommands = (
     const quoted = shlexQuote(pyStr(code));
     const npxCode = `${npxBrowser} --code ${quoted}`;
     commands["npxCode"] = npxCode;
-    commands["uvxCode"] = `${uvxBrowser} --code ${quoted}`;
     commands["agentCode"] =
       `Connect this machine to the Pressbed at ${raw}.\n` +
       `1. Run: ${npxCode}\n   The code works once and expires in 10 ` +

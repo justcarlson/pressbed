@@ -160,7 +160,6 @@ export interface ConnectCodeInput {
   readonly expiresExact: string;
   readonly agentCode: string;
   readonly npxCode: string;
-  readonly uvxCode: string;
 }
 
 /** The reply to a connect-command request from an account that cannot publish. Static, no script. */

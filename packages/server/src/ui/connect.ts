@@ -26,16 +26,11 @@ const STEPS = [
 
 export const DEPLOY_TABS = [
   { value: "npx", label: "npx" },
-  { value: "uvx", label: "uvx" },
   { value: "agent", label: "Agent prompt" },
 ] as const;
 
 const deployCode = (connect: ConnectData, tab: string): string =>
-  tab === "uvx"
-    ? connect.commands.selfHostUvx
-    : tab === "agent"
-      ? connect.commands.selfHostAgent
-      : connect.commands.selfHostNpx;
+  tab === "agent" ? connect.commands.selfHostAgent : connect.commands.selfHostNpx;
 
 /** The sentence for an account that cannot publish. */
 export const readOnlyText = (connect: ConnectData): string =>

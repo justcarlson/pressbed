@@ -82,16 +82,6 @@
       "description": "Package spec in the npx command of the Connect page."
     },
     {
-      "name": "PRESSBED_CONNECT_UVX_SPEC",
-      "legacy": "TAILPLAN_CONNECT_UVX_SPEC",
-      "flag": null,
-      "scope": "server",
-      "secret": false,
-      "entrypoint": null,
-      "entrypointDefault": null,
-      "description": "Package spec in the uvx command of the Connect page."
-    },
-    {
       "name": "PRESSBED_DASHBOARD_BUNDLE",
       "legacy": null,
       "flag": null,

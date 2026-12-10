@@ -216,7 +216,6 @@ export const ConnectCodeProps = props({
   expiresExact: Schema.String,
   agentCode: Schema.String,
   npxCode: Schema.String,
-  uvxCode: Schema.String,
 });
 
 /** The sub-nav, from the same table the hydrated shell reads. `connect` is the current section. */
@@ -281,8 +280,6 @@ export const ConnectCodePage = Html.component({
               CodeBlock(h, { code: h.props.agentCode, label: "Prompt for your agent" }),
               h.h3.children("Terminal · npx"),
               CodeBlock(h, { code: h.props.npxCode, prompt: true, label: "Connect with npx" }),
-              h.h3.children("Python · uvx"),
-              CodeBlock(h, { code: h.props.uvxCode, prompt: true, label: "Connect with uvx" }),
               h.p.class("pb-muted").children("Works with Tailscale Serve."),
               h.form
                 .class("pb-connect-form")

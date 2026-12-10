@@ -281,10 +281,8 @@ export type ShareData = typeof ShareData.Type;
 
 export const ConnectCommands = Schema.Struct({
   npxBrowser: Schema.String,
-  uvxBrowser: Schema.String,
   agentBrowser: Schema.String,
   selfHostNpx: Schema.String,
-  selfHostUvx: Schema.String,
   selfHostAgent: Schema.String,
 });
 export type ConnectCommands = typeof ConnectCommands.Type;

@@ -222,6 +222,34 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
 
+  packages/cli:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(redis@6.4.0)
+      '@pressbed/core':
+        specifier: workspace:*
+        version: link:../core
+      '@pressbed/public-share':
+        specifier: workspace:*
+        version: link:../public-share
+      '@pressbed/themes':
+        specifier: workspace:*
+        version: link:../themes
+      '@pressbed/ui':
+        specifier: workspace:*
+        version: link:../ui
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+    devDependencies:
+      '@effect/vitest':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1)))
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+
   packages/cloudflare:
     dependencies:
       '@effect/sql-sqlite-do':

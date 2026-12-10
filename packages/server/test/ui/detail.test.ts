@@ -42,7 +42,6 @@ const detail = (role = "owner", patch: Readonly<Record<string, unknown>> = {}) =
 const COMMANDS = {
   npxBrowser: "npx pressbed connect https://pb.example",
   selfHostNpx: "npx pressbed serve",
-  selfHostUvx: "uvx pressbed serve",
   selfHostAgent: "Install Pressbed on this machine.",
 };
 
@@ -533,7 +532,7 @@ layer(TestHost.layer(), { buildPerTest: true })("connect page", (it) => {
       assert.include(html, 'action="/connect/code"');
       assert.include(html, 'name="csrf"');
       assert.include(html, "npx pressbed serve");
-      assert.notInclude(html, "uvx pressbed serve");
+      assert.notInclude(html, "uvx");
       assert.include(html, "Manage API keys");
       assert.include(html, 'href="/cli/auth"');
       assert.include(html, "Default");
@@ -556,8 +555,8 @@ layer(TestHost.layer(), { buildPerTest: true })("connect page", (it) => {
     Effect.gen(function* () {
       const calls = makeCalls();
       const play = yield* mount(connect(["main"]), calls);
-      yield* play.click(HtmlLocator.role("tab", { name: "uvx" }));
-      yield* play.expect(Locator.text("uvx pressbed serve")).toExist();
+      yield* play.click(HtmlLocator.role("tab", { name: "Agent prompt" }));
+      yield* play.expect(Locator.text("Install Pressbed on this machine.")).toExist();
       yield* play.expect(Locator.text("npx pressbed serve")).toBeAbsent();
     }),
   );

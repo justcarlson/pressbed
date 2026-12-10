@@ -19,13 +19,12 @@ Pressbed is not made by or affiliated with Tailscale.
 
 ## Connect to a Pressbed server
 
-Use the direct HTTPS client. It needs Python 3.9+ or `uv`, and a device that can reach the server.
+Use the direct HTTPS client. It needs Node 24 or newer, and a device that can reach the server.
 A server on a tailnet needs a device on that tailnet.
 Run one command to sign in, save a key, and install this skill:
 
 ```sh
 npx -y pressbed connect https://plans.example.ts.net
-uvx pressbed connect https://plans.example.ts.net
 ```
 
 The command opens a browser approval. Give `--code CODE` to use a one-time code instead.

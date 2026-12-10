@@ -1,4 +1,3 @@
-/* oxlint-disable executor/no-unknown-error-message -- node fs boundary: a thrown value has no type */
 /**
  * `pressbed upload`: read a file or folder, send it, check the answer and read the page back.
  * The Python client is the reference for every message, retry and check in this file.
@@ -6,9 +5,9 @@
 import { isOptedIn } from "@pressbed/ui/bundler";
 import { Duration, Effect, Option } from "effect";
 import { spawnSync } from "node:child_process";
-import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
-import { isParsed, many, one, flag, parseArgv } from "./args.ts";
+import { choice, flag, isParsed, many, one, opts, parseArgv } from "./args.ts";
 import type { ArgSpec, Parsed } from "./args.ts";
 import {
   CLI_VERSION,
@@ -20,31 +19,41 @@ import {
   USER_AGENT,
   attempt,
   configFailure,
+  emitFailure,
+  emitJson,
   envVar,
+  errorCode,
+  expandUser,
   failure,
+  isDirectory,
+  isFile,
   isRec,
   isStr,
+  isVersion,
+  jsonOf,
   listOf,
   loopbackEquivalent,
   originOf,
   parseHttpUrl,
-  parseJson,
   parseTags,
+  readUtf8,
   recOf,
+  resolveReal,
   rstripSlash,
   sha256Hex,
   slugProblem,
   strOf,
+  strictUtf8,
   tokenUrlsafe,
   tryOption,
   validateBaseUrl,
   withLock,
 } from "./base.ts";
 import type { Ctx, Failure, Rec } from "./base.ts";
-import { send } from "./http.ts";
+import { bodyText, send, sendJson } from "./http.ts";
 import type { HttpResult } from "./http.ts";
 import {
-  defaultBaseUrl,
+  baseUrlFor,
   hasLegacyDrafts,
   legacyGeneratedMapping,
   lookupApiKey,
@@ -92,80 +101,42 @@ sweep-expired, open, export-capsule, list-public, ui. Use COMMAND --help.
 
 const UPLOAD_SPEC: ArgSpec = {
   opts: [
-    { names: ["--files-json"], kind: "one" },
+    ...opts("one", "files-json"),
     { names: ["--base-url", "--api-url"], kind: "one" },
-    { names: ["--slug"], kind: "one" },
-    { names: ["--description"], kind: "one" },
-    { names: ["--theme"], kind: "one" },
-    { names: ["--document-type"], kind: "one" },
-    { names: ["--typography"], kind: "one" },
-    { names: ["--layout"], kind: "one" },
-    { names: ["--mode"], kind: "one", choices: ["auto", "light", "dark"] },
-    { names: ["--metadata-file"], kind: "one" },
-    { names: ["--workspace"], kind: "one" },
-    { names: ["--visibility"], kind: "one", choices: VISIBILITIES },
-    { names: ["--grant-email"], kind: "many" },
-    { names: ["--grant-tailscale"], kind: "many" },
-    { names: ["--grant-group"], kind: "many" },
-    { names: ["--grant-role"], kind: "one", choices: GRANT_ROLES },
-    { names: ["--tag"], kind: "many" },
-    { names: ["--favorite"], kind: "flag" },
-    { names: ["--json"], kind: "flag" },
-    { names: ["--allow-insecure-http"], kind: "flag" },
-    { names: ["--draft"], kind: "one" },
-    { names: ["--new"], kind: "flag" },
+    ...opts("one", "slug", "description", "theme", "document-type", "typography", "layout"),
+    choice("mode", ["auto", "light", "dark"]),
+    ...opts("one", "metadata-file", "workspace"),
+    choice("visibility", VISIBILITIES),
+    ...opts("many", "grant-email", "grant-tailscale", "grant-group"),
+    choice("grant-role", GRANT_ROLES),
+    ...opts("many", "tag"),
+    ...opts("flag", "favorite", "json", "allow-insecure-http"),
+    ...opts("one", "draft"),
+    ...opts("flag", "new"),
   ],
   positionals: [{ name: "file", optional: true }],
 };
 
 // --- Output --------------------------------------------------------------------------------------
 
-/** Print one failure the way the Python client did, and return its exit code. */
-export const emitFailure = (ctx: Ctx, json: boolean, problem: Failure): number => {
-  if (json) {
-    ctx.out(
-      `${JSON.stringify({
-        ok: false,
-        category: problem.category,
-        error: problem.message,
-        ...(problem.code === undefined || problem.code === "" ? {} : { code: problem.code }),
-      })}\n`,
-    );
-  } else ctx.err(`${problem.message}\n`);
-  return problem.exit;
-};
-
-const SUCCESS_KEYS = [
-  "rawUrl",
-  "shareUrl",
-  "versionUrl",
-  "versionId",
-  "fileSha256",
-  "contentHash",
-  "totalBytes",
-  "requestId",
-  "theme",
-  "slug",
-  "unchanged",
-  "pages",
-] as const;
+const SUCCESS_KEYS =
+  "rawUrl shareUrl versionUrl versionId fileSha256 contentHash totalBytes requestId theme slug unchanged pages".split(
+    " ",
+  );
 
 const emitSuccess = (ctx: Ctx, json: boolean, result: Rec): void => {
   const warnings = listOf(result["warnings"]).filter(isStr);
   const version = result["versionNumber"];
   if (json) {
-    const extra: Record<string, unknown> = {};
-    for (const key of SUCCESS_KEYS) if (key in result) extra[key] = result[key];
-    ctx.out(
-      `${JSON.stringify({
-        ok: true,
-        draftId: result["draftId"],
-        publicUrl: result["publicUrl"],
-        versionNumber: version,
-        warnings,
-        ...extra,
-      })}\n`,
-    );
+    const extra = SUCCESS_KEYS.filter((key) => key in result).map((key) => [key, result[key]]);
+    emitJson(ctx, {
+      ok: true,
+      draftId: result["draftId"],
+      publicUrl: result["publicUrl"],
+      versionNumber: version,
+      warnings,
+      ...Object.fromEntries(extra),
+    });
     return;
   }
   if (result["unchanged"] === true)
@@ -182,36 +153,7 @@ const emitSuccess = (ctx: Ctx, json: boolean, result: Rec): void => {
   for (const warning of warnings) ctx.err(`Warning: ${warning}\n`);
 };
 
-// --- Paths and files -----------------------------------------------------------------------------
-
-export const expandUser = (ctx: Ctx, path: string): string =>
-  path === "~" ? ctx.home : path.startsWith("~/") ? join(ctx.home, path.slice(2)) : path;
-
-/** Like Python `Path.expanduser().resolve()`: absolute, symlinks followed when the path exists. */
-export const resolveReal = (ctx: Ctx, path: string): string => {
-  const absolute = resolve(ctx.cwd, expandUser(ctx, path));
-  return Option.getOrElse(
-    tryOption(() => realpathSync(absolute)),
-    () => absolute,
-  );
-};
-
-export const isDirectory = (path: string): boolean =>
-  Option.getOrElse(
-    tryOption(() => statSync(path).isDirectory()),
-    () => false,
-  );
-
-export const isFile = (path: string): boolean =>
-  Option.getOrElse(
-    tryOption(() => statSync(path).isFile()),
-    () => false,
-  );
-
-const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
-/** Read a file as strict UTF-8. A bad byte throws. */
-export const readUtf8 = (path: string): string => strictUtf8.decode(readFileSync(path));
+// --- Files ---------------------------------------------------------------------------------------
 
 export type Page = { readonly path: string; readonly html: string };
 
@@ -245,12 +187,11 @@ export const loadFilesJson = (path: string): Effect.Effect<FilesJson, string> =>
   Effect.gen(function* () {
     const text = yield* Effect.try({
       try: () => readUtf8(path),
-      catch: (error) => (isRec(error) && isStr(error["message"]) ? error["message"] : "unreadable"),
+      catch: (thrown) =>
+        isRec(thrown) && isStr(thrown["message"]) ? thrown["message"] : "unreadable",
     });
-    const data = yield* Option.match(parseJson(text), {
-      onNone: () => Effect.fail("Expecting value"),
-      onSome: Effect.succeed,
-    });
+    const data = jsonOf(text);
+    if (data === undefined) return yield* Effect.fail("Expecting value");
     const files = isRec(data) ? data["files"] : data;
     const filename = isRec(data) ? strOf(data["filename"]) : undefined;
     if (!Array.isArray(files) || files.length === 0)
@@ -300,22 +241,32 @@ const tagsForUpload = (
   return tags.length > 0 ? [...tags] : undefined;
 };
 
-const sharingOptions = (parsed: Parsed): Record<string, unknown> => {
-  const sharing: Record<string, unknown> = {};
+/** The flag word and the server type of each grant kind, in request order. */
+const GRANT_KINDS = [
+  ["email", "email"],
+  ["tailscale", "tailscale_login"],
+  ["group", "group"],
+] as const;
+
+/** The grants of `--grant-*` or `--revoke-*` options. */
+export const grantsOf = (
+  parsed: Parsed,
+  verb: "grant" | "revoke",
+): ReadonlyArray<{ readonly type: string; readonly value: string }> =>
+  GRANT_KINDS.flatMap(([word, type]) =>
+    many(parsed, `${verb}-${word}`).map((value) => ({ type, value })),
+  );
+
+const sharingOptions = (parsed: Parsed): Rec => {
   const workspace = one(parsed, "workspace");
   const visibility = one(parsed, "visibility");
-  if (workspace !== undefined) sharing["workspace"] = workspace;
-  if (visibility !== undefined) sharing["visibility"] = visibility;
   const role = one(parsed, "grant-role") ?? "viewer";
-  const grants = (
-    [
-      ["email", many(parsed, "grant-email")],
-      ["tailscale_login", many(parsed, "grant-tailscale")],
-      ["group", many(parsed, "grant-group")],
-    ] as const
-  ).flatMap(([type, values]) => values.map((value) => ({ type, value, role })));
-  if (grants.length > 0) sharing["grants"] = grants;
-  return sharing;
+  const grants = grantsOf(parsed, "grant").map((grant) => ({ ...grant, role }));
+  return {
+    ...(workspace === undefined ? {} : { workspace }),
+    ...(visibility === undefined ? {} : { visibility }),
+    ...(grants.length > 0 ? { grants } : {}),
+  };
 };
 
 const git = (cwd: string, ...args: string[]): string | undefined => {
@@ -388,7 +339,7 @@ export const errorDetail = (
   body: string,
   token: string,
 ): { readonly detail: string; readonly code: string | undefined } => {
-  const data = Option.getOrUndefined(parseJson(body));
+  const data = jsonOf(body);
   if (!isRec(data)) return { detail: `HTTP ${status}`, code: undefined };
   const rawCode = strOf(data["code"]);
   const code = rawCode !== undefined && /^[a-z0-9_-]{1,64}$/u.test(rawCode) ? rawCode : undefined;
@@ -405,20 +356,19 @@ export const errorDetail = (
   return { detail: `HTTP ${status}`, code };
 };
 
+const CATEGORIES: Readonly<Record<number, string>> = {
+  400: "validation",
+  401: "authentication",
+  403: "authentication",
+  404: "missing draft",
+  409: "conflict",
+  411: "validation",
+  413: "size",
+  422: "validation",
+};
+
 const uploadCategory = (status: number): string =>
-  status === 401 || status === 403
-    ? "authentication"
-    : status === 413
-      ? "size"
-      : status === 404
-        ? "missing draft"
-        : status === 409
-          ? "conflict"
-          : status === 400 || status === 411 || status === 422
-            ? "validation"
-            : status >= 500
-              ? "server unavailable"
-              : "request rejected";
+  CATEGORIES[status] ?? (status >= 500 ? "server unavailable" : "request rejected");
 
 const uploadFailure = (
   category: string,
@@ -434,23 +384,12 @@ const protocolFailure = (detail = "server returned an invalid success response")
 const MAX_ATTEMPTS = 3;
 
 const callUpload = (base: string, token: string, payload: Rec): Effect.Effect<Rec, Failure> => {
-  const body = JSON.stringify(payload);
-  const key = tokenUrlsafe(32);
+  const headers = { "Idempotency-Key": tokenUrlsafe(32), "User-Agent": USER_AGENT };
   const once = (attemptNo: number): Effect.Effect<Rec, Failure> => {
     const retry = (delayMs: number): Effect.Effect<Rec, Failure> =>
       Effect.sleep(Duration.millis(delayMs)).pipe(Effect.flatMap(() => once(attemptNo + 1)));
     const backoff = 250 * 2 ** (attemptNo - 1);
-    return send({
-      url: `${base}/api/uploads`,
-      method: "POST",
-      body,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-        "Idempotency-Key": key,
-        "User-Agent": USER_AGENT,
-      },
-    }).pipe(
+    return sendJson(`${base}/api/uploads`, { method: "POST", token, payload, headers }).pipe(
       Effect.matchEffect({
         onFailure: () =>
           attemptNo === MAX_ATTEMPTS
@@ -464,9 +403,9 @@ const callUpload = (base: string, token: string, payload: Rec): Effect.Effect<Re
             return Effect.fail(
               protocolFailure(`upload endpoint returned HTTP ${status}; redirects are not allowed`),
             );
-          const text = response.body.toString("utf8");
+          const text = bodyText(response);
           if (status < 400) {
-            const data = Option.getOrUndefined(parseJson(text));
+            const data = jsonOf(text);
             return isRec(data)
               ? Effect.succeed(data)
               : Effect.fail(
@@ -497,15 +436,12 @@ const callUpload = (base: string, token: string, payload: Rec): Effect.Effect<Re
 const slugMayNameExistingDraft = (ctx: Ctx, base: string, slug: string): Effect.Effect<boolean> =>
   lookupApiKey(ctx, base).pipe(
     Effect.flatMap((token) =>
-      send({
-        url: `${base}/api/check`,
-        method: "POST",
-        body: JSON.stringify({ slug }),
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      }).pipe(Effect.mapError(() => configFailure("network"))),
+      sendJson(`${base}/api/check`, { method: "POST", token, payload: { slug } }).pipe(
+        Effect.mapError(() => configFailure("network")),
+      ),
     ),
     Effect.map((response) => {
-      const report = Option.getOrUndefined(parseJson(response.body.toString("utf8")));
+      const report = jsonOf(bodyText(response));
       return !(isRec(report) && recOf(report["slug"])["status"] === "available");
     }),
     Effect.orElseSucceed(() => true),
@@ -539,9 +475,7 @@ export const validateUploadResult = (
     if (!matches) return yield* protocolFailure();
     if ("shareUrl" in result && result["shareUrl"] !== `${rstripSlash(String(publicUrl))}/share`)
       return yield* protocolFailure("server returned an invalid share URL");
-    const version = result["versionNumber"];
-    if (typeof version !== "number" || !Number.isInteger(version) || version <= 0)
-      return yield* protocolFailure();
+    if (!isVersion(result["versionNumber"])) return yield* protocolFailure();
     const warnings = result["warnings"] ?? [];
     if (!Array.isArray(warnings) || warnings.some((item) => !isStr(item)))
       return yield* protocolFailure();
@@ -558,23 +492,17 @@ const repr = (value: string | undefined): string => (value === undefined ? "None
 const TITLE_RE = /<title\b[^>]*>(.*?)<\/title\s*>/isu;
 
 const checkHeaders = (headers: Readonly<Record<string, string>>): string | undefined => {
-  const contentType = headers["content-type"];
-  if (
-    contentType === undefined ||
-    (contentType.split(";")[0] ?? "").trim().toLowerCase() !== "text/html"
-  )
+  const words = (name: string, separator: string): ReadonlyArray<string> =>
+    (headers[name] ?? "").split(separator).map((part) => part.trim().toLowerCase());
+  if (words("content-type", ";")[0] !== "text/html")
     return "read-back Content-Type is not text/html";
-  const exact: ReadonlyArray<readonly [string, string]> = [
+  if (!words("cache-control", ",").includes("no-store"))
+    return `read-back security header Cache-Control was ${repr(headers["cache-control"])}, expected 'no-store'`;
+  const exact = [
     ["X-Content-Type-Options", "nosniff"],
     ["Referrer-Policy", "no-referrer"],
     ["X-Frame-Options", "DENY"],
-  ];
-  const cache = headers["cache-control"];
-  if (
-    cache === undefined ||
-    !cache.split(",").some((part) => part.trim().toLowerCase() === "no-store")
-  )
-    return `read-back security header Cache-Control was ${repr(cache)}, expected 'no-store'`;
+  ] as const;
   for (const [name, expected] of exact) {
     const actual = headers[name.toLowerCase()];
     if (actual !== expected)
@@ -717,6 +645,56 @@ const safeStem = (source: string): string => {
   return stem.replace(/[^A-Za-z0-9_.-]+/gu, "-").replace(/^-+|-+$/gu, "") || "draft";
 };
 
+/** What a source sends, the HTML that the read-back must match, and whether the server renders it. */
+interface SourceBody {
+  readonly fields: Rec;
+  readonly expected: string;
+  readonly rendered: boolean;
+}
+
+const readSource = (input: PublishInput, isHtml: boolean): Effect.Effect<SourceBody, Failure> =>
+  Effect.gen(function* () {
+    const { source } = input;
+    if (!isHtml) {
+      const content = yield* attempt(
+        () => readUtf8(source),
+        () => failure("file", "Cannot read UTF-8 input."),
+      );
+      const fields = {
+        content,
+        filename: basename(source),
+        format: source.toLowerCase().endsWith(".txt") ? "text" : "markdown",
+        theme: input.theme ?? "auto",
+        documentType: input.documentType ?? "document",
+        layout: input.layout ?? "reading",
+        ...(input.typography === undefined ? {} : { typography: input.typography }),
+        ...(input.mode === undefined ? {} : { mode: input.mode }),
+      };
+      return { fields, expected: "", rendered: true };
+    }
+    const files =
+      input.files ??
+      (isDirectory(source)
+        ? yield* attempt(
+            () => readHtmlFolder(source),
+            () => failure("file", "Cannot read UTF-8 HTML files in folder."),
+          )
+        : undefined);
+    if (files !== undefined) {
+      if (files.length === 0) return yield* failure("file", `No .html files found in ${source}`);
+      const index = files.find((page) => page["path"] === "index.html");
+      return { fields: { files }, expected: strOf(index?.["html"]) ?? "", rendered: false };
+    }
+    const html = yield* Effect.try({
+      try: () => readUtf8(source),
+      catch: (thrown) =>
+        errorCode(thrown) === undefined && !isFile(source)
+          ? failure("file", "Could not read the input; check file permissions, then retry.")
+          : failure("file", "Input file is not valid UTF-8; convert it to UTF-8, then retry."),
+    });
+    return { fields: { html }, expected: html, rendered: false };
+  });
+
 const publishLocked = (ctx: Ctx, input: PublishInput): Effect.Effect<Rec, Failure> =>
   Effect.gen(function* () {
     const { source, base } = input;
@@ -730,45 +708,7 @@ const publishLocked = (ctx: Ctx, input: PublishInput): Effect.Effect<Rec, Failur
       )
     )
       return yield* failure("theme", "Theme options require Markdown or text input.");
-    let uploadFiles: ReadonlyArray<Rec> | undefined = input.files;
-    if (uploadFiles === undefined && isDirectory(source)) {
-      const found = yield* attempt(
-        () => readHtmlFolder(source),
-        () => failure("file", "Cannot read UTF-8 HTML files in folder."),
-      );
-      if (found.length === 0) return yield* failure("file", `No .html files found in ${source}`);
-      uploadFiles = found;
-    }
-    let contentRequest: Record<string, unknown> | undefined;
-    if (!isHtml) {
-      const content = yield* attempt(
-        () => readUtf8(source),
-        () => failure("file", "Cannot read UTF-8 input."),
-      );
-      contentRequest = {
-        content,
-        filename: basename(source),
-        format: source.toLowerCase().endsWith(".txt") ? "text" : "markdown",
-        theme: input.theme ?? "auto",
-        documentType: input.documentType ?? "document",
-        layout: input.layout ?? "reading",
-        ...(input.typography === undefined ? {} : { typography: input.typography }),
-        ...(input.mode === undefined ? {} : { mode: input.mode }),
-      };
-    }
-    let expected = "";
-    if (uploadFiles !== undefined) {
-      const index = uploadFiles.find((page) => page["path"] === "index.html");
-      expected = strOf(index?.["html"]) ?? "";
-    } else if (contentRequest === undefined) {
-      expected = yield* Effect.try({
-        try: () => readUtf8(source),
-        catch: (error) =>
-          errorCode(error) === undefined && !isFile(source)
-            ? failure("file", "Could not read the input; check file permissions, then retry.")
-            : failure("file", "Input file is not valid UTF-8; convert it to UTF-8, then retry."),
-      });
-    }
+    const { fields, expected, rendered } = yield* readSource(input, isHtml);
 
     const binding = staged ? undefined : yield* readBinding(ctx, base, source);
     const mappedId = binding?.draftId;
@@ -816,9 +756,7 @@ const publishLocked = (ctx: Ctx, input: PublishInput): Effect.Effect<Rec, Failur
           filename: input.filenameOverride ?? basename(source),
           draftId: selected ?? null,
         };
-        if (uploadFiles !== undefined) payload["files"] = uploadFiles;
-        else if (contentRequest !== undefined) Object.assign(payload, contentRequest);
-        else payload["html"] = expected;
+        Object.assign(payload, fields);
         if (input.slug !== undefined) payload["slug"] = input.slug;
         if (input.description !== undefined) payload["description"] = input.description;
         payload["metadata"] =
@@ -868,15 +806,14 @@ const publishLocked = (ctx: Ctx, input: PublishInput): Effect.Effect<Rec, Failur
         ),
       );
     const publicUrl = String(result["publicUrl"]);
-    const needsAuth =
-      ![undefined, null, "link"].includes(result["visibility"] as string | null | undefined) ||
-      result["viewerAuthMode"] === "session";
+    const visibility = result["visibility"] ?? "link";
+    const needsAuth = visibility !== "link" || result["viewerAuthMode"] === "session";
     const readToken =
       needsAuth && originOf(publicUrl) === originOf(base)
         ? yield* lookupApiKey(ctx, base).pipe(Effect.catch(() => Effect.succeed("")))
         : undefined;
     const contentUrl = `${rstripSlash(publicUrl)}/v/${String(result["versionNumber"])}/content`;
-    if (contentRequest !== undefined) {
+    if (rendered) {
       const digest = result["fileSha256"];
       if (!isStr(digest)) return yield* verifyFailure("Server omitted rendered content checksum");
       yield* verifyReadback(contentUrl, { sha256: digest }, readToken);
@@ -890,9 +827,6 @@ const publishLocked = (ctx: Ctx, input: PublishInput): Effect.Effect<Rec, Failur
     }
     return result;
   });
-
-const errorCode = (error: unknown): string | undefined =>
-  isRec(error) && isStr(error["code"]) ? error["code"] : undefined;
 
 /** Publish one source. Prints the result and returns the exit code. */
 export const publish = (ctx: Ctx, input: PublishInput, json: boolean): Effect.Effect<number> => {
@@ -975,19 +909,13 @@ export const uploadMain = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effect
     }
 
     const allowInsecureHttp = flag(parsed, "allow-insecure-http");
-    const flagged = one(parsed, "base-url");
-    const configured =
-      flagged ??
-      (yield* Effect.gen(function* () {
-        return (yield* envVar(ctx, "BASE_URL")) || (yield* defaultBaseUrl(ctx));
-      }).pipe(Effect.mapError((problem) => configFailure(problem.message, EXIT_USAGE))));
-    const base = yield* validateBaseUrl(configured, allowInsecureHttp);
+    const base = yield* baseUrlFor(ctx, one(parsed, "base-url"), allowInsecureHttp);
 
     let metadata: Rec | undefined;
     const metadataFile = one(parsed, "metadata-file");
     if (metadataFile !== undefined && metadataFile !== "") {
       const text = tryOption(() => readUtf8(resolve(ctx.cwd, expandUser(ctx, metadataFile))));
-      const data = Option.isSome(text) ? Option.getOrUndefined(parseJson(text.value)) : undefined;
+      const data = Option.isSome(text) ? jsonOf(text.value) : undefined;
       if (!isRec(data)) return yield* stop("file", "Metadata file must contain a JSON object.");
       metadata = data;
     }

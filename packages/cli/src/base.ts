@@ -1,8 +1,7 @@
-/* oxlint-disable executor/no-unknown-error-message -- node fs and net boundary: a thrown value has no type */
 /**
  * Shared pieces of the Pressbed command line: the failure type, the run context, environment
- * reads, validators and the small file helpers. The Python client is the reference for every
- * message and every rule in this file.
+ * reads, validators, output and the small file helpers. The Python client is the reference for
+ * every message and every rule in this file.
  */
 import { resolveEnv } from "@pressbed/core/brand";
 import type { Environ } from "@pressbed/core/brand";
@@ -12,15 +11,19 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync,
   closeSync,
-  fsyncSync,
+  lstatSync,
   mkdirSync,
   openSync,
+  readFileSync,
+  realpathSync,
   renameSync,
   statSync,
   unlinkSync,
-  writeSync,
+  writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { flag, isParsed, parseArgv } from "./args.ts";
+import type { ArgSpec, Parsed } from "./args.ts";
 
 export const CLI_VERSION = "0.6.0";
 export const USER_AGENT = `pressbed/${CLI_VERSION}`;
@@ -46,7 +49,7 @@ export const failure = (
   message: string,
   options: {
     readonly exit?: number;
-    readonly code?: string;
+    readonly code?: string | undefined;
     readonly status?: number;
     readonly detail?: string;
   } = {},
@@ -83,13 +86,6 @@ export interface Ctx {
   readonly warned: Set<string>;
 }
 
-export type Json =
-  | null
-  | boolean
-  | number
-  | string
-  | ReadonlyArray<Json>
-  | { readonly [k: string]: Json };
 export type Rec = Readonly<Record<string, unknown>>;
 
 export const isRec = (value: unknown): value is Rec =>
@@ -103,10 +99,17 @@ export const listOf = (value: unknown): ReadonlyArray<unknown> =>
 const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 /** Parse JSON text. A syntax error gives none. */
 export const parseJson = (text: string): Option.Option<unknown> => decodeJson(text);
+/** Parse JSON text. A syntax error gives undefined. */
+export const jsonOf = (text: string): unknown => Option.getOrUndefined(decodeJson(text));
+
+/** True when the text has no control character below space. */
+export const controlFree = (text: string): boolean => [...text].every((char) => char >= " ");
 
 const escapeAscii = (text: string): string =>
-  // oxlint-disable-next-line no-control-regex -- the range is the ASCII boundary
-  text.replace(/[^\u0000-\u007f]/gu, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  text.replace(
+    /[\u0080-\u{10ffff}]/gu,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
 
 const sortKeys = (value: unknown): unknown =>
   Array.isArray(value)
@@ -129,6 +132,57 @@ export const sha256Hex = (data: string | Uint8Array): string =>
 /** Like Python `secrets.token_urlsafe(n)`. */
 export const tokenUrlsafe = (bytes = 32): string => randomBytes(bytes).toString("base64url");
 
+// --- Output --------------------------------------------------------------------------------------
+
+export const emitJson = (ctx: Ctx, payload: unknown): void =>
+  ctx.out(`${JSON.stringify(payload)}\n`);
+
+/** Print one upload or management failure the way the Python client did. Returns the exit code. */
+export const emitFailure = (ctx: Ctx, json: boolean, problem: Failure): number => {
+  if (json)
+    emitJson(ctx, {
+      ok: false,
+      category: problem.category,
+      error: problem.message,
+      ...(problem.code === undefined || problem.code === "" ? {} : { code: problem.code }),
+    });
+  else ctx.err(`${problem.message}\n`);
+  return problem.exit;
+};
+
+/** A setup step failed. The message is safe to print. */
+export const report = (ctx: Ctx, prog: string, json: boolean, problem: Failure): number => {
+  if (json) emitJson(ctx, { ok: false, error: problem.message });
+  else ctx.err(`${prog}: ${problem.message}\n`);
+  return problem.exit;
+};
+
+export const usageError = (ctx: Ctx, prog: string, message: string): number => {
+  ctx.err(`${prog}: ${message}\n`);
+  return EXIT_USAGE;
+};
+
+/** Parse, answer `--help`, run the body and report its failure. Used by the setup commands. */
+export const runCommand = (
+  ctx: Ctx,
+  prog: string,
+  argv: ReadonlyArray<string>,
+  spec: ArgSpec,
+  help: string,
+  body: (parsed: Parsed, json: boolean) => Effect.Effect<number, Failure>,
+): Effect.Effect<number> => {
+  const parsed = parseArgv(argv, spec);
+  if (!isParsed(parsed)) return Effect.succeed(usageError(ctx, prog, parsed));
+  if (flag(parsed, "help")) {
+    ctx.out(help);
+    return Effect.succeed(EXIT_OK);
+  }
+  const json = flag(parsed, "json");
+  return body(parsed, json).pipe(
+    Effect.catch((problem) => Effect.succeed(report(ctx, prog, json, problem))),
+  );
+};
+
 // --- Environment --------------------------------------------------------------------------------
 
 /** Read `PRESSBED_<suffix>`, else `TAILPLAN_<suffix>`. A conflict is a configuration failure. */
@@ -138,17 +192,17 @@ export const envVar = (ctx: Ctx, suffix: string, fallback = ""): Effect.Effect<s
     default: fallback,
     warnedKeys: ctx.warned,
     warn: (message) => Effect.sync(() => ctx.err(`${message}\n`)),
-  }).pipe(Effect.mapError((error) => configFailure(error.message)));
+  }).pipe(Effect.mapError((conflict) => configFailure(conflict.message)));
 
 // --- Errors of node ------------------------------------------------------------------------------
 
-export const errorCode = (error: unknown): string | undefined =>
-  isRec(error) && isStr(error["code"]) ? error["code"] : undefined;
+export const errorCode = (thrown: unknown): string | undefined =>
+  isRec(thrown) && isStr(thrown["code"]) ? thrown["code"] : undefined;
 
 /** Run a sync node call. A throw becomes the failure that `onError` builds. */
 export const attempt = <A>(
   run: () => A,
-  onError: (error: unknown) => Failure,
+  onError: (thrown: unknown) => Failure,
 ): Effect.Effect<A, Failure> => Effect.try({ try: run, catch: onError });
 
 /** Run a sync call and turn a throw into none. */
@@ -157,24 +211,55 @@ export const tryOption = <A>(run: () => A): Option.Option<A> =>
 
 // --- Files ---------------------------------------------------------------------------------------
 
+export const expandUser = (ctx: Ctx, path: string): string =>
+  path === "~" ? ctx.home : path.startsWith("~/") ? join(ctx.home, path.slice(2)) : path;
+
+/** Like Python `Path.expanduser().resolve()`: absolute, symlinks followed when the path exists. */
+export const resolveReal = (ctx: Ctx, path: string): string => {
+  const absolute = resolve(ctx.cwd, expandUser(ctx, path));
+  return Option.getOrElse(
+    tryOption(() => realpathSync(absolute)),
+    () => absolute,
+  );
+};
+
+export const isDirectory = (path: string): boolean =>
+  Option.exists(
+    tryOption(() => statSync(path)),
+    (stat) => stat.isDirectory(),
+  );
+
+export const isFile = (path: string): boolean =>
+  Option.exists(
+    tryOption(() => statSync(path)),
+    (stat) => stat.isFile(),
+  );
+
+export const isLink = (path: string): boolean =>
+  Option.exists(
+    tryOption(() => lstatSync(path)),
+    (stat) => stat.isSymbolicLink(),
+  );
+
+/** True when anything has the name, a broken symlink too. */
+export const taken = (path: string): boolean => Option.isSome(tryOption(() => lstatSync(path)));
+
+export const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+/** Read a file as strict UTF-8. A bad byte throws. */
+export const readUtf8 = (path: string): string => strictUtf8.decode(readFileSync(path));
+
 export const ensureDir = (dir: string, mode = 0o700): void => {
   mkdirSync(dir, { recursive: true, mode });
   chmodSync(dir, mode);
 };
 
-/** Write a file through a temp file in the same folder: fsync, then rename. */
+/** Write a file through a temp file in the same folder: flush to disk, then rename. */
 export const atomicWrite = (path: string, text: string, mode: number): void => {
   const dir = dirname(path);
   mkdirSync(dir, { recursive: true });
   const temp = join(dir, `.${randomBytes(6).toString("hex")}.tmp`);
-  const fd = openSync(temp, "wx", mode);
-  // oxlint-disable-next-line executor/no-try-catch-or-throw -- close the fd and drop the temp file on any failure
-  try {
-    writeSync(fd, text);
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
-  }
+  writeFileSync(temp, text, { mode, flag: "wx", flush: true });
   chmodSync(temp, mode);
   renameSync(temp, path);
 };
@@ -225,6 +310,9 @@ export const formatBytes = (count: number): string => {
   return `${size.toFixed(1).replace(/\.0$/u, "")} ${unit}`;
 };
 
+export const plural = (count: number, word: string): string =>
+  `${count} ${word}${count === 1 ? "" : "s"}`;
+
 /** Python `str.rstrip("/")`. */
 export const rstripSlash = (value: string): string => value.replace(/\/+$/u, "");
 
@@ -255,31 +343,22 @@ export const slugProblem = (slug: string): string | undefined => {
   return undefined;
 };
 
-export const singleTag = (value: string): Effect.Effect<string, Failure> => {
-  const tag = value.trim().toLowerCase();
-  return TAG_RE.test(tag)
-    ? Effect.succeed(tag)
-    : Effect.fail(
-        configFailure(
-          `Invalid tag '${value.trim()}': use 1 to 32 letters, digits, dots, underscores, or hyphens.`,
-        ),
-      );
-};
+/** A positive whole number up to `max`. */
+export const isVersion = (value: unknown, max = Number.MAX_SAFE_INTEGER): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= max;
+
+export const badTag = (word: string): string =>
+  `Invalid tag '${word.trim()}': use 1 to 32 letters, digits, dots, underscores, or hyphens.`;
 
 /** Split, lower-case and de-duplicate tag words. A bad tag is a message. */
 export const parseTags = (values: ReadonlyArray<string>): string[] | string => {
   const tags: string[] = [];
-  for (const value of values) {
-    for (const part of value.split(",")) {
-      const tag = part.trim().toLowerCase();
-      if (tag === "") continue;
-      if (!TAG_RE.test(tag))
-        return `Invalid tag '${part.trim()}': use 1 to 32 letters, digits, dots, underscores, or hyphens.`;
-      if (!tags.includes(tag)) tags.push(tag);
-    }
+  for (const part of values.flatMap((value) => value.split(","))) {
+    const tag = part.trim().toLowerCase();
+    if (tag !== "" && !TAG_RE.test(tag)) return badTag(part);
+    if (tag !== "" && !tags.includes(tag)) tags.push(tag);
   }
-  if (tags.length > MAX_TAGS) return `A draft holds at most ${MAX_TAGS} tags.`;
-  return tags;
+  return tags.length > MAX_TAGS ? `A draft holds at most ${MAX_TAGS} tags.` : tags;
 };
 
 /** Like Python `urlsplit`, plus the strict checks of `validated_http_url`. */
@@ -297,21 +376,17 @@ export const parseHttpUrl = (
   trimTrailingSlashes: boolean,
 ): HttpUrl | string => {
   if (!isStr(value) || value === "") return `${label} is missing; provide an http(s) URL.`;
-  // oxlint-disable-next-line no-control-regex -- reject control characters in a URL
-  if (value !== value.trim() || /[\\\s\u0000-\u001f\u007f]/u.test(value))
+  if (value !== value.trim() || /[\\\s\u007f]/u.test(value) || !controlFree(value))
     return `${label} must be an unambiguous http(s) URL without whitespace.`;
   const match =
     /^([A-Za-z][A-Za-z0-9+.-]*):(?:\/\/([^/?#]*))?([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/u.exec(value);
   if (match === null) return `${label} must be an http(s) URL.`;
-  const scheme = (match[1] ?? "").toLowerCase();
-  const netloc = match[2] ?? "";
-  const rawPath = match[3] ?? "";
-  const query = match[4] ?? "";
-  const fragment = match[5] ?? "";
+  const [, rawScheme = "", netloc = "", rawPath = "", query = "", fragment = ""] = match;
+  const scheme = rawScheme.toLowerCase();
   const at = netloc.lastIndexOf("@");
   const hostPort = at === -1 ? netloc : netloc.slice(at + 1);
   const bracket = /^\[([^\]]*)\](?::(.*))?$/u.exec(hostPort);
-  const portMatch = bracket === null ? /^([^:]*)(?::(.*))?$/u.exec(hostPort) : bracket;
+  const portMatch = bracket ?? /^([^:]*)(?::(.*))?$/u.exec(hostPort);
   const host = (portMatch?.[1] ?? "").toLowerCase();
   const port = portMatch?.[2] ?? "";
   if (
@@ -325,23 +400,15 @@ export const parseHttpUrl = (
   if (at !== -1) return `${label} must not contain credentials or userinfo.`;
   if (query !== "" || fragment !== "") return `${label} must not contain a query or fragment.`;
   const path = trimTrailingSlashes ? rstripSlash(rawPath) : rawPath;
+  const segments = path.split("/").slice(1);
   if (
     path.startsWith("//") ||
-    path
-      .split("/")
-      .slice(1)
-      .some((segment) => segment === "" || segment === "." || segment === "..")
+    segments.some((part) => part === "" || part === "." || part === "..")
   )
     return `${label} contains an ambiguous path.`;
   const shownHost = bracket === null ? host : `[${host}]`;
   const shownPort = port === "" ? "" : `:${port}`;
-  return {
-    url: `${scheme}://${shownHost}${shownPort}${path}`,
-    scheme,
-    host,
-    port,
-    path,
-  };
+  return { url: `${scheme}://${shownHost}${shownPort}${path}`, scheme, host, port, path };
 };
 
 export const isLoopbackHost = (host: string): boolean =>
@@ -349,11 +416,9 @@ export const isLoopbackHost = (host: string): boolean =>
 
 export const isTailscaleHost = (host: string): boolean => {
   const v4 = /^100\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/u.exec(host);
-  if (v4 !== null) {
-    const second = Number(v4[1]);
-    return second >= 64 && second <= 127;
-  }
-  return host.startsWith("fd7a:115c:a1e0:");
+  if (v4 === null) return host.startsWith("fd7a:115c:a1e0:");
+  const second = Number(v4[1]);
+  return second >= 64 && second <= 127;
 };
 
 /** `scheme://host[:port]`, lower-case, default port dropped. Empty for a bad URL. */
@@ -393,37 +458,42 @@ export const loopbackEquivalent = (actual: HttpUrl, expected: HttpUrl): boolean 
   isLoopbackHost(actual.host) &&
   isLoopbackHost(expected.host);
 
+const bareHost = (url: URL): string => url.hostname.replace(/^\[|\]$/gu, "");
+
+/** The draft part of a draft URL, checked against the server when one is known. */
+const draftTail = (value: string, url: URL, baseUrl: string | undefined): string | Failure => {
+  if (baseUrl === undefined) return url.pathname;
+  const base = new URL(baseUrl);
+  const sameHost =
+    url.hostname === base.hostname ||
+    (isLoopbackHost(bareHost(url)) && isLoopbackHost(bareHost(base)));
+  const basePath = rstripSlash(base.pathname);
+  if (
+    url.protocol !== base.protocol ||
+    url.port !== base.port ||
+    !sameHost ||
+    !url.pathname.startsWith(`${basePath}/`)
+  )
+    return configFailure(`${value} does not match configured Pressbed server ${baseUrl}.`);
+  return url.pathname.slice(basePath.length);
+};
+
 /** Turn an ID, a slug or a draft URL into a lower-case reference. */
 export const parseDraftRef = (value: string, baseUrl?: string): Effect.Effect<string, Failure> =>
-  Effect.suspend(() => {
+  Effect.gen(function* () {
     let ref = value.trim();
     if (ref.includes("://")) {
       const url = Option.getOrUndefined(tryOption(() => new URL(ref)));
-      if (url === undefined) return Effect.fail(configFailure(`Not a valid URL: ${value}`));
-      let tail = "";
-      if (baseUrl !== undefined) {
-        const base = new URL(baseUrl);
-        const sameHost =
-          url.hostname === base.hostname ||
-          (isLoopbackHost(url.hostname.replace(/^\[|\]$/gu, "")) &&
-            isLoopbackHost(base.hostname.replace(/^\[|\]$/gu, "")));
-        const basePath = rstripSlash(base.pathname);
-        const underBase = url.pathname.startsWith(`${basePath}/`);
-        if (url.protocol !== base.protocol || url.port !== base.port || !sameHost || !underBase)
-          return Effect.fail(
-            configFailure(`${value} does not match configured Pressbed server ${baseUrl}.`),
-          );
-        tail = url.pathname.slice(basePath.length);
-      } else tail = url.pathname;
+      if (url === undefined) return yield* configFailure(`Not a valid URL: ${value}`);
+      const tail = draftTail(value, url, baseUrl);
+      if (!isStr(tail)) return yield* tail;
       const found =
         /^\/d\/([^/]+)/u.exec(tail) ??
         (baseUrl === undefined ? /(?:^|\/)d\/([^/]+)/u.exec(tail) : null);
-      if (found === null)
-        return Effect.fail(configFailure(`${value} is not a Pressbed draft URL.`));
+      if (found === null) return yield* configFailure(`${value} is not a Pressbed draft URL.`);
       ref = found[1] ?? "";
     }
     ref = ref.toLowerCase();
-    return DRAFT_REF_RE.test(ref)
-      ? Effect.succeed(ref)
-      : Effect.fail(configFailure("Draft ID or custom URL is invalid."));
+    if (!DRAFT_REF_RE.test(ref)) return yield* configFailure("Draft ID or custom URL is invalid.");
+    return ref;
   });

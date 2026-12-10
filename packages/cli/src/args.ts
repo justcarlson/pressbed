@@ -25,6 +25,17 @@ export interface Parsed {
   readonly seen: ReadonlyArray<string>;
 }
 
+/** One option per name, all of one kind: `opts("one", "code", "dir")`. */
+export const opts = (kind: OptSpec["kind"], ...names: ReadonlyArray<string>): OptSpec[] =>
+  names.map((name) => ({ names: [`--${name}`], kind }));
+
+/** One option that takes one of `choices`. */
+export const choice = (name: string, choices: ReadonlyArray<string>): OptSpec => ({
+  names: [`--${name}`],
+  kind: "one",
+  choices,
+});
+
 export const flag = (parsed: Parsed, name: string): boolean => parsed.flags.has(`--${name}`);
 export const one = (parsed: Parsed, name: string): string | undefined =>
   parsed.ones.get(`--${name}`);

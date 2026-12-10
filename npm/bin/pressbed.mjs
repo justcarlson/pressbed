@@ -4999,19 +4999,19 @@ ${prefix}}`;
             fibers[i].removeObserver(observers[i]);
           }
         };
-        let done4 = 0;
+        let done5 = 0;
         let failed = false;
         for (let i = 0; i < fibers.length; i++) {
           if (failed) break;
           const observer = (exit3) => {
-            done4++;
+            done5++;
             if (exit3._tag === "Failure") {
               failed = true;
               removeObservers();
               return resume(exit3);
             }
             out2[i] = exit3.value;
-            if (done4 === fibers.length) {
+            if (done5 === fibers.length) {
               resume(succeed3(out2));
             }
           };
@@ -5397,7 +5397,7 @@ ${prefix}}`;
         const effects = fromIterable2(all6);
         const len = effects.length;
         let doneCount = 0;
-        let done4 = false;
+        let done5 = false;
         const failures = [];
         const onExit5 = (exit3, fiber3, i) => {
           doneCount++;
@@ -5408,8 +5408,8 @@ ${prefix}}`;
             }
             return;
           }
-          const isWinner = !done4;
-          done4 = true;
+          const isWinner = !done5;
+          done5 = true;
           resume(exit3);
           if (isWinner) {
             interruptRaceLosers(fibers, parent);
@@ -5427,9 +5427,9 @@ ${prefix}}`;
             fibers.delete(fiber3);
             onExit5(exit3, fiber3, i);
           });
-          if (done4) fiber3.interruptUnsafe(parent.id, fiberStackAnnotations(parent));
+          if (done5) fiber3.interruptUnsafe(parent.id, fiberStackAnnotations(parent));
           else fiber3.evaluate(effects[i]);
-          if (done4) break;
+          if (done5) break;
         }
       }, fibers);
     });
@@ -5437,17 +5437,17 @@ ${prefix}}`;
       const fibers = /* @__PURE__ */ new Set();
       onExitUnsafe(parent, () => fibers.size === 0 ? void 0 : fiberInterruptAll(fibers));
       return callbackNoSignal((resume) => {
-        let done4 = false;
+        let done5 = false;
         let i = 0;
         for (const effect2 of all6) {
-          if (done4) break;
+          if (done5) break;
           const index2 = i++;
           const fiber3 = new FiberImpl(parent.context);
           fibers.add(fiber3);
           fiber3.addObserver((exit3) => {
             fibers.delete(fiber3);
-            const isWinner = !done4;
-            done4 = true;
+            const isWinner = !done5;
+            done5 = true;
             resume(exit3);
             if (isWinner) {
               interruptRaceLosers(fibers, parent);
@@ -5458,9 +5458,9 @@ ${prefix}}`;
               });
             }
           });
-          if (done4) fiber3.interruptUnsafe(parent.id, fiberStackAnnotations(parent));
+          if (done5) fiber3.interruptUnsafe(parent.id, fiberStackAnnotations(parent));
           else fiber3.evaluate(effect2);
-          if (done4) break;
+          if (done5) break;
         }
       }, fibers);
     });
@@ -6361,11 +6361,11 @@ ${prefix}}`;
     iterateConcurrentImpl = (options3) => {
       const onItem = options3.onItem;
       const step2 = options3.step;
-      return (state, items, opts) => {
+      return (state, items, opts2) => {
         let index2 = 0;
-        const end3 = opts.end ?? items.length;
-        const concurrency = opts.concurrency;
-        let done4 = false;
+        const end3 = opts2.end ?? items.length;
+        const concurrency = opts2.concurrency;
+        let done5 = false;
         let parentFiber;
         let fibers;
         let resume;
@@ -6374,7 +6374,7 @@ ${prefix}}`;
         const failDefect = (error2) => {
           const defect = exitDie(error2);
           terminal = defect;
-          done4 = true;
+          done5 = true;
           return fibers && fibers.size > 0 ? flatMap3(uninterruptible(fiberInterruptAll(Array.from(fibers))), () => terminal ?? defect) : defect;
         };
         const go = () => {
@@ -6434,7 +6434,7 @@ ${prefix}}`;
                   if (paused) {
                     const eff2 = go();
                     if (eff2) resume(eff2);
-                  } else if (done4 && fibers.size === 0) {
+                  } else if (done5 && fibers.size === 0) {
                     resume(terminal ?? void_2);
                   }
                 } catch (error2) {
@@ -6447,7 +6447,7 @@ ${prefix}}`;
               return;
             }
           }
-          done4 = true;
+          done5 = true;
           if (terminal) {
             if (fibers && fibers.size > 0) {
               const annotations2 = fiberStackAnnotations(parentFiber);
@@ -6618,8 +6618,8 @@ ${prefix}}`;
       const runFork3 = runForkWith(context3);
       return (effect2, options3) => {
         const fiber3 = runFork3(effect2, options3);
-        return new Promise((resolve13) => {
-          fiber3.addObserver((exit3) => resolve13(exit3));
+        return new Promise((resolve14) => {
+          fiber3.addObserver((exit3) => resolve14(exit3));
         });
       };
     };
@@ -7262,12 +7262,12 @@ ${prefix}}`;
       const reporters = fiber3.getRef(CurrentErrorReporters);
       if (reporters.size === 0) return;
       if (defectsOnly && !hasDies(cause)) return;
-      const opts = {
+      const opts2 = {
         cause,
         fiber: fiber3,
         timestamp: fiber3.getRef(ClockRef).currentTimeNanosUnsafe()
       };
-      reporters.forEach((reporter) => reporter.report(opts));
+      reporters.forEach((reporter) => reporter.report(opts2));
     };
   }
 });
@@ -8307,21 +8307,21 @@ var init_Pull = __esm({
     isDoneCause = (cause) => cause.reasons.some(isDoneFailure);
     isDoneFailure = (failure2) => failure2._tag === "Fail" && isDone2(failure2.error);
     filterDone = (cause) => {
-      let done4;
+      let done5;
       let hasFailure = false;
       for (const reason of cause.reasons) {
         if (isDoneFailure(reason)) {
-          done4 ??= reason.error;
+          done5 ??= reason.error;
         } else if (reason._tag !== "Interrupt") {
           hasFailure = true;
         }
       }
-      if (done4 === void 0) return fail2(cause);
-      return hasFailure ? fail2(fromReasons(cause.reasons.filter((reason) => !isDoneFailure(reason)))) : succeed2(done4);
+      if (done5 === void 0) return fail2(cause);
+      return hasFailure ? fail2(fromReasons(cause.reasons.filter((reason) => !isDoneFailure(reason)))) : succeed2(done5);
     };
     filterDoneLeftover = (cause) => {
-      const done4 = filterDone(cause);
-      return isFailure2(done4) ? done4 : succeed2(done4.success.value);
+      const done5 = filterDone(cause);
+      return isFailure2(done5) ? done5 : succeed2(done5.success.value);
     };
     doneExitFromCause = (cause) => {
       const halt = filterDone(cause);
@@ -11174,10 +11174,10 @@ function abytes(value3, length2, title2 = "") {
   if (!bytes2) throw new TypeError(message);
   throw new RangeError(message);
 }
-function checkOpts(defaults2, opts) {
+function checkOpts(defaults2, opts2) {
   aobject(defaults2, "defaults");
-  aobject(opts, "opts");
-  const merged = Object.assign(defaults2, opts);
+  aobject(opts2, "opts");
+  const merged = Object.assign(defaults2, opts2);
   return merged;
 }
 function aexists(instance, checkFinished = true) {
@@ -11297,7 +11297,7 @@ function runCipher(core, sigma, key5, nonce, data, output, counter, rounds) {
     pos += take6;
   }
 }
-function createCipher(core, opts) {
+function createCipher(core, opts2) {
   const {
     allowShortKeys,
     extendNonceFn,
@@ -11309,7 +11309,7 @@ function createCipher(core, opts) {
     counterLength: 8,
     counterRight: false,
     rounds: 20
-  }, opts);
+  }, opts2);
   if (typeof core !== "function") throw new Error("core must be a function");
   anumber(counterLength);
   anumber(rounds);
@@ -12288,8 +12288,8 @@ var init_asymmetric = __esm({
       out2.set(bytes2, prefix.length);
       return out2;
     };
-    importPrivate = (subtle2, bytes2, spec, extractable) => subtle2.importKey("pkcs8", spec.seedPrefix === void 0 ? bytes2 : concat(spec.seedPrefix, bytes2), spec.importParams, extractable, spec.privateUsages);
-    importPublic = (subtle2, bytes2, spec) => subtle2.importKey(spec.publicFormat, spec.publicPrefix === void 0 ? bytes2 : concat(spec.publicPrefix, bytes2), spec.importParams, true, spec.publicUsages);
+    importPrivate = (subtle2, bytes2, spec2, extractable) => subtle2.importKey("pkcs8", spec2.seedPrefix === void 0 ? bytes2 : concat(spec2.seedPrefix, bytes2), spec2.importParams, extractable, spec2.privateUsages);
+    importPublic = (subtle2, bytes2, spec2) => subtle2.importKey(spec2.publicFormat, spec2.publicPrefix === void 0 ? bytes2 : concat(spec2.publicPrefix, bytes2), spec2.importParams, true, spec2.publicUsages);
     stripPrefix = (exported, prefix, length2, description) => {
       const bytes2 = new Uint8Array(exported);
       if (prefix === void 0) return bytes2;
@@ -12300,9 +12300,9 @@ var init_asymmetric = __esm({
       }
       return bytes2.subarray(prefix.length);
     };
-    exportPrivate = async (subtle2, cryptoKey, spec) => stripPrefix(await subtle2.exportKey("pkcs8", cryptoKey), spec.seedPrefix, seedLength, `${spec.name} private key was exported in an unexpected PKCS#8 form`);
-    exportPublic = async (subtle2, cryptoKey, spec) => stripPrefix(await subtle2.exportKey(spec.publicFormat, cryptoKey), spec.publicPrefix, spec.publicLength, `${spec.name} public key was exported in an unexpected SPKI form`);
-    exportKey = (subtle2, cryptoKey, spec, role) => role === "private" ? exportPrivate(subtle2, cryptoKey, spec) : exportPublic(subtle2, cryptoKey, spec);
+    exportPrivate = async (subtle2, cryptoKey, spec2) => stripPrefix(await subtle2.exportKey("pkcs8", cryptoKey), spec2.seedPrefix, seedLength, `${spec2.name} private key was exported in an unexpected PKCS#8 form`);
+    exportPublic = async (subtle2, cryptoKey, spec2) => stripPrefix(await subtle2.exportKey(spec2.publicFormat, cryptoKey), spec2.publicPrefix, spec2.publicLength, `${spec2.name} public key was exported in an unexpected SPKI form`);
+    exportKey = (subtle2, cryptoKey, spec2, role) => role === "private" ? exportPrivate(subtle2, cryptoKey, spec2) : exportPublic(subtle2, cryptoKey, spec2);
     toBytes5 = (family4, key5) => toBytes2(family4.module, key5, (subtle2, cryptoKey) => exportKey(subtle2, cryptoKey, family4.specOf(key5.algorithm), family4.isPrivateKey(key5) ? "private" : "public"));
   }
 });
@@ -13154,14 +13154,14 @@ ${lines2.join("\n")}
       65: 4032,
       87: 4896
     };
-    mlDsaPkcs8 = (pkcs8, algorithm, spec) => {
+    mlDsaPkcs8 = (pkcs8, algorithm, spec2) => {
       const outer = readOnly(pkcs8, sequence);
       const fields = outer === void 0 ? void 0 : children(pkcs8, outer);
       if (fields === void 0 || fields.length < 3 || fields[2].tag !== octetString) return pkcs8;
-      if (!equals4(slice(pkcs8, fields[1]), spec.seedPrefix.subarray(5, 18))) {
+      if (!equals4(slice(pkcs8, fields[1]), spec2.seedPrefix.subarray(5, 18))) {
         return {
           reason: "InvalidKey",
-          description: `Expected an ${spec.name} private key`
+          description: `Expected an ${spec2.name} private key`
         };
       }
       const key5 = read(pkcs8, fields[2].start, fields[2].end);
@@ -13169,12 +13169,12 @@ ${lines2.join("\n")}
       const expandedLength = mlDsaExpandedLengths[algorithm.parameterSet];
       const malformed = {
         reason: "InvalidKey",
-        description: `Malformed ${spec.name} private key`
+        description: `Malformed ${spec2.name} private key`
       };
       if (key5.tag === octetString) {
         return key5.end - key5.start === expandedLength ? {
           reason: "Unsupported",
-          description: `${spec.name} private keys must include the seed`
+          description: `${spec2.name} private keys must include the seed`
         } : malformed;
       }
       if (key5.tag !== sequence) return pkcs8;
@@ -13302,7 +13302,7 @@ ${lines2.join("\n")}
     decodeAsymmetric = (method, role, format10, algorithm, data) => suspend2(() => {
       const family4 = familyOf(algorithm);
       if (family4 === void 0) return invalidKey2(method, "Expected an asymmetric algorithm");
-      const spec = family4.specOf(algorithm);
+      const spec2 = family4.specOf(algorithm);
       let input;
       if (format10._tag === "jwk") {
         if (algorithm._tag === "MlDsa") return unsupported(method, mlDsaJwk);
@@ -13337,7 +13337,7 @@ ${lines2.join("\n")}
         } else if (format10._tag === "pkcs8" && (algorithm._tag === "Ecdsa" || algorithm._tag === "Ecdh")) {
           converted = checkEcPkcs8(der, algorithm.namedCurve) ?? der;
         } else if (format10._tag === "pkcs8" && algorithm._tag === "MlDsa") {
-          converted = mlDsaPkcs8(der, algorithm, spec);
+          converted = mlDsaPkcs8(der, algorithm, spec2);
         }
         if (!(converted instanceof Uint8Array)) {
           return converted.reason === "Unsupported" ? unsupported(method, converted.description) : invalidKey2(method, converted.description);
@@ -13348,9 +13348,9 @@ ${lines2.join("\n")}
         };
       }
       return runWithReference("KeyFormat", method, algorithm.name, async (subtle2) => {
-        const usages = role === "private" ? spec.privateUsages : spec.publicUsages;
-        const cryptoKey = input.format === "jwk" ? await subtle2.importKey("jwk", input.data, spec.importParams, true, [...usages]) : await subtle2.importKey(input.format, input.data, spec.importParams, true, [...usages]);
-        return makeBytes(role === "private" ? family4.privateKeyProto : family4.publicKeyProto, importedAlgorithm(algorithm, cryptoKey), await exportKey(subtle2, cryptoKey, spec, role));
+        const usages = role === "private" ? spec2.privateUsages : spec2.publicUsages;
+        const cryptoKey = input.format === "jwk" ? await subtle2.importKey("jwk", input.data, spec2.importParams, true, [...usages]) : await subtle2.importKey(input.format, input.data, spec2.importParams, true, [...usages]);
+        return makeBytes(role === "private" ? family4.privateKeyProto : family4.publicKeyProto, importedAlgorithm(algorithm, cryptoKey), await exportKey(subtle2, cryptoKey, spec2, role));
       });
     });
     decodePublic = (format10, algorithm, data) => decodeAsymmetric("decodePublic", "public", format10, algorithm, data);
@@ -13364,7 +13364,7 @@ ${lines2.join("\n")}
       return secretFamily(algorithm).key(algorithm, bytes2.success).pipe(catch_2(rehome("KeyFormat", "decodeSecret")));
     });
     encodeAsymmetric = (format10, key5, family4) => suspend2(() => {
-      const spec = family4.specOf(key5.algorithm);
+      const spec2 = family4.specOf(key5.algorithm);
       const role = family4.isPrivateKey(key5) ? "private" : "public";
       const stored = material(key5);
       if (stored._tag === "CryptoKey" && !stored.cryptoKey.extractable) {
@@ -13374,14 +13374,14 @@ ${lines2.join("\n")}
       if (target === "jwk" && key5.algorithm._tag === "MlDsa") return unsupported("encode", mlDsaJwk);
       if (stored._tag === "Bytes") {
         if (target === "pkcs8" && role === "private") {
-          return succeed6(concat(spec.seedPrefix, stored.bytes));
+          return succeed6(concat(spec2.seedPrefix, stored.bytes));
         }
-        if (target === "spki" && role === "public" && spec.publicFormat === "spki") {
-          return succeed6(concat(spec.publicPrefix, stored.bytes));
+        if (target === "spki" && role === "public" && spec2.publicFormat === "spki") {
+          return succeed6(concat(spec2.publicPrefix, stored.bytes));
         }
       }
       return runWithReference("KeyFormat", "encode", key5.algorithm.name, async (subtle2) => {
-        const cryptoKey = stored._tag === "CryptoKey" ? stored.cryptoKey : role === "private" ? await importPrivate(subtle2, stored.bytes, spec, true) : await importPublic(subtle2, stored.bytes, spec);
+        const cryptoKey = stored._tag === "CryptoKey" ? stored.cryptoKey : role === "private" ? await importPrivate(subtle2, stored.bytes, spec2, true) : await importPublic(subtle2, stored.bytes, spec2);
         if (target === "jwk") {
           return pick(await subtle2.exportKey("jwk", cryptoKey), role === "private" ? privateMembers : publicMembers);
         }
@@ -17997,7 +17997,7 @@ var init_SchemaAST = __esm({
           }
           return succeed7(state.output);
         };
-        const parse7 = (input, options3) => {
+        const parse8 = (input, options3) => {
           const len = input.length;
           const concurrency = options3.concurrency === void 0 ? 1 : resolveConcurrency(options3.concurrency);
           const output = [];
@@ -18032,7 +18032,7 @@ var init_SchemaAST = __esm({
           if (effectIsExit(eff)) return flatMapEager2(eff, () => finish(state));
           let first = true;
           return suspend2(() => {
-            if (!first) return parse7(input, options3);
+            if (!first) return parse8(input, options3);
             first = false;
             return flatMap4(eff, () => finish(state));
           });
@@ -18054,7 +18054,7 @@ var init_SchemaAST = __esm({
               }));
               if (elementLen === 0 && rest.length === 1) itemRefinement = refinements.get(rest[0].parser);
             }
-            return parse7(input, options3);
+            return parse8(input, options3);
           } catch (error2) {
             return die4(error2);
           }
@@ -18245,10 +18245,10 @@ var init_SchemaAST = __esm({
             if (indexCount && concurrency === 1) {
               for (let i = 0; i < indexCount; i++) {
                 const index2 = indexes[i];
-                const parse7 = index2.is.parameter === string2 ? parseStringIndex : parseIndex;
+                const parse8 = index2.is.parameter === string2 ? parseStringIndex : parseIndex;
                 const keys4 = indexKeys?.[i] ?? (index2.is.parameter === string2 ? Object.keys(record2) : getIndexSignatureKeys(record2, index2.is.parameter, options3));
                 for (let j = 0; j < keys4.length; j++) {
-                  const eff = parse7(state, keys4[j], index2);
+                  const eff = parse8(state, keys4[j], index2);
                   if (!effectIsExit(eff)) yield* eff;
                   else if (eff._tag === "Failure") return yield* eff;
                 }
@@ -18286,9 +18286,9 @@ var init_SchemaAST = __esm({
             };
             const terminal = stepProperty(state, property, exit3);
             if (terminal) return terminal;
-            const done4 = () => succeed7(state.out);
+            const done5 = () => succeed7(state.out);
             const eff = parseProperties(state, properties.slice(index2 + 1));
-            return eff ? flatMapEager2(eff, done4) : done4();
+            return eff ? flatMapEager2(eff, done5) : done5();
           });
         };
         return (input, options3) => {
@@ -18876,8 +18876,8 @@ function withDecode(fastDecode, decodeEffect3) {
     return (detailed ??= decodeEffect3())(input, options3);
   };
 }
-function lazyParser(resolve13, ast, operation) {
-  const entry = resolve13(ast);
+function lazyParser(resolve14, ast, operation) {
+  const entry = resolve14(ast);
   if (entry.compiled === void 0 || Object.hasOwn(entry, operation)) {
     return entry[operation];
   }
@@ -18921,10 +18921,10 @@ var init_compilerRegistry = __esm({
     CompilerEntry = class extends InterpretedEntry {
       compiled;
       resolve;
-      constructor(ast, compiled, resolve13) {
+      constructor(ast, compiled, resolve14) {
         super(ast);
         this.compiled = compiled;
-        this.resolve = resolve13;
+        this.resolve = resolve14;
       }
       save(key5, value3) {
         Object.defineProperty(this, key5, {
@@ -19074,8 +19074,8 @@ function encodeUnknownResult(schema2, options3) {
 function encodeUnknownSync(schema2, options3) {
   return compilerAdaptersEnabled ? makeSync(flip3(schema2.ast), options3) : asSync(encodeUnknownEffect(schema2, options3));
 }
-function withParseOptions(parse7, options3) {
-  return options3 === void 0 ? parse7 : (input, overrides) => parse7(input, overrides ? {
+function withParseOptions(parse8, options3) {
+  return options3 === void 0 ? parse8 : (input, overrides) => parse8(input, overrides ? {
     ...options3,
     ...overrides
   } : options3);
@@ -21133,9 +21133,9 @@ function toStandardSchemaV1(self, options3) {
     if (exit3) {
       return makeStandardResult(exit3);
     }
-    return new Promise((resolve13) => {
+    return new Promise((resolve14) => {
       fiber3.addObserver((exit4) => {
-        resolve13(makeStandardResult(exit4));
+        resolve14(makeStandardResult(exit4));
       });
     });
   };
@@ -22606,9 +22606,9 @@ var init_NetAddress = __esm({
       if (halves.length === 1 ? explicit !== 8 : explicit >= 8) {
         return addressError(input, halves.length === 1 ? "expected eight segments" : "compression must replace at least one segment");
       }
-      const parse7 = (part) => /^[0-9a-fA-F]{1,4}$/.test(part) ? Number.parseInt(part, 16) : void 0;
-      const parsedHead = head5.map(parse7);
-      const parsedTail = tail.map(parse7);
+      const parse8 = (part) => /^[0-9a-fA-F]{1,4}$/.test(part) ? Number.parseInt(part, 16) : void 0;
+      const parsedHead = head5.map(parse8);
+      const parsedTail = tail.map(parse8);
       if (parsedHead.some((part) => part === void 0) || parsedTail.some((part) => part === void 0)) {
         return addressError(input, "segments must contain one through four hexadecimal digits");
       }
@@ -23430,7 +23430,7 @@ var init_SemVer = __esm({
         return error2;
       }
     });
-    tryParse = (label, input, parse7) => mapError(attempt(() => parse7(input)), (error2) => new SemVerError({
+    tryParse = (label, input, parse8) => mapError(attempt(() => parse8(input)), (error2) => new SemVerError({
       message: `Invalid ${label} ${JSON.stringify(input)}: ${error2.message}`,
       input
     }));
@@ -27226,9 +27226,9 @@ var init_Schema = __esm({
       toEquivalence: () => Equivalence5
     });
     DateTimeZonedFromString = /* @__PURE__ */ DateTimeZonedString.pipe(/* @__PURE__ */ decodeTo2(DateTimeZoned, dateTimeZonedFromString));
-    netAddressFromString = (declaration, parse7, encode7, identifier2) => String6.pipe(decodeTo2(declaration, transformEffect2({
+    netAddressFromString = (declaration, parse8, encode7, identifier2) => String6.pipe(decodeTo2(declaration, transformEffect2({
       decode: (input, options3) => {
-        const result4 = parse7(input);
+        const result4 = parse8(input);
         return isSuccess2(result4) ? succeed6(result4.success) : fail7(new InvalidValue({
           message: result4.failure.message
         }, input, options3));
@@ -27457,9 +27457,9 @@ var init_Schema = __esm({
       expected: "an ISO 8601 duration string that will be decoded as a Duration"
     }).pipe(/* @__PURE__ */ decodeTo2(Duration, durationFromIsoString));
     DnsRecordType = /* @__PURE__ */ Literals(recordTypes);
-    dnsCanonicalAddress = (schema2, parse7) => String6.pipe(decodeTo2(schema2, transformEffect2({
+    dnsCanonicalAddress = (schema2, parse8) => String6.pipe(decodeTo2(schema2, transformEffect2({
       decode: (input, options3) => {
-        const result4 = parse7(input);
+        const result4 = parse8(input);
         if (isFailure2(result4)) {
           return fail7(new InvalidValue({
             message: result4.failure.message
@@ -27768,8 +27768,8 @@ var init_Schema = __esm({
       decode: toReadonlyRecord,
       encode: fromInput4
     })));
-    semVerStringTransformation = (parse7, format10) => transformEffect2({
-      decode: (input, options3) => mapErrorEager2(fromResult2(parse7(input)), (error2) => new InvalidValue({
+    semVerStringTransformation = (parse8, format10) => transformEffect2({
+      decode: (input, options3) => mapErrorEager2(fromResult2(parse8(input)), (error2) => new InvalidValue({
         message: error2.message
       }, input, options3)),
       encode: (value3) => succeed6(format10(value3))
@@ -29182,9 +29182,9 @@ var init_Channel = __esm({
       const size8 = normalizeNonEmpty(chunkSize);
       return fromPull(sync2(() => {
         const iter = iterator();
-        let done4 = none2();
+        let done5 = none2();
         return suspend2(() => {
-          if (done4._tag === "Some") return done2(done4.value);
+          if (done5._tag === "Some") return done2(done5.value);
           const buffer4 = [];
           while (buffer4.length < size8) {
             const state = iter.next();
@@ -29192,7 +29192,7 @@ var init_Channel = __esm({
               if (buffer4.length === 0) {
                 return done2(state.value);
               }
-              done4 = some3(state.value);
+              done5 = some3(state.value);
               break;
             }
             buffer4.push(state.value);
@@ -29212,10 +29212,10 @@ var init_Channel = __esm({
     failCauseSync3 = (evaluate3) => fromPull(failCauseSync2(evaluate3));
     die5 = (defect) => failCause6(die2(defect));
     fromEffect = (effect2) => fromPull(sync2(() => {
-      let done4 = false;
+      let done5 = false;
       return suspend2(() => {
-        if (done4) return done2();
-        done4 = true;
+        if (done5) return done2();
+        done5 = true;
         return effect2;
       });
     }));
@@ -29242,11 +29242,11 @@ var init_Channel = __esm({
         }), {
           onFailure: (cause) => exit3.current ?? failCause4(cause),
           onSuccess: ({
-            done: done4,
+            done: done5,
             value: value3
           }) => {
             if (exit3.current) return exit3.current;
-            return done4 ? done2() : succeed6(of(value3));
+            return done5 ? done2() : succeed6(of(value3));
           }
         });
       });
@@ -29279,7 +29279,7 @@ var init_Channel = __esm({
       return map8(pull, (o) => f(o, i++));
     })));
     mapDone = /* @__PURE__ */ dual(2, (self, f) => mapDoneEffect(self, (o) => succeed6(f(o))));
-    mapDoneEffect = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => succeed6(catchDone(pull, (done4) => flatMap4(f(done4), done2)))));
+    mapDoneEffect = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => succeed6(catchDone(pull, (done5) => flatMap4(f(done5), done2)))));
     concurrencyIsSequential = (concurrency) => concurrency === void 0 || concurrency !== "unbounded" && concurrency <= 1;
     mapEffect = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, f, options3) => concurrencyIsSequential(options3?.concurrency) ? mapEffectSequential(self, f) : mapEffectConcurrent(self, f, options3));
     mapEffectSequential = (self, f) => fromTransform((upstream, scope3) => {
@@ -29700,15 +29700,15 @@ var init_Channel = __esm({
       const strategy = options3?.haltStrategy ?? "both";
       const queue = yield* bounded(0);
       yield* addFinalizer2(forkedScope, shutdown(queue));
-      let done4 = 0;
+      let done5 = 0;
       function onExit5(side, cause) {
-        done4++;
+        done5++;
         if (!isDoneCause(cause)) {
           return failCause5(queue, cause);
         }
         switch (strategy) {
           case "both": {
-            return done4 === 2 ? failCause5(queue, cause) : void_4;
+            return done5 === 2 ? failCause5(queue, cause) : void_4;
           }
           case "left":
           case "right": {
@@ -29735,7 +29735,7 @@ var init_Channel = __esm({
     splitLines = () => fromTransform((upstream, _scope) => sync2(() => {
       let stringBuilder = "";
       let midCRLF = false;
-      let done4 = none2();
+      let done5 = none2();
       function splitLinesArray(chunk) {
         const chunkBuilder = [];
         function pushLine(segment) {
@@ -29783,14 +29783,14 @@ var init_Channel = __esm({
         return isReadonlyArrayNonEmpty(chunkBuilder) ? chunkBuilder : null;
       }
       const pullOrFlush = suspend2(() => {
-        if (done4._tag === "Some") {
-          return done2(done4.value);
+        if (done5._tag === "Some") {
+          return done2(done5.value);
         }
         return matchEffect2(upstream, {
           onSuccess: loop,
           onFailure: failCause4,
           onDone: (leftover) => {
-            done4 = some3(leftover);
+            done5 = some3(leftover);
             if (stringBuilder.length > 0) {
               const last = stringBuilder;
               stringBuilder = "";
@@ -30100,24 +30100,24 @@ var init_Sink = __esm({
     take4 = (n) => {
       const count = normalize(n);
       return fromTransform2((upstream) => {
-        const taken3 = [];
+        const taken2 = [];
         if (count === 0) {
-          return succeed6([taken3]);
+          return succeed6([taken2]);
         }
         let leftover = void 0;
         return upstream.pipe(flatMap4((arr) => {
-          if (taken3.length + arr.length <= count) {
+          if (taken2.length + arr.length <= count) {
             for (let i = 0; i < arr.length; i++) {
-              taken3.push(arr[i]);
+              taken2.push(arr[i]);
             }
-            if (taken3.length === count) {
+            if (taken2.length === count) {
               return done2();
             }
             return void_4;
           }
           for (let i = 0; i < arr.length; i++) {
-            taken3.push(arr[i]);
-            if (taken3.length === count) {
+            taken2.push(arr[i]);
+            if (taken2.length === count) {
               if (i + 1 < arr.length) {
                 leftover = arr.slice(i + 1);
               }
@@ -30127,7 +30127,7 @@ var init_Sink = __esm({
           return void_4;
         }), forever4({
           disableYield: true
-        }), catchDone(() => succeed6([taken3, leftover])));
+        }), catchDone(() => succeed6([taken2, leftover])));
       });
     };
     forEach4 = (f) => forEachArray(forEach2((_) => f(_), {
@@ -30836,12 +30836,12 @@ var init_Stream = __esm({
     }));
     paginate = (s, f) => fromPull2(sync2(() => {
       let state = s;
-      let done4 = false;
+      let done5 = false;
       return suspend2(function loop() {
-        if (done4) return done2();
+        if (done5) return done2();
         return flatMap4(f(state), ([a, s2]) => {
           if (isNone2(s2)) {
-            done4 = true;
+            done5 = true;
           } else {
             state = s2.value;
           }
@@ -30854,9 +30854,9 @@ var init_Stream = __esm({
     range3 = (min6, max6, chunkSize = DefaultChunkSize) => min6 > max6 ? empty14 : fromPull2(sync2(() => {
       const size8 = normalizeNonEmpty(chunkSize);
       let start = min6;
-      let done4 = false;
+      let done5 = false;
       return suspend2(() => {
-        if (done4) return done2();
+        if (done5) return done2();
         const remaining = max6 - start + 1;
         if (remaining > size8) {
           const chunk2 = range(start, start + size8 - 1);
@@ -30864,7 +30864,7 @@ var init_Stream = __esm({
           return succeed6(chunk2);
         }
         const chunk = range(start, start + remaining - 1);
-        done4 = true;
+        done5 = true;
         return succeed6(chunk);
       });
     }));
@@ -31416,11 +31416,11 @@ var init_Stream = __esm({
     });
     takeUntil = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, predicate, options3) => transformPull2(self, (pull, _scope) => sync2(() => {
       let i = 0;
-      let done4 = false;
-      const pump = flatMap4(suspend2(() => done4 ? done2() : pull), (chunk) => {
+      let done5 = false;
+      const pump = flatMap4(suspend2(() => done5 ? done2() : pull), (chunk) => {
         const index2 = chunk.findIndex((a) => predicate(a, i++));
         if (index2 >= 0) {
-          done4 = true;
+          done5 = true;
           const arr = chunk.slice(0, options3?.excludeLast ? index2 : index2 + 1);
           return isReadonlyArrayNonEmpty(arr) ? succeed6(arr) : done2();
         }
@@ -31430,13 +31430,13 @@ var init_Stream = __esm({
     })));
     takeUntilEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, predicate, options3) => transformPull2(self, (pull, _scope) => sync2(() => {
       let i = 0;
-      let done4 = false;
+      let done5 = false;
       return gen3(function* () {
-        if (done4) return yield* done2();
+        if (done5) return yield* done2();
         const chunk = yield* pull;
         for (let j = 0; j < chunk.length; j++) {
           if (yield* predicate(chunk[j], i++)) {
-            done4 = true;
+            done5 = true;
             const arr = chunk.slice(0, options3?.excludeLast ? j : j + 1);
             return isReadonlyArrayNonEmpty(arr) ? arr : yield* done2();
           }
@@ -31446,33 +31446,33 @@ var init_Stream = __esm({
     })));
     takeWhile = /* @__PURE__ */ dual(2, (self, predicate) => transformPull2(self, (pull, _scope) => sync2(() => {
       let i = 0;
-      let done4 = false;
-      const pump = flatMap4(suspend2(() => done4 ? done2() : pull), (chunk) => {
+      let done5 = false;
+      const pump = flatMap4(suspend2(() => done5 ? done2() : pull), (chunk) => {
         const out2 = [];
         for (let j = 0; j < chunk.length; j++) {
           if (!predicate(chunk[j], i++)) {
-            done4 = true;
+            done5 = true;
             break;
           }
           out2.push(chunk[j]);
         }
-        return isReadonlyArrayNonEmpty(out2) ? succeed6(out2) : done4 ? done2() : pump;
+        return isReadonlyArrayNonEmpty(out2) ? succeed6(out2) : done5 ? done2() : pump;
       });
       return pump;
     })));
     takeWhileFilter = /* @__PURE__ */ dual(2, (self, filter15) => transformPull2(self, (pull, _scope) => sync2(() => {
-      let done4 = false;
-      const pump = flatMap4(suspend2(() => done4 ? done2() : pull), (chunk) => {
+      let done5 = false;
+      const pump = flatMap4(suspend2(() => done5 ? done2() : pull), (chunk) => {
         const out2 = [];
         for (let j = 0; j < chunk.length; j++) {
           const result4 = filter15(chunk[j]);
           if (isFailure2(result4)) {
-            done4 = true;
+            done5 = true;
             break;
           }
           out2.push(result4.success);
         }
-        return isReadonlyArrayNonEmpty(out2) ? succeed6(out2) : done4 ? done2() : pump;
+        return isReadonlyArrayNonEmpty(out2) ? succeed6(out2) : done5 ? done2() : pump;
       });
       return pump;
     })));
@@ -31920,7 +31920,7 @@ var init_Stream = __esm({
       });
     })));
     transduce = /* @__PURE__ */ dual(2, (self, sink) => transformPull2(self, (upstream, scope3) => sync2(() => {
-      let done4;
+      let done5;
       let leftover;
       const upstreamWithLeftover = suspend2(() => {
         if (leftover !== void 0) {
@@ -31930,14 +31930,14 @@ var init_Stream = __esm({
         }
         return upstream;
       }).pipe(catch_2((error2) => {
-        done4 = fail5(error2);
+        done5 = fail5(error2);
         return done2();
       }));
       const pull = map8(suspend2(() => sink.transform(upstreamWithLeftover, scope3)), ([value3, leftover_]) => {
         leftover = leftover_;
         return of(value3);
       });
-      return suspend2(() => done4 ? done4 : pull);
+      return suspend2(() => done5 ? done5 : pull);
     })));
     aggregate = /* @__PURE__ */ dual(2, (self, sink) => aggregateWithin(self, sink, forever3));
     aggregateWithin = /* @__PURE__ */ dual(3, (self, sink, schedule4) => fromChannel3(fromTransformBracket(fnUntraced2(function* (_upstream, _, scope3) {
@@ -32213,16 +32213,16 @@ var init_Stream = __esm({
       });
     }));
     runForEachWhile2 = /* @__PURE__ */ dual(2, (self, f) => runForEachWhile(self.channel, (arr) => {
-      let done4 = false;
+      let done5 = false;
       let i = 0;
       return map8(whileLoop2({
-        while: () => !done4 && i < arr.length,
+        while: () => !done5 && i < arr.length,
         body: () => f(arr[i]),
         step(b) {
           i++;
-          if (!b) done4 = true;
+          if (!b) done5 = true;
         }
-      }), () => !done4);
+      }), () => !done5);
     }));
     runForEachArray = /* @__PURE__ */ dual(2, (self, f) => runForEach(self.channel, f));
     runDrain2 = (self) => runDrain(self.channel);
@@ -32264,8 +32264,8 @@ var init_Stream = __esm({
           }
         },
         pull() {
-          return new Promise((resolve13) => {
-            currentResolve = resolve13;
+          return new Promise((resolve14) => {
+            currentResolve = resolve14;
             latch.openUnsafe();
           });
         },
@@ -32315,7 +32315,7 @@ var init_Stream = __esm({
         return {
           async next() {
             if (reading) {
-              await new Promise((resolve13) => queuedReads.push(resolve13));
+              await new Promise((resolve14) => queuedReads.push(resolve14));
             }
             reading = true;
             try {
@@ -34515,16 +34515,16 @@ var makeHandle = (params2) => Object.setPrototypeOf({
   ...params2
 }, HandleProto);
 var make46 = (spawn2) => {
-  const streamString = (command2, options3) => spawn2(command2).pipe(map8((handle) => decodeText2(options3?.includeStderr === true ? handle.all : drainFork(handle.stdout, handle.stderr))), unwrap4);
-  const streamLines = (command2, options3) => splitLines2(streamString(command2, options3));
+  const streamString = (command, options3) => spawn2(command).pipe(map8((handle) => decodeText2(options3?.includeStderr === true ? handle.all : drainFork(handle.stdout, handle.stderr))), unwrap4);
+  const streamLines = (command, options3) => splitLines2(streamString(command, options3));
   return ChildProcessSpawner.of({
     spawn: spawn2,
     // Return once the process exits, even if descendants keep the pipes open.
-    exitCode: (command2) => scoped2(flatMap4(spawn2(command2), (handle) => raceFirst2(handle.exitCode, andThen3(runDrain2(handle.all), never2)))),
+    exitCode: (command) => scoped2(flatMap4(spawn2(command), (handle) => raceFirst2(handle.exitCode, andThen3(runDrain2(handle.all), never2)))),
     streamString,
     streamLines,
-    lines: (command2, options3) => runCollect(streamLines(command2, options3)),
-    string: (command2, options3) => mkString(streamString(command2, options3))
+    lines: (command, options3) => runCollect(streamLines(command, options3)),
+    string: (command, options3) => mkString(streamString(command, options3))
   });
 };
 var ChildProcessSpawner = class extends (/* @__PURE__ */ Service()("effect/process/ChildProcessSpawner")) {
@@ -34714,34 +34714,34 @@ var Proto10 = {
   }),
   [TypeId58]: TypeId58
 };
-var makeStandardCommand = (command2, args2, options3) => Object.assign(Object.create(Proto10), {
+var makeStandardCommand = (command, args2, options3) => Object.assign(Object.create(Proto10), {
   _tag: "StandardCommand",
-  command: command2,
+  command,
   args: args2,
   options: options3
 });
 var make47 = function make48(...args2) {
   if (isTemplateString(args2[0])) {
-    const [templates, ...expressions] = args2;
-    const [command3, cmdArgs2] = parseTemplate2(templates, expressions);
-    return makeStandardCommand(command3, cmdArgs2, {});
+    const [templates2, ...expressions] = args2;
+    const [command2, cmdArgs2] = parseTemplate2(templates2, expressions);
+    return makeStandardCommand(command2, cmdArgs2, {});
   }
   if (typeof args2[0] === "object" && !Array.isArray(args2[0]) && !isTemplateString(args2[0])) {
     const options4 = args2[0];
-    return function(templates, ...expressions) {
+    return function(templates2, ...expressions) {
       if (options4.shell !== void 0 && options4.shell !== false) {
-        return makeStandardCommand(shellScript(templates, expressions), [], options4);
+        return makeStandardCommand(shellScript(templates2, expressions), [], options4);
       }
-      const [command3, cmdArgs2] = parseTemplate2(templates, expressions);
-      return makeStandardCommand(command3, cmdArgs2, options4);
+      const [command2, cmdArgs2] = parseTemplate2(templates2, expressions);
+      return makeStandardCommand(command2, cmdArgs2, options4);
     };
   }
   if (typeof args2[0] === "string" && !Array.isArray(args2[1])) {
-    const [command3, options4 = {}] = args2;
-    return makeStandardCommand(command3, [], options4);
+    const [command2, options4 = {}] = args2;
+    return makeStandardCommand(command2, [], options4);
   }
-  const [command2, cmdArgs = [], options3 = {}] = args2;
-  return makeStandardCommand(command2, cmdArgs, options3);
+  const [command, cmdArgs = [], options3 = {}] = args2;
+  return makeStandardCommand(command, cmdArgs, options3);
 };
 var isTemplateString = (u) => Array.isArray(u) && "raw" in u && Array.isArray(u.raw);
 var parseFdName = (name) => {
@@ -34751,8 +34751,8 @@ var parseFdName = (name) => {
   return fd >= 3 ? fd : void 0;
 };
 var fdName = (fd) => `fd${fd}`;
-var parseTemplate2 = (templates, expressions) => {
-  const [program = "", ...args2] = getOrThrow2(template(templates, ...expressions));
+var parseTemplate2 = (templates2, expressions) => {
+  const [program = "", ...args2] = getOrThrow2(template(templates2, ...expressions));
   if (typeof program !== "string") {
     throw new CommandLineError({
       reason: "InvalidArgument",
@@ -34761,14 +34761,14 @@ var parseTemplate2 = (templates, expressions) => {
   }
   return [program, args2];
 };
-var shellScript = (templates, expressions) => {
+var shellScript = (templates2, expressions) => {
   if (expressions.length > 0) {
     throw new CommandLineError({
       reason: "UnsupportedSyntax",
       message: "A shell template cannot interpolate values; build the script with CommandLine.quote"
     });
   }
-  const script = templates[0];
+  const script = templates2[0];
   if (script === void 0) {
     throw new CommandLineError({
       reason: "InvalidEscape",
@@ -35052,10 +35052,10 @@ var defaultOnError = (error2) => new UnknownError2(error2);
 
 // node_modules/.pnpm/@effect+platform-node-shared@4.2.0_effect@4.2.0/node_modules/@effect/platform-node-shared/dist/NodeChildProcessSpawner.js
 var toError = (error2) => error2 instanceof globalThis.Error ? error2 : new globalThis.Error(String(error2));
-var toPlatformError = (method, error2, command2) => {
+var toPlatformError = (method, error2, command) => {
   const {
     commands
-  } = flattenCommand(command2);
+  } = flattenCommand(command);
   const format10 = globalThis.process.platform === "win32" ? "windows" : "posix";
   const commandStr = commands.map((cmd) => display([cmd.command, ...cmd.args], {
     format: format10
@@ -35063,11 +35063,11 @@ var toPlatformError = (method, error2, command2) => {
   return handleErrnoException("ChildProcess", method)(error2, [commandStr]);
 };
 var unwrap7 = (value3) => isRedacted(value3) ? value2(value3) : value3;
-var findNulCharacter = (command2) => {
-  if (command2.command.includes("\0")) return "The command contains a NUL character";
-  const index2 = command2.args.findIndex((arg) => unwrap7(arg).includes("\0"));
+var findNulCharacter = (command) => {
+  if (command.command.includes("\0")) return "The command contains a NUL character";
+  const index2 = command.args.findIndex((arg) => unwrap7(arg).includes("\0"));
   if (index2 !== -1) return `Argument ${index2 + 1} contains a NUL character`;
-  for (const [name, value3] of Object.entries(command2.options.env ?? {})) {
+  for (const [name, value3] of Object.entries(command.options.env ?? {})) {
     if (value3 !== void 0 && unwrap7(value3).includes("\0")) {
       return `The environment variable ${name} contains a NUL character`;
     }
@@ -35079,12 +35079,12 @@ var makePipeline = () => ({
   feeders: []
 });
 var settlePipeline = (pipeline, exitStatus) => cached2(raceFirst2(_await(pipeline.failure), tap3(exitStatus, () => awaitAll(pipeline.feeders))).pipe(flatMap4((status) => isDoneUnsafe(pipeline.failure) ? _await(pipeline.failure) : succeed6(status))));
-var toExitCode = (status, command2) => {
+var toExitCode = (status, command) => {
   if (status._tag === "Exited") {
     return succeed6(status.code);
   }
   const error2 = new globalThis.Error(`Process interrupted due to receipt of signal: '${status.signal}'`);
-  return fail7(toPlatformError("exitCode", error2, command2));
+  return fail7(toPlatformError("exitCode", error2, command));
 };
 var processGroupGraceMillis = 1e3;
 var processGroupPollIntervalMillis = 10;
@@ -35095,16 +35095,16 @@ var handleInputErrors = (writable) => {
   writable.once("close", () => writable.off("error", onError5));
 };
 var hasExited = (childProcess) => childProcess.exitCode !== null || childProcess.signalCode !== null;
-var ownsProcessGroup = (command2) => globalThis.process.platform !== "win32" && command2.options.detached !== false;
+var ownsProcessGroup = (command) => globalThis.process.platform !== "win32" && command.options.detached !== false;
 var isUnsignallableProcessGroup = (error2) => error2?.code === "EPERM";
-var isProcessAlive = (command2, childProcess) => {
+var isProcessAlive = (command, childProcess) => {
   if (childProcess.lost === true) {
     return false;
   }
   if (!hasExited(childProcess)) {
     return true;
   }
-  if (!ownsProcessGroup(command2)) {
+  if (!ownsProcessGroup(command)) {
     return false;
   }
   try {
@@ -35124,8 +35124,8 @@ var taskkill = (childProcess, onExit5 = () => {
     windowsHide: true
   }, onExit5);
 };
-var spawnDirect = (command2, args2, options3, halfOpen) => {
-  const childProcess = NodeChildProcess.spawn(command2, args2, options3);
+var spawnDirect = (command, args2, options3, halfOpen) => {
+  const childProcess = NodeChildProcess.spawn(command, args2, options3);
   for (const fd of halfOpen) {
     const stream2 = childProcess.stdio[fd];
     if (stream2 && "allowHalfOpen" in stream2) stream2.allowHalfOpen = true;
@@ -35239,7 +35239,7 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
   const feedUnforwardedSink = (readable, stream2, sink, pipeline) => run3(stream2, sink).pipe(catchCause2((cause) => failCause3(pipeline.failure, cause)), ensuring2(sync2(() => readable.unpipe().resume())), forkScoped2, map8((fiber3) => {
     pipeline.feeders.push(fiber3);
   }));
-  const setupAdditionalFds = fnUntraced2(function* (command2, childProcess, additionalFds, pipeline, forwarded) {
+  const setupAdditionalFds = fnUntraced2(function* (command, childProcess, additionalFds, pipeline, forwarded) {
     const inputFailure = pipeline.failure;
     if (additionalFds.length === 0) {
       return {
@@ -35255,7 +35255,7 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
         handleInputErrors(nodeStream);
         sink = fromWritable({
           evaluate: () => nodeStream,
-          onError: (error2) => toPlatformError(`fromWritable(fd${fd})`, toError(error2), command2)
+          onError: (error2) => toPlatformError(`fromWritable(fd${fd})`, toError(error2), command)
         });
       }
       if (stream2) {
@@ -35282,7 +35282,7 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
         });
         nodeStream.on("error", (cause) => passThrough.destroy(cause));
         nodeStream.pipe(passThrough);
-        const onError5 = (cause) => toPlatformError(`fromReadable(fd${fd})`, toError(cause), command2);
+        const onError5 = (cause) => toPlatformError(`fromReadable(fd${fd})`, toError(cause), command);
         stream2 = suspend5(() => error2 === void 0 ? fromReadable({
           evaluate: () => passThrough,
           onError: onError5
@@ -35326,13 +35326,13 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
       getOutputFd: (fd) => outputStreams.get(fd) ?? empty14
     };
   });
-  const setupChildStdin = (command2, childProcess, config, inputFailure) => suspend2(() => {
+  const setupChildStdin = (command, childProcess, config, inputFailure) => suspend2(() => {
     let sink = drain2;
     if (isNotNull(childProcess.stdin)) {
       handleInputErrors(childProcess.stdin);
       sink = fromWritable({
         evaluate: () => childProcess.stdin,
-        onError: (error2) => toPlatformError("fromWritable(stdin)", toError(error2), command2),
+        onError: (error2) => toPlatformError("fromWritable(stdin)", toError(error2), command),
         endOnDone: config.endOnDone,
         encoding: config.encoding
       });
@@ -35342,14 +35342,14 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
     }
     return succeed6(sink);
   });
-  const setupChildOutputStreams = (command2, childProcess, stdoutConfig, stderrConfig) => {
+  const setupChildOutputStreams = (command, childProcess, stdoutConfig, stderrConfig) => {
     let stdout = childProcess.stdout ? (() => {
       const passThrough = new PassThrough();
       childProcess.stdout.on("error", (error2) => passThrough.destroy(error2));
       childProcess.stdout.pipe(passThrough);
       return fromReadable({
         evaluate: () => passThrough,
-        onError: (error2) => toPlatformError("fromReadable(stdout)", toError(error2), command2)
+        onError: (error2) => toPlatformError("fromReadable(stdout)", toError(error2), command)
       });
     })() : empty14;
     let stderr = childProcess.stderr ? (() => {
@@ -35358,7 +35358,7 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
       childProcess.stderr.pipe(passThrough);
       return fromReadable({
         evaluate: () => passThrough,
-        onError: (error2) => toPlatformError("fromReadable(stderr)", toError(error2), command2)
+        onError: (error2) => toPlatformError("fromReadable(stderr)", toError(error2), command)
       });
     })() : empty14;
     if (isSink(stdoutConfig.stream)) {
@@ -35374,20 +35374,20 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
       all: all6
     };
   };
-  const spawn2 = (spawnProcess, command2, spawnOptions, halfOpen) => callback2((resume) => {
+  const spawn2 = (spawnProcess, command, spawnOptions, halfOpen) => callback2((resume) => {
     const deferred = makeUnsafe2();
     const onError5 = (error2) => {
       const err = toError(error2);
-      if (command2.args.some(isRedacted)) {
+      if (command.args.some(isRedacted)) {
         Object.assign(err, {
-          spawnargs: [command2.command, ...command2.args.map((arg) => isRedacted(arg) ? "<redacted>" : arg)]
+          spawnargs: [command.command, ...command.args.map((arg) => isRedacted(arg) ? "<redacted>" : arg)]
         });
       }
-      resume(fail7(toPlatformError("spawn", err, command2)));
+      resume(fail7(toPlatformError("spawn", err, command)));
     };
     let handle;
     try {
-      handle = spawnProcess(command2.command, command2.args.map(unwrap7), spawnOptions, halfOpen);
+      handle = spawnProcess(command.command, command.args.map(unwrap7), spawnOptions, halfOpen);
     } catch (error2) {
       onError5(error2);
       return;
@@ -35397,7 +35397,7 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
       doneUnsafe(deferred, succeed4(args2));
     });
     handle.on("lost", (error2) => {
-      doneUnsafe(deferred, fail5(toPlatformError("exitCode", error2, command2)));
+      doneUnsafe(deferred, fail5(toPlatformError("exitCode", error2, command)));
     });
     handle.on("spawn", () => {
       resume(succeed6([handle, deferred]));
@@ -35406,12 +35406,12 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
       handle.kill("SIGTERM");
     });
   });
-  const killProcessGroup = (command2, childProcess, signal) => {
+  const killProcessGroup = (command, childProcess, signal) => {
     if (globalThis.process.platform === "win32") {
       return callback2((resume) => {
         taskkill(childProcess, (error2) => {
           if (error2) {
-            resume(fail7(toPlatformError("kill", toError(error2), command2)));
+            resume(fail7(toPlatformError("kill", toError(error2), command)));
           } else {
             resume(void_4);
           }
@@ -35422,7 +35422,7 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
       try: () => {
         globalThis.process.kill(-childProcess.pid, signal);
       },
-      catch: (error2) => toPlatformError("kill", toError(error2), command2)
+      catch: (error2) => toPlatformError("kill", toError(error2), command)
     });
   };
   const killProcessGroupOnExit = (childProcess, signal) => {
@@ -35431,15 +35431,15 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
     } catch {
     }
   };
-  const killProcess = (command2, childProcess, signal) => try_3({
+  const killProcess = (command, childProcess, signal) => try_3({
     try: () => {
       if (!childProcess.kill(signal)) {
         throw new globalThis.Error("Failed to kill child process");
       }
     },
-    catch: (error2) => toPlatformError("kill", toError(error2), command2)
+    catch: (error2) => toPlatformError("kill", toError(error2), command)
   });
-  const awaitProcessExit = (command2, childProcess, timeoutMillis) => callback2((resume) => {
+  const awaitProcessExit = (command, childProcess, timeoutMillis) => callback2((resume) => {
     const deadline = Date.now() + timeoutMillis;
     let timer;
     const stop = () => {
@@ -35449,7 +35449,7 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
     };
     const poll3 = () => {
       clearTimeout(timer);
-      if (Date.now() >= deadline || !isProcessAlive(command2, childProcess)) {
+      if (Date.now() >= deadline || !isProcessAlive(command, childProcess)) {
         stop();
         resume(void_4);
         return;
@@ -35461,20 +35461,20 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
     poll3();
     return sync2(stop);
   });
-  const terminateProcessGroup = fnUntraced2(function* (command2, childProcess, exitSignal, options3) {
-    const signalGroup = (signal) => globalThis.process.platform === "win32" || ownsProcessGroup(command2) ? killProcessGroup(command2, childProcess, signal).pipe(catch_2((error2) => (
+  const terminateProcessGroup = fnUntraced2(function* (command, childProcess, exitSignal, options3) {
+    const signalGroup = (signal) => globalThis.process.platform === "win32" || ownsProcessGroup(command) ? killProcessGroup(command, childProcess, signal).pipe(catch_2((error2) => (
       // Only zombies remain in the exited leader's group, so nothing is left to signal.
-      hasExited(childProcess) && isUnsignallableProcessGroup(error2.cause) ? void_4 : killProcess(command2, childProcess, signal)
-    ))) : killProcess(command2, childProcess, signal);
+      hasExited(childProcess) && isUnsignallableProcessGroup(error2.cause) ? void_4 : killProcess(command, childProcess, signal)
+    ))) : killProcess(command, childProcess, signal);
     yield* signalGroup(options3?.killSignal ?? "SIGTERM");
     if (isUndefined(options3?.forceKillAfter)) {
       yield* _await(exitSignal);
-      yield* awaitProcessExit(command2, childProcess, processGroupGraceMillis);
+      yield* awaitProcessExit(command, childProcess, processGroupGraceMillis);
     } else {
-      yield* awaitProcessExit(command2, childProcess, toMillis(options3.forceKillAfter));
-      if (isProcessAlive(command2, childProcess)) {
+      yield* awaitProcessExit(command, childProcess, toMillis(options3.forceKillAfter));
+      if (isProcessAlive(command, childProcess)) {
         yield* signalGroup("SIGKILL");
-        yield* awaitProcessExit(command2, childProcess, processGroupGraceMillis);
+        yield* awaitProcessExit(command, childProcess, processGroupGraceMillis);
       }
     }
     yield* _await(exitSignal);
@@ -35618,15 +35618,15 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
         const state = makePipeline();
         const handles = [yield* spawnCommand(root2, forwarded2[0], state)];
         for (let i = 0; i < pipeline.length; i++) {
-          const command2 = pipeline[i];
+          const command = pipeline[i];
           const options3 = pipeOptions[i] ?? {};
-          const stdinConfig = resolveStdinOption(command2.options);
+          const stdinConfig = resolveStdinOption(command.options);
           const sourceStream = getSourceStream(handles[handles.length - 1], forwarded2[i]);
           const fd = parseFdName(options3.to ?? "stdin");
           let stageOptions;
           if (isNotUndefined(fd)) {
             const fdName2 = fdName(fd);
-            const existingFds = command2.options.additionalFds ?? {};
+            const existingFds = command.options.additionalFds ?? {};
             const existingFd = existingFds[fdName2];
             const fdConfig = typeof existingFd === "object" && existingFd.type === "duplex" ? {
               ...existingFd,
@@ -35636,7 +35636,7 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
               stream: sourceStream
             };
             stageOptions = {
-              ...command2.options,
+              ...command.options,
               additionalFds: {
                 ...existingFds,
                 [fdName2]: fdConfig
@@ -35644,14 +35644,14 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
             };
           } else {
             stageOptions = {
-              ...command2.options,
+              ...command.options,
               stdin: {
                 ...stdinConfig,
                 stream: sourceStream
               }
             };
           }
-          handles.push(yield* spawnCommand(make47(command2.command, command2.args, stageOptions), forwarded2[i + 1], state));
+          handles.push(yield* spawnCommand(make47(command.command, command.args, stageOptions), forwarded2[i + 1], state));
         }
         const handle = handles[handles.length - 1];
         const exitStatus = yield* settlePipeline(state, handle.exitStatus);
@@ -35684,10 +35684,10 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
       }
     }
   });
-  return make46((command2) => spawnCommand(command2));
+  return make46((command) => spawnCommand(command));
 });
 var layer = /* @__PURE__ */ effect(ChildProcessSpawner, /* @__PURE__ */ makeWith(/* @__PURE__ */ succeed6(spawnDirect), true));
-var flattenCommand = (command2) => {
+var flattenCommand = (command) => {
   const commands = [];
   const pipeOptions = [];
   const flatten8 = (cmd) => {
@@ -35704,7 +35704,7 @@ var flattenCommand = (command2) => {
       }
     }
   };
-  flatten8(command2);
+  flatten8(command);
   if (commands.length === 0) {
     throw new Error("flattenCommand produced empty commands array");
   }
@@ -38610,10 +38610,10 @@ var TtlSpec = Schema_exports.String.check(
     (text2) => text2 === "none" || Number.parseInt(text2, 10) <= MAX_TTL_DAYS ? void 0 : `The longest time to live is ${MAX_TTL_DAYS}d.`
   )
 );
-var ttlSeconds = (spec) => {
-  if (!TTL_RE.test(spec)) return void 0;
-  if (spec === "none") return null;
-  const days2 = Number.parseInt(spec, 10);
+var ttlSeconds = (spec2) => {
+  if (!TTL_RE.test(spec2)) return void 0;
+  if (spec2 === "none") return null;
+  const days2 = Number.parseInt(spec2, 10);
   return days2 <= MAX_TTL_DAYS ? days2 * SECONDS_PER_DAY : void 0;
 };
 var ENVELOPE_FORMAT = "pb-e2ee-v1";
@@ -39613,8 +39613,8 @@ function initDecodeData(packed) {
     name = name.slice(0, prefixLength) + data.slice(suffixOffset, suffixOffset + length2 - prefixLength);
     suffixOffset += length2 - prefixLength;
     const key5 = exactKey(name, 0, length2);
-    const choice = data.charCodeAt(choicesStart + Math.floor(index2 / CHOICE_BITS_PER_CHAR)) - HEADER_BIAS & 1 << index2 % CHOICE_BITS_PER_CHAR;
-    let slot = 2 * (choice === 0 ? bucketOne : bucketTwo)(key5, buckets);
+    const choice2 = data.charCodeAt(choicesStart + Math.floor(index2 / CHOICE_BITS_PER_CHAR)) - HEADER_BIAS & 1 << index2 % CHOICE_BITS_PER_CHAR;
+    let slot = 2 * (choice2 === 0 ? bucketOne : bucketTwo)(key5, buckets);
     if (keys4[slot] !== 0)
       slot += 1;
     keys4[slot] = key5;
@@ -44886,13 +44886,13 @@ var Parser = class {
     return parser.document;
   }
   static getFragmentParser(fragmentContext, options3) {
-    const opts = {
+    const opts2 = {
       ...defaultParserOptions,
       ...options3
     };
-    fragmentContext !== null && fragmentContext !== void 0 ? fragmentContext : fragmentContext = opts.treeAdapter.createElement(TAG_NAMES.TEMPLATE, NS.HTML, []);
-    const documentMock = opts.treeAdapter.createElement("documentmock", NS.HTML, []);
-    const parser = new this(opts, documentMock, fragmentContext);
+    fragmentContext !== null && fragmentContext !== void 0 ? fragmentContext : fragmentContext = opts2.treeAdapter.createElement(TAG_NAMES.TEMPLATE, NS.HTML, []);
+    const documentMock = opts2.treeAdapter.createElement("documentmock", NS.HTML, []);
+    const parser = new this(opts2, documentMock, fragmentContext);
     if (parser.fragmentContextID === TAG_ID.TEMPLATE) {
       parser.tmplInsertionModeStack.push(InsertionMode.IN_TEMPLATE);
     }
@@ -48480,13 +48480,13 @@ var resolveTheme = (name) => {
 };
 var surfaceRaw = (surfaceId, mode) => {
   const prim = primitives();
-  const spec = ref(prim.surfaces, surfaceId);
-  const ramp = ref(prim.ramps, spec.ramp)[mode];
-  const H = spec.hue;
-  const C = spec.chroma;
+  const spec2 = ref(prim.surfaces, surfaceId);
+  const ramp = ref(prim.ramps, spec2.ramp)[mode];
+  const H = spec2.hue;
+  const C = spec2.chroma;
   const hex = (L) => oklchHex(L, C, H);
   const statusL = mode === LIGHT ? 0.52 : 0.74;
-  const wire = C === 0 && spec.ramp === "wire";
+  const wire = C === 0 && spec2.ramp === "wire";
   const status = (entry) => oklchHex(statusL, wire ? 0 : entry.chroma, entry.hue);
   const foreground = hex(ramp.foreground);
   return {
@@ -48503,13 +48503,13 @@ var surfaceRaw = (surfaceId, mode) => {
     warning: status(prim.status.warning),
     success: status(prim.status.success),
     info: status(prim.status.info),
-    accent: ref(prim.accents, spec.accent)[mode]
+    accent: ref(prim.accents, spec2.accent)[mode]
   };
 };
 var contextRaw = (kind, ident, mode) => kind === "theme" ? palette(ident).modes[mode] : surfaceRaw(ident, mode);
 var contextStyle = (kind, ident) => {
-  const spec = kind === "theme" ? palette(ident) : ref(surfaces(), ident);
-  return { radius: spec.radius ?? "8px", line: spec.line ?? "solid" };
+  const spec2 = kind === "theme" ? palette(ident) : ref(surfaces(), ident);
+  return { radius: spec2.radius ?? "8px", line: spec2.line ?? "solid" };
 };
 var contextViz = (kind, ident) => kind === "theme" ? palette(ident).viz ?? DEFAULT_VIZ : ref(surfaces(), ident).ramp === "wire" ? "monochrome" : DEFAULT_VIZ;
 var contextAccentSeed = (kind, ident) => ({
@@ -48559,20 +48559,20 @@ var neutralTokens = (kind, ident, mode, contrast2 = "normal") => memo(neutralCac
   }
   return out2;
 });
-var accentSeed = (spec, mode) => {
-  if (Predicate_exports.isObject(spec)) return spec[mode];
-  if (Predicate_exports.isString(spec)) {
-    const entry = Record_exports.get(accents(), spec);
+var accentSeed = (spec2, mode) => {
+  if (Predicate_exports.isObject(spec2)) return spec2[mode];
+  if (Predicate_exports.isString(spec2)) {
+    const entry = Record_exports.get(accents(), spec2);
     if (Option_exports.isSome(entry)) return entry.value[mode];
   }
-  return spec;
+  return spec2;
 };
-var specKey = (spec) => Predicate_exports.isObject(spec) ? `{light=${spec.light},dark=${spec.dark}}` : `${typeof spec}:${spec}`;
+var specKey = (spec2) => Predicate_exports.isObject(spec2) ? `{light=${spec2.light},dark=${spec2.dark}}` : `${typeof spec2}:${spec2}`;
 var accentCache = /* @__PURE__ */ new Map();
-var accentTokens = (kind, ident, spec, mode, contrast2 = "normal") => memo(accentCache, `${kind}|${ident}|${specKey(spec)}|${mode}|${contrast2}`, () => {
+var accentTokens = (kind, ident, spec2, mode, contrast2 = "normal") => memo(accentCache, `${kind}|${ident}|${specKey(spec2)}|${mode}|${contrast2}`, () => {
   const neutral = neutralTokens(kind, ident, mode);
   return {
-    ...solveMode(accentSeed(spec, mode), ref(neutral, "background"), ref(neutral, "card"), {
+    ...solveMode(accentSeed(spec2, mode), ref(neutral, "background"), ref(neutral, "card"), {
       mode,
       contrast: contrast2,
       muted: ref(neutral, "muted")
@@ -48633,7 +48633,7 @@ var spread = (start, against, options3 = {}) => {
   let best = penalty(colors2, goal);
   for (let step2 = 0; step2 < steps; step2++) {
     if (best <= 0) break;
-    let choice;
+    let choice2;
     colors2.forEach((value3, index2) => {
       const [L, C, H] = hexToOklch(value3);
       for (const delta of DELTAS) {
@@ -48641,25 +48641,25 @@ var spread = (start, against, options3 = {}) => {
         if (moved === value3 || minContrast(moved, against) < EDGE_TARGET) continue;
         const trial = [...colors2.slice(0, index2), moved, ...colors2.slice(index2 + 1)];
         const score2 = penalty(trial, goal);
-        if (score2 < best - 1e-9 && (choice === void 0 || score2 < choice.score))
-          choice = { score: score2, index: index2, moved };
+        if (score2 < best - 1e-9 && (choice2 === void 0 || score2 < choice2.score))
+          choice2 = { score: score2, index: index2, moved };
       }
     });
-    if (choice === void 0) break;
-    best = choice.score;
-    colors2[choice.index] = choice.moved;
+    if (choice2 === void 0) break;
+    best = choice2.score;
+    colors2[choice2.index] = choice2.moved;
   }
   return colors2;
 };
 var vizCache = /* @__PURE__ */ new Map();
 var vizTokens = (kind, ident, vizId, mode) => memo(vizCache, `${kind}|${ident}|${vizId}|${mode}`, () => {
-  const spec = ref(vizSets(), vizId);
+  const spec2 = ref(vizSets(), vizId);
   const neutral = neutralTokens(kind, ident, mode);
   const against = [ref(neutral, "background"), ref(neutral, "card")];
   const toward = mode === LIGHT ? DARK : LIGHT;
-  const generated = Predicate_exports.isNotUndefined(spec.generator) && spec.generator.length > 0;
+  const generated = Predicate_exports.isNotUndefined(spec2.generator) && spec2.generator.length > 0;
   const charts = generated ? monoScale(against, mode) : spread(
-    (spec[mode] ?? []).map(
+    (spec2[mode] ?? []).map(
       (c) => solveLightness(normalizeHex(c), against, EDGE_TARGET, { toward })
     ),
     against
@@ -48668,7 +48668,7 @@ var vizTokens = (kind, ident, vizId, mode) => memo(vizCache, `${kind}|${ident}|$
   charts.forEach((c, i) => {
     out2[`chart-${i + 1}`] = c;
   });
-  const hue = spec.sequential;
+  const hue = spec2.sequential;
   const chroma = generated ? 0 : 0.13;
   const [seqL, divL] = mode === LIGHT ? [
     [0.93, 0.8, 0.66, 0.52, 0.38],
@@ -48680,7 +48680,7 @@ var vizTokens = (kind, ident, vizId, mode) => memo(vizCache, `${kind}|${ident}|$
   seqL.forEach((L, i) => {
     out2[`seq-${i + 1}`] = oklchHex(L, chroma, hue);
   });
-  const [left, right] = spec.diverging;
+  const [left, right] = spec2.diverging;
   const divHues = [left, left, void 0, right, right];
   divL.forEach((L, i) => {
     const H = divHues[i];
@@ -48691,11 +48691,11 @@ var vizTokens = (kind, ident, vizId, mode) => memo(vizCache, `${kind}|${ident}|$
 });
 var modeTokens = (kind, ident, mode, options3 = {}) => {
   const contrast2 = options3.contrast ?? "normal";
-  const spec = options3.accent ?? contextAccentSeed(kind, ident);
+  const spec2 = options3.accent ?? contextAccentSeed(kind, ident);
   const viz = Predicate_exports.isNotUndefined(options3.viz) && options3.viz.length > 0 ? options3.viz : contextViz(kind, ident);
   return {
     ...neutralTokens(kind, ident, mode, contrast2),
-    ...accentTokens(kind, ident, spec, mode, contrast2),
+    ...accentTokens(kind, ident, spec2, mode, contrast2),
     ...vizTokens(kind, ident, viz, mode)
   };
 };
@@ -48735,10 +48735,10 @@ var contrastDecls = (kind, ident, accent = void 0, pinned = void 0, contrast2 = 
     pinned
   );
 };
-var accentDecls = (kind, ident, spec, options3 = {}) => {
+var accentDecls = (kind, ident, spec2, options3 = {}) => {
   const contrast2 = options3.contrast ?? "normal";
-  const light = accentTokens(kind, ident, spec, LIGHT, contrast2);
-  const dark = accentTokens(kind, ident, spec, DARK, contrast2);
+  const light = accentTokens(kind, ident, spec2, LIGHT, contrast2);
+  const dark = accentTokens(kind, ident, spec2, DARK, contrast2);
   return declarations(light, dark, ACCENT_KEYS, options3.pinned);
 };
 var vizDecls = (kind, ident, vizId, options3 = {}) => declarations(
@@ -49493,7 +49493,7 @@ var Scanner = class extends Parser2 {
       accent = void 0;
       if (!f.contexts.some((c) => sameCtx(c, next))) f.contexts.push(next);
     }
-    let spec = void 0;
+    let spec2 = void 0;
     for (const kind of ["accent", "seed", "hue", "viz"]) {
       const value3 = a.get(`data-ui-${kind}`);
       if (Predicate_exports.isUndefined(value3)) continue;
@@ -49508,9 +49508,9 @@ var Scanner = class extends Parser2 {
       )) {
         f.modifiers.push(entry);
       }
-      if (kind !== "viz") spec = [kind, parsed[0], parsed[1]];
+      if (kind !== "viz") spec2 = [kind, parsed[0], parsed[1]];
     }
-    if (Predicate_exports.isNotUndefined(spec)) accent = spec;
+    if (Predicate_exports.isNotUndefined(spec2)) accent = spec2;
     const contrastValue = a.get("data-ui-contrast");
     let explicit = false;
     if (Predicate_exports.isNotUndefined(contrastValue)) {
@@ -49527,7 +49527,7 @@ var Scanner = class extends Parser2 {
       if (isRootMode(mode)) f.modes.add(mode);
       else f.warnings.push(`Unknown data-ui-mode: ${mode}`);
     }
-    const changed = Predicate_exports.isNotUndefined(spec) || explicit || !sameCtx(ctx2, parent.ctx);
+    const changed = Predicate_exports.isNotUndefined(spec2) || explicit || !sameCtx(ctx2, parent.ctx);
     if (Predicate_exports.isNotUndefined(contrast2) && changed) {
       const entry = [ctx2, accent, contrast2];
       const seen2 = f.contrasts.some(
@@ -49606,9 +49606,9 @@ var Composer = class {
         const parsed = modifier(kind, value3, this.warnings);
         if (Predicate_exports.isNotUndefined(parsed) && Predicate_exports.isUndefined(rootAccent)) {
           rootAccent = [kind, parsed[0], parsed[1]];
-          const spec = parsed[1];
-          if (kind === "seed" && Predicate_exports.isString(spec) && !f.seeds.includes(spec))
-            f.seeds.push(spec);
+          const spec2 = parsed[1];
+          if (kind === "seed" && Predicate_exports.isString(spec2) && !f.seeds.includes(spec2))
+            f.seeds.push(spec2);
         }
       }
     }
@@ -49678,17 +49678,17 @@ var Composer = class {
   modifierRules(ctx2) {
     const out2 = [];
     const [ckind, ident, pinned, sel] = this.ctx(ctx2);
-    for (const [entryCtx, kind, value3, spec] of this.f.modifiers) {
+    for (const [entryCtx, kind, value3, spec2] of this.f.modifiers) {
       if (!sameCtx(entryCtx, ctx2)) continue;
       const attr = attrSelector(kind, value3);
       const selector = Predicate_exports.isUndefined(sel) ? attr : `:scope${attr},${attr}`;
       if (kind === "viz") {
-        out2.push(rule(selector, vizDecls(ckind, ident, String(spec), { pinned })));
+        out2.push(rule(selector, vizDecls(ckind, ident, String(spec2), { pinned })));
       } else {
         out2.push(
           rule(
             selector,
-            accentDecls(ckind, ident, spec, { pinned, contrast: this.rootContrast })
+            accentDecls(ckind, ident, spec2, { pinned, contrast: this.rootContrast })
           )
         );
       }
@@ -49708,15 +49708,15 @@ var Composer = class {
       const x = attrSelector("contrast", contrast2);
       const island = Predicate_exports.isNotUndefined(sel);
       let inner;
-      let spec;
+      let spec2;
       if (Predicate_exports.isUndefined(accent)) {
         inner = contrastForms(x, void 0, island);
-        spec = ctx2 === ROOT && Predicate_exports.isNotUndefined(this.rootAccent) ? this.rootAccent[2] : void 0;
+        spec2 = ctx2 === ROOT && Predicate_exports.isNotUndefined(this.rootAccent) ? this.rootAccent[2] : void 0;
       } else {
         inner = contrastForms(x, attrSelector(accent[0], accent[1]), island);
-        spec = accent[2];
+        spec2 = accent[2];
       }
-      out2.push(rule(inner.join(","), contrastDecls(kind, ident, spec, pinned, contrast2)));
+      out2.push(rule(inner.join(","), contrastDecls(kind, ident, spec2, pinned, contrast2)));
     }
     return out2;
   }
@@ -53904,8 +53904,8 @@ var v1PigmentTokens = (palette2, withViz) => {
     ...solvedAccent
   };
   const statusL = mode === LIGHT ? 0.52 : 0.74;
-  for (const [key5, spec] of Object.entries(primitives().status)) {
-    const seed = oklchHex(statusL, spec.chroma, spec.hue);
+  for (const [key5, spec2] of Object.entries(primitives().status)) {
+    const seed = oklchHex(statusL, spec2.chroma, spec2.hue);
     const soft2 = mixOklab(bg, seed, mode === LIGHT ? 0.12 : 0.2);
     out2[`${key5}-surface`] = soft2;
     out2[key5] = solveLightness(seed, [bg, surface, soft2], TEXT_TARGET, { toward });
@@ -56179,8 +56179,8 @@ var StageResult = Schema_exports.Struct({
 var poll2 = (step2, options3, what) => Effect_exports.gen(function* () {
   const limit = options3.maxPolls ?? 90;
   for (let attempt3 = 0; attempt3 < limit; attempt3++) {
-    const done4 = yield* step2;
-    if (done4 !== void 0) return done4;
+    const done5 = yield* step2;
+    if (done5 !== void 0) return done5;
     yield* Effect_exports.sleep(options3.pollMs ?? 2e3);
   }
   return yield* pagesFail(`${what} did not finish in time.`);
@@ -57336,8 +57336,8 @@ var capOf = (size8, capHeight) => Math.round(capHeight * size8 / 1e3);
 var lineStepOf = (size8, lineHeight) => Math.round(size8 * lineHeight / 1e3);
 var titleHeightOf = (size8, lineCount, capHeight, lineHeight) => capOf(size8, capHeight) + (lineCount - 1) * lineStepOf(size8, lineHeight);
 var resolvedTitleOf = (payload) => payload.kind === "encrypted" ? ENCRYPTED_CARD_TITLE : cleanText(payload.title) || "Untitled";
-var layoutHorizonTitle = (payload, spec = DEFAULT_HORIZON_SPEC) => {
-  const t = spec.title;
+var layoutHorizonTitle = (payload, spec2 = DEFAULT_HORIZON_SPEC) => {
+  const t = spec2.title;
   const clean2 = resolvedTitleOf(payload);
   const wantsStop = !TRAILING_PUNCT.test(clean2);
   const fullParts = prepare(wantsStop ? `${clean2}.` : clean2);
@@ -57379,10 +57379,10 @@ var drawHorizonLine = (surface, visual, size8, x, baseline, tracking, color, sto
   }
 };
 var seedFor = (payload) => payload.kind === "encrypted" ? ENCRYPTED_SEED : fnv1a(cleanText(payload.title));
-var renderHorizonSurface = (payload, spec = DEFAULT_HORIZON_SPEC) => {
-  const surface = newSurface(spec.width, spec.height, spec.background);
-  const layout = layoutHorizonTitle(payload, spec);
-  const t = spec.title;
+var renderHorizonSurface = (payload, spec2 = DEFAULT_HORIZON_SPEC) => {
+  const surface = newSurface(spec2.width, spec2.height, spec2.background);
+  const layout = layoutHorizonTitle(payload, spec2);
+  const t = spec2.title;
   const step2 = lineStepOf(layout.size, t.lineHeight);
   const firstBaseline = t.top + capOf(layout.size, t.capHeight);
   const lastRow = layout.lines.length - 1;
@@ -57403,16 +57403,16 @@ var renderHorizonSurface = (payload, spec = DEFAULT_HORIZON_SPEC) => {
       t.stopColor
     );
   });
-  const b = spec.band;
+  const b = spec2.band;
   const g = b.pitch;
-  const freeRows = Math.floor((spec.height - layout.lastBaseline - b.gap) / g);
+  const freeRows = Math.floor((spec2.height - layout.lastBaseline - b.gap) / g);
   const rows = Math.max(b.minRows, Math.min(b.maxRows, freeRows));
   const bandHeight = rows * g;
-  const bandY = spec.height - bandHeight;
-  const cols = Math.floor(spec.width / g);
+  const bandY = spec2.height - bandHeight;
+  const cols = Math.floor(spec2.width / g);
   const palette2 = b[payload.kind];
   if (payload.kind === "public") {
-    paintRect(surface, 0, bandY, spec.width, bandHeight, palette2.background);
+    paintRect(surface, 0, bandY, spec2.width, bandHeight, palette2.background);
   }
   const seed = seedFor(payload);
   const f1 = Math.max(1, Math.round(2458 / cols));
@@ -57440,7 +57440,7 @@ var renderHorizonSurface = (payload, spec = DEFAULT_HORIZON_SPEC) => {
   }
   return surface;
 };
-var previewPngV3 = (payload, spec = DEFAULT_HORIZON_SPEC) => encodePng(renderHorizonSurface(payload, spec));
+var previewPngV3 = (payload, spec2 = DEFAULT_HORIZON_SPEC) => encodePng(renderHorizonSurface(payload, spec2));
 
 // packages/core/src/brand.ts
 var ENV_PREFIX = "PRESSBED_";
@@ -58132,11 +58132,11 @@ var publishPublic = (ops, input) => Effect_exports.gen(function* () {
   }
   yield* scanPages(input.doc.pages, { mode: "public", rules: input.rules });
   const ledger = yield* readLedger(ops.stateDir);
-  const taken3 = (slug2) => ledger.entries.find(
+  const taken2 = (slug2) => ledger.entries.find(
     (entry2) => entry2.mode === "public" && entry2.slug === slug2 && entry2.status !== "dropped"
   );
   let slug = input.slug ?? slugify(input.doc.title);
-  const existing = taken3(slug);
+  const existing = taken2(slug);
   if (existing !== void 0 && input.replace && input.expectedDraftId !== void 0 && existing.status === "active" && existing.draftId !== input.expectedDraftId) {
     return yield* usage2(`The slug ${slug} belongs to another document.`);
   }
@@ -58148,7 +58148,7 @@ var publishPublic = (ops, input) => Effect_exports.gen(function* () {
     }
     slug = `${slug.slice(0, 50)}-${randomSuffix()}`;
   }
-  const previous = taken3(slug);
+  const previous = taken2(slug);
   const shareId = previous?.shareId ?? generateShareId();
   const hostKey = input.hostKey ?? "share";
   const bundle2 = yield* buildPublicBundle({
@@ -58294,9 +58294,9 @@ var settle = (ops, ledger, force) => Effect_exports.gen(function* () {
     );
     yield* writeLedger(ops.stateDir, current);
   }
-  const done4 = yield* reconcile(ops, current);
-  if (done4.ledger !== current) yield* writeLedger(ops.stateDir, done4.ledger);
-  return done4;
+  const done5 = yield* reconcile(ops, current);
+  if (done5.ledger !== current) yield* writeLedger(ops.stateDir, done5.ledger);
+  return done5;
 });
 var revoke = (ops, ref2) => Effect_exports.gen(function* () {
   const ledger = yield* readLedger(ops.stateDir);
@@ -58311,8 +58311,8 @@ var revoke = (ops, ref2) => Effect_exports.gen(function* () {
     yield* writeLedger(ops.stateDir, revoking);
     yield* forget(ops.stateDir, entry);
   }
-  const done4 = yield* settle(ops, revoking, entry.status === "active");
-  const after = done4.ledger.entries.find((item) => item.shareId === entry.shareId);
+  const done5 = yield* settle(ops, revoking, entry.status === "active");
+  const after = done5.ledger.entries.find((item) => item.shareId === entry.shareId);
   return { shareId: entry.shareId, status: after?.status ?? "revoking" };
 });
 var sweep = (ops, promFile, promPrefix) => {
@@ -58339,18 +58339,18 @@ var sweep = (ops, promFile, promPrefix) => {
         });
       }
     }
-    const done4 = yield* settle(ops, ledger, changed);
+    const done5 = yield* settle(ops, ledger, changed);
     const counters = yield* readCounters(ops.stateDir);
     return {
       expired: due.length,
       dropped: aged.length,
-      pending: done4.pending,
-      active: done4.ledger.entries.filter((entry) => entry.status === "active").length,
-      tombstones: done4.ledger.entries.filter(
+      pending: done5.pending,
+      active: done5.ledger.entries.filter((entry) => entry.status === "active").length,
+      tombstones: done5.ledger.entries.filter(
         (entry) => entry.status === "revoking" || entry.status === "tombstoned"
       ).length,
       expiredSweptTotal: counters.expiredSweptTotal,
-      ledger: done4.ledger
+      ledger: done5.ledger
     };
   });
   const metrics = (success, ledger) => promFile === void 0 ? Effect_exports.void : readCounters(ops.stateDir).pipe(
@@ -61126,9 +61126,9 @@ var Proto14 = {
 var isTrueLiteral = /* @__PURE__ */ is2(TrueLiterals);
 var isFalseLiteral = /* @__PURE__ */ is2(FalseLiterals);
 var isBoolean2 = (p) => p._tag === "Boolean";
-var makePrimitive2 = (tag2, parse7) => Object.assign(Object.create(Proto14), {
+var makePrimitive2 = (tag2, parse8) => Object.assign(Object.create(Proto14), {
   _tag: tag2,
-  parse: parse7
+  parse: parse8
 });
 var makeSchemaPrimitive = (tag2, schema2) => {
   const toCodecStringTree3 = toCodecStringTree2(schema2);
@@ -61325,30 +61325,30 @@ var cursorDown = (lines2 = 1) => {
   return `${ESC}${lines2}B`;
 };
 var cursorMove = (column, row = 0) => {
-  let command2 = "";
+  let command = "";
   if (row < 0) {
-    command2 += `${ESC}${-row}A`;
+    command += `${ESC}${-row}A`;
   }
   if (row > 0) {
-    command2 += `${ESC}${row}B`;
+    command += `${ESC}${row}B`;
   }
   if (column > 0) {
-    command2 += `${ESC}${column}C`;
+    command += `${ESC}${column}C`;
   }
   if (column < 0) {
-    command2 += `${ESC}${-column}D`;
+    command += `${ESC}${-column}D`;
   }
-  return command2;
+  return command;
 };
 var eraseLines = (rows) => {
-  let command2 = "";
+  let command = "";
   for (let i = 0; i < rows; i++) {
-    command2 += `${ESC}2K` + (i < rows - 1 ? `${ESC}1A` : "");
+    command += `${ESC}2K` + (i < rows - 1 ? `${ESC}1A` : "");
   }
   if (rows > 0) {
-    command2 += `${ESC}G`;
+    command += `${ESC}G`;
   }
-  return command2;
+  return command;
 };
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/cli/Prompt.js
@@ -61408,7 +61408,7 @@ var renderPagingPrefix = (theme, showArrowUp, showArrowDown) => {
   return " ".repeat(width3);
 };
 var Confirm = (options3) => {
-  const opts = {
+  const opts2 = {
     initial: false,
     ...options3,
     label: {
@@ -61423,12 +61423,12 @@ var Confirm = (options3) => {
     }
   };
   const initialState = {
-    value: opts.initial
+    value: opts2.initial
   };
   return Custom(initialState, {
-    render: handleConfirmRender(opts),
-    process: (input) => handleConfirmProcess(input, opts.initial),
-    clear: handleConfirmClear(opts)
+    render: handleConfirmRender(opts2),
+    process: (input) => handleConfirmProcess(input, opts2.initial),
+    clear: handleConfirmClear(opts2)
   });
 };
 var Custom = (initialState, ...args2) => {
@@ -61443,7 +61443,7 @@ var Custom = (initialState, ...args2) => {
   return op;
 };
 var Date7 = (options3) => {
-  const opts = {
+  const opts2 = {
     initial: new globalThis.Date(),
     dateMask: "YYYY-MM-DD HH:mm:ss",
     validate: succeed6,
@@ -61453,19 +61453,19 @@ var Date7 = (options3) => {
       ...options3.locales
     }
   };
-  const dateParts = makeDateParts(opts.dateMask, opts.initial, opts.locales);
+  const dateParts = makeDateParts(opts2.dateMask, opts2.initial, opts2.locales);
   const initialCursorPosition = dateParts.findIndex((part) => !part.isToken());
   const initialState = {
     dateParts,
     typed: "",
     cursor: initialCursorPosition,
-    value: opts.initial,
+    value: opts2.initial,
     error: none2()
   };
   return Custom(initialState, {
-    render: handleDateRender(opts),
-    process: handleDateProcess(opts),
-    clear: handleDateClear(opts)
+    render: handleDateRender(opts2),
+    process: handleDateProcess(opts2),
+    clear: handleDateClear(opts2)
   });
 };
 var flatMap9 = /* @__PURE__ */ dual(2, (self, f) => {
@@ -61476,7 +61476,7 @@ var flatMap9 = /* @__PURE__ */ dual(2, (self, f) => {
   return op;
 });
 var Number8 = (options3) => {
-  const opts = {
+  const opts2 = {
     default: 0,
     min: globalThis.Number.NEGATIVE_INFINITY,
     max: globalThis.Number.POSITIVE_INFINITY,
@@ -61484,56 +61484,56 @@ var Number8 = (options3) => {
     decrementBy: 1,
     precision: 2,
     validate: (n) => {
-      if (n < opts.min) {
-        return fail7(`${n} must be greater than or equal to ${opts.min}`);
+      if (n < opts2.min) {
+        return fail7(`${n} must be greater than or equal to ${opts2.min}`);
       }
-      if (n > opts.max) {
-        return fail7(`${n} must be less than or equal to ${opts.max}`);
+      if (n > opts2.max) {
+        return fail7(`${n} must be less than or equal to ${opts2.max}`);
       }
       return succeed6(n);
     },
     ...options3
   };
-  const initialValue = options3.default === void 0 ? "" : `${opts.default}`;
+  const initialValue = options3.default === void 0 ? "" : `${opts2.default}`;
   const initialState = {
     cursor: initialValue.length,
     value: initialValue,
     error: none2()
   };
   return Custom(initialState, {
-    render: handleRenderFloat(opts),
-    process: handleProcessFloat(opts),
-    clear: handleNumberClear(opts)
+    render: handleRenderFloat(opts2),
+    process: handleProcessFloat(opts2),
+    clear: handleNumberClear(opts2)
   });
 };
 var Int4 = (options3) => {
-  const opts = {
+  const opts2 = {
     default: 0,
     min: globalThis.Number.NEGATIVE_INFINITY,
     max: globalThis.Number.POSITIVE_INFINITY,
     incrementBy: 1,
     decrementBy: 1,
     validate: (n) => {
-      if (n < opts.min) {
-        return fail7(`${n} must be greater than or equal to ${opts.min}`);
+      if (n < opts2.min) {
+        return fail7(`${n} must be greater than or equal to ${opts2.min}`);
       }
-      if (n > opts.max) {
-        return fail7(`${n} must be less than or equal to ${opts.max}`);
+      if (n > opts2.max) {
+        return fail7(`${n} must be less than or equal to ${opts2.max}`);
       }
       return succeed6(n);
     },
     ...options3
   };
-  const initialValue = options3.default === void 0 ? "" : `${opts.default}`;
+  const initialValue = options3.default === void 0 ? "" : `${opts2.default}`;
   const initialState = {
     cursor: initialValue.length,
     value: initialValue,
     error: none2()
   };
   return Custom(initialState, {
-    render: handleRenderInteger(opts),
-    process: handleProcessInteger(opts),
-    clear: handleNumberClear(opts)
+    render: handleRenderInteger(opts2),
+    process: handleProcessInteger(opts2),
+    clear: handleNumberClear(opts2)
   });
 };
 var map15 = /* @__PURE__ */ dual(2, (self, f) => flatMap9(self, (a) => succeed11(f(a))));
@@ -61547,8 +61547,8 @@ var getSelectInitialIndex = (choices) => {
   let initialIndex = 0;
   let seenSelected = -1;
   for (let i = 0; i < choices.length; i++) {
-    const choice = choices[i];
-    if (choice.selected === true) {
+    const choice2 = choices[i];
+    if (choice2.selected === true) {
       if (seenSelected !== -1) {
         throw new Error("InvalidArgumentException: only a single choice can be selected by default for Prompt.Select");
       }
@@ -61561,15 +61561,15 @@ var getSelectInitialIndex = (choices) => {
   return initialIndex;
 };
 var Select = (options3) => {
-  const opts = {
+  const opts2 = {
     maxPerPage: 10,
     ...options3
   };
-  const initialIndex = getSelectInitialIndex(opts.choices);
+  const initialIndex = getSelectInitialIndex(opts2.choices);
   return Custom(initialIndex, {
-    render: handleSelectRender(opts),
-    process: handleSelectProcess(opts),
-    clear: handleSelectClear(opts)
+    render: handleSelectRender(opts2),
+    process: handleSelectProcess(opts2),
+    clear: handleSelectClear(opts2)
   });
 };
 var succeed11 = (value3) => {
@@ -61580,16 +61580,16 @@ var succeed11 = (value3) => {
 };
 var String9 = (options3) => basePrompt(options3, "text");
 var Toggle = (options3) => {
-  const opts = {
+  const opts2 = {
     initial: false,
     active: "on",
     inactive: "off",
     ...options3
   };
-  return Custom(opts.initial, {
-    render: handleToggleRender(opts),
+  return Custom(opts2.initial, {
+    render: handleToggleRender(opts2),
     process: handleToggleProcess,
-    clear: () => handleToggleClear(opts)
+    clear: () => handleToggleClear(opts2)
   });
 };
 var proto = {
@@ -61936,19 +61936,19 @@ var DATE_PART_REGEXP = /\\(.)|"((?:\\["\\]|[^"])+)"|(D[Do]?|d{3,4}|d)|(M{1,4})|(
 var regExpGroups = {
   1: ({
     token: token2,
-    ...opts
+    ...opts2
   }) => new Token({
     token: token2.replace(/\\(.)/g, "$1"),
-    ...opts
+    ...opts2
   }),
-  2: (opts) => new Day(opts),
-  3: (opts) => new Month(opts),
-  4: (opts) => new Year(opts),
-  5: (opts) => new Meridiem(opts),
-  6: (opts) => new Hours(opts),
-  7: (opts) => new Minutes(opts),
-  8: (opts) => new Seconds(opts),
-  9: (opts) => new Milliseconds(opts)
+  2: (opts2) => new Day(opts2),
+  3: (opts2) => new Month(opts2),
+  4: (opts2) => new Year(opts2),
+  5: (opts2) => new Meridiem(opts2),
+  6: (opts2) => new Hours(opts2),
+  7: (opts2) => new Minutes(opts2),
+  8: (opts2) => new Seconds(opts2),
+  9: (opts2) => new Milliseconds(opts2)
 };
 var makeDateParts = (dateMask, date, locales) => {
   const parts2 = [];
@@ -62218,9 +62218,9 @@ var renderPrompt = (confirm, message, leadingSymbol, trailingSymbol, theme, opti
     }
   });
 };
-var renderChoiceDescription = (choice, isActive, theme, renderOptions) => {
-  if (!choice.disabled && choice.description && isActive) {
-    const text2 = theme.descriptionSeparator + choice.description;
+var renderChoiceDescription = (choice2, isActive, theme, renderOptions) => {
+  if (!choice2.disabled && choice2.description && isActive) {
+    const text2 = theme.descriptionSeparator + choice2.description;
     return renderOptions?.plain === true ? text2 : annotate4(theme.colors, text2, theme.mutedColor);
   }
   return "";
@@ -62508,26 +62508,26 @@ var renderChoicePrefix = (state, choices, toDisplay, currentIndex, figures, rend
   }
   return state === currentIndex ? annotateSymbol(figures, figures.pointer, figures.primaryColor) + prefix : prefix + " ".repeat(figures.pointer.length);
 };
-var renderChoiceTitle = (choice, isSelected, theme, renderOptions) => {
+var renderChoiceTitle = (choice2, isSelected, theme, renderOptions) => {
   if (renderOptions?.plain === true) {
-    return choice.title;
+    return choice2.title;
   }
-  const title2 = choice.title;
+  const title2 = choice2.title;
   if (isSelected) {
-    return choice.disabled ? annotate4(theme.colors, title2, combine7(underlined, theme.mutedColor)) : annotate4(theme.colors, title2, combine7(underlined, theme.primaryColor));
+    return choice2.disabled ? annotate4(theme.colors, title2, combine7(underlined, theme.mutedColor)) : annotate4(theme.colors, title2, combine7(underlined, theme.primaryColor));
   }
-  return choice.disabled ? annotate4(theme.colors, title2, combine7(strikethrough, theme.mutedColor)) : title2;
+  return choice2.disabled ? annotate4(theme.colors, title2, combine7(strikethrough, theme.mutedColor)) : title2;
 };
 var renderSelectChoices = (state, options3, figures, renderOptions) => {
   const choices = options3.choices;
   const toDisplay = entriesToDisplay(state, choices.length, options3.maxPerPage);
   const documents = [];
   for (let index2 = toDisplay.startIndex; index2 < toDisplay.endIndex; index2++) {
-    const choice = choices[index2];
+    const choice2 = choices[index2];
     const isSelected = state === index2;
     const prefix = renderChoicePrefix(state, choices, toDisplay, index2, figures, renderOptions);
-    const title2 = renderChoiceTitle(choice, isSelected, figures, renderOptions);
-    const description = renderChoiceDescription(choice, isSelected, figures, renderOptions);
+    const title2 = renderChoiceTitle(choice2, isSelected, figures, renderOptions);
+    const description = renderChoiceDescription(choice2, isSelected, figures, renderOptions);
     documents.push(prefix + title2 + " " + description);
   }
   return documents.join("\n");
@@ -62878,21 +62878,21 @@ var handleTextClear = (options3) => {
   };
 };
 var basePrompt = (options3, type) => {
-  const opts = {
+  const opts2 = {
     default: "",
     type,
     validate: succeed6,
     ...options3
   };
   const initialState = {
-    cursor: opts.default.length,
-    value: opts.default,
+    cursor: opts2.default.length,
+    value: opts2.default,
     error: none2()
   };
   return Custom(initialState, {
-    render: handleTextRender(opts),
-    process: handleTextProcess(opts),
-    clear: handleTextClear(opts)
+    render: handleTextRender(opts2),
+    process: handleTextProcess(opts2),
+    clear: handleTextClear(opts2)
   });
 };
 var handleToggleClear = /* @__PURE__ */ fnUntraced2(function* (options3) {
@@ -63041,7 +63041,7 @@ var Proto15 = {
 var isParam = (u) => hasProperty2(u, TypeId68);
 var isFlagParam = (single) => single.kind === "flag";
 var makeSingle2 = (params2) => {
-  const parse7 = (args2) => params2.kind === argumentKind ? parsePositional(params2.name, params2.primitiveType, args2) : parseFlag(params2.name, params2.primitiveType, args2);
+  const parse8 = (args2) => params2.kind === argumentKind ? parsePositional(params2.name, params2.primitiveType, args2) : parseFlag(params2.name, params2.primitiveType, args2);
   return Object.setPrototypeOf({
     _tag: "Single",
     ...params2,
@@ -63049,7 +63049,7 @@ var makeSingle2 = (params2) => {
     aliases: params2.aliases ?? [],
     hidden: params2.hidden ?? false,
     annotations: params2.annotations ?? empty(),
-    parse: parse7
+    parse: parse8
   }, Proto15);
 };
 var String10 = (kind, name) => makeSingle2({
@@ -63156,13 +63156,13 @@ var annotate5 = /* @__PURE__ */ dual(3, (self, key5, value3) => transformSingle(
   annotations: add(single.annotations, key5, value3)
 })));
 var map16 = /* @__PURE__ */ dual(2, (self, f) => {
-  const parse7 = (args2) => map8(self.parse(args2), ([operands, value3]) => [operands, f(value3)]);
+  const parse8 = (args2) => map8(self.parse(args2), ([operands, value3]) => [operands, f(value3)]);
   return Object.assign(Object.create(Proto15), {
     _tag: "Map",
     kind: self.kind,
     param: self,
     f,
-    parse: parse7
+    parse: parse8
   });
 });
 var transform5 = (self, f, alternatives = [], fallback) => {
@@ -63177,10 +63177,10 @@ var transform5 = (self, f, alternatives = [], fallback) => {
     parse: f(self.parse, alternativeParsers)
   });
 };
-var mapEffect4 = /* @__PURE__ */ dual(2, (self, f) => transform5(self, (parse7) => (args2) => flatMap4(parse7(args2), ([leftover, a]) => f(a).pipe(map8((b) => [leftover, b])))));
+var mapEffect4 = /* @__PURE__ */ dual(2, (self, f) => transform5(self, (parse8) => (args2) => flatMap4(parse8(args2), ([leftover, a]) => f(a).pipe(map8((b) => [leftover, b])))));
 var mapTryCatch = /* @__PURE__ */ dual(3, (self, f, onError5) => {
   const single = getUnderlyingSingleOrThrow(self);
-  return transform5(self, (parse7) => (args2) => flatMap4(parse7(args2), ([leftover, a]) => try_3({
+  return transform5(self, (parse8) => (args2) => flatMap4(parse8(args2), ([leftover, a]) => try_3({
     try: () => f(a),
     catch: (error2) => onError5(error2)
   }).pipe(mapError4((error2) => new InvalidValue2({
@@ -63191,7 +63191,7 @@ var mapTryCatch = /* @__PURE__ */ dual(3, (self, f, onError5) => {
   })), map8((b) => [leftover, b]))));
 });
 var optional3 = (param) => {
-  const parse7 = (args2) => param.parse(args2).pipe(
+  const parse8 = (args2) => param.parse(args2).pipe(
     map8(([leftover, value3]) => [leftover, some3(value3)]),
     // Catch both MissingOption (for flags) and MissingArgument (for positional arguments)
     catchTags2({
@@ -63203,17 +63203,17 @@ var optional3 = (param) => {
     _tag: "Optional",
     kind: param.kind,
     param,
-    parse: parse7
+    parse: parse8
   });
 };
 var withDefault4 = /* @__PURE__ */ dual(2, (self, defaultValue) => {
   if (!isEffect2(defaultValue)) {
-    return transform5(optional3(self), (parse7) => (args2) => map8(parse7(args2), ([leftover, value3]) => [leftover, getOrElse(value3, () => defaultValue)]), [], {
+    return transform5(optional3(self), (parse8) => (args2) => map8(parse8(args2), ([leftover, value3]) => [leftover, getOrElse(value3, () => defaultValue)]), [], {
       _tag: "Default",
       value: defaultValue
     });
   }
-  return transform5(optional3(self), (parse7) => (args2) => flatMap4(parse7(args2), ([leftover, value3]) => match(value3, {
+  return transform5(optional3(self), (parse8) => (args2) => flatMap4(parse8(args2), ([leftover, value3]) => match(value3, {
     onNone: () => map8(defaultValue, (b) => [leftover, b]),
     onSome: (a) => succeed6([leftover, a])
   })), [], {
@@ -63231,7 +63231,7 @@ var withFallbackConfig = /* @__PURE__ */ dual(2, (self, config) => {
     onNone: () => fail7(error2),
     onSome: (value3) => succeed6([args2.arguments, value3])
   })));
-  return transform5(self, (parse7) => (args2) => parse7(args2).pipe(catchTag2(["MissingOption", "MissingArgument"], (error2) => runConfig(error2, args2))), [], {
+  return transform5(self, (parse8) => (args2) => parse8(args2).pipe(catchTag2(["MissingOption", "MissingArgument"], (error2) => runConfig(error2, args2))), [], {
     _tag: "Config"
   });
 });
@@ -63245,13 +63245,13 @@ var withFallbackPrompt = /* @__PURE__ */ dual(2, (self, prompt) => {
     const value3 = yield* catchTag2(run5(built), "QuitError", () => fail7(error2));
     return [args2.arguments, value3];
   });
-  return transform5(self, (parse7) => (args2) => parse7(args2).pipe(catchTag2(["MissingOption", "MissingArgument"], (error2) => runPrompt(error2, args2))), [], {
+  return transform5(self, (parse8) => (args2) => parse8(args2).pipe(catchTag2(["MissingOption", "MissingArgument"], (error2) => runPrompt(error2, args2))), [], {
     _tag: "Prompt"
   });
 });
 var variadic = (self, options3) => {
   const single = getUnderlyingSingleOrThrow(self);
-  const parse7 = (args2) => {
+  const parse8 = (args2) => {
     if (single.kind === "argument") {
       return parsePositionalVariadic(self, single, args2, options3);
     } else {
@@ -63264,7 +63264,7 @@ var variadic = (self, options3) => {
     param: self,
     min: fromUndefinedOr(options3?.min),
     max: fromUndefinedOr(options3?.max),
-    parse: parse7
+    parse: parse8
   });
 };
 var between5 = /* @__PURE__ */ dual(3, (self, min6, max6) => {
@@ -63337,9 +63337,9 @@ var withSchema = /* @__PURE__ */ dual(2, (self, schema2) => {
     });
   }));
 });
-var orElse3 = /* @__PURE__ */ dual(2, (self, orElse6) => transform5(self, (parse7, alternatives) => (args2) => catch_2(parse7(args2), () => alternatives[0]()(args2)), [orElse6]));
+var orElse3 = /* @__PURE__ */ dual(2, (self, orElse6) => transform5(self, (parse8, alternatives) => (args2) => catch_2(parse8(args2), () => alternatives[0]()(args2)), [orElse6]));
 var orElseResult2 = /* @__PURE__ */ dual(2, (self, orElse6) => {
-  return transform5(self, (parse7, alternatives) => (args2) => catch_2(map8(parse7(args2), ([leftover, value3]) => [leftover, succeed2(value3)]), () => map8(alternatives[0]()(args2), ([leftover, value3]) => [leftover, fail2(value3)])), [orElse6]);
+  return transform5(self, (parse8, alternatives) => (args2) => catch_2(map8(parse8(args2), ([leftover, value3]) => [leftover, succeed2(value3)]), () => map8(alternatives[0]()(args2), ([leftover, value3]) => [leftover, fail2(value3)])), [orElse6]);
 });
 var parsePositional = /* @__PURE__ */ fnUntraced2(function* (name, primitiveType, args2) {
   if (args2.arguments.length === 0) {
@@ -63817,7 +63817,7 @@ var parseConfig = (config) => {
   const orderedParams = [];
   const flags = [];
   const args2 = [];
-  function parse7(config2) {
+  function parse8(config2) {
     const tree = /* @__PURE__ */ Object.create(null);
     for (const key5 of ownEnumerableKeys(config2)) {
       tree[key5] = parseValue(config2[key5]);
@@ -63845,7 +63845,7 @@ var parseConfig = (config) => {
     } else {
       return {
         _tag: "Nested",
-        tree: parse7(value3)
+        tree: parse8(value3)
       };
     }
   }
@@ -63854,7 +63854,7 @@ var parseConfig = (config) => {
     flags,
     arguments: args2,
     orderedParams,
-    tree: parse7(config)
+    tree: parse8(config)
   };
 };
 var emptyConfig = /* @__PURE__ */ parseConfig({});
@@ -63935,7 +63935,7 @@ var makeCommand = (options3) => {
     commandPath,
     errors: []
   }));
-  const parse7 = options3.parse ?? makeParser(config);
+  const parse8 = options3.parse ?? makeParser(config);
   const parseContext = options3.parseContext ?? makeParser(contextConfig, {
     allowLeftovers: true
   });
@@ -64015,7 +64015,7 @@ var makeCommand = (options3) => {
     config,
     contextConfig,
     service: service4,
-    parse: parse7,
+    parse: parse8,
     parseContext,
     handle,
     buildHelpDoc,
@@ -65119,8 +65119,8 @@ var generateFunction2 = (descriptor, parentPath, lines2) => {
     lines2.push(`  local -a specs`);
     lines2.push(`  specs=(`);
     for (const flag2 of descriptor.flags) {
-      for (const spec of flagSpecs(flag2)) {
-        lines2.push(`    ${spec}`);
+      for (const spec2 of flagSpecs(flag2)) {
+        lines2.push(`    ${spec2}`);
       }
     }
     if (descriptor.arguments.length > 0) {
@@ -65164,8 +65164,8 @@ var generateFunction2 = (descriptor, parentPath, lines2) => {
     if (allSpecs.length > 0) {
       lines2.push(`  local -a specs`);
       lines2.push(`  specs=(`);
-      for (const spec of allSpecs) {
-        lines2.push(`    ${spec}`);
+      for (const spec2 of allSpecs) {
+        lines2.push(`    ${spec2}`);
       }
       lines2.push(`  )`);
       lines2.push(`  _arguments "\${specs[@]}"`);
@@ -65202,7 +65202,7 @@ var generate4 = (executableName, descriptor) => {
 };
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/cli/Completions.js
-var fromCommand2 = (command2) => fromCommand(command2);
+var fromCommand2 = (command) => fromCommand(command);
 var generate5 = (executableName, shell, descriptor) => {
   switch (shell) {
     case "bash":
@@ -65314,9 +65314,9 @@ var dedupeGlobalFlags = (flags) => {
   }
   return deduped;
 };
-var getCommandsForCommandPath = (command2, commandPath) => {
-  const commands = [command2];
-  let currentCommand = command2;
+var getCommandsForCommandPath = (command, commandPath) => {
+  const commands = [command];
+  let currentCommand = command;
   for (let i = 1; i < commandPath.length; i++) {
     const subcommandName = commandPath[i];
     let subcommand = void 0;
@@ -65334,12 +65334,12 @@ var getCommandsForCommandPath = (command2, commandPath) => {
   }
   return commands;
 };
-var getGlobalFlagsForCommandPath = (command2, commandPath, builtIns) => {
-  const commands = getCommandsForCommandPath(command2, commandPath);
+var getGlobalFlagsForCommandPath = (command, commandPath, builtIns) => {
+  const commands = getCommandsForCommandPath(command, commandPath);
   const declared = commands.flatMap((current) => toImpl2(current).globalFlags);
   return dedupeGlobalFlags([...builtIns, ...declared]);
 };
-var collectDeclaredGlobalFlags = (command2) => {
+var collectDeclaredGlobalFlags = (command) => {
   const collected = [];
   const visit = (current) => {
     const impl = toImpl2(current);
@@ -65352,7 +65352,7 @@ var collectDeclaredGlobalFlags = (command2) => {
       }
     }
   };
-  visit(command2);
+  visit(command);
   return dedupeGlobalFlags(collected);
 };
 var getInheritedFlagsForCommandPath = (commands, currentFlags) => {
@@ -65380,13 +65380,13 @@ var getInheritedFlagsForCommandPath = (commands, currentFlags) => {
   }
   return inheritedFlags;
 };
-var getGlobalFlagsForCommandTree = (command2, builtIns) => dedupeGlobalFlags([...builtIns, ...collectDeclaredGlobalFlags(command2)]);
-var getHelpForCommandPath = (command2, commandPath, builtIns) => gen3(function* () {
-  const commands = getCommandsForCommandPath(command2, commandPath);
-  const currentCommand = commands.length > 0 ? commands[commands.length - 1] : command2;
+var getGlobalFlagsForCommandTree = (command, builtIns) => dedupeGlobalFlags([...builtIns, ...collectDeclaredGlobalFlags(command)]);
+var getHelpForCommandPath = (command, commandPath, builtIns) => gen3(function* () {
+  const commands = getCommandsForCommandPath(command, commandPath);
+  const currentCommand = commands.length > 0 ? commands[commands.length - 1] : command;
   const baseDoc = toImpl2(currentCommand).buildHelpDoc(commandPath);
   const inheritedFlags = getInheritedFlagsForCommandPath(commands, baseDoc.flags);
-  const flags = getGlobalFlagsForCommandPath(command2, commandPath, builtIns);
+  const flags = getGlobalFlagsForCommandPath(command, commandPath, builtIns);
   const globalFlagDocs = [];
   for (const flag2 of flags) {
     const singles = extractSingleParams(flag2.flag);
@@ -65435,11 +65435,11 @@ var Help = /* @__PURE__ */ Action2({
   flag: /* @__PURE__ */ Boolean7("help").pipe(/* @__PURE__ */ withAlias2("h"), /* @__PURE__ */ withDescription3("Show help information"), /* @__PURE__ */ withDefault6(false)),
   run: /* @__PURE__ */ fnUntraced2(function* (_, {
     builtIns,
-    command: command2,
+    command,
     commandPath
   }) {
     const presenter = yield* Presenter;
-    const helpDoc = yield* getHelpForCommandPath(command2, commandPath, builtIns);
+    const helpDoc = yield* getHelpForCommandPath(command, commandPath, builtIns);
     yield* presenter.present({
       _tag: "Help",
       reason: "Requested",
@@ -65451,13 +65451,13 @@ var Help = /* @__PURE__ */ Action2({
 var Version = /* @__PURE__ */ Action2({
   flag: /* @__PURE__ */ Boolean7("version").pipe(/* @__PURE__ */ withAlias2("v"), /* @__PURE__ */ withDescription3("Show version information"), /* @__PURE__ */ withDefault6(false)),
   run: /* @__PURE__ */ fnUntraced2(function* (_, {
-    command: command2,
+    command,
     version
   }) {
     const presenter = yield* Presenter;
     yield* presenter.present({
       _tag: "Version",
-      name: command2.name,
+      name: command.name,
       version
     });
   })
@@ -65469,11 +65469,11 @@ var Wizard = /* @__PURE__ */ Action2({
 var Completions = /* @__PURE__ */ Action2({
   flag: /* @__PURE__ */ ChoiceWithValue3("completions", [["bash", "bash"], ["zsh", "zsh"], ["fish", "fish"], ["powershell", "powershell"], ["sh", "bash"], ["pwsh", "powershell"]]).pipe(optional5, /* @__PURE__ */ withMetavar3("<bash|zsh|fish|powershell|sh|pwsh>"), /* @__PURE__ */ withDescription3("Print shell completion script")),
   run: /* @__PURE__ */ fnUntraced2(function* (shell, {
-    command: command2
+    command
   }) {
     if (isNone2(shell)) return;
-    const descriptor = fromCommand2(command2);
-    yield* log2(generate5(command2.name, shell.value, descriptor));
+    const descriptor = fromCommand2(command);
+    yield* log2(generate5(command.name, shell.value, descriptor));
   })
 });
 var LogLevel2 = /* @__PURE__ */ Setting("log-level")({
@@ -65655,13 +65655,13 @@ var getCommandPath = (parsedInput) => match(parsedInput.subcommand, {
   onNone: () => [],
   onSome: (subcommand) => [subcommand.name, ...getCommandPath(subcommand.parsedInput)]
 });
-var parseArgs2 = (lexResult, command2, commandPath = []) => gen3(function* () {
+var parseArgs2 = (lexResult, command, commandPath = []) => gen3(function* () {
   const {
     tokens,
     trailingOperands: afterEndOfOptions
   } = lexResult;
-  const newCommandPath = [...commandPath, command2.name];
-  const result4 = scanCommandLevel(tokens, makeCommandContext(command2, newCommandPath));
+  const newCommandPath = [...commandPath, command.name];
+  const result4 = scanCommandLevel(tokens, makeCommandContext(command, newCommandPath));
   if (result4._tag === "Leaf") {
     return {
       flags: result4.flags,
@@ -65690,8 +65690,8 @@ var parseArgs2 = (lexResult, command2, commandPath = []) => gen3(function* () {
     }
   };
 });
-var getSelectedCommandTokens = (tokens, command2) => {
-  const result4 = scanCommandLevel(tokens, makeCommandContext(command2, []));
+var getSelectedCommandTokens = (tokens, command) => {
+  const result4 = scanCommandLevel(tokens, makeCommandContext(command, []));
   return result4._tag === "Leaf" ? tokens : getSelectedCommandTokens(result4.childTokens, result4.sub);
 };
 var makeCursor = (tokens) => {
@@ -65733,12 +65733,12 @@ var createFlagRegistry = (params2) => {
 };
 var buildSubcommandIndex = (subcommands) => {
   const index2 = /* @__PURE__ */ new Map();
-  const setKey = (key5, command2) => {
+  const setKey = (key5, command) => {
     const existing = index2.get(key5);
-    if (existing && existing !== command2) {
+    if (existing && existing !== command) {
       throw new Error(`Duplicate subcommand name/alias "${key5}" in command definition (conflicts with "${existing.name}")`);
     }
-    index2.set(key5, command2);
+    index2.set(key5, command);
   };
   for (const group of subcommands) {
     for (const subcommand of group.commands) {
@@ -65796,24 +65796,24 @@ var resolveFlag = (token2, registry2) => {
   }
   return void 0;
 };
-var invalidNegatedFlagValue = (token2, spec, value3) => new InvalidValue2({
-  option: spec.name,
+var invalidNegatedFlagValue = (token2, spec2, value3) => new InvalidValue2({
+  option: spec2.name,
   value: value3,
-  expected: `omit the value and use ${token2.raw} by itself to set --${spec.name} to false`,
+  expected: `omit the value and use ${token2.raw} by itself to set --${spec2.name} to false`,
   kind: "flag"
 });
-var missingFlagValue = (spec) => {
-  const choices = getChoiceKeys(spec.primitiveType);
+var missingFlagValue = (spec2) => {
+  const choices = getChoiceKeys(spec2.primitiveType);
   return new InvalidValue2({
-    option: spec.name,
+    option: spec2.name,
     value: "",
-    expected: choices === void 0 ? spec.typeName ?? getTypeName(spec.primitiveType) : choices.join(" | "),
+    expected: choices === void 0 ? spec2.typeName ?? getTypeName(spec2.primitiveType) : choices.join(" | "),
     kind: "flag"
   });
 };
 var asBooleanLiteral = (token2) => token2?._tag === "Value" && (isTrueLiteral(token2.value) || isFalseLiteral(token2.value)) ? token2.value : void 0;
-var consumeFlagValue = (cursor, token2, spec, negated = false) => {
-  const consumed = consumeFlagValueWithTokens(cursor, token2, spec, negated);
+var consumeFlagValue = (cursor, token2, spec2, negated = false) => {
+  const consumed = consumeFlagValueWithTokens(cursor, token2, spec2, negated);
   switch (consumed._tag) {
     case "Value":
       return {
@@ -65827,21 +65827,21 @@ var consumeFlagValue = (cursor, token2, spec, negated = false) => {
       };
   }
 };
-var consumeFlagValueWithTokens = (cursor, token2, spec, negated = false) => {
+var consumeFlagValueWithTokens = (cursor, token2, spec2, negated = false) => {
   if (negated) {
     if (token2.value !== void 0) {
       return {
         _tag: "Error",
-        error: invalidNegatedFlagValue(token2, spec, token2.value),
+        error: invalidNegatedFlagValue(token2, spec2, token2.value),
         tokens: []
       };
     }
-    const literal = spec.optionalValue === void 0 ? asBooleanLiteral(cursor.peek()) : void 0;
+    const literal = spec2.optionalValue === void 0 ? asBooleanLiteral(cursor.peek()) : void 0;
     if (literal !== void 0) {
       const literalToken = cursor.take();
       return {
         _tag: "Error",
-        error: invalidNegatedFlagValue(token2, spec, literal),
+        error: invalidNegatedFlagValue(token2, spec2, literal),
         tokens: literalToken === void 0 ? [] : [literalToken]
       };
     }
@@ -65858,14 +65858,14 @@ var consumeFlagValueWithTokens = (cursor, token2, spec, negated = false) => {
       tokens: []
     };
   }
-  if (spec.optionalValue !== void 0) {
+  if (spec2.optionalValue !== void 0) {
     return {
       _tag: "Value",
-      value: spec.optionalValue,
+      value: spec2.optionalValue,
       tokens: []
     };
   }
-  if (isBoolean2(spec.primitiveType)) {
+  if (isBoolean2(spec2.primitiveType)) {
     const literal = asBooleanLiteral(cursor.peek());
     const literalToken = literal !== void 0 ? cursor.take() : void 0;
     return {
@@ -65885,7 +65885,7 @@ var consumeFlagValueWithTokens = (cursor, token2, spec, negated = false) => {
   }
   return {
     _tag: "Error",
-    error: missingFlagValue(spec),
+    error: missingFlagValue(spec2),
     tokens: []
   };
 };
@@ -65919,13 +65919,13 @@ var consumeKnownFlags = (tokens, registry2) => {
     errors
   };
 };
-var extractFlagParams = (command2) => {
-  const commandImpl = toImpl2(command2);
+var extractFlagParams = (command) => {
+  const commandImpl = toImpl2(command);
   const singles = commandImpl.config.flags.flatMap(extractSingleParams);
   return singles.filter(isFlagParam);
 };
-var extractContextFlagParams = (command2) => {
-  const commandImpl = toImpl2(command2);
+var extractContextFlagParams = (command) => {
+  const commandImpl = toImpl2(command);
   const singles = commandImpl.contextConfig.flags.flatMap(extractSingleParams);
   return singles.filter(isFlagParam);
 };
@@ -65960,13 +65960,13 @@ var localFlagWouldPrecedeSubcommand = (token2, remainingTokens, resolved, subInd
   }
   return false;
 };
-var consumeGlobalFlags = (tokens, command2, registry2) => {
+var consumeGlobalFlags = (tokens, command, registry2) => {
   const flagMap = createEmptyFlagMap(registry2.params);
   const errors = [];
-  const consumeLevel = (tokens2, command3, ignoredRegistries) => {
-    const localRegistry = createFlagRegistry(extractFlagParams(command3));
-    const inheritedRegistry = createFlagRegistry(extractContextFlagParams(command3));
-    const subIndex = buildSubcommandIndex(command3.subcommands);
+  const consumeLevel = (tokens2, command2, ignoredRegistries) => {
+    const localRegistry = createFlagRegistry(extractFlagParams(command2));
+    const inheritedRegistry = createFlagRegistry(extractContextFlagParams(command2));
+    const subIndex = buildSubcommandIndex(command2.subcommands);
     const cursor = makeCursor(tokens2);
     const remainder2 = [];
     let awaitingFirstValue = true;
@@ -66019,7 +66019,7 @@ var consumeGlobalFlags = (tokens, command2, registry2) => {
   };
   return {
     flagMap,
-    remainder: consumeLevel(tokens, command2, []),
+    remainder: consumeLevel(tokens, command, []),
     errors
   };
 };
@@ -66060,12 +66060,12 @@ var toLeafResult = (state) => ({
 });
 var resolveFirstValue = (value3, cursor, context3, state) => {
   const {
-    command: command2,
+    command,
     commandPath,
     inheritedFlagRegistry,
     localFlagNames
   } = context3;
-  const subIndex = buildSubcommandIndex(command2.subcommands);
+  const subIndex = buildSubcommandIndex(command.subcommands);
   const sub = subIndex.get(value3);
   if (sub) {
     const selectedPath = [...commandPath, sub.name];
@@ -66094,7 +66094,7 @@ var resolveFirstValue = (value3, cursor, context3, state) => {
       }
     };
   }
-  const expectsArgs = toImpl2(command2).config.arguments.length > 0;
+  const expectsArgs = toImpl2(command).config.arguments.length > 0;
   if (!expectsArgs && subIndex.size > 0) {
     const visibleKeys = [];
     for (const [key5, sub2] of subIndex) {
@@ -66141,12 +66141,12 @@ var processValue = (value3, cursor, context3, state) => {
   state.arguments.push(value3);
   return void 0;
 };
-var makeCommandContext = (command2, commandPath) => {
-  const flagParams = extractFlagParams(command2);
-  const inheritedFlagParams = extractContextFlagParams(command2);
+var makeCommandContext = (command, commandPath) => {
+  const flagParams = extractFlagParams(command);
+  const inheritedFlagParams = extractContextFlagParams(command);
   const inheritedNames = new Set(inheritedFlagParams.map((param) => param.name));
   return {
-    command: command2,
+    command,
     commandPath,
     flagRegistry: createFlagRegistry(flagParams),
     inheritedFlagRegistry: createFlagRegistry(inheritedFlagParams),
@@ -66173,22 +66173,22 @@ var scanCommandLevel = (tokens, context3) => {
 init_Effect();
 init_Option();
 init_Redacted();
-var run6 = /* @__PURE__ */ fnUntraced2(function* (command2, options3) {
-  const commandPath = options3?.commandPath ?? [command2.name];
-  const selected = getCommandAtPath(command2, commandPath);
+var run6 = /* @__PURE__ */ fnUntraced2(function* (command, options3) {
+  const commandPath = options3?.commandPath ?? [command.name];
+  const selected = getCommandAtPath(command, commandPath);
   const commandLine = (options3?.prefix ?? commandPath).map((value3) => commandLineArg(value3));
   const {
     colors: colors2
   } = yield* Theme;
   yield* logCurrentCommand(commandLine, colors2);
-  yield* promptCommand(selected, commandLine, selected === command2 ? "ROOT" : selected.name, colors2);
+  yield* promptCommand(selected, commandLine, selected === command ? "ROOT" : selected.name, colors2);
   return {
     args: commandLine.map((arg) => arg.value),
     displayArgs: commandLine.map((arg) => arg.displayValue)
   };
 });
-var getCommandAtPath = (command2, commandPath) => {
-  let current = command2;
+var getCommandAtPath = (command, commandPath) => {
+  let current = command;
   for (const name of commandPath.slice(1)) {
     const child = current.subcommands.flatMap((group) => group.commands).find((candidate) => candidate.name === name || candidate.alias === name);
     if (child === void 0) {
@@ -66198,9 +66198,9 @@ var getCommandAtPath = (command2, commandPath) => {
   }
   return current;
 };
-var promptCommand = /* @__PURE__ */ fnUntraced2(function* (command2, commandLine, sectionName, colors2) {
-  const impl = toImpl2(command2);
-  const visibleSubcommands = command2.subcommands.flatMap((group) => group.commands.filter((child2) => !child2.unlisted));
+var promptCommand = /* @__PURE__ */ fnUntraced2(function* (command, commandLine, sectionName, colors2) {
+  const impl = toImpl2(command);
+  const visibleSubcommands = command.subcommands.flatMap((group) => group.commands.filter((child2) => !child2.unlisted));
   const config = visibleSubcommands.length === 0 ? impl.config : impl.contextConfig;
   if (config.flags.length > 0) {
     yield* log2(renderSection(sectionName, "FLAGS", colors2));
@@ -66228,13 +66228,13 @@ var promptCommand = /* @__PURE__ */ fnUntraced2(function* (command2, commandLine
   }
   const child = yield* run5(Select({
     message: "Command",
-    choices: visibleSubcommands.map((command3) => ({
-      title: command3.name,
-      value: command3,
-      ...command3.shortDescription !== void 0 ? {
-        description: command3.shortDescription
-      } : command3.description !== void 0 ? {
-        description: command3.description
+    choices: visibleSubcommands.map((command2) => ({
+      title: command2.name,
+      value: command2,
+      ...command2.shortDescription !== void 0 ? {
+        description: command2.shortDescription
+      } : command2.description !== void 0 ? {
+        description: command2.description
       } : {}
     }))
   }));
@@ -66245,9 +66245,9 @@ var promptCommand = /* @__PURE__ */ fnUntraced2(function* (command2, commandLine
   }
   yield* promptCommand(child, commandLine, child.name, colors2);
 });
-var hasWizardSteps = (command2) => {
-  const hasVisibleSubcommands = command2.subcommands.some((group) => group.commands.some((child) => !child.unlisted));
-  return hasVisibleSubcommands || toImpl2(command2).config.orderedParams.length > 0;
+var hasWizardSteps = (command) => {
+  const hasVisibleSubcommands = command.subcommands.some((group) => group.commands.some((child) => !child.unlisted));
+  return hasVisibleSubcommands || toImpl2(command).config.orderedParams.length > 0;
 };
 var promptParam = /* @__PURE__ */ fnUntraced2(function* (param) {
   const single = getUnderlyingSingleOrThrow(param);
@@ -66309,9 +66309,9 @@ var promptSingle = (single) => {
       const choices = getChoiceKeys(single.primitiveType) ?? [];
       return map8(run5(Select({
         message,
-        choices: choices.map((choice) => ({
-          title: choice,
-          value: choice
+        choices: choices.map((choice2) => ({
+          title: choice2,
+          value: choice2
         }))
       })), commandLineArg);
     }
@@ -66415,13 +66415,13 @@ var validate3 = /* @__PURE__ */ dual(2, (self, f) => {
 var normalizeSubcommandEntries = (entries3) => {
   const flat = [];
   const grouped2 = /* @__PURE__ */ new Map();
-  const addToGroup = (group, command2) => {
-    flat.push(command2);
+  const addToGroup = (group, command) => {
+    flat.push(command);
     const existing = grouped2.get(group);
     if (existing) {
-      existing.push(command2);
+      existing.push(command);
     } else {
-      grouped2.set(group, [command2]);
+      grouped2.set(group, [command]);
     }
   };
   for (const entry of entries3) {
@@ -66429,8 +66429,8 @@ var normalizeSubcommandEntries = (entries3) => {
       addToGroup(void 0, entry);
       continue;
     }
-    for (const command2 of entry.commands) {
-      addToGroup(entry.group, command2);
+    for (const command of entry.commands) {
+      addToGroup(entry.group, command);
     }
   }
   const groups = [];
@@ -66461,7 +66461,7 @@ var withSubcommands = /* @__PURE__ */ dual(2, (self, subcommands) => {
   const impl = toImpl2(self);
   const byName2 = new Map(normalized.flat.map((s) => [s.name, toImpl2(s)]));
   const SubcommandStateSymbol = /* @__PURE__ */ Symbol("effect/cli/SubcommandState");
-  const parse7 = fnUntraced2(function* (raw2) {
+  const parse8 = fnUntraced2(function* (raw2) {
     if (isNone2(raw2.subcommand)) {
       return yield* impl.parse(raw2);
     }
@@ -66507,7 +66507,7 @@ var withSubcommands = /* @__PURE__ */ dual(2, (self, subcommands) => {
     resolveExamples: impl.resolveExamples,
     service: impl.service,
     subcommands: normalized.groups,
-    parse: parse7,
+    parse: parse8,
     parseContext: impl.parseContext,
     handle
   });
@@ -66526,7 +66526,7 @@ var withSharedFlags = /* @__PURE__ */ dual(2, (self, sharedFlags) => {
   const parseShared = makeParser(sharedConfig, {
     allowLeftovers: true
   });
-  const parse7 = fnUntraced2(function* (raw2) {
+  const parse8 = fnUntraced2(function* (raw2) {
     const base2 = yield* impl.parse(raw2);
     const shared = yield* parseShared(raw2);
     return {
@@ -66556,7 +66556,7 @@ var withSharedFlags = /* @__PURE__ */ dual(2, (self, sharedFlags) => {
     resolveExamples: impl.resolveExamples,
     service: impl.service,
     subcommands: impl.subcommands,
-    parse: parse7,
+    parse: parse8,
     parseContext,
     handle
   });
@@ -66616,7 +66616,7 @@ var provide7 = /* @__PURE__ */ dual((args2) => isCommand2(args2[0]), (self, laye
 var provideSync = /* @__PURE__ */ dual(3, (self, service4, implementation) => mapHandler(self, (handler, input) => provideService2(handler, service4, typeof implementation === "function" ? implementation(input) : implementation)));
 var provideEffect = /* @__PURE__ */ dual(3, (self, service4, effect2) => mapHandler(self, (handler, input) => provideServiceEffect2(handler, service4, typeof effect2 === "function" ? effect2(input) : effect2)));
 var provideEffectDiscard = /* @__PURE__ */ dual(2, (self, effect2) => mapHandler(self, (handler, input) => andThen3(typeof effect2 === "function" ? effect2(input) : effect2, handler)));
-var wizard = (command2, options3) => map8(run6(command2, options3), (result4) => result4.args);
+var wizard = (command, options3) => map8(run6(command, options3), (result4) => result4.args);
 var getOutOfScopeGlobalFlagErrors = (allFlags, activeFlags, flagMap, commandPath) => {
   const activeSet = new Set(activeFlags);
   const errors = [];
@@ -66645,7 +66645,7 @@ var getOutOfScopeGlobalFlagErrors = (allFlags, activeFlags, flagMap, commandPath
   }
   return errors;
 };
-var showHelp = (command2, error2, renderErrors) => gen3(function* () {
+var showHelp = (command, error2, renderErrors) => gen3(function* () {
   const {
     builtIns
   } = yield* CliConfig;
@@ -66654,7 +66654,7 @@ var showHelp = (command2, error2, renderErrors) => gen3(function* () {
     commandPath,
     errors
   } = error2;
-  const helpDoc = yield* getHelpForCommandPath(command2, commandPath, builtIns);
+  const helpDoc = yield* getHelpForCommandPath(command, commandPath, builtIns);
   yield* presenter.present(renderErrors && errors.length > 0 ? {
     _tag: "InvalidInvocation",
     commandPath,
@@ -66678,11 +66678,11 @@ var showUserError = (error2, userMessage2) => gen3(function* () {
     [errorReported]: false
   });
 });
-var run7 = /* @__PURE__ */ dual(2, (command2, config) => Stdio.use(({
+var run7 = /* @__PURE__ */ dual(2, (command, config) => Stdio.use(({
   args: args2
-}) => flatMap4(args2, (args3) => runWith2(command2, config)(args3))));
-var runWith2 = (command2, config) => {
-  const commandImpl = toImpl2(command2);
+}) => flatMap4(args2, (args3) => runWith2(command, config)(args3))));
+var runWith2 = (command, config) => {
+  const commandImpl = toImpl2(command);
   return fnUntraced2(function* (args2) {
     const {
       builtIns
@@ -66691,14 +66691,14 @@ var runWith2 = (command2, config) => {
       tokens,
       trailingOperands
     } = lex(args2);
-    const allFlags = getGlobalFlagsForCommandTree(command2, builtIns);
+    const allFlags = getGlobalFlagsForCommandTree(command, builtIns);
     const allFlagParams = allFlags.flatMap((f) => extractSingleParams(f.flag));
     const globalRegistry = createFlagRegistry(allFlagParams.filter(isFlagParam));
     const {
       flagMap,
       remainder: remainder2,
       errors: globalFlagErrors
-    } = consumeGlobalFlags(tokens, command2, globalRegistry);
+    } = consumeGlobalFlags(tokens, command, globalRegistry);
     const emptyArgs = {
       flags: flagMap,
       arguments: []
@@ -66706,8 +66706,8 @@ var runWith2 = (command2, config) => {
     const parsedArgs = yield* parseArgs2({
       tokens: remainder2,
       trailingOperands
-    }, command2);
-    const commandPath = [command2.name, ...getCommandPath(parsedArgs)];
+    }, command);
+    const commandPath = [command.name, ...getCommandPath(parsedArgs)];
     const toShowHelpError = (error2) => error2._tag === "ShowHelp" ? error2 : new ShowHelp({
       commandPath,
       errors: [error2]
@@ -66715,11 +66715,11 @@ var runWith2 = (command2, config) => {
     const toShowHelp = mapError4(toShowHelpError);
     const handlerCtx = {
       builtIns,
-      command: command2,
+      command,
       commandPath,
       version: config.version
     };
-    const activeFlags = getGlobalFlagsForCommandPath(command2, commandPath, builtIns);
+    const activeFlags = getGlobalFlagsForCommandPath(command, commandPath, builtIns);
     const outOfScopeErrors = getOutOfScopeGlobalFlagErrors(allFlags, activeFlags, flagMap, commandPath);
     if (outOfScopeErrors.length > 0 || globalFlagErrors.length > 0) {
       const parseErrors = parsedArgs.errors ?? [];
@@ -66742,10 +66742,10 @@ var runWith2 = (command2, config) => {
           colors: colors2
         } = yield* Theme;
         return yield* gen3(function* () {
-          yield* log2(renderIntroduction(command2.name, config.version, command2.description, colors2));
-          const selectedTokens = new Set(getSelectedCommandTokens(remainder2, command2));
-          const prefix = [command2.name, ...tokens.filter((token2) => !selectedTokens.has(token2) && !(token2._tag === "LongOption" && token2.name === "wizard")).map(formatToken)];
-          const wizardResult = yield* run6(command2, {
+          yield* log2(renderIntroduction(command.name, config.version, command.description, colors2));
+          const selectedTokens = new Set(getSelectedCommandTokens(remainder2, command));
+          const prefix = [command.name, ...tokens.filter((token2) => !selectedTokens.has(token2) && !(token2._tag === "LongOption" && token2.name === "wizard")).map(formatToken)];
+          const wizardResult = yield* run6(command, {
             commandPath,
             prefix
           });
@@ -66758,7 +66758,7 @@ var runWith2 = (command2, config) => {
           }));
           if (shouldRun) {
             yield* log2();
-            yield* runWith2(command2, {
+            yield* runWith2(command, {
               ...config,
               renderErrors: false
             })(wizardResult.args.slice(1));
@@ -66775,7 +66775,7 @@ var runWith2 = (command2, config) => {
       });
     }
     const input = yield* commandImpl.parse(parsedArgs).pipe(mapError4((error2) => isCliError(error2) ? toShowHelpError(error2) : error2));
-    let program = commandImpl.handle(input, [command2.name]);
+    let program = commandImpl.handle(input, [command.name]);
     const logLevel = activeFlags.includes(LogLevel2) ? (yield* LogLevel2.flag.parse(emptyArgs).pipe(toShowHelp))[1] : none2();
     program = provideService2(program, LogLevel2, logLevel);
     for (const flag2 of activeFlags) {
@@ -66788,7 +66788,7 @@ var runWith2 = (command2, config) => {
       onSome: (level) => make5(MinimumLogLevel2, level)
     });
     yield* provideContext2(program, services);
-  }, catchFilter2((error2) => isCliError(error2) && error2._tag === "ShowHelp" ? succeed2(error2) : fail2(error2), (error2) => andThen3(showHelp(command2, error2, config.renderErrors !== false), fail7(error2))), catchFilter2((error2) => {
+  }, catchFilter2((error2) => isCliError(error2) && error2._tag === "ShowHelp" ? succeed2(error2) : fail2(error2), (error2) => andThen3(showHelp(command, error2, config.renderErrors !== false), fail7(error2))), catchFilter2((error2) => {
     if (config.renderErrors === false || !isObjectKeyword(error2)) return fail2(error2);
     const userMessage2 = getUserMessage(error2);
     return userMessage2 === void 0 ? fail2(error2) : succeed2({
@@ -67162,12 +67162,12 @@ var tokensCommand = Command_exports.make(
       return;
     }
     const context3 = yield* resolveContext(theme, surface);
-    const spec = yield* resolveAccent(accent, seed);
+    const spec2 = yield* resolveAccent(accent, seed);
     const vizId = yield* resolveViz(viz);
     const modes = mode === "both" ? context3.pinned === void 0 ? MODES : [context3.pinned] : [mode];
     const solved = modes.map((m) => {
       const tokens = modeTokens(context3.kind, context3.ident, m, {
-        accent: Option_exports.getOrUndefined(spec),
+        accent: Option_exports.getOrUndefined(spec2),
         viz: Option_exports.getOrUndefined(vizId),
         contrast: contrast2
       });
@@ -67295,7 +67295,7 @@ var initCommand = Command_exports.make(
       return yield* json2 ? printJson({ ...report2, html: page }) : out(page);
     }
     const fs = yield* FileSystem_exports.FileSystem;
-    const present2 = yield* Effect_exports.all([
+    const present = yield* Effect_exports.all([
       fs.exists(file2),
       fs.readLink(file2).pipe(Effect_exports.as(true))
     ]).pipe(
@@ -67304,7 +67304,7 @@ var initCommand = Command_exports.make(
       Effect_exports.catch(() => Effect_exports.succeed(false))
     );
     const shown = displayPath(file2);
-    if (present2 && !force) {
+    if (present && !force) {
       const message = `${shown} exists. Use --force to replace it.`;
       if (json2) yield* printJson({ ok: false, error: message, output: file2 });
       else yield* warn(`${PROG}: ${message}`);
@@ -67349,15 +67349,91 @@ import { createHash as createHash7, randomBytes as randomBytes3 } from "node:cry
 import {
   chmodSync,
   closeSync,
-  fsyncSync,
+  lstatSync,
   mkdirSync,
   openSync,
+  readFileSync as readFileSync3,
+  realpathSync,
   renameSync,
   statSync as statSync2,
   unlinkSync,
-  writeSync
+  writeFileSync
 } from "node:fs";
-import { dirname as dirname6, join as join16 } from "node:path";
+import { dirname as dirname6, join as join16, resolve as resolve9 } from "node:path";
+
+// packages/cli/src/args.ts
+var opts = (kind, ...names) => names.map((name) => ({ names: [`--${name}`], kind }));
+var choice = (name, choices) => ({
+  names: [`--${name}`],
+  kind: "one",
+  choices
+});
+var flag = (parsed, name) => parsed.flags.has(`--${name}`);
+var one = (parsed, name) => parsed.ones.get(`--${name}`);
+var many = (parsed, name) => parsed.manys.get(`--${name}`) ?? [];
+var HELP = { names: ["--help", "-h"], kind: "flag" };
+var NUMBER_LIKE = /^-\d+$|^-\d*\.\d+$/u;
+var quoted = (choices) => choices.map((choice2) => `'${choice2}'`).join(", ");
+var parseArgv = (argv, spec2) => {
+  const byName2 = /* @__PURE__ */ new Map();
+  for (const opt of [...spec2.opts, HELP]) for (const name of opt.names) byName2.set(name, opt);
+  const flags = /* @__PURE__ */ new Set();
+  const ones = /* @__PURE__ */ new Map();
+  const manys = /* @__PURE__ */ new Map();
+  const seen2 = [];
+  const pos = [];
+  const stray = [];
+  let rest = false;
+  for (let index2 = 0; index2 < argv.length; index2 += 1) {
+    const token2 = argv[index2] ?? "";
+    if (rest || token2 === "-" || !token2.startsWith("-") || NUMBER_LIKE.test(token2)) {
+      pos.push(token2);
+      continue;
+    }
+    if (token2 === "--") {
+      rest = true;
+      continue;
+    }
+    const equals5 = token2.startsWith("--") ? token2.indexOf("=") : -1;
+    const name = equals5 === -1 ? token2 : token2.slice(0, equals5);
+    const opt = byName2.get(name);
+    if (opt === void 0) {
+      stray.push(token2);
+      continue;
+    }
+    const key5 = opt.names[0] ?? name;
+    seen2.push(key5);
+    if (opt.kind === "flag") {
+      if (equals5 !== -1)
+        return `argument ${opt.names.join("/")}: ignored explicit argument '${token2.slice(equals5 + 1)}'`;
+      flags.add(key5);
+      continue;
+    }
+    let value3;
+    if (equals5 !== -1) value3 = token2.slice(equals5 + 1);
+    else {
+      const next = argv[index2 + 1];
+      if (next === void 0 || next.startsWith("-") && next !== "-" && !NUMBER_LIKE.test(next))
+        return `argument ${opt.names.join("/")}: expected one argument`;
+      value3 = next;
+      index2 += 1;
+    }
+    if (opt.choices !== void 0 && !opt.choices.includes(value3))
+      return `argument ${opt.names.join("/")}: invalid choice: '${value3}' (choose from ${quoted(opt.choices)})`;
+    if (opt.kind === "one") ones.set(key5, value3);
+    else manys.set(key5, [...manys.get(key5) ?? [], value3]);
+  }
+  const wanted = spec2.positionals ?? [];
+  const missing2 = wanted.slice(pos.length).filter((entry) => entry.optional !== true);
+  if (missing2.length > 0 && !flags.has("--help"))
+    return `the following arguments are required: ${missing2.map((entry) => entry.name).join(", ")}`;
+  const extra = [...stray, ...pos.slice(wanted.length)];
+  if (extra.length > 0 && !flags.has("--help")) return `unrecognized arguments: ${extra.join(" ")}`;
+  return { flags, ones, manys, pos, seen: seen2 };
+};
+var isParsed = (value3) => typeof value3 !== "string";
+
+// packages/cli/src/base.ts
 var CLI_VERSION = "0.6.0";
 var USER_AGENT = `pressbed/${CLI_VERSION}`;
 var EXIT_OK2 = 0;
@@ -67393,10 +67469,11 @@ var strOf = (value3) => isStr(value3) ? value3 : void 0;
 var recOf = (value3) => isRec2(value3) ? value3 : {};
 var listOf = (value3) => Array.isArray(value3) ? value3 : [];
 var decodeJson2 = Schema_exports.decodeUnknownOption(Schema_exports.fromJsonString(Schema_exports.Unknown));
-var parseJson2 = (text2) => decodeJson2(text2);
-var escapeAscii = (text2) => (
-  // oxlint-disable-next-line no-control-regex -- the range is the ASCII boundary
-  text2.replace(/[^\u0000-\u007f]/gu, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)
+var jsonOf = (text2) => Option_exports.getOrUndefined(decodeJson2(text2));
+var controlFree = (text2) => [...text2].every((char) => char >= " ");
+var escapeAscii = (text2) => text2.replace(
+  /[\u0080-\u{10ffff}]/gu,
+  (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`
 );
 var sortKeys = (value3) => Array.isArray(value3) ? value3.map(sortKeys) : isRec2(value3) ? Object.fromEntries(
   Object.keys(value3).sort().map((key5) => [key5, sortKeys(value3[key5])])
@@ -67405,15 +67482,76 @@ var stateJson = (value3) => `${escapeAscii(JSON.stringify(sortKeys(value3), null
 `;
 var sha256Hex2 = (data) => createHash7("sha256").update(data).digest("hex");
 var tokenUrlsafe = (bytes2 = 32) => randomBytes3(bytes2).toString("base64url");
+var emitJson = (ctx2, payload) => ctx2.out(`${JSON.stringify(payload)}
+`);
+var emitFailure = (ctx2, json2, problem) => {
+  if (json2)
+    emitJson(ctx2, {
+      ok: false,
+      category: problem.category,
+      error: problem.message,
+      ...problem.code === void 0 || problem.code === "" ? {} : { code: problem.code }
+    });
+  else ctx2.err(`${problem.message}
+`);
+  return problem.exit;
+};
+var report = (ctx2, prog, json2, problem) => {
+  if (json2) emitJson(ctx2, { ok: false, error: problem.message });
+  else ctx2.err(`${prog}: ${problem.message}
+`);
+  return problem.exit;
+};
+var usageError = (ctx2, prog, message) => {
+  ctx2.err(`${prog}: ${message}
+`);
+  return EXIT_USAGE2;
+};
+var runCommand = (ctx2, prog, argv, spec2, help, body) => {
+  const parsed = parseArgv(argv, spec2);
+  if (!isParsed(parsed)) return Effect_exports.succeed(usageError(ctx2, prog, parsed));
+  if (flag(parsed, "help")) {
+    ctx2.out(help);
+    return Effect_exports.succeed(EXIT_OK2);
+  }
+  const json2 = flag(parsed, "json");
+  return body(parsed, json2).pipe(
+    Effect_exports.catch((problem) => Effect_exports.succeed(report(ctx2, prog, json2, problem)))
+  );
+};
 var envVar = (ctx2, suffix, fallback = "") => resolveEnv(suffix, {
   environ: ctx2.env,
   default: fallback,
   warnedKeys: ctx2.warned,
   warn: (message) => Effect_exports.sync(() => ctx2.err(`${message}
 `))
-}).pipe(Effect_exports.mapError((error2) => configFailure(error2.message)));
+}).pipe(Effect_exports.mapError((conflict) => configFailure(conflict.message)));
+var errorCode = (thrown) => isRec2(thrown) && isStr(thrown["code"]) ? thrown["code"] : void 0;
 var attempt2 = (run9, onError5) => Effect_exports.try({ try: run9, catch: onError5 });
 var tryOption = (run9) => Effect_exports.runSync(Effect_exports.option(Effect_exports.try(run9)));
+var expandUser = (ctx2, path) => path === "~" ? ctx2.home : path.startsWith("~/") ? join16(ctx2.home, path.slice(2)) : path;
+var resolveReal = (ctx2, path) => {
+  const absolute = resolve9(ctx2.cwd, expandUser(ctx2, path));
+  return Option_exports.getOrElse(
+    tryOption(() => realpathSync(absolute)),
+    () => absolute
+  );
+};
+var isDirectory2 = (path) => Option_exports.exists(
+  tryOption(() => statSync2(path)),
+  (stat5) => stat5.isDirectory()
+);
+var isFile3 = (path) => Option_exports.exists(
+  tryOption(() => statSync2(path)),
+  (stat5) => stat5.isFile()
+);
+var isLink = (path) => Option_exports.exists(
+  tryOption(() => lstatSync(path)),
+  (stat5) => stat5.isSymbolicLink()
+);
+var taken = (path) => Option_exports.isSome(tryOption(() => lstatSync(path)));
+var strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+var readUtf8 = (path) => strictUtf8.decode(readFileSync3(path));
 var ensureDir2 = (dir, mode = 448) => {
   mkdirSync(dir, { recursive: true, mode });
   chmodSync(dir, mode);
@@ -67422,13 +67560,7 @@ var atomicWrite2 = (path, text2, mode) => {
   const dir = dirname6(path);
   mkdirSync(dir, { recursive: true });
   const temp = join16(dir, `.${randomBytes3(6).toString("hex")}.tmp`);
-  const fd = openSync(temp, "wx", mode);
-  try {
-    writeSync(fd, text2);
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
-  }
+  writeFileSync(temp, text2, { mode, flag: "wx", flush: true });
   chmodSync(temp, mode);
   renameSync(temp, path);
 };
@@ -67462,6 +67594,7 @@ var formatBytes2 = (count) => {
   const [size8, unit] = count < 1024 * 1024 ? [count / 1024, "KiB"] : [count / 1024 / 1024, "MiB"];
   return `${size8.toFixed(1).replace(/\.0$/u, "")} ${unit}`;
 };
+var plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 var rstripSlash = (value3) => value3.replace(/\/+$/u, "");
 var DRAFT_ID_RE2 = /^[a-z0-9]{6,32}$/u;
 var GENERATED_DRAFT_ID_RE2 = /^[a-z0-9]{12}$/u;
@@ -67484,43 +67617,29 @@ var slugProblem2 = (slug) => {
   if (RESERVED_SLUGS2.has(slug)) return `"${slug}" is reserved.`;
   return void 0;
 };
-var singleTag = (value3) => {
-  const tag2 = value3.trim().toLowerCase();
-  return TAG_RE2.test(tag2) ? Effect_exports.succeed(tag2) : Effect_exports.fail(
-    configFailure(
-      `Invalid tag '${value3.trim()}': use 1 to 32 letters, digits, dots, underscores, or hyphens.`
-    )
-  );
-};
+var isVersion = (value3, max6 = Number.MAX_SAFE_INTEGER) => typeof value3 === "number" && Number.isInteger(value3) && value3 >= 1 && value3 <= max6;
+var badTag = (word) => `Invalid tag '${word.trim()}': use 1 to 32 letters, digits, dots, underscores, or hyphens.`;
 var parseTags = (values4) => {
   const tags = [];
-  for (const value3 of values4) {
-    for (const part of value3.split(",")) {
-      const tag2 = part.trim().toLowerCase();
-      if (tag2 === "") continue;
-      if (!TAG_RE2.test(tag2))
-        return `Invalid tag '${part.trim()}': use 1 to 32 letters, digits, dots, underscores, or hyphens.`;
-      if (!tags.includes(tag2)) tags.push(tag2);
-    }
+  for (const part of values4.flatMap((value3) => value3.split(","))) {
+    const tag2 = part.trim().toLowerCase();
+    if (tag2 !== "" && !TAG_RE2.test(tag2)) return badTag(part);
+    if (tag2 !== "" && !tags.includes(tag2)) tags.push(tag2);
   }
-  if (tags.length > MAX_TAGS) return `A draft holds at most ${MAX_TAGS} tags.`;
-  return tags;
+  return tags.length > MAX_TAGS ? `A draft holds at most ${MAX_TAGS} tags.` : tags;
 };
 var parseHttpUrl = (value3, label, trimTrailingSlashes) => {
   if (!isStr(value3) || value3 === "") return `${label} is missing; provide an http(s) URL.`;
-  if (value3 !== value3.trim() || /[\\\s\u0000-\u001f\u007f]/u.test(value3))
+  if (value3 !== value3.trim() || /[\\\s\u007f]/u.test(value3) || !controlFree(value3))
     return `${label} must be an unambiguous http(s) URL without whitespace.`;
   const match10 = /^([A-Za-z][A-Za-z0-9+.-]*):(?:\/\/([^/?#]*))?([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/u.exec(value3);
   if (match10 === null) return `${label} must be an http(s) URL.`;
-  const scheme = (match10[1] ?? "").toLowerCase();
-  const netloc = match10[2] ?? "";
-  const rawPath = match10[3] ?? "";
-  const query3 = match10[4] ?? "";
-  const fragment = match10[5] ?? "";
+  const [, rawScheme = "", netloc = "", rawPath = "", query3 = "", fragment = ""] = match10;
+  const scheme = rawScheme.toLowerCase();
   const at = netloc.lastIndexOf("@");
   const hostPort = at === -1 ? netloc : netloc.slice(at + 1);
   const bracket = /^\[([^\]]*)\](?::(.*))?$/u.exec(hostPort);
-  const portMatch = bracket === null ? /^([^:]*)(?::(.*))?$/u.exec(hostPort) : bracket;
+  const portMatch = bracket ?? /^([^:]*)(?::(.*))?$/u.exec(hostPort);
   const host = (portMatch?.[1] ?? "").toLowerCase();
   const port = portMatch?.[2] ?? "";
   if (port !== "" && (!/^\d+$/u.test(port) || Number(port) > 65535) || bracket === null && hostPort.includes(":") && !/^[^:]*:\d*$/u.test(hostPort) || bracket !== null && !/^[0-9a-f:.]+$/u.test(host))
@@ -67530,26 +67649,19 @@ var parseHttpUrl = (value3, label, trimTrailingSlashes) => {
   if (at !== -1) return `${label} must not contain credentials or userinfo.`;
   if (query3 !== "" || fragment !== "") return `${label} must not contain a query or fragment.`;
   const path = trimTrailingSlashes ? rstripSlash(rawPath) : rawPath;
-  if (path.startsWith("//") || path.split("/").slice(1).some((segment) => segment === "" || segment === "." || segment === ".."))
+  const segments = path.split("/").slice(1);
+  if (path.startsWith("//") || segments.some((part) => part === "" || part === "." || part === ".."))
     return `${label} contains an ambiguous path.`;
   const shownHost = bracket === null ? host : `[${host}]`;
   const shownPort = port === "" ? "" : `:${port}`;
-  return {
-    url: `${scheme}://${shownHost}${shownPort}${path}`,
-    scheme,
-    host,
-    port,
-    path
-  };
+  return { url: `${scheme}://${shownHost}${shownPort}${path}`, scheme, host, port, path };
 };
 var isLoopbackHost = (host) => host === "localhost" || /^127(?:\.\d{1,3}){3}$/u.test(host) || host === "::1";
 var isTailscaleHost = (host) => {
   const v4 = /^100\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/u.exec(host);
-  if (v4 !== null) {
-    const second = Number(v4[1]);
-    return second >= 64 && second <= 127;
-  }
-  return host.startsWith("fd7a:115c:a1e0:");
+  if (v4 === null) return host.startsWith("fd7a:115c:a1e0:");
+  const second = Number(v4[1]);
+  return second >= 64 && second <= 127;
 };
 var originOf2 = (url) => {
   const parsed = Option_exports.getOrUndefined(tryOption(() => new URL(url)));
@@ -67572,101 +67684,35 @@ var validateBaseUrl = (base2, allowInsecureHttp) => Effect_exports.suspend(() =>
 });
 var defaultPort = (scheme) => scheme === "https" ? "443" : "80";
 var loopbackEquivalent = (actual, expected) => actual.scheme === expected.scheme && (actual.port || defaultPort(actual.scheme)) === (expected.port || defaultPort(expected.scheme)) && actual.path === expected.path && isLoopbackHost(actual.host) && isLoopbackHost(expected.host);
-var parseDraftRef2 = (value3, baseUrl2) => Effect_exports.suspend(() => {
+var bareHost = (url) => url.hostname.replace(/^\[|\]$/gu, "");
+var draftTail = (value3, url, baseUrl2) => {
+  if (baseUrl2 === void 0) return url.pathname;
+  const base2 = new URL(baseUrl2);
+  const sameHost = url.hostname === base2.hostname || isLoopbackHost(bareHost(url)) && isLoopbackHost(bareHost(base2));
+  const basePath = rstripSlash(base2.pathname);
+  if (url.protocol !== base2.protocol || url.port !== base2.port || !sameHost || !url.pathname.startsWith(`${basePath}/`))
+    return configFailure(`${value3} does not match configured Pressbed server ${baseUrl2}.`);
+  return url.pathname.slice(basePath.length);
+};
+var parseDraftRef2 = (value3, baseUrl2) => Effect_exports.gen(function* () {
   let ref2 = value3.trim();
   if (ref2.includes("://")) {
     const url = Option_exports.getOrUndefined(tryOption(() => new URL(ref2)));
-    if (url === void 0) return Effect_exports.fail(configFailure(`Not a valid URL: ${value3}`));
-    let tail = "";
-    if (baseUrl2 !== void 0) {
-      const base2 = new URL(baseUrl2);
-      const sameHost = url.hostname === base2.hostname || isLoopbackHost(url.hostname.replace(/^\[|\]$/gu, "")) && isLoopbackHost(base2.hostname.replace(/^\[|\]$/gu, ""));
-      const basePath = rstripSlash(base2.pathname);
-      const underBase = url.pathname.startsWith(`${basePath}/`);
-      if (url.protocol !== base2.protocol || url.port !== base2.port || !sameHost || !underBase)
-        return Effect_exports.fail(
-          configFailure(`${value3} does not match configured Pressbed server ${baseUrl2}.`)
-        );
-      tail = url.pathname.slice(basePath.length);
-    } else tail = url.pathname;
+    if (url === void 0) return yield* configFailure(`Not a valid URL: ${value3}`);
+    const tail = draftTail(value3, url, baseUrl2);
+    if (!isStr(tail)) return yield* tail;
     const found = /^\/d\/([^/]+)/u.exec(tail) ?? (baseUrl2 === void 0 ? /(?:^|\/)d\/([^/]+)/u.exec(tail) : null);
-    if (found === null)
-      return Effect_exports.fail(configFailure(`${value3} is not a Pressbed draft URL.`));
+    if (found === null) return yield* configFailure(`${value3} is not a Pressbed draft URL.`);
     ref2 = found[1] ?? "";
   }
   ref2 = ref2.toLowerCase();
-  return DRAFT_REF_RE3.test(ref2) ? Effect_exports.succeed(ref2) : Effect_exports.fail(configFailure("Draft ID or custom URL is invalid."));
+  if (!DRAFT_REF_RE3.test(ref2)) return yield* configFailure("Draft ID or custom URL is invalid.");
+  return ref2;
 });
 
 // packages/cli/src/connect.ts
 import { existsSync as existsSync4, lstatSync as lstatSync2, readFileSync as readFileSync5 } from "node:fs";
 import { join as join20 } from "node:path";
-
-// packages/cli/src/args.ts
-var flag = (parsed, name) => parsed.flags.has(`--${name}`);
-var one = (parsed, name) => parsed.ones.get(`--${name}`);
-var many = (parsed, name) => parsed.manys.get(`--${name}`) ?? [];
-var HELP = { names: ["--help", "-h"], kind: "flag" };
-var NUMBER_LIKE = /^-\d+$|^-\d*\.\d+$/u;
-var quoted = (choices) => choices.map((choice) => `'${choice}'`).join(", ");
-var parseArgv = (argv, spec) => {
-  const byName2 = /* @__PURE__ */ new Map();
-  for (const opt2 of [...spec.opts, HELP]) for (const name of opt2.names) byName2.set(name, opt2);
-  const flags = /* @__PURE__ */ new Set();
-  const ones = /* @__PURE__ */ new Map();
-  const manys = /* @__PURE__ */ new Map();
-  const seen2 = [];
-  const pos = [];
-  const stray = [];
-  let rest = false;
-  for (let index2 = 0; index2 < argv.length; index2 += 1) {
-    const token2 = argv[index2] ?? "";
-    if (rest || token2 === "-" || !token2.startsWith("-") || NUMBER_LIKE.test(token2)) {
-      pos.push(token2);
-      continue;
-    }
-    if (token2 === "--") {
-      rest = true;
-      continue;
-    }
-    const equals5 = token2.startsWith("--") ? token2.indexOf("=") : -1;
-    const name = equals5 === -1 ? token2 : token2.slice(0, equals5);
-    const opt2 = byName2.get(name);
-    if (opt2 === void 0) {
-      stray.push(token2);
-      continue;
-    }
-    const key5 = opt2.names[0] ?? name;
-    seen2.push(key5);
-    if (opt2.kind === "flag") {
-      if (equals5 !== -1)
-        return `argument ${opt2.names.join("/")}: ignored explicit argument '${token2.slice(equals5 + 1)}'`;
-      flags.add(key5);
-      continue;
-    }
-    let value3;
-    if (equals5 !== -1) value3 = token2.slice(equals5 + 1);
-    else {
-      const next = argv[index2 + 1];
-      if (next === void 0 || next.startsWith("-") && next !== "-" && !NUMBER_LIKE.test(next))
-        return `argument ${opt2.names.join("/")}: expected one argument`;
-      value3 = next;
-      index2 += 1;
-    }
-    if (opt2.choices !== void 0 && !opt2.choices.includes(value3))
-      return `argument ${opt2.names.join("/")}: invalid choice: '${value3}' (choose from ${quoted(opt2.choices)})`;
-    if (opt2.kind === "one") ones.set(key5, value3);
-    else manys.set(key5, [...manys.get(key5) ?? [], value3]);
-  }
-  const wanted = spec.positionals ?? [];
-  const missing2 = wanted.slice(pos.length).filter((entry) => entry.optional !== true);
-  if (missing2.length > 0 && !flags.has("--help"))
-    return `the following arguments are required: ${missing2.map((entry) => entry.name).join(", ")}`;
-  const extra = [...stray, ...pos.slice(wanted.length)];
-  if (extra.length > 0 && !flags.has("--help")) return `unrecognized arguments: ${extra.join(" ")}`;
-  return { flags, ones, manys, pos, seen: seen2 };
-};
-var isParsed = (value3) => typeof value3 !== "string";
 
 // packages/cli/src/http.ts
 import { request as httpRequest } from "node:http";
@@ -67676,7 +67722,7 @@ var send2 = (req) => Effect_exports.callback((resume) => {
   const url = new URL(req.url);
   const open4 = url.protocol === "https:" ? httpsRequest : httpRequest;
   const body = req.body === void 0 ? void 0 : Buffer.from(req.body, "utf8");
-  const call = open4(
+  const call2 = open4(
     url,
     {
       method: req.method ?? "GET",
@@ -67696,7 +67742,7 @@ var send2 = (req) => Effect_exports.callback((resume) => {
         size8 += chunk.length;
         if (size8 >= limit) response.destroy();
       });
-      const done4 = () => {
+      const done5 = () => {
         const headers = {};
         for (const [name, value3] of Object.entries(response.headers))
           headers[name] = Array.isArray(value3) ? value3.join(", ") : value3 ?? "";
@@ -67708,41 +67754,44 @@ var send2 = (req) => Effect_exports.callback((resume) => {
           })
         );
       };
-      response.on("end", done4);
-      response.on("close", done4);
+      response.on("end", done5);
+      response.on("close", done5);
       response.on(
         "error",
         () => resume(Effect_exports.fail(new NetError({ message: "response failed" })))
       );
     }
   );
-  call.setTimeout(req.timeoutMs ?? 2e4, () => {
-    call.destroy();
+  call2.setTimeout(req.timeoutMs ?? 2e4, () => {
+    call2.destroy();
     resume(Effect_exports.fail(new NetError({ message: "request timed out" })));
   });
-  call.on("error", (error2) => resume(Effect_exports.fail(new NetError({ message: error2.message }))));
-  call.end(body);
-  return Effect_exports.sync(() => call.destroy());
+  call2.on("error", (problem) => resume(Effect_exports.fail(new NetError({ message: problem.message }))));
+  call2.end(body);
+  return Effect_exports.sync(() => call2.destroy());
+});
+var sendJson = (url, req = {}) => send2({
+  url,
+  method: req.method ?? "GET",
+  headers: {
+    "Content-Type": "application/json",
+    ...req.token === void 0 || req.token === "" ? {} : { Authorization: `Bearer ${req.token}` },
+    ...req.headers
+  },
+  ...req.payload === void 0 ? {} : { body: JSON.stringify(req.payload) },
+  ...req.timeoutMs === void 0 ? {} : { timeoutMs: req.timeoutMs },
+  ...req.maxBytes === void 0 ? {} : { maxBytes: req.maxBytes }
 });
 var bodyText2 = (result4) => result4.body.toString("utf8");
 
 // packages/cli/src/manage.ts
-import {
-  closeSync as closeSync2,
-  constants as constants2,
-  existsSync as existsSync3,
-  lstatSync,
-  mkdirSync as mkdirSync2,
-  openSync as openSync2,
-  rmSync as rmSync2,
-  writeSync as writeSync2
-} from "node:fs";
+import { closeSync as closeSync2, constants as constants2, existsSync as existsSync3, mkdirSync as mkdirSync2, openSync as openSync2, rmSync as rmSync2, writeSync } from "node:fs";
 import { hostname } from "node:os";
-import { join as join19, relative, resolve as resolve10, sep as sep3 } from "node:path";
+import { join as join19, parse as parse7, relative, resolve as resolve11, sep as sep3 } from "node:path";
 
 // packages/cli/src/state.ts
 import { spawnSync } from "node:child_process";
-import { existsSync as existsSync2, readFileSync as readFileSync3, renameSync as renameSync2, rmSync } from "node:fs";
+import { existsSync as existsSync2, readFileSync as readFileSync4, renameSync as renameSync2, rmSync } from "node:fs";
 import { join as join17 } from "node:path";
 var stateDir = (ctx2) => {
   const primary = join17(ctx2.home, ".pressbed");
@@ -67750,10 +67799,10 @@ var stateDir = (ctx2) => {
   return !existsSync2(primary) && existsSync2(legacy) ? legacy : primary;
 };
 var credentialsPath = (ctx2) => join17(stateDir(ctx2), "credentials.json");
-var readText2 = (path) => Option_exports.getOrUndefined(tryOption(() => readFileSync3(path, "utf8")));
+var readText2 = (path) => Option_exports.getOrUndefined(tryOption(() => readFileSync4(path, "utf8")));
 var readCredentials = (ctx2) => {
   const text2 = readText2(credentialsPath(ctx2));
-  const data = recOf(text2 === void 0 ? void 0 : Option_exports.getOrUndefined(parseJson2(text2)));
+  const data = recOf(text2 === void 0 ? void 0 : jsonOf(text2));
   const origins = {};
   for (const [origin, entry] of Object.entries(recOf(data["origins"])))
     if (isRec2(entry)) origins[origin] = entry;
@@ -67890,13 +67939,11 @@ var lookupApiKey = (ctx2, baseUrl2, options3 = {}) => Effect_exports.gen(functio
   }
   const file2 = options3.tokenPath ?? (tokenFile !== "" ? tokenFile : join17(stateDir(ctx2), "token"));
   return yield* Effect_exports.try({
-    try: () => readFileSync3(file2, "utf8").trim(),
-    catch: (error2) => isRec2(error2) && error2["code"] === "ENOENT" ? failure(
+    try: () => readFileSync4(file2, "utf8").trim(),
+    catch: (thrown) => errorCode(thrown) === "ENOENT" ? failure(
       "configuration",
       "Pressbed token is missing; create ~/.pressbed/token, then retry.",
-      {
-        code: "missing_token"
-      }
+      { code: "missing_token" }
     ) : configFailure(
       "Pressbed token could not be read; check its permissions and UTF-8 encoding."
     )
@@ -67908,25 +67955,28 @@ var defaultBaseUrl = (ctx2) => Effect_exports.gen(function* () {
   const file2 = join17(stateDir(ctx2), "env");
   if (existsSync2(file2)) {
     const lines2 = yield* Effect_exports.try({
-      try: () => readFileSync3(file2, "utf8").split(/\r?\n/u),
+      try: () => readFileSync4(file2, "utf8").split(/\r?\n/u),
       catch: () => configFailure(
         "Pressbed configuration could not be read; check ~/.pressbed/env permissions and UTF-8."
       )
     });
-    let legacy = "";
-    for (const line3 of lines2) {
-      const text2 = line3.trim();
-      const value3 = text2.slice(text2.indexOf("=") + 1).trim().replaceAll('"', "");
-      if (text2.startsWith("PRESSBED_BASE_URL=")) return value3;
-      if (text2.startsWith("TAILPLAN_BASE_URL=") && legacy === "") legacy = value3;
-    }
-    if (legacy !== "") return legacy;
+    const values4 = (prefix) => lines2.map((line3) => line3.trim()).filter((line3) => line3.startsWith(prefix)).map((line3) => line3.slice(prefix.length).trim().replaceAll('"', ""));
+    const [pressbed] = values4("PRESSBED_BASE_URL=");
+    if (pressbed !== void 0) return pressbed;
+    const legacy = values4("TAILPLAN_BASE_URL=").find((value3) => value3 !== "");
+    if (legacy !== void 0) return legacy;
   }
   const ip = Option_exports.getOrUndefined(
     tryOption(() => spawnSync("tailscale", ["ip", "-4"], { encoding: "utf8", timeout: 3e3 }))
   );
   const address = ip?.status === 0 ? (ip.stdout.split(/\r?\n/u)[0] ?? "").trim() : "";
   return address === "" ? "http://127.0.0.1:9127" : `http://${address}:9127`;
+});
+var baseUrlFor = (ctx2, flagged, allowInsecureHttp) => Effect_exports.gen(function* () {
+  const configured = flagged ?? (yield* Effect_exports.gen(function* () {
+    return (yield* envVar(ctx2, "BASE_URL")) || (yield* defaultBaseUrl(ctx2));
+  }).pipe(Effect_exports.mapError((problem) => configFailure(problem.message, EXIT_USAGE2))));
+  return yield* validateBaseUrl(configured, allowInsecureHttp);
 });
 var bindingPath = (ctx2, baseUrl2, source) => join17(stateDir(ctx2), "drafts", `${sha256Hex2(`${rstripSlash(baseUrl2)}
 ${source}`)}.json`);
@@ -67940,12 +67990,15 @@ var mappingFailure = (detail) => failure(
   "mapping",
   `Draft mapping error: ${detail} Fix or move ~/.pressbed/drafts.json, then retry.`
 );
+var legacyFiles = (ctx2) => {
+  const text2 = readText2(join17(stateDir(ctx2), "drafts.json"));
+  return recOf(recOf(text2 === void 0 ? void 0 : jsonOf(text2))["files"]);
+};
 var validEntry = (entry) => {
   const id2 = entry["draftId"];
   const version = entry["versionNumber"];
-  if (!isStr(id2) || !DRAFT_ID_RE2.test(id2)) return void 0;
-  if (!isStr(entry["publicUrl"])) return void 0;
-  if (typeof version !== "number" || !Number.isInteger(version) || version < 1) return void 0;
+  if (!isStr(id2) || !DRAFT_ID_RE2.test(id2) || !isStr(entry["publicUrl"]) || !isVersion(version))
+    return void 0;
   return {
     draftId: id2,
     publicUrl: entry["publicUrl"],
@@ -67957,42 +68010,27 @@ var readBinding = (ctx2, baseUrl2, source) => Effect_exports.gen(function* () {
   const path = bindingPath(ctx2, baseUrl2, source);
   const text2 = readText2(path);
   if (text2 !== void 0) {
-    const data2 = Option_exports.getOrUndefined(parseJson2(text2));
-    if (!isRec2(data2)) {
-      moveAside(
-        ctx2,
-        path,
-        isStr(text2) && data2 === void 0 ? "was not valid JSON." : "had invalid state."
-      );
+    const data = jsonOf(text2);
+    if (!isRec2(data)) {
+      moveAside(ctx2, path, data === void 0 ? "was not valid JSON." : "had invalid state.");
       return void 0;
     }
-    const entry2 = validEntry(data2);
+    const entry2 = validEntry(data);
     if (entry2 === void 0) {
       moveAside(ctx2, path, "had invalid state.");
       return yield* mappingFailure("the saved mapping for this file is not valid.");
     }
     return entry2;
   }
-  const legacy = readText2(join17(stateDir(ctx2), "drafts.json"));
-  if (legacy === void 0) return void 0;
-  const data = recOf(Option_exports.getOrUndefined(parseJson2(legacy)));
-  const entry = recOf(recOf(data["files"])[source]);
+  const entry = recOf(legacyFiles(ctx2)[source]);
   if (Object.keys(entry).length === 0) return void 0;
   const apiUrl = strOf(entry["apiUrl"]);
   if (apiUrl !== void 0 && rstripSlash(apiUrl) !== rstripSlash(baseUrl2)) return void 0;
   const valid = validEntry(entry);
   return valid ?? (yield* mappingFailure("the legacy mapping for this file is not valid."));
 });
-var hasLegacyDrafts = (ctx2) => {
-  const text2 = readText2(join17(stateDir(ctx2), "drafts.json"));
-  return text2 !== void 0 && Object.keys(recOf(recOf(Option_exports.getOrUndefined(parseJson2(text2)))["files"])).length > 0;
-};
-var legacyGeneratedMapping = (ctx2, generated) => {
-  const text2 = readText2(join17(stateDir(ctx2), "drafts.json"));
-  if (text2 === void 0) return void 0;
-  const entry = recOf(recOf(recOf(Option_exports.getOrUndefined(parseJson2(text2)))["files"])[generated]);
-  return validEntry(entry);
-};
+var hasLegacyDrafts = (ctx2) => Object.keys(legacyFiles(ctx2)).length > 0;
+var legacyGeneratedMapping = (ctx2, generated) => validEntry(recOf(legacyFiles(ctx2)[generated]));
 var saveBinding = (ctx2, baseUrl2, source, binding, file2) => attempt2(
   () => {
     ensureDir2(join17(stateDir(ctx2), "drafts"));
@@ -68015,8 +68053,8 @@ var saveBinding = (ctx2, baseUrl2, source, binding, file2) => attempt2(
 
 // packages/cli/src/upload.ts
 import { spawnSync as spawnSync2 } from "node:child_process";
-import { readFileSync as readFileSync4, readdirSync as readdirSync3, realpathSync, statSync as statSync3 } from "node:fs";
-import { basename as basename3, join as join18, resolve as resolve9 } from "node:path";
+import { readdirSync as readdirSync3 } from "node:fs";
+import { basename as basename3, join as join18, resolve as resolve10 } from "node:path";
 var VISIBILITIES2 = ["private", "workspace", "authenticated", "link"];
 var GRANT_ROLES2 = ["viewer", "editor"];
 var UPLOAD_USAGE = `usage: pressbed [upload] [FILE] [options]
@@ -68054,77 +68092,37 @@ sweep-expired, open, export-capsule, list-public, ui. Use COMMAND --help.
 `;
 var UPLOAD_SPEC = {
   opts: [
-    { names: ["--files-json"], kind: "one" },
+    ...opts("one", "files-json"),
     { names: ["--base-url", "--api-url"], kind: "one" },
-    { names: ["--slug"], kind: "one" },
-    { names: ["--description"], kind: "one" },
-    { names: ["--theme"], kind: "one" },
-    { names: ["--document-type"], kind: "one" },
-    { names: ["--typography"], kind: "one" },
-    { names: ["--layout"], kind: "one" },
-    { names: ["--mode"], kind: "one", choices: ["auto", "light", "dark"] },
-    { names: ["--metadata-file"], kind: "one" },
-    { names: ["--workspace"], kind: "one" },
-    { names: ["--visibility"], kind: "one", choices: VISIBILITIES2 },
-    { names: ["--grant-email"], kind: "many" },
-    { names: ["--grant-tailscale"], kind: "many" },
-    { names: ["--grant-group"], kind: "many" },
-    { names: ["--grant-role"], kind: "one", choices: GRANT_ROLES2 },
-    { names: ["--tag"], kind: "many" },
-    { names: ["--favorite"], kind: "flag" },
-    { names: ["--json"], kind: "flag" },
-    { names: ["--allow-insecure-http"], kind: "flag" },
-    { names: ["--draft"], kind: "one" },
-    { names: ["--new"], kind: "flag" }
+    ...opts("one", "slug", "description", "theme", "document-type", "typography", "layout"),
+    choice("mode", ["auto", "light", "dark"]),
+    ...opts("one", "metadata-file", "workspace"),
+    choice("visibility", VISIBILITIES2),
+    ...opts("many", "grant-email", "grant-tailscale", "grant-group"),
+    choice("grant-role", GRANT_ROLES2),
+    ...opts("many", "tag"),
+    ...opts("flag", "favorite", "json", "allow-insecure-http"),
+    ...opts("one", "draft"),
+    ...opts("flag", "new")
   ],
   positionals: [{ name: "file", optional: true }]
 };
-var emitFailure = (ctx2, json2, problem) => {
-  if (json2) {
-    ctx2.out(
-      `${JSON.stringify({
-        ok: false,
-        category: problem.category,
-        error: problem.message,
-        ...problem.code === void 0 || problem.code === "" ? {} : { code: problem.code }
-      })}
-`
-    );
-  } else ctx2.err(`${problem.message}
-`);
-  return problem.exit;
-};
-var SUCCESS_KEYS = [
-  "rawUrl",
-  "shareUrl",
-  "versionUrl",
-  "versionId",
-  "fileSha256",
-  "contentHash",
-  "totalBytes",
-  "requestId",
-  "theme",
-  "slug",
-  "unchanged",
-  "pages"
-];
+var SUCCESS_KEYS = "rawUrl shareUrl versionUrl versionId fileSha256 contentHash totalBytes requestId theme slug unchanged pages".split(
+  " "
+);
 var emitSuccess = (ctx2, json2, result4) => {
   const warnings = listOf(result4["warnings"]).filter(isStr);
   const version = result4["versionNumber"];
   if (json2) {
-    const extra = {};
-    for (const key5 of SUCCESS_KEYS) if (key5 in result4) extra[key5] = result4[key5];
-    ctx2.out(
-      `${JSON.stringify({
-        ok: true,
-        draftId: result4["draftId"],
-        publicUrl: result4["publicUrl"],
-        versionNumber: version,
-        warnings,
-        ...extra
-      })}
-`
-    );
+    const extra = SUCCESS_KEYS.filter((key5) => key5 in result4).map((key5) => [key5, result4[key5]]);
+    emitJson(ctx2, {
+      ok: true,
+      draftId: result4["draftId"],
+      publicUrl: result4["publicUrl"],
+      versionNumber: version,
+      warnings,
+      ...Object.fromEntries(extra)
+    });
     return;
   }
   if (result4["unchanged"] === true)
@@ -68150,24 +68148,6 @@ var emitSuccess = (ctx2, json2, result4) => {
   for (const warning of warnings) ctx2.err(`Warning: ${warning}
 `);
 };
-var expandUser = (ctx2, path) => path === "~" ? ctx2.home : path.startsWith("~/") ? join18(ctx2.home, path.slice(2)) : path;
-var resolveReal = (ctx2, path) => {
-  const absolute = resolve9(ctx2.cwd, expandUser(ctx2, path));
-  return Option_exports.getOrElse(
-    tryOption(() => realpathSync(absolute)),
-    () => absolute
-  );
-};
-var isDirectory2 = (path) => Option_exports.getOrElse(
-  tryOption(() => statSync3(path).isDirectory()),
-  () => false
-);
-var isFile3 = (path) => Option_exports.getOrElse(
-  tryOption(() => statSync3(path).isFile()),
-  () => false
-);
-var strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-var readUtf8 = (path) => strictUtf8.decode(readFileSync4(path));
 var readHtmlFolder = (directory) => {
   const pages = [];
   const walk4 = (current, prefix) => {
@@ -68189,12 +68169,10 @@ var readHtmlFolder = (directory) => {
 var loadFilesJson = (path) => Effect_exports.gen(function* () {
   const text2 = yield* Effect_exports.try({
     try: () => readUtf8(path),
-    catch: (error2) => isRec2(error2) && isStr(error2["message"]) ? error2["message"] : "unreadable"
+    catch: (thrown) => isRec2(thrown) && isStr(thrown["message"]) ? thrown["message"] : "unreadable"
   });
-  const data = yield* Option_exports.match(parseJson2(text2), {
-    onNone: () => Effect_exports.fail("Expecting value"),
-    onSome: Effect_exports.succeed
-  });
+  const data = jsonOf(text2);
+  if (data === void 0) return yield* Effect_exports.fail("Expecting value");
   const files = isRec2(data) ? data["files"] : data;
   const filename = isRec2(data) ? strOf(data["filename"]) : void 0;
   if (!Array.isArray(files) || files.length === 0)
@@ -68226,20 +68204,24 @@ var tagsForUpload = (tags, defaults2, newDraft) => {
     return [.../* @__PURE__ */ new Set([...tags, ...defaults2])].slice(0, MAX_TAGS);
   return tags.length > 0 ? [...tags] : void 0;
 };
+var GRANT_KINDS = [
+  ["email", "email"],
+  ["tailscale", "tailscale_login"],
+  ["group", "group"]
+];
+var grantsOf = (parsed, verb) => GRANT_KINDS.flatMap(
+  ([word, type]) => many(parsed, `${verb}-${word}`).map((value3) => ({ type, value: value3 }))
+);
 var sharingOptions = (parsed) => {
-  const sharing = {};
   const workspace = one(parsed, "workspace");
   const visibility = one(parsed, "visibility");
-  if (workspace !== void 0) sharing["workspace"] = workspace;
-  if (visibility !== void 0) sharing["visibility"] = visibility;
   const role = one(parsed, "grant-role") ?? "viewer";
-  const grants = [
-    ["email", many(parsed, "grant-email")],
-    ["tailscale_login", many(parsed, "grant-tailscale")],
-    ["group", many(parsed, "grant-group")]
-  ].flatMap(([type, values4]) => values4.map((value3) => ({ type, value: value3, role })));
-  if (grants.length > 0) sharing["grants"] = grants;
-  return sharing;
+  const grants = grantsOf(parsed, "grant").map((grant) => ({ ...grant, role }));
+  return {
+    ...workspace === void 0 ? {} : { workspace },
+    ...visibility === void 0 ? {} : { visibility },
+    ...grants.length > 0 ? { grants } : {}
+  };
 };
 var git = (cwd, ...args2) => {
   const run9 = tryOption(
@@ -68294,7 +68276,7 @@ var safeDetail = (value3, token2) => {
   return text2.length > 160 ? `${text2.slice(0, 157)}...` : text2;
 };
 var errorDetail = (status, body, token2) => {
-  const data = Option_exports.getOrUndefined(parseJson2(body));
+  const data = jsonOf(body);
   if (!isRec2(data)) return { detail: `HTTP ${status}`, code: void 0 };
   const rawCode = strOf(data["code"]);
   const code = rawCode !== void 0 && /^[a-z0-9_-]{1,64}$/u.test(rawCode) ? rawCode : void 0;
@@ -68305,27 +68287,26 @@ var errorDetail = (status, body, token2) => {
     return { detail: safeDetail(message, token2), code };
   return { detail: `HTTP ${status}`, code };
 };
-var uploadCategory = (status) => status === 401 || status === 403 ? "authentication" : status === 413 ? "size" : status === 404 ? "missing draft" : status === 409 ? "conflict" : status === 400 || status === 411 || status === 422 ? "validation" : status >= 500 ? "server unavailable" : "request rejected";
+var CATEGORIES2 = {
+  400: "validation",
+  401: "authentication",
+  403: "authentication",
+  404: "missing draft",
+  409: "conflict",
+  411: "validation",
+  413: "size",
+  422: "validation"
+};
+var uploadCategory = (status) => CATEGORIES2[status] ?? (status >= 500 ? "server unavailable" : "request rejected");
 var uploadFailure = (category, detail, extra = {}) => failure(category, `Upload failed (${category}): ${detail}`, { ...extra, detail });
 var protocolFailure = (detail = "server returned an invalid success response") => uploadFailure("protocol", detail);
 var MAX_ATTEMPTS = 3;
 var callUpload = (base2, token2, payload) => {
-  const body = JSON.stringify(payload);
-  const key5 = tokenUrlsafe(32);
+  const headers = { "Idempotency-Key": tokenUrlsafe(32), "User-Agent": USER_AGENT };
   const once = (attemptNo) => {
     const retry6 = (delayMs) => Effect_exports.sleep(Duration_exports.millis(delayMs)).pipe(Effect_exports.flatMap(() => once(attemptNo + 1)));
     const backoff = 250 * 2 ** (attemptNo - 1);
-    return send2({
-      url: `${base2}/api/uploads`,
-      method: "POST",
-      body,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token2}`,
-        "Idempotency-Key": key5,
-        "User-Agent": USER_AGENT
-      }
-    }).pipe(
+    return sendJson(`${base2}/api/uploads`, { method: "POST", token: token2, payload, headers }).pipe(
       Effect_exports.matchEffect({
         onFailure: () => attemptNo === MAX_ATTEMPTS ? Effect_exports.fail(
           uploadFailure("server unavailable", "network request failed after bounded retries")
@@ -68336,9 +68317,9 @@ var callUpload = (base2, token2, payload) => {
             return Effect_exports.fail(
               protocolFailure(`upload endpoint returned HTTP ${status}; redirects are not allowed`)
             );
-          const text2 = response.body.toString("utf8");
+          const text2 = bodyText2(response);
           if (status < 400) {
-            const data = Option_exports.getOrUndefined(parseJson2(text2));
+            const data = jsonOf(text2);
             return isRec2(data) ? Effect_exports.succeed(data) : Effect_exports.fail(
               uploadFailure("server unavailable", "server returned an invalid response")
             );
@@ -68361,15 +68342,12 @@ var callUpload = (base2, token2, payload) => {
 };
 var slugMayNameExistingDraft = (ctx2, base2, slug) => lookupApiKey(ctx2, base2).pipe(
   Effect_exports.flatMap(
-    (token2) => send2({
-      url: `${base2}/api/check`,
-      method: "POST",
-      body: JSON.stringify({ slug }),
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token2}` }
-    }).pipe(Effect_exports.mapError(() => configFailure("network")))
+    (token2) => sendJson(`${base2}/api/check`, { method: "POST", token: token2, payload: { slug } }).pipe(
+      Effect_exports.mapError(() => configFailure("network"))
+    )
   ),
   Effect_exports.map((response) => {
-    const report2 = Option_exports.getOrUndefined(parseJson2(response.body.toString("utf8")));
+    const report2 = jsonOf(bodyText2(response));
     return !(isRec2(report2) && recOf(report2["slug"])["status"] === "available");
   }),
   Effect_exports.orElseSucceed(() => true)
@@ -68395,9 +68373,7 @@ var validateUploadResult = (result4, base2, allowInsecureHttp) => Effect_exports
   if (!matches) return yield* protocolFailure();
   if ("shareUrl" in result4 && result4["shareUrl"] !== `${rstripSlash(String(publicUrl))}/share`)
     return yield* protocolFailure("server returned an invalid share URL");
-  const version = result4["versionNumber"];
-  if (typeof version !== "number" || !Number.isInteger(version) || version <= 0)
-    return yield* protocolFailure();
+  if (!isVersion(result4["versionNumber"])) return yield* protocolFailure();
   const warnings = result4["warnings"] ?? [];
   if (!Array.isArray(warnings) || warnings.some((item) => !isStr(item)))
     return yield* protocolFailure();
@@ -68407,17 +68383,16 @@ var verifyFailure = (detail) => failure("verification", `Verification failed: ${
 var repr = (value3) => value3 === void 0 ? "None" : `'${value3}'`;
 var TITLE_RE2 = /<title\b[^>]*>(.*?)<\/title\s*>/isu;
 var checkHeaders = (headers) => {
-  const contentType = headers["content-type"];
-  if (contentType === void 0 || (contentType.split(";")[0] ?? "").trim().toLowerCase() !== "text/html")
+  const words2 = (name, separator) => (headers[name] ?? "").split(separator).map((part) => part.trim().toLowerCase());
+  if (words2("content-type", ";")[0] !== "text/html")
     return "read-back Content-Type is not text/html";
+  if (!words2("cache-control", ",").includes("no-store"))
+    return `read-back security header Cache-Control was ${repr(headers["cache-control"])}, expected 'no-store'`;
   const exact = [
     ["X-Content-Type-Options", "nosniff"],
     ["Referrer-Policy", "no-referrer"],
     ["X-Frame-Options", "DENY"]
   ];
-  const cache2 = headers["cache-control"];
-  if (cache2 === void 0 || !cache2.split(",").some((part) => part.trim().toLowerCase() === "no-store"))
-    return `read-back security header Cache-Control was ${repr(cache2)}, expected 'no-store'`;
   for (const [name, expected] of exact) {
     const actual = headers[name.toLowerCase()];
     if (actual !== expected)
@@ -68507,31 +68482,14 @@ var safeStem = (source) => {
   const stem = dot > 0 ? name.slice(0, dot) : name;
   return stem.replace(/[^A-Za-z0-9_.-]+/gu, "-").replace(/^-+|-+$/gu, "") || "draft";
 };
-var publishLocked = (ctx2, input) => Effect_exports.gen(function* () {
-  const { source, base: base2 } = input;
-  const staged = STAGED_UPLOAD_RE.test(source);
-  const isFolder = input.files !== void 0 || isDirectory2(source);
-  const isHtml = isFolder || /\.html?$/iu.test(source);
-  if (isHtml && [input.theme, input.documentType, input.layout, input.typography, input.mode].some(
-    (value3) => value3 !== void 0
-  ))
-    return yield* failure("theme", "Theme options require Markdown or text input.");
-  let uploadFiles = input.files;
-  if (uploadFiles === void 0 && isDirectory2(source)) {
-    const found = yield* attempt2(
-      () => readHtmlFolder(source),
-      () => failure("file", "Cannot read UTF-8 HTML files in folder.")
-    );
-    if (found.length === 0) return yield* failure("file", `No .html files found in ${source}`);
-    uploadFiles = found;
-  }
-  let contentRequest;
+var readSource = (input, isHtml) => Effect_exports.gen(function* () {
+  const { source } = input;
   if (!isHtml) {
     const content = yield* attempt2(
       () => readUtf8(source),
       () => failure("file", "Cannot read UTF-8 input.")
     );
-    contentRequest = {
+    const fields = {
       content,
       filename: basename3(source),
       format: source.toLowerCase().endsWith(".txt") ? "text" : "markdown",
@@ -68541,17 +68499,33 @@ var publishLocked = (ctx2, input) => Effect_exports.gen(function* () {
       ...input.typography === void 0 ? {} : { typography: input.typography },
       ...input.mode === void 0 ? {} : { mode: input.mode }
     };
+    return { fields, expected: "", rendered: true };
   }
-  let expected = "";
-  if (uploadFiles !== void 0) {
-    const index2 = uploadFiles.find((page) => page["path"] === "index.html");
-    expected = strOf(index2?.["html"]) ?? "";
-  } else if (contentRequest === void 0) {
-    expected = yield* Effect_exports.try({
-      try: () => readUtf8(source),
-      catch: (error2) => errorCode(error2) === void 0 && !isFile3(source) ? failure("file", "Could not read the input; check file permissions, then retry.") : failure("file", "Input file is not valid UTF-8; convert it to UTF-8, then retry.")
-    });
+  const files = input.files ?? (isDirectory2(source) ? yield* attempt2(
+    () => readHtmlFolder(source),
+    () => failure("file", "Cannot read UTF-8 HTML files in folder.")
+  ) : void 0);
+  if (files !== void 0) {
+    if (files.length === 0) return yield* failure("file", `No .html files found in ${source}`);
+    const index2 = files.find((page) => page["path"] === "index.html");
+    return { fields: { files }, expected: strOf(index2?.["html"]) ?? "", rendered: false };
   }
+  const html = yield* Effect_exports.try({
+    try: () => readUtf8(source),
+    catch: (thrown) => errorCode(thrown) === void 0 && !isFile3(source) ? failure("file", "Could not read the input; check file permissions, then retry.") : failure("file", "Input file is not valid UTF-8; convert it to UTF-8, then retry.")
+  });
+  return { fields: { html }, expected: html, rendered: false };
+});
+var publishLocked = (ctx2, input) => Effect_exports.gen(function* () {
+  const { source, base: base2 } = input;
+  const staged = STAGED_UPLOAD_RE.test(source);
+  const isFolder = input.files !== void 0 || isDirectory2(source);
+  const isHtml = isFolder || /\.html?$/iu.test(source);
+  if (isHtml && [input.theme, input.documentType, input.layout, input.typography, input.mode].some(
+    (value3) => value3 !== void 0
+  ))
+    return yield* failure("theme", "Theme options require Markdown or text input.");
+  const { fields, expected, rendered } = yield* readSource(input, isHtml);
   const binding = staged ? void 0 : yield* readBinding(ctx2, base2, source);
   const mappedId = binding?.draftId;
   if (!staged && input.explicitDraftId === void 0 && !input.forceNew && input.slug === void 0 && mappedId === void 0 && !isFolder && hasLegacyDrafts(ctx2) && /\.(md|txt)$/iu.test(source)) {
@@ -68584,12 +68558,10 @@ var publishLocked = (ctx2, input) => Effect_exports.gen(function* () {
       filename: input.filenameOverride ?? basename3(source),
       draftId: selected ?? null
     };
-    if (uploadFiles !== void 0) payload["files"] = uploadFiles;
-    else if (contentRequest !== void 0) Object.assign(payload, contentRequest);
-    else payload["html"] = expected;
+    Object.assign(payload, fields);
     if (input.slug !== void 0) payload["slug"] = input.slug;
     if (input.description !== void 0) payload["description"] = input.description;
-    payload["metadata"] = input.metadata ?? collectProvenance(ctx2, isDirectory2(source) ? source : resolve9(source, ".."));
+    payload["metadata"] = input.metadata ?? collectProvenance(ctx2, isDirectory2(source) ? source : resolve10(source, ".."));
     Object.assign(payload, input.sharing);
     if (tags !== void 0) payload["tags"] = tags;
     if (input.favorite) payload["favorite"] = true;
@@ -68625,10 +68597,11 @@ var publishLocked = (ctx2, input) => Effect_exports.gen(function* () {
       )
     );
   const publicUrl = String(result4["publicUrl"]);
-  const needsAuth = ![void 0, null, "link"].includes(result4["visibility"]) || result4["viewerAuthMode"] === "session";
+  const visibility = result4["visibility"] ?? "link";
+  const needsAuth = visibility !== "link" || result4["viewerAuthMode"] === "session";
   const readToken = needsAuth && originOf2(publicUrl) === originOf2(base2) ? yield* lookupApiKey(ctx2, base2).pipe(Effect_exports.catch(() => Effect_exports.succeed(""))) : void 0;
   const contentUrl = `${rstripSlash(publicUrl)}/v/${String(result4["versionNumber"])}/content`;
-  if (contentRequest !== void 0) {
+  if (rendered) {
     const digest = result4["fileSha256"];
     if (!isStr(digest)) return yield* verifyFailure("Server omitted rendered content checksum");
     yield* verifyReadback(contentUrl, { sha256: digest }, readToken);
@@ -68642,7 +68615,6 @@ var publishLocked = (ctx2, input) => Effect_exports.gen(function* () {
   }
   return result4;
 });
-var errorCode = (error2) => isRec2(error2) && isStr(error2["code"]) ? error2["code"] : void 0;
 var publish2 = (ctx2, input, json2) => {
   const staged = STAGED_UPLOAD_RE.test(input.source);
   const body = publishLocked(ctx2, input);
@@ -68712,16 +68684,12 @@ var uploadMain = (ctx2, argv) => {
         return yield* stop("file", "Unsupported file type; use .md, .txt, .html, or .htm.");
     }
     const allowInsecureHttp = flag(parsed, "allow-insecure-http");
-    const flagged = one(parsed, "base-url");
-    const configured = flagged ?? (yield* Effect_exports.gen(function* () {
-      return (yield* envVar(ctx2, "BASE_URL")) || (yield* defaultBaseUrl(ctx2));
-    }).pipe(Effect_exports.mapError((problem) => configFailure(problem.message, EXIT_USAGE2))));
-    const base2 = yield* validateBaseUrl(configured, allowInsecureHttp);
+    const base2 = yield* baseUrlFor(ctx2, one(parsed, "base-url"), allowInsecureHttp);
     let metadata;
     const metadataFile = one(parsed, "metadata-file");
     if (metadataFile !== void 0 && metadataFile !== "") {
-      const text2 = tryOption(() => readUtf8(resolve9(ctx2.cwd, expandUser(ctx2, metadataFile))));
-      const data = Option_exports.isSome(text2) ? Option_exports.getOrUndefined(parseJson2(text2.value)) : void 0;
+      const text2 = tryOption(() => readUtf8(resolve10(ctx2.cwd, expandUser(ctx2, metadataFile))));
+      const data = Option_exports.isSome(text2) ? jsonOf(text2.value) : void 0;
       if (!isRec2(data)) return yield* stop("file", "Metadata file must contain a JSON object.");
       metadata = data;
     }
@@ -68756,100 +68724,65 @@ var uploadMain = (ctx2, argv) => {
 };
 
 // packages/cli/src/manage.ts
-var MANAGEMENT_COMMANDS = /* @__PURE__ */ new Set([
-  "auth",
-  "whoami",
-  "list",
-  "history",
-  "keys",
-  "disable",
-  "enable",
-  "delete",
-  "themes",
-  "typography",
-  "check",
-  "favorite",
-  "unfavorite",
-  "download",
-  "share",
-  "tag",
-  "archive",
-  "unarchive"
-]);
+var MANAGEMENT_COMMANDS = new Set(
+  "auth whoami list history keys disable enable delete themes typography check favorite unfavorite download share tag archive unarchive".split(
+    " "
+  )
+);
+var HELP2 = `usage: pressbed COMMAND [options]
+Commands: ${[...MANAGEMENT_COMMANDS].join(", ")}.
+`;
 var GENERIC = "Request failed. Check credentials, configuration, and connectivity.";
 var LIST_VIEWS = ["active", "favorites", "living", "shared", "archived", "all"];
 var LIST_SORTS = ["updated", "living", "favorited", "created", "title", "relevance"];
 var generic = () => failure("management", GENERIC);
-var opt = (kind, names, choices) => choices === void 0 ? { names, kind } : { names, kind, choices };
 var COMMON2 = [
-  opt("one", ["--base-url", "--api-url"]),
-  opt("flag", ["--json"]),
-  opt("flag", ["--allow-insecure-http"])
+  { names: ["--base-url", "--api-url"], kind: "one" },
+  ...opts("flag", "json", "allow-insecure-http")
 ];
+var spec = (extra = [], positionals = []) => ({ opts: [...COMMON2, ...extra], positionals });
 var DRAFT = [{ name: "draft" }];
-var specFor = (command2, action) => {
-  const withCommon = (extra, positionals) => positionals === void 0 ? { opts: [...COMMON2, ...extra] } : { opts: [...COMMON2, ...extra], positionals };
-  const plain2 = withCommon([]);
-  const draftOnly = withCommon([], DRAFT);
-  const table = {
-    whoami: plain2,
-    themes: plain2,
-    typography: plain2,
-    list: withCommon([
-      opt("one", ["--tag"]),
-      opt("one", ["--view"], LIST_VIEWS),
-      opt("one", ["--q"]),
-      opt("one", ["--sort"], LIST_SORTS),
-      opt("one", ["--dir"], ["asc", "desc"]),
-      opt("one", ["--repo"]),
-      opt("flag", ["--archived"])
-    ]),
-    tag: withCommon(
-      [opt("many", ["--add"]), opt("many", ["--remove"]), opt("one", ["--set"])],
-      DRAFT
-    ),
-    check: withCommon(
-      [opt("one", ["--slug"]), opt("one", ["--files-json"])],
-      [{ name: "file", optional: true }]
-    ),
-    disable: withCommon([opt("one", ["--reason"])], DRAFT),
-    history: draftOnly,
-    enable: draftOnly,
-    delete: draftOnly,
-    favorite: draftOnly,
-    unfavorite: draftOnly,
-    archive: draftOnly,
-    unarchive: draftOnly,
-    download: withCommon([opt("flag", ["--print-source"])], DRAFT),
-    share: withCommon(
-      [
-        opt("one", ["--visibility"], VISIBILITIES2),
-        opt("one", ["--workspace"]),
-        opt("many", ["--grant-email"]),
-        opt("many", ["--grant-tailscale"]),
-        opt("many", ["--grant-group"]),
-        opt("one", ["--role"], GRANT_ROLES2),
-        opt("many", ["--revoke-email"]),
-        opt("many", ["--revoke-tailscale"]),
-        opt("many", ["--revoke-group"])
-      ],
-      DRAFT
-    )
-  };
-  const nested2 = {
-    auth: {
-      login: withCommon([opt("flag", ["--device"]), opt("one", ["--client-name"])]),
-      set: withCommon([], [{ name: "key", optional: true }]),
-      logout: plain2
-    },
-    keys: {
-      list: plain2,
-      create: withCommon([], [{ name: "name" }]),
-      revoke: withCommon([], [{ name: "key_id" }])
-    }
-  };
-  const group = nested2[command2];
-  return group === void 0 ? table[command2] : action === void 0 ? void 0 : group[action];
+var SPECS = {
+  whoami: spec(),
+  themes: spec(),
+  typography: spec(),
+  list: spec([
+    ...opts("one", "tag", "q", "repo"),
+    choice("view", LIST_VIEWS),
+    choice("sort", LIST_SORTS),
+    choice("dir", ["asc", "desc"]),
+    ...opts("flag", "archived")
+  ]),
+  tag: spec([...opts("many", "add", "remove"), ...opts("one", "set")], DRAFT),
+  check: spec(opts("one", "slug", "files-json"), [{ name: "file", optional: true }]),
+  disable: spec(opts("one", "reason"), DRAFT),
+  ...Object.fromEntries(
+    "history enable delete favorite unfavorite archive unarchive".split(" ").map((name) => [name, spec([], DRAFT)])
+  ),
+  download: spec(opts("flag", "print-source"), DRAFT),
+  share: spec(
+    [
+      choice("visibility", VISIBILITIES2),
+      choice("role", GRANT_ROLES2),
+      ...opts("one", "workspace"),
+      ...opts(
+        "many",
+        "grant-email",
+        "grant-tailscale",
+        "grant-group",
+        "revoke-email",
+        "revoke-tailscale",
+        "revoke-group"
+      )
+    ],
+    DRAFT
+  ),
+  "auth login": spec([...opts("flag", "device"), ...opts("one", "client-name")]),
+  "auth set": spec([], [{ name: "key", optional: true }]),
+  "auth logout": spec(),
+  "keys list": spec(),
+  "keys create": spec([], [{ name: "name" }]),
+  "keys revoke": spec([], [{ name: "key_id" }])
 };
 var ACTIONS = {
   auth: ["login", "set", "logout"],
@@ -68882,34 +68815,21 @@ var makeRequest = (ctx2, base2) => (req) => Effect_exports.gen(function* () {
       () => Effect_exports.succeed("")
     )
   ));
-  const reply = yield* send2({
-    url: base2 + req.path,
-    method: req.method ?? "GET",
-    headers: {
-      "Content-Type": "application/json",
-      ...credential2 === "" ? {} : { Authorization: `Bearer ${credential2}` }
-    },
-    ...req.payload === void 0 ? {} : { body: JSON.stringify(req.payload) }
+  const reply = yield* sendJson(base2 + req.path, {
+    method: req.method,
+    token: credential2,
+    payload: req.payload
   });
   const text2 = bodyText2(reply);
   if (reply.status >= 300)
     return yield* configFailure(errorDetail(reply.status, text2, credential2).detail);
-  const data = Option_exports.getOrUndefined(parseJson2(text2));
+  const data = jsonOf(text2);
   if (data === void 0) return yield* generic();
   if (!isRec2(data)) return yield* configFailure("Server returned an invalid response.");
   return data;
 });
-var readCredential = (ctx2, base2, optional6) => lookupApiKey(ctx2, base2).pipe(
-  Effect_exports.catchIf(
-    (problem) => optional6 && problem.code === "missing_token",
-    () => Effect_exports.succeed("")
-  )
-);
 var defaultClientName = () => `pressbed CLI on ${hostname().slice(0, 60) || "this computer"}`;
-var keyIsSafe = (key5) => (
-  // oxlint-disable-next-line no-control-regex -- reject control characters in a key
-  isStr(key5) && key5 !== "" && !/\s/u.test(key5) && !/[\u0000-\u001f]/u.test(key5)
-);
+var keyIsSafe = (key5) => isStr(key5) && key5 !== "" && !/\s/u.test(key5) && controlFree(key5);
 var deviceLogin = (ctx2, request3, clientName, onBadKey) => Effect_exports.gen(function* () {
   const started = yield* request3("/api/auth/cli/start", "POST", { clientName });
   const link4 = strOf(started["verificationUriComplete"]) ?? "";
@@ -68944,6 +68864,37 @@ var deviceLogin = (ctx2, request3, clientName, onBadKey) => Effect_exports.gen(f
   }
   return yield* configFailure("The sign-in code expired. Start again.");
 });
+var call = (job, path, method = "GET", payload, token2) => job.request({ path, method, payload, token: token2 });
+var draftRef = (job) => parseDraftRef2(job.parsed.pos[0] ?? "", job.base);
+var listText = (ctx2, drafts) => {
+  const out2 = (text2) => ctx2.out(`${text2}
+`);
+  for (const item of drafts) {
+    const draft = recOf(item);
+    const repo = [strOf(draft["repoOrg"]), strOf(draft["repoName"])].filter((part) => part !== void 0 && part !== "").join("/") || "No repository";
+    out2(
+      `${draft["favorite"] ? "\u2605 " : ""}${String(draft["title"])}${draft["archived"] ? " [archived]" : ""}
+  ${repo} \xB7 v${String(draft["latestVersionNumber"])} \xB7 ${String(draft["versionCount"])} versions \xB7 ${String(draft["updatedAt"])}`
+    );
+    const tags = listOf(draft["tags"]);
+    if (tags.length > 0) out2(`  ${tags.map((tag2) => `#${String(tag2)}`).join(" ")}`);
+    out2(`  ${strOf(draft["shareUrl"]) || String(draft["publicUrl"])}`);
+    if (draft["description"]) out2(`  ${String(draft["description"])}`);
+  }
+  if (drafts.length === 0) out2("No drafts yet. Publish with: pressbed upload FILE");
+};
+var done4 = (job, result4) => {
+  if (job.json) emitJson(job.ctx, "drafts" in result4 ? result4["drafts"] : result4);
+  else if (job.name === "list") listText(job.ctx, listOf(result4["drafts"]));
+  else if (result4["message"]) job.ctx.out(`${String(result4["message"])}
+`);
+  else job.ctx.out(`${JSON.stringify(result4, null, 2)}
+`);
+  return 0;
+};
+var urlEncode = (params2) => params2.map(
+  ([key5, value3]) => `${encodeURIComponent(key5)}=${encodeURIComponent(value3).replace(/%20/gu, "+")}`
+).join("&");
 var issueText = (issue2) => {
   const location2 = issue2["line"] ? `line ${String(issue2["line"])}:${String(issue2["column"])}` : "";
   const where = [strOf(issue2["path"]), location2].filter((part) => part !== void 0 && part !== "").join(" ");
@@ -68951,7 +68902,6 @@ var issueText = (issue2) => {
   const fix = issue2["fix"] ? ` Fix: ${String(issue2["fix"])}` : "";
   return `${where === "" ? "" : `${where}: `}${String(issue2["message"])}${count}${fix}`;
 };
-var plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 var printCheck = (ctx2, report2) => {
   const out2 = (text2) => ctx2.out(`${text2}
 `);
@@ -68984,186 +68934,124 @@ ${String(report2["path"])} (${plural(report2["pages"].length, "page")}, ${format
   for (const issue2 of issues)
     out2(`${issue2["level"] === "error" ? "Error" : "Warning"}: ${issueText(issue2)}`);
   if (issues.length === 0)
-    for (const error2 of listOf(report2["errors"]))
-      out2(`Error: ${String(error2)}`);
+    for (const entry of listOf(report2["errors"])) out2(`Error: ${String(entry)}`);
   out2(report2["ok"] ? "\nReady." : "\nNot ready.");
 };
-var validateOffline = (pages) => {
-  const result4 = validateUpload(pages, { pagePathProblem });
-  return {
-    ok: result4.ok,
-    totalBytes: result4.totalBytes,
-    pages: result4.pages.map((page) => ({
-      path: page.path,
-      bytes: page.bytes,
-      title: page.title,
-      hasScripts: page.hasScripts
-    })),
-    issues: result4.issues,
-    errors: result4.errors,
-    warnings: result4.warnings
-  };
-};
 var hasExt = (path, ...exts) => exts.some((ext) => path.toLowerCase().endsWith(ext));
-var checkCommand2 = (ctx2, base2, parsed, request3) => Effect_exports.gen(function* () {
-  const payload = {};
-  let offlinePages;
-  let displayPath2;
+var checkInput = (ctx2, parsed) => Effect_exports.gen(function* () {
   const filesJson = one(parsed, "files-json");
   const fileArg = parsed.pos[0];
   if (filesJson !== void 0 && filesJson !== "") {
-    const source = resolveReal(ctx2, filesJson);
-    const loaded = yield* loadFilesJson(source).pipe(Effect_exports.mapError(generic));
+    const path2 = resolveReal(ctx2, filesJson);
+    const loaded = yield* loadFilesJson(path2).pipe(Effect_exports.mapError(generic));
     const pages = loaded.files.map((entry) => ({
       path: String(entry["path"]),
       html: String(entry["html"])
     }));
-    offlinePages = pages;
-    payload["files"] = loaded.files;
-    displayPath2 = source;
-  } else if (fileArg !== void 0 && fileArg !== "") {
-    const source = resolveReal(ctx2, fileArg);
-    displayPath2 = source;
-    if (!existsSync3(source)) return yield* configFailure(`Path does not exist: ${source}`);
-    if (isDirectory2(source)) {
-      const pages = yield* attempt2(() => readHtmlFolder(source), generic);
-      if (pages.length === 0) return yield* configFailure(`No .html files found in ${source}`);
-      offlinePages = pages;
-      payload["files"] = pages;
-    } else if (hasExt(source, ".html", ".htm")) {
-      const doc = yield* attempt2(() => readUtf8(source), generic);
-      payload["html"] = doc;
-      offlinePages = [{ path: "index.html", html: doc }];
-    } else if (hasExt(source, ".md", ".txt")) {
-      const text2 = yield* attempt2(() => readUtf8(source), generic);
-      const name = source.split(sep3).pop() ?? source;
-      const format10 = hasExt(source, ".txt") ? "text" : "markdown";
-      payload["content"] = text2;
-      payload["filename"] = name;
-      payload["format"] = format10;
-      const rendered = yield* render(text2, { format: format10, filename: name }).pipe(
-        Effect_exports.mapError((problem) => configFailure(problem.message))
-      );
-      offlinePages = [{ path: "index.html", html: rendered.doc }];
-    } else
-      return yield* configFailure(
-        "Unsupported file type; use .md, .txt, .html, .htm, or a folder."
-      );
+    return { payload: { files: loaded.files }, path: path2, pages };
   }
-  const slugArg = one(parsed, "slug");
-  if (slugArg !== void 0) payload["slug"] = slugArg.trim().toLowerCase();
-  const token2 = yield* readCredential(ctx2, base2, true);
-  const fresh = yield* request3({
-    path: "/api/check",
-    method: "POST",
-    payload,
-    token: token2,
-    optionalAuth: true
-  }).pipe(
-    Effect_exports.map((report3) => report3),
+  if (fileArg === void 0 || fileArg === "") return { payload: {} };
+  const path = resolveReal(ctx2, fileArg);
+  if (!existsSync3(path)) return yield* configFailure(`Path does not exist: ${path}`);
+  if (isDirectory2(path)) {
+    const pages = yield* attempt2(() => readHtmlFolder(path), generic);
+    if (pages.length === 0) return yield* configFailure(`No .html files found in ${path}`);
+    return { payload: { files: pages }, path, pages };
+  }
+  if (hasExt(path, ".html", ".htm")) {
+    const html = yield* attempt2(() => readUtf8(path), generic);
+    return { payload: { html }, path, pages: [{ path: "index.html", html }] };
+  }
+  if (!hasExt(path, ".md", ".txt"))
+    return yield* configFailure(
+      "Unsupported file type; use .md, .txt, .html, .htm, or a folder."
+    );
+  const content = yield* attempt2(() => readUtf8(path), generic);
+  const filename = path.split(sep3).pop() ?? path;
+  const format10 = hasExt(path, ".txt") ? "text" : "markdown";
+  const rendered = yield* render(content, { format: format10, filename }).pipe(
+    Effect_exports.mapError((problem) => configFailure(problem.message))
+  );
+  return {
+    payload: { content, filename, format: format10 },
+    path,
+    pages: [{ path: "index.html", html: rendered.doc }]
+  };
+});
+var offlineReport = (base2, reason, pages, slug) => {
+  const local = pages === void 0 ? void 0 : validateUpload(pages, { pagePathProblem });
+  const why = slug === void 0 ? void 0 : slugProblem2(slug);
+  return {
+    ok: false,
+    offline: true,
+    networkError: `Could not reach ${base2}: ${reason}`,
+    ...local === void 0 ? {} : {
+      markupOk: local.ok,
+      totalBytes: local.totalBytes,
+      pages: local.pages.map(({ path, bytes: bytes2, title: title2, hasScripts }) => ({
+        path,
+        bytes: bytes2,
+        title: title2,
+        hasScripts
+      })),
+      issues: local.issues,
+      errors: local.errors,
+      warnings: local.warnings
+    },
+    ...slug === void 0 ? {} : {
+      slug: why === void 0 ? { slug, status: "unchecked", message: "Availability was not checked offline." } : { slug, status: "unavailable", message: why }
+    }
+  };
+};
+var checkCommand2 = (job) => Effect_exports.gen(function* () {
+  const input = yield* checkInput(job.ctx, job.parsed);
+  const slug = one(job.parsed, "slug")?.trim().toLowerCase();
+  const payload = { ...input.payload, ...slug === void 0 ? {} : { slug } };
+  const fresh = yield* job.request({ path: "/api/check", method: "POST", payload, optionalAuth: true }).pipe(
     Effect_exports.catchTag(
       "NetError",
-      (problem) => Effect_exports.sync(() => {
-        let report3 = {
-          ok: false,
-          offline: true,
-          networkError: `Could not reach ${base2}: ${problem.message}`
-        };
-        if (offlinePages !== void 0) {
-          const local = validateOffline(offlinePages);
-          report3 = {
-            ...report3,
-            markupOk: local["ok"],
-            totalBytes: local["totalBytes"],
-            pages: local["pages"],
-            issues: local["issues"],
-            errors: local["errors"],
-            warnings: local["warnings"]
-          };
-        }
-        if (slugArg !== void 0) {
-          const wanted = slugArg.trim().toLowerCase();
-          const why = slugProblem2(wanted);
-          report3["slug"] = why === void 0 ? {
-            slug: wanted,
-            status: "unchecked",
-            message: "Availability was not checked offline."
-          } : { slug: wanted, status: "unavailable", message: why };
-        }
-        return report3;
-      })
+      (problem) => Effect_exports.succeed(offlineReport(job.base, problem.message, input.pages, slug))
     )
   );
   const report2 = {
     cliVersion: CLI_VERSION,
-    apiUrl: base2,
-    ...displayPath2 === void 0 ? {} : { path: displayPath2 },
+    apiUrl: job.base,
+    ...input.path === void 0 ? {} : { path: input.path },
     ...fresh
   };
-  if (flag(parsed, "json")) ctx2.out(`${JSON.stringify(report2)}
-`);
-  else printCheck(ctx2, report2);
+  if (job.json) emitJson(job.ctx, report2);
+  else printCheck(job.ctx, report2);
   return report2["ok"] ? 0 : 1;
 });
-var writeNew = (dest, content) => {
-  const fd = openSync2(
-    dest,
-    constants2.O_WRONLY | constants2.O_CREAT | constants2.O_EXCL | constants2.O_NOFOLLOW,
-    384
-  );
-  try {
-    writeSync2(fd, content);
-  } catch (error2) {
-    closeSync2(fd);
-    rmSync2(dest, { force: true });
-    throw error2;
-  }
-  closeSync2(fd);
-};
-var taken = (path) => {
-  try {
-    lstatSync(path);
-    return true;
-  } catch {
-    return false;
-  }
-};
+var NEW_FILE = constants2.O_WRONLY | constants2.O_CREAT | constants2.O_EXCL | constants2.O_NOFOLLOW;
+var writeNew = (dest, content) => Effect_exports.acquireUseRelease(
+  attempt2(() => openSync2(dest, NEW_FILE, 384), generic),
+  (fd) => attempt2(() => void writeSync(fd, content), generic).pipe(
+    Effect_exports.tapError(
+      () => Effect_exports.sync(() => void tryOption(() => rmSync2(dest, { force: true })))
+    )
+  ),
+  (fd) => Effect_exports.sync(() => void tryOption(() => closeSync2(fd)))
+);
 var uniquePath = (target) => {
-  if (!taken(target)) return target;
-  const slash = target.lastIndexOf("/");
-  const name = target.slice(slash + 1);
-  const dot = name.lastIndexOf(".");
-  const stem = dot > 0 ? name.slice(0, dot) : name;
-  const ext = dot > 0 ? name.slice(dot) : "";
-  for (let number3 = 2; ; number3 += 1) {
-    const candidate = `${target.slice(0, slash + 1)}${stem}-${number3}${ext}`;
-    if (!taken(candidate)) return candidate;
-  }
+  const { dir, name, ext } = parse7(target);
+  let candidate = target;
+  for (let number3 = 2; taken(candidate); number3 += 1)
+    candidate = join19(dir, `${name}-${number3}${ext}`);
+  return candidate;
 };
-var writeDownloaded = (ctx2, source, base2, extraArgs) => Effect_exports.gen(function* () {
-  const bad = (message) => configFailure(message);
-  const draftId = source["draftId"];
-  if (!isStr(draftId) || !DRAFT_ID_RE2.test(draftId))
-    return yield* bad("Server returned an invalid draft ID.");
-  const slugRaw = source["slug"];
-  if (slugRaw !== void 0 && slugRaw !== null && (!isStr(slugRaw) || slugProblem2(slugRaw) !== void 0))
-    return yield* bad("Server returned an invalid slug.");
-  const slug = isStr(slugRaw) ? slugRaw : void 0;
-  const version = source["versionNumber"];
-  if (typeof version !== "number" || !Number.isInteger(version) || version < 1 || version > 999999999)
-    return yield* bad("Server returned an invalid version number.");
-  const rawPages = source["pages"];
+var sourcePages = (rawPages) => {
   if (!Array.isArray(rawPages) || rawPages.length === 0)
-    return yield* bad("Server returned no pages to download.");
+    return "Server returned no pages to download.";
   const pages = [];
   const seenLower = /* @__PURE__ */ new Set();
   const dirPrefixes = /* @__PURE__ */ new Set();
   for (const page of rawPages) {
     if (!isRec2(page) || pagePathProblem(page["path"]) !== void 0 || !isStr(page["html"]))
-      return yield* bad("Server returned an invalid page entry.");
+      return "Server returned an invalid page entry.";
     const path = String(page["path"]);
     const lowered = path.toLowerCase();
-    if (seenLower.has(lowered)) return yield* bad("Server returned duplicate page paths.");
+    if (seenLower.has(lowered)) return "Server returned duplicate page paths.";
     seenLower.add(lowered);
     const segments = lowered.split("/");
     for (let index2 = 1; index2 < segments.length; index2 += 1)
@@ -69171,32 +69059,52 @@ var writeDownloaded = (ctx2, source, base2, extraArgs) => Effect_exports.gen(fun
     pages.push({ path, html: page["html"] });
   }
   if ([...seenLower].some((path) => dirPrefixes.has(path)))
-    return yield* bad("Server returned conflicting page and folder paths.");
-  const baseDir = resolve10(ctx2.cwd);
-  const name = slug ?? draftId;
-  const only = pages.length === 1 ? pages[0] : void 0;
-  const target = uniquePath(
-    join19(baseDir, only === void 0 ? `${name}-v${version}` : `${name}-v${version}.html`)
+    return "Server returned conflicting page and folder paths.";
+  return pages;
+};
+var writePages = (target, pages) => {
+  const [only] = pages;
+  if (pages.length === 1 && only !== void 0) return writeNew(target, only.html);
+  return attempt2(() => mkdirSync2(target, { recursive: false }), generic).pipe(
+    Effect_exports.andThen(
+      Effect_exports.forEach(
+        pages,
+        (page) => {
+          const dest = resolve11(target, page.path);
+          return attempt2(() => mkdirSync2(join19(dest, ".."), { recursive: true }), generic).pipe(
+            Effect_exports.andThen(writeNew(dest, page.html))
+          );
+        },
+        { discard: true }
+      ).pipe(
+        Effect_exports.tapError(
+          () => Effect_exports.sync(() => void tryOption(() => rmSync2(target, { recursive: true, force: true })))
+        )
+      )
+    )
   );
-  yield* attempt2(() => {
-    if (only !== void 0) {
-      writeNew(target, only.html);
-      return;
-    }
-    mkdirSync2(target, { recursive: false });
-    try {
-      for (const page of pages) {
-        const dest = resolve10(target, page.path);
-        mkdirSync2(join19(dest, ".."), { recursive: true });
-        writeNew(dest, page.html);
-      }
-    } catch (error2) {
-      rmSync2(target, { recursive: true, force: true });
-      throw error2;
-    }
-  }, generic);
-  const ref2 = slug ?? draftId;
-  if (source["owned"])
+};
+var writeDownloaded = (ctx2, source, base2, extraArgs) => Effect_exports.gen(function* () {
+  const draftId = source["draftId"];
+  if (!isStr(draftId) || !DRAFT_ID_RE2.test(draftId))
+    return yield* configFailure("Server returned an invalid draft ID.");
+  const slugRaw = source["slug"];
+  if (slugRaw !== void 0 && slugRaw !== null && (!isStr(slugRaw) || slugProblem2(slugRaw) !== void 0))
+    return yield* configFailure("Server returned an invalid slug.");
+  const slug = isStr(slugRaw) ? slugRaw : void 0;
+  const version = source["versionNumber"];
+  if (!isVersion(version, 999999999))
+    return yield* configFailure("Server returned an invalid version number.");
+  const pages = sourcePages(source["pages"]);
+  if (isStr(pages)) return yield* configFailure(pages);
+  const baseDir = resolve11(ctx2.cwd);
+  const name = slug ?? draftId;
+  const target = uniquePath(
+    join19(baseDir, pages.length === 1 ? `${name}-v${version}.html` : `${name}-v${version}`)
+  );
+  yield* writePages(target, pages);
+  const owned = Boolean(source["owned"]);
+  if (owned)
     yield* saveBinding(
       ctx2,
       base2,
@@ -69204,251 +69112,214 @@ var writeDownloaded = (ctx2, source, base2, extraArgs) => Effect_exports.gen(fun
       {
         draftId,
         slug,
-        publicUrl: `${base2.replace(/\/+$/u, "")}/d/${ref2}`,
+        publicUrl: `${base2.replace(/\/+$/u, "")}/d/${name}`,
         versionNumber: version
       },
       target
     );
-  const rel = relative(baseDir, target);
-  const parts2 = ["tailplan", "upload", shellQuote(rel), ...extraArgs.map(shellQuote)];
-  if (!source["owned"]) parts2.push("--new");
+  const parts2 = ["tailplan", "upload", relative(baseDir, target), ...extraArgs].map(shellQuote);
   return {
     ok: true,
     draftId,
     slug: slug ?? null,
     title: source["title"] ?? null,
     versionNumber: version,
-    owned: Boolean(source["owned"]),
+    owned,
     path: target,
     pages: pages.map((page) => page.path),
-    uploadCommand: parts2.join(" ")
+    uploadCommand: [...parts2, ...owned ? [] : ["--new"]].join(" ")
   };
 });
-var listText = (ctx2, drafts) => {
-  const out2 = (text2) => ctx2.out(`${text2}
-`);
-  for (const item of drafts) {
-    const draft = recOf(item);
-    const repo = [strOf(draft["repoOrg"]), strOf(draft["repoName"])].filter((part) => part !== void 0 && part !== "").join("/") || "No repository";
-    out2(
-      `${draft["favorite"] ? "\u2605 " : ""}${String(draft["title"])}${draft["archived"] ? " [archived]" : ""}
-  ${repo} \xB7 v${String(draft["latestVersionNumber"])} \xB7 ${String(draft["versionCount"])} versions \xB7 ${String(draft["updatedAt"])}`
+var downloadCommand = (job) => Effect_exports.gen(function* () {
+  const { ctx: ctx2, parsed, base: base2 } = job;
+  const draft = yield* draftRef(job);
+  const source = yield* job.request({ path: `/api/drafts/${draft}/source`, optionalAuth: true });
+  if (flag(parsed, "print-source")) {
+    emitJson(ctx2, source);
+    return 0;
+  }
+  const extra = [
+    ...(one(parsed, "base-url") ?? "") === "" ? [] : ["--base-url", base2],
+    ...flag(parsed, "allow-insecure-http") ? ["--allow-insecure-http"] : []
+  ];
+  const receipt = yield* writeDownloaded(ctx2, source, base2, extra);
+  if (job.json) emitJson(ctx2, receipt);
+  else
+    ctx2.out(
+      `Downloaded ${receipt.path} (${plural(receipt.pages.length, "page")}, v${receipt.versionNumber})
+Upload: ${receipt.uploadCommand}
+`
     );
-    const tags = listOf(draft["tags"]);
-    if (tags.length > 0) out2(`  ${tags.map((tag2) => `#${String(tag2)}`).join(" ")}`);
-    out2(`  ${strOf(draft["shareUrl"]) || String(draft["publicUrl"])}`);
-    if (draft["description"]) out2(`  ${String(draft["description"])}`);
-  }
-  if (drafts.length === 0) out2("No drafts yet. Publish with: pressbed upload FILE");
-};
-var present = (ctx2, command2, json2, result4) => {
-  if (json2) {
-    ctx2.out(`${JSON.stringify("drafts" in result4 ? result4["drafts"] : result4)}
-`);
-  } else if (command2 === "list") listText(ctx2, listOf(result4["drafts"]));
-  else if (result4["message"]) ctx2.out(`${String(result4["message"])}
-`);
-  else ctx2.out(`${JSON.stringify(result4, null, 2)}
-`);
-};
-var urlEncode = (params2) => params2.map(
-  ([key5, value3]) => `${encodeURIComponent(key5)}=${encodeURIComponent(value3).replace(/%20/gu, "+")}`
-).join("&");
-var readKeyLine = (ctx2) => Effect_exports.tryPromise({ try: () => ctx2.readSecretLine("API key: "), catch: generic });
-var command = (ctx2, name, action, parsed, base2, request3) => Effect_exports.gen(function* () {
-  const json2 = flag(parsed, "json");
-  const done4 = (result4) => {
-    present(ctx2, name, json2, result4);
-    return 0;
-  };
-  const ref2 = () => parseDraftRef2(parsed.pos[0] ?? "", base2);
-  const call = (path2, method = "GET", payload, token2) => request3({
-    path: path2,
-    method,
-    ...payload === void 0 ? {} : { payload },
-    ...token2 === void 0 ? {} : { token: token2 }
-  });
-  if (name === "check") return yield* checkCommand2(ctx2, base2, parsed, request3);
-  if (name === "download") {
-    const draft2 = yield* ref2();
-    const source = yield* request3({ path: `/api/drafts/${draft2}/source`, optionalAuth: true });
-    if (flag(parsed, "print-source")) {
-      ctx2.out(`${JSON.stringify(source)}
-`);
-      return 0;
-    }
-    const extra = [];
-    if ((one(parsed, "base-url") ?? "") !== "") extra.push("--base-url", base2);
-    if (flag(parsed, "allow-insecure-http")) extra.push("--allow-insecure-http");
-    const receipt = yield* writeDownloaded(ctx2, source, base2, extra);
-    if (json2) ctx2.out(`${JSON.stringify(receipt)}
-`);
-    else {
-      ctx2.out(
-        `Downloaded ${String(receipt["path"])} (${plural(listOf(receipt["pages"]).length, "page")}, v${String(receipt["versionNumber"])})
-`
-      );
-      ctx2.out(`Upload: ${String(receipt["uploadCommand"])}
-`);
-    }
-    return 0;
-  }
-  if (name === "share") {
-    const draft2 = yield* ref2();
-    const path2 = `/api/drafts/${draft2}/sharing`;
-    const visibility = one(parsed, "visibility");
-    const workspace = one(parsed, "workspace");
-    const changes2 = {};
-    if (visibility !== void 0) changes2["visibility"] = visibility;
-    if (workspace !== void 0) changes2["workspace"] = workspace;
-    let result4 = Object.keys(changes2).length > 0 ? yield* call(path2, "POST", changes2) : void 0;
-    const role = one(parsed, "role") ?? "viewer";
-    for (const [kind, values4] of [
-      ["email", many(parsed, "grant-email")],
-      ["tailscale_login", many(parsed, "grant-tailscale")],
-      ["group", many(parsed, "grant-group")]
-    ])
-      for (const value3 of values4)
-        result4 = yield* call(`${path2}/grants`, "POST", { type: kind, value: value3, role });
-    for (const [kind, values4] of [
-      ["email", many(parsed, "revoke-email")],
-      ["tailscale_login", many(parsed, "revoke-tailscale")],
-      ["group", many(parsed, "revoke-group")]
-    ])
-      for (const value3 of values4)
-        result4 = yield* call(`${path2}/grants`, "DELETE", { type: kind, value: value3 });
-    const shown = result4 ?? (yield* call(path2));
-    if (json2) ctx2.out(`${JSON.stringify(shown)}
-`);
-    else {
-      ctx2.out(
-        `${draft2}: ${String(shown["visibility"])} in workspace ${String(shown["workspace"])}
-`
-      );
-      ctx2.out(`  ${String(shown["shareUrl"])}
-`);
-      for (const grant of listOf(shown["grants"]).map(recOf))
-        ctx2.out(
-          `  ${String(grant["role"])}: ${String(grant["type"])} ${String(grant["value"])}
-`
-        );
-    }
-    return 0;
-  }
-  if (name === "auth") {
-    let key5 = parsed.pos[0];
-    if (action === "login" && flag(parsed, "device")) {
-      key5 = yield* deviceLogin(
-        ctx2,
-        (path2, method, payload) => request3({ path: path2, method, payload, token: "" }).pipe(
-          Effect_exports.catchTag("NetError", () => Effect_exports.fail(generic()))
-        ),
-        one(parsed, "client-name") || defaultClientName(),
-        () => configFailure("The server sent a key in an unexpected form.")
-      );
-    }
-    if (action === "logout") {
-      const tokenFile = yield* envVar(ctx2, "TOKEN_FILE");
-      if (tokenFile !== "" || Object.keys(readCredentials(ctx2).origins).length === 0)
-        rmSync2(tokenFile === "" ? join19(stateDir(ctx2), "token") : tokenFile, { force: true });
-      yield* removeCredentials(ctx2, base2);
-      return done4({ ok: true, message: "Local credentials removed." });
-    }
-    if (key5 === void 0 || key5 === "") {
-      if (action === "login") {
-        ctx2.err(`Or run: pressbed auth login --device --base-url ${base2}
-`);
-        ctx2.err(`Open ${base2}/cli/auth
-Generate a key, then paste it here.
-`);
-      }
-      key5 = yield* readKeyLine(ctx2);
-    }
-    if (key5 === "") return yield* configFailure("No key entered. Nothing saved.");
-    const identity2 = yield* call("/api/me", "GET", void 0, key5);
-    yield* saveCredentials(ctx2, base2, key5, {
-      keyId: strOf(identity2["apiKeyId"]),
-      accountName: strOf(identity2["accountName"]),
-      defaultWorkspace: strOf(identity2["defaultWorkspace"])
-    });
-    return done4({
-      ok: true,
-      message: `Logged in as ${String(identity2["accountName"])}.`,
-      ...identity2
-    });
-  }
-  if (name === "themes" || name === "typography") return done4(yield* call(`/api/${name}`));
-  if (name === "whoami") return done4(yield* call("/api/me"));
-  if (name === "list") {
-    const params2 = [];
-    for (const key5 of ["view", "q", "sort", "dir", "repo"]) {
-      const value3 = one(parsed, key5);
-      if (value3 !== void 0 && value3 !== "") params2.push([key5, value3]);
-    }
-    const tag2 = one(parsed, "tag");
-    if (tag2 !== void 0)
-      params2.push([
-        "tag",
-        yield* singleTag(tag2).pipe(Effect_exports.mapError((problem) => configFailure(problem.message)))
-      ]);
-    if (flag(parsed, "archived")) params2.push(["archived", "1"]);
-    return done4(yield* call(`/api/drafts${params2.length > 0 ? `?${urlEncode(params2)}` : ""}`));
-  }
-  if (name === "tag") {
-    const draft2 = yield* ref2();
-    const changes2 = {};
-    const bad = (message) => configFailure(message);
-    const setTags = one(parsed, "set");
-    const toArray2 = (values4) => {
-      const tags2 = parseTags(values4);
-      return isStr(tags2) ? Effect_exports.fail(bad(tags2)) : Effect_exports.succeed(tags2);
-    };
-    if (setTags !== void 0) changes2["tags"] = yield* toArray2([setTags]);
-    if (many(parsed, "add").length > 0) changes2["addTags"] = yield* toArray2(many(parsed, "add"));
-    if (many(parsed, "remove").length > 0)
-      changes2["removeTags"] = yield* toArray2(many(parsed, "remove"));
-    if (Object.keys(changes2).length === 0)
-      return yield* bad("Give +tag, -tag, or --set a,b to change tags.");
-    const result4 = yield* call(`/api/drafts/${draft2}`, "PATCH", changes2);
-    const tags = listOf(recOf(result4["draft"])["tags"]);
-    return done4({
-      ...result4,
-      message: `Tags for ${draft2}: ${tags.length > 0 ? tags.map(String).join(", ") : "none"}`
-    });
-  }
-  if (name === "archive" || name === "unarchive") {
-    const draft2 = yield* ref2();
-    const archived = name === "archive";
-    const result4 = yield* call(`/api/drafts/${draft2}`, "PATCH", { archived });
-    return done4({
-      ...result4,
-      message: archived ? `Archived ${draft2}. It leaves the dashboard. Its links still work.` : `Restored ${draft2} to the dashboard.`
-    });
-  }
-  if (name === "keys") {
-    if (action === "list") return done4(yield* call("/api/api-keys"));
-    if (action === "create")
-      return done4(yield* call("/api/api-keys", "POST", { name: parsed.pos[0] ?? "" }));
-    const id2 = parsed.pos[0] ?? "";
-    if (!DRAFT_ID_RE2.test(id2)) return yield* configFailure("API key ID is invalid.");
-    return done4(yield* call(`/api/api-keys/${id2}/revoke`, "POST", {}));
-  }
-  if (name === "favorite" || name === "unfavorite") {
-    const draft2 = yield* ref2();
-    const favorite = name === "favorite";
-    const result4 = yield* call(`/api/drafts/${draft2}/favorite`, "POST", { favorite });
-    return done4({
-      ...result4,
-      message: favorite ? `Added ${draft2} to favorites.` : `Removed ${draft2} from favorites.`
-    });
-  }
-  const draft = yield* ref2();
-  const path = `/api/drafts/${draft}`;
-  if (name === "history") return done4(yield* call(path));
-  if (name === "delete") return done4(yield* call(path, "DELETE"));
-  return done4(yield* call(`${path}/${name}`, "POST", { reason: one(parsed, "reason") ?? null }));
+  return 0;
 });
-var HELP2 = "usage: pressbed COMMAND [options]\nCommands: auth, whoami, list, history, keys, disable, enable, delete, themes, typography, check, favorite, unfavorite, download, share, tag, archive, unarchive.\n";
+var shareCommand = (job) => Effect_exports.gen(function* () {
+  const { ctx: ctx2, parsed } = job;
+  const draft = yield* draftRef(job);
+  const path = `/api/drafts/${draft}/sharing`;
+  const visibility = one(parsed, "visibility");
+  const workspace = one(parsed, "workspace");
+  const changes2 = {
+    ...visibility === void 0 ? {} : { visibility },
+    ...workspace === void 0 ? {} : { workspace }
+  };
+  let result4 = Object.keys(changes2).length > 0 ? yield* call(job, path, "POST", changes2) : void 0;
+  const role = one(parsed, "role") ?? "viewer";
+  for (const grant of grantsOf(parsed, "grant"))
+    result4 = yield* call(job, `${path}/grants`, "POST", { ...grant, role });
+  for (const grant of grantsOf(parsed, "revoke"))
+    result4 = yield* call(job, `${path}/grants`, "DELETE", grant);
+  const shown = result4 ?? (yield* call(job, path));
+  if (job.json) {
+    emitJson(ctx2, shown);
+    return 0;
+  }
+  ctx2.out(
+    `${draft}: ${String(shown["visibility"])} in workspace ${String(shown["workspace"])}
+`
+  );
+  ctx2.out(`  ${String(shown["shareUrl"])}
+`);
+  for (const grant of listOf(shown["grants"]).map(recOf))
+    ctx2.out(`  ${String(grant["role"])}: ${String(grant["type"])} ${String(grant["value"])}
+`);
+  return 0;
+});
+var readKeyLine = (ctx2) => Effect_exports.tryPromise({ try: () => ctx2.readSecretLine("API key: "), catch: generic });
+var authCommand = (job) => Effect_exports.gen(function* () {
+  const { ctx: ctx2, parsed, action, base: base2 } = job;
+  if (action === "logout") {
+    const tokenFile = yield* envVar(ctx2, "TOKEN_FILE");
+    if (tokenFile !== "" || Object.keys(readCredentials(ctx2).origins).length === 0)
+      rmSync2(tokenFile === "" ? join19(stateDir(ctx2), "token") : tokenFile, { force: true });
+    yield* removeCredentials(ctx2, base2);
+    return done4(job, { ok: true, message: "Local credentials removed." });
+  }
+  let key5 = parsed.pos[0];
+  if (action === "login" && flag(parsed, "device"))
+    key5 = yield* deviceLogin(
+      ctx2,
+      (path, method, payload) => job.request({ path, method, payload, token: "" }).pipe(Effect_exports.catchTag("NetError", () => Effect_exports.fail(generic()))),
+      one(parsed, "client-name") || defaultClientName(),
+      () => configFailure("The server sent a key in an unexpected form.")
+    );
+  if (key5 === void 0 || key5 === "") {
+    if (action === "login")
+      ctx2.err(
+        `Or run: pressbed auth login --device --base-url ${base2}
+Open ${base2}/cli/auth
+Generate a key, then paste it here.
+`
+      );
+    key5 = yield* readKeyLine(ctx2);
+  }
+  if (key5 === "") return yield* configFailure("No key entered. Nothing saved.");
+  const identity2 = yield* call(job, "/api/me", "GET", void 0, key5);
+  yield* saveCredentials(ctx2, base2, key5, {
+    keyId: strOf(identity2["apiKeyId"]),
+    accountName: strOf(identity2["accountName"]),
+    defaultWorkspace: strOf(identity2["defaultWorkspace"])
+  });
+  return done4(job, {
+    ok: true,
+    message: `Logged in as ${String(identity2["accountName"])}.`,
+    ...identity2
+  });
+});
+var keysCommand = (job) => Effect_exports.gen(function* () {
+  const arg = job.parsed.pos[0] ?? "";
+  if (job.action === "list") return done4(job, yield* call(job, "/api/api-keys"));
+  if (job.action === "create")
+    return done4(job, yield* call(job, "/api/api-keys", "POST", { name: arg }));
+  if (!DRAFT_ID_RE2.test(arg)) return yield* configFailure("API key ID is invalid.");
+  return done4(job, yield* call(job, `/api/api-keys/${arg}/revoke`, "POST", {}));
+});
+var listCommand2 = (job) => Effect_exports.gen(function* () {
+  const { parsed } = job;
+  const params2 = ["view", "q", "sort", "dir", "repo"].map((key5) => [key5, one(parsed, key5) ?? ""]).filter(([, value3]) => value3 !== "");
+  const word = one(parsed, "tag");
+  if (word !== void 0) {
+    const tag2 = word.trim().toLowerCase();
+    if (!TAG_RE2.test(tag2)) return yield* configFailure(badTag(word));
+    params2.push(["tag", tag2]);
+  }
+  if (flag(parsed, "archived")) params2.push(["archived", "1"]);
+  return done4(
+    job,
+    yield* call(job, `/api/drafts${params2.length > 0 ? `?${urlEncode(params2)}` : ""}`)
+  );
+});
+var tagCommand = (job) => Effect_exports.gen(function* () {
+  const { parsed } = job;
+  const draft = yield* draftRef(job);
+  const toArray2 = (values4) => {
+    const tags2 = parseTags(values4);
+    return isStr(tags2) ? Effect_exports.fail(configFailure(tags2)) : Effect_exports.succeed(tags2);
+  };
+  const changes2 = {};
+  const setTags = one(parsed, "set");
+  if (setTags !== void 0) changes2["tags"] = yield* toArray2([setTags]);
+  if (many(parsed, "add").length > 0) changes2["addTags"] = yield* toArray2(many(parsed, "add"));
+  if (many(parsed, "remove").length > 0)
+    changes2["removeTags"] = yield* toArray2(many(parsed, "remove"));
+  if (Object.keys(changes2).length === 0)
+    return yield* configFailure("Give +tag, -tag, or --set a,b to change tags.");
+  const result4 = yield* call(job, `/api/drafts/${draft}`, "PATCH", changes2);
+  const tags = listOf(recOf(result4["draft"])["tags"]);
+  return done4(job, {
+    ...result4,
+    message: `Tags for ${draft}: ${tags.length > 0 ? tags.map(String).join(", ") : "none"}`
+  });
+});
+var DRAFT_ACTIONS = {
+  history: () => ({ path: "", method: "GET" }),
+  delete: () => ({ path: "", method: "DELETE" }),
+  enable: (_draft, reason) => ({ path: "/enable", method: "POST", payload: { reason } }),
+  disable: (_draft, reason) => ({ path: "/disable", method: "POST", payload: { reason } }),
+  archive: (draft) => ({
+    path: "",
+    method: "PATCH",
+    payload: { archived: true },
+    message: `Archived ${draft}. It leaves the dashboard. Its links still work.`
+  }),
+  unarchive: (draft) => ({
+    path: "",
+    method: "PATCH",
+    payload: { archived: false },
+    message: `Restored ${draft} to the dashboard.`
+  }),
+  favorite: (draft) => ({
+    path: "/favorite",
+    method: "POST",
+    payload: { favorite: true },
+    message: `Added ${draft} to favorites.`
+  }),
+  unfavorite: (draft) => ({
+    path: "/favorite",
+    method: "POST",
+    payload: { favorite: false },
+    message: `Removed ${draft} from favorites.`
+  })
+};
+var draftCommand = (job) => Effect_exports.gen(function* () {
+  const draft = yield* draftRef(job);
+  const step2 = DRAFT_ACTIONS[job.name]?.(draft, one(job.parsed, "reason") ?? null);
+  if (step2 === void 0) return yield* configFailure("unknown command");
+  const result4 = yield* call(job, `/api/drafts/${draft}${step2.path}`, step2.method, step2.payload);
+  return done4(job, step2.message === void 0 ? result4 : { ...result4, message: step2.message });
+});
+var simple = (path) => (job) => call(job, path).pipe(Effect_exports.map((result4) => done4(job, result4)));
+var HANDLERS = {
+  check: checkCommand2,
+  download: downloadCommand,
+  share: shareCommand,
+  auth: authCommand,
+  keys: keysCommand,
+  list: listCommand2,
+  tag: tagCommand,
+  whoami: simple("/api/me"),
+  themes: simple("/api/themes"),
+  typography: simple("/api/typography")
+};
 var managementMain = (ctx2, rawArgv) => {
   const argv = rewriteTagTokens(rawArgv);
   const name = argv[0] ?? "";
@@ -69457,35 +69328,33 @@ var managementMain = (ctx2, rawArgv) => {
   const usage4 = (message) => {
     ctx2.err(`${HELP2}pressbed ${name}: error: ${message}
 `);
-    return EXIT_USAGE2;
+    return Effect_exports.succeed(EXIT_USAGE2);
   };
-  if (choices !== void 0 && (action === void 0 || action.startsWith("-"))) {
-    if (action === "-h" || action === "--help") {
-      ctx2.out(HELP2);
-      return Effect_exports.succeed(0);
-    }
-    return Effect_exports.succeed(usage4("the following arguments are required: action"));
-  }
-  if (choices !== void 0 && action !== void 0 && !choices.includes(action))
-    return Effect_exports.succeed(
-      usage4(
-        `argument action: invalid choice: '${action}' (choose from ${choices.map((item) => `'${item}'`).join(", ")})`
-      )
-    );
-  const spec = specFor(name, action);
-  if (spec === void 0) return Effect_exports.succeed(usage4("unknown command"));
-  const parsed = parseArgv(argv.slice(choices === void 0 ? 1 : 2), spec);
-  if (!isParsed(parsed)) return Effect_exports.succeed(usage4(parsed));
-  if (flag(parsed, "help")) {
+  const help = () => {
     ctx2.out(HELP2);
     return Effect_exports.succeed(0);
-  }
+  };
+  if (choices !== void 0 && (action === void 0 || action.startsWith("-")))
+    return action === "-h" || action === "--help" ? help() : usage4("the following arguments are required: action");
+  if (choices !== void 0 && action !== void 0 && !choices.includes(action))
+    return usage4(
+      `argument action: invalid choice: '${action}' (choose from ${choices.map((item) => `'${item}'`).join(", ")})`
+    );
+  const argSpec2 = SPECS[action === void 0 ? name : `${name} ${action}`];
+  if (argSpec2 === void 0) return usage4("unknown command");
+  const parsed = parseArgv(argv.slice(action === void 0 ? 1 : 2), argSpec2);
+  if (!isParsed(parsed)) return usage4(parsed);
+  if (flag(parsed, "help")) return help();
   const json2 = flag(parsed, "json");
   return Effect_exports.gen(function* () {
     const flagged = one(parsed, "base-url");
-    const configured = flagged !== void 0 && flagged !== "" ? flagged : (yield* envVar(ctx2, "BASE_URL")) || (yield* defaultBaseUrl(ctx2));
-    const base2 = yield* validateBaseUrl(configured, flag(parsed, "allow-insecure-http"));
-    return yield* command(ctx2, name, action, parsed, base2, makeRequest(ctx2, base2));
+    const base2 = yield* baseUrlFor(
+      ctx2,
+      flagged === "" ? void 0 : flagged,
+      flag(parsed, "allow-insecure-http")
+    );
+    const job = { ctx: ctx2, name, action, parsed, base: base2, json: json2, request: makeRequest(ctx2, base2) };
+    return yield* (HANDLERS[name] ?? draftCommand)(job);
   }).pipe(
     Effect_exports.catchTag("NetError", () => Effect_exports.fail(generic())),
     Effect_exports.mapError((problem) => failure("management", problem.message)),
@@ -69498,34 +69367,8 @@ var UNREACHABLE_HINT = "Accept the Tailscale share invite and run this on a mach
 var SSH_SKILL_MARKERS = ["tailplan-share-remote", "install-client.sh"];
 var SKILL_AGENT_DIRS = [".claude", ".codex", ".cursor"];
 var fail23 = (message) => failure("connect", message);
-var emitJson = (ctx2, payload) => ctx2.out(`${JSON.stringify(payload)}
-`);
-var report = (ctx2, prog, json2, problem) => {
-  if (json2) emitJson(ctx2, { ok: false, error: problem.message });
-  else ctx2.err(`${prog}: ${problem.message}
-`);
-  return problem.exit;
-};
-var usageError = (ctx2, prog, message) => {
-  ctx2.err(`${prog}: ${message}
-`);
-  return 2;
-};
-var httpJson = (base2, path, options3 = {}) => send2({
-  url: base2 + path,
-  method: options3.method ?? "GET",
-  headers: {
-    "Content-Type": "application/json",
-    ...options3.token === void 0 || options3.token === "" ? {} : { Authorization: `Bearer ${options3.token}` }
-  },
-  ...options3.payload === void 0 ? {} : { body: JSON.stringify(options3.payload) },
-  timeoutMs: options3.timeoutMs ?? 2e4,
-  maxBytes: 1 << 20
-}).pipe(
-  Effect_exports.map((reply) => {
-    const data = Option_exports.getOrUndefined(parseJson2(reply.body.toString("utf8")));
-    return { status: reply.status, data: isRec2(data) ? data : {} };
-  })
+var httpJson = (base2, path, req = {}) => sendJson(base2 + path, { maxBytes: 1 << 20, ...req }).pipe(
+  Effect_exports.map((reply) => ({ status: reply.status, data: recOf(jsonOf(bodyText2(reply))) }))
 );
 var connectBaseUrl = (value3, allowInsecureHttp) => Effect_exports.gen(function* () {
   const parsed = parseHttpUrl(value3, "URL", true);
@@ -69594,57 +69437,47 @@ var publishWorkspaces = (me) => {
   };
 };
 var bundledSkillText = () => Effect_exports.gen(function* () {
-  const dir = import.meta.dirname;
-  for (const candidate of [
-    join20(dir, "..", "..", "skills", "pressbed", "SKILL.md"),
-    join20(dir, "..", "..", "..", "skills", "pressbed", "SKILL.md")
-  ]) {
-    if (existsSync4(candidate)) {
-      const text2 = yield* attempt2(
-        () => readFileSync5(candidate, "utf8"),
-        () => fail23("The bundled SKILL.md is missing. Reinstall Pressbed.")
-      );
-      return text2;
-    }
-  }
-  return yield* fail23("The bundled SKILL.md is missing. Reinstall Pressbed.");
+  const missing2 = () => fail23("The bundled SKILL.md is missing. Reinstall Pressbed.");
+  const found = [
+    join20(import.meta.dirname, "..", "..", "skills", "pressbed", "SKILL.md"),
+    join20(import.meta.dirname, "..", "..", "..", "skills", "pressbed", "SKILL.md")
+  ].find((candidate) => existsSync4(candidate));
+  if (found === void 0) return yield* missing2();
+  return yield* attempt2(() => readFileSync5(found, "utf8"), missing2);
 });
 var skillTargets = (home) => [
   join20(home, ".agents", "skills", "pressbed", "SKILL.md"),
-  ...SKILL_AGENT_DIRS.filter((name) => {
-    try {
-      return lstatSync2(join20(home, name)).isDirectory();
-    } catch {
-      return false;
-    }
-  }).map((name) => join20(home, name, "skills", "pressbed", "SKILL.md"))
+  ...SKILL_AGENT_DIRS.filter(
+    (name) => Option_exports.exists(
+      tryOption(() => lstatSync2(join20(home, name))),
+      (stat5) => stat5.isDirectory()
+    )
+  ).map((name) => join20(home, name, "skills", "pressbed", "SKILL.md"))
 ];
-var isLink = (path) => {
-  try {
-    return lstatSync2(path).isSymbolicLink();
-  } catch {
-    return false;
-  }
+var installSkill = (target, text2, replaceSsh) => {
+  if (isLink(target) || isLink(join20(target, "..")))
+    return { path: target, status: "skipped", note: "The target is a symlink. Left as it is." };
+  const existing = existsSync4(target) ? readFileSync5(target, "utf8") : void 0;
+  if (existing === text2) return { path: target, status: "unchanged" };
+  if (existing !== void 0 && !replaceSsh && SSH_SKILL_MARKERS.some((m) => existing.includes(m)))
+    return {
+      path: target,
+      status: "skipped",
+      note: "This is an SSH-based skill. Pass --replace-ssh to replace it."
+    };
+  atomicWrite2(target, text2, 420);
+  return { path: target, status: existing === void 0 ? "installed" : "updated" };
 };
-var installSkillFiles = (targets, text2, replaceSsh) => targets.map((target) => {
-  try {
-    if (isLink(target) || isLink(join20(target, ".."))) {
-      return { path: target, status: "skipped", note: "The target is a symlink. Left as it is." };
-    }
-    const existing = existsSync4(target) ? readFileSync5(target, "utf8") : void 0;
-    if (existing === text2) return { path: target, status: "unchanged" };
-    if (existing !== void 0 && !replaceSsh && SSH_SKILL_MARKERS.some((m) => existing.includes(m)))
-      return {
-        path: target,
-        status: "skipped",
-        note: "This is an SSH-based skill. Pass --replace-ssh to replace it."
-      };
-    atomicWrite2(target, text2, 420);
-    return { path: target, status: existing === void 0 ? "installed" : "updated" };
-  } catch {
-    return { path: target, status: "failed", note: "OSError: could not write the skill." };
-  }
-});
+var installSkillFiles = (targets, text2, replaceSsh) => targets.map(
+  (target) => Option_exports.getOrElse(
+    tryOption(() => installSkill(target, text2, replaceSsh)),
+    () => ({
+      path: target,
+      status: "failed",
+      note: "OSError: could not write the skill."
+    })
+  )
+);
 var printSkills = (ctx2, results2) => {
   for (const item of results2)
     ctx2.out(`Skill ${item.status}: ${item.path}${item.note ? ` (${item.note})` : ""}
@@ -69653,26 +69486,19 @@ var printSkills = (ctx2, results2) => {
 var needsReplaceSsh = (results2) => results2.some((item) => item.status === "skipped" && (item.note ?? "").includes("--replace-ssh"));
 var CONNECT_SPEC = {
   opts: [
-    { names: ["--code"], kind: "one" },
-    { names: ["--no-skill"], kind: "flag" },
-    { names: ["--replace-ssh"], kind: "flag" },
-    { names: ["--client-name"], kind: "one" },
-    { names: ["--allow-insecure-http"], kind: "flag" },
-    { names: ["--json"], kind: "flag" }
+    ...opts("one", "code", "client-name"),
+    ...opts("flag", "no-skill", "replace-ssh", "allow-insecure-http", "json")
   ],
   positionals: [{ name: "url" }]
 };
 var CONNECT_HELP = "usage: pressbed connect [-h] [--code CODE] [--no-skill] [--replace-ssh] [--client-name NAME] [--allow-insecure-http] [--json] url\n";
-var connectMain = (ctx2, argv) => {
-  const prog = "pressbed connect";
-  const parsed = parseArgv(argv, CONNECT_SPEC);
-  if (!isParsed(parsed)) return Effect_exports.succeed(usageError(ctx2, prog, parsed));
-  if (flag(parsed, "help")) {
-    ctx2.out(CONNECT_HELP);
-    return Effect_exports.succeed(0);
-  }
-  const json2 = flag(parsed, "json");
-  return Effect_exports.gen(function* () {
+var connectMain = (ctx2, argv) => runCommand(
+  ctx2,
+  "pressbed connect",
+  argv,
+  CONNECT_SPEC,
+  CONNECT_HELP,
+  (parsed, json2) => Effect_exports.gen(function* () {
     const base2 = yield* connectBaseUrl(parsed.pos[0] ?? "", flag(parsed, "allow-insecure-http"));
     yield* preflight(base2);
     const clientName = one(parsed, "client-name") || defaultClientName();
@@ -69758,14 +69584,10 @@ var connectMain = (ctx2, argv) => {
       ctx2.out("Run connect again with --replace-ssh to replace an SSH-based skill.\n");
     ctx2.out("Next: pressbed upload FILE --new\n");
     return 0;
-  }).pipe(Effect_exports.catch((problem) => Effect_exports.succeed(report(ctx2, prog, json2, problem))));
-};
+  })
+);
 var SKILL_SPEC = {
-  opts: [
-    { names: ["--replace-ssh"], kind: "flag" },
-    { names: ["--dir"], kind: "one" },
-    { names: ["--json"], kind: "flag" }
-  ]
+  opts: [...opts("flag", "replace-ssh", "json"), ...opts("one", "dir")]
 };
 var skillMain = (ctx2, argv) => {
   const prog = "pressbed skill";
@@ -69773,35 +69595,36 @@ var skillMain = (ctx2, argv) => {
     return Effect_exports.succeed(
       usageError(ctx2, prog, "use: pressbed skill install [--replace-ssh] [--dir PATH] [--json]")
     );
-  const parsed = parseArgv(argv.slice(1), SKILL_SPEC);
-  if (!isParsed(parsed)) return Effect_exports.succeed(usageError(ctx2, prog, parsed));
-  if (flag(parsed, "help")) {
-    ctx2.out("usage: pressbed skill install [-h] [--replace-ssh] [--dir DIR] [--json]\n");
-    return Effect_exports.succeed(0);
-  }
-  const json2 = flag(parsed, "json");
-  return Effect_exports.gen(function* () {
-    const dir = one(parsed, "dir");
-    const targets = dir !== void 0 && dir !== "" ? [join20(expandUser(ctx2, dir), "pressbed", "SKILL.md")] : skillTargets(ctx2.home);
-    const results2 = installSkillFiles(
-      targets,
-      yield* bundledSkillText(),
-      flag(parsed, "replace-ssh")
-    );
-    const failed = results2.some((item) => item.status === "failed");
-    if (json2) emitJson(ctx2, { ok: !failed, skills: results2 });
-    else {
-      printSkills(ctx2, results2);
-      if (needsReplaceSsh(results2))
-        ctx2.out("Run again with --replace-ssh to replace an SSH-based skill.\n");
-    }
-    return failed ? 1 : 0;
-  }).pipe(Effect_exports.catch((problem) => Effect_exports.succeed(report(ctx2, prog, json2, problem))));
+  const help = "usage: pressbed skill install [-h] [--replace-ssh] [--dir DIR] [--json]\n";
+  return runCommand(
+    ctx2,
+    prog,
+    argv.slice(1),
+    SKILL_SPEC,
+    help,
+    (parsed, json2) => Effect_exports.gen(function* () {
+      const dir = one(parsed, "dir");
+      const targets = dir !== void 0 && dir !== "" ? [join20(expandUser(ctx2, dir), "pressbed", "SKILL.md")] : skillTargets(ctx2.home);
+      const results2 = installSkillFiles(
+        targets,
+        yield* bundledSkillText(),
+        flag(parsed, "replace-ssh")
+      );
+      const failed = results2.some((item) => item.status === "failed");
+      if (json2) emitJson(ctx2, { ok: !failed, skills: results2 });
+      else {
+        printSkills(ctx2, results2);
+        if (needsReplaceSsh(results2))
+          ctx2.out("Run again with --replace-ssh to replace an SSH-based skill.\n");
+      }
+      return failed ? 1 : 0;
+    })
+  );
 };
 
 // packages/cli/src/init.ts
-import { chmodSync as chmodSync2, existsSync as existsSync5, lstatSync as lstatSync3, mkdirSync as mkdirSync3, readFileSync as readFileSync6 } from "node:fs";
-import { join as join21, resolve as resolve11 } from "node:path";
+import { chmodSync as chmodSync2, existsSync as existsSync5, readFileSync as readFileSync6 } from "node:fs";
+import { join as join21, resolve as resolve12 } from "node:path";
 var INIT_MODES = ["local", "proxy", "tailscale", "cloudflare"];
 var DEFAULT_IMAGE = "ghcr.io/justcarlson/pressbed:latest";
 var DEFAULT_DIR = "pressbed";
@@ -70002,22 +69825,74 @@ ${host} {
 }
 `;
 };
-var isLink2 = (path) => {
-  try {
-    return lstatSync3(path).isSymbolicLink();
-  } catch {
-    return false;
-  }
+var templates = (mode, image, baseUrl2) => {
+  const compose4 = (template2) => template2.replace("@@IMAGE@@", image);
+  return {
+    local: { "compose.yaml": compose4(LOCAL_COMPOSE) },
+    proxy: { "compose.yaml": compose4(PROXY_COMPOSE), Caddyfile: caddyfile(baseUrl2) },
+    cloudflare: { "wrangler.jsonc": WRANGLER },
+    tailscale: { "compose.yaml": compose4(TAILSCALE_COMPOSE), "serve.json": SERVE_JSON }
+  }[mode];
 };
-var taken2 = (path) => existsSync5(path) || isLink2(path);
 var envValue = (path, name) => {
-  if (isLink2(path) || !existsSync5(path)) return "";
+  if (isLink(path) || !existsSync5(path)) return "";
   const line3 = readFileSync6(path, "utf8").split("\n").find((entry) => entry.startsWith(`${name}=`));
   return line3 === void 0 ? "" : line3.slice(name.length + 1).trim();
 };
-var secretNames = ["upload_token", "session_secret"];
-var filesOf = (mode) => mode === "local" ? ["compose.yaml", ".env", ".gitignore"] : mode === "proxy" ? ["compose.yaml", "Caddyfile", ".env", ".gitignore"] : mode === "cloudflare" ? ["wrangler.jsonc", ".env", ".gitignore"] : ["compose.yaml", "serve.json", ".env", ".gitignore"];
-var usesSecrets = (mode) => mode !== "local";
+var SECRET_NAMES = ["upload_token", "session_secret"];
+var envText = (options3, baseUrl2, envPath) => {
+  if (options3.mode === "local") {
+    const token2 = envValue(envPath, "PRESSBED_TOKEN") || tokenUrlsafe(32);
+    return `PRESSBED_BASE_URL=${LOCAL_URL}
+PRESSBED_TOKEN=${token2}
+`;
+  }
+  const common = `PRESSBED_BASE_URL=${baseUrl2}
+PRESSBED_OWNER_LOGIN=${options3.owner}
+`;
+  if (options3.mode !== "tailscale") return common;
+  return `TS_HOSTNAME=${options3.hostname}
+${common}TS_AUTHKEY=${envValue(envPath, "TS_AUTHKEY")}
+`;
+};
+var writeSecrets = (secretsDir) => {
+  ensureDir2(secretsDir);
+  return SECRET_NAMES.filter((name) => {
+    const target = join21(secretsDir, name);
+    const keep = !isLink(target) && existsSync5(target) && readFileSync6(target, "utf8").trim() !== "";
+    if (keep) chmodSync2(target, 384);
+    else atomicWrite2(target, `${tokenUrlsafe(32)}
+`, 384);
+    return keep;
+  });
+};
+var nextStepsOf = (ctx2, mode, directory, shown) => {
+  const composeUp = `docker compose -f ${shellQuote(join21(directory, "compose.yaml"))} up -d`;
+  const connect = `npx pressbed connect ${shown}`;
+  const tokenFile = shellQuote(resolve12(ctx2.cwd, directory, "secrets", "upload_token"));
+  return {
+    local: [
+      composeUp,
+      `grep '^PRESSBED_TOKEN=' ${shellQuote(join21(directory, ".env"))} | cut -d= -f2 | npx pressbed auth set --base-url ${LOCAL_URL} --allow-insecure-http`
+    ],
+    proxy: [
+      composeUp,
+      `Send HTTPS traffic for ${shown} to http://127.0.0.1:9127. ${shellQuote(join21(directory, "Caddyfile"))} shows one way.`,
+      connect
+    ],
+    cloudflare: [
+      "git clone https://github.com/justcarlson/pressbed.git && cd pressbed && pnpm install --frozen-lockfile && pnpm --filter @pressbed/cloudflare build",
+      `cd packages/cloudflare && pnpm dlx wrangler secret put PRESSBED_TOKEN < ${tokenFile}`,
+      "pnpm dlx wrangler deploy",
+      connect
+    ],
+    tailscale: [
+      `Set TS_AUTHKEY in ${join21(directory, ".env")} (create a key at https://login.tailscale.com/admin/settings/keys).`,
+      composeUp,
+      connect
+    ]
+  }[mode];
+};
 var scaffold = (ctx2, options3) => Effect_exports.gen(function* () {
   const { mode, hostname: hostname2, owner, image, force } = options3;
   if (!TS_HOSTNAME_RE.test(hostname2))
@@ -70027,138 +69902,70 @@ var scaffold = (ctx2, options3) => Effect_exports.gen(function* () {
   if (owner !== "" && !OWNER_LOGIN_RE.test(owner))
     return yield* fail23("The owner login has characters that Tailscale logins do not use.");
   if (!IMAGE_RE.test(image)) return yield* fail23("The image name is not valid.");
-  let baseUrl2 = options3.baseUrl;
-  if (baseUrl2 !== "auto") {
-    const parsed = parseHttpUrl(baseUrl2, "Base URL", true);
-    if (isStr(parsed)) return yield* fail23(parsed);
-    baseUrl2 = parsed.url;
-  }
-  if (mode === "proxy" && baseUrl2 === "auto")
+  const parsed = options3.baseUrl === "auto" ? "auto" : parseHttpUrl(options3.baseUrl, "Base URL", true);
+  if (isStr(parsed) && parsed !== "auto") return yield* fail23(parsed);
+  const checked = isStr(parsed) ? parsed : parsed.url;
+  if (mode === "proxy" && checked === "auto")
     return yield* fail23(
       "Proxy mode needs --base-url, the public HTTPS URL of your reverse proxy."
     );
-  if (mode === "local") baseUrl2 = LOCAL_URL;
+  const baseUrl2 = mode === "local" ? LOCAL_URL : checked;
   const directory = options3.dir;
-  const root2 = resolve11(ctx2.cwd, directory);
+  const root2 = resolve12(ctx2.cwd, directory);
   const secretsDir = join21(root2, "secrets");
-  const names = filesOf(mode);
-  if (isLink2(root2) || isLink2(secretsDir))
+  const files = templates(mode, image, baseUrl2);
+  const names = [...Object.keys(files), ".env", ".gitignore"];
+  if (isLink(root2) || isLink(secretsDir))
     return yield* fail23(`${directory} or its secrets folder is a symlink. Use a real folder.`);
-  const existing = names.filter((name) => taken2(join21(root2, name)));
+  const existing = names.filter((name) => taken(join21(root2, name)));
   if (existing.length > 0 && !force)
     return yield* fail23(
       `${directory} already has ${existing.join(", ")}. Pass --force to replace these files.`
     );
-  const kept = [];
   const envPath = join21(root2, ".env");
-  yield* attempt2(
+  const kept = yield* attempt2(
     () => {
-      mkdirSync3(root2, { recursive: true, mode: 448 });
-      chmodSync2(root2, 448);
-      if (usesSecrets(mode)) {
-        mkdirSync3(secretsDir, { recursive: true, mode: 448 });
-        chmodSync2(secretsDir, 448);
-        for (const name of secretNames) {
-          const target = join21(secretsDir, name);
-          const keep = !isLink2(target) && existsSync5(target) && readFileSync6(target, "utf8").trim() !== "";
-          if (keep) {
-            kept.push(name);
-            chmodSync2(target, 384);
-          } else atomicWrite2(target, `${tokenUrlsafe(32)}
-`, 384);
-        }
-      }
-      const compose4 = (template2) => template2.replace("@@IMAGE@@", image);
-      let env;
-      if (mode === "local") {
-        const token2 = envValue(envPath, "PRESSBED_TOKEN") || tokenUrlsafe(32);
-        env = `PRESSBED_BASE_URL=${LOCAL_URL}
-PRESSBED_TOKEN=${token2}
-`;
-        atomicWrite2(join21(root2, "compose.yaml"), compose4(LOCAL_COMPOSE), 420);
-      } else if (mode === "proxy") {
-        env = `PRESSBED_BASE_URL=${baseUrl2}
-PRESSBED_OWNER_LOGIN=${owner}
-`;
-        atomicWrite2(join21(root2, "compose.yaml"), compose4(PROXY_COMPOSE), 420);
-        atomicWrite2(join21(root2, "Caddyfile"), caddyfile(baseUrl2), 420);
-      } else if (mode === "cloudflare") {
-        env = `PRESSBED_BASE_URL=${baseUrl2}
-PRESSBED_OWNER_LOGIN=${owner}
-`;
-        atomicWrite2(join21(root2, "wrangler.jsonc"), WRANGLER, 420);
-      } else {
-        const authkey = envValue(envPath, "TS_AUTHKEY");
-        env = `TS_HOSTNAME=${hostname2}
-PRESSBED_BASE_URL=${baseUrl2}
-PRESSBED_OWNER_LOGIN=${owner}
-TS_AUTHKEY=${authkey}
-`;
-        atomicWrite2(join21(root2, "compose.yaml"), compose4(TAILSCALE_COMPOSE), 420);
-        atomicWrite2(join21(root2, "serve.json"), SERVE_JSON, 420);
-      }
-      atomicWrite2(envPath, env, 384);
+      ensureDir2(root2);
+      const keptSecrets = mode === "local" ? [] : writeSecrets(secretsDir);
+      for (const [name, text2] of Object.entries(files))
+        atomicWrite2(join21(root2, name), text2, 420);
+      atomicWrite2(envPath, envText(options3, baseUrl2, envPath), 384);
       atomicWrite2(join21(root2, ".gitignore"), "secrets/\n.env\n", 420);
+      return keptSecrets;
     },
     () => fail23("Could not write the scaffold.")
   );
-  const composePath = shellQuote(join21(directory, "compose.yaml"));
-  const envShown = shellQuote(join21(directory, ".env"));
   const shown = baseUrl2 !== "auto" ? baseUrl2 : mode === "cloudflare" ? "https://pressbed.<your-subdomain>.workers.dev" : `https://${hostname2}.<your-tailnet>.ts.net`;
-  const nextSteps = mode === "local" ? [
-    `docker compose -f ${composePath} up -d`,
-    `grep '^PRESSBED_TOKEN=' ${envShown} | cut -d= -f2 | npx pressbed auth set --base-url ${LOCAL_URL} --allow-insecure-http`
-  ] : mode === "proxy" ? [
-    `docker compose -f ${composePath} up -d`,
-    `Send HTTPS traffic for ${shown} to http://127.0.0.1:9127. ${shellQuote(join21(directory, "Caddyfile"))} shows one way.`,
-    `npx pressbed connect ${shown}`
-  ] : mode === "cloudflare" ? [
-    "git clone https://github.com/justcarlson/pressbed.git && cd pressbed && pnpm install --frozen-lockfile && pnpm --filter @pressbed/cloudflare build",
-    `cd packages/cloudflare && pnpm dlx wrangler secret put PRESSBED_TOKEN < ${shellQuote(resolve11(ctx2.cwd, directory, "secrets", "upload_token"))}`,
-    "pnpm dlx wrangler deploy",
-    `npx pressbed connect ${shown}`
-  ] : [
-    `Set TS_AUTHKEY in ${join21(directory, ".env")} (create a key at https://login.tailscale.com/admin/settings/keys).`,
-    `docker compose -f ${composePath} up -d`,
-    `npx pressbed connect ${shown}`
-  ];
+  const secretFiles = mode === "local" ? [] : SECRET_NAMES.map((name) => `secrets/${name}`);
   return {
     mode,
     directory,
-    files: [...names, ...usesSecrets(mode) ? secretNames.map((name) => `secrets/${name}`) : []],
+    files: [...names, ...secretFiles],
     keptSecrets: kept,
     hostname: hostname2,
     baseUrl: baseUrl2,
     image,
-    nextSteps
+    nextSteps: nextStepsOf(ctx2, mode, directory, shown)
   };
 });
 var INIT_SPEC = {
   opts: [
     { names: ["--mode"], kind: "one", choices: INIT_MODES },
-    { names: ["--hostname"], kind: "one" },
-    { names: ["--owner"], kind: "one" },
-    { names: ["--base-url"], kind: "one" },
-    { names: ["--image"], kind: "one" },
-    { names: ["--force"], kind: "flag" },
-    { names: ["--json"], kind: "flag" }
+    ...opts("one", "hostname", "owner", "base-url", "image"),
+    ...opts("flag", "force", "json")
   ],
   positionals: [{ name: "dir", optional: true }]
 };
 var INIT_HELP = "usage: pressbed init [-h] [--mode {local,proxy,tailscale,cloudflare}] [--hostname HOSTNAME] [--owner OWNER] [--base-url BASE_URL] [--image IMAGE] [--force] [--json] [dir]\n";
-var initMain = (ctx2, argv) => {
-  const prog = "pressbed init";
-  const parsed = parseArgv(argv, INIT_SPEC);
-  if (!isParsed(parsed)) return Effect_exports.succeed(usageError(ctx2, prog, parsed));
-  if (flag(parsed, "help")) {
-    ctx2.out(INIT_HELP);
-    return Effect_exports.succeed(0);
-  }
-  const json2 = flag(parsed, "json");
-  const mode = one(parsed, "mode") ?? "tailscale";
-  return scaffold(ctx2, {
+var initMain = (ctx2, argv) => runCommand(
+  ctx2,
+  "pressbed init",
+  argv,
+  INIT_SPEC,
+  INIT_HELP,
+  (parsed, json2) => scaffold(ctx2, {
     dir: expandUser(ctx2, parsed.pos[0] ?? DEFAULT_DIR),
-    mode,
+    mode: INIT_MODES.find((mode) => mode === one(parsed, "mode")) ?? "tailscale",
     hostname: one(parsed, "hostname") ?? "pressbed",
     owner: one(parsed, "owner") ?? "",
     baseUrl: one(parsed, "base-url") ?? "auto",
@@ -70170,38 +69977,37 @@ var initMain = (ctx2, argv) => {
         emitJson(ctx2, { ok: true, ...result4 });
         return 0;
       }
-      ctx2.out(`Created ${String(result4["directory"])}
+      ctx2.out(`Created ${result4.directory}
 `);
-      const kept = result4["keptSecrets"];
-      if (Array.isArray(kept) && kept.length > 0)
-        ctx2.out(`Kept existing secrets: ${kept.join(", ")}
+      if (result4.keptSecrets.length > 0)
+        ctx2.out(`Kept existing secrets: ${result4.keptSecrets.join(", ")}
 `);
       ctx2.out("Next steps:\n");
-      const steps = Array.isArray(result4["nextSteps"]) ? result4["nextSteps"] : [];
-      steps.forEach((step2, index2) => ctx2.out(`  ${index2 + 1}. ${String(step2)}
+      result4.nextSteps.forEach((step2, index2) => ctx2.out(`  ${index2 + 1}. ${step2}
 `));
       return 0;
-    }),
-    Effect_exports.catch((problem) => Effect_exports.succeed(report(ctx2, prog, json2, problem)))
-  );
-};
+    })
+  )
+);
 
 // packages/cli/src/public-init.ts
-import { chmodSync as chmodSync3, existsSync as existsSync6, lstatSync as lstatSync4, mkdirSync as mkdirSync4 } from "node:fs";
-import { dirname as dirname7, join as join22, resolve as resolve12 } from "node:path";
+import { existsSync as existsSync6 } from "node:fs";
+import { dirname as dirname7, join as join22, resolve as resolve13 } from "node:path";
 var SPEC = {
   opts: [
-    { names: ["--host"], kind: "one" },
-    { names: ["--share-host"], kind: "one" },
-    { names: ["--s-host"], kind: "one" },
-    { names: ["--cf-account-id"], kind: "one" },
-    { names: ["--cf-project"], kind: "one" },
-    { names: ["--cf-token-file"], kind: "one" },
-    { names: ["--sandbox-origin"], kind: "one" },
-    { names: ["--kid"], kind: "one" },
-    { names: ["--config"], kind: "one" },
-    { names: ["--force"], kind: "flag" },
-    { names: ["--json"], kind: "flag" }
+    ...opts(
+      "one",
+      "host",
+      "share-host",
+      "s-host",
+      "cf-account-id",
+      "cf-project",
+      "cf-token-file",
+      "sandbox-origin",
+      "kid",
+      "config"
+    ),
+    ...opts("flag", "force", "json")
   ]
 };
 var HELP3 = "usage: pressbed public init [-h] [--host HOST] [--share-host HOST] [--s-host HOST] [--cf-account-id ID] [--cf-project NAME] [--cf-token-file PATH] [--sandbox-origin ORIGIN] [--kid ID] [--config PATH] [--force] [--json]\n";
@@ -70216,14 +70022,7 @@ var defaultConfigPath2 = (ctx2) => {
 var DEFAULT_PROJECT = "pressbed-share";
 var DEFAULT_TOKEN_FILE = "/run/secrets/cf_pages_token";
 var DEFAULT_KEY_FILE = "/run/secrets/public_signing_key";
-var isLink3 = (path) => {
-  try {
-    return lstatSync4(path).isSymbolicLink();
-  } catch {
-    return false;
-  }
-};
-var publicInit = (ctx2, args2) => Effect_exports.gen(function* () {
+var publicInit = (ctx2, args2, json2) => Effect_exports.gen(function* () {
   const hostFlag = one(args2, "host") ?? (yield* envVar(ctx2, "PUBLIC_HOST"));
   const share2 = (one(args2, "share-host") ?? hostFlag).trim().toLowerCase();
   const short = (one(args2, "s-host") ?? (hostFlag === "" ? share2 : hostFlag)).trim().toLowerCase();
@@ -70241,14 +70040,14 @@ var publicInit = (ctx2, args2) => Effect_exports.gen(function* () {
   const accountId = one(args2, "cf-account-id") ?? "";
   const project = one(args2, "cf-project") ?? DEFAULT_PROJECT;
   const tokenFile = one(args2, "cf-token-file") ?? DEFAULT_TOKEN_FILE;
-  const configPath2 = resolve12(
+  const configPath2 = resolve13(
     ctx2.cwd,
     expandUser(ctx2, one(args2, "config") ?? defaultConfigPath2(ctx2))
   );
   const dir = dirname7(configPath2);
   const keyFile = join22(dir, `signing-${kid}.pem`);
   for (const path of [configPath2, keyFile])
-    if (isLink3(path))
+    if (isLink(path))
       return yield* fail23(
         `${path} is a symbolic link. Remove it first; pressbed will not write through it.`
       );
@@ -70268,8 +70067,7 @@ var publicInit = (ctx2, args2) => Effect_exports.gen(function* () {
   };
   yield* attempt2(
     () => {
-      mkdirSync4(dir, { recursive: true, mode: 448 });
-      chmodSync3(dir, 448);
+      ensureDir2(dir);
       atomicWrite2(keyFile, pair.privateKeyPem, 384);
       atomicWrite2(configPath2, stateJson(config), 384);
     },
@@ -70286,7 +70084,7 @@ var publicInit = (ctx2, args2) => Effect_exports.gen(function* () {
     ...sandbox3 === void 0 ? [] : [`PRESSBED_PUBLIC_SANDBOX_ORIGIN=${sandbox3}`]
   ];
   const deploy2 = `pressbed deploy-sandbox ${shellQuote(`${project}-sandbox`)} --config ${shellQuote(configPath2)}`;
-  if (flag(args2, "json")) {
+  if (json2) {
     emitJson(ctx2, {
       ok: true,
       config: configPath2,
@@ -70315,30 +70113,21 @@ var publicInit = (ctx2, args2) => Effect_exports.gen(function* () {
   ctx2.out("Set PRESSBED_PUBLIC_SANDBOX_ORIGIN to the origin that it prints.\n");
   return 0;
 });
-var publicInitMain = (ctx2, argv) => {
-  const prog = "pressbed public init";
-  const parsed = parseArgv(argv, SPEC);
-  if (!isParsed(parsed)) return Effect_exports.succeed(usageError(ctx2, prog, parsed));
-  if (flag(parsed, "help")) {
-    ctx2.out(HELP3);
-    return Effect_exports.succeed(0);
-  }
-  return publicInit(ctx2, parsed).pipe(
-    Effect_exports.catch((problem) => Effect_exports.succeed(report(ctx2, prog, flag(parsed, "json"), problem)))
-  );
-};
+var publicInitMain = (ctx2, argv) => runCommand(
+  ctx2,
+  "pressbed public init",
+  argv,
+  SPEC,
+  HELP3,
+  (parsed, json2) => publicInit(ctx2, parsed, json2)
+);
 
 // packages/cli/src/main.ts
-var PUBLIC_SHARE_COMMANDS = /* @__PURE__ */ new Set([
-  "publish-public",
-  "revoke-public",
-  "sweep-expired",
-  "open",
-  "export-capsule",
-  "list-public",
-  "keygen",
-  "deploy-sandbox"
-]);
+var PUBLIC_SHARE_COMMANDS = new Set(
+  "publish-public revoke-public sweep-expired open export-capsule list-public keygen deploy-sandbox".split(
+    " "
+  )
+);
 var PUBLIC_SHARE_DRAFT_COMMANDS = /* @__PURE__ */ new Set([
   "publish-public",
   "export-capsule"
@@ -70434,7 +70223,7 @@ var CTRL_C = "";
 var CTRL_D = "";
 var BACKSPACE = /* @__PURE__ */ new Set(["\x7F", "\b"]);
 var firstLine = (text2) => (text2.split("\n")[0] ?? "").trim();
-var readSecretLine = (input, prompt, write2, interrupt6) => new Promise((resolve13) => {
+var readSecretLine = (input, prompt, write2, interrupt6) => new Promise((resolve14) => {
   input.setEncoding("utf8");
   const raw2 = input.isTTY === true && input.setRawMode !== void 0;
   let buffer4 = "";
@@ -70445,7 +70234,7 @@ var readSecretLine = (input, prompt, write2, interrupt6) => new Promise((resolve
     input.pause();
     input.unref?.();
     if (newline) write2("\n");
-    resolve13(value3);
+    resolve14(value3);
   };
   function onEnd3() {
     finish(firstLine(buffer4), false);

@@ -1,4 +1,3 @@
-/* oxlint-disable executor/no-unknown-error-message -- node fs boundary: a thrown value has no type */
 /**
  * Local state: the credentials file, the legacy token mirror and the per-source draft bindings.
  * The folder is `~/.pressbed`, or an existing `~/.tailplan`. Writes are atomic and private.
@@ -14,17 +13,21 @@ import {
   DRAFT_ID_RE,
   envVar,
   ensureDir,
+  errorCode,
+  EXIT_USAGE,
   failure,
   isRec,
   isStr,
+  isVersion,
+  jsonOf,
   originOf,
-  parseJson,
   recOf,
   rstripSlash,
   sha256Hex,
   stateJson,
   strOf,
   tryOption,
+  validateBaseUrl,
   withLock,
 } from "./base.ts";
 import type { Ctx, Failure, Rec } from "./base.ts";
@@ -48,7 +51,7 @@ const readText = (path: string): string | undefined =>
 /** A missing or damaged file reads as empty. */
 export const readCredentials = (ctx: Ctx): Credentials => {
   const text = readText(credentialsPath(ctx));
-  const data = recOf(text === undefined ? undefined : Option.getOrUndefined(parseJson(text)));
+  const data = recOf(text === undefined ? undefined : jsonOf(text));
   const origins: Record<string, Rec> = {};
   for (const [origin, entry] of Object.entries(recOf(data["origins"])))
     if (isRec(entry)) origins[origin] = entry;
@@ -234,14 +237,12 @@ export const lookupApiKey = (
     const file = options.tokenPath ?? (tokenFile !== "" ? tokenFile : join(stateDir(ctx), "token"));
     return yield* Effect.try({
       try: () => readFileSync(file, "utf8").trim(),
-      catch: (error) =>
-        isRec(error) && error["code"] === "ENOENT"
+      catch: (thrown) =>
+        errorCode(thrown) === "ENOENT"
           ? failure(
               "configuration",
               "Pressbed token is missing; create ~/.pressbed/token, then retry.",
-              {
-                code: "missing_token",
-              },
+              { code: "missing_token" },
             )
           : configFailure(
               "Pressbed token could not be read; check its permissions and UTF-8 encoding.",
@@ -263,23 +264,36 @@ export const defaultBaseUrl = (ctx: Ctx): Effect.Effect<string, Failure> =>
             "Pressbed configuration could not be read; check ~/.pressbed/env permissions and UTF-8.",
           ),
       });
-      let legacy = "";
-      for (const line of lines) {
-        const text = line.trim();
-        const value = text
-          .slice(text.indexOf("=") + 1)
-          .trim()
-          .replaceAll('"', "");
-        if (text.startsWith("PRESSBED_BASE_URL=")) return value;
-        if (text.startsWith("TAILPLAN_BASE_URL=") && legacy === "") legacy = value;
-      }
-      if (legacy !== "") return legacy;
+      const values = (prefix: string): ReadonlyArray<string> =>
+        lines
+          .map((line) => line.trim())
+          .filter((line) => line.startsWith(prefix))
+          .map((line) => line.slice(prefix.length).trim().replaceAll('"', ""));
+      const [pressbed] = values("PRESSBED_BASE_URL=");
+      if (pressbed !== undefined) return pressbed;
+      const legacy = values("TAILPLAN_BASE_URL=").find((value) => value !== "");
+      if (legacy !== undefined) return legacy;
     }
     const ip = Option.getOrUndefined(
       tryOption(() => spawnSync("tailscale", ["ip", "-4"], { encoding: "utf8", timeout: 3000 })),
     );
     const address = ip?.status === 0 ? (ip.stdout.split(/\r?\n/u)[0] ?? "").trim() : "";
     return address === "" ? "http://127.0.0.1:9127" : `http://${address}:9127`;
+  });
+
+/** The checked server URL: the flag, else the environment, else the default. */
+export const baseUrlFor = (
+  ctx: Ctx,
+  flagged: string | undefined,
+  allowInsecureHttp: boolean,
+): Effect.Effect<string, Failure> =>
+  Effect.gen(function* () {
+    const configured =
+      flagged ??
+      (yield* Effect.gen(function* () {
+        return (yield* envVar(ctx, "BASE_URL")) || (yield* defaultBaseUrl(ctx));
+      }).pipe(Effect.mapError((problem) => configFailure(problem.message, EXIT_USAGE))));
+    return yield* validateBaseUrl(configured, allowInsecureHttp);
   });
 
 // --- Draft bindings ------------------------------------------------------------------------------
@@ -306,12 +320,17 @@ const mappingFailure = (detail: string): Failure =>
     `Draft mapping error: ${detail} Fix or move ~/.pressbed/drafts.json, then retry.`,
   );
 
+/** The `files` map of the legacy `drafts.json`. A missing or damaged file reads as empty. */
+const legacyFiles = (ctx: Ctx): Rec => {
+  const text = readText(join(stateDir(ctx), "drafts.json"));
+  return recOf(recOf(text === undefined ? undefined : jsonOf(text))["files"]);
+};
+
 const validEntry = (entry: Rec): Binding | undefined => {
   const id = entry["draftId"];
   const version = entry["versionNumber"];
-  if (!isStr(id) || !DRAFT_ID_RE.test(id)) return undefined;
-  if (!isStr(entry["publicUrl"])) return undefined;
-  if (typeof version !== "number" || !Number.isInteger(version) || version < 1) return undefined;
+  if (!isStr(id) || !DRAFT_ID_RE.test(id) || !isStr(entry["publicUrl"]) || !isVersion(version))
+    return undefined;
   return {
     draftId: id,
     publicUrl: entry["publicUrl"],
@@ -330,13 +349,9 @@ export const readBinding = (
     const path = bindingPath(ctx, baseUrl, source);
     const text = readText(path);
     if (text !== undefined) {
-      const data = Option.getOrUndefined(parseJson(text));
+      const data = jsonOf(text);
       if (!isRec(data)) {
-        moveAside(
-          ctx,
-          path,
-          isStr(text) && data === undefined ? "was not valid JSON." : "had invalid state.",
-        );
+        moveAside(ctx, path, data === undefined ? "was not valid JSON." : "had invalid state.");
         return undefined;
       }
       const entry = validEntry(data);
@@ -346,10 +361,7 @@ export const readBinding = (
       }
       return entry;
     }
-    const legacy = readText(join(stateDir(ctx), "drafts.json"));
-    if (legacy === undefined) return undefined;
-    const data = recOf(Option.getOrUndefined(parseJson(legacy)));
-    const entry = recOf(recOf(data["files"])[source]);
+    const entry = recOf(legacyFiles(ctx)[source]);
     if (Object.keys(entry).length === 0) return undefined;
     const apiUrl = strOf(entry["apiUrl"]);
     if (apiUrl !== undefined && rstripSlash(apiUrl) !== rstripSlash(baseUrl)) return undefined;
@@ -358,20 +370,10 @@ export const readBinding = (
   });
 
 /** True when the legacy `drafts.json` holds any mapping. */
-export const hasLegacyDrafts = (ctx: Ctx): boolean => {
-  const text = readText(join(stateDir(ctx), "drafts.json"));
-  return (
-    text !== undefined &&
-    Object.keys(recOf(recOf(Option.getOrUndefined(parseJson(text)))["files"])).length > 0
-  );
-};
+export const hasLegacyDrafts = (ctx: Ctx): boolean => Object.keys(legacyFiles(ctx)).length > 0;
 
-export const legacyGeneratedMapping = (ctx: Ctx, generated: string): Binding | undefined => {
-  const text = readText(join(stateDir(ctx), "drafts.json"));
-  if (text === undefined) return undefined;
-  const entry = recOf(recOf(recOf(Option.getOrUndefined(parseJson(text)))["files"])[generated]);
-  return validEntry(entry);
-};
+export const legacyGeneratedMapping = (ctx: Ctx, generated: string): Binding | undefined =>
+  validEntry(recOf(legacyFiles(ctx)[generated]));
 
 export const saveBinding = (
   ctx: Ctx,

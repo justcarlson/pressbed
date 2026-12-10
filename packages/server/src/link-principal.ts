@@ -130,6 +130,11 @@ const sqlite = <A>(run: () => A): Effect.Effect<A, LinkDatabaseError> =>
     catch: () => new LinkDatabaseError({ message: "SQLite call failed" }),
   });
 
+const exec = (db: DatabaseSync, sql: string): Effect.Effect<void, LinkDatabaseError> =>
+  sqlite(() => {
+    db.exec(sql);
+  });
+
 const AccountDoc = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
 const decodeAccountDoc = Schema.decodeUnknownOption(AccountDoc);
 
@@ -154,42 +159,36 @@ const resolveAndLink = (
   nowMillis: number,
 ): Effect.Effect<LinkPrincipalOutcome, LinkDatabaseError> =>
   Effect.gen(function* () {
-    let accountId = args.accountId;
-    let email: string | undefined;
-    if (accountId === undefined) {
-      email = (args.email ?? "").trim().toLowerCase();
-      const matches = (yield* sqlite(() =>
-        db
-          .prepare(
-            "SELECT DISTINCT account_id FROM principals WHERE issuer = ? AND lower(email) = ?" +
-              " ORDER BY account_id",
-          )
-          .all(args.fromIssuer ?? "", email ?? ""),
-      )).map((row) => String(row["account_id"]));
-      if (matches.length === 0) {
-        return failure("account_not_found", args);
-      }
-      if (matches.length > 1) {
-        return failure("ambiguous_account", args, { candidates: matches.length });
-      }
-      accountId = matches[0];
+    const email =
+      args.accountId === undefined ? (args.email ?? "").trim().toLowerCase() : undefined;
+    const matches =
+      email === undefined
+        ? [args.accountId]
+        : (yield* sqlite(() =>
+            db
+              .prepare(
+                "SELECT DISTINCT account_id FROM principals WHERE issuer = ? AND lower(email) = ?" +
+                  " ORDER BY account_id",
+              )
+              .all(args.fromIssuer ?? "", email),
+          )).map((row) => String(row["account_id"]));
+    if (matches.length > 1) {
+      return failure("ambiguous_account", args, { candidates: matches.length });
     }
-    if (accountId === undefined || !(yield* accountExists(db, accountId))) {
+    const target = matches[0];
+    if (target === undefined || !(yield* accountExists(db, target))) {
       return failure("account_not_found", args);
     }
-    const target = accountId;
     const existing = yield* sqlite(() =>
       db
         .prepare("SELECT account_id FROM principals WHERE issuer = ? AND subject = ?")
         .get(args.toIssuer, args.toSubject),
     );
-    let status: "linked" | "unchanged" | "conflict" = "linked";
-    let linkedTo = target;
-    let applied = false;
-    if (existing !== undefined) {
-      linkedTo = String(existing["account_id"]);
-      status = linkedTo === target ? "unchanged" : "conflict";
-    } else if (!args.dryRun) {
+    const linkedTo = existing === undefined ? target : String(existing["account_id"]);
+    const status =
+      existing === undefined ? "linked" : linkedTo === target ? "unchanged" : "conflict";
+    const applied = existing === undefined && !args.dryRun;
+    if (applied) {
       const stamp = isoFromMillis(nowMillis);
       yield* sqlite(() => {
         db.prepare(
@@ -209,7 +208,6 @@ const resolveAndLink = (
           JSON.stringify({ method: "bootstrap" }),
         );
       });
-      applied = true;
     }
     return {
       exitCode: status === "conflict" ? 1 : 0,
@@ -238,24 +236,9 @@ export const linkPrincipal = (
   args.dryRun
     ? resolveAndLink(db, args, nowMillis)
     : Effect.acquireUseRelease(
-        sqlite(() => {
-          db.exec("BEGIN IMMEDIATE");
-        }),
-        () =>
-          Effect.tap(
-            resolveAndLink(db, args, nowMillis),
-            sqlite(() => {
-              db.exec("COMMIT");
-            }),
-          ),
-        (_, exit) =>
-          Exit.isFailure(exit)
-            ? Effect.ignore(
-                sqlite(() => {
-                  db.exec("ROLLBACK");
-                }),
-              )
-            : Effect.void,
+        exec(db, "BEGIN IMMEDIATE"),
+        () => Effect.tap(resolveAndLink(db, args, nowMillis), exec(db, "COMMIT")),
+        (_, exit) => (Exit.isFailure(exit) ? Effect.ignore(exec(db, "ROLLBACK")) : Effect.void),
       );
 
 /** True when the `-wal` file next to the database holds data that a reader must see. */

@@ -133,10 +133,24 @@ export const portableKey = (
     const base = `v${version}`;
     const target = posix.normalize(posix.join(base, pagePath));
     if (!target.startsWith(`${base}/`) || target === `${base}/` || pagePath.includes("\0")) {
-      return yield* new StorageError({ message: "Draft page path escapes storage root." });
+      return yield* fail(ESCAPES);
     }
     return `${KEY_PREFIX}/${draftId}/${target}`;
   });
+
+/** Key order, as SQLite `ORDER BY key` sorts plain text. */
+export const byKey = (a: BlobInfo, b: BlobInfo): number =>
+  a.key < b.key ? -1 : Number(a.key > b.key);
+
+const fail = (message: string): Effect.Effect<never, StorageError> =>
+  Effect.fail(new StorageError({ message }));
+
+/** Fail with `message` unless `key` is a draft object key. */
+const guardKey = (key: string, message: string): Effect.Effect<void, StorageError> =>
+  isDraftObjectKey(key) ? Effect.void : fail(message);
+
+const ESCAPES = "Draft page path escapes storage root.";
+const NOT_A_KEY = "Blob key is not a draft object key.";
 
 export const legacyNumber = (name: string): number | undefined => {
   const match = LEGACY_VERSION_RE.exec(name);
@@ -184,11 +198,14 @@ const decodeText = (bytes: Uint8Array): Effect.Effect<string, StorageError> =>
 
 /** Build the portable `BlobStoreShape` over a raw backend. */
 export const makePortableBlobStore = (backend: RawBackend): BlobStoreShape => {
-  const getObject = (ref: string): Effect.Effect<RawObject, StorageError> =>
+  /** The object at `ref`; a missing one fails with `missing`. */
+  const getObject = (
+    ref: string,
+    missing: () => StorageError = unreadable,
+  ): Effect.Effect<RawObject, StorageError> =>
     Effect.flatMap(backend.get(ref), (found) =>
-      found === undefined ? Effect.fail(unreadable()) : Effect.succeed(found),
+      found === undefined ? Effect.fail(missing()) : Effect.succeed(found),
     );
-  const safeRef = (ref: string): boolean => isDraftObjectKey(ref);
 
   const store: BlobStoreShape = {
     kind: "portable",
@@ -197,16 +214,12 @@ export const makePortableBlobStore = (backend: RawBackend): BlobStoreShape => {
     canonicalRef: (draftId, version) => `${KEY_PREFIX}/${draftId}/v${version}.html`,
     put: (ref, text) =>
       Effect.gen(function* () {
-        if (!safeRef(ref)) {
-          return yield* new StorageError({ message: "Draft page path escapes storage root." });
-        }
+        yield* guardKey(ref, ESCAPES);
         yield* backend.put(ref, encoder.encode(text), yield* Clock.currentTimeMillis);
       }),
     create: (ref, text) =>
       Effect.gen(function* () {
-        if (!safeRef(ref)) {
-          return yield* new StorageError({ message: "Draft page path escapes storage root." });
-        }
+        yield* guardKey(ref, ESCAPES);
         const bytes = encoder.encode(text);
         const now = yield* Clock.currentTimeMillis;
         // Without an atomic create, head-then-put: one writer owns a Durable Object or a memory store.
@@ -223,39 +236,28 @@ export const makePortableBlobStore = (backend: RawBackend): BlobStoreShape => {
       }),
     read: (ref, expectedSha256) =>
       Effect.gen(function* () {
-        if (!safeRef(ref)) {
-          return yield* new StorageError({ message: "Recorded draft object path is invalid." });
-        }
+        yield* guardKey(ref, "Recorded draft object path is invalid.");
         const found = yield* getObject(ref);
         const text = yield* decodeText(found.bytes);
         if (sha256Bytes(found.bytes) !== expectedSha256) {
-          return yield* new StorageError({
-            message: "Recorded draft object checksum does not match metadata.",
-          });
+          return yield* fail("Recorded draft object checksum does not match metadata.");
         }
         return text;
       }),
     readLegacy: (ref) =>
       Effect.gen(function* () {
-        if (!safeRef(ref)) {
-          return yield* new StorageError({ message: "Historical draft object path is invalid." });
-        }
-        const found = yield* getObject(ref).pipe(
-          Effect.mapError(
-            () => new StorageError({ message: "Historical draft object is unavailable." }),
-          ),
-        );
+        const invalid = "Historical draft object path is invalid.";
+        const unavailable = () =>
+          new StorageError({ message: "Historical draft object is unavailable." });
+        yield* guardKey(ref, invalid);
+        const found = yield* getObject(ref).pipe(Effect.mapError(unavailable));
         if (found.bytes.byteLength > MAX_HTML_BYTES) {
-          return yield* new StorageError({ message: "Historical draft object path is invalid." });
+          return yield* fail(invalid);
         }
-        return yield* decodeText(found.bytes).pipe(
-          Effect.mapError(
-            () => new StorageError({ message: "Historical draft object is unavailable." }),
-          ),
-        );
+        return yield* decodeText(found.bytes).pipe(Effect.mapError(unavailable));
       }),
     exists: (ref) =>
-      safeRef(ref)
+      isDraftObjectKey(ref)
         ? backend.head(ref).pipe(
             Effect.map((found) => found !== undefined),
             Effect.orElseSucceed(() => false),
@@ -280,76 +282,43 @@ export const makePortableBlobStore = (backend: RawBackend): BlobStoreShape => {
     searchTexts: (_draftId, refs) =>
       Effect.forEach(refs, (ref) =>
         Effect.gen(function* () {
-          if (!safeRef(ref)) {
-            return "";
-          }
-          const found = yield* backend.get(ref);
-          if (found === undefined || found.bytes.byteLength > MAX_HTML_BYTES) {
-            return "";
-          }
-          return yield* decodeText(found.bytes);
+          const found = isDraftObjectKey(ref) ? yield* backend.get(ref) : undefined;
+          return found === undefined || found.bytes.byteLength > MAX_HTML_BYTES
+            ? ""
+            : yield* decodeText(found.bytes);
         }).pipe(Effect.orElseSucceed(() => "")),
       ),
     verifyCanonical: (ref, expectedSha256, isValidHtml) =>
       Effect.gen(function* () {
-        if (!safeRef(ref)) {
-          return yield* new StorageError({ message: "Canonical draft object path is invalid." });
-        }
-        const found = yield* backend.get(ref).pipe(
-          Effect.mapError(
-            () =>
-              new StorageError({
-                message: "Canonical draft object is unavailable or unreadable.",
-              }),
-          ),
-        );
-        if (found === undefined) {
-          return yield* new StorageError({
-            message: "Canonical draft object is unavailable or unreadable.",
-          });
-        }
+        const unavailable = () =>
+          new StorageError({ message: "Canonical draft object is unavailable or unreadable." });
+        yield* guardKey(ref, "Canonical draft object path is invalid.");
+        const found = yield* getObject(ref, unavailable).pipe(Effect.mapError(unavailable));
         if (found.bytes.byteLength > MAX_HTML_BYTES) {
-          return yield* new StorageError({ message: "Canonical draft object size is invalid." });
+          return yield* fail("Canonical draft object size is invalid.");
         }
         if (sha256Bytes(found.bytes) !== expectedSha256) {
-          return yield* new StorageError({
-            message: "Canonical draft object checksum does not match metadata.",
-          });
+          return yield* fail("Canonical draft object checksum does not match metadata.");
         }
-        const doc = yield* decodeText(found.bytes).pipe(
-          Effect.mapError(
-            () =>
-              new StorageError({ message: "Canonical draft object is unavailable or unreadable." }),
-          ),
-        );
+        const doc = yield* decodeText(found.bytes).pipe(Effect.mapError(unavailable));
         if (!isValidHtml(doc)) {
-          return yield* new StorageError({
-            message: "Canonical draft object has an invalid HTML schema.",
-          });
+          return yield* fail("Canonical draft object has an invalid HTML schema.");
         }
       }),
     ready: Effect.succeed(true),
     toKey: (ref) => (isDraftObjectKey(ref) ? ref : undefined),
-    fromKey: (key) =>
-      isDraftObjectKey(key)
-        ? Effect.succeed(key)
-        : Effect.fail(new StorageError({ message: "Blob key is not a draft object key." })),
+    fromKey: (key) => Effect.as(guardKey(key, NOT_A_KEY), key),
     list: Effect.suspend(() => backend.list(`${KEY_PREFIX}/`)),
     getBytes: (key) =>
-      Effect.flatMap(isDraftObjectKey(key) ? getObject(key) : Effect.fail(unreadable()), (found) =>
-        Effect.succeed(found.bytes),
-      ),
+      isDraftObjectKey(key)
+        ? Effect.map(getObject(key), (found) => found.bytes)
+        : Effect.fail(unreadable()),
     putBytes: (key, bytes) =>
       Effect.gen(function* () {
-        if (!isDraftObjectKey(key)) {
-          return yield* new StorageError({ message: "Blob key is not a draft object key." });
-        }
+        yield* guardKey(key, NOT_A_KEY);
         yield* backend.put(key, bytes, yield* Clock.currentTimeMillis);
       }),
-    deleteBytes: (key) =>
-      isDraftObjectKey(key)
-        ? backend.delete(key)
-        : Effect.fail(new StorageError({ message: "Blob key is not a draft object key." })),
+    deleteBytes: (key) => Effect.andThen(guardKey(key, NOT_A_KEY), () => backend.delete(key)),
   };
   return store;
 };
@@ -382,7 +351,7 @@ export const MemoryBlobStore = (): BlobStoreShape => {
         [...objects.entries()]
           .filter(([key]) => key.startsWith(prefix))
           .map(([key, value]) => ({ key, size: value.bytes.byteLength }))
-          .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
+          .sort(byKey),
       ),
   });
 };
@@ -434,23 +403,17 @@ export const sqlRawBackend = (db: Db): RawBackend => ({
       if (first === undefined) {
         return undefined;
       }
-      const chunks = Number(first.chunks);
+      const parts = rows.map((row) => toBytes(row.data));
       const size = Number(first.size);
-      if (rows.length !== chunks) {
-        return yield* new StorageError({ message: "Stored draft object is incomplete." });
+      const total = parts.reduce((sum, part) => sum + part.byteLength, 0);
+      if (rows.length !== Number(first.chunks) || total !== size) {
+        return yield* fail("Stored draft object is incomplete.");
       }
       const bytes = new Uint8Array(size);
       let offset = 0;
-      for (const row of rows) {
-        const part = toBytes(row.data);
-        if (offset + part.byteLength > size) {
-          return yield* new StorageError({ message: "Stored draft object is incomplete." });
-        }
+      for (const part of parts) {
         bytes.set(part, offset);
         offset += part.byteLength;
-      }
-      if (offset !== size) {
-        return yield* new StorageError({ message: "Stored draft object is incomplete." });
       }
       return { bytes, createdAt: Number(first.created_at) };
     }),
@@ -578,7 +541,7 @@ export const R2BlobStore = (bucket: R2BucketLike): BlobStoreShape =>
             const page = await bucket.list({ prefix, cursor });
             found.push(...page.objects.map((item) => ({ key: item.key, size: item.size })));
             if (!page.truncated) {
-              return found.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+              return found.sort(byKey);
             }
             cursor = page.cursor;
           }

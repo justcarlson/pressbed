@@ -6,7 +6,7 @@
  * The policy file is checked by the `@pressbed/core` schema, so an unknown field or a bad rule
  * fails with the same text as Python. Everything here is pure except `RBACPolicy.load`.
  */
-import { Effect, Predicate, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import {
@@ -18,7 +18,7 @@ import {
 } from "@pressbed/core/schemas";
 import type { NormalizedRbacRule } from "@pressbed/core/schemas";
 import { PolicyLoadError } from "./errors.ts";
-import { DEFAULT_SESSION_TTL } from "./limits.ts";
+import { DEFAULT_SESSION_TTL } from "./accounts.ts";
 import type { Doc } from "./util.ts";
 import { asString } from "./util.ts";
 
@@ -39,6 +39,13 @@ export const ROLE_RANK: Readonly<Record<string, number>> = {
   admin: 3,
   owner: 4,
 };
+
+const roleRank = (role: string | null | undefined): number => ROLE_RANK[role ?? ""] ?? 0;
+
+const visibilityRank = (visibility: string): number => VISIBILITY_RANK[visibility] ?? 0;
+
+/** True for `editor` and above. */
+const canEdit = (level: string | undefined): boolean => roleRank(level) >= roleRank("editor");
 
 /** Lowercase, strip, and drop leading slashes: `_normalize_principal_value`. */
 export const normalizePrincipalValue = (value: string): string =>
@@ -139,11 +146,8 @@ export class RBACPolicy {
 
   /** Roles for the claims, or `null` when no rule matches. */
   resolve(claims: ResolveClaims): ResolvedRoles | null {
-    let emailKey: string | null =
-      claims.email && claims.emailVerified ? claims.email.trim().toLowerCase() : null;
-    if (emailKey !== null && !EMAIL_RE.test(emailKey)) {
-      emailKey = null;
-    }
+    const email = claims.emailVerified ? (claims.email ?? "").trim().toLowerCase() : "";
+    const emailKey = EMAIL_RE.test(email) ? email : null;
     const loginKey = claims.tailscaleLogin ? claims.tailscaleLogin.trim().toLowerCase() : null;
     const groupKeys = new Set(claims.groups.map(normalizePrincipalValue));
     const matched = this.rules.filter(
@@ -155,18 +159,12 @@ export class RBACPolicy {
     if (matched.length === 0) {
       return null;
     }
-    let instanceRole: "admin" | "auditor" | null = null;
+    const instanceRoles = new Set(matched.map((rule) => rule.instanceRole));
+    const instanceRole = (["admin", "auditor"] as const).find((role) => instanceRoles.has(role));
     const workspaces: Record<string, string> = {};
-    let preferred: string | null = null;
     for (const rule of matched) {
-      if (
-        rule.instanceRole === "admin" ||
-        (rule.instanceRole === "auditor" && instanceRole === null)
-      ) {
-        instanceRole = rule.instanceRole;
-      }
       for (const [name, level] of Object.entries(rule.workspaces)) {
-        if ((ROLE_RANK[level] ?? 0) > (ROLE_RANK[ownLevel(workspaces, name) ?? ""] ?? 0)) {
+        if (roleRank(level) > roleRank(ownLevel(workspaces, name))) {
           // `defineProperty`, so a workspace named `__proto__` stays a plain own key.
           Object.defineProperty(workspaces, name, {
             value: level,
@@ -176,10 +174,10 @@ export class RBACPolicy {
           });
         }
       }
-      preferred = preferred ?? rule.defaultWorkspace;
     }
+    const preferred = matched.find((rule) => rule.defaultWorkspace !== null)?.defaultWorkspace;
     return {
-      instanceRole,
+      instanceRole: instanceRole ?? null,
       workspaces,
       defaultWorkspace: preferred ?? this.defaultWorkspace,
     };
@@ -229,8 +227,8 @@ export class AuthConfig {
   }
 
   allowedVisibilities(): ReadonlyArray<string> {
-    const cap = VISIBILITY_RANK[this.maxVisibility] ?? 0;
-    return VISIBILITIES.filter((name) => (VISIBILITY_RANK[name] ?? 0) <= cap);
+    const cap = visibilityRank(this.maxVisibility);
+    return VISIBILITIES.filter((name) => visibilityRank(name) <= cap);
   }
 }
 
@@ -258,31 +256,19 @@ export interface Grant {
 
 /** The draft visibility, capped by the server maximum. */
 export const effectiveVisibility = (draft: Doc, auth: AuthConfig): string => {
-  const raw = asString(draft["visibility"]);
-  let value = raw !== undefined && raw !== "" ? raw : auth.defaultVisibility;
-  if (!Object.hasOwn(VISIBILITY_RANK, value)) {
-    value = "private";
-  }
-  return (VISIBILITY_RANK[value] ?? 0) <= (VISIBILITY_RANK[auth.maxVisibility] ?? 0)
-    ? value
-    : auth.maxVisibility;
+  const raw = asString(draft["visibility"]) || auth.defaultVisibility;
+  const value = Object.hasOwn(VISIBILITY_RANK, raw) ? raw : "private";
+  return visibilityRank(value) <= visibilityRank(auth.maxVisibility) ? value : auth.maxVisibility;
 };
 
-export const draftWorkspace = (draft: Doc, auth: AuthConfig): string => {
-  const value = asString(draft["workspace"]);
-  return value !== undefined && value !== "" ? value : auth.policy.legacyWorkspace;
-};
+export const draftWorkspace = (draft: Doc, auth: AuthConfig): string =>
+  asString(draft["workspace"]) || auth.policy.legacyWorkspace;
 
-const bestRole = (...roles: ReadonlyArray<string | null | undefined>): string | null => {
-  const ranked = roles.filter(Predicate.isString).filter((role) => role !== "");
-  let best: string | null = null;
-  for (const role of ranked) {
-    if (best === null || (ROLE_RANK[role] ?? 0) > (ROLE_RANK[best] ?? 0)) {
-      best = role;
-    }
-  }
-  return best;
-};
+const bestRole = (...roles: ReadonlyArray<string | null | undefined>): string | null =>
+  roles.reduce<string | null>(
+    (best, role) => (role && (best === null || roleRank(role) > roleRank(best)) ? role : best),
+    null,
+  );
 
 /** The role from grants and workspace membership only. */
 export const sharedRole = (
@@ -291,37 +277,41 @@ export const sharedRole = (
   grants: ReadonlyArray<Grant>,
   auth: AuthConfig,
 ): string | null => {
-  let email: string | null = identity.emailVerified === true ? (identity.email ?? null) : null;
-  if (email === null || !EMAIL_RE.test(email.trim().toLowerCase())) {
-    email = null;
-  }
+  const rawEmail = identity.emailVerified === true ? (identity.email ?? "") : "";
+  const email = EMAIL_RE.test(rawEmail.trim().toLowerCase()) ? rawEmail.toLowerCase() : null;
   const login = (identity.tailscaleLogin ?? "").trim().toLowerCase() || null;
   const groups = new Set((identity.groups ?? []).map(normalizePrincipalValue));
   const workspaces = identity.workspaces ?? {};
-  const roles: Array<string | null> = [];
-  for (const grant of grants) {
-    if (
-      (grant.type === "email" && email !== null && grant.value === email.toLowerCase()) ||
-      (grant.type === "tailscale_login" && login !== null && grant.value === login) ||
-      (grant.type === "group" && groups.has(grant.value)) ||
-      (grant.type === "workspace" && ownLevel(workspaces, grant.value) !== undefined)
-    ) {
-      roles.push(grant.role);
-    }
-  }
+  const matches = new Map<string, (value: string) => boolean>([
+    ["email", (value) => value === email],
+    ["tailscale_login", (value) => value === login],
+    ["group", (value) => groups.has(value)],
+    ["workspace", (value) => ownLevel(workspaces, value) !== undefined],
+  ]);
+  const roles: Array<string | undefined> = grants
+    .filter((grant) => matches.get(grant.type)?.(grant.value) === true)
+    .map((grant) => grant.role);
   const member = ownLevel(workspaces, draftWorkspace(draft, auth));
   if (member === "admin") {
     roles.push("editor");
-  } else if (
-    member !== undefined &&
-    (VISIBILITY_RANK[effectiveVisibility(draft, auth)] ?? 0) >= (VISIBILITY_RANK["workspace"] ?? 0)
-  ) {
+  } else if (visibilityRank(effectiveVisibility(draft, auth)) >= visibilityRank("workspace")) {
     roles.push(member);
   }
   return bestRole(...roles);
 };
 
 const ownerOf = (draft: Doc): string => asString(draft["accountId"]) ?? "local";
+
+/**
+ * The role a draft's visibility alone gives. A guest (a login that no RBAC rule names) reads only
+ * drafts shared with it by name or by link, never every `authenticated` draft.
+ */
+const openRole = (visibility: string, guest: boolean): string | null => {
+  const open = guest
+    ? visibility === "link"
+    : visibilityRank(visibility) >= visibilityRank("authenticated");
+  return open ? "viewer" : null;
+};
 
 const passiveRole = (
   identity: Identity,
@@ -333,11 +323,7 @@ const passiveRole = (
   if (identity.ownerLogin && ownerOf(draft) === "local") {
     return "viewer";
   }
-  let open: string | null =
-    (VISIBILITY_RANK[visibility] ?? 0) >= (VISIBILITY_RANK["authenticated"] ?? 0) ? "viewer" : null;
-  if (identity.policyMatched !== true) {
-    open = visibility === "link" ? "viewer" : null;
-  }
+  const open = openRole(visibility, identity.policyMatched !== true);
   return bestRole(sharedRole(identity, draft, grants, auth), open) === null ? null : "viewer";
 };
 
@@ -355,33 +341,28 @@ export const draftRole = (
   if (identity.passive === true) {
     return passiveRole(identity, draft, grants, auth, visibility);
   }
-  const accountId = identity.accountId;
-  if (
-    accountId !== null &&
-    accountId !== undefined &&
-    accountId !== "anonymous" &&
-    ownerOf(draft) === accountId
-  ) {
+  if (identity.accountId !== "anonymous" && ownerOf(draft) === identity.accountId) {
     return "owner";
   }
   if (identity.instanceRole === "admin") {
     return "admin";
   }
-  let open: string | null =
-    (VISIBILITY_RANK[visibility] ?? 0) >= (VISIBILITY_RANK["authenticated"] ?? 0) ? "viewer" : null;
-  if (identity.policyMatched === false) {
-    // A login that no RBAC rule names is a tailnet guest. It reads only drafts shared with it by
-    // name or by link, never every `authenticated` draft.
-    open = visibility === "link" ? "viewer" : null;
-  }
+  const open = openRole(visibility, identity.policyMatched === false);
   return bestRole(sharedRole(identity, draft, grants, auth), open);
 };
 
 /** True when the identity may place drafts in the workspace by name. */
 export const workspaceAllowed = (identity: Identity, workspace: string): boolean =>
-  identity.instanceRole === "admin" ||
-  (ROLE_RANK[ownLevel(identity.workspaces ?? {}, workspace) ?? ""] ?? 0) >=
-    (ROLE_RANK["editor"] ?? 0);
+  identity.instanceRole === "admin" || canEdit(ownLevel(identity.workspaces ?? {}, workspace));
+
+/** Every workspace an instance admin may see: `mine`, the policy defaults and each rule's. */
+export const adminWorkspaces = (policy: RBACPolicy, mine: Iterable<string>): Set<string> =>
+  new Set([
+    ...mine,
+    policy.defaultWorkspace,
+    policy.legacyWorkspace,
+    ...policy.rules.flatMap((rule) => Object.keys(rule.workspaces)),
+  ]);
 
 /** The workspaces the identity may publish to. The default workspace comes first. */
 export const publishWorkspaces = (
@@ -394,26 +375,12 @@ export const publishWorkspaces = (
   const policy = auth.policy;
   const preferred = identity.defaultWorkspace || policy.defaultWorkspace;
   const roles = identity.workspaces ?? {};
-  const names = new Set(
-    Object.entries(roles)
-      .filter(([, level]) => (ROLE_RANK[level] ?? 0) >= (ROLE_RANK["editor"] ?? 0))
-      .map(([name]) => name),
-  );
-  if (!policy.configured) {
-    names.add(preferred);
-  } else if (identity.instanceRole === "admin") {
-    for (const name of Object.keys(roles)) {
-      names.add(name);
-    }
-    names.add(preferred);
-    names.add(policy.defaultWorkspace);
-    names.add(policy.legacyWorkspace);
-    for (const rule of policy.rules) {
-      for (const name of Object.keys(rule.workspaces)) {
-        names.add(name);
-      }
-    }
-  }
+  const admin = policy.configured && identity.instanceRole === "admin";
+  const names = new Set([
+    ...Object.keys(roles).filter((name) => canEdit(roles[name])),
+    ...(admin || !policy.configured ? [preferred] : []),
+    ...(admin ? adminWorkspaces(policy, Object.keys(roles)) : []),
+  ]);
   if (names.size === 0) {
     return [];
   }
@@ -423,17 +390,11 @@ export const publishWorkspaces = (
 };
 
 /** True when the identity may publish drafts here. */
-export const canPublish = (identity: Identity | null, auth: AuthConfig): boolean => {
-  if (identity === null) {
-    return false;
-  }
-  if (!auth.policy.configured || identity.instanceRole === "admin") {
-    return true;
-  }
-  return Object.values(identity.workspaces ?? {}).some(
-    (level) => (ROLE_RANK[level] ?? 0) >= (ROLE_RANK["editor"] ?? 0),
-  );
-};
+export const canPublish = (identity: Identity | null, auth: AuthConfig): boolean =>
+  identity !== null &&
+  (!auth.policy.configured ||
+    identity.instanceRole === "admin" ||
+    Object.values(identity.workspaces ?? {}).some(canEdit));
 
 const joinNames = (names: ReadonlyArray<string>): string =>
   names.length === 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
@@ -464,11 +425,10 @@ export const audienceSummary = (
     ["viewer", "view"],
   ] as const) {
     const wanted = grants.filter((grant) => grant.role === level);
-    let named = wanted
-      .filter((grant) => grant.type === "workspace")
-      .map((grant) => `${capitalize(grant.value)} workspace`);
-    named = [
-      ...named,
+    let named = [
+      ...wanted
+        .filter((grant) => grant.type === "workspace")
+        .map((grant) => `${capitalize(grant.value)} workspace`),
       ...wanted.filter((grant) => grant.type === "group").map((grant) => `${grant.value} group`),
     ];
     const humans = wanted.filter(

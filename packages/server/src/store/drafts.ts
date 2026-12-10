@@ -27,6 +27,7 @@ import {
   asDoc,
   asInt,
   asString,
+  asText,
   asStringArray,
   cleanText,
   compareText,
@@ -79,10 +80,10 @@ export const decodeDraft = (text: unknown): Effect.Effect<Doc, StorageError> =>
 /** `draft.get("accountId", "local")`. */
 export const accountOf = (draft: Doc): string => {
   const value = draft["accountId"];
-  return value === undefined ? "local" : (asString(value) ?? "");
+  return value === undefined ? "local" : asText(value);
 };
 
-export const draftIdOf = (draft: Doc): string => asString(draft["draftId"]) ?? "";
+export const draftIdOf = (draft: Doc): string => asText(draft["draftId"]);
 
 // --- Tags ---------------------------------------------------------------------------------------
 
@@ -130,20 +131,15 @@ export const syncTagRows = (
     );
     const stored = new Set(rows.map((row) => row.tag));
     const wanted = new Set(tags);
-    let changed = false;
-    for (const tag of wanted) {
-      if (!stored.has(tag)) {
-        yield* db.run("INSERT INTO draft_tags (draft_id, tag) VALUES (?, ?)", [draftId, tag]);
-        changed = true;
-      }
-    }
-    for (const tag of stored) {
-      if (!wanted.has(tag)) {
-        yield* db.run("DELETE FROM draft_tags WHERE draft_id = ? AND tag = ?", [draftId, tag]);
-        changed = true;
-      }
-    }
-    return changed;
+    const added = [...wanted].filter((tag) => !stored.has(tag));
+    const dropped = [...stored].filter((tag) => !wanted.has(tag));
+    yield* Effect.forEach(added, (tag) =>
+      db.run("INSERT INTO draft_tags (draft_id, tag) VALUES (?, ?)", [draftId, tag]),
+    );
+    yield* Effect.forEach(dropped, (tag) =>
+      db.run("DELETE FROM draft_tags WHERE draft_id = ? AND tag = ?", [draftId, tag]),
+    );
+    return added.length + dropped.length > 0;
   });
 
 // --- Rows ---------------------------------------------------------------------------------------
@@ -206,6 +202,9 @@ export const insertVersionRow = (
     )
     .pipe(Effect.asVoid);
 
+const readVersion = (text: string): Effect.Effect<Doc, StorageError> =>
+  parseDoc(text, "version record").pipe(Effect.mapError(malformed));
+
 /** Every `draft_versions` row of one draft, by version number. */
 export const versionRows = (
   db: Db,
@@ -216,14 +215,10 @@ export const versionRows = (
       "SELECT version_number, doc FROM draft_versions WHERE draft_id = ? ORDER BY version_number",
       [draftId],
     );
-    const found = new Map<number, Doc>();
-    for (const row of rows) {
-      found.set(
-        Number(row.version_number),
-        yield* parseDoc(row.doc, "version record").pipe(Effect.mapError(malformed)),
-      );
-    }
-    return found;
+    const entries = yield* Effect.forEach(rows, (row) =>
+      Effect.map(readVersion(row.doc), (doc) => [Number(row.version_number), doc] as const),
+    );
+    return new Map(entries);
   });
 
 /** One version record, or `undefined`. */
@@ -237,10 +232,7 @@ export const versionRow = (
       "SELECT doc FROM draft_versions WHERE draft_id = ? AND version_number = ?",
       [draftId, number],
     );
-    if (row === undefined) {
-      return undefined;
-    }
-    return yield* parseDoc(row.doc, "version record").pipe(Effect.mapError(malformed));
+    return row === undefined ? undefined : yield* readVersion(row.doc);
   });
 
 /** The records of the rows, plus a record for each `v<N>.html` file that has none (`_version_records`). */
@@ -286,16 +278,19 @@ const selectDraft = (db: Db, where: string, params: ReadonlyArray<Param>) =>
 /** A draft by exact id, lower-cased id, or live slug (`_resolve_ref`). Deleted drafts are included. */
 export const resolveDraft = (db: Db, ref: string): Effect.Effect<Doc | undefined, StorageError> =>
   Effect.gen(function* () {
-    const exact = yield* selectDraft(db, "draft_id = ?", [ref]);
-    if (exact !== undefined) {
-      return exact;
-    }
     const lowered = ref.toLowerCase();
-    const byId = yield* selectDraft(db, "draft_id = ?", [lowered]);
-    if (byId !== undefined) {
-      return byId;
+    const lookups = [
+      ["draft_id = ?", ref],
+      ["draft_id = ?", lowered],
+      ["deleted_at IS NULL AND slug = ?", lowered],
+    ] as const;
+    for (const [where, param] of lookups) {
+      const found = yield* selectDraft(db, where, [param]);
+      if (found !== undefined) {
+        return found;
+      }
     }
-    return yield* selectDraft(db, "deleted_at IS NULL AND slug = ?", [lowered]);
+    return undefined;
   });
 
 /** The live draft that owns this slug, or `undefined` (`_find_by_slug`). */
@@ -327,37 +322,40 @@ export const ownedDraft = (
 
 // --- Public forms -------------------------------------------------------------------------------
 
-const trimSlash = (base: string): string => base.replace(/\/+$/u, "");
+export const trimSlash = (base: string): string => base.replace(/\/+$/u, "");
+
+/** The stored fields a public draft copies, in output order. A missing one reads as `null`. */
+const PUBLIC_FIELDS = [
+  "draftId",
+  "slug",
+  "title",
+  "description",
+  "repoHost",
+  "repoOrg",
+  "repoName",
+  "latestVersionNumber",
+  "createdAt",
+  "updatedAt",
+  "disabledReason",
+  "favoritedAt",
+  "archivedAt",
+  "workspace",
+  "visibility",
+  "accountId",
+] as const;
 
 /** `Store.public_draft`. */
 export const publicDraft = (draft: Doc, baseUrl: string, versionCount: number): Doc => {
   const base = trimSlash(baseUrl);
   const draftId = draftIdOf(draft);
-  const slug = truthy(draft["slug"]) ? asString(draft["slug"]) : undefined;
-  const publicUrl = `${base}/d/${slug ?? draftId}`;
-  const pick = (key: string): unknown => draft[key] ?? null;
+  const publicUrl = `${base}/d/${asString(draft["slug"]) || draftId}`;
   return {
-    draftId: pick("draftId"),
-    slug: pick("slug"),
-    title: pick("title"),
-    description: pick("description"),
-    repoHost: pick("repoHost"),
-    repoOrg: pick("repoOrg"),
-    repoName: pick("repoName"),
-    latestVersionNumber: pick("latestVersionNumber"),
-    createdAt: pick("createdAt"),
-    updatedAt: pick("updatedAt"),
-    disabledReason: pick("disabledReason"),
-    favoritedAt: pick("favoritedAt"),
-    archivedAt: pick("archivedAt"),
-    workspace: pick("workspace"),
-    visibility: pick("visibility"),
-    accountId: pick("accountId"),
+    ...Object.fromEntries(PUBLIC_FIELDS.map((key) => [key, draft[key] ?? null])),
     favorite: truthy(draft["favoritedAt"]),
     archived: truthy(draft["archivedAt"]),
     tags: [...asStringArray(draft["tags"])],
     versionCount,
-    latestVersionAt: pick("updatedAt"),
+    latestVersionAt: draft["updatedAt"] ?? null,
     disabled: truthy(draft["disabledAt"]),
     publicUrl,
     rawUrl: `${publicUrl}/raw`,
@@ -403,13 +401,13 @@ export const listDrafts = (
         LIVE_ORDER,
       [accountId],
     );
-    const result: Array<Doc> = [];
-    for (const row of rows) {
-      const draft = yield* decodeDraft(row.doc);
-      const count = yield* versionCountOf(ctx, draft, Number(row.versions));
-      result.push(publicDraft(draft, baseUrl, count));
-    }
-    return result;
+    return yield* Effect.forEach(rows, (row) =>
+      Effect.flatMap(decodeDraft(row.doc), (draft) =>
+        Effect.map(versionCountOf(ctx, draft, Number(row.versions)), (count) =>
+          publicDraft(draft, baseUrl, count),
+        ),
+      ),
+    );
   });
 
 export interface CountedDraft {
@@ -430,12 +428,12 @@ export const foreignLiveDrafts = (
         " AND d.disabled_at IS NULL ORDER BY d.rowid",
       [accountId],
     );
-    const result: Array<CountedDraft> = [];
-    for (const row of rows) {
-      const draft = yield* decodeDraft(row.doc);
-      result.push({ draft, count: rowVersionCount(draft, Number(row.versions)) });
-    }
-    return result;
+    return yield* Effect.forEach(rows, (row) =>
+      Effect.map(decodeDraft(row.doc), (draft) => ({
+        draft,
+        count: rowVersionCount(draft, Number(row.versions)),
+      })),
+    );
   });
 
 const detailOf = (ctx: DraftsCtx, draft: Doc, baseUrl: string) =>
@@ -487,6 +485,28 @@ export interface PageRead {
 
 const MISSING_PAGE = "Recorded draft page is unavailable.";
 
+/** A live, enabled draft and its latest version, or `undefined` when it is gone or disabled. */
+const liveDraft = (db: Db, ref: string) =>
+  Effect.gen(function* () {
+    const draft = yield* resolveDraft(db, ref);
+    if (draft === undefined || truthy(draft["deletedAt"]) || truthy(draft["disabledAt"])) {
+      return undefined;
+    }
+    const latest = asInt(draft["latestVersionNumber"]);
+    if (latest === undefined) {
+      return yield* malformed();
+    }
+    return { draft, draftId: draftIdOf(draft), latest };
+  });
+
+/** The `{ path, page }` entries of the `pages` list of a version record. */
+export const pagesOf = (record: Doc | undefined) =>
+  asArray(record?.["pages"]).flatMap((item) => {
+    const page = asDoc(item);
+    const path = asString(page?.["path"]);
+    return page === undefined || path === undefined ? [] : [{ path, page }];
+  });
+
 /** Resolve one page of a draft (`get_page`). `undefined` means not found, disabled or deleted. */
 export const getPage = (
   ctx: DraftsCtx,
@@ -495,85 +515,65 @@ export const getPage = (
   pagePath: string,
 ): Effect.Effect<PageRead | undefined, StorageError> =>
   Effect.gen(function* () {
-    const draft = yield* resolveDraft(ctx.db, ref);
-    if (draft === undefined || truthy(draft["deletedAt"]) || truthy(draft["disabledAt"])) {
+    const live = yield* liveDraft(ctx.db, ref);
+    if (live === undefined) {
       return undefined;
     }
-    const draftId = draftIdOf(draft);
-    const latest = asInt(draft["latestVersionNumber"]);
-    if (latest === undefined) {
-      return yield* malformed();
-    }
+    const { draft, draftId, latest } = live;
     const target = version ?? latest;
     const record = yield* versionRow(ctx.db, draftId, target);
-    const authenticated = accountOf(draft) !== "anonymous";
-    const pageCount = asInt(record?.["pageCount"]) ?? 0;
-    const multiPage =
-      record !== undefined && (pageCount === 0 ? 1 : pageCount) > 1 && truthy(record["pages"]);
+    // A page that serves `doc`; `scripts` is the inline-script flag of its record.
+    const served = (doc: string | null, scripts: unknown, redirect: string | null = null) => ({
+      draft,
+      version: target,
+      doc,
+      allowScripts: truthy(scripts) && accountOf(draft) !== "anonymous",
+      redirect,
+      record,
+    });
     if (pagePath === "" || pagePath === "index.html") {
-      let doc: string;
+      const scripts = record?.["allowInlineScript"];
       if (target === latest) {
-        doc = yield* ctx.blobs.read(
-          asString(draft["currentObject"]) ?? "",
-          asString(draft["fileSha256"]) ?? "",
+        const doc = yield* ctx.blobs.read(
+          asText(draft["currentObject"]),
+          asText(draft["fileSha256"]),
         );
-      } else {
-        const path = ctx.blobs.canonicalRef(draftId, target);
-        if (!(yield* ctx.blobs.exists(path))) {
-          return undefined;
-        }
-        doc =
-          record === undefined
-            ? yield* ctx.blobs.readLegacy(path)
-            : yield* ctx.blobs.read(path, asString(record["fileSha256"]) ?? "");
+        return served(doc, scripts);
       }
-      const allow = record !== undefined && truthy(record["allowInlineScript"]);
-      return {
-        draft,
-        version: target,
-        doc,
-        allowScripts: allow && authenticated,
-        redirect: null,
-        record,
-      };
+      const path = ctx.blobs.canonicalRef(draftId, target);
+      if (!(yield* ctx.blobs.exists(path))) {
+        return undefined;
+      }
+      return served(
+        record === undefined
+          ? yield* ctx.blobs.readLegacy(path)
+          : yield* ctx.blobs.read(path, asText(record["fileSha256"])),
+        scripts,
+      );
     }
-    if (!multiPage || record === undefined) {
+    if ((asInt(record?.["pageCount"]) ?? 0) <= 1 || !truthy(record?.["pages"])) {
       return undefined;
     }
-    const byPath = new Map<string, Doc>();
-    for (const item of asArray(record["pages"])) {
-      const page = asDoc(item);
-      const path = asString(page?.["path"]);
-      if (page !== undefined && path !== undefined) {
-        byPath.set(path, page);
-      }
-    }
+    const byPath = new Map(pagesOf(record).map(({ path, page }) => [path, page] as const));
     const candidates = pagePath.endsWith("/")
       ? [`${pagePath}index.html`]
       : pagePath.endsWith(".html")
         ? [pagePath]
         : [`${pagePath}.html`, `${pagePath}/index.html`];
     const matchedPath = candidates.find((candidate) => byPath.has(candidate));
-    const matched = matchedPath === undefined ? undefined : byPath.get(matchedPath);
+    const matched = byPath.get(matchedPath ?? "");
     if (matchedPath === undefined || matched === undefined) {
       return undefined;
     }
     if (matchedPath === `${pagePath}/index.html`) {
-      return { draft, version: target, doc: null, allowScripts: false, redirect: "slash", record };
+      return served(null, false, "slash");
     }
     const path = yield* ctx.blobs.ref(draftId, target, matchedPath);
     if (!(yield* ctx.blobs.exists(path))) {
       return yield* new StorageError({ message: MISSING_PAGE });
     }
-    const doc = yield* ctx.blobs.read(path, asString(matched["fileSha256"]) ?? "");
-    return {
-      draft,
-      version: target,
-      doc,
-      allowScripts: truthy(matched["allowInlineScript"]) && authenticated,
-      redirect: null,
-      record,
-    };
+    const doc = yield* ctx.blobs.read(path, asText(matched["fileSha256"]));
+    return served(doc, matched["allowInlineScript"]);
   });
 
 /** Every page of the latest version, `index.html` first (`get_source`). */
@@ -583,45 +583,22 @@ export const getSource = (
   accountId: string | null,
 ): Effect.Effect<Doc | undefined, StorageError> =>
   Effect.gen(function* () {
-    const draft = yield* resolveDraft(ctx.db, ref);
-    if (draft === undefined || truthy(draft["deletedAt"]) || truthy(draft["disabledAt"])) {
+    const live = yield* liveDraft(ctx.db, ref);
+    if (live === undefined) {
       return undefined;
     }
-    const draftId = draftIdOf(draft);
-    const latest = asInt(draft["latestVersionNumber"]);
-    if (latest === undefined) {
-      return yield* malformed();
-    }
+    const { draft, draftId, latest } = live;
     const record = yield* versionRow(ctx.db, draftId, latest);
-    const specs: Array<{ readonly path: string; readonly file: string; readonly sha: string }> = [
+    const pages: Array<Doc> = [
       {
         path: "index.html",
-        file: asString(draft["currentObject"]) ?? "",
-        sha: asString(draft["fileSha256"]) ?? "",
+        html: yield* ctx.blobs.read(asText(draft["currentObject"]), asText(draft["fileSha256"])),
       },
     ];
-    const items = asArray(record?.["pages"])
-      .flatMap((item) => {
-        const page = asDoc(item);
-        const path = asString(page?.["path"]);
-        return page === undefined || path === undefined ? [] : [{ path, page }];
-      })
-      .sort((a, b) => compareText(a.path, b.path));
-    for (const item of items) {
-      if (item.path !== "index.html") {
-        specs.push({
-          path: item.path,
-          file: yield* ctx.blobs.ref(draftId, latest, item.path),
-          sha: asString(item.page["fileSha256"]) ?? "",
-        });
-      }
-    }
-    const pages: Array<Doc> = [];
-    for (const spec of specs) {
-      pages.push({
-        path: spec.path,
-        html: yield* ctx.blobs.read(spec.file, spec.sha),
-      });
+    const items = pagesOf(record).sort((a, b) => compareText(a.path, b.path));
+    for (const { path, page } of items.filter((item) => item.path !== "index.html")) {
+      const file = yield* ctx.blobs.ref(draftId, latest, path);
+      pages.push({ path, html: yield* ctx.blobs.read(file, asText(page["fileSha256"])) });
     }
     return {
       ok: true,
@@ -629,7 +606,7 @@ export const getSource = (
       slug: draft["slug"] ?? null,
       title: draft["title"],
       versionNumber: latest,
-      owned: accountId !== null && accountId !== "" && accountOf(draft) === accountId,
+      owned: truthy(accountId) && accountOf(draft) === accountId,
       pages,
     };
   });
@@ -641,23 +618,17 @@ export const slugStatus = (
   accountId: string,
 ): Effect.Effect<Doc, StorageError> =>
   Effect.gen(function* () {
-    const problem = slugProblem(slug);
+    const problem =
+      slugProblem(slug) ??
+      ((yield* draftIdTaken(db, slug))
+        ? `The custom URL "${slug}" conflicts with an existing draft ID.`
+        : undefined);
     if (problem !== undefined) {
       return { slug, status: "unavailable", message: problem };
     }
-    if (yield* draftIdTaken(db, slug)) {
-      return {
-        slug,
-        status: "unavailable",
-        message: `The custom URL "${slug}" conflicts with an existing draft ID.`,
-      };
-    }
     const existing = yield* findBySlug(db, slug);
-    if (existing === undefined) {
-      return { slug, status: "available" };
-    }
-    if (accountOf(existing) === accountId) {
-      return { slug, status: "yours" };
+    if (existing === undefined || accountOf(existing) === accountId) {
+      return { slug, status: existing === undefined ? "available" : "yours" };
     }
     return {
       slug,
@@ -715,14 +686,13 @@ export const editDrafts = (
           ],
         );
         yield* syncDraftTags(ctx.db, row.draft_id, asStringArray(doc["tags"]));
-        let count: number | null = null;
-        if (counts) {
-          const total = yield* ctx.db.get<{ readonly n: number | bigint }>(
-            "SELECT COUNT(*) AS n FROM draft_versions WHERE draft_id = ?",
-            [row.draft_id],
-          );
-          count = rowVersionCount(doc, Number(total?.n ?? 0));
-        }
+        const total = counts
+          ? yield* ctx.db.get<{ readonly n: number | bigint }>(
+              "SELECT COUNT(*) AS n FROM draft_versions WHERE draft_id = ?",
+              [row.draft_id],
+            )
+          : undefined;
+        const count = counts ? rowVersionCount(doc, Number(total?.n ?? 0)) : null;
         changed.set(row.draft_id, { doc, count });
       }
       return [...changed.values()];
@@ -744,26 +714,22 @@ export const syncDraftTags = (
     }
   });
 
-const stampField = (doc: Doc, key: string, on: boolean, stamp: string): Doc => ({
+export const stampField = (doc: Doc, key: string, on: boolean, stamp: string): Doc => ({
   ...doc,
   [key]: on ? orElse(doc[key], stamp) : null,
 });
 
-export const setFavorite = (ctx: DraftsCtx, accountId: string, ref: string, favorite: boolean) =>
+/** Set or clear one time stamp field of an owned draft. Returns the draft id. */
+const setStamp = (key: string) => (ctx: DraftsCtx, accountId: string, ref: string, on: boolean) =>
   Effect.map(
     editDrafts(ctx, accountId, [ref], (doc, stamp) =>
-      Effect.succeed(stampField(doc, "favoritedAt", favorite, stamp)),
+      Effect.succeed(stampField(doc, key, on, stamp)),
     ),
     (edited) => draftIdOf(edited[0]?.doc ?? {}),
   );
 
-export const setArchived = (ctx: DraftsCtx, accountId: string, ref: string, archived: boolean) =>
-  Effect.map(
-    editDrafts(ctx, accountId, [ref], (doc, stamp) =>
-      Effect.succeed(stampField(doc, "archivedAt", archived, stamp)),
-    ),
-    (edited) => draftIdOf(edited[0]?.doc ?? {}),
-  );
+export const setFavorite = setStamp("favoritedAt");
+export const setArchived = setStamp("archivedAt");
 
 /** Replace the tags of an owned draft. Returns the draft id and the stored tags. */
 export const setTags = (ctx: DraftsCtx, accountId: string, ref: string, tags: unknown) =>
@@ -810,11 +776,11 @@ export const patchDraft = (
             );
             next = { ...next, tags };
           }
-          if (patch.favorite !== null && patch.favorite !== undefined) {
-            next = stampField(next, "favoritedAt", patch.favorite, stamp);
-          }
-          if (patch.archived !== null && patch.archived !== undefined) {
-            next = stampField(next, "archivedAt", patch.archived, stamp);
+          for (const [key, on] of [
+            ["favoritedAt", patch.favorite],
+            ["archivedAt", patch.archived],
+          ] as const) {
+            next = typeof on === "boolean" ? stampField(next, key, on, stamp) : next;
           }
           return next;
         }),
@@ -828,14 +794,15 @@ export const patchDraft = (
     return publicDraft(first.doc, baseUrl, count);
   });
 
-export const BULK_ACTIONS = [
-  "favorite",
-  "unfavorite",
-  "archive",
-  "unarchive",
-  "add_tag",
-  "remove_tag",
-] as const;
+/** Each bulk action: the stamp field it sets or clears, or `null` for a tag action. */
+const BULK_ACTIONS = new Map<string, readonly [string, boolean] | null>([
+  ["favorite", ["favoritedAt", true]],
+  ["unfavorite", ["favoritedAt", false]],
+  ["archive", ["archivedAt", true]],
+  ["unarchive", ["archivedAt", false]],
+  ["add_tag", null],
+  ["remove_tag", null],
+]);
 
 /** Apply one action to up to 200 owned drafts in one transaction (`bulk_update`). */
 export const bulkUpdate = (
@@ -846,7 +813,8 @@ export const bulkUpdate = (
   tag: unknown,
 ) =>
   Effect.gen(function* () {
-    if (!BULK_ACTIONS.some((known) => known === action)) {
+    const flag = BULK_ACTIONS.get(action);
+    if (flag === undefined) {
       return yield* new InvalidInput({ message: "Unknown bulk action." });
     }
     if (draftIds.length === 0) {
@@ -857,41 +825,22 @@ export const bulkUpdate = (
         message: `A bulk change takes at most ${MAX_BULK_DRAFTS} drafts.`,
       });
     }
-    let wanted = "";
-    if (action === "add_tag" || action === "remove_tag") {
-      const tags =
-        typeof tag === "string"
-          ? yield* normalizeTagList([tag]).pipe(Effect.orElseSucceed(() => [] as Array<string>))
-          : [];
-      const first = tags[0];
-      if (first === undefined) {
-        return yield* new InvalidInput({ message: "Send one valid tag." });
-      }
-      wanted = first;
+    const tags =
+      flag === null && typeof tag === "string"
+        ? yield* normalizeTagList([tag]).pipe(Effect.orElseSucceed(() => [] as Array<string>))
+        : [];
+    const wanted = tags[0] ?? "";
+    if (flag === null && wanted === "") {
+      return yield* new InvalidInput({ message: "Send one valid tag." });
     }
     const edited = yield* editDrafts(ctx, accountId, draftIds, (doc, stamp) => {
-      if (action === "favorite") {
-        return Effect.succeed({ ...doc, favoritedAt: orElse(doc["favoritedAt"], stamp) });
+      if (flag !== null) {
+        return Effect.succeed(stampField(doc, flag[0], flag[1], stamp));
       }
-      if (action === "unfavorite") {
-        return Effect.succeed({ ...doc, favoritedAt: null });
-      }
-      if (action === "archive") {
-        return Effect.succeed({ ...doc, archivedAt: orElse(doc["archivedAt"], stamp) });
-      }
-      if (action === "unarchive") {
-        return Effect.succeed({ ...doc, archivedAt: null });
-      }
-      if (action === "add_tag") {
-        return Effect.map(normalizeTagList([...asStringArray(doc["tags"]), wanted]), (tags) => ({
-          ...doc,
-          tags,
-        }));
-      }
-      return Effect.succeed({
-        ...doc,
-        tags: asStringArray(doc["tags"]).filter((item) => item !== wanted),
-      });
+      const tags = asStringArray(doc["tags"]);
+      return action === "add_tag"
+        ? Effect.map(normalizeTagList([...tags, wanted]), (next): Doc => ({ ...doc, tags: next }))
+        : Effect.succeed({ ...doc, tags: tags.filter((item) => item !== wanted) });
     });
     return edited.map(({ doc }): Doc => ({
       draftId: doc["draftId"],
@@ -915,6 +864,36 @@ export const grantedDraftIds = (
     (rows) => new Set(rows.map((row) => row.draft_id)),
   );
 
+/** The deleted form of a draft: no tags, and a slug URL moves back to the draft id. */
+const deletedDraft = (draft: Doc, stamp: string): Doc => {
+  const next: Doc = { ...draft, deletedAt: stamp };
+  delete next["tags"];
+  const oldSlug = asString(draft["slug"]);
+  if (oldSlug) {
+    next["slug"] = null;
+    const url = asText(draft["publicUrl"]);
+    if (url.endsWith(`/d/${oldSlug}`)) {
+      next["publicUrl"] = url.slice(0, url.length - oldSlug.length) + draftIdOf(draft);
+    }
+  }
+  return next;
+};
+
+type DraftChange = (draft: Doc, stamp: string, reason: string | null) => Doc;
+
+const DRAFT_CHANGES = new Map<string, DraftChange>([
+  ["delete", deletedDraft],
+  [
+    "disable",
+    (draft, stamp, reason) => ({
+      ...draft,
+      disabledAt: stamp,
+      disabledReason: cleanText(reason, 1000) ?? "Disabled by owner.",
+    }),
+  ],
+  ["enable", (draft) => ({ ...draft, disabledAt: null, disabledReason: null })],
+]);
+
 /** Delete, disable or enable an owned draft (`change_draft`). */
 export const changeDraft = (
   db: Db,
@@ -927,29 +906,11 @@ export const changeDraft = (
     Effect.gen(function* () {
       const draft = yield* ownedDraft(db, ref, accountId);
       const stamp = yield* nowIso;
-      let next: Doc;
-      if (action === "delete") {
-        next = { ...draft, deletedAt: stamp };
-        delete next["tags"];
-        const oldSlug = asString(draft["slug"]);
-        if (truthy(draft["slug"]) && oldSlug !== undefined) {
-          next["slug"] = null;
-          const url = asString(draft["publicUrl"]) ?? "";
-          if (url.endsWith(`/d/${oldSlug}`)) {
-            next["publicUrl"] = url.slice(0, url.length - oldSlug.length) + draftIdOf(draft);
-          }
-        }
-      } else if (action === "disable") {
-        next = {
-          ...draft,
-          disabledAt: stamp,
-          disabledReason: cleanText(reason, 1000) ?? "Disabled by owner.",
-        };
-      } else if (action === "enable") {
-        next = { ...draft, disabledAt: null, disabledReason: null };
-      } else {
+      const change = DRAFT_CHANGES.get(action);
+      if (change === undefined) {
         return yield* new InvalidInput({ message: "Unknown draft action." });
       }
+      const next = change(draft, stamp, reason);
       next["updatedAt"] = stamp;
       yield* saveDraftRow(db, next);
       if (action === "delete") {
@@ -965,8 +926,6 @@ export const changeDraft = (
 export const ftsText = (value: string): string =>
   value.replaceAll("\u0001", " ").replaceAll("\u0002", " ");
 
-const textField = (value: unknown): string => (typeof value === "string" ? value : "");
-
 /** Replace the search row of one draft. Call it inside a write transaction (`_index_draft`). */
 export const indexDraft = (db: Db, draft: Doc, body: string): Effect.Effect<void, StorageError> =>
   Effect.gen(function* () {
@@ -977,9 +936,9 @@ export const indexDraft = (db: Db, draft: Doc, body: string): Effect.Effect<void
         " VALUES (?, ?, ?, ?, ?, ?)",
       [
         draftId,
-        ftsText(textField(draft["title"])),
-        ftsText(textField(draft["slug"])),
-        ftsText(textField(draft["description"])),
+        ftsText(asText(draft["title"])),
+        ftsText(asText(draft["slug"])),
+        ftsText(asText(draft["description"])),
         asStringArray(draft["tags"]).join(" "),
         ftsText(body),
       ],
@@ -994,21 +953,14 @@ export const readSearchBody = (
 ): Effect.Effect<string> =>
   Effect.gen(function* () {
     const draftId = draftIdOf(draft);
-    const sources = [asString(draft["currentObject"]) ?? ""];
-    const latest = asInt(draft["latestVersionNumber"]);
-    for (const pagePath of [...pagePaths].sort(compareText)) {
-      if (
-        pagePath !== "index.html" &&
-        latest !== undefined &&
-        latest > 0 &&
-        pagePathProblem(pagePath) === undefined
-      ) {
-        const ref = yield* blobs.ref(draftId, latest, pagePath).pipe(Effect.option);
-        if (Option.isSome(ref)) {
-          sources.push(ref.value);
-        }
-      }
-    }
+    const latest = asInt(draft["latestVersionNumber"]) ?? 0;
+    const pages = [...pagePaths]
+      .sort(compareText)
+      .filter((path) => path !== "index.html" && latest > 0 && pagePathProblem(path) === undefined);
+    const refs = yield* Effect.forEach(pages, (path) =>
+      blobs.ref(draftId, latest, path).pipe(Effect.option),
+    );
+    const sources = [asText(draft["currentObject"]), ...refs.flatMap(Option.toArray)];
     const texts = yield* blobs.searchTexts(draftId, sources);
     return texts === undefined ? "" : extractPagesText(texts);
   });
@@ -1034,18 +986,16 @@ export const backfillSearch = (ctx: DraftsCtx): Effect.Effect<void, StorageError
         " (SELECT draft_id FROM draft_search) ORDER BY rowid",
     );
     for (let start = 0; start < missing.length; start += BACKFILL_BATCH) {
-      const batch: Array<{ readonly draft: Doc; readonly body: string }> = [];
-      for (const row of missing.slice(start, start + BACKFILL_BATCH)) {
-        const draft = yield* decodeDraft(row.doc);
-        const latest = asInt(draft["latestVersionNumber"]);
-        const record =
-          latest === undefined ? undefined : yield* versionRow(ctx.db, row.draft_id, latest);
-        const paths = asArray(record?.["pages"]).flatMap((item) => {
-          const path = asString(asDoc(item)?.["path"]);
-          return path === undefined ? [] : [path];
-        });
-        batch.push({ draft, body: yield* readSearchBody(ctx.blobs, draft, paths) });
-      }
+      const batch = yield* Effect.forEach(missing.slice(start, start + BACKFILL_BATCH), (row) =>
+        Effect.gen(function* () {
+          const draft = yield* decodeDraft(row.doc);
+          const latest = asInt(draft["latestVersionNumber"]);
+          const record =
+            latest === undefined ? undefined : yield* versionRow(ctx.db, row.draft_id, latest);
+          const paths = pagesOf(record).map((item) => item.path);
+          return { draft, body: yield* readSearchBody(ctx.blobs, draft, paths) };
+        }),
+      );
       yield* ctx.db.tx(Effect.forEach(batch, (item) => indexDraft(ctx.db, item.draft, item.body)));
     }
   });
@@ -1068,12 +1018,9 @@ export const rebaseDatabasePaths = (ctx: DraftsCtx): Effect.Effect<void, Storage
     const changes: Array<Doc> = [];
     for (const row of rows) {
       const draft = yield* decodeDraft(row.doc);
-      const latest = asInt(draft["latestVersionNumber"]);
-      if (latest === undefined || latest < 1) {
-        continue;
-      }
-      const canonical = ctx.blobs.canonicalRef(row.draft_id, latest);
-      if (draft["currentObject"] === canonical) {
+      const latest = asInt(draft["latestVersionNumber"]) ?? 0;
+      const canonical = latest < 1 ? undefined : ctx.blobs.canonicalRef(row.draft_id, latest);
+      if (canonical === undefined || draft["currentObject"] === canonical) {
         continue;
       }
       yield* ctx.blobs.verifyCanonical(

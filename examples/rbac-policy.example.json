@@ -1,0 +1,27 @@
+{
+  "default_workspace": "team",
+  "rules": [
+    {
+      "match": { "email": "owner@example.com" },
+      "instance_role": "admin",
+      "workspaces": { "team": "admin" },
+      "display_name": "Owner"
+    },
+    {
+      "match": { "group": "staff" },
+      "workspaces": { "team": "editor" }
+    },
+    {
+      "match": { "group": "readers" },
+      "workspaces": { "team": "viewer" }
+    },
+    {
+      "match": { "group": "auditors" },
+      "instance_role": "auditor"
+    },
+    {
+      "match": { "tailscale_login": "alice@github" },
+      "workspaces": { "team": "viewer" }
+    }
+  ]
+}

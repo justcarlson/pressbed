@@ -1,6 +1,6 @@
 # Docker deployment
 
-This guide covers the Docker image `ghcr.io/justcarlson/pressbed:latest`.
+This guide covers the Docker image `ghcr.io/justcarlson/pressbed:0.7.0`.
 Use it for a local server, a server behind a reverse proxy, or a private server on Tailscale Serve.
 For Cloudflare Workers, read [Cloudflare deployment](cloudflare.md).
 
@@ -55,7 +55,7 @@ Add a `tmpfs` at `/run/tailplan` with mode `0700` as well.
 ```yaml
 services:
   pressbed:
-    image: ghcr.io/justcarlson/pressbed:latest
+    image: ghcr.io/justcarlson/pressbed:0.7.0
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777
@@ -113,7 +113,7 @@ In that mode, anyone who can reach a `link` draft URL can read it.
 `pressbed init` writes a pod that you can start with `docker compose up -d`:
 
 ```sh
-npx -y github:justcarlson/pressbed init pressbed-pod --owner you@github
+npx -y pressbed init pressbed-pod --owner you@github
 ```
 
 The pod has two containers in one network namespace.

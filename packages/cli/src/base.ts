@@ -25,7 +25,7 @@ import { dirname, join, resolve } from "node:path";
 import { flag, isParsed, parseArgv } from "./args.ts";
 import type { ArgSpec, Parsed } from "./args.ts";
 
-export const CLI_VERSION = "0.6.0";
+export const CLI_VERSION = "0.7.0";
 export const USER_AGENT = `pressbed/${CLI_VERSION}`;
 
 export const EXIT_OK = 0;

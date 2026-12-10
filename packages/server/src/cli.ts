@@ -16,7 +16,7 @@ import { ListenerError, serve } from "./http/server.ts";
 import { runLinkPrincipal } from "./link-principal.ts";
 
 /** The server version, as `TAILPLAN_VERSION` in the Python server: it is the audit `release`. */
-export const RELEASE = "0.6.0";
+export const RELEASE = "0.7.0";
 
 const DEFAULT_PORT = "9127";
 const HEALTHCHECK_TIMEOUT_MS = 3000;

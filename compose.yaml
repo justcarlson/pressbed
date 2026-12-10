@@ -6,7 +6,7 @@ name: pressbed
 
 services:
   pressbed:
-    image: ghcr.io/justcarlson/pressbed:latest
+    image: ghcr.io/justcarlson/pressbed:0.7.0
     # To build the image from this checkout, comment out "image" and use "build".
     # build: .
     restart: unless-stopped

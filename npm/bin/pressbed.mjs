@@ -67704,7 +67704,7 @@ var parseArgv = (argv, spec2) => {
 var isParsed = (value3) => typeof value3 !== "string";
 
 // packages/cli/src/base.ts
-var CLI_VERSION = "0.6.0";
+var CLI_VERSION = "0.7.0";
 var USER_AGENT = `pressbed/${CLI_VERSION}`;
 var EXIT_OK2 = 0;
 var EXIT_FAILED2 = 1;

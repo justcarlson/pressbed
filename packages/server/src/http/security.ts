@@ -5,9 +5,9 @@
  * the `next=` allow-list, auth mode and grant parsing. Every function here is synchronous and free
  * of I/O.
  */
-/* oxlint-disable executor/no-try-catch-or-throw, executor/no-json-parse, no-control-regex, executor/no-redundant-primitive-cast -- signed-cookie decode and header validation boundary: Python json.loads and control-character rules */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Brand, Schemas } from "@pressbed/core";
+import { Option, Schema } from "effect";
 
 // --- Constants ---------------------------------------------------------------------------------
 
@@ -121,12 +121,9 @@ export const readSigned = (
   if (!constantTimeEqual(signature, hmacHex(secret, encoded))) {
     return undefined;
   }
-  let payload: unknown;
-  try {
-    payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
-  } catch {
-    return undefined;
-  }
+  const payload = Option.getOrUndefined(
+    parseJson(Buffer.from(encoded, "base64url").toString("utf8")),
+  );
   if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
     return undefined;
   }
@@ -137,6 +134,9 @@ export const readSigned = (
   }
   return expires > nowSeconds ? record : undefined;
 };
+
+/** Python `json.loads`: the parsed value, or `None` for text that is not JSON. */
+export const parseJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 /** Return the cookie signing key bound to, but not equal to, the upload token. */
 export const deriveSessionSecret = (uploadToken: string): string =>
@@ -161,7 +161,7 @@ const lenientUnquote = (text: string): string =>
  * segments.
  */
 export const safeNextPath = (value: unknown, fallback: string = "/dashboard"): string => {
-  if (typeof value !== "string" || value.length > 512 || !/^[\x00-\x7f]*$/.test(value)) {
+  if (typeof value !== "string" || value.length > 512 || !/^\p{ASCII}*$/u.test(value)) {
     return fallback;
   }
   if (
@@ -279,11 +279,11 @@ export const uploadGrants = (value: unknown): ParsedGrants => {
     if (!roles.includes(role)) {
       return { ok: false, error: "Grant role must be viewer or editor." };
     }
-    const type = record["type"] as string;
+    const type = String(record["type"]);
     result.set(`${type}\u0000${normalized.value}`, {
       type,
       value: normalized.value,
-      role: role as string,
+      role: String(role),
     });
   }
   return { ok: true, grants: [...result.values()] };
@@ -315,7 +315,7 @@ export const parseCookies = (header: string | undefined): Record<string, string>
 
 /** Derive the `https://host` origin from a validated `*.ts.net` host header value. */
 export const tsNetOrigin = (host: string | undefined): string | undefined => {
-  if (host === undefined || host.length > 253 || !/^[\x00-\x7f]*$/.test(host)) {
+  if (host === undefined || host.length > 253 || !/^\p{ASCII}*$/u.test(host)) {
     return undefined;
   }
   const cleaned = host.trim().toLowerCase().replace(/\.$/, "");

@@ -15,7 +15,7 @@ import { pageReply } from "../../ui/reply.ts";
 import { themeOf } from "../../ui/session.ts";
 import { stop } from "../context.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
-import { json, redirect, unauthorized } from "../reply.ts";
+import { jsonError, rateLimited, redirect, unauthorized } from "../reply.ts";
 import { DASHBOARD_THEMES, readSigned, safeNextPath, signedValue } from "../security.ts";
 import {
   auditEvent,
@@ -58,9 +58,7 @@ export const rateAllowed = (
   Effect.gen(function* () {
     const wait = yield* ctx.shared.rateLimiter.allow(key, maximum, window);
     if (wait > 0) {
-      return yield* stop(
-        json(429, { ok: false, error: "Rate limit exceeded." }, [["Retry-After", String(wait)]]),
-      );
+      return yield* stop(rateLimited(wait));
     }
   });
 
@@ -148,8 +146,7 @@ export const signInPage = (ctx: Ctx, nextPath: unknown = "/dashboard"): Effect.E
     return pageReply(200, page, { web: true, cookie });
   });
 
-const forbidden = (error: string): Effect.Effect<never, Early> =>
-  stop(json(403, { ok: false, error }));
+const forbidden = (error: string): Effect.Effect<never, Early> => stop(jsonError(403, error));
 
 /** `POST /auth/sign-in`: an API key or the Tailscale login starts a session. */
 export const signIn = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>

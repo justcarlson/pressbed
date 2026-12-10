@@ -17,9 +17,9 @@ import type { StoreError } from "../../store/errors.ts";
 import { exportSnapshot, importSnapshot, SnapshotJson } from "../../store/snapshot.ts";
 import type { Doc } from "../../store/util.ts";
 import { readControlBody } from "../body.ts";
-import { bytes, stop } from "../context.ts";
+import { bytes } from "../context.ts";
 import type { Ctx, Early, Reply, Who } from "../context.ts";
-import { json } from "../reply.ts";
+import { failJson, json, jsonError } from "../reply.ts";
 import { auditEvent } from "../session.ts";
 import { adminJob, adminSweep, hasLivePublicShares } from "./public-shares.ts";
 
@@ -56,24 +56,23 @@ const logOnly = (ctx: Ctx, event: string, who: Who, detail: Doc): Effect.Effect<
 /** Read the snapshot body: one valid Content-Length, up to `MAX_SNAPSHOT_BYTES`. */
 const readSnapshotBody = (ctx: Ctx): Effect.Effect<Uint8Array, Early> =>
   Effect.gen(function* () {
-    const bad = (status: number, error: string) => stop(json(status, { ok: false, error }));
     if (ctx.header("Transfer-Encoding")) {
-      return yield* bad(400, "Transfer-Encoding is not supported.");
+      return yield* failJson(400, "Transfer-Encoding is not supported.");
     }
     const lengths = ctx.headerAll("Content-Length");
     const header = lengths[0];
     if (lengths.length !== 1 || header === undefined || !/^[0-9]{1,12}$/.test(header)) {
-      return yield* bad(411, "One valid Content-Length is required.");
+      return yield* failJson(411, "One valid Content-Length is required.");
     }
     const length = Number.parseInt(header, 10);
     if (length === 0) {
-      return yield* bad(400, "Snapshot body is empty.");
+      return yield* failJson(400, "Snapshot body is empty.");
     }
     if (length > MAX_SNAPSHOT_BYTES) {
-      return yield* bad(413, "Snapshot body too large.");
+      return yield* failJson(413, "Snapshot body too large.");
     }
     return yield* Effect.catchTag(ctx.readBody(length), "BodyReadError", () =>
-      bad(400, "Snapshot body was incomplete."),
+      failJson(400, "Snapshot body was incomplete."),
     );
   });
 
@@ -192,5 +191,5 @@ export const adminApi = (
       return json(receipt.ok ? 200 : 409, { ...receipt });
     }
 
-    return json(404, { ok: false, error: "Not found." });
+    return jsonError(404, "Not found.");
   });

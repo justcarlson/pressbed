@@ -4,19 +4,18 @@
  * Port of `Handler.session`, `with_roles`, `view_identity`, `draft_viewer`, `gate_draft`,
  * `passive_tailscale_identity` and the cookie helpers of `tailplan_server.py`.
  */
-/* oxlint-disable executor/no-redundant-primitive-cast, executor/no-double-cast -- store documents are untyped JSON rows (Doc) */
 import { Brand, Schemas } from "@pressbed/core";
 import { Effect, Option } from "effect";
 import { draftRole } from "../store/rbac.ts";
 import type { Grant, Identity } from "../store/rbac.ts";
 import type { StoreError } from "../store/errors.ts";
-import { cleanText } from "../store/util.ts";
+import { asString, cleanText } from "../store/util.ts";
 import type { Doc } from "../store/util.ts";
 import { notFound } from "../web/home.ts";
 import { stop } from "./context.ts";
 import type { Ctx, Early, Who } from "./context.ts";
 import { parseQs, unquote, unquotePlus } from "@pressbed/themes/pyurl";
-import { html, json, prefixOf, signInRedirect, urlOrigin, urlScheme } from "./reply.ts";
+import { html, jsonError, prefixOf, signInRedirect, urlOrigin, urlScheme } from "./reply.ts";
 import {
   VIEW_TOKEN_TTL,
   constantTimeEqual,
@@ -289,13 +288,21 @@ export const tailscaleIdentity = (
 
 // --- Identity ----------------------------------------------------------------------------------
 
+/** A grant row of the store as a typed `Grant`. */
+export const asGrant = (doc: Doc): Grant => ({
+  type: asString(doc["type"]) ?? "",
+  value: asString(doc["value"]) ?? "",
+  role: asString(doc["role"]) ?? "",
+  ...(typeof doc["displayName"] === "string" ? { displayName: doc["displayName"] } : {}),
+});
+
 /** The Bearer key's identity, or `undefined`. */
 export const apiIdentity = (ctx: Ctx): Effect.Effect<Doc | undefined, StoreError> => {
   const match = /^Bearer\s+(\S+)$/i.exec(ctx.header("Authorization") ?? "");
   if (match === null) {
     return Effect.succeed(undefined);
   }
-  const token = match[1] as string;
+  const [, token = ""] = match;
   // A fenced server must not write, so it skips the "last used" stamp.
   return Effect.flatMap(ctx.shared.writeFence.isReadOnly, (fenced) =>
     ctx.shared.store.authenticate(token, ctx.shared.token, !fenced),
@@ -404,12 +411,12 @@ export const session = (ctx: Ctx): Effect.Effect<Who | undefined, StoreError> =>
       return undefined;
     }
     let value: Doc = raw;
-    const accountId = value["accountId"] as string;
+    const accountId = String(value["accountId"]);
     const account = yield* store.account(accountId);
     if (account === undefined) {
       return undefined;
     }
-    const keyId = value["apiKeyId"] as string;
+    const keyId = String(value["apiKeyId"]);
     if ("sid" in value || keyId === "oidc") {
       const sid = str(value["sid"]);
       const record = sid === undefined ? undefined : yield* store.sessionRecord(sid);
@@ -417,7 +424,7 @@ export const session = (ctx: Ctx): Effect.Effect<Who | undefined, StoreError> =>
         record === undefined ||
         record["accountId"] !== accountId ||
         record["epoch"] !== value["epoch"] ||
-        !constantTimeEqual(String(record["csrf"]), value["csrf"] as string)
+        !constantTimeEqual(String(record["csrf"]), String(value["csrf"]))
       ) {
         return undefined;
       }
@@ -473,7 +480,7 @@ export const viewIdentity = (
     }
     if (ctx.method === "GET" || ctx.method === "HEAD") {
       const tokens = parseQs(ctx.query)["tv"] ?? [];
-      const token = tokens.length === 1 ? readSigned(tokens[0] as string, key) : undefined;
+      const token = tokens.length === 1 ? readSigned(String(tokens[0]), key) : undefined;
       if (token !== undefined && token["t"] === "tv" && token["d"] === draftId) {
         candidates.push(["token", token]);
       }
@@ -562,9 +569,7 @@ export const gateDraft = (
     const auth = config.auth;
     const draft = yield* store.resolveDraft(ref);
     if (draft === undefined || draft["disabledAt"]) {
-      return yield* stop(
-        api ? json(404, { ok: false, error: "Draft not found." }) : notFoundReply(ctx),
-      );
+      return yield* stop(api ? jsonError(404, "Draft not found.") : notFoundReply(ctx));
     }
     const isPublic = draftRole(null, draft, [], auth) !== null;
     if (isPublic && !api) {
@@ -578,7 +583,7 @@ export const gateDraft = (
     const grants: ReadonlyArray<Grant> =
       identity === undefined
         ? []
-        : ((yield* store.listGrants(String(draft["draftId"]))) as unknown as ReadonlyArray<Grant>);
+        : (yield* store.listGrants(String(draft["draftId"]))).map(asGrant);
     if (draftRole(asIdentity(identity), draft, grants, auth) !== null) {
       return { draft, identity, source };
     }
@@ -586,12 +591,10 @@ export const gateDraft = (
       return yield* stop(
         wantsHtml(ctx) && !ctx.header("Authorization")
           ? signInRedirect(ctx, relativeTarget(ctx))
-          : json(401, { ok: false, error: "Sign in to read this draft." }),
+          : jsonError(401, "Sign in to read this draft."),
       );
     }
-    return yield* stop(
-      api ? json(404, { ok: false, error: "Draft not found." }) : notFoundReply(ctx),
-    );
+    return yield* stop(api ? jsonError(404, "Draft not found.") : notFoundReply(ctx));
   });
 
 /** The view cookie and the link token for a signed-in reader. */

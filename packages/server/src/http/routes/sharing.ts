@@ -21,50 +21,26 @@ import {
   sharedRole,
   workspaceAllowed,
 } from "../../store/rbac.ts";
-import type { Grant, Identity } from "../../store/rbac.ts";
+import type { Identity } from "../../store/rbac.ts";
 import * as Sharing from "../../store/sharing.ts";
-import type { Roster } from "../../store/sharing.ts";
 import { asDoc, asString, compareText, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
-import { renderManagement } from "../../ui/document.ts";
-import { pageReply } from "../../ui/reply.ts";
+import { managementReply } from "../../ui/reply.ts";
 import { chromeOf, shareProps } from "../../ui/session.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
-import { parseQs } from "@pressbed/themes/pyurl";
-import { json, prefixOf, redirect } from "../reply.ts";
-import { DASHBOARD_THEMES, WORKSPACE_RE, safeNextPath } from "../security.ts";
-import { auditEvent, cookieValue, notFoundReply, wantsJson } from "../session.ts";
+import { json, jsonError, prefixOf, queryValues, redirect } from "../reply.ts";
+import { WORKSPACE_RE, safeNextPath } from "../security.ts";
+import { asGrant, auditEvent, notFoundReply, wantsJson } from "../session.ts";
+import { webTheme } from "./auth.ts";
 import { mayExternalShare, publicSharingOf } from "./public-shares.ts";
 
 const { EMAIL_RE, GRANT_ROLES, TAILSCALE_LOGIN_RE, normalizeGrant, revokeValue } = Schemas;
-
-/** `{key: values[-1]}` of a parsed query string. */
-const lastValues = (query: string): Record<string, string> => {
-  const result: Record<string, string> = {};
-  for (const [key, values] of Object.entries(parseQs(query))) {
-    result[key] = values.at(-1) ?? "";
-  }
-  return result;
-};
 
 const trimSlash = (text: string): string => text.replace(/\/+$/, "");
 
 /** The slug of a draft, else its id: the last part of its public URL. */
 const draftSlug = (draft: Doc): string =>
   asString(draft["slug"]) || asString(draft["draftId"]) || "";
-
-const asGrant = (doc: Doc): Grant => ({
-  type: asString(doc["type"]) ?? "",
-  value: asString(doc["value"]) ?? "",
-  role: asString(doc["role"]) ?? "",
-  ...(typeof doc["displayName"] === "string" ? { displayName: doc["displayName"] } : {}),
-});
-
-/** `Handler.web_theme`: the theme cookie when it is a known theme, else `system`. */
-const webTheme = (ctx: Ctx): string => {
-  const theme = cookieValue(ctx, "tailplan_theme");
-  return (DASHBOARD_THEMES as ReadonlyArray<string>).includes(theme) ? theme : "system";
-};
 
 /** `copy_note`: the audience part of the copy toast, such as `only you can open it`. */
 const copyNote = (summary: string): string => {
@@ -83,35 +59,6 @@ const copyNote = (summary: string): string => {
 // --- Roles -------------------------------------------------------------------------------------
 
 /**
- * `sharing_target`: a draft and the caller role. Sharing changes need editor or higher. A disabled
- * draft is gone for everyone but the owner and admin.
- */
-export const sharingTarget = (
-  ctx: Ctx,
-  identity: Identity,
-  ref: string,
-): Effect.Effect<readonly [Doc, string], StoreError> =>
-  Effect.gen(function* () {
-    const { store, config } = ctx.shared;
-    const draft = yield* store.resolveDraft(ref);
-    let role: string | null = null;
-    if (draft !== undefined) {
-      const grants = yield* store.listGrants(asString(draft["draftId"]) ?? "");
-      role = draftRole(identity, draft, grants.map(asGrant), config.auth);
-      if (role !== "owner" && role !== "admin" && truthy(draft["disabledAt"])) {
-        role = null;
-      }
-    }
-    if (draft === undefined || role === null) {
-      return yield* new NotFoundError({ message: "Draft not found." });
-    }
-    if ((ROLE_RANK[role] ?? 0) < (ROLE_RANK["editor"] ?? 0)) {
-      return yield* new PermissionDenied({ message: "Editor role required." });
-    }
-    return [draft, role] as const;
-  });
-
-/**
  * `dashboard_role`: the live draft and the session role. A disabled draft stays open to the owner
  * and admin only. A missing draft gives `[undefined, null]`.
  */
@@ -127,76 +74,32 @@ export const dashboardRole = (
       return [undefined, null] as const;
     }
     const grants = yield* store.listGrants(asString(draft["draftId"]) ?? "");
-    let role = draftRole(session, draft, grants.map(asGrant), config.auth);
-    if (role !== "owner" && role !== "admin" && truthy(draft["disabledAt"])) {
-      role = null;
+    const role = draftRole(session, draft, grants.map(asGrant), config.auth);
+    const hidden = role !== "owner" && role !== "admin" && truthy(draft["disabledAt"]);
+    return [draft, hidden ? null : role] as const;
+  });
+
+/**
+ * `sharing_target`: a draft and the caller role. Sharing changes need editor or higher. A disabled
+ * draft is gone for everyone but the owner and admin.
+ */
+export const sharingTarget = (
+  ctx: Ctx,
+  identity: Identity,
+  ref: string,
+): Effect.Effect<readonly [Doc, string], StoreError> =>
+  Effect.gen(function* () {
+    const [draft, role] = yield* dashboardRole(ctx, identity, ref);
+    if (draft === undefined || role === null) {
+      return yield* new NotFoundError({ message: "Draft not found." });
+    }
+    if ((ROLE_RANK[role] ?? 0) < (ROLE_RANK["editor"] ?? 0)) {
+      return yield* new PermissionDenied({ message: "Editor role required." });
     }
     return [draft, role] as const;
   });
 
-// --- Roster and directory ----------------------------------------------------------------------
-
-/** `sharing_roster`: every known person and group. The caller must filter it by workspace. */
-export const sharingRoster = (ctx: Ctx): Effect.Effect<Roster, StorageError> =>
-  ctx.shared.store.sharingRoster(ctx.shared.config.auth);
-
-/** `workspace_names`: the workspace names the caller may see in the directory. */
-export const workspaceNames = (ctx: Ctx, identity: Identity): Set<string> =>
-  Sharing.workspaceNames(identity, ctx.shared.config.auth);
-
-/** `sharing_directory`: the people, groups and workspaces the caller may pick for a grant. */
-export const sharingDirectory = (
-  ctx: Ctx,
-  identity: Identity | null,
-  draft?: Doc,
-  roster?: Roster,
-): Effect.Effect<Doc, StorageError> =>
-  ctx.shared.store.sharingDirectory(ctx.shared.config.auth, identity, draft, roster);
-
-/**
- * `rank_directory`: the grant picks in suggestion order. The ranking is private to the store, so
- * this runs the directory for `draft` and returns its `ranked` list.
- */
-export const rankDirectory = (
-  ctx: Ctx,
-  identity: Identity,
-  draft: Doc,
-  roster?: Roster,
-): Effect.Effect<Array<Doc>, StorageError> =>
-  Effect.map(sharingDirectory(ctx, identity, draft, roster), (directory) => {
-    const ranked = directory["ranked"];
-    return Array.isArray(ranked) ? ranked.map((item) => asDoc(item) ?? {}) : [];
-  });
-
-/** `workspace_cards`: a card for each workspace name, with its member count and groups. */
-export const workspaceCards = (names: Iterable<string>, roster: Roster): Array<Doc> =>
-  Sharing.workspaceCards(names, roster);
-
-/** `movable_workspaces`: where the caller may move the draft. Only an owner or admin may move it. */
-export const movableWorkspaces = (
-  ctx: Ctx,
-  identity: Identity,
-  role: string | null,
-  roster?: Roster,
-): Effect.Effect<Array<Doc>, StorageError> =>
-  Effect.gen(function* () {
-    if (role !== "owner" && role !== "admin") {
-      return [];
-    }
-    const known = roster ?? (yield* sharingRoster(ctx));
-    return Sharing.movableWorkspaces(identity, role, ctx.shared.config.auth, known);
-  });
-
-/** `seen_by`: who opened the draft, newest first. Only the owner may read it. */
-export const seenBy = (ctx: Ctx, draft: Doc): Effect.Effect<Array<Doc>, StorageError> =>
-  ctx.shared.store.seenBy(draft, ctx.listener.ownerLogin ?? null);
-
-/** `visible_groups`: the policy groups the caller may see. An admin sees all. */
-export const visibleGroups = (ctx: Ctx, identity: Identity): Set<string> =>
-  Sharing.visibleGroups(identity, ctx.shared.config.auth);
-
-/** `single_predicate`: true when a rule matches on one predicate. */
-export const singlePredicate = Sharing.singlePredicate;
+// --- Grant types -------------------------------------------------------------------------------
 
 /** `infer_grant_type`: the grant type of a bare value: an email, a visible group or a login. */
 export const inferGrantType = (
@@ -212,7 +115,9 @@ export const inferGrantType = (
     if (EMAIL_RE.test(text)) {
       return "email";
     }
-    if (visibleGroups(ctx, identity).has(normalizePrincipalValue(text))) {
+    if (
+      Sharing.visibleGroups(identity, ctx.shared.config.auth).has(normalizePrincipalValue(text))
+    ) {
       return "group";
     }
     if (TAILSCALE_LOGIN_RE.test(text)) {
@@ -240,13 +145,22 @@ export const sharingPayload = (
     const stored = yield* store.listGrants(draftId);
     const workspace = draftWorkspace(draft, auth);
     const visibility = effectiveVisibility(draft, auth);
-    const roster = truthy(identity.passive) ? undefined : yield* sharingRoster(ctx);
-    const movable = yield* movableWorkspaces(ctx, identity, role, roster);
+    const roster = truthy(identity.passive) ? undefined : yield* store.sharingRoster(auth);
+    // Only an owner or admin may move the draft.
+    const movable =
+      role === "owner" || role === "admin"
+        ? Sharing.movableWorkspaces(
+            identity,
+            role,
+            auth,
+            roster ?? (yield* store.sharingRoster(auth)),
+          )
+        : [];
     // Name each grant only from the entries that the caller may see in the directory.
     const known =
       roster === undefined
         ? { people: [], groups: [] }
-        : yield* sharingDirectory(ctx, identity, undefined, roster);
+        : yield* store.sharingDirectory(auth, identity, undefined, roster);
     const names = new Map<string, unknown>();
     for (const item of Array.isArray(known["people"]) ? known["people"] : []) {
       const person = asDoc(item) ?? {};
@@ -274,12 +188,12 @@ export const sharingPayload = (
       grants,
       canMoveWorkspace: movable.some((item) => item["name"] !== workspace),
       movableWorkspaces: movable,
-      directory: yield* sharingDirectory(ctx, identity, draft, roster),
+      directory: yield* store.sharingDirectory(auth, identity, draft, roster),
       audienceSummary: summary,
       copyNote: copyNote(summary),
     };
     if (role === "owner") {
-      payload["seenBy"] = yield* seenBy(ctx, draft);
+      payload["seenBy"] = yield* store.seenBy(draft, ctx.listener.ownerLogin ?? null);
     }
     if (!truthy(identity.passive) && mayExternalShare(identity, role)) {
       payload["publicSharing"] = yield* publicSharingOf(ctx, draft);
@@ -462,9 +376,6 @@ export const shareReturnPath = (ctx: Ctx, value: unknown, fallback: string): str
   return fallback;
 };
 
-/** `share_json`: the sharing JSON. The page app draws the panel from it. */
-export const shareJson = (sharing: Doc): Doc => ({ ...sharing });
-
 /** `share_page`: the Quick-Share page, or its sharing JSON for the dashboard sheet. */
 export const sharePage = (
   ctx: Ctx,
@@ -474,11 +385,11 @@ export const sharePage = (
 ): Effect.Effect<Reply, Early | StoreError> =>
   Effect.gen(function* () {
     const [draft, role] = yield* dashboardRole(ctx, session, ref);
-    const query = lastValues(ctx.query);
+    const query = queryValues(ctx.query);
     const asJson = query["format"] === "json" || wantsJson(ctx);
     if (draft === undefined || role === null) {
       // One 404 for a missing, disabled or unshared draft. The caller counts it as a viewer miss.
-      return asJson ? json(404, { ok: false, error: "Draft not found." }) : notFoundReply(ctx);
+      return asJson ? jsonError(404, "Draft not found.") : notFoundReply(ctx);
     }
     if (role === "viewer") {
       return redirect(ctx, `/d/${draftSlug(draft)}/share`);
@@ -490,7 +401,7 @@ export const sharePage = (
       `/dashboard/drafts/${asString(draft["draftId"]) ?? ""}`,
     );
     if (asJson) {
-      return json(200, shareJson(sharing));
+      return json(200, sharing);
     }
     const workspaces = session.workspaces;
     const chrome = chromeOf({
@@ -504,7 +415,7 @@ export const sharePage = (
       now: Date.now(),
     });
     const title = asString(draft["title"]) ?? asString(draft["draftId"]) ?? "Draft";
-    const rendered = yield* renderManagement(
+    return yield* managementReply(
       shareProps(
         chrome,
         { title: title === "" ? "Draft" : title, role, returnPath, tab: query["tab"] },
@@ -513,5 +424,4 @@ export const sharePage = (
       nonce,
       "Share",
     );
-    return pageReply(200, rendered, { web: true, scriptNonce: nonce });
   });

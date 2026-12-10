@@ -394,7 +394,12 @@ describe("ci.yml", () => {
       assert.strictEqual(job(CI, name).if, `needs.lint.outputs.${key} == 'true'`);
     }
     for (const name of ["lint", "node"]) assert.notProperty(job(CI, name), "if");
-    for (const name of Object.keys(jobs)) assert.notProperty(job(CI, name), "continue-on-error");
+    for (const name of Object.keys(jobs)) {
+      assert.notProperty(job(CI, name), "continue-on-error");
+      for (const step of steps(job(CI, name))) {
+        assert.notProperty(step, "continue-on-error", name);
+      }
+    }
   });
 
   quiet("passes a full run and a fully scoped run", () => {
@@ -504,15 +509,10 @@ describe("ci.yml", () => {
           step.uses === undefined || PINNED_ACTION.test(step.uses),
           `${name}: ${step.uses}`,
         );
+        if ((step.uses ?? "").startsWith("actions/checkout@")) {
+          assert.strictEqual(step.with?.["persist-credentials"], "false", name);
+        }
       }
-    }
-    for (const name of Object.keys(CI.jobs)) {
-      const checkout = stepUsing(job(CI, name), "actions/checkout");
-      assert.strictEqual(
-        checkout.with === undefined ? "false" : checkout.with["persist-credentials"],
-        "false",
-        name,
-      );
     }
     assert.include(commands(job(CI, "python-cli")), "uv sync --locked");
     assert.include(commands(job(CI, "node")), "pnpm install --frozen-lockfile");

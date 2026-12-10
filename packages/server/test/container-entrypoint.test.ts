@@ -49,13 +49,19 @@ else
 fi
 `;
 
-const FIXED_VALUES = [
-  "RUNTIME_DIRECTORY",
-  "RUNTIME_UID",
-  "RUNTIME_GID",
-  "STAGING_OWNER",
-  "DEFAULT_TOKEN_FILE",
-] as const;
+const PRODUCTION_CONSTANTS = {
+  RUNTIME_DIRECTORY: "/run/tailplan",
+  RUNTIME_UID: "10001",
+  RUNTIME_GID: "10001",
+  STAGING_OWNER: "0:0",
+  DEFAULT_TOKEN_FILE: "/run/secrets/tailplan_upload_token",
+} as const;
+
+type FixedConstantName = keyof typeof PRODUCTION_CONSTANTS;
+
+const FIXED_VALUES = Object.keys(PRODUCTION_CONSTANTS) as ReadonlyArray<FixedConstantName>;
+
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 interface Run {
   readonly status: number | null;
@@ -101,7 +107,7 @@ const subdir = (dir: string, name: string): string => {
 const sandboxScript = (dir: string, defaultToken: string | undefined): string => {
   const uid = process.getuid?.() ?? 0;
   const gid = process.getgid?.() ?? 0;
-  const replacements: Record<(typeof FIXED_VALUES)[number], string> = {
+  const replacements: Record<FixedConstantName, string> = {
     RUNTIME_DIRECTORY: join(dir, "run-tailplan"),
     RUNTIME_UID: String(uid),
     RUNTIME_GID: String(gid),
@@ -110,8 +116,12 @@ const sandboxScript = (dir: string, defaultToken: string | undefined): string =>
   };
   const text = FIXED_VALUES.reduce(
     (current, name) => {
-      const pattern = new RegExp(`^${name}=\\S+$`, "m");
-      assert.isTrue(pattern.test(current), `the script no longer fixes ${name} on one line`);
+      const expected = PRODUCTION_CONSTANTS[name];
+      const pattern = new RegExp(`^${name}=${escapeRegExp(expected)}$`, "m");
+      assert.isTrue(
+        pattern.test(current),
+        `the script no longer fixes ${name}=${expected} on one line`,
+      );
       return current.replace(pattern, () => `${name}=${replacements[name]}`);
     },
     readFileSync(SCRIPT, "utf8"),

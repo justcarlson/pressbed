@@ -104,7 +104,14 @@ export const startServer = (
         return Effect.sync(() => clearInterval(timer));
       });
       return { child, port, proxyPort, dir };
-    }),
+    }).pipe(
+      // `freePort` frees the port before the child binds it, so another test file can take it first.
+      Effect.retry({
+        times: 4,
+        // oxlint-disable-next-line executor/no-unknown-error-message -- `error` is the typed StartError
+        while: (error) => error.message.includes("EADDRINUSE"),
+      }),
+    ),
     (running) =>
       Effect.promise(
         () =>

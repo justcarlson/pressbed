@@ -36,18 +36,19 @@ const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[
 const WHITESPACE = /[\p{White_Space}​⁠﻿]+/gu;
 const CONTROL = /[\p{Cc}‪-‮⁦-⁩‎‏؜]/gu;
 const PICTOGRAPH = /\p{Extended_Pictographic}/u;
-const FORMAT =
-  /^(?:[\u200B\u200C\u2060\uFEFF\u00AD]|\u200D|\u034F|\uFE00|\uFE01|\uFE02|\uFE03|\uFE04|\uFE05|\uFE06|\uFE07|\uFE08|\uFE09|\uFE0A|\uFE0B|\uFE0C|\uFE0D|\uFE0E|\uFE0F)$/u;
+/** Regional indicators and the keycap mark also start an emoji sprite. */
+const EMOJI_START = /^(?:[\u{1F1E6}-\u{1F1FF}]|\u20E3)$/u;
+const FORMAT = /^(?:[\u200B-\u200D\u2060\uFEFF\u00AD]|\u034F|[\uFE00-\uFE0F])$/u;
 
 /**
  * Cap, normalize and clean raw text: 2,048 code units, no lone surrogate, NFC, controls and bidi
  * overrides removed, every run of white space one space, and the ends trimmed.
  */
 export const cleanText = (raw: string): string => {
-  let capped = raw.slice(0, MAX_RAW_UNITS);
-  const last = capped.charCodeAt(capped.length - 1);
-  if (last >= 0xd800 && last <= 0xdbff) capped = capped.slice(0, -1);
-  return capped
+  // A cut through a surrogate pair leaves a lone high surrogate at the end: drop it.
+  return raw
+    .slice(0, MAX_RAW_UNITS)
+    .replace(/[\uD800-\uDBFF]$/u, "")
     .replace(LONE_SURROGATE, "�")
     .normalize("NFC")
     .replace(WHITESPACE, " ")
@@ -58,8 +59,8 @@ export const cleanText = (raw: string): string => {
 
 // --- Arabic joining ---------------------------------------------------------------------------
 
-const isArabicMark = (cp: number): boolean =>
-  (cp >= 0x64b && cp <= 0x65f) || cp === 0x670 || (cp >= 0x6d6 && cp <= 0x6dc) || cp === 0x6df;
+const ARABIC_MARK = /^(?:[\u064B-\u065F]|\u0670|[\u06D6-\u06DC]|\u06DF)$/u;
+const isArabicMark = (cp: number): boolean => ARABIC_MARK.test(String.fromCodePoint(cp));
 
 /** Replace Arabic letters by their contextual presentation forms (U+FE70 to U+FEFF). */
 export const shapeArabic = (text: string): string => {
@@ -91,15 +92,14 @@ export const shapeArabic = (text: string): string => {
     }
     const ligature = cp === 0x644 ? ligatures.get(cps[index + 1] ?? 0) : undefined;
     if (ligature !== undefined) {
-      out.push((prevOpens ? ligature[1] : ligature[0]) ?? cp);
+      out.push(ligature[Number(prevOpens)] ?? cp);
       index++;
       prevOpens = false;
       continue;
     }
     const opens = (row[2] ?? 0) !== 0;
     const joinsNext = opens && nextAccepts(index + 1);
-    const slot = prevOpens ? (joinsNext ? 3 : 1) : joinsNext ? 2 : 0;
-    const form = row[slot] ?? 0;
+    const form = row[Number(prevOpens) + 2 * Number(joinsNext)] ?? 0;
     out.push(form === 0 ? (row[0] ?? cp) : form);
     prevOpens = joinsNext;
   }
@@ -126,25 +126,24 @@ const clusterCaches: Record<FontId, Map<string, Cluster>> = {
 
 const NONE: GlyphRef = { kind: "none" };
 
+const ATLAS_CHAINS: Record<FontId, () => ReadonlyArray<Atlas.SdfAtlas>> = {
+  openmono: () => [Atlas.openmonoBold(), Atlas.geistMono(), Atlas.geistSans()],
+  mono: () => [Atlas.geistMono(), Atlas.geistSans()],
+  sans: () => [Atlas.geistSans(), Atlas.geistMono()],
+};
+
 const resolveCluster = (grapheme: string, font: FontId): Cluster => {
   const cps = Array.from(grapheme, (char) => char.codePointAt(0) ?? 0).filter(
     (cp) => cp !== 0xfe0f && cp !== 0xfe0e,
   );
   const first = cps[0] ?? 0xfffd;
   if (FORMAT.test(grapheme)) return { glyph: NONE, advance: 0 };
-  if (PICTOGRAPH.test(grapheme) || (first >= 0x1f1e6 && first <= 0x1f1ff) || first === 0x20e3) {
+  if (PICTOGRAPH.test(grapheme) || EMOJI_START.test(String.fromCodePoint(first))) {
     const sprites = Atlas.emoji();
     const index = sprites.keys.get(first);
     if (index !== undefined) return { glyph: { kind: "emoji", index }, advance: EMOJI_ADVANCE };
   }
-  const chain =
-    font === "openmono"
-      ? [Atlas.openmonoBold(), Atlas.geistMono(), Atlas.geistSans()]
-      : font === "mono"
-        ? [Atlas.geistMono(), Atlas.geistSans()]
-        : [Atlas.geistSans(), Atlas.geistMono()];
-  for (let index = 0; index < chain.length; index++) {
-    const atlas = chain[index]!;
+  for (const [index, atlas] of ATLAS_CHAINS[font]().entries()) {
     if (index > 0 && first <= 0x20) continue;
     const glyph = atlas.glyphs.get(first);
     if (glyph !== undefined) {
@@ -192,16 +191,9 @@ export const measuredWidth = (parts: ReadonlyArray<string>, font: FontId, size: 
 
 // --- Wrapping and truncation ------------------------------------------------------------------
 
-const isCjk = (grapheme: string): boolean => {
-  const cp = grapheme.codePointAt(0) ?? 0;
-  return (
-    (cp >= 0x2e80 && cp <= 0x9fff) ||
-    (cp >= 0xac00 && cp <= 0xd7af) ||
-    (cp >= 0xf900 && cp <= 0xfaff) ||
-    (cp >= 0xff00 && cp <= 0xffef) ||
-    cp >= 0x20000
-  );
-};
+/** True when `grapheme` starts with a CJK ideograph, kana, Hangul or full-width form. */
+export const isCjk = (grapheme: string): boolean =>
+  /^[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF\u{20000}-\u{10FFFF}]/u.test(grapheme);
 
 export interface WrappedText {
   readonly lines: ReadonlyArray<ReadonlyArray<string>>;
@@ -308,10 +300,8 @@ const MIRRORS: Readonly<Record<string, string>> = {
 };
 
 const classOf = (grapheme: string): BidiClass => {
-  const cp = grapheme.codePointAt(0) ?? 0;
-  if (cp >= 0x30 && cp <= 0x39) return "EN";
-  if (cp >= 0x6f0 && cp <= 0x6f9) return "EN";
-  if (cp >= 0x660 && cp <= 0x669) return "AN";
+  if (/^[0-9\u06F0-\u06F9]/u.test(grapheme)) return "EN";
+  if (/^[\u0660-\u0669]/u.test(grapheme)) return "AN";
   if (HEBREW_OR_ARABIC.test(grapheme)) return LETTER.test(grapheme) ? "R" : "N";
   if (LETTER.test(grapheme)) return "L";
   return "N";
@@ -337,6 +327,7 @@ export const reorderLine = (
   paragraphRtl: boolean,
 ): ReadonlyArray<string> => {
   const base = paragraphRtl ? 1 : 0;
+  const paragraph: BidiClass = paragraphRtl ? "R" : "L";
   const types = parts.map(classOf);
   // W2: a European digit after an Arabic letter is an Arabic digit.
   let strong: BidiClass | undefined;
@@ -356,11 +347,11 @@ export const reorderLine = (
     const before = types[at - 1];
     if (before !== types[at + 1]) continue;
     const mark = parts[at] ?? "";
-    if (before === "EN" && ".,:/+-".includes(mark) && mark.length === 1) types[at] = "EN";
-    else if (before === "AN" && ".,:".includes(mark) && mark.length === 1) types[at] = "AN";
+    const joiners = before === "EN" ? ".,:/+-" : before === "AN" ? ".,:" : "";
+    if (mark.length === 1 && joiners.includes(mark)) types[at] = before ?? "N";
   }
   // W7: a European digit after a left-to-right letter (or start) is left to right.
-  let lastStrong: BidiClass = paragraphRtl ? "R" : "L";
+  let lastStrong = paragraph;
   for (let at = 0; at < parts.length; at++) {
     const cls = types[at];
     if (cls === "L" || cls === "R") lastStrong = cls;
@@ -368,40 +359,34 @@ export const reorderLine = (
   }
   const direction = (cls: BidiClass): BidiClass => (cls === "EN" || cls === "AN" ? "R" : cls);
   const levels = Array.from<number>({ length: parts.length }).fill(base);
+  // I1 and I2: left-to-right text sits on an even level, digits in a right-to-left run on 2.
+  const levelOf = (cls: BidiClass): number => (cls === "R" ? 1 : cls === "L" ? base * 2 : 2);
   let index = 0;
   while (index < parts.length) {
-    const cls = types[index] ?? "N";
-    if (cls === "N") {
-      let end = index;
+    let resolved = types[index] ?? "N";
+    let end = index + 1;
+    if (resolved === "N") {
       while (end < parts.length && types[end] === "N") end++;
-      const before = index === 0 ? (paragraphRtl ? "R" : "L") : direction(types[index - 1] ?? "N");
-      const after =
-        end === parts.length ? (paragraphRtl ? "R" : "L") : direction(types[end] ?? "N");
-      const resolved: BidiClass = before === after ? before : paragraphRtl ? "R" : "L";
-      const level = resolved === "R" ? 1 : base === 0 ? 0 : 2;
-      for (let at = index; at < end; at++) levels[at] = level;
-      index = end;
-      continue;
+      const before = direction(types[index - 1] ?? paragraph);
+      const after = direction(types[end] ?? paragraph);
+      resolved = before === after ? before : paragraph;
     }
-    levels[index] = cls === "L" ? (base === 0 ? 0 : 2) : cls === "R" ? 1 : 2;
-    index++;
+    for (let at = index; at < end; at++) levels[at] = levelOf(resolved);
+    index = end;
   }
   const order = parts.map((_, at) => at);
   const highest = Math.max(0, ...levels);
-  let lowestOdd = Number.POSITIVE_INFINITY;
-  for (const level of levels) if (level % 2 === 1 && level < lowestOdd) lowestOdd = level;
-  for (let level = highest; level >= lowestOdd && level >= 1; level--) {
+  const lowestOdd = Math.min(
+    Number.POSITIVE_INFINITY,
+    ...levels.filter((level) => level % 2 === 1),
+  );
+  for (let level = highest; level >= lowestOdd; level--) {
     let at = 0;
     while (at < order.length) {
-      if ((levels[order[at] ?? 0] ?? 0) < level) {
-        at++;
-        continue;
-      }
       let end = at;
       while (end < order.length && (levels[order[end] ?? 0] ?? 0) >= level) end++;
-      const run = order.slice(at, end).reverse();
-      order.splice(at, end - at, ...run);
-      at = end;
+      order.splice(at, end - at, ...order.slice(at, end).reverse());
+      at = Math.max(end, at + 1);
     }
   }
   return order.map((from) => {

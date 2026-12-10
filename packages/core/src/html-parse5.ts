@@ -126,9 +126,7 @@ const readOnce = (doc: string, scriptingEnabled: boolean, issues: IssueList): vo
   const stack: Array<Node> = [tree];
   while (stack.length > 0) {
     const node = stack.pop();
-    if (Predicate.isUndefined(node)) {
-      break;
-    }
+    if (Predicate.isUndefined(node)) break;
     if (isElement(node)) {
       inspectElement(node, issues);
     }

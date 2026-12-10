@@ -13,7 +13,6 @@
  * - `encrypted`: fixed metadata-blind copy over a constant crimson cipher-block wall
  */
 import { Schema } from "effect";
-import * as Atlas from "./preview-atlas-v2.ts";
 import {
   Coordinate,
   Dimension,
@@ -22,11 +21,9 @@ import {
   Thousandths,
   between,
   blend,
-  drawBitmapGlyph,
-  drawEmoji,
-  drawSdfGlyph,
+  drawGlyph,
   encodePng,
-  fillSurface,
+  newSurface,
 } from "./preview-png-v2.ts";
 import * as Text from "./preview-text-v2.ts";
 
@@ -249,9 +246,7 @@ const ridgeCell = (seed: number, u: number, v: number, rows: number, ridge: numb
   const threshold = bayerQ16(u, v);
   const y01 = idiv((2 * v + 1) * 65536, 2 * rows);
   const density = v === rows - 1 ? 65536 : clampQ16(idiv((y01 - 65536 + ridge) * 20, 11) + 3932);
-  if (density > threshold) {
-    return (cellHash(seed, u, v) >>> 16) % 100 < 4 ? 3 : 2;
-  }
+  if (density > threshold) return (cellHash(seed, u, v) >>> 16) % 100 < 4 ? 3 : 2;
   return idiv(density * 12, 5) + 6554 > threshold ? 1 : 0;
 };
 
@@ -347,17 +342,6 @@ const spanUnits = (graphemes: ReadonlyArray<string>, tracking: number): number =
   return Math.max(0, total - tracking);
 };
 
-const isCjk = (grapheme: string): boolean => {
-  const cp = grapheme.codePointAt(0) ?? 0;
-  return (
-    (cp >= 0x2e80 && cp <= 0x9fff) ||
-    (cp >= 0xac00 && cp <= 0xd7af) ||
-    (cp >= 0xf900 && cp <= 0xfaff) ||
-    (cp >= 0xff00 && cp <= 0xffef) ||
-    cp >= 0x20000
-  );
-};
-
 const tokenize = (
   graphemes: ReadonlyArray<string>,
   tracking: number,
@@ -367,20 +351,13 @@ const tokenize = (
   const words: Array<Array<string>> = [];
   let current: Array<string> = [];
   for (const grapheme of graphemes) {
-    if (grapheme === " ") {
-      if (current.length > 0) {
-        words.push(current);
-        current = [];
-      }
-    } else if (isCjk(grapheme)) {
-      if (current.length > 0) {
-        words.push(current);
-        current = [];
-      }
-      words.push([grapheme]);
-    } else {
-      current.push(grapheme);
+    const cjk = Text.isCjk(grapheme);
+    if ((cjk || grapheme === " ") && current.length > 0) {
+      words.push(current);
+      current = [];
     }
+    if (cjk) words.push([grapheme]);
+    else if (grapheme !== " ") current.push(grapheme);
   }
   if (current.length > 0) words.push(current);
 
@@ -389,20 +366,12 @@ const tokenize = (
     const prevWord = wordIndex > 0 ? words[wordIndex - 1] : undefined;
     const cjkGlue =
       prevWord !== undefined &&
-      (isCjk(prevWord[prevWord.length - 1] ?? "") || isCjk(word[0] ?? ""));
-    if (!splitHyphens) {
-      out.push({
-        graphemes: word,
-        widthUnits: spanUnits(word, tracking),
-        glue: cjkGlue,
-      });
-      continue;
-    }
+      (Text.isCjk(prevWord[prevWord.length - 1] ?? "") || Text.isCjk(word[0] ?? ""));
     const parts: Array<Array<string>> = [];
     let part: Array<string> = [];
     for (const grapheme of word) {
       part.push(grapheme);
-      if (grapheme === "-") {
+      if (splitHyphens && grapheme === "-") {
         parts.push(part);
         part = [];
       }
@@ -506,10 +475,7 @@ const wrapHorizon = (
   if (tokens.some((token) => token.widthUnits > limitUnits)) {
     tokens = tokenize(graphemes, tracking, true);
   }
-  let longest = 0;
-  for (const token of tokens) {
-    if (token.widthUnits > longest) longest = token.widthUnits;
-  }
+  const longest = Math.max(0, ...tokens.map((token) => token.widthUnits));
   const broken = longest > limitUnits;
   let lines = greedyWrapUnits(tokens, limitUnits, tracking);
   let truncated = false;
@@ -576,24 +542,24 @@ export const layoutHorizonTitle = (
   const fullParts = Text.prepare(wantsStop ? `${clean}.` : clean);
   const rtl = Text.isRightToLeft(fullParts);
   const maxHeight = Math.min(t.avail, t.baseMax - t.top);
-
-  for (const size of t.tiers) {
-    const limitUnits = (t.maxWidth * 1000) / size;
-    const wrapped = wrapHorizon(fullParts, limitUnits, t.maxLines, t.tracking);
+  const attempt = (size: number, maxLines: number) => {
+    const wrapped = wrapHorizon(fullParts, (t.maxWidth * 1000) / size, maxLines, t.tracking);
     const height = titleHeightOf(size, wrapped.lines.length, t.capHeight, t.lineHeight);
-    if (!wrapped.truncated && !wrapped.broken && height <= maxHeight) {
-      return {
-        size,
-        lines: wrapped.lines,
-        truncated: false,
-        hasCrimsonStop: wantsStop,
-        rtl,
-        titleHeight: height,
-        lastBaseline: t.top + height,
-      };
-    }
+    const layout: HorizonTitleLayout = {
+      size,
+      lines: wrapped.lines,
+      truncated: wrapped.truncated,
+      hasCrimsonStop: wantsStop && !wrapped.truncated,
+      rtl,
+      titleHeight: height,
+      lastBaseline: t.top + height,
+    };
+    return { layout, fits: !wrapped.truncated && !wrapped.broken && height <= maxHeight };
+  };
+  for (const size of t.tiers) {
+    const { layout, fits } = attempt(size, t.maxLines);
+    if (fits) return layout;
   }
-
   const fallbackSize = t.tiers[t.tiers.length - 1] ?? 64;
   let maxLines = t.maxLines;
   while (
@@ -602,18 +568,7 @@ export const layoutHorizonTitle = (
   ) {
     maxLines--;
   }
-  const limitUnits = (t.maxWidth * 1000) / fallbackSize;
-  const wrapped = wrapHorizon(fullParts, limitUnits, maxLines, t.tracking);
-  const height = titleHeightOf(fallbackSize, wrapped.lines.length, t.capHeight, t.lineHeight);
-  return {
-    size: fallbackSize,
-    lines: wrapped.lines,
-    truncated: wrapped.truncated,
-    hasCrimsonStop: wantsStop && !wrapped.truncated,
-    rtl,
-    titleHeight: height,
-    lastBaseline: t.top + height,
-  };
+  return attempt(fallbackSize, maxLines).layout;
 };
 
 // --- Glyph drawing ----------------------------------------------------------------------------
@@ -634,14 +589,7 @@ const drawHorizonLine = (
     const grapheme = visual[index] ?? "";
     const cluster = Text.clusterOf(grapheme, "openmono");
     const glyphColor = index === stopIndex ? stopColor : color;
-    const ref = cluster.glyph;
-    if (ref.kind === "sdf") {
-      drawSdfGlyph(surface, ref.atlas, ref.glyph, pen, baseline, size, glyphColor, 0);
-    } else if (ref.kind === "bitmap") {
-      drawBitmapGlyph(surface, Atlas.unifont(), ref.index, pen, baseline, size, glyphColor);
-    } else if (ref.kind === "emoji") {
-      drawEmoji(surface, Atlas.emoji(), ref.index, pen, baseline, size);
-    }
+    drawGlyph(surface, cluster.glyph, pen, baseline, size, glyphColor, 0);
     pen += (Math.max(0, cluster.advance + tracking) * size) / 1000;
   }
 };
@@ -656,12 +604,7 @@ export const renderHorizonSurface = (
   payload: PreviewCardV3,
   spec: HorizonCardSpec = DEFAULT_HORIZON_SPEC,
 ): Surface => {
-  const surface: Surface = {
-    width: spec.width,
-    height: spec.height,
-    pixels: new Uint8Array(spec.width * spec.height * 3),
-  };
-  fillSurface(surface, spec.background);
+  const surface = newSurface(spec.width, spec.height, spec.background);
 
   const layout = layoutHorizonTitle(payload, spec);
   const t = spec.title;
@@ -696,8 +639,7 @@ export const renderHorizonSurface = (
   const bandHeight = rows * g;
   const bandY = spec.height - bandHeight;
   const cols = Math.floor(spec.width / g);
-  const palette =
-    payload.kind === "public" ? b.public : payload.kind === "encrypted" ? b.encrypted : b.draft;
+  const palette = b[payload.kind];
 
   if (payload.kind === "public") {
     paintRect(surface, 0, bandY, spec.width, bandHeight, palette.background);

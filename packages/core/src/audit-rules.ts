@@ -137,18 +137,13 @@ export const auditKeep = (value: unknown, rx: RegExp = AUDIT_ID_RE): string | un
 export const casefold = (text: string): string =>
   text.toUpperCase().toLowerCase().replaceAll("ς", "σ");
 
+const PY_FALSY: ReadonlyArray<unknown> = [undefined, null, false, 0, ""];
+
 /** Python truthiness for a JSON value. */
 export const pyTruthy = (value: unknown): boolean => {
-  if (value === undefined || value === null || value === false || value === 0 || value === "") {
-    return false;
-  }
-  if (Array.isArray(value)) {
-    return value.length > 0;
-  }
-  if (typeof value === "object") {
-    return Object.keys(value).length > 0;
-  }
-  return true;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === "object" && value !== null) return Object.keys(value).length > 0;
+  return !PY_FALSY.includes(value);
 };
 
 // --- IP addresses -----------------------------------------------------------------------------
@@ -159,22 +154,16 @@ const parseHextets = (text: string): ReadonlyArray<number> | undefined => {
   const tail = text.slice(lastColon + 1);
   let body = text;
   if (tail.includes(".")) {
-    if (!isIPv4(tail)) {
-      return undefined;
-    }
+    if (!isIPv4(tail)) return undefined;
     const [a = 0, b = 0, c = 0, d = 0] = tail.split(".").map(Number);
     body = `${text.slice(0, lastColon + 1)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
   }
   const halves = body.split("::");
-  if (halves.length > 2) {
-    return undefined;
-  }
+  if (halves.length > 2) return undefined;
   const groups = (part: string): ReadonlyArray<number> =>
     part === "" ? [] : part.split(":").map((group) => Number.parseInt(group, 16));
   const head = groups(halves[0] ?? "");
-  if (halves.length === 1) {
-    return head.length === 8 ? head : undefined;
-  }
+  if (halves.length === 1) return head.length === 8 ? head : undefined;
   const rest = groups(halves[1] ?? "");
   const fill = 8 - head.length - rest.length;
   return fill < 1 ? undefined : [...head, ...Array.from({ length: fill }, () => 0), ...rest];
@@ -186,19 +175,11 @@ const parseHextets = (text: string): ReadonlyArray<number> | undefined => {
  * an IPv4-mapped address keeps its dotted tail, as Python 3.13 and later print it.
  */
 export const normalizeIp = (value: unknown): string | undefined => {
-  if (typeof value !== "string" || value.includes("%")) {
-    return undefined;
-  }
-  if (isIPv4(value)) {
-    return value;
-  }
-  if (!isIPv6(value)) {
-    return undefined;
-  }
+  if (typeof value !== "string" || value.includes("%")) return undefined;
+  if (isIPv4(value)) return value;
+  if (!isIPv6(value)) return undefined;
   const words = parseHextets(value);
-  if (words === undefined || words.length !== 8) {
-    return undefined;
-  }
+  if (words === undefined || words.length !== 8) return undefined;
   if (words.slice(0, 5).every((word) => word === 0) && words[5] === 0xffff) {
     const [high = 0, low = 0] = words.slice(6);
     return `::ffff:${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;
@@ -277,9 +258,7 @@ type Meta = Pick<
 
 /** The UI numbers and enum names for an audit detail. A raw seed, text or HTML never passes. */
 export const uiAuditFields = (meta: Meta | null | undefined): Record<string, unknown> => {
-  if (meta === null || meta === undefined || Object.keys(meta).length === 0) {
-    return {};
-  }
+  if (meta === null || meta === undefined || Object.keys(meta).length === 0) return {};
   const theme = pyTruthy(meta["uiTheme"]) ? meta["uiTheme"] : meta["uiSurface"];
   let accent = meta["uiAccent"];
   if (typeof accent === "string" && !uiAccents().has(accent)) {

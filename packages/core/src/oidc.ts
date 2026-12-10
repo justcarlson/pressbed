@@ -68,43 +68,30 @@ export class OidcError extends Schema.TaggedError<OidcError>()("OidcError", {
 
 const isOidcError = Schema.is(OidcError);
 
+const fail = (kind: (typeof OIDC_ERROR_KINDS)[number], message: string): OidcError =>
+  new OidcError({ kind, message });
+
 // --- Addresses -----------------------------------------------------------------------------------
 
-type Cidr4 = readonly [base: number, bits: number];
-
-const v4 = (a: number, b: number, c: number, d: number): number =>
-  ((a * 256 + b) * 256 + c) * 256 + d;
-
-/** IPv4 ranges that are not globally routable, with the Tailscale CGNAT block `100.64.0.0/10`. */
-const NON_GLOBAL_V4: ReadonlyArray<Cidr4> = [
-  [v4(0, 0, 0, 0), 8],
-  [v4(10, 0, 0, 0), 8],
-  [v4(100, 64, 0, 0), 10],
-  [v4(127, 0, 0, 0), 8],
-  [v4(169, 254, 0, 0), 16],
-  [v4(172, 16, 0, 0), 12],
-  [v4(192, 0, 0, 0), 24],
-  [v4(192, 0, 2, 0), 24],
-  [v4(192, 88, 99, 0), 24],
-  [v4(192, 168, 0, 0), 16],
-  [v4(198, 18, 0, 0), 15],
-  [v4(198, 51, 100, 0), 24],
-  [v4(203, 0, 113, 0), 24],
-  [v4(224, 0, 0, 0), 4],
-  [v4(240, 0, 0, 0), 4],
-];
+const OCTET = /^(?:[01]?\d?\d|2[0-4]\d|25[0-5])$/u;
 
 const parseV4 = (text: string): number | undefined => {
   const parts = text.split(".");
-  if (parts.length !== 4) {
-    return undefined;
-  }
-  const octets = parts.map((part) => (/^\d{1,3}$/.test(part) ? Number(part) : Number.NaN));
-  if (octets.some((octet) => !(octet >= 0 && octet <= 255))) {
-    return undefined;
-  }
-  return v4(octets[0] ?? 0, octets[1] ?? 0, octets[2] ?? 0, octets[3] ?? 0);
+  if (parts.length !== 4 || !parts.every((part) => OCTET.test(part))) return undefined;
+  return parts.reduce((sum, part) => sum * 256 + Number(part), 0);
 };
+
+/** IPv4 ranges that are not globally routable, with the Tailscale CGNAT block `100.64.0.0/10`. */
+const NON_GLOBAL_V4 = (
+  "0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.0.0.0/24 " +
+  "192.0.2.0/24 192.88.99.0/24 192.168.0.0/16 198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 " +
+  "224.0.0.0/4 240.0.0.0/4"
+)
+  .split(" ")
+  .map((cidr) => {
+    const [base = "", bits = ""] = cidr.split("/");
+    return [parseV4(base) ?? 0, Number(bits)] as const;
+  });
 
 const publicV4 = (value: number): boolean =>
   !NON_GLOBAL_V4.some(
@@ -114,38 +101,27 @@ const publicV4 = (value: number): boolean =>
 /** The eight 16-bit groups of an IPv6 address, or undefined when the text is not one. */
 const parseV6 = (input: string): ReadonlyArray<number> | undefined => {
   const text = input.split("%", 1)[0] ?? "";
-  if (isIP(text) !== 6) {
-    return undefined;
-  }
+  if (isIP(text) !== 6) return undefined;
   let head = text;
   let tail: ReadonlyArray<number> = [];
   const dot = text.lastIndexOf(".");
   if (dot !== -1) {
     const colon = text.lastIndexOf(":");
     const embedded = parseV4(text.slice(colon + 1));
-    if (embedded === undefined) {
-      return undefined;
-    }
+    if (embedded === undefined) return undefined;
     head = `${text.slice(0, colon + 1)}0:0`;
     tail = [Math.floor(embedded / 65_536), embedded % 65_536];
   }
   const [left = "", right, ...rest] = head.split("::");
-  if (rest.length > 0) {
-    return undefined;
-  }
+  if (rest.length > 0) return undefined;
   const groups = (part: string): ReadonlyArray<number> =>
     part === "" ? [] : part.split(":").map((group) => Number.parseInt(group, 16));
   const first = groups(left);
   const second = right === undefined ? [] : groups(right);
   const fill = right === undefined ? 0 : 8 - first.length - second.length;
   const all = [...first, ...Array.from({ length: Math.max(fill, 0) }, () => 0), ...second];
-  if (all.length !== 8) {
-    return undefined;
-  }
-  if (tail.length === 2) {
-    all[6] = tail[0] ?? 0;
-    all[7] = tail[1] ?? 0;
-  }
+  if (all.length !== 8) return undefined;
+  all.splice(6, tail.length, ...tail);
   return all;
 };
 
@@ -153,13 +129,9 @@ const publicV6 = (g: ReadonlyArray<number>): boolean => {
   const at = (index: number): number => g[index] ?? 0;
   const zeros = (from: number, to: number): boolean =>
     g.slice(from, to).every((group) => group === 0);
-  const embeddedV4 = v4(at(6) >> 8, at(6) & 0xff, at(7) >> 8, at(7) & 0xff);
-  if (zeros(0, 5) && at(5) === 0xffff) {
-    return publicV4(embeddedV4);
-  }
-  if (at(0) === 0x64 && at(1) === 0xff9b && zeros(2, 6)) {
-    return publicV4(embeddedV4);
-  }
+  const embeddedV4 = at(6) * 65_536 + at(7);
+  if (zeros(0, 5) && at(5) === 0xffff) return publicV4(embeddedV4);
+  if (at(0) === 0x64 && at(1) === 0xff9b && zeros(2, 6)) return publicV4(embeddedV4);
   // Only global unicast, 2000::/3, and not its reserved, documentation or transition blocks.
   return (
     at(0) >> 13 === 1 &&
@@ -174,9 +146,7 @@ const publicV6 = (g: ReadonlyArray<number>): boolean => {
 export const isPublicAddress = (address: string): boolean => {
   const bare = address.startsWith("[") && address.endsWith("]") ? address.slice(1, -1) : address;
   const asV4 = isIP(bare) === 4 ? parseV4(bare) : undefined;
-  if (asV4 !== undefined) {
-    return publicV4(asV4);
-  }
+  if (asV4 !== undefined) return publicV4(asV4);
   const asV6 = parseV6(bare);
   return asV6 !== undefined && publicV6(asV6);
 };
@@ -186,9 +156,7 @@ const defaultPort = (url: URL): number =>
 
 /** Port of `url_origin`. An unparsable URL has the empty origin. */
 export const urlOrigin = (url: string): string => {
-  if (!URL.canParse(url)) {
-    return "";
-  }
+  if (!URL.canParse(url)) return "";
   const parsed = new URL(url);
   return `${parsed.protocol.slice(0, -1)}://${parsed.hostname.toLowerCase()}:${defaultPort(parsed)}`;
 };
@@ -196,10 +164,7 @@ export const urlOrigin = (url: string): string => {
 // --- Pinned transport ----------------------------------------------------------------------------
 
 const privateAddress = (): OidcError =>
-  new OidcError({
-    kind: "address",
-    message: "the identity provider resolves to a private or reserved address",
-  });
+  fail("address", "the identity provider resolves to a private or reserved address");
 
 /**
  * A `dns.lookup` replacement for the connection. It resolves once, refuses the whole answer when
@@ -213,17 +178,11 @@ export const guardedLookup =
       if (failure !== null) {
         callback(failure, "", 0);
       } else if (addresses.length === 0) {
-        callback(
-          // oxlint-disable-next-line executor/no-error-constructor -- the node callback needs an Error
-          new Error("cannot resolve the identity provider host"),
-          "",
-          0,
-        );
+        callback(transportFailure(undefined), "", 0);
       } else if (!allowPrivate && !addresses.every((entry) => isPublicAddress(entry.address))) {
         callback(privateAddress(), "", 0);
       } else if (options.all === true) {
-        // oxlint-disable-next-line typescript/no-explicit-any -- node types the all-form callback loosely
-        (callback as any)(null, addresses);
+        callback(null, addresses);
       } else {
         callback(null, addresses[0]?.address ?? "", addresses[0]?.family ?? 4);
       }
@@ -286,48 +245,41 @@ export class OidcTransport extends Context.Service<
 
 /** The `OidcError` that an outer error carries, as itself or as the cause of its `reason`. */
 const oidcCause = (error: unknown): OidcError | undefined => {
-  if (isOidcError(error)) {
-    return error;
-  }
+  if (isOidcError(error)) return error;
   const reason = Predicate.hasProperty(error, "reason") ? error.reason : undefined;
   const cause = Predicate.hasProperty(reason, "cause") ? reason.cause : undefined;
   return isOidcError(cause) ? cause : undefined;
 };
 
 const transportFailure = (error: unknown): OidcError =>
-  oidcCause(error) ??
-  new OidcError({ kind: "transport", message: "the identity provider request failed" });
+  oidcCause(error) ?? fail("transport", "the identity provider request failed");
+
+/** An http or https URL with a host and no credentials or fragment, or undefined. */
+const plainHttpUrl = (url: string): URL | undefined => {
+  const parsed = URL.canParse(url) ? new URL(url) : undefined;
+  return (parsed?.protocol === "https:" || parsed?.protocol === "http:") &&
+    parsed.hostname !== "" &&
+    parsed.username === "" &&
+    parsed.password === "" &&
+    parsed.hash === ""
+    ? parsed
+    : undefined;
+};
 
 const checkEndpoint = Effect.fnUntraced(function* (
   url: string,
   allowPrivate: boolean,
 ): Effect.fn.Return<void, OidcError> {
-  const parsed = URL.canParse(url) ? new URL(url) : undefined;
-  if (
-    parsed === undefined ||
-    (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
-    parsed.hostname === "" ||
-    parsed.username !== "" ||
-    parsed.password !== "" ||
-    parsed.hash !== ""
-  ) {
-    return yield* new OidcError({
-      kind: "endpoint",
-      message: "the identity provider sent an invalid endpoint URL",
-    });
+  const parsed = plainHttpUrl(url);
+  if (parsed === undefined) {
+    return yield* fail("endpoint", "the identity provider sent an invalid endpoint URL");
   }
   if (parsed.protocol === "http:" && !allowPrivate) {
-    return yield* new OidcError({
-      kind: "scheme",
-      message: "identity provider endpoints must use HTTPS",
-    });
+    return yield* fail("scheme", "identity provider endpoints must use HTTPS");
   }
   // Node does not look up an address literal, so the lookup guard never sees it.
-  if (!allowPrivate && isIP(parsed.hostname.replace(/^\[|\]$/g, "")) !== 0) {
-    if (!isPublicAddress(parsed.hostname)) {
-      return yield* privateAddress();
-    }
-  }
+  const literal = isIP(parsed.hostname.replace(/^\[|\]$/g, "")) !== 0;
+  if (!allowPrivate && literal && !isPublicAddress(parsed.hostname)) return yield* privateAddress();
 });
 
 const makeTransport = (options: TransportOptions) =>
@@ -337,8 +289,7 @@ const makeTransport = (options: TransportOptions) =>
     const timeoutMs = options.timeoutMs ?? OIDC_HTTP_TIMEOUT_MS;
     const maxBytes = options.maxBytes ?? OIDC_MAX_RESPONSE_BYTES;
     const userAgent = options.userAgent ?? "pressbed";
-    const tooLarge = () =>
-      new OidcError({ kind: "too-large", message: "the identity provider response is too large" });
+    const tooLarge = () => fail("too-large", "the identity provider response is too large");
 
     const sendScoped = Effect.fnUntraced(function* (
       url: string,
@@ -354,10 +305,10 @@ const makeTransport = (options: TransportOptions) =>
           : HttpClientRequest.bodyText(base, request.body, request.headers?.["content-type"]);
       const response = yield* client.execute(prepared).pipe(Effect.mapError(transportFailure));
       if (response.status >= 300 && response.status < 400) {
-        return yield* new OidcError({
-          kind: "redirect",
-          message: "the identity provider sent a redirect; Pressbed does not follow redirects",
-        });
+        return yield* fail(
+          "redirect",
+          "the identity provider sent a redirect; Pressbed does not follow redirects",
+        );
       }
       const declared = response.headers["content-length"];
       if (declared !== undefined && /^\d+$/.test(declared) && Number(declared) > maxBytes) {
@@ -368,9 +319,7 @@ const makeTransport = (options: TransportOptions) =>
       yield* Stream.runForEach(response.stream, (chunk) =>
         Effect.suspend(() => {
           size += chunk.byteLength;
-          if (size > maxBytes) {
-            return Effect.fail(tooLarge());
-          }
+          if (size > maxBytes) return Effect.fail(tooLarge());
           chunks.push(chunk);
           return Effect.void;
         }),
@@ -388,12 +337,7 @@ const makeTransport = (options: TransportOptions) =>
           Effect.timeoutOrElse({
             duration: timeoutMs,
             orElse: () =>
-              Effect.fail(
-                new OidcError({
-                  kind: "timeout",
-                  message: "the identity provider did not answer in time",
-                }),
-              ),
+              Effect.fail(fail("timeout", "the identity provider did not answer in time")),
           }),
         ),
     });
@@ -403,15 +347,9 @@ const makeTransport = (options: TransportOptions) =>
 
 /** Port of `groups_from_claim`. */
 export const groupsFromClaim = (value: unknown): ReadonlyArray<string> | undefined => {
-  if (value === undefined || value === null) {
-    return undefined;
-  }
-  if (Predicate.isString(value)) {
-    return [value];
-  }
-  if (Array.isArray(value)) {
-    return value.filter(Predicate.isString).slice(0, 256);
-  }
+  if (value === undefined || value === null) return undefined;
+  if (Predicate.isString(value)) return [value];
+  if (Array.isArray(value)) return value.filter(Predicate.isString).slice(0, 256);
   return [];
 };
 
@@ -442,8 +380,7 @@ const decodeJsonText = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.J
 const decodeUtf8 = (bytes: Uint8Array): Effect.Effect<string, OidcError> =>
   Effect.try({
     try: () => new TextDecoder("utf-8", { fatal: true }).decode(bytes),
-    catch: () =>
-      new OidcError({ kind: "json", message: "the identity provider sent invalid JSON" }),
+    catch: () => fail("json", "the identity provider sent invalid JSON"),
   });
 const decodeKey = Schema.decodeUnknownOption(Jwks.KeySet);
 const JsonObjectSchema = Schema.JsonObject;
@@ -453,13 +390,8 @@ export type JsonObject = Readonly<Record<string, Schema.Json>>;
 const isJsonObject = (value: unknown): value is JsonObject =>
   Predicate.isObject(value) && !Array.isArray(value);
 
-const fail = (kind: (typeof OIDC_ERROR_KINDS)[number], message: string): OidcError =>
-  new OidcError({ kind, message });
-
 const describeJwtError = (error: Jwt.JwtError): string => {
-  if (!JoseError.isJoseError(error)) {
-    return "the token claims are invalid";
-  }
+  if (!JoseError.isJoseError(error)) return "the token claims are invalid";
   const reason = error.reason;
   const claim = Predicate.hasProperty(reason, "claim") ? `:${String(reason.claim)}` : "";
   return `the token is invalid: ${reason.name}${claim}`;
@@ -529,18 +461,8 @@ export const makeOidcClient = Effect.fnUntraced(function* (
   const transport = yield* OidcTransport;
   const signature = yield* Signature.Signature;
   const allowPrivate = config.allowPrivate === true;
-  const issuerUrl = URL.canParse(config.issuer) ? new URL(config.issuer) : undefined;
-  if (
-    issuerUrl === undefined ||
-    (issuerUrl.protocol !== "https:" && issuerUrl.protocol !== "http:") ||
-    issuerUrl.hostname === "" ||
-    issuerUrl.username !== "" ||
-    issuerUrl.password !== "" ||
-    issuerUrl.search !== "" ||
-    issuerUrl.hash !== "" ||
-    config.issuer.includes("?") ||
-    config.issuer.includes("#")
-  ) {
+  const issuerUrl = plainHttpUrl(config.issuer);
+  if (issuerUrl === undefined || issuerUrl.search !== "" || /[?#]/.test(config.issuer)) {
     return yield* fail(
       "config",
       "PRESSBED_OIDC_ISSUER must be an absolute URL without credentials or query",
@@ -639,9 +561,7 @@ export const makeOidcClient = Effect.fnUntraced(function* (
     const metadata = yield* Cache.get(metadataCache, "metadata");
     const document = yield* fetchJson(metadata.jwksUri);
     const keys = document["keys"];
-    if (!Array.isArray(keys)) {
-      return yield* fail("key", "the key set has no keys");
-    }
+    if (!Array.isArray(keys)) return yield* fail("key", "the key set has no keys");
     const usable = keys.flatMap((key: unknown) =>
       isJsonObject(key) &&
       USABLE_KEY_TYPES.includes(key["kty"]) &&
@@ -666,9 +586,7 @@ export const makeOidcClient = Effect.fnUntraced(function* (
     refreshLock.withPermits(1)(
       Effect.gen(function* () {
         const current = yield* Cache.getOption(keysCache, "keys");
-        if (Option.isSome(current) && current.value.at > seenAt) {
-          return current.value;
-        }
+        if (Option.isSome(current) && current.value.at > seenAt) return current.value;
         // Load aside, then swap in: a failed refresh keeps the key set that works.
         lastAttempt = yield* Clock.currentTimeMillis;
         const loaded = yield* loadKeys();
@@ -820,9 +738,7 @@ export const makeOidcClient = Effect.fnUntraced(function* (
     subject: string,
   ): Effect.fn.Return<JsonObject, OidcError> {
     const { userinfoEndpoint } = yield* metadata;
-    if (userinfoEndpoint === undefined || userinfoEndpoint === "") {
-      return {};
-    }
+    if (userinfoEndpoint === undefined || userinfoEndpoint === "") return {};
     const info = yield* fetchJson(userinfoEndpoint, {
       headers: { authorization: `Bearer ${accessToken}` },
     });
@@ -859,32 +775,12 @@ export class OidcClient extends Context.Service<OidcClient, OidcClientApi>()(
   /** The client with the vetted Node transport and Web Crypto signatures. */
   static readonly layerNode = (config: OidcConfig) =>
     OidcClient.layer(config).pipe(
-      Layer.provide(
-        Layer.mergeAll(
-          OidcTransport.layerNode({
-            allowPrivate: config.allowPrivate,
-            timeoutMs: config.timeoutMs,
-            maxBytes: config.maxBytes,
-            userAgent: config.userAgent,
-          }),
-          signatureLayer,
-        ),
-      ),
+      Layer.provide(Layer.mergeAll(OidcTransport.layerNode(config), signatureLayer)),
     );
 
   /** The client over `fetch` and Web Crypto signatures, for a Worker. */
   static readonly layerFetch = (config: OidcConfig) =>
     OidcClient.layer(config).pipe(
-      Layer.provide(
-        Layer.mergeAll(
-          OidcTransport.layerFetch({
-            allowPrivate: config.allowPrivate,
-            timeoutMs: config.timeoutMs,
-            maxBytes: config.maxBytes,
-            userAgent: config.userAgent,
-          }),
-          signatureLayer,
-        ),
-      ),
+      Layer.provide(Layer.mergeAll(OidcTransport.layerFetch(config), signatureLayer)),
     );
 }

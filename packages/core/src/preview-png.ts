@@ -58,15 +58,10 @@ export const wrapText = (text: string, width: number): ReadonlyArray<string> => 
   while (chunks.length > 0) {
     const line: Array<string> = [];
     let lineLength = 0;
-    const next = chunks[chunks.length - 1] ?? "";
-    if (next.trim() === "" && lines.length > 0) {
-      chunks.pop();
-    }
+    if (chunks[chunks.length - 1]?.trim() === "" && lines.length > 0) chunks.pop();
     while (chunks.length > 0) {
       const chunk = chunks[chunks.length - 1] ?? "";
-      if (lineLength + chunk.length > width) {
-        break;
-      }
+      if (lineLength + chunk.length > width) break;
       line.push(chunk);
       lineLength += chunk.length;
       chunks.pop();
@@ -80,13 +75,8 @@ export const wrapText = (text: string, width: number): ReadonlyArray<string> => 
         chunks[chunks.length - 1] = head.slice(spaceLeft);
       }
     }
-    const last = line[line.length - 1];
-    if (last !== undefined && last.trim() === "") {
-      line.pop();
-    }
-    if (line.length > 0) {
-      lines.push(line.join(""));
-    }
+    if (line[line.length - 1]?.trim() === "") line.pop();
+    if (line.length > 0) lines.push(line.join(""));
   }
   return lines;
 };
@@ -164,17 +154,11 @@ export const previewPng = (title: string, host: string): Uint8Array => {
     for (const char of value) {
       const code = char.codePointAt(0) ?? 0;
       const index = code < 127 ? code - 32 : code - 160 + 95;
-      for (let dy = 0; dy < glyphHeight; dy++) {
+      for (let dy = 0; dy < glyphHeight && y + dy < height; dy++) {
         const yy = y + dy;
-        if (yy >= height) {
-          break;
-        }
         const source = index * GLYPH_BYTES + Math.floor((dy * 64) / size) * GLYPH_WIDTH;
-        for (let dx = 0; dx < glyphWidth; dx++) {
+        for (let dx = 0; dx < glyphWidth && x + dx < width; dx++) {
           const xx = x + dx;
-          if (xx >= width) {
-            break;
-          }
           const alpha = PREVIEW_FONT[source + Math.floor((dx * 64) / size)] ?? 0;
           const offset = yy * width + xx;
           pixels[offset] = Math.floor(((pixels[offset] ?? 0) * (255 - alpha)) / 255);
@@ -195,9 +179,7 @@ export const previewPng = (title: string, host: string): Uint8Array => {
   for (const candidate of [64, 56, 48]) {
     size = candidate;
     lines = wrapText(cardTitle, Math.floor(960 / Math.floor((GLYPH_WIDTH * size) / 64)));
-    if (lines.length * Math.floor((size * 5) / 4) <= 350) {
-      break;
-    }
+    if (lines.length * Math.floor((size * 5) / 4) <= 350) break;
   }
   const lineHeight = Math.floor((size * 5) / 4);
   const maxLines = Math.floor(350 / lineHeight);
@@ -209,10 +191,8 @@ export const previewPng = (title: string, host: string): Uint8Array => {
   }
   lines.forEach((line, row) => drawText(line, 126, 98 + row * lineHeight, size));
   drawText("Pressbed", 128, 494, 28);
-  let hostText = previewText(host);
-  if (hostText.length > 55) {
-    hostText = `${hostText.slice(0, 52)}...`;
-  }
+  const fullHost = previewText(host);
+  const hostText = fullHost.length > 55 ? `${fullHost.slice(0, 52)}...` : fullHost;
   drawText(hostText, 1072 - hostText.length * 13, 497, 22);
   return encodePixels(width, height, pixels, 0);
 };

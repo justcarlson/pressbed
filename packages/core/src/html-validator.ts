@@ -82,83 +82,57 @@ export { IssueList, formatIssue };
 export type { Issue, IssueLevel };
 export { draftContentSecurityPolicy, MAX_DEPTH, MAX_HTML_BYTES, MAX_PAGES_PER_UPLOAD };
 
-const isForeignBreakout = (tagLower: string, attrs: Attrs): boolean => {
-  if (FOREIGN_BREAKOUT_TAGS.has(tagLower)) {
-    return true;
-  }
-  if (tagLower === "font") {
-    return attrs.some(([name]) => ["color", "face", "size"].includes(name.toLowerCase()));
-  }
-  return false;
-};
+const isForeignBreakout = (tagLower: string, attrs: Attrs): boolean =>
+  FOREIGN_BREAKOUT_TAGS.has(tagLower) ||
+  (tagLower === "font" &&
+    attrs.some(([name]) => ["color", "face", "size"].includes(name.toLowerCase())));
 
 const integrationMode = (
   parentMode: string,
   tagLower: string,
   attrs: Attrs,
 ): string | undefined => {
-  if (parentMode === "svg") {
-    return SVG_INTEGRATION_TAGS.has(tagLower) ? "svg_html" : undefined;
-  }
-  if (parentMode === "math") {
-    if (MATH_TEXT_INTEGRATION_TAGS.has(tagLower)) {
-      return "math_text";
-    }
-    if (tagLower === "annotation-xml") {
-      const firstEncoding = attrs.find(([name]) => name.toLowerCase() === "encoding")?.[1];
-      if (
-        Predicate.isString(firstEncoding) &&
-        ["text/html", "application/xhtml+xml"].includes(firstEncoding.toLowerCase())
-      ) {
-        return "math_html";
-      }
-    }
-  }
-  return undefined;
+  if (parentMode === "svg") return SVG_INTEGRATION_TAGS.has(tagLower) ? "svg_html" : undefined;
+  if (parentMode !== "math") return undefined;
+  if (MATH_TEXT_INTEGRATION_TAGS.has(tagLower)) return "math_text";
+  const encoding = attrs.find(([name]) => name.toLowerCase() === "encoding")?.[1]?.toLowerCase();
+  return tagLower === "annotation-xml" &&
+    (encoding === "text/html" || encoding === "application/xhtml+xml")
+    ? "math_html"
+    : undefined;
 };
+
+/** The script-escape states, each with the tokens that leave it and the state they enter. */
+const SCRIPT_ESCAPE_STEPS: ReadonlyArray<ReadonlyArray<readonly [token: RegExp, next: number]>> = [
+  [[/<!--/y, 1]],
+  [
+    [/-->/y, 0],
+    [/<script(?=[\t\n\r\f />]|$)/y, 2],
+  ],
+  [
+    [/-->/y, 0],
+    [/<\/script(?=[\t\n\r\f />]|$)/y, 1],
+  ],
+];
 
 /** Python `_script_ends_double_escaped`: HTML5 script escaping that stays double-escaped. */
 export const scriptEndsDoubleEscaped = (text: string): boolean => {
-  let state = 0;
   const lower = text.toLowerCase();
+  let state = 0;
   let index = 0;
-  const length = lower.length;
-  const boundary = (at: number): boolean =>
-    at === length || "\t\n\r\f />".includes(lower.charAt(at));
-  while (index < length) {
-    if (state === 0) {
-      if (lower.startsWith("<!--", index)) {
-        state = 1;
-        index += 4;
-        continue;
-      }
-    } else if (state === 1) {
-      if (lower.startsWith("-->", index)) {
-        state = 0;
-        index += 3;
-        continue;
-      }
-      if (lower.startsWith("<script", index) && boundary(index + 7)) {
-        state = 2;
-        index += 7;
-        continue;
-      }
-    } else {
-      if (lower.startsWith("-->", index)) {
-        state = 0;
-        index += 3;
-        continue;
-      }
-      if (lower.startsWith("</script", index) && boundary(index + 8)) {
-        state = 1;
-        index += 8;
-        continue;
-      }
-    }
-    index += 1;
+  while (index < lower.length) {
+    const step = SCRIPT_ESCAPE_STEPS[state]?.find(([token]) => {
+      token.lastIndex = index;
+      return token.test(lower);
+    });
+    index = step === undefined ? index + 1 : step[0].lastIndex;
+    state = step?.[1] ?? state;
   }
   return state === 2;
 };
+
+const TABLE_BOUNDARY: ReadonlySet<string> = new Set(["template", "html"]);
+const TABLE_SCOPE: ReadonlySet<string> = new Set(["table", "template", "html"]);
 
 type StackEntry = readonly [tag: string, mode: string];
 const NO_ENTRY: StackEntry = ["", ""];
@@ -223,69 +197,69 @@ export class HtmlValidator extends HtmlParser {
   }
 
   private inForeign(): boolean {
-    return this.tagStack.length > 0 && FOREIGN_MODES.has(this.top()[1]);
+    return FOREIGN_MODES.has(this.top()[1]);
+  }
+
+  /**
+   * The index of the nearest HTML entry, from `from` down, that `isTarget` accepts before a
+   * barrier tag, or -1. A foreign entry is skipped when `skipForeign` is set, or ends the scan.
+   */
+  private scan(
+    isTarget: (tag: string) => boolean,
+    barriers: ReadonlySet<string>,
+    skipForeign: boolean,
+    from = this.tagStack.length - 1,
+  ): number {
+    for (let idx = from; idx >= 0; idx--) {
+      const [stackTag, mode] = this.at(idx);
+      if (mode !== "html") {
+        if (skipForeign) continue;
+        return -1;
+      }
+      if (isTarget(stackTag)) return idx;
+      if (barriers.has(stackTag)) return -1;
+    }
+    return -1;
+  }
+
+  private truncate(index: number): void {
+    if (index >= 0) {
+      this.tagStack.splice(index);
+    }
+  }
+
+  private popForeign(): void {
+    while (FOREIGN_MODES.has(this.top()[1])) {
+      this.tagStack.pop();
+    }
+  }
+
+  private selectIndex(): number {
+    return this.scan((tag) => tag === "select", HTML_SCOPE_BARRIERS, false);
   }
 
   private inSelect(): boolean {
-    for (let idx = this.tagStack.length - 1; idx >= 0; idx--) {
-      const [stackTag, mode] = this.at(idx);
-      if (mode !== "html") {
-        return false;
-      }
-      if (stackTag === "select") {
-        return true;
-      }
-      if (HTML_SCOPE_BARRIERS.has(stackTag)) {
-        return false;
-      }
-    }
-    return false;
+    return this.selectIndex() >= 0;
+  }
+
+  private popSelect(): void {
+    this.truncate(this.selectIndex());
   }
 
   private inTable(): boolean {
-    for (let idx = this.tagStack.length - 1; idx >= 0; idx--) {
-      const [stackTag, mode] = this.at(idx);
-      if (mode === "html" && stackTag === "table") {
-        return true;
-      }
-      if (mode === "html" && (stackTag === "html" || stackTag === "template")) {
-        return false;
-      }
-    }
-    return false;
+    return this.scan((tag) => tag === "table", TABLE_BOUNDARY, true) >= 0;
+  }
+
+  private tableScope(tagLower: string): number {
+    return this.scan((tag) => tag === tagLower, TABLE_SCOPE, true);
   }
 
   private inTableScope(tagLower: string): boolean {
-    for (let idx = this.tagStack.length - 1; idx >= 0; idx--) {
-      const [stackTag, mode] = this.at(idx);
-      if (mode !== "html") {
-        continue;
-      }
-      if (stackTag === tagLower) {
-        return true;
-      }
-      if (stackTag === "table" || stackTag === "template" || stackTag === "html") {
-        return false;
-      }
-    }
-    return false;
+    return this.tableScope(tagLower) >= 0;
   }
 
-  private popTableTag(tagLower: string): boolean {
-    for (let idx = this.tagStack.length - 1; idx >= 0; idx--) {
-      const [stackTag, mode] = this.at(idx);
-      if (mode !== "html") {
-        continue;
-      }
-      if (stackTag === tagLower) {
-        this.tagStack.splice(idx);
-        return true;
-      }
-      if (stackTag === "table" || stackTag === "template" || stackTag === "html") {
-        return false;
-      }
-    }
-    return false;
+  private popTableTag(tagLower: string): void {
+    this.truncate(this.tableScope(tagLower));
   }
 
   private clearTableContext(tagLower: string): void {
@@ -295,35 +269,8 @@ export class HtmlValidator extends HtmlParser {
         : tagLower === "tr"
           ? ["tbody", "thead", "tfoot", "table"]
           : ["table"];
-    for (let idx = this.tagStack.length - 1; idx >= 0; idx--) {
-      const [stackTag, mode] = this.at(idx);
-      if (mode !== "html") {
-        continue;
-      }
-      if (targets.includes(stackTag)) {
-        this.tagStack.splice(idx + 1);
-        return;
-      }
-      if (stackTag === "template" || stackTag === "html") {
-        return;
-      }
-    }
-  }
-
-  private popSelect(): void {
-    for (let idx = this.tagStack.length - 1; idx >= 0; idx--) {
-      const [stackTag, mode] = this.at(idx);
-      if (mode !== "html") {
-        return;
-      }
-      if (stackTag === "select") {
-        this.tagStack.splice(idx);
-        return;
-      }
-      if (HTML_SCOPE_BARRIERS.has(stackTag)) {
-        return;
-      }
-    }
+    const idx = this.scan((tag) => targets.includes(tag), TABLE_BOUNDARY, true);
+    this.truncate(idx < 0 ? idx : idx + 1);
   }
 
   private syncCdataSupport(): void {
@@ -332,13 +279,9 @@ export class HtmlValidator extends HtmlParser {
 
   private inspectRawtextTail(text: string): void {
     const match = RAWTEXT_CLOSE_IN_COMMENT_RE.exec(text);
-    if (match === null) {
-      return;
-    }
+    if (match === null) return;
     const tail = text.slice(match.index + match[0].length);
-    if (!tail.includes("<")) {
-      return;
-    }
+    if (!tail.includes("<")) return;
     if (this.tailDepth >= 8) {
       this.issues.error("unsafe-declaration", "Blocked deeply nested rawtext breakout.", {
         fix: "Remove nested closing rawtext tags inside comments or attributes.",
@@ -363,10 +306,7 @@ export class HtmlValidator extends HtmlParser {
 
   protected override handleComment(data: string): void {
     if (data.replace(/^\s+/u, "").toUpperCase().startsWith("[CDATA[")) {
-      this.issues.error("unsafe-declaration", "Blocked unsupported markup declaration.", {
-        fix: "Remove CDATA or non-standard markup declarations.",
-        pos: this.getpos(),
-      });
+      this.unknownDecl(data);
     }
     if (this.inspectCommentTails) {
       this.inspectRawtextTail(data);
@@ -382,9 +322,7 @@ export class HtmlValidator extends HtmlParser {
 
   private flushStyle(): void {
     const entry = this.styleStack.pop();
-    if (Predicate.isUndefined(entry)) {
-      return;
-    }
+    if (Predicate.isUndefined(entry)) return;
     if (cssHasUnsafeUrl(entry.parts.join(""))) {
       this.issues.error("unsafe-css", "Blocked unsafe CSS URL found.", { pos: entry.pos });
     }
@@ -392,9 +330,7 @@ export class HtmlValidator extends HtmlParser {
 
   private flushScript(): void {
     const script = this.activeScript;
-    if (Predicate.isUndefined(script)) {
-      return;
-    }
+    if (Predicate.isUndefined(script)) return;
     const body = script.parts.join("");
     if (scriptEndsDoubleEscaped(body)) {
       this.issues.error("unsafe-script", "Blocked ambiguous nested script comment.", {
@@ -409,9 +345,7 @@ export class HtmlValidator extends HtmlParser {
   }
 
   private flushTitle(): void {
-    if (!this.inTitle) {
-      return;
-    }
+    if (!this.inTitle) return;
     this.inTitle = false;
     if (Predicate.isUndefined(this.title)) {
       const text = codePointSlice(pySplit(this.titleParts.join("")).join(" "), 140);
@@ -438,20 +372,17 @@ export class HtmlValidator extends HtmlParser {
   /** Push a tag. A `false` result means the nesting limit stopped the scan. */
   private pushTag(tagLower: string, mode: string): boolean {
     if (mode === "html") {
-      const last = this.top();
-      if (
-        P_CLOSING_BLOCKS.has(tagLower) &&
-        this.tagStack.length > 0 &&
-        last[0] === "p" &&
-        last[1] === "html"
-      ) {
+      const [lastTag, lastMode] = this.top();
+      if (P_CLOSING_BLOCKS.has(tagLower) && lastTag === "p" && lastMode === "html") {
         this.tagStack.pop();
       }
       const closers = OPTIONAL_CLOSE_SIBLINGS.get(tagLower);
-      if (Predicate.isNotUndefined(closers)) {
-        while (this.tagStack.length > 0 && this.top()[1] === "html" && closers.has(this.top()[0])) {
-          this.tagStack.pop();
-        }
+      while (
+        Predicate.isNotUndefined(closers) &&
+        this.top()[1] === "html" &&
+        closers.has(this.top()[0])
+      ) {
+        this.tagStack.pop();
       }
     }
     this.tagStack.push([tagLower, mode]);
@@ -473,9 +404,7 @@ export class HtmlValidator extends HtmlParser {
       super.setCdataMode(elem, escapable);
       return;
     }
-    if (this.cdataOverride === "disable_nonscript" && low !== "script") {
-      return;
-    }
+    if (this.cdataOverride === "disable_nonscript" && low !== "script") return;
     if (
       this.lastStartInForeign ||
       this.inForeign() ||
@@ -507,23 +436,14 @@ export class HtmlValidator extends HtmlParser {
     ) {
       this.popTableTag("table");
     }
-    if (TABLE_CELL_CLOSERS.has(tagLower) && this.inTable()) {
-      this.clearTableContext(tagLower);
-      if (
-        (tagLower === "tr" || tagLower === "td" || tagLower === "th") &&
-        ![...TABLE_ROW_GROUPS].some((group) => this.inTableScope(group))
-      ) {
-        if (!this.pushTag("tbody", "html")) {
-          return false;
-        }
-      }
-      if ((tagLower === "td" || tagLower === "th") && !this.inTableScope("tr")) {
-        if (!this.pushTag("tr", "html")) {
-          return false;
-        }
-      }
-    }
-    return true;
+    if (!TABLE_CELL_CLOSERS.has(tagLower) || !this.inTable()) return true;
+    this.clearTableContext(tagLower);
+    const cell = tagLower === "td" || tagLower === "th";
+    const needsBody =
+      (cell || tagLower === "tr") &&
+      ![...TABLE_ROW_GROUPS].some((group) => this.inTableScope(group));
+    if (needsBody && !this.pushTag("tbody", "html")) return false;
+    return !cell || this.inTableScope("tr") || this.pushTag("tr", "html");
   }
 
   /** The classic `<select>` fix-up. It returns `true` when the tag is fully handled. */
@@ -547,51 +467,39 @@ export class HtmlValidator extends HtmlParser {
     return false;
   }
 
-  protected override handleStartTag(tag: string, attrs: Attrs): void {
-    const tagLower = tag.toLowerCase();
-    const topMode = this.tagStack.length > 0 ? this.top()[1] : "html";
-    let inForeign =
+  /** Whether a start tag opens in foreign content. A breakout tag pops the foreign entries. */
+  private startsInForeign(tagLower: string, attrs: Attrs): boolean {
+    const topMode = this.top()[1];
+    const inForeign =
       FOREIGN_MODES.has(topMode) ||
       (topMode === "math_text" && MATH_TEXT_FOREIGN_EXCEPTIONS.has(tagLower));
     if (inForeign && isForeignBreakout(tagLower, attrs)) {
-      while (this.tagStack.length > 0 && FOREIGN_MODES.has(this.top()[1])) {
-        this.tagStack.pop();
-      }
-      inForeign = false;
+      this.popForeign();
+      return false;
     }
+    return inForeign;
+  }
+
+  protected override handleStartTag(tag: string, attrs: Attrs): void {
+    const tagLower = tag.toLowerCase();
+    const inForeign = this.startsInForeign(tagLower, attrs);
     this.lastStartInForeign = inForeign;
     if (!inForeign) {
-      if (this.classicSelect && this.inSelect() && this.classicSelectStep(tagLower, attrs)) {
-        return;
-      }
-      if (!this.openHtmlTag(tagLower)) {
-        return;
-      }
-      if (FOREIGN_ROOT_TAGS.has(tagLower)) {
-        if (!this.pushTag(tagLower, tagLower)) {
-          return;
-        }
-      } else if (!VOID_ELEMENTS.has(tagLower)) {
-        if (!this.pushTag(tagLower, "html")) {
-          return;
-        }
-      }
+      if (this.classicSelect && this.inSelect() && this.classicSelectStep(tagLower, attrs)) return;
+      if (!this.openHtmlTag(tagLower)) return;
+      const mode = FOREIGN_ROOT_TAGS.has(tagLower) ? tagLower : "html";
+      if (!VOID_ELEMENTS.has(tagLower) && !this.pushTag(tagLower, mode)) return;
       if (this.scripting && tagLower === "noscript") {
         this.enterCdata(tagLower);
       }
     } else {
       const [parentTag, rawParentMode] = this.top();
       const parentMode = rawParentMode === "math_text" ? "math" : rawParentMode;
-      if (parentTag === "annotation-xml" && parentMode === "math" && tagLower === "svg") {
-        if (!this.pushTag("svg", "svg")) {
-          return;
-        }
-      } else {
-        const imode = integrationMode(parentMode, tagLower, attrs);
-        if (!this.pushTag(tagLower, imode ?? parentMode)) {
-          return;
-        }
-      }
+      const mode =
+        parentTag === "annotation-xml" && parentMode === "math" && tagLower === "svg"
+          ? "svg"
+          : (integrationMode(parentMode, tagLower, attrs) ?? parentMode);
+      if (!this.pushTag(tagLower, mode)) return;
     }
     this.syncCdataSupport();
     this.inspectTag(tagLower, attrs, false, inForeign);
@@ -599,17 +507,7 @@ export class HtmlValidator extends HtmlParser {
 
   protected override handleStartEndTag(tag: string, attrs: Attrs): void {
     const tagLower = tag.toLowerCase();
-    const topMode = this.tagStack.length > 0 ? this.top()[1] : "html";
-    let inForeign =
-      FOREIGN_MODES.has(topMode) ||
-      (topMode === "math_text" && MATH_TEXT_FOREIGN_EXCEPTIONS.has(tagLower));
-    if (inForeign && isForeignBreakout(tagLower, attrs)) {
-      while (this.tagStack.length > 0 && FOREIGN_MODES.has(this.top()[1])) {
-        this.tagStack.pop();
-      }
-      inForeign = false;
-    }
-    if (inForeign || FOREIGN_ROOT_TAGS.has(tagLower)) {
+    if (this.startsInForeign(tagLower, attrs) || FOREIGN_ROOT_TAGS.has(tagLower)) {
       if (this.tagStack.length + 1 > MAX_DEPTH) {
         this.abortTooDeep();
         return;
@@ -619,17 +517,9 @@ export class HtmlValidator extends HtmlParser {
       return;
     }
     this.lastStartInForeign = false;
-    if (this.classicSelect && this.inSelect() && this.classicSelectStep(tagLower, attrs)) {
-      return;
-    }
-    if (!this.openHtmlTag(tagLower)) {
-      return;
-    }
-    if (!VOID_ELEMENTS.has(tagLower)) {
-      if (!this.pushTag(tagLower, "html")) {
-        return;
-      }
-    }
+    if (this.classicSelect && this.inSelect() && this.classicSelectStep(tagLower, attrs)) return;
+    if (!this.openHtmlTag(tagLower)) return;
+    if (!VOID_ELEMENTS.has(tagLower) && !this.pushTag(tagLower, "html")) return;
     this.enterCdata(tagLower);
     this.syncCdataSupport();
     this.inspectTag(tagLower, attrs, false, false);
@@ -644,81 +534,58 @@ export class HtmlValidator extends HtmlParser {
           : HTML_SCOPED_CLOSE_TAGS.has(tagLower)
             ? HTML_SCOPE_BARRIERS
             : HTML_SPECIAL_TAGS;
-    for (let idx = startIdx; idx >= 0; idx--) {
+    const isTarget = (tag: string): boolean =>
+      tag === tagLower || (HEADING_TAGS.has(tagLower) && HEADING_TAGS.has(tag));
+    this.truncate(this.scan(isTarget, barriers, false, startIdx));
+  }
+
+  /** The index of the nearest entry for `tagLower` above the top HTML entry, or -1. */
+  private foreignIndex(tagLower: string): number {
+    for (let idx = this.tagStack.length - 1; idx >= 0; idx--) {
       const [stackTag, mode] = this.at(idx);
-      if (mode !== "html") {
-        break;
-      }
-      if (stackTag === tagLower || (HEADING_TAGS.has(tagLower) && HEADING_TAGS.has(stackTag))) {
-        this.tagStack.splice(idx);
-        break;
-      }
-      if (barriers.has(stackTag)) {
-        break;
-      }
+      if (mode === "html") return -1;
+      if (stackTag === tagLower) return idx;
+    }
+    return -1;
+  }
+
+  /** An end tag while the current node is foreign. */
+  private closeForeignTag(tagLower: string): void {
+    const matched = this.foreignIndex(tagLower);
+    const boundary = this.scan(() => true, new Set<string>(), true);
+    const crossedBarrier = this.tagStack
+      .slice(boundary + 1)
+      .some(
+        ([stackTag, mode]) =>
+          INTEGRATION_MODES.has(mode) || (stackTag === "annotation-xml" && mode === "math"),
+      );
+    if (matched >= 0) {
+      this.truncate(matched);
+    } else if (TABLE_STRUCTURE_TAGS.has(tagLower) && this.inTableScope(tagLower)) {
+      this.popTableTag(tagLower);
+    } else if (!crossedBarrier && !FOREIGN_ROOT_TAGS.has(tagLower) && boundary >= 0) {
+      this.closeHtmlTag(tagLower, boundary);
     }
   }
 
   protected override handleEndTag(tag: string): void {
     const tagLower = tag.toLowerCase();
+    const topMode = this.top()[1];
     if (this.inForeign() && (tagLower === "br" || tagLower === "p")) {
-      while (this.tagStack.length > 0 && FOREIGN_MODES.has(this.top()[1])) {
-        this.tagStack.pop();
+      this.popForeign();
+    } else if (VOID_ELEMENTS.has(tagLower) || this.tagStack.length === 0) {
+      // Nothing to close.
+    } else if (FOREIGN_MODES.has(topMode)) {
+      this.closeForeignTag(tagLower);
+    } else if (TABLE_STRUCTURE_TAGS.has(tagLower) && this.inTableScope(tagLower)) {
+      if (this.classicSelect && this.inSelect()) {
+        this.popSelect();
       }
-    } else if (!VOID_ELEMENTS.has(tagLower) && this.tagStack.length > 0) {
-      const topMode = this.top()[1];
-      if (FOREIGN_MODES.has(topMode)) {
-        let matchedIdx: number | undefined = undefined;
-        let boundary = this.tagStack.length;
-        let crossedBarrier = false;
-        for (let idx = this.tagStack.length - 1; idx >= 0; idx--) {
-          const [stackTag, mode] = this.at(idx);
-          if (mode === "html") {
-            boundary = idx;
-            break;
-          }
-          if (stackTag === tagLower) {
-            matchedIdx = idx;
-            break;
-          }
-          if (INTEGRATION_MODES.has(mode) || (stackTag === "annotation-xml" && mode === "math")) {
-            crossedBarrier = true;
-          }
-        }
-        if (Predicate.isNotUndefined(matchedIdx)) {
-          this.tagStack.splice(matchedIdx);
-        } else if (TABLE_STRUCTURE_TAGS.has(tagLower) && this.inTableScope(tagLower)) {
-          this.popTableTag(tagLower);
-        } else if (
-          !crossedBarrier &&
-          !FOREIGN_ROOT_TAGS.has(tagLower) &&
-          boundary < this.tagStack.length
-        ) {
-          this.closeHtmlTag(tagLower, boundary);
-        }
-      } else if (TABLE_STRUCTURE_TAGS.has(tagLower) && this.inTableScope(tagLower)) {
-        if (this.classicSelect && this.inSelect()) {
-          this.popSelect();
-        }
-        this.popTableTag(tagLower);
-      } else if (INTEGRATION_MODES.has(topMode)) {
-        let matchedIdx: number | undefined = undefined;
-        for (let idx = this.tagStack.length - 1; idx >= 0; idx--) {
-          const [stackTag, mode] = this.at(idx);
-          if (mode === "html") {
-            break;
-          }
-          if (stackTag === tagLower) {
-            matchedIdx = idx;
-            break;
-          }
-        }
-        if (Predicate.isNotUndefined(matchedIdx)) {
-          this.tagStack.splice(matchedIdx);
-        }
-      } else {
-        this.closeHtmlTag(tagLower, this.tagStack.length - 1);
-      }
+      this.popTableTag(tagLower);
+    } else if (INTEGRATION_MODES.has(topMode)) {
+      this.truncate(this.foreignIndex(tagLower));
+    } else {
+      this.closeHtmlTag(tagLower, this.tagStack.length - 1);
     }
     this.syncCdataSupport();
     if (tagLower === "style") {
@@ -752,6 +619,26 @@ export class HtmlValidator extends HtmlParser {
       Predicate.isNotUndefined(parsed.hostname)
     ) {
       this.externalImageHosts.add(parsed.hostname.toLowerCase());
+    }
+  }
+
+  private unsafeUrl(attrName: string, pos: Pos): void {
+    this.issues.error("unsafe-url", `Blocked unsafe URL in "${attrName}" attribute.`, {
+      fix: "Use an https link, or an event listener in a script block.",
+      pos,
+    });
+  }
+
+  private warnIfLocal(ref: string, pos: Pos): void {
+    if (isLocalReference(ref)) {
+      this.issues.warning(
+        "relative-asset",
+        `"${ref}" will not load. Pressbed only hosts HTML pages.`,
+        {
+          fix: "Host the file over https, or inline it as a data: URL.",
+          pos,
+        },
+      );
     }
   }
 
@@ -824,19 +711,10 @@ export class HtmlValidator extends HtmlParser {
       for (const srcset of values(srcsetAttr)) {
         for (const candidate of parseSrcsetUrls(srcset)) {
           if (hasUnsafeScheme(candidate)) {
-            this.issues.error("unsafe-url", `Blocked unsafe URL in "${srcsetAttr}" attribute.`, {
-              fix: "Use an https link, or an event listener in a script block.",
-              pos,
-            });
+            this.unsafeUrl(srcsetAttr, pos);
           } else if (EMBED_SRC_TAGS.has(tag)) {
             this.recordExternalHost(candidate);
-            if (isLocalReference(candidate)) {
-              this.issues.warning(
-                "relative-asset",
-                `"${candidate}" will not load. Pressbed only hosts HTML pages.`,
-                { fix: "Host the file over https, or inline it as a data: URL.", pos },
-              );
-            }
+            this.warnIfLocal(candidate, pos);
           }
         }
       }
@@ -847,12 +725,8 @@ export class HtmlValidator extends HtmlParser {
           const cleaned = pyStrip(ref);
           if (cleaned !== "") {
             this.recordExternalHost(cleaned);
-            if (isLocalReference(cleaned) && !hasUnsafeScheme(cleaned)) {
-              this.issues.warning(
-                "relative-asset",
-                `"${cleaned}" will not load. Pressbed only hosts HTML pages.`,
-                { fix: "Host the file over https, or inline it as a data: URL.", pos },
-              );
+            if (!hasUnsafeScheme(cleaned)) {
+              this.warnIfLocal(cleaned, pos);
             }
           }
         }
@@ -863,10 +737,7 @@ export class HtmlValidator extends HtmlParser {
         for (const raw of values(attrName)) {
           const candidates = attrName === "values" ? raw.split(";") : [raw];
           if (candidates.some(hasUnsafeScheme)) {
-            this.issues.error("unsafe-url", `Blocked unsafe URL in "${attrName}" attribute.`, {
-              fix: "Use an https link, or an event listener in a script block.",
-              pos,
-            });
+            this.unsafeUrl(attrName, pos);
           }
         }
       }
@@ -905,10 +776,7 @@ export class HtmlValidator extends HtmlParser {
     }
     for (const [name, list] of attrValues) {
       if (URL_ATTRIBUTES.has(name) && list.some(hasUnsafeScheme)) {
-        this.issues.error("unsafe-url", `Blocked unsafe URL in "${name}" attribute.`, {
-          fix: "Use an https link, or an event listener in a script block.",
-          pos,
-        });
+        this.unsafeUrl(name, pos);
       }
     }
   }
@@ -925,18 +793,24 @@ export interface ValidationResult {
   readonly externalImageHosts: ReadonlyArray<string>;
 }
 
+const EMPTY_RESULT: ValidationResult = {
+  ok: false,
+  errors: [],
+  warnings: [],
+  issues: [],
+  title: null,
+  hasScripts: false,
+  bytes: 0,
+  externalImageHosts: [],
+};
+
+/** The formatted issues of one level. */
+const formatLevel = (items: ReadonlyArray<Issue>, level: IssueLevel): Array<string> =>
+  items.filter((item) => item.level === level).map(formatIssue);
+
 const rejected = (issues: IssueList): ValidationResult => {
   const items = issues.items();
-  return {
-    ok: false,
-    errors: items.filter((i) => i.level === "error").map(formatIssue),
-    warnings: [],
-    issues: items,
-    title: null,
-    hasScripts: false,
-    bytes: 0,
-    externalImageHosts: [],
-  };
+  return { ...EMPTY_RESULT, errors: formatLevel(items, "error"), issues: items };
 };
 
 interface DetailedOptions {
@@ -979,55 +853,38 @@ export const validateHtmlDetailed = (
   let hasScripts = validator.hasInlineScript;
   const scriptSources = [...validator.scriptSources];
   const externalHosts = new Set(validator.externalImageHosts);
-  const extraPasses: Array<ValidatorOptions> = [];
-  if (!tooDeep) {
-    const hasNoscript = NOSCRIPT_RE.test(doc);
-    const hasSelect = SELECT_RE.test(doc);
-    const hasDual = DUAL_MODE_RE.test(doc);
-    if (hasNoscript) {
-      extraPasses.push({ scripting: true, classicSelect: false });
-    }
-    if (hasSelect) {
-      extraPasses.push({ scripting: false, classicSelect: true });
-    }
-    if (hasNoscript && hasSelect) {
-      extraPasses.push({ scripting: true, classicSelect: true });
-    }
-    if (hasDual) {
-      // Cover both HTML RAWTEXT/RCDATA and non-CDATA readings across tree-builder modes.
-      extraPasses.push({ scripting: hasNoscript, cdataOverride: "force_html" });
-      extraPasses.push({
-        scripting: false,
-        cdataOverride: "disable_nonscript",
-        inspectCommentTails: true,
-      });
-    }
-  }
-  for (const pass of extraPasses) {
-    const extra = new HtmlValidator(pass).run(doc);
-    for (const item of extra.issues.items()) {
+  const mergeNewErrors = (items: Iterable<Issue>): void => {
+    for (const item of items) {
       if (item.level === "error" && !issues.has(item.level, item.code, item.message)) {
         issues.merge(item);
       }
     }
-    tooDeep = tooDeep || extra.tooDeep;
+  };
+  const hasNoscript = NOSCRIPT_RE.test(doc);
+  const hasSelect = SELECT_RE.test(doc);
+  const hasDual = DUAL_MODE_RE.test(doc);
+  // The dual-mode passes cover both HTML RAWTEXT/RCDATA and non-CDATA readings.
+  const extraPasses: ReadonlyArray<readonly [boolean, ValidatorOptions]> = [
+    [hasNoscript, { scripting: true, classicSelect: false }],
+    [hasSelect, { scripting: false, classicSelect: true }],
+    [hasNoscript && hasSelect, { scripting: true, classicSelect: true }],
+    [hasDual, { scripting: hasNoscript, cdataOverride: "force_html" }],
+    [hasDual, { scripting: false, cdataOverride: "disable_nonscript", inspectCommentTails: true }],
+  ];
+  for (const [wanted, pass] of extraPasses) {
+    if (tooDeep) break;
+    if (!wanted) continue;
+    const extra = new HtmlValidator(pass).run(doc);
+    mergeNewErrors(extra.issues.items());
+    tooDeep = extra.tooDeep;
     hasScripts = hasScripts || extra.hasInlineScript;
-    for (const source of extra.scriptSources) {
-      scriptSources.push(source);
-    }
+    scriptSources.push(...extra.scriptSources);
     for (const host of extra.externalImageHosts) {
       externalHosts.add(host);
     }
-    if (tooDeep) {
-      break;
-    }
   }
   if (options.parse5 !== false && !tooDeep) {
-    for (const item of parse5Reading(doc)) {
-      if (item.level === "error" && !issues.has(item.level, item.code, item.message)) {
-        issues.merge(item);
-      }
-    }
+    mergeNewErrors(parse5Reading(doc));
   }
   if (hasRawMetaRefresh(doc) && !issues.items().some((i) => i.code === "meta-refresh")) {
     issues.error("meta-refresh", "Meta refresh redirects are not allowed.", {
@@ -1067,8 +924,8 @@ export const validateHtmlDetailed = (
     }
   }
   const items = issues.items();
-  const errors = items.filter((i) => i.level === "error").map(formatIssue);
-  const warnings = items.filter((i) => i.level === "warning").map(formatIssue);
+  const errors = formatLevel(items, "error");
+  const warnings = formatLevel(items, "warning");
   return {
     ok: errors.length === 0,
     errors,
@@ -1102,9 +959,7 @@ export const uploadContentHash = (
   pages: ReadonlyArray<{ readonly path: string; readonly html: string }>,
 ): string => {
   const [only] = pages;
-  if (pages.length === 1 && Predicate.isNotUndefined(only)) {
-    return sha256Text(only.html);
-  }
+  if (pages.length === 1 && Predicate.isNotUndefined(only)) return sha256Text(only.html);
   const manifest = pages
     .map((page) => `${page.path}\u0000${sha256Text(page.html)}`)
     .sort(compareCodePoints)
@@ -1119,14 +974,10 @@ const safeOptedIn = Option.liftThrowable(isOptedIn);
  * byte for byte the same.
  */
 export const uiBundlePages = (pages: unknown): unknown => {
-  if (!Array.isArray(pages)) {
-    return pages;
-  }
+  if (!Array.isArray(pages)) return pages;
   return pages.map((entry: unknown) => {
     const doc = Predicate.isObject(entry) ? entry["html"] : undefined;
-    if (!Predicate.isString(doc) || hasLoneSurrogate(doc)) {
-      return entry;
-    }
+    if (!Predicate.isString(doc) || hasLoneSurrogate(doc)) return entry;
     if (!Option.getOrElse(safeOptedIn(doc), () => false) || !Predicate.isObject(entry)) {
       return entry;
     }
@@ -1208,9 +1059,7 @@ export const validateUpload = (pages: unknown, options: UploadOptions): UploadRe
       issues.push(plainIssue("page-path", problem));
       continue;
     }
-    if (!Predicate.isString(pagePath)) {
-      continue;
-    }
+    if (!Predicate.isString(pagePath)) continue;
     const lowered = pagePath.toLowerCase();
     if (seenLower.has(lowered)) {
       issues.push(plainIssue("page-path", `Page path "${pagePath}" appears twice.`));
@@ -1227,18 +1076,7 @@ export const validateUpload = (pages: unknown, options: UploadOptions): UploadRe
       const pageSize = !hasLoneSurrogate(rawHtml) ? Buffer.byteLength(rawHtml, "utf8") : 0;
       runningBytes += pageSize;
       if (runningBytes > maxBytes) {
-        results.push({
-          path: pagePath,
-          html: rawHtml,
-          ok: false,
-          errors: [],
-          warnings: [],
-          issues: [],
-          title: null,
-          hasScripts: false,
-          bytes: pageSize,
-          externalImageHosts: [],
-        });
+        results.push({ path: pagePath, html: rawHtml, ...EMPTY_RESULT, bytes: pageSize });
         continue;
       }
     }
@@ -1278,8 +1116,8 @@ export const validateUpload = (pages: unknown, options: UploadOptions): UploadRe
   const indexPage = results.find((page) => page.path === "index.html") ?? results[0];
   return {
     ok,
-    errors: issues.filter((i) => i.level === "error").map(formatIssue),
-    warnings: issues.filter((i) => i.level === "warning").map(formatIssue),
+    errors: formatLevel(issues, "error"),
+    warnings: formatLevel(issues, "warning"),
     issues,
     pages: results,
     totalBytes,

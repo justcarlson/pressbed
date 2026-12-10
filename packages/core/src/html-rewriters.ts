@@ -7,7 +7,7 @@
  * string), then splices new text into those ranges. Every other byte stays exactly as stored.
  */
 import { HtmlParser, type Attrs, unescape } from "@pressbed/ui/html-parser";
-import { PY_SPACE, htmlEscape, isSpaceChar, pyStrip } from "@pressbed/ui/py";
+import { PY_SPACE, htmlEscape, pyStrip } from "@pressbed/ui/py";
 import { Predicate } from "effect";
 import { CHROME_META_NAMES } from "./brand.ts";
 import { CHROME_BAR_CSS, CHROME_MARK_SVG, CHROME_ROOT_CSS } from "./chrome-assets.ts";
@@ -44,65 +44,30 @@ export const pyQuote = (text: string): string =>
 
 type AttrSpan = readonly [name: string, start: number, end: number];
 
+const SPACE = `[${PY_SPACE}]`;
+const TAG_NAME = new RegExp(`[^${PY_SPACE}/>]*`, "uy");
+/**
+ * One step of `_start_tag_attributes` after leading space: the tag end (`>` or `/>`), an attribute
+ * with its trailing space and optional value, or one stray character to skip.
+ */
+const ATTR_STEP = new RegExp(
+  `(${SPACE}*)(?:(/?>)|([^${PY_SPACE}/=>]+)${SPACE}*(?:=${SPACE}*(?:"[^"]*"?|'[^']*'?|[^${PY_SPACE}>]*))?|[^])`,
+  "uy",
+);
+
 /** Python `_start_tag_attributes`: the span of each attribute in a raw start tag. */
 const startTagAttributes = (raw: string): readonly [ReadonlyArray<AttrSpan>, number] => {
   const spans: Array<AttrSpan> = [];
-  const at = (index: number): string => raw.charAt(index);
-  let index = 1;
-  while (index < raw.length && !isSpaceChar(at(index)) && !"/>".includes(at(index))) {
-    index += 1;
+  TAG_NAME.lastIndex = 1;
+  TAG_NAME.test(raw);
+  ATTR_STEP.lastIndex = TAG_NAME.lastIndex;
+  for (let step = ATTR_STEP.exec(raw); step !== null; step = ATTR_STEP.exec(raw)) {
+    const [, space = "", close, name] = step;
+    const start = step.index + space.length;
+    if (close !== undefined) return [spans, start];
+    if (name !== undefined) spans.push([name.toLowerCase(), start, ATTR_STEP.lastIndex]);
   }
-  let closeAt = raw.length;
-  while (index < raw.length) {
-    while (index < raw.length && isSpaceChar(at(index))) {
-      index += 1;
-    }
-    if (index >= raw.length) {
-      break;
-    }
-    if (at(index) === ">") {
-      closeAt = index;
-      break;
-    }
-    if (at(index) === "/" && index + 1 < raw.length && at(index + 1) === ">") {
-      closeAt = index;
-      break;
-    }
-    const start = index;
-    while (index < raw.length && !isSpaceChar(at(index)) && !"/=>".includes(at(index))) {
-      index += 1;
-    }
-    if (index === start) {
-      index += 1;
-      continue;
-    }
-    const name = raw.slice(start, index).toLowerCase();
-    while (index < raw.length && isSpaceChar(at(index))) {
-      index += 1;
-    }
-    if (index < raw.length && at(index) === "=") {
-      index += 1;
-      while (index < raw.length && isSpaceChar(at(index))) {
-        index += 1;
-      }
-      if (index < raw.length && (at(index) === '"' || at(index) === "'")) {
-        const quote = at(index);
-        index += 1;
-        while (index < raw.length && at(index) !== quote) {
-          index += 1;
-        }
-        if (index < raw.length) {
-          index += 1;
-        }
-      } else {
-        while (index < raw.length && !isSpaceChar(at(index)) && at(index) !== ">") {
-          index += 1;
-        }
-      }
-    }
-    spans.push([name, start, index]);
-  }
-  return [spans, closeAt];
+  return [spans, raw.length];
 };
 
 const firstAttr = (
@@ -214,17 +179,11 @@ class AnchorRewriter extends HtmlParser {
   }
 
   protected override handleStartTag(tag: string, attrs: Attrs): void {
-    if (tag.toLowerCase() !== "a") {
-      return;
-    }
+    if (tag.toLowerCase() !== "a") return;
     const names = new Set(attrs.map(([name]) => name.toLowerCase()));
-    if (!names.has("href")) {
-      return;
-    }
+    if (!names.has("href")) return;
     const raw = this.getStartTagText();
-    if (Predicate.isUndefined(raw)) {
-      return;
-    }
+    if (Predicate.isUndefined(raw)) return;
     const [spans, closeAt] = startTagAttributes(raw);
     const relSpans = spans
       .filter(([name]) => name === "rel")
@@ -274,9 +233,7 @@ export const addViewToken = (href: string, token: string): string | undefined =>
   ) {
     return undefined;
   }
-  if (SCHEME_RE.test(value)) {
-    return undefined;
-  }
+  if (SCHEME_RE.test(value)) return undefined;
   const hashAt = value.indexOf("#");
   const path = hashAt < 0 ? value : value.slice(0, hashAt);
   const fragment = hashAt < 0 ? "" : value.slice(hashAt + 1);
@@ -296,23 +253,15 @@ class ViewLinkRewriter extends HtmlParser {
   }
 
   protected override handleStartTag(tag: string, attrs: Attrs): void {
-    if (tag.toLowerCase() !== "a") {
-      return;
-    }
+    if (tag.toLowerCase() !== "a") return;
     const href = firstAttr(attrs, "href")?.[1];
     const raw = this.getStartTagText();
-    if (Predicate.isUndefined(href) || Predicate.isUndefined(raw)) {
-      return;
-    }
+    if (Predicate.isUndefined(href) || Predicate.isUndefined(raw)) return;
     const updated = addViewToken(href, this.token);
-    if (Predicate.isUndefined(updated)) {
-      return;
-    }
+    if (Predicate.isUndefined(updated)) return;
     const [spans] = startTagAttributes(raw);
     const span = spans.find(([name]) => name === "href");
-    if (Predicate.isUndefined(span)) {
-      return;
-    }
+    if (Predicate.isUndefined(span)) return;
     const offset = this.tokenStart;
     this.edits.push([offset + span[1], offset + span[2], `href="${htmlEscape(updated)}"`]);
   }
@@ -366,16 +315,12 @@ class BodyFinder extends HtmlParser {
 
   protected override handleStartTag(rawTag: string, attrs: Attrs): void {
     const tag = rawTag.toLowerCase();
-    if (Predicate.isNotUndefined(this.textTag)) {
-      return;
-    }
+    if (Predicate.isNotUndefined(this.textTag)) return;
     if (tag === "template") {
       this.templateDepth += 1;
       return;
     }
-    if (this.templateDepth > 0) {
-      return;
-    }
+    if (this.templateDepth > 0) return;
     const values = new Map<string, string>();
     for (const [name, value] of attrs) {
       values.set(name.toLowerCase(), value ?? "");
@@ -405,9 +350,7 @@ class BodyFinder extends HtmlParser {
 
   protected override handleStartEndTag(rawTag: string, attrs: Attrs): void {
     const tag = rawTag.toLowerCase();
-    if (tag === "template") {
-      return;
-    }
+    if (tag === "template") return;
     this.handleStartTag(tag, attrs);
     if (this.textTag === tag) {
       this.textTag = undefined;
@@ -426,9 +369,7 @@ class BodyFinder extends HtmlParser {
       this.templateDepth = Math.max(0, this.templateDepth - 1);
       return;
     }
-    if (this.templateDepth > 0) {
-      return;
-    }
+    if (this.templateDepth > 0) return;
     if (tag === "head" && this.headEnd === undefined) {
       const close = this.doc.indexOf(">", this.tokenStart);
       this.headEnd = close >= 0 ? close + 1 : this.doc.length;
@@ -442,9 +383,7 @@ class BodyFinder extends HtmlParser {
   }
 
   private handleReference(reference: string): void {
-    if (this.skipping() || this.implied !== undefined) {
-      return;
-    }
+    if (this.skipping() || this.implied !== undefined) return;
     if (unescape(reference).replace(REFERENCE_SPACE, "") !== "") {
       this.implied = this.tokenStart;
     }
@@ -467,9 +406,7 @@ class BodyFinder extends HtmlParser {
 export const findBodyInsert = (doc: string): readonly [offset: number, chromeOff: boolean] => {
   const finder = new BodyFinder(doc);
   finder.parse(doc);
-  if (finder.body !== undefined) {
-    return [finder.body, finder.chromeOff];
-  }
+  if (finder.body !== undefined) return [finder.body, finder.chromeOff];
   // Body content can start before a stray </head>. The earlier of the two is the body start.
   const found = [finder.headEnd, finder.implied].filter(Predicate.isNotUndefined);
   return [found.length > 0 ? Math.min(...found) : doc.length, finder.chromeOff];

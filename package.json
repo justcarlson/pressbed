@@ -1,6 +1,6 @@
 {
   "name": "pressbed",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Connect to a Pressbed server, publish static HTML and Markdown artifacts, and scaffold a self-hosted pod",
   "type": "module",
   "license": "MIT",

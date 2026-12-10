@@ -6,6 +6,32 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-10
+
+- Run the server in a hardened container, with a `compose.yaml` quickstart.
+  The container is non-root, read-only and has no capabilities.
+  The server makes a token in `$DATA_DIR/token` (mode `0600`) on first start.
+  One variable, `PRESSBED_PUBLIC_HOST`, sets the public share host.
+  `PRESSBED_ADMIN_EMAILS` and `PRESSBED_VIEWER_EMAILS` set the first roles.
+  `packages/core/env-contract.json` lists every `PRESSBED_*` variable.
+  The Worker `/healthz` route now returns the build ID.
+- Add self-hosting guides.
+  The `README.md` has three tracks: local, proxy and Tailscale.
+  `docs/deploy.md`, `docs/cloudflare.md`, `docs/auth-oidc.md` and `docs/public-sharing.md` cover each setup.
+  `examples/rbac-policy.example.json` shows a role policy.
+  The guides use `npx -y pressbed` and the `0.7.0` image tag.
+- Ship the CLI as pure TypeScript.
+  `@pressbed/cli` builds to one standalone file, `npm/bin/pressbed.mjs`, with no run-time dependency.
+  The file serves the `pressbed`, `tailplan` and `tailplan-share` commands.
+  `pressbed init --mode local|proxy|tailscale|cloudflare` scaffolds a pod.
+  `pressbed public init` sets up public sharing.
+  The Python CLI and the old SSH bridge scripts are gone.
+- Add safety tests and cut dead code.
+  `fast-check` tests hold the safety rules of the server before any change.
+  New `oxlint` rules block low-value code.
+  A chartered, 8-rung deletion climb removed 4,543 source lines and 1,311 branches.
+  It cut slop by 84.7% across all 7 shipping packages.
+
 - Retire the Python CLI (#165).
   The `pressbed` command is now only the npm package, which is pure TypeScript.
   The Python client, `tailplan_ui`, the shell installers, `pyproject.toml` and `uv.lock` are gone.

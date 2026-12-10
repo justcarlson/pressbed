@@ -146,7 +146,7 @@ The `/connect` page gives an agent a one-time code. Open it on your server after
 The code expires after 10 minutes.
 
 ```sh
-npx -y github:justcarlson/pressbed connect https://pressbed.example.com --code <code>
+npx -y pressbed connect https://pressbed.example.com --code <code>
 ```
 
 The client saves a named key for that server.

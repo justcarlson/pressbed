@@ -38,7 +38,7 @@ Read [Cloudflare deployment](docs/cloudflare.md) and the [Worker package notes](
 ## Track 2: Docker (2 minutes)
 
 You need Docker Engine and Docker Compose v2.
-The image is `ghcr.io/justcarlson/pressbed:latest`. It runs as user `10001`, read-only, with no capabilities.
+The image is `ghcr.io/justcarlson/pressbed:0.7.0`. It runs as user `10001`, read-only, with no capabilities.
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/justcarlson/pressbed/main/compose.yaml
@@ -55,7 +55,7 @@ docker run -d --name pressbed --restart unless-stopped \
   --tmpfs /tmp:size=16m,mode=1777 \
   -p 127.0.0.1:9127:9127 \
   -v pressbed-data:/var/lib/tailplan \
-  ghcr.io/justcarlson/pressbed:latest
+  ghcr.io/justcarlson/pressbed:0.7.0
 ```
 
 On first start, Pressbed writes a random upload token to `/var/lib/tailplan/token` with mode `0600`.
@@ -73,7 +73,7 @@ Save the token for the client, then publish a file:
 ```sh
 umask 077 && mkdir -p ~/.pressbed
 docker compose exec pressbed cat /var/lib/tailplan/token > ~/.pressbed/token
-npx -y github:justcarlson/pressbed upload report.html \
+npx -y pressbed upload report.html \
   --base-url http://127.0.0.1:9127 --allow-insecure-http
 ```
 
@@ -88,7 +88,7 @@ You need Docker, a Tailscale account and an auth key from the Tailscale admin co
 Tailscale Serve gives the server a private HTTPS name on your tailnet. The server publishes no host port.
 
 ```sh
-npx -y github:justcarlson/pressbed init pressbed-pod --owner you@github
+npx -y pressbed init pressbed-pod --owner you@github
 cd pressbed-pod
 ```
 
@@ -96,7 +96,7 @@ Put your auth key in `.env` as `TS_AUTHKEY`. Then start the pod:
 
 ```sh
 docker compose up -d
-npx -y github:justcarlson/pressbed connect https://pressbed.<your-tailnet>.ts.net
+npx -y pressbed connect https://pressbed.<your-tailnet>.ts.net
 ```
 
 The pod is a Tailscale sidecar and the Pressbed container in one network namespace.
@@ -107,7 +107,7 @@ Read [Docker deployment](docs/deploy.md#tailscale-serve-sidecar) for the details
 
 ## Publish and read
 
-Below, `pressbed` means `npx -y github:justcarlson/pressbed`.
+Below, `pressbed` means `npx -y pressbed`.
 
 ```sh
 pressbed whoami

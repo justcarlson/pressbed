@@ -76,7 +76,7 @@ describe("cli contract", () => {
         Effect.gen(function* () {
           const { step } = steps("version");
           const version = yield* step("version", ["--version"], 0);
-          assert.strictEqual(version.stdout, "pressbed 0.6.0\n");
+          assert.strictEqual(version.stdout, "pressbed 0.7.0\n");
           yield* step("unknown option", ["--no-such-option"], 2, { bare: true });
           yield* step("unknown option json", ["--json", "--no-such-option"], 2, { bare: true });
           yield* step("bad mode", ["x.md", "--mode", "loud", "--json"], 2, { bare: true });

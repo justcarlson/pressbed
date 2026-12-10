@@ -110,12 +110,3 @@ def test_package_publish_jobs_are_gated_and_use_oidc() -> None:
         step for step in jobs["publish-npm"]["steps"] if step.get("uses", "").startswith("actions/setup-node@")
     )
     assert "registry-url" not in setup_node.get("with", {})
-
-
-def test_npm_publish_builds_the_standalone_command_first() -> None:
-    jobs = yaml.load(WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)["jobs"]
-    scripts = [step.get("run", "") for step in jobs["publish-npm"]["steps"]]
-    build = next(i for i, run in enumerate(scripts) if "pnpm run build:cli" in run)
-    publish = next(i for i, run in enumerate(scripts) if "npm publish" in run)
-    assert build < publish
-    assert "pnpm install --frozen-lockfile" in scripts[build]

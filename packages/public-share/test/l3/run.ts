@@ -1416,7 +1416,7 @@ const sandboxFlow = async (browser: Browser): Promise<void> => {
   let mainOrigin = "";
   let sandboxOrigin = "";
   let mainHeaders: ReadonlyArray<HeaderRule> = [];
-  let sandboxSite = new Map<string, Uint8Array>();
+  const sandboxSite = new Map<string, Uint8Array>();
   let sandboxHeaders: ReadonlyArray<HeaderRule> = [];
   const sandboxRequests: string[] = [];
 

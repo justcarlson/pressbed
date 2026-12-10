@@ -26,6 +26,9 @@
     "effect": "4.2.0",
     "esbuild": "0.28.2"
   },
+  "devDependencies": {
+    "fast-check": "4.11.0"
+  },
   "engines": {
     "node": ">=24"
   }

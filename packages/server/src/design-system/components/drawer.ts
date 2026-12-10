@@ -2,31 +2,22 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Drawer } from "effect/ui/kit";
-import { Button, IconButton } from "./button.ts";
+import { Button, IconButton, defined, openChangeEmits } from "./button.ts";
+import type { PbDialogOptions } from "./dialog.ts";
 
-export interface PbDrawerOptions<M, C extends View.Children<M>> {
-  readonly key?: string | undefined;
-  readonly open: boolean;
-  readonly title: string;
-  readonly description?: string | undefined;
-  readonly trigger?: string | undefined;
-  readonly onOpenChange: (open: boolean, reason: string) => M | undefined;
-  readonly children?: C | undefined;
-}
+export type PbDrawerOptions<M, C extends View.Children<M>> = Pick<
+  PbDialogOptions<M, C, []>,
+  "key" | "open" | "title" | "description" | "trigger" | "onOpenChange" | "children"
+>;
 
 export const PbDrawer = <M, C extends View.Children<M> = []>(
   h: Html.H<M>,
   options: PbDrawerOptions<M, C>,
 ) =>
   Drawer(h, {
-    ...(options.key === undefined ? {} : { key: options.key }),
+    ...defined({ key: options.key }),
     props: { open: options.open },
-    onEmit: {
-      RequestedOpen: () => options.onOpenChange(true, "trigger-press"),
-      RequestedClose: ({ reason }) => options.onOpenChange(false, reason),
-      Settled: () => undefined,
-      Snapped: () => undefined,
-    },
+    onEmit: { ...openChangeEmits(options.onOpenChange), Snapped: () => undefined },
     view: (drawer) =>
       h.div.class("pb-dialog-root").children(
         options.trigger !== undefined && drawer.trigger(Button(h)).children(options.trigger),

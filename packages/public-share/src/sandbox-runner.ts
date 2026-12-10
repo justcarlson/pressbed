@@ -24,11 +24,11 @@ export const SANDBOX_RUNNER_ROUTE = "v1/sandbox";
 export const sandboxRunnerUrl = (sandboxOrigin: string): string =>
   `${sandboxOrigin}/${SANDBOX_RUNNER_ROUTE}`;
 
-const sha256Base64 = (text: string): string =>
+export const sha256Base64 = (text: string): string =>
   createHash("sha256").update(text, "utf8").digest("base64");
 
 /** Escape what could close a script tag or break a JS string literal. */
-const safeJson = (value: unknown): string =>
+export const safeJson = (value: unknown): string =>
   JSON.stringify(value)
     .replaceAll("<", "\\u003c")
     .replaceAll(">", "\\u003e")
@@ -127,51 +127,45 @@ export const sandboxRunnerCsp = (allowedOrigins: ReadonlyArray<string>): string 
   ].join("; ");
 };
 
-export const buildSandboxRunnerHtml = (allowedOrigins: ReadonlyArray<string>): string =>
-  [
-    "<!doctype html>",
-    '<html lang="en">',
-    "<head>",
-    '<meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
-    '<meta name="robots" content="noindex, nofollow, noarchive">',
-    '<meta name="referrer" content="no-referrer">',
-    "<title>Pressbed Sandbox</title>",
-    "</head>",
-    "<body>",
-    `<script>${sandboxRunnerScript(allowedOrigins)}</script>`,
-    "</body>",
-    "</html>",
-    "",
-  ].join("\n");
+export const buildSandboxRunnerHtml = (
+  allowedOrigins: ReadonlyArray<string>,
+): string => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Pressbed Sandbox</title>
+</head>
+<body>
+<script>${sandboxRunnerScript(allowedOrigins)}</script>
+</body>
+</html>
+`;
 
 const SANDBOX_ROBOTS_TXT = "User-agent: *\nDisallow: /\n";
-const SANDBOX_INERT_HTML = [
-  "<!doctype html>",
-  '<html lang="en">',
-  '<head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow, noarchive"><title>Pressbed Sandbox</title></head>',
-  "<body></body>",
-  "</html>",
-  "",
-].join("\n");
+const SANDBOX_INERT_HTML = `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow, noarchive"><title>Pressbed Sandbox</title></head>
+<body></body>
+</html>
+`;
 
 export const buildSandboxHeaders = (allowedOrigins: ReadonlyArray<string>): string => {
-  const csp = sandboxRunnerCsp(allowedOrigins);
-  return [
-    "/*",
-    "  X-Robots-Tag: noindex, nofollow, noarchive",
-    "  Referrer-Policy: no-referrer",
-    "  X-Content-Type-Options: nosniff",
-    "  Content-Security-Policy: sandbox; default-src 'none'",
-    "",
-    ...[`/${SANDBOX_RUNNER_ROUTE}`, `/${SANDBOX_RUNNER_PATH}`].flatMap((route) => [
-      route,
-      "  ! Content-Security-Policy",
-      `  Content-Security-Policy: ${csp}`,
-      "  Cache-Control: public, max-age=300, must-revalidate",
-      "",
-    ]),
-  ].join("\n");
+  const route = (path: string): string => `${path}
+  ! Content-Security-Policy
+  Content-Security-Policy: ${sandboxRunnerCsp(allowedOrigins)}
+  Cache-Control: public, max-age=300, must-revalidate
+`;
+  return `/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  Content-Security-Policy: sandbox; default-src 'none'
+
+${route(`/${SANDBOX_RUNNER_ROUTE}`)}
+${route(`/${SANDBOX_RUNNER_PATH}`)}`;
 };
 
 /** Build the complete static site for the separate Cloudflare Pages sandbox project. */
@@ -257,75 +251,58 @@ export const publicHeaderCsp = (config: PublicConfig): string => {
 
 const STATIC_PUBLIC_META_CSP =
   "<meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'none'; frame-src 'none'\">";
+const HEAD_TAG_RE = /<head(?:\s[^>]*)?>/iu;
 
 /** Tighten a static Mode 2 page so it permits zero scripts and zero frames even under a sandbox header. */
-export const injectStaticPublicMetaCsp = (html: string): string => {
-  if (/<head(?:\s[^>]*)?>/iu.test(html)) {
-    return html.replace(/<head(?:\s[^>]*)?>/iu, (tag) => `${tag}\n${STATIC_PUBLIC_META_CSP}`);
-  }
-  return `${STATIC_PUBLIC_META_CSP}\n${html}`;
-};
+export const injectStaticPublicMetaCsp = (html: string): string =>
+  HEAD_TAG_RE.test(html)
+    ? html.replace(HEAD_TAG_RE, (tag) => `${tag}\n${STATIC_PUBLIC_META_CSP}`)
+    : `${STATIC_PUBLIC_META_CSP}\n${html}`;
 
 type Node = DefaultTreeAdapterMap["node"];
 type Element = DefaultTreeAdapterMap["element"];
 const isElement = (node: Node): node is Element => "tagName" in node;
 const HEX_COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/iu;
-
-interface ExtractedHeadMeta {
-  readonly colorScheme: string | undefined;
-  readonly description: string | undefined;
-  readonly themeColors: ReadonlyArray<{
-    readonly content: string;
-    readonly media: string | undefined;
-  }>;
-  readonly lightBg: string;
-  readonly darkBg: string;
-}
+const DARK_MEDIA_RE = /prefers-color-scheme\s*:\s*dark/iu;
+const LIGHT_MEDIA_RE = /prefers-color-scheme\s*:\s*light/iu;
 
 const walkElements = (node: Node, out: Element[] = []): Element[] => {
   if (isElement(node)) out.push(node);
-  const children = "childNodes" in node ? node.childNodes : [];
-  for (const child of children) walkElements(child, out);
+  for (const child of "childNodes" in node ? node.childNodes : []) walkElements(child, out);
   return out;
 };
 
-const extractHeadMeta = (html: string): ExtractedHeadMeta => {
-  const doc = parse(html);
-  const elements = walkElements(doc);
-  let colorScheme: string | undefined;
-  let description: string | undefined;
-  const themeColors: Array<{ readonly content: string; readonly media: string | undefined }> = [];
-  let explicitLightBg: string | undefined;
-  let explicitDarkBg: string | undefined;
-  let fallbackBg: string | undefined;
+const attrOf = (element: Element, name: string): string | undefined =>
+  element.attrs.find((attr) => attr.name === name)?.value.trim();
 
-  for (const el of elements) {
-    if (el.tagName !== "meta") continue;
-    const name = el.attrs
-      .find((a) => a.name === "name")
-      ?.value.trim()
-      .toLowerCase();
-    const content = el.attrs.find((a) => a.name === "content")?.value.trim();
-    if (name === undefined || content === undefined || content === "") continue;
-    if (name === "color-scheme" && colorScheme === undefined) {
-      colorScheme = content;
-    } else if (name === "description" && description === undefined) {
-      description = content;
-    } else if (name === "theme-color" && HEX_COLOR_RE.test(content)) {
-      const media = el.attrs.find((a) => a.name === "media")?.value.trim();
-      themeColors.push({ content, media: media === "" ? undefined : media });
-      if (media !== undefined && /prefers-color-scheme\s*:\s*dark/iu.test(media)) {
-        explicitDarkBg = content;
-      } else if (media !== undefined && /prefers-color-scheme\s*:\s*light/iu.test(media)) {
-        explicitLightBg = content;
-      } else if (media === undefined || media === "") {
-        fallbackBg = content;
-      }
-    }
-  }
-  const lightBg = explicitLightBg ?? fallbackBg ?? "#FFFCF0";
-  const darkBg = explicitDarkBg ?? fallbackBg ?? "#100F0F";
-  return { colorScheme, description, themeColors, lightBg, darkBg };
+/** Every `<meta>` with a non-empty content, in document order. `media` is trimmed, or `""`. */
+const headMetasOf = (html: string) =>
+  walkElements(parse(html)).flatMap((element) => {
+    const content = attrOf(element, "content");
+    if (element.tagName !== "meta" || !content) return [];
+    const name = attrOf(element, "name")?.toLowerCase();
+    return [{ name, content, media: attrOf(element, "media") ?? "" }];
+  });
+
+/** The color scheme, description and theme colors that the wrapper copies from the page head. */
+const extractHeadMeta = (html: string) => {
+  const metas = headMetasOf(html);
+  const first = (name: string) => metas.find((meta) => meta.name === name)?.content;
+  const themeColors = metas.filter(
+    (meta) => meta.name === "theme-color" && HEX_COLOR_RE.test(meta.content),
+  );
+  const lastTheme = (test: (media: string) => boolean) =>
+    themeColors.filter((meta) => test(meta.media)).at(-1)?.content;
+  const fallbackBg = lastTheme((media) => media === "");
+  const bg = (test: (media: string) => boolean, otherwise: string): string =>
+    lastTheme(test) ?? fallbackBg ?? otherwise;
+  return {
+    colorScheme: esc(first("color-scheme") ?? "light dark"),
+    description: first("description"),
+    themeColors,
+    lightBg: bg((media) => !DARK_MEDIA_RE.test(media) && LIGHT_MEDIA_RE.test(media), "#FFFCF0"),
+    darkBg: bg((media) => DARK_MEDIA_RE.test(media), "#100F0F"),
+  };
 };
 
 export interface PublicWrapperInput {
@@ -348,19 +325,23 @@ export interface PublicWrapperInput {
  */
 export const buildPublicSandboxWrapper = (input: PublicWrapperInput): string => {
   const meta = extractHeadMeta(input.html);
-  const themeTags =
+  const themeColors =
     meta.themeColors.length > 0
-      ? meta.themeColors.map((item) =>
-          item.media === undefined
-            ? `<meta name="theme-color" content="${esc(item.content)}">`
-            : `<meta name="theme-color" media="${esc(item.media)}" content="${esc(item.content)}">`,
-        )
+      ? meta.themeColors
       : [
-          `<meta name="theme-color" media="(prefers-color-scheme: light)" content="${meta.lightBg}">`,
-          `<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${meta.darkBg}">`,
+          { content: meta.lightBg, media: "(prefers-color-scheme: light)" },
+          { content: meta.darkBg, media: "(prefers-color-scheme: dark)" },
         ];
+  const themeTags = themeColors.map(
+    (item) =>
+      `<meta name="theme-color"${item.media === "" ? "" : ` media="${esc(item.media)}"`} content="${esc(item.content)}">\n`,
+  );
+  const description =
+    meta.description === undefined
+      ? ""
+      : `<meta name="description" content="${esc(meta.description)}">\n`;
   const style =
-    `:root{color-scheme:${esc(meta.colorScheme ?? "light dark")};--pb-bg:${meta.lightBg};--pb-safe-top:0px}` +
+    `:root{color-scheme:${meta.colorScheme};--pb-bg:${meta.lightBg};--pb-safe-top:0px}` +
     `@media(prefers-color-scheme:dark){:root{--pb-bg:${meta.darkBg}}}` +
     "@media(display-mode:standalone){:root{--pb-safe-top:env(safe-area-inset-top,0px)}}" +
     "*,*::before,*::after{box-sizing:border-box}" +
@@ -378,30 +359,23 @@ export const buildPublicSandboxWrapper = (input: PublicWrapperInput): string => 
     canonicalHost: canonicalRedirectHost(input.config) ?? "",
     aliasHosts: redirectAliasHosts(input.config),
   });
-
-  return [
-    "<!doctype html>",
-    '<html lang="en">',
-    "<head>",
-    '<meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
-    '<meta name="robots" content="noindex, nofollow, noarchive">',
-    `<meta name="color-scheme" content="${esc(meta.colorScheme ?? "light dark")}">`,
-    ...themeTags,
-    ...(meta.description === undefined
-      ? []
-      : [`<meta name="description" content="${esc(meta.description)}">`]),
-    `<title>${esc(input.title)}</title>`,
-    `<style>${style}</style>`,
-    "</head>",
-    "<body>",
-    '<div id="pb-edge" aria-hidden="true"></div>',
-    `<iframe id="pb-sandbox" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="${esc(input.title)}"></iframe>`,
-    "<noscript><main><p>JavaScript is required to view this interactive document.</p></main></noscript>",
-    `<script type="application/json" id="pb-doc">${payload}</script>`,
-    `<script>${publicWrapperScript()}</script>`,
-    "</body>",
-    "</html>",
-    "",
-  ].join("\n");
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="color-scheme" content="${meta.colorScheme}">
+${themeTags.join("")}${description}<title>${esc(input.title)}</title>
+<style>${style}</style>
+</head>
+<body>
+<div id="pb-edge" aria-hidden="true"></div>
+<iframe id="pb-sandbox" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="${esc(input.title)}"></iframe>
+<noscript><main><p>JavaScript is required to view this interactive document.</p></main></noscript>
+<script type="application/json" id="pb-doc">${payload}</script>
+<script>${publicWrapperScript()}</script>
+</body>
+</html>
+`;
 };

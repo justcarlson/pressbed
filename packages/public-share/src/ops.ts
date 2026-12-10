@@ -16,7 +16,7 @@
  * A warm preview cache never causes a loop: a failed live check is retried at the next sweep and
  * needs no new deployment.
  */
-import { Cause, Effect, Exit, Option, Schema } from "effect";
+import { Cause, Effect, Exit, Option, Predicate, Schema } from "effect";
 import type { HttpClient } from "effect/http";
 import { configPath } from "./config.ts";
 import type { LoadedConfig } from "./config.ts";
@@ -26,6 +26,7 @@ import { buildShellHtml } from "./decryptor-shell.ts";
 import { neutralizeLinks } from "./html-prep.ts";
 import type { PreparedDoc } from "./html-prep.ts";
 import {
+  DEFAULT_PROM_PREFIX,
   readBundlesFor,
   readCounters,
   readPublicBundle,
@@ -61,12 +62,10 @@ import {
   ttlSeconds,
 } from "./schema.ts";
 import type {
-  CryptoError,
   HostKey,
   Ledger,
   LedgerEntry,
   LedgerError,
-  PrepError,
   PublicConfig,
   ScanBlockedError,
 } from "./schema.ts";
@@ -128,16 +127,15 @@ const randomSuffix = (): string =>
     .replace(/[^a-z0-9]/gu, "x")
     .slice(0, 5);
 
-const trackDeployment = (ledger: Ledger, deploymentId: string): Ledger => ({
+const addId = (ids: ReadonlyArray<string>, id: string | undefined): ReadonlyArray<string> =>
+  [...new Set([...ids, id])].filter(Predicate.isNotUndefined).slice(-MAX_TRACKED_DEPLOYMENTS);
+
+/** Add the deployment to every active entry: each share that is live now is in it. */
+const trackDeployment = (ledger: Ledger, deploymentId: string | undefined): Ledger => ({
   ...ledger,
   entries: ledger.entries.map((entry) =>
     entry.status === "active"
-      ? {
-          ...entry,
-          deploymentIds: [...new Set([...entry.deploymentIds, deploymentId])].slice(
-            -MAX_TRACKED_DEPLOYMENTS,
-          ),
-        }
+      ? { ...entry, deploymentIds: addId(entry.deploymentIds, deploymentId) }
       : entry,
   ),
 });
@@ -158,9 +156,15 @@ const isPagesError = Schema.is(PagesError);
 const wasAttempted = (error: unknown): error is PagesError =>
   isPagesError(error) && error.deploymentAttempted === true;
 
+const DEFAULT_HOST_KEY = { e2ee: "s", public: "share" } as const;
+
 /** The host key of a share: its own, else `s` for Mode 1 and `share` for Mode 2. */
 export const hostKeyOf = (entry: Pick<LedgerEntry, "mode" | "hostKey">): HostKey =>
-  entry.hostKey ?? (entry.mode === "e2ee" ? "s" : "share");
+  entry.hostKey ?? DEFAULT_HOST_KEY[entry.mode];
+
+/** True for the share that holds a public slug. A dropped share frees its slug. */
+const holdsSlug = (slug: string) => (entry: LedgerEntry) =>
+  entry.mode === "public" && entry.slug === slug && entry.status !== "dropped";
 
 export const liveUrlOf = (config: PublicConfig, entry: LedgerEntry): string =>
   `https://${config.hosts[hostKeyOf(entry)]}/${entry.canonicalPath}`;
@@ -180,6 +184,47 @@ const rollbackOnExit =
     }
     return keep(undefined);
   };
+
+/**
+ * Write the ledger with the new `entry`, deploy it and track the deployment. A failure runs
+ * `cleanup`, then puts the ledger back. Once `POST /deployments` went out, the deployment may be
+ * live, so the share stays in the ledger: a new share as `revoking`, so that `revoke` and `sweep`
+ * tombstone its paths and prune the deployment; a replace as the `previous` version with every
+ * path of both versions. An interruption after the upload began is treated the same way.
+ */
+const commitPublish = (
+  ops: Ops,
+  ledger: Ledger,
+  entry: LedgerEntry,
+  cleanup: Effect.Effect<void, LedgerError>,
+  previous?: LedgerEntry,
+): Run<void> =>
+  Effect.gen(function* () {
+    const next = upsertEntry(ledger, entry);
+    yield* writeLedger(ops.stateDir, next);
+    const restore = (to: Ledger) =>
+      cleanup.pipe(
+        Effect.flatMap(() => writeLedger(ops.stateDir, to)),
+        Effect.ignore,
+      );
+    const keep = (id: string | undefined) =>
+      restore(
+        previous === undefined
+          ? upsertEntry(
+              trackDeployment(next, id),
+              beginRevoke({ ...entry, deploymentIds: addId(entry.deploymentIds, id) }, ops.now()),
+            )
+          : upsertEntry(trackDeployment(ledger, id), {
+              ...previous,
+              manifestPaths: entry.manifestPaths,
+              deploymentIds: addId(previous.deploymentIds, id),
+            }),
+      );
+    const deploymentId = yield* deployAll(ops, next).pipe(
+      Effect.onExit(rollbackOnExit(keep, restore(ledger))),
+    );
+    yield* writeLedger(ops.stateDir, trackDeployment(next, deploymentId));
+  });
 
 /** The optional server fields of a new ledger entry. */
 interface DraftFields {
@@ -207,16 +252,6 @@ export interface PublishE2eeInput extends DraftFields {
   readonly allowedFindings?: ReadonlyArray<string> | undefined;
   readonly signer: Signer;
   readonly rules: ReadonlyArray<ScanRule>;
-}
-
-export interface PublishE2eeResult {
-  readonly shareId: string;
-  /** The URL without the key. The caller adds `#k=<key>`. */
-  readonly url: string;
-  readonly key: string;
-  readonly expiresAt: string | null;
-  readonly allowed: number;
-  readonly hostKey: HostKey;
 }
 
 /** Seal a document into an envelope. No network and no state change. */
@@ -249,10 +284,7 @@ export const sealDocument = (input: PublishE2eeInput, now: Date) =>
     return { envelope, shareId, key, expiresAt, allowed: report.allowed.length };
   });
 
-export const publishE2ee = (
-  ops: Ops,
-  input: PublishE2eeInput,
-): Run<PublishE2eeResult, OpsError | UsageError | ScanBlockedError | CryptoError> =>
+export const publishE2ee = (ops: Ops, input: PublishE2eeInput) =>
   Effect.gen(function* () {
     const now = ops.now();
     const sealed = yield* sealDocument(input, now);
@@ -276,31 +308,13 @@ export const publishE2ee = (
         : { allowedFindings: input.allowedFindings }),
       ...draftFieldsOf(input),
       hostKey,
-      hasPassphrase: input.passphrase !== undefined && input.passphrase !== "",
+      hasPassphrase: Boolean(input.passphrase),
     };
     yield* writeEnvelope(ops.stateDir, sealed.envelope);
-    const next = upsertEntry(ledger, entry);
-    yield* writeLedger(ops.stateDir, next);
-    const undo = removeEnvelope(ops.stateDir, sealed.shareId).pipe(
-      Effect.flatMap(() => writeLedger(ops.stateDir, ledger)),
-      Effect.ignore,
-    );
-    // The deployment may be live once `POST /deployments` went out, so the share must stay in the
-    // ledger as `revoking`. Then `revoke` and `sweep` tombstone its path and prune the deployment.
-    // An interruption after the upload began is treated the same way.
-    const keep = (deploymentId: string | undefined) =>
-      removeEnvelope(ops.stateDir, sealed.shareId).pipe(
-        Effect.flatMap(() =>
-          writeLedger(ops.stateDir, revokeAttempted(next, entry, deploymentId, ops.now())),
-        ),
-        Effect.ignore,
-      );
-    const deploymentId = yield* deployAll(ops, next).pipe(
-      Effect.onExit(rollbackOnExit(keep, undo)),
-    );
-    yield* writeLedger(ops.stateDir, trackDeployment(next, deploymentId));
+    yield* commitPublish(ops, ledger, entry, removeEnvelope(ops.stateDir, sealed.shareId));
     return {
       shareId: sealed.shareId,
+      // The URL without the key. The caller adds `#k=<key>`.
       url: `https://${ops.config.hosts[hostKey]}/s/${sealed.shareId}`,
       key: sealed.key,
       expiresAt: sealed.expiresAt,
@@ -327,23 +341,13 @@ export interface PublishPublicInput extends DraftFields {
   readonly rules: ReadonlyArray<ScanRule>;
 }
 
-export interface PublishPublicResult {
-  readonly shareId: string;
-  readonly slug: string;
-  readonly url: string;
-  readonly expiresAt: string | null;
-  readonly hostKey: HostKey;
-  readonly version: number;
-}
-
-export const publishPublic = (
-  ops: Ops,
-  input: PublishPublicInput,
-): Run<PublishPublicResult, OpsError | UsageError | ScanBlockedError | CryptoError | PrepError> =>
+export const publishPublic = (ops: Ops, input: PublishPublicInput) =>
   Effect.gen(function* () {
     const now = ops.now();
     const expiresAt = yield* expiryOf(input.ttl, now);
-    if (input.slug !== undefined && !PUBLIC_SLUG_RE.test(input.slug)) {
+    // A slug from the title always passes the check.
+    let slug = input.slug ?? slugify(input.doc.title);
+    if (!PUBLIC_SLUG_RE.test(slug)) {
       return yield* usage(
         "The slug must be lower case letters, digits and hyphens, at most 63 characters.",
       );
@@ -351,37 +355,28 @@ export const publishPublic = (
     // Mode 2 has no encryption. Every finding blocks and no override applies.
     yield* scanPages(input.doc.pages, { mode: "public", rules: input.rules });
     const ledger = yield* readLedger(ops.stateDir);
-    const taken = (slug: string): LedgerEntry | undefined =>
-      ledger.entries.find(
-        (entry) => entry.mode === "public" && entry.slug === slug && entry.status !== "dropped",
-      );
-
-    let slug = input.slug ?? slugify(input.doc.title);
-    const existing = taken(slug);
-    if (
-      existing !== undefined &&
-      input.replace &&
-      input.expectedDraftId !== undefined &&
-      existing.status === "active" &&
-      existing.draftId !== input.expectedDraftId
-    ) {
+    const existing = ledger.entries.find(holdsSlug(slug));
+    const replacing = input.replace && existing?.status === "active";
+    if (replacing && existing.draftId !== (input.expectedDraftId ?? existing.draftId)) {
       return yield* usage(`The slug ${slug} belongs to another document.`);
     }
-    if (
-      existing !== undefined &&
-      !(input.slug !== undefined && input.replace && existing.status === "active")
-    ) {
-      if (input.slug !== undefined) {
+    if (existing !== undefined) {
+      if (input.slug === undefined) slug = `${slug.slice(0, 50)}-${randomSuffix()}`;
+      else if (!replacing) {
         return yield* usage(
           existing.status === "active"
             ? `The slug ${slug} is in use. Add --replace to publish a new version.`
             : `The slug ${slug} belongs to a revoked share and is not free yet.`,
         );
       }
-      slug = `${slug.slice(0, 50)}-${randomSuffix()}`;
     }
-    const previous = taken(slug);
-    const shareId = previous?.shareId ?? generateShareId();
+    const previous = ledger.entries.find(holdsSlug(slug));
+    const { shareId, manifestPaths, version, deploymentIds } = previous ?? {
+      shareId: generateShareId(),
+      manifestPaths: [],
+      version: 0,
+      deploymentIds: [],
+    };
     const hostKey = input.hostKey ?? "share";
     const bundle = yield* buildPublicBundle({
       doc: input.doc,
@@ -399,12 +394,12 @@ export const publishPublic = (
       slug,
       canonicalPath: `p/${slug}/`,
       // Keep every path an earlier version owned, so a later revoke covers them all.
-      manifestPaths: [...new Set([...(previous?.manifestPaths ?? []), ...bundle.sitePaths])].sort(),
+      manifestPaths: [...new Set([...manifestPaths, ...bundle.sitePaths])].sort(),
       status: "active",
-      version: (previous?.version ?? 0) + 1,
+      version: version + 1,
       publishedAt: now.toISOString(),
       expiresAt,
-      deploymentIds: previous?.deploymentIds ?? [],
+      deploymentIds,
       manifestSha256: bundle.manifestSha256,
       kid: input.signer.kid,
       ...draftFieldsOf(input),
@@ -412,55 +407,15 @@ export const publishPublic = (
     };
     // A replace overwrites the folder of the live version. Keep its files, so a failed deployment
     // puts them back and the next deployment still carries the version that is live.
-    const priorFiles =
-      previous === undefined ? undefined : yield* readPublicBundle(ops.stateDir, slug);
-    yield* writePublicBundle(ops.stateDir, slug, bundle.files);
-    const next = upsertEntry(ledger, entry);
-    yield* writeLedger(ops.stateDir, next);
     const restoreFiles =
       previous === undefined
         ? removePublicBundle(ops.stateDir, slug)
-        : priorFiles === undefined
-          ? Effect.void
-          : writePublicBundle(ops.stateDir, slug, priorFiles);
-    const undo = restoreFiles.pipe(
-      Effect.ignore,
-      Effect.flatMap(() => writeLedger(ops.stateDir, ledger)),
-      Effect.ignore,
-    );
-    // The deployment may be live once `POST /deployments` went out. A new share stays in the ledger
-    // as `revoking`. A replace keeps the prior version and every path of both versions, so a later
-    // revoke or sweep tombstones each path that was ever uploaded.
-    const keep = (deploymentId: string | undefined) =>
-      previous === undefined
-        ? forget(ops.stateDir, entry).pipe(
-            Effect.ignore,
-            Effect.flatMap(() =>
-              writeLedger(ops.stateDir, revokeAttempted(next, entry, deploymentId, ops.now())),
-            ),
-            Effect.ignore,
-          )
-        : restoreFiles.pipe(
-            Effect.ignore,
-            Effect.flatMap(() =>
-              writeLedger(
-                ops.stateDir,
-                upsertEntry(
-                  deploymentId === undefined ? ledger : trackDeployment(ledger, deploymentId),
-                  {
-                    ...previous,
-                    manifestPaths: entry.manifestPaths,
-                    deploymentIds: addId(previous.deploymentIds, deploymentId),
-                  },
-                ),
-              ),
-            ),
-            Effect.ignore,
+        : Effect.forEach(
+            Option.toArray(Option.fromNullishOr(yield* readPublicBundle(ops.stateDir, slug))),
+            (prior) => writePublicBundle(ops.stateDir, slug, prior),
           );
-    const deploymentId = yield* deployAll(ops, next).pipe(
-      Effect.onExit(rollbackOnExit(keep, undo)),
-    );
-    yield* writeLedger(ops.stateDir, trackDeployment(next, deploymentId));
+    yield* writePublicBundle(ops.stateDir, slug, bundle.files);
+    yield* commitPublish(ops, ledger, entry, restoreFiles.pipe(Effect.ignore), previous);
     return { shareId, slug, url: bundle.url, expiresAt, hostKey, version: entry.version };
   });
 
@@ -472,25 +427,6 @@ const beginRevoke = (entry: LedgerEntry, now: Date): LedgerEntry => ({
   revokedAt: now.toISOString(),
   tombstoneUntil: new Date(now.getTime() + TOMBSTONE_DAYS * DAY_MS).toISOString(),
 });
-
-const addId = (ids: ReadonlyArray<string>, id: string | undefined): ReadonlyArray<string> =>
-  id === undefined ? ids : [...new Set([...ids, id])].slice(-MAX_TRACKED_DEPLOYMENTS);
-
-/**
- * The ledger after a deployment that may be live failed for a share that is new: the share is
- * `revoking` with its full path list and the deployment id, if known. The next revoke or sweep
- * deploys the inert bytes and prunes the deployment. The id goes into every active entry too.
- */
-const revokeAttempted = (
-  ledger: Ledger,
-  entry: LedgerEntry,
-  deploymentId: string | undefined,
-  now: Date,
-): Ledger =>
-  upsertEntry(
-    deploymentId === undefined ? ledger : trackDeployment(ledger, deploymentId),
-    beginRevoke({ ...entry, deploymentIds: addId(entry.deploymentIds, deploymentId) }, now),
-  );
 
 /** Remove the secret material of a share from the state folder. */
 const forget = (stateDir: string, entry: LedgerEntry): Effect.Effect<void, LedgerError> =>
@@ -507,59 +443,36 @@ const forget = (stateDir: string, entry: LedgerEntry): Effect.Effect<void, Ledge
  */
 const reconcile = (ops: Ops, ledger: Ledger): Run<{ ledger: Ledger; pending: number }> =>
   Effect.gen(function* () {
-    let current = ledger;
-    let pending = 0;
     // A deployment that failed while it was polled sits in no entry. Any older deployment may hold
     // the revoked share, so every deployment but the live one goes, tracked or not. A failed
     // listing leaves the share `revoking` for the next sweep.
-    let untracked: ReadonlyArray<string> | undefined;
-    const listUntracked = Effect.gen(function* () {
-      if (untracked === undefined) {
-        const listing = yield* listDeployments(ops.target).pipe(
-          Effect.catch(() => Effect.succeed(undefined)),
+    const untracked = yield* Effect.cached(
+      listDeployments(ops.target).pipe(
+        Effect.map((listing) => listing.ids.filter((id) => id !== listing.productionId)),
+      ),
+    );
+    const remove = (id: string) =>
+      deleteDeployment(ops.target, id).pipe(Effect.orElseSucceed(() => "failed" as const));
+    const finish = (entry: LedgerEntry) =>
+      Effect.gen(function* () {
+        const tracked = yield* Effect.forEach(entry.deploymentIds, remove);
+        const others = yield* untracked;
+        const rest = yield* Effect.forEach(
+          others.filter((id) => !entry.deploymentIds.includes(id)),
+          remove,
         );
-        untracked =
-          listing === undefined
-            ? undefined
-            : listing.ids.filter((id) => id !== listing.productionId);
-      }
-      return untracked;
-    });
+        // The live deployment carries the inert bytes, so refusing to delete it is fine for `rest`.
+        const clean =
+          !tracked.includes("active-production") && ![...tracked, ...rest].includes("failed");
+        return clean && (yield* tombstoneServed(liveUrlOf(ops.config, entry), REVOKED_HTML));
+      }).pipe(Effect.orElseSucceed(() => false));
+    let current = ledger;
+    let pending = 0;
     for (const entry of ledger.entries.filter((item) => item.status === "revoking")) {
-      if (entry.tombstoneDeployed !== true) {
-        pending += 1;
-        continue;
-      }
-      let clean = true;
-      for (const id of entry.deploymentIds) {
-        const outcome = yield* deleteDeployment(ops.target, id).pipe(
-          Effect.catch(() => Effect.succeed("failed" as const)),
-        );
-        if (outcome === "active-production" || outcome === "failed") clean = false;
-      }
-      const others = yield* listUntracked;
-      if (others === undefined) clean = false;
-      else {
-        for (const id of others) {
-          if (entry.deploymentIds.includes(id)) continue;
-          const outcome = yield* deleteDeployment(ops.target, id).pipe(
-            Effect.catch(() => Effect.succeed("failed" as const)),
-          );
-          // The live deployment carries the inert bytes, so refusing to delete it is fine here.
-          if (outcome === "failed") clean = false;
-        }
-      }
-      const served =
-        clean &&
-        (yield* tombstoneServed(liveUrlOf(ops.config, entry), REVOKED_HTML).pipe(
-          Effect.catch(() => Effect.succeed(false)),
-        ));
-      if (clean && served) {
+      // On a failure nothing changes. A deleted id is "already-gone" on the next try.
+      if (entry.tombstoneDeployed === true && (yield* finish(entry)))
         current = upsertEntry(current, { ...entry, status: "tombstoned", deploymentIds: [] });
-      } else {
-        // Nothing changes. A deleted id is "already-gone" on the next try.
-        pending += 1;
-      }
+      else pending += 1;
     }
     return { ledger: current, pending };
   });
@@ -575,13 +488,13 @@ const settle = (
   force: boolean,
 ): Run<{ ledger: Ledger; pending: number }> =>
   Effect.gen(function* () {
-    const needsDeploy =
+    let current = ledger;
+    if (
       force ||
       ledger.entries.some(
         (entry) => entry.status === "revoking" && entry.tombstoneDeployed !== true,
-      );
-    let current = ledger;
-    if (needsDeploy) {
+      )
+    ) {
       const deploymentId = yield* deployAll(ops, ledger);
       // Every share that is live now is also in this deployment, so a later revoke must delete it.
       current = trackDeployment(
@@ -605,101 +518,70 @@ export interface RevokeResult {
   readonly status: LedgerEntry["status"];
 }
 
+/** The status of a share in the ledger. One that left the ledger is still `revoking`. */
+const statusIn = (ledger: Ledger, entry: LedgerEntry): RevokeResult => ({
+  shareId: entry.shareId,
+  status: ledger.entries.find((item) => item.shareId === entry.shareId)?.status ?? "revoking",
+});
+
+/**
+ * Revoke shares. Each active one goes to `revoking` and loses its secret material first; then one
+ * deployment carries all the inert bytes. Shares already past `revoking` are left as they are.
+ */
+const revokeEntries = (ops: Ops, ledger: Ledger, owned: ReadonlyArray<LedgerEntry>): Run<Ledger> =>
+  Effect.gen(function* () {
+    if (!owned.some((entry) => ["active", "revoking"].includes(entry.status))) return ledger;
+    const now = ops.now();
+    const starting = owned.filter((entry) => entry.status === "active");
+    const revoking = starting.reduce(
+      (current, entry) => upsertEntry(current, beginRevoke(entry, now)),
+      ledger,
+    );
+    yield* writeLedger(ops.stateDir, revoking);
+    yield* Effect.forEach(starting, (entry) => forget(ops.stateDir, entry));
+    return (yield* settle(ops, revoking, starting.length > 0)).ledger;
+  });
+
 export const revoke = (ops: Ops, ref: string): Run<RevokeResult, OpsError | UsageError> =>
   Effect.gen(function* () {
     const ledger = yield* readLedger(ops.stateDir);
-    const entry = ledger.entries.find(
-      (item) =>
-        item.shareId === ref ||
-        (item.mode === "public" && item.slug === ref && item.status !== "dropped"),
-    );
+    const entry = ledger.entries.find((item) => item.shareId === ref || holdsSlug(ref)(item));
     if (entry === undefined) return yield* usage("No share matches that id or slug.");
-    if (entry.status !== "active" && entry.status !== "revoking")
-      return { shareId: entry.shareId, status: entry.status };
-    const revoking =
-      entry.status === "active" ? upsertEntry(ledger, beginRevoke(entry, ops.now())) : ledger;
-    if (entry.status === "active") {
-      yield* writeLedger(ops.stateDir, revoking);
-      yield* forget(ops.stateDir, entry);
-    }
-    const done = yield* settle(ops, revoking, entry.status === "active");
-    const after = done.ledger.entries.find((item) => item.shareId === entry.shareId);
-    return { shareId: entry.shareId, status: after?.status ?? "revoking" };
+    return statusIn(yield* revokeEntries(ops, ledger, [entry]), entry);
   });
 
-export interface RevokeByDraftResult {
-  readonly shares: ReadonlyArray<RevokeResult>;
-}
-
-/**
- * Revoke every active share of one draft, such as when the draft is deleted. Each goes to
- * `revoking` and loses its secret material first; then one deployment carries all the inert bytes.
- */
-export const revokeByDraft = (ops: Ops, draftId: string): Run<RevokeByDraftResult> =>
+/** Revoke every active share of one draft, such as when the draft is deleted. */
+export const revokeByDraft = (ops: Ops, draftId: string) =>
   Effect.gen(function* () {
     const ledger = yield* readLedger(ops.stateDir);
-    const now = ops.now();
     const owned = ledger.entries.filter((entry) => entry.draftId === draftId);
-    const starting = owned.filter((entry) => entry.status === "active");
-    if (!owned.some((entry) => entry.status === "active" || entry.status === "revoking")) {
-      return { shares: owned.map((entry) => ({ shareId: entry.shareId, status: entry.status })) };
-    }
-    let revoking = ledger;
-    for (const entry of starting) revoking = upsertEntry(revoking, beginRevoke(entry, now));
-    if (starting.length > 0) {
-      yield* writeLedger(ops.stateDir, revoking);
-      for (const entry of starting) yield* forget(ops.stateDir, entry);
-    }
-    const done = yield* settle(ops, revoking, starting.length > 0);
-    return {
-      shares: owned.map((entry) => ({
-        shareId: entry.shareId,
-        status:
-          done.ledger.entries.find((item) => item.shareId === entry.shareId)?.status ?? "revoking",
-      })),
-    };
+    const done = yield* revokeEntries(ops, ledger, owned);
+    return { shares: owned.map((entry) => statusIn(done, entry)) };
   });
-
-export interface SweepResult {
-  readonly expired: number;
-  readonly dropped: number;
-  readonly pending: number;
-  readonly active: number;
-  /** Shares whose paths still carry inert bytes: `revoking` plus `tombstoned`. */
-  readonly tombstones: number;
-  readonly expiredSweptTotal: number;
-}
 
 /**
  * Expire what is due, drop tombstones that have aged out, deploy once if the site changed and
  * finish pending revocations. The metrics file is written whether the sweep passes or fails.
  */
-export const sweep = (
-  ops: Ops,
-  promFile?: string,
-  promPrefix?: string,
-): Run<SweepResult, OpsError> => {
+export const sweep = (ops: Ops, promFile?: string, promPrefix = DEFAULT_PROM_PREFIX) => {
   const body = Effect.gen(function* () {
     const now = ops.now();
-    let ledger = yield* readLedger(ops.stateDir);
-    const due = ledger.entries.filter(
-      (entry) =>
-        entry.status === "active" &&
-        entry.expiresAt !== null &&
-        Date.parse(entry.expiresAt) < now.getTime(),
+    const past = (iso: string | null | undefined) => Date.parse(iso ?? "") < now.getTime();
+    const before = yield* readLedger(ops.stateDir);
+    const due = before.entries.filter(
+      (entry) => entry.status === "active" && past(entry.expiresAt),
     );
-    const aged = ledger.entries.filter(
-      (entry) =>
-        entry.status === "tombstoned" &&
-        entry.tombstoneUntil !== undefined &&
-        Date.parse(entry.tombstoneUntil) < now.getTime(),
+    const aged = before.entries.filter(
+      (entry) => entry.status === "tombstoned" && past(entry.tombstoneUntil),
     );
-    for (const entry of due) ledger = upsertEntry(ledger, beginRevoke(entry, now));
-    for (const entry of aged) ledger = upsertEntry(ledger, { ...entry, status: "dropped" });
-    const changed = due.length > 0 || aged.length > 0;
+    const ledger = [
+      ...due.map((entry) => beginRevoke(entry, now)),
+      ...aged.map((entry) => ({ ...entry, status: "dropped" as const })),
+    ].reduce(upsertEntry, before);
+    const changed = due.length + aged.length > 0;
     if (changed) {
       yield* writeLedger(ops.stateDir, ledger);
-      for (const entry of due) yield* forget(ops.stateDir, entry);
+      yield* Effect.forEach(due, (entry) => forget(ops.stateDir, entry));
       // Count at the durable transition, so a failed deployment never loses or repeats a count.
       if (due.length > 0) {
         const counters = yield* readCounters(ops.stateDir);
@@ -710,16 +592,17 @@ export const sweep = (
       }
     }
     const done = yield* settle(ops, ledger, changed);
-    const counters = yield* readCounters(ops.stateDir);
+    const { expiredSweptTotal } = yield* readCounters(ops.stateDir);
+    const count = (...statuses: ReadonlyArray<LedgerEntry["status"]>) =>
+      done.ledger.entries.filter((entry) => statuses.includes(entry.status)).length;
     return {
       expired: due.length,
       dropped: aged.length,
       pending: done.pending,
-      active: done.ledger.entries.filter((entry) => entry.status === "active").length,
-      tombstones: done.ledger.entries.filter(
-        (entry) => entry.status === "revoking" || entry.status === "tombstoned",
-      ).length,
-      expiredSweptTotal: counters.expiredSweptTotal,
+      active: count("active"),
+      // Shares whose paths still carry inert bytes.
+      tombstones: count("revoking", "tombstoned"),
+      expiredSweptTotal,
       ledger: done.ledger,
     };
   });
@@ -734,7 +617,7 @@ export const sweep = (
               timestampSeconds: ops.now().getTime() / 1000,
               ledger,
               expiredSweptTotal: counters.expiredSweptTotal,
-              ...(promPrefix === undefined ? {} : { prefix: promPrefix }),
+              prefix: promPrefix,
             }),
           ),
           Effect.ignore,
@@ -746,7 +629,7 @@ export const sweep = (
       Exit.isSuccess(exit)
         ? metrics(true, exit.value.ledger)
         : readLedger(ops.stateDir).pipe(
-            Effect.catch(() => Effect.succeed({ version: 1 as const, entries: [] })),
+            Effect.orElseSucceed((): Ledger => ({ version: 1, entries: [] })),
             Effect.flatMap((ledger) => metrics(false, ledger)),
           ),
     ),
@@ -756,41 +639,21 @@ export const sweep = (
 
 // --- Capsule -----------------------------------------------------------------------------------
 
-export interface CapsuleResult {
-  readonly html: string;
-  readonly shareId: string;
-  readonly key: string;
-  readonly expiresAt: string | null;
-}
-
 /** An offline encrypted `.html` file. It needs no host and no ledger. The key is returned apart. */
 export const exportCapsule = (input: PublishE2eeInput, config: PublicConfig, now: Date) =>
-  Effect.gen(function* () {
-    const sealed = yield* sealDocument(input, now);
-    return {
-      html: buildShellHtml({ envelope: sealed.envelope, publicKeys: config.publicKeys }),
-      shareId: sealed.shareId,
-      key: sealed.key,
-      expiresAt: sealed.expiresAt,
-    } satisfies CapsuleResult;
-  });
+  sealDocument(input, now).pipe(
+    Effect.map(({ envelope, shareId, key, expiresAt }) => ({
+      html: buildShellHtml({ envelope, publicKeys: config.publicKeys }),
+      shareId,
+      key,
+      expiresAt,
+    })),
+  );
 
 // --- Sandbox runner deploy ---------------------------------------------------------------------
 
-export interface DeploySandboxResult {
-  readonly project: string;
-  readonly created: boolean;
-  readonly deploymentId: string;
-  readonly origin: string;
-  readonly runnerUrl: string;
-  readonly allowedOrigins: ReadonlyArray<string>;
-}
-
 /** Create (if missing) and deploy the stateless cross-origin sandbox Pages project. */
-export const deploySandbox = (
-  ops: Ops,
-  sandboxProject: string,
-): Run<DeploySandboxResult, PagesError | UsageError> =>
+export const deploySandbox = (ops: Ops, sandboxProject: string) =>
   Effect.gen(function* () {
     if (!/^[a-z0-9][a-z0-9-]*$/u.test(sandboxProject)) {
       return yield* usage(
@@ -800,8 +663,7 @@ export const deploySandbox = (
     const target: PagesTarget = { ...ops.target, project: sandboxProject };
     const ensured = yield* ensureProject(target);
     const allowedOrigins = allowedParentOrigins(ops.config);
-    const files = buildSandboxSite(allowedOrigins);
-    const deployment = yield* deploy(target, files, ops.pages);
+    const deployment = yield* deploy(target, buildSandboxSite(allowedOrigins), ops.pages);
     const origin = `https://${ensured.subdomain}`;
     return {
       project: sandboxProject,
@@ -815,21 +677,12 @@ export const deploySandbox = (
 
 // --- Read-only views ---------------------------------------------------------------------------
 
-export interface ListedShare {
-  readonly shareId: string;
-  readonly mode: LedgerEntry["mode"];
-  readonly slug: string | null;
-  readonly status: LedgerEntry["status"];
-  readonly publishedAt: string;
-  readonly expiresAt: string | null;
-}
-
-export const listShares = (ledger: Ledger): ReadonlyArray<ListedShare> =>
-  ledger.entries.map((entry) => ({
-    shareId: entry.shareId,
-    mode: entry.mode,
-    slug: entry.slug ?? null,
-    status: entry.status,
-    publishedAt: entry.publishedAt,
-    expiresAt: entry.expiresAt,
+export const listShares = (ledger: Ledger) =>
+  ledger.entries.map(({ shareId, mode, slug, status, publishedAt, expiresAt }) => ({
+    shareId,
+    mode,
+    slug: slug ?? null,
+    status,
+    publishedAt,
+    expiresAt,
   }));

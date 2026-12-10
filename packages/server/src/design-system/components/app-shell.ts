@@ -29,8 +29,9 @@ export interface AppShellOptions<M, A extends View.Children<M>, C extends View.C
 export const AppShell = <M, A extends View.Children<M> = [], C extends View.Children<M> = []>(
   h: Html.H<M>,
   options: AppShellOptions<M, A, C>,
-) =>
-  h.div.class("pb-shell").children(
+) => {
+  const { breadcrumb = [], subnav = [] } = options;
+  return h.div.class("pb-shell").children(
     // First in tab order. It lets a keyboard user skip the header and sub-nav.
     h.a.class("pb-skip").attr("href", "#main").children("Skip to content"),
     h.header.class("pb-header").children(
@@ -41,53 +42,42 @@ export const AppShell = <M, A extends View.Children<M> = [], C extends View.Chil
           .children(PressbedMark(h, { label: "Pressbed" })),
         h.div
           .class("pb-header-crumbs")
-          .children(
-            options.breadcrumb === undefined || options.breadcrumb.length === 0
-              ? undefined
-              : Breadcrumb(h, { items: options.breadcrumb }),
-          ),
+          .children(breadcrumb.length > 0 && Breadcrumb(h, { items: breadcrumb })),
         h.div.class("pb-header-actions").children(
-          options.onCommand === undefined
-            ? undefined
-            : Button(h, { variant: "secondary", size: "sm", onPress: options.onCommand })
-                .class("pb-command-trigger")
-                .attrs({
-                  "aria-label": "Search commands",
-                  "aria-keyshortcuts": "Meta+K Control+K",
-                })
-                .children(
-                  Icon(h, "search"),
-                  h.span.class("pb-command-label").children("Search…"),
-                  // Both labels render; the entry script sets `data-platform="mac"` to pick one.
-                  Kbd(h).class("pb-kbd-mac").children("⌘K"),
-                  Kbd(h).class("pb-kbd-pc").children("Ctrl K"),
-                ),
+          options.onCommand !== undefined &&
+            Button(h, { variant: "secondary", size: "sm", onPress: options.onCommand })
+              .class("pb-command-trigger")
+              .attrs({ "aria-label": "Search commands", "aria-keyshortcuts": "Meta+K Control+K" })
+              .children(
+                Icon(h, "search"),
+                h.span.class("pb-command-label").children("Search…"),
+                // Both labels render; the entry script sets `data-platform="mac"` to pick one.
+                Kbd(h).class("pb-kbd-mac").children("⌘K"),
+                Kbd(h).class("pb-kbd-pc").children("Ctrl K"),
+              ),
           options.account,
         ),
       ),
-      options.subnav === undefined || options.subnav.length === 0
-        ? undefined
-        : h.nav
-            .class("pb-subnav")
-            .attr("aria-label", "Sections")
-            .children(
-              h.div
-                .class("pb-container")
-                .children(
-                  options.subnav.map((item) =>
-                    h.a
-                      .attrs(
-                        item.current === true
-                          ? { href: item.href, "aria-current": "page" }
-                          : { href: item.href },
-                      )
-                      .children(item.label),
-                  ),
-                ),
+      subnav.length > 0 &&
+        h.nav
+          .class("pb-subnav")
+          .attr("aria-label", "Sections")
+          .children(
+            h.div.class("pb-container").children(
+              subnav.map((item) =>
+                h.a
+                  .attrs({
+                    href: item.href,
+                    "aria-current": item.current === true ? "page" : undefined,
+                  })
+                  .children(item.label),
+              ),
             ),
+          ),
     ),
     h.main
       .class("pb-main")
       .attrs({ id: "main", tabindex: "-1" })
       .children(h.div.class("pb-container").children(options.children)),
   );
+};

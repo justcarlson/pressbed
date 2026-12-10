@@ -69,11 +69,8 @@ export const MAX_SWEEP_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
  */
 export const parseSweepInterval = (text: string): number | undefined => {
   const match = /^(\d{1,9})([smh]?)$/u.exec(text.trim().toLowerCase());
-  if (match === null) {
-    return undefined;
-  }
-  const unit = { "": 1000, s: 1000, m: 60_000, h: 3_600_000 }[match[2] ?? ""] ?? 1000;
-  const ms = Number(match[1]) * unit;
+  // No match gives NaN, which fails the range check.
+  const ms = Number(match?.[1]) * ({ m: 60_000, h: 3_600_000 }[match?.[2] ?? ""] ?? 1000);
   return ms >= MIN_SWEEP_INTERVAL_MS && ms <= MAX_SWEEP_INTERVAL_MS ? ms : undefined;
 };
 
@@ -103,16 +100,15 @@ export const loadPublicShareSettings = <E>(options: {
       return undefined;
     }
     const value = (suffix: string): string => values[suffix] ?? "";
-    const hostS = set("PUBLIC_HOST_S") ? value("PUBLIC_HOST_S") : value("PUBLIC_HOST");
-    const hostShare = set("PUBLIC_HOST_SHARE") ? value("PUBLIC_HOST_SHARE") : value("PUBLIC_HOST");
-    const missing: Array<string> = REQUIRED_SUFFIXES.filter((suffix) => !set(suffix));
-    if (hostS === "" || hostShare === "") {
-      missing.unshift(
-        ...(set("PUBLIC_HOST")
-          ? []
-          : ["PUBLIC_HOST (or both PUBLIC_HOST_S and PUBLIC_HOST_SHARE)"]),
-      );
-    }
+    const hostS = value("PUBLIC_HOST_S") || value("PUBLIC_HOST");
+    const hostShare = value("PUBLIC_HOST_SHARE") || value("PUBLIC_HOST");
+    // A host is missing only when PUBLIC_HOST is unset: it fills both.
+    const missing = [
+      ...(hostS === "" || hostShare === ""
+        ? ["PUBLIC_HOST (or both PUBLIC_HOST_S and PUBLIC_HOST_SHARE)"]
+        : []),
+      ...REQUIRED_SUFFIXES.filter((suffix) => !set(suffix)),
+    ];
     if (missing.length > 0) {
       return yield* Effect.fail(
         fail(
@@ -121,25 +117,21 @@ export const loadPublicShareSettings = <E>(options: {
       );
     }
 
-    let sweepIntervalMs: number | undefined;
-    if (set("PUBLIC_SWEEP_INTERVAL")) {
-      sweepIntervalMs = parseSweepInterval(value("PUBLIC_SWEEP_INTERVAL"));
-      if (sweepIntervalMs === undefined) {
-        return yield* Effect.fail(
-          fail(
-            "PRESSBED_PUBLIC_SWEEP_INTERVAL must be whole seconds or a count with s, m or h (for example 900, 15m, 1h), from 1 minute to 7 days",
-          ),
-        );
-      }
+    const sweepIntervalMs = parseSweepInterval(value("PUBLIC_SWEEP_INTERVAL"));
+    if (set("PUBLIC_SWEEP_INTERVAL") && sweepIntervalMs === undefined) {
+      return yield* Effect.fail(
+        fail(
+          "PRESSBED_PUBLIC_SWEEP_INTERVAL must be whole seconds or a count with s, m or h (for example 900, 15m, 1h), from 1 minute to 7 days",
+        ),
+      );
     }
 
     /** A secret file: a regular file with no group or other permission bit. */
     const readSecret = (suffix: string, what: string) =>
       Effect.gen(function* () {
         const path = expand(value(suffix));
-        const info = yield* fs
-          .stat(path)
-          .pipe(Effect.mapError(() => fail(`cannot read the ${what} file (PRESSBED_${suffix})`)));
+        const unreadable = () => fail(`cannot read the ${what} file (PRESSBED_${suffix})`);
+        const info = yield* fs.stat(path).pipe(Effect.mapError(unreadable));
         if (info.type !== "File") {
           return yield* Effect.fail(fail(`the ${what} file is not a regular file`));
         }
@@ -148,11 +140,7 @@ export const loadPublicShareSettings = <E>(options: {
             fail(`the ${what} file must not be readable by group or others (chmod 600)`),
           );
         }
-        const text = (yield* fs
-          .readFileString(path)
-          .pipe(
-            Effect.mapError(() => fail(`cannot read the ${what} file (PRESSBED_${suffix})`)),
-          )).trim();
+        const text = (yield* fs.readFileString(path).pipe(Effect.mapError(unreadable))).trim();
         if (text === "") {
           return yield* Effect.fail(fail(`the ${what} file is empty`));
         }
@@ -169,7 +157,7 @@ export const loadPublicShareSettings = <E>(options: {
     const derived = yield* derivePublicKeyFromPrivate(keyText).pipe(
       Effect.mapError(() => fail("the signing key is not an Ed25519 PKCS#8 key")),
     );
-    const kid = set("PUBLIC_SIGNING_KID") ? value("PUBLIC_SIGNING_KID") : derived.kid;
+    const kid = value("PUBLIC_SIGNING_KID") || derived.kid;
 
     let ring: ReadonlyArray<PublicKeyEntry> = [];
     if (set("PUBLIC_PUBLIC_KEYS_FILE")) {
@@ -180,38 +168,32 @@ export const loadPublicShareSettings = <E>(options: {
         Effect.mapError(() => fail("the public keys file is not a JSON array of {kid, publicKey}")),
       );
     }
-    const active = { kid, publicKey: derived.publicKey };
-    const conflict = ring.find(
-      (entry) => entry.kid === kid && entry.publicKey !== derived.publicKey,
-    );
-    if (conflict !== undefined) {
+    if (ring.some((entry) => entry.kid === kid && entry.publicKey !== derived.publicKey)) {
       return yield* Effect.fail(fail(`the public keys file has another key for the id ${kid}`));
     }
-    const seen = new Set<string>([kid]);
-    const publicKeys = [active];
-    for (const entry of ring) {
-      if (!seen.has(entry.kid)) {
-        seen.add(entry.kid);
-        publicKeys.push(entry);
-      }
-    }
+    // The active key first, then the first ring entry of every other id.
+    const publicKeys = [
+      { kid, publicKey: derived.publicKey },
+      ...ring.filter(
+        (entry, index) =>
+          entry.kid !== kid && ring.findIndex((other) => other.kid === entry.kid) === index,
+      ),
+    ];
 
     const sandboxOrigin = set("PUBLIC_SANDBOX_ORIGIN")
       ? value("PUBLIC_SANDBOX_ORIGIN").replace(/\/+$/u, "").toLowerCase()
       : undefined;
-    const aliasHosts = set("PUBLIC_ALIAS_HOSTS")
-      ? value("PUBLIC_ALIAS_HOSTS")
-          .split(",")
-          .map((item) => item.trim().toLowerCase())
-          .filter((item) => item !== "")
-      : undefined;
+    const aliasHosts = value("PUBLIC_ALIAS_HOSTS")
+      .split(",")
+      .map((item) => item.trim().toLowerCase())
+      .filter((item) => item !== "");
 
     const config = yield* Schema.decodeUnknownEffect(PublicConfig)({
       hosts: {
         s: hostS.toLowerCase(),
         share: hostShare.toLowerCase(),
       },
-      ...(aliasHosts !== undefined && aliasHosts.length > 0 ? { aliasHosts } : {}),
+      ...(aliasHosts.length > 0 ? { aliasHosts } : {}),
       ...(sandboxOrigin === undefined ? {} : { sandboxOrigin }),
       publicKeys,
     }).pipe(
@@ -230,14 +212,12 @@ export const loadPublicShareSettings = <E>(options: {
       );
     }
 
-    let apiBase: string | undefined;
-    if (set("PUBLIC_API_BASE")) {
-      const raw = value("PUBLIC_API_BASE").replace(/\/+$/u, "");
-      const parsed = URL.canParse(raw) ? new URL(raw) : undefined;
-      if (parsed === undefined || (parsed.protocol !== "https:" && parsed.protocol !== "http:")) {
-        return yield* Effect.fail(fail("PRESSBED_PUBLIC_API_BASE must be an http or https URL"));
-      }
-      apiBase = raw;
+    const apiBase = set("PUBLIC_API_BASE")
+      ? value("PUBLIC_API_BASE").replace(/\/+$/u, "")
+      : undefined;
+    const protocol = URL.canParse(apiBase ?? "") ? new URL(apiBase ?? "").protocol : "";
+    if (apiBase !== undefined && protocol !== "https:" && protocol !== "http:") {
+      return yield* Effect.fail(fail("PRESSBED_PUBLIC_API_BASE must be an http or https URL"));
     }
 
     return {

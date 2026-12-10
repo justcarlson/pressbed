@@ -9,7 +9,7 @@ import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { ToasterRelay, ToastProvider } from "effect/ui/kit";
 import { Icon } from "../icons.ts";
-import { buttonElement } from "./button.ts";
+import { buttonElement, defined } from "./button.ts";
 
 export interface PbToastHostOptions<M, C extends View.Children<M>> {
   readonly key?: string | undefined;
@@ -38,11 +38,9 @@ export const PbToastHost = <M, C extends View.Children<M> = []>(
   options: PbToastHostOptions<M, C> = {},
 ) =>
   ToastProvider(h, {
-    ...(options.key === undefined ? {} : { key: options.key }),
+    ...defined({ key: options.key }),
     props: {
-      ...(options.timeout === undefined ? {} : { timeout: options.timeout }),
-      ...(options.limit === undefined ? {} : { limit: options.limit }),
-      ...(options.topLayer === undefined ? {} : { topLayer: options.topLayer }),
+      ...defined({ timeout: options.timeout, limit: options.limit, topLayer: options.topLayer }),
       swipeDirections: ["right", "down"],
     },
     view: (toasts) =>
@@ -58,22 +56,21 @@ export const PbToastHost = <M, C extends View.Children<M> = []>(
                   toasts
                     .title({ element: h.strong.class("pb-toast-title"), toast })
                     .children(toast.title ?? ""),
-                  toast.description === undefined
-                    ? undefined
-                    : toasts
-                        .description({ element: h.p.class("pb-toast-description"), toast })
-                        .children(toast.description),
+                  toast.description !== undefined &&
+                    toasts
+                      .description({ element: h.p.class("pb-toast-description"), toast })
+                      .children(toast.description),
                 ),
-              options.action !== undefined && toast.type === options.action.type
-                ? toasts
-                    .action({
-                      element: buttonElement(h, { size: "sm" })
-                        .class("pb-toast-action")
-                        .on("click", options.action.onPress(toast)),
-                      toast,
-                    })
-                    .children(options.action.label)
-                : undefined,
+              options.action !== undefined &&
+                toast.type === options.action.type &&
+                toasts
+                  .action({
+                    element: buttonElement(h, { size: "sm" })
+                      .class("pb-toast-action")
+                      .on("click", options.action.onPress(toast)),
+                    toast,
+                  })
+                  .children(options.action.label),
               toasts
                 .close({
                   element: buttonElement(h, { variant: "ghost", size: "sm" })

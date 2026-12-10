@@ -18,6 +18,7 @@ import { readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { Signer } from "./crypto.ts";
+import { tryIfPresent } from "./ledger.ts";
 import type { PagesTarget } from "./pages-client.ts";
 import { ConfigError, PublicConfigJson } from "./schema.ts";
 import type { PublicConfig } from "./schema.ts";
@@ -26,11 +27,12 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 const fail = (message: string) => new ConfigError({ message });
 
-export const defaultConfigPath = (env: Env = process.env): string => {
-  const xdg = env["XDG_CONFIG_HOME"];
-  const root = xdg !== undefined && xdg !== "" ? xdg : join(env["HOME"] ?? homedir(), ".config");
-  return join(root, "pressbed-public", "config.json");
-};
+export const defaultConfigPath = (env: Env = process.env): string =>
+  join(
+    env["XDG_CONFIG_HOME"] || join(env["HOME"] ?? homedir(), ".config"),
+    "pressbed-public",
+    "config.json",
+  );
 
 const expandHome = (path: string, env: Env): string =>
   path === "~" || path.startsWith("~/") ? join(env["HOME"] ?? homedir(), path.slice(1)) : path;
@@ -68,38 +70,26 @@ export const configPath = (loaded: LoadedConfig, value: string, env: Env = proce
   return isAbsolute(expanded) ? expanded : join(loaded.dir, expanded);
 };
 
-/* oxlint-disable executor/no-try-catch-or-throw, executor/no-error-constructor -- the Node file-system adapter: one Effect.tryPromise, and the catch maps any throw to a ConfigError */
+const nonEmpty = (value: string | undefined): string | undefined =>
+  value === undefined || value.trim() === "" ? undefined : value.trim();
+
 /** Read a file that holds a secret. It must be private: no group or other permission bit. */
 const readPrivateFile = (
   path: string,
   what: string,
 ): Effect.Effect<string | undefined, ConfigError> =>
-  Effect.tryPromise({
-    try: async () => {
-      let info;
-      try {
-        info = await stat(path);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-        throw error;
-      }
-      if (!info.isFile()) throw new Error("not a file");
-      if ((info.mode & 0o077) !== 0) return "unsafe" as const;
-      return (await readFile(path, "utf8")).trim();
-    },
-    catch: () => fail(`The ${what} file cannot be read.`),
-  }).pipe(
-    Effect.flatMap((value) =>
-      value === "unsafe"
-        ? Effect.fail(fail(`The ${what} file must have mode 0600. Run: chmod 600 ${path}`))
-        : Effect.succeed(value === "" ? undefined : value),
-    ),
-  );
-
-/* oxlint-enable executor/no-try-catch-or-throw, executor/no-error-constructor */
-
-const nonEmpty = (value: string | undefined): string | undefined =>
-  value === undefined || value.trim() === "" ? undefined : value.trim();
+  Effect.gen(function* () {
+    const unreadable = () => fail(`The ${what} file cannot be read.`);
+    const info = yield* tryIfPresent(() => stat(path), unreadable);
+    if (info === undefined) return undefined;
+    if (!info.isFile()) return yield* unreadable();
+    if ((info.mode & 0o077) !== 0) {
+      return yield* fail(`The ${what} file must have mode 0600. Run: chmod 600 ${path}`);
+    }
+    return nonEmpty(
+      yield* Effect.tryPromise({ try: () => readFile(path, "utf8"), catch: unreadable }),
+    );
+  });
 
 /** The Pages target: account, project and API token, from the sources named at the top. */
 export const resolvePagesTarget = (
@@ -108,27 +98,26 @@ export const resolvePagesTarget = (
   apiBase?: string,
 ): Effect.Effect<PagesTarget, ConfigError> =>
   Effect.gen(function* () {
-    const sibling = (name: string) => readPrivateFile(join(loaded.dir, name), name);
-    const token =
-      nonEmpty(env["CF_PAGES_API_TOKEN"]) ??
-      nonEmpty(env["CLOUDFLARE_API_TOKEN"]) ??
-      (yield* sibling("cf-pages-api-token"));
-    const accountId =
-      nonEmpty(env["CF_PAGES_ACCOUNT_ID"]) ??
-      loaded.config.cloudflare?.accountId ??
-      (yield* sibling("cf-pages-account-id"));
-    const project =
-      nonEmpty(env["CF_PAGES_PROJECT_NAME"]) ??
-      loaded.config.cloudflare?.project ??
-      (yield* sibling("cf-pages-project-name"));
-    const missing = [
-      token === undefined ? "API token" : undefined,
-      accountId === undefined ? "account id" : undefined,
-      project === undefined ? "project name" : undefined,
-    ].filter(Predicate.isNotUndefined);
+    // The first set environment variable, else the config value, else the sibling file. The file
+    // is named for the first variable: `CF_PAGES_API_TOKEN` reads `cf-pages-api-token`.
+    const field = (configured: string | undefined, ...names: [string, ...string[]]) =>
+      Effect.gen(function* () {
+        const file = names[0].toLowerCase().replaceAll("_", "-");
+        const fromEnv = names.map((name) => nonEmpty(env[name])).find(Predicate.isNotUndefined);
+        return fromEnv ?? configured ?? (yield* readPrivateFile(join(loaded.dir, file), file));
+      });
+    const cloudflare = loaded.config.cloudflare;
+    const token = yield* field(undefined, "CF_PAGES_API_TOKEN", "CLOUDFLARE_API_TOKEN");
+    const accountId = yield* field(cloudflare?.accountId, "CF_PAGES_ACCOUNT_ID");
+    const project = yield* field(cloudflare?.project, "CF_PAGES_PROJECT_NAME");
     if (token === undefined || accountId === undefined || project === undefined) {
+      const missing = Object.entries({
+        "API token": token,
+        "account id": accountId,
+        "project name": project,
+      }).filter(([, value]) => value === undefined);
       return yield* fail(
-        `The Cloudflare Pages ${missing.join(", ")} not set. See the README for the three sources.`,
+        `The Cloudflare Pages ${missing.map(([label]) => label).join(", ")} not set. See the README for the three sources.`,
       );
     }
     if (!/^[A-Za-z0-9_-]+$/u.test(accountId) || !/^[a-z0-9][a-z0-9-]*$/u.test(project)) {

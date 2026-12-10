@@ -100,6 +100,20 @@ type Doc = { readonly name?: string; readonly description?: string };
 
 const e = (text: string): string => htmlEscape(text);
 
+/**
+ * HTML written over several source lines. Each line break and the indent after it are dropped
+ * from the template text, so a break goes only between tags. Interpolated values stay as they are.
+ * The tag is not named `html`: oxfmt would reformat the template as HTML and change the output.
+ */
+const markup = (strings: TemplateStringsArray, ...values: ReadonlyArray<string | number>): string =>
+  String.raw({ raw: strings.map((part) => part.replace(/\n */gu, "")) }, ...values);
+
+/** Each item through `render`, joined with no separator. */
+const each = <A>(items: ReadonlyArray<A>, render: (item: A, index: number) => string): string =>
+  items.map(render).join("");
+
+const when = (flag: boolean, text: string): string => (flag ? text : "");
+
 const rule = (selector: string, decls: ReadonlyArray<string>): string =>
   `${selector}{${decls.join(";")}}`;
 
@@ -119,84 +133,82 @@ const checked = (group: string, value: string): string => `.mx:has(#mx-${group}-
 
 const range1 = (n: number): ReadonlyArray<number> => Array.from({ length: n }, (_, i) => i + 1);
 
+/** The rules for one preset's stage. Later rules win at equal specificity, so the order matters. */
+const presetRules = (preset: string, all: ReturnType<typeof ids>): ReadonlyArray<string> => {
+  const stage = `.st-${preset}`;
+  const light = T.neutralTokens("theme", preset, S.LIGHT);
+  const dark = T.neutralTokens("theme", preset, S.DARK);
+  const more = checked("c", "more");
+  return [
+    rule(`.mx-dot.d-t-${preset}`, [
+      `background:linear-gradient(135deg,${light["background"]} 50%,${dark["background"]} 0)`,
+    ]),
+    rule(`${checked("t", preset)} ${stage}`, ["display:grid"]),
+    rule(stage, T.vizDecls("theme", preset, T.contextViz("theme", preset))),
+    ...all.v
+      .slice(1)
+      .map((viz) => rule(`${checked("v", viz)} ${stage}`, T.vizDecls("theme", preset, viz))),
+    ...all.a
+      .slice(1)
+      .map((accent) =>
+        rule(`${checked("a", accent)} ${stage}`, T.accentDecls("theme", preset, accent)),
+      ),
+    // One rule sets every ink for more contrast. It comes after the accent rules at equal specificity.
+    rule(`${more} ${stage}`, T.contrastDecls("theme", preset, undefined, undefined, "more")),
+    // Only these inks depend on the accent, so the two-:has rules set only them.
+    ...all.a.slice(1).map((accent) =>
+      rule(
+        `${more}${checked("a", accent)} ${stage}`,
+        T.contrastDecls("theme", preset, accent, undefined, "more").filter((decl) =>
+          ACCENT_INKS.some((ink) => decl.startsWith(`${ink}:`)),
+        ),
+      ),
+    ),
+  ];
+};
+
 let cachedMixerCss: string | undefined;
 
 /** Return the unlayered mixer rules. They beat the tp.tokens layer for the checked values. */
 export const mixerCss = (): string => {
   if (cachedMixerCss !== undefined) return cachedMixerCss;
   const all = ids();
-  const out: Array<string> = [];
-  for (const [role, ink] of ROLES) {
-    out.push(rule(`.r-${role}`, [`background:var(--${role})`, `color:var(--${ink})`]));
-  }
-  for (const i of range1(T.CHART_SLOTS)) {
-    out.push(
+  const accents = T.accents();
+  cachedMixerCss = [
+    ...ROLES.map(([role, ink]) =>
+      rule(`.r-${role}`, [`background:var(--${role})`, `color:var(--${ink})`]),
+    ),
+    ...range1(T.CHART_SLOTS).map((i) =>
       rule(`.mx-bar.c${i}`, [
         `background:var(--chart-${i})`,
         `block-size:${30 + ((i * 37) % 70)}%`,
       ]),
-    );
-  }
-  for (const ramp of ["seq", "div"]) {
-    for (const i of range1(T.RAMP_SLOTS)) {
-      out.push(rule(`.q-${ramp}-${i}`, [`background:var(--${ramp}-${i})`]));
-    }
-  }
-  const accents = T.accents();
-  for (const accent of sortedKeys(Object.keys(accents))) {
-    const doc = accents[accent];
-    if (doc === undefined) continue;
-    out.push(rule(`.mx-dot.d-${accent}`, [`background:light-dark(${doc.light},${doc.dark})`]));
-  }
-  for (const viz of all.v.slice(1)) {
-    const light = T.vizTokens("theme", PAGE_THEME, viz, S.LIGHT);
-    out.push(
-      rule(`.mx-dot.d-viz-${viz}`, [
+    ),
+    ...["seq", "div"].flatMap((ramp) =>
+      range1(T.RAMP_SLOTS).map((i) => rule(`.q-${ramp}-${i}`, [`background:var(--${ramp}-${i})`])),
+    ),
+    ...all.a.slice(1).flatMap((accent) => {
+      const doc = accents[accent];
+      return doc === undefined
+        ? []
+        : [rule(`.mx-dot.d-${accent}`, [`background:light-dark(${doc.light},${doc.dark})`])];
+    }),
+    ...all.v.slice(1).map((viz) => {
+      const light = T.vizTokens("theme", PAGE_THEME, viz, S.LIGHT);
+      return rule(`.mx-dot.d-viz-${viz}`, [
         `background:conic-gradient(${light["chart-1"]} 0 25%,${light["chart-2"]} 0 50%,` +
           `${light["chart-3"]} 0 75%,${light["chart-4"]} 0)`,
-      ]),
-    );
-  }
-  for (const preset of all.t) {
-    const stage = `.st-${preset}`;
-    const light = T.neutralTokens("theme", preset, S.LIGHT);
-    const dark = T.neutralTokens("theme", preset, S.DARK);
-    out.push(
-      rule(`.mx-dot.d-t-${preset}`, [
-        `background:linear-gradient(135deg,${light["background"]} 50%,${dark["background"]} 0)`,
-      ]),
-    );
-    out.push(rule(`${checked("t", preset)} ${stage}`, ["display:grid"]));
-    out.push(rule(stage, T.vizDecls("theme", preset, T.contextViz("theme", preset))));
-    for (const viz of all.v.slice(1)) {
-      out.push(rule(`${checked("v", viz)} ${stage}`, T.vizDecls("theme", preset, viz)));
-    }
-    for (const accent of all.a.slice(1)) {
-      out.push(rule(`${checked("a", accent)} ${stage}`, T.accentDecls("theme", preset, accent)));
-    }
-    // One rule sets every ink for more contrast. It comes after the accent rules at equal specificity.
-    out.push(
-      rule(
-        `${checked("c", "more")} ${stage}`,
-        T.contrastDecls("theme", preset, undefined, undefined, "more"),
+      ]);
+    }),
+    ...all.t.flatMap((preset) => presetRules(preset, all)),
+    rule(`${checked("m", "light")} .mx-stage`, ["color-scheme:light"]),
+    rule(`${checked("m", "dark")} .mx-stage`, ["color-scheme:dark"]),
+    ...Object.entries(all).flatMap(([group, values]) =>
+      values.map((value) =>
+        rule(`${checked(group, value)} .sn-${group}-${value}`, ["display:inline"]),
       ),
-    );
-    // Only these inks depend on the accent, so the two-:has rules set only them.
-    for (const accent of all.a.slice(1)) {
-      const decls = T.contrastDecls("theme", preset, accent, undefined, "more").filter((d) =>
-        (ACCENT_INKS as ReadonlyArray<string>).includes(d.split(":", 1)[0] ?? ""),
-      );
-      out.push(rule(`${checked("c", "more")}${checked("a", accent)} ${stage}`, decls));
-    }
-  }
-  out.push(rule(`${checked("m", "light")} .mx-stage`, ["color-scheme:light"]));
-  out.push(rule(`${checked("m", "dark")} .mx-stage`, ["color-scheme:dark"]));
-  for (const [group, values] of Object.entries(all)) {
-    for (const value of values) {
-      out.push(rule(`${checked(group, value)} .sn-${group}-${value}`, ["display:inline"]));
-    }
-  }
-  cachedMixerCss = out.join("");
+    ),
+  ].join("");
   return cachedMixerCss;
 };
 
@@ -205,68 +217,63 @@ const option = (
   value: string,
   label: string,
   isChecked: boolean,
-  dot?: string,
-): string => {
-  const mark = dot !== undefined ? `<span class="mx-dot ${dot}" aria-hidden="true"></span>` : "";
-  const state = isChecked ? " checked" : "";
-  return (
-    `<label class="mx-opt"><input type="radio" name="mx-${group}" id="mx-${group}-${value}" ` +
-    `value="${e(value)}"${state}>${mark}<span>${e(label)}</span></label>`
-  );
-};
+  dot = "",
+): string => markup`
+  <label class="mx-opt"><input type="radio" name="mx-${group}" id="mx-${group}-${value}" value="${e(value)}"
+  ${when(isChecked, " checked")}>${when(dot !== "", `<span class="mx-dot ${dot}" aria-hidden="true"></span>`)}
+  <span>${e(label)}</span></label>`;
 
-const group = (label: string, options: ReadonlyArray<string>): string =>
-  `<div class="mx-group" role="radiogroup" aria-label="${e(label)}">` +
-  `<span class="mx-legend">${e(label)}</span><div class="mx-opts">${options.join("")}</div></div>`;
+const group = (label: string, options: ReadonlyArray<string>): string => markup`
+  <div class="mx-group" role="radiogroup" aria-label="${e(label)}">
+  <span class="mx-legend">${e(label)}</span><div class="mx-opts">${options.join("")}</div></div>`;
 
-const stage = (preset: string, doc: Doc): string => {
-  const roles = ROLES.map(
-    ([role]) => `<div class="mx-role r-${role}">${e(role.replace("-surface", ""))}</div>`,
-  ).join("");
-  const seq = range1(T.RAMP_SLOTS)
-    .map((i) => `<span class="q-seq-${i}"></span>`)
-    .join("");
-  const div = range1(T.RAMP_SLOTS)
-    .map((i) => `<span class="q-div-${i}"></span>`)
-    .join("");
-  const bars = range1(T.CHART_SLOTS)
-    .map((i) => `<span class="mx-bar c${i}" title="chart-${i}"></span>`)
-    .join("");
-  return (
-    `<div class="mx-stage st-${e(preset)}" data-ui-theme="${e(preset)}" data-mixer-stage="${e(preset)}">` +
-    `<header><strong>${e(doc.name ?? preset)}</strong><span>${e(doc.description ?? "")}</span></header>` +
-    `<div class="mx-roles">${roles}</div>` +
-    '<div class="mx-row"><button data-slot="button" data-variant="primary" type="button" data-mixer-primary>Primary</button>' +
-    '<button data-slot="button" data-variant="secondary" type="button">Secondary</button>' +
-    '<button data-slot="button" data-variant="outline" type="button">Outline</button>' +
-    '<a class="mx-ink" href="#pigment">Primary ink link</a></div>' +
-    '<div class="mx-row"><span data-slot="badge" data-variant="success">Passing</span>' +
-    '<span data-slot="badge" data-variant="warning">At risk</span>' +
-    '<span data-slot="badge" data-variant="destructive">Blocked</span>' +
-    '<span data-slot="badge" data-variant="info">Note</span></div>' +
-    '<aside data-slot="callout" data-variant="info"><strong data-slot="callout-title">Solved contrast</strong>' +
-    "<p>Every role in this preset passes WCAG AA in light and dark mode.</p></aside>" +
-    `<div class="mx-viz" role="img" aria-label="Eight chart colors">${bars}</div>` +
-    `<div class="mx-ramp" role="img" aria-label="Sequential ramp">${seq}</div>` +
-    `<div class="mx-ramp" role="img" aria-label="Diverging ramp">${div}</div>` +
-    "</div>"
-  );
-};
+const stage = (preset: string, doc: Doc): string => markup`
+  <div class="mx-stage st-${e(preset)}" data-ui-theme="${e(preset)}" data-mixer-stage="${e(preset)}">
+  <header><strong>${e(doc.name ?? preset)}</strong><span>${e(doc.description ?? "")}</span></header>
+  <div class="mx-roles">
+  ${each(ROLES, ([role]) => `<div class="mx-role r-${role}">${e(role.replace("-surface", ""))}</div>`)}
+  </div>
+  <div class="mx-row"><button data-slot="button" data-variant="primary" type="button" data-mixer-primary>Primary</button>
+  <button data-slot="button" data-variant="secondary" type="button">Secondary</button>
+  <button data-slot="button" data-variant="outline" type="button">Outline</button>
+  <a class="mx-ink" href="#pigment">Primary ink link</a></div>
+  <div class="mx-row"><span data-slot="badge" data-variant="success">Passing</span>
+  <span data-slot="badge" data-variant="warning">At risk</span>
+  <span data-slot="badge" data-variant="destructive">Blocked</span>
+  <span data-slot="badge" data-variant="info">Note</span></div>
+  <aside data-slot="callout" data-variant="info"><strong data-slot="callout-title">Solved contrast</strong>
+  <p>Every role in this preset passes WCAG AA in light and dark mode.</p></aside>
+  <div class="mx-viz" role="img" aria-label="Eight chart colors">
+  ${each(range1(T.CHART_SLOTS), (i) => `<span class="mx-bar c${i}" title="chart-${i}"></span>`)}
+  </div>
+  <div class="mx-ramp" role="img" aria-label="Sequential ramp">
+  ${each(range1(T.RAMP_SLOTS), (i) => `<span class="q-seq-${i}"></span>`)}
+  </div>
+  <div class="mx-ramp" role="img" aria-label="Diverging ramp">
+  ${each(range1(T.RAMP_SLOTS), (i) => `<span class="q-div-${i}"></span>`)}
+  </div>
+  </div>`;
+
+/** The `<html>` attribute each mixer group sets, after the default choice. */
+const SNIPPET_ATTRS = [
+  ["a", "accent"],
+  ["v", "viz"],
+  ["m", "mode"],
+  ["c", "contrast"],
+] as const;
 
 const snippet = (): string => {
   const all = ids();
-  const parts: Array<string> = ['&lt;html data-ui-theme="'];
-  parts.push(...all.t.map((p) => `<span class="sn sn-t-${p}">${p}</span>`));
-  parts.push('"');
-  parts.push(
-    ...all.a.slice(1).map((a) => `<span class="sn sn-a-${a}"> data-ui-accent="${a}"</span>`),
-  );
-  parts.push(...all.v.slice(1).map((v) => `<span class="sn sn-v-${v}"> data-ui-viz="${v}"</span>`));
-  parts.push(
-    ...["light", "dark"].map((m) => `<span class="sn sn-m-${m}"> data-ui-mode="${m}"</span>`),
-  );
-  parts.push('<span class="sn sn-c-more"> data-ui-contrast="more"</span>&gt;');
-  return `<pre class="mx-snippet" aria-label="HTML for this choice"><code>${parts.join("")}</code></pre>`;
+  return markup`
+    <pre class="mx-snippet" aria-label="HTML for this choice"><code>&lt;html data-ui-theme="
+    ${each(all.t, (preset) => `<span class="sn sn-t-${preset}">${preset}</span>`)}"
+    ${each(SNIPPET_ATTRS, ([key, attr]) =>
+      each(
+        all[key].slice(1),
+        (value) => `<span class="sn sn-${key}-${value}"> data-ui-${attr}="${value}"</span>`,
+      ),
+    )}
+    &gt;</code></pre>`;
 };
 
 export const mixerHtml = (): string => {
@@ -274,8 +281,6 @@ export const mixerHtml = (): string => {
   const accents = T.accents();
   const viz = T.vizSets();
   const presetIds = sortedKeys(presets.keys());
-  const accentIds = sortedKeys(Object.keys(accents));
-  const vizIds = sortedKeys(Object.keys(viz));
   const controls = [
     group(
       "Preset",
@@ -283,11 +288,15 @@ export const mixerHtml = (): string => {
     ),
     group("Accent", [
       option("a", "none", "Preset accent", true),
-      ...accentIds.map((a) => option("a", a, accents[a]?.name ?? a, false, `d-${a}`)),
+      ...sortedKeys(Object.keys(accents)).map((a) =>
+        option("a", a, accents[a]?.name ?? a, false, `d-${a}`),
+      ),
     ]),
     group("Viz set", [
       option("v", "default", "Preset viz", true),
-      ...vizIds.map((v) => option("v", v, viz[v]?.name ?? v, false, `d-viz-${v}`)),
+      ...sortedKeys(Object.keys(viz)).map((v) =>
+        option("v", v, viz[v]?.name ?? v, false, `d-viz-${v}`),
+      ),
     ]),
     group(
       "Mode",
@@ -298,230 +307,191 @@ export const mixerHtml = (): string => {
       S.CONTRASTS.map((c) => option("c", c, title(c), c === "normal")),
     ),
   ];
-  const stages = presetIds
-    .map((p) => {
-      const doc = presets.get(p);
-      return doc === undefined ? "" : stage(p, doc);
-    })
-    .join("");
-  return (
-    '<section id="pigment" class="mx" aria-labelledby="pigment-title">' +
-    '<h2 id="pigment-title">Pigment mixer</h2>' +
-    '<p class="g-lede">Pick a preset, an accent, a viz set, a mode and a contrast level. ' +
-    `${presets.size} presets, ${Object.keys(accents).length} accents and ${Object.keys(viz).length} viz sets, all solved for WCAG. ` +
-    "Copy the html tag to use the same choice on your page.</p>" +
-    `<div class="mx-controls">${controls.join("")}</div>` +
-    `${snippet()}<div class="mx-stages">${stages}</div></section>`
-  );
+  return markup`
+    <section id="pigment" class="mx" aria-labelledby="pigment-title">
+    <h2 id="pigment-title">Pigment mixer</h2>
+    <p class="g-lede">Pick a preset, an accent, a viz set, a mode and a contrast level. ${presets.size} presets, ${Object.keys(accents).length} accents and ${Object.keys(viz).length} viz sets, all solved for WCAG. Copy the html tag to use the same choice on your page.</p>
+    <div class="mx-controls">${controls.join("")}</div>
+    ${snippet()}<div class="mx-stages">${each(presetIds, (p) => stage(p, presets.get(p) ?? {}))}</div></section>`;
 };
 
-const item = (entry: RegistryItem, live: boolean): string => {
-  const tags: Array<string> = [];
-  const lists: ReadonlyArray<readonly [string, ReadonlyArray<string> | undefined]> = [
-    ["Variants", entry.variants],
-    ["Sizes", entry.sizes],
-    ["Subslots", entry.subslots],
-  ];
-  for (const [label, values] of lists) {
-    if (values !== undefined && values.length > 0) {
-      tags.push(`<p>${label}: ${e(values.join(", "))}</p>`);
-    }
-  }
-  const body = live ? `<div class="g-live">${entry.markup}</div>` : "";
-  return (
-    `<article class="g-item" id="slot-${e(entry.slot)}" data-gallery-slot="${e(entry.slot)}">` +
-    `<h3><code>${e(entry.slot)}</code></h3><p>${e(entry.summary)}</p>${tags.join("")}${body}` +
-    `<details><summary>Markup</summary><pre><code>${e(entry.markup)}</code></pre></details>` +
-    "</article>"
-  );
-};
+/** The tag lists a catalog card shows, when the entry has any: label and field. */
+const TAG_LISTS = { Variants: "variants", Sizes: "sizes", Subslots: "subslots" } as const;
 
-const catalogSection = (
-  category: string,
-  heading: string,
-  lede: string,
-  live: boolean,
-  anchor?: string,
-): string => {
+const tagLine = (label: string, values: ReadonlyArray<string> = []): string =>
+  when(values.length > 0, `<p>${label}: ${e(values.join(", "))}</p>`);
+
+const item = (entry: RegistryItem, live: boolean): string => markup`
+  <article class="g-item" id="slot-${e(entry.slot)}" data-gallery-slot="${e(entry.slot)}">
+  <h3><code>${e(entry.slot)}</code></h3><p>${e(entry.summary)}</p>
+  ${each(Object.entries(TAG_LISTS), ([label, key]) => tagLine(label, entry[key]))}
+  ${when(live, `<div class="g-live">${entry.markup}</div>`)}
+  <details><summary>Markup</summary><pre><code>${e(entry.markup)}</code></pre></details>
+  </article>`;
+
+/** The catalog sections: category, anchor, heading, lede and whether the cards draw live slots. */
+const CATALOG_SECTIONS = [
+  [
+    "primitives",
+    "primitives",
+    "Primitives",
+    "Each card shows the live slot and its copyable markup.",
+    true,
+  ],
+  ["blocks", "blocks", "Blocks", "Plan blocks for briefs, decisions and reviews.", true],
+  [
+    "wireframes",
+    "catalog",
+    "Wireframe slots",
+    "Markup for every wireframe slot. The live frames are above.",
+    false,
+  ],
+] as const;
+
+const catalogSection = ([
+  category,
+  id,
+  heading,
+  lede,
+  live,
+]: (typeof CATALOG_SECTIONS)[number]): string => {
   const items = catalog().items.filter((i) => i.category === category);
-  const cards = items.map((i) => item(i, live)).join("");
-  const id = anchor ?? category;
-  return (
-    `<section id="${id}" aria-labelledby="${id}-title">` +
-    `<h2 id="${id}-title">${e(heading)} (${items.length})</h2><p class="g-lede">${e(lede)}</p>` +
-    `<div class="g-grid">${cards}</div></section>`
-  );
+  return markup`
+    <section id="${id}" aria-labelledby="${id}-title">
+    <h2 id="${id}-title">${e(heading)} (${items.length})</h2><p class="g-lede">${e(lede)}</p>
+    <div class="g-grid">${each(items, (i) => item(i, live))}</div></section>`;
 };
 
-const app = (label: string): string => {
-  const rows: ReadonlyArray<readonly [string, string, string, string]> = [
-    ["A", "Ada", "9:41", "Reader fits 382 by 580"],
-    ["G", "Grace", "8:15", "Brief needs short screens"],
-    ["L", "Linus", "Mon", "Dashboard is next"],
-  ];
-  const body = rows
-    .map(
-      ([i, n, t, s]) =>
-        `<div data-slot="list-row"><span data-part="icon" data-shape="round">${i}</span>` +
-        `<span data-part="title">${n}</span><span data-part="meta">${t}</span>` +
-        `<span data-part="subtitle">${s}</span><span data-part="chevron"></span></div>`,
-    )
-    .join("");
-  const tabs =
-    '<span aria-current="page"><span data-part="icon">I</span>Inbox</span>' +
-    '<span><span data-part="icon">P</span>Plans</span><span><span data-part="icon">R</span>Reviews</span>';
-  return (
-    '<div data-slot="app-shell"><header data-slot="app-bar">' +
-    '<button type="button" data-part="action" aria-label="Back">‹</button>' +
-    `<span data-part="title">${e(label)}</span>` +
-    '<button type="button" data-part="action" aria-label="More">⋯</button></header>' +
-    `<nav data-slot="sidebar" aria-label="Sections"><span data-part="title">Pressbed</span>${tabs}</nav>` +
-    `<div data-part="body"><div data-slot="search"><span data-part="placeholder">Search plans</span></div>${body}</div>` +
-    `<nav data-slot="tab-bar" aria-label="Tabs">${tabs}</nav></div>`
-  );
-};
+const APP_ROWS = [
+  ["A", "Ada", "9:41", "Reader fits 382 by 580"],
+  ["G", "Grace", "8:15", "Brief needs short screens"],
+  ["L", "Linus", "Mon", "Dashboard is next"],
+] as const;
 
-const frame = (device: string, label: string): string =>
-  `<div data-slot="device-frame" data-device="${device}" aria-label="${e(label)}">` +
-  `<div data-slot="device-screen">${app("Inbox")}</div></div>`;
+const APP_TABS = markup`
+  <span aria-current="page"><span data-part="icon">I</span>Inbox</span>
+  <span><span data-part="icon">P</span>Plans</span><span><span data-part="icon">R</span>Reviews</span>`;
 
-const seg = (
-  name: string,
-  ctl: string,
-  label: string,
-  values: ReadonlyArray<readonly [string, string]>,
-): string => {
-  const opts = values
-    .map(
-      ([v, text], i) =>
-        `<label><input type="radio" name="${name}" data-ctl="${ctl}" value="${v}"${i === 0 ? " checked" : ""}>` +
-        `${e(text)}</label>`,
-    )
-    .join("");
-  return (
-    `<div data-part="group" role="radiogroup" aria-label="${e(label)}">` +
-    `<span data-part="legend">${e(label)}</span><span data-part="seg">${opts}</span></div>`
-  );
-};
+const app = (label: string): string => markup`
+  <div data-slot="app-shell"><header data-slot="app-bar">
+  <button type="button" data-part="action" aria-label="Back">‹</button>
+  <span data-part="title">${e(label)}</span>
+  <button type="button" data-part="action" aria-label="More">⋯</button></header>
+  <nav data-slot="sidebar" aria-label="Sections"><span data-part="title">Pressbed</span>${APP_TABS}</nav>
+  <div data-part="body"><div data-slot="search"><span data-part="placeholder">Search plans</span></div>
+  ${each(
+    APP_ROWS,
+    ([icon, name, time, subtitle]) => markup`
+      <div data-slot="list-row"><span data-part="icon" data-shape="round">${icon}</span>
+      <span data-part="title">${name}</span><span data-part="meta">${time}</span>
+      <span data-part="subtitle">${subtitle}</span><span data-part="chevron"></span></div>`,
+  )}
+  </div>
+  <nav data-slot="tab-bar" aria-label="Tabs">${APP_TABS}</nav></div>`;
 
-const mockupStage = (): string => {
-  const controls = [
-    seg("ui-stage-fidelity", "fidelity", "Fidelity", [
-      ["wire", "Wire"],
-      ["graphite", "Hi-fi"],
-    ]),
-    seg("ui-stage-mode", "mode", "Mode", [
-      ["auto", "Auto"],
-      ["light", "Light"],
-      ["dark", "Dark"],
-    ]),
-    seg("ui-stage-viewport", "viewport", "Viewport", STAGE_VIEWPORTS),
-    seg("ui-stage-view", "view", "Compare", [
-      ["side", "Side by side"],
-      ["before", "Before"],
-      ["after", "After"],
-    ]),
-  ].join("");
-  const panes = ["before", "after"].map((pane) => {
-    const variants = ["wire", "graphite"]
-      .map(
-        (theme) =>
-          `<div data-variant="${theme}" data-ui-theme="${theme}">` +
-          STAGE_VIEWPORTS.map(([d]) => frame(d, `${title(pane)} ${d}`)).join("") +
-          "</div>",
-      )
-      .join("");
-    return (
-      `<div data-part="pane" data-pane="${pane}"><div data-part="caption">${title(pane)}</div>` +
-      `${variants}</div>`
-    );
-  });
-  return (
-    `<div data-slot="mockup-stage"><div data-part="controls">${controls}</div>` +
-    `<div data-part="preview"><div data-part="panes">${panes.join("")}</div></div></div>`
-  );
-};
+const frame = (device: string, label: string): string => markup`
+  <div data-slot="device-frame" data-device="${device}" aria-label="${e(label)}">
+  <div data-slot="device-screen">${app("Inbox")}</div></div>`;
 
-export const wireframesHtml = (): string => {
-  const figures = FRAMES.map(
-    ([d, size, text, ruler]) =>
-      `<figure data-example="${d}"><figcaption><strong>${d}</strong> ${size}. ${e(text)}</figcaption>` +
-      `<div data-slot="ruler-mark" style="--ruler:${ruler}">${size.split(" ")[0]} pt</div>` +
-      `${frame(d, `${d} device frame`)}</figure>`,
-  ).join("");
-  return (
-    '<section id="wireframes" aria-labelledby="wireframes-title">' +
-    '<h2 id="wireframes-title">Wireframes</h2>' +
-    '<p class="g-lede">Device frames shrink to fit the page. The app layout follows the screen, not the page.</p>' +
-    `<div class="g-frames">${figures}</div>` +
-    '<h3>Mockup stage</h3><p class="g-lede">Compare wire and graphite fidelity with four radio switches.</p>' +
-    `${mockupStage()}</section>`
-  );
-};
+/** The mockup stage's radio groups: input name, control, legend and choices, first one checked. */
+const STAGE_CONTROLS: ReadonlyArray<readonly [string, string, string, Record<string, string>]> = [
+  ["ui-stage-fidelity", "fidelity", "Fidelity", { wire: "Wire", graphite: "Hi-fi" }],
+  ["ui-stage-mode", "mode", "Mode", { auto: "Auto", light: "Light", dark: "Dark" }],
+  ["ui-stage-viewport", "viewport", "Viewport", Object.fromEntries(STAGE_VIEWPORTS)],
+  ["ui-stage-view", "view", "Compare", { side: "Side by side", before: "Before", after: "After" }],
+];
+
+const seg = ([name, ctl, label, choices]: (typeof STAGE_CONTROLS)[number]): string => markup`
+  <div data-part="group" role="radiogroup" aria-label="${e(label)}">
+  <span data-part="legend">${e(label)}</span><span data-part="seg">
+  ${each(
+    Object.entries(choices),
+    ([value, text], i) => markup`
+      <label><input type="radio" name="${name}" data-ctl="${ctl}" value="${value}"${when(i === 0, " checked")}>
+      ${e(text)}</label>`,
+  )}
+  </span></div>`;
+
+const pane = (side: string): string => markup`
+  <div data-part="pane" data-pane="${side}"><div data-part="caption">${title(side)}</div>
+  ${each(
+    ["wire", "graphite"],
+    (theme) => markup`
+      <div data-variant="${theme}" data-ui-theme="${theme}">
+      ${each(STAGE_VIEWPORTS, ([device]) => frame(device, `${title(side)} ${device}`))}
+      </div>`,
+  )}
+  </div>`;
+
+const mockupStage = (): string => markup`
+  <div data-slot="mockup-stage"><div data-part="controls">${each(STAGE_CONTROLS, seg)}</div>
+  <div data-part="preview"><div data-part="panes">${each(["before", "after"], pane)}</div></div></div>`;
+
+export const wireframesHtml = (): string => markup`
+  <section id="wireframes" aria-labelledby="wireframes-title">
+  <h2 id="wireframes-title">Wireframes</h2>
+  <p class="g-lede">Device frames shrink to fit the page. The app layout follows the screen, not the page.</p>
+  <div class="g-frames">
+  ${each(
+    FRAMES,
+    ([device, size, text, ruler]) => markup`
+      <figure data-example="${device}"><figcaption><strong>${device}</strong> ${size}. ${e(text)}</figcaption>
+      <div data-slot="ruler-mark" style="--ruler:${ruler}">${size.slice(0, size.indexOf(" "))} pt</div>
+      ${frame(device, `${device} device frame`)}</figure>`,
+  )}
+  </div>
+  <h3>Mockup stage</h3><p class="g-lede">Compare wire and graphite fidelity with four radio switches.</p>
+  ${mockupStage()}</section>`;
+
+const NAV = [
+  ["pigment", "Pigment"],
+  ["primitives", "Primitives"],
+  ["blocks", "Blocks"],
+  ["wireframes", "Wireframes"],
+  ["catalog", "Wireframe slots"],
+  ["cli", "CLI"],
+] as const;
+
+/** The header's catalog counts: category and the noun after its count. */
+const COUNTS = { primitives: "primitives", blocks: "blocks", wireframes: "wireframe slots" };
 
 const header = (base: string): string => {
   const items = catalog().items;
-  const count = (c: string): number => items.filter((i) => i.category === c).length;
-  const nav = (
-    [
-      ["pigment", "Pigment"],
-      ["primitives", "Primitives"],
-      ["blocks", "Blocks"],
-      ["wireframes", "Wireframes"],
-      ["catalog", "Wireframe slots"],
-      ["cli", "CLI"],
-    ] as const
-  )
-    .map(([i, t]) => `<a href="#${i}">${t}</a>`)
-    .join("");
-  return (
-    '<header data-slot="doc-header">' +
-    `<p data-slot="doc-eyebrow">Pressbed UI ${e(UI_VERSION)}</p>` +
-    '<h1 data-slot="doc-title">Pressbed UI</h1>' +
-    '<p data-slot="doc-subtitle">Zero-JS primitives, plan blocks and wireframes with solved color. ' +
-    "Add one meta tag and the bundler ships only what the page uses.</p>" +
-    `<ul data-slot="doc-meta"><li>${count("primitives")} primitives</li><li>${count("blocks")} blocks</li>` +
-    `<li>${count("wireframes")} wireframe slots</li><li><a href="${base}/">Pressbed home</a></li></ul>` +
-    `</header><nav class="g-nav" aria-label="Sections">${nav}</nav>`
-  );
+  return markup`
+    <header data-slot="doc-header">
+    <p data-slot="doc-eyebrow">Pressbed UI ${e(UI_VERSION)}</p>
+    <h1 data-slot="doc-title">Pressbed UI</h1>
+    <p data-slot="doc-subtitle">Zero-JS primitives, plan blocks and wireframes with solved color. Add one meta tag and the bundler ships only what the page uses.</p>
+    <ul data-slot="doc-meta">
+    ${each(Object.entries(COUNTS), ([category, noun]) => `<li>${items.filter((i) => i.category === category).length} ${noun}</li>`)}
+    <li><a href="${base}/">Pressbed home</a></li></ul>
+    </header><nav class="g-nav" aria-label="Sections">${each(NAV, ([id, text]) => `<a href="#${id}">${text}</a>`)}</nav>`;
 };
 
-const cli = (): string =>
-  '<section id="cli" aria-labelledby="cli-title"><h2 id="cli-title">Command line</h2>' +
-  '<p class="g-lede">The same catalog works offline. The commands need no server and no network.</p>' +
-  `<pre data-slot="code"><code>${e(CLI)}</code></pre></section>`;
+const cli = (): string => markup`
+  <section id="cli" aria-labelledby="cli-title"><h2 id="cli-title">Command line</h2>
+  <p class="g-lede">The same catalog works offline. The commands need no server and no network.</p>
+  <pre data-slot="code"><code>${e(CLI)}</code></pre></section>`;
 
 /** Return the gallery page before the bundler adds Pressbed UI CSS. */
 export const sourceHtml = (baseUrl = ""): string => {
-  const base = e(baseUrl.replace(/\/+$/, ""));
+  const [primitives, blocks, slots] = CATALOG_SECTIONS.map(catalogSection);
   const body = [
-    header(base),
+    header(e(baseUrl.replace(/\/+$/, ""))),
     mixerHtml(),
-    catalogSection(
-      "primitives",
-      "Primitives",
-      "Each card shows the live slot and its copyable markup.",
-      true,
-    ),
-    catalogSection("blocks", "Blocks", "Plan blocks for briefs, decisions and reviews.", true),
+    primitives,
+    blocks,
     wireframesHtml(),
-    catalogSection(
-      "wireframes",
-      "Wireframe slots",
-      "Markup for every wireframe slot. The live frames are above.",
-      false,
-      "catalog",
-    ),
+    slots,
     cli(),
-  ].join("");
-  return (
-    `<!doctype html><html lang="en" data-ui-theme="${PAGE_THEME}"><head><meta charset="utf-8">` +
-    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' +
-    '<meta name="pressbed-ui" content="1"><title>Pressbed UI</title>' +
-    `<style>${GALLERY_CSS}${mixerCss()}</style></head>` +
-    // The icon cards point at symbols in this sprite. Without it they draw nothing.
-    `<body>${Effect.runSync(iconSprite())}<main class="g">${body}</main></body></html>`
-  );
+  ];
+  // The icon cards point at symbols in the sprite. Without it they draw nothing.
+  return markup`
+    <!doctype html><html lang="en" data-ui-theme="${PAGE_THEME}"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="pressbed-ui" content="1"><title>Pressbed UI</title>
+    <style>${GALLERY_CSS}${mixerCss()}</style></head>
+    <body>${Effect.runSync(iconSprite())}<main class="g">${body.join("")}</main></body></html>`;
 };
 
 /** Python keeps `@lru_cache(maxsize=4)`: the base URL is request-derived, so the cache stays small. */
@@ -530,18 +500,12 @@ const rendered = new Map<string, string>();
 
 /** Return the bundled gallery page. The catalog never changes at run time, so recent pages are cached. */
 export const renderGallery = (baseUrl = ""): string => {
-  const hit = rendered.get(baseUrl);
-  if (hit !== undefined) {
-    // Move to the newest slot, so the oldest entry is the least recently used.
-    rendered.delete(baseUrl);
-    rendered.set(baseUrl, hit);
-    return hit;
-  }
-  const page = bundle(sourceHtml(baseUrl), "standalone")[0];
+  const page = rendered.get(baseUrl) ?? bundle(sourceHtml(baseUrl), "standalone")[0];
+  // Move the page to the newest slot, so the first key is the least recently used.
+  rendered.delete(baseUrl);
   rendered.set(baseUrl, page);
-  if (rendered.size > CACHE_SIZE) {
-    const oldest = rendered.keys().next();
-    if (oldest.done !== true) rendered.delete(oldest.value);
+  for (const oldest of [...rendered.keys()].slice(0, -CACHE_SIZE)) {
+    rendered.delete(oldest);
   }
   return page;
 };

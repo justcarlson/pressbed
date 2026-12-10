@@ -5,11 +5,10 @@
  * A draft fetch sends the API key only to the server the operator named. A draft URL must be on
  * that same server, so a pasted link can never send the key somewhere else.
  */
-/* oxlint-disable executor/no-try-catch-or-throw, executor/no-error-constructor -- the Node file-system adapter: each walk step throws inside one Effect.tryPromise, and the catch maps it to a PrepError */
 import { Effect, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { lstat, readFile, readdir } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, join, posix } from "node:path";
 import type { SourcePage } from "./html-prep.ts";
 import { PrepError } from "./schema.ts";
 
@@ -28,53 +27,54 @@ const extensionOf = (name: string): string => {
   return dot <= 0 ? "" : name.slice(dot).toLowerCase();
 };
 
-const readPage = (path: string, relative: string): Effect.Effect<SourcePage, PrepError> =>
-  Effect.tryPromise({
-    try: async () => {
-      const info = await lstat(path);
-      if (!info.isFile()) throw new Error("not a file");
-      if (info.size > MAX_SOURCE_BYTES) throw new Error("too large");
-      return { path: relative, content: await readFile(path, "utf8") };
-    },
-    catch: () => fail(`The file ${relative} cannot be read, or it is larger than 5 MiB.`),
-  });
+const tryFs = <A>(run: () => Promise<A>, error: () => PrepError): Effect.Effect<A, PrepError> =>
+  Effect.tryPromise({ try: run, catch: error });
 
-const walk = async (
+const readPage = (path: string, relative: string): Effect.Effect<SourcePage, PrepError> => {
+  const unreadable = () => fail(`The file ${relative} cannot be read, or it is larger than 5 MiB.`);
+  return tryFs(() => lstat(path), unreadable).pipe(
+    Effect.filterOrFail((info) => info.isFile() && info.size <= MAX_SOURCE_BYTES, unreadable),
+    Effect.andThen(tryFs(() => readFile(path, "utf8"), unreadable)),
+    Effect.map((content) => ({ path: relative, content })),
+  );
+};
+
+const walkFailed = () =>
+  fail(`The folder cannot be read, or it holds more than ${MAX_SOURCE_FILES} pages.`);
+
+/**
+ * Collect the page files under `root`, sorted per folder. `lstat` does not follow a symbolic link,
+ * so a link (which could point out of the folder) is neither a folder nor a file and is skipped.
+ */
+const walk = (
   root: string,
   relative: string,
   depth: number,
   out: string[],
-): Promise<void> => {
-  const names = (await readdir(join(root, relative))).sort();
-  for (const name of names) {
-    if (name.startsWith(".") || SKIPPED_FOLDERS.has(name)) continue;
-    const next = relative === "" ? name : `${relative}/${name}`;
-    const info = await lstat(join(root, next));
-    // A symbolic link could point out of the folder. Skip it.
-    if (info.isSymbolicLink()) continue;
-    if (info.isDirectory()) {
-      if (depth < MAX_DEPTH) await walk(root, next, depth + 1, out);
-    } else if (info.isFile() && PAGE_EXTENSIONS.has(extensionOf(name))) {
-      out.push(next);
-      if (out.length > MAX_SOURCE_FILES) throw new Error("too many files");
+): Effect.Effect<void, PrepError> =>
+  Effect.gen(function* () {
+    const names = yield* tryFs(() => readdir(join(root, relative)), walkFailed);
+    for (const name of names.sort()) {
+      if (name.startsWith(".") || SKIPPED_FOLDERS.has(name)) continue;
+      const next = posix.join(relative, name);
+      const info = yield* tryFs(() => lstat(join(root, next)), walkFailed);
+      if (info.isDirectory()) {
+        if (depth < MAX_DEPTH) yield* walk(root, next, depth + 1, out);
+      } else if (info.isFile() && PAGE_EXTENSIONS.has(extensionOf(name))) {
+        out.push(next);
+        if (out.length > MAX_SOURCE_FILES) return yield* walkFailed();
+      }
     }
-  }
-};
+  });
 
 /** What a local path is: a file, a folder or nothing. */
 export const pathKind = (path: string): Effect.Effect<"file" | "directory" | "none"> =>
-  Effect.promise(async () => {
-    try {
-      const info = await lstat(path);
-      return info.isDirectory()
-        ? ("directory" as const)
-        : info.isFile()
-          ? ("file" as const)
-          : ("none" as const);
-    } catch {
-      return "none" as const;
-    }
-  });
+  Effect.tryPromise(() => lstat(path)).pipe(
+    Effect.map((info) =>
+      info.isDirectory() ? ("directory" as const) : info.isFile() ? ("file" as const) : "none",
+    ),
+    Effect.orElseSucceed(() => "none" as const),
+  );
 
 /** Read a `.html`, `.md` or `.txt` file, or every such file in a folder. */
 export const readLocalSources = (
@@ -90,16 +90,11 @@ export const readLocalSources = (
       return [yield* readPage(path, basename(path))];
     }
     const names: string[] = [];
-    yield* Effect.tryPromise({
-      try: () => walk(path, "", 0, names),
-      catch: () =>
-        fail(`The folder cannot be read, or it holds more than ${MAX_SOURCE_FILES} pages.`),
-    });
+    yield* walk(path, "", 0, names);
     if (names.length === 0) return yield* fail("The folder holds no .html, .md or .txt file.");
-    return yield* Effect.all(
-      names.map((name) => readPage(join(path, name), name)),
-      { concurrency: 8 },
-    );
+    return yield* Effect.forEach(names, (name) => readPage(join(path, name), name), {
+      concurrency: 8,
+    });
   });
 
 // --- Private drafts ----------------------------------------------------------------------------
@@ -108,11 +103,7 @@ const DraftSource = Schema.Struct({
   pages: Schema.Array(Schema.Struct({ path: Schema.String, html: Schema.String })),
 });
 
-const isLoopback = (hostname: string): boolean =>
-  hostname === "localhost" ||
-  hostname === "127.0.0.1" ||
-  hostname === "[::1]" ||
-  hostname === "::1";
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
 /** Check a server URL. It must use HTTPS. Plain HTTP works only for a loopback host. */
 export const normalizeServer = (value: string): Effect.Effect<URL, PrepError> =>
@@ -121,7 +112,8 @@ export const normalizeServer = (value: string): Effect.Effect<URL, PrepError> =>
       try: () => new URL(value),
       catch: () => fail("The server URL is not valid."),
     });
-    if (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopback(url.hostname))) {
+    const loopbackHttp = url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname);
+    if (url.protocol !== "https:" && !loopbackHttp) {
       return yield* fail(
         "The server URL must use HTTPS. Plain HTTP works only for a loopback host.",
       );
@@ -159,6 +151,12 @@ export interface DraftAccess {
   readonly apiKey: string;
 }
 
+const STATUS_MESSAGES = new Map([
+  [401, "The server refused the API key for this draft."],
+  [403, "The server refused the API key for this draft."],
+  [404, "The server has no such draft."],
+]);
+
 /** Fetch the source pages of a private draft. The bearer key goes only to `access.server`. */
 export const fetchDraftSources = (
   value: string,
@@ -178,10 +176,8 @@ export const fetchDraftSources = (
     const body = yield* Effect.scoped(
       Effect.gen(function* () {
         const response = yield* client.execute(request);
-        if (response.status === 401 || response.status === 403) {
-          return yield* fail("The server refused the API key for this draft.");
-        }
-        if (response.status === 404) return yield* fail("The server has no such draft.");
+        const refused = STATUS_MESSAGES.get(response.status);
+        if (refused !== undefined) return yield* fail(refused);
         if (response.status < 200 || response.status >= 300) {
           return yield* fail(`The server answered with status ${response.status}.`);
         }

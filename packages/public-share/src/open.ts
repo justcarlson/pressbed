@@ -11,38 +11,28 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { mkdir, readFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { decryptEnvelope } from "./crypto.ts";
-import {
-  DOC_KEY_RE,
-  CryptoError,
-  PbEnvelopeV1,
-  SHARE_ID_RE,
-  UsageError,
-  allShareHosts,
-} from "./schema.ts";
+import { DOC_KEY_RE, CryptoError, PbEnvelopeV1, UsageError, allShareHosts } from "./schema.ts";
 import type { ArchivePayloadV1, PublicConfig } from "./schema.ts";
 import { atomicWrite } from "./ledger.ts";
 
 const usage = (message: string) => new UsageError({ message });
-const isCryptoError = Schema.is(CryptoError);
 const MAX_PAGE_BYTES = 32 * 1024 * 1024;
 const ENVELOPE_RE = /<script type="application\/json" id="pb-envelope">([\s\S]*?)<\/script>/u;
 
 /** The envelope block of a share page or a capsule file. */
 export const extractEnvelope = (html: string): Effect.Effect<PbEnvelopeV1, CryptoError> =>
-  Effect.gen(function* () {
-    const match = ENVELOPE_RE.exec(html);
-    if (match?.[1] === undefined) {
-      return yield* new CryptoError({
-        reason: "format",
-        message: "The page holds no Pressbed envelope.",
-      });
-    }
-    return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(PbEnvelopeV1))(match[1]).pipe(
-      Effect.mapError(
-        () => new CryptoError({ reason: "format", message: "The envelope is not valid." }),
+  Effect.fromNullishOr(ENVELOPE_RE.exec(html)?.[1]).pipe(
+    Effect.mapError(
+      () => new CryptoError({ reason: "format", message: "The page holds no Pressbed envelope." }),
+    ),
+    Effect.flatMap((json) =>
+      Schema.decodeUnknownEffect(Schema.fromJsonString(PbEnvelopeV1))(json).pipe(
+        Effect.mapError(
+          () => new CryptoError({ reason: "format", message: "The envelope is not valid." }),
+        ),
       ),
-    );
-  });
+    ),
+  );
 
 export interface ParsedTarget {
   readonly kind: "url" | "file";
@@ -95,39 +85,30 @@ const fetchPage = (
     // signature check anyway, but a clear error is better.
     if (!allShareHosts(config).includes(url.host.toLowerCase()))
       return yield* usage("The share URL is not on the configured share host.");
-    const match = /^\/s\/([A-Za-z0-9_-]{22})\/?$/u.exec(url.pathname);
-    if (match?.[1] === undefined || !SHARE_ID_RE.test(match[1]))
+    if (!/^\/s\/[A-Za-z0-9_-]{22}\/?$/u.test(url.pathname))
       return yield* usage("The share URL has no valid share id.");
+    const fetchFailed = () =>
+      new CryptoError({ reason: "format", message: "The share page could not be fetched." });
     const client = HttpClient.withScope(yield* HttpClient.HttpClient);
     return yield* Effect.scoped(
       Effect.gen(function* () {
-        const response = yield* client.execute(HttpClientRequest.get(url.href));
-        if (response.status !== 200) {
+        const response = yield* client
+          .execute(HttpClientRequest.get(url.href))
+          .pipe(Effect.mapError(fetchFailed));
+        if (response.status !== 200)
           return yield* new CryptoError({
             reason: "format",
             message: `The host answered with status ${response.status}.`,
           });
-        }
-        return yield* response.text;
+        return yield* response.text.pipe(Effect.mapError(fetchFailed));
       }),
-    ).pipe(
-      Effect.mapError((error) =>
-        isCryptoError(error)
-          ? error
-          : new CryptoError({ reason: "format", message: "The share page could not be fetched." }),
-      ),
     );
   });
 
 const readCapsule = (path: string): Effect.Effect<string, UsageError> =>
-  Effect.tryPromise({
-    try: () => readFile(path, "utf8"),
-    catch: () => usage("The capsule file cannot be read."),
-  }).pipe(
-    Effect.filterOrFail(
-      (text) => text.length <= MAX_PAGE_BYTES,
-      () => usage("The capsule file cannot be read."),
-    ),
+  Effect.tryPromise(() => readFile(path, "utf8")).pipe(
+    Effect.filterOrFail((text) => text.length <= MAX_PAGE_BYTES),
+    Effect.mapError(() => usage("The capsule file cannot be read.")),
   );
 
 /** Fetch, verify and decrypt. It fails closed on any wrong key, passphrase, signature or expiry. */

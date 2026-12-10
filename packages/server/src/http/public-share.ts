@@ -88,6 +88,13 @@ interface JobFailure {
 
 const failure = (code: string, error: string): JobFailure => ({ code, error });
 
+/** A request the service did not start, with its HTTP status. */
+const refused = <const S extends number, const C extends string>(
+  status: S,
+  code: C,
+  error: string,
+) => ({ _tag: "Refused", status, code, error }) as const;
+
 const isUsageError = Schema.is(UsageError);
 const isPrepError = Schema.is(PrepError);
 
@@ -131,26 +138,19 @@ export const itemOf = (settings: PublicShareSettings, entry: LedgerEntry): Publi
 const isLive = (entry: LedgerEntry): boolean =>
   entry.status === "active" || entry.status === "revoking";
 
-/** True when a sweep at `now` deploys: something expires or ages out, or a tombstone is owed. */
-const sweepDeploys = (ledger: Ledger, now: Date): boolean =>
-  ledger.entries.some(
-    (entry) =>
-      (entry.status === "active" &&
-        entry.expiresAt !== null &&
-        Date.parse(entry.expiresAt) < now.getTime()) ||
-      (entry.status === "tombstoned" &&
-        entry.tombstoneUntil !== undefined &&
-        Date.parse(entry.tombstoneUntil) < now.getTime()) ||
-      (entry.status === "revoking" && entry.tombstoneDeployed !== true),
-  );
+const owesTombstone = (entry: LedgerEntry): boolean =>
+  entry.status === "revoking" && entry.tombstoneDeployed !== true;
 
-/** True when revoking `entries` deploys: one is still active, or owes its tombstone. */
-const revokeDeploys = (entries: ReadonlyArray<LedgerEntry>): boolean =>
-  entries.some(
+/** True when a sweep at `now` deploys: something expires or ages out, or a tombstone is owed. */
+const sweepDeploys = (ledger: Ledger, now: Date): boolean => {
+  const past = (iso: string | null | undefined) => Date.parse(iso ?? "") < now.getTime();
+  return ledger.entries.some(
     (entry) =>
-      entry.status === "active" ||
-      (entry.status === "revoking" && entry.tombstoneDeployed !== true),
+      (entry.status === "active" && past(entry.expiresAt)) ||
+      (entry.status === "tombstoned" && past(entry.tombstoneUntil)) ||
+      owesTombstone(entry),
   );
+};
 
 /** Accepted TTLs: `none`, or 1 to 90 days. */
 const TTL_RE = /^(?:none|[1-9]d|[1-8][0-9]d|90d)$/u;
@@ -193,6 +193,11 @@ export const makePublicShare = (
     /** Drafts deleted while this server runs. A create job for one of them stops before it deploys. */
     const deletedDrafts = new Set<string>();
 
+    const entryOf = (shareId: string) =>
+      readLedger(settings.stateDir).pipe(
+        Effect.map((ledger) => ledger.entries.find((item) => item.shareId === shareId)),
+      );
+
     const ledgerOrEmpty = readLedger(settings.stateDir).pipe(
       Effect.catch(() => Effect.succeed<Ledger>({ version: 1, entries: [] })),
     );
@@ -200,13 +205,13 @@ export const makePublicShare = (
     const unfinished = (job: Job): boolean => job.status === "pending" || job.status === "running";
 
     /** True while a job that can add, change or revoke a share has not ended. */
-    const shareJobRunning = (draftId?: string): boolean => {
-      for (const job of jobs.values()) {
-        if (job.kind === "sweep" || !unfinished(job)) continue;
-        if (draftId === undefined || job.draftId === draftId) return true;
-      }
-      return false;
-    };
+    const shareJobRunning = (draftId?: string): boolean =>
+      [...jobs.values()].some(
+        (job) =>
+          job.kind !== "sweep" &&
+          unfinished(job) &&
+          (draftId === undefined || job.draftId === draftId),
+      );
 
     /** Drop finished jobs older than the TTL, then the oldest finished jobs over the cap. */
     const prune = (): boolean => {
@@ -221,19 +226,12 @@ export const makePublicShare = (
       return jobs.size < MAX_JOBS;
     };
 
-    const busy = {
-      _tag: "Refused",
-      status: 429,
-      code: "too_many_jobs",
-      error: "Too many internet-link jobs are running. Try again in a minute.",
-    } as const;
-
-    const readOnlyRefusal = {
-      _tag: "Refused",
-      status: 503,
-      code: "read_only",
-      error: "Pressbed is read-only. Try again later.",
-    } as const;
+    const busy = refused(
+      429,
+      "too_many_jobs",
+      "Too many internet-link jobs are running. Try again in a minute.",
+    );
+    const readOnlyRefusal = refused(503, "read_only", "Pressbed is read-only. Try again later.");
 
     type Started =
       | { readonly _tag: "Started"; readonly jobId: string }
@@ -309,55 +307,56 @@ export const makePublicShare = (
       incrementMonthlyDeploys(settings.stateDir, now()).pipe(Effect.asVoid),
     );
 
+    /** Count a deploy when revoking the `keep` shares deploys: one is active or owes a tombstone. */
+    const countRevoke = (keep: (entry: LedgerEntry) => boolean) =>
+      readLedger(settings.stateDir).pipe(
+        Effect.flatMap((ledger) =>
+          ledger.entries.some(
+            (entry) => keep(entry) && (entry.status === "active" || owesTombstone(entry)),
+          )
+            ? countDeploy
+            : Effect.void,
+        ),
+      );
+
     const budgetLeft = readCounters(settings.stateDir).pipe(
       Effect.map((counters) => monthlyDeploysOf(counters, now()) < MONTHLY_DEPLOY_BUDGET),
       Effect.catch(() => Effect.succeed(false)),
     );
 
-    const budgetRefusal = {
-      _tag: "Refused",
-      status: 429,
-      code: "deploy_budget_exceeded",
-      error: "The monthly deployment budget is used up. Revoking still works.",
-    } as const;
+    const budgetRefusal = refused(
+      429,
+      "deploy_budget_exceeded",
+      "The monthly deployment budget is used up. Revoking still works.",
+    );
 
     const create = (request: CreateRequest): Effect.Effect<CreateOutcome> =>
       Effect.gen(function* () {
-        const refuse = (status: number, code: string, error: string): CreateOutcome => ({
-          _tag: "Refused",
-          status,
-          code,
-          error,
-        });
-        if (!TTL_RE.test(request.ttl)) {
-          return refuse(400, "invalid_request", "expiry must be none or 1d to 90d.");
-        }
+        const invalid = (error: string) => refused(400, "invalid_request", error);
+        if (!TTL_RE.test(request.ttl)) return invalid("expiry must be none or 1d to 90d.");
         if (request.mode === "public") {
           if (request.passphrase !== undefined) {
-            return refuse(400, "invalid_request", "A public page has no passphrase.");
+            return invalid("A public page has no passphrase.");
           }
           if (request.slug !== undefined && !PUBLIC_SLUG_RE.test(request.slug)) {
-            return refuse(
-              400,
-              "invalid_request",
+            return invalid(
               "The slug must be lower case letters, digits and hyphens, at most 63 characters.",
             );
           }
         } else if (request.passphrase !== undefined && request.passphrase.length > MAX_PASSPHRASE) {
-          return refuse(400, "invalid_request", "The passphrase is too long.");
+          return invalid("The passphrase is too long.");
         }
-        for (const token of request.allowedFindings) {
-          const rule = token.split(":", 1)[0] ?? "";
-          if (!FINDING_RE.test(token) || !topologyRules.has(rule)) {
-            return refuse(
-              400,
-              "invalid_finding_token",
-              "allowedFindings must be <rule>:<hash8> tokens of topology rules.",
-            );
-          }
+        const validToken = (token: string) =>
+          FINDING_RE.test(token) && topologyRules.has(token.split(":", 1)[0] ?? "");
+        if (!request.allowedFindings.every(validToken)) {
+          return refused(
+            400,
+            "invalid_finding_token",
+            "allowedFindings must be <rule>:<hash8> tokens of topology rules.",
+          );
         }
         if (request.mode === "public" && request.allowedFindings.length > 0) {
-          return refuse(400, "invalid_request", "A public page takes no acknowledged findings.");
+          return invalid("A public page takes no acknowledged findings.");
         }
 
         // The pre-scan runs here, before the 202, on the same text that the job publishes.
@@ -368,7 +367,7 @@ export const makePublicShare = (
           Effect.catchTag("PrepError", (error) => Effect.succeed(error.message)),
         );
         if (typeof prepared === "string") {
-          return refuse(422, "prepare_failed", prepared);
+          return refused(422, "prepare_failed", prepared);
         }
         const allowed = new Set(request.mode === "e2ee" ? request.allowedFindings : []);
         const blocked: Array<ScanFinding> = findAll(prepared.pages, settings.rules)
@@ -383,6 +382,45 @@ export const makePublicShare = (
           return { _tag: "Blocked", findings: blocked } as const;
         }
         if (!(yield* budgetLeft)) return budgetRefusal;
+
+        /** Count the deploy, publish, then record the share on the job. */
+        const publish = (job: Job) =>
+          Effect.gen(function* () {
+            yield* countDeploy;
+            const fields = {
+              doc: prepared,
+              hostKey: request.hostKey,
+              ttl: request.ttl,
+              signer: settings.signer,
+              rules: settings.rules,
+              draftId: request.draftId,
+              draftVersion: request.draftVersion,
+              createdByAccountId: request.accountId,
+            };
+            const shareId =
+              request.mode === "e2ee"
+                ? yield* publishE2ee(ops, {
+                    ...fields,
+                    passphrase: request.passphrase || undefined,
+                    allowedFindings: request.allowedFindings,
+                  }).pipe(
+                    Effect.map((result) => {
+                      job.oneTimeUrl = `${result.url}#k=${result.key}`;
+                      return result.shareId;
+                    }),
+                  )
+                : yield* publishPublic(ops, {
+                    ...fields,
+                    slug: request.slug,
+                    replace: request.replace,
+                    expectedDraftId: request.draftId,
+                  }).pipe(Effect.map((result) => result.shareId));
+            const entry = yield* entryOf(shareId);
+            if (entry !== undefined) {
+              job.share = itemOf(settings, entry);
+              yield* request.onCreated(job.share);
+            }
+          });
 
         return yield* start(
           {
@@ -400,52 +438,8 @@ export const makePublicShare = (
               if (!(yield* budgetLeft)) {
                 return yield* Effect.fail(failure(budgetRefusal.code, budgetRefusal.error));
               }
-              yield* countDeploy;
-              const fields = {
-                doc: prepared,
-                hostKey: request.hostKey,
-                ttl: request.ttl,
-                signer: settings.signer,
-                rules: settings.rules,
-                draftId: request.draftId,
-                draftVersion: request.draftVersion,
-                createdByAccountId: request.accountId,
-              };
-              const shareId =
-                request.mode === "e2ee"
-                  ? yield* publishE2ee(ops, {
-                      ...fields,
-                      passphrase:
-                        request.passphrase === undefined || request.passphrase === ""
-                          ? undefined
-                          : request.passphrase,
-                      allowedFindings: request.allowedFindings,
-                    }).pipe(
-                      Effect.map((result) => {
-                        job.oneTimeUrl = `${result.url}#k=${result.key}`;
-                        return result.shareId;
-                      }),
-                    )
-                  : yield* publishPublic(ops, {
-                      ...fields,
-                      slug: request.slug,
-                      replace: request.replace,
-                      expectedDraftId: request.draftId,
-                    }).pipe(Effect.map((result) => result.shareId));
-              const ledger = yield* readLedger(settings.stateDir);
-              const entry = ledger.entries.find((item) => item.shareId === shareId);
-              if (entry !== undefined) {
-                job.share = itemOf(settings, entry);
-                yield* request.onCreated(job.share);
-              }
-            }).pipe(
-              Effect.provide(httpLayer),
-              Effect.mapError((error) =>
-                "code" in error && "error" in error && typeof error.code === "string"
-                  ? (error as JobFailure)
-                  : toFailure(error),
-              ),
-            ),
+              yield* publish(job).pipe(Effect.provide(httpLayer), Effect.mapError(toFailure));
+            }),
         );
       });
 
@@ -456,12 +450,7 @@ export const makePublicShare = (
           (item) => item.shareId === request.shareId && item.draftId === request.draftId,
         );
         if (entry === undefined || !isLive(entry)) {
-          return {
-            _tag: "Refused",
-            status: 404,
-            code: "not_found",
-            error: "That internet link was not found.",
-          } as const;
+          return refused(404, "not_found", "That internet link was not found.");
         }
         return yield* start(
           {
@@ -472,14 +461,9 @@ export const makePublicShare = (
           },
           (job) =>
             Effect.gen(function* () {
-              const current = (yield* readLedger(settings.stateDir)).entries.filter(
-                (item) => item.shareId === request.shareId,
-              );
-              if (revokeDeploys(current)) yield* countDeploy;
+              yield* countRevoke((item) => item.shareId === request.shareId);
               yield* revoke(ops, request.shareId);
-              const after = (yield* readLedger(settings.stateDir)).entries.find(
-                (item) => item.shareId === request.shareId,
-              );
+              const after = yield* entryOf(request.shareId);
               if (after !== undefined) {
                 job.share = itemOf(settings, after);
                 if (entry.status === "active") yield* request.onRevoked(job.share);
@@ -512,10 +496,7 @@ export const makePublicShare = (
           { kind: "revoke-draft", draftId, admin: true },
           () =>
             Effect.gen(function* () {
-              const current = (yield* readLedger(settings.stateDir)).entries.filter(
-                (entry) => entry.draftId === draftId,
-              );
-              if (revokeDeploys(current)) yield* countDeploy;
+              yield* countRevoke((entry) => entry.draftId === draftId);
               yield* revokeByDraft(ops, draftId);
             }).pipe(
               Effect.provide(httpLayer),
@@ -530,22 +511,20 @@ export const makePublicShare = (
         );
       });
 
-    const sweepJob: Effect.Effect<RevokeOutcome> = Effect.gen(function* () {
-      return yield* start({ kind: "sweep", admin: true }, (job) =>
-        Effect.gen(function* () {
-          if (sweepDeploys(yield* readLedger(settings.stateDir), now())) yield* countDeploy;
-          const result = yield* sweep(ops);
-          job.metrics = {
-            expired: result.expired,
-            dropped: result.dropped,
-            pending: result.pending,
-            active: result.active,
-            tombstones: result.tombstones,
-            expiredSweptTotal: result.expiredSweptTotal,
-          };
-        }).pipe(Effect.provide(httpLayer), Effect.mapError(toFailure)),
-      );
-    });
+    const sweepJob: Effect.Effect<RevokeOutcome> = start({ kind: "sweep", admin: true }, (job) =>
+      Effect.gen(function* () {
+        if (sweepDeploys(yield* readLedger(settings.stateDir), now())) yield* countDeploy;
+        const result = yield* sweep(ops);
+        job.metrics = {
+          expired: result.expired,
+          dropped: result.dropped,
+          pending: result.pending,
+          active: result.active,
+          tombstones: result.tombstones,
+          expiredSweptTotal: result.expiredSweptTotal,
+        };
+      }).pipe(Effect.provide(httpLayer), Effect.mapError(toFailure)),
+    );
 
     const jobView = (jobId: string, scopeOf: JobScope): Effect.Effect<JobView | undefined> =>
       Effect.sync(() => {

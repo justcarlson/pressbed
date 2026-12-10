@@ -44,7 +44,6 @@ import {
 } from "./ops.ts";
 import type { Ops } from "./ops.ts";
 import { fetchDraftSources, normalizeServer, pathKind, readLocalSources } from "./sources.ts";
-import type { SourcePage } from "./html-prep.ts";
 import {
   ConfigError,
   CryptoError,
@@ -75,21 +74,6 @@ export const EXIT_FAILED = 1;
 export const EXIT_USAGE = 2;
 export const EXIT_SCAN_BLOCKED = 3;
 
-const COMMANDS = [
-  "publish-public",
-  "revoke-public",
-  "sweep-expired",
-  "open",
-  "export-capsule",
-  "list-public",
-  "keygen",
-  "deploy-sandbox",
-] as const;
-type Command = (typeof COMMANDS)[number];
-
-const isCommand = (value: string): value is Command =>
-  (COMMANDS as ReadonlyArray<string>).includes(value);
-
 const OPTION_TABLE = {
   config: { type: "string" },
   "state-dir": { type: "string" },
@@ -114,40 +98,35 @@ const OPTION_TABLE = {
   kid: { type: "string" },
 } as const;
 
-const COMMON = ["config", "state-dir", "json", "help"] as const;
-const ALLOWED: Readonly<Record<Command, ReadonlyArray<string>>> = {
-  "publish-public": [
-    ...COMMON,
-    "ttl",
-    "public",
-    "slug",
-    "replace",
-    "entry",
-    "theme",
-    "draft",
-    "base-url",
-    "allow-finding",
-    "passphrase-stdin",
-    "i-approve-public-sharing",
-  ],
-  "revoke-public": [...COMMON],
+type Option = keyof typeof OPTION_TABLE;
+
+const COMMON: ReadonlyArray<Option> = ["config", "state-dir", "json", "help"];
+/** The options of a sealed document, from a file or a draft. */
+const SEALED: ReadonlyArray<Option> = [
+  ...COMMON,
+  "ttl",
+  "entry",
+  "theme",
+  "draft",
+  "base-url",
+  "allow-finding",
+  "passphrase-stdin",
+];
+/** The options each command takes. Its keys are the commands. */
+const ALLOWED = {
+  "publish-public": [...SEALED, "public", "slug", "replace", "i-approve-public-sharing"],
+  "revoke-public": COMMON,
   "sweep-expired": [...COMMON, "prom-file", "prom-prefix"],
   open: [...COMMON, "key-stdin", "url-stdin", "passphrase-stdin", "out"],
-  "export-capsule": [
-    ...COMMON,
-    "ttl",
-    "entry",
-    "theme",
-    "draft",
-    "base-url",
-    "allow-finding",
-    "passphrase-stdin",
-    "out",
-  ],
-  "list-public": [...COMMON],
+  "export-capsule": [...SEALED, "out"],
+  "list-public": COMMON,
   keygen: [...COMMON, "kid", "out"],
-  "deploy-sandbox": [...COMMON],
-};
+  "deploy-sandbox": COMMON,
+} satisfies Record<string, ReadonlyArray<Option>>;
+type Command = keyof typeof ALLOWED;
+
+const isCommand = (value: string): value is Command => Object.hasOwn(ALLOWED, value);
+const NO_ARGUMENT: ReadonlyArray<string> = ["sweep-expired", "list-public", "keygen"];
 
 export const USAGE = `pressbed-public <command> [options]
 
@@ -172,29 +151,20 @@ With --public, it publishes the document in clear text (Mode 2).
 
 const usage = (message: string) => new UsageError({ message });
 
-interface Failure {
-  readonly code: string;
-  readonly message: string;
-  readonly exit: number;
-  readonly details: ReadonlyArray<string>;
-}
-
-const isUsage = Schema.is(UsageError);
 const isScanBlocked = Schema.is(ScanBlockedError);
-/** The other typed errors. Each one has a short code for `--json` output. */
-const OTHER_ERRORS: ReadonlyArray<
-  readonly [string, (value: unknown) => value is { message: string }]
+/** The other typed errors. Each one has a short code for `--json` output and an exit code. */
+const KNOWN_ERRORS: ReadonlyArray<
+  readonly [string, (value: unknown) => value is { message: string }, number]
 > = [
-  ["crypto", Schema.is(CryptoError)],
-  ["config", Schema.is(ConfigError)],
-  ["ledger", Schema.is(LedgerError)],
-  ["prep", Schema.is(PrepError)],
-  ["pages", Schema.is(PagesError)],
+  ["usage", Schema.is(UsageError), EXIT_USAGE],
+  ["crypto", Schema.is(CryptoError), EXIT_FAILED],
+  ["config", Schema.is(ConfigError), EXIT_FAILED],
+  ["ledger", Schema.is(LedgerError), EXIT_FAILED],
+  ["prep", Schema.is(PrepError), EXIT_FAILED],
+  ["pages", Schema.is(PagesError), EXIT_FAILED],
 ];
 
-const describeFailure = (thrown: unknown): Failure => {
-  if (isUsage(thrown))
-    return { code: "usage", message: thrown.message, exit: EXIT_USAGE, details: [] };
+const describeFailure = (thrown: unknown) => {
   if (isScanBlocked(thrown)) {
     // The findings hold a rule, a hash, a line and a page. Never the matched value.
     const details = thrown.findings.map(
@@ -202,66 +172,67 @@ const describeFailure = (thrown: unknown): Failure => {
     );
     return { code: "scanblocked", message: thrown.message, exit: EXIT_SCAN_BLOCKED, details };
   }
-  for (const [code, matches] of OTHER_ERRORS) {
-    if (matches(thrown)) return { code, message: thrown.message, exit: EXIT_FAILED, details: [] };
+  for (const [code, matches, exit] of KNOWN_ERRORS) {
+    if (matches(thrown)) return { code, message: thrown.message, exit, details: [] };
   }
   return { code: "unexpected", message: "The command failed.", exit: EXIT_FAILED, details: [] };
 };
 
 // --- Helpers -----------------------------------------------------------------------------------
 
-type Values = ReturnType<
-  typeof parseArgs<{ options: typeof OPTION_TABLE; allowPositionals: true; strict: true }>
->["values"];
+const parse = (args: ReadonlyArray<string>) =>
+  parseArgs({ args: [...args], options: OPTION_TABLE, allowPositionals: true, strict: true });
 
-interface Context {
-  readonly command: Command;
-  readonly values: Values;
-  readonly positionals: ReadonlyArray<string>;
+type Context = ReturnType<typeof parse> & {
   readonly env: Env;
   readonly io: Io;
   readonly now: () => Date;
-  readonly stdin: () => Promise<ReadonlyArray<string>>;
-}
-
-const line = (value: string | undefined, what: string): Effect.Effect<string, UsageError> =>
-  value === undefined || value === ""
-    ? Effect.fail(usage(`${what} is missing from stdin.`))
-    : Effect.succeed(value);
-
-const lazyStdin = (io: Io): (() => Promise<ReadonlyArray<string>>) => {
-  let cached: Promise<ReadonlyArray<string>> | undefined;
-  return () => {
-    cached ??= io.readStdin().then((text) => text.split(/\r?\n/u));
-    return cached;
-  };
+  /** The next line of stdin. */
+  readonly take: (what: string) => Effect.Effect<string, UsageError>;
 };
 
-const onePositional = (context: Context, what: string): Effect.Effect<string, UsageError> => {
-  const [first, ...rest] = context.positionals;
-  if (first === undefined) return Effect.fail(usage(`Give ${what}.`));
-  if (rest.length > 0) return Effect.fail(usage("Too many arguments."));
-  return Effect.succeed(first);
+const nonEmpty = (value: string | undefined): string | undefined => value || undefined;
+
+/** Stdin is read once, when a line is first taken. The lines come in a fixed order. */
+const stdinLines = (io: Io): Context["take"] => {
+  let lines: Promise<ReadonlyArray<string>> | undefined;
+  let next = 0;
+  return (what) =>
+    Effect.tryPromise({
+      try: () => (lines ??= io.readStdin().then((text) => text.split(/\r?\n/u))),
+      catch: () => usage("Stdin cannot be read."),
+    }).pipe(
+      Effect.flatMap((all) =>
+        Effect.fromNullishOr(nonEmpty(all[next++])).pipe(
+          Effect.mapError(() => usage(`${what} is missing from stdin.`)),
+        ),
+      ),
+    );
 };
 
-const stdinPassphrase = (context: Context): Effect.Effect<string | undefined, UsageError> =>
-  context.values["passphrase-stdin"] !== true
-    ? Effect.succeed(undefined)
-    : Effect.tryPromise({ try: context.stdin, catch: () => usage("Stdin cannot be read.") }).pipe(
-        Effect.flatMap((lines) => line(lines[0], "The passphrase")),
+const fromStdin = (
+  context: Context,
+  flag: "url-stdin" | "key-stdin" | "passphrase-stdin",
+  what: string,
+): Effect.Effect<string | undefined, UsageError> =>
+  context.values[flag] === true ? context.take(what) : Effect.undefined;
+
+const onePositional = (context: Context, what: string): Effect.Effect<string, UsageError> =>
+  context.positionals.length > 1
+    ? Effect.fail(usage("Too many arguments."))
+    : Effect.fromNullishOr(context.positionals[0]).pipe(
+        Effect.mapError(() => usage(`Give ${what}.`)),
       );
 
 const loadConfigFor = (context: Context) => loadConfig(context.values.config, context.env);
 
 const stateDirOf = (context: Context): string =>
-  context.values["state-dir"] === undefined
-    ? defaultStateDir(context.env)
-    : resolve(context.values["state-dir"]);
+  resolve(context.values["state-dir"] ?? defaultStateDir(context.env));
 
 /** The Pages API base can move only to HTTPS or a loopback host, so the token cannot go to plain HTTP. */
 const apiBaseOf = (env: Env): Effect.Effect<string | undefined, ConfigError> => {
-  const value = env["PRESSBED_PUBLIC_CF_API_BASE"];
-  if (value === undefined || value === "") return Effect.succeed(undefined);
+  const value = nonEmpty(env["PRESSBED_PUBLIC_CF_API_BASE"]);
+  if (value === undefined) return Effect.undefined;
   return normalizeServer(value).pipe(
     Effect.map((url) => url.href.replace(/\/+$/u, "")),
     Effect.mapError(
@@ -284,12 +255,38 @@ const opsFor = (context: Context, loaded: LoadedConfig) =>
     } satisfies Ops;
   });
 
-const nonEmpty = (value: string | undefined): string | undefined =>
-  value === undefined || value === "" ? undefined : value;
+const opsOf = (context: Context) =>
+  loadConfigFor(context).pipe(Effect.flatMap((loaded) => opsFor(context, loaded)));
 
 /** Scheme and host of a URL, lower case. Text that is not a URL stands for itself. */
 const originOf = (value: string): string =>
   URL.canParse(value) ? new URL(value).origin.toLowerCase() : value.trim().toLowerCase();
+
+/** The pages of a private draft, read with the API key in the environment. */
+const draftPages = (context: Context, source: string) =>
+  Effect.gen(function* () {
+    const envServer = nonEmpty(
+      context.env["PRESSBED_BASE_URL"] ?? context.env["TAILPLAN_BASE_URL"],
+    );
+    const server = nonEmpty(context.values["base-url"] ?? envServer);
+    const apiKey = nonEmpty(context.env["PRESSBED_API_KEY"] ?? context.env["TAILPLAN_API_KEY"]);
+    if (server === undefined) {
+      return yield* usage(
+        "No such path. For a private draft, give --base-url or set PRESSBED_BASE_URL.",
+      );
+    }
+    // The key in the environment belongs to the server the environment names. Never send it to
+    // another origin, whatever the flag says.
+    if (originOf(server) !== originOf(envServer ?? server)) {
+      return yield* usage(
+        "--base-url is not the server that PRESSBED_BASE_URL names, so the API key in the environment is not sent there. Make them match.",
+      );
+    }
+    if (apiKey === undefined) {
+      return yield* usage("For a private draft, set PRESSBED_API_KEY in the environment.");
+    }
+    return yield* fetchDraftSources(source, { server, apiKey });
+  });
 
 /** Read the source, from a local path or a private draft, and make it a document. */
 const documentFrom = (
@@ -298,42 +295,34 @@ const documentFrom = (
 ): Effect.Effect<PreparedDoc, unknown, HttpClient.HttpClient> =>
   Effect.gen(function* () {
     const local = context.values.draft === true ? "none" : yield* pathKind(source);
-    let pages: ReadonlyArray<SourcePage>;
-    if (local !== "none") {
-      pages = yield* readLocalSources(source);
-    } else {
-      const flagServer = context.values["base-url"];
-      const envServer = nonEmpty(
-        context.env["PRESSBED_BASE_URL"] ?? context.env["TAILPLAN_BASE_URL"],
-      );
-      const server = flagServer ?? envServer;
-      const apiKey = context.env["PRESSBED_API_KEY"] ?? context.env["TAILPLAN_API_KEY"];
-      if (server === undefined || server === "") {
-        return yield* usage(
-          "No such path. For a private draft, give --base-url or set PRESSBED_BASE_URL.",
-        );
-      }
-      // The key in the environment belongs to the server the environment names. Never send it to
-      // another origin, whatever the flag says.
-      if (
-        flagServer !== undefined &&
-        envServer !== undefined &&
-        originOf(flagServer) !== originOf(envServer)
-      ) {
-        return yield* usage(
-          "--base-url is not the server that PRESSBED_BASE_URL names, so the API key in the environment is not sent there. Make them match.",
-        );
-      }
-      if (apiKey === undefined || apiKey === "") {
-        return yield* usage("For a private draft, set PRESSBED_API_KEY in the environment.");
-      }
-      pages = yield* fetchDraftSources(source, { server, apiKey });
-    }
+    const pages =
+      local === "none" ? yield* draftPages(context, source) : yield* readLocalSources(source);
     return yield* prepareSources(pages, {
       entry: context.values.entry,
       theme: context.values.theme,
     });
   });
+
+/** The config, the scan rules, the signer and the document of the one source argument. */
+const prepare = (context: Context, what: string) =>
+  Effect.gen(function* () {
+    const source = yield* onePositional(context, what);
+    const loaded = yield* loadConfigFor(context);
+    const rules = yield* loadRules(loaded);
+    const signer = yield* resolveSigner(loaded, context.env);
+    const doc = yield* documentFrom(context, source);
+    return { loaded, input: { doc, ttl: context.values.ttl ?? DEFAULT_TTL, signer, rules } };
+  });
+
+/** Add what only a sealed share takes: the passphrase and the allowed findings. */
+const sealedInput = <A extends object>(context: Context, input: A) =>
+  fromStdin(context, "passphrase-stdin", "The passphrase").pipe(
+    Effect.map((passphrase) => ({
+      ...input,
+      passphrase,
+      allowedFindings: context.values["allow-finding"],
+    })),
+  );
 
 const print = (context: Context, human: string, json: unknown): void => {
   context.io.out(context.values.json === true ? `${JSON.stringify(json)}\n` : `${human}\n`);
@@ -341,321 +330,215 @@ const print = (context: Context, human: string, json: unknown): void => {
 
 // --- Commands ----------------------------------------------------------------------------------
 
-const publishPublicCommand = (
-  context: Context,
-): Effect.Effect<void, unknown, HttpClient.HttpClient> =>
-  Effect.gen(function* () {
-    if (context.values["i-approve-public-sharing"] !== true) {
-      return yield* usage("Sharing is outward-facing. Add --i-approve-public-sharing to publish.");
-    }
-    const source = yield* onePositional(context, "a source to publish");
-    const loaded = yield* loadConfigFor(context);
-    const ttl = context.values.ttl ?? DEFAULT_TTL;
-    const rules = yield* loadRules(loaded);
-    const signer = yield* resolveSigner(loaded, context.env);
-    const doc = yield* documentFrom(context, source);
-    const ops = yield* opsFor(context, loaded);
-    if (context.values.public === true) {
-      if (
-        context.values["passphrase-stdin"] === true ||
-        (context.values["allow-finding"] ?? []).length > 0
-      ) {
-        return yield* usage(
-          "--passphrase-stdin and --allow-finding apply to a sealed share, not to --public.",
-        );
-      }
-      const result = yield* publishPublic(ops, {
-        doc,
-        ttl,
-        slug: context.values.slug,
-        replace: context.values.replace === true,
-        signer,
-        rules,
-      });
-      print(context, result.url, { ok: true, mode: "public", ...result });
-      return;
-    }
-    if (context.values.slug !== undefined || context.values.replace === true) {
-      return yield* usage("--slug and --replace apply to --public.");
-    }
-    const passphrase = yield* stdinPassphrase(context);
-    const result = yield* publishE2ee(ops, {
-      doc,
-      ttl,
-      passphrase,
-      allowedFindings: context.values["allow-finding"],
-      signer,
-      rules,
-    });
-    const url = `${result.url}#k=${result.key}`;
-    print(context, url, {
-      ok: true,
-      mode: "e2ee",
-      shareId: result.shareId,
-      url,
-      expiresAt: result.expiresAt,
-      passphrase: passphrase !== undefined,
-    });
-  });
-
-const revokeCommand = (context: Context): Effect.Effect<void, unknown, HttpClient.HttpClient> =>
-  Effect.gen(function* () {
-    const ref = yield* onePositional(context, "a share id or slug");
-    const loaded = yield* loadConfigFor(context);
-    const ops = yield* opsFor(context, loaded);
-    const result = yield* revoke(ops, ref);
-    print(context, `${result.shareId} ${result.status}`, { ok: true, ...result });
-  });
-
-/** Zero free text on a failure: `--json` prints only a code, and the exit code is not 0. */
-const sweepCommand = (context: Context): Effect.Effect<void, unknown, HttpClient.HttpClient> =>
-  Effect.gen(function* () {
-    if (context.positionals.length > 0) return yield* usage("sweep-expired takes no argument.");
-    const loaded = yield* loadConfigFor(context);
-    const ops = yield* opsFor(context, loaded);
-    const promFile =
-      context.values["prom-file"] === undefined ? undefined : resolve(context.values["prom-file"]);
-    const promPrefix = context.values["prom-prefix"] ?? DEFAULT_PROM_PREFIX;
-    if (!PROM_PREFIX_PATTERN.test(promPrefix))
-      return yield* usage("--prom-prefix must be lower case words that end in an underscore.");
-    const result = yield* sweep(ops, promFile, promPrefix);
-    print(
-      context,
-      `expired ${result.expired}, dropped ${result.dropped}, pending ${result.pending}, active ${result.active}`,
-      { ok: true, ...result },
-    );
-  });
-
-const openCommand = (context: Context): Effect.Effect<void, unknown, HttpClient.HttpClient> =>
-  Effect.gen(function* () {
-    const wantsStdin =
-      context.values["url-stdin"] === true ||
-      context.values["key-stdin"] === true ||
-      context.values["passphrase-stdin"] === true;
-    const lines = wantsStdin
-      ? yield* Effect.tryPromise({
-          try: context.stdin,
-          catch: () => usage("Stdin cannot be read."),
-        })
-      : [];
-    // Stdin lines come in a fixed order: the URL, then the key, then the passphrase.
-    let next = 0;
-    const take = (what: string) => line(lines[next++], what);
-    const target =
-      context.values["url-stdin"] === true
-        ? yield* take("The URL")
-        : yield* onePositional(context, "a share URL or a capsule file");
-    if (context.values["url-stdin"] === true && context.positionals.length > 0) {
-      return yield* usage("Give the URL on stdin or as an argument, not both.");
-    }
-    const key = context.values["key-stdin"] === true ? yield* take("The key") : undefined;
-    const passphrase =
-      context.values["passphrase-stdin"] === true ? yield* take("The passphrase") : undefined;
-    const loaded = yield* loadConfigFor(context);
-    const opened = yield* openShare({
-      target,
-      key,
-      passphrase,
-      config: loaded.config,
-      now: context.now(),
-    });
-    const { archive } = opened;
-    if (context.values.out !== undefined) {
-      const written = yield* writeArchive(context.values.out, archive);
-      print(context, `${written.length} page(s) written to ${resolve(context.values.out)}`, {
-        ok: true,
-        shareId: opened.shareId,
-        expiresAt: opened.expiresAt,
-        entry: archive.entry,
-        pages: written,
-        externalLinks: archive.externalLinks,
-      });
-      return;
-    }
-    if (context.values.json === true) {
-      context.io.out(
-        `${JSON.stringify({ ok: true, shareId: opened.shareId, expiresAt: opened.expiresAt, entry: archive.entry, pages: archive.pages, externalLinks: archive.externalLinks })}\n`,
-      );
-      return;
-    }
-    context.io.out(archive.pages[archive.entry] ?? "");
-  });
-
-const capsuleCommand = (context: Context): Effect.Effect<void, unknown, HttpClient.HttpClient> =>
-  Effect.gen(function* () {
-    const source = yield* onePositional(context, "a source to export");
-    const loaded = yield* loadConfigFor(context);
-    const rules = yield* loadRules(loaded);
-    const signer = yield* resolveSigner(loaded, context.env);
-    const passphrase = yield* stdinPassphrase(context);
-    const doc = yield* documentFrom(context, source);
-    const capsule = yield* exportCapsule(
-      {
-        doc,
-        ttl: context.values.ttl ?? DEFAULT_TTL,
-        passphrase,
-        allowedFindings: context.values["allow-finding"],
-        signer,
-        rules,
-      },
-      loaded.config,
-      context.now(),
-    );
-    const path = resolve(context.values.out ?? `${slugify(doc.title)}.capsule.html`);
-    yield* atomicWrite(path, capsule.html, 0o644);
-    print(context, `File: ${path}\nKey: ${capsule.key}`, {
-      ok: true,
-      path,
-      shareId: capsule.shareId,
-      key: capsule.key,
-      expiresAt: capsule.expiresAt,
-      passphrase: passphrase !== undefined,
-    });
-  });
-
-const listCommand = (context: Context): Effect.Effect<void, unknown> =>
-  Effect.gen(function* () {
-    if (context.positionals.length > 0) return yield* usage("list-public takes no argument.");
-    const shares = listShares(yield* readLedger(stateDirOf(context)));
-    const human =
-      shares.length === 0
-        ? "No shares."
-        : shares
-            .map((share) =>
-              [
-                share.shareId,
-                share.mode,
-                share.status,
-                share.slug ?? "-",
-                share.expiresAt ?? "never",
-              ].join("  "),
-            )
-            .join("\n");
-    print(context, human, { ok: true, shares });
-  });
-
-const keygenCommand = (context: Context): Effect.Effect<void, unknown> =>
-  Effect.gen(function* () {
-    if (context.positionals.length > 0) return yield* usage("keygen takes no argument.");
-    const kid = context.values.kid ?? "k1";
-    const pair = yield* generateEd25519KeyPair(kid);
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(kid))
-      return yield* usage("The key id is not valid.");
-    const dir = resolve(context.values.out ?? dirname(defaultConfigPath(context.env)));
-    const keyFile = join(dir, `signing-${kid}.pem`);
-    // Mode 0600 and exclusive: an old key is never overwritten.
-    yield* Effect.tryPromise({
-      try: async () => {
-        await mkdir(dir, { recursive: true, mode: 0o700 });
-        await writeFile(keyFile, pair.privateKeyPem, { flag: "wx", mode: 0o600 });
-      },
-      catch: () => usage(`The key file ${keyFile} exists or cannot be written.`),
-    });
-    const fragment = {
-      signing: { kid, keyFile },
-      publicKeys: [{ kid, publicKey: pair.publicKey }],
-    };
-    print(context, JSON.stringify(fragment, null, 2), { ok: true, ...fragment });
-  });
-
-const deploySandboxCommand = (
-  context: Context,
-): Effect.Effect<void, unknown, HttpClient.HttpClient> =>
-  Effect.gen(function* () {
-    const project = yield* onePositional(context, "a Cloudflare Pages sandbox project name");
-    const loaded = yield* loadConfigFor(context);
-    const ops = yield* opsFor(context, loaded);
-    const result = yield* deploySandbox(ops, project);
-    print(context, result.runnerUrl, { ok: true, ...result });
-  });
-
 const RUNNERS: Readonly<
   Record<Command, (context: Context) => Effect.Effect<void, unknown, HttpClient.HttpClient>>
 > = {
-  "publish-public": publishPublicCommand,
-  "revoke-public": revokeCommand,
-  "sweep-expired": sweepCommand,
-  open: openCommand,
-  "export-capsule": capsuleCommand,
-  "list-public": listCommand,
-  keygen: keygenCommand,
-  "deploy-sandbox": deploySandboxCommand,
+  "publish-public": (context) =>
+    Effect.gen(function* () {
+      if (context.values["i-approve-public-sharing"] !== true) {
+        return yield* usage(
+          "Sharing is outward-facing. Add --i-approve-public-sharing to publish.",
+        );
+      }
+      const { loaded, input } = yield* prepare(context, "a source to publish");
+      const ops = yield* opsFor(context, loaded);
+      if (context.values.public === true) {
+        if (
+          context.values["passphrase-stdin"] === true ||
+          context.values["allow-finding"] !== undefined
+        ) {
+          return yield* usage(
+            "--passphrase-stdin and --allow-finding apply to a sealed share, not to --public.",
+          );
+        }
+        const result = yield* publishPublic(ops, {
+          ...input,
+          slug: context.values.slug,
+          replace: context.values.replace === true,
+        });
+        return print(context, result.url, { ok: true, mode: "public", ...result });
+      }
+      if (context.values.slug !== undefined || context.values.replace === true) {
+        return yield* usage("--slug and --replace apply to --public.");
+      }
+      const sealed = yield* sealedInput(context, input);
+      const result = yield* publishE2ee(ops, sealed);
+      const url = `${result.url}#k=${result.key}`;
+      print(context, url, {
+        ok: true,
+        mode: "e2ee",
+        shareId: result.shareId,
+        url,
+        expiresAt: result.expiresAt,
+        passphrase: sealed.passphrase !== undefined,
+      });
+    }),
+
+  "revoke-public": (context) =>
+    Effect.gen(function* () {
+      const ref = yield* onePositional(context, "a share id or slug");
+      const result = yield* revoke(yield* opsOf(context), ref);
+      print(context, `${result.shareId} ${result.status}`, { ok: true, ...result });
+    }),
+
+  /** Zero free text on a failure: `--json` prints only a code, and the exit code is not 0. */
+  "sweep-expired": (context) =>
+    Effect.gen(function* () {
+      const ops = yield* opsOf(context);
+      const promPrefix = context.values["prom-prefix"] ?? DEFAULT_PROM_PREFIX;
+      if (!PROM_PREFIX_PATTERN.test(promPrefix))
+        return yield* usage("--prom-prefix must be lower case words that end in an underscore.");
+      const result = yield* sweep(ops, context.values["prom-file"], promPrefix);
+      print(
+        context,
+        `expired ${result.expired}, dropped ${result.dropped}, pending ${result.pending}, active ${result.active}`,
+        { ok: true, ...result },
+      );
+    }),
+
+  open: (context) =>
+    Effect.gen(function* () {
+      // Stdin lines come in a fixed order: the URL, then the key, then the passphrase.
+      const url = yield* fromStdin(context, "url-stdin", "The URL");
+      const target = url ?? (yield* onePositional(context, "a share URL or a capsule file"));
+      if (url !== undefined && context.positionals.length > 0) {
+        return yield* usage("Give the URL on stdin or as an argument, not both.");
+      }
+      const key = yield* fromStdin(context, "key-stdin", "The key");
+      const passphrase = yield* fromStdin(context, "passphrase-stdin", "The passphrase");
+      const loaded = yield* loadConfigFor(context);
+      const { shareId, expiresAt, archive } = yield* openShare({
+        target,
+        key,
+        passphrase,
+        config: loaded.config,
+        now: context.now(),
+      });
+      const summary = (pages: unknown) => ({
+        ok: true,
+        shareId,
+        expiresAt,
+        entry: archive.entry,
+        pages,
+        externalLinks: archive.externalLinks,
+      });
+      const out = context.values.out;
+      if (out === undefined) {
+        return context.io.out(
+          context.values.json === true
+            ? `${JSON.stringify(summary(archive.pages))}\n`
+            : (archive.pages[archive.entry] ?? ""),
+        );
+      }
+      const written = yield* writeArchive(out, archive);
+      print(context, `${written.length} page(s) written to ${resolve(out)}`, summary(written));
+    }),
+
+  "export-capsule": (context) =>
+    Effect.gen(function* () {
+      const { loaded, input } = yield* prepare(context, "a source to export");
+      const sealed = yield* sealedInput(context, input);
+      const capsule = yield* exportCapsule(sealed, loaded.config, context.now());
+      const path = resolve(context.values.out ?? `${slugify(input.doc.title)}.capsule.html`);
+      yield* atomicWrite(path, capsule.html, 0o644);
+      print(context, `File: ${path}\nKey: ${capsule.key}`, {
+        ok: true,
+        path,
+        shareId: capsule.shareId,
+        key: capsule.key,
+        expiresAt: capsule.expiresAt,
+        passphrase: sealed.passphrase !== undefined,
+      });
+    }),
+
+  "list-public": (context) =>
+    Effect.gen(function* () {
+      const shares = listShares(yield* readLedger(stateDirOf(context)));
+      const rows = shares.map((share) =>
+        [
+          share.shareId,
+          share.mode,
+          share.status,
+          share.slug ?? "-",
+          share.expiresAt ?? "never",
+        ].join("  "),
+      );
+      print(context, rows.join("\n") || "No shares.", { ok: true, shares });
+    }),
+
+  keygen: (context) =>
+    Effect.gen(function* () {
+      const kid = context.values.kid ?? "k1";
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(kid))
+        return yield* usage("The key id is not valid.");
+      const pair = yield* generateEd25519KeyPair(kid);
+      const dir = resolve(context.values.out ?? dirname(defaultConfigPath(context.env)));
+      const keyFile = join(dir, `signing-${kid}.pem`);
+      // Mode 0600 and exclusive: an old key is never overwritten.
+      yield* Effect.tryPromise({
+        try: async () => {
+          await mkdir(dir, { recursive: true, mode: 0o700 });
+          await writeFile(keyFile, pair.privateKeyPem, { flag: "wx", mode: 0o600 });
+        },
+        catch: () => usage(`The key file ${keyFile} exists or cannot be written.`),
+      });
+      const fragment = {
+        signing: { kid, keyFile },
+        publicKeys: [{ kid, publicKey: pair.publicKey }],
+      };
+      print(context, JSON.stringify(fragment, null, 2), { ok: true, ...fragment });
+    }),
+
+  "deploy-sandbox": (context) =>
+    Effect.gen(function* () {
+      const project = yield* onePositional(context, "a Cloudflare Pages sandbox project name");
+      const result = yield* deploySandbox(yield* opsOf(context), project);
+      print(context, result.runnerUrl, { ok: true, ...result });
+    }),
 };
 
 // --- Entry -------------------------------------------------------------------------------------
 
+/** Check the command line, then run the command. */
+const run = (
+  name: string,
+  args: ReadonlyArray<string>,
+  env: Env,
+  io: Io,
+): Effect.Effect<void, unknown, HttpClient.HttpClient> =>
+  Effect.gen(function* () {
+    if (["--help", "-h", "help"].includes(name)) return io.out(USAGE);
+    if (!isCommand(name)) return yield* usage(`Unknown command ${name}. Run --help.`);
+    const { values, positionals } = yield* Effect.try({
+      try: () => parse(args),
+      catch: () => usage("An option is not valid. Run --help."),
+    });
+    if (values.help === true) return io.out(USAGE);
+    const allowed = new Set<string>(ALLOWED[name]);
+    const stray = Object.keys(values).find((option) => !allowed.has(option));
+    if (stray !== undefined) return yield* usage(`--${stray} does not apply to ${name}.`);
+    if (NO_ARGUMENT.includes(name) && positionals.length > 0)
+      return yield* usage(`${name} takes no argument.`);
+    yield* RUNNERS[name]({
+      values,
+      positionals,
+      env,
+      io,
+      now: io.now ?? (() => new Date()),
+      take: stdinLines(io),
+    });
+  });
+
 /** Run one command line. It never throws and it returns the exit code. */
 export const main = async (argv: ReadonlyArray<string>, env: Env, io: Io): Promise<number> => {
   const [name, ...rest] = argv;
-  if (name === undefined || name === "--help" || name === "-h" || name === "help") {
-    (name === undefined ? io.err : io.out)(USAGE);
-    return name === undefined ? EXIT_USAGE : EXIT_OK;
+  if (name === undefined) {
+    io.err(USAGE);
+    return EXIT_USAGE;
   }
   const wantsJson = rest.includes("--json");
-  const quietJsonFailure = wantsJson && name === "sweep-expired";
-  const fail = (failure: Failure): number => {
-    if (wantsJson) {
-      // Machine output holds a short code and never free text from the failure.
-      io.out(`${JSON.stringify({ ok: false, code: failure.code })}\n`);
-      if (!quietJsonFailure) io.err(`${failure.message}\n`);
-    } else {
-      io.err(`${failure.message}\n`);
-      for (const detail of failure.details) io.err(`${detail}\n`);
-    }
-    return failure.exit;
-  };
-  if (!isCommand(name))
-    return fail({
-      code: "usage",
-      message: `Unknown command ${name}. Run --help.`,
-      exit: EXIT_USAGE,
-      details: [],
-    });
-  const parsed = Effect.runSync(
-    Effect.try({
-      try: () =>
-        parseArgs({
-          args: [...rest],
-          options: OPTION_TABLE,
-          allowPositionals: true,
-          strict: true,
-        }),
-      catch: () => usage("An option is not valid. Run --help."),
-    }).pipe(Effect.match({ onSuccess: (value) => value, onFailure: () => undefined })),
-  );
-  if (parsed === undefined) {
-    return fail({
-      code: "usage",
-      message: "An option is not valid. Run --help.",
-      exit: EXIT_USAGE,
-      details: [],
-    });
-  }
-  if (parsed.values.help === true) {
-    io.out(USAGE);
-    return EXIT_OK;
-  }
-  const allowed = new Set<string>(ALLOWED[name]);
-  const stray = Object.keys(parsed.values).find((option) => !allowed.has(option));
-  if (stray !== undefined) {
-    return fail({
-      code: "usage",
-      message: `--${stray} does not apply to ${name}.`,
-      exit: EXIT_USAGE,
-      details: [],
-    });
-  }
-  const context: Context = {
-    command: name,
-    values: parsed.values,
-    positionals: parsed.positionals,
-    env,
-    io,
-    now: io.now ?? (() => new Date()),
-    stdin: lazyStdin(io),
-  };
   const outcome = await Effect.runPromise(
-    RUNNERS[name](context).pipe(
+    run(name, rest, env, io).pipe(
       io.httpClient === undefined
         ? Effect.provide(FetchHttpClient.layer)
         : Effect.provideService(HttpClient.HttpClient, io.httpClient),
@@ -664,5 +547,15 @@ export const main = async (argv: ReadonlyArray<string>, env: Env, io: Io): Promi
       Effect.catchCause(() => Effect.succeed(describeFailure(undefined))),
     ),
   );
-  return outcome === undefined ? EXIT_OK : fail(outcome);
+  if (outcome === undefined) return EXIT_OK;
+  if (wantsJson) {
+    // Machine output holds a short code and never free text from the failure.
+    io.out(`${JSON.stringify({ ok: false, code: outcome.code })}\n`);
+    // `sweep-expired --json` (for a timer) prints zero free text on a failure.
+    if (name !== "sweep-expired") io.err(`${outcome.message}\n`);
+  } else {
+    io.err(`${outcome.message}\n`);
+    for (const detail of outcome.details) io.err(`${detail}\n`);
+  }
+  return outcome.exit;
 };

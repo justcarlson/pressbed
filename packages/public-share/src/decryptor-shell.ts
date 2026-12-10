@@ -22,8 +22,7 @@
  * every share and its hash never changes. Outside a browser (no `document`) it exposes its core
  * as `globalThis.__pbCore`, so tests can run the same code the browser runs.
  */
-import { createHash } from "node:crypto";
-import { esc, sandboxRunnerUrl } from "./sandbox-runner.ts";
+import { esc, safeJson, sandboxRunnerUrl, sha256Base64 } from "./sandbox-runner.ts";
 import type { PbEnvelopeV1, PublicKeyEntry } from "./schema.ts";
 
 // The script must not contain a backtick or a template placeholder: it lives in `String.raw`.
@@ -768,9 +767,6 @@ button:disabled{cursor:default;opacity:.35}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 `;
 
-const sha256Base64 = (text: string): string =>
-  createHash("sha256").update(text, "utf8").digest("base64");
-
 const KEYS_PLACEHOLDER = "/*pb-keys*/[]/*end-pb-keys*/";
 const SHELL_CFG_PLACEHOLDER = "/*pb-shell-cfg*/null/*end-pb-shell-cfg*/";
 
@@ -783,29 +779,17 @@ export interface ShellPolicyOptions {
   readonly aliasHosts?: ReadonlyArray<string> | undefined;
 }
 
-/** Escape what could end a script or break a line in a JS string. Used for JSON in HTML and JS. */
-const safeJson = (value: unknown): string =>
-  JSON.stringify(value)
-    .replaceAll("<", "\\u003c")
-    .replaceAll(">", "\\u003e")
-    .replaceAll("&", "\\u0026")
-    .replaceAll("\u2028", "\\u2028")
-    .replaceAll("\u2029", "\\u2029");
-
-const shellCfgPayload = (options: ShellPolicyOptions | undefined): unknown => {
-  if (
-    options === undefined ||
-    (options.sandboxOrigin === undefined &&
-      (options.canonicalHost === undefined || (options.aliasHosts?.length ?? 0) === 0))
-  ) {
-    return null;
-  }
-  return {
-    sandboxUrl: options.sandboxOrigin === undefined ? "" : sandboxRunnerUrl(options.sandboxOrigin),
-    canonicalHost: options.canonicalHost ?? "",
-    aliasHosts: options.aliasHosts ?? [],
-  };
-};
+/** The shell policy baked into the script, or `null` when there is no sandbox and no redirect. */
+const shellCfgPayload = (options: ShellPolicyOptions = {}): unknown =>
+  options.sandboxOrigin === undefined &&
+  (options.canonicalHost === undefined || !options.aliasHosts?.length)
+    ? null
+    : {
+        sandboxUrl:
+          options.sandboxOrigin === undefined ? "" : sandboxRunnerUrl(options.sandboxOrigin),
+        canonicalHost: options.canonicalHost ?? "",
+        aliasHosts: options.aliasHosts ?? [],
+      };
 
 /** The exact script the page carries: the static core with the public key ring and policy baked in. */
 export const shellScript = (
@@ -876,18 +860,18 @@ export const ENCRYPTED_PREVIEW_PATH = "assets/encrypted-preview.png";
 /** The preview card for the `share` host, when it differs from the `s` host. */
 export const ENCRYPTED_PREVIEW_SHARE_PATH = "assets/encrypted-preview-share.png";
 
-const ogTags = (host: string | undefined, previewPath: string): ReadonlyArray<string> => {
-  if (host === undefined) return [];
-  const image = `https://${host}/${previewPath}?card=pressbed-v3`;
-  return [
-    '<meta property="og:type" content="website">',
-    `<meta property="og:title" content="${OG_TITLE}">`,
-    `<meta property="og:description" content="${OG_DESCRIPTION}">`,
-    `<meta property="og:image" content="${esc(image)}">`,
-    '<meta name="twitter:card" content="summary_large_image">',
-    `<meta name="twitter:title" content="${OG_TITLE}">`,
-    `<meta name="twitter:image" content="${esc(image)}">`,
-  ];
+/** The share-card tags, one per line, or nothing when the host is unknown. */
+const ogTags = (host: string | undefined, previewPath: string): string => {
+  if (host === undefined) return "";
+  const image = esc(`https://${host}/${previewPath}?card=pressbed-v3`);
+  return `<meta property="og:type" content="website">
+<meta property="og:title" content="${OG_TITLE}">
+<meta property="og:description" content="${OG_DESCRIPTION}">
+<meta property="og:image" content="${image}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${OG_TITLE}">
+<meta name="twitter:image" content="${image}">
+`;
 };
 
 // Inline icons live in the static markup, so the script never builds markup from strings.
@@ -898,72 +882,62 @@ const NEXT = svg("i-next", '<path d="M9 18l6-6-6-6"/>');
 const CLOSE = svg("i-close", '<path d="M18 6 6 18M6 6l12 12"/>');
 
 /** The full HTML page for one share. Everything except the envelope block and key ring is constant. */
-export const buildShellHtml = (input: ShellInput): string => {
-  const policy: ShellPolicyOptions = {
-    sandboxOrigin: input.sandboxOrigin,
-    canonicalHost: input.canonicalHost,
-    aliasHosts: input.aliasHosts,
-  };
-  return [
-    "<!doctype html>",
-    '<html lang="en">',
-    "<head>",
-    '<meta charset="utf-8">',
-    `<meta http-equiv="Content-Security-Policy" content="${shellCsp(input.publicKeys, policy)}">`,
-    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
-    '<meta name="referrer" content="no-referrer">',
-    '<meta name="robots" content="noindex, nofollow, noarchive">',
-    '<meta name="color-scheme" content="light dark">',
-    '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFCF0">',
-    '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#100F0F">',
-    ...ogTags(input.host, input.previewPath ?? ENCRYPTED_PREVIEW_PATH),
-    `<title>${OG_TITLE}</title>`,
-    `<style>${SHELL_STYLE}</style>`,
-    "</head>",
-    "<body>",
-    '<main id="pb-root" data-state="opening">',
-    '<header class="nav" id="pb-nav"><nav class="nav-in" aria-label="Document">',
-    '<span class="brand">Pressbed</span>',
-    '<div id="pb-tabs" class="tabs doc-only" role="tablist" aria-label="Pages" hidden></div>',
-    '<div id="pb-pager" class="pager doc-only" hidden>',
-    '<button id="pb-pgbtn" class="nb pg" type="button" aria-haspopup="dialog" aria-controls="pb-drawer" aria-expanded="false"><span id="pb-pgname"></span><span class="n" aria-hidden="true">·</span><span id="pb-pgpos" class="n"></span></button>',
-    `<span class="steps"><button id="pb-prev" class="ib" type="button" aria-label="Previous page">${PREV}</button><button id="pb-next" class="ib" type="button" aria-label="Next page">${NEXT}</button></span></div>`,
-    '<div class="nav-r">',
-    '<button id="pb-ext" class="nb doc-only" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="pb-drawer" hidden>Links <span id="pb-extn" class="n">0</span></button>',
-    '<button id="pb-colo" class="nb doc-only" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="pb-drawer">Colophon</button>',
-    "</div></nav></header>",
-    '<div class="paper"><div class="sheet">',
-    '<section id="pb-status" role="status" aria-live="polite"><p id="pb-kicker" class="kicker"></p><h1 id="pb-title">This document needs JavaScript</h1>',
-    '<p id="pb-msg">It is decrypted in this browser, so it cannot open while JavaScript is off.</p><dl id="pb-facts" class="facts"></dl></section>',
-    '<form id="pb-keyform" hidden autocomplete="off"><label for="pb-key">Document key</label>',
-    '<div class="row"><input id="pb-key" class="u-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the key or the full link" aria-describedby="pb-msg" required>',
-    '<button class="pill" type="submit">Unlock</button></div>',
-    '<p class="note">On iPhone, a Files or Mail preview cannot keep the link key. Choose Open in Safari, then paste the key here.</p></form>',
-    '<form id="pb-pass" hidden autocomplete="off"><label for="pb-pw">Passphrase</label>',
-    '<div class="row"><input id="pb-pw" class="u-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="pb-msg" required>',
-    '<button class="pill" type="submit">Open</button></div></form>',
-    "</div></div>",
-    '<section id="pb-doc" hidden>',
-    '<iframe id="pb-frame" sandbox="" title="Document" referrerpolicy="no-referrer"></iframe>',
-    '<div id="pb-scrim" class="scrim" hidden></div>',
-    '<aside id="pb-drawer" role="dialog" aria-label="Document details" aria-modal="false" hidden>',
-    '<div class="dh"><div id="pb-ptabs" class="ptabs" role="tablist" aria-label="Details">',
-    '<button id="pb-pt-pages" class="ptab" type="button" role="tab" aria-controls="pb-s-pages" aria-selected="false" tabindex="-1" hidden>Pages <span id="pb-pgn" class="n">0</span></button>',
-    '<button id="pb-pt-links" class="ptab" type="button" role="tab" aria-controls="pb-s-links" aria-selected="false" tabindex="-1" hidden>Links <span id="pb-linkn" class="n">0</span></button>',
-    '<button id="pb-pt-colo" class="ptab" type="button" role="tab" aria-controls="pb-s-colo" aria-selected="true">Colophon</button>',
-    `</div><button id="pb-close" class="ib" type="button" aria-label="Close">${CLOSE}</button></div>`,
-    '<section id="pb-s-pages" class="sec" role="tabpanel" aria-labelledby="pb-pt-pages" hidden><ol id="pb-pagelist" class="list"></ol></section>',
-    '<section id="pb-s-links" class="sec" role="tabpanel" aria-labelledby="pb-pt-links" hidden>',
-    '<p class="note">Links in the document are off. Open one here only if you trust where it goes.</p><ol id="pb-links" class="list"></ol></section>',
-    '<section id="pb-s-colo" class="sec" role="tabpanel" aria-labelledby="pb-pt-colo"><dl id="pb-props" class="facts"></dl>',
-    '<p class="note">Checked on this device before decryption. This page never sends the key anywhere.</p></section>',
-    "</aside>",
-    "</section>",
-    "</main>",
-    `<script type="application/json" id="pb-envelope">${safeJson(input.envelope)}</script>`,
-    `<script>${shellScript(input.publicKeys, policy)}</script>`,
-    "</body>",
-    "</html>",
-    "",
-  ].join("\n");
-};
+export const buildShellHtml = (input: ShellInput): string => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="${shellCsp(input.publicKeys, input)}">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFCF0">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#100F0F">
+${ogTags(input.host, input.previewPath ?? ENCRYPTED_PREVIEW_PATH)}<title>${OG_TITLE}</title>
+<style>${SHELL_STYLE}</style>
+</head>
+<body>
+<main id="pb-root" data-state="opening">
+<header class="nav" id="pb-nav"><nav class="nav-in" aria-label="Document">
+<span class="brand">Pressbed</span>
+<div id="pb-tabs" class="tabs doc-only" role="tablist" aria-label="Pages" hidden></div>
+<div id="pb-pager" class="pager doc-only" hidden>
+<button id="pb-pgbtn" class="nb pg" type="button" aria-haspopup="dialog" aria-controls="pb-drawer" aria-expanded="false"><span id="pb-pgname"></span><span class="n" aria-hidden="true">·</span><span id="pb-pgpos" class="n"></span></button>
+<span class="steps"><button id="pb-prev" class="ib" type="button" aria-label="Previous page">${PREV}</button><button id="pb-next" class="ib" type="button" aria-label="Next page">${NEXT}</button></span></div>
+<div class="nav-r">
+<button id="pb-ext" class="nb doc-only" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="pb-drawer" hidden>Links <span id="pb-extn" class="n">0</span></button>
+<button id="pb-colo" class="nb doc-only" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="pb-drawer">Colophon</button>
+</div></nav></header>
+<div class="paper"><div class="sheet">
+<section id="pb-status" role="status" aria-live="polite"><p id="pb-kicker" class="kicker"></p><h1 id="pb-title">This document needs JavaScript</h1>
+<p id="pb-msg">It is decrypted in this browser, so it cannot open while JavaScript is off.</p><dl id="pb-facts" class="facts"></dl></section>
+<form id="pb-keyform" hidden autocomplete="off"><label for="pb-key">Document key</label>
+<div class="row"><input id="pb-key" class="u-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the key or the full link" aria-describedby="pb-msg" required>
+<button class="pill" type="submit">Unlock</button></div>
+<p class="note">On iPhone, a Files or Mail preview cannot keep the link key. Choose Open in Safari, then paste the key here.</p></form>
+<form id="pb-pass" hidden autocomplete="off"><label for="pb-pw">Passphrase</label>
+<div class="row"><input id="pb-pw" class="u-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="pb-msg" required>
+<button class="pill" type="submit">Open</button></div></form>
+</div></div>
+<section id="pb-doc" hidden>
+<iframe id="pb-frame" sandbox="" title="Document" referrerpolicy="no-referrer"></iframe>
+<div id="pb-scrim" class="scrim" hidden></div>
+<aside id="pb-drawer" role="dialog" aria-label="Document details" aria-modal="false" hidden>
+<div class="dh"><div id="pb-ptabs" class="ptabs" role="tablist" aria-label="Details">
+<button id="pb-pt-pages" class="ptab" type="button" role="tab" aria-controls="pb-s-pages" aria-selected="false" tabindex="-1" hidden>Pages <span id="pb-pgn" class="n">0</span></button>
+<button id="pb-pt-links" class="ptab" type="button" role="tab" aria-controls="pb-s-links" aria-selected="false" tabindex="-1" hidden>Links <span id="pb-linkn" class="n">0</span></button>
+<button id="pb-pt-colo" class="ptab" type="button" role="tab" aria-controls="pb-s-colo" aria-selected="true">Colophon</button>
+</div><button id="pb-close" class="ib" type="button" aria-label="Close">${CLOSE}</button></div>
+<section id="pb-s-pages" class="sec" role="tabpanel" aria-labelledby="pb-pt-pages" hidden><ol id="pb-pagelist" class="list"></ol></section>
+<section id="pb-s-links" class="sec" role="tabpanel" aria-labelledby="pb-pt-links" hidden>
+<p class="note">Links in the document are off. Open one here only if you trust where it goes.</p><ol id="pb-links" class="list"></ol></section>
+<section id="pb-s-colo" class="sec" role="tabpanel" aria-labelledby="pb-pt-colo"><dl id="pb-props" class="facts"></dl>
+<p class="note">Checked on this device before decryption. This page never sends the key anywhere.</p></section>
+</aside>
+</section>
+</main>
+<script type="application/json" id="pb-envelope">${safeJson(input.envelope)}</script>
+<script>${shellScript(input.publicKeys, input)}</script>
+</body>
+</html>
+`;

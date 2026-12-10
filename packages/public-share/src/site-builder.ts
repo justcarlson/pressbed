@@ -13,7 +13,7 @@
  * owned gets an inert replacement, which overwrites the old bytes at the edge.
  */
 import { Effect } from "effect";
-import { access, mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { previewPngV3 } from "@pressbed/core/preview-png-v3";
 import { buildWellKnownPubkeyJson } from "./crypto.ts";
@@ -24,6 +24,7 @@ import {
   shellHeaderCsp,
 } from "./decryptor-shell.ts";
 import type { ShellPolicyOptions } from "./decryptor-shell.ts";
+import { swapFolder } from "./ledger.ts";
 import { publicHeaderCsp } from "./sandbox-runner.ts";
 import { LedgerError, canonicalRedirectHost, redirectAliasHosts } from "./schema.ts";
 import type { Ledger, LedgerEntry, PbEnvelopeV1, PublicConfig } from "./schema.ts";
@@ -48,24 +49,21 @@ const PAGE_STYLE =
   "body{margin:0;font:16px/1.5 system-ui,-apple-system,sans-serif;display:grid;min-height:100dvh;place-items:center;padding:24px 16px calc(64px + env(safe-area-inset-bottom,0px))}" +
   "main{max-width:30rem}h1{font-size:1.4rem;line-height:1.25;margin:0 0 .5rem}p{margin:0;opacity:.75}";
 
-const plainPage = (title: string, message: string): string =>
-  [
-    "<!doctype html>",
-    '<html lang="en">',
-    "<head>",
-    '<meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
-    '<meta name="robots" content="noindex, nofollow, noarchive">',
-    '<meta name="color-scheme" content="light dark">',
-    '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafaf9">',
-    '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0a09">',
-    `<title>${title}</title>`,
-    `<style>${PAGE_STYLE}</style>`,
-    "</head>",
-    `<body><main><h1>${title}</h1><p>${message}</p></main></body>`,
-    "</html>",
-    "",
-  ].join("\n");
+const plainPage = (title: string, message: string): string => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafaf9">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c0a09">
+<title>${title}</title>
+<style>${PAGE_STYLE}</style>
+</head>
+<body><main><h1>${title}</h1><p>${message}</p></main></body>
+</html>
+`;
 
 export const ROBOTS_TXT = "User-agent: *\nAllow: /\n";
 export const NOT_FOUND_HTML = plainPage("Not found", "There is nothing at this address.");
@@ -83,15 +81,16 @@ export const REVOKED_PNG: Uint8Array = Uint8Array.from(
   ),
 );
 
+const TOMBSTONES = new Map<string, string | Uint8Array>([
+  [".html", REVOKED_HTML],
+  [".htm", REVOKED_HTML],
+  [".png", REVOKED_PNG],
+  [".json", REVOKED_JSON],
+]);
+
 /** The inert bytes for a revoked path, chosen by its extension. */
-export const tombstoneFor = (path: string): string | Uint8Array => {
-  const dot = path.lastIndexOf(".");
-  const extension = dot === -1 ? "" : path.slice(dot).toLowerCase();
-  if (extension === ".html" || extension === ".htm") return REVOKED_HTML;
-  if (extension === ".png") return REVOKED_PNG;
-  if (extension === ".json") return REVOKED_JSON;
-  return "revoked\n";
-};
+export const tombstoneFor = (path: string): string | Uint8Array =>
+  TOMBSTONES.get(path.slice(path.lastIndexOf(".")).toLowerCase()) ?? "revoked\n";
 
 // --- Headers -----------------------------------------------------------------------------------
 
@@ -111,46 +110,39 @@ export const shellPolicyOf = (config: PublicConfig): ShellPolicyOptions => ({
  * `pages.dev` rules come last, so a preview URL gets a sandbox policy whatever the paths set.
  */
 export const buildHeaders = (config: PublicConfig): string => {
-  const shellPolicy = shellPolicyOf(config);
-  return [
-    "/*",
-    `  X-Robots-Tag: ${ROBOTS_HEADER}`,
-    "  Referrer-Policy: no-referrer",
-    "  X-Content-Type-Options: nosniff",
-    `  Content-Security-Policy: ${BASE_CSP}`,
-    "",
-    "/s/*",
-    "  ! Content-Security-Policy",
-    `  Content-Security-Policy: ${shellHeaderCsp(config.publicKeys, shellPolicy)}`,
-    "  Cache-Control: no-store",
-    "",
-    "/p/*",
-    "  ! Content-Security-Policy",
-    `  Content-Security-Policy: ${publicHeaderCsp(config)}`,
-    "  Cache-Control: public, max-age=300, must-revalidate",
-    "",
-    "/.well-known/*",
-    "  Cache-Control: public, max-age=300",
-    "",
-    ...["https://:project.pages.dev/*", "https://:version.:project.pages.dev/*"].flatMap(
-      (pattern) => [
-        pattern,
-        "  ! Content-Security-Policy",
-        "  ! Cache-Control",
-        "  Content-Security-Policy: sandbox; default-src 'none'",
-        "  Cache-Control: no-store",
-        `  X-Robots-Tag: ${ROBOTS_HEADER}`,
-        "",
-      ],
-    ),
-  ].join("\n");
+  const previewRule = (pattern: string): string => `${pattern}
+  ! Content-Security-Policy
+  ! Cache-Control
+  Content-Security-Policy: sandbox; default-src 'none'
+  Cache-Control: no-store
+  X-Robots-Tag: ${ROBOTS_HEADER}
+`;
+  return `/*
+  X-Robots-Tag: ${ROBOTS_HEADER}
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  Content-Security-Policy: ${BASE_CSP}
+
+/s/*
+  ! Content-Security-Policy
+  Content-Security-Policy: ${shellHeaderCsp(config.publicKeys, shellPolicyOf(config))}
+  Cache-Control: no-store
+
+/p/*
+  ! Content-Security-Policy
+  Content-Security-Policy: ${publicHeaderCsp(config)}
+  Cache-Control: public, max-age=300, must-revalidate
+
+/.well-known/*
+  Cache-Control: public, max-age=300
+
+${previewRule("https://:project.pages.dev/*")}
+${previewRule("https://:version.:project.pages.dev/*")}`;
 };
 
 // --- Plan --------------------------------------------------------------------------------------
 
-const isLive = (entry: LedgerEntry): boolean => entry.status === "active";
-const isRevoked = (entry: LedgerEntry): boolean =>
-  entry.status === "revoking" || entry.status === "tombstoned";
+const REVOKED = new Set<LedgerEntry["status"]>(["revoking", "tombstoned"]);
 
 /** The path on the site for the page that a Mode 1 share is served from. */
 export const e2eePagePath = (shareId: string): string => `s/${shareId}.html`;
@@ -158,26 +150,24 @@ export const e2eePagePath = (shareId: string): string => `s/${shareId}.html`;
 export const planSite = (inputs: SiteInputs): Effect.Effect<SiteFiles, LedgerError> =>
   Effect.gen(function* () {
     const { config, ledger, envelopes, publicBundles } = inputs;
-    const files = new Map<string, string | Uint8Array>();
-
-    files.set("robots.txt", ROBOTS_TXT);
-    files.set("404.html", NOT_FOUND_HTML);
-    files.set("index.html", INDEX_HTML);
-    files.set("_headers", buildHeaders(config));
-    files.set(".well-known/pressbed-pubkey.json", buildWellKnownPubkeyJson(config.publicKeys));
     const encryptedPreview = previewPngV3({ kind: "encrypted" });
-    files.set(ENCRYPTED_PREVIEW_PATH, encryptedPreview);
     const splitHosts = config.hosts.s !== config.hosts.share;
-    if (splitHosts) {
-      files.set(ENCRYPTED_PREVIEW_SHARE_PATH, encryptedPreview);
-    }
+    const files = new Map<string, string | Uint8Array>([
+      ["robots.txt", ROBOTS_TXT],
+      ["404.html", NOT_FOUND_HTML],
+      ["index.html", INDEX_HTML],
+      ["_headers", buildHeaders(config)],
+      [".well-known/pressbed-pubkey.json", buildWellKnownPubkeyJson(config.publicKeys)],
+      [ENCRYPTED_PREVIEW_PATH, encryptedPreview],
+    ]);
+    if (splitHosts) files.set(ENCRYPTED_PREVIEW_SHARE_PATH, encryptedPreview);
 
     // Tombstones go in first. A live share that reuses a path then wins over a dead one.
-    for (const entry of ledger.entries.filter(isRevoked)) {
+    for (const entry of ledger.entries.filter((item) => REVOKED.has(item.status))) {
       for (const path of entry.manifestPaths) files.set(path, tombstoneFor(path));
     }
 
-    for (const entry of ledger.entries.filter(isLive)) {
+    for (const entry of ledger.entries.filter((item) => item.status === "active")) {
       if (entry.mode === "e2ee") {
         const envelope = envelopes[entry.shareId];
         if (envelope === undefined)
@@ -216,24 +206,18 @@ export const planSite = (inputs: SiteInputs): Effect.Effect<SiteFiles, LedgerErr
  * Write a plan to `dir` in one step. The files go to a sibling folder first and swap in with a
  * rename, so a crash never leaves a half-written site.
  */
-export const writeSite = (dir: string, files: SiteFiles): Effect.Effect<void, LedgerError> =>
-  Effect.tryPromise({
+export const writeSite = (dir: string, files: SiteFiles): Effect.Effect<void, LedgerError> => {
+  const staging = `${dir}.new-${process.pid}`;
+  const message = "The site folder could not be written.";
+  return Effect.tryPromise({
     try: async () => {
-      const staging = `${dir}.new-${process.pid}`;
       await rm(staging, { recursive: true, force: true });
       for (const [path, bytes] of files) {
         const target = join(staging, path);
         await mkdir(dirname(target), { recursive: true });
         await writeFile(target, bytes);
       }
-      await rm(`${dir}.old`, { recursive: true, force: true });
-      const exists = await access(dir).then(
-        () => true,
-        () => false,
-      );
-      if (exists) await rename(dir, `${dir}.old`);
-      await rename(staging, dir);
-      await rm(`${dir}.old`, { recursive: true, force: true });
     },
-    catch: () => ledgerFail("The site folder could not be written."),
-  });
+    catch: () => ledgerFail(message),
+  }).pipe(Effect.andThen(swapFolder(staging, dir, message)));
+};

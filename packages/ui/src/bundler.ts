@@ -55,7 +55,8 @@ const HEAD_TAGS: ReadonlyArray<string> = [
 ];
 export const MODES = ["auto", "light", "dark"] as const;
 type RootMode = (typeof MODES)[number];
-const META_KEYS: ReadonlyArray<string> = [
+/** The keys that a `pressbed-ui` meta tag may set. */
+export const META_KEYS: ReadonlyArray<string> = [
   "theme",
   "surface",
   "accent",
@@ -87,8 +88,8 @@ export const stripComments = (css: string): string =>
 const WS_RUN = new RegExp(`${WS}+`, "g");
 const PUNCT_SPACE = new RegExp(`${WS}*([{};,>])${WS}*`, "g");
 const COLON_SPACE = new RegExp(`:${WS}+`, "g");
-// oxlint-disable-next-line no-control-regex
-const MASK_RE = /\u0000(\d+)\u0000/g;
+// A private-use code point marks each masked string.
+const MASK_RE = /\uE000(\d+)\uE000/g;
 
 /** Remove comments and extra white space from CSS. String literals stay as they are. */
 export const minify = (css: string): string => {
@@ -96,7 +97,7 @@ export const minify = (css: string): string => {
   const masked = css.replace(CSS_TOKEN_RE, (_all, str: string | undefined) => {
     if (Predicate.isUndefined(str)) return " ";
     strings.push(str);
-    return `\u0000${strings.length - 1}\u0000`;
+    return `\uE000${strings.length - 1}\uE000`;
   });
   const squeezed = masked
     .replace(WS_RUN, " ")
@@ -196,57 +197,32 @@ interface Frame {
   readonly contrast: S.Contrast | undefined;
 }
 
-export interface Features {
-  rootAttrs: Map<string, string>;
-  meta: Map<string, string>;
-  optedIn: boolean;
-  slots: Map<string, number>;
-  slotCount: number;
-  attrs: Set<string>;
-  contexts: Array<Ctx>;
-  modifiers: Array<Modifier>;
-  contrasts: Array<ContrastEntry>;
-  modes: Set<string>;
-  attrKinds: Set<string>;
-  tpHueInline: boolean;
-  tpHueSheet: boolean;
-  hueVar: boolean;
-  vizNeeded: boolean;
-  customCss: Array<string>;
-  themeColor: boolean;
-  warnings: Array<string>;
-  seeds: Array<string>;
-  firstStyle: number | undefined;
-  headEnd: number | undefined;
-  headOpen: number | undefined;
-  htmlOpen: number | undefined;
+/** What the scanner found in a page. */
+export class Features {
+  rootAttrs = new Map<string, string>();
+  meta = new Map<string, string>();
+  optedIn = false;
+  slots = new Map<string, number>();
+  slotCount = 0;
+  attrs = new Set<string>();
+  contexts: Array<Ctx> = [];
+  modifiers: Array<Modifier> = [];
+  contrasts: Array<ContrastEntry> = [];
+  modes = new Set<string>();
+  attrKinds = new Set<string>();
+  tpHueInline = false;
+  tpHueSheet = false;
+  hueVar = false;
+  vizNeeded = false;
+  customCss: Array<string> = [];
+  themeColor = false;
+  warnings: Array<string> = [];
+  seeds: Array<string> = [];
+  firstStyle: number | undefined = undefined;
+  headEnd: number | undefined = undefined;
+  headOpen: number | undefined = undefined;
+  htmlOpen: number | undefined = undefined;
 }
-
-const newFeatures = (): Features => ({
-  rootAttrs: new Map(),
-  meta: new Map(),
-  optedIn: false,
-  slots: new Map(),
-  slotCount: 0,
-  attrs: new Set(),
-  contexts: [],
-  modifiers: [],
-  contrasts: [],
-  modes: new Set(),
-  attrKinds: new Set(),
-  tpHueInline: false,
-  tpHueSheet: false,
-  hueVar: false,
-  vizNeeded: false,
-  customCss: [],
-  themeColor: false,
-  warnings: [],
-  seeds: [],
-  firstStyle: undefined,
-  headEnd: undefined,
-  headOpen: undefined,
-  htmlOpen: undefined,
-});
 
 const SPLIT_META = new RegExp(`[${PY_SPACE};,]+`);
 
@@ -412,7 +388,7 @@ const contrastForms = (
 
 /** Collect the Pigment features that one page uses. */
 export class Scanner extends Parser {
-  readonly f: Features = newFeatures();
+  readonly f = new Features();
   private readonly stack: Array<Frame> = [];
   private inStyle = false;
   private bodyStarted = false;

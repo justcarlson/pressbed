@@ -16,14 +16,13 @@ export interface SplitUrl {
 }
 
 const SCHEME_CHARS = /^[A-Za-z0-9+.-]*$/u;
-// oxlint-disable-next-line no-control-regex
-const ASCII = /^[\u0000-\u007f]*$/u;
+const ASCII = /^\p{ASCII}*$/u;
 const DIGITS = /^[0-9]+$/u;
 const HEX = /^[0-9a-fA-F]*$/u;
 const IPV_FUTURE = /^[vV][a-fA-F0-9]+\..+$/su;
 const FORBIDDEN_AFTER_NFKC = /[/?#@:]/u;
-// oxlint-disable-next-line no-control-regex
-const LEADING_C0_OR_SPACE = /^[\u0000- ]+/u;
+// C0 controls and space: every code point below `!`.
+const LEADING_C0_OR_SPACE = /^[^!-\u{10FFFF}]+/u;
 
 /** Python `str.partition`: split at the first separator. */
 const partition = (text: string, separator: string): readonly [string, string, string] => {

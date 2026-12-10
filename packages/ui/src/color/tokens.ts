@@ -70,8 +70,9 @@ export const ACCENT_KEYS: ReadonlyArray<string> = [
   "ring",
 ];
 const range = (count: number): ReadonlyArray<number> => Array.from({ length: count }, (_, i) => i);
+export const CHART_KEYS: ReadonlyArray<string> = range(CHART_SLOTS).map((i) => `chart-${i + 1}`);
 export const VIZ_KEYS: ReadonlyArray<string> = [
-  ...range(CHART_SLOTS).map((i) => `chart-${i + 1}`),
+  ...CHART_KEYS,
   ...range(RAMP_SLOTS).map((i) => `seq-${i + 1}`),
   ...range(RAMP_SLOTS).map((i) => `div-${i + 1}`),
 ];

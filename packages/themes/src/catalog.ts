@@ -86,7 +86,7 @@ type Rec = Readonly<Record<string, unknown>>;
 const isRec = (value: unknown): value is Rec => Predicate.isObject(value);
 
 /** Look up a key that the data guarantees. A miss is a broken checkout and a defect. */
-const need = <A>(record: Readonly<Record<string, A>>, key: string): A =>
+export const need = <A>(record: Readonly<Record<string, A>>, key: string): A =>
   Option.getOrThrow(Record.get(record, key));
 
 // Environment.
@@ -290,13 +290,35 @@ export const validateTheme = (theme: unknown): Effect.Effect<PaletteV1, ThemeErr
   });
 
 const loadTheme = (path: string): Effect.Effect<PaletteV1, ThemeError> =>
-  readAsset(path).pipe(
-    Effect.flatMap((text) =>
-      decodeJson(text).pipe(Effect.mapError(() => fail(`Invalid theme asset: ${basename(path)}`))),
-    ),
+  jsonAsset(path).pipe(
     Effect.flatMap(validateTheme),
     Effect.mapError((fault) => fail(`Invalid theme ${basename(path)}: ${fault.message}`)),
   );
+
+/** Load every JSON file in the built-in folder and an optional extra folder. No id may repeat. */
+const loadFolders = <A extends { readonly id: string }>(
+  label: "Theme" | "Typography",
+  builtIn: string,
+  extra: string,
+  load: (path: string) => Effect.Effect<A, ThemeError>,
+): Effect.Effect<ReadonlyMap<string, A>, ThemeError> =>
+  Effect.gen(function* () {
+    const directories = [builtIn];
+    if (extra !== "") {
+      if (!isDirectory(extra)) return yield* fail(`${label} directory does not exist`);
+      directories.push(extra);
+    }
+    const result = new Map<string, A>();
+    for (const directory of directories) {
+      for (const name of jsonNames(directory)) {
+        const item = yield* load(join(directory, name));
+        if (result.has(item.id))
+          return yield* fail(`Duplicate ${label.toLowerCase()} ID: ${item.id}`);
+        result.set(item.id, item);
+      }
+    }
+    return new Map([...result].sort(byKey));
+  });
 
 /** Discover the built-in palettes and the optional administrator palettes. None may override another. */
 export const registry = (
@@ -304,20 +326,7 @@ export const registry = (
 ): Effect.Effect<ReadonlyMap<string, PaletteV1>, ThemeError> =>
   Effect.gen(function* () {
     const extra = extraDir ?? (yield* envString("TAILPLAN_THEME_DIR"));
-    const directories = [join(THEMES_DIR, "palettes")];
-    if (extra !== "") {
-      if (!isDirectory(extra)) return yield* fail("Theme directory does not exist");
-      directories.push(extra);
-    }
-    const result = new Map<string, PaletteV1>();
-    for (const directory of directories) {
-      for (const name of jsonNames(directory)) {
-        const theme = yield* loadTheme(join(directory, name));
-        if (result.has(theme.id)) return yield* fail(`Duplicate theme ID: ${theme.id}`);
-        result.set(theme.id, theme);
-      }
-    }
-    return new Map([...result].sort(byKey));
+    return yield* loadFolders("Theme", join(THEMES_DIR, "palettes"), extra, loadTheme);
   });
 
 /** Load and check the selection policy. */
@@ -394,21 +403,10 @@ export const typographyRegistry = (
     for (const name of ["serif-sans.json", "all-sans.json"]) {
       if (!isFile(join(directory, name))) return yield* fail(`Missing typography asset: ${name}`);
     }
-    const directories = [directory];
     const extra = extraDir ?? (yield* envString("TAILPLAN_TYPOGRAPHY_DIR"));
-    if (extra !== "") {
-      if (!isDirectory(extra)) return yield* fail("Typography directory does not exist");
-      directories.push(extra);
-    }
-    const result = new Map<string, Typography>();
-    for (const dir of directories) {
-      for (const name of jsonNames(dir)) {
-        const preset = yield* jsonAsset(join(dir, name)).pipe(Effect.flatMap(validateTypography));
-        if (result.has(preset.id)) return yield* fail(`Duplicate typography ID: ${preset.id}`);
-        result.set(preset.id, preset);
-      }
-    }
-    return new Map([...result].sort(byKey));
+    return yield* loadFolders("Typography", directory, extra, (path) =>
+      jsonAsset(path).pipe(Effect.flatMap(validateTypography)),
+    );
   });
 
 /** Load and check the default typography policy. */

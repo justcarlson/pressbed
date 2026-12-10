@@ -365,18 +365,20 @@ export const seedSolid = (seed: Seed): string =>
   Predicate.isNumber(seed) ? solidFromHue(seed) : normalizeHex(seed);
 
 /** Return the accent, accent-surface and accent-border colors. */
-const soft = (solid: string, background: string, mode: Mode): readonly [string, string, string] =>
-  mode === LIGHT
-    ? [
-        mixOklab(background, solid, 0.14),
-        mixOklab(background, solid, 0.08),
-        mixOklab(background, solid, 0.38),
-      ]
-    : [
-        mixOklab(background, solid, 0.2),
-        mixOklab(background, solid, 0.12),
-        mixOklab(background, solid, 0.45),
-      ];
+/** How much of the solid goes into the accent, accent-surface and accent-border mixes. */
+const SOFT_MIX: Readonly<Record<Mode, readonly [number, number, number]>> = {
+  light: [0.14, 0.08, 0.38],
+  dark: [0.2, 0.12, 0.45],
+};
+
+const soft = (solid: string, background: string, mode: Mode): readonly [string, string, string] => {
+  const [accent, surface, border] = SOFT_MIX[mode];
+  return [
+    mixOklab(background, solid, accent),
+    mixOklab(background, solid, surface),
+    mixOklab(background, solid, border),
+  ];
+};
 
 export interface ModeTokens {
   readonly primary: string;

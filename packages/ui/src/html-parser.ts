@@ -27,41 +27,13 @@ const HTML5_ENTITIES: ReadonlyMap<string, string> = new Map(
   Object.entries(decodeEntities(readText(join(import.meta.dirname, "html5-entities.json")))),
 );
 
+/** Python `html._invalid_charrefs`: 0x80 to 0x9f read as windows-1252, which keeps five C1 codes. */
+const WINDOWS_1252_C1 = "€\x81‚ƒ„…†‡ˆ‰Š‹Œ\x8dŽ\x8f\x90‘’“”•–—˜™š›œ\x9džŸ";
+
 const INVALID_CHARREFS: ReadonlyMap<number, string> = new Map([
-  [0x00, "�"],
+  [0x00, "\ufffd"],
   [0x0d, "\r"],
-  [0x80, "€"],
-  [0x81, "\x81"],
-  [0x82, "‚"],
-  [0x83, "ƒ"],
-  [0x84, "„"],
-  [0x85, "…"],
-  [0x86, "†"],
-  [0x87, "‡"],
-  [0x88, "ˆ"],
-  [0x89, "‰"],
-  [0x8a, "Š"],
-  [0x8b, "‹"],
-  [0x8c, "Œ"],
-  [0x8d, "\x8d"],
-  [0x8e, "Ž"],
-  [0x8f, "\x8f"],
-  [0x90, "\x90"],
-  [0x91, "‘"],
-  [0x92, "’"],
-  [0x93, "“"],
-  [0x94, "”"],
-  [0x95, "•"],
-  [0x96, "–"],
-  [0x97, "—"],
-  [0x98, "˜"],
-  [0x99, "™"],
-  [0x9a, "š"],
-  [0x9b, "›"],
-  [0x9c, "œ"],
-  [0x9d, "\x9d"],
-  [0x9e, "ž"],
-  [0x9f, "Ÿ"],
+  ...Array.from(WINDOWS_1252_C1, (char, i) => [0x80 + i, char] as const),
 ]);
 
 const isInvalidCodepoint = (n: number): boolean =>
@@ -129,32 +101,13 @@ const LOCATE_TAG_END =
 const AMP_END = /[\t\n\r\f ;]/g;
 const SURROGATE = /[\ud800-\udbff]/;
 
-export const CDATA_CONTENT_ELEMENTS: ReadonlyArray<string> = [
-  "script",
-  "style",
-  "xmp",
-  "iframe",
-  "noembed",
-  "noframes",
-];
+export const CDATA_CONTENT_ELEMENTS: ReadonlyArray<string> =
+  "script style xmp iframe noembed noframes".split(" ");
 export const RCDATA_CONTENT_ELEMENTS: ReadonlyArray<string> = ["textarea", "title"];
 /** Elements that never have content or an end tag. */
-export const VOID_ELEMENTS: ReadonlySet<string> = new Set([
-  "area",
-  "base",
-  "br",
-  "col",
-  "embed",
-  "hr",
-  "img",
-  "input",
-  "link",
-  "meta",
-  "param",
-  "source",
-  "track",
-  "wbr",
-]);
+export const VOID_ELEMENTS: ReadonlySet<string> = new Set(
+  "area base br col embed hr img input link meta param source track wbr".split(" "),
+);
 
 const matchAt = (re: RegExp, text: string, at: number): RegExpExecArray | null => {
   re.lastIndex = at;

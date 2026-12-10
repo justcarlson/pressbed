@@ -84,8 +84,8 @@ const readSettings = (environ: Environ): Effect.Effect<Settings, EnvConflictErro
 
 /** The settings of bindings that `configProblem` accepted. A conflict here is a bug, so it dies. */
 const settingsOf = (environ: Environ): Settings =>
-  // oxlint-disable-next-line executor/no-effect-escape-hatch -- sync runtime edge: startApp calls configProblem first, which turns a conflict into a 503
-  Effect.runSync(readSettings(environ).pipe(Effect.orDie));
+  // Sync runtime edge: startApp calls configProblem first, which turns a conflict into a 503.
+  Effect.runSync(readSettings(environ));
 
 const decodePreviewRenderer = Schema.decodeUnknownOption(PreviewRendererVersion);
 

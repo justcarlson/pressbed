@@ -17063,13 +17063,13 @@ function mapOrSame(as5, f) {
   }
   return out2 ?? as5;
 }
-function updateContext3(ast, optional6 = isOptional(ast), mutable3 = isMutable(ast), constructorDefault = ast.context?.constructorDefault, annotations2 = ast.context?.annotations) {
-  return replaceContext(ast, new Context(optional6, mutable3, constructorDefault, annotations2));
+function updateContext3(ast, optional7 = isOptional(ast), mutable3 = isMutable(ast), constructorDefault = ast.context?.constructorDefault, annotations2 = ast.context?.annotations) {
+  return replaceContext(ast, new Context(optional7, mutable3, constructorDefault, annotations2));
 }
 function setContextFlag(key5) {
-  const optional6 = key5 === "isOptional" ? true : void 0;
+  const optional7 = key5 === "isOptional" ? true : void 0;
   const mutable3 = key5 === "isMutable" ? true : void 0;
-  const set8 = memoizeIdempotent((ast) => last(ast.context?.[key5] ? ast : updateContext3(ast, optional6, mutable3)));
+  const set8 = memoizeIdempotent((ast) => last(ast.context?.[key5] ? ast : updateContext3(ast, optional7, mutable3)));
   const last = applyToLastLink(set8);
   return set8;
 }
@@ -48334,15 +48334,18 @@ var solidInk = (solid) => {
   return solveLightness(dark, [solid], TEXT_TARGET, { toward: DARK });
 };
 var seedSolid = (seed) => Predicate_exports.isNumber(seed) ? solidFromHue(seed) : normalizeHex(seed);
-var soft = (solid, background, mode) => mode === LIGHT ? [
-  mixOklab(background, solid, 0.14),
-  mixOklab(background, solid, 0.08),
-  mixOklab(background, solid, 0.38)
-] : [
-  mixOklab(background, solid, 0.2),
-  mixOklab(background, solid, 0.12),
-  mixOklab(background, solid, 0.45)
-];
+var SOFT_MIX = {
+  light: [0.14, 0.08, 0.38],
+  dark: [0.2, 0.12, 0.45]
+};
+var soft = (solid, background, mode) => {
+  const [accent, surface, border] = SOFT_MIX[mode];
+  return [
+    mixOklab(background, solid, accent),
+    mixOklab(background, solid, surface),
+    mixOklab(background, solid, border)
+  ];
+};
 var solveMode = (seed, background, card, options3 = {}) => {
   const mode = options3.mode ?? LIGHT;
   const contrast2 = options3.contrast ?? "normal";
@@ -48444,8 +48447,9 @@ var ACCENT_KEYS = [
   "ring"
 ];
 var range4 = (count) => Array.from({ length: count }, (_, i) => i);
+var CHART_KEYS = range4(CHART_SLOTS).map((i) => `chart-${i + 1}`);
 var VIZ_KEYS = [
-  ...range4(CHART_SLOTS).map((i) => `chart-${i + 1}`),
+  ...CHART_KEYS,
   ...range4(RAMP_SLOTS).map((i) => `seq-${i + 1}`),
   ...range4(RAMP_SLOTS).map((i) => `div-${i + 1}`)
 ];
@@ -48760,41 +48764,11 @@ var decodeEntities = Schema_exports.decodeUnknownSync(
 var HTML5_ENTITIES = new Map(
   Object.entries(decodeEntities(readText(join6(__pbAssets + "/packages/ui/src", "html5-entities.json"))))
 );
-var INVALID_CHARREFS = /* @__PURE__ */ new Map([
+var WINDOWS_1252_C1 = "\u20AC\x81\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\x8D\u017D\x8F\x90\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\x9D\u017E\u0178";
+var INVALID_CHARREFS = new Map([
   [0, "\uFFFD"],
   [13, "\r"],
-  [128, "\u20AC"],
-  [129, "\x81"],
-  [130, "\u201A"],
-  [131, "\u0192"],
-  [132, "\u201E"],
-  [133, "\u2026"],
-  [134, "\u2020"],
-  [135, "\u2021"],
-  [136, "\u02C6"],
-  [137, "\u2030"],
-  [138, "\u0160"],
-  [139, "\u2039"],
-  [140, "\u0152"],
-  [141, "\x8D"],
-  [142, "\u017D"],
-  [143, "\x8F"],
-  [144, "\x90"],
-  [145, "\u2018"],
-  [146, "\u2019"],
-  [147, "\u201C"],
-  [148, "\u201D"],
-  [149, "\u2022"],
-  [150, "\u2013"],
-  [151, "\u2014"],
-  [152, "\u02DC"],
-  [153, "\u2122"],
-  [154, "\u0161"],
-  [155, "\u203A"],
-  [156, "\u0153"],
-  [157, "\x9D"],
-  [158, "\u017E"],
-  [159, "\u0178"]
+  ...Array.from(WINDOWS_1252_C1, (char, i) => [128 + i, char])
 ]);
 var isInvalidCodepoint = (n) => n >= 1 && n <= 8 || n === 11 || n >= 14 && n <= 31 || n >= 127 && n <= 159 || n >= 64976 && n <= 65007 || (n & 65534) === 65534 && n <= 1114111;
 var replaceCharref = (body) => {
@@ -48839,31 +48813,11 @@ var ATTRFIND = /((?<=['"\t\n\r\f /])[^\t\n\r\f />][^\t\n\r\f /=>]*)([\t\n\r\f ]*
 var LOCATE_TAG_END = /[a-zA-Z][^\t\n\r\f />]*[\t\n\r\f /]*(?:(?<=['"\t\n\r\f /])[^\t\n\r\f />][^\t\n\r\f /=>]*(?:[\t\n\r\f ]*=[\t\n\r\f ]*(?:'[^']*'|"[^"]*"|(?!['"])[^>\t\n\r\f ]*))?[\t\n\r\f /]*)*>?/y;
 var AMP_END = /[\t\n\r\f ;]/g;
 var SURROGATE = /[\ud800-\udbff]/;
-var CDATA_CONTENT_ELEMENTS = [
-  "script",
-  "style",
-  "xmp",
-  "iframe",
-  "noembed",
-  "noframes"
-];
+var CDATA_CONTENT_ELEMENTS = "script style xmp iframe noembed noframes".split(" ");
 var RCDATA_CONTENT_ELEMENTS = ["textarea", "title"];
-var VOID_ELEMENTS2 = /* @__PURE__ */ new Set([
-  "area",
-  "base",
-  "br",
-  "col",
-  "embed",
-  "hr",
-  "img",
-  "input",
-  "link",
-  "meta",
-  "param",
-  "source",
-  "track",
-  "wbr"
-]);
+var VOID_ELEMENTS2 = new Set(
+  "area base br col embed hr img input link meta param source track wbr".split(" ")
+);
 var matchAt = (re, text2, at) => {
   re.lastIndex = at;
   return re.exec(text2);
@@ -49223,13 +49177,13 @@ var stripComments = (css) => css.replace(CSS_TOKEN_RE, (_all, str) => str ?? "")
 var WS_RUN = new RegExp(`${WS}+`, "g");
 var PUNCT_SPACE = new RegExp(`${WS}*([{};,>])${WS}*`, "g");
 var COLON_SPACE = new RegExp(`:${WS}+`, "g");
-var MASK_RE = /\u0000(\d+)\u0000/g;
+var MASK_RE = /\uE000(\d+)\uE000/g;
 var minify = (css) => {
   const strings = [];
   const masked = css.replace(CSS_TOKEN_RE, (_all, str) => {
     if (Predicate_exports.isUndefined(str)) return " ";
     strings.push(str);
-    return `\0${strings.length - 1}\0`;
+    return `\uE000${strings.length - 1}\uE000`;
   });
   const squeezed = masked.replace(WS_RUN, " ").replace(PUNCT_SPACE, "$1").replace(COLON_SPACE, ":").replaceAll(";}", "}");
   return pyStrip(squeezed).replace(MASK_RE, (_all, index2) => strings[Number(index2)] ?? "");
@@ -49283,31 +49237,31 @@ var chunks2 = () => {
   chunkCache = out2;
   return out2;
 };
-var newFeatures = () => ({
-  rootAttrs: /* @__PURE__ */ new Map(),
-  meta: /* @__PURE__ */ new Map(),
-  optedIn: false,
-  slots: /* @__PURE__ */ new Map(),
-  slotCount: 0,
-  attrs: /* @__PURE__ */ new Set(),
-  contexts: [],
-  modifiers: [],
-  contrasts: [],
-  modes: /* @__PURE__ */ new Set(),
-  attrKinds: /* @__PURE__ */ new Set(),
-  tpHueInline: false,
-  tpHueSheet: false,
-  hueVar: false,
-  vizNeeded: false,
-  customCss: [],
-  themeColor: false,
-  warnings: [],
-  seeds: [],
-  firstStyle: void 0,
-  headEnd: void 0,
-  headOpen: void 0,
-  htmlOpen: void 0
-});
+var Features = class {
+  rootAttrs = /* @__PURE__ */ new Map();
+  meta = /* @__PURE__ */ new Map();
+  optedIn = false;
+  slots = /* @__PURE__ */ new Map();
+  slotCount = 0;
+  attrs = /* @__PURE__ */ new Set();
+  contexts = [];
+  modifiers = [];
+  contrasts = [];
+  modes = /* @__PURE__ */ new Set();
+  attrKinds = /* @__PURE__ */ new Set();
+  tpHueInline = false;
+  tpHueSheet = false;
+  hueVar = false;
+  vizNeeded = false;
+  customCss = [];
+  themeColor = false;
+  warnings = [];
+  seeds = [];
+  firstStyle = void 0;
+  headEnd = void 0;
+  headOpen = void 0;
+  htmlOpen = void 0;
+};
 var SPLIT_META = new RegExp(`[${PY_SPACE};,]+`);
 var parseMeta = (content) => pyStrip(content).split(SPLIT_META).flatMap((part) => {
   const at = part.indexOf("=");
@@ -49410,7 +49364,7 @@ var contrastForms = (x, a, island) => {
   return forms;
 };
 var Scanner = class extends Parser2 {
-  f = newFeatures();
+  f = new Features();
   stack = [];
   inStyle = false;
   bodyStarted = false;
@@ -52246,6 +52200,10 @@ var check2 = (failures, label, fg, bg, minimum) => {
 };
 var pyRepr = (value3) => value3.includes("'") && !value3.includes('"') ? `"${value3}"` : `'${value3.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`;
 var tok = (tokens, key5) => ref(tokens, key5);
+var grid = (inks, planesOf, minimum) => inks.flatMap(
+  (ink) => planesOf(ink).map((plane) => [`${ink}/${plane}`, ink, plane, minimum])
+);
+var chartColors = (tokens) => CHART_KEYS.map((key5) => tok(tokens, key5));
 var checkMode = (tokens, options3 = {}) => {
   const contrast2 = options3.contrast ?? "normal";
   const label = options3.label ?? "";
@@ -52254,59 +52212,25 @@ var checkMode = (tokens, options3 = {}) => {
   for (const [key5, value3] of Object.entries(tokens)) {
     if (!isHex(value3)) failures.push(`${label}${key5}: ${pyRepr(value3)} is not an sRGB hex color`);
   }
-  const planes = ["background", "card", "muted"];
-  for (const ink of ["foreground", "muted-foreground", "heading"]) {
-    for (const plane of planes)
-      check2(failures, `${label}${ink}/${plane}`, tok(tokens, ink), tok(tokens, plane), text2);
-  }
-  check2(
-    failures,
-    `${label}code`,
-    tok(tokens, "code-foreground"),
-    tok(tokens, "code-background"),
-    text2
-  );
-  check2(
-    failures,
-    `${label}solid`,
-    tok(tokens, "primary-foreground"),
-    tok(tokens, "primary"),
-    TEXT_MIN
-  );
-  for (const plane of ["background", "card", "muted", "accent", "accent-surface"]) {
-    check2(
-      failures,
-      `${label}primary-ink/${plane}`,
-      tok(tokens, "primary-ink"),
-      tok(tokens, plane),
+  const pairs = [
+    ...grid(
+      ["foreground", "muted-foreground", "heading"],
+      () => ["background", "card", "muted"],
       text2
-    );
-  }
-  for (const plane of ["background", "card"]) {
-    check2(
-      failures,
-      `${label}primary-edge/${plane}`,
-      tok(tokens, "primary-edge"),
-      tok(tokens, plane),
-      EDGE_MIN
-    );
-  }
-  for (const key5 of STATUS_KEYS) {
-    for (const plane of ["background", "card", `${key5}-surface`]) {
-      check2(failures, `${label}${key5}/${plane}`, tok(tokens, key5), tok(tokens, plane), text2);
-    }
-  }
-  for (let i = 1; i <= CHART_SLOTS; i++) {
-    for (const plane of ["background", "card"]) {
-      check2(
-        failures,
-        `${label}chart-${i}/${plane}`,
-        tok(tokens, `chart-${i}`),
-        tok(tokens, plane),
-        EDGE_MIN
-      );
-    }
-  }
+    ),
+    ["code", "code-foreground", "code-background", text2],
+    ["solid", "primary-foreground", "primary", TEXT_MIN],
+    ...grid(
+      ["primary-ink"],
+      () => ["background", "card", "muted", "accent", "accent-surface"],
+      text2
+    ),
+    ...grid(["primary-edge"], () => ["background", "card"], EDGE_MIN),
+    ...grid(STATUS_KEYS, (key5) => ["background", "card", `${key5}-surface`], text2),
+    ...grid(CHART_KEYS, () => ["background", "card"], EDGE_MIN)
+  ];
+  for (const [name, ink, plane, minimum] of pairs)
+    check2(failures, `${label}${name}`, tok(tokens, ink), tok(tokens, plane), minimum);
   return failures;
 };
 var minOf = (values4) => values4.reduce((a, b) => b < a ? b : a, Infinity);
@@ -52340,19 +52264,14 @@ var validateAll = () => {
   const failures = [];
   for (const [kind, ident] of contexts()) {
     for (const mode of MODES) {
-      for (const contrast2 of CONTRASTS) {
-        const tokens = modeTokens(kind, ident, mode, { contrast: contrast2 });
-        failures.push(
-          ...checkMode(tokens, { contrast: contrast2, label: `${kind}:${ident}:${mode}:${contrast2}:` })
-        );
-      }
-      for (const accent of Object.keys(accents())) {
+      for (const accent of [void 0, ...Object.keys(accents())]) {
+        const accentLabel = accent === void 0 ? "" : `${accent}:`;
         for (const contrast2 of CONTRASTS) {
           const tokens = modeTokens(kind, ident, mode, { accent, contrast: contrast2 });
           failures.push(
             ...checkMode(tokens, {
               contrast: contrast2,
-              label: `${kind}:${ident}:${mode}:${accent}:${contrast2}:`
+              label: `${kind}:${ident}:${mode}:${accentLabel}${contrast2}:`
             })
           );
         }
@@ -52361,11 +52280,7 @@ var validateAll = () => {
         const tokens = modeTokens(kind, ident, mode, { viz });
         const label = `${kind}:${ident}:${mode}:${viz}:`;
         failures.push(...checkMode(tokens, { label }));
-        const charts = Array.from(
-          { length: CHART_SLOTS },
-          (_, i) => tok(tokens, `chart-${i + 1}`)
-        );
-        failures.push(...checkCvd(charts, label));
+        failures.push(...checkCvd(chartColors(tokens), label));
       }
     }
   }
@@ -52374,18 +52289,8 @@ var validateAll = () => {
 
 // packages/ui/src/verify.ts
 var PROG = "pressbed-ui";
-var META_KEYS2 = [
-  "theme",
-  "surface",
-  "accent",
-  "seed",
-  "hue",
-  "viz",
-  "mode",
-  "contrast"
-];
 var JS_URL_RE = /^(?:javascript|vbscript):/iu;
-var URL_JUNK_RE = /[\u0000- ]+/gu;
+var URL_JUNK_RE = /[^!-\u{10FFFF}]+/gu;
 var URL_ATTRS = ["href", "src", "action", "formaction", "xlink:href"];
 var SafetyParser = class extends Parser2 {
   errors = [];
@@ -52424,7 +52329,7 @@ var SafetyParser = class extends Parser2 {
 };
 var bundlerWarning = (message) => {
   if (message.startsWith("Unknown pressbed-ui meta key:")) {
-    return { code: "ui-meta-key", message, fix: `Use only these keys: ${META_KEYS2.join(", ")}.` };
+    return { code: "ui-meta-key", message, fix: `Use only these keys: ${META_KEYS.join(", ")}.` };
   }
   if (message.includes("--tp-hue")) {
     return {
@@ -52476,12 +52381,12 @@ var verifyHtml = (source) => {
 
 // packages/themes/src/pyurl.ts
 var SCHEME_CHARS = /^[A-Za-z0-9+.-]*$/u;
-var ASCII = /^[\u0000-\u007f]*$/u;
+var ASCII = new RegExp("^\\p{ASCII}*$", "u");
 var DIGITS = /^[0-9]+$/u;
 var HEX = /^[0-9a-fA-F]*$/u;
 var IPV_FUTURE2 = /^[vV][a-fA-F0-9]+\..+$/su;
 var FORBIDDEN_AFTER_NFKC = /[/?#@:]/u;
-var LEADING_C0_OR_SPACE = /^[\u0000- ]+/u;
+var LEADING_C0_OR_SPACE = /^[^!-\u{10FFFF}]+/u;
 var partition6 = (text2, separator) => {
   const at = text2.indexOf(separator);
   return at < 0 ? [text2, "", ""] : [text2.slice(0, at), separator, text2.slice(at + separator.length)];
@@ -53152,18 +53057,7 @@ var SOURCE_LABELS = /* @__PURE__ */ new Map([
   ["meeting", "Open"],
   ["other", "Open"]
 ]);
-var FRONT_MATTER_KEYS = [
-  "kicker",
-  "dek",
-  "source",
-  "source-label",
-  "kind",
-  "length",
-  "date",
-  "people",
-  "topics",
-  "note"
-];
+var FRONT_MATTER_KEYS = "kicker dek source source-label kind length date people topics note".split(" ");
 var HEADING_ATTRIBUTES = ["at", "topic"];
 var AXIS_WIDTH_PX = 328;
 var AXIS_MIN_GAP_PX = 64;
@@ -53695,29 +53589,30 @@ var validateTheme = (theme) => Effect_exports.gen(function* () {
   }
   return palette2;
 });
-var loadTheme = (path) => readAsset(path).pipe(
-  Effect_exports.flatMap(
-    (text2) => decodeJson(text2).pipe(Effect_exports.mapError(() => fail19(`Invalid theme asset: ${basename(path)}`)))
-  ),
+var loadTheme = (path) => jsonAsset(path).pipe(
   Effect_exports.flatMap(validateTheme),
   Effect_exports.mapError((fault) => fail19(`Invalid theme ${basename(path)}: ${fault.message}`))
 );
-var registry = (extraDir) => Effect_exports.gen(function* () {
-  const extra = extraDir ?? (yield* envString("TAILPLAN_THEME_DIR"));
-  const directories = [join9(THEMES_DIR, "palettes")];
+var loadFolders = (label, builtIn, extra, load2) => Effect_exports.gen(function* () {
+  const directories = [builtIn];
   if (extra !== "") {
-    if (!isDirectory(extra)) return yield* fail19("Theme directory does not exist");
+    if (!isDirectory(extra)) return yield* fail19(`${label} directory does not exist`);
     directories.push(extra);
   }
   const result4 = /* @__PURE__ */ new Map();
   for (const directory of directories) {
     for (const name of jsonNames(directory)) {
-      const theme = yield* loadTheme(join9(directory, name));
-      if (result4.has(theme.id)) return yield* fail19(`Duplicate theme ID: ${theme.id}`);
-      result4.set(theme.id, theme);
+      const item = yield* load2(join9(directory, name));
+      if (result4.has(item.id))
+        return yield* fail19(`Duplicate ${label.toLowerCase()} ID: ${item.id}`);
+      result4.set(item.id, item);
     }
   }
   return new Map([...result4].sort(byKey));
+});
+var registry = (extraDir) => Effect_exports.gen(function* () {
+  const extra = extraDir ?? (yield* envString("TAILPLAN_THEME_DIR"));
+  return yield* loadFolders("Theme", join9(THEMES_DIR, "palettes"), extra, loadTheme);
 });
 var policy = (themes) => Effect_exports.gen(function* () {
   const raw2 = yield* jsonAsset(join9(THEMES_DIR, "selection.json"));
@@ -53748,21 +53643,13 @@ var typographyRegistry = (extraDir) => Effect_exports.gen(function* () {
   for (const name of ["serif-sans.json", "all-sans.json"]) {
     if (!isFile2(join9(directory, name))) return yield* fail19(`Missing typography asset: ${name}`);
   }
-  const directories = [directory];
   const extra = extraDir ?? (yield* envString("TAILPLAN_TYPOGRAPHY_DIR"));
-  if (extra !== "") {
-    if (!isDirectory(extra)) return yield* fail19("Typography directory does not exist");
-    directories.push(extra);
-  }
-  const result4 = /* @__PURE__ */ new Map();
-  for (const dir of directories) {
-    for (const name of jsonNames(dir)) {
-      const preset = yield* jsonAsset(join9(dir, name)).pipe(Effect_exports.flatMap(validateTypography));
-      if (result4.has(preset.id)) return yield* fail19(`Duplicate typography ID: ${preset.id}`);
-      result4.set(preset.id, preset);
-    }
-  }
-  return new Map([...result4].sort(byKey));
+  return yield* loadFolders(
+    "Typography",
+    directory,
+    extra,
+    (path) => jsonAsset(path).pipe(Effect_exports.flatMap(validateTypography))
+  );
 });
 var typographyPolicy = (presets2) => Effect_exports.gen(function* () {
   const rules2 = yield* jsonAsset(join9(THEMES_DIR, "typography-selection.json"));
@@ -53830,7 +53717,6 @@ var catalog2 = Effect_exports.gen(function* () {
 
 // packages/themes/src/render.ts
 var fail20 = (message) => new ThemeError({ message });
-var need2 = (record2, key5) => Option_exports.getOrThrow(Record_exports.get(record2, key5));
 var sha2562 = (text2) => createHash4("sha256").update(text2, "utf8").digest("hex");
 var pinMode = (mode) => mode === "light" ? "light" : mode === "dark" ? "dark" : void 0;
 var resolveTarget = (theme, documentType, mode) => Effect_exports.gen(function* () {
@@ -53870,14 +53756,14 @@ var resolveTarget = (theme, documentType, mode) => Effect_exports.gen(function* 
 var v1PigmentTokens = (palette2, withViz) => {
   const t = palette2.tokens;
   const mode = palette2.mode;
-  const bg = normalizeHex(need2(t, "background"));
-  const surface = normalizeHex(need2(t, "surface"));
+  const bg = normalizeHex(need(t, "background"));
+  const surface = normalizeHex(need(t, "surface"));
   const planes = [bg, surface];
   const toward = mode === LIGHT ? DARK : LIGHT;
-  const text2 = normalizeHex(need2(t, "text"));
-  const border = normalizeHex(need2(t, "border"));
-  const solvedAccent = solveMode(need2(t, "accent"), bg, surface, { mode, muted: surface });
-  const mutedForeground = solveLightness(need2(t, "muted"), planes, TEXT_TARGET, {
+  const text2 = normalizeHex(need(t, "text"));
+  const border = normalizeHex(need(t, "border"));
+  const solvedAccent = solveMode(need(t, "accent"), bg, surface, { mode, muted: surface });
+  const mutedForeground = solveLightness(need(t, "muted"), planes, TEXT_TARGET, {
     toward
   });
   const out2 = {
@@ -53892,15 +53778,15 @@ var v1PigmentTokens = (palette2, withViz) => {
     secondary: surface,
     "secondary-foreground": text2,
     border,
-    "border-subtle": mixOklab(need2(t, "border"), bg, 0.5),
+    "border-subtle": mixOklab(need(t, "border"), bg, 0.5),
     "border-strong": border,
     input: border,
-    "code-background": normalizeHex(need2(t, "code-background")),
-    "code-foreground": normalizeHex(need2(t, "code-text")),
-    heading: normalizeHex(need2(t, "heading")),
+    "code-background": normalizeHex(need(t, "code-background")),
+    "code-foreground": normalizeHex(need(t, "code-text")),
+    heading: normalizeHex(need(t, "heading")),
     text: text2,
     surface,
-    "code-text": normalizeHex(need2(t, "code-text")),
+    "code-text": normalizeHex(need(t, "code-text")),
     ...solvedAccent
   };
   const statusL = mode === LIGHT ? 0.52 : 0.74;
@@ -53911,7 +53797,7 @@ var v1PigmentTokens = (palette2, withViz) => {
     out2[key5] = solveLightness(seed, [bg, surface, soft2], TEXT_TARGET, { toward });
   }
   if (withViz) {
-    const viz = need2(vizSets(), DEFAULT_VIZ);
+    const viz = need(vizSets(), DEFAULT_VIZ);
     const colors2 = (mode === LIGHT ? viz.light : viz.dark) ?? [];
     const charts = colors2.map(
       (color) => solveLightness(normalizeHex(color), planes, EDGE_TARGET, { toward })
@@ -53928,7 +53814,7 @@ var uiBaseCss = () => chunks2().filter(
 var presetOf = (target) => target.preset ?? target.id;
 var themeColorMetas = (target) => {
   if (Predicate_exports.isNotUndefined(target.pinned)) {
-    const color = Predicate_exports.isNotUndefined(target.v1) && target.pinned === target.v1.mode ? need2(target.v1.tokens, "background") : need2(neutralTokens("theme", presetOf(target), target.pinned), "background");
+    const color = Predicate_exports.isNotUndefined(target.v1) && target.pinned === target.v1.mode ? need(target.v1.tokens, "background") : need(neutralTokens("theme", presetOf(target), target.pinned), "background");
     return `<meta name="theme-color" content="${color}">`;
   }
   const colors2 = themeColor("theme", presetOf(target));
@@ -53953,14 +53839,14 @@ var legacyVariables = (target, fonts, withViz) => {
   if (Predicate_exports.isNotUndefined(palette2) && target.pinned === palette2.mode) {
     const adapted = v1PigmentTokens(palette2, withViz);
     const merged = { ...adapted, ...palette2.tokens, ...fonts.tokens };
-    merged["foreground"] = need2(palette2.tokens, "text");
-    merged["card"] = need2(palette2.tokens, "surface");
-    merged["muted-foreground"] = need2(adapted, "muted-foreground");
-    merged["muted"] = need2(palette2.tokens, "surface");
-    merged["code-foreground"] = need2(palette2.tokens, "code-text");
-    merged["primary-ink"] = need2(palette2.tokens, "accent");
-    merged["primary-edge"] = need2(palette2.tokens, "accent");
-    merged["ring"] = need2(palette2.tokens, "accent");
+    merged["foreground"] = need(palette2.tokens, "text");
+    merged["card"] = need(palette2.tokens, "surface");
+    merged["muted-foreground"] = need(adapted, "muted-foreground");
+    merged["muted"] = need(palette2.tokens, "surface");
+    merged["code-foreground"] = need(palette2.tokens, "code-text");
+    merged["primary-ink"] = need(palette2.tokens, "accent");
+    merged["primary-edge"] = need(palette2.tokens, "accent");
+    merged["ring"] = need(palette2.tokens, "accent");
     return [
       palette2.mode,
       Object.entries(merged).map(([key5, value3]) => `--${key5}: ${value3}`).join("; ")
@@ -53981,7 +53867,7 @@ var frozenMetadata = (target, fonts, layout, css, documentType, selection, engin
   const typography = { ...fonts, sha256: fontsSha };
   const rendererVersion = engine === "ui" ? 5 : 4;
   const renderedMode = target.pinned ?? "auto";
-  const layoutVersion = need2(LAYOUTS, layout).version;
+  const layoutVersion = need(LAYOUTS, layout).version;
   const layoutSha = sha2562(css);
   const palette2 = target.v1;
   const useV1 = target.kind === "v1" || engine === "legacy" && Predicate_exports.isNotUndefined(palette2) && target.pinned === palette2.mode;
@@ -54005,7 +53891,7 @@ var frozenMetadata = (target, fonts, layout, css, documentType, selection, engin
     };
   }
   const presetId = presetOf(target);
-  const raw2 = need2(Object.fromEntries(rawPresets()), presetId);
+  const raw2 = need(Object.fromEntries(rawPresets()), presetId);
   const solvedTokens = solvedSummary(presetId, target.pinned ?? LIGHT);
   const darkTokens = Predicate_exports.isUndefined(target.pinned) ? solvedSummary(presetId, DARK) : void 0;
   const digestInput = {
@@ -54055,7 +53941,7 @@ var render = (content, options3 = {}) => Effect_exports.gen(function* () {
   const engine = yield* renderEngine;
   const target = yield* resolveTarget(theme, documentType, options3.mode);
   const layoutParts = yield* Effect_exports.forEach(
-    need2(LAYOUTS, layout).css,
+    need(LAYOUTS, layout).css,
     (name) => readAsset(join10(THEMES_DIR, name))
   );
   const layoutCss = layoutParts.join("\n");
@@ -56224,10 +56110,10 @@ var deploy = (target, files, options3 = {}) => Effect_exports.gen(function* () {
     Effect_exports.flatMap((reply) => require2("Checking for missing files", reply)),
     Effect_exports.flatMap((result4) => decodeResult2("Checking for missing files", MissingResult, result4))
   );
-  const need3 = new Set(missing2);
+  const need2 = new Set(missing2);
   const toSend = [
     ...new Map(
-      assets.filter((asset) => need3.has(asset.key)).map((asset) => [asset.key, asset])
+      assets.filter((asset) => need2.has(asset.key)).map((asset) => [asset.key, asset])
     ).values()
   ];
   for (const batch of batches(
@@ -62918,16 +62804,16 @@ var renderToggleNextFrame = /* @__PURE__ */ fnUntraced2(function* (state, option
   const figures = yield* getTheme(options3);
   const leadingSymbol = annotateSymbol(figures, figures.prefix, figures.primaryColor);
   const trailingSymbol = annotateSymbol(figures, figures.pointerSmall, figures.mutedColor);
-  const toggle = renderToggle(state, options3, figures);
-  const promptMsg = renderPrompt(toggle, options3.message, leadingSymbol, trailingSymbol, figures);
+  const toggle2 = renderToggle(state, options3, figures);
+  const promptMsg = renderPrompt(toggle2, options3.message, leadingSymbol, trailingSymbol, figures);
   return cursorHide + promptMsg;
 });
 var renderToggleSubmission = /* @__PURE__ */ fnUntraced2(function* (value3, options3) {
   const figures = yield* getTheme(options3);
   const leadingSymbol = annotateSymbol(figures, figures.tick, figures.successColor);
   const trailingSymbol = annotateSymbol(figures, figures.ellipsis, figures.mutedColor);
-  const toggle = renderToggle(value3, options3, figures, true);
-  const promptMsg = renderPrompt(toggle, options3.message, leadingSymbol, trailingSymbol, figures);
+  const toggle2 = renderToggle(value3, options3, figures, true);
+  const promptMsg = renderPrompt(toggle2, options3.message, leadingSymbol, trailingSymbol, figures);
   return promptMsg + "\n";
 });
 var activate = /* @__PURE__ */ succeed6(/* @__PURE__ */ Action.NextFrame({
@@ -63473,7 +63359,7 @@ var extractSingleParams = (param) => {
     Single: (single) => [single],
     Map: (mapped) => extractSingleParams(mapped.param),
     Transform: (mapped) => [...extractSingleParams(mapped.param), ...mapped.alternatives.flatMap((alternative) => extractSingleParams(alternative()))],
-    Optional: (optional6) => extractSingleParams(optional6.param),
+    Optional: (optional7) => extractSingleParams(optional7.param),
     Variadic: (variadic3) => extractSingleParams(variadic3.param)
   });
 };
@@ -63503,8 +63389,8 @@ var collectParamMetadata = (param) => matchParam(param, {
   }),
   Map: (mapped) => collectParamMetadata(mapped.param),
   Transform: (mapped) => collectParamMetadata(mapped.param),
-  Optional: (optional6) => ({
-    ...collectParamMetadata(optional6.param),
+  Optional: (optional7) => ({
+    ...collectParamMetadata(optional7.param),
     isOptional: true
   }),
   Variadic: (variadic3) => ({
@@ -65078,9 +64964,9 @@ var argAction = (type) => {
 var flagSpecs = (flag2) => {
   const specs = [];
   const desc = flag2.description ? `[${escapeZshExplanation(flag2.description)}]` : "";
-  const optional6 = flag2.optionalValue === true && flag2.type._tag !== "Boolean";
-  const valueSuffix = optional6 ? "=-" : "";
-  const action = optional6 ? `:${valueAction(flag2.type)}` : valueAction(flag2.type);
+  const optional7 = flag2.optionalValue === true && flag2.type._tag !== "Boolean";
+  const valueSuffix = optional7 ? "=-" : "";
+  const action = optional7 ? `:${valueAction(flag2.type)}` : valueAction(flag2.type);
   const excl = flag2.repeatable === true ? "*" : `(${allForms(flag2).join(" ")})`;
   specs.push(`'${excl}--${flag2.name}${valueSuffix}${desc}${action}'`);
   for (const alias of flag2.aliases) {
@@ -66801,55 +66687,6 @@ var runWith2 = (command, config) => {
   }) => andThen3(showUserError(error2, userMessage2), fail7(error2))), catchFilter2((e) => isQuitError(e) ? succeed2(e) : fail2(e), (_) => interrupt4));
 };
 
-// packages/ui/src/starter.ts
-var starterHtml = (attrs, title2) => `<!doctype html>
-<html lang="en"${attrs}>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="pressbed-ui" content="1">
-<title>${title2}</title>
-<style>
-main { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }
-</style>
-</head>
-<body>
-<main>
-<header data-slot="doc-header">
-<p data-slot="doc-eyebrow">Plan</p>
-<h1 data-slot="doc-title">${title2}</h1>
-<p data-slot="doc-subtitle">One sentence on the problem and the proposed change.</p>
-<ul data-slot="doc-meta"><li>Owner: you</li><li>Status: draft</li></ul>
-</header>
-<section data-slot="verdict" data-variant="success">
-<span data-slot="verdict-label">Recommendation</span>
-<h2 data-slot="verdict-title">Ship option A in two waves</h2>
-<p data-slot="verdict-body">State the decision and the main reason.</p>
-</section>
-<div data-slot="stat-strip">
-<div data-slot="stat"><span data-slot="stat-label">Pages</span><span data-slot="stat-value">12</span><span data-slot="stat-delta" data-trend="up" data-variant="success">+3</span></div>
-<div data-slot="stat"><span data-slot="stat-label">Risk</span><span data-slot="stat-value">Low</span></div>
-</div>
-<ul data-slot="option-grid">
-<li data-slot="option" data-recommended><span data-slot="option-tag">Pick</span><h3 data-slot="option-title">Option A</h3><p data-slot="option-body">Small change, fast rollout.</p></li>
-<li data-slot="option"><h3 data-slot="option-title">Option B</h3><p data-slot="option-body">Larger change, more control.</p></li>
-</ul>
-<ol data-slot="wave-flow">
-<li data-slot="wave" data-state="active"><span data-slot="wave-label">Wave 1</span><strong data-slot="wave-title">Foundation</strong><p data-slot="wave-body">Tokens and tests.</p></li>
-<li data-slot="wave"><span data-slot="wave-label">Wave 2</span><strong data-slot="wave-title">Rollout</strong><p data-slot="wave-body">Ship to every page.</p></li>
-</ol>
-<aside data-slot="callout" data-variant="info"><strong data-slot="callout-title">Next step</strong><p>Run tailplan ui verify on this file, then publish it.</p></aside>
-<ol data-slot="decisions">
-<li data-slot="decision" data-state="accepted"><span data-slot="decision-title">Use Pressbed UI</span><span data-slot="decision-meta">Today</span><p data-slot="decision-reason">Solved contrast in light and dark mode.</p></li>
-</ol>
-<ol data-slot="sources">
-<li data-slot="source" id="src-1"><a data-slot="source-title" href="https://example.com">Source title</a><span data-slot="source-meta">Publisher, 2026</span></li>
-</ol>
-</main>
-</body>
-</html>
-`;
-
 // packages/ui/src/cli.ts
 var UsageError2 = class extends Schema_exports.TaggedError()("UsageError", {
   message: Schema_exports.String
@@ -66895,6 +66732,15 @@ var writeOutput = Effect_exports.fn("writeOutput")(function* (path, text2) {
   );
 });
 var byteLength = (text2) => Buffer.byteLength(text2, "utf8");
+var optional6 = (name, description) => Flag_exports.String(name).pipe(Flag_exports.withDescription(description), Flag_exports.optional);
+var toggle = (name, description) => Flag_exports.Boolean(name).pipe(Flag_exports.withDescription(description), Flag_exports.withDefault(false));
+var contextFlags = (themeHelp, seedHelp) => ({
+  theme: optional6("theme", themeHelp),
+  surface: optional6("surface", "Neutral surface id, such as slate"),
+  accent: optional6("accent", "Accent id, such as cobalt"),
+  seed: optional6("seed", seedHelp),
+  viz: optional6("viz", "Viz set id, such as okabe-ito")
+});
 var bundleCommand = Command_exports.make(
   "bundle",
   {
@@ -66904,15 +66750,9 @@ var bundleCommand = Command_exports.make(
       Flag_exports.withDescription("Output file (default: stdout)"),
       Flag_exports.optional
     ),
-    inPlace: Flag_exports.Boolean("in-place").pipe(
-      Flag_exports.withDescription("Replace the input file"),
-      Flag_exports.withDefault(false)
-    ),
+    inPlace: toggle("in-place", "Replace the input file"),
     target: Flag_exports.Literals("target", TARGETS).pipe(Flag_exports.withDefault("standalone")),
-    json: Flag_exports.Boolean("json").pipe(
-      Flag_exports.withDescription("Print metadata and byte counts as JSON"),
-      Flag_exports.withDefault(false)
-    )
+    json: toggle("json", "Print metadata and byte counts as JSON")
   },
   Effect_exports.fn("bundle")(function* ({ input, output, inPlace, target, json: json2 }) {
     if (inPlace && Option_exports.isSome(output))
@@ -66944,14 +66784,8 @@ var bundleCommand = Command_exports.make(
 ).pipe(Command_exports.withDescription("Stamp the Pressbed UI style block into a page"));
 var checkOptions = {
   file: Argument_exports.String("file").pipe(Argument_exports.withDescription("HTML file, or - for stdin")),
-  strict: Flag_exports.Boolean("strict").pipe(
-    Flag_exports.withDescription("Fail on warnings too"),
-    Flag_exports.withDefault(false)
-  ),
-  json: Flag_exports.Boolean("json").pipe(
-    Flag_exports.withDescription("Print the report as JSON"),
-    Flag_exports.withDefault(false)
-  )
+  strict: toggle("strict", "Fail on warnings too"),
+  json: toggle("json", "Print the report as JSON")
 };
 var checkPage = Effect_exports.fn("check")(function* ({
   file: file2,
@@ -66979,12 +66813,8 @@ var checkPage = Effect_exports.fn("check")(function* ({
   }
   if (failed) return yield* new CheckFailed();
 });
-var CHECK_HELP = "Check a page offline: lint, slots, no script, no form";
-var checkCommand = Command_exports.make("check", checkOptions, checkPage).pipe(
-  Command_exports.withDescription(CHECK_HELP)
-);
-var verifyCommand = Command_exports.make("verify", checkOptions, checkPage).pipe(
-  Command_exports.withDescription(CHECK_HELP)
+var checkCommand = (name) => Command_exports.make(name, checkOptions, checkPage).pipe(
+  Command_exports.withDescription("Check a page offline: lint, slots, no script, no form")
 );
 var unknownMessage = (kind, value3, choices) => {
   const hint = Option_exports.match(
@@ -67003,14 +66833,8 @@ var catalogCommand = Command_exports.make(
       Flag_exports.withDescription("Only list this category"),
       Flag_exports.optional
     ),
-    slot: Flag_exports.String("slot").pipe(
-      Flag_exports.withDescription("Show one slot with copyable markup"),
-      Flag_exports.optional
-    ),
-    json: Flag_exports.Boolean("json").pipe(
-      Flag_exports.withDescription("Print the catalog as JSON"),
-      Flag_exports.withDefault(false)
-    )
+    slot: optional6("slot", "Show one slot with copyable markup"),
+    json: toggle("json", "Print the catalog as JSON")
   },
   Effect_exports.fn("catalog")(function* ({ category, slot, json: json2 }) {
     if (Option_exports.isSome(slot)) {
@@ -67105,40 +66929,15 @@ var resolveViz = Effect_exports.fn("resolveViz")(function* (viz) {
 var tokensCommand = Command_exports.make(
   "tokens",
   {
-    theme: Flag_exports.String("theme").pipe(
-      Flag_exports.withDescription("Preset id or alias, such as graphite"),
-      Flag_exports.optional
-    ),
-    surface: Flag_exports.String("surface").pipe(
-      Flag_exports.withDescription("Neutral surface id, such as slate"),
-      Flag_exports.optional
-    ),
-    accent: Flag_exports.String("accent").pipe(
-      Flag_exports.withDescription("Accent id, such as cobalt"),
-      Flag_exports.optional
-    ),
-    seed: Flag_exports.String("seed").pipe(
-      Flag_exports.withDescription("Accent seed: a hex color or a hue from 0 to 360"),
-      Flag_exports.optional
-    ),
-    viz: Flag_exports.String("viz").pipe(
-      Flag_exports.withDescription("Viz set id, such as okabe-ito"),
-      Flag_exports.optional
+    ...contextFlags(
+      "Preset id or alias, such as graphite",
+      "Accent seed: a hex color or a hue from 0 to 360"
     ),
     mode: Flag_exports.Literals("mode", ["light", "dark", "both"]).pipe(Flag_exports.withDefault("both")),
     contrast: Flag_exports.Literals("contrast", CONTRASTS).pipe(Flag_exports.withDefault("normal")),
-    check: Flag_exports.Boolean("check").pipe(
-      Flag_exports.withDescription("Check WCAG contrast and CVD separation"),
-      Flag_exports.withDefault(false)
-    ),
-    all: Flag_exports.Boolean("all").pipe(
-      Flag_exports.withDescription("Check every preset, surface, accent, and viz set"),
-      Flag_exports.withDefault(false)
-    ),
-    json: Flag_exports.Boolean("json").pipe(
-      Flag_exports.withDescription("Print the result as JSON"),
-      Flag_exports.withDefault(false)
-    )
+    check: toggle("check", "Check WCAG contrast and CVD separation"),
+    all: toggle("all", "Check every preset, surface, accent, and viz set"),
+    json: toggle("json", "Print the result as JSON")
   },
   Effect_exports.fn("tokens")(function* (options3) {
     const { theme, surface, accent, seed, viz, mode, contrast: contrast2, check: check3, all: all6, json: json2 } = options3;
@@ -67174,10 +66973,7 @@ var tokensCommand = Command_exports.make(
       const label = `${context3.kind}:${context3.ident}:${m}:${contrast2}:`;
       const failures2 = check3 ? [
         ...checkMode(tokens, { contrast: contrast2, label }),
-        ...Option_exports.isSome(vizId) ? checkCvd(
-          Array.from({ length: CHART_SLOTS }, (_, i) => tokens[`chart-${i + 1}`] ?? ""),
-          label
-        ) : []
+        ...Option_exports.isSome(vizId) ? checkCvd(chartColors(tokens), label) : []
       ] : [];
       return { mode: m, tokens, failures: failures2 };
     });
@@ -67214,33 +67010,72 @@ var initAttributes = Effect_exports.fn("initAttributes")(function* (input) {
     return yield* new UsageError2({ message: "give --theme or --surface, not both" });
   if (Option_exports.isSome(accent) && Option_exports.isSome(seed))
     return yield* new UsageError2({ message: "give --accent or --seed, not both" });
-  const attrs = [];
-  if (Option_exports.isSome(theme)) {
-    yield* resolveContext(theme, Option_exports.none());
-    attrs.push(["theme", theme.value]);
-  }
-  if (Option_exports.isSome(surface)) {
-    yield* resolveContext(Option_exports.none(), surface);
-    attrs.push(["surface", surface.value]);
-  }
-  if (Option_exports.isSome(accent)) {
-    yield* resolveAccent(accent, Option_exports.none());
-    attrs.push(["accent", accent.value]);
-  }
-  if (Option_exports.isSome(seed)) {
-    if (!isHex(seed.value))
-      return yield* new UsageError2({
-        message: `--seed must be a hex color such as #2563eb: '${seed.value}'`
-      });
-    attrs.push(["seed", normalizeHex(seed.value)]);
-  }
-  if (Option_exports.isSome(viz)) {
-    yield* resolveViz(viz);
-    attrs.push(["viz", viz.value]);
-  }
-  if (mode !== "auto") attrs.push(["mode", mode]);
-  return attrs;
+  if (Option_exports.isSome(theme) || Option_exports.isSome(surface)) yield* resolveContext(theme, surface);
+  yield* resolveAccent(accent, Option_exports.none());
+  if (Option_exports.isSome(seed) && !isHex(seed.value))
+    return yield* new UsageError2({
+      message: `--seed must be a hex color such as #2563eb: '${seed.value}'`
+    });
+  yield* resolveViz(viz);
+  const pairs = [
+    ["theme", theme],
+    ["surface", surface],
+    ["accent", accent],
+    ["seed", Option_exports.map(seed, normalizeHex)],
+    ["viz", viz],
+    ["mode", mode === "auto" ? Option_exports.none() : Option_exports.some(mode)]
+  ];
+  return pairs.flatMap(
+    ([key5, value3]) => Option_exports.match(value3, { onNone: () => [], onSome: (text2) => [[key5, text2]] })
+  );
 });
+var starterHtml = (attrs, title2) => `<!doctype html>
+<html lang="en"${attrs}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="pressbed-ui" content="1">
+<title>${title2}</title>
+<style>
+main { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }
+</style>
+</head>
+<body>
+<main>
+<header data-slot="doc-header">
+<p data-slot="doc-eyebrow">Plan</p>
+<h1 data-slot="doc-title">${title2}</h1>
+<p data-slot="doc-subtitle">One sentence on the problem and the proposed change.</p>
+<ul data-slot="doc-meta"><li>Owner: you</li><li>Status: draft</li></ul>
+</header>
+<section data-slot="verdict" data-variant="success">
+<span data-slot="verdict-label">Recommendation</span>
+<h2 data-slot="verdict-title">Ship option A in two waves</h2>
+<p data-slot="verdict-body">State the decision and the main reason.</p>
+</section>
+<div data-slot="stat-strip">
+<div data-slot="stat"><span data-slot="stat-label">Pages</span><span data-slot="stat-value">12</span><span data-slot="stat-delta" data-trend="up" data-variant="success">+3</span></div>
+<div data-slot="stat"><span data-slot="stat-label">Risk</span><span data-slot="stat-value">Low</span></div>
+</div>
+<ul data-slot="option-grid">
+<li data-slot="option" data-recommended><span data-slot="option-tag">Pick</span><h3 data-slot="option-title">Option A</h3><p data-slot="option-body">Small change, fast rollout.</p></li>
+<li data-slot="option"><h3 data-slot="option-title">Option B</h3><p data-slot="option-body">Larger change, more control.</p></li>
+</ul>
+<ol data-slot="wave-flow">
+<li data-slot="wave" data-state="active"><span data-slot="wave-label">Wave 1</span><strong data-slot="wave-title">Foundation</strong><p data-slot="wave-body">Tokens and tests.</p></li>
+<li data-slot="wave"><span data-slot="wave-label">Wave 2</span><strong data-slot="wave-title">Rollout</strong><p data-slot="wave-body">Ship to every page.</p></li>
+</ol>
+<aside data-slot="callout" data-variant="info"><strong data-slot="callout-title">Next step</strong><p>Run tailplan ui verify on this file, then publish it.</p></aside>
+<ol data-slot="decisions">
+<li data-slot="decision" data-state="accepted"><span data-slot="decision-title">Use Pressbed UI</span><span data-slot="decision-meta">Today</span><p data-slot="decision-reason">Solved contrast in light and dark mode.</p></li>
+</ol>
+<ol data-slot="sources">
+<li data-slot="source" id="src-1"><a data-slot="source-title" href="https://example.com">Source title</a><span data-slot="source-meta">Publisher, 2026</span></li>
+</ol>
+</main>
+</body>
+</html>
+`;
 var displayPath = (path) => {
   const absolute = path.startsWith("/");
   const parts2 = path.split("/").filter((part) => part !== "" && part !== ".");
@@ -67250,36 +67085,11 @@ var initCommand = Command_exports.make(
   "init",
   {
     file: Argument_exports.String("file").pipe(Argument_exports.withDescription("HTML file, or - for stdout")),
-    theme: Flag_exports.String("theme").pipe(
-      Flag_exports.withDescription("Preset id, such as graphite"),
-      Flag_exports.optional
-    ),
-    surface: Flag_exports.String("surface").pipe(
-      Flag_exports.withDescription("Neutral surface id, such as slate"),
-      Flag_exports.optional
-    ),
-    accent: Flag_exports.String("accent").pipe(
-      Flag_exports.withDescription("Accent id, such as cobalt"),
-      Flag_exports.optional
-    ),
-    seed: Flag_exports.String("seed").pipe(
-      Flag_exports.withDescription("Accent seed hex, such as #2563eb"),
-      Flag_exports.optional
-    ),
-    viz: Flag_exports.String("viz").pipe(
-      Flag_exports.withDescription("Viz set id, such as okabe-ito"),
-      Flag_exports.optional
-    ),
+    ...contextFlags("Preset id, such as graphite", "Accent seed hex, such as #2563eb"),
     mode: Flag_exports.Literals("mode", MODES4).pipe(Flag_exports.withDefault("auto")),
     title: Flag_exports.String("title").pipe(Flag_exports.withDefault("Untitled plan")),
-    force: Flag_exports.Boolean("force").pipe(
-      Flag_exports.withDescription("Replace an existing file"),
-      Flag_exports.withDefault(false)
-    ),
-    json: Flag_exports.Boolean("json").pipe(
-      Flag_exports.withDescription("Print the result as JSON"),
-      Flag_exports.withDefault(false)
-    )
+    force: toggle("force", "Replace an existing file"),
+    json: toggle("json", "Print the result as JSON")
   },
   Effect_exports.fn("init")(function* ({ file: file2, title: title2, force, json: json2, ...rest }) {
     const attrs = yield* initAttributes(rest);
@@ -67322,8 +67132,8 @@ var root = Command_exports.make(PROG).pipe(
   Command_exports.withSubcommands([
     initCommand,
     bundleCommand,
-    verifyCommand,
-    checkCommand,
+    checkCommand("verify"),
+    checkCommand("check"),
     catalogCommand,
     tokensCommand
   ])

@@ -12,6 +12,7 @@ import * as V from "./color/validate.ts";
 import { getCloseMatches } from "./difflib.ts";
 import { dumps } from "./pyjson.ts";
 import { CATEGORIES, catalog, getItem, knownSlots } from "./registry.ts";
+import { starterHtml } from "./starter.ts";
 import { PROG, verifyHtml } from "./verify.ts";
 
 /** A bad argument. The command exits 2. */
@@ -121,44 +122,59 @@ const bundleCommand = Command.make(
   }),
 ).pipe(Command.withDescription("Stamp the Pressbed UI style block into a page"));
 
-// check
+// check and verify
 
-const checkCommand = Command.make(
-  "check",
-  {
-    file: Argument.String("file").pipe(Argument.withDescription("HTML file, or - for stdin")),
-    strict: Flag.Boolean("strict").pipe(
-      Flag.withDescription("Fail on warnings too"),
-      Flag.withDefault(false),
-    ),
-    json: Flag.Boolean("json").pipe(
-      Flag.withDescription("Print the report as JSON"),
-      Flag.withDefault(false),
-    ),
-  },
-  Effect.fn("check")(function* ({ file, strict, json }) {
-    const report = verifyHtml(yield* readInput(file));
-    const failed = report.errors.length > 0 || (strict && report.warnings.length > 0);
-    if (json) {
-      yield* printJson({ ...report, ok: !failed, file });
-    } else {
-      for (const [kind, items] of [
-        ["error", report.errors],
-        ["warning", report.warnings],
-      ] as const) {
-        for (const item of items) {
-          const where = item.line === undefined ? `${file}: ` : `${file}:${item.line}: `;
-          const fix = item.fix === undefined ? "" : ` Fix: ${item.fix}`;
-          yield* line(`${where}${kind} ${item.code}: ${item.message}${fix}`);
-        }
+const checkOptions = {
+  file: Argument.String("file").pipe(Argument.withDescription("HTML file, or - for stdin")),
+  strict: Flag.Boolean("strict").pipe(
+    Flag.withDescription("Fail on warnings too"),
+    Flag.withDefault(false),
+  ),
+  json: Flag.Boolean("json").pipe(
+    Flag.withDescription("Print the report as JSON"),
+    Flag.withDefault(false),
+  ),
+};
+
+const checkPage = Effect.fn("check")(function* ({
+  file,
+  strict,
+  json,
+}: {
+  readonly file: string;
+  readonly strict: boolean;
+  readonly json: boolean;
+}) {
+  const report = verifyHtml(yield* readInput(file));
+  const failed = report.errors.length > 0 || (strict && report.warnings.length > 0);
+  if (json) {
+    yield* printJson({ ...report, ok: !failed, file });
+  } else {
+    for (const [kind, items] of [
+      ["error", report.errors],
+      ["warning", report.warnings],
+    ] as const) {
+      for (const item of items) {
+        const where = item.line === undefined ? `${file}: ` : `${file}:${item.line}: `;
+        const fix = item.fix === undefined ? "" : ` Fix: ${item.fix}`;
+        yield* line(`${where}${kind} ${item.code}: ${item.message}${fix}`);
       }
-      yield* line(
-        `${file}: ${report.errors.length} errors, ${report.warnings.length} warnings, ${report.slotCount} slots.`,
-      );
     }
-    if (failed) return yield* new CheckFailed();
-  }),
-).pipe(Command.withDescription("Check a page offline: lint, slots, no script, no form"));
+    yield* line(
+      `${file}: ${report.errors.length} errors, ${report.warnings.length} warnings, ${report.slotCount} slots.`,
+    );
+  }
+  if (failed) return yield* new CheckFailed();
+});
+
+const CHECK_HELP = "Check a page offline: lint, slots, no script, no form";
+const checkCommand = Command.make("check", checkOptions, checkPage).pipe(
+  Command.withDescription(CHECK_HELP),
+);
+/** `verify` is the documented name (the skill and the Python command use it). */
+const verifyCommand = Command.make("verify", checkOptions, checkPage).pipe(
+  Command.withDescription(CHECK_HELP),
+);
 
 // catalog
 
@@ -413,11 +429,152 @@ const tokensCommand = Command.make(
   ),
 );
 
+// init
+
+const MODES = ["auto", "light", "dark"] as const;
+
+/** Python `html.escape(value, quote=True)`. */
+const escapeHtml = (value: string): string =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#x27;");
+
+const initAttributes = Effect.fn("initAttributes")(function* (input: {
+  readonly theme: Option.Option<string>;
+  readonly surface: Option.Option<string>;
+  readonly accent: Option.Option<string>;
+  readonly seed: Option.Option<string>;
+  readonly viz: Option.Option<string>;
+  readonly mode: string;
+}): Effect.fn.Return<ReadonlyArray<readonly [string, string]>, UsageError> {
+  const { theme, surface, accent, seed, viz, mode } = input;
+  if (Option.isSome(theme) && Option.isSome(surface))
+    return yield* new UsageError({ message: "give --theme or --surface, not both" });
+  if (Option.isSome(accent) && Option.isSome(seed))
+    return yield* new UsageError({ message: "give --accent or --seed, not both" });
+  const attrs: Array<readonly [string, string]> = [];
+  if (Option.isSome(theme)) {
+    yield* resolveContext(theme, Option.none());
+    attrs.push(["theme", theme.value]);
+  }
+  if (Option.isSome(surface)) {
+    yield* resolveContext(Option.none(), surface);
+    attrs.push(["surface", surface.value]);
+  }
+  if (Option.isSome(accent)) {
+    yield* resolveAccent(accent, Option.none());
+    attrs.push(["accent", accent.value]);
+  }
+  if (Option.isSome(seed)) {
+    if (!S.isHex(seed.value))
+      return yield* new UsageError({
+        message: `--seed must be a hex color such as #2563eb: '${seed.value}'`,
+      });
+    attrs.push(["seed", S.normalizeHex(seed.value)]);
+  }
+  if (Option.isSome(viz)) {
+    yield* resolveViz(viz);
+    attrs.push(["viz", viz.value]);
+  }
+  if (mode !== "auto") attrs.push(["mode", mode]);
+  return attrs;
+});
+
+/** Python `str(Path(p))` for plain paths: no `./`, no doubled or trailing slash. */
+const displayPath = (path: string): string => {
+  const absolute = path.startsWith("/");
+  const parts = path.split("/").filter((part) => part !== "" && part !== ".");
+  return (absolute ? "/" : "") + (parts.join("/") || (absolute ? "" : "."));
+};
+
+const initCommand = Command.make(
+  "init",
+  {
+    file: Argument.String("file").pipe(Argument.withDescription("HTML file, or - for stdout")),
+    theme: Flag.String("theme").pipe(
+      Flag.withDescription("Preset id, such as graphite"),
+      Flag.optional,
+    ),
+    surface: Flag.String("surface").pipe(
+      Flag.withDescription("Neutral surface id, such as slate"),
+      Flag.optional,
+    ),
+    accent: Flag.String("accent").pipe(
+      Flag.withDescription("Accent id, such as cobalt"),
+      Flag.optional,
+    ),
+    seed: Flag.String("seed").pipe(
+      Flag.withDescription("Accent seed hex, such as #2563eb"),
+      Flag.optional,
+    ),
+    viz: Flag.String("viz").pipe(
+      Flag.withDescription("Viz set id, such as okabe-ito"),
+      Flag.optional,
+    ),
+    mode: Flag.Literals("mode", MODES).pipe(Flag.withDefault("auto")),
+    title: Flag.String("title").pipe(Flag.withDefault("Untitled plan")),
+    force: Flag.Boolean("force").pipe(
+      Flag.withDescription("Replace an existing file"),
+      Flag.withDefault(false),
+    ),
+    json: Flag.Boolean("json").pipe(
+      Flag.withDescription("Print the result as JSON"),
+      Flag.withDefault(false),
+    ),
+  },
+  Effect.fn("init")(function* ({ file, title, force, json, ...rest }) {
+    const attrs = yield* initAttributes(rest);
+    const text = attrs.map(([key, value]) => ` data-ui-${key}="${escapeHtml(value)}"`).join("");
+    const page = starterHtml(text, escapeHtml(title));
+    const report = {
+      ok: true,
+      output: file,
+      attributes: Object.fromEntries(attrs.map(([key, value]) => [`data-ui-${key}`, value])),
+      bytes: byteLength(page),
+    };
+    if (file === "-") {
+      return yield* json ? printJson({ ...report, html: page }) : out(page);
+    }
+    const fs = yield* FileSystem.FileSystem;
+    // A dangling symlink is not `exists`, but writing to it still follows the link.
+    const present = yield* Effect.all([
+      fs.exists(file),
+      fs.readLink(file).pipe(Effect.as(true)),
+    ]).pipe(
+      Effect.map(([exists, link]) => exists || link),
+      Effect.catch(() => fs.exists(file)),
+      Effect.catch(() => Effect.succeed(false)),
+    );
+    const shown = displayPath(file);
+    if (present && !force) {
+      const message = `${shown} exists. Use --force to replace it.`;
+      if (json) yield* printJson({ ok: false, error: message, output: file });
+      else yield* warn(`${PROG}: ${message}`);
+      return yield* new CheckFailed();
+    }
+    yield* writeOutput(file, page);
+    if (json) return yield* printJson(report);
+    yield* line(`Wrote ${shown}`);
+    yield* line(`Preview: ${PROG} bundle ${shown} -o preview.html`);
+    yield* line(`Check:   ${PROG} verify ${shown}`);
+  }),
+).pipe(Command.withDescription("Write an opt-in starter page"));
+
 // Program
 
 export const root = Command.make(PROG).pipe(
   Command.withDescription("Bundle, check, browse, and solve Pressbed UI pages offline."),
-  Command.withSubcommands([bundleCommand, checkCommand, catalogCommand, tokensCommand]),
+  Command.withSubcommands([
+    initCommand,
+    bundleCommand,
+    verifyCommand,
+    checkCommand,
+    catalogCommand,
+    tokensCommand,
+  ]),
 );
 
 const reportUsage = Effect.fn("reportUsage")(function* (usage: UsageError) {

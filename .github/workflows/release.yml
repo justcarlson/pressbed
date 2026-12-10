@@ -170,6 +170,12 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
+      - name: Build the standalone command
+        run: |
+          npm install --global pnpm@12.23.0
+          pnpm install --frozen-lockfile
+          pnpm run build:cli
+          git diff --exit-code npm/bin/pressbed.mjs
       - name: Publish pressbed to npm with provenance
         run: |
           test "$(node -p 'require("./package.json").name')" = "pressbed"

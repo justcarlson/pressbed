@@ -5,16 +5,15 @@
   "type": "module",
   "license": "MIT",
   "bin": {
-    "pressbed": "./npm/bin/pressbed.mjs"
+    "pressbed": "./npm/bin/pressbed.mjs",
+    "tailplan": "./npm/bin/pressbed.mjs",
+    "tailplan-share": "./npm/bin/pressbed.mjs"
   },
   "files": [
     "npm/bin/pressbed.mjs",
-    "pressbed_brand.py",
-    "pressbed_cli.py",
-    "tailplan_cli.py",
-    "tailplan_cli_templates/",
-    "tailplan_ui/",
     "packages/ui/assets/",
+    "packages/ui/src/html5-entities.json",
+    "tailplan_themes/",
     "skills/pressbed/SKILL.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md"
@@ -24,6 +23,7 @@
     "format:check": "oxfmt --check packages",
     "lint": "oxlint -c .oxlintrc.jsonc packages --deny-warnings",
     "typecheck": "tsc --noEmit",
+    "build:cli": "node packages/cli/build.ts",
     "test": "vitest run",
     "test:ci": "vitest run --reporter=default --reporter=junit --outputFile.junit=test-results/vitest.xml",
     "ci": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test:ci",
@@ -48,7 +48,7 @@
     "yaml": "2.9.1"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=24"
   },
   "packageManager": "pnpm@12.23.0",
   "repository": {

@@ -132,10 +132,8 @@ export const connectProps = (
 ): AppProps => {
   const commands: ConnectCommands = {
     npxBrowser: input.commands["npxBrowser"] ?? "",
-    uvxBrowser: input.commands["uvxBrowser"] ?? "",
     agentBrowser: input.commands["agentBrowser"] ?? "",
     selfHostNpx: input.commands["selfHostNpx"] ?? "",
-    selfHostUvx: input.commands["selfHostUvx"] ?? "",
     selfHostAgent: input.commands["selfHostAgent"] ?? "",
   };
   return {

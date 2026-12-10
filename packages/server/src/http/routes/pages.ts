@@ -224,7 +224,6 @@ export const mintConnectCode = (ctx: Ctx, session: Doc): Effect.Effect<Reply, Ea
       expiresExact: exactTime(expiresAt),
       agentCode: commands["agentCode"] ?? "",
       npxCode: commands["npxCode"] ?? "",
-      uvxCode: commands["uvxCode"] ?? "",
     });
     return pageReply(200, shown, { web: true });
   });

@@ -881,7 +881,6 @@ const STATIC_PAGES = async (
       expiresExact: "12:00",
       agentCode: "pressbed connect ABCD-1234",
       npxCode: "npx pressbed connect ABCD-1234",
-      uvxCode: "uvx pressbed connect ABCD-1234",
     }),
     run("renderConnectRefused", { readable: ["Evals workspace"] }),
     run("renderNotice", {

@@ -165,6 +165,8 @@ def test_node_lane_runs_every_package_test_and_rejects_skips():
     assert '--reporter=junit' in package['scripts']['test:ci']
     assert 'test-results/vitest.xml' in package['scripts']['test:ci']
     assert package['scripts']['ci'].endswith('pnpm run test:ci')
+    assert 'pnpm run build:cli && git diff --exit-code npm/bin/pressbed.mjs' in script
+    assert 'bash .github/scripts/npm-smoke.sh' in script
 
 
 def test_python_cli_lane_runs_one_python_and_rejects_skips():

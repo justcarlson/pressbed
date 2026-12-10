@@ -33,8 +33,8 @@ pressbed_skill = "skills/pressbed"
 [tool.setuptools.package-data]
 tailplan_cli_templates = ["compose.yaml", "serve.json"]
 pressbed_skill = ["SKILL.md"]
-tailplan_ui = ["css/*.css", "primitives/*.css", "blocks/*.css", "wireframes/*.css", "wireframes/*.json", "palettes/*.json", "licenses/*.txt", "registry.json"]
-"tailplan_ui.color" = ["*.json"]
+# `tailplan_ui/assets` links to `packages/ui/assets`, the one copy of the UI data.
+tailplan_ui = ["assets/css/*.css", "assets/primitives/*.css", "assets/blocks/*.css", "assets/wireframes/*.css", "assets/wireframes/*.json", "assets/palettes/*.json", "assets/licenses/*.txt", "assets/registry.json", "assets/color/*.json"]
 
 [tool.ruff]
 line-length = 100

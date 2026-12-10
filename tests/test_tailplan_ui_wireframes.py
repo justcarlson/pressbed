@@ -9,8 +9,8 @@ import pytest
 from tailplan_ui import bundler as B
 
 ROOT = Path(__file__).resolve().parents[1]
-WIRE_DIR = ROOT / 'tailplan_ui' / 'wireframes'
-EXAMPLE = ROOT / 'tailplan_ui' / 'examples' / 'wireframe-duo.html'
+WIRE_DIR = ROOT / 'packages' / 'ui' / 'assets' / 'wireframes'
+EXAMPLE = ROOT / 'packages' / 'ui' / 'assets' / 'examples' / 'wireframe-duo.html'
 CSS_NAMES = ('app.css', 'frames.css', 'overlays.css', 'stage.css')
 SCHEMA = {'slot', 'category', 'chunk', 'summary', 'subslots', 'variants', 'markup', 'zeroJs'}
 DEVICES = {

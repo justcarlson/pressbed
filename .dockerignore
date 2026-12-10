@@ -5,7 +5,6 @@
 !pnpm-workspace.yaml
 !tsconfig.json
 !packages/
-!tailplan_ui/
 !tailplan_themes/
 !tailplan_web/
 !docker-entrypoint.sh

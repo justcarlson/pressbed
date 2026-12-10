@@ -10,7 +10,7 @@ from tailplan_ui import bundler as B
 from tailplan_ui import icons, registry
 
 ROOT = Path(__file__).resolve().parents[1]
-UI = ROOT / 'tailplan_ui'
+UI = ROOT / 'packages' / 'ui' / 'assets'
 LAYER_DIRS = {'primitives': 'tp.primitives', 'blocks': 'tp.blocks'}
 STYLE_RE = re.compile(r'<style id="tp-ui" data-tailplan-ui="[^"]+">(.*?)</style>', re.S)
 HEAD = '<!doctype html><html lang="en"><head><meta charset="utf-8">' \

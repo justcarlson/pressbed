@@ -72,7 +72,7 @@ for source in \
   tailplan_ui/bundler.py \
   tailplan_ui/cli.py \
   tailplan_ui/registry.py \
-  tailplan_ui/registry.json \
+  packages/ui/assets/registry.json \
   tailplan_ui/color/tokens.py; do
   [[ -f "$SCRIPT_DIR/$source" ]] || { printf 'Client source is missing: %s\n' "$source" >&2; exit 1; }
 done
@@ -95,7 +95,8 @@ install -m 644 "$SCRIPT_DIR/skills/tailplan/SKILL.md" "$SKILL_PATH"
 
 STAGE_UI="$(mktemp -d "$SHARE_DIR/.tailplan_ui.XXXXXX")"
 trap 'rm -rf -- "$STAGE_UI"' EXIT
-cp -a "$SCRIPT_DIR/tailplan_ui" "$STAGE_UI/tailplan_ui"
+# The `assets` link points outside this folder, so copy what it points at.
+cp -RL "$SCRIPT_DIR/tailplan_ui" "$STAGE_UI/tailplan_ui"
 find "$STAGE_UI/tailplan_ui" -type d -name __pycache__ -prune -exec rm -rf {} +
 find "$STAGE_UI/tailplan_ui" -type f -name '*.pyc' -delete
 find "$STAGE_UI/tailplan_ui" -type d -exec chmod 755 {} +

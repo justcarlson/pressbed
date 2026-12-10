@@ -12,6 +12,7 @@ from functools import lru_cache
 from html.parser import HTMLParser
 from pathlib import Path
 
+from ._assets import ASSETS
 from .color import solve as S
 from .color import tokens as T
 
@@ -20,7 +21,7 @@ UI_VERSION = "1.0.0"
 # so it holds its own copy of the names that pressbed_brand.py also holds.
 UI_META_NAMES = ("pressbed-ui", "tailplan-ui")
 TARGETS = ("standalone", "t3-embed")
-UI_DIR = Path(__file__).resolve().parent
+UI_DIR = ASSETS
 CSS_FILES = ("layers.css", "reset.css", "density.css", "base.css")
 LAYER_DIRS = ("primitives", "blocks", "wireframes")
 TOKENS_AFTER = "reset.css"

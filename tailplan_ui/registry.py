@@ -1,6 +1,6 @@
 """The Pressbed UI slot catalog.
 
-registry.json lists the primitives and blocks. When tailplan_ui/wireframes/registry_items.json
+registry.json lists the primitives and blocks. When packages/ui/assets/wireframes/registry_items.json
 exists, its items join the catalog. The color lists come from the color package.
 """
 from __future__ import annotations
@@ -11,10 +11,11 @@ from functools import lru_cache
 from pathlib import Path
 
 from . import icons
+from ._assets import ASSETS
 from .bundler import UI_VERSION
 from .color import tokens as T
 
-UI_DIR = Path(__file__).resolve().parent
+UI_DIR = ASSETS
 REGISTRY = UI_DIR / "registry.json"
 EXTRA = UI_DIR / "wireframes" / "registry_items.json"
 CATEGORIES = ("primitives", "blocks", "wireframes")

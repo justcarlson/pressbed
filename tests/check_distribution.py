@@ -24,11 +24,15 @@ def main():
     assert pressbed_cli.main is tailplan_cli.main
     ui_source = root / 'tailplan_ui'
     ui_root = Path(ui.__file__).resolve().parent
-    ui_expected = [p for p in ui_source.rglob('*') if p.is_file() and p.suffix in {'.py', '.css', '.json', '.txt'}
-                   and '__pycache__' not in p.parts and 'examples' not in p.parts]
-    assert any(p.parent.name == 'primitives' for p in ui_expected)
-    for original in ui_expected:
-        installed = ui_root / original.relative_to(ui_source)
+    # `tailplan_ui/assets` links to `packages/ui/assets`, so list the two folders apart.
+    asset_source = root / 'packages' / 'ui' / 'assets'
+    wanted = {'.css', '.json', '.txt'}
+    ui_expected = [(p, ui_root / p.relative_to(ui_source)) for p in ui_source.rglob('*.py')
+                   if '__pycache__' not in p.parts]
+    ui_expected += [(p, ui_root / 'assets' / p.relative_to(asset_source)) for p in asset_source.rglob('*')
+                    if p.is_file() and p.suffix in wanted and 'examples' not in p.parts]
+    assert any(p.parent.name == 'primitives' for p, _ in ui_expected)
+    for original, installed in ui_expected:
         assert installed.read_bytes() == original.read_bytes(), str(installed)
     page, _meta = ui.bundle('<!doctype html><html><head><meta name="tailplan-ui" content="1"></head>'
                             '<body><button data-slot="button">Go</button></body></html>', target='standalone')

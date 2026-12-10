@@ -1,1 +1,3 @@
 packages/*/test/fixtures/
+# Shipped data. The pages and the Python client render these byte for byte.
+packages/ui/assets/

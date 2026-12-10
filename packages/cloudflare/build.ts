@@ -2,7 +2,7 @@
  * Build the Worker: `src/worker.ts` to `dist/worker.js`, one ES module for workerd.
  *
  * The server reads three folders of data with `node:fs` at import time: `tailplan_web/static`,
- * `tailplan_themes` and `tailplan_ui`. workerd has no disk, so this build bakes those folders into
+ * `tailplan_themes` and `packages/ui/assets`. workerd has no disk, so this build bakes those folders into
  * the bundle and stands a read-only `node:fs` in front of them. The shim answers the five calls that
  * those modules make (`readFileSync`, `readdirSync`, `statSync`, `lstatSync`, `existsSync`) and
  * nothing else. `import.meta.dirname` and `import.meta.filename` become the original absolute
@@ -29,7 +29,7 @@ const outfile = join(here, "dist", "worker.js");
 const EMBEDDED_ROOTS: ReadonlyArray<string> = [
   "tailplan_web/static",
   "tailplan_themes",
-  "tailplan_ui",
+  "packages/ui/assets",
   "packages/ui/src/html5-entities.json",
 ];
 const EMBEDDED_EXTENSIONS = new Set([".css", ".json", ".html", ".svg", ".woff2", ".txt"]);
@@ -206,7 +206,7 @@ const sourceFiles = (path: string): ReadonlyArray<string> =>
 
 const sourceDigest = (): string => {
   const hash = createHash("sha256");
-  for (const root of ["packages", "tailplan_web", "tailplan_themes", "tailplan_ui"]) {
+  for (const root of ["packages", "tailplan_web", "tailplan_themes"]) {
     const absolute = join(repo, root);
     if (!existsSync(absolute)) continue;
     for (const file of sourceFiles(absolute)) {

@@ -13,7 +13,7 @@ import { pyRegex } from "@pressbed/ui/pyre";
 /** The repository root: `packages/themes/src` is three levels below it. */
 const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
 export const THEMES_DIR = join(REPO_ROOT, "tailplan_themes");
-const UI_PALETTE_DIR = join(REPO_ROOT, "tailplan_ui", "palettes");
+const UI_PALETTE_DIR = join(REPO_ROOT, "packages", "ui", "assets", "palettes");
 
 export class ThemeError extends Schema.TaggedError<ThemeError>()("ThemeError", {
   message: Schema.String,

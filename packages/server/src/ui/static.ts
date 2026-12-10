@@ -14,7 +14,7 @@ import {
   LinkButton,
   PressbedMark,
 } from "../design-system/index.ts";
-import { NAV_HREFS, NAV_LABELS, NAVS } from "./nav.ts";
+import { NAV_HREFS, NAV_LABELS, NAVS } from "./model.ts";
 
 type H = Html.H<never>;
 

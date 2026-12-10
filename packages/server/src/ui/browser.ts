@@ -20,14 +20,24 @@ export interface DetailedJson {
 const FAILED: DetailedJson = { ok: false, status: 0, data: undefined };
 
 /** The JSON body of an answer, or `undefined` when it has none. */
-const bodyOf = async (response: Response): Promise<unknown> => {
-  // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: a body that is not JSON reads as none
-  try {
-    return (await response.json()) as unknown;
-  } catch {
-    return undefined;
-  }
+const bodyOf = (response: Response): Promise<unknown> =>
+  response.json().then(
+    (data: unknown) => data,
+    () => undefined,
+  );
+
+/** A browser call that may reject, read as `fallback` when it does. */
+const attempt = <A>(run: () => Promise<A>, fallback: A): Effect.Effect<A> =>
+  Effect.tryPromise(run).pipe(Effect.orElseSucceed(() => fallback));
+
+/** Run `act` on the element that `selector` names, when it is an HTML element. */
+const onElement = (selector: string, act: (element: HTMLElement) => void): void => {
+  const element = document.querySelector(selector);
+  if (element instanceof HTMLElement) act(element);
 };
+
+const nativeShare = (): boolean =>
+  typeof navigator !== "undefined" && typeof navigator.share === "function";
 
 /** Warns before the page unloads while an unsaved one-time link is on screen. */
 const warnUnload = (event: BeforeUnloadEvent): void => {
@@ -52,12 +62,14 @@ const metaFor = (selector: string, make: (meta: HTMLMetaElement) => void): HTMLM
   return meta;
 };
 
-const writeThemeColorMetas = (theme: Theme): void => {
-  for (const existing of document.head.querySelectorAll<HTMLMetaElement>(
-    'meta[name="theme-color"]',
-  )) {
+const clearThemeColorMetas = (): void => {
+  for (const existing of document.head.querySelectorAll('meta[name="theme-color"]')) {
     existing.remove();
   }
+};
+
+const writeThemeColorMetas = (theme: Theme): void => {
+  clearThemeColorMetas();
   const add = (content: string, media?: string): void => {
     const meta = document.createElement("meta");
     meta.name = "theme-color";
@@ -88,13 +100,10 @@ const syncThemeChrome = (theme: Theme, schedule: (fn: () => void) => void): void
     meta.name = "color-scheme";
   }).content = theme === "system" ? "light dark" : theme;
   root.style.colorScheme = theme === "system" ? "" : theme;
-  root.style.backgroundColor = theme === "system" ? "" : THEME_COLORS[theme];
-  document.body.style.backgroundColor = theme === "system" ? "" : THEME_COLORS[theme];
-  for (const existing of document.head.querySelectorAll<HTMLMetaElement>(
-    'meta[name="theme-color"]',
-  )) {
-    existing.remove();
-  }
+  const background = theme === "system" ? "" : THEME_COLORS[theme];
+  root.style.backgroundColor = background;
+  document.body.style.backgroundColor = background;
+  clearThemeColorMetas();
   schedule(() => writeThemeColorMetas(theme));
 };
 
@@ -178,10 +187,8 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
         : `${prefix}${path}`;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const cancelTimer = (): void => {
-      if (timer !== undefined) {
-        clearTimeout(timer);
-        timer = undefined;
-      }
+      clearTimeout(timer);
+      timer = undefined;
     };
     const scheduleMeta = (fn: () => void): void => {
       cancelTimer();
@@ -190,93 +197,40 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
         fn();
       }, 50);
     };
+    /** A GET without `csrf`; a POST with it, and a JSON body when `body` is set. */
+    const request = (
+      path: string,
+      csrf?: string,
+      body?: unknown,
+      cache?: RequestCache,
+    ): Promise<Response> =>
+      fetch(at(path), {
+        ...(csrf === undefined ? {} : { method: "POST" }),
+        headers: {
+          Accept: "application/json",
+          ...(csrf === undefined ? {} : { "X-CSRF-Token": csrf }),
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        },
+        credentials: "same-origin",
+        ...(cache === undefined ? {} : { cache }),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    const json = (send: () => Promise<Response>): Effect.Effect<unknown> =>
+      attempt(async () => {
+        const response = await send();
+        return response.ok ? bodyOf(response) : undefined;
+      }, undefined);
+    const detailed = (send: () => Promise<Response>): Effect.Effect<DetailedJson> =>
+      attempt(async () => {
+        const response = await send();
+        return { ok: response.ok, status: response.status, data: await bodyOf(response) };
+      }, FAILED);
     const api = Browser.of({
-      getJson: (path) =>
-        Effect.promise(async () => {
-          // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: a failed fetch or clipboard call becomes a plain result
-          try {
-            const response = await fetch(at(path), {
-              headers: { Accept: "application/json" },
-              credentials: "same-origin",
-            });
-            return response.ok ? ((await response.json()) as unknown) : undefined;
-          } catch {
-            return undefined;
-          }
-        }),
-      post: (path, csrf, body) =>
-        Effect.promise(async () => {
-          // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: a failed fetch or clipboard call becomes a plain result
-          try {
-            const response = await fetch(at(path), {
-              method: "POST",
-              headers: {
-                Accept: "application/json",
-                "X-CSRF-Token": csrf,
-                ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-              },
-              credentials: "same-origin",
-              ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-            });
-            return response.ok;
-          } catch {
-            return false;
-          }
-        }),
-      postJson: (path, csrf, body) =>
-        Effect.promise(async () => {
-          // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: a failed fetch or clipboard call becomes a plain result
-          try {
-            const response = await fetch(at(path), {
-              method: "POST",
-              headers: {
-                Accept: "application/json",
-                "X-CSRF-Token": csrf,
-                "Content-Type": "application/json",
-              },
-              credentials: "same-origin",
-              body: JSON.stringify(body),
-            });
-            return response.ok ? ((await response.json()) as unknown) : undefined;
-          } catch {
-            return undefined;
-          }
-        }),
-      getJsonDetailed: (path) =>
-        Effect.promise(async (): Promise<DetailedJson> => {
-          // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: a failed fetch becomes a plain result
-          try {
-            const response = await fetch(at(path), {
-              headers: { Accept: "application/json" },
-              credentials: "same-origin",
-              cache: "no-store",
-            });
-            const data = await bodyOf(response);
-            return { ok: response.ok, status: response.status, data };
-          } catch {
-            return FAILED;
-          }
-        }),
-      postJsonDetailed: (path, csrf, body) =>
-        Effect.promise(async (): Promise<DetailedJson> => {
-          // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: a failed fetch becomes a plain result
-          try {
-            const response = await fetch(at(path), {
-              method: "POST",
-              headers: {
-                Accept: "application/json",
-                "X-CSRF-Token": csrf,
-                "Content-Type": "application/json",
-              },
-              credentials: "same-origin",
-              body: JSON.stringify(body),
-            });
-            const data = await bodyOf(response);
-            return { ok: response.ok, status: response.status, data };
-          } catch {
-            return FAILED;
-          }
-        }),
+      getJson: (path) => json(() => request(path)),
+      post: (path, csrf, body) => attempt(async () => (await request(path, csrf, body)).ok, false),
+      postJson: (path, csrf, body) => json(() => request(path, csrf, body)),
+      getJsonDetailed: (path) => detailed(() => request(path, undefined, undefined, "no-store")),
+      postJsonDetailed: (path, csrf, body) => detailed(() => request(path, csrf, body)),
       setBeforeUnload: (active) =>
         Effect.sync(() => {
           window.removeEventListener("beforeunload", warnUnload);
@@ -284,14 +238,15 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
         }),
       selectText: (selector) =>
         Effect.sync(() => {
-          const element = document.querySelector(selector);
           const selection = window.getSelection();
-          if (!(element instanceof HTMLElement) || selection === null) return;
-          const range = document.createRange();
-          range.selectNodeContents(element);
-          selection.removeAllRanges();
-          selection.addRange(range);
-          element.focus();
+          if (selection === null) return;
+          onElement(selector, (element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            element.focus();
+          });
         }),
       navigate: (href) =>
         Effect.sync(() => {
@@ -302,21 +257,19 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
           window.history.replaceState(window.history.state, "", at(path));
         }),
       focus: (selector) =>
-        Effect.sync(() => {
-          const element = document.querySelector(selector);
-          if (element instanceof HTMLElement) {
+        Effect.sync(() =>
+          onElement(selector, (element) => {
             element.focus();
             if (element instanceof HTMLInputElement) element.select();
-          }
-        }),
+          }),
+        ),
       reveal: (selector) =>
         // One frame later, so an element the same update adds is on the page.
         Effect.promise(
           () =>
             new Promise<void>((resolve) => {
               requestAnimationFrame(() => {
-                const element = document.querySelector(selector);
-                if (element instanceof HTMLElement) element.scrollIntoView({ block: "nearest" });
+                onElement(selector, (element) => element.scrollIntoView({ block: "nearest" }));
                 resolve();
               });
             }),
@@ -326,11 +279,7 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
           const form = document.querySelector(selector);
           if (form instanceof HTMLFormElement) form.requestSubmit();
         }),
-      blur: (selector) =>
-        Effect.sync(() => {
-          const element = document.querySelector(selector);
-          if (element instanceof HTMLElement) element.blur();
-        }),
+      blur: (selector) => Effect.sync(() => onElement(selector, (element) => element.blur())),
       applyTheme: (theme) => Effect.sync(() => syncThemeChrome(theme, scheduleMeta)),
       shownTheme: Effect.sync(() => {
         const theme = document.documentElement.dataset["theme"];
@@ -341,34 +290,22 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
         const active = document.activeElement;
         return active !== null && active !== document.body && active.closest(INTERACTIVE) !== null;
       }),
-      copy: (text) =>
-        Effect.promise(async () => {
-          // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: a failed fetch or clipboard call becomes a plain result
-          try {
-            await navigator.clipboard.writeText(text);
-            return true;
-          } catch {
-            return false;
-          }
-        }),
-      canShare: Effect.sync(
-        () => typeof navigator !== "undefined" && typeof navigator.share === "function",
-      ),
+      copy: (text) => attempt(() => navigator.clipboard.writeText(text).then(() => true), false),
+      canShare: Effect.sync(nativeShare),
       share: ({ title, url }) =>
-        Effect.promise(async (): Promise<ShareOutcome> => {
-          if (typeof navigator === "undefined" || typeof navigator.share !== "function") {
-            return "failed";
-          }
-          // oxlint-disable-next-line executor/no-try-catch-or-throw -- browser adapter: native share rejection becomes a plain result
-          try {
-            await navigator.share({ title, url });
-            return "ok";
-          } catch (error) {
-            return Predicate.isObject(error) && error["name"] === "AbortError"
-              ? "cancelled"
-              : "failed";
-          }
-        }),
+        attempt(
+          async (): Promise<ShareOutcome> =>
+            nativeShare()
+              ? navigator.share({ title, url }).then(
+                  () => "ok",
+                  (error: unknown) =>
+                    Predicate.isObject(error) && error["name"] === "AbortError"
+                      ? "cancelled"
+                      : "failed",
+                )
+              : "failed",
+          "failed",
+        ),
     });
     return Layer.effect(
       Browser,

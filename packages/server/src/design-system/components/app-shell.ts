@@ -5,7 +5,7 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Icon, PressbedMark } from "../icons.ts";
-import { Kbd } from "./badge.ts";
+import { Kbd } from "./avatar.ts";
 import { Breadcrumb, type BreadcrumbItem } from "./breadcrumb.ts";
 import { Button } from "./button.ts";
 

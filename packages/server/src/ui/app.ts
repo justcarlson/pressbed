@@ -3,7 +3,7 @@
  * command palette. The server renders it from `AppProps`; the browser hydrates the same props.
  * Everything outside the view goes through the `Browser` service, so tests swap in a fake.
  */
-import { Effect, Layer, Predicate, Schema } from "effect";
+import { type Context, Effect, Layer, Predicate, Schema } from "effect";
 import { fromEffect } from "effect/Stream";
 import { Command, Component, Subscription } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
@@ -42,7 +42,7 @@ import {
 } from "./state.ts";
 import { connectPage } from "./connect.ts";
 import { detailPage } from "./detail.ts";
-import { BANNER_KEY, pickValue, sharePage } from "./share.ts";
+import { BANNER_KEY, composerHost, pickValue, sharePage } from "./share.ts";
 import { activatePage, dashboardPage, keysPage, palette, shell } from "./views.ts";
 
 /**
@@ -82,24 +82,33 @@ const pageScroll = (key: string) =>
 // Commands. Each one returns the app's own message, `Msg.Ignored` when nothing needs to follow.
 // ---------------------------------------------------------------------------------------------
 
+/** A command handler that also gets one service, such as `Browser` or `Toaster`. */
+const handler = <I, S, A, R>(
+  service: Context.Key<I, S>,
+  handle: (args: A, service: S) => R,
+): Effect.Effect<(args: A) => R, never, I> =>
+  Effect.map(service, (live) => (args: A) => handle(args, live));
+
+/** Run `effect` for what it does to the page, then answer `Msg.Ignored`. */
+const done = (effect: Effect.Effect<unknown>): Effect.Effect<Msg> =>
+  Effect.as(effect, Msg.Ignored());
+
 export class LoadDashboard extends Command.Service<LoadDashboard>()("pressbed/ui/LoadDashboard", {
   args: { json: Schema.String, page: Schema.String },
   success: Msg,
   mode: "switch",
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ json, page }): Effect.Effect<Msg> =>
-        Effect.gen(function* () {
-          const raw = yield* browser.getJson(json);
-          if (raw === undefined) {
-            return Msg.FailedQuery({ message: "Could not load drafts. Try again." });
-          }
-          yield* browser.replaceUrl(page);
-          return Msg.LoadedDashboard({ data: normalizeDashboard(raw) });
-        });
-    }),
+    handler(Browser, ({ json, page }, browser) =>
+      Effect.gen(function* () {
+        const raw = yield* browser.getJson(json);
+        if (raw === undefined) {
+          return Msg.FailedQuery({ message: "Could not load drafts. Try again." });
+        }
+        yield* browser.replaceUrl(page);
+        return Msg.LoadedDashboard({ data: normalizeDashboard(raw) });
+      }),
+    ),
   );
 }
 
@@ -120,11 +129,9 @@ export class PostAction extends Command.Service<PostAction>()("pressbed/ui/PostA
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ path, csrf, refresh }): Effect.Effect<Msg> =>
-        browser.post(path, csrf).pipe(Effect.map((ok) => Msg.FinishedPost({ ok, refresh })));
-    }),
+    handler(Browser, ({ path, csrf, refresh }, browser) =>
+      browser.post(path, csrf).pipe(Effect.map((ok) => Msg.FinishedPost({ ok, refresh }))),
+    ),
   );
 }
 
@@ -134,13 +141,11 @@ export class PostBulk extends Command.Service<PostBulk>()("pressbed/ui/PostBulk"
   mode: "queue",
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ ids, action, csrf }): Effect.Effect<Msg> =>
-        browser
-          .post("/dashboard/bulk", csrf, { draftIds: ids, action })
-          .pipe(Effect.map((ok) => Msg.FinishedPost({ ok, refresh: true })));
-    }),
+    handler(Browser, ({ ids, action, csrf }, browser) =>
+      browser
+        .post("/dashboard/bulk", csrf, { draftIds: ids, action })
+        .pipe(Effect.map((ok) => Msg.FinishedPost({ ok, refresh: true }))),
+    ),
   );
 }
 
@@ -149,15 +154,17 @@ export class SaveTheme extends Command.Service<SaveTheme>()("pressbed/ui/SaveThe
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ theme, csrf }): Effect.Effect<Msg> =>
-        Effect.gen(function* () {
-          yield* browser.applyTheme(theme);
-          if (csrf !== "") yield* browser.post("/dashboard/theme", csrf, { theme });
-          return Msg.Ignored();
-        });
-    }),
+    handler(Browser, ({ theme, csrf }, browser) =>
+      done(
+        browser
+          .applyTheme(theme)
+          .pipe(
+            Effect.andThen(
+              csrf === "" ? Effect.void : browser.post("/dashboard/theme", csrf, { theme }),
+            ),
+          ),
+      ),
+    ),
   );
 }
 
@@ -166,11 +173,7 @@ export class Go extends Command.Service<Go>()("pressbed/ui/Go", {
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ href }): Effect.Effect<Msg> =>
-        browser.navigate(href).pipe(Effect.as(Msg.Ignored()));
-    }),
+    handler(Browser, ({ href }, browser) => done(browser.navigate(href))),
   );
 }
 
@@ -179,11 +182,7 @@ export class FocusElement extends Command.Service<FocusElement>()("pressbed/ui/F
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ selector }): Effect.Effect<Msg> =>
-        browser.focus(selector).pipe(Effect.as(Msg.Ignored()));
-    }),
+    handler(Browser, ({ selector }, browser) => done(browser.focus(selector))),
   );
 }
 
@@ -192,11 +191,7 @@ export class BlurElement extends Command.Service<BlurElement>()("pressbed/ui/Blu
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ selector }): Effect.Effect<Msg> =>
-        (browser.blur ?? (() => Effect.void))(selector).pipe(Effect.as(Msg.Ignored()));
-    }),
+    handler(Browser, ({ selector }, browser) => done(browser.blur?.(selector) ?? Effect.void)),
   );
 }
 
@@ -205,11 +200,7 @@ export class RevealElement extends Command.Service<RevealElement>()("pressbed/ui
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ selector }): Effect.Effect<Msg> =>
-        browser.reveal(selector).pipe(Effect.as(Msg.Ignored()));
-    }),
+    handler(Browser, ({ selector }, browser) => done(browser.reveal(selector))),
   );
 }
 
@@ -218,11 +209,9 @@ export class CopyText extends Command.Service<CopyText>()("pressbed/ui/CopyText"
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ text }): Effect.Effect<Msg> =>
-        browser.copy(text).pipe(Effect.map((ok) => Msg.CopiedLink({ ok })));
-    }),
+    handler(Browser, ({ text }, browser) =>
+      browser.copy(text).pipe(Effect.map((ok) => Msg.CopiedLink({ ok }))),
+    ),
   );
 }
 
@@ -231,15 +220,13 @@ export class SignOut extends Command.Service<SignOut>()("pressbed/ui/SignOut", {
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ csrf }): Effect.Effect<Msg> =>
-        Effect.gen(function* () {
-          yield* browser.post("/auth/sign-out", csrf);
-          yield* browser.navigate("/auth/sign-in");
-          return Msg.Ignored();
-        });
-    }),
+    handler(Browser, ({ csrf }, browser) =>
+      done(
+        browser
+          .post("/auth/sign-out", csrf)
+          .pipe(Effect.andThen(browser.navigate("/auth/sign-in"))),
+      ),
+    ),
   );
 }
 
@@ -248,25 +235,23 @@ export class Notify extends Command.Service<Notify>()("pressbed/ui/Notify", {
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const toaster = yield* Toaster;
-      return ({ id, title, type }): Effect.Effect<Msg> =>
-        toaster.add({ id, title, type }).pipe(Effect.as(Msg.Ignored()));
-    }),
+    handler(Toaster, ({ id, title, type }, toaster) => done(toaster.add({ id, title, type }))),
   );
 }
+
+/** A toast under the shared `copied` id, so a new one replaces the last. */
+const copyToast = (title: string, type = "error") => Notify.make({ id: "copied", title, type });
 
 export class DismissToast extends Command.Service<DismissToast>()("pressbed/ui/DismissToast", {
   args: { id: Schema.String },
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const toaster = yield* Toaster;
-      return ({ id }): Effect.Effect<Msg> => toaster.close(id).pipe(Effect.as(Msg.Ignored()));
-    }),
+    handler(Toaster, ({ id }, toaster) => done(toaster.close(id))),
   );
 }
+
+const flipped = (theme: "light" | "dark") => (theme === "light" ? "dark" : "light");
 
 /** Flip the shown theme. Under "system" it reads which theme the page shows first. */
 export class FlipTheme extends Command.Service<FlipTheme>()("pressbed/ui/FlipTheme", {
@@ -274,13 +259,9 @@ export class FlipTheme extends Command.Service<FlipTheme>()("pressbed/ui/FlipThe
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return (): Effect.Effect<Msg> =>
-        browser.shownTheme.pipe(
-          Effect.map((shown) => Msg.ChoseTheme({ theme: shown === "light" ? "dark" : "light" })),
-        );
-    }),
+    handler(Browser, (_args: object, browser) =>
+      browser.shownTheme.pipe(Effect.map((shown) => Msg.ChoseTheme({ theme: flipped(shown) }))),
+    ),
   );
 }
 
@@ -290,15 +271,13 @@ export class OpenCursor extends Command.Service<OpenCursor>()("pressbed/ui/OpenC
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ href }): Effect.Effect<Msg> =>
-        Effect.gen(function* () {
-          if (yield* browser.focusHandlesEnter) return Msg.Ignored();
-          yield* browser.navigate(href);
-          return Msg.Ignored();
-        });
-    }),
+    handler(Browser, ({ href }, browser) =>
+      done(
+        browser.focusHandlesEnter.pipe(
+          Effect.flatMap((handled) => (handled ? Effect.void : browser.navigate(href))),
+        ),
+      ),
+    ),
   );
 }
 
@@ -314,13 +293,11 @@ export class PostBody extends Command.Service<PostBody>()("pressbed/ui/PostBody"
   mode: "queue",
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ path, csrf, body, previous }): Effect.Effect<Msg> =>
-        browser
-          .post(path, csrf, body === null ? undefined : body)
-          .pipe(Effect.map((ok) => Msg.FinishedDetail({ ok, previous })));
-    }),
+    handler(Browser, ({ path, csrf, body, previous }, browser) =>
+      browser
+        .post(path, csrf, body ?? undefined)
+        .pipe(Effect.map((ok) => Msg.FinishedDetail({ ok, previous }))),
+    ),
   );
 }
 
@@ -335,21 +312,22 @@ export class PostSharing extends Command.Service<PostSharing>()("pressbed/ui/Pos
   mode: "queue",
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ path, csrf, body }): Effect.Effect<Msg> =>
-        browser
-          .postJson(path, csrf, body)
-          .pipe(
-            Effect.map((raw) =>
-              raw === undefined
-                ? Msg.FailedRequest({ message: "That sharing change did not save. Try again." })
-                : Msg.LoadedSharing({ sharing: normalizeSharing(raw) }),
-            ),
-          );
-    }),
+    handler(Browser, ({ path, csrf, body }, browser) =>
+      browser
+        .postJson(path, csrf, body)
+        .pipe(
+          Effect.map((raw) =>
+            raw === undefined
+              ? Msg.FailedRequest({ message: "That sharing change did not save. Try again." })
+              : Msg.LoadedSharing({ sharing: normalizeSharing(raw) }),
+          ),
+        ),
+    ),
   );
 }
+
+const draftAction = (id: string, action: string): string =>
+  `/dashboard/drafts/${encodeURIComponent(id)}/${action}`;
 
 /** Delete a draft, then go to the dashboard. */
 export class DeleteDraft extends Command.Service<DeleteDraft>()("pressbed/ui/DeleteDraft", {
@@ -357,19 +335,19 @@ export class DeleteDraft extends Command.Service<DeleteDraft>()("pressbed/ui/Del
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ id, csrf }): Effect.Effect<Msg> =>
-        Effect.gen(function* () {
-          const ok = yield* browser.post(
-            `/dashboard/drafts/${encodeURIComponent(id)}/delete`,
-            csrf,
-          );
-          if (!ok) return Msg.FailedRequest({ message: "Pressbed could not delete the draft." });
-          yield* browser.navigate("/dashboard");
-          return Msg.Ignored();
-        });
-    }),
+    handler(Browser, ({ id, csrf }, browser) =>
+      browser
+        .post(draftAction(id, "delete"), csrf)
+        .pipe(
+          Effect.flatMap((ok) =>
+            ok
+              ? done(browser.navigate("/dashboard"))
+              : Effect.succeed(
+                  Msg.FailedRequest({ message: "Pressbed could not delete the draft." }),
+                ),
+          ),
+        ),
+    ),
   );
 }
 
@@ -379,17 +357,15 @@ export class CopyKey extends Command.Service<CopyKey>()("pressbed/ui/CopyKey", {
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ key, text, note }): Effect.Effect<Msg> =>
-        browser
-          .copy(text)
-          .pipe(
-            Effect.map((ok) =>
-              note === undefined ? Msg.Copied({ key, ok }) : Msg.Copied({ key, ok, note }),
-            ),
-          );
-    }),
+    handler(Browser, ({ key, text, note }, browser) =>
+      browser
+        .copy(text)
+        .pipe(
+          Effect.map((ok) =>
+            note === undefined ? Msg.Copied({ key, ok }) : Msg.Copied({ key, ok, note }),
+          ),
+        ),
+    ),
   );
 }
 
@@ -399,11 +375,9 @@ export class ShareLink extends Command.Service<ShareLink>()("pressbed/ui/ShareLi
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ title, url }): Effect.Effect<Msg> =>
-        browser.share({ title, url }).pipe(Effect.map((outcome) => Msg.FinishedShare({ outcome })));
-    }),
+    handler(Browser, ({ title, url }, browser) =>
+      browser.share({ title, url }).pipe(Effect.map((outcome) => Msg.FinishedShare({ outcome }))),
+    ),
   );
 }
 
@@ -424,23 +398,17 @@ export class ResetCopy extends Command.Service<ResetCopy>()("pressbed/ui/ResetCo
 // Internet links
 // ---------------------------------------------------------------------------------------------
 
-const publicSharesPath = (id: string): string =>
-  `/dashboard/drafts/${encodeURIComponent(id)}/public-shares`;
+const publicSharesPath = (id: string): string => draftAction(id, "public-shares");
 
 const field = (data: unknown, key: string): unknown =>
-  typeof data === "object" && data !== null && !Array.isArray(data)
-    ? (data as Readonly<Record<string, unknown>>)[key]
-    : undefined;
+  Predicate.isObject(data) && !Array.isArray(data) ? Reflect.get(data, key) : undefined;
 
 const textField = (data: unknown, key: string): string => {
   const value = field(data, key);
   return typeof value === "string" ? value : "";
 };
 
-const errorOf = (data: unknown, fallback: string): string => {
-  const message = textField(data, "error");
-  return message === "" ? fallback : message;
-};
+const errorOf = (data: unknown, fallback: string): string => textField(data, "error") || fallback;
 
 /** The poll interval and its cap: 800 polls is ten minutes. */
 const POLL_EVERY = "750 millis";
@@ -465,44 +433,40 @@ export class CreatePublicShare extends Command.Service<CreatePublicShare>()(
   },
 ) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return (args): Effect.Effect<Msg> =>
-        Effect.gen(function* () {
-          const body = {
-            mode: args.mode,
-            host: args.host,
-            ttl: args.ttl,
-            replace: args.replace,
-            allowedFindings: args.allowedFindings,
-            ...(args.mode === "e2ee" && args.passphrase !== ""
-              ? { passphrase: args.passphrase }
-              : {}),
-            ...(args.mode === "public" && args.slug.trim() !== ""
-              ? { slug: args.slug.trim() }
-              : {}),
-          };
-          const reply = yield* browser.postJsonDetailed(
-            publicSharesPath(args.draftId),
-            args.csrf,
-            body,
-          );
-          const jobId = textField(reply.data, "jobId");
-          if (reply.status === 202 && jobId !== "") {
-            return Msg.StartedPublicJob({ jobId, kind: "create", shareId: "" });
-          }
-          if (reply.status === 422 && textField(reply.data, "code") === "scan_blocked") {
-            return Msg.BlockedPublic({
-              findings: normalizeFindings(field(reply.data, "findings")),
-              message: errorOf(reply.data, "The scanner blocked this link."),
-            });
-          }
-          return Msg.FailedPublic({
-            message: errorOf(reply.data, "Pressbed could not create the link. Try again."),
-            shareId: "",
+    handler(Browser, (args, browser) =>
+      Effect.gen(function* () {
+        const body = {
+          mode: args.mode,
+          host: args.host,
+          ttl: args.ttl,
+          replace: args.replace,
+          allowedFindings: args.allowedFindings,
+          ...(args.mode === "e2ee" && args.passphrase !== ""
+            ? { passphrase: args.passphrase }
+            : {}),
+          ...(args.mode === "public" && args.slug.trim() !== "" ? { slug: args.slug.trim() } : {}),
+        };
+        const reply = yield* browser.postJsonDetailed(
+          publicSharesPath(args.draftId),
+          args.csrf,
+          body,
+        );
+        const jobId = textField(reply.data, "jobId");
+        if (reply.status === 202 && jobId !== "") {
+          return Msg.StartedPublicJob({ jobId, kind: "create", shareId: "" });
+        }
+        if (reply.status === 422 && textField(reply.data, "code") === "scan_blocked") {
+          return Msg.BlockedPublic({
+            findings: normalizeFindings(field(reply.data, "findings")),
+            message: errorOf(reply.data, "The scanner blocked this link."),
           });
+        }
+        return Msg.FailedPublic({
+          message: errorOf(reply.data, "Pressbed could not create the link. Try again."),
+          shareId: "",
         });
-    }),
+      }),
+    ),
   );
 }
 
@@ -517,42 +481,40 @@ export class PollPublicJob extends Command.Service<PollPublicJob>()("pressbed/ui
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ draftId, jobId, kind, shareId }): Effect.Effect<Msg> =>
-        Effect.gen(function* () {
-          const path = `${publicSharesPath(draftId)}/jobs/${encodeURIComponent(jobId)}`;
-          for (let poll = 0; poll < POLL_LIMIT; poll++) {
-            const reply = yield* browser.getJsonDetailed(path);
-            // A network blip retries; a refusal ends the poll.
-            if (!reply.ok && reply.status !== 0) {
-              return Msg.FailedPublic({
-                message: errorOf(reply.data, "Pressbed lost track of that job."),
-                shareId,
-              });
-            }
-            const status = textField(reply.data, "status");
-            if (status === "succeeded" || status === "failed") {
-              const rows = normalizePublicSharing({
-                shares: [field(reply.data, "share")].filter(Predicate.isNotUndefined),
-              });
-              return Msg.FinishedPublicJob({
-                kind,
-                ok: status === "succeeded",
-                shareId,
-                share: rows?.shares[0] ?? null,
-                oneTimeUrl: textField(reply.data, "oneTimeUrl"),
-                error: errorOf(reply.data, "The job failed. Try again."),
-              });
-            }
-            yield* Effect.sleep(POLL_EVERY);
+    handler(Browser, ({ draftId, jobId, kind, shareId }, browser) =>
+      Effect.gen(function* () {
+        const path = `${publicSharesPath(draftId)}/jobs/${encodeURIComponent(jobId)}`;
+        for (let poll = 0; poll < POLL_LIMIT; poll++) {
+          const reply = yield* browser.getJsonDetailed(path);
+          // A network blip retries; a refusal ends the poll.
+          if (!reply.ok && reply.status !== 0) {
+            return Msg.FailedPublic({
+              message: errorOf(reply.data, "Pressbed lost track of that job."),
+              shareId,
+            });
           }
-          return Msg.FailedPublic({
-            message: "This is taking longer than usual. Reload to see the result.",
-            shareId,
-          });
+          const status = textField(reply.data, "status");
+          if (status === "succeeded" || status === "failed") {
+            const rows = normalizePublicSharing({
+              shares: [field(reply.data, "share")].filter(Predicate.isNotUndefined),
+            });
+            return Msg.FinishedPublicJob({
+              kind,
+              ok: status === "succeeded",
+              shareId,
+              share: rows?.shares[0] ?? null,
+              oneTimeUrl: textField(reply.data, "oneTimeUrl"),
+              error: errorOf(reply.data, "The job failed. Try again."),
+            });
+          }
+          yield* Effect.sleep(POLL_EVERY);
+        }
+        return Msg.FailedPublic({
+          message: "This is taking longer than usual. Reload to see the result.",
+          shareId,
         });
-    }),
+      }),
+    ),
   );
 }
 
@@ -565,24 +527,25 @@ export class RevokePublicShare extends Command.Service<RevokePublicShare>()(
   },
 ) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ draftId, shareId, csrf }): Effect.Effect<Msg> =>
-        Effect.gen(function* () {
-          const reply = yield* browser.postJsonDetailed(
-            `${publicSharesPath(draftId)}/${encodeURIComponent(shareId)}/revoke`,
-            csrf,
-            {},
-          );
-          const jobId = textField(reply.data, "jobId");
-          return reply.status === 202 && jobId !== ""
-            ? Msg.StartedPublicJob({ jobId, kind: "revoke", shareId })
-            : Msg.FailedPublic({
-                message: errorOf(reply.data, "Pressbed could not revoke the link. Try again."),
-                shareId,
-              });
-        });
-    }),
+    handler(Browser, ({ draftId, shareId, csrf }, browser) =>
+      browser
+        .postJsonDetailed(
+          `${publicSharesPath(draftId)}/${encodeURIComponent(shareId)}/revoke`,
+          csrf,
+          {},
+        )
+        .pipe(
+          Effect.map((reply) => {
+            const jobId = textField(reply.data, "jobId");
+            return reply.status === 202 && jobId !== ""
+              ? Msg.StartedPublicJob({ jobId, kind: "revoke", shareId })
+              : Msg.FailedPublic({
+                  message: errorOf(reply.data, "Pressbed could not revoke the link. Try again."),
+                  shareId,
+                });
+          }),
+        ),
+    ),
   );
 }
 
@@ -592,16 +555,14 @@ export class LoadPublicShares extends Command.Service<LoadPublicShares>()(
   { args: { draftId: Schema.String }, success: Msg, mode: "switch" },
 ) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ draftId }): Effect.Effect<Msg> =>
-        browser.getJsonDetailed(publicSharesPath(draftId)).pipe(
-          Effect.map((reply) => {
-            const publicSharing = reply.ok ? normalizePublicSharing(reply.data) : null;
-            return publicSharing === null ? Msg.Ignored() : Msg.LoadedPublic({ publicSharing });
-          }),
-        );
-    }),
+    handler(Browser, ({ draftId }, browser) =>
+      browser.getJsonDetailed(publicSharesPath(draftId)).pipe(
+        Effect.map((reply) => {
+          const publicSharing = reply.ok ? normalizePublicSharing(reply.data) : null;
+          return publicSharing === null ? Msg.Ignored() : Msg.LoadedPublic({ publicSharing });
+        }),
+      ),
+    ),
   );
 }
 
@@ -611,11 +572,7 @@ export class SetBeforeUnload extends Command.Service<SetBeforeUnload>()(
   { args: { active: Schema.Boolean }, success: Msg },
 ) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ active }): Effect.Effect<Msg> =>
-        browser.setBeforeUnload(active).pipe(Effect.as(Msg.Ignored()));
-    }),
+    handler(Browser, ({ active }, browser) => done(browser.setBeforeUnload(active))),
   );
 }
 
@@ -625,11 +582,7 @@ export class SelectText extends Command.Service<SelectText>()("pressbed/ui/Selec
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    Effect.gen(function* () {
-      const browser = yield* Browser;
-      return ({ selector }): Effect.Effect<Msg> =>
-        browser.selectText(selector).pipe(Effect.as(Msg.Ignored()));
-    }),
+    handler(Browser, ({ selector }, browser) => done(browser.selectText(selector))),
   );
 }
 
@@ -799,6 +752,12 @@ const PEER_POPOVERS = {
   moreMenu: false,
 } as const;
 
+/** Open the popover `key` and shut its peers, or close just `key`. */
+const peer = (key: "account" | "filter" | "display" | "moreMenu", open: boolean) => {
+  const flag: Partial<Record<typeof key, boolean>> = { [key]: open };
+  return open ? { ...PEER_POPOVERS, ...flag } : flag;
+};
+
 /** Undo toasts kept at once. Older entries have closed toasts. */
 const UNDO_LIMIT = 10;
 
@@ -810,6 +769,20 @@ const undoToast = (id: string, ids: ReadonlyArray<string>, action: UndoAction) =
   type: "undo",
 });
 
+/** Archive or unarchive `ids` now, post it, and offer an Undo toast. */
+const undoable = ($: U, ids: ReadonlyArray<string>, action: UndoAction, change: Partial<Model>) => {
+  const seq = $.model.toastSeq + 1;
+  const entry: UndoEntry = { toastId: `undo:${seq}`, ids: [...ids], action };
+  return $.evolve({
+    ...change,
+    undos: [...$.model.undos, entry].slice(-UNDO_LIMIT),
+    toastSeq: seq,
+  }).run(
+    Notify.make(undoToast(entry.toastId, ids, action)),
+    PostBulk.make({ ids, action, csrf: $.props.chrome.csrf }),
+  );
+};
+
 const moveToArchive = (
   $: U,
   ids: ReadonlyArray<string>,
@@ -817,8 +790,6 @@ const moveToArchive = (
   extra: Partial<Model> = {},
 ) => {
   if (ids.length === 0) return $.model;
-  const seq = $.model.toastSeq + 1;
-  const entry: UndoEntry = { toastId: `undo:${seq}`, ids: [...ids], action };
   // Keep the keyboard cursor on a row that survives: the next one, else the previous one.
   const order = rowOrder($.model.data, $.props.chrome.now).map((draft) => draft.draftId);
   const removed = new Set(ids);
@@ -832,17 +803,12 @@ const moveToArchive = (
           .reverse()
           .find((id) => !removed.has(id)) ??
         "");
-  return $.evolve({
+  return undoable($, ids, action, {
     ...extra,
     data: removeLocal($.model.data, ids),
     cursor,
     selected: [],
-    undos: [...$.model.undos, entry].slice(-UNDO_LIMIT),
-    toastSeq: seq,
-  }).run(
-    Notify.make(undoToast(entry.toastId, ids, action)),
-    PostBulk.make({ ids, action, csrf: $.props.chrome.csrf }),
-  );
+  });
 };
 
 const archiveOne = ($: U, draft: Draft) =>
@@ -862,12 +828,20 @@ const starStep = ($: U, id: string) => {
   if (draft === undefined) return $.model;
   return $.evolve({ data: toggleStarLocal($.model.data, id) }).run(
     PostAction.make({
-      path: `/dashboard/drafts/${encodeURIComponent(id)}/${draft.favorite ? "unfavorite" : "favorite"}`,
+      path: draftAction(id, draft.favorite ? "unfavorite" : "favorite"),
       csrf: $.props.chrome.csrf,
       refresh: false,
     }),
   );
 };
+
+/** `selected` with `id` in it when `on`, without it otherwise. */
+const toggled = (selected: ReadonlyArray<string>, id: string, on: boolean) =>
+  selected.includes(id) === on
+    ? selected
+    : on
+      ? [...selected, id]
+      : selected.filter((item) => item !== id);
 
 const chooseItem = ($: U, item: PaletteItem) => {
   const closed = $.evolve({ ...CLOSED });
@@ -889,9 +863,6 @@ const cursorDraft = (model: Model): Draft | undefined =>
   model.cursor === "" ? undefined : findDraft(model.data, model.cursor);
 
 const rowSelector = (id: string): string => `[data-draft-id="${id.replaceAll('"', '\\"')}"]`;
-
-const draftAction = (id: string, action: string): string =>
-  `/dashboard/drafts/${encodeURIComponent(id)}/${action}`;
 
 const TAG_RE = /^[a-z0-9][a-z0-9._-]{0,31}$/u;
 const MAX_TAGS_PER_DRAFT = 10;
@@ -927,18 +898,11 @@ const detailStep = (
 const archiveDetail = ($: U, action: UndoAction) => {
   const detail = $.model.detail;
   if (detail === null) return $.model;
-  const seq = $.model.toastSeq + 1;
-  const entry: UndoEntry = { toastId: `undo:${seq}`, ids: [detail.draftId], action };
-  return $.evolve({
+  return undoable($, [detail.draftId], action, {
     detail: { ...detail, archived: action === "archive" },
     moreMenu: false,
     openSelect: "",
-    undos: [...$.model.undos, entry].slice(-UNDO_LIMIT),
-    toastSeq: seq,
-  }).run(
-    Notify.make(undoToast(entry.toastId, [detail.draftId], action)),
-    PostBulk.make({ ids: [detail.draftId], action, csrf: $.props.chrome.csrf }),
-  );
+  });
 };
 
 /** The draft the share panel changes. */
@@ -995,19 +959,12 @@ const createStep = ($: U) => {
     mode === "e2ee" && model.findingsMode === "e2ee" && model.topoAck
       ? model.findings.filter((item) => item.kind === "topology").map((item) => item.token)
       : [];
-  const sameHost = block.hostS === block.hostShare;
   return $.evolve({ publicBusy: true, publicError: "" }).run(
     CreatePublicShare.make({
       draftId: id,
       csrf: $.props.chrome.csrf,
       mode,
-      host: sameHost
-        ? "share"
-        : model.publicHost === ""
-          ? mode === "e2ee"
-            ? "s"
-            : "share"
-          : model.publicHost,
+      host: composerHost(block, mode, model.publicHost),
       ttl: model.publicTtl,
       passphrase: mode === "e2ee" ? model.passphrase : "",
       slug: mode === "public" ? model.publicSlug : "",
@@ -1058,12 +1015,9 @@ export const ManagementApp = Html.component({
 
       // Overlays
       // Opening one popover closes its peers, so two never stack.
-      SetAccount: ($, { open }) =>
-        $.evolve(open ? { ...PEER_POPOVERS, account: true } : { account: false }),
-      SetFilter: ($, { open }) =>
-        $.evolve(open ? { ...PEER_POPOVERS, filter: true } : { filter: false }),
-      SetDisplay: ($, { open }) =>
-        $.evolve(open ? { ...PEER_POPOVERS, display: true } : { display: false }),
+      SetAccount: ($, { open }) => $.evolve(peer("account", open)),
+      SetFilter: ($, { open }) => $.evolve(peer("filter", open)),
+      SetDisplay: ($, { open }) => $.evolve(peer("display", open)),
       // An anchored overlay never outlives the page scrolling under it. Selects live in a modal that
       // scrolls itself, and a dialog or the invite combobox must survive the keyboard's scroll.
       ScrolledPage: ($) => $.evolve(PEER_POPOVERS),
@@ -1075,15 +1029,11 @@ export const ManagementApp = Html.component({
         ),
       ChoseTheme: ($, { theme }) =>
         $.evolve({ theme }).run(SaveTheme.make({ theme, csrf: $.props.chrome.csrf })),
-      ToggledTheme: ($) =>
-        $.model.theme === "system"
-          ? $.run(FlipTheme.make({}))
-          : $.evolve({ theme: $.model.theme === "light" ? "dark" : "light" }).run(
-              SaveTheme.make({
-                theme: $.model.theme === "light" ? "dark" : "light",
-                csrf: $.props.chrome.csrf,
-              }),
-            ),
+      ToggledTheme: ($) => {
+        if ($.model.theme === "system") return $.run(FlipTheme.make({}));
+        const theme = flipped($.model.theme);
+        return $.evolve({ theme }).run(SaveTheme.make({ theme, csrf: $.props.chrome.csrf }));
+      },
 
       // Query
       EditedSearch: ($, { value }) =>
@@ -1133,13 +1083,7 @@ export const ManagementApp = Html.component({
         );
       },
       ToggledSelect: ($, { id, checked }) =>
-        $.evolve({
-          selected: checked
-            ? $.model.selected.includes(id)
-              ? $.model.selected
-              : [...$.model.selected, id]
-            : $.model.selected.filter((item) => item !== id),
-        }),
+        $.evolve({ selected: toggled($.model.selected, id, checked) }),
       ClearedSelection: ($) => $.evolve({ selected: [] }),
       RequestedArchive: ($, { ids }) => moveToArchive($, ids, "archive"),
       RequestedUnarchive: ($, { ids }) => moveToArchive($, ids, "unarchive"),
@@ -1161,16 +1105,15 @@ export const ManagementApp = Html.component({
           }),
         );
       },
-      FinishedPost: ($, { ok, refresh }) =>
-        !Page.is("Dashboard")($.props.page)
-          ? ok
+      FinishedPost: ($, { ok, refresh }) => {
+        if (!Page.is("Dashboard")($.props.page)) {
+          return ok
             ? $.model
-            : $.evolve({ notice: "That change did not save. Reload the page and try again." })
-          : ok && !refresh
-            ? $.model
-            : ok
-              ? reload($)
-              : reload($).evolve({ notice: "That change did not save. The list is reloaded." }),
+            : $.evolve({ notice: "That change did not save. Reload the page and try again." });
+        }
+        if (ok) return refresh ? reload($) : $.model;
+        return reload($).evolve({ notice: "That change did not save. The list is reloaded." });
+      },
       FinishedDetail: ($, { ok, previous }) =>
         ok
           ? $.model
@@ -1182,12 +1125,14 @@ export const ManagementApp = Html.component({
         const draft = findDraft($.model.data, id);
         const closed = $.evolve({ rowMenu: "" });
         if (draft === undefined) return closed;
-        if (value === "open") return closed.run(Go.make({ href: openHref(draft) }));
-        if (value === "details") return closed.run(Go.make({ href: draftPath(id) }));
-        if (value === "share") {
-          const back = encodeURIComponent(dashPath(queryOf($.model.data)));
-          return closed.run(Go.make({ href: `${draftPath(id)}/share?return=${back}` }));
-        }
+        const back = encodeURIComponent(dashPath(queryOf($.model.data)));
+        const hrefs: Readonly<Record<string, string>> = {
+          open: openHref(draft),
+          details: draftPath(id),
+          share: `${draftPath(id)}/share?return=${back}`,
+        };
+        const href = hrefs[value];
+        if (href !== undefined) return closed.run(Go.make({ href }));
         if (value === "copy") {
           return closed.run(CopyText.make({ text: absoluteLink($.props.chrome, draft) }));
         }
@@ -1197,7 +1142,7 @@ export const ManagementApp = Html.component({
         if (value === "disable" || value === "enable") {
           return closed.run(
             PostAction.make({
-              path: `/dashboard/drafts/${encodeURIComponent(id)}/${value}`,
+              path: draftAction(id, value),
               csrf: $.props.chrome.csrf,
               refresh: true,
             }),
@@ -1206,13 +1151,7 @@ export const ManagementApp = Html.component({
         return closed;
       },
       CopiedLink: ($, { ok }) =>
-        $.run(
-          Notify.make({
-            id: "copied",
-            title: ok ? "Link copied" : "Could not copy the link",
-            type: ok ? "success" : "error",
-          }),
-        ),
+        $.run(ok ? copyToast("Link copied", "success") : copyToast("Could not copy the link")),
 
       // Keyboard
       MovedCursor: ($, { delta }) => {
@@ -1244,9 +1183,7 @@ export const ManagementApp = Html.component({
         const id = $.model.cursor;
         if (id === "" || $.model.data.view === "shared") return $.model;
         return $.evolve({
-          selected: $.model.selected.includes(id)
-            ? $.model.selected.filter((item) => item !== id)
-            : [...$.model.selected, id],
+          selected: toggled($.model.selected, id, !$.model.selected.includes(id)),
         });
       },
       PressedStar: ($) =>
@@ -1272,8 +1209,7 @@ export const ManagementApp = Html.component({
         }
         return $.evolve({ shareOpen: open, moreMenu: false, openSelect: "", inviteOpen: false });
       },
-      SetMoreMenu: ($, { open }) =>
-        $.evolve(open ? { ...PEER_POPOVERS, moreMenu: true } : { moreMenu: false }),
+      SetMoreMenu: ($, { open }) => $.evolve(peer("moreMenu", open)),
       PickedMore: ($, { value }) => {
         const detail = $.model.detail;
         const closed = $.evolve({ moreMenu: false, openSelect: "" });
@@ -1306,31 +1242,20 @@ export const ManagementApp = Html.component({
             // The clipboard refused: select the link so the person can copy it by hand.
             return $.run(
               SelectText.make({ selector: BANNER_SELECTOR }),
-              Notify.make({
-                id: "copied",
-                title: "Could not copy. The link is selected: copy it by hand.",
-                type: "error",
-              }),
+              copyToast("Could not copy. The link is selected: copy it by hand."),
             );
           }
           return $.evolve({ banner: { ...$.model.banner, copied: true } }).run(
             SetBeforeUnload.make({ active: false }),
           );
         }
-        if (!ok) {
-          return $.run(
-            Notify.make({ id: "copied", title: "Could not copy the link", type: "error" }),
-          );
-        }
+        if (!ok) return $.run(copyToast("Could not copy the link"));
         const seq = $.model.copySeq + 1;
-        const next = $.evolve({ copied: key, copySeq: seq });
         const trimmed = (note ?? "").trim();
-        return trimmed === ""
-          ? next.run(ResetCopy.make({ seq }))
-          : next.run(
-              ResetCopy.make({ seq }),
-              Notify.make({ id: "copied", title: `Link copied · ${trimmed}`, type: "success" }),
-            );
+        return $.evolve({ copied: key, copySeq: seq }).run(
+          ResetCopy.make({ seq }),
+          ...(trimmed === "" ? [] : [copyToast(`Link copied · ${trimmed}`, "success")]),
+        );
       },
       ResetCopied: ($, { seq }) => (seq === $.model.copySeq ? $.evolve({ copied: "" }) : $.model),
       DetectedShare: ($, { available }) =>
@@ -1434,11 +1359,10 @@ export const ManagementApp = Html.component({
       OpenedComposer: ($, { mode }) => {
         const block =
           $.model.sharing?.publicSharing ?? $.model.detail?.sharing.publicSharing ?? null;
-        const sameHost = block !== null && block.hostS === block.hostShare;
         return $.evolve({
           ...COMPOSER_RESET,
           composer: mode,
-          publicHost: sameHost || mode === "public" ? "share" : "s",
+          publicHost: composerHost(block, mode),
           revokeConfirm: "",
         }).run(RevealElement.make({ selector: ".pb-public-composer" }));
       },
@@ -1465,11 +1389,11 @@ export const ManagementApp = Html.component({
         if (kind === "revoke") {
           const revoking = $.model.revoking.filter((item) => item !== shareId);
           if (!ok) return $.evolve({ revoking, publicError: error }).run(reload);
-          const dropBanner = $.model.banner !== null && $.model.banner.shareId === shareId;
-          const next = $.evolve({ revoking, ...(dropBanner ? { banner: null } : {}) });
-          return dropBanner
-            ? next.run(reload, SetBeforeUnload.make({ active: false }))
-            : next.run(reload);
+          const dropBanner = $.model.banner?.shareId === shareId;
+          return $.evolve({ revoking, ...(dropBanner ? { banner: null } : {}) }).run(
+            reload,
+            ...(dropBanner ? [SetBeforeUnload.make({ active: false })] : []),
+          );
         }
         if (!ok || share === null) {
           return $.evolve({ publicBusy: false, publicError: error });
@@ -1482,12 +1406,12 @@ export const ManagementApp = Html.component({
           copied: false,
           passphrase: share.hasPassphrase,
         };
-        const next = $.evolve({ ...COMPOSER_RESET, publicBusy: false, banner });
         // The banner leads the panel; on a short screen the create button left it scrolled away.
-        const show = RevealElement.make({ selector: ".pb-public-banner" });
-        return share.mode === "e2ee" && url !== ""
-          ? next.run(reload, show, SetBeforeUnload.make({ active: true }))
-          : next.run(reload, show);
+        return $.evolve({ ...COMPOSER_RESET, publicBusy: false, banner }).run(
+          reload,
+          RevealElement.make({ selector: ".pb-public-banner" }),
+          ...(share.mode === "e2ee" && url !== "" ? [SetBeforeUnload.make({ active: true })] : []),
+        );
       },
       BlockedPublic: ($, { findings }) =>
         $.evolve({
@@ -1576,19 +1500,16 @@ export const ManagementApp = Html.component({
         !model.display &&
         model.rowMenu === "";
       const lastUndo = model.undos.at(-1);
-      const scrollKey = model.account
-        ? "account"
-        : model.filter
-          ? "filter"
-          : model.display
-            ? "display"
-            : model.rowMenu !== ""
-              ? `row:${model.rowMenu}`
-              : model.moreMenu
-                ? "more"
-                : null;
+      // The first open anchored overlay, in this order, names the scroll watch.
+      const scrollKey = [
+        ["account", model.account],
+        ["filter", model.filter],
+        ["display", model.display],
+        [`row:${model.rowMenu}`, model.rowMenu !== ""],
+        ["more", model.moreMenu],
+      ].find(([, open]) => open)?.[0];
       return [
-        ...(scrollKey === null ? [] : [pageScroll(scrollKey)]),
+        ...(typeof scrollKey === "string" ? [pageScroll(scrollKey)] : []),
         HtmlSubscription.keySequences([
           // Off only while the delete confirm is open: it needs a deliberate answer. Over any
           // other overlay the shortcut still toggles the palette.

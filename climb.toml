@@ -1,200 +1,48 @@
 schema = "jstack.climb/1"
-name = "pressbed-w3b-distill"
-goal = "Delete >=12% TS source_loc (<=39,474) and >=15% TS branches (<=7,217) across all 7 shipping packages without breaking behavior or shell-gaming"
+name = "pressbed-safari-chrome-standards-climb"
+goal = "Eliminate Safari 26/27 & Chrome browser-chrome color-bleed desync on live light/dark switching without pull-to-refresh across all Pressbed pages, enforce Safari/WebKit & Chrome/Blink mobile/folded-iPhone standards (color-scheme, theme-color, viewport-fit=cover, safe-area bottom/side clearance, zero iOS input auto-zoom, text-size-adjust, scroll-padding), and fix verified UI functionality, accessibility, and Effect UI purity bugs."
 
 mutable_globs = [
-  "packages/core/src/**/*.ts",
-  "packages/core/src/*.ts",
-  "packages/server/src/**/*.ts",
-  "packages/server/src/*.ts",
-  "packages/ui/src/**/*.ts",
-  "packages/ui/src/*.ts",
-  "packages/themes/src/**/*.ts",
-  "packages/themes/src/*.ts",
-  "packages/cloudflare/src/**/*.ts",
-  "packages/cloudflare/src/*.ts",
-  "packages/public-share/src/**/*.ts",
-  "packages/public-share/src/*.ts",
-  "packages/cli/src/**/*.ts",
-  "packages/cli/src/*.ts",
-  "npm/bin/pressbed.mjs",
-  "packages/core/package.json",
-  "packages/server/package.json",
-  "packages/ui/package.json",
-  "packages/themes/package.json",
-  "packages/cloudflare/package.json",
-  "packages/public-share/package.json",
-  "packages/cli/package.json",
+  "packages/server/src/design-system/**/*.ts",
+  "packages/server/src/ui/**/*.ts",
+  "packages/server/src/dashboard/**/*.ts",
+  "packages/server/src/web/home.ts",
+  "packages/core/src/chrome-assets.ts",
 ]
 
 [evaluator]
-command = "python3 scripts/climb-eval.py"
+command = "node packages/evals-ui/src/standards/dev.ts --json"
 pin_files = [
-  ".oxlintrc.jsonc",
-  "packages/cli/test/cli.test.ts",
-  "packages/cli/test/golden/cli.json",
-  "packages/cli/test/support/cli.ts",
-  "packages/cloudflare/test/env.test.ts",
-  "packages/cloudflare/test/worker.test.ts",
-  "packages/core/test/audit-keys.test.ts",
-  "packages/core/test/audit.test.ts",
-  "packages/core/test/brand.test.ts",
-  "packages/core/test/fixtures/golden/brand.json.gz",
-  "packages/core/test/fixtures/golden/rewriters.json.gz",
-  "packages/core/test/fixtures/golden/validator.json.gz",
-  "packages/core/test/fixtures/golden/wrap.json.gz",
-  "packages/core/test/html-rewriters.test.ts",
-  "packages/core/test/html-validator.differential.test.ts",
-  "packages/core/test/html-validator.test.ts",
-  "packages/core/test/invariants-brand.test.ts",
-  "packages/core/test/invariants-html.test.ts",
-  "packages/core/test/oidc.test.ts",
-  "packages/core/test/preview-png-v2.test.ts",
-  "packages/core/test/preview-png-v3.test.ts",
-  "packages/core/test/preview-png.test.ts",
-  "packages/core/test/schemas.test.ts",
-  "packages/core/test/share-card.test.ts",
-  "packages/core/test/support/fake-idp.ts",
-  "packages/core/test/support/golden.ts",
-  "packages/core/test/workflows-contract.test.ts",
-  "packages/evals-ui/package.json",
-  "packages/evals-ui/src/buttons/dev.ts",
-  "packages/evals-ui/src/buttons/matrix.ts",
-  "packages/evals-ui/src/buttons/measure.ts",
-  "packages/evals-ui/src/buttons/score.ts",
-  "packages/evals-ui/src/buttons/seed-extra.ts",
-  "packages/evals-ui/src/capture-and-audit.ts",
-  "packages/evals-ui/src/checks.ts",
-  "packages/evals-ui/src/contact-sheet.ts",
-  "packages/evals-ui/src/council-eval.ts",
-  "packages/evals-ui/src/dynamic-ui/dev.ts",
+  "packages/evals-ui/src/standards/dev.ts",
   "packages/evals-ui/src/dynamic-ui/matrix.ts",
-  "packages/evals-ui/src/dynamic-ui/measure.ts",
   "packages/evals-ui/src/dynamic-ui/score.ts",
   "packages/evals-ui/src/dynamic-ui/seed-extra.ts",
-  "packages/evals-ui/src/files.ts",
-  "packages/evals-ui/src/flows.ts",
-  "packages/evals-ui/src/measure.ts",
-  "packages/evals-ui/src/schema.ts",
-  "packages/evals-ui/src/seed.ts",
-  "packages/evals-ui/src/standards/dev.ts",
-  "packages/evals-ui/test/buttons.test.ts",
-  "packages/evals-ui/test/dynamic-ui.test.ts",
-  "packages/evals-ui/test/evals-ui.test.ts",
-  "packages/public-share/test/blake3.test.ts",
-  "packages/public-share/test/cli.test.ts",
-  "packages/public-share/test/config.test.ts",
-  "packages/public-share/test/crypto.test.ts",
-  "packages/public-share/test/fake-pages.ts",
-  "packages/public-share/test/golden/generate.ts",
-  "packages/public-share/test/golden/vectors.json",
-  "packages/public-share/test/html-prep.test.ts",
-  "packages/public-share/test/invariants-crypto-scanner.test.ts",
-  "packages/public-share/test/l3/run.ts",
-  "packages/public-share/test/ledger.test.ts",
-  "packages/public-share/test/ops-server.test.ts",
-  "packages/public-share/test/ops.test.ts",
-  "packages/public-share/test/pages-client.test.ts",
-  "packages/public-share/test/public-bundle.test.ts",
-  "packages/public-share/test/sandbox-runner.test.ts",
-  "packages/public-share/test/scanner.test.ts",
-  "packages/public-share/test/shell.test.ts",
-  "packages/public-share/test/site-builder.test.ts",
-  "packages/public-share/test/sources.test.ts",
-  "packages/server/test/api.test.ts",
-  "packages/server/test/asset-gzip.test.ts",
-  "packages/server/test/container-entrypoint.test.ts",
-  "packages/server/test/contract-oidc.test.ts",
-  "packages/server/test/contract.test.ts",
-  "packages/server/test/dashboard/dashboard.test.ts",
-  "packages/server/test/design-system-buttons.test.ts",
-  "packages/server/test/design-system/overlays.test.ts",
-  "packages/server/test/design-system/shell.test.ts",
-  "packages/server/test/env-contract.test.ts",
-  "packages/server/test/ergonomics.test.ts",
-  "packages/server/test/fixtures/contract/bypasses.json",
-  "packages/server/test/fixtures/gallery.json",
-  "packages/server/test/fixtures/golden.json.gz",
-  "packages/server/test/fixtures/seed/data/.gitignore",
-  "packages/server/test/fixtures/seed/data/drafts/t311vhdyy35h/v1.html",
-  "packages/server/test/fixtures/seed/data/drafts/yzji4eqqeayj/v1.html",
-  "packages/server/test/fixtures/seed/data/drafts/yzji4eqqeayj/v1/guide.html",
-  "packages/server/test/fixtures/seed/data/drafts/zus39l6g2ak4/v1.html",
-  "packages/server/test/fixtures/seed/data/drafts/zus39l6g2ak4/v2.html",
-  "packages/server/test/fixtures/seed/data/pressbed.db",
-  "packages/server/test/fixtures/seed/seed.json",
-  "packages/server/test/gallery/gallery.test.ts",
-  "packages/server/test/healthcheck.test.ts",
-  "packages/server/test/interop.test.ts",
-  "packages/server/test/invariants-rbac.test.ts",
-  "packages/server/test/l3/public-share-ui.ts",
-  "packages/server/test/limiters.test.ts",
-  "packages/server/test/link-principal.test.ts",
-  "packages/server/test/oidc.test.ts",
-  "packages/server/test/pages.test.ts",
-  "packages/server/test/parity.test.ts",
-  "packages/server/test/pipelining.test.ts",
-  "packages/server/test/portable-store.test.ts",
-  "packages/server/test/public-share.test.ts",
-  "packages/server/test/rbac-example.test.ts",
-  "packages/server/test/read-only.test.ts",
-  "packages/server/test/rebase.test.ts",
-  "packages/server/test/reply.test.ts",
-  "packages/server/test/review.test.ts",
-  "packages/server/test/schema.test.ts",
-  "packages/server/test/server.test.ts",
-  "packages/server/test/share-card.test.ts",
-  "packages/server/test/sharing.test.ts",
-  "packages/server/test/snapshot.test.ts",
-  "packages/server/test/store.test.ts",
-  "packages/server/test/support/blackbox.ts",
-  "packages/server/test/support/golden.ts",
-  "packages/server/test/support/harness.ts",
-  "packages/server/test/ui/assets.test.ts",
-  "packages/server/test/ui/detail.test.ts",
-  "packages/server/test/ui/interact.test.ts",
-  "packages/server/test/ui/model.test.ts",
-  "packages/server/test/ui/public-share.test.ts",
-  "packages/server/test/ui/security.test.ts",
-  "packages/server/test/ui/ssr.test.ts",
-  "packages/server/test/ui/support.ts",
-  "packages/server/test/unfurl.test.ts",
-  "packages/server/test/uploads.test.ts",
-  "packages/themes/test/extras.test.ts",
-  "packages/themes/test/fixtures/extras.json",
-  "packages/themes/test/parity.test.ts",
-  "packages/themes/test/regressions.test.ts",
-  "packages/ui/test/cli.test.ts",
-  "packages/ui/test/extras.test.ts",
-  "packages/ui/test/fixtures/lint_inputs.json",
-  "packages/ui/test/fixtures/ui_extras.json",
-  "packages/ui/test/parity.test.ts",
-  "packages/ui/test/pressbed-brand.test.ts",
-  "scripts/climb-eval.py",
 ]
 isolation = "none"
 
 [objectives]
-source_loc = ["min", 0, 100]
-branches = ["min", 0, 20]
-slop_signals = ["min", 0, 1]
+standards_score = ["max", 0.0, 0.5]
+hard_defect_count = ["min", 0.0, 1.0]
 
 [guardrails]
-max_net_loc_per_rung = 1
+max_net_loc_per_rung = 280
 require_tests_pass = true
 
 [holdout]
-command = "python3 .climb/holdout/holdout.py"
-pin_files = [".climb/holdout/holdout.py"]
-max_goodhart_gap = 0.05
+command = "node .climb/holdout/holdout.mjs"
+pin_files = [
+  ".climb/holdout/holdout.mjs",
+  ".climb/holdout/baseline.json",
+]
+max_goodhart_gap = 6.0
 cadence_keeps = 2
 
 [search]
 mode = "B"
 simplify_every = 4
-cost_regime = "medium"
+cost_regime = "cheap"
 
 [budget]
-max_rungs = 8
+max_rungs = 16
 max_cost_usd = 40.0
-max_wall_hours = 6
+max_wall_hours = 12

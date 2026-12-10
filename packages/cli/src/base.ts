@@ -6,6 +6,7 @@
  */
 import { resolveEnv } from "@pressbed/core/brand";
 import type { Environ } from "@pressbed/core/brand";
+export { pagePathProblem } from "@pressbed/core/schemas";
 import { Effect, Option, Schema } from "effect";
 import { createHash, randomBytes } from "node:crypto";
 import {
@@ -150,11 +151,6 @@ export const attempt = <A>(
   onError: (error: unknown) => Failure,
 ): Effect.Effect<A, Failure> => Effect.try({ try: run, catch: onError });
 
-export const attemptP = <A>(
-  run: () => Promise<A>,
-  onError: (error: unknown) => Failure,
-): Effect.Effect<A, Failure> => Effect.tryPromise({ try: run, catch: onError });
-
 /** Run a sync call and turn a throw into none. */
 export const tryOption = <A>(run: () => A): Option.Option<A> =>
   Effect.runSync(Effect.option(Effect.try(run)));
@@ -238,7 +234,6 @@ export const DRAFT_ID_RE = /^[a-z0-9]{6,32}$/u;
 export const GENERATED_DRAFT_ID_RE = /^[a-z0-9]{12}$/u;
 export const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/u;
 export const DRAFT_REF_RE = /^[a-z0-9][a-z0-9-]{1,39}$/u;
-export const PAGE_SEGMENT_RE = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/u;
 export const TAG_RE = /^[a-z0-9][a-z0-9._-]{0,31}$/u;
 export const MAX_TAGS = 10;
 export const STAGED_UPLOAD_RE = /^\/tmp\/tailplan-upload\.[A-Za-z0-9]{8}\//u;
@@ -257,34 +252,6 @@ export const slugProblem = (slug: string): string | undefined => {
   if (GENERATED_DRAFT_ID_RE.test(slug))
     return "Custom URLs cannot be 12 letters and numbers; that is the draft ID format.";
   if (RESERVED_SLUGS.has(slug)) return `"${slug}" is reserved.`;
-  return undefined;
-};
-
-const RESERVED_PAGE_ROOTS = new Set([
-  "v",
-  "raw",
-  "content",
-  "share",
-  "preview.png",
-  "api",
-  "healthz",
-  "readyz",
-  "favicon.ico",
-  "favicon.png",
-  "favicon.svg",
-]);
-
-/** Why a page path is not allowed, or none. */
-export const pagePathProblem = (path: unknown): string | undefined => {
-  if (!isStr(path) || path === "") return "Page path is missing.";
-  const segments = path.split("/");
-  if (path.length > 200 || segments.length > 6) return `Page path "${path}" is too long.`;
-  if (!path.endsWith(".html") || !segments.every((segment) => PAGE_SEGMENT_RE.test(segment)))
-    return `Page path "${path}" must be a relative .html path of letters, numbers, ".", "_", and "-".`;
-  const first = segments[0] ?? "";
-  const stem = (first.endsWith(".html") ? first.slice(0, -5) : first).toLowerCase();
-  if (RESERVED_PAGE_ROOTS.has(stem) || RESERVED_PAGE_ROOTS.has(first.toLowerCase()))
-    return `Page path "${path}" uses the reserved name "${stem}".`;
   return undefined;
 };
 

@@ -115,12 +115,6 @@ export const resolveTheme = (
   return presets().has(name) ? Option.some([name, undefined]) : Option.none();
 };
 
-/** Return the new theme and pinned mode for a tailplan_themes id. */
-export const legacyTheme = (
-  oldId: string,
-): Option.Option<{ readonly theme: string; readonly mode: S.Mode }> =>
-  Option.map(Record.get(LEGACY_ALIASES, oldId), ([theme, mode]) => ({ theme, mode }));
-
 // Raw per-mode colors for each context.
 
 const surfaceRaw = (surfaceId: string, mode: S.Mode): ModeColors => {

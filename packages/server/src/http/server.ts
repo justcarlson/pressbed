@@ -28,7 +28,7 @@ import type { Ctx, ListenerSettings, Reply, Shared } from "./context.ts";
 import { PreviewCard } from "./preview-card.ts";
 import { makePublicShare } from "./public-share.ts";
 import { stderrLog, sweepLoop } from "./public-share-sweep.ts";
-import { splitTarget } from "./pyurl.ts";
+import { splitTarget } from "@pressbed/themes/pyurl";
 import { prefixOf } from "./reply.ts";
 import { LOOPBACK_ADDRESSES, deriveSessionSecret, tsNetOrigin } from "./security.ts";
 

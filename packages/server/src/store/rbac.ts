@@ -20,7 +20,7 @@ import type { NormalizedRbacRule } from "@pressbed/core/schemas";
 import { PolicyLoadError } from "./errors.ts";
 import { DEFAULT_SESSION_TTL } from "./limits.ts";
 import type { Doc } from "./util.ts";
-import { asDoc, asString } from "./util.ts";
+import { asString } from "./util.ts";
 
 export const VISIBILITY_RANK: Readonly<Record<string, number>> = Object.fromEntries(
   VISIBILITIES.map((name, rank) => [name, rank]),
@@ -497,6 +497,3 @@ export const audienceSummary = (
   }
   return sentences.map(capitalize).join("; ");
 };
-
-/** Read a draft doc field as a record for the helpers above. */
-export const draftDoc = (value: unknown): Doc => asDoc(value) ?? {};

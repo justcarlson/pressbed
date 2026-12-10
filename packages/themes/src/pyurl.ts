@@ -1,7 +1,9 @@
 /**
- * The parts of Python `urllib.parse` and `ipaddress` that the Markdown and Brief renderers use,
- * ported from CPython 3.14: `urlsplit`, `urlunsplit`, `parse_qsl`, `urlencode`, and the
- * `hostname` and `port` checks. Where Python raises `ValueError`, these functions return `undefined`.
+ * The parts of Python `urllib.parse` and `ipaddress` that the renderers and the server use,
+ * ported from CPython 3.14: `urlsplit`, `urlunsplit`, `quote`, `unquote`, `parse_qs(l)`,
+ * `urlencode`, and the `hostname` and `port` checks. The server keeps byte parity with the
+ * Python original, so these follow Python's rules, not the WHATWG ones. Where Python raises
+ * `ValueError`, these functions return `undefined`.
  */
 import { Predicate } from "effect";
 
@@ -215,57 +217,76 @@ export const urlunsplit = (parts: SplitUrl): string => {
   return url;
 };
 
-const percentDecode = (text: string): string => {
-  if (!text.includes("%")) return text;
-  const bytes: Array<number> = [];
-  const encoder = new TextEncoder();
-  for (let i = 0; i < text.length;) {
-    const pair = text.slice(i + 1, i + 3);
-    if (text.charAt(i) === "%" && pair.length === 2 && HEX.test(pair)) {
-      bytes.push(Number.parseInt(pair, 16));
-      i += 3;
-    } else {
-      const point = text.codePointAt(i) ?? 0;
-      const char = String.fromCodePoint(point);
-      bytes.push(...encoder.encode(char));
-      i += char.length;
-    }
-  }
-  return new TextDecoder("utf-8").decode(Uint8Array.from(bytes));
-};
-
-/** Python `unquote_plus`. */
-const unquotePlus = (text: string): string => percentDecode(text.replaceAll("+", " "));
-
-/** Python `parse_qsl(query, keep_blank_values=True)`. */
-export const parseQsl = (query: string): ReadonlyArray<readonly [string, string]> => {
-  if (query === "") return [];
-  return query
-    .split("&")
-    .filter((field) => field !== "")
-    .map((field): readonly [string, string] => {
-      const [name, , value] = partition(field, "=");
-      return [unquotePlus(name), unquotePlus(value)];
-    });
-};
-
 const UNRESERVED = /^[A-Za-z0-9_.~-]$/u;
+const PERCENT_RUN = /(?:%[0-9a-fA-F]{2})+/gu;
+// Python keeps a leading U+FEFF, so the decoder must not eat it as a byte order mark.
+const UTF8 = new TextDecoder("utf-8", { ignoreBOM: true });
+
+const percentEncode = (char: string): string =>
+  Array.from(
+    new TextEncoder().encode(char),
+    (byte) => `%${byte.toString(16).toUpperCase().padStart(2, "0")}`,
+  ).join("");
+
+/** Python `quote(text, safe=...)` for UTF-8 text. */
+export const quote = (text: string, safe = "/"): string =>
+  Array.from(text, (char) =>
+    UNRESERVED.test(char) || safe.includes(char) ? char : percentEncode(char),
+  ).join("");
 
 /** Python `quote_plus(text, safe="")`. */
-const quotePlus = (text: string): string => {
-  const encoder = new TextEncoder();
-  let out = "";
-  for (const char of text) {
-    if (char === " ") out += "+";
-    else if (UNRESERVED.test(char)) out += char;
-    else {
-      for (const byte of encoder.encode(char))
-        out += `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
-    }
-  }
-  return out;
-};
+const quotePlus = (text: string): string => quote(text, " ").replaceAll(" ", "+");
 
 /** Python `urlencode(pairs)`. */
 export const urlencode = (pairs: ReadonlyArray<readonly [string, string]>): string =>
   pairs.map(([name, value]) => `${quotePlus(name)}=${quotePlus(value)}`).join("&");
+
+const runBytes = (run: string): Uint8Array =>
+  Uint8Array.from(run.slice(1).split("%"), (hex) => Number.parseInt(hex, 16));
+
+/** A run of escapes is valid UTF-8 when its decoded text encodes back to the same bytes. */
+const isUtf8 = (run: string): boolean => {
+  const bytes = runBytes(run);
+  const again = new TextEncoder().encode(UTF8.decode(bytes));
+  return again.length === bytes.length && again.every((byte, i) => byte === bytes[i]);
+};
+
+/** Python `unquote(text)`: percent-decode each run of escapes as UTF-8, replacing bad bytes. */
+export const unquote = (text: string): string =>
+  text.replace(PERCENT_RUN, (run) => UTF8.decode(runBytes(run)));
+
+/** Python `unquote(text, errors="strict")`: undefined when the bytes are not valid UTF-8. */
+export const unquoteStrict = (text: string): string | undefined =>
+  (text.match(PERCENT_RUN) ?? []).every(isUtf8) ? unquote(text) : undefined;
+
+/** Python `unquote_plus`. */
+export const unquotePlus = (text: string): string => unquote(text.replaceAll("+", " "));
+
+/**
+ * Python `parse_qsl(query, keep_blank_values)`. Without `keepBlank`, a field with no `=` or
+ * an empty value is left out.
+ */
+export const parseQsl = (
+  query: string,
+  keepBlank = true,
+): ReadonlyArray<readonly [string, string]> =>
+  query.split("&").flatMap((field): ReadonlyArray<readonly [string, string]> => {
+    const [name, equals, value] = partition(field, "=");
+    if (field === "" || (!keepBlank && (equals === "" || value === ""))) return [];
+    return [[unquotePlus(name), unquotePlus(value)]];
+  });
+
+/** Python `parse_qs`: every value per key, in order. */
+export const parseQs = (query: string, keepBlank = false): Record<string, Array<string>> => {
+  // No prototype, so a key such as `__proto__` stays a plain field.
+  const result: Record<string, Array<string>> = Object.create(null);
+  for (const [key, value] of parseQsl(query, keepBlank)) (result[key] ??= []).push(value);
+  return result;
+};
+
+/** Split a request target the way `urlparse(path)` does: path, query, ignoring the fragment. */
+export const splitTarget = (target: string): { readonly path: string; readonly query: string } => {
+  const [withoutFragment] = partition(target, "#");
+  const [path, , query] = partition(withoutFragment, "?");
+  return { path, query };
+};

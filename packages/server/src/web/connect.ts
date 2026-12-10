@@ -1,12 +1,13 @@
 /** The Connect page commands: package specs and the copy text for terminals and agents. */
 import { resolveEnv } from "@pressbed/core/brand";
-import { Effect } from "effect";
-import { truthy } from "../store/util.ts";
-import { get, type Json, pyStr, rstripSlash, shlexQuote } from "./pyx.ts";
+import { Effect, Predicate } from "effect";
 
-export const CONNECT_SPEC_DEFAULTS: Readonly<Record<string, string>> = {
-  npx: "github:justcarlson/pressbed",
-};
+/** The package specs that the connect commands install. */
+export interface ConnectSpecs {
+  readonly npx: string;
+}
+
+export const CONNECT_SPEC_DEFAULTS: ConnectSpecs = { npx: "github:justcarlson/pressbed" };
 
 // A package spec goes into a shell command that people copy. Allow no spaces, quotes, or a leading dash.
 const SPEC_RE = /^[A-Za-z0-9@][A-Za-z0-9@:/._+#=~-]{0,199}$/u;
@@ -37,24 +38,27 @@ const connectSpecEnv = (
  */
 export const connectSpecs = (
   environ: Readonly<Record<string, string | undefined>> = process.env,
-): Readonly<Record<string, string>> =>
-  Object.fromEntries(
-    Object.entries(CONNECT_SPEC_DEFAULTS).map(([name, fallback]) => {
-      const value = connectSpecEnv(name, environ);
-      return [name, SPEC_RE.test(value) ? value : fallback];
-    }),
-  );
+): ConnectSpecs => {
+  const value = connectSpecEnv("npx", environ);
+  return { npx: SPEC_RE.test(value) ? value : CONNECT_SPEC_DEFAULTS.npx };
+};
+
+const SHLEX_SAFE = /^[A-Za-z0-9_@%+=:,./-]+$/u;
+
+/** Python `shlex.quote`. */
+const shlexQuote = (text: string): string =>
+  text === "" ? "''" : SHLEX_SAFE.test(text) ? text : `'${text.replaceAll("'", `'"'"'`)}'`;
 
 /** The copy text for the connect page: commands and agent prompts. */
 export const connectCommands = (
   baseUrl: string,
   code: string | null | undefined,
-  specs: Json,
+  specs: ConnectSpecs,
   workspaces: ReadonlyArray<string> | null | undefined = undefined,
 ): Readonly<Record<string, string>> => {
-  const raw = rstripSlash(baseUrl);
+  const raw = baseUrl.replace(/\/+$/u, "");
   const base = shlexQuote(raw);
-  const npx = pyStr(get(specs, "npx"));
+  const npx = specs.npx;
   const npxBrowser = `npx -y ${npx} connect ${base}`;
   const compose = "docker compose -f ./pressbed/compose.yaml up -d";
   const check =
@@ -74,8 +78,8 @@ export const connectCommands = (
       `Tailscale Serve.\n1. Run: npx -y ${npx} init ./pressbed\n2. Run: ${compose}\n` +
       "3. Follow the next steps that init prints, then tell me the Pressbed URL.",
   };
-  if (truthy(code)) {
-    const quoted = shlexQuote(pyStr(code));
+  if (Predicate.isString(code) && code !== "") {
+    const quoted = shlexQuote(code);
     const npxCode = `${npxBrowser} --code ${quoted}`;
     commands["npxCode"] = npxCode;
     commands["agentCode"] =

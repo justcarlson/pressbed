@@ -284,13 +284,6 @@ export const deltaE = (a: string, b: string): number => dist(hexToOklab(a), hexT
 /** A validated accent seed: a hue in degrees (0..360) or a hex color. */
 export type Seed = number | string;
 
-/** Validate outside input as a seed. A hue is a number from 0 to 360. */
-export const parseSeed = (value: unknown): Option.Option<Seed> => {
-  if (Predicate.isNumber(value))
-    return value >= 0 && value <= 360 ? Option.some(value) : Option.none();
-  return isHex(value) ? Option.some(value) : Option.none();
-};
-
 // Solvers.
 
 /**
@@ -436,34 +429,6 @@ export const solveMode = (
   };
 };
 
-/** Solve the accent tokens for light and dark. Each mode has its own seed. */
-export const solveAccent = (
-  seeds: Readonly<Record<Mode, Seed>>,
-  surfaces: {
-    readonly lightBg: string;
-    readonly darkBg: string;
-    readonly contrast?: Contrast;
-    readonly cardLight?: string | undefined;
-    readonly cardDark?: string | undefined;
-    readonly mutedLight?: string | undefined;
-    readonly mutedDark?: string | undefined;
-  },
-): Readonly<Record<Mode, ModeTokens>> => {
-  const contrast = surfaces.contrast ?? "normal";
-  return {
-    light: solveMode(seeds.light, surfaces.lightBg, surfaces.cardLight, {
-      mode: LIGHT,
-      contrast,
-      muted: surfaces.mutedLight,
-    }),
-    dark: solveMode(seeds.dark, surfaces.darkBg, surfaces.cardDark, {
-      mode: DARK,
-      contrast,
-      muted: surfaces.mutedDark,
-    }),
-  };
-};
-
 // The pure CSS envelope for --tp-hue. Each entry is (light, dark) OKLCH.
 type LC = readonly [number, number];
 export const HUE_ENVELOPE: ReadonlyArray<readonly [string, LC, LC]> = [
@@ -490,20 +455,4 @@ export const hueEnvelopeCss = (fallbackHue: number): string => {
     "--ring:var(--primary-ink)",
   );
   return parts.join(";");
-};
-
-/** Return the envelope colors for one hue as hex, for tests. None when a color leaves sRGB. */
-export const hueEnvelopeHex = (
-  H: number,
-  mode: Mode,
-): Option.Option<Readonly<Record<string, string>>> => {
-  const out: Record<string, string> = {};
-  for (const [name, light, dark] of HUE_ENVELOPE) {
-    const [L, C] = mode === LIGHT ? light : dark;
-    if (!inGamut(L, C, H)) return Option.none();
-    const [l, a, b] = oklchToOklab(L, C, H);
-    out[name] = oklabToHex(l, a, b);
-  }
-  out["primary-foreground"] = "#ffffff";
-  return Option.some(out);
 };

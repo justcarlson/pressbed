@@ -14,7 +14,6 @@ import type { Identity } from "../../store/rbac.ts";
 import { asString, tokenUrlsafe, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
 import { connectCommands, connectSpecs } from "../../web/connect.ts";
-import { rstripSlash } from "../../web/pyx.ts";
 import { exactTime } from "../../ui/model.ts";
 import {
   renderConnectCode,
@@ -35,7 +34,7 @@ import {
 import { readControlBody } from "../body.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
 import { stop } from "../context.ts";
-import { parseQs } from "../pyurl.ts";
+import { parseQs } from "@pressbed/themes/pyurl";
 import { json, prefixOf, redirect, unauthorized, urlScheme } from "../reply.ts";
 import {
   DASHBOARD_DRAFT_RE,
@@ -199,7 +198,7 @@ export const mintConnectCode = (ctx: Ctx, session: Doc): Effect.Effect<Reply, Ea
         code: minted["code"],
         expiresIn: minted["expiresIn"],
         expiresAt: minted["expiresAt"],
-        baseUrl: rstripSlash(ctx.baseUrl),
+        baseUrl: ctx.baseUrl.replace(/\/+$/u, ""),
         workspaces,
         commands: connectCommands(ctx.baseUrl, String(minted["code"]), connectSpecs(), workspaces),
       });

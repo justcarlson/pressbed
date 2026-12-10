@@ -23,7 +23,7 @@
  * as `globalThis.__pbCore`, so tests can run the same code the browser runs.
  */
 import { createHash } from "node:crypto";
-import { sandboxRunnerUrl } from "./sandbox-runner.ts";
+import { esc, sandboxRunnerUrl } from "./sandbox-runner.ts";
 import type { PbEnvelopeV1, PublicKeyEntry } from "./schema.ts";
 
 // The script must not contain a backtick or a template placeholder: it lives in `String.raw`.
@@ -862,13 +862,6 @@ export const shellHeaderCsp = (
 
 export const OG_TITLE = "Encrypted Pressbed Document";
 const OG_DESCRIPTION = "This document is end-to-end encrypted. Only the full link opens it.";
-
-const esc = (text: string): string =>
-  text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
 
 export interface ShellInput extends ShellPolicyOptions {
   readonly envelope: PbEnvelopeV1;

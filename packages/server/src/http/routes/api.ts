@@ -18,7 +18,7 @@ import { asString, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
 import { readControlBody } from "../body.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
-import { parseQs } from "../pyurl.ts";
+import { parseQs } from "@pressbed/themes/pyurl";
 import { json, unauthorized } from "../reply.ts";
 import { DEVICE_CODE_TTL, DEVICE_POLL_INTERVAL, DRAFT_REF_RE } from "../security.ts";
 import { apiIdentity, asIdentity, auditEvent, withRoles } from "../session.ts";

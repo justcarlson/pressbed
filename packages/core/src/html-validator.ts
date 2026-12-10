@@ -2,13 +2,20 @@
  * The Pressbed HTML validator: a port of `_HtmlValidator`, `validate_html_detailed`,
  * `validate_upload` and `ui_bundle_pages` from `tailplan_server.py`.
  *
- * The validator walks the document with the CPython tokenizer port (`PyHtmlParser`), so it reads
+ * The validator walks the document with the CPython tokenizer port (`HtmlParser`), so it reads
  * a page the way the Python service reads it. Extra passes read the same page under the other
  * tree-builder readings (scripting, classic `<select>`, forced HTML RAWTEXT, no CDATA).
  * `html-parse5.ts` adds a standards-based reading on top. It only ever adds errors.
  */
 import { bundle, isOptedIn } from "@pressbed/ui/bundler";
-import { unescape } from "@pressbed/ui/html-parser";
+import {
+  CDATA_CONTENT_ELEMENTS,
+  HtmlParser,
+  RCDATA_CONTENT_ELEMENTS,
+  type Attrs,
+  type Pos,
+  unescape,
+} from "@pressbed/ui/html-parser";
 import { lint } from "@pressbed/ui/lint";
 import { pyStrip } from "@pressbed/ui/py";
 import { createHash } from "node:crypto";
@@ -70,8 +77,6 @@ import {
 import { IssueList, formatIssue } from "./html-issues.ts";
 import type { Issue, IssueLevel } from "./html-issues.ts";
 import { parse5Reading } from "./html-parse5.ts";
-import { CDATA_CONTENT_ELEMENTS, PyHtmlParser, RCDATA_CONTENT_ELEMENTS } from "./py-html-parser.ts";
-import type { Attrs, Pos } from "./py-html-parser.ts";
 
 export { IssueList, formatIssue };
 export type { Issue, IssueLevel };
@@ -175,7 +180,7 @@ interface ActiveScript {
 }
 
 /** One reading of a page. Python `_HtmlValidator`. */
-export class HtmlValidator extends PyHtmlParser {
+export class HtmlValidator extends HtmlParser {
   readonly issues = new IssueList();
   tooDeep = false;
   hasInlineScript = false;

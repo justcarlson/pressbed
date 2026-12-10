@@ -15,7 +15,7 @@ import type { Doc } from "../store/util.ts";
 import { stop } from "./context.ts";
 import type { PreviewRendererVersion } from "./preview-card.ts";
 import type { Ctx, Early, Reply, Who } from "./context.ts";
-import { parseQs, unquoteStrict } from "./pyurl.ts";
+import { parseQs, unquoteStrict } from "@pressbed/themes/pyurl";
 import {
   PRIVATE_NO_STORE,
   SHARE_CARD_VARY,

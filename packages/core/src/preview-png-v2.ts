@@ -11,9 +11,9 @@
  * `DEFAULT_CARD_LAYOUT_SPEC` is the shipped card (#09 Cobalt Framed). The payload holds the title, the host, an
  * optional subtitle and an optional version label. It never holds the workspace or the visibility.
  */
-import { crc32, deflateSync } from "node:zlib";
 import { Schema } from "effect";
 import * as Atlas from "./preview-atlas-v2.ts";
+import { encodePixels } from "./preview-png.ts";
 import * as Text from "./preview-text-v2.ts";
 
 export const PREVIEW_V2_WIDTH = 1200;
@@ -35,15 +35,15 @@ export type PreviewCardPayload = typeof PreviewCardPayload.Type;
 
 // --- Layout spec ------------------------------------------------------------------------------
 
-const between = (minimum: number, maximum: number) =>
+export const between = (minimum: number, maximum: number) =>
   Schema.Int.check(Schema.isBetween({ minimum, maximum }));
 const Channel = between(0, 255);
-const Rgb = Schema.Tuple([Channel, Channel, Channel]);
-const Coordinate = between(0, 4096);
-const Dimension = between(64, 2400);
+export const Rgb = Schema.Tuple([Channel, Channel, Channel]);
+export const Coordinate = between(0, 4096);
+export const Dimension = between(64, 2400);
 const FontSize = between(8, 400);
 /** Thousandths, such as a line height of 1140 for 1.14. */
-const Thousandths = between(0, 4000);
+export const Thousandths = between(0, 4000);
 
 export const CardLayoutSpec = Schema.Struct({
   width: Dimension,
@@ -696,48 +696,9 @@ export const renderSurface = (
 
 // --- PNG --------------------------------------------------------------------------------------
 
-const PNG_MAGIC = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-
-const chunkBytes = (kind: string, data: Uint8Array): Uint8Array => {
-  const body = new Uint8Array(4 + data.length);
-  for (let index = 0; index < 4; index++) body[index] = kind.charCodeAt(index);
-  body.set(data, 4);
-  const out = new Uint8Array(12 + data.length);
-  const view = new DataView(out.buffer);
-  view.setUint32(0, data.length);
-  out.set(body, 4);
-  view.setUint32(8 + data.length, crc32(body));
-  return out;
-};
-
 /** Encode a surface as a non-interlaced 8-bit RGB PNG (color type 2), filter 0 on every row. */
-export const encodePng = (surface: Surface): Uint8Array => {
-  const { width, height, pixels } = surface;
-  const stride = width * 3;
-  const scanlines = new Uint8Array(height * (stride + 1));
-  for (let row = 0; row < height; row++) {
-    scanlines.set(pixels.subarray(row * stride, (row + 1) * stride), row * (stride + 1) + 1);
-  }
-  const header = new Uint8Array(13);
-  const view = new DataView(header.buffer);
-  view.setUint32(0, width);
-  view.setUint32(4, height);
-  header[8] = 8;
-  header[9] = 2;
-  const chunks = [
-    PNG_MAGIC,
-    chunkBytes("IHDR", header),
-    chunkBytes("IDAT", deflateSync(scanlines, { level: 6 })),
-    chunkBytes("IEND", new Uint8Array(0)),
-  ];
-  const out = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
-  let at = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, at);
-    at += chunk.length;
-  }
-  return out;
-};
+export const encodePng = (surface: Surface): Uint8Array =>
+  encodePixels(surface.width, surface.height, surface.pixels, 2);
 
 /** The `pressbed-v2` share card as PNG bytes. */
 export const previewPngV2 = (

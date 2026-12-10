@@ -21,7 +21,7 @@ import {
 } from "./html-rules.ts";
 import { IssueList } from "./html-validator.ts";
 import type { Issue } from "./html-validator.ts";
-import type { Pos } from "./py-html-parser.ts";
+import type { Pos } from "@pressbed/ui/html-parser";
 
 type Node = DefaultTreeAdapterMap["node"];
 type Element = DefaultTreeAdapterMap["element"];

@@ -10,6 +10,7 @@ import * as S from "./color/solve.ts";
 import * as T from "./color/tokens.ts";
 import * as V from "./color/validate.ts";
 import { getCloseMatches } from "./difflib.ts";
+import { htmlEscape } from "./py.ts";
 import { dumps } from "./pyjson.ts";
 import { CATEGORIES, catalog, getItem, knownSlots } from "./registry.ts";
 import { starterHtml } from "./starter.ts";
@@ -433,15 +434,6 @@ const tokensCommand = Command.make(
 
 const MODES = ["auto", "light", "dark"] as const;
 
-/** Python `html.escape(value, quote=True)`. */
-const escapeHtml = (value: string): string =>
-  value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#x27;");
-
 const initAttributes = Effect.fn("initAttributes")(function* (input: {
   readonly theme: Option.Option<string>;
   readonly surface: Option.Option<string>;
@@ -527,8 +519,8 @@ const initCommand = Command.make(
   },
   Effect.fn("init")(function* ({ file, title, force, json, ...rest }) {
     const attrs = yield* initAttributes(rest);
-    const text = attrs.map(([key, value]) => ` data-ui-${key}="${escapeHtml(value)}"`).join("");
-    const page = starterHtml(text, escapeHtml(title));
+    const text = attrs.map(([key, value]) => ` data-ui-${key}="${htmlEscape(value)}"`).join("");
+    const page = starterHtml(text, htmlEscape(title));
     const report = {
       ok: true,
       output: file,

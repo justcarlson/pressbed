@@ -30,7 +30,7 @@ import { renderManagement } from "../../ui/document.ts";
 import { pageReply } from "../../ui/reply.ts";
 import { chromeOf, shareProps } from "../../ui/session.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
-import { parseQs } from "../pyurl.ts";
+import { parseQs } from "@pressbed/themes/pyurl";
 import { json, prefixOf, redirect } from "../reply.ts";
 import { DASHBOARD_THEMES, WORKSPACE_RE, safeNextPath } from "../security.ts";
 import { auditEvent, cookieValue, notFoundReply, wantsJson } from "../session.ts";

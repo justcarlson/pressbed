@@ -226,7 +226,6 @@ const StageResult = Schema.Struct({
   file_count: Schema.optionalKey(Schema.Number),
   latest_stage: Schema.optionalKey(Schema.Struct({ name: Schema.String, status: Schema.String })),
 });
-const DomainResult = Schema.Struct({ status: Schema.String });
 
 export interface Deployment {
   readonly id: string;
@@ -495,25 +494,4 @@ export const ensureProject = (
     );
     yield* require("Creating the project", created);
     return { created: true, subdomain: `${target.project}.pages.dev` };
-  });
-
-/** Attach a custom domain and wait until Cloudflare marks it active. */
-export const attachDomain = (
-  target: PagesTarget,
-  name: string,
-  options: PagesOptions = {},
-): Effect.Effect<void, PagesError, HttpClient.HttpClient> =>
-  Effect.gen(function* () {
-    yield* jsonRequest(HttpClientRequest.post(`${base(target)}/domains`), target.token, {
-      name,
-    }).pipe(Effect.flatMap((reply) => require("Attaching the domain", reply)));
-    yield* poll<true>(
-      send(authed(HttpClientRequest.get(`${base(target)}/domains/${name}`), target.token)).pipe(
-        Effect.flatMap((reply) => require("Reading the domain", reply)),
-        Effect.flatMap((result) => decodeResult("Reading the domain", DomainResult, result)),
-        Effect.map((domain) => (domain.status === "active" ? true : undefined)),
-      ),
-      options,
-      "The domain",
-    );
   });

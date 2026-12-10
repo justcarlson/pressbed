@@ -61,7 +61,6 @@ import type { PublicShareSettings } from "./public-share-config.ts";
 
 export const MAX_JOBS = 64;
 export const JOB_TTL_MS = 10 * 60 * 1000;
-const DAY_MS = 86_400_000;
 const MAX_PASSPHRASE = 1024;
 
 interface Job {
@@ -607,9 +606,3 @@ export const makePublicShare = (
       job: jobView,
     } satisfies PublicShareShape;
   });
-
-/** Days until `expiresAt`, rounded up, for a label. */
-export const daysLeft = (expiresAt: string | null, now: Date): number | null =>
-  expiresAt === null
-    ? null
-    : Math.max(0, Math.ceil((Date.parse(expiresAt) - now.getTime()) / DAY_MS));

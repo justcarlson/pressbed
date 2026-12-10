@@ -116,6 +116,35 @@ const concat = (parts: ReadonlyArray<Uint8Array>): Uint8Array => {
 
 const PNG_MAGIC = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
 
+/**
+ * Encode 8-bit pixels as a non-interlaced PNG, filter 0 on every row. Color type 0 is gray with
+ * one byte a pixel, 2 is RGB with three.
+ */
+export const encodePixels = (
+  width: number,
+  height: number,
+  pixels: Uint8Array,
+  colorType: 0 | 2,
+): Uint8Array => {
+  const stride = colorType === 2 ? width * 3 : width;
+  const scanlines = new Uint8Array(height * (stride + 1));
+  for (let row = 0; row < height; row++) {
+    scanlines.set(pixels.subarray(row * stride, (row + 1) * stride), row * (stride + 1) + 1);
+  }
+  const header = new Uint8Array(13);
+  const headerView = new DataView(header.buffer);
+  headerView.setUint32(0, width);
+  headerView.setUint32(4, height);
+  header[8] = 8;
+  header[9] = colorType;
+  return concat([
+    PNG_MAGIC,
+    chunkBytes("IHDR", header),
+    chunkBytes("IDAT", deflateSync(scanlines, { level: 6 })),
+    chunkBytes("IEND", new Uint8Array(0)),
+  ]);
+};
+
 /** Render the share card for `title` on `host` as PNG bytes. Pure and deterministic. */
 export const previewPng = (title: string, host: string): Uint8Array => {
   const width = PREVIEW_WIDTH;
@@ -185,20 +214,5 @@ export const previewPng = (title: string, host: string): Uint8Array => {
     hostText = `${hostText.slice(0, 52)}...`;
   }
   drawText(hostText, 1072 - hostText.length * 13, 497, 22);
-
-  const scanlines = new Uint8Array(height * (width + 1));
-  for (let row = 0; row < height; row++) {
-    scanlines.set(pixels.subarray(row * width, (row + 1) * width), row * (width + 1) + 1);
-  }
-  const header = new Uint8Array(13);
-  const headerView = new DataView(header.buffer);
-  headerView.setUint32(0, width);
-  headerView.setUint32(4, height);
-  header[8] = 8;
-  return concat([
-    PNG_MAGIC,
-    chunkBytes("IHDR", header),
-    chunkBytes("IDAT", deflateSync(scanlines, { level: 6 })),
-    chunkBytes("IEND", new Uint8Array(0)),
-  ]);
+  return encodePixels(width, height, pixels, 0);
 };

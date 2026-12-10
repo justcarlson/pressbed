@@ -7,7 +7,7 @@
  */
 import { Clock, Effect } from "effect";
 import { TAG_RE, VISIBILITIES, WORKSPACE_RE } from "@pressbed/core/schemas";
-import { PY_SPACE, pyStrip } from "@pressbed/ui/py";
+import { PY_SPACE, htmlEscape, pyStrip } from "@pressbed/ui/py";
 import type { Param } from "./db.ts";
 import type { DraftsCtx } from "./drafts.ts";
 import { grantedDraftIds, listDrafts } from "./drafts.ts";
@@ -243,14 +243,7 @@ const MARK = "char(1), char(2), '...', 16";
 
 /** Escape a snippet, then turn the match markers into `<mark>` tags (`safe_snippet`). */
 export const safeSnippet = (raw: string): string =>
-  raw
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#x27;")
-    .replaceAll("\u0001", "<mark>")
-    .replaceAll("\u0002", "</mark>");
+  htmlEscape(raw).replaceAll("\u0001", "<mark>").replaceAll("\u0002", "</mark>");
 
 /**
  * Run a safe FTS5 query and return `draft_id -> {rank, snippet}`, best rank first (`search_fts`).

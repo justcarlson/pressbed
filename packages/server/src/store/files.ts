@@ -58,10 +58,6 @@ export const chmodPrivateFile = (path: string): Effect.Effect<void> =>
 
 const WRITE_FAILED = "Draft file could not be written.";
 
-/** Write text through a temp file in the same folder, then rename it over `path`. */
-export const atomicWriteText = (path: string, text: string): Effect.Effect<void, StorageError> =>
-  atomicWriteBytes(path, Buffer.from(text, "utf8"));
-
 const writeAll = (fd: number, body: Uint8Array): void => {
   fchmodSync(fd, 0o600);
   let offset = 0;
@@ -233,20 +229,6 @@ export const createObjectFile = (
       target,
       typeof content === "string" ? Buffer.from(content, "utf8") : content,
     );
-  });
-
-/** Write one page object and return its path. */
-export const writePageObject = (
-  draftsDir: string,
-  draftId: string,
-  version: number,
-  pagePath: string,
-  content: string,
-): Effect.Effect<string, StorageError> =>
-  Effect.gen(function* () {
-    const target = yield* pageObjectPath(draftsDir, draftId, version, pagePath);
-    yield* writeObjectFile(target, content);
-    return target;
   });
 
 /** Every regular, non-link file under the drafts folder: relative POSIX path and size. */

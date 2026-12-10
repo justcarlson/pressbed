@@ -7,7 +7,8 @@ import { createHash } from "node:crypto";
 import { SAFE_QUERY_RE } from "./security.ts";
 import { bytes, empty } from "./context.ts";
 import type { Ctx, Header, Reply } from "./context.ts";
-import { pyJson, quote } from "./pyurl.ts";
+import { quote } from "@pressbed/themes/pyurl";
+import { dumps } from "@pressbed/ui/pyjson";
 import { acceptsGzip, gzipOnce, isCompressible } from "./gzip.ts";
 
 const NO_STORE: Header = ["Cache-Control", "no-store"];
@@ -51,7 +52,7 @@ export const json = (
   payload: unknown,
   headers: ReadonlyArray<Header> = [],
 ): Reply => {
-  const body = bytes(pyJson(payload));
+  const body = bytes(dumps(payload));
   return {
     status,
     headers: [

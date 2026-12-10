@@ -92,7 +92,6 @@ export const AUDIT_DETAIL_KEYS = [
 ] as const;
 
 export const AUDIT_ID_RE = /^[A-Za-z0-9_.:-]{1,80}$/u;
-export const AUDIT_ID_PATTERN = "[A-Za-z0-9_.:-]{1,80}";
 export const AUDIT_NAME_RE = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){0,3}$/u;
 export const UI_VERSION_RE = /^[0-9]+\.[0-9]+\.[0-9]+$/u;
 export const HEX16_RE = /^[0-9a-f]{16}$/u;

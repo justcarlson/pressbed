@@ -15,7 +15,12 @@
 import { Schema } from "effect";
 import * as Atlas from "./preview-atlas-v2.ts";
 import {
+  Coordinate,
+  Dimension,
+  Rgb,
   type Surface,
+  Thousandths,
+  between,
   blend,
   drawBitmapGlyph,
   drawEmoji,
@@ -55,14 +60,7 @@ export type PreviewCardV3 = typeof PreviewCardV3.Type;
 
 // --- Layout spec ------------------------------------------------------------------------------
 
-const between = (minimum: number, maximum: number) =>
-  Schema.Int.check(Schema.isBetween({ minimum, maximum }));
-const Channel = between(0, 255);
-const Rgb = Schema.Tuple([Channel, Channel, Channel]);
-const Coordinate = between(0, 4096);
-const Dimension = between(64, 2400);
 const TitleFontSize = between(PREVIEW_V3_MIN_TYPE_PX, 400);
-const Thousandths = between(0, 4000);
 const SignedThousandths = between(-500, 1000);
 
 const BandPalette = Schema.Struct({

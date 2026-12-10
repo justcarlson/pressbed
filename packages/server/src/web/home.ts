@@ -2,8 +2,8 @@
  * The home page and the 404 page: `_shell_page`, `home` and `not_found` of `tailplan_server.py`.
  */
 import { bundle } from "@pressbed/ui/bundler";
-import { connectCommands, connectSpecs } from "./connect.ts";
-import { type Json, esc, rstripSlash } from "./pyx.ts";
+import { htmlEscape } from "@pressbed/ui/py";
+import { type ConnectSpecs, connectCommands, connectSpecs } from "./connect.ts";
 
 const SHELL_CSS =
   "body{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}" +
@@ -36,23 +36,23 @@ export const shellPage = (title: string, body: string): string => {
     '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' +
     '<meta name="color-scheme" content="light dark">' +
     '<meta name="pressbed-ui" content="1">' +
-    `<title>${esc(title)}</title><style>${SHELL_CSS}</style></head>` +
+    `<title>${htmlEscape(title)}</title><style>${SHELL_CSS}</style></head>` +
     `<body>${body}</body></html>`;
   return bundle(raw, "standalone")[0];
 };
 
 /** The page at `/`. It shows the connect and self-host commands. */
-export const home = (baseUrl: string, specs?: Json | null): string => {
-  const base = esc(rstripSlash(baseUrl));
+export const home = (baseUrl: string, specs?: ConnectSpecs | null): string => {
+  const base = htmlEscape(baseUrl.replace(/\/+$/u, ""));
   const commands = connectCommands(baseUrl, null, specs ?? connectSpecs());
   return shellPage(
     "Pressbed",
     '<main class="home"><h1>Pressbed</h1>' +
       "<p>Publish a draft. Keep its URL. Track every version.</p>" +
       "<p>Connect this machine to this Pressbed:</p>" +
-      `<pre>${esc(commands["npxBrowser"])}</pre>` +
+      `<pre>${htmlEscape(commands["npxBrowser"] ?? "")}</pre>` +
       "<p>Or deploy your own Pressbed:</p>" +
-      `<pre>${esc(commands["selfHostNpx"])}</pre>` +
+      `<pre>${htmlEscape(commands["selfHostNpx"] ?? "")}</pre>` +
       '<div class="home-actions">' +
       action(`${base}/dashboard`, "My drafts", "primary") +
       action(`${base}/connect`, "Connect", "secondary") +
@@ -66,7 +66,7 @@ export const home = (baseUrl: string, specs?: Json | null): string => {
 export const notFound = (signInUrl?: string | null): string => {
   const signIn =
     signInUrl !== undefined && signInUrl !== null && signInUrl !== ""
-      ? `<div class="home-actions">${action(esc(signInUrl), "Sign in", "primary")}</div>`
+      ? `<div class="home-actions">${action(htmlEscape(signInUrl), "Sign in", "primary")}</div>`
       : "";
   return shellPage(
     "Draft not found",

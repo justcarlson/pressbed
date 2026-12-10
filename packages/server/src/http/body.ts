@@ -10,7 +10,7 @@ import { MAX_CONTROL_BYTES, MAX_REQUEST_BYTES } from "./security.ts";
 import { stop } from "./context.ts";
 import type { Ctx, Early } from "./context.ts";
 import { json } from "./reply.ts";
-import { parseQs } from "./pyurl.ts";
+import { parseQs } from "@pressbed/themes/pyurl";
 import { contentType } from "./session.ts";
 
 const fail = (status: number, error: string) => stop(json(status, { ok: false, error }));
@@ -113,12 +113,11 @@ export const readControlBody = (ctx: Ctx): Effect.Effect<Doc, InvalidInput> =>
       return yield* new InvalidInput({ message: "" });
     }
     if (contentType(ctx) === "application/x-www-form-urlencoded") {
-      let fields: Record<string, Array<string>>;
-      try {
-        fields = parseQs(text, true, 20);
-      } catch {
+      // Python's `max_num_fields=20` limit.
+      if (text.split("&").length > 20) {
         return yield* new InvalidInput({ message: "" });
       }
+      const fields = parseQs(text, true);
       const form: Doc = {};
       for (const [key, values] of Object.entries(fields)) {
         form[key] = values[values.length - 1] as string;

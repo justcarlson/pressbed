@@ -10,14 +10,13 @@ import { StorageError } from "../../store/errors.ts";
 import type { StoreError } from "../../store/errors.ts";
 import { cleanText, tokenUrlsafe, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
-import { rstripSlash } from "../../web/pyx.ts";
 import { renderNotice } from "../../ui/document.ts";
 import { pageReply } from "../../ui/reply.ts";
 import { themeOf } from "../../ui/session.ts";
 import { readControlBody } from "../body.ts";
 import { empty } from "../context.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
-import { parseQs } from "../pyurl.ts";
+import { parseQs } from "@pressbed/themes/pyurl";
 import { json } from "../reply.ts";
 import {
   OIDC_FLOW_TTL,
@@ -52,7 +51,7 @@ export const claimPath = (claims: Doc, path: string): unknown => {
 };
 
 export const oidcRedirectUri = (ctx: Ctx): string =>
-  `${rstripSlash(ctx.baseUrl)}/auth/oidc/callback`;
+  `${ctx.baseUrl.replace(/\/+$/u, "")}/auth/oidc/callback`;
 
 /** The first value of a query field, like `(query.get(key) or [""])[0]`. */
 const firstValue = (query: Record<string, Array<string>>, key: string): string =>

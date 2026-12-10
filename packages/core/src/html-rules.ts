@@ -86,22 +86,7 @@ export const EVENT_HANDLER_ATTRS: ReadonlySet<string> = new Set(
     .map((event) => `on${event}`),
 );
 export const EMBED_SRC_TAGS = set("img", "video", "audio", "source", "track");
-export const VOID_ELEMENTS = set(
-  "area",
-  "base",
-  "br",
-  "col",
-  "embed",
-  "hr",
-  "img",
-  "input",
-  "link",
-  "meta",
-  "param",
-  "source",
-  "track",
-  "wbr",
-);
+export { VOID_ELEMENTS } from "@pressbed/ui/html-parser";
 
 export interface SandboxApi {
   readonly code: string;

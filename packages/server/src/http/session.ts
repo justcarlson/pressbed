@@ -15,7 +15,7 @@ import type { Doc } from "../store/util.ts";
 import { notFound } from "../web/home.ts";
 import { stop } from "./context.ts";
 import type { Ctx, Early, Who } from "./context.ts";
-import { parseQs, unquote, unquotePlus } from "./pyurl.ts";
+import { parseQs, unquote, unquotePlus } from "@pressbed/themes/pyurl";
 import { html, json, prefixOf, signInRedirect, urlOrigin, urlScheme } from "./reply.ts";
 import {
   VIEW_TOKEN_TTL,

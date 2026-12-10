@@ -6,14 +6,12 @@
  * it needs with the CPython tokenizer port (`tokenStart` is a UTF-16 index into the stored
  * string), then splices new text into those ranges. Every other byte stays exactly as stored.
  */
-import { unescape } from "@pressbed/ui/html-parser";
+import { HtmlParser, type Attrs, unescape } from "@pressbed/ui/html-parser";
 import { PY_SPACE, htmlEscape, isSpaceChar, pyStrip } from "@pressbed/ui/py";
 import { Predicate } from "effect";
 import { CHROME_META_NAMES } from "./brand.ts";
 import { CHROME_BAR_CSS, CHROME_MARK_SVG, CHROME_ROOT_CSS } from "./chrome-assets.ts";
 import { compareCodePoints } from "./html-rules.ts";
-import { PyHtmlParser } from "./py-html-parser.ts";
-import type { Attrs } from "./py-html-parser.ts";
 
 export { CHROME_BAR_CSS, CHROME_MARK_SVG, CHROME_ROOT_CSS };
 
@@ -118,7 +116,7 @@ const firstAttr = (
 // ---------------------------------------------------------------------------------------------
 
 /** Python `_PreviewHead`: locate real head tags without matching script text. */
-class PreviewHead extends PyHtmlParser {
+class PreviewHead extends HtmlParser {
   head: number | undefined = undefined;
   fallback = 0;
   readonly remove: Array<readonly [number, number]> = [];
@@ -153,17 +151,24 @@ class PreviewHead extends PyHtmlParser {
   }
 }
 
-/** Python `preview_document`: put Open Graph and Twitter card tags first in `<head>`. */
+/**
+ * Python `preview_document`: put Open Graph and Twitter card tags first in `<head>`. A non-empty
+ * `description` adds `og:description` and `twitter:description`, which Python never emits.
+ */
 export const previewDocument = (
   doc: string,
   title: string,
   imageUrl: string,
   shareUrl: string,
+  description = "",
 ): string => {
+  const described = (key: string): ReadonlyArray<readonly [string, string]> =>
+    description === "" ? [] : [[key, description]];
   const tags: ReadonlyArray<readonly [string, string]> = [
     ["og:type", "article"],
     ["og:site_name", "Pressbed"],
     ["og:title", title],
+    ...described("og:description"),
     ["og:url", shareUrl],
     ["og:image", imageUrl],
     ["og:image:secure_url", imageUrl],
@@ -173,6 +178,7 @@ export const previewDocument = (
     ["og:image:alt", title],
     ["twitter:card", "summary_large_image"],
     ["twitter:title", title],
+    ...described("twitter:description"),
     ["twitter:image", imageUrl],
     ["twitter:image:alt", title],
   ];
@@ -200,7 +206,7 @@ export const previewDocument = (
 // ---------------------------------------------------------------------------------------------
 
 /** Python `_AnchorRewriter`. */
-class AnchorRewriter extends PyHtmlParser {
+class AnchorRewriter extends HtmlParser {
   readonly edits: Array<Edit> = [];
 
   constructor() {
@@ -279,7 +285,7 @@ export const addViewToken = (href: string, token: string): string | undefined =>
 };
 
 /** Python `_ViewLinkRewriter`. */
-class ViewLinkRewriter extends PyHtmlParser {
+class ViewLinkRewriter extends HtmlParser {
   readonly edits: Array<Edit> = [];
 
   private readonly token: string;
@@ -339,7 +345,7 @@ const TEXT_TAGS = new Set(["title", "textarea", "script", "style", "noscript"]);
 const REFERENCE_SPACE = /^[ \t\n\r\f]+|[ \t\n\r\f]+$/gu;
 
 /** Python `_BodyFinder`: find where the top bar goes, and the chrome opt-out. */
-class BodyFinder extends PyHtmlParser {
+class BodyFinder extends HtmlParser {
   body: number | undefined = undefined;
   headEnd: number | undefined = undefined;
   implied: number | undefined = undefined;

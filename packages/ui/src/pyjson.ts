@@ -27,7 +27,7 @@ const entriesOf = (value: object, sortKeys: boolean): ReadonlyArray<readonly [st
 };
 
 const dump = (value: unknown, options: DumpOptions, level: number): string => {
-  if (Predicate.isNull(value)) return "null";
+  if (Predicate.isNullish(value)) return "null";
   if (Predicate.isString(value)) return ascii(value);
   if (Predicate.isBoolean(value)) return value ? "true" : "false";
   if (Predicate.isNumber(value)) return JSON.stringify(value);

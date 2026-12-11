@@ -7,7 +7,7 @@ export interface ConnectSpecs {
   readonly npx: string;
 }
 
-export const CONNECT_SPEC_DEFAULTS: ConnectSpecs = { npx: "github:justcarlson/pressbed" };
+export const CONNECT_SPEC_DEFAULTS: ConnectSpecs = { npx: "pressbed" };
 
 // A package spec goes into a shell command that people copy. Allow no spaces, quotes, or a leading dash.
 const SPEC_RE = /^[A-Za-z0-9@][A-Za-z0-9@:/._+#=~-]{0,199}$/u;

@@ -630,7 +630,7 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
 };
 
 /** The same terminal command the Connect page shows first: the default npx spec, then this server. */
-const CONNECT_NPX_SPEC = "github:justcarlson/pressbed";
+const CONNECT_NPX_SPEC = "pressbed";
 const shellWord = (text: string): string =>
   /^[\w@%+=:,./-]+$/u.test(text) ? text : `'${text.replace(/'/gu, `'"'"'`)}'`;
 const connectCommand = (baseUrl: string): string =>

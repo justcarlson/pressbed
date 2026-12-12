@@ -180,7 +180,11 @@ const commitFileRoute = (
         detail: { type: grant.type, value: grant.value, role: grant.role },
       });
     }
-    return json(201, { ok: true, draft: publicDraft(commit.draft, ctx.baseUrl, 1) });
+    const assets = yield* store.assetView(commit.draft, ctx.baseUrl);
+    return json(201, {
+      ok: true,
+      draft: { ...publicDraft(commit.draft, ctx.baseUrl, 1), ...assets },
+    });
   });
 
 const SITE_FILES_RE = /^\/api\/drafts\/([A-Za-z0-9-]{2,40})\/files$/;
@@ -265,9 +269,10 @@ const commitSiteRoute = (
       });
     }
     const link = siteLinkOf(ctx, commit.draft);
+    const assets = yield* store.assetView(commit.draft, ctx.baseUrl);
     return json(201, {
       ok: true,
-      draft: publicDraft(commit.draft, ctx.baseUrl, 1),
+      draft: { ...publicDraft(commit.draft, ctx.baseUrl, 1), ...assets },
       fileCount: commit.fileCount,
       ...(link === undefined ? {} : { siteUrl: link.siteUrl }),
     });

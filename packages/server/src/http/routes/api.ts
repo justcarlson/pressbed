@@ -23,6 +23,7 @@ import { DEVICE_CODE_TTL, DEVICE_POLL_INTERVAL, DRAFT_REF_RE } from "../security
 import { apiIdentity, asIdentity, auditEvent, withRoles } from "../session.ts";
 import { adminApi, isAdminRoute } from "./admin.ts";
 import { fileApi, limitsOf } from "./files.ts";
+import { ingestApi, isIngestRoute, reindexRoute } from "./ingest.ts";
 import { publicDraft } from "../../store/drafts.ts";
 import {
   createPublicShare,
@@ -42,7 +43,7 @@ const PUBLIC_SHARES_RE = new RegExp(
   `^/api/drafts/(${REF})/public-shares(?:/jobs/([A-Za-z0-9_-]{16,32})|/([A-Za-z0-9_-]{22}))?$`,
 );
 const DRAFT_RE = new RegExp(
-  `^/api/drafts/(${REF})(?:/(versions|disable|enable|favorite|trash|restore|purge))?$`,
+  `^/api/drafts/(${REF})(?:/(versions|disable|enable|favorite|trash|restore|purge|reindex))?$`,
 );
 const DASHBOARD_QUERY_KEYS = ["view", "q", "sort", "dir", "tag", "archived", "group", "repo"];
 const DEVICE_SOURCE_LIMIT = 4096;
@@ -348,6 +349,9 @@ export const managementApi = (
     if (method === "POST" && (path === "/api/auth/cli/start" || path === "/api/auth/cli/poll")) {
       return yield* deviceApi(ctx, path);
     }
+    if (isIngestRoute(path)) {
+      return yield* ingestApi(ctx, method, path);
+    }
     const { store, config, rateLimiter } = ctx.shared;
     const auth = config.auth;
     const who = yield* withRoles(ctx, yield* apiIdentity(ctx));
@@ -538,6 +542,9 @@ export const managementApi = (
       yield* store.changeDraft(accountId, ref, action, asString(payload["reason"]) ?? null);
       yield* auditEvent(ctx, "draft.change", who, "draft", ref, { detail: { action } });
       return json(200, { ok: true });
+    }
+    if (method === "POST" && action === "reindex") {
+      return yield* reindexRoute(ctx, who, ref);
     }
     if (method === "POST" && action === "favorite") {
       const payload = yield* readControlBody(ctx);

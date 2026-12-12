@@ -23,6 +23,37 @@ FROM source AS production
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts
 COPY --from=dashboard /app/packages/server/dist/dashboard.js ./packages/server/dist/dashboard.js
 
+# Optional worker image: `docker build --target worker .` or the `worker` compose profile.
+# It runs the ingest worker with ffmpeg and a headless Chromium. The server image stays the last
+# stage, so a plain `docker build .` still builds it.
+FROM node:26-slim AS worker
+
+LABEL org.opencontainers.image.title="Pressbed worker" \
+      org.opencontainers.image.source="https://github.com/justcarlson/pressbed" \
+      org.opencontainers.image.licenses="MIT"
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg chromium fonts-liberation \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 pressbed \
+    && useradd --uid 10001 --gid pressbed --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin pressbed
+
+# The container is the sandbox: no capabilities, a read-only root and one job at a time per slot.
+# Chromium cannot nest its own sandbox in such a container, so the wrapper turns it off.
+RUN printf '%s\n' '#!/bin/sh' 'exec chromium --no-sandbox --disable-crash-reporter "$@"' \
+      > /usr/local/bin/chromium-in-container \
+    && chmod 0755 /usr/local/bin/chromium-in-container
+
+# The bundle finds its assets two folders above its own, so keep the npm/bin layout.
+COPY --chmod=0755 npm/bin/pressbed.mjs /opt/pressbed/npm/bin/pressbed.mjs
+RUN ln -s /opt/pressbed/npm/bin/pressbed.mjs /usr/local/bin/pressbed
+
+ENV NODE_ENV=production \
+    PRESSBED_WORKER_CHROMIUM=chromium-in-container
+USER 10001:10001
+ENTRYPOINT ["pressbed"]
+CMD ["worker"]
+
 FROM node:26-slim AS runtime
 
 LABEL org.opencontainers.image.title="Pressbed" \

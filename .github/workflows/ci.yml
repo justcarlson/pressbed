@@ -123,6 +123,14 @@ jobs:
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
+      # The worker tests run real ffmpeg, ffprobe and Chromium. A missing tool fails the test.
+      # The hosted runner image ships Google Chrome. The apt step adds ffmpeg.
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version | head -n 1
+          google-chrome --version
       - name: Format, lint, typecheck, and test the packages
         run: pnpm run ci
       - name: Reject skipped, failed, or empty test runs

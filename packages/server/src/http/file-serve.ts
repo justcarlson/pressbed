@@ -9,6 +9,7 @@ import { Effect } from "effect";
 import { blobKey } from "../store/blob-store.ts";
 import type { ByteRange } from "../store/blob-store.ts";
 import { draftKind } from "../store/drafts.ts";
+import { isDerivativeKind } from "../store/ingest.ts";
 import type { StoreError } from "../store/errors.ts";
 import { asString } from "../store/util.ts";
 import type { Ctx, Early, Header, Reply } from "./context.ts";
@@ -23,6 +24,8 @@ export { parseRange } from "./range.ts";
 export type { RangeAsk } from "./range.ts";
 
 export const FILE_ROUTE_RE = /^\/f\/([A-Za-z0-9-]{2,40})(?:\/raw)?$/;
+
+export const DERIVATIVE_ROUTE_RE = /^\/f\/([A-Za-z0-9-]{2,40})\/derivatives\/([a-z_]{3,16})$/;
 
 const INLINE_TYPES: ReadonlyArray<RegExp> = [
   /^image\/(?:png|jpeg|gif|webp|avif)$/u,
@@ -152,6 +155,48 @@ export const serveFile = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early | S
       }
       const stream = yield* store.blobs.getStream(key, range);
       return stream === undefined ? notFoundReply(ctx) : { status, headers, stream };
+    }),
+    "StorageError",
+    () => stop(storageUnavailable()),
+  );
+
+/** Serve one derivative of a file, media or site draft: a poster, a thumb, a site shot or a card. */
+export const serveDerivative = (
+  ctx: Ctx,
+  ref: string,
+  kind: string,
+): Effect.Effect<Reply, Early | StoreError> =>
+  Effect.catchTag(
+    Effect.gen(function* () {
+      const { store } = ctx.shared;
+      const gate = yield* gateDraft(ctx, ref.toLowerCase(), false);
+      if (!isDerivativeKind(kind) || draftKind(gate.draft) === "doc") {
+        return notFoundReply(ctx);
+      }
+      const found = yield* store.derivativeOf(gate.draft, kind);
+      if (found === undefined) {
+        return notFoundReply(ctx);
+      }
+      const etag = `"${found.sha256}"`;
+      const base: Array<Header> = [
+        ["Content-Type", found.mimeType],
+        ["X-Content-Type-Options", "nosniff"],
+        ["Cross-Origin-Resource-Policy", "same-origin"],
+        ["ETag", etag],
+        ["Cache-Control", "private, max-age=300"],
+      ];
+      if (found.mimeType === "image/svg+xml") {
+        base.push(["Content-Security-Policy", DOWNLOAD_CSP]);
+      }
+      if (matchesEtag(ctx.header("If-None-Match"), etag)) {
+        return { status: 304, headers: base };
+      }
+      const headers: Array<Header> = [...base, ["Content-Length", String(found.sizeBytes)]];
+      if (ctx.isHead || found.sizeBytes === 0) {
+        return { status: 200, headers, body: new Uint8Array() };
+      }
+      const stream = yield* store.blobs.getStream(blobKey(found.sha256), undefined);
+      return stream === undefined ? notFoundReply(ctx) : { status: 200, headers, stream };
     }),
     "StorageError",
     () => stop(storageUnavailable()),

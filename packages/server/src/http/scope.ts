@@ -5,6 +5,8 @@
  * - `ro`: reads of drafts and files, the identity route, and the dry-run upload check.
  * - `worker`: the ingest routes and nothing else.
  *
+ * `GET /api/ingest/status` is the one ingest route that every scope may read.
+ *
  * `apiIdentity` calls `scopeAllows` after the key checks out, so every route that reads a Bearer
  * key goes through one table. The browser sign-in is not in the table: it takes `rw` keys only.
  */
@@ -25,6 +27,9 @@ const roAllows = (method: string, path: string): boolean =>
 
 /** True when a key of `scope` may make this request. An unknown scope is treated as `rw`. */
 export const scopeAllows = (scope: string, method: string, path: string): boolean => {
+  if (isRead(method) && path === "/api/ingest/status") {
+    return true;
+  }
   const ingest = under(path, "/api/ingest");
   if (scope === "worker") {
     return ingest;

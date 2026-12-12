@@ -22,8 +22,10 @@ import {
   trimSlash,
 } from "./drafts.ts";
 import type { DraftsCtx } from "./drafts.ts";
+import { toSeconds } from "./content.ts";
 import { ConflictError, InvalidInput, StorageError } from "./errors.ts";
 import type { StoreError } from "./errors.ts";
+import { enqueueJobs, indexNames, stepsFor } from "./ingest-queue.ts";
 import type { GrantInput } from "./upsert.ts";
 import type { Doc } from "./util.ts";
 import { cleanText, isoFromMillis, newId, textOrNull, truthy } from "./util.ts";
@@ -308,6 +310,19 @@ export const commitSite = (
           yield* Effect.forEach(stored.keys(), (sha256) => refreshRefCount(ctx.db, sha256), {
             discard: true,
           });
+          yield* indexNames(
+            ctx.db,
+            draftId,
+            [String(doc["title"]), ...rows.map((row) => row.path)],
+            cleanText(input.agent, 200),
+          );
+          yield* enqueueJobs(
+            ctx.db,
+            draftId,
+            1,
+            stepsFor({ kind: "site", mimeType: null, filename: null }),
+            toSeconds(nowMs),
+          );
           yield* Effect.forEach(
             input.grants ?? [],
             (grant) =>

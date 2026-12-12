@@ -33,6 +33,7 @@ import {
   trimSlash,
 } from "./drafts.ts";
 import type { DraftsCtx } from "./drafts.ts";
+import { enqueueJobs, indexNames, stepsFor } from "./ingest-queue.ts";
 import type { GrantInput } from "./upsert.ts";
 import type { Doc } from "./util.ts";
 import {
@@ -583,6 +584,20 @@ export const commitFile = (
           });
           yield* syncTagRows(ctx.db, draftId, tags);
           yield* refreshRefCount(ctx.db, input.sha256);
+          // Names and agent are searchable at once. The jobs wait for a worker.
+          yield* indexNames(
+            ctx.db,
+            draftId,
+            [input.filename ?? "", fileTitle(input)],
+            cleanText(input.agent, 200),
+          );
+          yield* enqueueJobs(
+            ctx.db,
+            draftId,
+            1,
+            stepsFor({ kind, mimeType, filename: input.filename }),
+            toSeconds(nowMs),
+          );
           const grantedAt = isoFromMillis(nowMs);
           yield* Effect.forEach(input.grants ?? [], (grant) =>
             ctx.db.run(

@@ -63,6 +63,7 @@ export const AUDIT_ACTIONS = [
   "trash",
   "restore",
   "purge",
+  "reindex",
 ] as const;
 
 /** `client.address` and the other detail keys, in the order the Python row lists them. */

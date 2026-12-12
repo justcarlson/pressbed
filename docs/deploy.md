@@ -136,6 +136,68 @@ The pod sets these variables:
 Turn on identity trust only when Tailscale Serve is the sole path to the proxy listener.
 The passive viewer reads draft pages only. The dashboard, the API and every change still need a sign-in or a key.
 
+## Ingest worker
+
+Pressbed runs a pipeline on each new file or site.
+The server queues one job per step. A separate worker claims the jobs and does the work.
+The server never runs ffmpeg or a browser itself.
+
+The steps depend on the kind of draft:
+
+- A video runs `probe`, `thumb`, `transcript`, `summary` and `index`.
+- An audio file runs `probe`, `transcript`, `summary` and `index`.
+- An image or a ZIP file runs `probe`, `thumb` and `index`.
+- A site runs `site_shot`, `summary` and `index`.
+- A text file runs `probe`, `summary` and `index`.
+- Any other file runs `probe` and `index`.
+
+The steps of one draft run in order. A step that needs a missing tool is skipped, and the pipeline goes on.
+A failed step is tried up to three times. A worker that stops leaves its lease to run out after 300 seconds.
+The dashboard shows the pipeline as `Pipeline N/N`.
+
+The worker is a command, `pressbed worker`. It has no dependency except Node.
+It uses `ffmpeg` and `ffprobe` for media, and a headless Chromium for site screenshots.
+Make a key with the `worker` scope, and run the worker on any host that can reach the server:
+
+```sh
+pressbed keys create worker --scope worker
+PRESSBED_BASE_URL=https://pressbed.example.com PRESSBED_API_KEY=... pressbed worker
+```
+
+Use `--once` to stop when no job is open. Use `--token-file PATH` to read the key from a file.
+`pressbed reindex REF` queues the pipeline again for one draft.
+
+A worker keeps a lease alive with a heartbeat while a step runs. If the server says the lease is gone, the worker stops the step and sends nothing.
+Each step runs in a private temp folder that the worker removes at the end.
+
+A page of a site is user content, so the screenshot step boxes it in.
+Chromium resolves only the host of the site, and the worker blocks every request to another origin.
+
+### Systemd
+
+`examples/pressbed-worker.service` is a hardened unit.
+It sets `NoNewPrivileges=yes`, `PrivateTmp=yes` and `ProtectSystem=strict`, and it passes the key as a credential file.
+
+### Compose
+
+The `worker` profile of `compose.yaml` builds the worker image from the checkout.
+
+```sh
+docker compose --profile worker up -d
+```
+
+Set `PRESSBED_WORKER_KEY` in `.env` first.
+The container has a read-only root, no capabilities and a small `/tmp`.
+
+### Summaries and transcripts
+
+The worker calls no model unless you set one.
+Set `PRESSBED_WORKER_LLM_BASE_URL` and `PRESSBED_WORKER_LLM_MODEL` to write summaries with an OpenAI-compatible endpoint.
+Set `PRESSBED_WORKER_TRANSCRIBE_URL` to send audio to an OpenAI-compatible transcription endpoint.
+Or set `PRESSBED_WORKER_TRANSCRIBE_CMD` to run a local program. Write `{input}` where the audio path goes, and the program prints the text.
+Exit code 4 from that program means that the audio holds no speech.
+The worker never sends your Pressbed key to these endpoints.
+
 ## Environment reference
 
 `packages/core/env-contract.json` lists every supported `PRESSBED_*` variable, its CLI flag when one exists, and its legacy `TAILPLAN_*` alias.
@@ -163,6 +225,12 @@ If both names hold different values, the server stops at start with a clear erro
 | `PRESSBED_OWNER_LOGIN`, `PRESSBED_ALLOWED_LOGINS` | Owner login, and logins that may sign in. |
 | `PRESSBED_AUDIT_HMAC_KEY` | Key that signs actor hashes in the audit log. |
 | `PRESSBED_PUBLIC_*` | Internet links. See [public sharing](public-sharing.md). |
+| `PRESSBED_WORKER_CONCURRENCY`, `PRESSBED_WORKER_POLL_MS`, `PRESSBED_WORKER_HEARTBEAT_MS` | Worker jobs at once (1 to 8, default 2), wait between empty claims (default 5000) and time between heartbeats (default 60000). CLI only. |
+| `PRESSBED_WORKER_ID` | Name that the worker sends when it claims a job. CLI only. |
+| `PRESSBED_WORKER_FFMPEG`, `PRESSBED_WORKER_FFPROBE`, `PRESSBED_WORKER_CHROMIUM` | Tool programs. Defaults: `ffmpeg`, `ffprobe`, and the first Chromium found. CLI only. |
+| `PRESSBED_WORKER_LLM_BASE_URL`, `PRESSBED_WORKER_LLM_MODEL`, `PRESSBED_WORKER_LLM_API_KEY` | Summary endpoint of the worker. Without a URL and a model, summaries are skipped. CLI only. |
+| `PRESSBED_WORKER_TRANSCRIBE_URL`, `PRESSBED_WORKER_TRANSCRIBE_MODEL`, `PRESSBED_WORKER_TRANSCRIBE_API_KEY` | Transcription endpoint of the worker. The model defaults to `whisper-1`. CLI only. |
+| `PRESSBED_WORKER_TRANSCRIBE_CMD` | Local transcriber. Use `{input}` for the audio path. CLI only. |
 
 ## Backups and restore
 

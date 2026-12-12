@@ -131,7 +131,7 @@ const bufferBody = (request: Request): Effect.Effect<Uint8Array | "too_large" | 
  * so the Worker does not buffer it first. They take a PUT and nothing else.
  */
 const STREAMING_PUT_RE =
-  /\/api\/(?:blobs\/[0-9a-f]{64}|uploads\/sessions\/[A-Za-z0-9_-]{8,64}\/parts\/\d{1,5}|admin\/snapshot\/blobs\/[0-9a-f]{64})$/u;
+  /\/api\/(?:blobs\/[0-9a-f]{64}|uploads\/sessions\/[A-Za-z0-9_-]{8,64}\/parts\/\d{1,5}|admin\/snapshot\/blobs\/[0-9a-f]{64}|ingest\/derivatives\/[A-Za-z0-9-]{2,40}\/[a-z_]{3,16})$/u;
 
 const isStreamingUpload = (request: Request): boolean =>
   request.method.toUpperCase() === "PUT" && STREAMING_PUT_RE.test(new URL(request.url).pathname);

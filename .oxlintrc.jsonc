@@ -81,6 +81,14 @@
     "unicorn/no-useless-switch-case": "error",
     "unicorn/no-unnecessary-await": "error",
     "unicorn/no-unreadable-iife": "error",
+    // Distill rules. Each is clean today, so new slop fails CI.
+    "typescript/ban-ts-comment": "error",
+    "eslint/no-constant-condition": "error",
+    "eslint/no-eq-null": "error",
+    "eslint/no-multi-assign": "error",
+    "eslint/no-sequences": "error",
+    "eslint/no-useless-call": "error",
+    "eslint/prefer-object-spread": "error",
     // Ratchet ceilings at today's maxima. W3b lowers them as it splits the worst offenders.
     "eslint/complexity": ["error", { "max": 105 }],
     "eslint/max-params": ["error", { "max": 11 }],

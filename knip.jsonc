@@ -1,0 +1,36 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // Dead files, exports and types fail `pnpm run check`. Package `exports` are the workspace
+  // surface, so a symbol that only a package barrel re-exports is not reported.
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": [".*"],
+  "workspaces": {
+    ".": { "entry": [], "project": [] },
+    "packages/*": {
+      "entry": ["src/**/{bin,main}.ts", "test/**/*.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts"]
+    },
+    "packages/cloudflare": {
+      // wrangler.jsonc points `main` at the bundle that build.ts makes from worker.ts.
+      "entry": ["src/worker.ts", "test/**/*.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts"]
+    },
+    "packages/server": {
+      // The dashboard script is bundled for the browser by dashboard/build.ts.
+      "entry": ["src/dashboard/entry.ts", "test/**/*.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts"]
+    },
+    "packages/evals-ui": {
+      "entry": ["src/*/dev.ts", "test/**/*.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts"]
+    }
+  },
+  // Files that another open change edits. Drop these lines once that change lands.
+  "ignoreIssues": {
+    "packages/evals-ui/src/schema.ts": ["exports", "types"],
+    "packages/evals-ui/src/dynamic-ui/matrix.ts": ["exports"],
+    "packages/server/src/http/file-serve.ts": ["exports", "types"],
+    "packages/server/src/http/context.ts": ["types"],
+    "packages/server/src/ui/views.ts": ["exports"]
+  }
+}

@@ -99,6 +99,13 @@ interface Browser {
 
 const endpointOf = /DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\/[\w-]+)/u;
 
+/**
+ * The proxy bypass entry for the site: host and port, always with the port. `URL.host` drops a
+ * default port, and a bypass entry with no port matches every port on that host.
+ */
+export const bypassEntry = (site: URL): string =>
+  `${site.hostname}:${site.port === "" ? (site.protocol === "https:" ? "443" : "80") : site.port}`;
+
 const launch = (
   binary: string,
   host: string,
@@ -280,7 +287,7 @@ export const siteShot: Processor = (work) =>
     const binary = yield* findBinary(work);
     if (binary === undefined) return skipped("Chromium is not installed");
     const shot = yield* Effect.acquireUseRelease(
-      launch(binary, site.hostname, site.host, work.config.toolEnv),
+      launch(binary, site.hostname, bypassEntry(site), work.config.toolEnv),
       (browser) =>
         Effect.gen(function* () {
           const endpoint = yield* browser.endpoint;

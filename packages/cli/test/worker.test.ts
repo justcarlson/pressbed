@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import { api, send, startServer } from "../../server/test/support/blackbox.ts";
 import type { Running } from "../../server/test/support/blackbox.ts";
 import { tempDir } from "../../server/test/support/harness.ts";
+import { bypassEntry } from "../src/worker-shot.ts";
 import { Cli, exec, isRecord, observe, put } from "./support/cli.ts";
 import type { Result, Side } from "./support/cli.ts";
 
@@ -299,6 +300,22 @@ const transcriber = (dir: string, name: string, body: string): string => {
   writeFileSync(file, body);
   return `${process.execPath} ${file} {input}`;
 };
+
+describe("site shot proxy bypass", () => {
+  it("always names the port, so other ports on the site host go to the dead proxy", () => {
+    assert.strictEqual(
+      bypassEntry(new URL("https://sites.example.com/s/t/")),
+      "sites.example.com:443",
+    );
+    assert.strictEqual(bypassEntry(new URL("http://sites.example.com/")), "sites.example.com:80");
+    assert.strictEqual(
+      bypassEntry(new URL("https://sites.example.com:8443/")),
+      "sites.example.com:8443",
+    );
+    assert.strictEqual(bypassEntry(new URL("http://127.0.0.1:9129/s/t/")), "127.0.0.1:9129");
+    assert.strictEqual(bypassEntry(new URL("http://[::1]/")), "[::1]:80");
+  });
+});
 
 describe("cli worker", () => {
   it.layer(siteLayer, { timeout: 240_000 })("worker", (it) => {

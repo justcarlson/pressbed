@@ -72003,6 +72003,7 @@ var openCdp = (endpoint) => Effect_exports.callback((resume) => {
   return Effect_exports.sync(() => socket.close());
 });
 var endpointOf = /DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\/[\w-]+)/u;
+var bypassEntry = (site) => `${site.hostname}:${site.port === "" ? site.protocol === "https:" ? "443" : "80" : site.port}`;
 var launch = (binary, host, hostPort, env) => Effect_exports.gen(function* () {
   const dir = yield* Effect_exports.try({
     try: () => mkdtempSync2(join27(tmpdir3(), "pressbed-shot-")),
@@ -72158,7 +72159,7 @@ var siteShot = (work) => Effect_exports.gen(function* () {
   const binary = yield* findBinary(work);
   if (binary === void 0) return skipped("Chromium is not installed");
   const shot = yield* Effect_exports.acquireUseRelease(
-    launch(binary, site.hostname, site.host, work.config.toolEnv),
+    launch(binary, site.hostname, bypassEntry(site), work.config.toolEnv),
     (browser) => Effect_exports.gen(function* () {
       const endpoint = yield* browser.endpoint;
       return yield* capture(endpoint, site.href, site.origin);

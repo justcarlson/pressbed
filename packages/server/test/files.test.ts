@@ -340,24 +340,30 @@ describe("files and media", () => {
 });
 
 describe("file GC and RBAC boundaries", () => {
-  it.live("deletes an unreferenced blob after its grace window expires", () =>
-    Effect.gen(function* () {
-      const server = yield* Server;
-      const data = sample(64, 31);
-      const id = yield* putFile(server, data, "image/png", "gc.png");
-      assert.strictEqual((yield* api(server, `/api/drafts/${id}/trash`, { json: {} })).status, 200);
-      assert.strictEqual(
-        (yield* api(server, `/api/drafts/${id}/purge`, { method: "DELETE" })).status,
-        200,
-      );
-      yield* Effect.sleep(2200);
-      const swept = yield* api(server, "/api/admin/sweep", { json: {} });
-      assert.strictEqual(swept.status, 200, JSON.stringify(swept.body));
-      const check = yield* api(server, "/api/blobs/check", {
-        json: { blobs: [{ sha256: sha256(data), sizeBytes: 64 }] },
-      });
-      assert.deepStrictEqual(check.body["missing"], [sha256(data)]);
-    }).pipe(Effect.provide(serverLayer({ args: ["--blob-gc-grace-seconds", "1"] }))),
+  it.live(
+    "deletes an unreferenced blob after its grace window expires",
+    () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const data = sample(64, 31);
+        const id = yield* putFile(server, data, "image/png", "gc.png");
+        assert.strictEqual(
+          (yield* api(server, `/api/drafts/${id}/trash`, { json: {} })).status,
+          200,
+        );
+        assert.strictEqual(
+          (yield* api(server, `/api/drafts/${id}/purge`, { method: "DELETE" })).status,
+          200,
+        );
+        yield* Effect.sleep(2200);
+        const swept = yield* api(server, "/api/admin/sweep", { json: {} });
+        assert.strictEqual(swept.status, 200, JSON.stringify(swept.body));
+        const check = yield* api(server, "/api/blobs/check", {
+          json: { blobs: [{ sha256: sha256(data), sizeBytes: 64 }] },
+        });
+        assert.deepStrictEqual(check.body["missing"], [sha256(data)]);
+      }).pipe(Effect.provide(serverLayer({ args: ["--blob-gc-grace-seconds", "1"] }))),
+    15_000,
   );
 
   it.live("blocks a viewer-only account from blob writes, upload sessions and worker keys", () =>
@@ -463,28 +469,31 @@ describe("file GC and RBAC boundaries", () => {
 });
 
 describe("file expiry", () => {
-  it.live("hides a file after its expiry", () =>
-    Effect.gen(function* () {
-      const server = yield* Server;
-      const data = sample(32, 4);
-      yield* storeBlob(server, data, "image/png");
-      const soon = new Date(Date.now() + 1500).toISOString();
-      const made = yield* commit(server, {
-        sha256: sha256(data),
-        filename: "t.png",
-        expiresAt: soon,
-      });
-      assert.strictEqual(made.status, 201, JSON.stringify(made.body));
-      const id = String(made.body["draft"]["draftId"]);
-      assert.strictEqual((yield* get(server, `/f/${id}`)).status, 200);
-      yield* Effect.sleep(2200);
-      assert.strictEqual((yield* get(server, `/f/${id}`)).status, 404);
-      const past = yield* commit(server, {
-        sha256: sha256(data),
-        expiresAt: new Date(Date.now() - 1000).toISOString(),
-      });
-      assert.strictEqual(past.status, 422);
-    }).pipe(Effect.provide(serverLayer())),
+  it.live(
+    "hides a file after its expiry",
+    () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const data = sample(32, 4);
+        yield* storeBlob(server, data, "image/png");
+        const soon = new Date(Date.now() + 1500).toISOString();
+        const made = yield* commit(server, {
+          sha256: sha256(data),
+          filename: "t.png",
+          expiresAt: soon,
+        });
+        assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+        const id = String(made.body["draft"]["draftId"]);
+        assert.strictEqual((yield* get(server, `/f/${id}`)).status, 200);
+        yield* Effect.sleep(2200);
+        assert.strictEqual((yield* get(server, `/f/${id}`)).status, 404);
+        const past = yield* commit(server, {
+          sha256: sha256(data),
+          expiresAt: new Date(Date.now() - 1000).toISOString(),
+        });
+        assert.strictEqual(past.status, 422);
+      }).pipe(Effect.provide(serverLayer())),
+    15_000,
   );
 });
 

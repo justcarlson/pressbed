@@ -116,6 +116,34 @@ pressbed share migration-plan --visibility authenticated --grant-email reader@ex
 pressbed list --json
 ```
 
+## Files and media
+
+`pressbed put` stores any file or media file and makes a file draft of it.
+The server serves it at `/f/<id>` with byte ranges, so a browser can seek in a video.
+
+```sh
+pressbed put ./demo.mov --title "Demo" --tag release --draft
+pressbed put - --title notes.txt --mime text/plain < notes.txt
+pressbed get https://pressbed.example.com/f/abc123def456 -o ./demo.mov
+pressbed trash abc123def456
+pressbed restore abc123def456
+pressbed purge abc123def456
+```
+
+`put` asks the server first, so a file that the server already holds is not sent again.
+A file over 8 MiB goes in resumable parts.
+`--draft` keeps the file private.
+`--expires 7d` moves the file to the trash after seven days.
+`get` checks the SHA-256 of each download and never overwrites a file.
+Each upload carries the headers `X-Pressbed-Agent` and `X-Pressbed-Source`.
+Set the agent name with `PRESSBED_AGENT`. The default is `user@host`.
+The server stores both values with the draft and never uses them for access.
+
+A key has a scope.
+`pressbed keys create NAME --scope ro` makes a read-only key.
+`--scope worker` makes a key that can only add files, and `rw` is the default.
+A `ro` or `worker` key cannot sign in to the web pages or export a snapshot.
+
 `pressbed ui bundle report.html -o report.out.html` builds one standalone page with the Pigment color system.
 Open `/dashboard` on your server to see drafts, versions and sharing.
 Open `/connect` to give an agent a one-time connect code.

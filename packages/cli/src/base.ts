@@ -21,12 +21,39 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { hostname, userInfo } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { flag, isParsed, parseArgv } from "./args.ts";
 import type { ArgSpec, Parsed } from "./args.ts";
 
 export const CLI_VERSION = "0.7.0";
 export const USER_AGENT = `pressbed/${CLI_VERSION}`;
+
+/** The header value of an agent name: printable ASCII, at most 120 characters. */
+const headerSafe = (value: string): string =>
+  value
+    .replace(/[^\x20-\x7e]/gu, "?")
+    .trim()
+    .slice(0, 120);
+
+/**
+ * The headers that name the sender of an upload. The agent is `PRESSBED_AGENT`, else
+ * `<user>@<host>`. The server stores them with the draft and never trusts them for access.
+ */
+export const provenanceHeaders = (ctx: Ctx): Readonly<Record<string, string>> => {
+  const named = Effect.runSync(
+    envVar(ctx, "AGENT").pipe(Effect.catch(() => Effect.succeed(""))),
+  ).trim();
+  const user = Option.getOrElse(
+    tryOption(() => userInfo().username),
+    () => "unknown",
+  );
+  const agent = headerSafe(named === "" ? `${user}@${hostname()}` : named);
+  return {
+    "X-Pressbed-Agent": agent === "" ? "unknown" : agent,
+    "X-Pressbed-Source": "cli",
+  };
+};
 
 export const EXIT_OK = 0;
 export const EXIT_FAILED = 1;

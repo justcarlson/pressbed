@@ -10,6 +10,7 @@ import { execute as uiExecute } from "@pressbed/ui/cli";
 import { CLI_VERSION, EXIT_OK, originOf } from "./base.ts";
 import type { Ctx } from "./base.ts";
 import { connectMain, skillMain } from "./connect.ts";
+import { FILE_COMMANDS, filesMain } from "./files.ts";
 import { initMain } from "./init.ts";
 import { MANAGEMENT_COMMANDS, managementMain } from "./manage.ts";
 import { publicInitMain } from "./public-init.ts";
@@ -109,13 +110,14 @@ const ui = (args: ReadonlyArray<string>): Effect.Effect<number> =>
   );
 
 const EPILOG =
-  "Commands: connect, init, skill, upload, check, download, share, favorite, unfavorite, tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, publish-public, revoke-public, sweep-expired, open, export-capsule, list-public, public init, ui. Use COMMAND --help.\n";
+  "Commands: connect, init, skill, upload, put, get, check, download, share, favorite, unfavorite, tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, trash, restore, purge, publish-public, revoke-public, sweep-expired, open, export-capsule, list-public, public init, ui. Use COMMAND --help.\n";
 
 export const run = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effect<number> => {
   const first = argv[0];
   if (first !== undefined && PUBLIC_SHARE_COMMANDS.has(first)) return publicShare(ctx, argv);
   if (first === "ui") return ui(argv.slice(1));
   if (first === "connect") return connectMain(ctx, argv.slice(1));
+  if (first !== undefined && FILE_COMMANDS.has(first)) return filesMain(ctx, argv);
   if (first === "init") return initMain(ctx, argv.slice(1));
   if (first === "skill") return skillMain(ctx, argv.slice(1));
   if (first === "public" && argv[1] === "init") return publicInitMain(ctx, argv.slice(2));

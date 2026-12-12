@@ -6,6 +6,20 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+- Add file and media drafts.
+  Schema v5 adds a file kind and content-addressed blob storage.
+  The server serves a file at `/f/<id>` with byte ranges (HTTP 206), so a browser can seek in a video.
+  A sweep removes blobs that no draft uses.
+- Add `pressbed put`, `get`, `trash`, `restore` and `purge`.
+  `put` skips the upload when the server holds the file, and sends a file over 8 MiB in resumable parts.
+  `get` checks the SHA-256 of each download and never overwrites a file.
+  A trashed draft leaves public routes until you restore it or purge it.
+- Add API key scopes `ro`, `rw` and `worker`.
+  `pressbed keys create NAME --scope ro|worker|rw` sets the scope. The default is `rw`.
+  A `ro` or `worker` key cannot sign in to the web pages or export a snapshot.
+- Add the `PRESSBED_AGENT` variable.
+  The command line sends it as the uploader of a file. The default is `user@host`.
+
 ## 0.7.0 - 2026-12-10
 
 - Run the server in a hardened container, with a `compose.yaml` quickstart.

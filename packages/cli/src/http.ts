@@ -3,8 +3,11 @@
  * on an HTTP status and keeps the network failure apart from a server answer.
  */
 import { Effect } from "effect";
+import { createWriteStream } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
+import { createHash } from "node:crypto";
+import type { Readable } from "node:stream";
 import { NetError, USER_AGENT } from "./base.ts";
 
 export interface HttpResult {
@@ -19,6 +22,8 @@ export interface HttpRequest {
   readonly method?: string | undefined;
   readonly headers?: Readonly<Record<string, string>>;
   readonly body?: string;
+  /** A body that is piped to the server. The caller sets Content-Length. */
+  readonly stream?: Readable;
   readonly timeoutMs?: number;
   /** Stop reading after this many bytes. */
   readonly maxBytes?: number;
@@ -75,7 +80,98 @@ export const send = (req: HttpRequest): Effect.Effect<HttpResult, NetError> =>
       resume(Effect.fail(new NetError({ message: "request timed out" })));
     });
     call.on("error", (problem) => resume(Effect.fail(new NetError({ message: problem.message }))));
-    call.end(body);
+    if (req.stream === undefined) {
+      call.end(body);
+    } else {
+      req.stream.on("error", () => call.destroy());
+      req.stream.pipe(call);
+    }
+    return Effect.sync(() => call.destroy());
+  });
+
+export interface Downloaded {
+  readonly status: number;
+  readonly headers: Readonly<Record<string, string>>;
+  /** The SHA-256 of the saved bytes. Empty when the server did not answer 200. */
+  readonly sha256: string;
+  readonly size: number;
+  /** The start of an error body, for a status other than 200. */
+  readonly text: string;
+}
+
+/**
+ * GET one URL and save a 200 body to `file`, hashing it as it goes. Another status keeps no file;
+ * its first 8 KiB come back as text.
+ */
+export const download = (
+  url: string,
+  headers: Readonly<Record<string, string>>,
+  file: string,
+  timeoutMs = 60_000,
+): Effect.Effect<Downloaded, NetError> =>
+  Effect.callback<Downloaded, NetError>((resume) => {
+    const target = new URL(url);
+    const open = target.protocol === "https:" ? httpsRequest : httpRequest;
+    const call = open(
+      target,
+      { method: "GET", headers: { "User-Agent": USER_AGENT, ...headers } },
+      (response) => {
+        const flat: Record<string, string> = {};
+        for (const [name, value] of Object.entries(response.headers))
+          flat[name] = Array.isArray(value) ? value.join(", ") : (value ?? "");
+        const status = response.statusCode ?? 0;
+        if (status !== 200) {
+          const chunks: Buffer[] = [];
+          response.on("data", (chunk: Buffer) => chunks.push(chunk));
+          response.on("end", () =>
+            resume(
+              Effect.succeed({
+                status,
+                headers: flat,
+                sha256: "",
+                size: 0,
+                text: Buffer.concat(chunks).subarray(0, 8192).toString("utf8"),
+              }),
+            ),
+          );
+          response.on("error", () =>
+            resume(Effect.fail(new NetError({ message: "response failed" }))),
+          );
+          return;
+        }
+        const hash = createHash("sha256");
+        const sink = createWriteStream(file, { flags: "wx", mode: 0o644 });
+        let size = 0;
+        response.on("data", (chunk: Buffer) => {
+          hash.update(chunk);
+          size += chunk.length;
+        });
+        response.on("error", () => {
+          sink.destroy();
+          resume(Effect.fail(new NetError({ message: "download failed" })));
+        });
+        response.on("aborted", () => {
+          sink.destroy();
+          resume(Effect.fail(new NetError({ message: "download was cut short" })));
+        });
+        sink.on("error", (problem) => {
+          call.destroy();
+          resume(Effect.fail(new NetError({ message: problem.message })));
+        });
+        sink.on("finish", () =>
+          resume(
+            Effect.succeed({ status, headers: flat, sha256: hash.digest("hex"), size, text: "" }),
+          ),
+        );
+        response.pipe(sink);
+      },
+    );
+    call.setTimeout(timeoutMs, () => {
+      call.destroy();
+      resume(Effect.fail(new NetError({ message: "request timed out" })));
+    });
+    call.on("error", (problem) => resume(Effect.fail(new NetError({ message: problem.message }))));
+    call.end();
     return Effect.sync(() => call.destroy());
   });
 

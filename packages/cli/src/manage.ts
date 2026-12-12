@@ -67,7 +67,7 @@ import {
 import type { Page } from "./upload.ts";
 
 export const MANAGEMENT_COMMANDS: ReadonlySet<string> = new Set(
-  "auth whoami list history keys disable enable delete themes typography check favorite unfavorite download share tag archive unarchive".split(
+  "auth whoami list history keys disable enable delete trash restore purge themes typography check favorite unfavorite download share tag archive unarchive".split(
     " ",
   ),
 );
@@ -75,6 +75,8 @@ export const MANAGEMENT_COMMANDS: ReadonlySet<string> = new Set(
 const HELP = `usage: pressbed COMMAND [options]\nCommands: ${[...MANAGEMENT_COMMANDS].join(", ")}.\n`;
 
 const GENERIC = "Request failed. Check credentials, configuration, and connectivity.";
+/** What a key may do: read only, read and write, or the write-only worker role. */
+const KEY_SCOPES = ["ro", "rw", "worker"];
 const LIST_VIEWS = ["active", "favorites", "living", "shared", "archived", "all"];
 const LIST_SORTS = ["updated", "living", "favorited", "created", "title", "relevance"];
 
@@ -110,7 +112,7 @@ const SPECS: Readonly<Record<string, ArgSpec>> = {
   check: spec(opts("one", "slug", "files-json"), [{ name: "file", optional: true }]),
   disable: spec(opts("one", "reason"), DRAFT),
   ...Object.fromEntries(
-    "history enable delete favorite unfavorite archive unarchive"
+    "history enable delete trash restore purge favorite unfavorite archive unarchive"
       .split(" ")
       .map((name) => [name, spec([], DRAFT)]),
   ),
@@ -136,7 +138,7 @@ const SPECS: Readonly<Record<string, ArgSpec>> = {
   "auth set": spec([], [{ name: "key", optional: true }]),
   "auth logout": spec(),
   "keys list": spec(),
-  "keys create": spec([], [{ name: "name" }]),
+  "keys create": spec([choice("scope", KEY_SCOPES)], [{ name: "name" }]),
   "keys revoke": spec([], [{ name: "key_id" }]),
 };
 
@@ -168,18 +170,19 @@ export const rewriteTagTokens = (argv: ReadonlyArray<string>): ReadonlyArray<str
 
 // --- Requests ------------------------------------------------------------------------------------
 
-interface Req {
+export interface Req {
   readonly path: string;
   readonly method?: string | undefined;
   readonly payload?: unknown;
+  readonly headers?: Readonly<Record<string, string>>;
   /** An empty string means no credential. */
   readonly token?: string | undefined;
   readonly optionalAuth?: boolean;
 }
 
-type Request = (req: Req) => Effect.Effect<Rec, Failure | NetError>;
+export type Request = (req: Req) => Effect.Effect<Rec, Failure | NetError>;
 
-const makeRequest =
+export const makeRequest =
   (ctx: Ctx, base: string): Request =>
   (req) =>
     Effect.gen(function* () {
@@ -197,6 +200,7 @@ const makeRequest =
         method: req.method,
         token: credential,
         payload: req.payload,
+        ...(req.headers === undefined ? {} : { headers: req.headers }),
       });
       const text = bodyText(reply);
       if (reply.status >= 300)
@@ -722,7 +726,13 @@ const keysCommand: Handler = (job) =>
     const arg = job.parsed.pos[0] ?? "";
     if (job.action === "list") return done(job, yield* call(job, "/api/api-keys"));
     if (job.action === "create")
-      return done(job, yield* call(job, "/api/api-keys", "POST", { name: arg }));
+      return done(
+        job,
+        yield* call(job, "/api/api-keys", "POST", {
+          name: arg,
+          scope: one(job.parsed, "scope") ?? "rw",
+        }),
+      );
     if (!DRAFT_ID_RE.test(arg)) return yield* configFailure("API key ID is invalid.");
     return done(job, yield* call(job, `/api/api-keys/${arg}/revoke`, "POST", {}));
   });
@@ -783,6 +793,23 @@ const DRAFT_ACTIONS: Readonly<
 > = {
   history: () => ({ path: "", method: "GET" }),
   delete: () => ({ path: "", method: "DELETE" }),
+  trash: (draft) => ({
+    path: "/trash",
+    method: "POST",
+    payload: {},
+    message: `Moved ${draft} to the trash. Restore it with: pressbed restore ${draft}`,
+  }),
+  restore: (draft) => ({
+    path: "/restore",
+    method: "POST",
+    payload: {},
+    message: `Restored ${draft} from the trash.`,
+  }),
+  purge: (draft) => ({
+    path: "/purge",
+    method: "DELETE",
+    message: `Deleted ${draft} for good. Its stored bytes go at the next sweep.`,
+  }),
   enable: (_draft, reason) => ({ path: "/enable", method: "POST", payload: { reason } }),
   disable: (_draft, reason) => ({ path: "/disable", method: "POST", payload: { reason } }),
   archive: (draft) => ({

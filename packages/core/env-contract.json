@@ -12,6 +12,16 @@
       "description": "Comma-separated emails that get the admin role. Not with an RBAC policy file."
     },
     {
+      "name": "PRESSBED_AGENT",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Name that the command line sends as the uploader of a file. Default: user and host."
+    },
+    {
       "name": "PRESSBED_ALLOWED_LOGINS",
       "legacy": "TAILPLAN_ALLOWED_LOGINS",
       "flag": "allowed-logins",

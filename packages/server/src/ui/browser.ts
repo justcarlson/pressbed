@@ -17,6 +17,9 @@ export interface DetailedJson {
   readonly data: unknown;
 }
 
+/** How long the live-site probe waits before it calls the site down. */
+const PROBE_TIMEOUT_MS = 8000;
+
 const FAILED: DetailedJson = { ok: false, status: 0, data: undefined };
 
 /** How one browser upload ended. `message` is the `<ref>` of the new file, or why it failed. */
@@ -158,11 +161,11 @@ export interface BrowserApi {
   readonly selectText: (selector: string) => Effect.Effect<void>;
   readonly navigate: (href: string) => Effect.Effect<void>;
   /**
-   * Ask `url` for its page: `true` when it answers with a success status, `false` when the
-   * connection is refused, the host is unknown or the answer is an error (a proxy's 502 too). The
-   * site listener allows a cross-origin read, so the status is known; an answer that does not allow
-   * it (a proxy's error page) fails the read, and so counts as down. A framed page fires `load` for
-   * the browser's own error page too, so only this tells a live site from a dead one.
+   * Ask `url` for its page: `true` when it answers, `false` when the connection is refused, the host
+   * is unknown, the request times out or (on this origin) the answer is an error status. A site on
+   * another origin sends no CORS headers, so its answer is opaque and its status is not known:
+   * any answer counts as up. A framed page fires `load` for the browser's own error page too, so
+   * only this tells a live site from a dead one.
    */
   readonly probe: (url: string) => Effect.Effect<boolean>;
   /** Replace the address bar with `path`, without a reload. */
@@ -362,14 +365,19 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
         }),
       probe: (url) =>
         attempt(async () => {
+          // A site on its own origin sends no CORS headers, so its answer cannot be read: ask with
+          // `no-cors`, where an opaque answer means something answered and a network error means not.
+          // On this origin the answer is readable, so a success status is needed.
+          const crossOrigin = new URL(url, window.location.href).origin !== window.location.origin;
           const response = await fetch(url, {
-            mode: "cors",
+            mode: crossOrigin ? "no-cors" : "cors",
             cache: "no-store",
             credentials: "omit",
             referrerPolicy: "no-referrer",
+            signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
           });
           void response.body?.cancel();
-          return response.ok;
+          return response.type === "opaque" ? crossOrigin : response.ok;
         }, false),
       replaceUrl: (path) =>
         Effect.sync(() => {

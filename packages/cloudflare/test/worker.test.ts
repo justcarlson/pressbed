@@ -732,7 +732,7 @@ describe("Node to Durable Object and back", () => {
               const receipt = parse(imported.text);
               assert.isTrue(receipt["ok"] === true, imported.text.slice(0, 600));
               assert.strictEqual(receipt["versionStore"], "table");
-              assert.strictEqual(receipt["targetSchemaVersion"], 4);
+              assert.strictEqual(receipt["targetSchemaVersion"], 5);
               const blobs = asRecord(receipt["blobs"]);
               assert.strictEqual(blobs["matched"], first.blobs.length);
               assert.deepStrictEqual(blobs["mismatches"], []);
@@ -809,7 +809,7 @@ describe("Node to Durable Object and back", () => {
                   const restored = yield* importSnapshot(store, second);
                   assert.isTrue(restored.ok);
                   assert.strictEqual(restored.versionStore, "pragma");
-                  assert.strictEqual(restored.targetSchemaVersion, 4);
+                  assert.strictEqual(restored.targetSchemaVersion, 5);
                   assert.deepStrictEqual(restored.blobs.mismatches, []);
                   for (const table of restored.tables) {
                     assert.strictEqual(table.actual, second.manifest.tables[table.table] ?? 0);
@@ -826,7 +826,7 @@ describe("Node to Durable Object and back", () => {
               });
               const version = raw.prepare("PRAGMA user_version").get();
               raw.close();
-              assert.strictEqual(Object.values(version ?? {})[0], 4);
+              assert.strictEqual(Object.values(version ?? {})[0], 5);
               for (const blob of second.blobs) {
                 const file = join(dir, "restored", ...blob.key.split("/"));
                 assert.isTrue(existsSync(file), blob.key);

@@ -94,7 +94,7 @@ describe("snapshot move", () => {
             const receipt = yield* importSnapshot(store, wire);
             assert.isTrue(receipt.ok);
             assert.strictEqual(receipt.versionStore, "table");
-            assert.strictEqual(receipt.targetSchemaVersion, 4);
+            assert.strictEqual(receipt.targetSchemaVersion, 5);
             assert.isTrue(receipt.tables.every((table) => table.ok));
             assert.strictEqual(receipt.blobs.matched, first.blobs.length);
             assert.deepStrictEqual(receipt.blobs.mismatches, []);
@@ -128,7 +128,7 @@ describe("snapshot move", () => {
             const receipt = yield* importSnapshot(store, second);
             assert.isTrue(receipt.ok);
             assert.strictEqual(receipt.versionStore, "pragma");
-            assert.strictEqual(receipt.targetSchemaVersion, 4);
+            assert.strictEqual(receipt.targetSchemaVersion, 5);
             assert.deepStrictEqual(receipt.blobs.mismatches, []);
             for (const table of receipt.tables) {
               assert.strictEqual(table.actual, second.manifest.tables[table.table] ?? 0);
@@ -145,7 +145,7 @@ describe("snapshot move", () => {
         const raw = new DatabaseSync(dbFile, { readOnly: true });
         const version = raw.prepare("PRAGMA user_version").get();
         raw.close();
-        assert.strictEqual(Object.values(version ?? {})[0], 4);
+        assert.strictEqual(Object.values(version ?? {})[0], 5);
         for (const blob of second.blobs) {
           const file = join(dir, "target", ...blob.key.split("/"));
           assert.isTrue(existsSync(file));

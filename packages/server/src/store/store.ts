@@ -2,7 +2,7 @@
  * The `Store` service: row-native SQLite metadata plus immutable draft files.
  *
  * Opening a data folder runs the same steps as `tailplan_server.Store.__init__`, minus the O(N)
- * `load_meta()` reload: private folders, WAL and pragmas, the v1 to v4 migration, path rebasing for a
+ * `load_meta()` reload: private folders, WAL and pragmas, the v1 to v5 migration, path rebasing for a
  * relocated folder, and a search index backfill. Every method after that is a targeted row query.
  *
  * `Store.layer(dataDir)` needs `Audit` (from `@pressbed/core`), `FileSystem` and `Path`. The database

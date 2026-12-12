@@ -22,6 +22,8 @@ import { json, jsonError, queryValues, rateLimited, unauthorized } from "../repl
 import { DEVICE_CODE_TTL, DEVICE_POLL_INTERVAL, DRAFT_REF_RE } from "../security.ts";
 import { apiIdentity, asIdentity, auditEvent, withRoles } from "../session.ts";
 import { adminApi, isAdminRoute } from "./admin.ts";
+import { fileApi, limitsOf } from "./files.ts";
+import { publicDraft } from "../../store/drafts.ts";
 import {
   createPublicShare,
   listPublicShares,
@@ -39,7 +41,9 @@ const KEY_REVOKE_RE = /^\/api\/api-keys\/([a-z0-9]{6,32})\/revoke$/;
 const PUBLIC_SHARES_RE = new RegExp(
   `^/api/drafts/(${REF})/public-shares(?:/jobs/([A-Za-z0-9_-]{16,32})|/([A-Za-z0-9_-]{22}))?$`,
 );
-const DRAFT_RE = new RegExp(`^/api/drafts/(${REF})(?:/(versions|disable|enable|favorite))?$`);
+const DRAFT_RE = new RegExp(
+  `^/api/drafts/(${REF})(?:/(versions|disable|enable|favorite|trash|restore|purge))?$`,
+);
 const DASHBOARD_QUERY_KEYS = ["view", "q", "sort", "dir", "tag", "archived", "group", "repo"];
 const DEVICE_SOURCE_LIMIT = 4096;
 
@@ -355,6 +359,10 @@ export const managementApi = (
       return yield* adminApi(ctx, method, path, who);
     }
     const accountId = String(who["accountId"]);
+    const filed = yield* fileApi(ctx, method, path, who);
+    if (filed !== undefined) {
+      return filed;
+    }
     const sharing = SHARING_RE.exec(path);
     if (method === "GET" && path === "/api/me") {
       const field = (key: string): unknown => who[key] ?? null;
@@ -459,7 +467,23 @@ export const managementApi = (
         return rateLimited(wait);
       }
       const payload = yield* readControlBody(ctx);
-      const created = yield* store.createKey(accountId, asString(payload["name"]));
+      const scope = payload["scope"];
+      if (scope !== undefined && scope !== null && typeof scope !== "string") {
+        return jsonError(400, "scope must be ro, rw or worker.");
+      }
+      if (
+        scope === "worker" &&
+        who["apiKeyId"] !== "bootstrap" &&
+        who["instanceRole"] !== "admin"
+      ) {
+        return yield* new PermissionDenied({ message: "Admin role required for a worker key." });
+      }
+      const created = yield* store.createKey(
+        accountId,
+        asString(payload["name"]),
+        undefined,
+        scope ?? "rw",
+      );
       const keyId = asString((created["apiKey"] as Doc | undefined)?.["id"]) ?? "";
       yield* auditEvent(ctx, "key.create", who, "api_key", keyId);
       return json(201, created);
@@ -490,6 +514,24 @@ export const managementApi = (
       // A deleted draft must not stay on the internet: queue the revoke of its live links.
       yield* revokeDraftShares(ctx, draftId);
       return json(200, { ok: true });
+    }
+    if (
+      (method === "POST" && (action === "trash" || action === "restore")) ||
+      (method === "DELETE" && action === "purge")
+    ) {
+      const draftId = asString((yield* store.resolveDraft(ref))?.["draftId"]);
+      const changed =
+        action === "trash"
+          ? yield* store.trashDraft(accountId, ref)
+          : action === "restore"
+            ? yield* store.restoreDraft(accountId, ref)
+            : yield* store.purgeDraft(limitsOf(ctx), accountId, ref);
+      yield* auditEvent(ctx, "draft.change", who, "draft", ref, { detail: { action } });
+      // A trashed or purged draft must not stay on the internet: queue the revoke of its links.
+      if (action !== "restore") {
+        yield* revokeDraftShares(ctx, draftId ?? asString(changed["draftId"]));
+      }
+      return json(200, { ok: true, draft: publicDraft(changed, ctx.baseUrl, 1) });
     }
     if (method === "POST" && (action === "disable" || action === "enable")) {
       const payload = yield* readControlBody(ctx);

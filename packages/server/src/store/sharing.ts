@@ -143,7 +143,7 @@ export const setSharing = (
   db.tx(
     Effect.gen(function* () {
       const row = yield* db.get<{ readonly doc: string }>(
-        "SELECT doc FROM drafts WHERE draft_id = ?",
+        "SELECT doc FROM drafts WHERE draft_id = ? AND trashed_at IS NULL",
         [draftId],
       );
       const draft = row === undefined ? undefined : yield* decodeDraft(row.doc);

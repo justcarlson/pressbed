@@ -7,6 +7,7 @@
  * answers as disabled.
  */
 import { Effect, Match } from "effect";
+import { draftKind } from "../../store/drafts.ts";
 import type { StoreError } from "../../store/errors.ts";
 import type { Identity } from "../../store/rbac.ts";
 import { asString, truthy } from "../../store/util.ts";
@@ -169,6 +170,13 @@ export const createPublicShare = (
         ok: false,
         code: "draft_disabled",
         error: "Enable this draft to create new internet links.",
+      });
+    }
+    if (draftKind(draft) !== "doc") {
+      return json(422, {
+        ok: false,
+        code: "not_a_page",
+        error: "Only pages can have internet links. Files stay private.",
       });
     }
     const mode = payload["mode"];

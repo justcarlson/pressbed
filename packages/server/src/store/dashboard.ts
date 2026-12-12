@@ -281,7 +281,7 @@ export const searchFts = (
       " bm25(draft_search, 0.0, 10.0, 8.0, 4.0, 6.0, 1.0) AS rank, " +
       snippets +
       " FROM draft_search JOIN drafts AS d ON d.draft_id = draft_search.draft_id" +
-      " WHERE draft_search MATCH ? AND d.deleted_at IS NULL";
+      " WHERE draft_search MATCH ? AND d.deleted_at IS NULL AND d.trashed_at IS NULL";
     const queries: Array<{ readonly sql: string; readonly params: Array<Param> }> = [];
     if (draftIds === undefined) {
       queries.push({

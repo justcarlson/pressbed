@@ -18,11 +18,16 @@ import type { PublicShareShape } from "./public-share-contract.ts";
 
 export type Header = readonly [name: string, value: string];
 
-/** One finished response. `body` is absent for a redirect or an empty reply. */
+/**
+ * One finished response. `body` is absent for a redirect or an empty reply. `stream` is a body the
+ * writer pipes to the client (a file download); its route sets `Content-Length` itself, and a reply
+ * never has both.
+ */
 export interface Reply {
   readonly status: number;
   readonly headers: ReadonlyArray<Header>;
   readonly body?: Uint8Array | undefined;
+  readonly stream?: ReadableStream<Uint8Array> | undefined;
 }
 
 /** Stop the route and send `reply`. */
@@ -213,6 +218,11 @@ export interface Ctx {
   readonly headerAll: (name: string) => ReadonlyArray<string>;
   /** Read exactly `length` bytes of the body, failing when the stream ends first. */
   readonly readBody: (length: number) => Effect.Effect<Uint8Array, BodyReadError>;
+  /**
+   * The request body as a stream, for a route that must not buffer it (a blob upload). A route
+   * reads either this or `readBody`, never both. A host that cannot stream leaves it unset.
+   */
+  readonly bodyStream?: ReadableStream<Uint8Array> | undefined;
   /** The source IP: the last `X-Forwarded-For` on a trusted loopback proxy, else the peer. */
   readonly sourceIp: string;
   /** True when more than one `Tailscale-User-Login` header came in. */

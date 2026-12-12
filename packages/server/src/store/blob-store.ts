@@ -20,7 +20,7 @@ import { createHash } from "node:crypto";
 import { posix } from "node:path";
 import { MAX_HTML_BYTES } from "@pressbed/core/schemas";
 import type { Db } from "./db.ts";
-import { StorageError } from "./errors.ts";
+import { InvalidInput, PolicyLimit, StorageError } from "./errors.ts";
 
 /** One stored object, as a snapshot lists it. */
 export interface BlobInfo {
@@ -95,6 +95,67 @@ export interface BlobStoreShape {
   readonly putBytes: (key: string, bytes: Uint8Array) => Effect.Effect<void, StorageError>;
   /** Remove one object by key (a failed snapshot import). Succeeds when there is none. */
   readonly deleteBytes: (key: string) => Effect.Effect<void, StorageError>;
+
+  // --- Content objects: `blobs/<sha256>`, `uploads/<id>/<n>` and `derivatives/...` -----------------
+  /** The size of one object, or `undefined` when there is none. Reads no bytes. */
+  readonly head: (
+    key: string,
+  ) => Effect.Effect<{ readonly size: number } | undefined, StorageError>;
+  /** Bytes `start..end` (inclusive) of one object. `undefined` when there is none. */
+  readonly getRange: (
+    key: string,
+    start: number,
+    end: number,
+  ) => Effect.Effect<Uint8Array | undefined, StorageError>;
+  /** A stream of one object, or of the inclusive `range` of it. `undefined` when there is none. */
+  readonly getStream: (
+    key: string,
+    range?: ByteRange,
+  ) => Effect.Effect<ReadableStream<Uint8Array> | undefined, StorageError>;
+  /**
+   * Store a body under `blobs/<sha256>`, hashing it as it arrives. Fails with `PolicyLimit` past
+   * `maxBytes` and with `InvalidInput` when the hash is not `expectedSha256`. A failure leaves nothing.
+   */
+  readonly putContent: (
+    body: ReadableStream<Uint8Array>,
+    limits: PutLimits,
+  ) => Effect.Effect<StoredContent, StorageError | InvalidInput | PolicyLimit>;
+  /** Store one upload part under an `uploads/<id>/<n>` key. */
+  readonly putPart: (
+    key: string,
+    body: ReadableStream<Uint8Array>,
+    maxBytes: number,
+  ) => Effect.Effect<StoredContent, StorageError | PolicyLimit>;
+  /** Remove one content object. Succeeds when there is none. */
+  readonly deleteBlob: (key: string) => Effect.Effect<void, StorageError>;
+  /**
+   * Take one object out of reach before its row is deleted: `restore` puts it back, `discard`
+   * removes it for good. `undefined` when there is none. The caller holds the writer lock.
+   */
+  readonly hold: (key: string) => Effect.Effect<HeldBlob | undefined, StorageError>;
+  /** True when the content storage takes writes. It creates a missing blob folder. */
+  readonly contentReady: Effect.Effect<boolean>;
+}
+
+/** An inclusive byte range. */
+export interface ByteRange {
+  readonly start: number;
+  readonly end: number;
+}
+
+export interface PutLimits {
+  readonly maxBytes: number;
+  readonly expectedSha256?: string | undefined;
+}
+
+export interface StoredContent {
+  readonly sha256: string;
+  readonly size: number;
+}
+
+export interface HeldBlob {
+  readonly restore: Effect.Effect<void, StorageError>;
+  readonly discard: Effect.Effect<void, StorageError>;
 }
 
 export class BlobStore extends Context.Service<BlobStore, BlobStoreShape>()(
@@ -119,6 +180,91 @@ export const isDraftObjectKey = (key: string): boolean =>
   key.split("/").every((part) => part !== "" && part !== "." && part !== "..") &&
   !key.includes("\\") &&
   !key.includes("\0");
+
+const SHA256_RE = /^[0-9a-f]{64}$/u;
+const BLOB_KEY_RE = /^blobs\/[0-9a-f]{64}$/u;
+const PART_KEY_RE = /^uploads\/[A-Za-z0-9_-]{8,64}\/[0-9]{1,6}$/u;
+const DERIVATIVE_KEY_RE =
+  /^derivatives\/[A-Za-z0-9_-]{1,64}\/v[1-9][0-9]{0,8}\/[A-Za-z0-9._-]{1,64}$/u;
+
+export const isSha256 = (value: string): boolean => SHA256_RE.test(value);
+
+/** The portable key of a content blob. */
+export const blobKey = (sha256: string): string => `blobs/${sha256}`;
+
+/** The portable key of one upload part. */
+export const partKey = (sessionId: string, index: number): string =>
+  `uploads/${sessionId}/${index}`;
+
+/** True for `blobs/<sha256>`, `uploads/<id>/<n>` and `derivatives/<id>/v<N>/<name>`. */
+export const isContentKey = (key: string): boolean =>
+  BLOB_KEY_RE.test(key) || PART_KEY_RE.test(key) || DERIVATIVE_KEY_RE.test(key);
+
+/** Draft objects and content objects: every key a store call may name. */
+export const isObjectKey = (key: string): boolean => isDraftObjectKey(key) || isContentKey(key);
+
+/** Read a stream to the end. Fails with `PolicyLimit` once it holds more than `maxBytes`. */
+export const collectStream = (
+  body: ReadableStream<Uint8Array>,
+  maxBytes: number,
+): Effect.Effect<Uint8Array, StorageError | PolicyLimit> =>
+  Effect.gen(function* () {
+    const reader = body.getReader();
+    const parts: Array<Uint8Array> = [];
+    let size = 0;
+    const cancel = Effect.ignore(Effect.tryPromise(() => reader.cancel()));
+    for (;;) {
+      const next = yield* Effect.tryPromise({
+        try: () => reader.read(),
+        catch: () => new StorageError({ message: "The upload stream failed." }),
+      }).pipe(Effect.tapError(() => cancel));
+      if (next.done) {
+        break;
+      }
+      size += next.value.byteLength;
+      if (size > maxBytes) {
+        yield* cancel;
+        return yield* new PolicyLimit({ message: "The upload is larger than the blob limit." });
+      }
+      parts.push(next.value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const part of parts) {
+      bytes.set(part, offset);
+      offset += part.byteLength;
+    }
+    return bytes;
+  });
+
+/** A lazy stream over `size` bytes, read `step` bytes at a time with `read(start, end)`. */
+export const rangedStream = (
+  size: number,
+  range: ByteRange | undefined,
+  read: (start: number, end: number) => Effect.Effect<Uint8Array | undefined, StorageError>,
+  step: number,
+): ReadableStream<Uint8Array> => {
+  const last = Math.min(range?.end ?? size - 1, size - 1);
+  let at = range?.start ?? 0;
+  return new ReadableStream<Uint8Array>({
+    pull: async (controller) => {
+      if (at > last) {
+        controller.close();
+        return;
+      }
+      const to = Math.min(at + step - 1, last);
+      const part = await Effect.runPromise(
+        read(at, to).pipe(Effect.orElseSucceed(() => undefined)),
+      );
+      if (part === undefined) {
+        controller.error(new StorageError({ message: "The stored object is unavailable." }));
+        return;
+      }
+      at = to + 1;
+      controller.enqueue(part);
+    },
+  });
+};
 
 /** The portable key of one page. Fails when the page path escapes its version folder. */
 export const portableKey = (
@@ -148,6 +294,10 @@ const fail = (message: string): Effect.Effect<never, StorageError> =>
 /** Fail with `message` unless `key` is a draft object key. */
 const guardKey = (key: string, message: string): Effect.Effect<void, StorageError> =>
   isDraftObjectKey(key) ? Effect.void : fail(message);
+
+/** Fail unless `key` is a content object key. */
+export const guardContentKey = (key: string): Effect.Effect<void, StorageError> =>
+  isContentKey(key) ? Effect.void : fail("Blob key is not a content object key.");
 
 const ESCAPES = "Draft page path escapes storage root.";
 const NOT_A_KEY = "Blob key is not a draft object key.";
@@ -188,6 +338,14 @@ export interface RawBackend {
   ) => Effect.Effect<boolean, StorageError>;
   /** Keys that start with `prefix`, in key order. */
   readonly list: (prefix: string) => Effect.Effect<ReadonlyArray<BlobInfo>, StorageError>;
+  /** Bytes `start..end` (inclusive). Without it, `get` then slice. */
+  readonly getRange?: (
+    key: string,
+    start: number,
+    end: number,
+  ) => Effect.Effect<Uint8Array | undefined, StorageError>;
+  /** Bytes per read of a streamed download. Default 1 MiB. */
+  readonly streamStep?: number;
 }
 
 const unreadable = (): StorageError =>
@@ -319,6 +477,64 @@ export const makePortableBlobStore = (backend: RawBackend): BlobStoreShape => {
         yield* backend.put(key, bytes, yield* Clock.currentTimeMillis);
       }),
     deleteBytes: (key) => Effect.andThen(guardKey(key, NOT_A_KEY), () => backend.delete(key)),
+    head: (key) =>
+      Effect.gen(function* () {
+        yield* guardContentKey(key);
+        const found = yield* backend.head(key);
+        return found === undefined ? undefined : { size: found.size };
+      }),
+    getRange: (key, start, end) =>
+      Effect.gen(function* () {
+        yield* guardContentKey(key);
+        if (backend.getRange !== undefined) {
+          return yield* backend.getRange(key, start, end);
+        }
+        const found = yield* backend.get(key);
+        return found === undefined ? undefined : found.bytes.slice(start, end + 1);
+      }),
+    getStream: (key, range) =>
+      Effect.gen(function* () {
+        const found = yield* store.head(key);
+        return found === undefined
+          ? undefined
+          : rangedStream(
+              found.size,
+              range,
+              (start, end) => store.getRange(key, start, end),
+              backend.streamStep ?? BLOB_CHUNK_BYTES,
+            );
+      }),
+    putContent: (body, limits) =>
+      Effect.gen(function* () {
+        const bytes = yield* collectStream(body, limits.maxBytes);
+        const sha256 = sha256Bytes(bytes);
+        if (limits.expectedSha256 !== undefined && limits.expectedSha256 !== sha256) {
+          return yield* new InvalidInput({ message: "The upload does not match its SHA-256." });
+        }
+        const key = blobKey(sha256);
+        if ((yield* backend.head(key)) === undefined) {
+          yield* backend.put(key, bytes, yield* Clock.currentTimeMillis);
+        }
+        return { sha256, size: bytes.byteLength };
+      }),
+    putPart: (key, body, maxBytes) =>
+      Effect.gen(function* () {
+        yield* guardContentKey(key);
+        const bytes = yield* collectStream(body, maxBytes);
+        yield* backend.put(key, bytes, yield* Clock.currentTimeMillis);
+        return { sha256: sha256Bytes(bytes), size: bytes.byteLength };
+      }),
+    deleteBlob: (key) => Effect.andThen(guardContentKey(key), () => backend.delete(key)),
+    // A portable object is removed after its row. A crash in between leaves an unused object.
+    hold: (key) =>
+      Effect.gen(function* () {
+        yield* guardContentKey(key);
+        const found = yield* backend.head(key);
+        return found === undefined
+          ? undefined
+          : { restore: Effect.void, discard: backend.delete(key) };
+      }),
+    contentReady: Effect.succeed(true),
   };
   return store;
 };
@@ -447,6 +663,34 @@ export const sqlRawBackend = (db: Db): RawBackend => ({
       )
       .pipe(Effect.asVoid),
   delete: (key) => Effect.asVoid(db.run("DELETE FROM blob_objects WHERE key = ?", [key])),
+  // Read only the chunks that hold the range, then cut the first and last chunk to size.
+  getRange: (key, start, end) =>
+    Effect.gen(function* () {
+      const first = Math.floor(start / BLOB_CHUNK_BYTES);
+      const last = Math.floor(end / BLOB_CHUNK_BYTES);
+      const rows = yield* db.all<ChunkRow>(
+        "SELECT seq, chunks, size, sha256, created_at, data FROM blob_objects" +
+          " WHERE key = ? AND seq BETWEEN ? AND ? ORDER BY seq",
+        [key, first, last],
+      );
+      const head = rows[0];
+      if (head === undefined) {
+        return undefined;
+      }
+      const size = Number(head.size);
+      const stop = Math.min(end, size - 1);
+      const out = new Uint8Array(Math.max(0, stop - start + 1));
+      for (const row of rows) {
+        const part = toBytes(row.data);
+        const base = Number(row.seq) * BLOB_CHUNK_BYTES;
+        const from = Math.max(start, base);
+        const to = Math.min(stop, base + part.byteLength - 1);
+        if (to >= from) {
+          out.set(part.subarray(from - base, to - base + 1), from - start);
+        }
+      }
+      return out;
+    }),
   list: (prefix) =>
     Effect.map(
       db.all<{ readonly key: string; readonly size: number | bigint }>(
@@ -474,7 +718,10 @@ export interface R2BucketLike {
     value: ArrayBuffer | Uint8Array | string,
     options?: { readonly onlyIf: { readonly etagDoesNotMatch: string } },
   ) => Promise<unknown>;
-  readonly get: (key: string) => Promise<{
+  readonly get: (
+    key: string,
+    options?: { readonly range: { readonly offset: number; readonly length: number } },
+  ) => Promise<{
     readonly arrayBuffer: () => Promise<ArrayBuffer>;
     readonly uploaded: Date;
   } | null>;
@@ -521,6 +768,17 @@ export const R2BlobStore = (bucket: R2BucketLike): BlobStoreShape =>
         },
         catch: r2Failed,
       }),
+    getRange: (key, start, end) =>
+      Effect.tryPromise({
+        try: async () => {
+          const found = await bucket.get(key, {
+            range: { offset: start, length: end - start + 1 },
+          });
+          return found === null ? undefined : new Uint8Array(await found.arrayBuffer());
+        },
+        catch: r2Failed,
+      }),
+    streamStep: 8 * 1024 * 1024,
     put: (key, bytes) =>
       Effect.tryPromise({ try: () => bucket.put(key, bytes), catch: r2Failed }).pipe(Effect.asVoid),
     delete: (key) =>

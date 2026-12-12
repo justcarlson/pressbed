@@ -123,6 +123,11 @@ const testConfig = (auth: AuthConfig): ServerConfig => ({
   readOnly: false,
   readTimeoutSeconds: 30,
   maxHandlers: 8,
+  blobDir: "",
+  maxBlobBytes: 1024 * 1024,
+  storageQuotaBytes: 0,
+  trashRetentionDays: 30,
+  blobGcGraceSeconds: 172_800,
   previewRenderer: "classic-v1",
 });
 

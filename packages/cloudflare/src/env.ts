@@ -63,7 +63,21 @@ const SUFFIXES = [
   "ALLOWED_LOGINS",
   "AUDIT_HMAC_KEY",
   "PREVIEW_RENDERER",
+  "BLOB_DIR",
+  "MAX_BLOB_BYTES",
+  "STORAGE_QUOTA_BYTES",
+  "TRASH_RETENTION_DAYS",
+  "BLOB_GC_GRACE_SECONDS",
 ] as const;
+
+/** A Worker request body cannot pass 100 MiB, so a larger blob limit cannot be reached. */
+export const WORKER_MAX_BLOB_BYTES = 100 * 1024 * 1024;
+
+const INTEGER_RE = /^[0-9]{1,15}$/u;
+
+/** A non-negative integer setting: `fallback` when blank, `undefined` when it is not a number. */
+const countOf = (text: string, fallback: number): number | undefined =>
+  text === "" ? fallback : INTEGER_RE.test(text) ? Number.parseInt(text, 10) : undefined;
 
 type Suffix = (typeof SUFFIXES)[number];
 type Settings = Readonly<Record<Suffix, string>>;
@@ -125,6 +139,16 @@ const problemOf = (settings: Settings): string | undefined => {
   if (Option.isNone(previewRendererOf(settings))) {
     return "PRESSBED_PREVIEW_RENDERER must be pressbed-v3, pressbed-v2 or classic-v1.";
   }
+  for (const [suffix, text] of [
+    ["MAX_BLOB_BYTES", settings.MAX_BLOB_BYTES],
+    ["STORAGE_QUOTA_BYTES", settings.STORAGE_QUOTA_BYTES],
+    ["TRASH_RETENTION_DAYS", settings.TRASH_RETENTION_DAYS],
+    ["BLOB_GC_GRACE_SECONDS", settings.BLOB_GC_GRACE_SECONDS],
+  ] as const) {
+    if (countOf(text, 0) === undefined) {
+      return `PRESSBED_${suffix} must be a whole number.`;
+    }
+  }
   const hasTeam = settings.ACCESS_TEAM !== "";
   const hasAud = settings.ACCESS_AUD !== "";
   if (hasTeam !== hasAud) {
@@ -180,6 +204,14 @@ export const serverConfigFromEnv = (environ: Environ): ServerConfig => {
     oidc: undefined,
     readTimeoutSeconds: 30,
     maxHandlers: 64,
+    blobDir: "",
+    maxBlobBytes: Math.min(
+      WORKER_MAX_BLOB_BYTES,
+      Math.max(1, countOf(settings.MAX_BLOB_BYTES, WORKER_MAX_BLOB_BYTES) ?? WORKER_MAX_BLOB_BYTES),
+    ),
+    storageQuotaBytes: countOf(settings.STORAGE_QUOTA_BYTES, 0) ?? 0,
+    trashRetentionDays: countOf(settings.TRASH_RETENTION_DAYS, 30) ?? 30,
+    blobGcGraceSeconds: countOf(settings.BLOB_GC_GRACE_SECONDS, 172_800) ?? 172_800,
     previewRenderer: Option.getOrElse(previewRendererOf(settings), () => "pressbed-v3" as const),
   };
 };

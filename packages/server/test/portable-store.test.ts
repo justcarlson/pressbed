@@ -148,7 +148,7 @@ for (const flavour of ["memory", "sql"] as const) {
           const row = yield* db.get<{ readonly value: string }>(
             "SELECT value FROM schema_meta WHERE key = 'user_version'",
           );
-          assert.strictEqual(row?.value, "4");
+          assert.strictEqual(row?.value, "5");
         }),
       ),
     );

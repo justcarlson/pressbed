@@ -88,7 +88,7 @@ describe("startup path rebasing", () => {
             .map((row) => row["quick_check"]),
           ["ok"],
         );
-        assert.strictEqual(db.prepare("PRAGMA user_version").get()?.["user_version"], 4);
+        assert.strictEqual(db.prepare("PRAGMA user_version").get()?.["user_version"], 5);
         db.close();
         yield* Effect.gen(function* () {
           const store = yield* Store;

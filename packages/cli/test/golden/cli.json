@@ -394,7 +394,8 @@
       "apiKey": {
         "id": "<id-56>",
         "name": "parity-key",
-        "expiresAt": null
+        "expiresAt": null,
+        "scope": "rw"
       },
       "token": "<token-57>"
     },
@@ -407,6 +408,7 @@
       "apiKeys": [
         {
           "id": "<id-56>",
+          "scope": "rw",
           "name": "parity-key",
           "createdAt": "<time>",
           "lastUsedAt": null,
@@ -423,6 +425,7 @@
       "apiKeys": [
         {
           "id": "<id-56>",
+          "scope": "rw",
           "name": "parity-key",
           "createdAt": "<time>",
           "lastUsedAt": null,

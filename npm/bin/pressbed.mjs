@@ -6919,7 +6919,7 @@ ${prefix}}`;
       let expiresAt = 0;
       let exit3;
       let current;
-      const join24 = (fiber3, run10) => {
+      const join25 = (fiber3, run10) => {
         run10.awaiters++;
         onExitUnsafe(fiber3, () => {
           if (--run10.awaiters > 0 || run10.done) return;
@@ -6930,7 +6930,7 @@ ${prefix}}`;
       };
       return [withFiber((fiber3) => {
         if (current !== void 0) {
-          return fiber3 === current.fiber ? fiberJoin(current.fiber) : join24(fiber3, current);
+          return fiber3 === current.fiber ? fiberJoin(current.fiber) : join25(fiber3, current);
         }
         if (exit3 !== void 0 && (expiresAt === Infinity || fiber3.getRef(ClockRef).currentTimeMillisUnsafe() < expiresAt)) {
           return exit3;
@@ -6943,7 +6943,7 @@ ${prefix}}`;
           done: false
         };
         current = run10;
-        const joined = join24(fiber3, run10);
+        const joined = join25(fiber3, run10);
         run10.fiber.evaluate(onExitPrimitive(self, (exit_) => {
           run10.done = true;
           if (current !== run10) return;
@@ -7453,8 +7453,8 @@ ${prefix}}`;
       const runFork3 = runForkWith(context3);
       return (effect2, options3) => {
         const fiber3 = runFork3(effect2, options3);
-        return new Promise((resolve14) => {
-          fiber3.addObserver((exit3) => resolve14(exit3));
+        return new Promise((resolve15) => {
+          fiber3.addObserver((exit3) => resolve15(exit3));
         });
       };
     };
@@ -19711,8 +19711,8 @@ function withDecode(fastDecode, decodeEffect3) {
     return (detailed ??= decodeEffect3())(input, options3);
   };
 }
-function lazyParser(resolve14, ast, operation) {
-  const entry = resolve14(ast);
+function lazyParser(resolve15, ast, operation) {
+  const entry = resolve15(ast);
   if (entry.compiled === void 0 || Object.hasOwn(entry, operation)) {
     return entry[operation];
   }
@@ -19756,10 +19756,10 @@ var init_compilerRegistry = __esm({
     CompilerEntry = class extends InterpretedEntry {
       compiled;
       resolve;
-      constructor(ast, compiled, resolve14) {
+      constructor(ast, compiled, resolve15) {
         super(ast);
         this.compiled = compiled;
-        this.resolve = resolve14;
+        this.resolve = resolve15;
       }
       save(key5, value3) {
         Object.defineProperty(this, key5, {
@@ -21968,9 +21968,9 @@ function toStandardSchemaV1(self, options3) {
     if (exit3) {
       return makeStandardResult(exit3);
     }
-    return new Promise((resolve14) => {
+    return new Promise((resolve15) => {
       fiber3.addObserver((exit4) => {
-        resolve14(makeStandardResult(exit4));
+        resolve15(makeStandardResult(exit4));
       });
     });
   };
@@ -33173,8 +33173,8 @@ var init_Stream = __esm({
           }
         },
         pull() {
-          return new Promise((resolve14) => {
-            currentResolve = resolve14;
+          return new Promise((resolve15) => {
+            currentResolve = resolve15;
             latch.openUnsafe();
           });
         },
@@ -33224,7 +33224,7 @@ var init_Stream = __esm({
         return {
           async next() {
             if (reading) {
-              await new Promise((resolve14) => queuedReads.push(resolve14));
+              await new Promise((resolve15) => queuedReads.push(resolve15));
             }
             reading = true;
             try {
@@ -51380,7 +51380,10 @@ var AUDIT_ACTIONS = [
   "archive",
   "unarchive",
   "add_tag",
-  "remove_tag"
+  "remove_tag",
+  "trash",
+  "restore",
+  "purge"
 ];
 var AUDIT_DETAIL_KEYS = [
   "client.address",
@@ -51835,9 +51838,9 @@ var hasRawMetaRefresh = (doc) => {
 };
 var LEADING_C0 = /^[^!-\u{10ffff}]+/u;
 var IPV_FUTURE = /^[vV][a-fA-F0-9]+\..+$/su;
-var bracketedHostOk = (hostname2) => {
-  if (hostname2.startsWith("v") || hostname2.startsWith("V")) return IPV_FUTURE.test(hostname2);
-  return hostname2.includes(":") && Predicate_exports.isNotUndefined(normalizeIp(hostname2));
+var bracketedHostOk = (hostname3) => {
+  if (hostname3.startsWith("v") || hostname3.startsWith("V")) return IPV_FUTURE.test(hostname3);
+  return hostname3.includes(":") && Predicate_exports.isNotUndefined(normalizeIp(hostname3));
 };
 var checkNetloc = (netloc) => new RegExp("^\\p{ASCII}*$", "u").test(netloc) || !/[/?#@:]/u.test(netloc.replace(/[@:#?]/gu, "").normalize("NFKC"));
 var parseUrlHost = (url) => {
@@ -51857,8 +51860,8 @@ var parseUrlHost = (url) => {
   }
   if (host === "") return { scheme, hostname: void 0 };
   const percent = host.indexOf("%");
-  const hostname2 = percent < 0 ? host.toLowerCase() : host.slice(0, percent).toLowerCase() + host.slice(percent);
-  return { scheme, hostname: hostname2 };
+  const hostname3 = percent < 0 ? host.toLowerCase() : host.slice(0, percent).toLowerCase() + host.slice(percent);
+  return { scheme, hostname: hostname3 };
 };
 var formatBytes = (size8) => {
   const [scale, unit] = size8 >= 1024 * 1024 ? [1024 * 1024, "MiB"] : [1024, "KiB"];
@@ -53632,9 +53635,9 @@ var safeLinkDestination = (destination) => {
   }
   const parsed = urlsplit(destination);
   if (Predicate_exports.isUndefined(parsed)) return false;
-  const hostname2 = hostnameOf(parsed.netloc);
+  const hostname3 = hostnameOf(parsed.netloc);
   if (!portOk(parsed.netloc)) return false;
-  return (parsed.scheme === "http" || parsed.scheme === "https") && parsed.netloc !== "" && Predicate_exports.isNotUndefined(hostname2);
+  return (parsed.scheme === "http" || parsed.scheme === "https") && parsed.netloc !== "" && Predicate_exports.isNotUndefined(hostname3);
 };
 var anchor = (destination, label) => `<a href="${htmlEscape(destination)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
 var scanMarkdownLinks = (text2) => {
@@ -67629,6 +67632,7 @@ import {
   unlinkSync,
   writeFileSync
 } from "node:fs";
+import { hostname, userInfo } from "node:os";
 import { dirname as dirname6, join as join17, resolve as resolve9 } from "node:path";
 
 // packages/cli/src/args.ts
@@ -67706,6 +67710,21 @@ var isParsed = (value3) => typeof value3 !== "string";
 // packages/cli/src/base.ts
 var CLI_VERSION = "0.7.0";
 var USER_AGENT = `pressbed/${CLI_VERSION}`;
+var headerSafe = (value3) => value3.replace(/[^\x20-\x7e]/gu, "?").trim().slice(0, 120);
+var provenanceHeaders = (ctx2) => {
+  const named = Effect_exports.runSync(
+    envVar(ctx2, "AGENT").pipe(Effect_exports.catch(() => Effect_exports.succeed("")))
+  ).trim();
+  const user = Option_exports.getOrElse(
+    tryOption(() => userInfo().username),
+    () => "unknown"
+  );
+  const agent = headerSafe(named === "" ? `${user}@${hostname()}` : named);
+  return {
+    "X-Pressbed-Agent": agent === "" ? "unknown" : agent,
+    "X-Pressbed-Source": "cli"
+  };
+};
 var EXIT_OK2 = 0;
 var EXIT_FAILED2 = 1;
 var EXIT_USAGE2 = 2;
@@ -67971,7 +67990,7 @@ var parseDraftRef2 = (value3, baseUrl2) => Effect_exports.gen(function* () {
     if (url === void 0) return yield* configFailure(`Not a valid URL: ${value3}`);
     const tail2 = draftTail(value3, url, baseUrl2);
     if (!isStr(tail2)) return yield* tail2;
-    const found = /^\/d\/([^/]+)/u.exec(tail2) ?? (baseUrl2 === void 0 ? /(?:^|\/)d\/([^/]+)/u.exec(tail2) : null);
+    const found = /^\/[df]\/([^/]+)/u.exec(tail2) ?? (baseUrl2 === void 0 ? /(?:^|\/)[df]\/([^/]+)/u.exec(tail2) : null);
     if (found === null) return yield* configFailure(`${value3} is not a Pressbed draft URL.`);
     ref2 = found[1] ?? "";
   }
@@ -67985,8 +68004,10 @@ import { existsSync as existsSync4, lstatSync as lstatSync2, readFileSync as rea
 import { join as join21 } from "node:path";
 
 // packages/cli/src/http.ts
+import { createWriteStream } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
+import { createHash as createHash7 } from "node:crypto";
 var MAX_BODY = 64 * 1024 * 1024;
 var send2 = (req) => Effect_exports.callback((resume) => {
   const url = new URL(req.url);
@@ -68037,7 +68058,80 @@ var send2 = (req) => Effect_exports.callback((resume) => {
     resume(Effect_exports.fail(new NetError({ message: "request timed out" })));
   });
   call3.on("error", (problem) => resume(Effect_exports.fail(new NetError({ message: problem.message }))));
-  call3.end(body);
+  if (req.stream === void 0) {
+    call3.end(body);
+  } else {
+    req.stream.on("error", () => call3.destroy());
+    req.stream.pipe(call3);
+  }
+  return Effect_exports.sync(() => call3.destroy());
+});
+var download = (url, headers, file2, timeoutMs = 6e4) => Effect_exports.callback((resume) => {
+  const target = new URL(url);
+  const open3 = target.protocol === "https:" ? httpsRequest : httpRequest;
+  const call3 = open3(
+    target,
+    { method: "GET", headers: { "User-Agent": USER_AGENT, ...headers } },
+    (response) => {
+      const flat = {};
+      for (const [name, value3] of Object.entries(response.headers))
+        flat[name] = Array.isArray(value3) ? value3.join(", ") : value3 ?? "";
+      const status = response.statusCode ?? 0;
+      if (status !== 200) {
+        const chunks3 = [];
+        response.on("data", (chunk) => chunks3.push(chunk));
+        response.on(
+          "end",
+          () => resume(
+            Effect_exports.succeed({
+              status,
+              headers: flat,
+              sha256: "",
+              size: 0,
+              text: Buffer.concat(chunks3).subarray(0, 8192).toString("utf8")
+            })
+          )
+        );
+        response.on(
+          "error",
+          () => resume(Effect_exports.fail(new NetError({ message: "response failed" })))
+        );
+        return;
+      }
+      const hash2 = createHash7("sha256");
+      const sink = createWriteStream(file2, { flags: "wx", mode: 420 });
+      let size8 = 0;
+      response.on("data", (chunk) => {
+        hash2.update(chunk);
+        size8 += chunk.length;
+      });
+      response.on("error", () => {
+        sink.destroy();
+        resume(Effect_exports.fail(new NetError({ message: "download failed" })));
+      });
+      response.on("aborted", () => {
+        sink.destroy();
+        resume(Effect_exports.fail(new NetError({ message: "download was cut short" })));
+      });
+      sink.on("error", (problem) => {
+        call3.destroy();
+        resume(Effect_exports.fail(new NetError({ message: problem.message })));
+      });
+      sink.on(
+        "finish",
+        () => resume(
+          Effect_exports.succeed({ status, headers: flat, sha256: hash2.digest("hex"), size: size8, text: "" })
+        )
+      );
+      response.pipe(sink);
+    }
+  );
+  call3.setTimeout(timeoutMs, () => {
+    call3.destroy();
+    resume(Effect_exports.fail(new NetError({ message: "request timed out" })));
+  });
+  call3.on("error", (problem) => resume(Effect_exports.fail(new NetError({ message: problem.message }))));
+  call3.end();
   return Effect_exports.sync(() => call3.destroy());
 });
 var sendJson = (url, req = {}) => send2({
@@ -68056,7 +68150,7 @@ var bodyText2 = (result4) => result4.body.toString("utf8");
 
 // packages/cli/src/manage.ts
 import { closeSync as closeSync2, constants as constants2, existsSync as existsSync3, mkdirSync as mkdirSync2, openSync as openSync2, rmSync as rmSync2, writeSync } from "node:fs";
-import { hostname } from "node:os";
+import { hostname as hostname2 } from "node:os";
 import { join as join20, parse as parse8, relative, resolve as resolve11, sep as sep3 } from "node:path";
 
 // packages/cli/src/state.ts
@@ -68571,8 +68665,12 @@ var uploadCategory = (status) => CATEGORIES2[status] ?? (status >= 500 ? "server
 var uploadFailure = (category, detail, extra = {}) => failure(category, `Upload failed (${category}): ${detail}`, { ...extra, detail });
 var protocolFailure = (detail = "server returned an invalid success response") => uploadFailure("protocol", detail);
 var MAX_ATTEMPTS = 3;
-var callUpload = (base, token2, payload) => {
-  const headers = { "Idempotency-Key": tokenUrlsafe(32), "User-Agent": USER_AGENT };
+var callUpload = (ctx2, base, token2, payload) => {
+  const headers = {
+    "Idempotency-Key": tokenUrlsafe(32),
+    "User-Agent": USER_AGENT,
+    ...provenanceHeaders(ctx2)
+  };
   const once = (attemptNo) => {
     const retry6 = (delayMs) => Effect_exports.sleep(Duration_exports.millis(delayMs)).pipe(Effect_exports.flatMap(() => once(attemptNo + 1)));
     const backoff = 250 * 2 ** (attemptNo - 1);
@@ -68835,7 +68933,7 @@ var publishLocked = (ctx2, input) => Effect_exports.gen(function* () {
     Object.assign(payload, input.sharing);
     if (tags !== void 0) payload["tags"] = tags;
     if (input.favorite) payload["favorite"] = true;
-    return yield* callUpload(base, token2, payload);
+    return yield* callUpload(ctx2, base, token2, payload);
   });
   const explicit = input.explicitDraftId !== void 0;
   const raw2 = yield* uploadOnce(draftId).pipe(
@@ -68995,7 +69093,7 @@ var uploadMain = (ctx2, argv) => {
 
 // packages/cli/src/manage.ts
 var MANAGEMENT_COMMANDS = new Set(
-  "auth whoami list history keys disable enable delete themes typography check favorite unfavorite download share tag archive unarchive".split(
+  "auth whoami list history keys disable enable delete trash restore purge themes typography check favorite unfavorite download share tag archive unarchive".split(
     " "
   )
 );
@@ -69003,6 +69101,7 @@ var HELP2 = `usage: pressbed COMMAND [options]
 Commands: ${[...MANAGEMENT_COMMANDS].join(", ")}.
 `;
 var GENERIC = "Request failed. Check credentials, configuration, and connectivity.";
+var KEY_SCOPES = ["ro", "rw", "worker"];
 var LIST_VIEWS = ["active", "favorites", "living", "shared", "archived", "all"];
 var LIST_SORTS = ["updated", "living", "favorited", "created", "title", "relevance"];
 var generic = () => failure("management", GENERIC);
@@ -69027,7 +69126,7 @@ var SPECS = {
   check: spec(opts("one", "slug", "files-json"), [{ name: "file", optional: true }]),
   disable: spec(opts("one", "reason"), DRAFT),
   ...Object.fromEntries(
-    "history enable delete favorite unfavorite archive unarchive".split(" ").map((name) => [name, spec([], DRAFT)])
+    "history enable delete trash restore purge favorite unfavorite archive unarchive".split(" ").map((name) => [name, spec([], DRAFT)])
   ),
   download: spec(opts("flag", "print-source"), DRAFT),
   share: spec(
@@ -69051,7 +69150,7 @@ var SPECS = {
   "auth set": spec([], [{ name: "key", optional: true }]),
   "auth logout": spec(),
   "keys list": spec(),
-  "keys create": spec([], [{ name: "name" }]),
+  "keys create": spec([choice("scope", KEY_SCOPES)], [{ name: "name" }]),
   "keys revoke": spec([], [{ name: "key_id" }])
 };
 var ACTIONS = {
@@ -69088,7 +69187,8 @@ var makeRequest = (ctx2, base) => (req) => Effect_exports.gen(function* () {
   const reply = yield* sendJson(base + req.path, {
     method: req.method,
     token: credential2,
-    payload: req.payload
+    payload: req.payload,
+    ...req.headers === void 0 ? {} : { headers: req.headers }
   });
   const text2 = bodyText2(reply);
   if (reply.status >= 300)
@@ -69098,7 +69198,7 @@ var makeRequest = (ctx2, base) => (req) => Effect_exports.gen(function* () {
   if (!isRec2(data)) return yield* configFailure("Server returned an invalid response.");
   return data;
 });
-var defaultClientName = () => `pressbed CLI on ${hostname().slice(0, 60) || "this computer"}`;
+var defaultClientName = () => `pressbed CLI on ${hostname2().slice(0, 60) || "this computer"}`;
 var keyIsSafe = (key5) => isStr(key5) && key5 !== "" && !/\s/u.test(key5) && controlFree(key5);
 var deviceLogin = (ctx2, request3, clientName, onBadKey) => Effect_exports.gen(function* () {
   const started = yield* request3("/api/auth/cli/start", "POST", { clientName });
@@ -69499,7 +69599,13 @@ var keysCommand = (job) => Effect_exports.gen(function* () {
   const arg = job.parsed.pos[0] ?? "";
   if (job.action === "list") return done4(job, yield* call2(job, "/api/api-keys"));
   if (job.action === "create")
-    return done4(job, yield* call2(job, "/api/api-keys", "POST", { name: arg }));
+    return done4(
+      job,
+      yield* call2(job, "/api/api-keys", "POST", {
+        name: arg,
+        scope: one(job.parsed, "scope") ?? "rw"
+      })
+    );
   if (!DRAFT_ID_RE2.test(arg)) return yield* configFailure("API key ID is invalid.");
   return done4(job, yield* call2(job, `/api/api-keys/${arg}/revoke`, "POST", {}));
 });
@@ -69543,6 +69649,23 @@ var tagCommand = (job) => Effect_exports.gen(function* () {
 var DRAFT_ACTIONS = {
   history: () => ({ path: "", method: "GET" }),
   delete: () => ({ path: "", method: "DELETE" }),
+  trash: (draft) => ({
+    path: "/trash",
+    method: "POST",
+    payload: {},
+    message: `Moved ${draft} to the trash. Restore it with: pressbed restore ${draft}`
+  }),
+  restore: (draft) => ({
+    path: "/restore",
+    method: "POST",
+    payload: {},
+    message: `Restored ${draft} from the trash.`
+  }),
+  purge: (draft) => ({
+    path: "/purge",
+    method: "DELETE",
+    message: `Deleted ${draft} for good. Its stored bytes go at the next sweep.`
+  }),
   enable: (_draft, reason) => ({ path: "/enable", method: "POST", payload: { reason } }),
   disable: (_draft, reason) => ({ path: "/disable", method: "POST", payload: { reason } }),
   archive: (draft) => ({
@@ -69892,9 +70015,394 @@ var skillMain = (ctx2, argv) => {
   );
 };
 
+// packages/cli/src/files.ts
+import { createHash as createHash8, randomBytes as randomBytes4 } from "node:crypto";
+import { createReadStream, createWriteStream as createWriteStream2, mkdtempSync, renameSync as renameSync3, rmSync as rmSync3 } from "node:fs";
+import { tmpdir as tmpdir2 } from "node:os";
+import { basename as basename4, dirname as dirname7, extname, join as join22, resolve as resolve12 } from "node:path";
+var FILE_COMMANDS = /* @__PURE__ */ new Set(["put", "get"]);
+var PART_BYTES = 8 * 1024 * 1024;
+var UPLOAD_TIMEOUT_MS = 10 * 6e4;
+var PUT_USAGE = `usage: pressbed put FILE|- [options]
+Store a file or media file and make a file draft of it. Use - to read standard input.
+  --title TEXT --description TEXT --slug NAME --tag TAG (repeatable) --mime TYPE
+  --visibility ${VISIBILITIES2.join("|")} --workspace NAME
+  --draft            keep it private (the same as --visibility private)
+  --expires WHEN     an ISO time, or a span such as 90m, 12h, 7d or 2w
+  --json --base-url URL
+`;
+var GET_USAGE = `usage: pressbed get URL|REF [-o PATH] [options]
+Save a file draft, or the source of a page draft, to disk. It checks the SHA-256 when the server sends one.
+  -o, --output PATH  a file name, or a folder. Default: the file name of the draft.
+  --json --base-url URL
+`;
+var COMMON3 = [
+  { names: ["--base-url", "--api-url"], kind: "one" },
+  ...opts("flag", "json", "allow-insecure-http")
+];
+var PUT_SPEC = {
+  opts: [
+    ...COMMON3,
+    ...opts("one", "title", "description", "slug", "mime", "workspace", "expires"),
+    ...opts("many", "tag"),
+    ...opts("flag", "draft"),
+    { names: ["--visibility"], kind: "one", choices: VISIBILITIES2 }
+  ],
+  positionals: [{ name: "file" }]
+};
+var GET_SPEC = {
+  opts: [...COMMON3, { names: ["--output", "-o"], kind: "one" }],
+  positionals: [{ name: "target" }]
+};
+var MIME_BY_EXTENSION = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".svg": "image/svg+xml",
+  ".mp4": "video/mp4",
+  ".m4v": "video/mp4",
+  ".mov": "video/quicktime",
+  ".webm": "video/webm",
+  ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+  ".flac": "audio/flac",
+  ".pdf": "application/pdf",
+  ".zip": "application/zip",
+  ".json": "application/json",
+  ".csv": "text/csv",
+  ".txt": "text/plain",
+  ".md": "text/markdown",
+  ".html": "text/html"
+};
+var mimeFor = (name) => MIME_BY_EXTENSION[extname(name).toLowerCase()] ?? "application/octet-stream";
+var SPANS = {
+  s: 1e3,
+  m: 6e4,
+  h: 36e5,
+  d: 864e5,
+  w: 6048e5
+};
+var expiryOf2 = (text2) => {
+  const span2 = /^(\d{1,6})([smhdw])$/u.exec(text2.trim());
+  return span2 === null ? text2.trim() : new Date(Date.now() + Number(span2[1]) * (SPANS[span2[2] ?? "s"] ?? 1e3)).toISOString();
+};
+var tokenFor = (ctx2, base, optional7) => lookupApiKey(ctx2, base).pipe(
+  Effect_exports.catchIf(
+    (problem) => optional7 && problem.code === "missing_token",
+    () => Effect_exports.succeed("")
+  )
+);
+var hashFile = (file2) => Effect_exports.callback((resume) => {
+  const hash2 = createHash8("sha256");
+  let size8 = 0;
+  const input = createReadStream(file2);
+  input.on("data", (chunk) => {
+    hash2.update(chunk);
+    size8 += chunk.length;
+  });
+  input.on(
+    "error",
+    (problem) => resume(Effect_exports.fail(configFailure(`Cannot read ${file2}: ${problem.message}`)))
+  );
+  input.on("end", () => resume(Effect_exports.succeed({ sha256: hash2.digest("hex"), size: size8 })));
+  return Effect_exports.sync(() => input.destroy());
+});
+var spoolStdin = () => Effect_exports.gen(function* () {
+  const dir = yield* attempt3(
+    () => mkdtempSync(join22(tmpdir2(), "pressbed-put-")),
+    () => configFailure("Cannot make a temporary folder for standard input.")
+  );
+  const file2 = join22(dir, "stdin");
+  yield* Effect_exports.callback((resume) => {
+    const sink = createWriteStream2(file2, { mode: 384 });
+    process.stdin.on(
+      "error",
+      () => resume(Effect_exports.fail(configFailure("Cannot read standard input.")))
+    );
+    sink.on(
+      "error",
+      () => resume(Effect_exports.fail(configFailure("Cannot write the temporary file.")))
+    );
+    sink.on("finish", () => resume(Effect_exports.void));
+    process.stdin.pipe(sink);
+    return Effect_exports.sync(() => sink.destroy());
+  }).pipe(Effect_exports.onError(() => Effect_exports.sync(() => dropFolder(dir))));
+  return { dir, file: file2 };
+});
+var dropFolder = (dir) => {
+  tryOption(() => rmSync3(dir, { recursive: true, force: true }));
+};
+var dropFile = (file2) => {
+  tryOption(() => rmSync3(file2, { force: true }));
+};
+var jsonReply = (reply, token2) => {
+  if (reply.status >= 300)
+    return Effect_exports.fail(
+      configFailure(
+        `Upload failed (${reply.status}): ${errorDetail(reply.status, bodyText2(reply), token2).detail}`
+      )
+    );
+  const data = jsonOf(bodyText2(reply));
+  return isRec2(data) ? Effect_exports.succeed(data) : Effect_exports.fail(configFailure("Server returned an invalid response."));
+};
+var putRange = (url, token2, file2, start, length3, mime) => Effect_exports.suspend(
+  () => send2({
+    url,
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${token2}`,
+      "Content-Type": mime,
+      "Content-Length": String(length3)
+    },
+    timeoutMs: UPLOAD_TIMEOUT_MS,
+    ...length3 === 0 ? { body: "" } : { stream: createReadStream(file2, { start, end: start + length3 - 1 }) }
+  })
+).pipe(Effect_exports.retry({ times: 2 }));
+var storeFile = (ctx2, base, token2, file2, mime) => Effect_exports.gen(function* () {
+  const request3 = makeRequest(ctx2, base);
+  const { sha256: sha2563, size: size8 } = yield* hashFile(file2);
+  const known = yield* request3({
+    path: "/api/blobs/check",
+    method: "POST",
+    payload: { blobs: [{ sha256: sha2563, sizeBytes: size8 }] }
+  });
+  const present = Array.isArray(known["present"]) && known["present"].includes(sha2563);
+  if (present) return { sha256: sha2563, size: size8, sent: false };
+  if (size8 <= PART_BYTES) {
+    const reply = yield* putRange(`${base}/api/blobs/${sha2563}`, token2, file2, 0, size8, mime);
+    yield* jsonReply(reply, token2);
+    return { sha256: sha2563, size: size8, sent: true };
+  }
+  const opened = yield* request3({
+    path: "/api/uploads/sessions",
+    method: "POST",
+    payload: { sha256: sha2563, totalBytes: size8, mimeType: mime }
+  });
+  const id2 = strOf(opened["id"]) ?? "";
+  const partBytes = typeof opened["partBytes"] === "number" ? opened["partBytes"] : PART_BYTES;
+  if (id2 === "" || partBytes < 1)
+    return yield* configFailure("The server did not open an upload.");
+  const parts2 = Math.ceil(size8 / partBytes);
+  for (let index2 = 0; index2 < parts2; index2 += 1) {
+    const start = index2 * partBytes;
+    const reply = yield* putRange(
+      `${base}/api/uploads/sessions/${id2}/parts/${index2}`,
+      token2,
+      file2,
+      start,
+      Math.min(partBytes, size8 - start),
+      mime
+    );
+    yield* jsonReply(reply, token2);
+    ctx2.err(`Sent part ${index2 + 1} of ${parts2}
+`);
+  }
+  yield* request3({ path: `/api/uploads/sessions/${id2}/complete`, method: "POST", payload: {} });
+  return { sha256: sha2563, size: size8, sent: true };
+});
+var putPayload = (parsed, name, mime) => Effect_exports.gen(function* () {
+  const payload = {
+    filename: name,
+    mimeType: mime
+  };
+  for (const key5 of ["title", "description", "slug", "workspace"]) {
+    const value3 = one(parsed, key5);
+    if (value3 !== void 0) payload[key5] = value3;
+  }
+  const slug = one(parsed, "slug");
+  const slugBad = slug === void 0 ? void 0 : slugProblem2(slug);
+  if (slugBad !== void 0) return yield* configFailure(slugBad, EXIT_USAGE2);
+  const visibility = flag(parsed, "draft") ? "private" : one(parsed, "visibility");
+  if (visibility !== void 0) payload["visibility"] = visibility;
+  if (many(parsed, "tag").length > 0) {
+    const tags = parseTags(many(parsed, "tag"));
+    if (typeof tags === "string") return yield* configFailure(tags, EXIT_USAGE2);
+    payload["tags"] = tags;
+  }
+  const expires = one(parsed, "expires");
+  if (expires !== void 0) payload["expiresAt"] = expiryOf2(expires);
+  return payload;
+});
+var putCommand = (ctx2, parsed) => Effect_exports.gen(function* () {
+  const json2 = flag(parsed, "json");
+  if (flag(parsed, "draft") && one(parsed, "visibility") !== void 0)
+    return yield* configFailure("Use --draft or --visibility, not both.", EXIT_USAGE2);
+  const flagged = one(parsed, "base-url");
+  const base = yield* baseUrlFor(
+    ctx2,
+    flagged === "" ? void 0 : flagged,
+    flag(parsed, "allow-insecure-http")
+  );
+  const source = parsed.pos[0] ?? "";
+  const spooled = source === "-" ? yield* spoolStdin() : void 0;
+  const run10 = Effect_exports.gen(function* () {
+    const file2 = spooled === void 0 ? resolve12(ctx2.cwd, expandUser(ctx2, source)) : spooled.file;
+    if (!isFile3(file2)) return yield* configFailure(`${source} is not a file.`, EXIT_USAGE2);
+    const name = spooled === void 0 ? basename4(file2) : one(parsed, "title") ?? "stdin";
+    const mime = one(parsed, "mime") ?? mimeFor(name);
+    const basePayload = yield* putPayload(parsed, name, mime);
+    const token2 = yield* tokenFor(ctx2, base, false);
+    const stored = yield* storeFile(ctx2, base, token2, file2, mime);
+    const payload = { sha256: stored.sha256, ...basePayload };
+    const made = yield* makeRequest(
+      ctx2,
+      base
+    )({
+      path: "/api/files",
+      method: "POST",
+      payload,
+      headers: provenanceHeaders(ctx2)
+    });
+    const draft = recOf(made["draft"]);
+    if (json2)
+      emitJson(ctx2, {
+        ok: true,
+        sha256: stored.sha256,
+        sizeBytes: stored.size,
+        uploaded: stored.sent,
+        draft
+      });
+    else {
+      ctx2.out(`${strOf(draft["publicUrl"]) ?? ""}
+`);
+      ctx2.err(
+        `${name}: ${formatBytes2(stored.size)}${stored.sent ? "" : " (the server already held these bytes)"}
+`
+      );
+    }
+    return EXIT_OK2;
+  });
+  return yield* run10.pipe(
+    Effect_exports.ensuring(
+      Effect_exports.sync(() => spooled === void 0 ? void 0 : dropFolder(spooled.dir))
+    )
+  );
+});
+var sourcePaths = (value3, base) => Effect_exports.gen(function* () {
+  const target = value3.trim();
+  if (!target.includes("://")) {
+    const ref3 = target.toLowerCase();
+    if (!DRAFT_REF_RE3.test(ref3))
+      return yield* configFailure("File ID or URL is invalid.", EXIT_USAGE2);
+    return [ref3, [`/f/${ref3}`, `/d/${ref3}/raw`]];
+  }
+  const url = Option_exports.getOrUndefined(tryOption(() => new URL(target)));
+  if (url === void 0 || originOf2(target) !== originOf2(base))
+    return yield* configFailure(`${target} does not match configured Pressbed server ${base}.`);
+  const prefix = new URL(base).pathname.replace(/\/+$/u, "");
+  const found = /^\/(f|d)\/([^/]+)/u.exec(url.pathname.slice(prefix.length));
+  const ref2 = (found?.[2] ?? "").toLowerCase();
+  if (found === null || !DRAFT_REF_RE3.test(ref2))
+    return yield* configFailure(`${target} is not a Pressbed file or draft URL.`);
+  return found[1] === "f" ? [ref2, [`/f/${ref2}`]] : [ref2, [`/f/${ref2}`, `/d/${ref2}/raw`]];
+});
+var dispositionName = (header, fallback) => {
+  const quoted2 = /filename="([^"]{1,200})"/u.exec(header ?? "")?.[1];
+  const clean2 = basename4(quoted2 ?? "").replace(/[^A-Za-z0-9._ -]/gu, "_");
+  return clean2 === "" || clean2 === "." || clean2 === ".." ? fallback : clean2;
+};
+var getCommand = (ctx2, parsed) => Effect_exports.gen(function* () {
+  const json2 = flag(parsed, "json");
+  const flagged = one(parsed, "base-url");
+  const base = yield* baseUrlFor(
+    ctx2,
+    flagged === "" ? void 0 : flagged,
+    flag(parsed, "allow-insecure-http")
+  );
+  const token2 = yield* tokenFor(ctx2, base, true);
+  const [ref2, paths] = yield* sourcePaths(parsed.pos[0] ?? "", base);
+  const output = one(parsed, "output");
+  const given = output === void 0 ? void 0 : resolve12(ctx2.cwd, expandUser(ctx2, output));
+  if (given !== void 0 && !isDirectory2(given) && !isDirectory2(dirname7(given)))
+    return yield* configFailure(`The folder ${dirname7(given)} does not exist.`, EXIT_USAGE2);
+  const headers = token2 === "" ? {} : { Authorization: `Bearer ${token2}` };
+  let saved;
+  let last2;
+  for (const path of paths) {
+    const folder = given === void 0 ? ctx2.cwd : isDirectory2(given) ? given : dirname7(given);
+    const stage = join22(folder, `.pressbed-${randomBytes4(6).toString("hex")}.part`);
+    const got = yield* download(base + path, headers, stage).pipe(
+      Effect_exports.onError(() => Effect_exports.sync(() => dropFile(stage)))
+    );
+    if (got.status === 404 && path !== paths[paths.length - 1]) {
+      continue;
+    }
+    if (got.status !== 200) {
+      last2 = `Download failed (${got.status}): ${errorDetail(got.status, got.text, token2).detail}`;
+      dropFile(stage);
+      break;
+    }
+    const announced = /^(?:W\/)?"?([0-9a-f]{64})"?$/u.exec(got.headers["etag"] ?? "")?.[1];
+    if (announced !== void 0 && announced !== got.sha256) {
+      dropFile(stage);
+      return yield* configFailure(
+        "The downloaded bytes do not match the SHA-256 of the server. Nothing was saved."
+      );
+    }
+    const name = dispositionName(got.headers["content-disposition"], ref2);
+    const target = given === void 0 || isDirectory2(given) ? join22(folder, name) : given;
+    if (taken(target)) {
+      dropFile(stage);
+      return yield* configFailure(
+        `${target} already exists. Choose another -o path.`,
+        EXIT_USAGE2
+      );
+    }
+    yield* attempt3(
+      () => renameSync3(stage, target),
+      () => failure("filesystem", `Cannot save ${target}.`)
+    );
+    saved = {
+      path: target,
+      sha256: got.sha256,
+      size: got.size,
+      verified: announced !== void 0
+    };
+    break;
+  }
+  if (saved === void 0) return yield* configFailure(last2 ?? `Nothing found for ${ref2}.`);
+  if (json2) emitJson(ctx2, { ok: true, ...saved });
+  else {
+    ctx2.out(`${saved.path}
+`);
+    ctx2.err(
+      `${formatBytes2(saved.size)} saved, sha256 ${saved.sha256}${saved.verified ? " (verified)" : ""}
+`
+    );
+  }
+  return EXIT_OK2;
+});
+var filesMain = (ctx2, argv) => {
+  const name = argv[0] ?? "";
+  const put3 = name === "put";
+  const parsed = parseArgv(argv.slice(1), put3 ? PUT_SPEC : GET_SPEC);
+  if (!isParsed(parsed)) {
+    ctx2.err(`${put3 ? PUT_USAGE : GET_USAGE}pressbed ${name}: error: ${parsed}
+`);
+    return Effect_exports.succeed(EXIT_USAGE2);
+  }
+  if (flag(parsed, "help")) {
+    ctx2.out(put3 ? PUT_USAGE : GET_USAGE);
+    return Effect_exports.succeed(EXIT_OK2);
+  }
+  const json2 = flag(parsed, "json");
+  return (put3 ? putCommand(ctx2, parsed) : getCommand(ctx2, parsed)).pipe(
+    Effect_exports.catchTag(
+      "NetError",
+      (problem) => Effect_exports.fail(failure("network", `Request failed: ${problem.message}`))
+    ),
+    Effect_exports.catch((problem) => Effect_exports.succeed(emitFailure(ctx2, json2, problem)))
+  );
+};
+
 // packages/cli/src/init.ts
 import { chmodSync as chmodSync2, existsSync as existsSync5, readFileSync as readFileSync6 } from "node:fs";
-import { join as join22, resolve as resolve12 } from "node:path";
+import { join as join23, resolve as resolve13 } from "node:path";
 var INIT_MODES = ["local", "proxy", "tailscale", "cloudflare"];
 var DEFAULT_IMAGE = "ghcr.io/justcarlson/pressbed:latest";
 var DEFAULT_DIR = "pressbed";
@@ -70128,7 +70636,7 @@ ${common}TS_AUTHKEY=${envValue(envPath, "TS_AUTHKEY")}
 var writeSecrets = (secretsDir) => {
   ensureDir2(secretsDir);
   return SECRET_NAMES.filter((name) => {
-    const target = join22(secretsDir, name);
+    const target = join23(secretsDir, name);
     const keep = !isLink(target) && existsSync5(target) && readFileSync6(target, "utf8").trim() !== "";
     if (keep) chmodSync2(target, 384);
     else atomicWrite2(target, `${tokenUrlsafe(32)}
@@ -70137,17 +70645,17 @@ var writeSecrets = (secretsDir) => {
   });
 };
 var nextStepsOf = (ctx2, mode, directory, shown) => {
-  const composeUp = `docker compose -f ${shellQuote(join22(directory, "compose.yaml"))} up -d`;
+  const composeUp = `docker compose -f ${shellQuote(join23(directory, "compose.yaml"))} up -d`;
   const connect = `npx pressbed connect ${shown}`;
-  const tokenFile = shellQuote(resolve12(ctx2.cwd, directory, "secrets", "upload_token"));
+  const tokenFile = shellQuote(resolve13(ctx2.cwd, directory, "secrets", "upload_token"));
   return {
     local: [
       composeUp,
-      `grep '^PRESSBED_TOKEN=' ${shellQuote(join22(directory, ".env"))} | cut -d= -f2 | npx pressbed auth set --base-url ${LOCAL_URL} --allow-insecure-http`
+      `grep '^PRESSBED_TOKEN=' ${shellQuote(join23(directory, ".env"))} | cut -d= -f2 | npx pressbed auth set --base-url ${LOCAL_URL} --allow-insecure-http`
     ],
     proxy: [
       composeUp,
-      `Send HTTPS traffic for ${shown} to http://127.0.0.1:9127. ${shellQuote(join22(directory, "Caddyfile"))} shows one way.`,
+      `Send HTTPS traffic for ${shown} to http://127.0.0.1:9127. ${shellQuote(join23(directory, "Caddyfile"))} shows one way.`,
       connect
     ],
     cloudflare: [
@@ -70157,15 +70665,15 @@ var nextStepsOf = (ctx2, mode, directory, shown) => {
       connect
     ],
     tailscale: [
-      `Set TS_AUTHKEY in ${join22(directory, ".env")} (create a key at https://login.tailscale.com/admin/settings/keys).`,
+      `Set TS_AUTHKEY in ${join23(directory, ".env")} (create a key at https://login.tailscale.com/admin/settings/keys).`,
       composeUp,
       connect
     ]
   }[mode];
 };
 var scaffold = (ctx2, options3) => Effect_exports.gen(function* () {
-  const { mode, hostname: hostname2, owner, image, force } = options3;
-  if (!TS_HOSTNAME_RE.test(hostname2))
+  const { mode, hostname: hostname3, owner, image, force } = options3;
+  if (!TS_HOSTNAME_RE.test(hostname3))
     return yield* fail23(
       "The hostname must be a DNS label: lower-case letters, digits and hyphens."
     );
@@ -70181,38 +70689,38 @@ var scaffold = (ctx2, options3) => Effect_exports.gen(function* () {
     );
   const baseUrl2 = mode === "local" ? LOCAL_URL : checked;
   const directory = options3.dir;
-  const root2 = resolve12(ctx2.cwd, directory);
-  const secretsDir = join22(root2, "secrets");
+  const root2 = resolve13(ctx2.cwd, directory);
+  const secretsDir = join23(root2, "secrets");
   const files = templates(mode, image, baseUrl2);
   const names = [...Object.keys(files), ".env", ".gitignore"];
   if (isLink(root2) || isLink(secretsDir))
     return yield* fail23(`${directory} or its secrets folder is a symlink. Use a real folder.`);
-  const existing = names.filter((name) => taken(join22(root2, name)));
+  const existing = names.filter((name) => taken(join23(root2, name)));
   if (existing.length > 0 && !force)
     return yield* fail23(
       `${directory} already has ${existing.join(", ")}. Pass --force to replace these files.`
     );
-  const envPath = join22(root2, ".env");
+  const envPath = join23(root2, ".env");
   const kept = yield* attempt3(
     () => {
       ensureDir2(root2);
       const keptSecrets = mode === "local" ? [] : writeSecrets(secretsDir);
       for (const [name, text2] of Object.entries(files))
-        atomicWrite2(join22(root2, name), text2, 420);
+        atomicWrite2(join23(root2, name), text2, 420);
       atomicWrite2(envPath, envText(options3, baseUrl2, envPath), 384);
-      atomicWrite2(join22(root2, ".gitignore"), "secrets/\n.env\n", 420);
+      atomicWrite2(join23(root2, ".gitignore"), "secrets/\n.env\n", 420);
       return keptSecrets;
     },
     () => fail23("Could not write the scaffold.")
   );
-  const shown = baseUrl2 !== "auto" ? baseUrl2 : mode === "cloudflare" ? "https://pressbed.<your-subdomain>.workers.dev" : `https://${hostname2}.<your-tailnet>.ts.net`;
+  const shown = baseUrl2 !== "auto" ? baseUrl2 : mode === "cloudflare" ? "https://pressbed.<your-subdomain>.workers.dev" : `https://${hostname3}.<your-tailnet>.ts.net`;
   const secretFiles = mode === "local" ? [] : SECRET_NAMES.map((name) => `secrets/${name}`);
   return {
     mode,
     directory,
     files: [...names, ...secretFiles],
     keptSecrets: kept,
-    hostname: hostname2,
+    hostname: hostname3,
     baseUrl: baseUrl2,
     image,
     nextSteps: nextStepsOf(ctx2, mode, directory, shown)
@@ -70262,7 +70770,7 @@ var initMain = (ctx2, argv) => runCommand(
 
 // packages/cli/src/public-init.ts
 import { existsSync as existsSync6 } from "node:fs";
-import { dirname as dirname7, join as join23, resolve as resolve13 } from "node:path";
+import { dirname as dirname8, join as join24, resolve as resolve14 } from "node:path";
 var SPEC = {
   opts: [
     ...opts(
@@ -70286,8 +70794,8 @@ var isKid = Schema_exports.is(Kid);
 var isSandbox = Schema_exports.is(SandboxOrigin);
 var defaultConfigPath2 = (ctx2) => {
   const xdg = ctx2.env["XDG_CONFIG_HOME"];
-  const root2 = xdg !== void 0 && xdg !== "" ? xdg : join23(ctx2.home, ".config");
-  return join23(root2, "pressbed-public", "config.json");
+  const root2 = xdg !== void 0 && xdg !== "" ? xdg : join24(ctx2.home, ".config");
+  return join24(root2, "pressbed-public", "config.json");
 };
 var DEFAULT_PROJECT = "pressbed-share";
 var DEFAULT_TOKEN_FILE = "/run/secrets/cf_pages_token";
@@ -70310,12 +70818,12 @@ var publicInit = (ctx2, args2, json2) => Effect_exports.gen(function* () {
   const accountId = one(args2, "cf-account-id") ?? "";
   const project = one(args2, "cf-project") ?? DEFAULT_PROJECT;
   const tokenFile = one(args2, "cf-token-file") ?? DEFAULT_TOKEN_FILE;
-  const configPath2 = resolve13(
+  const configPath2 = resolve14(
     ctx2.cwd,
     expandUser(ctx2, one(args2, "config") ?? defaultConfigPath2(ctx2))
   );
-  const dir = dirname7(configPath2);
-  const keyFile = join23(dir, `signing-${kid}.pem`);
+  const dir = dirname8(configPath2);
+  const keyFile = join24(dir, `signing-${kid}.pem`);
   for (const path of [configPath2, keyFile])
     if (isLink(path))
       return yield* fail23(
@@ -70462,12 +70970,13 @@ var ui = (args2) => Effect_exports.gen(function* () {
   // The ui command reports its own failures. An unexpected one is an exit 1.
   Effect_exports.catchCause(() => Effect_exports.succeed(1))
 );
-var EPILOG = "Commands: connect, init, skill, upload, check, download, share, favorite, unfavorite, tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, publish-public, revoke-public, sweep-expired, open, export-capsule, list-public, public init, ui. Use COMMAND --help.\n";
+var EPILOG = "Commands: connect, init, skill, upload, put, get, check, download, share, favorite, unfavorite, tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, trash, restore, purge, publish-public, revoke-public, sweep-expired, open, export-capsule, list-public, public init, ui. Use COMMAND --help.\n";
 var run9 = (ctx2, argv) => {
   const first = argv[0];
   if (first !== void 0 && PUBLIC_SHARE_COMMANDS.has(first)) return publicShare(ctx2, argv);
   if (first === "ui") return ui(argv.slice(1));
   if (first === "connect") return connectMain(ctx2, argv.slice(1));
+  if (first !== void 0 && FILE_COMMANDS.has(first)) return filesMain(ctx2, argv);
   if (first === "init") return initMain(ctx2, argv.slice(1));
   if (first === "skill") return skillMain(ctx2, argv.slice(1));
   if (first === "public" && argv[1] === "init") return publicInitMain(ctx2, argv.slice(2));
@@ -70493,7 +71002,7 @@ var CTRL_C = "";
 var CTRL_D = "";
 var BACKSPACE = /* @__PURE__ */ new Set(["\x7F", "\b"]);
 var firstLine = (text2) => (text2.split("\n")[0] ?? "").trim();
-var readSecretLine = (input, prompt, write2, interrupt6) => new Promise((resolve14) => {
+var readSecretLine = (input, prompt, write2, interrupt6) => new Promise((resolve15) => {
   input.setEncoding("utf8");
   const raw2 = input.isTTY === true && input.setRawMode !== void 0;
   let buffer4 = "";
@@ -70504,7 +71013,7 @@ var readSecretLine = (input, prompt, write2, interrupt6) => new Promise((resolve
     input.pause();
     input.unref?.();
     if (newline) write2("\n");
-    resolve14(value3);
+    resolve15(value3);
   };
   function onEnd3() {
     finish(firstLine(buffer4), false);

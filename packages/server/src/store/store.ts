@@ -2,7 +2,7 @@
  * The `Store` service: row-native SQLite metadata plus immutable draft files.
  *
  * Opening a data folder runs the same steps as `tailplan_server.Store.__init__`, minus the O(N)
- * `load_meta()` reload: private folders, WAL and pragmas, the v1 to v4 migration, path rebasing for a
+ * `load_meta()` reload: private folders, WAL and pragmas, the v1 to v5 migration, path rebasing for a
  * relocated folder, and a search index backfill. Every method after that is a targeted row query.
  *
  * `Store.layer(dataDir)` needs `Audit` (from `@pressbed/core`), `FileSystem` and `Path`. The database
@@ -13,6 +13,7 @@ import type { FileSystem, Path } from "effect";
 import * as Client from "effect/sql/SqlClient";
 import { Audit, type AuditActor } from "@pressbed/core/audit";
 import * as accounts from "./accounts.ts";
+import * as assets from "./assets.ts";
 import { ensureBlobSchema, type BlobStoreShape } from "./blob-store.ts";
 import type { AuthConfig, Identity } from "./rbac.ts";
 import * as dashboard from "./dashboard.ts";
@@ -77,9 +78,11 @@ const checkReady = (
     if (writable) {
       yield* db.tx(writeUserVersion(db, SCHEMA_VERSION, versions));
     }
-    // Only the object path is read from each row: no document is parsed.
+    // Only the object path is read from each row: no document is parsed. A file, media or site
+    // draft has no page object: the content store probe below covers it.
     const objects = yield* db.all<{ readonly path: string | null }>(
-      "SELECT json_extract(doc, '$.currentObject') AS path FROM drafts",
+      "SELECT json_extract(doc, '$.currentObject') AS path FROM drafts" +
+        " WHERE COALESCE(kind, 'doc') = 'doc'",
     );
     for (const object of objects) {
       if (object.path === null || !(yield* ctx.blobs.isObject(object.path))) {
@@ -88,6 +91,9 @@ const checkReady = (
     }
     if (writable && !(yield* ctx.blobs.ready)) {
       return yield* new StorageError({ message: "Draft storage is not writable." });
+    }
+    if (writable && !(yield* ctx.blobs.contentReady)) {
+      return yield* new StorageError({ message: "Blob storage is not writable." });
     }
   });
 
@@ -117,7 +123,7 @@ const buildStore = (
 
   const allLiveDrafts: Effect.Effect<Array<Doc>, StorageError> = Effect.gen(function* () {
     const rows = yield* db.all<{ readonly doc: string }>(
-      "SELECT doc FROM drafts WHERE deleted_at IS NULL ORDER BY rowid",
+      "SELECT doc FROM drafts WHERE deleted_at IS NULL AND trashed_at IS NULL ORDER BY rowid",
     );
     return yield* Effect.forEach(rows, (row) => drafts.decodeDraft(row.doc));
   });
@@ -140,6 +146,18 @@ const buildStore = (
 
     // Drafts: write.
     upsert: (input: UpsertInput) => upsertDraft(ctx, input),
+
+    // Content: blobs, resumable uploads, file drafts, the trash and the sweep.
+    checkBlobs: bind(ctx, assets.checkBlobs),
+    putBlob: bind(ctx, assets.putBlob),
+    createUploadSession: bind(ctx, assets.createUploadSession),
+    putUploadPart: bind(ctx, assets.putUploadPart),
+    completeUpload: bind(ctx, assets.completeUpload),
+    commitFile: bind(ctx, assets.commitFile),
+    trashDraft: bind(ctx, assets.trashDraft),
+    restoreDraft: bind(ctx, assets.restoreDraft),
+    purgeDraft: bind(ctx, assets.purgeDraft),
+    sweepExpiredAndBlobs: bind(ctx, assets.sweep),
 
     // Drafts: read.
     // Python `resolve_draft`: a live draft only. Internal helpers use `drafts.resolveDraft`, which
@@ -252,10 +270,11 @@ export class Store extends Context.Service<Store, StoreShape>()("@pressbed/serve
    */
   static layer(
     dataDir: string,
+    blobDir?: string,
   ): Layer.Layer<Store, StorageError, Audit | FileSystem.FileSystem | Path.Path> {
     return Layer.unwrap(
       Effect.tryPromise({ try: () => import("./node-layer.ts"), catch: unavailable }).pipe(
-        Effect.map((node) => node.nodeStoreLayer(dataDir)),
+        Effect.map((node) => node.nodeStoreLayer(dataDir, blobDir)),
       ),
     );
   }

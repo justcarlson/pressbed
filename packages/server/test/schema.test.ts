@@ -63,34 +63,149 @@ const openOnce = (dir: string) =>
     return store.root;
   }).pipe(Effect.provide(storeLayer(dir)));
 
+/** The tables and indexes that v5 adds. The Python fixture has none of them. */
+const V5_NAMES = [
+  "asset_name_trigram",
+  "asset_search",
+  "content_blobs",
+  "content_blobs_gc",
+  "draft_assets",
+  "draft_derivatives",
+  "drafts_expires_at",
+  "drafts_kind",
+  "drafts_trashed_at",
+  "ingest_jobs",
+  "ingest_jobs_status",
+  "upload_sessions",
+];
+
+const columnsOf = (file: string, table: string): ReadonlyArray<string> => {
+  const db = new DatabaseSync(file, { readOnly: true });
+  const names = db
+    .prepare(`PRAGMA table_info(${table})`)
+    .all()
+    .map((row) => String(row["name"]));
+  db.close();
+  return names;
+};
+
 describe("schema", () => {
-  it.effect("creates the v4 schema on an empty folder, identical to Python", () =>
+  it.effect("creates the v5 schema on an empty folder, with v1 to v4 identical to Python", () =>
     Effect.scoped(
       Effect.gen(function* () {
         yield* TestClock.setTime(FIXED_NOW);
         const dir = yield* tempDir;
         const typescript = join(dir, "ts");
         yield* openOnce(typescript);
-        const ours = schemaOf(join(typescript, "pressbed.db"));
-        const theirs = schemaOf(PYTHON_DB);
-        assert.deepStrictEqual(ours, theirs);
-        assert.strictEqual(pragmaOf(join(typescript, "pressbed.db"), "user_version"), 4);
-        assert.strictEqual(pragmaOf(join(typescript, "pressbed.db"), "journal_mode"), "wal");
+        const file = join(typescript, "pressbed.db");
+        const ours = schemaOf(file);
+        // A database built from migrations 1 to 4 alone must equal the frozen Python database.
+        const frozen = join(dir, "frozen.db");
+        oldDatabase(frozen, 4);
+        assert.deepStrictEqual(schemaOf(frozen), schemaOf(PYTHON_DB));
+        for (const name of V5_NAMES) {
+          assert.isTrue(
+            ours.some((row) => row.name === name),
+            name,
+          );
+        }
+        assert.strictEqual(pragmaOf(file, "user_version"), 5);
+        assert.strictEqual(pragmaOf(file, "journal_mode"), "wal");
         assert.isFalse(ours.some((row) => row.name === "effect_sql_migrations"));
       }),
     ),
   );
 
-  it.effect("holds the same DDL as the Python migrations", () =>
+  it.effect("holds the same v1 to v4 DDL as the Python migrations and adds v5", () =>
     Effect.sync(() => {
       const statements = golden("ddl").statements;
       assert.isObject(statements);
       const expected = Object.fromEntries(
-        Object.entries(SCHEMA_STATEMENTS).map(([version, list]) => [version, [...list]]),
+        Object.entries(SCHEMA_STATEMENTS)
+          .filter(([version]) => Number(version) <= 4)
+          .map(([version, list]) => [version, [...list]]),
       );
       assert.deepStrictEqual(statements, expected);
-      assert.strictEqual(SCHEMA_VERSION, 4);
+      assert.strictEqual(SCHEMA_VERSION, 5);
+      assert.isAbove(SCHEMA_STATEMENTS[5]?.length ?? 0, 0);
     }),
+  );
+
+  it.effect("adds the v5 asset columns with safe defaults and leaves draft_search alone", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* openOnce(dir);
+        const file = join(dir, "pressbed.db");
+        const drafts = columnsOf(file, "drafts");
+        for (const column of [
+          "kind",
+          "mime_type",
+          "size_bytes",
+          "sha256",
+          "provenance_agent",
+          "provenance_source",
+          "trashed_at",
+          "expires_at",
+          "auto_summary",
+          "transcript",
+          "media_meta_json",
+          "pipeline_status",
+          "pipeline_done",
+          "pipeline_total",
+        ]) {
+          assert.include(drafts, column);
+        }
+        assert.include(columnsOf(file, "api_keys"), "scope");
+        assert.deepStrictEqual(columnsOf(file, "draft_search"), [
+          "draft_id",
+          "title",
+          "slug",
+          "description",
+          "tags",
+          "body",
+        ]);
+        const db = new DatabaseSync(file);
+        db.exec(
+          "INSERT INTO drafts (draft_id, account_id, doc) VALUES ('d1', 'a', '{}'); " +
+            "INSERT INTO api_keys (key_id, account_id, doc) VALUES ('k1', 'a', '{}')",
+        );
+        const draft = db
+          .prepare("SELECT kind, size_bytes, pipeline_status, trashed_at FROM drafts")
+          .get();
+        const key = db.prepare("SELECT scope FROM api_keys").get();
+        db.close();
+        assert.strictEqual(draft?.["kind"], "doc");
+        assert.strictEqual(draft?.["size_bytes"], 0);
+        assert.strictEqual(draft?.["pipeline_status"], "none");
+        assert.strictEqual(draft?.["trashed_at"], null);
+        assert.strictEqual(key?.["scope"], "rw");
+      }),
+    ),
+  );
+
+  it.effect("finds a file name by substring in the trigram table, with LIKE escaping", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* openOnce(dir);
+        const db = new DatabaseSync(join(dir, "pressbed.db"));
+        db.exec(
+          "INSERT INTO asset_name_trigram (draft_id, filenames) VALUES ('a', 'Quarterly_report_final.pdf'), ('b', 'holiday 100%.png')",
+        );
+        const find = (needle: string): ReadonlyArray<string> =>
+          db
+            .prepare("SELECT draft_id FROM asset_name_trigram WHERE filenames LIKE ? ESCAPE '\\'")
+            .all(`%${needle}%`)
+            .map((row) => String(row["draft_id"]));
+        assert.deepStrictEqual(find("report"), ["a"]);
+        assert.deepStrictEqual(find("100\\%"), ["b"]);
+        assert.deepStrictEqual(find("absent"), []);
+        db.close();
+      }),
+    ),
   );
 
   it.effect("migrates an older database in place and keeps its rows", () =>
@@ -104,9 +219,10 @@ describe("schema", () => {
         before.exec("INSERT INTO accounts (account_id, name, doc) VALUES ('keep', 'Keep', '{}')");
         before.close();
         yield* openOnce(dir);
-        assert.strictEqual(pragmaOf(file, "user_version"), 4);
+        assert.strictEqual(pragmaOf(file, "user_version"), 5);
         const names = schemaOf(file).map((row) => row.name);
         assert.isTrue(names.includes("draft_tags"));
+        assert.isTrue(names.includes("content_blobs"));
         assert.isTrue(names.includes("audit_events_no_update"));
         assert.isFalse(names.includes("effect_sql_migrations"));
         const after = new DatabaseSync(file, { readOnly: true });
@@ -117,7 +233,10 @@ describe("schema", () => {
           1,
         );
         after.close();
-        assert.deepStrictEqual(schemaOf(file), schemaOf(PYTHON_DB));
+        // A fresh v5 database and a migrated one have the same schema.
+        const fresh = join(dir, "fresh");
+        yield* openOnce(fresh);
+        assert.deepStrictEqual(schemaOf(file), schemaOf(join(fresh, "pressbed.db")));
       }),
     ),
   );
@@ -128,9 +247,9 @@ describe("schema", () => {
         yield* TestClock.setTime(FIXED_NOW);
         const dir = yield* tempDir;
         const file = join(dir, "pressbed.db");
-        oldDatabase(file, 4);
+        oldDatabase(file, 5);
         const future = new DatabaseSync(file);
-        future.exec("PRAGMA user_version = 5");
+        future.exec("PRAGMA user_version = 6");
         future.close();
         const failure = yield* Effect.flip(openOnce(dir));
         assert.isTrue(Predicate.isTagged(failure, "StorageError"));
@@ -138,7 +257,7 @@ describe("schema", () => {
           failure.message,
           "Metadata database was written by a newer Pressbed version.",
         );
-        assert.strictEqual(pragmaOf(file, "user_version"), 5);
+        assert.strictEqual(pragmaOf(file, "user_version"), 6);
       }),
     ),
   );
@@ -155,7 +274,7 @@ describe("schema", () => {
         yield* openOnce(dir);
         assert.isTrue(existsSync(join(dir, "tailplan.db")));
         assert.isFalse(existsSync(join(dir, "pressbed.db")));
-        assert.strictEqual(pragmaOf(join(dir, "tailplan.db"), "user_version"), 4);
+        assert.strictEqual(pragmaOf(join(dir, "tailplan.db"), "user_version"), 5);
       }),
     ),
   );
@@ -188,10 +307,10 @@ describe("schema", () => {
           assert.strictEqual(keys?.foreign_keys, 1);
           assert.strictEqual(timeout?.timeout, 5000);
           assert.strictEqual(mode?.journal_mode, "wal");
-          assert.strictEqual(yield* readUserVersion(db), 4);
+          assert.strictEqual(yield* readUserVersion(db), 5);
           // A second prepare is a no-op.
           yield* prepareDatabase(db);
-          assert.strictEqual(yield* readUserVersion(db), 4);
+          assert.strictEqual(yield* readUserVersion(db), 5);
         }).pipe(Effect.provide(Layer.fresh(sqlite)));
       }),
     ),

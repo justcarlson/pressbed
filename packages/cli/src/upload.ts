@@ -17,6 +17,7 @@ import {
   STAGED_UPLOAD_RE,
   TAG_RE,
   USER_AGENT,
+  provenanceHeaders,
   attempt,
   configFailure,
   emitFailure,
@@ -383,8 +384,17 @@ const protocolFailure = (detail = "server returned an invalid success response")
 
 const MAX_ATTEMPTS = 3;
 
-const callUpload = (base: string, token: string, payload: Rec): Effect.Effect<Rec, Failure> => {
-  const headers = { "Idempotency-Key": tokenUrlsafe(32), "User-Agent": USER_AGENT };
+const callUpload = (
+  ctx: Ctx,
+  base: string,
+  token: string,
+  payload: Rec,
+): Effect.Effect<Rec, Failure> => {
+  const headers = {
+    "Idempotency-Key": tokenUrlsafe(32),
+    "User-Agent": USER_AGENT,
+    ...provenanceHeaders(ctx),
+  };
   const once = (attemptNo: number): Effect.Effect<Rec, Failure> => {
     const retry = (delayMs: number): Effect.Effect<Rec, Failure> =>
       Effect.sleep(Duration.millis(delayMs)).pipe(Effect.flatMap(() => once(attemptNo + 1)));
@@ -765,7 +775,7 @@ const publishLocked = (ctx: Ctx, input: PublishInput): Effect.Effect<Rec, Failur
         Object.assign(payload, input.sharing);
         if (tags !== undefined) payload["tags"] = tags;
         if (input.favorite) payload["favorite"] = true;
-        return yield* callUpload(base, token, payload);
+        return yield* callUpload(ctx, base, token, payload);
       });
 
     const explicit = input.explicitDraftId !== undefined;

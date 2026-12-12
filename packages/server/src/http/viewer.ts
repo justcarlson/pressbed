@@ -192,7 +192,7 @@ export const draftChrome = (
   });
 
 /** Record a `draft.view` event for a reader. */
-const auditView = (
+export const auditView = (
   ctx: Ctx,
   identity: Who,
   source: string,

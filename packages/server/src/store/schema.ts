@@ -1,5 +1,5 @@
 /**
- * Open-time database preparation: WAL, foreign keys, busy timeout and the v1 to v4 migration.
+ * Open-time database preparation: WAL, foreign keys, busy timeout and the v1 to v5 migration.
  *
  * The migration is the exact DDL of `tailplan_server._SCHEMA_STATEMENTS`, applied in one
  * `BEGIN IMMEDIATE` transaction with `PRAGMA user_version`. It never uses `SqliteMigrator`, so no

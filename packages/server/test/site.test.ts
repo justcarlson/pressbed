@@ -6,6 +6,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { createHash } from "node:crypto";
 import { createConnection } from "node:net";
+import zlib from "node:zlib";
 import {
   api,
   csrfOf,
@@ -76,6 +77,38 @@ const prefixOf = (siteUrl: string): string => new URL(siteUrl).pathname.replace(
 
 const siteGet = (server: Running, path: string, headers: Record<string, string> = {}) =>
   send(server, path, { site: true, token: null, accept: "*/*", headers });
+
+const crc32 = (data: Uint8Array): number => zlib.crc32(data);
+
+interface ZipEntry {
+  readonly path: string;
+  readonly crc: number;
+  readonly data: Uint8Array;
+}
+
+/** Read a stored ZIP through its central directory, as any unzip tool does. */
+const readZip = (zip: Uint8Array): ReadonlyArray<ZipEntry> => {
+  const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+  const end = zip.byteLength - 22;
+  assert.strictEqual(view.getUint32(end, true), 0x06054b50, "end of central directory");
+  const count = view.getUint16(end + 10, true);
+  let at = view.getUint32(end + 16, true);
+  const out: Array<ZipEntry> = [];
+  for (let index = 0; index < count; index += 1) {
+    assert.strictEqual(view.getUint32(at, true), 0x02014b50);
+    const crc = view.getUint32(at + 16, true);
+    const size = view.getUint32(at + 24, true);
+    const nameLength = view.getUint16(at + 28, true);
+    const offset = view.getUint32(at + 42, true);
+    const path = new TextDecoder().decode(zip.subarray(at + 46, at + 46 + nameLength));
+    assert.strictEqual(view.getUint32(offset, true), 0x04034b50);
+    const start =
+      offset + 30 + view.getUint16(offset + 26, true) + view.getUint16(offset + 28, true);
+    out.push({ path, crc, data: zip.subarray(start, start + size) });
+    at += 46 + nameLength;
+  }
+  return out;
+};
 
 const PLANTED = "pressbed_session=forged.value";
 
@@ -433,6 +466,41 @@ describe("active sites", () => {
         assert.notStrictEqual(raw.status, 200);
         const share = yield* api(server, `/api/drafts/${id}/public-share`, { json: {} });
         assert.notInclude([200, 201], share.status);
+      }),
+    );
+
+    it.effect("downloads a site as one ZIP of every file, and refuses a file draft", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const made = yield* commitSite(server);
+        const id = String(made.body["draft"]["draftId"]);
+        // The page and the CLI both aim at `/f/<ref>/archive`; `/raw` stays fenced off.
+        const got = yield* send(server, `/f/${id}/archive`, { accept: "*/*" });
+        assert.strictEqual(got.status, 200);
+        assert.strictEqual(got.headers["content-type"], "application/zip");
+        assert.include(got.headers["content-disposition"] ?? "", "attachment");
+        assert.strictEqual(got.headers["content-length"], String(got.bytes.length));
+        const entries = readZip(got.bytes);
+        assert.deepStrictEqual(
+          entries.map((entry) => entry.path).sort(),
+          Object.keys(SITE_FILES).sort(),
+        );
+        for (const entry of entries) {
+          const want = SITE_FILES[entry.path] ?? new Uint8Array();
+          assert.deepStrictEqual(Array.from(entry.data), Array.from(want), entry.path);
+          assert.strictEqual(entry.crc, crc32(want), `${entry.path} crc`);
+        }
+        const head = yield* send(server, `/f/${id}/archive`, { method: "HEAD", accept: "*/*" });
+        assert.strictEqual(head.status, 200);
+        assert.strictEqual(head.headers["content-length"], String(got.bytes.length));
+
+        const data = bytesOf("plain file");
+        yield* storeBlob(server, data);
+        const file = yield* api(server, "/api/files", {
+          json: { sha256: sha256(data), filename: "a.txt", mimeType: "text/plain" },
+        });
+        const fileId = String(file.body["draft"]["draftId"]);
+        assert.strictEqual((yield* send(server, `/f/${fileId}/archive`)).status, 404);
       }),
     );
 

@@ -8,7 +8,7 @@
  *   POST /api/uploads/sessions/<id>/complete      join the parts into one blob
  *   POST /api/files                               commit a stored blob as a file draft
  *   POST /api/sites                               commit a manifest of stored blobs as a site draft
- *   GET  /api/drafts/<ref>/files                  the files of a site draft, in pages
+ *   GET  /api/drafts/<ref>/files                  the files of a site or the entries of a ZIP, in pages
  *   GET  /api/drafts/<ref>/site-url               a fresh capability link for a site draft
  *   POST /api/drafts/<ref>/trash | restore        the trash
  *   DELETE /api/drafts/<ref>/purge                delete for good
@@ -302,19 +302,22 @@ const siteVersion = (draft: Doc): number => {
 const siteFilesRoute = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early | StoreError> =>
   Effect.gen(function* () {
     const gate = yield* gateDraft(ctx, ref.toLowerCase(), true);
-    if (draftKind(gate.draft) !== "site") {
-      return jsonError(422, "This draft is not a site.");
+    const kind = draftKind(gate.draft);
+    if (kind === "doc") {
+      return jsonError(422, "This draft has no file list.");
     }
     const query = queryValues(ctx.query);
     const offset = yield* queryInt(query["offset"], 0, 0, Number.MAX_SAFE_INTEGER);
     const limit = yield* queryInt(query["limit"], DEFAULT_FILE_PAGE, 1, MAX_FILE_PAGE);
-    const page = yield* ctx.shared.store.listSiteFiles(
-      String(gate.draft["draftId"]),
-      siteVersion(gate.draft),
-      offset,
-      limit,
-    );
-    return json(200, { ok: true, total: page.total, offset, limit, files: page.files });
+    const draftId = String(gate.draft["draftId"]);
+    // A site lists its stored files. A ZIP lists the entry names its probe kept.
+    const page =
+      kind === "site"
+        ? yield* ctx.shared.store.listSiteFiles(draftId, siteVersion(gate.draft), offset, limit)
+        : yield* ctx.shared.store.listArchiveEntries(draftId, offset, limit);
+    return page === undefined
+      ? jsonError(422, "This draft is not a site or a ZIP file.")
+      : json(200, { ok: true, total: page.total, offset, limit, files: page.files });
   });
 
 const siteUrlRoute = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early | StoreError> =>

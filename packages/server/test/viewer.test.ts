@@ -176,4 +176,29 @@ describe("the file viewer and preferences", () => {
       }),
     );
   });
+
+  it.layer(serverLayer({ args: ["--base-url", "https://pressbed.example.test/docs"] }))(
+    "viewer under a base path",
+    (it) => {
+      it.effect("keeps the base path on every link of the viewer", () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const id = yield* putFile(server, sample(900), "video/mp4", "clip.mp4");
+          const cookie = yield* signIn(server);
+          const page = yield* send(server, `/docs/f/${id}`, {
+            accept: HTML,
+            token: null,
+            headers: { Cookie: cookie },
+          });
+          assert.strictEqual(page.status, 200);
+          assert.include(page.text, "pb-viewer");
+          // The player and the Download button point inside the mount, never at the host root.
+          assert.include(page.text, `src="/docs/f/${id}/raw"`);
+          assert.include(page.text, `href="/docs/f/${id}/raw"`);
+          assert.notInclude(page.text, `src="/f/${id}/raw"`);
+          assert.notInclude(page.text, `href="/f/${id}/raw"`);
+        }),
+      );
+    },
+  );
 });

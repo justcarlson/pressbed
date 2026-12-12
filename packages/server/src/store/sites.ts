@@ -28,7 +28,7 @@ import type { StoreError } from "./errors.ts";
 import { enqueueJobs, indexNames, stepsFor } from "./ingest-queue.ts";
 import type { GrantInput } from "./upsert.ts";
 import type { Doc } from "./util.ts";
-import { cleanText, isoFromMillis, newId, textOrNull, truthy } from "./util.ts";
+import { asDoc, cleanText, isoFromMillis, newId, parseJsonOr, textOrNull, truthy } from "./util.ts";
 
 /** The most files in one site. */
 export const MAX_SITE_FILES = 10_000;
@@ -393,6 +393,40 @@ export const listSiteFiles = (
       [draftId, version, limit, offset],
     );
     return { total: Number(count?.total ?? 0), files: rows.map(fileOf) };
+  });
+
+export interface ArchiveEntryPage {
+  readonly total: number;
+  readonly files: ReadonlyArray<{ readonly path: string; readonly sizeBytes: number }>;
+}
+
+/**
+ * One page of the entry names of a ZIP file draft, in archive order, from its probe facts. `total`
+ * counts the names that the probe kept, so the pager never asks for a page that is not there.
+ */
+export const listArchiveEntries = (
+  ctx: DraftsCtx,
+  draftId: string,
+  offset: number,
+  limit: number,
+): Effect.Effect<ArchiveEntryPage | undefined, StorageError> =>
+  Effect.gen(function* () {
+    const row = yield* ctx.db.get<{ readonly media_meta_json: string | null }>(
+      "SELECT media_meta_json FROM drafts WHERE draft_id = ?",
+      [draftId],
+    );
+    const meta = asDoc(yield* parseJsonOr(row?.media_meta_json ?? null, {}, "media metadata"));
+    const zip = asDoc(meta?.["zip"]);
+    if (zip === undefined) {
+      return undefined;
+    }
+    const names = Array.isArray(zip["names"])
+      ? zip["names"].filter((name): name is string => typeof name === "string")
+      : [];
+    return {
+      total: names.length,
+      files: names.slice(offset, offset + limit).map((path) => ({ path, sizeBytes: 0 })),
+    };
   });
 
 /** One file of a site version, or `undefined`. */

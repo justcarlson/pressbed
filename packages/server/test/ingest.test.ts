@@ -289,18 +289,35 @@ describe("ingest pipeline", () => {
       }),
     );
 
-    it.effect("marks a draft failed when a step fails", () =>
+    it.effect("retries a failed step until the third try, then marks the draft failed", () =>
       Effect.gen(function* () {
         const server = yield* Server;
         const worker = yield* key(server, "worker");
         yield* drain(server, worker);
         const id = yield* putFile(server, sample(120, 3), "application/octet-stream", "blob.bin");
-        const probe = jobsOf(yield* claim(server, worker))[0];
-        const failed = yield* complete(server, worker, String(probe?.jobId), {
+        let jobId = "";
+        for (const attempt of [1, 2]) {
+          const probe = jobsOf(yield* claim(server, worker))[0];
+          assert.strictEqual(probe?.step, "probe", `try ${attempt} is the probe`);
+          jobId = String(probe?.jobId);
+          const failed = yield* complete(server, worker, jobId, {
+            status: "failed",
+            error: "ffprobe exploded",
+          });
+          assert.strictEqual(failed.status, 200, JSON.stringify(failed.body));
+          // The step is back in the queue, and the draft is not failed yet.
+          assert.strictEqual(failed.body["status"], "pending");
+          assert.notStrictEqual((yield* detail(server, id))["pipelineStatus"], "failed");
+        }
+        const last = jobsOf(yield* claim(server, worker))[0];
+        assert.strictEqual(last?.step, "probe");
+        assert.strictEqual(last?.jobId, jobId);
+        const spent = yield* complete(server, worker, jobId, {
           status: "failed",
           error: "ffprobe exploded",
         });
-        assert.strictEqual(failed.status, 200, JSON.stringify(failed.body));
+        assert.strictEqual(spent.body["status"], "failed");
+        // Three tries are spent: the probe is not claimed again, and the index step is next.
         const index = jobsOf(yield* claim(server, worker))[0];
         assert.strictEqual(index?.step, "index");
         const done = yield* complete(server, worker, String(index?.jobId));
@@ -476,6 +493,34 @@ describe("ingest pipeline", () => {
           token: null,
         });
         assert.notStrictEqual(anonymous.status, 200);
+      }),
+    );
+
+    it.effect("lists and pages every ZIP entry the probe kept, not only the card names", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const worker = yield* key(server, "worker");
+        const id = yield* putFile(server, sample(90, 8), "application/zip", "many.zip");
+        const names = Array.from(
+          { length: 150 },
+          (_, at) => `src/file-${String(at).padStart(3, "0")}.ts`,
+        );
+        const jobId = yield* holdJob(server, worker, id, "probe");
+        const done = yield* complete(server, worker, jobId, {
+          workerId: "w1",
+          mediaMeta: { zip: { entries: 150, total: 150, names } },
+        });
+        assert.strictEqual(done.status, 200, JSON.stringify(done.body));
+        const first = yield* api(server, `/api/drafts/${id}/files?offset=0&limit=64`);
+        assert.strictEqual(first.status, 200, JSON.stringify(first.body));
+        assert.strictEqual(first.body["total"], 150);
+        assert.strictEqual(first.body["files"].length, 64);
+        const last = yield* api(server, `/api/drafts/${id}/files?offset=128&limit=64`);
+        assert.strictEqual(last.body["files"].length, 22);
+        assert.strictEqual(last.body["files"][21]["path"], "src/file-149.ts");
+        // A file that is not an archive has no list.
+        const image = yield* putFile(server, sample(60, 9), "image/png", "plain.png");
+        assert.strictEqual((yield* api(server, `/api/drafts/${image}/files`)).status, 422);
       }),
     );
 

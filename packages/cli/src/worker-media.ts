@@ -15,7 +15,13 @@ import { PassThrough } from "node:stream";
 import { isRec, jsonOf, listOf, recOf, strOf, tryOption } from "./base.ts";
 import type { Rec } from "./base.ts";
 import { bodyText, send, sendJson } from "./http.ts";
-import { CARD_HEIGHT, CARD_WIDTH, readZipListing, zipCardSvg } from "./worker-zip.ts";
+import {
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  MAX_ZIP_ENTRIES,
+  readZipListing,
+  zipCardSvg,
+} from "./worker-zip.ts";
 
 // --- Shared types --------------------------------------------------------------------------------
 
@@ -238,7 +244,8 @@ export const imageSize = (
 
 // --- probe ---------------------------------------------------------------------------------------
 
-const MAX_ZIP_NAMES = 200;
+/** Entry names that the probe keeps: all that the listing holds, so the viewer can page them. */
+const MAX_ZIP_NAMES = MAX_ZIP_ENTRIES;
 const SAMPLE_BYTES = 1024 * 1024;
 
 /** Count lines and bytes of a text file. Only the first 64 MiB are read. */

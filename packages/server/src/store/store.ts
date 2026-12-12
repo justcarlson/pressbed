@@ -161,6 +161,7 @@ const buildStore = (
     commitFile: bind(ctx, assets.commitFile),
     commitSite: bind(ctx, sites.commitSite),
     listSiteFiles: bind(ctx, sites.listSiteFiles),
+    listArchiveEntries: bind(ctx, sites.listArchiveEntries),
     siteAsset: bind(ctx, sites.siteAsset),
     liveSite: bind(ctx, sites.liveSite),
     assetView: (draft: Doc, baseUrl: string) => assetView(db, draft, baseUrl),

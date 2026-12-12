@@ -638,10 +638,12 @@ const viewerData = (
     const ref = asString(draft["slug"]) || draftId;
     const kind = asString(draft["kind"]) ?? "file";
     const page = `${ctx.baseUrl.replace(/\/+$/u, "")}/f/${ref}`;
+    // A root-relative link needs the base path of a `/docs` style mount, or it leaves the mount.
+    const prefix = prefixOf(ctx.baseUrl);
     const meta = asDoc(shown["mediaMeta"]) ?? {};
     const derived = asDoc(shown["derivatives"]) ?? {};
     const derivative = (name: string): string =>
-      name in derived ? `/f/${ref}/derivatives/${name}` : "";
+      name in derived ? `${prefix}/f/${ref}/derivatives/${name}` : "";
     const version = Number(draft["latestVersionNumber"] ?? 1);
     let files: ReadonlyArray<{ readonly path: string; readonly size: number }> = [];
     let filesTotal = 0;
@@ -650,12 +652,9 @@ const viewerData = (
       files = listed.files.map((file) => ({ path: file.path, size: file.sizeBytes }));
       filesTotal = listed.total;
     } else {
-      const zip = asDoc(meta["zip"]);
-      const names = Array.isArray(zip?.["names"])
-        ? zip["names"].filter((name): name is string => typeof name === "string")
-        : [];
-      files = names.map((path) => ({ path, size: 0 }));
-      filesTotal = zip === undefined ? 0 : count(zip["total"]) || names.length;
+      const listed = yield* store.listArchiveEntries(draftId, 0, MANIFEST_PAGE);
+      files = (listed?.files ?? []).map((file) => ({ path: file.path, size: file.sizeBytes }));
+      filesTotal = listed?.total ?? 0;
     }
     // The neighbours are the owner's own assets, in the order of the dashboard.
     let siblings: ReadonlyArray<Doc> = [];
@@ -675,7 +674,7 @@ const viewerData = (
       item === undefined
         ? { href: "", title: "" }
         : {
-            href: `/f/${asString(item["slug"]) || String(item["draftId"])}`,
+            href: `${prefix}/f/${asString(item["slug"]) || String(item["draftId"])}`,
             title: asString(item["title"]) ?? "",
           };
     const before = near(at > 0 ? siblings[at - 1] : undefined);
@@ -699,8 +698,8 @@ const viewerData = (
         .filter((part): part is string => part !== undefined && part !== "")
         .join("/"),
       pageUrl: page,
-      rawUrl: `/f/${ref}/raw`,
-      downloadUrl: `/f/${ref}/raw`,
+      rawUrl: `${prefix}/f/${ref}/raw`,
+      downloadUrl: `${prefix}/f/${ref}/${kind === "site" ? "archive" : "raw"}`,
       getCommand: `pressbed get ${page}`,
       autoSummary: asString(shown["autoSummary"]) ?? "",
       transcript: asString(shown["transcript"]) ?? "",

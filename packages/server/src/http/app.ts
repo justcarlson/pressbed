@@ -11,7 +11,14 @@ import { checkReady, lookupAsset } from "../web/assets.ts";
 import { renderGallery } from "../web/gallery.ts";
 import { home, connectSpecs } from "../web/home.ts";
 import { Early } from "./context.ts";
-import { DERIVATIVE_ROUTE_RE, FILE_ROUTE_RE, serveDerivative, serveFile } from "./file-serve.ts";
+import {
+  ARCHIVE_ROUTE_RE,
+  DERIVATIVE_ROUTE_RE,
+  FILE_ROUTE_RE,
+  serveDerivative,
+  serveFile,
+  serveSiteArchive,
+} from "./file-serve.ts";
 import type { Ctx, Reply } from "./context.ts";
 import { asset, html, json, jsonError } from "./reply.ts";
 import { READ_ONLY_ROUTE, SNAPSHOT_BLOB_RE, SNAPSHOT_IMPORT_ROUTE } from "./routes/admin.ts";
@@ -165,6 +172,10 @@ const routeGet = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
     const derivative = DERIVATIVE_ROUTE_RE.exec(path);
     if (derivative !== null) {
       return yield* serveDerivative(ctx, String(derivative[1]), String(derivative[2]));
+    }
+    const archive = ARCHIVE_ROUTE_RE.exec(path);
+    if (archive !== null) {
+      return yield* serveSiteArchive(ctx, String(archive[1]));
     }
     const file = FILE_ROUTE_RE.exec(path);
     if (file !== null) {

@@ -4,7 +4,7 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { api, send, startServer } from "../../server/test/support/blackbox.ts";
 import { tempDir } from "../../server/test/support/harness.ts";
@@ -166,6 +166,36 @@ describe("cli site put", () => {
         const plain = yield* run(["site", "put", "site", "--draft"]);
         assert.strictEqual(plain.code, 0, plain.stderr);
         assert.match(plain.stdout.trim(), /^http:\/\/127\.0\.0\.1:\d+\/s\/[^/]+\/$/u);
+      }),
+    );
+
+    it.effect("gets a site as a ZIP, by id and by its page URL", () =>
+      Effect.gen(function* () {
+        const side = yield* Cli;
+        put(side, "dl/index.html", INDEX);
+        put(side, "dl/app.js", "export const x = 1;\n");
+        const made = yield* run(["site", "put", "dl", "--json", "--slug", "dl-site", "--draft"]);
+        assert.strictEqual(made.code, 0, made.stderr);
+        const draft = isRecord(record(made)["draft"]) ? record(made)["draft"] : {};
+        const id = text(isRecord(draft) ? draft["draftId"] : undefined);
+
+        const byId = yield* run(["get", id, "-o", "by-id.zip", "--json"]);
+        assert.strictEqual(byId.code, 0, byId.stderr);
+        const saved = text(record(byId)["path"]);
+        const zip = readFileSync(saved);
+        assert.strictEqual(zip.subarray(0, 2).toString("latin1"), "PK");
+        assert.include(zip.toString("latin1"), "index.html");
+        assert.include(zip.toString("latin1"), "app.js");
+
+        const byUrl = yield* run([
+          "get",
+          `http://127.0.0.1:${side.server.port}/f/dl-site`,
+          "-o",
+          "by-url.zip",
+          "--json",
+        ]);
+        assert.strictEqual(byUrl.code, 0, byUrl.stderr);
+        assert.strictEqual(record(byUrl)["size"], zip.length);
       }),
     );
 

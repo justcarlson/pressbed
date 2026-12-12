@@ -27,14 +27,7 @@ import { bytes } from "./context.ts";
 import type { Ctx, Header, Reply } from "./context.ts";
 import { parseRange } from "./range.ts";
 import { readSigned, signedValue } from "./security.ts";
-import {
-  asGrant,
-  asIdentity,
-  nowSeconds,
-  passiveTailscaleIdentity,
-  purposeKey,
-  wantsHtml,
-} from "./session.ts";
+import { nowSeconds, purposeKey, wantsHtml } from "./session.ts";
 
 /** How long a minted site link lives, unless the draft expires sooner. */
 export const SITE_TOKEN_TTL_SECONDS = 7200;
@@ -111,20 +104,32 @@ export const siteLinkOf = (
 
 // --- Replies ------------------------------------------------------------------------------------
 
-/** What every site reply carries: no cookie, no referrer, no sniffing. */
-export const siteReply = (reply: Reply): Reply => ({
-  ...reply,
-  headers: [
-    ...reply.headers.filter(([name]) => {
-      const lower = name.toLowerCase();
-      return lower !== "set-cookie" && lower !== "referrer-policy";
-    }),
-    ["Referrer-Policy", "no-referrer"],
-    ...(reply.headers.some(([name]) => name.toLowerCase() === "x-content-type-options")
-      ? []
-      : ([["X-Content-Type-Options", "nosniff"]] as const)),
-  ],
-});
+const OPAQUE_HEADERS: ReadonlyArray<Header> = [
+  ["Content-Security-Policy", SITE_SANDBOX_CSP],
+  ["Access-Control-Allow-Origin", "*"],
+  ["Vary", "Origin"],
+];
+
+/** What every site reply carries: no cookie, no referrer, no sniffing, plus opaque sandbox headers on `/s/<token>/*`. */
+export const siteReply = (reply: Reply, opaqueToken = false): Reply => {
+  const kept = reply.headers.filter(([name]) => {
+    const lower = name.toLowerCase();
+    return lower !== "set-cookie" && lower !== "referrer-policy";
+  });
+  const seen = new Set(kept.map(([name]) => name.toLowerCase()));
+  const extra: Array<Header> = [["Referrer-Policy", "no-referrer"]];
+  if (!seen.has("x-content-type-options")) {
+    extra.push(["X-Content-Type-Options", "nosniff"]);
+  }
+  if (opaqueToken) {
+    for (const header of OPAQUE_HEADERS) {
+      if (!seen.has(header[0].toLowerCase())) {
+        extra.push(header);
+      }
+    }
+  }
+  return { ...reply, headers: [...kept, ...extra] };
+};
 
 const plain = (status: number, text: string, extra: ReadonlyArray<Header> = []): Reply => {
   const body = bytes(`${text}\n`);
@@ -275,15 +280,10 @@ const serveBareRef = (ctx: Ctx, ref: string, rest: string): Effect.Effect<Reply,
     const draft = yield* store.resolveDraft(ref.toLowerCase());
     let allowed = false;
     if (draft !== undefined && !truthy(draft["deletedAt"]) && (yield* live(draft))) {
-      const auth = config.auth;
-      allowed = draftRole(null, draft, [], auth) !== null;
-      if (!allowed) {
-        const passive = passiveTailscaleIdentity(ctx);
-        if (passive !== undefined) {
-          const grants = (yield* store.listGrants(String(draft["draftId"]))).map(asGrant);
-          allowed = draftRole(asIdentity(passive), draft, grants, auth) !== null;
-        }
-      }
+      // Never authorize ambient Tailscale identity on the site listener: in separate-host mode
+      // every site shares this origin, so a script could fetch `/s/<private-slug>/` and steal a
+      // freshly minted token. Private/restricted sites bounce to the control origin instead.
+      allowed = draftRole(null, draft, [], config.auth) !== null;
     }
     if (allowed && draft !== undefined) {
       const now = nowSeconds();
@@ -345,9 +345,12 @@ export const dispatchSite = (ctx: Ctx): Effect.Effect<Reply> => {
     }
     return yield* serveBareRef(ctx, segment, rest);
   });
+  const opaqueToken =
+    (ctx.listener.siteSandboxMode ?? "opaque") === "opaque" &&
+    (SITE_ROUTE_RE.exec(ctx.path)?.[1]?.includes(".") ?? false);
   return route.pipe(
     Effect.catch(() => Effect.succeed(plain(503, "Storage unavailable."))),
     Effect.catchDefect(() => Effect.succeed(plain(500, "Internal server error."))),
-    Effect.map(siteReply),
+    Effect.map((reply) => siteReply(reply, opaqueToken)),
   );
 };

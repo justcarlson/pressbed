@@ -149,7 +149,7 @@ export const purposeSecret = (secret: string, purpose: string): string =>
 // --- Redirect targets --------------------------------------------------------------------------
 
 const NEXT_EXACT = new Set(["/dashboard", "/cli/auth", "/cli/activate", "/connect"]);
-const NEXT_PREFIXES = ["/dashboard/", "/cli/auth/", "/d/"] as const;
+const NEXT_PREFIXES = ["/dashboard/", "/cli/auth/", "/d/", "/f/"] as const;
 
 const lenientUnquote = (text: string): string =>
   text.replace(/%([0-9a-fA-F]{2})/g, (_m, hex: string) => String.fromCharCode(parseInt(hex, 16)));

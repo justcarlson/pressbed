@@ -18,16 +18,19 @@ const decodeUtf8 = (raw: Uint8Array): string | undefined =>
 const isObject = (value: unknown): value is Doc =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+export const MAX_SITE_MANIFEST_BYTES = 16 * 1024 * 1024;
+
 /**
  * `_read_large_json_body`: an upload or check body. `allowEmpty` returns `{}` for a missing or
  * zero Content-Length. Fails with `Early` for every refusal, including bad JSON.
  */
 export const readLargeJsonBody = (
   ctx: Ctx,
-  options: { readonly allowEmpty?: boolean } = {},
+  options: { readonly allowEmpty?: boolean; readonly maxBytes?: number } = {},
 ): Effect.Effect<Doc, Early> =>
   Effect.gen(function* () {
     const allowEmpty = options.allowEmpty === true;
+    const maxBytes = options.maxBytes ?? MAX_REQUEST_BYTES;
     if (ctx.header("Transfer-Encoding")) {
       return yield* failJson(400, "Transfer-Encoding is not supported.");
     }
@@ -45,7 +48,7 @@ export const readLargeJsonBody = (
     if (!/^[0-9]+$/.test(header)) {
       return yield* failJson(400, "Content-Length must contain only ASCII decimal digits.");
     }
-    if (header.length > String(MAX_REQUEST_BYTES).length) {
+    if (header.length > String(maxBytes).length) {
       return yield* failJson(413, "Upload body too large.");
     }
     const length = Number.parseInt(header, 10);
@@ -55,7 +58,7 @@ export const readLargeJsonBody = (
       }
       return yield* failJson(400, "Content-Length must be positive.");
     }
-    if (length > MAX_REQUEST_BYTES) {
+    if (length > maxBytes) {
       return yield* failJson(413, "Upload body too large.");
     }
     const raw = yield* Effect.catchTag(ctx.readBody(length), "BodyReadError", () =>

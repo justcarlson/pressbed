@@ -91,6 +91,30 @@ describe("cli site put", () => {
       }),
     );
 
+    it.effect("rejects in-folder symlinks to excluded dirs, secret files and secret text", () =>
+      Effect.gen(function* () {
+        const side = yield* Cli;
+        put(side, "sym-secret/index.html", INDEX);
+        put(side, "sym-secret/.env", "TOKEN=abc\n");
+        put(side, "sym-secret/.git/config", "[core]\n\trepositoryformatversion = 0\n");
+        put(side, "sym-secret/notes.txt", "ghp_1234567890abcdefghijklmnopqrstuvwxyz1234\n");
+        symlinkSync(".env", join(side.work, "sym-secret", "leak-env.bin"));
+        symlinkSync(".git/config", join(side.work, "sym-secret", "leak-git.bin"));
+        symlinkSync("notes.txt", join(side.work, "sym-secret", "leak-txt.bin"));
+
+        const strict = yield* run(["site", "put", "sym-secret", "--strict", "--json"]);
+        assert.strictEqual(strict.code, 2, strict.stderr);
+        const skipped = JSON.stringify(record(strict)["skipped"]);
+        assert.include(skipped, "leak-env.bin");
+        assert.include(skipped, "leak-git.bin");
+        assert.include(skipped, "leak-txt.bin");
+
+        const loose = yield* run(["site", "put", "sym-secret", "--json"]);
+        assert.strictEqual(loose.code, 0, loose.stderr);
+        assert.strictEqual(record(loose)["totalFiles"], 1);
+      }),
+    );
+
     it.effect("publishes a multi-file site, serves it and dedups a second put", () =>
       Effect.gen(function* () {
         const side = yield* Cli;

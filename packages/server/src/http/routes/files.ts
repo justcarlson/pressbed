@@ -24,7 +24,7 @@ import { canPublish } from "../../store/rbac.ts";
 import { draftKind, publicDraft } from "../../store/drafts.ts";
 import { asString } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
-import { readControlBody } from "../body.ts";
+import { MAX_SITE_MANIFEST_BYTES, readControlBody, readLargeJsonBody } from "../body.ts";
 import type { ServerConfig } from "../config.ts";
 import { stop } from "../context.ts";
 import type { Ctx, Early, Reply, Who } from "../context.ts";
@@ -216,7 +216,7 @@ const commitSiteRoute = (
 ): Effect.Effect<Reply, Early | StoreError> =>
   Effect.gen(function* () {
     const { store } = ctx.shared;
-    const payload = yield* readControlBody(ctx);
+    const payload = yield* readLargeJsonBody(ctx, { maxBytes: MAX_SITE_MANIFEST_BYTES });
     const entries = yield* manifestOf(payload);
     const expiresAt = yield* expiryOf(payload["expiresAt"]);
     const sharing = yield* uploadSharing(ctx, who, payload, who, true).pipe(
@@ -344,7 +344,7 @@ export const fileApi = (
     const limits = limitsOf(ctx);
     if (method === "POST" && path === "/api/blobs/check") {
       yield* requirePublish(ctx, who);
-      const specs = yield* checkBody(yield* readControlBody(ctx));
+      const specs = yield* checkBody(yield* readLargeJsonBody(ctx));
       const result = yield* store.checkBlobs(specs);
       return json(200, { ok: true, present: result.present, missing: result.missing });
     }

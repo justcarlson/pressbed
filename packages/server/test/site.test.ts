@@ -5,6 +5,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { createHash } from "node:crypto";
+import { createConnection } from "node:net";
 import {
   api,
   csrfOf,
@@ -77,6 +78,22 @@ const siteGet = (server: Running, path: string, headers: Record<string, string> 
   send(server, path, { site: true, token: null, accept: "*/*", headers });
 
 const PLANTED = "pressbed_session=forged.value";
+
+const rawRequest = (port: number, payload: string): Effect.Effect<string> =>
+  Effect.callback((resume) => {
+    const socket = createConnection({ host: "127.0.0.1", port });
+    let text = "";
+    socket.setEncoding("utf8");
+    socket.on("data", (chunk: string) => {
+      text += chunk;
+    });
+    socket.on("close", () => resume(Effect.succeed(text)));
+    socket.on("error", () => socket.destroy());
+    socket.write(payload);
+    return Effect.sync(() => {
+      socket.destroy();
+    });
+  });
 
 describe("active sites", () => {
   it.layer(serverLayer({ args: SITE_ARGS }))("site APIs and listener", (it) => {
@@ -227,6 +244,12 @@ describe("active sites", () => {
         const bare = yield* siteGet(server, prefix);
         assert.strictEqual(bare.status, 302);
         assert.strictEqual(bare.headers["location"], `${prefix}/`);
+        assert.strictEqual(
+          bare.headers["content-security-policy"],
+          "sandbox allow-scripts allow-forms allow-pointer-lock allow-modals",
+        );
+        assert.strictEqual(bare.headers["access-control-allow-origin"], "*");
+        assert.strictEqual(bare.headers["vary"], "Origin");
         const preflight = yield* send(server, `${prefix}/app.js`, {
           site: true,
           token: null,
@@ -238,8 +261,22 @@ describe("active sites", () => {
         for (const rest of ["/%2e%2e/secret", "/a/..%2Fb", "/a%5Cb", "/%00", "/%zz"]) {
           const res = yield* siteGet(server, `${prefix}${rest}`);
           assert.include([400, 404], res.status, rest);
+          assert.strictEqual(
+            res.headers["content-security-policy"],
+            "sandbox allow-scripts allow-forms allow-pointer-lock allow-modals",
+            rest,
+          );
+          assert.strictEqual(res.headers["access-control-allow-origin"], "*", rest);
+          assert.strictEqual(res.headers["vary"], "Origin", rest);
         }
-        assert.strictEqual((yield* siteGet(server, `${prefix}/missing.html`)).status, 404);
+        const missing = yield* siteGet(server, `${prefix}/missing.html`);
+        assert.strictEqual(missing.status, 404);
+        assert.strictEqual(
+          missing.headers["content-security-policy"],
+          "sandbox allow-scripts allow-forms allow-pointer-lock allow-modals",
+        );
+        assert.strictEqual(missing.headers["access-control-allow-origin"], "*");
+        assert.strictEqual(missing.headers["vary"], "Origin");
         const post = yield* send(server, `${prefix}/app.js`, {
           site: true,
           token: null,
@@ -331,6 +368,60 @@ describe("active sites", () => {
       }),
     );
 
+    it.effect("accepts a manifest and blob check batch larger than the 64 KiB control limit", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const stored = yield* storeBlob(server, INDEX);
+        assert.strictEqual(stored.status, 200);
+        const indexSha = sha256(INDEX);
+        const checkSpecs = Array.from({ length: 1000 }, (_, i) => ({
+          sha256: i === 0 ? indexSha : String(i).padStart(64, "0"),
+          sizeBytes: i === 0 ? INDEX.length : i,
+        }));
+        const checked = yield* api(server, "/api/blobs/check", { json: { blobs: checkSpecs } });
+        assert.strictEqual(checked.status, 200, JSON.stringify(checked.body));
+        assert.deepStrictEqual(checked.body["present"], [indexSha]);
+
+        const entries = [
+          { path: "index.html", sha256: indexSha },
+          ...Array.from({ length: 750 }, (_, i) => ({
+            path: `pages/p-${String(i).padStart(4, "0")}.html`,
+            sha256: indexSha,
+          })),
+        ];
+        const committed = yield* api(server, "/api/sites", { json: { files: entries } });
+        assert.strictEqual(committed.status, 201, JSON.stringify(committed.body));
+        assert.strictEqual(committed.body["fileCount"], 751);
+      }),
+    );
+
+    it.effect("preserves /f/<ref> through the bare-ref to sign-in redirect", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const made = yield* commitSite(
+          server,
+          { "index.html": bytesOf("<p>next</p>") },
+          { visibility: "private" },
+        );
+        const id = String(made.body["draft"]["draftId"]);
+        const bare = yield* siteGet(server, `/s/${id}/`, { Accept: "text/html" });
+        assert.strictEqual(bare.status, 302);
+        const fPath = new URL(bare.headers["location"] ?? "").pathname;
+        assert.strictEqual(fPath, `/f/${id}`);
+        const fHop = yield* send(server, fPath, { token: null, accept: "text/html" });
+        assert.strictEqual(fHop.status, 302);
+        const signInTarget = new URL(
+          fHop.headers["location"] ?? "",
+          `http://127.0.0.1:${server.port}`,
+        );
+        const signIn = yield* send(server, `${signInTarget.pathname}${signInTarget.search}`, {
+          token: null,
+          accept: "text/html",
+        });
+        assert.include(signIn.text, `name="next" value="/f/${id}"`);
+      }),
+    );
+
     it.effect("fences a site from the page and public-share routes", () =>
       Effect.gen(function* () {
         const server = yield* Server;
@@ -382,13 +473,20 @@ describe("active sites", () => {
         "separate-host",
         "--base-url",
         "http://127.0.0.1:1",
+        "--trust-tailscale-identity",
+        "--tailscale-viewer",
       ],
     }),
   )("separate-host mode", (it) => {
-    it.effect("leaves the sandbox directive out", () =>
+    it.effect("leaves the sandbox directive out and never trusts ambient Tailscale headers", () =>
       Effect.gen(function* () {
         const server = yield* Server;
-        const made = yield* commitSite(server, { "index.html": bytesOf("<p>s</p>") });
+        const made = yield* commitSite(
+          server,
+          { "index.html": bytesOf("<p>s</p>") },
+          { visibility: "private" },
+        );
+        const id = String(made.body["draft"]["draftId"]);
         const prefix = prefixOf(String(made.body["siteUrl"]));
         const page = yield* siteGet(server, `${prefix}/`);
         assert.strictEqual(page.status, 200);
@@ -396,6 +494,21 @@ describe("active sites", () => {
         assert.strictEqual(page.headers["x-content-type-options"], "nosniff");
         assert.strictEqual(page.headers["referrer-policy"], "no-referrer");
         assert.isUndefined(page.headers["set-cookie"]);
+
+        // Even with Tailscale viewer headers present, a bare ref on the site origin must not mint
+        // a capability redirect for a private site (otherwise another site on the same host could
+        // fetch `/s/<private-id>/` and steal its contents).
+        const ambientFetch = yield* siteGet(server, `/s/${id}/`, {
+          "Tailscale-User-Login": "viewer@example.test",
+          Accept: "*/*",
+        });
+        assert.strictEqual(ambientFetch.status, 403);
+        const ambientHtml = yield* siteGet(server, `/s/${id}/`, {
+          "Tailscale-User-Login": "viewer@example.test",
+          Accept: "text/html",
+        });
+        assert.strictEqual(ambientHtml.status, 302);
+        assert.strictEqual(ambientHtml.headers["location"], `http://127.0.0.1:1/f/${id}`);
       }),
     );
   });
@@ -517,6 +630,18 @@ describe("session cookie hardening", () => {
         assert.isFalse(yield* signedIn(`${own}; ${PLANTED}`));
         assert.isFalse(yield* signedIn(`${PLANTED}; ${own}`));
         assert.isFalse(yield* signedIn(`__Host-${PLANTED}; ${own}`));
+        // Split across multiple Cookie header lines: still refused, while a valid cookie in a
+        // second header line works on its own.
+        const splitPoisoned = yield* rawRequest(
+          server.port,
+          `GET /dashboard HTTP/1.1\r\nHost: 127.0.0.1:${server.port}\r\nAccept: text/html\r\nCookie: ${own}\r\nCookie: ${PLANTED}\r\nConnection: close\r\n\r\n`,
+        );
+        assert.notInclude(splitPoisoned, 'id="pb-app"');
+        const secondLineValid = yield* rawRequest(
+          server.port,
+          `GET /dashboard HTTP/1.1\r\nHost: 127.0.0.1:${server.port}\r\nAccept: text/html\r\nCookie: other=1\r\nCookie: ${own}\r\nConnection: close\r\n\r\n`,
+        );
+        assert.include(secondLineValid, 'id="pb-app"');
       }),
     );
   });

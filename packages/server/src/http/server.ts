@@ -256,9 +256,6 @@ const pipeBody = (
 
 const noop = (): void => undefined;
 
-const isLoopbackHost = (host: string): boolean =>
-  host === "localhost" || LOOPBACK_ADDRESSES.has(host);
-
 /**
  * Send one reply. HEAD keeps the headers and drops the body. One connection answers one request. A
  * stream body is piped; `onStream` runs first, so the caller can move the socket to the download pool.
@@ -572,15 +569,14 @@ export const serve = (
     }
 
     if (siteBound !== undefined) {
-      // A loopback site listener sits behind the same Tailscale Serve as the proxy, so a bare
-      // `/s/<ref>` can use the trusted header. A site on another address never trusts it.
-      const behindServe = config.trustTailscale && isLoopbackHost(siteBound.host);
+      // The site listener never trusts ambient Tailscale identity: in separate-host mode all sites
+      // share the site origin, so capability minting for private sites stays on the control origin.
       yield* Deferred.succeed(siteReady, {
         name: "site",
         host: siteBound.host,
         port: siteBound.port,
-        trustTailscale: behindServe,
-        tailscaleViewer: behindServe && config.tailscaleViewer,
+        trustTailscale: false,
+        tailscaleViewer: false,
         ownerLogin: config.ownerLogin,
         allowedLogins: config.allowedLogins,
         redirectViewBaseUrl: undefined,

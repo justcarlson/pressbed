@@ -45,9 +45,15 @@ const asDoc = (value: unknown): Doc =>
 
 // --- Cookies and keys --------------------------------------------------------------------------
 
+/** All `Cookie` header lines joined per RFC 9110, or `undefined` when absent. */
+const allCookieHeaders = (ctx: Ctx): string | undefined => {
+  const all = ctx.headerAll("Cookie");
+  return all.length === 0 ? undefined : all.join("; ");
+};
+
 /** The cookie `name`, else the non-empty legacy cookie `legacy`, else `""`. */
 export const cookieValue = (ctx: Ctx, name: string, legacy?: string): string => {
-  const cookies = parseCookies(ctx.header("Cookie"));
+  const cookies = parseCookies(allCookieHeaders(ctx));
   if (legacy === undefined) {
     return cookies[name] ?? "";
   }
@@ -71,7 +77,7 @@ const SESSION_COOKIE_NAMES = [
 
 /** The non-empty values of every occurrence of every session cookie name. */
 const sessionCookieValues = (ctx: Ctx): ReadonlyArray<string> => {
-  const all = parseCookieValues(ctx.header("Cookie"));
+  const all = parseCookieValues(allCookieHeaders(ctx));
   return SESSION_COOKIE_NAMES.flatMap((name) => all[name] ?? []).filter((value) => value !== "");
 };
 

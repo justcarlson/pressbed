@@ -115,13 +115,17 @@ const badPath = (rel: string): boolean =>
   Buffer.byteLength(rel) > MAX_PATH_BYTES || [...rel].some((char) => char < " " || char === "\\");
 
 const extensionOf = (name: string): string => {
-  const dot = name.lastIndexOf(".");
-  return dot <= 0 ? "" : name.slice(dot).toLowerCase();
+  const base = name.slice(name.lastIndexOf("/") + 1);
+  const dot = base.lastIndexOf(".");
+  return dot <= 0 ? "" : base.slice(dot).toLowerCase();
 };
 
 /** The credential rules that match the text of `abs`, or none. */
-const secretRules = (rel: string, abs: string): ReadonlyArray<string> => {
-  if (!TEXT_EXTENSIONS.has(extensionOf(rel))) return [];
+const secretRules = (rel: string, abs: string, targetRel?: string): ReadonlyArray<string> => {
+  const textLike =
+    TEXT_EXTENSIONS.has(extensionOf(rel)) ||
+    (targetRel !== undefined && TEXT_EXTENSIONS.has(extensionOf(targetRel)));
+  if (!textLike) return [];
   const stat = maybe(() => lstatSync(abs));
   if (stat === undefined || stat.size > SCAN_LIMIT_BYTES) return [];
   const text = maybe(() => readFileSync(abs, "utf8"));
@@ -163,6 +167,7 @@ export const walkSite = (dir: string): Walked => {
         continue;
       }
       let source = abs;
+      let targetRel: string | undefined;
       if (stat.isSymbolicLink()) {
         const target = maybe(() => realpathSync(abs));
         if (target === undefined) {
@@ -182,12 +187,23 @@ export const walkSite = (dir: string): Walked => {
           skipped.push({ path: rel, reason: "special-file" });
           continue;
         }
+        targetRel = relative(root, target).split(sep).join("/");
+        const targetParts = targetRel.split("/");
+        if (targetParts.slice(0, -1).some((part) => EXCLUDED_DIRS.has(part))) {
+          skipped.push({ path: rel, reason: "excluded-directory" });
+          continue;
+        }
+        const targetName = targetParts.at(-1) ?? "";
+        if (SECRET_NAMES.some((pattern) => pattern.test(targetName))) {
+          skipped.push({ path: rel, reason: "secret-file" });
+          continue;
+        }
         source = target;
       } else if (!stat.isFile()) {
         skipped.push({ path: rel, reason: "special-file" });
         continue;
       }
-      const rules = secretRules(rel, source);
+      const rules = secretRules(rel, source, targetRel);
       if (rules.length > 0) skipped.push({ path: rel, reason: "secret-match", rules });
       else files.push({ rel, abs: source });
     }

@@ -70964,11 +70964,13 @@ var inside2 = (root2, target) => {
 };
 var badPath = (rel) => Buffer.byteLength(rel) > MAX_PATH_BYTES || [...rel].some((char) => char < " " || char === "\\");
 var extensionOf4 = (name) => {
-  const dot = name.lastIndexOf(".");
-  return dot <= 0 ? "" : name.slice(dot).toLowerCase();
+  const base = name.slice(name.lastIndexOf("/") + 1);
+  const dot = base.lastIndexOf(".");
+  return dot <= 0 ? "" : base.slice(dot).toLowerCase();
 };
-var secretRules = (rel, abs3) => {
-  if (!TEXT_EXTENSIONS.has(extensionOf4(rel))) return [];
+var secretRules = (rel, abs3, targetRel) => {
+  const textLike = TEXT_EXTENSIONS.has(extensionOf4(rel)) || targetRel !== void 0 && TEXT_EXTENSIONS.has(extensionOf4(targetRel));
+  if (!textLike) return [];
   const stat4 = maybe(() => lstatSync3(abs3));
   if (stat4 === void 0 || stat4.size > SCAN_LIMIT_BYTES) return [];
   const text2 = maybe(() => readFileSync7(abs3, "utf8"));
@@ -71003,6 +71005,7 @@ var walkSite = (dir) => {
         continue;
       }
       let source = abs3;
+      let targetRel;
       if (stat4.isSymbolicLink()) {
         const target = maybe(() => realpathSync2(abs3));
         if (target === void 0) {
@@ -71022,12 +71025,23 @@ var walkSite = (dir) => {
           skipped.push({ path: rel, reason: "special-file" });
           continue;
         }
+        targetRel = relative2(root2, target).split(sep4).join("/");
+        const targetParts = targetRel.split("/");
+        if (targetParts.slice(0, -1).some((part) => EXCLUDED_DIRS.has(part))) {
+          skipped.push({ path: rel, reason: "excluded-directory" });
+          continue;
+        }
+        const targetName = targetParts.at(-1) ?? "";
+        if (SECRET_NAMES2.some((pattern2) => pattern2.test(targetName))) {
+          skipped.push({ path: rel, reason: "secret-file" });
+          continue;
+        }
         source = target;
       } else if (!stat4.isFile()) {
         skipped.push({ path: rel, reason: "special-file" });
         continue;
       }
-      const rules2 = secretRules(rel, source);
+      const rules2 = secretRules(rel, source, targetRel);
       if (rules2.length > 0) skipped.push({ path: rel, reason: "secret-match", rules: rules2 });
       else files.push({ rel, abs: source });
     }

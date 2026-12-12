@@ -2,14 +2,19 @@
  * Reply builders: each one matches a `send_*` method of `tailplan_server.Handler`, header for
  * header and in the same order.
  */
-import { Brand, HtmlRewriters, HtmlValidator } from "@pressbed/core";
+import { Brand, HtmlRewriters, HtmlValidator, ShareCard } from "@pressbed/core";
 import { createHash } from "node:crypto";
 import { SAFE_QUERY_RE } from "./security.ts";
-import { bytes, empty } from "./context.ts";
-import type { Ctx, Header, Reply } from "./context.ts";
-import { pyJson, quote } from "./pyurl.ts";
+import type { Effect } from "effect";
+import { bytes, empty, stop } from "./context.ts";
+import type { Ctx, Early, Header, Reply } from "./context.ts";
+import { parseQs, quote } from "@pressbed/themes/pyurl";
+import { dumps } from "@pressbed/ui/pyjson";
+import { acceptsGzip, gzipOnce, isCompressible } from "./gzip.ts";
 
 const NO_STORE: Header = ["Cache-Control", "no-store"];
+export const PRIVATE_NO_STORE: Header = ["Cache-Control", "private, no-store"];
+export const SHARE_CARD_VARY: Header = ["Vary", "Cookie, Authorization, Tailscale-User-Login"];
 
 export const sha256Text = (text: string): string =>
   createHash("sha256").update(text, "utf8").digest("hex");
@@ -43,12 +48,26 @@ export const urlHostname = (url: string): string | undefined => {
 /** The base-URL path prefix, without a trailing slash. */
 export const prefixOf = (baseUrl: string): string => urlPath(baseUrl).replace(/\/+$/, "");
 
+/** `{key: values[-1]}` of parsed query or form fields. */
+export const lastValues = (
+  fields: Readonly<Record<string, ReadonlyArray<string>>>,
+): Record<string, string> =>
+  Object.fromEntries(Object.entries(fields).map(([key, values]) => [key, values.at(-1) ?? ""]));
+
+/** The last value of every field of a query string. */
+export const queryValues = (query: string): Record<string, string> => lastValues(parseQs(query));
+
+const setCookies = (cookie: string | ReadonlyArray<string> | undefined): ReadonlyArray<Header> =>
+  (cookie === undefined ? [] : typeof cookie === "string" ? [cookie] : cookie).map(
+    (value): Header => ["Set-Cookie", value],
+  );
+
 export const json = (
   status: number,
   payload: unknown,
   headers: ReadonlyArray<Header> = [],
 ): Reply => {
-  const body = bytes(pyJson(payload));
+  const body = bytes(dumps(payload));
   return {
     status,
     headers: [
@@ -78,12 +97,6 @@ export const html = (status: number, body: string, options: HtmlOptions = {}): R
     web && options.scriptNonce
       ? `script-src 'nonce-${options.scriptNonce}'; connect-src 'self'; `
       : "script-src 'none'; ";
-  const cookies =
-    options.cookie === undefined
-      ? []
-      : typeof options.cookie === "string"
-        ? [options.cookie]
-        : options.cookie;
   return {
     status,
     headers: [
@@ -97,83 +110,84 @@ export const html = (status: number, body: string, options: HtmlOptions = {}): R
       ],
       ["Referrer-Policy", web ? "same-origin" : "no-referrer"],
       ["X-Frame-Options", "DENY"],
-      ...cookies.map((value): Header => ["Set-Cookie", value]),
+      ...setCookies(options.cookie),
       ["Content-Length", String(raw.length)],
     ],
     body: raw,
   };
 };
 
-/** A hashed static asset: immutable, with its own locked-down CSP. */
-export const asset = (body: Uint8Array, contentType: string, etag: string): Reply => ({
-  status: 200,
-  headers: [
+/**
+ * A hashed static asset: immutable, with its own locked-down CSP. A text asset (JS, CSS, SVG) goes
+ * out gzipped when `acceptEncoding` accepts gzip; otherwise the body is sent byte for byte.
+ */
+export const asset = (
+  body: Uint8Array,
+  contentType: string,
+  etag: string,
+  acceptEncoding?: string | undefined,
+): Reply => {
+  const compressible = isCompressible(contentType);
+  const gzip = compressible && acceptsGzip(acceptEncoding);
+  const sent = gzip ? gzipOnce(body) : body;
+  const headers: Array<Header> = [
     ["Content-Type", contentType],
     ["Cache-Control", "public, max-age=31536000, immutable"],
     ["X-Content-Type-Options", "nosniff"],
     ["Content-Security-Policy", "default-src 'none'"],
-    ["ETag", etag],
-    ["Content-Length", String(body.length)],
-  ],
-  body,
-});
+    ["ETag", gzip && etag.endsWith('"') ? `${etag.slice(0, -1)}-gzip"` : etag],
+  ];
+  if (compressible) headers.push(["Vary", "Accept-Encoding"]);
+  if (gzip) headers.push(["Content-Encoding", "gzip"]);
+  headers.push(["Content-Length", String(sent.length)]);
+  return { status: 200, headers, body: sent };
+};
 
 /** `redirect()`: a 303 to `baseUrl + path`, with optional cookies. */
 export const redirect = (
   ctx: Pick<Ctx, "baseUrl">,
   path: string,
   cookie?: string | ReadonlyArray<string>,
-): Reply => {
-  const cookies = cookie === undefined ? [] : typeof cookie === "string" ? [cookie] : cookie;
-  return {
-    status: 303,
-    headers: [
-      ["Location", ctx.baseUrl.replace(/\/+$/, "") + path],
-      NO_STORE,
-      ["Content-Length", "0"],
-      ...cookies.map((value): Header => ["Set-Cookie", value]),
-    ],
-  };
-};
+): Reply =>
+  empty(303, [
+    ["Location", ctx.baseUrl.replace(/\/+$/, "") + path],
+    NO_STORE,
+    ["Content-Length", "0"],
+    ...setCookies(cookie),
+  ]);
 
 const withQuery = (location: string, query: string): string =>
   query !== "" && SAFE_QUERY_RE.test(query) ? `${location}?${query}` : location;
 
+const locate = (status: number, location: string): Reply =>
+  empty(status, [["Location", location], NO_STORE, ["Content-Length", "0"]]);
+
 /** `send_draft_redirect`: a 302 inside this server. */
-export const draftRedirect = (
-  ctx: Pick<Ctx, "baseUrl">,
-  targetPath: string,
-  query: string,
-): Reply => {
-  const prefix = prefixOf(ctx.baseUrl);
-  const location = prefix !== "" ? `${prefix}${targetPath}` : targetPath;
-  return empty(302, [["Location", withQuery(location, query)], NO_STORE, ["Content-Length", "0"]]);
-};
+export const draftRedirect = (ctx: Pick<Ctx, "baseUrl">, targetPath: string, query: string) =>
+  locate(302, withQuery(prefixOf(ctx.baseUrl) + targetPath, query));
 
 /** `send_view_redirect`: a 308 to the view base URL. */
 export const viewRedirect = (redirectBase: string, path: string, query: string): Reply =>
-  empty(308, [
-    ["Location", withQuery(`${redirectBase}${path}`, query)],
-    NO_STORE,
-    ["Content-Length", "0"],
-  ]);
+  locate(308, withQuery(`${redirectBase}${path}`, query));
 
 /** `send_sign_in_redirect`: a 302 to sign-in, returning to `relativeTarget`. */
 export const signInRedirect = (ctx: Pick<Ctx, "baseUrl">, relativeTarget: string): Reply =>
-  empty(302, [
-    [
-      "Location",
-      `${ctx.baseUrl.replace(/\/+$/, "")}/auth/sign-in?next=${quote(relativeTarget, "/")}`,
-    ],
-    NO_STORE,
-    ["Content-Length", "0"],
-  ]);
+  locate(302, `${ctx.baseUrl.replace(/\/+$/, "")}/auth/sign-in?next=${quote(relativeTarget, "/")}`);
 
-export const storageUnavailable = (): Reply =>
-  json(503, { ok: false, error: "Storage unavailable." });
+/** The `{ok: false, error}` JSON reply. */
+export const jsonError = (status: number, error: string, headers?: ReadonlyArray<Header>): Reply =>
+  json(status, { ok: false, error }, headers);
 
-export const unauthorized = (): Reply =>
-  json(401, { ok: false, error: "Missing or invalid API token." });
+/** End the route with the `{ok: false, error}` JSON reply. */
+export const failJson = (status: number, error: string): Effect.Effect<never, Early> =>
+  stop(jsonError(status, error));
+
+export const rateLimited = (wait: number): Reply =>
+  jsonError(429, "Rate limit exceeded.", [["Retry-After", String(wait)]]);
+
+export const storageUnavailable = (): Reply => jsonError(503, "Storage unavailable.");
+
+export const unauthorized = (): Reply => jsonError(401, "Missing or invalid API token.");
 
 export interface DocumentOptions {
   readonly headOnly?: boolean;
@@ -183,12 +197,16 @@ export interface DocumentOptions {
   readonly cookies?: ReadonlyArray<string>;
   readonly viewToken?: string | undefined;
   readonly chrome?: string | undefined;
+  readonly shareCard?: ShareCard.ShareCard | undefined;
 }
 
-/** `send_document`: a stored draft page with view tokens and the optional top bar. */
+/** `send_document`: a stored draft page with share-card tags, view tokens and the optional top bar. */
 export const document = (body: string, options: DocumentOptions): Reply => {
+  // Hash the stored bytes before metadata, view-token, or top-bar injection.
+  const contentSha256 = sha256Text(body);
+  let served = options.shareCard ? ShareCard.injectShareCard(body, options.shareCard) : body;
   // Add view tokens before the top bar, so no bar link gets a `tv` token.
-  let served = options.viewToken ? HtmlRewriters.addViewTokens(body, options.viewToken) : body;
+  served = options.viewToken ? HtmlRewriters.addViewTokens(served, options.viewToken) : served;
   let chrome = options.chrome;
   if (chrome) {
     const withBar = HtmlRewriters.injectChromeBar(served, chrome);
@@ -203,12 +221,13 @@ export const document = (body: string, options: DocumentOptions): Reply => {
     status: 200,
     headers: [
       ["Content-Type", "text/html; charset=utf-8"],
-      NO_STORE,
+      options.shareCard !== undefined ? PRIVATE_NO_STORE : NO_STORE,
+      ...(options.shareCard !== undefined ? [SHARE_CARD_VARY] : []),
       ["X-Content-Type-Options", "nosniff"],
       ["Referrer-Policy", "no-referrer"],
       ["X-Frame-Options", "DENY"],
       ...Brand.draftResponseHeaders(options.draftId ?? "", options.version ?? 1, {
-        contentSha256: sha256Text(body),
+        contentSha256,
         ...(chrome ? { chrome: "bar" } : {}),
       }),
       [

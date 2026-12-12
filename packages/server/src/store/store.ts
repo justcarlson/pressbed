@@ -2,28 +2,35 @@
  * The `Store` service: row-native SQLite metadata plus immutable draft files.
  *
  * Opening a data folder runs the same steps as `tailplan_server.Store.__init__`, minus the O(N)
- * `load_meta()` reload: private folders, WAL and pragmas, the v1 to v4 migration, path rebasing for a
+ * `load_meta()` reload: private folders, WAL and pragmas, the v1 to v5 migration, path rebasing for a
  * relocated folder, and a search index backfill. Every method after that is a targeted row query.
  *
  * `Store.layer(dataDir)` needs `Audit` (from `@pressbed/core`), `FileSystem` and `Path`. The database
  * file is `pressbed.db`, or an existing `tailplan.db` opened in place.
  */
-import { Context, Effect, FileSystem, Layer } from "effect";
-import type { Path } from "effect";
+import { Context, Effect, Layer, Semaphore } from "effect";
+import type { FileSystem, Path } from "effect";
 import * as Client from "effect/sql/SqlClient";
-import { SqliteClient } from "@effect/sql-sqlite-node";
-import { join, resolve } from "node:path";
 import { Audit, type AuditActor } from "@pressbed/core/audit";
-import { resolveDbPath } from "@pressbed/core/brand";
 import * as accounts from "./accounts.ts";
+import * as assets from "./assets.ts";
+import * as sites from "./sites.ts";
+import { ensureBlobSchema, type BlobStoreShape } from "./blob-store.ts";
 import type { AuthConfig, Identity } from "./rbac.ts";
 import * as dashboard from "./dashboard.ts";
 import { makeDb, type Db } from "./db.ts";
 import * as drafts from "./drafts.ts";
+import * as ingest from "./ingest.ts";
+import { assetView } from "./ingest-queue.ts";
 import type { DraftsCtx } from "./drafts.ts";
 import { StorageError } from "./errors.ts";
-import { chmodPrivateFile, ensurePrivateDir, isRegularFile, probeWritable } from "./files.ts";
-import { SCHEMA_VERSION, prepareDatabase, readUserVersion } from "./schema.ts";
+import {
+  SCHEMA_VERSION,
+  prepareDatabase,
+  readUserVersion,
+  writeUserVersion,
+  type VersionStore,
+} from "./schema.ts";
 import * as sharing from "./sharing.ts";
 import { upsertDraft, type UpsertInput } from "./upsert.ts";
 import { truthy, type Doc } from "./util.ts";
@@ -36,60 +43,76 @@ export interface AuditCall {
   readonly targetId?: string | null | undefined;
   readonly outcome?: string | undefined;
   readonly detail?: unknown;
+  /** `false` logs the event but writes no row: a read-only server must not write. */
+  readonly persist?: boolean | undefined;
 }
 
-const bindDb =
-  <Args extends ReadonlyArray<unknown>, Result>(db: Db, run: (db: Db, ...args: Args) => Result) =>
-  (...args: Args): Result =>
-    run(db, ...args);
-
-const bindCtx =
-  <Args extends ReadonlyArray<unknown>, Result>(
-    ctx: DraftsCtx,
-    run: (ctx: DraftsCtx, ...args: Args) => Result,
+/** Fix the first argument of a store function: the database or the drafts context. */
+const bind =
+  <Target, Args extends ReadonlyArray<unknown>, Result>(
+    target: Target,
+    run: (target: Target, ...args: Args) => Result,
   ) =>
   (...args: Args): Result =>
-    run(ctx, ...args);
+    run(target, ...args);
 
 const integrityFailed = (): StorageError =>
   new StorageError({ message: "Metadata database failed its integrity check." });
 
 /** `check_ready`: integrity, schema version, current draft objects and a writable folder. */
-const checkReady = (ctx: DraftsCtx, root: string): Effect.Effect<void, StorageError> =>
+/** `writable: false` skips the two probes that write, for a store behind the READ_ONLY fence. */
+const checkReady = (
+  ctx: DraftsCtx,
+  versions: VersionStore,
+  writable: boolean,
+): Effect.Effect<void, StorageError> =>
   Effect.gen(function* () {
     const { db } = ctx;
     const check = yield* db.all<{ readonly quick_check: string }>("PRAGMA quick_check");
     if (check.length !== 1 || check[0]?.quick_check !== "ok") {
       return yield* integrityFailed();
     }
-    if ((yield* readUserVersion(db)) !== SCHEMA_VERSION) {
+    if ((yield* readUserVersion(db, versions)) !== SCHEMA_VERSION) {
       return yield* new StorageError({
         message: "Metadata database has an unexpected schema version.",
       });
     }
     // Python writes the schema version inside a write transaction: this proves the database takes writes.
-    yield* db.tx(db.run(`PRAGMA user_version = ${SCHEMA_VERSION}`));
-    // Only the object path is read from each row: no document is parsed.
+    if (writable) {
+      yield* db.tx(writeUserVersion(db, SCHEMA_VERSION, versions));
+    }
+    // Only the object path is read from each row: no document is parsed. A file, media or site
+    // draft has no page object: the content store probe below covers it.
     const objects = yield* db.all<{ readonly path: string | null }>(
-      "SELECT json_extract(doc, '$.currentObject') AS path FROM drafts",
+      "SELECT json_extract(doc, '$.currentObject') AS path FROM drafts" +
+        " WHERE COALESCE(kind, 'doc') = 'doc'",
     );
     for (const object of objects) {
-      if (object.path === null || !(yield* isRegularFile(object.path))) {
+      if (object.path === null || !(yield* ctx.blobs.isObject(object.path))) {
         return yield* new StorageError({ message: "Recorded draft object is unavailable." });
       }
     }
-    if (!(yield* probeWritable(root))) {
+    if (writable && !(yield* ctx.blobs.ready)) {
       return yield* new StorageError({ message: "Draft storage is not writable." });
+    }
+    if (writable && !(yield* ctx.blobs.contentReady)) {
+      return yield* new StorageError({ message: "Blob storage is not writable." });
     }
   });
 
-const buildStore = (db: Db, root: string, audit: Context.Service.Shape<typeof Audit>) => {
-  const ctx: DraftsCtx = { db, draftsDir: join(root, "drafts") };
+const buildStore = (
+  ctx: DraftsCtx,
+  root: string,
+  versions: VersionStore,
+  audit: Context.Service.Shape<typeof Audit>,
+) => {
+  const { db } = ctx;
 
   const record = (input: AuditCall): Effect.Effect<Doc, StorageError> =>
     Effect.gen(function* () {
       const outcome = input.outcome ?? "success";
-      const row = yield* accounts.insertAuditRow(db, { ...input, outcome });
+      const row =
+        input.persist === false ? {} : yield* accounts.insertAuditRow(db, { ...input, outcome });
       yield* audit.emit({
         event: input.event,
         actor: input.actor,
@@ -103,17 +126,54 @@ const buildStore = (db: Db, root: string, audit: Context.Service.Shape<typeof Au
 
   const allLiveDrafts: Effect.Effect<Array<Doc>, StorageError> = Effect.gen(function* () {
     const rows = yield* db.all<{ readonly doc: string }>(
-      "SELECT doc FROM drafts WHERE deleted_at IS NULL ORDER BY rowid",
+      "SELECT doc FROM drafts WHERE deleted_at IS NULL AND trashed_at IS NULL ORDER BY rowid",
     );
     return yield* Effect.forEach(rows, (row) => drafts.decodeDraft(row.doc));
   });
 
   return {
     root,
-    draftsDir: ctx.draftsDir,
+    /** The storage layer of the page objects: disk, Durable Object SQLite or R2. */
+    blobs: ctx.blobs,
+    /** The row-level SQL helper, for snapshots and tooling. */
+    db,
+    /** Rewrite `currentObject` to this storage's refs, checking each object (after a snapshot import). */
+    rebasePaths: drafts.rebaseDatabasePaths(ctx),
+    /**
+     * The one writer lock: every operation that stores page objects and then commits rows holds it,
+     * and so does a snapshot import, which clears and fills the object store.
+     */
+    writeLock: ctx.writeLock,
+    /** Where the schema version lives: `PRAGMA user_version` or the `schema_meta` row. */
+    versions,
 
     // Drafts: write.
     upsert: (input: UpsertInput) => upsertDraft(ctx, input),
+
+    // Content: blobs, resumable uploads, file drafts, the trash and the sweep.
+    checkBlobs: bind(ctx, assets.checkBlobs),
+    putBlob: bind(ctx, assets.putBlob),
+    createUploadSession: bind(ctx, assets.createUploadSession),
+    putUploadPart: bind(ctx, assets.putUploadPart),
+    completeUpload: bind(ctx, assets.completeUpload),
+    commitFile: bind(ctx, assets.commitFile),
+    commitSite: bind(ctx, sites.commitSite),
+    listSiteFiles: bind(ctx, sites.listSiteFiles),
+    siteAsset: bind(ctx, sites.siteAsset),
+    liveSite: bind(ctx, sites.liveSite),
+    assetView: (draft: Doc, baseUrl: string) => assetView(db, draft, baseUrl),
+    claimJobs: bind(ctx, ingest.claimJobs),
+    heartbeatJob: bind(ctx, ingest.heartbeatJob),
+    completeJob: bind(ctx, ingest.completeJob),
+    putDerivative: bind(ctx, ingest.putDerivative),
+    derivativeOf: bind(ctx, ingest.derivativeOf),
+    jobSource: bind(ctx, ingest.jobSource),
+    ingestStatus: () => ingest.ingestStatus(ctx),
+    reindexDraft: bind(ctx, ingest.reindexDraft),
+    trashDraft: bind(ctx, assets.trashDraft),
+    restoreDraft: bind(ctx, assets.restoreDraft),
+    purgeDraft: bind(ctx, assets.purgeDraft),
+    sweepExpiredAndBlobs: bind(ctx, assets.sweep),
 
     // Drafts: read.
     // Python `resolve_draft`: a live draft only. Internal helpers use `drafts.resolveDraft`, which
@@ -122,130 +182,143 @@ const buildStore = (db: Db, root: string, audit: Context.Service.Shape<typeof Au
       Effect.map(drafts.resolveDraft(db, ref), (draft) =>
         draft === undefined || truthy(draft["deletedAt"]) ? undefined : draft,
       ),
-    findBySlug: bindDb(db, drafts.findBySlug),
-    getPage: bindCtx(ctx, drafts.getPage),
-    getSource: bindCtx(ctx, drafts.getSource),
-    slugStatus: bindDb(db, drafts.slugStatus),
+    findBySlug: bind(db, drafts.findBySlug),
+    getPage: bind(ctx, drafts.getPage),
+    getSource: bind(ctx, drafts.getSource),
+    slugStatus: bind(db, drafts.slugStatus),
     publicDraft: drafts.publicDraft,
-    listDrafts: bindCtx(ctx, drafts.listDrafts),
-    foreignLiveDrafts: bindDb(db, drafts.foreignLiveDrafts),
-    draftDetail: bindCtx(ctx, drafts.draftDetail),
-    draftDetailAny: bindCtx(ctx, drafts.draftDetailAny),
+    listDrafts: bind(ctx, drafts.listDrafts),
+    foreignLiveDrafts: bind(db, drafts.foreignLiveDrafts),
+    draftDetail: bind(ctx, drafts.draftDetail),
+    draftDetailAny: bind(ctx, drafts.draftDetailAny),
     allLiveDrafts,
-    grantedDraftIds: bindDb(db, drafts.grantedDraftIds),
 
     // Drafts: edit.
-    setFavorite: bindCtx(ctx, drafts.setFavorite),
-    setArchived: bindCtx(ctx, drafts.setArchived),
-    setTags: bindCtx(ctx, drafts.setTags),
-    patchDraft: bindCtx(ctx, drafts.patchDraft),
-    bulkUpdate: bindCtx(ctx, drafts.bulkUpdate),
-    changeDraft: bindDb(db, drafts.changeDraft),
+    setFavorite: bind(ctx, drafts.setFavorite),
+    setArchived: bind(ctx, drafts.setArchived),
+    setTags: bind(ctx, drafts.setTags),
+    patchDraft: bind(ctx, drafts.patchDraft),
+    bulkUpdate: bind(ctx, drafts.bulkUpdate),
+    changeDraft: bind(db, drafts.changeDraft),
 
     // Dashboard and search.
-    safeSnippet: dashboard.safeSnippet,
-    searchFts: bindCtx(ctx, dashboard.searchFts),
-    queryDashboard: bindCtx(ctx, dashboard.queryDashboard),
+    searchFts: bind(ctx, dashboard.searchFts),
+    queryDashboard: bind(ctx, dashboard.queryDashboard),
 
     // Accounts and API keys.
-    account: bindDb(db, accounts.accountRecord),
-    accountName: bindDb(db, accounts.accountName),
-    identityAccount: bindDb(db, accounts.identityAccount),
-    ensureAccount: bindDb(db, accounts.ensureAccount),
-    authenticate: bindDb(db, accounts.authenticate),
-    createKey: bindDb(db, accounts.createKey),
-    listKeys: bindDb(db, accounts.listKeys),
-    revokeKey: bindDb(db, accounts.revokeKey),
+    account: bind(db, accounts.accountRecord),
+    accountName: bind(db, accounts.accountName),
+    identityAccount: bind(db, accounts.identityAccount),
+    ensureAccount: bind(db, accounts.ensureAccount),
+    authenticate: bind(db, accounts.authenticate),
+    createKey: bind(db, accounts.createKey),
+    listKeys: bind(db, accounts.listKeys),
+    revokeKey: bind(db, accounts.revokeKey),
 
     // Principals and sessions.
-    principal: bindDb(db, accounts.principal),
-    upsertPrincipal: bindDb(db, accounts.upsertPrincipal),
-    accountPrincipal: bindDb(db, accounts.accountPrincipal),
-    listPrincipals: bindDb(db, accounts.listPrincipals),
-    createSession: bindDb(db, accounts.createSession),
-    sessionByHash: bindDb(db, accounts.sessionByHash),
-    sessionRecord: bindDb(db, accounts.sessionRecord),
-    revokeSession: bindDb(db, accounts.revokeSession),
-    revokePrincipalSessions: bindDb(db, accounts.revokePrincipalSessions),
+    principal: bind(db, accounts.principal),
+    upsertPrincipal: bind(db, accounts.upsertPrincipal),
+    linkPrincipal: bind(db, accounts.linkPrincipal),
+    accountPrincipal: bind(db, accounts.accountPrincipal),
+    listPrincipals: bind(db, accounts.listPrincipals),
+    createSession: bind(db, accounts.createSession),
+    sessionByHash: bind(db, accounts.sessionByHash),
+    sessionRecord: bind(db, accounts.sessionRecord),
+    revokeSession: bind(db, accounts.revokeSession),
+    revokePrincipalSessions: bind(db, accounts.revokePrincipalSessions),
 
     // Device and connect codes.
-    startDeviceLogin: bindDb(db, accounts.startDeviceLogin),
-    createConnectCode: bindDb(db, accounts.createConnectCode),
-    deviceLogin: bindDb(db, accounts.deviceLogin),
-    decideDeviceLogin: bindDb(db, accounts.decideDeviceLogin),
-    pollDeviceLogin: bindDb(db, accounts.pollDeviceLogin),
+    startDeviceLogin: bind(db, accounts.startDeviceLogin),
+    createConnectCode: bind(db, accounts.createConnectCode),
+    deviceLogin: bind(db, accounts.deviceLogin),
+    decideDeviceLogin: bind(db, accounts.decideDeviceLogin),
+    pollDeviceLogin: bind(db, accounts.pollDeviceLogin),
 
     // Sharing.
-    listGrants: bindDb(db, sharing.listGrants),
-    recentGrantPrincipals: bindDb(db, sharing.recentGrantPrincipals),
-    addGrant: bindDb(db, sharing.addGrant),
-    removeGrant: bindDb(db, sharing.removeGrant),
-    grantsMatching: bindDb(db, sharing.grantsMatching),
-    setSharing: bindDb(db, sharing.setSharing),
-    sharingRoster: bindDb(db, sharing.sharingRoster),
+    listGrants: bind(db, sharing.listGrants),
+    recentGrantPrincipals: bind(db, sharing.recentGrantPrincipals),
+    addGrant: bind(db, sharing.addGrant),
+    removeGrant: bind(db, sharing.removeGrant),
+    grantsMatching: bind(db, sharing.grantsMatching),
+    setSharing: bind(db, sharing.setSharing),
+    sharingRoster: bind(db, sharing.sharingRoster),
     sharingDirectory: (
       auth: AuthConfig,
       identity: Identity | null,
       draft?: Doc,
       roster?: sharing.Roster,
     ) => sharing.sharingDirectory(db, auth, identity, draft, roster),
-    seenBy: bindDb(db, sharing.seenBy),
-    draftViewers: bindDb(db, accounts.draftViewers),
+    seenBy: bind(db, sharing.seenBy),
 
     // Audit.
     audit: record,
-    listAudit: bindDb(db, accounts.listAudit),
+    listAudit: bind(db, accounts.listAudit),
 
     // Health.
-    checkReady: checkReady(ctx, root),
+    checkReady: checkReady(ctx, versions, true),
+    /** Readiness for a read-only server: every check except the ones that write. */
+    checkReadable: checkReady(ctx, versions, false),
   };
 };
 
 export type StoreShape = ReturnType<typeof buildStore>;
 
-const unavailable = (): StorageError =>
+export const unavailable = (): StorageError =>
   new StorageError({ message: "Metadata database is unavailable or unreadable." });
 
+/** How to open a Store over an existing `SqlClient`. */
+export interface StoreOptions {
+  /** The data folder on Node; a label (any text) on Workers. */
+  readonly root: string;
+  /** The page objects: a ready store, or one built from the open database. */
+  readonly blobs: BlobStoreShape | ((db: Db) => BlobStoreShape);
+  /** `pragma` on Node SQLite, `table` on Durable Object SQLite. */
+  readonly versions: VersionStore;
+  /** Runs after the schema is ready, for example to set the database file mode. */
+  readonly afterOpen?: Effect.Effect<void>;
+}
+
 export class Store extends Context.Service<Store, StoreShape>()("@pressbed/server/Store") {
-  /** Open `dataDir` as a Store. Fails with `StorageError` when the folder or database is unusable. */
+  /**
+   * Open `dataDir` as a Store on local disk and Node SQLite. Fails with `StorageError` when the
+   * folder or database is unusable. The Node pieces load on first use, so a Worker bundle that
+   * stubs `node-layer.ts` never pulls in `node:fs`.
+   */
   static layer(
     dataDir: string,
+    blobDir?: string,
   ): Layer.Layer<Store, StorageError, Audit | FileSystem.FileSystem | Path.Path> {
-    const root = resolve(dataDir);
     return Layer.unwrap(
-      Effect.gen(function* () {
-        // Check before anything is created: an empty `pressbed.db` would hide a pre-SQLite folder.
-        const fs = yield* FileSystem.FileSystem;
-        const filename = yield* resolveDbPath(root).pipe(Effect.mapError(unavailable));
-        const hasDatabase = yield* fs.exists(filename).pipe(Effect.mapError(unavailable));
-        const hasLegacy = yield* fs
-          .exists(join(root, "metadata.json"))
-          .pipe(Effect.mapError(unavailable));
-        if (!hasDatabase && hasLegacy) {
-          return yield* new StorageError({
-            message: "Found a legacy metadata.json and no SQLite database. Migrate it first.",
-          });
-        }
-        yield* ensurePrivateDir(join(root, "drafts"));
-        yield* ensurePrivateDir(root);
-        const sqlite = SqliteClient.layer({ filename }).pipe(
-          Layer.catchTag("SqlError", () => Layer.effectContext(Effect.fail(unavailable()))),
-        );
-        return Layer.effect(Store, openStore(root, filename)).pipe(Layer.provide(sqlite));
-      }),
+      Effect.tryPromise({ try: () => import("./node-layer.ts"), catch: unavailable }).pipe(
+        Effect.map((node) => node.nodeStoreLayer(dataDir, blobDir)),
+      ),
     );
+  }
+
+  /** Open a Store over a `SqlClient` in the context (Node SQLite or Durable Object SQLite). */
+  static layerWith(
+    options: StoreOptions,
+  ): Layer.Layer<Store, StorageError, Audit | Client.SqlClient> {
+    return Layer.effect(Store, openStore(options));
   }
 }
 
-const openStore = (root: string, dbPath: string) =>
+const openStore = (options: StoreOptions) =>
   Effect.gen(function* () {
     const sql = yield* Client.SqlClient;
     const audit = yield* Audit;
     const db = makeDb(sql);
-    const ctx: DraftsCtx = { db, draftsDir: join(root, "drafts") };
-    yield* prepareDatabase(db);
+    const blobs = typeof options.blobs === "function" ? options.blobs(db) : options.blobs;
+    const writeLock = yield* Semaphore.make(1);
+    const ctx: DraftsCtx = { db, blobs, writeLock };
+    yield* prepareDatabase(db, options.versions);
+    if (blobs.kind === "portable" && options.versions === "table") {
+      yield* ensureBlobSchema(db);
+    }
     yield* drafts.rebaseDatabasePaths(ctx);
     yield* drafts.backfillSearch(ctx);
-    yield* chmodPrivateFile(dbPath);
-    return Store.of(buildStore(db, root, audit));
+    if (options.afterOpen !== undefined) {
+      yield* options.afterOpen;
+    }
+    return Store.of(buildStore(ctx, options.root, options.versions, audit));
   });

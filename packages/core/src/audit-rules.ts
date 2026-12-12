@@ -5,7 +5,7 @@
  */
 import { isHex } from "@pressbed/ui/color/solve";
 import * as T from "@pressbed/ui/color/tokens";
-import { isHue } from "@pressbed/ui/bundler";
+import { isHue, type BundleMeta } from "@pressbed/ui/bundler";
 import { PY_SPACE } from "@pressbed/ui/py";
 import { isIPv4, isIPv6 } from "node:net";
 
@@ -44,7 +44,12 @@ export const AUDIT_REASONS = [
   "token",
   "no_matching_rule",
   "invalid_login",
+  "scan_blocked",
 ] as const;
+/** The two external share modes: an encrypted link, or a public page. */
+export const AUDIT_SHARE_MODES = ["e2ee", "public"] as const;
+/** The configured external hosts, by key. */
+export const AUDIT_SHARE_HOSTS = ["s", "share"] as const;
 export const AUDIT_ACTIONS = [
   "delete",
   "disable",
@@ -55,6 +60,10 @@ export const AUDIT_ACTIONS = [
   "unarchive",
   "add_tag",
   "remove_tag",
+  "trash",
+  "restore",
+  "purge",
+  "reindex",
 ] as const;
 
 /** `client.address` and the other detail keys, in the order the Python row lists them. */
@@ -80,10 +89,13 @@ export const AUDIT_DETAIL_KEYS = [
   "ui_css_bytes",
   "custom_css_bytes",
   "has_dark_mode",
+  "share_mode",
+  "share_host",
+  // Never `has_passphrase`: AUDIT_KEY_NAME_RE refuses a key that ends in `passphrase`.
+  "passphrase_protected",
 ] as const;
 
 export const AUDIT_ID_RE = /^[A-Za-z0-9_.:-]{1,80}$/u;
-export const AUDIT_ID_PATTERN = "[A-Za-z0-9_.:-]{1,80}";
 export const AUDIT_NAME_RE = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){0,3}$/u;
 export const UI_VERSION_RE = /^[0-9]+\.[0-9]+\.[0-9]+$/u;
 export const HEX16_RE = /^[0-9a-f]{16}$/u;
@@ -129,18 +141,13 @@ export const auditKeep = (value: unknown, rx: RegExp = AUDIT_ID_RE): string | un
 export const casefold = (text: string): string =>
   text.toUpperCase().toLowerCase().replaceAll("ς", "σ");
 
+const PY_FALSY: ReadonlyArray<unknown> = [undefined, null, false, 0, ""];
+
 /** Python truthiness for a JSON value. */
 export const pyTruthy = (value: unknown): boolean => {
-  if (value === undefined || value === null || value === false || value === 0 || value === "") {
-    return false;
-  }
-  if (Array.isArray(value)) {
-    return value.length > 0;
-  }
-  if (typeof value === "object") {
-    return Object.keys(value).length > 0;
-  }
-  return true;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === "object" && value !== null) return Object.keys(value).length > 0;
+  return !PY_FALSY.includes(value);
 };
 
 // --- IP addresses -----------------------------------------------------------------------------
@@ -151,22 +158,16 @@ const parseHextets = (text: string): ReadonlyArray<number> | undefined => {
   const tail = text.slice(lastColon + 1);
   let body = text;
   if (tail.includes(".")) {
-    if (!isIPv4(tail)) {
-      return undefined;
-    }
+    if (!isIPv4(tail)) return undefined;
     const [a = 0, b = 0, c = 0, d = 0] = tail.split(".").map(Number);
     body = `${text.slice(0, lastColon + 1)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
   }
   const halves = body.split("::");
-  if (halves.length > 2) {
-    return undefined;
-  }
+  if (halves.length > 2) return undefined;
   const groups = (part: string): ReadonlyArray<number> =>
     part === "" ? [] : part.split(":").map((group) => Number.parseInt(group, 16));
   const head = groups(halves[0] ?? "");
-  if (halves.length === 1) {
-    return head.length === 8 ? head : undefined;
-  }
+  if (halves.length === 1) return head.length === 8 ? head : undefined;
   const rest = groups(halves[1] ?? "");
   const fill = 8 - head.length - rest.length;
   return fill < 1 ? undefined : [...head, ...Array.from({ length: fill }, () => 0), ...rest];
@@ -178,19 +179,11 @@ const parseHextets = (text: string): ReadonlyArray<number> | undefined => {
  * an IPv4-mapped address keeps its dotted tail, as Python 3.13 and later print it.
  */
 export const normalizeIp = (value: unknown): string | undefined => {
-  if (typeof value !== "string" || value.includes("%")) {
-    return undefined;
-  }
-  if (isIPv4(value)) {
-    return value;
-  }
-  if (!isIPv6(value)) {
-    return undefined;
-  }
+  if (typeof value !== "string" || value.includes("%")) return undefined;
+  if (isIPv4(value)) return value;
+  if (!isIPv6(value)) return undefined;
   const words = parseHextets(value);
-  if (words === undefined || words.length !== 8) {
-    return undefined;
-  }
+  if (words === undefined || words.length !== 8) return undefined;
   if (words.slice(0, 5).every((word) => word === 0) && words[5] === 0xffff) {
     const [high = 0, low = 0] = words.slice(6);
     return `::ffff:${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;
@@ -254,13 +247,22 @@ export const uiViz = (): ReadonlySet<string> => {
   return vizSet;
 };
 
-type Meta = Readonly<Record<string, unknown>>;
+/** The `bundle(...)` metadata fields that reach an audit row. A new bundler key fails here first. */
+type Meta = Pick<
+  BundleMeta,
+  | "uiVersion"
+  | "uiTheme"
+  | "uiSurface"
+  | "uiAccent"
+  | "uiViz"
+  | "uiCssBytes"
+  | "customCssBytes"
+  | "hasDarkMode"
+>;
 
 /** The UI numbers and enum names for an audit detail. A raw seed, text or HTML never passes. */
 export const uiAuditFields = (meta: Meta | null | undefined): Record<string, unknown> => {
-  if (meta === null || meta === undefined || Object.keys(meta).length === 0) {
-    return {};
-  }
+  if (meta === null || meta === undefined || Object.keys(meta).length === 0) return {};
   const theme = pyTruthy(meta["uiTheme"]) ? meta["uiTheme"] : meta["uiSurface"];
   let accent = meta["uiAccent"];
   if (typeof accent === "string" && !uiAccents().has(accent)) {

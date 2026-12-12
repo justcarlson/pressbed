@@ -1,0 +1,361 @@
+{
+  "round": 4,
+  "rubricVersion": "1.0.0",
+  "reviewers": [
+    {
+      "reviewer": "claude-fable-5-2",
+      "model": "claude-fable-5-2",
+      "overall": 9.48
+    },
+    {
+      "reviewer": "claude-opus-5-5",
+      "model": "claude-opus-5-5",
+      "overall": 9.51
+    },
+    {
+      "reviewer": "gemini-4-carbon",
+      "model": "gemini-4-carbon",
+      "overall": 10
+    }
+  ],
+  "overall": {
+    "mean": 9.66,
+    "median": 9.51
+  },
+  "byDimension": {
+    "D1": {
+      "mean": 9.67,
+      "median": 9.53
+    },
+    "D2": {
+      "mean": 9.67,
+      "median": 9.51
+    },
+    "D3": {
+      "mean": 9.64,
+      "median": 9.48
+    },
+    "D4": {
+      "mean": 9.72,
+      "median": 9.59
+    },
+    "D5": {
+      "mean": 9.66,
+      "median": 9.5
+    },
+    "D6": {
+      "mean": 9.59,
+      "median": 9.43
+    }
+  },
+  "bySurface": {
+    "dashboard": {
+      "mean": 9.69,
+      "median": 9.57,
+      "byDimension": {
+        "D1": {
+          "mean": 9.73,
+          "median": 9.6
+        },
+        "D2": {
+          "mean": 9.73,
+          "median": 9.6
+        },
+        "D3": {
+          "mean": 9.67,
+          "median": 9.6
+        },
+        "D4": {
+          "mean": 9.73,
+          "median": 9.6
+        },
+        "D5": {
+          "mean": 9.63,
+          "median": 9.5
+        },
+        "D6": {
+          "mean": 9.63,
+          "median": 9.5
+        }
+      }
+    },
+    "dashboard-favorites": {
+      "mean": 9.69,
+      "median": 9.57,
+      "byDimension": {
+        "D1": {
+          "mean": 9.7,
+          "median": 9.6
+        },
+        "D2": {
+          "mean": 9.73,
+          "median": 9.6
+        },
+        "D3": {
+          "mean": 9.7,
+          "median": 9.6
+        },
+        "D4": {
+          "mean": 9.73,
+          "median": 9.6
+        },
+        "D5": {
+          "mean": 9.67,
+          "median": 9.5
+        },
+        "D6": {
+          "mean": 9.6,
+          "median": 9.5
+        }
+      }
+    },
+    "dashboard-empty": {
+      "mean": 9.69,
+      "median": 9.57,
+      "byDimension": {
+        "D1": {
+          "mean": 9.7,
+          "median": 9.6
+        },
+        "D2": {
+          "mean": 9.7,
+          "median": 9.6
+        },
+        "D3": {
+          "mean": 9.7,
+          "median": 9.6
+        },
+        "D4": {
+          "mean": 9.73,
+          "median": 9.6
+        },
+        "D5": {
+          "mean": 9.67,
+          "median": 9.5
+        },
+        "D6": {
+          "mean": 9.63,
+          "median": 9.5
+        }
+      }
+    },
+    "connect": {
+      "mean": 9.67,
+      "median": 9.52,
+      "byDimension": {
+        "D1": {
+          "mean": 9.67,
+          "median": 9.5
+        },
+        "D2": {
+          "mean": 9.7,
+          "median": 9.6
+        },
+        "D3": {
+          "mean": 9.7,
+          "median": 9.6
+        },
+        "D4": {
+          "mean": 9.67,
+          "median": 9.5
+        },
+        "D5": {
+          "mean": 9.67,
+          "median": 9.5
+        },
+        "D6": {
+          "mean": 9.6,
+          "median": 9.4
+        }
+      }
+    },
+    "draft-detail": {
+      "mean": 9.66,
+      "median": 9.5,
+      "byDimension": {
+        "D1": {
+          "mean": 9.7,
+          "median": 9.6
+        },
+        "D2": {
+          "mean": 9.6,
+          "median": 9.5
+        },
+        "D3": {
+          "mean": 9.57,
+          "median": 9.4
+        },
+        "D4": {
+          "mean": 9.73,
+          "median": 9.6
+        },
+        "D5": {
+          "mean": 9.7,
+          "median": 9.6
+        },
+        "D6": {
+          "mean": 9.63,
+          "median": 9.5
+        }
+      }
+    },
+    "draft-share": {
+      "mean": 9.61,
+      "median": 9.43,
+      "byDimension": {
+        "D1": {
+          "mean": 9.67,
+          "median": 9.5
+        },
+        "D2": {
+          "mean": 9.57,
+          "median": 9.4
+        },
+        "D3": {
+          "mean": 9.47,
+          "median": 9.3
+        },
+        "D4": {
+          "mean": 9.7,
+          "median": 9.6
+        },
+        "D5": {
+          "mean": 9.67,
+          "median": 9.5
+        },
+        "D6": {
+          "mean": 9.6,
+          "median": 9.4
+        }
+      }
+    },
+    "sign-in": {
+      "mean": 9.64,
+      "median": 9.52,
+      "byDimension": {
+        "D1": {
+          "mean": 9.63,
+          "median": 9.5
+        },
+        "D2": {
+          "mean": 9.7,
+          "median": 9.6
+        },
+        "D3": {
+          "mean": 9.63,
+          "median": 9.6
+        },
+        "D4": {
+          "mean": 9.73,
+          "median": 9.6
+        },
+        "D5": {
+          "mean": 9.63,
+          "median": 9.5
+        },
+        "D6": {
+          "mean": 9.53,
+          "median": 9.4
+        }
+      }
+    },
+    "cli-auth": {
+      "mean": 9.65,
+      "median": 9.52,
+      "byDimension": {
+        "D1": {
+          "mean": 9.63,
+          "median": 9.5
+        },
+        "D2": {
+          "mean": 9.67,
+          "median": 9.5
+        },
+        "D3": {
+          "mean": 9.7,
+          "median": 9.6
+        },
+        "D4": {
+          "mean": 9.73,
+          "median": 9.6
+        },
+        "D5": {
+          "mean": 9.63,
+          "median": 9.5
+        },
+        "D6": {
+          "mean": 9.53,
+          "median": 9.4
+        }
+      }
+    },
+    "cli-activate": {
+      "mean": 9.64,
+      "median": 9.48,
+      "byDimension": {
+        "D1": {
+          "mean": 9.63,
+          "median": 9.5
+        },
+        "D2": {
+          "mean": 9.67,
+          "median": 9.5
+        },
+        "D3": {
+          "mean": 9.6,
+          "median": 9.4
+        },
+        "D4": {
+          "mean": 9.73,
+          "median": 9.6
+        },
+        "D5": {
+          "mean": 9.67,
+          "median": 9.5
+        },
+        "D6": {
+          "mean": 9.57,
+          "median": 9.4
+        }
+      }
+    }
+  },
+  "deltaVsPrev": {
+    "overall": 0.15,
+    "byDimension": {
+      "D1": 0.08,
+      "D2": 0.19,
+      "D3": 0.22,
+      "D4": 0.08,
+      "D5": 0.17,
+      "D6": 0.14
+    }
+  },
+  "agreedDefects": [
+    {
+      "surface": "draft-share",
+      "key": "share-url-input-clipped-desktop",
+      "dimension": "D3",
+      "severity": "minor",
+      "summary": "On the standalone share page at desktop, tablet and folded-landscape the link field cuts the final slug character mid-glyph with no ellipsis; the wider modal and the mobile layout show the full URL.",
+      "reviewers": [
+        "claude-fable-5-2",
+        "claude-opus-5-5"
+      ]
+    }
+  ],
+  "deterministic": {
+    "passRate": 1,
+    "failed": 0,
+    "regressions": 0
+  },
+  "stop": {
+    "pass": false,
+    "reachedTarget": false,
+    "target": 10,
+    "convergenceFloor": 9.5,
+    "reasons": [
+      "1 defects have the agreement of 2 or more reviewers."
+    ]
+  }
+}

@@ -10,22 +10,26 @@
  * Like the Python server, a listener admits `maxHandlers` connections at once, drops the rest,
  * answers each connection once, and ends one that stalls longer than the read timeout.
  */
-/* oxlint-disable executor/no-redundant-primitive-cast, executor/no-try-catch-or-throw, executor/no-unknown-error-message -- node:http adapter boundary: raw header pairs and socket error text */
 import { Audit, Oidc } from "@pressbed/core";
 import { Deferred, Effect, Schema, Semaphore } from "effect";
 import type { Scope } from "effect";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { isIP } from "node:net";
+import type { Socket } from "node:net";
 import { MissLimiter, RateLimiter } from "../store/limiters.ts";
 import { Store } from "../store/store.ts";
 import { buildId, registerAsset } from "../web/assets.ts";
 import { dashboardBundle } from "../dashboard/bundle.ts";
 import { dispatch } from "./app.ts";
 import type { ServerConfig } from "./config.ts";
-import { BodyReadError } from "./context.ts";
+import { BodyReadError, makeWriteFence } from "./context.ts";
 import type { Ctx, ListenerSettings, Reply, Shared } from "./context.ts";
-import { splitTarget } from "./pyurl.ts";
+import { PreviewCard } from "./preview-card.ts";
+import { makePublicShare } from "./public-share.ts";
+import { contentSweepLoop } from "./content-sweep.ts";
+import { stderrLog, sweepLoop } from "./public-share-sweep.ts";
+import { splitTarget } from "@pressbed/themes/pyurl";
 import { prefixOf } from "./reply.ts";
 import { LOOPBACK_ADDRESSES, deriveSessionSecret, tsNetOrigin } from "./security.ts";
 
@@ -34,6 +38,9 @@ export class ListenerError extends Schema.TaggedError<ListenerError>()("Listener
 }) {}
 
 const MAX_HEADER_BYTES = 64 * 1024;
+
+/** Downloads that may stream at once on one listener, apart from the `maxHandlers` request slots. */
+const MAX_STREAMED_DOWNLOADS = 64;
 
 /** `::ffff:1.2.3.4` is `1.2.3.4`. */
 const plainAddress = (address: string | undefined): string => {
@@ -45,13 +52,9 @@ const plainAddress = (address: string | undefined): string => {
 const headerTable = (raw: ReadonlyArray<string>): Map<string, Array<string>> => {
   const table = new Map<string, Array<string>>();
   for (let index = 0; index + 1 < raw.length; index += 2) {
-    const name = (raw[index] as string).toLowerCase();
-    const values = table.get(name);
-    if (values === undefined) {
-      table.set(name, [raw[index + 1] as string]);
-    } else {
-      values.push(raw[index + 1] as string);
-    }
+    const [name = "", value = ""] = raw.slice(index, index + 2);
+    const key = name.toLowerCase();
+    table.set(key, [...(table.get(key) ?? []), value]);
   }
   return table;
 };
@@ -61,11 +64,9 @@ const sourceAddress = (peer: string, trusted: boolean, forwarded: string | undef
   if (trusted && (peer === "127.0.0.1" || peer === "::1")) {
     const value = (forwarded ?? "").split(",").pop()?.trim() ?? "";
     if (isIP(value) !== 0) {
-      try {
-        return isIP(value) === 6 ? new URL(`http://[${value}]`).hostname.slice(1, -1) : value;
-      } catch {
-        return peer;
-      }
+      return isIP(value) === 6
+        ? (URL.parse(`http://[${value}]`)?.hostname.slice(1, -1) ?? peer)
+        : value;
     }
   }
   return peer;
@@ -135,9 +136,45 @@ const readBody =
           return Effect.sync(cleanup);
         });
 
+/** The request body as a web stream. Reading pauses with the consumer, so a slow disk holds the client back. */
+const requestStreams = new WeakMap<IncomingMessage, ReadableStream<Uint8Array>>();
+
+/** One stream per request: a second read of the property gets the same stream, never a rival reader. */
+const requestStream = (request: IncomingMessage): ReadableStream<Uint8Array> => {
+  const known = requestStreams.get(request);
+  if (known !== undefined) {
+    return known;
+  }
+  const made = openRequestStream(request);
+  requestStreams.set(request, made);
+  return made;
+};
+
+const openRequestStream = (request: IncomingMessage): ReadableStream<Uint8Array> => {
+  const chunks = request[Symbol.asyncIterator]();
+  return new ReadableStream<Uint8Array>({
+    pull: async (controller) => {
+      const next = await chunks.next();
+      if (next.done === true) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(next.value);
+    },
+    // A route that gives up (a body past its limit) answers and closes the connection.
+    cancel: () => {
+      request.pause();
+    },
+  });
+};
+
 const buildCtx = (request: IncomingMessage, settings: ListenerSettings, shared: Shared): Ctx => {
   const peer = plainAddress(request.socket.remoteAddress);
   const headers = headerTable(request.rawHeaders);
+  if (settings.name === "site") {
+    // The site listener is cookie-less: no route and no helper can see a cookie.
+    headers.delete("cookie");
+  }
   const method = (request.method ?? "GET").toUpperCase();
   const target = request.url ?? "/";
   const { path, query } = splitTarget(target);
@@ -166,24 +203,96 @@ const buildCtx = (request: IncomingMessage, settings: ListenerSettings, shared: 
     header: (name) => headers.get(name.toLowerCase())?.[0],
     headerAll: (name) => headers.get(name.toLowerCase()) ?? [],
     readBody: readBody(request),
+    get bodyStream() {
+      return requestStream(request);
+    },
     sourceIp: sourceAddress(peer, settings.trustTailscale, forwarded),
     duplicateTailscaleLogin: (headers.get("tailscale-user-login")?.length ?? 0) > 1,
   };
 };
 
-/** Send one reply. HEAD keeps the headers and drops the body. One connection answers one request. */
-const send = (response: ServerResponse, head: boolean, reply: Reply): Effect.Effect<void> =>
-  Effect.sync(() => {
+/**
+ * Pipe a stream body to the response, one chunk at a time, and wait until the response is done. A
+ * client that goes away cancels the stream, so no read goes on for a closed connection.
+ */
+const pipeBody = (
+  response: ServerResponse,
+  stream: ReadableStream<Uint8Array>,
+): Effect.Effect<void> =>
+  Effect.callback<void>((resume) => {
+    const reader = stream.getReader();
+    let finished = false;
+    const stop = () => {
+      if (!finished) {
+        finished = true;
+        response.off("close", stop);
+        reader.cancel().then(noop, noop);
+        resume(Effect.void);
+      }
+    };
+    const pull = (): void => {
+      reader.read().then(({ done, value }) => {
+        if (finished) {
+          return;
+        }
+        if (done) {
+          finished = true;
+          response.off("close", stop);
+          response.end();
+          resume(Effect.void);
+          return;
+        }
+        if (response.write(value)) {
+          pull();
+        } else {
+          response.once("drain", pull);
+        }
+      }, stop);
+    };
+    response.once("close", stop);
+    pull();
+    return Effect.sync(stop);
+  });
+
+const noop = (): void => undefined;
+
+/**
+ * Send one reply. HEAD keeps the headers and drops the body. One connection answers one request. A
+ * stream body is piped; `onStream` runs first, so the caller can move the socket to the download pool.
+ */
+const send = (
+  response: ServerResponse,
+  head: boolean,
+  reply: Reply,
+  onStream: () => boolean,
+): Effect.Effect<void> =>
+  Effect.suspend(() => {
     if (response.writableEnded || response.destroyed) {
-      return;
+      return Effect.void;
     }
     response.shouldKeepAlive = false;
     const flat: Array<string> = [];
     for (const [name, value] of reply.headers) {
       flat.push(name, value);
     }
+    const { body, stream } = reply;
+    if (stream === undefined) {
+      response.writeHead(reply.status, flat);
+      response.end(head ? undefined : body);
+      return Effect.void;
+    }
+    if (head) {
+      response.writeHead(reply.status, flat);
+      response.end();
+      return Effect.promise(() => stream.cancel());
+    }
+    if (!onStream()) {
+      response.writeHead(503, ["Content-Type", "text/plain; charset=utf-8", "Retry-After", "2"]);
+      response.end("Too many downloads. Retry shortly.\n");
+      return Effect.promise(() => stream.cancel());
+    }
     response.writeHead(reply.status, flat);
-    response.end(head || reply.body === undefined ? undefined : reply.body);
+    return pipeBody(response, stream);
   });
 
 const handleRequest = (
@@ -191,10 +300,13 @@ const handleRequest = (
   response: ServerResponse,
   settings: ListenerSettings,
   shared: Shared,
+  onStream: () => boolean,
 ): Effect.Effect<void> =>
   Effect.suspend(() => {
     const ctx = buildCtx(request, settings, shared);
-    return dispatch(ctx).pipe(Effect.flatMap((reply) => send(response, ctx.isHead, reply)));
+    return dispatch(ctx).pipe(
+      Effect.flatMap((reply) => send(response, ctx.isHead, reply, onStream)),
+    );
   }).pipe(
     Effect.catchDefect(() =>
       Effect.sync(() => {
@@ -216,11 +328,11 @@ const listen = (
   port: number,
 ): Effect.Effect<Bound, ListenerError> =>
   Effect.callback<Bound, ListenerError>((resume) => {
-    const onError = (error: Error) => {
+    const onError = (failure: Error) => {
       resume(
         Effect.fail(
           new ListenerError({
-            message: `failed to bind ${label} listener at ${host}:${port}: ${error.message}`,
+            message: `failed to bind ${label} listener at ${host}:${port}: ${failure.message}`,
           }),
         ),
       );
@@ -265,8 +377,13 @@ const makeListener = (
   Effect.gen(function* () {
     const { readTimeoutSeconds, maxHandlers } = shared.config;
     const slots = yield* Semaphore.make(maxHandlers);
+    // Streamed downloads hold a connection for a long time. They get their own pool, so a few big
+    // files cannot starve the `maxHandlers` slots that every other request needs.
+    const streams = yield* Semaphore.make(MAX_STREAMED_DOWNLOADS);
     const services = yield* Effect.context<never>();
     const run = Effect.runForkWith(services);
+    /** The pool that holds each open socket: the request slots, or the download slots once it streams. */
+    const pools = new WeakMap<Socket, "slots" | "streams">();
     // Node needs whole milliseconds: a float such as `1.005 * 1000` would throw.
     const readTimeoutMs = Math.max(1, Math.round(readTimeoutSeconds * 1000));
     return yield* Effect.acquireRelease(
@@ -274,14 +391,29 @@ const makeListener = (
         const server = createServer(
           {
             maxHeaderSize: MAX_HEADER_BYTES,
-            requestTimeout: readTimeoutMs,
+            // A blob upload or download runs far longer than any header or JSON body, so there is no
+            // whole-request limit. The header limit and the idle socket timeout still bound a stall.
+            requestTimeout: 0,
             headersTimeout: readTimeoutMs,
           },
           (request, response) => {
             // A request that lands before both listeners are bound waits for its settings.
             const fiber = run(
               Deferred.await(settings).pipe(
-                Effect.flatMap((ready) => handleRequest(request, response, ready, shared)),
+                Effect.flatMap((ready) =>
+                  handleRequest(request, response, ready, shared, () => {
+                    const held = pools.get(request.socket);
+                    if (held !== "slots") {
+                      return held === "streams";
+                    }
+                    if (!Effect.runSync(streams.takeIfAvailable(1))) {
+                      return false;
+                    }
+                    pools.set(request.socket, "streams");
+                    Effect.runSync(slots.release(1));
+                    return true;
+                  }),
+                ),
               ),
             );
             response.once("close", () => {
@@ -297,8 +429,10 @@ const makeListener = (
             socket.destroy();
             return;
           }
+          pools.set(socket, "slots");
           socket.once("close", () => {
-            Effect.runSync(slots.release(1));
+            Effect.runSync((pools.get(socket) === "streams" ? streams : slots).release(1));
+            pools.delete(socket);
           });
         });
         server.on("clientError", (_error, socket) => {
@@ -331,23 +465,45 @@ export const serve = (
 ): Effect.Effect<
   void,
   ListenerError,
-  Scope.Scope | Store | RateLimiter | MissLimiter | Audit.Audit | Oidc.OidcClient
+  Scope.Scope | Store | RateLimiter | MissLimiter | PreviewCard | Audit.Audit | Oidc.OidcClient
 > =>
   Effect.gen(function* () {
     const store = yield* Store;
     const rateLimiter = yield* RateLimiter;
     const missLimiter = yield* MissLimiter;
+    const previewCard = yield* PreviewCard;
     const audit = yield* Audit.Audit;
     const oidc = config.oidc === undefined ? undefined : yield* Oidc.OidcClient;
 
     // The dashboard script is a built asset: register it before the first readiness check.
     registerAsset("dashboard.js", dashboardBundle(), "text/javascript; charset=utf-8");
 
+    const writeFence = yield* makeWriteFence(config.readOnly);
+    // Internet links run their deployments in this scope, so shutdown waits for a job in flight.
+    const publicShare =
+      config.publicShare === undefined
+        ? undefined
+        : yield* makePublicShare(config.publicShare, writeFence);
+    // The optional expiry sweep timer. Off unless PRESSBED_PUBLIC_SWEEP_INTERVAL is set.
+    if (publicShare !== undefined && config.publicShare?.sweepIntervalMs !== undefined) {
+      yield* Effect.forkScoped(
+        sweepLoop({
+          intervalMs: config.publicShare.sweepIntervalMs,
+          fence: writeFence,
+          sweep: publicShare.sweep,
+          log: stderrLog,
+        }),
+      );
+    }
+
     const shared: Shared = {
       config,
+      writeFence,
+      publicShare,
       store,
       rateLimiter,
       missLimiter,
+      previewCard,
       audit,
       oidc,
       token: config.token,
@@ -356,11 +512,21 @@ export const serve = (
       buildId: yield* Effect.sync(() => buildId(import.meta.filename)),
     };
 
+    yield* Effect.forkScoped(contentSweepLoop(shared));
+
     const primaryReady = yield* Deferred.make<ListenerSettings>();
     const proxyReady = yield* Deferred.make<ListenerSettings>();
+    const siteReady = yield* Deferred.make<ListenerSettings>();
     const primary = yield* makeListener(primaryReady, shared);
     const proxy =
       config.proxyHost === undefined ? undefined : yield* makeListener(proxyReady, shared);
+    const site = config.siteHost === undefined ? undefined : yield* makeListener(siteReady, shared);
+
+    // The site listener binds first, so a clash on any of the three stops start-up.
+    const siteBound =
+      site === undefined || config.siteHost === undefined
+        ? undefined
+        : yield* listen(site, "site", config.siteHost, config.sitePort ?? 0);
 
     // Bind the proxy first, like the Python server, so a clash on either one stops start-up.
     const proxyBound =
@@ -402,7 +568,32 @@ export const serve = (
       });
     }
 
+    if (siteBound !== undefined) {
+      // The site listener never trusts ambient Tailscale identity: in separate-host mode all sites
+      // share the site origin, so capability minting for private sites stays on the control origin.
+      yield* Deferred.succeed(siteReady, {
+        name: "site",
+        host: siteBound.host,
+        port: siteBound.port,
+        trustTailscale: false,
+        tailscaleViewer: false,
+        ownerLogin: config.ownerLogin,
+        allowedLogins: config.allowedLogins,
+        redirectViewBaseUrl: undefined,
+        autoBaseUrl: false,
+        baseUrl: config.siteBaseUrl ?? `http://${siteBound.host}:${siteBound.port}`,
+        siteSandboxMode: config.siteSandboxMode ?? "opaque",
+        controlBaseUrl: baseUrl === "" ? undefined : baseUrl,
+      });
+    }
+
     yield* announce(`Pressbed listening on http://${primaryBound.host}:${primaryBound.port}`);
+    if (siteBound !== undefined) {
+      yield* announce(
+        `Pressbed site listener on http://${siteBound.host}:${siteBound.port} ` +
+          `(${config.siteSandboxMode ?? "opaque"})`,
+      );
+    }
     if (proxyBound !== undefined) {
       yield* announce(
         `Pressbed proxy backend listening on http://${proxyBound.host}:${proxyBound.port}`,

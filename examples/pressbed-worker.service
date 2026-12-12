@@ -1,0 +1,56 @@
+# Pressbed ingest worker, hardened for systemd.
+#
+# Install:
+#   1. Put the worker key in /etc/pressbed/worker.key (mode 0600, owner root).
+#      Make the key with: pressbed keys create worker --scope worker
+#   2. Set the server address in the Environment line below.
+#   3. Copy this file to /etc/systemd/system/pressbed-worker.service.
+#   4. Run: systemctl daemon-reload && systemctl enable --now pressbed-worker
+#
+# The worker needs ffmpeg and ffprobe for media, and a Chromium for site screenshots.
+# A missing tool skips its step. It never fails the job.
+# Set more PRESSBED_WORKER_* variables with Environment= lines or a drop-in file.
+
+[Unit]
+Description=Pressbed ingest worker
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+# DynamicUser gives the worker its own user with no home folder and no shell.
+DynamicUser=yes
+Environment=PRESSBED_BASE_URL=https://pressbed.example.com
+# The key reaches the worker as a credential file. It never appears in the process list.
+LoadCredential=worker-key:/etc/pressbed/worker.key
+ExecStart=/usr/bin/env pressbed worker --token-file %d/worker-key
+Restart=always
+RestartSec=10
+
+# Hardening. The worker writes only to its private /tmp.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
+# The headless Chromium needs a JIT, so MemoryDenyWriteExecute stays off.
+# Cap the work that a hostile file can cause.
+MemoryMax=4G
+TasksMax=512
+
+[Install]
+WantedBy=multi-user.target

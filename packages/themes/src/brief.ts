@@ -30,18 +30,8 @@ const SOURCE_LABELS: ReadonlyMap<string, string> = new Map([
   ["meeting", "Open"],
   ["other", "Open"],
 ]);
-const FRONT_MATTER_KEYS = [
-  "kicker",
-  "dek",
-  "source",
-  "source-label",
-  "kind",
-  "length",
-  "date",
-  "people",
-  "topics",
-  "note",
-];
+const FRONT_MATTER_KEYS =
+  "kicker dek source source-label kind length date people topics note".split(" ");
 const HEADING_ATTRIBUTES = ["at", "topic"];
 // Axis labels must stay readable on a 360 px phone with a 16 px gutter on each side.
 const AXIS_WIDTH_PX = 328;

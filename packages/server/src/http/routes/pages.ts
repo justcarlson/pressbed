@@ -11,25 +11,40 @@ import { InvalidInput } from "../../store/errors.ts";
 import type { StoreError } from "../../store/errors.ts";
 import { ROLE_RANK, canPublish, publishWorkspaces } from "../../store/rbac.ts";
 import type { Identity } from "../../store/rbac.ts";
-import { tokenUrlsafe, truthy } from "../../store/util.ts";
+import { asString, tokenUrlsafe, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
-import { renderDashboard } from "../../web/dashboard-view.ts";
+import { connectCommands, connectSpecs } from "../../web/connect.ts";
+import { exactTime } from "../../ui/model.ts";
+import { renderConnectCode, renderConnectRefused, renderKeyOnce } from "../../ui/document.ts";
+import { managementReply, pageReply } from "../../ui/reply.ts";
 import {
-  connectCommands,
-  connectSpecs,
-  renderActivate,
-  renderConnect,
-  renderDetail,
-  renderKey,
-  renderKeys,
-} from "../../web/pages.ts";
-import { rstripSlash } from "../../web/pyx.ts";
+  activateProps,
+  chromeOf,
+  connectProps,
+  dashboardProps,
+  detailProps,
+  keysProps,
+  themeOf,
+} from "../../ui/session.ts";
 import { readControlBody } from "../body.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
 import { stop } from "../context.ts";
-import { parseQs } from "../pyurl.ts";
-import { html, json, prefixOf, redirect, unauthorized, urlScheme } from "../reply.ts";
-import { DASHBOARD_DRAFT_RE, DASHBOARD_THEMES, safeNextPath } from "../security.ts";
+import { parseQs } from "@pressbed/themes/pyurl";
+import {
+  json,
+  jsonError,
+  prefixOf,
+  queryValues,
+  redirect,
+  unauthorized,
+  urlScheme,
+} from "../reply.ts";
+import {
+  DASHBOARD_DRAFT_RE,
+  DASHBOARD_PUBLIC_SHARE_RE,
+  DASHBOARD_THEMES,
+  safeNextPath,
+} from "../security.ts";
 import {
   auditEvent,
   notFoundReply,
@@ -41,13 +56,19 @@ import {
 import { deviceSource, draftEdit } from "./api.ts";
 import { rateAllowed, signIn, signInPage, signOut, THEME_COOKIE, webTheme } from "./auth.ts";
 import {
+  createPublicShare,
+  listPublicShares,
+  publicShareJob,
+  revokeDraftShares,
+  revokePublicShare,
+} from "./public-shares.ts";
+import {
   annotateDrafts,
   changeSharing,
   dashboardRole,
   sharePage,
   sharedDrafts,
   sharingPayload,
-  shareJson,
 } from "./sharing.ts";
 
 /** Codes per account per hour (`CONNECT_CODE_LIMIT`). */
@@ -93,12 +114,6 @@ const SHARING_ACTIONS: Readonly<Record<string, string>> = {
 
 const identityOf = (session: Doc): Identity => session as Identity;
 
-/** The last value of every query field. */
-const lastValues = (query: string): Record<string, string> =>
-  Object.fromEntries(
-    Object.entries(parseQs(query)).map(([key, values]) => [key, values[values.length - 1] ?? ""]),
-  );
-
 /** `str(payload.get("next") or "").split("#")[0]`. */
 const nextField = (payload: Doc): string => {
   const value = payload["next"];
@@ -112,33 +127,42 @@ const readableOf = (session: Doc): Array<string> => {
     : [];
 };
 
-const fail = (error: string): Effect.Effect<never, Early> => stop(json(403, { ok: false, error }));
+/** The page frame for a signed-in session. `canPublish` defaults to what the session allows. */
+const chromeFor = (
+  ctx: Ctx,
+  session: Doc,
+  nav: "drafts" | "connect" | "keys",
+  theme: unknown,
+  publisher: boolean = canPublish(identityOf(session), ctx.shared.config.auth),
+) =>
+  chromeOf({
+    baseUrl: ctx.baseUrl,
+    session,
+    theme,
+    nav,
+    canPublish: publisher,
+    workspaces: readableOf(session),
+    now: Date.now(),
+  });
+
+const fail = (error: string): Effect.Effect<never, Early> => stop(jsonError(403, error));
 
 // --- Connect -----------------------------------------------------------------------------------
 
-/** `connect_page`: the connect page. With `minted`, it shows the one-time connect command. */
-export const connectPage = (
-  ctx: Ctx,
-  session: Doc,
-  nonce: string,
-  options: { readonly minted?: Doc | null; readonly status?: number } = {},
-): Reply => {
-  const { auth } = ctx.shared.config;
-  const identity = identityOf(session);
-  return html(
-    options.status ?? 200,
-    renderConnect(ctx.baseUrl, session, {
-      canPublish: canPublish(identity, auth),
-      workspaces: publishWorkspaces(identity, auth),
+/** `connect_page`: the connect page. It never holds a connect code: see `mintConnectCode`. */
+export const connectPage = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Reply> =>
+  Effect.gen(function* () {
+    const { auth } = ctx.shared.config;
+    const identity = identityOf(session);
+    const publisher = canPublish(identity, auth);
+    const publishTo = publisher ? publishWorkspaces(identity, auth) : [];
+    const props = connectProps(chromeFor(ctx, session, "connect", webTheme(ctx), publisher), {
+      publishTo,
       readable: readableOf(session),
-      minted: options.minted ?? null,
-      specs: connectSpecs(),
-      theme: webTheme(ctx),
-      scriptNonce: nonce,
-    }),
-    { web: true, scriptNonce: nonce },
-  );
-};
+      commands: connectCommands(ctx.baseUrl, null, connectSpecs(), publishTo),
+    });
+    return yield* managementReply(props, nonce, "Connect");
+  });
 
 /** `mint_connect_code`: a 10-minute connect code for a publisher. JSON or the connect page. */
 export const mintConnectCode = (ctx: Ctx, session: Doc): Effect.Effect<Reply, Early | StoreError> =>
@@ -147,19 +171,14 @@ export const mintConnectCode = (ctx: Ctx, session: Doc): Effect.Effect<Reply, Ea
     const identity = identityOf(session);
     if (!canPublish(identity, config.auth)) {
       if (wantsJson(ctx)) {
-        return json(403, { ok: false, error: "Editor access is required to publish here." });
+        return jsonError(403, "Editor access is required to publish here.");
       }
-      return html(
-        403,
-        renderConnect(ctx.baseUrl, session, {
-          canPublish: false,
-          workspaces: [],
-          readable: readableOf(session),
-          specs: connectSpecs(),
-          theme: webTheme(ctx),
-        }),
-        { web: true },
-      );
+      // Static, like the code page: this reply keeps `script-src 'none'`, so it draws no chrome
+      // that needs a script (the palette, the theme toggle, the account menu, copy buttons).
+      const refused = yield* renderConnectRefused(ctx.baseUrl, themeOf(webTheme(ctx)), {
+        readable: readableOf(session),
+      });
+      return pageReply(403, refused, { web: true });
     }
     const accountId = String(session["accountId"]);
     yield* rateAllowed(ctx, `connect-code:${accountId}`, CONNECT_CODE_LIMIT, 3600);
@@ -167,19 +186,40 @@ export const mintConnectCode = (ctx: Ctx, session: Doc): Effect.Effect<Reply, Ea
     yield* auditEvent(ctx, "device.approve", session, "device_code", String(minted["userCode"]), {
       detail: { method: "device" },
     });
+    const workspaces = publishWorkspaces(identity, config.auth);
     if (wantsJson(ctx)) {
-      const workspaces = publishWorkspaces(identity, config.auth);
       return json(200, {
         ok: true,
         code: minted["code"],
         expiresIn: minted["expiresIn"],
         expiresAt: minted["expiresAt"],
-        baseUrl: rstripSlash(ctx.baseUrl),
+        baseUrl: ctx.baseUrl.replace(/\/+$/u, ""),
         workspaces,
         commands: connectCommands(ctx.baseUrl, String(minted["code"]), connectSpecs(), workspaces),
       });
     }
-    return connectPage(ctx, session, tokenUrlsafe(16), { minted });
+    // The code goes into static HTML only: no page state, no script, `script-src 'none'`.
+    const commands = connectCommands(
+      ctx.baseUrl,
+      String(minted["code"]),
+      connectSpecs(),
+      workspaces,
+    );
+    const expiresAt = typeof minted["expiresAt"] === "string" ? minted["expiresAt"] : "";
+    const expiresIn = Number(minted["expiresIn"] ?? 600);
+    const shown = yield* renderConnectCode(ctx.baseUrl, themeOf(webTheme(ctx)), {
+      csrf: typeof session["csrf"] === "string" ? session["csrf"] : "",
+      account: typeof session["accountName"] === "string" ? session["accountName"] : "",
+      expiresInMinutes: Math.max(
+        1,
+        Math.round((Number.isFinite(expiresIn) ? expiresIn : 600) / 60),
+      ),
+      expiresAt,
+      expiresExact: exactTime(expiresAt),
+      agentCode: commands["agentCode"] ?? "",
+      npxCode: commands["npxCode"] ?? "",
+    });
+    return pageReply(200, shown, { web: true });
   });
 
 // --- POST routes -------------------------------------------------------------------------------
@@ -234,16 +274,20 @@ const postActivate = (ctx: Ctx, session: Doc, payload: Doc): Effect.Effect<Reply
       const code = normalizeUserCode(payload["code"]);
       const info = code === undefined ? undefined : yield* store.deviceLogin(code);
       const sourceIp = yield* deviceSource(ctx, code);
-      return html(
-        info !== undefined ? 400 : 404,
-        renderActivate(ctx.baseUrl, session, code ?? null, info ?? null, {
+      const nonce = tokenUrlsafe(16);
+      return yield* managementReply(
+        activateProps(chromeFor(ctx, session, "connect", theme), {
+          code: code ?? "",
+          info,
+          sourceIp,
           workspaces: publishWorkspaces(identity, config.auth),
-          sourceIp: sourceIp ?? null,
+          isAdmin: session["instanceRole"] === "admin",
           confirmError: true,
-          result: info !== undefined ? null : "missing",
-          theme,
+          ...(info === undefined ? { result: "missing" as const } : {}),
         }),
-        { web: true },
+        nonce,
+        "Connect a CLI",
+        info !== undefined ? 400 : 404,
       );
     }
     const rawCode = payload["code"];
@@ -261,13 +305,20 @@ const postActivate = (ctx: Ctx, session: Doc, payload: Doc): Effect.Effect<Reply
         normalizeUserCode(rawCode) ?? null,
       );
     }
-    return html(
-      result !== undefined ? 200 : 404,
-      renderActivate(ctx.baseUrl, session, null, null, {
-        result: result !== undefined ? String(result["status"]) : "missing",
-        theme,
+    const status = result === undefined ? "missing" : String(result["status"]);
+    const nonce = tokenUrlsafe(16);
+    return yield* managementReply(
+      activateProps(chromeFor(ctx, session, "connect", theme), {
+        code: "",
+        info: undefined,
+        sourceIp: undefined,
+        workspaces: [],
+        isAdmin: false,
+        result: status === "approved" || status === "denied" ? status : "missing",
       }),
-      { web: true },
+      nonce,
+      "Connect a CLI",
+      result !== undefined ? 200 : 404,
     );
   });
 
@@ -283,24 +334,23 @@ const postDraftAction = (
     const identity = identityOf(session);
     const accountId = String(session["accountId"]);
     // `share` is a page, not an action. A POST to it is a miss, like an unknown path.
-    const [, role] =
+    if (action === "public-shares") {
+      return yield* createPublicShare(ctx, session, ref, payload);
+    }
+    const [draft, role] =
       action === "share" ? [undefined, null] : yield* dashboardRole(ctx, identity, ref);
     if (role === null) {
-      return wantsJson(ctx)
-        ? json(404, { ok: false, error: "Draft not found." })
-        : notFoundReply(ctx);
+      return wantsJson(ctx) ? jsonError(404, "Draft not found.") : notFoundReply(ctx);
     }
     const sharingAction = SHARING_ACTIONS[action];
     if (sharingAction !== undefined && (ROLE_RANK[role] ?? 0) >= (ROLE_RANK["editor"] ?? 0)) {
       const result = yield* changeSharing(ctx, identity, ref, sharingAction, payload);
       // The share page sends `next`, so a form post returns to it with its `?return=`.
       const nextPath = safeNextPath(nextField(payload), `/dashboard/drafts/${ref}`);
-      return wantsJson(ctx)
-        ? json(200, shareJson(ctx, identity, result, nextPath))
-        : redirect(ctx, nextPath);
+      return wantsJson(ctx) ? json(200, result) : redirect(ctx, nextPath);
     }
     if (role !== "owner" || sharingAction !== undefined) {
-      return json(403, { ok: false, error: "Forbidden" });
+      return jsonError(403, "Forbidden");
     }
     if (ROW_ACTIONS.has(action)) {
       const row = yield* draftEdit(ctx, identity, ref, payload, [action]);
@@ -317,10 +367,44 @@ const postDraftAction = (
       return redirect(ctx, `${safeNextPath(nextField(payload))}#d-${draftId}`);
     }
     const reason = payload["reason"];
+    const draftId = action === "delete" ? asString(draft?.["draftId"]) : undefined;
     yield* store.changeDraft(accountId, ref, action, typeof reason === "string" ? reason : null);
     yield* auditEvent(ctx, "draft.change", session, "draft", ref, { detail: { action } });
+    // A deleted draft must not stay on the internet: queue the revoke of its live links.
+    yield* revokeDraftShares(ctx, draftId);
     return redirect(ctx, action === "delete" ? "/dashboard" : `/dashboard/drafts/${ref}`);
   });
+
+const postKey = (ctx: Ctx, session: Doc, payload: Doc): Effect.Effect<Reply, Early | StoreError> =>
+  Effect.gen(function* () {
+    const accountId = String(session["accountId"]);
+    yield* rateAllowed(ctx, `keys:${accountId}`, 10, 3600);
+    const name = payload["name"];
+    const result = yield* ctx.shared.store.createKey(
+      accountId,
+      typeof name === "string" ? name : null,
+    );
+    const apiKey = result["apiKey"] as Doc;
+    yield* auditEvent(ctx, "key.create", session, "api_key", String(apiKey["id"]));
+    // A secret page: server markup only, no state and no script.
+    const shown = yield* renderKeyOnce(ctx.baseUrl, themeOf(webTheme(ctx)), {
+      name: String(apiKey["name"] ?? ""),
+      token: String(result["token"] ?? ""),
+    });
+    return pageReply(200, shown, { web: true });
+  });
+
+type PostRoute = (ctx: Ctx, session: Doc, payload: Doc) => Effect.Effect<Reply, Early | StoreError>;
+
+/** Fixed-path form posts. Draft, key and public-share paths match by pattern below. */
+const POST_ROUTES: ReadonlyMap<string, PostRoute> = new Map<string, PostRoute>([
+  ["/dashboard/bulk", postBulk],
+  ["/dashboard/theme", (ctx, _session, payload) => postTheme(ctx, payload)],
+  ["/auth/sign-out", (ctx, session) => signOut(ctx, session)],
+  ["/connect/code", (ctx, session) => mintConnectCode(ctx, session)],
+  ["/cli/activate", postActivate],
+  ["/cli/auth/keys", postKey],
+]);
 
 const handlePost = (
   ctx: Ctx,
@@ -328,6 +412,7 @@ const handlePost = (
   path: string,
   draftMatch: RegExpExecArray | null,
   keyMatch: RegExpExecArray | null,
+  publicMatch: RegExpExecArray | null,
 ): Effect.Effect<Reply, Early | StoreError> =>
   Effect.gen(function* () {
     const { store } = ctx.shared;
@@ -341,36 +426,18 @@ const handlePost = (
     if (!validForm(ctx, payload, session)) {
       return yield* fail("Invalid form token. Reload and retry.");
     }
-    if (path === "/dashboard/bulk") {
-      return yield* postBulk(ctx, session, payload);
-    }
-    if (path === "/dashboard/theme") {
-      return yield* postTheme(ctx, payload);
-    }
-    if (path === "/auth/sign-out") {
-      return yield* signOut(ctx, session);
-    }
-    if (path === "/connect/code") {
-      return yield* mintConnectCode(ctx, session);
-    }
-    if (path === "/cli/activate") {
-      return yield* postActivate(ctx, session, payload);
-    }
-    if (path === "/cli/auth/keys") {
-      yield* rateAllowed(ctx, `keys:${accountId}`, 10, 3600);
-      const name = payload["name"];
-      const result = yield* store.createKey(accountId, typeof name === "string" ? name : null);
-      const apiKey = result["apiKey"] as Doc;
-      yield* auditEvent(ctx, "key.create", session, "api_key", String(apiKey["id"]));
-      return html(200, renderKey(ctx.baseUrl, session, result, { theme: webTheme(ctx) }), {
-        web: true,
-      });
+    const route = POST_ROUTES.get(path);
+    if (route !== undefined) {
+      return yield* route(ctx, session, payload);
     }
     if (keyMatch !== null) {
       const keyId = keyMatch[1] ?? "";
       yield* store.revokeKey(accountId, keyId);
       yield* auditEvent(ctx, "key.revoke", session, "api_key", keyId);
       return redirect(ctx, "/cli/auth");
+    }
+    if (publicMatch !== null && publicMatch[3] !== undefined) {
+      return yield* revokePublicShare(ctx, session, publicMatch[1] ?? "", publicMatch[3]);
     }
     const action = draftMatch?.[2];
     if (draftMatch !== null && action !== undefined && action !== "") {
@@ -386,7 +453,7 @@ const getDashboard = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Repl
     const { store, config } = ctx.shared;
     const identity = identityOf(session);
     const accountId = String(session["accountId"]);
-    const query = lastValues(ctx.query);
+    const query = queryValues(ctx.query);
     const shared = yield* sharedDrafts(ctx, identity);
     const publisher = canPublish(identity, config.auth);
     const dashboardState = (view: string) =>
@@ -411,18 +478,10 @@ const getDashboard = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Repl
     if (query["format"] === "json" || (ctx.header("Accept") ?? "").includes("application/json")) {
       return json(200, { ok: true, ...state });
     }
-    const drafts = state["view"] === "shared" ? [] : (state["drafts"] as Array<Doc>);
-    return html(
-      200,
-      renderDashboard(ctx.baseUrl, session, drafts, {
-        shared,
-        state,
-        theme: String(state["theme"]),
-        scriptNonce: nonce,
-        canPublish: publisher,
-        readable: readableOf(session),
-      }),
-      { web: true, scriptNonce: nonce },
+    return yield* managementReply(
+      dashboardProps(chromeFor(ctx, session, "drafts", state["theme"], publisher), state),
+      nonce,
+      "Drafts",
     );
   });
 
@@ -433,15 +492,16 @@ const getActivate = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Reply
     const info = code === "" ? undefined : yield* store.deviceLogin(code);
     const normalized = normalizeUserCode(code);
     const sourceIp = yield* deviceSource(ctx, normalized);
-    return html(
-      200,
-      renderActivate(ctx.baseUrl, session, normalized ?? null, info ?? null, {
+    return yield* managementReply(
+      activateProps(chromeFor(ctx, session, "connect", webTheme(ctx)), {
+        code: normalized ?? code,
+        info,
+        sourceIp,
         workspaces: publishWorkspaces(identityOf(session), config.auth),
-        sourceIp: sourceIp ?? null,
-        theme: webTheme(ctx),
-        scriptNonce: nonce,
+        isAdmin: session["instanceRole"] === "admin",
       }),
-      { web: true, scriptNonce: nonce },
+      nonce,
+      "Connect a CLI",
     );
   });
 
@@ -456,9 +516,7 @@ const getDraftDetail = (
     const [draft, role] = yield* dashboardRole(ctx, identity, ref);
     if (draft === undefined || role === null) {
       // One 404 for a missing, deleted, disabled, or unshared draft.
-      return wantsJson(ctx)
-        ? json(404, { ok: false, error: "Draft not found." })
-        : notFoundReply(ctx);
+      return wantsJson(ctx) ? jsonError(404, "Draft not found.") : notFoundReply(ctx);
     }
     const draftId = String(draft["draftId"]);
     if (role === "viewer") {
@@ -485,17 +543,32 @@ const getDraftDetail = (
       );
     }
     const sharing = yield* sharingPayload(ctx, draft, identity, role);
-    return html(
-      200,
-      renderDetail(ctx.baseUrl, session, detail, {
-        sharing,
-        role,
-        theme: webTheme(ctx),
-        scriptNonce: nonce,
-      }),
-      { web: true, scriptNonce: nonce },
+    return yield* managementReply(
+      detailProps(chromeFor(ctx, session, "drafts", webTheme(ctx)), detail, sharing, role),
+      nonce,
+      typeof shown["title"] === "string" && shown["title"] !== "" ? shown["title"] : draftId,
     );
   });
+
+const getKeys = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Reply, StoreError> =>
+  Effect.gen(function* () {
+    const keys = yield* ctx.shared.store.listKeys(String(session["accountId"]));
+    return yield* managementReply(
+      keysProps(chromeFor(ctx, session, "keys", webTheme(ctx)), keys),
+      nonce,
+      "API keys",
+    );
+  });
+
+type GetRoute = (ctx: Ctx, session: Doc, nonce: string) => Effect.Effect<Reply, StoreError>;
+
+/** Fixed-path management pages. Draft pages match by pattern below. */
+const GET_ROUTES: ReadonlyMap<string, GetRoute> = new Map<string, GetRoute>([
+  ["/dashboard", getDashboard],
+  ["/connect", connectPage],
+  ["/cli/activate", getActivate],
+  ["/cli/auth", getKeys],
+]);
 
 const handleGet = (
   ctx: Ctx,
@@ -506,22 +579,12 @@ const handleGet = (
   Effect.gen(function* () {
     // Each management page gets a new nonce, so only its own dashboard.js can run.
     const nonce = tokenUrlsafe(16);
-    if (path === "/dashboard") {
-      return yield* getDashboard(ctx, session, nonce);
+    const route = GET_ROUTES.get(path);
+    if (route !== undefined) {
+      return yield* route(ctx, session, nonce);
     }
-    if (path === "/connect") {
-      return connectPage(ctx, session, nonce);
-    }
-    if (path === "/cli/activate") {
-      return yield* getActivate(ctx, session, nonce);
-    }
-    if (path === "/cli/auth") {
-      const keys = yield* ctx.shared.store.listKeys(String(session["accountId"]));
-      return html(
-        200,
-        renderKeys(ctx.baseUrl, session, keys, { theme: webTheme(ctx), scriptNonce: nonce }),
-        { web: true, scriptNonce: nonce },
-      );
+    if (draftMatch !== null && draftMatch[2] === "public-shares") {
+      return yield* listPublicShares(ctx, session, draftMatch[1] ?? "");
     }
     if (draftMatch !== null && draftMatch[2] === "share") {
       return yield* sharePage(ctx, identityOf(session), draftMatch[1] ?? "", nonce);
@@ -541,24 +604,37 @@ export const managementWeb = (
   Effect.gen(function* () {
     const draftMatch = DASHBOARD_DRAFT_RE.exec(path);
     const keyMatch = KEY_REVOKE_RE.exec(path);
-    if (!KNOWN_PATHS.has(path) && draftMatch === null && keyMatch === null) {
+    const publicMatch = DASHBOARD_PUBLIC_SHARE_RE.exec(path);
+    if (
+      !KNOWN_PATHS.has(path) &&
+      draftMatch === null &&
+      keyMatch === null &&
+      publicMatch === null
+    ) {
       return notFoundReply(ctx);
     }
     if (method === "GET" && path === "/auth/sign-in") {
-      return signInPage(ctx, parseQs(ctx.query)["next"]?.[0] ?? "");
+      return yield* signInPage(ctx, parseQs(ctx.query)["next"]?.[0] ?? "");
     }
     if (method === "POST" && path === "/auth/sign-in") {
       return yield* signIn(ctx);
     }
     const found = yield* readSession(ctx);
     if (found === undefined) {
-      return method === "GET" ? signInPage(ctx, relativeTarget(ctx)) : yield* stop(unauthorized());
+      return method === "GET"
+        ? yield* signInPage(ctx, relativeTarget(ctx))
+        : yield* stop(unauthorized());
     }
     if (method === "POST") {
-      return yield* handlePost(ctx, found, path, draftMatch, keyMatch);
+      return yield* handlePost(ctx, found, path, draftMatch, keyMatch, publicMatch);
     }
     if (method !== "GET") {
       return notFoundReply(ctx);
+    }
+    if (publicMatch !== null) {
+      return publicMatch[2] === undefined
+        ? notFoundReply(ctx)
+        : yield* publicShareJob(ctx, found, publicMatch[1] ?? "", publicMatch[2]);
     }
     return yield* handleGet(ctx, found, path, draftMatch);
   });

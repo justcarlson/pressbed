@@ -1,0 +1,284 @@
+{
+  "reviewer": "claude-fable-5-2",
+  "model": "claude-fable-5-2",
+  "round": 3,
+  "rubricVersion": "1.0.0",
+  "surfaces": [
+    {
+      "surface": "dashboard",
+      "scores": {
+        "D1": 9.5,
+        "D2": 8.7,
+        "D3": 8.9,
+        "D4": 9.4,
+        "D5": 9.0,
+        "D6": 9.1
+      },
+      "evidence": {
+        "D1": "Desktop dark and light read as one calm system: hairline row dividers, quiet Favorites cards, restrained amber stars, and Filter/Display popovers that are now fully opaque and elevated over the list.",
+        "D2": "Desktop rows carry title, muted description, chips, access, version and time on one baseline with tabular times. Tablet descriptions collapse to fragments such as 'Note\u2026', 'Draft \u2026' and 'A walkthr\u2026', and the mobile Disabled row tag chip is crushed to 'on\u2026'.",
+        "D3": "Columns are plumb at 1440 and 768 and nothing overflows the page at 390, 382 or 594. At 768 the Access column holds about 100px of empty space between 'Link' and the version while descriptions get about 70px. On mobile the fifth view tab sits off-screen.",
+        "D4": "One chip, badge, button and segmented-control vocabulary across list, Favorites cards and popovers; 'Favorites 4' count format now matches the view tabs. Filter chips use a squarer radius than row tag pills, which reads as intentional toggles.",
+        "D5": "Cmd-K, Filter and Display open as opaque, right-aligned, elevated panels with kbd hints. Cmd-K for 'platform' lists six rows with no highlighted match and an unrelated tag at right, and leaves about 70px of empty list above the footer. Mobile tabs give no scroll cue.",
+        "D6": "Desktop is at Linear and Vercel list parity. Tablet and mobile row density are a step below: Linear would drop a column before truncating a description to four letters or a tag to two."
+      },
+      "defects": [
+        {
+          "key": "mobile-disabled-row-tag-chip-crushed",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "At 390 and 382 wide the Disabled row's tag chip truncates to 'on\u2026' / 'o\u2026' beside the +1 chip and Disabled badge, so the tag is unreadable."
+        },
+        {
+          "key": "mobile-view-tabs-overflow-no-affordance",
+          "dimension": "D5",
+          "severity": "minor",
+          "summary": "At 390 and 382 wide the 'Archived 2' view tab is off-screen and the tab row shows no fade, partial tab or scroll cue."
+        },
+        {
+          "key": "tablet-row-description-fragments",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "At 768 wide row descriptions truncate to fragments ('Note\u2026', 'Draft \u2026', 'Morgan \u2026') while the Access column leaves about 100px unused."
+        },
+        {
+          "key": "cmd-k-results-lack-match-highlight",
+          "dimension": "D5",
+          "severity": "minor",
+          "summary": "Cmd-K for 'platform' shows six of eight results with no highlighted match and a non-matching tag at right, so the reason for each result is not visible."
+        }
+      ]
+    },
+    {
+      "surface": "dashboard-favorites",
+      "scores": {
+        "D1": 9.5,
+        "D2": 9.1,
+        "D3": 9.3,
+        "D4": 9.5,
+        "D5": 9.2,
+        "D6": 9.3
+      },
+      "evidence": {
+        "D1": "Four starred rows grouped by date with the same hairline dividers and muted group labels as the main list; the active 'Favorites 4' tab has a clear filled state in both themes.",
+        "D2": "Titles, chips, access, version and time align on one baseline. At 768 the two descriptions truncate to 'Notes from Sam P\u2026' and 'Morgan Lee'\u2026'.",
+        "D3": "Column positions match the Active view exactly at 1440, 768 and 390, so switching views does not shift the grid. The short list leaves a large empty canvas, which is expected for four rows.",
+        "D4": "Identical row, chip, star and overflow-menu components to the dashboard; no view-specific variants.",
+        "D5": "Stars, row menus and tabs keep 44px targets on mobile. On mobile the 'Archived' tab is off-screen with no scroll cue.",
+        "D6": "Reads like a Linear filtered view on desktop. Tablet description truncation and the hidden mobile tab keep it short of full parity."
+      },
+      "defects": [
+        {
+          "key": "mobile-view-tabs-overflow-no-affordance",
+          "dimension": "D5",
+          "severity": "minor",
+          "summary": "At 390 wide the tab row ends at 'Shared 0'; 'Archived' is off-screen with no fade or scroll cue."
+        },
+        {
+          "key": "tablet-row-description-fragments",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "At 768 wide descriptions truncate to 'Notes from Sam P\u2026' and 'Morgan Lee'\u2026' while the Access column leaves about 100px unused."
+        }
+      ]
+    },
+    {
+      "surface": "dashboard-empty",
+      "scores": {
+        "D1": 9.6,
+        "D2": 9.6,
+        "D3": 9.5,
+        "D4": 9.6,
+        "D5": 9.3,
+        "D6": 9.5
+      },
+      "evidence": {
+        "D1": "Single bordered empty-state card with a framed terminal glyph, clear heading and one primary action; calm and well weighted in dark and light.",
+        "D2": "Heading, two-line balanced subtitle and the mono 'npx pressbed connect' hint form a clean three-step hierarchy; the subtitle wraps evenly at 390.",
+        "D3": "Card content is centred on both axes at every viewport and fits 594x368 without clipping. Toolbar and tabs keep the same positions as the populated list.",
+        "D4": "Primary and outline buttons, inline code chip and tab strip are the same components used elsewhere.",
+        "D5": "Primary 'Connect' and secondary 'Deploy your own' are clearly ranked with a copyable command as fallback. On mobile the 'Archived' tab is off-screen with no scroll cue.",
+        "D6": "Matches the quality of Vercel and Linear empty states: one clear next step, no decoration."
+      },
+      "defects": [
+        {
+          "key": "mobile-view-tabs-overflow-no-affordance",
+          "dimension": "D5",
+          "severity": "minor",
+          "summary": "At 390 wide the tab row ends at 'Shared 23'; 'Archived' is off-screen with no fade or scroll cue."
+        }
+      ]
+    },
+    {
+      "surface": "connect",
+      "scores": {
+        "D1": 9.4,
+        "D2": 9.1,
+        "D3": 9.0,
+        "D4": 9.0,
+        "D5": 8.9,
+        "D6": 9.1
+      },
+      "evidence": {
+        "D1": "Two-column desktop with quiet cards, numbered step badges and inset code blocks; uniform 24px card padding in both themes.",
+        "D2": "Clear heading, body and mono hierarchy on desktop. At 390 and 382 the command blocks cut off at '$ npx -y github:justcarlson/pre' behind a fade, so the command cannot be read.",
+        "D3": "Desktop grid shares the 906px main and 372px rail used by draft detail. Single column below 1440 stacks cleanly. Mobile code blocks clip instead of wrapping.",
+        "D4": "The npx / uvx / Agent prompt strip is tight text tabs on desktop and padded tabs with wider underlines on mobile. The mobile 'Generate 10-min connect command' button is content-width while other mobile primaries are full-width.",
+        "D5": "Copy buttons sit inside each code block and steps 1-2-3 explain the flow. On mobile the user must trust the copy button because the command text is hidden.",
+        "D6": "Desktop is close to Vercel's CLI onboarding cards. Mobile command clipping and the tab strip drift are below that bar."
+      },
+      "defects": [
+        {
+          "key": "mobile-command-code-clipped",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "At 390 and 382 wide both command blocks clip behind a fade ('$ npx -y github:justcarlson/pre'), so the commands are unreadable without horizontal scroll."
+        },
+        {
+          "key": "tab-strip-geometry-differs-across-viewports",
+          "dimension": "D4",
+          "severity": "minor",
+          "summary": "The npx / uvx / Agent prompt tabs have no horizontal padding on desktop and padded, wider-underlined tabs on tablet and mobile."
+        }
+      ]
+    },
+    {
+      "surface": "draft-detail",
+      "scores": {
+        "D1": 9.2,
+        "D2": 8.9,
+        "D3": 8.0,
+        "D4": 9.2,
+        "D5": 9.2,
+        "D6": 8.6
+      },
+      "evidence": {
+        "D1": "Cards, the blue 'v5 \u00b7 Current' badge, green 'Sandboxed' badge and red-bordered Danger zone are well judged. The delete alert and audit drawer are opaque and elevated in dark.",
+        "D2": "Stat labels and values, mono URL and tabular sizes are crisp. On desktop Ref truncates to 'feature/reliabil\u2026' while the Commit column has about 250px unused. On mobile the ref shows 'featur\u2026' with an uneven gap before '\u00b7 a1b7081'.",
+        "D3": "At 1440 the Latest version card ends near y=380 and Version history starts near y=693, leaving about 313px of empty left column beside the Access, Tags and Details rail. At 768 the table drops Ref and SHA, which mobile keeps.",
+        "D4": "Buttons, badges, inputs and table share the system tokens. Open / Raw / Audit row actions are plain text links, consistent across viewports.",
+        "D5": "Delete alert shows the affected URLs, a type-to-confirm field with focus ring and a solid red enabled action. Audit drawer aligns label and value baselines; its row rhythm is 32, 28 and 27px.",
+        "D6": "Components are at Vercel quality, but the desktop composition is not: Vercel and GitHub would not leave a 313px hole in the primary column of a detail page."
+      },
+      "defects": [
+        {
+          "key": "desktop-left-column-void",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "At 1440 wide about 313px of empty space sits in the left column between the Latest version card and the full-width Version history card."
+        },
+        {
+          "key": "desktop-ref-truncated-beside-empty-commit-space",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "Desktop Version history truncates Ref to 'feature/reliabil\u2026' while the Commit column leaves about 250px unused."
+        },
+        {
+          "key": "tablet-version-table-drops-ref-and-sha",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "At 768 wide the Version history table has no Ref or SHA column, although the 390 wide cards show both."
+        },
+        {
+          "key": "mobile-version-card-ref-ellipsis-gap",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "Mobile version cards truncate the ref to 'featur\u2026' and leave an uneven gap before '\u00b7 a1b7081', unlike the tight 'main \u00b7 a1b8192' on v5."
+        }
+      ]
+    },
+    {
+      "surface": "draft-share",
+      "scores": {
+        "D1": 9.4,
+        "D2": 9.1,
+        "D3": 9.1,
+        "D4": 9.4,
+        "D5": 9.3,
+        "D6": 9.2
+      },
+      "evidence": {
+        "D1": "Share card and dialog are clean and elevated in both themes, with circular avatars, a clear focus ring on the combobox and a well-ranked Copy link primary.",
+        "D2": "Name and type pairs, section labels and the access sentence form a clear hierarchy. At 390 names truncate to 'sam.patel@ex\u2026' and 'design-ops wo\u2026' and the URL field shows only 'http://127.0.0.1:'.",
+        "D3": "Role selects align with the top Viewer select and remove buttons centre under Invite at every viewport. At 594x368 the card top sits about 8px under the nav border, against about 26px at 768.",
+        "D4": "Combobox, selects, avatars, icon buttons and primary / outline buttons match the rest of the system; the page and the dialog are the same component.",
+        "D5": "Disabled Invite, per-row role selects, remove buttons, Copy link and open-in-new-tab are all present with 44px targets on mobile. Dialog close button and Done are both available.",
+        "D6": "Close to Notion and Linear share sheets on desktop. The mobile URL clip and name truncation are below that bar."
+      },
+      "defects": [
+        {
+          "key": "mobile-share-url-clipped-to-host",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "At 390 wide the share URL field shows only 'http://127.0.0.1:', so the link itself is not visible."
+        },
+        {
+          "key": "folded-landscape-card-top-gap-tight",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "At 594x368 the share card top sits about 8px below the nav border, against about 26px at 768 wide."
+        }
+      ]
+    },
+    {
+      "surface": "sign-in",
+      "scores": {
+        "D1": 9.6,
+        "D2": 9.6,
+        "D3": 9.7,
+        "D4": 9.6,
+        "D5": 9.5,
+        "D6": 9.6
+      },
+      "evidence": {
+        "D1": "Centred card with logo, heading and a single field; even surface contrast and borders in dark and light across all ten captures.",
+        "D2": "Heading, subtitle, label, mono placeholder and helper text are well stepped. The 'pressbed auth login' code chip now wraps as a unit on mobile.",
+        "D3": "Card is centred at every viewport and fits 594x368 without clipping or scroll.",
+        "D4": "Input, primary button and inline code chip are the shared components with consistent radius and height.",
+        "D5": "One field, one full-width primary and a clear CLI fallback; touch targets meet 44px on mobile.",
+        "D6": "At parity with Vercel and Linear sign-in screens for a single-credential flow."
+      },
+      "defects": []
+    },
+    {
+      "surface": "cli-auth",
+      "scores": {
+        "D1": 9.5,
+        "D2": 9.5,
+        "D3": 9.3,
+        "D4": 9.6,
+        "D5": 9.4,
+        "D6": 9.4
+      },
+      "evidence": {
+        "D1": "Two stacked cards with a nested bordered table; borders, card fills and the primary button are consistent in dark and light.",
+        "D2": "H1, subtitle with mono chip, card titles, field label and table headers are clearly stepped; the empty row message is centred and muted.",
+        "D3": "Input and button share a baseline on desktop, tablet and folded landscape and stack full-width at 390 and 382. Card padding is a uniform 24px. At 594x368 the H1 sits about 14px under the nav border against about 30px elsewhere.",
+        "D4": "Same card, input, button and table tokens as the rest of the app; no one-off styles.",
+        "D5": "Single field with an adjacent primary action and a clear empty state that points to the action above.",
+        "D6": "Comparable to Vercel and GitHub token pages; simpler in content, equal in finish."
+      },
+      "defects": []
+    },
+    {
+      "surface": "cli-activate",
+      "scores": {
+        "D1": 9.5,
+        "D2": 9.5,
+        "D3": 9.4,
+        "D4": 9.6,
+        "D5": 9.5,
+        "D6": 9.4
+      },
+      "evidence": {
+        "D1": "One compact card with a focused, blue-ringed code field and a primary Continue; clean in both themes.",
+        "D2": "Subtitle is balanced over two lines on desktop, tablet and folded landscape and three even lines on mobile. The code placeholder is mono, centred and letter-spaced.",
+        "D3": "Card is 520px wide and left-aligned with the H1 on desktop and tablet, full-width with a stacked button on mobile. At 594x368 the H1 sits about 14px under the nav border.",
+        "D4": "Input, button and card match cli-auth and sign-in exactly.",
+        "D5": "Field is autofocused with a visible ring, the placeholder shows the expected code format, and the subtitle states the 10 minute expiry.",
+        "D6": "On par with GitHub and Vercel device-activation pages, which centre the card; left alignment here is consistent with the app shell."
+      },
+      "defects": []
+    }
+  ]
+}

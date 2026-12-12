@@ -18,10 +18,20 @@ import { asString, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
 import { readControlBody } from "../body.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
-import { parseQs } from "../pyurl.ts";
-import { json, unauthorized } from "../reply.ts";
+import { json, jsonError, queryValues, rateLimited, unauthorized } from "../reply.ts";
 import { DEVICE_CODE_TTL, DEVICE_POLL_INTERVAL, DRAFT_REF_RE } from "../security.ts";
 import { apiIdentity, asIdentity, auditEvent, withRoles } from "../session.ts";
+import { adminApi, isAdminRoute } from "./admin.ts";
+import { fileApi, limitsOf } from "./files.ts";
+import { ingestApi, isIngestRoute, reindexRoute } from "./ingest.ts";
+import { publicDraft } from "../../store/drafts.ts";
+import {
+  createPublicShare,
+  listPublicShares,
+  publicShareJob,
+  revokeDraftShares,
+  revokePublicShare,
+} from "./public-shares.ts";
 import { changeSharing, sharedDrafts, sharingPayload, sharingTarget } from "./sharing.ts";
 
 const { INSTANCE_ROLES } = Schemas;
@@ -29,23 +39,16 @@ const { INSTANCE_ROLES } = Schemas;
 const REF = DRAFT_REF_RE.source.slice(1, -1);
 const SHARING_RE = new RegExp(`^/api/drafts/(${REF})/sharing(/grants)?$`);
 const KEY_REVOKE_RE = /^\/api\/api-keys\/([a-z0-9]{6,32})\/revoke$/;
-const DRAFT_RE = new RegExp(`^/api/drafts/(${REF})(?:/(versions|disable|enable|favorite))?$`);
+const PUBLIC_SHARES_RE = new RegExp(
+  `^/api/drafts/(${REF})/public-shares(?:/jobs/([A-Za-z0-9_-]{16,32})|/([A-Za-z0-9_-]{22}))?$`,
+);
+const DRAFT_RE = new RegExp(
+  `^/api/drafts/(${REF})(?:/(versions|disable|enable|favorite|trash|restore|purge|reindex))?$`,
+);
 const DASHBOARD_QUERY_KEYS = ["view", "q", "sort", "dir", "tag", "archived", "group", "repo"];
 const DEVICE_SOURCE_LIMIT = 4096;
 
-const notFound = (): Reply => json(404, { ok: false, error: "Not found." });
-
-const rateLimited = (wait: number): Reply =>
-  json(429, { ok: false, error: "Rate limit exceeded." }, [["Retry-After", String(wait)]]);
-
-/** `{key: values[-1]}` of a parsed query string. */
-const lastValues = (query: string): Record<string, string> => {
-  const result: Record<string, string> = {};
-  for (const [key, values] of Object.entries(parseQs(query))) {
-    result[key] = values.at(-1) ?? "";
-  }
-  return result;
-};
+const notFound = (): Reply => jsonError(404, "Not found.");
 
 /** Python `int(text)`: a sign, digits and single underscores between digits. */
 const pyInt = (text: string): Effect.Effect<number, InvalidInput> => {
@@ -281,7 +284,7 @@ export const deviceApi = (ctx: Ctx, path: string): Effect.Effect<Reply, Early | 
     if (!start) {
       const missWait = yield* missLimiter.wait(missKey, LIMITS.deviceMiss);
       if (missWait > 0) {
-        return json(429, { ok: false, error: "Too many unknown device codes. Try again later." }, [
+        return jsonError(429, "Too many unknown device codes. Try again later.", [
           ["Retry-After", String(missWait)],
         ]);
       }
@@ -346,6 +349,9 @@ export const managementApi = (
     if (method === "POST" && (path === "/api/auth/cli/start" || path === "/api/auth/cli/poll")) {
       return yield* deviceApi(ctx, path);
     }
+    if (isIngestRoute(path)) {
+      return yield* ingestApi(ctx, method, path);
+    }
     const { store, config, rateLimiter } = ctx.shared;
     const auth = config.auth;
     const who = yield* withRoles(ctx, yield* apiIdentity(ctx));
@@ -353,7 +359,14 @@ export const managementApi = (
     if (who === undefined || identity === null) {
       return unauthorized();
     }
+    if (isAdminRoute(path)) {
+      return yield* adminApi(ctx, method, path, who);
+    }
     const accountId = String(who["accountId"]);
+    const filed = yield* fileApi(ctx, method, path, who);
+    if (filed !== undefined) {
+      return filed;
+    }
     const sharing = SHARING_RE.exec(path);
     if (method === "GET" && path === "/api/me") {
       const field = (key: string): unknown => who[key] ?? null;
@@ -377,7 +390,7 @@ export const managementApi = (
       if (typeof role !== "string" || !(INSTANCE_ROLES as ReadonlyArray<string>).includes(role)) {
         return yield* new PermissionDenied({ message: "Admin or auditor role required." });
       }
-      const query = lastValues(ctx.query);
+      const query = queryValues(ctx.query);
       const limit = Math.min(Math.max(yield* pyInt(query["limit"] ?? "100"), 1), 500);
       const before = truthy(query["before"]) ? yield* pyInt(query["before"] ?? "") : null;
       const event = truthy(query["event"]) ? (query["event"] ?? "") : null;
@@ -403,8 +416,27 @@ export const managementApi = (
       }
       return notFound();
     }
+    const publicShares = PUBLIC_SHARES_RE.exec(path);
+    if (publicShares !== null) {
+      const ref = publicShares[1] ?? "";
+      const jobId = publicShares[2];
+      const shareId = publicShares[3];
+      if (jobId !== undefined) {
+        return method === "GET" ? yield* publicShareJob(ctx, who, ref, jobId) : notFound();
+      }
+      if (shareId !== undefined) {
+        return method === "DELETE" ? yield* revokePublicShare(ctx, who, ref, shareId) : notFound();
+      }
+      if (method === "GET") {
+        return yield* listPublicShares(ctx, who, ref);
+      }
+      if (method === "POST") {
+        return yield* createPublicShare(ctx, who, ref, yield* readControlBody(ctx));
+      }
+      return notFound();
+    }
     if (method === "GET" && path === "/api/drafts") {
-      const query = lastValues(ctx.query);
+      const query = queryValues(ctx.query);
       if (!DASHBOARD_QUERY_KEYS.some((key) => Object.hasOwn(query, key))) {
         return json(200, { ok: true, drafts: yield* store.listDrafts(accountId, ctx.baseUrl) });
       }
@@ -428,7 +460,7 @@ export const managementApi = (
     }
     if (method === "POST" && path === "/api/api-keys") {
       if (truthy(who["apiKeyExpiresAt"])) {
-        return json(403, { ok: false, error: "Expiring CLI keys cannot create new API keys." });
+        return jsonError(403, "Expiring CLI keys cannot create new API keys.");
       }
       const wait = yield* rateLimiter.allow(
         `keys:${accountId}`,
@@ -439,7 +471,23 @@ export const managementApi = (
         return rateLimited(wait);
       }
       const payload = yield* readControlBody(ctx);
-      const created = yield* store.createKey(accountId, asString(payload["name"]));
+      const scope = payload["scope"];
+      if (scope !== undefined && scope !== null && typeof scope !== "string") {
+        return jsonError(400, "scope must be ro, rw or worker.");
+      }
+      if (
+        scope === "worker" &&
+        who["apiKeyId"] !== "bootstrap" &&
+        who["instanceRole"] !== "admin"
+      ) {
+        return yield* new PermissionDenied({ message: "Admin role required for a worker key." });
+      }
+      const created = yield* store.createKey(
+        accountId,
+        asString(payload["name"]),
+        undefined,
+        scope ?? "rw",
+      );
       const keyId = asString((created["apiKey"] as Doc | undefined)?.["id"]) ?? "";
       yield* auditEvent(ctx, "key.create", who, "api_key", keyId);
       return json(201, created);
@@ -464,9 +512,30 @@ export const managementApi = (
       return json(200, yield* store.draftDetail(accountId, ref, ctx.baseUrl));
     }
     if (method === "DELETE" && action === undefined) {
+      const draftId = asString((yield* store.resolveDraft(ref))?.["draftId"]);
       yield* store.changeDraft(accountId, ref, "delete", null);
       yield* auditEvent(ctx, "draft.change", who, "draft", ref, { detail: { action: "delete" } });
+      // A deleted draft must not stay on the internet: queue the revoke of its live links.
+      yield* revokeDraftShares(ctx, draftId);
       return json(200, { ok: true });
+    }
+    if (
+      (method === "POST" && (action === "trash" || action === "restore")) ||
+      (method === "DELETE" && action === "purge")
+    ) {
+      const draftId = asString((yield* store.resolveDraft(ref))?.["draftId"]);
+      const changed =
+        action === "trash"
+          ? yield* store.trashDraft(accountId, ref)
+          : action === "restore"
+            ? yield* store.restoreDraft(accountId, ref)
+            : yield* store.purgeDraft(limitsOf(ctx), accountId, ref);
+      yield* auditEvent(ctx, "draft.change", who, "draft", ref, { detail: { action } });
+      // A trashed or purged draft must not stay on the internet: queue the revoke of its links.
+      if (action !== "restore") {
+        yield* revokeDraftShares(ctx, draftId ?? asString(changed["draftId"]));
+      }
+      return json(200, { ok: true, draft: publicDraft(changed, ctx.baseUrl, 1) });
     }
     if (method === "POST" && (action === "disable" || action === "enable")) {
       const payload = yield* readControlBody(ctx);
@@ -474,11 +543,14 @@ export const managementApi = (
       yield* auditEvent(ctx, "draft.change", who, "draft", ref, { detail: { action } });
       return json(200, { ok: true });
     }
+    if (method === "POST" && action === "reindex") {
+      return yield* reindexRoute(ctx, who, ref);
+    }
     if (method === "POST" && action === "favorite") {
       const payload = yield* readControlBody(ctx);
       const favorite = payload["favorite"];
       if (typeof favorite !== "boolean") {
-        return json(400, { ok: false, error: "favorite must be true or false." });
+        return jsonError(400, "favorite must be true or false.");
       }
       const draftId = yield* store.setFavorite(accountId, ref, favorite);
       return json(200, { ok: true, draftId, favorite });

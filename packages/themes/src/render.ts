@@ -18,6 +18,7 @@ import {
   LAYOUTS,
   type LayoutId,
   MODES,
+  need,
   type PaletteV1,
   pigmentFamilies,
   policy,
@@ -36,10 +37,6 @@ import {
 import { codePointSlice, markdownToBody, titleFromContent } from "./markdown.ts";
 
 const fail = (message: string): ThemeError => new ThemeError({ message });
-
-/** Look up a key that the data guarantees. A miss is a broken checkout and a defect. */
-const need = <A>(record: Readonly<Record<string, A>>, key: string): A =>
-  Option.getOrThrow(Record.get(record, key));
 
 const sha256 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
 
@@ -406,7 +403,7 @@ export const render = (
     const metadata = htmlEscape(canonical(frozen));
     const doc =
       '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">' +
-      '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' +
       themeColorMetas(target) +
       `<meta name="tailplan-theme" content="${metadata}">` +
       `<title>${htmlEscape(title)}</title><style>${styleCss}</style></head>` +

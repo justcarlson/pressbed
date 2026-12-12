@@ -11,7 +11,7 @@ import { Option, Predicate } from "effect";
 import { listDir, readText, UI_DIR } from "./assets.ts";
 import * as S from "./color/solve.ts";
 import * as T from "./color/tokens.ts";
-import { HtmlParser, type Attrs, type Pos } from "./html-parser.ts";
+import { HtmlParser, RCDATA_CONTENT_ELEMENTS, VOID_ELEMENTS, type Attrs } from "./html-parser.ts";
 import { PY_SPACE, pyRound, pyStrip } from "./py.ts";
 
 export const UI_VERSION = "1.0.0";
@@ -20,8 +20,6 @@ export type Target = (typeof TARGETS)[number];
 
 /** The meta names that opt a page in: the Pressbed name and the legacy Tailplan name. */
 export const UI_META_NAMES: ReadonlyArray<string> = ["pressbed-ui", "tailplan-ui"];
-
-export const isTarget = (value: string): value is Target => TARGETS.some((t) => t === value);
 
 export const CSS_FILES = ["layers.css", "reset.css", "density.css", "base.css"];
 const LAYER_DIRS = ["primitives", "blocks", "wireframes"];
@@ -43,23 +41,6 @@ const VIZ_SLOTS: ReadonlyArray<string> = [
   "timeline-seg",
   "timeline-item",
 ];
-const VOID_TAGS: ReadonlyArray<string> = [
-  "area",
-  "base",
-  "br",
-  "col",
-  "embed",
-  "hr",
-  "img",
-  "input",
-  "link",
-  "meta",
-  "param",
-  "source",
-  "track",
-  "wbr",
-];
-const RCDATA_TAGS: ReadonlyArray<string> = ["title", "textarea"];
 // Style tags in these elements do not style the page, or do not parse as HTML.
 const INERT_TAGS: ReadonlyArray<string> = ["svg", "math", "template", "noscript"];
 const HEAD_TAGS: ReadonlyArray<string> = [
@@ -74,7 +55,8 @@ const HEAD_TAGS: ReadonlyArray<string> = [
 ];
 export const MODES = ["auto", "light", "dark"] as const;
 type RootMode = (typeof MODES)[number];
-const META_KEYS: ReadonlyArray<string> = [
+/** The keys that a `pressbed-ui` meta tag may set. */
+export const META_KEYS: ReadonlyArray<string> = [
   "theme",
   "surface",
   "accent",
@@ -106,8 +88,8 @@ export const stripComments = (css: string): string =>
 const WS_RUN = new RegExp(`${WS}+`, "g");
 const PUNCT_SPACE = new RegExp(`${WS}*([{};,>])${WS}*`, "g");
 const COLON_SPACE = new RegExp(`:${WS}+`, "g");
-// oxlint-disable-next-line no-control-regex
-const MASK_RE = /\u0000(\d+)\u0000/g;
+// A private-use code point marks each masked string.
+const MASK_RE = /\uE000(\d+)\uE000/g;
 
 /** Remove comments and extra white space from CSS. String literals stay as they are. */
 export const minify = (css: string): string => {
@@ -115,7 +97,7 @@ export const minify = (css: string): string => {
   const masked = css.replace(CSS_TOKEN_RE, (_all, str: string | undefined) => {
     if (Predicate.isUndefined(str)) return " ";
     strings.push(str);
-    return `\u0000${strings.length - 1}\u0000`;
+    return `\uE000${strings.length - 1}\uE000`;
   });
   const squeezed = masked
     .replace(WS_RUN, " ")
@@ -215,57 +197,32 @@ interface Frame {
   readonly contrast: S.Contrast | undefined;
 }
 
-export interface Features {
-  rootAttrs: Map<string, string>;
-  meta: Map<string, string>;
-  optedIn: boolean;
-  slots: Map<string, number>;
-  slotCount: number;
-  attrs: Set<string>;
-  contexts: Array<Ctx>;
-  modifiers: Array<Modifier>;
-  contrasts: Array<ContrastEntry>;
-  modes: Set<string>;
-  attrKinds: Set<string>;
-  tpHueInline: boolean;
-  tpHueSheet: boolean;
-  hueVar: boolean;
-  vizNeeded: boolean;
-  customCss: Array<string>;
-  themeColor: boolean;
-  warnings: Array<string>;
-  seeds: Array<string>;
-  firstStyle: Pos | undefined;
-  headEnd: Pos | undefined;
-  headOpen: Pos | undefined;
-  htmlOpen: Pos | undefined;
+/** What the scanner found in a page. */
+export class Features {
+  rootAttrs = new Map<string, string>();
+  meta = new Map<string, string>();
+  optedIn = false;
+  slots = new Map<string, number>();
+  slotCount = 0;
+  attrs = new Set<string>();
+  contexts: Array<Ctx> = [];
+  modifiers: Array<Modifier> = [];
+  contrasts: Array<ContrastEntry> = [];
+  modes = new Set<string>();
+  attrKinds = new Set<string>();
+  tpHueInline = false;
+  tpHueSheet = false;
+  hueVar = false;
+  vizNeeded = false;
+  customCss: Array<string> = [];
+  themeColor = false;
+  warnings: Array<string> = [];
+  seeds: Array<string> = [];
+  firstStyle: number | undefined = undefined;
+  headEnd: number | undefined = undefined;
+  headOpen: number | undefined = undefined;
+  htmlOpen: number | undefined = undefined;
 }
-
-const newFeatures = (): Features => ({
-  rootAttrs: new Map(),
-  meta: new Map(),
-  optedIn: false,
-  slots: new Map(),
-  slotCount: 0,
-  attrs: new Set(),
-  contexts: [],
-  modifiers: [],
-  contrasts: [],
-  modes: new Set(),
-  attrKinds: new Set(),
-  tpHueInline: false,
-  tpHueSheet: false,
-  hueVar: false,
-  vizNeeded: false,
-  customCss: [],
-  themeColor: false,
-  warnings: [],
-  seeds: [],
-  firstStyle: undefined,
-  headEnd: undefined,
-  headOpen: undefined,
-  htmlOpen: undefined,
-});
 
 const SPLIT_META = new RegExp(`[${PY_SPACE};,]+`);
 
@@ -299,19 +256,15 @@ export class Parser extends HtmlParser {
     super.setCdataMode(elem, escapable);
   }
 
-  /** Return the position just after the current start tag. */
-  protected afterTag(): Pos {
-    const [line, col] = this.getpos();
-    const text = this.getStartTagText() ?? "";
-    const lines = text.split("\n");
-    if (lines.length === 1) return [line, col + text.length];
-    return [line + lines.length - 1, (lines[lines.length - 1] ?? "").length];
+  /** Return the offset just after the current start tag. */
+  protected afterTag(): number {
+    return this.tokenStart + (this.getStartTagText() ?? "").length;
   }
 
   protected override handleStartTag(tag: string, attrs: Attrs): void {
     if (Predicate.isUndefined(this.rcdata)) {
       this.start(tag, toAttrMap(attrs), false);
-      if (RCDATA_TAGS.includes(tag)) this.rcdata = tag;
+      if (RCDATA_CONTENT_ELEMENTS.includes(tag)) this.rcdata = tag;
     }
   }
 
@@ -339,7 +292,7 @@ export class Parser extends HtmlParser {
 const toAttrMap = (attrs: Attrs): ReadonlyMap<string, string> =>
   new Map(attrs.map(([name, value]) => [name.toLowerCase(), value ?? ""] as const));
 
-type Span = { readonly begin: Pos; readonly end: Pos; readonly closed: boolean };
+type Span = { readonly begin: number; readonly end: number; readonly closed: boolean };
 
 /** The stamp attribute of either brand name. */
 const hasStampAttr = (a: ReadonlyMap<string, string>): boolean =>
@@ -348,22 +301,22 @@ const hasStampAttr = (a: ReadonlyMap<string, string>): boolean =>
 /** Find the spans of a Pigment style block and the meta tags it added. */
 class StampFinder extends Parser {
   readonly spans: Array<Span> = [];
-  private openStyle: Pos | undefined = undefined;
+  private openStyle: number | undefined = undefined;
 
   protected override start(tag: string, a: ReadonlyMap<string, string>, closed: boolean): void {
     if (tag === "style") {
       if ((a.get("id") === "tp-ui" || a.get("id") === "pb-ui") && hasStampAttr(a)) {
-        if (closed) this.spans.push({ begin: this.getpos(), end: this.afterTag(), closed: true });
-        else this.openStyle = this.getpos();
+        if (closed) this.spans.push({ begin: this.tokenStart, end: this.afterTag(), closed: true });
+        else this.openStyle = this.tokenStart;
       }
     } else if (tag === "meta" && hasStampAttr(a)) {
-      this.spans.push({ begin: this.getpos(), end: this.afterTag(), closed: true });
+      this.spans.push({ begin: this.tokenStart, end: this.afterTag(), closed: true });
     }
   }
 
   protected override end(tag: string): void {
     if (tag === "style" && Predicate.isNotUndefined(this.openStyle)) {
-      this.spans.push({ begin: this.openStyle, end: this.getpos(), closed: false });
+      this.spans.push({ begin: this.openStyle, end: this.tokenStart, closed: false });
       this.openStyle = undefined;
     }
   }
@@ -435,7 +388,7 @@ const contrastForms = (
 
 /** Collect the Pigment features that one page uses. */
 export class Scanner extends Parser {
-  readonly f: Features = newFeatures();
+  readonly f = new Features();
   private readonly stack: Array<Frame> = [];
   private inStyle = false;
   private bodyStarted = false;
@@ -487,7 +440,7 @@ export class Scanner extends Parser {
       tag === "style" ||
       (tag === "link" && (a.get("rel") ?? "").toLowerCase().includes("stylesheet"));
     if (Predicate.isUndefined(f.firstStyle) && isSheet && !this.bodyStarted && !this.inInert()) {
-      f.firstStyle = this.getpos();
+      f.firstStyle = this.tokenStart;
     }
     const style = a.get("style");
     if (Predicate.isNotUndefined(style) && style.length > 0) {
@@ -507,7 +460,7 @@ export class Scanner extends Parser {
     // The Composer checks the root attributes once, with the meta tag.
     const frame = isRoot ? parent : this.frame(tag, a, parent);
     if (tag === "style" && !closed) this.inStyle = true;
-    if (!closed && !VOID_TAGS.includes(tag)) {
+    if (!closed && !VOID_ELEMENTS.has(tag)) {
       this.stack.push({ tag, ctx: frame.ctx, accent: frame.accent, contrast: frame.contrast });
     }
   }
@@ -580,7 +533,7 @@ export class Scanner extends Parser {
 
   protected override end(tag: string): void {
     if (tag === "head") {
-      if (Predicate.isUndefined(this.f.headEnd)) this.f.headEnd = this.getpos();
+      if (Predicate.isUndefined(this.f.headEnd)) this.f.headEnd = this.tokenStart;
       this.bodyStarted = true;
     }
     if (tag === "style") this.inStyle = false;
@@ -875,17 +828,6 @@ export class Composer {
   }
 }
 
-// Offsets.
-
-const lineStarts = (text: string): ReadonlyArray<number> => {
-  const starts = [0];
-  for (let i = 0; i < text.length; i++) if (text.charAt(i) === "\n") starts.push(i + 1);
-  return starts;
-};
-
-const offsetOf = (lines: ReadonlyArray<number>, pos: Pos): number =>
-  (lines[pos[0] - 1] ?? 0) + pos[1];
-
 const run = <P extends HtmlParser>(parser: P, html: string): P => {
   parser.parse(html);
   return parser;
@@ -895,13 +837,8 @@ const run = <P extends HtmlParser>(parser: P, html: string): P => {
 export const stripStamp = (html: string): string => {
   const { spans } = run(new StampFinder(), html);
   if (spans.length === 0) return html;
-  const lines = lineStarts(html);
   const cuts = spans
-    .map(({ begin, end, closed }) => {
-      const a = offsetOf(lines, begin);
-      const b = closed ? offsetOf(lines, end) : html.indexOf(">", offsetOf(lines, end)) + 1;
-      return [a, b] as const;
-    })
+    .map(({ begin, end, closed }) => [begin, closed ? end : html.indexOf(">", end) + 1] as const)
     .sort((x, y) => x[0] - y[0] || x[1] - y[1]);
   const out: Array<string> = [];
   let at = 0;
@@ -918,10 +855,6 @@ export const scan = (html: string): Features => run(new Scanner(), html).f;
 
 /** Return true when a page has a pressbed-ui or tailplan-ui meta tag whose content is not 0 or false. */
 export const isOptedIn = (html: string): boolean => scan(stripStamp(html)).optedIn;
-
-/** Return only the Pigment CSS for one page. */
-export const buildCss = (html: string, target: Target = "standalone"): string =>
-  new Composer(scan(stripStamp(html)), target).css();
 
 export interface BundleMeta {
   readonly uiVersion: string;
@@ -968,15 +901,9 @@ export const bundle = (
         `content="${colors[forced ?? mode]}" data-tailplan-ui>`;
     }
   }
-  const lines = lineStarts(source);
   const anchor = features.firstStyle ?? features.headEnd ?? features.headOpen ?? features.htmlOpen;
-  let at: number;
-  if (Predicate.isNotUndefined(anchor)) {
-    at = offsetOf(lines, anchor);
-  } else {
-    const doctype = DOCTYPE_RE.exec(source);
-    at = doctype === null ? 0 : doctype[0].length;
-  }
+  const doctype = DOCTYPE_RE.exec(source);
+  const at = anchor ?? (doctype === null ? 0 : doctype[0].length);
   const out = source.slice(0, at) + metas + style + source.slice(at);
   const rootAccent = composer.rootAccent;
   let uiAccent: string;

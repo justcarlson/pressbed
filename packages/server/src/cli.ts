@@ -11,10 +11,12 @@ import { MissLimiter, RateLimiter } from "./store/limiters.ts";
 import { Store } from "./store/store.ts";
 import { BOOLEAN_FLAG_NAMES, ConfigError, VALUE_FLAG_NAMES, loadConfig } from "./http/config.ts";
 import type { ServerConfig } from "./http/config.ts";
+import { PreviewCard } from "./http/preview-card.ts";
 import { ListenerError, serve } from "./http/server.ts";
+import { runLinkPrincipal } from "./link-principal.ts";
 
 /** The server version, as `TAILPLAN_VERSION` in the Python server: it is the audit `release`. */
-export const RELEASE = "0.6.0";
+export const RELEASE = "0.7.0";
 
 const DEFAULT_PORT = "9127";
 const HEALTHCHECK_TIMEOUT_MS = 3000;
@@ -70,12 +72,13 @@ export const healthcheck = (environ: NodeJS.ProcessEnv = process.env): Effect.Ef
 /** The `--help` text. Every flag also reads `PRESSBED_<NAME>`, or the legacy `TAILPLAN_<NAME>`. */
 const helpText = (): string =>
   [
-    "usage: pressbed-server [-h] [healthcheck] [flags]",
+    "usage: pressbed-server [-h] [healthcheck | link-principal ...] [flags]",
     "",
     "Run the Pressbed server. Each flag also reads PRESSBED_<NAME> from the environment,",
     "and the legacy TAILPLAN_<NAME>, with dashes as underscores.",
     "",
     "  healthcheck   GET http://127.0.0.1:<port>/readyz and exit 0 on a 200 reply",
+    "  link-principal  link a new sign-in principal to an account (see link-principal --help)",
     "",
     "flags with a value:",
     ...VALUE_FLAG_NAMES.map((name) => `  --${name} VALUE`),
@@ -89,9 +92,10 @@ const helpText = (): string =>
 const servicesFor = (config: ServerConfig) => {
   const audit = Audit.layerFromEnv(RELEASE).pipe(Layer.provide(AuditSink.layer));
   const base = Layer.mergeAll(audit, NodeServices.layer);
-  const store = Store.layer(config.dataDir).pipe(Layer.provide(base));
+  const store = Store.layer(config.dataDir, config.blobDir).pipe(Layer.provide(base));
   const oidc = config.oidc === undefined ? Layer.empty : Oidc.OidcClient.layerNode(config.oidc);
-  return Layer.mergeAll(base, store, RateLimiter.layer, MissLimiter.layer, oidc);
+  const previewCard = PreviewCard.layerWith({ rendererVersion: config.previewRenderer });
+  return Layer.mergeAll(base, store, RateLimiter.layer, MissLimiter.layer, previewCard, oidc);
 };
 
 /**
@@ -122,17 +126,19 @@ export const run = (
 export const main = (argv: ReadonlyArray<string>): Effect.Effect<number> =>
   argv[0] === "healthcheck"
     ? healthcheck()
-    : argv.includes("--help") || argv.includes("-h")
-      ? Effect.as(
-          Effect.sync(() => {
-            process.stdout.write(helpText());
-          }),
-          0,
-        )
-      : run(argv).pipe(
-          Effect.map(() => 0),
-          Effect.catchTags({
-            ConfigError: (error) => Effect.as(writeError(error.message), error.exitCode),
-            ListenerError: (error) => Effect.as(writeError(error.message), 1),
-          }),
-        );
+    : argv[0] === "link-principal"
+      ? runLinkPrincipal(argv.slice(1), RELEASE)
+      : argv.includes("--help") || argv.includes("-h")
+        ? Effect.as(
+            Effect.sync(() => {
+              process.stdout.write(helpText());
+            }),
+            0,
+          )
+        : run(argv).pipe(
+            Effect.map(() => 0),
+            Effect.catchTags({
+              ConfigError: (error) => Effect.as(writeError(error.message), error.exitCode),
+              ListenerError: (error) => Effect.as(writeError(error.message), 1),
+            }),
+          );

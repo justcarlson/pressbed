@@ -1,6 +1,6 @@
 /** Validation findings: one entry per `(level, code, message)`, with a count. */
 import { Predicate } from "effect";
-import type { Pos } from "./py-html-parser.ts";
+import type { Pos } from "@pressbed/ui/html-parser";
 
 export type IssueLevel = "error" | "warning";
 

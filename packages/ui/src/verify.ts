@@ -1,26 +1,16 @@
 /**
  * Offline page check: unsafe markup is an error; lint, bundler warnings, and stale stamps are warnings.
  */
-import { TARGETS, UI_VERSION, Parser, bundle, scan, stripStamp } from "./bundler.ts";
+import { META_KEYS, TARGETS, UI_VERSION, Parser, bundle, scan, stripStamp } from "./bundler.ts";
 import { lint } from "./lint.ts";
 import type { LintIssue } from "./lint.ts";
 
 export const PROG = "pressbed-ui";
-export const META_KEYS = [
-  "theme",
-  "surface",
-  "accent",
-  "seed",
-  "hue",
-  "viz",
-  "mode",
-  "contrast",
-] as const;
 
 const JS_URL_RE = /^(?:javascript|vbscript):/iu;
 // Browsers drop control characters and spaces from a URL scheme, so java&#9;script: still runs.
-// oxlint-disable-next-line no-control-regex
-const URL_JUNK_RE = /[\u0000- ]+/gu;
+// C0 controls and space: every code point below `!`.
+const URL_JUNK_RE = /[^!-\u{10FFFF}]+/gu;
 const URL_ATTRS: ReadonlyArray<string> = ["href", "src", "action", "formaction", "xlink:href"];
 
 /** Find script, form, event handler, and javascript: URL use in real markup. */

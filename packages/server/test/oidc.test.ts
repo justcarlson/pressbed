@@ -4,7 +4,8 @@ import { Audit } from "@pressbed/core/audit";
 import { Effect, Layer, Schema } from "effect";
 import { join } from "node:path";
 import type { Ctx, Reply, Shared } from "../src/http/context.ts";
-import { Early } from "../src/http/context.ts";
+import { Early, makeWriteFence } from "../src/http/context.ts";
+import { PreviewCard } from "../src/http/preview-card.ts";
 import { oidcRequest } from "../src/http/routes/oidc.ts";
 import { OIDC_FLOW_TTL, readSigned, signedValue } from "../src/http/security.ts";
 import { purposeKey } from "../src/http/session.ts";
@@ -141,9 +142,11 @@ const withApp = <A, E>(
               linkEmails: options.linkEmails ?? [],
             }),
           } as never,
+          writeFence: yield* makeWriteFence(false),
           store,
           rateLimiter: yield* RateLimiter.make,
           missLimiter: yield* MissLimiter.make,
+          previewCard: yield* PreviewCard.make(),
           audit,
           oidc: "client" in options ? options.client : fakeClient(),
           token: "bootstrap-token-for-tests",
@@ -378,7 +381,8 @@ describe("oidc callback", () => {
         expect(reply.status).toBe(303);
         expect(header(reply, "Location")).toBe(`${BASE}/connect`);
         const set = cookies(reply);
-        expect(set).toHaveLength(3);
+        // The session, the retired session name, and the two flow cookies.
+        expect(set).toHaveLength(4);
         expect(set[0]).toMatch(
           new RegExp(
             `^${Brand.SESSION_COOKIE}=[^;]+; HttpOnly; Max-Age=\\d+; Path=/; SameSite=Lax$`,
@@ -394,6 +398,52 @@ describe("oidc callback", () => {
         const principal = yield* shared.store.principal(ISSUER, "user-1");
         expect(principal?.["email"]).toBe("ada@example.com");
         expect(principal?.["groups"]).toEqual(["team"]);
+      }),
+    ),
+  );
+
+  it.live("keeps the account a principal is already linked to, with its drafts and API key", () =>
+    withApp((shared) =>
+      Effect.gen(function* () {
+        // The account belongs to the old identity provider: its id is not a hash of this issuer.
+        const oldAccount = "old-idp-account";
+        yield* shared.store.ensureAccount(oldAccount, "Ada");
+        const key = yield* shared.store.createKey(oldAccount, "laptop");
+        const draft = yield* shared.store.upsert({
+          html: "<!doctype html><title>Plan</title><p>kept</p>",
+          filename: "plan.html",
+          baseUrl: BASE,
+          accountId: oldAccount,
+        });
+        yield* shared.store.linkPrincipal({
+          issuer: ISSUER,
+          subject: "user-1",
+          accountId: oldAccount,
+        });
+        for (const attempt of [1, 2]) {
+          const { pair, flow } = yield* started(shared);
+          const reply = yield* run(shared, {
+            target: `/auth/oidc/callback?state=${String(flow?.["state"])}&code=abc${attempt}`,
+            headers: { Cookie: pair },
+          });
+          expect(reply.status).toBe(303);
+          const session = readSigned(
+            (cookies(reply)[0] ?? "").split(";")[0]?.slice(Brand.SESSION_COOKIE.length + 1) ?? "",
+            SECRET,
+          );
+          expect(session?.["accountId"]).toBe(oldAccount);
+        }
+        const principal = yield* shared.store.principal(ISSUER, "user-1");
+        expect(principal?.["accountId"]).toBe(oldAccount);
+        expect(principal?.["email"]).toBe("ada@example.com");
+        expect((yield* shared.store.listDrafts(oldAccount, BASE)).map((d) => d["draftId"])).toEqual(
+          [draft["draftId"]],
+        );
+        expect(
+          (yield* shared.store.authenticate(String(key["token"]), "other"))?.["accountId"],
+        ).toBe(oldAccount);
+        // No second account was minted from the hash.
+        expect(yield* shared.store.account(Oidc.oidcAccountId(ISSUER, "user-1"))).toBeUndefined();
       }),
     ),
   );
@@ -442,6 +492,50 @@ describe("oidc callback", () => {
         linkEmails: ["boss@example.com"],
         client: fakeClient({
           claims: { sub: "owner-1", email: "boss@example.com", email_verified: true },
+        }),
+      },
+    ),
+  );
+
+  it.live("revokes local account access when linkEmails no longer authorizes the principal", () =>
+    withApp(
+      (shared) =>
+        Effect.gen(function* () {
+          yield* shared.store.upsertPrincipal({
+            issuer: ISSUER,
+            subject: "owner-1",
+            accountId: "local",
+            relinkAccount: true,
+            email: "ada@example.com",
+            emailVerified: true,
+            displayName: "Former Owner",
+            groups: ["ops"],
+            instanceRole: "admin",
+            workspaces: { owner: "admin" },
+          });
+          const { pair, flow } = yield* started(shared);
+          const reply = yield* run(shared, {
+            target: `/auth/oidc/callback?state=${String(flow?.["state"])}&code=abc`,
+            headers: { Cookie: pair },
+          });
+          expect(reply.status).toBe(303);
+          const expected = Oidc.oidcAccountId(ISSUER, "owner-1");
+          const session = readSigned(
+            (cookies(reply)[0] ?? "").split(";")[0]?.slice(Brand.SESSION_COOKIE.length + 1) ?? "",
+            SECRET,
+          );
+          expect(session?.["accountId"]).toBe(expected);
+          const principal = yield* shared.store.principal(ISSUER, "owner-1");
+          expect(principal?.["accountId"]).toBe(expected);
+        }),
+      {
+        client: fakeClient({
+          claims: {
+            sub: "owner-1",
+            email: "ada@example.com",
+            email_verified: true,
+            groups: ["ops"],
+          },
         }),
       },
     ),

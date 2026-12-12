@@ -18,7 +18,6 @@ const isControl = (char: string): boolean => {
 };
 
 const BREAKS = "\\n\\r\\u000b\\u000c\\u001c\\u001d\\u001e\\u0085\\u2028\\u2029";
-// oxlint-disable-next-line no-control-regex
 const TRAILING_BREAK = new RegExp(`(?:\\r\\n|[${BREAKS}])$`, "u");
 
 /** Python `str.splitlines(keepends=True)`. */

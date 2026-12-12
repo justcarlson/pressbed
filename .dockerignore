@@ -5,7 +5,6 @@
 !pnpm-workspace.yaml
 !tsconfig.json
 !packages/
-!tailplan_ui/
 !tailplan_themes/
 !tailplan_web/
 !docker-entrypoint.sh
@@ -16,10 +15,10 @@
 # Never ship local installs, tests, build output, secrets, or version control data.
 **/node_modules
 **/dist
-**/*.py
-**/*.pyc
-**/__pycache__
 packages/*/test
+packages/evals-ui/src
+packages/evals-ui/test
+evals
 .git
 .venv
 .proof
@@ -27,3 +26,4 @@ tests
 .env
 *.pem
 *.key
+!npm/

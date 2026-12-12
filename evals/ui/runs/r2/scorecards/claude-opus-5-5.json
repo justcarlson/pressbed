@@ -1,0 +1,298 @@
+{
+  "reviewer": "claude-opus-5-5",
+  "model": "claude-opus-5-5",
+  "round": 2,
+  "rubricVersion": "1.0.0",
+  "surfaces": [
+    {
+      "surface": "dashboard",
+      "scores": {
+        "D1": 8.8,
+        "D2": 8.6,
+        "D3": 8.0,
+        "D4": 8.8,
+        "D5": 8.5,
+        "D6": 8.4
+      },
+      "evidence": {
+        "D1": "Desktop dark/light: quiet near-black and off-white surfaces, hairline row dividers, amber stars as the only accent, favorites strip cards share radius and border tokens. Light theme parity is exact.",
+        "D2": "Humanized relative times (2m, 18m, 1d, Nov 28), tag overflow collapsed to +N chips, empty fields hidden, muted subtitles next to titles. Group headers (Today 7, This week 8) are compact and scannable.",
+        "D3": "Desktop and tablet columns hold a plumb line for access/version/time. Mobile and folded rows reflow cleanly into title + meta stacks with an overflow menu. But at 390/382 px the segmented view tabs have no inter-tab gap ('22Favorites'), the active pill covers only the label not the count, the folded-portrait search placeholder clips to 'Search draft', and on mobile the Disabled row clips a '+1' chip behind the Disabled badge.",
+        "D4": "Search, Filter, Display buttons, chips, badges and segmented controls are shared components. Filter and Display popovers reuse the segmented/chip primitives.",
+        "D5": "Ctrl K palette with match highlighting and keyboard hint footer, '/' focus hint, star toggles, per-row overflow menu on touch viewports. The Display popover surface is translucent, so the underlying favorites card and row text ghost through behind the Sort and Group segments.",
+        "D6": "Desktop list reads at Linear issue-list level. Narrow-viewport tab strip and the translucent popover keep it a notch below Vercel/Linear polish."
+      },
+      "defects": [
+        {
+          "key": "mobile-view-tabs-cramped-pill",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "At 390 and 382 px the view tabs have no gap between items ('22Favorites'), and the active pill wraps only the label, leaving the count outside the highlighted pill."
+        },
+        {
+          "key": "mobile-disabled-row-chip-clipped",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On mobile the 'Disabled draft: legacy export' row shows a sliver of the '+1' tag chip clipped behind the Disabled badge."
+        },
+        {
+          "key": "folded-search-placeholder-clipped",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "At 382x580 the search field placeholder truncates to 'Search draft' because Filter and Display take fixed width."
+        },
+        {
+          "key": "display-popover-translucent-bleed",
+          "dimension": "D1",
+          "severity": "minor",
+          "summary": "The Display popover background is not opaque; the 'Keyboard shortcut map' card and row meta (Link v5 2m) are visible through the Sort and Group segments."
+        }
+      ]
+    },
+    {
+      "surface": "dashboard-favorites",
+      "scores": {
+        "D1": 8.9,
+        "D2": 8.7,
+        "D3": 8.3,
+        "D4": 9.0,
+        "D5": 8.8,
+        "D6": 8.6
+      },
+      "evidence": {
+        "D1": "Desktop dark/light: same tokenized list, Favorites segment active, amber stars carry the view's identity without extra chrome.",
+        "D2": "Four rows grouped Today/This week/This month with counts, humanized times, +N chip overflow, no empty pills.",
+        "D3": "Desktop and tablet hold the column grid with the overflow \u22ef column on tablet. Mobile stacks meta under titles cleanly. The mobile tab strip shows the same cramped pill: 'Favorites' is highlighted but its '4' count sits outside the pill with no gap to 'Living'.",
+        "D4": "Identical list row, chip and segmented components as the Active view; no one-offs.",
+        "D5": "View switch is a single tap on the segmented control, filtering is implicit; touch rows expose an overflow menu.",
+        "D6": "Comparable to Linear's favorites/saved views; small-viewport tab treatment is the only visible gap."
+      },
+      "defects": [
+        {
+          "key": "mobile-view-tabs-cramped-pill",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "At 390 px the active Favorites pill excludes its count and tabs touch each other with no gap."
+        }
+      ]
+    },
+    {
+      "surface": "dashboard-empty",
+      "scores": {
+        "D1": 9.0,
+        "D2": 9.0,
+        "D3": 8.7,
+        "D4": 9.0,
+        "D5": 8.8,
+        "D6": 8.7
+      },
+      "evidence": {
+        "D1": "Desktop dark/light: one bordered empty-state card, terminal glyph tile, clear focal heading 'Connect to publish', primary/secondary button pair inverted correctly per theme.",
+        "D2": "Concise heading, one-line body that wraps to two balanced lines on mobile, inline code chip for 'npx pressbed connect'.",
+        "D3": "Centered composition at desktop and mobile; buttons sit side by side without wrapping at 390 px. Mobile tab strip repeats the cramped pill ('Active 0' pill excludes count, tabs abut).",
+        "D4": "Empty state, buttons, and code chip are system components shared with Connect.",
+        "D5": "Clear primary Connect action plus a copyable CLI fallback; search/Filter/Display stay visible though they have nothing to act on.",
+        "D6": "Close to Vercel's empty project state in tone and restraint."
+      },
+      "defects": [
+        {
+          "key": "mobile-view-tabs-cramped-pill",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "At 390 px the tab strip has no inter-tab spacing and the Active pill excludes its count."
+        }
+      ]
+    },
+    {
+      "surface": "connect",
+      "scores": {
+        "D1": 9.1,
+        "D2": 9.0,
+        "D3": 9.0,
+        "D4": 9.1,
+        "D5": 8.9,
+        "D6": 8.9
+      },
+      "evidence": {
+        "D1": "Desktop dark/light: two-column card layout with main flow left and identity/privacy right, numbered step chips, single high-contrast primary button, code blocks on a recessed surface.",
+        "D2": "Clear H1 + subtitle, card titles at one weight, monospaced commands with muted '$' prompts, Default badge humanizes the role.",
+        "D3": "Desktop 2/3 + 1/3 grid aligned to the header gutter; mobile and folded portrait stack cards in a logical order with steps going vertical; folded landscape widens code blocks. Long commands fade at the edge instead of wrapping.",
+        "D4": "Steps, tabs, code block with copy button, avatar, badge and buttons are system components; underline tabs used only for code variants.",
+        "D5": "One-click generate, copy affordance on every command, tabbed install variants, link to manage API keys.",
+        "D6": "On par with Vercel's CLI/integration onboarding cards."
+      },
+      "defects": []
+    },
+    {
+      "surface": "draft-detail",
+      "scores": {
+        "D1": 8.9,
+        "D2": 8.0,
+        "D3": 8.2,
+        "D4": 8.9,
+        "D5": 8.5,
+        "D6": 8.4
+      },
+      "evidence": {
+        "D1": "Desktop dark/light: title with star, primary 'Open latest draft' plus Share and overflow, stat grid, sidebar cards for Access/Tags/Details, red-bordered Danger zone. Clear hierarchy.",
+        "D2": "Humanized sizes (62.5 KB, 883 B) and times, Sandboxed and Current badges. But at 1440 px the Version history table truncates Commit to 'Update reliability\u2026' and Ref to 'feature/re\u2026' while Open/Raw/Audit take three columns, and the short-SHA column drifts: 'main a1b8192' starts left of 'feature/re\u2026 a1b7081'.",
+        "D3": "Tablet drops the Ref column and moves sidebar cards below cleanly. Mobile/folded switch the table to labeled cards that fit with no overflow, but each version takes about 170 px, so five versions run past 850 px of scroll.",
+        "D4": "Cards, badges, table, input + button pairs and the danger zone use shared components.",
+        "D5": "Copy link, per-version Open/Raw/Audit, audit drawer, typed-confirmation delete that lists the URLs that stop working. In the delete alert the confirm button remains a muted, low-contrast red after 'delete' is typed, so it reads as still disabled.",
+        "D6": "Close to Vercel deployment detail; version table density and the mobile version stack are the remaining gaps."
+      },
+      "defects": [
+        {
+          "key": "version-table-cramped-truncation",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "At 1440 px Commit and Ref truncate after a few characters while three action columns take space; Open/Raw/Audit could collapse to an overflow menu."
+        },
+        {
+          "key": "version-table-sha-column-drift",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "Short SHAs in the Ref column do not share a left edge: 'main a1b8192' and 'feature/re\u2026 a1b7081' start at different x positions."
+        },
+        {
+          "key": "mobile-version-history-verbose",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "On mobile and folded viewports each version renders as a five-field labeled card plus actions (~170 px each), making history very long compared with compact row patterns."
+        },
+        {
+          "key": "delete-confirm-button-reads-disabled",
+          "dimension": "D5",
+          "severity": "minor",
+          "summary": "In the delete alert the Delete draft button stays a dim desaturated red after the confirmation word is typed, so it still looks disabled."
+        }
+      ]
+    },
+    {
+      "surface": "draft-share",
+      "scores": {
+        "D1": 8.7,
+        "D2": 8.6,
+        "D3": 8.0,
+        "D4": 8.9,
+        "D5": 8.8,
+        "D6": 8.5
+      },
+      "evidence": {
+        "D1": "Desktop dark/light: focused share card with invite row, people list, general access and link row. In the dark-theme dialog overlay the dialog surface matches the page cards and the scrim is light, so elevation is weak.",
+        "D2": "Name + type subtitle per grantee, role selects, a plain-language access summary. The summary sentence restates every grant and hyphen-breaks 'design-/ops' in the dialog.",
+        "D3": "Desktop and folded landscape align avatar, name, role select and remove columns. On mobile the SP and DW avatars are squashed into ovals by flex shrink and the name column starts at different x positions per row; the invite row wraps the role select and Invite onto a second line. Folded landscape breadcrumb renders 'Onboarding flow notes> Share' with no gap before the chevron.",
+        "D4": "Combobox, role selects, icon buttons, avatar and copy-link group are system components shared with the overlay dialog.",
+        "D5": "Disabled Invite until input, per-grant role change and remove, copy link plus open-in-new-tab, Done to dismiss.",
+        "D6": "Desktop matches Notion/Google-style share dialogs; mobile row layout is visibly less refined."
+      },
+      "defects": [
+        {
+          "key": "share-mobile-avatar-squash",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "At 390 px grantee avatars shrink into ovals and grantee names lose a common left edge."
+        },
+        {
+          "key": "folded-breadcrumb-missing-gap",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "At 594x368 the breadcrumb renders 'Onboarding flow notes> Share' with the chevron touching the previous crumb."
+        },
+        {
+          "key": "dialog-weak-elevation-dark",
+          "dimension": "D1",
+          "severity": "minor",
+          "summary": "In dark theme the share and delete dialogs use the same surface as page cards over a light scrim, so they barely lift off the page."
+        }
+      ]
+    },
+    {
+      "surface": "sign-in",
+      "scores": {
+        "D1": 9.2,
+        "D2": 9.0,
+        "D3": 9.0,
+        "D4": 9.2,
+        "D5": 9.0,
+        "D6": 9.0
+      },
+      "evidence": {
+        "D1": "Desktop dark/light: single centered card, logo mark, one high-contrast full-width primary button, nothing competing.",
+        "D2": "Clear heading, one-line subtitle, labeled field with 'pb_\u2026' placeholder, small helper with an inline command.",
+        "D3": "Centered on desktop and mobile with consistent card padding. On mobile the inline 'pressbed auth login' code chip breaks across two lines.",
+        "D4": "Input, button, card and inline code are system components.",
+        "D5": "One field, one action, CLI alternative stated.",
+        "D6": "Equivalent to Vercel/Linear minimal auth cards."
+      },
+      "defects": [
+        {
+          "key": "sign-in-mobile-command-wrap",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "At 390 px the inline code 'pressbed auth login' wraps mid-command across two lines."
+        }
+      ]
+    },
+    {
+      "surface": "cli-auth",
+      "scores": {
+        "D1": 8.9,
+        "D2": 8.8,
+        "D3": 8.6,
+        "D4": 8.8,
+        "D5": 8.7,
+        "D6": 8.6
+      },
+      "evidence": {
+        "D1": "Desktop dark/light: Create a key and Active keys cards, single primary Generate button, clear empty-table message.",
+        "D2": "Inline command in the subtitle, labeled input with example placeholder, table headers Name/Created/Last used.",
+        "D3": "Fits all viewports; mobile stacks the input and full-width button. Cards use 20 px inner padding while Connect and Draft detail cards use 24 px, so content edges do not line up across pages; the 720 px column leaves the right of the 1152 px grid empty.",
+        "D4": "System input, button, card and table; card padding is a one-off value rather than the shared card token.",
+        "D5": "Name-and-generate in one row; empty table explains the next step. Column headers show above zero rows.",
+        "D6": "Comparable to GitHub/Vercel token pages; small token drift keeps it under the top tier."
+      },
+      "defects": [
+        {
+          "key": "card-padding-token-drift",
+          "dimension": "D4",
+          "severity": "minor",
+          "summary": "API keys cards use 20 px inner padding versus 24 px on Connect and Draft detail cards."
+        }
+      ]
+    },
+    {
+      "surface": "cli-activate",
+      "scores": {
+        "D1": 8.8,
+        "D2": 8.6,
+        "D3": 8.5,
+        "D4": 8.9,
+        "D5": 8.9,
+        "D6": 8.6
+      },
+      "evidence": {
+        "D1": "Desktop dark/light: one card with a focused, wide-tracked monospaced code input and a primary Continue button; focus ring clearly visible.",
+        "D2": "Spaced 'ABCD-EFGH' format makes the code easy to compare with the terminal. At 1440 px the subtitle wraps leaving 'minutes.' as an orphan on its own line.",
+        "D3": "Mobile stacks input and full-width Continue cleanly. On desktop a 240 px input sits in a 720 px card, leaving most of the card empty.",
+        "D4": "Uses the system input, button and card; same card padding drift as API keys (20 px).",
+        "D5": "Autofocused code field, single action, expiry stated up front.",
+        "D6": "Close to GitHub device activation; layout balance on desktop is slightly off."
+      },
+      "defects": [
+        {
+          "key": "activate-subtitle-orphan",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "At 1440 px the subtitle wraps so 'minutes.' sits alone on the second line."
+        },
+        {
+          "key": "card-padding-token-drift",
+          "dimension": "D4",
+          "severity": "minor",
+          "summary": "Activate card uses 20 px inner padding versus 24 px on Connect and Draft detail cards."
+        }
+      ]
+    }
+  ]
+}

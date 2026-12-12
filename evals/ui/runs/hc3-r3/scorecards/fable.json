@@ -1,0 +1,302 @@
+{
+  "reviewer": "fable",
+  "model": "claude-fable-5-2",
+  "round": 3,
+  "rubricVersion": "3.0.0",
+  "viewedStates": [
+    "dashboard-palette-open",
+    "dashboard-account-open",
+    "dashboard-filter-open",
+    "dashboard-display-open",
+    "dashboard-row-menu-open",
+    "detail-share-modal-open",
+    "detail-audit-drawer-open",
+    "detail-delete-dialog-open",
+    "detail-more-menu-open",
+    "share-page-select-open"
+  ],
+  "surfaces": [
+    {
+      "surface": "dashboard",
+      "scores": { "D1": 9.6, "D2": 9.5, "D3": 9.5, "D4": 9.5, "D5": 9.5, "D6": 9.4 },
+      "evidence": {
+        "D1": "Dark and light hold the same hierarchy at all seven sizes; stars, chips and the Disabled badge are crisp and the 594 account popover now has about 15 px under Sign out (dashboard~dashboard-account-open__folded-landscape__dark.png).",
+        "D2": "Tabular version and time columns align at every size. Open: phone view tabs sit about 5 px apart, and the Disabled row title cuts to 'Disabled dra…' at 594 and 'Disabled draft: legacy e…' at 669 while its share column is empty.",
+        "D3": "R2 fixes verified: the 594 h1 is gone so the third row title shows in the first 368 px, and the 594 filter sheet has a 4+4 tag grid and a one-line repo chip. Open: 594 Filter and Display are still left-pinned sheets, and the first fold shows 3 rows at 951x585 and 2.6 at 594x368.",
+        "D4": "One row grammar, one chip, one menu style across sizes; phone Filter and Display popovers now match at about 354 px. Open: one row uses an icon-only share glyph at 669 and below, and the Disabled badge moves between the title and the share column by size.",
+        "D5": "All five dashboard overlays stay inside the viewport in both themes. The 382x580 row menu is now a full-width menu below the Favorites strip and clear of subnav and toolbar; the slash hint is gone at 768 and 951.",
+        "D6": "Desktop and tablet lists read close to Linear. On short viewports the first fold carries far fewer rows than Linear, and the 594 Filter and Display sheets are not anchored the way Linear and Vercel popovers are."
+      },
+      "defects": [
+        { "key": "popovers-unanchored-594", "dimension": "D3", "severity": "minor", "summary": "At 594x368 the filter and display popovers still open as left-pinned sheets (x 16 to 393) that cover the nav tabs and view tabs instead of anchoring under their triggers; the row menu covers the search field and Filter button (dashboard~dashboard-filter-open__folded-landscape__dark.png, dashboard~dashboard-display-open__folded-landscape__light.png)." },
+        { "key": "chrome-height-on-short-viewport", "dimension": "D3", "severity": "minor", "summary": "Improved but open: at 594x368 the first row starts at y=239 so 2.6 rows fit; at 951x585 the expanded Favorites cards push the first row to y=455 so 3 rows fit; at 382x580 the first row starts at y=321 so 4 rows fit (dashboard__folded-landscape__light.png, dashboard__unfolded-landscape__light.png)." },
+        { "key": "disabled-title-truncated", "dimension": "D2", "severity": "minor", "summary": "The Disabled badge sits inline after the title at 669 and below, so the title cuts to 'Disabled dra…' at 594 and 'Disabled draft: legacy e…' at 669 while the share column stays empty; at tablet and up the badge sits in the share column and the title is whole." },
+        { "key": "share-column-icon-text-mixed", "dimension": "D4", "severity": "minor", "summary": "At 669, 594 and phones the 'Onboarding flow notes' row shows an icon-only people glyph in the share column while every other row shows the text Link; tablet and up show icon plus 'Workspace'." },
+        { "key": "view-tabs-cramped-phone", "dimension": "D2", "severity": "minor", "summary": "On 390 and 382 the five view tabs fit with about 5 to 10 px between them and label and count 4 px apart, so tab boundaries are hard to read (dashboard__mobile__light.png)." },
+        { "key": "tag-chip-truncation-uneven", "dimension": "D3", "severity": "minor", "summary": "Unchanged from R2: on desktop the 'Data retention policy' chips end about 12 px from the Link column, tighter than every other row (dashboard__desktop__dark.png)." },
+        { "key": "drafts-label-tripled", "dimension": "D2", "severity": "minor", "summary": "Drafts is still stated three times in the first 140 px on every size except 594: breadcrumb or topbar title, nav tab and h1." },
+        { "key": "filter-tags-orphan-phone", "dimension": "D3", "severity": "minor", "summary": "New: on 390 and 382 the filter tags wrap 4-3-1 and leave 'research · 7' alone on a third row, while 594 uses an even 4+4 grid (dashboard~dashboard-filter-open__folded-portrait__dark.png)." }
+      ]
+    },
+    {
+      "surface": "dashboard-favorites",
+      "scores": { "D1": 9.6, "D2": 9.6, "D3": 9.5, "D4": 9.6, "D5": 9.6, "D6": 9.5 },
+      "evidence": {
+        "D1": "Filled stars, group headers and rows match the main list in both themes at all seven sizes.",
+        "D2": "Titles, chips, version and time align on the same columns as the Active view; no clipped text.",
+        "D3": "No overflow at any size. At 594x368 the first favorite row now starts at y=239, so two full rows and part of a third fit.",
+        "D4": "Same row, tab and toolbar components as the dashboard, with the Favorites tab selected.",
+        "D5": "The slash hint is gone from the list search at 768 and 951; touch targets pass at 44 px in the audit.",
+        "D6": "A filtered view that keeps the full list grammar, as Linear does; short-viewport chrome is the only gap."
+      },
+      "defects": [
+        { "key": "chrome-height-on-short-viewport", "dimension": "D3", "severity": "minor", "summary": "At 594x368 the header, nav, view tabs and toolbar take 239 px before the first favorite row (dashboard-favorites__folded-landscape__light.png)." }
+      ]
+    },
+    {
+      "surface": "dashboard-empty",
+      "scores": { "D1": 9.6, "D2": 9.5, "D3": 9.6, "D4": 9.6, "D5": 9.5, "D6": 9.5 },
+      "evidence": {
+        "D1": "Centered empty card with icon, title, lead and three actions is balanced in both themes at every size.",
+        "D2": "Copy hierarchy is clear. The connect command still fades out at 669 (last port digit), 594 and phones.",
+        "D3": "Actions reflow from a row to a stacked primary plus two halves on phones without overflow.",
+        "D4": "Buttons, code block and copy control match the Connect page.",
+        "D5": "Primary action is clear; Search, Filter and Display still show above a list with zero rows.",
+        "D6": "Close to a Vercel empty project state; the truncated command and idle toolbar keep it under a 9.6."
+      },
+      "defects": [
+        { "key": "cli-command-truncated-with-fade", "dimension": "D2", "severity": "minor", "summary": "The connect command is cut under a fade at 669 (last digit of the port), 594 ('…http://127.') and phones ('…justcarlson/pr'); it is whole at desktop, 951 and tablet (dashboard-empty__unfolded-portrait__dark.png, dashboard-empty__mobile__light.png)." },
+        { "key": "empty-state-toolbar-shown", "dimension": "D5", "severity": "minor", "summary": "Unchanged from R2: Search, Filter and Display stay visible above an empty list at every size (dashboard-empty__desktop__light.png)." }
+      ]
+    },
+    {
+      "surface": "connect",
+      "scores": { "D1": 9.6, "D2": 9.4, "D3": 9.5, "D4": 9.6, "D5": 9.5, "D6": 9.5 },
+      "evidence": {
+        "D1": "Cards, numbered steps and code blocks are even in both themes; the two-column layout at desktop and 951 collapses cleanly.",
+        "D2": "Step and body text are consistent. The connect command still fades before its end at 951, 669, 594 and phones, and both deploy commands are cut on phones.",
+        "D3": "No overflow; h1 sits about 10 px under the nav rule at 594, which is tight but aligned.",
+        "D4": "Tabs, code blocks, copy buttons and the Default badge reuse the shared components.",
+        "D5": "One clear primary action; copy controls are 44 px on touch sizes.",
+        "D6": "Reads like a Vercel CLI setup page; a command the user must copy should be shown whole or wrapped."
+      },
+      "defects": [
+        { "key": "cli-command-truncated-with-fade", "dimension": "D2", "severity": "minor", "summary": "Unchanged at 951 ('…http://127.0.'), and still cut at 669, 594 and phones; on phones both deploy commands are cut too (connect__unfolded-landscape__dark.png, connect__mobile__dark.png)." }
+      ]
+    },
+    {
+      "surface": "draft-detail",
+      "scores": { "D1": 9.6, "D2": 9.5, "D3": 9.5, "D4": 9.6, "D5": 9.6, "D6": 9.5 },
+      "evidence": {
+        "D1": "Card stack, danger zone and version table are clean in both themes; modal scrims and elevation are consistent across share, delete, audit and more-menu.",
+        "D2": "Stat labels, mono URL and table text hold a clear scale. At 951 the branch now reads 'feature/relia…' with a measured gap of about 19 px to the SHA; it is still truncated there, at 594 and on phones.",
+        "D3": "R2 fix verified: the 594 audit sheet ends with 'Inline script No' fully visible and about 35 px of clearance. The 594 share modal title still sits about 6 px above the input row.",
+        "D4": "Share modal, delete dialog, audit drawer and more-menu use the same header, button and field components at every size.",
+        "D5": "Audit is a right drawer on wide sizes and a bottom sheet on short ones; delete requires typed confirmation; all four overlays stay in the viewport in both themes.",
+        "D6": "Desktop and tablet match a Vercel deployment page in structure and polish; the truncated branch and the tight 594 share header are the gaps."
+      },
+      "defects": [
+        { "key": "version-branch-truncated", "dimension": "D2", "severity": "minor", "summary": "The 8 px gap is fixed, but the branch still truncates: 'feature/relia…' in the 951 table and in phone version cards, 'feature/reliability-revi…' at 594 (draft-detail__unfolded-landscape__light.png, draft-detail__mobile__light.png)." },
+        { "key": "share-modal-title-offset-594", "dimension": "D3", "severity": "minor", "summary": "Unchanged: at 594x368 the share modal title sits about 6 px above the input row and the close button sits about 2 px above the Invite button (draft-detail~detail-share-modal-open__folded-landscape__dark.png)." }
+      ]
+    },
+    {
+      "surface": "draft-share",
+      "scores": { "D1": 9.5, "D2": 9.6, "D3": 9.5, "D4": 9.5, "D5": 9.5, "D6": 9.4 },
+      "evidence": {
+        "D1": "Grant rows, avatars and selects are even in both themes; the route still renders as a dialog card with X and Done on an otherwise empty page.",
+        "D2": "Names, sublabels and the access sentence are well set; the mono share URL fits or truncates with an ellipsis.",
+        "D3": "Fields stack cleanly on phones with full-width selects; no overflow at any size.",
+        "D4": "The access select opens as a list at six sizes and as a 2x2 grid at 594 (capture identical to R2).",
+        "D5": "Select opens with the current option ticked and stays in the viewport; on 390 and 951 it opens upward over the grant rows.",
+        "D6": "Functionally on par with a Vercel share dialog; a full route styled as a modal is not something Linear or Vercel do."
+      },
+      "defects": [
+        { "key": "share-page-styled-as-modal", "dimension": "D1", "severity": "minor", "summary": "Unchanged: the share route renders as a centered dialog card with X and Done on an otherwise empty page at every size (draft-share__desktop__dark.png, draft-share__tablet__dark.png)." },
+        { "key": "share-select-options-grid-594", "dimension": "D4", "severity": "minor", "summary": "Unchanged: at 594x368 the open access select shows its four options as a 2x2 grid rather than a list (draft-share~share-page-select-open__folded-landscape__dark.png)." }
+      ]
+    },
+    {
+      "surface": "sign-in",
+      "scores": { "D1": 9.7, "D2": 9.7, "D3": 9.7, "D4": 9.7, "D5": 9.6, "D6": 9.6 },
+      "evidence": {
+        "D1": "Single centered card with mark, title, field and primary button; captures are byte-identical to R2 and still clean in both themes.",
+        "D2": "Title, lead, label and helper text form a clear four-step scale; the inline code chip is aligned.",
+        "D3": "The card fits 594x368 without scrolling and is centered at every size.",
+        "D4": "Field, button and code chip match the rest of the app.",
+        "D5": "One field, one action, clear helper for the CLI path.",
+        "D6": "On par with the Vercel and Linear sign-in cards for a single-method flow."
+      },
+      "defects": []
+    },
+    {
+      "surface": "cli-auth",
+      "scores": { "D1": 9.6, "D2": 9.6, "D3": 9.5, "D4": 9.6, "D5": 9.6, "D6": 9.5 },
+      "evidence": {
+        "D1": "Two cards, one form row, clean in both themes.",
+        "D2": "Lead with inline code chip sets on one line at wide sizes and wraps cleanly on phones.",
+        "D3": "Input and button share a row at 594 and up and stack on phones. On desktop the page still uses an 800 px column, narrower than the 1152 px dashboard container.",
+        "D4": "Card, field and button components match Connect and the dashboard.",
+        "D5": "Clear single action and an honest empty state for keys.",
+        "D6": "Comparable to a Vercel tokens page, with less density."
+      },
+      "defects": [
+        { "key": "cli-page-container-inconsistent", "dimension": "D3", "severity": "minor", "summary": "Unchanged (desktop capture identical to R2): API keys uses an 800 px left-aligned column, so the right edge jumps against the 1152 px dashboard and Connect container (cli-auth__desktop__dark.png)." }
+      ]
+    },
+    {
+      "surface": "cli-activate",
+      "scores": { "D1": 9.6, "D2": 9.5, "D3": 9.5, "D4": 9.6, "D5": 9.6, "D6": 9.5 },
+      "evidence": {
+        "D1": "One card with a spaced mono code field and a primary button; clean in both themes.",
+        "D2": "The code placeholder is well tracked. The lead still wraps at about 400 px on desktop, tablet, 951 and 669 while the API keys lead runs on one line.",
+        "D3": "Fits 594x368 with 5 px of page scroll; stacks field and button on phones.",
+        "D4": "Field, button and card match cli-auth.",
+        "D5": "Focused field, one action, expiry stated in the lead.",
+        "D6": "Matches the GitHub and Vercel device-code pattern in clarity."
+      },
+      "defects": [
+        { "key": "activate-lead-narrow-measure", "dimension": "D2", "severity": "minor", "summary": "Unchanged: the Activate CLI lead wraps at about 400 px on desktop, tablet, 951 and 669 with space to spare, unlike the single-line lead on API keys (cli-activate__unfolded-landscape__light.png)." },
+        { "key": "cli-page-container-inconsistent", "dimension": "D3", "severity": "minor", "summary": "Unchanged: on desktop Activate CLI uses the 800 px column, not the dashboard container (cli-activate__desktop__light.png)." }
+      ]
+    }
+  ],
+  "viewports": [
+    {
+      "viewport": "desktop",
+      "scores": { "D1": 9.7, "D2": 9.6, "D3": 9.7, "D4": 9.6, "D5": 9.7, "D6": 9.5 },
+      "evidence": {
+        "D1": "All nine surfaces and ten overlays are clean in both themes; topbar crops show the same breadcrumb, search pill and account pill on every surface.",
+        "D2": "Row titles, descriptions, chips and tabular columns hold one scale; the version table shows full branches.",
+        "D3": "1152 px container, about 13 rows in the first fold, anchored popovers and centered dialogs. API keys and Activate CLI still use a narrower column.",
+        "D4": "One popover, menu, dialog and drawer style across dashboard and detail.",
+        "D5": "Palette, account, filter, display, row menu, share, audit, delete, more-menu and select all open in place with clear selected states and keyboard hints.",
+        "D6": "The closest size to Linear and Vercel. Most desktop captures are identical to R2, so the R2 minors stand and the scores do not move."
+      },
+      "defects": [
+        { "key": "cli-page-container-inconsistent", "dimension": "D3", "severity": "minor", "summary": "API keys and Activate CLI use an 800 px left-aligned column against the 1152 px dashboard container." },
+        { "key": "tag-chip-truncation-uneven", "dimension": "D3", "severity": "minor", "summary": "The 'Data retention policy' chips end about 12 px from the Link column." },
+        { "key": "drafts-label-tripled", "dimension": "D2", "severity": "minor", "summary": "Drafts appears in the breadcrumb, nav tab and h1." },
+        { "key": "share-page-styled-as-modal", "dimension": "D1", "severity": "minor", "summary": "The share route is a centered dialog card with X and Done." },
+        { "key": "empty-state-toolbar-shown", "dimension": "D5", "severity": "minor", "summary": "The list toolbar shows above the empty state." },
+        { "key": "activate-lead-narrow-measure", "dimension": "D2", "severity": "minor", "summary": "The Activate CLI lead wraps at about 400 px with space to spare." }
+      ]
+    },
+    {
+      "viewport": "tablet",
+      "scores": { "D1": 9.7, "D2": 9.6, "D3": 9.6, "D4": 9.6, "D5": 9.6, "D6": 9.5 },
+      "evidence": {
+        "D1": "Clean in both themes; the 2x2 Favorites cards and stacked detail cards are even.",
+        "D2": "Rows drop the description and keep title, chips and tabular columns aligned; version cards show full branches.",
+        "D3": "No overflow; about nine rows in the first fold; overlays are anchored or centered.",
+        "D4": "Same components as desktop; the audit drawer, delete dialog, more-menu and select all match.",
+        "D5": "R2 fix verified: the slash hint is gone from the list search and the topbar search shows no key hint (dashboard__tablet__light.png, header__dashboard__tablet__dark.png).",
+        "D6": "Close to Vercel on an iPad; the share route as a modal card and the narrow Activate lead remain."
+      },
+      "defects": [
+        { "key": "share-page-styled-as-modal", "dimension": "D1", "severity": "minor", "summary": "The share route is a centered dialog card with X and Done." },
+        { "key": "activate-lead-narrow-measure", "dimension": "D2", "severity": "minor", "summary": "The Activate CLI lead wraps at about 400 px with space to spare." }
+      ]
+    },
+    {
+      "viewport": "unfolded-landscape",
+      "scores": { "D1": 9.6, "D2": 9.4, "D3": 9.4, "D4": 9.6, "D5": 9.6, "D6": 9.4 },
+      "evidence": {
+        "D1": "Clean in both themes; two-column detail and connect layouts are balanced.",
+        "D2": "R2 fix verified: the branch-to-SHA gap now measures about 19 px. Branch still truncates to 'feature/relia…' and the connect command still fades at 'http://127.0.'.",
+        "D3": "No overflow. In the 585 px first fold the expanded Favorites cards leave room for only three draft rows.",
+        "D4": "Same table, card and overlay components as desktop.",
+        "D5": "R2 fix verified: no slash hint in the list search. Palette fits with a fade, audit is a right drawer, row menu flips upward inside the viewport.",
+        "D6": "Linear shows about a dozen rows in this viewport; Pressbed shows three, and two mono strings are cut."
+      },
+      "defects": [
+        { "key": "chrome-height-on-short-viewport", "dimension": "D3", "severity": "minor", "summary": "At 951x585 the first draft row starts at y=455 behind the expanded Favorites cards, so three rows fit the first screen." },
+        { "key": "version-branch-truncated", "dimension": "D2", "severity": "minor", "summary": "Branch truncates to 'feature/relia…' in four version rows; the gap to the SHA is now about 19 px." },
+        { "key": "cli-command-truncated-with-fade", "dimension": "D2", "severity": "minor", "summary": "The connect command fades out before its end on the Connect page (capture identical to R2)." },
+        { "key": "share-page-styled-as-modal", "dimension": "D1", "severity": "minor", "summary": "The share route is a centered dialog card with X and Done." },
+        { "key": "activate-lead-narrow-measure", "dimension": "D2", "severity": "minor", "summary": "The Activate CLI lead wraps at about 400 px with space to spare." }
+      ]
+    },
+    {
+      "viewport": "unfolded-portrait",
+      "scores": { "D1": 9.6, "D2": 9.5, "D3": 9.6, "D4": 9.5, "D5": 9.6, "D6": 9.5 },
+      "evidence": {
+        "D1": "Clean in both themes; the collapsed Favorites bar and single-column detail are tidy.",
+        "D2": "Columns align and version cards show full branches. The Disabled title and the connect command are still cut.",
+        "D3": "No overflow; about 14 rows in the first fold; all ten overlays sit inside the viewport.",
+        "D4": "Filter (about 280 px) and Display (about 355 px) each anchor to their own trigger. One row uses an icon-only share glyph.",
+        "D5": "All ten overlays are clean in both themes; touch targets pass at 44 px.",
+        "D6": "A good match for Linear on a small tablet; three small text and consistency gaps remain."
+      },
+      "defects": [
+        { "key": "disabled-title-truncated", "dimension": "D2", "severity": "minor", "summary": "The Disabled row title truncates to 'Disabled draft: legacy e…' while its share column is empty." },
+        { "key": "share-column-icon-text-mixed", "dimension": "D4", "severity": "minor", "summary": "One row shows an icon-only people glyph in the share column; the rest show Link." },
+        { "key": "cli-command-truncated-with-fade", "dimension": "D2", "severity": "minor", "summary": "The connect command loses the last digit of the port under the fade." },
+        { "key": "share-page-styled-as-modal", "dimension": "D1", "severity": "minor", "summary": "The share route is a centered dialog card with X and Done." }
+      ]
+    },
+    {
+      "viewport": "folded-landscape",
+      "scores": { "D1": 9.5, "D2": 9.4, "D3": 9.4, "D4": 9.4, "D5": 9.4, "D6": 9.3 },
+      "evidence": {
+        "D1": "Clean in both themes. R2 fix verified: the account popover now has about 15 px under Sign out.",
+        "D2": "Columns align in the compact rows. 'Disabled dra…', 'feature/reliability-revi…' and the faded connect command are still cut.",
+        "D3": "R2 fixes verified: third row title visible in the first 368 px, filter sheet has 4+4 tags and a one-line repo chip, audit sheet ends cleanly with about 35 px clearance. Open: Filter and Display are still left-pinned sheets and the share modal title is still about 6 px above its input.",
+        "D4": "Menus use a two-column grid at this size only, and the share-page select is still a 2x2 grid.",
+        "D5": "All ten overlays stay inside 594x368 in both themes; the row menu and more-menu keep Disable visible. Sheets cover their own triggers.",
+        "D6": "The weakest size, though clearly better than R2. Linear and Vercel anchor popovers to their triggers here; Pressbed pins two of them to the left edge."
+      },
+      "defects": [
+        { "key": "popovers-unanchored-594", "dimension": "D3", "severity": "minor", "summary": "Filter and display open as left-pinned sheets covering the nav tabs and view tabs; the row menu covers the search field and Filter button." },
+        { "key": "chrome-height-on-short-viewport", "dimension": "D3", "severity": "minor", "summary": "Header, nav, view tabs and toolbar take 239 of 368 px; 2.6 rows fit the first screen (was 2 in R2)." },
+        { "key": "share-select-options-grid-594", "dimension": "D4", "severity": "minor", "summary": "The share-page access select lays its options in a 2x2 grid (capture identical to R2)." },
+        { "key": "share-modal-title-offset-594", "dimension": "D3", "severity": "minor", "summary": "The share modal title sits about 6 px above the input row." },
+        { "key": "disabled-title-truncated", "dimension": "D2", "severity": "minor", "summary": "The Disabled row title truncates to 'Disabled dra…'." },
+        { "key": "version-branch-truncated", "dimension": "D2", "severity": "minor", "summary": "Branches truncate to 'feature/reliability-revi…' in the version cards." },
+        { "key": "cli-command-truncated-with-fade", "dimension": "D2", "severity": "minor", "summary": "The connect command fades out before its end." },
+        { "key": "share-column-icon-text-mixed", "dimension": "D4", "severity": "minor", "summary": "One row shows an icon-only people glyph where the rest show Link." }
+      ]
+    },
+    {
+      "viewport": "mobile",
+      "scores": { "D1": 9.6, "D2": 9.4, "D3": 9.5, "D4": 9.5, "D5": 9.5, "D6": 9.4 },
+      "evidence": {
+        "D1": "Clean in both themes; two-line rows, stacked cards and full-width buttons are even.",
+        "D2": "Row meta lines align. View tabs are cramped, branches read 'feature/relia…' beside wrapped commit text, and the connect and deploy commands are cut.",
+        "D3": "No overflow; about eight rows in the first fold. Filter tags wrap 4-3-1.",
+        "D4": "R2 fix verified: Filter (about 354 px) and Display (about 356 px) popovers now match. One row uses an icon-only share glyph.",
+        "D5": "All ten overlays are clean in both themes. The account popover covering the nav tabs is normal anchored behaviour, so I withdraw that R2 finding.",
+        "D6": "Solid mobile web, a step behind Linear mobile in tab clarity and in how it treats long mono strings."
+      },
+      "defects": [
+        { "key": "view-tabs-cramped-phone", "dimension": "D2", "severity": "minor", "summary": "Five view tabs fit with about 5 to 10 px between them." },
+        { "key": "cli-command-truncated-with-fade", "dimension": "D2", "severity": "minor", "summary": "Connect and deploy commands are cut under a fade." },
+        { "key": "version-branch-truncated", "dimension": "D2", "severity": "minor", "summary": "Branches truncate to 'feature/relia…' in the version cards." },
+        { "key": "share-column-icon-text-mixed", "dimension": "D4", "severity": "minor", "summary": "One row shows an icon-only people glyph where the rest show Link." },
+        { "key": "filter-tags-orphan-phone", "dimension": "D3", "severity": "minor", "summary": "Filter tags wrap 4-3-1 and leave one chip alone on the third row." },
+        { "key": "drafts-label-tripled", "dimension": "D2", "severity": "minor", "summary": "Drafts appears as topbar title, nav tab and h1 in the first 140 px." }
+      ]
+    },
+    {
+      "viewport": "folded-portrait",
+      "scores": { "D1": 9.6, "D2": 9.4, "D3": 9.5, "D4": 9.5, "D5": 9.5, "D6": 9.4 },
+      "evidence": {
+        "D1": "Clean in both themes; same layout as 390 with 8 px less width and no clipped edges.",
+        "D2": "Row meta lines align. View tabs are cramped, branches are truncated and commands are cut.",
+        "D3": "No overflow. In the 580 px first fold the first row starts at y=321, so four rows fit.",
+        "D4": "R2 fix verified: Filter (about 348 px) and Display (about 350 px) popovers match. The row menu is a full-width menu here and an anchored popover at 390.",
+        "D5": "R2 fix verified: the row menu opens below the Favorites strip, clear of subnav and toolbar, with Disable visible. Audit sheet, share modal, delete dialog, more-menu, select and palette are clean.",
+        "D6": "On par with Vercel mobile on a short phone; behind Linear in rows per screen and tab clarity."
+      },
+      "defects": [
+        { "key": "view-tabs-cramped-phone", "dimension": "D2", "severity": "minor", "summary": "Five view tabs fit with about 5 px between them." },
+        { "key": "cli-command-truncated-with-fade", "dimension": "D2", "severity": "minor", "summary": "Connect and deploy commands are cut under a fade." },
+        { "key": "version-branch-truncated", "dimension": "D2", "severity": "minor", "summary": "Branches truncate in the version cards." },
+        { "key": "share-column-icon-text-mixed", "dimension": "D4", "severity": "minor", "summary": "One row shows an icon-only people glyph where the rest show Link." },
+        { "key": "filter-tags-orphan-phone", "dimension": "D3", "severity": "minor", "summary": "Filter tags wrap 4-3-1 and leave one chip alone on the third row." },
+        { "key": "chrome-height-on-short-viewport", "dimension": "D3", "severity": "minor", "summary": "Topbar, nav, h1, view tabs, toolbar and Favorites bar take 321 of 580 px; four rows fit the first screen." },
+        { "key": "drafts-label-tripled", "dimension": "D2", "severity": "minor", "summary": "Drafts appears as topbar title, nav tab and h1 in the first 140 px." }
+      ]
+    }
+  ]
+}

@@ -11,14 +11,18 @@
     "./schemas": "./src/schemas.ts",
     "./html-validator": "./src/html-validator.ts",
     "./html-rewriters": "./src/html-rewriters.ts",
+    "./chrome-assets": "./src/chrome-assets.ts",
     "./oidc": "./src/oidc.ts",
     "./preview-png": "./src/preview-png.ts",
+    "./preview-png-v2": "./src/preview-png-v2.ts",
+    "./preview-png-v3": "./src/preview-png-v3.ts",
+    "./share-card": "./src/share-card.ts",
     "./audit": "./src/audit.ts"
   },
   "dependencies": {
-    "@effect/platform-node": "4.1.7",
+    "@effect/platform-node": "4.2.0",
     "@pressbed/ui": "workspace:*",
-    "effect": "4.1.7",
+    "effect": "4.2.0",
     "parse5": "8.1.1"
   },
   "devDependencies": {

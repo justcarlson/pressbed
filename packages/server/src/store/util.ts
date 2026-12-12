@@ -79,6 +79,9 @@ export const truthy = (value: unknown): boolean => {
 export const orElse = (first: unknown, second: unknown): unknown =>
   truthy(first) ? first : (second ?? null);
 
+/** Python `str.casefold` for the characters a name sort meets. */
+export const casefold = (text: string): string => text.toLowerCase().replaceAll("ß", "ss");
+
 /** Python code point order for a string sort. */
 export const compareText = (a: string, b: string): number => {
   const left = Array.from(a);
@@ -181,6 +184,14 @@ export const parseJson = (text: unknown, what: string): Effect.Effect<unknown, S
     Effect.mapError(() => new StorageError({ message: `Stored ${what} is not valid JSON.` })),
   );
 
+/** Parse a nullable JSON column; `null` or `""` reads as `empty`. */
+export const parseJsonOr = (
+  text: string | null,
+  empty: unknown,
+  what: string,
+): Effect.Effect<unknown, StorageError> =>
+  text === null || text === "" ? Effect.succeed(empty) : parseJson(text, what);
+
 /** Parse stored JSON that must be an object. */
 export const parseDoc = (text: unknown, what: string): Effect.Effect<Doc, StorageError> =>
   parseJson(text, what).pipe(
@@ -195,6 +206,9 @@ export const parseDoc = (text: unknown, what: string): Effect.Effect<Doc, Storag
 
 export const asString = (value: unknown): string | undefined =>
   Predicate.isString(value) ? value : undefined;
+
+/** A string value, or `""` for anything else. */
+export const asText = (value: unknown): string => (Predicate.isString(value) ? value : "");
 
 export const asInt = (value: unknown): number | undefined =>
   Predicate.isNumber(value) && Number.isInteger(value) ? value : undefined;

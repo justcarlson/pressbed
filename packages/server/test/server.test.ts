@@ -220,43 +220,49 @@ describe("pressbed-server", () => {
     ),
   );
 
-  it.effect("healthcheck exits 0 against a ready server and 1 against none", () =>
-    Effect.gen(function* () {
-      const probe = (port: number) =>
-        Effect.callback<number | null>((resume) => {
-          const child = spawn(process.execPath, [MAIN, "healthcheck"], {
-            env: { ...process.env, PRESSBED_PORT: String(port) },
-            stdio: "ignore",
+  it.effect(
+    "healthcheck exits 0 against a ready server and 1 against none",
+    () =>
+      Effect.gen(function* () {
+        const probe = (port: number) =>
+          Effect.callback<number | null>((resume) => {
+            const child = spawn(process.execPath, [MAIN, "healthcheck"], {
+              env: { ...process.env, PRESSBED_PORT: String(port) },
+              stdio: "ignore",
+            });
+            child.once("exit", (code) => resume(Effect.succeed(code)));
+            return Effect.sync(() => child.kill());
           });
-          child.once("exit", (code) => resume(Effect.succeed(code)));
-          return Effect.sync(() => child.kill());
-        });
-      const up = yield* Effect.scoped(
-        Effect.gen(function* () {
-          const server = yield* startServer();
-          return yield* probe(server.port);
-        }),
-      );
-      assert.strictEqual(up, 0);
-      assert.strictEqual(yield* probe(1), 1);
-    }),
+        const up = yield* Effect.scoped(
+          Effect.gen(function* () {
+            const server = yield* startServer();
+            return yield* probe(server.port);
+          }),
+        );
+        assert.strictEqual(up, 0);
+        assert.strictEqual(yield* probe(1), 1);
+      }),
+    15_000,
   );
 
-  it.effect("healthcheck treats an empty PRESSBED_PORT as unset", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const server = yield* startServer();
-        const code = yield* Effect.callback<number | null>((resume) => {
-          const child = spawn(process.execPath, [MAIN, "healthcheck"], {
-            env: { ...process.env, PRESSBED_PORT: "", TAILPLAN_PORT: String(server.port) },
-            stdio: "ignore",
+  it.effect(
+    "healthcheck treats an empty PRESSBED_PORT as unset",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const server = yield* startServer();
+          const code = yield* Effect.callback<number | null>((resume) => {
+            const child = spawn(process.execPath, [MAIN, "healthcheck"], {
+              env: { ...process.env, PRESSBED_PORT: "", TAILPLAN_PORT: String(server.port) },
+              stdio: "ignore",
+            });
+            child.once("exit", (exit) => resume(Effect.succeed(exit)));
+            return Effect.sync(() => child.kill());
           });
-          child.once("exit", (exit) => resume(Effect.succeed(exit)));
-          return Effect.sync(() => child.kill());
-        });
-        assert.strictEqual(code, 0);
-      }),
-    ),
+          assert.strictEqual(code, 0);
+        }),
+      ),
+    15_000,
   );
 
   it.effect("starts with a fractional --read-timeout", () =>

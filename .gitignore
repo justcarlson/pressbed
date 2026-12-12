@@ -1,6 +1,3 @@
-__pycache__/
-*.pyc
-.pytest_cache/
 .venv/
 .coverage
 dist/
@@ -14,3 +11,11 @@ test-results/
 node_modules/
 packages/*/dist/
 .proof/
+evals/ui/runs/**/*.png
+evals/ui/runs/**/*.jpg
+evals/ui/runs/**/*.jpeg
+evals/ui/runs/**/contact-sheet.html
+evals/ui/captures/
+
+# Button hill-climb sealed holdout and artifacts
+.climb/

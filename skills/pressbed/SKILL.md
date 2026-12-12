@@ -19,13 +19,12 @@ Pressbed is not made by or affiliated with Tailscale.
 
 ## Connect to a Pressbed server
 
-Use the direct HTTPS client. It needs Python 3.9+ or `uv`, and a device that can reach the server.
+Use the direct HTTPS client. It needs Node 24 or newer, and a device that can reach the server.
 A server on a tailnet needs a device on that tailnet.
 Run one command to sign in, save a key, and install this skill:
 
 ```sh
 npx -y pressbed connect https://plans.example.ts.net
-uvx pressbed connect https://plans.example.ts.net
 ```
 
 The command opens a browser approval. Give `--code CODE` to use a one-time code instead.
@@ -168,7 +167,7 @@ pressbed upload notes.md --new --theme flexoki-light --typography all-sans
 Direct, local, and SSH publication support `--typography ID`.
 The API accepts `typography` on Markdown or text uploads.
 List presets at `GET /api/typography`.
-Add presets through `tailplan_themes/typography/*.json` and its schema, as described in `docs/themes.md`.
+Add presets through `tailplan_themes/typography/*.json` and its schema.
 Each version stores resolved font tokens and a preset checksum.
 Never regenerate historical documents to change typography.
 
@@ -264,7 +263,6 @@ Pressbed UI pages carry no scripts and no forms.
 
 Use the `brief` layout for a report on one source.
 The source can be a video, podcast, talk, article, paper, book, meeting, or thread.
-Read `docs/briefs.md` in the repository for the full format.
 
 1. Get the source text. For video or audio, download captions only:
 

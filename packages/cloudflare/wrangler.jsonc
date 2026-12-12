@@ -1,0 +1,17 @@
+{
+  // Pressbed on Cloudflare. Set the secrets before the first request:
+  //   wrangler secret put PRESSBED_TOKEN
+  //   wrangler secret put PRESSBED_SESSION_SECRET   (optional)
+  // Behind Cloudflare Access, also set PRESSBED_ACCESS_TEAM and PRESSBED_ACCESS_AUD.
+  "name": "pressbed",
+  "main": "dist/worker.js",
+  "compatibility_date": "2026-07-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [{ "name": "PRESSBED", "class_name": "PressbedDO" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PressbedDO"] }],
+  // Optional: keep page objects in R2 and only metadata in the Durable Object.
+  // "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "pressbed-blobs" }],
+  "observability": { "enabled": true },
+}

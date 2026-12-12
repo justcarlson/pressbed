@@ -1,6 +1,6 @@
 /**
  * Parity for the theme catalog and for renders over every theme, mode, layout and engine.
- * `fixtures/extras.json` comes from `generate_extras.py`, which runs the Python renderer.
+ * `fixtures/extras.json` holds values that the retired Python renderer produced. It is a frozen contract.
  */
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

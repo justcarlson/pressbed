@@ -7,6 +7,7 @@ const allowedFiles = new Set([
   "packages/hosts/cloudflare/src/mcp/session-stub.ts",
   "packages/hosts/cloudflare/src/mcp/execution-owner-directory.ts",
   "apps/cloud/src/engine/execution-rate-limit.ts",
+  "packages/cloudflare/src/instance-stub.ts",
 ]);
 
 const shouldCheck = (filename) => !allowedFiles.has(toRepoRelative(filename));

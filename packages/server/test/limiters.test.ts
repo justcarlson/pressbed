@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { LIMITS, MissLimiter, RateLimiter } from "../src/store/limiters.ts";
-import { python } from "./support/harness.ts";
+import { golden } from "./support/golden.ts";
 
 interface Step {
   readonly t: number;
@@ -120,7 +120,7 @@ describe("MissLimiter", () => {
 describe("limiters against Python", () => {
   it.effect("match the Python results step by step", () =>
     Effect.gen(function* () {
-      const expected = numbers(python("limiters", "-", { steps }).results);
+      const expected = numbers(golden("limiters", { steps }).results);
       assert.strictEqual(expected.length, steps.length);
       const rate = yield* RateLimiter.make;
       const miss = yield* MissLimiter.make;

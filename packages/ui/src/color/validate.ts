@@ -35,6 +35,22 @@ const pyRepr = (value: string): string =>
 
 const tok = (tokens: T.Tokens, key: string): string => ref(tokens, key);
 
+type Pair = readonly [name: string, ink: string, plane: string, minimum: number];
+
+/** Each ink against each of its planes, named `ink/plane`. */
+const grid = (
+  inks: ReadonlyArray<string>,
+  planesOf: (ink: string) => ReadonlyArray<string>,
+  minimum: number,
+): ReadonlyArray<Pair> =>
+  inks.flatMap((ink) =>
+    planesOf(ink).map((plane): Pair => [`${ink}/${plane}`, ink, plane, minimum]),
+  );
+
+/** The chart colors of a token set, in slot order. */
+export const chartColors = (tokens: T.Tokens): ReadonlyArray<string> =>
+  T.CHART_KEYS.map((key) => tok(tokens, key));
+
 /** Return the contrast failures in one mode's token set. */
 export const checkMode = (
   tokens: T.Tokens,
@@ -47,59 +63,25 @@ export const checkMode = (
   for (const [key, value] of Object.entries(tokens)) {
     if (!S.isHex(value)) failures.push(`${label}${key}: ${pyRepr(value)} is not an sRGB hex color`);
   }
-  const planes = ["background", "card", "muted"];
-  for (const ink of ["foreground", "muted-foreground", "heading"]) {
-    for (const plane of planes)
-      check(failures, `${label}${ink}/${plane}`, tok(tokens, ink), tok(tokens, plane), text);
-  }
-  check(
-    failures,
-    `${label}code`,
-    tok(tokens, "code-foreground"),
-    tok(tokens, "code-background"),
-    text,
-  );
-  check(
-    failures,
-    `${label}solid`,
-    tok(tokens, "primary-foreground"),
-    tok(tokens, "primary"),
-    S.TEXT_MIN,
-  );
-  for (const plane of ["background", "card", "muted", "accent", "accent-surface"]) {
-    check(
-      failures,
-      `${label}primary-ink/${plane}`,
-      tok(tokens, "primary-ink"),
-      tok(tokens, plane),
+  const pairs: ReadonlyArray<Pair> = [
+    ...grid(
+      ["foreground", "muted-foreground", "heading"],
+      () => ["background", "card", "muted"],
       text,
-    );
-  }
-  for (const plane of ["background", "card"]) {
-    check(
-      failures,
-      `${label}primary-edge/${plane}`,
-      tok(tokens, "primary-edge"),
-      tok(tokens, plane),
-      S.EDGE_MIN,
-    );
-  }
-  for (const key of T.STATUS_KEYS) {
-    for (const plane of ["background", "card", `${key}-surface`]) {
-      check(failures, `${label}${key}/${plane}`, tok(tokens, key), tok(tokens, plane), text);
-    }
-  }
-  for (let i = 1; i <= T.CHART_SLOTS; i++) {
-    for (const plane of ["background", "card"]) {
-      check(
-        failures,
-        `${label}chart-${i}/${plane}`,
-        tok(tokens, `chart-${i}`),
-        tok(tokens, plane),
-        S.EDGE_MIN,
-      );
-    }
-  }
+    ),
+    ["code", "code-foreground", "code-background", text],
+    ["solid", "primary-foreground", "primary", S.TEXT_MIN],
+    ...grid(
+      ["primary-ink"],
+      () => ["background", "card", "muted", "accent", "accent-surface"],
+      text,
+    ),
+    ...grid(["primary-edge"], () => ["background", "card"], S.EDGE_MIN),
+    ...grid(T.STATUS_KEYS, (key) => ["background", "card", `${key}-surface`], text),
+    ...grid(T.CHART_KEYS, () => ["background", "card"], S.EDGE_MIN),
+  ];
+  for (const [name, ink, plane, minimum] of pairs)
+    check(failures, `${label}${name}`, tok(tokens, ink), tok(tokens, plane), minimum);
   return failures;
 };
 
@@ -154,19 +136,14 @@ export const validateAll = (): ReadonlyArray<string> => {
   const failures: Array<string> = [];
   for (const [kind, ident] of contexts()) {
     for (const mode of S.MODES) {
-      for (const contrast of S.CONTRASTS) {
-        const tokens = T.modeTokens(kind, ident, mode, { contrast });
-        failures.push(
-          ...checkMode(tokens, { contrast, label: `${kind}:${ident}:${mode}:${contrast}:` }),
-        );
-      }
-      for (const accent of Object.keys(T.accents())) {
+      for (const accent of [undefined, ...Object.keys(T.accents())]) {
+        const accentLabel = accent === undefined ? "" : `${accent}:`;
         for (const contrast of S.CONTRASTS) {
           const tokens = T.modeTokens(kind, ident, mode, { accent, contrast });
           failures.push(
             ...checkMode(tokens, {
               contrast,
-              label: `${kind}:${ident}:${mode}:${accent}:${contrast}:`,
+              label: `${kind}:${ident}:${mode}:${accentLabel}${contrast}:`,
             }),
           );
         }
@@ -175,10 +152,7 @@ export const validateAll = (): ReadonlyArray<string> => {
         const tokens = T.modeTokens(kind, ident, mode, { viz });
         const label = `${kind}:${ident}:${mode}:${viz}:`;
         failures.push(...checkMode(tokens, { label }));
-        const charts = Array.from({ length: T.CHART_SLOTS }, (_, i) =>
-          tok(tokens, `chart-${i + 1}`),
-        );
-        failures.push(...checkCvd(charts, label));
+        failures.push(...checkCvd(chartColors(tokens), label));
       }
     }
   }

@@ -1,0 +1,413 @@
+{
+  "reviewer": "gemini-4-carbon",
+  "model": "gemini-4-carbon",
+  "round": 1,
+  "rubricVersion": "1.0.0",
+  "surfaces": [
+    {
+      "surface": "dashboard",
+      "scores": {
+        "D1": 7.4,
+        "D2": 7.6,
+        "D3": 5.8,
+        "D4": 7.7,
+        "D5": 7.5,
+        "D6": 6.8
+      },
+      "evidence": {
+        "D1": "Dark and light Geist tokens establish a clean monochrome base, but filter-popover and display-popover bleed underlying row and card content ('Launch checklist', 'Disabled', 'Link'), light-mode favorite stars render muddy brown (#92400e), desktop stacks two search bars ('Search... Ctrl K' directly over 'Search drafts /'), Display blasts three bright primary-white active pills at once, and the mobile header mixes three different button treatments.",
+        "D2": "Desktop rows scan cleanly with tabular numerals and humanized 'now' ages, but mobile and folded-portrait crush row 1's tag and overflow badge into 'onboa...' and '+...' (hiding the count digit), folded-landscape clips titles mid-letter without ellipsis ('Quarterly platf'), and cmd-k repeats 'Draft' beside items already under the 'Drafts' group heading.",
+        "D3": "Multiple real viewport collisions: on tablet (768px) and folded-landscape (594px), the 'Disabled' badge overflows its 32px access track directly on top of 'v1'; on tablet, Search slices 'Shared 0' in half ('Shared C') and hides 'Archived 2'; on folded-landscape, 44px stars touch titles ('\u2606Disabled draft:') and Favorites vanishes; on desktop, 'Workspace' crowds 'v1' and an empty 84px trailing actions track leaves 'now' unaligned with the right plumb line.",
+        "D4": "Built on effect/ui kit primitives (Popover, Dialog, Combobox, Menu), but Filter renders 'Workspace / owner' as plain non-interactive text beside clickable filter pills, cmd-k uses folder icons for drafts instead of document icons, and .pb-button omits text-decoration: none.",
+        "D5": "Instant '/' search, Ctrl+K palette, and keyboard cursor support work smoothly, but coarse-pointer 44px stars overflow 28px grid tracks on tablet and landscape, tablet view tabs clip 'Shared 0' and 'Archived 2', and folded-landscape shrinks --header-h to 40px while buttons inside remain 44px.",
+        "D6": "Desktop dark initially reads like a solid developer tool, but text collisions on tablet and landscape ('Disab[v1]led'), sliced view tabs, popover bleed, dual search inputs, and brown light-mode stars put it well behind Linear and Vercel Dashboard."
+      },
+      "defects": [
+        {
+          "key": "row-disabled-overlap",
+          "dimension": "D3",
+          "severity": "blocker",
+          "summary": "On tablet (768px) and folded-landscape (594px), .pb-row shrinks column 5 (.pb-row-access) to 32px so the 68px 'Disabled' warning pill paints directly over 'v1', and on desktop (1440px) 'Workspace' touches 'v1'. Add column-gap: var(--space-3) to .pb-row, widen the access track or render a compact icon badge at <=1024px, and size coarse-pointer star and select tracks to 44px."
+        },
+        {
+          "key": "toolbar-tabs-clip",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "On tablet (768px), .pb-toolbar stays on one unwrapping row, slicing 'Shared 0' mid-digit ('Shared C') and hiding 'Archived 2' behind .pb-toolbar-right, while mobile and folded-portrait fade over the '2' of 'Archived 2'. Wrap .pb-toolbar at max-width: 1024px and add trailing padding inside .pb-view-tabs."
+        },
+        {
+          "key": "row-landscape-crush",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "On folded-landscape (594x368), .pb-row remains in single-line desktop grid mode (>560px), causing 44px stars to touch titles ('\u2606Disabled draft:') and titles to clip mid-letter without ellipsis ('Quarterly platf', 'Pricing page c'). Switch .pb-row to the 2-line mobile grid at max-width: 767px."
+        },
+        {
+          "key": "popover-surface-bleed",
+          "dimension": "D1",
+          "severity": "major",
+          "summary": "In filter-popover and display-popover, underlying text ('Launch checklist', 'Disabled', 'Link') bleeds through the popup, .pb-positioner lacks a z-index above sticky and positioned elements, Display uses three heavy primary-white chip rows, and Filter renders 'Workspace / owner' as plain text. Set z-index: 50 on .pb-positioner, tighten popup opacity transition, use .pb-segmented inside Display, and style or omit read-only Workspace text in Filter."
+        },
+        {
+          "key": "row-trailing-gap",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "Desktop resting rows reserve an empty 84px trailing .pb-row-actions column (opacity: 0), leaving .pb-row-age ('now') inset ~84px left of the Display button and Favorites grid right plumb line. Right-align .pb-row-age to the row edge and overlay .pb-row-actions on hover and focus."
+        },
+        {
+          "key": "mobile-tag-truncation",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "On mobile (390px) and folded-portrait (382px), row 1 truncates its tag and overflow counter to 'onboa...' and '+...' (hiding the count digit), while untagged rows leave an empty left void on line 2. Set flex: none on .pb-more-n so '+N' never truncates and collapse empty .pb-row-tags."
+        },
+        {
+          "key": "header-dual-search",
+          "dimension": "D1",
+          "severity": "minor",
+          "summary": "Desktop stacks a 220px header 'Search... Ctrl K' box directly above 'Search drafts /', while mobile headers mix a 44px bordered search square, a borderless sun icon, and a 28px avatar (overflowing 40px --header-h on folded-landscape). Compact the header trigger into a subtle Cmd/Ctrl+K pill, unify mobile header IconButtons, and keep --header-h >= 44px on coarse pointers."
+        },
+        {
+          "key": "star-light-color",
+          "dimension": "D1",
+          "severity": "minor",
+          "summary": "In light mode, favorited stars use --warning (#92400e), rendering a muddy dark brown instead of warm amber/gold. Introduce a dedicated --star icon token (#eab308 dark / #d97706 light) separate from warning badge text."
+        },
+        {
+          "key": "palette-folder-icons",
+          "dimension": "D4",
+          "severity": "minor",
+          "summary": "In cmd-k, draft items use folder icons instead of document icons and repeat 'Draft' under the 'Drafts' group label. Use a file/document icon for drafts and show repository, version, or tag metadata in .pb-palette-hint."
+        }
+      ]
+    },
+    {
+      "surface": "dashboard-favorites",
+      "scores": {
+        "D1": 7.5,
+        "D2": 7.8,
+        "D3": 6.2,
+        "D4": 7.2,
+        "D5": 7.5,
+        "D6": 7.0
+      },
+      "evidence": {
+        "D1": "Clean dark and light surface tokens, but tablet reveals underlined 'Share' link-buttons inside outline chrome, light mode renders starred icons in muddy brown (#92400e), and desktop repeats dual stacked search bars.",
+        "D2": "Four-row list reads crisply on desktop and mobile, but folded-landscape clips titles mid-character without ellipsis ('Keyboard short', 'Release train c', 'Mobile nav pro').",
+        "D3": "On tablet, 44px stars collide with title text ('\u2605Keyboard shortcut map'), 'now' touches the '[Share]' button border with zero gap, and 'Favorites 4' crowds adjacent view tabs; desktop resting rows leave an 84px dead right column; mobile and folded-portrait fade over 'Archived 2'.",
+        "D4": "Row 'Share' action (an anchor using .pb-button) leaks a raw browser underline on touch viewports because .pb-button lacks text-decoration: none.",
+        "D5": "View switching and touch row actions are reachable, but zero-gap collisions between 'now' and 'Share' on tablet and crowded view tabs degrade touch precision.",
+        "D6": "Visibly cleaner than the 22-row active list due to fewer edge-case badges, yet underlined button links, brown light-mode stars, and tablet/landscape column collisions keep it short of Linear and Vercel."
+      },
+      "defects": [
+        {
+          "key": "row-touch-collision",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "On tablet (768px), 44px .pb-star overflows its 28px column into the title ('\u2605Keyboard shortcut map') and 'now' touches the '[Share]' button border with zero gap, while folded-landscape (594px) clips titles mid-letter without ellipsis. Add column-gap: var(--space-3), size coarse-pointer star and action tracks properly, and use the 2-line row layout up to 767px."
+        },
+        {
+          "key": "button-link-underline",
+          "dimension": "D4",
+          "severity": "major",
+          "summary": "On tablet (hover: none), the row 'Share' anchor (a.pb-button) renders a browser hyperlink underline inside button borders. Add text-decoration: none to .pb-button."
+        },
+        {
+          "key": "star-light-color",
+          "dimension": "D1",
+          "severity": "minor",
+          "summary": "In light mode, all four favorited stars render in dark brown (#92400e) instead of warm gold. Use a dedicated --star token (#d97706 in light mode)."
+        },
+        {
+          "key": "row-trailing-gap",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "Desktop rows leave an empty 84px trailing actions column to the right of 'now', breaking alignment with the Display button's right edge. Align .pb-row-age flush right and overlay hover actions."
+        }
+      ]
+    },
+    {
+      "surface": "dashboard-empty",
+      "scores": {
+        "D1": 7.2,
+        "D2": 7.8,
+        "D3": 8.0,
+        "D4": 6.8,
+        "D5": 7.8,
+        "D6": 7.1
+      },
+      "evidence": {
+        "D1": "Both empty-state CTA buttons ('Connect' and 'Deploy your own') show raw hyperlink underlines inside solid and outline button pills across dark, light, mobile, and folded captures; the naked 16px '>_ ' glyph floats without a surface badge inside a huge dashed box.",
+        "D2": "Clear empty-state copy, though desktop wraps a single orphan word 'draft.' onto line 2 under 40ch max-width.",
+        "D3": "Fits all five viewports without collision, though mobile and folded-portrait clip the trailing '0' of 'Archived 0' in the horizontal tab fade mask.",
+        "D4": "Anchor elements using .pb-button leak default browser text-decoration: underline on both primary and secondary variants, violating button component purity.",
+        "D5": "Clear path to '/connect' and '#self-host', though keeping active 'Search drafts /', 'Filter', and 'Display' controls prominent above 0 active drafts adds unnecessary chrome and repeats the header search bar.",
+        "D6": "Underlined CTA buttons and an unadorned dashed box read like an unstyled prototype rather than a Linear or Vercel onboarding empty state."
+      },
+      "defects": [
+        {
+          "key": "button-link-underline",
+          "dimension": "D4",
+          "severity": "major",
+          "summary": "Both 'Connect' (primary) and 'Deploy your own' (secondary) a.pb-button CTAs inside .pb-empty render browser underlines across every viewport and theme. Add text-decoration: none to .pb-button."
+        },
+        {
+          "key": "empty-state-craft",
+          "dimension": "D1",
+          "severity": "minor",
+          "summary": ".pb-empty floats a bare 16px terminal glyph in an oversized dashed container with an orphaned word 'draft.' on line 2 while showing Search, Filter, and Display controls above 0 drafts. Place the icon in a 40px bordered --surface-2 badge, add text-wrap: balance to .pb-empty p, and hide or mute Filter and Display when active count is 0."
+        },
+        {
+          "key": "toolbar-tabs-clip",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On mobile and folded-portrait, 'Archived 0' fades mid-digit at the right edge of .pb-view-tabs. Add trailing padding inside .pb-view-tabs and tighten mobile tab horizontal padding."
+        }
+      ]
+    },
+    {
+      "surface": "connect",
+      "scores": {
+        "D1": 7.4,
+        "D2": 7.5,
+        "D3": 6.0,
+        "D4": 7.8,
+        "D5": 6.8,
+        "D6": 6.9
+      },
+      "evidence": {
+        "D1": "Clean 8+4 card layout on desktop, but .pb-stepper uses three bright solid-primary circles ('1', '2', '3') that visually compete with the actual primary 'Generate 10-min connect command' CTA button right below them.",
+        "D2": "Each step card repeats its number twice ('(1) 1. Generate one-time command', '(2) 2. Paste...', '(3) 3. Approve...'), and CLI commands collide with the floating copy icon on every sub-desktop viewport.",
+        "D3": "On tablet (768px), mobile (390px), folded-portrait (382px), and folded-landscape (594px), the 44x44px transparent .pb-code-copy button paints directly over the monospace CLI text and hangs onto the bottom border of single-line code blocks; folded-landscape also keeps a cramped 7+5 2-column split.",
+        "D4": "Good reuse of Card, CodeBlock, Tabs, Avatar, and Badge components, undermined by CodeBlock's transparent copy overlay failing under coarse-pointer 44px sizing.",
+        "D5": "One-click command generation and package-manager tabs (npx, uvx, Agent prompt) are ergonomic on desktop, but overlapping copy buttons obscure CLI flags on touch devices.",
+        "D6": "Desktop layout approaches Stripe and Vercel onboarding structure, but redundant '(1) 1.' numbering and copy-icon text collisions across four of five viewports fall well below benchmark craft."
+      },
+      "defects": [
+        {
+          "key": "code-copy-overlap",
+          "dimension": "D3",
+          "severity": "blocker",
+          "summary": "On tablet, mobile, folded-portrait, and folded-landscape, .pb-code-copy (44x44px ghost button at top: 8px; right: 8px with transparent background) overlaps monospace CLI text and overflows the bottom border of single-line code blocks. Make .pb-code a 2-column grid (minmax(0, 1fr) auto) or vertically center .pb-code-copy on an opaque var(--surface-2) backing with a scroll-edge mask."
+        },
+        {
+          "key": "stepper-double-numbering",
+          "dimension": "D1",
+          "severity": "major",
+          "summary": ".pb-stepper renders high-contrast primary-filled circles ('1', '2', '3') that compete with the primary CTA button and repeats '1.', '2.', '3.' inside .pb-step-text. Strip the inline number prefix from .pb-step-text and style .pb-step-num as a subtle bordered var(--card) badge."
+        },
+        {
+          "key": "connect-landscape-squeeze",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "On folded-landscape (594x368), .pb-connect-grid keeps a 7+5 2-column layout, squeezing .pb-connect-main so the primary CTA nearly touches the card border and CLI lines clip after ~30 chars. Stack .pb-connect-main and .pb-connect-aside to one column below 820px."
+        }
+      ]
+    },
+    {
+      "surface": "draft-detail",
+      "scores": {
+        "D1": 7.3,
+        "D2": 6.6,
+        "D3": 5.4,
+        "D4": 7.3,
+        "D5": 6.7,
+        "D6": 6.4
+      },
+      "evidence": {
+        "D1": "Solid card framing and status badges ('v5 \u00b7 Current', 'Sandboxed', subtle red Danger zone border), hurt by ragged multi-line table cells, mixed underlined and non-underlined version actions, and a heavy ~120px fixed mobile bottom bar.",
+        "D2": "Version history wraps short byte strings onto two lines ('62.5\\nKB', '883\\nB') on desktop and tablet, Details repeats 4 of 6 fields verbatim from Latest version ('Version', 'Updated', 'Size', 'Share URL'), and audit-drawer wraps a 2-char SHA orphan ('13') while showing 'External image hosts: \u2014' instead of hiding empty metadata.",
+        "D3": "Severe layout defects across viewports: on mobile, folded-portrait, and folded-landscape, fixed .pb-detail-bar (with 64px --safe-bottom) steals up to 32% of viewport height and slices mid-page across captures; on mobile and folded, multi-child version cells spill 'Current' and git SHAs into the 88px left label column; on tablet, .pb-detail-rail (order: -1) pushes Access, Tags, and Details above Latest version; on mobile, Danger zone sits above Access, Tags, and Details.",
+        "D4": "Version row actions mix underlined .pb-link anchors ('Open', 'Raw') with a ghost Button ('Audit') in the same flex cell that wraps into an L-shape on desktop and 3 stacked lines on tablet.",
+        "D5": "Guarded delete-alert and audit-drawer flows work, but audit-drawer lacks a copy button for File SHA-256, delete-alert lists the '/share' URL instead of the public draft URL and leaves 'delete' unstyled in the prompt label, and mobile's oversized fixed bottom bar crowds reading space.",
+        "D6": "Compared against Vercel Deployment Detail and GitHub PR pages, the wrapped '883\\nB' size column, broken mobile version grid cells, mid-page fixed bar occlusion, and duplicated metadata cards look visibly unfinished."
+      },
+      "defects": [
+        {
+          "key": "mobile-action-bar-overlap",
+          "dimension": "D3",
+          "severity": "blocker",
+          "summary": "On mobile (390x844), folded-portrait (382x580), and folded-landscape (594x368), .pb-detail-bar (position: fixed; bottom: 0 with 64px --safe-bottom padding) consumes ~120px height (~32% of folded-landscape) and slices across content in full-page renders. Remove fixed .pb-detail-bar and render .pb-detail-actions inline beneath .pb-detail-sub in normal flow on <768px."
+        },
+        {
+          "key": "version-table-wrap",
+          "dimension": "D2",
+          "severity": "major",
+          "summary": "In Version history on desktop and tablet, Size wraps short values onto two lines ('62.5\\nKB', '883\\nB') and .pb-version-actions wraps into 2- or 3-line stacks mixing underlined links ('Open', 'Raw') with an un-underlined 'Audit' button. Add white-space: nowrap to Size, Published, and Actions cells, and style row actions uniformly as compact ghost buttons or 'Open' + overflow menu."
+        },
+        {
+          "key": "version-mobile-grid-spill",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "On mobile and folded viewports (<=767px), .pb-version-table td uses a 2-column grid where td::before fills col 1 and second children ('Current' badge in Version, sha code element in Ref) spill into col 1 of a new row, stretching 'Current' across the 88px label column. Wrap each cell's value children inside a single flex wrapper span."
+        },
+        {
+          "key": "detail-card-order",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "Tablet (768px) sets .pb-detail-rail { order: -1 } (placing Access, Tags, and Details above Latest version), mobile places destructive Danger zone above Access, Tags, and Details, and Details duplicates 4 fields from Latest version. Keep Latest version first on tablet, place Danger zone last after .pb-detail-rail on single-column viewports, and remove duplicate fields from Details."
+        },
+        {
+          "key": "audit-drawer-polish",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "audit-drawer wraps File SHA-256 onto 3 lines ('13' orphan) with no copy button and shows 'External image hosts: \u2014' instead of hiding empty fields; delete-alert lists '/share' instead of the public draft link and leaves 'delete' unstyled in 'Type delete to confirm'. Add SHA truncation + copy button, omit empty audit rows, show the public URL, and style 'delete' as inline code."
+        }
+      ]
+    },
+    {
+      "surface": "draft-share",
+      "scores": {
+        "D1": 6.8,
+        "D2": 6.8,
+        "D3": 4.5,
+        "D4": 6.6,
+        "D5": 6.4,
+        "D6": 5.8
+      },
+      "evidence": {
+        "D1": "Clean card framing on desktop, undermined by a completely blank auto-focused combobox with a loud blue ring, a heavy murky disabled 'Invite' button, and an underlined '\u2190 Done' link-button.",
+        "D2": "On folded-landscape, every grantee's name, email, and type ('sam.patel@example.com', 'platform-team', 'design-ops workspace') is crushed to 0px invisible width; on mobile and folded-portrait, 160px role selects crush names to 'sam.p...' and 'desig...'.",
+        "D3": "Catastrophic collision on folded-landscape (594x368): the 2-column .pb-share-panel rule crushes columns to ~245px so '[Invite]' overlaps 'General access', .pb-share-who collapses to 0px, the combobox shrinks to 48px, and the URL box shrinks to 'http://'. On mobile and folded-portrait, the header breadcrumb 'Onboarding flow notes' wraps onto 2 lines and collides with '>'.",
+        "D4": "PbCombobox drops its placeholder prop (never setting placeholder on the input element), '/share' renders an underlined 'a.pb-button' ('\u2190 Done') while modal share-dialog renders a button ('Done'), and neither dialog includes a top-right '\u00d7' close button.",
+        "D5": "Visitors face a blank mystery dropdown input with no placeholder prompt in both /share and share-dialog, unreadable grantee identities on folded-landscape and cramped mobile rows, and contradictory '\u2190 Done' navigation labeling.",
+        "D6": "Side by side with Notion, Linear, or Google Docs share sheets, the blank invite box, underlined '\u2190 Done' button, wrapped header collision, and broken landscape layout fail the benchmark bar."
+      },
+      "defects": [
+        {
+          "key": "share-landscape-collision",
+          "dimension": "D3",
+          "severity": "blocker",
+          "summary": "On folded-landscape (594x368), @media (max-height: 420px) and (orientation: landscape) splits .pb-share-panel into two ~245px columns where 'Invite' paints over 'General access', .pb-share-who (every grantee name and email) collapses to 0px invisible width, and inputs crush to 48px. Gate the 2-column rule behind (min-width: 820px) and narrow role .pb-select-trigger min-width from 160px to 104px."
+        },
+        {
+          "key": "invite-combobox-placeholder",
+          "dimension": "D4",
+          "severity": "major",
+          "summary": "Across draft-share and share-dialog, PbCombobox passes options.placeholder only to kit props instead of the input element's placeholder attribute, rendering a completely blank dropdown-like box with no prompt text. Forward placeholder directly onto combobox.input."
+        },
+        {
+          "key": "done-link-underline",
+          "dimension": "D4",
+          "severity": "major",
+          "summary": "On draft-share, the footer '\u2190 Done' control (a.pb-button) leaks a browser hyperlink underline and pairs a back arrow with 'Done', diverging from share-dialog's 'Done' button. Add text-decoration: none to .pb-button, use a plain 'Done' label without arrowLeft, and add a top-right close IconButton to PbDialog."
+        },
+        {
+          "key": "breadcrumb-mobile-clip",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "On mobile (390px) and folded-portrait (382px), 'Onboarding flow notes' in .pb-breadcrumb wraps onto 2 lines inside the 44px header and collides with '>', while 160px role selects crush grantee names to 'sam.p...' and leave a wide gap between 'Viewer' and 'Invite'. Truncate all .pb-breadcrumb spans single-line with ellipsis and narrow share role selects to 104px."
+        }
+      ]
+    },
+    {
+      "surface": "sign-in",
+      "scores": {
+        "D1": 8.3,
+        "D2": 8.5,
+        "D3": 8.8,
+        "D4": 8.6,
+        "D5": 7.8,
+        "D6": 8.1
+      },
+      "evidence": {
+        "D1": "Cleanest surface in Round 1: crisp 380px card, balanced Geist typography, and clean dark and light contrast, though dark mode lacks subtle card elevation (--shadow-card: none) and dead-50% vertical centering feels slightly heavy.",
+        "D2": "Concise hierarchy ('Sign in to Pressbed', lead line, 'API key' label, helper note) with zero clutter across all viewports.",
+        "D3": "Holds cleanly across desktop, tablet, mobile, folded-portrait, and folded-landscape with no overflow, clipping, or collision.",
+        "D4": "Consistent PressbedMark, Card, Input, and lg primary Button tokens with no raw unstyled controls.",
+        "D5": "Password-masked API key input has no placeholder hint (such as 'pb_...'), no show/hide token toggle, no theme toggle for unauthenticated visitors, and no CLI command hint for finding or creating a token.",
+        "D6": "Solid, restrained auth card, just shy of Vercel, Linear, and Raycast polish due to the blank unassisted token field and flat dark-mode backdrop."
+      },
+      "defects": [
+        {
+          "key": "signin-input-ergonomics",
+          "dimension": "D5",
+          "severity": "minor",
+          "summary": "The API key input has no placeholder format hint, no show/hide visibility toggle, and no theme switch or CLI command hint on the unauthenticated page. Add placeholder='pb_...', a reveal toggle or CLI hint ('pressbed auth token'), and a subtle corner theme control."
+        },
+        {
+          "key": "signin-card-elevation",
+          "dimension": "D1",
+          "severity": "minor",
+          "summary": "On desktop dark, .pb-auth-card sits at dead-50% vertical center with --shadow-card: none, looking slightly flat against #09090b. Shift optical vertical alignment slightly upward (padding-bottom: 10vh) and add subtle ambient border and shadow depth."
+        }
+      ]
+    },
+    {
+      "surface": "cli-auth",
+      "scores": {
+        "D1": 7.3,
+        "D2": 7.4,
+        "D3": 7.4,
+        "D4": 7.6,
+        "D5": 7.5,
+        "D6": 7.1
+      },
+      "evidence": {
+        "D1": "Clean card borders in dark and light themes, but the centered 720px column visually disconnects from the left-aligned global header and subnav above it, and 'Active keys' lacks an empty-state treatment.",
+        "D2": "The 'API keys' tab renders 'Connect your CLI' as its h1 (colliding conceptually with the 'Connect' tab), leaves a 32px gap between heading and subtitle, and renders inline 'pressbed auth login' as plain unboxed monospace.",
+        "D3": "On desktop (1440px), .pb-page-narrow indents the page title ~220px inward from the 'Drafts | Connect | API keys' subnav plumb line; on mobile and folded-portrait, 'Generate API key' wraps to an awkward left-aligned partial-width button.",
+        "D4": "'Active keys' uses a bare muted paragraph ('No active API keys.') instead of the design system's EmptyState component, and 'Create a key' omits a visible field label.",
+        "D5": "Simple key creation form works without JS, but inline 'pressbed auth login' has no copy affordance and mobile's header mixes mismatched button shapes.",
+        "D6": "Reads like a functional internal admin form rather than Stripe or Vercel's crisp API keys management view."
+      },
+      "defects": [
+        {
+          "key": "narrow-page-plumbline",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "On desktop (1440px), .pb-page-narrow (max-width: 720px; margin: 0 auto) shifts the h1 and cards ~220px right of the global header and subnav left plumb line. Left-align .pb-page-narrow within .pb-container (or use the standard 12-column grid) so primary nav tabs keep one left axis."
+        },
+        {
+          "key": "keys-heading-mismatch",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "The 'API keys' tab displays h1 'Connect your CLI' (confusingly overlapping 'Connect') with double vertical spacing (32px) above the subtitle and unstyled inline 'pressbed auth login' code text. Rename h1 to 'API keys', tighten header spacing to var(--space-1), and style inline code as a --surface-2 pill."
+        },
+        {
+          "key": "keys-empty-and-mobile-cta",
+          "dimension": "D4",
+          "severity": "minor",
+          "summary": "'Active keys' renders plain 'No active API keys.' text instead of EmptyState, 'Create a key' lacks an explicit 'Key name' label, and on mobile and folded-portrait 'Generate API key' wraps as a partial-width button. Use a compact EmptyState, add a visible field label, and stretch wrapped .pb-form-row buttons full width on <560px."
+        }
+      ]
+    },
+    {
+      "surface": "cli-activate",
+      "scores": {
+        "D1": 7.0,
+        "D2": 7.1,
+        "D3": 6.6,
+        "D4": 7.3,
+        "D5": 7.0,
+        "D6": 6.8
+      },
+      "evidence": {
+        "D1": "Minimal card structure, but the only CTA on the entire screen ('Look up') uses data-variant='secondary', leaving the page flat with zero primary focal accent.",
+        "D2": "Missing page subtitle and instructions under 'Approve CLI sign-in', and the device-code input uses plain proportional text with no 'ABCD-EFGH' format hint.",
+        "D3": "On mobile (390px) and folded-portrait (382px), .pb-breadcrumb a (justify-content: center) clips both the left and right sides of 'Pressbed' ('ressbec'); on folded-landscape (594x368), 44px header buttons overflow the 40px --header-h bar; on desktop, .pb-page-narrow breaks the subnav left plumb line by ~220px.",
+        "D4": "Uses standard Card, Input, and Button tokens, but misassigns the primary form submit button to the secondary outline variant.",
+        "D5": "Stretching an 8-16 char terminal device code input across ~560px with no placeholder, no monospace tracking, and a low-emphasis outline submit button adds visual friction compared to GitHub and Vercel device activation.",
+        "D6": "Lacks the unmistakable focal hierarchy, tracked monospace code field, and crisp header alignment of GitHub '/login/device' or Vercel CLI login."
+      },
+      "defects": [
+        {
+          "key": "activate-secondary-cta",
+          "dimension": "D1",
+          "severity": "major",
+          "summary": "The sole submit button on cli-activate ('Look up') uses data-variant='secondary', leaving the screen with no primary action hierarchy. Change 'Look up' to data-variant='primary'."
+        },
+        {
+          "key": "breadcrumb-mobile-clip",
+          "dimension": "D3",
+          "severity": "major",
+          "summary": "On mobile and folded-portrait, .pb-breadcrumb a { display: inline-flex; justify-content: center } disables text-overflow: ellipsis and slices both ends of 'Pressbed' ('ressbec'), while folded-landscape shrinks --header-h to 40px around 44px buttons and desktop .pb-page-narrow breaks the left plumb line. Use block and line-height truncation on .pb-breadcrumb a, keep --header-h >= 44px on coarse pointers, and left-align .pb-page-narrow."
+        },
+        {
+          "key": "device-code-input-format",
+          "dimension": "D2",
+          "severity": "minor",
+          "summary": "The #code input stretches ~560px wide in sans-serif with no placeholder and no helper subtitle under 'Approve CLI sign-in'. Style #code with var(--font-mono), letter-spacing: 0.08em, uppercase placeholder='ABCD-EFGH', constrained max-width, and a one-line subtitle explaining terminal code activation."
+        }
+      ]
+    }
+  ]
+}

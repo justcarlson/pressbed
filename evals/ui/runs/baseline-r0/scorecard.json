@@ -1,0 +1,17 @@
+{
+  "round": 0,
+  "rubricVersion": "1.0.0",
+  "reviewers": [
+    { "reviewer": "opus", "model": "Opus 4.7", "overall": 4.7 },
+    { "reviewer": "fable", "model": "Fable 5.0", "overall": 5 },
+    { "reviewer": "carbon", "model": "Carbon 5.0", "overall": 5 }
+  ],
+  "overall": { "mean": 4.9, "median": 5 },
+  "stop": {
+    "pass": false,
+    "reachedTarget": false,
+    "target": 10,
+    "convergenceFloor": 9.5,
+    "reasons": ["Consensus 4.9 is under the floor 9.5."]
+  }
+}

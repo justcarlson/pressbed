@@ -5,8 +5,8 @@
  * Writes go to a temp file in the target folder (mode 0600), are fsynced, renamed over the target,
  * and the parent folder is fsynced. A version file is written once and never changed.
  */
-import { Effect } from "effect";
-import { createHash, randomBytes } from "node:crypto";
+import { Effect, Predicate } from "effect";
+import { randomBytes } from "node:crypto";
 import {
   chmodSync,
   closeSync,
@@ -14,11 +14,13 @@ import {
   fchmodSync,
   fstatSync,
   fsyncSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   openSync,
   readdirSync,
   readFileSync,
+  rmSync,
   readSync,
   realpathSync,
   renameSync,
@@ -28,6 +30,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { MAX_HTML_BYTES } from "@pressbed/core/schemas";
+import { legacyNumber, sha256Bytes } from "./blob-store.ts";
 import { StorageError } from "./errors.ts";
 import { sha256Text } from "./util.ts";
 
@@ -39,10 +42,47 @@ const attempt = <A>(run: () => A, message: string): Effect.Effect<A, StorageErro
 const quietly = <A>(run: () => A): Effect.Effect<void> =>
   Effect.try({ try: run, catch: () => undefined }).pipe(Effect.ignore);
 
+/** Run `run`; any failure gives `fallback`. */
+const safely = <A>(run: () => A, fallback: A): Effect.Effect<A> =>
+  Effect.try({ try: run, catch: () => fallback }).pipe(Effect.orElseSucceed(() => fallback));
+
 const isInside = (child: string, parent: string): boolean =>
   child === parent || child.startsWith(parent.endsWith(sep) ? parent : `${parent}${sep}`);
 
 const isLink = (path: string): boolean => lstatSync(path).isSymbolicLink();
+
+/** The bytes of a regular, non-link file inside `root`, or `undefined`. Throws when unreadable. */
+const readInside = (root: string, path: string, maxBytes = Infinity): Buffer | undefined => {
+  if (isLink(path)) {
+    return undefined;
+  }
+  const resolved = realpathSync(path);
+  const info = statSync(resolved);
+  return isInside(resolved, root) && info.isFile() && info.size <= maxBytes
+    ? readFileSync(resolved)
+    : undefined;
+};
+
+/** Read an object inside the drafts folder: `unavailable` when it fails, `invalid` when outside. */
+const readDraftObject = <A>(
+  draftsDir: string,
+  path: string,
+  decode: (bytes: Buffer) => A,
+  [unavailable, invalid]: readonly [string, string],
+  maxBytes?: number,
+): Effect.Effect<A, StorageError> =>
+  Effect.gen(function* () {
+    const found = yield* attempt(() => {
+      const bytes = readInside(realpathSync(draftsDir), path, maxBytes);
+      return bytes === undefined ? undefined : { value: decode(bytes) };
+    }, unavailable);
+    if (found === undefined) {
+      return yield* new StorageError({ message: invalid });
+    }
+    return found.value;
+  });
+
+const decodeText = (bytes: Uint8Array): string => decoder.decode(bytes);
 
 /** Make a folder (and parents) with mode 0700, like `mkdir(mode=0o700)` plus `chmod`. */
 export const ensurePrivateDir = (path: string): Effect.Effect<void, StorageError> =>
@@ -56,38 +96,118 @@ export const chmodPrivateFile = (path: string): Effect.Effect<void> =>
 
 const WRITE_FAILED = "Draft file could not be written.";
 
-/** Write text through a temp file in the same folder, then rename it over `path`. */
-export const atomicWriteText = (path: string, text: string): Effect.Effect<void, StorageError> =>
+const writeAll = (fd: number, body: Uint8Array): void => {
+  fchmodSync(fd, 0o600);
+  let offset = 0;
+  while (offset < body.length) {
+    offset += writeSync(fd, body, offset);
+  }
+  fsyncSync(fd);
+};
+
+/** Write `body` to a new temp file next to `path` and return the temp path. */
+const stageTemp = (path: string, body: Uint8Array): Effect.Effect<string, StorageError> =>
   Effect.gen(function* () {
-    const dir = dirname(path);
-    const tmp = join(dir, `.${basename(path)}.${randomBytes(6).toString("hex")}.tmp`);
-    const body = Buffer.from(text, "utf8");
-    const removeTmp = quietly(() => unlinkSync(tmp));
+    const tmp = join(dirname(path), `.${basename(path)}.${randomBytes(6).toString("hex")}.tmp`);
     yield* Effect.acquireUseRelease(
       attempt(
         () => openSync(tmp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600),
         WRITE_FAILED,
       ),
-      (fd) =>
-        attempt(() => {
-          fchmodSync(fd, 0o600);
-          let offset = 0;
-          while (offset < body.length) {
-            offset += writeSync(fd, body, offset);
-          }
-          fsyncSync(fd);
-        }, WRITE_FAILED),
+      (fd) => attempt(() => writeAll(fd, body), WRITE_FAILED),
       (fd) => quietly(() => closeSync(fd)),
-    ).pipe(Effect.tapError(() => removeTmp));
-    yield* attempt(() => renameSync(tmp, path), WRITE_FAILED).pipe(
-      Effect.tapError(() => removeTmp),
-    );
-    yield* Effect.acquireUseRelease(
-      attempt(() => openSync(dir, constants.O_RDONLY), WRITE_FAILED),
-      (fd) => attempt(() => fsyncSync(fd), WRITE_FAILED),
-      (fd) => quietly(() => closeSync(fd)),
-    );
+    ).pipe(Effect.tapError(() => quietly(() => unlinkSync(tmp))));
+    return tmp;
   });
+
+const syncFolder = (dir: string): Effect.Effect<void, StorageError> =>
+  Effect.acquireUseRelease(
+    attempt(() => openSync(dir, constants.O_RDONLY), WRITE_FAILED),
+    (fd) => attempt(() => fsyncSync(fd), WRITE_FAILED),
+    (fd) => quietly(() => closeSync(fd)),
+  );
+
+/** Write bytes through a temp file in the same folder, then rename it over `path`. */
+export const atomicWriteBytes = (
+  path: string,
+  body: Uint8Array,
+): Effect.Effect<void, StorageError> =>
+  Effect.gen(function* () {
+    const tmp = yield* stageTemp(path, body);
+    yield* attempt(() => renameSync(tmp, path), WRITE_FAILED).pipe(
+      Effect.tapError(() => quietly(() => unlinkSync(tmp))),
+    );
+    yield* syncFolder(dirname(path));
+  });
+
+const errnoCode = (error: unknown): string | undefined =>
+  Predicate.hasProperty(error, "code") && typeof error.code === "string" ? error.code : undefined;
+
+/** Errors that mean "this folder cannot hard-link", not "the target exists". */
+const NO_HARD_LINKS = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "EXDEV", "ENOSYS", "EACCES"]);
+
+const sameContent = (path: string, body: Uint8Array): Effect.Effect<boolean> =>
+  safely(() => Buffer.from(body).equals(readFileSync(path)), false);
+
+/**
+ * Create `path` with `body` unless a file is already there; never replace one. The bytes go through a
+ * temp file, then a hard link publishes them: the link fails with `EEXIST` when the target exists,
+ * so a reader never sees a part-written file and a concurrent writer is never overwritten. A folder
+ * that cannot hard-link falls back to an exclusive create. `true` when `path` now holds `body`
+ * (created here, or already identical); `false` when a different file is in the way.
+ */
+export const createFileExclusive = (
+  path: string,
+  body: Uint8Array,
+): Effect.Effect<boolean, StorageError> =>
+  Effect.gen(function* () {
+    const tmp = yield* stageTemp(path, body);
+    const published = yield* Effect.try({
+      try: () => {
+        linkSync(tmp, path);
+        return true;
+      },
+      catch: errnoCode,
+    }).pipe(
+      Effect.catch((code) =>
+        code === "EEXIST"
+          ? Effect.succeed(false)
+          : code !== undefined && NO_HARD_LINKS.has(code)
+            ? exclusiveCopy(path, body)
+            : Effect.fail(new StorageError({ message: WRITE_FAILED })),
+      ),
+      Effect.ensuring(quietly(() => unlinkSync(tmp))),
+    );
+    if (!published) {
+      return yield* sameContent(path, body);
+    }
+    yield* syncFolder(dirname(path));
+    return true;
+  });
+
+/** The fallback for a folder without hard links: an exclusive create written in place. */
+const exclusiveCopy = (path: string, body: Uint8Array): Effect.Effect<boolean, StorageError> =>
+  Effect.acquireUseRelease(
+    Effect.try({
+      try: () => openSync(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600),
+      catch: errnoCode,
+    }).pipe(
+      Effect.map((fd): number | undefined => fd),
+      Effect.catch((code) =>
+        code === "EEXIST"
+          ? Effect.succeed(undefined)
+          : Effect.fail(new StorageError({ message: WRITE_FAILED })),
+      ),
+    ),
+    (fd) =>
+      fd === undefined
+        ? Effect.succeed(false)
+        : attempt(() => writeAll(fd, body), WRITE_FAILED).pipe(
+            Effect.as(true),
+            Effect.tapError(() => quietly(() => unlinkSync(path))),
+          ),
+    (fd) => (fd === undefined ? Effect.void : quietly(() => closeSync(fd))),
+  );
 
 /** The file of one page of one version. `index.html` is `v<N>.html`; others sit in `v<N>/`. */
 export const pageObjectPath = (
@@ -108,23 +228,76 @@ export const pageObjectPath = (
     return target;
   });
 
-/** Write one page object and return its path. */
-export const writePageObject = (
+/** Make the folder of `target`, then `write` the content there as bytes. */
+const inFolder = <A>(
+  target: string,
+  content: Uint8Array | string,
+  write: (path: string, body: Uint8Array) => Effect.Effect<A, StorageError>,
+): Effect.Effect<A, StorageError> =>
+  attempt(() => mkdirSync(dirname(target), { recursive: true, mode: 0o700 }), WRITE_FAILED).pipe(
+    Effect.andThen(
+      write(target, typeof content === "string" ? Buffer.from(content, "utf8") : content),
+    ),
+  );
+
+/** Write one object file, making its folder first. */
+export const writeObjectFile = (
+  target: string,
+  content: Uint8Array | string,
+): Effect.Effect<void, StorageError> => inFolder(target, content, atomicWriteBytes);
+
+/** Remove one object file. Succeeds when it is already gone. */
+export const removeObjectFile = (target: string): Effect.Effect<void, StorageError> =>
+  attempt(() => rmSync(target, { force: true }), WRITE_FAILED);
+
+/** Create one object file unless it exists, making its folder first. See `createFileExclusive`. */
+export const createObjectFile = (
+  target: string,
+  content: Uint8Array | string,
+): Effect.Effect<boolean, StorageError> => inFolder(target, content, createFileExclusive);
+
+/** Every regular, non-link file under the drafts folder: relative POSIX path and size. */
+export const walkObjectFiles = (
   draftsDir: string,
-  draftId: string,
-  version: number,
-  pagePath: string,
-  content: string,
-): Effect.Effect<string, StorageError> =>
-  Effect.gen(function* () {
-    const target = yield* pageObjectPath(draftsDir, draftId, version, pagePath);
-    yield* attempt(
-      () => mkdirSync(dirname(target), { recursive: true, mode: 0o700 }),
-      WRITE_FAILED,
-    );
-    yield* atomicWriteText(target, content);
-    return target;
-  });
+): Effect.Effect<
+  ReadonlyArray<{ readonly relative: string; readonly size: number }>,
+  StorageError
+> =>
+  attempt(() => {
+    const found: Array<{ relative: string; size: number }> = [];
+    const visit = (dir: string, prefix: string): void => {
+      for (const name of readdirSync(dir).sort()) {
+        if (name.startsWith(".")) {
+          continue;
+        }
+        const path = join(dir, name);
+        const info = lstatSync(path);
+        const relative = prefix === "" ? name : `${prefix}/${name}`;
+        if (info.isSymbolicLink()) {
+          continue;
+        }
+        if (info.isDirectory()) {
+          visit(path, relative);
+        } else if (info.isFile()) {
+          found.push({ relative, size: info.size });
+        }
+      }
+    };
+    visit(draftsDir, "");
+    return found;
+  }, "Draft storage could not be listed.");
+
+const RECORDED = [
+  "Recorded draft object is unavailable or unreadable.",
+  "Recorded draft object path is invalid.",
+] as const;
+
+/** Read the raw bytes of one object file that lies inside the drafts folder. */
+export const readObjectBytes = (
+  draftsDir: string,
+  path: string,
+): Effect.Effect<Uint8Array, StorageError> =>
+  readDraftObject(draftsDir, path, (bytes) => new Uint8Array(bytes), RECORDED);
 
 /** Read a recorded page object. It must lie in the drafts folder and match its checksum. */
 export const readPageObject = (
@@ -132,54 +305,26 @@ export const readPageObject = (
   path: string,
   expectedSha256: string,
 ): Effect.Effect<string, StorageError> =>
-  Effect.gen(function* () {
-    const text = yield* attempt(() => {
-      if (isLink(path)) {
-        return undefined;
-      }
-      const resolved = realpathSync(path);
-      if (!isInside(resolved, realpathSync(draftsDir)) || !statSync(resolved).isFile()) {
-        return undefined;
-      }
-      return decoder.decode(readFileSync(resolved));
-    }, "Recorded draft object is unavailable or unreadable.");
-    if (text === undefined) {
-      return yield* new StorageError({ message: "Recorded draft object path is invalid." });
-    }
-    if (sha256Text(text) !== expectedSha256) {
-      return yield* new StorageError({
-        message: "Recorded draft object checksum does not match metadata.",
-      });
-    }
-    return text;
-  });
+  readDraftObject(draftsDir, path, decodeText, RECORDED).pipe(
+    Effect.filterOrFail(
+      (text) => sha256Text(text) === expectedSha256,
+      () =>
+        new StorageError({ message: "Recorded draft object checksum does not match metadata." }),
+    ),
+  );
 
 /** Read a historical `v<N>.html` that has no version record. */
 export const readLegacyVersion = (
   draftsDir: string,
   path: string,
 ): Effect.Effect<string, StorageError> =>
-  Effect.gen(function* () {
-    const text = yield* attempt(() => {
-      if (isLink(path)) {
-        return undefined;
-      }
-      const resolved = realpathSync(path);
-      const info = statSync(resolved);
-      if (
-        !isInside(resolved, realpathSync(draftsDir)) ||
-        !info.isFile() ||
-        info.size > MAX_HTML_BYTES
-      ) {
-        return undefined;
-      }
-      return decoder.decode(readFileSync(resolved));
-    }, "Historical draft object is unavailable.");
-    if (text === undefined) {
-      return yield* new StorageError({ message: "Historical draft object path is invalid." });
-    }
-    return text;
-  });
+  readDraftObject(
+    draftsDir,
+    path,
+    decodeText,
+    ["Historical draft object is unavailable.", "Historical draft object path is invalid."],
+    MAX_HTML_BYTES,
+  );
 
 type RebaseRead = "path" | "size" | "changed" | { readonly payload: Buffer; readonly doc: string };
 
@@ -207,6 +352,12 @@ const readRebaseFd = (fd: number): RebaseRead => {
   return { payload, doc: decoder.decode(payload) };
 };
 
+const REBASE_PROBLEMS = {
+  path: "Canonical draft object path is invalid.",
+  size: "Canonical draft object size is invalid.",
+  changed: "Canonical draft object size changed while reading.",
+} as const;
+
 /**
  * Check the object a rebased path will point at: a regular file inside the drafts folder, within
  * the size limit, valid UTF-8, with the recorded checksum and a valid HTML schema.
@@ -224,25 +375,17 @@ export const verifyRebaseObject = (
       unreadable,
     );
     if (!inside) {
-      return yield* new StorageError({ message: "Canonical draft object path is invalid." });
+      return yield* new StorageError({ message: REBASE_PROBLEMS.path });
     }
     const read = yield* Effect.acquireUseRelease(
       attempt(() => openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW), unreadable),
       (fd) => attempt(() => readRebaseFd(fd), unreadable),
       (fd) => quietly(() => closeSync(fd)),
     );
-    if (read === "path") {
-      return yield* new StorageError({ message: "Canonical draft object path is invalid." });
+    if (Predicate.isString(read)) {
+      return yield* new StorageError({ message: REBASE_PROBLEMS[read] });
     }
-    if (read === "size") {
-      return yield* new StorageError({ message: "Canonical draft object size is invalid." });
-    }
-    if (read === "changed") {
-      return yield* new StorageError({
-        message: "Canonical draft object size changed while reading.",
-      });
-    }
-    if (createHash("sha256").update(read.payload).digest("hex") !== expectedSha256) {
+    if (sha256Bytes(read.payload) !== expectedSha256) {
       return yield* new StorageError({
         message: "Canonical draft object checksum does not match metadata.",
       });
@@ -256,82 +399,54 @@ export const verifyRebaseObject = (
 
 /** Read one stored page inside `root` for the search index. Any problem gives an empty text. */
 export const readSearchFile = (path: string, root: string): Effect.Effect<string> =>
-  Effect.try({
-    try: () => {
-      if (isLink(path)) {
-        return "";
-      }
-      const resolved = realpathSync(path);
-      const info = statSync(resolved);
-      if (!isInside(resolved, root) || !info.isFile() || info.size > MAX_HTML_BYTES) {
-        return "";
-      }
-      return decoder.decode(readFileSync(resolved));
-    },
-    catch: () => "",
-  }).pipe(Effect.orElseSucceed(() => ""));
+  safely(() => {
+    const bytes = readInside(root, path, MAX_HTML_BYTES);
+    return bytes === undefined ? "" : decodeText(bytes);
+  }, "");
 
 /** The real path of a draft folder that is not a symlink and lies inside the drafts folder. */
 export const draftRoot = (draftsDir: string, draftId: string): Effect.Effect<string | undefined> =>
-  Effect.try({
-    try: () => {
-      const dir = join(draftsDir, draftId);
-      if (isLink(dir)) {
-        return undefined;
-      }
-      const root = realpathSync(dir);
-      return isInside(root, realpathSync(draftsDir)) ? root : undefined;
-    },
-    catch: () => undefined,
-  }).pipe(Effect.orElseSucceed(() => undefined));
+  safely(() => {
+    const dir = join(draftsDir, draftId);
+    const root = isLink(dir) ? undefined : realpathSync(dir);
+    return root !== undefined && isInside(root, realpathSync(draftsDir)) ? root : undefined;
+  }, undefined);
 
 /** True when `path` is a regular file that is not a symlink. */
 export const isRegularFile = (path: string): Effect.Effect<boolean> =>
-  Effect.try({
-    try: () => {
-      const info = lstatSync(path);
-      return info.isFile() && !info.isSymbolicLink();
-    },
-    catch: () => false,
-  }).pipe(Effect.orElseSucceed(() => false));
+  safely(() => {
+    const info = lstatSync(path);
+    return info.isFile() && !info.isSymbolicLink();
+  }, false);
 
 /** Write and remove a probe file, to prove the data folder takes writes. */
 export const probeWritable = (root: string): Effect.Effect<boolean> =>
-  Effect.try({
-    try: () => {
-      const probe = join(root, `.ready-${randomBytes(8).toString("hex")}`);
-      closeSync(openSync(probe, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600));
-      unlinkSync(probe);
-      return true;
-    },
-    catch: () => false,
-  }).pipe(Effect.orElseSucceed(() => false));
+  safely(() => {
+    const probe = join(root, `.ready-${randomBytes(8).toString("hex")}`);
+    closeSync(openSync(probe, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600));
+    unlinkSync(probe);
+    return true;
+  }, false);
 
 /** True when the path exists (symlinks followed), like `Path.exists()`. */
 export const pathExists = (path: string): Effect.Effect<boolean> =>
-  Effect.try({ try: () => statSync(path) !== undefined, catch: () => false }).pipe(
-    Effect.orElseSucceed(() => false),
-  );
-
-const LEGACY_VERSION_RE = /^v([1-9][0-9]{0,8})\.html$/u;
+  safely(() => statSync(path) !== undefined, false);
 
 /** The `v<N>.html` entries of one draft folder, as `glob("v*.html")` finds them. */
 export const listLegacyVersionFiles = (
   folder: string,
 ): Effect.Effect<ReadonlyArray<{ readonly number: number; readonly path: string }>> =>
-  Effect.try({
-    try: () =>
+  safely(
+    () =>
       readdirSync(folder)
         .sort()
         .flatMap((name) => {
-          const match = LEGACY_VERSION_RE.exec(name);
-          return match === null ? [] : [{ number: Number(match[1]), path: join(folder, name) }];
+          const number = legacyNumber(name);
+          return number === undefined ? [] : [{ number, path: join(folder, name) }];
         }),
-    catch: () => [] as Array<{ readonly number: number; readonly path: string }>,
-  }).pipe(Effect.orElseSucceed(() => []));
+    [],
+  );
 
 /** Modification time of a file in milliseconds, or `undefined`. */
 export const mtimeMillis = (path: string): Effect.Effect<number | undefined> =>
-  Effect.try({ try: () => statSync(path).mtimeMs, catch: () => undefined }).pipe(
-    Effect.orElseSucceed(() => undefined),
-  );
+  safely((): number | undefined => statSync(path).mtimeMs, undefined);

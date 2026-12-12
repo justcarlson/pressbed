@@ -1,0 +1,3 @@
+packages/*/test/fixtures/
+# Shipped data. The pages and the CLI render these byte for byte.
+packages/ui/assets/

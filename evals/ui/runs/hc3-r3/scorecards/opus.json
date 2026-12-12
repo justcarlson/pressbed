@@ -1,0 +1,446 @@
+{
+ "reviewer": "opus",
+ "model": "claude-opus-5-5",
+ "round": 3,
+ "rubricVersion": "3.0.0",
+ "surfaces": [
+  {
+   "surface": "dashboard",
+   "scores": {
+    "D1": 9.6,
+    "D2": 9.5,
+    "D3": 9.5,
+    "D4": 9.5,
+    "D5": 9.5,
+    "D6": 9.5
+   },
+   "evidence": {
+    "D1": "Hairline grouped list with one amber accent and a quiet Disabled pill in both themes; topbar identical across sizes.",
+    "D2": "Tabular ages and versions, '+N' tag overflow, ellipsised descriptions; the Disabled pill still crowds the title at 594.",
+    "D3": "Rows hold a plumb line at every size; the 3rd draft row now shows at 594x368; Filter popover sits 4 px off the gutter on phones.",
+    "D4": "System popovers, segmented controls and chips; the row menu is still a two-column grid at 594.",
+    "D5": "'/' hint now hidden on 768 and 951 touch sizes; the 382 row menu panel clears the subnav and toolbar; menus flip up near the bottom at 951.",
+    "D6": "Desktop list is at Linear quality; small-landscape popovers lose their anchor, which Linear keeps."
+   },
+   "defects": [
+    {
+     "key": "filter-popover-off-gutter",
+     "dimension": "D3",
+     "severity": "minor",
+     "summary": "At 390 and 382 the Filter and Display popovers now have the same width (356 and 350 px), but the Filter popover starts at x=12, 4 px outside the 16 px page gutter and the search field edge, with a 20-22 px right margin. The Display popover sits on the gutter (18/16 and 16/16)."
+    },
+    {
+     "key": "short-landscape-grid-menus",
+     "dimension": "D4",
+     "severity": "minor",
+     "summary": "At 594x368 the row menu, the detail More menu and the share-page access select still render as two-column grids. The More menu puts three items in a 2+1 grid, and the 2x2 access select has no clear reading order. Linear and Vercel use one-column lists here."
+    },
+    {
+     "key": "short-landscape-popovers-detached",
+     "dimension": "D5",
+     "severity": "minor",
+     "summary": "At 594x368 the Filter and Display popovers open at the top left, over the subnav and view tabs, not below their trigger buttons. They fit and the repo chip is one line with tags 4+4, but the link between trigger and panel is lost."
+    },
+    {
+     "key": "disabled-pill-inline-short",
+     "dimension": "D2",
+     "severity": "minor",
+     "summary": "At 594x368 the 'Disabled' pill sits beside the title and cuts it to 'Disabled dra…', while that row's visibility column is empty. At 768 and wider the pill sits in the visibility column and the full title shows."
+    }
+   ]
+  },
+  {
+   "surface": "dashboard-favorites",
+   "scores": {
+    "D1": 9.6,
+    "D2": 9.6,
+    "D3": 9.6,
+    "D4": 9.6,
+    "D5": 9.5,
+    "D6": 9.5
+   },
+   "evidence": {
+    "D1": "Favorites tab active state and starred rows match the main list.",
+    "D2": "Today/This week/This month counts with tabular meta in both themes.",
+    "D3": "Fits 594x368 and 382x580 with no overflow; view tabs fit at 382.",
+    "D4": "Same row and tab components as Active.",
+    "D5": "Star toggles and row menus reachable at every size.",
+    "D6": "Close to the Linear favorites view."
+   },
+   "defects": []
+  },
+  {
+   "surface": "dashboard-empty",
+   "scores": {
+    "D1": 9.5,
+    "D2": 9.4,
+    "D3": 9.6,
+    "D4": 9.6,
+    "D5": 9.5,
+    "D6": 9.5
+   },
+   "evidence": {
+    "D1": "Centered empty card with icon tile and a clear primary Connect action.",
+    "D2": "Short copy and count pills; the npx command still fades mid-URL on phones and 594.",
+    "D3": "Card and actions fit every viewport.",
+    "D4": "System buttons and code block with copy.",
+    "D5": "Connect, Deploy your own and copy are large targets.",
+    "D6": "Good empty state, a step below Vercel onboarding polish."
+   },
+   "defects": [
+    {
+     "key": "command-text-truncated",
+     "dimension": "D2",
+     "severity": "minor",
+     "summary": "On 382, 390 and 594 px the Connect and empty-dashboard npx commands still fade out mid-URL (for example 'github:justcarlson/p…' at 382). There is no wrap or expand. Copy works, but the user copies a command they cannot read."
+    }
+   ]
+  },
+  {
+   "surface": "connect",
+   "scores": {
+    "D1": 9.5,
+    "D2": 9.4,
+    "D3": 9.6,
+    "D4": 9.6,
+    "D5": 9.5,
+    "D6": 9.5
+   },
+   "evidence": {
+    "D1": "Numbered steps, tabs and a quiet Signed in as card.",
+    "D2": "Steps are clear; long commands still fade on 382, 390 and 594.",
+    "D3": "Two-column at desktop, one column below; no overflow anywhere.",
+    "D4": "Tabs, code blocks and copy buttons are shared components.",
+    "D5": "One-click command generation and copy.",
+    "D6": "Comparable to Vercel CLI onboarding pages."
+   },
+   "defects": [
+    {
+     "key": "command-text-truncated",
+     "dimension": "D2",
+     "severity": "minor",
+     "summary": "On 382, 390 and 594 px the Connect and empty-dashboard npx commands still fade out mid-URL (for example 'github:justcarlson/p…' at 382). There is no wrap or expand. Copy works, but the user copies a command they cannot read."
+    }
+   ]
+  },
+  {
+   "surface": "draft-detail",
+   "scores": {
+    "D1": 9.6,
+    "D2": 9.6,
+    "D3": 9.6,
+    "D4": 9.6,
+    "D5": 9.6,
+    "D6": 9.5
+   },
+   "evidence": {
+    "D1": "Card grid with Sandboxed and Current pills and a quiet danger zone.",
+    "D2": "Humanized sizes (62.5 KB, 883 B), tabular ages, mono SHAs.",
+    "D3": "At 951 the branch 'feature/relia…' now ends about 18 px before the SHA column; 768 and phones use stacked version cards.",
+    "D4": "Version table, cards, drawer and dialogs share tokens; More menu is still a 2+1 grid at 594.",
+    "D5": "Typed-confirm delete lists the links that stop working; audit drawer at 594x368 ends with about 36 px clear.",
+    "D6": "Near Vercel deployment detail quality."
+   },
+   "defects": [
+    {
+     "key": "short-landscape-grid-menus",
+     "dimension": "D4",
+     "severity": "minor",
+     "summary": "At 594x368 the row menu, the detail More menu and the share-page access select still render as two-column grids. The More menu puts three items in a 2+1 grid, and the 2x2 access select has no clear reading order. Linear and Vercel use one-column lists here."
+    }
+   ]
+  },
+  {
+   "surface": "draft-share",
+   "scores": {
+    "D1": 9.5,
+    "D2": 9.5,
+    "D3": 9.5,
+    "D4": 9.5,
+    "D5": 9.5,
+    "D6": 9.5
+   },
+   "evidence": {
+    "D1": "Share card with avatar rows and role selects, consistent in both themes.",
+    "D2": "Plain access summary sentence under General access.",
+    "D3": "Select dropdown clears Done at 594 and 382.",
+    "D4": "System selects; the access select is a 2x2 grid at 594.",
+    "D5": "Role change, remove and copy link all one tap.",
+    "D6": "Close to Vercel and Notion share dialogs."
+   },
+   "defects": [
+    {
+     "key": "short-landscape-grid-menus",
+     "dimension": "D4",
+     "severity": "minor",
+     "summary": "At 594x368 the row menu, the detail More menu and the share-page access select still render as two-column grids. The More menu puts three items in a 2+1 grid, and the 2x2 access select has no clear reading order. Linear and Vercel use one-column lists here."
+    }
+   ]
+  },
+  {
+   "surface": "sign-in",
+   "scores": {
+    "D1": 9.6,
+    "D2": 9.6,
+    "D3": 9.7,
+    "D4": 9.6,
+    "D5": 9.6,
+    "D6": 9.5
+   },
+   "evidence": {
+    "D1": "Single centered card, mark, one primary action.",
+    "D2": "Short label, placeholder and inline code hint.",
+    "D3": "Centered at desktop, top-aligned on the short 594 viewport with no clip.",
+    "D4": "System input and button.",
+    "D5": "One field, one action.",
+    "D6": "At Vercel sign-in craft."
+   },
+   "defects": []
+  },
+  {
+   "surface": "cli-auth",
+   "scores": {
+    "D1": 9.6,
+    "D2": 9.6,
+    "D3": 9.6,
+    "D4": 9.6,
+    "D5": 9.6,
+    "D6": 9.5
+   },
+   "evidence": {
+    "D1": "API keys page with Create and Active cards.",
+    "D2": "Inline code for the CLI command; clear empty copy.",
+    "D3": "Inline key form at desktop, stacked on phones.",
+    "D4": "System inputs and buttons.",
+    "D5": "Generate is the clear primary action.",
+    "D6": "At Vercel token page quality; desktop leaves the right half empty."
+   },
+   "defects": []
+  },
+  {
+   "surface": "cli-activate",
+   "scores": {
+    "D1": 9.6,
+    "D2": 9.6,
+    "D3": 9.6,
+    "D4": 9.6,
+    "D5": 9.6,
+    "D6": 9.5
+   },
+   "evidence": {
+    "D1": "Single code card with focus ring.",
+    "D2": "Spaced mono code placeholder, expiry stated.",
+    "D3": "Inline at desktop, stacked on phones.",
+    "D4": "System input and button.",
+    "D5": "One field and Continue.",
+    "D6": "At GitHub device-code flow quality."
+   },
+   "defects": []
+  }
+ ],
+ "viewports": [
+  {
+   "viewport": "desktop",
+   "scores": {
+    "D1": 9.7,
+    "D2": 9.6,
+    "D3": 9.7,
+    "D4": 9.7,
+    "D5": 9.6,
+    "D6": 9.6
+   },
+   "evidence": {
+    "D1": "One token system in both themes; topbar identical across 8 surfaces.",
+    "D2": "Tabular numerals, humanized sizes, full branch names in the version table.",
+    "D3": "SHA, Published and Size columns align; favorites row of four.",
+    "D4": "System components only; all 10 overlays are anchored popovers, a side drawer or centered dialogs.",
+    "D5": "⌘K palette, '/' search, typed-confirm delete, anchored popovers.",
+    "D6": "At Linear and Vercel craft for list, detail and overlays."
+   },
+   "defects": []
+  },
+  {
+   "viewport": "tablet",
+   "scores": {
+    "D1": 9.6,
+    "D2": 9.6,
+    "D3": 9.6,
+    "D4": 9.6,
+    "D5": 9.6,
+    "D6": 9.5
+   },
+   "evidence": {
+    "D1": "Same tokens as desktop; dimmed scrims behind dialogs and drawer.",
+    "D2": "Visibility column shows 'Workspace' and 'Disabled' in place.",
+    "D3": "Favorites 2x2 grid is tall but deliberate; version history stacks as cards.",
+    "D4": "System components; popovers anchor to their triggers.",
+    "D5": "'/' hint now hidden on the touch tablet, matching the topbar pill.",
+    "D6": "Close to Linear on iPad."
+   },
+   "defects": []
+  },
+  {
+   "viewport": "unfolded-landscape",
+   "scores": {
+    "D1": 9.6,
+    "D2": 9.6,
+    "D3": 9.6,
+    "D4": 9.6,
+    "D5": 9.6,
+    "D6": 9.5
+   },
+   "evidence": {
+    "D1": "Consistent surfaces; scrim and drawer match desktop.",
+    "D2": "Truncated descriptions keep rows on one line.",
+    "D3": "Branch-to-SHA gap is now about 18 px; row menu flips up correctly near the fold.",
+    "D4": "System popovers and dialogs.",
+    "D5": "'/' hint hidden on this touch size.",
+    "D6": "Near Linear at this size."
+   },
+   "defects": []
+  },
+  {
+   "viewport": "unfolded-portrait",
+   "scores": {
+    "D1": 9.6,
+    "D2": 9.6,
+    "D3": 9.6,
+    "D4": 9.6,
+    "D5": 9.6,
+    "D6": 9.5
+   },
+   "evidence": {
+    "D1": "Collapsed Favorites row keeps the list first.",
+    "D2": "Icon-only Workspace visibility keeps columns aligned.",
+    "D3": "All 10 overlays fit with no clip.",
+    "D4": "System components throughout.",
+    "D5": "Anchored menus, bottom-sheet audit drawer.",
+    "D6": "Near Linear at this size."
+   },
+   "defects": []
+  },
+  {
+   "viewport": "folded-landscape",
+   "scores": {
+    "D1": 9.5,
+    "D2": 9.5,
+    "D3": 9.5,
+    "D4": 9.4,
+    "D5": 9.5,
+    "D6": 9.4
+   },
+   "evidence": {
+    "D1": "Same tokens in both themes; no clipped pill.",
+    "D2": "Filter repo chip is one line and tags are 4+4; the Disabled pill still cuts its title to 'Disabled dra…'; commands fade.",
+    "D3": "3rd draft row visible; audit drawer has about 36 px clear at the bottom; delete and share dialogs fit.",
+    "D4": "Row menu, More menu (2+1) and access select are still two-column grids.",
+    "D5": "Filter and Display popovers open top-left over the subnav, not under their triggers.",
+    "D6": "Usable and clean, but below Linear on a short landscape screen."
+   },
+   "defects": [
+    {
+     "key": "short-landscape-grid-menus",
+     "dimension": "D4",
+     "severity": "minor",
+     "summary": "At 594x368 the row menu, the detail More menu and the share-page access select still render as two-column grids. The More menu puts three items in a 2+1 grid, and the 2x2 access select has no clear reading order. Linear and Vercel use one-column lists here."
+    },
+    {
+     "key": "short-landscape-popovers-detached",
+     "dimension": "D5",
+     "severity": "minor",
+     "summary": "At 594x368 the Filter and Display popovers open at the top left, over the subnav and view tabs, not below their trigger buttons. They fit and the repo chip is one line with tags 4+4, but the link between trigger and panel is lost."
+    },
+    {
+     "key": "disabled-pill-inline-short",
+     "dimension": "D2",
+     "severity": "minor",
+     "summary": "At 594x368 the 'Disabled' pill sits beside the title and cuts it to 'Disabled dra…', while that row's visibility column is empty. At 768 and wider the pill sits in the visibility column and the full title shows."
+    },
+    {
+     "key": "command-text-truncated",
+     "dimension": "D2",
+     "severity": "minor",
+     "summary": "On 382, 390 and 594 px the Connect and empty-dashboard npx commands still fade out mid-URL (for example 'github:justcarlson/p…' at 382). There is no wrap or expand. Copy works, but the user copies a command they cannot read."
+    }
+   ]
+  },
+  {
+   "viewport": "mobile",
+   "scores": {
+    "D1": 9.6,
+    "D2": 9.5,
+    "D3": 9.5,
+    "D4": 9.6,
+    "D5": 9.6,
+    "D6": 9.5
+   },
+   "evidence": {
+    "D1": "Two-line rows, compact topbar, consistent in both themes.",
+    "D2": "Tabular meta under titles; commands fade on Connect and empty dashboard.",
+    "D3": "Filter and Display popovers now share a 356 px width, but Filter starts 4 px outside the gutter.",
+    "D4": "System popovers, bottom-sheet drawer and dialogs.",
+    "D5": "44 px rows and buttons; account popover anchored to avatar.",
+    "D6": "Close to Linear mobile web."
+   },
+   "defects": [
+    {
+     "key": "filter-popover-off-gutter",
+     "dimension": "D3",
+     "severity": "minor",
+     "summary": "At 390 and 382 the Filter and Display popovers now have the same width (356 and 350 px), but the Filter popover starts at x=12, 4 px outside the 16 px page gutter and the search field edge, with a 20-22 px right margin. The Display popover sits on the gutter (18/16 and 16/16)."
+    },
+    {
+     "key": "command-text-truncated",
+     "dimension": "D2",
+     "severity": "minor",
+     "summary": "On 382, 390 and 594 px the Connect and empty-dashboard npx commands still fade out mid-URL (for example 'github:justcarlson/p…' at 382). There is no wrap or expand. Copy works, but the user copies a command they cannot read."
+    }
+   ]
+  },
+  {
+   "viewport": "folded-portrait",
+   "scores": {
+    "D1": 9.5,
+    "D2": 9.5,
+    "D3": 9.5,
+    "D4": 9.6,
+    "D5": 9.6,
+    "D6": 9.5
+   },
+   "evidence": {
+    "D1": "Topbar and subnav consistent; Favorites collapses to one row.",
+    "D2": "View tabs fit at 382; commands fade.",
+    "D3": "Row menu panel opens below Favorites, clear of subnav and toolbar; Filter popover 4 px outside the gutter.",
+    "D4": "System components; full-width menu panels on the short portrait.",
+    "D5": "More menu ends about 18 px above the bottom; share select clears Done.",
+    "D6": "Close to Linear mobile web."
+   },
+   "defects": [
+    {
+     "key": "filter-popover-off-gutter",
+     "dimension": "D3",
+     "severity": "minor",
+     "summary": "At 390 and 382 the Filter and Display popovers now have the same width (356 and 350 px), but the Filter popover starts at x=12, 4 px outside the 16 px page gutter and the search field edge, with a 20-22 px right margin. The Display popover sits on the gutter (18/16 and 16/16)."
+    },
+    {
+     "key": "command-text-truncated",
+     "dimension": "D2",
+     "severity": "minor",
+     "summary": "On 382, 390 and 594 px the Connect and empty-dashboard npx commands still fade out mid-URL (for example 'github:justcarlson/p…' at 382). There is no wrap or expand. Copy works, but the user copies a command they cannot read."
+    }
+   ]
+  }
+ ],
+ "viewedStates": [
+  "dashboard-palette-open",
+  "dashboard-account-open",
+  "dashboard-filter-open",
+  "dashboard-display-open",
+  "dashboard-row-menu-open",
+  "detail-share-modal-open",
+  "detail-audit-drawer-open",
+  "detail-delete-dialog-open",
+  "detail-more-menu-open",
+  "share-page-select-open"
+ ]
+}

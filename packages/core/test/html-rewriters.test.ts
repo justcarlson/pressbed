@@ -1,8 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Schema } from "effect";
 import * as fc from "fast-check";
-import { spawnSync } from "node:child_process";
-import { join } from "node:path";
+import { golden } from "./support/golden.ts";
 import {
   addViewToken,
   addViewTokens,
@@ -15,11 +14,10 @@ import {
 } from "../src/html-rewriters.ts";
 
 /**
- * Differential test against the Python rewriters. The default run is 1,000 cases.
- * `PRESSBED_FUZZ_RUNS` raises it. `PRESSBED_FUZZ_SEED` makes a failure repeatable.
+ * Differential test against the frozen Python rewriter answers (`fixtures/golden/rewriters.json`,
+ * recorded at tag `pre-prune-2026-12`). The corpus is 1,000 cases from seed 20261129. Other
+ * values of `PRESSBED_FUZZ_RUNS` or `PRESSBED_FUZZ_SEED` have no frozen answers.
  */
-const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
-const ORACLE = join(import.meta.dirname, "support", "py_rewriter_oracle.py");
 const RUNS = Number(process.env["PRESSBED_FUZZ_RUNS"] ?? "1000");
 const SEED = Number(process.env["PRESSBED_FUZZ_SEED"] ?? "20261129");
 const CHUNK = 500;
@@ -142,13 +140,7 @@ const HREFS = [
 ];
 
 const ask = (docs: ReadonlyArray<string>): ReturnType<typeof decodeOracle> => {
-  const run = spawnSync("python3", ["-I", ORACLE, REPO_ROOT], {
-    input: encodeDocs(docs),
-    encoding: "utf8",
-    maxBuffer: 512 * 1024 * 1024,
-  });
-  assert.strictEqual(run.status, 0, run.stderr);
-  return decodeOracle(run.stdout);
+  return decodeOracle(golden("rewriters", encodeDocs(docs)));
 };
 
 const bar = chromeBarHtml({
@@ -205,16 +197,32 @@ describe("html rewriters differential fuzz", () => {
         chunk.forEach((doc, offset) => {
           const raw = python[offset];
           // Python counts code points. This port counts UTF-16 units, so convert before comparing.
+          // The frozen oracle carries the pre-fix bar CSS; swap only the bar payload at the
+          // expected offset so insertion offsets and opt-outs stay checked byte for byte.
+          const byteOffset =
+            raw === undefined ? 0 : [...doc].slice(0, raw.bodyInsert[0]).join("").length;
           const expected =
             raw === undefined
               ? undefined
               : {
                   ...raw,
-                  bodyInsert: [
-                    [...doc].slice(0, raw.bodyInsert[0]).join("").length,
-                    raw.bodyInsert[1],
-                  ],
+                  bodyInsert: [byteOffset, raw.bodyInsert[1]],
+                  inject:
+                    raw.inject === null
+                      ? null
+                      : doc.slice(0, byteOffset) + bar + doc.slice(byteOffset),
                 };
+          if (raw !== undefined && raw.inject !== null) {
+            assert.strictEqual(
+              raw.inject.slice(0, byteOffset),
+              doc.slice(0, byteOffset),
+              "frozen oracle prefix must match doc",
+            );
+            assert.isTrue(
+              raw.inject.slice(byteOffset).startsWith("<tailplan-bar>"),
+              "frozen oracle must splice the bar at bodyInsert",
+            );
+          }
           const actual = rewrite(doc);
           if (actual.links !== doc || actual.tokens !== doc) {
             changed += 1;

@@ -2,54 +2,47 @@
  * Request dispatch: one `Ctx` in, one `Reply` out. Port of `do_GET`, `route_get`, `do_POST`,
  * `management_request` and `dispatch_management` in `tailplan_server.py`.
  */
-/* oxlint-disable executor/no-switch-statement, executor/no-manual-tag-check, executor/no-unknown-error-message, executor/no-redundant-primitive-cast -- exhaustive match over the typed store errors, and regex groups that are always strings */
 import * as Themes from "@pressbed/themes";
 import * as Ui from "@pressbed/ui";
-import { Effect } from "effect";
+import { Effect, Match, Option } from "effect";
 import type { StoreError } from "../store/errors.ts";
 import { nowIso } from "../store/util.ts";
 import { checkReady, lookupAsset } from "../web/assets.ts";
 import { renderGallery } from "../web/gallery.ts";
 import { home, connectSpecs } from "../web/home.ts";
 import { Early } from "./context.ts";
+import { DERIVATIVE_ROUTE_RE, FILE_ROUTE_RE, serveDerivative, serveFile } from "./file-serve.ts";
 import type { Ctx, Reply } from "./context.ts";
-import { asset, html, json } from "./reply.ts";
+import { asset, html, json, jsonError } from "./reply.ts";
+import { READ_ONLY_ROUTE, SNAPSHOT_BLOB_RE, SNAPSHOT_IMPORT_ROUTE } from "./routes/admin.ts";
 import { managementApi } from "./routes/api.ts";
 import { oidcRequest } from "./routes/oidc.ts";
 import { managementWeb } from "./routes/pages.ts";
 import { handleCheck, handleUpload } from "./routes/uploads.ts";
 import { PREVIEW_ROUTE_RE, SOURCE_ROUTE_RE } from "./security.ts";
 import { notFoundReply, tailscaleLogin } from "./session.ts";
+import { dispatchSite } from "./site.ts";
 import { parseDraftRoute, servePreview, serveSource, serveViewer } from "./viewer.ts";
 
 /** The reply for a store failure that no route handled, as `dispatch_management` maps it. */
-export const storeErrorReply = (error: StoreError): Reply => {
-  switch (error._tag) {
-    case "PermissionDenied":
-      return json(403, { ok: false, error: error.message || "Forbidden" });
-    case "PolicyLimit":
-      return json(422, { ok: false, error: error.message });
-    case "InvalidInput":
-      return json(400, {
+export const storeErrorReply = (error: StoreError): Reply =>
+  Match.valueTags(error, {
+    PermissionDenied: (problem) => jsonError(403, problem.message || "Forbidden"),
+    PolicyLimit: (problem) => jsonError(422, problem.message),
+    InvalidInput: (problem) =>
+      jsonError(400, problem.message || "Request fields or body are invalid."),
+    NotFoundError: (problem) => jsonError(404, problem.message),
+    IdempotencyConflict: (problem) => jsonError(409, problem.message),
+    ConflictError: (problem) =>
+      json(409, {
         ok: false,
-        error: error.message || "Request fields or body are invalid.",
-      });
-    case "NotFoundError":
-      return json(404, { ok: false, error: error.message });
-    case "IdempotencyConflict":
-      return json(409, { ok: false, error: error.message });
-    case "ConflictError":
-      return json(409, {
-        ok: false,
-        error: error.message,
-        ...(error.code ? { code: error.code } : {}),
-      });
-    case "StorageError":
-      return json(503, { ok: false, error: "Storage unavailable." });
-  }
-};
+        error: problem.message,
+        ...(problem.code ? { code: problem.code } : {}),
+      }),
+    StorageError: () => jsonError(503, "Storage unavailable."),
+  });
 
-const internalError = (): Reply => json(500, { ok: false, error: "Internal server error." });
+const internalError = (): Reply => jsonError(500, "Internal server error.");
 
 const viewerMissKey = (ctx: Ctx): string => {
   const identity = tailscaleLogin(ctx);
@@ -69,7 +62,7 @@ const withMissLimit = (
     const limit = config.viewer404Limit;
     const wait = yield* missLimiter.wait(key, limit);
     if (wait > 0) {
-      return json(429, { ok: false, error: "Too many missing drafts. Try again later." }, [
+      return jsonError(429, "Too many missing drafts. Try again later.", [
         ["Retry-After", String(wait)],
       ]);
     }
@@ -82,7 +75,10 @@ const withMissLimit = (
 
 const readiness = (ctx: Ctx): Effect.Effect<void, unknown> =>
   Effect.gen(function* () {
-    yield* ctx.shared.store.checkReady;
+    // A read-only server serves reads: its readiness must not need a write.
+    yield* (yield* ctx.shared.writeFence.isReadOnly)
+      ? ctx.shared.store.checkReadable
+      : ctx.shared.store.checkReady;
     yield* Themes.renderEngine;
     yield* Themes.catalog;
     yield* Effect.try(() => Ui.catalog());
@@ -97,20 +93,10 @@ const isManagementPath = (path: string): boolean =>
   path === "/cli/activate" ||
   path === "/connect";
 
-const catalogReply = (
-  effect: Effect.Effect<unknown, unknown>,
-  failure: string,
-): Effect.Effect<Reply> =>
+const catalogReply = (effect: Effect.Effect<unknown, Themes.ThemeError>): Effect.Effect<Reply> =>
   Effect.match(effect, {
     onSuccess: (value) => json(200, value),
-    onFailure: (error) =>
-      json(503, {
-        ok: false,
-        error:
-          typeof error === "object" && error !== null && "message" in error
-            ? String((error as { message: unknown }).message)
-            : failure,
-      }),
+    onFailure: (problem) => jsonError(503, problem.message),
   });
 
 /** `route_get`. */
@@ -121,7 +107,7 @@ const routeGet = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
     if (preview !== null) {
       return yield* servePreview(
         ctx,
-        { ref: preview[1] as string, version: preview[2], kind: preview[3] as string },
+        { ref: String(preview[1]), version: preview[2], kind: String(preview[3]) },
         ctx.isHead,
       );
     }
@@ -129,11 +115,16 @@ const routeGet = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
       const found = lookupAsset(path.slice("/assets/".length));
       return found === undefined
         ? notFoundReply(ctx)
-        : asset(found.body, found.contentType, found.etag);
+        : asset(
+            found.body,
+            found.contentType,
+            found.etag,
+            ctx.headerAll("accept-encoding").join(", ") || undefined,
+          );
     }
     const source = SOURCE_ROUTE_RE.exec(path);
     if (source !== null) {
-      return yield* serveSource(ctx, source[1] as string);
+      return yield* serveSource(ctx, String(source[1]));
     }
     if (path === "/ui" || path === "/ui/") {
       // Public and read-only. The page has no script and no form, so the strict CSP holds.
@@ -144,15 +135,15 @@ const routeGet = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
         Effect.try(() => Ui.catalog()),
         {
           onSuccess: (value) => json(200, value),
-          onFailure: () => json(503, { ok: false, error: "Pressbed UI catalog unavailable." }),
+          onFailure: () => jsonError(503, "Pressbed UI catalog unavailable."),
         },
       );
     }
     if (path === "/api/themes") {
-      return yield* catalogReply(Themes.catalog, "Theme catalog unavailable.");
+      return yield* catalogReply(Themes.catalog);
     }
     if (path === "/api/typography") {
-      return yield* catalogReply(Themes.typographyCatalog, "Typography catalog unavailable.");
+      return yield* catalogReply(Themes.typographyCatalog);
     }
     if (path === "/healthz") {
       return json(200, {
@@ -170,6 +161,14 @@ const routeGet = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
     }
     if (isManagementPath(path)) {
       return yield* managementRequest(ctx, "GET", path);
+    }
+    const derivative = DERIVATIVE_ROUTE_RE.exec(path);
+    if (derivative !== null) {
+      return yield* serveDerivative(ctx, String(derivative[1]), String(derivative[2]));
+    }
+    const file = FILE_ROUTE_RE.exec(path);
+    if (file !== null) {
+      return yield* serveFile(ctx, String(file[1]));
     }
     const route = parseDraftRoute(path);
     if (route !== undefined) {
@@ -214,6 +213,7 @@ const managementRequest = (
 const doGet = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> => {
   const path = ctx.routePath;
   return path.startsWith("/d/") ||
+    path.startsWith("/f/") ||
     path.startsWith("/dashboard/drafts/") ||
     path.startsWith("/api/drafts/") ||
     SOURCE_ROUTE_RE.test(path)
@@ -234,25 +234,54 @@ const doPost = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> => {
 
 const unsupported = (): Reply => html(501, "Unsupported method");
 
+/** The reply for a write that the READ_ONLY fence stops. */
+export const readOnlyReply = (): Reply =>
+  json(503, { ok: false, code: "read_only", error: "Pressbed is read-only. Writes are paused." }, [
+    ["Retry-After", "30"],
+  ]);
+
+/**
+ * A request that changes state: every POST, PATCH and DELETE, and the OIDC callback, which mints a
+ * session on a GET. The admin read-only toggle is exempt, so an admin can always lift the fence.
+ */
+const isWrite = (ctx: Ctx): boolean =>
+  ctx.routePath !== READ_ONLY_ROUTE &&
+  // The one write a fenced server takes: a snapshot into an empty store.
+  ctx.routePath !== SNAPSHOT_IMPORT_ROUTE &&
+  // Blob objects go in before the import, and the import needs a fenced, empty target.
+  !SNAPSHOT_BLOB_RE.test(ctx.routePath) &&
+  // A dry-run upload check stores nothing.
+  ctx.routePath !== "/api/check" &&
+  (ctx.method === "POST" ||
+    ctx.method === "PUT" ||
+    ctx.method === "PATCH" ||
+    ctx.method === "DELETE" ||
+    ctx.routePath === "/auth/oidc/callback");
+
+const manage = (ctx: Ctx) => managementRequest(ctx, ctx.method, ctx.routePath);
+const METHOD_ROUTES = new Map<string, (ctx: Ctx) => Effect.Effect<Reply, Early | StoreError>>([
+  ["GET", doGet],
+  ["HEAD", doGet],
+  ["POST", doPost],
+  ["PUT", manage],
+  ["PATCH", manage],
+  ["DELETE", manage],
+]);
+
 /** Answer one request. Never fails: every failure becomes a reply. */
 export const dispatch = (ctx: Ctx): Effect.Effect<Reply> => {
-  let route: Effect.Effect<Reply, Early | StoreError>;
-  switch (ctx.method) {
-    case "GET":
-    case "HEAD":
-      route = doGet(ctx);
-      break;
-    case "POST":
-      route = doPost(ctx);
-      break;
-    case "PATCH":
-    case "DELETE":
-      route = managementRequest(ctx, ctx.method, ctx.routePath);
-      break;
-    default:
-      return Effect.succeed(unsupported());
+  if (ctx.listener.name === "site") {
+    return dispatchSite(ctx);
   }
-  return route.pipe(
+  const route = METHOD_ROUTES.get(ctx.method)?.(ctx);
+  if (route === undefined) {
+    return Effect.succeed(unsupported());
+  }
+  // A write is admitted and counted in one step, so a freeze waits for it; reads skip the fence.
+  const fenced = isWrite(ctx)
+    ? Effect.map(ctx.shared.writeFence.admit(route), Option.getOrElse(readOnlyReply))
+    : route;
+  return fenced.pipe(
     Effect.catch((error) =>
       Effect.succeed(error instanceof Early ? error.reply : storeErrorReply(error)),
     ),

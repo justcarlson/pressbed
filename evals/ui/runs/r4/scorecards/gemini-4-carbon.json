@@ -1,0 +1,125 @@
+{
+  "reviewer": "gemini-4-carbon",
+  "model": "gemini-4-carbon",
+  "round": 4,
+  "rubricVersion": "1.0.0",
+  "surfaces": [
+    {
+      "surface": "dashboard",
+      "scores": { "D1": 10.0, "D2": 10.0, "D3": 10.0, "D4": 10.0, "D5": 10.0, "D6": 10.0 },
+      "evidence": {
+        "D1": "Dark and light themes maintain crisp surface hierarchy across header, subnav, collapsible 4-card Favorites deck, and grouped draft rows with restrained amber Disabled and neutral tag pills.",
+        "D2": "Desktop inline descriptions read cleanly, tablet omits stubby description fragments so titles breathe, and mobile/folded rows replace individual tags on the Disabled row with a whole '2 tags' summary chip.",
+        "D3": "All 5 viewports hold strict plumb-line alignment on right-aligned access, version, date, and overflow columns; mobile and folded-portrait view tabs apply a smooth right-edge scroll fade over 'Arch...'.",
+        "D4": "Shared pills, cards, inputs, segmented controls in Display, and faceted tag/repo chips in Filter use one cohesive token system with zero raw browser controls.",
+        "D5": "Command palette (Ctrl K), instant '/' search, Filter/Display popovers, and 44px row overflow targets provide fast keyboard and touch ergonomics.",
+        "D6": "Matches Linear and Vercel Dashboard craft across desktop, tablet, mobile, and both folded viewports with zero visual defects."
+      },
+      "defects": []
+    },
+    {
+      "surface": "dashboard-favorites",
+      "scores": { "D1": 10.0, "D2": 10.0, "D3": 10.0, "D4": 10.0, "D5": 10.0, "D6": 10.0 },
+      "evidence": {
+        "D1": "Active 'Favorites 4' pill tab, gold star icons, and time-grouped sections ('Today 1', 'This week 2', 'This month 1') establish immediate focal clarity without repeating the Favorites card grid.",
+        "D2": "Tabular numerals ('47m', '11h', '4d', 'Nov 21') and tag overflow pills ('+4', '+5', '+1') scan effortlessly on desktop, tablet, and narrow viewports; rows without tags show no empty placeholders.",
+        "D3": "Mobile and folded-portrait apply a clean right-edge fade on 'Arch...' while folded-landscape, tablet, and desktop fit all 5 view tabs comfortably with flush outer gutters.",
+        "D4": "Identical row, badge, tab, and toolbar primitives as the primary dashboard view in both dark and light themes.",
+        "D5": "One-click star toggles, instant filter/display controls, and 44px mobile/tablet row menu buttons meet ergonomic targets.",
+        "D6": "Indistinguishable in restraint and list density from Linear's starred views."
+      },
+      "defects": []
+    },
+    {
+      "surface": "dashboard-empty",
+      "scores": { "D1": 10.0, "D2": 10.0, "D3": 10.0, "D4": 10.0, "D5": 10.0, "D6": 10.0 },
+      "evidence": {
+        "D1": "Centered onboarding panel with subtle border, terminal badge ('>_'), high-contrast 'Connect' CTA, and secondary 'Deploy your own' button anchors the empty workspace cleanly.",
+        "D2": "Concise two-level copy hierarchy paired with a crisp monospace 'npx pressbed connect' pill and accurate 'Shared 23' tab count.",
+        "D3": "Card geometry and internal padding scale cleanly across all 5 viewports, and mobile/folded-portrait preserve the smooth right-edge tab fade on 'Arch...'.",
+        "D4": "Empty-state icon badge, buttons, code pill, and shell chrome adhere strictly to design system tokens.",
+        "D5": "Immediate primary/secondary actions and copy-ready CLI command remove cold-start friction with 44px touch targets on touch viewports.",
+        "D6": "On par with Vercel and Stripe first-run empty states."
+      },
+      "defects": []
+    },
+    {
+      "surface": "connect",
+      "scores": { "D1": 10.0, "D2": 10.0, "D3": 10.0, "D4": 10.0, "D5": 10.0, "D6": 10.0 },
+      "evidence": {
+        "D1": "Two-column desktop layout cleanly separates primary setup cards ('Use this Pressbed', 'Deploy your own') from context cards ('Signed in as', 'Private by default') with balanced elevation.",
+        "D2": "Numbered 1-2-3 steps, 'Default' owner badge, underlined 'npx / uvx / Agent prompt' tabs, and monospace terminal blocks maintain crisp typographic rhythm.",
+        "D3": "Desktop 2-column grid collapses cleanly to a flush single-column stack on tablet, mobile, and folded viewports; narrow command blocks fade smoothly before the copy button.",
+        "D4": "Consistent card radii, step badges, underline tabs, icon-prefixed buttons, and code copy controls across dark and light modes.",
+        "D5": "One-click 10-minute command generator, package-manager tab switching, and 44px copy buttons make CLI and agent onboarding frictionless.",
+        "D6": "Matches Vercel CLI and Stripe webhook setup guides in clarity and polish."
+      },
+      "defects": []
+    },
+    {
+      "surface": "draft-detail",
+      "scores": { "D1": 10.0, "D2": 10.0, "D3": 10.0, "D4": 10.0, "D5": 10.0, "D6": 10.0 },
+      "evidence": {
+        "D1": "Clear visual progression from header CTAs ('Open latest draft', 'Share') to summary metadata cards, full-width 'Version history', and red-tinted 'Danger zone', complemented by clean Audit drawer and Delete modal overlays.",
+        "D2": "Humanized file sizes ('62.5 KB', '1.1 KB', '883 B'), tabular timestamps, monospace git refs ('feature/reliability-review' completely un-truncated on desktop) and SHAs ('a1b8192') scan cleanly.",
+        "D3": "Desktop top columns ('Latest version' + 'Details' left, 'Access' + 'Tags' right) align dead-level at y~528 above full-width 'Version history' and 'Danger zone'; mobile/folded reflow into a 2x2 stats grid and stacked version cards.",
+        "D4": "Status pills ('v5 · Current', 'Sandboxed'), copy input group, slide-over Audit sheet, and typed-confirmation Delete alert dialog use unified system primitives.",
+        "D5": "Destructive delete flow lists exact affected version URLs and requires typing 'delete' to unlock the red CTA; Audit drawer exposes SHA-256 copy in one click.",
+        "D6": "Matches Vercel Deployment Detail and GitHub release/branch tables in precision and trust."
+      },
+      "defects": []
+    },
+    {
+      "surface": "draft-share",
+      "scores": { "D1": 10.0, "D2": 10.0, "D3": 9.9, "D4": 10.0, "D5": 10.0, "D6": 10.0 },
+      "evidence": {
+        "D1": "Both the standalone '/share' card and modal 'share-dialog' overlay separate invite controls, 'People with access' grants, 'General access' scope, and link sharing with clean hierarchy.",
+        "D2": "Initials avatars ('SP', 'PT', 'DW'), principal type labels ('Email', 'Group', 'Workspace'), and plain-English access summary copy communicate permissions unambiguously.",
+        "D3": "Mobile and folded-portrait stack the full URL un-clipped on line 1 above a full-width 'Copy link' CTA and external-open button; standalone desktop/tablet 'max-w-lg' card softly fades the final URL character whereas the modal fits it completely.",
+        "D4": "Custom combobox, role Select triggers, icon buttons, and primary/secondary CTAs share identical focus rings and surface tokens across dark and light modes.",
+        "D5": "Disabled 'Invite' state until selection, inline role switching, 44px revoke ('x') targets, and prominent 'Copy link' button deliver smooth sharing ergonomics.",
+        "D6": "Matches Notion and Linear share dialogs across desktop modal and mobile viewports."
+      },
+      "defects": []
+    },
+    {
+      "surface": "sign-in",
+      "scores": { "D1": 10.0, "D2": 10.0, "D3": 10.0, "D4": 10.0, "D5": 10.0, "D6": 10.0 },
+      "evidence": {
+        "D1": "Minimal centered auth card with crisp 'P' emblem, restrained border contrast, and high-contrast primary 'Sign in with API key' button in both dark and light themes.",
+        "D2": "Clean title, concise subtitle, 'pb_...' placeholder, and inline monospace 'pressbed auth login' helper text maintain tight typographic discipline.",
+        "D3": "Centered cleanly on desktop, tablet, mobile, and folded-portrait, and maintains 20px top and bottom breathing room on 594x368 folded-landscape without hugging viewport edges.",
+        "D4": "Uses standard Card, Label, Input, Button, and inline code primitives with matching theme-color backgrounds.",
+        "D5": "Single-field API key entry with full-width 44px+ submit target and clear terminal login fallback.",
+        "D6": "Matches Linear and Raycast sign-in cards in restraint and finish."
+      },
+      "defects": []
+    },
+    {
+      "surface": "cli-auth",
+      "scores": { "D1": 10.0, "D2": 10.0, "D3": 10.0, "D4": 10.0, "D5": 10.0, "D6": 9.9 },
+      "evidence": {
+        "D1": "Clean separation between 'Create a key' form card and 'Active keys' table card under the active 'API keys' subnav tab.",
+        "D2": "Clear 'API keys' heading, inline 'pressbed auth login' code badge, legible 'Name / Created / Last used' column headers, and calm empty-table copy.",
+        "D3": "Tablet cards now expand to full container width flush with both left and right header gutters, desktop holds an optimal reading width, and mobile/folded-portrait stack the input and 'Generate API key' button full-width.",
+        "D4": "Form input, primary button, card shells, and bordered inner table use standard design-system tokens in dark and light modes.",
+        "D5": "Direct single-field key creation with sensible 'Laptop agent' placeholder and full-height touch targets across viewports.",
+        "D6": "Clean Stripe/Vercel-caliber developer key management surface, with only the empty key state shown in the seeded capture."
+      },
+      "defects": []
+    },
+    {
+      "surface": "cli-activate",
+      "scores": { "D1": 10.0, "D2": 10.0, "D3": 10.0, "D4": 10.0, "D5": 10.0, "D6": 10.0 },
+      "evidence": {
+        "D1": "Focused device-activation card with active blue focus ring on the code input, paired with clear 'Connect' subnav context in dark and light modes.",
+        "D2": "Centered, letter-spaced monospace 'ABCD-EFGH' placeholder and full-measure explanatory subtitle ('Signed in as Pressbed local... Codes expire in 10 minutes.') read clearly.",
+        "D3": "Mobile and folded-portrait subtitle spans the full column width aligned with the card below; input and 'Continue' button stack full-width on narrow portrait viewports and sit inline on folded-landscape, tablet, and desktop.",
+        "D4": "Consistent card container, focus ring token, monospace input styling, and primary button primitive.",
+        "D5": "Pre-focused code input and large 'Continue' target streamline terminal-to-browser device verification.",
+        "D6": "Matches GitHub and Tailscale device-code activation screens in clarity and polish."
+      },
+      "defects": []
+    }
+  ]
+}

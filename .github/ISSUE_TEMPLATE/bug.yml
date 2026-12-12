@@ -60,7 +60,7 @@ body:
       label: Environment
       description: >-
         Give the operating system.
-        Give the Python version for a native or local deployment or the Docker version for a container deployment.
+        Give the Node version for a native or local deployment or the Docker version for a container deployment.
         Give the proxy and Tailscale versions only when the deployment uses those components.
     validations:
       required: true

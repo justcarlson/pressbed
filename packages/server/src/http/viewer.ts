@@ -4,8 +4,7 @@
  * Port of `parse_draft_route`, `serve_viewer`, `serve_preview`, `serve_source`, the top-bar chrome
  * helpers and `audit_view` in `tailplan_server.py`.
  */
-/* oxlint-disable executor/no-redundant-primitive-cast, executor/no-double-cast -- store documents are untyped JSON rows (Doc) */
-import { Brand, HtmlRewriters, PreviewPng } from "@pressbed/core";
+import { Brand, HtmlRewriters, ShareCard } from "@pressbed/core";
 import { Effect } from "effect";
 import { ROLE_RANK, draftRole, sharedRole } from "../store/rbac.ts";
 import type { Grant } from "../store/rbac.ts";
@@ -13,18 +12,24 @@ import type { StoreError } from "../store/errors.ts";
 import { titleFromHtml } from "../store/util.ts";
 import type { Doc } from "../store/util.ts";
 import { stop } from "./context.ts";
+import type { PreviewRendererVersion } from "./preview-card.ts";
 import type { Ctx, Early, Reply, Who } from "./context.ts";
-import { parseQs, unquoteStrict } from "./pyurl.ts";
+import { parseQs, unquoteStrict } from "@pressbed/themes/pyurl";
 import {
   document,
   draftRedirect,
   json,
+  jsonError,
+  PRIVATE_NO_STORE,
+  rateLimited,
+  SHARE_CARD_VARY,
   storageUnavailable,
   unauthorized,
   urlHostname,
   viewRedirect,
 } from "./reply.ts";
 import {
+  asGrant,
   asIdentity,
   apiIdentity,
   auditEvent,
@@ -65,17 +70,17 @@ export const parseDraftRoute = (path: string): DraftRoute | undefined => {
     }
     segments.push(decoded);
   }
-  if (segments.length < 2 || segments[0] !== "d" || !DRAFT_REF_RE.test(segments[1] as string)) {
+  if (segments.length < 2 || segments[0] !== "d" || !DRAFT_REF_RE.test(String(segments[1]))) {
     return undefined;
   }
-  const ref = (segments[1] as string).toLowerCase();
+  const ref = String(segments[1]).toLowerCase();
   let parts = segments.slice(2);
   let version: number | undefined;
   if (parts.length > 0 && parts[0] === "v") {
-    if (parts.length < 2 || !/^[1-9][0-9]{0,8}$/.test(parts[1] as string)) {
+    if (parts.length < 2 || !/^[1-9][0-9]{0,8}$/.test(String(parts[1]))) {
       return undefined;
     }
-    version = Number.parseInt(parts[1] as string, 10);
+    version = Number.parseInt(String(parts[1]), 10);
     parts = parts.slice(2);
   }
   let rawAlias = false;
@@ -139,9 +144,7 @@ const chromeMode = (
     if (identity === undefined || identity["policyMatched"] !== true) {
       return undefined; // An anonymous reader or a tailnet guest gets no bar.
     }
-    const grants = (yield* ctx.shared.store.listGrants(
-      String(draft["draftId"]),
-    )) as unknown as ReadonlyArray<Grant>;
+    const grants = (yield* ctx.shared.store.listGrants(String(draft["draftId"]))).map(asGrant);
     const role = draftRole(asIdentity(identity), draft, grants, ctx.shared.config.auth);
     if (role === null) {
       return undefined;
@@ -189,7 +192,7 @@ export const draftChrome = (
   });
 
 /** Record a `draft.view` event for a reader. */
-const auditView = (
+export const auditView = (
   ctx: Ctx,
   identity: Who,
   source: string,
@@ -219,6 +222,45 @@ const storage = <A>(
   Effect.catchTag(effect as Effect.Effect<A, StoreError | Early>, "StorageError", () =>
     stop(storageUnavailable()),
   ) as Effect.Effect<A, Early | StoreError>;
+
+export interface BuildShareCardOptions {
+  readonly title: string;
+  readonly version: number;
+  readonly versioned: boolean;
+  readonly multiPage: boolean;
+  readonly shareRoute: boolean;
+  /** The server's renderer. It goes on `imageUrl` as `?card=`, so a swap busts unfurl caches. */
+  readonly rendererVersion: PreviewRendererVersion;
+}
+
+/** Build canonical share-card metadata for `/d/<ref>` and `/d/<ref>/share`. */
+export const buildShareCard = (
+  ctx: Pick<Ctx, "baseUrl">,
+  draft: Doc,
+  options: BuildShareCardOptions,
+): ShareCard.ShareCard => {
+  const draftId = String(draft["draftId"]);
+  const base = ctx.baseUrl.replace(/\/+$/, "");
+  const refForUrl = str(draft["slug"]) || draftId;
+  const root = `${base}/d/${refForUrl}`;
+  const idRoot = `${base}/d/${draftId}`;
+  const imageUrl = `${idRoot}/v/${options.version}/preview.png?card=${options.rendererVersion}`;
+  const suffix = options.multiPage ? "/" : "";
+  const url = options.shareRoute
+    ? options.versioned
+      ? `${idRoot}/v/${options.version}/share`
+      : `${root}/share`
+    : options.versioned
+      ? `${idRoot}/v/${options.version}${suffix}`
+      : `${root}${suffix}`;
+  const description = str(draft["description"])?.trim();
+  return {
+    title: options.title,
+    url,
+    imageUrl,
+    ...(description !== undefined && description !== "" ? { description } : {}),
+  };
+};
 
 /** `serve_viewer`: one draft page. */
 export const serveViewer = (
@@ -277,6 +319,17 @@ export const serveViewer = (
             version,
             versioned: route.version !== undefined,
           });
+      const shareCard =
+        !route.rawAlias && route.pagePath === "" && !chromeBypassed(ctx)
+          ? buildShareCard(ctx, draft, {
+              title,
+              version,
+              versioned: route.version !== undefined,
+              multiPage,
+              shareRoute: false,
+              rendererVersion: ctx.shared.config.previewRenderer,
+            })
+          : undefined;
       return document(doc, {
         draftId,
         version,
@@ -284,6 +337,7 @@ export const serveViewer = (
         cookies: credentials.cookies,
         viewToken: credentials.viewToken,
         chrome,
+        shareCard,
       });
     }),
   );
@@ -306,6 +360,9 @@ export const servePreview = (
       if (page === undefined || page.doc === null) {
         return notFoundReply(ctx);
       }
+      if (match.kind === "share" && ctx.routePath.endsWith("/")) {
+        return draftRedirect(ctx, ctx.routePath.slice(0, -1), ctx.query);
+      }
       const { draft, version, doc, allowScripts } = page;
       const { identity, source } = gate;
       const draftId = String(draft["draftId"]);
@@ -313,18 +370,25 @@ export const servePreview = (
         yield* auditView(ctx, identity, source, draftId, version, match.kind);
       }
       const record = page.record ?? {};
-      const title =
-        version === draft["latestVersionNumber"]
-          ? String(draft["title"])
-          : titleFromHtml(doc, str(record["filename"]));
+      const isLatest = version === draft["latestVersionNumber"];
+      const title = isLatest ? String(draft["title"]) : titleFromHtml(doc, str(record["filename"]));
       if (match.kind === "preview.png") {
-        const raw = PreviewPng.previewPng(title, urlHostname(ctx.baseUrl) ?? "Pressbed");
+        // The draft description belongs to the latest version only, like the draft title. Neither
+        // the workspace nor the visibility ever reaches a card.
+        const subtitle = isLatest ? str(draft["description"])?.trim() : undefined;
+        const raw = yield* ctx.shared.previewCard.render({
+          title,
+          host: urlHostname(ctx.baseUrl) ?? "Pressbed",
+          subtitle,
+          versionLabel: `v${version}`,
+        });
         return {
           status: 200,
           headers: [
             ["Content-Type", "image/png"],
             ["Content-Length", String(raw.length)],
-            ["Cache-Control", "private, no-store"],
+            PRIVATE_NO_STORE,
+            SHARE_CARD_VARY,
             ["X-Content-Type-Options", "nosniff"],
             ["Referrer-Policy", "no-referrer"],
             ["Content-Security-Policy", "default-src 'none'"],
@@ -333,26 +397,29 @@ export const servePreview = (
           body: raw,
         };
       }
-      const base = ctx.baseUrl.replace(/\/+$/, "");
-      const refForUrl = str(draft["slug"]) || draftId;
-      const root = `${base}/d/${refForUrl}`;
-      const idRoot = `${base}/d/${draftId}`;
-      const imageUrl = `${idRoot}/v/${version}/preview.png`;
-      const shareUrl =
-        match.version !== undefined ? `${idRoot}/v/${version}/share` : `${root}/share`;
-      const credentials = viewCredentials(ctx, identity, source, draftId, isMultiPage(record));
+      const multiPage = isMultiPage(record);
+      const credentials = viewCredentials(ctx, identity, source, draftId, multiPage);
       const chrome = yield* draftChrome(ctx, draft, identity, {
         title,
         version,
         versioned: match.version !== undefined,
       });
-      return document(HtmlRewriters.previewDocument(doc, title, imageUrl, shareUrl), {
+      const shareCard = buildShareCard(ctx, draft, {
+        title,
+        version,
+        versioned: match.version !== undefined,
+        multiPage,
+        shareRoute: true,
+        rendererVersion: ctx.shared.config.previewRenderer,
+      });
+      return document(doc, {
         draftId,
         version,
         allowInlineScripts: allowScripts,
         cookies: credentials.cookies,
         viewToken: credentials.viewToken,
         chrome,
+        shareCard,
       });
     }),
   );
@@ -364,9 +431,7 @@ export const serveSource = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early |
       const { store, rateLimiter, config } = ctx.shared;
       const wait = yield* rateLimiter.allow(`source-ip:${ctx.sourceIp}`, config.uploadIpLimit);
       if (wait > 0) {
-        return json(429, { ok: false, error: "Rate limit exceeded." }, [
-          ["Retry-After", String(wait)],
-        ]);
+        return rateLimited(wait);
       }
       if (ctx.header("Authorization") && (yield* apiIdentity(ctx)) === undefined) {
         return unauthorized();
@@ -375,7 +440,7 @@ export const serveSource = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early |
       const accountId = identity === undefined ? null : String(identity["accountId"]);
       const source = yield* store.getSource(ref, accountId);
       if (source === undefined) {
-        return json(404, { ok: false, error: "Draft not found." });
+        return jsonError(404, "Draft not found.");
       }
       if (identity !== undefined) {
         yield* auditEvent(ctx, "draft.source", identity, "draft", String(source["draftId"]));

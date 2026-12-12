@@ -1,15 +1,11 @@
-/** Shared test helpers: temp folders, audit capture, a Store layer, and the Python oracle. */
+/** Shared test helpers: temp folders, audit capture, a Store layer, and the committed Python-written seed folder. */
 import { NodeServices } from "@effect/platform-node";
 import { Effect, Layer, Schema, type Scope } from "effect";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Audit, AuditSink, layer as auditLayer } from "@pressbed/core/audit";
 import { Store } from "../../src/store/store.ts";
-
-export const REPO_ROOT = join(import.meta.dirname, "..", "..", "..", "..");
-const ORACLE = join(import.meta.dirname, "py_store_oracle.py");
 
 export const BASE = "http://127.0.0.1:8080";
 
@@ -51,19 +47,30 @@ export const auditCapture = (): AuditCapture => {
 export const storeLayer = (dataDir: string, capture: AuditCapture = auditCapture()) =>
   Store.layer(dataDir).pipe(Layer.provide(Layer.mergeAll(capture.layer, NodeServices.layer)));
 
-const OracleJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
-const decodeOracle = Schema.decodeUnknownSync(OracleJson);
+const SeedInfo = Schema.Struct({
+  draftId: Schema.String,
+  docsId: Schema.String,
+  otherId: Schema.String,
+  alphaV1Sha: Schema.String,
+  alphaV2Sha: Schema.String,
+  key: Schema.Struct({ token: Schema.String }),
+  session: Schema.String,
+  device: Schema.Struct({ deviceCode: Schema.String, userCode: Schema.String }),
+  connect: Schema.Unknown,
+  seededAtMs: Schema.Finite,
+});
+export type Seed = typeof SeedInfo.Type;
+const decodeSeed = Schema.decodeUnknownSync(Schema.fromJsonString(SeedInfo));
 
-/** Run one mode of the Python oracle and parse its JSON output. */
-export const python = (
-  mode: string,
-  dataDir: string,
-  args: unknown = {},
-): Record<string, unknown> =>
-  decodeOracle(
-    execFileSync("python3", [ORACLE, REPO_ROOT, mode, dataDir], {
-      encoding: "utf8",
-      input: JSON.stringify(args),
-      maxBuffer: 64 * 1024 * 1024,
-    }),
-  );
+const SEED_DIR = join(import.meta.dirname, "..", "fixtures", "seed");
+
+/**
+ * Copy the committed data folder that the retired Python server wrote (at tag `pre-prune-2026-12`)
+ * to `dataDir`. It holds three drafts, grants, a key, a session, a device code and an audit row.
+ * Their ids and secrets are in the returned seed. Set `TestClock` to `seededAtMs` plus a little,
+ * so that none of them has expired.
+ */
+export const copySeed = (dataDir: string): Seed => {
+  cpSync(join(SEED_DIR, "data"), dataDir, { recursive: true });
+  return decodeSeed(readFileSync(join(SEED_DIR, "seed.json"), "utf8"));
+};

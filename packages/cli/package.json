@@ -1,0 +1,32 @@
+{
+  "name": "@pressbed/cli",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pressbed command line: connect, publish, manage drafts and scaffold a pod. Bundled into npm/bin/pressbed.mjs.",
+  "license": "MIT",
+  "bin": {
+    "pressbed": "./src/bin.ts"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/main.ts"
+  },
+  "scripts": {
+    "build": "node build.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.2.0",
+    "@pressbed/core": "workspace:*",
+    "@pressbed/public-share": "workspace:*",
+    "@pressbed/themes": "workspace:*",
+    "@pressbed/ui": "workspace:*",
+    "effect": "4.2.0"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.2.0",
+    "esbuild": "0.28.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

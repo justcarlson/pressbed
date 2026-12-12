@@ -9,18 +9,24 @@ import { Effect } from "effect";
 import { randomBytes } from "node:crypto";
 import type { StoreError } from "../../store/errors.ts";
 import type { Doc } from "../../store/util.ts";
-import { truthy } from "../../store/util.ts";
-import { renderLogin } from "../../web/page.ts";
+import { asString, truthy } from "../../store/util.ts";
+import { scopeMaySignIn } from "../scope.ts";
+import { renderSignIn } from "../../ui/document.ts";
+import { pageReply } from "../../ui/reply.ts";
+import { themeOf } from "../../ui/session.ts";
 import { stop } from "../context.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
-import { html, json, redirect, unauthorized } from "../reply.ts";
+import { jsonError, rateLimited, redirect, unauthorized } from "../reply.ts";
 import { DASHBOARD_THEMES, readSigned, safeNextPath, signedValue } from "../security.ts";
 import {
   auditEvent,
   cookieHeader,
   cookieValue,
+  expiredSessionCookies,
+  hostCookieApplies,
   loginAllowed,
   nowSeconds,
+  sessionCookieName,
   tailscaleIdentity,
   tailscaleLogin,
   validForm,
@@ -56,9 +62,7 @@ export const rateAllowed = (
   Effect.gen(function* () {
     const wait = yield* ctx.shared.rateLimiter.allow(key, maximum, window);
     if (wait > 0) {
-      return yield* stop(
-        json(429, { ok: false, error: "Rate limit exceeded." }, [["Retry-After", String(wait)]]),
-      );
+      return yield* stop(rateLimited(wait));
     }
   });
 
@@ -113,37 +117,41 @@ export const startSession = (
       detail: { method },
     });
     return redirect(ctx, safeNextPath(nextPath), [
-      cookieHeader(ctx, Brand.SESSION_COOKIE, signedValue(value, ctx.shared.sessionSecret), ttl),
+      cookieHeader(ctx, sessionCookieName(ctx), signedValue(value, ctx.shared.sessionSecret), ttl),
+      ...expiredSessionCookies(ctx, sessionCookieName(ctx)),
       ...(options.extraCookies ?? []),
     ]);
   });
 
 /** `GET /auth/sign-in`: the login page, with a signed CSRF cookie (`sign_in_page`). */
-export const signInPage = (ctx: Ctx, nextPath: unknown = "/dashboard"): Reply => {
-  const { auth } = ctx.shared.config;
-  const state = { csrf: tokenHex(24), expires: nowSeconds() + LOGIN_TTL };
-  const cookie = cookieHeader(
-    ctx,
-    LOGIN_COOKIE,
-    signedValue(state, ctx.shared.sessionSecret),
-    LOGIN_TTL,
-  );
-  const identity = tailscaleLogin(ctx);
-  const offerTailscale =
-    identity !== undefined &&
-    TAILSCALE_LOGIN_RE.test(identity.login.trim().toLowerCase()) &&
-    loginAllowed(ctx, identity.login) &&
-    auth.modes.includes("tailscale");
-  const body = renderLogin(ctx.baseUrl, state.csrf, safeNextPath(nextPath), offerTailscale, {
-    apiKey: auth.modes.includes("api_key"),
-    oidc: auth.modes.includes("oidc") && ctx.shared.oidc !== undefined,
-    theme: webTheme(ctx),
+export const signInPage = (ctx: Ctx, nextPath: unknown = "/dashboard"): Effect.Effect<Reply> =>
+  Effect.gen(function* () {
+    const { auth } = ctx.shared.config;
+    const state = { csrf: tokenHex(24), expires: nowSeconds() + LOGIN_TTL };
+    const cookie = cookieHeader(
+      ctx,
+      LOGIN_COOKIE,
+      signedValue(state, ctx.shared.sessionSecret),
+      LOGIN_TTL,
+    );
+    const identity = tailscaleLogin(ctx);
+    const offerTailscale =
+      identity !== undefined &&
+      TAILSCALE_LOGIN_RE.test(identity.login.trim().toLowerCase()) &&
+      loginAllowed(ctx, identity.login) &&
+      auth.modes.includes("tailscale");
+    // Static markup only: no script, no state, so the page keeps `script-src 'none'`.
+    const page = yield* renderSignIn(ctx.baseUrl, themeOf(webTheme(ctx)), {
+      csrf: state.csrf,
+      next: safeNextPath(nextPath),
+      tailscale: offerTailscale,
+      apiKey: auth.modes.includes("api_key"),
+      oidc: auth.modes.includes("oidc") && ctx.shared.oidc !== undefined,
+    });
+    return pageReply(200, page, { web: true, cookie });
   });
-  return html(200, body, { web: true, cookie });
-};
 
-const forbidden = (error: string): Effect.Effect<never, Early> =>
-  stop(json(403, { ok: false, error }));
+const forbidden = (error: string): Effect.Effect<never, Early> => stop(jsonError(403, error));
 
 /** `POST /auth/sign-in`: an API key or the Tailscale login starts a session. */
 export const signIn = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
@@ -174,9 +182,22 @@ export const signIn = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
       }
       const token = payload["token"];
       identity =
-        typeof token === "string" ? yield* store.authenticate(token, ctx.shared.token) : undefined;
+        typeof token === "string"
+          ? yield* store.authenticate(
+              token,
+              ctx.shared.token,
+              !(yield* ctx.shared.writeFence.isReadOnly),
+            )
+          : undefined;
       methodName =
         identity !== undefined && identity["apiKeyId"] === "bootstrap" ? "bootstrap" : "api_key";
+      if (identity !== undefined && !scopeMaySignIn(asString(identity["apiKeyScope"]))) {
+        yield* auditEvent(ctx, "auth.denied", null, null, null, {
+          outcome: "denied",
+          detail: { method: "api_key", reason: "key_scope" },
+        });
+        return yield* forbidden("This API key cannot sign in to the web.");
+      }
       if (identity !== undefined && truthy(identity["apiKeyExpiresAt"])) {
         yield* auditEvent(ctx, "auth.denied", null, null, null, {
           outcome: "denied",
@@ -212,6 +233,7 @@ export const signOut = (ctx: Ctx, session: Doc): Effect.Effect<Reply, StoreError
     return redirect(ctx, "/", [
       cookieHeader(ctx, Brand.SESSION_COOKIE, "", 0),
       cookieHeader(ctx, Brand.LEGACY_SESSION_COOKIE, "", 0),
+      ...(hostCookieApplies(ctx) ? [cookieHeader(ctx, Brand.HOST_SESSION_COOKIE, "", 0)] : []),
       viewCookieHeader(ctx, "", 0),
       viewCookieHeader(ctx, "", 0, true),
     ]);

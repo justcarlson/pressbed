@@ -6,9 +6,82 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
-- Move the repository, container image, and default Connect specs to `BrightEra/pressbed` (#103).
-  `pressbed init` now uses `ghcr.io/brightera/pressbed:latest`, and default Connect commands point to `BrightEra/pressbed`.
-  The container workflow stops pushing `ghcr.io/justcarlson/tailplan` tags; older pinned digests remain pullable.
+- Add file and media drafts.
+  Schema v5 adds a file kind and content-addressed blob storage.
+  The server serves a file at `/f/<id>` with byte ranges (HTTP 206), so a browser can seek in a video.
+  A sweep removes blobs that no draft uses.
+- Add `pressbed put`, `get`, `trash`, `restore` and `purge`.
+  `put` skips the upload when the server holds the file, and sends a file over 8 MiB in resumable parts.
+  `get` checks the SHA-256 of each download and never overwrites a file.
+  A trashed draft leaves public routes until you restore it or purge it.
+- Add API key scopes `ro`, `rw` and `worker`.
+  `pressbed keys create NAME --scope ro|worker|rw` sets the scope. The default is `rw`.
+  A `ro` or `worker` key cannot sign in to the web pages or export a snapshot.
+- Add the `PRESSBED_AGENT` variable.
+  The command line sends it as the uploader of a file. The default is `user@host`.
+- Add active sites.
+  `pressbed site put DIR` publishes a folder as one site draft in one atomic call.
+  It skips a link that leaves the folder, a secret file and a text file that holds a secret.
+  `--strict` stops with exit code 2 before any upload. `--dry-run` sends nothing.
+- Add the site listener.
+  `PRESSBED_SITE_HOST`, `PRESSBED_SITE_PORT`, `PRESSBED_SITE_BASE_URL` and `PRESSBED_SITE_SANDBOX_MODE` turn it on.
+  It drops cookies, sets none, and answers only `/s/...` and `/healthz`.
+  A signed link of two hours opens a site. A page without a link needs sign-in.
+  Each page gets a CSP sandbox, so site scripts cannot reach the control origin.
+- Add `GET /api/drafts/:ref/files`, `GET /api/drafts/:ref/site-url` and `POST /api/sites`.
+- Harden the session cookie.
+  An HTTPS server at the root path now uses the `__Host-pressbed_session` name.
+  The server rejects a session if any copy of the cookie is not valid.
+- Add the ingest pipeline and `pressbed worker`.
+  The server queues steps for each new draft: `probe`, `thumb`, `site_shot`, `transcript`, `summary` and `index`.
+  The dashboard shows `Pipeline N/N`. A worker key (scope `worker`) claims jobs, keeps a lease and uploads posters, thumbnails and site shots.
+  `pressbed worker` needs only Node. It uses ffmpeg, ffprobe and Chromium when they exist, and skips a step when one is missing.
+  `pressbed reindex REF` queues the pipeline again. The repository adds a hardened systemd unit and a `worker` compose profile.
+
+## 0.7.0 - 2026-12-10
+
+- Run the server in a hardened container, with a `compose.yaml` quickstart.
+  The container is non-root, read-only and has no capabilities.
+  The server makes a token in `$DATA_DIR/token` (mode `0600`) on first start.
+  One variable, `PRESSBED_PUBLIC_HOST`, sets the public share host.
+  `PRESSBED_ADMIN_EMAILS` and `PRESSBED_VIEWER_EMAILS` set the first roles.
+  `packages/core/env-contract.json` lists every `PRESSBED_*` variable.
+  The Worker `/healthz` route now returns the build ID.
+- Add self-hosting guides.
+  The `README.md` has three tracks: local, proxy and Tailscale.
+  `docs/deploy.md`, `docs/cloudflare.md`, `docs/auth-oidc.md` and `docs/public-sharing.md` cover each setup.
+  `examples/rbac-policy.example.json` shows a role policy.
+  The guides use `npx -y pressbed` and the `0.7.0` image tag.
+- Ship the CLI as pure TypeScript.
+  `@pressbed/cli` builds to one standalone file, `npm/bin/pressbed.mjs`, with no run-time dependency.
+  The file serves the `pressbed`, `tailplan` and `tailplan-share` commands.
+  `pressbed init --mode local|proxy|tailscale|cloudflare` scaffolds a pod.
+  `pressbed public init` sets up public sharing.
+  The Python CLI and the old SSH bridge scripts are gone.
+- Add safety tests and cut dead code.
+  `fast-check` tests hold the safety rules of the server before any change.
+  New `oxlint` rules block low-value code.
+  A chartered, 8-rung deletion climb removed 4,543 source lines and 1,311 branches.
+  It cut slop by 84.7% across all 7 shipping packages.
+
+- Retire the Python CLI (#165).
+  The `pressbed` command is now only the npm package, which is pure TypeScript.
+  The Python client, `tailplan_ui`, the shell installers, `pyproject.toml` and `uv.lock` are gone.
+  The release no longer publishes to PyPI, and CI has no Python CLI job.
+  A black-box suite runs `node npm/bin/pressbed.mjs` against a real server and holds its output to a recorded contract.
+- Make `pressbed-v2` the default share-card renderer, with the "Cobalt Framed" layout (#132).
+  The `og:image` and `twitter:image` URLs now end in `?card=pressbed-v2`, so link previews fetch the new card.
+  Set `PRESSBED_PREVIEW_RENDERER=classic-v1` on the server to go back to the old card.
+  The `?card=` value in a request never picks the renderer.
+- Retire the Python server and its 28,000 lines of tests (#104).
+  The Node server in `packages/server` is the only server.
+  A black-box suite runs the real server and checks upload, CSP, mXSS, sign-in, role and sharing rules.
+  The native installer, the `systemd` unit and the Python `pressbed-server` entry point are gone.
+  Tag `pre-prune-2026-12` keeps them.
+  The Python package keeps only the CLI.
+  CI has no test-count minimum: it rejects a skipped test and an empty run.
+  A pull request runs a fast `lint` job and a fast `node` job.
+  The CLI job and the container job run only when the change can affect them.
 - Rename the CLI, packages, skill and docs to Pressbed (#89).
   The Python and npm package is `pressbed`, with only the `pressbed` and `pressbed-server` commands.
   `pressbed init` scaffolds a Pressbed pod, and `pressbed skill install` writes `~/.agents/skills/pressbed/SKILL.md`.

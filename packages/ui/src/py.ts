@@ -169,17 +169,3 @@ export const isSpaceChar = (ch: string): boolean => SPACE_ONE.test(ch);
 
 /** Python `str.strip()` with no arguments. */
 export const pyStrip = (text: string): string => text.replace(SPACE_EDGES, "");
-
-/** Python `str.splitlines()`. */
-export const splitLines = (text: string): ReadonlyArray<string> => {
-  const out: Array<string> = [];
-  // oxlint-disable-next-line no-control-regex
-  const re = /\r\n|[\n\r\u000b\u000c\u001c\u001d\u001e\u0085\u2028\u2029]/gu;
-  let at = 0;
-  for (const m of text.matchAll(re)) {
-    out.push(text.slice(at, m.index));
-    at = m.index + m[0].length;
-  }
-  if (at < text.length) out.push(text.slice(at));
-  return out;
-};

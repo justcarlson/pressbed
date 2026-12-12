@@ -4,22 +4,24 @@
  * Port of `Handler.session`, `with_roles`, `view_identity`, `draft_viewer`, `gate_draft`,
  * `passive_tailscale_identity` and the cookie helpers of `tailplan_server.py`.
  */
-/* oxlint-disable executor/no-redundant-primitive-cast, executor/no-double-cast -- store documents are untyped JSON rows (Doc) */
 import { Brand, Schemas } from "@pressbed/core";
-import { Effect, Option } from "effect";
+import { Clock, Effect, Option } from "effect";
 import { draftRole } from "../store/rbac.ts";
 import type { Grant, Identity } from "../store/rbac.ts";
+import { PermissionDenied } from "../store/errors.ts";
 import type { StoreError } from "../store/errors.ts";
-import { cleanText } from "../store/util.ts";
+import { asString, cleanText } from "../store/util.ts";
+import { scopeAllows } from "./scope.ts";
 import type { Doc } from "../store/util.ts";
 import { notFound } from "../web/home.ts";
 import { stop } from "./context.ts";
 import type { Ctx, Early, Who } from "./context.ts";
-import { parseQs, unquote, unquotePlus } from "./pyurl.ts";
-import { html, json, prefixOf, signInRedirect, urlOrigin, urlScheme } from "./reply.ts";
+import { parseQs, unquote, unquotePlus } from "@pressbed/themes/pyurl";
+import { html, jsonError, prefixOf, signInRedirect, urlOrigin, urlScheme } from "./reply.ts";
 import {
   VIEW_TOKEN_TTL,
   constantTimeEqual,
+  parseCookieValues,
   parseCookies,
   purposeSecret,
   readSigned,
@@ -43,14 +45,65 @@ const asDoc = (value: unknown): Doc =>
 
 // --- Cookies and keys --------------------------------------------------------------------------
 
+/** All `Cookie` header lines joined per RFC 9110, or `undefined` when absent. */
+const allCookieHeaders = (ctx: Ctx): string | undefined => {
+  const all = ctx.headerAll("Cookie");
+  return all.length === 0 ? undefined : all.join("; ");
+};
+
 /** The cookie `name`, else the non-empty legacy cookie `legacy`, else `""`. */
 export const cookieValue = (ctx: Ctx, name: string, legacy?: string): string => {
-  const cookies = parseCookies(ctx.header("Cookie"));
+  const cookies = parseCookies(allCookieHeaders(ctx));
   if (legacy === undefined) {
     return cookies[name] ?? "";
   }
   return Option.getOrElse(Brand.resolveCookie(cookies, name, legacy), () => "");
 };
+
+/** True when the session cookie can carry the `__Host-` prefix: HTTPS, and no path prefix. */
+export const hostCookieApplies = (ctx: Pick<Ctx, "baseUrl">): boolean =>
+  urlScheme(ctx.baseUrl) === "https" && prefixOf(ctx.baseUrl) === "";
+
+/** The name that a new session cookie gets. */
+export const sessionCookieName = (ctx: Pick<Ctx, "baseUrl">): string =>
+  hostCookieApplies(ctx) ? Brand.HOST_SESSION_COOKIE : Brand.SESSION_COOKIE;
+
+/** Every session cookie name, newest first. */
+const SESSION_COOKIE_NAMES = [
+  Brand.HOST_SESSION_COOKIE,
+  Brand.SESSION_COOKIE,
+  Brand.LEGACY_SESSION_COOKIE,
+] as const;
+
+/** The non-empty values of every occurrence of every session cookie name. */
+const sessionCookieValues = (ctx: Ctx): ReadonlyArray<string> => {
+  const all = parseCookieValues(allCookieHeaders(ctx));
+  return SESSION_COOKIE_NAMES.flatMap((name) => all[name] ?? []).filter((value) => value !== "");
+};
+
+/** True when the request carries any session cookie, valid or not. */
+export const hasSessionCookie = (ctx: Ctx): boolean => sessionCookieValues(ctx).length > 0;
+
+/**
+ * The verified session cookie payload, or `undefined`. A browser sends every cookie that matches,
+ * so a sibling host can plant a second one (cookie tossing). Any occurrence that is forged,
+ * expired or different from the others rejects the session. The legacy names work only while
+ * every occurrence is valid and equal.
+ */
+const verifiedSessionCookie = (ctx: Ctx, secret: string): Doc | undefined => {
+  const values = sessionCookieValues(ctx);
+  const first = values[0];
+  if (first === undefined || values.some((value) => value !== first)) {
+    return undefined;
+  }
+  return readSigned(first, secret);
+};
+
+/** The `Set-Cookie` values that expire the session cookie names other than `keep`. */
+export const expiredSessionCookies = (ctx: Ctx, keep: string): ReadonlyArray<string> =>
+  SESSION_COOKIE_NAMES.filter(
+    (name) => name !== keep && (name !== Brand.HOST_SESSION_COOKIE || hostCookieApplies(ctx)),
+  ).map((name) => cookieHeader(ctx, name, "", 0));
 
 export const purposeKey = (ctx: Ctx, purpose: string): string =>
   purposeSecret(ctx.shared.sessionSecret, purpose);
@@ -115,7 +168,7 @@ export const relativeTarget = (ctx: Ctx): string => {
 
 /** The 404 page, with a sign-in link for a reader who is not signed in. */
 export const notFoundReply = (ctx: Ctx) => {
-  const signedIn = cookieValue(ctx, Brand.SESSION_COOKIE, Brand.LEGACY_SESSION_COOKIE) !== "";
+  const signedIn = hasSessionCookie(ctx);
   return html(
     404,
     notFound(signedIn ? undefined : `${ctx.baseUrl.replace(/\/+$/, "")}/auth/sign-in`),
@@ -133,19 +186,22 @@ export const auditEvent = (
   targetId?: string | null,
   options: { readonly outcome?: string; readonly detail?: Doc } = {},
 ): Effect.Effect<void> =>
-  ctx.shared.store
-    .audit({
-      event,
-      actor: actor as never,
-      targetType: targetType ?? null,
-      targetId: targetId ?? null,
-      outcome: options.outcome ?? "success",
-      detail: { sourceIp: ctx.sourceIp, ...options.detail },
-    })
-    .pipe(
-      Effect.asVoid,
-      Effect.catch(() => Effect.void),
-    );
+  Effect.flatMap(ctx.shared.writeFence.isReadOnly, (fenced) =>
+    ctx.shared.store
+      .audit({
+        event,
+        actor: actor as never,
+        targetType: targetType ?? null,
+        targetId: targetId ?? null,
+        outcome: options.outcome ?? "success",
+        detail: { sourceIp: ctx.sourceIp, ...options.detail },
+        persist: !fenced,
+      })
+      .pipe(
+        Effect.asVoid,
+        Effect.catch(() => Effect.void),
+      ),
+  );
 
 // --- Tailscale ---------------------------------------------------------------------------------
 
@@ -265,7 +321,8 @@ export const tailscaleIdentity = (
       return undefined;
     }
     const account = yield* store.identityAccount(login, name, owner);
-    if (!isOwner) {
+    // The passive Tailscale login writes a principal row on a GET: the READ_ONLY fence skips it.
+    if (!isOwner && !(yield* ctx.shared.writeFence.isReadOnly)) {
       roles = roles ?? policy.openRoles();
       yield* store.upsertPrincipal({
         issuer: "tailscale",
@@ -285,12 +342,32 @@ export const tailscaleIdentity = (
 
 // --- Identity ----------------------------------------------------------------------------------
 
+/** A grant row of the store as a typed `Grant`. */
+export const asGrant = (doc: Doc): Grant => ({
+  type: asString(doc["type"]) ?? "",
+  value: asString(doc["value"]) ?? "",
+  role: asString(doc["role"]) ?? "",
+  ...(typeof doc["displayName"] === "string" ? { displayName: doc["displayName"] } : {}),
+});
+
 /** The Bearer key's identity, or `undefined`. */
 export const apiIdentity = (ctx: Ctx): Effect.Effect<Doc | undefined, StoreError> => {
   const match = /^Bearer\s+(\S+)$/i.exec(ctx.header("Authorization") ?? "");
-  return match === null
-    ? Effect.succeed(undefined)
-    : ctx.shared.store.authenticate(match[1] as string, ctx.shared.token);
+  if (match === null) {
+    return Effect.succeed(undefined);
+  }
+  const [, token = ""] = match;
+  // A fenced server must not write, so it skips the "last used" stamp.
+  return Effect.flatMap(ctx.shared.writeFence.isReadOnly, (fenced) =>
+    Effect.flatMap(ctx.shared.store.authenticate(token, ctx.shared.token, !fenced), (identity) =>
+      identity !== undefined &&
+      !scopeAllows(str(identity["apiKeyScope"]) ?? "rw", ctx.method, ctx.routePath)
+        ? Effect.fail(
+            new PermissionDenied({ message: "This API key's scope does not allow that request." }),
+          )
+        : Effect.succeed(identity),
+    ),
+  );
 };
 
 /** Add the instance role, workspace roles and verified email to an identity. */
@@ -384,10 +461,7 @@ export const withRoles = (
 export const session = (ctx: Ctx): Effect.Effect<Who | undefined, StoreError> =>
   Effect.gen(function* () {
     const { store, sessionSecret } = ctx.shared;
-    const raw = readSigned(
-      cookieValue(ctx, Brand.SESSION_COOKIE, Brand.LEGACY_SESSION_COOKIE),
-      sessionSecret,
-    );
+    const raw = verifiedSessionCookie(ctx, sessionSecret);
     if (
       raw === undefined ||
       !(["accountId", "apiKeyId", "csrf"] as const).every((field) => typeof raw[field] === "string")
@@ -395,12 +469,12 @@ export const session = (ctx: Ctx): Effect.Effect<Who | undefined, StoreError> =>
       return undefined;
     }
     let value: Doc = raw;
-    const accountId = value["accountId"] as string;
+    const accountId = String(value["accountId"]);
     const account = yield* store.account(accountId);
     if (account === undefined) {
       return undefined;
     }
-    const keyId = value["apiKeyId"] as string;
+    const keyId = String(value["apiKeyId"]);
     if ("sid" in value || keyId === "oidc") {
       const sid = str(value["sid"]);
       const record = sid === undefined ? undefined : yield* store.sessionRecord(sid);
@@ -408,7 +482,7 @@ export const session = (ctx: Ctx): Effect.Effect<Who | undefined, StoreError> =>
         record === undefined ||
         record["accountId"] !== accountId ||
         record["epoch"] !== value["epoch"] ||
-        !constantTimeEqual(String(record["csrf"]), value["csrf"] as string)
+        !constantTimeEqual(String(record["csrf"]), String(value["csrf"]))
       ) {
         return undefined;
       }
@@ -464,7 +538,7 @@ export const viewIdentity = (
     }
     if (ctx.method === "GET" || ctx.method === "HEAD") {
       const tokens = parseQs(ctx.query)["tv"] ?? [];
-      const token = tokens.length === 1 ? readSigned(tokens[0] as string, key) : undefined;
+      const token = tokens.length === 1 ? readSigned(String(tokens[0]), key) : undefined;
       if (token !== undefined && token["t"] === "tv" && token["d"] === draftId) {
         candidates.push(["token", token]);
       }
@@ -552,10 +626,13 @@ export const gateDraft = (
     const { store, config } = ctx.shared;
     const auth = config.auth;
     const draft = yield* store.resolveDraft(ref);
-    if (draft === undefined || draft["disabledAt"]) {
-      return yield* stop(
-        api ? json(404, { ok: false, error: "Draft not found." }) : notFoundReply(ctx),
-      );
+    const expires = typeof draft?.["expiresAt"] === "string" ? Date.parse(draft["expiresAt"]) : NaN;
+    if (
+      draft === undefined ||
+      draft["disabledAt"] ||
+      (!Number.isNaN(expires) && expires <= (yield* Clock.currentTimeMillis))
+    ) {
+      return yield* stop(api ? jsonError(404, "Draft not found.") : notFoundReply(ctx));
     }
     const isPublic = draftRole(null, draft, [], auth) !== null;
     if (isPublic && !api) {
@@ -569,7 +646,7 @@ export const gateDraft = (
     const grants: ReadonlyArray<Grant> =
       identity === undefined
         ? []
-        : ((yield* store.listGrants(String(draft["draftId"]))) as unknown as ReadonlyArray<Grant>);
+        : (yield* store.listGrants(String(draft["draftId"]))).map(asGrant);
     if (draftRole(asIdentity(identity), draft, grants, auth) !== null) {
       return { draft, identity, source };
     }
@@ -577,12 +654,10 @@ export const gateDraft = (
       return yield* stop(
         wantsHtml(ctx) && !ctx.header("Authorization")
           ? signInRedirect(ctx, relativeTarget(ctx))
-          : json(401, { ok: false, error: "Sign in to read this draft." }),
+          : jsonError(401, "Sign in to read this draft."),
       );
     }
-    return yield* stop(
-      api ? json(404, { ok: false, error: "Draft not found." }) : notFoundReply(ctx),
-    );
+    return yield* stop(api ? jsonError(404, "Draft not found.") : notFoundReply(ctx));
   });
 
 /** The view cookie and the link token for a signed-in reader. */

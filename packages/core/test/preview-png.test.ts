@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Schema } from "effect";
-import { spawnSync } from "node:child_process";
+import { golden } from "./support/golden.ts";
 import { createHash } from "node:crypto";
 import { inflateSync } from "node:zlib";
 import { join } from "node:path";
@@ -124,16 +124,8 @@ describe("preview text helpers", () => {
       );
       return [words.join(" "), 1 + next(30)] as const;
     });
-    const run = spawnSync(
-      "python3",
-      ["-I", join(import.meta.dirname, "support", "py_wrap_oracle.py")],
-      {
-        input: JSON.stringify(cases),
-        encoding: "utf8",
-      },
-    );
-    assert.strictEqual(run.status, 0, run.stderr);
-    const expected = decodeWraps(run.stdout);
+    const input = JSON.stringify(cases);
+    const expected = decodeWraps(golden("wrap", input));
     const mismatches = cases.flatMap(([text, width], index) =>
       JSON.stringify(wrapText(text, width)) === JSON.stringify(expected[index])
         ? []

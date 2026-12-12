@@ -1,0 +1,222 @@
+{
+  "reviewer": "gemini-4-carbon",
+  "model": "gemini-4-carbon",
+  "round": 2,
+  "rubricVersion": "1.0.0",
+  "surfaces": [
+    {
+      "surface": "dashboard",
+      "scores": {
+        "D1": 9.8,
+        "D2": 9.7,
+        "D3": 9.3,
+        "D4": 9.9,
+        "D5": 9.8,
+        "D6": 9.6
+      },
+      "evidence": {
+        "D1": "Cohesive Geist dark and light surfaces, warm gold favorite stars in both themes (#eab308 dark, #d97706 light), compact pill Cmd+K header trigger, clean segmented Display controls, and crisp status badge contrast.",
+        "D2": "Scannable grouped rows with tabular numerals ('2m', '18m', 'Nov 28', 'v5'), balanced single-line excerpts, and repository/tag hints in Cmd+K; only 382px folded-portrait clips the trailing 's' of the 'Search drafts' placeholder.",
+        "D3": "Desktop (1440px), tablet (768px), and folded-landscape (594px) hold strict plumb lines from the subnav to flush-right row ages; on 390px mobile and 382px folded-portrait, .pb-view-tab shrinks its horizontal padding and the 'Disabled draft: legacy export' row clips its '+1' overflow tag pill beside the wider 'Disabled' badge.",
+        "D4": "Consistent effect/ui/kit primitives across rows, Filter and Display popovers, and Cmd+K palette (document icons, kbd hints, unified 44px mobile header icon buttons, and zero raw controls).",
+        "D5": "Instant '/' search, Ctrl+K palette navigation, left-gutter hover selection, hover-overlaid desktop actions, and 44px touch targets across mobile and tablet rows.",
+        "D6": "Desktop and tablet captures read at par with Linear issue lists and Vercel deployment tables, with only minor narrow-portrait view-tab and '+1' badge crowding remaining."
+      },
+      "defects": [
+        {
+          "key": "mobile-row-tag-clip",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On mobile (390px) and folded-portrait (382px), the 'Disabled draft: legacy export' row pairs 'onboarding' + '+1' with the wider 'Disabled' badge, slicing the '+1' pill mid-border at 390px and clipping it at 382px. Allow .pb-tag to shrink or cap its max-width on narrow viewports so .pb-more-n stays intact."
+        },
+        {
+          "key": "mobile-toolbar-squeeze",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On mobile (390px) and folded-portrait (382px), .pb-view-tab lacks flex: none so active tab pills crush horizontal padding around 'Active 22', and .pb-search .pb-input keeps 36px right padding when .pb-kbd is hidden, clipping 'Search drafts' to 'Search draft' at 382px."
+        }
+      ]
+    },
+    {
+      "surface": "dashboard-favorites",
+      "scores": {
+        "D1": 9.9,
+        "D2": 9.8,
+        "D3": 9.5,
+        "D4": 9.9,
+        "D5": 9.8,
+        "D6": 9.7
+      },
+      "evidence": {
+        "D1": "Clean dark and light hierarchy with warm amber stars in both themes, subtle row borders, and zero competing accents.",
+        "D2": "Four starred drafts grouped cleanly under temporal headings ('Today 1', 'This week 2', 'This month 1') with crisp tabular ages and +N tag counts across desktop, tablet, and mobile; 382px folded-portrait clips 'Search drafts' to 'Search draft'.",
+        "D3": "Desktop and tablet hold exact column plumb lines with flush-right ages and cleanly spaced 44px tablet menu triggers; on 390px mobile and 382px folded-portrait, the active 'Favorites 4' tab pill shrinks its horizontal padding flush against 'F' and '4'.",
+        "D4": "All controls use design-system buttons, badges, inputs, and touch overflow menus with zero hyperlink underlines.",
+        "D5": "Fast view switching, instant filter/search inputs, and 44px touch star and row-menu targets on tablet and mobile.",
+        "D6": "Matches Linear's filtered view polish on desktop and tablet, with only tight mobile view-tab pill padding keeping narrow portrait slightly below 10."
+      },
+      "defects": [
+        {
+          "key": "mobile-toolbar-squeeze",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On mobile (390px) and folded-portrait (382px), .pb-view-tab shrinks horizontally so the active 'Favorites 4' pill border touches the 'F' and '4' glyphs, and 382px clips 'Search drafts' to 'Search draft'. Set flex: none on .pb-view-tab and reduce .pb-search input right padding below 768px."
+        }
+      ]
+    },
+    {
+      "surface": "dashboard-empty",
+      "scores": {
+        "D1": 9.9,
+        "D2": 9.9,
+        "D3": 9.6,
+        "D4": 10.0,
+        "D5": 9.8,
+        "D6": 9.8
+      },
+      "evidence": {
+        "D1": "Deliberate surface hierarchy in both dark and light modes: subtle card elevation, a crisp 40x40 bordered --surface-2 terminal icon badge, and clear primary vs secondary CTA contrast.",
+        "D2": "Balanced heading and lead copy ('text-wrap: balance' eliminates orphan words), tabular tab counts ('Shared 23'), and a clean monospace 'npx pressbed connect' hint pill.",
+        "D3": "Centered empty card scales cleanly across desktop, tablet, mobile, and folded viewports; only the mobile 'Active 0' view-tab pill loses horizontal padding due to flex-shrink.",
+        "D4": "Complete component purity: EmptyState, primary and secondary anchor Buttons with zero underlines, Kbd, Input, and Popover triggers all share exact system tokens.",
+        "D5": "Immediate one-click onboarding path ('Connect', 'Deploy your own') plus inline CLI command fallback and 44px touch targets on mobile.",
+        "D6": "Reads side-by-side with Vercel and Linear zero-state onboarding cards in both dark and light themes."
+      },
+      "defects": [
+        {
+          "key": "mobile-toolbar-squeeze",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On mobile (390px), .pb-view-tab shrinks without flex: none so the active 'Active 0' pill background hugs 'A' and '0' with near-zero horizontal padding."
+        }
+      ]
+    },
+    {
+      "surface": "connect",
+      "scores": {
+        "D1": 9.9,
+        "D2": 9.9,
+        "D3": 9.9,
+        "D4": 10.0,
+        "D5": 9.9,
+        "D6": 9.9
+      },
+      "evidence": {
+        "D1": "Restrained bordered step badges ('1', '2', '3') let the primary 'Generate 10-min connect command' button command immediate focus, balanced by clean 'Signed in as' and 'Private by default' rail cards in dark and light modes.",
+        "D2": "Concise instructions with zero duplicate step numbering, crisp Geist Mono terminal snippets with muted '$' prompts, and AA-compliant 'Default' workspace badge contrast.",
+        "D3": "8+4 desktop grid and single-column stack below 820px fit all five viewports cleanly; .pb-code reserves a dedicated copy-button track with a smooth 20px right-edge scroll fade so CLI text never collides with the copy icon.",
+        "D4": "Pure reuse of Card, CodeBlock, Tabs ('npx', 'uvx', 'Agent prompt'), Avatar, Badge, and Button components with zero one-off styles or underlined button links.",
+        "D5": "One-click 10-minute token command generation, sticky vertically centered 44px touch copy buttons on horizontally scrollable CLI lines, and package-manager tab switching.",
+        "D6": "Indistinguishable in craft and clarity from Stripe CLI and Vercel project connection onboarding."
+      },
+      "defects": []
+    },
+    {
+      "surface": "draft-detail",
+      "scores": {
+        "D1": 9.9,
+        "D2": 9.9,
+        "D3": 9.9,
+        "D4": 9.9,
+        "D5": 9.9,
+        "D6": 9.9
+      },
+      "evidence": {
+        "D1": "Crisp 8+4 card hierarchy on desktop ('Latest version', 'Version history', 'Danger zone' paired with 'Access', 'Tags', 'Details'), semantic 'v5 \u00b7 Current' and 'Sandboxed' badges, and refined Audit drawer and Delete alert overlays.",
+        "D2": "Single-line 44px desktop version rows with truncated commit and ref, nowrap relative dates, right-aligned 'Size' header above tabular humanized sizes ('62.5 KB', '1.1 KB', '883 B'), zero duplicated metadata in Details, and truncated SHA-256 with hidden empty fields in Audit.",
+        "D3": "Exemplary responsive discipline across all five viewports: tablet stacks cards in reading order with Danger zone last and hides Ref so full commit titles fit; mobile and folded viewports place header actions in normal flow and transform version rows into aligned 88px+1fr key-value cards.",
+        "D4": "Uniform ghost Button row actions ('Open', 'Raw', 'Audit'), standard Drawer and AlertDialog overlays, inline code chip in Delete confirmation, and zero raw or underlined button links.",
+        "D5": "Safe type-to-confirm destructive dialog listing exact live draft and version URLs, one-click URL and SHA-256 copy buttons, and 44px touch targets across mobile version cards.",
+        "D6": "Matches Vercel Deployment Detail and GitHub release/commit tables in visual precision, responsive adaptation, and destructive-action safety."
+      },
+      "defects": []
+    },
+    {
+      "surface": "draft-share",
+      "scores": {
+        "D1": 9.7,
+        "D2": 9.8,
+        "D3": 9.4,
+        "D4": 9.8,
+        "D5": 9.8,
+        "D6": 9.7
+      },
+      "evidence": {
+        "D1": "Clean card and modal framing in dark and light modes, balanced 'Invite', 'Copy link', and 'Done' hierarchy, and consistent styling between standalone '/share' and modal 'share-dialog'.",
+        "D2": "Clear 'Add people, groups or emails...' placeholder, scannable grantee titles and type subtitles ('Email', 'Group', 'Workspace'), and natural 'Everyone in the owner workspace' copy with no redundant workspace badge.",
+        "D3": "CSS subgrid aligns the Invite and grantee 112px role selects and trailing action column on a strict vertical axis across desktop, tablet, and folded-landscape (594px); on 390px mobile and 382px folded-portrait, .pb-avatar shrinks horizontally into a narrow oval beside long emails/names.",
+        "D4": "Shared PbCombobox, PbSelect, PbDialog (with top-right close button in modal mode), Avatar, and Button components with identical un-underlined 'Done' actions.",
+        "D5": "Clear invite combobox prompt, readable grantee rows across all viewports including folded-landscape, one-click link copy plus open-in-new-tab button, and 44px touch targets.",
+        "D6": "Desktop and modal share flows match Notion and Linear access dialogs; fixing flex-shrink on mobile grantee avatars will complete narrow-phone parity."
+      },
+      "defects": [
+        {
+          "key": "share-avatar-mobile-squish",
+          "dimension": "D3",
+          "severity": "minor",
+          "summary": "On mobile (390px) and folded-portrait (382px), .pb-avatar inside .pb-share-ident lacks flex: none, compressing the 28x28 'SP' and 'DW' circles horizontally into narrow ~21x28 ovals beside long grantee labels."
+        }
+      ]
+    },
+    {
+      "surface": "sign-in",
+      "scores": {
+        "D1": 9.9,
+        "D2": 9.9,
+        "D3": 10.0,
+        "D4": 9.9,
+        "D5": 9.8,
+        "D6": 9.9
+      },
+      "evidence": {
+        "D1": "Restrained 380px auth card with subtle --shadow-card depth in both dark and light modes, crisp 32px Pressbed mark, optical vertical balance, and unmistakable primary CTA focus.",
+        "D2": "Tight typographic scale ('Sign in to Pressbed', concise lead line, explicit 'API key' label, 'pb_...' format placeholder, and inline 'pressbed auth login' terminal helper).",
+        "D3": "Fits desktop, tablet, mobile, folded-portrait, and folded-landscape (switching cleanly to scrollable start-aligned placement on short landscape) with zero clipping or overflow.",
+        "D4": "Pure PressbedMark, Card, Input, and full-width primary Button tokens across both themes.",
+        "D5": "Clear token prefix hint ('pb_...') and actionable CLI login instruction remove sign-in guesswork while preserving 44px touch heights on mobile.",
+        "D6": "Indistinguishable in restraint and finish from Linear and Vercel authentication cards."
+      },
+      "defects": []
+    },
+    {
+      "surface": "cli-auth",
+      "scores": {
+        "D1": 9.8,
+        "D2": 9.9,
+        "D3": 9.9,
+        "D4": 9.9,
+        "D5": 9.8,
+        "D6": 9.8
+      },
+      "evidence": {
+        "D1": "Clean card elevation and border contrast in dark and light modes, clear primary 'Generate API key' focal point, and structured 'Active keys' table framing.",
+        "D2": "Heading 'API keys' matches the active subnav tab, paired with a tight subtitle and boxed 'pressbed auth login' monospace command pill.",
+        "D3": "Left-aligned 720px .pb-page-narrow column locks cleanly onto the global header and subnav plumb line on desktop, while 'Generate API key' sits inline on desktop/landscape and stretches full-width below 560px on mobile and folded-portrait.",
+        "D4": "Explicit 'Key name' field label, standard Input and primary Button tokens, and a structured Table frame with centered empty-state guidance.",
+        "D5": "Zero-JS-ready key generation form with sensible 'Laptop agent' placeholder and full-width 44px touch controls on phones.",
+        "D6": "Matches Vercel and GitHub personal access token settings in clarity, alignment, and restraint."
+      },
+      "defects": []
+    },
+    {
+      "surface": "cli-activate",
+      "scores": {
+        "D1": 9.9,
+        "D2": 9.9,
+        "D3": 9.9,
+        "D4": 9.9,
+        "D5": 9.9,
+        "D6": 9.9
+      },
+      "evidence": {
+        "D1": "Focused card hierarchy with a high-contrast primary 'Continue' button, crisp focus ring on the device-code field, and clean dark and light surfaces.",
+        "D2": "Clear session and expiry subtitle ('Signed in as Pressbed local \u2014 enter the code shown in your terminal to approve CLI access. Codes expire in 10 minutes.') above a centered, 18px tracked ('0.14em') uppercase monospace 'ABCD-EFGH' input.",
+        "D3": "Left-aligned .pb-page-narrow aligns flush with the subnav on desktop, mobile (<480px) renders only the unclipped 'Activate CLI' crumb, and the code input + 'Continue' CTA transition cleanly from inline (240px + auto) to full-width stacked below 560px.",
+        "D4": "Uses standard Card, labeled monospace Input variant, and primary Button tokens with consistent 48px coarse-pointer header geometry.",
+        "D5": "Auto-focused, uppercase-styled device-code input with generous character tracking and 44px mobile touch targets makes terminal code entry effortless.",
+        "D6": "On par with GitHub '/login/device' and Vercel CLI device activation across both themes and all five viewports."
+      },
+      "defects": []
+    }
+  ]
+}

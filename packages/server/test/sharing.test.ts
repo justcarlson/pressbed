@@ -4,7 +4,9 @@ import { TestClock } from "effect/testing";
 import { join } from "node:path";
 import { Audit } from "@pressbed/core/audit";
 import type { Ctx, Early, Reply, Shared } from "../src/http/context.ts";
+import { makeWriteFence } from "../src/http/context.ts";
 import type { ServerConfig } from "../src/http/config.ts";
+import { PreviewCard } from "../src/http/preview-card.ts";
 import { managementApi } from "../src/http/routes/api.ts";
 import {
   changeSharing,
@@ -116,8 +118,15 @@ const testConfig = (auth: AuthConfig): ServerConfig => ({
   redirectViewBaseUrl: "",
   auth,
   oidc: undefined,
+  readOnly: false,
   readTimeoutSeconds: 30,
   maxHandlers: 8,
+  blobDir: "",
+  maxBlobBytes: 1024 * 1024,
+  storageQuotaBytes: 0,
+  trashRetentionDays: 30,
+  blobGcGraceSeconds: 172_800,
+  previewRenderer: "classic-v1",
 });
 
 const withApi = <A, E>(
@@ -134,9 +143,11 @@ const withApi = <A, E>(
         const store = yield* Store;
         const shared: Shared = {
           config: testConfig(auth),
+          writeFence: yield* makeWriteFence(false),
           store,
           rateLimiter: yield* RateLimiter.make,
           missLimiter: yield* MissLimiter.make,
+          previewCard: yield* PreviewCard.make(),
           audit: yield* Audit,
           oidc: undefined,
           token: TOKEN,

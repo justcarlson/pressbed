@@ -5,9 +5,9 @@
  * the `next=` allow-list, auth mode and grant parsing. Every function here is synchronous and free
  * of I/O.
  */
-/* oxlint-disable executor/no-try-catch-or-throw, executor/no-json-parse, no-control-regex, executor/no-redundant-primitive-cast -- signed-cookie decode and header validation boundary: Python json.loads and control-character rules */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Brand, Schemas } from "@pressbed/core";
+import { Option, Schema } from "effect";
 
 // --- Constants ---------------------------------------------------------------------------------
 
@@ -49,14 +49,21 @@ export const DRAFT_ACTIONS = [
   "sharing/grants",
   "sharing/revoke",
   "share",
+  "public-shares",
 ] as const;
 
 /** A reserved action name is never a draft ref, so an action path cannot be read as a ref. */
 export const DASHBOARD_DRAFT_RE = new RegExp(
-  "^/dashboard/drafts/(?!(?:disable|enable|delete|favorite|unfavorite|archive|unarchive|tags|sharing|share)(?:/|$))" +
+  "^/dashboard/drafts/(?!(?:disable|enable|delete|favorite|unfavorite|archive|unarchive|tags|sharing|share|public-shares)(?:/|$))" +
     "([a-z0-9][a-z0-9-]{1,39})(?:/(" +
     DRAFT_ACTIONS.join("|") +
     "))?$",
+);
+
+/** The job poll and the revoke of one internet link, under a draft of the dashboard. */
+export const DASHBOARD_PUBLIC_SHARE_RE = new RegExp(
+  "^/dashboard/drafts/([a-z0-9][a-z0-9-]{1,39})/public-shares/" +
+    "(?:jobs/([A-Za-z0-9_-]{16,32})|([A-Za-z0-9_-]{22})/revoke)$",
 );
 
 export const SANDBOX_LIMITS: ReadonlyArray<string> = [
@@ -114,12 +121,9 @@ export const readSigned = (
   if (!constantTimeEqual(signature, hmacHex(secret, encoded))) {
     return undefined;
   }
-  let payload: unknown;
-  try {
-    payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
-  } catch {
-    return undefined;
-  }
+  const payload = Option.getOrUndefined(
+    parseJson(Buffer.from(encoded, "base64url").toString("utf8")),
+  );
   if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
     return undefined;
   }
@@ -130,6 +134,9 @@ export const readSigned = (
   }
   return expires > nowSeconds ? record : undefined;
 };
+
+/** Python `json.loads`: the parsed value, or `None` for text that is not JSON. */
+export const parseJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 /** Return the cookie signing key bound to, but not equal to, the upload token. */
 export const deriveSessionSecret = (uploadToken: string): string =>
@@ -142,7 +149,7 @@ export const purposeSecret = (secret: string, purpose: string): string =>
 // --- Redirect targets --------------------------------------------------------------------------
 
 const NEXT_EXACT = new Set(["/dashboard", "/cli/auth", "/cli/activate", "/connect"]);
-const NEXT_PREFIXES = ["/dashboard/", "/cli/auth/", "/d/"] as const;
+const NEXT_PREFIXES = ["/dashboard/", "/cli/auth/", "/d/", "/f/"] as const;
 
 const lenientUnquote = (text: string): string =>
   text.replace(/%([0-9a-fA-F]{2})/g, (_m, hex: string) => String.fromCharCode(parseInt(hex, 16)));
@@ -154,7 +161,7 @@ const lenientUnquote = (text: string): string =>
  * segments.
  */
 export const safeNextPath = (value: unknown, fallback: string = "/dashboard"): string => {
-  if (typeof value !== "string" || value.length > 512 || !/^[\x00-\x7f]*$/.test(value)) {
+  if (typeof value !== "string" || value.length > 512 || !/^\p{ASCII}*$/u.test(value)) {
     return fallback;
   }
   if (
@@ -272,19 +279,24 @@ export const uploadGrants = (value: unknown): ParsedGrants => {
     if (!roles.includes(role)) {
       return { ok: false, error: "Grant role must be viewer or editor." };
     }
-    const type = record["type"] as string;
+    const type = String(record["type"]);
     result.set(`${type}\u0000${normalized.value}`, {
       type,
       value: normalized.value,
-      role: role as string,
+      role: String(role),
     });
   }
   return { ok: true, grants: [...result.values()] };
 };
 
-/** Parse a `Cookie` header into a name to value record. First occurrence wins. */
-export const parseCookies = (header: string | undefined): Record<string, string> => {
-  const cookies: Record<string, string> = {};
+/** Parse a `Cookie` header into every value of every name, in order of appearance. */
+export const parseCookieValues = (
+  header: string | undefined,
+): Readonly<Record<string, ReadonlyArray<string>>> => {
+  const cookies: Record<string, Array<string>> = Object.create(null) as Record<
+    string,
+    Array<string>
+  >;
   if (header === undefined) {
     return cookies;
   }
@@ -294,21 +306,29 @@ export const parseCookies = (header: string | undefined): Record<string, string>
       continue;
     }
     const name = part.slice(0, index).trim();
-    if (name === "" || Object.hasOwn(cookies, name)) {
+    if (name === "") {
       continue;
     }
     let value = part.slice(index + 1).trim();
     if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
       value = value.slice(1, -1);
     }
-    cookies[name] = value;
+    (cookies[name] ??= []).push(value);
   }
   return cookies;
 };
 
+/** Parse a `Cookie` header into a name to value record. First occurrence wins. */
+export const parseCookies = (header: string | undefined): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(parseCookieValues(header)).flatMap(([name, values]) =>
+      values[0] === undefined ? [] : [[name, values[0]] as const],
+    ),
+  );
+
 /** Derive the `https://host` origin from a validated `*.ts.net` host header value. */
 export const tsNetOrigin = (host: string | undefined): string | undefined => {
-  if (host === undefined || host.length > 253 || !/^[\x00-\x7f]*$/.test(host)) {
+  if (host === undefined || host.length > 253 || !/^\p{ASCII}*$/u.test(host)) {
     return undefined;
   }
   const cleaned = host.trim().toLowerCase().replace(/\.$/, "");

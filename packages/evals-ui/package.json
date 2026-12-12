@@ -1,0 +1,24 @@
+{
+  "name": "@pressbed/evals-ui",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pressbed UI and Design Council eval suite: rubric, seeded fixture server, headless Chromium audit and scorecard aggregation",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "eval": "vitest run --root ../.. packages/evals-ui/test",
+    "eval:browser": "node src/capture-and-audit.ts",
+    "council": "node src/council-eval.ts"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.2.0",
+    "@effect/vitest": "4.2.0",
+    "@pressbed/core": "workspace:*",
+    "@pressbed/server": "workspace:*",
+    "effect": "4.2.0",
+    "playwright-core": "1.65.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

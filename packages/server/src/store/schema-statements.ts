@@ -1,6 +1,7 @@
 /**
- * The exact v1 to v4 DDL of `tailplan_server._SCHEMA_STATEMENTS`, copied byte for byte.
- * The interop test compares this table with the Python one, so the two cannot drift.
+ * The exact v1 to v4 DDL of `tailplan_server._SCHEMA_STATEMENTS`, copied byte for byte, then the
+ * v5 DDL that this repository owns. The interop test compares v1 to v4 with the Python table, so
+ * those four cannot drift.
  */
 export const SCHEMA_STATEMENTS: Readonly<Record<number, ReadonlyArray<string>>> = {
   1: [
@@ -42,6 +43,37 @@ export const SCHEMA_STATEMENTS: Readonly<Record<number, ReadonlyArray<string>>> 
     "CREATE INDEX draft_tags_tag ON draft_tags (tag)",
     "CREATE VIRTUAL TABLE draft_search USING fts5(\n            draft_id UNINDEXED, title, slug, description, tags, body,\n            tokenize = 'unicode61 remove_diacritics 2'\n        )",
   ],
+  // v5 is owned by this repository: assets (file, media and site drafts), the content-addressed blob
+  // table, resumable uploads, ingest jobs and API key scopes. `draft_search` is left alone.
+  5: [
+    "ALTER TABLE drafts ADD COLUMN kind TEXT NOT NULL DEFAULT 'doc'",
+    "ALTER TABLE drafts ADD COLUMN mime_type TEXT",
+    "ALTER TABLE drafts ADD COLUMN size_bytes INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE drafts ADD COLUMN sha256 TEXT",
+    "ALTER TABLE drafts ADD COLUMN provenance_agent TEXT",
+    "ALTER TABLE drafts ADD COLUMN provenance_source TEXT",
+    "ALTER TABLE drafts ADD COLUMN trashed_at INTEGER",
+    "ALTER TABLE drafts ADD COLUMN expires_at INTEGER",
+    "ALTER TABLE drafts ADD COLUMN auto_summary TEXT",
+    "ALTER TABLE drafts ADD COLUMN transcript TEXT",
+    "ALTER TABLE drafts ADD COLUMN media_meta_json TEXT",
+    "ALTER TABLE drafts ADD COLUMN pipeline_status TEXT NOT NULL DEFAULT 'none'",
+    "ALTER TABLE drafts ADD COLUMN pipeline_done INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE drafts ADD COLUMN pipeline_total INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE api_keys ADD COLUMN scope TEXT NOT NULL DEFAULT 'rw'",
+    "CREATE TABLE content_blobs (\n            sha256 TEXT PRIMARY KEY,\n            size_bytes INTEGER NOT NULL,\n            mime_type TEXT,\n            ref_count INTEGER NOT NULL DEFAULT 0,\n            leased_until INTEGER NOT NULL DEFAULT 0,\n            created_at INTEGER NOT NULL\n        )",
+    "CREATE TABLE draft_assets (\n            draft_id TEXT NOT NULL REFERENCES drafts (draft_id)\n                ON DELETE CASCADE ON UPDATE CASCADE,\n            version INTEGER NOT NULL,\n            rel_path TEXT NOT NULL,\n            sha256 TEXT NOT NULL,\n            size_bytes INTEGER NOT NULL,\n            mime_type TEXT,\n            PRIMARY KEY (draft_id, version, rel_path)\n        ) WITHOUT ROWID",
+    "CREATE TABLE draft_derivatives (\n            draft_id TEXT NOT NULL REFERENCES drafts (draft_id)\n                ON DELETE CASCADE ON UPDATE CASCADE,\n            version INTEGER NOT NULL,\n            kind TEXT NOT NULL,\n            sha256 TEXT NOT NULL,\n            mime_type TEXT,\n            size_bytes INTEGER NOT NULL,\n            width INTEGER,\n            height INTEGER,\n            created_at INTEGER NOT NULL,\n            PRIMARY KEY (draft_id, version, kind)\n        ) WITHOUT ROWID",
+    "CREATE TABLE ingest_jobs (\n            id TEXT PRIMARY KEY,\n            draft_id TEXT NOT NULL,\n            version INTEGER NOT NULL,\n            step TEXT NOT NULL,\n            status TEXT NOT NULL,\n            attempts INTEGER NOT NULL DEFAULT 0,\n            error TEXT,\n            claimed_by TEXT,\n            claimed_at INTEGER,\n            created_at INTEGER NOT NULL,\n            updated_at INTEGER NOT NULL\n        )",
+    "CREATE TABLE upload_sessions (\n            id TEXT PRIMARY KEY,\n            account_id TEXT NOT NULL,\n            expected_sha256 TEXT,\n            mime_type TEXT,\n            total_bytes INTEGER NOT NULL,\n            received_bytes INTEGER NOT NULL DEFAULT 0,\n            parts_json TEXT NOT NULL DEFAULT '[]',\n            expires_at INTEGER NOT NULL,\n            created_at INTEGER NOT NULL\n        )",
+    "CREATE VIRTUAL TABLE asset_search USING fts5(\n            draft_id UNINDEXED, auto_summary, transcript, provenance_agent, filenames,\n            tokenize = 'unicode61 remove_diacritics 2'\n        )",
+    "CREATE VIRTUAL TABLE asset_name_trigram USING fts5(\n            draft_id UNINDEXED, filenames,\n            tokenize = 'trigram'\n        )",
+    "CREATE INDEX drafts_kind ON drafts (kind)",
+    "CREATE INDEX drafts_trashed_at ON drafts (trashed_at)",
+    "CREATE INDEX drafts_expires_at ON drafts (expires_at)",
+    "CREATE INDEX content_blobs_gc ON content_blobs (ref_count, leased_until)",
+    "CREATE INDEX ingest_jobs_status ON ingest_jobs (status, created_at)",
+  ],
 };
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;

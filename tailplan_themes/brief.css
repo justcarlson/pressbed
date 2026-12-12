@@ -8,7 +8,7 @@ body.brief {
   --false-fg: var(--destructive); --false-bg: var(--destructive-surface);
   --other-fg: var(--foreground); --other-bg: var(--muted);
 }
-body.brief main { max-width: 720px; margin: 40px auto 80px; padding: 0 16px calc(64px + env(safe-area-inset-bottom, 0px)); }
+body.brief main { max-width: 720px; margin: 40px auto 80px; padding: 0 calc(16px + env(safe-area-inset-right, 0px)) calc(64px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px)); }
 .brief h1 { margin: 0; }
 .brief .kicker { font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-foreground); margin: 0 0 0.6rem; }
 .brief .dek { font-family: var(--font-heading); font-size: 1.15rem; color: var(--muted-foreground); margin: 0.6rem 0 1.1rem; }

@@ -22,7 +22,7 @@ You need a Cloudflare account, Node 24 or later and pnpm.
 No R2 bucket is required. The Durable Object keeps metadata and page objects in SQLite.
 
 ```sh
-git clone https://github.com/justcarlson/pressbed.git
+git clone https://github.com/BrightEra/pressbed.git
 cd pressbed
 pnpm install --frozen-lockfile
 pnpm --filter @pressbed/cloudflare build
@@ -41,7 +41,7 @@ You need Docker Engine and Docker Compose v2.
 The image is `ghcr.io/justcarlson/pressbed:0.7.0`. It runs as user `10001`, read-only, with no capabilities.
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/justcarlson/pressbed/main/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/BrightEra/pressbed/main/compose.yaml
 docker compose up -d
 curl -fsS http://127.0.0.1:9127/readyz
 ```

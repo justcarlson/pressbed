@@ -9,7 +9,7 @@ No R2 bucket is required. An optional R2 binding named `BLOBS` moves page object
 You need a Cloudflare account, Node 24 or later and pnpm.
 
 ```sh
-git clone https://github.com/justcarlson/pressbed.git
+git clone https://github.com/BrightEra/pressbed.git
 cd pressbed
 pnpm install --frozen-lockfile
 pnpm --filter @pressbed/cloudflare build

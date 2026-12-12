@@ -29,7 +29,7 @@ COPY --from=dashboard /app/packages/server/dist/dashboard.js ./packages/server/d
 FROM node:26-slim AS worker
 
 LABEL org.opencontainers.image.title="Pressbed worker" \
-      org.opencontainers.image.source="https://github.com/justcarlson/pressbed" \
+      org.opencontainers.image.source="https://github.com/BrightEra/pressbed" \
       org.opencontainers.image.licenses="MIT"
 
 RUN apt-get update \

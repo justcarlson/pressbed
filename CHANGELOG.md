@@ -6,6 +6,10 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+- Move the repository to `BrightEra/pressbed` (#103).
+  `pressbed init` now uses `ghcr.io/brightera/pressbed:latest`, and clone links point to `BrightEra/pressbed`.
+  The Container workflow names the image from the repository owner and stops pushing `ghcr.io/justcarlson/tailplan` tags.
+  Images that `ghcr.io/justcarlson/*` already holds, such as `ghcr.io/justcarlson/pressbed:0.7.0`, stay pullable.
 - Add file and media drafts.
   Schema v5 adds a file kind and content-addressed blob storage.
   The server serves a file at `/f/<id>` with byte ranges (HTTP 206), so a browser can seek in a video.

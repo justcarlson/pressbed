@@ -808,10 +808,7 @@ describe("release.yml", () => {
   });
 
   quiet("gates the package jobs on the repository and publishes with OIDC", () => {
-    assert.strictEqual(
-      job(RELEASE, "publish-npm").if,
-      "github.repository == 'justcarlson/pressbed'",
-    );
+    assert.strictEqual(job(RELEASE, "publish-npm").if, "github.repository == 'BrightEra/pressbed'");
     assert.strictEqual(job(RELEASE, "publish-npm").permissions?.["id-token"], "write");
     assert.include(needs(job(RELEASE, "publish-npm")), "release");
     assert.notProperty(
@@ -904,7 +901,7 @@ describe("container.yml", () => {
     const publish = job(CONTAINER, "publish");
     assert.strictEqual(
       publish.if,
-      "github.repository == 'justcarlson/pressbed' || github.repository == 'justcarlson/taildoc'",
+      "github.repository == 'BrightEra/pressbed' || github.repository == 'justcarlson/pressbed'",
     );
     assert.deepStrictEqual(CONTAINER.permissions, { contents: "read" });
     assert.deepStrictEqual(publish.permissions, {

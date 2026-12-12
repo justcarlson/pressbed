@@ -538,7 +538,7 @@ describe("cli contract", () => {
           assert.include(readFileSync(join(dir, ".gitignore"), "utf8"), ".env");
           assert.include(
             readFileSync(join(dir, "compose.yaml"), "utf8"),
-            "ghcr.io/justcarlson/pressbed",
+            "ghcr.io/brightera/pressbed:latest",
           );
           const again = yield* runNode(["init", dir, "--mode", "local", "--json"], home);
           assert.strictEqual(again.code, 1);

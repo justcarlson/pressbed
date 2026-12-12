@@ -18,7 +18,7 @@ Never share a draft publicly or push a release tag without the user's explicit a
 
 ## Upstream first
 
-Every Pressbed operational capability MUST land in `justcarlson/pressbed` first.
+Every Pressbed operational capability MUST land in `BrightEra/pressbed` first.
 This covers starter configs, compose and init templates, environment variables and sweep timers.
 It also covers RBAC and OIDC onboarding, public-share setup and user documentation.
 Private consumer repositories stay thin: they only pin a Pressbed version and hold their own secrets and values.

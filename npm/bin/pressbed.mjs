@@ -70410,7 +70410,7 @@ var filesMain = (ctx2, argv) => {
 import { chmodSync as chmodSync2, existsSync as existsSync5, readFileSync as readFileSync6 } from "node:fs";
 import { join as join23, resolve as resolve13 } from "node:path";
 var INIT_MODES = ["local", "proxy", "tailscale", "cloudflare"];
-var DEFAULT_IMAGE = "ghcr.io/justcarlson/pressbed:latest";
+var DEFAULT_IMAGE = "ghcr.io/brightera/pressbed:latest";
 var DEFAULT_DIR = "pressbed";
 var TS_HOSTNAME_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
 var OWNER_LOGIN_RE = /^[A-Za-z0-9][A-Za-z0-9._@+-]{0,127}$/u;
@@ -70596,7 +70596,7 @@ var SERVE_JSON = `{
 `;
 var WRANGLER = `{
   // Pressbed on Cloudflare. Created by \`pressbed init --mode cloudflare\`.
-  // Build the Worker first: see https://github.com/justcarlson/pressbed/blob/main/docs/cloudflare.md
+  // Build the Worker first: see https://github.com/BrightEra/pressbed/blob/main/docs/cloudflare.md
   // Then set the secrets before the first request:
   //   wrangler secret put PRESSBED_TOKEN
   //   wrangler secret put PRESSBED_SESSION_SECRET   (optional)
@@ -70679,7 +70679,7 @@ var nextStepsOf = (ctx2, mode, directory, shown) => {
       connect
     ],
     cloudflare: [
-      "git clone https://github.com/justcarlson/pressbed.git && cd pressbed && pnpm install --frozen-lockfile && pnpm --filter @pressbed/cloudflare build",
+      "git clone https://github.com/BrightEra/pressbed.git && cd pressbed && pnpm install --frozen-lockfile && pnpm --filter @pressbed/cloudflare build",
       `cd packages/cloudflare && pnpm dlx wrangler secret put PRESSBED_TOKEN < ${tokenFile}`,
       "pnpm dlx wrangler deploy",
       connect

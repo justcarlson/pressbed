@@ -12,6 +12,7 @@
  * parity counts stay exact on the target. They go to the audit log sink only.
  */
 import { Duration, Effect, Option, Predicate, Schema } from "effect";
+import { blobKey } from "../../store/blob-store.ts";
 import { InvalidInput, PermissionDenied } from "../../store/errors.ts";
 import type { StoreError } from "../../store/errors.ts";
 import { exportSnapshot, importSnapshot, SnapshotJson } from "../../store/snapshot.ts";
@@ -19,6 +20,7 @@ import type { Doc } from "../../store/util.ts";
 import { readControlBody } from "../body.ts";
 import { bytes } from "../context.ts";
 import type { Ctx, Early, Reply, Who } from "../context.ts";
+import { runContentSweep } from "../content-sweep.ts";
 import { failJson, json, jsonError } from "../reply.ts";
 import { auditEvent } from "../session.ts";
 import { adminJob, adminSweep, hasLivePublicShares } from "./public-shares.ts";
@@ -30,6 +32,8 @@ export const READ_ONLY_ROUTE = "/api/admin/read-only";
 export const SNAPSHOT_EXPORT_ROUTE = "/api/admin/snapshot/export";
 export const SNAPSHOT_IMPORT_ROUTE = "/api/admin/snapshot/import";
 export const PUBLIC_SHARE_SWEEP_ROUTE = "/api/admin/public-shares/sweep";
+export const CONTENT_SWEEP_ROUTE = "/api/admin/sweep";
+export const SNAPSHOT_BLOB_RE = /^\/api\/admin\/snapshot\/blobs\/([0-9a-f]{64})$/;
 const PUBLIC_SHARE_JOB_RE = /^\/api\/admin\/public-shares\/jobs\/([A-Za-z0-9_-]{16,32})$/;
 
 /** The largest snapshot a request may carry: 512 MiB of JSON. */
@@ -141,6 +145,13 @@ export const adminApi = (
       }
     }
 
+    if (path === CONTENT_SWEEP_ROUTE && method === "POST") {
+      const done = yield* runContentSweep(ctx.shared);
+      yield* auditEvent(ctx, "admin.content_sweep", who, "instance", "content", {
+        detail: { ...done },
+      });
+      return json(200, { ok: true, ...done });
+    }
     if (path === PUBLIC_SHARE_SWEEP_ROUTE && method === "POST") {
       return yield* adminSweep(ctx);
     }
@@ -171,6 +182,38 @@ export const adminApi = (
         tables: snapshot.manifest.tables,
       });
       return jsonBody(200, encoded);
+    }
+
+    const snapshotBlob = SNAPSHOT_BLOB_RE.exec(path);
+    if (snapshotBlob !== null && (method === "GET" || method === "HEAD")) {
+      const sha256 = snapshotBlob[1] ?? "";
+      const size = (yield* store.blobs.head(blobKey(sha256)))?.size;
+      const stream = size === undefined ? undefined : yield* store.blobs.getStream(blobKey(sha256));
+      if (size === undefined || stream === undefined) {
+        return jsonError(404, "Blob not found.");
+      }
+      return {
+        status: 200,
+        headers: [
+          ["Content-Type", "application/octet-stream"],
+          ["Cache-Control", "no-store"],
+          ["X-Content-Type-Options", "nosniff"],
+          ["Content-Length", String(size)],
+        ],
+        stream,
+      };
+    }
+    if (snapshotBlob !== null && method === "PUT") {
+      // The object only: the import adds the row, and a row here would make the store non-empty.
+      const body = ctx.bodyStream;
+      if (body === undefined) {
+        return yield* failJson(501, "This host cannot stream uploads.");
+      }
+      const stored = yield* store.blobs.putContent(body, {
+        maxBytes: ctx.shared.config.maxBlobBytes,
+        expectedSha256: snapshotBlob[1],
+      });
+      return json(200, { ok: true, sha256: stored.sha256, sizeBytes: stored.size });
     }
 
     if (path === SNAPSHOT_IMPORT_ROUTE && method === "POST") {

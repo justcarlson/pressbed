@@ -9,7 +9,8 @@ import { Effect } from "effect";
 import { randomBytes } from "node:crypto";
 import type { StoreError } from "../../store/errors.ts";
 import type { Doc } from "../../store/util.ts";
-import { truthy } from "../../store/util.ts";
+import { asString, truthy } from "../../store/util.ts";
+import { scopeMaySignIn } from "../scope.ts";
 import { renderSignIn } from "../../ui/document.ts";
 import { pageReply } from "../../ui/reply.ts";
 import { themeOf } from "../../ui/session.ts";
@@ -186,6 +187,13 @@ export const signIn = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
           : undefined;
       methodName =
         identity !== undefined && identity["apiKeyId"] === "bootstrap" ? "bootstrap" : "api_key";
+      if (identity !== undefined && !scopeMaySignIn(asString(identity["apiKeyScope"]))) {
+        yield* auditEvent(ctx, "auth.denied", null, null, null, {
+          outcome: "denied",
+          detail: { method: "api_key", reason: "key_scope" },
+        });
+        return yield* forbidden("This API key cannot sign in to the web.");
+      }
       if (identity !== undefined && truthy(identity["apiKeyExpiresAt"])) {
         yield* auditEvent(ctx, "auth.denied", null, null, null, {
           outcome: "denied",

@@ -11,9 +11,10 @@ import { checkReady, lookupAsset } from "../web/assets.ts";
 import { renderGallery } from "../web/gallery.ts";
 import { home, connectSpecs } from "../web/home.ts";
 import { Early } from "./context.ts";
+import { FILE_ROUTE_RE, serveFile } from "./file-serve.ts";
 import type { Ctx, Reply } from "./context.ts";
 import { asset, html, json, jsonError } from "./reply.ts";
-import { READ_ONLY_ROUTE, SNAPSHOT_IMPORT_ROUTE } from "./routes/admin.ts";
+import { READ_ONLY_ROUTE, SNAPSHOT_BLOB_RE, SNAPSHOT_IMPORT_ROUTE } from "./routes/admin.ts";
 import { managementApi } from "./routes/api.ts";
 import { oidcRequest } from "./routes/oidc.ts";
 import { managementWeb } from "./routes/pages.ts";
@@ -160,6 +161,10 @@ const routeGet = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
     if (isManagementPath(path)) {
       return yield* managementRequest(ctx, "GET", path);
     }
+    const file = FILE_ROUTE_RE.exec(path);
+    if (file !== null) {
+      return yield* serveFile(ctx, String(file[1]));
+    }
     const route = parseDraftRoute(path);
     if (route !== undefined) {
       return yield* serveViewer(ctx, route, path, ctx.query, ctx.isHead);
@@ -203,6 +208,7 @@ const managementRequest = (
 const doGet = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> => {
   const path = ctx.routePath;
   return path.startsWith("/d/") ||
+    path.startsWith("/f/") ||
     path.startsWith("/dashboard/drafts/") ||
     path.startsWith("/api/drafts/") ||
     SOURCE_ROUTE_RE.test(path)
@@ -237,9 +243,12 @@ const isWrite = (ctx: Ctx): boolean =>
   ctx.routePath !== READ_ONLY_ROUTE &&
   // The one write a fenced server takes: a snapshot into an empty store.
   ctx.routePath !== SNAPSHOT_IMPORT_ROUTE &&
+  // Blob objects go in before the import, and the import needs a fenced, empty target.
+  !SNAPSHOT_BLOB_RE.test(ctx.routePath) &&
   // A dry-run upload check stores nothing.
   ctx.routePath !== "/api/check" &&
   (ctx.method === "POST" ||
+    ctx.method === "PUT" ||
     ctx.method === "PATCH" ||
     ctx.method === "DELETE" ||
     ctx.routePath === "/auth/oidc/callback");
@@ -249,6 +258,7 @@ const METHOD_ROUTES = new Map<string, (ctx: Ctx) => Effect.Effect<Reply, Early |
   ["GET", doGet],
   ["HEAD", doGet],
   ["POST", doPost],
+  ["PUT", manage],
   ["PATCH", manage],
   ["DELETE", manage],
 ]);

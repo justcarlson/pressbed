@@ -45,7 +45,7 @@ const { IDEMPOTENCY_KEY_RE, MAX_HTML_BYTES, MAX_PAGES_PER_UPLOAD, pagePathProble
   Schemas;
 
 /** A `TypeError`, `UnicodeEncodeError` or stray `ValueError`: the reply is 400 "Upload metadata is invalid." */
-class MetadataInvalid extends Data.TaggedError("MetadataInvalid")<{}> {}
+export class MetadataInvalid extends Data.TaggedError("MetadataInvalid")<{}> {}
 
 const own = (payload: Doc, key: string): boolean => Object.hasOwn(payload, key);
 
@@ -253,6 +253,7 @@ const callerIdentity = (ctx: Ctx, anonymous: Doc): Effect.Effect<Doc, Early | St
   Effect.gen(function* () {
     const found = yield* apiIdentity(ctx).pipe(
       Effect.catchTag("StorageError", () => stop(storageUnavailable())),
+      Effect.catchTag("PermissionDenied", (denied) => stop(jsonError(403, denied.message))),
     );
     if (found !== undefined) {
       return found;
@@ -358,7 +359,7 @@ export const handleCheck = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> 
 
 // --- upload_sharing ----------------------------------------------------------------------------
 
-interface Sharing {
+export interface Sharing {
   workspace?: string;
   visibility?: string;
   grants?: ReadonlyArray<UploadGrant>;
@@ -368,7 +369,7 @@ interface Sharing {
 const present = (value: unknown): boolean => value !== undefined && value !== null;
 
 /** `upload_sharing`: check the workspace, visibility and grants. A refusal fails with `Early`. */
-const uploadSharing = (
+export const uploadSharing = (
   ctx: Ctx,
   identity: Doc,
   payload: Doc,

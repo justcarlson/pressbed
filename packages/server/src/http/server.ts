@@ -27,6 +27,7 @@ import { BodyReadError, makeWriteFence } from "./context.ts";
 import type { Ctx, ListenerSettings, Reply, Shared } from "./context.ts";
 import { PreviewCard } from "./preview-card.ts";
 import { makePublicShare } from "./public-share.ts";
+import { contentSweepLoop } from "./content-sweep.ts";
 import { stderrLog, sweepLoop } from "./public-share-sweep.ts";
 import { splitTarget } from "@pressbed/themes/pyurl";
 import { prefixOf } from "./reply.ts";
@@ -136,7 +137,20 @@ const readBody =
         });
 
 /** The request body as a web stream. Reading pauses with the consumer, so a slow disk holds the client back. */
+const requestStreams = new WeakMap<IncomingMessage, ReadableStream<Uint8Array>>();
+
+/** One stream per request: a second read of the property gets the same stream, never a rival reader. */
 const requestStream = (request: IncomingMessage): ReadableStream<Uint8Array> => {
+  const known = requestStreams.get(request);
+  if (known !== undefined) {
+    return known;
+  }
+  const made = openRequestStream(request);
+  requestStreams.set(request, made);
+  return made;
+};
+
+const openRequestStream = (request: IncomingMessage): ReadableStream<Uint8Array> => {
   const chunks = request[Symbol.asyncIterator]();
   return new ReadableStream<Uint8Array>({
     pull: async (controller) => {
@@ -493,6 +507,8 @@ export const serve = (
       deviceSources: new Map(),
       buildId: yield* Effect.sync(() => buildId(import.meta.filename)),
     };
+
+    yield* Effect.forkScoped(contentSweepLoop(shared));
 
     const primaryReady = yield* Deferred.make<ListenerSettings>();
     const proxyReady = yield* Deferred.make<ListenerSettings>();

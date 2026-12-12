@@ -140,6 +140,8 @@ export interface Req {
   readonly json?: unknown;
   /** A raw body. */
   readonly body?: string;
+  /** A binary body. */
+  readonly bytes?: Uint8Array;
   /** A bearer token. Defaults to the bootstrap token. Pass `null` to send none. */
   readonly token?: string | null;
   readonly headers?: Readonly<Record<string, string | ReadonlyArray<string>>>;
@@ -152,12 +154,7 @@ export interface Req {
 export const send = (server: Running, path: string, req: Req = {}): Effect.Effect<Res> =>
   Effect.callback((resume) => {
     const token = req.token === undefined ? TOKEN : req.token;
-    const payload =
-      req.json === undefined
-        ? req.body === undefined
-          ? undefined
-          : req.body
-        : JSON.stringify(req.json);
+    const payload = req.bytes ?? (req.json === undefined ? req.body : JSON.stringify(req.json));
     const headers: Record<string, string | Array<string>> = {
       Accept: req.accept ?? "application/json",
       Connection: "close",

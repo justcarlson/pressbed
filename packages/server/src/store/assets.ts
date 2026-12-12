@@ -33,6 +33,7 @@ import {
   trimSlash,
 } from "./drafts.ts";
 import type { DraftsCtx } from "./drafts.ts";
+import type { GrantInput } from "./upsert.ts";
 import type { Doc } from "./util.ts";
 import {
   asArray,
@@ -436,6 +437,7 @@ export interface FileInput {
   readonly workspace?: string | null | undefined;
   readonly defaultWorkspace?: string | null | undefined;
   readonly visibility?: string | null | undefined;
+  readonly grants?: ReadonlyArray<GrantInput> | null | undefined;
   /** Unix seconds. */
   readonly expiresAt?: number | null | undefined;
   readonly agent?: string | null | undefined;
@@ -570,6 +572,23 @@ export const commitFile = (
           });
           yield* syncTagRows(ctx.db, draftId, tags);
           yield* refreshRefCount(ctx.db, input.sha256);
+          const grantedAt = isoFromMillis(nowMs);
+          yield* Effect.forEach(input.grants ?? [], (grant) =>
+            ctx.db.run(
+              "INSERT INTO draft_grants (draft_id, principal_type, principal_value, role," +
+                " granted_by, created_at) VALUES (?, ?, ?, ?, ?, ?)" +
+                " ON CONFLICT (draft_id, principal_type, principal_value)" +
+                " DO UPDATE SET role = excluded.role, granted_by = excluded.granted_by",
+              [
+                draftId,
+                grant.type,
+                grant.value.toLowerCase(),
+                grant.role,
+                input.accountId,
+                grantedAt,
+              ],
+            ),
+          );
           return { draft: doc, missing: [] };
         }),
       );

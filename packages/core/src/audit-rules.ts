@@ -60,6 +60,9 @@ export const AUDIT_ACTIONS = [
   "unarchive",
   "add_tag",
   "remove_tag",
+  "trash",
+  "restore",
+  "purge",
 ] as const;
 
 /** `client.address` and the other detail keys, in the order the Python row lists them. */

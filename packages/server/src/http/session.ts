@@ -5,11 +5,13 @@
  * `passive_tailscale_identity` and the cookie helpers of `tailplan_server.py`.
  */
 import { Brand, Schemas } from "@pressbed/core";
-import { Effect, Option } from "effect";
+import { Clock, Effect, Option } from "effect";
 import { draftRole } from "../store/rbac.ts";
 import type { Grant, Identity } from "../store/rbac.ts";
+import { PermissionDenied } from "../store/errors.ts";
 import type { StoreError } from "../store/errors.ts";
 import { asString, cleanText } from "../store/util.ts";
+import { scopeAllows } from "./scope.ts";
 import type { Doc } from "../store/util.ts";
 import { notFound } from "../web/home.ts";
 import { stop } from "./context.ts";
@@ -305,7 +307,14 @@ export const apiIdentity = (ctx: Ctx): Effect.Effect<Doc | undefined, StoreError
   const [, token = ""] = match;
   // A fenced server must not write, so it skips the "last used" stamp.
   return Effect.flatMap(ctx.shared.writeFence.isReadOnly, (fenced) =>
-    ctx.shared.store.authenticate(token, ctx.shared.token, !fenced),
+    Effect.flatMap(ctx.shared.store.authenticate(token, ctx.shared.token, !fenced), (identity) =>
+      identity !== undefined &&
+      !scopeAllows(str(identity["apiKeyScope"]) ?? "rw", ctx.method, ctx.routePath)
+        ? Effect.fail(
+            new PermissionDenied({ message: "This API key's scope does not allow that request." }),
+          )
+        : Effect.succeed(identity),
+    ),
   );
 };
 
@@ -568,7 +577,12 @@ export const gateDraft = (
     const { store, config } = ctx.shared;
     const auth = config.auth;
     const draft = yield* store.resolveDraft(ref);
-    if (draft === undefined || draft["disabledAt"]) {
+    const expires = typeof draft?.["expiresAt"] === "string" ? Date.parse(draft["expiresAt"]) : NaN;
+    if (
+      draft === undefined ||
+      draft["disabledAt"] ||
+      (!Number.isNaN(expires) && expires <= (yield* Clock.currentTimeMillis))
+    ) {
       return yield* stop(api ? jsonError(404, "Draft not found.") : notFoundReply(ctx));
     }
     const isPublic = draftRole(null, draft, [], auth) !== null;

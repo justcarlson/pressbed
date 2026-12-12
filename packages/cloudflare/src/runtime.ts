@@ -126,6 +126,16 @@ const bufferBody = (request: Request): Effect.Effect<Uint8Array | "too_large" | 
         Effect.catch(() => Effect.succeed(undefined)),
       );
 
+/**
+ * Upload routes whose body is a blob: the handler reads it as a stream and hashes it as it arrives,
+ * so the Worker does not buffer it first. They take a PUT and nothing else.
+ */
+const STREAMING_PUT_RE =
+  /\/api\/(?:blobs\/[0-9a-f]{64}|uploads\/sessions\/[A-Za-z0-9_-]{8,64}\/parts\/\d{1,5}|admin\/snapshot\/blobs\/[0-9a-f]{64})$/u;
+
+const isStreamingUpload = (request: Request): boolean =>
+  request.method.toUpperCase() === "PUT" && STREAMING_PUT_RE.test(new URL(request.url).pathname);
+
 const headerView = (headers: Headers) => ({
   header: (name: string) => headers.get(name) ?? undefined,
   headerAll: (name: string) => {
@@ -139,10 +149,12 @@ interface BuildInput {
   readonly body: Uint8Array;
   readonly shared: Shared;
   readonly identity: AccessIdentity | undefined;
+  /** The request body as a stream, for a route that reads it in pieces. */
+  readonly bodyStream?: ReadableStream<Uint8Array> | undefined;
 }
 
 /** The `Ctx` for one Worker request. */
-export const buildCtx = ({ request, body, shared, identity }: BuildInput): Ctx => {
+export const buildCtx = ({ request, body, shared, identity, bodyStream }: BuildInput): Ctx => {
   const url = new URL(request.url);
   const method = request.method.toUpperCase();
   const target = `${url.pathname}${url.search}`;
@@ -153,10 +165,13 @@ export const buildCtx = ({ request, body, shared, identity }: BuildInput): Ctx =
     headers.delete(name);
   }
   headers.delete("transfer-encoding");
-  if (BODYLESS.has(method) && body.length === 0) {
-    headers.delete("content-length");
-  } else {
-    headers.set("content-length", String(body.length));
+  // A streamed body keeps the length the client declared; the handler checks it.
+  if (bodyStream === undefined) {
+    if (BODYLESS.has(method) && body.length === 0) {
+      headers.delete("content-length");
+    } else {
+      headers.set("content-length", String(body.length));
+    }
   }
   if (identity !== undefined) {
     headers.set("tailscale-user-login", identity.login);
@@ -199,25 +214,39 @@ export const buildCtx = ({ request, body, shared, identity }: BuildInput): Ctx =
     baseUrl,
     ...headerView(headers),
     readBody: readBody(body),
+    ...(bodyStream === undefined ? {} : { bodyStream }),
     sourceIp: peer,
     duplicateTailscaleLogin: false,
   };
 };
 
-/** A `Reply` as a Worker `Response`. The platform sets Content-Length. */
+/**
+ * A `Reply` as a Worker `Response`. The platform sets Content-Length for a buffered body. A stream
+ * and a HEAD answer keep the length the route computed, so a client sees the true size.
+ */
 export const toResponse = (reply: Reply, head: boolean): Response => {
+  const keepLength = head || reply.stream !== undefined;
   const headers = new Headers();
   for (const [name, value] of reply.headers) {
-    if (name.toLowerCase() !== "content-length") {
+    if (keepLength || name.toLowerCase() !== "content-length") {
       headers.append(name, value);
     }
   }
-  const bodyless = head || reply.body === undefined || [101, 204, 205, 304].includes(reply.status);
+  const noBody = head || [101, 204, 205, 304].includes(reply.status);
   // A gzipped asset body is already encoded; `manual` stops workerd from compressing it again.
   const init: ResponseInit & { readonly encodeBody?: "manual" } = headers.has("content-encoding")
     ? { status: reply.status, headers, encodeBody: "manual" }
     : { status: reply.status, headers };
-  return new Response(bodyless ? null : (reply.body as Uint8Array<ArrayBuffer>), init);
+  if (noBody) {
+    return new Response(null, init);
+  }
+  if (reply.stream !== undefined) {
+    return new Response(reply.stream, init);
+  }
+  return new Response(
+    reply.body === undefined ? null : (reply.body as Uint8Array<ArrayBuffer>),
+    init,
+  );
 };
 
 const failure = (status: number, message: string): Response =>
@@ -315,7 +344,8 @@ export const startApp = async (storage: DurableObjectStorage, env: Env): Promise
       if (declaredText !== null && Number(declaredText) > MAX_BUFFERED_BODY) {
         return failure(413, "Request body too large.");
       }
-      const body = yield* bufferBody(request);
+      const streamed = isStreamingUpload(request);
+      const body = streamed ? new Uint8Array(0) : yield* bufferBody(request);
       if (body === "too_large") {
         return failure(413, "Request body too large.");
       }
@@ -325,7 +355,13 @@ export const startApp = async (storage: DurableObjectStorage, env: Env): Promise
       const token = request.headers.get(ACCESS_HEADER);
       const identity =
         verifier === undefined || token === null ? undefined : yield* verifier.verify(token);
-      const ctx = buildCtx({ request, body, shared, identity });
+      const ctx = buildCtx({
+        request,
+        body,
+        shared,
+        identity,
+        ...(streamed ? { bodyStream: request.body ?? new Blob([]).stream() } : {}),
+      });
       const reply = yield* dispatch(ctx);
       return toResponse(reply, ctx.isHead);
     }).pipe(

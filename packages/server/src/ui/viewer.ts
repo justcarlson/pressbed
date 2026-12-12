@@ -154,37 +154,56 @@ const image = (h: H, model: Model, viewer: ViewerData) =>
       .children(h.img.class("pb-zoom-img").attrs({ src: viewer.rawUrl, alt: viewer.title })),
   );
 
-const site = (h: H, viewer: ViewerData) =>
+const site = (h: H, model: Model, viewer: ViewerData) =>
   h.div.class("pb-stage-frame pb-stage-site").children(
-    viewer.siteUrl !== ""
-      ? h.iframe.class("pb-site-frame").attrs({
-          src: viewer.siteUrl,
-          title: `${viewer.title}, live preview`,
-          loading: "lazy",
-          sandbox: "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox",
-          referrerpolicy: "no-referrer",
-        })
+    viewer.siteUrl !== "" && model.siteState !== "failed"
+      ? h.iframe
+          .key(`site-frame:${model.siteState}`)
+          .class("pb-site-frame")
+          .attrs({
+            src: viewer.siteUrl,
+            title: `${viewer.title}, live preview`,
+            loading: "lazy",
+            sandbox: "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox",
+            referrerpolicy: "no-referrer",
+          })
+          .on("load", Msg.SiteLoaded())
+          .on("error", Msg.SiteFailed())
       : viewer.shotUrl !== ""
-        ? h.div
-            .class("pb-site-fallback")
-            .children(
-              h.img
-                .class("pb-site-shot")
-                .attrs({ src: viewer.shotUrl, alt: `${viewer.title}, screenshot` }),
-              h.p
-                .class("pb-muted pb-site-note")
-                .attr("role", "status")
-                .children("The live site is not open to this view. This is its saved screenshot."),
-            )
-        : h.div
-            .class("pb-site-fallback pb-site-empty")
-            .children(
-              Icon(h, "globe", { size: 40 }),
-              h.p
-                .class("pb-muted pb-site-note")
-                .attr("role", "status")
-                .children("No preview yet. The files are listed on the right."),
-            ),
+        ? h.div.class("pb-site-fallback").children(
+            h.img
+              .class("pb-site-shot")
+              .attrs({ src: viewer.shotUrl, alt: `${viewer.title}, screenshot` }),
+            h.p
+              .class("pb-muted pb-site-note")
+              .attr("role", "status")
+              .children(
+                viewer.siteUrl === ""
+                  ? "The live site is not open to this view. This is its saved screenshot."
+                  : "The live site did not load. This is its saved screenshot.",
+              ),
+            viewer.siteUrl === ""
+              ? undefined
+              : Button(h, { size: "sm", onPress: Msg.RetriedSite() })
+                  .attr("data-action", "retry-site")
+                  .children("Try the live site"),
+          )
+        : h.div.class("pb-site-fallback pb-site-empty").children(
+            Icon(h, "globe", { size: 40 }),
+            h.p
+              .class("pb-muted pb-site-note")
+              .attr("role", "status")
+              .children(
+                viewer.siteUrl === ""
+                  ? "No preview yet. The files are listed on the right."
+                  : "The live site did not load, and it has no saved screenshot.",
+              ),
+            viewer.siteUrl === ""
+              ? undefined
+              : Button(h, { size: "sm", onPress: Msg.RetriedSite() })
+                  .attr("data-action", "retry-site")
+                  .children("Try the live site"),
+          ),
   );
 
 /** The first names of an archive, as a monospace tree preview. */
@@ -240,7 +259,7 @@ const stage = (h: H, model: Model, viewer: ViewerData) => {
           : shape === "image"
             ? image(h, model, viewer)
             : shape === "site"
-              ? site(h, viewer)
+              ? site(h, model, viewer)
               : fileCard(h, viewer, shape),
     );
 };

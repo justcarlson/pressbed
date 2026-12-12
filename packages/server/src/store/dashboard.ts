@@ -279,10 +279,12 @@ export const searchFts = (
     readonly excludeTags?: boolean;
     /** The word groups of the query, for the file name index. */
     readonly text?: ReadonlyArray<string> | undefined;
+    /** Match rows in the trash too: the Deleted view searches only them. */
+    readonly includeTrashed?: boolean;
   } = {},
 ): Effect.Effect<Map<string, SearchHit>> =>
   Effect.gen(function* () {
-    const { draftIds, excludeTags = false } = options;
+    const { draftIds, excludeTags = false, includeTrashed = false } = options;
     const found = new Map<string, SearchHit>();
     const words = (options.text ?? []).flatMap((group) => group.split(" ")).filter((w) => w !== "");
     if (
@@ -297,7 +299,9 @@ export const searchFts = (
           .map((column, index) => `snippet(draft_search, ${column}, ${MARK}) AS s${index}`)
           .join(", ")
       : `snippet(draft_search, -1, ${MARK}) AS s0`;
-    const drafts = " AND d.deleted_at IS NULL AND d.trashed_at IS NULL";
+    const drafts = includeTrashed
+      ? " AND d.deleted_at IS NULL"
+      : " AND d.deleted_at IS NULL AND d.trashed_at IS NULL";
     const pageBase =
       "SELECT draft_search.draft_id AS draft_id," +
       " bm25(draft_search, 0.0, 10.0, 8.0, 4.0, 6.0, 1.0) AS rank, " +
@@ -568,6 +572,7 @@ export const queryDashboard = (
         draftIds: sharedView ? new Set(pool.map((draft) => asText(draft["draftId"]))) : undefined,
         excludeTags: sharedView,
         text: parsed.text,
+        includeTrashed: view === "deleted",
       });
       matched = matched.flatMap((draft) => {
         const hit = hits.get(asText(draft["draftId"]));

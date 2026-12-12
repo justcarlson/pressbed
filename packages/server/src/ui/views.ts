@@ -49,6 +49,7 @@ import {
   NAV_LABELS,
   NAVS,
   ORDER_LABELS,
+  openUrlOf,
   orderOf,
   ORDERS,
   pathPrefix,
@@ -681,7 +682,7 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
   const id = draft.draftId;
   const shared = model.data.view === "shared";
   const selected = model.selected.includes(id);
-  const openUrl = draft.shareUrl || draftPath(id, prefix);
+  const openUrl = openUrlOf(draft, prefix);
   const tags = draft.tags;
   return h.article
     .key(id)
@@ -849,7 +850,7 @@ const draftCard = (h: H, model: Model, now: number, prefix: string, draft: Draft
   const shared = model.data.view === "shared";
   const deleted = model.data.view === "deleted";
   const selected = model.selected.includes(id);
-  const openUrl = draft.shareUrl || draftPath(id, prefix);
+  const openUrl = openUrlOf(draft, prefix);
   const href = shared ? openUrl : cardHref(draft, prefix);
   const tags = draft.tags;
   return h.article

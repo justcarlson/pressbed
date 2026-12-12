@@ -33,6 +33,7 @@ import {
   openHref,
   pathPrefix,
   Page,
+  openUrlOf,
   type PublicSharing,
   queryOf,
   type Theme,
@@ -879,10 +880,14 @@ const initialModel = (props: AppProps): Model => {
     filesPage: 0,
     filesLoading: false,
     reindexing: false,
+    siteState: "loading",
   };
 };
 
 type U = Component.Update<Model, Msg, never, AppProps>;
+
+/** How long a live site frame may take to fire `load` before its screenshot shows instead. */
+const SITE_LOAD_TIMEOUT = "12 seconds";
 
 /** Load `data`'s query. */
 const loadCommand = (data: DashboardData) =>
@@ -994,9 +999,9 @@ const archiveOne = ($: U, draft: Draft) =>
   );
 
 const absoluteLink = (chrome: Chrome, draft: Draft): string =>
-  draft.shareUrl !== ""
+  draft.kind === "doc" && draft.shareUrl !== ""
     ? draft.shareUrl
-    : `${chrome.baseUrl.replace(/\/$/, "")}${draftPath(draft.draftId)}`;
+    : `${chrome.baseUrl.replace(/\/$/, "")}${openUrlOf(draft)}`;
 
 const starStep = ($: U, id: string) => {
   const draft = findDraft($.model.data, id);
@@ -1095,11 +1100,11 @@ const fileState = ($: U, id: string, action: "trash" | "restore", extra: Partial
       ...extra,
       viewer: { ...viewer, trashed: action === "trash" },
       notice: "",
-    }).run(ApplyFileAction.make({ ref: viewer.ref, action, csrf }));
+    }).run(ApplyFileAction.make({ ref: viewer.draftId, action, csrf }));
   }
-  const ref = findDraft($.model.data, id)?.ref ?? id;
+  // The immutable id, never the slug: a trashed file's slug may name a live draft by now.
   return $.evolve({ ...extra, data: removeLocal($.model.data, [id]) }).run(
-    ApplyFileAction.make({ ref, action, csrf }),
+    ApplyFileAction.make({ ref: id, action, csrf }),
   );
 };
 
@@ -1755,14 +1760,18 @@ export const ManagementApp = Html.component({
       AskedPurge: ($, { id }) => $.evolve({ purgeConfirm: id }),
       CancelledPurge: ($) => $.evolve({ purgeConfirm: "" }),
       ConfirmedPurge: ($, { id }) => {
-        const ref = findDraft($.model.data, id)?.ref ?? id;
+        // The immutable id, never the slug: a trashed file's slug may name a live draft by now.
         return $.evolve({ purgeConfirm: "", data: removeLocal($.model.data, [id]) }).run(
-          ApplyFileAction.make({ ref, action: "purge", csrf: $.props.chrome.csrf }),
+          ApplyFileAction.make({ ref: id, action: "purge", csrf: $.props.chrome.csrf }),
         );
       },
 
       // Viewer
       ChoseViewerTab: ($, { tab }) => $.evolve({ viewerTab: tab }),
+      SiteLoaded: ($) => $.evolve({ siteState: "ready" }),
+      SiteFailed: ($) =>
+        $.model.siteState === "ready" ? $.model : $.evolve({ siteState: "failed" }),
+      RetriedSite: ($) => $.evolve({ siteState: "loading" }),
       ChoseSpeed: ($, { speed }) => $.evolve({ speed }),
       SetZoom: ($, { zoom }) => $.evolve({ zoom }),
       ChoseFilesPage: ($, { page }) => {
@@ -1935,6 +1944,18 @@ export const ManagementApp = Html.component({
                     ),
                   ),
                 ),
+              ),
+            ]
+          : []),
+        // A live site that sends no `load` in time (or an `error`) gives way to its screenshot.
+        ...(viewer !== null &&
+        viewer.kind === "site" &&
+        viewer.siteUrl !== "" &&
+        model.siteState === "loading"
+          ? [
+              Subscription.make(
+                `site-timeout:${viewer.ref}`,
+                fromEffect(Effect.sleep(SITE_LOAD_TIMEOUT).pipe(Effect.as(Msg.SiteFailed()))),
               ),
             ]
           : []),

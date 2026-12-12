@@ -180,6 +180,8 @@ export const Model = Schema.Struct({
   filesPage: Schema.Number,
   filesLoading: Schema.Boolean,
   reindexing: Schema.Boolean,
+  /** The live site frame: waiting for it, shown, or given up (the screenshot shows instead). */
+  siteState: Schema.Literals(["loading", "ready", "failed"]),
 });
 export type Model = typeof Model.Type;
 
@@ -311,6 +313,9 @@ export const Msg = UiSchema.TaggedEnum({
   ClearedUploads: {},
   /** A timer tick while the pipeline works: fetch the rows again, quietly. */
   RefreshTick: {},
+  SiteLoaded: {},
+  SiteFailed: {},
+  RetriedSite: {},
   RestoredDraft: { id: Schema.String },
   TrashedDraft: { id: Schema.String },
   AskedPurge: { id: Schema.String },

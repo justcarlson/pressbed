@@ -275,4 +275,29 @@ layer(TestHost.layer(), { buildPerTest: true })("file viewer interactions", (it)
       assert.strictEqual(calls.apis.length, polls);
     }),
   );
+  it.effect("falls back to the screenshot when the live site sends no load in time", () =>
+    Effect.gen(function* () {
+      const play = yield* mount(
+        props({
+          kind: "site",
+          mimeType: "",
+          siteUrl: "https://sites.example.com/s/token/",
+          shotUrl: "/f/clip/derivatives/site_shot",
+          posterUrl: "",
+        }),
+      );
+      yield* play.expect(Locator.className("pb-site-frame")).toExist();
+      yield* play.expect(Locator.className("pb-site-shot")).toBeAbsent();
+      yield* TestClock.adjust("13 seconds");
+      yield* TestHost.settle;
+      yield* play.expect(Locator.className("pb-site-frame")).toBeAbsent();
+      yield* play.expect(Locator.className("pb-site-shot")).toExist();
+      yield* play
+        .expect(Locator.text("The live site did not load. This is its saved screenshot."))
+        .toExist();
+      // A retry shows the live frame again.
+      yield* play.click(HtmlLocator.role("button", { name: "Try the live site" }));
+      yield* play.expect(Locator.className("pb-site-frame")).toExist();
+    }),
+  );
 });

@@ -1049,21 +1049,32 @@ export const groupDrafts = (
   if (group === "none") {
     return list.length === 0 ? [] : [{ key: "all", label: "", drafts: list }];
   }
-  const labelOf = (draft: Draft): string =>
-    group === "repo" ? draft.repo || "No repository" : timeBucket(draft.updatedAt, nowMs);
-  const byLabel = new Map<string, Array<Draft>>();
-  for (const draft of list) {
-    const label = labelOf(draft);
-    byLabel.set(label, [...(byLabel.get(label) ?? []), draft]);
+  if (group === "repo") {
+    const byRepo = new Map<string, Array<Draft>>();
+    for (const draft of list) {
+      const label = draft.repo || "No repository";
+      byRepo.set(label, [...(byRepo.get(label) ?? []), draft]);
+    }
+    // Repos keep the order they first appear in; each keeps its drafts in the order given.
+    return [...byRepo.entries()].map(([label, drafts]) => ({
+      key: `repo:${label}`,
+      label,
+      drafts,
+    }));
   }
-  // Repos keep the order they first appear in; time buckets keep their fixed order.
-  const labels =
-    group === "repo" ? [...byLabel.keys()] : BUCKETS.filter((bucket) => byLabel.has(bucket));
-  return labels.map((label) => ({
-    key: `${group}:${label}`,
-    label,
-    drafts: byLabel.get(label) ?? [],
-  }));
+  // A time group is a run of neighbours in one bucket. The list keeps the order the server gave
+  // (oldest first, largest first), so a heading may come back: the order matters more.
+  const runs: Array<{ label: string; drafts: Array<Draft> }> = [];
+  for (const draft of list) {
+    const label = timeBucket(draft.updatedAt, nowMs);
+    const last = runs.at(-1);
+    if (last !== undefined && last.label === label) {
+      last.drafts.push(draft);
+    } else {
+      runs.push({ label, drafts: [draft] });
+    }
+  }
+  return runs.map((run, at) => ({ key: `${group}:${run.label}:${at}`, ...run }));
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -1134,13 +1145,19 @@ export const viewerPath = (ref: string, prefix = ""): string =>
 export const cardHref = (draft: Draft, prefix = ""): string =>
   draft.kind === "doc" ? draftPath(draft.draftId, prefix) : viewerPath(draft.ref, prefix);
 
-/** The open-the-draft link: its share URL when it has one, else its detail page. */
-export const openHref = (draft: Draft): string =>
+/**
+ * Where "open" goes: a page draft's share URL when it has one, else its detail page. A file, media
+ * file or site has no `/share` route, so it opens in the viewer (`/f/<ref>`) under `prefix`.
+ */
+export const openUrlOf = (draft: Draft, prefix = ""): string =>
   draft.kind !== "doc"
-    ? viewerPath(draft.ref)
+    ? viewerPath(draft.ref, prefix)
     : draft.shareUrl === ""
-      ? draftPath(draft.draftId)
+      ? draftPath(draft.draftId, prefix)
       : draft.shareUrl;
+
+/** The open-the-draft link: its share URL when it has one, else its detail page. */
+export const openHref = (draft: Draft): string => openUrlOf(draft);
 
 /** `2:52` or `1:02:07`: a length for the card pill. "" when the length is not known. */
 export const durationLabel = (seconds: number): string => {

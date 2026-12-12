@@ -5,6 +5,7 @@ import { Effect } from "effect";
 import { HtmlLocator, HtmlPlay, ssr } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { ManagementApp } from "../../src/ui/app.ts";
+import { FILE_ROUTE_RE } from "../../src/http/file-serve.ts";
 import { Browser } from "../../src/ui/browser.ts";
 import { type AppProps, type Draft, Page } from "../../src/ui/model.ts";
 import { dashboardProps } from "../../src/ui/session.ts";
@@ -147,6 +148,35 @@ layer(TestHost.layer(), { buildPerTest: true })("dashboard cards", (it) => {
     }),
   );
 
+  it.effect("links a shared file to the viewer route, which exists, not to /f/<ref>/share", () =>
+    Effect.gen(function* () {
+      const base = dashboardProps(chrome({ baseUrl: "/docs" }), {
+        view: "shared",
+        counts,
+        tags: [],
+        repos: [],
+        favorites: [],
+        drafts: [],
+      });
+      const html = (yield* render(
+        withDrafts(base, [
+          draft("pdf", {
+            kind: "file",
+            title: "plan.pdf",
+            ref: "plan-pdf",
+            shareUrl: "https://pods.example.com/f/plan-pdf/share",
+          }),
+        ]),
+      )).html;
+      assert.notInclude(html, "/f/plan-pdf/share");
+      const hrefs = [...html.matchAll(/href="([^"]*\/f\/[^"]*)"/gu)].map((match) => match[1] ?? "");
+      assert.isAbove(hrefs.length, 0);
+      for (const href of hrefs) {
+        assert.isTrue(FILE_ROUTE_RE.test(href.replace(/^\/docs/u, "")), href);
+      }
+    }),
+  );
+
   it.effect("explains an empty media tab and offers an upload", () =>
     Effect.gen(function* () {
       const html = (yield* render(
@@ -200,6 +230,41 @@ layer(TestHost.layer(), { buildPerTest: true })("dashboard interactions", (it) =
       yield* play.expect(Locator.text("Choose files")).toExist();
       yield* play.click(HtmlLocator.role("button", { name: "Done" }));
       yield* play.expect(HtmlLocator.role("dialog")).toBeAbsent();
+    }),
+  );
+
+  it.effect("purges a deleted file by its draft id, not by a slug a live draft may now own", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const base = dashboardProps(chrome(), {
+        view: "deleted",
+        counts,
+        tags: [],
+        repos: [],
+        favorites: [],
+        drafts: [],
+      });
+      const play = yield* HtmlPlay.make(
+        ManagementApp,
+        withDrafts(base, [
+          draft("old-id", {
+            kind: "file",
+            title: "old.bin",
+            ref: "reused-slug",
+            trashedAt: "2026-12-04T08:00:00Z",
+          }),
+        ]),
+      ).pipe(
+        Effect.provide(
+          recordingBrowser(calls, undefined, undefined, {
+            detailed: () => ({ ok: true, status: 200, data: { ok: true } }),
+          }),
+        ),
+      );
+      yield* play.click(HtmlLocator.role("button", { name: /Delete forever/u }));
+      yield* play.click(HtmlLocator.role("button", { name: /Delete forever|Confirm|Yes/u }));
+      yield* TestHost.settle;
+      assert.deepStrictEqual(calls.apis, ["DELETE /api/drafts/old-id/purge"]);
     }),
   );
 

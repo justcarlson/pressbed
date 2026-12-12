@@ -268,6 +268,17 @@ describe("files and media", () => {
           json: { blobs: [{ sha256: sha256(data), sizeBytes: 128 }] },
         });
         assert.deepStrictEqual(kept.body["present"], [sha256(data)]);
+
+        // A file soft-deleted through the legacy DELETE route can still be purged.
+        const softId = yield* putFile(server, sample(48, 19), "image/png", "soft.png");
+        assert.strictEqual(
+          (yield* api(server, `/api/drafts/${softId}`, { method: "DELETE" })).status,
+          200,
+        );
+        assert.strictEqual(
+          (yield* api(server, `/api/drafts/${softId}/purge`, { method: "DELETE" })).status,
+          200,
+        );
       }),
     );
 

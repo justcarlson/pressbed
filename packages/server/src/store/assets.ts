@@ -624,15 +624,20 @@ interface DraftRowState {
   readonly expires_at: number | bigint | null;
 }
 
-/** A draft of this account, deleted or not, in the trash or out of it. */
+/** A draft of this account, in the trash or out of it (and soft-deleted when `includeDeleted`). */
 const ownedAny = (
   ctx: DraftsCtx,
   ref: string,
   accountId: string,
+  includeDeleted = false,
 ): Effect.Effect<Doc, StorageError | NotFoundError> =>
   Effect.gen(function* () {
     const draft = yield* resolveDraft(ctx.db, ref, true);
-    if (draft === undefined || truthy(draft["deletedAt"]) || accountOf(draft) !== accountId) {
+    if (
+      draft === undefined ||
+      (!includeDeleted && truthy(draft["deletedAt"])) ||
+      accountOf(draft) !== accountId
+    ) {
       return yield* new NotFoundError({ message: "Draft not found." });
     }
     return draft;
@@ -724,7 +729,7 @@ export const purgeDraft = (
 ): Effect.Effect<Doc, StoreError> =>
   ctx.writeLock.withPermit(
     Effect.gen(function* () {
-      const draft = yield* ownedAny(ctx, ref, accountId);
+      const draft = yield* ownedAny(ctx, ref, accountId, true);
       yield* removeDraft(ctx, limits, draft);
       return draft;
     }),
@@ -834,8 +839,22 @@ export const sweep = (
     let purged = 0;
     for (const row of stale) {
       const draft = yield* decodeDraft(row.doc);
-      yield* ctx.writeLock.withPermit(removeDraft(ctx, limits, draft));
-      purged += 1;
+      const removed = yield* ctx.writeLock.withPermit(
+        Effect.gen(function* () {
+          const stillStale = yield* ctx.db.get(
+            "SELECT 1 AS found FROM drafts WHERE draft_id = ? AND trashed_at IS NOT NULL AND trashed_at <= ?",
+            [draftIdOf(draft), cutoff],
+          );
+          if (stillStale === undefined) {
+            return false;
+          }
+          yield* removeDraft(ctx, limits, draft);
+          return true;
+        }),
+      );
+      if (removed) {
+        purged += 1;
+      }
     }
     const sessions = yield* dropStaleSessions(ctx, now);
     const blobs = yield* collectGarbage(ctx, now);

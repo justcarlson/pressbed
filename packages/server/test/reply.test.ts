@@ -1,4 +1,4 @@
-/** `urlScheme` and `urlOrigin` follow Python `urlparse`: the scheme is lowercase. */
+/** `urlOrigin` feeds the CSRF origin check and `urlScheme` the cookie `Secure` flag: both lowercase the scheme. */
 import { assert, describe, it } from "@effect/vitest";
 import { urlOrigin, urlScheme } from "../src/http/reply.ts";
 

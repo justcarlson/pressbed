@@ -26,7 +26,7 @@ describe("examples/rbac-policy.example.json", () => {
     }),
   );
 
-  it.effect("gives readers no way to publish and an unlisted sign-in no access", () =>
+  it.effect("gives each starter principal the role the docs promise", () =>
     Effect.gen(function* () {
       const parsed = yield* policy;
       const claims = (groups: ReadonlyArray<string>) => ({
@@ -37,6 +37,20 @@ describe("examples/rbac-policy.example.json", () => {
       assert.strictEqual(parsed.resolve(claims(["staff"]))?.workspaces["team"], "editor");
       assert.strictEqual(parsed.resolve(claims(["readers"]))?.workspaces["team"], "viewer");
       assert.isNull(parsed.resolve({ ...claims(["other"]), email: "stranger@example.com" }));
+      assert.strictEqual(parsed.resolve(claims(["auditors"]))?.instanceRole, "auditor");
+      const owner = parsed.resolve({
+        email: "Owner@Example.com",
+        emailVerified: true,
+        groups: [],
+      });
+      assert.strictEqual(owner?.instanceRole, "admin");
+      assert.strictEqual(owner?.workspaces["team"], "admin");
+      const tailscale = parsed.resolve({
+        emailVerified: false,
+        groups: [],
+        tailscaleLogin: "alice@github",
+      });
+      assert.strictEqual(tailscale?.workspaces["team"], "viewer");
     }),
   );
 });

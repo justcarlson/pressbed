@@ -4,8 +4,9 @@ import * as brand from "../src/brand.ts";
 
 describe("brand compatibility", () => {
   // Issued view tokens are signed with this label. A change would invalidate every live token.
-  it("keeps the permanent view-token KDF label", () => {
+  it("keeps the permanent KDF labels", () => {
     assert.strictEqual(brand.kdfPurposeLabel("view"), "tailplan-view-v1");
+    assert.strictEqual(new TextDecoder().decode(brand.SESSION_SECRET_LABEL), "tailplan-session-v1");
   });
 
   it.effect("warns once per legacy suffix", () =>

@@ -25,6 +25,7 @@ import {
   listOf,
   parseDraftRef,
   recOf,
+  rstripSlash,
   runCommand,
   strOf,
   tryOption,
@@ -532,11 +533,9 @@ const workerCommand = (ctx: Ctx, parsed: Parsed, json: boolean): Effect.Effect<n
   Effect.gen(function* () {
     const once = flag(parsed, "once");
     const settings = yield* loadSettings(ctx, parsed);
-    const base = (yield* baseUrlFor(
-      ctx,
-      one(parsed, "base-url"),
-      flag(parsed, "allow-insecure-http"),
-    )).replace(/\/+$/u, "");
+    const base = rstripSlash(
+      yield* baseUrlFor(ctx, one(parsed, "base-url"), flag(parsed, "allow-insecure-http")),
+    );
     const tokenPath = one(parsed, "token-file");
     const token = yield* lookupApiKey(ctx, base, {
       tokenPath: tokenPath === undefined ? undefined : expandUser(ctx, tokenPath),
@@ -574,11 +573,9 @@ export const reindexMain = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effec
       if (target === undefined) {
         return yield* configFailure("Give a draft ID, custom URL name or draft URL.", EXIT_USAGE);
       }
-      const base = (yield* baseUrlFor(
-        ctx,
-        one(parsed, "base-url"),
-        flag(parsed, "allow-insecure-http"),
-      )).replace(/\/+$/u, "");
+      const base = rstripSlash(
+        yield* baseUrlFor(ctx, one(parsed, "base-url"), flag(parsed, "allow-insecure-http")),
+      );
       const ref = yield* parseDraftRef(target, base);
       const reply = yield* makeRequest(
         ctx,

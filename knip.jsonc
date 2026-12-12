@@ -25,12 +25,9 @@
       "project": ["src/**/*.ts", "test/**/*.ts"]
     }
   },
-  // Files that another open change edits. Drop these lines once that change lands.
+  // The hill-climb evaluator pins these files, so their unused exports stay.
   "ignoreIssues": {
     "packages/evals-ui/src/schema.ts": ["exports", "types"],
-    "packages/evals-ui/src/dynamic-ui/matrix.ts": ["exports"],
-    "packages/server/src/http/file-serve.ts": ["exports", "types"],
-    "packages/server/src/http/context.ts": ["types"],
-    "packages/server/src/ui/views.ts": ["exports"]
+    "packages/evals-ui/src/dynamic-ui/matrix.ts": ["exports"]
   }
 }

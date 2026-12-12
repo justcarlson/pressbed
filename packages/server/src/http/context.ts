@@ -8,7 +8,7 @@
 import { Data, Deferred, Effect, Option, Ref } from "effect";
 import type { Context } from "effect";
 import type { Audit, Oidc } from "@pressbed/core";
-import type { StorageError, StoreError } from "../store/errors.ts";
+import type { StorageError } from "../store/errors.ts";
 import type { MissLimiterShape, RateLimiterShape } from "../store/limiters.ts";
 import type { StoreShape } from "../store/store.ts";
 import type { Doc } from "../store/util.ts";
@@ -232,8 +232,6 @@ export interface Ctx {
   /** True when more than one `Tailscale-User-Login` header came in. */
   readonly duplicateTailscaleLogin: boolean;
 }
-
-export type Handler = (ctx: Ctx) => Effect.Effect<Reply, Early | StoreError>;
 
 export const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 

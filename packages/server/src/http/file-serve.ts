@@ -22,9 +22,6 @@ import { auditView } from "./viewer.ts";
 import { gateDraft, notFoundReply } from "./session.ts";
 import { siteLinkOf } from "./site.ts";
 
-export { parseRange } from "./range.ts";
-export type { RangeAsk } from "./range.ts";
-
 export const FILE_ROUTE_RE = /^\/f\/([A-Za-z0-9-]{2,40})(?:\/raw)?$/;
 
 /** `/f/<ref>/archive`: the files of a site draft as one ZIP. */

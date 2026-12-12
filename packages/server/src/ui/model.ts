@@ -996,7 +996,6 @@ export const stampOf = (value: string): number | undefined => {
 };
 
 export type Bucket = "Today" | "This week" | "This month" | "Earlier";
-export const BUCKETS: ReadonlyArray<Bucket> = ["Today", "This week", "This month", "Earlier"];
 
 export const timeBucket = (updatedAt: string, nowMs: number): Bucket => {
   const moment = stampOf(updatedAt);

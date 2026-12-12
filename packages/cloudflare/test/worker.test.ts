@@ -853,3 +853,179 @@ describe("Node to Durable Object and back", () => {
       assert.strictEqual(again.status, 409, again.text.slice(0, 300));
     }));
 });
+
+// --- file drafts -------------------------------------------------------------------------------------
+
+interface Binary {
+  readonly status: number;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly bytes: Uint8Array<ArrayBuffer>;
+}
+
+const fetchBytes = async (
+  worker: Miniflare,
+  path: string,
+  options: {
+    readonly method?: string;
+    readonly bytes?: Uint8Array;
+    readonly headers?: Record<string, string>;
+  } = {},
+): Promise<Binary> => {
+  const response = await worker.dispatchFetch(`${ORIGIN}${path}`, {
+    method: options.method ?? "GET",
+    redirect: "manual",
+    headers: { authorization: `Bearer ${TOKEN}`, ...options.headers },
+    ...(options.bytes === undefined ? {} : { body: options.bytes }),
+  });
+  return {
+    status: response.status,
+    headers: Object.fromEntries(response.headers),
+    bytes: new Uint8Array(await response.arrayBuffer()),
+  };
+};
+
+const shaOf = (data: Uint8Array): string => createHash("sha256").update(data).digest("hex");
+const sameBytes = (left: Uint8Array, right: Uint8Array): boolean =>
+  left.length === right.length && left.every((byte, index) => byte === right[index]);
+const textOf = (data: Uint8Array): string => new TextDecoder().decode(data);
+
+/** A file that is far larger than one chunk, with bytes that differ from place to place. */
+const MEDIA = Uint8Array.from({ length: 300_000 }, (_, index) => (index * 31 + 7) % 251);
+
+describe("file drafts on the Durable Object", () => {
+  it(
+    "streams a blob in, serves 206 Range replies, and moves to Node and back byte for byte",
+    () =>
+      withInstance(script, { PRESSBED_TOKEN: TOKEN, PRESSBED_BASE_URL: ORIGIN }, (source) =>
+        Effect.runPromise(
+          Effect.scoped(
+            Effect.gen(function* () {
+              const sha = shaOf(MEDIA);
+              const put = yield* Effect.promise(() =>
+                fetchBytes(source, `/api/blobs/${sha}`, {
+                  method: "PUT",
+                  bytes: MEDIA,
+                  headers: { "content-type": "video/mp4" },
+                }),
+              );
+              assert.strictEqual(put.status, 200, textOf(put.bytes));
+              const committed = yield* Effect.promise(() =>
+                call(source, "/api/files", {
+                  method: "POST",
+                  body: JSON.stringify({
+                    sha256: sha,
+                    filename: "clip.mp4",
+                    mimeType: "video/mp4",
+                  }),
+                }),
+              );
+              assert.strictEqual(committed.status, 201, committed.text);
+              const id = String(asRecord(parse(committed.text)["draft"])["draftId"]);
+
+              const whole = yield* Effect.promise(() => fetchBytes(source, `/f/${id}`));
+              assert.strictEqual(whole.status, 200);
+              assert.isTrue(sameBytes(whole.bytes, MEDIA));
+              assert.strictEqual(whole.headers["content-length"], String(MEDIA.length));
+              assert.strictEqual(whole.headers["accept-ranges"], "bytes");
+              const slice = yield* Effect.promise(() =>
+                fetchBytes(source, `/f/${id}`, { headers: { range: "bytes=1000-1999" } }),
+              );
+              assert.strictEqual(slice.status, 206);
+              assert.strictEqual(slice.headers["content-range"], `bytes 1000-1999/${MEDIA.length}`);
+              assert.strictEqual(slice.headers["content-length"], "1000");
+              assert.isTrue(sameBytes(slice.bytes, MEDIA.subarray(1000, 2000)));
+              const tail = yield* Effect.promise(() =>
+                fetchBytes(source, `/f/${id}`, { headers: { range: "bytes=-100" } }),
+              );
+              assert.strictEqual(tail.status, 206);
+              assert.isTrue(sameBytes(tail.bytes, MEDIA.subarray(MEDIA.length - 100)));
+              const past = yield* Effect.promise(() =>
+                fetchBytes(source, `/f/${id}`, { headers: { range: `bytes=${MEDIA.length}-` } }),
+              );
+              assert.strictEqual(past.status, 416);
+              const head = yield* Effect.promise(() =>
+                fetchBytes(source, `/f/${id}`, { method: "HEAD" }),
+              );
+              assert.strictEqual(head.status, 200);
+              assert.strictEqual(head.headers["content-length"], String(MEDIA.length));
+              assert.strictEqual(head.bytes.length, 0);
+
+              // Out: the snapshot names the blob, and the admin route streams its bytes.
+              const exported = yield* Effect.promise(() =>
+                call(source, "/api/admin/snapshot/export"),
+              );
+              assert.strictEqual(exported.status, 200);
+              const snapshot = yield* Schema.decodeUnknownEffect(SnapshotJson)(exported.text);
+              assert.deepStrictEqual(
+                snapshot.contentBlobs.map((blob) => blob.sha256),
+                [sha],
+              );
+              const fetched = yield* Effect.promise(() =>
+                fetchBytes(source, `/api/admin/snapshot/blobs/${sha}`),
+              );
+              assert.strictEqual(fetched.status, 200);
+              assert.isTrue(sameBytes(fetched.bytes, MEDIA));
+
+              // To Node: the bytes first, then the snapshot.
+              const dir = yield* tempDir;
+              yield* onNode(dir, "node", (store) =>
+                Effect.gen(function* () {
+                  const stored = yield* store.blobs.putContent(new Blob([fetched.bytes]).stream(), {
+                    maxBytes: 1_000_000,
+                    expectedSha256: sha,
+                  });
+                  assert.strictEqual(stored.sha256, sha);
+                  const receipt = yield* importSnapshot(store, snapshot);
+                  assert.isTrue(receipt.ok, JSON.stringify(receipt));
+                  const again = yield* exportSnapshot(store, { frozen: true });
+                  assert.deepStrictEqual(again.contentBlobs, snapshot.contentBlobs);
+                  assert.deepStrictEqual(again.manifest, snapshot.manifest);
+                }),
+              );
+
+              // Back to a clean Durable Object, in the same order.
+              yield* Effect.promise(() =>
+                withInstance(
+                  script,
+                  { PRESSBED_TOKEN: TOKEN, PRESSBED_BASE_URL: ORIGIN },
+                  async (target) => {
+                    const refused = await call(target, "/api/admin/snapshot/import", {
+                      method: "POST",
+                      body: exported.text,
+                    });
+                    assert.strictEqual(refused.status, 409, refused.text.slice(0, 300));
+                    const stored = await fetchBytes(target, `/api/admin/snapshot/blobs/${sha}`, {
+                      method: "PUT",
+                      bytes: fetched.bytes,
+                    });
+                    assert.strictEqual(stored.status, 200, textOf(stored.bytes));
+                    const imported = await call(target, "/api/admin/snapshot/import", {
+                      method: "POST",
+                      body: exported.text,
+                    });
+                    assert.strictEqual(imported.status, 200, imported.text.slice(0, 400));
+                    const range = await fetchBytes(target, `/f/${id}`, {
+                      headers: { range: "bytes=299000-" },
+                    });
+                    assert.strictEqual(range.status, 206);
+                    assert.isTrue(sameBytes(range.bytes, MEDIA.subarray(299_000)));
+                  },
+                ),
+              );
+            }),
+          ),
+        ),
+      ),
+    120_000,
+  );
+
+  it("refuses a streamed blob whose bytes do not match the hash", () =>
+    withInstance(script, { PRESSBED_TOKEN: TOKEN, PRESSBED_BASE_URL: ORIGIN }, async (worker) => {
+      const wrong = await fetchBytes(worker, `/api/blobs/${shaOf(MEDIA)}`, {
+        method: "PUT",
+        bytes: MEDIA.subarray(0, 100),
+        headers: { "content-type": "image/png" },
+      });
+      assert.strictEqual(wrong.status, 400, textOf(wrong.bytes));
+    }));
+});

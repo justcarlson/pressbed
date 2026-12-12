@@ -220,6 +220,34 @@ export const buildCtx = ({ request, body, shared, identity, bodyStream }: BuildI
   };
 };
 
+/** The workerd global that sends a stream with a known length. It is absent under Node. */
+declare const FixedLengthStream:
+  | (new (size: number) => {
+      readonly readable: ReadableStream<Uint8Array>;
+      readonly writable: WritableStream<Uint8Array>;
+    })
+  | undefined;
+
+const ignore = (): void => undefined;
+
+/**
+ * workerd drops a manual Content-Length from a stream body and sends it chunked. A fixed-length stream
+ * of the same size keeps the header, so a player sees the true size. A stream with no valid size
+ * passes through as it is.
+ */
+const sizedStream = (
+  stream: ReadableStream<Uint8Array>,
+  length: string | null,
+): ReadableStream<Uint8Array> => {
+  const size = length !== null && /^[0-9]{1,15}$/.test(length) ? Number(length) : undefined;
+  if (size === undefined || typeof FixedLengthStream === "undefined") {
+    return stream;
+  }
+  const fixed = new FixedLengthStream(size);
+  stream.pipeTo(fixed.writable).then(ignore, ignore);
+  return fixed.readable;
+};
+
 /**
  * A `Reply` as a Worker `Response`. The platform sets Content-Length for a buffered body. A stream
  * and a HEAD answer keep the length the route computed, so a client sees the true size.
@@ -241,7 +269,7 @@ export const toResponse = (reply: Reply, head: boolean): Response => {
     return new Response(null, init);
   }
   if (reply.stream !== undefined) {
-    return new Response(reply.stream, init);
+    return new Response(sizedStream(reply.stream, headers.get("content-length")), init);
   }
   return new Response(
     reply.body === undefined ? null : (reply.body as Uint8Array<ArrayBuffer>),

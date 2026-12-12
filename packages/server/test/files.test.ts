@@ -259,6 +259,37 @@ describe("files and media", () => {
       }),
     );
 
+    it.effect("moves blob bytes through the admin snapshot routes", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const data = sample(2048, 21);
+        yield* putFile(server, data, "image/png", "move.png");
+        const out = yield* get(server, `/api/admin/snapshot/blobs/${sha256(data)}`);
+        assert.strictEqual(out.status, 200);
+        assert.strictEqual(out.headers["content-length"], "2048");
+        assert.isTrue(same(out.bytes, data));
+        const absent = yield* get(server, `/api/admin/snapshot/blobs/${sha256(sample(3, 1))}`);
+        assert.strictEqual(absent.status, 404);
+        const other = sample(512, 22);
+        const stored = yield* api(server, `/api/admin/snapshot/blobs/${sha256(other)}`, {
+          method: "PUT",
+          bytes: other,
+        });
+        assert.strictEqual(stored.status, 200, JSON.stringify(stored.body));
+        const wrong = yield* api(server, `/api/admin/snapshot/blobs/${sha256(other)}`, {
+          method: "PUT",
+          bytes: sample(512, 23),
+        });
+        assert.strictEqual(wrong.status, 400);
+        // A key that is not an admin gets nothing.
+        const ro = yield* key(server, "ro");
+        const denied = yield* get(server, `/api/admin/snapshot/blobs/${sha256(data)}`, {
+          token: ro,
+        });
+        assert.strictEqual(denied.status, 403);
+      }),
+    );
+
     it.effect("refuses an internet link for a file", () =>
       Effect.gen(function* () {
         const server = yield* Server;

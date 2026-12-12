@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 import { api, send, startServer } from "../../server/test/support/blackbox.ts";
 import type { Running } from "../../server/test/support/blackbox.ts";
 import { tempDir } from "../../server/test/support/harness.ts";
-import { bypassEntry } from "../src/worker-shot.ts";
+import { bypassEntry, chromeArgs } from "../src/worker-shot.ts";
 import { Cli, exec, isRecord, observe, put } from "./support/cli.ts";
 import type { Result, Side } from "./support/cli.ts";
 
@@ -314,6 +314,31 @@ describe("site shot proxy bypass", () => {
     );
     assert.strictEqual(bypassEntry(new URL("http://127.0.0.1:9129/s/t/")), "127.0.0.1:9129");
     assert.strictEqual(bypassEntry(new URL("http://[::1]/")), "[::1]:80");
+  });
+});
+
+describe("the screenshot browser command line", () => {
+  const args = chromeArgs({
+    dir: "/tmp/profile",
+    host: "sites.example.com",
+    hostPort: "sites.example.com:443",
+    root: false,
+  });
+
+  it("blocks direct WebRTC UDP with both policy flags", () => {
+    assert.include(args, "--force-webrtc-ip-handling-policy=disable_non_proxied_udp");
+    assert.include(args, "--webrtc-ip-handling-policy=disable_non_proxied_udp");
+  });
+
+  it("keeps the dead proxy, the host rule and the loopback bypass limit", () => {
+    assert.include(args, "--proxy-server=http://127.0.0.1:9");
+    assert.include(args, "--proxy-bypass-list=<-loopback>;sites.example.com:443");
+    assert.include(args, "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE sites.example.com");
+    assert.notInclude(args, "--no-sandbox");
+    assert.include(
+      chromeArgs({ dir: "/tmp/p", host: "h", hostPort: "h:80", root: true }),
+      "--no-sandbox",
+    );
   });
 });
 

@@ -70295,7 +70295,7 @@ var sourcePaths = (value3, base) => Effect_exports.gen(function* () {
     const ref3 = target.toLowerCase();
     if (!DRAFT_REF_RE3.test(ref3))
       return yield* configFailure("File ID or URL is invalid.", EXIT_USAGE2);
-    return [ref3, [`/f/${ref3}`, `/d/${ref3}/raw`]];
+    return [ref3, [`/f/${ref3}`, `/f/${ref3}/archive`, `/d/${ref3}/raw`]];
   }
   const url = Option_exports.getOrUndefined(tryOption(() => new URL(target)));
   if (url === void 0 || originOf2(target) !== originOf2(base))
@@ -70305,7 +70305,7 @@ var sourcePaths = (value3, base) => Effect_exports.gen(function* () {
   const ref2 = (found?.[2] ?? "").toLowerCase();
   if (found === null || !DRAFT_REF_RE3.test(ref2))
     return yield* configFailure(`${target} is not a Pressbed file or draft URL.`);
-  return found[1] === "f" ? [ref2, [`/f/${ref2}`]] : [ref2, [`/f/${ref2}`, `/d/${ref2}/raw`]];
+  return found[1] === "f" ? [ref2, [`/f/${ref2}`, `/f/${ref2}/archive`]] : [ref2, [`/f/${ref2}`, `/f/${ref2}/archive`, `/d/${ref2}/raw`]];
 });
 var dispositionName = (header, fallback) => {
   const quoted2 = /filename="([^"]{1,200})"/u.exec(header ?? "")?.[1];
@@ -70335,7 +70335,8 @@ var getCommand = (ctx2, parsed) => Effect_exports.gen(function* () {
     const got = yield* download(base + path, headers, stage).pipe(
       Effect_exports.onError(() => Effect_exports.sync(() => dropFile(stage)))
     );
-    if (got.status === 404 && path !== paths[paths.length - 1]) {
+    if ((got.status === 404 || got.status === 302) && path !== paths[paths.length - 1]) {
+      dropFile(stage);
       continue;
     }
     if (got.status !== 200) {
@@ -71518,7 +71519,7 @@ var imageSize = (data) => {
   }
   return void 0;
 };
-var MAX_ZIP_NAMES = 200;
+var MAX_ZIP_NAMES = MAX_ZIP_ENTRIES;
 var SAMPLE_BYTES = 1024 * 1024;
 var textFacts = (file2) => {
   const found = tryOption(() => {
@@ -72004,6 +72005,33 @@ var openCdp = (endpoint) => Effect_exports.callback((resume) => {
 });
 var endpointOf = /DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\/[\w-]+)/u;
 var bypassEntry = (site) => `${site.hostname}:${site.port === "" ? site.protocol === "https:" ? "443" : "80" : site.port}`;
+var WEBRTC_FLAGS = [
+  "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+  "--webrtc-ip-handling-policy=disable_non_proxied_udp"
+];
+var chromeArgs = ({ dir, host, hostPort, root: root2 }) => [
+  "--headless=new",
+  "--disable-gpu",
+  "--no-first-run",
+  "--no-default-browser-check",
+  "--disable-extensions",
+  "--disable-background-networking",
+  "--disable-sync",
+  "--disable-dev-shm-usage",
+  "--hide-scrollbars",
+  "--mute-audio",
+  ...root2 ? ["--no-sandbox"] : [],
+  `--user-data-dir=${dir}`,
+  "--remote-debugging-port=0",
+  `--window-size=${SHOT_WIDTH},${SHOT_HEIGHT}`,
+  `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${host}`,
+  `--proxy-server=${DEAD_PROXY}`,
+  // `<-loopback>` drops Chromium's implicit loopback bypass. Only the exact site host and
+  // port skip the dead proxy, so a page cannot reach another service on this host.
+  `--proxy-bypass-list=<-loopback>;${hostPort}`,
+  ...WEBRTC_FLAGS,
+  "about:blank"
+];
 var launch = (binary, host, hostPort, env) => Effect_exports.gen(function* () {
   const dir = yield* Effect_exports.try({
     try: () => mkdtempSync2(join27(tmpdir3(), "pressbed-shot-")),
@@ -72011,32 +72039,11 @@ var launch = (binary, host, hostPort, env) => Effect_exports.gen(function* () {
   });
   const root2 = typeof process.getuid === "function" && process.getuid() === 0;
   const child = tryOption(
-    () => spawn3(
-      binary,
-      [
-        "--headless=new",
-        "--disable-gpu",
-        "--no-first-run",
-        "--no-default-browser-check",
-        "--disable-extensions",
-        "--disable-background-networking",
-        "--disable-sync",
-        "--disable-dev-shm-usage",
-        "--hide-scrollbars",
-        "--mute-audio",
-        ...root2 ? ["--no-sandbox"] : [],
-        `--user-data-dir=${dir}`,
-        "--remote-debugging-port=0",
-        `--window-size=${SHOT_WIDTH},${SHOT_HEIGHT}`,
-        `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${host}`,
-        `--proxy-server=${DEAD_PROXY}`,
-        // `<-loopback>` drops Chromium's implicit loopback bypass. Only the exact site host and
-        // port skip the dead proxy, so a page cannot reach another service on this host.
-        `--proxy-bypass-list=<-loopback>;${hostPort}`,
-        "about:blank"
-      ],
-      { stdio: ["ignore", "ignore", "pipe"], env: { ...env }, detached: true }
-    )
+    () => spawn3(binary, chromeArgs({ dir, host, hostPort, root: root2 }), {
+      stdio: ["ignore", "ignore", "pipe"],
+      env: { ...env },
+      detached: true
+    })
   );
   if (Option_exports.isNone(child)) {
     tryOption(() => rmSync4(dir, { recursive: true, force: true }));

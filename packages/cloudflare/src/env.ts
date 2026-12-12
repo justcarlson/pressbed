@@ -14,6 +14,8 @@
  *   PRESSBED_ALLOWED_LOGINS   comma-separated Access emails that may sign in. Empty allows any.
  *   PRESSBED_AUDIT_HMAC_KEY   the key for the audit `actor_hash`.
  *   PRESSBED_PREVIEW_RENDERER the share-card renderer: `pressbed-v3` (default), `pressbed-v2` or `classic-v1` (rollback).
+ *   PRESSBED_SITE_TITLE       the name that pages show. At most 60 characters. Default `Pressbed`.
+ *   PRESSBED_ACCENT_PALETTE   a Pigment palette id for the accent. Empty keeps the built-in accent.
  *
  * `PRESSBED_SITE_HOST`, `PRESSBED_SITE_PORT`, `PRESSBED_SITE_BASE_URL` and
  * `PRESSBED_SITE_SANDBOX_MODE` are Node only: the active-site listener needs a second TCP port,
@@ -27,7 +29,7 @@ import { resolveEnv } from "@pressbed/core/brand";
 import type { Environ, EnvConflictError } from "@pressbed/core/brand";
 import { PreviewRendererVersion } from "@pressbed/core/preview-png-v2";
 import { Effect, Option, Schema } from "effect";
-import { AuthConfig, isOnFlag } from "@pressbed/server/portable";
+import { AuthConfig, PALETTE_IDS, isOnFlag } from "@pressbed/server/portable";
 import type { R2BucketLike, ServerConfig } from "@pressbed/server/portable";
 
 export interface Env {
@@ -72,6 +74,8 @@ const SUFFIXES = [
   "STORAGE_QUOTA_BYTES",
   "TRASH_RETENTION_DAYS",
   "BLOB_GC_GRACE_SECONDS",
+  "SITE_TITLE",
+  "ACCENT_PALETTE",
 ] as const;
 
 /** A Worker request body cannot pass 100 MiB, so a larger blob limit cannot be reached. */
@@ -153,6 +157,10 @@ const problemOf = (settings: Settings): string | undefined => {
       return `PRESSBED_${suffix} must be a whole number.`;
     }
   }
+  const palette = settings.ACCENT_PALETTE.toLowerCase();
+  if (palette !== "" && !PALETTE_IDS.includes(palette)) {
+    return `PRESSBED_ACCENT_PALETTE must be one of ${PALETTE_IDS.join(", ")}.`;
+  }
   const hasTeam = settings.ACCESS_TEAM !== "";
   const hasAud = settings.ACCESS_AUD !== "";
   if (hasTeam !== hasAud) {
@@ -217,7 +225,7 @@ export const serverConfigFromEnv = (environ: Environ): ServerConfig => {
     trashRetentionDays: countOf(settings.TRASH_RETENTION_DAYS, 30) ?? 30,
     blobGcGraceSeconds: countOf(settings.BLOB_GC_GRACE_SECONDS, 172_800) ?? 172_800,
     previewRenderer: Option.getOrElse(previewRendererOf(settings), () => "pressbed-v3" as const),
-    siteTitle: "Pressbed",
-    accentPalette: "",
+    siteTitle: settings.SITE_TITLE.slice(0, 60) || "Pressbed",
+    accentPalette: settings.ACCENT_PALETTE.toLowerCase(),
   };
 };

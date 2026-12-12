@@ -106,6 +106,47 @@ const endpointOf = /DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/devtools\/br
 export const bypassEntry = (site: URL): string =>
   `${site.hostname}:${site.port === "" ? (site.protocol === "https:" ? "443" : "80") : site.port}`;
 
+/**
+ * WebRTC can open UDP sockets that skip the proxy. Both flags force it onto the proxy path only, and
+ * the dead proxy carries no UDP, so a page can never reach a host with a peer connection.
+ */
+export const WEBRTC_FLAGS: ReadonlyArray<string> = [
+  "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+  "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+];
+
+export interface ChromeArgsInput {
+  readonly dir: string;
+  readonly host: string;
+  readonly hostPort: string;
+  readonly root: boolean;
+}
+
+/** The command line of the screenshot browser: headless, no network except the site itself. */
+export const chromeArgs = ({ dir, host, hostPort, root }: ChromeArgsInput): Array<string> => [
+  "--headless=new",
+  "--disable-gpu",
+  "--no-first-run",
+  "--no-default-browser-check",
+  "--disable-extensions",
+  "--disable-background-networking",
+  "--disable-sync",
+  "--disable-dev-shm-usage",
+  "--hide-scrollbars",
+  "--mute-audio",
+  ...(root ? ["--no-sandbox"] : []),
+  `--user-data-dir=${dir}`,
+  "--remote-debugging-port=0",
+  `--window-size=${SHOT_WIDTH},${SHOT_HEIGHT}`,
+  `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${host}`,
+  `--proxy-server=${DEAD_PROXY}`,
+  // `<-loopback>` drops Chromium's implicit loopback bypass. Only the exact site host and
+  // port skip the dead proxy, so a page cannot reach another service on this host.
+  `--proxy-bypass-list=<-loopback>;${hostPort}`,
+  ...WEBRTC_FLAGS,
+  "about:blank",
+];
+
 const launch = (
   binary: string,
   host: string,
@@ -119,32 +160,11 @@ const launch = (
     });
     const root = typeof process.getuid === "function" && process.getuid() === 0;
     const child = tryOption(() =>
-      spawn(
-        binary,
-        [
-          "--headless=new",
-          "--disable-gpu",
-          "--no-first-run",
-          "--no-default-browser-check",
-          "--disable-extensions",
-          "--disable-background-networking",
-          "--disable-sync",
-          "--disable-dev-shm-usage",
-          "--hide-scrollbars",
-          "--mute-audio",
-          ...(root ? ["--no-sandbox"] : []),
-          `--user-data-dir=${dir}`,
-          "--remote-debugging-port=0",
-          `--window-size=${SHOT_WIDTH},${SHOT_HEIGHT}`,
-          `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${host}`,
-          `--proxy-server=${DEAD_PROXY}`,
-          // `<-loopback>` drops Chromium's implicit loopback bypass. Only the exact site host and
-          // port skip the dead proxy, so a page cannot reach another service on this host.
-          `--proxy-bypass-list=<-loopback>;${hostPort}`,
-          "about:blank",
-        ],
-        { stdio: ["ignore", "ignore", "pipe"], env: { ...env }, detached: true },
-      ),
+      spawn(binary, chromeArgs({ dir, host, hostPort, root }), {
+        stdio: ["ignore", "ignore", "pipe"],
+        env: { ...env },
+        detached: true,
+      }),
     );
     if (Option.isNone(child)) {
       tryOption(() => rmSync(dir, { recursive: true, force: true }));

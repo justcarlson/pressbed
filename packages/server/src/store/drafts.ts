@@ -20,6 +20,7 @@ import { pyStrip } from "@pressbed/ui/py";
 import type { BlobStoreShape } from "./blob-store.ts";
 import type { Db, Param } from "./db.ts";
 import { InvalidInput, NotFoundError, StorageError } from "./errors.ts";
+import { assetView } from "./ingest-queue.ts";
 import { extractPagesText } from "./search-text.ts";
 import type { Doc } from "./util.ts";
 import {
@@ -469,7 +470,12 @@ const detailOf = (ctx: DraftsCtx, draft: Doc, baseUrl: string) =>
     const versions = [...records.values()].sort(
       (a, b) => (asInt(b["versionNumber"]) ?? 0) - (asInt(a["versionNumber"]) ?? 0),
     );
-    return { ok: true, draft: publicDraft(draft, baseUrl, records.size), versions } as Doc;
+    const assets = yield* assetView(ctx.db, draft, baseUrl);
+    return {
+      ok: true,
+      draft: { ...publicDraft(draft, baseUrl, records.size), ...assets },
+      versions,
+    } as Doc;
   });
 
 /** The detail of one owned live draft (`draft_detail`). */

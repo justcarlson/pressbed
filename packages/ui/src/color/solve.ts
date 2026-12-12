@@ -39,7 +39,6 @@ export const EDGE_MIN = 3.0;
 export const EDGE_TARGET = 3.05;
 export const INK_FLIP_Y = 0.179;
 export const GAMUT_MARGIN = 0.92;
-export const EPS = 1e-7;
 export const CONTRASTS: ReadonlyArray<Contrast> = ["normal", "more"];
 export const HEX_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 

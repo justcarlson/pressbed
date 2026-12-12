@@ -105,10 +105,8 @@ export const HorizonCardSpec = Schema.Struct({
 });
 export type HorizonCardSpec = typeof HorizonCardSpec.Type;
 
-const decodeSpec = Schema.decodeUnknownSync(HorizonCardSpec);
-
 /** Validate an untrusted Horizon spec. Fails with a schema error if a field is out of range. */
-export const decodeHorizonCardSpec = (input: unknown): HorizonCardSpec => decodeSpec(input);
+export const decodeHorizonCardSpec = Schema.decodeUnknownSync(HorizonCardSpec);
 
 /** Shipped `pressbed-v3` ("Horizon") layout spec. */
 export const DEFAULT_HORIZON_SPEC: HorizonCardSpec = {

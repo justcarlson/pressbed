@@ -11,7 +11,7 @@ import { injectShareCard } from "@pressbed/core/share-card";
 import { validateHtmlDetailed } from "@pressbed/core/html-validator";
 import { canonicalJson, sha256Hex, signBytes, utf8, verifyBytes } from "./crypto.ts";
 import type { Signer } from "./crypto.ts";
-import { cleanPathOf, preparePublicPages } from "./html-prep.ts";
+import { cleanUrlOf, preparePublicPages } from "./html-prep.ts";
 import type { PreparedDoc } from "./html-prep.ts";
 import { buildPublicSandboxWrapper, injectStaticPublicMetaCsp } from "./sandbox-runner.ts";
 import { CryptoError, Kid, PublicSlug, ShareId } from "./schema.ts";
@@ -94,7 +94,7 @@ export const buildPublicBundle = (input: PublicBundleInput) =>
         : html;
       files[path] = injectShareCard(rendered, {
         title,
-        url: `${base}${cleanPathOf(path)}`,
+        url: `${base}${cleanUrlOf(path)}`,
         imageUrl,
       });
     }

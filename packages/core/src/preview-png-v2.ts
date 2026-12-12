@@ -122,10 +122,8 @@ export const CardLayoutSpec = Schema.Struct({
 });
 export type CardLayoutSpec = typeof CardLayoutSpec.Type;
 
-const decodeSpec = Schema.decodeUnknownSync(CardLayoutSpec);
-
 /** Check an untrusted layout. It fails with a schema error when a field is out of range. */
-export const decodeCardLayoutSpec = (input: unknown): CardLayoutSpec => decodeSpec(input);
+export const decodeCardLayoutSpec = Schema.decodeUnknownSync(CardLayoutSpec);
 
 /**
  * The shipped card: "#09 Cobalt Framed". Near-black panel, a cobalt frame, a pale mark, and a

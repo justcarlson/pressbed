@@ -13,7 +13,6 @@ import { Option, Schema } from "effect";
 
 export const DEVICE_CODE_TTL = 600;
 export const DEVICE_POLL_INTERVAL = 5;
-export const DEVICE_KEY_TTL = 90 * 86_400;
 export const VIEW_TOKEN_TTL = 3600;
 export const OIDC_FLOW_TTL = 600;
 export const DEFAULT_SESSION_TTL = 7 * 86_400;

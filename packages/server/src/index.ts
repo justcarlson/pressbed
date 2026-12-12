@@ -20,7 +20,6 @@ export {
   RBACPolicy,
   ROLE_RANK,
   VISIBILITY_RANK,
-  WORKSPACE_ROLE_NAMES,
   audienceSummary,
   canPublish,
   draftRole,

@@ -9,13 +9,7 @@
 import { Effect, Schema } from "effect";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import {
-  EMAIL_RE,
-  RbacPolicyJson,
-  VISIBILITIES,
-  WORKSPACE_ROLES,
-  normalizeRule,
-} from "@pressbed/core/schemas";
+import { EMAIL_RE, RbacPolicyJson, VISIBILITIES, normalizeRule } from "@pressbed/core/schemas";
 import type { NormalizedRbacRule } from "@pressbed/core/schemas";
 import { PolicyLoadError } from "./errors.ts";
 import { DEFAULT_SESSION_TTL } from "./accounts.ts";
@@ -192,8 +186,6 @@ export class RBACPolicy {
     };
   }
 }
-
-export const WORKSPACE_ROLE_NAMES: ReadonlyArray<string> = WORKSPACE_ROLES;
 
 export interface AuthConfigInit {
   readonly modes?: ReadonlyArray<string>;

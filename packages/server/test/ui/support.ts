@@ -100,6 +100,8 @@ export interface Calls {
   readonly apis: Array<string>;
   /** The names of the files `uploadFile` was asked to send. */
   readonly uploads: Array<string>;
+  /** Every URL `probe` was asked to reach. */
+  readonly probes: Array<string>;
 }
 
 export const makeCalls = (): Calls => ({
@@ -117,6 +119,7 @@ export const makeCalls = (): Calls => ({
   selected: [],
   apis: [],
   uploads: [],
+  probes: [],
 });
 
 export interface RecordingBrowserOptions {
@@ -132,6 +135,14 @@ export interface RecordingBrowserOptions {
   /** Answers `uploadFile`. Unset: the upload works and the ref is the file name. */
   readonly upload?: (file: File) => UploadOutcome;
   readonly getJsonEffect?: (path: string) => Effect.Effect<unknown>;
+  /** Answers `api` after a delay, so a request can still be in flight. Wins over `detailed`. */
+  readonly apiEffect?: (
+    method: "GET" | "POST" | "PUT" | "DELETE",
+    path: string,
+    body: unknown,
+  ) => Effect.Effect<DetailedJson>;
+  /** Answers `probe`: is the site up? Unset: it is. */
+  readonly probe?: (url: string) => Effect.Effect<boolean>;
 }
 
 const NO_ANSWER: DetailedJson = {
@@ -181,9 +192,12 @@ export const recordingBrowser = (
           return options.detailed?.("POST", path, body) ?? NO_ANSWER;
         }),
       api: (method, path, _csrf, body) =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
           calls.apis.push(`${method} ${path}`);
-          return options.detailed?.(method, path, body) ?? NO_ANSWER;
+          return (
+            options.apiEffect?.(method, path, body) ??
+            Effect.succeed(options.detailed?.(method, path, body) ?? NO_ANSWER)
+          );
         }),
       uploadFile: (file) =>
         Effect.sync(() => {
@@ -193,6 +207,11 @@ export const recordingBrowser = (
       setBeforeUnload: (active) => Effect.sync(() => void calls.unload.push(active)),
       selectText: (selector) => Effect.sync(() => void calls.selected.push(selector)),
       navigate: (href) => Effect.sync(() => void calls.navigations.push(href)),
+      probe: (url) =>
+        Effect.suspend(() => {
+          calls.probes.push(url);
+          return options.probe?.(url) ?? Effect.succeed(true);
+        }),
       replaceUrl: (path) => Effect.sync(() => void calls.urls.push(path)),
       focus: (selector) => Effect.sync(() => void calls.focused.push(selector)),
       blur: (selector) => Effect.sync(() => void calls.blurred.push(selector)),

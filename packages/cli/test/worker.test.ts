@@ -910,3 +910,107 @@ describe("cli worker leases", () => {
     );
   });
 });
+
+// --- The shot of a site that does not answer ------------------------------------------------------
+
+/** A job for the `site_shot` step, with the served address of the site. */
+const shotJob = (siteUrl: string) => ({
+  ...JOB,
+  step: "site_shot",
+  kind: "site",
+  filename: "",
+  mimeType: "",
+  mediaMeta: {},
+  siteUrl,
+});
+
+/** A Pressbed API that hands out one `site_shot` job, then none, and records the rest. */
+const shotApi = (siteUrl: string) =>
+  mock((hit, hits) => {
+    if (hit.url === "/api/ingest/claim") {
+      const earlier = hits.filter((item) => item.url === "/api/ingest/claim").length;
+      return { json: { ok: true, jobs: earlier === 1 ? [shotJob(siteUrl)] : [] } };
+    }
+    if (hit.url === "/api/ingest/heartbeat") return { json: { ok: true, leaseSeconds: 300 } };
+    if (hit.url === "/api/ingest/complete")
+      return { json: { ok: true, pipelineStatus: "running" } };
+    return { status: 404, json: { error: "unknown" } };
+  });
+
+/** A port that nothing listens on: a server took it, and let it go. */
+const closedPort = Effect.callback<number>((resume) => {
+  const server = createServer();
+  server.listen(0, "127.0.0.1", () => {
+    const address = server.address();
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+    server.close(() => resume(Effect.succeed(port)));
+  });
+});
+
+describe("cli worker site shot of a site that does not answer", () => {
+  it.layer(siteLayer, { timeout: 120_000 })("refused", (it) => {
+    const shoot = (siteUrl: string) =>
+      Effect.gen(function* () {
+        assert.isDefined(CHROMIUM, "a Chromium must be installed to run this test");
+        const side = yield* Cli;
+        const api = yield* shotApi(siteUrl);
+        const wrapperDir = yield* tempDir;
+        const wrapper = join(wrapperDir, "chromium-wrapper.sh");
+        writeFileSync(
+          wrapper,
+          `#!/bin/sh\nexec ${CHROMIUM ?? "chromium"} --no-sandbox --disable-crash-reporter "$@"\n`,
+        );
+        chmodSync(wrapper, 0o755);
+        const run = yield* runWorker(
+          side,
+          "mock-key-0123456789",
+          { PRESSBED_WORKER_CHROMIUM: wrapper },
+          ["--base-url", `http://127.0.0.1:${api.port}`],
+        );
+        const body = assertOk(run);
+        assertClean(run);
+        const completes = api.hits.filter((hit) => hit.url === "/api/ingest/complete");
+        assert.strictEqual(completes.length, 1, run.result.stdout);
+        return {
+          body,
+          sent: parse(String(completes[0]?.body)),
+          uploads: api.hits.filter((hit) => hit.url.startsWith("/api/ingest/derivatives/")),
+        };
+      });
+
+    it.effect(
+      "fails the step, and saves no shot, when the connection is refused",
+      () =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const port = yield* closedPort;
+            const { body, sent, uploads } = yield* shoot(`http://127.0.0.1:${port}/`);
+            assert.strictEqual(sent["status"], "failed", JSON.stringify(sent));
+            assert.include(String(sent["error"]), "could not be reached");
+            assert.strictEqual(body["failed"], 1);
+            assert.deepStrictEqual(uploads, [], "the error page was saved as the shot");
+          }),
+        ),
+      120_000,
+    );
+
+    it.effect(
+      "fails the step when the site answers with an error status",
+      () =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const down = yield* mock(() => ({
+              status: 502,
+              body: "<h1>Bad gateway</h1>",
+              type: "text/html",
+            }));
+            const { sent, uploads } = yield* shoot(`http://127.0.0.1:${down.port}/`);
+            assert.strictEqual(sent["status"], "failed", JSON.stringify(sent));
+            assert.include(String(sent["error"]), "status 502");
+            assert.deepStrictEqual(uploads, []);
+          }),
+        ),
+      120_000,
+    );
+  });
+});

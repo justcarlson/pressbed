@@ -72105,6 +72105,7 @@ var capture = (endpoint, siteUrl, origin) => Effect_exports.gen(function* () {
   if (session === void 0)
     return yield* new StepError({ message: "Chromium gave no page session" });
   let blocked = 0;
+  let mainStatus;
   let loaded;
   const load2 = new Promise((resolve16) => {
     loaded = resolve16;
@@ -72114,6 +72115,12 @@ var capture = (endpoint, siteUrl, origin) => Effect_exports.gen(function* () {
     const method = strOf(event["method"]);
     const params2 = recOf(event["params"]);
     if (method === "Page.loadEventFired") loaded?.();
+    if (method === "Network.responseReceived" && mainStatus === void 0) {
+      const response = recOf(params2["response"]);
+      if (strOf(params2["type"]) === "Document" && typeof response["status"] === "number") {
+        mainStatus = response["status"];
+      }
+    }
     if (method !== "Fetch.requestPaused") return;
     const requestId = strOf(params2["requestId"]);
     if (requestId === void 0) return;
@@ -72136,10 +72143,27 @@ var capture = (endpoint, siteUrl, origin) => Effect_exports.gen(function* () {
     { width: SHOT_WIDTH, height: SHOT_HEIGHT, deviceScaleFactor: 1, mobile: false },
     session
   );
-  yield* cdp.send("Page.navigate", { url: siteUrl }, session);
+  yield* cdp.send("Network.enable", {}, session);
+  const navigated = yield* cdp.send("Page.navigate", { url: siteUrl }, session);
+  const navigationError = strOf(navigated["errorText"]);
+  if (navigationError !== void 0 && navigationError !== "") {
+    return yield* new StepError({
+      message: `The site could not be reached (${navigationError})`
+    });
+  }
   yield* Effect_exports.promise(() => load2).pipe(
     Effect_exports.timeoutOrElse({ duration: LOAD_TIMEOUT_MS, orElse: () => Effect_exports.void })
   );
+  if (mainStatus !== void 0 && (mainStatus < 200 || mainStatus >= 400)) {
+    return yield* new StepError({ message: `The site answered with status ${mainStatus}` });
+  }
+  const history = yield* cdp.send("Page.getNavigationHistory", {}, session).pipe(Effect_exports.orElseSucceed(() => ({})));
+  const entries3 = Array.isArray(history["entries"]) ? history["entries"] : [];
+  const index2 = typeof history["currentIndex"] === "number" ? history["currentIndex"] : -1;
+  const shownUrl = strOf(recOf(entries3[index2])["url"]) ?? "";
+  if (shownUrl.startsWith("chrome-error:")) {
+    return yield* new StepError({ message: "The site could not be reached (error page)" });
+  }
   yield* Effect_exports.sleep(SETTLE_MS);
   const shot = yield* cdp.send("Page.captureScreenshot", { format: "png" }, session);
   const data = strOf(shot["data"]);

@@ -9,7 +9,7 @@ import { ManagementApp } from "../../src/ui/app.ts";
 import { Browser } from "../../src/ui/browser.ts";
 import type { AppProps, ViewerData } from "../../src/ui/model.ts";
 import { viewerProps } from "../../src/ui/session.ts";
-import { chrome, makeCalls, recordingBrowser } from "./support.ts";
+import { chrome, makeCalls, recordingBrowser, type RecordingBrowserOptions } from "./support.ts";
 
 const base: ViewerData = {
   draftId: "d1",
@@ -62,7 +62,7 @@ const names = (count: number) =>
     size: 100 + index,
   }));
 
-const mount = (value: AppProps, calls = makeCalls(), options = {}) =>
+const mount = (value: AppProps, calls = makeCalls(), options: RecordingBrowserOptions = {}) =>
   HtmlPlay.make(ManagementApp, value).pipe(
     Effect.provide(recordingBrowser(calls, undefined, undefined, options)),
   );
@@ -275,7 +275,7 @@ layer(TestHost.layer(), { buildPerTest: true })("file viewer interactions", (it)
       assert.strictEqual(calls.apis.length, polls);
     }),
   );
-  it.effect("falls back to the screenshot when the live site sends no load in time", () =>
+  it.effect("falls back to the screenshot when the live site answers nothing in time", () =>
     Effect.gen(function* () {
       const play = yield* mount(
         props({
@@ -285,6 +285,8 @@ layer(TestHost.layer(), { buildPerTest: true })("file viewer interactions", (it)
           shotUrl: "/f/clip/derivatives/site_shot",
           posterUrl: "",
         }),
+        makeCalls(),
+        { probe: () => Effect.never },
       );
       yield* play.expect(Locator.className("pb-site-frame")).toExist();
       yield* play.expect(Locator.className("pb-site-shot")).toBeAbsent();
@@ -298,6 +300,149 @@ layer(TestHost.layer(), { buildPerTest: true })("file viewer interactions", (it)
       // A retry shows the live frame again.
       yield* play.click(HtmlLocator.role("button", { name: "Try the live site" }));
       yield* play.expect(Locator.className("pb-site-frame")).toExist();
+    }),
+  );
+
+  it.effect(
+    "falls back to the screenshot when the connection is refused, even though the frame fires load",
+    () =>
+      Effect.gen(function* () {
+        const calls = makeCalls();
+        const play = yield* mount(
+          props({
+            kind: "site",
+            mimeType: "",
+            siteUrl: "https://sites.example.com/s/token/",
+            shotUrl: "/f/clip/derivatives/site_shot",
+            posterUrl: "",
+          }),
+          calls,
+          { probe: () => Effect.succeed(false) },
+        );
+        // A refused connection still fires `load`, for the browser's own error page.
+        document.querySelector("iframe")?.dispatchEvent(new Event("load"));
+        yield* TestHost.settle;
+        assert.deepStrictEqual(calls.probes, ["https://sites.example.com/s/token/"]);
+        yield* play.expect(Locator.className("pb-site-frame")).toBeAbsent();
+        yield* play.expect(Locator.className("pb-site-shot")).toExist();
+        yield* play.expect(HtmlLocator.role("button", { name: "Try the live site" })).toExist();
+      }),
+  );
+
+  it.effect("keeps the live frame when the site answers", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* mount(
+        props({
+          kind: "site",
+          mimeType: "",
+          siteUrl: "https://sites.example.com/s/token/",
+          shotUrl: "/f/clip/derivatives/site_shot",
+          posterUrl: "",
+        }),
+        calls,
+      );
+      yield* TestHost.settle;
+      yield* TestClock.adjust("13 seconds");
+      yield* TestHost.settle;
+      yield* play.expect(Locator.className("pb-site-frame")).toExist();
+      yield* play.expect(Locator.className("pb-site-shot")).toBeAbsent();
+    }),
+  );
+
+  it.effect("ignores a second Next click while the first page is still loading", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const all = names(150);
+      const play = yield* mount(
+        props({
+          kind: "site",
+          mimeType: "",
+          files: all.slice(0, 64),
+          filesTotal: 150,
+          posterUrl: "",
+        }),
+        calls,
+        {
+          apiEffect: (_method, path) => {
+            const offset = Number(/offset=(\d+)/u.exec(path)?.[1] ?? 0);
+            return Effect.sleep("1 second").pipe(
+              Effect.as({
+                ok: true,
+                status: 200,
+                data: {
+                  ok: true,
+                  total: 150,
+                  files: all
+                    .slice(offset, offset + 64)
+                    .map((file) => ({ path: file.path, sizeBytes: file.size })),
+                },
+              }),
+            );
+          },
+        },
+      );
+      yield* play.click(HtmlLocator.role("button", { name: "Next" }));
+      yield* play.click(HtmlLocator.role("button", { name: "Next" }));
+      yield* TestClock.adjust("2 seconds");
+      yield* TestHost.settle;
+      assert.deepStrictEqual(calls.apis, ["GET /api/drafts/clip/files?offset=64&limit=64"]);
+      yield* play.expect(Locator.text("65–128 of 150")).toExist();
+      yield* play.expect(Locator.text("assets/file-064.txt")).toExist();
+      // The pager moves on from the page that is shown, and Next still works.
+      yield* play.click(HtmlLocator.role("button", { name: "Next" }));
+      yield* TestClock.adjust("2 seconds");
+      yield* TestHost.settle;
+      yield* play.expect(Locator.text("129–150 of 150")).toExist();
+    }),
+  );
+
+  it.effect("reads a ZIP's entries again when its pipeline finishes while the page is open", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      let polls = 0;
+      const entries = names(3).map((file) => ({ path: file.path, sizeBytes: 0 }));
+      const play = yield* HtmlPlay.make(
+        ManagementApp,
+        props({
+          kind: "media",
+          mimeType: "application/zip",
+          pipelineStatus: "queued",
+          pipelineDone: 0,
+          autoSummary: "",
+          posterUrl: "",
+          files: [],
+          filesTotal: 0,
+        }),
+      ).pipe(
+        Effect.provide(
+          recordingBrowser(calls, undefined, undefined, {
+            detailed: (_method, path) =>
+              path.includes("/files")
+                ? { ok: true, status: 200, data: { ok: true, total: 3, files: entries } }
+                : (() => {
+                    polls += 1;
+                    return {
+                      ok: true,
+                      status: 200,
+                      data: {
+                        draft: {
+                          pipelineStatus: polls >= 2 ? "done" : "running",
+                          pipelineDone: polls >= 2 ? 4 : 1,
+                          pipelineTotal: 4,
+                        },
+                      },
+                    };
+                  })(),
+          }),
+        ),
+      );
+      yield* TestClock.adjust("2 seconds");
+      yield* TestHost.settle;
+      yield* TestClock.adjust("2 seconds");
+      yield* TestHost.settle;
+      yield* play.expect(Locator.text("assets/file-002.txt")).toExist();
+      assert.include(calls.apis, "GET /api/drafts/clip/files?offset=0&limit=64");
     }),
   );
 });

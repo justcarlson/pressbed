@@ -238,6 +238,7 @@ const capture = (
     if (session === undefined)
       return yield* new StepError({ message: "Chromium gave no page session" });
     let blocked = 0;
+    let mainStatus: number | undefined;
     let loaded: (() => void) | undefined;
     const load = new Promise<void>((resolve) => {
       loaded = resolve;
@@ -247,6 +248,13 @@ const capture = (
       const method = strOf(event["method"]);
       const params = recOf(event["params"]);
       if (method === "Page.loadEventFired") loaded?.();
+      // The first document answer is the page itself: later ones are frames of it.
+      if (method === "Network.responseReceived" && mainStatus === undefined) {
+        const response = recOf(params["response"]);
+        if (strOf(params["type"]) === "Document" && typeof response["status"] === "number") {
+          mainStatus = response["status"];
+        }
+      }
       if (method !== "Fetch.requestPaused") return;
       const requestId = strOf(params["requestId"]);
       if (requestId === undefined) return;
@@ -271,11 +279,32 @@ const capture = (
       { width: SHOT_WIDTH, height: SHOT_HEIGHT, deviceScaleFactor: 1, mobile: false },
       session,
     );
-    yield* cdp.send("Page.navigate", { url: siteUrl }, session);
+    yield* cdp.send("Network.enable", {}, session);
+    const navigated = yield* cdp.send("Page.navigate", { url: siteUrl }, session);
+    // A refused connection or an unknown host: Chromium would show its own error page, and a shot
+    // of that is not a shot of the site. Fail so that the step retries.
+    const navigationError = strOf(navigated["errorText"]);
+    if (navigationError !== undefined && navigationError !== "") {
+      return yield* new StepError({
+        message: `The site could not be reached (${navigationError})`,
+      });
+    }
     // A page that never finishes loading still gets a shot of what it has.
     yield* Effect.promise(() => load).pipe(
       Effect.timeoutOrElse({ duration: LOAD_TIMEOUT_MS, orElse: () => Effect.void }),
     );
+    if (mainStatus !== undefined && (mainStatus < 200 || mainStatus >= 400)) {
+      return yield* new StepError({ message: `The site answered with status ${mainStatus}` });
+    }
+    const history = yield* cdp
+      .send("Page.getNavigationHistory", {}, session)
+      .pipe(Effect.orElseSucceed(() => ({}) as Record<string, unknown>));
+    const entries = Array.isArray(history["entries"]) ? history["entries"] : [];
+    const index = typeof history["currentIndex"] === "number" ? history["currentIndex"] : -1;
+    const shownUrl = strOf(recOf(entries[index])["url"]) ?? "";
+    if (shownUrl.startsWith("chrome-error:")) {
+      return yield* new StepError({ message: "The site could not be reached (error page)" });
+    }
     yield* Effect.sleep(SETTLE_MS);
     const shot = yield* cdp.send("Page.captureScreenshot", { format: "png" }, session);
     const data = strOf(shot["data"]);

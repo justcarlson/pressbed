@@ -18,6 +18,50 @@ const sample = (size: number, seed = 7): Uint8Array =>
 
 const text = (value: string): Uint8Array => new TextEncoder().encode(value);
 
+/** A real ZIP with one empty stored entry per name: local headers, central directory, end record. */
+const zipOf = (names: ReadonlyArray<string>): Uint8Array => {
+  const encoder = new TextEncoder();
+  const locals: Array<Uint8Array> = [];
+  const centrals: Array<Uint8Array> = [];
+  let offset = 0;
+  for (const name of names) {
+    const raw = encoder.encode(name);
+    const local = new Uint8Array(30 + raw.length);
+    const localView = new DataView(local.buffer);
+    localView.setUint32(0, 0x04034b50, true);
+    localView.setUint16(4, 20, true);
+    localView.setUint16(26, raw.length, true);
+    local.set(raw, 30);
+    const central = new Uint8Array(46 + raw.length);
+    const centralView = new DataView(central.buffer);
+    centralView.setUint32(0, 0x02014b50, true);
+    centralView.setUint16(4, 20, true);
+    centralView.setUint16(6, 20, true);
+    centralView.setUint16(8, 0x800, true);
+    centralView.setUint16(28, raw.length, true);
+    centralView.setUint32(42, offset, true);
+    central.set(raw, 46);
+    locals.push(local);
+    centrals.push(central);
+    offset += local.length;
+  }
+  const directorySize = centrals.reduce((sum, part) => sum + part.length, 0);
+  const end = new Uint8Array(22);
+  const endView = new DataView(end.buffer);
+  endView.setUint32(0, 0x06054b50, true);
+  endView.setUint16(8, names.length, true);
+  endView.setUint16(10, names.length, true);
+  endView.setUint32(12, directorySize, true);
+  endView.setUint32(16, offset, true);
+  const out = new Uint8Array(offset + directorySize + 22);
+  let at = 0;
+  for (const part of [...locals, ...centrals, end]) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+};
+
 const same = (left: Uint8Array, right: Uint8Array): boolean =>
   left.length === right.length && left.every((byte, index) => byte === right[index]);
 
@@ -521,6 +565,58 @@ describe("ingest pipeline", () => {
         // A file that is not an archive has no list.
         const image = yield* putFile(server, sample(60, 9), "image/png", "plain.png");
         assert.strictEqual((yield* api(server, `/api/drafts/${image}/files`)).status, 422);
+      }),
+    );
+
+    it.effect("counts and pages every entry of an archive bigger than the probe's name cap", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const worker = yield* key(server, "worker");
+        const all = Array.from(
+          { length: 5200 },
+          (_, at) => `pkg/file-${String(at).padStart(4, "0")}`,
+        );
+        const id = yield* putFile(server, zipOf(all), "application/zip", "huge.zip");
+        const jobId = yield* holdJob(server, worker, id, "probe");
+        // The probe keeps 5,000 names and says the list was cut.
+        const done = yield* complete(server, worker, jobId, {
+          workerId: "w1",
+          mediaMeta: {
+            zip: { entries: 5200, total: 5200, truncated: true, names: all.slice(0, 5000) },
+          },
+        });
+        assert.strictEqual(done.status, 200, JSON.stringify(done.body));
+        const first = yield* api(server, `/api/drafts/${id}/files?offset=0&limit=64`);
+        assert.strictEqual(first.body["total"], 5200);
+        assert.strictEqual(first.body["files"].length, 64);
+        const tail = yield* api(server, `/api/drafts/${id}/files?offset=5184&limit=64`);
+        assert.strictEqual(tail.body["files"].length, 16);
+        assert.strictEqual(tail.body["files"][15]["path"], "pkg/file-5199");
+      }),
+    );
+
+    it.effect("reads the entries of an archive probed under the older 200-name cap again", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const worker = yield* key(server, "worker");
+        const all = Array.from(
+          { length: 260 },
+          (_, at) => `old/file-${String(at).padStart(3, "0")}`,
+        );
+        const id = yield* putFile(server, zipOf(all), "application/zip", "old.zip");
+        const jobId = yield* holdJob(server, worker, id, "probe");
+        // An older worker kept 200 names and the real total, with no `truncated` flag.
+        const done = yield* complete(server, worker, jobId, {
+          workerId: "w1",
+          mediaMeta: { zip: { entries: 260, total: 260, names: all.slice(0, 200) } },
+        });
+        assert.strictEqual(done.status, 200, JSON.stringify(done.body));
+        const last = yield* api(server, `/api/drafts/${id}/files?offset=192&limit=64`);
+        assert.strictEqual(last.body["total"], 260);
+        assert.strictEqual(last.body["files"].length, 64);
+        assert.strictEqual(last.body["files"][63]["path"], "old/file-255");
+        const end = yield* api(server, `/api/drafts/${id}/files?offset=256&limit=64`);
+        assert.strictEqual(end.body["files"].length, 4);
       }),
     );
 

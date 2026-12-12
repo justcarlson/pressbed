@@ -23,6 +23,7 @@ import {
 } from "./drafts.ts";
 import type { DraftsCtx } from "./drafts.ts";
 import { toSeconds } from "./content.ts";
+import { readZipNames } from "./zip-names.ts";
 import { ConflictError, InvalidInput, StorageError } from "./errors.ts";
 import type { StoreError } from "./errors.ts";
 import { enqueueJobs, indexNames, stepsFor } from "./ingest-queue.ts";
@@ -401,8 +402,10 @@ export interface ArchiveEntryPage {
 }
 
 /**
- * One page of the entry names of a ZIP file draft, in archive order, from its probe facts. `total`
- * counts the names that the probe kept, so the pager never asks for a page that is not there.
+ * One page of the entry names of a ZIP file draft, in archive order. The probe keeps a capped list
+ * of names. When the archive holds more than that list (a big archive, or one probed under an older,
+ * smaller cap), the names come from the archive's own central directory, so `total` and the pages
+ * cover every entry. If the archive cannot be read, the kept names are all there is.
  */
 export const listArchiveEntries = (
   ctx: DraftsCtx,
@@ -420,9 +423,21 @@ export const listArchiveEntries = (
     if (zip === undefined) {
       return undefined;
     }
-    const names = Array.isArray(zip["names"])
+    let names: ReadonlyArray<string> = Array.isArray(zip["names"])
       ? zip["names"].filter((name): name is string => typeof name === "string")
       : [];
+    const claimed = typeof zip["total"] === "number" ? zip["total"] : names.length;
+    if (zip["truncated"] === true || claimed > names.length) {
+      const draft = yield* resolveDraft(ctx.db, draftId);
+      const sha256 = typeof draft?.["sha256"] === "string" ? draft["sha256"] : undefined;
+      const all =
+        sha256 === undefined
+          ? undefined
+          : yield* readZipNames(ctx.blobs, sha256).pipe(Effect.orElseSucceed(() => undefined));
+      if (all !== undefined && all.length >= names.length) {
+        names = all;
+      }
+    }
     return {
       total: names.length,
       files: names.slice(offset, offset + limit).map((path) => ({ path, sizeBytes: 0 })),

@@ -103,7 +103,10 @@ export const html = (status: number, body: string, options: HtmlOptions = {}): R
     frameOrigin === undefined || frameOrigin === "" ? "" : `frame-src ${frameOrigin}; `;
   const scriptPolicy =
     web && options.scriptNonce
-      ? `script-src 'nonce-${options.scriptNonce}'; connect-src 'self'; `
+      ? // The page probes the site origin it frames, to tell a live site from a refused connection.
+        `script-src 'nonce-${options.scriptNonce}'; connect-src 'self'${
+          frameOrigin === undefined || frameOrigin === "" ? "" : ` ${frameOrigin}`
+        }; `
       : "script-src 'none'; ";
   return {
     status,

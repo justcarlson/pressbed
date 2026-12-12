@@ -157,6 +157,12 @@ export interface BrowserApi {
   /** Select the text of the element that `selector` names, so a person can copy it by hand. */
   readonly selectText: (selector: string) => Effect.Effect<void>;
   readonly navigate: (href: string) => Effect.Effect<void>;
+  /**
+   * Reach `url` with a request that reads nothing back (`no-cors`): `true` when something answers,
+   * `false` when the connection is refused or the host is unknown. A framed page fires `load` for
+   * the browser's own error page too, so only this tells a live site from a dead one.
+   */
+  readonly probe: (url: string) => Effect.Effect<boolean>;
   /** Replace the address bar with `path`, without a reload. */
   readonly replaceUrl: (path: string) => Effect.Effect<void>;
   readonly focus: (selector: string) => Effect.Effect<void>;
@@ -197,6 +203,7 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
       setBeforeUnload: () => Effect.void,
       selectText: () => Effect.void,
       navigate: () => Effect.void,
+      probe: () => Effect.succeed(true),
       replaceUrl: () => Effect.void,
       focus: () => Effect.void,
       blur: () => Effect.void,
@@ -351,6 +358,16 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
         Effect.sync(() => {
           window.location.assign(at(href));
         }),
+      probe: (url) =>
+        attempt(async () => {
+          await fetch(url, {
+            mode: "no-cors",
+            cache: "no-store",
+            credentials: "omit",
+            referrerPolicy: "no-referrer",
+          });
+          return true;
+        }, false),
       replaceUrl: (path) =>
         Effect.sync(() => {
           window.history.replaceState(window.history.state, "", at(path));

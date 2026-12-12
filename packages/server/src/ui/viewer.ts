@@ -158,7 +158,7 @@ const site = (h: H, model: Model, viewer: ViewerData) =>
   h.div.class("pb-stage-frame pb-stage-site").children(
     viewer.siteUrl !== "" && model.siteState !== "failed"
       ? h.iframe
-          .key(`site-frame:${model.siteState}`)
+          .key("site-frame")
           .class("pb-site-frame")
           .attrs({
             src: viewer.siteUrl,
@@ -167,7 +167,8 @@ const site = (h: H, model: Model, viewer: ViewerData) =>
             sandbox: "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox",
             referrerpolicy: "no-referrer",
           })
-          .on("load", Msg.SiteLoaded())
+          // No `load` handler: a refused connection fires `load` for the browser's error page.
+          // The probe in the app's subscriptions says whether the site is up.
           .on("error", Msg.SiteFailed())
       : viewer.shotUrl !== ""
         ? h.div.class("pb-site-fallback").children(

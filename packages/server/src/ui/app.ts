@@ -1776,11 +1776,13 @@ export const ManagementApp = Html.component({
       SetZoom: ($, { zoom }) => $.evolve({ zoom }),
       ChoseFilesPage: ($, { page }) => {
         const viewer = $.model.viewer;
-        if (viewer === null) return $.model;
+        // A page is on its way: a second click would move past rows that have not arrived, and
+        // leave the pager on an empty page. The click is ignored until the rows land.
+        if (viewer === null || $.model.filesLoading) return $.model;
         const last = Math.max(0, Math.ceil(viewer.filesTotal / MANIFEST_PAGE) - 1);
         const at = Math.min(last, Math.max(0, page));
         const need = Math.min(viewer.filesTotal, (at + 1) * MANIFEST_PAGE);
-        if (viewer.files.length >= need || $.model.filesLoading) {
+        if (viewer.files.length >= need) {
           return $.evolve({ filesPage: at });
         }
         return $.evolve({ filesPage: at, filesLoading: true }).run(
@@ -1825,18 +1827,29 @@ export const ManagementApp = Html.component({
       LoadedPipeline: ($, { status, done, total, autoSummary, transcript, posterUrl, shotUrl }) => {
         const viewer = $.model.viewer;
         if (viewer === null) return $.model;
+        const next = {
+          ...viewer,
+          pipelineStatus: status,
+          pipelineDone: done,
+          pipelineTotal: total,
+          autoSummary,
+          transcript,
+          posterUrl: posterUrl === "" ? viewer.posterUrl : posterUrl,
+          shotUrl: shotUrl === "" ? viewer.shotUrl : shotUrl,
+        };
+        // A ZIP opened while it was queued has no entry list: its probe has only just run. Read the
+        // list again from the start now that the pipeline is done.
+        const finishedZip =
+          status === "done" &&
+          viewer.pipelineStatus !== "done" &&
+          (viewer.mimeType === "application/zip" ||
+            viewer.mimeType === "application/x-zip-compressed");
+        if (!finishedZip) return $.evolve({ viewer: next });
         return $.evolve({
-          viewer: {
-            ...viewer,
-            pipelineStatus: status,
-            pipelineDone: done,
-            pipelineTotal: total,
-            autoSummary,
-            transcript,
-            posterUrl: posterUrl === "" ? viewer.posterUrl : posterUrl,
-            shotUrl: shotUrl === "" ? viewer.shotUrl : shotUrl,
-          },
-        });
+          viewer: { ...next, files: [], filesTotal: 0 },
+          filesPage: 0,
+          filesLoading: true,
+        }).run(LoadManifest.make({ ref: viewer.ref, offset: 0, csrf: $.props.chrome.csrf }));
       },
       FinishedViewer: ($, { ok, previous }) =>
         ok
@@ -1956,6 +1969,15 @@ export const ManagementApp = Html.component({
               Subscription.make(
                 `site-timeout:${viewer.ref}`,
                 fromEffect(Effect.sleep(SITE_LOAD_TIMEOUT).pipe(Effect.as(Msg.SiteFailed()))),
+              ),
+              // A framed page fires `load` for a refused connection too, so ask the site itself.
+              Subscription.make(
+                `site-probe:${viewer.ref}`,
+                fromEffect(
+                  Effect.flatMap(Browser, (browser) => browser.probe(viewer.siteUrl)).pipe(
+                    Effect.map((up) => (up ? Msg.SiteLoaded() : Msg.SiteFailed())),
+                  ),
+                ),
               ),
             ]
           : []),

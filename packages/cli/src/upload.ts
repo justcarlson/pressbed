@@ -588,7 +588,7 @@ export const verifyReadback = (
     if (problem !== undefined) return yield* verifyFailure(problem);
     const actual = response.body;
     if (expected.sha256 !== undefined) {
-      if (!/^[0-9a-f]{64}$/u.test(expected.sha256) || sha256Hex(actual) !== expected.sha256)
+      if (sha256Hex(actual) !== expected.sha256)
         return yield* verifyFailure("read-back content digest mismatch");
       return;
     }

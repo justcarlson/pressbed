@@ -14,7 +14,8 @@
  */
 import { Clock, Effect, Exit, Option, Predicate, Result, Schema } from "effect";
 import * as Base64 from "effect/encoding/Base64";
-import { byKey, isDraftObjectKey, sha256Bytes } from "./blob-store.ts";
+import { blobKey, byKey, isDraftObjectKey, isSha256, sha256Bytes } from "./blob-store.ts";
+import { LEASE_SECONDS, REF_COUNT_SQL, toSeconds } from "./content.ts";
 import { ConflictError, InvalidInput, StorageError } from "./errors.ts";
 import { SCHEMA_VERSION, readUserVersion, writeUserVersion } from "./schema.ts";
 import type { StoreShape } from "./store.ts";
@@ -207,6 +208,12 @@ export const SNAPSHOT_TABLES: ReadonlyArray<TableSpec> = [
     columns: ["draft_id", "title", "slug", "description", "tags", "body"],
     order: "rowid",
   },
+  {
+    name: "asset_search",
+    columns: ["draft_id", "auto_summary", "transcript", "provenance_agent", "filenames"],
+    order: "rowid",
+  },
+  { name: "asset_name_trigram", columns: ["draft_id", "filenames"], order: "rowid" },
 ];
 
 const CellSchema = Schema.Union([Schema.String, Schema.Number, Schema.Null]);
@@ -227,6 +234,13 @@ const BlobDump = Schema.Struct({
   /** The object bytes, base64. */
   data: Schema.String,
 });
+/** One content blob. Its bytes are not in the snapshot: they move one by one through the admin blob routes. */
+const ContentBlob = Schema.Struct({
+  sha256: Schema.String,
+  sizeBytes: Schema.Number,
+  mimeType: Schema.NullOr(Schema.String),
+});
+export type ContentBlobEntry = typeof ContentBlob.Type;
 export const Snapshot = Schema.Struct({
   format: Schema.Literal(SNAPSHOT_FORMAT),
   version: Schema.Number,
@@ -240,6 +254,7 @@ export const Snapshot = Schema.Struct({
   }),
   tables: Schema.Array(TableDump),
   blobs: Schema.Array(BlobDump),
+  contentBlobs: Schema.Array(ContentBlob),
 });
 export type Snapshot = typeof Snapshot.Type;
 export type SnapshotManifest = Snapshot["manifest"];
@@ -276,6 +291,12 @@ export interface ParityReceipt {
     readonly actual: number;
     readonly matched: number;
     readonly mismatches: ReadonlyArray<BlobParity>;
+  };
+  /** Content blobs: the rows and the stored bytes that the target must hold. */
+  readonly contentBlobs: {
+    readonly expected: number;
+    readonly matched: number;
+    readonly missing: ReadonlyArray<string>;
   };
 }
 
@@ -362,6 +383,16 @@ export const exportSnapshot = (
         data: Base64.encode(bytes),
       })),
     );
+    const contentRows = yield* store.db.all<{
+      readonly sha256: string;
+      readonly size_bytes: number | bigint;
+      readonly mime_type: string | null;
+    }>("SELECT sha256, size_bytes, mime_type FROM content_blobs ORDER BY sha256");
+    const contentBlobs = contentRows.map((row) => ({
+      sha256: row.sha256,
+      sizeBytes: Number(row.size_bytes),
+      mimeType: row.mime_type,
+    }));
     const createdAt = new Date(yield* Clock.currentTimeMillis);
     return {
       format: SNAPSHOT_FORMAT,
@@ -375,6 +406,7 @@ export const exportSnapshot = (
       },
       tables,
       blobs,
+      contentBlobs,
     };
   });
 
@@ -384,10 +416,25 @@ const countOf = (store: StoreShape, table: string): Effect.Effect<number, Storag
     (row) => Number(row?.n ?? 0),
   );
 
+/** The hashes of content blobs that the target has no stored bytes of, or bytes of another size. */
+const missingContent = (
+  store: StoreShape,
+  contentBlobs: ReadonlyArray<ContentBlobEntry>,
+): Effect.Effect<ReadonlyArray<string>, StorageError> =>
+  Effect.map(
+    Effect.forEach(contentBlobs, (entry) =>
+      Effect.map(store.blobs.head(blobKey(entry.sha256)), (found) =>
+        found?.size === entry.sizeBytes ? [] : [entry.sha256],
+      ),
+    ),
+    (parts) => parts.flat(),
+  );
+
 /** Compare a target with a manifest: row counts per table, then every blob's size and SHA-256. */
 export const verifyParity = (
   store: StoreShape,
   manifest: SnapshotManifest,
+  contentBlobs: ReadonlyArray<ContentBlobEntry> = [],
 ): Effect.Effect<ParityReceipt, StorageError> =>
   Effect.gen(function* () {
     const tables: Array<TableParity> = yield* Effect.forEach(SNAPSHOT_TABLES, (spec) =>
@@ -418,10 +465,12 @@ export const verifyParity = (
       mismatches.push({ key: item.key, size: item.size, sha256: "", ok: false, reason: "extra" });
     }
     const targetSchemaVersion = yield* readUserVersion(store.db, store.versions);
+    const missing = yield* missingContent(store, contentBlobs);
     return {
       ok:
         tables.every((table) => table.ok) &&
         mismatches.length === 0 &&
+        missing.length === 0 &&
         targetSchemaVersion === SCHEMA_VERSION,
       format: SNAPSHOT_FORMAT,
       schemaVersion: SCHEMA_VERSION,
@@ -433,6 +482,11 @@ export const verifyParity = (
         actual: present.length,
         matched,
         mismatches,
+      },
+      contentBlobs: {
+        expected: contentBlobs.length,
+        matched: contentBlobs.length - missing.length,
+        missing,
       },
     };
   });
@@ -478,6 +532,16 @@ const checkPayload = (
         return yield* invalid(`Snapshot table ${name} is in its manifest but missing.`);
       }
     }
+    const contentHashes = new Set(snapshot.contentBlobs.map((blob) => blob.sha256));
+    if (
+      contentHashes.size !== snapshot.contentBlobs.length ||
+      snapshot.contentBlobs.some(
+        (blob) =>
+          !isSha256(blob.sha256) || !Number.isSafeInteger(blob.sizeBytes) || blob.sizeBytes < 0,
+      )
+    ) {
+      return yield* invalid("Snapshot content blobs are not valid or repeat a hash.");
+    }
     const blobKeys = new Set(snapshot.blobs.map((blob) => blob.key));
     if (blobKeys.size !== snapshot.blobs.length) {
       return yield* invalid("Snapshot repeats a blob key.");
@@ -521,6 +585,35 @@ const insertRows = (
     const sql = `INSERT INTO ${table.name} (${table.columns.join(", ")}) VALUES (${marks})`;
     for (const row of table.rows) {
       yield* store.db.run(sql, row);
+    }
+  });
+
+/**
+ * Insert the content blob rows. A blob is held once per file draft, asset and derivative that names
+ * it, so the count is rebuilt from the rows just inserted. A fresh lease keeps a blob that nothing
+ * names yet (a blob uploaded ahead of its draft) through the first sweep.
+ */
+const insertContentBlobs = (
+  store: StoreShape,
+  contentBlobs: ReadonlyArray<ContentBlobEntry>,
+): Effect.Effect<void, StorageError> =>
+  Effect.gen(function* () {
+    const now = toSeconds(yield* Clock.currentTimeMillis);
+    for (const blob of contentBlobs) {
+      yield* store.db.run(
+        `INSERT INTO content_blobs (sha256, size_bytes, mime_type, ref_count, leased_until, created_at)
+         VALUES (?, ?, ?, ${REF_COUNT_SQL}, ?, ?)`,
+        [
+          blob.sha256,
+          blob.sizeBytes,
+          blob.mimeType,
+          blob.sha256,
+          blob.sha256,
+          blob.sha256,
+          now + LEASE_SECONDS,
+          now,
+        ],
+      );
     }
   });
 
@@ -572,6 +665,14 @@ const importChecked = (
         code: "target_not_empty",
       });
     }
+    // Content blob bytes move first, through the admin blob routes. Import only checks that they are there.
+    const absent = yield* missingContent(store, snapshot.contentBlobs);
+    if (absent.length > 0) {
+      return yield* new ConflictError({
+        message: `Snapshot import needs ${absent.length} content blob(s) uploaded first.`,
+        code: "missing_content_blobs",
+      });
+    }
     const order = new Map(SNAPSHOT_TABLES.map((spec, index) => [spec.name, index] as const));
     const tables = [...snapshot.tables].sort(
       (a, b) => (order.get(a.name) ?? 0) - (order.get(b.name) ?? 0),
@@ -584,14 +685,21 @@ const importChecked = (
           discard: true,
         }),
       ),
-      Effect.andThen(store.db.tx(Effect.forEach(tables, (table) => insertRows(store, table)))),
+      Effect.andThen(
+        store.db.tx(
+          Effect.andThen(
+            Effect.forEach(tables, (table) => insertRows(store, table)),
+            insertContentBlobs(store, snapshot.contentBlobs),
+          ),
+        ),
+      ),
       Effect.onExit((exit) =>
         Exit.isFailure(exit) ? Effect.ignore(clearUncommitted(store)) : Effect.void,
       ),
     );
     // Point `currentObject` at the target's own refs; this also checks each object's SHA-256.
     yield* store.rebasePaths;
-    // A Node target gets `PRAGMA user_version = 4` again; a DO target keeps `schema_meta`.
+    // A Node target gets `PRAGMA user_version = 5` again; a DO target keeps `schema_meta`.
     yield* store.db.tx(writeUserVersion(store.db, SCHEMA_VERSION, store.versions));
-    return yield* verifyParity(store, snapshot.manifest);
+    return yield* verifyParity(store, snapshot.manifest, snapshot.contentBlobs);
   });

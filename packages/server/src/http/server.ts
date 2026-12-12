@@ -16,6 +16,7 @@ import type { Scope } from "effect";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { isIP } from "node:net";
+import type { Socket } from "node:net";
 import { MissLimiter, RateLimiter } from "../store/limiters.ts";
 import { Store } from "../store/store.ts";
 import { buildId, registerAsset } from "../web/assets.ts";
@@ -36,6 +37,9 @@ export class ListenerError extends Schema.TaggedError<ListenerError>()("Listener
 }) {}
 
 const MAX_HEADER_BYTES = 64 * 1024;
+
+/** Downloads that may stream at once on one listener, apart from the `maxHandlers` request slots. */
+const MAX_STREAMED_DOWNLOADS = 64;
 
 /** `::ffff:1.2.3.4` is `1.2.3.4`. */
 const plainAddress = (address: string | undefined): string => {
@@ -131,6 +135,25 @@ const readBody =
           return Effect.sync(cleanup);
         });
 
+/** The request body as a web stream. Reading pauses with the consumer, so a slow disk holds the client back. */
+const requestStream = (request: IncomingMessage): ReadableStream<Uint8Array> => {
+  const chunks = request[Symbol.asyncIterator]();
+  return new ReadableStream<Uint8Array>({
+    pull: async (controller) => {
+      const next = await chunks.next();
+      if (next.done === true) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(next.value);
+    },
+    // A route that gives up (a body past its limit) answers and closes the connection.
+    cancel: () => {
+      request.pause();
+    },
+  });
+};
+
 const buildCtx = (request: IncomingMessage, settings: ListenerSettings, shared: Shared): Ctx => {
   const peer = plainAddress(request.socket.remoteAddress);
   const headers = headerTable(request.rawHeaders);
@@ -162,24 +185,96 @@ const buildCtx = (request: IncomingMessage, settings: ListenerSettings, shared: 
     header: (name) => headers.get(name.toLowerCase())?.[0],
     headerAll: (name) => headers.get(name.toLowerCase()) ?? [],
     readBody: readBody(request),
+    get bodyStream() {
+      return requestStream(request);
+    },
     sourceIp: sourceAddress(peer, settings.trustTailscale, forwarded),
     duplicateTailscaleLogin: (headers.get("tailscale-user-login")?.length ?? 0) > 1,
   };
 };
 
-/** Send one reply. HEAD keeps the headers and drops the body. One connection answers one request. */
-const send = (response: ServerResponse, head: boolean, reply: Reply): Effect.Effect<void> =>
-  Effect.sync(() => {
+/**
+ * Pipe a stream body to the response, one chunk at a time, and wait until the response is done. A
+ * client that goes away cancels the stream, so no read goes on for a closed connection.
+ */
+const pipeBody = (
+  response: ServerResponse,
+  stream: ReadableStream<Uint8Array>,
+): Effect.Effect<void> =>
+  Effect.callback<void>((resume) => {
+    const reader = stream.getReader();
+    let finished = false;
+    const stop = () => {
+      if (!finished) {
+        finished = true;
+        response.off("close", stop);
+        reader.cancel().then(noop, noop);
+        resume(Effect.void);
+      }
+    };
+    const pull = (): void => {
+      reader.read().then(({ done, value }) => {
+        if (finished) {
+          return;
+        }
+        if (done) {
+          finished = true;
+          response.off("close", stop);
+          response.end();
+          resume(Effect.void);
+          return;
+        }
+        if (response.write(value)) {
+          pull();
+        } else {
+          response.once("drain", pull);
+        }
+      }, stop);
+    };
+    response.once("close", stop);
+    pull();
+    return Effect.sync(stop);
+  });
+
+const noop = (): void => undefined;
+
+/**
+ * Send one reply. HEAD keeps the headers and drops the body. One connection answers one request. A
+ * stream body is piped; `onStream` runs first, so the caller can move the socket to the download pool.
+ */
+const send = (
+  response: ServerResponse,
+  head: boolean,
+  reply: Reply,
+  onStream: () => boolean,
+): Effect.Effect<void> =>
+  Effect.suspend(() => {
     if (response.writableEnded || response.destroyed) {
-      return;
+      return Effect.void;
     }
     response.shouldKeepAlive = false;
     const flat: Array<string> = [];
     for (const [name, value] of reply.headers) {
       flat.push(name, value);
     }
+    const { body, stream } = reply;
+    if (stream === undefined) {
+      response.writeHead(reply.status, flat);
+      response.end(head ? undefined : body);
+      return Effect.void;
+    }
+    if (head) {
+      response.writeHead(reply.status, flat);
+      response.end();
+      return Effect.promise(() => stream.cancel());
+    }
+    if (!onStream()) {
+      response.writeHead(503, ["Content-Type", "text/plain; charset=utf-8", "Retry-After", "2"]);
+      response.end("Too many downloads. Retry shortly.\n");
+      return Effect.promise(() => stream.cancel());
+    }
     response.writeHead(reply.status, flat);
-    response.end(head || reply.body === undefined ? undefined : reply.body);
+    return pipeBody(response, stream);
   });
 
 const handleRequest = (
@@ -187,10 +282,13 @@ const handleRequest = (
   response: ServerResponse,
   settings: ListenerSettings,
   shared: Shared,
+  onStream: () => boolean,
 ): Effect.Effect<void> =>
   Effect.suspend(() => {
     const ctx = buildCtx(request, settings, shared);
-    return dispatch(ctx).pipe(Effect.flatMap((reply) => send(response, ctx.isHead, reply)));
+    return dispatch(ctx).pipe(
+      Effect.flatMap((reply) => send(response, ctx.isHead, reply, onStream)),
+    );
   }).pipe(
     Effect.catchDefect(() =>
       Effect.sync(() => {
@@ -261,8 +359,13 @@ const makeListener = (
   Effect.gen(function* () {
     const { readTimeoutSeconds, maxHandlers } = shared.config;
     const slots = yield* Semaphore.make(maxHandlers);
+    // Streamed downloads hold a connection for a long time. They get their own pool, so a few big
+    // files cannot starve the `maxHandlers` slots that every other request needs.
+    const streams = yield* Semaphore.make(MAX_STREAMED_DOWNLOADS);
     const services = yield* Effect.context<never>();
     const run = Effect.runForkWith(services);
+    /** The pool that holds each open socket: the request slots, or the download slots once it streams. */
+    const pools = new WeakMap<Socket, "slots" | "streams">();
     // Node needs whole milliseconds: a float such as `1.005 * 1000` would throw.
     const readTimeoutMs = Math.max(1, Math.round(readTimeoutSeconds * 1000));
     return yield* Effect.acquireRelease(
@@ -270,14 +373,29 @@ const makeListener = (
         const server = createServer(
           {
             maxHeaderSize: MAX_HEADER_BYTES,
-            requestTimeout: readTimeoutMs,
+            // A blob upload or download runs far longer than any header or JSON body, so there is no
+            // whole-request limit. The header limit and the idle socket timeout still bound a stall.
+            requestTimeout: 0,
             headersTimeout: readTimeoutMs,
           },
           (request, response) => {
             // A request that lands before both listeners are bound waits for its settings.
             const fiber = run(
               Deferred.await(settings).pipe(
-                Effect.flatMap((ready) => handleRequest(request, response, ready, shared)),
+                Effect.flatMap((ready) =>
+                  handleRequest(request, response, ready, shared, () => {
+                    const held = pools.get(request.socket);
+                    if (held !== "slots") {
+                      return held === "streams";
+                    }
+                    if (!Effect.runSync(streams.takeIfAvailable(1))) {
+                      return false;
+                    }
+                    pools.set(request.socket, "streams");
+                    Effect.runSync(slots.release(1));
+                    return true;
+                  }),
+                ),
               ),
             );
             response.once("close", () => {
@@ -293,8 +411,10 @@ const makeListener = (
             socket.destroy();
             return;
           }
+          pools.set(socket, "slots");
           socket.once("close", () => {
-            Effect.runSync(slots.release(1));
+            Effect.runSync((pools.get(socket) === "streams" ? streams : slots).release(1));
+            pools.delete(socket);
           });
         });
         server.on("clientError", (_error, socket) => {

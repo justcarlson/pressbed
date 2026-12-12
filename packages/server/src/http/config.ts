@@ -33,6 +33,8 @@ const usage = (message: string) => new ConfigError({ message, exitCode: 2 });
 const refusal = (message: string) => new ConfigError({ message, exitCode: 1 });
 
 export const DEFAULT_VIEWER_404_LIMIT = 30;
+/** The default blob limit on Node: 5 GiB. */
+export const DEFAULT_MAX_BLOB_BYTES = 5 * 1024 ** 3;
 export const OIDC_DEFAULT_SCOPES = "openid profile email groups";
 
 export interface ServerConfig {
@@ -63,6 +65,16 @@ export interface ServerConfig {
   readonly oidc: Oidc.OidcConfig | undefined;
   readonly readTimeoutSeconds: number;
   readonly maxHandlers: number;
+  /** Where content blobs live on disk. */
+  readonly blobDir: string;
+  /** The largest single blob, in bytes. */
+  readonly maxBlobBytes: number;
+  /** The most content bytes the store holds. 0 means no limit. */
+  readonly storageQuotaBytes: number;
+  /** Days a trashed draft stays before the sweep purges it. */
+  readonly trashRetentionDays: number;
+  /** Seconds an unreferenced blob stays before the sweep removes it. */
+  readonly blobGcGraceSeconds: number;
   /** The share-card renderer (`PRESSBED_PREVIEW_RENDERER`). Server-only; default `pressbed-v3`, `pressbed-v2` and `classic-v1` roll back. */
   readonly previewRenderer: PreviewPngV2.PreviewRendererVersion;
   /** Internet links (`PRESSBED_PUBLIC_*`). Absent when the feature is off. */
@@ -103,6 +115,11 @@ export const VALUE_FLAG_NAMES: ReadonlyArray<string> = [
   "max-visibility",
   "read-timeout",
   "max-handlers",
+  "blob-dir",
+  "max-blob-bytes",
+  "storage-quota-bytes",
+  "trash-retention-days",
+  "blob-gc-grace-seconds",
 ];
 export const BOOLEAN_FLAG_NAMES: ReadonlyArray<string> = [
   "trust-tailscale-identity",
@@ -294,6 +311,11 @@ export const loadConfig = (
     const maxVisibility = yield* option("max-visibility", "link");
     const readTimeoutText = yield* option("read-timeout", String(DEFAULT_READ_TIMEOUT));
     const maxHandlersText = yield* option("max-handlers", String(DEFAULT_MAX_HANDLERS));
+    const blobDirText = yield* option("blob-dir");
+    const maxBlobBytes = yield* integer("max-blob-bytes", DEFAULT_MAX_BLOB_BYTES);
+    const storageQuotaBytes = yield* integer("storage-quota-bytes", 0);
+    const trashRetentionDays = yield* integer("trash-retention-days", 30);
+    const blobGcGraceSeconds = yield* integer("blob-gc-grace-seconds", 172_800);
 
     // Server-only: there is no flag, and no request input can reach this value.
     const previewRendererText = yield* env("PREVIEW_RENDERER", PREVIEW_RENDERER_DEFAULT);
@@ -317,6 +339,10 @@ export const loadConfig = (
     /** Cross-flag rules, checked in order: the first broken rule is the usage error. */
     const rules: ReadonlyArray<readonly [boolean, string]> = [
       [maxHandlers <= 0, "argument --max-handlers: must be positive"],
+      [maxBlobBytes < 1, "argument --max-blob-bytes: must be positive"],
+      [storageQuotaBytes < 0, "argument --storage-quota-bytes: must not be negative"],
+      [trashRetentionDays < 0, "argument --trash-retention-days: must not be negative"],
+      [blobGcGraceSeconds < 0, "argument --blob-gc-grace-seconds: must not be negative"],
       [
         sessionTtl < MIN_SESSION_TTL || sessionTtl > MAX_SESSION_TTL,
         "session TTL must be between 300 seconds and 90 days",
@@ -491,6 +517,11 @@ export const loadConfig = (
       oidc,
       readTimeoutSeconds,
       maxHandlers,
+      blobDir: blobDirText === "" ? path.join(dataDir, "blobs") : expandUser(blobDirText),
+      maxBlobBytes,
+      storageQuotaBytes,
+      trashRetentionDays,
+      blobGcGraceSeconds,
       previewRenderer,
       publicShare,
     } satisfies ServerConfig;

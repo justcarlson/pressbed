@@ -72,6 +72,26 @@
       "description": "Public base URL of the server, or auto."
     },
     {
+      "name": "PRESSBED_BLOB_DIR",
+      "legacy": "TAILPLAN_BLOB_DIR",
+      "flag": "blob-dir",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Folder of content blobs. Default is the blobs folder in the data folder."
+    },
+    {
+      "name": "PRESSBED_BLOB_GC_GRACE_SECONDS",
+      "legacy": "TAILPLAN_BLOB_GC_GRACE_SECONDS",
+      "flag": "blob-gc-grace-seconds",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Seconds an unused blob stays before the sweep removes it. Default 172800."
+    },
+    {
       "name": "PRESSBED_CONNECT_NPX_SPEC",
       "legacy": "TAILPLAN_CONNECT_NPX_SPEC",
       "flag": null,
@@ -110,6 +130,16 @@
       "entrypoint": "default",
       "entrypointDefault": "0.0.0.0",
       "description": "Address of the main listener."
+    },
+    {
+      "name": "PRESSBED_MAX_BLOB_BYTES",
+      "legacy": "TAILPLAN_MAX_BLOB_BYTES",
+      "flag": "max-blob-bytes",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Largest single blob in bytes. Default 5 GiB. A Worker caps it lower."
     },
     {
       "name": "PRESSBED_MAX_HANDLERS",
@@ -502,6 +532,16 @@
       "description": "Session lifetime in seconds."
     },
     {
+      "name": "PRESSBED_STORAGE_QUOTA_BYTES",
+      "legacy": "TAILPLAN_STORAGE_QUOTA_BYTES",
+      "flag": "storage-quota-bytes",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Most content bytes the store holds. Zero means no limit."
+    },
+    {
       "name": "PRESSBED_TAILSCALE_VIEWER",
       "legacy": "TAILPLAN_TAILSCALE_VIEWER",
       "flag": "tailscale-viewer",
@@ -530,6 +570,16 @@
       "entrypoint": "staged-secret-file",
       "entrypointDefault": null,
       "description": "File that holds the upload token. A named file that is missing is an error."
+    },
+    {
+      "name": "PRESSBED_TRASH_RETENTION_DAYS",
+      "legacy": "TAILPLAN_TRASH_RETENTION_DAYS",
+      "flag": "trash-retention-days",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Days a trashed draft stays before the sweep purges it. Default 30."
     },
     {
       "name": "PRESSBED_TRUST_TAILSCALE_IDENTITY",

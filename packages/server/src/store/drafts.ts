@@ -275,14 +275,25 @@ const selectDraft = (db: Db, where: string, params: ReadonlyArray<Param>) =>
     return row === undefined ? undefined : yield* decodeDraft(row.doc);
   });
 
-/** A draft by exact id, lower-cased id, or live slug (`_resolve_ref`). Deleted drafts are included. */
-export const resolveDraft = (db: Db, ref: string): Effect.Effect<Doc | undefined, StorageError> =>
+/** The rows a reader may see: not deleted and not in the trash. */
+export const LIVE_SQL = "deleted_at IS NULL AND trashed_at IS NULL";
+
+/**
+ * A draft by exact id, lower-cased id, or live slug (`_resolve_ref`). Deleted drafts are included.
+ * A trashed draft is hidden unless `includeTrashed` is set (trash, restore and purge).
+ */
+export const resolveDraft = (
+  db: Db,
+  ref: string,
+  includeTrashed = false,
+): Effect.Effect<Doc | undefined, StorageError> =>
   Effect.gen(function* () {
     const lowered = ref.toLowerCase();
+    const visible = includeTrashed ? "" : " AND trashed_at IS NULL";
     const lookups = [
-      ["draft_id = ?", ref],
-      ["draft_id = ?", lowered],
-      ["deleted_at IS NULL AND slug = ?", lowered],
+      [`draft_id = ?${visible}`, ref],
+      [`draft_id = ?${visible}`, lowered],
+      [`${LIVE_SQL} AND slug = ?`, lowered],
     ] as const;
     for (const [where, param] of lookups) {
       const found = yield* selectDraft(db, where, [param]);
@@ -295,7 +306,7 @@ export const resolveDraft = (db: Db, ref: string): Effect.Effect<Doc | undefined
 
 /** The live draft that owns this slug, or `undefined` (`_find_by_slug`). */
 export const findBySlug = (db: Db, slug: string): Effect.Effect<Doc | undefined, StorageError> =>
-  selectDraft(db, "deleted_at IS NULL AND slug = ?", [slug]);
+  selectDraft(db, `${LIVE_SQL} AND slug = ?`, [slug]);
 
 /** True when `draft_id` is the id of any draft, deleted or not. */
 export const draftIdTaken = (db: Db, id: string): Effect.Effect<boolean, StorageError> =>
@@ -344,13 +355,27 @@ const PUBLIC_FIELDS = [
   "accountId",
 ] as const;
 
+/** `doc` for a page draft; `file`, `media` or `site` for a content draft. */
+export const draftKind = (draft: Doc): string => asString(draft["kind"]) ?? "doc";
+
 /** `Store.public_draft`. */
 export const publicDraft = (draft: Doc, baseUrl: string, versionCount: number): Doc => {
   const base = trimSlash(baseUrl);
   const draftId = draftIdOf(draft);
-  const publicUrl = `${base}/d/${asString(draft["slug"]) || draftId}`;
+  const kind = draftKind(draft);
+  const route = kind === "doc" ? "d" : "f";
+  const publicUrl = `${base}/${route}/${asString(draft["slug"]) || draftId}`;
   return {
     ...Object.fromEntries(PUBLIC_FIELDS.map((key) => [key, draft[key] ?? null])),
+    ...(kind === "doc"
+      ? {}
+      : {
+          kind,
+          mimeType: draft["mimeType"] ?? null,
+          sizeBytes: draft["sizeBytes"] ?? null,
+          sha256: draft["sha256"] ?? null,
+          expiresAt: draft["expiresAt"] ?? null,
+        }),
     favorite: truthy(draft["favoritedAt"]),
     archived: truthy(draft["archivedAt"]),
     tags: [...asStringArray(draft["tags"])],
@@ -360,7 +385,7 @@ export const publicDraft = (draft: Doc, baseUrl: string, versionCount: number): 
     publicUrl,
     rawUrl: `${publicUrl}/raw`,
     shareUrl: `${publicUrl}/share`,
-    versionBaseUrl: `${base}/d/${draftId}`,
+    versionBaseUrl: `${base}/${route}/${draftId}`,
   };
 };
 
@@ -396,7 +421,7 @@ export const listDrafts = (
   Effect.gen(function* () {
     const rows = yield* ctx.db.all<CountedRow>(
       `SELECT d.doc, ${COUNT_SQL} AS versions FROM drafts d` +
-        " WHERE COALESCE(d.account_id, 'local') = ? AND d.deleted_at IS NULL" +
+        " WHERE COALESCE(d.account_id, 'local') = ? AND d.deleted_at IS NULL AND d.trashed_at IS NULL" +
         (includeArchived ? "" : " AND d.archived_at IS NULL") +
         LIVE_ORDER,
       [accountId],
@@ -424,7 +449,7 @@ export const foreignLiveDrafts = (
   Effect.gen(function* () {
     const rows = yield* db.all<CountedRow>(
       `SELECT d.doc, ${COUNT_SQL} AS versions FROM drafts d` +
-        " WHERE COALESCE(d.account_id, 'local') <> ? AND d.deleted_at IS NULL" +
+        " WHERE COALESCE(d.account_id, 'local') <> ? AND d.deleted_at IS NULL AND d.trashed_at IS NULL" +
         " AND d.disabled_at IS NULL ORDER BY d.rowid",
       [accountId],
     );
@@ -489,7 +514,12 @@ const MISSING_PAGE = "Recorded draft page is unavailable.";
 const liveDraft = (db: Db, ref: string) =>
   Effect.gen(function* () {
     const draft = yield* resolveDraft(db, ref);
-    if (draft === undefined || truthy(draft["deletedAt"]) || truthy(draft["disabledAt"])) {
+    if (
+      draft === undefined ||
+      truthy(draft["deletedAt"]) ||
+      truthy(draft["disabledAt"]) ||
+      draftKind(draft) !== "doc"
+    ) {
       return undefined;
     }
     const latest = asInt(draft["latestVersionNumber"]);
@@ -664,7 +694,7 @@ export const editDrafts = (
       for (const ref of refs) {
         const lowered = ref.toLowerCase();
         const row = yield* ctx.db.get<DraftRow>(
-          "SELECT draft_id, doc FROM drafts WHERE deleted_at IS NULL" +
+          "SELECT draft_id, doc FROM drafts WHERE deleted_at IS NULL AND trashed_at IS NULL" +
             " AND COALESCE(account_id, 'local') = ? AND (draft_id = ? OR slug = ?)",
           [accountId, lowered, lowered],
         );
@@ -858,7 +888,7 @@ export const grantedDraftIds = (
   Effect.map(
     db.all<{ readonly draft_id: string }>(
       "SELECT DISTINCT g.draft_id FROM draft_grants g JOIN drafts d ON d.draft_id = g.draft_id" +
-        " WHERE COALESCE(d.account_id, 'local') = ? AND d.deleted_at IS NULL",
+        " WHERE COALESCE(d.account_id, 'local') = ? AND d.deleted_at IS NULL AND d.trashed_at IS NULL",
       [accountId],
     ),
     (rows) => new Set(rows.map((row) => row.draft_id)),
@@ -972,7 +1002,8 @@ export const backfillSearch = (ctx: DraftsCtx): Effect.Effect<void, StorageError
   Effect.gen(function* () {
     const stale = yield* ctx.db.all<{ readonly draft_id: string }>(
       "SELECT draft_id FROM draft_search WHERE draft_id NOT IN" +
-        " (SELECT draft_id FROM drafts WHERE deleted_at IS NULL)",
+        " (SELECT draft_id FROM drafts WHERE deleted_at IS NULL AND trashed_at IS NULL" +
+        " AND COALESCE(kind, 'doc') = 'doc')",
     );
     if (stale.length > 0) {
       yield* ctx.db.tx(
@@ -982,7 +1013,8 @@ export const backfillSearch = (ctx: DraftsCtx): Effect.Effect<void, StorageError
       );
     }
     const missing = yield* ctx.db.all<DraftRow>(
-      "SELECT draft_id, doc FROM drafts WHERE deleted_at IS NULL AND draft_id NOT IN" +
+      "SELECT draft_id, doc FROM drafts WHERE deleted_at IS NULL AND trashed_at IS NULL" +
+        " AND COALESCE(kind, 'doc') = 'doc' AND draft_id NOT IN" +
         " (SELECT draft_id FROM draft_search) ORDER BY rowid",
     );
     for (let start = 0; start < missing.length; start += BACKFILL_BATCH) {
@@ -1010,7 +1042,7 @@ export const backfillSearch = (ctx: DraftsCtx): Effect.Effect<void, StorageError
 export const rebaseDatabasePaths = (ctx: DraftsCtx): Effect.Effect<void, StorageError> =>
   Effect.gen(function* () {
     const rows = yield* ctx.db.all<DraftRow>(
-      "SELECT draft_id, doc FROM drafts WHERE latest_version >= 1" +
+      "SELECT draft_id, doc FROM drafts WHERE latest_version >= 1 AND COALESCE(kind, 'doc') = 'doc'" +
         " AND COALESCE(json_extract(doc, '$.currentObject'), '') <>" +
         " (? || '/' || draft_id || '/v' || latest_version || '.html') ORDER BY rowid",
       [ctx.blobs.base],

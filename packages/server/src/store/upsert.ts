@@ -44,6 +44,7 @@ import {
   decodeDraft,
   draftIdOf,
   draftIdTaken,
+  draftKind,
   findBySlug,
   indexDraft,
   insertVersionRow,
@@ -313,6 +314,12 @@ export const upsertDraft = (ctx: DraftsCtx, input: UpsertInput): Effect.Effect<D
               [targetId],
             );
         const draft: Doc = existingRow === undefined ? {} : yield* decodeDraft(existingRow.doc);
+        if (draftKind(draft) !== "doc") {
+          return yield* new ConflictError({
+            message: "That draft holds a file, not a page. Upload a page to a new draft.",
+            code: "kind_mismatch",
+          });
+        }
         const draftExists = existingRow !== undefined;
         const latestVersion = asInt(draft["latestVersionNumber"]) ?? 0;
         const rows = draftExists ? yield* versionRows(ctx.db, targetId) : new Map<number, Doc>();

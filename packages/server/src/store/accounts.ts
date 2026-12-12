@@ -14,7 +14,7 @@ import { SHA256_RE, USER_CODE_ALPHABET, normalizeUserCode } from "@pressbed/core
 import { pyStrip } from "@pressbed/ui/py";
 import { randomInt } from "node:crypto";
 import type { Db, Param } from "./db.ts";
-import { NotFoundError, StorageError } from "./errors.ts";
+import { InvalidInput, NotFoundError, StorageError } from "./errors.ts";
 import type { Doc } from "./util.ts";
 import {
   asDoc,
@@ -167,8 +167,16 @@ export const ensureAccount = (
 
 interface KeyRow {
   readonly key_id: string;
+  readonly scope: string;
   readonly doc: string;
 }
+
+/** What a key may do: read drafts (`ro`), use the owner API (`rw`) or feed the ingest queue (`worker`). */
+export const KEY_SCOPES = ["ro", "rw", "worker"] as const;
+export type KeyScope = (typeof KEY_SCOPES)[number];
+
+export const isKeyScope = (value: unknown): value is KeyScope =>
+  KEY_SCOPES.some((scope) => scope === value);
 
 /** Check a bearer token. The bootstrap token is the local account (`authenticate`). */
 export const authenticate = (
@@ -179,13 +187,18 @@ export const authenticate = (
 ): Effect.Effect<Doc | undefined, StorageError> =>
   Effect.gen(function* () {
     if (token !== "" && safeEqual(token, bootstrap)) {
-      return { ...LOCAL_ACCOUNT, apiKeyId: "bootstrap", apiKeyName: "Bootstrap" };
+      return {
+        ...LOCAL_ACCOUNT,
+        apiKeyId: "bootstrap",
+        apiKeyName: "Bootstrap",
+        apiKeyScope: "rw",
+      };
     }
     if (token === "" || token.length > 512) {
       return undefined;
     }
     const rows = yield* db.all<KeyRow>(
-      "SELECT key_id, doc FROM api_keys WHERE key_hash = ? ORDER BY rowid",
+      "SELECT key_id, scope, doc FROM api_keys WHERE key_hash = ? ORDER BY rowid",
       [sha256Text(token)],
     );
     const nowMs = yield* Clock.currentTimeMillis;
@@ -211,6 +224,7 @@ export const authenticate = (
         apiKeyId: row.key_id,
         apiKeyName: key["name"],
         apiKeyExpiresAt: key["expiresAt"] ?? null,
+        apiKeyScope: isKeyScope(row.scope) ? row.scope : "rw",
       };
     }
     return undefined;
@@ -237,6 +251,7 @@ const createKeyRow = (
   accountId: string,
   name: string | null | undefined,
   ttlSeconds: number | null | undefined,
+  scope: KeyScope,
 ): Effect.Effect<Doc, StorageError | NotFoundError> =>
   Effect.gen(function* () {
     if (accountId === "anonymous" || (yield* accountRecord(db, accountId)) === undefined) {
@@ -248,18 +263,18 @@ const createKeyRow = (
     const keyName = cleanText(name) ?? "CLI API key";
     const keyHash = sha256Text(token);
     const createdAt = isoFromMillis(nowMs);
-    const key: Doc = { accountId, name: keyName, keyHash, createdAt, lastUsedAt: null };
+    const key: Doc = { accountId, name: keyName, keyHash, createdAt, lastUsedAt: null, scope };
     if (ttlSeconds) {
       key["expiresAt"] = isoFromMillis(nowMs + ttlSeconds * 1000);
     }
     yield* db.run(
       "INSERT INTO api_keys (key_id, account_id, name, key_hash, created_at, last_used_at," +
-        " revoked_at, doc) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?)",
-      [keyId, accountId, keyName, keyHash, createdAt, docJson(key)],
+        " revoked_at, doc, scope) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?)",
+      [keyId, accountId, keyName, keyHash, createdAt, docJson(key), scope],
     );
     return {
       ok: true,
-      apiKey: { id: keyId, name: key["name"], expiresAt: key["expiresAt"] ?? null },
+      apiKey: { id: keyId, name: key["name"], expiresAt: key["expiresAt"] ?? null, scope },
       token,
     };
   });
@@ -270,14 +285,17 @@ export const createKey = (
   accountId: string,
   name: string | null | undefined,
   ttlSeconds?: number | null,
-): Effect.Effect<Doc, StorageError | NotFoundError> =>
-  db.tx(createKeyRow(db, accountId, name, ttlSeconds));
+  scope: string = "rw",
+): Effect.Effect<Doc, StorageError | NotFoundError | InvalidInput> =>
+  isKeyScope(scope)
+    ? db.tx(createKeyRow(db, accountId, name, ttlSeconds, scope))
+    : Effect.fail(new InvalidInput({ message: "Key scope must be ro, rw or worker." }));
 
 /** Live keys of one account, newest first (`list_keys`). */
 export const listKeys = (db: Db, accountId: string): Effect.Effect<Array<Doc>, StorageError> =>
   Effect.gen(function* () {
     const rows = yield* db.all<KeyRow>(
-      "SELECT key_id, doc FROM api_keys WHERE account_id = ? ORDER BY rowid",
+      "SELECT key_id, scope, doc FROM api_keys WHERE account_id = ? ORDER BY rowid",
       [accountId],
     );
     const nowMs = yield* Clock.currentTimeMillis;
@@ -288,6 +306,7 @@ export const listKeys = (db: Db, accountId: string): Effect.Effect<Array<Doc>, S
           : [
               {
                 id: row.key_id,
+                scope: row.scope,
                 ...nullable(key, ["name", "createdAt", "lastUsedAt", "expiresAt"]),
               },
             ],
@@ -846,7 +865,7 @@ export const pollDeviceLogin = (
           isConnectCode(deviceCode) && row.client_name === CONNECT_CLIENT_NAME
             ? (cleanText(clientName, 80) ?? CONNECT_CLIENT_NAME)
             : `Device login${truthy(row.client_name) ? `: ${row.client_name}` : ""}`;
-        const created = yield* createKeyRow(db, row.account_id ?? "", name, DEVICE_KEY_TTL);
+        const created = yield* createKeyRow(db, row.account_id ?? "", name, DEVICE_KEY_TTL, "rw");
         const apiKey = asDoc(created["apiKey"]) ?? {};
         yield* db.run("UPDATE device_codes SET issued_key = ? WHERE device_code_hash = ?", [
           asString(apiKey["id"]) ?? null,

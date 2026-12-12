@@ -18,6 +18,7 @@ import { Store, unavailable } from "./store.ts";
 /** Open `dataDir` as a Store. Fails with `StorageError` when the folder or database is unusable. */
 export const nodeStoreLayer = (
   dataDir: string,
+  blobDir?: string,
 ): Layer.Layer<Store, StorageError, Audit | FileSystem.FileSystem | Path.Path> => {
   const root = resolve(dataDir);
   return Layer.unwrap(
@@ -41,7 +42,7 @@ export const nodeStoreLayer = (
       );
       return Store.layerWith({
         root,
-        blobs: FileSystemBlobStore(root),
+        blobs: FileSystemBlobStore(root, blobDir === undefined ? undefined : resolve(blobDir)),
         versions: "pragma",
         afterOpen: chmodPrivateFile(filename),
       }).pipe(Layer.provide(sqlite));

@@ -92,7 +92,7 @@ const helpText = (): string =>
 const servicesFor = (config: ServerConfig) => {
   const audit = Audit.layerFromEnv(RELEASE).pipe(Layer.provide(AuditSink.layer));
   const base = Layer.mergeAll(audit, NodeServices.layer);
-  const store = Store.layer(config.dataDir).pipe(Layer.provide(base));
+  const store = Store.layer(config.dataDir, config.blobDir).pipe(Layer.provide(base));
   const oidc = config.oidc === undefined ? Layer.empty : Oidc.OidcClient.layerNode(config.oidc);
   const previewCard = PreviewCard.layerWith({ rendererVersion: config.previewRenderer });
   return Layer.mergeAll(base, store, RateLimiter.layer, MissLimiter.layer, previewCard, oidc);

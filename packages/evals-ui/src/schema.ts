@@ -10,18 +10,21 @@ import { Effect, Schema } from "effect";
 
 export const DIMENSION_IDS = ["D1", "D2", "D3", "D4", "D5", "D6"] as const;
 /**
- * The seven display sizes of rubric 3.0, widest first: desktop, tablet, the iPhone Duo inner
- * screen (landscape, portrait), the Duo outer screen folded (landscape), a standard iPhone, and
- * the Duo outer screen folded (portrait). Older runs hold only five of these; the ids still decode.
+ * The nine display sizes of rubric 3.1: desktop, a 1280 laptop, tablet, the iPhone Duo inner
+ * screen (landscape, portrait), the Duo outer screen folded (landscape), a standard iPhone, the
+ * Duo outer screen folded (portrait) and a 360 px Android phone. Older runs hold only five or seven
+ * of these; the ids still decode.
  */
 export const VIEWPORT_IDS = [
   "desktop",
+  "laptop",
   "tablet",
   "unfolded-landscape",
   "unfolded-portrait",
   "folded-landscape",
   "mobile",
   "folded-portrait",
+  "compact",
 ] as const;
 export const THEME_IDS = ["dark", "light"] as const;
 export const SURFACE_IDS = [
@@ -34,8 +37,18 @@ export const SURFACE_IDS = [
   "sign-in",
   "cli-auth",
   "cli-activate",
+  "library",
+  "library-media",
+  "library-sites",
+  "library-deleted",
+  "viewer-video",
+  "viewer-image",
+  "viewer-zip",
+  "viewer-site",
+  "viewer-file",
+  "viewer-processing",
 ] as const;
-/** The ten interactive states: a surface with one overlay open. `base` is the plain page. */
+/** The eleven interactive states: a surface with one overlay open. `base` is the plain page. */
 export const OVERLAY_STATE_IDS = [
   "dashboard-palette-open",
   "dashboard-account-open",
@@ -47,6 +60,7 @@ export const OVERLAY_STATE_IDS = [
   "detail-delete-dialog-open",
   "detail-more-menu-open",
   "share-page-select-open",
+  "library-upload-open",
 ] as const;
 export const STATE_IDS = ["base", ...OVERLAY_STATE_IDS] as const;
 /** The interactive browser flows. The first four are the v1 flows and stay for old audits. */
@@ -142,21 +156,21 @@ export const Rubric = Schema.Struct({
       /** The `navigator.platform` the page sees. Rubric 3.0 sets it on every viewport. */
       platform: Schema.optionalKey(Schema.String),
     }),
-  ).check(Schema.isMinLength(7), Schema.isMaxLength(7)),
+  ).check(Schema.isMinLength(9), Schema.isMaxLength(9)),
   themes: Schema.Array(ThemeId).check(Schema.isMinLength(2), Schema.isMaxLength(2)),
   surfaces: Schema.Array(
     Schema.Struct({
       id: SurfaceId,
       path: Text,
-      session: Schema.Literals(["owner", "empty", "none"]),
+      session: Schema.Literals(["owner", "empty", "library", "none"]),
       hydrated: Schema.Boolean,
       description: Text,
     }),
-  ).check(Schema.isMinLength(9), Schema.isMaxLength(9)),
+  ).check(Schema.isMinLength(19), Schema.isMaxLength(19)),
   /** The open-overlay states. Every one is captured on every viewport and theme. */
   states: Schema.Array(
     Schema.Struct({ id: OverlayStateId, surface: SurfaceId, description: Text }),
-  ).check(Schema.isMinLength(10), Schema.isMaxLength(10)),
+  ).check(Schema.isMinLength(11), Schema.isMaxLength(11)),
   /** The flows the audit must hold a result for, by viewport and theme. */
   flows: Schema.Array(
     Schema.Struct({

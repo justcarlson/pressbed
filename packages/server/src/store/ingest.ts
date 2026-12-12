@@ -333,10 +333,14 @@ export const completeJob = (
             ],
           );
         }
+        // A reported failure is one try. Until the last try the job goes back to the queue, with
+        // its error kept; the claim after it starts a new try. Only the last try ends `failed`.
+        const retry = input.status === "failed" && Number(job.attempts) < MAX_ATTEMPTS;
+        const stored = retry ? "pending" : input.status;
         yield* ctx.db.run(
           "UPDATE ingest_jobs SET status = ?, error = ?, updated_at = ? WHERE id = ?",
           [
-            input.status,
+            stored,
             input.status === "failed"
               ? (cleanText(input.error, MAX_ERROR_CHARS) ?? "The worker gave no reason.")
               : null,
@@ -355,7 +359,7 @@ export const completeJob = (
         ]);
         return {
           jobId: job.id,
-          status: input.status,
+          status: stored,
           draftId: job.draft_id,
           pipelineStatus: counters?.pipeline_status ?? "none",
           pipelineDone: Number(counters?.pipeline_done ?? 0),

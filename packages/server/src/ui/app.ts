@@ -4,6 +4,7 @@
  * Everything outside the view goes through the `Browser` service, so tests swap in a fake.
  */
 import { type Context, Effect, Layer, Predicate, Schema } from "effect";
+import * as Stream from "effect/Stream";
 import { fromEffect } from "effect/Stream";
 import { Command, Component, Subscription } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
@@ -20,6 +21,11 @@ import {
   defaultDirection,
   type Draft,
   draftPath,
+  isProcessing,
+  Layout,
+  MANIFEST_PAGE,
+  ORDER_QUERY,
+  ViewerData,
   normalizeDashboard,
   normalizeFindings,
   normalizePublicSharing,
@@ -27,6 +33,7 @@ import {
   openHref,
   pathPrefix,
   Page,
+  openUrlOf,
   type PublicSharing,
   queryOf,
   type Theme,
@@ -43,6 +50,7 @@ import {
 import { connectPage } from "./connect.ts";
 import { detailPage } from "./detail.ts";
 import { BANNER_KEY, composerHost, pickValue, sharePage } from "./share.ts";
+import { viewerPage } from "./viewer.ts";
 import { activatePage, dashboardPage, keysPage, palette, shell } from "./views.ts";
 
 /**
@@ -586,6 +594,143 @@ export class SelectText extends Command.Service<SelectText>()("pressbed/ui/Selec
   );
 }
 
+/** Save the grid or list choice of this account. */
+export class SavePrefs extends Command.Service<SavePrefs>()("pressbed/ui/SavePrefs", {
+  args: { layout: Layout, csrf: Schema.String },
+  success: Msg,
+}) {
+  static readonly layer = this.toLayer(
+    handler(Browser, ({ layout, csrf }, browser) =>
+      done(csrf === "" ? Effect.void : browser.post("/dashboard/prefs", csrf, { layout })),
+    ),
+  );
+}
+
+/** Send one picked file: hash it, send the missing bytes, make the draft. */
+export class UploadFile extends Command.Service<UploadFile>()("pressbed/ui/UploadFile", {
+  args: { id: Schema.String, file: Schema.instanceOf(File), csrf: Schema.String },
+  success: Msg,
+  mode: "queue",
+}) {
+  static readonly layer = this.toLayer(
+    handler(Browser, ({ id, file, csrf }, browser) =>
+      browser
+        .uploadFile(file, csrf)
+        .pipe(Effect.map((outcome) => Msg.UploadedFile({ id, ...outcome }))),
+    ),
+  );
+}
+
+/** The state change of a file: trash it, bring it back, delete it for good, or index it again. */
+export const FileAction = Schema.Literals(["trash", "restore", "purge", "reindex"]);
+
+export class ApplyFileAction extends Command.Service<ApplyFileAction>()(
+  "pressbed/ui/ApplyFileAction",
+  {
+    args: { ref: Schema.String, action: FileAction, csrf: Schema.String },
+    success: Msg,
+    mode: "queue",
+  },
+) {
+  static readonly layer = this.toLayer(
+    handler(Browser, ({ ref, action, csrf }, browser) =>
+      browser
+        .api(
+          action === "purge" ? "DELETE" : "POST",
+          `/api/drafts/${encodeURIComponent(ref)}/${action}`,
+          csrf,
+        )
+        .pipe(
+          Effect.map((reply) =>
+            action === "reindex"
+              ? Msg.Reindexed({ ok: reply.ok })
+              : Msg.FinishedPost({ ok: reply.ok, refresh: true }),
+          ),
+        ),
+    ),
+  );
+}
+
+/** One more page of a site's file list. */
+export class LoadManifest extends Command.Service<LoadManifest>()("pressbed/ui/LoadManifest", {
+  args: { ref: Schema.String, offset: Schema.Number, csrf: Schema.String },
+  success: Msg,
+  mode: "switch",
+}) {
+  static readonly layer = this.toLayer(
+    // The session bridge wants the token on every `/api` call, a GET too.
+    handler(Browser, ({ ref, offset, csrf }, browser) =>
+      browser
+        .api(
+          "GET",
+          `/api/drafts/${encodeURIComponent(ref)}/files?offset=${offset}&limit=${MANIFEST_PAGE}`,
+          csrf,
+        )
+        .pipe(
+          Effect.map((reply) => {
+            const data = reply.data;
+            const files =
+              Predicate.isObject(data) && Array.isArray(data["files"]) ? data["files"] : null;
+            if (!reply.ok || files === null) return Msg.FailedFiles({ offset });
+            return Msg.LoadedFiles({
+              offset,
+              total: Predicate.isObject(data)
+                ? Number(data["total"] ?? files.length)
+                : files.length,
+              files: files.flatMap((entry: unknown) =>
+                Predicate.isObject(entry) && typeof entry["path"] === "string"
+                  ? [{ path: entry["path"], size: Number(entry["sizeBytes"] ?? 0) }]
+                  : [],
+              ),
+            });
+          }),
+        ),
+    ),
+  );
+}
+
+/** A tag change on the viewer. The reply tells the page to keep it or roll it back. */
+export class PostViewerBody extends Command.Service<PostViewerBody>()(
+  "pressbed/ui/PostViewerBody",
+  {
+    args: {
+      path: Schema.String,
+      csrf: Schema.String,
+      body: Schema.Record(Schema.String, Schema.String),
+      previous: ViewerData,
+    },
+    success: Msg,
+    mode: "queue",
+  },
+) {
+  static readonly layer = this.toLayer(
+    handler(Browser, ({ path, csrf, body, previous }, browser) =>
+      browser.post(path, csrf, body).pipe(Effect.map((ok) => Msg.FinishedViewer({ ok, previous }))),
+    ),
+  );
+}
+
+/** The pipeline fields of `GET /api/drafts/<ref>`, as a message. `Ignored` for a bad answer. */
+const pipelineMessage = (raw: unknown): Msg => {
+  const root = Predicate.isObject(raw) ? raw : undefined;
+  const draft = root !== undefined && Predicate.isObject(root["draft"]) ? root["draft"] : root;
+  if (draft === undefined || typeof draft["pipelineStatus"] !== "string") return Msg.Ignored();
+  const derivatives = Predicate.isObject(draft["derivatives"]) ? draft["derivatives"] : {};
+  const urlOf = (kind: string): string => {
+    const item = derivatives[kind];
+    return Predicate.isObject(item) && typeof item["url"] === "string" ? item["url"] : "";
+  };
+  return Msg.LoadedPipeline({
+    status: draft["pipelineStatus"],
+    done: Number(draft["pipelineDone"] ?? 0),
+    total: Number(draft["pipelineTotal"] ?? 0),
+    autoSummary: typeof draft["autoSummary"] === "string" ? draft["autoSummary"] : "",
+    transcript: typeof draft["transcript"] === "string" ? draft["transcript"] : "",
+    posterUrl: urlOf("poster") || urlOf("thumb"),
+    shotUrl: urlOf("site_shot"),
+  });
+};
+
 /** Every Command layer. They need `Browser` and `Toaster`. */
 export const ManagementCommands = Layer.mergeAll(
   LoadDashboard.layer,
@@ -615,6 +760,11 @@ export const ManagementCommands = Layer.mergeAll(
   LoadPublicShares.layer,
   SetBeforeUnload.layer,
   SelectText.layer,
+  SavePrefs.layer,
+  UploadFile.layer,
+  ApplyFileAction.layer,
+  LoadManifest.layer,
+  PostViewerBody.layer,
 );
 
 // ---------------------------------------------------------------------------------------------
@@ -629,7 +779,19 @@ export const emptyData: DashboardData = {
   group: "time",
   tag: "",
   repo: "",
-  counts: { active: 0, favorites: 0, living: 0, shared: 0, archived: 0 },
+  counts: {
+    active: 0,
+    favorites: 0,
+    living: 0,
+    shared: 0,
+    archived: 0,
+    docs: 0,
+    files: 0,
+    media: 0,
+    sites: 0,
+    deleted: 0,
+  },
+  processing: 0,
   tags: [],
   repos: [],
   favorites: [],
@@ -705,10 +867,28 @@ const initialModel = (props: AppProps): Model => {
     banner: null,
     revokeConfirm: "",
     revoking: [],
+    layout: props.chrome.layout,
+    tagMenu: false,
+    uploadOpen: false,
+    uploads: [],
+    uploadSeq: 0,
+    purgeConfirm: "",
+    viewer: Page.is("Viewer")(props.page) ? props.page.viewer : null,
+    viewerTab: "details",
+    speed: 1,
+    zoom: 100,
+    filesPage: 0,
+    filesLoading: false,
+    filesFailedAt: -1,
+    reindexing: false,
+    siteState: "loading",
   };
 };
 
 type U = Component.Update<Model, Msg, never, AppProps>;
+
+/** How long a live site frame may take to fire `load` before its screenshot shows instead. */
+const SITE_LOAD_TIMEOUT = "12 seconds";
 
 /** Load `data`'s query. */
 const loadCommand = (data: DashboardData) =>
@@ -750,10 +930,11 @@ const PEER_POPOVERS = {
   display: false,
   rowMenu: "",
   moreMenu: false,
+  tagMenu: false,
 } as const;
 
 /** Open the popover `key` and shut its peers, or close just `key`. */
-const peer = (key: "account" | "filter" | "display" | "moreMenu", open: boolean) => {
+const peer = (key: "account" | "filter" | "display" | "moreMenu" | "tagMenu", open: boolean) => {
   const flag: Partial<Record<typeof key, boolean>> = { [key]: open };
   return open ? { ...PEER_POPOVERS, ...flag } : flag;
 };
@@ -819,9 +1000,9 @@ const archiveOne = ($: U, draft: Draft) =>
   );
 
 const absoluteLink = (chrome: Chrome, draft: Draft): string =>
-  draft.shareUrl !== ""
+  draft.kind === "doc" && draft.shareUrl !== ""
     ? draft.shareUrl
-    : `${chrome.baseUrl.replace(/\/$/, "")}${draftPath(draft.draftId)}`;
+    : `${chrome.baseUrl.replace(/\/$/, "")}${openUrlOf(draft)}`;
 
 const starStep = ($: U, id: string) => {
   const draft = findDraft($.model.data, id);
@@ -891,6 +1072,40 @@ const detailStep = (
       body: body === undefined ? null : body,
       previous: detail,
     }),
+  );
+};
+
+/** The viewer: change the tag list now, post it, and roll back on failure. */
+const viewerTagStep = (
+  $: U,
+  viewer: ViewerData,
+  tags: ReadonlyArray<string>,
+  body: Readonly<Record<string, string>>,
+  extra: Partial<Model> = {},
+) =>
+  $.evolve({ ...extra, notice: "", viewer: { ...viewer, tags } }).run(
+    PostViewerBody.make({
+      path: draftAction(viewer.draftId, "tags"),
+      csrf: $.props.chrome.csrf,
+      body,
+      previous: viewer,
+    }),
+  );
+
+/** Trash or restore a file: take it off the list, or flip it in the viewer, then post it. */
+const fileState = ($: U, id: string, action: "trash" | "restore", extra: Partial<Model> = {}) => {
+  const csrf = $.props.chrome.csrf;
+  const viewer = $.model.viewer;
+  if (viewer !== null && viewer.draftId === id) {
+    return $.evolve({
+      ...extra,
+      viewer: { ...viewer, trashed: action === "trash" },
+      notice: "",
+    }).run(ApplyFileAction.make({ ref: viewer.draftId, action, csrf }));
+  }
+  // The immutable id, never the slug: a trashed file's slug may name a live draft by now.
+  return $.evolve({ ...extra, data: removeLocal($.model.data, [id]) }).run(
+    ApplyFileAction.make({ ref: id, action, csrf }),
   );
 };
 
@@ -1136,6 +1351,9 @@ export const ManagementApp = Html.component({
         if (value === "copy") {
           return closed.run(CopyText.make({ text: absoluteLink($.props.chrome, draft) }));
         }
+        if (value === "trash" || value === "restore") {
+          return fileState($, id, value, { rowMenu: "" });
+        }
         if (value === "archive" || value === "unarchive") {
           return moveToArchive($, [id], value, { rowMenu: "" });
         }
@@ -1268,7 +1486,27 @@ export const ManagementApp = Html.component({
       EditedTag: ($, { value }) => $.evolve({ tagInput: value }),
       AddedTag: ($) => {
         const detail = $.model.detail;
+        const viewer = $.model.viewer;
         const tag = $.model.tagInput.trim().toLowerCase();
+        if (viewer !== null && viewer.canEdit && tag !== "") {
+          if (viewer.tags.includes(tag)) return $.evolve({ tagInput: "", notice: "" });
+          if (!TAG_RE.test(tag)) {
+            return $.evolve({
+              notice:
+                "Tags must be 1 to 32 lowercase letters, digits, dots, underscores, or hyphens.",
+            });
+          }
+          if (viewer.tags.length >= MAX_TAGS_PER_DRAFT) {
+            return $.evolve({ notice: `A file can hold at most ${MAX_TAGS_PER_DRAFT} tags.` });
+          }
+          return viewerTagStep(
+            $,
+            viewer,
+            [...viewer.tags, tag],
+            { add_tag: tag },
+            { tagInput: "" },
+          );
+        }
         if (detail === null || tag === "") return $.model;
         if (detail.tags.includes(tag)) return $.evolve({ tagInput: "", notice: "" });
         if (!TAG_RE.test(tag)) {
@@ -1294,6 +1532,15 @@ export const ManagementApp = Html.component({
       },
       RemovedTag: ($, { tag }) => {
         const detail = $.model.detail;
+        const viewer = $.model.viewer;
+        if (viewer !== null && viewer.canEdit) {
+          return viewerTagStep(
+            $,
+            viewer,
+            viewer.tags.filter((item) => item !== tag),
+            { remove_tag: tag },
+          );
+        }
         if (detail === null) return $.model;
         return detailStep($, { tags: detail.tags.filter((item) => item !== tag) }, "tags", {
           remove_tag: tag,
@@ -1446,11 +1693,205 @@ export const ManagementApp = Html.component({
 
       // Connect
       ChoseConnectTab: ($, { value }) => $.evolve({ connectTab: value }),
+
+      // Dashboard: sort, layout, tags
+      ChoseOrder: ($, { order }) => requery($, ORDER_QUERY[order]),
+      ChoseLayout: ($, { layout }) =>
+        layout === $.model.layout
+          ? $.model
+          : $.evolve({ layout, display: false }).run(
+              SavePrefs.make({ layout, csrf: $.props.chrome.csrf }),
+            ),
+      SetTagMenu: ($, { open }) => $.evolve(peer("tagMenu", open)),
+
+      // Upload
+      SetUpload: ($, { open }) =>
+        $.evolve({
+          uploadOpen: open,
+          ...(open
+            ? {}
+            : { uploads: $.model.uploads.filter((entry) => entry.state === "uploading") }),
+        }),
+      PickedFiles: ($, { files }) => {
+        if (files.length === 0) return $.model;
+        const picks = files.map((file, index) => ({
+          file,
+          entry: {
+            id: `up:${$.model.uploadSeq + index + 1}`,
+            name: file.name,
+            size: file.size,
+            state: "uploading" as const,
+            message: "",
+          },
+        }));
+        return $.evolve({
+          uploads: [...$.model.uploads, ...picks.map((pick) => pick.entry)],
+          uploadSeq: $.model.uploadSeq + files.length,
+        }).run(
+          ...picks.map((pick) =>
+            UploadFile.make({ id: pick.entry.id, file: pick.file, csrf: $.props.chrome.csrf }),
+          ),
+        );
+      },
+      RejectedFiles: ($, { message }) => $.evolve({ notice: message }),
+      UploadedFile: ($, { id, ok, message }) => {
+        const uploads = $.model.uploads.map((entry) =>
+          entry.id === id
+            ? { ...entry, state: ok ? ("done" as const) : ("failed" as const), message }
+            : entry,
+        );
+        const finished = uploads.every((entry) => entry.state !== "uploading");
+        const next = $.evolve({ uploads });
+        // Every file answered: show the new rows, and let the pipeline indicator start.
+        return finished &&
+          Page.is("Dashboard")($.props.page) &&
+          uploads.some((e) => e.state === "done")
+          ? next.run(loadCommand($.model.data))
+          : next;
+      },
+      ClearedUploads: ($) => $.evolve({ uploads: [] }),
+      RefreshTick: ($) =>
+        $.model.loading || !Page.is("Dashboard")($.props.page)
+          ? $.model
+          : $.run(loadCommand($.model.data)),
+
+      // Trash
+      TrashedDraft: ($, { id }) => fileState($, id, "trash"),
+      RestoredDraft: ($, { id }) => fileState($, id, "restore"),
+      AskedPurge: ($, { id }) => $.evolve({ purgeConfirm: id }),
+      CancelledPurge: ($) => $.evolve({ purgeConfirm: "" }),
+      ConfirmedPurge: ($, { id }) => {
+        // The immutable id, never the slug: a trashed file's slug may name a live draft by now.
+        return $.evolve({ purgeConfirm: "", data: removeLocal($.model.data, [id]) }).run(
+          ApplyFileAction.make({ ref: id, action: "purge", csrf: $.props.chrome.csrf }),
+        );
+      },
+
+      // Viewer
+      ChoseViewerTab: ($, { tab }) => $.evolve({ viewerTab: tab }),
+      SiteLoaded: ($) => $.evolve({ siteState: "ready" }),
+      SiteFailed: ($) =>
+        $.model.siteState === "ready" ? $.model : $.evolve({ siteState: "failed" }),
+      RetriedSite: ($) => $.evolve({ siteState: "loading" }),
+      ChoseSpeed: ($, { speed }) => $.evolve({ speed }),
+      SetZoom: ($, { zoom }) => $.evolve({ zoom }),
+      ChoseFilesPage: ($, { page }) => {
+        const viewer = $.model.viewer;
+        // A page is on its way: a second click would move past rows that have not arrived, and
+        // leave the pager on an empty page. The click is ignored until the rows land.
+        if (viewer === null || $.model.filesLoading) return $.model;
+        const last = Math.max(0, Math.ceil(viewer.filesTotal / MANIFEST_PAGE) - 1);
+        const at = Math.min(last, Math.max(0, page));
+        const need = Math.min(viewer.filesTotal, (at + 1) * MANIFEST_PAGE);
+        if (viewer.files.length >= need) {
+          return $.evolve({ filesPage: at });
+        }
+        return $.evolve({ filesPage: at, filesLoading: true, filesFailedAt: -1 }).run(
+          LoadManifest.make({
+            ref: viewer.ref,
+            offset: viewer.files.length,
+            csrf: $.props.chrome.csrf,
+          }),
+        );
+      },
+      LoadedFiles: ($, { offset, files, total }) => {
+        const viewer = $.model.viewer;
+        if (viewer === null) return $.model;
+        // The list from the start replaces what is shown: the archive was indexed again.
+        if (offset === 0) {
+          return $.evolve({
+            filesLoading: false,
+            filesFailedAt: -1,
+            filesPage: 0,
+            viewer: { ...viewer, files, filesTotal: total },
+          });
+        }
+        if (offset !== viewer.files.length) return $.evolve({ filesLoading: false });
+        return $.evolve({
+          filesLoading: false,
+          filesFailedAt: -1,
+          viewer: { ...viewer, files: [...viewer.files, ...files], filesTotal: total },
+        });
+      },
+      FailedFiles: ($, { offset }) =>
+        $.evolve({
+          filesLoading: false,
+          filesFailedAt: offset,
+          // A page that did not arrive steps the pager back to the rows that did.
+          filesPage: offset === 0 ? $.model.filesPage : Math.max(0, $.model.filesPage - 1),
+          notice: "Could not load the files. Try again.",
+        }),
+      RetriedFiles: ($) => {
+        const viewer = $.model.viewer;
+        if (viewer === null || $.model.filesLoading || $.model.filesFailedAt < 0) return $.model;
+        return $.evolve({ filesLoading: true, filesFailedAt: -1, notice: "" }).run(
+          LoadManifest.make({
+            ref: viewer.ref,
+            offset: $.model.filesFailedAt,
+            csrf: $.props.chrome.csrf,
+          }),
+        );
+      },
+      Reindex: ($) => {
+        const viewer = $.model.viewer;
+        if (viewer === null || !viewer.canEdit || $.model.reindexing) return $.model;
+        return $.evolve({
+          reindexing: true,
+          notice: "",
+          viewer: { ...viewer, pipelineStatus: "queued", pipelineDone: 0 },
+        }).run(
+          ApplyFileAction.make({ ref: viewer.ref, action: "reindex", csrf: $.props.chrome.csrf }),
+        );
+      },
+      Reindexed: ($, { ok }) =>
+        $.evolve({
+          reindexing: false,
+          ...(ok ? {} : { notice: "Could not start the pipeline again. Try again." }),
+        }),
+      LoadedPipeline: ($, { status, done, total, autoSummary, transcript, posterUrl, shotUrl }) => {
+        const viewer = $.model.viewer;
+        if (viewer === null) return $.model;
+        const next = {
+          ...viewer,
+          pipelineStatus: status,
+          pipelineDone: done,
+          pipelineTotal: total,
+          autoSummary,
+          transcript,
+          posterUrl: posterUrl === "" ? viewer.posterUrl : posterUrl,
+          shotUrl: shotUrl === "" ? viewer.shotUrl : shotUrl,
+        };
+        // A ZIP opened while it was queued has no entry list: its probe has only just run. Read the
+        // list again from the start now that the pipeline is done.
+        // The entries that are shown stay until the new ones arrive, so a failed read loses nothing.
+        const finishedZip =
+          status === "done" &&
+          viewer.pipelineStatus !== "done" &&
+          viewer.archive &&
+          !$.model.filesLoading;
+        if (!finishedZip) return $.evolve({ viewer: next });
+        return $.evolve({ viewer: next, filesLoading: true, filesFailedAt: -1 }).run(
+          LoadManifest.make({ ref: viewer.ref, offset: 0, csrf: $.props.chrome.csrf }),
+        );
+      },
+      LostPipeline: ($) => {
+        const viewer = $.model.viewer;
+        if (viewer === null) return $.model;
+        return $.evolve({
+          viewer: { ...viewer, pipelineStatus: "none", pipelineDone: 0, pipelineTotal: 0 },
+          notice: "Could not follow the processing. Reload to see the result.",
+        });
+      },
+      FinishedViewer: ($, { ok, previous }) =>
+        ok
+          ? $.model
+          : $.evolve({ viewer: previous, notice: "That change did not save. Try again." }),
     },
     view: (h, model) => {
       const chrome = h.props.chrome;
       const page = h.props.page;
       const body = Page.match(page, {
+        Viewer: () => viewerPage(h, chrome, model),
         Dashboard: () => dashboardPage(h, chrome, model),
         Keys: ({ keys }) => keysPage(h, chrome, keys),
         Activate: ({ activate }) => activatePage(h, chrome, activate),
@@ -1460,6 +1901,7 @@ export const ManagementApp = Html.component({
       });
       const drafts = { label: "Drafts", href: `${pathPrefix(chrome.baseUrl)}/dashboard` };
       const crumb = Page.match(page, {
+        Viewer: ({ viewer }) => [drafts, { label: (model.viewer ?? viewer).title }],
         Dashboard: () => "Drafts",
         Keys: () => "API keys",
         Activate: () => "Activate CLI",
@@ -1479,7 +1921,11 @@ export const ManagementApp = Html.component({
       // promote it into `#top-layer` whenever a modal dialog or drawer is open so toasts stay
       // above the backdrop, interactive, and announced by screen readers.
       const modalOpen =
-        model.shareOpen || model.deleteOpen || model.palette || model.auditVersion !== 0;
+        model.shareOpen ||
+        model.deleteOpen ||
+        model.palette ||
+        model.auditVersion !== 0 ||
+        model.uploadOpen;
       return PbToastHost(h, {
         topLayer: modalOpen,
         action: {
@@ -1498,6 +1944,8 @@ export const ManagementApp = Html.component({
         !model.account &&
         !model.filter &&
         !model.display &&
+        !model.tagMenu &&
+        !model.uploadOpen &&
         model.rowMenu === "";
       const lastUndo = model.undos.at(-1);
       // The first open anchored overlay, in this order, names the scroll watch.
@@ -1507,9 +1955,67 @@ export const ManagementApp = Html.component({
         ["display", model.display],
         [`row:${model.rowMenu}`, model.rowMenu !== ""],
         ["more", model.moreMenu],
+        ["tags", model.tagMenu],
       ].find(([, open]) => open)?.[0];
+      const viewer = model.viewer;
       return [
         ...(typeof scrollKey === "string" ? [pageScroll(scrollKey)] : []),
+        // While the pipeline works, fetch the rows (or the open file) every few seconds.
+        ...(Page.is("Dashboard")(props.page) && model.data.processing > 0
+          ? [
+              Subscription.make(
+                "pipeline-refresh",
+                Stream.tick("3 seconds").pipe(Stream.map(() => Msg.RefreshTick())),
+              ),
+            ]
+          : []),
+        ...(viewer !== null && isProcessing(viewer.pipelineStatus)
+          ? [
+              Subscription.make(
+                `pipeline-poll:${viewer.ref}`,
+                Stream.tick("2 seconds").pipe(
+                  Stream.mapEffect(() =>
+                    Effect.flatMap(Browser, (browser) =>
+                      browser.api(
+                        "GET",
+                        `/api/drafts/${encodeURIComponent(viewer.ref)}/pipeline`,
+                        props.chrome.csrf,
+                      ),
+                    ).pipe(
+                      Effect.map((reply) =>
+                        reply.ok
+                          ? pipelineMessage(reply.data)
+                          : reply.status === 403 || reply.status === 404
+                            ? Msg.LostPipeline()
+                            : Msg.Ignored(),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ]
+          : []),
+        // A live site that sends no `load` in time (or an `error`) gives way to its screenshot.
+        ...(viewer !== null &&
+        viewer.kind === "site" &&
+        viewer.siteUrl !== "" &&
+        model.siteState === "loading"
+          ? [
+              Subscription.make(
+                `site-timeout:${viewer.ref}`,
+                fromEffect(Effect.sleep(SITE_LOAD_TIMEOUT).pipe(Effect.as(Msg.SiteFailed()))),
+              ),
+              // A framed page fires `load` for a refused connection too, so ask the site itself.
+              Subscription.make(
+                `site-probe:${viewer.ref}`,
+                fromEffect(
+                  Effect.flatMap(Browser, (browser) => browser.probe(viewer.siteUrl)).pipe(
+                    Effect.map((up) => (up ? Msg.SiteLoaded() : Msg.SiteFailed())),
+                  ),
+                ),
+              ),
+            ]
+          : []),
         HtmlSubscription.keySequences([
           // Off only while the delete confirm is open: it needs a deliberate answer. Over any
           // other overlay the shortcut still toggles the palette.

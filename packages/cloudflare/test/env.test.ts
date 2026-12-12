@@ -5,6 +5,7 @@
  */
 import { assert, afterEach, beforeEach, describe, it, vi } from "@effect/vitest";
 import { resetEnvWarnings } from "@pressbed/core/brand";
+import { PALETTE_IDS } from "@pressbed/server/portable";
 
 import { accessSettings, auditHmacKey, configProblem, serverConfigFromEnv } from "../src/env.ts";
 
@@ -37,6 +38,29 @@ describe("Worker env", () => {
       audience: "aud-tag",
     });
     assert.strictEqual(auditHmacKey(environ), "hmac");
+  });
+
+  it("reads the site title and the accent palette like the Node server", () => {
+    const defaults = serverConfigFromEnv({ PRESSBED_TOKEN: TOKEN });
+    assert.strictEqual(defaults.siteTitle, "Pressbed");
+    assert.strictEqual(defaults.accentPalette, "");
+    const palette = PALETTE_IDS[0] ?? "";
+    assert.notStrictEqual(palette, "");
+    const set = {
+      PRESSBED_TOKEN: TOKEN,
+      PRESSBED_SITE_TITLE: `  Team notes ${"x".repeat(80)} `,
+      PRESSBED_ACCENT_PALETTE: ` ${palette.toUpperCase()} `,
+    };
+    assert.isUndefined(configProblem(set));
+    const config = serverConfigFromEnv(set);
+    assert.strictEqual(config.siteTitle.length, 60);
+    assert.isTrue(config.siteTitle.startsWith("Team notes"));
+    assert.strictEqual(config.accentPalette, palette);
+    // A palette that does not exist stops the start, as it does on Node.
+    assert.include(
+      configProblem({ PRESSBED_TOKEN: TOKEN, PRESSBED_ACCENT_PALETTE: "no-such-palette" }) ?? "",
+      "PRESSBED_ACCENT_PALETTE",
+    );
   });
 
   it("treats a blank PRESSBED_ value as unset, so the legacy name is not masked", () => {

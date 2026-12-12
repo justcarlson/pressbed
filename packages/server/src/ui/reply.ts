@@ -33,7 +33,10 @@ export const managementReply = (
   nonce: string,
   title: string,
   status: number = 200,
+  frameSrc?: string,
 ): Effect.Effect<Reply> =>
   renderManagement(props, nonce, title).pipe(
-    Effect.map((rendered) => pageReply(status, rendered, { web: true, scriptNonce: nonce })),
+    Effect.map((rendered) =>
+      pageReply(status, rendered, { web: true, scriptNonce: nonce, frameSrc }),
+    ),
   );

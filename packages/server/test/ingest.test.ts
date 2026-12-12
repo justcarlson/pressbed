@@ -18,6 +18,50 @@ const sample = (size: number, seed = 7): Uint8Array =>
 
 const text = (value: string): Uint8Array => new TextEncoder().encode(value);
 
+/** A real ZIP with one empty stored entry per name: local headers, central directory, end record. */
+const zipOf = (names: ReadonlyArray<string>): Uint8Array => {
+  const encoder = new TextEncoder();
+  const locals: Array<Uint8Array> = [];
+  const centrals: Array<Uint8Array> = [];
+  let offset = 0;
+  for (const name of names) {
+    const raw = encoder.encode(name);
+    const local = new Uint8Array(30 + raw.length);
+    const localView = new DataView(local.buffer);
+    localView.setUint32(0, 0x04034b50, true);
+    localView.setUint16(4, 20, true);
+    localView.setUint16(26, raw.length, true);
+    local.set(raw, 30);
+    const central = new Uint8Array(46 + raw.length);
+    const centralView = new DataView(central.buffer);
+    centralView.setUint32(0, 0x02014b50, true);
+    centralView.setUint16(4, 20, true);
+    centralView.setUint16(6, 20, true);
+    centralView.setUint16(8, 0x800, true);
+    centralView.setUint16(28, raw.length, true);
+    centralView.setUint32(42, offset, true);
+    central.set(raw, 46);
+    locals.push(local);
+    centrals.push(central);
+    offset += local.length;
+  }
+  const directorySize = centrals.reduce((sum, part) => sum + part.length, 0);
+  const end = new Uint8Array(22);
+  const endView = new DataView(end.buffer);
+  endView.setUint32(0, 0x06054b50, true);
+  endView.setUint16(8, names.length, true);
+  endView.setUint16(10, names.length, true);
+  endView.setUint32(12, directorySize, true);
+  endView.setUint32(16, offset, true);
+  const out = new Uint8Array(offset + directorySize + 22);
+  let at = 0;
+  for (const part of [...locals, ...centrals, end]) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+};
+
 const same = (left: Uint8Array, right: Uint8Array): boolean =>
   left.length === right.length && left.every((byte, index) => byte === right[index]);
 
@@ -289,18 +333,35 @@ describe("ingest pipeline", () => {
       }),
     );
 
-    it.effect("marks a draft failed when a step fails", () =>
+    it.effect("retries a failed step until the third try, then marks the draft failed", () =>
       Effect.gen(function* () {
         const server = yield* Server;
         const worker = yield* key(server, "worker");
         yield* drain(server, worker);
         const id = yield* putFile(server, sample(120, 3), "application/octet-stream", "blob.bin");
-        const probe = jobsOf(yield* claim(server, worker))[0];
-        const failed = yield* complete(server, worker, String(probe?.jobId), {
+        let jobId = "";
+        for (const attempt of [1, 2]) {
+          const probe = jobsOf(yield* claim(server, worker))[0];
+          assert.strictEqual(probe?.step, "probe", `try ${attempt} is the probe`);
+          jobId = String(probe?.jobId);
+          const failed = yield* complete(server, worker, jobId, {
+            status: "failed",
+            error: "ffprobe exploded",
+          });
+          assert.strictEqual(failed.status, 200, JSON.stringify(failed.body));
+          // The step is back in the queue, and the draft is not failed yet.
+          assert.strictEqual(failed.body["status"], "pending");
+          assert.notStrictEqual((yield* detail(server, id))["pipelineStatus"], "failed");
+        }
+        const last = jobsOf(yield* claim(server, worker))[0];
+        assert.strictEqual(last?.step, "probe");
+        assert.strictEqual(last?.jobId, jobId);
+        const spent = yield* complete(server, worker, jobId, {
           status: "failed",
           error: "ffprobe exploded",
         });
-        assert.strictEqual(failed.status, 200, JSON.stringify(failed.body));
+        assert.strictEqual(spent.body["status"], "failed");
+        // Three tries are spent: the probe is not claimed again, and the index step is next.
         const index = jobsOf(yield* claim(server, worker))[0];
         assert.strictEqual(index?.step, "index");
         const done = yield* complete(server, worker, String(index?.jobId));
@@ -476,6 +537,86 @@ describe("ingest pipeline", () => {
           token: null,
         });
         assert.notStrictEqual(anonymous.status, 200);
+      }),
+    );
+
+    it.effect("lists and pages every ZIP entry the probe kept, not only the card names", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const worker = yield* key(server, "worker");
+        const id = yield* putFile(server, sample(90, 8), "application/zip", "many.zip");
+        const names = Array.from(
+          { length: 150 },
+          (_, at) => `src/file-${String(at).padStart(3, "0")}.ts`,
+        );
+        const jobId = yield* holdJob(server, worker, id, "probe");
+        const done = yield* complete(server, worker, jobId, {
+          workerId: "w1",
+          mediaMeta: { zip: { entries: 150, total: 150, names } },
+        });
+        assert.strictEqual(done.status, 200, JSON.stringify(done.body));
+        const first = yield* api(server, `/api/drafts/${id}/files?offset=0&limit=64`);
+        assert.strictEqual(first.status, 200, JSON.stringify(first.body));
+        assert.strictEqual(first.body["total"], 150);
+        assert.strictEqual(first.body["files"].length, 64);
+        const last = yield* api(server, `/api/drafts/${id}/files?offset=128&limit=64`);
+        assert.strictEqual(last.body["files"].length, 22);
+        assert.strictEqual(last.body["files"][21]["path"], "src/file-149.ts");
+        // A file that is not an archive has no list.
+        const image = yield* putFile(server, sample(60, 9), "image/png", "plain.png");
+        assert.strictEqual((yield* api(server, `/api/drafts/${image}/files`)).status, 422);
+      }),
+    );
+
+    it.effect("counts and pages every entry of an archive bigger than the probe's name cap", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const worker = yield* key(server, "worker");
+        const all = Array.from(
+          { length: 5200 },
+          (_, at) => `pkg/file-${String(at).padStart(4, "0")}`,
+        );
+        const id = yield* putFile(server, zipOf(all), "application/zip", "huge.zip");
+        const jobId = yield* holdJob(server, worker, id, "probe");
+        // The probe keeps 5,000 names and says the list was cut.
+        const done = yield* complete(server, worker, jobId, {
+          workerId: "w1",
+          mediaMeta: {
+            zip: { entries: 5200, total: 5200, truncated: true, names: all.slice(0, 5000) },
+          },
+        });
+        assert.strictEqual(done.status, 200, JSON.stringify(done.body));
+        const first = yield* api(server, `/api/drafts/${id}/files?offset=0&limit=64`);
+        assert.strictEqual(first.body["total"], 5200);
+        assert.strictEqual(first.body["files"].length, 64);
+        const tail = yield* api(server, `/api/drafts/${id}/files?offset=5184&limit=64`);
+        assert.strictEqual(tail.body["files"].length, 16);
+        assert.strictEqual(tail.body["files"][15]["path"], "pkg/file-5199");
+      }),
+    );
+
+    it.effect("reads the entries of an archive probed under the older 200-name cap again", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const worker = yield* key(server, "worker");
+        const all = Array.from(
+          { length: 260 },
+          (_, at) => `old/file-${String(at).padStart(3, "0")}`,
+        );
+        const id = yield* putFile(server, zipOf(all), "application/zip", "old.zip");
+        const jobId = yield* holdJob(server, worker, id, "probe");
+        // An older worker kept 200 names and the real total, with no `truncated` flag.
+        const done = yield* complete(server, worker, jobId, {
+          workerId: "w1",
+          mediaMeta: { zip: { entries: 260, total: 260, names: all.slice(0, 200) } },
+        });
+        assert.strictEqual(done.status, 200, JSON.stringify(done.body));
+        const last = yield* api(server, `/api/drafts/${id}/files?offset=192&limit=64`);
+        assert.strictEqual(last.body["total"], 260);
+        assert.strictEqual(last.body["files"].length, 64);
+        assert.strictEqual(last.body["files"][63]["path"], "old/file-255");
+        const end = yield* api(server, `/api/drafts/${id}/files?offset=256&limit=64`);
+        assert.strictEqual(end.body["files"].length, 4);
       }),
     );
 

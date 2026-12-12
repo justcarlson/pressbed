@@ -17,7 +17,28 @@ export interface DetailedJson {
   readonly data: unknown;
 }
 
+/** How long the live-site probe waits before it calls the site down. */
+const PROBE_TIMEOUT_MS = 8000;
+
 const FAILED: DetailedJson = { ok: false, status: 0, data: undefined };
+
+/** How one browser upload ended. `message` is the `<ref>` of the new file, or why it failed. */
+export interface UploadOutcome {
+  readonly ok: boolean;
+  readonly message: string;
+}
+
+/** The largest file the page hashes and sends itself. A bigger one goes through `pressbed put`. */
+export const MAX_BROWSER_UPLOAD = 512 * 1024 * 1024;
+
+const TOO_LARGE = "Too large for the browser. Use pressbed put.";
+
+const hexOf = (buffer: ArrayBuffer): string =>
+  Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+
+/** An error answer's own message, else `fallback`. */
+const reasonOf = (data: unknown, fallback: string): string =>
+  Predicate.isObject(data) && typeof data["error"] === "string" ? data["error"] : fallback;
 
 /** The JSON body of an answer, or `undefined` when it has none. */
 const bodyOf = (response: Response): Promise<unknown> =>
@@ -122,11 +143,31 @@ export interface BrowserApi {
     csrf: string,
     body: unknown,
   ) => Effect.Effect<DetailedJson>;
+  /**
+   * Call the `/api` as the signed-in person: any method, the CSRF token on each, a JSON body when
+   * `body` is set.
+   */
+  readonly api: (
+    method: "GET" | "POST" | "PUT" | "DELETE",
+    path: string,
+    csrf: string,
+    body?: unknown,
+  ) => Effect.Effect<DetailedJson>;
+  /** Hash a file, send the bytes the store lacks, then commit it as a file draft. */
+  readonly uploadFile: (file: File, csrf: string) => Effect.Effect<UploadOutcome>;
   /** Turn the browser's "leave page?" prompt on or off. */
   readonly setBeforeUnload: (active: boolean) => Effect.Effect<void>;
   /** Select the text of the element that `selector` names, so a person can copy it by hand. */
   readonly selectText: (selector: string) => Effect.Effect<void>;
   readonly navigate: (href: string) => Effect.Effect<void>;
+  /**
+   * Ask `url` for its page: `true` when it answers, `false` when the connection is refused, the host
+   * is unknown, the request times out or (on this origin) the answer is an error status. A site on
+   * another origin sends no CORS headers, so its answer is opaque and its status is not known:
+   * any answer counts as up. A framed page fires `load` for the browser's own error page too, so
+   * only this tells a live site from a dead one.
+   */
+  readonly probe: (url: string) => Effect.Effect<boolean>;
   /** Replace the address bar with `path`, without a reload. */
   readonly replaceUrl: (path: string) => Effect.Effect<void>;
   readonly focus: (selector: string) => Effect.Effect<void>;
@@ -162,9 +203,12 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
       postJson: () => Effect.succeed(undefined),
       getJsonDetailed: () => Effect.succeed(FAILED),
       postJsonDetailed: () => Effect.succeed(FAILED),
+      api: () => Effect.succeed(FAILED),
+      uploadFile: () => Effect.succeed({ ok: false, message: "Upload is not available here." }),
       setBeforeUnload: () => Effect.void,
       selectText: () => Effect.void,
       navigate: () => Effect.void,
+      probe: () => Effect.succeed(true),
       replaceUrl: () => Effect.void,
       focus: () => Effect.void,
       blur: () => Effect.void,
@@ -225,7 +269,74 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
         const response = await send();
         return { ok: response.ok, status: response.status, data: await bodyOf(response) };
       }, FAILED);
+    /** An `/api` call: the token on every method, so the session bridge accepts it. */
+    const send = (
+      method: "GET" | "POST" | "PUT" | "DELETE",
+      path: string,
+      csrf: string,
+      body?: unknown,
+      raw?: Blob,
+    ): Promise<Response> =>
+      fetch(at(path), {
+        method,
+        headers: {
+          Accept: "application/json",
+          "X-CSRF-Token": csrf,
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+          ...(raw === undefined
+            ? {}
+            : { "Content-Type": raw.type === "" ? "application/octet-stream" : raw.type }),
+        },
+        credentials: "same-origin",
+        cache: "no-store",
+        ...(raw === undefined
+          ? body === undefined
+            ? {}
+            : { body: JSON.stringify(body) }
+          : { body: raw }),
+      });
+    const upload = async (file: File, csrf: string): Promise<UploadOutcome> => {
+      if (file.size > MAX_BROWSER_UPLOAD) return { ok: false, message: TOO_LARGE };
+      const sha256 = hexOf(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+      const check = await send("POST", "/api/blobs/check", csrf, {
+        blobs: [{ sha256, sizeBytes: file.size }],
+      });
+      const checked = await bodyOf(check);
+      if (!check.ok)
+        return { ok: false, message: reasonOf(checked, "The server refused the file.") };
+      const missing =
+        Predicate.isObject(checked) && Array.isArray(checked["missing"])
+          ? checked["missing"].includes(sha256)
+          : true;
+      if (missing) {
+        const put = await send("PUT", `/api/blobs/${sha256}`, csrf, undefined, file);
+        if (!put.ok) {
+          return {
+            ok: false,
+            message: put.status === 413 ? TOO_LARGE : reasonOf(await bodyOf(put), "Upload failed."),
+          };
+        }
+      }
+      const commit = await send("POST", "/api/files", csrf, {
+        sha256,
+        filename: file.name,
+        title: file.name,
+        mimeType: file.type === "" ? undefined : file.type,
+      });
+      const made = await bodyOf(commit);
+      if (!commit.ok) return { ok: false, message: reasonOf(made, "The file did not save.") };
+      const draft = Predicate.isObject(made) ? made["draft"] : undefined;
+      const slug = Predicate.isObject(draft) ? draft["slug"] : undefined;
+      const id = Predicate.isObject(draft) ? draft["draftId"] : undefined;
+      return {
+        ok: true,
+        message: typeof slug === "string" && slug !== "" ? slug : typeof id === "string" ? id : "",
+      };
+    };
     const api = Browser.of({
+      api: (method, path, csrf, body) => detailed(() => send(method, path, csrf, body)),
+      uploadFile: (file, csrf) =>
+        attempt(() => upload(file, csrf), { ok: false, message: "Upload failed. Try again." }),
       getJson: (path) => json(() => request(path)),
       post: (path, csrf, body) => attempt(async () => (await request(path, csrf, body)).ok, false),
       postJson: (path, csrf, body) => json(() => request(path, csrf, body)),
@@ -252,6 +363,22 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
         Effect.sync(() => {
           window.location.assign(at(href));
         }),
+      probe: (url) =>
+        attempt(async () => {
+          // A site on its own origin sends no CORS headers, so its answer cannot be read: ask with
+          // `no-cors`, where an opaque answer means something answered and a network error means not.
+          // On this origin the answer is readable, so a success status is needed.
+          const crossOrigin = new URL(url, window.location.href).origin !== window.location.origin;
+          const response = await fetch(url, {
+            mode: crossOrigin ? "no-cors" : "cors",
+            cache: "no-store",
+            credentials: "omit",
+            referrerPolicy: "no-referrer",
+            signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+          });
+          void response.body?.cancel();
+          return response.type === "opaque" ? crossOrigin : response.ok;
+        }, false),
       replaceUrl: (path) =>
         Effect.sync(() => {
           window.history.replaceState(window.history.state, "", at(path));

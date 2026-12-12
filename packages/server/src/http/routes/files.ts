@@ -8,7 +8,8 @@
  *   POST /api/uploads/sessions/<id>/complete      join the parts into one blob
  *   POST /api/files                               commit a stored blob as a file draft
  *   POST /api/sites                               commit a manifest of stored blobs as a site draft
- *   GET  /api/drafts/<ref>/files                  the files of a site draft, in pages
+ *   GET  /api/drafts/<ref>/files                  the files of a site or the entries of a ZIP, in pages
+ *   GET  /api/drafts/<ref>/pipeline               the pipeline status the viewer polls (reader gate)
  *   GET  /api/drafts/<ref>/site-url               a fresh capability link for a site draft
  *   POST /api/drafts/<ref>/trash | restore        the trash
  *   DELETE /api/drafts/<ref>/purge                delete for good
@@ -22,13 +23,13 @@ import { InvalidInput, PermissionDenied } from "../../store/errors.ts";
 import type { StoreError } from "../../store/errors.ts";
 import { canPublish } from "../../store/rbac.ts";
 import { draftKind, publicDraft } from "../../store/drafts.ts";
-import { asString } from "../../store/util.ts";
+import { asDoc, asString } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
 import { MAX_SITE_MANIFEST_BYTES, readControlBody, readLargeJsonBody } from "../body.ts";
 import type { ServerConfig } from "../config.ts";
 import { stop } from "../context.ts";
 import type { Ctx, Early, Reply, Who } from "../context.ts";
-import { failJson, json, jsonError, queryValues, rateLimited } from "../reply.ts";
+import { failJson, json, jsonError, prefixOf, queryValues, rateLimited } from "../reply.ts";
 import { asIdentity, auditEvent, gateDraft } from "../session.ts";
 import { siteLinkOf } from "../site.ts";
 import { uploadSharing } from "./uploads.ts";
@@ -188,6 +189,7 @@ const commitFileRoute = (
   });
 
 const SITE_FILES_RE = /^\/api\/drafts\/([A-Za-z0-9-]{2,40})\/files$/;
+const PIPELINE_RE = /^\/api\/drafts\/([A-Za-z0-9-]{2,40})\/pipeline$/;
 const SITE_URL_RE = /^\/api\/drafts\/([A-Za-z0-9-]{2,40})\/site-url$/;
 const DEFAULT_FILE_PAGE = 64;
 const MAX_FILE_PAGE = 500;
@@ -302,19 +304,57 @@ const siteVersion = (draft: Doc): number => {
 const siteFilesRoute = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early | StoreError> =>
   Effect.gen(function* () {
     const gate = yield* gateDraft(ctx, ref.toLowerCase(), true);
-    if (draftKind(gate.draft) !== "site") {
-      return jsonError(422, "This draft is not a site.");
+    const kind = draftKind(gate.draft);
+    if (kind === "doc") {
+      return jsonError(422, "This draft has no file list.");
     }
     const query = queryValues(ctx.query);
     const offset = yield* queryInt(query["offset"], 0, 0, Number.MAX_SAFE_INTEGER);
     const limit = yield* queryInt(query["limit"], DEFAULT_FILE_PAGE, 1, MAX_FILE_PAGE);
-    const page = yield* ctx.shared.store.listSiteFiles(
-      String(gate.draft["draftId"]),
-      siteVersion(gate.draft),
-      offset,
-      limit,
-    );
-    return json(200, { ok: true, total: page.total, offset, limit, files: page.files });
+    const draftId = String(gate.draft["draftId"]);
+    // A site lists its stored files. A ZIP lists the entry names its probe kept.
+    const page =
+      kind === "site"
+        ? yield* ctx.shared.store.listSiteFiles(draftId, siteVersion(gate.draft), offset, limit)
+        : yield* ctx.shared.store.listArchiveEntries(draftId, offset, limit);
+    return page === undefined
+      ? jsonError(422, "This draft is not a site or a ZIP file.")
+      : json(200, { ok: true, total: page.total, offset, limit, files: page.files });
+  });
+
+/**
+ * What the viewer polls while the pipeline works. It holds the same reader gate as the `/f/<ref>`
+ * page, so a viewer or editor grant sees it too, and it returns only what the page shows.
+ */
+const pipelineRoute = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early | StoreError> =>
+  Effect.gen(function* () {
+    const gate = yield* gateDraft(ctx, ref.toLowerCase(), true);
+    const { store, baseUrl } = { store: ctx.shared.store, baseUrl: ctx.baseUrl };
+    const draftId = String(gate.draft["draftId"]);
+    const detail = yield* store.draftDetailAny(draftId, baseUrl);
+    const shown = yield* store.cardOf(detail["draft"] as Doc, baseUrl);
+    const derived = asDoc(shown["derivatives"]) ?? {};
+    const name = asString(gate.draft["slug"]) || draftId;
+    const prefix = prefixOf(baseUrl);
+    const derivatives: Record<string, { readonly url: string }> = {};
+    for (const kind of ["poster", "thumb", "site_shot"]) {
+      if (kind in derived) {
+        derivatives[kind] = { url: `${prefix}/f/${name}/derivatives/${kind}` };
+      }
+    }
+    const count = (value: unknown): number =>
+      typeof value === "number" && Number.isFinite(value) ? value : 0;
+    return json(200, {
+      ok: true,
+      draft: {
+        pipelineStatus: asString(shown["pipelineStatus"]) ?? "",
+        pipelineDone: count(shown["pipelineDone"]),
+        pipelineTotal: count(shown["pipelineTotal"]),
+        autoSummary: asString(shown["autoSummary"]) ?? "",
+        transcript: asString(shown["transcript"]) ?? "",
+        derivatives,
+      },
+    });
   });
 
 const siteUrlRoute = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early | StoreError> =>
@@ -410,6 +450,10 @@ export const fileApi = (
     const siteFiles = SITE_FILES_RE.exec(path);
     if (method === "GET" && siteFiles !== null) {
       return yield* siteFilesRoute(ctx, siteFiles[1] ?? "");
+    }
+    const pipeline = PIPELINE_RE.exec(path);
+    if (method === "GET" && pipeline !== null) {
+      return yield* pipelineRoute(ctx, pipeline[1] ?? "");
     }
     const siteUrl = SITE_URL_RE.exec(path);
     if (method === "GET" && siteUrl !== null) {

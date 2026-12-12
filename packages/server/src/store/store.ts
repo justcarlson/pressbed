@@ -21,7 +21,9 @@ import * as dashboard from "./dashboard.ts";
 import { makeDb, type Db } from "./db.ts";
 import * as drafts from "./drafts.ts";
 import * as ingest from "./ingest.ts";
+import { withCards } from "./cards.ts";
 import { assetView } from "./ingest-queue.ts";
+import * as prefs from "./prefs.ts";
 import type { DraftsCtx } from "./drafts.ts";
 import { StorageError } from "./errors.ts";
 import {
@@ -159,9 +161,13 @@ const buildStore = (
     commitFile: bind(ctx, assets.commitFile),
     commitSite: bind(ctx, sites.commitSite),
     listSiteFiles: bind(ctx, sites.listSiteFiles),
+    listArchiveEntries: bind(ctx, sites.listArchiveEntries),
     siteAsset: bind(ctx, sites.siteAsset),
     liveSite: bind(ctx, sites.liveSite),
     assetView: (draft: Doc, baseUrl: string) => assetView(db, draft, baseUrl),
+    /** The draft with its card fields: provenance, pipeline counters and card image. */
+    cardOf: (draft: Doc, baseUrl: string) =>
+      Effect.map(withCards(db, [draft], baseUrl), (rows) => rows[0] ?? draft),
     claimJobs: bind(ctx, ingest.claimJobs),
     heartbeatJob: bind(ctx, ingest.heartbeatJob),
     completeJob: bind(ctx, ingest.completeJob),
@@ -204,6 +210,10 @@ const buildStore = (
     // Dashboard and search.
     searchFts: bind(ctx, dashboard.searchFts),
     queryDashboard: bind(ctx, dashboard.queryDashboard),
+
+    // Per-user display preferences.
+    getPrefs: bind(db, prefs.getPrefs),
+    setPrefs: bind(db, prefs.setPrefs),
 
     // Accounts and API keys.
     account: bind(db, accounts.accountRecord),

@@ -70295,7 +70295,7 @@ var sourcePaths = (value3, base) => Effect_exports.gen(function* () {
     const ref3 = target.toLowerCase();
     if (!DRAFT_REF_RE3.test(ref3))
       return yield* configFailure("File ID or URL is invalid.", EXIT_USAGE2);
-    return [ref3, [`/f/${ref3}`, `/d/${ref3}/raw`]];
+    return [ref3, [`/f/${ref3}`, `/f/${ref3}/archive`, `/d/${ref3}/raw`]];
   }
   const url = Option_exports.getOrUndefined(tryOption(() => new URL(target)));
   if (url === void 0 || originOf2(target) !== originOf2(base))
@@ -70305,7 +70305,7 @@ var sourcePaths = (value3, base) => Effect_exports.gen(function* () {
   const ref2 = (found?.[2] ?? "").toLowerCase();
   if (found === null || !DRAFT_REF_RE3.test(ref2))
     return yield* configFailure(`${target} is not a Pressbed file or draft URL.`);
-  return found[1] === "f" ? [ref2, [`/f/${ref2}`]] : [ref2, [`/f/${ref2}`, `/d/${ref2}/raw`]];
+  return found[1] === "f" ? [ref2, [`/f/${ref2}`, `/f/${ref2}/archive`]] : [ref2, [`/f/${ref2}`, `/f/${ref2}/archive`, `/d/${ref2}/raw`]];
 });
 var dispositionName = (header, fallback) => {
   const quoted2 = /filename="([^"]{1,200})"/u.exec(header ?? "")?.[1];
@@ -70335,7 +70335,8 @@ var getCommand = (ctx2, parsed) => Effect_exports.gen(function* () {
     const got = yield* download(base + path, headers, stage).pipe(
       Effect_exports.onError(() => Effect_exports.sync(() => dropFile(stage)))
     );
-    if (got.status === 404 && path !== paths[paths.length - 1]) {
+    if ((got.status === 404 || got.status === 302) && path !== paths[paths.length - 1]) {
+      dropFile(stage);
       continue;
     }
     if (got.status !== 200) {
@@ -71240,6 +71241,18 @@ import { createReadStream as createReadStream3, mkdtempSync as mkdtempSync3, rmS
 import { hostname as hostname3, tmpdir as tmpdir4 } from "node:os";
 import { join as join28 } from "node:path";
 
+// packages/core/src/archive.ts
+var ZIP_MIME_TYPES = /* @__PURE__ */ new Set([
+  "application/zip",
+  "application/x-zip-compressed"
+]);
+var extensionOf5 = (filename) => {
+  const name = filename ?? "";
+  const dot = name.lastIndexOf(".");
+  return dot <= 0 ? "" : name.slice(dot + 1).toLowerCase();
+};
+var isZipFile = (filename, mimeType) => extensionOf5(filename) === "zip" || ZIP_MIME_TYPES.has((mimeType ?? "").toLowerCase());
+
 // packages/cli/src/worker-media.ts
 import { randomBytes as randomBytes5 } from "node:crypto";
 import { spawn as spawn2 } from "node:child_process";
@@ -71481,21 +71494,21 @@ var brief = (text2) => text2.replace(/\s+/gu, " ").trim().slice(0, 300);
 var TEXT_EXTENSIONS2 = new Set(
   "txt md json csv xml yaml yml html js ts py sh log".split(" ")
 );
-var extensionOf5 = (filename) => {
+var extensionOf6 = (filename) => {
   const name = filename ?? "";
   const dot = name.lastIndexOf(".");
   return dot <= 0 ? "" : name.slice(dot + 1).toLowerCase();
 };
 var safeExtension = (filename) => {
-  const extension = extensionOf5(filename);
+  const extension = extensionOf6(filename);
   return /^[a-z0-9]{1,8}$/u.test(extension) ? `.${extension}` : "";
 };
 var mimeOf = (job) => (job.mimeType ?? "").toLowerCase();
 var isVideo = (job) => mimeOf(job).startsWith("video/");
 var isAudio = (job) => mimeOf(job).startsWith("audio/");
 var isImage = (job) => mimeOf(job).startsWith("image/");
-var isZip = (job) => extensionOf5(job.filename) === "zip" || mimeOf(job) === "application/zip";
-var isText = (job) => mimeOf(job).startsWith("text/") || TEXT_EXTENSIONS2.has(extensionOf5(job.filename));
+var isZip = (job) => isZipFile(job.filename, job.mimeType);
+var isText = (job) => mimeOf(job).startsWith("text/") || TEXT_EXTENSIONS2.has(extensionOf6(job.filename));
 var compact2 = (found) => Object.fromEntries(Object.entries(found).filter(([, value3]) => value3 !== void 0));
 var numberOf = (value3) => {
   const parsed = typeof value3 === "number" ? value3 : Number(strOf(value3) ?? Number.NaN);
@@ -71518,7 +71531,7 @@ var imageSize = (data) => {
   }
   return void 0;
 };
-var MAX_ZIP_NAMES = 200;
+var MAX_ZIP_NAMES = MAX_ZIP_ENTRIES;
 var SAMPLE_BYTES = 1024 * 1024;
 var textFacts = (file2) => {
   const found = tryOption(() => {
@@ -72004,6 +72017,33 @@ var openCdp = (endpoint) => Effect_exports.callback((resume) => {
 });
 var endpointOf = /DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\/[\w-]+)/u;
 var bypassEntry = (site) => `${site.hostname}:${site.port === "" ? site.protocol === "https:" ? "443" : "80" : site.port}`;
+var WEBRTC_FLAGS = [
+  "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+  "--webrtc-ip-handling-policy=disable_non_proxied_udp"
+];
+var chromeArgs = ({ dir, host, hostPort, root: root2 }) => [
+  "--headless=new",
+  "--disable-gpu",
+  "--no-first-run",
+  "--no-default-browser-check",
+  "--disable-extensions",
+  "--disable-background-networking",
+  "--disable-sync",
+  "--disable-dev-shm-usage",
+  "--hide-scrollbars",
+  "--mute-audio",
+  ...root2 ? ["--no-sandbox"] : [],
+  `--user-data-dir=${dir}`,
+  "--remote-debugging-port=0",
+  `--window-size=${SHOT_WIDTH},${SHOT_HEIGHT}`,
+  `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${host}`,
+  `--proxy-server=${DEAD_PROXY}`,
+  // `<-loopback>` drops Chromium's implicit loopback bypass. Only the exact site host and
+  // port skip the dead proxy, so a page cannot reach another service on this host.
+  `--proxy-bypass-list=<-loopback>;${hostPort}`,
+  ...WEBRTC_FLAGS,
+  "about:blank"
+];
 var launch = (binary, host, hostPort, env) => Effect_exports.gen(function* () {
   const dir = yield* Effect_exports.try({
     try: () => mkdtempSync2(join27(tmpdir3(), "pressbed-shot-")),
@@ -72011,32 +72051,11 @@ var launch = (binary, host, hostPort, env) => Effect_exports.gen(function* () {
   });
   const root2 = typeof process.getuid === "function" && process.getuid() === 0;
   const child = tryOption(
-    () => spawn3(
-      binary,
-      [
-        "--headless=new",
-        "--disable-gpu",
-        "--no-first-run",
-        "--no-default-browser-check",
-        "--disable-extensions",
-        "--disable-background-networking",
-        "--disable-sync",
-        "--disable-dev-shm-usage",
-        "--hide-scrollbars",
-        "--mute-audio",
-        ...root2 ? ["--no-sandbox"] : [],
-        `--user-data-dir=${dir}`,
-        "--remote-debugging-port=0",
-        `--window-size=${SHOT_WIDTH},${SHOT_HEIGHT}`,
-        `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${host}`,
-        `--proxy-server=${DEAD_PROXY}`,
-        // `<-loopback>` drops Chromium's implicit loopback bypass. Only the exact site host and
-        // port skip the dead proxy, so a page cannot reach another service on this host.
-        `--proxy-bypass-list=<-loopback>;${hostPort}`,
-        "about:blank"
-      ],
-      { stdio: ["ignore", "ignore", "pipe"], env: { ...env }, detached: true }
-    )
+    () => spawn3(binary, chromeArgs({ dir, host, hostPort, root: root2 }), {
+      stdio: ["ignore", "ignore", "pipe"],
+      env: { ...env },
+      detached: true
+    })
   );
   if (Option_exports.isNone(child)) {
     tryOption(() => rmSync4(dir, { recursive: true, force: true }));
@@ -72098,6 +72117,7 @@ var capture = (endpoint, siteUrl, origin) => Effect_exports.gen(function* () {
   if (session === void 0)
     return yield* new StepError({ message: "Chromium gave no page session" });
   let blocked = 0;
+  let mainStatus;
   let loaded;
   const load2 = new Promise((resolve16) => {
     loaded = resolve16;
@@ -72107,6 +72127,12 @@ var capture = (endpoint, siteUrl, origin) => Effect_exports.gen(function* () {
     const method = strOf(event["method"]);
     const params2 = recOf(event["params"]);
     if (method === "Page.loadEventFired") loaded?.();
+    if (method === "Network.responseReceived" && mainStatus === void 0) {
+      const response = recOf(params2["response"]);
+      if (strOf(params2["type"]) === "Document" && typeof response["status"] === "number") {
+        mainStatus = response["status"];
+      }
+    }
     if (method !== "Fetch.requestPaused") return;
     const requestId = strOf(params2["requestId"]);
     if (requestId === void 0) return;
@@ -72129,10 +72155,27 @@ var capture = (endpoint, siteUrl, origin) => Effect_exports.gen(function* () {
     { width: SHOT_WIDTH, height: SHOT_HEIGHT, deviceScaleFactor: 1, mobile: false },
     session
   );
-  yield* cdp.send("Page.navigate", { url: siteUrl }, session);
+  yield* cdp.send("Network.enable", {}, session);
+  const navigated = yield* cdp.send("Page.navigate", { url: siteUrl }, session);
+  const navigationError = strOf(navigated["errorText"]);
+  if (navigationError !== void 0 && navigationError !== "") {
+    return yield* new StepError({
+      message: `The site could not be reached (${navigationError})`
+    });
+  }
   yield* Effect_exports.promise(() => load2).pipe(
     Effect_exports.timeoutOrElse({ duration: LOAD_TIMEOUT_MS, orElse: () => Effect_exports.void })
   );
+  if (mainStatus !== void 0 && (mainStatus < 200 || mainStatus >= 400)) {
+    return yield* new StepError({ message: `The site answered with status ${mainStatus}` });
+  }
+  const history = yield* cdp.send("Page.getNavigationHistory", {}, session).pipe(Effect_exports.orElseSucceed(() => ({})));
+  const entries3 = Array.isArray(history["entries"]) ? history["entries"] : [];
+  const index2 = typeof history["currentIndex"] === "number" ? history["currentIndex"] : -1;
+  const shownUrl = strOf(recOf(entries3[index2])["url"]) ?? "";
+  if (shownUrl.startsWith("chrome-error:")) {
+    return yield* new StepError({ message: "The site could not be reached (error page)" });
+  }
   yield* Effect_exports.sleep(SETTLE_MS);
   const shot = yield* cdp.send("Page.captureScreenshot", { format: "png" }, session);
   const data = strOf(shot["data"]);

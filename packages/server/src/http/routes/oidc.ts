@@ -34,7 +34,7 @@ import {
   oidcCookieHeader,
   purposeKey,
 } from "../session.ts";
-import { rateAllowed, startSession, webTheme } from "./auth.ts";
+import { brandOf, rateAllowed, startSession, webTheme } from "./auth.ts";
 
 const { EMAIL_RE } = Schemas;
 
@@ -73,11 +73,16 @@ export const oidcDenied = (
       options.subject ?? null,
       { outcome: "denied", detail: { method: "oidc", reason } },
     );
-    const page = yield* renderNotice(ctx.baseUrl, themeOf(webTheme(ctx)), {
-      title: "Sign-in failed",
-      body: "Pressbed cannot sign you in with this account.",
-      backLabel: "Back to sign-in",
-    });
+    const page = yield* renderNotice(
+      ctx.baseUrl,
+      themeOf(webTheme(ctx)),
+      {
+        title: "Sign-in failed",
+        body: "Pressbed cannot sign you in with this account.",
+        backLabel: "Back to sign-in",
+      },
+      brandOf(ctx),
+    );
     return pageReply(403, page, { web: true, cookie: clearOidcCookies(ctx) });
   });
 
@@ -106,11 +111,16 @@ const oidcStart = (
     );
     if (Result.isFailure(located)) {
       yield* Effect.logWarning(`oidc discovery error: ${located.failure.message}`);
-      const page = yield* renderNotice(ctx.baseUrl, themeOf(webTheme(ctx)), {
-        title: "Sign-in is unavailable",
-        body: "Pressbed cannot reach the identity provider. Try again later.",
-        backLabel: "Back to sign-in",
-      });
+      const page = yield* renderNotice(
+        ctx.baseUrl,
+        themeOf(webTheme(ctx)),
+        {
+          title: "Sign-in is unavailable",
+          body: "Pressbed cannot reach the identity provider. Try again later.",
+          backLabel: "Back to sign-in",
+        },
+        brandOf(ctx),
+      );
       return pageReply(502, page, { web: true });
     }
     return empty(302, [

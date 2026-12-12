@@ -8,6 +8,7 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { createHash } from "node:crypto";
 import { FakeIdp, CLIENT_ID, CLIENT_SECRET } from "../../core/test/support/fake-idp.ts";
 import { api, csrfOf, send, startServer, TOKEN } from "./support/blackbox.ts";
 import type { Req, Res, Running } from "./support/blackbox.ts";
@@ -259,6 +260,77 @@ describe("OIDC sign-in and role checks", () => {
         const after = yield* text(server, path, { headers: { Cookie: guest } });
         assert.notStrictEqual(after.status, 200);
         assert.notInclude(after.text, "<p>Body</p>");
+      }),
+    ),
+  );
+
+  it.effect("lets a collaborator with a grant poll the pipeline of a shared asset", () =>
+    withOidc((server, idp) =>
+      Effect.gen(function* () {
+        const bytes = Uint8Array.from({ length: 300 }, (_, index) => (index * 7 + 3) % 251);
+        const sha = createHash("sha256").update(bytes).digest("hex");
+        const stored = yield* api(server, `/api/blobs/${sha}`, {
+          method: "PUT",
+          bytes,
+          headers: { "Content-Type": "video/mp4" },
+        });
+        assert.strictEqual(stored.status, 200, JSON.stringify(stored.body));
+        const made = yield* api(server, "/api/files", {
+          json: {
+            sha256: sha,
+            filename: "clip.mp4",
+            mimeType: "video/mp4",
+            title: "clip.mp4",
+            visibility: "private",
+            workspace: "team",
+          },
+        });
+        const draft = String((made.body as { draft?: { draftId?: unknown } }).draft?.draftId);
+        assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+        const path = `/api/drafts/${draft}/pipeline`;
+        // As the page does: the session cookie and its CSRF token, no bearer.
+        const csrfFor = (cookie: string) =>
+          text(server, "/dashboard", { headers: { Cookie: cookie } }).pipe(
+            Effect.map((page) => csrfOf(page.text)),
+          );
+        const poll = (cookie: string) =>
+          Effect.flatMap(csrfFor(cookie), (csrf) =>
+            api(server, path, {
+              accept: "application/json",
+              token: null,
+              headers: { Cookie: cookie, "X-CSRF-Token": csrf },
+            }),
+          );
+
+        const guest = yield* login(server, idp, {
+          sub: "guest",
+          email: "guest@example.test",
+          groups: ["outsiders"],
+        });
+        assert.strictEqual((yield* poll(guest)).status, 404);
+
+        const grant = yield* api(server, `/api/drafts/${draft}/sharing/grants`, {
+          json: { type: "email", value: "guest@example.test", role: "viewer" },
+        });
+        assert.strictEqual(grant.status, 200);
+        const read = yield* poll(guest);
+        assert.strictEqual(read.status, 200, JSON.stringify(read.body));
+        assert.isString(read.body["draft"]["pipelineStatus"]);
+        assert.isNumber(read.body["draft"]["pipelineTotal"]);
+        assert.notProperty(read.body["draft"], "draftId");
+        // The owner-only detail route is still closed to the collaborator.
+        const detail = yield* send(server, `/api/drafts/${draft}`, {
+          accept: "application/json",
+          token: null,
+          headers: { Cookie: guest },
+        });
+        assert.notStrictEqual(detail.status, 200);
+
+        yield* api(server, `/api/drafts/${draft}/sharing/grants`, {
+          method: "DELETE",
+          json: { type: "email", value: "guest@example.test" },
+        });
+        assert.strictEqual((yield* poll(guest)).status, 404);
       }),
     ),
   );

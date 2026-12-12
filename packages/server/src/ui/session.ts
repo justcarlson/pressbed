@@ -8,7 +8,9 @@ import {
   type Chrome,
   type ConnectCommands,
   type DashboardData,
+  type ViewerData,
   type KeyRow,
+  type Layout,
   type Nav,
   normalizeDashboard,
   normalizeDetail,
@@ -33,23 +35,49 @@ export interface ChromeInput {
   /** The workspace names the account can read. */
   readonly workspaces: ReadonlyArray<string>;
   readonly now: number;
+  /** `PRESSBED_SITE_TITLE`. Empty means "Pressbed". */
+  readonly siteTitle?: string | undefined;
+  /** `PRESSBED_ACCENT_PALETTE`. Empty means no palette. */
+  readonly palette?: string | undefined;
 }
 
-export const chromeOf = (input: ChromeInput): Chrome => ({
-  baseUrl: input.baseUrl,
-  csrf: str(input.session["csrf"]),
-  account: str(input.session["accountName"]),
-  role: str(input.session["instanceRole"]) === "admin" ? "admin" : "",
-  workspaces: input.workspaces,
-  theme: themeOf(input.theme),
-  canPublish: input.canPublish,
-  now: input.now,
-  nav: input.nav,
-});
+const layoutOf = (value: unknown): Layout => (value === "list" ? "list" : "grid");
+
+/**
+ * The saved per-account preferences ride on the session as `prefs`. A saved theme beats the theme
+ * cookie, so the choice follows the account to a new browser.
+ */
+export const chromeOf = (input: ChromeInput): Chrome => {
+  const prefs = (
+    typeof input.session["prefs"] === "object" && input.session["prefs"] !== null
+      ? input.session["prefs"]
+      : {}
+  ) as Doc;
+  return {
+    baseUrl: input.baseUrl,
+    csrf: str(input.session["csrf"]),
+    account: str(input.session["accountName"]),
+    role: str(input.session["instanceRole"]) === "admin" ? "admin" : "",
+    workspaces: input.workspaces,
+    theme: themeOf(prefs["theme"] === undefined ? input.theme : prefs["theme"]),
+    canPublish: input.canPublish,
+    now: input.now,
+    nav: input.nav,
+    siteTitle:
+      input.siteTitle === undefined || input.siteTitle === "" ? "Pressbed" : input.siteTitle,
+    palette: input.palette ?? "",
+    layout: layoutOf(prefs["layout"]),
+  };
+};
 
 export const dashboardProps = (chrome: Chrome, state: Doc): AppProps => ({
   chrome,
   page: { _tag: "Dashboard", data: normalizeDashboard(state) satisfies DashboardData },
+});
+
+export const viewerProps = (chrome: Chrome, viewer: ViewerData): AppProps => ({
+  chrome,
+  page: { _tag: "Viewer", viewer },
 });
 
 export const keysProps = (chrome: Chrome, keys: ReadonlyArray<Doc>): AppProps => ({

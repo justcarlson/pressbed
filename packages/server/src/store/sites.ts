@@ -23,12 +23,13 @@ import {
 } from "./drafts.ts";
 import type { DraftsCtx } from "./drafts.ts";
 import { toSeconds } from "./content.ts";
+import { readZipNames } from "./zip-names.ts";
 import { ConflictError, InvalidInput, StorageError } from "./errors.ts";
 import type { StoreError } from "./errors.ts";
 import { enqueueJobs, indexNames, stepsFor } from "./ingest-queue.ts";
 import type { GrantInput } from "./upsert.ts";
 import type { Doc } from "./util.ts";
-import { cleanText, isoFromMillis, newId, textOrNull, truthy } from "./util.ts";
+import { asDoc, cleanText, isoFromMillis, newId, parseJsonOr, textOrNull, truthy } from "./util.ts";
 
 /** The most files in one site. */
 export const MAX_SITE_FILES = 10_000;
@@ -393,6 +394,54 @@ export const listSiteFiles = (
       [draftId, version, limit, offset],
     );
     return { total: Number(count?.total ?? 0), files: rows.map(fileOf) };
+  });
+
+export interface ArchiveEntryPage {
+  readonly total: number;
+  readonly files: ReadonlyArray<{ readonly path: string; readonly sizeBytes: number }>;
+}
+
+/**
+ * One page of the entry names of a ZIP file draft, in archive order. The probe keeps a capped list
+ * of names. When the archive holds more than that list (a big archive, or one probed under an older,
+ * smaller cap), the names come from the archive's own central directory, so `total` and the pages
+ * cover every entry. If the archive cannot be read, the kept names are all there is.
+ */
+export const listArchiveEntries = (
+  ctx: DraftsCtx,
+  draftId: string,
+  offset: number,
+  limit: number,
+): Effect.Effect<ArchiveEntryPage | undefined, StorageError> =>
+  Effect.gen(function* () {
+    const row = yield* ctx.db.get<{ readonly media_meta_json: string | null }>(
+      "SELECT media_meta_json FROM drafts WHERE draft_id = ?",
+      [draftId],
+    );
+    const meta = asDoc(yield* parseJsonOr(row?.media_meta_json ?? null, {}, "media metadata"));
+    const zip = asDoc(meta?.["zip"]);
+    if (zip === undefined) {
+      return undefined;
+    }
+    let names: ReadonlyArray<string> = Array.isArray(zip["names"])
+      ? zip["names"].filter((name): name is string => typeof name === "string")
+      : [];
+    const claimed = typeof zip["total"] === "number" ? zip["total"] : names.length;
+    if (zip["truncated"] === true || claimed > names.length) {
+      const draft = yield* resolveDraft(ctx.db, draftId);
+      const sha256 = typeof draft?.["sha256"] === "string" ? draft["sha256"] : undefined;
+      const all =
+        sha256 === undefined
+          ? undefined
+          : yield* readZipNames(ctx.blobs, sha256).pipe(Effect.orElseSucceed(() => undefined));
+      if (all !== undefined && all.length >= names.length) {
+        names = all;
+      }
+    }
+    return {
+      total: names.length,
+      files: names.slice(offset, offset + limit).map((path) => ({ path, sizeBytes: 0 })),
+    };
   });
 
 /** One file of a site version, or `undefined`. */

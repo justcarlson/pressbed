@@ -12,18 +12,52 @@ export type Theme = typeof Theme.Type;
 export const ShareOutcome = Schema.Literals(["ok", "cancelled", "failed"]);
 export type ShareOutcome = typeof ShareOutcome.Type;
 
-export const ViewName = Schema.Literals(["active", "favorites", "living", "shared", "archived"]);
+export const ViewName = Schema.Literals([
+  "active",
+  "docs",
+  "files",
+  "media",
+  "sites",
+  "favorites",
+  "living",
+  "shared",
+  "deleted",
+  "archived",
+]);
 export type ViewName = typeof ViewName.Type;
 export const VIEWS: ReadonlyArray<ViewName> = ViewName.literals;
 export const VIEW_LABELS: Readonly<Record<ViewName, string>> = {
-  active: "Active",
+  active: "All",
+  docs: "Docs",
+  files: "Files",
+  media: "Media",
+  sites: "Sites",
   favorites: "Favorites",
   living: "Living",
   shared: "Shared",
+  deleted: "Deleted",
   archived: "Archived",
 };
+/** The category tabs, in order. Favorites and Living stay reachable by link and by `is:` filter. */
+export const TAB_VIEWS: ReadonlyArray<ViewName> = [
+  "active",
+  "docs",
+  "files",
+  "media",
+  "sites",
+  "shared",
+  "deleted",
+  "archived",
+];
 
-export const SortName = Schema.Literals(["relevance", "updated", "created", "title", "versions"]);
+export const SortName = Schema.Literals([
+  "relevance",
+  "updated",
+  "created",
+  "title",
+  "versions",
+  "size",
+]);
 export type SortName = typeof SortName.Type;
 /** Every sort. `relevance` ranks search results, so it applies only while `q` is set. */
 export const SORTS: ReadonlyArray<SortName> = SortName.literals;
@@ -33,6 +67,7 @@ export const SORT_LABELS: Readonly<Record<SortName, string>> = {
   created: "Created",
   title: "Title",
   versions: "Versions",
+  size: "Size",
 };
 /** The sort names the store understands. `versions` is the store's `living`. */
 export const SORT_PARAM: Readonly<Record<SortName, string>> = {
@@ -41,7 +76,34 @@ export const SORT_PARAM: Readonly<Record<SortName, string>> = {
   created: "created",
   title: "title",
   versions: "living",
+  size: "size",
 };
+
+/** The segmented sort of the toolbar: each choice is one sort and one direction. */
+export const OrderName = Schema.Literals(["newest", "oldest", "largest"]);
+export type OrderName = typeof OrderName.Type;
+export const ORDERS: ReadonlyArray<OrderName> = OrderName.literals;
+export const ORDER_LABELS: Readonly<Record<OrderName, string>> = {
+  newest: "Newest",
+  oldest: "Oldest",
+  largest: "Largest",
+};
+export const ORDER_QUERY: Readonly<
+  Record<OrderName, { readonly sort: SortName; readonly direction: "asc" | "desc" }>
+> = {
+  newest: { sort: "updated", direction: "desc" },
+  oldest: { sort: "updated", direction: "asc" },
+  largest: { sort: "size", direction: "desc" },
+};
+/** The segment that matches the query, or `undefined` for a sort the segments do not cover. */
+export const orderOf = (sort: SortName, direction: "asc" | "desc"): OrderName | undefined =>
+  ORDERS.find(
+    (order) => ORDER_QUERY[order].sort === sort && ORDER_QUERY[order].direction === direction,
+  );
+
+export const Layout = Schema.Literals(["grid", "list"]);
+export type Layout = typeof Layout.Type;
+export const LAYOUT_LABELS: Readonly<Record<Layout, string>> = { grid: "Grid", list: "List" };
 
 export const GroupName = Schema.Literals(["time", "repo", "none"]);
 export type GroupName = typeof GroupName.Type;
@@ -70,17 +132,78 @@ export const Draft = Schema.Struct({
   disabled: Schema.Boolean,
   shareUrl: Schema.String,
   snippet: Schema.String,
+  /** `doc`, `file`, `media` or `site`. */
+  kind: Schema.String,
+  mimeType: Schema.String,
+  sizeBytes: Schema.Number,
+  /** `agent@host`, or "" when the sender is not known. */
+  provenance: Schema.String,
+  pipelineStatus: Schema.String,
+  pipelineDone: Schema.Number,
+  pipelineTotal: Schema.Number,
+  /** Pixels and seconds from the probe. 0 means not known. */
+  width: Schema.Number,
+  height: Schema.Number,
+  durationSeconds: Schema.Number,
+  /** The first names inside a ZIP and its entry count. */
+  zipNames: Schema.Array(Schema.String),
+  zipTotal: Schema.Number,
+  /** The card image URL and its kind (`poster`, `thumb`, `site_shot`, `zip_card`), or "". */
+  imageUrl: Schema.String,
+  imageKind: Schema.String,
+  trashedAt: Schema.String,
+  /** The slug, or the id: the `<ref>` of `/f/<ref>`. */
+  ref: Schema.String,
 });
 export type Draft = typeof Draft.Type;
+
+/** A draft with every field empty. Fixtures and the palette matcher start from it. */
+export const BLANK_DRAFT: Draft = {
+  draftId: "",
+  title: "",
+  description: "",
+  tags: [],
+  favorite: false,
+  archived: false,
+  versionCount: 0,
+  updatedAt: "",
+  visibility: "",
+  workspace: "",
+  repo: "",
+  disabled: false,
+  shareUrl: "",
+  snippet: "",
+  kind: "doc",
+  mimeType: "",
+  sizeBytes: 0,
+  provenance: "",
+  pipelineStatus: "none",
+  pipelineDone: 0,
+  pipelineTotal: 0,
+  width: 0,
+  height: 0,
+  durationSeconds: 0,
+  zipNames: [],
+  zipTotal: 0,
+  imageUrl: "",
+  imageKind: "",
+  trashedAt: "",
+  ref: "",
+};
 
 export const Facet = Schema.Struct({ name: Schema.String, count: Schema.Number });
 export type Facet = typeof Facet.Type;
 
 export const Counts = Schema.Struct({
   active: Schema.Number,
+  docs: Schema.Number,
+  files: Schema.Number,
+  media: Schema.Number,
+  sites: Schema.Number,
   favorites: Schema.Number,
   living: Schema.Number,
   shared: Schema.Number,
+  deleted: Schema.Number,
   archived: Schema.Number,
 });
 export type Counts = typeof Counts.Type;
@@ -98,6 +221,8 @@ export const DashboardData = Schema.Struct({
   repos: Schema.Array(Facet),
   favorites: Schema.Array(Draft),
   drafts: Schema.Array(Draft),
+  /** Files and sites whose pipeline has not finished. */
+  processing: Schema.Number,
 });
 export type DashboardData = typeof DashboardData.Type;
 
@@ -140,6 +265,12 @@ export const Chrome = Schema.Struct({
   canPublish: Schema.Boolean,
   now: Schema.Number,
   nav: Nav,
+  /** `PRESSBED_SITE_TITLE`. */
+  siteTitle: Schema.String,
+  /** `PRESSBED_ACCENT_PALETTE`, or "" for the default accent. */
+  palette: Schema.String,
+  /** The saved dashboard layout of this person. */
+  layout: Layout,
 });
 export type Chrome = typeof Chrome.Type;
 
@@ -300,8 +431,67 @@ export const ConnectData = Schema.Struct({
 });
 export type ConnectData = typeof ConnectData.Type;
 
+/** One entry of a file's manifest: a ZIP member or a site file. */
+export const ManifestEntry = Schema.Struct({ path: Schema.String, size: Schema.Number });
+export type ManifestEntry = typeof ManifestEntry.Type;
+
+/** The first page of a manifest is 64 entries, the most the files API returns for one page. */
+export const MANIFEST_PAGE = 64;
+
+/**
+ * What the `/f/<ref>` viewer shows. The server builds it from the draft row, its derivatives and
+ * its pipeline, and the page then edits the tag list, the pipeline and the manifest page live.
+ */
+export const ViewerData = Schema.Struct({
+  draftId: Schema.String,
+  /** The slug, or the draft id when there is no slug: the `<ref>` of `/f/<ref>`. */
+  ref: Schema.String,
+  title: Schema.String,
+  description: Schema.String,
+  kind: Schema.String,
+  mimeType: Schema.String,
+  /** A ZIP by the worker's rule (the `.zip` name or a ZIP type): its entry list is indexed. */
+  archive: Schema.Boolean,
+  sizeBytes: Schema.Number,
+  sha256: Schema.String,
+  tags: Schema.Array(Schema.String),
+  updatedAt: Schema.String,
+  provenance: Schema.String,
+  repo: Schema.String,
+  /** The page URL people share, and the byte URL the player and the download button use. */
+  pageUrl: Schema.String,
+  rawUrl: Schema.String,
+  downloadUrl: Schema.String,
+  /** `pressbed get <url>`. */
+  getCommand: Schema.String,
+  autoSummary: Schema.String,
+  transcript: Schema.String,
+  pipelineStatus: Schema.String,
+  pipelineDone: Schema.Number,
+  pipelineTotal: Schema.Number,
+  width: Schema.Number,
+  height: Schema.Number,
+  durationSeconds: Schema.Number,
+  posterUrl: Schema.String,
+  /** The static screenshot of a site, and its live URL when the viewer may frame it. */
+  shotUrl: Schema.String,
+  siteUrl: Schema.String,
+  files: Schema.Array(ManifestEntry),
+  filesTotal: Schema.Number,
+  prevHref: Schema.String,
+  prevTitle: Schema.String,
+  nextHref: Schema.String,
+  nextTitle: Schema.String,
+  /** The owner or an admin: tags, reindex and trash are for them. */
+  canEdit: Schema.Boolean,
+  trashed: Schema.Boolean,
+  expiresAt: Schema.String,
+});
+export type ViewerData = typeof ViewerData.Type;
+
 /** What the page body shows. */
 export const Page = UiSchema.TaggedEnum({
+  Viewer: { viewer: ViewerData },
   Dashboard: { data: DashboardData },
   Keys: { keys: Schema.Array(KeyRow) },
   Activate: { activate: ActivateData },
@@ -353,12 +543,38 @@ export const repoLabel = (org: unknown, name: unknown): string => {
   return left !== "" && right !== "" ? `${left}/${right}` : right !== "" ? right : left;
 };
 
+/** Who sent it. The CLI already names its agent `user@host`, so the source is only a fallback. */
+const provenanceOf = (agent: unknown, source: unknown): string => {
+  const who = text(agent);
+  return who !== "" ? who : text(source);
+};
+
 export const normalizeDraft = (raw: unknown): Draft | undefined => {
   if (!isLoose(raw)) return undefined;
   const draftId = text(raw["draftId"]);
   if (draftId === "") return undefined;
   const workspace = raw["workspace"];
+  const meta: Loose = isLoose(raw["mediaMeta"]) ? raw["mediaMeta"] : {};
+  const zip: Loose = isLoose(meta["zip"]) ? meta["zip"] : {};
+  const image: Loose = isLoose(raw["cardImage"]) ? raw["cardImage"] : {};
+  const kind = oneOf(raw["kind"], ["doc", "file", "media", "site"] as const, "doc");
   return {
+    kind,
+    mimeType: text(raw["mimeType"]),
+    sizeBytes: count(raw["sizeBytes"]),
+    provenance: provenanceOf(raw["provenanceAgent"], raw["provenanceSource"]),
+    pipelineStatus: text(raw["pipelineStatus"], "none"),
+    pipelineDone: count(raw["pipelineDone"]),
+    pipelineTotal: count(raw["pipelineTotal"]),
+    width: count(meta["width"]),
+    height: count(meta["height"]),
+    durationSeconds: count(meta["durationSeconds"]),
+    zipNames: tagList(zip["names"]),
+    zipTotal: count(zip["total"]),
+    imageUrl: text(image["url"]),
+    imageKind: text(image["kind"]),
+    trashedAt: text(raw["trashedAt"]),
+    ref: text(raw["slug"]) || draftId,
     draftId,
     title: text(raw["title"], draftId),
     description: text(raw["description"]),
@@ -404,15 +620,21 @@ export const normalizeDashboard = (raw: unknown): DashboardData => {
     repo: text(state["repo"]),
     counts: {
       active: count(counts["active"]),
+      docs: count(counts["docs"]),
+      files: count(counts["files"]),
+      media: count(counts["media"]),
+      sites: count(counts["sites"]),
       favorites: count(counts["favorites"]),
       living: count(counts["living"]),
       shared: count(counts["shared"]),
+      deleted: count(counts["deleted"]),
       archived: count(counts["archived"]),
     },
     tags: facets(state["tags"], "tag"),
     repos: facets(state["repos"], "repo"),
     favorites: kept(state["favorites"], normalizeDraft),
     drafts: kept(state["drafts"], normalizeDraft),
+    processing: count(state["processing"]),
   };
 };
 
@@ -829,21 +1051,32 @@ export const groupDrafts = (
   if (group === "none") {
     return list.length === 0 ? [] : [{ key: "all", label: "", drafts: list }];
   }
-  const labelOf = (draft: Draft): string =>
-    group === "repo" ? draft.repo || "No repository" : timeBucket(draft.updatedAt, nowMs);
-  const byLabel = new Map<string, Array<Draft>>();
-  for (const draft of list) {
-    const label = labelOf(draft);
-    byLabel.set(label, [...(byLabel.get(label) ?? []), draft]);
+  if (group === "repo") {
+    const byRepo = new Map<string, Array<Draft>>();
+    for (const draft of list) {
+      const label = draft.repo || "No repository";
+      byRepo.set(label, [...(byRepo.get(label) ?? []), draft]);
+    }
+    // Repos keep the order they first appear in; each keeps its drafts in the order given.
+    return [...byRepo.entries()].map(([label, drafts]) => ({
+      key: `repo:${label}`,
+      label,
+      drafts,
+    }));
   }
-  // Repos keep the order they first appear in; time buckets keep their fixed order.
-  const labels =
-    group === "repo" ? [...byLabel.keys()] : BUCKETS.filter((bucket) => byLabel.has(bucket));
-  return labels.map((label) => ({
-    key: `${group}:${label}`,
-    label,
-    drafts: byLabel.get(label) ?? [],
-  }));
+  // A time group is a run of neighbours in one bucket. The list keeps the order the server gave
+  // (oldest first, largest first), so a heading may come back: the order matters more.
+  const runs: Array<{ label: string; drafts: Array<Draft> }> = [];
+  for (const draft of list) {
+    const label = timeBucket(draft.updatedAt, nowMs);
+    const last = runs.at(-1);
+    if (last !== undefined && last.label === label) {
+      last.drafts.push(draft);
+    } else {
+      runs.push({ label, drafts: [draft] });
+    }
+  }
+  return runs.map((run, at) => ({ key: `${group}:${run.label}:${at}`, ...run }));
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -893,6 +1126,7 @@ export const dashPath = (
   ) {
     params.set("sort", SORT_PARAM[query.sort]);
   }
+  // Size is a "largest first" sort, so the default direction for it is `desc` too.
   if (query.direction !== defaultDirection(query.sort)) params.set("dir", query.direction);
   if (query.group !== "time") params.set("group", query.group);
   if (query.tag !== "") params.set("tag", query.tag);
@@ -905,9 +1139,54 @@ export const dashPath = (
 export const draftPath = (draftId: string, prefix = ""): string =>
   `${prefix}/dashboard/drafts/${encodeURIComponent(draftId)}`;
 
+/** The viewer of a file, a media file or a site. */
+export const viewerPath = (ref: string, prefix = ""): string =>
+  `${prefix}/f/${encodeURIComponent(ref)}`;
+
+/** Where a card goes: the viewer for a file, the draft page for a page draft. */
+export const cardHref = (draft: Draft, prefix = ""): string =>
+  draft.kind === "doc" ? draftPath(draft.draftId, prefix) : viewerPath(draft.ref, prefix);
+
+/**
+ * Where "open" goes: a page draft's share URL when it has one, else its detail page. A file, media
+ * file or site has no `/share` route, so it opens in the viewer (`/f/<ref>`) under `prefix`.
+ */
+export const openUrlOf = (draft: Draft, prefix = ""): string =>
+  draft.kind !== "doc"
+    ? viewerPath(draft.ref, prefix)
+    : draft.shareUrl === ""
+      ? draftPath(draft.draftId, prefix)
+      : draft.shareUrl;
+
 /** The open-the-draft link: its share URL when it has one, else its detail page. */
-export const openHref = (draft: Draft): string =>
-  draft.shareUrl === "" ? draftPath(draft.draftId) : draft.shareUrl;
+export const openHref = (draft: Draft): string => openUrlOf(draft);
+
+/** `2:52` or `1:02:07`: a length for the card pill. "" when the length is not known. */
+export const durationLabel = (seconds: number): string => {
+  if (seconds <= 0) return "";
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = String(Math.floor(seconds % 60)).padStart(2, "0");
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
+};
+
+/** `1080p`, from the shorter side so a portrait video reads the same. "" when not known. */
+export const resolutionLabel = (width: number, height: number): string =>
+  width > 0 && height > 0 ? `${Math.min(width, height)}p` : "";
+
+/** The card pill of a media file: `1080p 2:52`, either part, or "". */
+export const mediaPill = (draft: {
+  readonly width: number;
+  readonly height: number;
+  readonly durationSeconds: number;
+}): string =>
+  [resolutionLabel(draft.width, draft.height), durationLabel(draft.durationSeconds)]
+    .filter((part) => part !== "")
+    .join(" ");
+
+/** True while the pipeline of a draft has not finished. */
+export const isProcessing = (status: string): boolean =>
+  status === "queued" || status === "running";
 
 // ---------------------------------------------------------------------------------------------
 // Fuzzy search for the command palette.

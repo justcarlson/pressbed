@@ -5,6 +5,7 @@
  * tool skips the step with a reason; it never fails the job. Tools run as argument lists, never
  * through a shell, and a processor owns no file outside the temp folder of its job.
  */
+import { isZipFile } from "@pressbed/core/archive";
 import { Effect, Option, Schema } from "effect";
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -15,7 +16,13 @@ import { PassThrough } from "node:stream";
 import { isRec, jsonOf, listOf, recOf, strOf, tryOption } from "./base.ts";
 import type { Rec } from "./base.ts";
 import { bodyText, send, sendJson } from "./http.ts";
-import { CARD_HEIGHT, CARD_WIDTH, readZipListing, zipCardSvg } from "./worker-zip.ts";
+import {
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  MAX_ZIP_ENTRIES,
+  readZipListing,
+  zipCardSvg,
+} from "./worker-zip.ts";
 
 // --- Shared types --------------------------------------------------------------------------------
 
@@ -199,8 +206,7 @@ const mimeOf = (job: Job): string => (job.mimeType ?? "").toLowerCase();
 const isVideo = (job: Job): boolean => mimeOf(job).startsWith("video/");
 const isAudio = (job: Job): boolean => mimeOf(job).startsWith("audio/");
 const isImage = (job: Job): boolean => mimeOf(job).startsWith("image/");
-const isZip = (job: Job): boolean =>
-  extensionOf(job.filename) === "zip" || mimeOf(job) === "application/zip";
+const isZip = (job: Job): boolean => isZipFile(job.filename, job.mimeType);
 const isText = (job: Job): boolean =>
   mimeOf(job).startsWith("text/") || TEXT_EXTENSIONS.has(extensionOf(job.filename));
 
@@ -238,7 +244,8 @@ export const imageSize = (
 
 // --- probe ---------------------------------------------------------------------------------------
 
-const MAX_ZIP_NAMES = 200;
+/** Entry names that the probe keeps: all that the listing holds, so the viewer can page them. */
+const MAX_ZIP_NAMES = MAX_ZIP_ENTRIES;
 const SAMPLE_BYTES = 1024 * 1024;
 
 /** Count lines and bytes of a text file. Only the first 64 MiB are read. */

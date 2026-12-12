@@ -83,7 +83,7 @@ const BASELINE = join(REPO_ROOT, "evals", "ui", "runs", "baseline-r0");
 // --- The rubric and the baseline ---------------------------------------------------------------
 
 describe("rubric", () => {
-  it("has six dimensions, six benchmarks, seven viewports, two themes and nine surfaces", () => {
+  it("has six dimensions, six benchmarks, nine viewports, two themes and nineteen surfaces", () => {
     assert.deepStrictEqual(
       rubric.dimensions.map((dimension) => dimension.id),
       [...DIMENSION_IDS],
@@ -96,19 +96,29 @@ describe("rubric", () => {
       "stripe",
       "vercel",
     ]);
-    assert.strictEqual(rubric.viewports.length, 7);
+    assert.strictEqual(rubric.viewports.length, 9);
     assert.deepStrictEqual(
       rubric.viewports.map((viewport) => viewport.id),
       [...VIEWPORT_IDS],
     );
     assert.deepStrictEqual(
       rubric.viewports.map((viewport) => `${viewport.width}x${viewport.height}`),
-      ["1440x900", "768x1024", "951x585", "669x867", "594x368", "390x844", "382x580"],
+      [
+        "1440x900",
+        "1280x800",
+        "768x1024",
+        "951x585",
+        "669x867",
+        "594x368",
+        "390x844",
+        "382x580",
+        "360x780",
+      ],
     );
     // Each display size reports the platform of the device it stands for.
     assert.deepStrictEqual(
       rubric.viewports.map((viewport) => viewport.platform),
-      ["MacIntel", "iPad", "iPhone", "iPhone", "iPhone", "iPhone", "iPhone"],
+      ["MacIntel", "MacIntel", "iPad", "iPhone", "iPhone", "iPhone", "iPhone", "iPhone", "iPhone"],
     );
     assert.deepStrictEqual([...rubric.themes].sort(), ["dark", "light"]);
     assert.deepStrictEqual(
@@ -117,13 +127,13 @@ describe("rubric", () => {
     );
   });
 
-  it("is version 3.0.0 with ten overlay states and every flow", () => {
-    assert.strictEqual(rubric.version, "3.0.0");
+  it("is version 3.1.0 with eleven overlay states and every flow", () => {
+    assert.strictEqual(rubric.version, "3.1.0");
     assert.deepStrictEqual(
       rubric.states.map((state) => state.id),
       [...OVERLAY_STATE_IDS],
     );
-    assert.strictEqual(rubric.states.length, 10);
+    assert.strictEqual(rubric.states.length, 11);
     assert.deepStrictEqual(
       rubric.flows.map((flow) => flow.id),
       [...FLOW_IDS],

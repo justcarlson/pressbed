@@ -10,7 +10,8 @@ import { TAG_RE, VISIBILITIES, WORKSPACE_RE } from "@pressbed/core/schemas";
 import { PY_SPACE, htmlEscape, pyStrip } from "@pressbed/ui/py";
 import type { Param } from "./db.ts";
 import type { DraftsCtx } from "./drafts.ts";
-import { grantedDraftIds, listDrafts } from "./drafts.ts";
+import { grantedDraftIds, listDrafts, listTrashed } from "./drafts.ts";
+import { withCards } from "./cards.ts";
 import { StorageError } from "./errors.ts";
 import type { AuthConfig } from "./rbac.ts";
 import { draftWorkspace, effectiveVisibility } from "./rbac.ts";
@@ -38,8 +39,21 @@ export const DASHBOARD_VIEWS: ReadonlyArray<string> = [
   "living",
   "shared",
   "archived",
+  "docs",
+  "files",
+  "media",
+  "sites",
+  "deleted",
   "all",
 ];
+
+/** The kind each category view shows. `files` are the downloads that are not media. */
+const VIEW_KINDS = new Map<string, string>([
+  ["docs", "doc"],
+  ["files", "file"],
+  ["media", "media"],
+  ["sites", "site"],
+]);
 export const DASHBOARD_SORTS: ReadonlyArray<string> = [
   "updated",
   "living",
@@ -47,6 +61,7 @@ export const DASHBOARD_SORTS: ReadonlyArray<string> = [
   "created",
   "title",
   "relevance",
+  "size",
 ];
 export const DASHBOARD_GROUPS: ReadonlyArray<string> = ["time", "tag", "repo", "none"];
 
@@ -264,10 +279,12 @@ export const searchFts = (
     readonly excludeTags?: boolean;
     /** The word groups of the query, for the file name index. */
     readonly text?: ReadonlyArray<string> | undefined;
+    /** Match rows in the trash too: the Deleted view searches only them. */
+    readonly includeTrashed?: boolean;
   } = {},
 ): Effect.Effect<Map<string, SearchHit>> =>
   Effect.gen(function* () {
-    const { draftIds, excludeTags = false } = options;
+    const { draftIds, excludeTags = false, includeTrashed = false } = options;
     const found = new Map<string, SearchHit>();
     const words = (options.text ?? []).flatMap((group) => group.split(" ")).filter((w) => w !== "");
     if (
@@ -282,7 +299,9 @@ export const searchFts = (
           .map((column, index) => `snippet(draft_search, ${column}, ${MARK}) AS s${index}`)
           .join(", ")
       : `snippet(draft_search, -1, ${MARK}) AS s0`;
-    const drafts = " AND d.deleted_at IS NULL AND d.trashed_at IS NULL";
+    const drafts = includeTrashed
+      ? " AND d.deleted_at IS NULL"
+      : " AND d.deleted_at IS NULL AND d.trashed_at IS NULL";
     const pageBase =
       "SELECT draft_search.draft_id AS draft_id," +
       " bm25(draft_search, 0.0, 10.0, 8.0, 4.0, 6.0, 1.0) AS rank, " +
@@ -427,6 +446,7 @@ const SORT_ORDERS = new Map<string, (a: Doc, b: Doc) => number>([
   ["created", (a, b) => compareText(asText(a["createdAt"]), asText(b["createdAt"]))],
   ["title", (a, b) => compareText(casefold(asText(a["title"])), casefold(asText(b["title"])))],
   ["relevance", (a, b) => -rankOf(a) - -rankOf(b)],
+  ["size", (a, b) => numberOf(a["sizeBytes"]) - numberOf(b["sizeBytes"])],
 ]);
 
 export interface DashboardOptions {
@@ -498,8 +518,28 @@ export const queryDashboard = (
       favoritedAt: null,
     }));
     const archived = (draft: Doc): boolean => truthy(draft["archived"]);
+    const busy = yield* ctx.db.get<{ readonly n: number | bigint }>(
+      "SELECT COUNT(*) AS n FROM drafts WHERE COALESCE(account_id, 'local') = ?" +
+        " AND deleted_at IS NULL AND trashed_at IS NULL" +
+        " AND pipeline_status IN ('queued', 'running')",
+      [accountId],
+    );
+    const kindOf = (draft: Doc): string => asText(draft["kind"]) || "doc";
+    const trashed = (yield* listTrashed(ctx, accountId, baseUrl)).map((draft): Doc => ({
+      ...draft,
+      workspace: draftWorkspace(draft, auth),
+      visibility: effectiveVisibility(draft, auth),
+    }));
+    const live = own.filter((draft) => !archived(draft));
+    const kindCount = (kind: string): number =>
+      live.filter((draft) => kindOf(draft) === kind).length;
     const counts = {
       active: own.filter((draft) => !archived(draft)).length,
+      docs: kindCount("doc"),
+      files: kindCount("file"),
+      media: kindCount("media"),
+      sites: kindCount("site"),
+      deleted: trashed.length,
       favorites: own.filter((draft) => truthy(draft["favorite"]) && !archived(draft)).length,
       living: own.filter((draft) => numberOf(draft["versionCount"]) > 1 && !archived(draft)).length,
       shared: shared.length,
@@ -513,10 +553,11 @@ export const queryDashboard = (
         (archiveScope === "only" && !archived(draft)) ||
         (archiveScope === "none" && archived(draft)) ||
         (view === "favorites" && !truthy(draft["favorite"])) ||
-        (view === "living" && numberOf(draft["versionCount"]) <= 1)
+        (view === "living" && numberOf(draft["versionCount"]) <= 1) ||
+        (VIEW_KINDS.has(view) && kindOf(draft) !== VIEW_KINDS.get(view))
       );
     const sharedView = view === "shared";
-    const pool = sharedView ? shared : own.filter(inView);
+    const pool = sharedView ? shared : view === "deleted" ? trashed : own.filter(inView);
     const granted =
       parsed.is.has("shared") && !sharedView
         ? yield* grantedDraftIds(ctx.db, accountId)
@@ -531,6 +572,7 @@ export const queryDashboard = (
         draftIds: sharedView ? new Set(pool.map((draft) => asText(draft["draftId"]))) : undefined,
         excludeTags: sharedView,
         text: parsed.text,
+        includeTrashed: view === "deleted",
       });
       matched = matched.flatMap((draft) => {
         const hit = hits.get(asText(draft["draftId"]));
@@ -586,10 +628,12 @@ export const queryDashboard = (
       tag: cleanTag,
       repo: pyStrip(repo),
       counts,
+      /** Files and sites whose pipeline is still running: the live activity indicator. */
+      processing: Number(busy?.n ?? 0),
       tags: facet(tagCounts).map(([name, count]) => ({ tag: name, count })),
       repos: facet(repoCounts).map(([name, count]) => ({ repo: name, count })),
       suggestedTags: inferSuggestedTags(own.filter((draft) => !archived(draft))),
       favorites,
-      drafts: matched,
+      drafts: yield* withCards(ctx.db, matched, baseUrl),
     };
   });

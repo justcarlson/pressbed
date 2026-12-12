@@ -282,6 +282,26 @@ describe("files and media", () => {
       }),
     );
 
+    it.effect(
+      "searches the Deleted view: a trashed file matches its words and stays out of Active",
+      () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const id = yield* putFile(server, sample(52, 23), "image/png", "zebrafish-chart.png");
+          assert.strictEqual(
+            (yield* api(server, `/api/drafts/${id}/trash`, { json: {} })).status,
+            200,
+          );
+          const ids = (body: { readonly drafts?: unknown }): ReadonlyArray<string> =>
+            (body["drafts"] as ReadonlyArray<{ readonly draftId: string }>).map((d) => d.draftId);
+          const deleted = yield* api(server, "/api/drafts?view=deleted&q=zebrafish");
+          assert.strictEqual(deleted.status, 200, JSON.stringify(deleted.body));
+          assert.deepStrictEqual(ids(deleted.body), [id]);
+          const active = yield* api(server, "/api/drafts?view=active&q=zebrafish");
+          assert.deepStrictEqual(ids(active.body), []);
+        }),
+    );
+
     it.effect("moves blob bytes through the admin snapshot routes", () =>
       Effect.gen(function* () {
         const server = yield* Server;

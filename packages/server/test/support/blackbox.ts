@@ -39,15 +39,26 @@ export interface StartOptions {
   readonly env?: Readonly<Record<string, string>>;
 }
 
-const freePort = (): Promise<number> =>
-  new Promise((resolve) => {
-    const probe = createServer();
-    probe.listen(0, "127.0.0.1", () => {
-      const address = probe.address();
-      const port = typeof address === "object" && address !== null ? address.port : 0;
-      probe.close(() => resolve(port));
-    });
-  });
+/**
+ * `count` distinct free ports. Every probe stays open until all of them are bound, so the OS cannot
+ * hand the same port out twice.
+ */
+const freePorts = async (count: number): Promise<ReadonlyArray<number>> => {
+  const probes = Array.from({ length: count }, () => createServer());
+  const ports = await Promise.all(
+    probes.map(
+      (probe) =>
+        new Promise<number>((resolve) => {
+          probe.listen(0, "127.0.0.1", () => {
+            const address = probe.address();
+            resolve(typeof address === "object" && address !== null ? address.port : 0);
+          });
+        }),
+    ),
+  );
+  await Promise.all(probes.map((probe) => new Promise((resolve) => probe.close(resolve))));
+  return ports;
+};
 
 /** Start `main.ts` on two loopback ports, wait for the banner, and stop it with the scope. */
 export const startServer = (
@@ -61,10 +72,8 @@ export const startServer = (
         mkdirSync(dirname(join(dir, name)), { recursive: true });
         writeFileSync(join(dir, name), body);
       }
-      const port = yield* Effect.promise(freePort);
-      const proxyPort = yield* Effect.promise(freePort);
-      // Reserved for a test that turns the site listener on with `{sitePort}` in its flags.
-      const sitePort = yield* Effect.promise(freePort);
+      // `sitePort` is reserved for a test that turns the site listener on with `{sitePort}` in its flags.
+      const [port = 0, proxyPort = 0, sitePort = 0] = yield* Effect.promise(() => freePorts(3));
       const child = spawn(
         process.execPath,
         [
@@ -111,7 +120,7 @@ export const startServer = (
       });
       return { child, port, proxyPort, sitePort, dir };
     }).pipe(
-      // `freePort` frees the port before the child binds it, so another test file can take it first.
+      // `freePorts` frees the port before the child binds it, so another test file can take it first.
       Effect.retry({
         times: 4,
         // oxlint-disable-next-line executor/no-unknown-error-message -- `error` is the typed StartError

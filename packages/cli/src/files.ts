@@ -398,7 +398,7 @@ const sourcePaths = (
       const ref = target.toLowerCase();
       if (!DRAFT_REF_RE.test(ref))
         return yield* configFailure("File ID or URL is invalid.", EXIT_USAGE);
-      return [ref, [`/f/${ref}`, `/d/${ref}/raw`]];
+      return [ref, [`/f/${ref}`, `/f/${ref}/archive`, `/d/${ref}/raw`]];
     }
     const url = Option.getOrUndefined(tryOption(() => new URL(target)));
     if (url === undefined || originOf(target) !== originOf(base))
@@ -408,7 +408,9 @@ const sourcePaths = (
     const ref = (found?.[2] ?? "").toLowerCase();
     if (found === null || !DRAFT_REF_RE.test(ref))
       return yield* configFailure(`${target} is not a Pressbed file or draft URL.`);
-    return found[1] === "f" ? [ref, [`/f/${ref}`]] : [ref, [`/f/${ref}`, `/d/${ref}/raw`]];
+    return found[1] === "f"
+      ? [ref, [`/f/${ref}`, `/f/${ref}/archive`]]
+      : [ref, [`/f/${ref}`, `/f/${ref}/archive`, `/d/${ref}/raw`]];
   });
 
 /** A safe file name out of a Content-Disposition header, or the fallback. */
@@ -444,7 +446,9 @@ const getCommand = (ctx: Ctx, parsed: Parsed): Effect.Effect<number, Failure | N
       const got = yield* download(base + path, headers, stage).pipe(
         Effect.onError(() => Effect.sync(() => dropFile(stage))),
       );
-      if (got.status === 404 && path !== paths[paths.length - 1]) {
+      // A 404 tries the next path. A 302 is a site: its `/archive` is the ZIP of its files.
+      if ((got.status === 404 || got.status === 302) && path !== paths[paths.length - 1]) {
+        dropFile(stage);
         continue;
       }
       if (got.status !== 200) {

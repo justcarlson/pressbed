@@ -11,13 +11,20 @@ import { checkReady, lookupAsset } from "../web/assets.ts";
 import { renderGallery } from "../web/gallery.ts";
 import { home, connectSpecs } from "../web/home.ts";
 import { Early } from "./context.ts";
-import { DERIVATIVE_ROUTE_RE, FILE_ROUTE_RE, serveDerivative, serveFile } from "./file-serve.ts";
+import {
+  ARCHIVE_ROUTE_RE,
+  DERIVATIVE_ROUTE_RE,
+  FILE_ROUTE_RE,
+  serveDerivative,
+  serveFile,
+  serveSiteArchive,
+} from "./file-serve.ts";
 import type { Ctx, Reply } from "./context.ts";
 import { asset, html, json, jsonError } from "./reply.ts";
 import { READ_ONLY_ROUTE, SNAPSHOT_BLOB_RE, SNAPSHOT_IMPORT_ROUTE } from "./routes/admin.ts";
 import { managementApi } from "./routes/api.ts";
 import { oidcRequest } from "./routes/oidc.ts";
-import { managementWeb } from "./routes/pages.ts";
+import { fileViewerPage, managementWeb } from "./routes/pages.ts";
 import { handleCheck, handleUpload } from "./routes/uploads.ts";
 import { PREVIEW_ROUTE_RE, SOURCE_ROUTE_RE } from "./security.ts";
 import { notFoundReply, tailscaleLogin } from "./session.ts";
@@ -166,9 +173,17 @@ const routeGet = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
     if (derivative !== null) {
       return yield* serveDerivative(ctx, String(derivative[1]), String(derivative[2]));
     }
+    const archive = ARCHIVE_ROUTE_RE.exec(path);
+    if (archive !== null) {
+      return yield* serveSiteArchive(ctx, String(archive[1]));
+    }
     const file = FILE_ROUTE_RE.exec(path);
     if (file !== null) {
-      return yield* serveFile(ctx, String(file[1]));
+      // A signed-in browser tab on `/f/<ref>` gets the viewer; every other read gets the bytes.
+      const viewer = path.endsWith("/raw")
+        ? undefined
+        : yield* fileViewerPage(ctx, String(file[1]));
+      return viewer ?? (yield* serveFile(ctx, String(file[1])));
     }
     const route = parseDraftRoute(path);
     if (route !== undefined) {

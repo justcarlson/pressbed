@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 import { api, send, startServer } from "../../server/test/support/blackbox.ts";
 import type { Running } from "../../server/test/support/blackbox.ts";
 import { tempDir } from "../../server/test/support/harness.ts";
-import { bypassEntry } from "../src/worker-shot.ts";
+import { bypassEntry, chromeArgs } from "../src/worker-shot.ts";
 import { Cli, exec, isRecord, observe, put } from "./support/cli.ts";
 import type { Result, Side } from "./support/cli.ts";
 
@@ -314,6 +314,31 @@ describe("site shot proxy bypass", () => {
     );
     assert.strictEqual(bypassEntry(new URL("http://127.0.0.1:9129/s/t/")), "127.0.0.1:9129");
     assert.strictEqual(bypassEntry(new URL("http://[::1]/")), "[::1]:80");
+  });
+});
+
+describe("the screenshot browser command line", () => {
+  const args = chromeArgs({
+    dir: "/tmp/profile",
+    host: "sites.example.com",
+    hostPort: "sites.example.com:443",
+    root: false,
+  });
+
+  it("blocks direct WebRTC UDP with both policy flags", () => {
+    assert.include(args, "--force-webrtc-ip-handling-policy=disable_non_proxied_udp");
+    assert.include(args, "--webrtc-ip-handling-policy=disable_non_proxied_udp");
+  });
+
+  it("keeps the dead proxy, the host rule and the loopback bypass limit", () => {
+    assert.include(args, "--proxy-server=http://127.0.0.1:9");
+    assert.include(args, "--proxy-bypass-list=<-loopback>;sites.example.com:443");
+    assert.include(args, "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE sites.example.com");
+    assert.notInclude(args, "--no-sandbox");
+    assert.include(
+      chromeArgs({ dir: "/tmp/p", host: "h", hostPort: "h:80", root: true }),
+      "--no-sandbox",
+    );
   });
 });
 
@@ -879,6 +904,110 @@ describe("cli worker leases", () => {
             // The transcriber was stopped, so it never got to write its marker.
             yield* Effect.promise(() => new Promise<void>((resume) => setTimeout(resume, 4500)));
             assert.isFalse(existsSync(marker));
+          }),
+        ),
+      120_000,
+    );
+  });
+});
+
+// --- The shot of a site that does not answer ------------------------------------------------------
+
+/** A job for the `site_shot` step, with the served address of the site. */
+const shotJob = (siteUrl: string) => ({
+  ...JOB,
+  step: "site_shot",
+  kind: "site",
+  filename: "",
+  mimeType: "",
+  mediaMeta: {},
+  siteUrl,
+});
+
+/** A Pressbed API that hands out one `site_shot` job, then none, and records the rest. */
+const shotApi = (siteUrl: string) =>
+  mock((hit, hits) => {
+    if (hit.url === "/api/ingest/claim") {
+      const earlier = hits.filter((item) => item.url === "/api/ingest/claim").length;
+      return { json: { ok: true, jobs: earlier === 1 ? [shotJob(siteUrl)] : [] } };
+    }
+    if (hit.url === "/api/ingest/heartbeat") return { json: { ok: true, leaseSeconds: 300 } };
+    if (hit.url === "/api/ingest/complete")
+      return { json: { ok: true, pipelineStatus: "running" } };
+    return { status: 404, json: { error: "unknown" } };
+  });
+
+/** A port that nothing listens on: a server took it, and let it go. */
+const closedPort = Effect.callback<number>((resume) => {
+  const server = createServer();
+  server.listen(0, "127.0.0.1", () => {
+    const address = server.address();
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+    server.close(() => resume(Effect.succeed(port)));
+  });
+});
+
+describe("cli worker site shot of a site that does not answer", () => {
+  it.layer(siteLayer, { timeout: 120_000 })("refused", (it) => {
+    const shoot = (siteUrl: string) =>
+      Effect.gen(function* () {
+        assert.isDefined(CHROMIUM, "a Chromium must be installed to run this test");
+        const side = yield* Cli;
+        const api = yield* shotApi(siteUrl);
+        const wrapperDir = yield* tempDir;
+        const wrapper = join(wrapperDir, "chromium-wrapper.sh");
+        writeFileSync(
+          wrapper,
+          `#!/bin/sh\nexec ${CHROMIUM ?? "chromium"} --no-sandbox --disable-crash-reporter "$@"\n`,
+        );
+        chmodSync(wrapper, 0o755);
+        const run = yield* runWorker(
+          side,
+          "mock-key-0123456789",
+          { PRESSBED_WORKER_CHROMIUM: wrapper },
+          ["--base-url", `http://127.0.0.1:${api.port}`],
+        );
+        const body = assertOk(run);
+        assertClean(run);
+        const completes = api.hits.filter((hit) => hit.url === "/api/ingest/complete");
+        assert.strictEqual(completes.length, 1, run.result.stdout);
+        return {
+          body,
+          sent: parse(String(completes[0]?.body)),
+          uploads: api.hits.filter((hit) => hit.url.startsWith("/api/ingest/derivatives/")),
+        };
+      });
+
+    it.effect(
+      "fails the step, and saves no shot, when the connection is refused",
+      () =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const port = yield* closedPort;
+            const { body, sent, uploads } = yield* shoot(`http://127.0.0.1:${port}/`);
+            assert.strictEqual(sent["status"], "failed", JSON.stringify(sent));
+            assert.include(String(sent["error"]), "could not be reached");
+            assert.strictEqual(body["failed"], 1);
+            assert.deepStrictEqual(uploads, [], "the error page was saved as the shot");
+          }),
+        ),
+      120_000,
+    );
+
+    it.effect(
+      "fails the step when the site answers with an error status",
+      () =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const down = yield* mock(() => ({
+              status: 502,
+              body: "<h1>Bad gateway</h1>",
+              type: "text/html",
+            }));
+            const { sent, uploads } = yield* shoot(`http://127.0.0.1:${down.port}/`);
+            assert.strictEqual(sent["status"], "failed", JSON.stringify(sent));
+            assert.include(String(sent["error"]), "status 502");
+            assert.deepStrictEqual(uploads, []);
           }),
         ),
       120_000,

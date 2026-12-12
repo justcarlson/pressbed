@@ -350,11 +350,26 @@ export const asGrant = (doc: Doc): Grant => ({
   ...(typeof doc["displayName"] === "string" ? { displayName: doc["displayName"] } : {}),
 });
 
-/** The Bearer key's identity, or `undefined`. */
+/**
+ * The signed-in browser session as an API caller. The dashboard's own scripts send the session's
+ * CSRF token in `X-CSRF-Token`; a request without it, or with a wrong one, is not a session call.
+ * A page on another site cannot read the token, so a cookie alone never authorizes an API call.
+ */
+const webIdentity = (ctx: Ctx): Effect.Effect<Doc | undefined, StoreError> => {
+  const token = ctx.header("X-CSRF-Token");
+  if (token === undefined || token === "") {
+    return Effect.succeed(undefined);
+  }
+  return Effect.map(session(ctx), (found) =>
+    found !== undefined && validForm(ctx, { csrf: token }, found) ? found : undefined,
+  );
+};
+
+/** The Bearer key's identity, or the signed-in browser's, or `undefined`. */
 export const apiIdentity = (ctx: Ctx): Effect.Effect<Doc | undefined, StoreError> => {
   const match = /^Bearer\s+(\S+)$/i.exec(ctx.header("Authorization") ?? "");
   if (match === null) {
-    return Effect.succeed(undefined);
+    return webIdentity(ctx);
   }
   const [, token = ""] = match;
   // A fenced server must not write, so it skips the "last used" stamp.

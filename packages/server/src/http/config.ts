@@ -19,6 +19,7 @@ import {
   parseAllowedLogins,
   parseAuthModes,
 } from "./security.ts";
+import { PALETTE_IDS } from "../ui/palettes.ts";
 import { loadPublicShareSettings } from "./public-share-config.ts";
 import { bootstrapToken } from "./token-bootstrap.ts";
 import type { PublicShareSettings } from "./public-share-config.ts";
@@ -77,6 +78,10 @@ export interface ServerConfig {
   readonly blobGcGraceSeconds: number;
   /** The share-card renderer (`PRESSBED_PREVIEW_RENDERER`). Server-only; default `pressbed-v3`, `pressbed-v2` and `classic-v1` roll back. */
   readonly previewRenderer: PreviewPngV2.PreviewRendererVersion;
+  /** The name the pages show (`PRESSBED_SITE_TITLE`). Never empty. */
+  readonly siteTitle: string;
+  /** A Pigment palette id (`PRESSBED_ACCENT_PALETTE`), or "" for the built-in accent. */
+  readonly accentPalette: string;
   /** Internet links (`PRESSBED_PUBLIC_*`). Absent when the feature is off. */
   readonly publicShare?: PublicShareSettings | undefined;
   /** The cookie-less active-site listener (Node only; a Worker leaves all four unset). */
@@ -380,6 +385,14 @@ export const loadConfig = (
       ),
     );
 
+    const siteTitle = (yield* env("SITE_TITLE")).trim().slice(0, 60) || "Pressbed";
+    const accentPalette = (yield* env("ACCENT_PALETTE")).trim().toLowerCase();
+    if (accentPalette !== "" && !PALETTE_IDS.includes(accentPalette)) {
+      return yield* usage(
+        `PRESSBED_ACCENT_PALETTE: invalid value '${accentPalette}' (choose from ${quoted(PALETTE_IDS)})`,
+      );
+    }
+
     yield* choice("viewer-auth-mode", viewerAuthMode, Schemas.VIEWER_AUTH_MODES);
     yield* choice("max-visibility", maxVisibility, Schemas.VISIBILITIES);
     const readTimeoutSeconds = Number(readTimeoutText);
@@ -594,6 +607,8 @@ export const loadConfig = (
       trashRetentionDays,
       blobGcGraceSeconds,
       previewRenderer,
+      siteTitle,
+      accentPalette,
       publicShare,
       siteHost,
       sitePort,

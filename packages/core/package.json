@@ -17,6 +17,7 @@
     "./preview-png-v2": "./src/preview-png-v2.ts",
     "./preview-png-v3": "./src/preview-png-v3.ts",
     "./share-card": "./src/share-card.ts",
+    "./archive": "./src/archive.ts",
     "./audit": "./src/audit.ts"
   },
   "dependencies": {

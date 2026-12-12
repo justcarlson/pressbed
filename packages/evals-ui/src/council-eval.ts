@@ -16,7 +16,7 @@
  *   - The consensus (mean across reviewers) is at least the convergence floor (9.5).
  *   - Every dimension's consensus is at least the dimension floor (9.5).
  *   - Every display size's consensus, and every display size and dimension consensus, is at
- *     least the viewport floor (9.5). Each reviewer scores all seven viewports.
+ *     least the viewport floor (9.5). Each reviewer scores all nine viewports.
  *   - At least three reviewers scored, and each one attests that they viewed every overlay state.
  *   - No defect has the agreement of two reviewers, and no blocker or major defect stands, even
  *     when one reviewer raised it.

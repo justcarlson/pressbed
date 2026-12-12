@@ -1,7 +1,7 @@
 /**
  * The matrix of the button evaluator: which viewports, themes and surfaces it drives, and how each
  * surface is reached. The viewports come from `evals/ui/rubric.json`, so the button evaluator and
- * the council measure the same seven devices.
+ * the council measure the same nine devices.
  */
 import { Schema } from "effect";
 import { readFileSync } from "node:fs";

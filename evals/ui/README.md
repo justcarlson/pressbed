@@ -1,13 +1,14 @@
-# UI and Design Council eval suite (rubric 3.0)
+# UI and Design Council eval suite (rubric 3.1)
 
 This suite scores the Pressbed dashboard in two parts. A browser run gives checks that a machine
 can prove. A council of reviewers gives scores that need judgment. Both use `rubric.json`.
 
 ## What 3.0 adds
 
-- **Seven viewports.** The matrix is the iPhone Duo set: `desktop` (1440x900), `tablet` (768x1024),
-  `unfolded-landscape` (951x585), `unfolded-portrait` (669x867), `folded-landscape` (594x368),
-  `mobile` (390x844) and `folded-portrait` (382x580). Each viewport has a `platform`. The browser
+- **Nine viewports.** The matrix is the iPhone Duo set plus a laptop and a small phone: `desktop`
+  (1440x900), `laptop` (1280x800), `tablet` (768x1024), `unfolded-landscape` (951x585),
+  `unfolded-portrait` (669x867), `folded-landscape` (594x368), `mobile` (390x844),
+  `folded-portrait` (382x580) and `compact` (360x780). Each viewport has a `platform`. The browser
   sets `navigator.platform` to it before the page loads, so the page picks the right shortcut
   badge (`⌘K` on Mac and iPhone, `Ctrl K` elsewhere).
 - **Header closeups.** A base capture that has a header bar also saves the header at 1:1 scale as
@@ -31,8 +32,12 @@ node packages/evals-ui/src/capture-and-audit.ts --out /tmp/pressbed-run
 ```
 
 The command starts a seeded server with 24 synthetic drafts. It drives the system Chromium over
-nine surfaces, seven viewports, two themes and ten overlay states. It then runs the flows. It
-writes the PNGs, `manifest.json`, `audit.json` and `contact-sheet.html` to `--out`. It exits with
+nineteen surfaces, nine viewports, two themes and eleven overlay states. Ten of the surfaces use a
+second seeded account, the media library: the card dashboard (all, media, sites and deleted tabs)
+and the unified `/f/` viewer for a video, an image, a zip, a site, a PDF and a file in the
+pipeline. The seeded site also runs a cookie-less site listener, so the viewer frames a live
+preview. For your own server, pass `--library-cookie name=value` and `--library-ids video=ID,...`.
+It then runs the flows. It writes the PNGs, `manifest.json`, `audit.json` and `contact-sheet.html` to `--out`. It exits with
 1 when a check fails. Add `--no-fail` to keep the exit code at 0.
 
 Use `--filter` to run a subset. A filter matches by substring against these keys:
@@ -86,7 +91,7 @@ Each reviewer writes one scorecard to `<run>/scorecards/<reviewer>.json`. A scor
 
 - all six dimensions for every surface, a score from 0 to 10, the evidence for each score, and
   the defects;
-- `viewports`: the same for each of the seven viewports. Each entry has `viewport`, `scores`,
+- `viewports`: the same for each of the nine viewports. Each entry has `viewport`, `scores`,
   `evidence` and `defects`. The reviewer scores what that display size looks like. A scorecard
   with a missing or repeated viewport is rejected;
 - `viewedStates`: the overlay states the reviewer looked at. It must list every state in the

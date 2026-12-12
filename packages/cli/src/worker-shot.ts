@@ -106,6 +106,47 @@ const endpointOf = /DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/devtools\/br
 export const bypassEntry = (site: URL): string =>
   `${site.hostname}:${site.port === "" ? (site.protocol === "https:" ? "443" : "80") : site.port}`;
 
+/**
+ * WebRTC can open UDP sockets that skip the proxy. Both flags force it onto the proxy path only, and
+ * the dead proxy carries no UDP, so a page can never reach a host with a peer connection.
+ */
+export const WEBRTC_FLAGS: ReadonlyArray<string> = [
+  "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+  "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+];
+
+export interface ChromeArgsInput {
+  readonly dir: string;
+  readonly host: string;
+  readonly hostPort: string;
+  readonly root: boolean;
+}
+
+/** The command line of the screenshot browser: headless, no network except the site itself. */
+export const chromeArgs = ({ dir, host, hostPort, root }: ChromeArgsInput): Array<string> => [
+  "--headless=new",
+  "--disable-gpu",
+  "--no-first-run",
+  "--no-default-browser-check",
+  "--disable-extensions",
+  "--disable-background-networking",
+  "--disable-sync",
+  "--disable-dev-shm-usage",
+  "--hide-scrollbars",
+  "--mute-audio",
+  ...(root ? ["--no-sandbox"] : []),
+  `--user-data-dir=${dir}`,
+  "--remote-debugging-port=0",
+  `--window-size=${SHOT_WIDTH},${SHOT_HEIGHT}`,
+  `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${host}`,
+  `--proxy-server=${DEAD_PROXY}`,
+  // `<-loopback>` drops Chromium's implicit loopback bypass. Only the exact site host and
+  // port skip the dead proxy, so a page cannot reach another service on this host.
+  `--proxy-bypass-list=<-loopback>;${hostPort}`,
+  ...WEBRTC_FLAGS,
+  "about:blank",
+];
+
 const launch = (
   binary: string,
   host: string,
@@ -119,32 +160,11 @@ const launch = (
     });
     const root = typeof process.getuid === "function" && process.getuid() === 0;
     const child = tryOption(() =>
-      spawn(
-        binary,
-        [
-          "--headless=new",
-          "--disable-gpu",
-          "--no-first-run",
-          "--no-default-browser-check",
-          "--disable-extensions",
-          "--disable-background-networking",
-          "--disable-sync",
-          "--disable-dev-shm-usage",
-          "--hide-scrollbars",
-          "--mute-audio",
-          ...(root ? ["--no-sandbox"] : []),
-          `--user-data-dir=${dir}`,
-          "--remote-debugging-port=0",
-          `--window-size=${SHOT_WIDTH},${SHOT_HEIGHT}`,
-          `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${host}`,
-          `--proxy-server=${DEAD_PROXY}`,
-          // `<-loopback>` drops Chromium's implicit loopback bypass. Only the exact site host and
-          // port skip the dead proxy, so a page cannot reach another service on this host.
-          `--proxy-bypass-list=<-loopback>;${hostPort}`,
-          "about:blank",
-        ],
-        { stdio: ["ignore", "ignore", "pipe"], env: { ...env }, detached: true },
-      ),
+      spawn(binary, chromeArgs({ dir, host, hostPort, root }), {
+        stdio: ["ignore", "ignore", "pipe"],
+        env: { ...env },
+        detached: true,
+      }),
     );
     if (Option.isNone(child)) {
       tryOption(() => rmSync(dir, { recursive: true, force: true }));
@@ -218,6 +238,7 @@ const capture = (
     if (session === undefined)
       return yield* new StepError({ message: "Chromium gave no page session" });
     let blocked = 0;
+    let mainStatus: number | undefined;
     let loaded: (() => void) | undefined;
     const load = new Promise<void>((resolve) => {
       loaded = resolve;
@@ -227,6 +248,13 @@ const capture = (
       const method = strOf(event["method"]);
       const params = recOf(event["params"]);
       if (method === "Page.loadEventFired") loaded?.();
+      // The first document answer is the page itself: later ones are frames of it.
+      if (method === "Network.responseReceived" && mainStatus === undefined) {
+        const response = recOf(params["response"]);
+        if (strOf(params["type"]) === "Document" && typeof response["status"] === "number") {
+          mainStatus = response["status"];
+        }
+      }
       if (method !== "Fetch.requestPaused") return;
       const requestId = strOf(params["requestId"]);
       if (requestId === undefined) return;
@@ -251,11 +279,32 @@ const capture = (
       { width: SHOT_WIDTH, height: SHOT_HEIGHT, deviceScaleFactor: 1, mobile: false },
       session,
     );
-    yield* cdp.send("Page.navigate", { url: siteUrl }, session);
+    yield* cdp.send("Network.enable", {}, session);
+    const navigated = yield* cdp.send("Page.navigate", { url: siteUrl }, session);
+    // A refused connection or an unknown host: Chromium would show its own error page, and a shot
+    // of that is not a shot of the site. Fail so that the step retries.
+    const navigationError = strOf(navigated["errorText"]);
+    if (navigationError !== undefined && navigationError !== "") {
+      return yield* new StepError({
+        message: `The site could not be reached (${navigationError})`,
+      });
+    }
     // A page that never finishes loading still gets a shot of what it has.
     yield* Effect.promise(() => load).pipe(
       Effect.timeoutOrElse({ duration: LOAD_TIMEOUT_MS, orElse: () => Effect.void }),
     );
+    if (mainStatus !== undefined && (mainStatus < 200 || mainStatus >= 400)) {
+      return yield* new StepError({ message: `The site answered with status ${mainStatus}` });
+    }
+    const history = yield* cdp
+      .send("Page.getNavigationHistory", {}, session)
+      .pipe(Effect.orElseSucceed(() => ({}) as Record<string, unknown>));
+    const entries = Array.isArray(history["entries"]) ? history["entries"] : [];
+    const index = typeof history["currentIndex"] === "number" ? history["currentIndex"] : -1;
+    const shownUrl = strOf(recOf(entries[index])["url"]) ?? "";
+    if (shownUrl.startsWith("chrome-error:")) {
+      return yield* new StepError({ message: "The site could not be reached (error page)" });
+    }
     yield* Effect.sleep(SETTLE_MS);
     const shot = yield* cdp.send("Page.captureScreenshot", { format: "png" }, session);
     const data = strOf(shot["data"]);

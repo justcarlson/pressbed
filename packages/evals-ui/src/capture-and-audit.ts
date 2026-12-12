@@ -64,6 +64,9 @@ export interface AuditArgs {
   readonly filter: ReadonlyArray<string>;
   readonly cookie: SessionCookie | undefined;
   readonly emptyCookie: SessionCookie | undefined;
+  readonly libraryCookie: SessionCookie | undefined;
+  /** Library ids by key (`video`, `image`, ...), from `--library-ids video=ID,image=ID`. */
+  readonly library: Readonly<Record<string, string>>;
   readonly livingDraft: string | undefined;
   readonly sharedDraft: string | undefined;
   readonly noFail: boolean;
@@ -84,6 +87,8 @@ export const parseAuditArgs = (argv: ReadonlyArray<string>): Effect.Effect<Audit
       "--filter",
       "--cookie",
       "--empty-cookie",
+      "--library-cookie",
+      "--library-ids",
       "--living-draft",
       "--shared-draft",
     ]);
@@ -105,6 +110,14 @@ export const parseAuditArgs = (argv: ReadonlyArray<string>): Effect.Effect<Audit
     const emptyCookie = values.has("--empty-cookie")
       ? parseCookie(values.get("--empty-cookie") ?? "")
       : undefined;
+    const libraryCookie = values.has("--library-cookie")
+      ? parseCookie(values.get("--library-cookie") ?? "")
+      : undefined;
+    const library: Record<string, string> = {};
+    for (const pair of (values.get("--library-ids") ?? "").split(",")) {
+      const at = pair.indexOf("=");
+      if (at > 0) library[pair.slice(0, at).trim()] = pair.slice(at + 1).trim();
+    }
     const baseUrl = values.get("--base-url");
     if (baseUrl !== undefined && cookie === undefined) {
       return yield* new AuditError({ message: "--base-url needs --cookie name=value." });
@@ -121,6 +134,8 @@ export const parseAuditArgs = (argv: ReadonlyArray<string>): Effect.Effect<Audit
         .filter((part) => part !== ""),
       cookie,
       emptyCookie,
+      libraryCookie,
+      library,
       livingDraft: values.get("--living-draft"),
       sharedDraft: values.get("--shared-draft"),
       noFail,
@@ -133,6 +148,8 @@ export interface Target {
   readonly baseUrl: string;
   readonly cookie: SessionCookie | undefined;
   readonly emptyCookie: SessionCookie | undefined;
+  readonly libraryCookie: SessionCookie | undefined;
+  readonly library: Readonly<Record<string, string>>;
   readonly livingDraft: string;
   readonly sharedDraft: string;
 }
@@ -140,7 +157,11 @@ export interface Target {
 const resolvePath = (path: string, target: Target): string =>
   path
     .replace("{livingDraftWithGit}", target.livingDraft)
-    .replace("{sharedDraft}", target.sharedDraft);
+    .replace("{sharedDraft}", target.sharedDraft)
+    .replace(
+      /\{library:([a-zA-Z]+)\}/g,
+      (_match, key: string) => target.library[key] ?? `missing-library-${key}`,
+    );
 
 /**
  * A filter matches `surface/viewport/theme[/state-or-flow]` by substring. No filter matches
@@ -191,7 +212,9 @@ const newContext = (browser: Browser, target: Target, job: Job) => {
       ? target.cookie
       : job.surface.session === "empty"
         ? target.emptyCookie
-        : undefined;
+        : job.surface.session === "library"
+          ? target.libraryCookie
+          : undefined;
   return browser
     .newContext({
       viewport: { width: job.viewport.width, height: job.viewport.height },
@@ -516,6 +539,18 @@ const resolveTarget = (
           baseUrl: server.baseUrl,
           cookie: server.ownerCookie,
           emptyCookie: server.emptyCookie,
+          libraryCookie: server.libraryCookie,
+          library: {
+            video: server.library.video,
+            longVideo: server.library.longVideo,
+            image: server.library.image,
+            zip: server.library.zip,
+            pdf: server.library.pdf,
+            note: server.library.note,
+            site: server.library.site,
+            bareSite: server.library.bareSite,
+            processing: server.library.processing,
+          },
           livingDraft: server.ids.livingWithGit,
           sharedDraft: server.ids.shared,
         })),
@@ -524,6 +559,8 @@ const resolveTarget = (
         baseUrl: args.baseUrl,
         cookie: args.cookie,
         emptyCookie: args.emptyCookie ?? args.cookie,
+        libraryCookie: args.libraryCookie ?? args.cookie,
+        library: args.library,
         livingDraft: args.livingDraft ?? "missing-living-draft",
         sharedDraft: args.sharedDraft ?? "missing-shared-draft",
       });

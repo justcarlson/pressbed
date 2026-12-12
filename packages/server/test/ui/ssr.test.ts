@@ -107,7 +107,9 @@ layer(TestHost.layer(), { buildPerTest: true })("management SSR", (it) => {
     "marks rows and columns for the layout audit and links Share back to the dashboard",
     () =>
       Effect.gen(function* () {
-        const result = yield* render(dashboard([draft("beta", { disabled: true })]));
+        const result = yield* render(
+          dashboard([draft("beta", { disabled: true })], { chrome: { layout: "list" } }),
+        );
         const html = result.html;
         assert.include(html, "data-draft-row");
         assert.include(html, 'data-draft-id="beta"');

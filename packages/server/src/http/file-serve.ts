@@ -13,7 +13,9 @@ import { isDerivativeKind } from "../store/ingest.ts";
 import type { StoreError } from "../store/errors.ts";
 import { asString } from "../store/util.ts";
 import type { Ctx, Early, Header, Reply } from "./context.ts";
-import { stop } from "./context.ts";
+import { bytes, stop } from "./context.ts";
+import { MAX_SITE_FILES } from "../store/sites.ts";
+import { archiveLength, archiveStream } from "./site-archive.ts";
 import { parseRange } from "./range.ts";
 import { storageUnavailable } from "./reply.ts";
 import { auditView } from "./viewer.ts";
@@ -24,6 +26,9 @@ export { parseRange } from "./range.ts";
 export type { RangeAsk } from "./range.ts";
 
 export const FILE_ROUTE_RE = /^\/f\/([A-Za-z0-9-]{2,40})(?:\/raw)?$/;
+
+/** `/f/<ref>/archive`: the files of a site draft as one ZIP. */
+export const ARCHIVE_ROUTE_RE = /^\/f\/([A-Za-z0-9-]{2,40})\/archive$/;
 
 export const DERIVATIVE_ROUTE_RE = /^\/f\/([A-Za-z0-9-]{2,40})\/derivatives\/([a-z_]{3,16})$/;
 
@@ -155,6 +160,60 @@ export const serveFile = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early | S
       }
       const stream = yield* store.blobs.getStream(key, range);
       return stream === undefined ? notFoundReply(ctx) : { status, headers, stream };
+    }),
+    "StorageError",
+    () => stop(storageUnavailable()),
+  );
+
+/**
+ * Serve a site draft as one ZIP of its files: the Download button and `pressbed get` of a site.
+ * It passes the same gate as the page. Any other kind of draft is `404`.
+ */
+export const serveSiteArchive = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early | StoreError> =>
+  Effect.catchTag(
+    Effect.gen(function* () {
+      const { store } = ctx.shared;
+      const { draft, identity, source } = yield* gateDraft(ctx, ref.toLowerCase(), false);
+      if (draftKind(draft) !== "site") {
+        return notFoundReply(ctx);
+      }
+      const draftId = String(draft["draftId"]);
+      const listed = yield* store.listSiteFiles(
+        draftId,
+        Number(draft["latestVersionNumber"] ?? 1),
+        0,
+        MAX_SITE_FILES,
+      );
+      const files = listed.files.map((file) => ({
+        path: file.path,
+        sha256: file.sha256,
+        sizeBytes: file.sizeBytes,
+      }));
+      const length = archiveLength(files);
+      if (length === undefined) {
+        return {
+          status: 413,
+          headers: [["Content-Type", "text/plain; charset=utf-8"]],
+          body: bytes("This site is too large to download as one ZIP."),
+        } satisfies Reply;
+      }
+      const name = `${asString(draft["slug"]) ?? asString(draft["title"]) ?? ref}.zip`;
+      const headers: Array<Header> = [
+        ["Content-Type", "application/zip"],
+        ["Content-Disposition", dispositionOf("attachment", name)],
+        ["X-Content-Type-Options", "nosniff"],
+        ["Content-Security-Policy", DOWNLOAD_CSP],
+        ["Cross-Origin-Resource-Policy", "same-origin"],
+        ["Cache-Control", "private, no-cache"],
+        ["Content-Length", String(length)],
+      ];
+      if (ctx.isHead || files.length === 0) {
+        return { status: 200, headers, body: new Uint8Array() } satisfies Reply;
+      }
+      if (identity !== undefined) {
+        yield* auditView(ctx, identity, source, draftId, 1, "file");
+      }
+      return { status: 200, headers, stream: archiveStream(store.blobs, files) } satisfies Reply;
     }),
     "StorageError",
     () => stop(storageUnavailable()),

@@ -8,8 +8,8 @@
  * with git metadata, one with none); shared drafts with workspace, person and group grants; and
  * archived and disabled drafts.
  *
- * `startSeeded` also signs in twice over HTTP and returns the two session cookies: one for the
- * account that owns the drafts and one for a new account with no drafts.
+ * `startSeeded` also signs in over HTTP and returns three session cookies: one for the account that
+ * owns the drafts, one for a new account with no drafts and one for the media library (`library.ts`).
  */
 /* oxlint-disable executor/no-unknown-error-message, executor/no-redundant-primitive-cast, executor/no-effect-escape-hatch -- node:http and node:net boundary (socket error text, header arrays); a store failure while it seeds fixtures is a defect of the fixture, not a typed error */
 import { NodeServices } from "@effect/platform-node";
@@ -22,6 +22,8 @@ import { request } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { seedLibrary } from "./library.ts";
+import type { LibraryIds } from "./library.ts";
 
 export class SeedError extends Schema.TaggedError<SeedError>()("SeedError", {
   message: Schema.String,
@@ -50,7 +52,10 @@ export interface SeededServer {
   readonly token: string;
   readonly ownerCookie: SessionCookie;
   readonly emptyCookie: SessionCookie;
+  /** The account that owns the media library: video, pictures, a ZIP, sites and the trash. */
+  readonly libraryCookie: SessionCookie;
   readonly ids: SeededIds;
+  readonly library: LibraryIds;
   readonly dataDir: string;
 }
 
@@ -367,6 +372,7 @@ export const startSeeded: Effect.Effect<SeededServer, SeedError, Scope.Scope> = 
     const token = "evals-ui-bootstrap-token-0123456789";
     writeFileSync(tokenFile, `${token}\n`, { mode: 0o600 });
     const port = yield* freePort;
+    const sitePort = yield* freePort;
 
     const config = yield* loadConfig([
       "--host",
@@ -383,6 +389,13 @@ export const startSeeded: Effect.Effect<SeededServer, SeedError, Scope.Scope> = 
       "100000",
       "--viewer-404-limit",
       "100000",
+      // The cookie-less listener that serves a site, so the viewer can frame a live preview.
+      "--site-host",
+      "127.0.0.1",
+      "--site-port",
+      String(sitePort),
+      "--site-base-url",
+      `http://127.0.0.1:${sitePort}`,
     ]).pipe(
       Effect.provide(NodeServices.layer),
       Effect.mapError((error) => new SeedError({ message: error.message })),
@@ -409,7 +422,17 @@ export const startSeeded: Effect.Effect<SeededServer, SeedError, Scope.Scope> = 
     const seeded = yield* seedStore(baseUrl).pipe(Effect.provideContext(services));
     const ownerCookie = yield* signIn(baseUrl, token);
     const emptyCookie = yield* signIn(baseUrl, seeded.emptyKey);
-    return { baseUrl, token, ownerCookie, emptyCookie, ids: seeded.ids, dataDir };
+    const libraryCookie = yield* signIn(baseUrl, seeded.library.signInKey);
+    return {
+      baseUrl,
+      token,
+      ownerCookie,
+      emptyCookie,
+      libraryCookie,
+      ids: seeded.ids,
+      library: seeded.library.ids,
+      dataDir,
+    };
   },
 );
 
@@ -483,8 +506,12 @@ const seedStore = (baseUrl: string) =>
     const key = yield* store
       .createKey("empty-account", "Evals empty account key")
       .pipe(Effect.orDie);
+    // The owner keeps the dense list (rows, plumb line, row menu); the library account shows cards.
+    yield* store.setPrefs(owner, { layout: "list" }).pipe(Effect.orDie);
+    const library = yield* seedLibrary(baseUrl, inThePast);
     return {
       emptyKey: String(key["token"]),
+      library,
       ids: {
         livingWithGit: at(GIT_INDEX),
         livingWithoutGit: at(NO_GIT_INDEX),

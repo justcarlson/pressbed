@@ -101,7 +101,7 @@ const internetTab = (count: number) => HtmlLocator.role("tab", { name: `Internet
 /** A fake server: create answers a job, the job succeeds and the list then holds the new row. */
 const fakeServer = (created: Record<string, unknown>, oneTimeUrl = "") => {
   let shares: ReadonlyArray<unknown> = [];
-  return (method: "GET" | "POST", path: string): DetailedJson => {
+  return (method: string, path: string): DetailedJson => {
     if (method === "POST" && path === "/dashboard/drafts/alpha/public-shares") {
       return reply(202, { ok: true, jobId: "job-1" });
     }

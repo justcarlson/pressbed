@@ -2,6 +2,16 @@
   "$comment": "Every supported PRESSBED_* variable. A test in packages/server/test locks this file to the code that reads them. Edit it with the code.",
   "variables": [
     {
+      "name": "PRESSBED_ACCENT_PALETTE",
+      "legacy": "TAILPLAN_ACCENT_PALETTE",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Accent colour of the pages: one of 11 Pigment palette ids. Default: the built-in blue."
+    },
+    {
       "name": "PRESSBED_ADMIN_EMAILS",
       "legacy": "TAILPLAN_ADMIN_EMAILS",
       "flag": null,
@@ -580,6 +590,16 @@
       "entrypoint": null,
       "entrypointDefault": null,
       "description": "Site isolation: opaque (CSP sandbox) or separate-host. Default follows the host."
+    },
+    {
+      "name": "PRESSBED_SITE_TITLE",
+      "legacy": "TAILPLAN_SITE_TITLE",
+      "flag": null,
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Name that the pages show in the header and the tab title. Default: Pressbed."
     },
     {
       "name": "PRESSBED_STORAGE_QUOTA_BYTES",

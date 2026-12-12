@@ -45,10 +45,11 @@ describe("dashboard bundle", () => {
 
   // `effect/ui` with Schema, the kit and hydration is about 487 KB raw and 165 KB gzip before a line
   // of Pressbed code. The draft page adds the kit Select, Drawer and Tabs (about 60 KB raw). The
-  // bound is the measured size (842 KB raw, 283 KB gzip) plus headroom. It stops silent growth.
+  // bound is the measured size (911 KB raw, 300 KB gzip with the viewer, cards and upload dialog) plus
+  // headroom. It stops silent growth.
   it("stays inside the size budget", () => {
     const bytes = dashboardBundle();
-    expect(bytes.byteLength).toBeLessThanOrEqual(900 * 1000);
-    expect(gzipSync(bytes).byteLength).toBeLessThanOrEqual(300 * 1000);
+    expect(bytes.byteLength).toBeLessThanOrEqual(960 * 1000);
+    expect(gzipSync(bytes).byteLength).toBeLessThanOrEqual(320 * 1000);
   });
 });

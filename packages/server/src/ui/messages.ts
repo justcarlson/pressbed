@@ -6,6 +6,9 @@ import {
   DetailData,
   Direction,
   GroupName,
+  Layout,
+  ManifestEntry,
+  OrderName,
   PublicShareRow,
   PublicSharing,
   ScanFindingRow,
@@ -13,8 +16,29 @@ import {
   SharingData,
   SortName,
   Theme,
+  ViewerData,
   ViewName,
 } from "./model.ts";
+
+/** One file in the upload dialog. The `File` itself stays in a Command, never in the Model. */
+export const UploadEntry = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  size: Schema.Number,
+  state: Schema.Literals(["queued", "uploading", "done", "failed"]),
+  /** Why an upload failed, or the `<ref>` of a finished one. */
+  message: Schema.String,
+});
+export type UploadEntry = typeof UploadEntry.Type;
+
+export const ViewerTab = Schema.Literals(["details", "transcript"]);
+export type ViewerTab = typeof ViewerTab.Type;
+
+/** What the player may run at: the choices of the speed selector. */
+export const SPEEDS: ReadonlyArray<number> = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+/** The zoom steps of the image viewer, in percent. */
+export const ZOOMS: ReadonlyArray<number> = [100, 150, 200, 300];
 
 export const UndoAction = Schema.Literals(["archive", "unarchive"]);
 export type UndoAction = typeof UndoAction.Type;
@@ -134,8 +158,37 @@ export const Model = Schema.Struct({
   /** Shares with a revoke in flight. */
   revoking: Schema.Array(Schema.String),
   publicError: Schema.String,
+  // Dashboard of files
+  layout: Layout,
+  /** The tag dropdown of the toolbar. */
+  tagMenu: Schema.Boolean,
+  uploadOpen: Schema.Boolean,
+  uploads: Schema.Array(UploadEntry),
+  /** Counts picked files, so each upload gets its own id. */
+  uploadSeq: Schema.Number,
+  /** The deleted draft whose "delete forever" asks for a second press, or "". */
+  purgeConfirm: Schema.String,
+  // Viewer
+  /** The viewer's live copy: tag, pipeline and manifest changes land here first. */
+  viewer: Schema.NullOr(ViewerData),
+  viewerTab: ViewerTab,
+  /** The player's speed. */
+  speed: Schema.Number,
+  /** The image zoom in percent. */
+  zoom: Schema.Number,
+  /** The manifest page shown, from 0. */
+  filesPage: Schema.Number,
+  filesLoading: Schema.Boolean,
+  /** The offset of the file-list request that failed, or -1 when none did: what "Try again" asks for. */
+  filesFailedAt: Schema.Number,
+  reindexing: Schema.Boolean,
+  /** The live site frame: waiting for it, shown, or given up (the screenshot shows instead). */
+  siteState: Schema.Literals(["loading", "ready", "failed"]),
 });
 export type Model = typeof Model.Type;
+
+/** A browser `File`. It never reaches the Model, so it never has to encode. */
+const BrowserFile = Schema.instanceOf(File);
 
 export const Msg = UiSchema.TaggedEnum({
   Ignored: {},
@@ -251,5 +304,51 @@ export const Msg = UiSchema.TaggedEnum({
   LoadedPublic: { publicSharing: PublicSharing },
   // Connect
   ChoseConnectTab: { value: Schema.String },
+  // Dashboard of files
+  ChoseOrder: { order: OrderName },
+  ChoseLayout: { layout: Layout },
+  SetTagMenu: { open: Schema.Boolean },
+  SetUpload: { open: Schema.Boolean },
+  PickedFiles: { files: Schema.Array(BrowserFile) },
+  RejectedFiles: { message: Schema.String },
+  UploadedFile: { id: Schema.String, ok: Schema.Boolean, message: Schema.String },
+  ClearedUploads: {},
+  /** A timer tick while the pipeline works: fetch the rows again, quietly. */
+  RefreshTick: {},
+  SiteLoaded: {},
+  SiteFailed: {},
+  RetriedSite: {},
+  RestoredDraft: { id: Schema.String },
+  TrashedDraft: { id: Schema.String },
+  AskedPurge: { id: Schema.String },
+  CancelledPurge: {},
+  ConfirmedPurge: { id: Schema.String },
+  // Viewer
+  ChoseViewerTab: { tab: ViewerTab },
+  ChoseSpeed: { speed: Schema.Number },
+  SetZoom: { zoom: Schema.Number },
+  ChoseFilesPage: { page: Schema.Number },
+  LoadedFiles: {
+    offset: Schema.Number,
+    files: Schema.Array(ManifestEntry),
+    total: Schema.Number,
+  },
+  FailedFiles: { offset: Schema.Number },
+  RetriedFiles: {},
+  Reindex: {},
+  Reindexed: { ok: Schema.Boolean },
+  /** The pipeline of the open file moved: what the page fetched while it was working. */
+  LoadedPipeline: {
+    status: Schema.String,
+    done: Schema.Number,
+    total: Schema.Number,
+    autoSummary: Schema.String,
+    transcript: Schema.String,
+    posterUrl: Schema.String,
+    shotUrl: Schema.String,
+  },
+  /** The status read was refused or the file is gone (403, 404): stop asking. */
+  LostPipeline: {},
+  FinishedViewer: { ok: Schema.Boolean, previous: ViewerData },
 });
 export type Msg = typeof Msg.Type;

@@ -225,6 +225,8 @@ If both names hold different values, the server stops at start with a clear erro
 | `PRESSBED_OWNER_LOGIN`, `PRESSBED_ALLOWED_LOGINS` | Owner login, and logins that may sign in. |
 | `PRESSBED_AUDIT_HMAC_KEY` | Key that signs actor hashes in the audit log. |
 | `PRESSBED_PUBLIC_*` | Internet links. See [public sharing](public-sharing.md). |
+| `PRESSBED_SITE_TITLE` | Name that pages show in the header and the tab title. Default `Pressbed`. |
+| `PRESSBED_ACCENT_PALETTE` | Accent colour of the pages: one of the 11 Pigment palette ids. Default: the built-in blue. Each user picks light, dark or system, and grid or list, in the page. |
 | `PRESSBED_WORKER_CONCURRENCY`, `PRESSBED_WORKER_POLL_MS`, `PRESSBED_WORKER_HEARTBEAT_MS` | Worker jobs at once (1 to 8, default 2), wait between empty claims (default 5000) and time between heartbeats (default 60000). CLI only. |
 | `PRESSBED_WORKER_ID` | Name that the worker sends when it claims a job. CLI only. |
 | `PRESSBED_WORKER_FFMPEG`, `PRESSBED_WORKER_FFPROBE`, `PRESSBED_WORKER_CHROMIUM` | Tool programs. Defaults: `ffmpeg`, `ffprobe`, and the first Chromium found. CLI only. |

@@ -127,6 +127,8 @@ const testConfig = (auth: AuthConfig): ServerConfig => ({
   trashRetentionDays: 30,
   blobGcGraceSeconds: 172_800,
   previewRenderer: "classic-v1",
+  siteTitle: "Pressbed",
+  accentPalette: "",
 });
 
 const withApi = <A, E>(

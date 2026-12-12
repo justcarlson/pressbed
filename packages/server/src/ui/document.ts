@@ -15,6 +15,7 @@ import { Browser } from "./browser.ts";
 import { MANAGEMENT_CSS } from "./css.ts";
 import { ManagementApp } from "./app.ts";
 import { type AppProps, pathPrefix, THEME_COLORS, type Theme } from "./model.ts";
+import { paletteCss } from "./palettes.ts";
 import { ConnectCodePage, ConnectRefusedPage, KeyPage, NoticePage, SignInPage } from "./static.ts";
 
 interface Parts {
@@ -49,6 +50,14 @@ const fontFaces = (baseUrl: string): string => {
   return faces;
 };
 
+/** The site name and accent palette an operator sets. Both are optional. */
+export interface Brand {
+  readonly siteTitle: string;
+  readonly palette: string;
+}
+
+const DEFAULT_BRAND: Brand = { siteTitle: "Pressbed", palette: "" };
+
 const attrs = (text: string): string => (text === "" ? "" : ` ${text}`);
 
 const documentOf = (
@@ -58,9 +67,11 @@ const documentOf = (
     readonly theme: Theme;
     readonly baseUrl: string;
     readonly hydration?: Hydration | undefined;
+    readonly brand?: Brand | undefined;
   },
 ): string => {
   const { theme, baseUrl, hydration } = options;
+  const brand = options.brand ?? DEFAULT_BRAND;
   const dataTheme = theme === "system" ? "" : ` data-theme="${theme}"`;
   const script = hydration === undefined ? undefined : findAssetUrl(baseUrl, "dashboard.js");
   return (
@@ -69,8 +80,10 @@ const documentOf = (
     '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
     `<meta name="color-scheme" content="${theme === "system" ? "light dark" : theme}">` +
     themeColorMeta(theme) +
-    `<title>${htmlEscape(options.title)} · Pressbed</title>` +
-    `<style>${fontFaces(baseUrl)}${DESIGN_SYSTEM_CSS}${MANAGEMENT_CSS}</style>` +
+    // No icon file: an empty one keeps the browser from asking for `/favicon.ico` and logging a 404.
+    '<link rel="icon" href="data:,">' +
+    `<title>${htmlEscape(options.title)} · ${htmlEscape(brand.siteTitle || DEFAULT_BRAND.siteTitle)}</title>` +
+    `<style>${fontFaces(baseUrl)}${DESIGN_SYSTEM_CSS}${MANAGEMENT_CSS}${paletteCss(brand.palette)}</style>` +
     `${parts.head}</head><body${attrs(parts.bodyAttributes)}>` +
     (hydration === undefined
       ? parts.html
@@ -98,6 +111,7 @@ export const renderManagement = (
             title,
             theme: props.chrome.theme,
             baseUrl: props.chrome.baseUrl,
+            brand: { siteTitle: props.chrome.siteTitle, palette: props.chrome.palette },
             hydration: { nonce, state: HtmlServer.serializeState(rendered.state) },
           }),
     ),
@@ -106,6 +120,7 @@ export const renderManagement = (
 interface StaticOptions {
   readonly baseUrl: string;
   readonly theme: Theme;
+  readonly brand?: Brand | undefined;
 }
 
 const finish = (
@@ -129,27 +144,30 @@ export const renderSignIn = (
   baseUrl: string,
   theme: Theme,
   input: SignInInput,
+  brand?: Brand,
 ): Effect.Effect<string | undefined> =>
   HtmlServer.renderToHtml(SignInPage, { baseUrl: rtrim(baseUrl), ...input }, { static: true }).pipe(
-    Effect.map((rendered) => finish(rendered, "Sign in", { baseUrl, theme })),
+    Effect.map((rendered) => finish(rendered, "Sign in", { baseUrl, theme, brand })),
   );
 
 export const renderKeyOnce = (
   baseUrl: string,
   theme: Theme,
   input: { readonly name: string; readonly token: string },
+  brand?: Brand,
 ): Effect.Effect<string | undefined> =>
   HtmlServer.renderToHtml(KeyPage, { baseUrl: rtrim(baseUrl), ...input }, { static: true }).pipe(
-    Effect.map((rendered) => finish(rendered, "New API key", { baseUrl, theme })),
+    Effect.map((rendered) => finish(rendered, "New API key", { baseUrl, theme, brand })),
   );
 
 export const renderNotice = (
   baseUrl: string,
   theme: Theme,
   input: { readonly title: string; readonly body: string; readonly backLabel: string },
+  brand?: Brand,
 ): Effect.Effect<string | undefined> =>
   HtmlServer.renderToHtml(NoticePage, { baseUrl: rtrim(baseUrl), ...input }, { static: true }).pipe(
-    Effect.map((rendered) => finish(rendered, input.title, { baseUrl, theme })),
+    Effect.map((rendered) => finish(rendered, input.title, { baseUrl, theme, brand })),
   );
 
 export interface ConnectCodeInput {
@@ -167,21 +185,23 @@ export const renderConnectRefused = (
   baseUrl: string,
   theme: Theme,
   input: { readonly readable: ReadonlyArray<string> },
+  brand?: Brand,
 ): Effect.Effect<string | undefined> =>
   HtmlServer.renderToHtml(
     ConnectRefusedPage,
     { baseUrl: rtrim(baseUrl), ...input },
     { static: true },
-  ).pipe(Effect.map((rendered) => finish(rendered, "Connect", { baseUrl, theme })));
+  ).pipe(Effect.map((rendered) => finish(rendered, "Connect", { baseUrl, theme, brand })));
 
 /** The one-time connect command. Static: the code never reaches page state or a script. */
 export const renderConnectCode = (
   baseUrl: string,
   theme: Theme,
   input: ConnectCodeInput,
+  brand?: Brand,
 ): Effect.Effect<string | undefined> =>
   HtmlServer.renderToHtml(
     ConnectCodePage,
     { baseUrl: rtrim(baseUrl), ...input },
     { static: true },
-  ).pipe(Effect.map((rendered) => finish(rendered, "Connect command", { baseUrl, theme })));
+  ).pipe(Effect.map((rendered) => finish(rendered, "Connect command", { baseUrl, theme, brand })));

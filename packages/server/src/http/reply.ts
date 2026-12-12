@@ -85,6 +85,8 @@ export interface HtmlOptions {
   readonly web?: boolean;
   readonly cookie?: string | ReadonlyArray<string> | undefined;
   readonly scriptNonce?: string | undefined;
+  /** The origin a management page may frame: the site origin of the live site preview. */
+  readonly frameSrc?: string | undefined;
 }
 
 /** An HTML page. A management page with `scriptNonce` can run only its nonced scripts. */
@@ -93,9 +95,18 @@ export const html = (status: number, body: string, options: HtmlOptions = {}): R
   const web = options.web === true;
   const formPolicy = web ? "'self'" : "'none'";
   const fontPolicy = web ? "font-src 'self'; " : "";
+  // The viewer plays and shows this origin's own bytes; a framed site sits on its own origin.
+  const imgPolicy = web ? "'self' https: data:" : "https: data:";
+  const mediaPolicy = web ? "media-src 'self'; " : "";
+  const frameOrigin = web ? options.frameSrc : undefined;
+  const framePolicy =
+    frameOrigin === undefined || frameOrigin === "" ? "" : `frame-src ${frameOrigin}; `;
   const scriptPolicy =
     web && options.scriptNonce
-      ? `script-src 'nonce-${options.scriptNonce}'; connect-src 'self'; `
+      ? // The page probes the site origin it frames, to tell a live site from a refused connection.
+        `script-src 'nonce-${options.scriptNonce}'; connect-src 'self'${
+          frameOrigin === undefined || frameOrigin === "" ? "" : ` ${frameOrigin}`
+        }; `
       : "script-src 'none'; ";
   return {
     status,
@@ -105,8 +116,9 @@ export const html = (status: number, body: string, options: HtmlOptions = {}): R
       ["X-Content-Type-Options", "nosniff"],
       [
         "Content-Security-Policy",
-        `default-src 'none'; ${scriptPolicy}style-src 'unsafe-inline'; img-src https: data:; ` +
-          `${fontPolicy}base-uri 'none'; frame-ancestors 'none'; form-action ${formPolicy}`,
+        `default-src 'none'; ${scriptPolicy}style-src 'unsafe-inline'; img-src ${imgPolicy}; ` +
+          `${mediaPolicy}${framePolicy}${fontPolicy}base-uri 'none'; frame-ancestors 'none'; ` +
+          `form-action ${formPolicy}`,
       ],
       ["Referrer-Policy", web ? "same-origin" : "no-referrer"],
       ["X-Frame-Options", "DENY"],

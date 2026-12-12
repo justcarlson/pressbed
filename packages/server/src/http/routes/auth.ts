@@ -47,6 +47,12 @@ const LOGIN_TTL = 600;
 const tokenHex = (size: number): string => randomBytes(size).toString("hex");
 
 /** The dashboard theme from the theme cookie, or `system` (`web_theme`). */
+/** The operator's site title and accent palette, for the page head and the shell. */
+export const brandOf = (ctx: Ctx): { readonly siteTitle: string; readonly palette: string } => ({
+  siteTitle: ctx.shared.config.siteTitle,
+  palette: ctx.shared.config.accentPalette,
+});
+
 export const webTheme = (ctx: Ctx): string => {
   const theme = cookieValue(ctx, THEME_COOKIE);
   return (DASHBOARD_THEMES as ReadonlyArray<string>).includes(theme) ? theme : "system";
@@ -141,13 +147,18 @@ export const signInPage = (ctx: Ctx, nextPath: unknown = "/dashboard"): Effect.E
       loginAllowed(ctx, identity.login) &&
       auth.modes.includes("tailscale");
     // Static markup only: no script, no state, so the page keeps `script-src 'none'`.
-    const page = yield* renderSignIn(ctx.baseUrl, themeOf(webTheme(ctx)), {
-      csrf: state.csrf,
-      next: safeNextPath(nextPath),
-      tailscale: offerTailscale,
-      apiKey: auth.modes.includes("api_key"),
-      oidc: auth.modes.includes("oidc") && ctx.shared.oidc !== undefined,
-    });
+    const page = yield* renderSignIn(
+      ctx.baseUrl,
+      themeOf(webTheme(ctx)),
+      {
+        csrf: state.csrf,
+        next: safeNextPath(nextPath),
+        tailscale: offerTailscale,
+        apiKey: auth.modes.includes("api_key"),
+        oidc: auth.modes.includes("oidc") && ctx.shared.oidc !== undefined,
+      },
+      brandOf(ctx),
+    );
     return pageReply(200, page, { web: true, cookie });
   });
 

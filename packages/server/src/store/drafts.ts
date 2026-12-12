@@ -380,6 +380,7 @@ export const publicDraft = (draft: Doc, baseUrl: string, versionCount: number): 
         }),
     favorite: truthy(draft["favoritedAt"]),
     archived: truthy(draft["archivedAt"]),
+    ...(truthy(draft["trashedAt"]) ? { trashedAt: draft["trashedAt"] } : {}),
     tags: [...asStringArray(draft["tags"])],
     versionCount,
     latestVersionAt: draft["updatedAt"] ?? null,
@@ -426,6 +427,28 @@ export const listDrafts = (
         " WHERE COALESCE(d.account_id, 'local') = ? AND d.deleted_at IS NULL AND d.trashed_at IS NULL" +
         (includeArchived ? "" : " AND d.archived_at IS NULL") +
         LIVE_ORDER,
+      [accountId],
+    );
+    return yield* Effect.forEach(rows, (row) =>
+      Effect.flatMap(decodeDraft(row.doc), (draft) =>
+        Effect.map(versionCountOf(ctx, draft, Number(row.versions)), (count) =>
+          publicDraft(draft, baseUrl, count),
+        ),
+      ),
+    );
+  });
+
+/** Owned drafts in the trash, newest first. A purged draft is gone and is not listed. */
+export const listTrashed = (
+  ctx: DraftsCtx,
+  accountId: string,
+  baseUrl: string,
+): Effect.Effect<Array<Doc>, StorageError> =>
+  Effect.gen(function* () {
+    const rows = yield* ctx.db.all<CountedRow>(
+      `SELECT d.doc, ${COUNT_SQL} AS versions FROM drafts d` +
+        " WHERE COALESCE(d.account_id, 'local') = ? AND d.deleted_at IS NULL" +
+        " AND d.trashed_at IS NOT NULL ORDER BY d.trashed_at DESC, d.rowid",
       [accountId],
     );
     return yield* Effect.forEach(rows, (row) =>

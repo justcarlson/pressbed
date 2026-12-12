@@ -791,6 +791,7 @@ export const TOUCH_VIEWPORTS: ReadonlyArray<string> = [
   "folded-landscape",
   "mobile",
   "folded-portrait",
+  "compact",
 ];
 
 /** Run every check that applies to one capture. */

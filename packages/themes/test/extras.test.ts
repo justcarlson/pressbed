@@ -1,6 +1,6 @@
 /**
- * Parity for the theme catalog and for renders over every theme, mode, layout and engine.
- * `fixtures/extras.json` holds values that the retired Python renderer produced. It is a frozen contract.
+ * The theme catalog and renders over every theme, mode, layout and engine.
+ * `fixtures/extras.json` holds frozen renders of every theme, mode, layout and engine.
  */
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -65,15 +65,15 @@ const successes = renders.flatMap((entry) =>
   isSuccess(entry.expected) ? [{ ...entry, expected: entry.expected }] : [],
 );
 
-describe("theme catalog parity", () => {
-  it.effect("matches the Python catalog", () =>
+describe("theme catalog", () => {
+  it.effect("matches the frozen catalog", () =>
     Effect.gen(function* () {
       const actual = yield* catalog;
       assert.strictEqual(dumps(actual, SORTED), dumps(extras.catalog, SORTED));
     }),
   );
 
-  it.effect("matches the Python typography catalog", () =>
+  it.effect("matches the frozen typography catalog", () =>
     Effect.gen(function* () {
       const actual = yield* typographyCatalog;
       assert.strictEqual(dumps(actual, SORTED), dumps(extras.typography, SORTED));
@@ -248,7 +248,7 @@ describe("administrator themes", () => {
   );
 });
 
-describe("render parity across themes, modes, layouts and engines", () => {
+describe("frozen renders across themes, modes, layouts and engines", () => {
   it("covers every generated render", () => {
     assert.strictEqual(failures.length + successes.length, extras.renders.length);
     assert.isAbove(successes.length, 0);

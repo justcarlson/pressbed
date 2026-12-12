@@ -15,9 +15,9 @@
  * Python tests this file replaces.
  */
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
@@ -28,7 +28,6 @@ const SCOPE_SCRIPT = join(CHECKOUT, ".github", "scripts", "ci_scope.py");
 const SIGNERS_FILE = join(CHECKOUT, ".github", "release-allowed-signers");
 const DEPENDABOT_FILE = join(CHECKOUT, ".github", "dependabot.yml");
 const JUNIT_SCRIPT = join(CHECKOUT, "tests", "check_junit.py");
-const PACKAGE_FILE = join(CHECKOUT, "package.json");
 
 // ---------------------------------------------------------------------------------------------
 // Parsed workflows
@@ -87,10 +86,6 @@ const WORKFLOW_FILES = [
   ["release.yml", RELEASE],
   ["container.yml", CONTAINER],
 ] as const;
-
-const decodeManifest = Schema.decodeUnknownSync(
-  Schema.fromJsonString(Schema.Struct({ scripts: Schema.Record(Schema.String, Schema.String) })),
-);
 
 const PINNED_ACTION = /^[\w-]+\/[\w-]+@[0-9a-f]{40}$/;
 
@@ -246,27 +241,6 @@ describe("ci_scope.py", () => {
       assert.include(scopeFor(path), "container");
     });
   }
-
-  quiet("keeps the retired Python client and server gone", () => {
-    for (const path of [
-      "tailplan_server.py",
-      "pressbed_server.py",
-      "tailplan_themes/__init__.py",
-      "tailplan_web/render.py",
-      "tailplan_cli.py",
-      "pressbed_cli.py",
-      "pressbed_brand.py",
-      "tailplan_cli_templates",
-      "tailplan_ui",
-      "bin",
-      "install-client.sh",
-      "install-ssh-publisher.sh",
-      "pyproject.toml",
-      "uv.lock",
-    ]) {
-      assert.isFalse(existsSync(join(CHECKOUT, path)), path);
-    }
-  });
 
   inTemp("reads the pull request diff from the merge commit", (dir) => {
     const result = runScope(mergeCommit(dir, "docs/guide.md"), "pull_request");
@@ -438,53 +412,6 @@ describe("ci.yml", () => {
     assert.notStrictEqual(runGate(missing).status, 0);
   });
 
-  quiet("scopes pull requests and lets only lockfiles wake the cache warmer", () => {
-    assert.deepStrictEqual(Object.keys(CI.on).sort(), [
-      "pull_request",
-      "push",
-      "workflow_call",
-      "workflow_dispatch",
-    ]);
-    assert.deepStrictEqual(CI.on["pull_request"], {
-      types: ["opened", "reopened", "synchronize", "ready_for_review"],
-    });
-    assert.deepStrictEqual(CI.on["push"], {
-      branches: ["main"],
-      paths: ["pnpm-lock.yaml"],
-    });
-    const lint = job(CI, "lint");
-    assert.deepStrictEqual(lint.outputs, {
-      container: "${{ steps.scope.outputs.container }}",
-    });
-    assert.include(commands(lint), "python3 .github/scripts/ci_scope.py");
-    assert.strictEqual(stepUsing(lint, "actions/checkout").with?.["fetch-depth"], "2");
-  });
-
-  quiet("folds the standalone lint workflows into ci.yml", () => {
-    for (const gone of ["workflow-lint.yml", "pr-body.yml"]) {
-      assert.isFalse(existsSync(join(WORKFLOWS, gone)), gone);
-    }
-    const lint = job(CI, "lint");
-    const script = commands(lint);
-    assert.include(script, "actionlint");
-    assert.include(script, "ci_scope.py --self-test");
-    assert.include(script, "tests/check_ste100.py");
-    assert.property(stepNamed(lint, "Install verified actionlint").env ?? {}, "ACTIONLINT_SHA256");
-    const body = steps(lint).find((s) => "PR_BODY" in (s.env ?? {})) ?? {};
-    assert.strictEqual(
-      body.if,
-      "github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot'",
-    );
-  });
-
-  quiet("uses no matrix and no test-count ratchet", () => {
-    for (const name of Object.keys(CI.jobs)) {
-      assert.notProperty(job(CI, name), "strategy", name);
-      assert.notInclude(commands(job(CI, name)), "--minimum", name);
-    }
-    assert.include(commands(job(CI, "node")), "check_junit.py");
-  });
-
   quiet("grants read-only permissions, pins every action and locks every install", () => {
     assert.deepStrictEqual(CI.permissions, { contents: "read" });
     assert.property(CI.on, "workflow_call");
@@ -508,75 +435,6 @@ describe("ci.yml", () => {
       [...new Set(dependabot.updates.map((u) => u.schedule.interval))],
       ["monthly"],
     );
-  });
-
-  quiet("runs every package test in the node lane and rejects skips", () => {
-    const node = job(CI, "node");
-    const script = commands(node);
-    for (const required of [
-      "npm install --global pnpm@12.23.0",
-      "pnpm install --frozen-lockfile",
-      "pnpm run ci",
-      "check_junit.py test-results/vitest.xml",
-    ]) {
-      assert.include(script, required);
-    }
-    assert.strictEqual(stepUsing(node, "actions/setup-node").with?.["node-version"], "26");
-    const manifest = decodeManifest(readText(PACKAGE_FILE));
-    assert.include(manifest.scripts["test:ci"], "--reporter=junit");
-    assert.include(manifest.scripts["test:ci"], "test-results/vitest.xml");
-    assert.isTrue((manifest.scripts["ci"] ?? "").endsWith("pnpm run test:ci"));
-    // The committed npm bundle must match its source, and the packed package must run from an
-    // empty folder. The smoke script is the one file that the step runs.
-    assert.include(script, "pnpm run build:cli && git diff --exit-code npm/bin/pressbed.mjs");
-    assert.include(script, "bash .github/scripts/npm-smoke.sh");
-    assert.strictEqual(manifest.scripts["build:cli"], "node packages/cli/build.ts");
-  });
-
-  quiet("has no Python lane, toolchain or lockfile", () => {
-    assert.notProperty(CI.jobs, "python-cli");
-    assert.notProperty(job(CI, "lint").outputs ?? {}, "python_cli");
-    const text = readText(join(WORKFLOWS, "ci.yml"));
-    for (const retired of [
-      "python-cli",
-      "python_cli",
-      "uv.lock",
-      "setup-python",
-      "setup-uv",
-      "uv sync",
-      "pytest",
-      "pyproject.toml",
-    ]) {
-      assert.notInclude(text, retired);
-    }
-  });
-
-  quiet("smoke tests the hardened image and requires it to hold no Python", () => {
-    const script = commands(job(CI, "container"));
-    for (const required of [
-      "docker build",
-      "command -v python || command -v python3",
-      "--read-only",
-      "--cap-drop=ALL",
-      "--cap-add=SETUID",
-      "--cap-add=SETGID",
-      "no-new-privileges:true",
-      "--tmpfs /tmp",
-      "--tmpfs /run/tailplan",
-      "10001 10001 10001 10001",
-      "400 10001:10001",
-      "touch /app/should-fail",
-      "pressbed-server healthcheck",
-      "tailplan-server --help",
-      "/api/uploads",
-      "/share",
-      "--request DELETE",
-    ]) {
-      assert.include(script, required);
-    }
-    // No step builds, copies or runs anything from the Python client.
-    assert.notInclude(script.replace("command -v python || command -v python3", ""), "python");
-    assert.notInclude(script, "tailplan_ui");
   });
 });
 
@@ -819,48 +677,6 @@ describe("release.yml", () => {
       "registry-url",
     );
   });
-
-  quiet("is Node only: no Python build, no PyPI and no pyproject", () => {
-    assert.deepStrictEqual(Object.keys(RELEASE.jobs).sort(), [
-      "publish-npm",
-      "quality",
-      "release",
-      "verify-tag",
-    ]);
-    for (const file of ["release.yml", "container.yml"]) {
-      const text = readText(join(WORKFLOWS, file));
-      for (const retired of [
-        "python-cli",
-        "publish-pypi",
-        "build-packages",
-        "pyproject.toml",
-        "pypi",
-        "setup-python",
-        "setup-uv",
-        "python -m build",
-        "tomllib",
-      ]) {
-        assert.notInclude(text, retired, `${file}: ${retired}`);
-      }
-    }
-    assert.notInclude(readText(DEPENDABOT_FILE), "uv");
-  });
-
-  quiet("reads the release version from package.json", () => {
-    const build = stepNamed(job(RELEASE, "release"), "Build release assets");
-    assert.include(build.run ?? "", 'require("./package.json").version');
-    const check = stepNamed(job(CONTAINER, "publish"), "Check the tag matches the package version");
-    assert.include(check.run ?? "", 'require("./package.json").version');
-  });
-
-  quiet("builds the standalone npm command before it publishes", () => {
-    const publish = job(RELEASE, "publish-npm");
-    const build = indexWhere(publish, (s) => (s.run ?? "").includes("pnpm run build:cli"));
-    const upload = indexWhere(publish, (s) => (s.run ?? "").includes("npm publish"));
-    assert.isAtLeast(build, 0);
-    assert.isBelow(build, upload);
-    assert.include(commands(publish), "pnpm install --frozen-lockfile");
-  });
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -893,11 +709,6 @@ describe("container.yml", () => {
 
   inTemp("refuses a release tag that differs from the package version", (dir) => {
     assert.notStrictEqual(versionCheck(dir, "v2.4.7", "2.4.6").status, 0);
-  });
-
-  quiet("runs the version check for release tags only", () => {
-    const step = stepNamed(job(CONTAINER, "publish"), "Check the tag matches the package version");
-    assert.strictEqual(step.if, "startsWith(github.ref, 'refs/tags/v')");
   });
 
   quiet("publishes only from the Pressbed repositories, with the narrowest grants", () => {

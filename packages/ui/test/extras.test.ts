@@ -1,6 +1,6 @@
 /**
- * Parity of the smaller modules (lint, verify, catalog, icons, difflib, validate, JSON writer)
- * against values that the retired Python package produced. The fixture is a frozen contract.
+ * Frozen outputs of the smaller modules (lint, verify, catalog, icons, difflib, validate, JSON writer)
+ * (the fixture is a frozen contract).
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option, Schema } from "effect";
@@ -72,7 +72,7 @@ const extras = Schema.decodeUnknownSync(Schema.fromJsonString(Extras))(
 
 const orNull = <A>(value: A | undefined): A | null => value ?? null;
 
-describe("lint parity", () => {
+describe("lint", () => {
   for (const [index, sample] of extras.lint.entries()) {
     it.effect(`lints sample ${index}`, () =>
       Effect.sync(() => {
@@ -88,7 +88,7 @@ describe("lint parity", () => {
   }
 });
 
-describe("verify parity", () => {
+describe("verify", () => {
   for (const [index, sample] of extras.verify.entries()) {
     it.effect(`verifies page ${index}`, () =>
       Effect.sync(() => {
@@ -107,8 +107,8 @@ describe("verify parity", () => {
   }
 });
 
-describe("catalog parity", () => {
-  it.effect("matches the Python catalog", () =>
+describe("catalog", () => {
+  it.effect("matches the frozen catalog", () =>
     Effect.sync(() => {
       assert.deepStrictEqual(catalog(), extras.catalog);
     }),
@@ -131,7 +131,7 @@ describe("catalog parity", () => {
   );
 });
 
-describe("icon parity", () => {
+describe("icon", () => {
   it.effect("lists the icon names", () =>
     Effect.sync(() => {
       assert.deepStrictEqual(iconNames(), extras.iconNames);
@@ -161,7 +161,7 @@ describe("icon parity", () => {
   );
 });
 
-describe("difflib parity", () => {
+describe("difflib", () => {
   for (const entry of extras.difflib) {
     it.effect(`matches "${entry.word}" with n=${entry.n}`, () =>
       Effect.sync(() => {
@@ -174,14 +174,14 @@ describe("difflib parity", () => {
   }
 });
 
-describe("validate parity", () => {
+describe("validate", () => {
   it.effect("passes every shipped theme, surface, accent, and viz set", () =>
     Effect.sync(() => {
       assert.deepStrictEqual(V.validateAll(), extras.validate.all);
     }),
   );
 
-  it.effect("reports contrast failures with the Python wording", () =>
+  it.effect("reports contrast failures with the frozen wording", () =>
     Effect.sync(() => {
       assert.deepStrictEqual(
         V.checkMode(extras.validate.badTokens, { label: "t:" }),
@@ -194,7 +194,7 @@ describe("validate parity", () => {
     }),
   );
 
-  it.effect("reports CVD failures with the Python wording", () =>
+  it.effect("reports CVD failures with the frozen wording", () =>
     Effect.sync(() => {
       assert.deepStrictEqual(
         V.checkCvd(
@@ -207,9 +207,9 @@ describe("validate parity", () => {
   );
 });
 
-describe("JSON writer parity", () => {
+describe("JSON writer", () => {
   for (const [index, entry] of extras.json.entries()) {
-    it.effect(`dumps value ${index} like Python`, () =>
+    it.effect(`dumps value ${index} as frozen`, () =>
       Effect.sync(() => {
         assert.strictEqual(dumps(entry.value), entry.plain);
         assert.strictEqual(dumps(entry.value, { indent: 2 }), entry.indent2);

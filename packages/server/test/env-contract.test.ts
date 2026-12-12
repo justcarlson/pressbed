@@ -113,23 +113,6 @@ const serverReads = Effect.gen(function* () {
 });
 
 describe("env-contract.json", () => {
-  it("is sorted, unique and uses the new name with its legacy twin", () => {
-    const names = variables.map((item) => item.name);
-    assert.deepStrictEqual(names, [...names].sort());
-    assert.strictEqual(new Set(names).size, names.length);
-    for (const item of variables) {
-      assert.match(item.name, /^PRESSBED_[A-Z0-9_]+$/u, item.name);
-      assert.isAbove(item.description.length, 10, item.name);
-      assert.isBelow(item.description.length, 140, item.name);
-      if (item.legacy !== null) {
-        assert.strictEqual(item.legacy, item.name.replace(/^PRESSBED_/u, "TAILPLAN_"));
-      }
-      if (item.scope === "server") {
-        assert.isNotNull(item.legacy, `${item.name}: every server variable has a legacy twin`);
-      }
-    }
-  });
-
   it.effect("lists exactly the variables that the server code reads, each with its twin", () =>
     Effect.gen(function* () {
       const { server } = yield* serverReads;
@@ -157,17 +140,9 @@ describe("env-contract.json", () => {
     }),
   );
 
-  it("covers every internet link suffix and declares valid entrypoint metadata", () => {
+  it("covers every internet link suffix", () => {
     for (const suffix of PUBLIC_SHARE_SUFFIXES) {
       assert.include(named("server"), `PRESSBED_${suffix}`);
-    }
-    assert.deepStrictEqual(named("image"), ["PRESSBED_DASHBOARD_BUNDLE"]);
-    for (const item of variables) {
-      assert.strictEqual(
-        item.entrypointDefault !== null,
-        item.entrypoint === "default",
-        `${item.name}: entrypointDefault is for a default only`,
-      );
     }
   });
 

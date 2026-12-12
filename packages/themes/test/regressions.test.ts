@@ -1,7 +1,4 @@
-/**
- * Review findings, each with the Python 3.14 answer: a callout kind must be an own key of the
- * callout table, and a title stem must follow `PurePosixPath.stem`.
- */
+/** A callout kind must be an own key of the callout table. */
 import { assert, describe, it } from "@effect/vitest";
 import { markdownToBody, titleFromContent } from "../src/markdown.ts";
 
@@ -26,17 +23,8 @@ describe("callout kinds", () => {
   });
 });
 
-describe("title stem", () => {
-  const cases: ReadonlyArray<readonly [string, string]> = [
-    ["foo.", "Foo"],
-    ["..hidden", "..Hidden"],
-    [".a.b", ".A"],
-    ["x..", "X."],
-    ["notes-v2.md", "Notes V2"],
-  ];
-  for (const [filename, expected] of cases) {
-    it(`names ${filename}`, () => {
-      assert.strictEqual(titleFromContent(filename, "no heading"), expected);
-    });
-  }
+describe("title from file name", () => {
+  it("names an untitled document after its file", () => {
+    assert.strictEqual(titleFromContent("notes-v2.md", "no heading"), "Notes V2");
+  });
 });

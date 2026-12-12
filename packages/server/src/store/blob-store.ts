@@ -6,7 +6,7 @@
  *
  * - `FileSystemBlobStore` (`blob-store-fs.ts`): local disk. A ref is the absolute file path, as
  *   before, and the Python-compatible `v<N>.html` layout is kept byte for byte.
- * - `SqlBlobStore` (alias `DurableObjectBlobStore`): rows of the `blob_objects` table, in chunks
+ * - `SqlBlobStore`: rows of the `blob_objects` table, in chunks
  *   below the 2 MB row limit of Durable Object SQLite. It needs no R2 bucket.
  * - `R2BlobStore`: an R2 bucket binding, when the Worker has one.
  * - `MemoryBlobStore`: a map, for tests.
@@ -199,9 +199,6 @@ export const partKey = (sessionId: string, index: number): string =>
 /** True for `blobs/<sha256>`, `uploads/<id>/<n>` and `derivatives/<id>/v<N>/<name>`. */
 export const isContentKey = (key: string): boolean =>
   BLOB_KEY_RE.test(key) || PART_KEY_RE.test(key) || DERIVATIVE_KEY_RE.test(key);
-
-/** Draft objects and content objects: every key a store call may name. */
-export const isObjectKey = (key: string): boolean => isDraftObjectKey(key) || isContentKey(key);
 
 /** Read a stream to the end. Fails with `PolicyLimit` once it holds more than `maxBytes`. */
 export const collectStream = (
@@ -706,8 +703,6 @@ export const sqlRawBackend = (db: Db): RawBackend => ({
 
 /** Blobs in `blob_objects` of the Store's own SQLite database. Needs no R2 bucket. */
 export const SqlBlobStore = (db: Db): BlobStoreShape => makePortableBlobStore(sqlRawBackend(db));
-
-export const DurableObjectBlobStore = SqlBlobStore;
 
 // --- R2 -----------------------------------------------------------------------------------------
 

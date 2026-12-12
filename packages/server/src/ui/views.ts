@@ -30,7 +30,6 @@ import {
   cardHref,
   type Chrome,
   type DashboardData,
-  defaultDirection,
   type Draft,
   dashPath,
   draftPath,
@@ -1562,5 +1561,3 @@ export const activatePage = (h: H, chrome: Chrome, data: ActivateData) => {
     ),
   ];
 };
-
-export { defaultDirection };

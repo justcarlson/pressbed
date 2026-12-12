@@ -124,8 +124,6 @@ export const listOf = (value: unknown): ReadonlyArray<unknown> =>
   Array.isArray(value) ? value : [];
 
 const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
-/** Parse JSON text. A syntax error gives none. */
-export const parseJson = (text: string): Option.Option<unknown> => decodeJson(text);
 /** Parse JSON text. A syntax error gives undefined. */
 export const jsonOf = (text: string): unknown => Option.getOrUndefined(decodeJson(text));
 

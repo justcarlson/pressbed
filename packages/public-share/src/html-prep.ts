@@ -241,7 +241,7 @@ export interface PublicPrepResult {
 }
 
 /** The clean URL of a bundle path, relative to the bundle root: `a/b.html` is `a/b`, `a/index.html` is `a/`. */
-const cleanUrlOf = (outPath: string): string => {
+export const cleanUrlOf = (outPath: string): string => {
   const suffix = /(?:^|\/)index\.html$/u.test(outPath) ? "index.html" : ".html";
   return outPath.slice(0, outPath.length - suffix.length);
 };
@@ -429,6 +429,3 @@ export const preparePublicPages = (
     }
     return { pages, outputPaths: outputs, scriptedPages, allowedNavs, notes };
   });
-
-/** The clean URL path of a bundle page, such as `a/b` for `a/b.html`. Exported for the CLI output. */
-export const cleanPathOf = cleanUrlOf;

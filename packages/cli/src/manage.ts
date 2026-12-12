@@ -38,6 +38,7 @@ import {
   plural,
   readUtf8,
   recOf,
+  rstripSlash,
   resolveReal,
   shellQuote,
   slugProblem,
@@ -601,7 +602,7 @@ const writeDownloaded = (
         {
           draftId,
           slug,
-          publicUrl: `${base.replace(/\/+$/u, "")}/d/${name}`,
+          publicUrl: `${rstripSlash(base)}/d/${name}`,
           versionNumber: version,
         },
         target,

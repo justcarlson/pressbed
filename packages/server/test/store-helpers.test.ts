@@ -13,20 +13,22 @@ const strings = (value: unknown): ReadonlyArray<string> =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 
 describe("idempotency fingerprint", () => {
-  it.effect("serializes values byte for byte like Python json.dumps", () =>
-    Effect.sync(() => {
-      const values: ReadonlyArray<unknown> = [
-        { b: 1, a: [true, null, 1.5, "x"] },
-        { text: "café 中文 😀", ctl: "tab\t nl\n del\u007f nul\u0000" },
-        { nested: { z: 1, y: { b: "\\u0041", a: "back\\slash" } } },
-        [],
-        {},
-        "plain",
-        { n: -0.5, big: 12345678901234, e: 1e21 },
-      ];
-      const expected = strings(golden("fingerprint", { values }).texts);
-      assert.deepStrictEqual(values.map(fingerprintText), expected);
-    }),
+  it.effect(
+    "serializes values to one stable text: sorted keys, raw non-ASCII, escaped controls",
+    () =>
+      Effect.sync(() => {
+        const values: ReadonlyArray<unknown> = [
+          { b: 1, a: [true, null, 1.5, "x"] },
+          { text: "café 中文 😀", ctl: "tab\t nl\n del\u007f nul\u0000" },
+          { nested: { z: 1, y: { b: "\\u0041", a: "back\\slash" } } },
+          [],
+          {},
+          "plain",
+          { n: -0.5, big: 12345678901234, e: 1e21 },
+        ];
+        const expected = strings(golden("fingerprint", { values }).texts);
+        assert.deepStrictEqual(values.map(fingerprintText), expected);
+      }),
   );
 });
 
@@ -42,7 +44,7 @@ describe("search text extraction", () => {
     [],
   ];
 
-  it.effect("matches Python for pages and for the shared cap", () =>
+  it.effect("extracts page text under one shared cap", () =>
     Effect.sync(() => {
       const expected = strings(golden("pagesText", { groups }).texts);
       assert.deepStrictEqual(
@@ -79,7 +81,7 @@ describe("dashboard query parser", () => {
     "x".repeat(900),
   ];
 
-  it.effect("matches the Python parser field for field", () =>
+  it.effect("parses operators and the FTS query field for field", () =>
     Effect.sync(() => {
       const expected = golden("parseQuery", { queries }).parsed;
       const actual = queries.map((query) => {

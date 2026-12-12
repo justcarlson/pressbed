@@ -8,15 +8,13 @@
 import { Schema } from "effect";
 import { pyStrip } from "@pressbed/ui/py";
 import * as R from "./audit-rules.ts";
+import { MAX_HTML_BYTES, MAX_PAGES_PER_UPLOAD } from "./html-rules.ts";
 
 // --- Limits ------------------------------------------------------------------------------------
 
-export const MAX_HTML_BYTES = 512 * 1024;
-export const MAX_PAGES_PER_UPLOAD = 50;
-export const MAX_DEPTH = 512;
+export { MAX_HTML_BYTES, MAX_PAGES_PER_UPLOAD };
 export const MAX_PAGE_PATH_LENGTH = 200;
 export const MAX_PAGE_PATH_SEGMENTS = 6;
-export const MAX_REQUEST_BYTES = MAX_HTML_BYTES * 6 + 64 * 1024;
 export const MAX_VERSION_NUMBER = 999_999_999;
 export const MAX_TAGS_PER_DRAFT = 10;
 export const MAX_BULK_DRAFTS = 200;
@@ -84,7 +82,6 @@ const intBetween = (min: number, max: number) =>
 export const DraftId = pattern(DRAFT_ID_RE).pipe(Schema.brand("DraftId"));
 export type DraftId = typeof DraftId.Type;
 
-export const DraftRef = pattern(DRAFT_REF_RE);
 export const Sha256 = pattern(SHA256_RE);
 export const IdempotencyKey = pattern(IDEMPOTENCY_KEY_RE);
 export const Workspace = pattern(WORKSPACE_RE);
@@ -178,8 +175,6 @@ export const GrantRole = Schema.Literals(GRANT_ROLES);
 export type GrantRole = typeof GrantRole.Type;
 export const GrantType = Schema.Literals(GRANT_TYPES);
 export type GrantType = typeof GrantType.Type;
-export const AuthMode = Schema.Literals(AUTH_MODES);
-export const ViewerAuthMode = Schema.Literals(VIEWER_AUTH_MODES);
 
 // --- Grants ------------------------------------------------------------------------------------
 
@@ -447,16 +442,6 @@ export const ApiKeyRecord = Schema.Struct({
 });
 export type ApiKeyRecord = typeof ApiKeyRecord.Type;
 
-/** A new key token: `pb_` (or legacy `tp_`) and 43 URL-safe characters. */
-export const ApiKeyToken = Schema.String.check(Schema.isPattern(/^(?:pb|tp)_[A-Za-z0-9_-]{43}$/u));
-
-/** A dashboard connect code: `pbc_` (or legacy `tpc_`) and 32 URL-safe characters. */
-export const ConnectCode = Schema.String.check(
-  Schema.isPattern(/^(?:pbc|tpc)_[A-Za-z0-9_-]{32}$/u),
-);
-
-export const UserCode = pattern(USER_CODE_RE);
-
 /** Device user code in `XXXX-XXXX` form, or none: port of `normalize_user_code`. */
 export const normalizeUserCode = (value: unknown): string | undefined => {
   if (typeof value !== "string" || value.length > 32) return undefined;
@@ -465,19 +450,6 @@ export const normalizeUserCode = (value: unknown): string | undefined => {
   // `USER_CODE_RE` takes exactly eight letters, so a raw code of another length fails it.
   return USER_CODE_RE.test(code) ? code : undefined;
 };
-
-export const DeviceLoginStart = Schema.Struct({
-  deviceCode: Schema.String.check(Schema.isMinLength(32)),
-  userCode: UserCode,
-  expiresIn: Schema.Int,
-});
-
-export const ConnectCodeIssue = Schema.Struct({
-  code: ConnectCode,
-  userCode: UserCode,
-  expiresIn: Schema.Int,
-  expiresAt: Schema.String,
-});
 
 // --- Audit wide event --------------------------------------------------------------------------
 

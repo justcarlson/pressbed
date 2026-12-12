@@ -10,13 +10,7 @@ import type { FileHandle } from "node:fs/promises";
 import { access, mkdir, open, rename, rm, stat } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
 import type { BlobStoreShape, ByteRange, StoredContent } from "./blob-store.ts";
-import {
-  KEY_PREFIX,
-  blobKey,
-  guardContentKey,
-  isDraftObjectKey,
-  legacyNumber,
-} from "./blob-store.ts";
+import { KEY_PREFIX, blobKey, guardContentKey, isDraftObjectKey } from "./blob-store.ts";
 import { InvalidInput, PolicyLimit, StorageError } from "./errors.ts";
 import {
   createObjectFile,
@@ -36,8 +30,6 @@ import {
   walkObjectFiles,
   writeObjectFile,
 } from "./files.ts";
-
-export { legacyNumber };
 
 const failed = (message: string): StorageError => new StorageError({ message });
 

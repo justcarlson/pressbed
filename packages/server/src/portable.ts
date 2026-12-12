@@ -14,7 +14,6 @@ export { deriveSessionSecret } from "./http/security.ts";
 export {
   BLOB_CHUNK_BYTES,
   BlobStore,
-  DurableObjectBlobStore,
   MemoryBlobStore,
   R2BlobStore,
   SqlBlobStore,

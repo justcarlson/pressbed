@@ -1,13 +1,10 @@
 /**
- * Shared data assets. The CSS and JSON files live in `packages/ui/assets/`. The Python client
- * package reads the same copy through a link, so the two ports share one set of files.
+ * Shared data assets. The CSS and JSON files live in `packages/ui/assets/`.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Option, Record, Schema } from "effect";
 
-/** The repository root: `packages/ui/src` is three levels below it. */
-export const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
 export const UI_DIR = join(import.meta.dirname, "..", "assets");
 
 /** Read a UTF-8 file. A missing asset is a broken checkout, so it surfaces as a defect. */

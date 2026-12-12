@@ -1,7 +1,7 @@
 /**
  * `examples/rbac-policy.example.json` is the starter that the docs tell people to copy. It must
  * pass the real policy parser. A policy that the server refuses at start would fail every new
- * install, so this test guards the example. Role resolution has its own tests.
+ * install, so this test guards the example and the roles it promises.
  */
 import { assert, describe, it } from "@effect/vitest";
 import { RbacPolicyJson } from "@pressbed/core/schemas";
@@ -23,6 +23,20 @@ describe("examples/rbac-policy.example.json", () => {
       const parsed = yield* policy;
       assert.isTrue(parsed.configured);
       assert.strictEqual(parsed.defaultWorkspace, "team");
+    }),
+  );
+
+  it.effect("gives readers no way to publish and an unlisted sign-in no access", () =>
+    Effect.gen(function* () {
+      const parsed = yield* policy;
+      const claims = (groups: ReadonlyArray<string>) => ({
+        email: null,
+        emailVerified: false,
+        groups,
+      });
+      assert.strictEqual(parsed.resolve(claims(["staff"]))?.workspaces["team"], "editor");
+      assert.strictEqual(parsed.resolve(claims(["readers"]))?.workspaces["team"], "viewer");
+      assert.isNull(parsed.resolve({ ...claims(["other"]), email: "stranger@example.com" }));
     }),
   );
 });

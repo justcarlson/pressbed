@@ -3,6 +3,11 @@ import { Effect, Option } from "effect";
 import * as brand from "../src/brand.ts";
 
 describe("brand compatibility", () => {
+  // Issued view tokens are signed with this label. A change would invalidate every live token.
+  it("keeps the permanent view-token KDF label", () => {
+    assert.strictEqual(brand.kdfPurposeLabel("view"), "tailplan-view-v1");
+  });
+
   it.effect("warns once per legacy suffix", () =>
     Effect.gen(function* () {
       const warnings: Array<string> = [];

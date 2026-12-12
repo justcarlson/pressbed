@@ -1032,4 +1032,68 @@ describe("file drafts on the Durable Object", () => {
       });
       assert.strictEqual(wrong.status, 400, textOf(wrong.bytes));
     }));
+
+  it("streams a worker derivative in, instead of answering 501", () =>
+    withInstance(script, { PRESSBED_TOKEN: TOKEN, PRESSBED_BASE_URL: ORIGIN }, async (worker) => {
+      const image = Uint8Array.from({ length: 2_000 }, (_, index) => (index * 13 + 5) % 251);
+      const stored = await fetchBytes(worker, `/api/blobs/${shaOf(image)}`, {
+        method: "PUT",
+        bytes: image,
+        headers: { "content-type": "image/png" },
+      });
+      assert.strictEqual(stored.status, 200, textOf(stored.bytes));
+      const committed = await call(worker, "/api/files", {
+        method: "POST",
+        body: JSON.stringify({ sha256: shaOf(image), filename: "pic.png", mimeType: "image/png" }),
+      });
+      assert.strictEqual(committed.status, 201, committed.text);
+      const id = String(asRecord(parse(committed.text)["draft"])["draftId"]);
+      const made = await call(worker, "/api/api-keys", {
+        method: "POST",
+        body: JSON.stringify({ name: "cf-worker", scope: "worker" }),
+      });
+      assert.strictEqual(made.status, 201, made.text);
+      const key = String(parse(made.text)["token"]);
+      const asWorker = { token: key } as const;
+
+      // The probe runs first; the thumb job is the one that makes a derivative.
+      let thumbJob: string | undefined;
+      for (let round = 0; round < 5 && thumbJob === undefined; round += 1) {
+        const claimed = await call(worker, "/api/ingest/claim", {
+          ...asWorker,
+          method: "POST",
+          body: JSON.stringify({ workerId: "cf", limit: 1 }),
+        });
+        assert.strictEqual(claimed.status, 200, claimed.text);
+        const jobs = parse(claimed.text)["jobs"];
+        const job = asRecord(Array.isArray(jobs) ? jobs[0] : undefined);
+        if (job["step"] === "thumb") {
+          thumbJob = String(job["jobId"]);
+        } else {
+          const finished = await call(worker, "/api/ingest/complete", {
+            ...asWorker,
+            method: "POST",
+            body: JSON.stringify({ jobId: job["jobId"], workerId: "cf", status: "done" }),
+          });
+          assert.strictEqual(finished.status, 200, finished.text);
+        }
+      }
+      assert.isDefined(thumbJob, "the thumb job was never claimed");
+
+      const thumb = Uint8Array.from({ length: 300 }, (_, index) => (index * 7 + 1) % 251);
+      const put = await fetchBytes(worker, `/api/ingest/derivatives/${id}/thumb`, {
+        method: "PUT",
+        bytes: thumb,
+        headers: {
+          authorization: `Bearer ${key}`,
+          "content-type": "image/png",
+          "x-pressbed-job": thumbJob ?? "",
+          "x-pressbed-worker": "cf",
+        },
+      });
+      assert.strictEqual(put.status, 200, textOf(put.bytes));
+      const served = await fetchBytes(worker, `/f/${id}/derivatives/thumb`);
+      assert.strictEqual(served.status, 200);
+      assert.isTrue(sameBytes(served.bytes, thumb));
+    }));
 });

@@ -4,7 +4,9 @@
  *   POST /api/ingest/claim                                claim up to `limit` jobs
  *   POST /api/ingest/heartbeat                            keep the lease of a running job
  *   POST /api/ingest/complete                             finish a job with its result
- *   PUT  /api/ingest/derivatives/<draft>/<kind>           upload a poster, thumb, shot or card
+ *   PUT  /api/ingest/derivatives/<draft>/<kind>           upload a poster, thumb, shot or card;
+ *                                                         X-Pressbed-Job and X-Pressbed-Worker
+ *                                                         name the running job and its holder
  *   GET  /api/ingest/jobs/<id>/source[?path=<rel>]        stream the source of a running job
  *   GET  /api/ingest/status                               job counts and active workers
  *   POST /api/drafts/<ref>/reindex                        queue a fresh set of jobs
@@ -163,14 +165,20 @@ const derivativeRoute = (
         return yield* failJson(413, "The derivative is larger than 16 MiB.");
       }
     }
+    const jobId = jobIdOf(ctx.header("X-Pressbed-Job"));
+    const workerId = workerIdOf(ctx.header("X-Pressbed-Worker"));
+    if (jobId === undefined || workerId === undefined) {
+      return yield* failJson(422, "X-Pressbed-Job and X-Pressbed-Worker are required.");
+    }
     const stored = yield* ctx.shared.store.putDerivative(limitsOf(ctx), {
       ref: ref.toLowerCase(),
       kind,
+      jobId,
+      workerId,
       body: ctx.bodyStream,
       mimeType: ctx.header("Content-Type"),
       width: numberHeader(ctx, "X-Pressbed-Width"),
       height: numberHeader(ctx, "X-Pressbed-Height"),
-      version: numberHeader(ctx, "X-Pressbed-Version"),
     });
     yield* auditEvent(ctx, "ingest.derivative", who, "draft", stored.draftId, {
       detail: { action: kind },

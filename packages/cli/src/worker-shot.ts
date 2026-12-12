@@ -3,8 +3,10 @@
  * drives over the DevTools protocol with the built-in `WebSocket`.
  *
  * A site is user content, so the page is boxed in. Chromium resolves no name but the site host
- * (`--host-resolver-rules`), sends other traffic to a dead proxy, and every request that is not
- * for the site origin is failed at the `Fetch` domain. The temp profile and the process group are
+ * (`--host-resolver-rules`), sends all traffic but the exact site host and port to a dead proxy
+ * (loopback included), and every request that is not for the site origin is failed at the `Fetch`
+ * domain. That domain never pauses a WebSocket handshake, and `Network.setBlockedURLs` does not
+ * stop one either, so the proxy rules are the wall for sockets. The temp profile and the process group are
  * removed on every exit.
  */
 import { Effect, Option } from "effect";
@@ -100,6 +102,7 @@ const endpointOf = /DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/devtools\/br
 const launch = (
   binary: string,
   host: string,
+  hostPort: string,
   env: Readonly<Record<string, string>>,
 ): Effect.Effect<Browser, StepError> =>
   Effect.gen(function* () {
@@ -128,7 +131,9 @@ const launch = (
           `--window-size=${SHOT_WIDTH},${SHOT_HEIGHT}`,
           `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${host}`,
           `--proxy-server=${DEAD_PROXY}`,
-          `--proxy-bypass-list=${host}`,
+          // `<-loopback>` drops Chromium's implicit loopback bypass. Only the exact site host and
+          // port skip the dead proxy, so a page cannot reach another service on this host.
+          `--proxy-bypass-list=<-loopback>;${hostPort}`,
           "about:blank",
         ],
         { stdio: ["ignore", "ignore", "pipe"], env: { ...env }, detached: true },
@@ -275,7 +280,7 @@ export const siteShot: Processor = (work) =>
     const binary = yield* findBinary(work);
     if (binary === undefined) return skipped("Chromium is not installed");
     const shot = yield* Effect.acquireUseRelease(
-      launch(binary, site.hostname, work.config.toolEnv),
+      launch(binary, site.hostname, site.host, work.config.toolEnv),
       (browser) =>
         Effect.gen(function* () {
           const endpoint = yield* browser.endpoint;

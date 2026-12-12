@@ -104,6 +104,52 @@ const drain = (server: Running, token: string) =>
     return seen;
   });
 
+/** Claim jobs as `workerId` until the `step` job of draft `id` is held; the rest are finished. */
+const holdJob = (server: Running, token: string, id: string, step: string, workerId = "w1") =>
+  Effect.gen(function* () {
+    for (let round = 0; round < 20; round += 1) {
+      const jobs = jobsOf(yield* claim(server, token, workerId, 10));
+      if (jobs.length === 0) {
+        break;
+      }
+      let held: string | undefined;
+      for (const job of jobs) {
+        if (job.draftId === id && job.step === step) {
+          held = job.jobId;
+        } else {
+          const done = yield* complete(server, token, job.jobId, { workerId });
+          assert.strictEqual(done.status, 200, JSON.stringify(done.body));
+        }
+      }
+      if (held !== undefined) {
+        return held;
+      }
+    }
+    return assert.fail(`no ${step} job of ${id} to hold`);
+  });
+
+/** Upload a derivative for a job the way the worker does. */
+const putDerivative = (
+  server: Running,
+  token: string,
+  id: string,
+  kind: string,
+  bytes: Uint8Array,
+  jobId: string | undefined,
+  headers: Readonly<Record<string, string>> = {},
+  workerId = "w1",
+) =>
+  api(server, `/api/ingest/derivatives/${id}/${kind}`, {
+    method: "PUT",
+    token,
+    bytes,
+    headers: {
+      "Content-Type": kind === "zip_card" ? "image/svg+xml" : "image/png",
+      ...(jobId === undefined ? {} : { "X-Pressbed-Job": jobId, "X-Pressbed-Worker": workerId }),
+      ...headers,
+    },
+  });
+
 const detail = (server: Running, id: string) =>
   Effect.map(
     api(server, `/api/drafts/${id}`),
@@ -357,15 +403,10 @@ describe("ingest pipeline", () => {
         const worker = yield* key(server, "worker");
         const id = yield* putFile(server, sample(150, 5), "image/png", "thumbme.png");
         const thumb = sample(64, 9);
-        const put = yield* api(server, `/api/ingest/derivatives/${id}/thumb`, {
-          method: "PUT",
-          token: worker,
-          bytes: thumb,
-          headers: {
-            "Content-Type": "image/png",
-            "X-Pressbed-Width": "320",
-            "X-Pressbed-Height": "180",
-          },
+        const jobId = yield* holdJob(server, worker, id, "thumb");
+        const put = yield* putDerivative(server, worker, id, "thumb", thumb, jobId, {
+          "X-Pressbed-Width": "320",
+          "X-Pressbed-Height": "180",
         });
         assert.strictEqual(put.status, 200, JSON.stringify(put.body));
         assert.strictEqual(put.body["sha256"], sha256(thumb));
@@ -394,30 +435,25 @@ describe("ingest pipeline", () => {
         assert.match(String(thumbInfo["url"]), /\/derivatives\/thumb$/u);
 
         const replaced = sample(80, 11);
-        const second = yield* api(server, `/api/ingest/derivatives/${id}/thumb`, {
-          method: "PUT",
-          token: worker,
-          bytes: replaced,
-          headers: { "Content-Type": "image/png" },
-        });
+        const second = yield* putDerivative(server, worker, id, "thumb", replaced, jobId);
         assert.strictEqual(second.status, 200);
         const fresh = yield* send(server, `/f/${id}/derivatives/thumb`, { accept: "*/*" });
         assert.isTrue(same(fresh.bytes, replaced));
 
         const none = yield* send(server, `/f/${id}/derivatives/poster`, { accept: "*/*" });
         assert.strictEqual(none.status, 404);
-        const badKind = yield* api(server, `/api/ingest/derivatives/${id}/evil`, {
-          method: "PUT",
-          token: worker,
-          bytes: thumb,
-        });
+        const badKind = yield* putDerivative(server, worker, id, "evil", thumb, jobId);
         assert.strictEqual(badKind.status, 422);
-        const noDraft = yield* api(server, "/api/ingest/derivatives/no-such-draft/thumb", {
-          method: "PUT",
-          token: worker,
-          bytes: thumb,
-        });
-        assert.strictEqual(noDraft.status, 404);
+        const noJob = yield* putDerivative(
+          server,
+          worker,
+          "no-such-draft",
+          "thumb",
+          thumb,
+          "doesnotexist00",
+        );
+        assert.strictEqual(noJob.status, 404);
+        yield* complete(server, worker, jobId, { workerId: "w1" });
       }),
     );
 
@@ -427,12 +463,8 @@ describe("ingest pipeline", () => {
         const worker = yield* key(server, "worker");
         const id = yield* putFile(server, sample(90, 6), "application/zip", "bundle.zip");
         const svg = text('<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"/>');
-        const put = yield* api(server, `/api/ingest/derivatives/${id}/zip_card`, {
-          method: "PUT",
-          token: worker,
-          bytes: svg,
-          headers: { "Content-Type": "image/svg+xml" },
-        });
+        const jobId = yield* holdJob(server, worker, id, "thumb");
+        const put = yield* putDerivative(server, worker, id, "zip_card", svg, jobId);
         assert.strictEqual(put.status, 200, JSON.stringify(put.body));
         const served = yield* send(server, `/f/${id}/derivatives/zip_card`, { accept: "*/*" });
         assert.strictEqual(served.status, 200);
@@ -447,17 +479,89 @@ describe("ingest pipeline", () => {
       }),
     );
 
+    it.effect("takes a derivative only from the worker that holds a live job that makes it", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const worker = yield* key(server, "worker");
+        yield* drain(server, worker);
+        const id = yield* putFile(server, sample(120, 21), "image/png", "tied.png");
+        const other = yield* putFile(server, sample(120, 22), "image/png", "other.png");
+        const bytes = sample(40, 4);
+        const stored = (kind: string) =>
+          Effect.map(
+            send(server, `/f/${id}/derivatives/${kind}`, { accept: "*/*" }),
+            (res) => res.status,
+          );
+
+        // The probe step makes no derivative, and neither does a job that nobody holds.
+        const probe = yield* holdJob(server, worker, id, "probe");
+        const wrongStep = yield* putDerivative(server, worker, id, "thumb", bytes, probe);
+        assert.strictEqual(wrongStep.status, 409, JSON.stringify(wrongStep.body));
+        assert.strictEqual(wrongStep.body["code"], "wrong_step");
+        yield* complete(server, worker, probe, { workerId: "w1" });
+        const done = yield* putDerivative(server, worker, id, "thumb", bytes, probe);
+        assert.strictEqual(done.status, 409);
+        assert.strictEqual(done.body["code"], "not_running");
+
+        const jobId = yield* holdJob(server, worker, id, "thumb");
+        // No job id, or no worker id.
+        const noJob = yield* putDerivative(server, worker, id, "thumb", bytes, undefined);
+        assert.strictEqual(noJob.status, 422, JSON.stringify(noJob.body));
+        const noWorker = yield* putDerivative(server, worker, id, "thumb", bytes, undefined, {
+          "X-Pressbed-Job": jobId,
+        });
+        assert.strictEqual(noWorker.status, 422);
+        // Another worker, an unknown job and a job of another draft.
+        const stolen = yield* putDerivative(server, worker, id, "thumb", bytes, jobId, {}, "w2");
+        assert.strictEqual(stolen.status, 409);
+        assert.strictEqual(stolen.body["code"], "claimed_by_other");
+        const unknown = yield* putDerivative(server, worker, id, "thumb", bytes, "doesnotexist00");
+        assert.strictEqual(unknown.status, 404);
+        const foreign = yield* putDerivative(server, worker, other, "thumb", bytes, jobId);
+        assert.strictEqual(foreign.status, 409);
+        assert.strictEqual(foreign.body["code"], "wrong_draft");
+        // The kind must be one that the step makes.
+        const wrongKind = yield* putDerivative(server, worker, id, "site_shot", bytes, jobId);
+        assert.strictEqual(wrongKind.status, 409);
+        assert.strictEqual(wrongKind.body["code"], "wrong_step");
+        assert.strictEqual(yield* stored("thumb"), 404);
+
+        // An expired lease loses the right to write.
+        ageLeases(server, 400);
+        const expired = yield* putDerivative(server, worker, id, "thumb", bytes, jobId);
+        assert.strictEqual(expired.status, 409);
+        assert.strictEqual(expired.body["code"], "lease_expired");
+        assert.strictEqual(yield* stored("thumb"), 404);
+        // The holder keeps it with a heartbeat. The version comes from the job, not the header.
+        const beat = yield* api(server, "/api/ingest/heartbeat", {
+          token: worker,
+          json: { jobId, workerId: "w1" },
+        });
+        assert.strictEqual(beat.status, 200, JSON.stringify(beat.body));
+        const ok = yield* putDerivative(server, worker, id, "thumb", bytes, jobId, {
+          "X-Pressbed-Version": "9",
+        });
+        assert.strictEqual(ok.status, 200, JSON.stringify(ok.body));
+        assert.strictEqual(ok.body["version"], 1);
+        assert.strictEqual(yield* stored("thumb"), 200);
+
+        // A trashed draft takes nothing more.
+        const trashed = yield* api(server, `/api/drafts/${id}/trash`, { method: "POST", json: {} });
+        assert.strictEqual(trashed.status, 200, JSON.stringify(trashed.body));
+        const late = yield* putDerivative(server, worker, id, "thumb", sample(41, 5), jobId);
+        assert.strictEqual(late.status, 409);
+        assert.strictEqual(late.body["code"], "draft_gone");
+        yield* drain(server, worker);
+      }),
+    );
+
     it.effect("drops jobs, derivatives and index rows when a draft is purged", () =>
       Effect.gen(function* () {
         const server = yield* Server;
         const worker = yield* key(server, "worker");
         const id = yield* putFile(server, sample(110, 16), "image/png", "purge-me.png");
-        const put = yield* api(server, `/api/ingest/derivatives/${id}/thumb`, {
-          method: "PUT",
-          token: worker,
-          bytes: sample(33, 3),
-          headers: { "Content-Type": "image/png" },
-        });
+        const jobId = yield* holdJob(server, worker, id, "thumb");
+        const put = yield* putDerivative(server, worker, id, "thumb", sample(33, 3), jobId);
         assert.strictEqual(put.status, 200, JSON.stringify(put.body));
         const trashed = yield* api(server, `/api/drafts/${id}/trash`, { method: "POST", json: {} });
         assert.strictEqual(trashed.status, 200, JSON.stringify(trashed.body));

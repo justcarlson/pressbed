@@ -175,6 +175,16 @@ const mock = (handler: (hit: Hit, hits: ReadonlyArray<Hit>) => Reply) =>
           res.end(body);
         });
       });
+      // A WebSocket handshake is a hit too: the SSRF test needs to see one.
+      server.on("upgrade", (req, socket) => {
+        hits.push({
+          method: "UPGRADE",
+          url: req.url ?? "/",
+          headers: req.headers,
+          body: Buffer.alloc(0),
+        });
+        socket.destroy();
+      });
       server.listen(0, "127.0.0.1", () => {
         const address = server.address();
         const port = typeof address === "object" && address !== null ? address.port : 0;
@@ -600,7 +610,7 @@ describe("cli worker", () => {
     );
 
     it.effect(
-      "shoots a site with a real Chromium and blocks every other origin",
+      "shoots a site with a real Chromium and blocks every other origin, WebSockets included",
       () =>
         Effect.scoped(
           Effect.gen(function* () {
@@ -622,7 +632,12 @@ describe("cli worker", () => {
               `<!doctype html><meta charset="utf-8"><title>Shot</title>` +
                 `<body style="background:#123456;color:#fff"><h1>Hello</h1>` +
                 `<img src="http://127.0.0.1:${foreign.port}/pixel.png">` +
-                `<img src="logo.svg"><script>fetch("http://127.0.0.1:${foreign.port}/beacon")</script></body>`,
+                `<img src="logo.svg"><script>fetch("http://127.0.0.1:${foreign.port}/beacon");` +
+                // The `Fetch` domain never pauses a WebSocket handshake, so these two must be
+                // stopped by the proxy rules: neither may reach a loopback port of this host.
+                `try{new WebSocket("ws://127.0.0.1:${foreign.port}/ws-probe?secret=1")}catch(e){}` +
+                `try{new WebSocket("ws://localhost:${foreign.port}/ws-localhost-probe")}catch(e){}` +
+                `</script></body>`,
             );
             put(
               side,

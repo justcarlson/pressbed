@@ -371,7 +371,8 @@ const uploadOf =
             ...authHeader(api),
             "Content-Type": mimeType,
             "Content-Length": String(bytes),
-            "X-Pressbed-Version": String(job.version),
+            "X-Pressbed-Job": job.jobId,
+            "X-Pressbed-Worker": api.workerId,
             ...(size === undefined
               ? {}
               : {

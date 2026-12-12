@@ -368,13 +368,16 @@ export const completeJob = (
 // --- Derivatives --------------------------------------------------------------------------------
 
 export interface DerivativeInput {
+  /** The draft of the upload path. It must be the draft of the job. */
   readonly ref: string;
   readonly kind: DerivativeKind;
+  /** The running job that this upload belongs to, and the worker that holds its lease. */
+  readonly jobId: string;
+  readonly workerId: string;
   readonly body: ReadableStream<Uint8Array>;
   readonly mimeType: string | undefined;
   readonly width?: number | undefined;
   readonly height?: number | undefined;
-  readonly version?: number | undefined;
 }
 
 export interface StoredDerivative {
@@ -400,23 +403,79 @@ export const derivativeType = (
   return DERIVATIVE_TYPES[kind].includes(base) ? base : undefined;
 };
 
-/** Keep a derivative of a draft. The body is stored by hash, and a replaced blob loses its count. */
+/** The derivative kinds that each step makes. A step that is not here makes none. */
+const STEP_KINDS: Readonly<Record<string, ReadonlyArray<DerivativeKind>>> = {
+  thumb: ["poster", "thumb", "zip_card"],
+  site_shot: ["site_shot"],
+};
+
+/**
+ * The running job that may write `kind` for the draft at `ref`: the worker holds a live lease, the
+ * step makes this kind and the draft is neither trashed nor deleted. Anything else is a 409.
+ */
+const derivativeJob = (
+  ctx: DraftsCtx,
+  input: Pick<DerivativeInput, "ref" | "kind" | "jobId" | "workerId">,
+): Effect.Effect<JobRow, StoreError> =>
+  Effect.gen(function* () {
+    const job = yield* ctx.db.get<JobRow>(`SELECT ${JOB_COLUMNS} FROM ingest_jobs WHERE id = ?`, [
+      input.jobId,
+    ]);
+    if (job === undefined) {
+      return yield* new NotFoundError({ message: "No such job." });
+    }
+    const now = yield* nowSeconds;
+    if (job.status !== "running") {
+      return yield* new ConflictError({ message: "The job is not running.", code: "not_running" });
+    }
+    if (job.claimed_by !== input.workerId) {
+      return yield* new ConflictError({
+        message: "Another worker holds this job.",
+        code: "claimed_by_other",
+      });
+    }
+    if (job.claimed_at === null || Number(job.claimed_at) < now - LEASE_TTL_SECONDS) {
+      return yield* new ConflictError({
+        message: "The lease of this job ran out.",
+        code: "lease_expired",
+      });
+    }
+    if (!(STEP_KINDS[job.step] ?? []).includes(input.kind)) {
+      return yield* new ConflictError({
+        message: "This job does not make that derivative.",
+        code: "wrong_step",
+      });
+    }
+    const live = yield* ctx.db.get(
+      "SELECT 1 AS found FROM drafts WHERE draft_id = ? AND deleted_at IS NULL" +
+        " AND trashed_at IS NULL",
+      [job.draft_id],
+    );
+    if (live === undefined) {
+      return yield* new ConflictError({ message: "The draft is gone.", code: "draft_gone" });
+    }
+    const draft = yield* resolveDraft(ctx.db, input.ref);
+    if (draft === undefined || String(draft["draftId"]) !== job.draft_id) {
+      return yield* new ConflictError({
+        message: "The job belongs to another draft.",
+        code: "wrong_draft",
+      });
+    }
+    return job;
+  });
+
+/**
+ * Keep a derivative of a job's draft. The job names the draft and the version, and the worker must
+ * hold its lease. The body is stored by hash, and a replaced blob loses its count.
+ */
 export const putDerivative = (
   ctx: DraftsCtx,
   limits: ContentLimits,
   input: DerivativeInput,
 ): Effect.Effect<StoredDerivative, StoreError> =>
   Effect.gen(function* () {
-    const draft = yield* resolveDraft(ctx.db, input.ref);
-    if (
-      draft === undefined ||
-      truthy(draft["deletedAt"]) ||
-      (asString(draft["kind"]) ?? "doc") === "doc"
-    ) {
-      return yield* new NotFoundError({ message: "No such asset draft." });
-    }
-    const draftId = String(draft["draftId"]);
-    const version = input.version ?? asInt(draft["latestVersionNumber"]) ?? 1;
+    // Check before the body is read, so a refused upload stores nothing.
+    yield* derivativeJob(ctx, input);
     const mimeType = derivativeType(input.kind, input.mimeType);
     if (mimeType === undefined) {
       return yield* invalid("This derivative kind does not take that content type.");
@@ -428,13 +487,10 @@ export const putDerivative = (
       ctx.db.tx(
         Effect.gen(function* () {
           const now = yield* nowSeconds;
-          const live = yield* ctx.db.get(
-            "SELECT 1 AS found FROM drafts WHERE draft_id = ? AND deleted_at IS NULL",
-            [draftId],
-          );
-          if (live === undefined) {
-            return yield* new NotFoundError({ message: "No such asset draft." });
-          }
+          // The lease may have run out while the body came in.
+          const job = yield* derivativeJob(ctx, input);
+          const draftId = job.draft_id;
+          const version = Number(job.version);
           const old = yield* ctx.db.get<{ readonly sha256: string }>(
             "SELECT sha256 FROM draft_derivatives WHERE draft_id = ? AND version = ? AND kind = ?",
             [draftId, version, input.kind],

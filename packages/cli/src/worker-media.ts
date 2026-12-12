@@ -5,6 +5,7 @@
  * tool skips the step with a reason; it never fails the job. Tools run as argument lists, never
  * through a shell, and a processor owns no file outside the temp folder of its job.
  */
+import { isZipFile } from "@pressbed/core/archive";
 import { Effect, Option, Schema } from "effect";
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -205,8 +206,7 @@ const mimeOf = (job: Job): string => (job.mimeType ?? "").toLowerCase();
 const isVideo = (job: Job): boolean => mimeOf(job).startsWith("video/");
 const isAudio = (job: Job): boolean => mimeOf(job).startsWith("audio/");
 const isImage = (job: Job): boolean => mimeOf(job).startsWith("image/");
-const isZip = (job: Job): boolean =>
-  extensionOf(job.filename) === "zip" || mimeOf(job) === "application/zip";
+const isZip = (job: Job): boolean => isZipFile(job.filename, job.mimeType);
 const isText = (job: Job): boolean =>
   mimeOf(job).startsWith("text/") || TEXT_EXTENSIONS.has(extensionOf(job.filename));
 

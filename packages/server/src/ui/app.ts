@@ -671,7 +671,7 @@ export class LoadManifest extends Command.Service<LoadManifest>()("pressbed/ui/L
             const data = reply.data;
             const files =
               Predicate.isObject(data) && Array.isArray(data["files"]) ? data["files"] : null;
-            if (!reply.ok || files === null) return Msg.FailedFiles();
+            if (!reply.ok || files === null) return Msg.FailedFiles({ offset });
             return Msg.LoadedFiles({
               offset,
               total: Predicate.isObject(data)
@@ -879,6 +879,7 @@ const initialModel = (props: AppProps): Model => {
     zoom: 100,
     filesPage: 0,
     filesLoading: false,
+    filesFailedAt: -1,
     reindexing: false,
     siteState: "loading",
   };
@@ -1785,7 +1786,7 @@ export const ManagementApp = Html.component({
         if (viewer.files.length >= need) {
           return $.evolve({ filesPage: at });
         }
-        return $.evolve({ filesPage: at, filesLoading: true }).run(
+        return $.evolve({ filesPage: at, filesLoading: true, filesFailedAt: -1 }).run(
           LoadManifest.make({
             ref: viewer.ref,
             offset: viewer.files.length,
@@ -1796,18 +1797,41 @@ export const ManagementApp = Html.component({
       LoadedFiles: ($, { offset, files, total }) => {
         const viewer = $.model.viewer;
         if (viewer === null) return $.model;
+        // The list from the start replaces what is shown: the archive was indexed again.
+        if (offset === 0) {
+          return $.evolve({
+            filesLoading: false,
+            filesFailedAt: -1,
+            filesPage: 0,
+            viewer: { ...viewer, files, filesTotal: total },
+          });
+        }
         if (offset !== viewer.files.length) return $.evolve({ filesLoading: false });
         return $.evolve({
           filesLoading: false,
+          filesFailedAt: -1,
           viewer: { ...viewer, files: [...viewer.files, ...files], filesTotal: total },
         });
       },
-      FailedFiles: ($) =>
+      FailedFiles: ($, { offset }) =>
         $.evolve({
           filesLoading: false,
-          filesPage: Math.max(0, $.model.filesPage - 1),
-          notice: "Could not load more files. Try again.",
+          filesFailedAt: offset,
+          // A page that did not arrive steps the pager back to the rows that did.
+          filesPage: offset === 0 ? $.model.filesPage : Math.max(0, $.model.filesPage - 1),
+          notice: "Could not load the files. Try again.",
         }),
+      RetriedFiles: ($) => {
+        const viewer = $.model.viewer;
+        if (viewer === null || $.model.filesLoading || $.model.filesFailedAt < 0) return $.model;
+        return $.evolve({ filesLoading: true, filesFailedAt: -1, notice: "" }).run(
+          LoadManifest.make({
+            ref: viewer.ref,
+            offset: $.model.filesFailedAt,
+            csrf: $.props.chrome.csrf,
+          }),
+        );
+      },
       Reindex: ($) => {
         const viewer = $.model.viewer;
         if (viewer === null || !viewer.canEdit || $.model.reindexing) return $.model;
@@ -1839,17 +1863,16 @@ export const ManagementApp = Html.component({
         };
         // A ZIP opened while it was queued has no entry list: its probe has only just run. Read the
         // list again from the start now that the pipeline is done.
+        // The entries that are shown stay until the new ones arrive, so a failed read loses nothing.
         const finishedZip =
           status === "done" &&
           viewer.pipelineStatus !== "done" &&
-          (viewer.mimeType === "application/zip" ||
-            viewer.mimeType === "application/x-zip-compressed");
+          viewer.archive &&
+          !$.model.filesLoading;
         if (!finishedZip) return $.evolve({ viewer: next });
-        return $.evolve({
-          viewer: { ...next, files: [], filesTotal: 0 },
-          filesPage: 0,
-          filesLoading: true,
-        }).run(LoadManifest.make({ ref: viewer.ref, offset: 0, csrf: $.props.chrome.csrf }));
+        return $.evolve({ viewer: next, filesLoading: true, filesFailedAt: -1 }).run(
+          LoadManifest.make({ ref: viewer.ref, offset: 0, csrf: $.props.chrome.csrf }),
+        );
       },
       FinishedViewer: ($, { ok, previous }) =>
         ok

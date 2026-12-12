@@ -5,6 +5,7 @@
  * Port of `management_web`, `connect_page`, `mint_connect_code` and `web_theme` in
  * `tailplan_server.py`.
  */
+import { isZipFile } from "@pressbed/core/archive";
 import { normalizeTags, normalizeUserCode } from "@pressbed/core/schemas";
 import { Effect } from "effect";
 import { InvalidInput } from "../../store/errors.ts";
@@ -689,6 +690,7 @@ const viewerData = (
       description: asString(shown["description"]) ?? "",
       kind,
       mimeType: asString(shown["mimeType"]) ?? "",
+      archive: isZipFile(asString(draft["filename"]), asString(shown["mimeType"])),
       sizeBytes: count(shown["sizeBytes"]),
       sha256: asString(shown["sha256"]) ?? "",
       tags: owner ? ((shown["tags"] ?? []) as ReadonlyArray<string>) : [],

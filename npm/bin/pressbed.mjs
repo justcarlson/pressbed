@@ -71241,6 +71241,18 @@ import { createReadStream as createReadStream3, mkdtempSync as mkdtempSync3, rmS
 import { hostname as hostname3, tmpdir as tmpdir4 } from "node:os";
 import { join as join28 } from "node:path";
 
+// packages/core/src/archive.ts
+var ZIP_MIME_TYPES = /* @__PURE__ */ new Set([
+  "application/zip",
+  "application/x-zip-compressed"
+]);
+var extensionOf5 = (filename) => {
+  const name = filename ?? "";
+  const dot = name.lastIndexOf(".");
+  return dot <= 0 ? "" : name.slice(dot + 1).toLowerCase();
+};
+var isZipFile = (filename, mimeType) => extensionOf5(filename) === "zip" || ZIP_MIME_TYPES.has((mimeType ?? "").toLowerCase());
+
 // packages/cli/src/worker-media.ts
 import { randomBytes as randomBytes5 } from "node:crypto";
 import { spawn as spawn2 } from "node:child_process";
@@ -71482,21 +71494,21 @@ var brief = (text2) => text2.replace(/\s+/gu, " ").trim().slice(0, 300);
 var TEXT_EXTENSIONS2 = new Set(
   "txt md json csv xml yaml yml html js ts py sh log".split(" ")
 );
-var extensionOf5 = (filename) => {
+var extensionOf6 = (filename) => {
   const name = filename ?? "";
   const dot = name.lastIndexOf(".");
   return dot <= 0 ? "" : name.slice(dot + 1).toLowerCase();
 };
 var safeExtension = (filename) => {
-  const extension = extensionOf5(filename);
+  const extension = extensionOf6(filename);
   return /^[a-z0-9]{1,8}$/u.test(extension) ? `.${extension}` : "";
 };
 var mimeOf = (job) => (job.mimeType ?? "").toLowerCase();
 var isVideo = (job) => mimeOf(job).startsWith("video/");
 var isAudio = (job) => mimeOf(job).startsWith("audio/");
 var isImage = (job) => mimeOf(job).startsWith("image/");
-var isZip = (job) => extensionOf5(job.filename) === "zip" || mimeOf(job) === "application/zip";
-var isText = (job) => mimeOf(job).startsWith("text/") || TEXT_EXTENSIONS2.has(extensionOf5(job.filename));
+var isZip = (job) => isZipFile(job.filename, job.mimeType);
+var isText = (job) => mimeOf(job).startsWith("text/") || TEXT_EXTENSIONS2.has(extensionOf6(job.filename));
 var compact2 = (found) => Object.fromEntries(Object.entries(found).filter(([, value3]) => value3 !== void 0));
 var numberOf = (value3) => {
   const parsed = typeof value3 === "number" ? value3 : Number(strOf(value3) ?? Number.NaN);

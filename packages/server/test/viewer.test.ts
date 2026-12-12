@@ -117,6 +117,31 @@ describe("the file viewer and preferences", () => {
       }),
     );
 
+    it.effect(
+      "tells the page that a .zip sent as octet-stream is an archive, as the worker does",
+      () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const cookie = yield* signIn(server);
+          const zip = yield* putFile(
+            server,
+            sample(300, 3),
+            "application/octet-stream",
+            "bundle.zip",
+          );
+          const other = yield* putFile(
+            server,
+            sample(300, 4),
+            "application/octet-stream",
+            "blob.bin",
+          );
+          const read = (id: string) =>
+            send(server, `/f/${id}`, { accept: HTML, token: null, headers: { Cookie: cookie } });
+          assert.include((yield* read(zip)).text, '"archive":true');
+          assert.include((yield* read(other)).text, '"archive":false');
+        }),
+    );
+
     it.effect("keeps the pages of a draft out of the viewer and a missing ref a 404", () =>
       Effect.gen(function* () {
         const server = yield* Server;

@@ -179,6 +179,8 @@ export const Model = Schema.Struct({
   /** The manifest page shown, from 0. */
   filesPage: Schema.Number,
   filesLoading: Schema.Boolean,
+  /** The offset of the file-list request that failed, or -1 when none did: what "Try again" asks for. */
+  filesFailedAt: Schema.Number,
   reindexing: Schema.Boolean,
   /** The live site frame: waiting for it, shown, or given up (the screenshot shows instead). */
   siteState: Schema.Literals(["loading", "ready", "failed"]),
@@ -331,7 +333,8 @@ export const Msg = UiSchema.TaggedEnum({
     files: Schema.Array(ManifestEntry),
     total: Schema.Number,
   },
-  FailedFiles: {},
+  FailedFiles: { offset: Schema.Number },
+  RetriedFiles: {},
   Reindex: {},
   Reindexed: { ok: Schema.Boolean },
   /** The pipeline of the open file moved: what the page fetched while it was working. */

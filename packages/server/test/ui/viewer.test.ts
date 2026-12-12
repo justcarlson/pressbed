@@ -6,7 +6,8 @@ import { TestClock } from "effect/testing";
 import { HtmlLocator, HtmlPlay, ssr } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { ManagementApp } from "../../src/ui/app.ts";
-import { Browser } from "../../src/ui/browser.ts";
+import { isZipFile } from "@pressbed/core/archive";
+import { Browser, type DetailedJson } from "../../src/ui/browser.ts";
 import type { AppProps, ViewerData } from "../../src/ui/model.ts";
 import { viewerProps } from "../../src/ui/session.ts";
 import { chrome, makeCalls, recordingBrowser, type RecordingBrowserOptions } from "./support.ts";
@@ -18,6 +19,7 @@ const base: ViewerData = {
   description: "",
   kind: "media",
   mimeType: "video/mp4",
+  archive: false,
   sizeBytes: 5_242_880,
   sha256: "a".repeat(64),
   tags: ["demo"],
@@ -51,7 +53,11 @@ const base: ViewerData = {
 };
 
 const props = (patch: Partial<ViewerData> = {}): AppProps =>
-  viewerProps(chrome(), { ...base, ...patch });
+  viewerProps(chrome(), {
+    ...base,
+    archive: isZipFile("", patch.mimeType),
+    ...patch,
+  });
 
 const render = (value: AppProps) =>
   ssr(ManagementApp, value).pipe(Effect.provide(Browser.layerServer), Effect.scoped);
@@ -66,6 +72,55 @@ const mount = (value: AppProps, calls = makeCalls(), options: RecordingBrowserOp
   HtmlPlay.make(ManagementApp, value).pipe(
     Effect.provide(recordingBrowser(calls, undefined, undefined, options)),
   );
+
+const filesReply = (total: number, paths: ReadonlyArray<string>): DetailedJson => ({
+  ok: true,
+  status: 200,
+  data: { ok: true, total, files: paths.map((path) => ({ path, sizeBytes: 0 })) },
+});
+
+const filesCalls = (calls: ReturnType<typeof makeCalls>) =>
+  calls.apis.filter((call) => call.includes("/files"));
+
+const FILES_FAILED: DetailedJson = { ok: false, status: 500, data: { ok: false } };
+
+/** A ZIP page opened while its pipeline runs: the first poll says Done, then `files` answers. */
+const openWhileRunning = (
+  calls: ReturnType<typeof makeCalls>,
+  patch: Partial<ViewerData>,
+  files: (nth: number) => Effect.Effect<DetailedJson>,
+) => {
+  let asked = 0;
+  return HtmlPlay.make(
+    ManagementApp,
+    props({
+      kind: "media",
+      mimeType: "application/zip",
+      pipelineStatus: "running",
+      pipelineDone: 1,
+      pipelineTotal: 4,
+      autoSummary: "",
+      posterUrl: "",
+      ...patch,
+    }),
+  ).pipe(
+    Effect.provide(
+      recordingBrowser(calls, undefined, undefined, {
+        apiEffect: (_method, path) => {
+          if (!path.includes("/files")) {
+            return Effect.succeed<DetailedJson>({
+              ok: true,
+              status: 200,
+              data: { draft: { pipelineStatus: "done", pipelineDone: 4, pipelineTotal: 4 } },
+            });
+          }
+          asked += 1;
+          return files(asked);
+        },
+      }),
+    ),
+  );
+};
 
 layer(TestHost.layer(), { buildPerTest: true })("file viewer SSR", (it) => {
   it.effect("draws a video with a speed selector, a poster, prev/next and the inspector", () =>
@@ -443,6 +498,73 @@ layer(TestHost.layer(), { buildPerTest: true })("file viewer interactions", (it)
       yield* TestHost.settle;
       yield* play.expect(Locator.text("assets/file-002.txt")).toExist();
       assert.include(calls.apis, "GET /api/drafts/clip/files?offset=0&limit=64");
+    }),
+  );
+
+  it.effect("reads the entries of a .zip sent as octet-stream when its pipeline finishes", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* openWhileRunning(
+        calls,
+        { mimeType: "application/octet-stream", archive: true, files: [], filesTotal: 0 },
+        () => Effect.succeed(filesReply(2, ["inner/a.txt", "inner/b.txt"])),
+      );
+      yield* TestClock.adjust("2 seconds");
+      yield* TestHost.settle;
+      yield* play.expect(Locator.text("inner/b.txt")).toExist();
+      assert.deepStrictEqual(filesCalls(calls), ["GET /api/drafts/clip/files?offset=0&limit=64"]);
+    }),
+  );
+
+  it.effect("keeps the old entries on screen until the reindexed list arrives", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* openWhileRunning(calls, { files: names(3), filesTotal: 3 }, () =>
+        Effect.sleep("30 seconds").pipe(Effect.as(filesReply(2, ["new/a.txt", "new/b.txt"]))),
+      );
+      yield* TestClock.adjust("2 seconds");
+      yield* TestHost.settle;
+      // The request is still out: the list that was there has not gone.
+      yield* play.expect(Locator.text("assets/file-000.txt")).toExist();
+      yield* TestClock.adjust("30 seconds");
+      yield* TestHost.settle;
+      yield* play.expect(Locator.text("new/b.txt")).toExist();
+      yield* play.expect(Locator.text("assets/file-000.txt")).toBeAbsent();
+    }),
+  );
+
+  it.effect("keeps the old entries when the reindexed list fails, and retries on request", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* openWhileRunning(calls, { files: names(3), filesTotal: 3 }, (nth) =>
+        Effect.succeed(nth === 1 ? FILES_FAILED : filesReply(2, ["new/a.txt", "new/b.txt"])),
+      );
+      yield* TestClock.adjust("2 seconds");
+      yield* TestHost.settle;
+      yield* play.expect(Locator.text("assets/file-000.txt")).toExist();
+      yield* play.click(HtmlLocator.role("button", { name: "Try again" }));
+      yield* TestHost.settle;
+      yield* play.expect(Locator.text("new/b.txt")).toExist();
+      yield* play.expect(Locator.text("assets/file-000.txt")).toBeAbsent();
+      yield* play.expect(HtmlLocator.role("button", { name: "Try again" })).toBeAbsent();
+      assert.deepStrictEqual(filesCalls(calls), [
+        "GET /api/drafts/clip/files?offset=0&limit=64",
+        "GET /api/drafts/clip/files?offset=0&limit=64",
+      ]);
+    }),
+  );
+
+  it.effect("offers a retry when a ZIP opened while queued fails to list its entries", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* openWhileRunning(calls, { files: [], filesTotal: 0 }, (nth) =>
+        Effect.succeed(nth === 1 ? FILES_FAILED : filesReply(1, ["only/one.txt"])),
+      );
+      yield* TestClock.adjust("2 seconds");
+      yield* TestHost.settle;
+      yield* play.click(HtmlLocator.role("button", { name: "Try again" }));
+      yield* TestHost.settle;
+      yield* play.expect(Locator.text("only/one.txt")).toExist();
     }),
   );
 });

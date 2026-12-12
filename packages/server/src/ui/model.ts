@@ -450,6 +450,8 @@ export const ViewerData = Schema.Struct({
   description: Schema.String,
   kind: Schema.String,
   mimeType: Schema.String,
+  /** A ZIP by the worker's rule (the `.zip` name or a ZIP type): its entry list is indexed. */
+  archive: Schema.Boolean,
   sizeBytes: Schema.Number,
   sha256: Schema.String,
   tags: Schema.Array(Schema.String),

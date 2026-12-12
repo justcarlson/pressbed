@@ -45,8 +45,7 @@ export const shapeOf = (viewer: ViewerData): Shape =>
         ? "audio"
         : viewer.mimeType.startsWith("image/")
           ? "image"
-          : viewer.mimeType === "application/zip" ||
-              viewer.mimeType === "application/x-zip-compressed"
+          : viewer.archive
             ? "archive"
             : "file";
 
@@ -428,7 +427,8 @@ export const manifestSlice = (viewer: ViewerData, page: number) =>
   viewer.files.slice(page * MANIFEST_PAGE, (page + 1) * MANIFEST_PAGE);
 
 const files = (h: H, model: Model, viewer: ViewerData) => {
-  if (viewer.filesTotal === 0) return undefined;
+  const failed = model.filesFailedAt >= 0;
+  if (viewer.filesTotal === 0 && !failed) return undefined;
   const pages = Math.max(1, Math.ceil(viewer.filesTotal / MANIFEST_PAGE));
   const page = Math.min(model.filesPage, pages - 1);
   const shown = manifestSlice(viewer, page);
@@ -452,6 +452,14 @@ const files = (h: H, model: Model, viewer: ViewerData) => {
             ),
         ),
         model.filesLoading ? h.li.class("pb-files-row pb-muted").children("Loading…") : undefined,
+        failed && !model.filesLoading
+          ? h.li
+              .class("pb-files-row pb-muted")
+              .children(
+                "The files did not load. ",
+                Button(h, { size: "sm", onPress: Msg.RetriedFiles() }).children("Try again"),
+              )
+          : undefined,
       ),
     pages > 1
       ? h.div.class("pb-files-pager").children(

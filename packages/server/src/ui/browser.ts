@@ -158,8 +158,10 @@ export interface BrowserApi {
   readonly selectText: (selector: string) => Effect.Effect<void>;
   readonly navigate: (href: string) => Effect.Effect<void>;
   /**
-   * Reach `url` with a request that reads nothing back (`no-cors`): `true` when something answers,
-   * `false` when the connection is refused or the host is unknown. A framed page fires `load` for
+   * Ask `url` for its page: `true` when it answers with a success status, `false` when the
+   * connection is refused, the host is unknown or the answer is an error (a proxy's 502 too). The
+   * site listener allows a cross-origin read, so the status is known; an answer that does not allow
+   * it (a proxy's error page) fails the read, and so counts as down. A framed page fires `load` for
    * the browser's own error page too, so only this tells a live site from a dead one.
    */
   readonly probe: (url: string) => Effect.Effect<boolean>;
@@ -360,13 +362,14 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
         }),
       probe: (url) =>
         attempt(async () => {
-          await fetch(url, {
-            mode: "no-cors",
+          const response = await fetch(url, {
+            mode: "cors",
             cache: "no-store",
             credentials: "omit",
             referrerPolicy: "no-referrer",
           });
-          return true;
+          void response.body?.cancel();
+          return response.ok;
         }, false),
       replaceUrl: (path) =>
         Effect.sync(() => {

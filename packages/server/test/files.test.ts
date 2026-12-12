@@ -234,28 +234,40 @@ describe("files and media", () => {
       }),
     );
 
-    it.effect("trashes, restores and purges a file, and revokes nothing it must keep", () =>
+    it.effect("trashes, restores and purges a file by slug and keeps a leased blob on sweep", () =>
       Effect.gen(function* () {
         const server = yield* Server;
         const data = sample(128, 17);
-        const id = yield* putFile(server, data, "image/png", "gone.png");
-        const trashed = yield* api(server, `/api/drafts/${id}/trash`, { json: {} });
+        const stored = yield* storeBlob(server, data, "image/png");
+        assert.strictEqual(stored.status, 200);
+        const made = yield* commit(server, {
+          sha256: sha256(data),
+          filename: "gone.png",
+          slug: "gone-slug",
+          visibility: "private",
+        });
+        assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+        const trashed = yield* api(server, "/api/drafts/gone-slug/trash", { json: {} });
         assert.strictEqual(trashed.status, 200, JSON.stringify(trashed.body));
-        assert.strictEqual((yield* get(server, `/f/${id}`)).status, 404);
-        const restored = yield* api(server, `/api/drafts/${id}/restore`, { json: {} });
-        assert.strictEqual(restored.status, 200);
-        const back = yield* get(server, `/f/${id}`);
+        assert.strictEqual((yield* get(server, "/f/gone-slug")).status, 404);
+        const restored = yield* api(server, "/api/drafts/gone-slug/restore", { json: {} });
+        assert.strictEqual(restored.status, 200, JSON.stringify(restored.body));
+        const back = yield* get(server, "/f/gone-slug");
         assert.isTrue(same(back.bytes, data));
-        const purged = yield* api(server, `/api/drafts/${id}/purge`, { method: "DELETE" });
+        assert.strictEqual(
+          (yield* api(server, "/api/drafts/gone-slug/trash", { json: {} })).status,
+          200,
+        );
+        const purged = yield* api(server, "/api/drafts/gone-slug/purge", { method: "DELETE" });
         assert.strictEqual(purged.status, 200, JSON.stringify(purged.body));
-        assert.strictEqual((yield* get(server, `/f/${id}`)).status, 404);
+        assert.strictEqual((yield* get(server, "/f/gone-slug")).status, 404);
         const swept = yield* api(server, "/api/admin/sweep", { json: {} });
         assert.strictEqual(swept.status, 200, JSON.stringify(swept.body));
         // The sweep keeps a blob inside its grace window; the bytes stay until it ends.
-        const gone = yield* api(server, "/api/blobs/check", {
+        const kept = yield* api(server, "/api/blobs/check", {
           json: { blobs: [{ sha256: sha256(data), sizeBytes: 128 }] },
         });
-        assert.isArray(gone.body["present"]);
+        assert.deepStrictEqual(kept.body["present"], [sha256(data)]);
       }),
     );
 
@@ -290,17 +302,153 @@ describe("files and media", () => {
       }),
     );
 
-    it.effect("refuses an internet link for a file", () =>
+    it.effect("refuses cross-kind page uploads on a file and PUT blob writes when read-only", () =>
       Effect.gen(function* () {
         const server = yield* Server;
         const id = yield* putFile(server, sample(16, 2), "image/png", "private.png");
-        const res = yield* api(server, `/api/drafts/${id}/public-share`, { json: {} });
-        assert.include([404, 422], res.status);
-        assert.notStrictEqual(res.status, 200);
-        assert.notStrictEqual(res.status, 201);
+        const crossKind = yield* api(server, "/api/uploads", {
+          json: { draftId: id, title: "Wrong", html: "<p>no</p>" },
+        });
+        assert.strictEqual(crossKind.status, 409, JSON.stringify(crossKind.body));
+        assert.strictEqual(crossKind.body["code"], "kind_mismatch");
+
+        const frozen = yield* api(server, "/api/admin/read-only", { json: { readOnly: true } });
+        assert.strictEqual(frozen.status, 200);
+        yield* Effect.gen(function* () {
+          const blocked = yield* storeBlob(server, sample(19, 3), "image/png");
+          assert.strictEqual(blocked.status, 503, JSON.stringify(blocked.body));
+          assert.strictEqual(blocked.body["code"], "read_only");
+        }).pipe(
+          Effect.ensuring(
+            api(server, "/api/admin/read-only", { json: { readOnly: false } }).pipe(Effect.ignore),
+          ),
+        );
       }),
     );
   });
+});
+
+describe("file GC and RBAC boundaries", () => {
+  it.live("deletes an unreferenced blob after its grace window expires", () =>
+    Effect.gen(function* () {
+      const server = yield* Server;
+      const data = sample(64, 31);
+      const id = yield* putFile(server, data, "image/png", "gc.png");
+      assert.strictEqual((yield* api(server, `/api/drafts/${id}/trash`, { json: {} })).status, 200);
+      assert.strictEqual(
+        (yield* api(server, `/api/drafts/${id}/purge`, { method: "DELETE" })).status,
+        200,
+      );
+      yield* Effect.sleep(2200);
+      const swept = yield* api(server, "/api/admin/sweep", { json: {} });
+      assert.strictEqual(swept.status, 200, JSON.stringify(swept.body));
+      const check = yield* api(server, "/api/blobs/check", {
+        json: { blobs: [{ sha256: sha256(data), sizeBytes: 64 }] },
+      });
+      assert.deepStrictEqual(check.body["missing"], [sha256(data)]);
+    }).pipe(Effect.provide(serverLayer({ args: ["--blob-gc-grace-seconds", "1"] }))),
+  );
+
+  it.live("blocks a viewer-only account from blob writes, upload sessions and worker keys", () =>
+    Effect.gen(function* () {
+      const server = yield* Server;
+      const viewerHeaders = {
+        "Tailscale-User-Login": "viewer@example.com",
+        "Tailscale-User-Name": "Viewer",
+      };
+      const signInPage = yield* send(server, "/auth/sign-in", {
+        proxy: true,
+        accept: "text/html",
+        token: null,
+        headers: viewerHeaders,
+      });
+      const signedIn = yield* send(server, "/auth/sign-in", {
+        proxy: true,
+        method: "POST",
+        accept: "text/html",
+        token: null,
+        body: new URLSearchParams({
+          csrf: csrfOf(signInPage.text),
+          method: "tailscale",
+          next: "/cli/auth",
+        }).toString(),
+        headers: {
+          ...viewerHeaders,
+          "Content-Type": "application/x-www-form-urlencoded",
+          Cookie: firstCookie(signInPage),
+        },
+      });
+      const sessionCookie = firstCookie(signedIn);
+      const cliAuth = yield* send(server, "/cli/auth", {
+        proxy: true,
+        accept: "text/html",
+        token: null,
+        headers: { ...viewerHeaders, Cookie: sessionCookie },
+      });
+      const csrf = /"csrf":"([^"]+)"/.exec(cliAuth.text)?.[1] ?? "";
+      const created = yield* send(server, "/cli/auth/keys", {
+        proxy: true,
+        method: "POST",
+        accept: "text/html",
+        token: null,
+        body: new URLSearchParams({ csrf, name: "viewer-key" }).toString(),
+        headers: {
+          ...viewerHeaders,
+          "Content-Type": "application/x-www-form-urlencoded",
+          Cookie: sessionCookie,
+        },
+      });
+      const tokenMatch = /\b(?:pb|tp|td|pbd)_[A-Za-z0-9_-]{16,}\b/.exec(created.text);
+      assert.isNotNull(tokenMatch, "viewer key token should appear once");
+      const viewerKey = tokenMatch?.[0] ?? "";
+      const data = sample(20, 9);
+      const hash = sha256(data);
+
+      assert.strictEqual(
+        (yield* api(server, `/api/blobs/${hash}`, {
+          method: "PUT",
+          token: viewerKey,
+          bytes: data,
+          headers: { "Content-Type": "application/octet-stream" },
+        })).status,
+        403,
+      );
+      assert.strictEqual(
+        (yield* api(server, "/api/blobs/check", {
+          token: viewerKey,
+          json: { blobs: [{ sha256: hash, sizeBytes: data.length }] },
+        })).status,
+        403,
+      );
+      assert.strictEqual(
+        (yield* api(server, "/api/uploads/sessions", {
+          token: viewerKey,
+          json: { sha256: hash, totalBytes: data.length, mimeType: "application/octet-stream" },
+        })).status,
+        403,
+      );
+      assert.strictEqual(
+        (yield* api(server, "/api/api-keys", {
+          token: viewerKey,
+          json: { name: "escalated-worker", scope: "worker" },
+        })).status,
+        403,
+      );
+    }).pipe(
+      Effect.provide(
+        serverLayer({
+          files: {
+            "rbac.json": JSON.stringify({
+              legacy_workspace: "owner",
+              default_workspace: "team",
+              rules: [{ match: { email: "viewer@example.com" }, workspaces: { team: "viewer" } }],
+            }),
+          },
+          args: ["--rbac-policy-file", "{dir}/rbac.json", "--trust-tailscale-identity"],
+        }),
+      ),
+    ),
+  );
 });
 
 describe("file expiry", () => {

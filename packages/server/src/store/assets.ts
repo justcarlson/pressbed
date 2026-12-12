@@ -91,28 +91,35 @@ export const checkBlobs = (
   ctx: DraftsCtx,
   specs: ReadonlyArray<BlobSpec>,
 ): Effect.Effect<BlobCheck, StorageError> =>
-  Effect.gen(function* () {
-    const now = yield* nowSeconds;
-    const present: Array<string> = [];
-    const missing: Array<string> = [];
-    for (const spec of specs) {
-      const row = yield* ctx.db.get<BlobRow>(
-        "SELECT size_bytes FROM content_blobs WHERE sha256 = ?",
-        [spec.sha256],
-      );
-      const stored = yield* ctx.blobs.head(blobKey(spec.sha256));
-      if (row !== undefined && stored !== undefined && Number(row.size_bytes) === spec.sizeBytes) {
-        yield* ctx.db.run(
-          "UPDATE content_blobs SET leased_until = MAX(leased_until, ?) WHERE sha256 = ?",
-          [now + LEASE_SECONDS, spec.sha256],
+  ctx.writeLock.withPermit(
+    Effect.gen(function* () {
+      const now = yield* nowSeconds;
+      const present: Array<string> = [];
+      const missing: Array<string> = [];
+      for (const spec of specs) {
+        const row = yield* ctx.db.get<BlobRow>(
+          "SELECT size_bytes FROM content_blobs WHERE sha256 = ?",
+          [spec.sha256],
         );
-        present.push(spec.sha256);
-      } else {
-        missing.push(spec.sha256);
+        const stored = yield* ctx.blobs.head(blobKey(spec.sha256));
+        if (
+          row !== undefined &&
+          stored !== undefined &&
+          Number(row.size_bytes) === spec.sizeBytes &&
+          stored.size === spec.sizeBytes
+        ) {
+          yield* ctx.db.run(
+            "UPDATE content_blobs SET leased_until = MAX(leased_until, ?) WHERE sha256 = ?",
+            [now + LEASE_SECONDS, spec.sha256],
+          );
+          present.push(spec.sha256);
+        } else {
+          missing.push(spec.sha256);
+        }
       }
-    }
-    return { present, missing };
-  });
+      return { present, missing };
+    }),
+  );
 
 const usedBytes = (db: Db): Effect.Effect<number, StorageError> =>
   Effect.map(
@@ -162,6 +169,10 @@ export const registerBlob = (
         });
       }
       const now = yield* nowSeconds;
+      const lease =
+        limits.blobGcGraceSeconds > 0
+          ? Math.min(LEASE_SECONDS, limits.blobGcGraceSeconds)
+          : LEASE_SECONDS;
       const known = yield* ctx.db.get("SELECT 1 AS found FROM content_blobs WHERE sha256 = ?", [
         blob.sha256,
       ]);
@@ -174,13 +185,13 @@ export const registerBlob = (
         yield* ctx.db.run(
           "INSERT INTO content_blobs (sha256, size_bytes, mime_type, ref_count, leased_until," +
             " created_at) VALUES (?, ?, ?, 0, ?, ?)",
-          [blob.sha256, blob.size, blob.mimeType, now + LEASE_SECONDS, now],
+          [blob.sha256, blob.size, blob.mimeType, now + lease, now],
         );
       } else {
         yield* ctx.db.run(
           "UPDATE content_blobs SET leased_until = MAX(leased_until, ?)," +
             " mime_type = COALESCE(mime_type, ?) WHERE sha256 = ?",
-          [now + LEASE_SECONDS, blob.mimeType, blob.sha256],
+          [now + lease, blob.mimeType, blob.sha256],
         );
       }
       return { sha256: blob.sha256, sizeBytes: blob.size };

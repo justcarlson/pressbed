@@ -286,15 +286,9 @@ const storeFile = (
     return { sha256, size, sent: true };
   });
 
-const putPayload = (
-  parsed: Parsed,
-  name: string,
-  stored: Stored,
-  mime: string,
-): Effect.Effect<Rec, Failure> =>
+const putPayload = (parsed: Parsed, name: string, mime: string): Effect.Effect<Rec, Failure> =>
   Effect.gen(function* () {
     const payload: Record<string, unknown> = {
-      sha256: stored.sha256,
       filename: name,
       mimeType: mime,
     };
@@ -335,9 +329,10 @@ const putCommand = (ctx: Ctx, parsed: Parsed): Effect.Effect<number, Failure | N
       if (!isFile(file)) return yield* configFailure(`${source} is not a file.`, EXIT_USAGE);
       const name = spooled === undefined ? basename(file) : (one(parsed, "title") ?? "stdin");
       const mime = one(parsed, "mime") ?? mimeFor(name);
+      const basePayload = yield* putPayload(parsed, name, mime);
       const token = yield* tokenFor(ctx, base, false);
       const stored = yield* storeFile(ctx, base, token, file, mime);
-      const payload = yield* putPayload(parsed, name, stored, mime);
+      const payload = { sha256: stored.sha256, ...basePayload };
       const made = yield* makeRequest(
         ctx,
         base,

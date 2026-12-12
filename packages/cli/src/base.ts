@@ -515,8 +515,8 @@ export const parseDraftRef = (value: string, baseUrl?: string): Effect.Effect<st
       const tail = draftTail(value, url, baseUrl);
       if (!isStr(tail)) return yield* tail;
       const found =
-        /^\/d\/([^/]+)/u.exec(tail) ??
-        (baseUrl === undefined ? /(?:^|\/)d\/([^/]+)/u.exec(tail) : null);
+        /^\/[df]\/([^/]+)/u.exec(tail) ??
+        (baseUrl === undefined ? /(?:^|\/)[df]\/([^/]+)/u.exec(tail) : null);
       if (found === null) return yield* configFailure(`${value} is not a Pressbed draft URL.`);
       ref = found[1] ?? "";
     }

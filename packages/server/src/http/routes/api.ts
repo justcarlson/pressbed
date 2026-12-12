@@ -471,6 +471,13 @@ export const managementApi = (
       if (scope !== undefined && scope !== null && typeof scope !== "string") {
         return jsonError(400, "scope must be ro, rw or worker.");
       }
+      if (
+        scope === "worker" &&
+        who["apiKeyId"] !== "bootstrap" &&
+        who["instanceRole"] !== "admin"
+      ) {
+        return yield* new PermissionDenied({ message: "Admin role required for a worker key." });
+      }
       const created = yield* store.createKey(
         accountId,
         asString(payload["name"]),

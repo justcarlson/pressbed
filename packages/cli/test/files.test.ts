@@ -8,7 +8,7 @@ import { Effect } from "effect";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { send } from "../../server/test/support/blackbox.ts";
+import { api, send } from "../../server/test/support/blackbox.ts";
 import { Cli, cliLayer, exec, field, isRecord, observe, put, TOKEN } from "./support/cli.ts";
 import type { Result, RunOptions } from "./support/cli.ts";
 
@@ -146,7 +146,8 @@ describe("cli file commands", () => {
     it.effect("refuses bad input before it sends a byte", () =>
       Effect.gen(function* () {
         const side = yield* Cli;
-        put(side, "tiny.png", sample(64, 3));
+        const tiny = sample(64, 3);
+        put(side, "tiny.png", tiny);
         assert.strictEqual((yield* run(["put", "missing.png"])).code, 2);
         assert.strictEqual(
           (yield* run(["put", "tiny.png", "--draft", "--visibility", "link"])).code,
@@ -154,6 +155,10 @@ describe("cli file commands", () => {
         );
         assert.strictEqual((yield* run(["put", "tiny.png", "--visibility", "nobody"])).code, 2);
         assert.strictEqual((yield* run(["put", "tiny.png", "--slug", "A"])).code, 2);
+        const check = yield* api(side.server, "/api/blobs/check", {
+          json: { blobs: [{ sha256: sha256(tiny), sizeBytes: tiny.length }] },
+        });
+        assert.deepStrictEqual(check.body["missing"], [sha256(tiny)]);
         assert.strictEqual((yield* run(["get", "../etc"])).code, 2);
         assert.strictEqual((yield* run(["get", "zzzzzzzzzzzz", "-o", "none.bin"])).code, 1);
         assert.deepStrictEqual(
@@ -175,31 +180,33 @@ describe("cli file commands", () => {
       }),
     );
 
-    it.effect("trashes, restores and purges a file", () =>
+    it.effect("trashes, restores and purges a file by slug and by /f/ URL", () =>
       Effect.gen(function* () {
         const side = yield* Cli;
         const data = sample(2048, 41);
         put(side, "gone.png", data);
-        const sent = yield* run(["put", "gone.png", "--json", "--draft"]);
-        const id = text(draftOf(sent)["draftId"]);
+        const sent = yield* run(["put", "gone.png", "--slug", "gone-cli", "--json", "--draft"]);
+        const draft = draftOf(sent);
+        const id = text(draft["draftId"]);
+        const publicUrl = text(draft["publicUrl"]);
         const served = (): Effect.Effect<number> =>
           Effect.map(send(side.server, `/f/${id}`, { accept: "*/*" }), (res) => res.status);
         assert.strictEqual(yield* served(), 200);
 
-        const trashed = yield* run(["trash", id]);
+        const trashed = yield* run(["trash", publicUrl]);
         assert.strictEqual(trashed.code, 0, trashed.stderr);
         assert.strictEqual(yield* served(), 404);
         assert.strictEqual((yield* run(["get", id, "-o", "trashed.png"])).code, 1);
 
-        const restored = yield* run(["restore", id]);
+        const restored = yield* run(["restore", "gone-cli"]);
         assert.strictEqual(restored.code, 0, restored.stderr);
         assert.strictEqual(yield* served(), 200);
 
-        assert.strictEqual((yield* run(["trash", id])).code, 0);
-        const purged = yield* run(["purge", id]);
+        assert.strictEqual((yield* run(["trash", "gone-cli"])).code, 0);
+        const purged = yield* run(["purge", publicUrl]);
         assert.strictEqual(purged.code, 0, purged.stderr);
         assert.strictEqual(yield* served(), 404);
-        assert.strictEqual((yield* run(["restore", id])).code, 1);
+        assert.strictEqual((yield* run(["restore", "gone-cli"])).code, 1);
       }),
     );
 

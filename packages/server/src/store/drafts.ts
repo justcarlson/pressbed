@@ -294,6 +294,7 @@ export const resolveDraft = (
       [`draft_id = ?${visible}`, ref],
       [`draft_id = ?${visible}`, lowered],
       [`${LIVE_SQL} AND slug = ?`, lowered],
+      ...(includeTrashed ? ([["deleted_at IS NULL AND slug = ?", lowered]] as const) : []),
     ] as const;
     for (const [where, param] of lookups) {
       const found = yield* selectDraft(db, where, [param]);

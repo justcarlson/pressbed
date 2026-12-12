@@ -67990,7 +67990,7 @@ var parseDraftRef2 = (value3, baseUrl2) => Effect_exports.gen(function* () {
     if (url === void 0) return yield* configFailure(`Not a valid URL: ${value3}`);
     const tail2 = draftTail(value3, url, baseUrl2);
     if (!isStr(tail2)) return yield* tail2;
-    const found = /^\/d\/([^/]+)/u.exec(tail2) ?? (baseUrl2 === void 0 ? /(?:^|\/)d\/([^/]+)/u.exec(tail2) : null);
+    const found = /^\/[df]\/([^/]+)/u.exec(tail2) ?? (baseUrl2 === void 0 ? /(?:^|\/)[df]\/([^/]+)/u.exec(tail2) : null);
     if (found === null) return yield* configFailure(`${value3} is not a Pressbed draft URL.`);
     ref2 = found[1] ?? "";
   }
@@ -70205,9 +70205,8 @@ var storeFile = (ctx2, base, token2, file2, mime) => Effect_exports.gen(function
   yield* request3({ path: `/api/uploads/sessions/${id2}/complete`, method: "POST", payload: {} });
   return { sha256: sha2563, size: size8, sent: true };
 });
-var putPayload = (parsed, name, stored, mime) => Effect_exports.gen(function* () {
+var putPayload = (parsed, name, mime) => Effect_exports.gen(function* () {
   const payload = {
-    sha256: stored.sha256,
     filename: name,
     mimeType: mime
   };
@@ -70246,9 +70245,10 @@ var putCommand = (ctx2, parsed) => Effect_exports.gen(function* () {
     if (!isFile3(file2)) return yield* configFailure(`${source} is not a file.`, EXIT_USAGE2);
     const name = spooled === void 0 ? basename4(file2) : one(parsed, "title") ?? "stdin";
     const mime = one(parsed, "mime") ?? mimeFor(name);
+    const basePayload = yield* putPayload(parsed, name, mime);
     const token2 = yield* tokenFor(ctx2, base, false);
     const stored = yield* storeFile(ctx2, base, token2, file2, mime);
-    const payload = yield* putPayload(parsed, name, stored, mime);
+    const payload = { sha256: stored.sha256, ...basePayload };
     const made = yield* makeRequest(
       ctx2,
       base

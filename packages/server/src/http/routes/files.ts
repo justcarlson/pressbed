@@ -15,8 +15,9 @@
 import { Clock, Effect, Predicate } from "effect";
 import { isSha256 } from "../../store/blob-store.ts";
 import type { ContentLimits } from "../../store/assets.ts";
-import { InvalidInput } from "../../store/errors.ts";
+import { InvalidInput, PermissionDenied } from "../../store/errors.ts";
 import type { StoreError } from "../../store/errors.ts";
+import { canPublish } from "../../store/rbac.ts";
 import { publicDraft } from "../../store/drafts.ts";
 import { asString } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
@@ -25,7 +26,7 @@ import type { ServerConfig } from "../config.ts";
 import { stop } from "../context.ts";
 import type { Ctx, Early, Reply, Who } from "../context.ts";
 import { failJson, json, rateLimited } from "../reply.ts";
-import { auditEvent } from "../session.ts";
+import { asIdentity, auditEvent } from "../session.ts";
 import { uploadSharing } from "./uploads.ts";
 
 const BLOB_RE = /^\/api\/blobs\/([0-9a-f]{64})$/;
@@ -178,6 +179,13 @@ const commitFileRoute = (
     return json(201, { ok: true, draft: publicDraft(commit.draft, ctx.baseUrl, 1) });
   });
 
+const requirePublish = (ctx: Ctx, who: Who): Effect.Effect<void, PermissionDenied> => {
+  const identity = asIdentity(who);
+  return identity !== null && canPublish(identity, ctx.shared.config.auth)
+    ? Effect.void
+    : Effect.fail(new PermissionDenied({ message: "You cannot publish files." }));
+};
+
 /** Serve one file API request, or give `undefined` when the path is not one of ours. */
 export const fileApi = (
   ctx: Ctx,
@@ -190,12 +198,14 @@ export const fileApi = (
     const accountId = String(who["accountId"]);
     const limits = limitsOf(ctx);
     if (method === "POST" && path === "/api/blobs/check") {
+      yield* requirePublish(ctx, who);
       const specs = yield* checkBody(yield* readControlBody(ctx));
       const result = yield* store.checkBlobs(specs);
       return json(200, { ok: true, present: result.present, missing: result.missing });
     }
     const blob = BLOB_RE.exec(path);
     if (blob !== null && method === "PUT") {
+      yield* requirePublish(ctx, who);
       yield* countedWrite(ctx, accountId);
       yield* checkLength(ctx, limits.maxBlobBytes);
       const stored = yield* store.putBlob(
@@ -207,6 +217,7 @@ export const fileApi = (
       return json(200, { ok: true, sha256: stored.sha256, sizeBytes: stored.sizeBytes });
     }
     if (method === "POST" && path === "/api/uploads/sessions") {
+      yield* requirePublish(ctx, who);
       const payload = yield* readControlBody(ctx);
       const sha256 = payload["sha256"];
       const total = payload["totalBytes"];
@@ -221,6 +232,7 @@ export const fileApi = (
     if (session !== null) {
       const id = session[1] ?? "";
       if (method === "PUT" && session[3] !== undefined) {
+        yield* requirePublish(ctx, who);
         yield* countedWrite(ctx, accountId);
         const part = yield* store.putUploadPart(
           accountId,
@@ -231,6 +243,7 @@ export const fileApi = (
         return json(200, { ok: true, ...part });
       }
       if (method === "POST" && session[2] === "complete") {
+        yield* requirePublish(ctx, who);
         const stored = yield* store.completeUpload(limits, accountId, id);
         return json(200, { ok: true, sha256: stored.sha256, sizeBytes: stored.sizeBytes });
       }

@@ -5,6 +5,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Layer, Option, Predicate, Schema } from "effect";
 import { HttpClient } from "effect/http";
+import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Audit } from "@pressbed/core/audit";
@@ -23,6 +24,7 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { MONTHLY_DEPLOY_BUDGET, canExternalShare } from "../src/http/public-share-contract.ts";
 import type { CreateOutcome, PublicShareShape } from "../src/http/public-share-contract.ts";
 import { managementApi } from "../src/http/routes/api.ts";
+import { contentLimits } from "../src/http/routes/files.ts";
 import { mayExternalShare } from "../src/http/routes/public-shares.ts";
 import { sharingPayload } from "../src/http/routes/sharing.ts";
 import { DASHBOARD_DRAFT_RE, DASHBOARD_PUBLIC_SHARE_RE } from "../src/http/security.ts";
@@ -303,6 +305,46 @@ describe("public share: RBAC", () => {
             path: "/api/drafts/nosuchdraft/public-shares",
           });
           assert.strictEqual(missing.status, 404);
+          // A file draft cannot have an internet link.
+          const bytes = new Uint8Array([1, 2, 3, 4]);
+          const hash = createHash("sha256").update(bytes).digest("hex");
+          yield* store.putBlob(
+            contentLimits(shared.config),
+            hash,
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.enqueue(bytes);
+                controller.close();
+              },
+            }),
+            "image/png",
+          );
+          const committed = yield* store.commitFile({
+            accountId: "local",
+            sha256: hash,
+            filename: "private.png",
+            title: "private.png",
+            description: null,
+            slug: null,
+            mimeType: "image/png",
+            tags: null,
+            workspace: null,
+            defaultWorkspace: null,
+            visibility: "private",
+            grants: null,
+            expiresAt: null,
+            agent: null,
+            source: null,
+            baseUrl: BASE,
+          });
+          const fileId = String(committed.draft?.["draftId"]);
+          const notPage = yield* call(shared, {
+            method: "POST",
+            path: `/api/drafts/${fileId}/public-shares`,
+            body: { mode: "e2ee" },
+          });
+          assert.strictEqual(notPage.status, 422);
+          assert.strictEqual(decode(notPage)["code"], "not_a_page");
         }),
       );
       yield* withWorld(

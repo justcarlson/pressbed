@@ -21,6 +21,7 @@ import { html, jsonError, prefixOf, signInRedirect, urlOrigin, urlScheme } from 
 import {
   VIEW_TOKEN_TTL,
   constantTimeEqual,
+  parseCookieValues,
   parseCookies,
   purposeSecret,
   readSigned,
@@ -44,14 +45,65 @@ const asDoc = (value: unknown): Doc =>
 
 // --- Cookies and keys --------------------------------------------------------------------------
 
+/** All `Cookie` header lines joined per RFC 9110, or `undefined` when absent. */
+const allCookieHeaders = (ctx: Ctx): string | undefined => {
+  const all = ctx.headerAll("Cookie");
+  return all.length === 0 ? undefined : all.join("; ");
+};
+
 /** The cookie `name`, else the non-empty legacy cookie `legacy`, else `""`. */
 export const cookieValue = (ctx: Ctx, name: string, legacy?: string): string => {
-  const cookies = parseCookies(ctx.header("Cookie"));
+  const cookies = parseCookies(allCookieHeaders(ctx));
   if (legacy === undefined) {
     return cookies[name] ?? "";
   }
   return Option.getOrElse(Brand.resolveCookie(cookies, name, legacy), () => "");
 };
+
+/** True when the session cookie can carry the `__Host-` prefix: HTTPS, and no path prefix. */
+export const hostCookieApplies = (ctx: Pick<Ctx, "baseUrl">): boolean =>
+  urlScheme(ctx.baseUrl) === "https" && prefixOf(ctx.baseUrl) === "";
+
+/** The name that a new session cookie gets. */
+export const sessionCookieName = (ctx: Pick<Ctx, "baseUrl">): string =>
+  hostCookieApplies(ctx) ? Brand.HOST_SESSION_COOKIE : Brand.SESSION_COOKIE;
+
+/** Every session cookie name, newest first. */
+const SESSION_COOKIE_NAMES = [
+  Brand.HOST_SESSION_COOKIE,
+  Brand.SESSION_COOKIE,
+  Brand.LEGACY_SESSION_COOKIE,
+] as const;
+
+/** The non-empty values of every occurrence of every session cookie name. */
+const sessionCookieValues = (ctx: Ctx): ReadonlyArray<string> => {
+  const all = parseCookieValues(allCookieHeaders(ctx));
+  return SESSION_COOKIE_NAMES.flatMap((name) => all[name] ?? []).filter((value) => value !== "");
+};
+
+/** True when the request carries any session cookie, valid or not. */
+export const hasSessionCookie = (ctx: Ctx): boolean => sessionCookieValues(ctx).length > 0;
+
+/**
+ * The verified session cookie payload, or `undefined`. A browser sends every cookie that matches,
+ * so a sibling host can plant a second one (cookie tossing). Any occurrence that is forged,
+ * expired or different from the others rejects the session. The legacy names work only while
+ * every occurrence is valid and equal.
+ */
+const verifiedSessionCookie = (ctx: Ctx, secret: string): Doc | undefined => {
+  const values = sessionCookieValues(ctx);
+  const first = values[0];
+  if (first === undefined || values.some((value) => value !== first)) {
+    return undefined;
+  }
+  return readSigned(first, secret);
+};
+
+/** The `Set-Cookie` values that expire the session cookie names other than `keep`. */
+export const expiredSessionCookies = (ctx: Ctx, keep: string): ReadonlyArray<string> =>
+  SESSION_COOKIE_NAMES.filter(
+    (name) => name !== keep && (name !== Brand.HOST_SESSION_COOKIE || hostCookieApplies(ctx)),
+  ).map((name) => cookieHeader(ctx, name, "", 0));
 
 export const purposeKey = (ctx: Ctx, purpose: string): string =>
   purposeSecret(ctx.shared.sessionSecret, purpose);
@@ -116,7 +168,7 @@ export const relativeTarget = (ctx: Ctx): string => {
 
 /** The 404 page, with a sign-in link for a reader who is not signed in. */
 export const notFoundReply = (ctx: Ctx) => {
-  const signedIn = cookieValue(ctx, Brand.SESSION_COOKIE, Brand.LEGACY_SESSION_COOKIE) !== "";
+  const signedIn = hasSessionCookie(ctx);
   return html(
     404,
     notFound(signedIn ? undefined : `${ctx.baseUrl.replace(/\/+$/, "")}/auth/sign-in`),
@@ -409,10 +461,7 @@ export const withRoles = (
 export const session = (ctx: Ctx): Effect.Effect<Who | undefined, StoreError> =>
   Effect.gen(function* () {
     const { store, sessionSecret } = ctx.shared;
-    const raw = readSigned(
-      cookieValue(ctx, Brand.SESSION_COOKIE, Brand.LEGACY_SESSION_COOKIE),
-      sessionSecret,
-    );
+    const raw = verifiedSessionCookie(ctx, sessionSecret);
     if (
       raw === undefined ||
       !(["accountId", "apiKeyId", "csrf"] as const).every((field) => typeof raw[field] === "string")

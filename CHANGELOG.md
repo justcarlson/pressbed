@@ -19,6 +19,19 @@ The project uses semantic version numbers.
   A `ro` or `worker` key cannot sign in to the web pages or export a snapshot.
 - Add the `PRESSBED_AGENT` variable.
   The command line sends it as the uploader of a file. The default is `user@host`.
+- Add active sites.
+  `pressbed site put DIR` publishes a folder as one site draft in one atomic call.
+  It skips a link that leaves the folder, a secret file and a text file that holds a secret.
+  `--strict` stops with exit code 2 before any upload. `--dry-run` sends nothing.
+- Add the site listener.
+  `PRESSBED_SITE_HOST`, `PRESSBED_SITE_PORT`, `PRESSBED_SITE_BASE_URL` and `PRESSBED_SITE_SANDBOX_MODE` turn it on.
+  It drops cookies, sets none, and answers only `/s/...` and `/healthz`.
+  A signed link of two hours opens a site. A page without a link needs sign-in.
+  Each page gets a CSP sandbox, so site scripts cannot reach the control origin.
+- Add `GET /api/drafts/:ref/files`, `GET /api/drafts/:ref/site-url` and `POST /api/sites`.
+- Harden the session cookie.
+  An HTTPS server at the root path now uses the `__Host-pressbed_session` name.
+  The server rejects a session if any copy of the cookie is not valid.
 
 ## 0.7.0 - 2026-12-10
 

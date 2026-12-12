@@ -381,7 +381,8 @@ describe("oidc callback", () => {
         expect(reply.status).toBe(303);
         expect(header(reply, "Location")).toBe(`${BASE}/connect`);
         const set = cookies(reply);
-        expect(set).toHaveLength(3);
+        // The session, the retired session name, and the two flow cookies.
+        expect(set).toHaveLength(4);
         expect(set[0]).toMatch(
           new RegExp(
             `^${Brand.SESSION_COOKIE}=[^;]+; HttpOnly; Max-Age=\\d+; Path=/; SameSite=Lax$`,

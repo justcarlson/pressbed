@@ -144,6 +144,30 @@ A key has a scope.
 `--scope worker` makes a key that can only add files, and `rw` is the default.
 A `ro` or `worker` key cannot sign in to the web pages or export a snapshot.
 
+## Active sites
+
+`pressbed site put` publishes a folder as one site draft.
+The folder needs an `index.html`. The page can load its own scripts, styles and images.
+
+```sh
+pressbed site put ./dist --slug demo-site --title "Demo site" --draft
+pressbed site put ./dist --dry-run --json
+pressbed site put ./dist --strict
+```
+
+The command skips each link that leaves the folder.
+It also skips `.env` files, `.git`, `node_modules`, `.ssh`, keys, and text that holds a secret.
+`--strict` stops with exit code 2, before any upload, if it skips a file.
+`--dry-run` counts the files and the bytes to send, and sends nothing.
+A blob that the server holds is not sent again.
+
+A site opens on its own listener, which sets no cookie and refuses every other route.
+Set `PRESSBED_SITE_HOST`, `PRESSBED_SITE_PORT` and `PRESSBED_SITE_BASE_URL` to turn it on.
+The link at `/f/<id>` sends a reader there with a fresh link that ends after two hours.
+By default each page runs in a CSP sandbox with no access to the origin.
+`PRESSBED_SITE_SANDBOX_MODE=separate-host` serves a site from its own hostname instead.
+The `pressbed init --mode tailscale` compose file shows how to add the `:8443` Serve handler.
+
 `pressbed ui bundle report.html -o report.out.html` builds one standalone page with the Pigment color system.
 Open `/dashboard` on your server to see drafts, versions and sharing.
 Open `/connect` to give an agent a one-time connect code.

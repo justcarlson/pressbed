@@ -542,6 +542,46 @@
       "description": "Session lifetime in seconds."
     },
     {
+      "name": "PRESSBED_SITE_BASE_URL",
+      "legacy": "TAILPLAN_SITE_BASE_URL",
+      "flag": "site-base-url",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Origin that active-site links use, such as the :8443 Serve URL."
+    },
+    {
+      "name": "PRESSBED_SITE_HOST",
+      "legacy": "TAILPLAN_SITE_HOST",
+      "flag": "site-host",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Host of the cookie-less active-site listener. Node only. Off when unset."
+    },
+    {
+      "name": "PRESSBED_SITE_PORT",
+      "legacy": "TAILPLAN_SITE_PORT",
+      "flag": "site-port",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Port of the cookie-less active-site listener. Node only. Needs the site host."
+    },
+    {
+      "name": "PRESSBED_SITE_SANDBOX_MODE",
+      "legacy": "TAILPLAN_SITE_SANDBOX_MODE",
+      "flag": "site-sandbox-mode",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Site isolation: opaque (CSP sandbox) or separate-host. Default follows the host."
+    },
+    {
       "name": "PRESSBED_STORAGE_QUOTA_BYTES",
       "legacy": "TAILPLAN_STORAGE_QUOTA_BYTES",
       "flag": "storage-quota-bytes",

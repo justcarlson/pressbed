@@ -113,7 +113,7 @@ const MIME_BY_EXTENSION: Readonly<Record<string, string>> = {
   ".html": "text/html",
 };
 
-const mimeFor = (name: string): string =>
+export const mimeFor = (name: string): string =>
   MIME_BY_EXTENSION[extname(name).toLowerCase()] ?? "application/octet-stream";
 
 const SPANS: Readonly<Record<string, number>> = {
@@ -125,14 +125,18 @@ const SPANS: Readonly<Record<string, number>> = {
 };
 
 /** `7d` becomes an ISO time that far from now. Any other text goes to the server unchanged. */
-const expiryOf = (text: string): string => {
+export const expiryOf = (text: string): string => {
   const span = /^(\d{1,6})([smhdw])$/u.exec(text.trim());
   return span === null
     ? text.trim()
     : new Date(Date.now() + Number(span[1]) * (SPANS[span[2] ?? "s"] ?? 1000)).toISOString();
 };
 
-const tokenFor = (ctx: Ctx, base: string, optional: boolean): Effect.Effect<string, Failure> =>
+export const tokenFor = (
+  ctx: Ctx,
+  base: string,
+  optional: boolean,
+): Effect.Effect<string, Failure> =>
   lookupApiKey(ctx, base).pipe(
     Effect.catchIf(
       (problem) => optional && problem.code === "missing_token",
@@ -141,7 +145,7 @@ const tokenFor = (ctx: Ctx, base: string, optional: boolean): Effect.Effect<stri
   );
 
 /** The SHA-256 and the size of a file, read as a stream. */
-const hashFile = (file: string): Effect.Effect<{ sha256: string; size: number }, Failure> =>
+export const hashFile = (file: string): Effect.Effect<{ sha256: string; size: number }, Failure> =>
   Effect.callback((resume) => {
     const hash = createHash("sha256");
     let size = 0;
@@ -254,10 +258,26 @@ const storeFile = (
     });
     const present = Array.isArray(known["present"]) && known["present"].includes(sha256);
     if (present) return { sha256, size, sent: false };
+    yield* sendBlob(ctx, base, token, file, { sha256, size }, mime);
+    return { sha256, size, sent: true };
+  });
+
+/** Send the bytes of a file the server does not hold: one blob, or resumable parts. */
+export const sendBlob = (
+  ctx: Ctx,
+  base: string,
+  token: string,
+  file: string,
+  blob: { readonly sha256: string; readonly size: number },
+  mime: string,
+): Effect.Effect<void, Failure | NetError> =>
+  Effect.gen(function* () {
+    const request = makeRequest(ctx, base);
+    const { sha256, size } = blob;
     if (size <= PART_BYTES) {
       const reply = yield* putRange(`${base}/api/blobs/${sha256}`, token, file, 0, size, mime);
       yield* jsonReply(reply, token);
-      return { sha256, size, sent: true };
+      return;
     }
     const opened = yield* request({
       path: "/api/uploads/sessions",
@@ -283,7 +303,6 @@ const storeFile = (
       ctx.err(`Sent part ${index + 1} of ${parts}\n`);
     }
     yield* request({ path: `/api/uploads/sessions/${id}/complete`, method: "POST", payload: {} });
-    return { sha256, size, sent: true };
   });
 
 const putPayload = (parsed: Parsed, name: string, mime: string): Effect.Effect<Rec, Failure> =>

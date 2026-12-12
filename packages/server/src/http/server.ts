@@ -171,6 +171,10 @@ const openRequestStream = (request: IncomingMessage): ReadableStream<Uint8Array>
 const buildCtx = (request: IncomingMessage, settings: ListenerSettings, shared: Shared): Ctx => {
   const peer = plainAddress(request.socket.remoteAddress);
   const headers = headerTable(request.rawHeaders);
+  if (settings.name === "site") {
+    // The site listener is cookie-less: no route and no helper can see a cookie.
+    headers.delete("cookie");
+  }
   const method = (request.method ?? "GET").toUpperCase();
   const target = request.url ?? "/";
   const { path, query } = splitTarget(target);
@@ -512,9 +516,17 @@ export const serve = (
 
     const primaryReady = yield* Deferred.make<ListenerSettings>();
     const proxyReady = yield* Deferred.make<ListenerSettings>();
+    const siteReady = yield* Deferred.make<ListenerSettings>();
     const primary = yield* makeListener(primaryReady, shared);
     const proxy =
       config.proxyHost === undefined ? undefined : yield* makeListener(proxyReady, shared);
+    const site = config.siteHost === undefined ? undefined : yield* makeListener(siteReady, shared);
+
+    // The site listener binds first, so a clash on any of the three stops start-up.
+    const siteBound =
+      site === undefined || config.siteHost === undefined
+        ? undefined
+        : yield* listen(site, "site", config.siteHost, config.sitePort ?? 0);
 
     // Bind the proxy first, like the Python server, so a clash on either one stops start-up.
     const proxyBound =
@@ -556,7 +568,32 @@ export const serve = (
       });
     }
 
+    if (siteBound !== undefined) {
+      // The site listener never trusts ambient Tailscale identity: in separate-host mode all sites
+      // share the site origin, so capability minting for private sites stays on the control origin.
+      yield* Deferred.succeed(siteReady, {
+        name: "site",
+        host: siteBound.host,
+        port: siteBound.port,
+        trustTailscale: false,
+        tailscaleViewer: false,
+        ownerLogin: config.ownerLogin,
+        allowedLogins: config.allowedLogins,
+        redirectViewBaseUrl: undefined,
+        autoBaseUrl: false,
+        baseUrl: config.siteBaseUrl ?? `http://${siteBound.host}:${siteBound.port}`,
+        siteSandboxMode: config.siteSandboxMode ?? "opaque",
+        controlBaseUrl: baseUrl === "" ? undefined : baseUrl,
+      });
+    }
+
     yield* announce(`Pressbed listening on http://${primaryBound.host}:${primaryBound.port}`);
+    if (siteBound !== undefined) {
+      yield* announce(
+        `Pressbed site listener on http://${siteBound.host}:${siteBound.port} ` +
+          `(${config.siteSandboxMode ?? "opaque"})`,
+      );
+    }
     if (proxyBound !== undefined) {
       yield* announce(
         `Pressbed proxy backend listening on http://${proxyBound.host}:${proxyBound.port}`,

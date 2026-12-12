@@ -14,6 +14,7 @@ import * as Client from "effect/sql/SqlClient";
 import { Audit, type AuditActor } from "@pressbed/core/audit";
 import * as accounts from "./accounts.ts";
 import * as assets from "./assets.ts";
+import * as sites from "./sites.ts";
 import { ensureBlobSchema, type BlobStoreShape } from "./blob-store.ts";
 import type { AuthConfig, Identity } from "./rbac.ts";
 import * as dashboard from "./dashboard.ts";
@@ -154,6 +155,10 @@ const buildStore = (
     putUploadPart: bind(ctx, assets.putUploadPart),
     completeUpload: bind(ctx, assets.completeUpload),
     commitFile: bind(ctx, assets.commitFile),
+    commitSite: bind(ctx, sites.commitSite),
+    listSiteFiles: bind(ctx, sites.listSiteFiles),
+    siteAsset: bind(ctx, sites.siteAsset),
+    liveSite: bind(ctx, sites.liveSite),
     trashDraft: bind(ctx, assets.trashDraft),
     restoreDraft: bind(ctx, assets.restoreDraft),
     purgeDraft: bind(ctx, assets.purgeDraft),

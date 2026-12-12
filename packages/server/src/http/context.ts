@@ -12,7 +12,7 @@ import type { StorageError, StoreError } from "../store/errors.ts";
 import type { MissLimiterShape, RateLimiterShape } from "../store/limiters.ts";
 import type { StoreShape } from "../store/store.ts";
 import type { Doc } from "../store/util.ts";
-import type { ServerConfig } from "./config.ts";
+import type { ServerConfig, SiteSandboxMode } from "./config.ts";
 import type { PreviewCardShape } from "./preview-card.ts";
 import type { PublicShareShape } from "./public-share-contract.ts";
 
@@ -43,7 +43,7 @@ export type Who = Doc;
 
 /** Settings of one listener. The direct and proxy listeners differ only here. */
 export interface ListenerSettings {
-  readonly name: "direct" | "proxy";
+  readonly name: "direct" | "proxy" | "site";
   /** The bound address, for the `http://host:port` fallback base URL. */
   readonly host: string;
   readonly port: number;
@@ -57,6 +57,10 @@ export interface ListenerSettings {
   readonly autoBaseUrl: boolean;
   /** The configured base URL, or `undefined`. */
   readonly baseUrl: string | undefined;
+  /** Site listener only: how a site page is isolated from the other sites. Default `opaque`. */
+  readonly siteSandboxMode?: SiteSandboxMode | undefined;
+  /** Site listener only: the control origin, for the hop from a bare `/s/<ref>` to `/f/<ref>`. */
+  readonly controlBaseUrl?: string | undefined;
 }
 
 /**

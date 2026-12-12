@@ -13,9 +13,14 @@ import type { StoreError } from "../store/errors.ts";
 import { asString } from "../store/util.ts";
 import type { Ctx, Early, Header, Reply } from "./context.ts";
 import { stop } from "./context.ts";
+import { parseRange } from "./range.ts";
 import { storageUnavailable } from "./reply.ts";
 import { auditView } from "./viewer.ts";
 import { gateDraft, notFoundReply } from "./session.ts";
+import { siteLinkOf } from "./site.ts";
+
+export { parseRange } from "./range.ts";
+export type { RangeAsk } from "./range.ts";
 
 export const FILE_ROUTE_RE = /^\/f\/([A-Za-z0-9-]{2,40})(?:\/raw)?$/;
 
@@ -31,36 +36,6 @@ const INLINE_CSP =
   "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; " +
   "object-src 'self'; frame-ancestors 'self'";
 const DOWNLOAD_CSP = "default-src 'none'; sandbox";
-
-/** What a `Range` header asks for. `none` serves the whole body, as RFC 9110 allows. */
-export type RangeAsk =
-  | { readonly kind: "none" }
-  | { readonly kind: "unsatisfiable" }
-  | { readonly kind: "range"; readonly start: number; readonly end: number };
-
-const RANGE_RE = /^bytes=(\d{0,15})-(\d{0,15})$/u;
-
-/** Read one `bytes=` range against a body of `size` bytes. A list of ranges serves the whole body. */
-export const parseRange = (header: string | undefined, size: number): RangeAsk => {
-  const match = header === undefined ? null : RANGE_RE.exec(header.trim());
-  const first = match?.[1] ?? "";
-  const last = match?.[2] ?? "";
-  if (match === null || (first === "" && last === "")) {
-    return { kind: "none" };
-  }
-  if (first === "") {
-    const count = Number.parseInt(last, 10);
-    return count === 0 || size === 0
-      ? { kind: "unsatisfiable" }
-      : { kind: "range", start: Math.max(0, size - count), end: size - 1 };
-  }
-  const start = Number.parseInt(first, 10);
-  if (start >= size) {
-    return { kind: "unsatisfiable" };
-  }
-  const end = last === "" ? size - 1 : Math.min(Number.parseInt(last, 10), size - 1);
-  return end < start ? { kind: "none" } : { kind: "range", start, end };
-};
 
 /** The media type without parameters, or `application/octet-stream` for a value that is not one. */
 const mediaType = (value: string | undefined): string => {
@@ -103,6 +78,23 @@ export const serveFile = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early | S
       const gate = yield* gateDraft(ctx, ref.toLowerCase(), false);
       const { draft, identity, source } = gate;
       const sha256 = asString(draft["sha256"]);
+      if (draftKind(draft) === "site") {
+        // A site opens on the site origin. The control origin hands a reader a fresh link.
+        const link = siteLinkOf(ctx, draft);
+        if (link === undefined) {
+          return notFoundReply(ctx);
+        }
+        const redirect: Reply = {
+          status: 302,
+          headers: [
+            ["Location", link.siteUrl],
+            ["Cache-Control", "no-store"],
+            ["Referrer-Policy", "no-referrer"],
+            ["Content-Length", "0"],
+          ],
+        };
+        return redirect;
+      }
       if (draftKind(draft) === "doc" || sha256 === undefined) {
         return notFoundReply(ctx);
       }

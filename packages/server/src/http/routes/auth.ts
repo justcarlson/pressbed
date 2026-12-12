@@ -22,8 +22,11 @@ import {
   auditEvent,
   cookieHeader,
   cookieValue,
+  expiredSessionCookies,
+  hostCookieApplies,
   loginAllowed,
   nowSeconds,
+  sessionCookieName,
   tailscaleIdentity,
   tailscaleLogin,
   validForm,
@@ -114,7 +117,8 @@ export const startSession = (
       detail: { method },
     });
     return redirect(ctx, safeNextPath(nextPath), [
-      cookieHeader(ctx, Brand.SESSION_COOKIE, signedValue(value, ctx.shared.sessionSecret), ttl),
+      cookieHeader(ctx, sessionCookieName(ctx), signedValue(value, ctx.shared.sessionSecret), ttl),
+      ...expiredSessionCookies(ctx, sessionCookieName(ctx)),
       ...(options.extraCookies ?? []),
     ]);
   });
@@ -229,6 +233,7 @@ export const signOut = (ctx: Ctx, session: Doc): Effect.Effect<Reply, StoreError
     return redirect(ctx, "/", [
       cookieHeader(ctx, Brand.SESSION_COOKIE, "", 0),
       cookieHeader(ctx, Brand.LEGACY_SESSION_COOKIE, "", 0),
+      ...(hostCookieApplies(ctx) ? [cookieHeader(ctx, Brand.HOST_SESSION_COOKIE, "", 0)] : []),
       viewCookieHeader(ctx, "", 0),
       viewCookieHeader(ctx, "", 0, true),
     ]);

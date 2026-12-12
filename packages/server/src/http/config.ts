@@ -79,7 +79,17 @@ export interface ServerConfig {
   readonly previewRenderer: PreviewPngV2.PreviewRendererVersion;
   /** Internet links (`PRESSBED_PUBLIC_*`). Absent when the feature is off. */
   readonly publicShare?: PublicShareSettings | undefined;
+  /** The cookie-less active-site listener (Node only; a Worker leaves all four unset). */
+  readonly siteHost?: string | undefined;
+  readonly sitePort?: number | undefined;
+  /** The origin that site links use, with no trailing slash. Empty or absent when unset. */
+  readonly siteBaseUrl?: string | undefined;
+  /** `opaque` sandboxes every site response. `separate-host` relies on a distinct host name. */
+  readonly siteSandboxMode?: SiteSandboxMode | undefined;
 }
+
+export type SiteSandboxMode = "opaque" | "separate-host";
+export const SITE_SANDBOX_MODES: ReadonlyArray<SiteSandboxMode> = ["opaque", "separate-host"];
 
 const PREVIEW_RENDERER_DEFAULT: PreviewPngV2.PreviewRendererVersion = "pressbed-v3";
 const decodePreviewRenderer = Schema.decodeUnknownEffect(PreviewPngV2.PreviewRendererVersion);
@@ -120,6 +130,10 @@ export const VALUE_FLAG_NAMES: ReadonlyArray<string> = [
   "storage-quota-bytes",
   "trash-retention-days",
   "blob-gc-grace-seconds",
+  "site-host",
+  "site-port",
+  "site-base-url",
+  "site-sandbox-mode",
 ];
 export const BOOLEAN_FLAG_NAMES: ReadonlyArray<string> = [
   "trust-tailscale-identity",
@@ -228,6 +242,24 @@ const parseRedirectBaseUrl = (value: string): Effect.Effect<string, ConfigError>
     : Effect.succeed(value.replace(/\/+$/, ""));
 };
 
+/** An absolute http(s) origin for site links: no credentials, path, query or fragment. */
+const parseSiteBaseUrl = (value: string): Effect.Effect<string, ConfigError> => {
+  const bad = (why: string) => Effect.fail(usage(`argument --site-base-url: ${why}`));
+  const parsed = URL.parse(value);
+  return /\s/.test(value) ||
+    parsed === null ||
+    (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+    parsed.hostname === "" ||
+    parsed.username !== "" ||
+    parsed.password !== "" ||
+    parsed.search !== "" ||
+    parsed.hash !== "" ||
+    parsed.pathname.replace(/\/+$/, "") !== "" ||
+    /[?#;]/.test(value)
+    ? bad("must be an absolute http(s) origin with no path, credentials, query, or fragment")
+    : Effect.succeed(value.replace(/\/+$/, ""));
+};
+
 // --- Config build ------------------------------------------------------------------------------
 
 export interface LoadOptions {
@@ -316,6 +348,27 @@ export const loadConfig = (
     const storageQuotaBytes = yield* integer("storage-quota-bytes", 0);
     const trashRetentionDays = yield* integer("trash-retention-days", 30);
     const blobGcGraceSeconds = yield* integer("blob-gc-grace-seconds", 172_800);
+    // The active-site listener. Every setting is read here, so the env contract sees all four.
+    const siteHostText = yield* option("site-host");
+    const sitePortText = yield* option("site-port");
+    const siteBaseUrlText = (yield* option("site-base-url")).trim();
+    const siteSandboxText = yield* option("site-sandbox-mode");
+    const sitePort = sitePortText === "" ? undefined : yield* parsePort("site-port", sitePortText);
+    const siteHost = siteHostText === "" ? undefined : siteHostText;
+    const siteBaseUrl = siteBaseUrlText === "" ? "" : yield* parseSiteBaseUrl(siteBaseUrlText);
+    if (siteSandboxText !== "") {
+      yield* choice("site-sandbox-mode", siteSandboxText, SITE_SANDBOX_MODES);
+    }
+    const siteHostname = siteBaseUrl === "" ? undefined : URL.parse(siteBaseUrl)?.hostname;
+    const controlHostname = baseUrlRaw === "" ? undefined : URL.parse(baseUrlRaw)?.hostname;
+    const siteSandboxMode: SiteSandboxMode =
+      siteSandboxText === ""
+        ? siteHostname !== undefined &&
+          controlHostname !== undefined &&
+          siteHostname.toLowerCase() !== controlHostname.toLowerCase()
+          ? "separate-host"
+          : "opaque"
+        : (siteSandboxText as SiteSandboxMode);
 
     // Server-only: there is no flag, and no request input can reach this value.
     const previewRendererText = yield* env("PREVIEW_RENDERER", PREVIEW_RENDERER_DEFAULT);
@@ -368,6 +421,24 @@ export const loadConfig = (
       [
         proxyHost !== undefined && proxyHost === host && proxyPort === port,
         "proxy listener must differ from primary listener",
+      ],
+      [
+        (siteHost === undefined) !== (sitePort === undefined),
+        "--site-host and --site-port must be supplied together",
+      ],
+      [
+        sitePort !== undefined &&
+          siteHost !== undefined &&
+          ((siteHost === host && sitePort === port) ||
+            (proxyHost !== undefined && siteHost === proxyHost && sitePort === proxyPort)),
+        "site listener must differ from the primary and proxy listeners",
+      ],
+      [
+        siteSandboxText === "separate-host" &&
+          (siteHostname === undefined ||
+            controlHostname === undefined ||
+            siteHostname.toLowerCase() === controlHostname.toLowerCase()),
+        "--site-sandbox-mode separate-host needs --site-base-url on a different host than --base-url",
       ],
       [
         inlineToken !== "" && explicitTokenFile !== "",
@@ -524,5 +595,9 @@ export const loadConfig = (
       blobGcGraceSeconds,
       previewRenderer,
       publicShare,
+      siteHost,
+      sitePort,
+      siteBaseUrl: siteBaseUrl === "" ? undefined : siteBaseUrl,
+      siteSandboxMode,
     } satisfies ServerConfig;
   });

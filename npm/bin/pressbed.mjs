@@ -3921,7 +3921,7 @@ var init_Array = __esm({
       return out2;
     });
     dedupeAdjacent = /* @__PURE__ */ dedupeAdjacentWith(/* @__PURE__ */ asEquivalence());
-    join = /* @__PURE__ */ dual(2, (self, sep4) => fromIterable2(self).join(sep4));
+    join = /* @__PURE__ */ dual(2, (self, sep5) => fromIterable2(self).join(sep5));
     mapAccum = /* @__PURE__ */ dual(3, (self, s, f) => {
       let i = 0;
       let s1 = s;
@@ -6919,7 +6919,7 @@ ${prefix}}`;
       let expiresAt = 0;
       let exit3;
       let current;
-      const join25 = (fiber3, run10) => {
+      const join26 = (fiber3, run10) => {
         run10.awaiters++;
         onExitUnsafe(fiber3, () => {
           if (--run10.awaiters > 0 || run10.done) return;
@@ -6930,7 +6930,7 @@ ${prefix}}`;
       };
       return [withFiber((fiber3) => {
         if (current !== void 0) {
-          return fiber3 === current.fiber ? fiberJoin(current.fiber) : join25(fiber3, current);
+          return fiber3 === current.fiber ? fiberJoin(current.fiber) : join26(fiber3, current);
         }
         if (exit3 !== void 0 && (expiresAt === Infinity || fiber3.getRef(ClockRef).currentTimeMillisUnsafe() < expiresAt)) {
           return exit3;
@@ -6943,7 +6943,7 @@ ${prefix}}`;
           done: false
         };
         current = run10;
-        const joined = join25(fiber3, run10);
+        const joined = join26(fiber3, run10);
         run10.fiber.evaluate(onExitPrimitive(self, (exit_) => {
           run10.done = true;
           if (current !== run10) return;
@@ -7453,8 +7453,8 @@ ${prefix}}`;
       const runFork3 = runForkWith(context3);
       return (effect2, options3) => {
         const fiber3 = runFork3(effect2, options3);
-        return new Promise((resolve15) => {
-          fiber3.addObserver((exit3) => resolve15(exit3));
+        return new Promise((resolve16) => {
+          fiber3.addObserver((exit3) => resolve16(exit3));
         });
       };
     };
@@ -19711,8 +19711,8 @@ function withDecode(fastDecode, decodeEffect3) {
     return (detailed ??= decodeEffect3())(input, options3);
   };
 }
-function lazyParser(resolve15, ast, operation) {
-  const entry = resolve15(ast);
+function lazyParser(resolve16, ast, operation) {
+  const entry = resolve16(ast);
   if (entry.compiled === void 0 || Object.hasOwn(entry, operation)) {
     return entry[operation];
   }
@@ -19756,10 +19756,10 @@ var init_compilerRegistry = __esm({
     CompilerEntry = class extends InterpretedEntry {
       compiled;
       resolve;
-      constructor(ast, compiled, resolve15) {
+      constructor(ast, compiled, resolve16) {
         super(ast);
         this.compiled = compiled;
-        this.resolve = resolve15;
+        this.resolve = resolve16;
       }
       save(key5, value3) {
         Object.defineProperty(this, key5, {
@@ -21968,9 +21968,9 @@ function toStandardSchemaV1(self, options3) {
     if (exit3) {
       return makeStandardResult(exit3);
     }
-    return new Promise((resolve15) => {
+    return new Promise((resolve16) => {
       fiber3.addObserver((exit4) => {
-        resolve15(makeStandardResult(exit4));
+        resolve16(makeStandardResult(exit4));
       });
     });
   };
@@ -23802,10 +23802,10 @@ var init_Host = __esm({
     numericLabel = /^(?:\d+|0x[0-9a-f]*)$/;
     validateDomainName = (name) => {
       if (name === ".") return void 0;
-      const relative2 = name.endsWith(".") ? name.slice(0, -1) : name;
-      if (relative2.length === 0) return "domain name must not be empty";
-      if (relative2.length > 253) return "domain name must be at most 253 characters";
-      const labels2 = relative2.split(".");
+      const relative3 = name.endsWith(".") ? name.slice(0, -1) : name;
+      if (relative3.length === 0) return "domain name must not be empty";
+      if (relative3.length > 253) return "domain name must be at most 253 characters";
+      const labels2 = relative3.split(".");
       for (const label of labels2) {
         if (label.length === 0) return "domain name labels must not be empty";
         if (label.length > 63) return "domain name labels must be at most 63 characters";
@@ -33173,8 +33173,8 @@ var init_Stream = __esm({
           }
         },
         pull() {
-          return new Promise((resolve15) => {
-            currentResolve = resolve15;
+          return new Promise((resolve16) => {
+            currentResolve = resolve16;
             latch.openUnsafe();
           });
         },
@@ -33224,7 +33224,7 @@ var init_Stream = __esm({
         return {
           async next() {
             if (reading) {
-              await new Promise((resolve15) => queuedReads.push(resolve15));
+              await new Promise((resolve16) => queuedReads.push(resolve16));
             }
             reading = true;
             try {
@@ -34274,7 +34274,7 @@ var walk = /* @__PURE__ */ fnUntraced2(function* (fs, filter15, root2) {
     return [];
   }
   const needsDirectory = evaluators2.some((evaluator2) => evaluator2.needsDirectory);
-  const toFsPath = (relative2) => relative2 === "" ? root2 === "" ? "." : root2 : join3(root2, relative2);
+  const toFsPath = (relative3) => relative3 === "" ? root2 === "" ? "." : root2 : join3(root2, relative3);
   const probe = (parent, name) => {
     const path = toFsPath(join3(parent, name));
     return fs.stat(path).pipe(map8((info) => info.type), catchReason2("PlatformError", "NotFound", () => fs.readLink(path).pipe(as3("SymbolicLink"), catchIf2(isNotLink, () => succeed6(void 0)))), catchIf2(isMissing, () => succeed6(void 0)), flatMap5((type) => type === "Directory" ? fs.readLink(path).pipe(as3("SymbolicLink"), catchIf2(isNotLink, () => succeed6(type))) : succeed6(type)), map8((type) => type === void 0 ? void 0 : {
@@ -34282,12 +34282,12 @@ var walk = /* @__PURE__ */ fnUntraced2(function* (fs, filter15, root2) {
       type
     }));
   };
-  const entries3 = (relative2, candidates, named) => named && candidates !== void 0 ? map8(forEach3(new Set(candidates), (name) => probe(relative2, name), {
+  const entries3 = (relative3, candidates, named) => named && candidates !== void 0 ? map8(forEach3(new Set(candidates), (name) => probe(relative3, name), {
     concurrency: 16
   }), (found) => ({
     entries: sort(found.filter(isNotUndefined), byName),
     named: true
-  })) : map8(catchIf2(fs.readDirectoryEntries(toFsPath(relative2)), named ? isMissing : isIgnorable, () => succeed6([])), (listing) => ({
+  })) : map8(catchIf2(fs.readDirectoryEntries(toFsPath(relative3)), named ? isMissing : isIgnorable, () => succeed6([])), (listing) => ({
     entries: sort(listing, byName),
     named: false
   }));
@@ -34295,7 +34295,7 @@ var walk = /* @__PURE__ */ fnUntraced2(function* (fs, filter15, root2) {
     name,
     type
   }, parent, states) => {
-    const relative2 = join3(parent, name);
+    const relative3 = join3(parent, name);
     const step2 = (own, link4) => evaluators2.map((evaluator2, i) => evaluator2.step(states[i], name, own, link4));
     const child = (visits, isDirectory3, link4) => {
       const accepted2 = visits.every((visit2) => !visit2.excluded);
@@ -34304,7 +34304,7 @@ var walk = /* @__PURE__ */ fnUntraced2(function* (fs, filter15, root2) {
         return void 0;
       }
       return {
-        relative: relative2,
+        relative: relative3,
         accepted: accepted2,
         states: visits.map((visit2) => visit2.state),
         descend,
@@ -34320,7 +34320,7 @@ var walk = /* @__PURE__ */ fnUntraced2(function* (fs, filter15, root2) {
         return child(visits, false, false);
       }
     }
-    const path = toFsPath(relative2);
+    const path = toFsPath(relative3);
     return fs.stat(path).pipe(map8((info) => info.type === "Directory"), catchIf2(isIgnorable, () => succeed6(false)), flatMap5((isDirectory3) => {
       if (!isDirectory3) {
         return succeed6(child(step2(false, false), false, false));
@@ -34341,12 +34341,12 @@ var walk = /* @__PURE__ */ fnUntraced2(function* (fs, filter15, root2) {
   })), ensuring2(sync2(() => {
     slots++;
   })), forkChild2);
-  const directory = fnUntraced2(function* (relative2, states, candidates, named) {
-    const listing = yield* entries3(relative2, candidates, named);
+  const directory = fnUntraced2(function* (relative3, states, candidates, named) {
+    const listing = yield* entries3(relative3, candidates, named);
     const children2 = [];
     const pending = [];
     for (const entry of listing.entries) {
-      const child = visit(entry, relative2, states);
+      const child = visit(entry, relative3, states);
       if (isEffect2(child)) {
         const index3 = children2.push(void 0) - 1;
         pending.push(map8(child, (child2) => {
@@ -34810,8 +34810,8 @@ var make43 = (impl) => Path.of({
     if (impl.parse(input).root !== "") return none2();
     const base = impl.resolve(root2);
     const candidate = impl.resolve(base, input);
-    const relative2 = impl.relative(base, candidate);
-    return relative2 === ".." || relative2.startsWith(`..${impl.sep}`) || impl.isAbsolute(relative2) ? none2() : some3(candidate);
+    const relative3 = impl.relative(base, candidate);
+    return relative3 === ".." || relative3.startsWith(`..${impl.sep}`) || impl.isAbsolute(relative3) ? none2() : some3(candidate);
   }
 });
 
@@ -39730,7 +39730,7 @@ var swapFolder = (staging, target, message) => Effect_exports.gen(function* () {
     await rm2(old, { recursive: true, force: true });
   });
 });
-var safeRelative = (relative2) => !relative2.startsWith("/") && !relative2.includes("\\") && relative2.split("/").every((part) => part !== "" && part !== "." && part !== "..");
+var safeRelative = (relative3) => !relative3.startsWith("/") && !relative3.includes("\\") && relative3.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 var writePublicBundle = (dir, slug, files) => Effect_exports.gen(function* () {
   yield* checkSlug(slug);
   const target = publicDir(dir, slug);
@@ -39740,9 +39740,9 @@ var writePublicBundle = (dir, slug, files) => Effect_exports.gen(function* () {
     "A bundle folder could not be cleared.",
     () => rm2(staging, { recursive: true, force: true })
   );
-  for (const [relative2, bytes2] of Object.entries(files)) {
-    if (!safeRelative(relative2)) return yield* fail16("A bundle path is not valid.");
-    yield* atomicWrite(join5(staging, relative2), bytes2);
+  for (const [relative3, bytes2] of Object.entries(files)) {
+    if (!safeRelative(relative3)) return yield* fail16("A bundle path is not valid.");
+    yield* atomicWrite(join5(staging, relative3), bytes2);
   }
   yield* tryIo(message, () => chmod3(staging, DIR_MODE));
   yield* swapFolder(staging, target, message);
@@ -39750,11 +39750,11 @@ var writePublicBundle = (dir, slug, files) => Effect_exports.gen(function* () {
 var walk2 = async (root2, prefix = "") => {
   const out2 = {};
   for (const item of await readdir(join5(root2, prefix), { withFileTypes: true })) {
-    const relative2 = posix2.join(prefix, item.name);
-    if (item.isDirectory()) Object.assign(out2, await walk2(root2, relative2));
+    const relative3 = posix2.join(prefix, item.name);
+    if (item.isDirectory()) Object.assign(out2, await walk2(root2, relative3));
     else if (item.isFile()) {
-      const bytes2 = new Uint8Array(await readFile3(join5(root2, relative2)));
-      out2[relative2] = /\.(?:html|json|txt)$/u.test(relative2) ? new TextDecoder().decode(bytes2) : bytes2;
+      const bytes2 = new Uint8Array(await readFile3(join5(root2, relative3)));
+      out2[relative3] = /\.(?:html|json|txt)$/u.test(relative3) ? new TextDecoder().decode(bytes2) : bytes2;
     }
   }
   return out2;
@@ -51850,10 +51850,10 @@ var parseUrlHost = (url) => {
   const netloc = /^\/\/([^/?#]*)/u.exec(schemeMatch?.[2] ?? cleaned)?.[1] ?? "";
   const hostinfo = netloc.slice(netloc.lastIndexOf("@") + 1);
   const bracket = hostinfo.indexOf("[");
-  const inside2 = hostinfo.slice(bracket + 1);
-  const end3 = inside2.indexOf("]");
-  const host = bracket < 0 ? hostinfo.split(":")[0] ?? "" : inside2.slice(0, end3 < 0 ? void 0 : end3);
-  const after = bracket === 0 && end3 >= 0 ? inside2.slice(end3 + 1) : "";
+  const inside3 = hostinfo.slice(bracket + 1);
+  const end3 = inside3.indexOf("]");
+  const host = bracket < 0 ? hostinfo.split(":")[0] ?? "" : inside3.slice(0, end3 < 0 ? void 0 : end3);
+  const after = bracket === 0 && end3 >= 0 ? inside3.slice(end3 + 1) : "";
   const bracketed = netloc.includes("[");
   if (bracketed !== netloc.includes("]") || bracketed && (bracket > 0 || /^[^:]/u.test(after) || !bracketedHostOk(host)) || !checkNetloc(netloc)) {
     return void 0;
@@ -55170,9 +55170,9 @@ var cleanUrlOf = (outPath) => {
 };
 var dirOf = (path) => path.slice(0, Math.max(path.lastIndexOf("/"), 0));
 var segments = (path) => path.split("/").filter((part) => part !== "");
-var normalizeJoin = (dir, relative2) => {
+var normalizeJoin = (dir, relative3) => {
   const parts2 = segments(dir);
-  for (const part of segments(relative2)) {
+  for (const part of segments(relative3)) {
     if (part !== "..") {
       if (part !== ".") parts2.push(part);
     } else if (parts2.pop() === void 0) return void 0;
@@ -58456,8 +58456,8 @@ var planSite = (inputs) => Effect_exports.gen(function* () {
       const bundle2 = publicBundles[slug];
       if (bundle2 === void 0)
         return yield* ledgerFail(`The files for the public share ${slug} are missing.`);
-      for (const [relative2, bytes2] of Object.entries(bundle2))
-        files.set(`p/${slug}/${relative2}`, bytes2);
+      for (const [relative3, bytes2] of Object.entries(bundle2))
+        files.set(`p/${slug}/${relative3}`, bytes2);
     }
   }
   return files;
@@ -58875,20 +58875,20 @@ var extensionOf3 = (name) => {
   return dot <= 0 ? "" : name.slice(dot).toLowerCase();
 };
 var tryFs = (run10, error2) => Effect_exports.tryPromise({ try: run10, catch: error2 });
-var readPage = (path, relative2) => {
-  const unreadable = () => fail22(`The file ${relative2} cannot be read, or it is larger than 5 MiB.`);
+var readPage = (path, relative3) => {
+  const unreadable = () => fail22(`The file ${relative3} cannot be read, or it is larger than 5 MiB.`);
   return tryFs(() => lstat3(path), unreadable).pipe(
     Effect_exports.filterOrFail((info) => info.isFile() && info.size <= MAX_SOURCE_BYTES, unreadable),
     Effect_exports.andThen(tryFs(() => readFile7(path, "utf8"), unreadable)),
-    Effect_exports.map((content) => ({ path: relative2, content }))
+    Effect_exports.map((content) => ({ path: relative3, content }))
   );
 };
 var walkFailed = () => fail22(`The folder cannot be read, or it holds more than ${MAX_SOURCE_FILES} pages.`);
-var walk3 = (root2, relative2, depth, out2) => Effect_exports.gen(function* () {
-  const names = yield* tryFs(() => readdir2(join15(root2, relative2)), walkFailed);
+var walk3 = (root2, relative3, depth, out2) => Effect_exports.gen(function* () {
+  const names = yield* tryFs(() => readdir2(join15(root2, relative3)), walkFailed);
   for (const name of names.sort()) {
     if (name.startsWith(".") || SKIPPED_FOLDERS.has(name)) continue;
-    const next = posix3.join(relative2, name);
+    const next = posix3.join(relative3, name);
     const info = yield* tryFs(() => lstat3(join15(root2, next)), walkFailed);
     if (info.isDirectory()) {
       if (depth < MAX_DEPTH2) yield* walk3(root2, next, depth + 1, out2);
@@ -70173,10 +70173,16 @@ var storeFile = (ctx2, base, token2, file2, mime) => Effect_exports.gen(function
   });
   const present = Array.isArray(known["present"]) && known["present"].includes(sha2563);
   if (present) return { sha256: sha2563, size: size8, sent: false };
+  yield* sendBlob(ctx2, base, token2, file2, { sha256: sha2563, size: size8 }, mime);
+  return { sha256: sha2563, size: size8, sent: true };
+});
+var sendBlob = (ctx2, base, token2, file2, blob, mime) => Effect_exports.gen(function* () {
+  const request3 = makeRequest(ctx2, base);
+  const { sha256: sha2563, size: size8 } = blob;
   if (size8 <= PART_BYTES) {
     const reply = yield* putRange(`${base}/api/blobs/${sha2563}`, token2, file2, 0, size8, mime);
     yield* jsonReply(reply, token2);
-    return { sha256: sha2563, size: size8, sent: true };
+    return;
   }
   const opened = yield* request3({
     path: "/api/uploads/sessions",
@@ -70203,7 +70209,6 @@ var storeFile = (ctx2, base, token2, file2, mime) => Effect_exports.gen(function
 `);
   }
   yield* request3({ path: `/api/uploads/sessions/${id2}/complete`, method: "POST", payload: {} });
-  return { sha256: sha2563, size: size8, sent: true };
 });
 var putPayload = (parsed, name, mime) => Effect_exports.gen(function* () {
   const payload = {
@@ -70484,6 +70489,16 @@ secrets:
 var TAILSCALE_COMPOSE = `# Pressbed pod: a Tailscale sidecar and the Pressbed server in one network namespace.
 # Created by \`pressbed init\`. Works with Tailscale Serve. Pressbed is not made by or affiliated with Tailscale.
 # Set TS_AUTHKEY in .env, then run \`docker compose up -d\`.
+#
+# Optional: active sites (\`pressbed site put DIR\`). A site opens on its own cookie-less listener,
+# so site scripts never run on the origin that holds your session.
+#   1. Uncomment the three PRESSBED_SITE_* lines below.
+#   2. Add a second Serve handler to serve.json, next to the one on :443:
+#        "TCP": { "8443": { "HTTPS": true } }
+#        "Web": { "\${TS_CERT_DOMAIN}:8443": { "Handlers": { "/": { "Proxy": "http://127.0.0.1:9129" } } } }
+#   3. Set PRESSBED_SITE_BASE_URL in .env to https://<your-host>.<your-tailnet>.ts.net:8443
+#      The same host on another port keeps the default PRESSBED_SITE_SANDBOX_MODE=opaque (CSP sandbox).
+#      A different hostname may use PRESSBED_SITE_SANDBOX_MODE=separate-host.
 name: pressbed
 
 services:
@@ -70520,6 +70535,10 @@ services:
       PRESSBED_PROXY_HOST: 127.0.0.1
       PRESSBED_PROXY_PORT: 9128
       PRESSBED_DATA_DIR: /var/lib/tailplan
+      PRESSBED_BLOB_DIR: /var/lib/tailplan/blobs
+      # PRESSBED_SITE_HOST: 127.0.0.1
+      # PRESSBED_SITE_PORT: 9129
+      # PRESSBED_SITE_BASE_URL: \${PRESSBED_SITE_BASE_URL}
       PRESSBED_TOKEN_FILE: /run/secrets/pressbed_upload_token
       PRESSBED_SESSION_SECRET_FILE: /run/secrets/pressbed_session_secret
       PRESSBED_AUTH_MODES: tailscale,api_key
@@ -70900,6 +70919,321 @@ var publicInitMain = (ctx2, argv) => runCommand(
   (parsed, json2) => publicInit(ctx2, parsed, json2)
 );
 
+// packages/cli/src/site.ts
+import { lstatSync as lstatSync3, readdirSync as readdirSync4, readFileSync as readFileSync7, realpathSync as realpathSync2 } from "node:fs";
+import { isAbsolute as isAbsolute3, join as join25, relative as relative2, resolve as resolve15, sep as sep4 } from "node:path";
+var SITE_USAGE = `usage: pressbed site put DIR [options]
+Publish a folder as a site draft. The folder needs an index.html. Blobs the server holds are not sent again.
+  --title TEXT --description TEXT --slug NAME --tag TAG (repeatable)
+  --visibility ${VISIBILITIES2.join("|")} --workspace NAME
+  --draft            keep it private (the same as --visibility private)
+  --expires WHEN     an ISO time, or a span such as 90m, 12h, 7d or 2w
+  --strict           stop with exit 2, before any upload, if a file is skipped or flagged
+  --dry-run          count what would go up and send nothing
+  --concurrency N    parallel uploads, 1 to 16 (default 4)
+  --json --base-url URL
+`;
+var SITE_SPEC = {
+  opts: [
+    { names: ["--base-url", "--api-url"], kind: "one" },
+    ...opts("flag", "json", "allow-insecure-http", "draft", "strict", "dry-run"),
+    ...opts("one", "title", "description", "slug", "workspace", "expires", "concurrency"),
+    ...opts("many", "tag"),
+    { names: ["--visibility"], kind: "one", choices: VISIBILITIES2 }
+  ],
+  positionals: [{ name: "dir" }]
+};
+var EXCLUDED_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", ".ssh"]);
+var SECRET_NAMES2 = [
+  /^\.env$/iu,
+  /^\.env\..+/iu,
+  /^id_(?:rsa|ed25519|ecdsa|dsa)(?:\..*)?$/iu,
+  /\.pem$/iu,
+  /\.key$/iu
+];
+var TEXT_EXTENSIONS = new Set(
+  ".html .htm .css .js .mjs .cjs .json .svg .txt .md .xml .csv .map .yml .yaml .toml .ini .conf .env".split(" ").map((item) => item.toLowerCase())
+);
+var SCAN_LIMIT_BYTES = 4 * 1024 * 1024;
+var MAX_FILES = 1e4;
+var MAX_PATH_BYTES = 1024;
+var maybe = (run10) => Option_exports.getOrUndefined(tryOption(run10));
+var inside2 = (root2, target) => {
+  const path = relative2(root2, target);
+  return path === "" || !path.startsWith(`..${sep4}`) && path !== ".." && !isAbsolute3(path);
+};
+var badPath = (rel) => Buffer.byteLength(rel) > MAX_PATH_BYTES || [...rel].some((char) => char < " " || char === "\\");
+var extensionOf4 = (name) => {
+  const base = name.slice(name.lastIndexOf("/") + 1);
+  const dot = base.lastIndexOf(".");
+  return dot <= 0 ? "" : base.slice(dot).toLowerCase();
+};
+var secretRules = (rel, abs3, targetRel) => {
+  const textLike = TEXT_EXTENSIONS.has(extensionOf4(rel)) || targetRel !== void 0 && TEXT_EXTENSIONS.has(extensionOf4(targetRel));
+  if (!textLike) return [];
+  const stat4 = maybe(() => lstatSync3(abs3));
+  if (stat4 === void 0 || stat4.size > SCAN_LIMIT_BYTES) return [];
+  const text2 = maybe(() => readFileSync7(abs3, "utf8"));
+  if (text2 === void 0) return [];
+  const found = findAll({ [rel]: text2 }, CREDENTIAL_RULES);
+  return [...new Set(found.map((finding) => finding.rule))].sort();
+};
+var walkSite = (dir) => {
+  const root2 = maybe(() => realpathSync2(dir));
+  if (root2 === void 0) return { files: [], skipped: [] };
+  const files = [];
+  const skipped = [];
+  const visit = (folder, prefix) => {
+    const names = maybe(() => readdirSync4(folder)) ?? [];
+    for (const name of [...names].sort()) {
+      const rel = prefix === "" ? name : `${prefix}/${name}`;
+      const abs3 = join25(folder, name);
+      const stat4 = maybe(() => lstatSync3(abs3));
+      if (stat4 === void 0) continue;
+      if (stat4.isDirectory()) {
+        if (EXCLUDED_DIRS.has(name))
+          skipped.push({ path: `${rel}/`, reason: "excluded-directory" });
+        else visit(abs3, rel);
+        continue;
+      }
+      if (badPath(rel)) {
+        skipped.push({ path: rel, reason: "invalid-path" });
+        continue;
+      }
+      if (SECRET_NAMES2.some((pattern2) => pattern2.test(name))) {
+        skipped.push({ path: rel, reason: "secret-file" });
+        continue;
+      }
+      let source = abs3;
+      let targetRel;
+      if (stat4.isSymbolicLink()) {
+        const target = maybe(() => realpathSync2(abs3));
+        if (target === void 0) {
+          skipped.push({ path: rel, reason: "broken-symlink" });
+          continue;
+        }
+        if (!inside2(root2, target)) {
+          skipped.push({ path: rel, reason: "symlink-escape" });
+          continue;
+        }
+        const kind = maybe(() => lstatSync3(target));
+        if (kind === void 0 || kind.isDirectory()) {
+          skipped.push({ path: rel, reason: "symlink-directory" });
+          continue;
+        }
+        if (!kind.isFile()) {
+          skipped.push({ path: rel, reason: "special-file" });
+          continue;
+        }
+        targetRel = relative2(root2, target).split(sep4).join("/");
+        const targetParts = targetRel.split("/");
+        if (targetParts.slice(0, -1).some((part) => EXCLUDED_DIRS.has(part))) {
+          skipped.push({ path: rel, reason: "excluded-directory" });
+          continue;
+        }
+        const targetName = targetParts.at(-1) ?? "";
+        if (SECRET_NAMES2.some((pattern2) => pattern2.test(targetName))) {
+          skipped.push({ path: rel, reason: "secret-file" });
+          continue;
+        }
+        source = target;
+      } else if (!stat4.isFile()) {
+        skipped.push({ path: rel, reason: "special-file" });
+        continue;
+      }
+      const rules2 = secretRules(rel, source, targetRel);
+      if (rules2.length > 0) skipped.push({ path: rel, reason: "secret-match", rules: rules2 });
+      else files.push({ rel, abs: source });
+    }
+  };
+  visit(root2, "");
+  return { files, skipped };
+};
+var CHECK_BATCH = 1e3;
+var skippedText = (item) => `${item.path}: ${item.reason}${item.rules === void 0 ? "" : ` (${item.rules.join(", ")})`}`;
+var planUpload = (ctx2, base, files) => Effect_exports.gen(function* () {
+  const hashed = yield* Effect_exports.forEach(
+    files,
+    (file2) => Effect_exports.map(hashFile(file2.abs), (digest) => ({ ...file2, ...digest })),
+    { concurrency: 8 }
+  );
+  const distinct = /* @__PURE__ */ new Map();
+  for (const file2 of hashed) if (!distinct.has(file2.sha256)) distinct.set(file2.sha256, file2);
+  const blobs = [...distinct.values()];
+  const request3 = makeRequest(ctx2, base);
+  const present = /* @__PURE__ */ new Set();
+  for (let start = 0; start < blobs.length; start += CHECK_BATCH) {
+    const known = yield* request3({
+      path: "/api/blobs/check",
+      method: "POST",
+      payload: {
+        blobs: blobs.slice(start, start + CHECK_BATCH).map((blob) => ({ sha256: blob.sha256, sizeBytes: blob.size }))
+      }
+    });
+    for (const sha of listOf(known["present"])) if (typeof sha === "string") present.add(sha);
+  }
+  const toSend = blobs.filter((blob) => !present.has(blob.sha256));
+  return {
+    files: hashed,
+    toSend,
+    totalBytes: hashed.reduce((sum3, file2) => sum3 + file2.size, 0),
+    uploadBytes: toSend.reduce((sum3, blob) => sum3 + blob.size, 0)
+  };
+});
+var siteMetadata = (parsed) => Effect_exports.gen(function* () {
+  const payload = {};
+  for (const key5 of ["title", "description", "slug", "workspace"]) {
+    const value3 = one(parsed, key5);
+    if (value3 !== void 0) payload[key5] = value3;
+  }
+  const slug = one(parsed, "slug");
+  const slugBad = slug === void 0 ? void 0 : slugProblem2(slug);
+  if (slugBad !== void 0) return yield* configFailure(slugBad, EXIT_USAGE2);
+  const visibility = flag(parsed, "draft") ? "private" : one(parsed, "visibility");
+  if (visibility !== void 0) payload["visibility"] = visibility;
+  if (many(parsed, "tag").length > 0) {
+    const tags = parseTags(many(parsed, "tag"));
+    if (typeof tags === "string") return yield* configFailure(tags, EXIT_USAGE2);
+    payload["tags"] = tags;
+  }
+  const expires = one(parsed, "expires");
+  if (expires !== void 0) payload["expiresAt"] = expiryOf2(expires);
+  return payload;
+});
+var concurrencyOf = (parsed) => {
+  const text2 = one(parsed, "concurrency");
+  if (text2 === void 0) return Effect_exports.succeed(4);
+  const value3 = /^\d{1,3}$/u.test(text2) ? Number(text2) : 0;
+  return value3 >= 1 && value3 <= 16 ? Effect_exports.succeed(value3) : Effect_exports.fail(configFailure("--concurrency must be a number from 1 to 16.", EXIT_USAGE2));
+};
+var putCommand2 = (ctx2, parsed) => Effect_exports.gen(function* () {
+  const json2 = flag(parsed, "json");
+  const strict = flag(parsed, "strict");
+  const dryRun = flag(parsed, "dry-run");
+  if (flag(parsed, "draft") && one(parsed, "visibility") !== void 0)
+    return yield* configFailure("Use --draft or --visibility, not both.", EXIT_USAGE2);
+  const concurrency = yield* concurrencyOf(parsed);
+  const metadata = yield* siteMetadata(parsed);
+  const given = parsed.pos[0] ?? "";
+  const dir = resolve15(ctx2.cwd, expandUser(ctx2, given));
+  if (!isDirectory2(dir)) return yield* configFailure(`${given} is not a folder.`, EXIT_USAGE2);
+  const { files, skipped } = walkSite(dir);
+  if (strict && skipped.length > 0) {
+    if (json2) emitJson(ctx2, { ok: false, code: "strict_refused", skipped });
+    else {
+      ctx2.err(`Refused (--strict): ${skipped.length} file(s) are skipped or flagged.
+`);
+      for (const item of skipped) ctx2.err(`  ${skippedText(item)}
+`);
+    }
+    return EXIT_USAGE2;
+  }
+  if (files.length === 0)
+    return yield* configFailure(`${given} has no file to publish.`, EXIT_USAGE2);
+  if (files.length > MAX_FILES)
+    return yield* configFailure(`${given} has more than ${MAX_FILES} files.`, EXIT_USAGE2);
+  if (!files.some((file2) => file2.rel === "index.html"))
+    return yield* configFailure(`${given} needs an index.html at its top.`, EXIT_USAGE2);
+  const flagged = one(parsed, "base-url");
+  const base = yield* baseUrlFor(
+    ctx2,
+    flagged === "" ? void 0 : flagged,
+    flag(parsed, "allow-insecure-http")
+  );
+  const token2 = yield* tokenFor(ctx2, base, false);
+  const plan = yield* planUpload(ctx2, base, files);
+  const summary = {
+    totalFiles: plan.files.length,
+    totalBytes: plan.totalBytes,
+    dedupHits: plan.files.length - plan.toSend.length,
+    uploadFiles: plan.toSend.length,
+    uploadBytes: plan.uploadBytes,
+    skipped
+  };
+  if (!json2) for (const item of skipped) ctx2.err(`Skipped ${skippedText(item)}
+`);
+  if (dryRun) {
+    if (json2) emitJson(ctx2, { ok: true, dryRun: true, ...summary });
+    else
+      ctx2.out(
+        `${summary.totalFiles} files, ${formatBytes2(summary.totalBytes)}. Would send ${summary.uploadFiles} blobs, ${formatBytes2(summary.uploadBytes)}.
+`
+      );
+    return EXIT_OK2;
+  }
+  yield* Effect_exports.forEach(
+    plan.toSend,
+    (blob) => sendBlob(
+      ctx2,
+      base,
+      token2,
+      blob.abs,
+      { sha256: blob.sha256, size: blob.size },
+      mimeFor(blob.rel)
+    ),
+    { concurrency, discard: true }
+  );
+  const made = yield* makeRequest(
+    ctx2,
+    base
+  )({
+    path: "/api/sites",
+    method: "POST",
+    payload: {
+      ...metadata,
+      files: plan.files.map((file2) => ({ path: file2.rel, sha256: file2.sha256 }))
+    },
+    headers: provenanceHeaders(ctx2)
+  });
+  const draft = recOf(made["draft"]);
+  const siteUrl = strOf(made["siteUrl"]);
+  if (json2)
+    emitJson(ctx2, {
+      ok: true,
+      ...summary,
+      fileCount: made["fileCount"],
+      draft,
+      ...siteUrl === void 0 ? {} : { siteUrl }
+    });
+  else {
+    ctx2.out(`${siteUrl ?? strOf(draft["publicUrl"]) ?? ""}
+`);
+    ctx2.err(
+      `${summary.totalFiles} files, ${formatBytes2(summary.totalBytes)}. Sent ${summary.uploadFiles} blobs, ${formatBytes2(summary.uploadBytes)}.
+`
+    );
+  }
+  return EXIT_OK2;
+});
+var siteMain = (ctx2, argv) => {
+  if (argv[0] !== "put") {
+    const help = argv[0] === "--help" || argv[0] === "-h";
+    (help ? ctx2.out : ctx2.err)(
+      help ? SITE_USAGE : `${SITE_USAGE}pressbed site: error: use "site put DIR"
+`
+    );
+    return Effect_exports.succeed(help ? EXIT_OK2 : EXIT_USAGE2);
+  }
+  const parsed = parseArgv(argv.slice(1), SITE_SPEC);
+  if (!isParsed(parsed)) {
+    ctx2.err(`${SITE_USAGE}pressbed site put: error: ${parsed}
+`);
+    return Effect_exports.succeed(EXIT_USAGE2);
+  }
+  if (flag(parsed, "help")) {
+    ctx2.out(SITE_USAGE);
+    return Effect_exports.succeed(EXIT_OK2);
+  }
+  const json2 = flag(parsed, "json");
+  return putCommand2(ctx2, parsed).pipe(
+    Effect_exports.catchTag(
+      "NetError",
+      (problem) => Effect_exports.fail(failure("network", `Request failed: ${problem.message}`))
+    ),
+    Effect_exports.catch((problem) => Effect_exports.succeed(emitFailure(ctx2, json2, problem)))
+  );
+};
+
 // packages/cli/src/main.ts
 var PUBLIC_SHARE_COMMANDS = new Set(
   "publish-public revoke-public sweep-expired open export-capsule list-public keygen deploy-sandbox".split(
@@ -70970,13 +71304,14 @@ var ui = (args2) => Effect_exports.gen(function* () {
   // The ui command reports its own failures. An unexpected one is an exit 1.
   Effect_exports.catchCause(() => Effect_exports.succeed(1))
 );
-var EPILOG = "Commands: connect, init, skill, upload, put, get, check, download, share, favorite, unfavorite, tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, trash, restore, purge, publish-public, revoke-public, sweep-expired, open, export-capsule, list-public, public init, ui. Use COMMAND --help.\n";
+var EPILOG = "Commands: connect, init, skill, upload, put, get, site put, check, download, share, favorite, unfavorite, tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, trash, restore, purge, publish-public, revoke-public, sweep-expired, open, export-capsule, list-public, public init, ui. Use COMMAND --help.\n";
 var run9 = (ctx2, argv) => {
   const first = argv[0];
   if (first !== void 0 && PUBLIC_SHARE_COMMANDS.has(first)) return publicShare(ctx2, argv);
   if (first === "ui") return ui(argv.slice(1));
   if (first === "connect") return connectMain(ctx2, argv.slice(1));
   if (first !== void 0 && FILE_COMMANDS.has(first)) return filesMain(ctx2, argv);
+  if (first === "site" && argv[1] === "put") return siteMain(ctx2, argv.slice(1));
   if (first === "init") return initMain(ctx2, argv.slice(1));
   if (first === "skill") return skillMain(ctx2, argv.slice(1));
   if (first === "public" && argv[1] === "init") return publicInitMain(ctx2, argv.slice(2));
@@ -71002,7 +71337,7 @@ var CTRL_C = "";
 var CTRL_D = "";
 var BACKSPACE = /* @__PURE__ */ new Set(["\x7F", "\b"]);
 var firstLine = (text2) => (text2.split("\n")[0] ?? "").trim();
-var readSecretLine = (input, prompt, write2, interrupt6) => new Promise((resolve15) => {
+var readSecretLine = (input, prompt, write2, interrupt6) => new Promise((resolve16) => {
   input.setEncoding("utf8");
   const raw2 = input.isTTY === true && input.setRawMode !== void 0;
   let buffer4 = "";
@@ -71013,7 +71348,7 @@ var readSecretLine = (input, prompt, write2, interrupt6) => new Promise((resolve
     input.pause();
     input.unref?.();
     if (newline) write2("\n");
-    resolve15(value3);
+    resolve16(value3);
   };
   function onEnd3() {
     finish(firstLine(buffer4), false);

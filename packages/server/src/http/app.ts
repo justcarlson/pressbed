@@ -21,6 +21,7 @@ import { managementWeb } from "./routes/pages.ts";
 import { handleCheck, handleUpload } from "./routes/uploads.ts";
 import { PREVIEW_ROUTE_RE, SOURCE_ROUTE_RE } from "./security.ts";
 import { notFoundReply, tailscaleLogin } from "./session.ts";
+import { dispatchSite } from "./site.ts";
 import { parseDraftRoute, servePreview, serveSource, serveViewer } from "./viewer.ts";
 
 /** The reply for a store failure that no route handled, as `dispatch_management` maps it. */
@@ -265,6 +266,9 @@ const METHOD_ROUTES = new Map<string, (ctx: Ctx) => Effect.Effect<Reply, Early |
 
 /** Answer one request. Never fails: every failure becomes a reply. */
 export const dispatch = (ctx: Ctx): Effect.Effect<Reply> => {
+  if (ctx.listener.name === "site") {
+    return dispatchSite(ctx);
+  }
   const route = METHOD_ROUTES.get(ctx.method)?.(ctx);
   if (route === undefined) {
     return Effect.succeed(unsupported());

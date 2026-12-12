@@ -617,7 +617,11 @@ describe("Cloudflare Access sign-in", () => {
       reply.headers
         .getSetCookie()
         .map((value) => value.split(";")[0] ?? "")
-        .find((value) => value.startsWith("pressbed_session=")) ?? "";
+        // An HTTPS Worker at the origin root gets the `__Host-` name.
+        .find(
+          (value) =>
+            value.startsWith("__Host-pressbed_session=") || value.startsWith("pressbed_session="),
+        ) ?? "";
     return { status: reply.status, cookie: session };
   };
 

@@ -23,6 +23,8 @@ export interface Running {
   readonly child: ChildProcess;
   readonly port: number;
   readonly proxyPort: number;
+  /** A free port the site listener binds when the flags use `{sitePort}`. */
+  readonly sitePort: number;
   readonly dir: string;
 }
 
@@ -61,6 +63,8 @@ export const startServer = (
       }
       const port = yield* Effect.promise(freePort);
       const proxyPort = yield* Effect.promise(freePort);
+      // Reserved for a test that turns the site listener on with `{sitePort}` in its flags.
+      const sitePort = yield* Effect.promise(freePort);
       const child = spawn(
         process.execPath,
         [
@@ -79,7 +83,9 @@ export const startServer = (
           "100000",
           "--upload-key-limit",
           "100000",
-          ...(options.args ?? []).map((arg) => arg.replaceAll("{dir}", dir)),
+          ...(options.args ?? []).map((arg) =>
+            arg.replaceAll("{dir}", dir).replaceAll("{sitePort}", String(sitePort)),
+          ),
         ],
         { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...options.env } },
       );
@@ -103,7 +109,7 @@ export const startServer = (
         });
         return Effect.sync(() => clearInterval(timer));
       });
-      return { child, port, proxyPort, dir };
+      return { child, port, proxyPort, sitePort, dir };
     }).pipe(
       // `freePort` frees the port before the child binds it, so another test file can take it first.
       Effect.retry({
@@ -148,6 +154,8 @@ export interface Req {
   readonly accept?: string;
   /** Send to the proxy listener instead of the direct one. */
   readonly proxy?: boolean;
+  /** Send to the site listener. */
+  readonly site?: boolean;
 }
 
 /** Send one request. The path goes on the wire unchanged. */
@@ -174,7 +182,8 @@ export const send = (server: Running, path: string, req: Req = {}): Effect.Effec
     const outgoing = httpRequest(
       {
         host: "127.0.0.1",
-        port: req.proxy === true ? server.proxyPort : server.port,
+        port:
+          req.site === true ? server.sitePort : req.proxy === true ? server.proxyPort : server.port,
         path,
         method: req.method ?? (payload === undefined ? "GET" : "POST"),
         headers,

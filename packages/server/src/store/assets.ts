@@ -607,7 +607,7 @@ export const commitFile = (
   );
 
 /** Recount the rows that name a blob. */
-const refreshRefCount = (db: Db, sha256: string): Effect.Effect<void, StorageError> =>
+export const refreshRefCount = (db: Db, sha256: string): Effect.Effect<void, StorageError> =>
   Effect.asVoid(
     db.run(`UPDATE content_blobs SET ref_count = ${REF_COUNT_SQL} WHERE sha256 = ?`, [
       sha256,

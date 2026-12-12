@@ -15,6 +15,10 @@
  *   PRESSBED_AUDIT_HMAC_KEY   the key for the audit `actor_hash`.
  *   PRESSBED_PREVIEW_RENDERER the share-card renderer: `pressbed-v3` (default), `pressbed-v2` or `classic-v1` (rollback).
  *
+ * `PRESSBED_SITE_HOST`, `PRESSBED_SITE_PORT`, `PRESSBED_SITE_BASE_URL` and
+ * `PRESSBED_SITE_SANDBOX_MODE` are Node only: the active-site listener needs a second TCP port,
+ * which a Worker cannot open, so `serverConfigFromEnv` leaves all four `undefined`.
+ *
  * Each also reads its `TAILPLAN_*` alias, through `resolveEnv` like the Node server: values are
  * trimmed, a legacy name warns once, and two names with different values stop the start with a
  * configuration error (a 503), not a crash.

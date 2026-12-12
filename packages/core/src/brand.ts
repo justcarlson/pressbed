@@ -41,6 +41,8 @@ export const DB_FILENAME = "pressbed.db";
 export const LEGACY_DB_FILENAME = "tailplan.db";
 
 export const SESSION_COOKIE = "pressbed_session";
+/** The session cookie name on an HTTPS origin with no path prefix: no sibling host can set it. */
+export const HOST_SESSION_COOKIE = "__Host-pressbed_session";
 export const LEGACY_SESSION_COOKIE = "tailplan_session";
 export const VIEW_COOKIE = "pressbed_view";
 export const LEGACY_VIEW_COOKIE = "tailplan_view";

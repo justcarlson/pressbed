@@ -289,9 +289,14 @@ export const uploadGrants = (value: unknown): ParsedGrants => {
   return { ok: true, grants: [...result.values()] };
 };
 
-/** Parse a `Cookie` header into a name to value record. First occurrence wins. */
-export const parseCookies = (header: string | undefined): Record<string, string> => {
-  const cookies: Record<string, string> = {};
+/** Parse a `Cookie` header into every value of every name, in order of appearance. */
+export const parseCookieValues = (
+  header: string | undefined,
+): Readonly<Record<string, ReadonlyArray<string>>> => {
+  const cookies: Record<string, Array<string>> = Object.create(null) as Record<
+    string,
+    Array<string>
+  >;
   if (header === undefined) {
     return cookies;
   }
@@ -301,17 +306,25 @@ export const parseCookies = (header: string | undefined): Record<string, string>
       continue;
     }
     const name = part.slice(0, index).trim();
-    if (name === "" || Object.hasOwn(cookies, name)) {
+    if (name === "") {
       continue;
     }
     let value = part.slice(index + 1).trim();
     if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
       value = value.slice(1, -1);
     }
-    cookies[name] = value;
+    (cookies[name] ??= []).push(value);
   }
   return cookies;
 };
+
+/** Parse a `Cookie` header into a name to value record. First occurrence wins. */
+export const parseCookies = (header: string | undefined): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(parseCookieValues(header)).flatMap(([name, values]) =>
+      values[0] === undefined ? [] : [[name, values[0]] as const],
+    ),
+  );
 
 /** Derive the `https://host` origin from a validated `*.ts.net` host header value. */
 export const tsNetOrigin = (host: string | undefined): string | undefined => {

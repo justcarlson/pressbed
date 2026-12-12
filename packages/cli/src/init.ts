@@ -113,6 +113,16 @@ secrets:
 const TAILSCALE_COMPOSE = `# Pressbed pod: a Tailscale sidecar and the Pressbed server in one network namespace.
 # Created by \`pressbed init\`. Works with Tailscale Serve. Pressbed is not made by or affiliated with Tailscale.
 # Set TS_AUTHKEY in .env, then run \`docker compose up -d\`.
+#
+# Optional: active sites (\`pressbed site put DIR\`). A site opens on its own cookie-less listener,
+# so site scripts never run on the origin that holds your session.
+#   1. Uncomment the three PRESSBED_SITE_* lines below.
+#   2. Add a second Serve handler to serve.json, next to the one on :443:
+#        "TCP": { "8443": { "HTTPS": true } }
+#        "Web": { "\${TS_CERT_DOMAIN}:8443": { "Handlers": { "/": { "Proxy": "http://127.0.0.1:9129" } } } }
+#   3. Set PRESSBED_SITE_BASE_URL in .env to https://<your-host>.<your-tailnet>.ts.net:8443
+#      The same host on another port keeps the default PRESSBED_SITE_SANDBOX_MODE=opaque (CSP sandbox).
+#      A different hostname may use PRESSBED_SITE_SANDBOX_MODE=separate-host.
 name: pressbed
 
 services:
@@ -149,6 +159,10 @@ services:
       PRESSBED_PROXY_HOST: 127.0.0.1
       PRESSBED_PROXY_PORT: 9128
       PRESSBED_DATA_DIR: /var/lib/tailplan
+      PRESSBED_BLOB_DIR: /var/lib/tailplan/blobs
+      # PRESSBED_SITE_HOST: 127.0.0.1
+      # PRESSBED_SITE_PORT: 9129
+      # PRESSBED_SITE_BASE_URL: \${PRESSBED_SITE_BASE_URL}
       PRESSBED_TOKEN_FILE: /run/secrets/pressbed_upload_token
       PRESSBED_SESSION_SECRET_FILE: /run/secrets/pressbed_session_secret
       PRESSBED_AUTH_MODES: tailscale,api_key

@@ -32,6 +32,11 @@ The project uses semantic version numbers.
 - Harden the session cookie.
   An HTTPS server at the root path now uses the `__Host-pressbed_session` name.
   The server rejects a session if any copy of the cookie is not valid.
+- Add the ingest pipeline and `pressbed worker`.
+  The server queues steps for each new draft: `probe`, `thumb`, `site_shot`, `transcript`, `summary` and `index`.
+  The dashboard shows `Pipeline N/N`. A worker key (scope `worker`) claims jobs, keeps a lease and uploads posters, thumbnails and site shots.
+  `pressbed worker` needs only Node. It uses ffmpeg, ffprobe and Chromium when they exist, and skips a step when one is missing.
+  `pressbed reindex REF` queues the pipeline again. The repository adds a hardened systemd unit and a `worker` compose profile.
 
 ## 0.7.0 - 2026-12-10
 

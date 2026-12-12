@@ -28,5 +28,39 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  # Optional ingest worker. Start it with `docker compose --profile worker up -d`.
+  # First make a key with the `worker` scope: `pressbed keys create worker --scope worker`.
+  # Then put it in .env as PRESSBED_WORKER_KEY.
+  # It builds from this checkout, because the published image has no ffmpeg or Chromium.
+  worker:
+    profiles: ["worker"]
+    build:
+      context: .
+      target: worker
+    restart: unless-stopped
+    init: true
+    depends_on:
+      - pressbed
+    environment:
+      PRESSBED_BASE_URL: "http://pressbed:9127"
+      PRESSBED_API_KEY: ${PRESSBED_WORKER_KEY:-}
+      PRESSBED_WORKER_CONCURRENCY: ${PRESSBED_WORKER_CONCURRENCY:-2}
+      # Optional. Set both to write summaries with an OpenAI-compatible endpoint.
+      PRESSBED_WORKER_LLM_BASE_URL: ${PRESSBED_WORKER_LLM_BASE_URL:-}
+      PRESSBED_WORKER_LLM_MODEL: ${PRESSBED_WORKER_LLM_MODEL:-}
+      PRESSBED_WORKER_LLM_API_KEY: ${PRESSBED_WORKER_LLM_API_KEY:-}
+      # Optional. Set the URL to write transcripts with an OpenAI-compatible endpoint.
+      PRESSBED_WORKER_TRANSCRIBE_URL: ${PRESSBED_WORKER_TRANSCRIBE_URL:-}
+      PRESSBED_WORKER_TRANSCRIBE_API_KEY: ${PRESSBED_WORKER_TRANSCRIBE_API_KEY:-}
+    # Plain HTTP is fine here: the traffic stays on the private compose network.
+    command: ["worker", "--allow-insecure-http"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=2g,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   pressbed-data:

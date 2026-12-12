@@ -262,12 +262,18 @@ export const searchFts = (
   options: {
     readonly draftIds?: ReadonlySet<string> | undefined;
     readonly excludeTags?: boolean;
+    /** The word groups of the query, for the file name index. */
+    readonly text?: ReadonlyArray<string> | undefined;
   } = {},
 ): Effect.Effect<Map<string, SearchHit>> =>
   Effect.gen(function* () {
     const { draftIds, excludeTags = false } = options;
     const found = new Map<string, SearchHit>();
-    if (ftsQuery === "" || (draftIds !== undefined && draftIds.size === 0)) {
+    const words = (options.text ?? []).flatMap((group) => group.split(" ")).filter((w) => w !== "");
+    if (
+      (ftsQuery === "" && words.length === 0) ||
+      (draftIds !== undefined && draftIds.size === 0)
+    ) {
       return found;
     }
     const match = excludeTags ? `{title slug description body} : (${ftsQuery})` : ftsQuery;
@@ -276,27 +282,51 @@ export const searchFts = (
           .map((column, index) => `snippet(draft_search, ${column}, ${MARK}) AS s${index}`)
           .join(", ")
       : `snippet(draft_search, -1, ${MARK}) AS s0`;
-    const base =
+    const drafts = " AND d.deleted_at IS NULL AND d.trashed_at IS NULL";
+    const pageBase =
       "SELECT draft_search.draft_id AS draft_id," +
       " bm25(draft_search, 0.0, 10.0, 8.0, 4.0, 6.0, 1.0) AS rank, " +
       snippets +
       " FROM draft_search JOIN drafts AS d ON d.draft_id = draft_search.draft_id" +
-      " WHERE draft_search MATCH ? AND d.deleted_at IS NULL AND d.trashed_at IS NULL";
+      ` WHERE draft_search MATCH ?${drafts}`;
+    const assetBase =
+      "SELECT asset_search.draft_id AS draft_id," +
+      " bm25(asset_search, 0.0, 3.0, 2.0, 1.0, 8.0) AS rank," +
+      ` snippet(asset_search, -1, ${MARK}) AS s0` +
+      " FROM asset_search JOIN drafts AS d ON d.draft_id = asset_search.draft_id" +
+      ` WHERE asset_search MATCH ?${drafts}`;
+    // A name search is a substring search: LIKE on a trigram index, with the wildcards escaped.
+    const nameBase =
+      "SELECT asset_name_trigram.draft_id AS draft_id, 0 AS rank, '' AS s0" +
+      " FROM asset_name_trigram JOIN drafts AS d ON d.draft_id = asset_name_trigram.draft_id" +
+      ` WHERE ${words.map(() => "asset_name_trigram.filenames LIKE ? ESCAPE '\\'").join(" AND ")}${drafts}`;
     const queries: Array<{ readonly sql: string; readonly params: Array<Param> }> = [];
-    if (draftIds === undefined) {
-      queries.push({
-        sql: `${base} AND COALESCE(d.account_id, 'local') = ?`,
-        params: [match, accountId],
-      });
-    } else {
+    const scope = (base: string, lead: Array<Param>): void => {
+      if (draftIds === undefined) {
+        queries.push({
+          sql: `${base} AND COALESCE(d.account_id, 'local') = ?`,
+          params: [...lead, accountId],
+        });
+        return;
+      }
       const ids = [...draftIds].sort(compareText);
       for (let start = 0; start < ids.length; start += SEARCH_ID_CHUNK) {
         const chunk = ids.slice(start, start + SEARCH_ID_CHUNK);
         queries.push({
           sql: `${base} AND d.draft_id IN (${chunk.map(() => "?").join(",")})`,
-          params: [match, ...chunk],
+          params: [...lead, ...chunk],
         });
       }
+    };
+    if (ftsQuery !== "") {
+      scope(pageBase, [match]);
+      scope(assetBase, [ftsQuery]);
+    }
+    if (words.length > 0) {
+      scope(
+        nameBase,
+        words.map((word) => `%${word.replace(/[\\%_]/gu, "\\$&")}%`),
+      );
     }
     const searched = yield* Effect.forEach(queries, (query) =>
       ctx.db.all<HitRow>(query.sql, query.params),
@@ -306,6 +336,9 @@ export const searchFts = (
     }
     const rows = searched.flat().sort((a, b) => a.rank - b.rank);
     for (const row of rows) {
+      if (found.has(row.draft_id)) {
+        continue;
+      }
       const texts = [row.s0, row.s1, row.s2, row.s3];
       // A snippet from the first column that holds a marked match.
       const snippet = texts.find((text) => (text ?? "").includes("\u0001")) ?? texts[0] ?? "";
@@ -497,6 +530,7 @@ export const queryDashboard = (
       const hits = yield* searchFts(ctx, accountId, parsed.fts, {
         draftIds: sharedView ? new Set(pool.map((draft) => asText(draft["draftId"]))) : undefined,
         excludeTags: sharedView,
+        text: parsed.text,
       });
       matched = matched.flatMap((draft) => {
         const hit = hits.get(asText(draft["draftId"]));

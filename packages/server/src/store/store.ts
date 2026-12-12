@@ -20,6 +20,8 @@ import type { AuthConfig, Identity } from "./rbac.ts";
 import * as dashboard from "./dashboard.ts";
 import { makeDb, type Db } from "./db.ts";
 import * as drafts from "./drafts.ts";
+import * as ingest from "./ingest.ts";
+import { assetView } from "./ingest-queue.ts";
 import type { DraftsCtx } from "./drafts.ts";
 import { StorageError } from "./errors.ts";
 import {
@@ -159,6 +161,15 @@ const buildStore = (
     listSiteFiles: bind(ctx, sites.listSiteFiles),
     siteAsset: bind(ctx, sites.siteAsset),
     liveSite: bind(ctx, sites.liveSite),
+    assetView: (draft: Doc, baseUrl: string) => assetView(db, draft, baseUrl),
+    claimJobs: bind(ctx, ingest.claimJobs),
+    heartbeatJob: bind(ctx, ingest.heartbeatJob),
+    completeJob: bind(ctx, ingest.completeJob),
+    putDerivative: bind(ctx, ingest.putDerivative),
+    derivativeOf: bind(ctx, ingest.derivativeOf),
+    jobSource: bind(ctx, ingest.jobSource),
+    ingestStatus: () => ingest.ingestStatus(ctx),
+    reindexDraft: bind(ctx, ingest.reindexDraft),
     trashDraft: bind(ctx, assets.trashDraft),
     restoreDraft: bind(ctx, assets.restoreDraft),
     purgeDraft: bind(ctx, assets.purgeDraft),

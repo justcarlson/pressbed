@@ -690,6 +690,146 @@
       "entrypoint": null,
       "entrypointDefault": null,
       "description": "Comma-separated emails that get the viewer role. Not with an RBAC policy file."
+    },
+    {
+      "name": "PRESSBED_WORKER_CHROMIUM",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Chromium binary for site screenshots in the worker. Default: first of chromium, chromium-browser, google-chrome."
+    },
+    {
+      "name": "PRESSBED_WORKER_CONCURRENCY",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Jobs the worker runs at once, 1 to 8. Default 2."
+    },
+    {
+      "name": "PRESSBED_WORKER_FFMPEG",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "ffmpeg binary for posters and thumbnails in the worker. Default ffmpeg."
+    },
+    {
+      "name": "PRESSBED_WORKER_FFPROBE",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "ffprobe binary for media facts in the worker. Default ffprobe."
+    },
+    {
+      "name": "PRESSBED_WORKER_HEARTBEAT_MS",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Milliseconds between worker heartbeats, 200 to 120000. Default 60000. The lease is 300 s."
+    },
+    {
+      "name": "PRESSBED_WORKER_ID",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Name that the worker sends when it claims a job. Default: host and process id."
+    },
+    {
+      "name": "PRESSBED_WORKER_LLM_API_KEY",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": true,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Key for the summary endpoint of the worker. Sent as a bearer token."
+    },
+    {
+      "name": "PRESSBED_WORKER_LLM_BASE_URL",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "OpenAI-compatible base URL for worker summaries. Unset skips the summary step."
+    },
+    {
+      "name": "PRESSBED_WORKER_LLM_MODEL",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Model name that the worker asks for summaries. Unset skips the summary step."
+    },
+    {
+      "name": "PRESSBED_WORKER_POLL_MS",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Milliseconds the worker waits when no job is open. Default 5000."
+    },
+    {
+      "name": "PRESSBED_WORKER_TRANSCRIBE_API_KEY",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": true,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Key for the transcription endpoint of the worker. Sent as a bearer token."
+    },
+    {
+      "name": "PRESSBED_WORKER_TRANSCRIBE_CMD",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Command that transcribes a file for the worker. Use {input} for the path. No shell."
+    },
+    {
+      "name": "PRESSBED_WORKER_TRANSCRIBE_MODEL",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Model name for the transcription URL of the worker. Default whisper-1."
+    },
+    {
+      "name": "PRESSBED_WORKER_TRANSCRIBE_URL",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "OpenAI-compatible transcription URL for the worker. Unset skips transcripts."
     }
   ]
 }

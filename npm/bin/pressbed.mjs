@@ -71881,8 +71881,8 @@ var summary = (work) => Effect_exports.gen(function* () {
   if (base === void 0 || model === void 0) return skipped("No summary model is set");
   let text2 = "";
   if (job.kind === "site") {
-    const file2 = join26(work.dir, "index.html");
-    yield* work.fetchSource(file2, "index.html");
+    const file2 = join26(work.dir, "entry.html");
+    yield* work.fetchSource(file2);
     text2 = htmlText(readHead(file2));
   } else if (isText(job)) {
     const file2 = sourceFile(work);

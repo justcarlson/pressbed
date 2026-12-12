@@ -664,8 +664,9 @@ export const summary: Processor = (work) =>
     if (base === undefined || model === undefined) return skipped("No summary model is set");
     let text = "";
     if (job.kind === "site") {
-      const file = join(work.dir, "index.html");
-      yield* work.fetchSource(file, "index.html");
+      // No path: the server picks the site's configured entry page.
+      const file = join(work.dir, "entry.html");
+      yield* work.fetchSource(file);
       text = htmlText(readHead(file));
     } else if (isText(job)) {
       const file = sourceFile(work);

@@ -391,6 +391,47 @@ describe("cli worker", () => {
     );
 
     it.effect(
+      "summarizes the configured entry page of a site, not index.html",
+      () =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const side = yield* Cli;
+            const token = yield* workerKey(side.server);
+            const llm = yield* llmMock("A page about wombats.", "unused");
+            const page = Buffer.from(
+              "<!doctype html><title>Home</title><p>The entry page talks about wombats.</p>",
+            );
+            const stored = yield* api(side.server, `/api/blobs/${sha256(page)}`, {
+              method: "PUT",
+              bytes: page,
+              headers: { "Content-Type": "application/octet-stream" },
+            });
+            assert.strictEqual(stored.status, 200, JSON.stringify(stored.body));
+            const made = yield* api(side.server, "/api/sites", {
+              json: {
+                files: [{ path: "home.html", sha256: sha256(page) }],
+                entry: "home.html",
+                title: "Entry site",
+              },
+            });
+            assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+            const id = String(made.body["draft"]["draftId"]);
+            const run = yield* runWorker(side, token, {
+              ...llmEnv(llm),
+              PRESSBED_WORKER_CHROMIUM: "/nonexistent/chromium",
+            });
+            const body = assertOk(run);
+            assert.strictEqual(body["failed"], 0, run.result.stdout + run.result.stderr);
+            assertClean(run);
+            const draft = yield* draftOf(side.server, id);
+            assert.strictEqual(draft["autoSummary"], "A page about wombats.");
+            assert.include(String(llm.hits[0]?.body), "talks about wombats");
+          }),
+        ),
+      120_000,
+    );
+
+    it.effect(
       "skips a step whose tool is missing and still finishes the pipeline",
       () =>
         Effect.scoped(

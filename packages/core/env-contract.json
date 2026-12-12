@@ -752,6 +752,16 @@
       "description": "Name that the worker sends when it claims a job. Default: host and process id."
     },
     {
+      "name": "PRESSBED_WORKER_KEY",
+      "legacy": null,
+      "flag": null,
+      "scope": "cli",
+      "secret": true,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Compose .env key for the worker profile. Compose gives it to the worker as PRESSBED_API_KEY."
+    },
+    {
       "name": "PRESSBED_WORKER_LLM_API_KEY",
       "legacy": null,
       "flag": null,

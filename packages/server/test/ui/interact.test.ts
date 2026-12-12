@@ -273,13 +273,13 @@ layer(TestHost.layer(), { buildPerTest: true })("management interactions", (it) 
       const calls = makeCalls();
       const play = yield* mount(three(), calls, () => undefined);
       const tabs = Locator.className("pb-view-tabs");
-      yield* play.click(Locator.inside(tabs, HtmlLocator.role("link", { name: /^Favorites/ })));
+      yield* play.click(Locator.inside(tabs, HtmlLocator.role("link", { name: /^Docs/ })));
       yield* play
         .expect(
           Locator.inside(
             tabs,
             Locator.and(
-              HtmlLocator.role("link", { name: /^Active/ }),
+              HtmlLocator.role("link", { name: /^All/ }),
               Locator.attr("aria-current", "page"),
             ),
           ),
@@ -301,7 +301,7 @@ layer(TestHost.layer(), { buildPerTest: true })("management interactions", (it) 
           }),
         ),
       );
-      yield* play.click(Locator.inside(tabs, HtmlLocator.role("link", { name: /^Favorites/ })));
+      yield* play.click(Locator.inside(tabs, HtmlLocator.role("link", { name: /^Docs/ })));
       yield* play.click(Locator.inside(tabs, HtmlLocator.role("link", { name: /^Archived/ })));
       yield* TestClock.adjust("100 millis");
       yield* TestHost.settle;
@@ -310,7 +310,7 @@ layer(TestHost.layer(), { buildPerTest: true })("management interactions", (it) 
           Locator.inside(
             tabs,
             Locator.and(
-              HtmlLocator.role("link", { name: /^Active/ }),
+              HtmlLocator.role("link", { name: /^All/ }),
               Locator.attr("aria-current", "page"),
             ),
           ),

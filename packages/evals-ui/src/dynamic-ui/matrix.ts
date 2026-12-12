@@ -1,7 +1,7 @@
 /**
  * The matrix of the dynamic-UI evaluator: which viewports, themes and surfaces it drives, and which
  * viewports each probe family runs on. The viewports come from `evals/ui/rubric.json`, so this
- * evaluator, the button evaluator and the council measure the same seven devices.
+ * evaluator, the button evaluator and the council measure the same nine devices.
  */
 import { Schema } from "effect";
 import { readFileSync } from "node:fs";

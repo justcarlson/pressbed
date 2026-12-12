@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "3.1.0",
   "name": "Pressbed UI and Design Council rubric",
   "scale": {
     "min": 0,
@@ -29,7 +29,7 @@
     {
       "id": "D3",
       "name": "Layout, Wireframe Discipline & Viewport Fit",
-      "description": "Grid, alignment and spacing hold on all seven viewports. Rows align on a plumb line and nothing overflows or wraps by accident.",
+      "description": "Grid, alignment and spacing hold on all nine viewports. Rows align on a plumb line and nothing overflows or wraps by accident.",
       "anchors": {
         "low": "Horizontal overflow, wrapped actions, orphan cards, drifting columns.",
         "mid": "Fits every viewport, with small alignment or spacing lapses.",
@@ -103,6 +103,14 @@
       "platform": "MacIntel"
     },
     {
+      "id": "laptop",
+      "width": 1280,
+      "height": 800,
+      "hasTouch": false,
+      "isMobile": false,
+      "platform": "MacIntel"
+    },
+    {
       "id": "tablet",
       "width": 768,
       "height": 1024,
@@ -146,6 +154,14 @@
       "id": "folded-portrait",
       "width": 382,
       "height": 580,
+      "hasTouch": true,
+      "isMobile": true,
+      "platform": "iPhone"
+    },
+    {
+      "id": "compact",
+      "width": 360,
+      "height": 780,
       "hasTouch": true,
       "isMobile": true,
       "platform": "iPhone"
@@ -218,6 +234,76 @@
       "session": "owner",
       "hydrated": true,
       "description": "Device code activation."
+    },
+    {
+      "id": "library",
+      "path": "/dashboard",
+      "session": "library",
+      "hydrated": true,
+      "description": "Card grid of the media library account: video, image, zip, site, document and processing cards, with the category tabs and live counts."
+    },
+    {
+      "id": "library-media",
+      "path": "/dashboard?view=media",
+      "session": "library",
+      "hydrated": true,
+      "description": "Media tab of the library: video and image cards with resolution and duration pills."
+    },
+    {
+      "id": "library-sites",
+      "path": "/dashboard?view=sites",
+      "session": "library",
+      "hydrated": true,
+      "description": "Sites tab of the library: live site cards with a screenshot and a bare site with no screenshot."
+    },
+    {
+      "id": "library-deleted",
+      "path": "/dashboard?view=deleted",
+      "session": "library",
+      "hydrated": true,
+      "description": "Deleted tab of the library: two trashed files with Restore and Delete forever."
+    },
+    {
+      "id": "viewer-video",
+      "path": "/f/{library:video}",
+      "session": "library",
+      "hydrated": true,
+      "description": "Unified viewer for a 1080p video: native player, speed selector, inspector with transcript, tags and pipeline."
+    },
+    {
+      "id": "viewer-image",
+      "path": "/f/{library:image}",
+      "session": "library",
+      "hydrated": true,
+      "description": "Unified viewer for a PNG image with the zoom controls and the inspector."
+    },
+    {
+      "id": "viewer-zip",
+      "path": "/f/{library:zip}",
+      "session": "library",
+      "hydrated": true,
+      "description": "Unified viewer for a zip file: file tree and the inspector."
+    },
+    {
+      "id": "viewer-site",
+      "path": "/f/{library:site}",
+      "session": "library",
+      "hydrated": true,
+      "description": "Unified viewer for a 70-file site: live preview frame, paginated Files manifest and Open site link."
+    },
+    {
+      "id": "viewer-file",
+      "path": "/f/{library:pdf}",
+      "session": "library",
+      "hydrated": true,
+      "description": "Unified viewer for a PDF file with the inspector and Download."
+    },
+    {
+      "id": "viewer-processing",
+      "path": "/f/{library:processing}",
+      "session": "library",
+      "hydrated": true,
+      "description": "Unified viewer for a video that is still in the pipeline: Pipeline N/N and Reindex."
     }
   ],
   "thresholds": {
@@ -288,6 +374,11 @@
       "id": "share-page-select-open",
       "surface": "draft-share",
       "description": "Share page with the Workspace access select open."
+    },
+    {
+      "id": "library-upload-open",
+      "surface": "library",
+      "description": "Library with the drag-and-drop upload dialog open."
     }
   ],
   "flows": [

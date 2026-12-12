@@ -316,6 +316,7 @@ const FILTER_PANEL = ".pb-filter-panel";
 const DISPLAY_PANEL = ".pb-display-panel";
 const MENU = ".pb-menu";
 const SHARE_DIALOG = ".pb-share-dialog";
+const UPLOAD_DIALOG = '[role="dialog"]';
 const DRAWER = ".pb-drawer-popup, .pb-drawer";
 const ALERT = '[role="alertdialog"]';
 const SELECT_POPUP = ".pb-select-popup";
@@ -379,6 +380,9 @@ export const openState = async (page: Page, state: OverlayStateIdType): Promise<
         "the access select",
       );
       return waitVisible(page, SELECT_POPUP, "the access select");
+    case "library-upload-open":
+      await clickIt(page, page.locator('[data-action="upload"]').first(), "the Upload button");
+      return waitVisible(page, UPLOAD_DIALOG, "the upload dialog");
   }
 };
 

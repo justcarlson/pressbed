@@ -17,7 +17,7 @@ import { asset, html, json, jsonError } from "./reply.ts";
 import { READ_ONLY_ROUTE, SNAPSHOT_BLOB_RE, SNAPSHOT_IMPORT_ROUTE } from "./routes/admin.ts";
 import { managementApi } from "./routes/api.ts";
 import { oidcRequest } from "./routes/oidc.ts";
-import { managementWeb } from "./routes/pages.ts";
+import { fileViewerPage, managementWeb } from "./routes/pages.ts";
 import { handleCheck, handleUpload } from "./routes/uploads.ts";
 import { PREVIEW_ROUTE_RE, SOURCE_ROUTE_RE } from "./security.ts";
 import { notFoundReply, tailscaleLogin } from "./session.ts";
@@ -168,7 +168,11 @@ const routeGet = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
     }
     const file = FILE_ROUTE_RE.exec(path);
     if (file !== null) {
-      return yield* serveFile(ctx, String(file[1]));
+      // A signed-in browser tab on `/f/<ref>` gets the viewer; every other read gets the bytes.
+      const viewer = path.endsWith("/raw")
+        ? undefined
+        : yield* fileViewerPage(ctx, String(file[1]));
+      return viewer ?? (yield* serveFile(ctx, String(file[1])));
     }
     const route = parseDraftRoute(path);
     if (route !== undefined) {

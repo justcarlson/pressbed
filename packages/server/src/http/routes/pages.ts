@@ -9,12 +9,14 @@ import { normalizeTags, normalizeUserCode } from "@pressbed/core/schemas";
 import { Effect } from "effect";
 import { InvalidInput } from "../../store/errors.ts";
 import type { StoreError } from "../../store/errors.ts";
+import { PREF_LAYOUTS, PREF_THEMES } from "../../store/prefs.ts";
 import { ROLE_RANK, canPublish, publishWorkspaces } from "../../store/rbac.ts";
 import type { Identity } from "../../store/rbac.ts";
-import { asString, tokenUrlsafe, truthy } from "../../store/util.ts";
+import { draftKind } from "../../store/drafts.ts";
+import { asDoc, asString, tokenUrlsafe, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
 import { connectCommands, connectSpecs } from "../../web/connect.ts";
-import { exactTime } from "../../ui/model.ts";
+import { MANIFEST_PAGE, type ViewerData, exactTime } from "../../ui/model.ts";
 import { renderConnectCode, renderConnectRefused, renderKeyOnce } from "../../ui/document.ts";
 import { managementReply, pageReply } from "../../ui/reply.ts";
 import {
@@ -25,6 +27,7 @@ import {
   detailProps,
   keysProps,
   themeOf,
+  viewerProps,
 } from "../../ui/session.ts";
 import { readControlBody } from "../body.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
@@ -47,14 +50,25 @@ import {
 } from "../security.ts";
 import {
   auditEvent,
+  gateDraft,
   notFoundReply,
   relativeTarget,
   session as readSession,
   validForm,
+  wantsHtml,
   wantsJson,
 } from "../session.ts";
+import { siteLinkOf } from "../site.ts";
 import { deviceSource, draftEdit } from "./api.ts";
-import { rateAllowed, signIn, signInPage, signOut, THEME_COOKIE, webTheme } from "./auth.ts";
+import {
+  brandOf,
+  rateAllowed,
+  signIn,
+  signInPage,
+  signOut,
+  THEME_COOKIE,
+  webTheme,
+} from "./auth.ts";
 import {
   createPublicShare,
   listPublicShares,
@@ -87,6 +101,7 @@ const KNOWN_PATHS: ReadonlySet<string> = new Set([
   "/dashboard",
   "/dashboard/bulk",
   "/dashboard/theme",
+  "/dashboard/prefs",
   "/cli/auth",
   "/cli/auth/keys",
   "/cli/activate",
@@ -143,6 +158,7 @@ const chromeFor = (
     canPublish: publisher,
     workspaces: readableOf(session),
     now: Date.now(),
+    ...brandOf(ctx),
   });
 
 const fail = (error: string): Effect.Effect<never, Early> => stop(jsonError(403, error));
@@ -175,9 +191,12 @@ export const mintConnectCode = (ctx: Ctx, session: Doc): Effect.Effect<Reply, Ea
       }
       // Static, like the code page: this reply keeps `script-src 'none'`, so it draws no chrome
       // that needs a script (the palette, the theme toggle, the account menu, copy buttons).
-      const refused = yield* renderConnectRefused(ctx.baseUrl, themeOf(webTheme(ctx)), {
-        readable: readableOf(session),
-      });
+      const refused = yield* renderConnectRefused(
+        ctx.baseUrl,
+        themeOf(webTheme(ctx)),
+        { readable: readableOf(session) },
+        brandOf(ctx),
+      );
       return pageReply(403, refused, { web: true });
     }
     const accountId = String(session["accountId"]);
@@ -207,18 +226,23 @@ export const mintConnectCode = (ctx: Ctx, session: Doc): Effect.Effect<Reply, Ea
     );
     const expiresAt = typeof minted["expiresAt"] === "string" ? minted["expiresAt"] : "";
     const expiresIn = Number(minted["expiresIn"] ?? 600);
-    const shown = yield* renderConnectCode(ctx.baseUrl, themeOf(webTheme(ctx)), {
-      csrf: typeof session["csrf"] === "string" ? session["csrf"] : "",
-      account: typeof session["accountName"] === "string" ? session["accountName"] : "",
-      expiresInMinutes: Math.max(
-        1,
-        Math.round((Number.isFinite(expiresIn) ? expiresIn : 600) / 60),
-      ),
-      expiresAt,
-      expiresExact: exactTime(expiresAt),
-      agentCode: commands["agentCode"] ?? "",
-      npxCode: commands["npxCode"] ?? "",
-    });
+    const shown = yield* renderConnectCode(
+      ctx.baseUrl,
+      themeOf(webTheme(ctx)),
+      {
+        csrf: typeof session["csrf"] === "string" ? session["csrf"] : "",
+        account: typeof session["accountName"] === "string" ? session["accountName"] : "",
+        expiresInMinutes: Math.max(
+          1,
+          Math.round((Number.isFinite(expiresIn) ? expiresIn : 600) / 60),
+        ),
+        expiresAt,
+        expiresExact: exactTime(expiresAt),
+        agentCode: commands["agentCode"] ?? "",
+        npxCode: commands["npxCode"] ?? "",
+      },
+      brandOf(ctx),
+    );
     return pageReply(200, shown, { web: true });
   });
 
@@ -251,15 +275,40 @@ const postBulk = (ctx: Ctx, session: Doc, payload: Doc): Effect.Effect<Reply, St
     return json(200, { ok: true, count: results.length, drafts: results });
   });
 
-const postTheme = (ctx: Ctx, payload: Doc): Effect.Effect<Reply, StoreError> =>
+const postTheme = (ctx: Ctx, session: Doc, payload: Doc): Effect.Effect<Reply, StoreError> =>
   Effect.gen(function* () {
     const theme = payload["theme"];
     if (typeof theme !== "string" || !(DASHBOARD_THEMES as ReadonlyArray<string>).includes(theme)) {
       return yield* new InvalidInput({ message: "theme is invalid." });
     }
+    // The cookie keeps the sign-in page in step. The account preference follows the user.
+    yield* ctx.shared.store.setPrefs(String(session["accountId"]), {
+      theme: theme as (typeof PREF_THEMES)[number],
+    });
     const cookie = themeCookie(ctx, theme);
     return wantsJson(ctx)
       ? json(200, { ok: true, theme }, [["Set-Cookie", cookie]])
+      : redirect(ctx, safeNextPath(nextField(payload)), cookie);
+  });
+
+/** `POST /dashboard/prefs`: save the theme and the dashboard layout of this account. */
+const postPrefs = (ctx: Ctx, session: Doc, payload: Doc): Effect.Effect<Reply, StoreError> =>
+  Effect.gen(function* () {
+    const theme = payload["theme"];
+    const layout = payload["layout"];
+    if (theme !== undefined && !(PREF_THEMES as ReadonlyArray<unknown>).includes(theme)) {
+      return yield* new InvalidInput({ message: "theme is invalid." });
+    }
+    if (layout !== undefined && !(PREF_LAYOUTS as ReadonlyArray<unknown>).includes(layout)) {
+      return yield* new InvalidInput({ message: "layout is invalid." });
+    }
+    const saved = yield* ctx.shared.store.setPrefs(String(session["accountId"]), {
+      ...(theme === undefined ? {} : { theme: theme as (typeof PREF_THEMES)[number] }),
+      ...(layout === undefined ? {} : { layout: layout as (typeof PREF_LAYOUTS)[number] }),
+    });
+    const cookie = typeof theme === "string" ? themeCookie(ctx, theme) : undefined;
+    return wantsJson(ctx)
+      ? json(200, { ok: true, ...saved }, cookie === undefined ? [] : [["Set-Cookie", cookie]])
       : redirect(ctx, safeNextPath(nextField(payload)), cookie);
   });
 
@@ -387,10 +436,12 @@ const postKey = (ctx: Ctx, session: Doc, payload: Doc): Effect.Effect<Reply, Ear
     const apiKey = result["apiKey"] as Doc;
     yield* auditEvent(ctx, "key.create", session, "api_key", String(apiKey["id"]));
     // A secret page: server markup only, no state and no script.
-    const shown = yield* renderKeyOnce(ctx.baseUrl, themeOf(webTheme(ctx)), {
-      name: String(apiKey["name"] ?? ""),
-      token: String(result["token"] ?? ""),
-    });
+    const shown = yield* renderKeyOnce(
+      ctx.baseUrl,
+      themeOf(webTheme(ctx)),
+      { name: String(apiKey["name"] ?? ""), token: String(result["token"] ?? "") },
+      brandOf(ctx),
+    );
     return pageReply(200, shown, { web: true });
   });
 
@@ -399,7 +450,8 @@ type PostRoute = (ctx: Ctx, session: Doc, payload: Doc) => Effect.Effect<Reply, 
 /** Fixed-path form posts. Draft, key and public-share paths match by pattern below. */
 const POST_ROUTES: ReadonlyMap<string, PostRoute> = new Map<string, PostRoute>([
   ["/dashboard/bulk", postBulk],
-  ["/dashboard/theme", (ctx, _session, payload) => postTheme(ctx, payload)],
+  ["/dashboard/theme", postTheme],
+  ["/dashboard/prefs", postPrefs],
   ["/auth/sign-out", (ctx, session) => signOut(ctx, session)],
   ["/connect/code", (ctx, session) => mintConnectCode(ctx, session)],
   ["/cli/activate", postActivate],
@@ -550,6 +602,168 @@ const getDraftDetail = (
     );
   });
 
+// --- The `/f/<ref>` viewer ----------------------------------------------------------------------
+
+/** One tab opening the page: not a range read, not a signed API call, not a tool or an embed. */
+const isBrowserNavigation = (ctx: Ctx): boolean => {
+  const dest = ctx.header("Sec-Fetch-Dest");
+  return (
+    !ctx.isHead &&
+    wantsHtml(ctx) &&
+    ctx.header("Range") === undefined &&
+    ctx.header("Authorization") === undefined &&
+    (dest === undefined || dest === "document") &&
+    !/^(?:pressbed|curl|wget|python|node|undici|go-http|okhttp)/iu.test(
+      ctx.header("User-Agent") ?? "",
+    )
+  );
+};
+
+const count = (value: unknown): number =>
+  typeof value === "number" && Number.isFinite(value) ? value : 0;
+
+/** The `ViewerData` of one asset draft, for a reader who passed the gate with `role`. */
+const viewerData = (
+  ctx: Ctx,
+  session: Doc,
+  draft: Doc,
+  role: string,
+): Effect.Effect<ViewerData, StoreError> =>
+  Effect.gen(function* () {
+    const { store, config } = ctx.shared;
+    const draftId = String(draft["draftId"]);
+    const detail = yield* store.draftDetailAny(draftId, ctx.baseUrl);
+    const shown = yield* store.cardOf(detail["draft"] as Doc, ctx.baseUrl);
+    const owner = role === "owner" || role === "admin";
+    const ref = asString(draft["slug"]) || draftId;
+    const kind = asString(draft["kind"]) ?? "file";
+    const page = `${ctx.baseUrl.replace(/\/+$/u, "")}/f/${ref}`;
+    const meta = asDoc(shown["mediaMeta"]) ?? {};
+    const derived = asDoc(shown["derivatives"]) ?? {};
+    const derivative = (name: string): string =>
+      name in derived ? `/f/${ref}/derivatives/${name}` : "";
+    const version = Number(draft["latestVersionNumber"] ?? 1);
+    let files: ReadonlyArray<{ readonly path: string; readonly size: number }> = [];
+    let filesTotal = 0;
+    if (kind === "site") {
+      const listed = yield* store.listSiteFiles(draftId, version, 0, MANIFEST_PAGE);
+      files = listed.files.map((file) => ({ path: file.path, size: file.sizeBytes }));
+      filesTotal = listed.total;
+    } else {
+      const zip = asDoc(meta["zip"]);
+      const names = Array.isArray(zip?.["names"])
+        ? zip["names"].filter((name): name is string => typeof name === "string")
+        : [];
+      files = names.map((path) => ({ path, size: 0 }));
+      filesTotal = zip === undefined ? 0 : count(zip["total"]) || names.length;
+    }
+    // The neighbours are the owner's own assets, in the order of the dashboard.
+    let siblings: ReadonlyArray<Doc> = [];
+    if (role === "owner") {
+      const state = yield* store.queryDashboard(
+        config.auth,
+        String(session["accountId"]),
+        ctx.baseUrl,
+        { view: "active" },
+      );
+      siblings = ((state["drafts"] ?? []) as ReadonlyArray<Doc>).filter(
+        (item) => (asString(item["kind"]) ?? "doc") !== "doc",
+      );
+    }
+    const at = siblings.findIndex((item) => item["draftId"] === draftId);
+    const near = (item: Doc | undefined) =>
+      item === undefined
+        ? { href: "", title: "" }
+        : {
+            href: `/f/${asString(item["slug"]) || String(item["draftId"])}`,
+            title: asString(item["title"]) ?? "",
+          };
+    const before = near(at > 0 ? siblings[at - 1] : undefined);
+    const after = near(at >= 0 ? siblings[at + 1] : undefined);
+    const agent = asString(shown["provenanceAgent"]) ?? "";
+    const source = asString(shown["provenanceSource"]) ?? "";
+    const siteUrl = kind === "site" ? (siteLinkOf(ctx, draft)?.siteUrl ?? "") : "";
+    return {
+      draftId,
+      ref,
+      title: asString(shown["title"]) || asString(draft["filename"]) || ref,
+      description: asString(shown["description"]) ?? "",
+      kind,
+      mimeType: asString(shown["mimeType"]) ?? "",
+      sizeBytes: count(shown["sizeBytes"]),
+      sha256: asString(shown["sha256"]) ?? "",
+      tags: owner ? ((shown["tags"] ?? []) as ReadonlyArray<string>) : [],
+      updatedAt: asString(shown["updatedAt"]) ?? "",
+      provenance: agent || source,
+      repo: [asString(shown["repoOrg"]), asString(shown["repoName"])]
+        .filter((part): part is string => part !== undefined && part !== "")
+        .join("/"),
+      pageUrl: page,
+      rawUrl: `/f/${ref}/raw`,
+      downloadUrl: `/f/${ref}/raw`,
+      getCommand: `pressbed get ${page}`,
+      autoSummary: asString(shown["autoSummary"]) ?? "",
+      transcript: asString(shown["transcript"]) ?? "",
+      pipelineStatus: asString(shown["pipelineStatus"]) ?? "",
+      pipelineDone: count(shown["pipelineDone"]),
+      pipelineTotal: count(shown["pipelineTotal"]),
+      width: count(meta["width"]),
+      height: count(meta["height"]),
+      durationSeconds: count(meta["durationSeconds"]),
+      posterUrl: derivative("poster") || derivative("thumb"),
+      shotUrl: derivative("site_shot"),
+      siteUrl,
+      files,
+      filesTotal,
+      prevHref: before.href,
+      prevTitle: before.title,
+      nextHref: after.href,
+      nextTitle: after.title,
+      canEdit: owner,
+      trashed: truthy(shown["trashedAt"]),
+      expiresAt: asString(shown["expiresAt"]) ?? "",
+    };
+  });
+
+/**
+ * The viewer page of `/f/<ref>`: a signed-in browser tab that opens an asset draft gets the page.
+ * Everything else (a tool, a range read, an embed, a reader with no dashboard role) is `undefined`,
+ * and the route sends the bytes as before.
+ */
+export const fileViewerPage = (
+  ctx: Ctx,
+  ref: string,
+): Effect.Effect<Reply | undefined, Early | StoreError> =>
+  Effect.gen(function* () {
+    if (!isBrowserNavigation(ctx)) {
+      return undefined;
+    }
+    const read = yield* readSession(ctx);
+    if (read === undefined) {
+      return undefined;
+    }
+    const found: Doc = {
+      ...read,
+      prefs: yield* ctx.shared.store.getPrefs(String(read["accountId"])),
+    };
+    const [draft, role] = yield* dashboardRole(ctx, identityOf(found), ref.toLowerCase());
+    if (draft === undefined || role === null || draftKind(draft) === "doc") {
+      return undefined;
+    }
+    // The raw route holds the gate (expiry, disabled and trash): let it answer a closed draft.
+    yield* gateDraft(ctx, ref.toLowerCase(), false);
+    const viewer = yield* viewerData(ctx, found, draft, role);
+    const origin = viewer.siteUrl === "" ? "" : (URL.parse(viewer.siteUrl)?.origin ?? "");
+    const publisher = canPublish(identityOf(found), ctx.shared.config.auth);
+    return yield* managementReply(
+      viewerProps(chromeFor(ctx, found, "drafts", webTheme(ctx), publisher), viewer),
+      tokenUrlsafe(16),
+      viewer.title,
+      200,
+      origin,
+    );
+  });
+
 const getKeys = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Reply, StoreError> =>
   Effect.gen(function* () {
     const keys = yield* ctx.shared.store.listKeys(String(session["accountId"]));
@@ -619,7 +833,11 @@ export const managementWeb = (
     if (method === "POST" && path === "/auth/sign-in") {
       return yield* signIn(ctx);
     }
-    const found = yield* readSession(ctx);
+    const read = yield* readSession(ctx);
+    const found =
+      read === undefined
+        ? undefined
+        : { ...read, prefs: yield* ctx.shared.store.getPrefs(String(read["accountId"])) };
     if (found === undefined) {
       return method === "GET"
         ? yield* signInPage(ctx, relativeTarget(ctx))

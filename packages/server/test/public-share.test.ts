@@ -128,6 +128,8 @@ const testConfig = (): ServerConfig => ({
   trashRetentionDays: 30,
   blobGcGraceSeconds: 172_800,
   previewRenderer: "classic-v1",
+  siteTitle: "Pressbed",
+  accentPalette: "",
 });
 
 interface World {

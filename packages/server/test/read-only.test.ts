@@ -110,6 +110,8 @@ const testConfig = (readOnly: boolean): ServerConfig => ({
   trashRetentionDays: 30,
   blobGcGraceSeconds: 172_800,
   previewRenderer: "classic-v1",
+  siteTitle: "Pressbed",
+  accentPalette: "",
 });
 
 const DocJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));

@@ -217,5 +217,7 @@ export const serverConfigFromEnv = (environ: Environ): ServerConfig => {
     trashRetentionDays: countOf(settings.TRASH_RETENTION_DAYS, 30) ?? 30,
     blobGcGraceSeconds: countOf(settings.BLOB_GC_GRACE_SECONDS, 172_800) ?? 172_800,
     previewRenderer: Option.getOrElse(previewRendererOf(settings), () => "pressbed-v3" as const),
+    siteTitle: "Pressbed",
+    accentPalette: "",
   };
 };

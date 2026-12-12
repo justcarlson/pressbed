@@ -1,6 +1,7 @@
 /** Pure helpers over the app's data: row order, optimistic patches and palette items. */
 import type { IconName } from "../design-system/icons.ts";
 import {
+  BLANK_DRAFT,
   type Chrome,
   type DashboardData,
   type Draft,
@@ -161,23 +162,7 @@ const SIGN_OUT: PaletteItem = {
 };
 
 const matches = (query: string, item: PaletteItem): boolean =>
-  query.trim() === "" ||
-  draftScore(query, {
-    draftId: "",
-    title: item.label,
-    description: "",
-    tags: [],
-    favorite: false,
-    archived: false,
-    versionCount: 0,
-    updatedAt: "",
-    visibility: "",
-    workspace: "",
-    repo: "",
-    disabled: false,
-    shareUrl: "",
-    snippet: "",
-  }) > 0;
+  query.trim() === "" || draftScore(query, { ...BLANK_DRAFT, title: item.label }) > 0;
 
 /** A draft's palette hint: its repository, else its first tag, else none. */
 const draftHint = (draft: Draft): string =>

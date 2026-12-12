@@ -1,7 +1,18 @@
 /** Fixtures and a recording `Browser` for the management app tests. */
 import { Effect, Layer } from "effect";
-import { Browser, type BrowserApi, type DetailedJson } from "../../src/ui/browser.ts";
-import type { AppProps, Chrome, Draft, ShareOutcome } from "../../src/ui/model.ts";
+import {
+  Browser,
+  type BrowserApi,
+  type DetailedJson,
+  type UploadOutcome,
+} from "../../src/ui/browser.ts";
+import {
+  type AppProps,
+  BLANK_DRAFT,
+  type Chrome,
+  type Draft,
+  type ShareOutcome,
+} from "../../src/ui/model.ts";
 import { dashboardProps } from "../../src/ui/session.ts";
 
 export const NOW = Date.parse("2026-12-05T12:00:00Z");
@@ -16,11 +27,17 @@ export const chrome = (patch: Partial<Chrome> = {}): Chrome => ({
   canPublish: true,
   now: NOW,
   nav: "drafts",
+  siteTitle: "Pressbed",
+  palette: "",
+  layout: "grid",
   ...patch,
 });
 
 export const draft = (id: string, patch: Partial<Draft> = {}): Draft => ({
+  ...BLANK_DRAFT,
   draftId: id,
+  ref: id,
+  kind: "doc",
   title: `Draft ${id}`,
   description: `About ${id}`,
   tags: [],
@@ -37,7 +54,18 @@ export const draft = (id: string, patch: Partial<Draft> = {}): Draft => ({
   ...patch,
 });
 
-const COUNTS = { active: 0, favorites: 0, living: 0, shared: 0, archived: 0 };
+const COUNTS = {
+  active: 0,
+  docs: 0,
+  files: 0,
+  media: 0,
+  sites: 0,
+  favorites: 0,
+  living: 0,
+  shared: 0,
+  deleted: 0,
+  archived: 0,
+};
 
 /** The dashboard state as a route hands it over. */
 export const dashboard = (
@@ -68,6 +96,10 @@ export interface Calls {
   readonly unload: Array<boolean>;
   readonly revealed: Array<string>;
   readonly selected: Array<string>;
+  /** Every `api(method, path)` call, as `METHOD path`. */
+  readonly apis: Array<string>;
+  /** The names of the files `uploadFile` was asked to send. */
+  readonly uploads: Array<string>;
 }
 
 export const makeCalls = (): Calls => ({
@@ -83,6 +115,8 @@ export const makeCalls = (): Calls => ({
   unload: [],
   revealed: [],
   selected: [],
+  apis: [],
+  uploads: [],
 });
 
 export interface RecordingBrowserOptions {
@@ -90,7 +124,13 @@ export interface RecordingBrowserOptions {
   readonly shareOutcome?: ShareOutcome;
   readonly copyOk?: boolean;
   /** Answers `getJsonDetailed` and `postJsonDetailed`. Unset: a failed request. */
-  readonly detailed?: (method: "GET" | "POST", path: string, body: unknown) => DetailedJson;
+  readonly detailed?: (
+    method: "GET" | "POST" | "PUT" | "DELETE",
+    path: string,
+    body: unknown,
+  ) => DetailedJson;
+  /** Answers `uploadFile`. Unset: the upload works and the ref is the file name. */
+  readonly upload?: (file: File) => UploadOutcome;
   readonly getJsonEffect?: (path: string) => Effect.Effect<unknown>;
 }
 
@@ -139,6 +179,16 @@ export const recordingBrowser = (
         Effect.sync(() => {
           calls.posts.push({ path, csrf, body });
           return options.detailed?.("POST", path, body) ?? NO_ANSWER;
+        }),
+      api: (method, path, _csrf, body) =>
+        Effect.sync(() => {
+          calls.apis.push(`${method} ${path}`);
+          return options.detailed?.(method, path, body) ?? NO_ANSWER;
+        }),
+      uploadFile: (file) =>
+        Effect.sync(() => {
+          calls.uploads.push(file.name);
+          return options.upload?.(file) ?? { ok: true, message: file.name };
         }),
       setBeforeUnload: (active) => Effect.sync(() => void calls.unload.push(active)),
       selectText: (selector) => Effect.sync(() => void calls.selected.push(selector)),

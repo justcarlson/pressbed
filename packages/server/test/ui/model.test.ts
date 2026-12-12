@@ -1,6 +1,14 @@
 /** Pure dashboard helpers: snippet decoding, the relevance sort and dashboard links. */
 import { assert, describe, it } from "@effect/vitest";
-import { dashPath, normalizeDashboard, queryOf, snippetParts } from "../../src/ui/model.ts";
+import {
+  dashPath,
+  humanSize,
+  mediaPill,
+  normalizeDashboard,
+  queryOf,
+  relativeAge,
+  snippetParts,
+} from "../../src/ui/model.ts";
 import { withQuery } from "../../src/ui/state.ts";
 
 const base = normalizeDashboard({ view: "active" });
@@ -52,5 +60,32 @@ describe("relevance sort", () => {
   it("relevance without a search reads as updated", () => {
     assert.strictEqual(normalizeDashboard({ view: "active", sort: "relevance" }).sort, "updated");
     assert.strictEqual(normalizeDashboard({ view: "active", q: "plan" }).sort, "relevance");
+  });
+});
+
+describe("card helpers", () => {
+  it("humanSize keeps bytes, KB and MB apart", () => {
+    assert.strictEqual(humanSize(80), "80 B");
+    assert.strictEqual(humanSize(2048), "2.0 KB");
+    assert.strictEqual(humanSize(3 * 1024 * 1024), "3.0 MB");
+  });
+
+  it("relativeAge counts minutes, hours and days, then falls back to a date", () => {
+    const now = Date.parse("2026-12-12T12:00:00Z");
+    assert.strictEqual(relativeAge("2026-12-12T11:59:40Z", now), "now");
+    assert.strictEqual(relativeAge("2026-12-12T11:57:00Z", now), "3m");
+    assert.strictEqual(relativeAge("2026-12-12T09:00:00Z", now), "3h");
+    assert.strictEqual(relativeAge("2026-12-10T12:00:00Z", now), "2d");
+    assert.strictEqual(relativeAge("not a date", now), "");
+  });
+
+  it("mediaPill joins the resolution and the length", () => {
+    assert.strictEqual(
+      mediaPill({ width: 1920, height: 1080, durationSeconds: 172 }),
+      "1080p 2:52",
+    );
+    assert.strictEqual(mediaPill({ width: 1600, height: 900, durationSeconds: 0 }), "900p");
+    assert.strictEqual(mediaPill({ width: 0, height: 0, durationSeconds: 3725 }), "1:02:05");
+    assert.strictEqual(mediaPill({ width: 0, height: 0, durationSeconds: 0 }), "");
   });
 });

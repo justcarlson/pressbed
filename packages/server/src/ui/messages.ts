@@ -347,6 +347,8 @@ export const Msg = UiSchema.TaggedEnum({
     posterUrl: Schema.String,
     shotUrl: Schema.String,
   },
+  /** The status read was refused or the file is gone (403, 404): stop asking. */
+  LostPipeline: {},
   FinishedViewer: { ok: Schema.Boolean, previous: ViewerData },
 });
 export type Msg = typeof Msg.Type;

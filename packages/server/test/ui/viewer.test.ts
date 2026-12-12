@@ -328,6 +328,47 @@ layer(TestHost.layer(), { buildPerTest: true })("file viewer interactions", (it)
       yield* TestClock.adjust("10 seconds");
       yield* TestHost.settle;
       assert.strictEqual(calls.apis.length, polls);
+      // It asks the status route, which a reader may call, not the owner-only draft route.
+      assert.strictEqual(calls.apis[0], "GET /api/drafts/clip/pipeline");
+    }),
+  );
+
+  const pollingWith = (status: number) =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* HtmlPlay.make(
+        ManagementApp,
+        props({ pipelineStatus: "running", pipelineDone: 1, autoSummary: "" }),
+      ).pipe(
+        Effect.provide(
+          recordingBrowser(calls, undefined, undefined, {
+            detailed: () => ({ ok: false, status, data: { ok: false, error: "No." } }),
+          }),
+        ),
+      );
+      yield* TestClock.adjust("2100 millis");
+      yield* TestHost.settle;
+      yield* TestClock.adjust("10 seconds");
+      yield* TestHost.settle;
+      return { calls, play };
+    });
+
+  it.effect("stops polling when the status read is refused or the file is gone", () =>
+    Effect.gen(function* () {
+      for (const status of [403, 404]) {
+        const { calls, play } = yield* pollingWith(status);
+        assert.strictEqual(calls.apis.length, 1, `status ${status}`);
+        yield* play
+          .expect(Locator.text("Could not follow the processing. Reload to see the result."))
+          .toExist();
+      }
+    }),
+  );
+
+  it.effect("keeps polling through a server error", () =>
+    Effect.gen(function* () {
+      const { calls } = yield* pollingWith(500);
+      assert.isAbove(calls.apis.length, 2);
     }),
   );
   it.effect("falls back to the screenshot when the live site answers nothing in time", () =>

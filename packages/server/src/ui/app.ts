@@ -1874,6 +1874,14 @@ export const ManagementApp = Html.component({
           LoadManifest.make({ ref: viewer.ref, offset: 0, csrf: $.props.chrome.csrf }),
         );
       },
+      LostPipeline: ($) => {
+        const viewer = $.model.viewer;
+        if (viewer === null) return $.model;
+        return $.evolve({
+          viewer: { ...viewer, pipelineStatus: "none", pipelineDone: 0, pipelineTotal: 0 },
+          notice: "Could not follow the processing. Reload to see the result.",
+        });
+      },
       FinishedViewer: ($, { ok, previous }) =>
         ok
           ? $.model
@@ -1970,12 +1978,16 @@ export const ManagementApp = Html.component({
                     Effect.flatMap(Browser, (browser) =>
                       browser.api(
                         "GET",
-                        `/api/drafts/${encodeURIComponent(viewer.ref)}`,
+                        `/api/drafts/${encodeURIComponent(viewer.ref)}/pipeline`,
                         props.chrome.csrf,
                       ),
                     ).pipe(
                       Effect.map((reply) =>
-                        reply.ok ? pipelineMessage(reply.data) : Msg.Ignored(),
+                        reply.ok
+                          ? pipelineMessage(reply.data)
+                          : reply.status === 403 || reply.status === 404
+                            ? Msg.LostPipeline()
+                            : Msg.Ignored(),
                       ),
                     ),
                   ),

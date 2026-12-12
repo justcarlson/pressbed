@@ -48934,7 +48934,6 @@ import { join as join9 } from "node:path";
 // packages/ui/src/assets.ts
 import { readdirSync, readFileSync } from "node:fs";
 import { join as join7 } from "node:path";
-var REPO_ROOT = join7(__pbAssets + "/packages/ui/src", "..", "..", "..");
 var UI_DIR = join7(__pbAssets + "/packages/ui/src", "..", "assets");
 var readText = (path) => readFileSync(path, "utf8");
 var listDir = (path) => readdirSync(path).sort();
@@ -52830,23 +52829,18 @@ var validateUpload = (pages, options3) => {
 };
 
 // packages/core/src/schemas.ts
-var MAX_HTML_BYTES2 = 512 * 1024;
-var MAX_PAGES_PER_UPLOAD2 = 50;
 var MAX_PAGE_PATH_LENGTH = 200;
 var MAX_PAGE_PATH_SEGMENTS = 6;
-var MAX_REQUEST_BYTES = MAX_HTML_BYTES2 * 6 + 64 * 1024;
 var MAX_VERSION_NUMBER = 999999999;
 var MAX_TAGS_PER_DRAFT = 10;
 var DRAFT_ID_RE = /^[a-z0-9]{6,32}$/u;
 var GENERATED_DRAFT_ID_RE = /^[a-z0-9]{12}$/u;
 var SLUG_RE = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/u;
-var DRAFT_REF_RE = /^[a-z0-9][a-z0-9-]{1,39}$/u;
 var PAGE_SEGMENT_RE = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/u;
 var SHA256_RE = /^[a-f0-9]{64}$/u;
 var IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9._~-]{1,128}$/u;
 var TAG_RE = /^[a-z0-9][a-z0-9._-]{0,31}$/u;
 var WORKSPACE_RE = /^[a-z0-9][a-z0-9._-]{0,62}$/u;
-var USER_CODE_RE = /^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$/u;
 var EMAIL_RE = /^(?=[^@]{1,64}@)[^@\s.]+(?:\.[^@\s.]+)*@(?=[^@]{1,255}$)[^@\s.]+(?:\.[^@\s.]+)+$/u;
 var TAILSCALE_LOGIN_RE = /^[A-Za-z0-9_%+'][A-Za-z0-9._%+'-]{0,63}@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/u;
 var RESERVED_SLUGS = new Set(
@@ -52864,14 +52858,11 @@ var INSTANCE_ROLES = ["admin", "auditor"];
 var WORKSPACE_ROLES = ["viewer", "editor", "admin"];
 var GRANT_TYPES = ["email", "group", "workspace", "tailscale_login"];
 var GRANT_ROLES = ["viewer", "editor"];
-var AUTH_MODES = ["api_key", "tailscale", "oidc"];
-var VIEWER_AUTH_MODES = ["network", "per-draft", "session"];
 var hasControl = (value3) => /[^ -~\u0080-\u{10FFFF}]/u.test(value3);
 var oneOf = (values4) => (value3) => values4.includes(value3);
 var pattern = (rx) => Schema_exports.String.check(Schema_exports.isPattern(rx));
 var intBetween = (min7, max7) => Schema_exports.Int.check(Schema_exports.isGreaterThanOrEqualTo(min7), Schema_exports.isLessThanOrEqualTo(max7));
 var DraftId = pattern(DRAFT_ID_RE).pipe(Schema_exports.brand("DraftId"));
-var DraftRef = pattern(DRAFT_REF_RE);
 var Sha256 = pattern(SHA256_RE);
 var IdempotencyKey = pattern(IDEMPOTENCY_KEY_RE);
 var Workspace = pattern(WORKSPACE_RE);
@@ -52928,8 +52919,6 @@ var InstanceRole = Schema_exports.Literals(INSTANCE_ROLES);
 var WorkspaceRole = Schema_exports.Literals(WORKSPACE_ROLES);
 var GrantRole = Schema_exports.Literals(GRANT_ROLES);
 var GrantType = Schema_exports.Literals(GRANT_TYPES);
-var AuthMode = Schema_exports.Literals(AUTH_MODES);
-var ViewerAuthMode = Schema_exports.Literals(VIEWER_AUTH_MODES);
 var normalizePrincipalValue = (value3) => {
   const stripped = pyStrip(value3);
   return stripped.replace(/^\/+/u, "").toLowerCase();
@@ -53014,7 +53003,7 @@ var decodeRbacPolicy = Schema_exports.decodeUnknownResult(RbacPolicy, {
   onExcessProperty: "error"
 });
 var RbacPolicyJson = Schema_exports.fromJsonString(RbacPolicy);
-var FileSize = intBetween(1, MAX_HTML_BYTES2);
+var FileSize = intBetween(1, MAX_HTML_BYTES);
 var PageRecord = Schema_exports.Struct({
   path: PagePath,
   fileSha256: Sha256,
@@ -53025,9 +53014,9 @@ var VersionRecord = Schema_exports.Struct({
   fileSha256: Sha256,
   fileSize: FileSize,
   contentHash: Schema_exports.optionalKey(Schema_exports.NullOr(Sha256)),
-  pageCount: Schema_exports.optionalKey(Schema_exports.NullOr(intBetween(1, MAX_PAGES_PER_UPLOAD2))),
+  pageCount: Schema_exports.optionalKey(Schema_exports.NullOr(intBetween(1, MAX_PAGES_PER_UPLOAD))),
   pages: Schema_exports.optionalKey(
-    Schema_exports.NullOr(Schema_exports.Array(PageRecord).check(Schema_exports.isMaxLength(MAX_PAGES_PER_UPLOAD2)))
+    Schema_exports.NullOr(Schema_exports.Array(PageRecord).check(Schema_exports.isMaxLength(MAX_PAGES_PER_UPLOAD)))
   ),
   createdAt: Schema_exports.optionalKey(Schema_exports.String)
 });
@@ -53072,7 +53061,7 @@ var UploadMetadata = Schema_exports.Struct({
 var UploadRequest = Schema_exports.Struct({
   html: Schema_exports.optionalKey(Schema_exports.String),
   pages: Schema_exports.optionalKey(
-    Schema_exports.Array(UploadPage).check(Schema_exports.isMaxLength(MAX_PAGES_PER_UPLOAD2))
+    Schema_exports.Array(UploadPage).check(Schema_exports.isMaxLength(MAX_PAGES_PER_UPLOAD))
   ),
   title: Schema_exports.optionalKey(Schema_exports.NullOr(Schema_exports.String)),
   slug: Schema_exports.optionalKey(Schema_exports.NullOr(Slug)),
@@ -53091,22 +53080,6 @@ var ApiKeyRecord = Schema_exports.Struct({
   lastUsedAt: Schema_exports.optionalKey(Schema_exports.NullOr(Schema_exports.String)),
   expiresAt: Schema_exports.optionalKey(Schema_exports.NullOr(Schema_exports.String)),
   revokedAt: Schema_exports.optionalKey(Schema_exports.NullOr(Schema_exports.String))
-});
-var ApiKeyToken = Schema_exports.String.check(Schema_exports.isPattern(/^(?:pb|tp)_[A-Za-z0-9_-]{43}$/u));
-var ConnectCode = Schema_exports.String.check(
-  Schema_exports.isPattern(/^(?:pbc|tpc)_[A-Za-z0-9_-]{32}$/u)
-);
-var UserCode = pattern(USER_CODE_RE);
-var DeviceLoginStart = Schema_exports.Struct({
-  deviceCode: Schema_exports.String.check(Schema_exports.isMinLength(32)),
-  userCode: UserCode,
-  expiresIn: Schema_exports.Int
-});
-var ConnectCodeIssue = Schema_exports.Struct({
-  code: ConnectCode,
-  userCode: UserCode,
-  expiresIn: Schema_exports.Int,
-  expiresAt: Schema_exports.String
 });
 var AuditText = Schema_exports.String;
 var auditOne = (values4) => Schema_exports.Literals(values4);
@@ -54451,9 +54424,9 @@ var briefToBody = (content) => Effect_exports.gen(function* () {
 // packages/themes/src/catalog.ts
 import { readdirSync as readdirSync2, readFileSync as readFileSync2, statSync } from "node:fs";
 import { basename, join as join11 } from "node:path";
-var REPO_ROOT2 = join11(__pbAssets + "/packages/themes/src", "..", "..", "..");
-var THEMES_DIR = join11(REPO_ROOT2, "tailplan_themes");
-var UI_PALETTE_DIR = join11(REPO_ROOT2, "packages", "ui", "assets", "palettes");
+var REPO_ROOT = join11(__pbAssets + "/packages/themes/src", "..", "..", "..");
+var THEMES_DIR = join11(REPO_ROOT, "tailplan_themes");
+var UI_PALETTE_DIR = join11(REPO_ROOT, "packages", "ui", "assets", "palettes");
 var ThemeError = class extends Schema_exports.TaggedError()("ThemeError", {
   message: Schema_exports.String
 }) {
@@ -55307,7 +55280,6 @@ var preparePublicPages = (doc, options3 = {}) => Effect_exports.gen(function* ()
   }
   return { pages, outputPaths: outputs, scriptedPages, allowedNavs, notes };
 });
-var cleanPathOf = cleanUrlOf;
 
 // packages/public-share/src/open.ts
 import { mkdir as mkdir3, readFile as readFile5 } from "node:fs/promises";
@@ -57359,7 +57331,7 @@ var CardLayoutSpec = Schema_exports.Struct({
     embolden: Thousandths
   })
 });
-var decodeSpec = Schema_exports.decodeUnknownSync(CardLayoutSpec);
+var decodeCardLayoutSpec = Schema_exports.decodeUnknownSync(CardLayoutSpec);
 var clamp01 = (value3) => Math.min(1, Math.max(0, value3));
 var toAlpha = (coverage) => Math.floor(clamp01(coverage) * 255 + 0.5);
 var blend = (surface, x, y, color, alpha) => {
@@ -57562,7 +57534,7 @@ var HorizonCardSpec = Schema_exports.Struct({
     encrypted: BandPalette
   })
 });
-var decodeSpec2 = Schema_exports.decodeUnknownSync(HorizonCardSpec);
+var decodeHorizonCardSpec = Schema_exports.decodeUnknownSync(HorizonCardSpec);
 var DEFAULT_HORIZON_SPEC = {
   width: PREVIEW_V3_WIDTH,
   height: PREVIEW_V3_HEIGHT,
@@ -58183,7 +58155,7 @@ var buildPublicBundle = (input) => Effect_exports.gen(function* () {
     }) : injectStaticPublicMetaCsp(html) : html;
     files[path] = injectShareCard(rendered, {
       title: title2,
-      url: `${base}${cleanPathOf(path)}`,
+      url: `${base}${cleanUrlOf(path)}`,
       imageUrl
     });
   }
@@ -58870,7 +58842,7 @@ var MAX_SOURCE_BYTES = 5 * 1024 * 1024;
 var MAX_SOURCE_FILES = 200;
 var MAX_DEPTH2 = 6;
 var SKIPPED_FOLDERS = /* @__PURE__ */ new Set(["node_modules"]);
-var DRAFT_REF_RE2 = /^[a-z0-9][a-z0-9_-]{0,63}$/u;
+var DRAFT_REF_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/u;
 var extensionOf3 = (name) => {
   const dot = name.lastIndexOf(".");
   return dot <= 0 ? "" : name.slice(dot).toLowerCase();
@@ -58956,7 +58928,7 @@ var parseDraftRef = (value3, server) => Effect_exports.gen(function* () {
     if (match10?.[1] === void 0) return yield* fail22("The link is not a Pressbed draft link.");
     ref2 = match10[1].toLowerCase();
   }
-  if (!DRAFT_REF_RE2.test(ref2)) return yield* fail22("The draft reference is not valid.");
+  if (!DRAFT_REF_RE.test(ref2)) return yield* fail22("The draft reference is not valid.");
   return ref2;
 });
 var STATUS_MESSAGES = /* @__PURE__ */ new Map([
@@ -67889,7 +67861,7 @@ var rstripSlash = (value3) => value3.replace(/\/+$/u, "");
 var DRAFT_ID_RE2 = /^[a-z0-9]{6,32}$/u;
 var GENERATED_DRAFT_ID_RE2 = /^[a-z0-9]{12}$/u;
 var SLUG_RE2 = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/u;
-var DRAFT_REF_RE3 = /^[a-z0-9][a-z0-9-]{1,39}$/u;
+var DRAFT_REF_RE2 = /^[a-z0-9][a-z0-9-]{1,39}$/u;
 var TAG_RE2 = /^[a-z0-9][a-z0-9._-]{0,31}$/u;
 var MAX_TAGS = 10;
 var STAGED_UPLOAD_RE = /^\/tmp\/tailplan-upload\.[A-Za-z0-9]{8}\//u;
@@ -67996,7 +67968,7 @@ var parseDraftRef2 = (value3, baseUrl2) => Effect_exports.gen(function* () {
     ref2 = found[1] ?? "";
   }
   ref2 = ref2.toLowerCase();
-  if (!DRAFT_REF_RE3.test(ref2)) return yield* configFailure("Draft ID or custom URL is invalid.");
+  if (!DRAFT_REF_RE2.test(ref2)) return yield* configFailure("Draft ID or custom URL is invalid.");
   return ref2;
 });
 
@@ -68817,7 +68789,7 @@ var verifyReadback = (url, expected, token2) => Effect_exports.gen(function* () 
   if (problem !== void 0) return yield* verifyFailure(problem);
   const actual = response.body;
   if (expected.sha256 !== void 0) {
-    if (!/^[0-9a-f]{64}$/u.test(expected.sha256) || sha256Hex2(actual) !== expected.sha256)
+    if (sha256Hex2(actual) !== expected.sha256)
       return yield* verifyFailure("read-back content digest mismatch");
     return;
   }
@@ -69483,7 +69455,7 @@ var writeDownloaded = (ctx2, source, base, extraArgs) => Effect_exports.gen(func
       {
         draftId,
         slug,
-        publicUrl: `${base.replace(/\/+$/u, "")}/d/${name}`,
+        publicUrl: `${rstripSlash(base)}/d/${name}`,
         versionNumber: version
       },
       target
@@ -70293,7 +70265,7 @@ var sourcePaths = (value3, base) => Effect_exports.gen(function* () {
   const target = value3.trim();
   if (!target.includes("://")) {
     const ref3 = target.toLowerCase();
-    if (!DRAFT_REF_RE3.test(ref3))
+    if (!DRAFT_REF_RE2.test(ref3))
       return yield* configFailure("File ID or URL is invalid.", EXIT_USAGE2);
     return [ref3, [`/f/${ref3}`, `/d/${ref3}/raw`]];
   }
@@ -70303,7 +70275,7 @@ var sourcePaths = (value3, base) => Effect_exports.gen(function* () {
   const prefix = new URL(base).pathname.replace(/\/+$/u, "");
   const found = /^\/(f|d)\/([^/]+)/u.exec(url.pathname.slice(prefix.length));
   const ref2 = (found?.[2] ?? "").toLowerCase();
-  if (found === null || !DRAFT_REF_RE3.test(ref2))
+  if (found === null || !DRAFT_REF_RE2.test(ref2))
     return yield* configFailure(`${target} is not a Pressbed file or draft URL.`);
   return found[1] === "f" ? [ref2, [`/f/${ref2}`]] : [ref2, [`/f/${ref2}`, `/d/${ref2}/raw`]];
 });
@@ -72542,11 +72514,9 @@ var stopSignal = Effect_exports.callback((resume) => {
 var workerCommand = (ctx2, parsed, json2) => Effect_exports.gen(function* () {
   const once = flag(parsed, "once");
   const settings = yield* loadSettings(ctx2, parsed);
-  const base = (yield* baseUrlFor(
-    ctx2,
-    one(parsed, "base-url"),
-    flag(parsed, "allow-insecure-http")
-  )).replace(/\/+$/u, "");
+  const base = rstripSlash(
+    yield* baseUrlFor(ctx2, one(parsed, "base-url"), flag(parsed, "allow-insecure-http"))
+  );
   const tokenPath = one(parsed, "token-file");
   const token2 = yield* lookupApiKey(ctx2, base, {
     tokenPath: tokenPath === void 0 ? void 0 : expandUser(ctx2, tokenPath)
@@ -72590,11 +72560,9 @@ var reindexMain = (ctx2, argv) => runCommand(
     if (target === void 0) {
       return yield* configFailure("Give a draft ID, custom URL name or draft URL.", EXIT_USAGE2);
     }
-    const base = (yield* baseUrlFor(
-      ctx2,
-      one(parsed, "base-url"),
-      flag(parsed, "allow-insecure-http")
-    )).replace(/\/+$/u, "");
+    const base = rstripSlash(
+      yield* baseUrlFor(ctx2, one(parsed, "base-url"), flag(parsed, "allow-insecure-http"))
+    );
     const ref2 = yield* parseDraftRef2(target, base);
     const reply = yield* makeRequest(
       ctx2,

@@ -90,7 +90,7 @@
     "eslint/no-useless-call": "error",
     "eslint/prefer-object-spread": "error",
     // Ratchet ceilings at today's maxima. W3b lowers them as it splits the worst offenders.
-    "eslint/complexity": ["error", { "max": 105 }],
+    "eslint/complexity": ["error", { "max": 95 }],
     "eslint/max-params": ["error", { "max": 11 }],
     "eslint/max-depth": ["error", { "max": 6 }],
     "eslint/max-nested-callbacks": ["error", { "max": 6 }],

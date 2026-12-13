@@ -674,6 +674,39 @@ describe("MCP over HTTP", () => {
         }),
       );
 
+      it.effect("refuses text that declares a charset other than UTF-8", () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const rw = yield* key(server, "rw");
+          const before = ok(yield* call(server, rw, "pressbed_list", { limit: 200 }));
+          const message = refused(
+            yield* call(server, rw, "pressbed_put_file", {
+              filename: "latin.csv",
+              text: "café\n",
+              mimeType: "text/csv; charset=windows-1252",
+            }),
+          );
+          assert.include(message, "contentBase64");
+          assert.include(message, "windows-1252");
+          const after = ok(yield* call(server, rw, "pressbed_list", { limit: 200 }));
+          assert.strictEqual(after["total"], before["total"]);
+          // A UTF-8 label, in any case, is fine and reads back whole.
+          const utf8 = ok(
+            yield* call(server, rw, "pressbed_put_file", {
+              filename: "utf8.csv",
+              text: "café\n",
+              mimeType: "text/csv; charset=UTF-8",
+            }),
+          );
+          const read = ok(
+            yield* call(server, rw, "pressbed_read_text", {
+              ref: String(utf8["draft"]["draftId"]),
+            }),
+          );
+          assert.strictEqual(read["text"], "café\n");
+        }),
+      );
+
       it.effect("keeps a U+FEFF that starts a window after the first", () =>
         Effect.gen(function* () {
           const server = yield* Server;
@@ -765,6 +798,13 @@ describe("MCP over HTTP", () => {
           assert.deepStrictEqual(dflt["draft"], plain["draft"]);
           // Every download route answers 404 for a disabled draft, so there is no URL to give.
           assert.isNull(dflt["downloadUrl"]);
+          // The file list answers 404 for it too: that must not drop the metadata.
+          const withFiles = ok(
+            yield* call(server, rw, "pressbed_get", { ref, include: ["files", "download"] }),
+          );
+          assert.strictEqual(withFiles["draft"]["draftId"], ref);
+          assert.isNull(withFiles["files"]);
+          assert.isNull(withFiles["downloadUrl"]);
           const live = ok(yield* call(server, rw, "pressbed_put_doc", { content: "# On\n" }));
           assert.match(
             String(

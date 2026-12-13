@@ -34,7 +34,8 @@ Each window starts and ends on a UTF-8 character boundary, and `nextOffset` says
 A window is never empty: a character bigger than `maxBytes` comes back whole.
 A file that declares a single-byte charset, such as `windows-1252`, is decoded with it.
 A file that declares any other charset gets a tool error.
-`pressbed_get` gives `downloadUrl: null` for a disabled draft, because its download routes answer 404.
+`pressbed_put_file` takes `text` as UTF-8, so it refuses a `mimeType` that declares another charset. Send `contentBase64` for bytes in that charset.
+`pressbed_get` gives `downloadUrl: null` and `files: null` for a disabled draft, because its download and file routes answer 404.
 A request body over about 3 MiB gets HTTP 413 on both runtimes. The Worker stops reading it at that point.
 
 ## Client setup

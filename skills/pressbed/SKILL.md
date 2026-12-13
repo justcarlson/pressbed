@@ -169,7 +169,7 @@ An `rw` key gets those four tools and six more.
 | Tool | Use |
 | --- | --- |
 | `pressbed_put_doc` | Publish Markdown or plain text. |
-| `pressbed_put_file` | Store a small file. Send `text` or `contentBase64`. |
+| `pressbed_put_file` | Store a small file. Send `text` (UTF-8) or `contentBase64`. Use `contentBase64` for another charset. |
 | `pressbed_tag` | Set, add or remove tags. |
 | `pressbed_trash` | Move a draft to the trash. |
 | `pressbed_restore` | Bring a draft back. |

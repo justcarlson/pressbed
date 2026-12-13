@@ -303,6 +303,8 @@ const utf8Charset = (offset: number): Charset => ({
   utf8: true,
 });
 
+const UTF8_LABEL = /^(utf-?8|unicode-1-1-utf-8)$/iu;
+
 const SINGLE_BYTE =
   /^(windows-12(5[0-8])|windows-874|iso-8859-\d+|koi8-[ru]|macintosh|ibm866|x-mac-cyrillic)$/u;
 
@@ -519,16 +521,20 @@ const TOOLS: ReadonlyArray<Tool> = [
         }
         if (include.has("files")) {
           // A document or a plain file has no file list: the route answers 422, and `files` is null.
-          const page = yield* requestJson(env, {
-            method: "GET",
-            path: draftPath(args.ref, "files"),
-            query: { offset: args.offset, limit: args.limit },
-          }).pipe(
-            Effect.catchIf(
-              (failure) => failure.status === 422,
-              () => Effect.succeed(undefined),
-            ),
-          );
+          // A disabled draft answers 404 there, so it has none either.
+          const page =
+            draft["disabled"] === true
+              ? undefined
+              : yield* requestJson(env, {
+                  method: "GET",
+                  path: draftPath(args.ref, "files"),
+                  query: { offset: args.offset, limit: args.limit },
+                }).pipe(
+                  Effect.catchIf(
+                    (failure) => failure.status === 422,
+                    () => Effect.succeed(undefined),
+                  ),
+                );
           if (page !== undefined) {
             const { ok: _ok, ...rest } = page;
             out["files"] = rest;
@@ -599,6 +605,14 @@ const TOOLS: ReadonlyArray<Tool> = [
       Effect.gen(function* () {
         if ((text === undefined) === (contentBase64 === undefined)) {
           return yield* new BadArguments({ message: "Send either text or contentBase64." });
+        }
+        // `text` is UTF-8. A type that declares another charset would label UTF-8 bytes wrongly.
+        const declared = /charset\s*=\s*"?([^";\s]+)/iu.exec(mimeType ?? "")?.[1];
+        if (text !== undefined && declared !== undefined && !UTF8_LABEL.test(declared)) {
+          return yield* new ApiFailure({
+            status: 422,
+            message: `text is UTF-8, but mimeType declares charset ${declared}. Send contentBase64 for bytes in another charset.`,
+          });
         }
         const data = text !== undefined ? bytes(text) : decodeBase64(contentBase64 ?? "");
         if (data === undefined) {

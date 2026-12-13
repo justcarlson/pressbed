@@ -345,6 +345,31 @@ describe("MCP on workerd", () => {
     }
   });
 
+  it("refuses text that declares a charset other than UTF-8", async () => {
+    const rw = await key("rw");
+    const reply = await call(rw, "pressbed_put_file", {
+      filename: "latin.csv",
+      text: "café\n",
+      mimeType: "text/csv; charset=windows-1252",
+    });
+    assert.strictEqual(reply.status, 200, reply.text);
+    assert.isTrue(reply.body["result"].isError);
+    const message = String(reply.body["result"].content[0].text);
+    assert.include(message, "contentBase64");
+    assert.include(message, "windows-1252");
+    const kept = ok(
+      await call(rw, "pressbed_put_file", {
+        filename: "utf8.csv",
+        text: "café\n",
+        mimeType: "text/csv; charset=UTF-8",
+      }),
+    );
+    const read = ok(
+      await call(rw, "pressbed_read_text", { ref: String(kept["draft"]["draftId"]) }),
+    );
+    assert.strictEqual(read["text"], "café\n");
+  });
+
   it("gives no download URL for a disabled draft", async () => {
     const rw = await key("rw");
     const made = ok(await call(rw, "pressbed_put_doc", { content: "# Off\n" }));
@@ -355,6 +380,10 @@ describe("MCP on workerd", () => {
     const got = ok(await call(rw, "pressbed_get", { ref }));
     assert.isNull(got["downloadUrl"]);
     assert.strictEqual(got["draft"]["draftId"], ref);
+    const withFiles = ok(await call(rw, "pressbed_get", { ref, include: ["files", "download"] }));
+    assert.strictEqual(withFiles["draft"]["draftId"], ref);
+    assert.isNull(withFiles["files"]);
+    assert.isNull(withFiles["downloadUrl"]);
   });
 
   it("refuses a body over the request limit", async () => {

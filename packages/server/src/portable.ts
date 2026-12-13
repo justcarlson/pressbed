@@ -10,7 +10,7 @@ export type { ServerConfig } from "./http/config.ts";
 export { splitTarget } from "@pressbed/themes/pyurl";
 export { prefixOf } from "./http/reply.ts";
 export { PALETTE_IDS } from "./ui/palettes.ts";
-export { deriveSessionSecret } from "./http/security.ts";
+export { deriveSessionSecret, MAX_REQUEST_BYTES } from "./http/security.ts";
 export {
   BLOB_CHUNK_BYTES,
   BlobStore,

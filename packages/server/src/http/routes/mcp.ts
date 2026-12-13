@@ -292,18 +292,71 @@ const LOOKAHEAD = 6;
 const isContinuation = (byte: number | undefined): boolean =>
   byte !== undefined && (byte & 0xc0) === 0x80;
 
+/** How a window turns bytes into text. A window past the first keeps a U+FEFF that starts it. */
+interface Charset {
+  readonly decoder: TextDecoder;
+  readonly utf8: boolean;
+}
+
+const utf8Charset = (offset: number): Charset => ({
+  decoder: new TextDecoder("utf-8", { ignoreBOM: offset > 0 }),
+  utf8: true,
+});
+
+const SINGLE_BYTE =
+  /^(windows-12(5[0-8])|windows-874|iso-8859-\d+|koi8-[ru]|macintosh|ibm866|x-mac-cyrillic)$/u;
+
+/** The charset a `Content-Type` declares. Only UTF-8 and the single-byte charsets can be windowed by byte. */
+const charsetOf = (type: string, offset: number): Effect.Effect<Charset, ApiFailure> => {
+  const label = /charset\s*=\s*"?([^";\s]+)/iu.exec(type)?.[1];
+  if (label === undefined) {
+    return Effect.succeed(utf8Charset(offset));
+  }
+  const unsupported = (): ApiFailure =>
+    new ApiFailure({
+      status: 415,
+      message: `This file declares the charset ${label}, which pressbed_read_text cannot read. Use pressbed_get for its download URL.`,
+    });
+  return Effect.try({
+    try: () => new TextDecoder(label, { ignoreBOM: offset > 0 }),
+    catch: (): ApiFailure => unsupported(),
+  }).pipe(
+    Effect.flatMap((decoder): Effect.Effect<Charset, ApiFailure> => {
+      if (decoder.encoding === "utf-8") {
+        return Effect.succeed({ decoder, utf8: true });
+      }
+      return SINGLE_BYTE.test(decoder.encoding)
+        ? Effect.succeed({ decoder, utf8: false })
+        : Effect.fail(unsupported());
+    }),
+  );
+};
+
 /**
  * One window of text. `chunk` starts at `offset` and holds up to `limit + LOOKAHEAD` bytes. The window
  * starts and ends on a UTF-8 character boundary, so `nextOffset` (absent at the end) continues
  * exactly where the text stopped.
  */
-const textWindow = (chunk: Uint8Array, offset: number, limit: number, total: number) => {
+const textWindow = (
+  chunk: Uint8Array,
+  offset: number,
+  limit: number,
+  total: number,
+  charset: Charset,
+) => {
+  // A single-byte charset has a character on every byte, so only UTF-8 needs boundaries.
   let from = 0;
-  while (offset > 0 && from < 3 && from < chunk.byteLength && isContinuation(chunk[from])) {
+  while (
+    charset.utf8 &&
+    offset > 0 &&
+    from < 3 &&
+    from < chunk.byteLength &&
+    isContinuation(chunk[from])
+  ) {
     from += 1;
   }
-  let to = Math.min(limit, chunk.byteLength);
-  if (to < chunk.byteLength) {
+  let to = Math.min(from + limit, chunk.byteLength);
+  if (charset.utf8 && to < chunk.byteLength) {
     while (to > from && isContinuation(chunk[to])) {
       to -= 1;
     }
@@ -317,7 +370,7 @@ const textWindow = (chunk: Uint8Array, offset: number, limit: number, total: num
   }
   const end = offset + to;
   return {
-    text: new TextDecoder("utf-8").decode(chunk.subarray(from, to)),
+    text: charset.decoder.decode(chunk.subarray(from, to)),
     offset: offset + from,
     bytes: to - from,
     totalBytes: total,
@@ -350,6 +403,7 @@ const readText = (
           offset,
           limit,
           all.byteLength,
+          utf8Charset(offset),
         ),
       };
     }
@@ -378,11 +432,13 @@ const readText = (
     }
     // A reply to a range holds that range. A reply that ignored the range starts at byte 0.
     const start = reply.status === 206 ? offset : 0;
+    // The raw route drops the parameters of the type, so the draft holds the declared charset.
+    const charset = yield* charsetOf(asString(draft?.["mimeType"]) ?? "", start);
     return {
       ok: true,
       kind,
       mimeType: type,
-      ...textWindow(raw, start, limit, totalOf(reply, raw.byteLength)),
+      ...textWindow(raw, start, limit, totalOf(reply, raw.byteLength), charset),
     };
   });
 
@@ -483,8 +539,12 @@ const TOOLS: ReadonlyArray<Tool> = [
         if (include.has("download")) {
           const route =
             DOWNLOAD_ROUTES[asString(draft["kind"]) ?? "doc"] ?? DOWNLOAD_ROUTES["doc"] ?? "";
+          // A disabled draft answers 404 on every download route, even for its owner.
           out["downloadUrl"] =
-            env.ctx.baseUrl.replace(/\/+$/u, "") + route.replace("{ref}", args.ref.toLowerCase());
+            draft["disabled"] === true
+              ? null
+              : env.ctx.baseUrl.replace(/\/+$/u, "") +
+                route.replace("{ref}", args.ref.toLowerCase());
         }
         return out;
       }),

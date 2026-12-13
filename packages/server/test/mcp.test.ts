@@ -526,10 +526,10 @@ describe("MCP over HTTP", () => {
           }
           // A cursor inside a character starts on the next one and says so.
           const inside = ok(
-            yield* call(server, rw, "pressbed_read_text", { ref: fileRef, offset: 2, maxBytes: 8 }),
+            yield* call(server, rw, "pressbed_read_text", { ref: fileRef, offset: 2, maxBytes: 6 }),
           );
           assert.strictEqual(inside["offset"], 4);
-          // The window is bytes 2..10: it keeps Z and the emoji, and stops before the cut é.
+          // The window holds 6 bytes from the first character: it keeps Z and the emoji, and stops before the cut é.
           assert.strictEqual(inside["text"], "Z😀");
           assert.strictEqual(inside["nextOffset"], 9);
 
@@ -543,6 +543,151 @@ describe("MCP over HTTP", () => {
             const joined = yield* walk(docRef, at, maxBytes, size);
             assert.isTrue(joined.startsWith(text), `doc ${maxBytes}: ${joined}`);
           }
+        }),
+      );
+
+      it.effect("returns a whole character that is bigger than the window", () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const rw = yield* key(server, "rw");
+          const file = ok(
+            yield* call(server, rw, "pressbed_put_file", {
+              filename: "emoji.txt",
+              text: "A😀Z",
+              mimeType: "text/plain",
+            }),
+          );
+          const ref = String(file["draft"]["draftId"]);
+          // Inside the emoji: the cursor moves to Z, and the window never has a negative size.
+          const inside = ok(
+            yield* call(server, rw, "pressbed_read_text", { ref, offset: 2, maxBytes: 1 }),
+          );
+          assert.strictEqual(inside["text"], "Z");
+          assert.strictEqual(inside["offset"], 5);
+          assert.strictEqual(inside["bytes"], 1);
+          assert.isUndefined(inside["nextOffset"]);
+          // At the start of the emoji: it is 4 bytes, the window is 1, and the whole emoji comes back.
+          const start = ok(
+            yield* call(server, rw, "pressbed_read_text", { ref, offset: 1, maxBytes: 1 }),
+          );
+          assert.strictEqual(start["text"], "😀");
+          assert.strictEqual(start["bytes"], 4);
+          assert.strictEqual(start["nextOffset"], 5);
+        }),
+      );
+
+      it.effect("joins the windows of random UTF-8 text back into the text", () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const rw = yield* key(server, "rw");
+          // A fixed seed keeps a failure repeatable.
+          let seed = 0x2545f491;
+          const next = (below: number) => {
+            seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+            return seed % below;
+          };
+          const pool = ["a", "Z", "\n", "é", "ß", "€", "中", "﻿", "😀", "𝄞"];
+          for (let round = 0; round < 8; round += 1) {
+            const text = Array.from({ length: 1 + next(14) }, () => pool[next(pool.length)]).join(
+              "",
+            );
+            const file = ok(
+              yield* call(server, rw, "pressbed_put_file", {
+                filename: `rand-${round}.txt`,
+                text,
+                mimeType: "text/plain",
+              }),
+            );
+            const ref = String(file["draft"]["draftId"]);
+            const maxBytes = 1 + next(9);
+            let joined = "";
+            let offset = 0;
+            for (let step = 0; step < 60; step += 1) {
+              const window = ok(
+                yield* call(server, rw, "pressbed_read_text", { ref, offset, maxBytes }),
+              );
+              assert.isAtLeast(
+                window["bytes"],
+                0,
+                `${JSON.stringify(text)} ${maxBytes} @${offset}`,
+              );
+              assert.notInclude(window["text"], "�");
+              joined += window["text"];
+              if (window["nextOffset"] === undefined) {
+                break;
+              }
+              assert.isAbove(window["nextOffset"], offset);
+              offset = window["nextOffset"];
+            }
+            // A leading U+FEFF of the whole text is a byte-order mark and is dropped, as the page does.
+            assert.strictEqual(
+              joined,
+              text.startsWith("﻿") ? text.slice(1) : text,
+              `${JSON.stringify(text)} in windows of ${maxBytes}`,
+            );
+          }
+        }),
+      );
+
+      it.effect("decodes a declared single-byte charset and refuses the rest", () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const rw = yield* key(server, "rw");
+          const put = (filename: string, bytes: ReadonlyArray<number>, mimeType: string) =>
+            call(server, rw, "pressbed_put_file", {
+              filename,
+              contentBase64: Buffer.from(bytes).toString("base64"),
+              mimeType,
+            });
+          const latin = ok(
+            yield* put(
+              "cafe.csv",
+              [0x63, 0x61, 0x66, 0xe9, 0x0a],
+              "text/csv; charset=windows-1252",
+            ),
+          );
+          const latinRef = String(latin["draft"]["draftId"]);
+          const whole = ok(yield* call(server, rw, "pressbed_read_text", { ref: latinRef }));
+          assert.strictEqual(whole["text"], "café\n");
+          // A byte offset is a character offset, so a window may end anywhere.
+          const first = ok(
+            yield* call(server, rw, "pressbed_read_text", { ref: latinRef, maxBytes: 4 }),
+          );
+          assert.strictEqual(first["text"], "café");
+          assert.strictEqual(first["nextOffset"], 4);
+          const rest = ok(
+            yield* call(server, rw, "pressbed_read_text", { ref: latinRef, offset: 4 }),
+          );
+          assert.strictEqual(rest["text"], "\n");
+
+          for (const charset of ["shift_jis", "utf-16le", "not-a-charset"]) {
+            const odd = ok(
+              yield* put(`odd-${charset}.csv`, [0x61, 0x62], `text/csv; charset=${charset}`),
+            );
+            const text = refused(
+              yield* call(server, rw, "pressbed_read_text", {
+                ref: String(odd["draft"]["draftId"]),
+              }),
+            );
+            assert.include(text, charset);
+          }
+        }),
+      );
+
+      it.effect("keeps a U+FEFF that starts a window after the first", () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const rw = yield* key(server, "rw");
+          const file = ok(
+            yield* call(server, rw, "pressbed_put_file", {
+              filename: "bom.txt",
+              text: "ab﻿cd",
+              mimeType: "text/plain",
+            }),
+          );
+          const ref = String(file["draft"]["draftId"]);
+          const mid = ok(yield* call(server, rw, "pressbed_read_text", { ref, offset: 2 }));
+          assert.strictEqual(mid["text"], "﻿cd");
         }),
       );
 
@@ -618,7 +763,17 @@ describe("MCP over HTTP", () => {
           const dflt = ok(yield* call(server, rw, "pressbed_get", { ref }));
           assert.strictEqual(dflt["draft"]["draftId"], ref);
           assert.deepStrictEqual(dflt["draft"], plain["draft"]);
-          assert.match(String(dflt["downloadUrl"]), /\/source$/u);
+          // Every download route answers 404 for a disabled draft, so there is no URL to give.
+          assert.isNull(dflt["downloadUrl"]);
+          const live = ok(yield* call(server, rw, "pressbed_put_doc", { content: "# On\n" }));
+          assert.match(
+            String(
+              ok(yield* call(server, rw, "pressbed_get", { ref: String(live["draftId"]) }))[
+                "downloadUrl"
+              ],
+            ),
+            /\/source$/u,
+          );
           // The access check stays: a ro key of the same owner reads it, a missing draft still fails.
           assert.isNotEmpty(
             refused(yield* call(server, rw, "pressbed_get", { ref: "nosuchdraft" })),

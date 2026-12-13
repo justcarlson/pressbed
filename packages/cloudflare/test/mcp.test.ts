@@ -262,6 +262,101 @@ describe("MCP on workerd", () => {
     assert.strictEqual(joined, "a€z");
   });
 
+  it("stops reading a streamed body as soon as it passes the request cap", async () => {
+    const chunk = new Uint8Array(1024 * 1024).fill(0x20);
+    const total = 100;
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull: (controller) => {
+        pulled += 1;
+        controller.enqueue(chunk);
+        if (pulled >= total) {
+          controller.close();
+        }
+      },
+    });
+    const init: NonNullable<Parameters<Miniflare["dispatchFetch"]>[1]> = {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${await key("rw")}`,
+        "content-type": "application/json",
+      },
+      body,
+      duplex: "half",
+    };
+    const response = await mf.dispatchFetch(`${ORIGIN}/mcp`, init);
+    await response.text();
+    assert.strictEqual(response.status, 413);
+    // The cap is about 3 MiB. The reader may hold a few chunks ahead, but not the whole 100 MiB.
+    assert.isBelow(pulled, 40);
+  });
+
+  it("cuts a text window on a character boundary and never goes backwards", async () => {
+    const rw = await key("rw");
+    const put = ok(
+      await call(rw, "pressbed_put_file", {
+        filename: "e.txt",
+        text: "A😀Z",
+        mimeType: "text/plain",
+      }),
+    );
+    const ref = String(put["draft"]["draftId"]);
+    const inside = ok(await call(rw, "pressbed_read_text", { ref, offset: 2, maxBytes: 1 }));
+    assert.strictEqual(inside["text"], "Z");
+    assert.strictEqual(inside["bytes"], 1);
+    const start = ok(await call(rw, "pressbed_read_text", { ref, offset: 1, maxBytes: 1 }));
+    assert.strictEqual(start["text"], "😀");
+    assert.strictEqual(start["nextOffset"], 5);
+
+    const bom = ok(
+      await call(rw, "pressbed_put_file", {
+        filename: "bom.txt",
+        text: "ab﻿cd",
+        mimeType: "text/plain",
+      }),
+    );
+    const mid = ok(
+      await call(rw, "pressbed_read_text", { ref: String(bom["draft"]["draftId"]), offset: 2 }),
+    );
+    assert.strictEqual(mid["text"], "﻿cd");
+  });
+
+  it("decodes a declared single-byte charset and refuses an unreadable one", async () => {
+    const rw = await key("rw");
+    const put = (filename: string, bytes: ReadonlyArray<number>, mimeType: string) =>
+      call(rw, "pressbed_put_file", {
+        filename,
+        contentBase64: Buffer.from(bytes).toString("base64"),
+        mimeType,
+      });
+    const latin = ok(
+      await put("cafe.csv", [0x63, 0x61, 0x66, 0xe9, 0x0a], "text/csv; charset=windows-1252"),
+    );
+    const read = ok(
+      await call(rw, "pressbed_read_text", { ref: String(latin["draft"]["draftId"]) }),
+    );
+    assert.strictEqual(read["text"], "café\n");
+    for (const charset of ["shift_jis", "not-a-charset"]) {
+      const odd = ok(await put(`odd-${charset}.csv`, [0x61, 0x62], `text/csv; charset=${charset}`));
+      const reply = await call(rw, "pressbed_read_text", { ref: String(odd["draft"]["draftId"]) });
+      assert.strictEqual(reply.status, 200, reply.text);
+      assert.isTrue(reply.body["result"].isError);
+      assert.include(String(reply.body["result"].content[0].text), charset);
+    }
+  });
+
+  it("gives no download URL for a disabled draft", async () => {
+    const rw = await key("rw");
+    const made = ok(await call(rw, "pressbed_put_doc", { content: "# Off\n" }));
+    const ref = String(made["draftId"]);
+    assert.match(String(ok(await call(rw, "pressbed_get", { ref }))["downloadUrl"]), /\/source$/);
+    const off = await post(`/api/drafts/${ref}/disable`, TOKEN, {});
+    assert.strictEqual(off.status, 200, off.text);
+    const got = ok(await call(rw, "pressbed_get", { ref }));
+    assert.isNull(got["downloadUrl"]);
+    assert.strictEqual(got["draft"]["draftId"], ref);
+  });
+
   it("refuses a body over the request limit", async () => {
     const response = await mf.dispatchFetch(`${ORIGIN}/mcp`, {
       method: "POST",

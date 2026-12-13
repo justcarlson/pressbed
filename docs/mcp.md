@@ -27,6 +27,16 @@ The scope guard, the upload size limits, the rate limits and the Worker write fe
 A refusal from the guard becomes an HTTP 401 or 403 with JSON-RPC code `-32001`.
 Other API failures come back as a tool result with `isError` set.
 
+## Reading text
+
+`pressbed_read_text` returns one window of bytes at a time.
+Each window starts and ends on a UTF-8 character boundary, and `nextOffset` says where the next one starts.
+A window is never empty: a character bigger than `maxBytes` comes back whole.
+A file that declares a single-byte charset, such as `windows-1252`, is decoded with it.
+A file that declares any other charset gets a tool error.
+`pressbed_get` gives `downloadUrl: null` for a disabled draft, because its download routes answer 404.
+A request body over about 3 MiB gets HTTP 413 on both runtimes. The Worker stops reading it at that point.
+
 ## Client setup
 
 ```json

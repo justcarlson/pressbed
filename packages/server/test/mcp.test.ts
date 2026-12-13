@@ -674,9 +674,16 @@ describe("MCP over HTTP", () => {
             (listed["drafts"] as ReadonlyArray<any>).some((draft) => draft.filename === "big.bin"),
           );
 
-          // A body over the request limit never reaches the tool.
+          // A body over the request limit never reaches the tool. Like every upload route, the
+          // server answers 413 from the Content-Length header and closes the socket without reading
+          // the body. So the client declares the length and sends no bytes: writing 4 MiB into a
+          // socket the server has closed would race the reply.
           const huge = yield* api(server, "/mcp", {
-            json: { jsonrpc: "2.0", id: 1, method: "ping", pad: "x".repeat(4 * 1024 * 1024) },
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Content-Length": String(4 * 1024 * 1024),
+            },
             token: rw,
           });
           assert.strictEqual(huge.status, 413);

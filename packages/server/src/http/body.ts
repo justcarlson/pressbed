@@ -12,7 +12,7 @@ import { failJson, lastValues } from "./reply.ts";
 import { parseQs } from "@pressbed/themes/pyurl";
 import { contentType } from "./session.ts";
 
-const decodeUtf8 = (raw: Uint8Array): string | undefined =>
+export const decodeUtf8 = (raw: Uint8Array): string | undefined =>
   isUtf8(raw) ? new TextDecoder("utf-8").decode(raw) : undefined;
 
 const isObject = (value: unknown): value is Doc =>
@@ -21,13 +21,13 @@ const isObject = (value: unknown): value is Doc =>
 export const MAX_SITE_MANIFEST_BYTES = 16 * 1024 * 1024;
 
 /**
- * `_read_large_json_body`: an upload or check body. `allowEmpty` returns `{}` for a missing or
- * zero Content-Length. Fails with `Early` for every refusal, including bad JSON.
+ * The raw bytes of a large body, after the Content-Length, size and header checks. `allowEmpty`
+ * returns no bytes for a missing or zero Content-Length. Fails with `Early` for every refusal.
  */
-export const readLargeJsonBody = (
+export const readLargeBody = (
   ctx: Ctx,
   options: { readonly allowEmpty?: boolean; readonly maxBytes?: number } = {},
-): Effect.Effect<Doc, Early> =>
+): Effect.Effect<Uint8Array, Early> =>
   Effect.gen(function* () {
     const allowEmpty = options.allowEmpty === true;
     const maxBytes = options.maxBytes ?? MAX_REQUEST_BYTES;
@@ -41,7 +41,7 @@ export const readLargeJsonBody = (
     const header = lengths[0];
     if (header === undefined) {
       if (allowEmpty) {
-        return {};
+        return new Uint8Array();
       }
       return yield* failJson(411, "Content-Length is required.");
     }
@@ -54,16 +54,31 @@ export const readLargeJsonBody = (
     const length = Number.parseInt(header, 10);
     if (length === 0) {
       if (allowEmpty) {
-        return {};
+        return new Uint8Array();
       }
       return yield* failJson(400, "Content-Length must be positive.");
     }
     if (length > maxBytes) {
       return yield* failJson(413, "Upload body too large.");
     }
-    const raw = yield* Effect.catchTag(ctx.readBody(length), "BodyReadError", () =>
+    return yield* Effect.catchTag(ctx.readBody(length), "BodyReadError", () =>
       failJson(400, "Upload body was incomplete."),
     );
+  });
+
+/**
+ * `_read_large_json_body`: an upload or check body. `allowEmpty` returns `{}` for a missing or
+ * zero Content-Length. Fails with `Early` for every refusal, including bad JSON.
+ */
+export const readLargeJsonBody = (
+  ctx: Ctx,
+  options: { readonly allowEmpty?: boolean; readonly maxBytes?: number } = {},
+): Effect.Effect<Doc, Early> =>
+  Effect.gen(function* () {
+    const raw = yield* readLargeBody(ctx, options);
+    if (raw.byteLength === 0) {
+      return {};
+    }
     const text = decodeUtf8(raw);
     const payload = text === undefined ? Option.none() : parseJson(text);
     if (Option.isNone(payload)) {

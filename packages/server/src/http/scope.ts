@@ -2,7 +2,9 @@
  * The route guard of an API key scope.
  *
  * - `rw`: the owner API, except the ingest routes.
- * - `ro`: reads of drafts and files, the identity route, and the dry-run upload check.
+ * - `ro`: reads of drafts and files, the identity route, the dry-run upload check, and `/mcp`.
+ *   `/mcp` takes the key in and runs each tool as a request of its own, so a `ro` key reaches
+ *   a write tool and this table refuses the write.
  * - `worker`: the ingest routes and nothing else.
  *
  * `GET /api/ingest/status` is the one ingest route that every scope may read.
@@ -23,7 +25,7 @@ const roAllows = (method: string, path: string): boolean =>
   (isRead(method) &&
     (READ_PREFIXES.some((prefix) => under(path, prefix)) ||
       (READ_PATHS as ReadonlyArray<string>).includes(path))) ||
-  (method === "POST" && path === "/api/check");
+  (method === "POST" && (path === "/api/check" || path === "/mcp"));
 
 /** True when a key of `scope` may make this request. An unknown scope is treated as `rw`. */
 export const scopeAllows = (scope: string, method: string, path: string): boolean => {

@@ -178,6 +178,7 @@ Open `/connect` to give an agent a one-time connect code.
 - [Cloudflare deployment](docs/cloudflare.md): Worker, Access sign-in, the write fence and moving data.
 - [Sign-in and roles](docs/auth-oidc.md): admin and viewer emails, RBAC policy files and OIDC recipes.
 - [Public sharing](docs/public-sharing.md): encrypted and public links on Cloudflare Pages.
+- [MCP endpoint](docs/mcp.md): `POST /mcp`, tools for each key scope and client setup.
 - [Security policy](SECURITY.md), [support](SUPPORT.md) and [changelog](CHANGELOG.md).
 
 ## Development

@@ -6,6 +6,9 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+- Add `POST /mcp`, an MCP endpoint in JSON response mode, on the Node server and the Worker.
+  A `ro` key gets four read tools. An `rw` key gets ten. A `worker` key gets 403.
+  Each tool call goes through the same scope guard, size limits and write fence as the HTTP API.
 - Add file and media drafts.
   Schema v5 adds a file kind and content-addressed blob storage.
   The server serves a file at `/f/<id>` with byte ranges (HTTP 206), so a browser can seek in a video.

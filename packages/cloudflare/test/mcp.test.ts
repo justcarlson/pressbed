@@ -200,6 +200,68 @@ describe("MCP on workerd", () => {
     ok(await call(rw, "pressbed_put_doc", { content: "# Allowed again" }));
   });
 
+  it("reads a streamed body that has no Content-Length", async () => {
+    const encoder = new TextEncoder();
+    const text = JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/list" });
+    const body = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        controller.enqueue(encoder.encode(text.slice(0, 9)));
+        controller.enqueue(encoder.encode(text.slice(9)));
+        controller.close();
+      },
+    });
+    const init: NonNullable<Parameters<Miniflare["dispatchFetch"]>[1]> = {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${await key("rw")}`,
+        "content-type": "application/json",
+      },
+      body,
+      duplex: "half",
+    };
+    const response = await mf.dispatchFetch(`${ORIGIN}/mcp`, init);
+    const reply = await response.text();
+    assert.strictEqual(response.status, 200, reply);
+    assert.strictEqual(parse(reply)["result"].tools.length, 10);
+  });
+
+  it("gives a media download URL that opens and reads text put without a type", async () => {
+    const rw = await key("rw");
+    const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    const media = ok(
+      await call(rw, "pressbed_put_file", {
+        filename: "pic.png",
+        contentBase64: Buffer.from(png).toString("base64"),
+        mimeType: "image/png",
+      }),
+    );
+    const mediaRef = String(media["draft"]["draftId"]);
+    const got = ok(await call(rw, "pressbed_get", { ref: mediaRef }));
+    assert.match(String(got["downloadUrl"]), new RegExp(`^${ORIGIN}/f/${mediaRef}/raw$`));
+    const raw = await mf.dispatchFetch(String(got["downloadUrl"]), {
+      headers: { authorization: `Bearer ${rw}` },
+    });
+    assert.strictEqual(raw.status, 200);
+    assert.strictEqual((await raw.arrayBuffer()).byteLength, png.byteLength);
+
+    const note = ok(await call(rw, "pressbed_put_file", { filename: "note.txt", text: "a€z" }));
+    const noteRef = String(note["draft"]["draftId"]);
+    let joined = "";
+    let offset = 0;
+    for (let step = 0; step < 10; step += 1) {
+      const window = ok(
+        await call(rw, "pressbed_read_text", { ref: noteRef, offset, maxBytes: 2 }),
+      );
+      assert.notInclude(window["text"], "�");
+      joined += window["text"];
+      if (window["nextOffset"] === undefined) {
+        break;
+      }
+      offset = window["nextOffset"];
+    }
+    assert.strictEqual(joined, "a€z");
+  });
+
   it("refuses a body over the request limit", async () => {
     const response = await mf.dispatchFetch(`${ORIGIN}/mcp`, {
       method: "POST",

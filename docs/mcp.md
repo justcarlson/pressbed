@@ -4,6 +4,8 @@ Pressbed speaks MCP at `POST /mcp`.
 It uses Streamable HTTP in JSON response mode.
 Each request holds one JSON-RPC message. Each answer holds one JSON body.
 The server sends no events, so `GET /mcp` answers 405.
+It speaks protocol revision `2025-06-18` and answers `initialize` with it, whatever revision the client asks for.
+That revision has no batches, so a JSON array answers 400.
 The Node server and the Cloudflare Worker serve the same endpoint.
 
 ## Keys and scopes

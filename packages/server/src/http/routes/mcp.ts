@@ -15,8 +15,8 @@ import type { StoreError } from "../../store/errors.ts";
 import { decodeUtf8, readLargeBody } from "../body.ts";
 import { bytes, empty, stop } from "../context.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
-import { json, unauthorized } from "../reply.ts";
-import { parseJson } from "../security.ts";
+import { failJson, json, unauthorized } from "../reply.ts";
+import { MAX_REQUEST_BYTES, parseJson } from "../security.ts";
 import { apiIdentity } from "../session.ts";
 
 type Dispatch = (ctx: Ctx) => Effect.Effect<Reply>;
@@ -101,13 +101,9 @@ const subRequest = (ctx: Ctx, call: Call): Ctx => {
   };
 };
 
-/** The body of a reply, or its first `limit` bytes when it streams. */
-const replyBytes = (reply: Reply, limit: number): Effect.Effect<Uint8Array> => {
-  const { body, stream } = reply;
-  if (body !== undefined || stream === undefined) {
-    return Effect.succeed(body ?? new Uint8Array());
-  }
-  return Effect.promise(async () => {
+/** The first `limit` bytes of a stream. The stream is cancelled after that. */
+const readStream = (stream: ReadableStream<Uint8Array>, limit: number): Effect.Effect<Uint8Array> =>
+  Effect.promise(async () => {
     const reader = stream.getReader();
     const chunks: Array<Uint8Array> = [];
     let size = 0;
@@ -128,6 +124,13 @@ const replyBytes = (reply: Reply, limit: number): Effect.Effect<Uint8Array> => {
     }
     return joined.subarray(0, limit);
   });
+
+/** The body of a reply, or its first `limit` bytes when it streams. */
+const replyBytes = (reply: Reply, limit: number): Effect.Effect<Uint8Array> => {
+  const { body, stream } = reply;
+  return body !== undefined || stream === undefined
+    ? Effect.succeed(body ?? new Uint8Array())
+    : readStream(stream, limit);
 };
 
 const MESSAGE_CHARS = 500;
@@ -262,6 +265,7 @@ const listDrafts = (
 
 const DOWNLOAD_ROUTES: Readonly<Record<string, string>> = {
   file: "/f/{ref}/raw",
+  media: "/f/{ref}/raw",
   site: "/f/{ref}/archive",
   doc: "/api/drafts/{ref}/source",
 };
@@ -282,13 +286,40 @@ const totalOf = (reply: Reply, fallback: number): number => {
   return Number.parseInt(ranged ?? length ?? "", 10) || fallback;
 };
 
-/** One window of text. `nextOffset` is absent at the end. */
-const textWindow = (slice: Uint8Array, offset: number, total: number) => {
-  const end = offset + slice.byteLength;
+/** Bytes a window reads past its end, so it can finish on a character boundary (a character has at most 4). */
+const LOOKAHEAD = 6;
+
+const isContinuation = (byte: number | undefined): boolean =>
+  byte !== undefined && (byte & 0xc0) === 0x80;
+
+/**
+ * One window of text. `chunk` starts at `offset` and holds up to `limit + LOOKAHEAD` bytes. The window
+ * starts and ends on a UTF-8 character boundary, so `nextOffset` (absent at the end) continues
+ * exactly where the text stopped.
+ */
+const textWindow = (chunk: Uint8Array, offset: number, limit: number, total: number) => {
+  let from = 0;
+  while (offset > 0 && from < 3 && from < chunk.byteLength && isContinuation(chunk[from])) {
+    from += 1;
+  }
+  let to = Math.min(limit, chunk.byteLength);
+  if (to < chunk.byteLength) {
+    while (to > from && isContinuation(chunk[to])) {
+      to -= 1;
+    }
+    if (to === from) {
+      // The first character is longer than the window: take it whole.
+      to = Math.min(from + 1, chunk.byteLength);
+      while (to < chunk.byteLength && isContinuation(chunk[to])) {
+        to += 1;
+      }
+    }
+  }
+  const end = offset + to;
   return {
-    text: new TextDecoder("utf-8").decode(slice),
-    offset,
-    bytes: slice.byteLength,
+    text: new TextDecoder("utf-8").decode(chunk.subarray(from, to)),
+    offset: offset + from,
+    bytes: to - from,
     totalBytes: total,
     ...(end < total ? { nextOffset: end } : {}),
   };
@@ -314,7 +345,12 @@ const readText = (
       return {
         ok: true,
         kind,
-        ...textWindow(all.subarray(offset, offset + limit), offset, all.byteLength),
+        ...textWindow(
+          all.subarray(offset, offset + limit + LOOKAHEAD),
+          offset,
+          limit,
+          all.byteLength,
+        ),
       };
     }
     if (kind !== "file") {
@@ -329,9 +365,9 @@ const readText = (
       {
         method: "GET",
         path: `/f/${ref.toLowerCase()}/raw`,
-        headers: { Range: `bytes=${offset}-${offset + limit - 1}` },
+        headers: { Range: `bytes=${offset}-${offset + limit + LOOKAHEAD - 1}` },
       },
-      limit,
+      limit + LOOKAHEAD,
     );
     const type = headerOf(reply, "content-type") ?? "";
     if (!TEXT_TYPE.test(type) || raw.includes(0)) {
@@ -346,7 +382,7 @@ const readText = (
       ok: true,
       kind,
       mimeType: type,
-      ...textWindow(raw, start, totalOf(reply, raw.byteLength)),
+      ...textWindow(raw, start, limit, totalOf(reply, raw.byteLength)),
     };
   });
 
@@ -403,18 +439,26 @@ const TOOLS: ReadonlyArray<Tool> = [
           {};
         const out: Record<string, unknown> = { ok: true, draft };
         if (include.has("summary") || include.has("transcript")) {
+          // The draft above passed the access check. A draft with no pipeline (a disabled one, say)
+          // has no summary or transcript, and the metadata still comes back.
           const pipeline =
             asDoc(
-              (yield* requestJson(env, { method: "GET", path: draftPath(args.ref, "pipeline") }))[
-                "draft"
-              ],
+              (yield* requestJson(env, {
+                method: "GET",
+                path: draftPath(args.ref, "pipeline"),
+              }).pipe(
+                Effect.catchIf(
+                  (failure) => failure.status !== 401 && failure.status !== 403,
+                  () => Effect.succeed<Doc>({}),
+                ),
+              ))["draft"],
             ) ?? {};
-          out["pipelineStatus"] = pipeline["pipelineStatus"];
+          out["pipelineStatus"] = pipeline["pipelineStatus"] ?? null;
           if (include.has("summary")) {
-            out["summary"] = pipeline["autoSummary"];
+            out["summary"] = pipeline["autoSummary"] ?? null;
           }
           if (include.has("transcript")) {
-            out["transcript"] = pipeline["transcript"];
+            out["transcript"] = pipeline["transcript"] ?? null;
           }
         }
         if (include.has("files")) {
@@ -501,12 +545,14 @@ const TOOLS: ReadonlyArray<Tool> = [
           return yield* new BadArguments({ message: "contentBase64 is not valid base64." });
         }
         const sha256 = sha256Bytes(data);
+        // Text is text unless the caller says more, so `pressbed_read_text` can read it back.
+        const type = mimeType ?? (text === undefined ? undefined : "text/plain");
         yield* requestJson(env, {
           method: "PUT",
           path: `/api/blobs/${sha256}`,
-          body: { data, type: mimeType ?? "application/octet-stream" },
+          body: { data, type: type ?? "application/octet-stream" },
         });
-        return yield* sendJson(env, "POST", "/api/files", { ...rest, sha256, mimeType });
+        return yield* sendJson(env, "POST", "/api/files", { ...rest, sha256, mimeType: type });
       }),
   }),
   tool({
@@ -540,7 +586,11 @@ const TOOLS: ReadonlyArray<Tool> = [
 
 // --- JSON-RPC ----------------------------------------------------------------------------------
 
-const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
+/**
+ * The one revision this endpoint speaks. It takes one message per request, and an older revision
+ * allows a batch. A client that asks for another revision gets this one and decides to go on or not.
+ */
+const PROTOCOL_VERSION = "2025-06-18";
 
 const Message = Schema.Struct({
   jsonrpc: Schema.Literal("2.0"),
@@ -553,8 +603,6 @@ const CallParams = Schema.Struct({
   name: Schema.String,
   arguments: Schema.optionalKey(Schema.Unknown),
 });
-
-const InitializeParams = Schema.Struct({ protocolVersion: Schema.String });
 
 type Id = string | number | null;
 
@@ -576,7 +624,6 @@ const INSTRUCTIONS =
   "Pressbed stores documents, files, media and sites. Search with pressbed_search, then read a draft with pressbed_get or pressbed_read_text.";
 
 const decodeCall = Schema.decodeUnknownOption(CallParams);
-const decodeInitialize = Schema.decodeUnknownOption(InitializeParams);
 const decodeMessage = Schema.decodeUnknownOption(Message);
 
 const callTool = (env: Env, id: Id, params: unknown): Effect.Effect<Reply> => {
@@ -612,11 +659,9 @@ const handle = (
     return Effect.succeed(empty(202));
   }
   if (message.method === "initialize") {
-    const asked = Option.getOrUndefined(decodeInitialize(message.params))?.protocolVersion;
-    const version = PROTOCOL_VERSIONS.find((known) => known === asked) ?? PROTOCOL_VERSIONS[0];
     return Effect.succeed(
       rpcResult(id, {
-        protocolVersion: version,
+        protocolVersion: PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "pressbed", version: env.ctx.shared.buildId },
         instructions: INSTRUCTIONS,
@@ -659,6 +704,27 @@ const keyScope = (ctx: Ctx): Effect.Effect<"ro" | "rw", Early | StoreError> =>
     return identity["apiKeyScope"] === "ro" ? "ro" : "rw";
   });
 
+/**
+ * The request body. A streamed body has no Content-Length: the Worker buffers it and sets one, so
+ * on Node it is read here, up to the same cap, to give both runtimes one behaviour.
+ */
+const readMcpBody = (ctx: Ctx): Effect.Effect<Uint8Array, Early> => {
+  const stream = ctx.bodyStream;
+  if (stream === undefined || ctx.headerAll("Content-Length").length > 0) {
+    return readLargeBody(ctx);
+  }
+  return Effect.gen(function* () {
+    const raw = yield* readStream(stream, MAX_REQUEST_BYTES + 1);
+    if (raw.byteLength > MAX_REQUEST_BYTES) {
+      return yield* failJson(413, "Upload body too large.");
+    }
+    if (raw.byteLength === 0) {
+      return yield* failJson(400, "Request body must not be empty.");
+    }
+    return raw;
+  });
+};
+
 /** `POST /mcp`. `dispatch` is the one that routes the tools' own requests. */
 export const mcpRequest = (
   ctx: Ctx,
@@ -666,7 +732,7 @@ export const mcpRequest = (
 ): Effect.Effect<Reply, Early | StoreError> =>
   Effect.gen(function* () {
     const scope = yield* keyScope(ctx);
-    const raw = yield* readLargeBody(ctx);
+    const raw = yield* readMcpBody(ctx);
     const payload = Option.flatMap(Option.fromUndefinedOr(decodeUtf8(raw)), parseJson);
     if (Option.isNone(payload)) {
       return rpcError(400, null, -32700, "Parse error: the body must be UTF-8 JSON.");

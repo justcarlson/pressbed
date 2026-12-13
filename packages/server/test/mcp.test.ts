@@ -4,8 +4,11 @@
  */
 /* oxlint-disable typescript/no-explicit-any -- JSON-RPC replies are read loosely in a black-box test */
 import { assert, describe, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { createHash } from "node:crypto";
+import { request as httpRequest } from "node:http";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { api, send, Server, serverLayer } from "./support/blackbox.ts";
 import type { ApiRes, Running } from "./support/blackbox.ts";
 
@@ -76,6 +79,68 @@ const refused = (reply: ApiRes): string => {
 
 const sha256 = (data: Uint8Array): string => createHash("sha256").update(data).digest("hex");
 
+/** The stored agent and source of a draft, read from the server database. SQLite is in WAL mode. */
+const provenanceOf = (server: Running, ref: string): ReadonlyArray<string | null> =>
+  Effect.runSync(
+    Effect.acquireUseRelease(
+      Effect.sync(
+        () => new DatabaseSync(join(server.dir, "data", "pressbed.db"), { readOnly: true }),
+      ),
+      (db) =>
+        Effect.sync(() => {
+          const row = db
+            .prepare("SELECT provenance_agent, provenance_source FROM drafts WHERE draft_id = ?")
+            .get(ref);
+          return [
+            (row?.["provenance_agent"] as string | null | undefined) ?? null,
+            (row?.["provenance_source"] as string | null | undefined) ?? null,
+          ];
+        }),
+      (db) => Effect.sync(() => db.close()),
+    ),
+  );
+
+const decodeAny = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Any));
+
+/** One JSON-RPC request in two chunks with `Transfer-Encoding: chunked` and no Content-Length. */
+const chunked = (server: Running, token: string, message: unknown) =>
+  Effect.callback<ApiRes>((resume) => {
+    const text = typeof message === "string" ? message : JSON.stringify(message);
+    const outgoing = httpRequest(
+      {
+        host: "127.0.0.1",
+        port: server.port,
+        path: "/mcp",
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          "Transfer-Encoding": "chunked",
+          Connection: "close",
+        },
+      },
+      (incoming) => {
+        const parts: Array<Buffer> = [];
+        incoming.on("data", (part: Buffer) => parts.push(part));
+        incoming.on("end", () => {
+          const body = Buffer.concat(parts).toString("utf8");
+          resume(
+            Effect.succeed({
+              status: incoming.statusCode ?? 0,
+              headers: {},
+              body: body.startsWith("{") ? decodeAny(body) : {},
+            }),
+          );
+        });
+      },
+    );
+    outgoing.on("error", () => resume(Effect.succeed({ status: 0, headers: {}, body: {} })));
+    outgoing.write(text.slice(0, 7));
+    outgoing.write(text.slice(7));
+    outgoing.end();
+    return Effect.sync(() => outgoing.destroy());
+  });
+
 describe("MCP over HTTP", () => {
   it.layer(serverLayer({ args: ["--max-blob-bytes", "2048"] }))(
     "with rw, ro and worker keys",
@@ -91,7 +156,8 @@ describe("MCP over HTTP", () => {
           assert.strictEqual(hello.status, 200);
           assert.strictEqual(hello.body["jsonrpc"], "2.0");
           assert.strictEqual(hello.body["id"], 1);
-          assert.strictEqual(hello.body["result"].protocolVersion, "2025-03-26");
+          // The server speaks one revision, which has no batch: an older ask gets the answer it can keep.
+          assert.strictEqual(hello.body["result"].protocolVersion, "2025-06-18");
           assert.strictEqual(hello.body["result"].serverInfo.name, "pressbed");
           assert.deepStrictEqual(hello.body["result"].capabilities, {
             tools: { listChanged: false },
@@ -355,6 +421,228 @@ describe("MCP over HTTP", () => {
 
           const again = ok(yield* call(server, rw, "pressbed_reindex", { ref }));
           assert.strictEqual(again["ok"], true);
+        }),
+      );
+
+      it.effect("gives a download URL that opens for a document, a file, media and a site", () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const rw = yield* key(server, "rw");
+          const opens = (reply: ApiRes) =>
+            send(server, new URL(String(ok(reply)["downloadUrl"])).pathname);
+
+          const doc = ok(yield* call(server, rw, "pressbed_put_doc", { content: "# Opens\n" }));
+          const docOpens = yield* opens(
+            yield* call(server, rw, "pressbed_get", { ref: String(doc["draftId"]) }),
+          );
+          assert.strictEqual(docOpens.status, 200);
+
+          const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+          const media = ok(
+            yield* call(server, rw, "pressbed_put_file", {
+              filename: "pic.png",
+              contentBase64: Buffer.from(png).toString("base64"),
+              mimeType: "image/png",
+            }),
+          );
+          const mediaRef = String(media["draft"]["draftId"]);
+          assert.strictEqual(media["draft"]["kind"], "media");
+          const mediaOpens = yield* opens(
+            yield* call(server, rw, "pressbed_get", { ref: mediaRef }),
+          );
+          assert.strictEqual(mediaOpens.status, 200);
+          assert.strictEqual(sha256(mediaOpens.bytes), sha256(png));
+
+          const file = ok(
+            yield* call(server, rw, "pressbed_put_file", { filename: "n.csv", text: "a,b\n" }),
+          );
+          const fileOpens = yield* opens(
+            yield* call(server, rw, "pressbed_get", { ref: String(file["draft"]["draftId"]) }),
+          );
+          assert.strictEqual(fileOpens.status, 200);
+
+          const page = new TextEncoder().encode("<h1>Opens</h1>");
+          yield* api(server, `/api/blobs/${sha256(page)}`, {
+            method: "PUT",
+            bytes: page,
+            headers: { "Content-Type": "text/html" },
+          });
+          const site = yield* api(server, "/api/sites", {
+            json: {
+              title: "Opens",
+              files: [{ path: "index.html", sha256: sha256(page), size: page.length }],
+            },
+          });
+          assert.strictEqual(site.status, 201, JSON.stringify(site.body));
+          const siteOpens = yield* opens(
+            yield* call(server, rw, "pressbed_get", { ref: String(site.body["draft"]["draftId"]) }),
+          );
+          assert.strictEqual(siteOpens.status, 200);
+        }),
+      );
+
+      it.effect("ends each text window on a character boundary", () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const rw = yield* key(server, "rw");
+          const text = "A€Z😀é";
+          const file = ok(
+            yield* call(server, rw, "pressbed_put_file", {
+              filename: "wide.txt",
+              text,
+              mimeType: "text/plain",
+            }),
+          );
+          const doc = ok(
+            yield* call(server, rw, "pressbed_put_doc", { content: text, format: "text" }),
+          );
+          /** Read windows from `from` until `want` bytes are in, and join the text. */
+          const walk = (ref: string, from: number, maxBytes: number, want: number) =>
+            Effect.gen(function* () {
+              let offset = from;
+              let joined = "";
+              let bytes = 0;
+              for (let step = 0; step < 50 && bytes < want; step += 1) {
+                const window = ok(
+                  yield* call(server, rw, "pressbed_read_text", { ref, offset, maxBytes }),
+                );
+                assert.notInclude(window["text"], "\uFFFD", `${ref} ${maxBytes} @${offset}`);
+                assert.strictEqual(window["offset"], offset);
+                joined += window["text"];
+                bytes += window["bytes"];
+                if (window["nextOffset"] === undefined) {
+                  break;
+                }
+                assert.strictEqual(window["nextOffset"], offset + window["bytes"]);
+                offset = window["nextOffset"];
+              }
+              return joined;
+            });
+
+          const size = Buffer.byteLength(text);
+          const fileRef = String(file["draft"]["draftId"]);
+          for (const maxBytes of [1, 2, 3, 4, 5]) {
+            assert.strictEqual(yield* walk(fileRef, 0, maxBytes, size), text, `file ${maxBytes}`);
+          }
+          // A cursor inside a character starts on the next one and says so.
+          const inside = ok(
+            yield* call(server, rw, "pressbed_read_text", { ref: fileRef, offset: 2, maxBytes: 8 }),
+          );
+          assert.strictEqual(inside["offset"], 4);
+          // The window is bytes 2..10: it keeps Z and the emoji, and stops before the cut é.
+          assert.strictEqual(inside["text"], "Z😀");
+          assert.strictEqual(inside["nextOffset"], 9);
+
+          // A document is stored as a page: find the text in it, then walk from there.
+          const docRef = String(doc["draftId"]);
+          const whole = ok(yield* call(server, rw, "pressbed_read_text", { ref: docRef }));
+          const at = Buffer.byteLength(
+            String(whole["text"]).slice(0, String(whole["text"]).indexOf(text)),
+          );
+          for (const maxBytes of [1, 2, 3, 4, 5]) {
+            const joined = yield* walk(docRef, at, maxBytes, size);
+            assert.isTrue(joined.startsWith(text), `doc ${maxBytes}: ${joined}`);
+          }
+        }),
+      );
+
+      it.effect("reads text put without a MIME type", () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const rw = yield* key(server, "rw");
+          const put = ok(
+            yield* call(server, rw, "pressbed_put_file", {
+              filename: "note.txt",
+              text: "plain words\n",
+            }),
+          );
+          assert.strictEqual(put["draft"]["mimeType"], "text/plain");
+          const read = ok(
+            yield* call(server, rw, "pressbed_read_text", { ref: String(put["draft"]["draftId"]) }),
+          );
+          assert.strictEqual(read["text"], "plain words\n");
+          const raw = yield* send(server, `/f/${put["draft"]["draftId"]}/raw`);
+          assert.match(raw.headers["content-type"] ?? "", /^text\/plain/u);
+        }),
+      );
+
+      it.effect("stores the agent and source of a document put", () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const rw = yield* key(server, "rw");
+          const made = yield* api(server, "/mcp", {
+            json: {
+              jsonrpc: "2.0",
+              id: 1,
+              method: "tools/call",
+              params: { name: "pressbed_put_doc", arguments: { content: "# Who\n" } },
+            },
+            token: rw,
+            headers: { "X-Pressbed-Agent": "scribe@box" },
+          });
+          const ref = String(ok(made)["draftId"]);
+          assert.deepStrictEqual(provenanceOf(server, ref), ["scribe@box", "mcp"]);
+
+          // A direct upload with no provenance headers keeps both empty.
+          const bare = yield* api(server, "/api/uploads", { json: { content: "# Bare\n" } });
+          assert.deepStrictEqual(provenanceOf(server, String(bare.body["draftId"])), [null, null]);
+
+          // A new version of the same draft with another agent replaces the agent.
+          const next = yield* api(server, "/mcp", {
+            json: {
+              jsonrpc: "2.0",
+              id: 2,
+              method: "tools/call",
+              params: {
+                name: "pressbed_put_doc",
+                arguments: { content: "# Who again\n", draftId: ref },
+              },
+            },
+            token: rw,
+            headers: { "X-Pressbed-Agent": "editor@box", "X-Pressbed-Source": "ci" },
+          });
+          ok(next);
+          assert.deepStrictEqual(provenanceOf(server, ref), ["editor@box", "ci"]);
+        }),
+      );
+
+      it.effect("returns the metadata of a disabled draft with default arguments", () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const rw = yield* key(server, "rw");
+          const made = ok(yield* call(server, rw, "pressbed_put_doc", { content: "# Off\n" }));
+          const ref = String(made["draftId"]);
+          const off = yield* api(server, `/api/drafts/${ref}/disable`, { method: "POST" });
+          assert.strictEqual(off.status, 200, JSON.stringify(off.body));
+          const plain = ok(yield* call(server, rw, "pressbed_get", { ref, include: [] }));
+          const dflt = ok(yield* call(server, rw, "pressbed_get", { ref }));
+          assert.strictEqual(dflt["draft"]["draftId"], ref);
+          assert.deepStrictEqual(dflt["draft"], plain["draft"]);
+          assert.match(String(dflt["downloadUrl"]), /\/source$/u);
+          // The access check stays: a ro key of the same owner reads it, a missing draft still fails.
+          assert.isNotEmpty(
+            refused(yield* call(server, rw, "pressbed_get", { ref: "nosuchdraft" })),
+          );
+        }),
+      );
+
+      it.effect("reads a body that has no Content-Length", () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const rw = yield* key(server, "rw");
+          const sent = yield* chunked(server, rw, { jsonrpc: "2.0", id: 4, method: "tools/list" });
+          assert.strictEqual(sent.status, 200, JSON.stringify(sent.body));
+          assert.deepStrictEqual(names(sent), RW_TOOLS);
+          // A key's scope still applies to a streamed body.
+          const worker = yield* key(server, "worker");
+          const refusedKey = yield* chunked(server, worker, {
+            jsonrpc: "2.0",
+            id: 5,
+            method: "tools/list",
+          });
+          assert.strictEqual(refusedKey.status, 403);
+          const bad = yield* chunked(server, rw, "{nope");
+          assert.strictEqual(bad.status, 400);
         }),
       );
 

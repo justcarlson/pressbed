@@ -101,6 +101,9 @@ export interface UpsertInput {
   readonly grants?: ReadonlyArray<GrantInput> | null | undefined;
   readonly tags?: unknown;
   readonly favorite?: unknown;
+  /** The `X-Pressbed-Agent` and `X-Pressbed-Source` values, kept as provenance and never for access. */
+  readonly agent?: string | null | undefined;
+  readonly source?: string | null | undefined;
 }
 
 export type UpsertError =
@@ -151,6 +154,8 @@ export const upsertDraft = (ctx: DraftsCtx, input: UpsertInput): Effect.Effect<D
     const visibility = input.visibility ?? null;
     const grants = input.grants ?? [];
     const baseUrl = trimSlash(input.baseUrl);
+    const agent = cleanText(input.agent, 200) ?? null;
+    const source = cleanText(input.source, 64) ?? null;
 
     if (Predicate.isNotNullish(input.favorite) && !Predicate.isBoolean(input.favorite)) {
       return yield* new InvalidInput({ message: "favorite must be true or false." });
@@ -477,6 +482,13 @@ export const upsertDraft = (ctx: DraftsCtx, input: UpsertInput): Effect.Effect<D
         // The row writes. They run at once when nothing is stored, else after the objects are.
         const commit: Effect.Effect<Doc, UpsertError> = Effect.gen(function* () {
           yield* saveDraftRow(ctx.db, stored);
+          if (agent !== null || source !== null) {
+            yield* ctx.db.run(
+              "UPDATE drafts SET provenance_agent = COALESCE(?, provenance_agent)," +
+                " provenance_source = COALESCE(?, provenance_source) WHERE draft_id = ?",
+              [agent, source, targetId],
+            );
+          }
           yield* Effect.forEach(pendingVersions, ([number, record]) =>
             insertVersionRow(ctx.db, targetId, number, record),
           );

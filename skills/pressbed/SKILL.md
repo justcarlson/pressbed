@@ -85,6 +85,129 @@ Start a new agent session after skill installation.
 `tailplan` and `tailplan-share` are the same program under their old names.
 Their commands and options work with `pressbed`.
 
+## Store files, media and sites
+
+Use `pressbed upload` for a document.
+Use `pressbed put` for any other file. A file can be media, a PDF, a data file or an archive.
+`pressbed put` makes a file draft. The server then runs its ingest pipeline on the draft.
+
+```sh
+pressbed put report.pdf --title "Q3 report" --tag dawn
+pressbed put - --mime text/csv --title "Export" < data.csv
+```
+
+Use `-` in place of FILE to read standard input.
+Add `--mime TYPE` when the type is not clear from the file name.
+Add `--expires 7d` to make the draft end on its own.
+The server skips a blob that it already holds.
+
+Save a draft with `pressbed get`:
+
+```sh
+pressbed get REF -o ./downloads/
+```
+
+REF is a draft ID, a slug or a draft URL.
+`pressbed get` saves a file draft, or the source of a page draft.
+It checks the SHA-256 when the server sends one.
+
+Publish a folder as a site with `pressbed site put`:
+
+```sh
+pressbed site put ./dist --dry-run --json
+pressbed site put ./dist --strict --json --tag dawn
+```
+
+The folder needs an `index.html`.
+Run `--dry-run` first. It counts the files and sends nothing.
+`--strict` stops with exit code 2 before any upload when a file is skipped or flagged.
+The command skips a link that leaves the folder, a secret file and a text that looks like a secret. It names each one.
+Use `--strict` in every automated publish.
+Read the JSON output. Do not publish when it lists a flagged file.
+
+## Run the ingest worker
+
+The server queues each new file draft for processing.
+Processing makes text, previews, summaries and transcripts.
+`pressbed worker` claims those jobs and runs them with local tools.
+
+```sh
+pressbed worker --once
+pressbed worker --concurrency 2
+```
+
+The worker needs a `worker` key. Set `PRESSBED_API_KEY` or use `--token-file`.
+A `worker` key can reach the ingest routes and nothing else.
+A missing tool skips its step. It does not fail the job.
+Use `pressbed reindex REF` to run the whole pipeline again for one draft.
+Read `docs/deploy.md` for the tool and model variables.
+
+## Use Pressbed from an MCP client
+
+The server speaks MCP at `POST /mcp`.
+It uses Streamable HTTP in JSON mode.
+It sends no events. `GET /mcp` answers 405.
+Send the key as a Bearer header.
+
+Create a key for the client. Pick the lowest scope that works:
+
+```sh
+pressbed keys create --scope ro agent-reader
+```
+
+A `ro` key gets four tools. They only read.
+
+| Tool | Use |
+| --- | --- |
+| `pressbed_list` | List drafts. Filter by `view` and `tag`. |
+| `pressbed_search` | Search text, titles and tags. Each hit has a snippet. |
+| `pressbed_get` | Read the metadata of a draft. Ask for `summary`, `transcript`, `files` or `download`. |
+| `pressbed_read_text` | Read the text of a document or a text file in windows. Use `nextOffset` for the next window. |
+
+An `rw` key gets those four tools and six more.
+
+| Tool | Use |
+| --- | --- |
+| `pressbed_put_doc` | Publish Markdown or plain text. |
+| `pressbed_put_file` | Store a small file. Send `text` (UTF-8) or `contentBase64`. Use `contentBase64` for another charset. |
+| `pressbed_tag` | Set, add or remove tags. |
+| `pressbed_trash` | Move a draft to the trash. |
+| `pressbed_restore` | Bring a draft back. |
+| `pressbed_reindex` | Run the ingest pipeline again. |
+
+`tools/list` shows only the tools that the key may use.
+The server also checks the scope on each call. A `ro` key that calls a write tool gets HTTP 403.
+A `worker` key gets 403 on every call. A missing or bad key gets 401.
+The HTTP upload limits apply to `pressbed_put_file` and `pressbed_put_doc`.
+Use `pressbed put` for a large file.
+
+Add the server to an MCP client:
+
+```json
+{
+  "mcpServers": {
+    "pressbed": {
+      "type": "http",
+      "url": "https://pressbed.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${PRESSBED_API_KEY}" }
+    }
+  }
+}
+```
+
+Keep the key in the environment. Do not write it into the file.
+
+## Provenance headers
+
+Each upload from the CLI names its sender.
+The CLI sends `X-Pressbed-Agent` and `X-Pressbed-Source: cli`.
+The agent is `PRESSBED_AGENT`, or `user@host` when that is not set.
+The MCP endpoint passes `X-Pressbed-Agent` through from the client.
+It sets `X-Pressbed-Source` to `mcp` when the client sends none.
+The server stores both values with the draft.
+Never use them to decide who may read a draft.
+A client can send any value.
+
 ## Tag drafts for the dashboard
 
 Pass `--tag <stream>` on every new draft. A stream is a project or topic name, such as `dawn`.

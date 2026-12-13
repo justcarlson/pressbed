@@ -23,6 +23,7 @@ import type { Ctx, Reply } from "./context.ts";
 import { asset, html, json, jsonError } from "./reply.ts";
 import { READ_ONLY_ROUTE, SNAPSHOT_BLOB_RE, SNAPSHOT_IMPORT_ROUTE } from "./routes/admin.ts";
 import { managementApi } from "./routes/api.ts";
+import { mcpMethodNotAllowed, mcpRequest } from "./routes/mcp.ts";
 import { oidcRequest } from "./routes/oidc.ts";
 import { fileViewerPage, managementWeb } from "./routes/pages.ts";
 import { handleCheck, handleUpload } from "./routes/uploads.ts";
@@ -244,6 +245,9 @@ const doPost = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> => {
   if (path === "/api/uploads") {
     return handleUpload(ctx);
   }
+  if (path === "/mcp") {
+    return mcpRequest(ctx, dispatch);
+  }
   return managementRequest(ctx, "POST", path);
 };
 
@@ -267,6 +271,8 @@ const isWrite = (ctx: Ctx): boolean =>
   !SNAPSHOT_BLOB_RE.test(ctx.routePath) &&
   // A dry-run upload check stores nothing.
   ctx.routePath !== "/api/check" &&
+  // `/mcp` stores nothing itself: each write tool is a request of its own, and the fence admits it.
+  ctx.routePath !== "/mcp" &&
   (ctx.method === "POST" ||
     ctx.method === "PUT" ||
     ctx.method === "PATCH" ||
@@ -287,6 +293,9 @@ const METHOD_ROUTES = new Map<string, (ctx: Ctx) => Effect.Effect<Reply, Early |
 export const dispatch = (ctx: Ctx): Effect.Effect<Reply> => {
   if (ctx.listener.name === "site") {
     return dispatchSite(ctx);
+  }
+  if (ctx.routePath === "/mcp" && ctx.method !== "POST") {
+    return Effect.succeed(mcpMethodNotAllowed());
   }
   const route = METHOD_ROUTES.get(ctx.method)?.(ctx);
   if (route === undefined) {

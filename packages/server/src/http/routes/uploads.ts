@@ -555,6 +555,8 @@ const upload = (ctx: Ctx, identity: Doc) =>
       grants: sharing.grants ?? null,
       tags,
       favorite,
+      agent: ctx.header("X-Pressbed-Agent") ?? null,
+      source: ctx.header("X-Pressbed-Source") ?? null,
     });
     const { created: createdFlag, ...rest } = result;
     const created = createdFlag === true;

@@ -19,6 +19,7 @@ import {
   SqlBlobStore,
   Store,
   assetsDigest,
+  MAX_REQUEST_BYTES,
   deriveSessionSecret,
   dispatch,
   makeWriteFence,
@@ -90,8 +91,13 @@ const readBody =
       ? Effect.succeed(body.subarray(0, length))
       : Effect.fail(new BodyReadError({ message: "Request body was incomplete." }));
 
+/** The body cap of a request. `/mcp` takes a small JSON body, so it gets the request cap, not the upload cap. */
+const bodyCap = (request: Request): number =>
+  new URL(request.url).pathname === "/mcp" ? MAX_REQUEST_BYTES : MAX_BUFFERED_BODY;
+
 /** Read a body stream and stop as soon as it passes the cap: a chunked body has no declared size. */
 const readCapped = async (request: Request): Promise<Uint8Array | "too_large"> => {
+  const cap = bodyCap(request);
   const stream = request.body;
   if (stream === null) {
     return new Uint8Array(0);
@@ -102,7 +108,7 @@ const readCapped = async (request: Request): Promise<Uint8Array | "too_large"> =
   let next = await reader.read();
   while (!next.done) {
     size += next.value.byteLength;
-    if (size > MAX_BUFFERED_BODY) {
+    if (size > cap) {
       await reader.cancel();
       return "too_large";
     }
@@ -369,7 +375,7 @@ export const startApp = async (storage: DurableObjectStorage, env: Env): Promise
       if (declaredText !== null && !/^\d+$/.test(declaredText.trim())) {
         return failure(400, "Content-Length is not a number.");
       }
-      if (declaredText !== null && Number(declaredText) > MAX_BUFFERED_BODY) {
+      if (declaredText !== null && Number(declaredText) > bodyCap(request)) {
         return failure(413, "Request body too large.");
       }
       const streamed = isStreamingUpload(request);

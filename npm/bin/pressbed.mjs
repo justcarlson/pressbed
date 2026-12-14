@@ -67681,7 +67681,7 @@ var parseArgv = (argv, spec2) => {
 var isParsed = (value3) => typeof value3 !== "string";
 
 // packages/cli/src/base.ts
-var CLI_VERSION = "0.7.0";
+var CLI_VERSION = "0.8.0";
 var USER_AGENT = `pressbed/${CLI_VERSION}`;
 var headerSafe = (value3) => value3.replace(/[^\x20-\x7e]/gu, "?").trim().slice(0, 120);
 var provenanceHeaders = (ctx2) => {

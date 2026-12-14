@@ -26,7 +26,7 @@ import { dirname, join, resolve } from "node:path";
 import { flag, isParsed, parseArgv } from "./args.ts";
 import type { ArgSpec, Parsed } from "./args.ts";
 
-export const CLI_VERSION = "0.7.0";
+export const CLI_VERSION = "0.8.0";
 export const USER_AGENT = `pressbed/${CLI_VERSION}`;
 
 /** The header value of an agent name: printable ASCII, at most 120 characters. */

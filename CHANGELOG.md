@@ -6,9 +6,15 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-13
+
 - Add `POST /mcp`, an MCP endpoint in JSON response mode, on the Node server and the Worker.
   A `ro` key gets four read tools. An `rw` key gets ten. A `worker` key gets 403.
   Each tool call goes through the same scope guard, size limits and write fence as the HTTP API.
+  The refreshed `skills/pressbed/SKILL.md` covers the new commands and MCP tools.
+- Unify the dashboard and viewer for documents, files, media and sites.
+  The dashboard adds kind filters, media posters, site cards, a Trash tab and pipeline badges.
+  The viewer plays audio and video, previews PDFs and images, and embeds active sites.
 - Add file and media drafts.
   Schema v5 adds a file kind and content-addressed blob storage.
   The server serves a file at `/f/<id>` with byte ranges (HTTP 206), so a browser can seek in a video.
@@ -40,6 +46,8 @@ The project uses semantic version numbers.
   The dashboard shows `Pipeline N/N`. A worker key (scope `worker`) claims jobs, keeps a lease and uploads posters, thumbnails and site shots.
   `pressbed worker` needs only Node. It uses ffmpeg, ffprobe and Chromium when they exist, and skips a step when one is missing.
   `pressbed reindex REF` queues the pipeline again. The repository adds a hardened systemd unit and a `worker` compose profile.
+- Default the `connect` page `npx` command to the published `pressbed` npm package.
+- Prune unused tests and dead code, and add `knip` and tighter lint rules to CI.
 
 ## 0.7.0 - 2026-12-10
 

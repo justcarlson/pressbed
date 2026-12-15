@@ -68076,7 +68076,10 @@ var toProxy = (proxy) => ({
 var authHeader = (proxy) => proxy.authorization === void 0 ? {} : { "Proxy-Authorization": proxy.authorization };
 var openRequest = (job) => {
   const doomed = [];
+  let destroyed = false;
   const destroy = () => {
+    if (destroyed) return;
+    destroyed = true;
     for (const item of doomed) item.destroy();
   };
   const fail25 = (message) => {
@@ -68090,7 +68093,7 @@ var openRequest = (job) => {
   const track2 = (call4) => {
     doomed.push(call4);
     call4.setTimeout(job.timeoutMs, () => fail25("request timed out"));
-    call4.on("error", (problem) => job.onFail(problem.message));
+    call4.on("error", (problem) => fail25(problem.message));
     job.feed(call4);
     return call4;
   };
@@ -68124,6 +68127,10 @@ var openRequest = (job) => {
     tunnel.setTimeout(job.timeoutMs, () => fail25("request timed out"));
     tunnel.on("error", (problem) => fail25(problem.message));
     tunnel.on("connect", (answer, socket) => {
+      if (destroyed) {
+        socket.destroy();
+        return;
+      }
       doomed.push(socket);
       socket.setTimeout(0);
       if (answer.statusCode !== 200) {
@@ -68146,7 +68153,24 @@ var openRequest = (job) => {
 var send2 = (req) => Effect_exports.callback((resume) => {
   const body = req.body === void 0 ? void 0 : Buffer.from(req.body, "utf8");
   const limit = req.maxBytes ?? MAX_BODY;
-  const fail25 = (message) => resume(Effect_exports.fail(new NetError({ message })));
+  let closeRequest = () => {
+  };
+  let streamFailed = false;
+  const stop = () => {
+    req.stream?.destroy();
+    closeRequest();
+  };
+  const fail25 = (message) => {
+    req.stream?.destroy();
+    resume(Effect_exports.fail(new NetError({ message })));
+  };
+  if (req.stream !== void 0) {
+    req.stream.on("error", (problem) => {
+      streamFailed = true;
+      closeRequest();
+      resume(Effect_exports.fail(new NetError({ message: problem.message })));
+    });
+  }
   const handle = openRequest({
     target: new URL(req.url),
     method: req.method ?? "GET",
@@ -68185,13 +68209,15 @@ var send2 = (req) => Effect_exports.callback((resume) => {
     feed: (call4) => {
       if (req.stream === void 0) {
         call4.end(body);
+      } else if (streamFailed || req.stream.destroyed) {
+        call4.destroy();
       } else {
-        req.stream.on("error", () => call4.destroy());
         req.stream.pipe(call4);
       }
     }
   });
-  return Effect_exports.sync(handle.destroy);
+  closeRequest = handle.destroy;
+  return Effect_exports.sync(stop);
 });
 var download = (url, headers, file2, timeoutMs = 6e4) => Effect_exports.callback((resume) => {
   const fail25 = (message) => resume(Effect_exports.fail(new NetError({ message })));

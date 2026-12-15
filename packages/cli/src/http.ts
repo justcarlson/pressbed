@@ -71,7 +71,10 @@ const authHeader = (proxy: Proxy): Record<string, string> =>
  */
 const openRequest = (job: Opening): { readonly destroy: () => void } => {
   const doomed: Array<{ readonly destroy: () => unknown }> = [];
+  let destroyed = false;
   const destroy = () => {
+    if (destroyed) return;
+    destroyed = true;
     for (const item of doomed) item.destroy();
   };
   const fail = (message: string) => {
@@ -85,7 +88,7 @@ const openRequest = (job: Opening): { readonly destroy: () => void } => {
   const track = (call: ClientRequest): ClientRequest => {
     doomed.push(call);
     call.setTimeout(job.timeoutMs, () => fail("request timed out"));
-    call.on("error", (problem) => job.onFail(problem.message));
+    call.on("error", (problem) => fail(problem.message));
     job.feed(call);
     return call;
   };
@@ -119,6 +122,10 @@ const openRequest = (job: Opening): { readonly destroy: () => void } => {
     tunnel.setTimeout(job.timeoutMs, () => fail("request timed out"));
     tunnel.on("error", (problem) => fail(problem.message));
     tunnel.on("connect", (answer, socket) => {
+      if (destroyed) {
+        socket.destroy();
+        return;
+      }
       doomed.push(socket);
       socket.setTimeout(0);
       if (answer.statusCode !== 200) {
@@ -143,7 +150,23 @@ export const send = (req: HttpRequest): Effect.Effect<HttpResult, NetError> =>
   Effect.callback<HttpResult, NetError>((resume) => {
     const body = req.body === undefined ? undefined : Buffer.from(req.body, "utf8");
     const limit = req.maxBytes ?? MAX_BODY;
-    const fail = (message: string) => resume(Effect.fail(new NetError({ message })));
+    let closeRequest = () => {};
+    let streamFailed = false;
+    const stop = () => {
+      req.stream?.destroy();
+      closeRequest();
+    };
+    const fail = (message: string) => {
+      req.stream?.destroy();
+      resume(Effect.fail(new NetError({ message })));
+    };
+    if (req.stream !== undefined) {
+      req.stream.on("error", (problem) => {
+        streamFailed = true;
+        closeRequest();
+        resume(Effect.fail(new NetError({ message: problem.message })));
+      });
+    }
     const handle = openRequest({
       target: new URL(req.url),
       method: req.method ?? "GET",
@@ -182,13 +205,15 @@ export const send = (req: HttpRequest): Effect.Effect<HttpResult, NetError> =>
       feed: (call) => {
         if (req.stream === undefined) {
           call.end(body);
+        } else if (streamFailed || req.stream.destroyed) {
+          call.destroy();
         } else {
-          req.stream.on("error", () => call.destroy());
           req.stream.pipe(call);
         }
       },
     });
-    return Effect.sync(handle.destroy);
+    closeRequest = handle.destroy;
+    return Effect.sync(stop);
   });
 
 export interface Downloaded {

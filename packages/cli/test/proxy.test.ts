@@ -6,7 +6,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Fiber } from "effect";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { createReadStream, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { NetError } from "../src/base.ts";
@@ -292,6 +292,40 @@ describe("proxy failures", () => {
         const fiber = yield* Effect.forkChild(send({ url: `https://${HOST}/`, timeoutMs: 30_000 }));
         assert.isTrue(yield* settle(() => proxy.connects.length === 1));
         yield* Fiber.interrupt(fiber);
+        assert.isTrue(yield* settle(() => proxy.openSockets() === 0));
+      }),
+    TIMEOUT,
+  );
+
+  it.live(
+    "an upload stream error before CONNECT completes returns NetError and closes the tunnel",
+    () =>
+      Effect.gen(function* () {
+        const dir = yield* tempDir;
+        const proxy = yield* startProxy({ hang: true });
+        yield* proxyEnv({ https: `http://127.0.0.1:${proxy.port}` });
+        const stream = createReadStream(join(dir, "missing.bin"));
+        const problem = yield* Effect.flip(
+          send({ url: `https://${HOST}/upload`, method: "PUT", stream, timeoutMs: 30_000 }),
+        );
+        assert.instanceOf(problem, NetError);
+        assert.isTrue(yield* settle(() => proxy.openSockets() === 0));
+      }),
+    TIMEOUT,
+  );
+
+  it.live(
+    "a refused proxy tunnel destroys the pending upload stream",
+    () =>
+      Effect.gen(function* () {
+        const proxy = yield* startProxy({ refuse: 403 });
+        yield* proxyEnv({ https: `http://127.0.0.1:${proxy.port}` });
+        const stream = Readable.from(["chunk"]);
+        const problem = yield* Effect.flip(
+          send({ url: `https://${HOST}/upload`, method: "PUT", stream }),
+        );
+        assert.instanceOf(problem, NetError);
+        assert.isTrue(stream.destroyed);
         assert.isTrue(yield* settle(() => proxy.openSockets() === 0));
       }),
     TIMEOUT,

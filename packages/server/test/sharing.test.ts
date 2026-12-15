@@ -426,6 +426,8 @@ describe("sharing helpers", () => {
           "/dashboard?view=all",
         );
         assert.strictEqual(shareReturnPath(ctx, "/d/abc", "/x"), "/d/abc");
+        assert.strictEqual(shareReturnPath(ctx, "/f/abc", "/x"), "/f/abc");
+        assert.strictEqual(shareReturnPath(ctx, "//evil.example/f/a", "/x"), "/x");
         assert.strictEqual(shareReturnPath(ctx, "/admin", "/x"), "/x");
         assert.strictEqual(shareReturnPath(ctx, "//evil.example/d/a", "/x"), "/x");
         assert.strictEqual(shareReturnPath(ctx, 5, "/x"), "/x");

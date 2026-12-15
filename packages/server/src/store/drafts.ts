@@ -387,7 +387,7 @@ export const publicDraft = (draft: Doc, baseUrl: string, versionCount: number): 
     disabled: truthy(draft["disabledAt"]),
     publicUrl,
     rawUrl: `${publicUrl}/raw`,
-    shareUrl: `${publicUrl}/share`,
+    shareUrl: kind === "doc" ? `${publicUrl}/share` : publicUrl,
     versionBaseUrl: `${base}/${route}/${draftId}`,
   };
 };

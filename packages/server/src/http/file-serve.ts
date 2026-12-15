@@ -89,6 +89,16 @@ export const serveFile = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early | S
         if (link === undefined) {
           return notFoundReply(ctx);
         }
+        if (identity !== undefined && !ctx.isHead) {
+          yield* auditView(
+            ctx,
+            identity,
+            source,
+            String(draft["draftId"]),
+            Number(draft["latestVersionNumber"] ?? 1),
+            "site",
+          );
+        }
         const redirect: Reply = {
           status: 302,
           headers: [

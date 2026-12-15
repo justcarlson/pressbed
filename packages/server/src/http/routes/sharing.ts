@@ -22,6 +22,7 @@ import {
   workspaceAllowed,
 } from "../../store/rbac.ts";
 import type { Identity } from "../../store/rbac.ts";
+import { draftKind } from "../../store/drafts.ts";
 import * as Sharing from "../../store/sharing.ts";
 import { asDoc, asString, compareText, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
@@ -141,7 +142,9 @@ export const sharingPayload = (
     const { store, config } = ctx.shared;
     const auth = config.auth;
     const draftId = asString(draft["draftId"]) ?? "";
-    const publicUrl = `${trimSlash(ctx.baseUrl)}/d/${draftSlug(draft)}`;
+    const kind = draftKind(draft);
+    const route = kind === "doc" ? "d" : "f";
+    const publicUrl = `${trimSlash(ctx.baseUrl)}/${route}/${draftSlug(draft)}`;
     const stored = yield* store.listGrants(draftId);
     const workspace = draftWorkspace(draft, auth);
     const visibility = effectiveVisibility(draft, auth);
@@ -183,7 +186,7 @@ export const sharingPayload = (
       maxVisibility: auth.maxVisibility,
       allowedVisibilities: auth.allowedVisibilities(),
       viewerAuthMode: auth.viewerMode,
-      shareUrl: `${publicUrl}/share`,
+      shareUrl: kind === "doc" ? `${publicUrl}/share` : publicUrl,
       publicUrl,
       grants,
       canMoveWorkspace: movable.some((item) => item["name"] !== workspace),
@@ -369,7 +372,12 @@ export const shareReturnPath = (ctx: Ctx, value: unknown, fallback: string): str
   for (const candidate of candidates) {
     const path = safeNextPath(candidate, "");
     const bare = path.split("?", 1)[0] ?? "";
-    if (bare === "/dashboard" || bare.startsWith("/dashboard/") || bare.startsWith("/d/")) {
+    if (
+      bare === "/dashboard" ||
+      bare.startsWith("/dashboard/") ||
+      bare.startsWith("/d/") ||
+      bare.startsWith("/f/")
+    ) {
       return path;
     }
   }
@@ -392,7 +400,10 @@ export const sharePage = (
       return asJson ? jsonError(404, "Draft not found.") : notFoundReply(ctx);
     }
     if (role === "viewer") {
-      return redirect(ctx, `/d/${draftSlug(draft)}/share`);
+      return redirect(
+        ctx,
+        draftKind(draft) === "doc" ? `/d/${draftSlug(draft)}/share` : `/f/${draftSlug(draft)}`,
+      );
     }
     const sharing = yield* sharingPayload(ctx, draft, session, role);
     const returnPath = shareReturnPath(

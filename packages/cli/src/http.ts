@@ -5,10 +5,15 @@
 import { Effect } from "effect";
 import { createWriteStream } from "node:fs";
 import { request as httpRequest } from "node:http";
+import type { ClientRequest, IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { createHash } from "node:crypto";
+import { isIP } from "node:net";
 import type { Readable } from "node:stream";
+import { connect as tlsConnect } from "node:tls";
 import { NetError, USER_AGENT } from "./base.ts";
+import { proxyFor } from "./proxy.ts";
+import type { Proxy } from "./proxy.ts";
 
 export interface HttpResult {
   readonly status: number;
@@ -31,25 +36,127 @@ export interface HttpRequest {
 
 const MAX_BODY = 64 * 1024 * 1024;
 
+interface Opening {
+  readonly target: URL;
+  readonly method: string;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly timeoutMs: number;
+  readonly onResponse: (response: IncomingMessage) => void;
+  readonly onFail: (message: string) => void;
+  /** Called once with the request, which may be after a proxy tunnel is up. Writes the body. */
+  readonly feed: (call: ClientRequest) => void;
+}
+
+const requestFor = (url: URL) => (url.protocol === "https:" ? httpsRequest : httpRequest);
+
+const unbracket = (host: string): string =>
+  host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
+
+const defaultPort = (url: URL): string =>
+  url.port !== "" ? url.port : url.protocol === "https:" ? "443" : "80";
+
+const toProxy = (proxy: Proxy) => ({
+  host: unbracket(proxy.url.hostname),
+  port: Number(defaultPort(proxy.url)),
+});
+
+const authHeader = (proxy: Proxy): Record<string, string> =>
+  proxy.authorization === undefined ? {} : { "Proxy-Authorization": proxy.authorization };
+
+/**
+ * Start one request. It goes direct, or through the proxy that the environment names: an `http:`
+ * target is sent to the proxy with its full URL, an `https:` target through a CONNECT tunnel. The
+ * default agent is never used, so `NODE_USE_ENV_PROXY` cannot proxy a request a second time. The
+ * returned `destroy` closes the tunnel, its socket and the request.
+ */
+const openRequest = (job: Opening): { readonly destroy: () => void } => {
+  const doomed: Array<{ readonly destroy: () => unknown }> = [];
+  const destroy = () => {
+    for (const item of doomed) item.destroy();
+  };
+  const fail = (message: string) => {
+    destroy();
+    job.onFail(message);
+  };
+  const onResponse = (response: IncomingMessage) => {
+    response.once("close", destroy);
+    job.onResponse(response);
+  };
+  const track = (call: ClientRequest): ClientRequest => {
+    doomed.push(call);
+    call.setTimeout(job.timeoutMs, () => fail("request timed out"));
+    call.on("error", (problem) => job.onFail(problem.message));
+    job.feed(call);
+    return call;
+  };
+  const { target, method, headers } = job;
+  const proxy = proxyFor(target);
+  if (proxy === undefined) {
+    track(requestFor(target)(target, { method, headers, agent: false }, onResponse));
+  } else if (target.protocol === "http:") {
+    track(
+      requestFor(proxy.url)(
+        {
+          ...toProxy(proxy),
+          method,
+          path: target.href,
+          headers: { ...headers, Host: target.host, ...authHeader(proxy) },
+          agent: false,
+        },
+        onResponse,
+      ),
+    );
+  } else {
+    const authority = `${target.hostname}:${defaultPort(target)}`;
+    const tunnel = requestFor(proxy.url)({
+      ...toProxy(proxy),
+      method: "CONNECT",
+      path: authority,
+      headers: { Host: authority, ...authHeader(proxy) },
+      agent: false,
+    });
+    doomed.push(tunnel);
+    tunnel.setTimeout(job.timeoutMs, () => fail("request timed out"));
+    tunnel.on("error", (problem) => fail(problem.message));
+    tunnel.on("connect", (answer, socket) => {
+      doomed.push(socket);
+      socket.setTimeout(0);
+      if (answer.statusCode !== 200) {
+        fail(`proxy refused the tunnel (HTTP ${answer.statusCode ?? 0})`);
+        return;
+      }
+      const host = unbracket(target.hostname);
+      const secure = tlsConnect({
+        socket,
+        host,
+        ...(isIP(host) === 0 ? { servername: host } : {}),
+      });
+      doomed.push(secure);
+      track(httpsRequest(target, { method, headers, createConnection: () => secure }, onResponse));
+    });
+    tunnel.end();
+  }
+  return { destroy };
+};
+
 export const send = (req: HttpRequest): Effect.Effect<HttpResult, NetError> =>
   Effect.callback<HttpResult, NetError>((resume) => {
-    const url = new URL(req.url);
-    const open = url.protocol === "https:" ? httpsRequest : httpRequest;
     const body = req.body === undefined ? undefined : Buffer.from(req.body, "utf8");
-    const call = open(
-      url,
-      {
-        method: req.method ?? "GET",
-        headers: {
-          "User-Agent": USER_AGENT,
-          ...(body === undefined ? {} : { "Content-Length": String(body.length) }),
-          ...req.headers,
-        },
+    const limit = req.maxBytes ?? MAX_BODY;
+    const fail = (message: string) => resume(Effect.fail(new NetError({ message })));
+    const handle = openRequest({
+      target: new URL(req.url),
+      method: req.method ?? "GET",
+      headers: {
+        "User-Agent": USER_AGENT,
+        ...(body === undefined ? {} : { "Content-Length": String(body.length) }),
+        ...req.headers,
       },
-      (response) => {
+      timeoutMs: req.timeoutMs ?? 20_000,
+      onFail: fail,
+      onResponse: (response) => {
         const chunks: Buffer[] = [];
         let size = 0;
-        const limit = req.maxBytes ?? MAX_BODY;
         response.on("data", (chunk: Buffer) => {
           if (size >= limit) return;
           chunks.push(chunk);
@@ -70,23 +177,18 @@ export const send = (req: HttpRequest): Effect.Effect<HttpResult, NetError> =>
         };
         response.on("end", done);
         response.on("close", done);
-        response.on("error", () =>
-          resume(Effect.fail(new NetError({ message: "response failed" }))),
-        );
+        response.on("error", () => fail("response failed"));
       },
-    );
-    call.setTimeout(req.timeoutMs ?? 20_000, () => {
-      call.destroy();
-      resume(Effect.fail(new NetError({ message: "request timed out" })));
+      feed: (call) => {
+        if (req.stream === undefined) {
+          call.end(body);
+        } else {
+          req.stream.on("error", () => call.destroy());
+          req.stream.pipe(call);
+        }
+      },
     });
-    call.on("error", (problem) => resume(Effect.fail(new NetError({ message: problem.message }))));
-    if (req.stream === undefined) {
-      call.end(body);
-    } else {
-      req.stream.on("error", () => call.destroy());
-      req.stream.pipe(call);
-    }
-    return Effect.sync(() => call.destroy());
+    return Effect.sync(handle.destroy);
   });
 
 export interface Downloaded {
@@ -110,12 +212,14 @@ export const download = (
   timeoutMs = 60_000,
 ): Effect.Effect<Downloaded, NetError> =>
   Effect.callback<Downloaded, NetError>((resume) => {
-    const target = new URL(url);
-    const open = target.protocol === "https:" ? httpsRequest : httpRequest;
-    const call = open(
-      target,
-      { method: "GET", headers: { "User-Agent": USER_AGENT, ...headers } },
-      (response) => {
+    const fail = (message: string) => resume(Effect.fail(new NetError({ message })));
+    const handle = openRequest({
+      target: new URL(url),
+      method: "GET",
+      headers: { "User-Agent": USER_AGENT, ...headers },
+      timeoutMs,
+      onFail: fail,
+      onResponse: (response) => {
         const flat: Record<string, string> = {};
         for (const [name, value] of Object.entries(response.headers))
           flat[name] = Array.isArray(value) ? value.join(", ") : (value ?? "");
@@ -134,9 +238,7 @@ export const download = (
               }),
             ),
           );
-          response.on("error", () =>
-            resume(Effect.fail(new NetError({ message: "response failed" }))),
-          );
+          response.on("error", () => fail("response failed"));
           return;
         }
         const hash = createHash("sha256");
@@ -148,15 +250,15 @@ export const download = (
         });
         response.on("error", () => {
           sink.destroy();
-          resume(Effect.fail(new NetError({ message: "download failed" })));
+          fail("download failed");
         });
         response.on("aborted", () => {
           sink.destroy();
-          resume(Effect.fail(new NetError({ message: "download was cut short" })));
+          fail("download was cut short");
         });
         sink.on("error", (problem) => {
-          call.destroy();
-          resume(Effect.fail(new NetError({ message: problem.message })));
+          handle.destroy();
+          fail(problem.message);
         });
         sink.on("finish", () =>
           resume(
@@ -165,14 +267,9 @@ export const download = (
         );
         response.pipe(sink);
       },
-    );
-    call.setTimeout(timeoutMs, () => {
-      call.destroy();
-      resume(Effect.fail(new NetError({ message: "request timed out" })));
+      feed: (call) => call.end(),
     });
-    call.on("error", (problem) => resume(Effect.fail(new NetError({ message: problem.message }))));
-    call.end();
-    return Effect.sync(() => call.destroy());
+    return Effect.sync(handle.destroy);
   });
 
 export interface JsonRequest {

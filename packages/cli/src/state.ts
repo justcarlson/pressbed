@@ -4,7 +4,7 @@
  */
 import { Effect, Option } from "effect";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
   atomicWrite,
@@ -384,7 +384,9 @@ export const saveBinding = (
 ): Effect.Effect<void, Failure> =>
   attempt(
     () => {
-      ensureDir(join(stateDir(ctx), "drafts"));
+      const drafts = join(stateDir(ctx), "drafts");
+      mkdirSync(drafts, { recursive: true, mode: 0o700 });
+      tryOption(() => chmodSync(drafts, 0o700));
       const body: Record<string, unknown> = {
         draftId: binding.draftId,
         publicUrl: binding.publicUrl,
@@ -396,9 +398,10 @@ export const saveBinding = (
       if (binding.slug !== undefined) body["slug"] = binding.slug;
       atomicWrite(bindingPath(ctx, baseUrl, source), stateJson(body), 0o600);
     },
-    () =>
+    (thrown) =>
       failure(
         "mapping",
         "Could not save the local draft mapping after upload; fix disk/permissions, then rerun with --draft <id> to avoid creating a duplicate.",
+        { code: errorCode(thrown) },
       ),
   );

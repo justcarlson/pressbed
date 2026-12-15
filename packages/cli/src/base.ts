@@ -293,35 +293,61 @@ const sleepSync = (ms: number): void => {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 };
 
+/** Error codes of a folder that this process cannot write to. */
+export const READ_ONLY_CODES: ReadonlySet<string> = new Set(["EROFS", "EACCES", "EPERM"]);
+
+type LockTry = "held" | "busy" | "unwritable" | "broken";
+
+/** Try to take one lock file, waiting up to about five seconds. */
+const takeLock = (lockPath: string): LockTry => {
+  const made = tryCode(() => mkdirSync(dirname(lockPath), { recursive: true, mode: 0o700 }));
+  if ("code" in made) return READ_ONLY_CODES.has(made.code) ? "unwritable" : "broken";
+  for (let tries = 0; tries < 200; tries += 1) {
+    const opened = tryCode(() => openSync(lockPath, "wx", 0o600));
+    if ("value" in opened) {
+      closeSync(opened.value);
+      return "held";
+    }
+    if (opened.code !== "EEXIST") return READ_ONLY_CODES.has(opened.code) ? "unwritable" : "broken";
+    const age = tryOption(() => Date.now() - statSync(lockPath).mtimeMs);
+    if (Option.isSome(age) && age.value > 60_000) tryOption(() => unlinkSync(lockPath));
+    else sleepSync(25);
+  }
+  return "busy";
+};
+
+/** Run one filesystem call, and return its value or its errno code. */
+const tryCode = <A>(run: () => A): { readonly value: A } | { readonly code: string } =>
+  Effect.runSync(
+    Effect.try({ try: run, catch: (thrown) => errorCode(thrown) ?? "" }).pipe(
+      Effect.match({
+        onFailure: (code) => ({ code }),
+        onSuccess: (value) => ({ value }),
+      }),
+    ),
+  );
+
 /**
  * Hold an exclusive lock file while `body` runs. A lock older than a minute is stale. Callers use a
  * `.node.lock` name: the Python client leaves empty `flock` files on disk, which must not block us.
+ * When the folder of `lockPath` is read-only, the lock is taken at `fallbackPath` instead.
  */
 export const withLock = <A, E>(
   lockPath: string,
   onBusy: () => Failure,
   body: Effect.Effect<A, E>,
+  fallbackPath?: string,
 ): Effect.Effect<A, E | Failure> =>
   Effect.acquireUseRelease(
-    attempt(
-      () => {
-        mkdirSync(dirname(lockPath), { recursive: true, mode: 0o700 });
-        for (let tries = 0; tries < 200; tries += 1) {
-          const held = tryOption(() => openSync(lockPath, "wx", 0o600));
-          if (Option.isSome(held)) {
-            closeSync(held.value);
-            return true;
-          }
-          const age = tryOption(() => Date.now() - statSync(lockPath).mtimeMs);
-          if (Option.isSome(age) && age.value > 60_000) tryOption(() => unlinkSync(lockPath));
-          else sleepSync(25);
-        }
-        return false;
-      },
-      () => onBusy(),
-    ).pipe(Effect.flatMap((got) => (got ? Effect.void : Effect.fail(onBusy())))),
+    Effect.suspend(() => {
+      const first = takeLock(lockPath);
+      if (first === "held") return Effect.succeed(lockPath);
+      if (first === "unwritable" && fallbackPath !== undefined && takeLock(fallbackPath) === "held")
+        return Effect.succeed(fallbackPath);
+      return Effect.fail(onBusy());
+    }),
     () => body,
-    () => Effect.sync(() => void tryOption(() => unlinkSync(lockPath))),
+    (held) => Effect.sync(() => void tryOption(() => unlinkSync(held))),
   );
 
 // --- Text helpers --------------------------------------------------------------------------------

@@ -93,14 +93,23 @@ layer(TestHost.layer(), { buildPerTest: true })("management interactions", (it) 
     }),
   );
 
-  it.effect("the favorites section collapses", () =>
+  it.effect("the Favorites tab opens the favorites view and becomes the current tab", () =>
     Effect.gen(function* () {
       const calls = makeCalls();
-      const play = yield* mount(three(), calls);
-      const toggle = HtmlLocator.role("button", { name: /Favorites 1/u });
-      yield* play.expect(toggle).toHaveAttribute("aria-expanded", "true");
-      yield* play.click(toggle);
-      yield* play.expect(toggle).toHaveAttribute("aria-expanded", "false");
+      const play = yield* mount(three(), calls, () => ({
+        view: "favorites",
+        counts: { active: 3, favorites: 1 },
+        drafts: [{ draftId: "alpha", title: "Draft alpha", favorite: true }],
+      }));
+      const all = HtmlLocator.role("link", { name: /^All\s*3/u });
+      const tab = HtmlLocator.role("link", { name: /Favorites\s*1/u });
+      yield* play.expect(all).toHaveAttribute("aria-current", "page");
+      yield* play.click(tab);
+      yield* TestHost.settle;
+      assert.isTrue(calls.fetched.some((path) => path.includes("view=favorites")));
+      yield* play.expect(tab).toHaveAttribute("aria-current", "page");
+      // The scrolling tab row brings the new current tab into view.
+      assert.include(calls.revealed, '.pb-view-tab[aria-current="page"]');
     }),
   );
 

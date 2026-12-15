@@ -833,7 +833,6 @@ const initialModel = (props: AppProps): Model => {
     notice: "",
     selected: [],
     cursor: "",
-    favOpen: true,
     account: false,
     filter: false,
     display: false,
@@ -918,6 +917,9 @@ const requery = (
     notice: "",
   }).run(loadCommand(data));
 };
+
+/** The open view's tab. Below 1024px the tabs scroll, so it is brought into view. */
+const ACTIVE_VIEW_TAB = '.pb-view-tab[aria-current="page"]';
 
 const reload = ($: U) => $.evolve({ loading: true }).run(loadCommand($.model.data));
 
@@ -1200,7 +1202,13 @@ export const ManagementApp = Html.component({
   message: Msg,
 })
   .make({
-    init: ($) => $.set(initialModel($.props)),
+    init: ($) => {
+      const model = initialModel($.props);
+      // A page opened on a tab past the first (a link to Shared, say) scrolls the tab row to it.
+      return model.data.view === "active"
+        ? $.set(model)
+        : $.set(model).run(RevealElement.make({ selector: ACTIVE_VIEW_TAB }));
+    },
     update: {
       Ignored: ($) => $.model,
 
@@ -1265,7 +1273,8 @@ export const ManagementApp = Html.component({
         const q = $.model.search.trim();
         return q === $.model.data.q ? $.run(blur) : requery($, { q }).run(blur);
       },
-      ChoseView: ($, { view }) => requery($, { view }),
+      ChoseView: ($, { view }) =>
+        requery($, { view }).run(RevealElement.make({ selector: ACTIVE_VIEW_TAB })),
       ChoseSort: ($, { sort }) => requery($, { sort, direction: defaultDirection(sort) }),
       ChoseDirection: ($, { direction }) => requery($, { direction }),
       ChoseGroup: ($, { group }) => requery($, { group }),
@@ -1287,7 +1296,6 @@ export const ManagementApp = Html.component({
       FailedRequest: ($, { message }) => $.evolve({ loading: false, busy: false, notice: message }),
 
       // Rows
-      ToggledFavOpen: ($, { open }) => $.evolve({ favOpen: open }),
       ToggledStar: ($, { id }) => {
         const detail = $.model.detail;
         if (detail === null || !Page.is("Detail")($.props.page)) return starStep($, id);

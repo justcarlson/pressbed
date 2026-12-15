@@ -1,5 +1,5 @@
 /**
- * Styles for the management pages: the account menu, the dashboard toolbar, rows and favorites, the
+ * Styles for the management pages: the account menu, the dashboard toolbar, rows, the
  * bulk bar, the command palette, the auth cards, the draft page, the share panel and connect. They extend `DESIGN_SYSTEM_CSS` and only use
  * its tokens, so both themes work without a second set of colors.
  */
@@ -56,8 +56,8 @@ export const MANAGEMENT_CSS = `
 .pb-page-head h1 { margin: 0; font-size: var(--text-24); line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
 .pb-count { color: var(--muted-foreground); font-size: var(--text-14); font-variant-numeric: tabular-nums; }
 .pb-page-sub { margin: 0 0 var(--space-4); max-width: 56ch; color: var(--muted-foreground); text-wrap: balance; }
-.pb-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 36px; margin-bottom: var(--space-3); }
-.pb-view-tabs { display: flex; gap: var(--space-4); min-width: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
+.pb-toolbar { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--space-2) var(--space-3); min-height: 36px; margin-bottom: var(--space-3); }
+.pb-view-tabs { display: flex; flex: 1 1 100%; gap: var(--space-4); min-width: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
 .pb-view-tab {
   position: relative; display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 2px;
   border-radius: 0; background: transparent; color: var(--muted-foreground); text-decoration: none;
@@ -69,9 +69,17 @@ export const MANAGEMENT_CSS = `
 .pb-view-tab[aria-current="page"] { color: var(--foreground); background: transparent; }
 .pb-view-tab[aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground); }
 .pb-view-tab .pb-tabular { font-size: var(--text-12); color: var(--muted-foreground); }
-/* Desktop: one full-width hairline under the toolbar; the active underline rides on it. */
-@media (min-width: 1440px) { .pb-toolbar { border-bottom: 1px solid var(--border); } .pb-view-tabs { border-bottom: 0; } }
-.pb-toolbar-right { display: flex; align-items: center; gap: var(--space-2); flex: none; }
+/* Below 1024px the nine tabs scroll in one row. The right edge fades out, and 28px of end padding lets the last tab stop short of the fade. */
+@media (max-width: 1023px) {
+  .pb-view-tabs { gap: 0; padding-right: 28px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .pb-view-tab { padding: 0 12px; }
+  .pb-view-tab:first-child { padding-left: 0; }
+}
+/* On a narrow phone Favorites is its star and count; the word stays for screen readers. */
+@media (max-width: 479px) {
+  .pb-view-tab-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+.pb-toolbar-right { display: flex; align-items: center; gap: var(--space-2); flex: 1 1 100%; }
 .pb-search { position: relative; width: 240px; }
 .pb-search .pb-input { height: 36px; padding-left: 32px; padding-right: 36px; }
 .pb-search > .pb-icon { position: absolute; left: 10px; top: 10px; color: var(--muted-foreground); pointer-events: none; }
@@ -123,24 +131,6 @@ export const MANAGEMENT_CSS = `
 /* Every compact control shares the button's feel: a short transition, a press and no tap flash or text select. */
 .pb-star, .pb-view-tab, .pb-link-row, .pb-tag-remove, .pb-chip button { user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: background-color var(--btn-t), color var(--btn-t), transform var(--btn-t); }
 .pb-star:active, .pb-link-row:active, .pb-tag-remove:active, .pb-chip button:active { background: var(--btn-ghost-active); transform: translateY(1px); }
-
-/* Favorites */
-.pb-fav { margin-bottom: var(--space-4); }
-.pb-fav-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
-.pb-fav-card {
-  position: relative; display: grid; gap: var(--space-1); min-width: 0; padding: var(--space-3);
-  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card); transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
-}
-@media (hover: hover) and (pointer: fine) { .pb-fav-card:hover { border-color: var(--border-strong); background: var(--surface-2); } }
-.pb-fav-card:has(:focus-visible) { border-color: var(--ring); }
-.pb-fav-top { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
-.pb-fav-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: var(--text-14); color: var(--foreground); text-decoration: none; }
-.pb-fav-title::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-.pb-fav-meta { display: flex; align-items: center; gap: var(--space-2); min-width: 0; color: var(--muted-foreground); font-size: var(--text-12); }
-.pb-fav-card .pb-star { position: relative; z-index: 1; }
-.pb-fav-summary { display: none; align-items: center; gap: 6px; width: 100%; height: 36px; padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--foreground); font: 500 var(--text-13)/1 var(--font-sans); text-decoration: none; }
-.pb-fav-summary .pb-tabular { color: var(--muted-foreground); margin-left: auto; }
 
 /* Rows: star | title | tags | access | version | age. The checkbox sits in the left gutter and the
    actions overlay the right end on hover, so a resting row has no empty track. A touch screen has
@@ -242,13 +232,6 @@ export const MANAGEMENT_CSS = `
   .pb-search { width: 200px; }
 }
 
-/* Below 1024px the toolbar wraps: tabs on one line, search and buttons on the next. */
-@media (max-width: 1023px) {
-  .pb-toolbar { flex-wrap: wrap; align-items: stretch; }
-  .pb-view-tabs { flex: 1 1 100%; }
-  .pb-toolbar-right { flex: 1 1 100%; }
-  .pb-search { flex: 1; width: auto; }
-}
 
 /* Mobile and the folded phone: a two-line touch row with the same menu in every view. */
 @media (max-width: 767px) {
@@ -284,11 +267,6 @@ export const MANAGEMENT_CSS = `
      36px access track; the empty track keeps version and age on the same plumb line as every other row. */
   .pb-row-main > .pb-badge[data-row-disabled] { display: inline-flex; flex: none; align-self: center; }
   .pb-row[data-disabled] .pb-row-access { display: none; }
-  .pb-fav-wide { display: none; }
-  .pb-fav-summary { display: flex; }
-}
-@media (min-width: 561px) and (max-width: 1023px) {
-  .pb-fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* The folded phone in landscape and the unfolded phone in portrait (560-767px) have room for the whole
    row on one 48px line: star, title, one tag, access, version, age and the menu. Twice the drafts show. */
@@ -306,42 +284,21 @@ export const MANAGEMENT_CSS = `
   .pb-row-meta > .pb-row-age { grid-area: 1 / 6; text-align: right; }
   .pb-row > .pb-row-actions { grid-area: 1 / 7; }
 }
-/* The unfolded phone in landscape (951x585): all four favorites in one compact row, so drafts show above the fold. */
-@media (min-width: 768px) and (max-height: 620px) {
-  .pb-fav-card { padding: var(--space-2) var(--space-3); }
-}
-@media (min-width: 900px) and (max-height: 620px) {
-  .pb-fav-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
-}
 /* Tablet rows drop the description, so a title never shares its track with a 5-letter fragment. */
 @media (max-width: 900px) {
   .pb-row-desc { display: none; }
 }
 @media (max-width: 700px) {
-  /* Tighter tabs; the hairline under them runs the full width, gutter to gutter. */
-  .pb-view-tabs { gap: 2px; }
-  .pb-view-tab { padding: 0 10px; }
-  .pb-view-tab:first-child { padding-left: 0; }
   .pb-page-sub { max-width: none; text-wrap: pretty; }
 }
-/* A narrow phone: tabs sit closer so the strip shows more of its tabs whole, and the row's meta line
-   gives tags the width the gaps took. Touch height stays 44px. */
+/* A narrow phone: the row's meta line gives tags the width the gaps took. Touch height stays 44px. */
 @media (max-width: 480px) {
-  .pb-view-tabs { gap: 0; }
-  .pb-view-tab { padding: 0 8px; gap: 4px; }
-  .pb-view-tab:last-child { padding-right: 0; }
   /* Tighter access, version and age tracks (same on every row, so the plumb line holds) give tags the
      width, so "design-ops" shows whole beside its "+N". */
   .pb-row > .pb-row-meta { grid-template-columns: 32px 24px 44px minmax(0, 1fr); column-gap: 6px; }
   .pb-toolbar { margin-bottom: var(--space-3); }
   /* Filter and Display open at one width on a phone. */
   .pb-filter-panel, .pb-display-panel { width: min(356px, calc(100vw - 32px)); min-width: min(356px, calc(100vw - 32px)); }
-}
-/* The folded phone (382px): five tabs plus their counts still end inside the right gutter. */
-@media (max-width: 400px) {
-  .pb-view-tab { padding: 0 5px; gap: 3px; }
-  .pb-view-tab:first-child { padding-left: 0; }
-  .pb-view-tab:last-child { padding-right: 0; }
 }
 @media (max-width: 420px) {
   /* Row 1's menu opens downward: a little less air above the list leaves it room below. */
@@ -352,19 +309,17 @@ export const MANAGEMENT_CSS = `
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
   .pb-toolbar { row-gap: var(--space-3); column-gap: var(--space-1); margin-bottom: var(--space-2); }
-  .pb-fav { margin-bottom: var(--space-2); }
   .pb-group-head { height: 28px; }
 }
-/* Short landscape: dense rows, no favorites strip */
+/* Short landscape: dense rows */
 @media (max-height: 420px) and (orientation: landscape) {
   .pb-main { padding-top: var(--space-2); }
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
-  .pb-fav { display: none; }
   /* The topbar breadcrumb and the subnav already name the list, so its heading stays for screen readers
      only: that frees 32px, and a third draft row shows above the fold. */
   .pb-page-head-list { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .pb-toolbar { margin-bottom: var(--space-2); gap: 6px var(--space-2); }
+  .pb-toolbar { margin-bottom: var(--space-2); }
   /* An overlay stays anchored to its trigger and clear of the 48px topbar (the positioner's collision
      padding), never clips its own items and scrolls inside its own box. A row or detail menu lists its
      items in two columns so they fit whole. */
@@ -977,7 +932,7 @@ export const MANAGEMENT_CSS = `
   .pb-breadcrumb a { min-width: 44px; min-height: 44px; line-height: 44px; text-align: left; }
   .pb-subnav a, .pb-view-tab { min-width: 44px; justify-content: center; }
   .pb-view-tab { height: 44px; }
-  .pb-search .pb-input, .pb-toolbar .pb-button, .pb-fav-summary { height: 44px; }
+  .pb-search .pb-input, .pb-toolbar .pb-button { height: 44px; }
   .pb-search > .pb-icon { top: 15px; }
   /* The "/" hint is a keyboard hint: it hides on every touch and tablet viewport, like the topbar and palette hints. */
   .pb-search > .pb-kbd { display: none; }
@@ -986,10 +941,8 @@ export const MANAGEMENT_CSS = `
   .pb-input, .pb-copy-url, .pb-key-value { font-size: var(--text-16); appearance: none; -webkit-appearance: none; }
   .pb-toolbar { min-height: 44px; }
   .pb-row-select .pb-checkbox-label { min-width: 44px; min-height: 44px; justify-content: center; }
-  .pb-row-star, .pb-row .pb-star, .pb-fav-card .pb-star { width: 44px; height: 44px; }
-  /* The favorite card's star keeps its 44px hit area, but its glyph sits flush with the card's right padding edge. */
-  .pb-fav-card .pb-star { place-items: center start; margin: -10px -24px -10px 0; }
-  .pb-row-title, .pb-fav-title { min-height: 44px; line-height: 44px; }
+  .pb-row-star, .pb-row .pb-star { width: 44px; height: 44px; }
+  .pb-row-title { min-height: 44px; line-height: 44px; }
   .pb-touch { min-height: 44px; min-width: 44px; justify-content: center; }
   /* 28px chip + 16px row gap is a 44px pitch: the 44px remove hit boxes of two stacked rows never overlap. */
   .pb-tag-chip { height: 28px; }
@@ -1034,13 +987,6 @@ export const MANAGEMENT_CSS = `
 .pb-order, .pb-layout { width: auto; flex: none; }
 .pb-layout .pb-button { min-width: var(--control-sm); }
 .pb-toolbar-right { flex-wrap: wrap; justify-content: flex-end; row-gap: var(--space-2); }
-/* The toolbar fits one line only on a wide screen; below that the tabs sit above the controls. */
-@media (min-width: 1024px) and (max-width: 1439px) {
-  .pb-toolbar { flex-wrap: wrap; align-items: stretch; border-bottom: 0; }
-  .pb-view-tabs { flex: 1 1 100%; border-bottom: 1px solid var(--border); }
-  .pb-toolbar-right { flex: 1 1 100%; }
-  .pb-search { flex: 1; width: auto; }
-}
 @media (max-width: 767px) {
   .pb-page-head-list { position: static; width: auto; height: auto; margin: 0 0 var(--space-2); overflow: visible; clip-path: none; }
   .pb-page-head-list h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

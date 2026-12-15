@@ -35,19 +35,39 @@ layer(TestHost.layer(), { buildPerTest: true })("management SSR", (it) => {
     }),
   );
 
-  it.effect("shows the favorites section on the active view", () =>
+  it.effect("lists Favorites as the second view tab, with its count and no inline section", () =>
     Effect.gen(function* () {
       const result = yield* render(dashboard([draft("a", { favorite: true }), draft("b")]));
-      assert.include(result.html, 'class="pb-fav"');
-      assert.include(result.html, "Favorites");
-      assert.include(result.html, "Unstar Draft a");
+      const nav = result.html.slice(result.html.indexOf('aria-label="Views"'));
+      const tabs = [...nav.slice(0, nav.indexOf("</nav>")).matchAll(/<a [^>]*>(.*?)<\/a>/gu)].map(
+        (match) => match[1]?.replace(/<[^>]*>/gu, "") ?? "",
+      );
+      assert.deepStrictEqual(tabs, [
+        "All2",
+        "Favorites1",
+        "Docs0",
+        "Files0",
+        "Media0",
+        "Sites0",
+        "Shared0",
+        "Deleted0",
+        "Archived0",
+      ]);
+      // The favorite is starred in its row only: no second Unstar button in a strip of cards.
+      assert.strictEqual(result.html.split('aria-label="Unstar Draft a"').length - 1, 1);
     }),
   );
 
-  it.effect("has no favorites section when none exist", () =>
+  it.effect("marks the Favorites tab as the open view", () =>
     Effect.gen(function* () {
-      const result = yield* render(dashboard([draft("a")]));
-      assert.notInclude(result.html, 'class="pb-fav"');
+      const props = dashboard([draft("a", { favorite: true })]);
+      const page = props.page;
+      if (!Page.is("Dashboard")(page)) return assert.fail("expected the dashboard page");
+      const result = yield* render({
+        ...props,
+        page: { ...page, data: { ...page.data, view: "favorites" } },
+      });
+      assert.match(result.html, /<a [^>]*aria-current="page"[^>]*>(?:<[^>]*>)*Favorites/u);
     }),
   );
 

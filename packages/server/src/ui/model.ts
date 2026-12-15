@@ -38,9 +38,10 @@ export const VIEW_LABELS: Readonly<Record<ViewName, string>> = {
   deleted: "Deleted",
   archived: "Archived",
 };
-/** The category tabs, in order. Favorites and Living stay reachable by link and by `is:` filter. */
+/** The category tabs, in order. Living stays reachable by link and by `is:` filter. */
 export const TAB_VIEWS: ReadonlyArray<ViewName> = [
   "active",
+  "favorites",
   "docs",
   "files",
   "media",

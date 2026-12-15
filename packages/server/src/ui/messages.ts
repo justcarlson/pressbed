@@ -92,7 +92,6 @@ export const Model = Schema.Struct({
   selected: Schema.Array(Schema.String),
   /** The draft the keyboard cursor is on, or "". */
   cursor: Schema.String,
-  favOpen: Schema.Boolean,
   account: Schema.Boolean,
   filter: Schema.Boolean,
   display: Schema.Boolean,
@@ -222,7 +221,6 @@ export const Msg = UiSchema.TaggedEnum({
   FailedQuery: { message: Schema.String },
   FailedRequest: { message: Schema.String },
   // Rows
-  ToggledFavOpen: { open: Schema.Boolean },
   ToggledStar: { id: Schema.String },
   ToggledSelect: { id: Schema.String, checked: Schema.Boolean },
   ClearedSelection: {},

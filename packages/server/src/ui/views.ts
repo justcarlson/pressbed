@@ -17,7 +17,6 @@ import {
   type IconName,
   Kbd,
   PbCheckbox,
-  PbCollapsible,
   PbDialog,
   PbMenu,
   type PbMenuItem,
@@ -72,8 +71,6 @@ import { hasActiveFilter, type PaletteItem, paletteItems } from "./state.ts";
 type H = Html.H<Msg>;
 
 const THEMES: ReadonlyArray<Theme> = ["system", "light", "dark"];
-
-const FAVORITE_CAP = 8;
 
 const aria = (value: boolean): "true" | "false" => (value ? "true" : "false");
 
@@ -312,13 +309,17 @@ const viewTabs = (h: H, data: DashboardData, prefix: string) =>
     .class("pb-view-tabs")
     .attr("aria-label", "Views")
     .children(
-      // A view that is open but has no tab (Favorites, Living) still shows, as the last tab.
+      // A view that is open but has no tab (Living) still shows, as the last tab.
       [...TAB_VIEWS, ...(TAB_VIEWS.includes(data.view) ? [] : [data.view])].map((view: ViewName) =>
         viewLink(h, data, prefix, view, "pb-view-tab")
           .key(view)
           .attrs({ "aria-current": data.view === view ? "page" : undefined })
           .children(
-            VIEW_LABELS[view],
+            // The star stands for Favorites; its word turns screen-reader-only when the row is tight.
+            view === "favorites" ? Icon(h, "starFilled", { size: 14 }) : undefined,
+            h.span
+              .class(view === "favorites" ? "pb-view-tab-label" : undefined)
+              .children(VIEW_LABELS[view]),
             h.span.class("pb-tabular").children(String(data.counts[view])),
           ),
       ),
@@ -525,66 +526,6 @@ const starButton = (h: H, draft: Draft) =>
     })
     .on("click", Msg.ToggledStar({ id: draft.draftId }))
     .children(Icon(h, draft.favorite ? "starFilled" : "star", { size: 16 }));
-
-const favoriteCard = (h: H, draft: Draft, prefix: string) =>
-  h.article
-    .key(draft.draftId)
-    .class("pb-fav-card")
-    .children(
-      h.div
-        .class("pb-fav-top")
-        .children(
-          starButton(h, draft),
-          h.a
-            .class("pb-fav-title")
-            .attr("href", draftPath(draft.draftId, prefix))
-            .children(draft.title),
-        ),
-      h.div
-        .class("pb-fav-meta")
-        .children(
-          Badge(h).children(`v${Math.max(draft.versionCount, 1)}`),
-          draft.tags[0] === undefined ? undefined : h.span.children(draft.tags[0]),
-        ),
-    );
-
-const favorites = (h: H, model: Model, prefix: string) => {
-  const data = model.data;
-  if (data.view !== "active" || data.favorites.length === 0 || hasActiveFilter(data)) {
-    return undefined;
-  }
-  const shown = data.favorites.slice(0, FAVORITE_CAP);
-  const more = data.favorites.length - shown.length;
-  return h.section
-    .class("pb-fav")
-    .attr("aria-label", "Favorites")
-    .children(
-      h.div.class("pb-fav-wide").children(
-        PbCollapsible(h, {
-          key: "favorites",
-          open: model.favOpen,
-          trigger: "Favorites",
-          count: data.favorites.length,
-          onOpenChange: (open) => Msg.ToggledFavOpen({ open }),
-          children: [
-            h.div
-              .class("pb-fav-grid")
-              .children(shown.map((draft) => favoriteCard(h, draft, prefix))),
-            more > 0
-              ? viewLink(h, data, prefix, "favorites", "pb-link-row").children(
-                  `View all ${data.favorites.length}`,
-                )
-              : undefined,
-          ],
-        }),
-      ),
-      viewLink(h, data, prefix, "favorites", "pb-fav-summary").children(
-        Icon(h, "starFilled", { size: 14 }),
-        "Favorites",
-        h.span.class("pb-tabular").children(String(data.favorites.length)),
-      ),
-    );
-};
 
 const accessIcon = (visibility: string): IconName =>
   visibility === "workspace" ? "users" : visibility === "private" ? "lock" : "globe";
@@ -1176,7 +1117,6 @@ export const dashboardPage = (h: H, chrome: Chrome, model: Model) => {
     alertOf(h, model.uploadOpen ? "" : model.notice),
     noDraftsYet(data) ? undefined : toolbar(h, chrome, model),
     chips(h, data),
-    favorites(h, model, prefix),
     data.drafts.length === 0
       ? emptyState(h, chrome, data, model)
       : h.div

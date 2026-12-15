@@ -979,12 +979,21 @@ export const MANAGEMENT_CSS = `
 .pb-tag-menu-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-tag-empty { margin: 0; padding: var(--space-2); font-size: var(--text-13); }
 /* The dashboard sits closer to the header: its three bands carry the page, so the 24px gap above them goes to 16px. */
-@media (min-width: 701px) { .pb-main:has(.pb-toolbar) { padding-top: var(--space-4); } .pb-toolbar { margin-bottom: var(--space-2); } }
+@media not ((max-height: 420px) and (orientation: landscape)) { .pb-main:has(.pb-toolbar) { padding-top: var(--space-3); } }
+.pb-toolbar { margin-bottom: var(--space-2); }
 /* Below 560px the buttons drop to icons; the labels stay for screen readers. */
 @media (max-width: 559px) {
   .pb-toolbar-right { gap: var(--space-1); }
   .pb-toolbar-right .pb-btn-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
   .pb-toolbar-right .pb-button { padding: 0; min-width: 44px; }
+}
+/* Wide enough for both: the view tabs and the controls share one band. The tabs take what the controls
+   leave, scroll and fade at the right edge as on a phone; the controls keep their own width. A touch
+   screen keeps two bands: a scrolled tab would sit under the search, and its hit area must not. */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .pb-toolbar { flex-wrap: nowrap; align-items: center; column-gap: var(--space-4); }
+  .pb-view-tabs { flex: 1 1 0%; padding-right: 28px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .pb-toolbar-right { flex: 0 1 460px; }
 }
 /* The tag list sits in the Filter panel and scrolls inside it. */
 .pb-toolbar-right [data-action="layout"] { min-width: 36px; padding: 0; }

@@ -654,11 +654,7 @@ const revealed = async (target: Page, label: string, mode: string): Promise<void
     const title = document.querySelector(".pb-public-composer h3");
     const field = document.querySelector(".pb-public-composer .pb-public-field");
     if (composer === null || title === null || field === null) return "missing";
-    const navBottom = Math.max(
-      0,
-      document.querySelector(".pb-header")?.getBoundingClientRect().bottom ?? 0,
-      document.querySelector(".pb-subnav")?.getBoundingClientRect().bottom ?? 0,
-    );
+    const navBottom = document.querySelector(".pb-header")?.getBoundingClientRect().bottom ?? 0;
     const a = composer.getBoundingClientRect();
     const t = title.getBoundingClientRect();
     const b = field.getBoundingClientRect();

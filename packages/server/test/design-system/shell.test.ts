@@ -76,6 +76,23 @@ const ShellHarness = Html.component({
     }),
 });
 
+const PlainHarness = Html.component({
+  name: "PlainHarness",
+  model: Schema.Null,
+  message: Schema.Never,
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) =>
+    AppShell(h, {
+      breadcrumb: [],
+      subnav: [{ label: "Drafts", href: "/dashboard", current: true }],
+      children: [h.h1.children("Drafts")],
+    }),
+});
+
+const parse = (html: string): Document => new DOMParser().parseFromString(html, "text/html");
+
 const InlineDialog = Html.component({
   name: "InlineDialog",
   props: Schema.Struct({ open: Schema.Boolean }),
@@ -188,6 +205,50 @@ layer(TestHost.layer(), { buildPerTest: true })("design-system shell", (it) => {
       assert.notInclude(result.html, "<noscript");
       assert.include(result.adopted, "/ShellHarness");
       assert.deepStrictEqual(result.misses, []);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("AppShell keeps one header bar with the section links inside it", () =>
+    Effect.gen(function* () {
+      const { html } = yield* ssr(ShellHarness, {});
+      const page = parse(html);
+      const headers = page.querySelectorAll("header");
+      assert.strictEqual(headers.length, 1);
+      const bar = headers[0]?.querySelector(".pb-header-bar") ?? null;
+      assert.isNotNull(bar);
+      const links = [...(bar?.querySelectorAll("nav.pb-subnav-inline a") ?? [])].map(
+        (a) => a.textContent,
+      );
+      assert.deepStrictEqual(links, ["Drafts", "Shared"]);
+      // No second sticky row under the bar.
+      assert.strictEqual(headers[0]?.querySelectorAll("nav.pb-subnav").length, 1);
+      assert.strictEqual(headers[0]?.querySelectorAll("nav.pb-breadcrumb").length, 0);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("AppShell puts the breadcrumb in the page, above its content", () =>
+    Effect.gen(function* () {
+      const { html } = yield* ssr(ShellHarness, {});
+      const page = parse(html);
+      const crumb = page.querySelector("main .pb-page-crumb > nav.pb-breadcrumb");
+      assert.isNotNull(crumb);
+      const items = [...(crumb?.querySelectorAll("li") ?? [])].map((li) => li.textContent?.trim());
+      assert.deepStrictEqual(items, ["Drafts", "Launch plan"]);
+      const strip = page.querySelector(".pb-page-crumb");
+      const heading = page.querySelector("main h1");
+      assert.isTrue(
+        ((strip?.compareDocumentPosition(heading as Node) ?? 0) & 4) !== 0,
+        "the breadcrumb comes before the page heading",
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("AppShell without a breadcrumb renders no breadcrumb strip", () =>
+    Effect.gen(function* () {
+      const { html } = yield* ssr(PlainHarness, {});
+      const page = parse(html);
+      assert.strictEqual(page.querySelectorAll(".pb-page-crumb, nav.pb-breadcrumb").length, 0);
+      assert.strictEqual(page.querySelectorAll("header").length, 1);
     }).pipe(Effect.scoped),
   );
 

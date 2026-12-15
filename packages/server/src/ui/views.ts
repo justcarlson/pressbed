@@ -193,14 +193,13 @@ export const shell = <C extends ReadonlyArray<unknown>>(
   children: C,
 ) =>
   AppShell(h, {
-    breadcrumb: [
-      { label: chrome.siteTitle, href: `${pathPrefix(chrome.baseUrl)}/dashboard` },
-      ...(typeof crumb === "string" ? [{ label: crumb }] : crumb),
-    ],
+    // Top-level pages carry a string crumb: the section links in the header name the page.
+    // Drill-down pages carry a trail, drawn in flow above the page body.
+    breadcrumb:
+      typeof crumb === "string"
+        ? []
+        : [{ label: chrome.siteTitle, href: `${pathPrefix(chrome.baseUrl)}/dashboard` }, ...crumb],
     homeHref: `${pathPrefix(chrome.baseUrl)}/dashboard`,
-    // Top-level pages carry a string crumb: the sub-nav replaces it, inside the one header bar.
-    // Drill-down pages carry a trail, so they keep it and a slim sub-nav row below.
-    subnavInline: typeof crumb === "string",
     onCommand: Msg.OpenedPalette(),
     account: [themeToggle(h), accountMenu(h, chrome, model)],
     subnav: NAVS.map((nav) => ({

@@ -988,7 +988,7 @@ export const MANAGEMENT_CSS = `
 .pb-filter-panel .pb-tag-menu { max-height: min(184px, var(--available-height, 40dvh)); }
 
 /* Cards: a 16:9 picture over a short body. */
-.pb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr)); gap: var(--space-3); padding: 0 0 var(--space-4); }
+.pb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr)); gap: var(--space-3); padding: var(--space-2) 0 var(--space-4); }
 .pb-tile { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease); }
 @media (hover: hover) and (pointer: fine) { .pb-tile:hover { border-color: var(--border-strong); } }
 .pb-tile:has(:focus-visible) { border-color: var(--ring); }

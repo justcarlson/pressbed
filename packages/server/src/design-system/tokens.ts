@@ -112,9 +112,9 @@ const SHARED = `
   --control-lg: 40px;
   --header-h: 56px;
   --subnav-h: 40px;
-  --band-pad: var(--space-1);
-  --band-gap: var(--space-1);
-  --group-h: 24px;
+  --band-pad: var(--space-2);
+  --band-gap: var(--space-2);
+  --group-h: 28px;
   --row-h: 44px;
   --safe-top: 0px;
   --container: 1200px;

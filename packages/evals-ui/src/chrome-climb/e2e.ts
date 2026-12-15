@@ -131,7 +131,8 @@ const flowFilter = (page: Page): Promise<Outcome> =>
       .locator(".pb-filter-panel")
       .filter({ visible: true })
       .first()
-      .locator("button")
+      // A choice that is not on yet: "All tags" is on by default and changes nothing.
+      .locator('button:not([aria-pressed="true"])')
       .filter({ visible: true })
       .first();
     must((await choice.count()) > 0, "the filter panel has no choice");
@@ -165,15 +166,16 @@ const flowSort = (page: Page): Promise<Outcome> =>
     return "Display > Title sorted the list";
   });
 
+const LAYOUT_CONTROL =
+  '.pb-layout button, button.pb-layout, [data-layout-toggle], button[data-action="layout"]';
+
 const layoutState = (page: Page): Promise<string> =>
   page.evaluate(() => (document.querySelector(".pb-tile") === null ? "list" : "grid"));
 
 const flowLayout = (page: Page): Promise<Outcome> =>
   guarded(async () => {
     const start = await layoutState(page);
-    const control = page
-      .locator(".pb-layout button, button.pb-layout, [data-layout-toggle]")
-      .filter({ visible: true });
+    const control = page.locator(LAYOUT_CONTROL).filter({ visible: true });
     must((await control.count()) > 0, "no layout control is visible");
     // Two segments: press the one that is not on. One cycle button: press it.
     const off = control.locator("xpath=self::*[@aria-pressed='false']");
@@ -183,9 +185,7 @@ const flowLayout = (page: Page): Promise<Outcome> =>
     const changed = await layoutState(page);
     must(changed !== start, `the layout stayed ${start} after the press`);
     for (let press = 0; press < 3 && (await layoutState(page)) !== start; press += 1) {
-      const again = page
-        .locator(".pb-layout button, button.pb-layout, [data-layout-toggle]")
-        .filter({ visible: true });
+      const again = page.locator(LAYOUT_CONTROL).filter({ visible: true });
       const back = again.locator("xpath=self::*[@aria-pressed='false']");
       await ((await back.count()) > 0 ? back.first() : again.first()).click({ timeout: 4_000 });
       await page.waitForTimeout(SETTLE_MS);

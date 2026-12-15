@@ -54,7 +54,6 @@ export const MANAGEMENT_CSS = `
 /* Page head and toolbar */
 .pb-page-head { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-4); }
 .pb-page-head h1 { margin: 0; font-size: var(--text-24); line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
-.pb-count { color: var(--muted-foreground); font-size: var(--text-14); font-variant-numeric: tabular-nums; }
 .pb-page-sub { margin: 0 0 var(--space-4); max-width: 56ch; color: var(--muted-foreground); text-wrap: balance; }
 .pb-toolbar { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--space-2) var(--space-3); min-height: 36px; margin-bottom: var(--space-3); }
 .pb-view-tabs { display: flex; flex: 1 1 100%; gap: var(--space-4); min-width: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
@@ -232,7 +231,6 @@ export const MANAGEMENT_CSS = `
   .pb-more-n { display: inline-block; }
 }
 
-
 /* Mobile and the folded phone: a two-line touch row with the same menu in every view. */
 @media (max-width: 767px) {
   .pb-row {
@@ -295,7 +293,6 @@ export const MANAGEMENT_CSS = `
   /* Tighter access, version and age tracks (same on every row, so the plumb line holds) give tags the
      width, so "design-ops" shows whole beside its "+N". */
   .pb-row > .pb-row-meta { grid-template-columns: 32px 24px 44px minmax(0, 1fr); column-gap: 6px; }
-  .pb-toolbar { margin-bottom: var(--space-3); }
   /* Filter and Display open at one width on a phone. */
   .pb-filter-panel, .pb-display-panel { width: min(356px, calc(100vw - 32px)); min-width: min(356px, calc(100vw - 32px)); }
 }
@@ -456,7 +453,6 @@ export const MANAGEMENT_CSS = `
 .pb-keys .pb-card h2 { margin: 0 0 var(--space-3); }
 .pb-key-form, .pb-activate-form { display: grid; gap: var(--space-2); margin: 0; }
 .pb-key-form .pb-input, .pb-activate-form .pb-input { background: var(--card); border-color: var(--border-strong); }
-.pb-table-empty { color: var(--muted-foreground); text-align: center; padding: var(--space-5) var(--space-3) !important; }
 .pb-code-input.pb-input { flex: 0 1 240px; max-width: 240px; border-color: var(--border-strong); font: 500 18px/1 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; text-align: center; }
 .pb-code-input::placeholder { letter-spacing: 0.14em; color: var(--muted-foreground); opacity: 0.5; }
 /* A calm focus ring: one accent edge and a soft halo, not the 2px browser ring around a big field. */
@@ -585,7 +581,6 @@ export const MANAGEMENT_CSS = `
 .pb-version-actions .pb-button { text-decoration: none; }
 .pb-link { color: var(--foreground); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-strong); }
 @media (hover: hover) and (pointer: fine) { .pb-link:hover { text-decoration-color: currentColor; } }
-.pb-touch { display: inline-flex; align-items: center; min-height: 32px; }
 .pb-danger { border-color: color-mix(in oklab, var(--destructive) 32%, var(--border)); }
 .pb-danger h2 { margin-bottom: var(--space-3); }
 .pb-danger-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
@@ -610,8 +605,6 @@ export const MANAGEMENT_CSS = `
 .pb-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-3); margin: 0; font-size: var(--text-13); }
 .pb-meta dt { color: var(--muted-foreground); }
 .pb-meta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.pb-meta-url { display: flex; align-items: center; gap: var(--space-1); }
-.pb-meta-url .pb-icon-button { flex: none; }
 .pb-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 /* Audit inspector: label and value on a hairline grid, values in one mono column. */
 .pb-audit-context { display: grid; gap: 2px; margin: 0 0 var(--space-3); padding-bottom: var(--space-3); border-bottom: 1px solid var(--border); font-size: var(--text-13); }
@@ -691,7 +684,7 @@ export const MANAGEMENT_CSS = `
 .pb-share-dialog .pb-dialog-title { margin-bottom: var(--space-4); }
 /* A name such as "design-ops" stays whole: the helper line breaks between words, never inside one. */
 .pb-share-helper, .pb-share-sub, .pb-share-name { hyphens: none; }
-.pb-share-helper b, .pb-share-helper strong, .pb-share-helper .pb-nobreak, .pb-nobreak { white-space: nowrap; }
+.pb-share-helper b, .pb-share-helper strong { white-space: nowrap; }
 .pb-share-card-head .pb-icon-button { flex: none; }
 .pb-share-card-foot { display: flex; justify-content: flex-end; gap: var(--space-2); }
 .pb-share-panel { --pb-share-rhythm: var(--space-5); display: grid; gap: var(--pb-share-rhythm); min-width: 0; }
@@ -936,14 +929,13 @@ export const MANAGEMENT_CSS = `
   .pb-input, .pb-copy-url, .pb-key-value { font-size: var(--text-16); appearance: none; -webkit-appearance: none; }
   .pb-toolbar { min-height: 44px; }
   .pb-row-select .pb-checkbox-label { min-width: 44px; min-height: 44px; justify-content: center; }
-  .pb-row-star, .pb-row .pb-star { width: 44px; height: 44px; }
+  .pb-row .pb-star { width: 44px; height: 44px; }
   .pb-row-title { min-height: 44px; line-height: 44px; }
-  .pb-touch { min-height: 44px; min-width: 44px; justify-content: center; }
   /* 28px chip + 16px row gap is a 44px pitch: the 44px remove hit boxes of two stacked rows never overlap. */
   .pb-tag-chip { height: 28px; }
   .pb-tag-list { column-gap: var(--space-3); row-gap: 16px; }
   .pb-tag-remove::after { inset: -12px; }
-  .pb-meta-url .pb-icon-button, .pb-detail-title .pb-star { width: 44px; height: 44px; }
+  .pb-detail-title .pb-star { width: 44px; height: 44px; }
   .pb-copy-url, .pb-copy-bar .pb-button, .pb-tag-form .pb-input, .pb-tag-form .pb-button { height: 44px; }
   .pb-share-person { min-height: 56px; }
   .pb-share-remove { width: 44px; height: 44px; }
@@ -977,7 +969,6 @@ export const MANAGEMENT_CSS = `
 .pb-tag-menu-item[aria-pressed="true"] { font-weight: 600; }
 .pb-tag-menu-gap { flex: none; width: 12px; }
 .pb-tag-menu-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pb-tag-empty { margin: 0; padding: var(--space-2); font-size: var(--text-13); }
 /* The dashboard sits closer to the header: its three bands carry the page, so the 24px gap above them goes to 16px. */
 @media (min-width: 701px) { .pb-main:has(.pb-toolbar) { padding-top: var(--space-4); } .pb-toolbar { margin-bottom: var(--space-2); } }
 /* Below 560px the buttons drop to icons; the labels stay for screen readers. */
@@ -1099,7 +1090,7 @@ export const MANAGEMENT_CSS = `
 .pb-tree-row[data-depth="1"] { --depth: 1; } .pb-tree-row[data-depth="2"] { --depth: 2; } .pb-tree-row[data-depth="3"] { --depth: 3; } .pb-tree-row[data-depth="4"] { --depth: 4; }
 .pb-inspector { display: grid; gap: var(--space-4); min-width: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow-card); }
 .pb-insp-body { display: grid; gap: var(--space-4); min-width: 0; }
-.pb-inspector .pb-tabs-panel, .pb-inspector [role="tabpanel"] { display: grid; gap: var(--space-4); min-width: 0; padding-top: var(--space-4); }
+.pb-inspector [role="tabpanel"] { display: grid; gap: var(--space-4); min-width: 0; padding-top: var(--space-4); }
 .pb-insp-section { display: grid; gap: var(--space-2); min-width: 0; }
 .pb-insp-section > h2 { margin: 0; color: var(--muted-foreground); font-size: var(--text-12); font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
 .pb-insp-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }

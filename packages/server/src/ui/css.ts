@@ -73,6 +73,7 @@ export const MANAGEMENT_CSS = `
   .pb-view-tabs { gap: 0; padding-right: 28px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
   .pb-view-tab { padding: 0 12px; }
   .pb-view-tab:first-child { padding-left: 0; }
+  .pb-view-tab:last-child { padding-right: 0; }
 }
 /* On a narrow phone Favorites is its star and count; the word stays for screen readers. */
 @media (max-width: 479px) {

@@ -56,7 +56,7 @@ export const MANAGEMENT_CSS = `
 .pb-page-head h1 { margin: 0; font-size: var(--text-24); line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
 .pb-count { color: var(--muted-foreground); font-size: var(--text-14); font-variant-numeric: tabular-nums; }
 .pb-page-sub { margin: 0 0 var(--space-4); max-width: 56ch; color: var(--muted-foreground); text-wrap: balance; }
-.pb-toolbar { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--space-2) var(--space-3); min-height: 36px; margin-bottom: var(--space-3); }
+.pb-toolbar { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--band-gap) var(--space-3); min-height: 36px; margin-bottom: var(--band-gap); }
 .pb-view-tabs { display: flex; flex: 1 1 100%; gap: var(--space-4); min-width: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
 .pb-view-tab {
   position: relative; display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 2px;
@@ -144,12 +144,12 @@ export const MANAGEMENT_CSS = `
 .pb-list { display: block; }
 .pb-group-head {
   position: sticky; top: var(--sticky-top); z-index: 5; display: flex; align-items: center; gap: var(--space-2);
-  height: 32px; padding: 0; background: var(--background); border-bottom: 1px solid var(--border);
+  height: var(--group-h); padding: 0; background: var(--background); border-bottom: 1px solid var(--border);
   color: var(--muted-foreground); font-size: var(--text-12); font-weight: 600; letter-spacing: 0.02em;
 }
 .pb-group-head .pb-tabular { font-weight: 400; }
 .pb-row {
-  position: relative; display: grid; align-items: center; height: 44px; padding: 0 var(--space-3) 0 var(--space-1);
+  position: relative; display: grid; align-items: center; height: var(--row-h); padding: 0 var(--space-3) 0 var(--space-1);
   grid-template-columns: var(--row-cols); column-gap: 12px;
   border-bottom: 1px solid var(--border); transition: background var(--fast) var(--ease); contain: layout style;
 }
@@ -295,7 +295,6 @@ export const MANAGEMENT_CSS = `
   /* Tighter access, version and age tracks (same on every row, so the plumb line holds) give tags the
      width, so "design-ops" shows whole beside its "+N". */
   .pb-row > .pb-row-meta { grid-template-columns: 32px 24px 44px minmax(0, 1fr); column-gap: 6px; }
-  .pb-toolbar { margin-bottom: var(--space-3); }
   /* Filter and Display open at one width on a phone. */
   .pb-filter-panel, .pb-display-panel { width: min(356px, calc(100vw - 32px)); min-width: min(356px, calc(100vw - 32px)); }
 }
@@ -306,15 +305,13 @@ export const MANAGEMENT_CSS = `
   .pb-menu-sep { margin: 2px -3px; }
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
-  .pb-toolbar { row-gap: var(--space-3); column-gap: var(--space-1); margin-bottom: var(--space-2); }
-  .pb-group-head { height: 28px; }
+  .pb-toolbar { column-gap: var(--space-1); }
 }
 /* Short landscape: dense rows */
 @media (max-height: 420px) and (orientation: landscape) {
   .pb-main { padding-top: var(--space-2); }
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
-  .pb-toolbar { margin-bottom: var(--space-2); }
   /* An overlay stays anchored to its trigger and clear of the 48px topbar (the positioner's collision
      padding), never clips its own items and scrolls inside its own box. A row or detail menu lists its
      items in two columns so they fit whole. */
@@ -966,9 +963,9 @@ export const MANAGEMENT_CSS = `
 .pb-btn-label { white-space: nowrap; }
 /* The page heading is for screen readers: the header tab already names the page. The bar shows only while a pipeline runs. */
 .pb-page-head-list { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.pb-page-head-list:has(.pb-pipeline-live) { position: static; width: auto; height: auto; margin: 0 0 var(--space-2); overflow: visible; clip-path: none; white-space: normal; align-items: center; }
+.pb-page-head-list:has(.pb-pipeline-live) { position: static; width: auto; height: auto; margin: 0 0 var(--band-gap); overflow: visible; clip-path: none; white-space: normal; align-items: center; }
 .pb-page-head-list h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.pb-pipeline-live { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted-foreground); font-size: var(--text-13); }
+.pb-pipeline-live { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted-foreground); font-size: var(--text-13); line-height: 16px; }
 .pb-spinner { display: inline-block; flex: none; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: pb-spin 800ms linear infinite; }
 @media (prefers-reduced-motion: reduce) { .pb-spinner { animation-duration: 2.4s; } }
 .pb-tag-menu { display: grid; margin: 0; padding: 0; list-style: none; max-height: min(320px, var(--available-height, 60dvh)); overflow-y: auto; }
@@ -978,8 +975,8 @@ export const MANAGEMENT_CSS = `
 .pb-tag-menu-gap { flex: none; width: 12px; }
 .pb-tag-menu-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-tag-empty { margin: 0; padding: var(--space-2); font-size: var(--text-13); }
-/* The dashboard sits closer to the header: its three bands carry the page, so the 24px gap above them goes to 16px. */
-@media (min-width: 701px) { .pb-main:has(.pb-toolbar) { padding-top: var(--space-4); } .pb-toolbar { margin-bottom: var(--space-2); } }
+/* The dashboard sits closer to the header: its three bands carry the page, so the gap above them is one band token. */
+.pb-main:has(.pb-toolbar) { padding-top: var(--band-pad); }
 /* Below 560px the buttons drop to icons; the labels stay for screen readers. */
 @media (max-width: 559px) {
   .pb-toolbar-right { gap: var(--space-1); }
@@ -991,7 +988,7 @@ export const MANAGEMENT_CSS = `
 .pb-filter-panel .pb-tag-menu { max-height: min(184px, var(--available-height, 40dvh)); }
 
 /* Cards: a 16:9 picture over a short body. */
-.pb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr)); gap: var(--space-3); padding: var(--space-3) 0 var(--space-4); }
+.pb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr)); gap: var(--space-3); padding: 0 0 var(--space-4); }
 .pb-tile { position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease); }
 @media (hover: hover) and (pointer: fine) { .pb-tile:hover { border-color: var(--border-strong); } }
 .pb-tile:has(:focus-visible) { border-color: var(--ring); }

@@ -112,6 +112,10 @@ const SHARED = `
   --control-lg: 40px;
   --header-h: 56px;
   --subnav-h: 40px;
+  --band-pad: var(--space-1);
+  --band-gap: var(--space-1);
+  --group-h: 24px;
+  --row-h: 44px;
   --safe-top: 0px;
   --container: 1200px;
   --gutter: 16px;
@@ -163,6 +167,8 @@ export const DESIGN_SYSTEM_CSS = /* @__PURE__ */ "".concat(
 @media (pointer: coarse), (max-width: 1024px) {
   :root { --control-sm: 44px; --control-md: 44px; --control-lg: 44px; --header-h: 48px; --subnav-h: 44px; }
 }
+/* A mouse row may be 40px, the compact floor; touch and tablet keep 44px. */
+@media (hover: hover) and (pointer: fine) and (min-width: 1025px) { :root { --row-h: 40px; } }
 /* Only an installed app draws under the status bar; a browser tab's inset moves with its toolbar, so the header ignores it. */
 @media (display-mode: standalone) { :root { --safe-top: env(safe-area-inset-top, 0px); } }
 :root { --gutter: 24px; }

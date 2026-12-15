@@ -112,6 +112,10 @@ const SHARED = `
   --control-lg: 40px;
   --header-h: 56px;
   --subnav-h: 40px;
+  --band-pad: var(--space-2);
+  --band-gap: var(--space-2);
+  --group-h: 28px;
+  --row-h: 44px;
   --safe-top: 0px;
   --container: 1200px;
   --gutter: 16px;
@@ -163,6 +167,8 @@ export const DESIGN_SYSTEM_CSS = /* @__PURE__ */ "".concat(
 @media (pointer: coarse), (max-width: 1024px) {
   :root { --control-sm: 44px; --control-md: 44px; --control-lg: 44px; --header-h: 48px; --subnav-h: 44px; }
 }
+/* A mouse row may be 40px, the compact floor; touch and tablet keep 44px. */
+@media (hover: hover) and (pointer: fine) and (min-width: 1025px) { :root { --row-h: 40px; } }
 /* Only an installed app draws under the status bar; a browser tab's inset moves with its toolbar, so the header ignores it. */
 @media (display-mode: standalone) { :root { --safe-top: env(safe-area-inset-top, 0px); } }
 :root { --gutter: 24px; }
@@ -175,7 +181,7 @@ export const DESIGN_SYSTEM_CSS = /* @__PURE__ */ "".concat(
 html {
   -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
   background-color: var(--background); min-height: 100%;
-  scroll-padding-top: calc(var(--sticky-top, 97px) + 36px); scroll-padding-bottom: var(--safe-bottom);
+  scroll-padding-top: max(96px, calc(var(--sticky-top, 57px) + 36px)); scroll-padding-bottom: var(--safe-bottom);
 }
 body {
   margin: 0;
@@ -658,6 +664,11 @@ body {
 .pb-subnav a[aria-current="page"]::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground);
 }
+/* Top-level pages: the sub-nav lives in the bar, after the mark, and fills the space up to the actions.
+   These follow the .pb-subnav rules so the full-height links win the cascade. */
+.pb-subnav-inline { display: flex; align-items: stretch; flex: 1; min-width: 0; height: 100%; gap: var(--space-1); overflow-x: auto; scrollbar-width: none; }
+.pb-subnav-inline a { height: 100%; min-width: 44px; justify-content: center; padding: 0 6px; }
+@media (min-width: 1025px) and (pointer: fine) { .pb-subnav-inline { gap: var(--space-4); } .pb-subnav-inline a { min-width: 0; padding: 0; } }
 .pb-main { padding-top: var(--space-6); }
 @media (max-width: 700px) { .pb-main { padding-top: var(--space-5); } }
 `,

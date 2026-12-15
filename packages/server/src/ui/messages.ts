@@ -8,7 +8,6 @@ import {
   GroupName,
   Layout,
   ManifestEntry,
-  OrderName,
   PublicShareRow,
   PublicSharing,
   ScanFindingRow,
@@ -92,7 +91,6 @@ export const Model = Schema.Struct({
   selected: Schema.Array(Schema.String),
   /** The draft the keyboard cursor is on, or "". */
   cursor: Schema.String,
-  favOpen: Schema.Boolean,
   account: Schema.Boolean,
   filter: Schema.Boolean,
   display: Schema.Boolean,
@@ -160,8 +158,6 @@ export const Model = Schema.Struct({
   publicError: Schema.String,
   // Dashboard of files
   layout: Layout,
-  /** The tag dropdown of the toolbar. */
-  tagMenu: Schema.Boolean,
   uploadOpen: Schema.Boolean,
   uploads: Schema.Array(UploadEntry),
   /** Counts picked files, so each upload gets its own id. */
@@ -222,7 +218,6 @@ export const Msg = UiSchema.TaggedEnum({
   FailedQuery: { message: Schema.String },
   FailedRequest: { message: Schema.String },
   // Rows
-  ToggledFavOpen: { open: Schema.Boolean },
   ToggledStar: { id: Schema.String },
   ToggledSelect: { id: Schema.String, checked: Schema.Boolean },
   ClearedSelection: {},
@@ -305,9 +300,7 @@ export const Msg = UiSchema.TaggedEnum({
   // Connect
   ChoseConnectTab: { value: Schema.String },
   // Dashboard of files
-  ChoseOrder: { order: OrderName },
   ChoseLayout: { layout: Layout },
-  SetTagMenu: { open: Schema.Boolean },
   SetUpload: { open: Schema.Boolean },
   PickedFiles: { files: Schema.Array(BrowserFile) },
   RejectedFiles: { message: Schema.String },

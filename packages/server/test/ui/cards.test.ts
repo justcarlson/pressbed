@@ -219,7 +219,7 @@ layer(TestHost.layer(), { buildPerTest: true })("dashboard interactions", (it) =
     }),
   );
 
-  it.effect("opens the upload dialog from the page head and closes it with Done", () =>
+  it.effect("opens the upload dialog from the toolbar and closes it with Done", () =>
     Effect.gen(function* () {
       const calls = makeCalls();
       const play = yield* HtmlPlay.make(ManagementApp, mixed()).pipe(
@@ -268,13 +268,27 @@ layer(TestHost.layer(), { buildPerTest: true })("dashboard interactions", (it) =
     }),
   );
 
-  it.effect("sorts by Largest through the order control", () =>
+  it.effect("one layout button names the layout a press opens", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(ManagementApp, mixed()).pipe(
+        Effect.provide(recordingBrowser(makeCalls())),
+      );
+      yield* play.expect(HtmlLocator.role("button", { name: "Grid" })).toBeAbsent();
+      yield* play.click(HtmlLocator.role("button", { name: "List" }));
+      yield* TestHost.settle;
+      yield* play.expect(HtmlLocator.role("button", { name: "List" })).toBeAbsent();
+      yield* play.expect(HtmlLocator.role("button", { name: "Grid" })).toExist();
+    }),
+  );
+
+  it.effect("sorts by Size through the Display panel", () =>
     Effect.gen(function* () {
       const calls = makeCalls();
       const play = yield* HtmlPlay.make(ManagementApp, mixed()).pipe(
         Effect.provide(recordingBrowser(calls, () => undefined)),
       );
-      yield* play.click(HtmlLocator.role("button", { name: "Largest" }));
+      yield* play.click(HtmlLocator.role("button", { name: "Display" }));
+      yield* play.click(HtmlLocator.role("button", { name: "Size" }));
       yield* TestHost.settle;
       assert.isTrue(calls.fetched.some((path) => path.includes("sort=size")));
     }),

@@ -38,9 +38,10 @@ export const VIEW_LABELS: Readonly<Record<ViewName, string>> = {
   deleted: "Deleted",
   archived: "Archived",
 };
-/** The category tabs, in order. Favorites and Living stay reachable by link and by `is:` filter. */
+/** The category tabs, in order. Living stays reachable by link and by `is:` filter. */
 export const TAB_VIEWS: ReadonlyArray<ViewName> = [
   "active",
+  "favorites",
   "docs",
   "files",
   "media",
@@ -78,28 +79,6 @@ export const SORT_PARAM: Readonly<Record<SortName, string>> = {
   versions: "living",
   size: "size",
 };
-
-/** The segmented sort of the toolbar: each choice is one sort and one direction. */
-export const OrderName = Schema.Literals(["newest", "oldest", "largest"]);
-export type OrderName = typeof OrderName.Type;
-export const ORDERS: ReadonlyArray<OrderName> = OrderName.literals;
-export const ORDER_LABELS: Readonly<Record<OrderName, string>> = {
-  newest: "Newest",
-  oldest: "Oldest",
-  largest: "Largest",
-};
-export const ORDER_QUERY: Readonly<
-  Record<OrderName, { readonly sort: SortName; readonly direction: "asc" | "desc" }>
-> = {
-  newest: { sort: "updated", direction: "desc" },
-  oldest: { sort: "updated", direction: "asc" },
-  largest: { sort: "size", direction: "desc" },
-};
-/** The segment that matches the query, or `undefined` for a sort the segments do not cover. */
-export const orderOf = (sort: SortName, direction: "asc" | "desc"): OrderName | undefined =>
-  ORDERS.find(
-    (order) => ORDER_QUERY[order].sort === sort && ORDER_QUERY[order].direction === direction,
-  );
 
 export const Layout = Schema.Literals(["grid", "list"]);
 export type Layout = typeof Layout.Type;

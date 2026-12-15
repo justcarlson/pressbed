@@ -433,6 +433,9 @@ const program = (argv: ReadonlyArray<string>) =>
 
       const errors: Array<string> = [];
       const tasks: Array<() => Promise<void>> = [];
+      // Cold-SSR tasks read the owner's saved theme pref (it beats the cookie, server session.ts),
+      // so they run to completion BEFORE any task that toggles the theme live.
+      const coldTasks: Array<() => Promise<void>> = [];
 
       const foldedPortrait = VIEWPORTS.find((v) => v.id === "folded-portrait")!;
       const foldedLandscape = VIEWPORTS.find((v) => v.id === "folded-landscape")!;
@@ -579,7 +582,7 @@ const program = (argv: ReadonlyArray<string>) =>
           { id: "sign-in", path: "/auth/sign-in", session: "none" as const, hydrated: false },
           { id: "connect", path: "/connect", session: "owner" as const, hydrated: true },
         ]) {
-          tasks.push(async () => {
+          coldTasks.push(async () => {
             // Check raw SSR HTML BEFORE JS runs (with JavaScript disabled!)
             const context = await browser.newContext({
               viewport: { width: foldedPortrait.width, height: foldedPortrait.height },
@@ -1080,7 +1083,8 @@ const program = (argv: ReadonlyArray<string>) =>
           try {
             const page = await openPage(context, server, "/dashboard", true);
             await page.route("**/dashboard?*format=json*", (route) => route.abort());
-            await page.locator('.pb-view-tab:has-text("Favorites")').click();
+            // "Docs" exists as a view tab both before and after the merged-chrome DOM change.
+            await page.locator('.pb-view-tab:has-text("Docs")').click();
             await page.waitForTimeout(250);
             const currentTab = await page.evaluate(
               () =>
@@ -1089,7 +1093,7 @@ const program = (argv: ReadonlyArray<string>) =>
             );
             note(
               s5FailedRequeryRollback,
-              currentTab.startsWith("Active"),
+              currentTab.startsWith("All"),
               `after failed fetch active tab="${currentTab}"`,
             );
           } finally {
@@ -1098,18 +1102,23 @@ const program = (argv: ReadonlyArray<string>) =>
         }
       });
 
+      const guardTasks = (
+        label: string,
+        list: ReadonlyArray<() => Promise<void>>,
+      ): Array<() => Promise<void>> =>
+        list.map((fn, index) => async () => {
+          try {
+            await fn();
+          } catch (cause) {
+            errors.push(`${label}-${index}: ${describeError(cause).split("\n")[0]}`);
+          }
+        });
+
       yield* Effect.tryPromise({
-        try: () =>
-          pool(
-            tasks.map((fn, index) => async () => {
-              try {
-                await fn();
-              } catch (cause) {
-                errors.push(`task-${index}: ${describeError(cause).split("\n")[0]}`);
-              }
-            }),
-            CONCURRENCY,
-          ),
+        try: async () => {
+          await pool(guardTasks("cold-task", coldTasks), CONCURRENCY);
+          await pool(guardTasks("task", tasks), CONCURRENCY);
+        },
         catch: (cause) => new StandardsEvalError({ message: describeError(cause) }),
       });
 

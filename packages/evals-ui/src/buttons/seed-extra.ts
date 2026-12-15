@@ -55,7 +55,7 @@ const RESPONSIVE_HTML =
   "<p>This page is synthetic fixture content with a viewport meta and a color scheme.</p>" +
   "<ul><li>Alpha</li><li>Beta</li><li>Gamma</li></ul></body></html>";
 
-const freePort: Effect.Effect<number, ButtonSeedError> = Effect.callback((resume) => {
+export const freePort: Effect.Effect<number, ButtonSeedError> = Effect.callback((resume) => {
   const probe = createServer();
   probe.once("error", (error) => {
     resume(Effect.fail(new ButtonSeedError({ message: `no free port: ${error.message}` })));
@@ -74,7 +74,10 @@ const cookiePair = (setCookie: string): SessionCookie => {
 };
 
 /** Sign in with an API token over HTTP, the way the sign-in form does. */
-const signIn = (baseUrl: string, token: string): Effect.Effect<SessionCookie, ButtonSeedError> =>
+export const signIn = (
+  baseUrl: string,
+  token: string,
+): Effect.Effect<SessionCookie, ButtonSeedError> =>
   Effect.tryPromise({
     try: async (): Promise<SessionCookie> => {
       const page = await fetch(`${baseUrl}/auth/sign-in`);
@@ -111,7 +114,10 @@ const signIn = (baseUrl: string, token: string): Effect.Effect<SessionCookie, Bu
       }),
   });
 
-const waitHealthy = (baseUrl: string, child: ChildProcess): Effect.Effect<void, ButtonSeedError> =>
+export const waitHealthy = (
+  baseUrl: string,
+  child: ChildProcess,
+): Effect.Effect<void, ButtonSeedError> =>
   Effect.tryPromise({
     try: async (): Promise<void> => {
       const deadline = Date.now() + 30_000;
@@ -137,11 +143,12 @@ const waitHealthy = (baseUrl: string, child: ChildProcess): Effect.Effect<void, 
   });
 
 /** Start `main.ts` of `dir` over `dataDir`. The finalizer stops it. */
-const spawnServer = (
+export const spawnServer = (
   dir: string,
   dataDir: string,
   tokenFile: string,
   port: number,
+  env: Readonly<Record<string, string>> = {},
 ): Effect.Effect<ChildProcess, ButtonSeedError, Scope.Scope> =>
   Effect.acquireRelease(
     Effect.sync(() =>
@@ -164,7 +171,7 @@ const spawnServer = (
           "--viewer-404-limit",
           "100000",
         ],
-        { cwd: dir, stdio: "ignore" },
+        { cwd: dir, stdio: "ignore", env: { ...process.env, ...env } },
       ),
     ),
     (child) =>

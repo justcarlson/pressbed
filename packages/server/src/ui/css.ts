@@ -951,7 +951,7 @@ export const MANAGEMENT_CSS = `
   .pb-share-panel .pb-icon-button { min-width: 44px; }
   /* Open, Raw and Audit in Version history are 44x44 on every touch viewport. */
   .pb-version-actions .pb-button { min-width: 44px; min-height: 44px; }
-  .pb-segmented .pb-button, .pb-toolbar-right [data-action="layout"] { min-width: 44px; }
+  .pb-segmented .pb-button, .pb-toolbar-right .pb-button[data-action="layout"] { min-width: 44px; }
 }
 /* Forced colors: the system palette draws every control's edge, the chosen one and the focus ring. */
 @media (forced-colors: active) {

@@ -46,10 +46,7 @@ import {
   NAV_HREFS,
   NAV_LABELS,
   NAVS,
-  ORDER_LABELS,
   openUrlOf,
-  orderOf,
-  ORDERS,
   pathPrefix,
   queryOf,
   relativeAge,
@@ -248,7 +245,42 @@ const choiceField = (h: H, label: string, empty: string, chips: ReadonlyArray<un
       : h.div.class("pb-choice-row").children(chips as never),
   ]);
 
-const filterPanel = (h: H, chrome: Chrome, data: DashboardData) => [
+/** Every tag with its count, and one press to filter by it. */
+const tagList = (h: H, data: DashboardData) =>
+  h.ul
+    .class("pb-tag-menu")
+    .attr("aria-label", "Tags")
+    .children(
+      [
+        { name: "", label: "All tags", count: undefined },
+        ...data.tags.slice(0, 50).map((tag) => ({
+          name: tag.name,
+          label: tag.name,
+          count: tag.count,
+        })),
+      ].map((entry) =>
+        h.li.key(entry.name === "" ? "all" : entry.name).children(
+          h.button
+            .class("pb-tag-menu-item")
+            .attrs({ type: "button", "aria-pressed": aria(data.tag === entry.name) })
+            .on("click", Msg.ChoseTag({ tag: entry.name }))
+            .children(
+              data.tag === entry.name
+                ? Icon(h, "check", { size: 12 })
+                : h.span.class("pb-tag-menu-gap"),
+              h.span.class("pb-tag-menu-name").children(entry.label),
+              entry.count === undefined
+                ? undefined
+                : h.span.class("pb-muted pb-tabular").children(String(entry.count)),
+            ),
+        ),
+      ),
+    );
+
+const filterPanel = (h: H, data: DashboardData) => [
+  field(h, "Tags", [
+    data.tags.length === 0 ? h.span.class("pb-muted").children("No tags yet") : tagList(h, data),
+  ]),
   choiceField(
     h,
     "Repository",
@@ -263,17 +295,6 @@ const filterPanel = (h: H, chrome: Chrome, data: DashboardData) => [
       );
     }),
   ),
-  chrome.workspaces.length < 2
-    ? undefined
-    : field(h, "Workspace", [
-        h.div
-          .class("pb-choice-row")
-          .children(
-            chrome.workspaces.map((workspace) =>
-              h.span.key(workspace).class("pb-tag").children(workspaceLabel(workspace)),
-            ),
-          ),
-      ]),
 ];
 
 const displayPanel = (h: H, data: DashboardData) => [
@@ -351,105 +372,33 @@ const searchBox = (h: H, model: Model, prefix: string) =>
       Kbd(h).attr("aria-hidden", "true").children("/"),
     );
 
-const activeFilterCount = (data: DashboardData): number => (data.repo === "" ? 0 : 1);
+/** The filters in force: a tag and a repository each count one. */
+const activeFilterCount = (data: DashboardData): number =>
+  (data.repo === "" ? 0 : 1) + (data.tag === "" ? 0 : 1);
 
 const TOOLBAR_POPUP = { align: "end", stayOnAxis: true, belowHeader: true } as const;
 
-/** The tag dropdown: every tag with its count, and one press to filter by it. */
-const tagMenu = (h: H, model: Model) => {
-  const data = model.data;
-  return PbPopover(h, {
-    key: "tags",
-    open: model.tagMenu,
-    trigger: "Tags",
-    triggerClass: "pb-tag-trigger",
-    triggerContent: [
-      Icon(h, "tag", { size: 14 }),
-      h.span
-        .class("pb-tag-trigger-label pb-btn-label")
-        .children(data.tag === "" ? "Tags" : data.tag),
-      Icon(h, "chevronDown", { size: 14 }),
-    ],
-    popupClass: "pb-tag-panel",
-    align: "start",
-    stayOnAxis: true,
-    belowHeader: true,
-    onOpenChange: (open) => Msg.SetTagMenu({ open }),
-    children:
-      data.tags.length === 0
-        ? [h.p.class("pb-muted pb-tag-empty").children("No tags yet")]
-        : [
-            h.ul
-              .class("pb-tag-menu")
-              .attr("aria-label", "Tags")
-              .children(
-                [
-                  { name: "", label: "All tags", count: undefined },
-                  ...data.tags.slice(0, 50).map((tag) => ({
-                    name: tag.name,
-                    label: tag.name,
-                    count: tag.count,
-                  })),
-                ].map((entry) =>
-                  h.li.key(entry.name === "" ? "all" : entry.name).children(
-                    h.button
-                      .class("pb-tag-menu-item")
-                      .attrs({
-                        type: "button",
-                        "aria-pressed": aria(data.tag === entry.name),
-                      })
-                      .on("click", Msg.ChoseTag({ tag: entry.name }))
-                      .children(
-                        data.tag === entry.name
-                          ? Icon(h, "check", { size: 12 })
-                          : h.span.class("pb-tag-menu-gap"),
-                        h.span.class("pb-tag-menu-name").children(entry.label),
-                        entry.count === undefined
-                          ? undefined
-                          : h.span.class("pb-muted pb-tabular").children(String(entry.count)),
-                      ),
-                  ),
-                ),
-              ),
-          ],
-  });
-};
-
-/** Newest, Oldest and Largest: one press re-sorts. A sort the segments do not cover shows none. */
-const orderControl = (h: H, data: DashboardData) => {
-  const current = orderOf(data.sort, data.direction);
-  return h.div
-    .class("pb-segmented pb-order")
-    .attrs({ role: "group", "aria-label": "Sort" })
-    .children(
-      ORDERS.map((order) =>
-        Button(h, { size: "sm", onPress: Msg.ChoseOrder({ order }) })
-          .key(order)
-          .attr("aria-pressed", aria(current === order))
-          .children(ORDER_LABELS[order]),
-      ),
-    );
-};
-
 const LAYOUT_ICONS: Readonly<Record<Layout, IconName>> = { grid: "grid", list: "list" };
+const NEXT_LAYOUT: Readonly<Record<Layout, Layout>> = { grid: "list", list: "grid" };
 
-const layoutToggle = (h: H, model: Model) =>
-  h.div
-    .class("pb-segmented pb-layout")
-    .attrs({ role: "group", "aria-label": "Layout" })
-    .children(
-      (["grid", "list"] as const).map((layout) =>
-        Button(h, { size: "sm", onPress: Msg.ChoseLayout({ layout }) })
-          .key(layout)
-          .attrs({
-            "aria-pressed": aria(model.layout === layout),
-            "aria-label": LAYOUT_LABELS[layout],
-            title: LAYOUT_LABELS[layout],
-          })
-          .children(Icon(h, LAYOUT_ICONS[layout], { size: 14 })),
-      ),
-    );
+/** One button that cycles the layout. It is named for the layout a press opens: "List" in grid, "Grid" in list. */
+const layoutCycle = (h: H, model: Model) => {
+  const next = NEXT_LAYOUT[model.layout];
+  return Button(h, { size: "sm", onPress: Msg.ChoseLayout({ layout: next }) })
+    .attrs({
+      "data-action": "layout",
+      "aria-label": LAYOUT_LABELS[next],
+      title: LAYOUT_LABELS[next],
+    })
+    .children(Icon(h, LAYOUT_ICONS[next], { size: 14 }));
+};
 
+const uploadButton = (h: H) =>
+  Button(h, { variant: "primary", size: "sm", onPress: Msg.SetUpload({ open: true }) })
+    .attrs({ "data-action": "upload", "aria-label": "Upload" })
+    .children(Icon(h, "upload", { size: 14 }), h.span.class("pb-btn-label").children("Upload"));
+
+/** Search, Filter, Display, the layout cycle and Upload: one row. */
 const toolbar = (h: H, chrome: Chrome, model: Model) => {
   const data = model.data;
   const filters = activeFilterCount(data);
@@ -457,9 +406,6 @@ const toolbar = (h: H, chrome: Chrome, model: Model) => {
     viewTabs(h, data, pathPrefix(chrome.baseUrl)),
     h.div.class("pb-toolbar-right").children(
       searchBox(h, model, pathPrefix(chrome.baseUrl)),
-      tagMenu(h, model),
-      orderControl(h, data),
-      data.view === "deleted" ? undefined : layoutToggle(h, model),
       PbPopover(h, {
         key: "filter",
         open: model.filter,
@@ -472,7 +418,7 @@ const toolbar = (h: H, chrome: Chrome, model: Model) => {
         popupClass: "pb-filter-panel",
         ...TOOLBAR_POPUP,
         onOpenChange: (open) => Msg.SetFilter({ open }),
-        children: filterPanel(h, chrome, data),
+        children: filterPanel(h, data),
       }),
       PbPopover(h, {
         key: "display",
@@ -487,6 +433,8 @@ const toolbar = (h: H, chrome: Chrome, model: Model) => {
         onOpenChange: (open) => Msg.SetDisplay({ open }),
         children: displayPanel(h, data),
       }),
+      data.view === "deleted" ? undefined : layoutCycle(h, model),
+      chrome.canPublish ? uploadButton(h) : undefined,
     ),
   );
 };
@@ -979,6 +927,10 @@ const shellWord = (text: string): string =>
 const connectCommand = (baseUrl: string): string =>
   `npx -y ${CONNECT_NPX_SPEC} connect ${shellWord(baseUrl.replace(/\/+$/u, ""))}`;
 
+/** A new account: nothing in any view and no search or filter. The toolbar has nothing to act on. */
+const noDraftsYet = (data: DashboardData): boolean =>
+  !hasActiveFilter(data) && TAB_VIEWS.every((view) => data.counts[view] === 0);
+
 const emptyState = (h: H, chrome: Chrome, data: DashboardData, model: Model) => {
   if (hasActiveFilter(data)) {
     return EmptyState(h, {
@@ -1008,6 +960,12 @@ const emptyState = (h: H, chrome: Chrome, data: DashboardData, model: Model) => 
           variant: "primary",
           href: `${pathPrefix(chrome.baseUrl)}/connect`,
         }).children("Connect"),
+        // With no toolbar (a new account) the page has no other Upload.
+        noDraftsYet(data)
+          ? Button(h, { onPress: Msg.SetUpload({ open: true }) })
+              .attr("data-action", "upload")
+              .children(Icon(h, "upload", { size: 16 }), "Upload")
+          : undefined,
         LinkButton(h, { href: `${pathPrefix(chrome.baseUrl)}/connect#self-host` }).children(
           "Deploy your own",
         ),
@@ -1094,10 +1052,6 @@ const bulkBar = (h: H, model: Model) => {
         );
 };
 
-/** A new account: nothing in any view and no search or filter. The toolbar has nothing to act on. */
-const noDraftsYet = (data: DashboardData): boolean =>
-  !hasActiveFilter(data) && TAB_VIEWS.every((view) => data.counts[view] === 0);
-
 export const dashboardPage = (h: H, chrome: Chrome, model: Model) => {
   const data = model.data;
   const prefix = pathPrefix(chrome.baseUrl);
@@ -1105,15 +1059,10 @@ export const dashboardPage = (h: H, chrome: Chrome, model: Model) => {
   // The trash is always cards: Restore and Delete forever need room that a phone row lacks.
   const grid = model.layout === "grid" || data.view === "deleted";
   return [
-    h.div.class("pb-page-head pb-page-head-list").children(
-      h.h1.children("Drafts"),
-      pipelineIndicator(h, data),
-      chrome.canPublish
-        ? Button(h, { variant: "primary", onPress: Msg.SetUpload({ open: true }) })
-            .attr("data-action", "upload")
-            .children(Icon(h, "upload", { size: 16 }), "Upload")
-        : undefined,
-    ),
+    // The heading is for screen readers; the bar shows only while a pipeline runs.
+    h.div
+      .class("pb-page-head pb-page-head-list")
+      .children(h.h1.children("Drafts"), pipelineIndicator(h, data)),
     alertOf(h, model.uploadOpen ? "" : model.notice),
     noDraftsYet(data) ? undefined : toolbar(h, chrome, model),
     chips(h, data),

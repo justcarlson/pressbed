@@ -8,7 +8,6 @@ import {
   GroupName,
   Layout,
   ManifestEntry,
-  OrderName,
   PublicShareRow,
   PublicSharing,
   ScanFindingRow,
@@ -159,8 +158,6 @@ export const Model = Schema.Struct({
   publicError: Schema.String,
   // Dashboard of files
   layout: Layout,
-  /** The tag dropdown of the toolbar. */
-  tagMenu: Schema.Boolean,
   uploadOpen: Schema.Boolean,
   uploads: Schema.Array(UploadEntry),
   /** Counts picked files, so each upload gets its own id. */
@@ -303,9 +300,7 @@ export const Msg = UiSchema.TaggedEnum({
   // Connect
   ChoseConnectTab: { value: Schema.String },
   // Dashboard of files
-  ChoseOrder: { order: OrderName },
   ChoseLayout: { layout: Layout },
-  SetTagMenu: { open: Schema.Boolean },
   SetUpload: { open: Schema.Boolean },
   PickedFiles: { files: Schema.Array(BrowserFile) },
   RejectedFiles: { message: Schema.String },

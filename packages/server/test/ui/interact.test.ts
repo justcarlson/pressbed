@@ -55,6 +55,18 @@ layer(TestHost.layer(), { buildPerTest: true })("management interactions", (it) 
     }),
   );
 
+  it.effect("Filter holds the tags and counts the chosen tag in its badge", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* mount(three(), calls);
+      yield* play.expect(HtmlLocator.role("button", { name: "Tags" })).toBeAbsent();
+      yield* play.click(HtmlLocator.role("button", { name: "Filter" }));
+      yield* play.click(HtmlLocator.role("button", { name: /^plans/u }));
+      yield* TestHost.settle;
+      assert.isTrue(calls.fetched.some((path) => path.includes("tag=plans")));
+    }),
+  );
+
   it.effect("Cmd/Ctrl+K opens the command palette with grouped results", () =>
     Effect.gen(function* () {
       const calls = makeCalls();

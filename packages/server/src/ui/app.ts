@@ -24,7 +24,6 @@ import {
   isProcessing,
   Layout,
   MANIFEST_PAGE,
-  ORDER_QUERY,
   ViewerData,
   normalizeDashboard,
   normalizeFindings,
@@ -867,7 +866,6 @@ const initialModel = (props: AppProps): Model => {
     revokeConfirm: "",
     revoking: [],
     layout: props.chrome.layout,
-    tagMenu: false,
     uploadOpen: false,
     uploads: [],
     uploadSeq: 0,
@@ -932,11 +930,10 @@ const PEER_POPOVERS = {
   display: false,
   rowMenu: "",
   moreMenu: false,
-  tagMenu: false,
 } as const;
 
 /** Open the popover `key` and shut its peers, or close just `key`. */
-const peer = (key: "account" | "filter" | "display" | "moreMenu" | "tagMenu", open: boolean) => {
+const peer = (key: "account" | "filter" | "display" | "moreMenu", open: boolean) => {
   const flag: Partial<Record<typeof key, boolean>> = { [key]: open };
   return open ? { ...PEER_POPOVERS, ...flag } : flag;
 };
@@ -1702,15 +1699,13 @@ export const ManagementApp = Html.component({
       // Connect
       ChoseConnectTab: ($, { value }) => $.evolve({ connectTab: value }),
 
-      // Dashboard: sort, layout, tags
-      ChoseOrder: ($, { order }) => requery($, ORDER_QUERY[order]),
+      // Dashboard: layout
       ChoseLayout: ($, { layout }) =>
         layout === $.model.layout
           ? $.model
           : $.evolve({ layout, display: false }).run(
               SavePrefs.make({ layout, csrf: $.props.chrome.csrf }),
             ),
-      SetTagMenu: ($, { open }) => $.evolve(peer("tagMenu", open)),
 
       // Upload
       SetUpload: ($, { open }) =>
@@ -1952,7 +1947,6 @@ export const ManagementApp = Html.component({
         !model.account &&
         !model.filter &&
         !model.display &&
-        !model.tagMenu &&
         !model.uploadOpen &&
         model.rowMenu === "";
       const lastUndo = model.undos.at(-1);
@@ -1963,7 +1957,6 @@ export const ManagementApp = Html.component({
         ["display", model.display],
         [`row:${model.rowMenu}`, model.rowMenu !== ""],
         ["more", model.moreMenu],
-        ["tags", model.tagMenu],
       ].find(([, open]) => open)?.[0];
       const viewer = model.viewer;
       return [

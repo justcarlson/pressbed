@@ -35,6 +35,28 @@ layer(TestHost.layer(), { buildPerTest: true })("management SSR", (it) => {
     }),
   );
 
+  it.effect("the controls row holds one Upload, one layout cycle and no tag or order control", () =>
+    Effect.gen(function* () {
+      const html = (yield* render(dashboard([draft("a"), draft("b")]))).html;
+      const count = (needle: string) => html.split(needle).length - 1;
+      assert.strictEqual(count('data-action="upload"'), 1);
+      assert.strictEqual(count('aria-label="List"'), 1);
+      assert.strictEqual(count('aria-label="Grid"'), 0);
+      assert.notInclude(html, "Largest");
+      assert.notInclude(html, "pb-tag-trigger");
+      // The heading stays in the page for screen readers.
+      assert.include(html, "<h1>Drafts</h1>");
+    }),
+  );
+
+  it.effect("a new account has its one Upload in the empty state", () =>
+    Effect.gen(function* () {
+      const html = (yield* render(dashboard([]))).html;
+      assert.strictEqual(html.split('data-action="upload"').length - 1, 1);
+      assert.notInclude(html, 'aria-label="Search drafts"');
+    }),
+  );
+
   it.effect("lists Favorites as the second view tab, with its count and no inline section", () =>
     Effect.gen(function* () {
       const result = yield* render(dashboard([draft("a", { favorite: true }), draft("b")]));

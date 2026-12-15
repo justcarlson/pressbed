@@ -79,9 +79,10 @@ export const MANAGEMENT_CSS = `
 @media (max-width: 479px) {
   .pb-view-tab-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-.pb-toolbar-right { display: flex; align-items: center; gap: var(--space-2); flex: 1 1 100%; }
-.pb-search { position: relative; width: 240px; }
-.pb-search .pb-input { height: 36px; padding-left: 32px; padding-right: 36px; }
+/* One row that never wraps: the search takes what the buttons leave. min-width: 0 on every flex child lets Safari shrink the input below its intrinsic width. */
+.pb-toolbar-right { display: flex; flex: 1 1 100%; flex-wrap: nowrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.pb-search { position: relative; flex: 1 1 0%; min-width: 0; max-width: 420px; margin-right: auto; }
+.pb-search .pb-input { width: 100%; min-width: 0; text-overflow: ellipsis; height: 36px; padding-left: 32px; padding-right: 36px; }
 .pb-search > .pb-icon { position: absolute; left: 10px; top: 10px; color: var(--muted-foreground); pointer-events: none; }
 .pb-search > .pb-kbd { position: absolute; right: 8px; top: 8px; }
 /* The native clear button takes the hint's corner once the field has focus or text. */
@@ -229,13 +230,11 @@ export const MANAGEMENT_CSS = `
 @media (max-width: 1024px) {
   .pb-tag-2, .pb-more-d { display: none; }
   .pb-more-n { display: inline-block; }
-  .pb-search { width: 200px; }
 }
 
 
 /* Mobile and the folded phone: a two-line touch row with the same menu in every view. */
 @media (max-width: 767px) {
-  .pb-page-head-list { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .pb-row {
     grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-rows: auto auto; column-gap: var(--space-1);
     height: auto; min-height: 56px; padding: 0 var(--space-1);
@@ -305,7 +304,6 @@ export const MANAGEMENT_CSS = `
   .pb-main { padding-top: var(--space-3); }
   .pb-menu { padding: 3px; }
   .pb-menu-sep { margin: 2px -3px; }
-  .pb-toolbar-right .pb-popover-root .pb-button { padding: 0 10px; }
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
   .pb-toolbar { row-gap: var(--space-3); column-gap: var(--space-1); margin-bottom: var(--space-2); }
@@ -316,9 +314,6 @@ export const MANAGEMENT_CSS = `
   .pb-main { padding-top: var(--space-2); }
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
-  /* The topbar breadcrumb and the subnav already name the list, so its heading stays for screen readers
-     only: that frees 32px, and a third draft row shows above the fold. */
-  .pb-page-head-list { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .pb-toolbar { margin-bottom: var(--space-2); }
   /* An overlay stays anchored to its trigger and clear of the 48px topbar (the positioner's collision
      padding), never clips its own items and scrolls inside its own box. A row or detail menu lists its
@@ -956,7 +951,7 @@ export const MANAGEMENT_CSS = `
   .pb-share-panel .pb-icon-button { min-width: 44px; }
   /* Open, Raw and Audit in Version history are 44x44 on every touch viewport. */
   .pb-version-actions .pb-button { min-width: 44px; min-height: 44px; }
-  .pb-segmented .pb-button { min-width: 44px; }
+  .pb-segmented .pb-button, .pb-toolbar-right [data-action="layout"] { min-width: 44px; }
 }
 /* Forced colors: the system palette draws every control's edge, the chosen one and the focus ring. */
 @media (forced-colors: active) {
@@ -969,14 +964,13 @@ export const MANAGEMENT_CSS = `
 /* ---- Wave 4: dashboard tabs, cards, upload, pipeline ---- */
 /* A label that phones drop to an icon, but keep for screen readers. */
 .pb-btn-label { white-space: nowrap; }
-.pb-page-head-list { align-items: center; justify-content: space-between; flex-wrap: wrap; row-gap: var(--space-2); }
-.pb-page-head-list .pb-button[data-action="upload"] { margin-left: auto; }
+/* The page heading is for screen readers: the header tab already names the page. The bar shows only while a pipeline runs. */
+.pb-page-head-list { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pb-page-head-list:has(.pb-pipeline-live) { position: static; width: auto; height: auto; margin: 0 0 var(--space-2); overflow: visible; clip-path: none; white-space: normal; align-items: center; }
+.pb-page-head-list h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pb-pipeline-live { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted-foreground); font-size: var(--text-13); }
 .pb-spinner { display: inline-block; flex: none; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: pb-spin 800ms linear infinite; }
 @media (prefers-reduced-motion: reduce) { .pb-spinner { animation-duration: 2.4s; } }
-.pb-tag-trigger { max-width: 160px; }
-.pb-tag-trigger-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.pb-tag-panel { min-width: 200px; max-width: min(320px, calc(100vw - 32px)); padding: var(--space-1); }
 .pb-tag-menu { display: grid; margin: 0; padding: 0; list-style: none; max-height: min(320px, var(--available-height, 60dvh)); overflow-y: auto; }
 .pb-tag-menu-item { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--control-md); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: none; color: var(--foreground); font: inherit; font-size: var(--text-13); text-align: left; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .pb-tag-menu-item:hover { background: var(--btn-ghost-hover); } }
@@ -984,26 +978,17 @@ export const MANAGEMENT_CSS = `
 .pb-tag-menu-gap { flex: none; width: 12px; }
 .pb-tag-menu-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pb-tag-empty { margin: 0; padding: var(--space-2); font-size: var(--text-13); }
-.pb-order, .pb-layout { width: auto; flex: none; }
-.pb-layout .pb-button { min-width: var(--control-sm); }
-.pb-toolbar-right { flex-wrap: wrap; justify-content: flex-end; row-gap: var(--space-2); }
-@media (max-width: 767px) {
-  .pb-page-head-list { position: static; width: auto; height: auto; margin: 0 0 var(--space-2); overflow: visible; clip-path: none; }
-  .pb-page-head-list h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .pb-page-head-list:not(:has(.pb-button, .pb-pipeline-live)) { display: none; }
-  .pb-toolbar-right { flex-wrap: wrap; justify-content: stretch; }
-  .pb-search { flex: 1 1 140px; min-width: 0; }
-  .pb-toolbar-right .pb-popover-root .pb-button, .pb-toolbar-right > .pb-button { min-width: 44px; }
+/* The dashboard sits closer to the header: its three bands carry the page, so the 24px gap above them goes to 16px. */
+@media (min-width: 701px) { .pb-main:has(.pb-toolbar) { padding-top: var(--space-4); } .pb-toolbar { margin-bottom: var(--space-2); } }
+/* Below 560px the buttons drop to icons; the labels stay for screen readers. */
+@media (max-width: 559px) {
+  .pb-toolbar-right { gap: var(--space-1); }
   .pb-toolbar-right .pb-btn-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
-  .pb-toolbar-right .pb-tag-trigger { max-width: none; }
-  .pb-order { flex: 1 1 200px; min-width: 0; }
-  .pb-layout { flex: none; }
+  .pb-toolbar-right .pb-button { padding: 0; min-width: 44px; }
 }
-@media (max-height: 420px) and (orientation: landscape) {
-  .pb-page-head-list { position: static; width: auto; height: auto; margin: 0 0 var(--space-1); overflow: visible; clip-path: none; }
-  .pb-page-head-list h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .pb-page-head-list:not(:has(.pb-button, .pb-pipeline-live)) { display: none; }
-}
+/* The tag list sits in the Filter panel and scrolls inside it. */
+.pb-toolbar-right [data-action="layout"] { min-width: 36px; padding: 0; }
+.pb-filter-panel .pb-tag-menu { max-height: min(184px, var(--available-height, 40dvh)); }
 
 /* Cards: a 16:9 picture over a short body. */
 .pb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr)); gap: var(--space-3); padding: var(--space-3) 0 var(--space-4); }

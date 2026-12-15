@@ -455,6 +455,99 @@ describe("active sites", () => {
       }),
     );
 
+    it.effect("gives a site a /f/ link that opens, with no /share page", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const made = yield* commitSite(server);
+        const draft = made.body["draft"];
+        const id = String(draft["draftId"]);
+        const open = `http://127.0.0.1:${server.port}/f/${draft["slug"] ?? id}`;
+        assert.strictEqual(draft["publicUrl"], open);
+        assert.strictEqual(draft["shareUrl"], open);
+
+        const sharing = yield* api(server, `/api/drafts/${id}/sharing`);
+        assert.strictEqual(sharing.status, 200, JSON.stringify(sharing.body));
+        assert.strictEqual(sharing.body["publicUrl"], open);
+        assert.strictEqual(sharing.body["shareUrl"], open);
+        // The link the sheet copies opens: the bare path answers with the site hand-off.
+        const hop = yield* send(server, new URL(open).pathname, { accept: "text/html" });
+        assert.strictEqual(hop.status, 302);
+        assert.strictEqual((yield* send(server, `${new URL(open).pathname}/share`)).status, 404);
+      }),
+    );
+
+    it.effect("records a site open in the audit log, and a HEAD does not", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        // A public draft has no signed-in reader to record, so the site is private.
+        const made = yield* commitSite(
+          server,
+          { "index.html": bytesOf("<p>seen</p>") },
+          { visibility: "private" },
+        );
+        const id = String(made.body["draft"]["draftId"]);
+        const views = () =>
+          Effect.map(api(server, "/api/audit?event=draft.view&limit=200"), (res) =>
+            (res.body["events"] as ReadonlyArray<Record<string, unknown>>).filter(
+              (event) => event["targetId"] === id,
+            ),
+          );
+        assert.strictEqual((yield* views()).length, 0);
+
+        const head = yield* send(server, `/f/${id}`, { method: "HEAD", accept: "text/html" });
+        assert.strictEqual(head.status, 302);
+        assert.strictEqual((yield* views()).length, 0);
+
+        const open = yield* send(server, `/f/${id}`, { accept: "text/html" });
+        assert.strictEqual(open.status, 302);
+        const seen = yield* views();
+        assert.strictEqual(seen.length, 1, JSON.stringify(seen));
+        assert.include(JSON.stringify(seen[0]), '"path":"site"');
+      }),
+    );
+
+    it.effect("records a signed-in viewer open of a site in the audit log", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const made = yield* commitSite(
+          server,
+          { "index.html": bytesOf("<p>viewer</p>") },
+          { visibility: "private" },
+        );
+        const id = String(made.body["draft"]["draftId"]);
+        const key = yield* api(server, "/api/api-keys", { json: { name: "web-key", scope: "rw" } });
+        const form = yield* send(server, "/dashboard", { accept: "text/html", token: null });
+        const signed = yield* send(server, "/auth/sign-in", {
+          method: "POST",
+          accept: "text/html",
+          token: null,
+          body: new URLSearchParams({
+            csrf: csrfOf(form.text),
+            next: "/dashboard",
+            token: String(key.body["token"]),
+          }).toString(),
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            Cookie: firstCookie(form),
+          },
+        });
+        assert.strictEqual(signed.status, 303);
+        const page = yield* send(server, `/f/${id}`, {
+          accept: "text/html",
+          token: null,
+          headers: { Cookie: firstCookie(signed) },
+        });
+        assert.strictEqual(page.status, 200);
+        assert.include(page.text, "pb-viewer");
+        const audit = yield* api(server, "/api/audit?event=draft.view&limit=200");
+        const seen = (audit.body["events"] as ReadonlyArray<Record<string, unknown>>).filter(
+          (event) => event["targetId"] === id,
+        );
+        assert.strictEqual(seen.length, 1, JSON.stringify(seen));
+        assert.include(JSON.stringify(seen[0]), '"path":"site"');
+      }),
+    );
+
     it.effect("fences a site from the page and public-share routes", () =>
       Effect.gen(function* () {
         const server = yield* Server;

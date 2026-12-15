@@ -60,6 +60,7 @@ import {
   wantsJson,
 } from "../session.ts";
 import { siteLinkOf } from "../site.ts";
+import { auditView } from "../viewer.ts";
 import { deviceSource, draftEdit } from "./api.ts";
 import {
   brandOf,
@@ -574,7 +575,8 @@ const getDraftDetail = (
     const draftId = String(draft["draftId"]);
     if (role === "viewer") {
       const slug = draft["slug"];
-      return redirect(ctx, `/d/${truthy(slug) ? String(slug) : draftId}/share`);
+      const ref = truthy(slug) ? String(slug) : draftId;
+      return redirect(ctx, draftKind(draft) === "doc" ? `/d/${ref}/share` : `/f/${ref}`);
     }
     const detail = yield* ctx.shared.store.draftDetailAny(draftId, ctx.baseUrl);
     const shown = detail["draft"] as Doc;
@@ -753,6 +755,17 @@ export const fileViewerPage = (
     }
     // The raw route holds the gate (expiry, disabled and trash): let it answer a closed draft.
     yield* gateDraft(ctx, ref.toLowerCase(), false);
+    if (draftKind(draft) === "site" && !ctx.isHead) {
+      // A site has no raw read to audit, so the viewer open is the view.
+      yield* auditView(
+        ctx,
+        found,
+        "session",
+        String(draft["draftId"]),
+        Number(draft["latestVersionNumber"] ?? 1),
+        "site",
+      );
+    }
     const viewer = yield* viewerData(ctx, found, draft, role);
     const origin = viewer.siteUrl === "" ? "" : (URL.parse(viewer.siteUrl)?.origin ?? "");
     const publisher = canPublish(identityOf(found), ctx.shared.config.auth);

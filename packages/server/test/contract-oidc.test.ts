@@ -264,6 +264,63 @@ describe("OIDC sign-in and role checks", () => {
     ),
   );
 
+  it.effect("sends a viewer of a file to its /f/ link and of a page to its share page", () =>
+    withOidc((server, idp) =>
+      Effect.gen(function* () {
+        const bytes = Uint8Array.from({ length: 200 }, (_, index) => (index * 5 + 1) % 251);
+        const sha = createHash("sha256").update(bytes).digest("hex");
+        yield* api(server, `/api/blobs/${sha}`, {
+          method: "PUT",
+          bytes,
+          headers: { "Content-Type": "video/mp4" },
+        });
+        const made = yield* api(server, "/api/files", {
+          json: {
+            sha256: sha,
+            filename: "clip.mp4",
+            mimeType: "video/mp4",
+            title: "clip.mp4",
+            visibility: "private",
+            workspace: "team",
+          },
+        });
+        assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+        const file = String(made.body["draft"]["draftId"]);
+        const page = draftOf(
+          yield* upload(server, { html: HTML_DOC, workspace: "team", visibility: "private" }),
+        );
+        const guest = yield* login(server, idp, {
+          sub: "guest",
+          email: "guest@example.test",
+          groups: ["outsiders"],
+        });
+        for (const id of [file, page]) {
+          const grant = yield* api(server, `/api/drafts/${id}/sharing/grants`, {
+            json: { type: "email", value: "guest@example.test", role: "viewer" },
+          });
+          assert.strictEqual(grant.status, 200);
+        }
+        const where = (path: string) =>
+          text(server, path, { headers: { Cookie: guest } }).pipe(
+            Effect.map((res) => `${res.status} ${res.headers["location"] ?? ""}`),
+          );
+        const sees = (location: string, target: string) => {
+          assert.match(location, /^30[23] /u);
+          assert.strictEqual(new URL(location.slice(4), "http://x").pathname, target);
+        };
+        sees(yield* where(`/dashboard/drafts/${file}`), `/f/${file}`);
+        sees(yield* where(`/dashboard/drafts/${file}/share`), `/f/${file}`);
+        sees(yield* where(`/dashboard/drafts/${page}`), `/d/${page}/share`);
+        sees(yield* where(`/dashboard/drafts/${page}/share`), `/d/${page}/share`);
+
+        // The owner's sharing JSON names the same real link.
+        const sharing = yield* api(server, `/api/drafts/${file}/sharing`);
+        assert.match(String(sharing.body["publicUrl"]), new RegExp(`/f/${file}$`, "u"));
+        assert.strictEqual(sharing.body["shareUrl"], sharing.body["publicUrl"]);
+      }),
+    ),
+  );
+
   it.effect("lets a collaborator with a grant poll the pipeline of a shared asset", () =>
     withOidc((server, idp) =>
       Effect.gen(function* () {

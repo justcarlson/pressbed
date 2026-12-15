@@ -6,6 +6,7 @@ import { isOptedIn } from "@pressbed/ui/bundler";
 import { Duration, Effect, Option } from "effect";
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { choice, flag, isParsed, many, one, opts, parseArgv } from "./args.ts";
 import type { ArgSpec, Parsed } from "./args.ts";
@@ -48,6 +49,7 @@ import {
   tokenUrlsafe,
   tryOption,
   validateBaseUrl,
+  READ_ONLY_CODES,
   withLock,
 } from "./base.ts";
 import type { Ctx, Failure, Rec } from "./base.ts";
@@ -808,11 +810,19 @@ const publishLocked = (ctx: Ctx, input: PublishInput): Effect.Effect<Rec, Failur
         },
         source,
       ).pipe(
-        Effect.mapError(() =>
-          failure(
-            "mapping",
-            `Could not save the local draft mapping after upload; fix disk/permissions, then rerun with --draft ${resultId} to avoid creating a duplicate.`,
-          ),
+        Effect.catch((problem) =>
+          READ_ONLY_CODES.has(problem.code ?? "")
+            ? Effect.sync(() =>
+                ctx.err(
+                  `Warning: the local state folder is read-only, so this upload was not remembered. Rerun with --draft ${resultId} to update it in place.\n`,
+                ),
+              )
+            : Effect.fail(
+                failure(
+                  "mapping",
+                  `Could not save the local draft mapping after upload; fix disk/permissions, then rerun with --draft ${resultId} to avoid creating a duplicate.`,
+                ),
+              ),
         ),
       );
     const publicUrl = String(result["publicUrl"]);
@@ -845,13 +855,18 @@ export const publish = (ctx: Ctx, input: PublishInput, json: boolean): Effect.Ef
   const run = staged
     ? body
     : withLock(
-        join(stateDir(ctx), `.source-${sha256Hex(input.source)}.node.lock`),
+        join(stateDir(ctx), "drafts", `.source-${sha256Hex(input.source)}.node.lock`),
         () =>
           failure(
             "mapping",
             "Could not acquire the local source publish lock; check ~/.pressbed permissions, then retry.",
           ),
         body,
+        join(
+          tmpdir(),
+          `pressbed-locks-${process.getuid?.() ?? 0}`,
+          `.source-${sha256Hex(`${stateDir(ctx)}\n${input.source}`)}.node.lock`,
+        ),
       );
   return run.pipe(
     Effect.map((result) => {

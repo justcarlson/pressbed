@@ -6693,10 +6693,10 @@ ${prefix}}`;
     timeoutOrElse = /* @__PURE__ */ dual(2, (self, options3) => flatMap4(timeoutOption(self, options3.duration), (option4) => isNone2(option4) ? options3.orElse() : succeed3(option4.value)));
     timeoutErrorFromDuration = (duration) => new TimeoutError(`Operation timed out after '${format2(duration)}'`);
     timeout = /* @__PURE__ */ dual(2, (self, duration) => {
-      const decoded = fromInputUnsafe(duration);
+      const decoded2 = fromInputUnsafe(duration);
       return timeoutOrElse(self, {
-        duration: decoded,
-        orElse: () => fail3(timeoutErrorFromDuration(decoded))
+        duration: decoded2,
+        orElse: () => fail3(timeoutErrorFromDuration(decoded2))
       });
     });
     timeoutOption = /* @__PURE__ */ dual(2, (self, duration) => raceFirst(asSome(self), as2(sleep(duration), none2())));
@@ -9260,8 +9260,8 @@ var init_Schedule = __esm({
       attempt: attempt4
     }) => succeed3(attempt4 <= times2));
     spaced = (duration) => {
-      const decoded = fromInputUnsafe(duration);
-      return fromStepWithMetadata(succeed3((meta) => succeed3([meta.attempt - 1, decoded])));
+      const decoded2 = fromInputUnsafe(duration);
+      return fromStepWithMetadata(succeed3((meta) => succeed3([meta.attempt - 1, decoded2])));
     };
     while_ = /* @__PURE__ */ dual(2, (self, predicate) => fromStep(map5(toStep(self), (step2) => {
       const meta = metadataFn();
@@ -14151,9 +14151,9 @@ ${lines2.join("\n")}
         let der;
         if (format10.pem) {
           if (typeof data !== "string") return invalidKey2(method, "Expected PEM text");
-          const decoded = fromPem(labels[format10._tag], data);
-          if (typeof decoded === "string") return invalidKey2(method, decoded);
-          der = decoded;
+          const decoded2 = fromPem(labels[format10._tag], data);
+          if (typeof decoded2 === "string") return invalidKey2(method, decoded2);
+          der = decoded2;
         } else {
           if (!(data instanceof Uint8Array)) return invalidKey2(method, "Expected DER bytes as a Uint8Array");
           der = copyBytes2(data);
@@ -15841,8 +15841,8 @@ var init_Headers = __esm({
           }
         }
         const rel = plain2.get("rel");
-        for (const [name, decoded] of extended) {
-          if (decoded !== void 0) plain2.set(name, decoded);
+        for (const [name, decoded2] of extended) {
+          if (decoded2 !== void 0) plain2.set(name, decoded2);
         }
         plain2.delete("rel");
         links.push({
@@ -34207,8 +34207,8 @@ var pathMatcher = (compiled) => {
 };
 var isRelativePattern = (pattern2) => namesSegments(pattern2, false);
 var namesSegments = (pattern2, absolute) => expandBraces(pattern2).every((expanded) => (absolute || !isAbsolute(expanded)) && splitSegments(expanded).every((segment) => {
-  const decoded = segment.replace(/\\(.)/gsu, "$1");
-  return decoded !== ".." && !decoded.includes("/");
+  const decoded2 = segment.replace(/\\(.)/gsu, "$1");
+  return decoded2 !== ".." && !decoded2.includes("/");
 }));
 var join3 = (parent, name) => {
   if (parent === "") {
@@ -37980,10 +37980,10 @@ var retryTransient = /* @__PURE__ */ dual(2, (self, options3) => {
   })));
 });
 var timeout4 = /* @__PURE__ */ dual(2, (self, duration) => {
-  const decoded = fromInputUnsafe(duration);
-  const description = `timed out after ${format2(decoded)}`;
+  const decoded2 = fromInputUnsafe(duration);
+  const description = `timed out after ${format2(decoded2)}`;
   return transform4(self, (effect2, request3) => timeoutOrElse2(effect2, {
-    duration: decoded,
+    duration: decoded2,
     orElse: () => fail7(new HttpClientError({
       reason: new TransportError({
         request: request3,
@@ -51692,23 +51692,23 @@ var pyUnquote = (text2) => {
   });
 };
 var hasUnsafeScheme = (value3) => {
-  let decoded = unescape(value3);
+  let decoded2 = unescape(value3);
   for (let round3 = 0; round3 < 3; round3++) {
-    const expanded = pyUnquote(decoded);
-    if (expanded === decoded) break;
-    decoded = expanded;
+    const expanded = pyUnquote(decoded2);
+    if (expanded === decoded2) break;
+    decoded2 = expanded;
   }
-  const compact3 = decoded.replace(CONTROL_RUN, "");
+  const compact3 = decoded2.replace(CONTROL_RUN, "");
   const match10 = SCHEME_RE.exec(compact3);
   return match10 !== null && BLOCKED_URL_SCHEMES.has((match10[1] ?? "").toLowerCase());
 };
 var isHexChar = (ch) => /^[0-9a-fA-F]$/u.test(ch);
 var decodeCssEscapes = (value3) => {
-  const decoded = [];
+  const decoded2 = [];
   let index2 = 0;
   while (index2 < value3.length) {
     if (value3.charAt(index2) !== "\\") {
-      decoded.push(value3.charAt(index2));
+      decoded2.push(value3.charAt(index2));
       index2 += 1;
       continue;
     }
@@ -51736,16 +51736,16 @@ var decodeCssEscapes = (value3) => {
         index2 += 1;
       }
       if (codepoint === 0 || codepoint > 1114111 || codepoint >= 55296 && codepoint <= 57343) {
-        decoded.push("\uFFFD");
+        decoded2.push("\uFFFD");
       } else {
-        decoded.push(String.fromCodePoint(codepoint));
+        decoded2.push(String.fromCodePoint(codepoint));
       }
       continue;
     }
-    decoded.push(value3.charAt(index2));
+    decoded2.push(value3.charAt(index2));
     index2 += 1;
   }
-  return decoded.join("");
+  return decoded2.join("");
 };
 var stripCssComments = (value3) => {
   const out2 = [];
@@ -54646,13 +54646,13 @@ var policy = (themes) => Effect_exports.gen(function* () {
     return yield* fail20("Invalid theme selection policy");
   }
   if (!isRec(raw2["documentTypes"])) return yield* fail20("Invalid document type policy");
-  const decoded = decodeSelection(raw2);
-  if (Option_exports.isNone(decoded) || [decoded.value.fallback, ...Object.values(decoded.value.documentTypes)].some(
+  const decoded2 = decodeSelection(raw2);
+  if (Option_exports.isNone(decoded2) || [decoded2.value.fallback, ...Object.values(decoded2.value.documentTypes)].some(
     (id2) => !themes.has(id2)
   )) {
     return yield* fail20("Selection policy references an unknown theme");
   }
-  return decoded.value;
+  return decoded2.value;
 });
 var DOCUMENT_TYPE = /^[a-z][a-z0-9-]{0,63}$/;
 var isDocumentType = (value3) => DOCUMENT_TYPE.test(value3);
@@ -67829,26 +67829,41 @@ var atomicWrite2 = (path, text2, mode) => {
 var sleepSync = (ms) => {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 };
-var withLock = (lockPath, onBusy, body) => Effect_exports.acquireUseRelease(
-  attempt3(
-    () => {
-      mkdirSync(dirname6(lockPath), { recursive: true, mode: 448 });
-      for (let tries = 0; tries < 200; tries += 1) {
-        const held = tryOption(() => openSync(lockPath, "wx", 384));
-        if (Option_exports.isSome(held)) {
-          closeSync(held.value);
-          return true;
-        }
-        const age = tryOption(() => Date.now() - statSync2(lockPath).mtimeMs);
-        if (Option_exports.isSome(age) && age.value > 6e4) tryOption(() => unlinkSync(lockPath));
-        else sleepSync(25);
-      }
-      return false;
-    },
-    () => onBusy()
-  ).pipe(Effect_exports.flatMap((got) => got ? Effect_exports.void : Effect_exports.fail(onBusy()))),
+var READ_ONLY_CODES = /* @__PURE__ */ new Set(["EROFS", "EACCES", "EPERM"]);
+var takeLock = (lockPath) => {
+  const made = tryCode(() => mkdirSync(dirname6(lockPath), { recursive: true, mode: 448 }));
+  if ("code" in made) return READ_ONLY_CODES.has(made.code) ? "unwritable" : "broken";
+  for (let tries = 0; tries < 200; tries += 1) {
+    const opened = tryCode(() => openSync(lockPath, "wx", 384));
+    if ("value" in opened) {
+      closeSync(opened.value);
+      return "held";
+    }
+    if (opened.code !== "EEXIST") return READ_ONLY_CODES.has(opened.code) ? "unwritable" : "broken";
+    const age = tryOption(() => Date.now() - statSync2(lockPath).mtimeMs);
+    if (Option_exports.isSome(age) && age.value > 6e4) tryOption(() => unlinkSync(lockPath));
+    else sleepSync(25);
+  }
+  return "busy";
+};
+var tryCode = (run10) => Effect_exports.runSync(
+  Effect_exports.try({ try: run10, catch: (thrown) => errorCode(thrown) ?? "" }).pipe(
+    Effect_exports.match({
+      onFailure: (code) => ({ code }),
+      onSuccess: (value3) => ({ value: value3 })
+    })
+  )
+);
+var withLock = (lockPath, onBusy, body, fallbackPath) => Effect_exports.acquireUseRelease(
+  Effect_exports.suspend(() => {
+    const first = takeLock(lockPath);
+    if (first === "held") return Effect_exports.succeed(lockPath);
+    if (first === "unwritable" && fallbackPath !== void 0 && takeLock(fallbackPath) === "held")
+      return Effect_exports.succeed(fallbackPath);
+    return Effect_exports.fail(onBusy());
+  }),
   () => body,
-  () => Effect_exports.sync(() => void tryOption(() => unlinkSync(lockPath)))
+  (held) => Effect_exports.sync(() => void tryOption(() => unlinkSync(held)))
 );
 var shellQuote = (value3) => /^[\w@%+=:,./-]+$/u.test(value3) ? value3 : `'${value3.replaceAll("'", `'"'"'`)}'`;
 var formatBytes2 = (count) => {
@@ -67981,25 +67996,194 @@ import { createWriteStream } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { createHash as createHash7 } from "node:crypto";
-var MAX_BODY = 64 * 1024 * 1024;
-var send2 = (req) => Effect_exports.callback((resume) => {
-  const url = new URL(req.url);
-  const open3 = url.protocol === "https:" ? httpsRequest : httpRequest;
-  const body = req.body === void 0 ? void 0 : Buffer.from(req.body, "utf8");
-  const call4 = open3(
+import { isIP as isIP2 } from "node:net";
+import { connect as tlsConnect } from "node:tls";
+
+// packages/cli/src/proxy.ts
+import { BlockList, isIP } from "node:net";
+var decoded = (text2) => Option_exports.getOrElse(
+  tryOption(() => decodeURIComponent(text2)),
+  () => text2
+);
+var pick3 = (env, name) => {
+  const upper = env[name.toUpperCase()];
+  return upper !== void 0 && upper !== "" ? upper : env[name.toLowerCase()] ?? "";
+};
+var unbracket = (host) => host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
+var portOf = (url) => url.port !== "" ? url.port : url.protocol === "https:" ? "443" : "80";
+var splitHostPort = (entry) => {
+  if (entry.startsWith("[")) {
+    const end3 = entry.indexOf("]");
+    if (end3 < 0) return { host: entry, port: "" };
+    return { host: entry.slice(1, end3), port: entry.slice(end3 + 1).replace(/^:/u, "") };
+  }
+  const colon = entry.indexOf(":");
+  if (colon < 0 || colon !== entry.lastIndexOf(":")) return { host: entry, port: "" };
+  return { host: entry.slice(0, colon), port: entry.slice(colon + 1) };
+};
+var inCidr = (host, cidr) => {
+  const [base = "", bits2 = ""] = cidr.split("/");
+  const family4 = isIP(base);
+  const prefix = Number(bits2);
+  const max7 = family4 === 4 ? 32 : 128;
+  if (family4 === 0 || bits2 === "" || !Number.isInteger(prefix) || prefix < 0 || prefix > max7)
+    return false;
+  const target = isIP(host);
+  if (target !== family4) return false;
+  const list = new BlockList();
+  list.addSubnet(base, prefix, family4 === 4 ? "ipv4" : "ipv6");
+  return list.check(host, family4 === 4 ? "ipv4" : "ipv6");
+};
+var entryMatches = (entry, host, port) => {
+  if (entry === "*") return true;
+  if (entry.includes("/")) return inCidr(host, unbracket(entry));
+  const want = splitHostPort(entry);
+  if (want.port !== "" && want.port !== port) return false;
+  const name = want.host.replace(/^\*?\./u, "").toLowerCase();
+  if (name === "") return false;
+  return host === name || isIP(host) === 0 && host.endsWith(`.${name}`);
+};
+var bypassesProxy = (target, noProxy) => {
+  const host = unbracket(target.hostname).toLowerCase();
+  const port = portOf(target);
+  return noProxy.split(/[\s,]+/u).filter((entry) => entry !== "").some((entry) => entryMatches(entry, host, port));
+};
+var proxyFor = (target, env = process.env) => {
+  const secure = target.protocol === "https:";
+  const raw2 = pick3(env, secure ? "HTTPS_PROXY" : "HTTP_PROXY");
+  if (raw2 === "" || bypassesProxy(target, pick3(env, "NO_PROXY"))) return void 0;
+  const text2 = raw2.includes("://") ? raw2 : `http://${raw2}`;
+  const url = URL.canParse(text2) ? new URL(text2) : void 0;
+  if (url === void 0 || url.protocol !== "http:" && url.protocol !== "https:")
+    return void 0;
+  const user = decoded(url.username);
+  const password = decoded(url.password);
+  return {
     url,
-    {
-      method: req.method ?? "GET",
-      headers: {
-        "User-Agent": USER_AGENT,
-        ...body === void 0 ? {} : { "Content-Length": String(body.length) },
-        ...req.headers
+    authorization: user === "" && password === "" ? void 0 : `Basic ${Buffer.from(`${user}:${password}`, "utf8").toString("base64")}`
+  };
+};
+
+// packages/cli/src/http.ts
+var MAX_BODY = 64 * 1024 * 1024;
+var requestFor = (url) => url.protocol === "https:" ? httpsRequest : httpRequest;
+var unbracket2 = (host) => host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
+var defaultPort2 = (url) => url.port !== "" ? url.port : url.protocol === "https:" ? "443" : "80";
+var toProxy = (proxy) => ({
+  host: unbracket2(proxy.url.hostname),
+  port: Number(defaultPort2(proxy.url))
+});
+var authHeader = (proxy) => proxy.authorization === void 0 ? {} : { "Proxy-Authorization": proxy.authorization };
+var openRequest = (job) => {
+  const doomed = [];
+  let destroyed = false;
+  const destroy = () => {
+    if (destroyed) return;
+    destroyed = true;
+    for (const item of doomed) item.destroy();
+  };
+  const fail25 = (message) => {
+    destroy();
+    job.onFail(message);
+  };
+  const onResponse = (response) => {
+    response.once("close", destroy);
+    job.onResponse(response);
+  };
+  const track2 = (call4) => {
+    doomed.push(call4);
+    call4.setTimeout(job.timeoutMs, () => fail25("request timed out"));
+    call4.on("error", (problem) => fail25(problem.message));
+    job.feed(call4);
+    return call4;
+  };
+  const { target, method, headers } = job;
+  const proxy = proxyFor(target);
+  if (proxy === void 0) {
+    track2(requestFor(target)(target, { method, headers, agent: false }, onResponse));
+  } else if (target.protocol === "http:") {
+    track2(
+      requestFor(proxy.url)(
+        {
+          ...toProxy(proxy),
+          method,
+          path: target.href,
+          headers: { ...headers, Host: target.host, ...authHeader(proxy) },
+          agent: false
+        },
+        onResponse
+      )
+    );
+  } else {
+    const authority = `${target.hostname}:${defaultPort2(target)}`;
+    const tunnel = requestFor(proxy.url)({
+      ...toProxy(proxy),
+      method: "CONNECT",
+      path: authority,
+      headers: { Host: authority, ...authHeader(proxy) },
+      agent: false
+    });
+    doomed.push(tunnel);
+    tunnel.setTimeout(job.timeoutMs, () => fail25("request timed out"));
+    tunnel.on("error", (problem) => fail25(problem.message));
+    tunnel.on("connect", (answer, socket) => {
+      if (destroyed) {
+        socket.destroy();
+        return;
       }
+      doomed.push(socket);
+      socket.setTimeout(0);
+      if (answer.statusCode !== 200) {
+        fail25(`proxy refused the tunnel (HTTP ${answer.statusCode ?? 0})`);
+        return;
+      }
+      const host = unbracket2(target.hostname);
+      const secure = tlsConnect({
+        socket,
+        host,
+        ...isIP2(host) === 0 ? { servername: host } : {}
+      });
+      doomed.push(secure);
+      track2(httpsRequest(target, { method, headers, createConnection: () => secure }, onResponse));
+    });
+    tunnel.end();
+  }
+  return { destroy };
+};
+var send2 = (req) => Effect_exports.callback((resume) => {
+  const body = req.body === void 0 ? void 0 : Buffer.from(req.body, "utf8");
+  const limit = req.maxBytes ?? MAX_BODY;
+  let closeRequest = () => {
+  };
+  let streamFailed = false;
+  const stop = () => {
+    req.stream?.destroy();
+    closeRequest();
+  };
+  const fail25 = (message) => {
+    req.stream?.destroy();
+    resume(Effect_exports.fail(new NetError({ message })));
+  };
+  if (req.stream !== void 0) {
+    req.stream.on("error", (problem) => {
+      streamFailed = true;
+      closeRequest();
+      resume(Effect_exports.fail(new NetError({ message: problem.message })));
+    });
+  }
+  const handle = openRequest({
+    target: new URL(req.url),
+    method: req.method ?? "GET",
+    headers: {
+      "User-Agent": USER_AGENT,
+      ...body === void 0 ? {} : { "Content-Length": String(body.length) },
+      ...req.headers
     },
-    (response) => {
+    timeoutMs: req.timeoutMs ?? 2e4,
+    onFail: fail25,
+    onResponse: (response) => {
       const chunks3 = [];
       let size8 = 0;
-      const limit = req.maxBytes ?? MAX_BODY;
       response.on("data", (chunk) => {
         if (size8 >= limit) return;
         chunks3.push(chunk);
@@ -68020,32 +68204,30 @@ var send2 = (req) => Effect_exports.callback((resume) => {
       };
       response.on("end", done5);
       response.on("close", done5);
-      response.on(
-        "error",
-        () => resume(Effect_exports.fail(new NetError({ message: "response failed" })))
-      );
+      response.on("error", () => fail25("response failed"));
+    },
+    feed: (call4) => {
+      if (req.stream === void 0) {
+        call4.end(body);
+      } else if (streamFailed || req.stream.destroyed) {
+        call4.destroy();
+      } else {
+        req.stream.pipe(call4);
+      }
     }
-  );
-  call4.setTimeout(req.timeoutMs ?? 2e4, () => {
-    call4.destroy();
-    resume(Effect_exports.fail(new NetError({ message: "request timed out" })));
   });
-  call4.on("error", (problem) => resume(Effect_exports.fail(new NetError({ message: problem.message }))));
-  if (req.stream === void 0) {
-    call4.end(body);
-  } else {
-    req.stream.on("error", () => call4.destroy());
-    req.stream.pipe(call4);
-  }
-  return Effect_exports.sync(() => call4.destroy());
+  closeRequest = handle.destroy;
+  return Effect_exports.sync(stop);
 });
 var download = (url, headers, file2, timeoutMs = 6e4) => Effect_exports.callback((resume) => {
-  const target = new URL(url);
-  const open3 = target.protocol === "https:" ? httpsRequest : httpRequest;
-  const call4 = open3(
-    target,
-    { method: "GET", headers: { "User-Agent": USER_AGENT, ...headers } },
-    (response) => {
+  const fail25 = (message) => resume(Effect_exports.fail(new NetError({ message })));
+  const handle = openRequest({
+    target: new URL(url),
+    method: "GET",
+    headers: { "User-Agent": USER_AGENT, ...headers },
+    timeoutMs,
+    onFail: fail25,
+    onResponse: (response) => {
       const flat = {};
       for (const [name, value3] of Object.entries(response.headers))
         flat[name] = Array.isArray(value3) ? value3.join(", ") : value3 ?? "";
@@ -68065,10 +68247,7 @@ var download = (url, headers, file2, timeoutMs = 6e4) => Effect_exports.callback
             })
           )
         );
-        response.on(
-          "error",
-          () => resume(Effect_exports.fail(new NetError({ message: "response failed" })))
-        );
+        response.on("error", () => fail25("response failed"));
         return;
       }
       const hash2 = createHash7("sha256");
@@ -68080,15 +68259,15 @@ var download = (url, headers, file2, timeoutMs = 6e4) => Effect_exports.callback
       });
       response.on("error", () => {
         sink.destroy();
-        resume(Effect_exports.fail(new NetError({ message: "download failed" })));
+        fail25("download failed");
       });
       response.on("aborted", () => {
         sink.destroy();
-        resume(Effect_exports.fail(new NetError({ message: "download was cut short" })));
+        fail25("download was cut short");
       });
       sink.on("error", (problem) => {
-        call4.destroy();
-        resume(Effect_exports.fail(new NetError({ message: problem.message })));
+        handle.destroy();
+        fail25(problem.message);
       });
       sink.on(
         "finish",
@@ -68097,15 +68276,10 @@ var download = (url, headers, file2, timeoutMs = 6e4) => Effect_exports.callback
         )
       );
       response.pipe(sink);
-    }
-  );
-  call4.setTimeout(timeoutMs, () => {
-    call4.destroy();
-    resume(Effect_exports.fail(new NetError({ message: "request timed out" })));
+    },
+    feed: (call4) => call4.end()
   });
-  call4.on("error", (problem) => resume(Effect_exports.fail(new NetError({ message: problem.message }))));
-  call4.end();
-  return Effect_exports.sync(() => call4.destroy());
+  return Effect_exports.sync(handle.destroy);
 });
 var sendJson = (url, req = {}) => send2({
   url,
@@ -68122,13 +68296,13 @@ var sendJson = (url, req = {}) => send2({
 var bodyText2 = (result4) => result4.body.toString("utf8");
 
 // packages/cli/src/manage.ts
-import { closeSync as closeSync2, constants as constants2, existsSync as existsSync3, mkdirSync as mkdirSync2, openSync as openSync2, rmSync as rmSync2, writeSync } from "node:fs";
+import { closeSync as closeSync2, constants as constants2, existsSync as existsSync3, mkdirSync as mkdirSync3, openSync as openSync2, rmSync as rmSync2, writeSync } from "node:fs";
 import { hostname as hostname2 } from "node:os";
 import { join as join20, parse as parse8, relative, resolve as resolve11, sep as sep3 } from "node:path";
 
 // packages/cli/src/state.ts
 import { spawnSync } from "node:child_process";
-import { existsSync as existsSync2, readFileSync as readFileSync4, renameSync as renameSync2, rmSync } from "node:fs";
+import { chmodSync as chmodSync2, existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync4, renameSync as renameSync2, rmSync } from "node:fs";
 import { join as join18 } from "node:path";
 var stateDir = (ctx2) => {
   const primary = join18(ctx2.home, ".pressbed");
@@ -68370,7 +68544,9 @@ var hasLegacyDrafts = (ctx2) => Object.keys(legacyFiles(ctx2)).length > 0;
 var legacyGeneratedMapping = (ctx2, generated) => validEntry(recOf(legacyFiles(ctx2)[generated]));
 var saveBinding = (ctx2, baseUrl2, source, binding, file2) => attempt3(
   () => {
-    ensureDir2(join18(stateDir(ctx2), "drafts"));
+    const drafts = join18(stateDir(ctx2), "drafts");
+    mkdirSync2(drafts, { recursive: true, mode: 448 });
+    tryOption(() => chmodSync2(drafts, 448));
     const body = {
       draftId: binding.draftId,
       publicUrl: binding.publicUrl,
@@ -68382,15 +68558,17 @@ var saveBinding = (ctx2, baseUrl2, source, binding, file2) => attempt3(
     if (binding.slug !== void 0) body["slug"] = binding.slug;
     atomicWrite2(bindingPath(ctx2, baseUrl2, source), stateJson(body), 384);
   },
-  () => failure(
+  (thrown) => failure(
     "mapping",
-    "Could not save the local draft mapping after upload; fix disk/permissions, then rerun with --draft <id> to avoid creating a duplicate."
+    "Could not save the local draft mapping after upload; fix disk/permissions, then rerun with --draft <id> to avoid creating a duplicate.",
+    { code: errorCode(thrown) }
   )
 );
 
 // packages/cli/src/upload.ts
 import { spawnSync as spawnSync2 } from "node:child_process";
 import { readdirSync as readdirSync3 } from "node:fs";
+import { tmpdir as tmpdir2 } from "node:os";
 import { basename as basename3, join as join19, resolve as resolve10 } from "node:path";
 var VISIBILITIES2 = ["private", "workspace", "authenticated", "link"];
 var GRANT_ROLES2 = ["viewer", "editor"];
@@ -68930,10 +69108,17 @@ var publishLocked = (ctx2, input) => Effect_exports.gen(function* () {
       },
       source
     ).pipe(
-      Effect_exports.mapError(
-        () => failure(
-          "mapping",
-          `Could not save the local draft mapping after upload; fix disk/permissions, then rerun with --draft ${resultId} to avoid creating a duplicate.`
+      Effect_exports.catch(
+        (problem) => READ_ONLY_CODES.has(problem.code ?? "") ? Effect_exports.sync(
+          () => ctx2.err(
+            `Warning: the local state folder is read-only, so this upload was not remembered. Rerun with --draft ${resultId} to update it in place.
+`
+          )
+        ) : Effect_exports.fail(
+          failure(
+            "mapping",
+            `Could not save the local draft mapping after upload; fix disk/permissions, then rerun with --draft ${resultId} to avoid creating a duplicate.`
+          )
         )
       )
     );
@@ -68960,12 +69145,18 @@ var publish2 = (ctx2, input, json2) => {
   const staged = STAGED_UPLOAD_RE.test(input.source);
   const body = publishLocked(ctx2, input);
   const run10 = staged ? body : withLock(
-    join19(stateDir(ctx2), `.source-${sha256Hex2(input.source)}.node.lock`),
+    join19(stateDir(ctx2), "drafts", `.source-${sha256Hex2(input.source)}.node.lock`),
     () => failure(
       "mapping",
       "Could not acquire the local source publish lock; check ~/.pressbed permissions, then retry."
     ),
-    body
+    body,
+    join19(
+      tmpdir2(),
+      `pressbed-locks-${process.getuid?.() ?? 0}`,
+      `.source-${sha256Hex2(`${stateDir(ctx2)}
+${input.source}`)}.node.lock`
+    )
   );
   return run10.pipe(
     Effect_exports.map((result4) => {
@@ -69408,13 +69599,13 @@ var sourcePages = (rawPages) => {
 var writePages = (target, pages) => {
   const [only] = pages;
   if (pages.length === 1 && only !== void 0) return writeNew(target, only.html);
-  return attempt3(() => mkdirSync2(target, { recursive: false }), generic).pipe(
+  return attempt3(() => mkdirSync3(target, { recursive: false }), generic).pipe(
     Effect_exports.andThen(
       Effect_exports.forEach(
         pages,
         (page) => {
           const dest = resolve11(target, page.path);
-          return attempt3(() => mkdirSync2(join20(dest, ".."), { recursive: true }), generic).pipe(
+          return attempt3(() => mkdirSync3(join20(dest, ".."), { recursive: true }), generic).pipe(
             Effect_exports.andThen(writeNew(dest, page.html))
           );
         },
@@ -69991,7 +70182,7 @@ var skillMain = (ctx2, argv) => {
 // packages/cli/src/files.ts
 import { createHash as createHash8, randomBytes as randomBytes4 } from "node:crypto";
 import { createReadStream, createWriteStream as createWriteStream2, mkdtempSync, renameSync as renameSync3, rmSync as rmSync3 } from "node:fs";
-import { tmpdir as tmpdir2 } from "node:os";
+import { tmpdir as tmpdir3 } from "node:os";
 import { basename as basename4, dirname as dirname7, extname, join as join22, resolve as resolve12 } from "node:path";
 var FILE_COMMANDS = /* @__PURE__ */ new Set(["put", "get"]);
 var PART_BYTES = 8 * 1024 * 1024;
@@ -70087,7 +70278,7 @@ var hashFile = (file2) => Effect_exports.callback((resume) => {
 });
 var spoolStdin = () => Effect_exports.gen(function* () {
   const dir = yield* attempt3(
-    () => mkdtempSync(join22(tmpdir2(), "pressbed-put-")),
+    () => mkdtempSync(join22(tmpdir3(), "pressbed-put-")),
     () => configFailure("Cannot make a temporary folder for standard input.")
   );
   const file2 = join22(dir, "stdin");
@@ -70380,7 +70571,7 @@ var filesMain = (ctx2, argv) => {
 };
 
 // packages/cli/src/init.ts
-import { chmodSync as chmodSync2, existsSync as existsSync5, readFileSync as readFileSync6 } from "node:fs";
+import { chmodSync as chmodSync3, existsSync as existsSync5, readFileSync as readFileSync6 } from "node:fs";
 import { join as join23, resolve as resolve13 } from "node:path";
 var INIT_MODES = ["local", "proxy", "tailscale", "cloudflare"];
 var DEFAULT_IMAGE = "ghcr.io/justcarlson/pressbed:latest";
@@ -70631,7 +70822,7 @@ var writeSecrets = (secretsDir) => {
   return SECRET_NAMES.filter((name) => {
     const target = join23(secretsDir, name);
     const keep = !isLink(target) && existsSync5(target) && readFileSync6(target, "utf8").trim() !== "";
-    if (keep) chmodSync2(target, 384);
+    if (keep) chmodSync3(target, 384);
     else atomicWrite2(target, `${tokenUrlsafe(32)}
 `, 384);
     return keep;
@@ -71210,7 +71401,7 @@ var siteMain = (ctx2, argv) => {
 
 // packages/cli/src/worker.ts
 import { createReadStream as createReadStream3, mkdtempSync as mkdtempSync3, rmSync as rmSync5, statSync as statSync4 } from "node:fs";
-import { hostname as hostname3, tmpdir as tmpdir4 } from "node:os";
+import { hostname as hostname3, tmpdir as tmpdir5 } from "node:os";
 import { join as join28 } from "node:path";
 
 // packages/core/src/archive.ts
@@ -71925,7 +72116,7 @@ var indexStep = (work) => {
 // packages/cli/src/worker-shot.ts
 import { spawn as spawn3 } from "node:child_process";
 import { mkdtempSync as mkdtempSync2, readFileSync as readFileSync9, rmSync as rmSync4, writeFileSync as writeFileSync3 } from "node:fs";
-import { tmpdir as tmpdir3 } from "node:os";
+import { tmpdir as tmpdir4 } from "node:os";
 import { join as join27 } from "node:path";
 var SHOT_WIDTH = 1280;
 var SHOT_HEIGHT = 720;
@@ -72018,7 +72209,7 @@ var chromeArgs = ({ dir, host, hostPort, root: root2 }) => [
 ];
 var launch = (binary, host, hostPort, env) => Effect_exports.gen(function* () {
   const dir = yield* Effect_exports.try({
-    try: () => mkdtempSync2(join27(tmpdir3(), "pressbed-shot-")),
+    try: () => mkdtempSync2(join27(tmpdir4(), "pressbed-shot-")),
     catch: () => new StepError({ message: "The browser profile folder could not be made" })
   });
   const root2 = typeof process.getuid === "function" && process.getuid() === 0;
@@ -72395,7 +72586,7 @@ var PROCESSORS = {
   summary,
   index: indexStep
 };
-var authHeader = (api) => ({
+var authHeader2 = (api) => ({
   Authorization: `Bearer ${api.token}`
 });
 var fetchSourceOf = (api, job) => (file2, path) => Effect_exports.gen(function* () {
@@ -72403,7 +72594,7 @@ var fetchSourceOf = (api, job) => (file2, path) => Effect_exports.gen(function* 
   const query3 = path === void 0 ? "" : `?path=${encodeURIComponent(path)}`;
   const got = yield* download(
     `${api.base}${job.sourceUrl}${query3}`,
-    authHeader(api),
+    authHeader2(api),
     file2,
     SOURCE_TIMEOUT_MS
   ).pipe(
@@ -72426,7 +72617,7 @@ var uploadOf = (api, job) => (kind, file2, mimeType, size8) => Effect_exports.ge
       url: `${api.base}/api/ingest/derivatives/${encodeURIComponent(job.draftId)}/${kind}`,
       method: "PUT",
       headers: {
-        ...authHeader(api),
+        ...authHeader2(api),
         "Content-Type": mimeType,
         "Content-Length": String(bytes2),
         "X-Pressbed-Job": job.jobId,
@@ -72467,7 +72658,7 @@ var runStep = (work) => {
   );
 };
 var processJob = (ctx2, api, settings, job) => Effect_exports.acquireUseRelease(
-  Effect_exports.sync(() => tryOption(() => mkdtempSync3(join28(tmpdir4(), "pressbed-worker-")))),
+  Effect_exports.sync(() => tryOption(() => mkdtempSync3(join28(tmpdir5(), "pressbed-worker-")))),
   (made) => Effect_exports.gen(function* () {
     if (Option_exports.isNone(made)) {
       ctx2.err(`worker: ${job.step} ${job.jobId}: no temp folder

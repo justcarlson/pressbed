@@ -378,19 +378,16 @@ const activeFilterCount = (data: DashboardData): number =>
 
 const TOOLBAR_POPUP = { align: "end", stayOnAxis: true, belowHeader: true } as const;
 
-const LAYOUT_ICONS: Readonly<Record<Layout, IconName>> = { grid: "grid", list: "list" };
-const NEXT_LAYOUT: Readonly<Record<Layout, Layout>> = { grid: "list", list: "grid" };
-
-/** One button that cycles the layout. It is named for the layout a press opens: "List" in grid, "Grid" in list. */
+/** One button that cycles the layout. It is named, and drawn, for the layout a press opens: "List" in grid, "Grid" in list. */
 const layoutCycle = (h: H, model: Model) => {
-  const next = NEXT_LAYOUT[model.layout];
+  const next: Layout = model.layout === "grid" ? "list" : "grid";
   return Button(h, { size: "sm", onPress: Msg.ChoseLayout({ layout: next }) })
     .attrs({
       "data-action": "layout",
       "aria-label": LAYOUT_LABELS[next],
       title: LAYOUT_LABELS[next],
     })
-    .children(Icon(h, LAYOUT_ICONS[next], { size: 14 }));
+    .children(Icon(h, next, { size: 14 }));
 };
 
 const uploadButton = (h: H) =>

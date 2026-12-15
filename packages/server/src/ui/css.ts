@@ -55,7 +55,7 @@ export const MANAGEMENT_CSS = `
 .pb-page-head { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-4); }
 .pb-page-head h1 { margin: 0; font-size: var(--text-24); line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
 .pb-page-sub { margin: 0 0 var(--space-4); max-width: 56ch; color: var(--muted-foreground); text-wrap: balance; }
-.pb-toolbar { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--band-gap) var(--space-3); min-height: 36px; margin-bottom: var(--band-gap); }
+.pb-toolbar { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--band-gap) var(--space-3); margin-bottom: var(--band-gap); }
 .pb-view-tabs { display: flex; flex: 1 1 100%; gap: var(--space-4); min-width: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
 .pb-view-tab {
   position: relative; display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; padding: 0 2px;
@@ -303,7 +303,6 @@ export const MANAGEMENT_CSS = `
   .pb-menu-sep { margin: 2px -3px; }
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
-  .pb-toolbar { column-gap: var(--space-1); }
 }
 /* Short landscape: dense rows */
 @media (max-height: 420px) and (orientation: landscape) {
@@ -925,7 +924,6 @@ export const MANAGEMENT_CSS = `
   .pb-search .pb-input { padding-right: 12px; }
   /* 16px stops iOS Safari zooming the page on focus. */
   .pb-input, .pb-copy-url, .pb-key-value { font-size: var(--text-16); appearance: none; -webkit-appearance: none; }
-  .pb-toolbar { min-height: 44px; }
   .pb-row-select .pb-checkbox-label { min-width: 44px; min-height: 44px; justify-content: center; }
   .pb-row .pb-star { width: 44px; height: 44px; }
   .pb-row-title { min-height: 44px; line-height: 44px; }
@@ -983,8 +981,8 @@ export const MANAGEMENT_CSS = `
   .pb-view-tabs { flex: 1 1 0%; padding-right: 28px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
   .pb-toolbar-right { flex: 0 1 460px; }
 }
-/* The tag list sits in the Filter panel and scrolls inside it. */
 .pb-toolbar-right [data-action="layout"] { min-width: 36px; padding: 0; }
+/* The tag list sits in the Filter panel and scrolls inside it. */
 .pb-filter-panel .pb-tag-menu { max-height: min(184px, var(--available-height, 40dvh)); }
 
 /* Cards: a 16:9 picture over a short body. */

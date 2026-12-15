@@ -4,10 +4,12 @@
  * its tokens, so both themes work without a second set of colors.
  */
 
+/** A phone, a folded phone or a short landscape screen: the compact page rhythm. */
+const COMPACT = "(max-width: 767px), (max-height: 420px) and (orientation: landscape)";
+
 export const MANAGEMENT_CSS = `
-/* Where sticky page chrome docks: under the one header bar. A drill-down page adds a slim sub-nav row to the header. */
+/* Where sticky page chrome docks: under the one header bar, on every page. */
 :root { --sticky-top: calc(var(--header-h) + 1px + var(--safe-top)); }
-:root:has(.pb-header > .pb-subnav) { --sticky-top: calc(var(--header-h) + var(--subnav-h) + 1px + var(--safe-top)); }
 .pb-kbd-mac { display: none; }
 /* :where() keeps the platform switch at one class of specificity, so a media query that hides a
    shortcut badge (a phone, a touch screen) always wins over it. */
@@ -52,9 +54,9 @@ export const MANAGEMENT_CSS = `
 .pb-signout-form { margin: 0; }
 
 /* Page head and toolbar */
-.pb-page-head { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-4); }
+.pb-page-head { display: flex; align-items: baseline; gap: var(--space-2); margin: 0 0 var(--space-2); }
 .pb-page-head h1 { margin: 0; font-size: var(--text-24); line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
-.pb-page-sub { margin: 0 0 var(--space-4); max-width: 56ch; color: var(--muted-foreground); text-wrap: balance; }
+.pb-page-sub { margin: 0 0 var(--space-3); max-width: 56ch; color: var(--muted-foreground); text-wrap: balance; }
 .pb-toolbar { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--band-gap) var(--space-3); margin-bottom: var(--band-gap); }
 .pb-view-tabs { display: flex; flex: 1 1 100%; gap: var(--space-4); min-width: 0; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
 .pb-view-tab {
@@ -298,8 +300,6 @@ export const MANAGEMENT_CSS = `
   .pb-filter-panel, .pb-display-panel { width: min(356px, calc(100vw - 32px)); min-width: min(356px, calc(100vw - 32px)); }
 }
 @media (max-width: 420px) {
-  /* Row 1's menu opens downward: a little less air above the list leaves it room below. */
-  .pb-main { padding-top: var(--space-3); }
   .pb-menu { padding: 3px; }
   .pb-menu-sep { margin: 2px -3px; }
   .pb-page-head { margin-bottom: var(--space-1); }
@@ -307,7 +307,6 @@ export const MANAGEMENT_CSS = `
 }
 /* Short landscape: dense rows */
 @media (max-height: 420px) and (orientation: landscape) {
-  .pb-main { padding-top: var(--space-2); }
   .pb-page-head { margin-bottom: var(--space-1); }
   .pb-page-head h1 { font-size: var(--text-20); line-height: 28px; }
   /* An overlay stays anchored to its trigger and clear of the 48px topbar (the positioner's collision
@@ -432,11 +431,11 @@ export const MANAGEMENT_CSS = `
 .pb-activate .pb-page-sub { max-width: 640px; }
 /* Up to 1024px the narrow page fills the content area, so cards start and end on the header's gutters. */
 @media (max-width: 1024px) { .pb-page-narrow { max-width: none; } }
-.pb-card-pad { padding: var(--space-6); }
+.pb-card-pad { padding: var(--space-4); }
 .pb-card-pad h2 { margin: 0 0 var(--space-1); font-size: var(--text-16); font-weight: 600; }
 .pb-card-pad > :where(p) { margin: 0 0 var(--space-4); color: var(--muted-foreground); }
 .pb-card-pad > .pb-dl { margin-bottom: var(--space-4); }
-.pb-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.pb-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .pb-form-row { display: flex; gap: var(--space-2); align-items: stretch; flex-wrap: wrap; }
 .pb-form-row .pb-input { flex: 1 1 200px; width: auto; }
 /* A grid or flex child may shrink below its content, so a long word never widens a card past the screen. */
@@ -456,16 +455,12 @@ export const MANAGEMENT_CSS = `
 /* A calm focus ring: one accent edge and a soft halo, not the 2px browser ring around a big field. */
 .pb-code-input.pb-input:focus-visible { outline: 0; border-color: color-mix(in srgb, var(--foreground) 70%, var(--border-strong)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--foreground) 14%, transparent); }
 @media (max-height: 420px) and (orientation: landscape) {
-  .pb-activate .pb-card-pad, .pb-keys .pb-card-pad { padding: var(--space-4); }
-  .pb-activate .pb-page-head, .pb-keys .pb-page-head { margin-bottom: var(--space-2); }
-  .pb-activate .pb-stack { gap: var(--space-3); }
   .pb-user-code { font-size: 22px; margin: var(--space-1) 0; }
 }
 @media (max-width: 559px) {
   .pb-key-form .pb-form-row .pb-button, .pb-activate-form .pb-form-row .pb-button { flex: 1 1 100%; }
   .pb-code-input.pb-input { flex-basis: 100%; max-width: none; }
 }
-@media (max-width: 360px) { .pb-card-pad { padding: var(--space-4); } }
 .pb-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0; }
 .pb-dl dt { color: var(--muted-foreground); }
 .pb-dl dd { margin: 0; overflow-wrap: anywhere; }
@@ -521,9 +516,9 @@ export const MANAGEMENT_CSS = `
 
 /* Draft page: the latest version (8 columns) beside the properties rail (4), then the version
    history and the danger zone across the full width. Below 1024px every card stacks in that order. */
-.pb-detail { display: grid; gap: var(--space-4); }
+.pb-detail { display: grid; gap: var(--space-3); }
 .pb-detail > .pb-notice { margin: 0; }
-.pb-detail-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-4); }
+.pb-detail-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-3); }
 .pb-detail-title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-width: 0; }
 .pb-detail-title h1 { margin: 0; font-size: var(--text-24); line-height: 32px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .pb-detail-actions { display: flex; align-items: center; gap: var(--space-2); }
@@ -531,16 +526,16 @@ export const MANAGEMENT_CSS = `
 .pb-detail-sub { grid-column: 1 / -1; margin: 0; color: var(--muted-foreground); }
 .pb-detail-head > .pb-notice { grid-column: 1 / -1; margin: 0; }
 /* Each column hugs its content: a short Details card never stretches into an empty box. */
-.pb-detail-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.pb-detail-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-3); align-items: start; }
 .pb-detail-wide { grid-column: 1 / -1; min-width: 0; }
-.pb-detail-main { grid-column: span 8; align-content: start; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
-.pb-detail-rail { grid-column: span 4; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+.pb-detail-main { grid-column: span 8; align-content: start; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; }
+.pb-detail-rail { grid-column: span 4; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; }
 .pb-card h2 { margin: 0; font-size: var(--text-16); line-height: 24px; font-weight: 600; }
-.pb-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
-.pb-rail-card { display: grid; gap: var(--space-3); align-content: start; }
+.pb-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+.pb-rail-card { display: grid; gap: var(--space-2); align-content: start; }
 .pb-rail-card p { margin: 0; }
 .pb-rail-card > .pb-button { justify-self: start; text-decoration: none; }
-.pb-summary-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); margin: 0 0 var(--space-4); }
+.pb-summary-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); margin: 0 0 var(--space-3); }
 .pb-summary-stats > div { display: grid; gap: 2px; min-width: 0; }
 .pb-summary-stats dt { color: var(--muted-foreground); font-size: var(--text-12); }
 .pb-summary-stats dd { margin: 0; font-weight: 500; }
@@ -549,7 +544,7 @@ export const MANAGEMENT_CSS = `
 .pb-copy-bar .pb-button { flex: none; }
 .pb-num, .pb-table th.pb-num { text-align: right; font-variant-numeric: tabular-nums; }
 .pb-version-table th, .pb-version-table td { padding-left: 10px; padding-right: 10px; }
-.pb-version-table td { vertical-align: middle; height: 44px; padding-top: var(--space-1); padding-bottom: var(--space-1); }
+.pb-version-table td { vertical-align: middle; height: var(--row-h); padding-top: var(--space-1); padding-bottom: var(--space-1); }
 .pb-nowrap, .pb-version-table th { white-space: nowrap; }
 .pb-td-val { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; }
 /* Commit takes whatever width is left and truncates; the other columns keep their content width. */
@@ -617,6 +612,7 @@ export const MANAGEMENT_CSS = `
 .pb-audit-hash { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); }
 .pb-audit-hash .pb-icon-button { flex: none; }
 @media (max-width: 767px) {
+  .pb-detail-title h1 { font-size: var(--text-20); line-height: 26px; }
   .pb-detail-head { grid-template-columns: minmax(0, 1fr); }
   .pb-detail-sub { order: 1; }
   .pb-detail-actions { order: 2; flex-wrap: wrap; }
@@ -676,18 +672,21 @@ export const MANAGEMENT_CSS = `
 .pb-share-page { display: grid; justify-items: center; gap: var(--space-3); }
 .pb-share-page > .pb-notice { width: min(100%, 720px); margin: 0; }
 /* Wide enough that a seeded share URL (about 340-400px of mono text) fits the read-only field. */
-.pb-share-card { display: grid; gap: var(--space-5); width: min(100%, 720px); min-width: 0; padding: var(--space-6); }
+.pb-share-card { display: grid; gap: var(--space-3); width: min(100%, 720px); min-width: 0; padding: var(--space-4); }
+.pb-dialog.pb-share-dialog { padding: var(--space-4); }
+.pb-dialog.pb-share-dialog > .pb-dialog-actions { margin-top: var(--space-3); }
+@media ${COMPACT} { .pb-share-card, .pb-dialog.pb-share-dialog { padding: var(--space-3); } }
 .pb-share-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 0; }
 .pb-share-card-title, .pb-share-dialog .pb-dialog-title { margin: 0; min-width: 0; font-size: var(--text-16); line-height: 24px; font-weight: 600; overflow-wrap: break-word; text-wrap: balance; hyphens: none; }
-.pb-share-dialog .pb-dialog-title { margin-bottom: var(--space-4); }
+.pb-share-dialog .pb-dialog-title { margin-bottom: var(--space-3); }
 /* A name such as "design-ops" stays whole: the helper line breaks between words, never inside one. */
 .pb-share-helper, .pb-share-sub, .pb-share-name { hyphens: none; }
 .pb-share-helper b, .pb-share-helper strong { white-space: nowrap; }
 .pb-share-card-head .pb-icon-button { flex: none; }
 .pb-share-card-foot { display: flex; justify-content: flex-end; gap: var(--space-2); }
-.pb-share-panel { --pb-share-rhythm: var(--space-5); display: grid; gap: var(--pb-share-rhythm); min-width: 0; }
+.pb-share-panel { --pb-share-rhythm: var(--space-3); display: grid; gap: var(--pb-share-rhythm); min-width: 0; }
 /* Invite and people rows share one grid, so role selects and the trailing buttons line up. */
-.pb-share-col { display: grid; grid-template-columns: minmax(0, 1fr) 112px auto; gap: var(--space-3) var(--space-2); align-content: start; min-width: 0; }
+.pb-share-col { display: grid; grid-template-columns: minmax(0, 1fr) 112px auto; gap: var(--space-2); align-content: start; min-width: 0; }
 /* Sections sit one rhythm apart (invite, people, access, link); a heading hugs its own list. */
 .pb-share-panel > .pb-share-col { row-gap: var(--pb-share-rhythm); }
 .pb-share-heading + .pb-share-people, .pb-share-heading + .pb-share-empty { margin-top: calc(var(--space-2) - var(--pb-share-rhythm)); }
@@ -699,7 +698,7 @@ export const MANAGEMENT_CSS = `
 .pb-share-heading, .pb-share-access h3 { margin: 0; font-size: var(--text-13); font-weight: 600; }
 .pb-share-empty { margin: 0; }
 .pb-share-people { display: grid; grid-template-columns: subgrid; margin: 0; padding: 0; list-style: none; }
-.pb-share-person { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: var(--space-2); align-items: center; min-height: 48px; }
+.pb-share-person { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: var(--space-2); align-items: center; min-height: var(--row-h); }
 .pb-share-ident { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .pb-share-person .pb-share-remove { justify-self: end; }
 .pb-share-who { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
@@ -714,7 +713,7 @@ export const MANAGEMENT_CSS = `
 .pb-share-footer .pb-copy-bar { flex: 1; }
 .pb-share-footer a.pb-icon-button { flex: none; }
 @media (max-width: 560px) {
-  .pb-share-card { width: 100%; padding: var(--space-4); }
+  .pb-share-card { width: 100%; }
   .pb-share-col { grid-template-columns: minmax(0, 1fr) 96px auto; }
   /* The grantee column takes every pixel the role select and remove button leave. */
   .pb-share-ident { flex: 1; min-width: 0; gap: 6px; }
@@ -738,8 +737,8 @@ export const MANAGEMENT_CSS = `
 /* The folded phone in landscape (594x368): a 566px card with 16px padding leaves the draft link 360px
    or more, so the whole URL shows. The dialog and the standalone card share one width and one rhythm. */
 @media (max-height: 420px) and (orientation: landscape) and (max-width: 819px) {
-  .pb-share-card { width: min(566px, calc(100vw - 24px)); max-width: none; padding: 14px 16px; gap: var(--space-3); }
-  .pb-dialog.pb-share-dialog:not([data-inline]) { width: min(566px, calc(100vw - 24px)); max-width: none; padding: 14px 16px; }
+  .pb-share-card { width: min(566px, calc(100vw - 24px)); max-width: none; }
+  .pb-dialog.pb-share-dialog:not([data-inline]) { width: min(566px, calc(100vw - 24px)); max-width: none; }
   .pb-share-panel { gap: var(--space-2); }
   .pb-dialog.pb-share-dialog:not([data-inline]) .pb-dialog-title { margin-bottom: var(--space-2); }
   .pb-dialog.pb-share-dialog:not([data-inline]) > .pb-dialog-actions { margin-top: var(--space-2); padding-top: var(--space-2); }
@@ -750,7 +749,6 @@ export const MANAGEMENT_CSS = `
 }
 /* Any short viewport: tighter rhythm so the Copy bar stays above the bottom edge. */
 @media (max-height: 440px) {
-  .pb-share-panel { --pb-share-rhythm: var(--space-3); }
   /* General access: the heading on line 1; the access select and its helper sentence share line 2. */
   .pb-share-access[data-helper="inline"] { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-3); align-items: center; }
   .pb-share-access[data-helper="inline"] > h3 { grid-column: 1 / -1; }
@@ -772,7 +770,7 @@ export const MANAGEMENT_CSS = `
    nested scroll box. */
 .pb-share-tabs, .pb-share-tabs > .pb-tabs { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .pb-share-tabs > .pb-tabs > .pb-tabs-list { flex: none; }
-.pb-share-tabs .pb-tab-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-4) 2px 2px; margin: 0 -2px; }
+.pb-share-tabs .pb-tab-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-3) 2px 2px; margin: 0 -2px; }
 .pb-dialog.pb-share-dialog-tabs:not([data-inline]) { display: flex; flex-direction: column; overflow: hidden; }
 .pb-dialog.pb-share-dialog-tabs:not([data-inline]) > .pb-dialog-title { flex: none; }
 .pb-dialog.pb-share-dialog-tabs:not([data-inline]) > .pb-dialog-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; background: none; padding-bottom: 0; }
@@ -786,7 +784,7 @@ export const MANAGEMENT_CSS = `
 .pb-share-card-tabs .pb-public-banner, .pb-share-card-tabs .pb-public-composer { scroll-margin-top: calc(var(--sticky-top) + var(--space-2)); }
 .pb-share-dialog-tabs .pb-public-banner, .pb-share-dialog-tabs .pb-public-composer { scroll-margin-top: var(--space-2); }
 
-.pb-public-panel { display: grid; gap: var(--space-5); min-width: 0; }
+.pb-public-panel { display: grid; gap: var(--space-3); min-width: 0; }
 .pb-public-panel > * { min-width: 0; }
 .pb-public-panel p { margin: 0; }
 .pb-public-label, .pb-public-field > label { font-size: var(--text-13); font-weight: 600; }
@@ -794,7 +792,7 @@ export const MANAGEMENT_CSS = `
 
 /* The one-time banner: the URL is a read-only text box that wraps anywhere, so the key is never cut. */
 .pb-public-banner {
-  display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius);
+  display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius);
   border: 1px solid color-mix(in srgb, var(--success) 45%, var(--border)); background: color-mix(in srgb, var(--success) 7%, var(--surface-dialog));
 }
 .pb-public-banner[data-mode="e2ee"] { border-color: color-mix(in srgb, var(--warning) 50%, var(--border)); background: color-mix(in srgb, var(--warning) 7%, var(--surface-dialog)); }
@@ -827,7 +825,7 @@ export const MANAGEMENT_CSS = `
 
 /* Create. */
 .pb-public-create { display: grid; gap: var(--space-2); }
-.pb-public-composer { display: grid; gap: var(--space-4); margin: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.pb-public-composer { display: grid; gap: var(--space-3); margin: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
 .pb-public-composer-head { display: grid; gap: var(--space-1); }
 .pb-public-composer-head h3 { margin: 0; font-size: var(--text-14); font-weight: 600; }
 .pb-public-field { display: grid; gap: var(--space-2); min-width: 0; }
@@ -860,12 +858,10 @@ export const MANAGEMENT_CSS = `
 .pb-scan-group code { font: 400 var(--text-12)/1.4 var(--font-mono); }
 
 @media (max-width: 480px) {
-  .pb-public-banner, .pb-public-composer { padding: var(--space-3); }
   .pb-public-banner-actions .pb-button, .pb-public-create-actions .pb-button { flex: 1 1 auto; }
 }
 /* Short screens: tighten vertical gaps while the dialog keeps its title, tabs and footer pinned. */
 @media (max-height: 440px) {
-  .pb-public-panel { gap: var(--space-3); }
   .pb-share-tabs .pb-tab-panel { padding-top: var(--space-2); }
   .pb-share-card-tabs > .pb-share-card-foot { padding-top: var(--space-2); }
 }
@@ -878,9 +874,9 @@ export const MANAGEMENT_CSS = `
 .pb-connect { display: grid; gap: var(--space-2); }
 .pb-connect .pb-page-head { display: grid; gap: var(--space-2); }
 .pb-connect .pb-page-head p { margin: 0; }
-.pb-connect-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: var(--space-4); align-items: start; }
-.pb-connect-main { display: grid; gap: var(--space-4); min-width: 0; }
-.pb-connect-aside { display: grid; gap: var(--space-4); min-width: 0; }
+.pb-connect-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: var(--space-3); align-items: start; }
+.pb-connect-main { display: grid; gap: var(--space-3); min-width: 0; }
+.pb-connect-aside { display: grid; gap: var(--space-3); min-width: 0; }
 .pb-connect-card { display: grid; gap: var(--space-3); min-width: 0; }
 .pb-connect-card > *, .pb-connect-alt > *, .pb-rail-card > *, .pb-summary > * { min-width: 0; }
 .pb-connect-card > p { margin: 0; }
@@ -916,6 +912,8 @@ export const MANAGEMENT_CSS = `
      on the gutter line and the breadcrumb exactly one 12px bar gap after it. */
   .pb-mark { width: 44px; height: 44px; align-items: center; justify-content: center; margin: 0 -10px; }
   .pb-breadcrumb a { min-width: 44px; min-height: 44px; line-height: 44px; text-align: left; }
+  /* The 44px link overlaps the 8px above and below it, so the strip itself stays one 28px line. */
+  .pb-page-crumb .pb-breadcrumb ol { margin: -8px 0; }
   .pb-subnav a, .pb-view-tab { min-width: 44px; justify-content: center; }
   .pb-view-tab { height: 44px; }
   .pb-search .pb-input, .pb-toolbar .pb-button { height: 44px; }
@@ -934,7 +932,6 @@ export const MANAGEMENT_CSS = `
   .pb-tag-remove::after { inset: -12px; }
   .pb-detail-title .pb-star { width: 44px; height: 44px; }
   .pb-copy-url, .pb-copy-bar .pb-button, .pb-tag-form .pb-input, .pb-tag-form .pb-button { height: 44px; }
-  .pb-share-person { min-height: 56px; }
   .pb-share-remove { width: 44px; height: 44px; }
   .pb-detail .pb-button, .pb-connect .pb-button, .pb-share-panel .pb-button, .pb-share-page .pb-button { min-height: 44px; }
   .pb-share-panel .pb-icon-button { min-width: 44px; }
@@ -966,8 +963,6 @@ export const MANAGEMENT_CSS = `
 .pb-tag-menu-item[aria-pressed="true"] { font-weight: 600; }
 .pb-tag-menu-gap { flex: none; width: 12px; }
 .pb-tag-menu-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The dashboard sits closer to the header: its three bands carry the page, so the gap above them is one band token. */
-.pb-main:has(.pb-toolbar) { padding-top: var(--band-pad); }
 /* Below 560px the buttons drop to icons; the labels stay for screen readers. */
 @media (max-width: 559px) {
   .pb-toolbar-right { gap: var(--space-1); }
@@ -1047,7 +1042,7 @@ export const MANAGEMENT_CSS = `
 @media (max-width: 480px) { .pb-upload-row { grid-template-columns: minmax(0, 1fr) auto; } .pb-upload-size { display: none; } }
 
 /* Viewer */
-.pb-viewer { display: grid; gap: var(--space-3); min-width: 0; }
+.pb-viewer { display: grid; gap: var(--band-gap); min-width: 0; }
 .pb-viewer-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-1) var(--space-3); min-width: 0; }
 .pb-viewer-title { display: flex; align-items: center; gap: var(--space-2); min-width: 0; grid-column: 1; }
 .pb-viewer-title h1 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-24); line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
@@ -1056,7 +1051,7 @@ export const MANAGEMENT_CSS = `
 .pb-pager-link { display: inline-flex; align-items: center; gap: 2px; min-height: var(--control-md); padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); color: var(--foreground); font-size: var(--text-13); font-weight: 500; text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { a.pb-pager-link:hover { background: var(--surface-2); border-color: var(--border-strong); } }
 .pb-pager-off { color: var(--muted-foreground); opacity: 0.55; }
-.pb-viewer-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; min-width: 0; }
+.pb-viewer-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-items: start; min-width: 0; }
 @media (min-width: 1024px) { .pb-viewer-grid { grid-template-columns: minmax(0, 1fr) 360px; } }
 .pb-stage { min-width: 0; }
 .pb-stage-frame { position: relative; display: grid; gap: var(--space-2); min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); }
@@ -1085,9 +1080,9 @@ export const MANAGEMENT_CSS = `
 .pb-tree { width: 100%; max-width: 420px; margin: var(--space-2) 0 0; padding: var(--space-3); list-style: none; text-align: left; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); font-size: 12px; line-height: 1.7; }
 .pb-tree-row { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: calc(var(--depth, 0) * 14px); }
 .pb-tree-row[data-depth="1"] { --depth: 1; } .pb-tree-row[data-depth="2"] { --depth: 2; } .pb-tree-row[data-depth="3"] { --depth: 3; } .pb-tree-row[data-depth="4"] { --depth: 4; }
-.pb-inspector { display: grid; gap: var(--space-4); min-width: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow-card); }
-.pb-insp-body { display: grid; gap: var(--space-4); min-width: 0; }
-.pb-inspector [role="tabpanel"] { display: grid; gap: var(--space-4); min-width: 0; padding-top: var(--space-4); }
+.pb-inspector { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow-card); }
+.pb-insp-body { display: grid; gap: var(--space-3); min-width: 0; }
+.pb-inspector [role="tabpanel"] { display: grid; gap: var(--space-3); min-width: 0; padding-top: var(--space-3); }
 .pb-insp-section { display: grid; gap: var(--space-2); min-width: 0; }
 .pb-insp-section > h2 { margin: 0; color: var(--muted-foreground); font-size: var(--text-12); font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
 .pb-insp-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -1113,7 +1108,6 @@ export const MANAGEMENT_CSS = `
   .pb-viewer-pager { grid-column: 1; grid-row: auto; }
   .pb-pager-link { flex: 1; justify-content: center; }
   .pb-viewer-title h1 { font-size: var(--text-20); line-height: 28px; }
-  .pb-inspector { padding: var(--space-3); }
   .pb-player { max-height: 60dvh; }
 }
 @media (max-height: 420px) and (orientation: landscape) {
@@ -1124,6 +1118,12 @@ export const MANAGEMENT_CSS = `
   .pb-site-frame { height: 72dvh; }
   /* A longer link (a five digit port, a 12 character ref) still fits whole on the folded phone. */
   .pb-copy-url { font-size: var(--text-13); }
+}
+/* Compact rhythm: a phone, a folded phone or a short landscape screen. Last, so it wins over the desktop gaps above. */
+@media (max-height: 420px) and (orientation: landscape) { .pb-detail-title h1 { font-size: 18px; line-height: 24px; } }
+@media ${COMPACT} {
+  .pb-card-pad { padding: var(--space-3); }
+  .pb-stack, .pb-detail, .pb-detail-grid, .pb-detail-main, .pb-detail-rail, .pb-connect-grid, .pb-connect-main, .pb-connect-aside { gap: var(--band-gap); }
 }
 /* The pressed segment shows on the thumb: five Sort segments have no room for a check as well. */
 .pb-display-panel .pb-segmented .pb-icon { display: none; }

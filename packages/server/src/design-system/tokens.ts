@@ -111,7 +111,6 @@ const SHARED = `
   --control-md: 36px;
   --control-lg: 40px;
   --header-h: 56px;
-  --subnav-h: 40px;
   --band-pad: var(--space-2);
   --band-gap: var(--space-2);
   --group-h: 28px;
@@ -165,7 +164,7 @@ export const DESIGN_SYSTEM_CSS = /* @__PURE__ */ "".concat(
   ` }
 /* Up to 1024px is tablet class: touch sizes do not depend on how the browser reports its pointer. */
 @media (pointer: coarse), (max-width: 1024px) {
-  :root { --control-sm: 44px; --control-md: 44px; --control-lg: 44px; --header-h: 48px; --subnav-h: 44px; }
+  :root { --control-sm: 44px; --control-md: 44px; --control-lg: 44px; --header-h: 48px; }
 }
 /* A mouse row may be 40px, the compact floor; touch and tablet keep 44px. */
 @media (hover: hover) and (pointer: fine) and (min-width: 1025px) { :root { --row-h: 40px; } }
@@ -371,9 +370,11 @@ body {
   .pb-breadcrumb li:nth-last-child(2) > .pb-icon:first-child { display: none; }
   .pb-breadcrumb li:nth-last-child(2) { flex: 0 1 auto; max-width: 72%; }
 }
+/* A phone shows one link, back to the parent: the page's own h1 already names the current page. */
 @media (max-width: 479px) {
-  .pb-breadcrumb li:not(:last-child) { display: none; }
-  .pb-breadcrumb li:last-child > .pb-icon:first-child { display: none; }
+  .pb-breadcrumb li:not(:nth-last-child(2)) { display: none; }
+  .pb-breadcrumb li:nth-last-child(2) { max-width: 100%; }
+  .pb-breadcrumb li:nth-last-child(2) > a::before { content: "‹" / ""; margin-right: 6px; }
 }
 
 /* Empty state, skeleton */
@@ -629,9 +630,7 @@ body {
 .pb-mark { display: inline-flex; color: var(--foreground); text-decoration: none; }
 .pb-mark svg { flex: none; width: 24px; height: 24px; }
 .pb-mark-letter { stroke: var(--background); }
-/* 12px gap plus 4px: a truncated breadcrumb keeps a 16px gutter before the search pill. */
-.pb-header-crumbs { flex: 1; min-width: 0; overflow: hidden; margin-right: var(--space-1); }
-.pb-header-actions { display: flex; align-items: center; gap: var(--space-2); }
+.pb-header-actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
 .pb-command-trigger {
   color: var(--muted-foreground); width: 200px; justify-content: space-between;
   border-color: var(--border); border-radius: 999px; background: var(--surface-2);
@@ -654,22 +653,21 @@ body {
   }
   .pb-command-trigger .pb-command-label, .pb-command-trigger .pb-kbd, :root[data-platform="mac"] .pb-command-trigger .pb-kbd-mac { display: none; }
 }
-.pb-subnav > .pb-container { display: flex; gap: var(--space-4); overflow-x: auto; scrollbar-width: none; }
+/* The section links live in the one header bar, after the mark, and fill the space up to the actions. */
+.pb-subnav { display: flex; align-items: stretch; flex: 1; min-width: 0; height: 100%; gap: var(--space-1); overflow-x: auto; scrollbar-width: none; }
 .pb-subnav a {
-  position: relative; display: inline-flex; align-items: center; height: var(--subnav-h); color: var(--muted-foreground);
-  text-decoration: none; font-size: var(--text-13); font-weight: 500; white-space: nowrap;
+  position: relative; display: inline-flex; align-items: center; justify-content: center; height: 100%; min-width: 44px; padding: 0 6px;
+  color: var(--muted-foreground); text-decoration: none; font-size: var(--text-13); font-weight: 500; white-space: nowrap;
 }
 @media (hover: hover) and (pointer: fine) { .pb-subnav a:hover { color: var(--foreground); } }
 .pb-subnav a[aria-current="page"] { color: var(--foreground); }
 .pb-subnav a[aria-current="page"]::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground);
 }
-/* Top-level pages: the sub-nav lives in the bar, after the mark, and fills the space up to the actions.
-   These follow the .pb-subnav rules so the full-height links win the cascade. */
-.pb-subnav-inline { display: flex; align-items: stretch; flex: 1; min-width: 0; height: 100%; gap: var(--space-1); overflow-x: auto; scrollbar-width: none; }
-.pb-subnav-inline a { height: 100%; min-width: 44px; justify-content: center; padding: 0 6px; }
-@media (min-width: 1025px) and (pointer: fine) { .pb-subnav-inline { gap: var(--space-4); } .pb-subnav-inline a { min-width: 0; padding: 0; } }
-.pb-main { padding-top: var(--space-6); }
-@media (max-width: 700px) { .pb-main { padding-top: var(--space-5); } }
+@media (min-width: 1025px) and (pointer: fine) { .pb-subnav { gap: var(--space-4); } .pb-subnav a { min-width: 0; padding: 0; } }
+/* Every page starts one band below the header. */
+.pb-main { padding-top: var(--band-pad); }
+/* A drill-down page's trail: in flow, one line, and it scrolls away with the content. */
+.pb-page-crumb { margin: 0 0 var(--band-gap); min-width: 0; font-size: var(--text-13); line-height: 20px; }
 `,
 );

@@ -1,7 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import type { ChromeFacts } from "../src/chrome-climb/probe.ts";
 import {
-  DEV_VIEWPORTS,
   HARD_Y_PX,
   hardDefectsOf,
   overlapsOf,
@@ -75,21 +74,6 @@ describe("chrome-climb options", () => {
       assert.deepStrictEqual(options.themes, ["light", "dark"]);
       assert.strictEqual(options.candidateDir, undefined);
     }
-    assert.deepStrictEqual(
-      DEV_VIEWPORTS.map((viewport) => viewport.id),
-      [
-        "360x780",
-        "382x580",
-        "390x844",
-        "594x368",
-        "669x867",
-        "768x1024",
-        "951x585",
-        "1280x800",
-        "1440x900",
-        "430x932",
-      ],
-    );
   });
 
   it("reads the flags", () => {

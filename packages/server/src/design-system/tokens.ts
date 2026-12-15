@@ -655,12 +655,6 @@ body {
   .pb-command-trigger .pb-command-label, .pb-command-trigger .pb-kbd, :root[data-platform="mac"] .pb-command-trigger .pb-kbd-mac { display: none; }
 }
 .pb-subnav > .pb-container { display: flex; gap: var(--space-4); overflow-x: auto; scrollbar-width: none; }
-/* Top-level pages: the sub-nav lives in the bar, after the mark, and fills the space up to the actions. */
-.pb-subnav-inline { display: flex; align-items: stretch; flex: 1; min-width: 0; height: 100%; gap: var(--space-1); overflow-x: auto; scrollbar-width: none; }
-.pb-subnav-inline a { height: 100%; min-width: 44px; justify-content: center; padding: 0 6px; }
-@media (min-width: 1025px) and (pointer: fine) { .pb-subnav-inline { gap: var(--space-4); } .pb-subnav-inline a { min-width: 0; padding: 0; } }
-/* The underline sits on the bar's bottom edge, over its border. */
-.pb-subnav-inline a[aria-current="page"]::after { bottom: -1px; }
 .pb-subnav a {
   position: relative; display: inline-flex; align-items: center; height: var(--subnav-h); color: var(--muted-foreground);
   text-decoration: none; font-size: var(--text-13); font-weight: 500; white-space: nowrap;
@@ -670,6 +664,11 @@ body {
 .pb-subnav a[aria-current="page"]::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--foreground);
 }
+/* Top-level pages: the sub-nav lives in the bar, after the mark, and fills the space up to the actions.
+   These follow the .pb-subnav rules so the full-height links win the cascade. */
+.pb-subnav-inline { display: flex; align-items: stretch; flex: 1; min-width: 0; height: 100%; gap: var(--space-1); overflow-x: auto; scrollbar-width: none; }
+.pb-subnav-inline a { height: 100%; min-width: 44px; justify-content: center; padding: 0 6px; }
+@media (min-width: 1025px) and (pointer: fine) { .pb-subnav-inline { gap: var(--space-4); } .pb-subnav-inline a { min-width: 0; padding: 0; } }
 .pb-main { padding-top: var(--space-6); }
 @media (max-width: 700px) { .pb-main { padding-top: var(--space-5); } }
 `,

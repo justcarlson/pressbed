@@ -175,7 +175,7 @@ export const DESIGN_SYSTEM_CSS = /* @__PURE__ */ "".concat(
 html {
   -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
   background-color: var(--background); min-height: 100%;
-  scroll-padding-top: calc(var(--sticky-top, 97px) + 36px); scroll-padding-bottom: var(--safe-bottom);
+  scroll-padding-top: max(96px, calc(var(--sticky-top, 57px) + 36px)); scroll-padding-bottom: var(--safe-bottom);
 }
 body {
   margin: 0;
@@ -649,6 +649,12 @@ body {
   .pb-command-trigger .pb-command-label, .pb-command-trigger .pb-kbd, :root[data-platform="mac"] .pb-command-trigger .pb-kbd-mac { display: none; }
 }
 .pb-subnav > .pb-container { display: flex; gap: var(--space-4); overflow-x: auto; scrollbar-width: none; }
+/* Top-level pages: the sub-nav lives in the bar, after the mark, and fills the space up to the actions. */
+.pb-subnav-inline { display: flex; align-items: stretch; flex: 1; min-width: 0; height: 100%; gap: var(--space-1); overflow-x: auto; scrollbar-width: none; }
+.pb-subnav-inline a { height: 100%; min-width: 44px; justify-content: center; padding: 0 6px; }
+@media (min-width: 1025px) and (pointer: fine) { .pb-subnav-inline { gap: var(--space-4); } .pb-subnav-inline a { min-width: 0; padding: 0; } }
+/* The underline sits on the bar's bottom edge, over its border. */
+.pb-subnav-inline a[aria-current="page"]::after { bottom: -1px; }
 .pb-subnav a {
   position: relative; display: inline-flex; align-items: center; height: var(--subnav-h); color: var(--muted-foreground);
   text-decoration: none; font-size: var(--text-13); font-weight: 500; white-space: nowrap;

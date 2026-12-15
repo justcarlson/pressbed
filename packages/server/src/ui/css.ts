@@ -5,7 +5,9 @@
  */
 
 export const MANAGEMENT_CSS = `
-:root { --sticky-top: calc(var(--header-h) + var(--subnav-h) + 1px + var(--safe-top)); }
+/* Where sticky page chrome docks: under the one header bar. A drill-down page adds a slim sub-nav row to the header. */
+:root { --sticky-top: calc(var(--header-h) + 1px + var(--safe-top)); }
+:root:has(.pb-header > .pb-subnav) { --sticky-top: calc(var(--header-h) + var(--subnav-h) + 1px + var(--safe-top)); }
 .pb-kbd-mac { display: none; }
 /* :where() keeps the platform switch at one class of specificity, so a media query that hides a
    shortcut badge (a phone, a touch screen) always wins over it. */

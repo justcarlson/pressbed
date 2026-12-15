@@ -204,6 +204,9 @@ export const shell = <C extends ReadonlyArray<unknown>>(
       ...(typeof crumb === "string" ? [{ label: crumb }] : crumb),
     ],
     homeHref: `${pathPrefix(chrome.baseUrl)}/dashboard`,
+    // Top-level pages carry a string crumb: the sub-nav replaces it, inside the one header bar.
+    // Drill-down pages carry a trail, so they keep it and a slim sub-nav row below.
+    subnavInline: typeof crumb === "string",
     onCommand: Msg.OpenedPalette(),
     account: [themeToggle(h), accountMenu(h, chrome, model)],
     subnav: NAVS.map((nav) => ({

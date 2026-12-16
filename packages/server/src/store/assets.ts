@@ -36,6 +36,7 @@ import {
 } from "./drafts.ts";
 import type { DraftsCtx } from "./drafts.ts";
 import { enqueueJobs, indexNames, stepsFor } from "./ingest-queue.ts";
+import { listGrants } from "./sharing.ts";
 import type { GrantInput } from "./upsert.ts";
 import type { Doc } from "./util.ts";
 import {
@@ -769,6 +770,56 @@ export const purgeDraft = (
     }),
   );
 
+interface DeletedDraftRow {
+  readonly account_id: string;
+  readonly slug: string | null;
+  readonly title: string | null;
+  readonly visibility: string | null;
+  readonly workspace: string | null;
+  readonly artifact_type: string | null;
+}
+
+/**
+ * Append a `draft.delete` event for an artifact draft, with the access it held (owner, visibility,
+ * workspace, type and every grant). It reads the grants first, so the snapshot is never empty by
+ * the time `draft_grants` is cleared. A plain file draft has no artifact history and records none.
+ * It runs inside the caller's transaction, so the snapshot and the delete commit together.
+ */
+const recordDeletion = (db: Db, draftId: string): Effect.Effect<void, StorageError> =>
+  Effect.gen(function* () {
+    const row = yield* db.get<DeletedDraftRow>(
+      "SELECT account_id, slug, title, visibility, workspace, artifact_type FROM drafts" +
+        " WHERE draft_id = ?",
+      [draftId],
+    );
+    if (row === undefined || row.artifact_type === null) {
+      return;
+    }
+    const grants = yield* listGrants(db, draftId);
+    // `artifact_events.created_at` is Unix milliseconds, as `logEvent` writes it.
+    const now = yield* Clock.currentTimeMillis;
+    yield* db.run(
+      "INSERT INTO artifact_events (draft_id, kind, path, actor, payload_json, created_at)" +
+        " VALUES (?, 'draft.delete', NULL, NULL, ?, ?)",
+      [
+        draftId,
+        JSON.stringify({
+          was: {
+            draftId,
+            slug: row.slug,
+            title: row.title,
+            accountId: row.account_id,
+            visibility: row.visibility,
+            workspace: row.workspace,
+            artifactType: row.artifact_type,
+            grants,
+          },
+        }),
+        now,
+      ],
+    );
+  });
+
 const removeDraft = (
   ctx: DraftsCtx,
   limits: ContentLimits,
@@ -788,6 +839,8 @@ const removeDraft = (
             " UNION SELECT sha256 FROM draft_derivatives WHERE draft_id = ?",
           [draftId, draftId, draftId],
         )).map((row) => row.sha256);
+        // The access a draft had must outlive it: record who could reach it BEFORE the grant rows go.
+        yield* recordDeletion(ctx.db, draftId);
         yield* Effect.forEach(
           [
             "DELETE FROM draft_search WHERE draft_id = ?",

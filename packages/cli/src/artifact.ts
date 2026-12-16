@@ -17,6 +17,8 @@ import {
   ArtifactNotFound,
 } from "@pressbed/artifact-docs";
 import * as contracts from "@pressbed/artifact-docs/contracts";
+import * as chatContracts from "@pressbed/agent-chat/contracts";
+import * as commentContracts from "@pressbed/comments/contracts";
 import { Authorize, implement, InvalidInput, toCommand } from "@pressbed/capability";
 import type {
   AnyContract,
@@ -145,6 +147,8 @@ const implemented = <C extends AnyContract>(target: Target, contract: C): Capabi
 
 const withPath = { positional: ["ref", "path"] } as const;
 const withRef = { positional: ["ref"] } as const;
+const withId = { positional: ["ref", "id"] } as const;
+const withSid = { positional: ["ref", "sid"] } as const;
 
 /** One command per contract. */
 const commandsFor = (target: Target) => [
@@ -164,10 +168,55 @@ const commandsFor = (target: Target) => [
   toCommand(implemented(target, contracts.artifactCheckpoint), { name: "checkpoint", ...withRef }),
 ];
 
+/** `pressbed artifact comment ...`: signed comment threads. */
+const commentCommands = (target: Target) =>
+  Command.make("comment").pipe(
+    Command.withDescription("Read and write the signed comment threads of an artifact."),
+    Command.withSubcommands([
+      toCommand(implemented(target, commentContracts.commentList), { name: "list", ...withRef }),
+      toCommand(implemented(target, commentContracts.commentCreate), {
+        name: "create",
+        ...withRef,
+      }),
+      toCommand(implemented(target, commentContracts.commentReply), { name: "reply", ...withId }),
+      toCommand(implemented(target, commentContracts.commentResolve), {
+        name: "resolve",
+        ...withId,
+      }),
+      toCommand(implemented(target, commentContracts.commentSendAgent), {
+        name: "send-agent",
+        ...withId,
+      }),
+      toCommand(implemented(target, commentContracts.commentDelete), {
+        name: "delete",
+        ...withId,
+      }),
+    ]),
+  );
+
+/** `pressbed artifact chat ...`: the owner's agent chats. */
+const chatCommands = (target: Target) =>
+  Command.make("chat").pipe(
+    Command.withDescription("Talk to the artifact's agent. Chats belong to the owner alone."),
+    Command.withSubcommands([
+      toCommand(implemented(target, chatContracts.chatList), { name: "list", ...withRef }),
+      toCommand(implemented(target, chatContracts.chatGet), { name: "get", ...withSid }),
+      toCommand(implemented(target, chatContracts.chatCreate), { name: "create", ...withRef }),
+      toCommand(implemented(target, chatContracts.chatReply), { name: "reply", ...withSid }),
+      toCommand(implemented(target, chatContracts.chatRetry), { name: "retry", ...withSid }),
+    ]),
+  );
+
 const rootFor = (target: Target) =>
   Command.make("artifact").pipe(
-    Command.withDescription("Create and change artifacts, their files and their documents."),
-    Command.withSubcommands(commandsFor(target)),
+    Command.withDescription(
+      "Create and change artifacts, their files, documents, comments and agent chats.",
+    ),
+    Command.withSubcommands([
+      ...commandsFor(target),
+      commentCommands(target),
+      chatCommands(target),
+    ]),
   );
 
 /** `--base-url VALUE` is read by the dispatcher; the command line library never sees it. */

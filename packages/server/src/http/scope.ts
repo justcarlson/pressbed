@@ -8,8 +8,8 @@
  *   key reaches a write tool and this table refuses the write.
  * - `worker`: the ingest routes and nothing else.
  * - `node`: an agent machine. It reads its identity, capabilities, events and artifacts, sends
- *   a heartbeat, writes comment and chat documents, and asks for a turn token. It reads no
- *   draft, writes no other document, and shares, deletes or ingests nothing.
+ *   a heartbeat, reports a comment's or a chat's agent state, and asks for a turn token. It reads
+ *   no draft, writes no document, and shares, deletes or ingests nothing.
  *
  * `GET /api/ingest/status` is the one ingest route that the `ro`, `rw` and `worker` scopes may
  * read. A `node` key and an unknown scope may not.
@@ -24,8 +24,6 @@ const under = (path: string, prefix: string): boolean =>
   path === prefix || path.startsWith(`${prefix}/`);
 
 const isRead = (method: string): boolean => method === "GET" || method === "HEAD";
-
-const isWrite = (method: string): boolean => method === "PUT" || method === "PATCH";
 
 const READ_PREFIXES = ["/api/drafts", "/api/a", "/api/v2", "/d", "/f"] as const;
 const READ_PATHS = ["/api/me", "/api/whoami"] as const;
@@ -44,8 +42,8 @@ const NODE_READ_PATHS = [
   "/api/events/poll",
 ] as const;
 
-/** `/api/a/<artifact>/d/<collection>/<id>` with exactly one id segment. */
-const artifactDocPath = (path: string, collection: string): boolean => {
+/** `/api/a/<artifact>/<collection>/<id>/<action>` with exactly one id segment. */
+const artifactActionPath = (path: string, collection: string, action: string): boolean => {
   const parts = path.split("/");
   return (
     parts.length === 7 &&
@@ -53,9 +51,9 @@ const artifactDocPath = (path: string, collection: string): boolean => {
     parts[1] === "api" &&
     parts[2] === "a" &&
     parts[3] !== "" &&
-    parts[4] === "d" &&
-    parts[5] === collection &&
-    parts[6] !== ""
+    parts[4] === collection &&
+    parts[5] !== "" &&
+    parts[6] === action
   );
 };
 
@@ -75,8 +73,11 @@ const turnTokenPath = (path: string): boolean => {
 const nodeAllows = (method: string, path: string): boolean =>
   (isRead(method) &&
     ((NODE_READ_PATHS as ReadonlyArray<string>).includes(path) || under(path, "/api/a"))) ||
-  (method === "POST" && (path === "/api/machines/heartbeat" || turnTokenPath(path))) ||
-  (isWrite(method) && (artifactDocPath(path, "_comments") || artifactDocPath(path, "_chats")));
+  (method === "POST" &&
+    (path === "/api/machines/heartbeat" ||
+      turnTokenPath(path) ||
+      artifactActionPath(path, "comments", "agent") ||
+      artifactActionPath(path, "chat", "reply")));
 
 /**
  * A path the table can judge: it starts with a slash, has no empty or backslash segment, and every

@@ -10,6 +10,7 @@
 import { artifactDocsCartridge } from "@pressbed/artifact-docs";
 import { agentChatCartridge } from "@pressbed/agent-chat";
 import { commentsCartridge } from "@pressbed/comments";
+import { exportStaticCartridge } from "@pressbed/export-static/cartridge";
 import {
   ArtifactConflict,
   ArtifactFault,
@@ -849,6 +850,16 @@ export const destroyArtifactCartridge = (env: HostEnv, disposition: Disposition)
 /** Destroy the realtime cartridge: delete its event, meta and machine rows. Never a table. */
 export const destroyEventsCartridge = (env: HostEnv, disposition: Disposition) =>
   destroyCartridgeOf(env, eventsCartridge(disposition));
+
+/**
+ * The static-export cartridge owns no table and no row: it offers one CLI-only capability, so its
+ * destroy hook has nothing to purge. The host still runs it in a transaction, like the artifact one.
+ */
+export const destroyStaticExportCartridge = (env: HostEnv, disposition: Disposition) =>
+  Effect.mapError(
+    env.store.db.tx(destroyCartridge(exportStaticCartridge(disposition), purgeFor(env.store.db))),
+    (): ArtifactFault => fault(),
+  );
 
 // --- Running and refusing ----------------------------------------------------------------------
 

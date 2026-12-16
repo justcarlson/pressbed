@@ -75,6 +75,22 @@ describe("pressbed-ui bundle", () => {
     }),
   );
 
+  it.effect("bundles for postplan: one file that loads nothing from outside, same on a rerun", () =>
+    Effect.gen(function* () {
+      const linked = clean.replace(
+        "</head>",
+        '<link rel="stylesheet" href="https://cdn.example.test/x.css"></head>',
+      );
+      const result = yield* run(["bundle", "-", "--target", "postplan"], linked);
+      assert.strictEqual(result.code, 0);
+      assert.strictEqual(result.stdout, bundle(linked, "postplan")[0]);
+      assert.notInclude(result.stdout, "cdn.example.test");
+      assert.include(result.stdout, 'http-equiv="Content-Security-Policy"');
+      assert.include(result.stdout, "connect-src 'none'");
+      assert.strictEqual(bundle(result.stdout, "postplan")[0], result.stdout);
+    }),
+  );
+
   it.effect("accepts the pressbed-ui meta alias", () =>
     Effect.gen(function* () {
       const aliased = clean.replace("tailplan-ui", "pressbed-ui");

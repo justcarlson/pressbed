@@ -1,0 +1,35 @@
+{
+  "name": "@pressbed/export-static",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pressbed export-static cartridge: scrubbed static site exports, a single-file postplan target, a PDF 1.4 builder and the visual save machine",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./contracts": "./src/contracts.ts",
+    "./postplan": "./src/postplan-export.ts",
+    "./pdf": "./src/pdf.ts",
+    "./capture": "./src/capture.ts",
+    "./machine": "./src/visual-save-machine.ts",
+    "./cartridge": "./src/cartridge.ts",
+    "./site": "./src/site-export.ts",
+    "./site-github": "./src/site-github.ts",
+    "./zip": "./src/zip.ts"
+  },
+  "dependencies": {
+    "@pressbed/capability": "workspace:*",
+    "@xstate/effect": "1.0.0-beta.5",
+    "effect": "4.2.0",
+    "parse5": "8.1.1",
+    "xstate": "6.0.0-beta.12"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.2.0",
+    "@pressbed/core": "workspace:*",
+    "@pressbed/public-share": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

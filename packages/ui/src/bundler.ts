@@ -8,6 +8,7 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { Option, Predicate } from "effect";
+import { flattenSingleHtml } from "@pressbed/export-static/postplan";
 import { listDir, readText, UI_DIR } from "./assets.ts";
 import * as S from "./color/solve.ts";
 import * as T from "./color/tokens.ts";
@@ -15,7 +16,11 @@ import { HtmlParser, RCDATA_CONTENT_ELEMENTS, VOID_ELEMENTS, type Attrs } from "
 import { PY_SPACE, pyRound, pyStrip } from "./py.ts";
 
 export const UI_VERSION = "1.0.0";
-export const TARGETS = ["standalone", "t3-embed"] as const;
+/**
+ * `postplan` is `standalone` flattened to one self-contained file: external links go, and the
+ * page carries a meta CSP that lets nothing load from outside.
+ */
+export const TARGETS = ["standalone", "t3-embed", "postplan"] as const;
 export type Target = (typeof TARGETS)[number];
 
 /** The meta names that opt a page in: the Pressbed name and the legacy Tailplan name. */
@@ -812,7 +817,7 @@ export class Composer {
 
   wants(condition: Condition): boolean {
     if (condition.kind === "always") return true;
-    if (condition.kind === "standalone") return this.target === "standalone";
+    if (condition.kind === "standalone") return this.target !== "t3-embed";
     if (condition.kind === "island") return this.f.contexts.length > 0 || this.f.modes.size > 0;
     if (condition.kind === "slot") return condition.values.some((v) => this.f.slots.has(v));
     return condition.values.some((v) => this.f.attrs.has(v));
@@ -873,6 +878,8 @@ export interface BundleMeta {
 }
 
 const DOCTYPE_RE = new RegExp(`^(?:${WS}|<!--.*?-->)*<!doctype[^>]*>`, "is");
+const NO_FILES: ReadonlyMap<string, Uint8Array> = new Map();
+
 const utf8Length = (text: string): number => Buffer.byteLength(text, "utf8");
 
 /**
@@ -890,7 +897,7 @@ export const bundle = (
   const style = `<style id="tp-ui" data-tailplan-ui="${UI_VERSION}">${css}</style>`;
   const [kind, ident, pinned] = composer.ctx(ROOT);
   let metas = "";
-  if (target === "standalone" && !features.themeColor) {
+  if (target !== "t3-embed" && !features.themeColor) {
     const colors = T.themeColor(kind, ident);
     const forced =
       pinned ??
@@ -904,7 +911,8 @@ export const bundle = (
   const anchor = features.firstStyle ?? features.headEnd ?? features.headOpen ?? features.htmlOpen;
   const doctype = DOCTYPE_RE.exec(source);
   const at = anchor ?? (doctype === null ? 0 : doctype[0].length);
-  const out = source.slice(0, at) + metas + style + source.slice(at);
+  const stamped = source.slice(0, at) + metas + style + source.slice(at);
+  const out = target === "postplan" ? flattenSingleHtml(stamped, "index.html", NO_FILES) : stamped;
   const rootAccent = composer.rootAccent;
   let uiAccent: string;
   if (Predicate.isNotUndefined(rootAccent)) {

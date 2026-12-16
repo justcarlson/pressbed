@@ -96,3 +96,6 @@ export const PATH_OPS: ReadonlyArray<AllowedOp> = [
 
 export const HELLO = "pressbed:hello";
 export const PORT = "pressbed:port";
+
+/** The shell asks the frame's capture helper (`shot.js`) for pixels with this message type. */
+export const SHOT = "pressbed:shot";

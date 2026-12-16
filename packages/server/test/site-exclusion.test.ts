@@ -1,7 +1,7 @@
 /**
  * An artifact is served only through a frame lease. Every other way to its bytes answers 404: a
- * site link, a bare ref, the raw route, the ZIP archive, a plain API read. A plain site stays as it
- * was, and `/s/` also refuses a trashed draft and a link that predates a revoking edit.
+ * site link, a bare ref, the raw route, a plain derivative, a plain API read. The ZIP archive of an
+ * artifact is a scrubbed static export. A plain site stays as it was, and `/s/` also refuses a trashed draft and a link that predates a revoking edit.
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
@@ -73,6 +73,31 @@ const commit = (
 
 const siteGet = (server: Running, path: string, headers: Record<string, string> = {}) =>
   send(server, path, { site: true, token: null, accept: "*/*", headers });
+
+interface ZipEntry {
+  readonly path: string;
+  readonly data: Uint8Array;
+}
+
+/** Read a stored ZIP through its central directory, as any unzip tool does. */
+const readZip = (zip: Uint8Array): ReadonlyArray<ZipEntry> => {
+  const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+  const end = zip.byteLength - 22;
+  assert.strictEqual(view.getUint32(end, true), 0x06054b50, "end of central directory");
+  let at = view.getUint32(end + 16, true);
+  const out: Array<ZipEntry> = [];
+  for (let index = 0; index < view.getUint16(end + 10, true); index += 1) {
+    const size = view.getUint32(at + 24, true);
+    const nameLength = view.getUint16(at + 28, true);
+    const offset = view.getUint32(at + 42, true);
+    const path = new TextDecoder().decode(zip.subarray(at + 46, at + 46 + nameLength));
+    const start =
+      offset + 30 + view.getUint16(offset + 26, true) + view.getUint16(offset + 28, true);
+    out.push({ path, data: zip.subarray(start, start + size) });
+    at += 46 + nameLength;
+  }
+  return out;
+};
 
 const signIn = (server: Running) =>
   Effect.gen(function* () {
@@ -150,6 +175,19 @@ describe("artifact exclusion", () => {
         const server = yield* Server;
         const art = yield* commit(server, "page");
         const plain = yield* commit(server, undefined);
+        // A leftover derivative: the plain twin serves it, the artifact must not.
+        for (const id of [art.id, plain.id]) {
+          yield* sql(
+            server,
+            "INSERT INTO draft_derivatives (draft_id, version, kind, sha256, mime_type, size_bytes," +
+              " created_at) VALUES (?, 1, 'site_shot', ?, 'image/png', ?, 1)",
+            [id, sha256(bytesOf(BODY)), bytesOf(BODY).length],
+          );
+        }
+        assert.strictEqual(
+          (yield* send(server, `/f/${plain.id}/derivatives/site_shot`, { accept: "*/*" })).status,
+          200,
+        );
 
         // The twin proves the routes work: a plain site serves on each of them.
         const plainUrl = String(plain.made.body["siteUrl"]);
@@ -178,8 +216,14 @@ describe("artifact exclusion", () => {
         assert.notStrictEqual(bareFile.status, 200);
         assert.isUndefined(bareFile.headers["location"]);
 
-        // `/f/<ref>/raw`, `/f/<ref>/archive` and a non-browser `/f/<ref>`.
-        for (const path of [`/f/${art.id}/raw`, `/f/${art.id}/archive`, `/f/${art.id}`]) {
+        // `/f/<ref>/raw`, a plain derivative and a non-browser `/f/<ref>`. The archive of an
+        // artifact is a scrubbed export, covered in "downloads an artifact as a scrubbed export".
+        for (const path of [
+          `/f/${art.id}/raw`,
+          `/f/${art.id}`,
+          `/f/${art.id}/derivatives/thumb`,
+          `/f/${art.id}/derivatives/site_shot`,
+        ]) {
           for (const method of ["GET", "HEAD"]) {
             const res = yield* send(server, path, { accept: "*/*", method });
             assert.strictEqual(res.status, 404, `${method} ${path}`);
@@ -196,6 +240,72 @@ describe("artifact exclusion", () => {
           headers: { Range: "bytes=0-5" },
         });
         assert.strictEqual(ranged.status, 404);
+      }),
+    );
+
+    it.effect("downloads an artifact as a scrubbed export, never as its raw store", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const art = yield* commit(server, "page");
+        const sha = sha256(bytesOf(BODY));
+        // Server-owned folders a later version of the draft may hold, and a mix of documents.
+        for (const path of [
+          "_comments/c1.json",
+          "_chats/t1.json",
+          "_snapshot/s1.json",
+          "users/u1/state.json",
+        ]) {
+          yield* sql(
+            server,
+            "INSERT INTO draft_assets (draft_id, version, rel_path, sha256, size_bytes, mime_type)" +
+              " VALUES (?, 1, ?, ?, ?, NULL)",
+            [art.id, path, sha, bytesOf(BODY).length],
+          );
+        }
+        for (const [path, body] of [
+          ["notes/public.md", "public-doc-marker"],
+          ["_private/hidden.md", "private-doc-marker"],
+          ["users/u1/mine.md", "user-doc-marker"],
+        ] as const) {
+          yield* sql(
+            server,
+            "INSERT INTO artifact_docs (draft_id, path, rev, body, size_bytes, updated_by, updated_at)" +
+              " VALUES (?, ?, 1, ?, ?, NULL, '2026-01-01T00:00:00.000Z')",
+            [art.id, path, body, body.length],
+          );
+        }
+
+        const got = yield* send(server, `/f/${art.id}/archive`, { accept: "*/*" });
+        assert.strictEqual(got.status, 200);
+        assert.strictEqual(got.headers["content-type"], "application/zip");
+        assert.include(got.headers["content-disposition"] ?? "", "attachment");
+        assert.strictEqual(got.headers["content-length"], String(got.bytes.length));
+        const entries = readZip(got.bytes);
+        const paths = entries.map((entry) => entry.path);
+        assert.includeMembers(paths, ["index.html", "reader.html", "_headers"]);
+        for (const path of paths) {
+          assert.notMatch(path, /^(?:_comments|_chats|_snapshot|users)\//u, path);
+        }
+        const text = entries.map((entry) => new TextDecoder().decode(entry.data)).join("\n");
+        assert.include(text, "public-doc-marker");
+        assert.notInclude(text, "private-doc-marker");
+        assert.notInclude(text, "user-doc-marker");
+
+        const head = yield* send(server, `/f/${art.id}/archive`, { accept: "*/*", method: "HEAD" });
+        assert.strictEqual(head.status, 200);
+        assert.strictEqual(head.headers["content-length"], String(got.bytes.length));
+        assert.strictEqual(head.bytes.length, 0);
+
+        // The postplan target is one HTML page with the same scrub.
+        const page = yield* send(server, `/f/${art.id}/archive?target=postplan`, {
+          accept: "*/*",
+        });
+        assert.strictEqual(page.status, 200);
+        assert.include(page.headers["content-type"] ?? "", "text/html");
+        assert.include(page.headers["content-disposition"] ?? "", ".html");
+        assert.include(page.text, "secret artifact body");
+        assert.notInclude(page.text, "private-doc-marker");
+        assert.notInclude(page.text, "user-doc-marker");
       }),
     );
 
@@ -384,16 +494,31 @@ describe("artifact exclusion", () => {
         assert.notInclude([200], stranger.status);
         assert.notInclude(stranger.text, "<iframe");
 
-        // The reader has no way around the frame: raw and archive stay shut.
-        for (const path of [`/f/${art.id}/raw`, `/f/${art.id}/archive`]) {
-          const res = yield* send(server, path, {
-            accept: "*/*",
-            token: null,
-            proxy: true,
-            headers: READER,
-          });
-          assert.strictEqual(res.status, 404, path);
-        }
+        // The reader has no way around the frame: raw stays shut. The archive is the scrubbed
+        // export, and a stranger gets none of it.
+        const raw = yield* send(server, `/f/${art.id}/raw`, {
+          accept: "*/*",
+          token: null,
+          proxy: true,
+          headers: READER,
+        });
+        assert.strictEqual(raw.status, 404);
+        const archive = yield* send(server, `/f/${art.id}/archive`, {
+          accept: "*/*",
+          token: null,
+          proxy: true,
+          headers: READER,
+        });
+        assert.strictEqual(archive.status, 200);
+        assert.strictEqual(archive.headers["content-type"], "application/zip");
+        const strangerArchive = yield* send(server, `/f/${art.id}/archive`, {
+          accept: "*/*",
+          token: null,
+          proxy: true,
+          headers: { "Tailscale-User-Login": "stranger@example.test" },
+        });
+        assert.notStrictEqual(strangerArchive.status, 200);
+        assert.notInclude(strangerArchive.headers["content-type"] ?? "", "zip");
       }),
     );
 

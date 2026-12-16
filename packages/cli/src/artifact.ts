@@ -27,6 +27,8 @@ import type {
   InputOf,
   OutputOf,
 } from "@pressbed/capability";
+import { exportSiteGithubCapability } from "@pressbed/export-static/site-github";
+import { exportMain, siteGithubHost } from "./artifact-export.ts";
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, isRec, jsonOf, rstripSlash, strOf } from "./base.ts";
 import type { Ctx, Rec } from "./base.ts";
 import { bodyText, sendJson } from "./http.ts";
@@ -166,6 +168,8 @@ const commandsFor = (target: Target) => [
   toCommand(implemented(target, contracts.artifactDocPatch), { name: "doc-patch", ...withPath }),
   toCommand(implemented(target, contracts.artifactDocDelete), { name: "doc-delete", ...withPath }),
   toCommand(implemented(target, contracts.artifactCheckpoint), { name: "checkpoint", ...withRef }),
+  // CLI only: it needs `git`, `gh` and the person's own GitHub login, so no HTTP or MCP route has it.
+  toCommand(exportSiteGithubCapability, { name: "site-github", ...withRef }),
 ];
 
 /** `pressbed artifact comment ...`: signed comment threads. */
@@ -249,6 +253,8 @@ export const artifactMain = (
     return Effect.succeed(EXIT_USAGE);
   }
   const args = withoutBaseUrl(argv);
+  // `export` saves a file, so it is a plain command, not a contract call.
+  if (args[0] === "export") return exportMain(ctx, { baseUrl, key }, args.slice(1));
   const wantsJson = args.includes("--json");
   const run = Effect.gen(function* () {
     const real = yield* Stdio.Stdio;
@@ -256,6 +262,7 @@ export const artifactMain = (
       Command.run({ version: "0.0.0" }),
       Effect.provideService(Stdio.Stdio, { ...real, args: Effect.succeed(args) }),
       Effect.provide(Authorize.allowAll),
+      Effect.provide(siteGithubHost({ baseUrl, key })),
     );
     return EXIT_OK;
   });

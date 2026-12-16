@@ -5,11 +5,14 @@
  * is a stream, and a `Range` header (RFC 9110) gives `206` or `416`. A safe type shows inline; every
  * other type downloads in a sandbox, so an uploaded page can never run in this origin.
  */
-import { Effect } from "effect";
+import { buildPostplanHtml } from "@pressbed/export-static/postplan";
+import { buildSiteZip } from "@pressbed/export-static/site";
+import { Effect, Result } from "effect";
 import { blobKey } from "../store/blob-store.ts";
 import type { ByteRange } from "../store/blob-store.ts";
 import { draftKind } from "../store/drafts.ts";
 import { isDerivativeKind } from "../store/ingest.ts";
+import { StorageError } from "../store/errors.ts";
 import type { StoreError } from "../store/errors.ts";
 import { asString } from "../store/util.ts";
 import type { Ctx, Early, Header, Reply } from "./context.ts";
@@ -21,6 +24,7 @@ import { matchesEtag, storageUnavailable } from "./reply.ts";
 import { auditView } from "./viewer.ts";
 import { artifactRowOf } from "./frame-lease.ts";
 import { gateDraft, notFoundReply } from "./session.ts";
+import type { Gate } from "./session.ts";
 import { siteLinkOf } from "./site.ts";
 
 export const FILE_ROUTE_RE = /^\/f\/([A-Za-z0-9-]{2,40})(?:\/raw)?$/;
@@ -172,6 +176,90 @@ export const serveFile = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early | S
     () => stop(storageUnavailable()),
   );
 
+/** The most an artifact export holds in memory while it is built. */
+const EXPORT_MAX_BYTES = 256 * 1024 * 1024;
+
+const collect = (stream: ReadableStream<Uint8Array>): Effect.Effect<Uint8Array, StorageError> =>
+  Effect.tryPromise({
+    try: async () => new Uint8Array(await new Response(stream).arrayBuffer()),
+    catch: () => new StorageError({ message: "An artifact file could not be read." }),
+  });
+
+interface DocRow {
+  readonly path: string;
+  readonly body: string;
+}
+
+/**
+ * The download of an interactive artifact: a static export built in memory. It holds the files of
+ * the latest version and the public documents, never a snapshot, a comment, a chat or a user's
+ * private document. The export module drops those again, so the SQL filter is not the only gate.
+ */
+const serveArtifactExport = (
+  ctx: Ctx,
+  ref: string,
+  gate: Gate,
+  listed: ReadonlyArray<{
+    readonly path: string;
+    readonly sha256: string;
+    readonly sizeBytes: number;
+  }>,
+): Effect.Effect<Reply, Early | StoreError> =>
+  Effect.gen(function* () {
+    const { store } = ctx.shared;
+    const { draft, identity, source } = gate;
+    const draftId = String(draft["draftId"]);
+    const tooLarge = {
+      status: 413,
+      headers: [["Content-Type", "text/plain; charset=utf-8"]],
+      body: bytes("This artifact is too large to download as one ZIP."),
+    } satisfies Reply;
+    if (listed.reduce((sum, file) => sum + file.sizeBytes, 0) > EXPORT_MAX_BYTES) {
+      return tooLarge;
+    }
+    const files: Array<{ readonly path: string; readonly bytes: Uint8Array }> = [];
+    for (const file of listed) {
+      const stream = yield* store.blobs.getStream(blobKey(file.sha256), undefined);
+      if (stream === undefined) {
+        return yield* new StorageError({ message: "An artifact file is unavailable." });
+      }
+      files.push({ path: file.path, bytes: yield* collect(stream) });
+    }
+    const docs = yield* store.db.all<DocRow>(
+      "SELECT path, body FROM artifact_docs WHERE draft_id = ?" +
+        " AND path NOT LIKE '\\_%' ESCAPE '\\' AND path NOT LIKE 'users/%' ORDER BY path",
+      [draftId],
+    );
+    const title = asString(draft["title"]) ?? asString(draft["slug"]) ?? ref;
+    const postplan = new URLSearchParams(ctx.query).get("target") === "postplan";
+    const built = postplan
+      ? Result.map(buildPostplanHtml({ title, files, docs }), (html) => bytes(html))
+      : buildSiteZip({ title, files, docs });
+    if (Result.isFailure(built)) {
+      return tooLarge;
+    }
+    const base = asString(draft["slug"]) ?? title;
+    const headers: Array<Header> = [
+      ["Content-Type", postplan ? "text/html; charset=utf-8" : "application/zip"],
+      [
+        "Content-Disposition",
+        dispositionOf("attachment", postplan ? `${base}.html` : `${base}.zip`),
+      ],
+      ["X-Content-Type-Options", "nosniff"],
+      ["Content-Security-Policy", DOWNLOAD_CSP],
+      ["Cross-Origin-Resource-Policy", "same-origin"],
+      ["Cache-Control", "private, no-cache"],
+      ["Content-Length", String(built.success.length)],
+    ];
+    if (ctx.isHead) {
+      return { status: 200, headers, body: new Uint8Array() } satisfies Reply;
+    }
+    if (identity !== undefined) {
+      yield* auditView(ctx, identity, source, draftId, 1, "file");
+    }
+    return { status: 200, headers, body: built.success } satisfies Reply;
+  });
+
 /**
  * Serve a site draft as one ZIP of its files: the Download button and `pressbed get` of a site.
  * It passes the same gate as the page. Any other kind of draft is `404`.
@@ -185,9 +273,8 @@ export const serveSiteArchive = (ctx: Ctx, ref: string): Effect.Effect<Reply, Ea
         return notFoundReply(ctx);
       }
       const draftId = String(draft["draftId"]);
-      // An artifact has no ZIP of its files here: it is read through its shell and its lease.
       const row = yield* artifactRowOf(ctx, draftId);
-      if (row === undefined || row.artifactType !== null) {
+      if (row === undefined) {
         return notFoundReply(ctx);
       }
       const listed = yield* store.listSiteFiles(
@@ -196,6 +283,10 @@ export const serveSiteArchive = (ctx: Ctx, ref: string): Effect.Effect<Reply, Ea
         0,
         MAX_SITE_FILES,
       );
+      if (row.artifactType !== null) {
+        // An artifact is never served as its own files. Its download is a scrubbed static export.
+        return yield* serveArtifactExport(ctx, ref, { draft, identity, source }, listed.files);
+      }
       const files = listed.files.map((file) => ({
         path: file.path,
         sha256: file.sha256,
@@ -242,6 +333,11 @@ export const serveDerivative = (
       const { store } = ctx.shared;
       const gate = yield* gateDraft(ctx, ref.toLowerCase(), false);
       if (!isDerivativeKind(kind) || draftKind(gate.draft) === "doc") {
+        return notFoundReply(ctx);
+      }
+      // An interactive artifact shows no plain derivative, even one left over from before it became one.
+      const row = yield* artifactRowOf(ctx, String(gate.draft["draftId"]));
+      if (row?.artifactType !== null && row?.artifactType !== undefined) {
         return notFoundReply(ctx);
       }
       const found = yield* store.derivativeOf(gate.draft, kind);

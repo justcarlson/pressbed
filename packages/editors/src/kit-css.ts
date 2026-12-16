@@ -297,16 +297,13 @@ const DOC = `
   background: var(--stage, #000);
 }
 
+/* A placeholder drawn over the empty line it names: the controller sets its place and its font. */
 #hint {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  padding: 6px 10px;
-  border-radius: var(--pb-radius);
-  background: var(--surface-popover);
-  box-shadow: var(--shadow-popover);
+  position: absolute;
+  z-index: 1;
   color: var(--muted-foreground);
-  font-size: 12px;
+  opacity: 0.6;
+  white-space: nowrap;
   pointer-events: none;
 }
 #hint[hidden] { display: none; }

@@ -227,9 +227,37 @@ describe("ArtifactEditorSyncMachine graph", () => {
     assert.isAbove(hits.length, 0);
     for (const { after } of hits) {
       assert.strictEqual(phaseOf(after), "conflict");
-      assert.strictEqual(after.context.mineFile, "project/doc-mine.html");
+      // The merge file is claimed only once the write has landed.
+      assert.strictEqual(after.context.mineFile, "");
+      assert.isFalse(after.context.mineFailed);
+      const written = advance(after, { type: "xstate.done.actor", actorId: "mine" });
+      assert.strictEqual(phaseOf(written), "conflict");
+      assert.strictEqual(written.context.mineFile, "project/doc-mine.html");
     }
     assert.deepStrictEqual(Object.keys(inertEnv).sort(), ["save", "writeMine"]);
+  });
+
+  it("flags a merge file that failed to write and stays in conflict", () => {
+    const saving = advance(advance(start(), { type: "EDIT", doc: "mine" }), timeoutEvent);
+    const conflict = advance(saving, stale);
+    const failedWrite = advance(conflict, {
+      type: "xstate.error.actor",
+      actorId: "mine",
+      error: "disk full",
+    });
+    assert.strictEqual(phaseOf(failedWrite), "conflict");
+    assert.strictEqual(failedWrite.status, "active");
+    assert.strictEqual(failedWrite.context.mineFile, "");
+    assert.isTrue(failedWrite.context.mineFailed);
+    assert.strictEqual(failedWrite.context.local, "mine");
+    // Both ways out are still open.
+    const kept = advance(failedWrite, { type: "RESOLVE_MINE", version: 4 });
+    assert.strictEqual(phaseOf(kept), "saving");
+    assert.isFalse(kept.context.mineFailed);
+    const taken = advance(failedWrite, { type: "RESOLVE_THEIRS", version: 4, body: "theirs" });
+    assert.strictEqual(phaseOf(taken), "idle");
+    assert.strictEqual(taken.context.local, "theirs");
+    assert.isFalse(taken.context.mineFailed);
   });
 
   it("rejects EDIT, UNDO and REDO for a reader in every reachable state", () => {
@@ -528,6 +556,8 @@ describe("ArtifactEditorSyncMachine live", () => {
 
       assert.deepStrictEqual(mines, [{ path: "project/plan-mine.html", body: "mine" }]);
       assert.deepStrictEqual(Object.keys(env).sort(), ["save", "writeMine"]);
+      yield* waitFor(actor, (state) => state.context.mineFile !== "", WAIT);
+      assert.strictEqual(actor.getSnapshot().context.mineFile, "project/plan-mine.html");
 
       yield* sendAndAwait(actor, { type: "RESOLVE_MINE", version: 5 });
       yield* waitFor(actor, (state) => state.matches("saving"), WAIT);
@@ -554,6 +584,39 @@ describe("ArtifactEditorSyncMachine live", () => {
       assert.strictEqual(snapshot.context.local, "theirs");
       assert.strictEqual(snapshot.context.base, 3);
       assert.strictEqual(snapshot.context.undo.length, 0);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("stays live in conflict when the merge file cannot be written", () =>
+    Effect.gen(function* refused() {
+      const { env: manual, saves } = yield* manualEnv;
+      const env: SyncEnv = { ...manual, writeMine: () => Effect.fail("disk full") };
+      const intoConflict = Effect.gen(function* open() {
+        const actor = yield* createEffectActor(makeArtifactEditorSyncMachine(env), {
+          input: { doc: "", base: 0, canEdit: true },
+        });
+        yield* sendAndAwait(actor, { type: "EDIT", doc: "mine" });
+        yield* TestClock.adjust("800 millis");
+        yield* waitFor(actor, (state) => state.matches("saving"), WAIT);
+        yield* Deferred.succeed(saves.at(-1)?.done as never, { kind: "stale" });
+        yield* waitFor(actor, (state) => state.context.mineFailed, WAIT);
+        return actor;
+      });
+
+      const keep = yield* intoConflict;
+      assert.strictEqual(keep.getSnapshot().status, "active");
+      assert.isTrue(keep.getSnapshot().matches("conflict"));
+      // The page must not say the text was saved to a file that was never written.
+      assert.strictEqual(keep.getSnapshot().context.mineFile, "");
+      yield* sendAndAwait(keep, { type: "RESOLVE_MINE", version: 5 });
+      yield* waitFor(keep, (state) => state.matches("saving"), WAIT);
+      assert.deepStrictEqual(saves.at(-1)?.input, { body: "mine", base: 5 });
+
+      const take = yield* intoConflict;
+      assert.strictEqual(take.getSnapshot().status, "active");
+      yield* sendAndAwait(take, { type: "RESOLVE_THEIRS", version: 3, body: "theirs" });
+      assert.isTrue(take.getSnapshot().matches("idle"));
+      assert.strictEqual(take.getSnapshot().context.local, "theirs");
     }).pipe(Effect.scoped),
   );
 

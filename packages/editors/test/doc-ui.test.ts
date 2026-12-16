@@ -27,6 +27,31 @@ describe("DocEditor", () => {
       }),
   );
 
+  it.effect("shows the cell and picture tools to a writer and never to a reader", () =>
+    Effect.gen(function* () {
+      const reflect = {
+        kind: "reflect",
+        state: { on: [], block: "p", inCell: true, media: true },
+      } as const;
+      const reader = yield* HtmlScene.make(DocEditor, {});
+      reader.mounted(AttachDoc, {
+        kind: "status",
+        text: "View only",
+        phase: "idle",
+        canEdit: false,
+      });
+      reader.mounted(AttachDoc, reflect);
+      reader.expect(HtmlLocator.role("button", { name: "Remove" })).toBeAbsent();
+      reader.expect(HtmlLocator.role("button", { name: "Add row" })).toBeAbsent();
+
+      const writer = yield* HtmlScene.make(DocEditor, {});
+      writer.mounted(AttachDoc, { kind: "status", text: "Saved", phase: "idle", canEdit: true });
+      writer.mounted(AttachDoc, reflect);
+      writer.click(HtmlLocator.role("button", { name: "Remove" }));
+      writer.expectMount(AttachDoc({ order: { seq: 1, kind: "restyle", name: "delete" } }));
+    }),
+  );
+
   it.effect("turns a press into the next order for the session", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(DocEditor, {});

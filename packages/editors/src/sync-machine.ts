@@ -73,8 +73,10 @@ export interface SyncContext {
   readonly changedSinceSend: boolean;
   /** Consecutive save failures. */
   readonly failures: number;
-  /** The merge file, set while the phase is `conflict`. */
+  /** The merge file, set once the user's text is written there while the phase is `conflict`. */
   readonly mineFile: string;
+  /** The merge file could not be written; the text lives on this page only. */
+  readonly mineFailed: boolean;
 }
 
 /** The merge file for a document: a sibling file in the same artifact. */
@@ -183,6 +185,7 @@ export const makeArtifactEditorSyncMachine = (env: SyncEnv, options: SyncOptions
       changedSinceSend: false,
       failures: 0,
       mineFile: "",
+      mineFailed: false,
     }),
     initial: "idle",
     on: {
@@ -271,7 +274,7 @@ export const makeArtifactEditorSyncMachine = (env: SyncEnv, options: SyncOptions
           onDone: ({ context, event }) => {
             const outcome = event.output;
             if (outcome.kind === "stale") {
-              return { target: "conflict", context: { mineFile } };
+              return { target: "conflict", context: { mineFile: "", mineFailed: false } };
             }
             // A picture written while this save was in flight may have moved the head further.
             const base = Math.max(outcome.version, context.base);
@@ -296,7 +299,14 @@ export const makeArtifactEditorSyncMachine = (env: SyncEnv, options: SyncOptions
                   }
                 : {
                     target: "conflict",
-                    context: { base, remVer: 0, remBody: "", failures: 0, mineFile },
+                    context: {
+                      base,
+                      remVer: 0,
+                      remBody: "",
+                      failures: 0,
+                      mineFile: "",
+                      mineFailed: false,
+                    },
                   };
             }
             return {
@@ -347,7 +357,11 @@ export const makeArtifactEditorSyncMachine = (env: SyncEnv, options: SyncOptions
         invoke: {
           id: "mine",
           src: mineActor,
-          input: ({ context }) => ({ path: context.mineFile, body: context.local }),
+          input: ({ context }) => ({ path: mineFile, body: context.local }),
+          // A merge file that cannot be written must not end the actor: the page keeps the text,
+          // and the two ways out of the conflict stay open.
+          onDone: () => ({ context: { mineFile, mineFailed: false } }),
+          onError: () => ({ context: { mineFile: "", mineFailed: true } }),
         },
         on: {
           EDIT: ({ context, event }) => {
@@ -370,6 +384,8 @@ export const makeArtifactEditorSyncMachine = (env: SyncEnv, options: SyncOptions
               changedSinceSend: false,
               remVer: 0,
               remBody: "",
+              mineFile: "",
+              mineFailed: false,
             },
           }),
           RESOLVE_THEIRS: ({ event }) => ({
@@ -386,6 +402,7 @@ export const makeArtifactEditorSyncMachine = (env: SyncEnv, options: SyncOptions
               changedSinceSend: false,
               failures: 0,
               mineFile: "",
+              mineFailed: false,
             },
           }),
         },

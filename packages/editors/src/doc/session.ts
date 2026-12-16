@@ -86,7 +86,12 @@ export const startDocSession = (
     /** Moves the machine's base. Set once the machine exists. */
     const advance = { to: (_version: number): void => undefined };
 
-    const followTitle = (body: string): Effect.Effect<void> =>
+    /**
+     * A save that landed at `committed` may rename the artifact. The base moves only when the
+     * rename is the very next version: any other number means a collaborator committed in between,
+     * and that commit is unseen, so the next save must still meet it as a stale base.
+     */
+    const followTitle = (body: string, committed: number): Effect.Effect<void> =>
       Effect.gen(function* follow() {
         const heading = headingOf(body);
         if (!names.follows || heading === "" || heading === names.title) {
@@ -98,11 +103,13 @@ export const startDocSession = (
         if (!names.follows) {
           return;
         }
-        const head = yield* bridge.rename(heading);
+        const renamed = yield* bridge.rename(heading);
         names.title = heading;
-        const version = head ?? (yield* bridge.info)?.version;
-        if (version !== undefined) {
-          advance.to(version);
+        if (renamed === committed + 1) {
+          advance.to(renamed);
+        } else {
+          // The bridge did not say, or another commit came first: read the head and let the machine judge.
+          yield* check;
         }
       }).pipe(Effect.ignore);
 
@@ -113,7 +120,9 @@ export const startDocSession = (
           Effect.catch((error) =>
             error.stale ? Effect.succeed<SaveOutcome>({ kind: "stale" }) : Effect.fail(error),
           ),
-          Effect.tap((outcome) => (outcome.kind === "committed" ? followTitle(body) : Effect.void)),
+          Effect.tap((outcome) =>
+            outcome.kind === "committed" ? followTitle(body, outcome.version) : Effect.void,
+          ),
         ),
       writeMine: ({ path, body }) =>
         bridge.info.pipe(
@@ -137,7 +146,11 @@ export const startDocSession = (
           : phase === "saving"
             ? "Saving…"
             : phase === "conflict"
-              ? `Saved elsewhere first. Your text is in ${context.mineFile}.`
+              ? context.mineFile !== ""
+                ? `Saved elsewhere first. Your text is in ${context.mineFile}.`
+                : context.mineFailed
+                  ? "Saved elsewhere first. Your text is on this page only."
+                  : "Saved elsewhere first. Keeping your text aside…"
               : `${canEdit ? "Saved" : "View only"} · v${context.base}`;
       return { kind: "status", text, phase, canEdit };
     };
@@ -152,6 +165,7 @@ export const startDocSession = (
         const dir = video ? "media/" : "img/";
         const bytes = new Uint8Array(yield* Effect.tryPromise(() => file.arrayBuffer()));
         const head = yield* bridge.info;
+        const baseAtRead = actor.getSnapshot().context.base;
         const taken = new Set(
           Array.from(head?.files ?? [], (path) => path.replace(/^project\//u, ""))
             .filter((path) => path.startsWith(dir))
@@ -163,24 +177,37 @@ export const startDocSession = (
           { [`project/${name}`]: { base64: base64Of(bytes) } },
           { base: head?.version ?? 0 },
         );
-        advance.to(written.version);
+        if (
+          head !== undefined &&
+          head.version === baseAtRead &&
+          written.version === head.version + 1
+        ) {
+          // Only the picture moved the head: the document is as the page last saw it.
+          advance.to(written.version);
+        } else {
+          // Someone else committed before the picture did. Their text is unseen, so the base stays
+          // put and the next save meets a stale base; reading the head lets the machine adopt it.
+          yield* check;
+        }
         return name;
       }).pipe(Effect.orElseSucceed(() => undefined));
 
+    /** The body the surface holds, as far as the machine knows. */
+    const shown = { body: first };
+
     const controller = createDocController(host, {
       canEdit,
-      edit: (html) => actor.send({ type: "EDIT", doc: html }),
+      edit: (html) => {
+        shown.body = html;
+        actor.send({ type: "EDIT", doc: html });
+      },
       undo: () => {
         const seq = controller.seq();
-        void send({ type: "UNDO" }).then(() =>
-          controller.replace(actor.getSnapshot().context.local, seq),
-        );
+        void send({ type: "UNDO" }).then(() => draw(seq));
       },
       redo: () => {
         const seq = controller.seq();
-        void send({ type: "REDO" }).then(() =>
-          controller.replace(actor.getSnapshot().context.local, seq),
-        );
+        void send({ type: "REDO" }).then(() => draw(seq));
       },
       upload: (file) => Effect.runPromise(upload(file)),
       report: (state) => report({ kind: "reflect", state }),
@@ -189,6 +216,15 @@ export const startDocSession = (
       },
       ask: (message, initialValue) => window.prompt(message, initialValue),
     });
+    /** Put the machine's document on the surface. Skipped when an edit came since `seq`. */
+    function draw(seq?: number): void {
+      if (seq !== undefined && seq !== controller.seq()) {
+        return;
+      }
+      shown.body = actor.getSnapshot().context.local;
+      controller.replace(shown.body);
+    }
+
     controller.replace(first);
     if (canEdit && initial === undefined) {
       controller.focus();
@@ -199,9 +235,7 @@ export const startDocSession = (
     const remote = (version: number, body: string): Effect.Effect<void> =>
       Effect.promise(() => {
         const seq = controller.seq();
-        return send({ type: "REMOTE_VERSION", version, body }).then(() =>
-          controller.replace(actor.getSnapshot().context.local, seq),
-        );
+        return send({ type: "REMOTE_VERSION", version, body }).then(() => draw(seq));
       });
 
     /** Read the head; carry a newer version to the machine, which decides what to do with it. */
@@ -231,7 +265,15 @@ export const startDocSession = (
 
     // ---- the status
 
-    const subscription = actor.subscribe(() => report(statusOf()));
+    const subscription = actor.subscribe(() => {
+      report(statusOf());
+      // A save that ended beside a newer remote text takes that text without any call from here:
+      // with nothing in flight and nothing typed, the surface must show what the machine holds.
+      const { context, value } = actor.getSnapshot();
+      if (value === "idle" && context.local !== shown.body) {
+        draw();
+      }
+    });
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         subscription.unsubscribe();
@@ -243,15 +285,23 @@ export const startDocSession = (
     const resolve = (choice: "mine" | "theirs"): void => {
       void Effect.runPromise(
         Effect.gen(function* settle() {
+          // A head or a text that cannot be read leaves the conflict as it is: a guess at either
+          // would save over the other side or wipe the page.
           const head = yield* bridge.info;
-          const version = head?.version ?? actor.getSnapshot().context.base;
+          if (head === undefined) {
+            return;
+          }
+          const { version } = head;
           if (choice === "mine") {
             yield* Effect.promise(() => send({ type: "RESOLVE_MINE", version }));
             return;
           }
           const body = yield* bridge.read(DOC_PATH);
-          yield* Effect.promise(() => send({ type: "RESOLVE_THEIRS", version, body: body ?? "" }));
-          controller.replace(actor.getSnapshot().context.local);
+          if (body === undefined) {
+            return;
+          }
+          yield* Effect.promise(() => send({ type: "RESOLVE_THEIRS", version, body }));
+          draw();
         }).pipe(Effect.ignore),
       );
     };

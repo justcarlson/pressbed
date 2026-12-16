@@ -16,6 +16,7 @@ import {
   type EmbedService,
 } from "./embed.ts";
 import { escapeHtml, linesToHtml, looksLikeMarkdown, markdownToHtml } from "./markdown.ts";
+import { sanitizeDocHtml } from "./sanitize.ts";
 import { tidyHtml } from "./tidy.ts";
 
 /** What the bar shows about the caret. */
@@ -250,6 +251,7 @@ export const createDocController = (host: HTMLElement, ports: DocPorts): DocCont
     const target = block();
     const text = target === null ? undefined : HINT[target.tagName];
     const show =
+      canEdit &&
       target !== null &&
       text !== undefined &&
       (target.textContent ?? "") === "" &&
@@ -320,6 +322,9 @@ export const createDocController = (host: HTMLElement, ports: DocPorts): DocCont
   };
 
   const restyle = (how: MediaAction): void => {
+    if (!canEdit) {
+      return;
+    }
     const figure = selected;
     if (figure === null || !figure.isConnected) {
       selectMedia(null);
@@ -534,6 +539,9 @@ export const createDocController = (host: HTMLElement, ports: DocPorts): DocCont
   // ---- the "/" menu: on a line that holds only a slash and a few letters
 
   const found = (): ReadonlyArray<(typeof BLOCKS)[number]> => {
+    if (!canEdit) {
+      return [];
+    }
     const target = block();
     const match =
       target !== null && target.tagName === "P" && collapsed()
@@ -577,7 +585,7 @@ export const createDocController = (host: HTMLElement, ports: DocPorts): DocCont
 
   const choose = (key: string): void => {
     const target = block();
-    if (target === null) {
+    if (!canEdit || target === null) {
       return;
     }
     const range = owner.createRange();
@@ -600,7 +608,7 @@ export const createDocController = (host: HTMLElement, ports: DocPorts): DocCont
 
   /** A paragraph that so far holds only a mark becomes what the mark stands for. */
   const marked = (target: Element | null, only?: ReadonlyArray<string>): boolean => {
-    if (target === null || target.tagName !== "P" || target.parentNode !== doc) {
+    if (!canEdit || target === null || target.tagName !== "P" || target.parentNode !== doc) {
       return false;
     }
     const text = typed(target).toString().replace(/ /gu, " ").trimEnd();
@@ -615,6 +623,9 @@ export const createDocController = (host: HTMLElement, ports: DocPorts): DocCont
   };
 
   on(doc, "input", (event) => {
+    if (!canEdit) {
+      return;
+    }
     changed();
     const target = block();
     const at = anchor();
@@ -671,7 +682,9 @@ export const createDocController = (host: HTMLElement, ports: DocPorts): DocCont
 
   // The browser's own history is not used: the sync machine holds it.
   on(doc, "beforeinput", (event) => {
-    if (event.inputType === "historyUndo") {
+    if (!canEdit) {
+      event.preventDefault();
+    } else if (event.inputType === "historyUndo") {
       event.preventDefault();
       ports.undo();
     } else if (event.inputType === "historyRedo") {
@@ -683,6 +696,9 @@ export const createDocController = (host: HTMLElement, ports: DocPorts): DocCont
   // ---- keys
 
   on(doc, "keydown", (event) => {
+    if (!canEdit) {
+      return undefined;
+    }
     const mod = event.ctrlKey || event.metaKey;
     const target = block();
     const items = menu.hidden ? [] : found();
@@ -791,9 +807,23 @@ export const createDocController = (host: HTMLElement, ports: DocPorts): DocCont
 
   // ---- clicks: a task is ticked by its box, a link followed with Ctrl, a picture selected
 
-  /** The box is drawn to the left of the item. */
-  const onBox = (event: MouseEvent): boolean =>
-    event.target instanceof Element && event.target.matches("li[data-todo]") && event.offsetX < 0;
+  /** Where the box reaches when the item's padding cannot be measured. */
+  const BOX_REACH = 30;
+
+  /**
+   * The box is drawn inside the left padding of the item, so a click on it lands between the edge
+   * of the item and the end of that padding. Only a writer can tick it.
+   */
+  const onBox = (event: MouseEvent): boolean => {
+    const { target } = event;
+    if (!canEdit || !(target instanceof Element) || !target.matches("li[data-todo]")) {
+      return false;
+    }
+    const padding = Number.parseFloat(
+      owner.defaultView?.getComputedStyle(target).paddingLeft ?? "",
+    );
+    return event.offsetX >= 0 && event.offsetX < (padding > 0 ? padding : BOX_REACH);
+  };
 
   on(doc, "mousedown", (event) => {
     if (onBox(event)) {
@@ -814,7 +844,9 @@ export const createDocController = (host: HTMLElement, ports: DocPorts): DocCont
     frame.allow = "accelerometer; autoplay; encrypted-media; picture-in-picture";
     frame.allowFullscreen = true;
     figure.replaceChildren(frame);
-    selectMedia(figure);
+    if (canEdit) {
+      selectMedia(figure);
+    }
   };
 
   on(doc, "click", (event) => {
@@ -833,7 +865,7 @@ export const createDocController = (host: HTMLElement, ports: DocPorts): DocCont
     const button = target?.closest(".embed-button");
     if (button !== null && button !== undefined) {
       loadEmbed(button.closest<HTMLElement>("[data-embed]"));
-    } else {
+    } else if (canEdit) {
       selectMedia(target?.closest("figure") ?? null);
     }
   });
@@ -896,6 +928,9 @@ export const createDocController = (host: HTMLElement, ports: DocPorts): DocCont
 
   const pictures = async (files: ReadonlyArray<File>): Promise<void> => {
     for (const file of files) {
+      if (!canEdit) {
+        return;
+      }
       if (MEDIA_FILE.test(file.type)) {
         const path = await ports.upload(file);
         if (path !== undefined) {
@@ -922,6 +957,9 @@ export const createDocController = (host: HTMLElement, ports: DocPorts): DocCont
       return;
     }
     event.preventDefault();
+    if (!canEdit) {
+      return;
+    }
     const range = rangeFromPoint(owner, event.clientX, event.clientY);
     if (range !== null) {
       setRange(range);
@@ -933,6 +971,10 @@ export const createDocController = (host: HTMLElement, ports: DocPorts): DocCont
 
   on(doc, "paste", (event) => {
     const data = event.clipboardData;
+    if (!canEdit) {
+      event.preventDefault();
+      return undefined;
+    }
     if (data === null) {
       return;
     }
@@ -995,7 +1037,7 @@ export const createDocController = (host: HTMLElement, ports: DocPorts): DocCont
     const at = caretAt(doc);
     // The figure that was selected is gone with the old content: forget it, and hide its tools.
     selectMedia(null);
-    doc.innerHTML = next;
+    doc.innerHTML = sanitizeDocHtml(next);
     caretTo(doc, at);
     menu.hidden = true;
     hint();

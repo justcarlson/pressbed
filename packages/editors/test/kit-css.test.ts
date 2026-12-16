@@ -33,6 +33,25 @@ describe("kit.css", () => {
     }
   });
 
+  it("draws the empty-line hint as an inline placeholder, not a floating box", () => {
+    const rule = /\n#hint \{([^}]*)\}/u.exec(KIT_CSS)?.[1] ?? "";
+    expect(rule).toContain("position: absolute");
+    expect(rule).toContain("pointer-events: none");
+    expect(rule).toContain("color: var(--muted-foreground)");
+    expect(rule).toContain("opacity: 0.6");
+    for (const banned of [
+      "position: fixed",
+      "right:",
+      "bottom:",
+      "background",
+      "box-shadow",
+      "padding",
+    ]) {
+      expect(rule).not.toContain(banned);
+    }
+    expect(KIT_CSS).toContain("#hint[hidden] { display: none; }");
+  });
+
   it("has the checklist rules for the editor and the static export", () => {
     expect(KIT_CSS).toContain('#doc li[data-todo="done"]::after');
     expect(KIT_CSS).toContain('.doc-static li[data-todo="done"]::before');

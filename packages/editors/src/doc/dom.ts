@@ -8,7 +8,7 @@ import { escapeHtml } from "./markdown.ts";
 export { escapeHtml };
 
 /** The embed play button text, as saved. */
-const embedButtonHtml = (service: string): string => {
+export const embedButtonHtml = (service: string): string => {
   const label = service === "vimeo" ? "Vimeo" : "YouTube";
   return `<b>▶</b><small>Play on ${label}<br>Loads from ${label} only when you choose.</small>`;
 };

@@ -100,6 +100,26 @@ describe("bridgeFrom", () => {
       assert.isFalse(other.stale);
       assert.strictEqual(other.message, "disk is full");
 
+      // A word that only contains "base" is not a lost race.
+      for (const message of ["not valid base64", "database locked", "the bass is low"]) {
+        const failed = yield* bridgeFrom({ write: () => refuse(message) }, user)
+          .write({}, { base: 1 })
+          .pipe(Effect.flip);
+        assert.isFalse(failed.stale, message);
+      }
+      for (const message of [
+        "The artifact moved.",
+        "The artifact changed since you read it.",
+        "HTTP 409",
+        "stale write",
+        "base version mismatch",
+      ]) {
+        const lost = yield* bridgeFrom({ write: () => refuse(message) }, user)
+          .write({}, { base: 1 })
+          .pipe(Effect.flip);
+        assert.isTrue(lost.stale, message);
+      }
+
       const none = yield* bridgeFrom({ write: () => ({}) }, user)
         .write({}, { base: 1 })
         .pipe(Effect.flip);

@@ -230,7 +230,7 @@ export const DocEditor = Html.component({
           tool("hr", "Divider"),
           h.span.key("status").attr("id", "status").attr("role", "status").children(model.status),
         ),
-      model.inCell
+      model.canEdit && model.inCell
         ? h.div
             .key("cells")
             .attr("id", "cells")
@@ -242,7 +242,7 @@ export const DocEditor = Html.component({
               small("cell-col-", "Delete column", DocMessage.Reshaped({ name: "col-" })),
             )
         : h.span.key("no-cells"),
-      model.media
+      model.canEdit && model.media
         ? h.div
             .key("media-tools")
             .attr("id", "media-tools")

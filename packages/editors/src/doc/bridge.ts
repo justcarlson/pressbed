@@ -81,7 +81,8 @@ const pathsOf = (files: unknown): ReadonlyArray<string> => {
 };
 
 /** A save that lost the race for the manifest head. The bridge reports it by message only. */
-const STALE = /conflict|409|stale|base/iu;
+const STALE =
+  /\b(?:conflict|409|stale)\b|\bbase\s+(?:moved|changed|mismatch|version)\b|artifact\s+(?:moved|changed)/iu;
 
 /** The adapter boundary: a rejected call carries an untyped error, read here once. */
 const bridgeError = (error: unknown): BridgeError => {

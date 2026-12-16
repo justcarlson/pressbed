@@ -411,12 +411,19 @@ const rangeValues = (a: Ref, b: Ref, env: Env): ReadonlyArray<CellValue> => {
 const flatten = (
   args: ReadonlyArray<Node>,
   env: Env,
-): ReadonlyArray<{ readonly value: CellValue; readonly ranged: boolean }> =>
-  args.flatMap((arg): ReadonlyArray<{ readonly value: CellValue; readonly ranged: boolean }> =>
-    arg.t === "range"
-      ? rangeValues(arg.a, arg.b, env).map((value) => ({ value, ranged: true }))
-      : [{ value: evaluate(arg, env), ranged: false }],
-  );
+): ReadonlyArray<{ readonly value: CellValue; readonly ranged: boolean }> => {
+  const flat: Array<{ readonly value: CellValue; readonly ranged: boolean }> = [];
+  for (const arg of args) {
+    if (arg.t === "range") {
+      for (const value of rangeValues(arg.a, arg.b, env)) {
+        flat.push({ value, ranged: true });
+      }
+    } else {
+      flat.push({ value: evaluate(arg, env), ranged: false });
+    }
+  }
+  return flat;
+};
 
 /**
  * The numbers an aggregate reads. A cell in a range counts when it is a number. A direct argument
@@ -549,7 +556,7 @@ const FUNCTIONS: Readonly<Record<string, Fn>> = {
 };
 
 /** The most nested evaluations at once, over all cells that read each other. */
-const MAX_LEVELS = 1500;
+const MAX_LEVELS = 500;
 
 const evaluate = (node: Node, env: Env): CellValue => {
   if (!env.enter()) {

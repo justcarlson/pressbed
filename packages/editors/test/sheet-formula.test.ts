@@ -126,6 +126,18 @@ describe("formulas", () => {
     assert.deepEqual(calc(`=${"(".repeat(40)}1${")".repeat(40)}`, `=${"-".repeat(6)}2`), [1, 2]);
   });
 
+  it("answers #ERR!, not a stack overflow, for aggregates nested across many cells", () => {
+    // Each cell nests 120 SUMs and reads the next one: 1 320 levels of calls in all.
+    const raw = Array.from({ length: 11 }, (_, i) => [
+      `=${"SUM(".repeat(120)}A${i + 2}${")".repeat(120)}`,
+    ]);
+    raw.push(["1"]);
+    const out = evaluateSheet(raw);
+    assert.strictEqual(out.length, 12);
+    assert.strictEqual(code(out[0]?.[0]), "#ERR!");
+    assert.strictEqual(out[11]?.[0], 1);
+  });
+
   it("finds the least and greatest of a very large range without spreading it", () => {
     const rows = 150_000;
     const raw = Array.from({ length: rows }, (_, row) => [String(row), ""]);

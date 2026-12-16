@@ -71,6 +71,8 @@ export const makeSaveQueue = (env: QueueEnv): SaveQueue => {
   let busy = false;
   let again = false;
   let failing = false;
+  /** The document whose save is on its way. A read of it may be older than a change made since. */
+  let active: string | undefined;
 
   const current = (entry: Entry): Data | undefined => (entry.dirty ? entry.local : entry.base);
 
@@ -160,7 +162,14 @@ export const makeSaveQueue = (env: QueueEnv): SaveQueue => {
     do {
       again = false;
       for (const path of Array.from(entries.keys())) {
-        yield* settle(path);
+        active = path;
+        yield* settle(path).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              active = undefined;
+            }),
+          ),
+        );
       }
     } while (again);
   });
@@ -183,7 +192,7 @@ export const makeSaveQueue = (env: QueueEnv): SaveQueue => {
 
   const observe: SaveQueue["observe"] = (path, fetched) => {
     const entry = entries.get(path);
-    if (fetched.kind === "unknown" || entry?.dirty === true) {
+    if (fetched.kind === "unknown" || entry?.dirty === true || path === active) {
       return;
     }
     if (fetched.kind === "missing") {

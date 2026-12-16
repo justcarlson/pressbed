@@ -264,4 +264,25 @@ describe("save queue", () => {
     assert.strictEqual(queue.revOf(ROW), 4);
     assert.deepEqual(queue.snapshot().get(ROW), { pos: 1, a: "newer" });
   });
+
+  it.effect(
+    "keeps an undo made during a save when a poll reads the saved revision before it lands",
+    () =>
+      Effect.gen(function* () {
+        const s = store();
+        const queue = makeSaveQueue(s.env);
+        queue.stage([{ path: ROW, data: { pos: 1, a: "x" } }]);
+        yield* queue.flush;
+        queue.stage([{ path: ROW, data: { pos: 1, a: "y" } }]);
+        s.knobs.beforePut = () => {
+          // The user undoes to "x" while "y" is on its way, and a poll that saw "y" lands first.
+          queue.stage([{ path: ROW, data: { pos: 1, a: "x" } }]);
+          queue.observe(ROW, { kind: "doc", rev: 2, data: { pos: 1, a: "y" } });
+        };
+        yield* queue.flush;
+        assert.deepEqual(s.docs.get(ROW)?.data, { pos: 1, a: "x" }, "the undo reached the store");
+        assert.deepEqual(queue.snapshot().get(ROW), { pos: 1, a: "x" });
+        assert.isFalse(queue.pending());
+      }),
+  );
 });

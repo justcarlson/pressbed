@@ -14,7 +14,10 @@
     "./doc-page": "./src/doc/page.ts",
     "./sheet": "./src/sheet/index.ts",
     "./sheet-entry": "./src/sheet/entry.ts",
-    "./sheet-page": "./src/sheet/page.ts"
+    "./sheet-page": "./src/sheet/page.ts",
+    "./design": "./src/design/index.ts",
+    "./design-entry": "./src/design/entry.ts",
+    "./design-page": "./src/design/page.ts"
   },
   "dependencies": {
     "@pressbed/capability": "workspace:*",

@@ -38,7 +38,7 @@ describe("built artifact files", () => {
     const doc = files.get(names[0] ?? "");
     assert.isAbove(doc?.length ?? 0, 100_000, "the real editor, not a stand-in");
     // The other typed editors stay stand-ins until their own waves.
-    for (const type of ["design", "slides", "whiteboard"]) {
+    for (const type of ["slides", "whiteboard"]) {
       const stub = [...files.keys()].find((name) => name.startsWith(`types/${type}.`));
       assert.isDefined(stub, type);
       assert.isBelow(files.get(stub ?? "")?.length ?? Infinity, 10_000, type);

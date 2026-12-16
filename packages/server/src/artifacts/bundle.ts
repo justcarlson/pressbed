@@ -25,10 +25,14 @@ const DOC_ENTRY = fileURLToPath(import.meta.resolve("@pressbed/editors/doc-entry
 /** The browser entry of the built-in `sheet` editor. */
 const SHEET_ENTRY = fileURLToPath(import.meta.resolve("@pressbed/editors/sheet-entry"));
 
+/** The browser entry of the built-in `design` editor. */
+const DESIGN_ENTRY = fileURLToPath(import.meta.resolve("@pressbed/editors/design-entry"));
+
 /** The typed editors that ship a real bundle; each other type is a stand-in. */
 const TYPE_ENTRIES: Readonly<Partial<Record<(typeof TYPED_ARTIFACTS)[number], string>>> = {
   doc: DOC_ENTRY,
   sheet: SHEET_ENTRY,
+  design: DESIGN_ENTRY,
 };
 
 const bundleEntry = (entry: string): Uint8Array => {

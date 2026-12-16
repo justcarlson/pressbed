@@ -1,0 +1,10 @@
+export { DesignEditor, AttachDesign } from "./ui.ts";
+export { designEntryHtml } from "./page.ts";
+export { designBridgeFrom, windowDesignBridge } from "./bridge.ts";
+export type { DesignBridge, DesignInfo } from "./bridge.ts";
+export { startDesignSession } from "./session.ts";
+export type { DesignFact, DesignPhase, DesignSession } from "./session.ts";
+export { mergeProject } from "./merge.ts";
+export { sanitizeBoard } from "./sanitize.ts";
+export { EMPTY_PROJECT, diffProject, encodeProject, parseProject, projectFrom } from "./project.ts";
+export type { Project } from "./project.ts";

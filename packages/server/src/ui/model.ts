@@ -1091,7 +1091,27 @@ export interface DashQuery {
   readonly group: GroupName;
   readonly tag: string;
   readonly repo: string;
+  /** The page of the list, from 1. */
+  readonly page: number;
 }
+
+/** How many drafts one dashboard page holds, and the most a request may ask for. */
+export const DASHBOARD_PAGE = 24;
+export const MAX_DASHBOARD_PAGE = 200;
+
+/** The rows each page of `data` holds: its own `limit`, else the default. */
+export const pageSizeOf = (data: { readonly limit: number | null }): number =>
+  data.limit !== null && data.limit > 0 ? data.limit : DASHBOARD_PAGE;
+
+/** The page that `data` shows, from 1. */
+export const pageOf = (data: { readonly offset: number; readonly limit: number | null }): number =>
+  Math.floor(data.offset / pageSizeOf(data)) + 1;
+
+/** How many pages `data.total` rows make, at least 1. */
+export const pageCountOf = (data: {
+  readonly total: number;
+  readonly limit: number | null;
+}): number => Math.max(1, Math.ceil(data.total / pageSizeOf(data)));
 
 export const queryOf = (data: DashboardData): DashQuery => ({
   view: data.view,
@@ -1101,6 +1121,7 @@ export const queryOf = (data: DashboardData): DashQuery => ({
   group: data.group,
   tag: data.tag,
   repo: data.repo,
+  page: pageOf(data),
 });
 
 export const defaultDirection = (sort: SortName): Direction => (sort === "title" ? "asc" : "desc");
@@ -1131,9 +1152,30 @@ export const dashPath = (
   if (query.group !== "time") params.set("group", query.group);
   if (query.tag !== "") params.set("tag", query.tag);
   if (query.repo !== "") params.set("repo", query.repo);
+  if (query.page > 1) params.set("page", String(query.page));
   if (format === "json") params.set("format", "json");
   const encoded = params.toString();
   return encoded === "" ? `${prefix}/dashboard` : `${prefix}/dashboard?${encoded}`;
+};
+
+/** The query that a `/dashboard?...` path names: the inverse of `dashPath`. Unknown values are defaults. */
+export const queryOfPath = (path: string): DashQuery => {
+  const params = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?") + 1) : "");
+  const q = params.get("q") ?? "";
+  const sortParam = params.get("sort");
+  const sort =
+    SORTS.find((name) => SORT_PARAM[name] === sortParam) ?? (q === "" ? "updated" : "relevance");
+  const page = Number.parseInt(params.get("page") ?? "1", 10);
+  return {
+    view: oneOf(params.get("view"), VIEWS, "active"),
+    q,
+    sort,
+    direction: oneOf(params.get("dir"), ["asc", "desc"] as const, defaultDirection(sort)),
+    group: oneOf(params.get("group"), GROUPS, "time"),
+    tag: params.get("tag") ?? "",
+    repo: params.get("repo") ?? "",
+    page: Number.isFinite(page) && page > 1 ? page : 1,
+  };
 };
 
 export const draftPath = (draftId: string, prefix = ""): string =>

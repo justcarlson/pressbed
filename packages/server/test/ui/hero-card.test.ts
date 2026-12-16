@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** The card image with its fallback, and the Load more button under a paged dashboard. */
+/** The card image with its fallback, and the pagination bar under a paged dashboard. */
 import { assert, layer } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlPlay, ssr } from "effect/ui/html/testing";
@@ -59,7 +59,7 @@ const props = (
         drafts,
         total: paging.total,
         offset: 0,
-        limit: paging.limit ?? 60,
+        limit: paging.limit ?? 24,
         hasMore: paging.hasMore,
       },
     },
@@ -110,66 +110,114 @@ layer(TestHost.layer(), { buildPerTest: true })("card hero image", (it) => {
   );
 });
 
-layer(TestHost.layer(), { buildPerTest: true })("load more", (it) => {
-  it.effect("is absent when the server holds no more rows", () =>
+const emptyData = (extra: Record<string, unknown>) => ({
+  ok: true,
+  view: "active",
+  counts: {},
+  tags: [],
+  repos: [],
+  favorites: [],
+  hasMore: false,
+  ...extra,
+});
+
+layer(TestHost.layer(), { buildPerTest: true })("pagination", (it) => {
+  it.effect("is absent when the rows fit one page", () =>
     Effect.gen(function* () {
       const html = (yield* render(props(names(3)))).html;
-      assert.notInclude(html, "pb-load-more");
+      assert.notInclude(html, "pb-pagination");
       assert.notInclude(html, "load-more");
     }),
   );
 
-  it.effect("shows how many rows are left when the server holds more", () =>
+  it.effect("is absent when the total equals the page size", () =>
     Effect.gen(function* () {
-      const html = (yield* render(props(names(3), { total: 10, hasMore: true, limit: 3 }))).html;
-      assert.include(html, "pb-load-more");
-      assert.include(html, 'data-action="load-more"');
-      assert.include(html, "Load more (7 more)");
+      const html = (yield* render(props(names(3), { total: 3, hasMore: false, limit: 3 }))).html;
+      assert.notInclude(html, "pb-pagination");
     }),
   );
 
-  it.effect("asks for the next page and appends it without repeating a row", () =>
+  it.effect("shows the range, a disabled Previous, a Next link and the page links", () =>
+    Effect.gen(function* () {
+      const html = (yield* render(props(names(3), { total: 50_000, hasMore: true, limit: 24 })))
+        .html;
+      assert.include(html, 'class="pb-pagination"');
+      assert.include(html, 'aria-label="Pagination"');
+      assert.include(html, "1–3 of 50,000");
+      assert.include(html, "pb-tabular");
+      assert.include(html, 'data-action="page-prev"');
+      const prev = /<button[^>]*data-action="page-prev"[^>]*>/u.exec(html)?.[0] ?? "";
+      assert.match(prev, /\sdisabled/u);
+      assert.include(html, 'aria-label="Previous page"');
+      assert.include(html, 'aria-label="Next page"');
+      assert.match(html, /<a[^>]*href="[^"]*page=2"[^>]*data-action="page-next"/u);
+      assert.include(html, 'aria-current="page"');
+      assert.include(html, "Page 1 / 2,084");
+      assert.notInclude(html, "<select");
+    }),
+  );
+
+  it.effect("keeps the page links to a short window", () =>
+    Effect.gen(function* () {
+      const html = (yield* render(props(names(3), { total: 24 * 500, hasMore: true, limit: 24 })))
+        .html;
+      const links = html.match(/class="pb-page-link/gu) ?? [];
+      assert.isAtMost(links.length, 7);
+      assert.include(html, "pb-page-gap");
+    }),
+  );
+
+  it.effect("asks for the page that a click names and puts it in the address", () =>
     Effect.gen(function* () {
       const calls = makeCalls();
-      const next = [draft("row2"), draft("row3"), draft("row4")];
       const play = yield* HtmlPlay.make(
         ManagementApp,
-        props(names(3), { total: 5, hasMore: true, limit: 3 }),
+        props(names(3), { total: 50, hasMore: true, limit: 24 }),
       ).pipe(
         Effect.provide(
           recordingBrowser(calls, (path) =>
-            path.includes("offset=3")
-              ? {
-                  ok: true,
-                  view: "active",
-                  counts: {},
-                  tags: [],
-                  repos: [],
-                  favorites: [],
-                  drafts: next.slice(1).map((entry) => ({
-                    draftId: entry.draftId,
-                    slug: entry.ref,
-                    title: entry.title,
-                    kind: "doc",
-                  })),
-                  total: 5,
-                  offset: 3,
-                  limit: 3,
-                  hasMore: false,
-                }
+            path.includes("page=2")
+              ? emptyData({
+                  drafts: [{ draftId: "row24", slug: "row24", title: "Draft row24", kind: "doc" }],
+                  total: 50,
+                  offset: 24,
+                  limit: 24,
+                })
               : undefined,
           ),
         ),
       );
-      yield* play.click(HtmlLocator.role("button", { name: /Load more/u }));
+      yield* play.click(HtmlLocator.role("link", { name: /Next page/u }));
       yield* TestHost.settle;
       assert.isTrue(
-        calls.fetched.some((path) => path.includes("offset=3") && path.includes("limit=3")),
+        calls.fetched.some((path) => path.includes("page=2") && path.includes("format=json")),
         calls.fetched.join(" | "),
       );
-      yield* play.expect(Locator.text("Draft row3")).toExist();
-      yield* play.expect(Locator.text("Draft row4")).toExist();
-      yield* play.expect(HtmlLocator.role("button", { name: /Load more/u })).toBeAbsent();
+      assert.isTrue(
+        calls.urls.some((path) => path.includes("page=2")),
+        calls.urls.join(" | "),
+      );
+      yield* play.expect(Locator.text("Draft row24")).toExist();
+      // The page replaces the rows: the DOM never grows with the page number.
+      yield* play.expect(Locator.text("Draft row0")).toBeAbsent();
+    }),
+  );
+
+  it.effect("goes back to page 1 when the search changes", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* HtmlPlay.make(
+        ManagementApp,
+        props(names(3), { total: 50, hasMore: true, limit: 24 }),
+      ).pipe(Effect.provide(recordingBrowser(calls, () => emptyData({ drafts: [], total: 0 }))));
+      yield* play.click(HtmlLocator.role("link", { name: /Next page/u }));
+      yield* TestHost.settle;
+      assert.isTrue(calls.urls.some((path) => path.includes("page=2")));
+      const before = calls.fetched.length;
+      yield* play.click(HtmlLocator.role("link", { name: /Favorites/u }));
+      yield* TestHost.settle;
+      const later = calls.fetched.slice(before).filter((path) => !path.includes("page="));
+      assert.isAbove(later.length, 0, calls.fetched.join(" | "));
     }),
   );
 });

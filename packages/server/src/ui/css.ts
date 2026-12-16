@@ -358,7 +358,29 @@ export const MANAGEMENT_CSS = `
 .pb-notice { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); color: var(--muted-foreground); font-size: var(--text-13); }
 .pb-notice[role="alert"] { color: var(--destructive); border-color: var(--destructive); }
 .pb-list[aria-busy="true"] { opacity: 0.6; transition: opacity var(--fast) var(--ease); }
-.pb-load-more { display: flex; justify-content: center; padding: var(--space-4) 0; }
+/* Pagination: the rows shown and a way to every page. Below 640px it keeps Previous, "Page N / M" and Next. */
+.pb-pagination { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-4) 0; font-size: var(--text-13); }
+.pb-pagination-summary { color: var(--muted-foreground); }
+.pb-pagination-controls { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.pb-page-links { display: flex; align-items: center; gap: 2px; }
+.pb-page-btn, .pb-page-link { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-width: var(--control-sm); height: var(--control-sm); padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--foreground); font: inherit; font-size: var(--text-13); text-decoration: none; cursor: pointer; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.pb-page-btn { border-color: var(--border); background: var(--surface-2); font-weight: 500; }
+.pb-page-btn[disabled] { color: var(--muted-foreground); opacity: 0.6; cursor: default; }
+.pb-page-link[aria-current="page"] { border-color: var(--border-strong); background: var(--surface-2); font-weight: 600; cursor: default; }
+.pb-page-gap { display: inline-grid; place-items: center; min-width: 20px; color: var(--muted-foreground); }
+.pb-page-of { display: none; padding: 0 var(--space-2); color: var(--muted-foreground); white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { .pb-page-link:not([aria-current]):hover, .pb-page-btn:not([disabled]):hover { background: var(--border); } }
+@media (max-width: 639px) {
+  .pb-pagination { justify-content: center; padding-bottom: var(--space-3); }
+  .pb-pagination-summary, .pb-page-links, .pb-page-step-label { display: none; }
+  .pb-page-of { display: inline; }
+  .pb-pagination-controls { width: 100%; justify-content: space-between; }
+  .pb-page-btn { min-width: 44px; }
+}
+@media (pointer: coarse) { .pb-page-btn, .pb-page-link { min-width: 44px; height: 44px; } }
+
+/* A row's card image, small. It sits in the title link, so the title's left edge never moves. */
+.pb-row-thumb { display: inline-block; width: 36px; height: 24px; margin-right: var(--space-2); border-radius: 4px; object-fit: cover; vertical-align: middle; background: var(--surface-2); }
 
 /* Command palette */
 .pb-palette-viewport { align-items: start; padding: calc(15vh + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }

@@ -18,7 +18,13 @@ import type { Adjacent } from "../../store/drafts.ts";
 import { asDoc, asString, tokenUrlsafe, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
 import { connectCommands, connectSpecs } from "../../web/connect.ts";
-import { MANIFEST_PAGE, type ViewerData, exactTime } from "../../ui/model.ts";
+import {
+  DASHBOARD_PAGE,
+  MANIFEST_PAGE,
+  MAX_DASHBOARD_PAGE,
+  type ViewerData,
+  exactTime,
+} from "../../ui/model.ts";
 import { renderConnectCode, renderConnectRefused, renderKeyOnce } from "../../ui/document.ts";
 import { managementReply, pageReply } from "../../ui/reply.ts";
 import {
@@ -38,7 +44,7 @@ import { parseQs } from "@pressbed/themes/pyurl";
 import {
   json,
   jsonError,
-  pageNumber,
+  pageWindow,
   prefixOf,
   queryValues,
   redirect,
@@ -49,6 +55,7 @@ import {
   DASHBOARD_DRAFT_RE,
   DASHBOARD_PUBLIC_SHARE_RE,
   DASHBOARD_THEMES,
+  parseCookies,
   safeNextPath,
 } from "../security.ts";
 import {
@@ -506,8 +513,15 @@ const handlePost = (
 // --- GET routes --------------------------------------------------------------------------------
 
 /** Drafts per dashboard page when `?limit` is absent, and the most one page may hold. */
-const DASHBOARD_PAGE = 60;
-const MAX_DASHBOARD_PAGE = 200;
+
+/**
+ * The layout a dashboard visit opens in: an explicit `?layout=`, else the `pb_layout` cookie that
+ * the page sets on a choice, else the saved account preference (`undefined`: keep the chrome's).
+ */
+const layoutOverride = (ctx: Ctx, query: Record<string, string>): "grid" | "list" | undefined => {
+  const named = [query["layout"], parseCookies(ctx.header("Cookie"))["pb_layout"]];
+  return named.find((value): value is "grid" | "list" => value === "grid" || value === "list");
+};
 
 const getDashboard = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Reply, StoreError> =>
   Effect.gen(function* () {
@@ -516,8 +530,7 @@ const getDashboard = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Repl
     const accountId = String(session["accountId"]);
     const query = queryValues(ctx.query);
     const publisher = canPublish(identity, config.auth);
-    const limit = pageNumber(query["limit"], DASHBOARD_PAGE, 1, MAX_DASHBOARD_PAGE);
-    const offset = pageNumber(query["offset"], 0, 0, Number.MAX_SAFE_INTEGER);
+    const { limit, offset } = pageWindow(query, DASHBOARD_PAGE, MAX_DASHBOARD_PAGE);
     // The shared list is read only for the shared view. Every other view needs just its count.
     const dashboardState = (view: string) =>
       Effect.gen(function* () {
@@ -549,11 +562,9 @@ const getDashboard = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Repl
     if (query["format"] === "json" || (ctx.header("Accept") ?? "").includes("application/json")) {
       return json(200, { ok: true, ...state });
     }
-    return yield* managementReply(
-      dashboardProps(chromeFor(ctx, session, "drafts", state["theme"], publisher), state),
-      nonce,
-      "Drafts",
-    );
+    const chrome = chromeFor(ctx, session, "drafts", state["theme"], publisher);
+    const layout = layoutOverride(ctx, query) ?? chrome.layout;
+    return yield* managementReply(dashboardProps({ ...chrome, layout }, state), nonce, "Drafts");
   });
 
 const getActivate = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Reply, StoreError> =>

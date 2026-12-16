@@ -68,6 +68,23 @@ export const pageNumber = (
   return Number.isFinite(parsed) ? Math.min(max, Math.max(min, Math.trunc(parsed))) : fallback;
 };
 
+/**
+ * The window of a list query. `offset` wins when it is present; else `page` (one-indexed) gives
+ * `(page - 1) * limit`, so `?page=3&limit=24` skips 48 drafts.
+ */
+export const pageWindow = (
+  query: Readonly<Record<string, string | undefined>>,
+  fallbackLimit: number,
+  maxLimit: number,
+): { readonly limit: number; readonly offset: number } => {
+  const limit = pageNumber(query["limit"], fallbackLimit, 1, maxLimit);
+  const offset =
+    query["offset"] === undefined && query["page"] !== undefined
+      ? (pageNumber(query["page"], 1, 1, Number.MAX_SAFE_INTEGER) - 1) * limit
+      : pageNumber(query["offset"], 0, 0, Number.MAX_SAFE_INTEGER);
+  return { limit, offset: Math.min(offset, Number.MAX_SAFE_INTEGER) };
+};
+
 const setCookies = (cookie: string | ReadonlyArray<string> | undefined): ReadonlyArray<Header> =>
   (cookie === undefined ? [] : typeof cookie === "string" ? [cookie] : cookie).map(
     (value): Header => ["Set-Cookie", value],

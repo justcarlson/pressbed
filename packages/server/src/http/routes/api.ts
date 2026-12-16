@@ -18,7 +18,7 @@ import { asString, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
 import { readControlBody } from "../body.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
-import { json, jsonError, pageNumber, queryValues, rateLimited, unauthorized } from "../reply.ts";
+import { json, jsonError, pageWindow, queryValues, rateLimited, unauthorized } from "../reply.ts";
 import { DEVICE_CODE_TTL, DEVICE_POLL_INTERVAL, DRAFT_REF_RE } from "../security.ts";
 import { apiIdentity, asIdentity, auditEvent, withRoles } from "../session.ts";
 import { adminApi, isAdminRoute } from "./admin.ts";
@@ -357,7 +357,7 @@ const listDraftsApi = (
   Effect.gen(function* () {
     const { store, config } = ctx.shared;
     const query = queryValues(ctx.query);
-    const paged = Object.hasOwn(query, "limit") || Object.hasOwn(query, "offset");
+    const paged = ["limit", "offset", "page"].some((key) => Object.hasOwn(query, key));
     if (!paged && !DASHBOARD_QUERY_KEYS.some((key) => Object.hasOwn(query, key))) {
       return json(200, {
         ok: true,
@@ -379,8 +379,7 @@ const listDraftsApi = (
       group: query["group"] ?? "time",
       tag: query["tag"] ?? "",
       repo: query["repo"] ?? "",
-      limit: pageNumber(query["limit"], API_PAGE, 1, MAX_API_PAGE),
-      offset: pageNumber(query["offset"], 0, 0, Number.MAX_SAFE_INTEGER),
+      ...pageWindow(query, API_PAGE, MAX_API_PAGE),
       ...shared,
     });
     const { favorites: _favorites, ...rest } = result;

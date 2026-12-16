@@ -8,7 +8,7 @@
 import { Effect } from "effect";
 
 /** The most entries kept at once. The oldest one goes first. */
-const MAX_ENTRIES = 64;
+const MAX_ENTRIES = 128;
 
 export interface CatalogCache {
   /** Count of writes since the Store opened. */

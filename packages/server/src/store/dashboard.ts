@@ -965,7 +965,8 @@ export const queryDashboard = (
     // Every other view: SQL filters, orders and pages; only the page rows are decoded.
     const ownPage = Effect.gen(function* () {
       const pool = poolSql(accountId, view, archiveScope);
-      const where = allOf([pool, ...(noMatch ? [clause("0")] : filterSql(parsed, auth, nowMs))]);
+      const filters = noMatch ? [clause("0")] : filterSql(parsed, auth, nowMs);
+      const where = allOf([pool, ...filters]);
       const hits =
         ranked && !noMatch
           ? yield* searchFts(ctx, accountId, parsed.fts, {
@@ -986,11 +987,28 @@ export const queryDashboard = (
         : { sql: "", params: [] };
       const from = ranked ? "hits h JOIN drafts d ON d.draft_id = h.id" : "drafts d";
       const params = [...lead.params, ...where.params];
-      const counted = yield* ctx.db.get<{ readonly n: number | bigint }>(
-        `${lead.sql}SELECT COUNT(*) AS n FROM ${from} WHERE ${where.where}`,
-        params,
+      const countRows = Effect.map(
+        ctx.db.get<{ readonly n: number | bigint }>(
+          `${lead.sql}SELECT COUNT(*) AS n FROM ${from} WHERE ${where.where}`,
+          params,
+        ),
+        (counted) => Number(counted?.n ?? 0),
       );
-      const total = Number(counted?.n ?? 0);
+      // An unfiltered view is a tab count already in hand. A filtered one is counted once per
+      // write generation. A relative age filter moves with the clock, so it is never kept.
+      const unfiltered = !ranked && filters.length === 0;
+      const tabCount = unfiltered
+        ? (stats.counts as Readonly<Record<string, number>>)[view]
+        : undefined;
+      const total =
+        tabCount !== undefined
+          ? tabCount
+          : parsed.ages.length > 0
+            ? yield* countRows
+            : yield* ctx.catalog.memo(
+                `count:${accountId}:${view}:${archiveScope}:${q}:${tag}:${repo}`,
+                countRows,
+              );
       let rows: Array<PageRow>;
       if (sort === "title") {
         // Titles order by Unicode case folding, which SQLite does not do: sort the ids in memory.

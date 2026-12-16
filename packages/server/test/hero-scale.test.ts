@@ -68,7 +68,10 @@ const rpc = (server: Running, name: string, args: unknown) =>
   );
 
 describe("hero images", () => {
+  // One child server serves every test here: a spawn costs more than the tests themselves.
   it.layer(serverLayer())("end to end", (it) => {
+    const COUNT = 5;
+
     it.effect("takes the card image of an HTML document", () =>
       Effect.gen(function* () {
         const server = yield* Server;
@@ -146,65 +149,80 @@ describe("hero images", () => {
         assert.strictEqual(bad.status, 400, JSON.stringify(bad.body));
       }),
     );
-  });
-
-  it.layer(serverLayer())("paging", (it) => {
-    const COUNT = 5;
 
     it.effect("pages the dashboard, the API list and the MCP tools", () =>
       Effect.gen(function* () {
         const server = yield* Server;
         const cookie = yield* signIn(server);
+        // The server is shared with the other tests: count what is there before the upload.
+        const before = yield* listing(server, cookie);
+        const base = Number(before.body["total"] ?? before.body["drafts"].length);
         const ids: Array<string> = [];
         for (let index = 0; index < COUNT; index += 1) {
-          const body = made(yield* upload(server, { html: doc(`Paged ${index}`) }));
+          const body = made(yield* upload(server, { html: doc(`Zebrafold ${index}`) }));
           ids.push(String(body["draftId"]));
         }
+        const total = base + COUNT;
 
         const first = yield* listing(server, cookie, "limit=2");
         assert.strictEqual(first.body["drafts"].length, 2);
-        assert.strictEqual(first.body["total"], COUNT);
+        assert.strictEqual(first.body["total"], total);
         assert.strictEqual(first.body["offset"], 0);
         assert.strictEqual(first.body["limit"], 2);
         assert.isTrue(first.body["hasMore"]);
 
-        const last = yield* listing(server, cookie, "limit=2&offset=4");
+        const last = yield* listing(server, cookie, `limit=2&offset=${total - 1}`);
         assert.strictEqual(last.body["drafts"].length, 1);
-        assert.strictEqual(last.body["offset"], 4);
+        assert.strictEqual(last.body["offset"], total - 1);
         assert.isFalse(last.body["hasMore"]);
 
-        // Pages never overlap and, taken together, hold every draft once.
-        const second = yield* listing(server, cookie, "limit=2&offset=2");
-        const seen = [first, second, last].flatMap((page) =>
-          (page.body["drafts"] as ReadonlyArray<any>).map((draft) => String(draft.draftId)),
+        // `page` is one-indexed and gives the same rows as the offset it stands for.
+        const byPage = yield* listing(server, cookie, "limit=2&page=2");
+        const byOffset = yield* listing(server, cookie, "limit=2&offset=2");
+        assert.strictEqual(byPage.body["offset"], 2);
+        assert.deepStrictEqual(
+          (byPage.body["drafts"] as ReadonlyArray<any>).map((draft) => draft.draftId),
+          (byOffset.body["drafts"] as ReadonlyArray<any>).map((draft) => draft.draftId),
         );
-        assert.strictEqual(new Set(seen).size, COUNT);
-        assert.deepStrictEqual([...seen].sort(), [...ids].sort());
 
-        const all = yield* listing(server, cookie);
+        // Pages never overlap and, taken together, hold every draft once.
+        const seen: Array<string> = [];
+        for (let offset = 0; offset < total; offset += 2) {
+          const page = yield* listing(server, cookie, `limit=2&offset=${offset}`);
+          for (const draft of page.body["drafts"] as ReadonlyArray<any>) {
+            seen.push(String(draft.draftId));
+          }
+        }
+        assert.strictEqual(seen.length, total);
+        assert.strictEqual(new Set(seen).size, total);
+        for (const id of ids) {
+          assert.isTrue(seen.includes(id), `${id} is on a page`);
+        }
+
+        const all = yield* listing(server, cookie, `limit=${total}`);
         assert.isFalse(all.body["hasMore"]);
-        assert.strictEqual(all.body["drafts"].length, COUNT);
+        assert.strictEqual(all.body["drafts"].length, total);
 
         const clamped = yield* listing(server, cookie, "limit=0&offset=-3");
         assert.strictEqual(clamped.status, 200);
         assert.isAtLeast(clamped.body["limit"], 1);
         assert.strictEqual(clamped.body["offset"], 0);
 
-        const paged = yield* api(server, "/api/drafts?limit=3&offset=3");
+        const paged = yield* api(server, `/api/drafts?limit=3&offset=${total - 2}`);
         assert.strictEqual(paged.status, 200);
         assert.strictEqual(paged.body["drafts"].length, 2);
-        assert.strictEqual(paged.body["total"], COUNT);
+        assert.strictEqual(paged.body["total"], total);
         assert.isFalse(paged.body["hasMore"]);
         const bare = yield* api(server, "/api/drafts");
-        assert.strictEqual(bare.body["drafts"].length, COUNT);
+        assert.strictEqual(bare.body["drafts"].length, total);
         assert.isUndefined(bare.body["total"]);
 
         const listed = yield* rpc(server, "pressbed_list", { limit: 2, offset: 1 });
         assert.strictEqual(listed["drafts"].length, 2);
-        assert.strictEqual(listed["total"], COUNT);
+        assert.strictEqual(listed["total"], total);
         assert.strictEqual(listed["offset"], 1);
         const found = yield* rpc(server, "pressbed_search", {
-          query: "Paged",
+          query: "Zebrafold",
           limit: 1,
           offset: 4,
         });
@@ -213,9 +231,28 @@ describe("hero images", () => {
         assert.strictEqual(found["offset"], 4);
       }),
     );
-  });
 
-  it.layer(serverLayer())("assets", (it) => {
+    it.effect("opens in the layout of the query, then the cookie, then the account", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const cookie = yield* signIn(server);
+        const layoutOf = (query: string, extra = "") =>
+          Effect.map(
+            send(server, `/dashboard${query}`, {
+              accept: "text/html",
+              token: null,
+              headers: { Cookie: `${cookie}${extra}` },
+            }),
+            (res) => /class="pb-list" data-layout="(grid|list)"/u.exec(res.text)?.[1],
+          );
+        assert.strictEqual(yield* layoutOf(""), "grid");
+        assert.strictEqual(yield* layoutOf("", "; pb_layout=list"), "list");
+        assert.strictEqual(yield* layoutOf("", "; pb_layout=bogus"), "grid");
+        assert.strictEqual(yield* layoutOf("?layout=list", "; pb_layout=grid"), "list");
+        assert.strictEqual(yield* layoutOf("?layout=grid", "; pb_layout=list"), "grid");
+      }),
+    );
+
     it.effect("answers 304 to a held asset and 200 to a stale tag", () =>
       Effect.gen(function* () {
         const server = yield* Server;

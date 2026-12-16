@@ -10,12 +10,31 @@ import { Command, Component, Subscription } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Toaster } from "effect/ui/kit";
 import { PbToastHost } from "../design-system/index.ts";
-import { Browser } from "./browser.ts";
-import { Model, Msg, UndoAction, type UndoEntry } from "./messages.ts";
+import { Browser, type BrowserApi } from "./browser.ts";
+import {
+  cacheGet,
+  cachePut,
+  claim,
+  currentEpoch,
+  evictAll,
+  isFresh,
+  isStale,
+  mutate,
+  release,
+  resetCache,
+} from "./cache.ts";
+import {
+  type ConfirmedQuery,
+  Model,
+  Msg,
+  Refresh,
+  UndoAction,
+  type UndoEntry,
+} from "./messages.ts";
 import {
   AppProps,
   type Chrome,
-  type DashboardData,
+  DashboardData,
   DetailData,
   dashPath,
   defaultDirection,
@@ -30,20 +49,31 @@ import {
   normalizePublicSharing,
   normalizeSharing,
   openHref,
+  type DashQuery,
+  pageCountOf,
+  pageOf,
+  pageSizeOf,
   pathPrefix,
   Page,
   openUrlOf,
   type PublicSharing,
   queryOf,
+  queryOfPath,
   type Theme,
 } from "./model.ts";
 import {
   findDraft,
   type PaletteItem,
   paletteItems,
+  type Removed,
+  removedOf,
   removeLocal,
+  restoreLocal,
   rowOrder,
+  setDisabledLocal,
+  starCached,
   toggleStarLocal,
+  withPage,
   withQuery,
 } from "./state.ts";
 import { connectPage } from "./connect.ts";
@@ -100,41 +130,86 @@ const handler = <I, S, A, R>(
 const done = (effect: Effect.Effect<unknown>): Effect.Effect<Msg> =>
   Effect.as(effect, Msg.Ignored());
 
-export class LoadDashboard extends Command.Service<LoadDashboard>()("pressbed/ui/LoadDashboard", {
-  args: { json: Schema.String, page: Schema.String },
+/** How a load leaves the address bar: a new history entry, the same one with a new path, or alone. */
+const Nav = Schema.Literals(["push", "replace", "none"]);
+type Nav = typeof Nav.Type;
+
+/** Move the address bar to `path`, for an answer that came from the cache. */
+export class UpdateUrl extends Command.Service<UpdateUrl>()("pressbed/ui/UpdateUrl", {
+  args: { path: Schema.String, push: Schema.Boolean },
   success: Msg,
-  mode: "switch",
 }) {
   static readonly layer = this.toLayer(
-    handler(Browser, ({ json, page }, browser) =>
-      Effect.gen(function* () {
-        const raw = yield* browser.getJson(json);
-        if (raw === undefined) {
-          return Msg.FailedQuery({ message: "Could not load drafts. Try again." });
-        }
-        yield* browser.replaceUrl(page);
-        return Msg.LoadedDashboard({ data: normalizeDashboard(raw) });
-      }),
+    handler(Browser, ({ path, push }, browser) =>
+      done(
+        push && browser.pushUrl !== undefined ? browser.pushUrl(path) : browser.replaceUrl(path),
+      ),
     ),
   );
 }
 
-/** The next page of the open query. It never changes the address bar. */
-export class LoadMoreDashboard extends Command.Service<LoadMoreDashboard>()(
-  "pressbed/ui/LoadMoreDashboard",
-  {
-    args: { json: Schema.String },
-    success: Msg,
-    mode: "switch",
-  },
+const fetchDashboard = (
+  { json, page, nav, background }: LoadArgs,
+  browser: BrowserApi,
+): Effect.Effect<Msg> =>
+  Effect.gen(function* () {
+    const epoch = currentEpoch();
+    const raw = yield* browser.getJson(json);
+    if (raw === undefined) {
+      return background
+        ? Msg.Ignored()
+        : Msg.FailedQuery({ message: "Could not load drafts. Try again.", path: json });
+    }
+    const data = normalizeDashboard(raw);
+    cachePut(json, data, epoch);
+    if (nav === "push" && browser.pushUrl !== undefined) yield* browser.pushUrl(page);
+    else if (nav !== "none") yield* browser.replaceUrl(page);
+    return Msg.LoadedDashboard({ data, path: json, background, epoch });
+  });
+
+const LOAD_ARGS = {
+  json: Schema.String,
+  page: Schema.String,
+  nav: Nav,
+  background: Schema.Boolean,
+};
+type LoadArgs = Schema.Struct.Type<typeof LOAD_ARGS>;
+
+/** Fetch a query. A new load cancels the one before it, and the browser drops that request. */
+export class LoadDashboard extends Command.Service<LoadDashboard>()("pressbed/ui/LoadDashboard", {
+  args: LOAD_ARGS,
+  success: Msg,
+  mode: "switch",
+}) {
+  static readonly layer = this.toLayer(handler(Browser, fetchDashboard));
+}
+
+/**
+ * A quiet refresh of the open query. It has its own lane, so it never cancels a click's load, it
+ * never shows a failure, and it leaves the address bar alone.
+ */
+export class RefreshDashboard extends Command.Service<RefreshDashboard>()(
+  "pressbed/ui/RefreshDashboard",
+  { args: LOAD_ARGS, success: Msg, mode: "switch" },
+) {
+  static readonly layer = this.toLayer(handler(Browser, fetchDashboard));
+}
+
+/** Fetch a query ahead of the click that will want it. It touches no state and no address. */
+export class PrefetchDashboard extends Command.Service<PrefetchDashboard>()(
+  "pressbed/ui/PrefetchDashboard",
+  { args: { json: Schema.String }, success: Msg },
 ) {
   static readonly layer = this.toLayer(
     handler(Browser, ({ json }, browser) =>
       Effect.gen(function* () {
-        const raw = yield* browser.getJson(json);
-        return raw === undefined
-          ? Msg.FailedLoadMore({ message: "Could not load more drafts. Try again." })
-          : Msg.LoadedMoreDashboard({ data: normalizeDashboard(raw) });
+        if (isFresh(json) || !claim(json)) return Msg.Ignored();
+        const epoch = currentEpoch();
+        const raw = yield* browser
+          .getJson(json)
+          .pipe(Effect.ensuring(Effect.sync(() => release(json))));
+        if (raw !== undefined) cachePut(json, normalizeDashboard(raw), epoch);
+        return Msg.Ignored();
       }),
     ),
   );
@@ -152,27 +227,56 @@ export class Debounce extends Command.Service<Debounce>()("pressbed/ui/Debounce"
   );
 }
 
+/**
+ * A change the list already shows. `previous` is the list before it; a failed post puts it back,
+ * and `refresh` says what a good post still has to fetch.
+ */
 export class PostAction extends Command.Service<PostAction>()("pressbed/ui/PostAction", {
-  args: { path: Schema.String, csrf: Schema.String, refresh: Schema.Boolean },
+  args: {
+    path: Schema.String,
+    csrf: Schema.String,
+    refresh: Refresh,
+    previous: Schema.NullOr(DashboardData),
+  },
   success: Msg,
 }) {
   static readonly layer = this.toLayer(
-    handler(Browser, ({ path, csrf, refresh }, browser) =>
-      browser.post(path, csrf).pipe(Effect.map((ok) => Msg.FinishedPost({ ok, refresh }))),
+    handler(Browser, ({ path, csrf, refresh, previous }, browser) =>
+      browser
+        .post(path, csrf)
+        .pipe(Effect.map((ok) => Msg.FinishedPost({ ok, refresh, previous }))),
     ),
   );
 }
 
 export class PostBulk extends Command.Service<PostBulk>()("pressbed/ui/PostBulk", {
-  args: { ids: Schema.Array(Schema.String), action: UndoAction, csrf: Schema.String },
+  args: {
+    ids: Schema.Array(Schema.String),
+    action: UndoAction,
+    csrf: Schema.String,
+    refresh: Refresh,
+    previous: Schema.NullOr(DashboardData),
+  },
   success: Msg,
   mode: "queue",
 }) {
   static readonly layer = this.toLayer(
-    handler(Browser, ({ ids, action, csrf }, browser) =>
+    handler(Browser, ({ ids, action, csrf, refresh, previous }, browser) =>
       browser
         .post("/dashboard/bulk", csrf, { draftIds: ids, action })
-        .pipe(Effect.map((ok) => Msg.FinishedPost({ ok, refresh: true }))),
+        .pipe(Effect.map((ok) => Msg.FinishedPost({ ok, refresh, previous }))),
+    ),
+  );
+}
+
+/** Keep the chosen layout where the next visit can read it: local storage and a cookie. */
+export class RememberLayout extends Command.Service<RememberLayout>()(
+  "pressbed/ui/RememberLayout",
+  { args: { layout: Layout }, success: Msg },
+) {
+  static readonly layer = this.toLayer(
+    handler(Browser, ({ layout }, browser) =>
+      done(browser.rememberLayout?.(layout) ?? Effect.void),
     ),
   );
 }
@@ -647,13 +751,19 @@ export const FileAction = Schema.Literals(["trash", "restore", "purge", "reindex
 export class ApplyFileAction extends Command.Service<ApplyFileAction>()(
   "pressbed/ui/ApplyFileAction",
   {
-    args: { ref: Schema.String, action: FileAction, csrf: Schema.String },
+    args: {
+      ref: Schema.String,
+      action: FileAction,
+      csrf: Schema.String,
+      refresh: Refresh,
+      previous: Schema.NullOr(DashboardData),
+    },
     success: Msg,
     mode: "queue",
   },
 ) {
   static readonly layer = this.toLayer(
-    handler(Browser, ({ ref, action, csrf }, browser) =>
+    handler(Browser, ({ ref, action, csrf, refresh, previous }, browser) =>
       browser
         .api(
           action === "purge" ? "DELETE" : "POST",
@@ -664,7 +774,7 @@ export class ApplyFileAction extends Command.Service<ApplyFileAction>()(
           Effect.map((reply) =>
             action === "reindex"
               ? Msg.Reindexed({ ok: reply.ok })
-              : Msg.FinishedPost({ ok: reply.ok, refresh: true }),
+              : Msg.FinishedPost({ ok: reply.ok, refresh, previous }),
           ),
         ),
     ),
@@ -754,7 +864,10 @@ const pipelineMessage = (raw: unknown): Msg => {
 /** Every Command layer. They need `Browser` and `Toaster`. */
 export const ManagementCommands = Layer.mergeAll(
   LoadDashboard.layer,
-  LoadMoreDashboard.layer,
+  RefreshDashboard.layer,
+  PrefetchDashboard.layer,
+  UpdateUrl.layer,
+  RememberLayout.layer,
   Debounce.layer,
   PostAction.layer,
   PostBulk.layer,
@@ -906,7 +1019,6 @@ const initialModel = (props: AppProps): Model => {
     reindexing: false,
     siteState: "loading",
     brokenImages: [],
-    loadingMore: false,
   };
 };
 
@@ -915,46 +1027,67 @@ type U = Component.Update<Model, Msg, never, AppProps>;
 /** How long a live site frame may take to fire `load` before its screenshot shows instead. */
 const SITE_LOAD_TIMEOUT = "12 seconds";
 
-/** The rows a page asks for when no `limit` is given, and the most one request may ask for. */
-const DASHBOARD_PAGE = 60;
-const MAX_DASHBOARD_PAGE = 200;
+/** The key of `data`'s query in the cache, and the request that fetches it. */
+const jsonOf = (data: DashboardData): string => dashPath(queryOf(data), "json");
 
-/** Load `data`'s query: its first page. */
-const loadCommand = (data: DashboardData) =>
-  LoadDashboard.make({
-    json: dashPath(queryOf(data), "json"),
-    page: dashPath(queryOf(data)),
-  });
+const loadArgs = (data: DashboardData, nav: Nav, background: boolean) => ({
+  json: jsonOf(data),
+  page: dashPath(queryOf(data)),
+  nav,
+  background,
+});
+
+/** Fetch the open query again, quietly, and swap it in when it lands. */
+const backgroundLoad = (data: DashboardData) => RefreshDashboard.make(loadArgs(data, "none", true));
+
+/** `data` showing the query `query` names. */
+const dataFor = (data: DashboardData, query: DashQuery): DashboardData =>
+  withPage(
+    {
+      ...data,
+      view: query.view,
+      q: query.q,
+      sort: query.sort,
+      direction: query.direction,
+      group: query.group,
+      tag: query.tag,
+      repo: query.repo,
+    },
+    query.page,
+  );
+
+/** `data` back on the query `confirmed` names. */
+const restoreQuery = (data: DashboardData, { page, ...rest }: ConfirmedQuery): DashboardData =>
+  withPage(withQuery(data, rest), page);
 
 /**
- * Load `data`'s query again, in place. A person may have loaded more pages, so the fetch asks for
- * every row on screen (up to the server cap), and a refresh keeps them.
+ * Show the query of `data`. A cached answer swaps in at once, and a stale one is fetched again in
+ * the background. Without one, the rows stay on screen, dimmed, while the new ones load.
  */
-const refreshCommand = (data: DashboardData) => {
-  const shown = data.drafts.length;
-  const page = data.limit ?? DASHBOARD_PAGE;
-  const json = dashPath(queryOf(data), "json");
-  return LoadDashboard.make({
-    json: shown > page ? `${json}&limit=${Math.min(MAX_DASHBOARD_PAGE, shown)}` : json,
-    page: dashPath(queryOf(data)),
-  });
-};
-
-/** The request for the page after the rows on screen. */
-const loadMoreCommand = (data: DashboardData) =>
-  LoadMoreDashboard.make({
-    json: `${dashPath(queryOf(data), "json")}&offset=${data.drafts.length}&limit=${data.limit ?? DASHBOARD_PAGE}`,
-  });
-
-/** A new query: show the old rows dimmed while the new ones load. */
-const requery = (
-  $: U,
-  change: Partial<
-    Pick<DashboardData, "view" | "q" | "sort" | "direction" | "group" | "tag" | "repo">
-  >,
-  extra: Partial<Model> = {},
-) => {
-  const data = withQuery($.model.data, change);
+const visit = ($: U, data: DashboardData, nav: Nav, extra: Partial<Model> = {}) => {
+  const json = jsonOf(data);
+  const hit = cacheGet(json);
+  if (hit !== undefined) {
+    const shown: DashboardData = {
+      ...hit.data,
+      counts: $.model.data.counts,
+      processing: $.model.data.processing,
+    };
+    return $.evolve({
+      ...extra,
+      data: shown,
+      confirmedQuery: null,
+      loading: false,
+      selected: [],
+      cursor: "",
+      notice: "",
+    }).run(
+      ...(nav === "none"
+        ? []
+        : [UpdateUrl.make({ path: dashPath(queryOf(data)), push: nav === "push" })]),
+      ...(isStale(hit) ? [backgroundLoad(data)] : []),
+    );
+  }
   // Keep the first server-confirmed query across rapid in-flight switches until a load settles.
   const confirmedQuery = $.model.confirmedQuery ?? queryOf($.model.data);
   return $.evolve({
@@ -962,17 +1095,47 @@ const requery = (
     data,
     confirmedQuery,
     loading: true,
-    loadingMore: false,
     selected: [],
     cursor: "",
     notice: "",
-  }).run(loadCommand(data));
+  }).run(LoadDashboard.make(loadArgs(data, nav, false)));
 };
+
+/** A new query: its first page. */
+const requery = (
+  $: U,
+  change: Partial<
+    Pick<DashboardData, "view" | "q" | "sort" | "direction" | "group" | "tag" | "repo">
+  >,
+  extra: Partial<Model> = {},
+  nav: Nav = "replace",
+) => visit($, withQuery($.model.data, change), nav, extra);
 
 /** The open view's tab. Below 1024px the tabs scroll, so it is brought into view. */
 const ACTIVE_VIEW_TAB = '.pb-view-tab[aria-current="page"]';
 
-const reload = ($: U) => $.evolve({ loading: true }).run(refreshCommand($.model.data));
+/** The list a person pages through. A page change brings its top into view. */
+const LIST_TOP = ".pb-list";
+
+/** A change the list shows already: cached answers are old now, and the open page is current. */
+const remember = (data: DashboardData): void => {
+  evictAll();
+  cachePut(jsonOf(data), data);
+};
+
+/** What a good post still owes the list once its change is on screen. */
+const settled = ($: U, refresh: typeof Refresh.Type) => {
+  const data = $.model.data;
+  if (refresh === "none") return $.model;
+  if (refresh === "reload") return $.run(backgroundLoad(data));
+  const last = pageCountOf(data);
+  // The page emptied under a person on a later page: go to the last page that exists.
+  if (data.drafts.length === 0 && data.offset > 0) {
+    return visit($, withPage(data, last), "replace");
+  }
+  const expected = Math.min(pageSizeOf(data), Math.max(0, data.total - data.offset));
+  return data.drafts.length < expected ? $.run(backgroundLoad(data)) : $.model;
+};
 
 const CLOSED = { palette: false, query: "", highlighted: "" } as const;
 
@@ -1002,17 +1165,40 @@ const undoToast = (id: string, ids: ReadonlyArray<string>, action: UndoAction) =
   type: "undo",
 });
 
-/** Archive or unarchive `ids` now, post it, and offer an Undo toast. */
-const undoable = ($: U, ids: ReadonlyArray<string>, action: UndoAction, change: Partial<Model>) => {
+/**
+ * Archive or unarchive `ids` now, post it, and offer an Undo toast. `removed` holds the drafts the
+ * change took off the list, so an Undo can put them back without a fetch.
+ */
+const undoable = (
+  $: U,
+  ids: ReadonlyArray<string>,
+  action: UndoAction,
+  change: Partial<Model>,
+  removed: Removed = { drafts: [], order: [] },
+) => {
   const seq = $.model.toastSeq + 1;
-  const entry: UndoEntry = { toastId: `undo:${seq}`, ids: [...ids], action };
+  const entry: UndoEntry = {
+    toastId: `undo:${seq}`,
+    ids: [...ids],
+    action,
+    path: jsonOf($.model.data),
+    drafts: [...removed.drafts],
+    order: [...removed.order],
+  };
+  const onList = Page.is("Dashboard")($.props.page);
   return $.evolve({
     ...change,
     undos: [...$.model.undos, entry].slice(-UNDO_LIMIT),
     toastSeq: seq,
   }).run(
     Notify.make(undoToast(entry.toastId, ids, action)),
-    PostBulk.make({ ids, action, csrf: $.props.chrome.csrf }),
+    PostBulk.make({
+      ids,
+      action,
+      csrf: $.props.chrome.csrf,
+      refresh: onList ? "fill" : "none",
+      previous: onList ? $.model.data : null,
+    }),
   );
 };
 
@@ -1036,12 +1222,15 @@ const moveToArchive = (
           .reverse()
           .find((id) => !removed.has(id)) ??
         "");
-  return undoable($, ids, action, {
-    ...extra,
-    data: removeLocal($.model.data, ids),
-    cursor,
-    selected: [],
-  });
+  const data = removeLocal($.model.data, ids, action);
+  remember(data);
+  return undoable(
+    $,
+    ids,
+    action,
+    { ...extra, data, cursor, selected: [] },
+    removedOf($.model.data, ids),
+  );
 };
 
 const archiveOne = ($: U, draft: Draft) =>
@@ -1059,11 +1248,15 @@ const absoluteLink = (chrome: Chrome, draft: Draft): string =>
 const starStep = ($: U, id: string) => {
   const draft = findDraft($.model.data, id);
   if (draft === undefined) return $.model;
-  return $.evolve({ data: toggleStarLocal($.model.data, id) }).run(
+  const data = toggleStarLocal($.model.data, id);
+  mutate((cached) => starCached(cached, draft));
+  cachePut(jsonOf(data), data);
+  return $.evolve({ data }).run(
     PostAction.make({
       path: draftAction(id, draft.favorite ? "unfavorite" : "favorite"),
       csrf: $.props.chrome.csrf,
-      refresh: false,
+      refresh: "none",
+      previous: $.model.data,
     }),
   );
 };
@@ -1153,11 +1346,15 @@ const fileState = ($: U, id: string, action: "trash" | "restore", extra: Partial
       ...extra,
       viewer: { ...viewer, trashed: action === "trash" },
       notice: "",
-    }).run(ApplyFileAction.make({ ref: viewer.draftId, action, csrf }));
+    }).run(
+      ApplyFileAction.make({ ref: viewer.draftId, action, csrf, refresh: "none", previous: null }),
+    );
   }
   // The immutable id, never the slug: a trashed file's slug may name a live draft by now.
-  return $.evolve({ ...extra, data: removeLocal($.model.data, [id]) }).run(
-    ApplyFileAction.make({ ref: id, action, csrf }),
+  const data = removeLocal($.model.data, [id], action);
+  remember(data);
+  return $.evolve({ ...extra, data }).run(
+    ApplyFileAction.make({ ref: id, action, csrf, refresh: "fill", previous: $.model.data }),
   );
 };
 
@@ -1254,6 +1451,9 @@ export const ManagementApp = Html.component({
   .make({
     init: ($) => {
       const model = initialModel($.props);
+      // Each mount starts a cache of its own, seeded with the page the server drew.
+      resetCache();
+      if (Page.is("Dashboard")($.props.page)) cachePut(jsonOf(model.data), model.data);
       // A page opened on a tab past the first (a link to Shared, say) scrolls the tab row to it.
       return model.data.view === "active"
         ? $.set(model)
@@ -1324,7 +1524,37 @@ export const ManagementApp = Html.component({
         return q === $.model.data.q ? $.run(blur) : requery($, { q }).run(blur);
       },
       ChoseView: ($, { view }) =>
-        requery($, { view }).run(RevealElement.make({ selector: ACTIVE_VIEW_TAB })),
+        requery($, { view }, {}, "push").run(RevealElement.make({ selector: ACTIVE_VIEW_TAB })),
+      ChosePage: ($, { page }) => {
+        const target = Math.min(Math.max(1, page), pageCountOf($.model.data));
+        return target === pageOf($.model.data)
+          ? $.model
+          : visit($, withPage($.model.data, target), "push").run(
+              RevealElement.make({ selector: LIST_TOP }),
+            );
+      },
+      // Back or Forward: the address bar already holds the query, so show it and leave it alone.
+      Popped: ($, { path }) => {
+        if (!Page.is("Dashboard")($.props.page)) return $.model;
+        const query = queryOfPath(path);
+        const data = dataFor($.model.data, query);
+        return jsonOf(data) === jsonOf($.model.data)
+          ? $.model
+          : visit($, data, "none", { search: query.q });
+      },
+      PrefetchView: ($, { view }) => {
+        const data = withQuery($.model.data, { view });
+        return view === $.model.data.view || isFresh(jsonOf(data))
+          ? $.model
+          : $.run(PrefetchDashboard.make({ json: jsonOf(data) }));
+      },
+      PrefetchPage: ($, { page }) => {
+        const target = Math.min(Math.max(1, page), pageCountOf($.model.data));
+        const data = withPage($.model.data, target);
+        return target === pageOf($.model.data) || isFresh(jsonOf(data))
+          ? $.model
+          : $.run(PrefetchDashboard.make({ json: jsonOf(data) }));
+      },
       ChoseSort: ($, { sort }) => requery($, { sort, direction: defaultDirection(sort) }),
       ChoseDirection: ($, { direction }) => requery($, { direction }),
       ChoseGroup: ($, { group }) => requery($, { group }),
@@ -1332,45 +1562,28 @@ export const ManagementApp = Html.component({
       ChoseRepo: ($, { repo }) => requery($, { repo }),
       ClearedFilters: ($) =>
         requery($, { q: "", tag: "", repo: "" }, { search: "", seq: $.model.seq + 1 }),
-      LoadedDashboard: ($, { data }) =>
-        $.evolve({ data, confirmedQuery: null, loading: false, loadingMore: false }),
+      // An answer applies only to the query it was asked for. A quiet refresh also waits for no
+      // change to have come after it began.
+      LoadedDashboard: ($, { data, path, background, epoch }) =>
+        path !== jsonOf($.model.data) || (background && epoch !== currentEpoch())
+          ? $.model
+          : $.evolve({ data, confirmedQuery: null, loading: false }),
       ImageFailed: ($, { draftId }) =>
         $.model.brokenImages.includes(draftId)
           ? $.model
           : $.evolve({ brokenImages: [...$.model.brokenImages, draftId] }),
-      RequestedLoadMore: ($) =>
-        $.model.loadingMore || $.model.loading || !$.model.data.hasMore
+      FailedQuery: ($, { message, path }) =>
+        path !== jsonOf($.model.data)
           ? $.model
-          : $.evolve({ loadingMore: true }).run(loadMoreCommand($.model.data)),
-      LoadedMoreDashboard: ($, { data }) => {
-        const current = $.model.data;
-        // A new query while this page was on its way: its rows belong to the old query.
-        if (!$.model.loadingMore || dashPath(queryOf(data)) !== dashPath(queryOf(current))) {
-          return $.model;
-        }
-        const known = new Set(current.drafts.map((draft) => draft.draftId));
-        return $.evolve({
-          loadingMore: false,
-          data: {
-            ...current,
-            drafts: [...current.drafts, ...data.drafts.filter((d) => !known.has(d.draftId))],
-            total: data.total,
-            offset: data.offset,
-            hasMore: data.hasMore,
-          },
-        });
-      },
-      FailedLoadMore: ($, { message }) => $.evolve({ loadingMore: false, notice: message }),
-      FailedQuery: ($, { message }) =>
-        $.model.confirmedQuery === null
-          ? $.evolve({ loading: false, notice: message })
-          : $.evolve({
-              data: withQuery($.model.data, $.model.confirmedQuery),
-              search: $.model.confirmedQuery.q,
-              confirmedQuery: null,
-              loading: false,
-              notice: message,
-            }),
+          : $.model.confirmedQuery === null
+            ? $.evolve({ loading: false, notice: message })
+            : $.evolve({
+                data: restoreQuery($.model.data, $.model.confirmedQuery),
+                search: $.model.confirmedQuery.q,
+                confirmedQuery: null,
+                loading: false,
+                notice: message,
+              }),
       FailedRequest: ($, { message }) => $.evolve({ loading: false, busy: false, notice: message }),
 
       // Rows
@@ -1392,28 +1605,69 @@ export const ManagementApp = Html.component({
         const undo = $.model.undos.find((entry) => entry.toastId === toastId);
         if (undo === undefined) return $.run(DismissToast.make({ id: toastId }));
         const detail = $.model.detail;
-        return $.evolve({
-          undos: $.model.undos.filter((entry) => entry.toastId !== toastId),
-          ...(detail === null
-            ? { loading: true }
-            : { detail: { ...detail, archived: undo.action !== "archive" } }),
-        }).run(
+        const inverse = undo.action === "archive" ? "unarchive" : "archive";
+        const rest = { undos: $.model.undos.filter((entry) => entry.toastId !== toastId) };
+        const csrf = $.props.chrome.csrf;
+        if (detail !== null) {
+          return $.evolve({
+            ...rest,
+            detail: { ...detail, archived: undo.action !== "archive" },
+          }).run(
+            DismissToast.make({ id: toastId }),
+            PostBulk.make({
+              ids: undo.ids,
+              action: inverse,
+              csrf,
+              refresh: "none",
+              previous: null,
+            }),
+          );
+        }
+        // The drafts the change took off this page come back at once, in their old places. Another
+        // query cannot show them, so it reloads instead.
+        const back =
+          undo.drafts.length === 0 || undo.path !== jsonOf($.model.data)
+            ? undefined
+            : restoreLocal($.model.data, { drafts: undo.drafts, order: undo.order }, undo.action);
+        if (back === undefined) {
+          evictAll();
+          return $.evolve(rest).run(
+            DismissToast.make({ id: toastId }),
+            PostBulk.make({
+              ids: undo.ids,
+              action: inverse,
+              csrf,
+              refresh: "reload",
+              previous: null,
+            }),
+          );
+        }
+        remember(back);
+        return $.evolve({ ...rest, data: back }).run(
           DismissToast.make({ id: toastId }),
           PostBulk.make({
             ids: undo.ids,
-            action: undo.action === "archive" ? "unarchive" : "archive",
-            csrf: $.props.chrome.csrf,
+            action: inverse,
+            csrf,
+            refresh: "none",
+            previous: $.model.data,
           }),
         );
       },
-      FinishedPost: ($, { ok, refresh }) => {
+      FinishedPost: ($, { ok, refresh, previous }) => {
         if (!Page.is("Dashboard")($.props.page)) {
           return ok
             ? $.model
             : $.evolve({ notice: "That change did not save. Reload the page and try again." });
         }
-        if (ok) return refresh ? reload($) : $.model;
-        return reload($).evolve({ notice: "That change did not save. The list is reloaded." });
+        if (ok) return settled($, refresh);
+        // Put back the list as it was, if the query is still the same one, then re-sync from the server.
+        evictAll();
+        const same = previous !== null && jsonOf(previous) === jsonOf($.model.data);
+        return $.evolve({
+          ...(same ? { data: previous } : {}),
+          notice: "That change did not save. The list is reloaded.",
+        }).run(backgroundLoad(same ? previous : $.model.data));
       },
       FinishedDetail: ($, { ok, previous }) =>
         ok
@@ -1444,11 +1698,14 @@ export const ManagementApp = Html.component({
           return moveToArchive($, [id], value, { rowMenu: "" });
         }
         if (value === "disable" || value === "enable") {
-          return closed.run(
+          const data = setDisabledLocal($.model.data, id, value === "disable");
+          remember(data);
+          return closed.evolve({ data }).run(
             PostAction.make({
               path: draftAction(id, value),
               csrf: $.props.chrome.csrf,
-              refresh: true,
+              refresh: "none",
+              previous: $.model.data,
             }),
           );
         }
@@ -1784,7 +2041,9 @@ export const ManagementApp = Html.component({
       ChoseLayout: ($, { layout }) =>
         layout === $.model.layout
           ? $.model
-          : $.evolve({ layout, display: false }).run(
+          : // The layout is a view of the rows already here: it flips now, and nothing refetches.
+            $.evolve({ layout, display: false }).run(
+              RememberLayout.make({ layout }),
               SavePrefs.make({ layout, csrf: $.props.chrome.csrf }),
             ),
 
@@ -1827,17 +2086,21 @@ export const ManagementApp = Html.component({
         const finished = uploads.every((entry) => entry.state !== "uploading");
         const next = $.evolve({ uploads });
         // Every file answered: show the new rows, and let the pipeline indicator start.
-        return finished &&
-          Page.is("Dashboard")($.props.page) &&
-          uploads.some((e) => e.state === "done")
-          ? next.run(refreshCommand($.model.data))
-          : next;
+        if (
+          !finished ||
+          !Page.is("Dashboard")($.props.page) ||
+          !uploads.some((e) => e.state === "done")
+        ) {
+          return next;
+        }
+        evictAll();
+        return next.run(backgroundLoad($.model.data));
       },
       ClearedUploads: ($) => $.evolve({ uploads: [] }),
       RefreshTick: ($) =>
         $.model.loading || !Page.is("Dashboard")($.props.page)
           ? $.model
-          : $.run(refreshCommand($.model.data)),
+          : $.run(backgroundLoad($.model.data)),
 
       // Trash
       TrashedDraft: ($, { id }) => fileState($, id, "trash"),
@@ -1846,8 +2109,16 @@ export const ManagementApp = Html.component({
       CancelledPurge: ($) => $.evolve({ purgeConfirm: "" }),
       ConfirmedPurge: ($, { id }) => {
         // The immutable id, never the slug: a trashed file's slug may name a live draft by now.
-        return $.evolve({ purgeConfirm: "", data: removeLocal($.model.data, [id]) }).run(
-          ApplyFileAction.make({ ref: id, action: "purge", csrf: $.props.chrome.csrf }),
+        const data = removeLocal($.model.data, [id], "purge");
+        remember(data);
+        return $.evolve({ purgeConfirm: "", data }).run(
+          ApplyFileAction.make({
+            ref: id,
+            action: "purge",
+            csrf: $.props.chrome.csrf,
+            refresh: "fill",
+            previous: $.model.data,
+          }),
         );
       },
 
@@ -1924,7 +2195,13 @@ export const ManagementApp = Html.component({
           notice: "",
           viewer: { ...viewer, pipelineStatus: "queued", pipelineDone: 0 },
         }).run(
-          ApplyFileAction.make({ ref: viewer.ref, action: "reindex", csrf: $.props.chrome.csrf }),
+          ApplyFileAction.make({
+            ref: viewer.ref,
+            action: "reindex",
+            csrf: $.props.chrome.csrf,
+            refresh: "none",
+            previous: null,
+          }),
         );
       },
       Reindexed: ($, { ok }) =>
@@ -2042,6 +2319,21 @@ export const ManagementApp = Html.component({
       const viewer = model.viewer;
       return [
         ...(typeof scrollKey === "string" ? [pageScroll(scrollKey)] : []),
+        // Back and Forward step through the queries the tabs and pages pushed.
+        ...(Page.is("Dashboard")(props.page)
+          ? [
+              Subscription.make(
+                "popstate",
+                Stream.unwrap(
+                  Effect.map(Browser, (browser) =>
+                    (browser.popped ?? Stream.empty).pipe(
+                      Stream.map((path): Msg => Msg.Popped({ path })),
+                    ),
+                  ),
+                ),
+              ),
+            ]
+          : []),
         // While the pipeline works, fetch the rows (or the open file) every few seconds.
         ...(Page.is("Dashboard")(props.page) && model.data.processing > 0
           ? [

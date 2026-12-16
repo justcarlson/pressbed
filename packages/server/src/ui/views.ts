@@ -47,6 +47,9 @@ import {
   NAV_LABELS,
   NAVS,
   openUrlOf,
+  pageCountOf,
+  pageOf,
+  pageSizeOf,
   pathPrefix,
   queryOf,
   relativeAge,
@@ -317,12 +320,17 @@ const displayPanel = (h: H, data: DashboardData) => [
   ),
 ];
 
-/** A link to `view`. A plain click switches the view in place. */
+/**
+ * A link to `view`. A plain click switches the view in place, and a pointer or the keyboard on it
+ * fetches that view ahead of the click.
+ */
 const viewLink = (h: H, data: DashboardData, prefix: string, view: ViewName, cls: string) =>
   h.a
     .class(cls)
-    .attr("href", dashPath({ ...queryOf(data), view }, "page", prefix))
-    .on("click", plainClick(Msg.ChoseView({ view })), { preventDefault: true });
+    .attr("href", dashPath({ ...queryOf(data), view, page: 1 }, "page", prefix))
+    .on("click", plainClick(Msg.ChoseView({ view })), { preventDefault: true })
+    .on("pointerenter", Msg.PrefetchView({ view }))
+    .on("focus", Msg.PrefetchView({ view }));
 
 const viewTabs = (h: H, data: DashboardData, prefix: string) =>
   h.nav
@@ -609,6 +617,21 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
             draft.kind === "doc"
               ? undefined
               : Icon(h, kindIcon(draft), { size: 14 }).class("pb-row-kind"),
+            // The card's own image, small: the layout flips without a second fetch of the picture.
+            draft.imageUrl !== "" && !model.brokenImages.includes(id)
+              ? h.img
+                  .class("pb-row-thumb")
+                  .attrs({
+                    src: draft.imageUrl,
+                    alt: "",
+                    width: "36",
+                    height: "24",
+                    loading: "lazy",
+                    decoding: "async",
+                    referrerpolicy: "no-referrer",
+                  })
+                  .on("error", Msg.ImageFailed({ draftId: id }))
+              : undefined,
             draft.title,
           ),
         // On a narrow phone the badge sits beside the title, so the tags keep the whole second line.
@@ -1059,20 +1082,104 @@ const bulkBar = (h: H, model: Model) => {
         );
 };
 
-/** The button under the list while the server holds more rows. Nothing renders without them. */
-const loadMore = (h: H, model: Model) => {
-  const data = model.data;
-  if (!data.hasMore || data.drafts.length === 0) return undefined;
-  const left = Math.max(0, data.total - data.drafts.length);
-  return h.div.class("pb-load-more").children(
-    Button(h, {
-      variant: "secondary",
-      disabled: model.loadingMore,
-      onPress: Msg.RequestedLoadMore(),
-    })
-      .attr("data-action", "load-more")
-      .children(model.loadingMore ? "Loading…" : `Load more (${left} more)`),
-  );
+const count = (value: number): string => value.toLocaleString("en-US");
+
+/** The page numbers to show: the first, the last and the one open with its neighbors, with gaps. */
+export const pageLinks = (current: number, last: number): ReadonlyArray<number | "gap"> => {
+  const keep = [
+    ...new Set([1, current - 1, current, current + 1, last].filter((n) => n >= 1 && n <= last)),
+  ].sort((a, b) => a - b);
+  return keep.flatMap((page, index) => {
+    const before = keep[index - 1];
+    if (before === undefined || page - before === 1) return [page];
+    return page - before === 2 ? [before + 1, page] : ["gap" as const, page];
+  });
+};
+
+/** One page of the list: a link that a plain click turns in place, and a hover fetches ahead. */
+const pageAnchor = (h: H, data: DashboardData, prefix: string, page: number) =>
+  h.a
+    .attr("href", dashPath({ ...queryOf(data), page }, "page", prefix))
+    .on("click", plainClick(Msg.ChosePage({ page })), { preventDefault: true })
+    .on("pointerenter", Msg.PrefetchPage({ page }))
+    .on("focus", Msg.PrefetchPage({ page }));
+
+/** Previous or Next: a link while that page exists, a dimmed button at the end. */
+const pageStep = (
+  h: H,
+  data: DashboardData,
+  prefix: string,
+  action: "page-prev" | "page-next",
+  target: number | null,
+) => {
+  const prev = action === "page-prev";
+  const label = prev ? "Previous page" : "Next page";
+  const text = h.span.class("pb-page-step-label").children(prev ? "Previous" : "Next");
+  const icon = Icon(h, prev ? "chevronLeft" : "chevronRight", { size: 14 });
+  const body = prev ? [icon, text] : [text, icon];
+  return target === null
+    ? h.button
+        .class("pb-page-btn")
+        .attrs({
+          type: "button",
+          disabled: "",
+          "aria-disabled": "true",
+          "aria-label": label,
+          "data-action": action,
+        })
+        .children(body)
+    : pageAnchor(h, data, prefix, target)
+        .class("pb-page-btn")
+        .attrs({ "aria-label": label, "data-action": action })
+        .children(body);
+};
+
+/** Previous, the page numbers and Next, with a count of the rows shown. Hidden on one page. */
+const pagination = (h: H, data: DashboardData, prefix: string) => {
+  const size = pageSizeOf(data);
+  if (data.total <= size) return undefined;
+  const current = pageOf(data);
+  const last = pageCountOf(data);
+  const from = data.drafts.length === 0 ? 0 : data.offset + 1;
+  const to = data.offset + data.drafts.length;
+  return h.nav
+    .class("pb-pagination")
+    .attr("aria-label", "Pagination")
+    .children(
+      h.span
+        .class("pb-pagination-summary pb-tabular")
+        .children(`${count(from)}–${count(to)} of ${count(data.total)}`),
+      h.div
+        .class("pb-pagination-controls")
+        .children(
+          pageStep(h, data, prefix, "page-prev", current > 1 ? current - 1 : null),
+          h.span
+            .class("pb-page-links")
+            .children(
+              pageLinks(current, last).map((page, index) =>
+                page === "gap"
+                  ? h.span
+                      .key(`gap${index}`)
+                      .class("pb-page-gap")
+                      .attr("aria-hidden", "true")
+                      .children("…")
+                  : page === current
+                    ? h.span
+                        .key(`page${page}`)
+                        .class("pb-page-link pb-tabular")
+                        .attr("aria-current", "page")
+                        .children(count(page))
+                    : pageAnchor(h, data, prefix, page)
+                        .key(`page${page}`)
+                        .class("pb-page-link pb-tabular")
+                        .attr("aria-label", `Page ${page}`)
+                        .children(count(page)),
+              ),
+            ),
+          h.span.class("pb-page-of pb-tabular").children(`Page ${count(current)} / ${count(last)}`),
+          pageStep(h, data, prefix, "page-next", current < last ? current + 1 : null),
+        ),
+    );
 };
 
 export const dashboardPage = (h: H, chrome: Chrome, model: Model) => {
@@ -1127,7 +1234,7 @@ export const dashboardPage = (h: H, chrome: Chrome, model: Model) => {
                 ),
             ),
           ),
-    loadMore(h, model),
+    pagination(h, data, prefix),
     bulkBar(h, model),
     uploadDialog(h, model),
   ];

@@ -11,6 +11,7 @@ import { FileSystemBlobStore } from "../src/store/blob-store-fs.ts";
 import { sha256Bytes } from "../src/store/blob-store.ts";
 import { AuthConfig } from "../src/store/rbac.ts";
 import { HITS_FROM, HITS_SQL, nameLike } from "../src/store/dashboard.ts";
+import { neighbourSql } from "../src/store/drafts.ts";
 import { Store } from "../src/store/store.ts";
 import { compareText } from "../src/store/util.ts";
 import { auditCapture, BASE, FIXED_NOW, page, storeLayer, tempDir } from "./support/harness.ts";
@@ -793,6 +794,31 @@ describe("search query plans", () => {
         const wild = nameLike("100%_a\\b");
         assert.include(wild.sql, "ESCAPE");
         assert.strictEqual(wild.param, "%100\\%\\_a\\\\b%");
+      }),
+    ),
+  );
+
+  it.effect("finds viewer neighbours in the asset index, newer and older", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        for (const [compare, order] of [
+          [">", "ASC"],
+          ["<", "DESC"],
+        ] as const) {
+          const details = yield* plan(store, neighbourSql(compare, order), [
+            "local",
+            "x",
+            "2026-01-01",
+          ]);
+          assert.isTrue(
+            details.some((detail) => /SEARCH drafts USING INDEX drafts_acct_asset/u.test(detail)),
+            details.join("\n"),
+          );
+          assert.isFalse(
+            details.some((detail) => /SCAN|TEMP B-TREE/u.test(detail)),
+            details.join("\n"),
+          );
+        }
       }),
     ),
   );

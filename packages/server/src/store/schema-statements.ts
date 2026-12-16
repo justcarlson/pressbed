@@ -160,6 +160,10 @@ export const SCHEMA_STATEMENTS: Readonly<Record<number, ReadonlyArray<string>>> 
     "CREATE INDEX drafts_acct_repo ON drafts\n" +
       "  (COALESCE(account_id, 'local'), repo_label)\n" +
       "  WHERE deleted_at IS NULL AND trashed_at IS NULL AND repo_label IS NOT NULL",
+    // Viewer arrows: the newest asset rows only, so a doc-heavy library never walks its docs.
+    "CREATE INDEX drafts_acct_asset ON drafts (COALESCE(account_id, 'local'), updated_at DESC)\n" +
+      "  WHERE deleted_at IS NULL AND trashed_at IS NULL AND archived_at IS NULL\n" +
+      "    AND COALESCE(NULLIF(kind, ''), 'doc') <> 'doc'",
     "CREATE INDEX drafts_hero_reindex ON drafts (hero_index_version, kind) WHERE deleted_at IS NULL",
     "CREATE INDEX draft_assets_sha256 ON draft_assets (sha256)",
     "CREATE INDEX draft_derivatives_sha256 ON draft_derivatives (sha256)",

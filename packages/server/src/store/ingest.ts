@@ -45,7 +45,7 @@ const MAX_ERROR_CHARS = 500;
 const MAX_EXTRA_NAMES = 5000;
 const MAX_CLAIM = 10;
 
-export const DERIVATIVE_KINDS = ["poster", "thumb", "site_shot", "zip_card"] as const;
+export const DERIVATIVE_KINDS = ["poster", "thumb", "site_shot", "zip_card", "hero"] as const;
 export type DerivativeKind = (typeof DERIVATIVE_KINDS)[number];
 
 const DERIVATIVE_TYPES: Readonly<Record<DerivativeKind, ReadonlyArray<string>>> = {
@@ -53,6 +53,7 @@ const DERIVATIVE_TYPES: Readonly<Record<DerivativeKind, ReadonlyArray<string>>> 
   thumb: ["image/jpeg", "image/png", "image/webp"],
   site_shot: ["image/png", "image/jpeg", "image/webp"],
   zip_card: ["image/svg+xml"],
+  hero: ["image/png", "image/jpeg", "image/webp"],
 };
 
 export const isDerivativeKind = (value: string): value is DerivativeKind =>

@@ -199,6 +199,72 @@ const assetHeaders = (ctx: Ctx, type: string, etag: string): Array<Header> => {
   ];
 };
 
+const LIVE_SITE_CACHE_SIZE = 256;
+const SITE_ASSET_CACHE_SIZE = 1024;
+
+interface SiteLookups {
+  generation: number;
+  readonly sites: Map<string, Doc | undefined>;
+  readonly assets: Map<string, SiteAssetRow | undefined>;
+}
+
+type Store = Ctx["shared"]["store"];
+type SiteAssetRow = Effect.Success<ReturnType<Store["siteAsset"]>>;
+
+const lookups = new WeakMap<Store, SiteLookups>();
+
+/** The lookup caches of one store. Any catalog write empties both, so no stale site is served. */
+const lookupsOf = (store: Store): SiteLookups => {
+  const found = lookups.get(store);
+  if (found === undefined) {
+    const created: SiteLookups = {
+      generation: store.catalogGeneration,
+      sites: new Map(),
+      assets: new Map(),
+    };
+    lookups.set(store, created);
+    return created;
+  }
+  if (found.generation !== store.catalogGeneration) {
+    found.generation = store.catalogGeneration;
+    found.sites.clear();
+    found.assets.clear();
+  }
+  return found;
+};
+
+/** A bounded LRU read-through: errors are never cached, and a write mid-lookup skips the store. */
+const remember = <A, E>(
+  store: Store,
+  pick: (all: SiteLookups) => Map<string, A>,
+  limit: number,
+  key: string,
+  load: Effect.Effect<A, E>,
+): Effect.Effect<A, E> =>
+  Effect.suspend(() => {
+    const state = lookupsOf(store);
+    const cache = pick(state);
+    if (cache.has(key)) {
+      const hit = cache.get(key) as A;
+      cache.delete(key);
+      cache.set(key, hit);
+      return Effect.succeed(hit);
+    }
+    const generation = state.generation;
+    return Effect.map(load, (value) => {
+      if (store.catalogGeneration === generation) {
+        cache.set(key, value);
+        if (cache.size > limit) {
+          const oldest = cache.keys().next();
+          if (oldest.done !== true) {
+            cache.delete(oldest.value);
+          }
+        }
+      }
+      return value;
+    });
+  });
+
 const serveToken = (ctx: Ctx, token: string, rest: string): Effect.Effect<Reply, StoreError> =>
   Effect.gen(function* () {
     const { store } = ctx.shared;
@@ -213,7 +279,13 @@ const serveToken = (ctx: Ctx, token: string, rest: string): Effect.Effect<Reply,
     if (decoded === undefined) {
       return plain(400, "Bad path.");
     }
-    const draft = yield* store.liveSite(grant.draftId);
+    const draft = yield* remember(
+      store,
+      (all) => all.sites,
+      LIVE_SITE_CACHE_SIZE,
+      grant.draftId,
+      store.liveSite(grant.draftId),
+    );
     if (!(yield* live(draft)) || draft === undefined || latestVersion(draft) !== grant.version) {
       return plain(404, "Not found.");
     }
@@ -221,7 +293,13 @@ const serveToken = (ctx: Ctx, token: string, rest: string): Effect.Effect<Reply,
     const relative = decoded.slice(1);
     const wanted =
       relative === "" ? entry : relative.endsWith("/") ? `${relative}index.html` : relative;
-    const found = yield* store.siteAsset(grant.draftId, grant.version, wanted);
+    const found = yield* remember(
+      store,
+      (all) => all.assets,
+      SITE_ASSET_CACHE_SIZE,
+      `${grant.draftId}\n${grant.version}\n${wanted}`,
+      store.siteAsset(grant.draftId, grant.version, wanted),
+    );
     if (found === undefined) {
       return plain(404, "Not found.");
     }

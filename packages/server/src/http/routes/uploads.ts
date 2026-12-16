@@ -18,6 +18,7 @@ import { bundle, isOptedIn } from "@pressbed/ui";
 import type { BundleMeta } from "@pressbed/ui";
 import { pyStrip } from "@pressbed/ui/py";
 import { uiAuditFields } from "@pressbed/core/audit";
+import { extractMarkdownHero } from "@pressbed/core/hero-image";
 import type { StoreError } from "../../store/errors.ts";
 import { normalizeTagList } from "../../store/drafts.ts";
 import { VISIBILITY_RANK, draftWorkspace, effectiveVisibility } from "../../store/rbac.ts";
@@ -531,8 +532,15 @@ const upload = (ctx: Ctx, identity: Doc) =>
         : {}),
     };
     const description = yield* cleanStrict(payload["description"], 1000);
+    // A Markdown upload keeps its first image as the card, when the rendered page has none.
+    const markdownSource = payload["content"];
+    const markdownHero =
+      Predicate.isString(markdownSource) && textOption(payload, "format", "markdown") === "markdown"
+        ? extractMarkdownHero(markdownSource)
+        : undefined;
     const result = yield* store.upsert({
       html: indexHtml,
+      markdownHero,
       filename,
       draftId,
       baseUrl: ctx.baseUrl,

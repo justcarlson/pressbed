@@ -5,6 +5,7 @@ import {
   DashboardData,
   DetailData,
   Direction,
+  Draft,
   GroupName,
   Layout,
   ManifestEntry,
@@ -42,11 +43,19 @@ export const ZOOMS: ReadonlyArray<number> = [100, 150, 200, 300];
 export const UndoAction = Schema.Literals(["archive", "unarchive"]);
 export type UndoAction = typeof UndoAction.Type;
 
-/** One archive or unarchive that its toast can undo. `toastId` names that toast. */
+/**
+ * One archive or unarchive that its toast can undo. `toastId` names that toast. `drafts` and
+ * `order` are what the change took off the page and the order of the page it left, so Undo puts
+ * the rows back at once.
+ */
 export const UndoEntry = Schema.Struct({
   toastId: Schema.String,
   ids: Schema.Array(Schema.String),
   action: UndoAction,
+  /** The query the change was made on: only that page can take the drafts back at once. */
+  path: Schema.String,
+  drafts: Schema.Array(Draft),
+  order: Schema.Array(Schema.String),
 });
 export type UndoEntry = typeof UndoEntry.Type;
 
@@ -75,6 +84,7 @@ export const ConfirmedQuery = Schema.Struct({
   group: GroupName,
   tag: Schema.String,
   repo: Schema.String,
+  page: Schema.Number,
 });
 export type ConfirmedQuery = typeof ConfirmedQuery.Type;
 
@@ -180,8 +190,14 @@ export const Model = Schema.Struct({
   reindexing: Schema.Boolean,
   /** The live site frame: waiting for it, shown, or given up (the screenshot shows instead). */
   siteState: Schema.Literals(["loading", "ready", "failed"]),
+  /** The drafts whose card image failed to load: their cards show the text fallback. */
+  brokenImages: Schema.Array(Schema.String),
 });
 export type Model = typeof Model.Type;
+
+/** What a posted change needs once the server accepts it. */
+export const Refresh = Schema.Literals(["none", "fill", "reload"]);
+export type Refresh = typeof Refresh.Type;
 
 /** A browser `File`. It never reaches the Model, so it never has to encode. */
 const BrowserFile = Schema.instanceOf(File);
@@ -213,10 +229,33 @@ export const Msg = UiSchema.TaggedEnum({
   ChoseRepo: { repo: Schema.String },
   ClearedFilters: {},
   SubmittedSearch: {},
-  LoadedDashboard: { data: DashboardData },
-  /** A query failed: put back the last confirmed query and clear loading. */
-  FailedQuery: { message: Schema.String },
+  /** Page `page` of the open query, from 1. */
+  ChosePage: { page: Schema.Number },
+  /** Back or Forward landed on `path`. */
+  Popped: { path: Schema.String },
+  /**
+   * The answer for the request `path`. It applies only while that query is still open. A
+   * `background` one is a quiet refresh: it also waits for no change to come after the fetch began
+   * (`epoch`).
+   */
+  LoadedDashboard: {
+    data: DashboardData,
+    path: Schema.String,
+    /** The page path for the address bar, set only if the answer still matches the open query. */
+    url: Schema.String,
+    nav: Schema.Literals(["push", "replace", "none"]),
+    background: Schema.Boolean,
+    epoch: Schema.Number,
+  },
+  /** A query failed: put back the last confirmed query and clear loading. `path` names the query. */
+  FailedQuery: { message: Schema.String, path: Schema.String },
   FailedRequest: { message: Schema.String },
+  /** A card image did not load. */
+  ImageFailed: { draftId: Schema.String },
+  /** The pointer or focus is on a tab: fetch its page ahead of the click. */
+  PrefetchView: { view: ViewName },
+  /** The pointer or focus is on Previous or Next: fetch that page ahead of the click. */
+  PrefetchPage: { page: Schema.Number },
   // Rows
   ToggledStar: { id: Schema.String },
   ToggledSelect: { id: Schema.String, checked: Schema.Boolean },
@@ -225,7 +264,15 @@ export const Msg = UiSchema.TaggedEnum({
   RequestedUnarchive: { ids: Schema.Array(Schema.String) },
   /** Undo the change behind the toast `toastId`. */
   Undid: { toastId: Schema.String },
-  FinishedPost: { ok: Schema.Boolean, refresh: Schema.Boolean },
+  /**
+   * A change was posted. `refresh` says what a good answer needs: nothing, a refill of a short page,
+   * or a fetch of the page. `previous` is the page before the change, put back when it failed.
+   */
+  FinishedPost: {
+    ok: Schema.Boolean,
+    refresh: Refresh,
+    previous: Schema.NullOr(DashboardData),
+  },
   FinishedDetail: { ok: Schema.Boolean, previous: DetailData },
   PickedRowMenu: { id: Schema.String, value: Schema.String },
   CopiedLink: { ok: Schema.Boolean },

@@ -986,7 +986,7 @@ const lowerStripped = (value: unknown): string | undefined => {
 
 /**
  * The newest `draft.view` of each reader other than the owner, newest first (`draft_viewers`).
- * It reads only the newest `DRAFT_VIEW_SCAN` view rows. A reader counts once, by account, email or
+ * It reads only the newest `DRAFT_VIEW_SCAN` view rows of this draft (`audit_events_target`). A reader counts once, by account, email or
  * Tailscale login.
  */
 export const draftViewers = (
@@ -998,10 +998,9 @@ export const draftViewers = (
 ): Effect.Effect<Array<Doc>, StorageError> =>
   Effect.gen(function* () {
     const rows = yield* db.all<ViewRow>(
-      "SELECT ts, actor_account_id, actor_email, detail_json FROM (" +
-        " SELECT id, ts, actor_account_id, actor_email, detail_json, target_id FROM audit_events" +
-        " WHERE event_type = 'draft.view' ORDER BY id DESC LIMIT ?) WHERE target_id = ? ORDER BY id DESC",
-      [DRAFT_VIEW_SCAN, draftId],
+      "SELECT ts, actor_account_id, actor_email, detail_json FROM audit_events" +
+        " WHERE event_type = 'draft.view' AND target_id = ? ORDER BY id DESC LIMIT ?",
+      [draftId, DRAFT_VIEW_SCAN],
     );
     const seen = new Set<string>();
     const result: Array<Doc> = [];

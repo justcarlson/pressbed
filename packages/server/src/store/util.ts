@@ -84,6 +84,25 @@ export const casefold = (text: string): string => text.toLowerCase().replaceAll(
 
 /** Python code point order for a string sort. */
 export const compareText = (a: string, b: string): number => {
+  // Fast path: UTF-16 unit order equals code point order until a surrogate (an astral character)
+  // meets a different unit, so most strings compare with no allocation.
+  const shared = Math.min(a.length, b.length);
+  for (let i = 0; i < shared; i += 1) {
+    const x = a.charCodeAt(i);
+    const y = b.charCodeAt(i);
+    if (x === y) {
+      continue;
+    }
+    if ((x < 0xd800 || x > 0xdfff) && (y < 0xd800 || y > 0xdfff)) {
+      return x - y;
+    }
+    return compareCodePoints(a, b);
+  }
+  return a.length - b.length;
+};
+
+/** Slow path of `compareText`: compare by code point, so a surrogate pair sorts as one value. */
+const compareCodePoints = (a: string, b: string): number => {
   const left = Array.from(a);
   const right = Array.from(b);
   const length = Math.min(left.length, right.length);

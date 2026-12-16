@@ -10,7 +10,7 @@ import { TAG_RE, VISIBILITIES, WORKSPACE_RE } from "@pressbed/core/schemas";
 import { PY_SPACE, htmlEscape, pyStrip } from "@pressbed/ui/py";
 import type { Param } from "./db.ts";
 import type { DraftsCtx } from "./drafts.ts";
-import { grantedDraftIds, listDrafts, listTrashed } from "./drafts.ts";
+import { decodeDraft, publicDraft, versionCountOf } from "./drafts.ts";
 import { withCards } from "./cards.ts";
 import { StorageError } from "./errors.ts";
 import type { AuthConfig } from "./rbac.ts";
@@ -19,7 +19,6 @@ import type { Doc } from "./util.ts";
 import {
   asArray,
   asInt,
-  asStringArray,
   asText,
   casefold,
   compareText,
@@ -228,7 +227,12 @@ export const inferSuggestedTags = (drafts: ReadonlyArray<Doc>): Doc => {
   for (const draft of drafts) {
     const stem = draftStem(draft);
     if (stem !== undefined) {
-      groups.set(stem, [...(groups.get(stem) ?? []), draft]);
+      const members = groups.get(stem);
+      if (members === undefined) {
+        groups.set(stem, [draft]);
+      } else {
+        members.push(draft);
+      }
     }
   }
   return Object.fromEntries(
@@ -260,6 +264,18 @@ interface HitRow {
 
 const MARK = "char(1), char(2), '...', 16";
 
+/**
+ * One file name word as a substring `LIKE` on the trigram index. An `ESCAPE` clause switches the
+ * trigram index off and scans every row, so only a word with a wildcard or backslash gets one.
+ */
+export const nameLike = (word: string): { readonly sql: string; readonly param: string } =>
+  /[\\%_]/u.test(word)
+    ? {
+        sql: "asset_name_trigram.filenames LIKE ? ESCAPE '\\'",
+        param: `%${word.replace(/[\\%_]/gu, "\\$&")}%`,
+      }
+    : { sql: "asset_name_trigram.filenames LIKE ?", param: `%${word}%` };
+
 /** Escape a snippet, then turn the match markers into `<mark>` tags (`safe_snippet`). */
 export const safeSnippet = (raw: string): string =>
   htmlEscape(raw).replaceAll("\u0001", "<mark>").replaceAll("\u0002", "</mark>");
@@ -281,10 +297,12 @@ export const searchFts = (
     readonly text?: ReadonlyArray<string> | undefined;
     /** Match rows in the trash too: the Deleted view searches only them. */
     readonly includeTrashed?: boolean;
+    /** Skip the snippets: the caller only needs the ids and ranks, and asks for snippets of one page. */
+    readonly rankOnly?: boolean;
   } = {},
 ): Effect.Effect<Map<string, SearchHit>> =>
   Effect.gen(function* () {
-    const { draftIds, excludeTags = false, includeTrashed = false } = options;
+    const { draftIds, excludeTags = false, includeTrashed = false, rankOnly = false } = options;
     const found = new Map<string, SearchHit>();
     const words = (options.text ?? []).flatMap((group) => group.split(" ")).filter((w) => w !== "");
     if (
@@ -294,11 +312,13 @@ export const searchFts = (
       return found;
     }
     const match = excludeTags ? `{title slug description body} : (${ftsQuery})` : ftsQuery;
-    const snippets = excludeTags
-      ? [5, 3, 1, 2]
-          .map((column, index) => `snippet(draft_search, ${column}, ${MARK}) AS s${index}`)
-          .join(", ")
-      : `snippet(draft_search, -1, ${MARK}) AS s0`;
+    const snippets = rankOnly
+      ? "'' AS s0"
+      : excludeTags
+        ? [5, 3, 1, 2]
+            .map((column, index) => `snippet(draft_search, ${column}, ${MARK}) AS s${index}`)
+            .join(", ")
+        : `snippet(draft_search, -1, ${MARK}) AS s0`;
     const drafts = includeTrashed
       ? " AND d.deleted_at IS NULL"
       : " AND d.deleted_at IS NULL AND d.trashed_at IS NULL";
@@ -311,14 +331,13 @@ export const searchFts = (
     const assetBase =
       "SELECT asset_search.draft_id AS draft_id," +
       " bm25(asset_search, 0.0, 3.0, 2.0, 1.0, 8.0) AS rank," +
-      ` snippet(asset_search, -1, ${MARK}) AS s0` +
+      ` ${rankOnly ? "''" : `snippet(asset_search, -1, ${MARK})`} AS s0` +
       " FROM asset_search JOIN drafts AS d ON d.draft_id = asset_search.draft_id" +
       ` WHERE asset_search MATCH ?${drafts}`;
-    // A name search is a substring search: LIKE on a trigram index, with the wildcards escaped.
     const nameBase =
       "SELECT asset_name_trigram.draft_id AS draft_id, 0 AS rank, '' AS s0" +
       " FROM asset_name_trigram JOIN drafts AS d ON d.draft_id = asset_name_trigram.draft_id" +
-      ` WHERE ${words.map(() => "asset_name_trigram.filenames LIKE ? ESCAPE '\\'").join(" AND ")}${drafts}`;
+      ` WHERE ${words.map((word) => nameLike(word).sql).join(" AND ")}${drafts}`;
     const queries: Array<{ readonly sql: string; readonly params: Array<Param> }> = [];
     const scope = (base: string, lead: Array<Param>): void => {
       if (draftIds === undefined) {
@@ -344,7 +363,7 @@ export const searchFts = (
     if (words.length > 0) {
       scope(
         nameBase,
-        words.map((word) => `%${word.replace(/[\\%_]/gu, "\\$&")}%`),
+        words.map((word) => nameLike(word).param),
       );
     }
     const searched = yield* Effect.forEach(queries, (query) =>
@@ -366,7 +385,7 @@ export const searchFts = (
     return found;
   });
 
-// --- Matching and sorting -----------------------------------------------------------------------
+// --- Matching (shared view) ---------------------------------------------------------------------
 
 /** `org/name`, or whichever of the two the draft has. */
 const repoLabel = (draft: Doc): string | undefined => {
@@ -395,14 +414,11 @@ const FLAG_MISSES = new Map<string, (draft: Doc) => boolean>([
   ["untagged", (draft) => asArray(draft["tags"]).length > 0],
 ]);
 
-const matchesQuery = (
-  draft: Doc,
-  parsed: ParsedQuery,
-  granted: ReadonlySet<string>,
-  sharedView: boolean,
-  nowMs: number,
-): boolean => {
-  const flags = parsed.is;
+/**
+ * The filters of a dashboard search, applied in memory. Only the shared view uses it: its drafts come
+ * from the caller, not from this account's rows. Every other view filters in SQL (`filterSql`).
+ */
+const matchesQuery = (draft: Doc, parsed: ParsedQuery, nowMs: number): boolean => {
   const count = numberOf(draft["versionCount"]);
   const tags = asArray(draft["tags"]);
   const visibility = asText(draft["visibility"]);
@@ -415,14 +431,11 @@ const matchesQuery = (
   const updated = asText(draft["updatedAt"]);
   const day = pySlice(updated, 10);
   const stamp = updated === "" ? undefined : parseIsoMillis(updated);
-  const days = stamp === undefined ? undefined : (nowMs - stamp) / 86_400_000;
+  const days = stamp === undefined ? undefined : (nowMs - stamp) / MS_PER_DAY;
   const tooOld = ([op, number]: readonly [string, number]): boolean =>
     days === undefined || (op === "<" ? days >= number : days <= number);
   const misses = [
-    [...flags].some((flag) => FLAG_MISSES.get(flag)?.(draft) === true),
-    flags.has("shared") &&
-      !sharedView &&
-      !(granted.has(asText(draft["draftId"])) || visibility !== "private"),
+    [...parsed.is].some((flag) => FLAG_MISSES.get(flag)?.(draft) === true),
     parsed.versions.some(([op, number]) => !compareVersion(op, count, number)),
     parsed.tags.some((tag) => !tags.includes(tag)),
     parsed.repos.some(repoMiss) || parsed.repoFacets.some((facet) => label !== facet),
@@ -449,6 +462,378 @@ const SORT_ORDERS = new Map<string, (a: Doc, b: Doc) => number>([
   ["size", (a, b) => numberOf(a["sizeBytes"]) - numberOf(b["sizeBytes"])],
 ]);
 
+// --- SQL translation ----------------------------------------------------------------------------
+
+/** A SQL condition on `drafts AS d`, with its parameters in placeholder order. */
+interface Sql {
+  readonly where: string;
+  readonly params: ReadonlyArray<Param>;
+}
+
+const MS_PER_DAY = 86_400_000;
+const JULIAN_UNIX_EPOCH = 2_440_587.5;
+const TAG_FACET_LIMIT = 50;
+const REPO_FACET_LIMIT = 30;
+const FAVORITE_LIMIT = 50;
+/** Suggested tags look at the newest drafts only: the stems of old drafts have settled. */
+const SUGGEST_WINDOW = 200;
+const KIND_SQL = "COALESCE(NULLIF(d.kind, ''), 'doc')";
+const OWN_SQL = "COALESCE(d.account_id, 'local') = ? AND d.deleted_at IS NULL";
+const LIVE_SQL = `${OWN_SQL} AND d.trashed_at IS NULL`;
+const ACTIVE_SQL = `d.trashed_at IS NULL AND d.archived_at IS NULL`;
+/**
+ * Search hits as a table of `id, rank`: one JSON parameter, joined to the drafts. The CTE is
+ * materialized once and `HITS_FROM` makes it the outer loop, so each hit is one primary key lookup.
+ * Without that, SQLite may scan every draft and re-read the JSON for each (quadratic).
+ */
+export const HITS_SQL =
+  "WITH hits(id, rank) AS MATERIALIZED (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')" +
+  " FROM json_each(?)) ";
+export const HITS_FROM = "hits h CROSS JOIN drafts d ON d.draft_id = h.id";
+
+type ArchiveScope = "only" | "any" | "none";
+
+const clause = (where: string, ...params: Array<Param>): Sql => ({ where, params });
+
+const allOf = (parts: ReadonlyArray<Sql>): Sql => ({
+  where: parts.length === 0 ? "1" : parts.map((part) => part.where).join(" AND "),
+  params: parts.flatMap((part) => part.params),
+});
+
+const anyOf = (parts: ReadonlyArray<Sql>): Sql =>
+  parts.length === 0
+    ? clause("0")
+    : {
+        where: `(${parts.map((part) => part.where).join(" OR ")})`,
+        params: parts.flatMap((part) => part.params),
+      };
+
+const marks = (count: number): string => Array.from({ length: count }, () => "?").join(", ");
+
+/** The rows a view shows, before any search filter. Facets count over this pool. */
+const poolSql = (accountId: string, view: string, scope: ArchiveScope): Sql => {
+  if (view === "deleted") {
+    return clause(`${OWN_SQL} AND d.trashed_at IS NOT NULL`, accountId);
+  }
+  const kind = VIEW_KINDS.get(view);
+  return allOf([
+    clause(LIVE_SQL, accountId),
+    ...(scope === "only"
+      ? [clause("d.archived_at IS NOT NULL")]
+      : scope === "none"
+        ? [clause("d.archived_at IS NULL")]
+        : []),
+    ...(view === "favorites" ? [clause("d.favorited_at IS NOT NULL")] : []),
+    ...(view === "living" ? [clause("d.version_count > 1")] : []),
+    ...(kind === undefined ? [] : [clause(`${KIND_SQL} = ?`, kind)]),
+  ]);
+};
+
+/**
+ * The stored `visibility` values whose effective visibility is one of `wanted`. The effective value
+ * is the stored one (or the default) capped by the server maximum, so it is found by asking
+ * `effectiveVisibility` for each stored value instead of repeating its rules here.
+ */
+const visibilitySql = (auth: AuthConfig, wanted: ReadonlyArray<string>): Sql => {
+  const names = VISIBILITIES.filter((name) =>
+    wanted.includes(effectiveVisibility({ visibility: name }, auth)),
+  );
+  return anyOf([
+    ...(names.length > 0 ? [clause(`d.visibility IN (${marks(names.length)})`, ...names)] : []),
+    ...(wanted.includes(effectiveVisibility({}, auth))
+      ? [clause("(d.visibility IS NULL OR d.visibility = '')")]
+      : []),
+    ...(wanted.includes(effectiveVisibility({ visibility: "\u0000" }, auth))
+      ? [
+          clause(
+            "(d.visibility IS NOT NULL AND d.visibility <> ''" +
+              ` AND d.visibility NOT IN (${marks(VISIBILITIES.length)}))`,
+            ...VISIBILITIES,
+          ),
+        ]
+      : []),
+  ]);
+};
+
+const FLAG_SQL = new Map<string, string>([
+  ["archived", "d.archived_at IS NOT NULL"],
+  ["favorite", "d.favorited_at IS NOT NULL"],
+  ["living", "d.version_count > 1"],
+  ["disabled", "d.disabled_at IS NOT NULL"],
+  ["untagged", "NOT EXISTS (SELECT 1 FROM draft_tags t WHERE t.draft_id = d.draft_id)"],
+]);
+
+const VERSION_OPS = new Set([">", ">=", "<", "<="]);
+
+/** The search filters as SQL: `matchesQuery`, for rows that live in the database. */
+const filterSql = (parsed: ParsedQuery, auth: AuthConfig, nowMs: number): ReadonlyArray<Sql> => {
+  const nowJulian = nowMs / MS_PER_DAY + JULIAN_UNIX_EPOCH;
+  return [
+    ...[...parsed.is].map((flag) =>
+      flag === "shared"
+        ? anyOf([
+            clause("EXISTS (SELECT 1 FROM draft_grants g WHERE g.draft_id = d.draft_id)"),
+            visibilitySql(
+              auth,
+              VISIBILITIES.filter((name) => name !== "private"),
+            ),
+          ])
+        : clause(FLAG_SQL.get(flag) ?? "1"),
+    ),
+    ...parsed.versions.map(([op, number]) =>
+      clause(`d.version_count ${VERSION_OPS.has(op) ? op : "="} ?`, number),
+    ),
+    ...parsed.tags.map((tag) =>
+      clause(
+        "EXISTS (SELECT 1 FROM draft_tags t WHERE t.draft_id = d.draft_id AND t.tag = ?)",
+        tag,
+      ),
+    ),
+    ...parsed.repos.map((wanted) =>
+      wanted === "none"
+        ? clause("COALESCE(d.repo_label, '') = ''")
+        : clause(
+            "(COALESCE(d.repo_label, '') <> '' AND instr(lower(" +
+              "COALESCE(json_extract(d.doc, '$.repoHost'), '') || '/' || d.repo_label), ?) > 0)",
+            wanted,
+          ),
+    ),
+    ...parsed.repoFacets.map((facet) => clause("lower(COALESCE(d.repo_label, '')) = ?", facet)),
+    ...(parsed.vis.length > 0 ? [visibilitySql(auth, parsed.vis)] : []),
+    ...(parsed.ws.length > 0
+      ? [
+          clause(
+            `lower(COALESCE(NULLIF(d.workspace, ''), ?)) IN (${marks(parsed.ws.length)})`,
+            auth.policy.legacyWorkspace,
+            ...parsed.ws,
+          ),
+        ]
+      : []),
+    ...(parsed.after === null
+      ? []
+      : [clause("COALESCE(substr(d.updated_at, 1, 10), '') >= ?", parsed.after)]),
+    ...(parsed.before === null
+      ? []
+      : [clause("COALESCE(substr(d.updated_at, 1, 10), '') < ?", parsed.before)]),
+    // An unparseable `updated_at` gives NULL, and NULL keeps nothing: the same as a miss.
+    ...parsed.ages.map(([op, days]) =>
+      clause(`(? - julianday(d.updated_at)) ${op === "<" ? "<" : ">"} ?`, nowJulian, days),
+    ),
+  ];
+};
+
+/** The columns each sort orders by. `title` and `relevance` are handled apart. */
+const SORT_COLUMNS = new Map<string, string>([
+  ["updated", "d.updated_at"],
+  ["living", "d.version_count"],
+  ["created", "d.created_at"],
+  ["size", "COALESCE(d.size_bytes, 0)"],
+]);
+
+/**
+ * The tie order of the old in-memory pipeline: the list order (favorites first, then insertion), after
+ * a stable sort by `updatedAt`. The trash lists by the time of deletion.
+ */
+const tieOrder = (view: string): string =>
+  view === "deleted" ? "d.trashed_at DESC, d.rowid" : "(d.favorited_at IS NULL), d.rowid";
+
+const orderSql = (view: string, sort: string, direction: string): string => {
+  const dir = direction === "desc" ? "DESC" : "ASC";
+  const tie = tieOrder(view);
+  if (sort === "favorited") {
+    return `(d.favorited_at IS NULL), d.favorited_at ${dir}, d.updated_at DESC, ${tie}`;
+  }
+  if (sort === "relevance") {
+    // bm25 ranks the best match lowest.
+    return `h.rank ${direction === "desc" ? "ASC" : "DESC"}, d.updated_at DESC, ${tie}`;
+  }
+  return `${SORT_COLUMNS.get(sort) ?? "d.updated_at"} ${dir}, d.updated_at DESC, ${tie}`;
+};
+
+// --- Counts, facets and the lists beside the page -----------------------------------------------
+
+const COUNT_COLUMNS: ReadonlyArray<readonly [string, string]> = [
+  ["active", ACTIVE_SQL],
+  ["docs", `${ACTIVE_SQL} AND ${KIND_SQL} = 'doc'`],
+  ["files", `${ACTIVE_SQL} AND ${KIND_SQL} = 'file'`],
+  ["media", `${ACTIVE_SQL} AND ${KIND_SQL} = 'media'`],
+  ["sites", `${ACTIVE_SQL} AND ${KIND_SQL} = 'site'`],
+  ["deleted", "d.trashed_at IS NOT NULL"],
+  ["favorites", `${ACTIVE_SQL} AND d.favorited_at IS NOT NULL`],
+  ["living", `${ACTIVE_SQL} AND d.version_count > 1`],
+  ["archived", "d.trashed_at IS NULL AND d.archived_at IS NOT NULL"],
+  ["all", "d.trashed_at IS NULL"],
+  // Files and sites whose pipeline is still running: the live activity indicator.
+  ["processing", "d.trashed_at IS NULL AND d.pipeline_status IN ('queued', 'running')"],
+];
+
+/** Every count of the tabs, and the processing count, in one pass over the account's rows. */
+const countsOf = (ctx: DraftsCtx, accountId: string) =>
+  ctx.catalog.memo(
+    `counts:${accountId}`,
+    Effect.gen(function* () {
+      const columns = COUNT_COLUMNS.map(
+        ([name, condition]) =>
+          `COALESCE(SUM(CASE WHEN ${condition} THEN 1 ELSE 0 END), 0) AS c_${name}`,
+      );
+      const row = yield* ctx.db.get<Readonly<Record<string, number | bigint | null>>>(
+        `SELECT ${columns.join(", ")} FROM drafts d WHERE ${OWN_SQL}`,
+        [accountId],
+      );
+      const count = (name: string): number => Number(row?.[`c_${name}`] ?? 0);
+      return {
+        counts: {
+          active: count("active"),
+          docs: count("docs"),
+          files: count("files"),
+          media: count("media"),
+          sites: count("sites"),
+          deleted: count("deleted"),
+          favorites: count("favorites"),
+          living: count("living"),
+          archived: count("archived"),
+          all: count("all"),
+        },
+        processing: count("processing"),
+      };
+    }),
+  );
+
+interface Facets {
+  readonly tags: ReadonlyArray<{ readonly tag: string; readonly count: number }>;
+  readonly repos: ReadonlyArray<{ readonly repo: string; readonly count: number }>;
+}
+
+interface FacetRow {
+  readonly name: string;
+  readonly n: number | bigint;
+}
+
+/** The most used tags and repositories of a view, counted over its unfiltered rows. */
+const facetsOf = (
+  ctx: DraftsCtx,
+  accountId: string,
+  view: string,
+  scope: ArchiveScope,
+): Effect.Effect<Facets, StorageError> =>
+  ctx.catalog.memo(
+    `facets:${accountId}:${view}:${scope}`,
+    Effect.gen(function* () {
+      const pool = poolSql(accountId, view, scope);
+      const tags = yield* ctx.db.all<FacetRow>(
+        "SELECT t.tag AS name, COUNT(*) AS n FROM drafts d JOIN draft_tags t ON t.draft_id = d.draft_id" +
+          ` WHERE ${pool.where} GROUP BY t.tag ORDER BY n DESC, t.tag ASC LIMIT ${TAG_FACET_LIMIT}`,
+        pool.params,
+      );
+      const repos = yield* ctx.db.all<FacetRow>(
+        "SELECT d.repo_label AS name, COUNT(*) AS n FROM drafts d" +
+          ` WHERE ${pool.where} AND COALESCE(d.repo_label, '') <> ''` +
+          ` GROUP BY d.repo_label ORDER BY n DESC, d.repo_label ASC LIMIT ${REPO_FACET_LIMIT}`,
+        pool.params,
+      );
+      return {
+        tags: tags.map((row) => ({ tag: row.name, count: Number(row.n) })),
+        repos: repos.map((row) => ({ repo: row.name, count: Number(row.n) })),
+      };
+    }),
+  );
+
+/** One tag per untagged draft of the newest drafts, from a name stem they share. */
+const suggestedTagsOf = (ctx: DraftsCtx, accountId: string): Effect.Effect<Doc, StorageError> =>
+  ctx.catalog.memo(
+    `suggested:${accountId}`,
+    Effect.map(
+      ctx.db.all<{
+        readonly draft_id: string;
+        readonly slug: string | null;
+        readonly title: string | null;
+        readonly tagged: number | bigint;
+      }>(
+        "SELECT d.draft_id AS draft_id, d.slug AS slug, d.title AS title," +
+          " EXISTS (SELECT 1 FROM draft_tags t WHERE t.draft_id = d.draft_id) AS tagged" +
+          ` FROM drafts d WHERE ${LIVE_SQL} AND d.archived_at IS NULL` +
+          ` ORDER BY d.updated_at DESC, d.rowid LIMIT ${SUGGEST_WINDOW}`,
+        [accountId],
+      ),
+      (rows) =>
+        inferSuggestedTags(
+          rows.map((row): Doc => ({
+            draftId: row.draft_id,
+            slug: row.slug,
+            title: row.title,
+            tags: Number(row.tagged) > 0 ? ["tagged"] : [],
+          })),
+        ),
+    ),
+  );
+
+interface PageRow {
+  readonly id: string;
+  readonly doc: string;
+  readonly versions: number | bigint;
+}
+
+/** The public form of a stored row, with its effective workspace and visibility. */
+const presentRow = (
+  ctx: DraftsCtx,
+  auth: AuthConfig,
+  baseUrl: string,
+  row: PageRow,
+): Effect.Effect<Doc, StorageError> =>
+  Effect.flatMap(decodeDraft(row.doc), (draft) =>
+    Effect.map(versionCountOf(ctx, draft, Number(row.versions)), (count): Doc => {
+      const shown = publicDraft(draft, baseUrl, count);
+      return {
+        ...shown,
+        workspace: draftWorkspace(shown, auth),
+        visibility: effectiveVisibility(shown, auth),
+      };
+    }),
+  );
+
+/** The starred drafts, newest first: the favorites bar. */
+const favoritesOf = (
+  ctx: DraftsCtx,
+  auth: AuthConfig,
+  accountId: string,
+  baseUrl: string,
+): Effect.Effect<Array<Doc>, StorageError> =>
+  ctx.catalog.memo(
+    `favorites:${accountId}:${baseUrl}:${auth.defaultVisibility}:${auth.maxVisibility}:${auth.policy.legacyWorkspace}`,
+    Effect.gen(function* () {
+      const rows = yield* ctx.db.all<PageRow>(
+        "SELECT d.draft_id AS id, d.doc AS doc, d.version_count AS versions FROM drafts d" +
+          ` WHERE ${LIVE_SQL} AND d.archived_at IS NULL AND d.favorited_at IS NOT NULL` +
+          ` ORDER BY d.updated_at DESC, d.rowid LIMIT ${FAVORITE_LIMIT}`,
+        [accountId],
+      );
+      return yield* Effect.forEach(rows, (row) => presentRow(ctx, auth, baseUrl, row));
+    }),
+  );
+
+/** The stored rows of these ids, in the order of `ids`. */
+const rowsById = (
+  ctx: DraftsCtx,
+  ids: ReadonlyArray<string>,
+): Effect.Effect<Array<PageRow>, StorageError> =>
+  Effect.gen(function* () {
+    if (ids.length === 0) {
+      return [];
+    }
+    const rows = yield* ctx.db.all<PageRow>(
+      "SELECT d.draft_id AS id, d.doc AS doc, d.version_count AS versions FROM drafts d" +
+        " WHERE d.draft_id IN (SELECT value FROM json_each(?))",
+      [JSON.stringify(ids)],
+    );
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return ids.flatMap((id) => {
+      const row = byId.get(id);
+      return row === undefined ? [] : [row];
+    });
+  });
+
+// --- The dashboard ------------------------------------------------------------------------------
+
 export interface DashboardOptions {
   readonly view?: string;
   readonly q?: string;
@@ -459,9 +844,23 @@ export interface DashboardOptions {
   readonly repo?: string;
   /** Public forms of drafts shared with the caller, already filtered for read access. */
   readonly sharedDrafts?: ReadonlyArray<Doc>;
+  /** How many drafts are shared with the caller, when the caller did not load them. */
+  readonly sharedCount?: number | undefined;
+  /** The most drafts to return. Without it the page holds every match. */
+  readonly limit?: number | undefined;
+  /** The matches to skip before the page. */
+  readonly offset?: number | undefined;
 }
 
-/** The dashboard state: the drafts of one view, search and sort, plus facets (`query_dashboard`). */
+interface Page {
+  readonly drafts: ReadonlyArray<Doc>;
+  readonly total: number;
+}
+
+const wholeNumber = (value: number | undefined): number | undefined =>
+  value === undefined || !Number.isFinite(value) ? undefined : Math.max(0, Math.trunc(value));
+
+/** The dashboard state: one page of a view, search and sort, plus facets (`query_dashboard`). */
 export const queryDashboard = (
   ctx: DraftsCtx,
   auth: AuthConfig,
@@ -503,82 +902,10 @@ export const queryDashboard = (
       parsed.after === null &&
       parsed.before === null;
     const noMatch = invalidTag || (parsed.blank && parsed.fts === "" && noFilter);
-    const own = (yield* listDrafts(ctx, accountId, baseUrl, true)).map((draft): Doc => ({
-      ...draft,
-      workspace: draftWorkspace(draft, auth),
-      visibility: effectiveVisibility(draft, auth),
-    }));
-    // A reader sees neither the owner's tags nor the owner's archive state.
-    const shared = (options.sharedDrafts ?? []).map((draft): Doc => ({
-      ...draft,
-      tags: [],
-      archived: false,
-      archivedAt: null,
-      favorite: false,
-      favoritedAt: null,
-    }));
-    const archived = (draft: Doc): boolean => truthy(draft["archived"]);
-    const busy = yield* ctx.db.get<{ readonly n: number | bigint }>(
-      "SELECT COUNT(*) AS n FROM drafts WHERE COALESCE(account_id, 'local') = ?" +
-        " AND deleted_at IS NULL AND trashed_at IS NULL" +
-        " AND pipeline_status IN ('queued', 'running')",
-      [accountId],
-    );
-    const kindOf = (draft: Doc): string => asText(draft["kind"]) || "doc";
-    const trashed = (yield* listTrashed(ctx, accountId, baseUrl)).map((draft): Doc => ({
-      ...draft,
-      workspace: draftWorkspace(draft, auth),
-      visibility: effectiveVisibility(draft, auth),
-    }));
-    const live = own.filter((draft) => !archived(draft));
-    const kindCount = (kind: string): number =>
-      live.filter((draft) => kindOf(draft) === kind).length;
-    const counts = {
-      active: own.filter((draft) => !archived(draft)).length,
-      docs: kindCount("doc"),
-      files: kindCount("file"),
-      media: kindCount("media"),
-      sites: kindCount("site"),
-      deleted: trashed.length,
-      favorites: own.filter((draft) => truthy(draft["favorite"]) && !archived(draft)).length,
-      living: own.filter((draft) => numberOf(draft["versionCount"]) > 1 && !archived(draft)).length,
-      shared: shared.length,
-      archived: own.filter(archived).length,
-      all: own.length,
-    };
-    const archiveScope =
-      view === "archived" || parsed.is.has("archived") ? "only" : view === "all" ? "any" : "none";
-    const inView = (draft: Doc): boolean =>
-      !(
-        (archiveScope === "only" && !archived(draft)) ||
-        (archiveScope === "none" && archived(draft)) ||
-        (view === "favorites" && !truthy(draft["favorite"])) ||
-        (view === "living" && numberOf(draft["versionCount"]) <= 1) ||
-        (VIEW_KINDS.has(view) && kindOf(draft) !== VIEW_KINDS.get(view))
-      );
     const sharedView = view === "shared";
-    const pool = sharedView ? shared : view === "deleted" ? trashed : own.filter(inView);
-    const granted =
-      parsed.is.has("shared") && !sharedView
-        ? yield* grantedDraftIds(ctx.db, accountId)
-        : new Set<string>();
-    const nowMs = yield* Clock.currentTimeMillis;
-    let matched: Array<Doc> = noMatch
-      ? []
-      : pool.filter((draft) => matchesQuery(draft, parsed, granted, sharedView, nowMs));
+    const archiveScope: ArchiveScope =
+      view === "archived" || parsed.is.has("archived") ? "only" : view === "all" ? "any" : "none";
     const ranked = parsed.fts !== "";
-    if (ranked) {
-      const hits = yield* searchFts(ctx, accountId, parsed.fts, {
-        draftIds: sharedView ? new Set(pool.map((draft) => asText(draft["draftId"]))) : undefined,
-        excludeTags: sharedView,
-        text: parsed.text,
-        includeTrashed: view === "deleted",
-      });
-      matched = matched.flatMap((draft) => {
-        const hit = hits.get(asText(draft["draftId"]));
-        return hit === undefined ? [] : [{ ...draft, rank: hit.rank, snippet: hit.snippet }];
-      });
-    }
     let sort = DASHBOARD_SORTS.includes(options.sort ?? "") ? (options.sort ?? "") : "";
     if (sort === "relevance" && !ranked) {
       sort = "updated";
@@ -592,32 +919,162 @@ export const queryDashboard = (
           : "desc";
     const reverse = direction === "desc";
     const orient = (value: number): number => (reverse ? -value : value);
-    matched.sort((a, b) => byUpdated(b, a));
-    if (sort === "favorited") {
-      const starred = matched
-        .filter((draft) => truthy(draft["favoritedAt"]))
-        .sort((a, b) => orient(compareText(asText(a["favoritedAt"]), asText(b["favoritedAt"]))));
-      matched = [...starred, ...matched.filter((draft) => !truthy(draft["favoritedAt"]))];
-    } else if (sort !== "updated" || !reverse) {
-      const compare = SORT_ORDERS.get(sort) ?? byUpdated;
-      matched.sort((a, b) => orient(compare(a, b)));
-    }
-    const tagCounts = new Map<string, number>();
-    const repoCounts = new Map<string, number>();
-    for (const draft of pool) {
-      for (const name of asStringArray(draft["tags"])) {
-        tagCounts.set(name, (tagCounts.get(name) ?? 0) + 1);
+    const limit = wholeNumber(options.limit);
+    const offset = wholeNumber(options.offset) ?? 0;
+    const nowMs = yield* Clock.currentTimeMillis;
+    const stats = yield* countsOf(ctx, accountId);
+    const sharedCount = options.sharedDrafts?.length ?? wholeNumber(options.sharedCount) ?? 0;
+
+    // The shared view: drafts handed in by the caller, filtered and sorted in memory.
+    const sharedPage = Effect.gen(function* () {
+      // A reader sees neither the owner's tags nor the owner's archive state.
+      const pool = (options.sharedDrafts ?? []).map((draft): Doc => ({
+        ...draft,
+        tags: [],
+        archived: false,
+        archivedAt: null,
+        favorite: false,
+        favoritedAt: null,
+      }));
+      let matched: Array<Doc> = noMatch
+        ? []
+        : pool.filter((draft) => matchesQuery(draft, parsed, nowMs));
+      if (ranked) {
+        const hits = yield* searchFts(ctx, accountId, parsed.fts, {
+          draftIds: new Set(pool.map((draft) => asText(draft["draftId"]))),
+          excludeTags: true,
+          text: parsed.text,
+        });
+        matched = matched.flatMap((draft) => {
+          const hit = hits.get(asText(draft["draftId"]));
+          return hit === undefined ? [] : [{ ...draft, rank: hit.rank, snippet: hit.snippet }];
+        });
       }
-      const label = repoLabel(draft);
-      if (label !== undefined) {
-        repoCounts.set(label, (repoCounts.get(label) ?? 0) + 1);
+      matched.sort((a, b) => byUpdated(b, a));
+      if (sort === "favorited") {
+        const starred = matched
+          .filter((draft) => truthy(draft["favoritedAt"]))
+          .sort((a, b) => orient(compareText(asText(a["favoritedAt"]), asText(b["favoritedAt"]))));
+        matched = [...starred, ...matched.filter((draft) => !truthy(draft["favoritedAt"]))];
+      } else if (sort !== "updated" || !reverse) {
+        const compare = SORT_ORDERS.get(sort) ?? byUpdated;
+        matched.sort((a, b) => orient(compare(a, b)));
       }
-    }
-    const facet = (table: Map<string, number>): Array<readonly [string, number]> =>
-      [...table.entries()].sort((a, b) => b[1] - a[1] || compareText(a[0], b[0]));
-    const favorites = own
-      .filter((draft) => truthy(draft["favorite"]) && !archived(draft))
-      .sort((a, b) => byUpdated(b, a));
+      const repoCounts = new Map<string, number>();
+      for (const draft of pool) {
+        const label = repoLabel(draft);
+        if (label !== undefined) {
+          repoCounts.set(label, (repoCounts.get(label) ?? 0) + 1);
+        }
+      }
+      const repos = [...repoCounts.entries()]
+        .sort((a, b) => b[1] - a[1] || compareText(a[0], b[0]))
+        .slice(0, REPO_FACET_LIMIT)
+        .map(([name, count]) => ({ repo: name, count }));
+      const page: Page = {
+        drafts: matched.slice(offset, limit === undefined ? undefined : offset + limit),
+        total: matched.length,
+      };
+      return { page, facets: { tags: [], repos } satisfies Facets };
+    });
+
+    // Every other view: SQL filters, orders and pages; only the page rows are decoded.
+    const ownPage = Effect.gen(function* () {
+      const pool = poolSql(accountId, view, archiveScope);
+      const filters = noMatch ? [clause("0")] : filterSql(parsed, auth, nowMs);
+      const where = allOf([pool, ...filters]);
+      const hits =
+        ranked && !noMatch
+          ? yield* searchFts(ctx, accountId, parsed.fts, {
+              text: parsed.text,
+              includeTrashed: view === "deleted",
+              rankOnly: true,
+            })
+          : new Map<string, SearchHit>();
+      const facets = yield* facetsOf(ctx, accountId, view, archiveScope);
+      if (ranked && hits.size === 0) {
+        return { page: { drafts: [], total: 0 } satisfies Page, facets };
+      }
+      const lead = ranked
+        ? {
+            sql: HITS_SQL,
+            params: [JSON.stringify(Array.from(hits, ([id, hit]) => [id, hit.rank]))],
+          }
+        : { sql: "", params: [] };
+      const from = ranked ? HITS_FROM : "drafts d";
+      const params = [...lead.params, ...where.params];
+      const countRows = Effect.map(
+        ctx.db.get<{ readonly n: number | bigint }>(
+          `${lead.sql}SELECT COUNT(*) AS n FROM ${from} WHERE ${where.where}`,
+          params,
+        ),
+        (counted) => Number(counted?.n ?? 0),
+      );
+      // An unfiltered view is a tab count already in hand. A filtered one is counted once per
+      // write generation. A relative age filter moves with the clock, so it is never kept.
+      const unfiltered = !ranked && filters.length === 0;
+      const tabCount = unfiltered
+        ? (stats.counts as Readonly<Record<string, number>>)[view]
+        : undefined;
+      const total =
+        tabCount !== undefined
+          ? tabCount
+          : parsed.ages.length > 0
+            ? yield* countRows
+            : yield* ctx.catalog.memo(
+                `count:${accountId}:${view}:${archiveScope}:${q}:${tag}:${repo}`,
+                countRows,
+              );
+      let rows: Array<PageRow>;
+      if (sort === "title") {
+        // Titles order by Unicode case folding, which SQLite does not do: sort the ids in memory.
+        const ids = yield* ctx.db.all<{ readonly id: string; readonly title: string | null }>(
+          `${lead.sql}SELECT d.draft_id AS id, d.title AS title FROM ${from} WHERE ${where.where}` +
+            ` ORDER BY d.updated_at DESC, ${tieOrder(view)}`,
+          params,
+        );
+        const ordered = [...ids].sort((a, b) =>
+          orient(compareText(casefold(a.title ?? ""), casefold(b.title ?? ""))),
+        );
+        rows = yield* rowsById(
+          ctx,
+          ordered
+            .slice(offset, limit === undefined ? undefined : offset + limit)
+            .map((row) => row.id),
+        );
+      } else {
+        rows = [
+          ...(yield* ctx.db.all<PageRow>(
+            `${lead.sql}SELECT d.draft_id AS id, d.doc AS doc, d.version_count AS versions` +
+              ` FROM ${from} WHERE ${where.where} ORDER BY ${orderSql(view, sort, direction)}` +
+              " LIMIT ? OFFSET ?",
+            [...params, limit ?? -1, offset],
+          )),
+        ];
+      }
+      const snippets =
+        ranked && rows.length > 0
+          ? yield* searchFts(ctx, accountId, parsed.fts, {
+              draftIds: new Set(rows.map((row) => row.id)),
+              text: parsed.text,
+              includeTrashed: view === "deleted",
+            })
+          : new Map<string, SearchHit>();
+      const drafts = yield* Effect.forEach(rows, (row) =>
+        Effect.map(presentRow(ctx, auth, baseUrl, row), (draft): Doc => {
+          const hit = hits.get(row.id);
+          return hit === undefined
+            ? draft
+            : { ...draft, rank: hit.rank, snippet: snippets.get(row.id)?.snippet ?? "" };
+        }),
+      );
+      return { page: { drafts, total } satisfies Page, facets };
+    });
+
+    const { page, facets } = sharedView ? yield* sharedPage : yield* ownPage;
+    const favorites = yield* favoritesOf(ctx, auth, accountId, baseUrl);
+    const suggestedTags = yield* suggestedTagsOf(ctx, accountId);
+    const drafts = yield* withCards(ctx.db, page.drafts, baseUrl);
     return {
       view,
       q,
@@ -627,13 +1084,17 @@ export const queryDashboard = (
       group,
       tag: cleanTag,
       repo: pyStrip(repo),
-      counts,
+      counts: { ...stats.counts, shared: sharedCount },
       /** Files and sites whose pipeline is still running: the live activity indicator. */
-      processing: Number(busy?.n ?? 0),
-      tags: facet(tagCounts).map(([name, count]) => ({ tag: name, count })),
-      repos: facet(repoCounts).map(([name, count]) => ({ repo: name, count })),
-      suggestedTags: inferSuggestedTags(own.filter((draft) => !archived(draft))),
+      processing: stats.processing,
+      tags: facets.tags,
+      repos: facets.repos,
+      suggestedTags,
       favorites,
-      drafts: yield* withCards(ctx.db, matched, baseUrl),
+      drafts,
+      total: page.total,
+      offset,
+      limit: limit ?? null,
+      hasMore: offset + drafts.length < page.total,
     };
   });

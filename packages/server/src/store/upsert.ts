@@ -7,6 +7,7 @@
  * version files.
  */
 import { Clock, Duration, Effect, Predicate } from "effect";
+import type { HeroCandidate } from "@pressbed/core/hero-image";
 import { uploadContentHash, validateHtmlDetailed } from "@pressbed/core/html-validator";
 import { MAX_VERSION_NUMBER, slugProblem } from "@pressbed/core/schemas";
 import {
@@ -39,6 +40,7 @@ import {
   truthy,
 } from "./util.ts";
 import type { DraftsCtx } from "./drafts.ts";
+import { setDraftHero, uploadHeroStamp } from "./hero-index.ts";
 import {
   accountOf,
   decodeDraft,
@@ -104,6 +106,8 @@ export interface UpsertInput {
   /** The `X-Pressbed-Agent` and `X-Pressbed-Source` values, kept as provenance and never for access. */
   readonly agent?: string | null | undefined;
   readonly source?: string | null | undefined;
+  /** The hero image of the Markdown source, used when the rendered page has none of its own. */
+  readonly markdownHero?: HeroCandidate | undefined;
 }
 
 export type UpsertError =
@@ -482,6 +486,14 @@ export const upsertDraft = (ctx: DraftsCtx, input: UpsertInput): Effect.Effect<D
         // The row writes. They run at once when nothing is stored, else after the objects are.
         const commit: Effect.Effect<Doc, UpsertError> = Effect.gen(function* () {
           yield* saveDraftRow(ctx.db, stored);
+          if (!unchanged) {
+            // The hero is found with the page, so a card never waits for a re-index.
+            yield* setDraftHero(
+              ctx.db,
+              targetId,
+              uploadHeroStamp(indexHtml, input.markdownHero, indexSha),
+            );
+          }
           if (agent !== null || source !== null) {
             yield* ctx.db.run(
               "UPDATE drafts SET provenance_agent = COALESCE(?, provenance_agent)," +

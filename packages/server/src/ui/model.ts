@@ -130,6 +130,9 @@ export const Draft = Schema.Struct({
   /** The card image URL and its kind (`poster`, `thumb`, `site_shot`, `zip_card`), or "". */
   imageUrl: Schema.String,
   imageKind: Schema.String,
+  /** The card image size in pixels, or `null` when the server does not know it. */
+  imageWidth: Schema.NullOr(Schema.Finite),
+  imageHeight: Schema.NullOr(Schema.Finite),
   trashedAt: Schema.String,
   /** The slug, or the id: the `<ref>` of `/f/<ref>`. */
   ref: Schema.String,
@@ -166,6 +169,8 @@ export const BLANK_DRAFT: Draft = {
   zipTotal: 0,
   imageUrl: "",
   imageKind: "",
+  imageWidth: null,
+  imageHeight: null,
   trashedAt: "",
   ref: "",
 };
@@ -202,6 +207,11 @@ export const DashboardData = Schema.Struct({
   drafts: Schema.Array(Draft),
   /** Files and sites whose pipeline has not finished. */
   processing: Schema.Number,
+  /** Paging: the matches in all, where this page starts, its size (`null`: not paged) and more. */
+  total: Schema.Number,
+  offset: Schema.Number,
+  limit: Schema.NullOr(Schema.Finite),
+  hasMore: Schema.Boolean,
 });
 export type DashboardData = typeof DashboardData.Type;
 
@@ -528,6 +538,10 @@ const provenanceOf = (agent: unknown, source: unknown): string => {
   return who !== "" ? who : text(source);
 };
 
+/** A positive pixel size, or `null` for anything else. */
+const pixels = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+
 export const normalizeDraft = (raw: unknown): Draft | undefined => {
   if (!isLoose(raw)) return undefined;
   const draftId = text(raw["draftId"]);
@@ -552,6 +566,8 @@ export const normalizeDraft = (raw: unknown): Draft | undefined => {
     zipTotal: count(zip["total"]),
     imageUrl: text(image["url"]),
     imageKind: text(image["kind"]),
+    imageWidth: pixels(image["width"]),
+    imageHeight: pixels(image["height"]),
     trashedAt: text(raw["trashedAt"]),
     ref: text(raw["slug"]) || draftId,
     draftId,
@@ -589,6 +605,8 @@ export const normalizeDashboard = (raw: unknown): DashboardData => {
   const q = text(state["q"]);
   const named =
     sort === "living" ? "versions" : oneOf(sort, SORTS, q === "" ? "updated" : "relevance");
+  const drafts = kept(state["drafts"], normalizeDraft);
+  const limit = state["limit"];
   return {
     view: oneOf(state["view"], VIEWS, "active"),
     q,
@@ -612,8 +630,12 @@ export const normalizeDashboard = (raw: unknown): DashboardData => {
     tags: facets(state["tags"], "tag"),
     repos: facets(state["repos"], "repo"),
     favorites: kept(state["favorites"], normalizeDraft),
-    drafts: kept(state["drafts"], normalizeDraft),
+    drafts,
     processing: count(state["processing"]),
+    total: typeof state["total"] === "number" ? count(state["total"]) : drafts.length,
+    offset: count(state["offset"]),
+    limit: pixels(limit),
+    hasMore: state["hasMore"] === true,
   };
 };
 
@@ -1069,7 +1091,29 @@ export interface DashQuery {
   readonly group: GroupName;
   readonly tag: string;
   readonly repo: string;
+  /** The page of the list, from 1. */
+  readonly page: number;
+  /** Rows per page. The default size stays out of URLs. */
+  readonly limit: number;
 }
+
+/** How many drafts one dashboard page holds, and the most a request may ask for. */
+export const DASHBOARD_PAGE = 24;
+export const MAX_DASHBOARD_PAGE = 200;
+
+/** The rows each page of `data` holds: its own `limit`, else the default. */
+export const pageSizeOf = (data: { readonly limit: number | null }): number =>
+  data.limit !== null && data.limit > 0 ? data.limit : DASHBOARD_PAGE;
+
+/** The page that `data` shows, from 1. */
+export const pageOf = (data: { readonly offset: number; readonly limit: number | null }): number =>
+  Math.floor(data.offset / pageSizeOf(data)) + 1;
+
+/** How many pages `data.total` rows make, at least 1. */
+export const pageCountOf = (data: {
+  readonly total: number;
+  readonly limit: number | null;
+}): number => Math.max(1, Math.ceil(data.total / pageSizeOf(data)));
 
 export const queryOf = (data: DashboardData): DashQuery => ({
   view: data.view,
@@ -1079,6 +1123,8 @@ export const queryOf = (data: DashboardData): DashQuery => ({
   group: data.group,
   tag: data.tag,
   repo: data.repo,
+  page: pageOf(data),
+  limit: pageSizeOf(data),
 });
 
 export const defaultDirection = (sort: SortName): Direction => (sort === "title" ? "asc" : "desc");
@@ -1109,9 +1155,35 @@ export const dashPath = (
   if (query.group !== "time") params.set("group", query.group);
   if (query.tag !== "") params.set("tag", query.tag);
   if (query.repo !== "") params.set("repo", query.repo);
+  if (query.limit !== DASHBOARD_PAGE) params.set("limit", String(query.limit));
+  if (query.page > 1) params.set("page", String(query.page));
   if (format === "json") params.set("format", "json");
   const encoded = params.toString();
   return encoded === "" ? `${prefix}/dashboard` : `${prefix}/dashboard?${encoded}`;
+};
+
+/** The query that a `/dashboard?...` path names: the inverse of `dashPath`. Unknown values are defaults. */
+export const queryOfPath = (path: string): DashQuery => {
+  const params = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?") + 1) : "");
+  const q = params.get("q") ?? "";
+  const sortParam = params.get("sort");
+  const sort =
+    SORTS.find((name) => SORT_PARAM[name] === sortParam) ?? (q === "" ? "updated" : "relevance");
+  const page = Number.parseInt(params.get("page") ?? "1", 10);
+  const limit = Number.parseInt(params.get("limit") ?? "", 10);
+  return {
+    view: oneOf(params.get("view"), VIEWS, "active"),
+    q,
+    sort,
+    direction: oneOf(params.get("dir"), ["asc", "desc"] as const, defaultDirection(sort)),
+    group: oneOf(params.get("group"), GROUPS, "time"),
+    tag: params.get("tag") ?? "",
+    repo: params.get("repo") ?? "",
+    page: Number.isFinite(page) && page > 1 ? page : 1,
+    limit: Number.isFinite(limit)
+      ? Math.min(MAX_DASHBOARD_PAGE, Math.max(1, limit))
+      : DASHBOARD_PAGE,
+  };
 };
 
 export const draftPath = (draftId: string, prefix = ""): string =>

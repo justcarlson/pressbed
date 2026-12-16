@@ -338,6 +338,7 @@ export const serveViewer = (
         viewToken: credentials.viewToken,
         chrome,
         shareCard,
+        contentSha256: page.contentSha256,
       });
     }),
   );
@@ -420,6 +421,7 @@ export const servePreview = (
         viewToken: credentials.viewToken,
         chrome,
         shareCard,
+        contentSha256: page.contentSha256,
       });
     }),
   );

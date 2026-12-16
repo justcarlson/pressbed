@@ -41,10 +41,27 @@ export const shellPage = (title: string, body: string): string => {
   return bundle(raw, "standalone")[0];
 };
 
-/** The page at `/`. It shows the connect and self-host commands. */
+/** The home page depends on the request-derived base URL, so the cache stays small. */
+const HOME_CACHE_SIZE = 8;
+const renderedHome = new Map<string, string>();
+
+/** The page at `/`. It shows the connect and self-host commands. Recent pages are cached. */
 export const home = (baseUrl: string, specs?: ConnectSpecs | null): string => {
+  const resolved = specs ?? connectSpecs();
+  const key = `${baseUrl}\n${JSON.stringify(resolved)}`;
+  const page = renderedHome.get(key) ?? renderHome(baseUrl, resolved);
+  // Move the page to the newest slot, so the first key is the least recently used.
+  renderedHome.delete(key);
+  renderedHome.set(key, page);
+  for (const oldest of [...renderedHome.keys()].slice(0, -HOME_CACHE_SIZE)) {
+    renderedHome.delete(oldest);
+  }
+  return page;
+};
+
+const renderHome = (baseUrl: string, specs: ConnectSpecs): string => {
   const base = htmlEscape(baseUrl.replace(/\/+$/u, ""));
-  const commands = connectCommands(baseUrl, null, specs ?? connectSpecs());
+  const commands = connectCommands(baseUrl, null, specs);
   return shellPage(
     "Pressbed",
     '<main class="home"><h1>Pressbed</h1>' +

@@ -79,6 +79,37 @@ const V5_NAMES = [
   "upload_sessions",
 ];
 
+/** The drafts columns and indexes that v6 adds. */
+const V6_COLUMNS = [
+  "version_count",
+  "repo_label",
+  "visibility",
+  "workspace",
+  "hero_url",
+  "hero_kind",
+  "hero_width",
+  "hero_height",
+  "hero_index_version",
+  "hero_content_hash",
+];
+
+const V7_INDEXES = [
+  "drafts_acct_live",
+  "drafts_acct_fav",
+  "drafts_acct_kind",
+  "drafts_acct_trashed",
+  "drafts_acct_pipeline",
+  "drafts_acct_repo",
+  "drafts_hero_reindex",
+  "draft_assets_sha256",
+  "draft_derivatives_sha256",
+  "ingest_jobs_draft_ver",
+  "draft_grants_granted_by",
+  "audit_events_target",
+  "drafts_doc_unrecorded",
+  "drafts_doc_updated",
+];
+
 const columnsOf = (file: string, table: string): ReadonlyArray<string> => {
   const db = new DatabaseSync(file, { readOnly: true });
   const names = db
@@ -109,14 +140,14 @@ describe("schema", () => {
             name,
           );
         }
-        assert.strictEqual(pragmaOf(file, "user_version"), 6);
+        assert.strictEqual(pragmaOf(file, "user_version"), 7);
         assert.strictEqual(pragmaOf(file, "journal_mode"), "wal");
         assert.isFalse(ours.some((row) => row.name === "effect_sql_migrations"));
       }),
     ),
   );
 
-  it.effect("holds the same v1 to v4 DDL as the Python migrations and adds v5 and v6", () =>
+  it.effect("holds the same v1 to v4 DDL as the Python migrations and adds v5 to v7", () =>
     Effect.sync(() => {
       const statements = golden("ddl").statements;
       assert.isObject(statements);
@@ -126,7 +157,8 @@ describe("schema", () => {
           .map(([version, list]) => [version, [...list]]),
       );
       assert.deepStrictEqual(statements, expected);
-      assert.strictEqual(SCHEMA_VERSION, 6);
+      assert.strictEqual(SCHEMA_VERSION, 7);
+      assert.isAbove(SCHEMA_STATEMENTS[7]?.length ?? 0, 0);
       assert.isAbove(SCHEMA_STATEMENTS[5]?.length ?? 0, 0);
       assert.isAbove(SCHEMA_STATEMENTS[6]?.length ?? 0, 0);
     }),
@@ -186,6 +218,127 @@ describe("schema", () => {
     ),
   );
 
+  it.effect("adds the v7 catalog and hero columns with safe defaults and the v7 indexes", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* openOnce(dir);
+        const file = join(dir, "pressbed.db");
+        const drafts = columnsOf(file, "drafts");
+        for (const column of V6_COLUMNS) {
+          assert.include(drafts, column);
+        }
+        const names = schemaOf(file).map((row) => row.name);
+        for (const index of V7_INDEXES) {
+          assert.include(names, index);
+        }
+        // v6 already indexes `drafts.sha256` as `drafts_sha`: v7 must not add a second index.
+        assert.include(names, "drafts_sha");
+        assert.notInclude(names, "drafts_sha256");
+        const db = new DatabaseSync(file);
+        db.exec("INSERT INTO drafts (draft_id, account_id, doc) VALUES ('d1', 'a', '{}')");
+        const row = db
+          .prepare(
+            "SELECT version_count, repo_label, visibility, workspace, hero_url, hero_kind, hero_width, hero_height, hero_index_version, hero_content_hash FROM drafts",
+          )
+          .get();
+        db.close();
+        assert.strictEqual(row?.["version_count"], 1);
+        assert.strictEqual(row?.["hero_index_version"], 0);
+        for (const column of [
+          "repo_label",
+          "visibility",
+          "workspace",
+          "hero_url",
+          "hero_kind",
+          "hero_width",
+          "hero_height",
+          "hero_content_hash",
+        ]) {
+          assert.strictEqual(row?.[column], null, column);
+        }
+      }),
+    ),
+  );
+
+  it.effect(
+    "backfills version_count, repo_label, visibility and workspace when it migrates v5",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* TestClock.setTime(FIXED_NOW);
+          const dir = yield* tempDir;
+          const file = join(dir, "pressbed.db");
+          oldDatabase(file, 5);
+          const before = new DatabaseSync(file);
+          before.exec(
+            "INSERT INTO drafts (draft_id, account_id, latest_version, doc) VALUES " +
+              `('multi', 'a', 3, '{"draftId":"multi","repoOrg":"acme","repoName":"site","visibility":"workspace","workspace":"eng"}'), ` +
+              `('org', 'a', 1, '{"draftId":"org","repoOrg":"acme"}'), ` +
+              `('none', 'a', 4, '{"draftId":"none"}'); ` +
+              "INSERT INTO draft_versions (draft_id, version_number, doc) VALUES " +
+              "('multi', 1, '{}'), ('multi', 2, '{}'), ('multi', 3, '{}')",
+          );
+          before.close();
+          yield* openOnce(dir);
+          assert.strictEqual(pragmaOf(file, "user_version"), 7);
+          const after = new DatabaseSync(file, { readOnly: true });
+          const rows = new Map(
+            after
+              .prepare(
+                "SELECT draft_id, version_count, repo_label, visibility, workspace FROM drafts",
+              )
+              .all()
+              .map((row) => [String(row["draft_id"]), row] as const),
+          );
+          after.close();
+          // Counted from draft_versions when it has rows, else from latest_version.
+          assert.strictEqual(rows.get("multi")?.["version_count"], 3);
+          assert.strictEqual(rows.get("org")?.["version_count"], 1);
+          assert.strictEqual(rows.get("none")?.["version_count"], 4);
+          assert.strictEqual(rows.get("multi")?.["repo_label"], "acme/site");
+          assert.strictEqual(rows.get("multi")?.["visibility"], "workspace");
+          assert.strictEqual(rows.get("multi")?.["workspace"], "eng");
+          assert.strictEqual(rows.get("org")?.["repo_label"], "acme");
+          assert.strictEqual(rows.get("none")?.["repo_label"], null);
+          assert.strictEqual(rows.get("none")?.["visibility"], null);
+        }),
+      ),
+  );
+
+  it.effect("keeps the catalog columns in step with every write", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        const ref = yield* Effect.gen(function* () {
+          const store = yield* Store;
+          const first = yield* store.upsert({
+            html: page("Versions", "<p>one</p>"),
+            filename: "versions.html",
+            baseUrl: BASE,
+          });
+          const id = String(first["draftId"]);
+          yield* store.upsert({
+            html: page("Versions", "<p>two</p>"),
+            filename: "versions.html",
+            baseUrl: BASE,
+            draftId: id,
+          });
+          return id;
+        }).pipe(Effect.provide(storeLayer(dir)));
+        const db = new DatabaseSync(join(dir, "pressbed.db"), { readOnly: true });
+        const row = db
+          .prepare("SELECT version_count, latest_version FROM drafts WHERE draft_id = ?")
+          .get(ref);
+        db.close();
+        assert.strictEqual(row?.["version_count"], 2);
+        assert.strictEqual(row?.["latest_version"], 2);
+      }),
+    ),
+  );
+
   it.effect("finds a file name by substring in the trigram table, with LIKE escaping", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -220,7 +373,7 @@ describe("schema", () => {
         before.exec("INSERT INTO accounts (account_id, name, doc) VALUES ('keep', 'Keep', '{}')");
         before.close();
         yield* openOnce(dir);
-        assert.strictEqual(pragmaOf(file, "user_version"), 6);
+        assert.strictEqual(pragmaOf(file, "user_version"), 7);
         const names = schemaOf(file).map((row) => row.name);
         assert.isTrue(names.includes("draft_tags"));
         assert.isTrue(names.includes("content_blobs"));
@@ -248,9 +401,9 @@ describe("schema", () => {
         yield* TestClock.setTime(FIXED_NOW);
         const dir = yield* tempDir;
         const file = join(dir, "pressbed.db");
-        oldDatabase(file, 6);
+        oldDatabase(file, 7);
         const future = new DatabaseSync(file);
-        future.exec("PRAGMA user_version = 7");
+        future.exec("PRAGMA user_version = 8");
         future.close();
         const failure = yield* Effect.flip(openOnce(dir));
         assert.isTrue(Predicate.isTagged(failure, "StorageError"));
@@ -258,7 +411,7 @@ describe("schema", () => {
           failure.message,
           "Metadata database was written by a newer Pressbed version.",
         );
-        assert.strictEqual(pragmaOf(file, "user_version"), 7);
+        assert.strictEqual(pragmaOf(file, "user_version"), 8);
       }),
     ),
   );
@@ -275,7 +428,7 @@ describe("schema", () => {
         yield* openOnce(dir);
         assert.isTrue(existsSync(join(dir, "tailplan.db")));
         assert.isFalse(existsSync(join(dir, "pressbed.db")));
-        assert.strictEqual(pragmaOf(join(dir, "tailplan.db"), "user_version"), 6);
+        assert.strictEqual(pragmaOf(join(dir, "tailplan.db"), "user_version"), 7);
       }),
     ),
   );
@@ -308,10 +461,10 @@ describe("schema", () => {
           assert.strictEqual(keys?.foreign_keys, 1);
           assert.strictEqual(timeout?.timeout, 5000);
           assert.strictEqual(mode?.journal_mode, "wal");
-          assert.strictEqual(yield* readUserVersion(db), 6);
+          assert.strictEqual(yield* readUserVersion(db), 7);
           // A second prepare is a no-op.
           yield* prepareDatabase(db);
-          assert.strictEqual(yield* readUserVersion(db), 6);
+          assert.strictEqual(yield* readUserVersion(db), 7);
         }).pipe(Effect.provide(Layer.fresh(sqlite)));
       }),
     ),

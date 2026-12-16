@@ -14,10 +14,17 @@ import { PREF_LAYOUTS, PREF_THEMES } from "../../store/prefs.ts";
 import { canEdit, canPublish, publishWorkspaces } from "../../store/rbac.ts";
 import type { Identity } from "../../store/rbac.ts";
 import { draftKind } from "../../store/drafts.ts";
+import type { Adjacent } from "../../store/drafts.ts";
 import { asDoc, asString, tokenUrlsafe, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
 import { connectCommands, connectSpecs } from "../../web/connect.ts";
-import { MANIFEST_PAGE, type ViewerData, exactTime } from "../../ui/model.ts";
+import {
+  DASHBOARD_PAGE,
+  MANIFEST_PAGE,
+  MAX_DASHBOARD_PAGE,
+  type ViewerData,
+  exactTime,
+} from "../../ui/model.ts";
 import { renderConnectCode, renderConnectRefused, renderKeyOnce } from "../../ui/document.ts";
 import { managementReply, pageReply } from "../../ui/reply.ts";
 import {
@@ -37,6 +44,7 @@ import { parseQs } from "@pressbed/themes/pyurl";
 import {
   json,
   jsonError,
+  pageWindow,
   prefixOf,
   queryValues,
   redirect,
@@ -47,6 +55,7 @@ import {
   DASHBOARD_DRAFT_RE,
   DASHBOARD_PUBLIC_SHARE_RE,
   DASHBOARD_THEMES,
+  parseCookies,
   safeNextPath,
 } from "../security.ts";
 import {
@@ -83,6 +92,7 @@ import {
   changeSharing,
   dashboardRole,
   sharePage,
+  sharedDraftCount,
   sharedDrafts,
   sharingPayload,
 } from "./sharing.ts";
@@ -502,24 +512,44 @@ const handlePost = (
 
 // --- GET routes --------------------------------------------------------------------------------
 
+/** Drafts per dashboard page when `?limit` is absent, and the most one page may hold. */
+
+/**
+ * The layout a dashboard visit opens in: an explicit `?layout=`, else the `pb_layout` cookie that
+ * the page sets on a choice, else the saved account preference (`undefined`: keep the chrome's).
+ */
+const layoutOverride = (ctx: Ctx, query: Record<string, string>): "grid" | "list" | undefined => {
+  const named = [query["layout"], parseCookies(ctx.header("Cookie"))["pb_layout"]];
+  return named.find((value): value is "grid" | "list" => value === "grid" || value === "list");
+};
+
 const getDashboard = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Reply, StoreError> =>
   Effect.gen(function* () {
     const { store, config } = ctx.shared;
     const identity = identityOf(session);
     const accountId = String(session["accountId"]);
     const query = queryValues(ctx.query);
-    const shared = yield* sharedDrafts(ctx, identity);
     const publisher = canPublish(identity, config.auth);
+    const { limit, offset } = pageWindow(query, DASHBOARD_PAGE, MAX_DASHBOARD_PAGE);
+    // The shared list is read only for the shared view. Every other view needs just its count.
     const dashboardState = (view: string) =>
-      store.queryDashboard(config.auth, accountId, ctx.baseUrl, {
-        view,
-        q: query["q"] ?? "",
-        sort: query["sort"] ?? "",
-        direction: query["dir"] ?? "",
-        group: query["group"] ?? "time",
-        tag: query["tag"] ?? "",
-        repo: query["repo"] ?? "",
-        sharedDrafts: shared,
+      Effect.gen(function* () {
+        const shared =
+          view === "shared"
+            ? { sharedDrafts: yield* sharedDrafts(ctx, identity) }
+            : { sharedCount: yield* sharedDraftCount(ctx, identity) };
+        return yield* store.queryDashboard(config.auth, accountId, ctx.baseUrl, {
+          view,
+          q: query["q"] ?? "",
+          sort: query["sort"] ?? "",
+          direction: query["dir"] ?? "",
+          group: query["group"] ?? "time",
+          tag: query["tag"] ?? "",
+          repo: query["repo"] ?? "",
+          limit,
+          offset,
+          ...shared,
+        });
       });
     let state = yield* dashboardState(query["view"] ?? "active");
     const counts = (state["counts"] ?? {}) as Doc;
@@ -532,11 +562,9 @@ const getDashboard = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Repl
     if (query["format"] === "json" || (ctx.header("Accept") ?? "").includes("application/json")) {
       return json(200, { ok: true, ...state });
     }
-    return yield* managementReply(
-      dashboardProps(chromeFor(ctx, session, "drafts", state["theme"], publisher), state),
-      nonce,
-      "Drafts",
-    );
+    const chrome = chromeFor(ctx, session, "drafts", state["theme"], publisher);
+    const layout = layoutOverride(ctx, query) ?? chrome.layout;
+    return yield* managementReply(dashboardProps({ ...chrome, layout }, state), nonce, "Drafts");
   });
 
 const getActivate = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Reply, StoreError> =>
@@ -633,7 +661,7 @@ const viewerData = (
   role: string,
 ): Effect.Effect<ViewerData, StoreError> =>
   Effect.gen(function* () {
-    const { store, config } = ctx.shared;
+    const { store } = ctx.shared;
     const draftId = String(draft["draftId"]);
     const detail = yield* store.draftDetailAny(draftId, ctx.baseUrl);
     const shown = yield* store.cardOf(detail["draft"] as Doc, ctx.baseUrl);
@@ -659,29 +687,21 @@ const viewerData = (
       files = (listed?.files ?? []).map((file) => ({ path: file.path, size: file.sizeBytes }));
       filesTotal = listed?.total ?? 0;
     }
-    // The neighbours are the owner's own assets, in the order of the dashboard.
-    let siblings: ReadonlyArray<Doc> = [];
-    if (role === "owner") {
-      const state = yield* store.queryDashboard(
-        config.auth,
-        String(session["accountId"]),
-        ctx.baseUrl,
-        { view: "active" },
-      );
-      siblings = ((state["drafts"] ?? []) as ReadonlyArray<Doc>).filter(
-        (item) => (asString(item["kind"]) ?? "doc") !== "doc",
-      );
-    }
-    const at = siblings.findIndex((item) => item["draftId"] === draftId);
-    const near = (item: Doc | undefined) =>
-      item === undefined
+    // The neighbours are the owner's own live drafts, in the order of the dashboard: two indexed
+    // lookups, not the whole library.
+    const adjacent =
+      role === "owner"
+        ? yield* store.adjacentDrafts(String(session["accountId"]), draftId, ctx.baseUrl)
+        : { prev: null, next: null };
+    const near = (item: Adjacent["prev"]) =>
+      item === null
         ? { href: "", title: "" }
         : {
-            href: `${prefix}/f/${asString(item["slug"]) || String(item["draftId"])}`,
-            title: asString(item["title"]) ?? "",
+            href: `${prefix}/${item.kind === "doc" ? "d" : "f"}/${item.ref}`,
+            title: item.title,
           };
-    const before = near(at > 0 ? siblings[at - 1] : undefined);
-    const after = near(at >= 0 ? siblings[at + 1] : undefined);
+    const before = near(adjacent.prev);
+    const after = near(adjacent.next);
     const agent = asString(shown["provenanceAgent"]) ?? "";
     const source = asString(shown["provenanceSource"]) ?? "";
     const siteUrl = kind === "site" ? (siteLinkOf(ctx, draft)?.siteUrl ?? "") : "";
@@ -754,7 +774,7 @@ export const fileViewerPage = (
       return undefined;
     }
     // The raw route holds the gate (expiry, disabled and trash): let it answer a closed draft.
-    yield* gateDraft(ctx, ref.toLowerCase(), false);
+    yield* gateDraft(ctx, ref.toLowerCase(), false, draft);
     if (draftKind(draft) === "site" && !ctx.isHead) {
       // A site has no raw read to audit, so the viewer open is the view.
       yield* auditView(

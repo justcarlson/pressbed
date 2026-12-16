@@ -3,7 +3,8 @@
  * focus, theme and clipboard. Commands call it, so a test swaps in a fake and the server renders
  * with a no-op copy. Nothing here fails: a failed request is `undefined` or `false`.
  */
-import { Context, Effect, Layer, Predicate } from "effect";
+import { Context, Effect, Layer, Predicate, Queue } from "effect";
+import * as Stream from "effect/Stream";
 import { THEME_COLORS, type ShareOutcome, type Theme } from "./model.ts";
 
 /** Elements that act on Enter themselves, so the dashboard's Enter shortcut leaves them alone. */
@@ -47,9 +48,25 @@ const bodyOf = (response: Response): Promise<unknown> =>
     () => undefined,
   );
 
-/** A browser call that may reject, read as `fallback` when it does. */
-const attempt = <A>(run: () => Promise<A>, fallback: A): Effect.Effect<A> =>
-  Effect.tryPromise(run).pipe(Effect.orElseSucceed(() => fallback));
+/**
+ * A browser call that may reject, read as `fallback` when it does. `run` gets the signal that the
+ * fiber's interruption aborts, so a command that a newer one replaces cancels its request.
+ */
+const attempt = <A>(run: (signal: AbortSignal) => Promise<A>, fallback: A): Effect.Effect<A> =>
+  Effect.tryPromise((signal) => run(signal)).pipe(Effect.orElseSucceed(() => fallback));
+
+const LAYOUT_KEY = "pb_layout";
+const YEAR_SECONDS = 31536000;
+
+/** Remember the layout in the browser: storage for the page, a cookie so the server renders it. */
+const rememberLayout = (layout: string): Effect.Effect<void> =>
+  Effect.sync(() => {
+    document.cookie = `${LAYOUT_KEY}=${layout}; Path=/; Max-Age=${YEAR_SECONDS}; SameSite=Lax`;
+  }).pipe(
+    // Storage can be blocked: the cookie and the saved preference still hold the choice.
+    Effect.andThen(Effect.try(() => window.localStorage.setItem(LAYOUT_KEY, layout))),
+    Effect.ignore,
+  );
 
 /** Run `act` on the element that `selector` names, when it is an HTML element. */
 const onElement = (selector: string, act: (element: HTMLElement) => void): void => {
@@ -170,6 +187,12 @@ export interface BrowserApi {
   readonly probe: (url: string) => Effect.Effect<boolean>;
   /** Replace the address bar with `path`, without a reload. */
   readonly replaceUrl: (path: string) => Effect.Effect<void>;
+  /** Add `path` to the history, without a reload, so Back returns to the page before it. */
+  readonly pushUrl?: ((path: string) => Effect.Effect<void>) | undefined;
+  /** The paths that Back and Forward land on: `pathname` and `search`, one per `popstate`. */
+  readonly popped?: Stream.Stream<string> | undefined;
+  /** Keep the dashboard layout in `localStorage` and the `pb_layout` cookie. */
+  readonly rememberLayout?: ((layout: string) => Effect.Effect<void>) | undefined;
   readonly focus: (selector: string) => Effect.Effect<void>;
   /** Drop focus from the element that `selector` names, if it is an element. */
   readonly blur?: ((selector: string) => Effect.Effect<void>) | undefined;
@@ -244,11 +267,13 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
     /** A GET without `csrf`; a POST with it, and a JSON body when `body` is set. */
     const request = (
       path: string,
+      signal: AbortSignal,
       csrf?: string,
       body?: unknown,
       cache?: RequestCache,
     ): Promise<Response> =>
       fetch(at(path), {
+        signal,
         ...(csrf === undefined ? {} : { method: "POST" }),
         headers: {
           Accept: "application/json",
@@ -259,14 +284,16 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
         ...(cache === undefined ? {} : { cache }),
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
-    const json = (send: () => Promise<Response>): Effect.Effect<unknown> =>
-      attempt(async () => {
-        const response = await send();
+    const json = (send: (signal: AbortSignal) => Promise<Response>): Effect.Effect<unknown> =>
+      attempt(async (signal) => {
+        const response = await send(signal);
         return response.ok ? bodyOf(response) : undefined;
       }, undefined);
-    const detailed = (send: () => Promise<Response>): Effect.Effect<DetailedJson> =>
-      attempt(async () => {
-        const response = await send();
+    const detailed = (
+      send: (signal: AbortSignal) => Promise<Response>,
+    ): Effect.Effect<DetailedJson> =>
+      attempt(async (signal) => {
+        const response = await send(signal);
         return { ok: response.ok, status: response.status, data: await bodyOf(response) };
       }, FAILED);
     /** An `/api` call: the token on every method, so the session bridge accepts it. */
@@ -276,9 +303,11 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
       csrf: string,
       body?: unknown,
       raw?: Blob,
+      signal?: AbortSignal,
     ): Promise<Response> =>
       fetch(at(path), {
         method,
+        ...(signal === undefined ? {} : { signal }),
         headers: {
           Accept: "application/json",
           "X-CSRF-Token": csrf,
@@ -334,14 +363,18 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
       };
     };
     const api = Browser.of({
-      api: (method, path, csrf, body) => detailed(() => send(method, path, csrf, body)),
+      api: (method, path, csrf, body) =>
+        detailed((signal) => send(method, path, csrf, body, undefined, signal)),
       uploadFile: (file, csrf) =>
         attempt(() => upload(file, csrf), { ok: false, message: "Upload failed. Try again." }),
-      getJson: (path) => json(() => request(path)),
-      post: (path, csrf, body) => attempt(async () => (await request(path, csrf, body)).ok, false),
-      postJson: (path, csrf, body) => json(() => request(path, csrf, body)),
-      getJsonDetailed: (path) => detailed(() => request(path, undefined, undefined, "no-store")),
-      postJsonDetailed: (path, csrf, body) => detailed(() => request(path, csrf, body)),
+      getJson: (path) => json((signal) => request(path, signal)),
+      post: (path, csrf, body) =>
+        attempt(async (signal) => (await request(path, signal, csrf, body)).ok, false),
+      postJson: (path, csrf, body) => json((signal) => request(path, signal, csrf, body)),
+      getJsonDetailed: (path) =>
+        detailed((signal) => request(path, signal, undefined, undefined, "no-store")),
+      postJsonDetailed: (path, csrf, body) =>
+        detailed((signal) => request(path, signal, csrf, body)),
       setBeforeUnload: (active) =>
         Effect.sync(() => {
           window.removeEventListener("beforeunload", warnUnload);
@@ -383,6 +416,23 @@ export class Browser extends Context.Service<Browser, BrowserApi>()("pressbed/ui
         Effect.sync(() => {
           window.history.replaceState(window.history.state, "", at(path));
         }),
+      pushUrl: (path) =>
+        Effect.sync(() => {
+          window.history.pushState(window.history.state, "", at(path));
+        }),
+      popped: Stream.callback<string>((queue) =>
+        Effect.acquireRelease(
+          Effect.sync(() => {
+            const onPop = (): void => {
+              Queue.offerUnsafe(queue, `${window.location.pathname}${window.location.search}`);
+            };
+            window.addEventListener("popstate", onPop);
+            return onPop;
+          }),
+          (onPop) => Effect.sync(() => window.removeEventListener("popstate", onPop)),
+        ),
+      ),
+      rememberLayout,
       focus: (selector) =>
         Effect.sync(() =>
           onElement(selector, (element) => {

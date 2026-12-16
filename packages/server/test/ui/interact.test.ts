@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 /** What a person does on the dashboard: menus, popovers, the palette, favorites and the keyboard. */
 import { assert, layer } from "@effect/vitest";
-import { Effect } from "effect";
+import { Deferred, Effect, Layer } from "effect";
 import { TestClock } from "effect/testing";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { ManagementApp } from "../../src/ui/app.ts";
-import type { AppProps } from "../../src/ui/model.ts";
+import { Browser } from "../../src/ui/browser.ts";
+import { type AppProps, Page } from "../../src/ui/model.ts";
 import { dashboardProps } from "../../src/ui/session.ts";
 import { type Calls, chrome, dashboard, draft, makeCalls, recordingBrowser } from "./support.ts";
 
@@ -353,6 +354,149 @@ layer(TestHost.layer(), { buildPerTest: true })("management interactions", (it) 
         .filter((post) => post.path === "/dashboard/bulk")
         .map((post) => (post.body as { readonly draftIds: ReadonlyArray<string> }).draftIds);
       assert.deepStrictEqual(archivedIds, [["alpha"], ["beta"]]);
+    }),
+  );
+});
+
+/** A browser whose every POST the server turns down. */
+const refusing = (calls: Calls, json?: (path: string) => unknown) =>
+  Layer.effect(
+    Browser,
+    Effect.map(Browser, (base) => Browser.of({ ...base, post: () => Effect.succeed(false) })),
+  ).pipe(Layer.provide(recordingBrowser(calls, json)));
+
+layer(TestHost.layer(), { buildPerTest: true })("instant dashboard", (it) => {
+  it.effect("a tab seen before opens from the cache, with no second fetch", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* mount(three(), calls, () => ({
+        view: "favorites",
+        counts: { active: 3, favorites: 1 },
+        drafts: [{ draftId: "alpha", title: "Draft alpha", favorite: true }],
+      }));
+      yield* play.click(HtmlLocator.role("link", { name: /Favorites\s*1/u }));
+      yield* TestHost.settle;
+      const fetched = calls.fetched.filter((path) => path.includes("view=favorites")).length;
+      yield* play.click(HtmlLocator.role("link", { name: /^All\s*3/u }));
+      yield* TestHost.settle;
+      // All is the page the app opened on: it needs no fetch, and shows every row at once.
+      yield* play.expect(Locator.text("Draft gamma")).toExist();
+      yield* play.click(HtmlLocator.role("link", { name: /Favorites\s*1/u }));
+      yield* TestHost.settle;
+      assert.isAtLeast(fetched, 1);
+      yield* play.expect(Locator.text("Draft gamma")).toBeAbsent();
+    }),
+  );
+
+  it.effect("a cold tab that is left for a cached one never moves the address back", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const gate = yield* Deferred.make<void>();
+      const play = yield* HtmlPlay.make(ManagementApp, three()).pipe(
+        Effect.provide(
+          recordingBrowser(calls, undefined, undefined, {
+            getJsonEffect: (path) =>
+              path.includes("view=favorites")
+                ? Deferred.await(gate).pipe(
+                    Effect.as({
+                      view: "favorites",
+                      counts: { active: 3, favorites: 1 },
+                      drafts: [{ draftId: "alpha", title: "Draft alpha", favorite: true }],
+                    }),
+                  )
+                : Effect.succeed(undefined),
+          }),
+        ),
+      );
+      yield* play.click(HtmlLocator.role("link", { name: /Favorites\s*1/u }));
+      // All is the page the app opened on, so it answers from the cache while Favorites still loads.
+      yield* play.click(HtmlLocator.role("link", { name: /^All\s*3/u }));
+      yield* Deferred.succeed(gate, undefined);
+      yield* TestHost.settle;
+      yield* play.expect(Locator.text("Draft gamma")).toExist();
+      assert.isFalse(
+        calls.urls.some((path) => path.includes("view=favorites")),
+        calls.urls.join(" | "),
+      );
+      assert.strictEqual(calls.urls.at(-1), "/dashboard");
+    }),
+  );
+
+  it.effect("un-starring the last favorite on a later page steps back to the page before", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const base = dashboard([draft("a", { favorite: true })]);
+      const page = base.page;
+      if (!Page.is("Dashboard")(page)) return assert.fail("expected the dashboard page");
+      const props: AppProps = {
+        ...base,
+        page: {
+          ...page,
+          data: { ...page.data, view: "favorites", total: 25, offset: 24, limit: 24 },
+        },
+      };
+      const play = yield* mount(props, calls, () => undefined);
+      yield* play.click(HtmlLocator.role("button", { name: "Unstar Draft a" }));
+      yield* TestHost.settle;
+      assert.isTrue(
+        calls.fetched.some(
+          (path) =>
+            path.includes("view=favorites") &&
+            path.includes("format=json") &&
+            !path.includes("page="),
+        ),
+        calls.fetched.join(" | "),
+      );
+    }),
+  );
+
+  it.effect("archiving takes the row off the list and the count before the server answers", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* mount(three(), calls);
+      yield* play.press("j");
+      yield* play.press("e");
+      yield* play.expect(Locator.text("Draft alpha")).toBeAbsent();
+      yield* play.expect(HtmlLocator.role("link", { name: /^All\s*2/u })).toExist();
+      yield* TestHost.settle;
+      // The change is already on the page: it is not fetched again, so the list never dims.
+      assert.strictEqual(calls.fetched.filter((path) => path.includes("format=json")).length, 0);
+    }),
+  );
+
+  it.effect("a refused change comes back with a notice", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* HtmlPlay.make(ManagementApp, three()).pipe(
+        Effect.provide(refusing(calls, () => undefined)),
+      );
+      yield* play.click(HtmlLocator.role("button", { name: "Star Draft beta" }));
+      yield* TestHost.settle;
+      yield* play
+        .expect(HtmlLocator.role("button", { name: "Star Draft beta" }))
+        .toHaveAttribute("aria-pressed", "false");
+      yield* play.expect(Locator.text("That change did not save. The list is reloaded.")).toExist();
+    }),
+  );
+
+  it.effect("hovering a tab fetches it once, and the click then needs no fetch", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* mount(three(), calls, () => ({
+        view: "favorites",
+        counts: { active: 3, favorites: 1 },
+        drafts: [{ draftId: "alpha", title: "Draft alpha", favorite: true }],
+      }));
+      const tab = HtmlLocator.role("link", { name: /Favorites\s*1/u });
+      yield* play.fire(tab, "pointerenter");
+      yield* play.fire(tab, "pointerenter");
+      yield* TestHost.settle;
+      const ahead = () => calls.fetched.filter((path) => path.includes("view=favorites")).length;
+      assert.strictEqual(ahead(), 1, calls.fetched.join(" | "));
+      yield* play.click(tab);
+      yield* TestHost.settle;
+      assert.strictEqual(ahead(), 1, calls.fetched.join(" | "));
+      yield* play.expect(tab).toHaveAttribute("aria-current", "page");
     }),
   );
 });

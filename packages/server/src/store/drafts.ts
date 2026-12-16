@@ -18,6 +18,7 @@ import {
 } from "@pressbed/core/schemas";
 import { pyStrip } from "@pressbed/ui/py";
 import type { BlobStoreShape } from "./blob-store.ts";
+import type { CatalogCache } from "./catalog-cache.ts";
 import type { Db, Param } from "./db.ts";
 import { InvalidInput, NotFoundError, StorageError } from "./errors.ts";
 import { assetView } from "./ingest-queue.ts";
@@ -49,6 +50,8 @@ export interface DraftsCtx {
   readonly blobs: BlobStoreShape;
   /** Serializes upserts: one writer plans, stores its objects and commits at a time. */
   readonly writeLock: Semaphore.Semaphore;
+  /** The write-invalidated cache of the dashboard counts and facets. */
+  readonly catalog: CatalogCache;
 }
 
 export const MALFORMED = "Metadata is unreadable or malformed.";
@@ -147,7 +150,31 @@ export const syncTagRows = (
 
 const DRAFT_COLUMNS =
   "draft_id, account_id, slug, title, latest_version, created_at, updated_at, deleted_at," +
-  " disabled_at, favorited_at, archived_at, doc";
+  " disabled_at, favorited_at, archived_at, repo_label, visibility, workspace, doc";
+
+/** The `org/name` repository label of a draft, or `undefined` when it has neither part. */
+export const repoLabelOf = (draft: Doc): string | undefined => {
+  const label = [draft["repoOrg"], draft["repoName"]]
+    .filter((part) => truthy(part))
+    .map(String)
+    .join("/");
+  return label === "" ? undefined : label;
+};
+
+/**
+ * Set `version_count` from the version rows, or from `latest_version` when the draft has none
+ * (a legacy folder). Run after every `draft_versions` insert and every row save.
+ */
+export const refreshVersionCount = (db: Db, draftId: string): Effect.Effect<void, StorageError> =>
+  db
+    .run(
+      "UPDATE drafts SET version_count = CASE" +
+        " WHEN (SELECT COUNT(*) FROM draft_versions v WHERE v.draft_id = drafts.draft_id) > 0" +
+        " THEN (SELECT COUNT(*) FROM draft_versions v WHERE v.draft_id = drafts.draft_id)" +
+        " ELSE MAX(1, COALESCE(latest_version, 1)) END WHERE draft_id = ?",
+      [draftId],
+    )
+    .pipe(Effect.asVoid);
 
 /** Insert or update one `drafts` row from its document. The row keeps its `rowid`. */
 export const saveDraftRow = (db: Db, doc: Doc): Effect.Effect<void, StorageError> => {
@@ -165,20 +192,24 @@ export const saveDraftRow = (db: Db, doc: Doc): Effect.Effect<void, StorageError
     textOrNull(doc["disabledAt"]),
     textOrNull(doc["favoritedAt"]),
     textOrNull(doc["archivedAt"]),
+    textOrNull(repoLabelOf(doc)),
+    textOrNull(doc["visibility"]),
+    textOrNull(doc["workspace"]),
     docJson(stored),
   ];
   return db
     .run(
-      `INSERT INTO drafts (${DRAFT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)` +
+      `INSERT INTO drafts (${DRAFT_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)` +
         " ON CONFLICT (draft_id) DO UPDATE SET account_id = excluded.account_id," +
         " slug = excluded.slug, title = excluded.title, latest_version = excluded.latest_version," +
         " created_at = excluded.created_at, updated_at = excluded.updated_at," +
         " deleted_at = excluded.deleted_at, disabled_at = excluded.disabled_at," +
         " favorited_at = excluded.favorited_at, archived_at = excluded.archived_at," +
-        " doc = excluded.doc",
+        " repo_label = excluded.repo_label, visibility = excluded.visibility," +
+        " workspace = excluded.workspace, doc = excluded.doc",
       params,
     )
-    .pipe(Effect.asVoid);
+    .pipe(Effect.andThen(refreshVersionCount(db, draftIdOf(doc))));
 };
 
 /** Insert one `draft_versions` row. An existing row stays as it is. */
@@ -201,7 +232,7 @@ export const insertVersionRow = (
         docJson(record),
       ],
     )
-    .pipe(Effect.asVoid);
+    .pipe(Effect.andThen(refreshVersionCount(db, draftId)));
 
 const readVersion = (text: string): Effect.Effect<Doc, StorageError> =>
   parseDoc(text, "version record").pipe(Effect.mapError(malformed));
@@ -291,19 +322,19 @@ export const resolveDraft = (
   Effect.gen(function* () {
     const lowered = ref.toLowerCase();
     const visible = includeTrashed ? "" : " AND trashed_at IS NULL";
-    const lookups = [
-      [`draft_id = ?${visible}`, ref],
-      [`draft_id = ?${visible}`, lowered],
-      [`${LIVE_SQL} AND slug = ?`, lowered],
-      ...(includeTrashed ? ([["deleted_at IS NULL AND slug = ?", lowered]] as const) : []),
-    ] as const;
-    for (const [where, param] of lookups) {
-      const found = yield* selectDraft(db, where, [param]);
-      if (found !== undefined) {
-        return found;
-      }
-    }
-    return undefined;
+    // One query, ranked like the old four lookups: exact id, lower-cased id, live slug, then
+    // (trash views only) any non-deleted slug.
+    const slugWhere = includeTrashed
+      ? "deleted_at IS NULL AND slug = ?"
+      : `${LIVE_SQL} AND slug = ?`;
+    const row = yield* db.get<DraftRow>(
+      "SELECT draft_id, doc FROM drafts" +
+        ` WHERE (draft_id = ?${visible}) OR (draft_id = ?${visible}) OR (${slugWhere})` +
+        ` ORDER BY CASE WHEN draft_id = ? THEN 0 WHEN draft_id = ? THEN 1` +
+        ` WHEN ${LIVE_SQL} AND slug = ? THEN 2 ELSE 3 END, rowid LIMIT 1`,
+      [ref, lowered, lowered, ref, lowered, lowered],
+    );
+    return row === undefined ? undefined : yield* decodeDraft(row.doc);
   });
 
 /** The live draft that owns this slug, or `undefined` (`_find_by_slug`). */
@@ -412,7 +443,21 @@ export const versionCountOf = (
 };
 
 const LIVE_ORDER = " ORDER BY (d.favorited_at IS NULL), d.updated_at DESC, d.rowid";
-const COUNT_SQL = "(SELECT COUNT(*) FROM draft_versions v WHERE v.draft_id = d.draft_id)";
+/** The row-kept version count: see `refreshVersionCount`. */
+const COUNT_SQL = "d.version_count";
+
+export interface ListPage {
+  readonly limit?: number | undefined;
+  readonly offset?: number | undefined;
+}
+
+const pageSql = (page: ListPage | undefined): { sql: string; params: Array<Param> } =>
+  page?.limit === undefined
+    ? { sql: "", params: [] }
+    : {
+        sql: " LIMIT ? OFFSET ?",
+        params: [Math.max(0, page.limit), Math.max(0, page.offset ?? 0)],
+      };
 
 /** Owned live drafts, favorites first, then newest first (`list_drafts`). */
 export const listDrafts = (
@@ -420,14 +465,17 @@ export const listDrafts = (
   accountId: string,
   baseUrl: string,
   includeArchived = false,
+  page?: ListPage,
 ): Effect.Effect<Array<Doc>, StorageError> =>
   Effect.gen(function* () {
+    const paging = pageSql(page);
     const rows = yield* ctx.db.all<CountedRow>(
       `SELECT d.doc, ${COUNT_SQL} AS versions FROM drafts d` +
         " WHERE COALESCE(d.account_id, 'local') = ? AND d.deleted_at IS NULL AND d.trashed_at IS NULL" +
         (includeArchived ? "" : " AND d.archived_at IS NULL") +
-        LIVE_ORDER,
-      [accountId],
+        LIVE_ORDER +
+        paging.sql,
+      [accountId, ...paging.params],
     );
     return yield* Effect.forEach(rows, (row) =>
       Effect.flatMap(decodeDraft(row.doc), (draft) =>
@@ -438,26 +486,74 @@ export const listDrafts = (
     );
   });
 
-/** Owned drafts in the trash, newest first. A purged draft is gone and is not listed. */
-export const listTrashed = (
-  ctx: DraftsCtx,
+export interface AdjacentDraft {
+  readonly ref: string;
+  readonly title: string;
+  readonly kind: string;
+  readonly url: string;
+}
+
+export interface Adjacent {
+  /** The next newer live draft, or `null`. */
+  readonly prev: AdjacentDraft | null;
+  /** The next older live draft, or `null`. */
+  readonly next: AdjacentDraft | null;
+}
+
+interface NeighbourRow {
+  readonly draft_id: string;
+  readonly slug: string | null;
+  readonly title: string | null;
+  readonly kind: string | null;
+}
+
+/**
+ * One neighbour lookup, pinned to the partial index of live asset rows (`drafts_acct_asset`).
+ * Rows order by `(updated_at, draft_id)`, so a row with the same `updated_at` still has a side.
+ * Params: account, then the `updated_at` and `draft_id` of the row to step from.
+ */
+export const neighbourSql = (compare: ">" | "<", order: "ASC" | "DESC"): string =>
+  "SELECT draft_id, slug, title, kind FROM drafts INDEXED BY drafts_acct_asset" +
+  " WHERE COALESCE(account_id, 'local') = ? AND deleted_at IS NULL AND trashed_at IS NULL" +
+  " AND archived_at IS NULL AND COALESCE(NULLIF(kind, ''), 'doc') <> 'doc'" +
+  ` AND (updated_at, draft_id) ${compare} (?, ?)` +
+  ` ORDER BY updated_at ${order}, draft_id ${order} LIMIT 1`;
+
+/** The live drafts just newer and just older than this one, by two indexed lookups. */
+export const adjacentDrafts = (
+  db: Db,
   accountId: string,
+  draftId: string,
   baseUrl: string,
-): Effect.Effect<Array<Doc>, StorageError> =>
+): Effect.Effect<Adjacent, StorageError> =>
   Effect.gen(function* () {
-    const rows = yield* ctx.db.all<CountedRow>(
-      `SELECT d.doc, ${COUNT_SQL} AS versions FROM drafts d` +
-        " WHERE COALESCE(d.account_id, 'local') = ? AND d.deleted_at IS NULL" +
-        " AND d.trashed_at IS NOT NULL ORDER BY d.trashed_at DESC, d.rowid",
-      [accountId],
+    const here = yield* db.get<{ readonly updated_at: string | null }>(
+      "SELECT updated_at FROM drafts WHERE draft_id = ? AND COALESCE(account_id, 'local') = ?",
+      [draftId, accountId],
     );
-    return yield* Effect.forEach(rows, (row) =>
-      Effect.flatMap(decodeDraft(row.doc), (draft) =>
-        Effect.map(versionCountOf(ctx, draft, Number(row.versions)), (count) =>
-          publicDraft(draft, baseUrl, count),
-        ),
-      ),
-    );
+    if (here?.updated_at === undefined || here.updated_at === null) {
+      return { prev: null, next: null };
+    }
+    const base = trimSlash(baseUrl);
+    const neighbour = (compare: ">" | "<", order: "ASC" | "DESC") =>
+      Effect.map(
+        db.get<NeighbourRow>(neighbourSql(compare, order), [accountId, here.updated_at, draftId]),
+        (row): AdjacentDraft | null => {
+          if (row === undefined) {
+            return null;
+          }
+          const kind = row.kind ?? "doc";
+          const ref = row.slug === null || row.slug === "" ? row.draft_id : row.slug;
+          return {
+            ref,
+            title: row.title ?? "",
+            kind,
+            url: `${base}/${kind === "doc" ? "d" : "f"}/${ref}`,
+          };
+        },
+      );
+    const [prev, next] = yield* Effect.all([neighbour(">", "ASC"), neighbour("<", "DESC")]);
+    return { prev, next };
   });
 
 export interface CountedDraft {
@@ -466,17 +562,51 @@ export interface CountedDraft {
   readonly count: number | null;
 }
 
-/** Live, enabled drafts of other accounts, in insertion order (`foreign_live_drafts`). */
+/**
+ * Which foreign drafts a caller can possibly open. The query returns a superset of them (the
+ * caller still applies its role check), so a 50k-draft catalog reads a few rows, not all.
+ */
+export interface ForeignScope {
+  /** Drafts the caller holds a grant on. */
+  readonly grantedIds: ReadonlyArray<string>;
+  /** True when a draft with no stored visibility counts as open (the default is not private). */
+  readonly unsetVisibilityOpen: boolean;
+  /** Lower-case workspaces the caller can reach. */
+  readonly workspaces: ReadonlyArray<string>;
+  /** True when a draft with no stored workspace falls into one of `workspaces`. */
+  readonly unsetWorkspaceMatches: boolean;
+}
+
+const foreignScopeSql = (scope: ForeignScope): { sql: string; params: Array<Param> } => {
+  const parts = [
+    "d.draft_id IN (SELECT value FROM json_each(?))",
+    "(d.visibility IS NOT NULL AND d.visibility <> '' AND lower(trim(d.visibility)) <> 'private')",
+    scope.unsetVisibilityOpen ? "(d.visibility IS NULL OR d.visibility = '')" : "",
+    "lower(d.workspace) IN (SELECT value FROM json_each(?))",
+    scope.unsetWorkspaceMatches ? "(d.workspace IS NULL OR d.workspace = '')" : "",
+  ].filter((part) => part !== "");
+  return {
+    sql: ` AND (${parts.join(" OR ")})`,
+    params: [JSON.stringify(scope.grantedIds), JSON.stringify(scope.workspaces)],
+  };
+};
+
+/**
+ * Live, enabled drafts of other accounts, in insertion order (`foreign_live_drafts`). With a
+ * `scope` only the drafts the caller can possibly open are read.
+ */
 export const foreignLiveDrafts = (
   db: Db,
   accountId: string,
+  scope?: ForeignScope,
 ): Effect.Effect<Array<CountedDraft>, StorageError> =>
   Effect.gen(function* () {
+    const narrowed = scope === undefined ? { sql: "", params: [] } : foreignScopeSql(scope);
     const rows = yield* db.all<CountedRow>(
       `SELECT d.doc, ${COUNT_SQL} AS versions FROM drafts d` +
         " WHERE COALESCE(d.account_id, 'local') <> ? AND d.deleted_at IS NULL AND d.trashed_at IS NULL" +
-        " AND d.disabled_at IS NULL ORDER BY d.rowid",
-      [accountId],
+        ` AND d.disabled_at IS NULL${narrowed.sql} ORDER BY d.rowid`,
+      [accountId, ...narrowed.params],
     );
     return yield* Effect.forEach(rows, (row) =>
       Effect.map(decodeDraft(row.doc), (draft) => ({
@@ -536,6 +666,8 @@ export interface PageRead {
   readonly redirect: string | null;
   /** The stored record of the served version, or `undefined` for a legacy draft without one. */
   readonly record: Doc | undefined;
+  /** The SHA-256 the blob read already checked against `doc`; absent for a legacy object. */
+  readonly contentSha256?: string;
 }
 
 const MISSING_PAGE = "Recorded draft page is unavailable.";
@@ -583,33 +715,36 @@ export const getPage = (
     const target = version ?? latest;
     const record = yield* versionRow(ctx.db, draftId, target);
     // A page that serves `doc`; `scripts` is the inline-script flag of its record.
-    const served = (doc: string | null, scripts: unknown, redirect: string | null = null) => ({
+    const served = (
+      doc: string | null,
+      scripts: unknown,
+      redirect: string | null = null,
+      checked?: string,
+    ): PageRead => ({
       draft,
       version: target,
       doc,
       allowScripts: truthy(scripts) && accountOf(draft) !== "anonymous",
       redirect,
       record,
+      ...(checked === undefined || checked === "" ? {} : { contentSha256: checked }),
     });
     if (pagePath === "" || pagePath === "index.html") {
       const scripts = record?.["allowInlineScript"];
       if (target === latest) {
-        const doc = yield* ctx.blobs.read(
-          asText(draft["currentObject"]),
-          asText(draft["fileSha256"]),
-        );
-        return served(doc, scripts);
+        const sha = asText(draft["fileSha256"]);
+        const doc = yield* ctx.blobs.read(asText(draft["currentObject"]), sha);
+        return served(doc, scripts, null, sha);
       }
       const path = ctx.blobs.canonicalRef(draftId, target);
       if (!(yield* ctx.blobs.exists(path))) {
         return undefined;
       }
-      return served(
-        record === undefined
-          ? yield* ctx.blobs.readLegacy(path)
-          : yield* ctx.blobs.read(path, asText(record["fileSha256"])),
-        scripts,
-      );
+      if (record === undefined) {
+        return served(yield* ctx.blobs.readLegacy(path), scripts);
+      }
+      const sha = asText(record["fileSha256"]);
+      return served(yield* ctx.blobs.read(path, sha), scripts, null, sha);
     }
     if ((asInt(record?.["pageCount"]) ?? 0) <= 1 || !truthy(record?.["pages"])) {
       return undefined;
@@ -632,8 +767,9 @@ export const getPage = (
     if (!(yield* ctx.blobs.exists(path))) {
       return yield* new StorageError({ message: MISSING_PAGE });
     }
-    const doc = yield* ctx.blobs.read(path, asText(matched["fileSha256"]));
-    return served(doc, matched["allowInlineScript"]);
+    const sha = asText(matched["fileSha256"]);
+    const doc = yield* ctx.blobs.read(path, sha);
+    return served(doc, matched["allowInlineScript"], null, sha);
   });
 
 /** Every page of the latest version, `index.html` first (`get_source`). */
@@ -737,11 +873,15 @@ export const editDrafts = (
         const before = yield* decodeDraft(row.doc);
         const doc = yield* apply(before, stamp);
         yield* ctx.db.run(
-          "UPDATE drafts SET doc = ?, favorited_at = ?, archived_at = ? WHERE draft_id = ?",
+          "UPDATE drafts SET doc = ?, favorited_at = ?, archived_at = ?, repo_label = ?," +
+            " visibility = ?, workspace = ? WHERE draft_id = ?",
           [
             docJson(doc),
             textOrNull(doc["favoritedAt"]),
             textOrNull(doc["archivedAt"]),
+            textOrNull(repoLabelOf(doc)),
+            textOrNull(doc["visibility"]),
+            textOrNull(doc["workspace"]),
             row.draft_id,
           ],
         );
@@ -909,20 +1049,6 @@ export const bulkUpdate = (
       tags: [...asStringArray(doc["tags"])],
     }));
   });
-
-/** The ids of owned live drafts that have at least one sharing grant (`granted_draft_ids`). */
-export const grantedDraftIds = (
-  db: Db,
-  accountId: string,
-): Effect.Effect<Set<string>, StorageError> =>
-  Effect.map(
-    db.all<{ readonly draft_id: string }>(
-      "SELECT DISTINCT g.draft_id FROM draft_grants g JOIN drafts d ON d.draft_id = g.draft_id" +
-        " WHERE COALESCE(d.account_id, 'local') = ? AND d.deleted_at IS NULL AND d.trashed_at IS NULL",
-      [accountId],
-    ),
-    (rows) => new Set(rows.map((row) => row.draft_id)),
-  );
 
 /** The deleted form of a draft: no tags, and a slug URL moves back to the draft id. */
 const deletedDraft = (draft: Doc, stamp: string): Doc => {

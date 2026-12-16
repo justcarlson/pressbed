@@ -69289,7 +69289,7 @@ var SPECS = {
   themes: spec(),
   typography: spec(),
   list: spec([
-    ...opts("one", "tag", "q", "repo"),
+    ...opts("one", "tag", "q", "repo", "limit", "offset", "page"),
     choice("view", LIST_VIEWS),
     choice("sort", LIST_SORTS),
     choice("dir", ["asc", "desc"]),
@@ -69782,6 +69782,21 @@ var keysCommand = (job) => Effect_exports.gen(function* () {
   if (!DRAFT_ID_RE2.test(arg)) return yield* configFailure("API key ID is invalid.");
   return done4(job, yield* call2(job, `/api/api-keys/${arg}/revoke`, "POST", {}));
 });
+var LIST_PAGE_SIZE2 = 500;
+var listAllPages = (fetchPage2) => Effect_exports.gen(function* () {
+  const merged = /* @__PURE__ */ new Map();
+  for (let offset = 0; ; ) {
+    const page = yield* fetchPage2(offset);
+    const drafts = listOf(page["drafts"]);
+    for (const item of drafts) {
+      merged.set(strOf(recOf(item)["draftId"]) ?? `row-${merged.size}`, item);
+    }
+    offset += drafts.length;
+    if (page["hasMore"] !== true || drafts.length === 0) {
+      return { ...page, drafts: [...merged.values()], offset: 0, hasMore: false };
+    }
+  }
+});
 var listCommand = (job) => Effect_exports.gen(function* () {
   const { parsed } = job;
   const params2 = ["view", "q", "sort", "dir", "repo"].map((key5) => [key5, one(parsed, key5) ?? ""]).filter(([, value3]) => value3 !== "");
@@ -69792,9 +69807,21 @@ var listCommand = (job) => Effect_exports.gen(function* () {
     params2.push(["tag", tag2]);
   }
   if (flag(parsed, "archived")) params2.push(["archived", "1"]);
+  const explicit = ["limit", "offset", "page"].map((key5) => [key5, one(parsed, key5) ?? ""]).filter(([, value3]) => value3 !== "");
+  const page = (extra) => {
+    const all6 = [...params2, ...extra];
+    return call2(job, `/api/drafts${all6.length > 0 ? `?${urlEncode(all6)}` : ""}`);
+  };
+  const first = yield* page(explicit);
+  if (explicit.length > 0 || first["hasMore"] !== true) return done4(job, first);
   return done4(
     job,
-    yield* call2(job, `/api/drafts${params2.length > 0 ? `?${urlEncode(params2)}` : ""}`)
+    yield* listAllPages(
+      (offset) => page([
+        ["limit", String(LIST_PAGE_SIZE2)],
+        ["offset", String(offset)]
+      ])
+    )
   );
 });
 var tagCommand = (job) => Effect_exports.gen(function* () {
@@ -72405,7 +72432,11 @@ Claim ingest jobs from the server and run them with local tools. A missing tool 
 Tools and endpoints come from the PRESSBED_WORKER_* variables. See docs/deploy.md.
 `;
 var REINDEX_USAGE = `usage: pressbed reindex REF [options]
+       pressbed reindex --heroes [--force] [--limit N] [options]
 Run the whole ingest pipeline again for one draft. REF is a draft ID, a custom URL name or a draft URL.
+With --heroes (or --all), stamp card images on stored drafts instead. This needs an admin key.
+  --force            read every draft again, not only the ones not yet read
+  --limit N          read at most N drafts in this run
   --base-url URL --allow-insecure-http --json
 `;
 var WORKER_SPEC = {
@@ -72419,7 +72450,8 @@ var WORKER_SPEC = {
 var REINDEX_SPEC = {
   opts: [
     { names: ["--base-url", "--api-url"], kind: "one" },
-    ...opts("flag", "json", "allow-insecure-http")
+    ...opts("flag", "json", "allow-insecure-http", "heroes", "all", "force"),
+    ...opts("one", "limit")
   ],
   positionals: [{ name: "ref" }]
 };
@@ -72792,6 +72824,36 @@ var workerMain = (ctx2, argv) => runCommand(
   WORKER_USAGE,
   (parsed, json2) => workerCommand(ctx2, parsed, json2)
 );
+var reindexHeroes = (ctx2, parsed, json2, base) => Effect_exports.gen(function* () {
+  const text2 = one(parsed, "limit");
+  const limit = text2 === void 0 ? void 0 : yield* intSetting("--limit", text2, 1, 1, 1e6);
+  const reply = yield* makeRequest(
+    ctx2,
+    base
+  )({
+    path: "/api/admin/reindex-heroes",
+    method: "POST",
+    payload: {
+      ...flag(parsed, "force") ? { force: true } : {},
+      ...limit === void 0 ? {} : { limit }
+    }
+  }).pipe(
+    Effect_exports.catchTag(
+      "NetError",
+      (problem) => Effect_exports.fail(failure("network", `Request failed: ${problem.message}`))
+    )
+  );
+  if (json2) {
+    emitJson(ctx2, reply);
+  } else {
+    const count = (name) => Number(reply[name] ?? 0);
+    ctx2.out(
+      `Scanned ${count("scanned")} drafts: ${count("updated")} updated, ${count("skipped")} skipped, ${count("remaining")} left.
+`
+    );
+  }
+  return EXIT_OK2;
+});
 var reindexMain = (ctx2, argv) => runCommand(
   ctx2,
   "pressbed reindex",
@@ -72799,7 +72861,20 @@ var reindexMain = (ctx2, argv) => runCommand(
   REINDEX_SPEC,
   REINDEX_USAGE,
   (parsed, json2) => Effect_exports.gen(function* () {
+    const heroes = flag(parsed, "heroes") || flag(parsed, "all");
     const target = parsed.pos[0];
+    if (heroes && target !== void 0) {
+      return yield* configFailure("Give a draft, or --heroes, not both.", EXIT_USAGE2);
+    }
+    if (!heroes && (flag(parsed, "force") || one(parsed, "limit") !== void 0)) {
+      return yield* configFailure("--force and --limit need --heroes.", EXIT_USAGE2);
+    }
+    if (heroes) {
+      const root2 = rstripSlash(
+        yield* baseUrlFor(ctx2, one(parsed, "base-url"), flag(parsed, "allow-insecure-http"))
+      );
+      return yield* reindexHeroes(ctx2, parsed, json2, root2);
+    }
     if (target === void 0) {
       return yield* configFailure("Give a draft ID, custom URL name or draft URL.", EXIT_USAGE2);
     }

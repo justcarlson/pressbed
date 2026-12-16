@@ -7,6 +7,7 @@
  * Every function that changes rows and objects together holds `ctx.writeLock`.
  */
 import { Clock, Effect } from "effect";
+import { HERO_INDEX_VERSION } from "@pressbed/core/hero-image";
 import { slugProblem } from "@pressbed/core/schemas";
 import { blobKey, isSha256, partKey, type BlobStoreShape } from "./blob-store.ts";
 import { LEASE_SECONDS, REF_COUNT_SQL, toSeconds } from "./content.ts";
@@ -27,6 +28,7 @@ import {
   findBySlug,
   insertVersionRow,
   normalizeTagList,
+  repoLabelOf,
   resolveDraft,
   saveDraftRow,
   syncTagRows,
@@ -559,11 +561,14 @@ export const commitFile = (
           yield* saveDraftRow(ctx.db, doc);
           yield* ctx.db.run(
             "UPDATE drafts SET kind = ?, mime_type = ?, size_bytes = ?, sha256 = ?," +
+              " hero_index_version = ?, hero_content_hash = ?," +
               " provenance_agent = ?, provenance_source = ?, expires_at = ? WHERE draft_id = ?",
             [
               kind,
               mimeType,
               sizeBytes,
+              input.sha256,
+              HERO_INDEX_VERSION,
               input.sha256,
               textOrNull(cleanText(input.agent, 200)),
               textOrNull(cleanText(input.source, 64)),
@@ -683,12 +688,19 @@ export const trashDraft = (
 const markTrashed = (db: Db, draft: Doc): Effect.Effect<Doc, StorageError> =>
   Effect.gen(function* () {
     const nowMs = yield* Clock.currentTimeMillis;
-    const trashed = { ...draft, trashedAt: isoFromMillis(nowMs) };
-    yield* db.run("UPDATE drafts SET trashed_at = ?, doc = ? WHERE draft_id = ?", [
-      toSeconds(nowMs),
-      docJson(trashed),
-      draftIdOf(draft),
-    ]);
+    const trashed: Doc = { ...draft, trashedAt: isoFromMillis(nowMs) };
+    yield* db.run(
+      "UPDATE drafts SET trashed_at = ?, doc = ?, repo_label = ?, visibility = ?, workspace = ?" +
+        " WHERE draft_id = ?",
+      [
+        toSeconds(nowMs),
+        docJson(trashed),
+        textOrNull(repoLabelOf(trashed)),
+        textOrNull(trashed["visibility"]),
+        textOrNull(trashed["workspace"]),
+        draftIdOf(draft),
+      ],
+    );
     return trashed;
   });
 
@@ -727,8 +739,15 @@ export const restoreDraft = (
         }
         yield* ctx.db.run(
           "UPDATE drafts SET trashed_at = NULL, expires_at = CASE WHEN ? THEN NULL ELSE expires_at END," +
-            " doc = ? WHERE draft_id = ?",
-          [lapsed ? 1 : 0, docJson(restored), draftIdOf(draft)],
+            " doc = ?, repo_label = ?, visibility = ?, workspace = ? WHERE draft_id = ?",
+          [
+            lapsed ? 1 : 0,
+            docJson(restored),
+            textOrNull(repoLabelOf(restored)),
+            textOrNull(restored["visibility"]),
+            textOrNull(restored["workspace"]),
+            draftIdOf(draft),
+          ],
         );
         return restored;
       }),

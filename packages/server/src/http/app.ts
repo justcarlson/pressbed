@@ -20,7 +20,7 @@ import {
   serveSiteArchive,
 } from "./file-serve.ts";
 import type { Ctx, Reply } from "./context.ts";
-import { asset, html, json, jsonError } from "./reply.ts";
+import { asset, assetNotModified, html, json, jsonError } from "./reply.ts";
 import { READ_ONLY_ROUTE, SNAPSHOT_BLOB_RE, SNAPSHOT_IMPORT_ROUTE } from "./routes/admin.ts";
 import { managementApi } from "./routes/api.ts";
 import { mcpMethodNotAllowed, mcpRequest } from "./routes/mcp.ts";
@@ -121,14 +121,19 @@ const routeGet = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
     }
     if (path.startsWith("/assets/")) {
       const found = lookupAsset(path.slice("/assets/".length));
-      return found === undefined
-        ? notFoundReply(ctx)
-        : asset(
-            found.body,
-            found.contentType,
-            found.etag,
-            ctx.headerAll("accept-encoding").join(", ") || undefined,
-          );
+      if (found === undefined) {
+        return notFoundReply(ctx);
+      }
+      // A client that holds the asset gets a 304 without any compression work.
+      return (
+        assetNotModified(found.contentType, found.etag, ctx.header("If-None-Match")) ??
+        asset(
+          found.body,
+          found.contentType,
+          found.etag,
+          ctx.headerAll("accept-encoding").join(", ") || undefined,
+        )
+      );
     }
     const source = SOURCE_ROUTE_RE.exec(path);
     if (source !== null) {

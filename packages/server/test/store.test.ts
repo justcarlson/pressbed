@@ -3,14 +3,17 @@ import { NodeServices } from "@effect/platform-node";
 import { SqliteClient } from "@effect/sql-sqlite-node";
 import { Context, Deferred, Effect, Fiber, Layer, Predicate } from "effect";
 import { TestClock } from "effect/testing";
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join, resolve } from "node:path";
 import { resolveDbPath } from "@pressbed/core/brand";
 import { FileSystemBlobStore } from "../src/store/blob-store-fs.ts";
 import { sha256Bytes } from "../src/store/blob-store.ts";
 import { AuthConfig } from "../src/store/rbac.ts";
+import { HITS_FROM, HITS_SQL, nameLike } from "../src/store/dashboard.ts";
+import { neighbourSql } from "../src/store/drafts.ts";
 import { Store } from "../src/store/store.ts";
+import { compareText } from "../src/store/util.ts";
 import { auditCapture, BASE, FIXED_NOW, page, storeLayer, tempDir } from "./support/harness.ts";
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -593,6 +596,458 @@ describe("FileSystemBlobStore.create", () => {
       writeFileSync(join(root, "marker"), "");
       const names = readdirSync(join(root, "drafts", "d1"));
       assert.deepStrictEqual(names, ["v2.html"]);
+    }),
+  );
+});
+
+/** Publish `count` drafts one second apart, newest last. */
+const publishMany = (store: Store["Service"], count: number) =>
+  Effect.forEach(
+    Array.from({ length: count }, (_, index) => index),
+    (index) =>
+      Effect.gen(function* () {
+        const doc = yield* publish(store, `Item ${index}`, `<p>item ${index}</p>`);
+        yield* TestClock.adjust("1 second");
+        return text(doc["draftId"]);
+      }),
+    { concurrency: 1 },
+  );
+
+/** Make drafts files, so the asset viewer's arrows may reach them (a doc is never a neighbour). */
+const asFiles = (store: Store["Service"], ids: ReadonlyArray<string>) =>
+  Effect.forEach(ids, (id) =>
+    store.db.run("UPDATE drafts SET kind = 'file' WHERE draft_id = ?", [id]),
+  );
+
+describe("dashboard pages and caches", () => {
+  it.effect("pages the list in SQL and reports total, offset, limit and hasMore", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const auth = new AuthConfig();
+        const ids = yield* publishMany(store, 5);
+        const newest = [...ids].reverse();
+        const titles = (state: Record<string, unknown>) =>
+          (state["drafts"] as ReadonlyArray<Record<string, unknown>>).map((d) =>
+            text(d["draftId"]),
+          );
+        const first = yield* store.queryDashboard(auth, "local", BASE, { limit: 2, offset: 0 });
+        assert.deepStrictEqual(titles(first), newest.slice(0, 2));
+        assert.strictEqual(first["total"], 5);
+        assert.strictEqual(first["offset"], 0);
+        assert.strictEqual(first["limit"], 2);
+        assert.strictEqual(first["hasMore"], true);
+        const last = yield* store.queryDashboard(auth, "local", BASE, { limit: 2, offset: 4 });
+        assert.deepStrictEqual(titles(last), newest.slice(4));
+        assert.strictEqual(last["hasMore"], false);
+        const everything = yield* store.queryDashboard(auth, "local", BASE, {});
+        assert.deepStrictEqual(titles(everything), newest);
+        assert.strictEqual(everything["limit"], null);
+        assert.strictEqual(everything["total"], 5);
+        assert.strictEqual(everything["hasMore"], false);
+        const counts = everything["counts"] as Record<string, number>;
+        assert.strictEqual(counts["active"], 5);
+        assert.strictEqual(counts["shared"], 0);
+      }),
+    ),
+  );
+
+  it.effect("bumps the catalog generation on a write and serves fresh counts after it", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const auth = new AuthConfig();
+        const [id] = yield* publishMany(store, 2);
+        const before = store.catalogGeneration;
+        const warm = yield* store.queryDashboard(auth, "local", BASE, {});
+        // A read does not move the generation.
+        assert.strictEqual(store.catalogGeneration, before);
+        assert.strictEqual((warm["counts"] as Record<string, number>)["favorites"], 0);
+        yield* store.setFavorite("local", text(id), true);
+        assert.isAbove(store.catalogGeneration, before);
+        const fresh = yield* store.queryDashboard(auth, "local", BASE, {});
+        assert.strictEqual((fresh["counts"] as Record<string, number>)["favorites"], 1);
+        const mid = store.catalogGeneration;
+        yield* store.invalidateCatalog;
+        assert.isAbove(store.catalogGeneration, mid);
+      }),
+    ),
+  );
+
+  it.effect("finds the newer and older neighbour of a draft by two lookups", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const [oldest, middle, newest] = yield* publishMany(store, 3);
+        yield* asFiles(store, [oldest, middle, newest].map(text));
+        const around = yield* store.adjacentDrafts("local", text(middle), BASE);
+        assert.strictEqual(around.prev?.ref, text(newest));
+        assert.strictEqual(around.prev?.title, "Item 2");
+        assert.strictEqual(around.next?.ref, text(oldest));
+        const top = yield* store.adjacentDrafts("local", text(newest), BASE);
+        assert.isNull(top.prev);
+        assert.strictEqual(top.next?.ref, text(middle));
+        const missing = yield* store.adjacentDrafts("local", "nope", BASE);
+        assert.deepStrictEqual(missing, { prev: null, next: null });
+        const stranger = yield* store.adjacentDrafts("other", text(middle), BASE);
+        assert.deepStrictEqual(stranger, { prev: null, next: null });
+        // A trashed neighbour is skipped.
+        yield* store.trashDraft("local", text(newest));
+        const skipped = yield* store.adjacentDrafts("local", text(middle), BASE);
+        assert.isNull(skipped.prev);
+      }),
+    ),
+  );
+
+  it.effect("pages listDrafts without decoding the rest", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const ids = yield* publishMany(store, 4);
+        const page = yield* store.listDrafts("local", BASE, false, { limit: 2, offset: 1 });
+        assert.deepStrictEqual(
+          page.map((draft) => text(draft["draftId"])),
+          [ids[2], ids[1]],
+        );
+      }),
+    ),
+  );
+});
+
+describe("adjacent drafts", () => {
+  it.effect("finds the live neighbours of a draft, and none for an unknown one", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const ids = yield* publishMany(store, 3);
+        yield* asFiles(store, ids);
+        const middle = yield* store.adjacentDrafts("local", text(ids[1]), BASE);
+        // The list shows the newest first, so the newer neighbour is `prev`.
+        assert.strictEqual(middle.prev?.ref, ids[2]);
+        assert.strictEqual(middle.next?.ref, ids[0]);
+        const newest = yield* store.adjacentDrafts("local", text(ids[2]), BASE);
+        assert.isNull(newest.prev);
+        assert.strictEqual(newest.next?.ref, ids[1]);
+        const unknown = yield* store.adjacentDrafts("local", "nope", BASE);
+        assert.deepStrictEqual(unknown, { prev: null, next: null });
+      }),
+    ),
+  );
+
+  it.effect("reaches every asset that shares one updated_at, in one stable order", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const ids = yield* publishMany(store, 4);
+        yield* asFiles(store, ids);
+        yield* store.db.run("UPDATE drafts SET updated_at = '2026-06-01T00:00:00Z'", []);
+        const tops: Array<string> = [];
+        for (const id of ids) {
+          const around = yield* store.adjacentDrafts("local", text(id), BASE);
+          if (around.prev === null) tops.push(text(id));
+        }
+        // Exactly one asset has nothing newer, though all four are equally new.
+        assert.strictEqual(tops.length, 1);
+        const down: Array<string> = [tops[0] ?? ""];
+        for (;;) {
+          const around = yield* store.adjacentDrafts("local", down.at(-1) ?? "", BASE);
+          if (around.next === null) break;
+          down.push(around.next.ref);
+          assert.isAtMost(down.length, ids.length, down.join(" "));
+        }
+        assert.deepStrictEqual([...down].sort(), ids.map(text).sort());
+        // Going back up visits the same rows in the opposite order.
+        const up: Array<string> = [down.at(-1) ?? ""];
+        for (;;) {
+          const around = yield* store.adjacentDrafts("local", up.at(-1) ?? "", BASE);
+          if (around.prev === null) break;
+          up.push(around.prev.ref);
+          assert.isAtMost(up.length, ids.length, up.join(" "));
+        }
+        assert.deepStrictEqual(up, [...down].reverse());
+      }),
+    ),
+  );
+
+  it.effect("keeps the asset viewer arrows on files, media and sites, never on a doc", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        // Oldest to newest: doc A, file B, doc C, media D.
+        const [a, b, c, d] = yield* publishMany(store, 4);
+        yield* store.db.run("UPDATE drafts SET kind = 'file' WHERE draft_id = ?", [text(b)]);
+        yield* store.db.run("UPDATE drafts SET kind = 'media' WHERE draft_id = ?", [text(d)]);
+        const file = yield* store.adjacentDrafts("local", text(b), BASE);
+        assert.strictEqual(file.prev?.ref, d);
+        assert.strictEqual(file.prev?.url, `${BASE}/f/${d}`);
+        assert.isNull(file.next);
+        const media = yield* store.adjacentDrafts("local", text(d), BASE);
+        assert.isNull(media.prev);
+        assert.strictEqual(media.next?.ref, b);
+        // Doc A is older and doc C sits between the assets: no arrow leaves the viewer for a doc.
+        const refs: ReadonlyArray<string | undefined> = [file.prev?.ref, media.next?.ref];
+        assert.notInclude(refs, a);
+        assert.notInclude(refs, c);
+      }),
+    ),
+  );
+});
+
+describe("search query plans", () => {
+  const plan = (store: Store["Service"], sql: string, params: ReadonlyArray<string>) =>
+    Effect.map(
+      store.db.all<{ readonly detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, [...params]),
+      (rows) => rows.map((row) => row.detail),
+    );
+
+  it.effect("walks the hits first and finds each draft by its primary key", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const details = yield* plan(
+          store,
+          `${HITS_SQL}SELECT COUNT(*) AS n FROM ${HITS_FROM} WHERE d.deleted_at IS NULL`,
+          ['[["a",1]]'],
+        );
+        const hits = details.findIndex((detail) => /^SCAN h\b/u.test(detail));
+        const drafts = details.findIndex((detail) => /^SEARCH d USING .*draft_id=\?/u.test(detail));
+        assert.isAtLeast(hits, 0, details.join("\n"));
+        assert.isAbove(drafts, hits, details.join("\n"));
+        assert.isFalse(details.some((detail) => /^SCAN d\b/u.test(detail)));
+      }),
+    ),
+  );
+
+  it.effect("uses the trigram index for a plain word, and escapes only a wildcard word", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const plain = nameLike("report");
+        assert.notInclude(plain.sql, "ESCAPE");
+        assert.strictEqual(plain.param, "%report%");
+        const details = yield* plan(
+          store,
+          `SELECT draft_id FROM asset_name_trigram WHERE ${plain.sql}`,
+          [plain.param],
+        );
+        assert.isTrue(
+          details.some((detail) => /asset_name_trigram VIRTUAL TABLE INDEX 0:L/u.test(detail)),
+          details.join("\n"),
+        );
+        const wild = nameLike("100%_a\\b");
+        assert.include(wild.sql, "ESCAPE");
+        assert.strictEqual(wild.param, "%100\\%\\_a\\\\b%");
+      }),
+    ),
+  );
+
+  it.effect("finds viewer neighbours in the asset index, newer and older", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        for (const [compare, order] of [
+          [">", "ASC"],
+          ["<", "DESC"],
+        ] as const) {
+          const details = yield* plan(store, neighbourSql(compare, order), [
+            "local",
+            "2026-01-01",
+            "x",
+          ]);
+          assert.isTrue(
+            details.some((detail) => /SEARCH drafts USING INDEX drafts_acct_asset/u.test(detail)),
+            details.join("\n"),
+          );
+          assert.isFalse(
+            details.some((detail) => /SCAN|TEMP B-TREE/u.test(detail)),
+            details.join("\n"),
+          );
+        }
+      }),
+    ),
+  );
+
+  it.effect("answers readiness from partial indexes, and still sees a missing page object", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        yield* publish(store, "Plan", "<p>plan</p>");
+        const unrecorded = yield* plan(
+          store,
+          "SELECT 1 FROM drafts INDEXED BY drafts_doc_unrecorded WHERE COALESCE(kind, 'doc') = 'doc'" +
+            " AND (json_extract(doc, '$.currentObject') IS NULL" +
+            " OR json_extract(doc, '$.currentObject') = '') LIMIT 1",
+          [],
+        );
+        assert.isTrue(unrecorded.some((detail) => detail.includes("drafts_doc_unrecorded")));
+        yield* store.checkReady;
+      }),
+    ),
+  );
+});
+
+describe("hero index", () => {
+  const cardImage = (state: Record<string, unknown>): Record<string, unknown> | null => {
+    const drafts = state["drafts"] as ReadonlyArray<Record<string, unknown>>;
+    return (drafts[0]?.["cardImage"] ?? null) as Record<string, unknown> | null;
+  };
+  /** Put every row back to "never indexed", as a database from before the index looks. */
+  const unstamp = (dir: string) => {
+    const db = new DatabaseSync(join(dir, "data", "pressbed.db"));
+    db.exec("UPDATE drafts SET hero_index_version = 0, hero_content_hash = NULL");
+    db.close();
+  };
+
+  it.effect("indexes a document hero at ingest, and again only when forced", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const auth = new AuthConfig();
+        yield* publish(
+          store,
+          "Hero",
+          '<meta property="og:image" content="https://cdn.example.org/hero.png"><p>hello</p>',
+        );
+        const image = cardImage(yield* store.queryDashboard(auth, "local", BASE, {}));
+        assert.strictEqual(image?.["url"], "https://cdn.example.org/hero.png");
+        // Ingest already stamped the row, so a run finds nothing stale.
+        const again = yield* store.reindexHeroes();
+        assert.strictEqual(again.scanned, 0);
+        assert.strictEqual(again.updated, 0);
+        const forced = yield* store.reindexHeroes({ force: true });
+        assert.strictEqual(forced.scanned, 1);
+      }),
+    ),
+  );
+
+  it.effect("keeps revocation_epoch still through hero, version count and favorite writes", () =>
+    withStore((store, dir) =>
+      Effect.gen(function* () {
+        const created = yield* publish(
+          store,
+          "Epoch",
+          '<meta property="og:image" content="https://cdn.example.org/e.png"><p>one</p>',
+        );
+        const id = text(created["draftId"]);
+        const epoch = (): number => {
+          const db = new DatabaseSync(join(dir, "data", "pressbed.db"), { readOnly: true });
+          const row = db
+            .prepare("SELECT revocation_epoch AS e FROM drafts WHERE draft_id = ?")
+            .get(id);
+          db.close();
+          return Number(row?.["e"]);
+        };
+        const before = epoch();
+        unstamp(dir);
+        yield* store.reindexHeroes();
+        yield* store.reindexHeroes({ force: true });
+        yield* store.setFavorite("local", id, true);
+        yield* store.upsert({
+          html: page("Epoch", "<p>two</p>"),
+          filename: "epoch.html",
+          baseUrl: BASE,
+          draftId: id,
+        });
+        const db = new DatabaseSync(join(dir, "data", "pressbed.db"), { readOnly: true });
+        const row = db.prepare("SELECT version_count AS n FROM drafts WHERE draft_id = ?").get(id);
+        db.close();
+        assert.strictEqual(Number(row?.["n"]), 2);
+        assert.strictEqual(epoch(), before);
+      }),
+    ),
+  );
+
+  it.effect("indexes a row from before the index once, and not again", () =>
+    withStore((store, dir) =>
+      Effect.gen(function* () {
+        const auth = new AuthConfig();
+        yield* publish(
+          store,
+          "Old",
+          '<meta property="og:image" content="https://cdn.example.org/old.png"><p>old</p>',
+        );
+        unstamp(dir);
+        const run = yield* store.reindexHeroes();
+        assert.strictEqual(run.scanned, 1);
+        assert.strictEqual(run.remaining, 0);
+        const image = cardImage(yield* store.queryDashboard(auth, "local", BASE, {}));
+        assert.strictEqual(image?.["url"], "https://cdn.example.org/old.png");
+        assert.strictEqual((yield* store.reindexHeroes()).scanned, 0);
+      }),
+    ),
+  );
+
+  it.effect("stamps a draft with no hero so it is not scanned again", () =>
+    withStore((store, dir) =>
+      Effect.gen(function* () {
+        yield* publish(store, "Plain", "<p>no image here</p>");
+        assert.strictEqual((yield* store.reindexHeroes()).scanned, 0);
+        unstamp(dir);
+        const run = yield* store.reindexHeroes();
+        assert.strictEqual(run.scanned, 1);
+        assert.strictEqual(run.remaining, 0);
+        assert.strictEqual((yield* store.reindexHeroes()).scanned, 0);
+      }),
+    ),
+  );
+
+  it.effect("takes the hero of a new version at ingest", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const auth = new AuthConfig();
+        const first = yield* publish(store, "Moves", "<p>none</p>");
+        assert.isNull(cardImage(yield* store.queryDashboard(auth, "local", BASE, {})));
+        yield* publish(
+          store,
+          "Moves",
+          '<meta property="og:image" content="https://cdn.example.org/two.png"><p>two</p>',
+          { draftId: first["draftId"] },
+        );
+        const image = cardImage(yield* store.queryDashboard(auth, "local", BASE, {}));
+        assert.strictEqual(image?.["url"], "https://cdn.example.org/two.png");
+        assert.strictEqual((yield* store.reindexHeroes()).scanned, 0);
+      }),
+    ),
+  );
+
+  it.effect("limits a run and reports what is left", () =>
+    withStore((store, dir) =>
+      Effect.gen(function* () {
+        yield* publishMany(store, 3);
+        unstamp(dir);
+        const run = yield* store.reindexHeroes({ limit: 2 });
+        assert.strictEqual(run.scanned, 2);
+        assert.strictEqual(run.remaining, 1);
+        const rest = yield* store.reindexHeroes();
+        assert.strictEqual(rest.scanned, 1);
+        assert.strictEqual(rest.remaining, 0);
+      }),
+    ),
+  );
+});
+
+describe("readiness and text order", () => {
+  it.effect("fails readiness when a doc row has no page object or the newest object is gone", () =>
+    withStore((store, dir) =>
+      Effect.gen(function* () {
+        const created = yield* publish(store, "Ready", "<p>ready</p>");
+        const id = text(created["draftId"]);
+        yield* store.checkReady;
+        const file = join(dir, "data", "drafts", id, "v1.html");
+        const kept = readFileSync(file);
+        rmSync(file);
+        assert.isTrue(Predicate.isTagged(yield* Effect.flip(store.checkReady), "StorageError"));
+        writeFileSync(file, kept);
+        yield* store.checkReady;
+        const db = new DatabaseSync(join(dir, "data", "pressbed.db"));
+        db.exec(
+          `UPDATE drafts SET doc = json_remove(doc, '$.currentObject') WHERE draft_id = '${id}'`,
+        );
+        db.close();
+        assert.isTrue(Predicate.isTagged(yield* Effect.flip(store.checkReady), "StorageError"));
+      }),
+    ),
+  );
+
+  it.effect("orders text by code point, with astral characters after the basic plane", () =>
+    Effect.sync(() => {
+      assert.isBelow(compareText("a", "b"), 0);
+      assert.isAbove(compareText("b", "a"), 0);
+      assert.strictEqual(compareText("same", "same"), 0);
+      assert.isBelow(compareText("ab", "abc"), 0);
+      // U+FF5E is one UTF-16 unit above the surrogate range; U+1F600 is a pair, but a larger point.
+      assert.isBelow(compareText("～", "\u{1f600}"), 0);
+      assert.isAbove(compareText("\u{1f600}", "～"), 0);
+      assert.isBelow(compareText("\u{1f600}", "\u{1f601}"), 0);
+      assert.strictEqual(compareText("\u{1f600}", "\u{1f600}"), 0);
     }),
   );
 });

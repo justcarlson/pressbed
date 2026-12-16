@@ -1,5 +1,5 @@
 /**
- * Snapshots across schema v5 and v6: a v5 snapshot imports into a v6 target, and a v6 snapshot
+ * Snapshots across schema v5, v6 and v7: a v5 or v6 snapshot imports into a v7 target, and a v6 or v7 snapshot
  * carries a SHA-256 digest of every table that the target must match.
  */
 import { assert, describe, it } from "@effect/vitest";
@@ -16,6 +16,7 @@ import {
 import type { Snapshot } from "../src/store/snapshot.ts";
 import { ConflictError, InvalidInput, StorageError } from "../src/store/errors.ts";
 import { Store } from "../src/store/store.ts";
+import { fingerprintText, sha256Text } from "../src/store/util.ts";
 import { BASE, FIXED_NOW, page, storeLayer, tempDir } from "./support/harness.ts";
 
 const onNode = <A, E>(
@@ -112,6 +113,34 @@ const asV5 = (snapshot: Snapshot): Snapshot => {
   };
 };
 
+/** The same snapshot as a v6 database would have written it: no catalog or hero columns, v6 digests. */
+const asV6 = (snapshot: Snapshot): Snapshot => {
+  const draftColumns = SNAPSHOT_TABLES.find((spec) => spec.name === "drafts")?.v6Columns ?? [];
+  const tables = snapshot.tables.map((table) => {
+    if (table.name !== "drafts") {
+      return table;
+    }
+    const keep = table.columns.map((column) => draftColumns.includes(column));
+    return {
+      ...table,
+      columns: table.columns.filter((_, at) => keep[at]),
+      rows: table.rows.map((row) => row.filter((_, at) => keep[at])),
+    };
+  });
+  const digests = Object.fromEntries(
+    tables.map((table) => [
+      table.name,
+      sha256Text(fingerprintText([table.name, table.columns, table.rows])),
+    ]),
+  );
+  return {
+    ...snapshot,
+    schemaVersion: 6,
+    tables,
+    manifest: { ...snapshot.manifest, digests },
+  };
+};
+
 const failureOf = <A>(effect: Effect.Effect<A, ConflictError | InvalidInput | StorageError>) =>
   Effect.flip(
     effect.pipe(
@@ -132,7 +161,7 @@ describe("snapshot v6", () => {
         const snapshot = yield* onNode(dir, "source", (store) =>
           Effect.flatMap(populate(store), () => exportSnapshot(store, { frozen: true })),
         );
-        assert.strictEqual(snapshot.schemaVersion, 6);
+        assert.strictEqual(snapshot.schemaVersion, 7);
         const present = snapshot.tables.map((table) => table.name);
         for (const name of V6_ONLY) {
           assert.include(present, name);
@@ -388,7 +417,7 @@ describe("snapshot v5 into v6", () => {
           }),
         );
         assert.isTrue(receipt.ok);
-        assert.strictEqual(receipt.targetSchemaVersion, 6);
+        assert.strictEqual(receipt.targetSchemaVersion, 7);
         assert.isTrue(receipt.tables.every((table) => table.expectedDigest === null));
       }),
     ),
@@ -423,13 +452,66 @@ describe("snapshot v5 into v6", () => {
           Effect.flatMap(populate(store), () => exportSnapshot(store, { frozen: true })),
         );
         const older = { ...asV5(v6), schemaVersion: 4 };
-        const newer = { ...v6, schemaVersion: 7 };
+        const newer = { ...v6, schemaVersion: 8 };
         const mixed: Snapshot = { ...v6, schemaVersion: 5 };
         const target = (snapshot: Snapshot) =>
           onNode(dir, "target", (store) => failureOf(importSnapshot(store, snapshot)));
         assert.include(yield* target(older), "schema version 4");
-        assert.include(yield* target(newer), "schema version 7");
+        assert.include(yield* target(newer), "schema version 8");
         assert.include(yield* target(mixed), "unexpected columns");
+      }),
+    ),
+  );
+});
+
+describe("snapshot v6 into v7", () => {
+  it.effect("imports a v6 snapshot, rebuilds the catalog columns, and matches every digest", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        const latest = yield* onNode(dir, "source", (store) =>
+          Effect.gen(function* () {
+            const id = yield* populate(store);
+            yield* store.db.run(
+              "UPDATE drafts SET doc = json_set(doc, '$.repoOrg', 'acme', '$.repoName', 'site'," +
+                " '$.visibility', 'workspace', '$.workspace', 'eng') WHERE draft_id = ?",
+              [id],
+            );
+            return yield* exportSnapshot(store, { frozen: true });
+          }),
+        );
+        const v6 = asV6(latest);
+        const draftsTable = v6.tables.find((table) => table.name === "drafts");
+        assert.notInclude(draftsTable?.columns ?? [], "repo_label");
+        assert.include(draftsTable?.columns ?? [], "revocation_epoch");
+        const receipt = yield* onNode(dir, "target", (store) =>
+          Effect.gen(function* () {
+            const imported = yield* importSnapshot(store, v6);
+            const row = yield* store.db.get<{
+              repo_label: string | null;
+              visibility: string | null;
+              workspace: string | null;
+              version_count: number;
+              hero_index_version: number;
+              revocation_epoch: number;
+            }>(
+              "SELECT repo_label, visibility, workspace, version_count, hero_index_version," +
+                " revocation_epoch FROM drafts",
+            );
+            assert.strictEqual(row?.repo_label, "acme/site");
+            assert.strictEqual(row?.visibility, "workspace");
+            assert.strictEqual(row?.workspace, "eng");
+            assert.strictEqual(Number(row?.version_count), 1);
+            assert.strictEqual(Number(row?.hero_index_version), 0);
+            // 7 from `populate`, plus one for the visibility change: the import keeps the v6 value.
+            assert.strictEqual(Number(row?.revocation_epoch), 8);
+            return imported;
+          }),
+        );
+        assert.isTrue(receipt.ok);
+        assert.strictEqual(receipt.targetSchemaVersion, 7);
+        assert.isTrue(receipt.tables.every((table) => table.expectedDigest !== null));
       }),
     ),
   );

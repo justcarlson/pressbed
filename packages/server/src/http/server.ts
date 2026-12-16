@@ -11,7 +11,8 @@
  * answers each connection once, and ends one that stalls longer than the read timeout.
  */
 import { Audit, Oidc } from "@pressbed/core";
-import { Deferred, Effect, Schema, Semaphore } from "effect";
+import type { ArtifactHub } from "@pressbed/realtime";
+import { Deferred, Duration, Effect, Predicate, Schema, Semaphore } from "effect";
 import type { Scope } from "effect";
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
@@ -29,6 +30,7 @@ import { PreviewCard } from "./preview-card.ts";
 import { makePublicShare } from "./public-share.ts";
 import { contentSweepLoop } from "./content-sweep.ts";
 import { stderrLog, sweepLoop } from "./public-share-sweep.ts";
+import { makeRealtimeHost } from "./realtime-host.ts";
 import { splitTarget } from "@pressbed/themes/pyurl";
 import { prefixOf } from "./reply.ts";
 import { LOOPBACK_ADDRESSES, deriveSessionSecret, tsNetOrigin } from "./security.ts";
@@ -41,6 +43,15 @@ const MAX_HEADER_BYTES = 64 * 1024;
 
 /** Downloads that may stream at once on one listener, apart from the `maxHandlers` request slots. */
 const MAX_STREAMED_DOWNLOADS = 64;
+
+/** How long a SIGTERM waits for open event streams to say goodbye. */
+const DRAIN_STREAMS_MS = 1_500;
+
+/** How long a SIGTERM then waits for requests in flight. With the above, under a 20s grace. */
+const DRAIN_REQUESTS_MS = 10_000;
+
+/** What `send` is about to stream: a file download, or an event stream that may stay for an hour. */
+type StreamKind = "download" | "events";
 
 /** `::ffff:1.2.3.4` is `1.2.3.4`. */
 const plainAddress = (address: string | undefined): string => {
@@ -257,18 +268,30 @@ const pipeBody = (
 const noop = (): void => undefined;
 
 /**
+ * End a reply's stream body that no reader will take. A stream that a reader already holds is the
+ * reader's to cancel, so a locked stream is left alone; the rejection of `cancel` is dropped.
+ */
+const dropStream = (stream: ReadableStream<Uint8Array> | undefined): Effect.Effect<void> =>
+  Effect.sync(() => {
+    if (stream !== undefined && !stream.locked) {
+      stream.cancel().then(noop, noop);
+    }
+  });
+
+/**
  * Send one reply. HEAD keeps the headers and drops the body. One connection answers one request. A
  * stream body is piped; `onStream` runs first, so the caller can move the socket to the download pool.
+ * A client that left before the reply is sent cancels the stream, so its permit and subscription end.
  */
-const send = (
+export const send = (
   response: ServerResponse,
   head: boolean,
   reply: Reply,
-  onStream: () => boolean,
+  onStream: (kind: StreamKind) => boolean,
 ): Effect.Effect<void> =>
   Effect.suspend(() => {
     if (response.writableEnded || response.destroyed) {
-      return Effect.void;
+      return dropStream(reply.stream);
     }
     response.shouldKeepAlive = false;
     const flat: Array<string> = [];
@@ -286,13 +309,52 @@ const send = (
       response.end();
       return Effect.promise(() => stream.cancel());
     }
-    if (!onStream()) {
+    // An event stream is never compressed: no route sets `Content-Encoding`, and a buffering encoder
+    // would hold events back. It also outlives the socket's idle timeout on purpose.
+    const events = reply.headers.some(
+      ([name, value]) =>
+        name.toLowerCase() === "content-type" &&
+        value.toLowerCase().startsWith("text/event-stream"),
+    );
+    if (!onStream(events ? "events" : "download")) {
       response.writeHead(503, ["Content-Type", "text/plain; charset=utf-8", "Retry-After", "2"]);
-      response.end("Too many downloads. Retry shortly.\n");
+      response.end("Too many open streams. Retry shortly.\n");
       return Effect.promise(() => stream.cancel());
     }
+    if (events) {
+      response.socket?.setTimeout(0);
+      response.socket?.setNoDelay(true);
+    }
     response.writeHead(reply.status, flat);
+    if (events) {
+      response.flushHeaders();
+    }
     return pipeBody(response, stream);
+  });
+
+/**
+ * Produce a reply and respond with it. A client that disconnects interrupts this fiber; a stream the
+ * reply already holds has a permit and a hub subscription behind it, so an interrupt anywhere between
+ * the reply and the pipe cancels it. Only the work of making the reply and of sending it can be
+ * interrupted: the hand-over between the two cannot.
+ */
+export const answering = (
+  produce: Effect.Effect<Reply>,
+  respond: (reply: Reply) => Effect.Effect<void>,
+): Effect.Effect<void> =>
+  Effect.suspend(() => {
+    let held: ReadableStream<Uint8Array> | undefined;
+    return Effect.uninterruptibleMask((restore) =>
+      restore(produce).pipe(
+        Effect.tap((reply) =>
+          Effect.sync(() => {
+            held = reply.stream;
+          }),
+        ),
+        Effect.flatMap((reply) => restore(respond(reply))),
+        Effect.ensuring(Effect.suspend(() => dropStream(held))),
+      ),
+    );
   });
 
 const handleRequest = (
@@ -300,13 +362,15 @@ const handleRequest = (
   response: ServerResponse,
   settings: ListenerSettings,
   shared: Shared,
-  onStream: () => boolean,
+  onStream: (kind: StreamKind) => boolean,
 ): Effect.Effect<void> =>
   Effect.suspend(() => {
     const ctx = buildCtx(request, settings, shared);
-    return dispatch(ctx).pipe(
-      Effect.flatMap((reply) => send(response, ctx.isHead, reply, onStream)),
-    );
+    // A long-poll sends nothing while it waits, so the socket's idle timeout must not reap it.
+    if (ctx.path === "/api/events/poll") {
+      request.socket.setTimeout(0);
+    }
+    return answering(dispatch(ctx), (reply) => send(response, ctx.isHead, reply, onStream));
   }).pipe(
     Effect.catchDefect(() =>
       Effect.sync(() => {
@@ -360,6 +424,37 @@ const closeServer = (server: Server): Effect.Effect<void> =>
   });
 
 /**
+ * The staged shutdown of the listeners: tell every event stream to end (they reconnect to the next
+ * server with their cursor), wait for the requests in flight, then cut what is left. The budgets
+ * add up to less than the 20s a container gets between SIGTERM and SIGKILL.
+ */
+export const drainServers = (
+  servers: ReadonlyArray<Server>,
+  hub: ArtifactHub | undefined,
+): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const open = servers.filter((server) => server.listening);
+    if (open.length === 0) {
+      return;
+    }
+    if (hub !== undefined) {
+      yield* hub.drain(DRAIN_STREAMS_MS);
+    }
+    // `close` stops new connections now and calls back once the last one ends.
+    yield* Effect.forEach(
+      open,
+      (server) =>
+        Effect.callback<void>((resume) => {
+          server.close(() => resume(Effect.void));
+        }),
+      { concurrency: "unbounded", discard: true },
+    ).pipe(Effect.timeoutOption(Duration.millis(DRAIN_REQUESTS_MS)));
+    for (const server of open) {
+      server.closeAllConnections();
+    }
+  });
+
+/**
  * Allow one request per connection. The server already answers with `Connection: close`, but a
  * client can pipeline more requests on the socket before the first reply. Node drops those with a
  * 503 before it emits `request`, so no extra handler fiber starts and `maxHandlers` (which counts
@@ -383,7 +478,7 @@ const makeListener = (
     const services = yield* Effect.context<never>();
     const run = Effect.runForkWith(services);
     /** The pool that holds each open socket: the request slots, or the download slots once it streams. */
-    const pools = new WeakMap<Socket, "slots" | "streams">();
+    const pools = new WeakMap<Socket, "slots" | "streams" | "events">();
     // Node needs whole milliseconds: a float such as `1.005 * 1000` would throw.
     const readTimeoutMs = Math.max(1, Math.round(readTimeoutSeconds * 1000));
     return yield* Effect.acquireRelease(
@@ -401,15 +496,18 @@ const makeListener = (
             const fiber = run(
               Deferred.await(settings).pipe(
                 Effect.flatMap((ready) =>
-                  handleRequest(request, response, ready, shared, () => {
+                  handleRequest(request, response, ready, shared, (kind) => {
                     const held = pools.get(request.socket);
+                    const want = kind === "events" ? "events" : "streams";
                     if (held !== "slots") {
-                      return held === "streams";
+                      return held === want;
                     }
-                    if (!Effect.runSync(streams.takeIfAvailable(1))) {
+                    // An event stream is counted by `shared.sse`, which the route took from before it
+                    // answered; a download takes one of the download slots.
+                    if (kind === "download" && !Effect.runSync(streams.takeIfAvailable(1))) {
                       return false;
                     }
-                    pools.set(request.socket, "streams");
+                    pools.set(request.socket, want);
                     Effect.runSync(slots.release(1));
                     return true;
                   }),
@@ -431,7 +529,10 @@ const makeListener = (
           }
           pools.set(socket, "slots");
           socket.once("close", () => {
-            Effect.runSync((pools.get(socket) === "streams" ? streams : slots).release(1));
+            const held = pools.get(socket);
+            if (held !== "events") {
+              Effect.runSync((held === "streams" ? streams : slots).release(1));
+            }
             pools.delete(socket);
           });
         });
@@ -496,8 +597,17 @@ export const serve = (
       );
     }
 
+    // A stream needs the process to stay up and to hold the connection open: a Worker has neither.
+    // An unreadable event log at start-up is as fatal as an unreadable store.
+    const realtime = yield* Effect.mapError(
+      makeRealtimeHost(store),
+      () => new ListenerError({ message: "Cannot read the event log." }),
+    );
+
     const shared: Shared = {
       config,
+      hub: realtime.hub,
+      sse: realtime.sse,
       writeFence,
       publicShare,
       store,
@@ -521,6 +631,11 @@ export const serve = (
     const proxy =
       config.proxyHost === undefined ? undefined : yield* makeListener(proxyReady, shared);
     const site = config.siteHost === undefined ? undefined : yield* makeListener(siteReady, shared);
+
+    // Finalizers run last-in first, so this one drains before each listener closes its own socket.
+    yield* Effect.addFinalizer(() =>
+      drainServers([primary, proxy, site].filter(Predicate.isNotUndefined), shared.hub),
+    );
 
     // The site listener binds first, so a clash on any of the three stops start-up.
     const siteBound =

@@ -154,10 +154,12 @@ export const artifactDelete = Effect.fn("artifact.delete")(function* artifactDel
   const id = access.artifact.id;
   yield* host.registry.remove(id);
   // The draft's foreign keys remove its documents and state; the search index and the log have none.
+  // The `delete` event stays: it tells a subscriber that the artifact is gone.
   yield* host.sql.run("DELETE FROM artifact_search WHERE draft_id = ?", [id]);
   // The `draft.delete` event `registry.remove` appended is the record of who held access: keep it.
-  yield* host.sql.run("DELETE FROM artifact_events WHERE draft_id = ? AND kind <> 'draft.delete'", [
-    id,
-  ]);
+  yield* host.sql.run(
+    "DELETE FROM artifact_events WHERE draft_id = ? AND kind NOT IN ('draft.delete', 'delete')",
+    [id],
+  );
   return { deleted: true };
 });

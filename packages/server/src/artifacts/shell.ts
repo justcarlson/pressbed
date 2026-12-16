@@ -105,7 +105,8 @@ export const artifactShellPage = (
       `<body><iframe id="pb-frame" src="${escapeHtml(src)}" sandbox="${FULL_SANDBOX}" ` +
       `allow="fullscreen" referrerpolicy="no-referrer" title="${escapeHtml(title)}" ` +
       `data-nonce="${escapeHtml(frameNonce)}" data-me="${escapeHtml(me)}" ` +
-      `data-renew="${escapeHtml(renewUrl(ref, issued.lease.jti))}"></iframe>` +
+      `data-renew="${escapeHtml(renewUrl(ref, issued.lease.jti))}" ` +
+      `data-ref="${escapeHtml(ref)}" data-jti="${escapeHtml(issued.lease.jti)}"></iframe>` +
       `<div id="pb-toast" role="status" hidden></div>` +
       `<script nonce="${scriptNonce}">${inlineScript(script)}</script></body></html>`;
     return html(200, page, { web: true, scriptNonce, frameSrc: site });

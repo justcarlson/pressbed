@@ -22,6 +22,7 @@
     "@pressbed/comments": "workspace:*",
     "@pressbed/core": "workspace:*",
     "@pressbed/public-share": "workspace:*",
+    "@pressbed/realtime": "workspace:*",
     "@pressbed/themes": "workspace:*",
     "@pressbed/ui": "workspace:*",
     "effect": "4.2.0"

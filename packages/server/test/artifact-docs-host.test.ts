@@ -313,9 +313,10 @@ describe("artifact cartridge host", () => {
           "SELECT kind, payload_json, created_at FROM artifact_events WHERE draft_id = ?",
           [id],
         );
+        // `draft.delete` is the record of who held access; `delete` tells a subscriber it is gone.
         assert.deepEqual(
           events.map((event) => event.kind),
-          ["draft.delete"],
+          ["draft.delete", "delete"],
         );
         assert.isAbove(Number(events[0]?.created_at), 1_000_000_000_000);
         const { was } = decodeSnapshot(String(events[0]?.payload_json));

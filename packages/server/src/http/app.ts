@@ -24,6 +24,7 @@ import { asset, assetNotModified, html, json, jsonError } from "./reply.ts";
 import { READ_ONLY_ROUTE, SNAPSHOT_BLOB_RE, SNAPSHOT_IMPORT_ROUTE } from "./routes/admin.ts";
 import { managementApi } from "./routes/api.ts";
 import { artifactRoutes } from "./routes/artifacts.ts";
+import { realtimeRoutes } from "./routes/realtime.ts";
 import { mcpMethodNotAllowed, mcpRequest } from "./routes/mcp.ts";
 import { oidcRequest } from "./routes/oidc.ts";
 import { fileViewerPage, managementWeb } from "./routes/pages.ts";
@@ -211,8 +212,12 @@ const dispatchManagement = (
   const route = path.startsWith("/auth/oidc/")
     ? oidcRequest(ctx, method, path)
     : path.startsWith("/api/")
-      ? Effect.flatMap(artifactRoutes.handle(ctx, method, path), (reply) =>
-          reply === undefined ? managementApi(ctx, method, path) : Effect.succeed(reply),
+      ? Effect.flatMap(realtimeRoutes.handle(ctx, method, path), (live) =>
+          live === undefined
+            ? Effect.flatMap(artifactRoutes.handle(ctx, method, path), (reply) =>
+                reply === undefined ? managementApi(ctx, method, path) : Effect.succeed(reply),
+              )
+            : Effect.succeed(live),
         )
       : managementWeb(ctx, method, path);
   return Effect.catch(route, (error) =>

@@ -18,8 +18,18 @@ import { stop } from "../context.ts";
 import type { Ctx, Early, Header, Reply } from "../context.ts";
 import { dispositionOf } from "../file-serve.ts";
 import { failJson, json, jsonError, queryValues, rateLimited, unauthorized } from "../reply.ts";
+import { passiveKeyOf } from "../frame-lease.ts";
 import { isMutation, requireMutation } from "../mutation.ts";
-import { apiIdentity, asIdentity, auditEvent, purposeKey, str, withRoles } from "../session.ts";
+import {
+  apiIdentity,
+  asIdentity,
+  auditEvent,
+  hasBearer,
+  passiveBridgeIdentity,
+  purposeKey,
+  str,
+  withRoles,
+} from "../session.ts";
 import { contentLimits } from "./files.ts";
 
 const OPENAPI_PATH = "/api/v2/openapi.json";
@@ -115,11 +125,21 @@ const isDocWrite = (name: string): boolean =>
 const keyScopeOf = (scope: unknown): HostCaller["scope"] =>
   scope === "ro" || scope === "rw" || scope === "turn" || scope === "node" ? scope : undefined;
 
+/** The reads a passive Tailscale reader may make through the bridge. */
+const BRIDGE_READS: ReadonlySet<string> = new Set([
+  "artifact_get",
+  "artifact_versions",
+  "artifact_read_file",
+  "artifact_doc_get",
+  "artifact_doc_list",
+]);
+
 export const hostEnv = (ctx: Ctx): HostEnv => ({
   store: ctx.shared.store,
   auth: ctx.shared.config.auth,
   limits: contentLimits(ctx.shared.config),
   kdf: (purpose) => purposeKey(ctx, purpose),
+  ...(ctx.shared.hub === undefined ? {} : { notify: ctx.shared.hub.notify }),
 });
 
 const failure = (error: unknown): Reply => {
@@ -236,7 +256,20 @@ const serve = (
     const { route, params } = found;
     // A write passes the mutation gate (CSRF headers for a browser, scope for a key); a read does not.
     const caught = isMutation(ctx.method) ? yield* requireMutation(ctx) : yield* apiIdentity(ctx);
-    const who = yield* withRoles(ctx, caught);
+    const keyed = yield* withRoles(ctx, caught);
+    // The read bridge: with no key and no session, a passive Tailscale reader may read through the
+    // proxy listener, same-origin. Only the read capabilities, and never a write. A request that
+    // carries a Bearer token never falls back to it: a bad key stays a 401.
+    const bridged =
+      keyed === undefined &&
+      !hasBearer(ctx) &&
+      wanted === "GET" &&
+      BRIDGE_READS.has(route.capability.contract.name)
+        ? passiveBridgeIdentity(ctx)
+        : undefined;
+    const passiveKey = bridged === undefined ? undefined : passiveKeyOf(bridged);
+    const passive = bridged !== undefined && passiveKey !== undefined;
+    const who = passive ? { ...bridged, accountId: passiveKey } : keyed;
     const identity = asIdentity(who);
     const accountId = identity?.accountId;
     if (who === undefined || identity === null || typeof accountId !== "string") {
@@ -254,6 +287,7 @@ const serve = (
       thread: str(who["threadId"]),
       scope: keyScopeOf(who["apiKeyScope"]),
       boundDraftId: str(who["draftId"]),
+      passive,
     };
     const ran = yield* Effect.result(
       runCapability(hostEnv(ctx), caller, route.capability, decoded.success),

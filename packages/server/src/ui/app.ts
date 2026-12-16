@@ -119,6 +119,27 @@ export class LoadDashboard extends Command.Service<LoadDashboard>()("pressbed/ui
   );
 }
 
+/** The next page of the open query. It never changes the address bar. */
+export class LoadMoreDashboard extends Command.Service<LoadMoreDashboard>()(
+  "pressbed/ui/LoadMoreDashboard",
+  {
+    args: { json: Schema.String },
+    success: Msg,
+    mode: "switch",
+  },
+) {
+  static readonly layer = this.toLayer(
+    handler(Browser, ({ json }, browser) =>
+      Effect.gen(function* () {
+        const raw = yield* browser.getJson(json);
+        return raw === undefined
+          ? Msg.FailedLoadMore({ message: "Could not load more drafts. Try again." })
+          : Msg.LoadedMoreDashboard({ data: normalizeDashboard(raw) });
+      }),
+    ),
+  );
+}
+
 export class Debounce extends Command.Service<Debounce>()("pressbed/ui/Debounce", {
   args: { seq: Schema.Number },
   success: Msg,
@@ -733,6 +754,7 @@ const pipelineMessage = (raw: unknown): Msg => {
 /** Every Command layer. They need `Browser` and `Toaster`. */
 export const ManagementCommands = Layer.mergeAll(
   LoadDashboard.layer,
+  LoadMoreDashboard.layer,
   Debounce.layer,
   PostAction.layer,
   PostBulk.layer,
@@ -795,6 +817,10 @@ export const emptyData: DashboardData = {
   repos: [],
   favorites: [],
   drafts: [],
+  total: 0,
+  offset: 0,
+  limit: null,
+  hasMore: false,
 };
 
 /** A fresh composer: every field back to its default. */
@@ -879,6 +905,8 @@ const initialModel = (props: AppProps): Model => {
     filesFailedAt: -1,
     reindexing: false,
     siteState: "loading",
+    brokenImages: [],
+    loadingMore: false,
   };
 };
 
@@ -887,11 +915,35 @@ type U = Component.Update<Model, Msg, never, AppProps>;
 /** How long a live site frame may take to fire `load` before its screenshot shows instead. */
 const SITE_LOAD_TIMEOUT = "12 seconds";
 
-/** Load `data`'s query. */
+/** The rows a page asks for when no `limit` is given, and the most one request may ask for. */
+const DASHBOARD_PAGE = 60;
+const MAX_DASHBOARD_PAGE = 200;
+
+/** Load `data`'s query: its first page. */
 const loadCommand = (data: DashboardData) =>
   LoadDashboard.make({
     json: dashPath(queryOf(data), "json"),
     page: dashPath(queryOf(data)),
+  });
+
+/**
+ * Load `data`'s query again, in place. A person may have loaded more pages, so the fetch asks for
+ * every row on screen (up to the server cap), and a refresh keeps them.
+ */
+const refreshCommand = (data: DashboardData) => {
+  const shown = data.drafts.length;
+  const page = data.limit ?? DASHBOARD_PAGE;
+  const json = dashPath(queryOf(data), "json");
+  return LoadDashboard.make({
+    json: shown > page ? `${json}&limit=${Math.min(MAX_DASHBOARD_PAGE, shown)}` : json,
+    page: dashPath(queryOf(data)),
+  });
+};
+
+/** The request for the page after the rows on screen. */
+const loadMoreCommand = (data: DashboardData) =>
+  LoadMoreDashboard.make({
+    json: `${dashPath(queryOf(data), "json")}&offset=${data.drafts.length}&limit=${data.limit ?? DASHBOARD_PAGE}`,
   });
 
 /** A new query: show the old rows dimmed while the new ones load. */
@@ -910,6 +962,7 @@ const requery = (
     data,
     confirmedQuery,
     loading: true,
+    loadingMore: false,
     selected: [],
     cursor: "",
     notice: "",
@@ -919,7 +972,7 @@ const requery = (
 /** The open view's tab. Below 1024px the tabs scroll, so it is brought into view. */
 const ACTIVE_VIEW_TAB = '.pb-view-tab[aria-current="page"]';
 
-const reload = ($: U) => $.evolve({ loading: true }).run(loadCommand($.model.data));
+const reload = ($: U) => $.evolve({ loading: true }).run(refreshCommand($.model.data));
 
 const CLOSED = { palette: false, query: "", highlighted: "" } as const;
 
@@ -1279,7 +1332,35 @@ export const ManagementApp = Html.component({
       ChoseRepo: ($, { repo }) => requery($, { repo }),
       ClearedFilters: ($) =>
         requery($, { q: "", tag: "", repo: "" }, { search: "", seq: $.model.seq + 1 }),
-      LoadedDashboard: ($, { data }) => $.evolve({ data, confirmedQuery: null, loading: false }),
+      LoadedDashboard: ($, { data }) =>
+        $.evolve({ data, confirmedQuery: null, loading: false, loadingMore: false }),
+      ImageFailed: ($, { draftId }) =>
+        $.model.brokenImages.includes(draftId)
+          ? $.model
+          : $.evolve({ brokenImages: [...$.model.brokenImages, draftId] }),
+      RequestedLoadMore: ($) =>
+        $.model.loadingMore || $.model.loading || !$.model.data.hasMore
+          ? $.model
+          : $.evolve({ loadingMore: true }).run(loadMoreCommand($.model.data)),
+      LoadedMoreDashboard: ($, { data }) => {
+        const current = $.model.data;
+        // A new query while this page was on its way: its rows belong to the old query.
+        if (!$.model.loadingMore || dashPath(queryOf(data)) !== dashPath(queryOf(current))) {
+          return $.model;
+        }
+        const known = new Set(current.drafts.map((draft) => draft.draftId));
+        return $.evolve({
+          loadingMore: false,
+          data: {
+            ...current,
+            drafts: [...current.drafts, ...data.drafts.filter((d) => !known.has(d.draftId))],
+            total: data.total,
+            offset: data.offset,
+            hasMore: data.hasMore,
+          },
+        });
+      },
+      FailedLoadMore: ($, { message }) => $.evolve({ loadingMore: false, notice: message }),
       FailedQuery: ($, { message }) =>
         $.model.confirmedQuery === null
           ? $.evolve({ loading: false, notice: message })
@@ -1749,14 +1830,14 @@ export const ManagementApp = Html.component({
         return finished &&
           Page.is("Dashboard")($.props.page) &&
           uploads.some((e) => e.state === "done")
-          ? next.run(loadCommand($.model.data))
+          ? next.run(refreshCommand($.model.data))
           : next;
       },
       ClearedUploads: ($) => $.evolve({ uploads: [] }),
       RefreshTick: ($) =>
         $.model.loading || !Page.is("Dashboard")($.props.page)
           ? $.model
-          : $.run(loadCommand($.model.data)),
+          : $.run(refreshCommand($.model.data)),
 
       // Trash
       TrashedDraft: ($, { id }) => fileState($, id, "trash"),

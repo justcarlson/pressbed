@@ -72396,7 +72396,11 @@ Claim ingest jobs from the server and run them with local tools. A missing tool 
 Tools and endpoints come from the PRESSBED_WORKER_* variables. See docs/deploy.md.
 `;
 var REINDEX_USAGE = `usage: pressbed reindex REF [options]
+       pressbed reindex --heroes [--force] [--limit N] [options]
 Run the whole ingest pipeline again for one draft. REF is a draft ID, a custom URL name or a draft URL.
+With --heroes (or --all), stamp card images on stored drafts instead. This needs an admin key.
+  --force            read every draft again, not only the ones not yet read
+  --limit N          read at most N drafts in this run
   --base-url URL --allow-insecure-http --json
 `;
 var WORKER_SPEC = {
@@ -72410,7 +72414,8 @@ var WORKER_SPEC = {
 var REINDEX_SPEC = {
   opts: [
     { names: ["--base-url", "--api-url"], kind: "one" },
-    ...opts("flag", "json", "allow-insecure-http")
+    ...opts("flag", "json", "allow-insecure-http", "heroes", "all", "force"),
+    ...opts("one", "limit")
   ],
   positionals: [{ name: "ref" }]
 };
@@ -72783,6 +72788,36 @@ var workerMain = (ctx2, argv) => runCommand(
   WORKER_USAGE,
   (parsed, json2) => workerCommand(ctx2, parsed, json2)
 );
+var reindexHeroes = (ctx2, parsed, json2, base) => Effect_exports.gen(function* () {
+  const text2 = one(parsed, "limit");
+  const limit = text2 === void 0 ? void 0 : yield* intSetting("--limit", text2, 1, 1, 1e6);
+  const reply = yield* makeRequest(
+    ctx2,
+    base
+  )({
+    path: "/api/admin/reindex-heroes",
+    method: "POST",
+    payload: {
+      ...flag(parsed, "force") ? { force: true } : {},
+      ...limit === void 0 ? {} : { limit }
+    }
+  }).pipe(
+    Effect_exports.catchTag(
+      "NetError",
+      (problem) => Effect_exports.fail(failure("network", `Request failed: ${problem.message}`))
+    )
+  );
+  if (json2) {
+    emitJson(ctx2, reply);
+  } else {
+    const count = (name) => Number(reply[name] ?? 0);
+    ctx2.out(
+      `Scanned ${count("scanned")} drafts: ${count("updated")} updated, ${count("skipped")} skipped, ${count("remaining")} left.
+`
+    );
+  }
+  return EXIT_OK2;
+});
 var reindexMain = (ctx2, argv) => runCommand(
   ctx2,
   "pressbed reindex",
@@ -72790,7 +72825,20 @@ var reindexMain = (ctx2, argv) => runCommand(
   REINDEX_SPEC,
   REINDEX_USAGE,
   (parsed, json2) => Effect_exports.gen(function* () {
+    const heroes = flag(parsed, "heroes") || flag(parsed, "all");
     const target = parsed.pos[0];
+    if (heroes && target !== void 0) {
+      return yield* configFailure("Give a draft, or --heroes, not both.", EXIT_USAGE2);
+    }
+    if (!heroes && (flag(parsed, "force") || one(parsed, "limit") !== void 0)) {
+      return yield* configFailure("--force and --limit need --heroes.", EXIT_USAGE2);
+    }
+    if (heroes) {
+      const root2 = rstripSlash(
+        yield* baseUrlFor(ctx2, one(parsed, "base-url"), flag(parsed, "allow-insecure-http"))
+      );
+      return yield* reindexHeroes(ctx2, parsed, json2, root2);
+    }
     if (target === void 0) {
       return yield* configFailure("Give a draft ID, custom URL name or draft URL.", EXIT_USAGE2);
     }

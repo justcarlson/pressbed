@@ -828,6 +828,8 @@ export interface DashboardOptions {
   readonly repo?: string;
   /** Public forms of drafts shared with the caller, already filtered for read access. */
   readonly sharedDrafts?: ReadonlyArray<Doc>;
+  /** How many drafts are shared with the caller, when the caller did not load them. */
+  readonly sharedCount?: number | undefined;
   /** The most drafts to return. Without it the page holds every match. */
   readonly limit?: number | undefined;
   /** The matches to skip before the page. */
@@ -905,7 +907,7 @@ export const queryDashboard = (
     const offset = wholeNumber(options.offset) ?? 0;
     const nowMs = yield* Clock.currentTimeMillis;
     const stats = yield* countsOf(ctx, accountId);
-    const sharedCount = options.sharedDrafts?.length ?? 0;
+    const sharedCount = options.sharedDrafts?.length ?? wholeNumber(options.sharedCount) ?? 0;
 
     // The shared view: drafts handed in by the caller, filtered and sorted in memory.
     const sharedPage = Effect.gen(function* () {

@@ -15,6 +15,7 @@ import { Duration, Effect, Option, Predicate, Schema } from "effect";
 import { blobKey } from "../../store/blob-store.ts";
 import { InvalidInput, PermissionDenied } from "../../store/errors.ts";
 import type { StoreError } from "../../store/errors.ts";
+import type { ReindexOptions } from "../../store/hero-index.ts";
 import { exportSnapshot, importSnapshot, SnapshotJson } from "../../store/snapshot.ts";
 import type { Doc } from "../../store/util.ts";
 import { readControlBody } from "../body.ts";
@@ -33,6 +34,7 @@ export const SNAPSHOT_EXPORT_ROUTE = "/api/admin/snapshot/export";
 export const SNAPSHOT_IMPORT_ROUTE = "/api/admin/snapshot/import";
 export const PUBLIC_SHARE_SWEEP_ROUTE = "/api/admin/public-shares/sweep";
 export const CONTENT_SWEEP_ROUTE = "/api/admin/sweep";
+const REINDEX_HEROES_ROUTE = "/api/admin/reindex-heroes";
 export const SNAPSHOT_BLOB_RE = /^\/api\/admin\/snapshot\/blobs\/([0-9a-f]{64})$/;
 const PUBLIC_SHARE_JOB_RE = /^\/api\/admin\/public-shares\/jobs\/([A-Za-z0-9_-]{16,32})$/;
 
@@ -94,6 +96,34 @@ const jsonBody = (status: number, body: string): Reply => {
   };
 };
 
+/** A positive whole number from an optional JSON field. */
+const countField = (
+  payload: Doc,
+  name: string,
+): Effect.Effect<number | undefined, InvalidInput> => {
+  const value = payload[name];
+  if (value === undefined || value === null) {
+    return Effect.succeed(undefined);
+  }
+  return typeof value === "number" && Number.isInteger(value) && value >= 1
+    ? Effect.succeed(value)
+    : Effect.fail(new InvalidInput({ message: `${name} must be a positive whole number.` }));
+};
+
+/** The body of `POST /api/admin/reindex-heroes`: every field is optional. */
+const reindexOptions = (payload: Doc): Effect.Effect<ReindexOptions, InvalidInput> =>
+  Effect.gen(function* () {
+    const force = payload["force"];
+    if (force !== undefined && force !== null && !Predicate.isBoolean(force)) {
+      return yield* new InvalidInput({ message: "force must be true or false." });
+    }
+    return {
+      force: force === true,
+      limit: yield* countField(payload, "limit"),
+      batchSize: yield* countField(payload, "batchSize"),
+    };
+  });
+
 /** Serve one `/api/admin/...` request for the caller `who`. */
 export const adminApi = (
   ctx: Ctx,
@@ -148,6 +178,15 @@ export const adminApi = (
     if (path === CONTENT_SWEEP_ROUTE && method === "POST") {
       const done = yield* runContentSweep(ctx.shared);
       yield* auditEvent(ctx, "admin.content_sweep", who, "instance", "content", {
+        detail: { ...done },
+      });
+      return json(200, { ok: true, ...done });
+    }
+    if (path === REINDEX_HEROES_ROUTE && method === "POST") {
+      const payload = yield* readControlBody(ctx);
+      const options = yield* reindexOptions(payload);
+      const done = yield* store.reindexHeroes(options);
+      yield* auditEvent(ctx, "admin.reindex_heroes", who, "instance", "heroes", {
         detail: { ...done },
       });
       return json(200, { ok: true, ...done });

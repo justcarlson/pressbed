@@ -23,6 +23,7 @@ import {
 } from "../../store/rbac.ts";
 import type { Identity } from "../../store/rbac.ts";
 import { draftKind } from "../../store/drafts.ts";
+import type { CountedDraft } from "../../store/drafts.ts";
 import * as Sharing from "../../store/sharing.ts";
 import { asDoc, asString, compareText, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
@@ -316,11 +317,14 @@ export const annotateDrafts = (ctx: Ctx, drafts: Array<Doc>): Array<Doc> => {
   return drafts;
 };
 
-/** `shared_drafts`: the drafts that other accounts shared with this session. */
-export const sharedDrafts = (
+/**
+ * The foreign drafts this session can open, with their version counts. Only the rows a grant, a
+ * visibility or a workspace can reach are read, never the whole catalog.
+ */
+const sharedCandidates = (
   ctx: Ctx,
   session: Identity,
-): Effect.Effect<Array<Doc>, StorageError> =>
+): Effect.Effect<Array<CountedDraft>, StorageError> =>
   Effect.gen(function* () {
     const { store, config } = ctx.shared;
     const pairs: Array<readonly [string, string]> = [];
@@ -337,21 +341,62 @@ export const sharedDrafts = (
       pairs.push(["workspace", name]);
     }
     const grants = yield* store.grantsMatching(pairs.slice(0, 500));
-    const shared: Array<Doc> = [];
-    for (const { draft, count } of yield* store.foreignLiveDrafts(String(session.accountId))) {
+    const workspaces = Object.keys(session.workspaces ?? {}).map((name) => name.toLowerCase());
+    const { auth } = config;
+    const candidates = yield* store.foreignLiveDrafts(String(session.accountId), {
+      grantedIds: [...grants.keys()],
+      unsetVisibilityOpen: auth.defaultVisibility.trim().toLowerCase() !== "private",
+      workspaces,
+      unsetWorkspaceMatches: workspaces.includes(auth.policy.legacyWorkspace.toLowerCase()),
+    });
+    return candidates.filter(({ draft }) => {
       const draftGrants = (grants.get(asString(draft["draftId"]) ?? "") ?? []).map(asGrant);
-      if (sharedRole(session, draft, draftGrants, config.auth) !== null) {
-        const pub = store.publicDraft(draft, ctx.baseUrl, count ?? 0);
-        // The owner's tags, archive state and star are private to the owner.
-        Object.assign(pub, {
-          tags: [],
-          archived: false,
-          archivedAt: null,
-          favorite: false,
-          favoritedAt: null,
-        });
-        shared.push(pub);
-      }
+      return sharedRole(session, draft, draftGrants, auth) !== null;
+    });
+  });
+
+/** The identity facts that decide what is shared with a session. */
+const sharedKey = (session: Identity): string =>
+  JSON.stringify([
+    session.accountId,
+    session.emailVerified === true ? session.email : null,
+    session.tailscaleLogin,
+    session.groups,
+    session.workspaces,
+  ]);
+
+/**
+ * How many drafts other accounts shared with this session. Cheap on a large catalog: it reads
+ * only reachable rows and caches the count until the next catalog write.
+ */
+export const sharedDraftCount = (
+  ctx: Ctx,
+  session: Identity,
+): Effect.Effect<number, StorageError> =>
+  ctx.shared.store.catalogMemo(
+    `shared-count:${sharedKey(session)}`,
+    Effect.map(sharedCandidates(ctx, session), (rows) => rows.length),
+  );
+
+/** `shared_drafts`: the drafts that other accounts shared with this session. */
+export const sharedDrafts = (
+  ctx: Ctx,
+  session: Identity,
+): Effect.Effect<Array<Doc>, StorageError> =>
+  Effect.gen(function* () {
+    const { store } = ctx.shared;
+    const shared: Array<Doc> = [];
+    for (const { draft, count } of yield* sharedCandidates(ctx, session)) {
+      const pub = store.publicDraft(draft, ctx.baseUrl, count ?? 0);
+      // The owner's tags, archive state and star are private to the owner.
+      Object.assign(pub, {
+        tags: [],
+        archived: false,
+        archivedAt: null,
+        favorite: false,
+        favoritedAt: null,
+      });
+      shared.push(pub);
     }
     shared.sort((a, b) =>
       compareText(asString(b["updatedAt"]) ?? "", asString(a["updatedAt"]) ?? ""),

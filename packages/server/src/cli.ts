@@ -14,6 +14,7 @@ import type { ServerConfig } from "./http/config.ts";
 import { PreviewCard } from "./http/preview-card.ts";
 import { ListenerError, serve } from "./http/server.ts";
 import { runLinkPrincipal } from "./link-principal.ts";
+import { runReindexHeroes } from "./reindex-heroes.ts";
 
 /** The server version, as `TAILPLAN_VERSION` in the Python server: it is the audit `release`. */
 export const RELEASE = "0.8.0";
@@ -72,13 +73,14 @@ export const healthcheck = (environ: NodeJS.ProcessEnv = process.env): Effect.Ef
 /** The `--help` text. Every flag also reads `PRESSBED_<NAME>`, or the legacy `TAILPLAN_<NAME>`. */
 const helpText = (): string =>
   [
-    "usage: pressbed-server [-h] [healthcheck | link-principal ...] [flags]",
+    "usage: pressbed-server [-h] [healthcheck | link-principal ... | reindex-heroes ...] [flags]",
     "",
     "Run the Pressbed server. Each flag also reads PRESSBED_<NAME> from the environment,",
     "and the legacy TAILPLAN_<NAME>, with dashes as underscores.",
     "",
     "  healthcheck   GET http://127.0.0.1:<port>/readyz and exit 0 on a 200 reply",
     "  link-principal  link a new sign-in principal to an account (see link-principal --help)",
+    "  reindex-heroes  stamp card images on stored drafts (see reindex-heroes --help)",
     "",
     "flags with a value:",
     ...VALUE_FLAG_NAMES.map((name) => `  --${name} VALUE`),
@@ -128,17 +130,19 @@ export const main = (argv: ReadonlyArray<string>): Effect.Effect<number> =>
     ? healthcheck()
     : argv[0] === "link-principal"
       ? runLinkPrincipal(argv.slice(1), RELEASE)
-      : argv.includes("--help") || argv.includes("-h")
-        ? Effect.as(
-            Effect.sync(() => {
-              process.stdout.write(helpText());
-            }),
-            0,
-          )
-        : run(argv).pipe(
-            Effect.map(() => 0),
-            Effect.catchTags({
-              ConfigError: (error) => Effect.as(writeError(error.message), error.exitCode),
-              ListenerError: (error) => Effect.as(writeError(error.message), 1),
-            }),
-          );
+      : argv[0] === "reindex-heroes"
+        ? runReindexHeroes(argv.slice(1), RELEASE)
+        : argv.includes("--help") || argv.includes("-h")
+          ? Effect.as(
+              Effect.sync(() => {
+                process.stdout.write(helpText());
+              }),
+              0,
+            )
+          : run(argv).pipe(
+              Effect.map(() => 0),
+              Effect.catchTags({
+                ConfigError: (error) => Effect.as(writeError(error.message), error.exitCode),
+                ListenerError: (error) => Effect.as(writeError(error.message), 1),
+              }),
+            );

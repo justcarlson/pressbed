@@ -701,13 +701,38 @@ describe("dashboard pages and caches", () => {
   );
 });
 
+describe("adjacent drafts", () => {
+  it.effect("finds the live neighbours of a draft, and none for an unknown one", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const ids = yield* publishMany(store, 3);
+        const middle = yield* store.adjacentDrafts("local", text(ids[1]), BASE);
+        // The list shows the newest first, so the newer neighbour is `prev`.
+        assert.strictEqual(middle.prev?.ref, ids[2]);
+        assert.strictEqual(middle.next?.ref, ids[0]);
+        const newest = yield* store.adjacentDrafts("local", text(ids[2]), BASE);
+        assert.isNull(newest.prev);
+        assert.strictEqual(newest.next?.ref, ids[1]);
+        const unknown = yield* store.adjacentDrafts("local", "nope", BASE);
+        assert.deepStrictEqual(unknown, { prev: null, next: null });
+      }),
+    ),
+  );
+});
+
 describe("hero index", () => {
   const cardImage = (state: Record<string, unknown>): Record<string, unknown> | null => {
     const drafts = state["drafts"] as ReadonlyArray<Record<string, unknown>>;
     return (drafts[0]?.["cardImage"] ?? null) as Record<string, unknown> | null;
   };
+  /** Put every row back to "never indexed", as a database from before the index looks. */
+  const unstamp = (dir: string) => {
+    const db = new DatabaseSync(join(dir, "data", "pressbed.db"));
+    db.exec("UPDATE drafts SET hero_index_version = 0, hero_content_hash = NULL");
+    db.close();
+  };
 
-  it.effect("indexes a document hero once and again only when forced", () =>
+  it.effect("indexes a document hero at ingest, and again only when forced", () =>
     withStore((store) =>
       Effect.gen(function* () {
         const auth = new AuthConfig();
@@ -716,14 +741,9 @@ describe("hero index", () => {
           "Hero",
           '<meta property="og:image" content="https://cdn.example.org/hero.png"><p>hello</p>',
         );
-        assert.isNull(cardImage(yield* store.queryDashboard(auth, "local", BASE, {})));
-        const run = yield* store.reindexHeroes();
-        assert.strictEqual(run.scanned, 1);
-        assert.strictEqual(run.updated, 1);
-        assert.strictEqual(run.remaining, 0);
         const image = cardImage(yield* store.queryDashboard(auth, "local", BASE, {}));
         assert.strictEqual(image?.["url"], "https://cdn.example.org/hero.png");
-        // Idempotent: nothing is stale, so a second run scans no row.
+        // Ingest already stamped the row, so a run finds nothing stale.
         const again = yield* store.reindexHeroes();
         assert.strictEqual(again.scanned, 0);
         assert.strictEqual(again.updated, 0);
@@ -733,10 +753,32 @@ describe("hero index", () => {
     ),
   );
 
+  it.effect("indexes a row from before the index once, and not again", () =>
+    withStore((store, dir) =>
+      Effect.gen(function* () {
+        const auth = new AuthConfig();
+        yield* publish(
+          store,
+          "Old",
+          '<meta property="og:image" content="https://cdn.example.org/old.png"><p>old</p>',
+        );
+        unstamp(dir);
+        const run = yield* store.reindexHeroes();
+        assert.strictEqual(run.scanned, 1);
+        assert.strictEqual(run.remaining, 0);
+        const image = cardImage(yield* store.queryDashboard(auth, "local", BASE, {}));
+        assert.strictEqual(image?.["url"], "https://cdn.example.org/old.png");
+        assert.strictEqual((yield* store.reindexHeroes()).scanned, 0);
+      }),
+    ),
+  );
+
   it.effect("stamps a draft with no hero so it is not scanned again", () =>
-    withStore((store) =>
+    withStore((store, dir) =>
       Effect.gen(function* () {
         yield* publish(store, "Plain", "<p>no image here</p>");
+        assert.strictEqual((yield* store.reindexHeroes()).scanned, 0);
+        unstamp(dir);
         const run = yield* store.reindexHeroes();
         assert.strictEqual(run.scanned, 1);
         assert.strictEqual(run.remaining, 0);
@@ -745,28 +787,30 @@ describe("hero index", () => {
     ),
   );
 
-  it.effect("re-indexes a document after a new version changes its content", () =>
+  it.effect("takes the hero of a new version at ingest", () =>
     withStore((store) =>
       Effect.gen(function* () {
+        const auth = new AuthConfig();
         const first = yield* publish(store, "Moves", "<p>none</p>");
-        yield* store.reindexHeroes();
+        assert.isNull(cardImage(yield* store.queryDashboard(auth, "local", BASE, {})));
         yield* publish(
           store,
           "Moves",
           '<meta property="og:image" content="https://cdn.example.org/two.png"><p>two</p>',
           { draftId: first["draftId"] },
         );
-        const run = yield* store.reindexHeroes();
-        assert.strictEqual(run.scanned, 1);
-        assert.strictEqual(run.updated, 1);
+        const image = cardImage(yield* store.queryDashboard(auth, "local", BASE, {}));
+        assert.strictEqual(image?.["url"], "https://cdn.example.org/two.png");
+        assert.strictEqual((yield* store.reindexHeroes()).scanned, 0);
       }),
     ),
   );
 
   it.effect("limits a run and reports what is left", () =>
-    withStore((store) =>
+    withStore((store, dir) =>
       Effect.gen(function* () {
         yield* publishMany(store, 3);
+        unstamp(dir);
         const run = yield* store.reindexHeroes({ limit: 2 });
         assert.strictEqual(run.scanned, 2);
         assert.strictEqual(run.remaining, 1);

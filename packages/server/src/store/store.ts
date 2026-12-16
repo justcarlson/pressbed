@@ -183,6 +183,8 @@ const buildStore = (
     },
     /** Drop every cached catalog value, for a writer that bypasses the Store (a snapshot import). */
     invalidateCatalog: Effect.sync(catalog.bump),
+    /** A value derived from the catalog, computed once per generation and key. */
+    catalogMemo: catalog.memo,
 
     // Drafts: write.
     upsert: written((input: UpsertInput) => upsertDraft(ctx, input)),
@@ -218,11 +220,8 @@ const buildStore = (
 
     // The hero image of a draft: the extractor reads the stored page or site entry.
     setDraftHero: written(bind(db, heroIndex.setDraftHero)),
-    reindexHeroes: written(
-      (
-        options?: heroIndex.ReindexOptions | undefined,
-        extractor: heroIndex.HeroExtractor = heroIndex.defaultHeroExtractor,
-      ) => heroIndex.reindexHeroes(ctx, extractor, options),
+    reindexHeroes: written((options?: heroIndex.ReindexOptions | undefined) =>
+      heroIndex.reindexHeroes(ctx, options),
     ),
 
     // Drafts: read.
@@ -358,6 +357,9 @@ export class Store extends Context.Service<Store, StoreShape>()("@pressbed/serve
   }
 }
 
+/** The most drafts that opening a store scans for a hero image. */
+const OPEN_HERO_BATCH = 500;
+
 const openStore = (options: StoreOptions) =>
   Effect.gen(function* () {
     const sql = yield* Client.SqlClient;
@@ -372,6 +374,11 @@ const openStore = (options: StoreOptions) =>
     }
     yield* drafts.rebaseDatabasePaths(ctx);
     yield* drafts.backfillSearch(ctx);
+    // A folder that is fully indexed pays one indexed probe. Else a bounded batch is scanned now and
+    // the rest later (`reindex-heroes`). A page that cannot be read or written never stops the open.
+    if (yield* heroIndex.hasStaleHeroes(db)) {
+      yield* Effect.ignore(heroIndex.reindexHeroes(ctx, { limit: OPEN_HERO_BATCH }));
+    }
     if (options.afterOpen !== undefined) {
       yield* options.afterOpen;
     }

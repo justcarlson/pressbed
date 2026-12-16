@@ -17,7 +17,7 @@ import { bytes, stop } from "./context.ts";
 import { MAX_SITE_FILES } from "../store/sites.ts";
 import { archiveLength, archiveStream } from "./site-archive.ts";
 import { parseRange } from "./range.ts";
-import { storageUnavailable } from "./reply.ts";
+import { matchesEtag, storageUnavailable } from "./reply.ts";
 import { auditView } from "./viewer.ts";
 import { gateDraft, notFoundReply } from "./session.ts";
 import { siteLinkOf } from "./site.ts";
@@ -67,13 +67,6 @@ export const dispositionOf = (kind: "inline" | "attachment", filename: string): 
   );
   return `${kind}; filename="${printable(name)}"; filename*=UTF-8''${encoded}`;
 };
-
-const matchesEtag = (header: string | undefined, etag: string): boolean =>
-  header !== undefined &&
-  header
-    .split(",")
-    .map((item) => item.trim().replace(/^W\//u, ""))
-    .some((item) => item === "*" || item === etag);
 
 /** Serve one file draft. A draft that is a page, or a body that is gone, is `404`. */
 export const serveFile = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early | StoreError> =>

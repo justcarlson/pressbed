@@ -685,11 +685,13 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
 };
 
 /** The 16:9 picture area of a card: a zip tree, an image, a page snippet, or a plain icon. */
-const cardMedia = (h: H, draft: Draft, deleted: boolean) => {
+const cardMedia = (h: H, draft: Draft, deleted: boolean, broken: boolean) => {
   // A trashed draft is not in the pipeline's way: no live "Processing" badge on it.
   const processing = !deleted && isProcessing(draft.pipelineStatus);
   const pill = mediaPill(draft);
   const isVideo = draft.mimeType.startsWith("video/");
+  // An image that failed to load gives way to the text or icon below.
+  const showImage = draft.imageUrl !== "" && !broken;
   const body =
     draft.zipNames.length > 0
       ? h.div
@@ -707,19 +709,28 @@ const cardMedia = (h: H, draft: Draft, deleted: boolean) => {
                   .children(`+${draft.zipTotal - 7} more`)
               : undefined,
           )
-      : draft.imageUrl !== ""
+      : showImage
         ? h.img
             .class("pb-card-img")
-            .attrs({ src: draft.imageUrl, alt: "", loading: "lazy", decoding: "async" })
+            .attrs({
+              src: draft.imageUrl,
+              alt: "",
+              loading: "lazy",
+              decoding: "async",
+              referrerpolicy: "no-referrer",
+              width: draft.imageWidth === null ? undefined : String(draft.imageWidth),
+              height: draft.imageHeight === null ? undefined : String(draft.imageHeight),
+            })
+            .on("error", Msg.ImageFailed({ draftId: draft.draftId }))
         : draft.kind === "doc"
           ? h.p.class("pb-card-snippet").children(descriptionNodes(h, draft))
           : h.div.class("pb-card-icon").children(Icon(h, kindIcon(draft), { size: 32 }));
   return h.div
     .class("pb-card-media")
-    .attrs({ "data-has-image": draft.imageUrl !== "" ? "" : undefined })
+    .attrs({ "data-has-image": showImage ? "" : undefined })
     .children(
       body,
-      isVideo && draft.imageUrl !== ""
+      isVideo && showImage
         ? h.span.class("pb-card-play").children(Icon(h, "play", { size: 20 }))
         : undefined,
       pill === "" ? undefined : h.span.class("pb-card-pill pb-tabular").children(pill),
@@ -763,7 +774,7 @@ const draftCard = (h: H, model: Model, now: number, prefix: string, draft: Draft
           "aria-label": `Open ${draft.title}`,
           tabindex: "-1",
         })
-        .children(cardMedia(h, draft, deleted)),
+        .children(cardMedia(h, draft, deleted, model.brokenImages.includes(id))),
       shared || deleted
         ? undefined
         : h.div.class("pb-tile-select").children(
@@ -1048,6 +1059,22 @@ const bulkBar = (h: H, model: Model) => {
         );
 };
 
+/** The button under the list while the server holds more rows. Nothing renders without them. */
+const loadMore = (h: H, model: Model) => {
+  const data = model.data;
+  if (!data.hasMore || data.drafts.length === 0) return undefined;
+  const left = Math.max(0, data.total - data.drafts.length);
+  return h.div.class("pb-load-more").children(
+    Button(h, {
+      variant: "secondary",
+      disabled: model.loadingMore,
+      onPress: Msg.RequestedLoadMore(),
+    })
+      .attr("data-action", "load-more")
+      .children(model.loadingMore ? "Loading…" : `Load more (${left} more)`),
+  );
+};
+
 export const dashboardPage = (h: H, chrome: Chrome, model: Model) => {
   const data = model.data;
   const prefix = pathPrefix(chrome.baseUrl);
@@ -1100,6 +1127,7 @@ export const dashboardPage = (h: H, chrome: Chrome, model: Model) => {
                 ),
             ),
           ),
+    loadMore(h, model),
     bulkBar(h, model),
     uploadDialog(h, model),
   ];

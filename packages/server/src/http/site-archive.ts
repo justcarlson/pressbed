@@ -6,6 +6,7 @@
  * a time, so the archive never sits in memory. Sizes are in the local headers' data descriptors:
  * the CRC-32 of a file is only known once its last byte has passed.
  */
+import * as zlib from "node:zlib";
 import { Effect } from "effect";
 import { blobKey } from "../store/blob-store.ts";
 import type { BlobStoreShape } from "../store/blob-store.ts";
@@ -45,12 +46,21 @@ const TABLE: Uint32Array = (() => {
   return table;
 })();
 
+/** `zlib.crc32` is native from Node 22.2; older runtimes use the table below. */
+const nativeCrc32: ((data: Uint8Array, value?: number) => number) | undefined = (
+  zlib as { readonly crc32?: (data: Uint8Array, value?: number) => number }
+).crc32;
+
+/** Extend a finished CRC-32 (start at 0) with one chunk. */
 const crcUpdate = (crc: number, chunk: Uint8Array): number => {
-  let value = crc;
+  if (typeof nativeCrc32 === "function") {
+    return nativeCrc32(chunk, crc) >>> 0;
+  }
+  let value = (crc ^ 0xffff_ffff) >>> 0;
   for (const byte of chunk) {
     value = (TABLE[(value ^ byte) & 0xff] ?? 0) ^ (value >>> 8);
   }
-  return value >>> 0;
+  return (value ^ 0xffff_ffff) >>> 0;
 };
 
 /** Total bytes of the archive, or `undefined` when it needs ZIP64. */
@@ -141,7 +151,7 @@ export const archiveStream = (
   let current:
     | { readonly name: Uint8Array; readonly offset: number; readonly want: number }
     | undefined;
-  let crc = 0xffff_ffff;
+  let crc = 0;
   let size = 0;
   let closed = false;
   return new ReadableStream<Uint8Array>({
@@ -166,10 +176,9 @@ export const archiveStream = (
             );
             return;
           }
-          const finished = (crc ^ 0xffff_ffff) >>> 0;
-          done.push({ name: current.name, crc: finished, size, offset: current.offset });
+          done.push({ name: current.name, crc, size, offset: current.offset });
           current = undefined;
-          emit(descriptor(finished, size));
+          emit(descriptor(crc, size));
           return;
         }
         const file = files[next];
@@ -194,7 +203,7 @@ export const archiveStream = (
         const name = encoder.encode(file.path);
         current = { name, offset: written, want: file.sizeBytes };
         reader = body.getReader();
-        crc = 0xffff_ffff;
+        crc = 0;
         size = 0;
         emit(localHeader(name));
         return;

@@ -130,6 +130,9 @@ export const Draft = Schema.Struct({
   /** The card image URL and its kind (`poster`, `thumb`, `site_shot`, `zip_card`), or "". */
   imageUrl: Schema.String,
   imageKind: Schema.String,
+  /** The card image size in pixels, or `null` when the server does not know it. */
+  imageWidth: Schema.NullOr(Schema.Finite),
+  imageHeight: Schema.NullOr(Schema.Finite),
   trashedAt: Schema.String,
   /** The slug, or the id: the `<ref>` of `/f/<ref>`. */
   ref: Schema.String,
@@ -166,6 +169,8 @@ export const BLANK_DRAFT: Draft = {
   zipTotal: 0,
   imageUrl: "",
   imageKind: "",
+  imageWidth: null,
+  imageHeight: null,
   trashedAt: "",
   ref: "",
 };
@@ -202,6 +207,11 @@ export const DashboardData = Schema.Struct({
   drafts: Schema.Array(Draft),
   /** Files and sites whose pipeline has not finished. */
   processing: Schema.Number,
+  /** Paging: the matches in all, where this page starts, its size (`null`: not paged) and more. */
+  total: Schema.Number,
+  offset: Schema.Number,
+  limit: Schema.NullOr(Schema.Finite),
+  hasMore: Schema.Boolean,
 });
 export type DashboardData = typeof DashboardData.Type;
 
@@ -528,6 +538,10 @@ const provenanceOf = (agent: unknown, source: unknown): string => {
   return who !== "" ? who : text(source);
 };
 
+/** A positive pixel size, or `null` for anything else. */
+const pixels = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+
 export const normalizeDraft = (raw: unknown): Draft | undefined => {
   if (!isLoose(raw)) return undefined;
   const draftId = text(raw["draftId"]);
@@ -552,6 +566,8 @@ export const normalizeDraft = (raw: unknown): Draft | undefined => {
     zipTotal: count(zip["total"]),
     imageUrl: text(image["url"]),
     imageKind: text(image["kind"]),
+    imageWidth: pixels(image["width"]),
+    imageHeight: pixels(image["height"]),
     trashedAt: text(raw["trashedAt"]),
     ref: text(raw["slug"]) || draftId,
     draftId,
@@ -589,6 +605,8 @@ export const normalizeDashboard = (raw: unknown): DashboardData => {
   const q = text(state["q"]);
   const named =
     sort === "living" ? "versions" : oneOf(sort, SORTS, q === "" ? "updated" : "relevance");
+  const drafts = kept(state["drafts"], normalizeDraft);
+  const limit = state["limit"];
   return {
     view: oneOf(state["view"], VIEWS, "active"),
     q,
@@ -612,8 +630,12 @@ export const normalizeDashboard = (raw: unknown): DashboardData => {
     tags: facets(state["tags"], "tag"),
     repos: facets(state["repos"], "repo"),
     favorites: kept(state["favorites"], normalizeDraft),
-    drafts: kept(state["drafts"], normalizeDraft),
+    drafts,
     processing: count(state["processing"]),
+    total: typeof state["total"] === "number" ? count(state["total"]) : drafts.length,
+    offset: count(state["offset"]),
+    limit: pixels(limit),
+    hasMore: state["hasMore"] === true,
   };
 };
 

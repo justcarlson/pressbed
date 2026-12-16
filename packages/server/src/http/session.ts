@@ -636,11 +636,13 @@ export const gateDraft = (
   ctx: Ctx,
   ref: string,
   api: boolean,
+  /** The draft the caller already resolved for `ref`: skips a second lookup. */
+  known?: Doc,
 ): Effect.Effect<Gate, StoreError | Early> =>
   Effect.gen(function* () {
     const { store, config } = ctx.shared;
     const auth = config.auth;
-    const draft = yield* store.resolveDraft(ref);
+    const draft = known ?? (yield* store.resolveDraft(ref));
     const expires = typeof draft?.["expiresAt"] === "string" ? Date.parse(draft["expiresAt"]) : NaN;
     if (
       draft === undefined ||

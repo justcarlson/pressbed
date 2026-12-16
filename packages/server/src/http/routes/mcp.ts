@@ -235,7 +235,9 @@ const draftPath = (ref: string, action = ""): string =>
 
 const DEFAULT_LIST_LIMIT = 50;
 
-/** The dashboard list, cut to `limit` drafts. */
+const MAX_LIST_LIMIT = 500;
+
+/** One page of the dashboard list: `limit` drafts from `offset`, and the `total` of matches. */
 const listDrafts = (
   env: Env,
   query: {
@@ -244,21 +246,30 @@ const listDrafts = (
     readonly tag?: string | undefined;
   },
   limit: number | undefined,
+  offset: number | undefined,
 ): Effect.Effect<unknown, ApiFailure> =>
   Effect.map(
     requestJson(env, {
       method: "GET",
       path: "/api/drafts",
-      query: { view: query.view ?? "active", q: query.q, tag: query.tag },
+      query: {
+        view: query.view ?? "active",
+        q: query.q,
+        tag: query.tag,
+        limit: limit ?? DEFAULT_LIST_LIMIT,
+        offset: offset ?? 0,
+      },
     }),
     (found) => {
       const drafts = Array.isArray(found["drafts"])
         ? (found["drafts"] as ReadonlyArray<unknown>)
         : [];
+      const total = found["total"];
       return {
         ok: true,
-        total: drafts.length,
-        drafts: drafts.slice(0, limit ?? DEFAULT_LIST_LIMIT),
+        total: typeof total === "number" ? total : drafts.length,
+        offset: offset ?? 0,
+        drafts,
       };
     },
   );
@@ -460,9 +471,11 @@ const TOOLS: ReadonlyArray<Tool> = [
     input: Schema.Struct({
       view: Schema.optionalKey(Views),
       tag: Schema.optionalKey(Schema.String),
-      limit: Schema.optionalKey(Count(200)),
+      limit: Schema.optionalKey(Count(MAX_LIST_LIMIT)),
+      offset: Schema.optionalKey(Offset),
     }),
-    run: (env, args) => listDrafts(env, { view: args.view, tag: args.tag }, args.limit),
+    run: (env, args) =>
+      listDrafts(env, { view: args.view, tag: args.tag }, args.limit, args.offset),
   }),
   tool({
     name: "pressbed_search",
@@ -471,9 +484,11 @@ const TOOLS: ReadonlyArray<Tool> = [
     input: Schema.Struct({
       query: Schema.String.check(Schema.isMinLength(1)),
       view: Schema.optionalKey(Views),
-      limit: Schema.optionalKey(Count(200)),
+      limit: Schema.optionalKey(Count(MAX_LIST_LIMIT)),
+      offset: Schema.optionalKey(Offset),
     }),
-    run: (env, args) => listDrafts(env, { q: args.query, view: args.view }, args.limit),
+    run: (env, args) =>
+      listDrafts(env, { q: args.query, view: args.view }, args.limit, args.offset),
   }),
   tool({
     name: "pressbed_get",

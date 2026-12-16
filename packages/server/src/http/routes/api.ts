@@ -18,7 +18,7 @@ import { asString, truthy } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
 import { readControlBody } from "../body.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
-import { json, jsonError, queryValues, rateLimited, unauthorized } from "../reply.ts";
+import { json, jsonError, pageNumber, queryValues, rateLimited, unauthorized } from "../reply.ts";
 import { DEVICE_CODE_TTL, DEVICE_POLL_INTERVAL, DRAFT_REF_RE } from "../security.ts";
 import { apiIdentity, asIdentity, auditEvent, withRoles } from "../session.ts";
 import { adminApi, isAdminRoute } from "./admin.ts";
@@ -32,7 +32,13 @@ import {
   revokeDraftShares,
   revokePublicShare,
 } from "./public-shares.ts";
-import { changeSharing, sharedDrafts, sharingPayload, sharingTarget } from "./sharing.ts";
+import {
+  changeSharing,
+  sharedDraftCount,
+  sharedDrafts,
+  sharingPayload,
+  sharingTarget,
+} from "./sharing.ts";
 
 const { INSTANCE_ROLES } = Schemas;
 
@@ -46,6 +52,11 @@ const DRAFT_RE = new RegExp(
   `^/api/drafts/(${REF})(?:/(versions|disable|enable|favorite|trash|restore|purge|reindex))?$`,
 );
 const DASHBOARD_QUERY_KEYS = ["view", "q", "sort", "dir", "tag", "archived", "group", "repo"];
+/** Drafts per page of `GET /api/drafts` with a dashboard query, and the most one page may hold. */
+const API_PAGE = 100;
+const MAX_API_PAGE = 500;
+/** The most drafts the bare list returns. */
+const LIST_PAGE = 200;
 const DEVICE_SOURCE_LIMIT = 4096;
 
 const notFound = (): Reply => jsonError(404, "Not found.");
@@ -337,6 +348,45 @@ export const deviceApi = (ctx: Ctx, path: string): Effect.Effect<Reply, Early | 
     return json(410, { ok: false, status: "expired", error: "The device code expired." });
   });
 
+/** `GET /api/drafts`: the bare list, or one page of a dashboard query. */
+const listDraftsApi = (
+  ctx: Ctx,
+  identity: Parameters<typeof sharedDrafts>[1],
+  accountId: string,
+): Effect.Effect<Reply, Early | StoreError> =>
+  Effect.gen(function* () {
+    const { store, config } = ctx.shared;
+    const query = queryValues(ctx.query);
+    const paged = Object.hasOwn(query, "limit") || Object.hasOwn(query, "offset");
+    if (!paged && !DASHBOARD_QUERY_KEYS.some((key) => Object.hasOwn(query, key))) {
+      return json(200, {
+        ok: true,
+        drafts: yield* store.listDrafts(accountId, ctx.baseUrl, false, { limit: LIST_PAGE }),
+      });
+    }
+    const archived = (query["archived"] ?? "").toLowerCase();
+    const view = query["view"] || (["1", "true", "yes"].includes(archived) ? "all" : "active");
+    // The shared list is read only for the shared view. Other views need just its count.
+    const shared =
+      view === "shared"
+        ? { sharedDrafts: yield* sharedDrafts(ctx, identity) }
+        : { sharedCount: yield* sharedDraftCount(ctx, identity) };
+    const result = yield* store.queryDashboard(config.auth, accountId, ctx.baseUrl, {
+      view,
+      q: query["q"] ?? "",
+      sort: query["sort"] ?? "",
+      direction: query["dir"] ?? "",
+      group: query["group"] ?? "time",
+      tag: query["tag"] ?? "",
+      repo: query["repo"] ?? "",
+      limit: pageNumber(query["limit"], API_PAGE, 1, MAX_API_PAGE),
+      offset: pageNumber(query["offset"], 0, 0, Number.MAX_SAFE_INTEGER),
+      ...shared,
+    });
+    const { favorites: _favorites, ...rest } = result;
+    return json(200, { ok: true, ...rest });
+  });
+
 // --- The API -----------------------------------------------------------------------------------
 
 /** `management_api`: one `/api/...` request of a signed-in caller. */
@@ -436,24 +486,7 @@ export const managementApi = (
       return notFound();
     }
     if (method === "GET" && path === "/api/drafts") {
-      const query = queryValues(ctx.query);
-      if (!DASHBOARD_QUERY_KEYS.some((key) => Object.hasOwn(query, key))) {
-        return json(200, { ok: true, drafts: yield* store.listDrafts(accountId, ctx.baseUrl) });
-      }
-      const archived = (query["archived"] ?? "").toLowerCase();
-      const view = query["view"] || (["1", "true", "yes"].includes(archived) ? "all" : "active");
-      const result = yield* store.queryDashboard(auth, accountId, ctx.baseUrl, {
-        view,
-        q: query["q"] ?? "",
-        sort: query["sort"] ?? "",
-        direction: query["dir"] ?? "",
-        group: query["group"] ?? "time",
-        tag: query["tag"] ?? "",
-        repo: query["repo"] ?? "",
-        sharedDrafts: yield* sharedDrafts(ctx, identity),
-      });
-      const { favorites: _favorites, ...rest } = result;
-      return json(200, { ok: true, ...rest });
+      return yield* listDraftsApi(ctx, identity, accountId);
     }
     if (method === "GET" && path === "/api/api-keys") {
       return json(200, { ok: true, apiKeys: yield* store.listKeys(accountId) });

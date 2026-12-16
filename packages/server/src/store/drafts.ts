@@ -660,6 +660,8 @@ export interface PageRead {
   readonly redirect: string | null;
   /** The stored record of the served version, or `undefined` for a legacy draft without one. */
   readonly record: Doc | undefined;
+  /** The SHA-256 the blob read already checked against `doc`; absent for a legacy object. */
+  readonly contentSha256?: string;
 }
 
 const MISSING_PAGE = "Recorded draft page is unavailable.";
@@ -707,33 +709,36 @@ export const getPage = (
     const target = version ?? latest;
     const record = yield* versionRow(ctx.db, draftId, target);
     // A page that serves `doc`; `scripts` is the inline-script flag of its record.
-    const served = (doc: string | null, scripts: unknown, redirect: string | null = null) => ({
+    const served = (
+      doc: string | null,
+      scripts: unknown,
+      redirect: string | null = null,
+      checked?: string,
+    ): PageRead => ({
       draft,
       version: target,
       doc,
       allowScripts: truthy(scripts) && accountOf(draft) !== "anonymous",
       redirect,
       record,
+      ...(checked === undefined || checked === "" ? {} : { contentSha256: checked }),
     });
     if (pagePath === "" || pagePath === "index.html") {
       const scripts = record?.["allowInlineScript"];
       if (target === latest) {
-        const doc = yield* ctx.blobs.read(
-          asText(draft["currentObject"]),
-          asText(draft["fileSha256"]),
-        );
-        return served(doc, scripts);
+        const sha = asText(draft["fileSha256"]);
+        const doc = yield* ctx.blobs.read(asText(draft["currentObject"]), sha);
+        return served(doc, scripts, null, sha);
       }
       const path = ctx.blobs.canonicalRef(draftId, target);
       if (!(yield* ctx.blobs.exists(path))) {
         return undefined;
       }
-      return served(
-        record === undefined
-          ? yield* ctx.blobs.readLegacy(path)
-          : yield* ctx.blobs.read(path, asText(record["fileSha256"])),
-        scripts,
-      );
+      if (record === undefined) {
+        return served(yield* ctx.blobs.readLegacy(path), scripts);
+      }
+      const sha = asText(record["fileSha256"]);
+      return served(yield* ctx.blobs.read(path, sha), scripts, null, sha);
     }
     if ((asInt(record?.["pageCount"]) ?? 0) <= 1 || !truthy(record?.["pages"])) {
       return undefined;
@@ -756,8 +761,9 @@ export const getPage = (
     if (!(yield* ctx.blobs.exists(path))) {
       return yield* new StorageError({ message: MISSING_PAGE });
     }
-    const doc = yield* ctx.blobs.read(path, asText(matched["fileSha256"]));
-    return served(doc, matched["allowInlineScript"]);
+    const sha = asText(matched["fileSha256"]);
+    const doc = yield* ctx.blobs.read(path, sha);
+    return served(doc, matched["allowInlineScript"], null, sha);
   });
 
 /** Every page of the latest version, `index.html` first (`get_source`). */

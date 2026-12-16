@@ -358,6 +358,7 @@ export const MANAGEMENT_CSS = `
 .pb-notice { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); color: var(--muted-foreground); font-size: var(--text-13); }
 .pb-notice[role="alert"] { color: var(--destructive); border-color: var(--destructive); }
 .pb-list[aria-busy="true"] { opacity: 0.6; transition: opacity var(--fast) var(--ease); }
+.pb-load-more { display: flex; justify-content: center; padding: var(--space-4) 0; }
 
 /* Command palette */
 .pb-palette-viewport { align-items: start; padding: calc(15vh + var(--safe-top)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)) calc(var(--space-4) + env(safe-area-inset-left, 0px)); }

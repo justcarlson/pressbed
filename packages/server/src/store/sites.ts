@@ -23,6 +23,7 @@ import {
 } from "./drafts.ts";
 import type { DraftsCtx } from "./drafts.ts";
 import { toSeconds } from "./content.ts";
+import { setDraftHero, siteEntryHtml, writeSiteHero } from "./hero-index.ts";
 import { readZipNames } from "./zip-names.ts";
 import { ConflictError, InvalidInput, StorageError } from "./errors.ts";
 import type { StoreError } from "./errors.ts";
@@ -223,6 +224,11 @@ export const commitSite = (
       const nowMs = yield* Clock.currentTimeMillis;
       const stamp = isoFromMillis(nowMs);
       const base = trimSlash(input.baseUrl);
+      // The entry page is read before the transaction: blob I/O stays out of it.
+      const entryHtml = yield* siteEntryHtml(
+        ctx.blobs,
+        rows.find((row) => row.path === entryPath)?.sha256,
+      );
       return yield* ctx.db.tx(
         Effect.gen(function* () {
           if (slug !== null) {
@@ -311,6 +317,19 @@ export const commitSite = (
           yield* Effect.forEach(stored.keys(), (sha256) => refreshRefCount(ctx.db, sha256), {
             discard: true,
           });
+          // The hero of the entry page. A site image becomes a `hero` derivative of the same blob.
+          if (entryHtml !== undefined) {
+            const hero = yield* writeSiteHero(
+              ctx.db,
+              draftId,
+              1,
+              entryHtml,
+              entryPath,
+              rows,
+              "site:1",
+            );
+            yield* setDraftHero(ctx.db, draftId, hero);
+          }
           yield* indexNames(
             ctx.db,
             draftId,

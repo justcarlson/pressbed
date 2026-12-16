@@ -180,6 +180,10 @@ export const Model = Schema.Struct({
   reindexing: Schema.Boolean,
   /** The live site frame: waiting for it, shown, or given up (the screenshot shows instead). */
   siteState: Schema.Literals(["loading", "ready", "failed"]),
+  /** The drafts whose card image failed to load: their cards show the text fallback. */
+  brokenImages: Schema.Array(Schema.String),
+  /** A "Load more" request is in flight. */
+  loadingMore: Schema.Boolean,
 });
 export type Model = typeof Model.Type;
 
@@ -217,6 +221,12 @@ export const Msg = UiSchema.TaggedEnum({
   /** A query failed: put back the last confirmed query and clear loading. */
   FailedQuery: { message: Schema.String },
   FailedRequest: { message: Schema.String },
+  /** A card image did not load. */
+  ImageFailed: { draftId: Schema.String },
+  /** "Load more": fetch the next page of the open query. */
+  RequestedLoadMore: {},
+  LoadedMoreDashboard: { data: DashboardData },
+  FailedLoadMore: { message: Schema.String },
   // Rows
   ToggledStar: { id: Schema.String },
   ToggledSelect: { id: Schema.String, checked: Schema.Boolean },

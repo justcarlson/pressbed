@@ -7,6 +7,7 @@
  * Every function that changes rows and objects together holds `ctx.writeLock`.
  */
 import { Clock, Effect } from "effect";
+import { HERO_INDEX_VERSION } from "@pressbed/core/hero-image";
 import { slugProblem } from "@pressbed/core/schemas";
 import { blobKey, isSha256, partKey, type BlobStoreShape } from "./blob-store.ts";
 import { LEASE_SECONDS, REF_COUNT_SQL, toSeconds } from "./content.ts";
@@ -560,11 +561,14 @@ export const commitFile = (
           yield* saveDraftRow(ctx.db, doc);
           yield* ctx.db.run(
             "UPDATE drafts SET kind = ?, mime_type = ?, size_bytes = ?, sha256 = ?," +
+              " hero_index_version = ?, hero_content_hash = ?," +
               " provenance_agent = ?, provenance_source = ?, expires_at = ? WHERE draft_id = ?",
             [
               kind,
               mimeType,
               sizeBytes,
+              input.sha256,
+              HERO_INDEX_VERSION,
               input.sha256,
               textOrNull(cleanText(input.agent, 200)),
               textOrNull(cleanText(input.source, 64)),

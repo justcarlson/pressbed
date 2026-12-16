@@ -57,6 +57,17 @@ export const lastValues = (
 /** The last value of every field of a query string. */
 export const queryValues = (query: string): Record<string, string> => lastValues(parseQs(query));
 
+/** A whole number from a query value, clamped to `[min, max]`; `fallback` when it is not one. */
+export const pageNumber = (
+  raw: string | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+): number => {
+  const parsed = raw === undefined || raw.trim() === "" ? Number.NaN : Number(raw);
+  return Number.isFinite(parsed) ? Math.min(max, Math.max(min, Math.trunc(parsed))) : fallback;
+};
+
 const setCookies = (cookie: string | ReadonlyArray<string> | undefined): ReadonlyArray<Header> =>
   (cookie === undefined ? [] : typeof cookie === "string" ? [cookie] : cookie).map(
     (value): Header => ["Set-Cookie", value],
@@ -155,6 +166,43 @@ export const asset = (
   return { status: 200, headers, body: sent };
 };
 
+/** True when an `If-None-Match` header names `etag` (a weak tag matches too) or `*`. */
+export const matchesEtag = (header: string | undefined, etag: string): boolean =>
+  header !== undefined &&
+  header
+    .split(",")
+    .map((item) => item.trim().replace(/^W\//u, ""))
+    .some((item) => item === "*" || item === etag);
+
+/**
+ * The `304` for a hashed static asset the client already holds: its `If-None-Match` names the
+ * plain or the gzip ETag. The reply has no body and no compression work. Otherwise `undefined`.
+ */
+export const assetNotModified = (
+  contentType: string,
+  etag: string,
+  ifNoneMatch: string | undefined,
+): Reply | undefined => {
+  const compressible = isCompressible(contentType);
+  const gzipTag = compressible && etag.endsWith('"') ? `${etag.slice(0, -1)}-gzip"` : undefined;
+  const held =
+    matchesEtag(ifNoneMatch, etag) || (gzipTag !== undefined && matchesEtag(ifNoneMatch, gzipTag));
+  if (!held) {
+    return undefined;
+  }
+  const headers: Array<Header> = [
+    ["Cache-Control", "public, max-age=31536000, immutable"],
+    [
+      "ETag",
+      ifNoneMatch !== undefined && gzipTag !== undefined && matchesEtag(ifNoneMatch, gzipTag)
+        ? gzipTag
+        : etag,
+    ],
+  ];
+  if (compressible) headers.push(["Vary", "Accept-Encoding"]);
+  return { status: 304, headers };
+};
+
 /** `redirect()`: a 303 to `baseUrl + path`, with optional cookies. */
 export const redirect = (
   ctx: Pick<Ctx, "baseUrl">,
@@ -210,12 +258,14 @@ export interface DocumentOptions {
   readonly viewToken?: string | undefined;
   readonly chrome?: string | undefined;
   readonly shareCard?: ShareCard.ShareCard | undefined;
+  /** The stored SHA-256 of `body`, already checked on read. Absent: hash the body. */
+  readonly contentSha256?: string | undefined;
 }
 
 /** `send_document`: a stored draft page with share-card tags, view tokens and the optional top bar. */
 export const document = (body: string, options: DocumentOptions): Reply => {
-  // Hash the stored bytes before metadata, view-token, or top-bar injection.
-  const contentSha256 = sha256Text(body);
+  // Use the stored hash of the bytes before metadata, view-token, or top-bar injection.
+  const contentSha256 = options.contentSha256 ?? sha256Text(body);
   let served = options.shareCard ? ShareCard.injectShareCard(body, options.shareCard) : body;
   // Add view tokens before the top bar, so no bar link gets a `tv` token.
   served = options.viewToken ? HtmlRewriters.addViewTokens(served, options.viewToken) : served;

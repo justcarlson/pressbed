@@ -103,7 +103,7 @@ const SPECS: Readonly<Record<string, ArgSpec>> = {
   themes: spec(),
   typography: spec(),
   list: spec([
-    ...opts("one", "tag", "q", "repo"),
+    ...opts("one", "tag", "q", "repo", "limit", "offset", "page"),
     choice("view", LIST_VIEWS),
     choice("sort", LIST_SORTS),
     choice("dir", ["asc", "desc"]),
@@ -738,6 +738,28 @@ const keysCommand: Handler = (job) =>
     return done(job, yield* call(job, `/api/api-keys/${arg}/revoke`, "POST", {}));
   });
 
+/** The page size `pressbed list` asks for: the most the API gives in one answer. */
+const LIST_PAGE_SIZE = 500;
+
+/** Every page of a listing: follows `hasMore` and merges the drafts, once each by `draftId`. */
+export const listAllPages = <E, R>(
+  fetchPage: (offset: number) => Effect.Effect<Rec, E, R>,
+): Effect.Effect<Rec, E, R> =>
+  Effect.gen(function* () {
+    const merged = new Map<string, unknown>();
+    for (let offset = 0; ;) {
+      const page = yield* fetchPage(offset);
+      const drafts = listOf(page["drafts"]);
+      for (const item of drafts) {
+        merged.set(strOf(recOf(item)["draftId"]) ?? `row-${merged.size}`, item);
+      }
+      offset += drafts.length;
+      if (page["hasMore"] !== true || drafts.length === 0) {
+        return { ...page, drafts: [...merged.values()], offset: 0, hasMore: false };
+      }
+    }
+  });
+
 const listCommand: Handler = (job) =>
   Effect.gen(function* () {
     const { parsed } = job;
@@ -751,9 +773,25 @@ const listCommand: Handler = (job) =>
       params.push(["tag", tag]);
     }
     if (flag(parsed, "archived")) params.push(["archived", "1"]);
+    const explicit = (["limit", "offset", "page"] as const)
+      .map((key): [string, string] => [key, one(parsed, key) ?? ""])
+      .filter(([, value]) => value !== "");
+    const page = (extra: ReadonlyArray<[string, string]>) => {
+      const all = [...params, ...extra];
+      return call(job, `/api/drafts${all.length > 0 ? `?${urlEncode(all)}` : ""}`);
+    };
+    const first = yield* page(explicit);
+    // An explicit window is one page. Otherwise a list that says `hasMore` is read to its end, so
+    // no draft is dropped silently.
+    if (explicit.length > 0 || first["hasMore"] !== true) return done(job, first);
     return done(
       job,
-      yield* call(job, `/api/drafts${params.length > 0 ? `?${urlEncode(params)}` : ""}`),
+      yield* listAllPages((offset) =>
+        page([
+          ["limit", String(LIST_PAGE_SIZE)],
+          ["offset", String(offset)],
+        ]),
+      ),
     );
   });
 

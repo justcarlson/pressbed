@@ -1048,7 +1048,7 @@ export const MANAGEMENT_CSS = `
 .pb-list[data-view="deleted"] .pb-tile-actions { flex-wrap: wrap; justify-content: flex-end; }
 .pb-list[data-view="deleted"] .pb-card-media { opacity: 0.7; }
 .pb-list[data-view="deleted"] .pb-tile-foot { margin-top: var(--space-1); }
-.pb-row-kind { flex: none; margin-right: var(--space-2); vertical-align: -2px; color: var(--muted-foreground); }
+.pb-row-kind { display: inline-block; flex: none; margin-right: var(--space-1); vertical-align: middle; color: var(--muted-foreground); }
 
 /* Upload */
 .pb-upload { width: min(100%, 520px); }

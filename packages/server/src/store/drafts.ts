@@ -528,7 +528,8 @@ export const adjacentDrafts = (
         db.get<NeighbourRow>(
           "SELECT draft_id, slug, title, kind FROM drafts" +
             " WHERE COALESCE(account_id, 'local') = ? AND deleted_at IS NULL AND trashed_at IS NULL" +
-            ` AND archived_at IS NULL AND draft_id <> ? AND updated_at ${compare} ?` +
+            " AND archived_at IS NULL AND COALESCE(NULLIF(kind, ''), 'doc') <> 'doc'" +
+            ` AND draft_id <> ? AND updated_at ${compare} ?` +
             ` ORDER BY updated_at ${order} LIMIT 1`,
           [accountId, draftId, here.updated_at],
         ),

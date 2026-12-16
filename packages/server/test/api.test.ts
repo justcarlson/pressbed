@@ -402,6 +402,8 @@ describe("/api/drafts", () => {
         const listed = decode(yield* call(shared, { method: "GET", path: "/api/drafts" }));
         assert.strictEqual(listed["ok"], true);
         assert.strictEqual((listed["drafts"] as Array<Doc>).length, 2);
+        assert.strictEqual(listed["total"], 2);
+        assert.strictEqual(listed["hasMore"], false);
 
         const dashboard = decode(
           yield* call(shared, { method: "GET", path: "/api/drafts", query: "q=Alpha&view=active" }),
@@ -415,6 +417,23 @@ describe("/api/drafts", () => {
         assert.strictEqual(decode(detail)["ok"], true);
         const versions = yield* call(shared, { method: "GET", path: `/api/drafts/${id}/versions` });
         assert.strictEqual(versions.status, 200);
+      }),
+    ),
+  );
+
+  it.effect("tells a bare list that more drafts follow its first 200", () =>
+    withApi((shared, store) =>
+      Effect.gen(function* () {
+        yield* Effect.forEach(
+          Array.from({ length: 201 }, (_, index) => index),
+          (index) => publish(store, `Many ${index}`),
+          { concurrency: 1 },
+        );
+        const listed = decode(yield* call(shared, { method: "GET", path: "/api/drafts" }));
+        assert.strictEqual((listed["drafts"] as Array<Doc>).length, 200);
+        assert.strictEqual(listed["total"], 201);
+        assert.strictEqual(listed["hasMore"], true);
+        assert.strictEqual(listed["limit"], 200);
       }),
     ),
   );

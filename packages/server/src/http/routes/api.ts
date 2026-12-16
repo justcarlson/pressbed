@@ -359,9 +359,20 @@ const listDraftsApi = (
     const query = queryValues(ctx.query);
     const paged = ["limit", "offset", "page"].some((key) => Object.hasOwn(query, key));
     if (!paged && !DASHBOARD_QUERY_KEYS.some((key) => Object.hasOwn(query, key))) {
+      const drafts = yield* store.listDrafts(accountId, ctx.baseUrl, false, { limit: LIST_PAGE });
+      const live = yield* store.db.get<{ readonly n: number | bigint }>(
+        "SELECT COUNT(*) AS n FROM drafts WHERE COALESCE(account_id, 'local') = ?" +
+          " AND deleted_at IS NULL AND trashed_at IS NULL AND archived_at IS NULL",
+        [accountId],
+      );
+      const total = Number(live?.n ?? drafts.length);
       return json(200, {
         ok: true,
-        drafts: yield* store.listDrafts(accountId, ctx.baseUrl, false, { limit: LIST_PAGE }),
+        drafts,
+        total,
+        offset: 0,
+        limit: LIST_PAGE,
+        hasMore: drafts.length < total,
       });
     }
     const archived = (query["archived"] ?? "").toLowerCase();

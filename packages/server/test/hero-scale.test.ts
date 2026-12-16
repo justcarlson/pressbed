@@ -215,7 +215,8 @@ describe("hero images", () => {
         assert.isFalse(paged.body["hasMore"]);
         const bare = yield* api(server, "/api/drafts");
         assert.strictEqual(bare.body["drafts"].length, total);
-        assert.isUndefined(bare.body["total"]);
+        assert.strictEqual(bare.body["total"], total);
+        assert.isFalse(bare.body["hasMore"]);
 
         const listed = yield* rpc(server, "pressbed_list", { limit: 2, offset: 1 });
         assert.strictEqual(listed["drafts"].length, 2);

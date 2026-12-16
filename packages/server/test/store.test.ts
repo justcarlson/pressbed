@@ -612,6 +612,12 @@ const publishMany = (store: Store["Service"], count: number) =>
     { concurrency: 1 },
   );
 
+/** Make drafts files, so the asset viewer's arrows may reach them (a doc is never a neighbour). */
+const asFiles = (store: Store["Service"], ids: ReadonlyArray<string>) =>
+  Effect.forEach(ids, (id) =>
+    store.db.run("UPDATE drafts SET kind = 'file' WHERE draft_id = ?", [id]),
+  );
+
 describe("dashboard pages and caches", () => {
   it.effect("pages the list in SQL and reports total, offset, limit and hasMore", () =>
     withStore((store) =>
@@ -669,6 +675,7 @@ describe("dashboard pages and caches", () => {
     withStore((store) =>
       Effect.gen(function* () {
         const [oldest, middle, newest] = yield* publishMany(store, 3);
+        yield* asFiles(store, [oldest, middle, newest].map(text));
         const around = yield* store.adjacentDrafts("local", text(middle), BASE);
         assert.strictEqual(around.prev?.ref, text(newest));
         assert.strictEqual(around.prev?.title, "Item 2");
@@ -707,6 +714,7 @@ describe("adjacent drafts", () => {
     withStore((store) =>
       Effect.gen(function* () {
         const ids = yield* publishMany(store, 3);
+        yield* asFiles(store, ids);
         const middle = yield* store.adjacentDrafts("local", text(ids[1]), BASE);
         // The list shows the newest first, so the newer neighbour is `prev`.
         assert.strictEqual(middle.prev?.ref, ids[2]);
@@ -716,6 +724,28 @@ describe("adjacent drafts", () => {
         assert.strictEqual(newest.next?.ref, ids[1]);
         const unknown = yield* store.adjacentDrafts("local", "nope", BASE);
         assert.deepStrictEqual(unknown, { prev: null, next: null });
+      }),
+    ),
+  );
+
+  it.effect("keeps the asset viewer arrows on files, media and sites, never on a doc", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        // Oldest to newest: doc A, file B, doc C, media D.
+        const [a, b, c, d] = yield* publishMany(store, 4);
+        yield* store.db.run("UPDATE drafts SET kind = 'file' WHERE draft_id = ?", [text(b)]);
+        yield* store.db.run("UPDATE drafts SET kind = 'media' WHERE draft_id = ?", [text(d)]);
+        const file = yield* store.adjacentDrafts("local", text(b), BASE);
+        assert.strictEqual(file.prev?.ref, d);
+        assert.strictEqual(file.prev?.url, `${BASE}/f/${d}`);
+        assert.isNull(file.next);
+        const media = yield* store.adjacentDrafts("local", text(d), BASE);
+        assert.isNull(media.prev);
+        assert.strictEqual(media.next?.ref, b);
+        // Doc A is older and doc C sits between the assets: no arrow leaves the viewer for a doc.
+        const refs: ReadonlyArray<string | undefined> = [file.prev?.ref, media.next?.ref];
+        assert.notInclude(refs, a);
+        assert.notInclude(refs, c);
       }),
     ),
   );

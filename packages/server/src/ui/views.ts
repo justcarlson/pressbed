@@ -579,6 +579,7 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
   const selected = model.selected.includes(id);
   const openUrl = openUrlOf(draft, prefix);
   const tags = draft.tags;
+  const hasThumb = draft.imageUrl !== "" && !model.brokenImages.includes(id);
   return h.article
     .key(id)
     .class("pb-row")
@@ -614,11 +615,12 @@ const draftRow = (h: H, model: Model, now: number, prefix: string, draft: Draft)
             "data-col": "title",
           })
           .children(
-            draft.kind === "doc"
-              ? undefined
-              : Icon(h, kindIcon(draft), { size: 14 }).class("pb-row-kind"),
-            // The card's own image, small: the layout flips without a second fetch of the picture.
-            draft.imageUrl !== "" && !model.brokenImages.includes(id)
+            // The card's own image, small, is the row's icon: the layout flips without a second
+            // fetch of the picture. Without it, a non-doc row shows its kind icon.
+            !hasThumb && draft.kind !== "doc"
+              ? Icon(h, kindIcon(draft), { size: 14 }).class("pb-row-kind")
+              : undefined,
+            hasThumb
               ? h.img
                   .class("pb-row-thumb")
                   .attrs({

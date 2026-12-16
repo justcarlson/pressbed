@@ -9,7 +9,9 @@
  */
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { KIT_CSS } from "@pressbed/editors/kit-css";
 import { buildSync } from "esbuild";
 import { TYPED_ARTIFACTS, registerArtifactAssets } from "./registry.ts";
 
@@ -18,9 +20,12 @@ export const ARTIFACT_ASSETS_DIR_ENV = "PRESSBED_ARTIFACT_ASSETS_DIR";
 
 const SOURCE_DIR = import.meta.dirname;
 
+/** The browser entry of the built-in `doc` editor. */
+const DOC_ENTRY = fileURLToPath(import.meta.resolve("@pressbed/editors/doc-entry"));
+
 const bundleEntry = (entry: string): Uint8Array => {
   const result = buildSync({
-    entryPoints: [join(SOURCE_DIR, entry)],
+    entryPoints: [isAbsolute(entry) ? entry : join(SOURCE_DIR, entry)],
     bundle: true,
     format: "iife",
     target: "es2022",
@@ -42,21 +47,25 @@ const hash8 = (bytes: Uint8Array): string =>
 
 /**
  * Every browser file, by its path under `/_/`, plus `artifact.js` (the shell script, never served).
- * A typed editor bundle is a small stand-in until each editor ships its own.
+ * The `doc` editor is the real bundle. The other typed editors are small stand-ins until each ships
+ * its own.
  */
 export const buildArtifactFiles = (): Map<string, Uint8Array> => {
   const files = new Map<string, Uint8Array>();
+  const encoder = new TextEncoder();
   files.set("rt.js", bundleEntry("rt.ts"));
   files.set("shot.js", bundleEntry("shot.ts"));
   files.set("artifact.js", bundleEntry("shell-bridge.ts"));
-  files.set("kit.css", new Uint8Array(readFileSync(join(SOURCE_DIR, "assets", "kit.css"))));
+  files.set("kit.css", encoder.encode(KIT_CSS));
   files.set(
     "hanken.woff2",
     new Uint8Array(readFileSync(join(SOURCE_DIR, "assets", "hanken.woff2"))),
   );
-  const encoder = new TextEncoder();
   for (const type of TYPED_ARTIFACTS) {
-    const bytes = encoder.encode(`(()=>{window.pressbedType=${JSON.stringify(type)};})();\n`);
+    const bytes =
+      type === "doc"
+        ? bundleEntry(DOC_ENTRY)
+        : encoder.encode(`(()=>{window.pressbedType=${JSON.stringify(type)};})();\n`);
     files.set(`types/${type}.${hash8(bytes)}.js`, bytes);
   }
   return files;

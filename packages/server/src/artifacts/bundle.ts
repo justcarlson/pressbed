@@ -28,11 +28,19 @@ const SHEET_ENTRY = fileURLToPath(import.meta.resolve("@pressbed/editors/sheet-e
 /** The browser entry of the built-in `design` editor. */
 const DESIGN_ENTRY = fileURLToPath(import.meta.resolve("@pressbed/editors/design-entry"));
 
+/** The browser entry of the built-in `slides` editor. */
+const SLIDES_ENTRY = fileURLToPath(import.meta.resolve("@pressbed/editors/slides-entry"));
+
+/** The browser entry of the built-in `whiteboard` editor. */
+const WHITEBOARD_ENTRY = fileURLToPath(import.meta.resolve("@pressbed/editors/whiteboard-entry"));
+
 /** The typed editors that ship a real bundle; each other type is a stand-in. */
 const TYPE_ENTRIES: Readonly<Partial<Record<(typeof TYPED_ARTIFACTS)[number], string>>> = {
   doc: DOC_ENTRY,
   sheet: SHEET_ENTRY,
   design: DESIGN_ENTRY,
+  slides: SLIDES_ENTRY,
+  whiteboard: WHITEBOARD_ENTRY,
 };
 
 const bundleEntry = (entry: string): Uint8Array => {
@@ -59,8 +67,8 @@ const hash8 = (bytes: Uint8Array): string =>
 
 /**
  * Every browser file, by its path under `/_/`, plus `artifact.js` (the shell script, never served).
- * The `doc` editor is the real bundle. The other typed editors are small stand-ins until each ships
- * its own.
+ * The `doc`, `slides` and `whiteboard` editors are real bundles. The other typed editors are small
+ * stand-ins until each ships its own.
  */
 export const buildArtifactFiles = (): Map<string, Uint8Array> => {
   const files = new Map<string, Uint8Array>();

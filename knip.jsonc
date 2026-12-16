@@ -27,6 +27,8 @@
         "../editors/src/doc/entry.ts",
         "../editors/src/sheet/entry.ts",
         "../editors/src/design/entry.ts",
+        "../editors/src/slides/entry.ts",
+        "../editors/src/whiteboard/entry.ts",
         "test/**/*.ts",
       ],
       "project": ["src/**/*.ts", "test/**/*.ts"],

@@ -17,7 +17,12 @@
     "./sheet-page": "./src/sheet/page.ts",
     "./design": "./src/design/index.ts",
     "./design-entry": "./src/design/entry.ts",
-    "./design-page": "./src/design/page.ts"
+    "./design-page": "./src/design/page.ts",
+    "./preview": "./src/preview/index.ts",
+    "./slides": "./src/slides/index.ts",
+    "./slides-entry": "./src/slides/entry.ts",
+    "./whiteboard": "./src/whiteboard/index.ts",
+    "./whiteboard-entry": "./src/whiteboard/entry.ts"
   },
   "dependencies": {
     "@pressbed/capability": "workspace:*",

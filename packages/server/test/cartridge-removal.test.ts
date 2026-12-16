@@ -5,6 +5,8 @@
  */
 /* oxlint-disable typescript/no-explicit-any -- capability results are read loosely in a test */
 import { assert, describe, it } from "@effect/vitest";
+import { destroyCartridge } from "@pressbed/capability";
+import type { RowPurge } from "@pressbed/capability";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { join } from "node:path";
@@ -16,6 +18,7 @@ import {
   destroyArtifactCartridge,
   destroyCartridgeOf,
   destroyEventsCartridge,
+  editorsCartridgeOf,
   eventsCartridge,
   destroyStaticExportCartridge,
   mcpToolSpecs,
@@ -79,6 +82,50 @@ const seed = (env: HostEnv) =>
     yield* call(env, "artifact_doc_put", { ref, path: "users/local/p", data: 1 });
     return ref;
   });
+
+describe("editors cartridge removal", () => {
+  it("serves no capability in any disposition, so removing it never changes a route", () => {
+    for (const disposition of ["enabled", "disabled", "removed", "destroyed"] as const) {
+      const cartridge = editorsCartridgeOf(disposition);
+      assert.strictEqual(cartridge.id, "editors", disposition);
+      assert.deepEqual(servedCapabilities([cartridge]), [], disposition);
+    }
+    // Alongside the artifact cartridge, the served set is the artifact cartridge's alone.
+    assert.deepEqual(
+      servedCapabilities([artifactCartridge("enabled"), editorsCartridgeOf("enabled")]).map(
+        (c) => c.contract.name,
+      ),
+      servedCapabilities([artifactCartridge("enabled")]).map((c) => c.contract.name),
+    );
+  });
+
+  it.effect(
+    "destroys no row of its own, so a destroy leaves every table and the version alone",
+    () =>
+      withEnv((env) =>
+        Effect.gen(function* () {
+          yield* seed(env);
+          const before = yield* Effect.forEach(TABLES, (table) => count(env, table));
+          const touched: Array<string> = [];
+          const purge: RowPurge = {
+            deleteWhere: (table) => Effect.sync(() => touched.push(table)).pipe(Effect.as(0)),
+            deleteByPrefix: (table) => Effect.sync(() => touched.push(table)).pipe(Effect.as(0)),
+          };
+          for (const disposition of ["enabled", "disabled", "removed", "destroyed"] as const) {
+            yield* destroyCartridge(editorsCartridgeOf(disposition), purge);
+          }
+          assert.deepEqual(touched, []);
+          assert.deepEqual(yield* Effect.forEach(TABLES, (table) => count(env, table)), before);
+          // The host's own destroy runs the editors cartridge too and keeps the schema version.
+          yield* destroyCartridgeOf(env, editorsCartridgeOf("destroyed"));
+          const version = yield* env.store.db
+            .get<{ readonly user_version: number | bigint }>("PRAGMA user_version")
+            .pipe(Effect.orDie);
+          assert.strictEqual(Number(version?.user_version), SCHEMA_VERSION);
+        }),
+      ),
+  );
+});
 
 describe("artifact cartridge removal", () => {
   it("serves its capabilities only while enabled", () => {

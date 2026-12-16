@@ -10,6 +10,7 @@
 import { artifactDocsCartridge } from "@pressbed/artifact-docs";
 import { agentChatCartridge } from "@pressbed/agent-chat";
 import { commentsCartridge } from "@pressbed/comments";
+import { editorsCartridge } from "@pressbed/editors";
 import { exportStaticCartridge } from "@pressbed/export-static/cartridge";
 import {
   ArtifactConflict,
@@ -132,6 +133,10 @@ export const defaultCartridges = (
   commentsCartridge(disposition),
   agentChatCartridge(disposition),
 ];
+
+/** The editors cartridge: it serves nothing and owns no rows, so removing it changes no data. */
+export const editorsCartridgeOf = (disposition: Disposition = "enabled") =>
+  editorsCartridge(disposition);
 
 /** The capabilities a server serves for these cartridges. */
 export const servedCapabilities = (

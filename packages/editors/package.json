@@ -1,0 +1,25 @@
+{
+  "name": "@pressbed/editors",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pressbed editors cartridge: the artifact editor sync machine, the Pigment editor kit stylesheet and the built-in doc editor",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sync-machine": "./src/sync-machine.ts",
+    "./kit-css": "./src/kit-css.ts",
+    "./doc": "./src/doc/index.ts",
+    "./doc-entry": "./src/doc/entry.ts",
+    "./doc-page": "./src/doc/page.ts"
+  },
+  "dependencies": {
+    "@pressbed/capability": "workspace:*",
+    "@xstate/effect": "1.0.0-beta.5",
+    "effect": "4.2.0",
+    "xstate": "6.0.0-beta.12"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

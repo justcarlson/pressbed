@@ -7,7 +7,7 @@ export const SLIDES_CSS = `
 html, body { height: 100%; margin: 0; }
 #app, .slides-shell { display: flex; flex-direction: column; height: 100vh; min-height: 0; }
 #slides-host { flex: 1; min-height: 0; display: flex; }
-#bar #hint { position: static; z-index: auto; }
+#bar #hint { position: static; z-index: auto; white-space: normal; }
 .slides-app { flex: 1; min-height: 0; display: grid; grid-template-columns: 176px 1fr; grid-template-rows: 1fr auto; }
 #strip { grid-row: 1 / 3; display: flex; flex-direction: column; gap: 8px; padding: 8px; overflow-y: auto; border-right: 1px solid var(--border); background: var(--background); }
 .thumb { position: relative; flex: none; width: 152px; height: 85px; padding: 0; overflow: hidden; border: 2px solid var(--border); border-radius: var(--pb-radius-sm); background: #fff; color: #1d1c19; cursor: pointer; }

@@ -519,6 +519,8 @@ describe("whiteboard: tools and keys", () => {
   it("styles notes, fills and texts over the kit's .shape rule, and keeps the hint in the bar", () => {
     const html = whiteboardEntryHtml("types/whiteboard.01234567.js");
     assert.include(html, "#bar #hint{position:static");
+    // The kit sets `nowrap`; a long hint must wrap inside a narrow bar.
+    assert.include(html, "#bar #hint{position:static;z-index:auto;white-space:normal}");
     assert.include(html, ".shape.note{background:#fde68a;color:#1d1c19");
     assert.include(html, ".shape.text{background:transparent");
     for (const fill of ["yellow", "blue", "green", "pink", "gray", "white"]) {

@@ -575,7 +575,7 @@ describe("the entry page", () => {
     const base = html.indexOf('<base href="project/">');
     expect(base).toBeGreaterThan(html.indexOf("<title>"));
     expect(base).toBeLessThan(html.indexOf('<link rel="stylesheet"'));
-    expect(html).toContain("#bar #hint { position: static;");
+    expect(html).toContain("#bar #hint { position: static; z-index: auto; white-space: normal; }");
     expect(html).toContain("#p-exit {");
     expect(html).toContain('<script src="/_/types/slides.01234567.js"></script>');
   });

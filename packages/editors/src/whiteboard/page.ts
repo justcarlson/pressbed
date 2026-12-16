@@ -15,7 +15,7 @@ const LAYOUT_CSS =
   ".whiteboard-app{display:flex;flex-direction:column;flex:1;min-height:0}" +
   "#board-host{flex:1;min-height:0;display:flex}#board-host>#view{flex:1}" +
   // The kit's `#hint` is a placeholder laid over a line; here it is one item of the toolbar.
-  "#bar #hint{position:static;z-index:auto}" +
+  "#bar #hint{position:static;z-index:auto;white-space:normal}" +
   // The kit's `.shape` rule comes after its `.note` rule and wins it, so the notes, fills and
   // texts get their own rules. Ink stays dark on every pastel, in both colour schemes.
   ".shape.note{background:#fde68a;color:#1d1c19;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.25)}" +

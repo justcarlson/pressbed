@@ -231,6 +231,15 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
 
+  packages/artifact-docs:
+    dependencies:
+      '@pressbed/capability':
+        specifier: workspace:*
+        version: link:../capability
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
   packages/capability:
     dependencies:
       effect:
@@ -252,6 +261,12 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.4.0)
+      '@pressbed/artifact-docs':
+        specifier: workspace:*
+        version: link:../artifact-docs
+      '@pressbed/capability':
+        specifier: workspace:*
+        version: link:../capability
       '@pressbed/core':
         specifier: workspace:*
         version: link:../core
@@ -388,6 +403,12 @@ importers:
       '@effect/sql-sqlite-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)
+      '@pressbed/artifact-docs':
+        specifier: workspace:*
+        version: link:../artifact-docs
+      '@pressbed/capability':
+        specifier: workspace:*
+        version: link:../capability
       '@pressbed/core':
         specifier: workspace:*
         version: link:../core

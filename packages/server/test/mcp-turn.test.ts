@@ -1,0 +1,507 @@
+/**
+ * `/mcp` for the cartridge tools: the write fence, the key scopes and the draft-bound turn scope.
+ * The server runs in this process, so a test can hand `mcpServe` a principal that the token check
+ * of a later wave will produce.
+ */
+/* oxlint-disable typescript/no-explicit-any -- JSON-RPC replies are read loosely in a test */
+import { assert, describe, it } from "@effect/vitest";
+import { Effect, Layer, Schema } from "effect";
+import { TestClock } from "effect/testing";
+import { join } from "node:path";
+import { Audit } from "@pressbed/core/audit";
+import { TURN_ALLOWED_TOOLS } from "../src/cartridges.ts";
+import type { ServerConfig } from "../src/http/config.ts";
+import type { Ctx, Reply, Shared } from "../src/http/context.ts";
+import { makeWriteFence } from "../src/http/context.ts";
+import { PreviewCard } from "../src/http/preview-card.ts";
+import { jsonError } from "../src/http/reply.ts";
+import { mcpServe } from "../src/http/routes/mcp.ts";
+import type { Principal } from "../src/http/routes/mcp.ts";
+import { MissLimiter, RateLimiter } from "../src/store/limiters.ts";
+import { AuthConfig } from "../src/store/rbac.ts";
+import { Store } from "../src/store/store.ts";
+import { auditCapture, BASE, FIXED_NOW, storeLayer, tempDir } from "./support/harness.ts";
+
+const TOKEN = "boot-token-0123456789";
+
+const makeCtx = (shared: Shared, body: unknown): Ctx => {
+  const data = new TextEncoder().encode(JSON.stringify(body));
+  const headers = new Map<string, string>([
+    ["authorization", `Bearer ${TOKEN}`],
+    ["content-length", String(data.length)],
+    ["content-type", "application/json"],
+  ]);
+  return {
+    method: "POST",
+    isHead: false,
+    target: "/mcp",
+    path: "/mcp",
+    query: "",
+    routePath: "/mcp",
+    clientAddress: "127.0.0.1",
+    fromLoopback: true,
+    listener: {
+      name: "direct",
+      host: "127.0.0.1",
+      port: 8080,
+      trustTailscale: false,
+      tailscaleViewer: false,
+      ownerLogin: undefined,
+      allowedLogins: new Set(),
+      redirectViewBaseUrl: undefined,
+      autoBaseUrl: false,
+      baseUrl: BASE,
+    },
+    shared,
+    baseUrl: BASE,
+    header: (name) => headers.get(name.toLowerCase()),
+    headerAll: (name) => {
+      const value = headers.get(name.toLowerCase());
+      return value === undefined ? [] : [value];
+    },
+    readBody: (length) => Effect.succeed(data.slice(0, length)),
+    sourceIp: "127.0.0.1",
+    duplicateTailscaleLogin: false,
+  };
+};
+
+const testConfig = (readOnly: boolean): ServerConfig => ({
+  host: "127.0.0.1",
+  port: 8080,
+  proxyHost: undefined,
+  proxyPort: undefined,
+  dataDir: "",
+  token: TOKEN,
+  sessionSecret: undefined,
+  baseUrl: BASE,
+  autoBaseUrl: false,
+  trustTailscale: false,
+  tailscaleViewer: false,
+  ownerLogin: "",
+  allowedLogins: new Set(),
+  viewer404Limit: 10,
+  allowAnonymousUploads: false,
+  uploadIpLimit: 10,
+  uploadKeyLimit: 10,
+  redirectViewBaseUrl: "",
+  auth: new AuthConfig(),
+  oidc: undefined,
+  readOnly,
+  readTimeoutSeconds: 30,
+  maxHandlers: 8,
+  blobDir: "",
+  maxBlobBytes: 1024 * 1024,
+  storageQuotaBytes: 0,
+  trashRetentionDays: 30,
+  blobGcGraceSeconds: 172_800,
+  previewRenderer: "classic-v1",
+  siteTitle: "Pressbed",
+  accentPalette: "",
+});
+
+const Body = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
+const parseBody = Schema.decodeUnknownSync(Body);
+
+interface Rpc {
+  readonly status: number;
+  readonly body: any;
+}
+
+interface Rig {
+  readonly shared: Shared;
+  readonly principal: (scope: "ro" | "rw" | "turn", draftId?: string) => Effect.Effect<Principal>;
+  readonly rpc: (principal: Principal, method: string, params?: unknown) => Effect.Effect<Rpc>;
+  readonly call: (principal: Principal, name: string, args?: unknown) => Effect.Effect<Rpc>;
+}
+
+/** A server over a fresh store at `dir/data`, fenced or not. */
+const withRig = <A, E>(dir: string, readOnly: boolean, body: (rig: Rig) => Effect.Effect<A, E>) =>
+  Effect.gen(function* () {
+    const capture = auditCapture();
+    const layer = Layer.mergeAll(storeLayer(join(dir, "data"), capture), capture.layer);
+    return yield* Effect.gen(function* () {
+      const store = yield* Store;
+      const shared: Shared = {
+        config: testConfig(readOnly),
+        writeFence: yield* makeWriteFence(readOnly),
+        store,
+        rateLimiter: yield* RateLimiter.make,
+        missLimiter: yield* MissLimiter.make,
+        previewCard: yield* PreviewCard.make(),
+        audit: yield* Audit,
+        oidc: undefined,
+        token: TOKEN,
+        sessionSecret: "test-session-secret",
+        deviceSources: new Map<string, number>(),
+        buildId: "test-build-id",
+      };
+      const noDispatch = (): Effect.Effect<Reply> => Effect.succeed(jsonError(500, "no dispatch"));
+      const rpc = (principal: Principal, method: string, params?: unknown) =>
+        mcpServe(
+          makeCtx(shared, { jsonrpc: "2.0", id: 1, method, params }),
+          noDispatch,
+          principal,
+        ).pipe(
+          Effect.map((reply): Rpc => ({
+            status: reply.status,
+            body: parseBody(new TextDecoder().decode(reply.body ?? new Uint8Array())),
+          })),
+          Effect.orDie,
+        );
+      return yield* body({
+        shared,
+        rpc,
+        call: (principal, name, args = {}) =>
+          rpc(principal, "tools/call", { name, arguments: args }),
+        principal: (scope, draftId) =>
+          Effect.map(store.authenticate(TOKEN, TOKEN), (identity) => ({
+            scope,
+            identity: {
+              ...identity,
+              apiKeyScope: scope,
+              ...(draftId === undefined ? {} : { draftId, threadId: "thread-1" }),
+            },
+            draftId,
+          })).pipe(Effect.orDie),
+      });
+    }).pipe(Effect.provide(layer));
+  });
+
+const created = (reply: Rpc): string => String(reply.body.result.structuredContent.artifact.id);
+
+/** A JSON-RPC error or a tool result that carries `isError`. */
+const failed = (reply: Rpc): boolean =>
+  reply.status !== 200 || reply.body.error !== undefined || reply.body.result?.isError === true;
+
+const toolNames = (reply: Rpc): ReadonlyArray<string> =>
+  (reply.body.result.tools as ReadonlyArray<{ readonly name: string }>)
+    .map((tool) => tool.name)
+    .sort();
+
+describe("/mcp cartridge tools", () => {
+  it.effect("lists the cartridge tools by scope and keeps the 10 pressbed tools", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withRig(dir, false, (rig) =>
+          Effect.gen(function* () {
+            const rw = yield* rig.principal("rw");
+            const ro = yield* rig.principal("ro");
+            const all = toolNames(yield* rig.rpc(rw, "tools/list"));
+            assert.strictEqual(all.filter((name) => name.startsWith("pressbed_")).length, 10);
+            assert.isTrue(all.includes("artifact_create"));
+            assert.isAtMost(all.length, 40);
+            const readOnly = toolNames(yield* rig.rpc(ro, "tools/list"));
+            assert.isFalse(readOnly.includes("artifact_create"));
+            assert.isFalse(readOnly.includes("pressbed_trash"));
+            assert.isTrue(readOnly.includes("artifact_get"));
+            assert.isTrue(readOnly.includes("artifact_doc_list"));
+          }),
+        );
+      }),
+    ),
+  );
+
+  it.effect("runs a cartridge write for a rw key and refuses it for a ro key", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withRig(dir, false, (rig) =>
+          Effect.gen(function* () {
+            const rw = yield* rig.principal("rw");
+            const ro = yield* rig.principal("ro");
+            const refused = yield* rig.call(ro, "artifact_create", { title: "No" });
+            assert.strictEqual(refused.status, 403);
+            const made = yield* rig.call(rw, "artifact_create", { title: "Yes", type: "doc" });
+            assert.strictEqual(made.status, 200, JSON.stringify(made.body));
+            assert.isFalse(made.body.result.isError);
+            const ref = created(made);
+            const seen = yield* rig.call(ro, "artifact_get", { ref });
+            assert.strictEqual(seen.body.result.structuredContent.artifact.title, "Yes");
+          }),
+        );
+      }),
+    ),
+  );
+
+  it.effect("admits a cartridge write through the write fence", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withRig(dir, true, (rig) =>
+          Effect.gen(function* () {
+            const rw = yield* rig.principal("rw");
+            const refused = yield* rig.call(rw, "artifact_create", { title: "Fenced" });
+            assert.isTrue(refused.body.result.isError);
+            assert.include(refused.body.result.content[0].text, "read-only");
+            const listed = yield* rig.call(rw, "artifact_list");
+            assert.strictEqual(listed.body.result.structuredContent.artifacts.length, 0);
+            // Reads still run while the fence is on.
+            assert.isFalse(listed.body.result.isError);
+          }),
+        );
+      }),
+    ),
+  );
+});
+
+describe("/mcp turn scope", () => {
+  it.effect("lists only the allowed tools and never reaches ro or rw logic", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withRig(dir, false, (rig) =>
+          Effect.gen(function* () {
+            const turn = yield* rig.principal("turn", "draft-x");
+            const names = toolNames(yield* rig.rpc(turn, "tools/list"));
+            assert.deepStrictEqual(names, [...TURN_ALLOWED_TOOLS].sort());
+            for (const banned of ["artifact_list", "artifact_create", "artifact_delete"]) {
+              assert.isFalse(names.includes(banned), banned);
+            }
+            assert.isFalse(names.some((name) => name.startsWith("pressbed_")));
+          }),
+        );
+      }),
+    ),
+  );
+
+  it.effect("refuses a tool outside the allow-list with 403", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withRig(dir, false, (rig) =>
+          Effect.gen(function* () {
+            const turn = yield* rig.principal("turn", "draft-x");
+            for (const name of [
+              "pressbed_list",
+              "pressbed_trash",
+              "artifact_list",
+              "artifact_create",
+              "artifact_delete",
+              "artifact_update",
+            ]) {
+              const reply = yield* rig.call(turn, name, { ref: "draft-x" });
+              assert.strictEqual(reply.status, 403, name);
+            }
+          }),
+        );
+      }),
+    ),
+  );
+
+  it.effect("binds the turn to its own draft and answers 404 for any other", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withRig(dir, false, (rig) =>
+          Effect.gen(function* () {
+            const rw = yield* rig.principal("rw");
+            const mine = created(yield* rig.call(rw, "artifact_create", { title: "Mine" }));
+            const other = created(yield* rig.call(rw, "artifact_create", { title: "Other" }));
+            const turn = yield* rig.principal("turn", mine);
+            const own = yield* rig.call(turn, "artifact_get", { ref: mine });
+            assert.strictEqual(own.status, 200);
+            assert.isFalse(own.body.result.isError);
+            const wrote = yield* rig.call(turn, "artifact_doc_put", {
+              ref: mine,
+              path: "notes/a",
+              data: { ok: true },
+            });
+            assert.isFalse(wrote.body.result.isError, JSON.stringify(wrote.body));
+            const foreignRead = yield* rig.call(turn, "artifact_get", { ref: other });
+            assert.strictEqual(foreignRead.status, 404);
+            const foreignWrite = yield* rig.call(turn, "artifact_doc_put", {
+              ref: other,
+              path: "notes/a",
+              data: { ok: false },
+            });
+            assert.strictEqual(foreignWrite.status, 404);
+            const unknown = yield* rig.call(turn, "artifact_get", { ref: "no-such-draft" });
+            assert.strictEqual(unknown.status, 404);
+            const noRef = yield* rig.call(turn, "artifact_doc_list", {});
+            assert.strictEqual(noRef.status, 404);
+          }),
+        );
+      }),
+    ),
+  );
+
+  it.effect("fails closed for a turn token with no draft", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withRig(dir, false, (rig) =>
+          Effect.gen(function* () {
+            const rw = yield* rig.principal("rw");
+            const ref = created(yield* rig.call(rw, "artifact_create", { title: "Mine" }));
+            const unbound = yield* rig.principal("turn");
+            const reply = yield* rig.call(unbound, "artifact_get", { ref });
+            assert.strictEqual(reply.status, 404);
+          }),
+        );
+      }),
+    ),
+  );
+
+  it.effect("keeps a turn from copying another artifact's files into its own", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withRig(dir, false, (rig) =>
+          Effect.gen(function* () {
+            const rw = yield* rig.principal("rw");
+            const mine = created(yield* rig.call(rw, "artifact_create", { title: "Mine" }));
+            const other = created(yield* rig.call(rw, "artifact_create", { title: "Other" }));
+            const seeded = yield* rig.call(rw, "artifact_commit", {
+              ref: other,
+              files: { "secret.json": "{}" },
+            });
+            assert.isFalse(seeded.body.result.isError, JSON.stringify(seeded.body));
+            const turn = yield* rig.principal("turn", mine);
+            const stolen = yield* rig.call(turn, "artifact_commit", {
+              ref: mine,
+              copy: [`exfil.json=${other}:secret.json`],
+            });
+            assert.isTrue(failed(stolen), JSON.stringify(stolen.body));
+            const files = yield* rig.call(rw, "artifact_get", { ref: mine });
+            assert.notInclude(JSON.stringify(files.body), "exfil.json");
+            const read = yield* rig.call(rw, "artifact_read_file", {
+              ref: mine,
+              path: "exfil.json",
+            });
+            assert.isTrue(failed(read), JSON.stringify(read.body));
+            // The turn still writes its own artifact.
+            const own = yield* rig.call(turn, "artifact_commit", {
+              ref: mine,
+              files: { "a.txt": "a" },
+            });
+            assert.isFalse(own.body.result.isError, JSON.stringify(own.body));
+            // The same copy is fine for a full-scope key, so the turn scope is what stops it.
+            const allowed = yield* rig.call(rw, "artifact_commit", {
+              ref: mine,
+              base: 1,
+              copy: [`ok.json=${other}:secret.json`],
+            });
+            assert.isFalse(failed(allowed), JSON.stringify(allowed.body));
+          }),
+        );
+      }),
+    ),
+  );
+
+  it.effect("refuses a deleted or expired artifact on every key scope", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withRig(dir, false, (rig) =>
+          Effect.gen(function* () {
+            const rw = yield* rig.principal("rw");
+            const store = rig.shared.store;
+            for (const [key, stamp] of [
+              ["deletedAt", "2026-11-01T00:00:00Z"],
+              ["expiresAt", "2026-11-28T00:00:00Z"],
+            ] as const) {
+              const id = created(yield* rig.call(rw, "artifact_create", { title: key }));
+              const live = yield* rig.call(rw, "artifact_get", { ref: id });
+              assert.isFalse(live.body.result.isError);
+              yield* store.db
+                .run(`UPDATE drafts SET doc = json_set(doc, '$.${key}', ?) WHERE draft_id = ?`, [
+                  stamp,
+                  id,
+                ])
+                .pipe(Effect.orDie);
+              const turn = yield* rig.principal("turn", id);
+              for (const who of [rw, turn]) {
+                const read = yield* rig.call(who, "artifact_get", { ref: id });
+                assert.isTrue(failed(read), key);
+                const write = yield* rig.call(who, "artifact_doc_put", {
+                  ref: id,
+                  path: "n/a",
+                  data: {},
+                });
+                assert.isTrue(failed(write), key);
+              }
+            }
+          }),
+        );
+      }),
+    ),
+  );
+
+  it.effect("lets a turn read files its artifact inherits from a type layer", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withRig(dir, false, (rig) =>
+          Effect.gen(function* () {
+            const rw = yield* rig.principal("rw");
+            const base = created(
+              yield* rig.call(rw, "artifact_create", { title: "Base", type: "type" }),
+            );
+            const seeded = yield* rig.call(rw, "artifact_commit", {
+              ref: base,
+              files: { "base.txt": "inherited" },
+            });
+            assert.isFalse(failed(seeded), JSON.stringify(seeded.body));
+            const layered = created(
+              yield* rig.call(rw, "artifact_create", { title: "Layered", layer: base }),
+            );
+            const unrelated = created(yield* rig.call(rw, "artifact_create", { title: "Other" }));
+            const secret = yield* rig.call(rw, "artifact_commit", {
+              ref: unrelated,
+              files: { "secret.json": "{}" },
+            });
+            assert.isFalse(failed(secret), JSON.stringify(secret.body));
+            const turn = yield* rig.principal("turn", layered);
+            const read = yield* rig.call(turn, "artifact_read_file", {
+              ref: layered,
+              path: "base.txt",
+            });
+            assert.isFalse(failed(read), JSON.stringify(read.body));
+            assert.include(JSON.stringify(read.body), "inherited");
+            const echoed = yield* rig.call(turn, "artifact_commit", {
+              ref: layered,
+              files: { "project/own.txt": "mine" },
+            });
+            assert.isFalse(failed(echoed), JSON.stringify(echoed.body));
+            // Neither the base nor another draft is a copy source for the turn. Each copy lands in a
+            // valid `project/` path, and a full-scope key makes the same copy, so only the scope fails.
+            let head = 1;
+            for (const [entry, to] of [
+              [`project/exfil.json=${unrelated}:secret.json`, "project/exfil.json"],
+              [`project/exfil.txt=${base}:base.txt`, "project/exfil.txt"],
+            ] as const) {
+              const stolen = yield* rig.call(turn, "artifact_commit", {
+                ref: layered,
+                base: head,
+                copy: [entry],
+              });
+              assert.isTrue(failed(stolen), JSON.stringify(stolen.body));
+              const allowed = yield* rig.call(rw, "artifact_commit", {
+                ref: layered,
+                base: head,
+                copy: [entry],
+              });
+              assert.isFalse(failed(allowed), JSON.stringify(allowed.body));
+              head += 1;
+              const landed = yield* rig.call(rw, "artifact_read_file", { ref: layered, path: to });
+              assert.isFalse(failed(landed), JSON.stringify(landed.body));
+            }
+            const direct = yield* rig.call(turn, "artifact_get", { ref: base });
+            assert.isTrue(failed(direct), JSON.stringify(direct.body));
+          }),
+        );
+      }),
+    ),
+  );
+});

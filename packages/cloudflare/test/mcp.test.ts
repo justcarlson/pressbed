@@ -89,7 +89,10 @@ const ok = (reply: {
 };
 
 const toolNames = (reply: { readonly body: Json }): ReadonlyArray<string> =>
-  (reply.body["result"].tools as ReadonlyArray<{ name: string }>).map((tool) => tool.name).sort();
+  (reply.body["result"].tools as ReadonlyArray<{ name: string }>)
+    .map((tool) => tool.name)
+    .filter((name) => name.startsWith("pressbed_"))
+    .sort();
 
 describe("MCP on workerd", () => {
   it("answers initialize and refuses a bad method, a missing key and a worker key", async () => {
@@ -222,7 +225,8 @@ describe("MCP on workerd", () => {
     const response = await mf.dispatchFetch(`${ORIGIN}/mcp`, init);
     const reply = await response.text();
     assert.strictEqual(response.status, 200, reply);
-    assert.strictEqual(parse(reply)["result"].tools.length, 10);
+    const listed = parse(reply)["result"].tools as ReadonlyArray<{ name: string }>;
+    assert.strictEqual(listed.filter((tool) => tool.name.startsWith("pressbed_")).length, 10);
   });
 
   it("gives a media download URL that opens and reads text put without a type", async () => {

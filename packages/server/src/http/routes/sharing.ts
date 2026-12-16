@@ -132,6 +132,16 @@ export const inferGrantType = (
 
 // --- Sharing JSON ------------------------------------------------------------------------------
 
+/** An interactive artifact never reaches `link`: its documents and chats are not for anonymous readers. */
+const isArtifact = (ctx: Ctx, draftId: string) =>
+  Effect.map(
+    ctx.shared.store.db.get<{ readonly artifact_type: string | null }>(
+      "SELECT artifact_type FROM drafts WHERE draft_id = ?",
+      [draftId],
+    ),
+    (row) => typeof row?.artifact_type === "string",
+  );
+
 /** `sharing_payload`: the sharing JSON of one draft, as the caller may see it. */
 export const sharingPayload = (
   ctx: Ctx,
@@ -185,7 +195,9 @@ export const sharingPayload = (
       workspace,
       visibility,
       maxVisibility: auth.maxVisibility,
-      allowedVisibilities: auth.allowedVisibilities(),
+      allowedVisibilities: (yield* isArtifact(ctx, draftId))
+        ? auth.allowedVisibilities().filter((name) => name !== "link")
+        : auth.allowedVisibilities(),
       viewerAuthMode: auth.viewerMode,
       shareUrl: kind === "doc" ? `${publicUrl}/share` : publicUrl,
       publicUrl,
@@ -236,6 +248,11 @@ export const changeSharing = (
         if ((VISIBILITY_RANK[visibility] ?? 0) > (VISIBILITY_RANK[auth.maxVisibility] ?? 0)) {
           return yield* new PolicyLimit({
             message: `visibility exceeds the server maximum (${auth.maxVisibility}).`,
+          });
+        }
+        if (visibility === "link" && (yield* isArtifact(ctx, draftId))) {
+          return yield* new PolicyLimit({
+            message: "An interactive artifact cannot be shared by link.",
           });
         }
       }

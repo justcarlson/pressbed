@@ -7,8 +7,18 @@
  * header. The scope guard, the size limits, the rate limits, the audit log and the write fence
  * then act exactly as they do over HTTP, and a call above the key's scope is refused by the guard.
  */
-import { Data, Effect, Option, Predicate, Schema } from "effect";
+import { InvalidInput } from "@pressbed/capability";
+import type { McpToolSpec } from "@pressbed/capability";
+import { Data, Effect, Option, Predicate, Result, Schema } from "effect";
+import {
+  executeMcpTool,
+  failureReply,
+  mcpToolSpecs,
+  TURN_ALLOWED_TOOLS,
+} from "../../cartridges.ts";
+import type { HostCaller } from "../../cartridges.ts";
 import { sha256Bytes } from "../../store/blob-store.ts";
+import { draftIdOf } from "../../store/drafts.ts";
 import { asDoc, asString } from "../../store/util.ts";
 import type { Doc } from "../../store/util.ts";
 import type { StoreError } from "../../store/errors.ts";
@@ -17,7 +27,19 @@ import { bytes, empty, stop } from "../context.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
 import { failJson, json, unauthorized } from "../reply.ts";
 import { MAX_REQUEST_BYTES, parseJson } from "../security.ts";
-import { apiIdentity } from "../session.ts";
+import { apiIdentity, asIdentity, auditEvent, str, withRoles } from "../session.ts";
+import { hostEnv } from "./artifacts.ts";
+
+/** What a key may do: `ro` reads, `rw` writes, `turn` is bound to one draft and a fixed tool list. */
+type McpScope = "ro" | "rw" | "turn";
+
+/** A tool as `tools/list` shows it. */
+interface ListedTool {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: unknown;
+  readonly access: "ro" | "rw";
+}
 
 type Dispatch = (ctx: Ctx) => Effect.Effect<Reply>;
 
@@ -715,14 +737,140 @@ const INSTRUCTIONS =
 const decodeCall = Schema.decodeUnknownOption(CallParams);
 const decodeMessage = Schema.decodeUnknownOption(Message);
 
-const callTool = (env: Env, id: Id, params: unknown): Effect.Effect<Reply> => {
+// --- Cartridge tools ---------------------------------------------------------------------------
+
+/** The tools that the served cartridges add. They run in this process, not as sub-requests. */
+const CARTRIDGE_TOOLS = mcpToolSpecs();
+
+const isInvalidInput = Schema.is(InvalidInput);
+
+const READ_ONLY_TEXT = "Pressbed is read-only. Writes are paused.";
+
+/** Who calls: the key's scope, its identity and, for a turn token, the one draft it is bound to. */
+export interface Principal {
+  readonly scope: McpScope;
+  readonly identity: Doc;
+  readonly draftId: string | undefined;
+}
+
+const cartridgeFailure = (id: Id, error: unknown): Reply => {
+  const { status, body } = failureReply(error);
+  const message = asString(body["error"]) ?? "Request failed.";
+  return status === 401 || status === 403
+    ? rpcError(status, id, -32001, message)
+    : rpcResult(id, toolResult(message, true));
+};
+
+/** A turn token reaches one draft. A ref that names another draft is a 404, as over HTTP. */
+const turnBound = (
+  env: Env,
+  principal: Principal,
+  args: unknown,
+): Effect.Effect<boolean, StoreError> => {
+  const ref = asString(asDoc(args)?.["ref"]);
+  if (ref === undefined || principal.draftId === undefined) {
+    return Effect.succeed(false);
+  }
+  return Effect.map(
+    env.ctx.shared.store.resolveDraft(ref),
+    (resolved) => resolved !== undefined && draftIdOf(resolved) === principal.draftId,
+  );
+};
+
+const runCartridgeTool = (
+  env: Env,
+  principal: Principal,
+  id: Id,
+  spec: McpToolSpec,
+  args: unknown,
+): Effect.Effect<Reply, StoreError> =>
+  Effect.gen(function* () {
+    const { ctx } = env;
+    const who = yield* withRoles(ctx, principal.identity);
+    const identity = asIdentity(who);
+    const accountId = identity?.accountId;
+    if (identity === null || typeof accountId !== "string") {
+      return rpcError(401, id, -32001, "Sign in with an account key.");
+    }
+    if (principal.scope === "turn" && !(yield* turnBound(env, principal, args))) {
+      return rpcError(404, id, -32001, "Draft not found.");
+    }
+    const write = !spec.annotations.readOnlyHint;
+    if (write) {
+      const wait = yield* ctx.shared.rateLimiter.allow(
+        `artifact:${accountId}`,
+        ctx.shared.config.uploadKeyLimit * 20,
+        60,
+      );
+      if (wait > 0) {
+        return rpcError(429, id, -32002, `Too many requests. Retry in ${wait}s.`);
+      }
+    }
+    const caller: HostCaller = {
+      identity: { ...identity, accountId },
+      thread: str(principal.identity["threadId"]),
+      // `who` carries the instance role and workspace roles that the access check reads.
+      scope: principal.scope,
+      boundDraftId: principal.draftId,
+    };
+    const run = Effect.result(executeMcpTool(hostEnv(ctx), caller, spec, args));
+    // Every write is admitted by the fence, so a freeze waits for it and a fenced one never starts.
+    const admitted = write ? yield* ctx.shared.writeFence.admit(run) : Option.some(yield* run);
+    if (Option.isNone(admitted)) {
+      return rpcResult(id, toolResult(READ_ONLY_TEXT, true));
+    }
+    const outcome = admitted.value;
+    if (Result.isFailure(outcome)) {
+      const failure = outcome.failure;
+      return isInvalidInput(failure)
+        ? // oxlint-disable-next-line executor/no-unknown-error-message -- narrowed to the typed InvalidInput
+          rpcError(200, id, -32602, `Invalid arguments: ${failure.message}`)
+        : cartridgeFailure(id, failure);
+    }
+    if (write) {
+      yield* auditEvent(
+        ctx,
+        `artifact.${spec.name.replace(/^artifact_/, "")}`,
+        principal.identity,
+        "draft",
+        asString(asDoc(args)?.["ref"]) ?? null,
+        { detail: { capability: spec.name, surface: "mcp" } },
+      );
+    }
+    return rpcResult(id, toolResult(JSON.stringify(outcome.success), false, outcome.success));
+  });
+
+const callTool = (
+  env: Env,
+  principal: Principal,
+  id: Id,
+  params: unknown,
+): Effect.Effect<Reply> => {
   const parsed = decodeCall(params);
   if (Option.isNone(parsed)) {
     return Effect.succeed(rpcError(200, id, -32602, "Invalid params: name is required."));
   }
-  const found = TOOLS.find((candidate) => candidate.name === parsed.value.name);
+  const { name } = parsed.value;
+  const cartridge = CARTRIDGE_TOOLS.find((candidate) => candidate.name === name);
+  // A turn token comes first: it may call the listed cartridge tools and nothing else, whatever
+  // `access` says, and a `ro` or `rw` check never runs for it.
+  if (principal.scope === "turn") {
+    return cartridge !== undefined && TURN_ALLOWED_TOOLS.has(name)
+      ? runCartridgeTool(env, principal, id, cartridge, parsed.value.arguments).pipe(
+          Effect.catch(() => Effect.succeed(rpcError(500, id, -32603, "Internal error."))),
+        )
+      : Effect.succeed(rpcError(403, id, -32001, "This token may not call that tool."));
+  }
+  if (cartridge !== undefined && !TOOLS.some((candidate) => candidate.name === name)) {
+    return cartridge.access === "ro" || principal.scope === "rw"
+      ? runCartridgeTool(env, principal, id, cartridge, parsed.value.arguments).pipe(
+          Effect.catch(() => Effect.succeed(rpcError(500, id, -32603, "Internal error."))),
+        )
+      : Effect.succeed(rpcError(403, id, -32001, "This key may not call that tool."));
+  }
+  const found = TOOLS.find((candidate) => candidate.name === name);
   if (found === undefined) {
-    return Effect.succeed(rpcError(200, id, -32602, `Unknown tool: ${parsed.value.name}`));
+    return Effect.succeed(rpcError(200, id, -32602, `Unknown tool: ${name}`));
   }
   return found.run(env, parsed.value.arguments).pipe(
     Effect.match({
@@ -737,9 +885,27 @@ const callTool = (env: Env, id: Id, params: unknown): Effect.Effect<Reply> => {
   );
 };
 
+/** The tools a principal may see. A turn token is decided first, by the explicit allow-list. */
+const listedTools = (principal: Principal): ReadonlyArray<ListedTool> => {
+  const { scope } = principal;
+  const cartridge = CARTRIDGE_TOOLS.filter((listed) =>
+    scope === "turn"
+      ? TURN_ALLOWED_TOOLS.has(listed.name)
+      : listed.access === "ro" || scope === "rw",
+  ).map(({ name, description, inputSchema, access }): ListedTool => ({
+    name,
+    description,
+    inputSchema,
+    access,
+  }));
+  return scope === "turn"
+    ? cartridge
+    : [...TOOLS.filter((listed) => listed.access === "ro" || scope === "rw"), ...cartridge];
+};
+
 const handle = (
   env: Env,
-  scope: "ro" | "rw",
+  principal: Principal,
   message: typeof Message.Type,
 ): Effect.Effect<Reply> => {
   const id = message.id ?? null;
@@ -763,25 +929,23 @@ const handle = (
   if (message.method === "tools/list") {
     return Effect.succeed(
       rpcResult(id, {
-        tools: TOOLS.filter((listed) => listed.access === "ro" || scope === "rw").map(
-          ({ name, description, inputSchema, access }) => ({
-            name,
-            description,
-            inputSchema,
-            annotations: { readOnlyHint: access === "ro" },
-          }),
-        ),
+        tools: listedTools(principal).map(({ name, description, inputSchema, access }) => ({
+          name,
+          description,
+          inputSchema,
+          annotations: { readOnlyHint: access === "ro" },
+        })),
       }),
     );
   }
   if (message.method === "tools/call") {
-    return callTool(env, id, message.params);
+    return callTool(env, principal, id, message.params);
   }
   return Effect.succeed(rpcError(200, id, -32601, `Method not found: ${message.method}`));
 };
 
-/** The Bearer key's scope. A request without a valid key ends with 401. */
-const keyScope = (ctx: Ctx): Effect.Effect<"ro" | "rw", Early | StoreError> =>
+/** The Bearer key's scope and identity. A request without a valid key ends with 401. */
+const keyScope = (ctx: Ctx): Effect.Effect<Principal, Early | StoreError> =>
   Effect.gen(function* () {
     if (!/^Bearer\s+\S+$/iu.test(ctx.header("Authorization") ?? "")) {
       return yield* stop(unauthorized());
@@ -790,7 +954,9 @@ const keyScope = (ctx: Ctx): Effect.Effect<"ro" | "rw", Early | StoreError> =>
     if (identity === undefined) {
       return yield* stop(unauthorized());
     }
-    return identity["apiKeyScope"] === "ro" ? "ro" : "rw";
+    const scope: McpScope =
+      identity["apiKeyScope"] === "ro" ? "ro" : identity["apiKeyScope"] === "turn" ? "turn" : "rw";
+    return { scope, identity, draftId: asString(identity["draftId"]) };
   });
 
 /**
@@ -819,8 +985,18 @@ export const mcpRequest = (
   ctx: Ctx,
   dispatch: Dispatch,
 ): Effect.Effect<Reply, Early | StoreError> =>
+  Effect.flatMap(keyScope(ctx), (principal) => mcpServe(ctx, dispatch, principal));
+
+/**
+ * Serve one `/mcp` message for a principal that is already known. A turn token is verified where
+ * the identity is read, so tests and the token check meet at this seam.
+ */
+export const mcpServe = (
+  ctx: Ctx,
+  dispatch: Dispatch,
+  principal: Principal,
+): Effect.Effect<Reply, Early | StoreError> =>
   Effect.gen(function* () {
-    const scope = yield* keyScope(ctx);
     const raw = yield* readMcpBody(ctx);
     const payload = Option.flatMap(Option.fromUndefinedOr(decodeUtf8(raw)), parseJson);
     if (Option.isNone(payload)) {
@@ -839,7 +1015,7 @@ export const mcpRequest = (
     if (Option.isNone(message)) {
       return rpcError(400, null, -32600, "Invalid request: send one JSON-RPC 2.0 message.");
     }
-    return yield* handle({ ctx, dispatch }, scope, message.value);
+    return yield* handle({ ctx, dispatch }, principal, message.value);
   });
 
 /** The reply to a method that `/mcp` does not take. */

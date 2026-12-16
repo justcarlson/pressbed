@@ -7,6 +7,7 @@ import { Effect } from "effect";
 import * as Stdio from "effect/Stdio";
 import { main as publicShareMain } from "@pressbed/public-share/cli";
 import { execute as uiExecute } from "@pressbed/ui/cli";
+import { artifactMain } from "./artifact.ts";
 import { CLI_VERSION, EXIT_OK, originOf } from "./base.ts";
 import type { Ctx } from "./base.ts";
 import { connectMain, skillMain } from "./connect.ts";
@@ -112,12 +113,16 @@ const ui = (args: ReadonlyArray<string>): Effect.Effect<number> =>
   );
 
 const EPILOG =
-  "Commands: connect, init, skill, upload, put, get, site put, worker, reindex, check, download, share, favorite, unfavorite, tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, trash, restore, purge, publish-public, revoke-public, sweep-expired, open, export-capsule, list-public, public init, ui. Use COMMAND --help.\n";
+  "Commands: connect, init, skill, upload, put, get, site put, worker, reindex, check, download, share, favorite, unfavorite, tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, trash, restore, purge, publish-public, revoke-public, sweep-expired, open, export-capsule, list-public, public init, artifact, ui. Use COMMAND --help.\n";
 
 export const run = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effect<number> => {
   const first = argv[0];
   if (first !== undefined && PUBLIC_SHARE_COMMANDS.has(first)) return publicShare(ctx, argv);
   if (first === "ui") return ui(argv.slice(1));
+  if (first === "artifact") {
+    const rest = argv.slice(1);
+    return draftEnv(ctx, rest).pipe(Effect.flatMap((env) => artifactMain(ctx, env, rest)));
+  }
   if (first === "connect") return connectMain(ctx, argv.slice(1));
   if (first !== undefined && FILE_COMMANDS.has(first)) return filesMain(ctx, argv);
   // Only `site put` is a command. A bare `site` stays a folder to upload, as it was before.

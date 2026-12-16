@@ -1,0 +1,795 @@
+/* oxlint-disable executor/no-effect-escape-hatch -- `RowPurge` is infallible by contract: a failed purge inside the destroy transaction is a defect that must roll the transaction back */
+/* oxlint-disable executor/no-unknown-error-message -- `failureReply` reads `.message` only after `Schema.is` narrows to a typed tagged error */
+/**
+ * Cartridge host: the one place the server imports `@pressbed/artifact-docs`.
+ *
+ * A cartridge sees its host only through the `ArtifactHost` ports. This file builds those ports
+ * from the `Store` for one caller, adds the `Authorize` policy, and offers the row-only purge that
+ * `destroyCartridge` needs. Nothing here drops a table, so `PRAGMA user_version` never moves.
+ */
+import { artifactDocsCartridge } from "@pressbed/artifact-docs";
+import {
+  ArtifactConflict,
+  ArtifactFault,
+  ArtifactForbidden,
+  ArtifactHost,
+  ArtifactLimit,
+  ArtifactNotFound,
+} from "@pressbed/artifact-docs";
+import type {
+  Access,
+  Artifact,
+  CommitInput,
+  FileMeta,
+  HostService,
+  NewBlob,
+  Sql,
+  VersionInfo,
+} from "@pressbed/artifact-docs";
+import {
+  activeCapabilities,
+  AuthorizationDenied,
+  Authorize,
+  destroyCartridge,
+  InvalidInput,
+  toMcpTools,
+} from "@pressbed/capability";
+import type {
+  AnyCapability,
+  AnyContract,
+  Disposition,
+  McpToolSpec,
+  RowPurge,
+} from "@pressbed/capability";
+import { Clock, Effect, Layer, Option, Predicate, Schema } from "effect";
+import type { ContentLimits } from "./store/assets.ts";
+import { refreshRefCount } from "./store/assets.ts";
+import { blobKey } from "./store/blob-store.ts";
+import type { Db } from "./store/db.ts";
+import { draftIdOf, insertVersionRow, saveDraftRow } from "./store/drafts.ts";
+import {
+  canComment,
+  canEdit,
+  canInteract,
+  canPublish,
+  canView,
+  draftRole,
+  isOwner,
+  publishWorkspaces,
+  VISIBILITY_RANK,
+} from "./store/rbac.ts";
+import type { AuthConfig, Grant, Identity } from "./store/rbac.ts";
+import { siteTypeOf } from "./store/sites.ts";
+import type { StoreShape } from "./store/store.ts";
+import {
+  asInt,
+  asString,
+  asStringArray,
+  cleanText,
+  isoFromMillis,
+  newId,
+  parseDoc,
+  truthy,
+} from "./store/util.ts";
+import type { Doc } from "./store/util.ts";
+
+/** What the host reads from the server. */
+export interface HostEnv {
+  readonly store: StoreShape;
+  readonly auth: AuthConfig;
+  readonly limits: ContentLimits;
+}
+
+/** The authenticated caller of one request. `thread` names the agent thread behind a turn token. */
+export interface HostCaller {
+  readonly identity: Identity & { readonly accountId: string };
+  readonly thread?: string | undefined;
+  /** The key scope. A `turn` caller reaches the listed tools and `boundDraftId` only. */
+  readonly scope?: "ro" | "rw" | "turn" | undefined;
+  /** The one artifact a `turn` caller is bound to, as a draft id. */
+  readonly boundDraftId?: string | undefined;
+}
+
+/** A turn caller sees nothing but its own artifact, whatever a ref, copy source or list says. */
+const reaches = (caller: HostCaller, artifactId: string): boolean =>
+  caller.scope !== "turn" ||
+  (caller.boundDraftId !== undefined && caller.boundDraftId === artifactId);
+
+/** The cartridge for a disposition. A `disabled` or `removed` cartridge serves nothing. */
+export const artifactCartridge = (disposition: Disposition = "enabled") =>
+  artifactDocsCartridge(disposition);
+
+/** The capabilities a server serves for these cartridges. */
+export const servedCapabilities = (
+  cartridges: ReadonlyArray<ReturnType<typeof artifactCartridge>> = [artifactCartridge()],
+): ReadonlyArray<AnyCapability> => cartridges.flatMap((cartridge) => activeCapabilities(cartridge));
+
+// --- SQL ---------------------------------------------------------------------------------------
+
+const fault = (): ArtifactFault => new ArtifactFault({ message: "Storage unavailable." });
+
+const sqlOf = (db: Db): Sql => ({
+  all: (text, params) => Effect.mapError(db.all(text, params), fault),
+  get: (text, params) => Effect.mapError(db.get(text, params), fault),
+  run: (text, params) => Effect.map(Effect.mapError(db.run(text, params), fault), (r) => r.changes),
+  tx: (effect) => Effect.catchTag(db.tx(effect), "StorageError", () => Effect.fail(fault())),
+});
+
+// --- Artifact rows -----------------------------------------------------------------------------
+
+interface ArtifactColumns {
+  readonly artifact_type: string | null;
+  readonly type_layer: string | null;
+  readonly caps_json: string | null;
+  readonly folder: string | null;
+}
+
+const decodeCaps = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.String)));
+
+const capsOf = (json: string | null): ReadonlyArray<string> =>
+  json === null ? [] : Option.getOrElse(decodeCaps(json), () => []);
+
+const fromDoc = (
+  env: HostEnv,
+  draft: Doc,
+  columns: ArtifactColumns,
+  visibility: string,
+): Artifact | undefined =>
+  columns.artifact_type === null
+    ? undefined
+    : {
+        id: draftIdOf(draft),
+        slug: asString(draft["slug"]) ?? null,
+        title: asString(draft["title"]) ?? "",
+        type: columns.artifact_type,
+        typeLayer: columns.type_layer,
+        caps: capsOf(columns.caps_json),
+        folder: columns.folder,
+        head: asInt(draft["latestVersionNumber"]) ?? 0,
+        owner: asString(draft["accountId"]) ?? "local",
+        visibility,
+        createdAt: asString(draft["createdAt"]) ?? "",
+        updatedAt: asString(draft["updatedAt"]) ?? "",
+      };
+
+/**
+ * Interactive drafts never reach `link`: a link draft reads as `authenticated` for every role
+ * check here. The sharing routes may still store `link`; this surface never grants more.
+ */
+const cappedVisibility = (draft: Doc, env: HostEnv): string => {
+  const raw = asString(draft["visibility"]) ?? env.auth.defaultVisibility;
+  const value = raw === "link" ? "authenticated" : raw;
+  const allowed = interactiveVisibilities(env);
+  if (allowed.includes(value)) {
+    return value;
+  }
+  // A known level above the cap reads as the cap; an empty or unknown value reads as private.
+  return Object.hasOwn(VISIBILITY_RANK, value) ? (allowed.at(-1) ?? "private") : "private";
+};
+
+/** What an artifact may be shared as here: the server's levels without `link`. */
+const interactiveVisibilities = (env: HostEnv): ReadonlyArray<string> =>
+  env.auth.allowedVisibilities().filter((name) => name !== "link");
+
+const expired = (value: unknown, nowMs: number): boolean => {
+  const stamp = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return !Number.isNaN(stamp) && stamp <= nowMs;
+};
+
+const readColumns = (db: Db, draftId: string) =>
+  db.get<ArtifactColumns>(
+    "SELECT artifact_type, type_layer, caps_json, folder FROM drafts WHERE draft_id = ?",
+    [draftId],
+  );
+
+const findArtifact = (env: HostEnv, ref: string) =>
+  Effect.gen(function* () {
+    const draft = yield* env.store.resolveDraft(ref);
+    const nowMs = yield* Clock.currentTimeMillis;
+    // A disabled, deleted or expired artifact is gone for every caller of this surface.
+    if (
+      draft === undefined ||
+      truthy(draft["disabledAt"]) ||
+      truthy(draft["deletedAt"]) ||
+      expired(draft["expiresAt"], nowMs)
+    ) {
+      return undefined;
+    }
+    const columns = yield* readColumns(env.store.db, draftIdOf(draft));
+    if (columns === undefined) {
+      return undefined;
+    }
+    const artifact = fromDoc(env, draft, columns, cappedVisibility(draft, env));
+    return artifact === undefined ? undefined : { draft, artifact };
+  });
+
+const accessOf = (
+  env: HostEnv,
+  caller: HostCaller,
+  found: { readonly draft: Doc; readonly artifact: Artifact },
+) =>
+  Effect.gen(function* () {
+    const { draft, artifact } = found;
+    const grants: ReadonlyArray<Grant> = (yield* env.store.listGrants(artifact.id)).map((row) => ({
+      type: asString(row["type"]) ?? "",
+      value: asString(row["value"]) ?? "",
+      role: asString(row["role"]) ?? "",
+    }));
+    const capped: Doc = { ...draft, visibility: artifact.visibility };
+    const role = draftRole(caller.identity, capped, grants, env.auth);
+    if (!canView(role)) {
+      return undefined;
+    }
+    const access: Access = {
+      artifact,
+      view: true,
+      comment: canComment(role),
+      interact: canInteract(role),
+      edit: canEdit(role),
+      owner: isOwner(role),
+    };
+    return access;
+  });
+
+// --- Files -------------------------------------------------------------------------------------
+
+interface VersionRow {
+  readonly version_number: number | bigint;
+  readonly created_at: string | null;
+  readonly doc: string;
+}
+
+interface AssetRow {
+  readonly version: number | bigint;
+  readonly rel_path: string;
+  readonly sha256: string;
+  readonly size_bytes: number | bigint;
+}
+
+const versionInfo = (
+  row: VersionRow,
+  files: Readonly<Record<string, FileMeta>>,
+): Effect.Effect<VersionInfo, ArtifactFault> =>
+  Effect.map(Effect.mapError(parseDoc(row.doc, "version record"), fault), (doc): VersionInfo => ({
+    n: Number(row.version_number),
+    time: row.created_at ?? "",
+    by: asString(doc["by"]) ?? "",
+    msg: asString(doc["msg"]) ?? "",
+    base: asInt(doc["base"]) ?? 0,
+    caps: asStringArray(doc["caps"]),
+    files,
+  }));
+
+const collectBytes = (
+  stream: ReadableStream<Uint8Array>,
+): Effect.Effect<Uint8Array, ArtifactFault> =>
+  Effect.tryPromise({
+    try: async () => new Uint8Array(await new Response(stream).arrayBuffer()),
+    catch: fault,
+  });
+
+const oneChunk = (bytes: Uint8Array): ReadableStream<Uint8Array> =>
+  new ReadableStream<Uint8Array>({
+    start: (controller) => {
+      controller.enqueue(bytes);
+      controller.close();
+    },
+  });
+
+const putBlobOf = (env: HostEnv, blob: NewBlob) =>
+  env.store.putBlob(env.limits, blob.sha256, oneChunk(blob.bytes), null).pipe(
+    Effect.catchTag("PolicyLimit", (error) =>
+      Effect.fail(new ArtifactLimit({ message: error.message })),
+    ),
+    Effect.catch((error) =>
+      Effect.fail(Predicate.isTagged(error, "ArtifactLimit") ? error : fault()),
+    ),
+  );
+
+const filesOf = (env: HostEnv): HostService["files"] => {
+  const { db } = env.store;
+  const versionsOf = (id: string, only?: number) =>
+    Effect.gen(function* () {
+      const rows = yield* Effect.mapError(
+        db.all<VersionRow>(
+          "SELECT version_number, created_at, doc FROM draft_versions WHERE draft_id = ?" +
+            (only === undefined ? "" : " AND version_number = ?") +
+            " ORDER BY version_number",
+          only === undefined ? [id] : [id, only],
+        ),
+        fault,
+      );
+      const assets = yield* Effect.mapError(
+        db.all<AssetRow>(
+          "SELECT version, rel_path, sha256, size_bytes FROM draft_assets WHERE draft_id = ?" +
+            (only === undefined ? "" : " AND version = ?"),
+          only === undefined ? [id] : [id, only],
+        ),
+        fault,
+      );
+      const byVersion = new Map<number, Record<string, FileMeta>>();
+      for (const asset of assets) {
+        const files = byVersion.get(Number(asset.version)) ?? {};
+        files[asset.rel_path] = { sha256: asset.sha256, size: Number(asset.size_bytes) };
+        byVersion.set(Number(asset.version), files);
+      }
+      return yield* Effect.forEach(rows, (row) =>
+        versionInfo(row, byVersion.get(Number(row.version_number)) ?? {}),
+      );
+    });
+
+  const commitRows = (input: CommitInput) =>
+    env.store.writeLock.withPermit(
+      db.tx(
+        Effect.gen(function* () {
+          const found = yield* env.store.resolveDraft(input.id);
+          if (found === undefined) {
+            return yield* fault();
+          }
+          const head = asInt(found["latestVersionNumber"]) ?? 0;
+          if (head !== input.expectedHead) {
+            return yield* new ArtifactConflict({
+              message: "The artifact changed since you read it.",
+              head,
+              base: input.expectedHead,
+            });
+          }
+          const next = head + 1;
+          const stamp = isoFromMillis(yield* Clock.currentTimeMillis);
+          const entries = Object.entries(input.files);
+          const sizeBytes = entries.reduce((sum, [, meta]) => sum + meta.size, 0);
+          for (const [path, meta] of entries) {
+            const known = yield* db.get("SELECT 1 AS found FROM content_blobs WHERE sha256 = ?", [
+              meta.sha256,
+            ]);
+            if (known === undefined) {
+              return yield* fault();
+            }
+            yield* db.run(
+              "INSERT INTO draft_assets (draft_id, version, rel_path, sha256, size_bytes," +
+                " mime_type) VALUES (?, ?, ?, ?, ?, ?)",
+              [
+                input.id,
+                next,
+                path,
+                meta.sha256,
+                meta.size,
+                siteTypeOf(path) ?? "application/octet-stream",
+              ],
+            );
+          }
+          yield* insertVersionRow(db, input.id, next, {
+            versionId: newId(),
+            versionNumber: next,
+            createdAt: stamp,
+            fileSize: sizeBytes,
+            fileSha256: null,
+            contentHash: null,
+            filename: null,
+            pageCount: 0,
+            fileCount: entries.length,
+            eventType: "draft.version",
+            msg: input.msg,
+            by: input.by,
+            base: input.base,
+            caps: [...input.caps],
+          });
+          yield* saveDraftRow(db, {
+            ...found,
+            latestVersionNumber: next,
+            fileCount: entries.length,
+            sizeBytes,
+            updatedAt: stamp,
+          });
+          yield* db.run(
+            "UPDATE drafts SET kind = 'site', size_bytes = ?, caps_json = ? WHERE draft_id = ?",
+            [sizeBytes, JSON.stringify(input.caps), input.id],
+          );
+          yield* Effect.forEach(
+            new Set(entries.map(([, meta]) => meta.sha256)),
+            (sha256) => refreshRefCount(db, sha256),
+            { discard: true },
+          );
+          return next;
+        }),
+      ),
+    );
+
+  return {
+    versions: (id) => versionsOf(id),
+    version: (id, n) => Effect.map(versionsOf(id, n), (rows) => rows[0]),
+    readBlob: (sha256) =>
+      Effect.gen(function* () {
+        const stream = yield* Effect.mapError(env.store.blobs.getStream(blobKey(sha256)), fault);
+        return stream === undefined ? undefined : yield* collectBytes(stream);
+      }),
+    commit: (input) =>
+      Effect.gen(function* () {
+        for (const blob of input.blobs) {
+          yield* putBlobOf(env, blob);
+        }
+        const next = yield* commitRows(input).pipe(
+          Effect.catch((error) =>
+            Effect.fail(Predicate.isTagged(error, "ArtifactConflict") ? error : fault()),
+          ),
+        );
+        const created = yield* Effect.mapError(
+          versionsOf(input.id, next),
+          (error): ArtifactFault => error,
+        );
+        const [version] = created;
+        return version === undefined ? yield* fault() : version;
+      }),
+  };
+};
+
+// --- Registry ----------------------------------------------------------------------------------
+
+const registryOf = (env: HostEnv, caller: HostCaller): HostService["registry"] => {
+  const { db } = env.store;
+  const load = (id: string) =>
+    Effect.gen(function* () {
+      const found = yield* Effect.mapError(findArtifact(env, id), fault);
+      return found === undefined ? yield* fault() : found;
+    });
+  return {
+    // Only `resolveFiles` calls this, and only to follow the stored type chain of an artifact the
+    // caller already reached. A type artifact is a base layer, so a turn caller may resolve it;
+    // `access` and `visible` stay bound to the turn's own draft.
+    find: (ref) =>
+      Effect.map(Effect.mapError(findArtifact(env, ref), fault), (found) =>
+        found !== undefined &&
+        (found.artifact.type === "type" || reaches(caller, found.artifact.id))
+          ? found.artifact
+          : undefined,
+      ),
+    create: (input) =>
+      env.store.writeLock
+        .withPermit(
+          db.tx(
+            Effect.gen(function* () {
+              const stamp = isoFromMillis(yield* Clock.currentTimeMillis);
+              let id = newId();
+              while (
+                (yield* db.get("SELECT 1 AS found FROM drafts WHERE draft_id = ?", [id])) !==
+                undefined
+              ) {
+                id = newId();
+              }
+              const fallback =
+                env.auth.defaultVisibility === "link" ? "workspace" : env.auth.defaultVisibility;
+              const visibility = input.visibility ?? fallback;
+              if (!interactiveVisibilities(env).includes(visibility)) {
+                return yield* new ArtifactLimit({
+                  message: `Visibility "${visibility}" is above this server's maximum.`,
+                });
+              }
+              // Under a configured policy the artifact lands in the first workspace the caller
+              // may publish to, as an upload does.
+              const workspace = env.auth.policy.configured
+                ? publishWorkspaces(caller.identity, env.auth)[0]
+                : undefined;
+              const doc: Doc = {
+                ...(workspace === undefined ? {} : { workspace }),
+                draftId: id,
+                slug: null,
+                title: cleanText(input.title) ?? id,
+                filename: null,
+                latestVersionNumber: 0,
+                createdAt: stamp,
+                updatedAt: stamp,
+                publicUrl: "",
+                accountId: input.owner,
+                description: null,
+                kind: "site",
+                mimeType: null,
+                sizeBytes: 0,
+                sha256: null,
+                fileSha256: null,
+                fileCount: 0,
+                entry: "index.html",
+                tags: [],
+                visibility,
+              };
+              yield* saveDraftRow(db, doc);
+              yield* db.run(
+                "UPDATE drafts SET kind = 'site', artifact_type = ?, type_layer = ?, caps_json = '[]'," +
+                  " folder = ? WHERE draft_id = ?",
+                [input.type, input.typeLayer, input.folder, id],
+              );
+              const found = yield* findArtifact(env, id);
+              return found === undefined ? yield* fault() : found.artifact;
+            }),
+          ),
+        )
+        .pipe(Effect.mapError((error) => (error instanceof ArtifactLimit ? error : fault()))),
+    update: (id, patch) =>
+      env.store.writeLock
+        .withPermit(
+          db.tx(
+            Effect.gen(function* () {
+              const { draft } = yield* load(id);
+              if (
+                patch.visibility !== undefined &&
+                !interactiveVisibilities(env).includes(patch.visibility)
+              ) {
+                return yield* new ArtifactLimit({
+                  message: `Visibility "${patch.visibility}" is above this server's maximum.`,
+                });
+              }
+              const stamp = isoFromMillis(yield* Clock.currentTimeMillis);
+              const next: Doc = {
+                ...draft,
+                ...(patch.title === undefined ? {} : { title: cleanText(patch.title) ?? id }),
+                ...(patch.visibility === undefined ? {} : { visibility: patch.visibility }),
+                updatedAt: stamp,
+              };
+              yield* saveDraftRow(db, next);
+              if (patch.folder !== undefined) {
+                yield* db.run("UPDATE drafts SET folder = ? WHERE draft_id = ?", [
+                  patch.folder,
+                  id,
+                ]);
+              }
+              return (yield* load(id)).artifact;
+            }),
+          ),
+        )
+        .pipe(Effect.mapError((error) => (error instanceof ArtifactLimit ? error : fault()))),
+    remove: (id) =>
+      Effect.gen(function* () {
+        const { artifact } = yield* load(id);
+        yield* Effect.mapError(
+          env.store.purgeDraft(env.limits, artifact.owner, artifact.id),
+          fault,
+        );
+      }),
+  };
+};
+
+// --- Host --------------------------------------------------------------------------------------
+
+/** The ports for one caller. */
+export const hostFor = (env: HostEnv, caller: HostCaller): HostService => ({
+  sql: sqlOf(env.store.db),
+  files: filesOf(env),
+  registry: registryOf(env, caller),
+  caller: { principal: caller.identity.accountId, thread: caller.thread },
+  access: (ref) =>
+    Effect.mapError(
+      Effect.gen(function* () {
+        const found = yield* findArtifact(env, ref);
+        // A turn token never sees another artifact: not as a ref, not as a `copy` source.
+        return found === undefined || !reaches(caller, found.artifact.id)
+          ? undefined
+          : yield* accessOf(env, caller, found);
+      }),
+      fault,
+    ),
+  visible: Effect.mapError(
+    Effect.gen(function* () {
+      const rows = yield* env.store.db.all<{ readonly draft_id: string }>(
+        "SELECT draft_id FROM drafts WHERE artifact_type IS NOT NULL AND deleted_at IS NULL" +
+          " AND trashed_at IS NULL ORDER BY rowid LIMIT 5000",
+      );
+      const seen: Array<Access> = [];
+      for (const row of rows) {
+        if (!reaches(caller, row.draft_id)) {
+          continue;
+        }
+        const found = yield* findArtifact(env, row.draft_id);
+        const access = found === undefined ? undefined : yield* accessOf(env, caller, found);
+        if (access !== undefined) {
+          seen.push(access);
+        }
+      }
+      return seen;
+    }),
+    fault,
+  ),
+});
+
+/**
+ * Every cartridge call needs a signed-in caller. An anonymous caller reads as unauthenticated;
+ * a caller from another account is never given a turn token's thread.
+ */
+const authorizeFor = (env: HostEnv, caller: HostCaller | undefined) =>
+  Layer.succeed(
+    Authorize,
+    Authorize.of({
+      authorize: ({ capabilityName }) => {
+        if (caller === undefined || caller.identity.accountId === "anonymous") {
+          return Effect.fail(AuthorizationDenied.refusal(capabilityName, "unauthenticated"));
+        }
+        // A turn token is decided first: the allow-list and a bound draft, nothing else.
+        if (caller.scope === "turn") {
+          return TURN_ALLOWED_TOOLS.has(capabilityName) && caller.boundDraftId !== undefined
+            ? Effect.void
+            : Effect.fail(AuthorizationDenied.refusal(capabilityName, "forbidden"));
+        }
+        // Creating an artifact is publishing: it needs the same right as an upload.
+        return capabilityName === "artifact_create" && !canPublish(caller.identity, env.auth)
+          ? Effect.fail(AuthorizationDenied.refusal(capabilityName, "forbidden"))
+          : Effect.void;
+      },
+    }),
+  );
+
+/** The layers a cartridge capability needs for one request. */
+export const cartridgeLayer = (env: HostEnv, caller: HostCaller | undefined) =>
+  Layer.merge(
+    authorizeFor(env, caller),
+    caller === undefined
+      ? Layer.empty
+      : Layer.succeed(ArtifactHost, ArtifactHost.of(hostFor(env, caller))),
+  );
+
+// --- Destroy -----------------------------------------------------------------------------------
+
+/** The tables and columns a cartridge purge may touch. Nothing else is deletable here. */
+const PURGE_TARGETS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  artifact_docs: ["draft_id", "path"],
+  artifact_state: ["draft_id"],
+  artifact_search: ["draft_id", "path"],
+  artifact_events: ["draft_id"],
+  draft_assets: ["rel_path"],
+};
+
+const purgeFor = (db: Db): RowPurge => {
+  const allowed = (table: string, column: string): boolean =>
+    PURGE_TARGETS[table]?.includes(column) === true;
+  const run = (text: string, params: ReadonlyArray<string>) =>
+    Effect.map(Effect.orDie(db.run(text, params)), (result) => result.changes);
+  const sensitiveSha = (
+    table: string,
+    column: string,
+    where: string,
+    params: ReadonlyArray<string>,
+  ) =>
+    table === "draft_assets"
+      ? Effect.gen(function* () {
+          const rows = yield* Effect.orDie(
+            db.all<{ readonly sha256: string }>(
+              `SELECT DISTINCT sha256 FROM draft_assets WHERE ${column} ${where}`,
+              params,
+            ),
+          );
+          return rows.map((row) => row.sha256);
+        })
+      : Effect.succeed<ReadonlyArray<string>>([]);
+  const withRefresh = (
+    table: string,
+    column: string,
+    where: string,
+    params: ReadonlyArray<string>,
+  ) =>
+    Effect.gen(function* () {
+      const shas = yield* sensitiveSha(table, column, where, params);
+      const removed = yield* run(`DELETE FROM ${table} WHERE ${column} ${where}`, params);
+      yield* Effect.forEach(shas, (sha256) => Effect.orDie(refreshRefCount(db, sha256)), {
+        discard: true,
+      });
+      return removed;
+    });
+  const like = (prefix: string): string =>
+    `${prefix.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_")}%`;
+  return {
+    deleteWhere: (table, column, value) =>
+      allowed(table, column)
+        ? withRefresh(table, column, "= ?", [value])
+        : Effect.die(`A cartridge may not purge ${table}.${column}.`),
+    deleteByPrefix: (table, column, prefix) =>
+      allowed(table, column)
+        ? prefix === ""
+          ? withRefresh(table, column, "IS NOT NULL", [])
+          : withRefresh(table, column, "LIKE ? ESCAPE '\\'", [like(prefix)])
+        : Effect.die(`A cartridge may not purge ${table}.${column}.`),
+  };
+};
+
+/** Destroy a cartridge: delete its rows (never a table). Does nothing unless it is `destroyed`. */
+export const destroyArtifactCartridge = (env: HostEnv, disposition: Disposition) =>
+  Effect.mapError(
+    env.store.db.tx(destroyCartridge(artifactCartridge(disposition), purgeFor(env.store.db))),
+    (): ArtifactFault => fault(),
+  );
+
+// --- Running and refusing ----------------------------------------------------------------------
+
+/** Run one capability for one caller. The input is already decoded against the contract. */
+export const runCapability = (
+  env: HostEnv,
+  caller: HostCaller | undefined,
+  capability: AnyCapability,
+  input: AnyContract["input"]["Type"],
+) =>
+  Effect.provide(capability.handler(input), cartridgeLayer(env, caller)) as Effect.Effect<
+    unknown,
+    unknown
+  >;
+
+/**
+ * The only cartridge tools a draft-bound turn token may call. Listing, search, trash, delete,
+ * share and key tools are not here, so a turn can never reach beyond its own artifact.
+ */
+export const TURN_ALLOWED_TOOLS: ReadonlySet<string> = new Set([
+  "artifact_get",
+  "artifact_versions",
+  "artifact_read_file",
+  "artifact_commit",
+  "artifact_doc_get",
+  "artifact_doc_list",
+  "artifact_doc_put",
+  "artifact_doc_patch",
+]);
+
+/** Run one MCP tool spec for one caller. Authorize and the host ports come from this layer. */
+export const executeMcpTool = (
+  env: HostEnv,
+  caller: HostCaller | undefined,
+  spec: McpToolSpec,
+  args: unknown,
+) =>
+  Effect.provide(spec.execute(args), cartridgeLayer(env, caller)) as Effect.Effect<
+    unknown,
+    unknown
+  >;
+
+/** The MCP tool specs of these capabilities. */
+export const mcpToolSpecs = (
+  capabilities: ReadonlyArray<AnyCapability> = servedCapabilities(),
+): ReadonlyArray<McpToolSpec> => toMcpTools(capabilities);
+
+/** A failure as an HTTP status and JSON body. */
+export interface FailureReply {
+  readonly status: number;
+  readonly body: Readonly<Record<string, unknown>>;
+}
+
+const refusal = (status: number, error: string, extra: Readonly<Record<string, unknown>> = {}) => ({
+  status,
+  body: { ok: false, error, ...extra },
+});
+
+const DENIED_STATUS = { unauthenticated: 401, forbidden: 403, "unknown-fail-closed": 403 } as const;
+
+const isInvalidInput = Schema.is(InvalidInput);
+const isDenied = Schema.is(AuthorizationDenied);
+const isNotFound = Schema.is(ArtifactNotFound);
+const isForbidden = Schema.is(ArtifactForbidden);
+const isConflict = Schema.is(ArtifactConflict);
+const isLimit = Schema.is(ArtifactLimit);
+
+/** The reply for a capability failure. Anything unknown is a 500 with no detail. */
+export const failureReply = (error: unknown): FailureReply => {
+  if (isInvalidInput(error)) {
+    return refusal(400, error.message);
+  }
+  if (isDenied(error)) {
+    return refusal(DENIED_STATUS[error.verdict], error.reason);
+  }
+  if (isNotFound(error)) {
+    return refusal(404, error.message);
+  }
+  if (isForbidden(error)) {
+    return refusal(403, error.message);
+  }
+  if (isConflict(error)) {
+    return refusal(409, "conflict", {
+      message: error.message,
+      ...(error.head === undefined ? {} : { head: error.head }),
+      ...(error.base === undefined ? {} : { base: error.base }),
+      ...(error.rev === undefined ? {} : { rev: error.rev }),
+    });
+  }
+  if (isLimit(error)) {
+    return refusal(422, error.message);
+  }
+  return refusal(500, "Internal error.");
+};
+
+/** Files an `artifact_read_file` result as bytes. */
+export const fileBytes = (encoding: "utf8" | "base64", content: string): Uint8Array =>
+  encoding === "base64"
+    ? new Uint8Array(Buffer.from(content, "base64"))
+    : new TextEncoder().encode(content);

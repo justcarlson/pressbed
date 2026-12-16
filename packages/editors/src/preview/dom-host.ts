@@ -47,16 +47,10 @@ export const makeDomPreviewHost = (doc: Document, options: Options): DomPreviewH
       }
       const frame = createPreviewFrame(doc, attrs.value);
       const listener = new AbortController();
-      frame.addEventListener(
-        "load",
-        () => {
-          // A frame that was released may still fire: only the current one reports.
-          if (frames.get(card.cardId) === frame) {
-            options.onLoad(card.cardId);
-          }
-        },
-        { signal: listener.signal },
-      );
+      // `blank` aborts the signal, so a released frame never reports a load.
+      frame.addEventListener("load", () => options.onLoad(card.cardId), {
+        signal: listener.signal,
+      });
       if (doc.activeElement !== null) {
         focusBefore.set(card.cardId, doc.activeElement);
       }

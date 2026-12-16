@@ -46,8 +46,11 @@ export const makePreviewPool = (concurrency: number = PREVIEW_CONCURRENCY) =>
 
 /** What the machine asks of the page. Each call is idempotent. */
 export interface PreviewHost {
-  /** Make the iframe of `card`. The page reports its load with `LOADED`. */
-  readonly mount: (card: PreviewCard) => Effect.Effect<void>;
+  /**
+   * Make the iframe of `card`. The page reports its load with `LOADED`. It answers `false` when
+   * there is no frame to wait for (the address is refused, or the card has no container).
+   */
+  readonly mount: (card: PreviewCard) => Effect.Effect<boolean>;
   /** Set the frame to `about:blank` and take it out. */
   readonly blank: (cardId: string) => Effect.Effect<void>;
   /** Give the focus back to the page element that had it before the frame loaded. */
@@ -66,7 +69,7 @@ export interface FrameContext {
 
 interface SlotInput {
   readonly card: PreviewCard;
-  readonly parent: { readonly send: (event: { type: "GRANTED" }) => void };
+  readonly parent: { readonly send: (event: { type: "GRANTED" | "PREEMPT" }) => void };
 }
 
 const idle = "#previewFrame.idle";
@@ -74,22 +77,26 @@ const off = "#previewFrame.off";
 
 export const makePreviewFrameMachine = (pool: PreviewPool, host: PreviewHost) => {
   /** The slot: a permit, a mount behind the gate, and then it stays until it is interrupted. */
-  const slotActor = createEffectLogic<never, never, SlotInput, never>({
+  const slotActor = createEffectLogic<void, never, SlotInput, never>({
     id: "slotActor",
     effect: ({ input }) =>
       pool.permits.withPermits(1)(
         Effect.gen(function* () {
-          yield* pool.gate.withPermits(GATE_PERMITS)(
+          const mounted = yield* pool.gate.withPermits(GATE_PERMITS)(
             Effect.uninterruptible(
               host.mount(input.card).pipe(
-                Effect.andThen(
+                Effect.tap((ok) =>
                   Effect.sync(() => {
-                    input.parent.send({ type: "GRANTED" });
+                    input.parent.send({ type: ok ? "GRANTED" : "PREEMPT" });
                   }),
                 ),
               ),
             ),
           );
+          // No frame, no load to wait for: give the slot back at once.
+          if (!mounted) {
+            return;
+          }
           return yield* Effect.never;
         }).pipe(Effect.ensuring(host.blank(input.card.cardId))),
       ),

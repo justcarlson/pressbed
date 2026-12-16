@@ -21,6 +21,7 @@ export const slidesEntryHtml = (bundlePath: string, title = "Slides"): string =>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>${escapeHtml(title)}</title>
+<base href="project/">
 <link rel="stylesheet" href="/_/kit.css">
 <style>${SLIDES_CSS}</style>
 </head>

@@ -7,6 +7,7 @@ export const SLIDES_CSS = `
 html, body { height: 100%; margin: 0; }
 #app, .slides-shell { display: flex; flex-direction: column; height: 100vh; min-height: 0; }
 #slides-host { flex: 1; min-height: 0; display: flex; }
+#bar #hint { position: static; z-index: auto; }
 .slides-app { flex: 1; min-height: 0; display: grid; grid-template-columns: 176px 1fr; grid-template-rows: 1fr auto; }
 #strip { grid-row: 1 / 3; display: flex; flex-direction: column; gap: 8px; padding: 8px; overflow-y: auto; border-right: 1px solid var(--border); background: var(--background); }
 .thumb { position: relative; flex: none; width: 152px; height: 85px; padding: 0; overflow: hidden; border: 2px solid var(--border); border-radius: var(--pb-radius-sm); background: #fff; color: #1d1c19; cursor: pointer; }
@@ -27,6 +28,9 @@ html, body { height: 100%; margin: 0; }
 .slides-app.phone { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
 .slides-app.phone #strip { grid-row: 1; flex-direction: row; border-right: 0; border-bottom: 1px solid var(--border); }
 .slides-app.phone #notes { grid-column: 1; }
+#p-exit { margin-left: auto; min-width: 44px; min-height: 44px; padding: 0 16px; border: 1px solid currentColor; border-radius: var(--pb-radius-sm); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+#player:fullscreen #phud:focus-within { opacity: 1; }
+@media (pointer: coarse) { #player:fullscreen #phud { opacity: 1; } }
 body.shooting #bar, body.shooting #strip, body.shooting #notes, body.shooting #player { display: none !important; }
 body.shooting .slides-app { display: block; }
 body.shooting #stage-wrap { position: fixed; left: 0; top: 0; width: 1280px; height: 720px; overflow: visible; background: none; }

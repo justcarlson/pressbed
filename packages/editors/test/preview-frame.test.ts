@@ -39,6 +39,26 @@ describe("previewFrameAttrs", () => {
       assert.isTrue(Option.isNone(previewFrameAttrs(bad)), bad);
     }
   });
+
+  it("refuses an encoded slash, backslash, NUL, dot segment or malformed escape", () => {
+    for (const bad of [
+      "/s/a%2f..%2f..%2fadmin",
+      "/s/a%2Fb",
+      "/s/a%5cb",
+      "/s/a%5Cb",
+      "/s/a%00b",
+      "/s/%2e%2e/admin",
+      "/s/%2E/x",
+      "/s/a/%2e%2e",
+      "/s/a%",
+      "/s/a%zz",
+      "/s/%c0%af",
+    ]) {
+      assert.isTrue(Option.isNone(previewFrameAttrs(bad)), bad);
+    }
+    // A harmless escape stays allowed.
+    assert.isTrue(Option.isSome(previewFrameAttrs("/s/a%20b/")));
+  });
 });
 
 describe("DomPreviewHost", () => {
@@ -94,6 +114,37 @@ describe("DomPreviewHost", () => {
       assert.deepStrictEqual(sources, ["about:blank"]);
       assert.strictEqual(document.querySelectorAll("iframe").length, 0);
       assert.strictEqual(host.frameCount(), 0);
+    }),
+  );
+
+  it.effect("answers false when it made no frame, and true when a frame exists", () =>
+    Effect.gen(function* () {
+      const { host } = yield* setup;
+      assert.isFalse(yield* host.mount({ cardId: "c1", url: "https://evil.example/" }));
+      assert.isFalse(yield* host.mount({ cardId: "c9", url: "/s/nine/" }));
+      assert.isTrue(yield* host.mount({ cardId: "c2", url: "/s/two/" }));
+      assert.isTrue(yield* host.mount({ cardId: "c2", url: "/s/two/" }));
+      assert.strictEqual(document.querySelectorAll("iframe").length, 1);
+    }),
+  );
+
+  it.effect("reports no load after the frame was released", () =>
+    Effect.gen(function* () {
+      const { host, loads } = yield* setup;
+      yield* host.mount({ cardId: "c1", url: "/s/one/" });
+      const frame = document.querySelector("iframe") as HTMLIFrameElement;
+      frame.dispatchEvent(new Event("load"));
+      assert.deepStrictEqual(loads, ["c1"]);
+      yield* host.blank("c1");
+      // The about:blank load of the released frame, and any late one, report nothing.
+      frame.dispatchEvent(new Event("load"));
+      assert.deepStrictEqual(loads, ["c1"]);
+      // A new frame of the same card reports; the old one still does not.
+      yield* host.mount({ cardId: "c1", url: "/s/one/" });
+      frame.dispatchEvent(new Event("load"));
+      assert.deepStrictEqual(loads, ["c1"]);
+      (document.querySelector("iframe") as HTMLIFrameElement).dispatchEvent(new Event("load"));
+      assert.deepStrictEqual(loads, ["c1", "c1"]);
     }),
   );
 

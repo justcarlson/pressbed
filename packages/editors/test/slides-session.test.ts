@@ -276,6 +276,31 @@ describe("a conflict", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("writes the whole deck, the canvas and every slide, when mine is kept", () =>
+    Effect.gen(function* keeping() {
+      const made = artifact(filesOf(deckOf("<h1>One</h1>", "<h1>Two</h1>")));
+      const opened = yield* open(made);
+
+      type(opened, "<h1>Mine</h1>");
+      made.commit({ [slidePath("Slide-2")]: "<h1>Theirs</h1>" });
+      yield* TestClock.adjust("800 millis");
+      yield* until(() => expect(opened.phase()).toBe("conflict"));
+      const before = made.writes.length;
+
+      opened.session.resolve("mine");
+      yield* until(() => expect(opened.phase()).toBe("idle"));
+      const resolving = made.writes
+        .slice(before)
+        .filter((write) => !write.paths.some((path) => path.endsWith("-mine.html")));
+      expect(resolving).toHaveLength(1);
+      expect(resolving[0]?.paths.slice().sort()).toEqual(
+        [CANVAS_PATH, slidePath("Slide"), slidePath("Slide-2")].sort(),
+      );
+      expect(saved(made, slidePath("Slide"))).toBe("<h1>Mine</h1>");
+      expect(saved(made, slidePath("Slide-2"))).toBe("<h1>Two</h1>");
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("takes the other side, or saves over it on request", () =>
     Effect.gen(function* settling() {
       const made = artifact(filesOf(deckOf("<h1>One</h1>")));

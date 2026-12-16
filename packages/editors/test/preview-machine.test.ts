@@ -15,16 +15,20 @@ import {
 } from "../src/preview/index.ts";
 
 /** A host that only writes down what the machine asked for. */
-const makeHost = () => {
+const makeHost = (refused: ReadonlySet<string> = new Set()) => {
   const live = new Set<string>();
   const log: Array<string> = [];
   const state = { peak: 0 };
   const host: PreviewHost = {
     mount: (card) =>
       Effect.sync(() => {
+        log.push(`mount:${card.cardId}`);
+        if (refused.has(card.cardId)) {
+          return false;
+        }
         live.add(card.cardId);
         state.peak = Math.max(state.peak, live.size);
-        log.push(`mount:${card.cardId}`);
+        return true;
       }),
     blank: (cardId) =>
       Effect.sync(() => {
@@ -117,6 +121,42 @@ describe("PreviewScheduler", () => {
       assert.isFalse(h.log.includes("mount:c6"));
       assert.strictEqual(h.state.peak, 4);
     }).pipe(Effect.scoped),
+  );
+
+  it.effect("gives the slot back when the host cannot mount, so refused cards starve no one", () =>
+    Effect.gen(function* () {
+      const pool = yield* makePreviewPool();
+      const world = makeHost(new Set(["c1", "c2", "c3", "c4"]));
+      const scheduler = yield* makePreviewScheduler(pool, world.host);
+      yield* scheduler.setEnabled(true);
+      for (let index = 1; index <= 6; index += 1) {
+        yield* scheduler.show(card(index));
+      }
+      yield* tick;
+      // Four refused cards held no slot: the other two mounted.
+      assert.deepStrictEqual([...world.live].sort(), ["c5", "c6"]);
+      for (const id of ["c1", "c2", "c3", "c4"]) {
+        assert.strictEqual((yield* scheduler.inspect(id))?.state, "idle");
+      }
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "shows the cards that were shown while the page was hidden when it is visible again",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* harness;
+        yield* h.scheduler.setPageVisible(false);
+        yield* h.scheduler.show(card(1));
+        yield* h.scheduler.show(card(2));
+        yield* tick;
+        assert.strictEqual(h.live.size, 0);
+
+        yield* h.scheduler.setPageVisible(true);
+        yield* tick;
+        assert.deepStrictEqual([...h.live].sort(), ["c1", "c2"]);
+        assert.strictEqual(yield* stateOf(h, "c1"), "engaged.loading");
+      }).pipe(Effect.scoped),
   );
 
   it.effect("frees a slot 4000 ms after its card left the view, not before", () =>

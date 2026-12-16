@@ -8,6 +8,7 @@ import {
   type SlidesReflect,
 } from "../src/slides/controller.ts";
 import { addSlide, setNotes, starterDeck, type Deck } from "../src/slides/deck.ts";
+import { slidesEntryHtml } from "../src/slides/page.ts";
 
 const withBodies = (deck: Deck, bodies: Readonly<Record<string, string>>): Deck => ({
   ...deck,
@@ -150,6 +151,30 @@ describe("present mode", () => {
     expect(playing(host)).toBe(false);
     expect($(host, "#slide").innerHTML).toBe("<h1>Two</h1>");
     expect(reflects.at(-1)).toMatchObject({ playing: false, index: 1 });
+  });
+
+  it("ends with a touch-sized Exit button that has a name, with no keyboard", () => {
+    const { host, controller, reflects } = mount(twoSlides());
+    controller.act("present");
+    const exit = $(host, "#phud #p-exit");
+    expect(exit.tagName).toBe("BUTTON");
+    expect(exit.getAttribute("aria-label")).toBe("Exit presentation");
+    expect(exit.getAttribute("type")).toBe("button");
+    expect(playing(host)).toBe(true);
+    exit.click();
+    expect(playing(host)).toBe(false);
+    expect(reflects.at(-1)).toMatchObject({ playing: false });
+  });
+
+  it("keeps Space and the arrows on the Exit button for the button, and Escape still exits", () => {
+    const { host, controller } = mount(twoSlides());
+    controller.act("present");
+    const exit = $(host, "#p-exit");
+    key(" ", {}, exit);
+    key("ArrowRight", {}, exit);
+    expect(counter(host)).toBe("1 / 2");
+    key("Escape", {}, exit);
+    expect(playing(host)).toBe(false);
   });
 
   it("ignores keys typed in the notes, and keys with a modifier", () => {
@@ -407,6 +432,54 @@ describe("editing a deck", () => {
     expect($(host, '.thumb[data-name="Slide"]').getAttribute("aria-current")).toBe("false");
   });
 
+  it("fits the slide again when the stage box changes with no window resize", () => {
+    const callbacks: Array<() => void> = [];
+    const watched: Array<Element> = [];
+    const disconnect = vi.fn<() => void>();
+    class FakeObserver {
+      constructor(callback: () => void) {
+        callbacks.push(callback);
+      }
+      observe(target: Element): void {
+        watched.push(target);
+      }
+      unobserve(): void {}
+      disconnect(): void {
+        disconnect();
+      }
+    }
+    const original = Object.getOwnPropertyDescriptor(window, "ResizeObserver");
+    Object.defineProperty(window, "ResizeObserver", { value: FakeObserver, configurable: true });
+    cleanups.push(() => {
+      if (original === undefined) {
+        Reflect.deleteProperty(window, "ResizeObserver");
+      } else {
+        Object.defineProperty(window, "ResizeObserver", original);
+      }
+    });
+
+    Object.defineProperty(window, "innerWidth", { value: 594, configurable: true });
+    const { host, controller } = mount(twoSlides());
+    mounted.pop();
+    const wrap = $(host, "#stage-wrap");
+    expect(watched).toContain(wrap);
+    expect(watched).toContain($(host, "#stage"));
+    const before = $(host, "#scaler").style.transform;
+
+    // The toolbar wrapped: the box got shorter. No `resize` event comes with that.
+    Object.defineProperty(wrap, "clientWidth", { value: 594, configurable: true });
+    Object.defineProperty(wrap, "clientHeight", { value: 200, configurable: true });
+    for (const callback of callbacks) {
+      callback();
+    }
+    const after = $(host, "#scaler").style.transform;
+    expect(after).not.toBe(before);
+    expect(after).toBe(`scale(${(200 - 32) / 720})`);
+
+    controller.dispose();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+
   it("fills a phone with the first slide and moves the strip to the top", () => {
     Object.defineProperty(window, "innerWidth", { value: 390, configurable: true });
     const { host } = mount(twoSlides());
@@ -492,5 +565,18 @@ describe("a slide from an artifact is data", () => {
     controller.act("present");
     expect($(host, "#p-title").textContent).toBe("<img src=x onerror=alert(1)>");
     expect($(host, "#p-title").children).toHaveLength(0);
+  });
+});
+
+describe("the entry page", () => {
+  it("resolves slide images against project/ and keeps the hint inside the toolbar", () => {
+    const html = slidesEntryHtml("types/slides.01234567.js", "Talk");
+    // Before the first link, so `img/a.png` in a slide means `project/img/a.png`.
+    const base = html.indexOf('<base href="project/">');
+    expect(base).toBeGreaterThan(html.indexOf("<title>"));
+    expect(base).toBeLessThan(html.indexOf('<link rel="stylesheet"'));
+    expect(html).toContain("#bar #hint { position: static;");
+    expect(html).toContain("#p-exit {");
+    expect(html).toContain('<script src="/_/types/slides.01234567.js"></script>');
   });
 });

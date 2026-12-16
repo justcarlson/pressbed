@@ -18,6 +18,10 @@ export const PREVIEW_FOCUS_GUARD_MS = 250;
 const BASE = "https://preview.invalid";
 const DOT_SEGMENT = /^(?:\.|%2e){1,2}$/iu;
 const PREVIEW_PATH = /^\/s\/[A-Za-z0-9._~%/-]+$/u;
+/** An encoded slash, backslash or NUL would move the path after the server decodes it. */
+const ENCODED_SEPARATOR = /%2f|%5c|%00/iu;
+/** `Option.none` for a malformed escape. */
+const decodePath = Option.liftThrowable((path: string) => decodeURIComponent(path));
 
 /** The exact attributes of a live preview frame. */
 export interface PreviewFrameAttrs {
@@ -35,12 +39,31 @@ export interface PreviewFrameAttrs {
  * scheme, a host, `//`, a backslash, a dot segment and `about:` are all refused.
  */
 export const previewFrameAttrs = (url: string): Option.Option<PreviewFrameAttrs> => {
-  if (!PREVIEW_PATH.test(url) || url.includes("//") || !URL.canParse(url, BASE)) {
+  if (
+    !PREVIEW_PATH.test(url) ||
+    url.includes("//") ||
+    ENCODED_SEPARATOR.test(url) ||
+    !URL.canParse(url, BASE)
+  ) {
     return Option.none();
   }
   const parsed = new URL(url, BASE);
-  const dotted = url.split("/").some((part) => DOT_SEGMENT.test(part));
-  if (parsed.origin !== BASE || !parsed.pathname.startsWith("/s/") || dotted) {
+  // The server decodes the path, so the rules hold for the decoded path too.
+  const decoded = decodePath(parsed.pathname);
+  if (Option.isNone(decoded)) {
+    return Option.none();
+  }
+  const dotted = [...url.split("/"), ...decoded.value.split("/")].some((part) =>
+    DOT_SEGMENT.test(part),
+  );
+  if (
+    parsed.origin !== BASE ||
+    !parsed.pathname.startsWith("/s/") ||
+    !decoded.value.startsWith("/s/") ||
+    decoded.value.includes("//") ||
+    decoded.value.includes("\\") ||
+    dotted
+  ) {
     return Option.none();
   }
   return Option.some({

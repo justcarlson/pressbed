@@ -32,30 +32,48 @@ export const makeDomPreviewHost = (doc: Document, options: Options): DomPreviewH
   const frames = new Map<string, HTMLIFrameElement>();
   const focusBefore = new Map<string, Element>();
 
-  const mount = (card: PreviewCard): Effect.Effect<void> =>
+  /** Ends the `load` listener of a frame. */
+  const listeners = new Map<string, AbortController>();
+
+  const mount = (card: PreviewCard): Effect.Effect<boolean> =>
     Effect.sync(() => {
+      if (frames.has(card.cardId)) {
+        return true;
+      }
       const attrs = previewFrameAttrs(card.url);
       const parent = options.container(card.cardId);
-      if (frames.has(card.cardId) || Option.isNone(attrs) || parent === null) {
-        return;
+      if (Option.isNone(attrs) || parent === null) {
+        return false;
       }
       const frame = createPreviewFrame(doc, attrs.value);
-      frame.addEventListener("load", () => {
-        options.onLoad(card.cardId);
-      });
+      const listener = new AbortController();
+      frame.addEventListener(
+        "load",
+        () => {
+          // A frame that was released may still fire: only the current one reports.
+          if (frames.get(card.cardId) === frame) {
+            options.onLoad(card.cardId);
+          }
+        },
+        { signal: listener.signal },
+      );
       if (doc.activeElement !== null) {
         focusBefore.set(card.cardId, doc.activeElement);
       }
       frames.set(card.cardId, frame);
+      listeners.set(card.cardId, listener);
       parent.append(frame);
+      return true;
     });
 
   const blank = (cardId: string): Effect.Effect<void> =>
     Effect.sync(() => {
+      listeners.get(cardId)?.abort();
+      listeners.delete(cardId);
       const frame = frames.get(cardId);
       if (frame !== undefined) {
-        releasePreviewFrame(frame);
         frames.delete(cardId);
+        releasePreviewFrame(frame);
       }
       focusBefore.delete(cardId);
     });

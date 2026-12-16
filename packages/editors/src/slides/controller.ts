@@ -142,12 +142,19 @@ export const mountSlides = (host: HTMLElement, options: SlidesOptions): SlidesCo
   const hud = make(doc, "div", { id: "phud" });
   const title = make(doc, "span", { id: "p-title" });
   const count = make(doc, "span", { id: "p-count", "aria-live": "polite" });
+  // A phone has no Escape key: the player needs a control that ends it.
+  const exit = make(doc, "button", {
+    type: "button",
+    id: "p-exit",
+    "aria-label": "Exit presentation",
+  });
+  exit.textContent = "Exit";
   const stage = make(doc, "div", { id: "stage" });
   const pscaler = make(doc, "div", { id: "pscaler" });
   const pslide = make(doc, "div", { id: "pslide", class: "slide" });
   scaler.append(slide);
   wrap.append(scaler);
-  hud.append(title, count);
+  hud.append(title, count, exit);
   pscaler.append(pslide);
   stage.append(pscaler);
   player.append(hud, stage);
@@ -370,6 +377,10 @@ export const mountSlides = (host: HTMLElement, options: SlidesOptions): SlidesCo
       return;
     }
     const key = event.key;
+    // On the exit button the keys press the button; only Escape still acts here.
+    if (event.target === exit && key !== "Escape") {
+      return;
+    }
     if (FORWARD.has(key)) {
       go(state.index + 1, true);
     } else if (BACKWARD.has(key)) {
@@ -453,6 +464,17 @@ export const mountSlides = (host: HTMLElement, options: SlidesOptions): SlidesCo
     }
   };
 
+  const onExit = (): void => {
+    stop();
+  };
+
+  // The toolbar can wrap, or the player can open, after the first fit: the boxes change size with
+  // no window resize, so the scale follows the boxes too.
+  const observer =
+    typeof view.ResizeObserver === "function" ? new view.ResizeObserver(onResize) : undefined;
+  observer?.observe(wrap);
+  observer?.observe(stage);
+
   // ---- the editor's own changes
 
   const act = (action: SlidesAction): void => {
@@ -533,6 +555,7 @@ export const mountSlides = (host: HTMLElement, options: SlidesOptions): SlidesCo
   player.addEventListener("pointerdown", onDown);
   player.addEventListener("pointerup", onUp);
   player.addEventListener("pointercancel", onCancel);
+  exit.addEventListener("click", onExit);
   doc.addEventListener("fullscreenchange", onFullscreen);
   view.addEventListener("resize", onResize);
   reflect();
@@ -586,6 +609,8 @@ export const mountSlides = (host: HTMLElement, options: SlidesOptions): SlidesCo
       player.removeEventListener("pointerdown", onDown);
       player.removeEventListener("pointerup", onUp);
       player.removeEventListener("pointercancel", onCancel);
+      exit.removeEventListener("click", onExit);
+      observer?.disconnect();
       doc.removeEventListener("fullscreenchange", onFullscreen);
       view.removeEventListener("resize", onResize);
       app.remove();

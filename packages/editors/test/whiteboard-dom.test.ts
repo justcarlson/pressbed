@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import { boardDbFrom } from "../src/whiteboard/bridge.ts";
 import { type BoardReflect, mountBoard } from "../src/whiteboard/controller.ts";
 import { type Box, boundsOf, fitView } from "../src/whiteboard/geometry.ts";
+import { whiteboardEntryHtml } from "../src/whiteboard/page.ts";
 import type { Shape } from "../src/whiteboard/shapes.ts";
 import { makeBoardStore } from "../src/whiteboard/store.ts";
 import { makeFakeBoard } from "./support/board-db.ts";
@@ -462,6 +463,73 @@ describe("whiteboard: tools and keys", () => {
       assert.strictEqual(node(host, "api").getAttribute("contenteditable"), null);
     }),
   );
+
+  it.effect("takes the pointer only when a drag starts, so a double click can edit a shape", () =>
+    Effect.gen(function* () {
+      const { host, view } = yield* open();
+      const captured = vi.fn<(pointerId: number) => void>();
+      view.setPointerCapture = captured;
+      const api = node(host, "api");
+      // Two quick presses and the double click: a captured pointer would retarget the last one.
+      for (let press = 0; press < 2; press += 1) {
+        api.dispatchEvent(pointer("pointerdown", { clientX: 160, clientY: 60 }));
+        api.dispatchEvent(pointer("pointerup", { clientX: 160, clientY: 60 }));
+      }
+      assert.strictEqual(captured.mock.calls.length, 0);
+      api.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      assert.strictEqual(node(host, "api").getAttribute("contenteditable"), "plaintext-only");
+
+      // A real drag past the floor takes the pointer once, at the first move that counts.
+      const db = node(host, "db");
+      db.dispatchEvent(pointer("pointerdown", { clientX: 480, clientY: 60, pointerId: 2 }));
+      view.dispatchEvent(pointer("pointermove", { clientX: 482, clientY: 60, pointerId: 2 }));
+      assert.strictEqual(captured.mock.calls.length, 0);
+      view.dispatchEvent(pointer("pointermove", { clientX: 540, clientY: 60, pointerId: 2 }));
+      view.dispatchEvent(pointer("pointermove", { clientX: 560, clientY: 60, pointerId: 2 }));
+      assert.deepStrictEqual(captured.mock.calls, [[2]]);
+      view.dispatchEvent(pointer("pointerup", { clientX: 560, clientY: 60, pointerId: 2 }));
+
+      // A pan on the empty board takes it too.
+      view.dispatchEvent(pointer("pointerdown", { clientX: 700, clientY: 500, pointerId: 3 }));
+      view.dispatchEvent(pointer("pointermove", { clientX: 720, clientY: 500, pointerId: 3 }));
+      assert.isTrue(captured.mock.calls.some(([id]) => id === 3));
+    }),
+  );
+
+  it.effect("gives each kind and fill the class that the page's rules paint", () =>
+    Effect.gen(function* () {
+      const { host } = yield* open({
+        n1: { kind: "note", x: 0, y: 0, text: "a" },
+        n2: { kind: "note", x: 0, y: 100, text: "b", fill: "blue" },
+        b1: { kind: "box", x: 200, y: 0, text: "c" },
+        b2: { kind: "box", x: 200, y: 100, text: "d", fill: "yellow" },
+        t1: { kind: "text", x: 400, y: 0, text: "e" },
+        t2: { kind: "text", x: 400, y: 100, text: "f", fill: "pink" },
+      });
+      const classes = (id: string) => node(host, id).className;
+      assert.strictEqual(classes("n1"), "shape note");
+      assert.strictEqual(classes("n2"), "shape note blue");
+      assert.strictEqual(classes("b1"), "shape box white");
+      assert.strictEqual(classes("b2"), "shape box yellow");
+      assert.strictEqual(classes("t1"), "shape text");
+      assert.strictEqual(classes("t2"), "shape text pink");
+    }),
+  );
+
+  it("styles notes, fills and texts over the kit's .shape rule, and keeps the hint in the bar", () => {
+    const html = whiteboardEntryHtml("types/whiteboard.01234567.js");
+    assert.include(html, "#bar #hint{position:static");
+    assert.include(html, ".shape.note{background:#fde68a;color:#1d1c19");
+    assert.include(html, ".shape.text{background:transparent");
+    for (const fill of ["yellow", "blue", "green", "pink", "gray", "white"]) {
+      assert.match(
+        html,
+        new RegExp(`\\.shape\\.${fill}\\{background:#[0-9a-f]{3,6};color:#1d1c19\\}`, "u"),
+      );
+    }
+    // The fills come after the text rule, so a filled text shows its fill.
+    assert.isBelow(html.indexOf(".shape.text{"), html.indexOf(".shape.blue{"));
+  });
 
   it.effect("exposes the view for a picture", () =>
     Effect.gen(function* () {

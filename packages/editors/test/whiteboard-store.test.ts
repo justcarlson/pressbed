@@ -232,6 +232,38 @@ describe("board commands", () => {
       }),
   );
 
+  it.effect("undoing a delete brings back an edit whose write had not landed yet", () =>
+    Effect.gen(function* () {
+      const { board, store } = yield* open();
+      const release = board.hold();
+      const edit = patchCommand(store.shapes(), "api", { text: "Edited" });
+      assert.isDefined(edit);
+      store.dispatch(edit ?? { forward: [], inverse: [] });
+      // The stored document still says "API"; the board already shows "Edited".
+      assert.strictEqual(fieldOf(board.doc("api")?.data, "text"), "API");
+      const command = deleteCommand(store.shapes(), "api", store.raws());
+      const create = command?.inverse.find(
+        (change) => change.op === "create" && change.id === "api",
+      );
+      assert.strictEqual(
+        fieldOf(create && "raw" in create ? create.raw : undefined, "text"),
+        "Edited",
+      );
+      assert.strictEqual(
+        fieldOf(create && "raw" in create ? create.raw : undefined, "extra"),
+        "keep me",
+      );
+      store.dispatch(command ?? { forward: [], inverse: [] });
+      release();
+      yield* settle(store);
+      assert.isUndefined(board.doc("api"));
+      assert.isTrue(store.undo());
+      yield* settle(store);
+      assert.strictEqual(fieldOf(board.doc("api")?.data, "text"), "Edited");
+      assert.strictEqual(fieldOf(board.doc("api")?.data, "extra"), "keep me");
+    }),
+  );
+
   it.effect("removes arrows before the shapes and makes shapes before the arrows", () =>
     Effect.gen(function* () {
       const { store } = yield* open();

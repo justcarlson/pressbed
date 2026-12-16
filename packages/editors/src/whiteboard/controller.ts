@@ -250,7 +250,11 @@ export const mountBoard = (
     const box = boxFor(shape) ?? boxOf(data);
     const fill = fillOf(data);
     const classes = ["shape", data.kind === "note" ? "note" : data.kind];
-    if (fill !== "yellow") {
+    // A note starts yellow and a text starts with no fill: neither needs a class for that.
+    const plain =
+      (data.kind === "note" && fill === "yellow") ||
+      (data.kind === "text" && data.fill === undefined);
+    if (!plain) {
       classes.push(fill);
     }
     if (state.selected === shape.id) {
@@ -488,6 +492,17 @@ export const mountBoard = (
 
   // ---- pointers ----
 
+  /**
+   * Take the pointer only once a drag, resize, stroke or pan really starts. A press that may still
+   * become a double click must keep its own target: a captured pointer retargets the click and the
+   * double click to the board, and a shape could not be edited in a real browser.
+   */
+  const capture = (event: PointerEvent): void => {
+    if (typeof view.setPointerCapture === "function" && Number.isFinite(event.pointerId)) {
+      view.setPointerCapture(event.pointerId);
+    }
+  };
+
   const onDown = (event: PointerEvent): void => {
     if (event.button !== 0) {
       return;
@@ -511,9 +526,6 @@ export const mountBoard = (
     }
     if (pointers.size > 2 || pinch !== undefined) {
       return;
-    }
-    if (typeof view.setPointerCapture === "function" && Number.isFinite(event.pointerId)) {
-      view.setPointerCapture(event.pointerId);
     }
     const id = shapeIdAt(target);
     const shape = id === undefined ? undefined : shapes().get(id);
@@ -563,6 +575,7 @@ export const mountBoard = (
     if (canEdit && state.pen) {
       const spot = worldPoint(event);
       state.gesture = { kind: "draw", points: [round1(spot.x), round1(spot.y)] };
+      capture(event);
       const stroke = svgEl(doc, "path");
       stroke.setAttribute("fill", "none");
       stroke.setAttribute("stroke", "currentColor");
@@ -615,11 +628,15 @@ export const mountBoard = (
     const dx = now.x - gesture.from.x;
     const dy = now.y - gesture.from.y;
     if (gesture.kind === "pan") {
+      capture(event);
       manual();
       applyView({ ...gesture.view, x: gesture.view.x + dx, y: gesture.view.y + dy });
     } else if (gesture.kind === "move") {
       if (!gesture.moved && Math.hypot(dx, dy) < DRAG_MIN) {
         return;
+      }
+      if (!gesture.moved) {
+        capture(event);
       }
       gesture.moved = true;
       state.preview = {
@@ -631,6 +648,7 @@ export const mountBoard = (
       };
       render();
     } else {
+      capture(event);
       state.preview = {
         id: gesture.id,
         box: resized(gesture.box, dx / state.view.zoom, dy / state.view.zoom),
@@ -698,7 +716,12 @@ export const mountBoard = (
   };
 
   const onDouble = (event: MouseEvent): void => {
-    const id = shapeIdAt(isElement(event.target) ? event.target : null);
+    let id = shapeIdAt(isElement(event.target) ? event.target : null);
+    if (id === undefined && typeof doc.elementFromPoint === "function") {
+      // A captured pointer or a layer on top retargets the event: hit-test the point itself.
+      const hit = doc.elementFromPoint(event.clientX, event.clientY);
+      id = shapeIdAt(isElement(hit) ? hit : null);
+    }
     if (id !== undefined) {
       startEditing(id);
     }

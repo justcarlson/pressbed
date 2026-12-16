@@ -331,6 +331,9 @@ export const startSlidesSession = (
           }
           const { version } = head;
           if (choice === "mine") {
+            // The text the machine holds as the server's is from before the other save, so a diff
+            // against it would skip files the other side changed: write the whole deck.
+            stored.yes = false;
             yield* Effect.promise(() => send({ type: "RESOLVE_MINE", version }));
             return;
           }

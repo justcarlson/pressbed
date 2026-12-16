@@ -143,9 +143,12 @@ export const deleteCommand = (
   }
   const make = (shape: Shape): Create => {
     const raw = raws.get(shape.id);
+    // `raw` is the stored document, which may not hold an edit whose write is still on its way.
+    // The shape on the board is newer: lay it over `raw`, so the unknown fields stay and the
+    // edit is not lost when the delete is undone.
     return raw === undefined
       ? { op: "create", id: shape.id, data: shape.data }
-      : { op: "create", id: shape.id, data: shape.data, raw };
+      : { op: "create", id: shape.id, data: shape.data, raw: { ...raw, ...shape.data } };
   };
   const nodes = found.filter((shape) => !isArrow(shape.data)).map(make);
   const arrows = found.filter((shape) => isArrow(shape.data)).map(make);

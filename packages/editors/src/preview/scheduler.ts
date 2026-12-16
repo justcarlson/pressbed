@@ -121,14 +121,24 @@ export const makePreviewScheduler = (
       setPageVisible: (value) =>
         Effect.gen(function* () {
           flags.visible = value;
-          yield* Effect.forEach(
-            [...frames.keys()],
-            (cardId) =>
-              wanted.has(cardId) || !value
-                ? emit(cardId, { type: value ? "SHOW" : "HIDE" })
-                : Effect.void,
-            { discard: true },
-          );
+          if (value && flags.enabled) {
+            // A card shown while the page was hidden has no machine yet: make it now.
+            yield* Effect.forEach(
+              [...wanted.values()],
+              (card) =>
+                Effect.gen(function* () {
+                  const entry = yield* ensure(card);
+                  yield* send(entry.actor, { type: "SHOW" });
+                }),
+              { discard: true },
+            );
+            return;
+          }
+          if (!value) {
+            yield* Effect.forEach([...frames.keys()], (cardId) => emit(cardId, { type: "HIDE" }), {
+              discard: true,
+            });
+          }
         }),
       show: (card) =>
         Effect.gen(function* () {

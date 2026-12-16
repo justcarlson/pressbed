@@ -203,6 +203,40 @@ layer(TestHost.layer(), { buildPerTest: true })("pagination", (it) => {
     }),
   );
 
+  it.effect("keeps a non-default page size in the page link, the fetch and the address", () =>
+    Effect.gen(function* () {
+      const calls = makeCalls();
+      const play = yield* HtmlPlay.make(
+        ManagementApp,
+        props(names(3), { total: 30, hasMore: true, limit: 10 }),
+      ).pipe(
+        Effect.provide(
+          recordingBrowser(calls, (path) =>
+            path.includes("page=2")
+              ? emptyData({
+                  drafts: [{ draftId: "row10", slug: "row10", title: "Draft row10", kind: "doc" }],
+                  total: 30,
+                  offset: 10,
+                  limit: 10,
+                  hasMore: true,
+                })
+              : undefined,
+          ),
+        ),
+      );
+      yield* play.click(HtmlLocator.role("link", { name: /Next page/u }));
+      yield* TestHost.settle;
+      assert.isTrue(
+        calls.fetched.some((path) => path.includes("limit=10") && path.includes("page=2")),
+        calls.fetched.join(" | "),
+      );
+      assert.isTrue(
+        calls.urls.some((path) => path.includes("limit=10") && path.includes("page=2")),
+        calls.urls.join(" | "),
+      );
+    }),
+  );
+
   it.effect("goes back to page 1 when the search changes", () =>
     Effect.gen(function* () {
       const calls = makeCalls();

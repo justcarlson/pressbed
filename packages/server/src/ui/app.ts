@@ -162,9 +162,8 @@ const fetchDashboard = (
     }
     const data = normalizeDashboard(raw);
     cachePut(json, data, epoch);
-    if (nav === "push" && browser.pushUrl !== undefined) yield* browser.pushUrl(page);
-    else if (nav !== "none") yield* browser.replaceUrl(page);
-    return Msg.LoadedDashboard({ data, path: json, background, epoch });
+    // The address bar moves in `LoadedDashboard`, and only if this answer is still the open query.
+    return Msg.LoadedDashboard({ data, path: json, url: page, nav, background, epoch });
   });
 
 const LOAD_ARGS = {
@@ -1045,6 +1044,7 @@ const dataFor = (data: DashboardData, query: DashQuery): DashboardData =>
   withPage(
     {
       ...data,
+      limit: query.limit,
       view: query.view,
       q: query.q,
       sort: query.sort,
@@ -1255,7 +1255,8 @@ const starStep = ($: U, id: string) => {
     PostAction.make({
       path: draftAction(id, draft.favorite ? "unfavorite" : "favorite"),
       csrf: $.props.chrome.csrf,
-      refresh: "none",
+      // Unstarring on Favorites takes a row off the list, so the page may need to step back or fill.
+      refresh: $.model.data.view === "favorites" && draft.favorite ? "fill" : "none",
       previous: $.model.data,
     }),
   );
@@ -1564,10 +1565,15 @@ export const ManagementApp = Html.component({
         requery($, { q: "", tag: "", repo: "" }, { search: "", seq: $.model.seq + 1 }),
       // An answer applies only to the query it was asked for. A quiet refresh also waits for no
       // change to have come after it began.
-      LoadedDashboard: ($, { data, path, background, epoch }) =>
-        path !== jsonOf($.model.data) || (background && epoch !== currentEpoch())
-          ? $.model
-          : $.evolve({ data, confirmedQuery: null, loading: false }),
+      LoadedDashboard: ($, { data, path, url, nav, background, epoch }) => {
+        if (path !== jsonOf($.model.data) || (background && epoch !== currentEpoch())) {
+          return $.model;
+        }
+        const next = $.evolve({ data, confirmedQuery: null, loading: false });
+        return nav === "none" || background
+          ? next
+          : next.run(UpdateUrl.make({ path: url, push: nav === "push" }));
+      },
       ImageFailed: ($, { draftId }) =>
         $.model.brokenImages.includes(draftId)
           ? $.model

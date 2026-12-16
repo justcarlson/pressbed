@@ -729,6 +729,40 @@ describe("adjacent drafts", () => {
     ),
   );
 
+  it.effect("reaches every asset that shares one updated_at, in one stable order", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const ids = yield* publishMany(store, 4);
+        yield* asFiles(store, ids);
+        yield* store.db.run("UPDATE drafts SET updated_at = '2026-06-01T00:00:00Z'", []);
+        const tops: Array<string> = [];
+        for (const id of ids) {
+          const around = yield* store.adjacentDrafts("local", text(id), BASE);
+          if (around.prev === null) tops.push(text(id));
+        }
+        // Exactly one asset has nothing newer, though all four are equally new.
+        assert.strictEqual(tops.length, 1);
+        const down: Array<string> = [tops[0] ?? ""];
+        for (;;) {
+          const around = yield* store.adjacentDrafts("local", down.at(-1) ?? "", BASE);
+          if (around.next === null) break;
+          down.push(around.next.ref);
+          assert.isAtMost(down.length, ids.length, down.join(" "));
+        }
+        assert.deepStrictEqual([...down].sort(), ids.map(text).sort());
+        // Going back up visits the same rows in the opposite order.
+        const up: Array<string> = [down.at(-1) ?? ""];
+        for (;;) {
+          const around = yield* store.adjacentDrafts("local", up.at(-1) ?? "", BASE);
+          if (around.prev === null) break;
+          up.push(around.prev.ref);
+          assert.isAtMost(up.length, ids.length, up.join(" "));
+        }
+        assert.deepStrictEqual(up, [...down].reverse());
+      }),
+    ),
+  );
+
   it.effect("keeps the asset viewer arrows on files, media and sites, never on a doc", () =>
     withStore((store) =>
       Effect.gen(function* () {
@@ -807,8 +841,8 @@ describe("search query plans", () => {
         ] as const) {
           const details = yield* plan(store, neighbourSql(compare, order), [
             "local",
-            "x",
             "2026-01-01",
+            "x",
           ]);
           assert.isTrue(
             details.some((detail) => /SEARCH drafts USING INDEX drafts_acct_asset/u.test(detail)),

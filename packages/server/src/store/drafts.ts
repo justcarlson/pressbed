@@ -507,13 +507,17 @@ interface NeighbourRow {
   readonly kind: string | null;
 }
 
-/** One neighbour lookup, pinned to the partial index of live asset rows (`drafts_acct_asset`). */
+/**
+ * One neighbour lookup, pinned to the partial index of live asset rows (`drafts_acct_asset`).
+ * Rows order by `(updated_at, draft_id)`, so a row with the same `updated_at` still has a side.
+ * Params: account, then the `updated_at` and `draft_id` of the row to step from.
+ */
 export const neighbourSql = (compare: ">" | "<", order: "ASC" | "DESC"): string =>
   "SELECT draft_id, slug, title, kind FROM drafts INDEXED BY drafts_acct_asset" +
   " WHERE COALESCE(account_id, 'local') = ? AND deleted_at IS NULL AND trashed_at IS NULL" +
   " AND archived_at IS NULL AND COALESCE(NULLIF(kind, ''), 'doc') <> 'doc'" +
-  ` AND draft_id <> ? AND updated_at ${compare} ?` +
-  ` ORDER BY updated_at ${order} LIMIT 1`;
+  ` AND (updated_at, draft_id) ${compare} (?, ?)` +
+  ` ORDER BY updated_at ${order}, draft_id ${order} LIMIT 1`;
 
 /** The live drafts just newer and just older than this one, by two indexed lookups. */
 export const adjacentDrafts = (
@@ -533,7 +537,7 @@ export const adjacentDrafts = (
     const base = trimSlash(baseUrl);
     const neighbour = (compare: ">" | "<", order: "ASC" | "DESC") =>
       Effect.map(
-        db.get<NeighbourRow>(neighbourSql(compare, order), [accountId, draftId, here.updated_at]),
+        db.get<NeighbourRow>(neighbourSql(compare, order), [accountId, here.updated_at, draftId]),
         (row): AdjacentDraft | null => {
           if (row === undefined) {
             return null;

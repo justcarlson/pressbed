@@ -1093,6 +1093,8 @@ export interface DashQuery {
   readonly repo: string;
   /** The page of the list, from 1. */
   readonly page: number;
+  /** Rows per page. The default size stays out of URLs. */
+  readonly limit: number;
 }
 
 /** How many drafts one dashboard page holds, and the most a request may ask for. */
@@ -1122,6 +1124,7 @@ export const queryOf = (data: DashboardData): DashQuery => ({
   tag: data.tag,
   repo: data.repo,
   page: pageOf(data),
+  limit: pageSizeOf(data),
 });
 
 export const defaultDirection = (sort: SortName): Direction => (sort === "title" ? "asc" : "desc");
@@ -1152,6 +1155,7 @@ export const dashPath = (
   if (query.group !== "time") params.set("group", query.group);
   if (query.tag !== "") params.set("tag", query.tag);
   if (query.repo !== "") params.set("repo", query.repo);
+  if (query.limit !== DASHBOARD_PAGE) params.set("limit", String(query.limit));
   if (query.page > 1) params.set("page", String(query.page));
   if (format === "json") params.set("format", "json");
   const encoded = params.toString();
@@ -1166,6 +1170,7 @@ export const queryOfPath = (path: string): DashQuery => {
   const sort =
     SORTS.find((name) => SORT_PARAM[name] === sortParam) ?? (q === "" ? "updated" : "relevance");
   const page = Number.parseInt(params.get("page") ?? "1", 10);
+  const limit = Number.parseInt(params.get("limit") ?? "", 10);
   return {
     view: oneOf(params.get("view"), VIEWS, "active"),
     q,
@@ -1175,6 +1180,9 @@ export const queryOfPath = (path: string): DashQuery => {
     tag: params.get("tag") ?? "",
     repo: params.get("repo") ?? "",
     page: Number.isFinite(page) && page > 1 ? page : 1,
+    limit: Number.isFinite(limit)
+      ? Math.min(MAX_DASHBOARD_PAGE, Math.max(1, limit))
+      : DASHBOARD_PAGE,
   };
 };
 

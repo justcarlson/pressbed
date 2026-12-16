@@ -154,6 +154,16 @@ describe("paging helpers", () => {
     assert.strictEqual(queryOfPath("/dashboard?page=0").page, 1);
     assert.strictEqual(queryOfPath("/dashboard?page=nope").page, 1);
   });
+
+  it("dashPath keeps a non-default limit, and queryOfPath reads it back within bounds", () => {
+    assert.strictEqual(dashPath(query({ limit: 24 })), "/dashboard");
+    assert.strictEqual(dashPath(query({ limit: 10, page: 2 })), "/dashboard?limit=10&page=2");
+    assert.strictEqual(queryOfPath("/dashboard?limit=10&page=2").limit, 10);
+    assert.strictEqual(queryOfPath("/dashboard").limit, 24);
+    assert.strictEqual(queryOfPath("/dashboard?limit=nope").limit, 24);
+    assert.strictEqual(queryOfPath("/dashboard?limit=0").limit, 1);
+    assert.strictEqual(queryOfPath("/dashboard?limit=9999").limit, 200);
+  });
 });
 
 describe("answer cache", () => {

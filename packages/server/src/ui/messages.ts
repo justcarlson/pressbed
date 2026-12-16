@@ -241,6 +241,9 @@ export const Msg = UiSchema.TaggedEnum({
   LoadedDashboard: {
     data: DashboardData,
     path: Schema.String,
+    /** The page path for the address bar, set only if the answer still matches the open query. */
+    url: Schema.String,
+    nav: Schema.Literals(["push", "replace", "none"]),
     background: Schema.Boolean,
     epoch: Schema.Number,
   },

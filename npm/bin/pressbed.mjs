@@ -492,18 +492,18 @@ function compareHashed(self, that, hashOf, equivalent) {
   let remaining = 0;
   for (const item of that) {
     const h = hashOf(item);
-    const group2 = groups.get(h);
-    if (group2) group2.push(item);
+    const group3 = groups.get(h);
+    if (group3) group3.push(item);
     else groups.set(h, [item]);
     remaining++;
   }
   outer: for (const item of self) {
-    const group2 = groups.get(hashOf(item));
-    if (group2) {
-      for (let i = 0; i < group2.length; i++) {
-        if (equivalent(item, group2[i])) {
-          group2[i] = group2[group2.length - 1];
-          group2.pop();
+    const group3 = groups.get(hashOf(item));
+    if (group3) {
+      for (let i = 0; i < group3.length; i++) {
+        if (equivalent(item, group3[i])) {
+          group3[i] = group3[group3.length - 1];
+          group3.pop();
           remaining--;
           continue outer;
         }
@@ -1310,7 +1310,7 @@ var init_core = __esm({
         return combine(combine(hash(this.annotations), error2), string(this._tag));
       }
     };
-    causeFromReasons = (reasons) => new CauseImpl(reasons);
+    causeFromReasons = (reasons2) => new CauseImpl(reasons2);
     dedupeReasons = (self, that) => {
       const buckets = /* @__PURE__ */ new Map();
       const out2 = [];
@@ -1334,17 +1334,17 @@ var init_core = __esm({
       } else if (that.reasons.length === 0) {
         return self;
       }
-      const reasons = dedupeReasons(self.reasons, that.reasons);
-      return reasons.length === self.reasons.length && reasons.every((reason, i) => reason === self.reasons[i]) ? self : new CauseImpl(reasons);
+      const reasons2 = dedupeReasons(self.reasons, that.reasons);
+      return reasons2.length === self.reasons.length && reasons2.every((reason, i) => reason === self.reasons[i]) ? self : new CauseImpl(reasons2);
     });
     causeAddInterrupts = (self, interrupts) => {
-      const reasons = self.reasons.slice();
+      const reasons2 = self.reasons.slice();
       for (const reason of interrupts.reasons) {
-        if (isInterruptReason(reason) && !reasons.some((r) => isInterruptReason(r) && r.fiberId === reason.fiberId && r.annotations === reason.annotations)) {
-          reasons.push(reason);
+        if (isInterruptReason(reason) && !reasons2.some((r) => isInterruptReason(r) && r.fiberId === reason.fiberId && r.annotations === reason.annotations)) {
+          reasons2.push(reason);
         }
       }
-      return reasons.length === self.reasons.length ? self : new CauseImpl(reasons);
+      return reasons2.length === self.reasons.length ? self : new CauseImpl(reasons2);
     };
     causeEmpty = /* @__PURE__ */ new CauseImpl([]);
     causeFail = (error2) => new CauseImpl([new Fail(error2)]);
@@ -1707,7 +1707,7 @@ var init_doNotation = __esm({
     bindTo = (map19) => dual(2, (self, name) => map19(self, (a) => ({
       [name]: a
     })));
-    bind = (map19, flatMap11) => dual(3, (self, name, f) => flatMap11(self, (a) => map19(f(a), (b) => ({
+    bind = (map19, flatMap12) => dual(3, (self, name, f) => flatMap12(self, (a) => map19(f(a), (b) => ({
       ...a,
       [name]: b
     }))));
@@ -2258,7 +2258,36 @@ var init_Option = __esm({
 });
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Context.js
-var ServiceTypeId, Service, ServiceProto, ReferenceTypeId, TypeId3, FlattenAfterBaseHits, makeFlat, makeOverlay, applyOverlays, replaceOverlay, flatten2, copyMap, notFound, lookup, overlayLookup, makeUnsafe, Proto, OverlayProto, hasSameCache, isContext, isReference, empty, emptyContext2, make5, add, addUnsafe, getOrUndefined2, getOrUndefinedUnsafe, getUnsafe, get, defaultValueCacheKey, getDefaultValue, shareDefaultValue, getReferenceUnsafe, ServiceNotFoundErrorTypeId, serviceNotFoundError, getOption, merge, mergeAll, Reference;
+var Context_exports = {};
+__export(Context_exports, {
+  Reference: () => Reference,
+  Service: () => Service,
+  ServiceTypeId: () => ServiceTypeId,
+  add: () => add,
+  addOrOmit: () => addOrOmit,
+  addUnsafe: () => addUnsafe,
+  empty: () => empty,
+  get: () => get,
+  getOption: () => getOption,
+  getOrElse: () => getOrElse2,
+  getOrUndefined: () => getOrUndefined2,
+  getOrUndefinedUnsafe: () => getOrUndefinedUnsafe,
+  getReferenceUnsafe: () => getReferenceUnsafe,
+  getUnsafe: () => getUnsafe,
+  hasSameCache: () => hasSameCache,
+  isContext: () => isContext,
+  isKey: () => isKey,
+  isReference: () => isReference,
+  isServiceNotFoundError: () => isServiceNotFoundError,
+  make: () => make5,
+  makeUnsafe: () => makeUnsafe,
+  merge: () => merge,
+  mergeAll: () => mergeAll,
+  omit: () => omit,
+  pick: () => pick,
+  shareDefaultValue: () => shareDefaultValue
+});
+var ServiceTypeId, Service, ServiceProto, ReferenceTypeId, TypeId3, FlattenAfterBaseHits, makeFlat, makeOverlay, applyOverlays, replaceOverlay, flatten2, copyMap, withFlat, notFound, lookup, overlayLookup, makeUnsafe, Proto, OverlayProto, hasSameCache, isContext, isKey, isReference, empty, emptyContext2, make5, add, addUnsafe, addOrOmit, getOrElse2, getOrUndefined2, getOrUndefinedUnsafe, getUnsafe, get, defaultValueCacheKey, getDefaultValue, shareDefaultValue, getReferenceUnsafe, ServiceNotFoundErrorTypeId, isServiceNotFoundError, serviceNotFoundError, getOption, merge, mergeAll, pick, omit, Reference;
 var init_Context = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Context.js"() {
     init_Effectable();
@@ -2381,6 +2410,11 @@ var init_Context = __esm({
       if (!self._flat) applyOverlays(map19, self.overlay);
       return map19;
     };
+    withFlat = (self, f) => {
+      const map19 = copyMap(self);
+      f(map19);
+      return makeFlat(void 0, map19, self.maxDepth);
+    };
     notFound = /* @__PURE__ */ Symbol();
     lookup = (self, key5) => {
       const impl = self;
@@ -2447,6 +2481,7 @@ var init_Context = __esm({
     });
     hasSameCache = (self, that) => self.cacheRoot === that.cacheRoot;
     isContext = (u) => hasProperty(u, TypeId3);
+    isKey = (u) => hasProperty(u, ServiceTypeId);
     isReference = (u) => !!u[ReferenceTypeId];
     empty = () => emptyContext2;
     emptyContext2 = /* @__PURE__ */ makeUnsafe(/* @__PURE__ */ new Map());
@@ -2470,6 +2505,12 @@ var init_Context = __esm({
         parent: impl.overlay
       }, impl.depth + 1, impl.maxDepth);
     };
+    addOrOmit = /* @__PURE__ */ dual(3, (self, key5, service4) => service4._tag === "None" ? omit(key5)(self) : add(self, key5, service4.value));
+    getOrElse2 = /* @__PURE__ */ dual(3, (self, key5, orElse6) => {
+      const value3 = lookup(self, key5.key);
+      if (value3 !== notFound) return value3;
+      return isReference(key5) ? getDefaultValue(key5) : orElse6();
+    });
     getOrUndefined2 = /* @__PURE__ */ dual(2, (self, key5) => getOrUndefinedUnsafe(self, key5.key));
     getOrUndefinedUnsafe = (self, key5) => {
       const value3 = lookup(self, key5);
@@ -2485,20 +2526,21 @@ var init_Context = __esm({
     });
     get = getUnsafe;
     defaultValueCacheKey = "~effect/Context/defaultValue";
-    getDefaultValue = (ref2) => {
-      if (defaultValueCacheKey in ref2) {
-        return ref2[defaultValueCacheKey];
+    getDefaultValue = (ref3) => {
+      if (defaultValueCacheKey in ref3) {
+        return ref3[defaultValueCacheKey];
       }
-      return ref2[defaultValueCacheKey] = ref2.defaultValue();
+      return ref3[defaultValueCacheKey] = ref3.defaultValue();
     };
-    shareDefaultValue = (ref2, shared) => Object.defineProperty(ref2, defaultValueCacheKey, {
+    shareDefaultValue = (ref3, shared) => Object.defineProperty(ref3, defaultValueCacheKey, {
       get: shared
     });
-    getReferenceUnsafe = (self, ref2) => {
-      const value3 = lookup(self, ref2.key);
-      return value3 === notFound ? getDefaultValue(ref2) : value3;
+    getReferenceUnsafe = (self, ref3) => {
+      const value3 = lookup(self, ref3.key);
+      return value3 === notFound ? getDefaultValue(ref3) : value3;
     };
     ServiceNotFoundErrorTypeId = "~effect/Context/ServiceNotFoundError";
+    isServiceNotFoundError = (u) => hasProperty(u, ServiceNotFoundErrorTypeId);
     serviceNotFoundError = (service4) => {
       const error2 = Object.assign(new Error(`Service not found${service4.key ? `: ${service4.key}` : ""}`), {
         key: service4.key
@@ -2558,6 +2600,26 @@ var init_Context = __esm({
       }
       return makeUnsafe(map19);
     };
+    pick = (...services) => (self) => {
+      if (services.length <= 1) {
+        const map19 = /* @__PURE__ */ new Map();
+        if (services.length === 1) {
+          const key5 = services[0].key;
+          const value3 = lookup(self, key5);
+          if (value3 !== notFound) map19.set(key5, value3);
+        }
+        return makeFlat(void 0, map19, self.maxDepth);
+      }
+      const keep = new Set(services.map((key5) => key5.key));
+      return withFlat(self, (map19) => map19.forEach((_, key5) => {
+        if (!keep.has(key5)) map19.delete(key5);
+      }));
+    };
+    omit = (...keys5) => (self) => withFlat(self, (map19) => {
+      for (let i = 0; i < keys5.length; i++) {
+        map19.delete(keys5[i].key);
+      }
+    });
     Reference = Service;
   }
 });
@@ -2580,7 +2642,7 @@ var init_count = __esm({
 });
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Result.js
-var succeed2, fail2, try_, isResult2, isFailure2, isSuccess2, mapError, map2, match2, getOrElse2, getOrThrowWith2, getOrThrow2, flatMap2, all2;
+var succeed2, fail2, try_, isResult2, isFailure2, isSuccess2, mapError, map2, match2, getOrElse3, getOrThrowWith2, getOrThrow2, flatMap2, all2;
 var init_Result = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Result.js"() {
     init_Function();
@@ -2613,7 +2675,7 @@ var init_Result = __esm({
       onFailure,
       onSuccess
     }) => isFailure2(self) ? onFailure(self.failure) : onSuccess(self.success));
-    getOrElse2 = /* @__PURE__ */ dual(2, (self, onFailure) => isFailure2(self) ? onFailure(self.failure) : self.success);
+    getOrElse3 = /* @__PURE__ */ dual(2, (self, onFailure) => isFailure2(self) ? onFailure(self.failure) : self.success);
     getOrThrowWith2 = /* @__PURE__ */ dual(2, (self, onFailure) => {
       if (isSuccess2(self)) {
         return self.success;
@@ -3949,15 +4011,15 @@ var init_Array = __esm({
       return out2;
     };
     countBy = /* @__PURE__ */ dual(2, (self, f) => {
-      let count = 0;
+      let count2 = 0;
       const as5 = fromIterable2(self);
       for (let i = 0; i < as5.length; i++) {
         const a = as5[i];
         if (f(a, i)) {
-          count++;
+          count2++;
         }
       }
-      return count;
+      return count2;
     });
   }
 });
@@ -4632,17 +4694,17 @@ var init_Duration = __esm({
       const minutes2 = a % bigintNanosPerHour / bigintNanosPerMinute;
       const seconds2 = a % bigintNanosPerMinute / bigint1e9;
       const fraction = a % bigint1e9;
-      let time = "";
-      if (hours2 !== bigint0) time += `${hours2}H`;
-      if (minutes2 !== bigint0) time += `${minutes2}M`;
+      let time2 = "";
+      if (hours2 !== bigint0) time2 += `${hours2}H`;
+      if (minutes2 !== bigint0) time2 += `${minutes2}M`;
       if (fraction !== bigint0) {
-        time += `${seconds2}.${fraction.toString().padStart(9, "0").replace(/0+$/, "")}S`;
+        time2 += `${seconds2}.${fraction.toString().padStart(9, "0").replace(/0+$/, "")}S`;
       } else if (seconds2 !== bigint0) {
-        time += `${seconds2}S`;
+        time2 += `${seconds2}S`;
       }
       let out2 = n < bigint0 ? "-P" : "P";
       if (days2 !== bigint0) out2 += `${days2}D`;
-      if (time !== "") out2 += `T${time}`;
+      if (time2 !== "") out2 += `T${time2}`;
       return some3(out2 === "P" ? "PT0S" : out2);
     };
     DURATION_ISO_REGEXP = /^([+-])?P(?!$)(?:(\d+)W)?(?:(\d+)D)?(?:T(?!$)(?:(\d+)(?:[.,](\d{1,9}))?H)?(?:(\d+)(?:[.,](\d{1,9}))?M)?(?:(\d+)(?:[.,](\d{1,9}))?S)?)?$/;
@@ -5162,9 +5224,9 @@ var init_tracer = __esm({
       let cache2;
       return () => {
         if (cache2 !== void 0) return cache2;
-        const trace2 = stack();
-        if (!trace2) return void 0;
-        const lines2 = trace2.split("\n");
+        const trace3 = stack();
+        if (!trace3) return void 0;
+        const lines2 = trace3.split("\n");
         if (lines2[line2] !== void 0) {
           cache2 = lines2[line2].trim();
           return cache2;
@@ -5179,7 +5241,7 @@ var init_tracer = __esm({
 function interruptChildrenPatch() {
   fiberMiddleware.interruptChildren ??= fiberInterruptChildren;
 }
-var Interrupt, makeInterruptReason, causeInterrupt, hasFails, findFail, findError, findErrorOption, hasDies, causeElectDefects, findRecoverableError, findDie, findDefect, hasInterrupts, findInterrupt, causeFilterInterruptors, causeInterruptors, emptySet, hasInterruptsOnly, reasonAnnotations, causeAnnotations, causeMap, causeSquash, causePrettyErrors, causePrettyError, causePrettyMessage, locationRegExp, cleanErrorStack, addStackAnnotations, interruptCauseStack, currentStackTrace, causePretty, renderPrettyError, renderErrorCause, FiberTypeId, fiberVariance, nextFiberId, AsyncResource, captureAsyncContext, getCurrentFiber, FiberImpl, deriveFiberContextCache, makeFiberContextCache, deferredInterruptCont, maxInlineSteps, fiberMiddleware, fiberStackAnnotations, fiberInterruptChildren, fiberAwait, fiberAwaitAll, fiberJoin, fiberJoinAll, fiberInterrupt, fiberInterruptAs, fiberInterruptAll, succeed3, failCause, fail3, sync, suspend, fromOption3, fromResult, fromNullishOr3, yieldNowWith, yieldNow, succeedSome, succeedNone, transposeOption, failCauseSync, die, failSync, void_2, try_2, promise, tryPromise, withFiberId, fiber, fiberId, callbackOptions, asyncFinalizer, callback, callbackNoSignal, never, gen2, fnBody, fnUntraced, defineFunctionLength, fnStackCleaner, fn, makeFn, fnUntracedEager, fromIteratorEagerUnsafe, fromIteratorUnsafe, as2, evaluateCont, OnSuccessProto, ContImpl, returnPayload, succeedPayload, continuationMarksStack, mapCont, andThenCont, tapCont, tapEffectCont, asSome, flip2, andThen2, tap2, asVoid2, sandbox, raceAll, raceAllFirst, interruptRaceLosers, race, raceFirst, flatMap4, matchCauseEffectEager, effectIsExit, flatMapEager, flatten5, map5, mapEager, mapErrorEager, mapBothEager, catchEager, exitInterrupt, exitIsSuccess, exitFilterSuccess, exitFilterValue, exitIsFailure, exitFilterFailure, exitFilterCause, exitFindError, exitFindDefect, exitHasInterrupts, exitHasDies, exitHasFails, exitVoid, exitMap, exitMapError, exitMapBoth, exitAs, exitZipRight, exitMatch, exitAsVoid, exitAsVoidAll, exitGetSuccess, exitGetCause, exitFindErrorOption, service, serviceOption, serviceOptional, updateContext, updateService, updateServiceScoped, context, getContext, contextWith, setContext, provideContext, provideService, provideServiceImpl, provideServiceEffect, zip2, zipWith3, filterOrFail, when, replicate2, replicateEffect, forever2, catchCause, catchCauseUnary, OnFailureProto, OnFailureImpl, catchCauseIf, catchCauseFilter, catch_, catchNoSuchElement, catchDefect, tapCause, tapCauseIf, tapCauseFilter, tapError, tapErrorTag, tapDefect, catchIf, catchFilter, catchTag, catchTags, catchReason, catchReasons, unwrapReason, mapError2, mapBoth, orDie, orElseSucceed, firstSuccessOf, eventually, ignoreCauseLogger, ignore, ignoreCause, option, result, matchCauseEffect, OnSuccessAndFailureProto, OnSuccessAndFailureImpl, matchSuccess, makeMatch, MatchImpl, MatchCauseImpl, matchCause, matchEffect, match5, matchEager, matchCauseEager, exit, exitPrimitive, isFailure3, isSuccess3, delay, timeoutOrElse, timeoutErrorFromDuration, timeout, timeoutOption, timed, ScopeTypeId, ScopeCloseableTypeId, scopeTag, scopeClose, scopeCloseUnsafe, runFinalizer, combineFinalizerCause, scopeCloseFinalizers, scopeForkUnsafe, scopeAddFinalizerExit, scopeAddFinalizer, scopeAddFinalizerUnsafe, scopeRemoveFinalizerUnsafe, scopeMakeUnsafe, makeScope, constScopeEmpty, scope, provideScope, scoped, scopedWith, acquireRelease, addFinalizer, OnExitImpl, onExitPrimitive, onExitUnsafe, onExit, ensuring, onExitIf, onExitFilter, onError, onErrorIf, onErrorFilter, onInterrupt, acquireUseRelease, acquireDisposable, cachedInvalidateWithTTL, infiniteTTL, makeCachedUnsafe, cachedWithTTL, cached, interrupt, uninterruptible, setInterruptible, setInterruptibleTrue, setInterruptibleFalse, setFiberInterruptible, fiberEnterUninterruptibleUnsafe, interruptible, uninterruptibleMask, interruptibleMask, abortSignal, all3, partition3, reduce3, validate, findFirst4, findFirstLoop, findFirstFilter, findFirstFilterLoop, whileLoop, forEach2, head2, arrayValues, noArgs, forEachSequential, resolveConcurrency, iterateEager, iterateConcurrentImpl, iterateConcurrent, forEachConcurrent, filterOrElse, filterMapOrElse, filterMapOrFail, filter5, filterMap4, filterMapEffect, Do3, bindTo4, bind4, let_4, forkChild, forkUnsafe, forkDetach, awaitAllChildren, fiberScopeFinalizer, forkIn, forkScoped, runFiber, runForkWith, fiberRunIn, runFork, runCallbackWith, runCallback, runPromiseExitWith, runPromiseExit, runPromiseWith, runPromise, runSyncExitWith, runSyncExit, runSyncWith, runSync, succeedTrue, succeedFalse, LatchTypeId, Latch, makeLatchUnsafe, makeLatch, tracer, withTracer, withTracerEnabled, withTracerTiming, bigint02, NoopSpanProto, noopSpan, filterDisablePropagation, makeSpanUnsafe, makeSpan, makeSpanScoped, withSpanScoped, provideSpanStackFrame, spanAnnotations, spanLinks, linkSpans, endSpanUnsafe, endSpan, useSpan, provideParentSpan, withParentSpan, withSpan, withSpanAndFrame, annotateSpans, annotateCurrentSpan, currentSpan, currentParentSpan, ClockRef, MAX_TIMER_MILLIS, ClockImpl, nanosPerMilli, monotonicNowNanos, wallTimeNanos, clockWith, sleep, currentTimeMillis, TimeoutErrorTypeId, isTimeoutError, TimeoutError, IllegalArgumentErrorTypeId, isIllegalArgumentError, IllegalArgumentError, ExceededCapacityErrorTypeId, isExceededCapacityError, ExceededCapacityError, AsyncFiberErrorTypeId, isAsyncFiberError, AsyncFiberError, UnknownErrorTypeId, isUnknownError, UnknownError, ConsoleRef, logLevelToOrder, LogLevelOrder, isLogLevelGreaterThan, CurrentLoggers, LogToStderr, annotateLogsScoped, LoggerTypeId, LoggerProto, loggerMake, formatLabel, formatLogSpan, logWithLevel, colors, logLevelColors, defaultDateFormat, defaultLogger, tracerLogger, undefined_, withErrorReporting, reportCauseUnsafe;
+var Interrupt, makeInterruptReason, causeInterrupt, hasFails, findFail, findError, findErrorOption, hasDies, causeElectDefects, findRecoverableError, findDie, findDefect, hasInterrupts, findInterrupt, causeFilterInterruptors, causeInterruptors, emptySet, hasInterruptsOnly, reasonAnnotations, causeAnnotations, causeMap, causeSquash, causePrettyErrors, causePrettyError, causePrettyMessage, locationRegExp, cleanErrorStack, addStackAnnotations, interruptCauseStack, currentStackTrace, causePretty, renderPrettyError, renderErrorCause, FiberTypeId, fiberVariance, nextFiberId, AsyncResource, captureAsyncContext, getCurrentFiber, FiberImpl, deriveFiberContextCache, makeFiberContextCache, deferredInterruptCont, maxInlineSteps, fiberMiddleware, fiberStackAnnotations, fiberInterruptChildren, fiberAwait, fiberAwaitAll, fiberJoin, fiberJoinAll, fiberInterrupt, fiberInterruptAs, fiberInterruptAll, succeed3, failCause, fail3, sync, suspend, fromOption3, fromResult, fromNullishOr3, yieldNowWith, yieldNow, succeedSome, succeedNone, transposeOption, failCauseSync, die, failSync, void_2, try_2, promise, tryPromise, withFiberId, fiber, fiberId, callbackOptions, asyncFinalizer, callback, callbackNoSignal, never, gen2, fnBody, fnUntraced, defineFunctionLength, fnStackCleaner, fn, makeFn, fnUntracedEager, fromIteratorEagerUnsafe, fromIteratorUnsafe, as2, evaluateCont, OnSuccessProto, ContImpl, returnPayload, succeedPayload, continuationMarksStack, mapCont, andThenCont, tapCont, tapEffectCont, asSome, flip2, andThen2, tap2, asVoid2, sandbox, raceAll, raceAllFirst, interruptRaceLosers, race, raceFirst, flatMap4, matchCauseEffectEager, effectIsExit, flatMapEager, flatten5, map5, mapEager, mapErrorEager, mapBothEager, catchEager, exitInterrupt, exitIsSuccess, exitFilterSuccess, exitFilterValue, exitIsFailure, exitFilterFailure, exitFilterCause, exitFindError, exitFindDefect, exitHasInterrupts, exitHasDies, exitHasFails, exitVoid, exitMap, exitMapError, exitMapBoth, exitAs, exitZipRight, exitMatch, exitAsVoid, exitAsVoidAll, exitGetSuccess, exitGetCause, exitFindErrorOption, service, serviceOption, serviceOptional, updateContext, updateService, updateServiceScoped, context, getContext, contextWith, setContext, provideContext, provideService, provideServiceImpl, provideServiceEffect, zip2, zipWith3, filterOrFail, when, replicate2, replicateEffect, forever2, catchCause, catchCauseUnary, OnFailureProto, OnFailureImpl, catchCauseIf, catchCauseFilter, catch_, catchNoSuchElement, catchDefect, tapCause, tapCauseIf, tapCauseFilter, tapError, tapErrorTag, tapDefect, catchIf, catchFilter, catchTag, catchTags, catchReason, catchReasons, unwrapReason, mapError2, mapBoth, orDie, orElseSucceed, firstSuccessOf, eventually, ignoreCauseLogger, ignore, ignoreCause, option, result, matchCauseEffect, OnSuccessAndFailureProto, OnSuccessAndFailureImpl, matchSuccess, makeMatch, MatchImpl, MatchCauseImpl, matchCause, matchEffect, match5, matchEager, matchCauseEager, exit, exitPrimitive, isFailure3, isSuccess3, delay, timeoutOrElse, timeoutErrorFromDuration, timeout, timeoutOption, timed, ScopeTypeId, ScopeCloseableTypeId, scopeTag, scopeClose, scopeCloseUnsafe, runFinalizer, combineFinalizerCause, scopeCloseFinalizers, scopeForkUnsafe, scopeAddFinalizerExit, scopeAddFinalizer, scopeAddFinalizerUnsafe, scopeRemoveFinalizerUnsafe, scopeMakeUnsafe, makeScope, constScopeEmpty, scope, provideScope, scoped, scopedWith, acquireRelease, addFinalizer, OnExitImpl, onExitPrimitive, onExitUnsafe, onExit, ensuring, onExitIf, onExitFilter, onError, onErrorIf, onErrorFilter, onInterrupt, acquireUseRelease, acquireDisposable, cachedInvalidateWithTTL, infiniteTTL, makeCachedUnsafe, cachedWithTTL, cached, interrupt, uninterruptible, setInterruptible, setInterruptibleTrue, setInterruptibleFalse, setFiberInterruptible, fiberEnterUninterruptibleUnsafe, interruptible, uninterruptibleMask, interruptibleMask, abortSignal, all3, partition3, reduce3, validate, findFirst4, findFirstLoop, findFirstFilter, findFirstFilterLoop, whileLoop, forEach2, head2, arrayValues, noArgs, forEachSequential, resolveConcurrency, iterateEager, iterateConcurrentImpl, iterateConcurrent, forEachConcurrent, filterOrElse, filterMapOrElse, filterMapOrFail, filter5, filterMap4, filterMapEffect, Do3, bindTo4, bind4, let_4, forkChild, forkUnsafe, forkDetach, awaitAllChildren, fiberScopeFinalizer, forkIn, forkScoped, runFiber, runForkWith, fiberRunIn, runFork, runCallbackWith, runCallback, runPromiseExitWith, runPromiseExit, runPromiseWith, runPromise, runSyncExitWith, runSyncExit, runSyncWith, runSync, succeedTrue, succeedFalse, LatchTypeId, Latch, makeLatchUnsafe, makeLatch, tracer, withTracer, withTracerEnabled, withTracerTiming, bigint02, NoopSpanProto, noopSpan, filterDisablePropagation, makeSpanUnsafe, makeSpan, makeSpanScoped, withSpanScoped, provideSpanStackFrame, spanAnnotations, spanLinks, linkSpans, endSpanUnsafe, endSpan, useSpan, provideParentSpan, withParentSpan, withSpan, withSpanAndFrame, annotateSpans, annotateCurrentSpan, currentSpan, currentParentSpan, ClockRef, MAX_TIMER_MILLIS, ClockImpl, nanosPerMilli, monotonicNowNanos, wallTimeNanos, clockWith, sleep, currentTimeMillis, currentTimeNanos, monotonicTimeNanos, TimeoutErrorTypeId, isTimeoutError, TimeoutError, IllegalArgumentErrorTypeId, isIllegalArgumentError, IllegalArgumentError, ExceededCapacityErrorTypeId, isExceededCapacityError, ExceededCapacityError, AsyncFiberErrorTypeId, isAsyncFiberError, AsyncFiberError, UnknownErrorTypeId, isUnknownError, UnknownError, ConsoleRef, logLevelToOrder, LogLevelOrder, isLogLevelGreaterThan, CurrentLoggers, LogToStderr, annotateLogsScoped, LoggerTypeId, LoggerProto, loggerMake, formatLabel, formatLogSpan, logWithLevel, colors, logLevelColors, defaultDateFormat, defaultLogger, tracerLogger, undefined_, withErrorReporting, reportCauseUnsafe;
 var init_effect = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/internal/effect.js"() {
     init_Array();
@@ -5504,8 +5566,8 @@ ${prefix}}`;
       get currentDispatcher() {
         return this._dispatcher ??= this.cache.scheduler.makeDispatcher();
       }
-      getRef(ref2) {
-        return getReferenceUnsafe(this.context, ref2);
+      getRef(ref3) {
+        return getReferenceUnsafe(this.context, ref3);
       }
       addObserver(cb) {
         if (this._exit) {
@@ -5724,8 +5786,8 @@ ${prefix}}`;
         this.cache = cache2;
       }
       get currentSpanLocal() {
-        const span2 = this.cache.span;
-        return span2?._tag === "Span" ? span2 : void 0;
+        const span3 = this.cache.span;
+        return span3?._tag === "Span" ? span3 : void 0;
       }
     };
     deriveFiberContextCache = (previous, context3) => {
@@ -7253,9 +7315,9 @@ ${prefix}}`;
                 try {
                   if (terminal) {
                     if (exit3._tag === "Failure") {
-                      const reasons = exit3.cause.reasons.filter((reason) => reason._tag !== "Interrupt");
-                      if (reasons.length > 0) {
-                        const cause = causeFromReasons(reasons);
+                      const reasons2 = exit3.cause.reasons.filter((reason) => reason._tag !== "Interrupt");
+                      if (reasons2.length > 0) {
+                        const cause = causeFromReasons(reasons2);
                         terminal = exitFailCause(terminal._tag === "Failure" ? causeElectDefects(causeCombine(terminal.cause, cause)) : cause);
                       }
                     }
@@ -7453,8 +7515,8 @@ ${prefix}}`;
       const runFork3 = runForkWith(context3);
       return (effect2, options3) => {
         const fiber3 = runFork3(effect2, options3);
-        return new Promise((resolve16) => {
-          fiber3.addObserver((exit3) => resolve16(exit3));
+        return new Promise((resolve17) => {
+          fiber3.addObserver((exit3) => resolve17(exit3));
         });
       };
     };
@@ -7604,16 +7666,16 @@ ${prefix}}`;
       }
     };
     noopSpan = (options3) => Object.assign(Object.create(NoopSpanProto), options3);
-    filterDisablePropagation = (span2) => {
-      if (!span2) return none2();
-      return get(span2.annotations, DisablePropagation) ? span2._tag === "Span" ? filterDisablePropagation(getOrUndefined(span2.parent)) : none2() : some3(span2);
+    filterDisablePropagation = (span3) => {
+      if (!span3) return none2();
+      return get(span3.annotations, DisablePropagation) ? span3._tag === "Span" ? filterDisablePropagation(getOrUndefined(span3.parent)) : none2() : some3(span3);
     };
     makeSpanUnsafe = (fiber3, name, options3) => {
       const disablePropagation = !fiber3.cache.tracerEnabled || options3?.annotations && get(options3.annotations, DisablePropagation);
       const parent = options3?.parent !== void 0 ? some3(options3.parent) : options3?.root ? none2() : filterDisablePropagation(fiber3.cache.span);
-      let span2;
+      let span3;
       if (disablePropagation) {
-        span2 = noopSpan({
+        span3 = noopSpan({
           name,
           parent,
           annotations: add(options3?.annotations ?? empty(), DisablePropagation, true)
@@ -7626,7 +7688,7 @@ ${prefix}}`;
         const linksFromEnv = fiber3.getRef(TracerSpanLinks);
         const level = options3?.level ?? fiber3.getRef(CurrentTraceLevel);
         const links = options3?.links !== void 0 ? [...linksFromEnv, ...options3.links] : linksFromEnv.length === 0 ? [] : linksFromEnv.slice();
-        span2 = tracer3.span({
+        span3 = tracer3.span({
           name,
           parent,
           annotations: options3?.annotations ?? empty(),
@@ -7637,23 +7699,23 @@ ${prefix}}`;
           sampled: options3?.sampled ?? (isSome2(parent) && parent.value.sampled === false ? false : !isLogLevelGreaterThan(fiber3.getRef(MinimumTraceLevel), level))
         });
         for (const key5 in annotationsFromEnv) {
-          span2.attribute(key5, annotationsFromEnv[key5]);
+          span3.attribute(key5, annotationsFromEnv[key5]);
         }
         if (options3?.attributes !== void 0) {
           for (const key5 in options3.attributes) {
-            span2.attribute(key5, options3.attributes[key5]);
+            span3.attribute(key5, options3.attributes[key5]);
           }
         }
       }
-      return span2;
+      return span3;
     };
     makeSpan = (name, options3) => withFiber((fiber3) => succeed3(makeSpanUnsafe(fiber3, name, options3)));
     makeSpanScoped = (name, options3) => uninterruptible(withFiber((fiber3) => {
       const scope3 = getUnsafe(fiber3.context, scopeTag);
-      const span2 = makeSpanUnsafe(fiber3, name, options3 ?? {});
+      const span3 = makeSpanUnsafe(fiber3, name, options3 ?? {});
       const clock2 = fiber3.getRef(ClockRef);
       const timingEnabled = fiber3.getRef(TracerTimingEnabled);
-      return as2(scopeAddFinalizerExit(scope3, (exit3) => endSpan(span2, exit3, clock2, timingEnabled)), span2);
+      return as2(scopeAddFinalizerExit(scope3, (exit3) => endSpan(span3, exit3, clock2, timingEnabled)), span3);
     }));
     withSpanScoped = function() {
       const dataFirst = typeof arguments[0] !== "string";
@@ -7661,9 +7723,9 @@ ${prefix}}`;
       const options3 = addSpanStackTrace(dataFirst ? arguments[2] : arguments[1]);
       if (dataFirst) {
         const self = arguments[0];
-        return flatMap4(makeSpanScoped(name, options3), (span2) => withParentSpan(self, span2, options3));
+        return flatMap4(makeSpanScoped(name, options3), (span3) => withParentSpan(self, span3, options3));
       }
-      return (self) => flatMap4(makeSpanScoped(name, options3), (span2) => withParentSpan(self, span2, options3));
+      return (self) => flatMap4(makeSpanScoped(name, options3), (span3) => withParentSpan(self, span3, options3));
     };
     provideSpanStackFrame = (name, stack) => {
       stack = typeof stack === "function" ? stack : constUndefined;
@@ -7675,52 +7737,52 @@ ${prefix}}`;
     };
     spanAnnotations = TracerSpanAnnotations;
     spanLinks = TracerSpanLinks;
-    linkSpans = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, span2, attributes = {}) => {
-      const spans = Array.isArray(span2) ? span2 : [span2];
-      const links = spans.map((span3) => ({
-        span: span3,
+    linkSpans = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, span3, attributes = {}) => {
+      const spans = Array.isArray(span3) ? span3 : [span3];
+      const links = spans.map((span4) => ({
+        span: span4,
         attributes
       }));
       return updateService(self, TracerSpanLinks, (current) => [...current, ...links]);
     });
-    endSpanUnsafe = (span2, exit3, clock2, timingEnabled) => {
-      if (span2.status._tag === "Ended") return;
-      span2.end(timingEnabled ? clock2.currentTimeNanosUnsafe() : bigint02, exit3);
+    endSpanUnsafe = (span3, exit3, clock2, timingEnabled) => {
+      if (span3.status._tag === "Ended") return;
+      span3.end(timingEnabled ? clock2.currentTimeNanosUnsafe() : bigint02, exit3);
     };
-    endSpan = (span2, exit3, clock2, timingEnabled) => sync(() => endSpanUnsafe(span2, exit3, clock2, timingEnabled));
+    endSpan = (span3, exit3, clock2, timingEnabled) => sync(() => endSpanUnsafe(span3, exit3, clock2, timingEnabled));
     useSpan = (name, ...args2) => {
       const options3 = args2.length === 1 ? void 0 : args2[0];
       const evaluate3 = args2[args2.length - 1];
       return withFiber((fiber3) => {
-        const span2 = makeSpanUnsafe(fiber3, name, options3);
+        const span3 = makeSpanUnsafe(fiber3, name, options3);
         const clock2 = fiber3.getRef(ClockRef);
         const timingEnabled = fiber3.getRef(TracerTimingEnabled);
-        onExitUnsafe(fiber3, (exit3) => endSpan(span2, exit3, clock2, timingEnabled));
-        return evaluate3(span2);
+        onExitUnsafe(fiber3, (exit3) => endSpan(span3, exit3, clock2, timingEnabled));
+        return evaluate3(span3);
       });
     };
     provideParentSpan = /* @__PURE__ */ provideService(ParentSpan);
     withParentSpan = function() {
       const dataFirst = isEffect(arguments[0]);
-      const span2 = dataFirst ? arguments[1] : arguments[0];
+      const span3 = dataFirst ? arguments[1] : arguments[0];
       let options3 = dataFirst ? arguments[2] : arguments[1];
       let provideStackFrame = identity;
-      if (span2._tag === "Span") {
+      if (span3._tag === "Span") {
         options3 = addSpanStackTrace(options3);
-        provideStackFrame = provideSpanStackFrame(span2.name, options3?.captureStackTrace);
+        provideStackFrame = provideSpanStackFrame(span3.name, options3?.captureStackTrace);
       }
       if (dataFirst) {
-        return provideParentSpan(provideStackFrame(arguments[0]), span2);
+        return provideParentSpan(provideStackFrame(arguments[0]), span3);
       }
-      return (self) => provideParentSpan(provideStackFrame(self), span2);
+      return (self) => provideParentSpan(provideStackFrame(self), span3);
     };
     withSpan = function() {
       const dataFirst = typeof arguments[0] !== "string";
       const name = dataFirst ? arguments[1] : arguments[0];
       const captured = addSpanStackTrace(arguments[2]).captureStackTrace;
       const stack = typeof captured === "function" ? captured : constUndefined;
-      const frame = (parent, span2) => ({
-        name: span2.name,
+      const frame = (parent, span3) => ({
+        name: span3.name,
         stack,
         parent
       });
@@ -7732,16 +7794,16 @@ ${prefix}}`;
       return (self, ...args2) => withSpanAndFrame(self, name, fnArg ? fnArg(...args2) : options3, frame);
     };
     withSpanAndFrame = (self, name, options3, frame) => withFiber((fiber3) => {
-      const span2 = makeSpanUnsafe(fiber3, name, options3);
+      const span3 = makeSpanUnsafe(fiber3, name, options3);
       const clock2 = fiber3.getRef(ClockRef);
       const timingEnabled = fiber3.getRef(TracerTimingEnabled);
       const context3 = fiber3.context;
       onExitUnsafe(fiber3, (exit3) => {
         fiber3.setContext(context3);
-        if (fiber3.cache.tracerContext) return endSpan(span2, exit3, clock2, timingEnabled);
-        endSpanUnsafe(span2, exit3, clock2, timingEnabled);
+        if (fiber3.cache.tracerContext) return endSpan(span3, exit3, clock2, timingEnabled);
+        endSpanUnsafe(span3, exit3, clock2, timingEnabled);
       });
-      fiber3.setContext(add(add(context3, ParentSpan, span2), CurrentStackFrame, frame(fiber3.cache.stackFrame, span2)));
+      fiber3.setContext(add(add(context3, ParentSpan, span3), CurrentStackFrame, frame(fiber3.cache.stackFrame, span3)));
       return self;
     });
     annotateSpans = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (effect2, ...args2) => updateService(effect2, TracerSpanAnnotations, (annotations2) => {
@@ -7759,21 +7821,21 @@ ${prefix}}`;
       return newAnnotations;
     }));
     annotateCurrentSpan = (...args2) => withFiber((fiber3) => {
-      const span2 = fiber3.currentSpanLocal;
-      if (span2 && span2.status._tag !== "Ended") {
+      const span3 = fiber3.currentSpanLocal;
+      if (span3 && span3.status._tag !== "Ended") {
         if (args2.length === 1) {
           for (const [key5, value3] of Object.entries(args2[0])) {
-            span2.attribute(key5, value3);
+            span3.attribute(key5, value3);
           }
         } else {
-          span2.attribute(args2[0], args2[1]);
+          span3.attribute(args2[0], args2[1]);
         }
       }
       return void_2;
     });
     currentSpan = /* @__PURE__ */ withFiber((fiber3) => {
-      const span2 = fiber3.currentSpanLocal;
-      return span2 ? succeed3(span2) : fail3(new NoSuchElementError());
+      const span3 = fiber3.currentSpanLocal;
+      return span3 ? succeed3(span3) : fail3(new NoSuchElementError());
     });
     currentParentSpan = /* @__PURE__ */ serviceOptional(ParentSpan);
     ClockRef = /* @__PURE__ */ Reference("effect/Clock", {
@@ -7845,6 +7907,8 @@ ${prefix}}`;
     clockWith = (f) => withFiber((fiber3) => f(fiber3.getRef(ClockRef)));
     sleep = (duration) => clockWith((clock2) => clock2.sleep(fromInputUnsafe(duration)));
     currentTimeMillis = /* @__PURE__ */ clockWith((clock2) => clock2.currentTimeMillis);
+    currentTimeNanos = /* @__PURE__ */ clockWith((clock2) => clock2.currentTimeNanos);
+    monotonicTimeNanos = /* @__PURE__ */ clockWith((clock2) => clock2.monotonicTimeNanos);
     TimeoutErrorTypeId = "~effect/Cause/TimeoutError";
     isTimeoutError = (u) => hasProperty(u, TimeoutErrorTypeId);
     TimeoutError = class extends (/* @__PURE__ */ TaggedError("TimeoutError")) {
@@ -8056,8 +8120,8 @@ ${prefix}}`;
       const now2 = date.getTime();
       const spans = fiber3.getRef(CurrentLogSpans);
       let spanString = "";
-      for (const span2 of spans) {
-        spanString += ` ${formatLogSpan(span2, now2)}`;
+      for (const span3 of spans) {
+        spanString += ` ${formatLogSpan(span3, now2)}`;
       }
       const annotations2 = fiber3.getRef(CurrentLogAnnotations);
       if (Object.keys(annotations2).length > 0) {
@@ -8075,8 +8139,8 @@ ${prefix}}`;
     }) => {
       const clock2 = fiber3.getRef(ClockRef);
       const annotations2 = fiber3.getRef(CurrentLogAnnotations);
-      const span2 = fiber3.cache.span;
-      if (span2 === void 0 || span2._tag === "ExternalSpan" || span2.status._tag === "Ended") return;
+      const span3 = fiber3.cache.span;
+      if (span3 === void 0 || span3._tag === "ExternalSpan" || span3.status._tag === "Ended") return;
       const attributes = {};
       for (const [key5, value3] of Object.entries(annotations2)) {
         assignProperty(attributes, key5, value3);
@@ -8086,7 +8150,7 @@ ${prefix}}`;
       if (cause.reasons.length > 0) {
         attributes["effect.cause"] = causePretty(cause);
       }
-      span2.event(toStringUnknown(Array.isArray(message) && message.length === 1 ? message[0] : message), clock2.currentTimeNanosUnsafe(), attributes);
+      span3.event(toStringUnknown(Array.isArray(message) && message.length === 1 ? message[0] : message), clock2.currentTimeNanosUnsafe(), attributes);
     });
     undefined_ = /* @__PURE__ */ succeed3(void 0);
     withErrorReporting = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, options3) => onError(self, (cause) => withFiber((fiber3) => {
@@ -8363,12 +8427,13 @@ var init_Deferred = __esm({
 });
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/References.js
-var CurrentLogAnnotations2, CurrentLogSpans2, MinimumLogLevel2, TracerEnabled2, TracerTimingEnabled2;
+var CurrentLogAnnotations2, CurrentLogSpans2, CurrentStackFrame2, MinimumLogLevel2, TracerEnabled2, TracerTimingEnabled2;
 var init_References = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/References.js"() {
     init_references();
     CurrentLogAnnotations2 = CurrentLogAnnotations;
     CurrentLogSpans2 = CurrentLogSpans;
+    CurrentStackFrame2 = CurrentStackFrame;
     MinimumLogLevel2 = MinimumLogLevel;
     TracerEnabled2 = TracerEnabled;
     TracerTimingEnabled2 = TracerTimingEnabled;
@@ -8391,7 +8456,54 @@ var init_Scope = __esm({
 });
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Layer.js
-var TypeId7, MemoMapTypeId, makeMemoMapEntry, memoMapObserve, isLayer, LayerProto, fromBuildUnsafe, fromBuild, fromBuildMemo, MemoMapImpl, makeMemoMapUnsafe, forkMemoMapUnsafe, CurrentMemoMap, buildWithMemoMap, buildWithScope, succeed5, succeedContext, effect, effectImpl, effectContext, mergeAllEffect, mergeAll2, provideWith, provide2, provideMerge;
+var Layer_exports = {};
+__export(Layer_exports, {
+  CurrentMemoMap: () => CurrentMemoMap,
+  build: () => build,
+  buildWithMemoMap: () => buildWithMemoMap,
+  buildWithScope: () => buildWithScope,
+  catch: () => catch_2,
+  catchCause: () => catchCause2,
+  catchTag: () => catchTag2,
+  effect: () => effect,
+  effectContext: () => effectContext,
+  effectDiscard: () => effectDiscard,
+  empty: () => empty5,
+  flatMap: () => flatMap5,
+  forkMemoMap: () => forkMemoMap,
+  forkMemoMapUnsafe: () => forkMemoMapUnsafe,
+  fresh: () => fresh,
+  fromBuild: () => fromBuild,
+  fromBuildMemo: () => fromBuildMemo,
+  isLayer: () => isLayer,
+  launch: () => launch,
+  makeMemoMap: () => makeMemoMap,
+  makeMemoMapUnsafe: () => makeMemoMapUnsafe,
+  merge: () => merge2,
+  mergeAll: () => mergeAll2,
+  mock: () => mock,
+  orDie: () => orDie2,
+  parentSpan: () => parentSpan,
+  provide: () => provide2,
+  provideMerge: () => provideMerge,
+  satisfiesErrorType: () => satisfiesErrorType,
+  satisfiesServicesType: () => satisfiesServicesType,
+  satisfiesSuccessType: () => satisfiesSuccessType,
+  span: () => span2,
+  succeed: () => succeed5,
+  succeedContext: () => succeedContext,
+  suspend: () => suspend2,
+  sync: () => sync2,
+  syncContext: () => syncContext,
+  tap: () => tap3,
+  tapCause: () => tapCause2,
+  tapError: () => tapError2,
+  unwrap: () => unwrap,
+  updateService: () => updateService2,
+  withParentSpan: () => withParentSpan2,
+  withSpan: () => withSpan2
+});
+var TypeId7, MemoMapTypeId, makeMemoMapEntry, memoMapObserve, isLayer, LayerProto, fromBuildUnsafe, fromBuild, fromBuildMemo, MemoMapImpl, makeMemoMapUnsafe, forkMemoMapUnsafe, makeMemoMap, forkMemoMap, CurrentMemoMap, buildWithMemoMap, build, buildWithScope, succeed5, succeedContext, empty5, sync2, syncContext, effect, effectImpl, effectContext, effectDiscard, suspend2, unwrapKey, unwrap, mergeAllEffect, mergeAll2, merge2, provideWith, provide2, provideMerge, flatMap5, tap3, tapError2, tapCause2, orDie2, catch_2, catchTag2, catchCause2, updateService2, fresh, launch, mock, mockImpl, makeUnimplemented, StreamTypeId, ChannelTypeId, satisfiesSuccessType, satisfiesErrorType, satisfiesServicesType, span2, parentSpan, withSpan2, withParentSpan2, provideSpanStackFrame2;
 var init_Layer = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Layer.js"() {
     init_Context();
@@ -8399,9 +8511,13 @@ var init_Layer = __esm({
     init_Function();
     init_core();
     init_effect();
+    init_stackTraceLimit();
+    init_tracer();
     init_Pipeable();
     init_Predicate();
+    init_References();
     init_Scope();
+    init_Tracer();
     TypeId7 = "~effect/Layer";
     MemoMapTypeId = "~effect/Layer/MemoMap";
     makeMemoMapEntry = (memoMap, layer12) => {
@@ -8434,17 +8550,17 @@ var init_Layer = __esm({
         return pipeArguments(this, arguments);
       }
     };
-    fromBuildUnsafe = (build) => {
+    fromBuildUnsafe = (build2) => {
       const self = Object.create(LayerProto);
-      self.build = build;
+      self.build = build2;
       return self;
     };
-    fromBuild = (build) => fromBuildUnsafe((memoMap, scope3) => {
+    fromBuild = (build2) => fromBuildUnsafe((memoMap, scope3) => {
       const layerScope = forkUnsafe2(scope3);
-      return onExit(build(memoMap, layerScope), (exit3) => exit3._tag === "Failure" ? close(layerScope, exit3) : void_2);
+      return onExit(build2(memoMap, layerScope), (exit3) => exit3._tag === "Failure" ? close(layerScope, exit3) : void_2);
     });
-    fromBuildMemo = (build) => {
-      const self = fromBuild((memoMap, scope3) => memoMap.getOrElseMemoize(self, scope3, build));
+    fromBuildMemo = (build2) => {
+      const self = fromBuild((memoMap, scope3) => memoMap.getOrElseMemoize(self, scope3, build2));
       return self;
     };
     MemoMapImpl = class {
@@ -8453,9 +8569,9 @@ var init_Layer = __esm({
       }
       parent;
       fresh;
-      constructor(parent, fresh) {
+      constructor(parent, fresh2) {
         this.parent = parent;
-        this.fresh = fresh;
+        this.fresh = fresh2;
       }
       map = /* @__PURE__ */ new Map();
       get(layer12, scope3) {
@@ -8467,17 +8583,17 @@ var init_Layer = __esm({
         if (this.fresh?.has(layer12)) return void 0;
         return this.parent?.get(layer12, scope3);
       }
-      getOrElseMemoize(layer12, scope3, build) {
+      getOrElseMemoize(layer12, scope3, build2) {
         return suspend(() => {
           let deferred;
           return onExitPrimitive(suspend(() => {
             const existing = this.get(layer12, scope3);
             if (existing) return existing;
             const entry = makeMemoMapEntry(this, layer12);
-            if (!memoMapObserve(entry, scope3)) return build(this, scope3);
+            if (!memoMapObserve(entry, scope3)) return build2(this, scope3);
             deferred = entry.deferred;
             this.map.set(layer12, entry);
-            return build(this, entry.scope);
+            return build2(this, entry.scope);
           }), (exit3) => {
             if (deferred) doneUnsafe(deferred, exit3);
           });
@@ -8486,6 +8602,8 @@ var init_Layer = __esm({
     };
     makeMemoMapUnsafe = () => new MemoMapImpl();
     forkMemoMapUnsafe = (parent, options3) => new MemoMapImpl(parent, options3?.fresh ? new Set(options3.fresh) : void 0);
+    makeMemoMap = /* @__PURE__ */ sync(makeMemoMapUnsafe);
+    forkMemoMap = (parent, options3) => sync(() => forkMemoMapUnsafe(parent, options3));
     CurrentMemoMap = class _CurrentMemoMap extends (/* @__PURE__ */ Service()("effect/Layer/CurrentMemoMap")) {
       static forkOrCreate(self, options3) {
         const current = getOrUndefined2(self, _CurrentMemoMap);
@@ -8493,6 +8611,7 @@ var init_Layer = __esm({
       }
     };
     buildWithMemoMap = /* @__PURE__ */ dual(3, (self, memoMap, scope3) => provideService(map5(suspend(() => self.build(memoMap, scope3)), add(CurrentMemoMap, memoMap)), CurrentMemoMap, memoMap));
+    build = (self) => withFiber((fiber3) => buildWithMemoMap(self, CurrentMemoMap.forkOrCreate(fiber3.context), getUnsafe(fiber3.context, Scope)));
     buildWithScope = /* @__PURE__ */ dual(2, (self, scope3) => withFiber((fiber3) => buildWithMemoMap(self, CurrentMemoMap.forkOrCreate(fiber3.context), scope3)));
     succeed5 = function() {
       if (arguments.length === 1) {
@@ -8501,6 +8620,14 @@ var init_Layer = __esm({
       return succeedContext(make5(arguments[0], arguments[1]));
     };
     succeedContext = (context3) => fromBuildUnsafe(constant(succeed3(context3)));
+    empty5 = /* @__PURE__ */ succeedContext(/* @__PURE__ */ empty());
+    sync2 = function() {
+      if (arguments.length === 1) {
+        return (evaluate3) => syncContext(() => make5(arguments[0], evaluate3()));
+      }
+      return syncContext(() => make5(arguments[0], arguments[1]()));
+    };
+    syncContext = (evaluate3) => fromBuildMemo(constant(sync(evaluate3)));
     effect = function() {
       if (arguments.length === 1) {
         return (effect2) => effectImpl(arguments[0], effect2);
@@ -8509,6 +8636,10 @@ var init_Layer = __esm({
     };
     effectImpl = (service4, effect2) => effectContext(map5(effect2, (value3) => make5(service4, value3)));
     effectContext = (effect2) => fromBuildMemo((_, scope3) => provide(effect2, scope3));
+    effectDiscard = (effect2) => effectContext(as2(effect2, empty()));
+    suspend2 = (evaluate3) => fromBuildMemo((memoMap, scope3) => suspend(() => evaluate3().build(memoMap, scope3)));
+    unwrapKey = /* @__PURE__ */ Service("effect/Layer/unwrap");
+    unwrap = (self) => flatMap5(effect(unwrapKey)(self), get(unwrapKey));
     mergeAllEffect = (layers, memoMap, scope3) => {
       const parentScope = forkUnsafe2(scope3, "parallel");
       return forEach2(layers, (layer12) => layer12.build(memoMap, forkUnsafe2(parentScope, "sequential")), {
@@ -8516,18 +8647,127 @@ var init_Layer = __esm({
       }).pipe(map5((context3) => mergeAll(...context3)));
     };
     mergeAll2 = (...layers) => fromBuildMemo((memoMap, scope3) => mergeAllEffect(layers, memoMap, scope3));
+    merge2 = /* @__PURE__ */ dual(2, (self, that) => mergeAll2(self, ...Array.isArray(that) ? that : [that]));
     provideWith = (self, that, f) => fromBuildMemo((memoMap, scope3) => flatMap4(Array.isArray(that) ? mergeAllEffect(that, memoMap, scope3) : that.build(memoMap, scope3), (context3) => self.build(memoMap, scope3).pipe(provideContext(context3), map5((merged) => f(merged, context3)))));
     provide2 = /* @__PURE__ */ dual(2, (self, that) => provideWith(self, that, identity));
     provideMerge = /* @__PURE__ */ dual(2, (self, that) => provideWith(self, that, (self2, that2) => merge(that2, self2)));
+    flatMap5 = /* @__PURE__ */ dual(2, (self, f) => fromBuild((memoMap, scope3) => flatMap4(self.build(memoMap, scope3), (context3) => f(context3).build(memoMap, scope3))));
+    tap3 = /* @__PURE__ */ dual(2, (self, f) => fromBuild((memoMap, scope3) => flatMap4(self.build(memoMap, scope3), (context3) => provide(as2(f(context3), context3), scope3))));
+    tapError2 = /* @__PURE__ */ dual(2, (self, f) => fromBuild((memoMap, scope3) => catch_(self.build(memoMap, scope3), (error2) => provide(andThen2(f(error2), fail3(error2)), scope3))));
+    tapCause2 = /* @__PURE__ */ dual(2, (self, f) => fromBuild((memoMap, scope3) => catchCause(self.build(memoMap, scope3), (cause) => provide(andThen2(f(cause), failCause(cause)), scope3))));
+    orDie2 = (self) => fromBuildUnsafe((memoMap, scope3) => orDie(self.build(memoMap, scope3)));
+    catch_2 = /* @__PURE__ */ dual(2, (self, onError5) => fromBuildUnsafe((memoMap, scope3) => catch_(self.build(memoMap, scope3), (e) => onError5(e).build(memoMap, scope3))));
+    catchTag2 = /* @__PURE__ */ dual(3, (self, k, f) => fromBuildUnsafe((memoMap, scope3) => catchTag(self.build(memoMap, scope3), k, (error2) => f(error2).build(memoMap, scope3))));
+    catchCause2 = /* @__PURE__ */ dual(2, (self, onError5) => fromBuildUnsafe((memoMap, scope3) => catchCause(self.build(memoMap, scope3), (cause) => onError5(cause).build(memoMap, scope3))));
+    updateService2 = /* @__PURE__ */ dual(3, (layer12, service4, f) => provide2(layer12, effect(service4, map5(service4, f))));
+    fresh = (self) => fromBuildUnsafe((_, scope3) => self.build(makeMemoMapUnsafe(), scope3));
+    launch = (self) => scoped(andThen2(build(self), never));
+    mock = function() {
+      if (arguments.length === 1) {
+        return (implementation) => mockImpl(arguments[0], implementation);
+      }
+      return mockImpl(arguments[0], arguments[1]);
+    };
+    mockImpl = (service4, implementation) => succeed5(service4)(new Proxy({
+      ...implementation
+    }, {
+      get(target, prop, _receiver) {
+        if (prop in target) {
+          return target[prop];
+        }
+        const prevLimit = getStackTraceLimit();
+        setStackTraceLimit(2);
+        const error2 = new Error(`${service4.key}: Unimplemented method "${prop.toString()}"`);
+        setStackTraceLimit(prevLimit);
+        error2.name = "UnimplementedError";
+        return makeUnimplemented(error2);
+      },
+      has: constTrue
+    }));
+    makeUnimplemented = (error2) => {
+      const dead = Object.assign(die(error2), {
+        [StreamTypeId]: StreamTypeId,
+        channel: {
+          [ChannelTypeId]: ChannelTypeId,
+          transform: () => succeed3(dead),
+          pipe() {
+            return pipeArguments(this, arguments);
+          }
+        },
+        [ChannelTypeId]: ChannelTypeId,
+        transform: () => succeed3(dead)
+      });
+      function unimplemented() {
+        return dead;
+      }
+      Object.assign(unimplemented, dead);
+      Object.setPrototypeOf(unimplemented, Object.getPrototypeOf(dead));
+      return unimplemented;
+    };
+    StreamTypeId = "~effect/Stream";
+    ChannelTypeId = "~effect/Channel";
+    satisfiesSuccessType = () => (layer12) => layer12;
+    satisfiesErrorType = () => (layer12) => layer12;
+    satisfiesServicesType = () => (layer12) => layer12;
+    span2 = (name, options3) => {
+      options3 = addSpanStackTrace(options3);
+      return effect(ParentSpan, options3?.onEnd ? tap2(makeSpanScoped(name, options3), (span3) => addFinalizer((exit3) => options3.onEnd(span3, exit3))) : makeSpanScoped(name, options3));
+    };
+    parentSpan = (span3) => succeedContext(ParentSpan.context(span3));
+    withSpan2 = function() {
+      const dataFirst = typeof arguments[0] !== "string";
+      const name = dataFirst ? arguments[1] : arguments[0];
+      const options3 = addSpanStackTrace(dataFirst ? arguments[2] : arguments[1]);
+      if (dataFirst) {
+        const self = arguments[0];
+        return unwrap(map5(options3?.onEnd !== void 0 ? tap2(makeSpanScoped(name, options3), (span3) => addFinalizer((exit3) => options3.onEnd(span3, exit3))) : makeSpanScoped(name, options3), (span3) => withParentSpan2(self, span3, options3)));
+      }
+      return (self) => unwrap(map5(options3?.onEnd !== void 0 ? tap2(makeSpanScoped(name, options3), (span3) => addFinalizer((exit3) => options3.onEnd(span3, exit3))) : makeSpanScoped(name, options3), (span3) => withParentSpan2(self, span3, options3)));
+    };
+    withParentSpan2 = function() {
+      const dataFirst = isLayer(arguments[0]);
+      const span3 = dataFirst ? arguments[1] : arguments[0];
+      let options3 = dataFirst ? arguments[2] : arguments[1];
+      let provideStackFrame = identity;
+      if (span3._tag === "Span") {
+        options3 = addSpanStackTrace(options3);
+        provideStackFrame = provideSpanStackFrame2(span3.name, options3?.captureStackTrace);
+      }
+      const parentSpanLayer = parentSpan(span3);
+      if (dataFirst) {
+        return provide2(provideStackFrame(arguments[0]), parentSpanLayer);
+      }
+      return (self) => provide2(provideStackFrame(self), parentSpanLayer);
+    };
+    provideSpanStackFrame2 = (name, stack) => {
+      stack = typeof stack === "function" ? stack : constUndefined;
+      return updateService2(CurrentStackFrame2, (parent) => ({
+        name,
+        stack,
+        parent
+      }));
+    };
   }
 });
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Clock.js
-var Clock;
+var Clock_exports = {};
+__export(Clock_exports, {
+  Clock: () => Clock,
+  clockWith: () => clockWith2,
+  currentTimeMillis: () => currentTimeMillis2,
+  currentTimeNanos: () => currentTimeNanos2,
+  monotonicTimeNanos: () => monotonicTimeNanos2
+});
+var Clock, clockWith2, currentTimeMillis2, currentTimeNanos2, monotonicTimeNanos2;
 var init_Clock = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Clock.js"() {
     init_effect();
     Clock = ClockRef;
+    clockWith2 = clockWith;
+    currentTimeMillis2 = currentTimeMillis;
+    currentTimeNanos2 = currentTimeNanos;
+    monotonicTimeNanos2 = monotonicTimeNanos;
   }
 });
 
@@ -9533,7 +9773,7 @@ var init_executionPlan = __esm({
 });
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/MutableHashMap.js
-var TypeId12, MutableHashMapProto, empty5, get4, isSimpleKey, getFromBucket, has2, set2, getRefKey, remove3, clear, size2;
+var TypeId12, MutableHashMapProto, empty6, get4, isSimpleKey, getFromBucket, has2, set2, getRefKey, remove3, clear, size2;
 var init_MutableHashMap = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/MutableHashMap.js"() {
     init_Equal();
@@ -9565,7 +9805,7 @@ var init_MutableHashMap = __esm({
         return pipeArguments(this, arguments);
       }
     };
-    empty5 = () => {
+    empty6 = () => {
       const self = Object.create(MutableHashMapProto);
       self.backing = /* @__PURE__ */ new Map();
       self.buckets = /* @__PURE__ */ new Map();
@@ -9713,7 +9953,7 @@ var init_request = __esm({
     equalBatchKeys = /* @__PURE__ */ new WeakSet();
     makeBatchMap = (resolver) => {
       if (!equalBatchKeys.has(resolver.batchKey)) return /* @__PURE__ */ new Map();
-      const map19 = empty5();
+      const map19 = empty6();
       return {
         get: (key5) => getOrUndefined(get4(map19, key5)),
         has: (key5) => has2(map19, key5),
@@ -10020,8 +10260,8 @@ __export(Effect_exports, {
   cachedInvalidateWithTTL: () => cachedInvalidateWithTTL2,
   cachedWithTTL: () => cachedWithTTL2,
   callback: () => callback2,
-  catch: () => catch_2,
-  catchCause: () => catchCause2,
+  catch: () => catch_3,
+  catchCause: () => catchCause3,
   catchCauseFilter: () => catchCauseFilter2,
   catchCauseIf: () => catchCauseIf2,
   catchDefect: () => catchDefect2,
@@ -10031,9 +10271,9 @@ __export(Effect_exports, {
   catchNoSuchElement: () => catchNoSuchElement2,
   catchReason: () => catchReason2,
   catchReasons: () => catchReasons2,
-  catchTag: () => catchTag2,
+  catchTag: () => catchTag3,
   catchTags: () => catchTags2,
-  clockWith: () => clockWith2,
+  clockWith: () => clockWith3,
   context: () => context2,
   contextWith: () => contextWith2,
   currentParentSpan: () => currentParentSpan2,
@@ -10060,7 +10300,7 @@ __export(Effect_exports, {
   findFirst: () => findFirst5,
   findFirstFilter: () => findFirstFilter2,
   firstSuccessOf: () => firstSuccessOf2,
-  flatMap: () => flatMap5,
+  flatMap: () => flatMap6,
   flatMapEager: () => flatMapEager2,
   flatten: () => flatten6,
   flip: () => flip3,
@@ -10121,7 +10361,7 @@ __export(Effect_exports, {
   onExitPrimitive: () => onExitPrimitive2,
   onInterrupt: () => onInterrupt2,
   option: () => option2,
-  orDie: () => orDie2,
+  orDie: () => orDie3,
   orElseSucceed: () => orElseSucceed2,
   partition: () => partition4,
   promise: () => promise2,
@@ -10156,9 +10396,9 @@ __export(Effect_exports, {
   runSyncExitWith: () => runSyncExitWith2,
   runSyncWith: () => runSyncWith2,
   sandbox: () => sandbox2,
-  satisfiesErrorType: () => satisfiesErrorType,
-  satisfiesServicesType: () => satisfiesServicesType,
-  satisfiesSuccessType: () => satisfiesSuccessType,
+  satisfiesErrorType: () => satisfiesErrorType2,
+  satisfiesServicesType: () => satisfiesServicesType2,
+  satisfiesSuccessType: () => satisfiesSuccessType2,
   schedule: () => schedule,
   scheduleFrom: () => scheduleFrom2,
   scope: () => scope2,
@@ -10173,14 +10413,14 @@ __export(Effect_exports, {
   succeed: () => succeed6,
   succeedNone: () => succeedNone2,
   succeedSome: () => succeedSome2,
-  suspend: () => suspend2,
-  sync: () => sync2,
-  tap: () => tap3,
-  tapCause: () => tapCause2,
+  suspend: () => suspend3,
+  sync: () => sync3,
+  tap: () => tap4,
+  tapCause: () => tapCause3,
   tapCauseFilter: () => tapCauseFilter2,
   tapCauseIf: () => tapCauseIf2,
   tapDefect: () => tapDefect2,
-  tapError: () => tapError2,
+  tapError: () => tapError3,
   tapErrorTag: () => tapErrorTag2,
   timed: () => timed2,
   timeout: () => timeout2,
@@ -10202,7 +10442,7 @@ __export(Effect_exports, {
   uninterruptibleMask: () => uninterruptibleMask2,
   unwrapReason: () => unwrapReason2,
   updateContext: () => updateContext2,
-  updateService: () => updateService2,
+  updateService: () => updateService3,
   updateServiceScoped: () => updateServiceScoped2,
   useSpan: () => useSpan2,
   validate: () => validate2,
@@ -10215,8 +10455,8 @@ __export(Effect_exports, {
   withFiberSucceed: () => withFiberSucceed2,
   withLogSpan: () => withLogSpan,
   withLogger: () => withLogger,
-  withParentSpan: () => withParentSpan2,
-  withSpan: () => withSpan2,
+  withParentSpan: () => withParentSpan3,
+  withSpan: () => withSpan3,
   withSpanScoped: () => withSpanScoped2,
   withSupervisor: () => withSupervisor,
   withTracer: () => withTracer2,
@@ -10228,26 +10468,26 @@ __export(Effect_exports, {
   zipWith: () => zipWith4
 });
 function commitTransaction(fiber3, state) {
-  for (const [ref2, {
+  for (const [ref3, {
     value: value3,
     written
   }] of state.journal) {
     if (!written) continue;
-    if (!Object.is(value3, ref2.value)) {
-      ref2.version = ref2.version + 1;
-      ref2.value = value3;
+    if (!Object.is(value3, ref3.value)) {
+      ref3.version = ref3.version + 1;
+      ref3.value = value3;
     }
-    for (const pending of ref2.pending.values()) {
+    for (const pending of ref3.pending.values()) {
       fiber3.currentDispatcher.scheduleTask(pending, 0);
     }
-    ref2.pending.clear();
+    ref3.pending.clear();
   }
 }
 function clearTransaction(state) {
   state.retry = false;
   state.journal.clear();
 }
-var TypeId15, isEffect2, all4, partition4, reduce4, validate2, findFirst5, findFirstFilter2, forEach3, head3, whileLoop2, promise2, tryPromise2, succeed6, succeedNone2, succeedSome2, suspend2, sync2, void_4, undefined_2, callback2, never2, Do4, bindTo5, let_5, bind5, gen3, fail7, failSync2, failCause4, failCauseSync2, die4, try_3, yieldNow2, yieldNowWith2, withFiber2, withFiberSucceed2, fromResult2, fromOption4, transposeOption2, fromNullishOr4, flatMap5, flatten6, andThen3, tap3, result2, option2, exit2, map8, as3, asSome2, asVoid4, flip3, zip3, zipWith4, catch_2, catchTag2, catchTags2, catchReason2, catchReasons2, unwrapReason2, catchCause2, catchDefect2, catchIf2, catchFilter2, catchNoSuchElement2, catchCauseIf2, catchCauseFilter2, mapError4, mapBoth3, orDie2, tapError2, tapErrorTag2, tapCause2, tapCauseIf2, tapCauseFilter2, tapDefect2, eventually2, retry2, retryOrElse2, sandbox2, ignore2, ignoreCause2, withExecutionPlan2, withErrorReporting2, orElseSucceed2, firstSuccessOf2, timeout2, timeoutOption2, timeoutOrElse2, delay2, sleep2, timed2, raceAll2, raceAllFirst2, race2, raceFirst2, filter6, filterMap5, filterMapEffect2, filterOrElse2, filterMapOrElse2, filterOrFail2, filterMapOrFail2, when2, match7, matchEager2, matchCause2, matchCauseEager2, matchCauseEffectEager2, matchCauseEffect2, matchEffect3, isFailure5, isSuccess5, context2, contextWith2, provide4, provideContext2, setContext2, service2, serviceOption2, updateContext2, updateService2, updateServiceScoped2, provideService2, provideServiceEffect2, scope2, scoped2, scopedWith2, acquireRelease2, acquireDisposable2, acquireUseRelease2, addFinalizer3, ensuring2, onError2, onErrorIf2, onErrorFilter2, onExitPrimitive2, onExit2, onExitIf2, onExitFilter2, cached2, cachedWithTTL2, cachedInvalidateWithTTL2, interrupt4, interruptible2, onInterrupt2, uninterruptible2, uninterruptibleMask2, interruptibleMask2, abortSignal2, forever4, repeat3, repeatOrElse2, replicate3, replicateEffect2, schedule, scheduleFrom2, tracer2, withTracer2, withTracerEnabled2, withTracerTiming2, annotateSpans2, annotateCurrentSpan2, currentSpan2, currentParentSpan2, spanAnnotations2, spanLinks2, linkSpans2, makeSpan2, makeSpanScoped2, useSpan2, withSpan2, withSpanScoped2, withParentSpan2, request2, requestUnsafe2, forkChild2, forkIn2, forkScoped2, forkDetach2, awaitAllChildren2, fiber2, fiberId2, runFork2, runForkWith2, runCallbackWith2, runCallback2, runPromise2, runPromiseWith2, runPromiseExit2, runPromiseExitWith2, runSync2, runSyncWith2, runSyncExit2, runSyncExitWith2, fnUntraced2, fn2, clockWith2, logWithLevel2, log, logFatal, logWarning, logError, logInfo, logDebug, logTrace, withLogger, withSupervisor, annotateLogs, annotateLogsScoped2, withLogSpan, track, trackSuccesses, trackErrors, trackDefects, trackDuration, Transaction, tx, completedTransactions, stampTransaction, isTransactionConsistent, awaitPendingTransaction, txRetry, effectify, satisfiesSuccessType, satisfiesErrorType, satisfiesServicesType, mapEager2, mapErrorEager2, mapBothEager2, flatMapEager2, catchEager2, fnUntracedEager2;
+var TypeId15, isEffect2, all4, partition4, reduce4, validate2, findFirst5, findFirstFilter2, forEach3, head3, whileLoop2, promise2, tryPromise2, succeed6, succeedNone2, succeedSome2, suspend3, sync3, void_4, undefined_2, callback2, never2, Do4, bindTo5, let_5, bind5, gen3, fail7, failSync2, failCause4, failCauseSync2, die4, try_3, yieldNow2, yieldNowWith2, withFiber2, withFiberSucceed2, fromResult2, fromOption4, transposeOption2, fromNullishOr4, flatMap6, flatten6, andThen3, tap4, result2, option2, exit2, map8, as3, asSome2, asVoid4, flip3, zip3, zipWith4, catch_3, catchTag3, catchTags2, catchReason2, catchReasons2, unwrapReason2, catchCause3, catchDefect2, catchIf2, catchFilter2, catchNoSuchElement2, catchCauseIf2, catchCauseFilter2, mapError4, mapBoth3, orDie3, tapError3, tapErrorTag2, tapCause3, tapCauseIf2, tapCauseFilter2, tapDefect2, eventually2, retry2, retryOrElse2, sandbox2, ignore2, ignoreCause2, withExecutionPlan2, withErrorReporting2, orElseSucceed2, firstSuccessOf2, timeout2, timeoutOption2, timeoutOrElse2, delay2, sleep2, timed2, raceAll2, raceAllFirst2, race2, raceFirst2, filter6, filterMap5, filterMapEffect2, filterOrElse2, filterMapOrElse2, filterOrFail2, filterMapOrFail2, when2, match7, matchEager2, matchCause2, matchCauseEager2, matchCauseEffectEager2, matchCauseEffect2, matchEffect3, isFailure5, isSuccess5, context2, contextWith2, provide4, provideContext2, setContext2, service2, serviceOption2, updateContext2, updateService3, updateServiceScoped2, provideService2, provideServiceEffect2, scope2, scoped2, scopedWith2, acquireRelease2, acquireDisposable2, acquireUseRelease2, addFinalizer3, ensuring2, onError2, onErrorIf2, onErrorFilter2, onExitPrimitive2, onExit2, onExitIf2, onExitFilter2, cached2, cachedWithTTL2, cachedInvalidateWithTTL2, interrupt4, interruptible2, onInterrupt2, uninterruptible2, uninterruptibleMask2, interruptibleMask2, abortSignal2, forever4, repeat3, repeatOrElse2, replicate3, replicateEffect2, schedule, scheduleFrom2, tracer2, withTracer2, withTracerEnabled2, withTracerTiming2, annotateSpans2, annotateCurrentSpan2, currentSpan2, currentParentSpan2, spanAnnotations2, spanLinks2, linkSpans2, makeSpan2, makeSpanScoped2, useSpan2, withSpan3, withSpanScoped2, withParentSpan3, request2, requestUnsafe2, forkChild2, forkIn2, forkScoped2, forkDetach2, awaitAllChildren2, fiber2, fiberId2, runFork2, runForkWith2, runCallbackWith2, runCallback2, runPromise2, runPromiseWith2, runPromiseExit2, runPromiseExitWith2, runSync2, runSyncWith2, runSyncExit2, runSyncExitWith2, fnUntraced2, fn2, clockWith3, logWithLevel2, log, logFatal, logWarning, logError, logInfo, logDebug, logTrace, withLogger, withSupervisor, annotateLogs, annotateLogsScoped2, withLogSpan, track, trackSuccesses, trackErrors, trackDefects, trackDuration, Transaction, tx, completedTransactions, stampTransaction, isTransactionConsistent, awaitPendingTransaction, txRetry, effectify, satisfiesSuccessType2, satisfiesErrorType2, satisfiesServicesType2, mapEager2, mapErrorEager2, mapBothEager2, flatMapEager2, catchEager2, fnUntracedEager2;
 var init_Effect = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Effect.js"() {
     init_Context();
@@ -10280,8 +10520,8 @@ var init_Effect = __esm({
     succeed6 = succeed3;
     succeedNone2 = succeedNone;
     succeedSome2 = succeedSome;
-    suspend2 = suspend;
-    sync2 = sync;
+    suspend3 = suspend;
+    sync3 = sync;
     void_4 = void_2;
     undefined_2 = undefined_;
     callback2 = callback;
@@ -10305,10 +10545,10 @@ var init_Effect = __esm({
     fromOption4 = fromOption3;
     transposeOption2 = transposeOption;
     fromNullishOr4 = fromNullishOr3;
-    flatMap5 = flatMap4;
+    flatMap6 = flatMap4;
     flatten6 = flatten5;
     andThen3 = andThen2;
-    tap3 = tap2;
+    tap4 = tap2;
     result2 = result;
     option2 = option;
     exit2 = exit;
@@ -10319,13 +10559,13 @@ var init_Effect = __esm({
     flip3 = flip2;
     zip3 = zip2;
     zipWith4 = zipWith3;
-    catch_2 = catch_;
-    catchTag2 = catchTag;
+    catch_3 = catch_;
+    catchTag3 = catchTag;
     catchTags2 = catchTags;
     catchReason2 = catchReason;
     catchReasons2 = catchReasons;
     unwrapReason2 = unwrapReason;
-    catchCause2 = catchCause;
+    catchCause3 = catchCause;
     catchDefect2 = catchDefect;
     catchIf2 = catchIf;
     catchFilter2 = catchFilter;
@@ -10334,10 +10574,10 @@ var init_Effect = __esm({
     catchCauseFilter2 = catchCauseFilter;
     mapError4 = mapError2;
     mapBoth3 = mapBoth;
-    orDie2 = orDie;
-    tapError2 = tapError;
+    orDie3 = orDie;
+    tapError3 = tapError;
     tapErrorTag2 = tapErrorTag;
-    tapCause2 = tapCause;
+    tapCause3 = tapCause;
     tapCauseIf2 = tapCauseIf;
     tapCauseFilter2 = tapCauseFilter;
     tapDefect2 = tapDefect;
@@ -10386,7 +10626,7 @@ var init_Effect = __esm({
     service2 = service;
     serviceOption2 = serviceOption;
     updateContext2 = updateContext;
-    updateService2 = updateService;
+    updateService3 = updateService;
     updateServiceScoped2 = updateServiceScoped;
     provideService2 = provideService;
     provideServiceEffect2 = provideServiceEffect;
@@ -10436,9 +10676,9 @@ var init_Effect = __esm({
     makeSpan2 = makeSpan;
     makeSpanScoped2 = makeSpanScoped;
     useSpan2 = useSpan;
-    withSpan2 = withSpan;
+    withSpan3 = withSpan;
     withSpanScoped2 = withSpanScoped;
-    withParentSpan2 = withParentSpan;
+    withParentSpan3 = withParentSpan;
     request2 = request;
     requestUnsafe2 = requestUnsafe;
     forkChild2 = forkChild;
@@ -10462,7 +10702,7 @@ var init_Effect = __esm({
     runSyncExitWith2 = runSyncExitWith;
     fnUntraced2 = fnUntraced;
     fn2 = fn;
-    clockWith2 = clockWith;
+    clockWith3 = clockWith;
     logWithLevel2 = logWithLevel;
     log = /* @__PURE__ */ logWithLevel();
     logFatal = /* @__PURE__ */ logWithLevel("Fatal");
@@ -10495,18 +10735,18 @@ var init_Effect = __esm({
     }));
     annotateLogsScoped2 = annotateLogsScoped;
     withLogSpan = /* @__PURE__ */ dual(2, (effect2, label) => flatMap4(currentTimeMillis, (now2) => updateService(effect2, CurrentLogSpans2, (spans) => {
-      const span2 = [label, now2];
-      return [span2, ...spans];
+      const span3 = [label, now2];
+      return [span3, ...spans];
     })));
     track = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, f) => onExit2(self, (exit3) => {
       const input = f === void 0 ? exit3 : f(exit3);
       return update(metric, input);
     }));
-    trackSuccesses = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, f) => tap3(self, (value3) => {
+    trackSuccesses = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, f) => tap4(self, (value3) => {
       const input = f === void 0 ? value3 : f(value3);
       return update(metric, input);
     }));
-    trackErrors = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, f) => tapError2(self, (error2) => {
+    trackErrors = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, f) => tapError3(self, (error2) => {
       const input = f === void 0 ? error2 : f(error2);
       return update(metric, input);
     }));
@@ -10514,7 +10754,7 @@ var init_Effect = __esm({
       const input = f === void 0 ? defect : f(defect);
       return update(metric, input);
     }));
-    trackDuration = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, f) => clockWith2((clock2) => {
+    trackDuration = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, f) => clockWith3((clock2) => {
       const startTime = clock2.monotonicTimeNanosUnsafe();
       return onExit2(self, () => {
         const endTime = clock2.monotonicTimeNanosUnsafe();
@@ -10546,16 +10786,16 @@ var init_Effect = __esm({
       return uninterruptibleMask2((restore) => {
         const run10 = restore(effect2).pipe(
           provideService2(Transaction, mutable3),
-          tapCause2((cause) => {
+          tapCause3((cause) => {
             if (!mutable3.retry) return void_4;
-            if (!hasInterruptsOnly(cause)) return sync2(() => clearTransaction(mutable3));
+            if (!hasInterruptsOnly(cause)) return sync3(() => clearTransaction(mutable3));
             return restore(awaitPendingTransaction(mutable3));
           }),
           // A body that recovers the txRetry interrupt succeeds with retry still set, so wait here too.
-          tap3(() => mutable3.retry ? restore(awaitPendingTransaction(mutable3)) : void_4),
+          tap4(() => mutable3.retry ? restore(awaitPendingTransaction(mutable3)) : void_4),
           exit2
         );
-        return flatMap5(whileLoop2({
+        return flatMap6(whileLoop2({
           while: () => !result4,
           body: () => {
             if (mutable3.attempt > 1) {
@@ -10586,10 +10826,10 @@ var init_Effect = __esm({
       state.elapsed = now2 - state.start;
     };
     isTransactionConsistent = (state) => {
-      for (const [ref2, {
+      for (const [ref3, {
         version
       }] of state.journal) {
-        if (ref2.version !== version) {
+        if (ref3.version !== version) {
           return false;
         }
       }
@@ -10603,21 +10843,21 @@ var init_Effect = __esm({
         }
         const key5 = {};
         const clearPending = () => {
-          for (const clear3 of refs) {
-            clear3.pending.delete(key5);
+          for (const clear4 of refs) {
+            clear4.pending.delete(key5);
           }
         };
         const onCall = () => {
           clearPending();
           resume(void_4);
         };
-        for (const ref2 of refs) {
-          ref2.pending.set(key5, onCall);
+        for (const ref3 of refs) {
+          ref3.pending.set(key5, onCall);
         }
-        return sync2(clearPending);
+        return sync3(clearPending);
       }, refs);
     };
-    txRetry = /* @__PURE__ */ flatMap5(Transaction, (state) => {
+    txRetry = /* @__PURE__ */ flatMap6(Transaction, (state) => {
       const mutable3 = state;
       mutable3.retry = true;
       return interrupt4;
@@ -10627,7 +10867,7 @@ var init_Effect = __esm({
       let pending;
       try {
         fn3(...args2, (err, result4) => {
-          const effect2 = err ? onError5 ? suspend2(() => fail7(onError5(err, args2))) : fail7(err) : succeed6(result4);
+          const effect2 = err ? onError5 ? suspend3(() => fail7(onError5(err, args2))) : fail7(err) : succeed6(result4);
           if (synchronous) {
             pending ??= effect2;
           } else {
@@ -10642,9 +10882,9 @@ var init_Effect = __esm({
         resume(pending);
       }
     });
-    satisfiesSuccessType = () => (effect2) => effect2;
-    satisfiesErrorType = () => (effect2) => effect2;
-    satisfiesServicesType = () => (effect2) => effect2;
+    satisfiesSuccessType2 = () => (effect2) => effect2;
+    satisfiesErrorType2 = () => (effect2) => effect2;
+    satisfiesServicesType2 = () => (effect2) => effect2;
     mapEager2 = mapEager;
     mapErrorEager2 = mapErrorEager;
     mapBothEager2 = mapBothEager;
@@ -10777,18 +11017,18 @@ var init_MutableList = __esm({
         clear2(self);
         return;
       }
-      let count = 0;
+      let count2 = 0;
       let chunk = self.head;
       while (chunk) {
         const size8 = chunk.array.length - chunk.offset;
-        if (count + size8 > n) {
-          chunk.offset += n - count;
+        if (count2 + size8 > n) {
+          chunk.offset += n - count2;
           self.head = chunk;
           self.length -= n;
           compactHead(self);
           return;
         }
-        count += size8;
+        count2 += size8;
         chunk = chunk.next;
       }
       clear2(self);
@@ -11253,7 +11493,7 @@ var init_Semaphore = __esm({
         self.taken += n;
         return onAcquire(fiber3);
       }
-      const span2 = spanName === void 0 ? void 0 : makeSpanUnsafe(fiber3, spanName, options3);
+      const span3 = spanName === void 0 ? void 0 : makeSpanUnsafe(fiber3, spanName, options3);
       const waiter = {
         permits: n,
         resume: void 0
@@ -11262,8 +11502,8 @@ var init_Semaphore = __esm({
         if (self.waiters.delete(waiter)) {
           if (self.waiters.size === 0) self.waiterPermitsLowerBound = Infinity;
           self.releaseUnsafe(fiber3, 0);
-          if (span2) {
-            endSpanUnsafe(span2, exit3, fiber3.getRef(ClockRef), fiber3.getRef(TracerTimingEnabled));
+          if (span3) {
+            endSpanUnsafe(span3, exit3, fiber3.getRef(ClockRef), fiber3.getRef(TracerTimingEnabled));
           }
         }
         return void 0;
@@ -11728,7 +11968,7 @@ function copy2(src, srcPos, dest, destPos, len) {
   }
   return dest;
 }
-var TypeId19, emptyArray, makeEquivalence5, _equivalence, ChunkProto, makeChunk, isChunk, _empty, empty6, of2, copyToArray, toReadonlyArray_, toReadonlyArray, fromArrayUnsafe, size3;
+var TypeId19, emptyArray, makeEquivalence5, _equivalence, ChunkProto, makeChunk, isChunk, _empty, empty7, of2, copyToArray, toReadonlyArray_, toReadonlyArray, fromArrayUnsafe, size3;
 var init_Chunk = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Chunk.js"() {
     init_Equal();
@@ -11839,7 +12079,7 @@ var init_Chunk = __esm({
     _empty = /* @__PURE__ */ makeChunk({
       _tag: "IEmpty"
     });
-    empty6 = () => _empty;
+    empty7 = () => _empty;
     of2 = (a) => makeChunk({
       _tag: "ISingleton",
       a
@@ -11888,7 +12128,7 @@ var init_Chunk = __esm({
       }
     };
     toReadonlyArray = toReadonlyArray_;
-    fromArrayUnsafe = (self) => self.length === 0 ? empty6() : self.length === 1 ? of2(self[0]) : makeChunk({
+    fromArrayUnsafe = (self) => self.length === 0 ? empty7() : self.length === 1 ? of2(self[0]) : makeChunk({
       _tag: "IArray",
       array: self
     });
@@ -12720,7 +12960,7 @@ var init_webCrypto = __esm({
           return void 0;
       }
     };
-    run = (module, method, algorithm, crypto, f, onError5 = (cause) => webCryptoError(module, method, algorithm, cause)) => suspend2(() => {
+    run = (module, method, algorithm, crypto, f, onError5 = (cause) => webCryptoError(module, method, algorithm, cause)) => suspend3(() => {
       const subtle2 = crypto?.subtle;
       if (subtle2 === void 0) return die4(subtleUnavailable());
       return tryPromise2({
@@ -12774,7 +13014,7 @@ var init_key = __esm({
       bytes: bytes2
     });
     checkKeyLength = (algorithm) => (bytes2) => bytes2.length === algorithm.keyLength ? void 0 : `Expected a ${algorithm.keyLength}-byte key for ${algorithm.name}, not ${bytes2.length} bytes`;
-    fromBytes = (module, method, proto2, algorithm, bytes2, check3) => suspend2(() => {
+    fromBytes = (module, method, proto2, algorithm, bytes2, check3) => suspend3(() => {
       if (!(bytes2 instanceof Uint8Array)) return invalidKey(module, method, "Expected the key as a Uint8Array");
       const problem = check3(bytes2);
       return problem === void 0 ? succeed6(makeBytes(proto2, algorithm, copyBytes2(bytes2))) : invalidKey(module, method, problem);
@@ -12810,7 +13050,7 @@ var init_key = __esm({
         modulusLength
       } : algorithm;
     };
-    fromCryptoKey = (module, method, proto2, algorithm, cryptoKey, expected) => suspend2(() => {
+    fromCryptoKey = (module, method, proto2, algorithm, cryptoKey, expected) => suspend3(() => {
       const problem = checkCryptoKey(cryptoKey, expected);
       return problem === void 0 ? succeed6(make15(proto2, importedAlgorithm(algorithm, cryptoKey), {
         _tag: "CryptoKey",
@@ -12818,7 +13058,7 @@ var init_key = __esm({
       })) : invalidKey(module, method, problem);
     });
     exportRaw = async (subtle2, cryptoKey) => new Uint8Array(await subtle2.exportKey("raw", cryptoKey));
-    toBytes2 = (module, key5, exportKey2) => suspend2(() => {
+    toBytes2 = (module, key5, exportKey2) => suspend3(() => {
       const stored = material(key5);
       if (stored._tag === "Bytes") return succeed6(copyBytes2(stored.bytes));
       if (!stored.cryptoKey.extractable) return notExtractable(module, "toBytes");
@@ -12848,14 +13088,14 @@ __export(Aead_exports, {
   aes256Gcm: () => aes256Gcm,
   chacha20Poly1305: () => chacha20Poly13052,
   fromCryptoKey: () => fromCryptoKey2,
-  isKey: () => isKey,
+  isKey: () => isKey2,
   key: () => key,
   layerWebCrypto: () => layerWebCrypto,
   layerWebCryptoWith: () => layerWebCryptoWith,
   toBytes: () => toBytes3,
   xchacha20Poly1305: () => xchacha20Poly13052
 });
-var TypeId21, aes128Gcm, aes256Gcm, chachaImplementation, chacha20Poly13052, xchacha20Poly13052, KeyProto, isKey, Aead, fail9, decryptionFailed, maxGcmPlaintext, tagLength, checkArguments, runImplementation, layerWebCryptoWith, layerWebCrypto, key, fromCryptoKey2, toBytes3;
+var TypeId21, aes128Gcm, aes256Gcm, chachaImplementation, chacha20Poly13052, xchacha20Poly13052, KeyProto, isKey2, Aead, fail9, decryptionFailed, maxGcmPlaintext, tagLength, checkArguments, runImplementation, layerWebCryptoWith, layerWebCrypto, key, fromCryptoKey2, toBytes3;
 var init_Aead = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/crypto/Aead.js"() {
     init_Context();
@@ -12898,7 +13138,7 @@ var init_Aead = __esm({
       implementation: /* @__PURE__ */ chachaImplementation(xchacha20Poly1305)
     };
     KeyProto = /* @__PURE__ */ redactedProto(TypeId21, "Aead.Key");
-    isKey = (u) => hasProperty2(u, TypeId21);
+    isKey2 = (u) => hasProperty2(u, TypeId21);
     Aead = class extends (/* @__PURE__ */ Service()("effect/crypto/Aead")) {
     };
     fail9 = (method, reason) => fail8("Aead", method, reason);
@@ -12932,9 +13172,9 @@ var init_Aead = __esm({
       }
       const aad = options3.aad ?? new Uint8Array(0);
       if (method === "encrypt") {
-        return sync2(() => implementation.encrypt(stored.bytes, options3.nonce, data, aad));
+        return sync3(() => implementation.encrypt(stored.bytes, options3.nonce, data, aad));
       }
-      return suspend2(() => {
+      return suspend3(() => {
         const plaintext = implementation.decrypt(stored.bytes, options3.nonce, data, aad);
         return plaintext === void 0 ? decryptionFailed() : succeed6(plaintext);
       });
@@ -12959,7 +13199,7 @@ var init_Aead = __esm({
         };
         return run("Aead", method, key5.algorithm.name, crypto, async (subtle2) => new Uint8Array(await subtle2[method](params2, await cryptoKeyFor(subtle2, key5), data)), (cause) => webCryptoError("Aead", method, key5.algorithm.name, cause, method === "decrypt" ? () => new DecryptionFailed() : void 0));
       };
-      const run10 = (method) => (key5, data, options4) => suspend2(() => {
+      const run10 = (method) => (key5, data, options4) => suspend3(() => {
         const failure2 = checkArguments(method, key5, data, options4);
         if (failure2 !== void 0) return failure2;
         const implementation = implementationFor(key5);
@@ -12993,12 +13233,12 @@ __export(Cipher_exports, {
   aes256Cbc: () => aes256Cbc,
   aes256Ctr: () => aes256Ctr,
   fromCryptoKey: () => fromCryptoKey3,
-  isKey: () => isKey2,
+  isKey: () => isKey3,
   key: () => key2,
   layerWebCrypto: () => layerWebCrypto2,
   toBytes: () => toBytes4
 });
-var TypeId22, aes128Ctr, aes256Ctr, aes128Cbc, aes256Cbc, KeyProto2, isKey2, Cipher, fail10, blockLength, params, layerWebCrypto2, key2, fromCryptoKey3, toBytes4;
+var TypeId22, aes128Ctr, aes256Ctr, aes128Cbc, aes256Cbc, KeyProto2, isKey3, Cipher, fail10, blockLength, params, layerWebCrypto2, key2, fromCryptoKey3, toBytes4;
 var init_Cipher = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/crypto/Cipher.js"() {
     init_Context();
@@ -13032,7 +13272,7 @@ var init_Cipher = __esm({
       keyLength: 32
     };
     KeyProto2 = /* @__PURE__ */ redactedProto(TypeId22, "Cipher.Key");
-    isKey2 = (u) => hasProperty2(u, TypeId22);
+    isKey3 = (u) => hasProperty2(u, TypeId22);
     Cipher = class extends (/* @__PURE__ */ Service()("effect/crypto/Cipher")) {
     };
     fail10 = (method, reason) => fail8("Cipher", method, reason);
@@ -13049,7 +13289,7 @@ var init_Cipher = __esm({
       const random3 = yield* SecureRandom;
       const crypto = yield* WebCrypto;
       const cryptoKeyFor = makeCache((subtle2, bytes2, algorithm) => subtle2.importKey("raw", bytes2, algorithm.mode, false, ["encrypt", "decrypt"]));
-      const run10 = (method) => (key5, data, options3) => suspend2(() => {
+      const run10 = (method) => (key5, data, options3) => suspend3(() => {
         if (options3.iv.length !== blockLength) {
           return fail10(method, new InvalidArgument({
             description: "IVs must contain exactly 16 bytes"
@@ -13096,12 +13336,12 @@ var init_asymmetric = __esm({
       "P-521": 66
     };
     checkLength = (length3, what) => (bytes2) => bytes2.length === length3 ? void 0 : `Expected a ${length3}-byte ${what}, not ${bytes2.length} bytes`;
-    checkSeedLength = (name, role) => (bytes2) => {
+    checkSeedLength = (name, role2) => (bytes2) => {
       if (bytes2.length === seedLength) return void 0;
-      if (role === "private" && bytes2.length === 64) {
+      if (role2 === "private" && bytes2.length === 64) {
         return `Expected the 32-byte ${name} seed, not the 64-byte seed\u2016public key form: pass its first 32 bytes`;
       }
-      return `Expected a ${seedLength}-byte ${name} ${role} key, not ${bytes2.length} bytes`;
+      return `Expected a ${seedLength}-byte ${name} ${role2} key, not ${bytes2.length} bytes`;
     };
     checkPoint = (curve) => (bytes2) => {
       const length3 = 1 + 2 * coordinateSizes[curve];
@@ -13137,7 +13377,7 @@ var init_asymmetric = __esm({
     };
     exportPrivate = async (subtle2, cryptoKey, spec2) => stripPrefix(await subtle2.exportKey("pkcs8", cryptoKey), spec2.seedPrefix, seedLength, `${spec2.name} private key was exported in an unexpected PKCS#8 form`);
     exportPublic = async (subtle2, cryptoKey, spec2) => stripPrefix(await subtle2.exportKey(spec2.publicFormat, cryptoKey), spec2.publicPrefix, spec2.publicLength, `${spec2.name} public key was exported in an unexpected SPKI form`);
-    exportKey = (subtle2, cryptoKey, spec2, role) => role === "private" ? exportPrivate(subtle2, cryptoKey, spec2) : exportPublic(subtle2, cryptoKey, spec2);
+    exportKey = (subtle2, cryptoKey, spec2, role2) => role2 === "private" ? exportPrivate(subtle2, cryptoKey, spec2) : exportPublic(subtle2, cryptoKey, spec2);
     toBytes5 = (family4, key5) => toBytes2(family4.module, key5, (subtle2, cryptoKey) => exportKey(subtle2, cryptoKey, family4.specOf(key5.algorithm), family4.isPrivateKey(key5) ? "private" : "public"));
   }
 });
@@ -13197,11 +13437,11 @@ var init_base64 = __esm({
       if (str.length < 128) return void 0;
       const NativeUint8Array = Uint8Array;
       if (typeof NativeUint8Array.fromBase64 !== "function") {
-        const Buffer2 = getBuffer();
-        if (Buffer2 === void 0) return void 0;
+        const Buffer3 = getBuffer();
+        if (Buffer3 === void 0) return void 0;
         const encoding = options3?.alphabet ?? "base64";
         const bytes2 = new Uint8Array(decodedLength);
-        const buffer4 = Buffer2.from(bytes2.buffer);
+        const buffer4 = Buffer3.from(bytes2.buffer);
         const canonical3 = options3 !== void 0 && str.endsWith("=") ? str.slice(0, str.indexOf("=")) : str;
         return buffer4.write(str, encoding) === decodedLength && buffer4.toString(encoding) === canonical3 ? bytes2 : null;
       }
@@ -13221,11 +13461,11 @@ var init_base64 = __esm({
       return typeof global.process?.versions?.node === "string" && typeof global.Buffer === "function" ? global.Buffer : void 0;
     };
     encodeBuffer = (bytes2, encoding) => {
-      const Buffer2 = getBuffer();
-      if (Buffer2 === void 0) return void 0;
+      const Buffer3 = getBuffer();
+      if (Buffer3 === void 0) return void 0;
       const byteLength2 = typedArrayByteLength.call(bytes2);
       if (byteLength2 < 32) return void 0;
-      return Buffer2.from(typedArrayBuffer.call(bytes2), typedArrayByteOffset.call(bytes2), byteLength2).toString(encoding);
+      return Buffer3.from(typedArrayBuffer.call(bytes2), typedArrayByteOffset.call(bytes2), byteLength2).toString(encoding);
     };
     stripCrlf = (str) => str.indexOf("\n") === -1 && str.indexOf("\r") === -1 ? str : str.replace(/[\n\r]/g, "");
   }
@@ -13404,13 +13644,13 @@ var init_Base64 = __esm({
       const native = decodeNative(stripped, decodedLength, void 0);
       if (native) return succeed2(native);
       if (native === null) {
-        const invalid5 = invalidCharacter.exec(stripped);
-        if (invalid5 !== null) {
+        const invalid6 = invalidCharacter.exec(stripped);
+        if (invalid6 !== null) {
           return fail2(new EncodingError({
             kind: "Decode",
             module: "Base64",
             input: stripped,
-            message: `Invalid character ${invalid5[0]}`
+            message: `Invalid character ${invalid6[0]}`
           }));
         }
       }
@@ -13607,14 +13847,14 @@ __export(Mac_exports, {
   hmacSha256: () => hmacSha256,
   hmacSha384: () => hmacSha384,
   hmacSha512: () => hmacSha512,
-  isKey: () => isKey3,
+  isKey: () => isKey4,
   key: () => key3,
   layerWebCrypto: () => layerWebCrypto3,
   layerWebCryptoWith: () => layerWebCryptoWith2,
   timingSafeEqual: () => timingSafeEqual,
   toBytes: () => toBytes8
 });
-var TypeId23, hmacSha1, hmacSha256, hmacSha384, hmacSha512, KeyProto3, isKey3, blockSizes, Mac, importParams, layerWebCryptoWith2, layerWebCrypto3, key3, fromCryptoKey5, toBytes8, timingSafeEqual;
+var TypeId23, hmacSha1, hmacSha256, hmacSha384, hmacSha512, KeyProto3, isKey4, blockSizes, Mac, importParams, layerWebCryptoWith2, layerWebCrypto3, key3, fromCryptoKey5, toBytes8, timingSafeEqual;
 var init_Mac = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/crypto/Mac.js"() {
     init_Context();
@@ -13644,7 +13884,7 @@ var init_Mac = __esm({
       hash: sha512
     };
     KeyProto3 = /* @__PURE__ */ redactedProto(TypeId23, "Mac.Key");
-    isKey3 = (u) => hasProperty2(u, TypeId23);
+    isKey4 = (u) => hasProperty2(u, TypeId23);
     blockSizes = {
       "MD5": 64,
       "SHA-1": 64,
@@ -13672,12 +13912,12 @@ var init_Mac = __esm({
         generateKey: (algorithm) => map8(random3.randomBytes(blockSizes[algorithm.hash.name]), (bytes2) => makeBytes(KeyProto3, algorithm, bytes2)),
         sign: (key5, data) => {
           const tagOf = hmacTag(key5);
-          return tagOf !== void 0 ? sync2(() => tagOf(data)) : run("Mac", "sign", key5.algorithm.name, crypto, async (subtle2) => new Uint8Array(await subtle2.sign("HMAC", await cryptoKeyFor(subtle2, key5), data)));
+          return tagOf !== void 0 ? sync3(() => tagOf(data)) : run("Mac", "sign", key5.algorithm.name, crypto, async (subtle2) => new Uint8Array(await subtle2.sign("HMAC", await cryptoKeyFor(subtle2, key5), data)));
         },
         // Both paths compare tags in constant time and reject other lengths.
         verify: (key5, tag2, data) => {
           const tagOf = hmacTag(key5);
-          return tagOf !== void 0 ? sync2(() => timingSafeEqual(tagOf(data), tag2)) : run("Mac", "verify", key5.algorithm.name, crypto, async (subtle2) => subtle2.verify("HMAC", await cryptoKeyFor(subtle2, key5), tag2, data));
+          return tagOf !== void 0 ? sync3(() => timingSafeEqual(tagOf(data), tag2)) : run("Mac", "verify", key5.algorithm.name, crypto, async (subtle2) => subtle2.verify("HMAC", await cryptoKeyFor(subtle2, key5), tag2, data));
         }
       });
     }));
@@ -13704,7 +13944,7 @@ var init_Mac = __esm({
 });
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/crypto/KeyWrap.js
-var KeyTypeId, PrivateKeyTypeId2, PublicKeyTypeId2, KeyProto4, PrivateKeyProto2, PublicKeyProto2, isKey4, isPrivateKey2, isPublicKey2, specOf2, family2, secretFamily, key4, toBytes9;
+var KeyTypeId, PrivateKeyTypeId2, PublicKeyTypeId2, KeyProto4, PrivateKeyProto2, PublicKeyProto2, isKey5, isPrivateKey2, isPublicKey2, specOf2, family2, secretFamily, key4, toBytes9;
 var init_KeyWrap = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/crypto/KeyWrap.js"() {
     init_Predicate();
@@ -13719,7 +13959,7 @@ var init_KeyWrap = __esm({
     KeyProto4 = /* @__PURE__ */ redactedProto(KeyTypeId, "KeyWrap.Key");
     PrivateKeyProto2 = /* @__PURE__ */ redactedProto(PrivateKeyTypeId2, "KeyWrap.PrivateKey");
     PublicKeyProto2 = /* @__PURE__ */ redactedProto(PublicKeyTypeId2, "KeyWrap.PublicKey");
-    isKey4 = (u) => hasProperty2(u, KeyTypeId);
+    isKey5 = (u) => hasProperty2(u, KeyTypeId);
     isPrivateKey2 = (u) => hasProperty2(u, PrivateKeyTypeId2);
     isPublicKey2 = (u) => hasProperty2(u, PublicKeyTypeId2);
     specOf2 = (algorithm) => ({
@@ -13746,7 +13986,7 @@ var init_KeyWrap = __esm({
       toBytes: toBytes9
     } : Mac_exports;
     key4 = (algorithm, bytes2) => fromBytes("KeyWrap", "key", KeyProto4, algorithm, bytes2, checkKeyLength(algorithm));
-    toBytes9 = (key5) => isKey4(key5) ? toBytes2("KeyWrap", key5, exportRaw) : toBytes5(family2, key5);
+    toBytes9 = (key5) => isKey5(key5) ? toBytes2("KeyWrap", key5, exportRaw) : toBytes5(family2, key5);
   }
 });
 
@@ -13860,7 +14100,7 @@ var init_Signature = __esm({
 });
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/crypto/KeyFormat.js
-var invalidKey2, unsupported, mlDsaJwk, familyOf, labels, pemPattern, fromPem, toPem, rsaEncryption, ecPublicKey, curveOids, ecAlgorithm, version0, missingPoint, pkcs1ToPkcs8, sec1ToPkcs8, checkEcPkcs8, mlDsaExpandedLengths, mlDsaPkcs8, ecdhAlgs, hashBits, secretAlgs, joseOf, publicMembers, privateMembers, pick, checkJwk, decodeAsymmetric, decodePublic, decodePrivate, decodeSecret, encodeAsymmetric, encode5;
+var invalidKey2, unsupported, mlDsaJwk, familyOf, labels, pemPattern, fromPem, toPem, rsaEncryption, ecPublicKey, curveOids, ecAlgorithm, version0, missingPoint, pkcs1ToPkcs8, sec1ToPkcs8, checkEcPkcs8, mlDsaExpandedLengths, mlDsaPkcs8, ecdhAlgs, hashBits, secretAlgs, joseOf, publicMembers, privateMembers, pick2, checkJwk, decodeAsymmetric, decodePublic, decodePrivate, decodeSecret, encodeAsymmetric, encode5;
 var init_KeyFormat = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/crypto/KeyFormat.js"() {
     init_Effect();
@@ -14093,7 +14333,7 @@ ${lines2.join("\n")}
     };
     publicMembers = ["kty", "crv", "x", "y", "n", "e"];
     privateMembers = [...publicMembers, "d", "p", "q", "dp", "dq", "qi"];
-    pick = (jwk, members) => {
+    pick2 = (jwk, members) => {
       const out2 = {};
       for (const member of members) {
         const value3 = jwk[member];
@@ -14101,7 +14341,7 @@ ${lines2.join("\n")}
       }
       return out2;
     };
-    checkJwk = (data, algorithm, role) => {
+    checkJwk = (data, algorithm, role2) => {
       if (!isObject(data)) return "Expected a JWK object";
       const expected = joseOf(algorithm);
       if (data.kty !== void 0 && data.kty !== expected.kty) {
@@ -14113,16 +14353,16 @@ ${lines2.join("\n")}
       if (data.alg !== void 0 && !expected.algs.includes(data.alg)) {
         return `Expected a JWK with alg ${expected.algs.join(" or ")}, not ${String(data.alg)}`;
       }
-      switch (role) {
+      switch (role2) {
         case "public":
           if (data.d !== void 0) return "A public JWK cannot contain d";
-          return pick({
+          return pick2({
             ...data,
             kty: expected.kty
           }, publicMembers);
         case "private":
           if (typeof data.d !== "string") return "A private JWK must contain d";
-          return pick({
+          return pick2({
             ...data,
             kty: expected.kty
           }, privateMembers);
@@ -14134,14 +14374,14 @@ ${lines2.join("\n")}
           };
       }
     };
-    decodeAsymmetric = (method, role, format10, algorithm, data) => suspend2(() => {
+    decodeAsymmetric = (method, role2, format10, algorithm, data) => suspend3(() => {
       const family4 = familyOf(algorithm);
       if (family4 === void 0) return invalidKey2(method, "Expected an asymmetric algorithm");
       const spec2 = family4.specOf(algorithm);
       let input;
       if (format10._tag === "jwk") {
         if (algorithm._tag === "MlDsa") return unsupported(method, mlDsaJwk);
-        const checked = checkJwk(data, algorithm, role);
+        const checked = checkJwk(data, algorithm, role2);
         if (typeof checked === "string") return invalidKey2(method, checked);
         input = {
           format: "jwk",
@@ -14183,24 +14423,24 @@ ${lines2.join("\n")}
         };
       }
       return runWithReference("KeyFormat", method, algorithm.name, async (subtle2) => {
-        const usages = role === "private" ? spec2.privateUsages : spec2.publicUsages;
+        const usages = role2 === "private" ? spec2.privateUsages : spec2.publicUsages;
         const cryptoKey = input.format === "jwk" ? await subtle2.importKey("jwk", input.data, spec2.importParams, true, [...usages]) : await subtle2.importKey(input.format, input.data, spec2.importParams, true, [...usages]);
-        return makeBytes(role === "private" ? family4.privateKeyProto : family4.publicKeyProto, importedAlgorithm(algorithm, cryptoKey), await exportKey(subtle2, cryptoKey, spec2, role));
+        return makeBytes(role2 === "private" ? family4.privateKeyProto : family4.publicKeyProto, importedAlgorithm(algorithm, cryptoKey), await exportKey(subtle2, cryptoKey, spec2, role2));
       });
     });
     decodePublic = (format10, algorithm, data) => decodeAsymmetric("decodePublic", "public", format10, algorithm, data);
     decodePrivate = (format10, algorithm, data) => decodeAsymmetric("decodePrivate", "private", format10, algorithm, data);
-    decodeSecret = (format10, algorithm, data) => suspend2(() => {
+    decodeSecret = (format10, algorithm, data) => suspend3(() => {
       if (format10._tag !== "jwk") return invalidKey2("decodeSecret", "Secret keys are only read from JWK");
       const checked = checkJwk(data, algorithm, "secret");
       if (typeof checked === "string") return invalidKey2("decodeSecret", checked);
       const bytes2 = decode2(checked.k);
       if (isFailure2(bytes2)) return invalidKey2("decodeSecret", "The JWK k member is not valid base64url");
-      return secretFamily(algorithm).key(algorithm, bytes2.success).pipe(catch_2(rehome("KeyFormat", "decodeSecret")));
+      return secretFamily(algorithm).key(algorithm, bytes2.success).pipe(catch_3(rehome("KeyFormat", "decodeSecret")));
     });
-    encodeAsymmetric = (format10, key5, family4) => suspend2(() => {
+    encodeAsymmetric = (format10, key5, family4) => suspend3(() => {
       const spec2 = family4.specOf(key5.algorithm);
-      const role = family4.isPrivateKey(key5) ? "private" : "public";
+      const role2 = family4.isPrivateKey(key5) ? "private" : "public";
       const stored = material(key5);
       if (stored._tag === "CryptoKey" && !stored.cryptoKey.extractable) {
         return notExtractable("KeyFormat", "encode");
@@ -14208,17 +14448,17 @@ ${lines2.join("\n")}
       const target = format10._tag === "jwk" ? "jwk" : format10._tag === "spki" ? "spki" : "pkcs8";
       if (target === "jwk" && key5.algorithm._tag === "MlDsa") return unsupported("encode", mlDsaJwk);
       if (stored._tag === "Bytes") {
-        if (target === "pkcs8" && role === "private") {
+        if (target === "pkcs8" && role2 === "private") {
           return succeed6(concat(spec2.seedPrefix, stored.bytes));
         }
-        if (target === "spki" && role === "public" && spec2.publicFormat === "spki") {
+        if (target === "spki" && role2 === "public" && spec2.publicFormat === "spki") {
           return succeed6(concat(spec2.publicPrefix, stored.bytes));
         }
       }
       return runWithReference("KeyFormat", "encode", key5.algorithm.name, async (subtle2) => {
-        const cryptoKey = stored._tag === "CryptoKey" ? stored.cryptoKey : role === "private" ? await importPrivate(subtle2, stored.bytes, spec2, true) : await importPublic(subtle2, stored.bytes, spec2);
+        const cryptoKey = stored._tag === "CryptoKey" ? stored.cryptoKey : role2 === "private" ? await importPrivate(subtle2, stored.bytes, spec2, true) : await importPublic(subtle2, stored.bytes, spec2);
         if (target === "jwk") {
-          return pick(await subtle2.exportKey("jwk", cryptoKey), role === "private" ? privateMembers : publicMembers);
+          return pick2(await subtle2.exportKey("jwk", cryptoKey), role2 === "private" ? privateMembers : publicMembers);
         }
         return new Uint8Array(await subtle2.exportKey(target, cryptoKey));
       });
@@ -14226,7 +14466,7 @@ ${lines2.join("\n")}
     encode5 = (format10, key5) => {
       const generic2 = format10;
       const family4 = familyOf(key5.algorithm);
-      const encoded2 = family4 !== void 0 ? encodeAsymmetric(generic2, key5, family4) : generic2._tag !== "jwk" ? invalidKey2("encode", "Secret keys are only written as JWK") : secretFamily(key5.algorithm).toBytes(key5).pipe(catch_2(rehome("KeyFormat", "encode")), map8((bytes2) => ({
+      const encoded2 = family4 !== void 0 ? encodeAsymmetric(generic2, key5, family4) : generic2._tag !== "jwk" ? invalidKey2("encode", "Secret keys are only written as JWK") : secretFamily(key5.algorithm).toBytes(key5).pipe(catch_3(rehome("KeyFormat", "encode")), map8((bytes2) => ({
         kty: "oct",
         k: encode2(bytes2)
       })));
@@ -14279,7 +14519,7 @@ function mergeLeaves(edit, shift, hash1, node1, hash2, node2) {
   const children2 = bit1 >>> 0 < bit2 >>> 0 ? [node1, node2] : [node2, node1];
   return new IndexedNode(edit, bitmap, children2);
 }
-var HashMapTypeId, SHIFT, BUCKET_SIZE, MIN_ARRAY_NODE, MAX_INDEX_NODE, BITMAP_INDEX_MASK, popcount, mask, insertAt2, removeAt, bitpos, index, hashMapSeed, entryHash2, childrenHash, Node, EmptyNode, LeafNode, CollisionNode, IndexedNode, ArrayNode, HashMapIterator, toEntry, HashMapImpl, emptyNode, isHashMap, empty7, fromIterable3, get5, has3, setHash, set3, keys2, entries, size4;
+var HashMapTypeId, SHIFT, BUCKET_SIZE, MIN_ARRAY_NODE, MAX_INDEX_NODE, BITMAP_INDEX_MASK, popcount, mask, insertAt2, removeAt, bitpos, index, hashMapSeed, entryHash2, childrenHash, Node, EmptyNode, LeafNode, CollisionNode, IndexedNode, ArrayNode, HashMapIterator, toEntry, HashMapImpl, emptyNode, isHashMap, empty8, fromIterable3, get5, has3, setHash, set3, keys2, entries, size4;
 var init_hashMap = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/internal/hashMap.js"() {
     init_Equal();
@@ -14661,10 +14901,10 @@ var init_hashMap = __esm({
       _size;
       count;
       children;
-      constructor(edit, count, children2) {
+      constructor(edit, count2, children2) {
         super();
         this.edit = edit;
-        this.count = count;
+        this.count = count2;
         this.children = children2;
       }
       get size() {
@@ -14870,7 +15110,7 @@ var init_hashMap = __esm({
     };
     emptyNode = /* @__PURE__ */ new EmptyNode();
     isHashMap = (u) => hasProperty2(u, HashMapTypeId);
-    empty7 = () => new HashMapImpl(false, 0, emptyNode, 0);
+    empty8 = () => new HashMapImpl(false, 0, emptyNode, 0);
     fromIterable3 = (entries3) => {
       let root2 = emptyNode;
       let size8 = 0;
@@ -14984,7 +15224,7 @@ var init_hashSet = __esm({
     isHashSet = (u) => hasProperty2(u, HashSetTypeId);
     keyMap = (self) => self.keyMap;
     fromIterable5 = (values4) => {
-      let map19 = empty7();
+      let map19 = empty8();
       for (const value3 of values4) {
         map19 = set3(map19, value3, true);
       }
@@ -15225,7 +15465,7 @@ function serializeCookie(self) {
   }
   return str;
 }
-var TypeId24, isCookies, CookieTypeId, isCookie, CookieErrorTypeId, CookiesErrorReason, CookiesError, Proto4, make19, fromIterable7, fromSetCookie, cookieDomain, empty9, fieldContentRegExp, cookieNameRegExp, cookieWhitespaceRegExp, maxAgeRegExp, cookieDomainRegExp, cookiePathRegExp, CookieProto, makeCookieUnsafe, setAllCookie, toRecord, toSetCookieHeaders, mergeIntoArray, toRequestCookieHeader, parseUrl, cookiePath, isIpAddress, domainMatches, pathMatches, defaultPath, scopeCookie, tryDecodeURIComponent;
+var TypeId24, isCookies, CookieTypeId, isCookie, CookieErrorTypeId, CookiesErrorReason, CookiesError, Proto4, make19, fromIterable7, fromSetCookie, cookieDomain, empty10, fieldContentRegExp, cookieNameRegExp, cookieWhitespaceRegExp, maxAgeRegExp, cookieDomainRegExp, cookiePathRegExp, CookieProto, makeCookieUnsafe, setAllCookie, toRecord, toSetCookieHeaders, mergeIntoArray, toRequestCookieHeader, parseUrl, cookiePath, isIpAddress, domainMatches, pathMatches, defaultPath, scopeCookie, tryDecodeURIComponent;
 var init_Cookies = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/http/Cookies.js"() {
     init_Data();
@@ -15293,7 +15533,7 @@ var init_Cookies = __esm({
       self.cookies = cookies;
       return self;
     };
-    fromIterable7 = (cookies) => setAllCookie(empty9, cookies);
+    fromIterable7 = (cookies) => setAllCookie(empty10, cookies);
     fromSetCookie = (headers) => {
       const arrayHeaders = typeof headers === "string" ? [headers] : headers;
       const cookies = [];
@@ -15306,7 +15546,7 @@ var init_Cookies = __esm({
       return fromIterable7(cookies);
     };
     cookieDomain = (cookie) => cookie.options?.domain?.replace(/^\./, "").toLowerCase() || void 0;
-    empty9 = /* @__PURE__ */ make19([]);
+    empty10 = /* @__PURE__ */ make19([]);
     fieldContentRegExp = /^[\u0009\u0020-\u007e\u0080-\u00ff]+$/;
     cookieNameRegExp = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
     cookieWhitespaceRegExp = /^[\t ]+|[\t ]+$/g;
@@ -15532,7 +15772,7 @@ var init_contentType = __esm({
 });
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/http/Headers.js
-var TypeId26, isHeaders, Proto6, make21, Equivalence6, empty10, fromInput3, fromRecordUnsafe, set4, append3, setAll, merge2, remove7, removeMany2, redact2, isRedactedName, equalsIgnoreCase, CurrentRedactedNames, HeaderParseErrorTypeId, HeaderParseErrorReason, HeaderParseError, monthNames, httpDateFormats, httpDateToMillis, parseHttpDate, formatHttpDate, retryAfterDateTime, wholeSeconds, nanosPerSecond, parseRetryAfter, formatRetryAfter, retryAfterDelay, isLinkWhitespace, parseLink, quotableParamValue, formatRelationType, formatLinkParam, formatLink;
+var TypeId26, isHeaders, Proto6, make21, Equivalence6, empty11, fromInput3, fromRecordUnsafe, set4, append3, setAll, merge3, remove7, removeMany2, redact2, isRedactedName, equalsIgnoreCase, CurrentRedactedNames, HeaderParseErrorTypeId, HeaderParseErrorReason, HeaderParseError, monthNames, httpDateFormats, httpDateToMillis, parseHttpDate, formatHttpDate, retryAfterDateTime, wholeSeconds, nanosPerSecond, parseRetryAfter, formatRetryAfter, retryAfterDelay, isLinkWhitespace, parseLink, quotableParamValue, formatRelationType, formatLinkParam, formatLink;
 var init_Headers = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/http/Headers.js"() {
     init_Context();
@@ -15586,10 +15826,10 @@ var init_Headers = __esm({
     });
     make21 = (input) => Object.assign(Object.create(Proto6), input);
     Equivalence6 = /* @__PURE__ */ makeEquivalence3(/* @__PURE__ */ strictEqual());
-    empty10 = /* @__PURE__ */ Object.create(Proto6);
+    empty11 = /* @__PURE__ */ Object.create(Proto6);
     fromInput3 = (input) => {
       if (input === void 0) {
-        return empty10;
+        return empty11;
       } else if (Symbol.iterator in input) {
         const out3 = Object.create(Proto6);
         for (const [k, v] of input) {
@@ -15625,7 +15865,7 @@ var init_Headers = __esm({
       ...self,
       ...fromInput3(headers)
     }));
-    merge2 = /* @__PURE__ */ dual(2, (self, headers) => {
+    merge3 = /* @__PURE__ */ dual(2, (self, headers) => {
       const out2 = make21(self);
       Object.assign(out2, headers);
       return out2;
@@ -15873,11 +16113,11 @@ var init_Headers = __esm({
 });
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/http/internal/urlParams.js
-var unwrap, stripSearchAndHash, bodyDecoder, fromBody;
+var unwrap2, stripSearchAndHash, bodyDecoder, fromBody;
 var init_urlParams = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/http/internal/urlParams.js"() {
     init_Redacted();
-    unwrap = (value3) => typeof value3 === "string" ? value3 : value2(value3);
+    unwrap2 = (value3) => typeof value3 === "string" ? value3 : value2(value3);
     stripSearchAndHash = (url) => {
       const queryIndex = url.indexOf("?");
       const hashIndex = url.indexOf("#");
@@ -15900,7 +16140,7 @@ var init_urlParams = __esm({
 });
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/http/UrlParams.js
-var TypeId27, isUrlParams, Proto7, make22, fromInput4, fromInputNested, coerce, Equivalence7, arrayEquivalence, empty11, getFirst, set5, transform, setAll2, append4, appendAll3, toString, toRecord2, toReadonlyRecord, redact3, isRedactedName2, redactUrl, authorityStart, specialAuthorityEnd, authorityEnd, redactUserinfo, redactQuery, decodeQueryKey, currentRedactedNames, CurrentRedactedNames2;
+var TypeId27, isUrlParams, Proto7, make22, fromInput4, fromInputNested, coerce, Equivalence7, arrayEquivalence, empty12, getFirst, set5, transform, setAll2, append4, appendAll3, toString, toRecord2, toReadonlyRecord, redact3, isRedactedName2, redactUrl, authorityStart, specialAuthorityEnd, authorityEnd, redactUserinfo, redactQuery, decodeQueryKey, currentRedactedNames, CurrentRedactedNames2;
 var init_UrlParams = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/http/UrlParams.js"() {
     init_Array();
@@ -15987,8 +16227,8 @@ var init_UrlParams = __esm({
     coerce = (value3) => isRedacted(value3) ? value3 : String(value3);
     Equivalence7 = /* @__PURE__ */ make3((a, b) => arrayEquivalence(a.params, b.params));
     arrayEquivalence = /* @__PURE__ */ makeEquivalence4(/* @__PURE__ */ makeEquivalence2([/* @__PURE__ */ strictEqual(), /* @__PURE__ */ asEquivalence()]));
-    empty11 = /* @__PURE__ */ make22([]);
-    getFirst = /* @__PURE__ */ dual(2, (self, key5) => findFirst3(self.params, ([k]) => k === key5).pipe(map(([, value3]) => unwrap(value3))));
+    empty12 = /* @__PURE__ */ make22([]);
+    getFirst = /* @__PURE__ */ dual(2, (self, key5) => findFirst3(self.params, ([k]) => k === key5).pipe(map(([, value3]) => unwrap2(value3))));
     set5 = /* @__PURE__ */ dual(3, (self, key5, value3) => make22(append(filter4(self.params, ([k]) => k !== key5), [key5, coerce(value3)])));
     transform = /* @__PURE__ */ dual(2, (self, f) => make22(f(self.params)));
     setAll2 = /* @__PURE__ */ dual(2, (self, input) => {
@@ -16005,11 +16245,11 @@ var init_UrlParams = __esm({
     });
     append4 = /* @__PURE__ */ dual(3, (self, key5, value3) => make22(append(self.params, [key5, coerce(value3)])));
     appendAll3 = /* @__PURE__ */ dual(2, (self, input) => transform(self, appendAll(fromInput4(input).params)));
-    toString = (input) => new URLSearchParams(fromInput4(input).params.map(([key5, value3]) => [key5, unwrap(value3)])).toString();
+    toString = (input) => new URLSearchParams(fromInput4(input).params.map(([key5, value3]) => [key5, unwrap2(value3)])).toString();
     toRecord2 = (self) => {
       const out2 = {};
       for (const [k, v] of self.params) {
-        const value3 = unwrap(v);
+        const value3 = unwrap2(v);
         if (!Object.hasOwn(out2, k)) {
           assignProperty(out2, k, value3);
         } else {
@@ -16220,7 +16460,7 @@ function resolve(ast) {
 function resolveAt(key5) {
   return (ast) => resolve(ast)?.[key5];
 }
-var STRUCTURAL_ANNOTATION_KEY, IDENTIFIER_FALLBACK_KEY, SENTINELS_ANNOTATION_KEY, CONSTRUCTOR_ANNOTATION_KEY, jsonSchemaAnnotationKeys, resolveIdentifier, resolveIdentifierFallback, resolveTitle, getExpected, annotationExcludedKeys;
+var STRUCTURAL_ANNOTATION_KEY, IDENTIFIER_FALLBACK_KEY, SENTINELS_ANNOTATION_KEY, CONSTRUCTOR_ANNOTATION_KEY, jsonSchemaAnnotationKeys, resolveIdentifier, resolveIdentifierFallback, resolveTitle, resolveDescription, getExpected, annotationExcludedKeys;
 var init_annotations = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/internal/schema/annotations.js"() {
     init_Function();
@@ -16232,6 +16472,7 @@ var init_annotations = __esm({
     resolveIdentifier = /* @__PURE__ */ resolveAt("identifier");
     resolveIdentifierFallback = /* @__PURE__ */ resolveAt(IDENTIFIER_FALLBACK_KEY);
     resolveTitle = /* @__PURE__ */ resolveAt("title");
+    resolveDescription = /* @__PURE__ */ resolveAt("description");
     getExpected = /* @__PURE__ */ memoize((ast) => {
       const identifier2 = resolve(ast)?.identifier;
       if (typeof identifier2 === "string") return identifier2;
@@ -16658,7 +16899,7 @@ function transformOptionalEffect(f) {
     transform: f
   });
 }
-function omit() {
+function omit2() {
   return transformOptional(() => none2());
 }
 function withDefault(defaultValue) {
@@ -17260,8 +17501,149 @@ var init_SchemaTransformation = __esm({
 });
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/SchemaAST.js
+var SchemaAST_exports = {};
+__export(SchemaAST_exports, {
+  Any: () => Any,
+  Arrays: () => Arrays,
+  BigInt: () => BigInt5,
+  Boolean: () => Boolean3,
+  Context: () => Context,
+  Declaration: () => Declaration,
+  Enum: () => Enum,
+  FINITE_PATTERN: () => FINITE_PATTERN,
+  Filter: () => Filter2,
+  FilterGroup: () => FilterGroup,
+  IndexSignature: () => IndexSignature,
+  Json: () => Json,
+  Link: () => Link,
+  Literal: () => Literal,
+  MutableJson: () => MutableJson,
+  Never: () => Never,
+  Null: () => Null,
+  Number: () => Number5,
+  ObjectKeyword: () => ObjectKeyword,
+  Objects: () => Objects,
+  PropertySignature: () => PropertySignature,
+  STRING_PATTERN: () => STRING_PATTERN,
+  String: () => String5,
+  Suspend: () => Suspend,
+  Symbol: () => Symbol2,
+  TemplateLiteral: () => TemplateLiteral,
+  Undefined: () => Undefined,
+  Union: () => Union,
+  UniqueSymbol: () => UniqueSymbol,
+  Unknown: () => Unknown,
+  Void: () => Void,
+  annotate: () => annotate2,
+  annotateKey: () => annotateKey,
+  any: () => any,
+  appendChecks: () => appendChecks,
+  applyToLastLink: () => applyToLastLink,
+  applyToSelfOrLastLinkEncoding: () => applyToSelfOrLastLinkEncoding,
+  applyToSelfOrLastLinkEncodingIdempotent: () => applyToSelfOrLastLinkEncodingIdempotent,
+  bigInt: () => bigInt,
+  bigIntString: () => bigIntString,
+  boolean: () => boolean,
+  collectIssues: () => collectIssues,
+  collectSentinels: () => collectSentinels,
+  decodeTo: () => decodeTo,
+  defaultParseOptions: () => defaultParseOptions,
+  finite: () => finite,
+  flip: () => flip4,
+  getAST: () => getAST,
+  getCandidateIndex: () => getCandidateIndex,
+  getConstructorDescriptor: () => getConstructorDescriptor,
+  getContextOwner: () => getContextOwner,
+  getIndexSignatureKeys: () => getIndexSignatureKeys,
+  getLastEncoding: () => getLastEncoding,
+  isAST: () => isAST,
+  isAny: () => isAny,
+  isArrays: () => isArrays,
+  isBigInt: () => isBigInt2,
+  isBoolean: () => isBoolean2,
+  isDeclaration: () => isDeclaration,
+  isEnum: () => isEnum,
+  isFinite: () => isFinite2,
+  isJson: () => isJson,
+  isLiteral: () => isLiteral,
+  isMutable: () => isMutable,
+  isNever: () => isNever2,
+  isNull: () => isNull2,
+  isNumber: () => isNumber2,
+  isObjectKeyword: () => isObjectKeyword2,
+  isObjects: () => isObjects,
+  isOptional: () => isOptional,
+  isPattern: () => isPattern,
+  isString: () => isString3,
+  isStringBigInt: () => isStringBigInt,
+  isStringFinite: () => isStringFinite,
+  isStringSymbol: () => isStringSymbol,
+  isStringTree: () => isStringTree,
+  isSuspend: () => isSuspend,
+  isSymbol: () => isSymbol2,
+  isTemplateLiteral: () => isTemplateLiteral,
+  isUndefined: () => isUndefined2,
+  isUnion: () => isUnion,
+  isUniqueSymbol: () => isUniqueSymbol,
+  isUnknown: () => isUnknown2,
+  isVoid: () => isVoid,
+  makeFilter: () => makeFilter,
+  makeFilterByGuard: () => makeFilterByGuard,
+  mapLink: () => mapLink,
+  mapOrSame: () => mapOrSame,
+  middlewareDecoding: () => middlewareDecoding,
+  middlewareEncoding: () => middlewareEncoding,
+  mutable: () => mutable,
+  mutableKey: () => mutableKey,
+  never: () => never3,
+  null: () => null_,
+  number: () => number2,
+  objectKeyword: () => objectKeyword,
+  objectKeywordToJson: () => objectKeywordToJson,
+  optional: () => optional,
+  optionalKey: () => optionalKey,
+  parameterFromPropertyKey: () => parameterFromPropertyKey,
+  parameterFromString: () => parameterFromString,
+  parseArray: () => parseArray,
+  parseProperties: () => parseProperties,
+  record: () => record,
+  replaceChecks: () => replaceChecks,
+  replaceContext: () => replaceContext,
+  replaceContextLastLink: () => replaceContextLastLink,
+  replaceEncoding: () => replaceEncoding,
+  requiresOwnProperty: () => requiresOwnProperty,
+  resolve: () => resolve2,
+  resolveAt: () => resolveAt2,
+  resolveDescription: () => resolveDescription2,
+  resolveIdentifier: () => resolveIdentifier2,
+  resolveTitle: () => resolveTitle2,
+  runChecks: () => runChecks,
+  stepArray: () => stepArray,
+  stepProperty: () => stepProperty,
+  string: () => string2,
+  struct: () => struct,
+  structWithRest: () => structWithRest,
+  symbol: () => symbol3,
+  symbolString: () => symbolString,
+  templateLiteralParser: () => templateLiteralParser,
+  toCandidate: () => toCandidate,
+  toEncoded: () => toEncoded,
+  toType: () => toType,
+  tuple: () => tuple,
+  tupleWithRest: () => tupleWithRest,
+  undefined: () => undefined_3,
+  union: () => union5,
+  unknown: () => unknown,
+  unknownToJson: () => unknownToJson,
+  unknownToStringTree: () => unknownToStringTree,
+  void: () => void_5,
+  withConstructorDefault: () => withConstructorDefault
+});
 function makeGuard(tag2) {
   return (ast) => ast._tag === tag2;
+}
+function isAST(u) {
+  return hasProperty2(u, TypeId31) && u[TypeId31] === TypeId31;
 }
 function flipChecks(ast) {
   return ast.checks === ast.encodingChecks ? ast : copy3(ast, {
@@ -17558,7 +17940,7 @@ function getCandidateIndex(types2) {
   let otherwise;
   let literalCandidates;
   let onlyLiterals = true;
-  const literalOf = [];
+  const literalOf2 = [];
   for (let i = 0; i < types2.length; i++) {
     const a = types2[i];
     const encoded2 = toCandidate(a);
@@ -17566,7 +17948,7 @@ function getCandidateIndex(types2) {
     if (isLiteral(encoded2) || isUniqueSymbol(encoded2)) {
       literalCandidates ??= /* @__PURE__ */ new Map();
       const literal = isLiteral(encoded2) ? encoded2.literal : encoded2.symbol;
-      literalOf[i] = literal;
+      literalOf2[i] = literal;
       let arr = literalCandidates.get(literal);
       if (!arr) literalCandidates.set(literal, arr = []);
       arr.push(i);
@@ -17667,7 +18049,7 @@ function getCandidateIndex(types2) {
   } else {
     index2 = (input) => {
       const fallback = getFallback(getRuntimeType(input));
-      return literalCandidates ? fallback.filter((i) => literalOf[i] === void 0 || literalOf[i] === input) : fallback;
+      return literalCandidates ? fallback.filter((i) => literalOf2[i] === void 0 || literalOf2[i] === input) : fallback;
     };
   }
   candidateIndexCache.set(types2, index2);
@@ -17679,7 +18061,7 @@ function failSingleUnionCandidate(ast, cause, input, options3) {
   return fail5(new AnyOf(ast, [issue2], input, options3));
 }
 function catchSingleUnionCandidate(ast, result4, input, options3) {
-  return catchCause2(result4, (cause) => failSingleUnionCandidate(ast, cause, input, options3));
+  return catchCause3(result4, (cause) => failSingleUnionCandidate(ast, cause, input, options3));
 }
 function parseUnionCandidates(ast, parser, candidates, input, options3) {
   const state = {
@@ -17698,7 +18080,7 @@ function parseUnionCandidates(ast, parser, candidates, input, options3) {
   }
   if (effectIsExit(eff)) return resumeUnion(eff, state);
   let first = true;
-  return suspend2(() => {
+  return suspend3(() => {
     if (!first) return parseUnionCandidates(ast, parser, candidates, input, options3);
     first = false;
     return resumeUnion(eff, state);
@@ -18298,7 +18680,7 @@ function isJson(u) {
 function isStringTree(u) {
   return isTree(u, isStringTreeLeaf);
 }
-var isDeclaration, isNever2, isLiteral, isUniqueSymbol, isArrays, isObjects, isUnion, isSuspend, Link, defaultParseOptions, Context, TypeId31, ASTNodeImpl, Declaration, Null, null_, Undefined, undefinedToNull, undefined_3, Void, void_5, Never, never3, Any, any, Unknown, unknown, ObjectKeyword, objectKeyword, Enum, TemplateLiteral, UniqueSymbol, Literal, String5, string2, Number5, number2, Boolean3, boolean, Symbol2, symbol3, BigInt5, bigInt, Arrays, parseArrayOptions, parseArray, parseArrayConcurrent, wrapPropertyKeyIssue, addIssue, FINITE_PATTERN, PropertySignature, IndexSignature, Objects, parsePropertiesOptions, parseProperties, parsePropertiesConcurrent, toCandidate, candidateIndexCache, emptyCandidates, getRuntimeType, objectPrototypeKeys, requiresOwnProperty, hasPropertySignature, Union, parseUnion, nonFiniteLiterals, Suspend, Filter2, FilterGroup, finite, numberToJson, bodyOwners, optionalKey, optional, mutableKey, preservesShape, types, reversed, encoded, reprojected, flippedFrom, flippedThunks, toType, toFlippedType, toEncoded, flip4, refinements, parameterFromPropertyKey, parameterFromString, partFromString, STRING_PATTERN, isStringFiniteRegExp, isStringNumberRegExp, finiteString, finiteToString, numberToString, BIGINT_PATTERN, isStringBigIntRegExp, bigIntString, bigIntToString, REGEXP_PATTERN, isStringSymbolRegExp, symbolString, symbolToString, Json, MutableJson, unknownToJson, objectKeywordToJson, StringTree, unknownToStringTree;
+var isDeclaration, isNull2, isUndefined2, isVoid, isNever2, isUnknown2, isAny, isString3, isNumber2, isBoolean2, isBigInt2, isSymbol2, isLiteral, isUniqueSymbol, isObjectKeyword2, isEnum, isTemplateLiteral, isArrays, isObjects, isUnion, isSuspend, Link, defaultParseOptions, Context, TypeId31, ASTNodeImpl, Declaration, Null, null_, Undefined, undefinedToNull, undefined_3, Void, void_5, Never, never3, Any, any, Unknown, unknown, ObjectKeyword, objectKeyword, Enum, TemplateLiteral, UniqueSymbol, Literal, String5, string2, Number5, number2, Boolean3, boolean, Symbol2, symbol3, BigInt5, bigInt, Arrays, parseArrayOptions, parseArray, parseArrayConcurrent, wrapPropertyKeyIssue, addIssue, FINITE_PATTERN, PropertySignature, IndexSignature, Objects, parsePropertiesOptions, parseProperties, parsePropertiesConcurrent, toCandidate, candidateIndexCache, emptyCandidates, getRuntimeType, objectPrototypeKeys, requiresOwnProperty, hasPropertySignature, Union, parseUnion, nonFiniteLiterals, Suspend, Filter2, FilterGroup, finite, numberToJson, bodyOwners, optionalKey, optional, mutableKey, preservesShape, types, reversed, encoded, reprojected, flippedFrom, flippedThunks, toType, toFlippedType, toEncoded, flip4, refinements, parameterFromPropertyKey, parameterFromString, partFromString, STRING_PATTERN, isStringFiniteRegExp, isStringNumberRegExp, finiteString, finiteToString, numberToString, BIGINT_PATTERN, isStringBigIntRegExp, bigIntString, bigIntToString, REGEXP_PATTERN, isStringSymbolRegExp, symbolString, symbolToString, resolve2, resolveAt2, resolveIdentifier2, resolveTitle2, resolveDescription2, Json, MutableJson, unknownToJson, objectKeywordToJson, StringTree, unknownToStringTree;
 var init_SchemaAST = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/SchemaAST.js"() {
     init_Array();
@@ -18319,9 +18701,22 @@ var init_SchemaAST = __esm({
     init_SchemaIssue();
     init_SchemaTransformation();
     isDeclaration = /* @__PURE__ */ makeGuard("Declaration");
+    isNull2 = /* @__PURE__ */ makeGuard("Null");
+    isUndefined2 = /* @__PURE__ */ makeGuard("Undefined");
+    isVoid = /* @__PURE__ */ makeGuard("Void");
     isNever2 = /* @__PURE__ */ makeGuard("Never");
+    isUnknown2 = /* @__PURE__ */ makeGuard("Unknown");
+    isAny = /* @__PURE__ */ makeGuard("Any");
+    isString3 = /* @__PURE__ */ makeGuard("String");
+    isNumber2 = /* @__PURE__ */ makeGuard("Number");
+    isBoolean2 = /* @__PURE__ */ makeGuard("Boolean");
+    isBigInt2 = /* @__PURE__ */ makeGuard("BigInt");
+    isSymbol2 = /* @__PURE__ */ makeGuard("Symbol");
     isLiteral = /* @__PURE__ */ makeGuard("Literal");
     isUniqueSymbol = /* @__PURE__ */ makeGuard("UniqueSymbol");
+    isObjectKeyword2 = /* @__PURE__ */ makeGuard("ObjectKeyword");
+    isEnum = /* @__PURE__ */ makeGuard("Enum");
+    isTemplateLiteral = /* @__PURE__ */ makeGuard("TemplateLiteral");
     isArrays = /* @__PURE__ */ makeGuard("Arrays");
     isObjects = /* @__PURE__ */ makeGuard("Objects");
     isUnion = /* @__PURE__ */ makeGuard("Union");
@@ -18866,10 +19261,10 @@ var init_SchemaAST = __esm({
           if (!eff) return finish(state);
           if (effectIsExit(eff)) return flatMapEager2(eff, () => finish(state));
           let first = true;
-          return suspend2(() => {
+          return suspend3(() => {
             if (!first) return parse9(input, options3);
             first = false;
-            return flatMap5(eff, () => finish(state));
+            return flatMap6(eff, () => finish(state));
           });
         };
         return (input, options3) => {
@@ -19013,7 +19408,7 @@ var init_SchemaAST = __esm({
             if (!exitKey) {
               const eff = index2.parserKey(key5, s.options);
               if (!effectIsExit(eff)) {
-                return flatMap5(exit2(eff), (exit3) => parseIndex(s, key5, index2, exit3));
+                return flatMap6(exit2(eff), (exit3) => parseIndex(s, key5, index2, exit3));
               }
               exitKey = eff;
             }
@@ -19023,12 +19418,12 @@ var init_SchemaAST = __esm({
             const k2 = isSameExit(exitKey) ? key5 : exitKey[args];
             const inputValue = s.input[key5];
             const result4 = index2.parserValue(inputValue, s.options);
-            return effectIsExit(result4) ? finishIndex(s, key5, k2, inputValue, result4) : flatMap5(exit2(result4), (exit3) => finishIndex(s, key5, k2, inputValue, exit3));
+            return effectIsExit(result4) ? finishIndex(s, key5, k2, inputValue, result4) : flatMap6(exit2(result4), (exit3) => finishIndex(s, key5, k2, inputValue, exit3));
           };
           const parseStringIndex = (s, key5, index2) => {
             const inputValue = s.input[key5];
             const result4 = index2.parserValue(inputValue, s.options);
-            return effectIsExit(result4) ? finishIndex(s, key5, key5, inputValue, result4) : flatMap5(exit2(result4), (exit3) => finishIndex(s, key5, key5, inputValue, exit3));
+            return effectIsExit(result4) ? finishIndex(s, key5, key5, inputValue, result4) : flatMap6(exit2(result4), (exit3) => finishIndex(s, key5, key5, inputValue, exit3));
           };
           const parseIndexes = indexCount ? iterateConcurrent()({
             onItem: (s, [key5, index2]) => index2.is.parameter === string2 ? parseStringIndex(s, key5, index2) : parseIndex(s, key5, index2),
@@ -19112,7 +19507,7 @@ var init_SchemaAST = __esm({
         let fallback;
         const resume = (snapshot2, index2, pending) => {
           const property = properties[index2];
-          return flatMap5(exit2(pending), (exit3) => {
+          return flatMap6(exit2(pending), (exit3) => {
             const state = {
               ...snapshot2,
               out: {
@@ -19489,6 +19884,11 @@ var init_SchemaAST = __esm({
         message: "cannot serialize to string, Symbol is not registered"
       }, sym, options3));
     })));
+    resolve2 = resolve;
+    resolveAt2 = resolveAt;
+    resolveIdentifier2 = resolveIdentifier;
+    resolveTitle2 = resolveTitle;
+    resolveDescription2 = resolveDescription;
     Json = /* @__PURE__ */ new Declaration([], () => (input, ast, options3) => isJson(input) ? sameExit : fail7(new InvalidType(ast, input, options3)), {
       representation: {
         id: "effect/schema/Json",
@@ -19608,7 +20008,7 @@ function compile(ast, compile3, compileField2, base, specialize) {
             }
           }
         } else {
-          result4 = flatMap5(result4, (value3) => {
+          result4 = flatMap6(result4, (value3) => {
             if (input !== missing && value3 !== missing) {
               const issues = collectIssues(encodingChecks, input, void 0, ast, options3);
               if (issues) {
@@ -19630,7 +20030,7 @@ function compile(ast, compile3, compileField2, base, specialize) {
             }
           }
         } else {
-          result4 = flatMap5(result4, (value3) => {
+          result4 = flatMap6(result4, (value3) => {
             if (value3 !== missing) {
               const issues = collectIssues(checks, value3, void 0, ast, options3);
               if (issues) {
@@ -19692,7 +20092,7 @@ var init_interpreter = __esm({
     init_parser();
     flatMapTransformation = (result4, current, f) => isSameExit(result4) ? f(current) : flatMapEager2(result4, f);
     fromOptionalEffect = (effect2) => flatMapEager2(effect2, fromOptionExit);
-    wrapEncoding = (ast, input, options3, effect2) => catchCause2(effect2, (cause) => failCauseSync2(() => map6(cause, (issue2) => new Encoding(ast, issue2, input, options3))));
+    wrapEncoding = (ast, input, options3, effect2) => catchCause3(effect2, (cause) => failCauseSync2(() => map6(cause, (issue2) => new Encoding(ast, issue2, input, options3))));
   }
 });
 
@@ -19711,18 +20111,18 @@ function withDecode(fastDecode, decodeEffect3) {
     return (detailed ??= decodeEffect3())(input, options3);
   };
 }
-function lazyParser(resolve16, ast, operation) {
-  const entry = resolve16(ast);
+function lazyParser(resolve17, ast, operation) {
+  const entry = resolve17(ast);
   if (entry.compiled === void 0 || Object.hasOwn(entry, operation)) {
     return entry[operation];
   }
   let parser;
   return (input, options3) => (parser ??= entry[operation])(input, options3);
 }
-function resolve2(ast) {
+function resolve3(ast) {
   const cached4 = cache.get(ast);
   if (cached4 !== void 0) return cached4;
-  const entry = compiler === void 0 ? new InterpretedEntry(ast) : new CompilerEntry(ast, compiler(ast, resolve2), resolve2);
+  const entry = compiler === void 0 ? new InterpretedEntry(ast) : new CompilerEntry(ast, compiler(ast, resolve3), resolve3);
   cache.set(ast, entry);
   return entry;
 }
@@ -19735,8 +20135,8 @@ var init_compilerRegistry = __esm({
     invalid3 = /* @__PURE__ */ Symbol();
     cache = /* @__PURE__ */ new WeakMap();
     compilerAdaptersEnabled = false;
-    decodeChild = (ast) => compilerAdaptersEnabled ? lazyParser(resolve2, ast, "parser") : resolve2(ast).parser;
-    makeChild = (ast) => compilerAdaptersEnabled ? lazyParser(resolve2, ast, "makeEffect") : resolve2(ast).makeEffect;
+    decodeChild = (ast) => compilerAdaptersEnabled ? lazyParser(resolve3, ast, "parser") : resolve3(ast).parser;
+    makeChild = (ast) => compilerAdaptersEnabled ? lazyParser(resolve3, ast, "makeEffect") : resolve3(ast).makeEffect;
     makeField = (ast) => compileField(ast, makeChild);
     InterpretedEntry = class {
       ast;
@@ -19756,10 +20156,10 @@ var init_compilerRegistry = __esm({
     CompilerEntry = class extends InterpretedEntry {
       compiled;
       resolve;
-      constructor(ast, compiled, resolve16) {
+      constructor(ast, compiled, resolve17) {
         super(ast);
         this.compiled = compiled;
-        this.resolve = resolve16;
+        this.resolve = resolve17;
       }
       save(key5, value3) {
         Object.defineProperty(this, key5, {
@@ -19804,7 +20204,7 @@ var init_compilerRegistry = __esm({
 function makeEffect(schema2) {
   const ast = schema2.ast;
   let entry;
-  return (input, options3) => constructEffect(entry ??= resolve2(toType(ast)), input, constructorParseOptions(options3));
+  return (input, options3) => constructEffect(entry ??= resolve3(toType(ast)), input, constructorParseOptions(options3));
 }
 function makeOption(schema2) {
   const parser = makeEffect(schema2);
@@ -19826,7 +20226,7 @@ function makeIs(ast) {
       return false;
     };
   }
-  const entry = resolve2(ast);
+  const entry = resolve3(ast);
   const guard = entry.is;
   if (guard !== void 0) {
     return (input) => {
@@ -19868,7 +20268,7 @@ function _issue(ast) {
 }
 function asserts(schema2, input) {
   const ast = toType(schema2.ast);
-  const result4 = resolve2(ast).parser(input, defaultParseOptions);
+  const result4 = resolve3(ast).parser(input, defaultParseOptions);
   const exit3 = runSyncExit2(parserResult(result4, input));
   if (isFailure4(exit3)) {
     const issue2 = getSchemaIssueOrThrow(exit3.cause, "Assertion adapter can only throw schema issues");
@@ -19964,7 +20364,7 @@ function asResult(parser) {
 }
 function makeSync(ast, options3) {
   let run10;
-  return (input, overrideOptions) => (run10 ??= makeSyncEntry(resolve2(ast), options3))(input, overrideOptions);
+  return (input, overrideOptions) => (run10 ??= makeSyncEntry(resolve3(ast), options3))(input, overrideOptions);
 }
 function makeSyncEntry(entry, options3) {
   const decode6 = entry.decode;
@@ -20008,7 +20408,7 @@ function throwConstructorDefect(error2) {
 }
 function makeConstructorSync(ast) {
   let entry;
-  return (input, options3) => constructSync(entry ??= resolve2(ast), input, options3);
+  return (input, options3) => constructSync(entry ??= resolve3(ast), input, options3);
 }
 function constructorParseOptions(options3) {
   return options3?.disableChecks ? {
@@ -20034,13 +20434,13 @@ function constructSync(entry, input, options3) {
   return runSync3(constructEffect(entry, input, parseOptions), constructorDefectMessage);
 }
 function makeClassSync(ast, input, options3, construct) {
-  const entry = resolve2(ast);
+  const entry = resolve3(ast);
   const descriptor = getConstructorDescriptor(ast);
   if (descriptor === void 0 || entry.make !== void 0 || entry.compiledMakeEffect !== void 0) {
     return constructSync(entry, input, options3);
   }
   if (descriptor.isConstructed(input)) return input;
-  const fields = constructSync((entry.resolve ?? resolve2)(descriptor.link.to), input, options3);
+  const fields = constructSync((entry.resolve ?? resolve3)(descriptor.link.to), input, options3);
   try {
     return construct(fields);
   } catch (error2) {
@@ -20074,7 +20474,7 @@ var init_SchemaParser = __esm({
       return succeed6(value3);
     };
     constructorDefectMessage = "Constructor adapter can only throw schema issues";
-    normalCompiler = (ast) => resolve2(ast).parser;
+    normalCompiler = (ast) => resolve3(ast).parser;
   }
 });
 
@@ -21968,9 +22368,9 @@ function toStandardSchemaV1(self, options3) {
     if (exit3) {
       return makeStandardResult(exit3);
     }
-    return new Promise((resolve16) => {
+    return new Promise((resolve17) => {
       fiber3.addObserver((exit4) => {
-        resolve16(makeStandardResult(exit4));
+        resolve17(makeStandardResult(exit4));
       });
     });
   };
@@ -22439,8 +22839,8 @@ function causeReasonEquivalence(error2, defect) {
   };
 }
 function causeEquivalence(error2, defect) {
-  const reasons = Array_(causeReasonEquivalence(error2, defect));
-  return (a, b) => reasons(a.reasons, b.reasons);
+  const reasons2 = Array_(causeReasonEquivalence(error2, defect));
+  return (a, b) => reasons2(a.reasons, b.reasons);
 }
 var toEquivalence, recur;
 var init_toEquivalence = __esm({
@@ -22825,8 +23225,8 @@ __export(Struct_exports, {
   map: () => map11,
   mapOmit: () => mapOmit,
   mapPick: () => mapPick,
-  omit: () => omit2,
-  pick: () => pick2,
+  omit: () => omit3,
+  pick: () => pick3,
   renameKeys: () => renameKeys
 });
 function hasPropertyKey(keys5, key5) {
@@ -22849,9 +23249,9 @@ function makeCombiner(combiners, options3) {
     const keys5 = ownEnumerableKeys(combiners);
     const out2 = {};
     for (const key5 of keys5) {
-      const merge5 = combiners[key5].combine(self[key5], that[key5]);
-      if (omitKeyWhen(merge5)) continue;
-      assignProperty(out2, key5, merge5);
+      const merge6 = combiners[key5].combine(self[key5], that[key5]);
+      if (omitKeyWhen(merge6)) continue;
+      assignProperty(out2, key5, merge6);
     }
     return out2;
   });
@@ -22873,7 +23273,7 @@ function Record(keys5, value3) {
   }
   return out2;
 }
-var get7, keys3, pick2, omit2, assign, evolve, evolveKeys, evolveEntries, renameKeys, makeEquivalence7, makeOrder3, lambda, map11, mapPick, mapOmit;
+var get7, keys3, pick3, omit3, assign, evolve, evolveKeys, evolveEntries, renameKeys, makeEquivalence7, makeOrder3, lambda, map11, mapPick, mapOmit;
 var init_Struct = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Struct.js"() {
     init_Combiner();
@@ -22884,10 +23284,10 @@ var init_Struct = __esm({
     init_Reducer();
     get7 = /* @__PURE__ */ dual(2, (self, key5) => self[key5]);
     keys3 = (self) => Object.keys(self);
-    pick2 = /* @__PURE__ */ dual(2, (self, keys5) => {
+    pick3 = /* @__PURE__ */ dual(2, (self, keys5) => {
       return buildStruct(self, (k, v) => hasPropertyKey(keys5, k) ? [k, v] : void 0);
     });
-    omit2 = /* @__PURE__ */ dual(2, (self, keys5) => {
+    omit3 = /* @__PURE__ */ dual(2, (self, keys5) => {
       return buildStruct(self, (k, v) => !hasPropertyKey(keys5, k) ? [k, v] : void 0);
     });
     assign = /* @__PURE__ */ dual(2, (self, that) => {
@@ -23132,10 +23532,10 @@ var init_Optic = __esm({
         this.replaceResult = replaceResult;
       }
       replace(a, s) {
-        return getOrElse2(this.replaceResult(a, s), () => s);
+        return getOrElse3(this.replaceResult(a, s), () => s);
       }
       modify(f) {
-        return (s) => getOrElse2(flatMap2(this.getResult(s), (a) => this.replaceResult(f(a), s)), () => s);
+        return (s) => getOrElse3(flatMap2(this.getResult(s), (a) => this.replaceResult(f(a), s)), () => s);
       }
       compose(that) {
         return make26(compose3(this.node, that.node));
@@ -23183,14 +23583,14 @@ var init_Optic = __esm({
         })));
       }
       pick(keys5) {
-        return this.compose(makeLens(pick2(keys5), (p, a) => ({
-          ...omit2(a, keys5),
+        return this.compose(makeLens(pick3(keys5), (p, a) => ({
+          ...omit3(a, keys5),
           ...p
         })));
       }
       omit(keys5) {
-        return this.compose(makeLens(omit2(keys5), (o, a) => ({
-          ...pick2(a, keys5),
+        return this.compose(makeLens(omit3(keys5), (o, a) => ({
+          ...pick3(a, keys5),
           ...o
         })));
       }
@@ -23236,7 +23636,7 @@ var init_Optic = __esm({
         );
       }
       modifyAll(f) {
-        return (s) => getOrElse2(flatMap2(this.getResult(s), (as5) => this.replaceResult(as5.map(f), s)), () => s);
+        return (s) => getOrElse3(flatMap2(this.getResult(s), (as5) => this.replaceResult(as5.map(f), s)), () => s);
       }
     };
     IsoImpl = class extends OptionalImpl {
@@ -23275,7 +23675,7 @@ var init_Optic = __esm({
         return this.set(a);
       }
       modify(f) {
-        return (s) => getOrElse2(map2(this.getResult(s), (a) => this.set(f(a))), () => s);
+        return (s) => getOrElse3(map2(this.getResult(s), (a) => this.set(f(a))), () => s);
       }
     };
     identityIso = /* @__PURE__ */ make26([]);
@@ -23900,7 +24300,7 @@ var init_Host = __esm({
 });
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/net/Dns.js
-var RecordTypeId, isUint8, isUint16, isUint32, isString3, isTimer, recordFields, recordTypes, isRecordType, isDnsRecord, RecordPrototype, makeRecord, encoder4, decimalEscape, quote, nameSpecials, formatName, formatRecord;
+var RecordTypeId, isUint8, isUint16, isUint32, isString4, isTimer, recordFields, recordTypes, isRecordType, isDnsRecord, RecordPrototype, makeRecord, encoder4, decimalEscape, quote, nameSpecials, formatName, formatRecord;
 var init_Dns = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/net/Dns.js"() {
     init_Duration();
@@ -23916,7 +24316,7 @@ var init_Dns = __esm({
     isUint8 = (u) => Number.isInteger(u) && u >= 0 && u <= 255;
     isUint16 = (u) => Number.isInteger(u) && u >= 0 && u <= 65535;
     isUint32 = (u) => Number.isInteger(u) && u >= 0 && u <= 4294967295;
-    isString3 = (u) => typeof u === "string";
+    isString4 = (u) => typeof u === "string";
     isTimer = (u) => isDuration(u) && isFinite(u) && isUint32(toSeconds(u));
     recordFields = {
       A: {
@@ -23927,8 +24327,8 @@ var init_Dns = __esm({
       },
       CAA: {
         critical: (u) => typeof u === "boolean",
-        tag: (u) => isString3(u) && /^[a-z0-9]+$/i.test(u),
-        value: isString3
+        tag: (u) => isString4(u) && /^[a-z0-9]+$/i.test(u),
+        value: isString4
       },
       CNAME: {
         target: isDomainName
@@ -23940,20 +24340,20 @@ var init_Dns = __esm({
       NAPTR: {
         order: isUint16,
         preference: isUint16,
-        flags: isString3,
-        service: isString3,
-        regexp: isString3,
+        flags: isString4,
+        service: isString4,
+        regexp: isString4,
         replacement: isDomainName
       },
       NS: {
         host: isDomainName
       },
       PTR: {
-        host: (u) => isString3(u) && u.length > 0
+        host: (u) => isString4(u) && u.length > 0
       },
       SOA: {
         primary: isDomainName,
-        admin: (u) => isString3(u) && u.length > 0,
+        admin: (u) => isString4(u) && u.length > 0,
         serial: isUint32,
         refresh: isTimer,
         retry: isTimer,
@@ -23973,7 +24373,7 @@ var init_Dns = __esm({
         data: (u) => u instanceof Uint8Array && u.length > 0
       },
       TXT: {
-        chunks: (u) => Array.isArray(u) && u.length > 0 && u.every(isString3)
+        chunks: (u) => Array.isArray(u) && u.length > 0 && u.every(isString4)
       }
     };
     recordTypes = /* @__PURE__ */ Object.keys(recordFields);
@@ -24395,23 +24795,23 @@ var init_SemVer = __esm({
         return pipeArguments(this, arguments);
       }
     };
-    unchecked = (major, minor, patch3, prerelease, build) => {
+    unchecked = (major, minor, patch3, prerelease, build2) => {
       const self = Object.create(SemVerProto);
       self.major = major;
       self.minor = minor;
       self.patch = patch3;
       self.prerelease = prerelease;
-      self.build = build;
+      self.build = build2;
       return self;
     };
     isSemVer = (u) => hasProperty2(u, TypeId38);
     make30 = (components) => unchecked(checkComponent(components.major, "major"), checkComponent(components.minor, "minor"), checkComponent(components.patch, "patch"), components.prerelease?.map(prereleaseIdentifier) ?? [], components.build?.map(buildIdentifier) ?? []);
     parseOrThrow = (input) => {
       let rest = input;
-      let build = [];
+      let build2 = [];
       const plus = rest.indexOf("+");
       if (plus !== -1) {
-        build = rest.slice(plus + 1).split(".").map(buildIdentifier);
+        build2 = rest.slice(plus + 1).split(".").map(buildIdentifier);
         rest = rest.slice(0, plus);
       }
       let prerelease = [];
@@ -24422,7 +24822,7 @@ var init_SemVer = __esm({
       }
       const core = rest.split(".");
       if (core.length !== 3) return invalid4("expected MAJOR.MINOR.PATCH");
-      return unchecked(parseComponent(core[0], "major"), parseComponent(core[1], "minor"), parseComponent(core[2], "patch"), prerelease, build);
+      return unchecked(parseComponent(core[0], "major"), parseComponent(core[1], "minor"), parseComponent(core[2], "patch"), prerelease, build2);
     };
     parse = (input) => tryParse("SemVer", input, parseOrThrow);
     format8 = (self) => {
@@ -24941,7 +25341,7 @@ __export(Schema_exports, {
   resolveAnnotationsKey: () => resolveAnnotationsKey,
   revealBottom: () => revealBottom,
   revealCodec: () => revealCodec,
-  suspend: () => suspend3,
+  suspend: () => suspend4,
   tag: () => tag,
   tagDefaultOmit: () => tagDefaultOmit,
   toCodecArrayFromSingle: () => toCodecArrayFromSingle2,
@@ -25002,7 +25402,7 @@ function fromIssueEffect(self) {
   if (effectIsExit(self)) {
     return fromIssueExit(self);
   }
-  return catchCause2(self, (cause) => failCauseSync2(() => map6(cause, (issue2) => new SchemaError(issue2))));
+  return catchCause3(self, (cause) => failCauseSync2(() => map6(cause, (issue2) => new SchemaError(issue2))));
 }
 function fromIssueExit(exit3) {
   return isSuccess4(exit3) ? exit3 : failCause2(map6(exit3.cause, (issue2) => new SchemaError(issue2)));
@@ -25310,7 +25710,7 @@ function Literals(literals2) {
     }
   });
 }
-function suspend3(f) {
+function suspend4(f) {
   return make31(new Suspend(() => f().ast));
 }
 function check(...checks) {
@@ -25393,10 +25793,10 @@ function toIssueEffect(self) {
   if (effectIsExit(self) && self._tag === "Success") {
     return self;
   }
-  return catchCause2(self, (cause) => failCauseSync2(() => map6(cause, (error2) => error2.issue)));
+  return catchCause3(self, (cause) => failCauseSync2(() => map6(cause, (error2) => error2.issue)));
 }
 function withDecodingDefaultKey(defaultValue, options3) {
-  const encode7 = options3?.encodingStrategy === "omit" ? omit() : passthrough2();
+  const encode7 = options3?.encodingStrategy === "omit" ? omit2() : passthrough2();
   return (self) => {
     return optionalKey2(toEncoded2(self)).pipe(decodeTo2(self, {
       decode: withDefault(toIssueEffect(defaultValue)),
@@ -25410,7 +25810,7 @@ function withDecodingDefaultTypeKey(defaultValue, options3) {
   };
 }
 function withDecodingDefault(defaultValue, options3) {
-  const encode7 = options3?.encodingStrategy === "omit" ? omit() : passthrough2();
+  const encode7 = options3?.encodingStrategy === "omit" ? omit2() : passthrough2();
   return (self) => {
     return optional2(toEncoded2(self)).pipe(decodeTo2(self, {
       decode: withDefault(toIssueEffect(defaultValue)),
@@ -26143,8 +26543,8 @@ function isBetweenCodePoints(minimum, maximum, annotations2) {
   minimum = normalizeCardinality(minimum);
   maximum = normalizeCardinality(maximum);
   return makeFilter2((input) => {
-    const count = countCodePointsUpTo(input, maximum + 1);
-    return count >= minimum && count <= maximum;
+    const count2 = countCodePointsUpTo(input, maximum + 1);
+    return count2 >= minimum && count2 <= maximum;
   }, {
     expected: minimum === maximum ? `a string with ${minimum} code points` : `a string with between ${minimum} and ${maximum} code points`,
     representation: {
@@ -26170,11 +26570,11 @@ function isBetweenCodePoints(minimum, maximum, annotations2) {
 }
 function countCodePointsUpTo(input, limit) {
   if (limit === 0) return 0;
-  let count = 0;
+  let count2 = 0;
   for (const _ of input) {
-    if (++count >= limit) break;
+    if (++count2 >= limit) break;
   }
-  return count;
+  return count2;
 }
 function normalizeCardinality(value3) {
   if (!globalThis.Number.isFinite(value3)) {
@@ -26793,7 +27193,7 @@ function Graph(type, node, edge) {
       if (!isGraph(input) || input.mutable || input.type !== type) {
         return fail7(new InvalidType(ast, input, options3));
       }
-      return flatMap5(decodeUnknownEffect(encoded2)(snapshot(input), options3), (snapshot2) => graphDecode(snapshot2, options3));
+      return flatMap6(decodeUnknownEffect(encoded2)(snapshot(input), options3), (snapshot2) => graphDecode(snapshot2, options3));
     };
   }, {
     representation: {
@@ -27210,7 +27610,7 @@ function toDifferJsonPatch2(schema2) {
   return toDifferJsonPatch(schema2);
 }
 function Tree(node) {
-  const Tree$ref = suspend3(() => Tree2);
+  const Tree$ref = suspend4(() => Tree2);
   const Tree2 = Union2([node, ArraySchema(Tree$ref), Record2(String6, Tree$ref)]);
   return Tree2;
 }
@@ -28550,18 +28950,18 @@ var init_Schema = __esm({
       return cryptoFormatData(format10).pipe(decodeTo2(to, transformEffect2({
         decode: (data, options3) => (
           // Secret JWK decoding is synchronous, but all format schemas are async-only.
-          flatMap5(promise2(() => Promise.resolve()), () => mapError4(decode6(data), (error2) => cryptoIssue(error2, data, options3)))
+          flatMap6(promise2(() => Promise.resolve()), () => mapError4(decode6(data), (error2) => cryptoIssue(error2, data, options3)))
         ),
         encode: (key5, options3) => writable ? mapError4(encode5(format10, key5), (error2) => cryptoIssue(error2, key5, options3)) : cryptoForbiddenEncode(name, key5, options3)
       })));
     };
-    MacKey = (algorithm) => declareCryptoKey("MacKey", "Mac", "Key", isKey3, algorithm);
+    MacKey = (algorithm) => declareCryptoKey("MacKey", "Mac", "Key", isKey4, algorithm);
     MacKeyFromBytes = (algorithm, options3) => cryptoKeyFromBytes("MacKeyFromBytes", MacKey(algorithm), (bytes2) => key3(algorithm, bytes2), options3?.allowEncode === true ? toBytes8 : void 0);
     MacKeyFromFormat = (format10, algorithm, options3) => cryptoKeyFromFormat("MacKeyFromFormat", MacKey(algorithm), format10, (data) => decodeSecret(format10, algorithm, data), options3?.allowEncode === true);
-    AeadKey = (algorithm) => declareCryptoKey("AeadKey", "Aead", "Key", isKey, algorithm);
+    AeadKey = (algorithm) => declareCryptoKey("AeadKey", "Aead", "Key", isKey2, algorithm);
     AeadKeyFromBytes = (algorithm, options3) => cryptoKeyFromBytes("AeadKeyFromBytes", AeadKey(algorithm), (bytes2) => key(algorithm, bytes2), options3?.allowEncode === true ? toBytes3 : void 0);
     AeadKeyFromFormat = (format10, algorithm, options3) => cryptoKeyFromFormat("AeadKeyFromFormat", AeadKey(algorithm), format10, (data) => decodeSecret(format10, algorithm, data), options3?.allowEncode === true);
-    CipherKey = (algorithm) => declareCryptoKey("CipherKey", "Cipher", "Key", isKey2, algorithm);
+    CipherKey = (algorithm) => declareCryptoKey("CipherKey", "Cipher", "Key", isKey3, algorithm);
     CipherKeyFromBytes = (algorithm, options3) => cryptoKeyFromBytes("CipherKeyFromBytes", CipherKey(algorithm), (bytes2) => key2(algorithm, bytes2), options3?.allowEncode === true ? toBytes4 : void 0);
     CipherKeyFromFormat = (format10, algorithm, options3) => cryptoKeyFromFormat("CipherKeyFromFormat", CipherKey(algorithm), format10, (data) => decodeSecret(format10, algorithm, data), options3?.allowEncode === true);
     SignaturePublicKey = (algorithm) => declareCryptoKey("SignaturePublicKey", "Signature", "PublicKey", isPublicKey3, algorithm);
@@ -28576,7 +28976,7 @@ var init_Schema = __esm({
     KeyAgreementPrivateKey = (algorithm) => declareCryptoKey("KeyAgreementPrivateKey", "KeyAgreement", "PrivateKey", isPrivateKey, algorithm);
     KeyAgreementPrivateKeyFromBytes = (algorithm, options3) => cryptoKeyFromBytes("KeyAgreementPrivateKeyFromBytes", KeyAgreementPrivateKey(algorithm), (bytes2) => privateKey(algorithm, bytes2), options3?.allowEncode === true ? toBytes6 : void 0);
     KeyAgreementPrivateKeyFromFormat = (format10, algorithm, options3) => cryptoKeyFromFormat("KeyAgreementPrivateKeyFromFormat", KeyAgreementPrivateKey(algorithm), format10, (data) => decodePrivate(format10, algorithm, data), options3?.allowEncode === true);
-    KeyWrapKey = (algorithm) => declareCryptoKey("KeyWrapKey", "KeyWrap", "Key", isKey4, algorithm);
+    KeyWrapKey = (algorithm) => declareCryptoKey("KeyWrapKey", "KeyWrap", "Key", isKey5, algorithm);
     KeyWrapKeyFromBytes = (algorithm, options3) => cryptoKeyFromBytes("KeyWrapKeyFromBytes", KeyWrapKey(algorithm), (bytes2) => key4(algorithm, bytes2), options3?.allowEncode === true ? toBytes9 : void 0);
     KeyWrapKeyFromFormat = (format10, algorithm, options3) => cryptoKeyFromFormat("KeyWrapKeyFromFormat", KeyWrapKey(algorithm), format10, (data) => decodeSecret(format10, algorithm, data), options3?.allowEncode === true);
     KeyWrapPublicKey = (algorithm) => declareCryptoKey("KeyWrapPublicKey", "KeyWrap", "PublicKey", isPublicKey2, algorithm);
@@ -28663,7 +29063,7 @@ var init_Schema = __esm({
       toEquivalence: () => Equivalence7,
       toCodec: () => link()(ArraySchema(Tuple4([String6, String6])), transform3({
         decode: make22,
-        encode: (self) => self.params.map(([key5, value3]) => [key5, unwrap(value3)])
+        encode: (self) => self.params.map(([key5, value3]) => [key5, unwrap2(value3)])
       }))
     });
     JsonFromUrlParamsField = (field, options3) => UrlParams.pipe(decodeTo2(fromJsonString2(Unknown2, options3), transformEffect2({
@@ -28815,9 +29215,9 @@ var init_MutableRef = __esm({
       }
     };
     make33 = (value3) => {
-      const ref2 = Object.create(MutableRefProto);
-      ref2.current = value3;
-      return ref2;
+      const ref3 = Object.create(MutableRefProto);
+      ref3.current = value3;
+      return ref3;
     };
     get8 = (self) => self.current;
     set6 = /* @__PURE__ */ dual(2, (self, value3) => {
@@ -28848,7 +29248,7 @@ var init_PubSub = __esm({
     init_Scope();
     TypeId42 = "~effect/PubSub";
     SubscriptionTypeId = "~effect/PubSub/Subscription";
-    make34 = (options3) => sync2(() => makePubSubUnsafe(options3.atomicPubSub(), /* @__PURE__ */ new Map(), makeUnsafe3(), makeUnsafe9(false), make33(false), options3.strategy(), make33(none2())));
+    make34 = (options3) => sync3(() => makePubSubUnsafe(options3.atomicPubSub(), /* @__PURE__ */ new Map(), makeUnsafe3(), makeUnsafe9(false), make33(false), options3.strategy(), make33(none2())));
     bounded2 = (capacity) => make34({
       atomicPubSub: () => makeAtomicBounded(capacity),
       strategy: () => new BackPressureStrategy()
@@ -28890,7 +29290,7 @@ var init_PubSub = __esm({
       set6(self.shutdownFlag, true);
       return close(self.scope, interrupt3(fiber3.id)).pipe(andThen3(self.strategy.shutdown), when2(self.shutdownHook.open), asVoid4);
     }));
-    end2 = /* @__PURE__ */ dual(2, (self, value3) => sync2(() => endUnsafe2(self, value3)));
+    end2 = /* @__PURE__ */ dual(2, (self, value3) => sync3(() => endUnsafe2(self, value3)));
     endUnsafe2 = /* @__PURE__ */ dual(2, (self, value3) => {
       if (self.shutdownFlag.current || isSome2(self.ended.current)) return false;
       set6(self.ended, some3(value3));
@@ -28911,7 +29311,7 @@ var init_PubSub = __esm({
       self.subscribers.clear();
       return true;
     });
-    publish = /* @__PURE__ */ dual(2, (self, value3) => suspend2(() => {
+    publish = /* @__PURE__ */ dual(2, (self, value3) => suspend3(() => {
       if (self.shutdownFlag.current || isSome2(self.ended.current)) {
         return succeed6(false);
       }
@@ -28921,7 +29321,7 @@ var init_PubSub = __esm({
       }
       return self.strategy.handleSurplus(self.pubsub, self.subscribers, [value3], self.shutdownFlag, self.ended, self);
     }));
-    publishAll = /* @__PURE__ */ dual(2, (self, elements) => suspend2(() => {
+    publishAll = /* @__PURE__ */ dual(2, (self, elements) => suspend3(() => {
       if (self.shutdownFlag.current || isSome2(self.ended.current)) {
         return succeed6(false);
       }
@@ -28943,14 +29343,14 @@ var init_PubSub = __esm({
       return forEach3(takeAll(self.pollers), (d) => interruptWith(d, state.id), {
         discard: true,
         concurrency: "unbounded"
-      }).pipe(tap3(() => sync2(() => {
+      }).pipe(tap4(() => sync3(() => {
         self.subscribers.delete(self.subscription);
         self.subscription.unsubscribe();
         self.replayWindow.close();
         self.strategy.onPubSubEmptySpaceUnsafe(self.pubsub, self.subscribers);
       })), when2(self.shutdownHook.open), asVoid4);
     }));
-    take4 = (self) => suspend2(() => {
+    take4 = (self) => suspend3(() => {
       if (self.shutdownFlag.current) {
         return interrupt4;
       }
@@ -28966,7 +29366,7 @@ var init_PubSub = __esm({
         return succeed6(message);
       }
     });
-    takeAll3 = (self) => suspend2(function loop2(value3) {
+    takeAll3 = (self) => suspend3(function loop2(value3) {
       if (self.shutdownFlag.current) {
         return interrupt4;
       }
@@ -28978,7 +29378,7 @@ var init_PubSub = __esm({
       if (self.replayWindow.remaining > 0) {
         return succeed6(self.replayWindow.takeAll().concat(as5));
       } else if (!isArrayNonEmpty2(as5)) {
-        return flatMap5(pollForItem(self), (item) => loop2([item]));
+        return flatMap6(pollForItem(self), (item) => loop2([item]));
       }
       return succeed6(as5);
     });
@@ -29003,7 +29403,7 @@ var init_PubSub = __esm({
       self.strategy.completePollersUnsafe(self.pubsub, self.subscribers, self.subscription, self.pollers);
       if (deferred.effect) return resume(deferred.effect);
       deferred.resumes = [resume];
-      return sync2(() => remove4(self.pollers, deferred));
+      return sync3(() => remove4(self.pollers, deferred));
     }, self);
     AbsentValue = /* @__PURE__ */ Symbol.for("effect/PubSub/AbsentValue");
     addSubscribers = (subscribers, subscription, pollers) => {
@@ -29574,14 +29974,14 @@ var init_PubSub = __esm({
         if (this.unsubscribed) {
           return true;
         }
-        let empty17 = true;
+        let empty18 = true;
         let loop2 = true;
         while (loop2) {
           if (this.subscriberHead === this.self.publisherTail) {
             loop2 = false;
           } else {
             if (this.subscriberHead.next.value !== AbsentValue) {
-              empty17 = false;
+              empty18 = false;
               loop2 = false;
             } else {
               this.subscriberHead = this.subscriberHead.next;
@@ -29589,7 +29989,7 @@ var init_PubSub = __esm({
             }
           }
         }
-        return empty17;
+        return empty18;
       }
       size() {
         if (this.unsubscribed) {
@@ -29736,7 +30136,7 @@ var init_PubSub = __esm({
           }
           if (deferred.effect) return resume(deferred.effect);
           deferred.resumes = [resume];
-          return sync2(() => this.removeUnsafe(deferred));
+          return sync3(() => this.removeUnsafe(deferred));
         }, owner);
       }
       onPubSubEmptySpaceUnsafe(pubsub, subscribers) {
@@ -29800,7 +30200,7 @@ var init_PubSub = __esm({
         return void_4;
       }
       handleSurplus(pubsub, subscribers, elements, _isShutdown, ended) {
-        return sync2(() => {
+        return sync3(() => {
           if (isSome2(ended.current)) return false;
           this.slidingPublishUnsafe(pubsub, elements);
           this.completeSubscribersUnsafe(pubsub, subscribers);
@@ -29938,9 +30338,9 @@ var init_PubSub = __esm({
         if (slides === 0 || this.remaining === 0) {
           return;
         }
-        const count = Math.min(slides, this.buffer.capacity);
-        const start = this.buffer.index - count;
-        for (let i = 0; i < count; i++) {
+        const count2 = Math.min(slides, this.buffer.capacity);
+        const start = this.buffer.index - count2;
+        for (let i = 0; i < count2; i++) {
           const entry = this.buffer.slideValues[(start + i) % this.buffer.capacity];
           if (entry.index > this.newestIndex) {
             this.index = (this.index + 1) % this.values.length;
@@ -29999,7 +30399,7 @@ var init_Take = __esm({
 });
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Channel.js
-var TypeId43, isChannel, ChannelProto, fromTransform, transformPull, fromPull, fromTransformBracket, toTransform, DefaultChunkSize, asyncQueue, callbackArray, suspend4, acquireUseRelease3, fromIterator, fromArray, fromIteratorArray, fromIterableArray, succeed8, sync3, empty12, never4, fail12, failSync3, failCause6, failCauseSync3, die5, fromEffect, fromEffectDrain, fromEffectTake, fromQueueArray, fromSubscriptionArray, fromPubSubArray, fromPubSubTake, fromReadableStream, readableStreamToPullUnsafe, fromAsyncIterable, fromAsyncIterableArray, map12, mapDone, mapDoneEffect, concurrencyIsSequential, mapEffect, mapEffectSequential, mapEffectConcurrent, flatMap7, flatMapSequential, flatMapConcurrent, concatWith, combine6, orElseIfEmpty, flatten7, flattenArray, flattenTake, drain, repeat4, repeatLoop, forever5, schedule2, filter10, filterArray, filterMapArray, filterArrayEffect, filterMapArrayEffect, mapAccum2, scanEffect, catchCause3, catchDefect3, tapCause3, catchCauseIf3, catchCauseFilter3, catch_3, tapError3, catchIf3, catchFilter3, catchReason3, catchReasons3, mapError5, orDie3, ignore3, ignoreCause_, ignoreCause3, retry3, switchMap, mergeAll3, merge3, mergeEffect, splitLines, decodeText, pipeTo, pipeToOrFail, isUpstreamFailure, hasUpstreamFailure, upstreamFailureToDefect, unwrapUpstreamFailure, restoreUpstreamFailure, unwrap2, scoped3, buffer, bufferArray, interruptWhen, haltWhen, onError3, onExit3, onStart, onFirst, onEnd, ensuring3, runWith, provideContext3, provideService3, provideServiceEffect3, provide5, updateContext4, withSpan3, withSpanImpl, runDrain, runForEach, runForEachWhile, mkUint8Array, runHead, runLast, runFold, runFoldEffect, toPull2, toPullScoped, runIntoQueueArray, toQueueArray, makePubSub, toPubSubArray, runIntoPubSubArray, toPubSubTake;
+var TypeId43, isChannel, ChannelProto, fromTransform, transformPull, fromPull, fromTransformBracket, toTransform, DefaultChunkSize, asyncQueue, callbackArray, suspend5, acquireUseRelease3, fromIterator, fromArray, fromIteratorArray, fromIterableArray, succeed8, sync4, empty13, never4, fail12, failSync3, failCause6, failCauseSync3, die5, fromEffect, fromEffectDrain, fromEffectTake, fromQueueArray, fromSubscriptionArray, fromPubSubArray, fromPubSubTake, fromReadableStream, readableStreamToPullUnsafe, fromAsyncIterable, fromAsyncIterableArray, map12, mapDone, mapDoneEffect, concurrencyIsSequential, mapEffect, mapEffectSequential, mapEffectConcurrent, flatMap8, flatMapSequential, flatMapConcurrent, concatWith, combine6, orElseIfEmpty, flatten7, flattenArray, flattenTake, drain, repeat4, repeatLoop, forever5, schedule2, filter10, filterArray, filterMapArray, filterArrayEffect, filterMapArrayEffect, mapAccum2, scanEffect, catchCause4, catchDefect3, tapCause4, catchCauseIf3, catchCauseFilter3, catch_4, tapError4, catchIf3, catchFilter3, catchReason3, catchReasons3, mapError5, orDie4, ignore3, ignoreCause_, ignoreCause3, retry3, switchMap, mergeAll3, merge4, mergeEffect, splitLines, decodeText, pipeTo, pipeToOrFail, isUpstreamFailure, hasUpstreamFailure, upstreamFailureToDefect, unwrapUpstreamFailure, restoreUpstreamFailure, unwrap3, scoped3, buffer, bufferArray, interruptWhen, haltWhen, onError3, onExit3, onStart, onFirst, onEnd, ensuring3, runWith, provideContext3, provideService3, provideServiceEffect3, provide5, updateContext4, withSpan4, withSpanImpl, runDrain, runForEach, runForEachWhile, mkUint8Array, runHead, runLast, runFold, runFoldEffect, toPull2, toPullScoped, runIntoQueueArray, toQueueArray, makePubSub, toPubSubArray, runIntoPubSubArray, toPubSubTake;
 var init_Channel = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Channel.js"() {
     init_Array();
@@ -30046,10 +30446,10 @@ var init_Channel = __esm({
     };
     fromTransform = (transform6) => {
       const self = Object.create(ChannelProto);
-      self.transform = (upstream, scope3) => catchCause2(transform6(upstream, scope3), (cause) => succeed6(failCause4(cause)));
+      self.transform = (upstream, scope3) => catchCause3(transform6(upstream, scope3), (cause) => succeed6(failCause4(cause)));
       return self;
     };
-    transformPull = (self, f) => fromTransform((upstream, scope3) => flatMap5(toTransform(self)(upstream, scope3), (pull) => f(pull, scope3)));
+    transformPull = (self, f) => fromTransform((upstream, scope3) => flatMap6(toTransform(self)(upstream, scope3), (pull) => f(pull, scope3)));
     fromPull = (effect2) => fromTransform((_, __) => effect2);
     fromTransformBracket = (f) => fromTransform(fnUntraced2(function* (upstream, scope3) {
       const closableScope = forkUnsafe2(scope3);
@@ -30062,11 +30462,11 @@ var init_Channel = __esm({
     asyncQueue = (scope3, f, options3) => make12({
       capacity: options3?.bufferSize,
       strategy: options3?.strategy
-    }).pipe(tap3((queue) => addFinalizer2(scope3, shutdown(queue))), tap3((queue) => provide(f(queue), scope3).pipe(catchCause2((cause) => failCause5(queue, cause)), forkIn2(scope3, {
+    }).pipe(tap4((queue) => addFinalizer2(scope3, shutdown(queue))), tap4((queue) => provide(f(queue), scope3).pipe(catchCause3((cause) => failCause5(queue, cause)), forkIn2(scope3, {
       startImmediately: true
     }))));
     callbackArray = (f, options3) => fromTransform((_, scope3) => map8(asyncQueue(scope3, f, options3), takeAll2));
-    suspend4 = (evaluate3) => fromTransform((upstream, scope3) => suspend2(() => toTransform(evaluate3())(upstream, scope3)));
+    suspend5 = (evaluate3) => fromTransform((upstream, scope3) => suspend3(() => toTransform(evaluate3())(upstream, scope3)));
     acquireUseRelease3 = (acquire, use, release3) => fromTransformBracket(fnUntraced2(function* (upstream, scope3, forkedScope) {
       let option4 = none2();
       yield* addFinalizerExit(forkedScope, (exit3) => isSome2(option4) ? release3(option4.value, exit3) : void_4);
@@ -30076,23 +30476,23 @@ var init_Channel = __esm({
       }));
       return yield* toTransform(use(value3))(upstream, scope3);
     }));
-    fromIterator = (iterator) => fromPull(sync2(() => {
+    fromIterator = (iterator) => fromPull(sync3(() => {
       const iter = iterator();
-      return suspend2(() => {
+      return suspend3(() => {
         const state = iter.next();
         return state.done ? done2(state.value) : succeed6(state.value);
       });
     }));
-    fromArray = (array2) => fromPull(sync2(() => {
+    fromArray = (array2) => fromPull(sync3(() => {
       let index2 = 0;
-      return suspend2(() => index2 >= array2.length ? done2() : succeed6(array2[index2++]));
+      return suspend3(() => index2 >= array2.length ? done2() : succeed6(array2[index2++]));
     }));
     fromIteratorArray = (iterator, chunkSize = DefaultChunkSize) => {
       const size8 = normalizeNonEmpty(chunkSize);
-      return fromPull(sync2(() => {
+      return fromPull(sync3(() => {
         const iter = iterator();
         let done5 = none2();
-        return suspend2(() => {
+        return suspend3(() => {
           if (done5._tag === "Some") return done2(done5.value);
           const buffer4 = [];
           while (buffer4.length < size8) {
@@ -30112,28 +30512,28 @@ var init_Channel = __esm({
     };
     fromIterableArray = (iterable, chunkSize = DefaultChunkSize) => fromIteratorArray(() => iterable[Symbol.iterator](), chunkSize);
     succeed8 = (value3) => fromEffect(succeed6(value3));
-    sync3 = (evaluate3) => fromEffect(sync2(evaluate3));
-    empty12 = /* @__PURE__ */ fromPull(/* @__PURE__ */ succeed6(/* @__PURE__ */ done2()));
+    sync4 = (evaluate3) => fromEffect(sync3(evaluate3));
+    empty13 = /* @__PURE__ */ fromPull(/* @__PURE__ */ succeed6(/* @__PURE__ */ done2()));
     never4 = /* @__PURE__ */ fromPull(/* @__PURE__ */ succeed6(never2));
     fail12 = (error2) => fromPull(succeed6(fail7(error2)));
     failSync3 = (evaluate3) => fromPull(failSync2(evaluate3));
     failCause6 = (cause) => fromPull(failCause4(cause));
     failCauseSync3 = (evaluate3) => fromPull(failCauseSync2(evaluate3));
     die5 = (defect) => failCause6(die2(defect));
-    fromEffect = (effect2) => fromPull(sync2(() => {
+    fromEffect = (effect2) => fromPull(sync3(() => {
       let done5 = false;
-      return suspend2(() => {
+      return suspend3(() => {
         if (done5) return done2();
         done5 = true;
         return effect2;
       });
     }));
-    fromEffectDrain = (effect2) => fromPull(flatMap5(effect2, () => done2()));
-    fromEffectTake = (effect2) => fromPull(succeed6(flatMap5(effect2, toPull)));
+    fromEffectDrain = (effect2) => fromPull(flatMap6(effect2, () => done2()));
+    fromEffectTake = (effect2) => fromPull(succeed6(flatMap6(effect2, toPull)));
     fromQueueArray = (queue) => fromPull(succeed6(takeAll2(queue)));
     fromSubscriptionArray = (subscription) => fromPull(succeed6(onInterrupt2(takeAll3(subscription), () => done2())));
-    fromPubSubArray = (pubsub) => unwrap2(map8(subscribe(pubsub), fromSubscriptionArray));
-    fromPubSubTake = (pubsub) => unwrap2(map8(subscribe(pubsub), (sub) => fromEffectTake(take4(sub))));
+    fromPubSubArray = (pubsub) => unwrap3(map8(subscribe(pubsub), fromSubscriptionArray));
+    fromPubSubTake = (pubsub) => unwrap3(map8(subscribe(pubsub), (sub) => fromEffectTake(take4(sub))));
     fromReadableStream = (options3) => fromTransform((_, scope3) => readableStreamToPullUnsafe({
       scope: scope3,
       readable: options3.evaluate(),
@@ -30143,7 +30543,7 @@ var init_Channel = __esm({
     readableStreamToPullUnsafe = (options3) => {
       const reader = options3.readable.getReader();
       const exit3 = options3.exit ?? make33(void 0);
-      const pull = suspend2(() => {
+      const pull = suspend3(() => {
         if (exit3.current) return exit3.current;
         return matchCauseEffect2(tryPromise2({
           try: () => reader.read(),
@@ -30159,19 +30559,19 @@ var init_Channel = __esm({
           }
         });
       });
-      return as3(addFinalizer2(options3.scope, options3.releaseLockOnEnd ? sync2(() => reader.releaseLock()) : promise2(() => reader.cancel().catch((error2) => (
+      return as3(addFinalizer2(options3.scope, options3.releaseLockOnEnd ? sync3(() => reader.releaseLock()) : promise2(() => reader.cancel().catch((error2) => (
         // `closed` resolves only when the cancel hook failed. An errored
         // stream rejects it with an error that was already reported.
         reader.closed.then(() => Promise.reject(error2), constVoid)
-      ))).pipe(ensuring2(sync2(() => reader.releaseLock())))), pull);
+      ))).pipe(ensuring2(sync3(() => reader.releaseLock())))), pull);
     };
     fromAsyncIterable = (iterable, onError5) => fromTransform(fnUntraced2(function* (_, scope3) {
       const iter = iterable[Symbol.asyncIterator]();
       let pulling = false;
       if (iter.return) {
-        yield* addFinalizer2(scope3, suspend2(() => pulling ? sync2(() => void iter.return().catch(constVoid)) : promise2(() => iter.return())));
+        yield* addFinalizer2(scope3, suspend3(() => pulling ? sync3(() => void iter.return().catch(constVoid)) : promise2(() => iter.return())));
       }
-      return flatMap5(tryPromise2({
+      return flatMap6(tryPromise2({
         try: () => {
           const promise3 = iter.next();
           pulling = true;
@@ -30183,17 +30583,17 @@ var init_Channel = __esm({
       }), (result4) => result4.done ? done2(result4.value) : succeed6(result4.value));
     }));
     fromAsyncIterableArray = (iterable, onError5) => map12(fromAsyncIterable(iterable, onError5), of);
-    map12 = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => sync2(() => {
+    map12 = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => sync3(() => {
       let i = 0;
       return map8(pull, (o) => f(o, i++));
     })));
     mapDone = /* @__PURE__ */ dual(2, (self, f) => mapDoneEffect(self, (o) => succeed6(f(o))));
-    mapDoneEffect = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => succeed6(catchDone(pull, (done5) => flatMap5(f(done5), done2)))));
+    mapDoneEffect = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => succeed6(catchDone(pull, (done5) => flatMap6(f(done5), done2)))));
     concurrencyIsSequential = (concurrency) => concurrency === void 0 || concurrency !== "unbounded" && concurrency <= 1;
     mapEffect = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, f, options3) => concurrencyIsSequential(options3?.concurrency) ? mapEffectSequential(self, f) : mapEffectConcurrent(self, f, options3));
     mapEffectSequential = (self, f) => fromTransform((upstream, scope3) => {
       let i = 0;
-      return map8(toTransform(self)(upstream, scope3), flatMap5((o) => f(o, i++)));
+      return map8(toTransform(self)(upstream, scope3), flatMap6((o) => f(o, i++)));
     });
     mapEffectConcurrent = (self, f, options3) => fromTransformBracket(fnUntraced2(function* (upstream, scope3, forkedScope) {
       let i = 0;
@@ -30207,46 +30607,46 @@ var init_Channel = __esm({
         const semaphore = makeUnsafe5(concurrencyN);
         const release3 = constant(semaphore.release(1));
         const handle = matchCauseEffect2({
-          onFailure: (cause) => flatMap5(failCause5(queue, cause), release3),
-          onSuccess: (value3) => flatMap5(offer(queue, value3), release3)
+          onFailure: (cause) => flatMap6(failCause5(queue, cause), release3),
+          onSuccess: (value3) => flatMap6(offer(queue, value3), release3)
         });
-        yield* semaphore.take(1).pipe(flatMap5(() => pull), flatMap5((value3) => {
+        yield* semaphore.take(1).pipe(flatMap6(() => pull), flatMap6((value3) => {
           const index2 = i++;
-          trackFiber(runFork3(handle(suspend2(() => f(value3, index2)))));
+          trackFiber(runFork3(handle(suspend3(() => f(value3, index2)))));
           return void_4;
         }), forever4({
           disableYield: true
-        }), catchCause2((cause) => semaphore.withPermits(concurrencyN - 1)(failCause5(queue, cause))), forkIn2(forkedScope));
+        }), catchCause3((cause) => semaphore.withPermits(concurrencyN - 1)(failCause5(queue, cause))), forkIn2(forkedScope));
       } else {
         const effects = yield* bounded(concurrencyN - 2);
         yield* addFinalizer2(forkedScope, shutdown(effects));
-        yield* take3(effects).pipe(flatten6, flatMap5((value3) => offer(queue, value3)), forever4({
+        yield* take3(effects).pipe(flatten6, flatMap6((value3) => offer(queue, value3)), forever4({
           disableYield: true
-        }), catchCause2((cause) => failCause5(queue, cause)), forkIn2(forkedScope));
+        }), catchCause3((cause) => failCause5(queue, cause)), forkIn2(forkedScope));
         let errorCause;
         const onExit5 = (exit3) => {
           if (exit3._tag === "Success") return;
           errorCause = exit3.cause;
           failCauseUnsafe(queue, exit3.cause);
         };
-        yield* pull.pipe(flatMap5((value3) => {
+        yield* pull.pipe(flatMap6((value3) => {
           if (errorCause) return failCause4(errorCause);
           const index2 = i++;
-          const fiber3 = runFork3(suspend2(() => f(value3, index2)));
+          const fiber3 = runFork3(suspend3(() => f(value3, index2)));
           trackFiber(fiber3);
           fiber3.addObserver(onExit5);
           return offer(effects, join2(fiber3));
         }), forever4({
           disableYield: true
-        }), catchCause2((cause) => offer(effects, failCause2(cause)).pipe(andThen3(failCause5(effects, cause)))), forkIn2(forkedScope));
+        }), catchCause3((cause) => offer(effects, failCause2(cause)).pipe(andThen3(failCause5(effects, cause)))), forkIn2(forkedScope));
       }
       return take3(queue);
     }));
-    flatMap7 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, f, options3) => concurrencyIsSequential(options3?.concurrency) ? flatMapSequential(self, f) : flatMapConcurrent(self, f, options3));
+    flatMap8 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, f, options3) => concurrencyIsSequential(options3?.concurrency) ? flatMapSequential(self, f) : flatMapConcurrent(self, f, options3));
     flatMapSequential = (self, f) => fromTransform((upstream, scope3) => map8(toTransform(self)(upstream, scope3), (pull) => {
       let childPull;
       let childScope;
-      const makePull = flatMap5(pull, (value3) => {
+      const makePull = flatMap6(pull, (value3) => {
         childScope ??= forkUnsafe2(scope3);
         return flatMapEager2(toTransform(f(value3))(upstream, childScope), (pull2) => {
           childPull = catchHalt(pull2);
@@ -30260,30 +30660,30 @@ var init_Channel = __esm({
         }
         const close3 = close(childScope, void_3);
         childScope = void 0;
-        return flatMap5(close3, () => makePull);
+        return flatMap6(close3, () => makePull);
       });
-      return suspend2(() => childPull ?? makePull);
+      return suspend3(() => childPull ?? makePull);
     }));
     flatMapConcurrent = (self, f, options3) => self.pipe(map12(f), mergeAll3(options3));
-    concatWith = /* @__PURE__ */ dual(2, (self, f) => fromTransform((upstream, scope3) => sync2(() => {
+    concatWith = /* @__PURE__ */ dual(2, (self, f) => fromTransform((upstream, scope3) => sync3(() => {
       let currentPull;
       const forkedScope = forkUnsafe2(scope3);
-      const makePull = flatMap5(toTransform(self)(upstream, forkedScope), (pull) => {
+      const makePull = flatMap6(toTransform(self)(upstream, forkedScope), (pull) => {
         currentPull = catchDone(pull, (leftover) => {
-          return close(forkedScope, void_3).pipe(flatMap5(() => toTransform(f(leftover))(upstream, scope3)), flatMap5((pull2) => {
+          return close(forkedScope, void_3).pipe(flatMap6(() => toTransform(f(leftover))(upstream, scope3)), flatMap6((pull2) => {
             currentPull = pull2;
             return pull2;
           }));
         });
         return currentPull;
       });
-      return suspend2(() => currentPull ?? makePull);
+      return suspend3(() => currentPull ?? makePull);
     })));
     combine6 = /* @__PURE__ */ dual(4, (self, that, s, f) => fromTransform(fnUntraced2(function* (upstream, scope3) {
       const leftPull = yield* toTransform(self)(upstream, scope3);
       const rightPull = yield* toTransform(that)(upstream, scope3);
       let state = s();
-      return suspend2(() => {
+      return suspend3(() => {
         const combinedPull = f(state, leftPull, rightPull);
         return map8(combinedPull, ([a, s1]) => {
           state = s1;
@@ -30291,29 +30691,29 @@ var init_Channel = __esm({
         });
       });
     })));
-    orElseIfEmpty = /* @__PURE__ */ dual(2, (self, f) => fromTransform((upstream, scope3) => sync2(() => {
+    orElseIfEmpty = /* @__PURE__ */ dual(2, (self, f) => fromTransform((upstream, scope3) => sync3(() => {
       let currentPull;
       const forkedScope = forkUnsafe2(scope3);
-      const makePull = flatMap5(toTransform(self)(upstream, forkedScope), (pull) => {
-        const next = pull.pipe(tap3(() => {
+      const makePull = flatMap6(toTransform(self)(upstream, forkedScope), (pull) => {
+        const next = pull.pipe(tap4(() => {
           currentPull = pull;
           return void_4;
-        }), catchDone((leftover) => close(forkedScope, succeed4(leftover)).pipe(andThen3(toTransform(f(leftover))(upstream, scope3)), flatMap5((pull2) => {
+        }), catchDone((leftover) => close(forkedScope, succeed4(leftover)).pipe(andThen3(toTransform(f(leftover))(upstream, scope3)), flatMap6((pull2) => {
           currentPull = pull2;
           return pull2;
         }))));
         currentPull = next;
         return next;
       });
-      return suspend2(() => currentPull ?? makePull);
+      return suspend3(() => currentPull ?? makePull);
     })));
-    flatten7 = (channels2) => flatMap7(channels2, identity);
+    flatten7 = (channels2) => flatMap8(channels2, identity);
     flattenArray = (self) => transformPull(self, (pull) => {
       let array2;
       let index2 = 0;
-      const pump = suspend2(function loop2() {
+      const pump = suspend3(function loop2() {
         if (array2 === void 0) {
-          return flatMap5(pull, (array_) => {
+          return flatMap6(pull, (array_) => {
             switch (array_.length) {
               case 0:
                 return loop2();
@@ -30341,42 +30741,42 @@ var init_Channel = __esm({
     })));
     repeat4 = /* @__PURE__ */ dual(2, (self, schedule4) => toStepWithMetadata(typeof schedule4 === "function" ? schedule4(identity) : schedule4).pipe(map8((step2) => {
       let meta = CurrentMetadata.defaultValue();
-      return repeatLoop(provideServiceEffect3(self, CurrentMetadata, sync2(() => meta)), (exit3) => isFailure4(exit3) ? failCause4(exit3.cause) : step2(exit3.value).pipe(map8((meta_) => {
+      return repeatLoop(provideServiceEffect3(self, CurrentMetadata, sync3(() => meta)), (exit3) => isFailure4(exit3) ? failCause4(exit3.cause) : step2(exit3.value).pipe(map8((meta_) => {
         meta = meta_;
       }), catchDone(() => done2(exit3.value))));
-    }), unwrap2));
-    repeatLoop = (self, onExit5) => fromTransform((upstream, scope3) => sync2(() => {
+    }), unwrap3));
+    repeatLoop = (self, onExit5) => fromTransform((upstream, scope3) => sync3(() => {
       let currentPull;
       const makePull = () => {
         const runScope = forkUnsafe2(scope3);
-        return flatMap5(toTransform(self)(upstream, runScope), (pull) => {
-          currentPull = catchCause2(pull, (cause) => {
+        return flatMap6(toTransform(self)(upstream, runScope), (pull) => {
+          currentPull = catchCause3(pull, (cause) => {
             const exit3 = doneExitFromCause(cause);
-            return close(runScope, exit3).pipe(flatMap5(() => onExit5(exit3, scope3)), flatMap5(makePull));
+            return close(runScope, exit3).pipe(flatMap6(() => onExit5(exit3, scope3)), flatMap6(makePull));
           });
           return currentPull;
         });
       };
-      return suspend2(() => currentPull ?? makePull());
+      return suspend3(() => currentPull ?? makePull());
     }));
     forever5 = (self) => repeatLoop(self, (exit3) => isFailure4(exit3) ? failCause4(exit3.cause) : void_4);
     schedule2 = /* @__PURE__ */ dual(2, (self, schedule4) => transformPull(self, (pull, _scope) => map8(toStepWithSleep(schedule4), (step2) => {
-      const pullWithStep = tap3(pull, step2);
+      const pullWithStep = tap4(pull, step2);
       return pullWithStep;
     })));
-    filter10 = /* @__PURE__ */ dual(2, (self, predicate) => fromTransform((upstream, scope3) => map8(toTransform(self)(upstream, scope3), (pull) => flatMap5(pull, function loop2(elem) {
-      return predicate(elem) ? succeed6(elem) : flatMap5(pull, loop2);
+    filter10 = /* @__PURE__ */ dual(2, (self, predicate) => fromTransform((upstream, scope3) => map8(toTransform(self)(upstream, scope3), (pull) => flatMap6(pull, function loop2(elem) {
+      return predicate(elem) ? succeed6(elem) : flatMap6(pull, loop2);
     }))));
-    filterArray = /* @__PURE__ */ dual(2, (self, predicate) => transformPull(self, (pull) => succeed6(flatMap5(pull, function loop2(arr) {
+    filterArray = /* @__PURE__ */ dual(2, (self, predicate) => transformPull(self, (pull) => succeed6(flatMap6(pull, function loop2(arr) {
       const passes = [];
       for (let i = 0; i < arr.length; i++) {
         if (predicate(arr[i])) {
           passes.push(arr[i]);
         }
       }
-      return isReadonlyArrayNonEmpty(passes) ? succeed6(passes) : flatMap5(pull, loop2);
+      return isReadonlyArrayNonEmpty(passes) ? succeed6(passes) : flatMap6(pull, loop2);
     }))));
-    filterMapArray = /* @__PURE__ */ dual(2, (self, filter15) => transformPull(self, (pull) => succeed6(flatMap5(pull, function loop2(arr) {
+    filterMapArray = /* @__PURE__ */ dual(2, (self, filter15) => transformPull(self, (pull) => succeed6(flatMap6(pull, function loop2(arr) {
       const passes = [];
       for (let i = 0; i < arr.length; i++) {
         const result4 = filter15(arr[i]);
@@ -30384,16 +30784,16 @@ var init_Channel = __esm({
           passes.push(result4.success);
         }
       }
-      return isReadonlyArrayNonEmpty(passes) ? succeed6(passes) : flatMap5(pull, loop2);
+      return isReadonlyArrayNonEmpty(passes) ? succeed6(passes) : flatMap6(pull, loop2);
     }))));
     filterArrayEffect = /* @__PURE__ */ dual(2, (self, predicate) => transformPull(self, (pull) => {
-      const f = flatMap5(pull, (arr) => filter6(arr, predicate));
-      return succeed6(flatMap5(f, function loop2(arr) {
-        return isReadonlyArrayNonEmpty(arr) ? succeed6(arr) : flatMap5(f, loop2);
+      const f = flatMap6(pull, (arr) => filter6(arr, predicate));
+      return succeed6(flatMap6(f, function loop2(arr) {
+        return isReadonlyArrayNonEmpty(arr) ? succeed6(arr) : flatMap6(f, loop2);
       }));
     }));
-    filterMapArrayEffect = /* @__PURE__ */ dual(2, (self, filter15) => transformPull(self, (pull) => succeed6(flatMap5(pull, function loop2(arr) {
-      return flatMap5(filterMapEffect2(arr, filter15), (passes) => isReadonlyArrayNonEmpty(passes) ? succeed6(passes) : flatMap5(pull, loop2));
+    filterMapArrayEffect = /* @__PURE__ */ dual(2, (self, filter15) => transformPull(self, (pull) => succeed6(flatMap6(pull, function loop2(arr) {
+      return flatMap6(filterMapEffect2(arr, filter15), (passes) => isReadonlyArrayNonEmpty(passes) ? succeed6(passes) : flatMap6(pull, loop2));
     }))));
     mapAccum2 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, initial, f, options3) => fromTransform((upstream, scope3) => map8(toTransform(self)(upstream, scope3), (pull) => {
       let state = initial();
@@ -30411,10 +30811,10 @@ var init_Channel = __esm({
           return isArray(b) ? succeed6(b) : b;
         }
       });
-      const pump = suspend2(function loop2() {
+      const pump = suspend3(function loop2() {
         if (current === void 0) {
           if (cause) return failCause4(cause);
-          return flatMap5(pullNext, ([newState, values4]) => {
+          return flatMap6(pullNext, ([newState, values4]) => {
             state = newState;
             if (values4.length === 0) {
               return loop2();
@@ -30437,53 +30837,53 @@ var init_Channel = __esm({
     scanEffect = /* @__PURE__ */ dual(3, (self, initial, f) => fromTransform((upstream, scope3) => map8(toTransform(self)(upstream, scope3), (pull) => {
       let state = initial;
       let isFirst = true;
-      return suspend2(() => {
+      return suspend3(() => {
         if (isFirst) {
           isFirst = false;
           return succeed6(state);
         }
-        return map8(flatMap5(pull, (a) => f(state, a)), (newState) => {
+        return map8(flatMap6(pull, (a) => f(state, a)), (newState) => {
           state = newState;
           return state;
         });
       });
     })));
-    catchCause3 = /* @__PURE__ */ dual(2, (self, f) => fromTransform((upstream, scope3) => {
+    catchCause4 = /* @__PURE__ */ dual(2, (self, f) => fromTransform((upstream, scope3) => {
       let forkedScope = forkUnsafe2(scope3);
       return map8(toTransform(self)(upstream, forkedScope), (pull) => {
-        let currentPull = pull.pipe(catchCause2((cause) => {
+        let currentPull = pull.pipe(catchCause3((cause) => {
           if (isDoneCause(cause)) {
             return failCause4(cause);
           }
           const toClose = forkedScope;
           forkedScope = forkUnsafe2(scope3);
-          return close(toClose, failCause2(cause)).pipe(andThen3(toTransform(f(cause))(upstream, forkedScope)), flatMap5((childPull) => {
+          return close(toClose, failCause2(cause)).pipe(andThen3(toTransform(f(cause))(upstream, forkedScope)), flatMap6((childPull) => {
             currentPull = childPull;
             return childPull;
           }));
         }));
-        return suspend2(() => currentPull);
+        return suspend3(() => currentPull);
       });
     }));
     catchDefect3 = /* @__PURE__ */ dual(2, (self, f) => catchCauseFilter3(self, findDefect2, f));
-    tapCause3 = /* @__PURE__ */ dual(2, (self, f) => catchCause3(self, (cause) => fromEffectDrain(flatMap5(f(cause), (_) => failCause4(cause)))));
-    catchCauseIf3 = /* @__PURE__ */ dual(3, (self, predicate, f) => catchCause3(self, (cause) => {
+    tapCause4 = /* @__PURE__ */ dual(2, (self, f) => catchCause4(self, (cause) => fromEffectDrain(flatMap6(f(cause), (_) => failCause4(cause)))));
+    catchCauseIf3 = /* @__PURE__ */ dual(3, (self, predicate, f) => catchCause4(self, (cause) => {
       return predicate(cause) ? f(cause) : failCause6(cause);
     }));
-    catchCauseFilter3 = /* @__PURE__ */ dual(3, (self, filter15, f) => catchCause3(self, (cause) => {
+    catchCauseFilter3 = /* @__PURE__ */ dual(3, (self, filter15, f) => catchCause4(self, (cause) => {
       const result4 = filter15(cause);
       return isFailure2(result4) ? failCause6(result4.failure) : f(result4.success, cause);
     }));
-    catch_3 = /* @__PURE__ */ dual(2, (self, f) => catchCauseFilter3(self, findRecoverableError, (e) => f(e)));
-    tapError3 = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => succeed6(tapError2(pull, (err) => isDone2(err) ? void_4 : asVoid4(f(err))))));
-    catchIf3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, predicate, f, orElse6) => catch_3(self, (err) => {
+    catch_4 = /* @__PURE__ */ dual(2, (self, f) => catchCauseFilter3(self, findRecoverableError, (e) => f(e)));
+    tapError4 = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => succeed6(tapError3(pull, (err) => isDone2(err) ? void_4 : asVoid4(f(err))))));
+    catchIf3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, predicate, f, orElse6) => catch_4(self, (err) => {
       return predicate(err) ? f(err) : orElse6 ? orElse6(err) : fail12(err);
     }));
-    catchFilter3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, filter15, f, orElse6) => catch_3(self, (err) => {
+    catchFilter3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, filter15, f, orElse6) => catch_4(self, (err) => {
       const result4 = filter15(err);
       return isFailure2(result4) ? orElse6 ? orElse6(result4.failure) : fail12(result4.failure) : f(result4.success);
     }));
-    catchReason3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, errorTag, reasonTag, f, orElse6) => catch_3(self, (error2) => {
+    catchReason3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, errorTag, reasonTag, f, orElse6) => catch_4(self, (error2) => {
       if (isTagged(error2, errorTag) && hasProperty2(error2, "reason")) {
         const reason = error2.reason;
         if (isTagged(reason, reasonTag)) {
@@ -30495,7 +30895,7 @@ var init_Channel = __esm({
     }));
     catchReasons3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, errorTag, cases, orElse6) => {
       let keys5;
-      return catch_3(self, (error2) => {
+      return catch_4(self, (error2) => {
         if (isTagged(error2, errorTag) && hasProperty2(error2, "reason") && hasProperty2(error2.reason, "_tag") && isString2(error2.reason._tag)) {
           const reason = error2.reason;
           keys5 ??= new Set(Object.keys(cases));
@@ -30508,24 +30908,24 @@ var init_Channel = __esm({
       });
     });
     mapError5 = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => succeed6(mapError4(pull, (err) => isDone2(err) ? err : f(err)))));
-    orDie3 = (self) => catch_3(self, die5);
+    orDie4 = (self) => catch_4(self, die5);
     ignore3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, options3) => {
       if (!options3?.log) {
-        return catch_3(self, () => empty12);
+        return catch_4(self, () => empty13);
       }
       const logEffect = ignoreCauseLogger(options3.log);
-      return catch_3(tapCause3(self, (cause) => hasFails2(cause) ? logEffect(cause) : void_4), () => empty12);
+      return catch_4(tapCause4(self, (cause) => hasFails2(cause) ? logEffect(cause) : void_4), () => empty13);
     });
-    ignoreCause_ = (self) => catchCause3(self, () => empty12);
+    ignoreCause_ = (self) => catchCause4(self, () => empty13);
     ignoreCause3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, options3) => {
       if (!options3?.log) return ignoreCause_(self);
       const logEffect = ignoreCauseLogger(options3.log);
-      return ignoreCause_(tapCause3(self, (cause) => logEffect(cause)));
+      return ignoreCause_(tapCause4(self, (cause) => logEffect(cause)));
     });
-    retry3 = /* @__PURE__ */ dual(2, (self, schedule4) => suspend4(() => {
+    retry3 = /* @__PURE__ */ dual(2, (self, schedule4) => suspend5(() => {
       let step2 = void 0;
       let meta = CurrentMetadata.defaultValue();
-      const selfWithMeta = provideServiceEffect3(self, CurrentMetadata, sync2(() => meta));
+      const selfWithMeta = provideServiceEffect3(self, CurrentMetadata, sync3(() => meta));
       const withReset = onFirst(selfWithMeta, () => {
         step2 = void 0;
         return void_4;
@@ -30581,7 +30981,7 @@ var init_Channel = __esm({
             yield* interrupt5(fiber4);
             yield* ignoreCause2(close(fiberScope, interrupt3()));
           }
-          const fiber3 = yield* childPull.pipe(tap3(() => yieldNow2), flatMap5((value3) => offer(queue, value3)), forever4({
+          const fiber3 = yield* childPull.pipe(tap4(() => yieldNow2), flatMap6((value3) => offer(queue, value3)), forever4({
             disableYield: true
           }), onError2(fnUntraced2(function* (cause) {
             const exit3 = doneExitFromCause(cause);
@@ -30596,7 +30996,7 @@ var init_Channel = __esm({
           doneLatch.closeUnsafe();
           fibers.set(fiber3, childScope);
         }
-      }).pipe(catchCause2((cause) => {
+      }).pipe(catchCause3((cause) => {
         const halt = filterDone(cause);
         if (isSuccess2(halt)) {
           return doneLatch.whenOpen(failCause5(queue, cause));
@@ -30605,7 +31005,7 @@ var init_Channel = __esm({
       }), forkIn2(forkedScope));
       return take3(queue);
     })));
-    merge3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]) && isChannel(args2[1]), (left, right, options3) => fromTransformBracket(fnUntraced2(function* (upstream, _scope, forkedScope) {
+    merge4 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]) && isChannel(args2[1]), (left, right, options3) => fromTransformBracket(fnUntraced2(function* (upstream, _scope, forkedScope) {
       const strategy = options3?.haltStrategy ?? "both";
       const queue = yield* bounded(0);
       yield* addFinalizer2(forkedScope, shutdown(queue));
@@ -30628,7 +31028,7 @@ var init_Channel = __esm({
           }
         }
       }
-      const runSide = (side, channel, scope3) => toTransform(channel)(upstream, scope3).pipe(flatMap5((pull) => pull.pipe(flatMap5((value3) => offer(queue, value3)), forever4)), onError2((cause) => onExitPrimitive2(doneExitFromCause(cause), (exit3) => close(scope3, exit3)).pipe(matchCauseEffect2({
+      const runSide = (side, channel, scope3) => toTransform(channel)(upstream, scope3).pipe(flatMap6((pull) => pull.pipe(flatMap6((value3) => offer(queue, value3)), forever4)), onError2((cause) => onExitPrimitive2(doneExitFromCause(cause), (exit3) => close(scope3, exit3)).pipe(matchCauseEffect2({
         onFailure: (cause2) => onExit5(side, cause2),
         onSuccess: () => onExit5(side, cause)
       }))), forkIn2(forkedScope, {
@@ -30638,10 +31038,10 @@ var init_Channel = __esm({
       yield* runSide("right", right, forkUnsafe2(forkedScope));
       return take3(queue);
     })));
-    mergeEffect = /* @__PURE__ */ dual(2, (self, effect2) => merge3(self, fromEffectDrain(effect2), {
+    mergeEffect = /* @__PURE__ */ dual(2, (self, effect2) => merge4(self, fromEffectDrain(effect2), {
       haltStrategy: "left"
     }));
-    splitLines = () => fromTransform((upstream, _scope) => sync2(() => {
+    splitLines = () => fromTransform((upstream, _scope) => sync3(() => {
       let stringBuilder = "";
       let midCRLF = false;
       let done5 = none2();
@@ -30691,7 +31091,7 @@ var init_Channel = __esm({
         }
         return isReadonlyArrayNonEmpty(chunkBuilder) ? chunkBuilder : null;
       }
-      const pullOrFlush = suspend2(() => {
+      const pullOrFlush = suspend3(() => {
         if (done5._tag === "Some") {
           return done2(done5.value);
         }
@@ -30716,7 +31116,7 @@ var init_Channel = __esm({
       }
       return pullOrFlush;
     }));
-    decodeText = (encoding, options3) => fromTransform((upstream, _scope) => sync2(() => {
+    decodeText = (encoding, options3) => fromTransform((upstream, _scope) => sync3(() => {
       const decoder5 = new TextDecoder(encoding, options3);
       const streamOptions = {
         stream: true
@@ -30726,20 +31126,20 @@ var init_Channel = __esm({
         const last2 = decoder5.decode();
         return last2.length > 0 ? succeed6(of(last2)) : pull;
       }));
-      return suspend2(() => pull);
+      return suspend3(() => pull);
     }));
-    pipeTo = /* @__PURE__ */ dual(2, (self, that) => fromTransform((upstream, scope3) => flatMap5(toTransform(self)(upstream, scope3), (upstream2) => toTransform(that)(upstream2, scope3))));
-    pipeToOrFail = /* @__PURE__ */ dual(2, (self, that) => fromTransform((upstream, scope3) => flatMap5(toTransform(self)(upstream, scope3), (upstream2) => map8(toTransform(that)(upstreamFailureToDefect(upstream2), scope3), restoreUpstreamFailure))));
+    pipeTo = /* @__PURE__ */ dual(2, (self, that) => fromTransform((upstream, scope3) => flatMap6(toTransform(self)(upstream, scope3), (upstream2) => toTransform(that)(upstream2, scope3))));
+    pipeToOrFail = /* @__PURE__ */ dual(2, (self, that) => fromTransform((upstream, scope3) => flatMap6(toTransform(self)(upstream, scope3), (upstream2) => map8(toTransform(that)(upstreamFailureToDefect(upstream2), scope3), restoreUpstreamFailure))));
     isUpstreamFailure = (reason) => reason._tag === "Die" && isDone2(reason.defect) && isCause2(reason.defect.value);
     hasUpstreamFailure = (cause) => cause.reasons.some(isUpstreamFailure);
-    upstreamFailureToDefect = (pull) => catchCause2(pull, (cause) => isDoneCause(cause) ? failCause4(cause) : die4(Done2(cause)));
+    upstreamFailureToDefect = (pull) => catchCause3(pull, (cause) => isDoneCause(cause) ? failCause4(cause) : die4(Done2(cause)));
     unwrapUpstreamFailure = (cause) => hasUpstreamFailure(cause) ? fromReasons(cause.reasons.flatMap((reason) => isUpstreamFailure(reason) ? reason.defect.value.reasons : [reason])) : cause;
-    restoreUpstreamFailure = (effect2) => catchCause2(effect2, (cause) => failCause4(unwrapUpstreamFailure(cause)));
-    unwrap2 = (channel) => fromTransform((upstream, scope3) => {
+    restoreUpstreamFailure = (effect2) => catchCause3(effect2, (cause) => failCause4(unwrapUpstreamFailure(cause)));
+    unwrap3 = (channel) => fromTransform((upstream, scope3) => {
       let pull;
-      return succeed6(suspend2(() => {
+      return succeed6(suspend3(() => {
         if (pull) return pull;
-        return channel.pipe(provide(scope3), flatMap5((channel2) => toTransform(channel2)(upstream, scope3)), flatMap5((pull_) => pull = pull_));
+        return channel.pipe(provide(scope3), flatMap6((channel2) => toTransform(channel2)(upstream, scope3)), flatMap6((pull_) => pull = pull_));
       }));
     });
     scoped3 = (self) => fromTransformBracket((upstream, scope3, forkedScope) => map8(provide(toTransform(self)(upstream, scope3), forkedScope), provide(forkedScope)));
@@ -30750,7 +31150,7 @@ var init_Channel = __esm({
         strategy: options3.capacity === "unbounded" ? void 0 : options3.strategy
       });
       yield* addFinalizer2(scope3, shutdown(queue));
-      yield* pull.pipe(flatMap5((value3) => offer(queue, value3)), forever4({
+      yield* pull.pipe(flatMap6((value3) => offer(queue, value3)), forever4({
         disableYield: true
       }), onError2((cause) => failCause5(queue, cause)), forkIn2(scope3));
       return take3(queue);
@@ -30762,12 +31162,12 @@ var init_Channel = __esm({
         strategy: options3.capacity === "unbounded" ? void 0 : options3.strategy
       });
       yield* addFinalizer2(scope3, shutdown(queue));
-      yield* pull.pipe(flatMap5((value3) => offerAll(queue, value3)), forever4({
+      yield* pull.pipe(flatMap6((value3) => offerAll(queue, value3)), forever4({
         disableYield: true
       }), onError2((cause) => failCause5(queue, cause)), forkIn2(scope3));
       return takeAll2(queue);
     })));
-    interruptWhen = /* @__PURE__ */ dual(2, (self, effect2) => merge3(self, fromPull(succeed6(flatMap5(effect2, done2))), {
+    interruptWhen = /* @__PURE__ */ dual(2, (self, effect2) => merge4(self, fromPull(succeed6(flatMap6(effect2, done2))), {
       haltStrategy: "either"
     }));
     haltWhen = /* @__PURE__ */ dual(2, (self, effect2) => fromTransformBracket(fnUntraced2(function* (upstream, scope3, forkedScope) {
@@ -30775,7 +31175,7 @@ var init_Channel = __esm({
       const fiber3 = yield* forkIn2(effect2, forkedScope, {
         startImmediately: true
       });
-      return suspend2(() => {
+      return suspend3(() => {
         const exit3 = fiber3.pollUnsafe();
         return exit3 === void 0 ? pull : match6(exit3, {
           onFailure: failCause4,
@@ -30785,31 +31185,31 @@ var init_Channel = __esm({
     })));
     onError3 = /* @__PURE__ */ dual(2, (self, finalizer) => onExit3(self, (exit3) => isFailure4(exit3) ? finalizer(exit3.cause) : void_4));
     onExit3 = /* @__PURE__ */ dual(2, (self, finalizer) => fromTransformBracket((upstream, scope3, forkedScope) => addFinalizerExit(forkedScope, finalizer).pipe(andThen3(toTransform(self)(upstream, scope3)))));
-    onStart = /* @__PURE__ */ dual(2, (self, onStart3) => unwrap2(as3(onStart3, self)));
-    onFirst = /* @__PURE__ */ dual(2, (self, onFirst3) => transformPull(self, (pull) => sync2(() => {
+    onStart = /* @__PURE__ */ dual(2, (self, onStart3) => unwrap3(as3(onStart3, self)));
+    onFirst = /* @__PURE__ */ dual(2, (self, onFirst3) => transformPull(self, (pull) => sync3(() => {
       let isFirst = true;
-      const pullFirst = tap3(pull, (element) => {
+      const pullFirst = tap4(pull, (element) => {
         isFirst = false;
         return onFirst3(element);
       });
-      return suspend2(() => isFirst ? pullFirst : pull);
+      return suspend3(() => isFirst ? pullFirst : pull);
     })));
-    onEnd = /* @__PURE__ */ dual(2, (self, onEnd3) => transformPull(self, (pull) => succeed6(catchDone(pull, (leftover) => flatMap5(onEnd3, () => done2(leftover))))));
+    onEnd = /* @__PURE__ */ dual(2, (self, onEnd3) => transformPull(self, (pull) => succeed6(catchDone(pull, (leftover) => flatMap6(onEnd3, () => done2(leftover))))));
     ensuring3 = /* @__PURE__ */ dual(2, (self, finalizer) => onExit3(self, (_) => finalizer));
-    runWith = (self, f, onHalt) => suspend2(() => {
+    runWith = (self, f, onHalt) => suspend3(() => {
       const scope3 = makeUnsafe3();
       const makePull = toTransform(self)(done2(), scope3);
-      return catchDone(flatMap5(makePull, f), onHalt ? onHalt : succeed6).pipe(onExit2((exit3) => close(scope3, exit3)));
+      return catchDone(flatMap6(makePull, f), onHalt ? onHalt : succeed6).pipe(onExit2((exit3) => close(scope3, exit3)));
     });
     provideContext3 = /* @__PURE__ */ dual(2, (self, context3) => fromTransform((upstream, scope3) => map8(provideContext2(toTransform(self)(upstream, scope3), context3), provideContext2(context3))));
     provideService3 = /* @__PURE__ */ dual(3, (self, key5, service4) => fromTransform((upstream, scope3) => map8(provideService2(toTransform(self)(upstream, scope3), key5, service4), provideService2(key5, service4))));
-    provideServiceEffect3 = /* @__PURE__ */ dual(3, (self, key5, service4) => fromTransform((upstream, scope3) => flatMap5(service4, (s) => toTransform(provideService3(self, key5, s))(upstream, scope3))));
-    provide5 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, layer12, options3) => isContext(layer12) ? provideContext3(self, layer12) : fromTransform((upstream, scope3) => flatMap5(options3?.local ? buildWithMemoMap(layer12, makeMemoMapUnsafe(), scope3) : buildWithScope(layer12, scope3), (context3) => map8(provideContext2(toTransform(self)(upstream, scope3), context3), provideContext2(context3)))));
+    provideServiceEffect3 = /* @__PURE__ */ dual(3, (self, key5, service4) => fromTransform((upstream, scope3) => flatMap6(service4, (s) => toTransform(provideService3(self, key5, s))(upstream, scope3))));
+    provide5 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, layer12, options3) => isContext(layer12) ? provideContext3(self, layer12) : fromTransform((upstream, scope3) => flatMap6(options3?.local ? buildWithMemoMap(layer12, makeMemoMapUnsafe(), scope3) : buildWithScope(layer12, scope3), (context3) => map8(provideContext2(toTransform(self)(upstream, scope3), context3), provideContext2(context3)))));
     updateContext4 = /* @__PURE__ */ dual(2, (self, f) => fromTransform((upstream, scope3) => contextWith2((context3) => {
       const toProvide = f(context3);
       return toTransform(provideContext3(self, toProvide))(upstream, scope3);
     })));
-    withSpan3 = function() {
+    withSpan4 = function() {
       const dataFirst = isChannel(arguments[0]);
       const name = dataFirst ? arguments[1] : arguments[0];
       const options3 = addSpanStackTrace(dataFirst ? arguments[2] : arguments[1]);
@@ -30819,18 +31219,18 @@ var init_Channel = __esm({
       }
       return (self) => withSpanImpl(self, name, options3);
     };
-    withSpanImpl = (self, name, options3) => acquireUseRelease3(makeSpan2(name, options3), (span2) => provideService3(self, ParentSpan, span2), (span2, exit3) => withFiber2((fiber3) => {
+    withSpanImpl = (self, name, options3) => acquireUseRelease3(makeSpan2(name, options3), (span3) => provideService3(self, ParentSpan, span3), (span3, exit3) => withFiber2((fiber3) => {
       const clock2 = fiber3.getRef(ClockRef);
       const timingEnabled = fiber3.getRef(TracerTimingEnabled2);
-      return endSpan(span2, exit3, clock2, timingEnabled);
+      return endSpan(span3, exit3, clock2, timingEnabled);
     }));
     runDrain = (self) => runWith(self, (pull) => forever4(pull, {
       disableYield: true
     }));
-    runForEach = /* @__PURE__ */ dual(2, (self, f) => runWith(self, (pull) => forever4(flatMap5(pull, f), {
+    runForEach = /* @__PURE__ */ dual(2, (self, f) => runWith(self, (pull) => forever4(flatMap6(pull, f), {
       disableYield: true
     })));
-    runForEachWhile = /* @__PURE__ */ dual(2, (self, f) => runWith(self, (pull) => pull.pipe(flatMap5(f), flatMap5((cont) => cont ? void_4 : done2()), forever4({
+    runForEachWhile = /* @__PURE__ */ dual(2, (self, f) => runWith(self, (pull) => pull.pipe(flatMap6(f), flatMap6((cont) => cont ? void_4 : done2()), forever4({
       disableYield: true
     }))));
     mkUint8Array = (self) => map8(runFold(self, () => ({
@@ -30855,24 +31255,24 @@ var init_Channel = __esm({
       }
       return result4;
     });
-    runHead = (self) => suspend2(() => {
+    runHead = (self) => suspend3(() => {
       let head6 = none2();
-      return runWith(self, (pull) => pull.pipe(asSome2, flatMap5((head_) => {
+      return runWith(self, (pull) => pull.pipe(asSome2, flatMap6((head_) => {
         head6 = head_;
         return done2();
       })), () => succeed6(head6));
     });
-    runLast = (self) => suspend2(() => {
+    runLast = (self) => suspend3(() => {
       const absent = /* @__PURE__ */ Symbol();
       let last2 = absent;
-      return runWith(self, (pull) => forever4(flatMap5(pull, (item) => {
+      return runWith(self, (pull) => forever4(flatMap6(pull, (item) => {
         last2 = item;
         return void_4;
       }), {
         disableYield: true
       }), () => last2 === absent ? succeedNone2 : succeedSome2(last2));
     });
-    runFold = /* @__PURE__ */ dual(3, (self, initial, f) => suspend2(() => {
+    runFold = /* @__PURE__ */ dual(3, (self, initial, f) => suspend3(() => {
       let state = initial();
       return runWith(self, (pull) => whileLoop2({
         while: constTrue,
@@ -30882,11 +31282,11 @@ var init_Channel = __esm({
         }
       }), () => succeed6(state));
     }));
-    runFoldEffect = /* @__PURE__ */ dual(3, (self, initial, f) => suspend2(() => {
+    runFoldEffect = /* @__PURE__ */ dual(3, (self, initial, f) => suspend3(() => {
       let state = initial();
       return runWith(self, (pull) => whileLoop2({
         while: constTrue,
-        body: constant(pull.pipe(flatMap5((o) => f(state, o)), map8((s) => {
+        body: constant(pull.pipe(flatMap6((o) => f(state, o)), map8((s) => {
           state = s;
         }))),
         step: constVoid
@@ -30901,10 +31301,10 @@ var init_Channel = __esm({
         return pull.pipe(provideContext2(context3), semaphore.withPermits(1));
       },
       // ensure errors are redirected to the pull effect
-      /* @__PURE__ */ catchCause2((cause) => succeed6(failCause4(cause)))
+      /* @__PURE__ */ catchCause3((cause) => succeed6(failCause4(cause)))
     );
     toPullScoped = (self, scope3) => toTransform(self)(done2(), scope3);
-    runIntoQueueArray = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, queue) => uninterruptibleMask2((restore) => runForEach(self, (value3) => offerAll(queue, value3)).pipe(restore, exit2, flatMap5((exit3) => {
+    runIntoQueueArray = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, queue) => uninterruptibleMask2((restore) => runForEach(self, (value3) => offerAll(queue, value3)).pipe(restore, exit2, flatMap6((exit3) => {
       if (isSuccess4(exit3)) {
         endUnsafe(queue);
       } else {
@@ -30965,7 +31365,7 @@ var init_stream = __esm({
 });
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Sink.js
-var TypeId48, endVoid, sinkVariance, SinkProto, isSink, fromChannel2, fromTransform2, toChannel, fromEffectEnd, fail13, drain2, take5, forEach5, forEachArray, unwrap3;
+var TypeId48, endVoid, sinkVariance, SinkProto, isSink, fromChannel2, fromTransform2, toChannel, fromEffectEnd, fail13, drain2, take5, forEach5, forEachArray, unwrap4;
 var init_Sink = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Sink.js"() {
     init_Cause();
@@ -30992,7 +31392,7 @@ var init_Sink = __esm({
       }
     };
     isSink = (u) => hasProperty2(u, TypeId48);
-    fromChannel2 = (channel) => fromTransform2((upstream, scope3) => toTransform(channel)(upstream, scope3).pipe(flatMap5(forever4({
+    fromChannel2 = (channel) => fromTransform2((upstream, scope3) => toTransform(channel)(upstream, scope3).pipe(flatMap6(forever4({
       disableYield: true
     })), catchDone(succeed6)));
     fromTransform2 = (transform6) => {
@@ -31000,33 +31400,33 @@ var init_Sink = __esm({
       self.transform = transform6;
       return self;
     };
-    toChannel = (self) => fromTransform((upstream, scope3) => succeed6(flatMap5(self.transform(upstream, scope3), done2)));
+    toChannel = (self) => fromTransform((upstream, scope3) => succeed6(flatMap6(self.transform(upstream, scope3), done2)));
     fromEffectEnd = (effect2) => fromTransform2(() => effect2);
     fail13 = (e) => fromEffectEnd(fail7(e));
     drain2 = /* @__PURE__ */ fromTransform2((upstream) => catchDone(forever4(upstream, {
       disableYield: true
     }), () => endVoid));
     take5 = (n) => {
-      const count = normalize(n);
+      const count2 = normalize(n);
       return fromTransform2((upstream) => {
         const taken2 = [];
-        if (count === 0) {
+        if (count2 === 0) {
           return succeed6([taken2]);
         }
         let leftover = void 0;
-        return upstream.pipe(flatMap5((arr) => {
-          if (taken2.length + arr.length <= count) {
+        return upstream.pipe(flatMap6((arr) => {
+          if (taken2.length + arr.length <= count2) {
             for (let i = 0; i < arr.length; i++) {
               taken2.push(arr[i]);
             }
-            if (taken2.length === count) {
+            if (taken2.length === count2) {
               return done2();
             }
             return void_4;
           }
           for (let i = 0; i < arr.length; i++) {
             taken2.push(arr[i]);
-            if (taken2.length === count) {
+            if (taken2.length === count2) {
               if (i + 1 < arr.length) {
                 leftover = arr.slice(i + 1);
               }
@@ -31042,10 +31442,10 @@ var init_Sink = __esm({
     forEach5 = (f) => forEachArray(forEach3((_) => f(_), {
       discard: true
     }));
-    forEachArray = (f) => fromTransform2((upstream) => upstream.pipe(flatMap5(f), forever4({
+    forEachArray = (f) => fromTransform2((upstream) => upstream.pipe(flatMap6(f), forever4({
       disableYield: true
     }), catchDone(() => endVoid)));
-    unwrap3 = (effect2) => fromChannel2(unwrap2(map8(effect2, toChannel)));
+    unwrap4 = (effect2) => fromChannel2(unwrap3(map8(effect2, toChannel)));
   }
 });
 
@@ -31075,7 +31475,7 @@ var init_RcMap = __esm({
       capacity: options3.capacity,
       state: {
         _tag: "Open",
-        map: empty5()
+        map: empty6()
       },
       pipe() {
         return pipeArguments(this, arguments);
@@ -31099,9 +31499,9 @@ var init_RcMap = __esm({
         self.state = {
           _tag: "Closed"
         };
-        return forEach3(map19, ([, entry]) => exit2(closeEntry(entry))).pipe(tap3(() => sync2(() => {
+        return forEach3(map19, ([, entry]) => exit2(closeEntry(entry))).pipe(tap4(() => sync3(() => {
           clear(map19);
-        })), flatMap5(asVoidAll));
+        })), flatMap6(asVoidAll));
       }), self);
     });
     get9 = /* @__PURE__ */ dual(2, (self, key5) => uninterruptibleMask2((restore) => {
@@ -31135,7 +31535,7 @@ var init_RcMap = __esm({
         });
         context3.set(Scope.key, entry.scope);
         const lookupContext = makeUnsafe(context3);
-        suspend2(() => self.lookup(key5)).pipe(runForkWith2(lookupContext), runIn(entry.scope)).addObserver((exit3) => {
+        suspend3(() => self.lookup(key5)).pipe(runForkWith2(lookupContext), runIn(entry.scope)).addObserver((exit3) => {
           if (hasInterrupts3(exit3)) removeInterrupted(self, key5, entry, lookupContext);
           doneUnsafe(entry.deferred, exit3);
         });
@@ -31158,7 +31558,7 @@ var init_RcMap = __esm({
     resetExpiresAt = (entry, clock2) => {
       entry.expiresAt = clock2.currentTimeMillisUnsafe() + toMillis(entry.idleTimeToLive);
     };
-    release = (self, key5, entry) => suspend2(() => {
+    release = (self, key5, entry) => suspend3(() => {
       entry.refCount--;
       if (entry.refCount > 0) {
         return void_4;
@@ -31190,8 +31590,8 @@ var init_RcMap = __esm({
             message: "Unhandled error in RcMap finalizer"
           });
         }
-        return flatMap5(restore(clock2.sleep(millis(remaining))), () => loop2(restore));
-      }).pipe(ensuring2(sync2(() => {
+        return flatMap6(restore(clock2.sleep(millis(remaining))), () => loop2(restore));
+      }).pipe(ensuring2(sync3(() => {
         entry.fiber = void 0;
       })), runForkWith2(self.context), runIn(self.scope));
       return void_4;
@@ -31242,14 +31642,14 @@ var init_rcRef = __esm({
     make39 = (options3) => withFiber2((fiber3) => {
       const context3 = fiber3.context;
       const scope3 = get(context3, Scope);
-      const ref2 = new RcRefImpl(options3.acquire, context3, scope3, options3.idleTimeToLive !== void 0 ? fromInputUnsafe(options3.idleTimeToLive) : void 0);
+      const ref3 = new RcRefImpl(options3.acquire, context3, scope3, options3.idleTimeToLive !== void 0 ? fromInputUnsafe(options3.idleTimeToLive) : void 0);
       return as3(addFinalizerExit(scope3, () => {
-        const state = ref2.state;
-        ref2.state = stateClosed;
+        const state = ref3.state;
+        ref3.state = stateClosed;
         if (state._tag === "Acquired") return close(state.scope, void_3);
         if (state._tag === "Acquiring") return interrupt5(state.fiber);
         return void_4;
-      }), ref2);
+      }), ref3);
     });
     getState = (self, restore) => {
       switch (self.state._tag) {
@@ -31275,7 +31675,7 @@ var init_rcRef = __esm({
           };
           self.state = acquiring;
           const scope3 = makeUnsafe3();
-          const acquire = provideContext2(self.acquire, add(self.context, Scope, scope3)).pipe(flatMap5((value3) => {
+          const acquire = provideContext2(self.acquire, add(self.context, Scope, scope3)).pipe(flatMap6((value3) => {
             if (self.state !== acquiring) {
               return interrupt4;
             }
@@ -31312,7 +31712,7 @@ var init_rcRef = __esm({
     });
     get10 = (self_) => {
       const self = self_;
-      return uninterruptibleMask2((restore) => flatMap5(scope2, (scope3) => flatMap5(getState(self, restore), (state) => as3(addFinalizerExit(scope3, () => release2(self, state)), state.value))));
+      return uninterruptibleMask2((restore) => flatMap6(scope2, (scope3) => flatMap6(getState(self, restore), (state) => as3(addFinalizerExit(scope3, () => release2(self, state)), state.value))));
     };
     release2 = (self, state) => {
       state.refCount--;
@@ -31328,7 +31728,7 @@ var init_rcRef = __esm({
       } else if (!isFinite(idleTimeToLive)) {
         return void_4;
       }
-      state.fiber = uninterruptibleMask2((restore) => flatMap5(restore(sleep2(idleTimeToLive)), () => {
+      state.fiber = uninterruptibleMask2((restore) => flatMap6(restore(sleep2(idleTimeToLive)), () => {
         if (self.state === state && state.refCount === 0) {
           self.state = stateEmpty;
           return ignoreCause2(close(state.scope, void_3), {
@@ -31337,7 +31737,7 @@ var init_rcRef = __esm({
           });
         }
         return void_4;
-      })).pipe(ensuring2(sync2(() => {
+      })).pipe(ensuring2(sync3(() => {
         state.fiber = void 0;
       })), runForkWith2(self.context), runIn(self.scope));
       return void_4;
@@ -31373,8 +31773,8 @@ __export(Stream_exports, {
   buffer: () => buffer2,
   bufferArray: () => bufferArray2,
   callback: () => callback3,
-  catch: () => catch_4,
-  catchCause: () => catchCause4,
+  catch: () => catch_5,
+  catchCause: () => catchCause5,
   catchCauseFilter: () => catchCauseFilter4,
   catchCauseIf: () => catchCauseIf4,
   catchDefect: () => catchDefect4,
@@ -31382,7 +31782,7 @@ __export(Stream_exports, {
   catchIf: () => catchIf4,
   catchReason: () => catchReason4,
   catchReasons: () => catchReasons4,
-  catchTag: () => catchTag3,
+  catchTag: () => catchTag4,
   catchTags: () => catchTags3,
   changes: () => changes,
   changesWith: () => changesWith,
@@ -31406,7 +31806,7 @@ __export(Stream_exports, {
   dropWhile: () => dropWhile2,
   dropWhileEffect: () => dropWhileEffect,
   dropWhileFilter: () => dropWhileFilter2,
-  empty: () => empty14,
+  empty: () => empty15,
   encodeText: () => encodeText,
   ensuring: () => ensuring4,
   fail: () => fail14,
@@ -31417,7 +31817,7 @@ __export(Stream_exports, {
   filterEffect: () => filterEffect,
   filterMap: () => filterMap7,
   filterMapEffect: () => filterMapEffect3,
-  flatMap: () => flatMap8,
+  flatMap: () => flatMap9,
   flatten: () => flatten8,
   flattenArray: () => flattenArray2,
   flattenEffect: () => flattenEffect,
@@ -31473,7 +31873,7 @@ __export(Stream_exports, {
   mapBoth: () => mapBoth4,
   mapEffect: () => mapEffect2,
   mapError: () => mapError6,
-  merge: () => merge4,
+  merge: () => merge5,
   mergeAll: () => mergeAll4,
   mergeEffect: () => mergeEffect2,
   mergeLeft: () => mergeLeft,
@@ -31488,7 +31888,7 @@ __export(Stream_exports, {
   onExit: () => onExit4,
   onFirst: () => onFirst2,
   onStart: () => onStart2,
-  orDie: () => orDie4,
+  orDie: () => orDie5,
   orElseIfEmpty: () => orElseIfEmpty2,
   orElseSucceed: () => orElseSucceed3,
   paginate: () => paginate,
@@ -31538,9 +31938,9 @@ __export(Stream_exports, {
   split: () => split3,
   splitLines: () => splitLines2,
   succeed: () => succeed9,
-  suspend: () => suspend5,
+  suspend: () => suspend6,
   switchMap: () => switchMap2,
-  sync: () => sync4,
+  sync: () => sync5,
   take: () => take6,
   takeRight: () => takeRight2,
   takeUntil: () => takeUntil,
@@ -31548,11 +31948,11 @@ __export(Stream_exports, {
   takeWhile: () => takeWhile2,
   takeWhileEffect: () => takeWhileEffect,
   takeWhileFilter: () => takeWhileFilter2,
-  tap: () => tap4,
+  tap: () => tap5,
   tapBoth: () => tapBoth,
-  tapCause: () => tapCause4,
+  tapCause: () => tapCause5,
   tapDefect: () => tapDefect3,
-  tapError: () => tapError4,
+  tapError: () => tapError5,
   tapErrorTag: () => tapErrorTag3,
   tapSink: () => tapSink,
   throttle: () => throttle,
@@ -31575,13 +31975,13 @@ __export(Stream_exports, {
   transformPull: () => transformPull2,
   transformPullBracket: () => transformPullBracket,
   unfold: () => unfold2,
-  unwrap: () => unwrap4,
+  unwrap: () => unwrap5,
   unwrapReason: () => unwrapReason3,
   updateContext: () => updateContext5,
-  updateService: () => updateService3,
+  updateService: () => updateService4,
   when: () => when3,
   withExecutionPlan: () => withExecutionPlan3,
-  withSpan: () => withSpan4,
+  withSpan: () => withSpan5,
   zip: () => zip4,
   zipFlatten: () => zipFlatten,
   zipLatest: () => zipLatest,
@@ -31615,10 +32015,10 @@ function* concatChannels(self, that) {
     } catch (defect) {
       stack.push(die6(defect));
     }
-    yield empty12;
+    yield empty13;
   }
 }
-var TypeId51, isStream, DefaultChunkSize2, fromChannel3, fromEffect2, service3, serviceOption3, fromEffectDrain2, fromEffectRepeat, fromEffectSchedule, tick, fromPull2, transformPull2, transformPullBracket, toChannel2, callback3, empty14, succeed9, make41, sync4, suspend5, suspendedStreams, fail14, failSync4, failCause7, die6, failCauseSync4, fromIteratorSucceed, fromIterable8, fromIterableEffect, fromIterableEffectRepeat, fromArray2, fromArrayEffect, fromArrays, fromQueue, fromPubSub, fromPubSubTake2, fromReadableStream2, fromAsyncIterable2, fromSchedule, fromSubscription, fromEventListener, unfold2, paginate, iterate, range3, never5, unwrap4, scoped4, map13, as4, mapBoth4, mapArray, mapEffect2, flattenEffect, mapArrayEffect, result3, tap4, tapBoth, tapSink, flatMap8, switchMap2, flatten8, flattenArray2, drain3, drainFork, repeat5, schedule3, timeout3, timeoutOrElse3, repeatElements, forever6, flattenIterable, flattenTake2, concat3, concatParts, prepend3, merge4, mergeEffect2, mergeResult, mergeLeft, mergeRight, mergeAll4, cross, crossWith, zipWith5, zipWithArray, zip4, zipLeft2, zipRight2, zipFlatten, zipWithIndex, zipWithNext, zipWithPrevious, zipWithPreviousAndNext, zipLatestAll, zipLatest, zipLatestWith, raceAll3, race3, filter11, filterMap7, filterEffect, filterMapEffect3, partitionQueue, fromQueueShutdownOnEnd, partitionEffect, partition5, when3, peel, buffer2, bufferArray2, catchCause4, catchDefect4, tapCause4, catch_4, tapError4, tapErrorTag3, tapDefect3, catchIf4, catchFilter4, catchTag3, catchTags3, catchReason4, catchReasons4, unwrapReason3, mapError6, catchCauseIf4, catchCauseFilter4, orElseIfEmpty2, orElseSucceed3, orDie4, ignore4, ignoreCause4, retry4, retryWithoutReset, withExecutionPlan3, take6, limitBytes, takeRight2, takeUntil, takeUntilEffect, takeWhile2, takeWhileFilter2, takeWhileEffect, drop2, dropUntil, dropUntilEffect, dropWhile2, dropWhileFilter2, dropWhileEffect, dropRight2, chunks, rechunk, sliding3, slidingSize, split3, combine7, combineArray, mapAccum3, mapAccumArray, emptyArr, mapAccumEffect, mapAccumArrayEffect, scan2, scanEffect2, debounce, throttleEffect, throttleEnforceEffect, throttleShapeEffect, throttle, grouped, groupedWithin, groupBy2, groupByKey, groupByImpl, groupAdjacentBy, transduce, aggregate, aggregateWithin, broadcastN, makePubSub2, broadcast, share, pipeThroughChannel, pipeThroughChannelOrFail, pipeThrough, collect2, accumulate, changes, changesWith, changesWithEffect, decodeText2, encodeText, splitLines2, intersperse2, intersperseAffixes, interleave, interleaveWith, interruptWhen2, haltWhen2, onExit4, onError4, onStart2, onFirst2, onEnd2, ensuring4, provide6, provideContext4, provideService4, provideServiceEffect4, updateContext5, updateService3, withSpan4, Do5, let_6, bind6, bindEffect, bindTo6, run3, runSink, runCollect, runCount, runSum, runFold2, runFoldEffect2, runHead2, runLast2, runForEach2, runForEachWhile2, runForEachArray, runDrain2, toPull3, mkString, mkArrayBuffer, mkUint8Array2, toReadableStreamWith, toReadableStream, toReadableStreamEffect, toAsyncIterableWith, toAsyncIterableEffect, toAsyncIterable, runIntoPubSub, toPubSub, toPubSubTake2, toQueue, runIntoQueue;
+var TypeId51, isStream, DefaultChunkSize2, fromChannel3, fromEffect2, service3, serviceOption3, fromEffectDrain2, fromEffectRepeat, fromEffectSchedule, tick, fromPull2, transformPull2, transformPullBracket, toChannel2, callback3, empty15, succeed9, make41, sync5, suspend6, suspendedStreams, fail14, failSync4, failCause7, die6, failCauseSync4, fromIteratorSucceed, fromIterable8, fromIterableEffect, fromIterableEffectRepeat, fromArray2, fromArrayEffect, fromArrays, fromQueue, fromPubSub, fromPubSubTake2, fromReadableStream2, fromAsyncIterable2, fromSchedule, fromSubscription, fromEventListener, unfold2, paginate, iterate, range3, never5, unwrap5, scoped4, map13, as4, mapBoth4, mapArray, mapEffect2, flattenEffect, mapArrayEffect, result3, tap5, tapBoth, tapSink, flatMap9, switchMap2, flatten8, flattenArray2, drain3, drainFork, repeat5, schedule3, timeout3, timeoutOrElse3, repeatElements, forever6, flattenIterable, flattenTake2, concat3, concatParts, prepend3, merge5, mergeEffect2, mergeResult, mergeLeft, mergeRight, mergeAll4, cross, crossWith, zipWith5, zipWithArray, zip4, zipLeft2, zipRight2, zipFlatten, zipWithIndex, zipWithNext, zipWithPrevious, zipWithPreviousAndNext, zipLatestAll, zipLatest, zipLatestWith, raceAll3, race3, filter11, filterMap7, filterEffect, filterMapEffect3, partitionQueue, fromQueueShutdownOnEnd, partitionEffect, partition5, when3, peel, buffer2, bufferArray2, catchCause5, catchDefect4, tapCause5, catch_5, tapError5, tapErrorTag3, tapDefect3, catchIf4, catchFilter4, catchTag4, catchTags3, catchReason4, catchReasons4, unwrapReason3, mapError6, catchCauseIf4, catchCauseFilter4, orElseIfEmpty2, orElseSucceed3, orDie5, ignore4, ignoreCause4, retry4, retryWithoutReset, withExecutionPlan3, take6, limitBytes, takeRight2, takeUntil, takeUntilEffect, takeWhile2, takeWhileFilter2, takeWhileEffect, drop2, dropUntil, dropUntilEffect, dropWhile2, dropWhileFilter2, dropWhileEffect, dropRight2, chunks, rechunk, sliding3, slidingSize, split3, combine7, combineArray, mapAccum3, mapAccumArray, emptyArr, mapAccumEffect, mapAccumArrayEffect, scan2, scanEffect2, debounce, throttleEffect, throttleEnforceEffect, throttleShapeEffect, throttle, grouped, groupedWithin, groupBy2, groupByKey, groupByImpl, groupAdjacentBy, transduce, aggregate, aggregateWithin, broadcastN, makePubSub2, broadcast, share, pipeThroughChannel, pipeThroughChannelOrFail, pipeThrough, collect2, accumulate, changes, changesWith, changesWithEffect, decodeText2, encodeText, splitLines2, intersperse2, intersperseAffixes, interleave, interleaveWith, interruptWhen2, haltWhen2, onExit4, onError4, onStart2, onFirst2, onEnd2, ensuring4, provide6, provideContext4, provideService4, provideServiceEffect4, updateContext5, updateService4, withSpan5, Do5, let_6, bind6, bindEffect, bindTo6, run3, runSink, runCollect, runCount, runSum, runFold2, runFoldEffect2, runHead2, runLast2, runForEach2, runForEachWhile2, runForEachArray, runDrain2, toPull3, mkString, mkArrayBuffer, mkUint8Array2, toReadableStreamWith, toReadableStream, toReadableStreamEffect, toAsyncIterableWith, toAsyncIterableEffect, toAsyncIterable, runIntoPubSub, toPubSub, toPubSubTake2, toQueue, runIntoQueue;
 var init_Stream = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Stream.js"() {
     init_Array();
@@ -31661,17 +32061,17 @@ var init_Stream = __esm({
     fromEffect2 = (effect2) => fromChannel3(fromEffect(map8(effect2, of)));
     service3 = (service4) => fromEffect2(service2(service4));
     serviceOption3 = (service4) => fromEffect2(serviceOption2(service4));
-    fromEffectDrain2 = (effect2) => fromPull2(succeed6(flatMap5(effect2, () => done2())));
+    fromEffectDrain2 = (effect2) => fromPull2(succeed6(flatMap6(effect2, () => done2())));
     fromEffectRepeat = (effect2) => fromPull2(succeed6(map8(effect2, of)));
     fromEffectSchedule = (effect2, schedule4) => fromPull2(gen3(function* () {
       const step2 = yield* toStepWithMetadata(schedule4);
       let s = yield* provideService2(effect2, CurrentMetadata, CurrentMetadata.defaultValue());
       let initial = true;
-      const pull = suspend2(() => step2(s)).pipe(flatMap5((meta) => provideService2(effect2, CurrentMetadata, meta)), map8((next) => {
+      const pull = suspend3(() => step2(s)).pipe(flatMap6((meta) => provideService2(effect2, CurrentMetadata, meta)), map8((next) => {
         s = next;
         return of(next);
       }));
-      return suspend2(() => {
+      return suspend3(() => {
         if (initial) {
           initial = false;
           return succeed6(of(s));
@@ -31679,11 +32079,11 @@ var init_Stream = __esm({
         return pull;
       });
     }));
-    tick = (interval) => fromPull2(sync2(() => {
+    tick = (interval) => fromPull2(sync3(() => {
       let first = true;
       const effect2 = succeed6(of(void 0));
       const delayed = delay2(effect2, interval);
-      return suspend2(() => {
+      return suspend3(() => {
         if (first) {
           first = false;
           return effect2;
@@ -31692,16 +32092,16 @@ var init_Stream = __esm({
       });
     }));
     fromPull2 = (pull) => fromChannel3(fromPull(pull));
-    transformPull2 = (self, f) => fromChannel3(fromTransform((_, scope3) => flatMap5(toPullScoped(self.channel, scope3), (pull) => f(pull, scope3))));
-    transformPullBracket = (self, f) => fromChannel3(fromTransformBracket((_, scope3, forkedScope) => flatMap5(toPullScoped(self.channel, scope3), (pull) => f(pull, scope3, forkedScope))));
+    transformPull2 = (self, f) => fromChannel3(fromTransform((_, scope3) => flatMap6(toPullScoped(self.channel, scope3), (pull) => f(pull, scope3))));
+    transformPullBracket = (self, f) => fromChannel3(fromTransformBracket((_, scope3, forkedScope) => flatMap6(toPullScoped(self.channel, scope3), (pull) => f(pull, scope3, forkedScope))));
     toChannel2 = (stream2) => stream2.channel;
     callback3 = (f, options3) => fromChannel3(callbackArray(f, options3));
-    empty14 = /* @__PURE__ */ fromChannel3(empty12);
+    empty15 = /* @__PURE__ */ fromChannel3(empty13);
     succeed9 = (value3) => fromChannel3(succeed8(of(value3)));
     make41 = (...values4) => fromArray2(values4);
-    sync4 = (evaluate3) => fromChannel3(sync3(() => of(evaluate3())));
-    suspend5 = (stream2) => {
-      const suspended = fromChannel3(suspend4(() => stream2().channel));
+    sync5 = (evaluate3) => fromChannel3(sync4(() => of(evaluate3())));
+    suspend6 = (stream2) => {
+      const suspended = fromChannel3(suspend5(() => stream2().channel));
       suspendedStreams.set(suspended, stream2);
       return suspended;
     };
@@ -31713,10 +32113,10 @@ var init_Stream = __esm({
     failCauseSync4 = (evaluate3) => fromChannel3(failCauseSync3(evaluate3));
     fromIteratorSucceed = (iterator, maxChunkSize) => fromChannel3(fromIteratorArray(() => iterator, maxChunkSize));
     fromIterable8 = (iterable, options3) => Array.isArray(iterable) && options3?.chunkSize === void 0 ? fromArray2(iterable) : fromChannel3(fromIterableArray(iterable, options3?.chunkSize));
-    fromIterableEffect = (iterable) => unwrap4(map8(iterable, fromIterable8));
-    fromIterableEffectRepeat = (iterable) => flatMap8(fromEffectRepeat(iterable), fromIterable8);
-    fromArray2 = (array2) => isReadonlyArrayNonEmpty(array2) ? fromChannel3(succeed8(array2)) : empty14;
-    fromArrayEffect = (effect2) => unwrap4(map8(effect2, fromArray2));
+    fromIterableEffect = (iterable) => unwrap5(map8(iterable, fromIterable8));
+    fromIterableEffectRepeat = (iterable) => flatMap9(fromEffectRepeat(iterable), fromIterable8);
+    fromArray2 = (array2) => isReadonlyArrayNonEmpty(array2) ? fromChannel3(succeed8(array2)) : empty15;
+    fromArrayEffect = (effect2) => unwrap5(map8(effect2, fromArray2));
     fromArrays = (...arrays) => fromChannel3(fromArray(filter4(arrays, isReadonlyArrayNonEmpty)));
     fromQueue = (queue) => fromChannel3(fromQueueArray(queue));
     fromPubSub = (pubsub) => fromChannel3(fromPubSubArray(pubsub));
@@ -31731,24 +32131,24 @@ var init_Stream = __esm({
         offerUnsafe(queue, event);
         if (once) endUnsafe(queue);
       }
-      return acquireRelease2(sync2(() => target.addEventListener(type, emit2, options3)), () => sync2(() => target.removeEventListener(type, emit2, options3)));
+      return acquireRelease2(sync3(() => target.addEventListener(type, emit2, options3)), () => sync3(() => target.removeEventListener(type, emit2, options3)));
     }, {
       bufferSize: typeof options3 === "object" ? options3.bufferSize : void 0
     });
-    unfold2 = (s, f) => fromPull2(sync2(() => {
+    unfold2 = (s, f) => fromPull2(sync3(() => {
       let state = s;
-      return flatMap5(suspend2(() => f(state)), (next) => {
+      return flatMap6(suspend3(() => f(state)), (next) => {
         if (next === void 0) return done2();
         state = next[1];
         return succeed6(of(next[0]));
       });
     }));
-    paginate = (s, f) => fromPull2(sync2(() => {
+    paginate = (s, f) => fromPull2(sync3(() => {
       let state = s;
       let done5 = false;
-      return suspend2(function loop2() {
+      return suspend3(function loop2() {
         if (done5) return done2();
-        return flatMap5(f(state), ([a, s2]) => {
+        return flatMap6(f(state), ([a, s2]) => {
           if (isNone2(s2)) {
             done5 = true;
           } else {
@@ -31760,11 +32160,11 @@ var init_Stream = __esm({
       });
     }));
     iterate = (value3, next) => unfold2(value3, (a) => succeed6([a, next(a)]));
-    range3 = (min7, max7, chunkSize = DefaultChunkSize) => min7 > max7 ? empty14 : fromPull2(sync2(() => {
+    range3 = (min7, max7, chunkSize = DefaultChunkSize) => min7 > max7 ? empty15 : fromPull2(sync3(() => {
       const size8 = normalizeNonEmpty(chunkSize);
       let start = min7;
       let done5 = false;
-      return suspend2(() => {
+      return suspend3(() => {
         if (done5) return done2();
         const remaining = max7 - start + 1;
         if (remaining > size8) {
@@ -31778,9 +32178,9 @@ var init_Stream = __esm({
       });
     }));
     never5 = /* @__PURE__ */ fromChannel3(never4);
-    unwrap4 = (effect2) => fromChannel3(unwrap2(map8(effect2, toChannel2)));
+    unwrap5 = (effect2) => fromChannel3(unwrap3(map8(effect2, toChannel2)));
     scoped4 = (self) => fromChannel3(scoped3(self.channel));
-    map13 = /* @__PURE__ */ dual(2, (self, f) => suspend5(() => {
+    map13 = /* @__PURE__ */ dual(2, (self, f) => suspend6(() => {
       let i = 0;
       return fromChannel3(map12(self.channel, map4((o) => f(o, i++))));
     }));
@@ -31790,9 +32190,9 @@ var init_Stream = __esm({
     mapEffect2 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, f, options3) => self.channel.pipe(flattenArray, mapEffect(f, options3), map12(of), fromChannel3));
     flattenEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, options3) => mapEffect2(self, identity, options3));
     mapArrayEffect = /* @__PURE__ */ dual(2, (self, f) => fromChannel3(mapEffect(self.channel, f)));
-    result3 = (self) => self.pipe(map13(succeed2), catch_4((e) => succeed9(fail2(e))));
-    tap4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, f, options3) => mapEffect2(self, (a) => as3(f(a), a), options3));
-    tapBoth = /* @__PURE__ */ dual(2, (self, options3) => self.pipe(tapError4(options3.onError), tap4(options3.onElement, {
+    result3 = (self) => self.pipe(map13(succeed2), catch_5((e) => succeed9(fail2(e))));
+    tap5 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, f, options3) => mapEffect2(self, (a) => as3(f(a), a), options3));
+    tapBoth = /* @__PURE__ */ dual(2, (self, options3) => self.pipe(tapError5(options3.onError), tap5(options3.onElement, {
       concurrency: options3.concurrency
     })));
     tapSink = /* @__PURE__ */ dual(2, (self, sink) => transformPullBracket(self, fnUntraced2(function* (pull, _, scope3) {
@@ -31802,7 +32202,7 @@ var init_Stream = __esm({
       let causeSink = void 0;
       let sinkDone = false;
       let streamDone = false;
-      const sinkUpstream = upstreamLatch.whenOpen(suspend2(() => {
+      const sinkUpstream = upstreamLatch.whenOpen(suspend3(() => {
         if (chunk) {
           const arr = chunk;
           chunk = void 0;
@@ -31811,14 +32211,14 @@ var init_Stream = __esm({
         }
         return done2();
       }));
-      yield* suspend2(() => sink.transform(sinkUpstream, scope3)).pipe((eff) => onExitPrimitive2(eff, (exit3) => {
+      yield* suspend3(() => sink.transform(sinkUpstream, scope3)).pipe((eff) => onExitPrimitive2(eff, (exit3) => {
         sinkDone = true;
         if (isFailure4(exit3)) {
           causeSink = exit3.cause;
         }
         return sinkLatch.open;
       }, true), forkIn2(scope3));
-      const pullAndOffer = pull.pipe(flatMap5((chunk_) => {
+      const pullAndOffer = pull.pipe(flatMap6((chunk_) => {
         if (causeSink) return failCause4(causeSink);
         if (sinkDone) return succeed6(chunk_);
         chunk = chunk_;
@@ -31831,9 +32231,9 @@ var init_Stream = __esm({
         streamDone = true;
         sinkLatch.closeUnsafe();
         upstreamLatch.openUnsafe();
-        return flatMap5(sinkLatch.await, () => causeSink ? failCause4(causeSink) : done2());
+        return flatMap6(sinkLatch.await, () => causeSink ? failCause4(causeSink) : done2());
       }));
-      return suspend2(() => {
+      return suspend3(() => {
         if (causeSink) {
           return failCause4(causeSink);
         } else if (sinkDone) {
@@ -31842,9 +32242,9 @@ var init_Stream = __esm({
         return pullAndOffer;
       });
     })));
-    flatMap8 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, f, options3) => self.channel.pipe(flattenArray, flatMap7((a) => f(a).channel, options3), fromChannel3));
+    flatMap9 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, f, options3) => self.channel.pipe(flattenArray, flatMap8((a) => f(a).channel, options3), fromChannel3));
     switchMap2 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, f, options3) => self.channel.pipe(flattenArray, switchMap((a) => f(a).channel, options3), fromChannel3));
-    flatten8 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, options3) => flatMap8(self, identity, options3));
+    flatten8 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, options3) => flatMap9(self, identity, options3));
     flattenArray2 = (self) => fromChannel3(flattenArray(self.channel));
     drain3 = (self) => fromChannel3(drain(self.channel));
     drainFork = /* @__PURE__ */ dual(2, (self, that) => mergeEffect2(self, runDrain2(that)));
@@ -31852,20 +32252,20 @@ var init_Stream = __esm({
     schedule3 = /* @__PURE__ */ dual(2, (self, schedule4) => self.channel.pipe(flattenArray, schedule2(schedule4), map12(of), fromChannel3));
     timeout3 = /* @__PURE__ */ dual(2, (self, duration) => timeoutOrElse3(self, {
       duration,
-      orElse: () => empty14
+      orElse: () => empty15
     }));
     timeoutOrElse3 = /* @__PURE__ */ dual(2, (self, options3) => {
       const duration = fromInputUnsafe(options3.duration);
       if (!isFinite(duration)) return self;
-      if (isZero(duration)) return suspend5(options3.orElse);
+      if (isZero(duration)) return suspend6(options3.orElse);
       const timeoutSymbol = /* @__PURE__ */ Symbol();
-      return catchCause4(suspend5(() => {
+      return catchCause5(suspend6(() => {
         const parent = getCurrent();
         const clock2 = parent.getRef(Clock);
         const durationMs = toMillis(duration);
         let deadline = void 0;
         const latch = makeUnsafe9(false);
-        return merge4(transformPull2(self, (pull, _scope) => suspend2(() => {
+        return merge5(transformPull2(self, (pull, _scope) => suspend3(() => {
           deadline = clock2.currentTimeMillisUnsafe() + durationMs;
           latch.openUnsafe();
           return pull;
@@ -31904,14 +32304,14 @@ var init_Stream = __esm({
         }));
         return chunk;
       });
-      return suspend2(() => pullRepeat ?? pull);
+      return suspend3(() => pullRepeat ?? pull);
     }))));
     forever6 = (self) => fromChannel3(forever5(self.channel));
     flattenIterable = (self) => transformPull2(self, (pull, scope3) => {
       let chunk;
       let index2 = 0;
       let iterator;
-      const refill = flatMap5(pull, (chunk_) => {
+      const refill = flatMap6(pull, (chunk_) => {
         chunk = chunk_;
         index2 = 0;
         return loop2();
@@ -31940,7 +32340,7 @@ var init_Stream = __esm({
           }
         }
       }
-      return as3(addFinalizer2(scope3, sync2(() => iterator?.return?.())), suspend2(loop2));
+      return as3(addFinalizer2(scope3, sync3(() => iterator?.return?.())), suspend3(loop2));
     });
     flattenTake2 = (self) => self.channel.pipe(flattenArray, flattenTake, fromChannel3);
     concat3 = /* @__PURE__ */ dual(2, (self, that) => {
@@ -31950,15 +32350,15 @@ var init_Stream = __esm({
     });
     concatParts = /* @__PURE__ */ new WeakMap();
     prepend3 = /* @__PURE__ */ dual(2, (self, values4) => concat3(fromIterable8(values4), self));
-    merge4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]) && isStream(args2[1]), (self, that, options3) => fromChannel3(merge3(toChannel2(self), toChannel2(that), options3)));
+    merge5 = /* @__PURE__ */ dual((args2) => isStream(args2[0]) && isStream(args2[1]), (self, that, options3) => fromChannel3(merge4(toChannel2(self), toChannel2(that), options3)));
     mergeEffect2 = /* @__PURE__ */ dual(2, (self, effect2) => self.channel.pipe(mergeEffect(effect2), fromChannel3));
-    mergeResult = /* @__PURE__ */ dual(2, (self, that) => merge4(map13(self, succeed2), map13(that, fail2)));
+    mergeResult = /* @__PURE__ */ dual(2, (self, that) => merge5(map13(self, succeed2), map13(that, fail2)));
     mergeLeft = /* @__PURE__ */ dual(2, (left, right) => mergeEffect2(left, runDrain2(right)));
     mergeRight = /* @__PURE__ */ dual(2, (left, right) => mergeEffect2(right, runDrain2(left)));
     mergeAll4 = /* @__PURE__ */ dual(2, (streams, options3) => flatten8(fromIterable8(streams), options3));
     cross = /* @__PURE__ */ dual(2, (left, right) => crossWith(left, right, (l, r) => [l, r]));
-    crossWith = /* @__PURE__ */ dual(3, (left, right, f) => flatMap8(left, (l) => map13(right, (r) => f(l, r))));
-    zipWith5 = /* @__PURE__ */ dual(3, (left, right, f) => suspend5(() => {
+    crossWith = /* @__PURE__ */ dual(3, (left, right, f) => flatMap9(left, (l) => map13(right, (r) => f(l, r))));
+    zipWith5 = /* @__PURE__ */ dual(3, (left, right, f) => suspend6(() => {
       let leftIndex = 0;
       let rightIndex = 0;
       return zipWithArray(left, right, (leftArr, rightArr) => {
@@ -32051,7 +32451,7 @@ var init_Stream = __esm({
         return acc.current._tag === "Some" ? [[acc.prev, acc.current.value, none2()]] : [];
       }
     });
-    zipLatestAll = (...streams) => fromChannel3(suspend4(() => {
+    zipLatestAll = (...streams) => fromChannel3(suspend5(() => {
       const latest = [];
       const emitted = /* @__PURE__ */ new Set();
       const readyLatch = makeUnsafe9();
@@ -32079,11 +32479,11 @@ var init_Stream = __esm({
     }));
     zipLatest = /* @__PURE__ */ dual(2, (left, right) => zipLatestAll(left, right));
     zipLatestWith = /* @__PURE__ */ dual(3, (left, right, f) => map13(zipLatestAll(left, right), ([a, a2]) => f(a, a2)));
-    raceAll3 = (...streams) => fromChannel3(fromTransform((_, scope3) => sync2(() => {
+    raceAll3 = (...streams) => fromChannel3(fromTransform((_, scope3) => sync3(() => {
       let winner;
       const race4 = raceAll2(streams.map((stream2) => {
         const childScope = forkUnsafe2(scope3);
-        return toPullScoped(stream2.channel, childScope).pipe(flatMap5((pull) => zip3(succeed6(pull), pull)), onExit2((exit3) => {
+        return toPullScoped(stream2.channel, childScope).pipe(flatMap6((pull) => zip3(succeed6(pull), pull)), onExit2((exit3) => {
           if (exit3._tag === "Success") {
             if (winner) {
               return close(childScope, exit3);
@@ -32094,12 +32494,12 @@ var init_Stream = __esm({
           return close(childScope, exit3);
         }), map8(([, chunk]) => chunk));
       }));
-      return suspend2(() => winner ?? race4);
+      return suspend3(() => winner ?? race4);
     })));
     race3 = /* @__PURE__ */ dual(2, (left, right) => raceAll3(left, right));
     filter11 = /* @__PURE__ */ dual(2, (self, predicate) => fromChannel3(filterArray(toChannel2(self), predicate)));
     filterMap7 = /* @__PURE__ */ dual(2, (self, filter15) => fromChannel3(filterMapArray(toChannel2(self), filter15)));
-    filterEffect = /* @__PURE__ */ dual(2, (self, predicate) => suspend5(() => {
+    filterEffect = /* @__PURE__ */ dual(2, (self, predicate) => suspend6(() => {
       let i = 0;
       return fromChannel3(filterArrayEffect(toChannel2(self), (a) => predicate(a, i++)));
     }));
@@ -32154,16 +32554,16 @@ var init_Stream = __esm({
     partition5 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, filter15, options3) => map8(partitionQueue(self, filter15, {
       capacity: options3?.capacity ?? 16
     }), ([passes, fails]) => [fromQueueShutdownOnEnd(passes), fromQueueShutdownOnEnd(fails)]));
-    when3 = /* @__PURE__ */ dual(2, (self, test) => test.pipe(map8((pass) => pass ? self : empty14), unwrap4));
+    when3 = /* @__PURE__ */ dual(2, (self, test) => test.pipe(map8((pass) => pass ? self : empty15), unwrap5));
     peel = /* @__PURE__ */ dual(2, /* @__PURE__ */ fnUntraced2(function* (self, sink) {
       let cause = void 0;
       const originalPull = yield* toPull2(self.channel);
-      const pull = catchCause2(originalPull, (cause_) => {
+      const pull = catchCause3(originalPull, (cause_) => {
         cause = cause_;
         return failCause4(cause_);
       });
       const [result4, leftover] = yield* scopedWith2((scope3) => runSink(sink, pull, scope3));
-      let stream2 = cause ? empty14 : fromPull2(succeed6(originalPull));
+      let stream2 = cause ? empty15 : fromPull2(succeed6(originalPull));
       if (leftover) {
         stream2 = concat3(fromArray2(leftover), stream2);
       }
@@ -32171,22 +32571,22 @@ var init_Stream = __esm({
     }));
     buffer2 = /* @__PURE__ */ dual(2, (self, options3) => fromChannel3(bufferArray(self.channel, options3)));
     bufferArray2 = /* @__PURE__ */ dual(2, (self, options3) => fromChannel3(buffer(self.channel, options3)));
-    catchCause4 = /* @__PURE__ */ dual(2, (self, f) => self.channel.pipe(catchCause3((cause) => f(cause).channel), fromChannel3));
+    catchCause5 = /* @__PURE__ */ dual(2, (self, f) => self.channel.pipe(catchCause4((cause) => f(cause).channel), fromChannel3));
     catchDefect4 = /* @__PURE__ */ dual(2, (self, f) => self.channel.pipe(catchDefect3((defect) => f(defect).channel), fromChannel3));
-    tapCause4 = /* @__PURE__ */ dual(2, (self, f) => self.channel.pipe(tapCause3(f), fromChannel3));
-    catch_4 = /* @__PURE__ */ dual(2, (self, f) => fromChannel3(catch_3(self.channel, (error2) => f(error2).channel)));
-    tapError4 = /* @__PURE__ */ dual(2, (self, f) => self.channel.pipe(tapError3(f), fromChannel3));
+    tapCause5 = /* @__PURE__ */ dual(2, (self, f) => self.channel.pipe(tapCause4(f), fromChannel3));
+    catch_5 = /* @__PURE__ */ dual(2, (self, f) => fromChannel3(catch_4(self.channel, (error2) => f(error2).channel)));
+    tapError5 = /* @__PURE__ */ dual(2, (self, f) => self.channel.pipe(tapError4(f), fromChannel3));
     tapErrorTag3 = /* @__PURE__ */ dual(3, (self, k, f) => {
       const predicate = Array.isArray(k) ? (e) => hasProperty2(e, "_tag") && k.includes(e._tag) : isTagged(k);
-      return tapError4(self, (error2) => predicate(error2) ? f(error2) : void_4);
+      return tapError5(self, (error2) => predicate(error2) ? f(error2) : void_4);
     });
-    tapDefect3 = /* @__PURE__ */ dual(2, (self, f) => tapCause4(self, (cause) => {
+    tapDefect3 = /* @__PURE__ */ dual(2, (self, f) => tapCause5(self, (cause) => {
       const defect = findDefect2(cause);
       return isSuccess2(defect) ? f(defect.success) : void_4;
     }));
     catchIf4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, predicate, f, orElse6) => fromChannel3(catchIf3(toChannel2(self), predicate, (e) => f(e).channel, orElse6 && ((e) => orElse6(e).channel))));
     catchFilter4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, filter15, f, orElse6) => fromChannel3(catchFilter3(toChannel2(self), filter15, (e) => f(e).channel, orElse6 && ((e) => orElse6(e).channel))));
-    catchTag3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, k, f, orElse6) => {
+    catchTag4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, k, f, orElse6) => {
       const pred = Array.isArray(k) ? (e) => hasProperty2(e, "_tag") && k.includes(e._tag) : isTagged(k);
       return catchIf4(self, pred, f, orElse6);
     });
@@ -32217,27 +32617,27 @@ var init_Stream = __esm({
     catchCauseIf4 = /* @__PURE__ */ dual(3, (self, predicate, f) => fromChannel3(catchCauseIf3(self.channel, predicate, (cause) => f(cause).channel)));
     catchCauseFilter4 = /* @__PURE__ */ dual(3, (self, filter15, f) => fromChannel3(catchCauseFilter3(self.channel, filter15, (failure2, cause) => f(failure2, cause).channel)));
     orElseIfEmpty2 = /* @__PURE__ */ dual(2, (self, orElse6) => fromChannel3(orElseIfEmpty(self.channel, (_) => toChannel2(orElse6()))));
-    orElseSucceed3 = /* @__PURE__ */ dual(2, (self, f) => catch_4(self, (e) => succeed9(f(e))));
-    orDie4 = (self) => fromChannel3(orDie3(self.channel));
+    orElseSucceed3 = /* @__PURE__ */ dual(2, (self, f) => catch_5(self, (e) => succeed9(f(e))));
+    orDie5 = (self) => fromChannel3(orDie4(self.channel));
     ignore4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, options3) => fromChannel3(ignore3(self.channel, options3)));
     ignoreCause4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, options3) => fromChannel3(ignoreCause3(self.channel, options3)));
     retry4 = /* @__PURE__ */ dual(2, (self, policy2) => fromChannel3(retry3(self.channel, policy2)));
-    retryWithoutReset = (self, schedule4) => unwrap4(map8(toStepWithMetadata(schedule4), (step2) => {
+    retryWithoutReset = (self, schedule4) => unwrap5(map8(toStepWithMetadata(schedule4), (step2) => {
       let meta = CurrentMetadata.defaultValue();
-      const loop2 = () => catch_4(provideServiceEffect4(self, CurrentMetadata, sync2(() => meta)), (error2) => unwrap4(catchDone(map8(step2(error2), (meta_) => {
+      const loop2 = () => catch_5(provideServiceEffect4(self, CurrentMetadata, sync3(() => meta)), (error2) => unwrap5(catchDone(map8(step2(error2), (meta_) => {
         meta = meta_;
-        return unwrap4(as3(yieldNow2, loop2()));
+        return unwrap5(as3(yieldNow2, loop2()));
       }), () => succeed6(fail14(error2)))));
       return loop2();
     }));
-    withExecutionPlan3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, policy2, options3) => suspend5(() => {
+    withExecutionPlan3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, policy2, options3) => suspend6(() => {
       const preventFallbackOnPartialStream = options3?.preventFallbackOnPartialStream ?? false;
       let i = 0;
       let meta = {
         attempt: 0,
         stepIndex: 0
       };
-      const provideMeta = provideServiceEffect4(CurrentMetadata2, sync2(() => {
+      const provideMeta = provideServiceEffect4(CurrentMetadata2, sync3(() => {
         meta = {
           attempt: meta.attempt + 1,
           stepIndex: i
@@ -32248,14 +32648,14 @@ var init_Stream = __esm({
       let attemptState;
       const instrument = emitter === void 0 ? identity : (attempt4) => onExit4(onStart2(attempt4, map8(emitter.begin, (state) => {
         attemptState = state;
-      })), (exit3) => suspend2(() => {
+      })), (exit3) => suspend3(() => {
         if (attemptState === void 0) return void_4;
         const state = attemptState;
         attemptState = void 0;
         return emitter.end(state, exit3);
       }));
       let lastError = none2();
-      const loop2 = suspend5(() => {
+      const loop2 = suspend6(() => {
         const step2 = policy2.steps[i];
         if (!step2) {
           return fail14(getOrThrow(lastError));
@@ -32266,7 +32666,7 @@ var init_Stream = __esm({
           const error2 = lastError.value;
           let attempted2 = false;
           const wrapped = nextStream;
-          nextStream = suspend5(() => {
+          nextStream = suspend6(() => {
             if (attempted2) return wrapped;
             attempted2 = true;
             return fail14(error2);
@@ -32276,7 +32676,7 @@ var init_Stream = __esm({
           const schedule4 = scheduleFromStep(step2, true);
           nextStream = schedule4 ? retryWithoutReset(nextStream, schedule4) : nextStream;
         }
-        return catch_4(preventFallbackOnPartialStream ? onFirst2(nextStream, (_) => {
+        return catch_5(preventFallbackOnPartialStream ? onFirst2(nextStream, (_) => {
           receivedElements = true;
           return void_4;
         }) : nextStream, (error2) => {
@@ -32291,10 +32691,10 @@ var init_Stream = __esm({
       return loop2;
     }));
     take6 = /* @__PURE__ */ dual(2, (self, n) => {
-      const count = normalize(n);
-      return count === 0 ? empty14 : takeUntil(self, (_, i) => i === count - 1);
+      const count2 = normalize(n);
+      return count2 === 0 ? empty15 : takeUntil(self, (_, i) => i === count2 - 1);
     });
-    limitBytes = /* @__PURE__ */ dual(3, (self, bytes2, onLimitReached) => suspend5(() => {
+    limitBytes = /* @__PURE__ */ dual(3, (self, bytes2, onLimitReached) => suspend6(() => {
       const limit = fromInputUnsafe2(bytes2);
       let size8 = BigInt(0);
       let limitReached = false;
@@ -32306,15 +32706,15 @@ var init_Stream = __esm({
         }
         size8 = nextSize;
         return true;
-      }), suspend5(() => limitReached ? onLimitReached() : empty14));
+      }), suspend6(() => limitReached ? onLimitReached() : empty15));
     }));
     takeRight2 = /* @__PURE__ */ dual(2, (self, n) => {
-      const count = normalize(n);
-      if (count === 0) return empty14;
+      const count2 = normalize(n);
+      if (count2 === 0) return empty15;
       return mapAccumArray(self, make11, (list, arr) => {
         appendAllUnsafe(list, arr);
-        if (list.length > count) {
-          takeNVoid(list, list.length - count);
+        if (list.length > count2) {
+          takeNVoid(list, list.length - count2);
         }
         return [list, emptyArr];
       }, {
@@ -32323,10 +32723,10 @@ var init_Stream = __esm({
         }
       });
     });
-    takeUntil = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, predicate, options3) => transformPull2(self, (pull, _scope) => sync2(() => {
+    takeUntil = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, predicate, options3) => transformPull2(self, (pull, _scope) => sync3(() => {
       let i = 0;
       let done5 = false;
-      const pump = flatMap5(suspend2(() => done5 ? done2() : pull), (chunk) => {
+      const pump = flatMap6(suspend3(() => done5 ? done2() : pull), (chunk) => {
         const index2 = chunk.findIndex((a) => predicate(a, i++));
         if (index2 >= 0) {
           done5 = true;
@@ -32337,7 +32737,7 @@ var init_Stream = __esm({
       });
       return pump;
     })));
-    takeUntilEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, predicate, options3) => transformPull2(self, (pull, _scope) => sync2(() => {
+    takeUntilEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, predicate, options3) => transformPull2(self, (pull, _scope) => sync3(() => {
       let i = 0;
       let done5 = false;
       return gen3(function* () {
@@ -32353,10 +32753,10 @@ var init_Stream = __esm({
         return chunk;
       });
     })));
-    takeWhile2 = /* @__PURE__ */ dual(2, (self, predicate) => transformPull2(self, (pull, _scope) => sync2(() => {
+    takeWhile2 = /* @__PURE__ */ dual(2, (self, predicate) => transformPull2(self, (pull, _scope) => sync3(() => {
       let i = 0;
       let done5 = false;
-      const pump = flatMap5(suspend2(() => done5 ? done2() : pull), (chunk) => {
+      const pump = flatMap6(suspend3(() => done5 ? done2() : pull), (chunk) => {
         const out2 = [];
         for (let j = 0; j < chunk.length; j++) {
           if (!predicate(chunk[j], i++)) {
@@ -32369,9 +32769,9 @@ var init_Stream = __esm({
       });
       return pump;
     })));
-    takeWhileFilter2 = /* @__PURE__ */ dual(2, (self, filter15) => transformPull2(self, (pull, _scope) => sync2(() => {
+    takeWhileFilter2 = /* @__PURE__ */ dual(2, (self, filter15) => transformPull2(self, (pull, _scope) => sync3(() => {
       let done5 = false;
-      const pump = flatMap5(suspend2(() => done5 ? done2() : pull), (chunk) => {
+      const pump = flatMap6(suspend3(() => done5 ? done2() : pull), (chunk) => {
         const out2 = [];
         for (let j = 0; j < chunk.length; j++) {
           const result4 = filter15(chunk[j]);
@@ -32389,43 +32789,43 @@ var init_Stream = __esm({
       excludeLast: true
     }));
     drop2 = /* @__PURE__ */ dual(2, (self, n) => {
-      const count = normalize(n);
-      if (count === 0) return self;
-      return transformPull2(self, (pull, _scope) => sync2(() => {
+      const count2 = normalize(n);
+      if (count2 === 0) return self;
+      return transformPull2(self, (pull, _scope) => sync3(() => {
         let dropped = 0;
-        const pump = pull.pipe(flatMap5((chunk) => {
-          if (dropped >= count) return succeed6(chunk);
+        const pump = pull.pipe(flatMap6((chunk) => {
+          if (dropped >= count2) return succeed6(chunk);
           dropped += chunk.length;
-          if (dropped <= count) return pump;
-          return succeed6(chunk.slice(count - dropped));
+          if (dropped <= count2) return pump;
+          return succeed6(chunk.slice(count2 - dropped));
         }));
         return pump;
       }));
     });
     dropUntil = /* @__PURE__ */ dual(2, (self, predicate) => drop2(dropWhile2(self, (a, i) => !predicate(a, i)), 1));
     dropUntilEffect = /* @__PURE__ */ dual(2, (self, predicate) => drop2(dropWhileEffect(self, (a, i) => map8(predicate(a, i), (b) => !b)), 1));
-    dropWhile2 = /* @__PURE__ */ dual(2, (self, predicate) => transformPull2(self, (pull, _scope) => sync2(() => {
+    dropWhile2 = /* @__PURE__ */ dual(2, (self, predicate) => transformPull2(self, (pull, _scope) => sync3(() => {
       let dropping2 = true;
       let index2 = 0;
-      const filtered = flatMap5(pull, (arr) => {
+      const filtered = flatMap6(pull, (arr) => {
         const found = arr.findIndex((a) => !predicate(a, index2++));
         if (found === -1) return filtered;
         dropping2 = false;
         return succeed6(arr.slice(found));
       });
-      return suspend2(() => dropping2 ? filtered : pull);
+      return suspend3(() => dropping2 ? filtered : pull);
     })));
-    dropWhileFilter2 = /* @__PURE__ */ dual(2, (self, filter15) => transformPull2(self, (pull, _scope) => sync2(() => {
+    dropWhileFilter2 = /* @__PURE__ */ dual(2, (self, filter15) => transformPull2(self, (pull, _scope) => sync3(() => {
       let dropping2 = true;
-      const filtered = flatMap5(pull, (arr) => {
+      const filtered = flatMap6(pull, (arr) => {
         const found = arr.findIndex((a) => isFailure2(filter15(a)));
         if (found === -1) return filtered;
         dropping2 = false;
         return succeed6(arr.slice(found));
       });
-      return suspend2(() => dropping2 ? filtered : pull);
+      return suspend3(() => dropping2 ? filtered : pull);
     })));
-    dropWhileEffect = /* @__PURE__ */ dual(2, (self, predicate) => transformPull2(self, (pull, _scope) => sync2(() => {
+    dropWhileEffect = /* @__PURE__ */ dual(2, (self, predicate) => transformPull2(self, (pull, _scope) => sync3(() => {
       let dropping2 = true;
       let index2 = 0;
       const filtered = gen3(function* () {
@@ -32439,16 +32839,16 @@ var init_Stream = __esm({
           }
         }
       });
-      return suspend2(() => dropping2 ? filtered : pull);
+      return suspend3(() => dropping2 ? filtered : pull);
     })));
     dropRight2 = /* @__PURE__ */ dual(2, (self, n) => {
-      const count = normalize(n);
-      if (count === 0) return self;
-      return transformPull2(self, (pull, _scope) => sync2(() => {
+      const count2 = normalize(n);
+      if (count2 === 0) return self;
+      return transformPull2(self, (pull, _scope) => sync3(() => {
         const list = make11();
-        const emit2 = flatMap5(pull, (arr) => {
+        const emit2 = flatMap6(pull, (arr) => {
           appendAllUnsafe(list, arr);
-          const toTake = list.length - count;
+          const toTake = list.length - count2;
           const items = takeN(list, toTake);
           return isArrayNonEmpty2(items) ? succeed6(items) : emit2;
         });
@@ -32458,15 +32858,15 @@ var init_Stream = __esm({
     chunks = (self) => self.channel.pipe(map12(of), fromChannel3);
     rechunk = /* @__PURE__ */ dual(2, (self, target) => {
       target = normalizeNonEmpty(target);
-      return transformPull2(self, (pull, _scope) => sync2(() => {
+      return transformPull2(self, (pull, _scope) => sync3(() => {
         let chunk = empty3();
         let index2 = 0;
         let current;
         let cause;
-        return suspend2(function loop2() {
+        return suspend3(function loop2() {
           if (cause) return failCause4(cause);
           else if (current === void 0) {
-            return flatMap5(pull, (arr) => {
+            return flatMap6(pull, (arr) => {
               if (chunk.length === 0 && arr.length === target) {
                 return succeed6(arr);
               } else if (chunk.length + arr.length < target) {
@@ -32490,7 +32890,7 @@ var init_Stream = __esm({
           index2 = 0;
           current = void 0;
           return loop2();
-        }).pipe(catchCause2((cause_) => {
+        }).pipe(catchCause3((cause_) => {
           if (chunk.length === 0) return failCause4(cause_);
           const result4 = chunk;
           cause = cause_;
@@ -32503,7 +32903,7 @@ var init_Stream = __esm({
     slidingSize = /* @__PURE__ */ dual(3, (self, chunkSize, stepSize) => {
       const windowSize = normalizeNonEmpty(chunkSize);
       const step2 = normalizeNonEmpty(stepSize);
-      return transformPull2(self, (upstream, _scope) => sync2(() => {
+      return transformPull2(self, (upstream, _scope) => sync3(() => {
         let cause = null;
         const list = make11();
         let emitted = false;
@@ -32537,7 +32937,7 @@ var init_Stream = __esm({
             return succeed6(of(takeAll(list)));
           }
         });
-        return suspend2(() => cause ? failCause4(cause) : pull);
+        return suspend3(() => cause ? failCause4(cause) : pull);
       }));
     });
     split3 = /* @__PURE__ */ dual(2, (self, predicate) => mapAccumArray(self, empty3, (acc, arr) => {
@@ -32599,7 +32999,7 @@ var init_Stream = __esm({
         return isReadonlyArrayNonEmpty(arr) ? of(arr) : emptyArr;
       }
     } : void 0), fromChannel3));
-    scan2 = /* @__PURE__ */ dual(3, (self, initial, f) => suspend5(() => {
+    scan2 = /* @__PURE__ */ dual(3, (self, initial, f) => suspend6(() => {
       const seed = initial();
       return concat3(succeed9(seed), fromChannel3(mapAccum2(self.channel, () => seed, (state, arr) => {
         const states = empty3();
@@ -32610,7 +33010,7 @@ var init_Stream = __esm({
         return [state, of(states)];
       })));
     }));
-    scanEffect2 = /* @__PURE__ */ dual(3, (self, initial, f) => suspend5(() => self.channel.pipe(flattenArray, scanEffect(initial(), f), map12(of), fromChannel3)));
+    scanEffect2 = /* @__PURE__ */ dual(3, (self, initial, f) => suspend6(() => self.channel.pipe(flattenArray, scanEffect(initial(), f), map12(of), fromChannel3)));
     debounce = /* @__PURE__ */ dual(2, (self, duration) => transformPull2(self, fnUntraced2(function* (pull, scope3) {
       const clock2 = yield* Clock;
       const durationMs = toMillis(fromInputUnsafe(duration));
@@ -32620,7 +33020,7 @@ var init_Stream = __esm({
       const pullLatch = makeUnsafe9();
       const emitLatch = makeUnsafe9();
       const endLatch = makeUnsafe9();
-      yield* pull.pipe(pullLatch.whenOpen, flatMap5((arr) => {
+      yield* pull.pipe(pullLatch.whenOpen, flatMap6((arr) => {
         emitLatch.openUnsafe();
         lastArr = arr;
         emitAtMs = clock2.currentTimeMillisUnsafe() + durationMs;
@@ -32634,10 +33034,10 @@ var init_Stream = __esm({
         endLatch.openUnsafe();
         return void_4;
       }), forkIn2(scope3));
-      const sleepLoop = suspend2(function loop2() {
+      const sleepLoop = suspend3(function loop2() {
         const now2 = clock2.currentTimeMillisUnsafe();
         const timeMs = emitAtMs < now2 ? durationMs : Math.min(durationMs, emitAtMs - now2);
-        return flatMap5(raceFirst2(sleep2(timeMs), endLatch.await), () => {
+        return flatMap6(raceFirst2(sleep2(timeMs), endLatch.await), () => {
           const now3 = clock2.currentTimeMillisUnsafe();
           if (now3 < emitAtMs) {
             return loop2();
@@ -32653,7 +33053,7 @@ var init_Stream = __esm({
           return loop2();
         });
       });
-      return suspend2(() => {
+      return suspend3(() => {
         if (cause) {
           if (lastArr) {
             const eff = succeed6(of(lastNonEmpty(lastArr)));
@@ -32673,13 +33073,13 @@ var init_Stream = __esm({
       }
       return throttleShapeEffect(self, options3.cost, options3.units, options3.duration, burst);
     });
-    throttleEnforceEffect = (self, cost, units, duration, burst) => transformPull2(self, (pull) => clockWith2((clock2) => {
+    throttleEnforceEffect = (self, cost, units, duration, burst) => transformPull2(self, (pull) => clockWith3((clock2) => {
       const durationMs = toMillis(fromInputUnsafe(duration));
       const max7 = units + burst < 0 ? Number.POSITIVE_INFINITY : units + burst;
       let tokens = units;
       let timestampMs = clock2.currentTimeMillisUnsafe();
-      return succeed6(flatMap5(pull, function loop2(arr) {
-        return flatMap5(cost(arr), (weight) => {
+      return succeed6(flatMap6(pull, function loop2(arr) {
+        return flatMap6(cost(arr), (weight) => {
           const currentMs = clock2.currentTimeMillisUnsafe();
           const elapsed = currentMs - timestampMs;
           const cycles = elapsed / durationMs;
@@ -32690,16 +33090,16 @@ var init_Stream = __esm({
             timestampMs = currentMs;
             return succeed6(arr);
           }
-          return flatMap5(pull, loop2);
+          return flatMap6(pull, loop2);
         });
       }));
     }));
-    throttleShapeEffect = (self, cost, units, duration, burst) => transformPull2(self, (pull) => clockWith2((clock2) => {
+    throttleShapeEffect = (self, cost, units, duration, burst) => transformPull2(self, (pull) => clockWith3((clock2) => {
       const durationMs = toMillis(fromInputUnsafe(duration));
       const max7 = units + burst < 0 ? Number.POSITIVE_INFINITY : units + burst;
       let tokens = units;
       let timestampNanos = clock2.monotonicTimeNanosUnsafe();
-      return succeed6(flatMap5(pull, (arr) => flatMap5(cost(arr), (weight) => {
+      return succeed6(flatMap6(pull, (arr) => flatMap6(cost(arr), (weight) => {
         const currentNanos = clock2.monotonicTimeNanosUnsafe();
         const elapsed = Number(currentNanos - timestampNanos) / 1e6;
         const cycles = elapsed / durationMs;
@@ -32714,7 +33114,7 @@ var init_Stream = __esm({
         const waitCycles = -remaining / units;
         const delayMs = Math.max(0, waitCycles * durationMs);
         if (delayMs > 0) {
-          return flatMap5(sleep2(delayMs), () => {
+          return flatMap6(sleep2(delayMs), () => {
             tokens = remaining;
             timestampNanos = currentNanos;
             return succeed6(arr);
@@ -32737,8 +33137,8 @@ var init_Stream = __esm({
         yield* useQueue(key5, (queue) => offer(queue, value3));
       }
     }), options3));
-    groupByKey = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, f, options3) => suspend5(() => {
-      const batch = empty5();
+    groupByKey = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, f, options3) => suspend6(() => {
+      const batch = empty6();
       return groupByImpl(self, fnUntraced2(function* (arr, useQueue) {
         for (let i = 0; i < arr.length; i++) {
           const key5 = f(arr[i]);
@@ -32758,13 +33158,13 @@ var init_Stream = __esm({
     groupByImpl = (self, f, options3) => transformPullBracket(self, fnUntraced2(function* (pull, scope3, forkedScope) {
       const out2 = yield* unbounded();
       yield* addFinalizer2(scope3, shutdown(out2));
-      const queueMap = empty5();
+      const queueMap = empty6();
       const idleTimeToLive = fromInputUnsafe(options3?.idleTimeToLive ?? infinity);
       const canExpire = isFinite(idleTimeToLive);
       const queues = yield* make38({
         lookup: (key5) => acquireRelease2(make12({
           capacity: options3?.bufferSize ?? 4096
-        }).pipe(tap3((queue) => {
+        }).pipe(tap4((queue) => {
           set2(queueMap, key5, queue);
           return offer(out2, [key5, fromQueueShutdownOnEnd(queue)]);
         })), (queue) => {
@@ -32778,13 +33178,13 @@ var init_Stream = __esm({
           const existing = get4(queueMap, key5);
           if (isSome2(existing)) return offer2(existing.value);
         }
-        return scoped2(flatMap5(get9(queues, key5), offer2));
+        return scoped2(flatMap6(get9(queues, key5), offer2));
       };
       yield* whileLoop2({
         while: constTrue,
-        body: constant(flatMap5(pull, (arr) => f(arr, useQueue))),
+        body: constant(flatMap6(pull, (arr) => f(arr, useQueue))),
         step: constVoid
-      }).pipe(catchCause2((cause) => {
+      }).pipe(catchCause3((cause) => {
         for (const [, queue] of queueMap) {
           endUnsafe(queue);
         }
@@ -32792,25 +33192,25 @@ var init_Stream = __esm({
       }), forkIn2(scope3));
       return takeAll2(out2);
     }));
-    groupAdjacentBy = /* @__PURE__ */ dual(2, (self, f) => transformPull2(self, (pull, _scope) => sync2(() => {
+    groupAdjacentBy = /* @__PURE__ */ dual(2, (self, f) => transformPull2(self, (pull, _scope) => sync3(() => {
       let currentKey = void 0;
-      let group2;
+      let group3;
       let toEmit = empty3();
-      const loop2 = pull.pipe(flatMap5((chunk) => {
+      const loop2 = pull.pipe(flatMap6((chunk) => {
         for (let i = 0; i < chunk.length; i++) {
           const item = chunk[i];
           const key5 = f(item);
-          if (group2 === void 0) {
+          if (group3 === void 0) {
             currentKey = key5;
-            group2 = [item];
+            group3 = [item];
             continue;
           } else if (equals(key5, currentKey)) {
-            group2.push(item);
+            group3.push(item);
             continue;
           }
-          toEmit.push([currentKey, group2]);
+          toEmit.push([currentKey, group3]);
           currentKey = key5;
-          group2 = [item];
+          group3 = [item];
         }
         if (isArrayNonEmpty2(toEmit)) {
           const out2 = toEmit;
@@ -32820,33 +33220,33 @@ var init_Stream = __esm({
         return loop2;
       }));
       let cause;
-      return catchCause2(suspend2(() => cause ? failCause4(cause) : loop2), (cause_) => {
+      return catchCause3(suspend3(() => cause ? failCause4(cause) : loop2), (cause_) => {
         cause = cause_;
-        if (group2 === void 0) return failCause4(cause_);
-        const out2 = of([currentKey, group2]);
-        group2 = void 0;
+        if (group3 === void 0) return failCause4(cause_);
+        const out2 = of([currentKey, group3]);
+        group3 = void 0;
         return succeed6(out2);
       });
     })));
-    transduce = /* @__PURE__ */ dual(2, (self, sink) => transformPull2(self, (upstream, scope3) => sync2(() => {
+    transduce = /* @__PURE__ */ dual(2, (self, sink) => transformPull2(self, (upstream, scope3) => sync3(() => {
       let done5;
       let leftover;
-      const upstreamWithLeftover = suspend2(() => {
+      const upstreamWithLeftover = suspend3(() => {
         if (leftover !== void 0) {
           const chunk = leftover;
           leftover = void 0;
           return succeed6(chunk);
         }
         return upstream;
-      }).pipe(catch_2((error2) => {
+      }).pipe(catch_3((error2) => {
         done5 = fail5(error2);
         return done2();
       }));
-      const pull = map8(suspend2(() => sink.transform(upstreamWithLeftover, scope3)), ([value3, leftover_]) => {
+      const pull = map8(suspend3(() => sink.transform(upstreamWithLeftover, scope3)), ([value3, leftover_]) => {
         leftover = leftover_;
         return of(value3);
       });
-      return suspend2(() => done5 ? done5 : pull);
+      return suspend3(() => done5 ? done5 : pull);
     })));
     aggregate = /* @__PURE__ */ dual(2, (self, sink) => aggregateWithin(self, sink, forever3));
     aggregateWithin = /* @__PURE__ */ dual(3, (self, sink, schedule4) => fromChannel3(fromTransformBracket(fnUntraced2(function* (_upstream, _, scope3) {
@@ -32858,13 +33258,13 @@ var init_Stream = __esm({
       });
       yield* pull.pipe(
         pullLatch.whenOpen,
-        flatMap5((arr) => {
+        flatMap6((arr) => {
           pullLatch.closeUnsafe();
           return offer(buffer4, arr);
         }),
         forever4,
         // Keep autoYield enabled so the schedule can run.
-        catchCause2((cause) => failCause5(buffer4, cause)),
+        catchCause3((cause) => failCause5(buffer4, cause)),
         forkIn2(scope3)
       );
       const clock2 = yield* Clock;
@@ -32881,14 +33281,14 @@ var init_Stream = __esm({
         return succeed6(chunk);
       };
       const stepToBuffer = hasInput2.await.pipe(
-        flatMap5(() => step2(scheduleTime, lastOutput)),
-        flatMap5(([, delay3]) => sleep2(delay3)),
-        flatMap5(() => offer(buffer4, scheduleStep)),
+        flatMap6(() => step2(scheduleTime, lastOutput)),
+        flatMap6(([, delay3]) => sleep2(delay3)),
+        flatMap6(() => offer(buffer4, scheduleStep)),
         // End input so the sink drains leftovers without further upstream pulls.
         catchDone(() => end(buffer4)),
-        flatMap5(() => never2)
+        flatMap6(() => never2)
       );
-      const sinkUpstream = suspend2(() => {
+      const sinkUpstream = suspend3(() => {
         if (leftover !== void 0) {
           const chunk = leftover;
           leftover = void 0;
@@ -32897,9 +33297,9 @@ var init_Stream = __esm({
         if (buffer4.state._tag === "Open") {
           pullLatch.openUnsafe();
         }
-        return flatMap5(take3(buffer4), (arr) => arr === scheduleStep ? done2() : onInput(arr));
+        return flatMap6(take3(buffer4), (arr) => arr === scheduleStep ? done2() : onInput(arr));
       });
-      const emit2 = flatMap5(([value3, leftover_]) => {
+      const emit2 = flatMap6(([value3, leftover_]) => {
         if (hasInput2.isOpen()) {
           scheduleTime += clock2.currentTimeMillisUnsafe() - openedAt;
         } else if (buffer4.state._tag === "Done") {
@@ -32909,12 +33309,12 @@ var init_Stream = __esm({
         leftover = leftover_;
         return succeed6(of(value3));
       });
-      return suspend2(() => {
+      return suspend3(() => {
         if (buffer4.state._tag === "Done" && leftover === void 0) {
           return buffer4.state.exit;
         }
         hasInput2.closeUnsafe();
-        const pull2 = emit2(suspend2(() => runSink(sink, sinkUpstream, scope3)));
+        const pull2 = emit2(suspend3(() => runSink(sink, sinkUpstream, scope3)));
         return buffer4.state._tag === "Open" ? raceFirst2(pull2, stepToBuffer) : pull2;
       });
     }))));
@@ -32936,20 +33336,20 @@ var init_Stream = __esm({
     share = /* @__PURE__ */ dual(2, (self, options3) => map8(make40({
       acquire: broadcast(self, options3),
       idleTimeToLive: options3.idleTimeToLive
-    }), (ref2) => unwrap4(get11(ref2))));
+    }), (ref3) => unwrap5(get11(ref3))));
     pipeThroughChannel = /* @__PURE__ */ dual(2, (self, channel) => fromChannel3(pipeTo(self.channel, channel)));
     pipeThroughChannelOrFail = /* @__PURE__ */ dual(2, (self, channel) => fromChannel3(pipeToOrFail(self.channel, channel)));
-    pipeThrough = /* @__PURE__ */ dual(2, (self, sink) => self.channel.pipe(pipeToOrFail(toChannel(sink)), concatWith(([_, leftover]) => leftover ? succeed8(leftover) : empty12), fromChannel3));
+    pipeThrough = /* @__PURE__ */ dual(2, (self, sink) => self.channel.pipe(pipeToOrFail(toChannel(sink)), concatWith(([_, leftover]) => leftover ? succeed8(leftover) : empty13), fromChannel3));
     collect2 = (self) => fromEffect2(runCollect(self));
     accumulate = (self) => mapAccumArray(self, empty3, (acc, as5) => {
       const combined = appendAll(acc, as5);
       return [combined, [combined]];
     });
     changes = (self) => changesWith(self, equals);
-    changesWith = /* @__PURE__ */ dual(2, (self, f) => transformPull2(self, (pull, _scope) => sync2(() => {
+    changesWith = /* @__PURE__ */ dual(2, (self, f) => transformPull2(self, (pull, _scope) => sync3(() => {
       let first = true;
       let last2;
-      return flatMap5(pull, function loop2(arr) {
+      return flatMap6(pull, function loop2(arr) {
         const out2 = [];
         let i = 0;
         if (first) {
@@ -32964,13 +33364,13 @@ var init_Stream = __esm({
           last2 = a;
           out2.push(a);
         }
-        return isArrayNonEmpty2(out2) ? succeed6(out2) : flatMap5(pull, loop2);
+        return isArrayNonEmpty2(out2) ? succeed6(out2) : flatMap6(pull, loop2);
       });
     })));
-    changesWithEffect = /* @__PURE__ */ dual(2, (self, f) => transformPull2(self, (pull, _scope) => sync2(() => {
+    changesWithEffect = /* @__PURE__ */ dual(2, (self, f) => transformPull2(self, (pull, _scope) => sync3(() => {
       let first = true;
       let last2;
-      return flatMap5(pull, fnUntraced2(function* loop2(arr) {
+      return flatMap6(pull, fnUntraced2(function* loop2(arr) {
         const out2 = [];
         let i = 0;
         if (first) {
@@ -32985,11 +33385,11 @@ var init_Stream = __esm({
           last2 = a;
           out2.push(a);
         }
-        return isArrayNonEmpty2(out2) ? out2 : yield* flatMap5(pull, fnUntraced2(loop2));
+        return isArrayNonEmpty2(out2) ? out2 : yield* flatMap6(pull, fnUntraced2(loop2));
       }));
     })));
     decodeText2 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, options3) => self.channel.pipe(pipeTo(decodeText(options3?.encoding)), fromChannel3));
-    encodeText = (self) => suspend5(() => {
+    encodeText = (self) => suspend6(() => {
       const encoder7 = new TextEncoder();
       return map13(self, (chunk) => encoder7.encode(chunk));
     });
@@ -33048,23 +33448,23 @@ var init_Stream = __esm({
     provideService4 = /* @__PURE__ */ dual(3, (self, key5, service4) => fromChannel3(provideService3(self.channel, key5, service4)));
     provideServiceEffect4 = /* @__PURE__ */ dual(3, (self, key5, service4) => fromChannel3(provideServiceEffect3(self.channel, key5, service4)));
     updateContext5 = /* @__PURE__ */ dual(2, (self, f) => fromChannel3(updateContext4(self.channel, f)));
-    updateService3 = /* @__PURE__ */ dual(3, (self, service4, f) => updateContext5(self, (context3) => add(context3, service4, f(get(context3, service4)))));
-    withSpan4 = function() {
+    updateService4 = /* @__PURE__ */ dual(3, (self, service4, f) => updateContext5(self, (context3) => add(context3, service4, f(get(context3, service4)))));
+    withSpan5 = function() {
       const dataFirst = isStream(arguments[0]);
       const name = dataFirst ? arguments[1] : arguments[0];
       const options3 = addSpanStackTrace(dataFirst ? arguments[2] : arguments[1]);
       if (dataFirst) {
         const self = arguments[0];
-        return fromChannel3(withSpan3(self.channel, name, options3));
+        return fromChannel3(withSpan4(self.channel, name, options3));
       }
-      return (self) => fromChannel3(withSpan3(self.channel, name, options3));
+      return (self) => fromChannel3(withSpan4(self.channel, name, options3));
     };
     Do5 = /* @__PURE__ */ succeed9({});
     let_6 = /* @__PURE__ */ dual(3, (self, name, f) => map13(self, (a) => ({
       ...a,
       [name]: f(a)
     })));
-    bind6 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, name, f, options3) => flatMap8(self, (a) => map13(f(a), (b) => ({
+    bind6 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, name, f, options3) => flatMap9(self, (a) => map13(f(a), (b) => ({
       ...a,
       [name]: b
     })), options3));
@@ -33075,7 +33475,7 @@ var init_Stream = __esm({
     bindTo6 = /* @__PURE__ */ dual(2, (self, name) => map13(self, (a) => ({
       [name]: a
     })));
-    run3 = /* @__PURE__ */ dual(2, (self, sink) => scopedWith2((scope3) => toPullScoped(self.channel, scope3).pipe(flatMap5((upstream) => runSink(sink, upstream, scope3)), map8(([a]) => a))));
+    run3 = /* @__PURE__ */ dual(2, (self, sink) => scopedWith2((scope3) => toPullScoped(self.channel, scope3).pipe(flatMap6((upstream) => runSink(sink, upstream, scope3)), map8(([a]) => a))));
     runSink = (sink, upstream, scope3) => restoreUpstreamFailure(
       // The upstream pull runs in this fiber, which already provides `R`.
       sink.transform(upstreamFailureToDefect(upstream), scope3)
@@ -33148,7 +33548,7 @@ var init_Stream = __esm({
       const onAbort = () => fiber3.interruptUnsafe();
       return new ReadableStream({
         start(controller) {
-          fiber3 = runFork2(provideContext2(runForEach(transformPull(self.channel, (pull) => succeed6(latch.whenOpen(pull))), (chunk) => sync2(() => {
+          fiber3 = runFork2(provideContext2(runForEach(transformPull(self.channel, (pull) => succeed6(latch.whenOpen(pull))), (chunk) => sync3(() => {
             latch.closeUnsafe();
             for (let i = 0; i < chunk.length; i++) {
               controller.enqueue(chunk[i]);
@@ -33173,8 +33573,8 @@ var init_Stream = __esm({
           }
         },
         pull() {
-          return new Promise((resolve16) => {
-            currentResolve = resolve16;
+          return new Promise((resolve17) => {
+            currentResolve = resolve17;
             latch.openUnsafe();
           });
         },
@@ -33216,7 +33616,7 @@ var init_Stream = __esm({
         };
         const pullChunk = withFiber2((fiber3) => {
           currentFiber = fiber3;
-          return pull ?? flatMap5(toPullScoped(self.channel, scope3), (nextPull) => {
+          return pull ?? flatMap6(toPullScoped(self.channel, scope3), (nextPull) => {
             pull = nextPull;
             return nextPull;
           });
@@ -33224,7 +33624,7 @@ var init_Stream = __esm({
         return {
           async next() {
             if (reading) {
-              await new Promise((resolve16) => queuedReads.push(resolve16));
+              await new Promise((resolve17) => queuedReads.push(resolve17));
             }
             reading = true;
             try {
@@ -33339,7 +33739,7 @@ __export(Config_exports, {
   URL: () => URL3,
   all: () => all5,
   fail: () => fail15,
-  flatMap: () => flatMap9,
+  flatMap: () => flatMap10,
   isConfig: () => isConfig,
   map: () => map14,
   mapEffect: () => mapEffect3,
@@ -33348,7 +33748,7 @@ __export(Config_exports, {
   orElse: () => orElse2,
   schema: () => schema,
   succeed: () => succeed10,
-  unwrap: () => unwrap5,
+  unwrap: () => unwrap6,
   withDefault: () => withDefault3
 });
 init_Cause();
@@ -33891,8 +34291,8 @@ var expandBraces = (pattern2) => {
   if (sequence2 === void 0) {
     return [pattern2];
   }
-  const count = countExpansions(sequence2);
-  return count > maxExpansions || count * pattern2.length > maxExpandedLength ? [pattern2] : expandSequence(sequence2);
+  const count2 = countExpansions(sequence2);
+  return count2 > maxExpansions || count2 * pattern2.length > maxExpandedLength ? [pattern2] : expandSequence(sequence2);
 };
 var matchBraceGroups = (chars) => {
   const groups = /* @__PURE__ */ new Map();
@@ -33919,10 +34319,10 @@ var matchBraceGroups = (chars) => {
     } else if (char === ",") {
       stack[stack.length - 1]?.commas.push(i);
     } else if (char === "}") {
-      const group2 = stack.pop();
-      if (group2 !== void 0 && group2.commas.length > 0) {
-        groups.set(group2.open, {
-          commas: group2.commas,
+      const group3 = stack.pop();
+      if (group3 !== void 0 && group3.commas.length > 0) {
+        groups.set(group3.open, {
+          commas: group3.commas,
           close: i
         });
       }
@@ -33937,8 +34337,8 @@ var parseBraceSequence = (chars, start, end3, groups, depth) => {
   const parts2 = [];
   let text2 = "";
   for (let i = start; i < end3; i++) {
-    const group2 = groups.get(i);
-    if (group2 === void 0) {
+    const group3 = groups.get(i);
+    if (group3 === void 0) {
       if (chars[i] === "\\" && i + 1 < end3) {
         text2 += chars[i++];
       }
@@ -33947,7 +34347,7 @@ var parseBraceSequence = (chars, start, end3, groups, depth) => {
     }
     const alternatives = [];
     let from = i + 1;
-    for (const to of [...group2.commas, group2.close]) {
+    for (const to of [...group3.commas, group3.close]) {
       const alternative = parseBraceSequence(chars, from, to, groups, depth + 1);
       if (alternative === void 0) {
         return void 0;
@@ -33960,7 +34360,7 @@ var parseBraceSequence = (chars, start, end3, groups, depth) => {
       text2 = "";
     }
     parts2.push(alternatives);
-    i = group2.close;
+    i = group3.close;
   }
   if (text2 !== "") {
     parts2.push(text2);
@@ -33968,20 +34368,20 @@ var parseBraceSequence = (chars, start, end3, groups, depth) => {
   return parts2;
 };
 var countExpansions = (sequence2) => {
-  let count = 1;
+  let count2 = 1;
   for (const part of sequence2) {
     if (typeof part !== "string") {
       let sum3 = 0;
       for (const alternative of part) {
         sum3 += countExpansions(alternative);
       }
-      count *= sum3;
-      if (count > maxExpansions) {
+      count2 *= sum3;
+      if (count2 > maxExpansions) {
         return Infinity;
       }
     }
   }
-  return count;
+  return count2;
 };
 var expandSequence = (sequence2) => {
   let out2 = [""];
@@ -34182,25 +34582,25 @@ var pathMatcher = (compiled) => {
   const machine = incremental(compiled);
   const run10 = (path) => {
     let state = machine.initial;
-    let empty17 = true;
+    let empty18 = true;
     for (const name of path.split("/")) {
       if (name !== "" && name !== ".") {
         state = machine.step(state, name);
-        empty17 = false;
+        empty18 = false;
       }
     }
     return {
       state,
-      empty: empty17
+      empty: empty18
     };
   };
   return register({
     match: (path, directory) => {
       const {
-        empty: empty17,
+        empty: empty18,
         state
       } = run10(path);
-      return !empty17 && machine.accepts(state, directory);
+      return !empty18 && machine.accepts(state, directory);
     },
     matchesBelow: (directory) => machine.matchesBelow(run10(directory).state)
   }, machine);
@@ -34277,7 +34677,7 @@ var walk = /* @__PURE__ */ fnUntraced2(function* (fs, filter15, root2) {
   const toFsPath = (relative3) => relative3 === "" ? root2 === "" ? "." : root2 : join3(root2, relative3);
   const probe2 = (parent, name) => {
     const path = toFsPath(join3(parent, name));
-    return fs.stat(path).pipe(map8((info) => info.type), catchReason2("PlatformError", "NotFound", () => fs.readLink(path).pipe(as3("SymbolicLink"), catchIf2(isNotLink, () => succeed6(void 0)))), catchIf2(isMissing, () => succeed6(void 0)), flatMap5((type) => type === "Directory" ? fs.readLink(path).pipe(as3("SymbolicLink"), catchIf2(isNotLink, () => succeed6(type))) : succeed6(type)), map8((type) => type === void 0 ? void 0 : {
+    return fs.stat(path).pipe(map8((info2) => info2.type), catchReason2("PlatformError", "NotFound", () => fs.readLink(path).pipe(as3("SymbolicLink"), catchIf2(isNotLink, () => succeed6(void 0)))), catchIf2(isMissing, () => succeed6(void 0)), flatMap6((type) => type === "Directory" ? fs.readLink(path).pipe(as3("SymbolicLink"), catchIf2(isNotLink, () => succeed6(type))) : succeed6(type)), map8((type) => type === void 0 ? void 0 : {
       name,
       type
     }));
@@ -34321,7 +34721,7 @@ var walk = /* @__PURE__ */ fnUntraced2(function* (fs, filter15, root2) {
       }
     }
     const path = toFsPath(relative3);
-    return fs.stat(path).pipe(map8((info) => info.type === "Directory"), catchIf2(isIgnorable, () => succeed6(false)), flatMap5((isDirectory3) => {
+    return fs.stat(path).pipe(map8((info2) => info2.type === "Directory"), catchIf2(isIgnorable, () => succeed6(false)), flatMap6((isDirectory3) => {
       if (!isDirectory3) {
         return succeed6(child(step2(false, false), false, false));
       }
@@ -34334,11 +34734,11 @@ var walk = /* @__PURE__ */ fnUntraced2(function* (fs, filter15, root2) {
   let slots = DIRECTORY_CONCURRENCY;
   let finishing = false;
   const failed = makeUnsafe2();
-  const fork = (walk4) => walk4.pipe(onError2((cause) => sync2(() => {
+  const fork = (walk4) => walk4.pipe(onError2((cause) => sync3(() => {
     if (!finishing) {
       doneUnsafe(failed, failCause4(cause));
     }
-  })), ensuring2(sync2(() => {
+  })), ensuring2(sync3(() => {
     slots++;
   })), forkChild2);
   const directory = fnUntraced2(function* (relative3, states, candidates, named) {
@@ -34391,7 +34791,7 @@ var walk = /* @__PURE__ */ fnUntraced2(function* (fs, filter15, root2) {
     }
     return out2;
   });
-  return yield* raceFirst2(ensuring2(directory("", evaluators2.map((evaluator2) => evaluator2.initial), candidatesOf(roots), true), sync2(() => {
+  return yield* raceFirst2(ensuring2(directory("", evaluators2.map((evaluator2) => evaluator2.initial), candidatesOf(roots), true), sync3(() => {
     finishing = true;
   })), _await(failed));
 });
@@ -34404,7 +34804,7 @@ init_Option();
 var PathFilter_exports = {};
 __export(PathFilter_exports, {
   concat: () => concat2,
-  empty: () => empty13,
+  empty: () => empty14,
   exclude: () => exclude,
   excludes: () => excludes,
   fromInput: () => fromInput5,
@@ -34459,7 +34859,7 @@ var makeFilter3 = (rules2, defaultResult, restrictions) => {
   self.restrictions = restrictions;
   return self;
 };
-var empty13 = /* @__PURE__ */ make37([]);
+var empty14 = /* @__PURE__ */ make37([]);
 var fromInput5 = (input) => {
   if (isPathFilter(input)) {
     return input;
@@ -34633,8 +35033,8 @@ var make42 = (impl) => FileSystem.of({
   ...impl,
   [TypeId52]: TypeId52,
   glob: make36(impl, PathFilter_exports),
-  exists: (path) => pipe(impl.access(path), as3(true), catchTag2("PlatformError", (e) => e.reason._tag === "NotFound" ? succeed6(false) : fail7(e))),
-  readFileString: (path, encoding) => flatMap5(impl.readFile(path), (_) => try_3({
+  exists: (path) => pipe(impl.access(path), as3(true), catchTag3("PlatformError", (e) => e.reason._tag === "NotFound" ? succeed6(false) : fail7(e))),
+  readFileString: (path, encoding) => flatMap6(impl.readFile(path), (_) => try_3({
     try: () => new TextDecoder(encoding).decode(_),
     catch: (cause) => badArgument({
       module: "FileSystem",
@@ -34655,7 +35055,7 @@ var make42 = (impl) => FileSystem.of({
     let totalBytesRead = BigInt(0);
     const chunkSize = Number(BigInt(options3?.chunkSize ?? 64 * 1024));
     const readChunk = file2.readAlloc(chunkSize);
-    return fromPull2(succeed6(flatMap5(suspend2(() => {
+    return fromPull2(succeed6(flatMap6(suspend3(() => {
       if (bytesToRead !== void 0 && bytesToRead <= totalBytesRead) {
         return done2();
       }
@@ -34667,12 +35067,12 @@ var make42 = (impl) => FileSystem.of({
         return succeed6(of(buf));
       }
     }))));
-  }, unwrap4),
+  }, unwrap5),
   sink: (path, options3) => pipe(impl.open(path, {
     ...options3,
     flag: options3?.flag ?? "w"
-  }), map8((file2) => forEach5((_) => file2.writeAll(_))), unwrap3),
-  writeFileString: (path, data, options3) => flatMap5(try_3({
+  }), map8((file2) => forEach5((_) => file2.writeAll(_))), unwrap4),
+  writeFileString: (path, data, options3) => flatMap6(try_3({
     try: () => new TextEncoder().encode(data),
     catch: (cause) => badArgument({
       module: "FileSystem",
@@ -34873,7 +35273,7 @@ function fromEnv(options3) {
     return fromEnvRecord(options3.env, options3);
   }
   let provider;
-  return make44((path) => suspend2(() => (provider ??= fromEnvRecord({
+  return make44((path) => suspend3(() => (provider ??= fromEnvRecord({
     ...globalThis.process?.env,
     ...import.meta?.env
   }, options3)).load(path)));
@@ -34978,14 +35378,14 @@ var evaluateAt = (self, provider, pathPrefix) => self.evaluator(provider, pathPr
 var map14 = /* @__PURE__ */ dual(2, (self, f) => {
   return make45((provider, pathPrefix) => map8(evaluateAt(self, provider, pathPrefix), map2(f)));
 });
-var flatMap9 = /* @__PURE__ */ dual(2, (self, f) => {
-  return make45((provider, pathPrefix) => flatMap5(evaluateAt(self, provider, pathPrefix), match2({
+var flatMap10 = /* @__PURE__ */ dual(2, (self, f) => {
+  return make45((provider, pathPrefix) => flatMap6(evaluateAt(self, provider, pathPrefix), match2({
     onSuccess: (success) => evaluateAt(f(success), provider, pathPrefix),
     onFailure: (error2) => succeed6(fail2(error2))
   })));
 });
 var mapEffect3 = /* @__PURE__ */ dual(2, (self, f) => {
-  return make45((provider, pathPrefix) => flatMap5(evaluateAt(self, provider, pathPrefix), (resolution) => isSuccess2(resolution) ? mapEager2(f(resolution.success), succeed2) : succeed6(fail2(resolution.failure))));
+  return make45((provider, pathPrefix) => flatMap6(evaluateAt(self, provider, pathPrefix), (resolution) => isSuccess2(resolution) ? mapEager2(f(resolution.success), succeed2) : succeed6(fail2(resolution.failure))));
 });
 var orElse2 = /* @__PURE__ */ dual(2, (self, that) => {
   return make45((provider, pathPrefix) => matchCauseEffect2(evaluateAt(self, provider, pathPrefix), {
@@ -35005,13 +35405,13 @@ var withDefault3 = /* @__PURE__ */ dual(2, (self, defaultValue) => {
   return make45((provider, pathPrefix) => mapEager2(evaluateAt(self, provider, pathPrefix), (resolution) => isFailure2(resolution) ? succeed2(defaultValue) : resolution));
 });
 var option3 = (self) => self.pipe(map14(some3), withDefault3(none2()));
-var unwrap5 = (wrapped) => {
+var unwrap6 = (wrapped) => {
   if (isConfig(wrapped)) return wrapped;
-  return all5(map3(wrapped, (config) => unwrap5(config)));
+  return all5(map3(wrapped, (config) => unwrap6(config)));
 };
 var isSourceError = (u) => isTagged(u, "SourceError");
 var cursorToString = () => "<configuration>";
-var mapReasons = (f) => (self) => catchCause2(self, (cause) => failCause4(fromReasons(cause.reasons.map(f))));
+var mapReasons = (f) => (self) => catchCause3(self, (cause) => failCause4(fromReasons(cause.reasons.map(f))));
 var loadCursor = (provider, path) => provider.load(path).pipe(
   // Source errors travel as defects so they bypass schema issue recovery; `schema` converts them back.
   mapReasons((reason) => isFailReason2(reason) ? makeDieReason(reason.error).annotate(reasonAnnotations2(reason)) : reason),
@@ -35217,16 +35617,104 @@ function Date5(name) {
 var nested = /* @__PURE__ */ dual(2, (self, name) => make45((provider, pathPrefix) => evaluateAt(self, provider, [...pathPrefix, name])));
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/Console.js
+var Console_exports = {};
+__export(Console_exports, {
+  Console: () => Console,
+  assert: () => assert,
+  clear: () => clear3,
+  consoleWith: () => consoleWith,
+  count: () => count,
+  countReset: () => countReset,
+  debug: () => debug,
+  dir: () => dir,
+  dirxml: () => dirxml,
+  error: () => error,
+  group: () => group2,
+  info: () => info,
+  log: () => log2,
+  table: () => table,
+  time: () => time,
+  timeLog: () => timeLog,
+  trace: () => trace,
+  warn: () => warn,
+  withGroup: () => withGroup,
+  withTime: () => withTime
+});
+init_Function();
 init_core();
 init_effect();
 var Console = ConsoleRef;
 var consoleWith = (f) => withFiber((fiber3) => f(fiber3.getRef(Console)));
+var assert = (condition, ...args2) => consoleWith((console) => sync(() => {
+  console.assert(condition, ...args2);
+}));
+var clear3 = /* @__PURE__ */ consoleWith((console) => sync(() => {
+  console.clear();
+}));
+var count = (label) => consoleWith((console) => sync(() => {
+  console.count(label);
+}));
+var countReset = (label) => consoleWith((console) => sync(() => {
+  console.countReset(label);
+}));
+var debug = (...args2) => consoleWith((console) => sync(() => {
+  console.debug(...args2);
+}));
+var dir = (item, options3) => consoleWith((console) => sync(() => {
+  console.dir(item, options3);
+}));
+var dirxml = (...args2) => consoleWith((console) => sync(() => {
+  console.dirxml(...args2);
+}));
 var error = (...args2) => consoleWith((console) => sync(() => {
   console.error(...args2);
+}));
+var group2 = (options3) => consoleWith((console) => acquireRelease(sync(() => {
+  if (options3?.collapsed) {
+    console.groupCollapsed(options3.label);
+  } else {
+    console.group(options3?.label);
+  }
+}), () => sync(() => {
+  console.groupEnd();
+})));
+var info = (...args2) => consoleWith((console) => sync(() => {
+  console.info(...args2);
 }));
 var log2 = (...args2) => consoleWith((console) => sync(() => {
   console.log(...args2);
 }));
+var table = (tabularData, properties) => consoleWith((console) => sync(() => {
+  console.table(tabularData, properties);
+}));
+var time = (label) => consoleWith((console) => acquireRelease(sync(() => {
+  console.time(label);
+}), () => sync(() => {
+  console.timeEnd(label);
+})));
+var timeLog = (label, ...args2) => consoleWith((console) => sync(() => {
+  console.timeLog(label, ...args2);
+}));
+var trace = (...args2) => consoleWith((console) => sync(() => {
+  console.trace(...args2);
+}));
+var warn = (...args2) => consoleWith((console) => sync(() => {
+  console.warn(...args2);
+}));
+var withGroup = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, options3) => consoleWith((console) => acquireUseRelease(sync(() => {
+  if (options3?.collapsed) {
+    console.groupCollapsed(options3.label);
+  } else {
+    console.group(options3?.label);
+  }
+}), () => self, () => sync(() => {
+  console.groupEnd();
+}))));
+var withTime = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, label) => consoleWith((console) => acquireUseRelease(sync(() => {
+  console.time(label);
+}), () => self, () => sync(() => {
+  console.timeEnd(label);
+}))));
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/index.js
 init_Context();
@@ -35293,8 +35781,8 @@ var RefProto = {
     };
   }
 };
-var get12 = (self) => sync2(() => self.ref.current);
-var update2 = /* @__PURE__ */ dual(2, (self, f) => sync2(() => {
+var get12 = (self) => sync3(() => self.ref.current);
+var update2 = /* @__PURE__ */ dual(2, (self, f) => sync3(() => {
   self.ref.current = f(self.ref.current);
 }));
 
@@ -35349,7 +35837,7 @@ var layerTest = (impl) => succeed5(Stdio, make46({
   args: succeed6([]),
   stdout: () => drain2,
   stderr: () => drain2,
-  stdin: empty14,
+  stdin: empty15,
   ...impl
 }));
 
@@ -35424,12 +35912,12 @@ var makeHandle = (params2) => Object.setPrototypeOf({
   ...params2
 }, HandleProto);
 var make48 = (spawn4) => {
-  const streamString = (command, options3) => spawn4(command).pipe(map8((handle) => decodeText2(options3?.includeStderr === true ? handle.all : drainFork(handle.stdout, handle.stderr))), unwrap4);
+  const streamString = (command, options3) => spawn4(command).pipe(map8((handle) => decodeText2(options3?.includeStderr === true ? handle.all : drainFork(handle.stdout, handle.stderr))), unwrap5);
   const streamLines = (command, options3) => splitLines2(streamString(command, options3));
   return ChildProcessSpawner.of({
     spawn: spawn4,
     // Return once the process exits, even if descendants keep the pipes open.
-    exitCode: (command) => scoped2(flatMap5(spawn4(command), (handle) => raceFirst2(handle.exitCode, andThen3(runDrain2(handle.all), never2)))),
+    exitCode: (command) => scoped2(flatMap6(spawn4(command), (handle) => raceFirst2(handle.exitCode, andThen3(runDrain2(handle.all), never2)))),
     streamString,
     streamLines,
     lines: (command, options3) => runCollect(streamLines(command, options3)),
@@ -35460,7 +35948,7 @@ var template = (strings, ...expressions) => {
   }
   return parseTemplate(strings, expressions);
 };
-var unwrap6 = (item) => isRedacted(item) ? value2(item) : String(item);
+var unwrap7 = (item) => isRedacted(item) ? value2(item) : String(item);
 var toWord = (item) => isRedacted(item) ? item : String(item);
 var reservedWords = /* @__PURE__ */ new Set(["!", "{", "}", "and", "begin", "case", "coproc", "do", "done", "elif", "else", "end", "esac", "fi", "for", "foreach", "function", "if", "in", "nocorrect", "not", "or", "repeat", "select", "switch", "then", "time", "until", "while"]);
 var quoteWord = (format10, value3, program) => {
@@ -35534,7 +36022,7 @@ var parseTemplate = (texts, values4) => {
   }));
   const endWord = () => {
     if (word.length === 0) return;
-    const value3 = word.map(unwrap6).join("");
+    const value3 = word.map(unwrap7).join("");
     words2.push(word.length === 1 && isRedacted(word[0]) ? word[0] : word.some(isRedacted) ? make20(value3) : value3);
     word = [];
     plain2 = true;
@@ -35831,7 +36319,7 @@ var pullIntoWritable = (options3) => withFiber2((fiber3) => {
       doneUnsafe(completion, void_4);
     }
   });
-  return options3.pull.pipe(flatMap5((chunk) => {
+  return options3.pull.pipe(flatMap6((chunk) => {
     let i = 0;
     return callback2((resume) => {
       let cancelled = false;
@@ -35864,7 +36352,7 @@ var pullIntoWritable = (options3) => withFiber2((fiber3) => {
         }
       };
       loop2();
-      return sync2(() => {
+      return sync3(() => {
         cancelled = true;
         options3.writable.off("drain", loop2);
         options3.writable.off("finish", onFinish);
@@ -35875,7 +36363,7 @@ var pullIntoWritable = (options3) => withFiber2((fiber3) => {
   }), options3.endOnDone !== false ? catchDone((_) => {
     options3.writable.end();
     return andThen3(_await(completion), done2(_));
-  }) : identity, raceFirst2(_await(failure2)), ensuring2(sync2(() => {
+  }) : identity, raceFirst2(_await(failure2)), ensuring2(sync3(() => {
     cleanup();
     const removeErrorListener = () => {
       options3.writable.off("error", onStreamError);
@@ -35928,7 +36416,7 @@ var readableToPullUnsafe = (options3) => {
     exit3.current ??= fail5(error2 ? options3.onError(error2) : Done2());
     latch.openUnsafe();
   });
-  const pull = suspend2(function loop2() {
+  const pull = suspend3(function loop2() {
     let item = options3.readable.read(options3.readSize);
     if (item === null) {
       if (exit3.current) {
@@ -35938,7 +36426,7 @@ var readableToPullUnsafe = (options3) => {
         return fail7(Done2());
       }
       latch.closeUnsafe();
-      return flatMap5(latch.await, loop2);
+      return flatMap6(latch.await, loop2);
     }
     const chunk = of(item);
     while (chunk.length < chunkSize) {
@@ -35948,7 +36436,7 @@ var readableToPullUnsafe = (options3) => {
     }
     return succeed6(chunk);
   });
-  return as3(addFinalizer2(options3.scope, sync2(() => {
+  return as3(addFinalizer2(options3.scope, sync3(() => {
     readable.off("readable", onReadable);
     if (closeOnDone) {
       destroyStream(readable, cleanup);
@@ -35971,13 +36459,13 @@ var toPlatformError = (method, error2, command) => {
   })).join(" | ");
   return handleErrnoException("ChildProcess", method)(error2, [commandStr]);
 };
-var unwrap7 = (value3) => isRedacted(value3) ? value2(value3) : value3;
+var unwrap8 = (value3) => isRedacted(value3) ? value2(value3) : value3;
 var findNulCharacter = (command) => {
   if (command.command.includes("\0")) return "The command contains a NUL character";
-  const index2 = command.args.findIndex((arg) => unwrap7(arg).includes("\0"));
+  const index2 = command.args.findIndex((arg) => unwrap8(arg).includes("\0"));
   if (index2 !== -1) return `Argument ${index2 + 1} contains a NUL character`;
   for (const [name, value3] of Object.entries(command.options.env ?? {})) {
-    if (value3 !== void 0 && unwrap7(value3).includes("\0")) {
+    if (value3 !== void 0 && unwrap8(value3).includes("\0")) {
       return `The environment variable ${name} contains a NUL character`;
     }
   }
@@ -35987,7 +36475,7 @@ var makePipeline = () => ({
   failure: makeUnsafe2(),
   feeders: []
 });
-var settlePipeline = (pipeline, exitStatus) => cached2(raceFirst2(_await(pipeline.failure), tap3(exitStatus, () => awaitAll(pipeline.feeders))).pipe(flatMap5((status) => isDoneUnsafe(pipeline.failure) ? _await(pipeline.failure) : succeed6(status))));
+var settlePipeline = (pipeline, exitStatus) => cached2(raceFirst2(_await(pipeline.failure), tap4(exitStatus, () => awaitAll(pipeline.feeders))).pipe(flatMap6((status) => isDoneUnsafe(pipeline.failure) ? _await(pipeline.failure) : succeed6(status))));
 var toExitCode = (status, command) => {
   if (status._tag === "Exited") {
     return succeed6(status.code);
@@ -36056,7 +36544,7 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
     } : {};
     for (const [key5, value3] of Object.entries(options3.env)) {
       if (value3 === void 0) delete env[key5];
-      else env[key5] = unwrap7(value3);
+      else env[key5] = unwrap8(value3);
     }
     return env;
   };
@@ -36142,10 +36630,10 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
     }
     return `Invalid ${["stdin", "stdout", "stderr"][fd] ?? fdName(fd)} file descriptor: ${stdio[fd]}`;
   };
-  const runInputStream = (stream2, sink, inputFailure) => forkScoped2(run3(tapError4(stream2, (error2) => fail6(inputFailure, error2)), sink));
+  const runInputStream = (stream2, sink, inputFailure) => forkScoped2(run3(tapError5(stream2, (error2) => fail6(inputFailure, error2)), sink));
   const sourceFd = (from) => from === "all" ? "all" : from === "stderr" ? 2 : parseFdName(from ?? "stdout") ?? 1;
   const isDiscarded = (forwarded, fd) => forwarded !== void 0 && (forwarded === "all" ? fd > 2 : fd !== forwarded);
-  const feedUnforwardedSink = (readable, stream2, sink, pipeline) => run3(stream2, sink).pipe(catchCause2((cause) => failCause3(pipeline.failure, cause)), ensuring2(sync2(() => readable.unpipe().resume())), forkScoped2, map8((fiber3) => {
+  const feedUnforwardedSink = (readable, stream2, sink, pipeline) => run3(stream2, sink).pipe(catchCause3((cause) => failCause3(pipeline.failure, cause)), ensuring2(sync3(() => readable.unpipe().resume())), forkScoped2, map8((fiber3) => {
     pipeline.feeders.push(fiber3);
   }));
   const setupAdditionalFds = fnUntraced2(function* (command, childProcess, additionalFds, pipeline, forwarded) {
@@ -36153,12 +36641,12 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
     if (additionalFds.length === 0) {
       return {
         getInputFd: () => drain2,
-        getOutputFd: () => empty14
+        getOutputFd: () => empty15
       };
     }
     const inputSinks = /* @__PURE__ */ new Map();
     const outputStreams = /* @__PURE__ */ new Map();
-    const setupInput = (fd, nodeStream, stream2) => suspend2(() => {
+    const setupInput = (fd, nodeStream, stream2) => suspend3(() => {
       let sink = drain2;
       if (nodeStream && "write" in nodeStream) {
         handleInputErrors(nodeStream);
@@ -36182,18 +36670,18 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
         }).resume();
         return void_4;
       }
-      let stream2 = empty14;
+      let stream2 = empty15;
       if (nodeStream && "read" in nodeStream) {
-        const passThrough = new PassThrough();
+        const passThrough2 = new PassThrough();
         let error2 = void 0;
-        passThrough.on("error", (cause) => {
+        passThrough2.on("error", (cause) => {
           error2 ??= cause;
         });
-        nodeStream.on("error", (cause) => passThrough.destroy(cause));
-        nodeStream.pipe(passThrough);
+        nodeStream.on("error", (cause) => passThrough2.destroy(cause));
+        nodeStream.pipe(passThrough2);
         const onError5 = (cause) => toPlatformError(`fromReadable(fd${fd})`, toError(cause), command);
-        stream2 = suspend5(() => error2 === void 0 ? fromReadable({
-          evaluate: () => passThrough,
+        stream2 = suspend6(() => error2 === void 0 ? fromReadable({
+          evaluate: () => passThrough2,
           onError: onError5
         }) : fail14(onError5(error2)));
       }
@@ -36232,10 +36720,10 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
     }
     return {
       getInputFd: (fd) => inputSinks.get(fd) ?? drain2,
-      getOutputFd: (fd) => outputStreams.get(fd) ?? empty14
+      getOutputFd: (fd) => outputStreams.get(fd) ?? empty15
     };
   });
-  const setupChildStdin = (command, childProcess, config, inputFailure) => suspend2(() => {
+  const setupChildStdin = (command, childProcess, config, inputFailure) => suspend3(() => {
     let sink = drain2;
     if (isNotNull(childProcess.stdin)) {
       handleInputErrors(childProcess.stdin);
@@ -36253,30 +36741,30 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
   });
   const setupChildOutputStreams = (command, childProcess, stdoutConfig, stderrConfig) => {
     let stdout = childProcess.stdout ? (() => {
-      const passThrough = new PassThrough();
-      childProcess.stdout.on("error", (error2) => passThrough.destroy(error2));
-      childProcess.stdout.pipe(passThrough);
+      const passThrough2 = new PassThrough();
+      childProcess.stdout.on("error", (error2) => passThrough2.destroy(error2));
+      childProcess.stdout.pipe(passThrough2);
       return fromReadable({
-        evaluate: () => passThrough,
+        evaluate: () => passThrough2,
         onError: (error2) => toPlatformError("fromReadable(stdout)", toError(error2), command)
       });
-    })() : empty14;
+    })() : empty15;
     let stderr = childProcess.stderr ? (() => {
-      const passThrough = new PassThrough();
-      childProcess.stderr.on("error", (error2) => passThrough.destroy(error2));
-      childProcess.stderr.pipe(passThrough);
+      const passThrough2 = new PassThrough();
+      childProcess.stderr.on("error", (error2) => passThrough2.destroy(error2));
+      childProcess.stderr.pipe(passThrough2);
       return fromReadable({
-        evaluate: () => passThrough,
+        evaluate: () => passThrough2,
         onError: (error2) => toPlatformError("fromReadable(stderr)", toError(error2), command)
       });
-    })() : empty14;
+    })() : empty15;
     if (isSink(stdoutConfig.stream)) {
       stdout = transduce(stdout, stdoutConfig.stream);
     }
     if (isSink(stderrConfig.stream)) {
       stderr = transduce(stderr, stderrConfig.stream);
     }
-    const all6 = merge4(stdout, stderr);
+    const all6 = merge5(stdout, stderr);
     return {
       stdout,
       stderr,
@@ -36296,7 +36784,7 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
     };
     let handle;
     try {
-      handle = spawnProcess(command.command, command.args.map(unwrap7), spawnOptions, halfOpen);
+      handle = spawnProcess(command.command, command.args.map(unwrap8), spawnOptions, halfOpen);
     } catch (error2) {
       onError5(error2);
       return;
@@ -36311,7 +36799,7 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
     handle.on("spawn", () => {
       resume(succeed6([handle, deferred]));
     });
-    return sync2(() => {
+    return sync3(() => {
       handle.kill("SIGTERM");
     });
   });
@@ -36368,10 +36856,10 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
     childProcess.on("exit", poll3);
     childProcess.on("lost", poll3);
     poll3();
-    return sync2(stop);
+    return sync3(stop);
   });
   const terminateProcessGroup = fnUntraced2(function* (command, childProcess, exitSignal, options3) {
-    const signalGroup = (signal) => globalThis.process.platform === "win32" || ownsProcessGroup(command) ? killProcessGroup(command, childProcess, signal).pipe(catch_2((error2) => (
+    const signalGroup = (signal) => globalThis.process.platform === "win32" || ownsProcessGroup(command) ? killProcessGroup(command, childProcess, signal).pipe(catch_3((error2) => (
       // Only zombies remain in the exited leader's group, so nothing is left to signal.
       hasExited(childProcess) && isUnsignallableProcessGroup(error2.cause) ? void_4 : killProcess(command, childProcess, signal)
     ))) : killProcess(command, childProcess, signal);
@@ -36429,7 +36917,7 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
             return;
           }
           if (isDoneUnsafe(exitSignal2)) {
-            const [code] = yield* orDie2(_await(exitSignal2));
+            const [code] = yield* orDie3(_await(exitSignal2));
             if ((code === 0 || isNull(code)) && !ownsProcessGroup(cmd)) {
               return;
             }
@@ -36454,13 +36942,13 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
             }
           });
         }
-        const reref = sync2(() => {
+        const reref = sync3(() => {
           if (!isReferenced) {
             childProcess.ref();
             isReferenced = true;
           }
         });
-        const unref = sync2(() => {
+        const unref = sync3(() => {
           if (isReferenced) {
             childProcess.unref();
             isReferenced = false;
@@ -36484,8 +36972,8 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
           getInputFd,
           getOutputFd
         } = yield* provide(inputScope)(setupAdditionalFds(cmd, childProcess, resolvedAdditionalFds, pipeline, forwarded));
-        const isRunning = suspend2(() => isDoneUnsafe(exitSignal) ? as3(_await(exitSignal), false) : succeed6(true));
-        const exitStatus = flatMap5(raceFirst2(_await(exitSignal), _await(inputFailure)), ([code, signal]) => {
+        const isRunning = suspend3(() => isDoneUnsafe(exitSignal) ? as3(_await(exitSignal), false) : succeed6(true));
+        const exitStatus = flatMap6(raceFirst2(_await(exitSignal), _await(inputFailure)), ([code, signal]) => {
           if (isDoneUnsafe(inputFailure)) {
             return _await(inputFailure);
           }
@@ -36500,7 +36988,7 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
             signal
           });
         });
-        const exitCode = flatMap5(exitStatus, (status) => toExitCode(status, cmd));
+        const exitCode = flatMap6(exitStatus, (status) => toExitCode(status, cmd));
         const kill = (options3) => terminateProcessGroup(cmd, childProcess, exitSignal, options3);
         return makeHandle({
           pid,
@@ -36578,7 +37066,7 @@ var makeWith = /* @__PURE__ */ fnUntraced2(function* (prepareSpawn, supportsInhe
         });
         return makeHandle({
           pid: handle.pid,
-          exitCode: flatMap5(exitStatus, (status) => toExitCode(status, commands[commands.length - 1])),
+          exitCode: flatMap6(exitStatus, (status) => toExitCode(status, commands[commands.length - 1])),
           exitStatus,
           isRunning: handle.isRunning,
           kill,
@@ -36633,8 +37121,8 @@ __export(HttpClient_exports, {
   TracerDisabledWhen: () => TracerDisabledWhen,
   TracerHeaderFilter: () => TracerHeaderFilter,
   TracerPropagationEnabled: () => TracerPropagationEnabled,
-  catch: () => catch_5,
-  catchTag: () => catchTag4,
+  catch: () => catch_6,
+  catchTag: () => catchTag5,
   catchTags: () => catchTags4,
   circuitBreakerClassifier: () => circuitBreakerClassifier,
   del: () => del2,
@@ -36664,8 +37152,8 @@ __export(HttpClient_exports, {
   retry: () => retry5,
   retryAfterAtMost: () => retryAfterAtMost,
   retryTransient: () => retryTransient,
-  tap: () => tap5,
-  tapError: () => tapError5,
+  tap: () => tap6,
+  tapError: () => tapError6,
   tapRequest: () => tapRequest,
   timeout: () => timeout4,
   transform: () => transform4,
@@ -36743,7 +37231,7 @@ var Empty2 = class extends Proto11 {
     };
   }
 };
-var empty15 = /* @__PURE__ */ new Empty2();
+var empty16 = /* @__PURE__ */ new Empty2();
 var Raw = class extends Proto11 {
   _tag = "Raw";
   body;
@@ -36826,7 +37314,7 @@ var jsonSchema = (schema2, options3) => {
       issue: issue2
     },
     cause: issue2
-  })), flatMap5((body2) => json(body2, contentType)));
+  })), flatMap6((body2) => json(body2, contentType)));
 };
 var urlParams = (urlParams2, contentType) => text(toString(fromInput4(urlParams2)), contentType ?? "application/x-www-form-urlencoded");
 var FormData3 = class extends Proto11 {
@@ -36913,7 +37401,7 @@ var fileContentLength = /* @__PURE__ */ fnUntraced2(function* (size8, method, op
   }
   return Number(length3);
 });
-var file = (path, options3) => flatMap5(FileSystem, (fs) => flatMap5(fs.stat(path), (info) => map8(fileContentLength(info.size, "file", options3), (contentLength) => stream(fs.stream(path, options3), options3?.contentType, contentLength))));
+var file = (path, options3) => flatMap6(FileSystem, (fs) => flatMap6(fs.stat(path), (info2) => map8(fileContentLength(info2.size, "file", options3), (contentLength) => stream(fs.stream(path, options3), options3?.contentType, contentLength))));
 
 // node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/http/HttpClientError.js
 init_Cause();
@@ -36993,7 +37481,7 @@ var HttpClientError = class extends (/* @__PURE__ */ TaggedError2("HttpClientErr
   }
 };
 var formatReason = (tag2) => tag2.endsWith("Error") ? tag2.slice(0, -5) : tag2;
-var formatMessage = (reason, description, info) => description ? `${reason}: ${description} (${info})` : `${reason} error (${info})`;
+var formatMessage = (reason, description, info2) => description ? `${reason}: ${description} (${info2})` : `${reason} error (${info2})`;
 var responseRedactedNames = /* @__PURE__ */ new WeakMap();
 var responseRedactedPaths = /* @__PURE__ */ new WeakMap();
 var redactedUrls = /* @__PURE__ */ new WeakMap();
@@ -37138,8 +37626,8 @@ var StatusCodeError = class extends (/* @__PURE__ */ ReasonError("StatusCodeErro
    * @since 4.0.0
    */
   get message() {
-    const info = `${this.response.status} ${this.methodAndUrl}`;
-    return formatMessage(formatReason(this._tag), this.description, info);
+    const info2 = `${this.response.status} ${this.methodAndUrl}`;
+    return formatMessage(formatReason(this._tag), this.description, info2);
   }
   toJSON() {
     return reasonToJSON(this, super.toJSON());
@@ -37162,8 +37650,8 @@ var DecodeError = class extends (/* @__PURE__ */ ReasonError("DecodeError")) {
    * @since 4.0.0
    */
   get message() {
-    const info = `${this.response.status} ${this.methodAndUrl}`;
-    return formatMessage(formatReason(this._tag), this.description, info);
+    const info2 = `${this.response.status} ${this.methodAndUrl}`;
+    return formatMessage(formatReason(this._tag), this.description, info2);
   }
   toJSON() {
     return reasonToJSON(this, super.toJSON());
@@ -37186,8 +37674,8 @@ var EmptyBodyError = class extends (/* @__PURE__ */ ReasonError("EmptyBodyError"
    * @since 4.0.0
    */
   get message() {
-    const info = `${this.response.status} ${this.methodAndUrl}`;
-    return formatMessage(formatReason(this._tag), this.description, info);
+    const info2 = `${this.response.status} ${this.methodAndUrl}`;
+    return formatMessage(formatReason(this._tag), this.description, info2);
   }
   toJSON() {
     return reasonToJSON(this, super.toJSON());
@@ -37216,7 +37704,7 @@ __export(HttpClientRequest_exports, {
   bodyUrlParams: () => bodyUrlParams,
   compressBody: () => compressBody2,
   delete: () => del,
-  empty: () => empty16,
+  empty: () => empty17,
   fromWeb: () => fromWeb,
   get: () => get13,
   head: () => head4,
@@ -37244,7 +37732,7 @@ __export(HttpClientRequest_exports, {
   toUrl: () => toUrl,
   toWeb: () => toWeb,
   toWebResult: () => toWebResult,
-  trace: () => trace,
+  trace: () => trace2,
   updateHeaders: () => updateHeaders2,
   updateUrl: () => updateUrl,
   upgrade: () => upgrade
@@ -37330,7 +37818,7 @@ var make51 = (url, params2, hash2) => try_({
     for (let i = 0; i < params2.params.length; i++) {
       const [key5, value3] = params2.params[i];
       if (value3 !== void 0) {
-        urlInstance.searchParams.append(key5, unwrap(value3));
+        urlInstance.searchParams.append(key5, unwrap2(value3));
       }
     }
     if (hash2 !== void 0) {
@@ -37390,8 +37878,8 @@ function makeWith2(method, url, urlParams2, hash2, headers, body) {
   self.body = body;
   return self;
 }
-var empty16 = /* @__PURE__ */ makeWith2("GET", "", empty11, /* @__PURE__ */ none2(), empty10, empty15);
-var make52 = (method) => (url, options3) => modify4(empty16, {
+var empty17 = /* @__PURE__ */ makeWith2("GET", "", empty12, /* @__PURE__ */ none2(), empty11, empty16);
+var make52 = (method) => (url, options3) => modify4(empty17, {
   method,
   url,
   ...options3 ?? void 0
@@ -37404,7 +37892,7 @@ var put = /* @__PURE__ */ make52("PUT");
 var del = /* @__PURE__ */ make52("DELETE");
 var head4 = /* @__PURE__ */ make52("HEAD");
 var options = /* @__PURE__ */ make52("OPTIONS");
-var trace = /* @__PURE__ */ make52("TRACE");
+var trace2 = /* @__PURE__ */ make52("TRACE");
 var modify4 = /* @__PURE__ */ dual(2, (self, options3) => {
   let result4 = self;
   if (options3.method) {
@@ -37508,7 +37996,7 @@ function toUrl(self) {
 }
 var fromWeb = (request3) => {
   const method = request3.method.toUpperCase();
-  return modify4(makeWith2(method, "", empty11, none2(), empty10, empty15), {
+  return modify4(makeWith2(method, "", empty12, none2(), empty11, empty16), {
     url: new URL(request3.url),
     headers: request3.headers,
     body: fromWebBody(request3, method)
@@ -37516,7 +38004,7 @@ var fromWeb = (request3) => {
 };
 var fromWebBody = (request3, method) => {
   if (!hasBody(method) || request3.body === null) {
-    return empty15;
+    return empty16;
   }
   return raw(request3.body, {
     contentType: request3.headers.get("content-type") ?? void 0,
@@ -37608,7 +38096,7 @@ var getWebSource = (self) => self[WebSourceSymbol]?.();
 init_UrlParams();
 var TypeId63 = "~effect/http/HttpClientResponse";
 var fromWeb2 = (request3, source) => new WebHttpClientResponse(request3, source);
-var filterStatus = /* @__PURE__ */ dual(2, (self, f) => suspend2(() => f(self.status) ? succeed6(self) : fail7(new HttpClientError({
+var filterStatus = /* @__PURE__ */ dual(2, (self, f) => suspend3(() => f(self.status) ? succeed6(self) : fail7(new HttpClientError({
   reason: new StatusCodeError({
     response: self,
     request: self.request,
@@ -37687,7 +38175,7 @@ var WebHttpClientResponse = class extends Class2 {
     }));
   }
   get json() {
-    return flatMap5(this.text, (text2) => try_3({
+    return flatMap6(this.text, (text2) => try_3({
       try: () => text2 === "" ? null : JSON.parse(text2),
       catch: (cause) => new HttpClientError({
         reason: new DecodeError({
@@ -37703,7 +38191,7 @@ var WebHttpClientResponse = class extends Class2 {
     return this.textBody ??= map8(this.arrayBuffer, (_) => new TextDecoder().decode(_));
   }
   get urlParamsBody() {
-    return flatMap5(this.arrayBuffer, (bytes2) => try_3({
+    return flatMap6(this.arrayBuffer, (bytes2) => try_3({
       try: () => fromInput4(fromBody(bytes2)),
       catch: (cause) => new HttpClientError({
         reason: new DecodeError({
@@ -37763,12 +38251,12 @@ init_Context();
 init_Option();
 init_String();
 init_Headers();
-var toHeaders = (span2) => fromRecordUnsafe({
-  b3: `${span2.traceId}-${span2.spanId}-${span2.sampled ? "1" : "0"}${match(span2.parent, {
+var toHeaders = (span3) => fromRecordUnsafe({
+  b3: `${span3.traceId}-${span3.spanId}-${span3.sampled ? "1" : "0"}${match(span3.parent, {
     onNone: () => "",
     onSome: (parent) => `-${parent.spanId}`
   })}`,
-  traceparent: `00-${span2.traceId.padStart(32, "0")}-${span2.spanId}-${span2.sampled ? "01" : "00"}`
+  traceparent: `00-${span3.traceId.padStart(32, "0")}-${span3.spanId}-${span3.sampled ? "01" : "00"}`
 });
 var CurrentBaggage = /* @__PURE__ */ Reference("effect/http/HttpTraceContext/CurrentBaggage", {
   defaultValue: () => /* @__PURE__ */ new Map()
@@ -37798,20 +38286,20 @@ var defaultPorts = {
   "ws:": 80,
   "wss:": 443
 };
-var addUrlAttributes = (span2, url, redactedNames2, path) => {
+var addUrlAttributes = (span3, url, redactedNames2, path) => {
   const redactPath = (url2) => path === void 0 ? url2 : redactClientPath(url2, path);
   const query3 = redactUrl(url.search, redactedNames2).slice(1);
-  span2.attribute("url.full", redactPath(redactUrl(url.href, redactedNames2)));
-  span2.attribute("url.path", redactPath(url.pathname));
+  span3.attribute("url.full", redactPath(redactUrl(url.href, redactedNames2)));
+  span3.attribute("url.path", redactPath(url.pathname));
   if (query3 !== "") {
-    span2.attribute("url.query", query3);
+    span3.attribute("url.query", query3);
   }
-  span2.attribute("url.scheme", url.protocol.slice(0, -1));
+  span3.attribute("url.scheme", url.protocol.slice(0, -1));
   if (url.hostname !== "") {
-    span2.attribute("server.address", url.hostname.startsWith("[") ? url.hostname.slice(1, -1) : url.hostname);
+    span3.attribute("server.address", url.hostname.startsWith("[") ? url.hostname.slice(1, -1) : url.hostname);
     const port = url.port === "" ? defaultPorts[url.protocol] : Number(url.port);
     if (port !== void 0) {
-      span2.attribute("server.port", port);
+      span3.attribute("server.port", port);
     }
   }
 };
@@ -37819,10 +38307,10 @@ var redactedNames = (urlParams2, redactedNames2) => {
   const keys5 = urlParams2.params.filter(([, value3]) => typeof value3 !== "string").map(([key5]) => key5);
   return keys5.length === 0 ? redactedNames2 : [...redactedNames2, ...new URLSearchParams(keys5.map((key5) => [key5, ""])).keys()];
 };
-var addHeaderAttributes = (span2, phase, headers, filter15, redactedNames2) => {
+var addHeaderAttributes = (span3, phase, headers, filter15, redactedNames2) => {
   for (const name in headers) {
     if (!filter15(name, phase)) continue;
-    span2.attribute(`http.${phase}.header.${name}`, isRedactedName(name, redactedNames2) ? "<redacted>" : headers[name]);
+    span3.attribute(`http.${phase}.header.${name}`, isRedactedName(name, redactedNames2) ? "<redacted>" : headers[name]);
   }
 };
 
@@ -37831,7 +38319,7 @@ init_UrlParams();
 var TypeId64 = "~effect/http/HttpClient";
 var isHttpClient = (u) => hasProperty2(u, TypeId64);
 var HttpClient = /* @__PURE__ */ Service("effect/HttpClient");
-var accessor = (method) => (...args2) => flatMap5(HttpClient, (client) => client[method](...args2));
+var accessor = (method) => (...args2) => flatMap6(HttpClient, (client) => client[method](...args2));
 var execute = /* @__PURE__ */ accessor("execute");
 var get14 = /* @__PURE__ */ accessor("get");
 var query2 = /* @__PURE__ */ accessor("query");
@@ -37841,21 +38329,21 @@ var patch2 = /* @__PURE__ */ accessor("patch");
 var put2 = /* @__PURE__ */ accessor("put");
 var del2 = /* @__PURE__ */ accessor("del");
 var options2 = /* @__PURE__ */ accessor("options");
-var transform4 = /* @__PURE__ */ dual(2, (self, f) => makeWith3(flatMap5((request3) => f(self.postprocess(succeed6(request3)), request3)), self.preprocess));
+var transform4 = /* @__PURE__ */ dual(2, (self, f) => makeWith3(flatMap6((request3) => f(self.postprocess(succeed6(request3)), request3)), self.preprocess));
 var transformResponse = /* @__PURE__ */ dual(2, (self, f) => makeWith3((request3) => f(self.postprocess(request3)), self.preprocess));
-var catch_5 = /* @__PURE__ */ dual(2, (self, f) => transformResponse(self, catch_2(f)));
-var catchTag4 = /* @__PURE__ */ dual(3, (self, tag2, f) => transformResponse(
+var catch_6 = /* @__PURE__ */ dual(2, (self, f) => transformResponse(self, catch_3(f)));
+var catchTag5 = /* @__PURE__ */ dual(3, (self, tag2, f) => transformResponse(
   self,
   // TypeScript 7.1 does not relate the error type `Effect.catchTag` returns
   // to the `ExcludeTag` declared here, because each declares its own copy
   // of the conditional on `K`. The assertion restates the declared type.
-  (effect2) => catchTag2(effect2, tag2, f)
+  (effect2) => catchTag3(effect2, tag2, f)
 ));
 var catchTags4 = /* @__PURE__ */ dual(2, (self, cases) => transformResponse(self, catchTags2(cases)));
 var filterOrElse3 = /* @__PURE__ */ dual(3, (self, f, orElse6) => transformResponse(self, filterOrElse2(f, orElse6)));
 var filterOrFail3 = /* @__PURE__ */ dual(3, (self, f, orFailWith) => transformResponse(self, filterOrFail2(f, orFailWith)));
-var filterStatus2 = /* @__PURE__ */ dual(2, (self, f) => transformResponse(self, flatMap5(filterStatus(f))));
-var filterStatusOk2 = /* @__PURE__ */ transformResponse(/* @__PURE__ */ flatMap5(filterStatusOk));
+var filterStatus2 = /* @__PURE__ */ dual(2, (self, f) => transformResponse(self, flatMap6(filterStatus(f))));
+var filterStatusOk2 = /* @__PURE__ */ transformResponse(/* @__PURE__ */ flatMap6(filterStatusOk));
 var makeWith3 = (postprocess, preprocess) => {
   const self = Object.create(Proto13);
   self.preprocess = preprocess;
@@ -37880,7 +38368,7 @@ var Proto13 = {
     return this.execute(make52(fullMethod)(url, options3));
   }]))
 };
-var make53 = (f) => makeWith3((effect2) => flatMap5(effect2, (request3) => withFiber2((fiber3) => {
+var make53 = (f) => makeWith3((effect2) => flatMap6(effect2, (request3) => withFiber2((fiber3) => {
   const scope3 = fiber3.getRef(RequestScope);
   const controller = new AbortController();
   const urlParamsRedactedNames = fiber3.getRef(CurrentRedactedNames2);
@@ -37897,7 +38385,7 @@ var make53 = (f) => makeWith3((effect2) => flatMap5(effect2, (request3) => withF
     return failCause4(cause);
   }
   const url = urlResult.success;
-  const send3 = (request4) => scope3 === void 0 ? f(request4, url, controller.signal, fiber3) : flatMap5(addFinalizer2(scope3, sync2(() => controller.abort())), () => f(request4, url, controller.signal, fiber3));
+  const send3 = (request4) => scope3 === void 0 ? f(request4, url, controller.signal, fiber3) : flatMap6(addFinalizer2(scope3, sync3(() => controller.abort())), () => f(request4, url, controller.signal, fiber3));
   const exchange = (request4, onResponse) => uninterruptibleMask2((restore) => matchCauseEffect2(restore(send3(request4)), {
     onSuccess: (response) => {
       response = trackResponse(response, controller, scope3 !== void 0, urlParamsRedactedNames, redactedPath);
@@ -37921,29 +38409,29 @@ var make53 = (f) => makeWith3((effect2) => flatMap5(effect2, (request3) => withF
     template: template2
   }), {
     kind: "client"
-  }, (span2) => {
-    span2.attribute("http.request.method", request3.method);
+  }, (span3) => {
+    span3.attribute("http.request.method", request3.method);
     if (template2 !== void 0) {
-      span2.attribute("url.template", template2);
+      span3.attribute("url.template", template2);
     }
     const redactedHeaderNames = fiber3.getRef(CurrentRedactedNames);
-    addUrlAttributes(span2, url, redactedNames(request3.urlParams, urlParamsRedactedNames), redactedPath);
+    addUrlAttributes(span3, url, redactedNames(request3.urlParams, urlParamsRedactedNames), redactedPath);
     const headerFilter = fiber3.getRef(TracerHeaderFilter);
-    addHeaderAttributes(span2, "request", request3.headers, headerFilter, redactedHeaderNames);
-    request3 = fiber3.getRef(TracerPropagationEnabled) ? setHeaders(request3, toHeaders(span2)) : request3;
-    return withParentSpan2(exchange(request3, (response) => {
-      span2.attribute("http.response.status_code", response.status);
-      addHeaderAttributes(span2, "response", response.headers, headerFilter, redactedHeaderNames);
+    addHeaderAttributes(span3, "request", request3.headers, headerFilter, redactedHeaderNames);
+    request3 = fiber3.getRef(TracerPropagationEnabled) ? setHeaders(request3, toHeaders(span3)) : request3;
+    return withParentSpan3(exchange(request3, (response) => {
+      span3.attribute("http.response.status_code", response.status);
+      addHeaderAttributes(span3, "response", response.headers, headerFilter, redactedHeaderNames);
       if (response.status >= 400 && response.status < 600) {
-        span2.attribute("error.type", String(response.status));
-        endSpanWithStatusError(fiber3, span2, request3, response);
+        span3.attribute("error.type", String(response.status));
+        endSpanWithStatusError(fiber3, span3, request3, response);
       }
-    }), span2, {
+    }), span3, {
       captureStackTrace: false
     });
   });
 })), succeed6);
-var endSpanWithStatusError = (fiber3, span2, request3, response) => {
+var endSpanWithStatusError = (fiber3, span3, request3, response) => {
   const stackTraceLimit = getStackTraceLimit();
   setStackTraceLimit(0);
   let exit3;
@@ -37957,12 +38445,12 @@ var endSpanWithStatusError = (fiber3, span2, request3, response) => {
   } finally {
     setStackTraceLimit(stackTraceLimit);
   }
-  span2.end(fiber3.getRef(TracerTimingEnabled2) ? fiber3.getRef(Clock).currentTimeNanosUnsafe() : BigInt(0), exit3);
+  span3.end(fiber3.getRef(TracerTimingEnabled2) ? fiber3.getRef(Clock).currentTimeNanosUnsafe() : BigInt(0), exit3);
 };
 var mapRequest = /* @__PURE__ */ dual(2, (self, f) => makeWith3(self.postprocess, (request3) => map8(self.preprocess(request3), f)));
-var mapRequestEffect = /* @__PURE__ */ dual(2, (self, f) => makeWith3(self.postprocess, (request3) => flatMap5(self.preprocess(request3), f)));
+var mapRequestEffect = /* @__PURE__ */ dual(2, (self, f) => makeWith3(self.postprocess, (request3) => flatMap6(self.preprocess(request3), f)));
 var mapRequestInput = /* @__PURE__ */ dual(2, (self, f) => makeWith3(self.postprocess, (request3) => self.preprocess(f(request3))));
-var mapRequestInputEffect = /* @__PURE__ */ dual(2, (self, f) => makeWith3(self.postprocess, (request3) => flatMap5(f(request3), self.preprocess)));
+var mapRequestInputEffect = /* @__PURE__ */ dual(2, (self, f) => makeWith3(self.postprocess, (request3) => flatMap6(f(request3), self.preprocess)));
 var retry5 = /* @__PURE__ */ dual(2, (self, policy2) => transformResponse(self, retry2(policy2)));
 var retryTransient = /* @__PURE__ */ dual(2, (self, options3) => {
   const isOnlySchedule = isSchedule(options3);
@@ -38060,13 +38548,13 @@ var withRateLimiter = /* @__PURE__ */ dual(2, (self, options3) => {
     const budget = getBudget(key5);
     const now2 = clock2.currentTimeMillisUnsafe();
     if (budget.resetAt > now2 && budget.remaining - (budget.sent - budget.observed) < tokens) {
-      return flatMap5(sleep2(budget.resetAt - now2), () => loop2(effect2, request3, retries));
+      return flatMap6(sleep2(budget.resetAt - now2), () => loop2(effect2, request3, retries));
     }
     const sent = budget.sent += tokens;
     const current = getState2(key5);
     const canRetry = options3.times === void 0 || retries < options3.times;
     function retry6(retryAfter) {
-      return retryAfter ? flatMap5(sleep2(retryAfter), () => loop2(effect2, request3, retries + 1)) : loop2(effect2, request3, retries + 1);
+      return retryAfter ? flatMap6(sleep2(retryAfter), () => loop2(effect2, request3, retries + 1)) : loop2(effect2, request3, retries + 1);
     }
     const inspectResponse = (response, adaptive) => {
       onResponse?.(clock2, key5, response.headers, tokens, sent);
@@ -38089,7 +38577,7 @@ var withRateLimiter = /* @__PURE__ */ dual(2, (self, options3) => {
         retryAfter: delay3
       }), request3), delay3);
     };
-    return flatMap5(mapLimiterEffect(options3.limiter.consume({
+    return flatMap6(mapLimiterEffect(options3.limiter.consume({
       algorithm: options3.algorithm,
       onExceeded: "delay",
       key: key5,
@@ -38103,14 +38591,14 @@ var withRateLimiter = /* @__PURE__ */ dual(2, (self, options3) => {
         const runRequest = (adaptive) => {
           const request4 = matchEffect3(effect2, {
             onSuccess(response) {
-              return flatMap5(inspectResponse(response, adaptive), (retryAfter) => {
+              return flatMap6(inspectResponse(response, adaptive), (retryAfter) => {
                 if (response.status !== 429 || !canRetry) return succeed6(response);
                 return retry6(retryAfter);
               });
             },
             onFailure(error2) {
               if (isTooManyRequestsHttpClientError(error2)) {
-                return flatMap5(inspectResponse(error2.reason.response, adaptive), (retryAfter) => canRetry ? retry6(retryAfter) : fail7(error2));
+                return flatMap6(inspectResponse(error2.reason.response, adaptive), (retryAfter) => canRetry ? retry6(retryAfter) : fail7(error2));
               }
               return fail7(error2);
             }
@@ -38120,19 +38608,19 @@ var withRateLimiter = /* @__PURE__ */ dual(2, (self, options3) => {
         if (!adaptiveLearningEnabled) {
           return runRequest(void 0);
         }
-        return flatMap5(mapLimiterEffect(options3.limiter.adaptiveConsume({
+        return flatMap6(mapLimiterEffect(options3.limiter.adaptiveConsume({
           key: key5,
           tokens,
           fallbackLimit: current.limit,
           fallbackWindow: current.window
         }), request3), (adaptive) => {
           if (!isZero(adaptive.delay) && adaptive.phase === "cooldown") {
-            return flatMap5(sleep2(adaptive.delay), runAdaptive);
+            return flatMap6(sleep2(adaptive.delay), runAdaptive);
           }
           return runRequest(adaptive);
         });
       };
-      return isZero(delay3) ? runAdaptive() : flatMap5(sleep2(delay3), runAdaptive);
+      return isZero(delay3) ? runAdaptive() : flatMap6(sleep2(delay3), runAdaptive);
     });
   });
 });
@@ -38149,7 +38637,7 @@ var requestOrigin = (request3) => match(toUrl(request3), {
   onNone: () => request3.url,
   onSome: (url) => url.origin
 });
-var circuitBreakerClassifier = (exit3) => clockWith2((clock2) => succeed6(classifyCircuitBreakerExit(exit3, clock2.currentTimeMillisUnsafe())));
+var circuitBreakerClassifier = (exit3) => clockWith3((clock2) => succeed6(classifyCircuitBreakerExit(exit3, clock2.currentTimeMillisUnsafe())));
 var classifyCircuitBreakerExit = (exit3, nowMillis) => {
   if (isSuccess4(exit3)) {
     const outcome = circuitBreakerStatusOutcome(exit3.value.status);
@@ -38295,17 +38783,17 @@ var getHeader = (headers, ...keys5) => {
   }
   return void 0;
 };
-var tap5 = /* @__PURE__ */ dual(2, (self, f) => transformResponse(self, tap3(f)));
-var tapError5 = /* @__PURE__ */ dual(2, (self, f) => transformResponse(self, tapError2(f)));
-var tapRequest = /* @__PURE__ */ dual(2, (self, f) => makeWith3(self.postprocess, (request3) => tap3(self.preprocess(request3), f)));
-var withCookiesRef = /* @__PURE__ */ dual(2, (self, ref2) => {
+var tap6 = /* @__PURE__ */ dual(2, (self, f) => transformResponse(self, tap4(f)));
+var tapError6 = /* @__PURE__ */ dual(2, (self, f) => transformResponse(self, tapError3(f)));
+var tapRequest = /* @__PURE__ */ dual(2, (self, f) => makeWith3(self.postprocess, (request3) => tap4(self.preprocess(request3), f)));
+var withCookiesRef = /* @__PURE__ */ dual(2, (self, ref3) => {
   const now2 = () => getCurrent().getRef(Clock).currentTimeMillisUnsafe();
-  const addCookies = (request3) => map8(get12(ref2), (cookies) => {
+  const addCookies = (request3) => map8(get12(ref3), (cookies) => {
     const header = toRequestCookieHeader(cookies, request3.url, now2());
     if (header === void 0) return request3;
     return setHeader(request3, "cookie", header);
   });
-  return makeWith3((request3) => tap3(self.postprocess(flatMap5(request3, addCookies)), (response) => update2(ref2, mergeIntoArray(response.url, response.cookies, now2()))), self.preprocess);
+  return makeWith3((request3) => tap4(self.postprocess(flatMap6(request3, addCookies)), (response) => update2(ref3, mergeIntoArray(response.url, response.cookies, now2()))), self.preprocess);
 });
 var withScope = (self) => transformResponse(self, provideServiceEffect2(RequestScope, scope2));
 var withBaggage = (self) => mapRequestEffect(self, (request3) => request3.headers.baggage !== void 0 ? succeed6(request3) : map8(CurrentBaggage, (baggage) => {
@@ -38314,9 +38802,9 @@ var withBaggage = (self) => mapRequestEffect(self, (request3) => request3.header
 }));
 var crossOriginHeaders = ["authorization", "proxy-authorization", "cookie", "baggage"];
 var followRedirects = /* @__PURE__ */ dual((args2) => isHttpClient(args2[0]), (self, maxRedirects) => makeWith3((request3) => {
-  const loop2 = (request4, redirects) => suspend2(() => {
+  const loop2 = (request4, redirects) => suspend3(() => {
     let currentRequest;
-    return flatMap5(self.postprocess(map8(request4, (request5) => {
+    return flatMap6(self.postprocess(map8(request4, (request5) => {
       currentRequest = request5;
       return request5;
     })), (response) => {
@@ -38332,18 +38820,18 @@ var followRedirects = /* @__PURE__ */ dual((args2) => isHttpClient(args2[0]), (s
       let nextRequest = request5;
       if ((response.status === 301 || response.status === 302) && request5.method === "POST" || response.status === 303 && request5.method !== "GET" && request5.method !== "HEAD") {
         nextRequest = setMethod(nextRequest, "GET");
-        nextRequest = setBody(nextRequest, empty15);
+        nextRequest = setBody(nextRequest, empty16);
         nextRequest = removeHeader(nextRequest, "content-encoding");
         nextRequest = removeHeader(nextRequest, "content-language");
         nextRequest = removeHeader(nextRequest, "content-location");
       }
       const hash2 = url.hash === "" ? none2() : some3(url.hash.slice(1));
       url.hash = "";
-      nextRequest = makeWith2(nextRequest.method, url.href, empty11, hash2, url.origin === new URL(response.request.url).origin ? nextRequest.headers : removeMany2(nextRequest.headers, crossOriginHeaders), nextRequest.body);
+      nextRequest = makeWith2(nextRequest.method, url.href, empty12, hash2, url.origin === new URL(response.request.url).origin ? nextRequest.headers : removeMany2(nextRequest.headers, crossOriginHeaders), nextRequest.body);
       return andThen3(
-        sync2(() => responseControllers.get(response)?.abort()),
+        sync3(() => responseControllers.get(response)?.abort()),
         // A redirect hop is a new request, so it does not get the endpoint's url.template
-        updateService2(loop2(succeed6(nextRequest), redirects + 1), CurrentClientPath, withoutTemplate)
+        updateService3(loop2(succeed6(nextRequest), redirects + 1), CurrentClientPath, withoutTemplate)
       );
     });
   });
@@ -38418,9 +38906,9 @@ var InterruptibleResponse = class {
   [TypeId63] = TypeId63;
   [TypeId62] = TypeId62;
   applyInterrupt(effect2) {
-    return suspend2(() => {
+    return suspend3(() => {
       responseRegistry.unregister(this.original);
-      return onInterrupt2(effect2, () => sync2(() => {
+      return onInterrupt2(effect2, () => sync3(() => {
         this.controller.abort();
       }));
     });
@@ -38467,9 +38955,9 @@ var InterruptibleResponse = class {
     return source;
   }
   get stream() {
-    return suspend5(() => {
+    return suspend6(() => {
       responseRegistry.unregister(this.original);
-      return ensuring4(this.original.stream, sync2(() => {
+      return ensuring4(this.original.stream, sync3(() => {
         this.controller.abort();
       }));
     });
@@ -38592,7 +39080,7 @@ var makeDirectory = /* @__PURE__ */ (() => {
 })();
 var makeTempDirectoryFactory = (method) => {
   const nodeMkdtemp = effectify(NFS.mkdtemp, handleErrnoException("FileSystem", method), handleBadArgument(method));
-  return (options3) => suspend2(() => {
+  return (options3) => suspend3(() => {
     const prefix = options3?.prefix ?? "";
     const directory = typeof options3?.directory === "string" ? Path2.join(options3.directory, ".") : OS.tmpdir();
     return nodeMkdtemp(prefix ? Path2.join(directory, prefix) : directory + "/");
@@ -38620,7 +39108,7 @@ var remove8 = /* @__PURE__ */ removeFactory("remove");
 var makeTempDirectoryScoped = /* @__PURE__ */ (() => {
   const makeDirectory2 = /* @__PURE__ */ makeTempDirectoryFactory("makeTempDirectoryScoped");
   const removeDirectory = /* @__PURE__ */ removeFactory("makeTempDirectoryScoped");
-  return (options3) => acquireRelease2(makeDirectory2(options3), (directory) => orDie2(removeDirectory(directory, {
+  return (options3) => acquireRelease2(makeDirectory2(options3), (directory) => orDie3(removeDirectory(directory, {
     recursive: true,
     force: true
   })));
@@ -38658,7 +39146,7 @@ var openFlagBits = (flag2) => {
       return O_APPEND | O_CREAT | O_RDWR | O_EXCL;
   }
 };
-var noFollowFlags = (method, flag2) => suspend2(() => {
+var noFollowFlags = (method, flag2) => suspend3(() => {
   const {
     O_NOFOLLOW
   } = NFS.constants;
@@ -38674,7 +39162,7 @@ var noFollowFlags = (method, flag2) => suspend2(() => {
 var openFactory = (method) => {
   const nodeOpen = effectify(NFS.open, handleErrnoException("FileSystem", method), handleBadArgument(method));
   const nodeClose = effectify(NFS.close, handleErrnoException("FileSystem", method), handleBadArgument(method));
-  return (path, options3) => pipe(acquireRelease2(options3?.noFollow === true ? flatMap5(noFollowFlags(method, options3.flag ?? "r"), (flags) => nodeOpen(path, flags, options3.mode)) : nodeOpen(path, options3?.flag ?? "r", options3?.mode), (fd) => orDie2(nodeClose(fd))), map8((fd) => makeFile(fd, options3?.flag?.startsWith("a") ?? false)));
+  return (path, options3) => pipe(acquireRelease2(options3?.noFollow === true ? flatMap6(noFollowFlags(method, options3.flag ?? "r"), (flags) => nodeOpen(path, flags, options3.mode)) : nodeOpen(path, options3?.flag ?? "r", options3?.mode), (fd) => orDie3(nodeClose(fd))), map8((fd) => makeFile(fd, options3?.flag?.startsWith("a") ?? false)));
 };
 var open2 = /* @__PURE__ */ openFactory("open");
 var isEspipe = (error2) => error2.reason.cause?.code === "ESPIPE";
@@ -38708,7 +39196,7 @@ var makeFile = /* @__PURE__ */ (() => {
       this.append = append5;
     }
     get stat() {
-      return flatMap5(nodeStat(this.fd, {
+      return flatMap6(nodeStat(this.fd, {
         bigint: true
       }), makeFileInfo);
     }
@@ -38719,7 +39207,7 @@ var makeFile = /* @__PURE__ */ (() => {
     // rejects positioned I/O with ESPIPE (pipes, sockets, terminals), retry
     // sequentially and stay sequential for this handle.
     atCursor(f) {
-      return suspend2(() => {
+      return suspend3(() => {
         if (this.sequential) {
           return f(null);
         }
@@ -38734,10 +39222,10 @@ var makeFile = /* @__PURE__ */ (() => {
       });
     }
     writeOnce(method, write2, buffer4) {
-      return this.append ? suspend2(() => write2(this.fd, buffer4, void 0)) : this.atCursor((position) => position === null ? write2(this.fd, buffer4, void 0) : flatMap5(positionToNumber(position, method), (position2) => write2(this.fd, buffer4, position2)));
+      return this.append ? suspend3(() => write2(this.fd, buffer4, void 0)) : this.atCursor((position) => position === null ? write2(this.fd, buffer4, void 0) : flatMap6(positionToNumber(position, method), (position2) => write2(this.fd, buffer4, position2)));
     }
     seek(offset, from) {
-      return suspend2(() => {
+      return suspend3(() => {
         const position = from === "start" ? offset : this.position + offset;
         if (position < BigInt(0)) {
           return fail7(badArgument({
@@ -38751,7 +39239,7 @@ var makeFile = /* @__PURE__ */ (() => {
       });
     }
     read(buffer4, options3) {
-      return suspend2(() => {
+      return suspend3(() => {
         const explicit = options3?.position;
         if (explicit === void 0) {
           return this.atCursor((position) => nodeRead(this.fd, {
@@ -38766,7 +39254,7 @@ var makeFile = /* @__PURE__ */ (() => {
       });
     }
     readAlloc(size8, options3) {
-      return suspend2(() => {
+      return suspend3(() => {
         try {
           if (!Number.isInteger(size8) || size8 < 0) {
             throw new RangeError("size must be a non-negative integer");
@@ -38810,7 +39298,7 @@ var makeFile = /* @__PURE__ */ (() => {
       return this.writeOnce("write", nodeWrite, buffer4);
     }
     writeAllChunk(buffer4) {
-      return flatMap5(this.writeOnce("writeAll", nodeWriteAll, buffer4), (bytesWritten) => {
+      return flatMap6(this.writeOnce("writeAll", nodeWriteAll, buffer4), (bytesWritten) => {
         if (bytesWritten === 0) {
           return fail7(systemError({
             module: "FileSystem",
@@ -38843,7 +39331,7 @@ var makeTempFile = /* @__PURE__ */ makeTempFileFactory("makeTempFile");
 var makeTempFileScoped = /* @__PURE__ */ (() => {
   const makeFile2 = /* @__PURE__ */ makeTempFileFactory("makeTempFileScoped");
   const removeDirectory = /* @__PURE__ */ removeFactory("makeTempFileScoped");
-  return (options3) => acquireRelease2(makeFile2(options3), (file2) => orDie2(removeDirectory(Path2.dirname(file2), {
+  return (options3) => acquireRelease2(makeFile2(options3), (file2) => orDie3(removeDirectory(Path2.dirname(file2), {
     recursive: true,
     force: true
   })));
@@ -38910,7 +39398,7 @@ var makeFileInfo = (stat4, method = "stat") => try_3({
 });
 var statFactory = (method, nodeStatFn) => {
   const nodeStat = effectify(nodeStatFn, handleErrnoException("FileSystem", method), handleBadArgument(method));
-  return (path) => flatMap5(nodeStat(path, {
+  return (path) => flatMap6(nodeStat(path, {
     bigint: true
   }), (stat4) => makeFileInfo(stat4, method));
 };
@@ -38928,8 +39416,8 @@ var utimes2 = /* @__PURE__ */ (() => {
   const nodeUtimes = /* @__PURE__ */ effectify(NFS.utimes, /* @__PURE__ */ handleErrnoException("FileSystem", "utime"), /* @__PURE__ */ handleBadArgument("utime"));
   return (path, atime, mtime) => nodeUtimes(path, atime, mtime);
 })();
-var watchNode = (path, info, options3) => callback3((queue) => acquireRelease2(sync2(() => {
-  const directory = info.type === "Directory" ? path : Path2.dirname(path);
+var watchNode = (path, info2, options3) => callback3((queue) => acquireRelease2(sync3(() => {
+  const directory = info2.type === "Directory" ? path : Path2.dirname(path);
   const watcher = NFS.watch(path, {
     recursive: options3?.recursive ?? false
   }, (event, path2) => {
@@ -38970,8 +39458,8 @@ var watchNode = (path, info, options3) => callback3((queue) => acquireRelease2(s
     endUnsafe(queue);
   });
   return watcher;
-}), (watcher) => sync2(() => watcher.close())).pipe(tap3(() => sync2(() => options3?.onReady?.()))));
-var watch2 = (backend, path, options3) => all4([stat2(path), serviceOption2(WatchBackend)]).pipe(map8(([stat4, callerBackend]) => orElse(callerBackend, () => backend).pipe(flatMap((_) => _.register(path, stat4, options3)), getOrElse(() => watchNode(path, stat4, options3)))), unwrap4);
+}), (watcher) => sync3(() => watcher.close())).pipe(tap4(() => sync3(() => options3?.onReady?.()))));
+var watch2 = (backend, path, options3) => all4([stat2(path), serviceOption2(WatchBackend)]).pipe(map8(([stat4, callerBackend]) => orElse(callerBackend, () => backend).pipe(flatMap((_) => _.register(path, stat4, options3)), getOrElse(() => watchNode(path, stat4, options3)))), unwrap5);
 var writeFile2 = (path, data, options3) => callback2((resume, signal) => {
   try {
     NFS.writeFile(path, data, {
@@ -39073,12 +39561,12 @@ var fetch = /* @__PURE__ */ make53((request3, url, signal, fiber3) => {
   }
   const fetch2 = getOrUndefined2(fiber3.context, Fetch);
   const options3 = getOrUndefined2(fiber3.context, RequestInit) ?? {};
-  let headers = options3.headers ? merge2(fromInput3(options3.headers), request3.headers) : request3.headers;
+  let headers = options3.headers ? merge3(fromInput3(options3.headers), request3.headers) : request3.headers;
   if (headers["content-length"]) {
     headers = remove7(headers, "content-length");
   }
   let uploadController;
-  const stopUpload = sync2(() => uploadController?.abort());
+  const stopUpload = sync3(() => uploadController?.abort());
   const send3 = (body) => map8(tryPromise2({
     try: () => {
       const init2 = {
@@ -39130,9 +39618,9 @@ var fetch = /* @__PURE__ */ make53((request3, url, signal, fiber3) => {
           uploadSignal.addEventListener("abort", onAbort, {
             once: true
           });
-          return sync2(() => uploadSignal.removeEventListener("abort", onAbort));
+          return sync3(() => uploadSignal.removeEventListener("abort", onAbort));
         });
-        return flatMap5(toReadableStreamEffect(interruptWhen2(request3.body.stream, stopped)), send3);
+        return flatMap6(toReadableStreamEffect(interruptWhen2(request3.body.stream, stopped)), send3);
       }
       if (fiber3.getRef(StreamBodyFallback) === "error") {
         return fail7(new HttpClientError({
@@ -39147,7 +39635,7 @@ var fetch = /* @__PURE__ */ make53((request3, url, signal, fiber3) => {
           request: request3,
           cause
         })
-      })), flatMap5(send3));
+      })), flatMap6(send3));
     }
   }
   return send3(void 0);
@@ -39208,7 +39696,7 @@ var layer6 = layer5;
 init_Effect();
 init_Layer();
 init_Stream();
-var pauseStdin = /* @__PURE__ */ sync2(() => {
+var pauseStdin = /* @__PURE__ */ sync3(() => {
   process.nextTick(() => {
     if (process.stdin.readableFlowing === null) {
       process.stdin.pause();
@@ -39216,10 +39704,10 @@ var pauseStdin = /* @__PURE__ */ sync2(() => {
   });
 });
 var layer7 = /* @__PURE__ */ succeed5(Stdio, /* @__PURE__ */ make46({
-  args: /* @__PURE__ */ sync2(() => process.argv.slice(2)),
-  stdinIsTerminal: /* @__PURE__ */ sync2(() => process.stdin.isTTY === true),
-  stdoutIsTerminal: /* @__PURE__ */ sync2(() => process.stdout.isTTY === true),
-  stderrIsTerminal: /* @__PURE__ */ sync2(() => process.stderr.isTTY === true),
+  args: /* @__PURE__ */ sync3(() => process.argv.slice(2)),
+  stdinIsTerminal: /* @__PURE__ */ sync3(() => process.stdin.isTTY === true),
+  stdoutIsTerminal: /* @__PURE__ */ sync3(() => process.stdout.isTTY === true),
+  stderrIsTerminal: /* @__PURE__ */ sync3(() => process.stderr.isTTY === true),
   stdout: (options3) => fromWritable({
     evaluate: () => process.stdout,
     onError: (cause) => systemError({
@@ -39240,7 +39728,7 @@ var layer7 = /* @__PURE__ */ succeed5(Stdio, /* @__PURE__ */ make46({
     }),
     endOnDone: options3?.endOnDone ?? false
   }),
-  stdin: /* @__PURE__ */ unwrap4(/* @__PURE__ */ as3(/* @__PURE__ */ addFinalizer3(() => pauseStdin), /* @__PURE__ */ fromReadable({
+  stdin: /* @__PURE__ */ unwrap5(/* @__PURE__ */ as3(/* @__PURE__ */ addFinalizer3(() => pauseStdin), /* @__PURE__ */ fromReadable({
     evaluate: () => process.stdin,
     onError: (cause) => systemError({
       module: "Stdio",
@@ -39285,9 +39773,9 @@ var make54 = /* @__PURE__ */ fnUntraced2(function* (shouldQuit = defaultShouldQu
     }
     return stdin;
   };
-  yield* addFinalizer3(() => sync2(() => stdin?.off("end", onStdinEnd)));
+  yield* addFinalizer3(() => sync3(() => stdin?.off("end", onStdinEnd)));
   const rlRef = yield* make40({
-    acquire: acquireRelease2(sync2(() => {
+    acquire: acquireRelease2(sync3(() => {
       const stdin2 = getStdin();
       const rl = readline.createInterface({
         input: stdin2,
@@ -39311,7 +39799,7 @@ var make54 = /* @__PURE__ */ fnUntraced2(function* (shouldQuit = defaultShouldQu
       rl,
       onClose,
       onLine
-    }) => sync2(() => {
+    }) => sync3(() => {
       readlineActive = false;
       rl.off("line", onLine);
       rl.off("close", onClose);
@@ -39322,7 +39810,7 @@ var make54 = /* @__PURE__ */ fnUntraced2(function* (shouldQuit = defaultShouldQu
     })),
     idleTimeToLive: "10 millis"
   });
-  const setRawMode = (enabled) => sync2(() => {
+  const setRawMode = (enabled) => sync3(() => {
     const stdin2 = getStdin();
     if (stdin2.isTTY) stdin2.setRawMode(enabled);
   });
@@ -39330,8 +39818,8 @@ var make54 = /* @__PURE__ */ fnUntraced2(function* (shouldQuit = defaultShouldQu
     acquire: acquireRelease2(setRawMode(true), () => setRawMode(false)),
     idleTimeToLive: "10 millis"
   });
-  const columns = sync2(() => process.stdout.columns ?? 0);
-  const rows = sync2(() => process.stdout.rows ?? 0);
+  const columns = sync3(() => process.stdout.columns ?? 0);
+  const rows = sync3(() => process.stdout.rows ?? 0);
   const size8 = gen3(function* () {
     const stdout = process.stdout;
     const queue = yield* sliding(1);
@@ -39339,7 +39827,7 @@ var make54 = /* @__PURE__ */ fnUntraced2(function* (shouldQuit = defaultShouldQu
       columns: stdout.columns ?? 0,
       rows: stdout.rows ?? 0
     });
-    yield* addFinalizer3(() => sync2(() => {
+    yield* addFinalizer3(() => sync3(() => {
       stdout.off("resize", onResize);
       endUnsafe(queue);
     }));
@@ -39371,7 +39859,7 @@ var make54 = /* @__PURE__ */ fnUntraced2(function* (shouldQuit = defaultShouldQu
       clearInterval(keepAlive);
       endUnsafe(queue);
     };
-    yield* addFinalizer3(() => sync2(() => {
+    yield* addFinalizer3(() => sync3(() => {
       clearInterval(keepAlive);
       stdin2.off("keypress", handleKeypress);
       stdin2.off("end", handleEnd);
@@ -39386,7 +39874,7 @@ var make54 = /* @__PURE__ */ fnUntraced2(function* (shouldQuit = defaultShouldQu
     }
     return queue;
   });
-  const readLine = suspend2(() => poll(lines2).pipe(flatMap5(match({
+  const readLine = suspend3(() => poll(lines2).pipe(flatMap6(match({
     onNone: () => scoped2(andThen3(get11(rlRef), take3(lines2))),
     onSome: succeed6
   })), mapError4(() => new QuitError({}))));
@@ -39429,18 +39917,18 @@ init_UrlParams();
 
 // packages/public-share/src/cli.ts
 import { mkdir as mkdir5, writeFile as writeFile5 } from "node:fs/promises";
-import { dirname as dirname5, join as join16, resolve as resolve8 } from "node:path";
+import { dirname as dirname5, join as join16, resolve as resolve9 } from "node:path";
 import { parseArgs } from "node:util";
 
 // packages/public-share/src/config.ts
 import { readFile as readFile4, stat as stat3 } from "node:fs/promises";
 import { homedir as homedir2 } from "node:os";
-import { dirname as dirname3, isAbsolute as isAbsolute2, join as join6, resolve as resolve5 } from "node:path";
+import { dirname as dirname3, isAbsolute as isAbsolute2, join as join6, resolve as resolve6 } from "node:path";
 
 // packages/public-share/src/ledger.ts
 import { chmod as chmod3, mkdir as mkdir2, readFile as readFile3, readdir, rename as rename3, rm as rm2, writeFile as writeFile3 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname as dirname2, join as join5, posix as posix2, resolve as resolve4, sep } from "node:path";
+import { dirname as dirname2, join as join5, posix as posix2, resolve as resolve5, sep } from "node:path";
 
 // packages/public-share/src/schema.ts
 var Message = { message: Schema_exports.String };
@@ -39629,11 +40117,11 @@ var defaultStateDir = (env = process.env) => env["PRESSBED_PUBLIC_STATE_DIR"] ||
   env["XDG_STATE_HOME"] || join5(env["HOME"] ?? homedir(), ".local", "state"),
   "pressbed-public"
 );
-var ledgerPath = (dir) => join5(dir, "ledger.json");
-var countersPath = (dir) => join5(dir, "counters.json");
-var envelopePath = (dir, shareId) => join5(dir, "envelopes", `${shareId}.json`);
-var publicDir = (dir, slug) => join5(dir, "public", slug);
-var siteDir = (dir) => join5(dir, "site");
+var ledgerPath = (dir2) => join5(dir2, "ledger.json");
+var countersPath = (dir2) => join5(dir2, "counters.json");
+var envelopePath = (dir2, shareId) => join5(dir2, "envelopes", `${shareId}.json`);
+var publicDir = (dir2, slug) => join5(dir2, "public", slug);
+var siteDir = (dir2) => join5(dir2, "site");
 var ensureDir = (path) => tryIo("A state folder could not be made.", async () => {
   await mkdir2(path, { recursive: true, mode: DIR_MODE });
   await chmod3(path, DIR_MODE);
@@ -39650,12 +40138,12 @@ var atomicWrite = (path, data, mode = FILE_MODE) => Effect_exports.gen(function*
     await rename3(temporary, path);
   }).pipe(Effect_exports.tapError(() => tryIo(message, () => rm2(temporary, { force: true }))));
 });
-var readJson = (path, schema2, fallback, invalid5) => tryIfPresent(
+var readJson = (path, schema2, fallback, invalid6) => tryIfPresent(
   () => readFile3(path, "utf8"),
   () => fail16("A state file could not be read.")
 ).pipe(
   Effect_exports.flatMap(
-    (text2) => text2 === void 0 ? Effect_exports.succeed(fallback) : Schema_exports.decodeUnknownEffect(schema2)(text2).pipe(Effect_exports.mapError(() => fail16(invalid5)))
+    (text2) => text2 === void 0 ? Effect_exports.succeed(fallback) : Schema_exports.decodeUnknownEffect(schema2)(text2).pipe(Effect_exports.mapError(() => fail16(invalid6)))
   )
 );
 var writeJson = (path, schema2, value3, what) => Schema_exports.encodeEffect(schema2)(value3).pipe(
@@ -39663,8 +40151,8 @@ var writeJson = (path, schema2, value3, what) => Schema_exports.encodeEffect(sch
   Effect_exports.flatMap((text2) => atomicWrite(path, `${text2}
 `))
 );
-var readLedger = (dir) => readJson(ledgerPath(dir), LedgerJson, EMPTY_LEDGER, "The ledger is not valid.");
-var writeLedger = (dir, ledger) => ensureDir(dir).pipe(Effect_exports.andThen(writeJson(ledgerPath(dir), LedgerJson, ledger, "ledger")));
+var readLedger = (dir2) => readJson(ledgerPath(dir2), LedgerJson, EMPTY_LEDGER, "The ledger is not valid.");
+var writeLedger = (dir2, ledger) => ensureDir(dir2).pipe(Effect_exports.andThen(writeJson(ledgerPath(dir2), LedgerJson, ledger, "ledger")));
 var upsertEntry = (ledger, entry) => ({
   ...ledger,
   entries: [...removeEntry(ledger, entry.shareId).entries, entry]
@@ -39679,32 +40167,32 @@ var Counters = Schema_exports.Struct({
   deployMonth: Schema_exports.optionalKey(Schema_exports.String),
   monthlyDeploys: Schema_exports.optionalKey(Schema_exports.Int)
 });
-var readCounters = (dir) => readJson(
-  countersPath(dir),
+var readCounters = (dir2) => readJson(
+  countersPath(dir2),
   Schema_exports.fromJsonString(Counters),
   { expiredSweptTotal: 0 },
   "The counters are not valid."
 );
-var writeCounters = (dir, counters) => atomicWrite(countersPath(dir), `${JSON.stringify(counters)}
+var writeCounters = (dir2, counters) => atomicWrite(countersPath(dir2), `${JSON.stringify(counters)}
 `);
 var checkWith = (pattern2, what) => (value3) => pattern2.test(value3) ? Effect_exports.void : Effect_exports.fail(fail16(`The ${what} is not valid.`));
 var checkShareId = checkWith(SHARE_ID_RE, "share id");
 var checkSlug = checkWith(PUBLIC_SLUG_RE, "slug");
-var writeEnvelope = (dir, envelope) => checkShareId(envelope.shareId).pipe(
+var writeEnvelope = (dir2, envelope) => checkShareId(envelope.shareId).pipe(
   Effect_exports.andThen(
-    writeJson(envelopePath(dir, envelope.shareId), PbEnvelopeJson, envelope, "envelope")
+    writeJson(envelopePath(dir2, envelope.shareId), PbEnvelopeJson, envelope, "envelope")
   )
 );
-var readEnvelope = (dir, shareId) => checkShareId(shareId).pipe(
+var readEnvelope = (dir2, shareId) => checkShareId(shareId).pipe(
   Effect_exports.andThen(
-    readJson(envelopePath(dir, shareId), PbEnvelopeJson, void 0, "An envelope is not valid.")
+    readJson(envelopePath(dir2, shareId), PbEnvelopeJson, void 0, "An envelope is not valid.")
   )
 );
-var removeEnvelope = (dir, shareId) => checkShareId(shareId).pipe(
+var removeEnvelope = (dir2, shareId) => checkShareId(shareId).pipe(
   Effect_exports.andThen(
     tryIo(
       "An envelope could not be removed.",
-      () => rm2(envelopePath(dir, shareId), { force: true })
+      () => rm2(envelopePath(dir2, shareId), { force: true })
     )
   )
 );
@@ -39717,7 +40205,7 @@ var readForActive = (ledger, mode, key5, read4) => Effect_exports.gen(function* 
   }
   return out2;
 });
-var readEnvelopesFor = (dir, ledger) => readForActive(ledger, "e2ee", "shareId", (shareId) => readEnvelope(dir, shareId));
+var readEnvelopesFor = (dir2, ledger) => readForActive(ledger, "e2ee", "shareId", (shareId) => readEnvelope(dir2, shareId));
 var swapFolder = (staging, target, message) => Effect_exports.gen(function* () {
   const old = `${target}.old`;
   yield* tryIo(message, () => rm2(old, { recursive: true, force: true }));
@@ -39731,9 +40219,9 @@ var swapFolder = (staging, target, message) => Effect_exports.gen(function* () {
   });
 });
 var safeRelative = (relative3) => !relative3.startsWith("/") && !relative3.includes("\\") && relative3.split("/").every((part) => part !== "" && part !== "." && part !== "..");
-var writePublicBundle = (dir, slug, files) => Effect_exports.gen(function* () {
+var writePublicBundle = (dir2, slug, files) => Effect_exports.gen(function* () {
   yield* checkSlug(slug);
-  const target = publicDir(dir, slug);
+  const target = publicDir(dir2, slug);
   const staging = `${target}.new-${process.pid}`;
   const message = "A bundle folder could not be written.";
   yield* tryIo(
@@ -39759,26 +40247,26 @@ var walk2 = async (root2, prefix = "") => {
   }
   return out2;
 };
-var readPublicBundle = (dir, slug) => checkSlug(slug).pipe(
+var readPublicBundle = (dir2, slug) => checkSlug(slug).pipe(
   Effect_exports.andThen(
     tryIfPresent(
-      () => walk2(publicDir(dir, slug)),
+      () => walk2(publicDir(dir2, slug)),
       () => fail16("A bundle folder could not be read.")
     )
   )
 );
-var removePublicBundle = (dir, slug) => checkSlug(slug).pipe(
+var removePublicBundle = (dir2, slug) => checkSlug(slug).pipe(
   Effect_exports.andThen(() => {
-    const target = resolve4(publicDir(dir, slug));
+    const target = resolve5(publicDir(dir2, slug));
     const message = "A bundle folder could not be removed.";
-    return target.startsWith(resolve4(dir) + sep) ? tryIo(message, () => rm2(target, { recursive: true, force: true })) : Effect_exports.fail(fail16(message));
+    return target.startsWith(resolve5(dir2) + sep) ? tryIo(message, () => rm2(target, { recursive: true, force: true })) : Effect_exports.fail(fail16(message));
   })
 );
-var readBundlesFor = (dir, ledger) => readForActive(ledger, "public", "slug", (slug) => readPublicBundle(dir, slug));
+var readBundlesFor = (dir2, ledger) => readForActive(ledger, "public", "slug", (slug) => readPublicBundle(dir2, slug));
 var DEFAULT_PROM_PREFIX = "pressbed_public_";
 var PROM_PREFIX_PATTERN = /^[a-z][a-z0-9_]*_$/u;
 var renderMetrics = (input) => {
-  const count = (...statuses) => input.ledger.entries.filter((entry) => statuses.includes(entry.status)).length;
+  const count2 = (...statuses) => input.ledger.entries.filter((entry) => statuses.includes(entry.status)).length;
   const prefix = input.prefix ?? DEFAULT_PROM_PREFIX;
   const rows = [
     ["sweep_success", "gauge", "1 when the last sweep finished without error.", +input.success],
@@ -39788,12 +40276,12 @@ var renderMetrics = (input) => {
       "Unix time of the last sweep.",
       Math.trunc(input.timestampSeconds)
     ],
-    ["active_shares", "gauge", "Shares that are live.", count("active")],
+    ["active_shares", "gauge", "Shares that are live.", count2("active")],
     [
       "tombstones",
       "gauge",
       "Shares that are revoked but not yet dropped.",
-      count("revoking", "tombstoned")
+      count2("revoking", "tombstoned")
     ],
     [
       "expired_swept_total",
@@ -39820,7 +40308,7 @@ var defaultConfigPath = (env = process.env) => join6(
 );
 var expandHome = (path, env) => path === "~" || path.startsWith("~/") ? join6(env["HOME"] ?? homedir2(), path.slice(1)) : path;
 var loadConfig = (explicitPath, env = process.env) => {
-  const path = resolve5(
+  const path = resolve6(
     expandHome(explicitPath ?? env["PRESSBED_PUBLIC_CONFIG"] ?? defaultConfigPath(env), env)
   );
   return Effect_exports.tryPromise({
@@ -39842,10 +40330,10 @@ var configPath = (loaded, value3, env = process.env) => {
 var nonEmpty = (value3) => value3 === void 0 || value3.trim() === "" ? void 0 : value3.trim();
 var readPrivateFile = (path, what) => Effect_exports.gen(function* () {
   const unreadable = () => fail17(`The ${what} file cannot be read.`);
-  const info = yield* tryIfPresent(() => stat3(path), unreadable);
-  if (info === void 0) return void 0;
-  if (!info.isFile()) return yield* unreadable();
-  if ((info.mode & 63) !== 0) {
+  const info2 = yield* tryIfPresent(() => stat3(path), unreadable);
+  if (info2 === void 0) return void 0;
+  if (!info2.isFile()) return yield* unreadable();
+  if ((info2.mode & 63) !== 0) {
     return yield* fail17(`The ${what} file must have mode 0600. Run: chmod 600 ${path}`);
   }
   return nonEmpty(
@@ -40522,8 +41010,8 @@ var Preprocessor = class {
       this._err(ERR.noncharacterInInputStream);
     }
   }
-  retreat(count) {
-    this.pos -= count;
+  retreat(count2) {
+    this.pos -= count2;
     while (this.pos < this.lastGapPos) {
       this.lastGapPos = this.gapStack.pop();
       this.pos--;
@@ -40707,11 +41195,11 @@ var CHAR_LOWER_A = 97;
 var CHAR_LOWER_X = 120;
 var CHAR_UPPER_A = 65;
 var TO_LOWER_BIT = 32;
-function isNumber2(code) {
+function isNumber3(code) {
   return code - CHAR_ZERO >>> 0 <= 9;
 }
 function isAlphaNumeric(code) {
-  return isNumber2(code) || (code | TO_LOWER_BIT) - CHAR_LOWER_A >>> 0 <= 25;
+  return isNumber3(code) || (code | TO_LOWER_BIT) - CHAR_LOWER_A >>> 0 <= 25;
 }
 function isEntityInAttributeInvalidEnd(code) {
   return code === CHAR_EQUALS || isAlphaNumeric(code);
@@ -42025,9 +42513,9 @@ var Tokenizer = class {
     this.consumedAfterSnapshot++;
     return this.preprocessor.advance();
   }
-  _advanceBy(count) {
-    this.consumedAfterSnapshot += count;
-    for (let i = 0; i < count; i++) {
+  _advanceBy(count2) {
+    this.consumedAfterSnapshot += count2;
+    for (let i = 0; i < count2; i++) {
       this.preprocessor.advance();
     }
   }
@@ -45201,12 +45689,12 @@ var FormattingElementList = class {
   pushElement(element, token2) {
     if (this.index === null) {
       let oldest = null;
-      let count = 0;
+      let count2 = 0;
       for (let entry = this.newest; entry !== null && entry.type === EntryType.Element; entry = entry.older) {
         oldest = entry;
-        count++;
+        count2++;
       }
-      if (count >= NOAH_ARK_CAPACITY) {
+      if (count2 >= NOAH_ARK_CAPACITY) {
         this.index = { arks: /* @__PURE__ */ new Map(), tagNames: /* @__PURE__ */ new Map() };
         for (let entry = oldest; entry !== null && entry.type === EntryType.Element; entry = entry.newer) {
           this._addToIndex(this.index, entry);
@@ -46428,10 +46916,10 @@ var Parser = class {
       };
     }
     if (tableIdx !== -1) {
-      const table = openElements.items[tableIdx];
-      const parent = this.treeAdapter.getParentNode(table);
+      const table2 = openElements.items[tableIdx];
+      const parent = this.treeAdapter.getParentNode(table2);
       if (parent) {
-        return { parent, beforeElement: table };
+        return { parent, beforeElement: table2 };
       }
       return { parent: openElements.items[openElements.slotBelow(tableIdx)], beforeElement: null };
     }
@@ -49036,11 +49524,11 @@ var paletteCache;
 var primitivesCache;
 var loadPalettes = () => {
   if (paletteCache !== void 0) return paletteCache;
-  const dir = join7(UI_DIR, "palettes");
+  const dir2 = join7(UI_DIR, "palettes");
   const out2 = /* @__PURE__ */ new Map();
-  for (const name of listDir(dir)) {
+  for (const name of listDir(dir2)) {
     if (!name.endsWith(".json")) continue;
-    const doc = decodePalette(readText(join7(dir, name)));
+    const doc = decodePalette(readText(join7(dir2, name)));
     out2.set(doc.id, doc);
   }
   paletteCache = out2;
@@ -49493,7 +49981,7 @@ var ACCENT_KEYS = [
   "accent-border",
   "ring"
 ];
-var range4 = (count) => Array.from({ length: count }, (_, i) => i);
+var range4 = (count2) => Array.from({ length: count2 }, (_, i) => i);
 var CHART_KEYS = range4(CHART_SLOTS).map((i) => `chart-${i + 1}`);
 var VIZ_KEYS = [
   ...CHART_KEYS,
@@ -49841,10 +50329,10 @@ var replaceCharref = (body) => {
 var CHARREF = /&(#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[^\t\n\f <&#;]{1,32};?)/gu;
 var unescape = (text2) => text2.includes("&") ? text2.replace(CHARREF, (_all, body) => replaceCharref(body)) : text2;
 var ATTR_CHARREF = /&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*)[;=]?/g;
-var unescapeAttrValue = (value3) => value3.replace(ATTR_CHARREF, (ref2) => {
-  if (ref2.startsWith("&#")) return unescape(ref2);
-  if (!ref2.endsWith("=") && HTML5_ENTITIES.has(ref2.slice(1))) return unescape(ref2);
-  return ref2;
+var unescapeAttrValue = (value3) => value3.replace(ATTR_CHARREF, (ref3) => {
+  if (ref3.startsWith("&#")) return unescape(ref3);
+  if (!ref3.endsWith("=") && HTML5_ENTITIES.has(ref3.slice(1))) return unescape(ref3);
+  return ref3;
 });
 var INTERESTING_NORMAL = /[&<]/g;
 var INCOMPLETE = /&[a-zA-Z#]/y;
@@ -49953,13 +50441,13 @@ var HtmlParser = class {
   }
   updatepos(i, j) {
     if (i >= j) return j;
-    const span2 = this.rawdata.slice(i, j);
-    const last2 = span2.lastIndexOf("\n");
+    const span3 = this.rawdata.slice(i, j);
+    const last2 = span3.lastIndexOf("\n");
     if (last2 >= 0) {
-      this.lineno += span2.split("\n").length - 1;
-      this.offset = codePointLength(span2.slice(last2 + 1));
+      this.lineno += span3.split("\n").length - 1;
+      this.offset = codePointLength(span3.slice(last2 + 1));
     } else {
-      this.offset += codePointLength(span2);
+      this.offset += codePointLength(span3);
     }
     return j;
   }
@@ -50389,7 +50877,7 @@ var modifier = (kind, value3, warnings) => {
   return void 0;
 };
 var attrSelector = (kind, value3) => `[data-ui-${kind}="${value3}"${kind === "seed" ? " i" : ""}]`;
-var resolve6 = (ctx2) => {
+var resolve7 = (ctx2) => {
   const [kind, value3] = ctx2;
   if (kind === "theme") {
     const [ident, pinned] = Option_exports.getOrThrow(resolveTheme(value3));
@@ -50641,7 +51129,7 @@ var Composer = class {
   /** Return (kind, ident, pinned, scope prelude) for a context key. */
   ctx(ctx2) {
     const key5 = ctx2 === ROOT ? this.rootCtx : ctx2;
-    const [kind, ident, pinned] = resolve6(key5);
+    const [kind, ident, pinned] = resolve7(key5);
     const sel = ctx2 === ROOT ? void 0 : `${attrSelector(ctx2[0], ctx2[1])}:not(:root)`;
     return [kind, ident, pinned, sel];
   }
@@ -51111,10 +51599,10 @@ var CHARTISH_RE = pyRegex(R`<text\b|data-series|role\s*=\s*["']img`, "i");
 var NOT_NEWLINE_RE = /[^\n]/gu;
 var blank = (text2) => text2.replace(NOT_NEWLINE_RE, " ");
 var lineOf = (text2, offset) => {
-  let count = 1;
+  let count2 = 1;
   for (let i = text2.indexOf("\n"); i !== -1 && i < offset; i = text2.indexOf("\n", i + 1))
-    count += 1;
-  return count;
+    count2 += 1;
+  return count2;
 };
 var issue = (code, message, fix, line2) => ({
   code,
@@ -51442,7 +51930,7 @@ var parseHextets = (text2) => {
   }
   const halves = body.split("::");
   if (halves.length > 2) return void 0;
-  const groups = (part) => part === "" ? [] : part.split(":").map((group2) => Number.parseInt(group2, 16));
+  const groups = (part) => part === "" ? [] : part.split(":").map((group3) => Number.parseInt(group3, 16));
   const head6 = groups(halves[0] ?? "");
   if (halves.length === 1) return head6.length === 8 ? head6 : void 0;
   const rest = groups(halves[1] ?? "");
@@ -51678,7 +52166,7 @@ var compareCodePoints = (a, b) => {
 };
 var sortedCodePoints = (values4) => [...values4].sort(compareCodePoints);
 var hasLoneSurrogate = (text2) => new RegExp("\\p{Surrogate}", "u").test(text2);
-var codePointSlice = (text2, count) => Array.from(text2).slice(0, count).join("");
+var codePointSlice = (text2, count2) => Array.from(text2).slice(0, count2).join("");
 var PERCENT_RUN = /(?:%[0-9A-Fa-f]{2})+/g;
 var utf82 = new TextDecoder("utf-8", { fatal: false, ignoreBOM: true });
 var pyUnquote = (text2) => {
@@ -51753,9 +52241,9 @@ var stripCssComments = (value3) => {
   let quote3 = void 0;
   while (index2 < value3.length) {
     const ch = value3.charAt(index2);
-    let span2 = 1;
+    let span3 = 1;
     if (ch === "\\" && index2 + 1 < value3.length) {
-      span2 = value3.slice(index2 + 1, index2 + 3) === "\r\n" ? 3 : 2;
+      span3 = value3.slice(index2 + 1, index2 + 3) === "\r\n" ? 3 : 2;
     } else if (quote3 !== void 0) {
       quote3 = "\n\r\f".includes(ch) || ch === quote3 ? void 0 : quote3;
     } else if (ch === '"' || ch === "'") {
@@ -51765,14 +52253,14 @@ var stripCssComments = (value3) => {
       index2 = end3 === -1 ? value3.length : end3 + 2;
       continue;
     }
-    out2.push(value3.slice(index2, index2 + span2));
-    index2 += span2;
+    out2.push(value3.slice(index2, index2 + span3));
+    index2 += span3;
   }
   return out2.join("");
 };
 var firstGroup = (match10) => {
-  for (const group2 of match10.slice(1)) {
-    if (Predicate_exports.isNotUndefined(group2)) return group2;
+  for (const group3 of match10.slice(1)) {
+    if (Predicate_exports.isNotUndefined(group3)) return group3;
   }
   return "";
 };
@@ -51913,10 +52401,10 @@ var IssueList = class {
 var formatIssue2 = (issue2) => {
   const location2 = Predicate_exports.isNotUndefined(issue2.line) && issue2.line > 0 ? `line ${issue2.line}:${issue2.column ?? 0}` : void 0;
   const where = [issue2.path, location2].filter((part) => Predicate_exports.isNotUndefined(part) && part !== "").join(" ");
-  const count = issue2.count > 1 ? ` (${issue2.count} places)` : "";
+  const count2 = issue2.count > 1 ? ` (${issue2.count} places)` : "";
   const fix = Predicate_exports.isNotUndefined(issue2.fix) && issue2.fix !== "" ? ` Fix: ${issue2.fix}` : "";
   const prefix = where === "" ? "" : `${where}: `;
-  return `${prefix}${issue2.message}${count}${fix}`;
+  return `${prefix}${issue2.message}${count2}${fix}`;
 };
 
 // packages/core/src/html-parse5.ts
@@ -52284,7 +52772,7 @@ var HtmlValidator = class _HtmlValidator extends HtmlParser {
     if (!TABLE_CELL_CLOSERS.has(tagLower) || !this.inTable()) return true;
     this.clearTableContext(tagLower);
     const cell = tagLower === "td" || tagLower === "th";
-    const needsBody = (cell || tagLower === "tr") && ![...TABLE_ROW_GROUPS].some((group2) => this.inTableScope(group2));
+    const needsBody = (cell || tagLower === "tr") && ![...TABLE_ROW_GROUPS].some((group3) => this.inTableScope(group3));
     if (needsBody && !this.pushTag("tbody", "html")) return false;
     return !cell || this.inTableScope("tr") || this.pushTag("tr", "html");
   }
@@ -52436,11 +52924,11 @@ var HtmlValidator = class _HtmlValidator extends HtmlParser {
       pos
     });
   }
-  warnIfLocal(ref2, pos) {
-    if (isLocalReference(ref2)) {
+  warnIfLocal(ref3, pos) {
+    if (isLocalReference(ref3)) {
       this.issues.warning(
         "relative-asset",
-        `"${ref2}" will not load. Pressbed only hosts HTML pages.`,
+        `"${ref3}" will not load. Pressbed only hosts HTML pages.`,
         {
           fix: "Host the file over https, or inline it as a data: URL.",
           pos
@@ -52527,8 +53015,8 @@ var HtmlValidator = class _HtmlValidator extends HtmlParser {
     }
     if (EMBED_SRC_TAGS.has(tag2)) {
       for (const attrName of ["src", "poster"]) {
-        for (const ref2 of values4(attrName)) {
-          const cleaned = pyStrip(ref2);
+        for (const ref3 of values4(attrName)) {
+          const cleaned = pyStrip(ref3);
           if (cleaned !== "") {
             this.recordExternalHost(cleaned);
             if (!hasUnsafeScheme(cleaned)) {
@@ -53095,14 +53583,14 @@ var auditRowProblem = (row) => {
   const targetId = String(row["target_id"]);
   const hashed = targetType === "principal";
   const isCount = (v) => auditCount(v) === v;
-  const isBoolean3 = (v) => typeof v === "boolean";
+  const isBoolean4 = (v) => typeof v === "boolean";
   const inSet = (values4) => (v) => typeof v === "string" && values4().has(v);
   const detail = {
     "client.address": (v) => normalizeIp(v) === v,
     auth_method: oneOf(AUDIT_METHODS),
     reason: oneOf(AUDIT_REASONS),
     action: oneOf(AUDIT_ACTIONS),
-    created: isBoolean3,
+    created: isBoolean4,
     draft_version: isCount,
     visibility: oneOf(VISIBILITIES),
     workspace: (v) => auditKeep(v) === v,
@@ -53118,10 +53606,10 @@ var auditRowProblem = (row) => {
     ui_viz: inSet(uiViz),
     ui_css_bytes: isCount,
     custom_css_bytes: isCount,
-    has_dark_mode: isBoolean3,
+    has_dark_mode: isBoolean4,
     share_mode: oneOf(AUDIT_SHARE_MODES),
     share_host: oneOf(AUDIT_SHARE_HOSTS),
-    passphrase_protected: isBoolean3
+    passphrase_protected: isBoolean4
   };
   for (const key5 of AUDIT_DETAIL_KEYS) {
     const check3 = detail[key5];
@@ -53849,8 +54337,8 @@ var fenceOpening = (line2) => {
   const rest = match10?.[2];
   if (Predicate_exports.isUndefined(run10) || Predicate_exports.isUndefined(rest)) return Option_exports.none();
   if (run10.startsWith("`") && rest.includes("`")) return Option_exports.none();
-  const info = pyStrip(rest);
-  const first = info === "" ? "" : info.split(WHITESPACE_RUN)[0] ?? "";
+  const info2 = pyStrip(rest);
+  const first = info2 === "" ? "" : info2.split(WHITESPACE_RUN)[0] ?? "";
   return Option_exports.some({
     marker: run10.charAt(0),
     length: run10.length,
@@ -53958,9 +54446,9 @@ var markdownToBody = (markdown, brief2 = false, quoteDepth = 0) => {
       out2.push(`<pre><code${classAttribute}>${htmlEscape(codeLines.join(""))}</code></pre>`);
       continue;
     }
-    const table = startsTable(lines2, index2);
-    if (Option_exports.isSome(table)) {
-      const { headers, aligns } = table.value;
+    const table2 = startsTable(lines2, index2);
+    if (Option_exports.isSome(table2)) {
+      const { headers, aligns } = table2.value;
       index2 += 2;
       const rows = [];
       while (index2 < lines2.length && pyStrip(at2(index2)) !== "" && at2(index2).includes("|")) {
@@ -54041,7 +54529,7 @@ ${markdownToBody(quoted2.join("\n"), brief2, quoteDepth + 1)}
   return out2.join("\n");
 };
 var TITLE_LINE = pyRegex("^#\\s+(.+)$", "s");
-var codePointSlice2 = (text2, count) => Array.from(text2).slice(0, count).join("");
+var codePointSlice2 = (text2, count2) => Array.from(text2).slice(0, count2).join("");
 var LEADING_DOTS = /^\.+/;
 var pathStem = (path) => {
   const parts2 = path.split("/").filter((part) => part !== "" && part !== ".");
@@ -54390,26 +54878,26 @@ var briefToBody = (content) => Effect_exports.gen(function* () {
   const intro = markdownToBody(preamble.join("\n"), true);
   if (intro !== "") out2.push(intro);
   if (sections.length >= 2) out2.push(runOfShow(sections, topics, length3, longForm));
-  let count = 0;
+  let count2 = 0;
   for (const section of sections) {
     const head6 = [];
     if (Predicate_exports.isNotUndefined(section.locator)) {
-      count += 1;
-      head6.push(`<span class="n">${two(count)}</span>`);
+      count2 += 1;
+      head6.push(`<span class="n">${two(count2)}</span>`);
     }
     head6.push(`<h2>${inline(section.heading)}</h2>`);
     if (Predicate_exports.isNotUndefined(section.seconds)) {
-      let span2 = stamp(section.seconds, longForm);
-      if (Predicate_exports.isNotUndefined(section.end)) span2 += `\u2013${stamp(section.end, longForm)}`;
+      let span3 = stamp(section.seconds, longForm);
+      if (Predicate_exports.isNotUndefined(section.end)) span3 += `\u2013${stamp(section.end, longForm)}`;
       if (Predicate_exports.isNotUndefined(source)) {
         const href = htmlEscape(
           Option_exports.getOrElse(deepLink(source, section.seconds), () => source)
         );
         head6.push(
-          `<a class="time" href="${href}" target="_blank" rel="noopener noreferrer" title="Open the source at ${stamp(section.seconds, longForm)}">${span2}</a>`
+          `<a class="time" href="${href}" target="_blank" rel="noopener noreferrer" title="Open the source at ${stamp(section.seconds, longForm)}">${span3}</a>`
         );
       } else {
-        head6.push(`<span class="time">${span2}</span>`);
+        head6.push(`<span class="time">${span3}</span>`);
       }
     } else if (Predicate_exports.isNotUndefined(section.locator)) {
       head6.push(`<span class="time">${plain(section.locator)}</span>`);
@@ -54493,7 +54981,7 @@ var jsonAsset = (path) => readAsset(path).pipe(
 );
 var isFile2 = (path) => statSync(path, { throwIfNoEntry: false })?.isFile() === true;
 var isDirectory = (path) => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
-var jsonNames = (dir) => readdirSync2(dir).filter((name) => name.endsWith(".json")).sort();
+var jsonNames = (dir2) => readdirSync2(dir2).filter((name) => name.endsWith(".json")).sort();
 var rawPresetCache;
 var rawPresets = () => {
   if (Predicate_exports.isNotUndefined(rawPresetCache)) return rawPresetCache;
@@ -55144,8 +55632,8 @@ var cleanUrlOf = (outPath) => {
 };
 var dirOf = (path) => path.slice(0, Math.max(path.lastIndexOf("/"), 0));
 var segments = (path) => path.split("/").filter((part) => part !== "");
-var normalizeJoin = (dir, relative3) => {
-  const parts2 = segments(dir);
+var normalizeJoin = (dir2, relative3) => {
+  const parts2 = segments(dir2);
   for (const part of segments(relative3)) {
     if (part !== "..") {
       if (part !== ".") parts2.push(part);
@@ -55283,7 +55771,7 @@ var preparePublicPages = (doc, options3 = {}) => Effect_exports.gen(function* ()
 
 // packages/public-share/src/open.ts
 import { mkdir as mkdir3, readFile as readFile5 } from "node:fs/promises";
-import { join as join13, resolve as resolve7, sep as sep2 } from "node:path";
+import { join as join13, resolve as resolve8, sep as sep2 } from "node:path";
 var usage = (message) => new UsageError({ message });
 var MAX_PAGE_BYTES = 32 * 1024 * 1024;
 var ENVELOPE_RE = /<script type="application\/json" id="pb-envelope">([\s\S]*?)<\/script>/u;
@@ -55302,7 +55790,7 @@ var extractEnvelope = (html) => Effect_exports.fromNullishOr(ENVELOPE_RE.exec(ht
 var parseTarget = (value3) => Effect_exports.gen(function* () {
   const raw2 = value3.trim();
   if (!raw2.includes("://"))
-    return { kind: "file", location: resolve7(raw2), key: void 0 };
+    return { kind: "file", location: resolve8(raw2), key: void 0 };
   const url = yield* Effect_exports.try({
     try: () => new URL(raw2),
     catch: () => usage("The share URL is not valid.")
@@ -55356,15 +55844,15 @@ var openShare = (input) => Effect_exports.gen(function* () {
   });
   return { shareId: envelope.shareId, expiresAt: envelope.expiresAt, archive };
 });
-var writeArchive = (dir, archive) => Effect_exports.gen(function* () {
-  const root2 = resolve7(dir);
+var writeArchive = (dir2, archive) => Effect_exports.gen(function* () {
+  const root2 = resolve8(dir2);
   const written = [];
   yield* Effect_exports.tryPromise({
     try: () => mkdir3(root2, { recursive: true, mode: 448 }),
     catch: () => usage("The output folder cannot be made.")
   });
   for (const [path, html] of Object.entries(archive.pages)) {
-    const target = resolve7(join13(root2, path));
+    const target = resolve8(join13(root2, path));
     if (!target.startsWith(root2 + sep2))
       return yield* usage("An archive page path leaves the output folder.");
     yield* atomicWrite(target, html, 384).pipe(
@@ -56578,14 +57066,14 @@ var chunkOutput = (input, chunkIndex) => {
     flags: (blocks === 1 ? CHUNK_START : 0) | CHUNK_END
   };
 };
-var subtree = (input, from, count) => {
-  if (count === 1) return chunkOutput(input, from);
-  const left = 2 ** (31 - Math.clz32(count - 1));
+var subtree = (input, from, count2) => {
+  if (count2 === 1) return chunkOutput(input, from);
+  const left = 2 ** (31 - Math.clz32(count2 - 1));
   return {
     cv: IV,
     block: Uint32Array.of(
       ...chainingValue(subtree(input, from, left)),
-      ...chainingValue(subtree(input, from + left, count - left))
+      ...chainingValue(subtree(input, from + left, count2 - left))
     ),
     blockLen: BLOCK_LEN2,
     counter: 0,
@@ -56887,10 +57375,10 @@ var viewOf = (bytes2) => new DataView(bytes2.buffer, bytes2.byteOffset, bytes2.b
 var readSdf = (text2) => {
   const bytes2 = inflateBase64(text2);
   const view = viewOf(bytes2);
-  const count = view.getUint16(2, true);
+  const count2 = view.getUint16(2, true);
   const glyphs = /* @__PURE__ */ new Map();
-  const base = 4 + count * 16;
-  for (let index2 = 0; index2 < count; index2++) {
+  const base = 4 + count2 * 16;
+  for (let index2 = 0; index2 < count2; index2++) {
     const at2 = 4 + index2 * 16;
     glyphs.set(view.getUint16(at2, true), {
       advance: view.getUint16(at2 + 2, true),
@@ -56908,17 +57396,17 @@ var geistMono = lazy(() => readSdf(GEIST_MONO_ATLAS_BASE64));
 var openmonoBold = lazy(() => readSdf(OPENMONO_BOLD_ATLAS_BASE64));
 var unifont = lazy(() => {
   const bytes2 = inflateBase64(UNIFONT_ATLAS_BASE64);
-  const count = viewOf(bytes2).getUint16(0, true);
-  const codePoints2 = new Uint16Array(bytes2.slice(2, 2 + count * 2).buffer);
-  const widths = bytes2.slice(2 + count * 2, 2 + count * 3);
-  const offsets = new Uint32Array(count + 1);
-  const base = 2 + count * 3;
+  const count2 = viewOf(bytes2).getUint16(0, true);
+  const codePoints2 = new Uint16Array(bytes2.slice(2, 2 + count2 * 2).buffer);
+  const widths = bytes2.slice(2 + count2 * 2, 2 + count2 * 3);
+  const offsets = new Uint32Array(count2 + 1);
+  const base = 2 + count2 * 3;
   let at2 = base;
-  for (let index2 = 0; index2 < count; index2++) {
+  for (let index2 = 0; index2 < count2; index2++) {
     offsets[index2] = at2;
     at2 += (widths[index2] ?? 8) * 2;
   }
-  offsets[count] = at2;
+  offsets[count2] = at2;
   return { codePoints: codePoints2, widths, offsets, data: bytes2 };
 });
 var unifontIndex = (atlas, codePoint) => {
@@ -56937,13 +57425,13 @@ var emoji = lazy(() => {
   const bytes2 = inflateBase64(EMOJI_ATLAS_BASE64);
   const view = viewOf(bytes2);
   const size8 = bytes2[0] ?? 48;
-  const count = view.getUint16(1, true);
+  const count2 = view.getUint16(1, true);
   const paletteLength = view.getUint16(3, true);
   const keys5 = /* @__PURE__ */ new Map();
-  for (let index2 = 0; index2 < count; index2++) {
+  for (let index2 = 0; index2 < count2; index2++) {
     keys5.set(view.getUint32(5 + index2 * 8, true), index2);
   }
-  const paletteAt = 5 + count * 8;
+  const paletteAt = 5 + count2 * 8;
   const indexBase = paletteAt + paletteLength * 3;
   return {
     size: size8,
@@ -56951,7 +57439,7 @@ var emoji = lazy(() => {
     palette: bytes2.subarray(paletteAt, indexBase),
     indexes: bytes2,
     indexBase,
-    alphaBase: indexBase + count * size8 * size8
+    alphaBase: indexBase + count2 * size8 * size8
   };
 });
 var arabicShapes = lazy(() => {
@@ -57450,12 +57938,12 @@ var drawEmoji = (surface, atlas, index2, penX, baseline, size8) => {
       let red2 = 0;
       let green2 = 0;
       let blue = 0;
-      for (const [tap6, weight] of taps) {
-        const part = tap6[0] * weight;
+      for (const [tap7, weight] of taps) {
+        const part = tap7[0] * weight;
         alpha += part;
-        red2 += tap6[1] * part;
-        green2 += tap6[2] * part;
-        blue += tap6[3] * part;
+        red2 += tap7[1] * part;
+        green2 += tap7[2] * part;
+        blue += tap7[3] * part;
       }
       if (alpha <= 0) continue;
       const mixed = [
@@ -57467,13 +57955,13 @@ var drawEmoji = (surface, atlas, index2, penX, baseline, size8) => {
     }
   }
 };
-var drawGlyph = (surface, ref2, penX, baseline, size8, color, embolden) => {
-  if (ref2.kind === "sdf") {
-    drawSdfGlyph(surface, ref2.atlas, ref2.glyph, penX, baseline, size8, color, embolden);
-  } else if (ref2.kind === "bitmap") {
-    drawBitmapGlyph(surface, unifont(), ref2.index, penX, baseline, size8, color);
-  } else if (ref2.kind === "emoji") {
-    drawEmoji(surface, emoji(), ref2.index, penX, baseline, size8);
+var drawGlyph = (surface, ref3, penX, baseline, size8, color, embolden) => {
+  if (ref3.kind === "sdf") {
+    drawSdfGlyph(surface, ref3.atlas, ref3.glyph, penX, baseline, size8, color, embolden);
+  } else if (ref3.kind === "bitmap") {
+    drawBitmapGlyph(surface, unifont(), ref3.index, penX, baseline, size8, color);
+  } else if (ref3.kind === "emoji") {
+    drawEmoji(surface, emoji(), ref3.index, penX, baseline, size8);
   }
 };
 var encodePng = (surface) => encodePixels(surface.width, surface.height, surface.pixels, 2);
@@ -58257,15 +58745,15 @@ var parseExtraRules = (text2) => decodeExtraRules(text2).pipe(
   Effect_exports.mapError(() => blockedBy("The scanner rules file is not valid.")),
   Effect_exports.flatMap(
     (file2) => Effect_exports.forEach(file2.rules, (rule2) => {
-      const invalid5 = blockedBy(`The scanner rule ${rule2.id} is not a valid pattern.`);
+      const invalid6 = blockedBy(`The scanner rule ${rule2.id} is not a valid pattern.`);
       const source = rule2.literal === void 0 ? rule2.pattern : escapeRegExp2(rule2.literal);
-      return rule2.pattern !== void 0 && rule2.literal !== void 0 || source === void 0 ? Effect_exports.fail(invalid5) : Effect_exports.try({
+      return rule2.pattern !== void 0 && rule2.literal !== void 0 || source === void 0 ? Effect_exports.fail(invalid6) : Effect_exports.try({
         try: () => ({
           id: rule2.id,
           kind: rule2.kind,
           pattern: new RegExp(source, rule2.flags === "i" ? "gui" : "gu")
         }),
-        catch: () => invalid5
+        catch: () => invalid6
       });
     })
   )
@@ -58435,8 +58923,8 @@ var planSite = (inputs) => Effect_exports.gen(function* () {
   }
   return files;
 });
-var writeSite = (dir, files) => {
-  const staging = `${dir}.new-${process.pid}`;
+var writeSite = (dir2, files) => {
+  const staging = `${dir2}.new-${process.pid}`;
   const message = "The site folder could not be written.";
   return Effect_exports.tryPromise({
     try: async () => {
@@ -58448,7 +58936,7 @@ var writeSite = (dir, files) => {
       }
     },
     catch: () => ledgerFail(message)
-  }).pipe(Effect_exports.andThen(swapFolder(staging, dir, message)));
+  }).pipe(Effect_exports.andThen(swapFolder(staging, dir2, message)));
 };
 
 // packages/public-share/src/ops.ts
@@ -58726,9 +59214,9 @@ var revokeEntries = (ops, ledger, owned) => Effect_exports.gen(function* () {
   yield* Effect_exports.forEach(starting, (entry) => forget(ops.stateDir, entry));
   return (yield* settle(ops, revoking, starting.length > 0)).ledger;
 });
-var revoke = (ops, ref2) => Effect_exports.gen(function* () {
+var revoke = (ops, ref3) => Effect_exports.gen(function* () {
   const ledger = yield* readLedger(ops.stateDir);
-  const entry = ledger.entries.find((item) => item.shareId === ref2 || holdsSlug(ref2)(item));
+  const entry = ledger.entries.find((item) => item.shareId === ref3 || holdsSlug(ref3)(item));
   if (entry === void 0) return yield* usage2("No share matches that id or slug.");
   return statusIn(yield* revokeEntries(ops, ledger, [entry]), entry);
 });
@@ -58761,14 +59249,14 @@ var sweep = (ops, promFile, promPrefix = DEFAULT_PROM_PREFIX) => {
     }
     const done5 = yield* settle(ops, ledger, changed);
     const { expiredSweptTotal } = yield* readCounters(ops.stateDir);
-    const count = (...statuses) => done5.ledger.entries.filter((entry) => statuses.includes(entry.status)).length;
+    const count2 = (...statuses) => done5.ledger.entries.filter((entry) => statuses.includes(entry.status)).length;
     return {
       expired: due.length,
       dropped: aged.length,
       pending: done5.pending,
-      active: count("active"),
+      active: count2("active"),
       // Shares whose paths still carry inert bytes.
-      tombstones: count("revoking", "tombstoned"),
+      tombstones: count2("revoking", "tombstoned"),
       expiredSweptTotal,
       ledger: done5.ledger
     };
@@ -58851,7 +59339,7 @@ var tryFs = (run10, error2) => Effect_exports.tryPromise({ try: run10, catch: er
 var readPage = (path, relative3) => {
   const unreadable = () => fail22(`The file ${relative3} cannot be read, or it is larger than 5 MiB.`);
   return tryFs(() => lstat3(path), unreadable).pipe(
-    Effect_exports.filterOrFail((info) => info.isFile() && info.size <= MAX_SOURCE_BYTES, unreadable),
+    Effect_exports.filterOrFail((info2) => info2.isFile() && info2.size <= MAX_SOURCE_BYTES, unreadable),
     Effect_exports.andThen(tryFs(() => readFile7(path, "utf8"), unreadable)),
     Effect_exports.map((content) => ({ path: relative3, content }))
   );
@@ -58862,10 +59350,10 @@ var walk3 = (root2, relative3, depth, out2) => Effect_exports.gen(function* () {
   for (const name of names.sort()) {
     if (name.startsWith(".") || SKIPPED_FOLDERS.has(name)) continue;
     const next = posix3.join(relative3, name);
-    const info = yield* tryFs(() => lstat3(join15(root2, next)), walkFailed);
-    if (info.isDirectory()) {
+    const info2 = yield* tryFs(() => lstat3(join15(root2, next)), walkFailed);
+    if (info2.isDirectory()) {
       if (depth < MAX_DEPTH2) yield* walk3(root2, next, depth + 1, out2);
-    } else if (info.isFile() && PAGE_EXTENSIONS.has(extensionOf3(name))) {
+    } else if (info2.isFile() && PAGE_EXTENSIONS.has(extensionOf3(name))) {
       out2.push(next);
       if (out2.length > MAX_SOURCE_FILES) return yield* walkFailed();
     }
@@ -58873,7 +59361,7 @@ var walk3 = (root2, relative3, depth, out2) => Effect_exports.gen(function* () {
 });
 var pathKind = (path) => Effect_exports.tryPromise(() => lstat3(path)).pipe(
   Effect_exports.map(
-    (info) => info.isDirectory() ? "directory" : info.isFile() ? "file" : "none"
+    (info2) => info2.isDirectory() ? "directory" : info2.isFile() ? "file" : "none"
   ),
   Effect_exports.orElseSucceed(() => "none")
 );
@@ -58914,7 +59402,7 @@ var normalizeServer = (value3) => Effect_exports.gen(function* () {
 });
 var parseDraftRef = (value3, server) => Effect_exports.gen(function* () {
   const raw2 = value3.trim();
-  let ref2 = raw2.toLowerCase();
+  let ref3 = raw2.toLowerCase();
   if (raw2.includes("://")) {
     const link4 = yield* Effect_exports.try({
       try: () => new URL(raw2),
@@ -58926,10 +59414,10 @@ var parseDraftRef = (value3, server) => Effect_exports.gen(function* () {
     const prefix = server.pathname.replace(/\/+$/u, "");
     const match10 = /^\/d\/([^/]+)/u.exec(link4.pathname.slice(prefix.length));
     if (match10?.[1] === void 0) return yield* fail22("The link is not a Pressbed draft link.");
-    ref2 = match10[1].toLowerCase();
+    ref3 = match10[1].toLowerCase();
   }
-  if (!DRAFT_REF_RE.test(ref2)) return yield* fail22("The draft reference is not valid.");
-  return ref2;
+  if (!DRAFT_REF_RE.test(ref3)) return yield* fail22("The draft reference is not valid.");
+  return ref3;
 });
 var STATUS_MESSAGES = /* @__PURE__ */ new Map([
   [401, "The server refused the API key for this draft."],
@@ -58938,11 +59426,11 @@ var STATUS_MESSAGES = /* @__PURE__ */ new Map([
 ]);
 var fetchDraftSources = (value3, access3) => Effect_exports.gen(function* () {
   const server = yield* normalizeServer(access3.server);
-  const ref2 = yield* parseDraftRef(value3, server);
+  const ref3 = yield* parseDraftRef(value3, server);
   if (access3.apiKey.trim() === "")
     return yield* fail22("No Pressbed API key is set for the draft fetch.");
   const base = server.href.replace(/\/+$/u, "");
-  const request3 = HttpClientRequest_exports.get(`${base}/api/drafts/${ref2}/source`).pipe(
+  const request3 = HttpClientRequest_exports.get(`${base}/api/drafts/${ref3}/source`).pipe(
     HttpClientRequest_exports.bearerToken(access3.apiKey.trim()),
     HttpClientRequest_exports.setHeader("accept", "application/json")
   );
@@ -59081,7 +59569,7 @@ var onePositional = (context3, what) => context3.positionals.length > 1 ? Effect
   Effect_exports.mapError(() => usage3(`Give ${what}.`))
 );
 var loadConfigFor = (context3) => loadConfig(context3.values.config, context3.env);
-var stateDirOf = (context3) => resolve8(context3.values["state-dir"] ?? defaultStateDir(context3.env));
+var stateDirOf = (context3) => resolve9(context3.values["state-dir"] ?? defaultStateDir(context3.env));
 var apiBaseOf = (env) => {
   const value3 = nonEmpty2(env["PRESSBED_PUBLIC_CF_API_BASE"]);
   if (value3 === void 0) return Effect_exports.undefined;
@@ -59192,8 +59680,8 @@ var RUNNERS = {
     });
   }),
   "revoke-public": (context3) => Effect_exports.gen(function* () {
-    const ref2 = yield* onePositional(context3, "a share id or slug");
-    const result4 = yield* revoke(yield* opsOf(context3), ref2);
+    const ref3 = yield* onePositional(context3, "a share id or slug");
+    const result4 = yield* revoke(yield* opsOf(context3), ref3);
     print(context3, `${result4.shareId} ${result4.status}`, { ok: true, ...result4 });
   }),
   /** Zero free text on a failure: `--json` prints only a code, and the exit code is not 0. */
@@ -59241,13 +59729,13 @@ var RUNNERS = {
       );
     }
     const written = yield* writeArchive(out2, archive);
-    print(context3, `${written.length} page(s) written to ${resolve8(out2)}`, summary2(written));
+    print(context3, `${written.length} page(s) written to ${resolve9(out2)}`, summary2(written));
   }),
   "export-capsule": (context3) => Effect_exports.gen(function* () {
     const { loaded, input } = yield* prepare2(context3, "a source to export");
     const sealed = yield* sealedInput(context3, input);
     const capsule = yield* exportCapsule(sealed, loaded.config, context3.now());
-    const path = resolve8(context3.values.out ?? `${slugify(input.doc.title)}.capsule.html`);
+    const path = resolve9(context3.values.out ?? `${slugify(input.doc.title)}.capsule.html`);
     yield* atomicWrite(path, capsule.html, 420);
     print(context3, `File: ${path}
 Key: ${capsule.key}`, {
@@ -59277,11 +59765,11 @@ Key: ${capsule.key}`, {
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(kid))
       return yield* usage3("The key id is not valid.");
     const pair = yield* generateEd25519KeyPair(kid);
-    const dir = resolve8(context3.values.out ?? dirname5(defaultConfigPath(context3.env)));
-    const keyFile = join16(dir, `signing-${kid}.pem`);
+    const dir2 = resolve9(context3.values.out ?? dirname5(defaultConfigPath(context3.env)));
+    const keyFile = join16(dir2, `signing-${kid}.pem`);
     yield* Effect_exports.tryPromise({
       try: async () => {
-        await mkdir5(dir, { recursive: true, mode: 448 });
+        await mkdir5(dir2, { recursive: true, mode: 448 });
         await writeFile5(keyFile, pair.privateKeyPem, { flag: "wx", mode: 384 });
       },
       catch: () => usage3(`The key file ${keyFile} exists or cannot be written.`)
@@ -59800,9 +60288,9 @@ var isValidDate = (date) => {
   const days2 = month === 2 && leap ? 29 : daysInMonth[month - 1];
   return month >= 1 && month <= 12 && day >= 1 && day <= days2;
 };
-var withSeconds = (time) => time.length === 5 ? `${time}:00` : time;
-var isValidTime = (time) => {
-  const [, hour, minute, second] = localTimePattern.exec(time).map(Number);
+var withSeconds = (time2) => time2.length === 5 ? `${time2}:00` : time2;
+var isValidTime = (time2) => {
+  const [, hour, minute, second] = localTimePattern.exec(time2).map(Number);
   return hour <= 23 && minute <= 59 && second <= 60;
 };
 var isValidOffset = (offset) => {
@@ -59856,28 +60344,28 @@ var TomlParser = class {
       this.expect("]");
     }
     this.finishStatement();
-    const table = this.resolveTable(path, array2);
-    if (!array2 && (this.explicitTables.has(table) || this.dottedTables.has(table))) {
+    const table2 = this.resolveTable(path, array2);
+    if (!array2 && (this.explicitTables.has(table2) || this.dottedTables.has(table2))) {
       this.fail(`Cannot redefine table '${path.join(".")}'`);
     }
     if (!array2) {
-      this.explicitTables.add(table);
+      this.explicitTables.add(table2);
     }
-    this.current = table;
+    this.current = table2;
   }
   resolveTable(path, array2) {
-    let table = this.root;
+    let table2 = this.root;
     for (let index2 = 0; index2 < path.length; index2++) {
       const key5 = path[index2];
       const last2 = index2 === path.length - 1;
-      let value3 = table[key5];
+      let value3 = table2[key5];
       if (this.inlineValues.has(value3)) {
         this.fail(`Cannot redefine existing key '${path.slice(0, index2 + 1).join(".")}'`);
       }
       if (last2 && array2) {
         if (value3 === void 0) {
           value3 = [];
-          table[key5] = value3;
+          table2[key5] = value3;
         }
         if (!Array.isArray(value3)) {
           this.fail(`Cannot redefine existing key '${path.slice(0, index2 + 1).join(".")}'`);
@@ -59888,7 +60376,7 @@ var TomlParser = class {
       }
       if (value3 === void 0) {
         value3 = makeTable();
-        table[key5] = value3;
+        table2[key5] = value3;
       }
       if (Array.isArray(value3) && !last2) {
         value3 = value3[value3.length - 1];
@@ -59896,31 +60384,31 @@ var TomlParser = class {
       if (!isTable(value3)) {
         this.fail(`Cannot redefine existing key '${path.slice(0, index2 + 1).join(".")}'`);
       }
-      table = value3;
+      table2 = value3;
     }
-    return table;
+    return table2;
   }
   assign(target, keys5, value3) {
-    let table = target;
+    let table2 = target;
     for (let index2 = 0; index2 < keys5.length - 1; index2++) {
       const key6 = keys5[index2];
-      const existing = table[key6];
+      const existing = table2[key6];
       if (existing === void 0) {
         const child = makeTable();
-        table[key6] = child;
-        table = child;
+        table2[key6] = child;
+        table2 = child;
       } else if (isTable(existing) && !this.explicitTables.has(existing) && !this.inlineValues.has(existing)) {
-        table = existing;
+        table2 = existing;
       } else {
         this.fail(`Cannot redefine existing key '${keys5.slice(0, index2 + 1).join(".")}'`);
       }
-      this.dottedTables.add(table);
+      this.dottedTables.add(table2);
     }
     const key5 = keys5[keys5.length - 1];
-    if (hasOwn2.call(table, key5)) {
+    if (hasOwn2.call(table2, key5)) {
       this.fail(`Cannot redefine existing key '${keys5.join(".")}'`);
     }
-    table[key5] = value3;
+    table2[key5] = value3;
   }
   parseKeyPath(stop) {
     const keys5 = [];
@@ -59968,9 +60456,9 @@ var TomlParser = class {
       return array2;
     }
     if (character === "{") {
-      const table = this.parseInlineTable();
-      this.inlineValues.add(table);
-      return table;
+      const table2 = this.parseInlineTable();
+      this.inlineValues.add(table2);
+      return table2;
     }
     const spaceSeparatedDateTime = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:[Zz]|[+-]\d{2}:\d{2})?)/.exec(this.input.slice(this.index));
     if (spaceSeparatedDateTime !== null) {
@@ -59999,19 +60487,19 @@ var TomlParser = class {
     const dateTime = dateTimePattern.exec(token2);
     if (dateTime !== null) {
       const [, date, rawTime, offset] = dateTime;
-      const time = withSeconds(rawTime);
-      const offsetValid = offset === void 0 || isValidOffset(offset) && time.slice(6, 8) !== "60";
-      if (!isValidDate(date) || !isValidTime(time) || !offsetValid) {
+      const time2 = withSeconds(rawTime);
+      const offsetValid = offset === void 0 || isValidOffset(offset) && time2.slice(6, 8) !== "60";
+      if (!isValidDate(date) || !isValidTime(time2) || !offsetValid) {
         this.fail(`Invalid date-time '${token2}'`);
       }
-      return offset === void 0 ? `${date}T${time}` : /* @__PURE__ */ new Date(`${date}T${time}${offset.toUpperCase()}`);
+      return offset === void 0 ? `${date}T${time2}` : /* @__PURE__ */ new Date(`${date}T${time2}${offset.toUpperCase()}`);
     }
     if (localDatePattern.test(token2)) {
       return isValidDate(token2) ? token2 : this.fail(`Invalid date-time '${token2}'`);
     }
     if (localTimePattern.test(token2)) {
-      const time = withSeconds(token2);
-      return isValidTime(time) ? time : this.fail(`Invalid date-time '${token2}'`);
+      const time2 = withSeconds(token2);
+      return isValidTime(time2) ? time2 : this.fail(`Invalid date-time '${token2}'`);
     }
     return void 0;
   }
@@ -60208,8 +60696,8 @@ var TomlParser = class {
     }
     this.advance();
   }
-  advance(count = 1) {
-    for (let offset = 0; offset < count; offset++) {
+  advance(count2 = 1) {
+    for (let offset = 0; offset < count2; offset++) {
       const code = this.input.charCodeAt(this.index);
       if (code < 32 && code !== 9 && code !== 10 && !(code === 13 && this.input[this.index + 1] === "\n") || code === 127) {
         this.fail("Invalid control character");
@@ -61200,8 +61688,8 @@ var YamlParser = class {
     const rest = own.rest;
     if (anchor2 === void 0 && tag2 === void 0) return this.parseValue(rest, parentIndent, allowIndentless);
     if (rest.startsWith("*")) fail25(tag2 === void 0 ? "An alias cannot have an anchor" : "An alias cannot have a tag");
-    const empty17 = isSeparationOnly(rest);
-    if (empty17) {
+    const empty18 = isSeparationOnly(rest);
+    if (empty18) {
       const next = this.scalarContinuation(parentIndent);
       if (next !== void 0) {
         this.index++;
@@ -61212,7 +61700,7 @@ var YamlParser = class {
       }
     }
     if (tag2 !== void 0) this.plainText = void 0;
-    const node = empty17 ? this.parseBlockValue(parentIndent, allowIndentless) : this.parseValue(rest, parentIndent, allowIndentless);
+    const node = empty18 ? this.parseBlockValue(parentIndent, allowIndentless) : this.parseValue(rest, parentIndent, allowIndentless);
     const value3 = tag2 === void 0 ? node : resolveTag(tag2, node, this.plainText, fail25);
     if (anchor2 !== void 0) this.anchors.set(anchor2, value3);
     return value3;
@@ -61337,7 +61825,7 @@ var YamlParser = class {
       const line2 = this.lines[end3];
       if (/[^ ]/.test(line2.raw)) {
         if (contentIndent === void 0 && line2.indent > parentIndent) {
-          const deeper = this.lines.slice(start, end3).find((empty17) => empty17.indent > line2.indent);
+          const deeper = this.lines.slice(start, end3).find((empty18) => empty18.indent > line2.indent);
           if (deeper !== void 0) {
             this.fail(deeper, "Leading empty lines cannot be more indented than the block scalar content");
           }
@@ -61387,8 +61875,8 @@ var YamlParser = class {
   rejectTabIndent(line2) {
     if (line2.tabIndent) this.fail(line2, "Tabs cannot be used for YAML indentation");
   }
-  rejectTabIndentedBlankLines(count, parentIndent) {
-    for (let index2 = this.index - count; index2 < this.index; index2++) {
+  rejectTabIndentedBlankLines(count2, parentIndent) {
+    for (let index2 = this.index - count2; index2 < this.index; index2++) {
       const line2 = this.lines[index2];
       if (line2.indent <= parentIndent) this.rejectTabIndent(line2);
     }
@@ -61447,7 +61935,7 @@ var Proto14 = {
 };
 var isTrueLiteral = /* @__PURE__ */ is2(TrueLiterals);
 var isFalseLiteral = /* @__PURE__ */ is2(FalseLiterals);
-var isBoolean2 = (p) => p._tag === "Boolean";
+var isBoolean3 = (p) => p._tag === "Boolean";
 var makePrimitive2 = (tag2, parse9) => Object.assign(Object.create(Proto14), {
   _tag: tag2,
   parse: parse9
@@ -61790,7 +62278,7 @@ var Date7 = (options3) => {
     clear: handleDateClear(opts2)
   });
 };
-var flatMap10 = /* @__PURE__ */ dual(2, (self, f) => {
+var flatMap11 = /* @__PURE__ */ dual(2, (self, f) => {
   const op = Object.create(proto);
   op._tag = "OnSuccess";
   op.prompt = self;
@@ -61858,7 +62346,7 @@ var Int4 = (options3) => {
     clear: handleNumberClear(opts2)
   });
 };
-var map15 = /* @__PURE__ */ dual(2, (self, f) => flatMap10(self, (a) => succeed11(f(a))));
+var map15 = /* @__PURE__ */ dual(2, (self, f) => flatMap11(self, (a) => succeed11(f(a))));
 var Password = (options3) => basePrompt(options3, "password").pipe(map15(make20));
 var run6 = /* @__PURE__ */ fnUntraced2(function* (self) {
   const terminal = yield* Terminal;
@@ -61925,14 +62413,14 @@ var proto = {
     _Output: (_) => _
   }
 };
-var runWithInput = (prompt, terminal, input) => suspend2(() => {
+var runWithInput = (prompt, terminal, input) => suspend3(() => {
   const op = prompt;
   switch (op._tag) {
     case "Loop": {
-      return flatMap5(input, (queue) => runLoop(op, terminal, queue));
+      return flatMap6(input, (queue) => runLoop(op, terminal, queue));
     }
     case "OnSuccess": {
-      return flatMap5(runWithInput(op.prompt, terminal, input), (a) => runWithInput(op.onSuccess(a), terminal, input));
+      return flatMap6(runWithInput(op.prompt, terminal, input), (a) => runWithInput(op.onSuccess(a), terminal, input));
     }
     case "Succeed": {
       return succeed6(op.value);
@@ -61944,11 +62432,11 @@ var runLoop = /* @__PURE__ */ fnUntraced2(function* (loop2, terminal, input) {
   let action = Action.NextFrame({
     state
   });
-  let clear3 = "";
+  let clear4 = "";
   while (true) {
     const msg = yield* loop2.render(state, action);
-    yield* orDie2(terminal.display(clear3 + msg));
-    clear3 = "";
+    yield* orDie3(terminal.display(clear4 + msg));
+    clear4 = "";
     if (loop2.events) {
       const takeInput = take3(input).pipe(map8((input2) => ({
         _tag: "Input",
@@ -61967,19 +62455,19 @@ var runLoop = /* @__PURE__ */ fnUntraced2(function* (loop2, terminal, input) {
       case "Beep":
         continue;
       case "NextFrame": {
-        clear3 = yield* loop2.clear(state, action);
+        clear4 = yield* loop2.clear(state, action);
         state = action.state;
         continue;
       }
       case "Submit": {
-        clear3 = yield* loop2.clear(state, action);
+        clear4 = yield* loop2.clear(state, action);
         const msg2 = yield* loop2.render(state, action);
-        yield* orDie2(terminal.display(clear3 + msg2));
+        yield* orDie3(terminal.display(clear4 + msg2));
         return action.value;
       }
     }
   }
-}, (effect2, _, terminal) => ensuring2(effect2, orDie2(terminal.display(cursorShow))));
+}, (effect2, _, terminal) => ensuring2(effect2, orDie3(terminal.display(cursorShow))));
 var Action = /* @__PURE__ */ taggedEnum();
 var eraseText = (text2, columns) => {
   if (columns === 0) {
@@ -62277,7 +62765,7 @@ var makeDateParts = (dateMask, date, locales) => {
   let result4 = null;
   while (result4 = DATE_PART_REGEXP.exec(dateMask)) {
     const match10 = result4.shift();
-    const index2 = result4.findIndex((group2) => group2 !== void 0);
+    const index2 = result4.findIndex((group3) => group3 !== void 0);
     if (index2 in regExpGroups) {
       const token2 = result4[index2] || match10;
       parts2.push(regExpGroups[index2]({
@@ -62798,7 +63286,7 @@ var handleProcessFloat = (options3) => {
             }
           }));
         } else {
-          return flatMap5(sync2(() => round(parsed, options3.precision)), (rounded) => match7(options3.validate(rounded), {
+          return flatMap6(sync3(() => round(parsed, options3.precision)), (rounded) => match7(options3.validate(rounded), {
             onFailure: (error2) => Action.NextFrame({
               state: {
                 ...state,
@@ -63499,10 +63987,10 @@ var transform5 = (self, f, alternatives = [], fallback) => {
     parse: f(self.parse, alternativeParsers)
   });
 };
-var mapEffect4 = /* @__PURE__ */ dual(2, (self, f) => transform5(self, (parse9) => (args2) => flatMap5(parse9(args2), ([leftover, a]) => f(a).pipe(map8((b) => [leftover, b])))));
+var mapEffect4 = /* @__PURE__ */ dual(2, (self, f) => transform5(self, (parse9) => (args2) => flatMap6(parse9(args2), ([leftover, a]) => f(a).pipe(map8((b) => [leftover, b])))));
 var mapTryCatch = /* @__PURE__ */ dual(3, (self, f, onError5) => {
   const single = getUnderlyingSingleOrThrow(self);
-  return transform5(self, (parse9) => (args2) => flatMap5(parse9(args2), ([leftover, a]) => try_3({
+  return transform5(self, (parse9) => (args2) => flatMap6(parse9(args2), ([leftover, a]) => try_3({
     try: () => f(a),
     catch: (error2) => onError5(error2)
   }).pipe(mapError4((error2) => new InvalidValue2({
@@ -63535,7 +64023,7 @@ var withDefault4 = /* @__PURE__ */ dual(2, (self, defaultValue) => {
       value: defaultValue
     });
   }
-  return transform5(optional3(self), (parse9) => (args2) => flatMap5(parse9(args2), ([leftover, value3]) => match(value3, {
+  return transform5(optional3(self), (parse9) => (args2) => flatMap6(parse9(args2), ([leftover, value3]) => match(value3, {
     onNone: () => map8(defaultValue, (b) => [leftover, b]),
     onSome: (a) => succeed6([leftover, a])
   })), [], {
@@ -63549,11 +64037,11 @@ var withFallbackConfig = /* @__PURE__ */ dual(2, (self, config) => {
     expected: configError.message,
     kind: error2._tag === "MissingOption" ? "flag" : "argument"
   });
-  const runConfig = (error2, args2) => option3(config).pipe(mapError4((configError) => toInvalidValue(error2, configError)), flatMap5(match({
+  const runConfig = (error2, args2) => option3(config).pipe(mapError4((configError) => toInvalidValue(error2, configError)), flatMap6(match({
     onNone: () => fail7(error2),
     onSome: (value3) => succeed6([args2.arguments, value3])
   })));
-  return transform5(self, (parse9) => (args2) => parse9(args2).pipe(catchTag2(["MissingOption", "MissingArgument"], (error2) => runConfig(error2, args2))), [], {
+  return transform5(self, (parse9) => (args2) => parse9(args2).pipe(catchTag3(["MissingOption", "MissingArgument"], (error2) => runConfig(error2, args2))), [], {
     _tag: "Config"
   });
 });
@@ -63564,10 +64052,10 @@ var withFallbackPrompt = /* @__PURE__ */ dual(2, (self, prompt) => {
     } = yield* TerminalCapabilities;
     if (!canPrompt) return yield* fail7(error2);
     const built = isPrompt(prompt) ? prompt : yield* prompt;
-    const value3 = yield* catchTag2(run6(built), "QuitError", () => fail7(error2));
+    const value3 = yield* catchTag3(run6(built), "QuitError", () => fail7(error2));
     return [args2.arguments, value3];
   });
-  return transform5(self, (parse9) => (args2) => parse9(args2).pipe(catchTag2(["MissingOption", "MissingArgument"], (error2) => runPrompt(error2, args2))), [], {
+  return transform5(self, (parse9) => (args2) => parse9(args2).pipe(catchTag3(["MissingOption", "MissingArgument"], (error2) => runPrompt(error2, args2))), [], {
     _tag: "Prompt"
   });
 });
@@ -63659,9 +64147,9 @@ var withSchema = /* @__PURE__ */ dual(2, (self, schema2) => {
     });
   }));
 });
-var orElse3 = /* @__PURE__ */ dual(2, (self, orElse6) => transform5(self, (parse9, alternatives) => (args2) => catch_2(parse9(args2), () => alternatives[0]()(args2)), [orElse6]));
+var orElse3 = /* @__PURE__ */ dual(2, (self, orElse6) => transform5(self, (parse9, alternatives) => (args2) => catch_3(parse9(args2), () => alternatives[0]()(args2)), [orElse6]));
 var orElseResult2 = /* @__PURE__ */ dual(2, (self, orElse6) => {
-  return transform5(self, (parse9, alternatives) => (args2) => catch_2(map8(parse9(args2), ([leftover, value3]) => [leftover, succeed2(value3)]), () => map8(alternatives[0]()(args2), ([leftover, value3]) => [leftover, fail2(value3)])), [orElse6]);
+  return transform5(self, (parse9, alternatives) => (args2) => catch_3(map8(parse9(args2), ([leftover, value3]) => [leftover, succeed2(value3)]), () => map8(alternatives[0]()(args2), ([leftover, value3]) => [leftover, fail2(value3)])), [orElse6]);
 });
 var parsePositional = /* @__PURE__ */ fnUntraced2(function* (name, primitiveType, args2) {
   if (args2.arguments.length === 0) {
@@ -63706,23 +64194,23 @@ var parsePositionalVariadic = /* @__PURE__ */ fnUntraced2(function* (self, singl
   const results2 = [];
   const minValue = options3?.min ?? 0;
   const maxValue = options3?.max ?? Number.POSITIVE_INFINITY;
-  let count = 0;
+  let count2 = 0;
   let currentArgs = args2.arguments;
-  while (currentArgs.length > 0 && count < maxValue) {
+  while (currentArgs.length > 0 && count2 < maxValue) {
     const [remainingArgs, value3] = yield* self.parse({
       flags: args2.flags,
       arguments: currentArgs
     });
     results2.push(value3);
     currentArgs = remainingArgs;
-    count++;
+    count2++;
   }
-  if (count < minValue) {
-    return yield* count === 0 ? new MissingArgument({
+  if (count2 < minValue) {
+    return yield* count2 === 0 ? new MissingArgument({
       argument: single.name
     }) : new InvalidValue2({
       option: single.name,
-      value: `${count} values`,
+      value: `${count2} values`,
       expected: `at least ${minValue} value${minValue === 1 ? "" : "s"}`,
       kind: single.kind
     });
@@ -63733,21 +64221,21 @@ var parseOptionVariadic = /* @__PURE__ */ fnUntraced2(function* (self, single, a
   const results2 = [];
   const names = [single.name, ...single.aliases];
   const values4 = names.flatMap((name) => args2.flags[name] ?? []);
-  const count = values4.length;
-  if (isNotUndefined(options3?.min) && count < options3.min) {
-    return yield* count === 0 ? new MissingOption({
+  const count2 = values4.length;
+  if (isNotUndefined(options3?.min) && count2 < options3.min) {
+    return yield* count2 === 0 ? new MissingOption({
       option: single.name
     }) : new InvalidValue2({
       option: single.name,
-      value: `${count} occurrences`,
+      value: `${count2} occurrences`,
       expected: `at least ${options3.min} value${options3.min === 1 ? "" : "s"}`,
       kind: single.kind
     });
   }
-  if (isNotUndefined(options3?.max) && count > options3.max) {
+  if (isNotUndefined(options3?.max) && count2 > options3.max) {
     return yield* new InvalidValue2({
       option: single.name,
-      value: `${count} occurrences`,
+      value: `${count2} occurrences`,
       expected: `at most ${options3.max} value${options3.max === 1 ? "" : "s"}`,
       kind: single.kind
     });
@@ -63955,15 +64443,15 @@ ${bold2}${red2}ERROR${reset2}
       const grouped2 = /* @__PURE__ */ new Map();
       for (const error2 of errors) {
         const tag2 = error2._tag ?? "Error";
-        const group2 = grouped2.get(tag2) ?? [];
-        group2.push(error2);
-        grouped2.set(tag2, group2);
+        const group3 = grouped2.get(tag2) ?? [];
+        group3.push(error2);
+        grouped2.set(tag2, group3);
       }
       const sections = [];
       sections.push(`
 ${bold2}${red2}ERRORS${reset2}`);
-      for (const [, group2] of grouped2) {
-        for (const error2 of group2) {
+      for (const [, group3] of grouped2) {
+        for (const error2 of group3) {
           sections.push(`  ${escapeControlCharacters2(error2.message)}${reset2}`);
         }
       }
@@ -64077,7 +64565,7 @@ var formatHelpDocImpl = (doc, colors2, options3) => {
     sections.push(...summaries, "");
   }
   if (doc.subcommands && doc.subcommands.length > 0) {
-    const ungrouped = doc.subcommands.find((group2) => group2.group === void 0);
+    const ungrouped = doc.subcommands.find((group3) => group3.group === void 0);
     if (ungrouped) {
       sections.push(colors2.bold("SUBCOMMANDS"));
       sections.push(renderTable2(ungrouped.commands.map((sub) => ({
@@ -64088,10 +64576,10 @@ var formatHelpDocImpl = (doc, colors2, options3) => {
         sections.push("");
       }
     }
-    for (const group2 of doc.subcommands) {
-      if (group2.group === void 0) continue;
-      sections.push(colors2.bold(`${group2.group}:`));
-      sections.push(renderTable2(group2.commands.map((sub) => ({
+    for (const group3 of doc.subcommands) {
+      if (group3.group === void 0) continue;
+      sections.push(colors2.bold(`${group3.group}:`));
+      sections.push(renderTable2(group3.commands.map((sub) => ({
         left: colors2.cyan(formatSubcommandName(sub.name, sub.alias)),
         right: sub.shortDescription ?? sub.description
       })), 20));
@@ -64278,7 +64766,7 @@ var makeCommand = (options3) => {
       }
     }
     let usage4 = commandPath.length > 0 ? commandPath.join(" ") : options3.name;
-    if (subcommands.some((group2) => group2.commands.some((c) => !c.unlisted))) {
+    if (subcommands.some((group3) => group3.commands.some((c) => !c.unlisted))) {
       usage4 += " <subcommand>";
     }
     usage4 += " [flags]";
@@ -64295,11 +64783,11 @@ var makeCommand = (options3) => {
       }
     }
     const subcommandDocs = [];
-    for (const group2 of subcommands) {
-      const visible = group2.commands.filter((c) => !c.unlisted);
+    for (const group3 of subcommands) {
+      const visible = group3.commands.filter((c) => !c.unlisted);
       if (visible.length === 0) continue;
       subcommandDocs.push({
-        group: group2.group,
+        group: group3.group,
         commands: map4(visible, (subcommand) => ({
           name: subcommand.name,
           alias: subcommand.alias,
@@ -64566,8 +65054,8 @@ var fromCommand = (cmd, inheritedFlags = []) => {
   }
   const subcommands = [];
   const sharedFlags = [...inheritedFlags, ...impl.contextConfig.flags];
-  for (const group2 of cmd.subcommands) {
-    for (const subcommand of group2.commands) {
+  for (const group3 of cmd.subcommands) {
+    for (const subcommand of group3.commands) {
       if (subcommand.unlisted) continue;
       const descriptor = fromCommand(subcommand, sharedFlags);
       subcommands.push(descriptor);
@@ -65642,8 +66130,8 @@ var getCommandsForCommandPath = (command, commandPath) => {
   for (let i = 1; i < commandPath.length; i++) {
     const subcommandName = commandPath[i];
     let subcommand = void 0;
-    for (const group2 of currentCommand.subcommands) {
-      subcommand = group2.commands.find((sub) => sub.name === subcommandName);
+    for (const group3 of currentCommand.subcommands) {
+      subcommand = group3.commands.find((sub) => sub.name === subcommandName);
       if (subcommand) {
         break;
       }
@@ -65668,8 +66156,8 @@ var collectDeclaredGlobalFlags = (command) => {
     for (const flag2 of impl.globalFlags) {
       collected.push(flag2);
     }
-    for (const group2 of current.subcommands) {
-      for (const subcommand of group2.commands) {
+    for (const group3 of current.subcommands) {
+      for (const subcommand of group3.commands) {
         visit(subcommand);
       }
     }
@@ -65745,8 +66233,8 @@ var Action2 = (options3) => ({
 });
 var Setting = (id2) => (options3) => {
   settingIdCounter += 1;
-  const ref2 = Service(`effect/cli/GlobalFlag/${id2}/${settingIdCounter}`);
-  return Object.assign(ref2, {
+  const ref3 = Service(`effect/cli/GlobalFlag/${id2}/${settingIdCounter}`);
+  return Object.assign(ref3, {
     _tag: "Setting",
     id: id2,
     flag: options3.flag
@@ -66024,7 +66512,7 @@ var makeCursor = (tokens) => {
     rest: () => tokens.slice(i)
   };
 };
-var negatedName2 = (param) => !isBoolean2(param.primitiveType) || param.negation === false ? void 0 : param.negation ?? `no-${param.name}`;
+var negatedName2 = (param) => !isBoolean3(param.primitiveType) || param.negation === false ? void 0 : param.negation ?? `no-${param.name}`;
 var createFlagRegistry = (params2) => {
   const index2 = /* @__PURE__ */ new Map();
   const negations = /* @__PURE__ */ new Map();
@@ -66062,8 +66550,8 @@ var buildSubcommandIndex = (subcommands) => {
     }
     index2.set(key5, command);
   };
-  for (const group2 of subcommands) {
-    for (const subcommand of group2.commands) {
+  for (const group3 of subcommands) {
+    for (const subcommand of group3.commands) {
       setKey(subcommand.name, subcommand);
       if (subcommand.alias && subcommand.alias !== subcommand.name) {
         setKey(subcommand.alias, subcommand);
@@ -66187,7 +66675,7 @@ var consumeFlagValueWithTokens = (cursor, token2, spec2, negated = false) => {
       tokens: []
     };
   }
-  if (isBoolean2(spec2.primitiveType)) {
+  if (isBoolean3(spec2.primitiveType)) {
     const literal = asBooleanLiteral(cursor.peek());
     const literalToken = literal !== void 0 ? cursor.take() : void 0;
     return {
@@ -66512,7 +67000,7 @@ var run7 = /* @__PURE__ */ fnUntraced2(function* (command, options3) {
 var getCommandAtPath = (command, commandPath) => {
   let current = command;
   for (const name of commandPath.slice(1)) {
-    const child = current.subcommands.flatMap((group2) => group2.commands).find((candidate) => candidate.name === name || candidate.alias === name);
+    const child = current.subcommands.flatMap((group3) => group3.commands).find((candidate) => candidate.name === name || candidate.alias === name);
     if (child === void 0) {
       break;
     }
@@ -66522,7 +67010,7 @@ var getCommandAtPath = (command, commandPath) => {
 };
 var promptCommand = /* @__PURE__ */ fnUntraced2(function* (command, commandLine, sectionName, colors2) {
   const impl = toImpl2(command);
-  const visibleSubcommands = command.subcommands.flatMap((group2) => group2.commands.filter((child2) => !child2.unlisted));
+  const visibleSubcommands = command.subcommands.flatMap((group3) => group3.commands.filter((child2) => !child2.unlisted));
   const config = visibleSubcommands.length === 0 ? impl.config : impl.contextConfig;
   if (config.flags.length > 0) {
     yield* log2(renderSection(sectionName, "FLAGS", colors2));
@@ -66568,7 +67056,7 @@ var promptCommand = /* @__PURE__ */ fnUntraced2(function* (command, commandLine,
   yield* promptCommand(child, commandLine, child.name, colors2);
 });
 var hasWizardSteps = (command) => {
-  const hasVisibleSubcommands = command.subcommands.some((group2) => group2.commands.some((child) => !child.unlisted));
+  const hasVisibleSubcommands = command.subcommands.some((group3) => group3.commands.some((child) => !child.unlisted));
   return hasVisibleSubcommands || toImpl2(command).config.orderedParams.length > 0;
 };
 var promptParam = /* @__PURE__ */ fnUntraced2(function* (param) {
@@ -66584,7 +67072,7 @@ var promptParam = /* @__PURE__ */ fnUntraced2(function* (param) {
       return [];
     }
   }
-  const count = !metadata.isVariadic ? 1 : yield* run6(Int4({
+  const count2 = !metadata.isVariadic ? 1 : yield* run6(Int4({
     message: `${renderParamLabel(single)} count`,
     default: getOrElse(metadata.variadicMin, () => 0),
     min: getOrElse(metadata.variadicMin, () => 0),
@@ -66593,7 +67081,7 @@ var promptParam = /* @__PURE__ */ fnUntraced2(function* (param) {
     } : {}
   }));
   const values4 = [];
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < count2; i++) {
     values4.push(yield* promptSingle(single));
   }
   const parsed = single.kind === flagKind ? {
@@ -66731,19 +67219,19 @@ var validate3 = /* @__PURE__ */ dual(2, (self, f) => {
   const impl = toImpl2(self);
   return makeCommand({
     ...impl,
-    parse: (raw2) => tap3(impl.parse(raw2), f)
+    parse: (raw2) => tap4(impl.parse(raw2), f)
   });
 });
 var normalizeSubcommandEntries = (entries3) => {
   const flat = [];
   const grouped2 = /* @__PURE__ */ new Map();
-  const addToGroup = (group2, command) => {
+  const addToGroup = (group3, command) => {
     flat.push(command);
-    const existing = grouped2.get(group2);
+    const existing = grouped2.get(group3);
     if (existing) {
       existing.push(command);
     } else {
-      grouped2.set(group2, [command]);
+      grouped2.set(group3, [command]);
     }
   };
   for (const entry of entries3) {
@@ -66763,12 +67251,12 @@ var normalizeSubcommandEntries = (entries3) => {
       commands: ungroupedCommands
     });
   }
-  for (const [group2, commands] of grouped2) {
-    if (group2 === void 0) {
+  for (const [group3, commands] of grouped2) {
+    if (group3 === void 0) {
       continue;
     }
     groups.push({
-      group: group2,
+      group: group3,
       commands
     });
   }
@@ -66840,7 +67328,7 @@ var withSharedFlags = /* @__PURE__ */ dual(2, (self, sharedFlags) => {
   const mergedConfig = mergeConfig(impl.config, sharedConfig);
   const mergedContextConfig = mergeConfig(impl.contextConfig, sharedConfig);
   if (impl.subcommands.length > 0) {
-    const flatSubcommands = impl.subcommands.flatMap((group2) => group2.commands);
+    const flatSubcommands = impl.subcommands.flatMap((group3) => group3.commands);
     checkForDuplicateFlags(self, flatSubcommands, {
       contextConfig: mergedContextConfig
     });
@@ -67002,7 +67490,7 @@ var showUserError = (error2, userMessage2) => gen3(function* () {
 });
 var run8 = /* @__PURE__ */ dual(2, (command, config) => Stdio.use(({
   args: args2
-}) => flatMap5(args2, (args3) => runWith2(command, config)(args3))));
+}) => flatMap6(args2, (args3) => runWith2(command, config)(args3))));
 var runWith2 = (command, config) => {
   const commandImpl = toImpl2(command);
   return fnUntraced2(function* (args2) {
@@ -67085,7 +67573,7 @@ var runWith2 = (command, config) => {
               renderErrors: false
             })(wizardResult.args.slice(1));
           }
-        }).pipe(catchTag2("QuitError", () => log2(renderQuit(colors2))));
+        }).pipe(catchTag3("QuitError", () => log2(renderQuit(colors2))));
       }
       yield* flag2.run(value3, handlerCtx);
       return;
@@ -67137,7 +67625,7 @@ var emit = (channel, text2) => Effect_exports.gen(function* () {
 var out = (text2) => emit("stdout", text2);
 var line = (text2 = "") => emit("stdout", `${text2}
 `);
-var warn = (text2) => emit("stderr", `${text2}
+var warn2 = (text2) => emit("stderr", `${text2}
 `);
 var printJson = (value3) => emit("stdout", `${dumps(value3, { indent: 2 })}
 `);
@@ -67215,7 +67703,7 @@ var bundleCommand = Command_exports.make(
     } else {
       yield* out(html);
     }
-    for (const message of meta.warnings) yield* warn(`warning: ${message}`);
+    for (const message of meta.warnings) yield* warn2(`warning: ${message}`);
   })
 ).pipe(Command_exports.withDescription("Stamp the Pressbed UI style block into a page"));
 var checkOptions = {
@@ -67303,10 +67791,10 @@ var catalogCommand = Command_exports.make(
     if (json2) return yield* printJson({ version: doc.version, count: items.length, items });
     const width3 = items.reduce((w, i) => Math.max(w, i.slot.length), 4);
     for (const name of CATEGORIES) {
-      const group2 = items.filter((i) => i.category === name);
-      if (group2.length === 0) continue;
-      yield* line(`${name} (${group2.length})`);
-      for (const item of group2) yield* line(`  ${item.slot.padEnd(width3)}  ${item.summary}`);
+      const group3 = items.filter((i) => i.category === name);
+      if (group3.length === 0) continue;
+      yield* line(`${name} (${group3.length})`);
+      for (const item of group3) yield* line(`  ${item.slot.padEnd(width3)}  ${item.summary}`);
     }
     yield* line(`
 Run "${PROG} catalog --slot SLOT" for markup.`);
@@ -67553,7 +68041,7 @@ var initCommand = Command_exports.make(
     if (present && !force) {
       const message = `${shown} exists. Use --force to replace it.`;
       if (json2) yield* printJson({ ok: false, error: message, output: file2 });
-      else yield* warn(`${PROG}: ${message}`);
+      else yield* warn2(`${PROG}: ${message}`);
       return yield* new CheckFailed();
     }
     yield* writeOutput(file2, page);
@@ -67577,7 +68065,7 @@ var root = Command_exports.make(PROG).pipe(
 var reportUsage = Effect_exports.fn("reportUsage")(function* (usage4) {
   const stdio = yield* Stdio_exports.Stdio;
   const args2 = yield* stdio.args;
-  yield* warn(`${PROG}: ${usage4.message}`);
+  yield* warn2(`${PROG}: ${usage4.message}`);
   if (args2.includes("--json")) yield* printJson({ ok: false, error: usage4.message });
 });
 var execute3 = root.pipe(
@@ -67590,8 +68078,1546 @@ var execute3 = root.pipe(
   Effect_exports.catchIf(CliError_exports.isCliError, () => Effect_exports.succeed(2))
 );
 
+// packages/capability/src/actor-watch.ts
+var ActorWatch = Context_exports.Reference("@pressbed/capability/ActorWatch", {
+  defaultValue: () => ({ watch: () => Effect_exports.void })
+});
+var watchActor = Effect_exports.fnUntraced(function* watchActor2(machine, actor) {
+  const watcher = yield* ActorWatch;
+  yield* watcher.watch(machine, actor);
+});
+
+// packages/capability/src/approval.ts
+var ApprovalDenied = class extends Schema_exports.TaggedError()("ApprovalDenied", {
+  capabilityName: Schema_exports.String,
+  reason: Schema_exports.String
+}) {
+};
+var Approval = class _Approval extends Context_exports.Service()(
+  "@pressbed/capability/Approval"
+) {
+  static denyAll = Layer_exports.succeed(
+    _Approval,
+    _Approval.of({
+      approve: Effect_exports.fn("Approval.approve")(function* denyAll(capabilityName) {
+        return yield* new ApprovalDenied({
+          capabilityName,
+          reason: "Approval is required"
+        });
+      })
+    })
+  );
+  static allowAll = Layer_exports.succeed(
+    _Approval,
+    _Approval.of({
+      approve: Effect_exports.fn("Approval.approve")(() => Effect_exports.void)
+    })
+  );
+};
+
+// packages/capability/src/authorize.ts
+var reasons = {
+  unauthenticated: "Authentication is required",
+  forbidden: "Access is forbidden",
+  "unknown-fail-closed": "Authorization is unavailable"
+};
+var AuthorizationDenied = class _AuthorizationDenied extends Schema_exports.TaggedError()("AuthorizationDenied", {
+  capabilityName: Schema_exports.String,
+  verdict: Schema_exports.Literals(["unauthenticated", "forbidden", "unknown-fail-closed"]),
+  reason: Schema_exports.String
+}) {
+  static refusal(capabilityName, verdict) {
+    return new _AuthorizationDenied({ capabilityName, reason: reasons[verdict], verdict });
+  }
+};
+var Authorize = class _Authorize extends Context_exports.Service()(
+  "@pressbed/capability/Authorize"
+) {
+  static denyAll = Layer_exports.succeed(
+    _Authorize,
+    _Authorize.of({
+      authorize: Effect_exports.fn("Authorize.authorize")(function* denyAll({ capabilityName }) {
+        return yield* AuthorizationDenied.refusal(capabilityName, "forbidden");
+      })
+    })
+  );
+  static failClosedUnknown = Layer_exports.succeed(
+    _Authorize,
+    _Authorize.of({
+      authorize: Effect_exports.fn("Authorize.authorize")(function* failClosed({ capabilityName }) {
+        return yield* AuthorizationDenied.refusal(capabilityName, "unknown-fail-closed");
+      })
+    })
+  );
+  static allowAll = Layer_exports.succeed(
+    _Authorize,
+    _Authorize.of({
+      authorize: Effect_exports.fn("Authorize.authorize")(() => Effect_exports.void)
+    })
+  );
+};
+
+// packages/capability/src/call-watch.ts
+var passThrough = (_contract, _input, run10) => run10;
+var CallWatch = Context_exports.Reference("@pressbed/capability/CallWatch", {
+  defaultValue: () => ({ around: passThrough })
+});
+
+// packages/capability/src/surface.ts
+var Surface = Schema_exports.Literals(["http", "cli", "mcp"]);
+var allSurfaces = ["http", "cli", "mcp"];
+var CurrentSurface = Context_exports.Reference("@pressbed/capability/CurrentSurface", {
+  defaultValue: () => "http"
+});
+
+// packages/capability/src/contract.ts
+var defaultAnnotations = {
+  destructive: false,
+  idempotent: false,
+  openWorld: false,
+  readOnly: false
+};
+function defineContract(name, options3) {
+  return {
+    annotations: { ...defaultAnnotations, ...options3.annotations },
+    authorization: options3.authorization,
+    description: options3.description,
+    failure: options3.failure,
+    http: options3.http,
+    input: options3.input,
+    name,
+    needsApproval: options3.needsApproval ?? false,
+    output: options3.output,
+    surfaces: options3.surfaces ?? allSurfaces
+  };
+}
+var failureSchemaOf = (contract) => {
+  const schema2 = contract.needsApproval ? Schema_exports.Union([contract.failure, ApprovalDenied]) : contract.failure;
+  const limitsSurfaces = !allSurfaces.every((surface) => contract.surfaces.includes(surface));
+  return contract.authorization === void 0 && !limitsSurfaces ? schema2 : Schema_exports.Union([schema2, AuthorizationDenied]);
+};
+
+// packages/capability/src/implement.ts
+function implement(contract, handler) {
+  const gated = Effect_exports.fnUntraced(function* gated2(input) {
+    const watch3 = yield* CallWatch;
+    const run10 = Effect_exports.gen(function* gate() {
+      const { authorization, name } = contract;
+      const surface = yield* CurrentSurface;
+      if (!contract.surfaces.includes(surface)) {
+        return yield* AuthorizationDenied.refusal(name, "forbidden");
+      }
+      if (authorization !== void 0) {
+        if (authorization.surfaces !== void 0 && !authorization.surfaces.includes(surface)) {
+          return yield* AuthorizationDenied.refusal(name, "forbidden");
+        }
+        const policy2 = yield* Authorize;
+        yield* policy2.authorize({ ...authorization, capabilityName: name, input, surface }).pipe(Effect_exports.mapError(({ verdict }) => AuthorizationDenied.refusal(name, verdict)));
+      }
+      if (contract.needsApproval) {
+        const approval = yield* Approval;
+        yield* approval.approve(name, input);
+      }
+      return yield* handler(input);
+    });
+    return yield* watch3.around(contract, input, run10);
+  });
+  return { contract, handler: gated };
+}
+
+// packages/capability/src/invalid-input.ts
+var InvalidInput = class extends Schema_exports.TaggedError()("InvalidInput", {
+  message: Schema_exports.String
+}) {
+};
+
+// packages/capability/src/fields.ts
+var isOptionalField = (field) => field.ast.context?.isOptional === true || SchemaAST_exports.toEncoded(field.ast).context?.isOptional === true;
+
+// packages/capability/src/to-command.ts
+var JSON_FLAG = "json";
+var APPROVAL_FLAG = "yes";
+var toFlagName = (field) => field.replaceAll(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+var literalOf = (ast) => SchemaAST_exports.isLiteral(ast) && Predicate_exports.isString(ast.literal) ? ast.literal : void 0;
+var primitiveKind = (ast) => {
+  if (SchemaAST_exports.isString(ast)) {
+    return "string";
+  }
+  if (SchemaAST_exports.isNumber(ast)) {
+    return "number";
+  }
+  return SchemaAST_exports.isBoolean(ast) ? "boolean" : "json";
+};
+var describeField = (field) => {
+  let ast = SchemaAST_exports.toEncoded(field.ast);
+  let optional8 = isOptionalField(field);
+  const description = SchemaAST_exports.resolveDescription(field.ast);
+  if (SchemaAST_exports.isUnion(ast)) {
+    const members = ast.types.filter((member) => !SchemaAST_exports.isUndefined(member));
+    optional8 = optional8 || members.length < ast.types.length;
+    const [only] = members;
+    if (members.length !== 1 || only === void 0) {
+      const literals2 = members.map(literalOf);
+      return literals2.every((literal2) => literal2 !== void 0) ? { description, kind: "literals", literals: literals2, optional: optional8 } : { description, kind: "json", literals: [], optional: optional8 };
+    }
+    ast = only;
+  }
+  const literal = literalOf(ast);
+  return literal === void 0 ? { description, kind: primitiveKind(ast), literals: [], optional: optional8 } : { description, kind: "literals", literals: [literal], optional: optional8 };
+};
+var JsonValue = Schema_exports.fromJsonString(Schema_exports.Unknown);
+var flagBuilders = {
+  boolean: (name, _field, spec2) => spec2.optional ? Flag_exports.Boolean(name) : Flag_exports.Boolean(name).pipe(Flag_exports.withDefault(false)),
+  json: (name) => Flag_exports.String(name).pipe(Flag_exports.withSchema(JsonValue), Flag_exports.withMetavar("JSON")),
+  literals: (name, _field, spec2) => Flag_exports.Literals(name, spec2.literals),
+  number: (name) => Flag_exports.Finite(name),
+  string: (name) => Flag_exports.String(name)
+};
+var flagFor = (name, field) => {
+  const spec2 = describeField(field);
+  const flagName = toFlagName(name);
+  const base = flagBuilders[spec2.kind](flagName, field, spec2);
+  const described = spec2.description === void 0 ? base : base.pipe(Flag_exports.withDescription(spec2.description));
+  return spec2.optional ? described.pipe(Flag_exports.optional, Flag_exports.map(Option_exports.getOrUndefined)) : described;
+};
+var jsonArgument = (name, metavar) => Argument_exports.String(name).pipe(Argument_exports.withSchema(JsonValue), Argument_exports.withMetavar(metavar));
+var argumentBuilders = {
+  boolean: (name) => jsonArgument(name, "BOOLEAN"),
+  json: (name) => jsonArgument(name, "JSON"),
+  literals: (name, _field, spec2) => Argument_exports.Literals(name, spec2.literals),
+  number: (name) => Argument_exports.Finite(name),
+  string: (name) => Argument_exports.String(name)
+};
+var argumentFor = (name, field) => {
+  const spec2 = describeField(field);
+  const base = argumentBuilders[spec2.kind](toFlagName(name), field, spec2);
+  const described = spec2.description === void 0 ? base : base.pipe(Argument_exports.withDescription(spec2.description));
+  return spec2.optional ? described.pipe(Argument_exports.optional, Argument_exports.map(Option_exports.getOrUndefined)) : described;
+};
+var failureWithInvalidInput = (contract) => Schema_exports.Union([failureSchemaOf(contract), InvalidInput]);
+var toCommand = (capability, options3) => {
+  const { contract, handler } = capability;
+  const positional = new Set(options3?.positional);
+  const render2 = options3?.render;
+  const config = {};
+  for (const [name, field] of Object.entries(contract.input.fields)) {
+    config[name] = positional.has(name) ? argumentFor(name, field) : flagFor(name, field);
+  }
+  config[JSON_FLAG] = Flag_exports.Boolean(JSON_FLAG).pipe(
+    Flag_exports.withDefault(false),
+    Flag_exports.withDescription("Print machine-readable JSON")
+  );
+  if (contract.needsApproval) {
+    config[APPROVAL_FLAG] = Flag_exports.Boolean(APPROVAL_FLAG).pipe(
+      Flag_exports.withDefault(false),
+      Flag_exports.withDescription("Approve this capability for this invocation")
+    );
+  }
+  const decodeInput = Schema_exports.decodeUnknownEffect(contract.input);
+  const encodeOutput = Schema_exports.encodeEffect(contract.output);
+  const encodeFailure = Schema_exports.encodeUnknownEffect(failureWithInvalidInput(contract));
+  const printFailure = (failure2) => encodeFailure(failure2).pipe(
+    Effect_exports.catchTag("SchemaError", () => Effect_exports.succeed({ _tag: "UnexpectedFailure" })),
+    Effect_exports.flatMap((error2) => Console_exports.log(JSON.stringify({ error: error2, ok: false })))
+  );
+  return Command_exports.make(
+    options3?.name ?? contract.name,
+    config,
+    Effect_exports.fn(`Capability.${contract.name}`)(function* runCommand2(parsed) {
+      const { [JSON_FLAG]: json2, ...rest } = parsed;
+      const { [APPROVAL_FLAG]: approvalFlag, ...withoutApproval } = rest;
+      const fields = contract.needsApproval ? withoutApproval : rest;
+      const yes = contract.needsApproval && approvalFlag === true;
+      const provided = Object.fromEntries(
+        Object.entries(fields).filter(([, value3]) => value3 !== void 0)
+      );
+      const run10 = Effect_exports.gen(function* execute4() {
+        const input = yield* decodeInput(provided).pipe(
+          Effect_exports.catchTag("SchemaError", ({ message }) => new InvalidInput({ message }))
+        );
+        return yield* handler(input).pipe(
+          Effect_exports.provideService(CurrentSurface, "cli"),
+          Effect_exports.provide(yes ? Approval.allowAll : Approval.denyAll)
+        );
+      });
+      const output = yield* json2 === true ? run10.pipe(Effect_exports.tapError(printFailure)) : run10;
+      if (json2 === true) {
+        const data = yield* encodeOutput(output);
+        return yield* Console_exports.log(JSON.stringify({ data, ok: true }));
+      }
+      return yield* Console_exports.log(
+        render2 === void 0 ? JSON.stringify(yield* encodeOutput(output), null, 2) : render2(output)
+      );
+    })
+  ).pipe(Command_exports.withDescription(contract.description));
+};
+
+// packages/artifact-docs/src/errors.ts
+var ArtifactNotFound = class extends Schema_exports.TaggedError()("ArtifactNotFound", { message: Schema_exports.String }) {
+};
+var ArtifactForbidden = class extends Schema_exports.TaggedError()("ArtifactForbidden", { message: Schema_exports.String }) {
+};
+var ArtifactConflict = class extends Schema_exports.TaggedError()("ArtifactConflict", {
+  message: Schema_exports.String,
+  head: Schema_exports.optionalKey(Schema_exports.Int),
+  base: Schema_exports.optionalKey(Schema_exports.Int),
+  rev: Schema_exports.optionalKey(Schema_exports.Int)
+}) {
+};
+var ArtifactLimit = class extends Schema_exports.TaggedError()("ArtifactLimit", { message: Schema_exports.String }) {
+};
+var ArtifactFault = class extends Schema_exports.TaggedError()("ArtifactFault", { message: Schema_exports.String }) {
+};
+
+// packages/artifact-docs/src/ports.ts
+var ArtifactHost = class extends Context_exports.Service()(
+  "@pressbed/artifact-docs/Host"
+) {
+};
+
+// packages/artifact-docs/src/access.ts
+var can = (access3, role2) => access3[role2];
+var NOT_FOUND = "Artifact not found.";
+var requireView = Effect_exports.fn("artifact.requireView")(function* requireView2(ref3) {
+  const host = yield* ArtifactHost;
+  const found = yield* host.access(ref3);
+  if (found === void 0 || !found.view) {
+    return yield* new ArtifactNotFound({ message: NOT_FOUND });
+  }
+  return found;
+});
+var requireRole = Effect_exports.fn("artifact.requireRole")(function* requireRole2(ref3, role2) {
+  const found = yield* requireView(ref3);
+  if (!can(found, role2)) {
+    return yield* new ArtifactForbidden({ message: `This needs the ${role2} role.` });
+  }
+  return found;
+});
+var invalid5 = (message) => new InvalidInput({ message });
+var utf8Size = (text2) => new TextEncoder().encode(text2).byteLength;
+
+// packages/artifact-docs/src/files.ts
+var MAX_LAYER_DEPTH = 4;
+var MAX_FILES = 1e4;
+var MAX_FILE_BYTES = 16 * 1024 * 1024;
+var SNAPSHOT_PREFIX = "_snapshot/";
+var MAX_PATH_BYTES = 1024;
+var safePath = (path) => {
+  if (path === "" || utf8Size(path) > MAX_PATH_BYTES || path.startsWith("/") || path.includes("\\")) {
+    return false;
+  }
+  if ([...path].some((char) => (char.codePointAt(0) ?? 0) < 32 || char === "\x7F")) {
+    return false;
+  }
+  return path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
+};
+var parseLayer = (layer12) => {
+  const at2 = layer12.lastIndexOf("@");
+  const pinned = at2 > 0 && /^\d+$/.test(layer12.slice(at2 + 1));
+  const ref3 = pinned ? layer12.slice(0, at2) : layer12;
+  return ref3 === "" ? void 0 : { ref: ref3, n: pinned ? Number(layer12.slice(at2 + 1)) : 0 };
+};
+var resolveFiles = (artifact, version, depth = 0) => Effect_exports.gen(function* resolve17() {
+  const host = yield* ArtifactHost;
+  const own = version > 0 ? yield* host.files.version(artifact.id, version) : void 0;
+  const ownFiles = own?.files ?? {};
+  const ownCaps = own?.caps ?? [];
+  const layer12 = artifact.typeLayer === null ? void 0 : parseLayer(artifact.typeLayer);
+  if (layer12 === void 0) {
+    return { files: ownFiles, caps: ownCaps };
+  }
+  if (depth >= MAX_LAYER_DEPTH) {
+    return yield* invalid5(`Type layers nest at most ${MAX_LAYER_DEPTH} deep.`);
+  }
+  const base = yield* host.registry.find(layer12.ref);
+  if (base === void 0) {
+    return { files: ownFiles, caps: ownCaps };
+  }
+  const pin = layer12.n === 0 ? base.head : Math.min(layer12.n, base.head);
+  const below = yield* resolveFiles(base, pin, depth + 1);
+  return {
+    files: { ...below.files, ...ownFiles },
+    caps: [.../* @__PURE__ */ new Set([...below.caps, ...ownCaps])]
+  };
+});
+var viewVersion = (version, detail) => ({
+  n: version.n,
+  time: version.time,
+  by: detail ? version.by : "",
+  msg: version.msg,
+  base: version.base,
+  caps: [...version.caps],
+  files: detail ? Object.fromEntries(
+    Object.entries(version.files).map(([path, meta]) => [
+      path,
+      { hash: meta.sha256, size: meta.size }
+    ])
+  ) : {}
+});
+
+// packages/artifact-docs/src/artifacts.ts
+var MAX_TITLE_CHARS = 200;
+var MAX_FOLDER_CHARS = 100;
+var INSTRUCTIONS_FILE = "INSTRUCTIONS.md";
+var roleOf = (access3) => {
+  if (access3.owner) {
+    return "owner";
+  }
+  if (access3.edit) {
+    return "editor";
+  }
+  if (access3.interact) {
+    return "interactor";
+  }
+  return access3.comment ? "commenter" : "viewer";
+};
+var artifactView = ({ artifact, ...access3 }) => ({
+  id: artifact.id,
+  slug: artifact.slug,
+  title: artifact.title,
+  type: artifact.type,
+  typeLayer: artifact.typeLayer,
+  caps: [...artifact.caps],
+  folder: artifact.folder,
+  head: artifact.head,
+  owner: artifact.owner,
+  visibility: artifact.visibility,
+  createdAt: artifact.createdAt,
+  updatedAt: artifact.updatedAt,
+  role: roleOf({ artifact, ...access3 })
+});
+var cleanTitle = (title2) => {
+  const trimmed = (title2 ?? "").trim().slice(0, MAX_TITLE_CHARS);
+  return trimmed === "" ? "Untitled" : trimmed;
+};
+var cleanFolder = (folder) => {
+  if (folder === void 0 || folder === null) {
+    return Effect_exports.succeed(null);
+  }
+  const trimmed = folder.trim();
+  if (trimmed === "") {
+    return Effect_exports.succeed(null);
+  }
+  return trimmed.length > MAX_FOLDER_CHARS || /[\r\n]/.test(trimmed) ? Effect_exports.fail(invalid5(`A folder is one line of ${MAX_FOLDER_CHARS} characters at most.`)) : Effect_exports.succeed(trimmed);
+};
+var artifactCreate = Effect_exports.fn("artifact.create")(function* artifactCreate2(input) {
+  const host = yield* ArtifactHost;
+  const folder = yield* cleanFolder(input.folder);
+  const type = input.type ?? "page";
+  let typeLayer = null;
+  let instructions = null;
+  if (input.layer !== void 0) {
+    const layer12 = parseLayer(input.layer);
+    const found = layer12 === void 0 ? void 0 : yield* host.access(layer12.ref);
+    if (layer12 === void 0 || found === void 0 || !found.view) {
+      return yield* invalid5(`Type ${input.layer} not found.`);
+    }
+    if (found.artifact.type !== "type") {
+      return yield* invalid5(`${input.layer} is not a type artifact.`);
+    }
+    typeLayer = `${found.artifact.id}@${layer12.n}`;
+    const pin = layer12.n === 0 ? found.artifact.head : Math.min(layer12.n, found.artifact.head);
+    const resolved = yield* resolveFiles(found.artifact, pin);
+    const meta = resolved.files[INSTRUCTIONS_FILE];
+    const bytes2 = meta === void 0 ? void 0 : yield* host.files.readBlob(meta.sha256);
+    instructions = bytes2 === void 0 ? null : new TextDecoder().decode(bytes2);
+  }
+  const created = yield* host.registry.create({
+    owner: host.caller.principal,
+    title: cleanTitle(input.title),
+    type,
+    typeLayer,
+    folder,
+    visibility: input.visibility ?? null
+  });
+  const access3 = yield* host.access(created.id);
+  if (access3 === void 0) {
+    return yield* new ArtifactNotFound({ message: "Artifact not found." });
+  }
+  return { artifact: artifactView(access3), instructions };
+});
+var artifactList = Effect_exports.fn("artifact.list")(function* artifactList2(input) {
+  const host = yield* ArtifactHost;
+  const visible = yield* host.visible;
+  const wanted = input.folder?.trim();
+  return {
+    artifacts: visible.filter(
+      (access3) => wanted === void 0 || wanted === "" || access3.artifact.folder === wanted
+    ).map(artifactView).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+  };
+});
+var artifactGet = Effect_exports.fn("artifact.get")(function* artifactGet2(input) {
+  const access3 = yield* requireView(input.ref);
+  return { artifact: artifactView(access3) };
+});
+var artifactUpdate = Effect_exports.fn("artifact.update")(function* artifactUpdate2(input) {
+  const host = yield* ArtifactHost;
+  const needsOwner = input.folder !== void 0 || input.visibility !== void 0;
+  const access3 = yield* requireRole(input.ref, needsOwner ? "owner" : "edit");
+  const folder = input.folder === void 0 ? void 0 : yield* cleanFolder(input.folder);
+  const updated = yield* host.registry.update(access3.artifact.id, {
+    title: input.title === void 0 ? void 0 : cleanTitle(input.title),
+    folder,
+    visibility: input.visibility
+  });
+  return { artifact: artifactView({ ...access3, artifact: updated }) };
+});
+var artifactDelete = Effect_exports.fn("artifact.delete")(function* artifactDelete2(input) {
+  const host = yield* ArtifactHost;
+  const access3 = yield* requireRole(input.ref, "owner");
+  const id2 = access3.artifact.id;
+  yield* host.registry.remove(id2);
+  yield* host.sql.run("DELETE FROM artifact_search WHERE draft_id = ?", [id2]);
+  yield* host.sql.run("DELETE FROM artifact_events WHERE draft_id = ?", [id2]);
+  return { deleted: true };
+});
+
+// packages/artifact-docs/src/contracts.ts
+var ARTIFACT_TYPES = [
+  "page",
+  "design",
+  "slides",
+  "doc",
+  "sheet",
+  "whiteboard",
+  "type"
+];
+var Failure2 = Schema_exports.Union([
+  InvalidInput,
+  ArtifactNotFound,
+  ArtifactForbidden,
+  ArtifactConflict,
+  ArtifactLimit,
+  ArtifactFault
+]);
+var ArtifactView = Schema_exports.Struct({
+  id: Schema_exports.String,
+  slug: Schema_exports.NullOr(Schema_exports.String),
+  title: Schema_exports.String,
+  type: Schema_exports.String,
+  typeLayer: Schema_exports.NullOr(Schema_exports.String),
+  caps: Schema_exports.Array(Schema_exports.String),
+  folder: Schema_exports.NullOr(Schema_exports.String),
+  head: Schema_exports.Int,
+  owner: Schema_exports.String,
+  visibility: Schema_exports.String,
+  createdAt: Schema_exports.String,
+  updatedAt: Schema_exports.String,
+  role: Schema_exports.Literals(["viewer", "commenter", "interactor", "editor", "owner"])
+});
+var VersionView = Schema_exports.Struct({
+  n: Schema_exports.Int,
+  time: Schema_exports.String,
+  by: Schema_exports.String,
+  msg: Schema_exports.String,
+  base: Schema_exports.Int,
+  caps: Schema_exports.Array(Schema_exports.String),
+  files: Schema_exports.Record(Schema_exports.String, Schema_exports.Struct({ hash: Schema_exports.String, size: Schema_exports.Int }))
+});
+var DocMeta = Schema_exports.Struct({
+  path: Schema_exports.String,
+  rev: Schema_exports.Int,
+  size: Schema_exports.Int,
+  by: Schema_exports.NullOr(Schema_exports.String),
+  time: Schema_exports.String
+});
+var DocView = Schema_exports.Struct({
+  path: Schema_exports.String,
+  rev: Schema_exports.Int,
+  size: Schema_exports.Int,
+  by: Schema_exports.NullOr(Schema_exports.String),
+  time: Schema_exports.String,
+  data: Schema_exports.Unknown
+});
+var FileBody = Schema_exports.NullOr(
+  Schema_exports.Union([Schema_exports.String, Schema_exports.Struct({ base64: Schema_exports.String })])
+);
+var invoke = (action) => ({ action, policyClass: "invoke" });
+var ref2 = Schema_exports.String.annotate({ description: "Artifact id or slug" });
+var ifMatch = Schema_exports.optionalKey(
+  Schema_exports.Int.annotate({
+    description: "Required document revision; 0 means the document must not exist"
+  })
+);
+var artifactCreate3 = defineContract("artifact_create", {
+  description: "Create an empty artifact. `layer` names a type artifact (`design`, `design@2`) whose files sit under this artifact's own.",
+  annotations: { title: "Create artifact" },
+  authorization: invoke("artifact.create"),
+  failure: Failure2,
+  http: { method: "POST", path: "/a" },
+  input: Schema_exports.Struct({
+    title: Schema_exports.optionalKey(Schema_exports.String),
+    type: Schema_exports.optionalKey(Schema_exports.Literals(ARTIFACT_TYPES)),
+    layer: Schema_exports.optionalKey(Schema_exports.String),
+    folder: Schema_exports.optionalKey(Schema_exports.String),
+    visibility: Schema_exports.optionalKey(Schema_exports.Literals(["private", "workspace", "authenticated"]))
+  }),
+  output: Schema_exports.Struct({ artifact: ArtifactView, instructions: Schema_exports.NullOr(Schema_exports.String) })
+});
+var artifactList3 = defineContract("artifact_list", {
+  description: "List the artifacts you can view, newest first.",
+  annotations: { readOnly: true, idempotent: true, title: "List artifacts" },
+  authorization: invoke("artifact.list"),
+  failure: Failure2,
+  http: { method: "GET", path: "/a" },
+  input: Schema_exports.Struct({ folder: Schema_exports.optionalKey(Schema_exports.String) }),
+  output: Schema_exports.Struct({ artifacts: Schema_exports.Array(ArtifactView) })
+});
+var artifactGet3 = defineContract("artifact_get", {
+  description: "Read one artifact's record and your role on it.",
+  annotations: { readOnly: true, idempotent: true, title: "Get artifact" },
+  authorization: invoke("artifact.read"),
+  failure: Failure2,
+  http: { method: "GET", path: "/a/:ref" },
+  input: Schema_exports.Struct({ ref: ref2 }),
+  output: Schema_exports.Struct({ artifact: ArtifactView })
+});
+var artifactUpdate3 = defineContract("artifact_update", {
+  description: "Change an artifact's title (editor), or its folder or visibility (owner).",
+  annotations: { idempotent: true, title: "Update artifact" },
+  authorization: invoke("artifact.update"),
+  failure: Failure2,
+  http: { method: "PATCH", path: "/a/:ref" },
+  input: Schema_exports.Struct({
+    ref: ref2,
+    title: Schema_exports.optionalKey(Schema_exports.String),
+    folder: Schema_exports.optionalKey(Schema_exports.NullOr(Schema_exports.String)),
+    visibility: Schema_exports.optionalKey(Schema_exports.Literals(["private", "workspace", "authenticated"]))
+  }),
+  output: Schema_exports.Struct({ artifact: ArtifactView })
+});
+var artifactDelete3 = defineContract("artifact_delete", {
+  description: "Delete an artifact with its versions and documents. Owner only.",
+  annotations: { destructive: true, idempotent: true, title: "Delete artifact" },
+  authorization: invoke("artifact.delete"),
+  failure: Failure2,
+  http: { method: "DELETE", path: "/a/:ref" },
+  input: Schema_exports.Struct({ ref: ref2 }),
+  output: Schema_exports.Struct({ deleted: Schema_exports.Boolean })
+});
+var artifactVersions = defineContract("artifact_versions", {
+  description: "List an artifact's versions, newest last.",
+  annotations: { readOnly: true, idempotent: true, title: "List versions" },
+  authorization: invoke("artifact.versions"),
+  failure: Failure2,
+  http: { method: "GET", path: "/a/:ref/v" },
+  input: Schema_exports.Struct({ ref: ref2 }),
+  output: Schema_exports.Struct({ head: Schema_exports.Int, versions: Schema_exports.Array(VersionView) })
+});
+var artifactCommit = defineContract("artifact_commit", {
+  description: "Commit files as a new version. `base` is the head you planned from: a newer head fails with a conflict. `files` maps a path to text, `{base64}` or null (delete). `from` restores version N; `restoreDocs` also restores its checkpointed documents. `copy` entries read `dest=ID[@N]:path`.",
+  annotations: { title: "Commit version" },
+  authorization: invoke("artifact.commit"),
+  failure: Failure2,
+  http: { method: "POST", path: "/a/:ref/v" },
+  input: Schema_exports.Struct({
+    ref: ref2,
+    base: Schema_exports.optionalKey(Schema_exports.Int),
+    force: Schema_exports.optionalKey(Schema_exports.Boolean),
+    keep: Schema_exports.optionalKey(Schema_exports.Boolean),
+    caps: Schema_exports.optionalKey(Schema_exports.Array(Schema_exports.String)),
+    msg: Schema_exports.optionalKey(Schema_exports.String),
+    from: Schema_exports.optionalKey(Schema_exports.Int),
+    restoreDocs: Schema_exports.optionalKey(Schema_exports.Boolean),
+    copy: Schema_exports.optionalKey(Schema_exports.Array(Schema_exports.String)),
+    rm: Schema_exports.optionalKey(Schema_exports.Array(Schema_exports.String)),
+    files: Schema_exports.optionalKey(Schema_exports.Record(Schema_exports.String, FileBody))
+  }),
+  output: Schema_exports.Struct({ version: VersionView })
+});
+var artifactReadFile = defineContract("artifact_read_file", {
+  description: "Read one file of an artifact at a version (default the head). A missing or too-new version reads the head.",
+  annotations: { readOnly: true, idempotent: true, title: "Read file" },
+  authorization: invoke("artifact.file"),
+  failure: Failure2,
+  http: { method: "GET", path: "/a/:ref/f/:path" },
+  input: Schema_exports.Struct({ ref: ref2, path: Schema_exports.String, version: Schema_exports.optionalKey(Schema_exports.Int) }),
+  output: Schema_exports.Struct({
+    path: Schema_exports.String,
+    version: Schema_exports.Int,
+    size: Schema_exports.Int,
+    sha256: Schema_exports.String,
+    encoding: Schema_exports.Literals(["utf8", "base64"]),
+    content: Schema_exports.String
+  })
+});
+var artifactDocGet = defineContract("artifact_doc_get", {
+  description: "Read one document of an artifact.",
+  annotations: { readOnly: true, idempotent: true, title: "Get document" },
+  authorization: invoke("artifact.doc.read"),
+  failure: Failure2,
+  http: { method: "GET", path: "/a/:ref/d/:path" },
+  input: Schema_exports.Struct({ ref: ref2, path: Schema_exports.String }),
+  output: Schema_exports.Struct({ doc: DocView })
+});
+var artifactDocList = defineContract("artifact_doc_list", {
+  description: "List the documents you may read, optionally under a path prefix.",
+  annotations: { readOnly: true, idempotent: true, title: "List documents" },
+  authorization: invoke("artifact.doc.list"),
+  failure: Failure2,
+  http: { method: "GET", path: "/a/:ref/d" },
+  input: Schema_exports.Struct({
+    ref: ref2,
+    prefix: Schema_exports.optionalKey(Schema_exports.String),
+    limit: Schema_exports.optionalKey(Schema_exports.Int)
+  }),
+  output: Schema_exports.Struct({
+    seq: Schema_exports.Int,
+    count: Schema_exports.Int,
+    bytes: Schema_exports.Int,
+    docs: Schema_exports.Array(DocMeta)
+  })
+});
+var artifactDocPut = defineContract("artifact_doc_put", {
+  description: "Create or replace one JSON document. `ifMatch` is the revision you read.",
+  annotations: { idempotent: true, title: "Put document" },
+  authorization: invoke("artifact.doc.write"),
+  failure: Failure2,
+  http: { method: "PUT", path: "/a/:ref/d/:path" },
+  input: Schema_exports.Struct({ ref: ref2, path: Schema_exports.String, data: Schema_exports.Unknown, ifMatch }),
+  output: Schema_exports.Struct({ doc: DocMeta })
+});
+var artifactDocPatch = defineContract("artifact_doc_patch", {
+  description: "Merge top-level keys into a JSON object document. A missing document is created from `data`.",
+  annotations: { title: "Patch document" },
+  authorization: invoke("artifact.doc.write"),
+  failure: Failure2,
+  http: { method: "PATCH", path: "/a/:ref/d/:path" },
+  input: Schema_exports.Struct({ ref: ref2, path: Schema_exports.String, data: Schema_exports.Unknown, ifMatch }),
+  output: Schema_exports.Struct({ doc: DocMeta })
+});
+var artifactDocDelete = defineContract("artifact_doc_delete", {
+  description: "Delete one document.",
+  annotations: { destructive: true, idempotent: true, title: "Delete document" },
+  authorization: invoke("artifact.doc.write"),
+  failure: Failure2,
+  http: { method: "DELETE", path: "/a/:ref/d/:path" },
+  input: Schema_exports.Struct({ ref: ref2, path: Schema_exports.String, ifMatch }),
+  output: Schema_exports.Struct({ deleted: Schema_exports.Boolean })
+});
+var artifactCheckpoint = defineContract("artifact_checkpoint", {
+  description: "Snapshot the shared documents (not comments, chats or per-user documents) into a new immutable version.",
+  annotations: { title: "Checkpoint documents" },
+  authorization: invoke("artifact.checkpoint"),
+  failure: Failure2,
+  http: { method: "POST", path: "/a/:ref/checkpoint" },
+  input: Schema_exports.Struct({ ref: ref2, msg: Schema_exports.optionalKey(Schema_exports.String) }),
+  output: Schema_exports.Struct({ version: VersionView, docs: Schema_exports.Int, chunks: Schema_exports.Int })
+});
+
+// packages/artifact-docs/src/doc-path.ts
+var MAX_DOC_PATH_CHARS = 512;
+var MAX_SEGMENTS = 8;
+var PLAIN_RE = /^(?![_.])[A-Za-z0-9@+-][A-Za-z0-9._:@+-]*(?:\/[A-Za-z0-9_:@+-][A-Za-z0-9._:@+-]*){0,7}$/;
+var SEGMENT_RE = /^[A-Za-z0-9_:@+-][A-Za-z0-9._:@+-]*$/;
+var bad = (reason) => ({ ok: false, reason });
+var hasMalformedPercent = (path) => /%(?![0-9A-Fa-f]{2})/.test(path);
+var hasControl2 = (path) => [...path].some((char) => {
+  const code = char.codePointAt(0) ?? 0;
+  return code < 32 || code === 127;
+});
+var parseDocPath = (path) => {
+  if (path === "" || path.length > MAX_DOC_PATH_CHARS) {
+    return bad(`A document path needs 1 to ${MAX_DOC_PATH_CHARS} characters.`);
+  }
+  if (path.includes("\\") || path.includes("\0") || hasControl2(path) || hasMalformedPercent(path)) {
+    return bad("A document path has a backslash, control character or bad % escape.");
+  }
+  const parts2 = path.split("/");
+  if (parts2.some((part) => part === "." || part === ".." || part === "")) {
+    return bad('A document path has an empty, "." or ".." segment.');
+  }
+  if (parts2.length > MAX_SEGMENTS) {
+    return bad(`A document path has at most ${MAX_SEGMENTS} segments.`);
+  }
+  const [head6 = ""] = parts2;
+  if (head6 === "_comments" || head6 === "_chats") {
+    return parts2.length >= 2 && parts2.slice(1).every((part) => SEGMENT_RE.test(part)) ? { ok: true, value: { kind: head6 === "_chats" ? "chat" : "comment", path } } : bad(`A ${head6}/ path needs a name of letters, digits and _.:@+-`);
+  }
+  if (head6 === "users") {
+    const [, principal = "", ...rest] = parts2;
+    return rest.length >= 1 && SEGMENT_RE.test(principal) && rest.every((p) => SEGMENT_RE.test(p)) ? { ok: true, value: { kind: "user", path, principal } } : bad("A users/ path is users/<principal>/<name>.");
+  }
+  return PLAIN_RE.test(path) ? { ok: true, value: { kind: "plain", path } } : bad("A document path uses letters, digits and ._:@+- in at most 8 segments.");
+};
+var isPrivatePath = (path) => path.startsWith("_") || path.startsWith("users/");
+var ruleFor = (doc) => {
+  if (doc.kind === "comment") {
+    return { read: "view", write: "comment", ownOnly: false };
+  }
+  if (doc.kind === "chat") {
+    return { read: "owner", write: "owner", ownOnly: false };
+  }
+  if (doc.kind === "user") {
+    return { read: "view", write: "view", ownOnly: true };
+  }
+  return { read: "view", write: "interact", ownOnly: false };
+};
+
+// packages/artifact-docs/src/system-docs.ts
+var shape = (message) => ({ ok: false, problem: { forbidden: false, message } });
+var role = (message) => ({ ok: false, problem: { forbidden: true, message } });
+var AGENT_STATES = ["", "requested", "delivered", "failed"];
+var COMMENT_KEYS = ["anchor", "msgs", "resolved", "agent"];
+var CHAT_KEYS = [
+  "host",
+  "owner",
+  "agent",
+  "title",
+  "msgs",
+  "thread",
+  "error"
+];
+var MSG_KEYS = ["by", "text", "time", "agent"];
+var MAX_CHAT_MESSAGES = 500;
+var MAX_CHAT_TEXT = 1e5;
+var MAX_CHAT_TITLE = 160;
+var isRecord2 = (value3) => typeof value3 === "object" && value3 !== null && !Array.isArray(value3);
+var textOf3 = (value3) => typeof value3 === "string" ? value3 : void 0;
+var extraKey = (value3, allowed2) => Object.keys(value3).find((key5) => !allowed2.includes(key5));
+var msgsOf = (value3) => Array.isArray(value3) ? value3 : [];
+var sameMsg = (left, right) => isRecord2(left) && isRecord2(right) && MSG_KEYS.every((key5) => left[key5] === right[key5]) && Object.keys(left).length === Object.keys(right).length;
+var grows = (next, prev) => next.length >= prev.length && prev.every((old, index2) => sameMsg(old, next[index2]));
+var agentState = (value3) => textOf3(value3["agent"]) ?? "";
+var checkComment = (next, prev, judge) => {
+  if (!isRecord2(next)) {
+    return shape("A comment is a JSON object.");
+  }
+  const extra = extraKey(next, COMMENT_KEYS);
+  if (extra !== void 0) {
+    return shape(`A comment has no "${extra}" field.`);
+  }
+  const msgs = msgsOf(next["msgs"]);
+  if (!Array.isArray(next["msgs"]) || msgs.length === 0) {
+    return shape("A comment needs a non-empty msgs list.");
+  }
+  if (next["resolved"] !== void 0 && typeof next["resolved"] !== "boolean") {
+    return shape("A comment's resolved flag is true or false.");
+  }
+  const agent = agentState(next);
+  if (!AGENT_STATES.includes(agent)) {
+    return shape("A comment's agent state is one of requested, delivered or failed.");
+  }
+  if (!judge.edit && agent !== (prev === void 0 ? "" : agentState(prev))) {
+    return role("Only an editor changes a comment's agent state.");
+  }
+  const old = msgsOf(prev?.["msgs"]);
+  if (!grows(msgs, old)) {
+    return shape("Comment messages are append-only.");
+  }
+  const added = [];
+  for (const msg of msgs.slice(old.length)) {
+    if (!isRecord2(msg) || extraKey(msg, MSG_KEYS) !== void 0) {
+      return shape("A comment message has by, text, time and agent only.");
+    }
+    const text2 = textOf3(msg["text"]);
+    if (text2 === void 0 || text2.trim() === "") {
+      return shape("A comment message needs text.");
+    }
+    if (msg["by"] !== judge.principal) {
+      return role("A comment message is signed by its writer.");
+    }
+    if (msg["agent"] !== void 0 && msg["agent"] !== true) {
+      return shape("A comment message's agent flag is true or absent.");
+    }
+    added.push({
+      by: judge.principal,
+      text: text2,
+      time: judge.now,
+      ...msg["agent"] === true ? { agent: true } : {}
+    });
+  }
+  return { ok: true, value: { ...next, msgs: [...msgs.slice(0, old.length), ...added] } };
+};
+var checkChat = (next, prev, judge) => {
+  if (!isRecord2(next)) {
+    return shape("A chat is a JSON object.");
+  }
+  const extra = extraKey(next, CHAT_KEYS);
+  if (extra !== void 0) {
+    return shape(`A chat has no "${extra}" field.`);
+  }
+  const host = textOf3(next["host"]);
+  const owner = textOf3(next["owner"]);
+  const title2 = textOf3(next["title"]);
+  if (host === void 0 || host === "" || owner === void 0 || title2 === void 0) {
+    return shape("A chat needs host, owner, agent, title and msgs.");
+  }
+  if (!AGENT_STATES.includes(agentState(next)) || next["agent"] === void 0) {
+    return shape("A chat's agent state is one of requested, delivered or failed.");
+  }
+  if (owner !== judge.principal) {
+    return role("A chat belongs to the account that writes it.");
+  }
+  if (title2.length < 1 || title2.length > MAX_CHAT_TITLE) {
+    return shape(`A chat title has 1 to ${MAX_CHAT_TITLE} characters.`);
+  }
+  const thread = textOf3(next["thread"]);
+  if (next["thread"] !== void 0 && thread === void 0) {
+    return shape("A chat's thread is text.");
+  }
+  if (next["error"] !== void 0 && textOf3(next["error"]) === void 0) {
+    return shape("A chat's error is text.");
+  }
+  const msgs = msgsOf(next["msgs"]);
+  if (!Array.isArray(next["msgs"]) || msgs.length < 1 || msgs.length > MAX_CHAT_MESSAGES) {
+    return shape(`A chat has 1 to ${MAX_CHAT_MESSAGES} messages.`);
+  }
+  if (prev === void 0) {
+    if (thread !== void 0 || agentState(next) !== "requested") {
+      return shape("A new chat has no thread and the agent state requested.");
+    }
+  } else if (prev["host"] !== host || prev["owner"] !== owner || prev["title"] !== title2) {
+    return shape("A chat's host, owner and title do not change.");
+  }
+  const old = msgsOf(prev?.["msgs"]);
+  if (!grows(msgs, old)) {
+    return shape("Chat messages are append-only.");
+  }
+  const added = [];
+  for (const msg of msgs.slice(old.length)) {
+    if (!isRecord2(msg) || extraKey(msg, MSG_KEYS) !== void 0) {
+      return shape("A chat message has by, text, time and agent only.");
+    }
+    const text2 = textOf3(msg["text"]);
+    if (text2 === void 0 || text2 === "" || text2.length > MAX_CHAT_TEXT) {
+      return shape(`A chat message has 1 to ${MAX_CHAT_TEXT} characters of text.`);
+    }
+    if (msg["agent"] === true) {
+      if (judge.thread === void 0 || judge.thread !== thread) {
+        return role("Only the chat's own agent thread writes agent messages.");
+      }
+      added.push({ by: textOf3(msg["by"]) ?? "agent", text: text2, time: judge.now, agent: true });
+    } else if (msg["by"] === judge.principal) {
+      added.push({ by: judge.principal, text: text2, time: judge.now });
+    } else {
+      return role("A chat message is signed by its writer.");
+    }
+  }
+  return { ok: true, value: { ...next, msgs: [...msgs.slice(0, old.length), ...added] } };
+};
+var deleteProblem = (kind, judge) => {
+  if (kind === "chat") {
+    return { forbidden: true, message: "A chat is never deleted." };
+  }
+  return judge.edit ? void 0 : { forbidden: true, message: "Only an editor deletes a comment." };
+};
+
+// packages/artifact-docs/src/docs.ts
+var MAX_DOC_BYTES = 1024 * 1024;
+var MAX_DOCS = 2e4;
+var MAX_DOC_TOTAL_BYTES = 64 * 1024 * 1024;
+var DEFAULT_LIST_LIMIT = 1e3;
+var MAX_LIST_LIMIT = 5e3;
+var decodeBody = Schema_exports.decodeUnknownOption(Schema_exports.fromJsonString(Schema_exports.Unknown));
+var bodyValue = (body) => Option_exports.getOrElse(decodeBody(body), () => null);
+var isRecord3 = (value3) => typeof value3 === "object" && value3 !== null && !Array.isArray(value3);
+var readState = (sql, id2) => sql.get("SELECT doc_seq, doc_count, doc_bytes FROM artifact_state WHERE draft_id = ?", [
+  id2
+]).pipe(Effect_exports.map((row) => row ?? { doc_seq: 0, doc_count: 0, doc_bytes: 0 }));
+var saveState = (sql, id2, state, nowMs) => sql.run(
+  `INSERT INTO artifact_state (draft_id, doc_seq, doc_count, doc_bytes, dirty_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (draft_id) DO UPDATE SET doc_seq = excluded.doc_seq,
+       doc_count = excluded.doc_count, doc_bytes = excluded.doc_bytes, dirty_at = excluded.dirty_at`,
+  [id2, state.seq, state.count, state.bytes, nowMs]
+);
+var reindexDoc = (sql, id2, path, body) => isPrivatePath(path) ? Effect_exports.void : sql.run("DELETE FROM artifact_search WHERE draft_id = ? AND path = ?", [id2, path]).pipe(
+  Effect_exports.andThen(
+    body === void 0 ? Effect_exports.void : sql.run("INSERT INTO artifact_search (draft_id, path, body) VALUES (?, ?, ?)", [
+      id2,
+      path,
+      body
+    ])
+  )
+);
+var logEvent = (sql, id2, event, nowMs) => sql.run(
+  `INSERT INTO artifact_events (draft_id, kind, path, actor, payload_json, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  [id2, event.kind, event.path, event.actor, event.payload, nowMs]
+);
+var parsePath = (path) => {
+  const parsed = parseDocPath(path);
+  return parsed.ok ? Effect_exports.succeed(parsed.value) : Effect_exports.fail(invalid5(parsed.reason));
+};
+var authorize = (access3, doc, mode, caller) => {
+  const rule2 = ruleFor(doc);
+  const role2 = mode === "read" ? rule2.read : rule2.write;
+  if (!can(access3, role2)) {
+    return Effect_exports.fail(new ArtifactForbidden({ message: `This path needs the ${role2} role.` }));
+  }
+  if (rule2.ownOnly && doc.principal !== caller.principal) {
+    return Effect_exports.fail(new ArtifactForbidden({ message: "This path belongs to another account." }));
+  }
+  return Effect_exports.void;
+};
+var problemOf = (problem) => problem.forbidden ? new ArtifactForbidden({ message: problem.message }) : invalid5(problem.message);
+var checkIfMatch = (ifMatch2, existing) => {
+  const actual = existing?.rev ?? 0;
+  return ifMatch2 === void 0 || ifMatch2 === actual ? Effect_exports.void : Effect_exports.fail(
+    new ArtifactConflict({
+      message: `The document is at revision ${actual}, not ${ifMatch2}.`,
+      rev: actual
+    })
+  );
+};
+var docMeta = (path, rev, size8, by, time2) => ({
+  path,
+  rev,
+  size: size8,
+  by,
+  time: time2
+});
+var docGet = Effect_exports.fn("artifact.doc.get")(function* docGet2(input) {
+  const host = yield* ArtifactHost;
+  const access3 = yield* requireView(input.ref);
+  const doc = yield* parsePath(input.path);
+  yield* authorize(access3, doc, "read", host.caller);
+  const row = yield* host.sql.get(
+    `SELECT path, rev, body, size_bytes, updated_by, updated_at FROM artifact_docs
+     WHERE draft_id = ? AND path = ?`,
+    [access3.artifact.id, doc.path]
+  );
+  if (row === void 0) {
+    return yield* new ArtifactNotFound({ message: "Document not found." });
+  }
+  return {
+    doc: {
+      ...docMeta(row.path, row.rev, row.size_bytes, row.updated_by, row.updated_at),
+      data: bodyValue(row.body)
+    }
+  };
+});
+var docList = Effect_exports.fn("artifact.doc.list")(function* docList2(input) {
+  const host = yield* ArtifactHost;
+  const access3 = yield* requireView(input.ref);
+  const prefix = input.prefix ?? "";
+  const limit = Math.min(Math.max(input.limit ?? DEFAULT_LIST_LIMIT, 1), MAX_LIST_LIMIT);
+  const id2 = access3.artifact.id;
+  const rows = yield* host.sql.all(
+    `SELECT path, rev, body, size_bytes, updated_by, updated_at FROM artifact_docs
+     WHERE draft_id = ? AND substr(path, 1, ?) = ? ORDER BY path`,
+    [id2, prefix.length, prefix]
+  );
+  const state = yield* readState(host.sql, id2);
+  const readable = rows.filter((row) => {
+    const parsed = parseDocPath(row.path);
+    if (!parsed.ok) {
+      return false;
+    }
+    const rule2 = ruleFor(parsed.value);
+    return can(access3, rule2.read) && (!rule2.ownOnly || parsed.value.principal === host.caller.principal);
+  });
+  return {
+    seq: state.doc_seq,
+    count: state.doc_count,
+    bytes: state.doc_bytes,
+    docs: readable.slice(0, limit).map((row) => docMeta(row.path, row.rev, row.size_bytes, row.updated_by, row.updated_at))
+  };
+});
+var writeDoc = (mode) => Effect_exports.fn(`artifact.doc.${mode}`)(function* writeDoc2(input) {
+  const host = yield* ArtifactHost;
+  const access3 = yield* requireView(input.ref);
+  const doc = yield* parsePath(input.path);
+  yield* authorize(access3, doc, "write", host.caller);
+  if (input.data === void 0) {
+    return yield* invalid5("A document needs data.");
+  }
+  const nowMs = yield* Clock_exports.currentTimeMillis;
+  const now2 = new Date(nowMs).toISOString();
+  const id2 = access3.artifact.id;
+  const { sql, caller } = host;
+  const judge = {
+    principal: caller.principal,
+    thread: caller.thread,
+    edit: access3.edit,
+    now: now2
+  };
+  const meta = yield* sql.tx(
+    Effect_exports.gen(function* write2() {
+      const existing = yield* sql.get(
+        `SELECT path, rev, body, size_bytes, updated_by, updated_at FROM artifact_docs
+           WHERE draft_id = ? AND path = ?`,
+        [id2, doc.path]
+      );
+      yield* checkIfMatch(input.ifMatch, existing);
+      const prev = existing === void 0 ? void 0 : bodyValue(existing.body);
+      let value3 = input.data;
+      if (mode === "patch" && existing !== void 0) {
+        if (!isRecord3(prev) || !isRecord3(input.data)) {
+          return yield* invalid5("A patch merges a JSON object into a JSON object.");
+        }
+        value3 = { ...prev, ...input.data };
+      }
+      if (doc.kind === "comment" || doc.kind === "chat") {
+        const verdict = (doc.kind === "comment" ? checkComment : checkChat)(
+          value3,
+          isRecord3(prev) ? prev : void 0,
+          judge
+        );
+        if (!verdict.ok) {
+          return yield* problemOf(verdict.problem);
+        }
+        value3 = verdict.value;
+      }
+      const body = JSON.stringify(value3);
+      const size8 = utf8Size(body);
+      if (size8 > MAX_DOC_BYTES) {
+        return yield* new ArtifactLimit({
+          message: `A document holds at most ${MAX_DOC_BYTES} bytes.`
+        });
+      }
+      const state = yield* readState(sql, id2);
+      const count2 = state.doc_count + (existing === void 0 ? 1 : 0);
+      const bytes2 = state.doc_bytes - (existing?.size_bytes ?? 0) + size8;
+      if (count2 > MAX_DOCS) {
+        return yield* new ArtifactLimit({
+          message: `An artifact holds at most ${MAX_DOCS} documents.`
+        });
+      }
+      if (bytes2 > MAX_DOC_TOTAL_BYTES) {
+        return yield* new ArtifactLimit({
+          message: `An artifact's documents hold at most ${MAX_DOC_TOTAL_BYTES} bytes.`
+        });
+      }
+      const seq = state.doc_seq + 1;
+      const rev = existing === void 0 ? seq : existing.rev + 1;
+      yield* sql.run(
+        `INSERT INTO artifact_docs (draft_id, path, rev, body, size_bytes, updated_by, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (draft_id, path) DO UPDATE SET rev = excluded.rev, body = excluded.body,
+             size_bytes = excluded.size_bytes, updated_by = excluded.updated_by,
+             updated_at = excluded.updated_at`,
+        [id2, doc.path, rev, body, size8, caller.principal, now2]
+      );
+      yield* reindexDoc(sql, id2, doc.path, body);
+      yield* saveState(sql, id2, { seq, count: count2, bytes: bytes2 }, nowMs);
+      yield* logEvent(
+        sql,
+        id2,
+        { kind: "doc.put", path: doc.path, actor: caller.principal, payload: `{"rev":${rev}}` },
+        nowMs
+      );
+      return docMeta(doc.path, rev, size8, caller.principal, now2);
+    })
+  );
+  return { doc: meta };
+});
+var docPut = writeDoc("put");
+var docPatch = writeDoc("patch");
+var docDelete = Effect_exports.fn("artifact.doc.delete")(function* docDelete2(input) {
+  const host = yield* ArtifactHost;
+  const access3 = yield* requireView(input.ref);
+  const doc = yield* parsePath(input.path);
+  yield* authorize(access3, doc, "write", host.caller);
+  if (doc.kind === "comment" || doc.kind === "chat") {
+    const problem = deleteProblem(doc.kind, {
+      principal: host.caller.principal,
+      thread: host.caller.thread,
+      edit: access3.edit,
+      now: ""
+    });
+    if (problem !== void 0) {
+      return yield* problemOf(problem);
+    }
+  }
+  const nowMs = yield* Clock_exports.currentTimeMillis;
+  const id2 = access3.artifact.id;
+  const { sql, caller } = host;
+  const deleted = yield* sql.tx(
+    Effect_exports.gen(function* remove9() {
+      const existing = yield* sql.get(
+        `SELECT path, rev, body, size_bytes, updated_by, updated_at FROM artifact_docs
+         WHERE draft_id = ? AND path = ?`,
+        [id2, doc.path]
+      );
+      yield* checkIfMatch(input.ifMatch, existing);
+      if (existing === void 0) {
+        return false;
+      }
+      const state = yield* readState(sql, id2);
+      yield* sql.run("DELETE FROM artifact_docs WHERE draft_id = ? AND path = ?", [id2, doc.path]);
+      yield* reindexDoc(sql, id2, doc.path, void 0);
+      yield* saveState(
+        sql,
+        id2,
+        {
+          seq: state.doc_seq + 1,
+          count: Math.max(state.doc_count - 1, 0),
+          bytes: Math.max(state.doc_bytes - existing.size_bytes, 0)
+        },
+        nowMs
+      );
+      yield* logEvent(
+        sql,
+        id2,
+        { kind: "doc.delete", path: doc.path, actor: caller.principal, payload: null },
+        nowMs
+      );
+      return true;
+    })
+  );
+  return { deleted };
+});
+
+// packages/artifact-docs/src/versions.ts
+import { createHash as createHash6 } from "node:crypto";
+import { Buffer as Buffer2, isUtf8 } from "node:buffer";
+var MAX_CAPS = 32;
+var CAP_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
+var BASE64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
+var MAX_CHUNK_BYTES = 8 * 1024 * 1024;
+var MAX_MESSAGE_CHARS = 500;
+var RESTORE_DELETE_SQL = "DELETE FROM artifact_docs WHERE draft_id = ? AND path NOT LIKE '\\_%' ESCAPE '\\' AND path NOT LIKE 'users/%'";
+var Chunk2 = Schema_exports.Struct({
+  v: Schema_exports.Literal(1),
+  docs: Schema_exports.Array(Schema_exports.Struct({ path: Schema_exports.String, body: Schema_exports.String }))
+});
+var decodeChunk = Schema_exports.decodeUnknownOption(Schema_exports.fromJsonString(Chunk2));
+var sha256Of = (bytes2) => createHash6("sha256").update(bytes2).digest("hex");
+var sameFiles = (left, right) => {
+  const keys5 = Object.keys(left);
+  return keys5.length === Object.keys(right).length && keys5.every((key5) => left[key5]?.sha256 === right[key5]?.sha256);
+};
+var normalizeCaps = (caps) => {
+  const unique = [...new Set(caps.map((cap) => cap.trim()).filter((cap) => cap !== ""))];
+  return unique.length > MAX_CAPS || unique.some((cap) => !CAP_RE.test(cap)) ? Effect_exports.fail(invalid5(`Caps are at most ${MAX_CAPS} names of letters, digits and ._:-`)) : Effect_exports.succeed(unique);
+};
+var artifactVersions2 = Effect_exports.fn("artifact.versions")(function* artifactVersions3(input) {
+  const host = yield* ArtifactHost;
+  const access3 = yield* requireView(input.ref);
+  const versions = yield* host.files.versions(access3.artifact.id);
+  return {
+    head: access3.artifact.head,
+    versions: [...versions].sort((left, right) => left.n - right.n).map((version) => viewVersion(version, access3.edit))
+  };
+});
+var readFile8 = Effect_exports.fn("artifact.readFile")(function* readFile9(input) {
+  const host = yield* ArtifactHost;
+  const access3 = yield* requireView(input.ref);
+  const { artifact } = access3;
+  if (!safePath(input.path)) {
+    return yield* new ArtifactNotFound({ message: "File not found." });
+  }
+  const asked = input.version;
+  const version = asked !== void 0 && asked > 0 && asked <= artifact.head ? asked : artifact.head;
+  const resolved = yield* resolveFiles(artifact, version);
+  const meta = resolved.files[input.path];
+  if (meta === void 0) {
+    return yield* new ArtifactNotFound({ message: "File not found." });
+  }
+  const bytes2 = yield* host.files.readBlob(meta.sha256);
+  if (bytes2 === void 0) {
+    return yield* new ArtifactNotFound({ message: "File not found." });
+  }
+  const text2 = isUtf8(bytes2);
+  return {
+    path: input.path,
+    version,
+    size: meta.size,
+    sha256: meta.sha256,
+    encoding: text2 ? "utf8" : "base64",
+    content: text2 ? new TextDecoder().decode(bytes2) : Buffer2.from(bytes2).toString("base64")
+  };
+});
+var readCopy = Effect_exports.fn("artifact.copy")(function* readCopy2(entry) {
+  const host = yield* ArtifactHost;
+  const bad2 = () => invalid5(`Bad copy ${entry}: use dest=ID[@N]:path`);
+  const eq = entry.indexOf("=");
+  const colon = entry.indexOf(":", eq + 1);
+  if (eq < 1 || colon < 0) {
+    return yield* bad2();
+  }
+  const dest = entry.slice(0, eq);
+  const layer12 = parseLayer(entry.slice(eq + 1, colon));
+  const from = entry.slice(colon + 1);
+  if (layer12 === void 0 || !safePath(dest) || !safePath(from)) {
+    return yield* bad2();
+  }
+  const source = yield* host.access(layer12.ref);
+  if (source === void 0 || !source.view) {
+    return yield* bad2();
+  }
+  const head6 = source.artifact.head;
+  const version = layer12.n > 0 && layer12.n <= head6 ? layer12.n : head6;
+  const resolved = yield* resolveFiles(source.artifact, version);
+  const meta = resolved.files[from];
+  if (meta === void 0) {
+    return yield* invalid5(`Nothing to copy at ${from}.`);
+  }
+  return { dest, meta };
+});
+var fileBytes = (path, value3) => {
+  if (typeof value3 === "string") {
+    return Effect_exports.succeed(new TextEncoder().encode(value3));
+  }
+  return value3.base64.length % 4 === 0 && BASE64_RE.test(value3.base64) ? Effect_exports.succeed(new Uint8Array(Buffer2.from(value3.base64, "base64"))) : Effect_exports.fail(invalid5(`${path} is not valid base64.`));
+};
+var loadSnapshot = Effect_exports.fn("artifact.snapshot")(function* loadSnapshot2(version) {
+  const host = yield* ArtifactHost;
+  const names = Object.keys(version.files).filter((path) => path.startsWith(`${SNAPSHOT_PREFIX}docs-`) && path.endsWith(".json")).sort();
+  if (names.length === 0) {
+    return yield* invalid5(`Version ${version.n} has no document checkpoint.`);
+  }
+  const docs = [];
+  for (const name of names) {
+    const meta = version.files[name];
+    const bytes2 = meta === void 0 ? void 0 : yield* host.files.readBlob(meta.sha256);
+    if (bytes2 === void 0) {
+      return yield* new ArtifactFault({ message: `Checkpoint file ${name} is missing.` });
+    }
+    const chunk = decodeChunk(new TextDecoder().decode(bytes2));
+    if (Option_exports.isNone(chunk)) {
+      return yield* invalid5(`Checkpoint file ${name} is not a document snapshot.`);
+    }
+    for (const doc of chunk.value.docs) {
+      const parsed = parseDocPath(doc.path);
+      if (parsed.ok && parsed.value.kind === "plain" && utf8Size(doc.body) <= MAX_DOC_BYTES) {
+        docs.push(doc);
+      }
+    }
+  }
+  return docs;
+});
+var privateStats = (sql, id2) => sql.get(
+  `SELECT COUNT(*) AS n, COALESCE(SUM(size_bytes), 0) AS bytes FROM artifact_docs
+     WHERE draft_id = ? AND (path LIKE '\\_%' ESCAPE '\\' OR path LIKE 'users/%')`,
+  [id2]
+);
+var restoreDocs = (sql, id2, docs, actor, nowMs) => sql.tx(
+  Effect_exports.gen(function* restore() {
+    const state = yield* readState(sql, id2);
+    const now2 = new Date(nowMs).toISOString();
+    yield* sql.run(RESTORE_DELETE_SQL, [id2]);
+    yield* sql.run("DELETE FROM artifact_search WHERE draft_id = ?", [id2]);
+    for (const [index2, doc] of docs.entries()) {
+      yield* sql.run(
+        `INSERT INTO artifact_docs (draft_id, path, rev, body, size_bytes, updated_by, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [id2, doc.path, state.doc_seq + index2 + 1, doc.body, utf8Size(doc.body), actor, now2]
+      );
+      yield* reindexDoc(sql, id2, doc.path, doc.body);
+    }
+    const totals = yield* sql.get(
+      "SELECT COUNT(*) AS n, COALESCE(SUM(size_bytes), 0) AS bytes FROM artifact_docs WHERE draft_id = ?",
+      [id2]
+    );
+    yield* saveState(
+      sql,
+      id2,
+      {
+        seq: state.doc_seq + Math.max(docs.length, 1),
+        count: totals?.n ?? 0,
+        bytes: totals?.bytes ?? 0
+      },
+      nowMs
+    );
+    yield* logEvent(
+      sql,
+      id2,
+      { kind: "docs.restore", path: null, actor, payload: `{"docs":${docs.length}}` },
+      nowMs
+    );
+  })
+);
+var typedWriteProblem = (artifact, path) => invalid5(`This is a ${artifact.type} artifact: write only under project/ (got ${path}).`);
+var commitVersion = Effect_exports.fn("artifact.commit")(function* commitVersion2(input) {
+  const host = yield* ArtifactHost;
+  const access3 = yield* requireRole(input.ref, "edit");
+  const { artifact } = access3;
+  const head6 = artifact.head;
+  if (head6 > 0 && input.force !== true && input.base !== head6) {
+    return yield* new ArtifactConflict({
+      message: input.base === void 0 ? "base (the version you last saw) is required." : "The artifact moved.",
+      head: head6,
+      ...input.base === void 0 ? {} : { base: input.base }
+    });
+  }
+  if (input.restoreDocs === true && input.from === void 0) {
+    return yield* invalid5("restoreDocs needs from.");
+  }
+  if (input.msg !== void 0 && input.msg.length > MAX_MESSAGE_CHARS) {
+    return yield* invalid5(`A commit message has at most ${MAX_MESSAGE_CHARS} characters.`);
+  }
+  const headVersion = head6 > 0 ? yield* host.files.version(artifact.id, head6) : void 0;
+  if (head6 > 0 && headVersion === void 0) {
+    return yield* new ArtifactFault({ message: "The head version is missing." });
+  }
+  const source = input.from === void 0 ? void 0 : yield* host.files.version(artifact.id, input.from);
+  if (input.from !== void 0 && source === void 0) {
+    return yield* new ArtifactNotFound({ message: `Version ${input.from} not found.` });
+  }
+  const puts = /* @__PURE__ */ new Map();
+  const blobs = /* @__PURE__ */ new Map();
+  for (const entry of input.copy ?? []) {
+    const copied = yield* readCopy(entry);
+    puts.set(copied.dest, copied.meta);
+  }
+  const removes = new Set(input.rm ?? []);
+  for (const [path, value3] of Object.entries(input.files ?? {})) {
+    if (!safePath(path)) {
+      return yield* invalid5(`Unsafe path ${path}.`);
+    }
+    if (value3 === null) {
+      removes.add(path);
+    } else {
+      const bytes2 = yield* fileBytes(path, value3);
+      if (bytes2.byteLength > MAX_FILE_BYTES) {
+        return yield* new ArtifactLimit({
+          message: `A file holds at most ${MAX_FILE_BYTES} bytes (got ${path}).`
+        });
+      }
+      const sha2563 = sha256Of(bytes2);
+      blobs.set(sha2563, { sha256: sha2563, bytes: bytes2 });
+      puts.set(path, { sha256: sha2563, size: bytes2.byteLength });
+    }
+  }
+  for (const path of [...puts.keys(), ...removes]) {
+    if (!safePath(path)) {
+      return yield* invalid5(`Unsafe path ${path}.`);
+    }
+    if (path.startsWith(SNAPSHOT_PREFIX)) {
+      return yield* invalid5(`${SNAPSHOT_PREFIX} is written by checkpoints only.`);
+    }
+  }
+  if (artifact.typeLayer !== null && artifact.type !== "type" && puts.size > 0) {
+    const live = yield* resolveFiles(artifact, head6);
+    for (const [path, meta] of puts) {
+      if (live.files[path]?.sha256 === meta.sha256) {
+        puts.delete(path);
+      } else if (!path.startsWith("project/")) {
+        return yield* typedWriteProblem(artifact, path);
+      }
+    }
+  }
+  const start = source !== void 0 ? source.files : input.keep === false ? {} : headVersion?.files ?? {};
+  const next = new Map(Object.entries(start));
+  for (const [path, meta] of puts) {
+    next.set(path, meta);
+  }
+  for (const path of removes) {
+    next.delete(path);
+  }
+  if (next.size > MAX_FILES) {
+    return yield* new ArtifactLimit({ message: `An artifact holds at most ${MAX_FILES} files.` });
+  }
+  const files = Object.fromEntries(next);
+  const caps = yield* normalizeCaps(input.caps ?? headVersion?.caps ?? []);
+  const snapshot2 = input.restoreDocs === true && source !== void 0 ? yield* loadSnapshot(source) : void 0;
+  if (snapshot2 !== void 0) {
+    const kept = yield* privateStats(host.sql, artifact.id);
+    const bytes2 = snapshot2.reduce((sum3, doc) => sum3 + utf8Size(doc.body), kept?.bytes ?? 0);
+    if (snapshot2.length + (kept?.n ?? 0) > MAX_DOCS || bytes2 > MAX_DOC_TOTAL_BYTES) {
+      return yield* new ArtifactLimit({
+        message: "The checkpoint does not fit beside the comments."
+      });
+    }
+  }
+  const version = headVersion !== void 0 && sameFiles(files, headVersion.files) && caps.join("\n") === headVersion.caps.join("\n") ? headVersion : yield* host.files.commit({
+    id: artifact.id,
+    expectedHead: head6,
+    files,
+    blobs: [...blobs.values()],
+    msg: input.msg ?? "",
+    by: host.caller.principal,
+    base: head6,
+    caps
+  });
+  if (snapshot2 !== void 0) {
+    const nowMs = yield* Clock_exports.currentTimeMillis;
+    yield* restoreDocs(host.sql, artifact.id, snapshot2, host.caller.principal, nowMs);
+  }
+  return { version: viewVersion(version, true) };
+});
+var checkpoint = Effect_exports.fn("artifact.checkpoint")(function* checkpoint2(input) {
+  const host = yield* ArtifactHost;
+  const access3 = yield* requireRole(input.ref, "edit");
+  const { artifact } = access3;
+  const head6 = artifact.head;
+  const headVersion = head6 > 0 ? yield* host.files.version(artifact.id, head6) : void 0;
+  if (head6 > 0 && headVersion === void 0) {
+    return yield* new ArtifactFault({ message: "The head version is missing." });
+  }
+  const rows = yield* host.sql.all(
+    `SELECT path, rev, body FROM artifact_docs
+     WHERE draft_id = ? AND path NOT LIKE '\\_%' ESCAPE '\\' AND path NOT LIKE 'users/%'
+     ORDER BY path`,
+    [artifact.id]
+  );
+  const chunks3 = [];
+  let current = [];
+  let bytes2 = 0;
+  for (const row of rows) {
+    const size8 = utf8Size(JSON.stringify(row));
+    if (current.length > 0 && bytes2 + size8 > MAX_CHUNK_BYTES) {
+      chunks3.push(JSON.stringify({ v: 1, docs: current }));
+      current = [];
+      bytes2 = 0;
+    }
+    current.push({ path: row.path, rev: row.rev, body: row.body });
+    bytes2 += size8;
+  }
+  chunks3.push(JSON.stringify({ v: 1, docs: current }));
+  const files = Object.fromEntries(
+    Object.entries(headVersion?.files ?? {}).filter(([path]) => !path.startsWith(SNAPSHOT_PREFIX))
+  );
+  const blobs = [];
+  for (const [index2, chunk] of chunks3.entries()) {
+    const encoded2 = new TextEncoder().encode(chunk);
+    const sha2563 = sha256Of(encoded2);
+    blobs.push({ sha256: sha2563, bytes: encoded2 });
+    files[`${SNAPSHOT_PREFIX}docs-${index2}.json`] = { sha256: sha2563, size: encoded2.byteLength };
+  }
+  const version = yield* host.files.commit({
+    id: artifact.id,
+    expectedHead: head6,
+    files,
+    blobs,
+    msg: input.msg ?? "Checkpoint",
+    by: host.caller.principal,
+    base: head6,
+    caps: headVersion?.caps ?? []
+  });
+  const nowMs = yield* Clock_exports.currentTimeMillis;
+  yield* host.sql.run(
+    `INSERT INTO artifact_state (draft_id, checkpoint_at) VALUES (?, ?)
+     ON CONFLICT (draft_id) DO UPDATE SET checkpoint_at = excluded.checkpoint_at`,
+    [artifact.id, nowMs]
+  );
+  yield* logEvent(
+    host.sql,
+    artifact.id,
+    {
+      kind: "checkpoint",
+      path: null,
+      actor: host.caller.principal,
+      payload: `{"docs":${rows.length},"version":${version.n}}`
+    },
+    nowMs
+  );
+  return { version: viewVersion(version, true), docs: rows.length, chunks: chunks3.length };
+});
+
+// packages/artifact-docs/src/cartridge.ts
+var artifactCapabilities = [
+  implement(artifactCreate3, artifactCreate),
+  implement(artifactList3, artifactList),
+  implement(artifactGet3, artifactGet),
+  implement(artifactUpdate3, artifactUpdate),
+  implement(artifactDelete3, artifactDelete),
+  implement(artifactVersions, artifactVersions2),
+  implement(artifactCommit, commitVersion),
+  implement(artifactReadFile, readFile8),
+  implement(artifactDocGet, docGet),
+  implement(artifactDocList, docList),
+  implement(artifactDocPut, docPut),
+  implement(artifactDocPatch, docPatch),
+  implement(artifactDocDelete, docDelete),
+  implement(artifactCheckpoint, checkpoint)
+];
+
 // packages/cli/src/base.ts
-import { createHash as createHash6, randomBytes as randomBytes3 } from "node:crypto";
+import { createHash as createHash7, randomBytes as randomBytes3 } from "node:crypto";
 import {
   chmodSync,
   closeSync,
@@ -67606,7 +69632,7 @@ import {
   writeFileSync
 } from "node:fs";
 import { hostname, userInfo } from "node:os";
-import { dirname as dirname6, join as join17, resolve as resolve9 } from "node:path";
+import { dirname as dirname6, join as join17, resolve as resolve10 } from "node:path";
 
 // packages/cli/src/args.ts
 var opts = (kind, ...names) => names.map((name) => ({ names: [`--${name}`], kind }));
@@ -67701,7 +69727,7 @@ var provenanceHeaders = (ctx2) => {
 var EXIT_OK2 = 0;
 var EXIT_FAILED2 = 1;
 var EXIT_USAGE2 = 2;
-var Failure2 = class extends Schema_exports.TaggedError()("Failure", {
+var Failure3 = class extends Schema_exports.TaggedError()("Failure", {
   category: Schema_exports.String,
   message: Schema_exports.String,
   exit: Schema_exports.Number,
@@ -67712,7 +69738,7 @@ var Failure2 = class extends Schema_exports.TaggedError()("Failure", {
   detail: Schema_exports.optionalKey(Schema_exports.String)
 }) {
 };
-var failure = (category, message, options3 = {}) => new Failure2({
+var failure = (category, message, options3 = {}) => new Failure3({
   category,
   message,
   exit: options3.exit ?? EXIT_FAILED2,
@@ -67742,7 +69768,7 @@ var sortKeys = (value3) => Array.isArray(value3) ? value3.map(sortKeys) : isRec2
 ) : value3;
 var stateJson = (value3) => `${escapeAscii(JSON.stringify(sortKeys(value3), null, 2))}
 `;
-var sha256Hex2 = (data) => createHash6("sha256").update(data).digest("hex");
+var sha256Hex2 = (data) => createHash7("sha256").update(data).digest("hex");
 var tokenUrlsafe = (bytes2 = 32) => randomBytes3(bytes2).toString("base64url");
 var emitJson = (ctx2, payload) => ctx2.out(`${JSON.stringify(payload)}
 `);
@@ -67793,7 +69819,7 @@ var attempt3 = (run10, onError5) => Effect_exports.try({ try: run10, catch: onEr
 var tryOption = (run10) => Effect_exports.runSync(Effect_exports.option(Effect_exports.try(run10)));
 var expandUser = (ctx2, path) => path === "~" ? ctx2.home : path.startsWith("~/") ? join17(ctx2.home, path.slice(2)) : path;
 var resolveReal = (ctx2, path) => {
-  const absolute = resolve9(ctx2.cwd, expandUser(ctx2, path));
+  const absolute = resolve10(ctx2.cwd, expandUser(ctx2, path));
   return Option_exports.getOrElse(
     tryOption(() => realpathSync(absolute)),
     () => absolute
@@ -67814,14 +69840,14 @@ var isLink = (path) => Option_exports.exists(
 var taken = (path) => Option_exports.isSome(tryOption(() => lstatSync(path)));
 var strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 var readUtf8 = (path) => strictUtf8.decode(readFileSync3(path));
-var ensureDir2 = (dir, mode = 448) => {
-  mkdirSync(dir, { recursive: true, mode });
-  chmodSync(dir, mode);
+var ensureDir2 = (dir2, mode = 448) => {
+  mkdirSync(dir2, { recursive: true, mode });
+  chmodSync(dir2, mode);
 };
 var atomicWrite2 = (path, text2, mode) => {
-  const dir = dirname6(path);
-  mkdirSync(dir, { recursive: true });
-  const temp = join17(dir, `.${randomBytes3(6).toString("hex")}.tmp`);
+  const dir2 = dirname6(path);
+  mkdirSync(dir2, { recursive: true });
+  const temp = join17(dir2, `.${randomBytes3(6).toString("hex")}.tmp`);
   writeFileSync(temp, text2, { mode, flag: "wx", flush: true });
   chmodSync(temp, mode);
   renameSync(temp, path);
@@ -67866,12 +69892,12 @@ var withLock = (lockPath, onBusy, body, fallbackPath) => Effect_exports.acquireU
   (held) => Effect_exports.sync(() => void tryOption(() => unlinkSync(held)))
 );
 var shellQuote = (value3) => /^[\w@%+=:,./-]+$/u.test(value3) ? value3 : `'${value3.replaceAll("'", `'"'"'`)}'`;
-var formatBytes2 = (count) => {
-  if (count < 1024) return `${count} bytes`;
-  const [size8, unit] = count < 1024 * 1024 ? [count / 1024, "KiB"] : [count / 1024 / 1024, "MiB"];
+var formatBytes2 = (count2) => {
+  if (count2 < 1024) return `${count2} bytes`;
+  const [size8, unit] = count2 < 1024 * 1024 ? [count2 / 1024, "KiB"] : [count2 / 1024 / 1024, "MiB"];
   return `${size8.toFixed(1).replace(/\.0$/u, "")} ${unit}`;
 };
-var plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+var plural = (count2, word) => `${count2} ${word}${count2 === 1 ? "" : "s"}`;
 var rstripSlash = (value3) => value3.replace(/\/+$/u, "");
 var DRAFT_ID_RE2 = /^[a-z0-9]{6,32}$/u;
 var GENERATED_DRAFT_ID_RE2 = /^[a-z0-9]{12}$/u;
@@ -67972,30 +69998,26 @@ var draftTail = (value3, url, baseUrl2) => {
   return url.pathname.slice(basePath.length);
 };
 var parseDraftRef2 = (value3, baseUrl2) => Effect_exports.gen(function* () {
-  let ref2 = value3.trim();
-  if (ref2.includes("://")) {
-    const url = Option_exports.getOrUndefined(tryOption(() => new URL(ref2)));
+  let ref3 = value3.trim();
+  if (ref3.includes("://")) {
+    const url = Option_exports.getOrUndefined(tryOption(() => new URL(ref3)));
     if (url === void 0) return yield* configFailure(`Not a valid URL: ${value3}`);
     const tail2 = draftTail(value3, url, baseUrl2);
     if (!isStr(tail2)) return yield* tail2;
     const found = /^\/[df]\/([^/]+)/u.exec(tail2) ?? (baseUrl2 === void 0 ? /(?:^|\/)[df]\/([^/]+)/u.exec(tail2) : null);
     if (found === null) return yield* configFailure(`${value3} is not a Pressbed draft URL.`);
-    ref2 = found[1] ?? "";
+    ref3 = found[1] ?? "";
   }
-  ref2 = ref2.toLowerCase();
-  if (!DRAFT_REF_RE2.test(ref2)) return yield* configFailure("Draft ID or custom URL is invalid.");
-  return ref2;
+  ref3 = ref3.toLowerCase();
+  if (!DRAFT_REF_RE2.test(ref3)) return yield* configFailure("Draft ID or custom URL is invalid.");
+  return ref3;
 });
-
-// packages/cli/src/connect.ts
-import { existsSync as existsSync4, lstatSync as lstatSync2, readFileSync as readFileSync5 } from "node:fs";
-import { join as join21 } from "node:path";
 
 // packages/cli/src/http.ts
 import { createWriteStream } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { createHash as createHash7 } from "node:crypto";
+import { createHash as createHash8 } from "node:crypto";
 import { isIP as isIP2 } from "node:net";
 import { connect as tlsConnect } from "node:tls";
 
@@ -68005,7 +70027,7 @@ var decoded = (text2) => Option_exports.getOrElse(
   tryOption(() => decodeURIComponent(text2)),
   () => text2
 );
-var pick3 = (env, name) => {
+var pick4 = (env, name) => {
   const upper = env[name.toUpperCase()];
   return upper !== void 0 && upper !== "" ? upper : env[name.toLowerCase()] ?? "";
 };
@@ -68050,8 +70072,8 @@ var bypassesProxy = (target, noProxy) => {
 };
 var proxyFor = (target, env = process.env) => {
   const secure = target.protocol === "https:";
-  const raw2 = pick3(env, secure ? "HTTPS_PROXY" : "HTTP_PROXY");
-  if (raw2 === "" || bypassesProxy(target, pick3(env, "NO_PROXY"))) return void 0;
+  const raw2 = pick4(env, secure ? "HTTPS_PROXY" : "HTTP_PROXY");
+  if (raw2 === "" || bypassesProxy(target, pick4(env, "NO_PROXY"))) return void 0;
   const text2 = raw2.includes("://") ? raw2 : `http://${raw2}`;
   const url = URL.canParse(text2) ? new URL(text2) : void 0;
   if (url === void 0 || url.protocol !== "http:" && url.protocol !== "https:")
@@ -68259,7 +70281,7 @@ var download = (url, headers, file2, timeoutMs = 6e4) => Effect_exports.callback
         response.on("error", () => fail25("response failed"));
         return;
       }
-      const hash2 = createHash7("sha256");
+      const hash2 = createHash8("sha256");
       const sink = createWriteStream(file2, { flags: "wx", mode: 420 });
       let size8 = 0;
       response.on("data", (chunk) => {
@@ -68304,10 +70326,157 @@ var sendJson = (url, req = {}) => send2({
 });
 var bodyText2 = (result4) => result4.body.toString("utf8");
 
+// packages/cli/src/artifact.ts
+var PROG2 = "pressbed artifact";
+var intOf = (value3) => typeof value3 === "number" && Number.isInteger(value3) ? value3 : void 0;
+var failedWith = (status, body) => {
+  const message = strOf(body["message"]) ?? strOf(body["error"]) ?? `The server answered ${status}.`;
+  if (status === 400) return new InvalidInput({ message });
+  if (status === 401 || status === 403) return new ArtifactForbidden({ message });
+  if (status === 404) return new ArtifactNotFound({ message });
+  if (status === 409) {
+    const head6 = intOf(body["head"]);
+    const base = intOf(body["base"]);
+    const rev = intOf(body["rev"]);
+    return new ArtifactConflict({
+      message,
+      ...head6 === void 0 ? {} : { head: head6 },
+      ...base === void 0 ? {} : { base },
+      ...rev === void 0 ? {} : { rev }
+    });
+  }
+  if (status === 422) return new ArtifactLimit({ message });
+  return new ArtifactFault({ message });
+};
+var queryOf = (fields) => {
+  const pairs = Object.entries(fields).flatMap(
+    ([name, value3]) => value3 === void 0 || value3 === null ? [] : [`${name}=${encodeURIComponent(String(value3))}`]
+  );
+  return pairs.length === 0 ? "" : `?${pairs.join("&")}`;
+};
+var requestOf = (contract, input) => {
+  const route = contract.http;
+  const used = /* @__PURE__ */ new Set();
+  const path = (route?.path ?? "").replaceAll(/:([A-Za-z]+)/g, (_match, name) => {
+    used.add(name);
+    return name === "path" ? String(input[name] ?? "").split("/").map(encodeURIComponent).join("/") : encodeURIComponent(String(input[name] ?? ""));
+  });
+  const rest = Object.fromEntries(Object.entries(input).filter(([name]) => !used.has(name)));
+  const method = route?.method ?? "POST";
+  if (method === "GET" || method === "DELETE") {
+    const { ifMatch: ifMatch3, ...query3 } = rest;
+    return {
+      method,
+      path: `/api${path}${queryOf(query3)}`,
+      headers: ifMatch3 === void 0 ? {} : { "If-Match": String(ifMatch3) },
+      payload: void 0
+    };
+  }
+  const { ifMatch: ifMatch2, data, ...fields } = rest;
+  const isDoc = path.includes("/d/");
+  return {
+    method,
+    path: `/api${path}`,
+    headers: ifMatch2 === void 0 ? {} : { "If-Match": String(ifMatch2) },
+    // A document is the body itself; every other call sends its fields.
+    payload: isDoc ? data : { ...fields, ...data === void 0 ? {} : { data } }
+  };
+};
+var decodeOutput = (contract, status, result4) => {
+  const body = jsonOf(bodyText2(result4));
+  if (status >= 200 && status < 300) {
+    return Schema_exports.decodeUnknownEffect(contract.output)(body).pipe(
+      Effect_exports.mapError(
+        () => new ArtifactFault({ message: "The server's answer has an odd shape." })
+      )
+    );
+  }
+  return Effect_exports.fail(failedWith(status, isRec2(body) ? body : {}));
+};
+var overHttp = (target, contract) => (input) => Effect_exports.gen(function* () {
+  const call4 = requestOf(contract, isRec2(input) ? input : {});
+  const result4 = yield* sendJson(`${rstripSlash(target.baseUrl)}${call4.path}`, {
+    method: call4.method,
+    token: target.key,
+    headers: { Accept: "application/json", ...call4.headers },
+    ...call4.payload === void 0 ? {} : { payload: call4.payload }
+  }).pipe(Effect_exports.mapError((net) => new ArtifactFault({ message: net.message })));
+  return yield* decodeOutput(contract, result4.status, result4);
+});
+var implemented = (target, contract) => implement(contract, overHttp(target, contract));
+var withPath = { positional: ["ref", "path"] };
+var withRef = { positional: ["ref"] };
+var commandsFor = (target) => [
+  toCommand(implemented(target, artifactCreate3), { name: "create" }),
+  toCommand(implemented(target, artifactList3), { name: "list" }),
+  toCommand(implemented(target, artifactGet3), { name: "get", ...withRef }),
+  toCommand(implemented(target, artifactUpdate3), { name: "update", ...withRef }),
+  toCommand(implemented(target, artifactDelete3), { name: "delete", ...withRef }),
+  toCommand(implemented(target, artifactVersions), { name: "versions", ...withRef }),
+  toCommand(implemented(target, artifactCommit), { name: "commit", ...withRef }),
+  toCommand(implemented(target, artifactReadFile), { name: "read-file", ...withPath }),
+  toCommand(implemented(target, artifactDocGet), { name: "doc-get", ...withPath }),
+  toCommand(implemented(target, artifactDocList), { name: "doc-list", ...withRef }),
+  toCommand(implemented(target, artifactDocPut), { name: "doc-put", ...withPath }),
+  toCommand(implemented(target, artifactDocPatch), { name: "doc-patch", ...withPath }),
+  toCommand(implemented(target, artifactDocDelete), { name: "doc-delete", ...withPath }),
+  toCommand(implemented(target, artifactCheckpoint), { name: "checkpoint", ...withRef })
+];
+var rootFor = (target) => Command_exports.make("artifact").pipe(
+  Command_exports.withDescription("Create and change artifacts, their files and their documents."),
+  Command_exports.withSubcommands(commandsFor(target))
+);
+var withoutBaseUrl = (argv) => {
+  const kept = [];
+  for (let index2 = 0; index2 < argv.length; index2 += 1) {
+    const item = argv[index2] ?? "";
+    if (item === "--base-url") {
+      index2 += 1;
+    } else if (!item.startsWith("--base-url=")) {
+      kept.push(item);
+    }
+  }
+  return kept;
+};
+var artifactMain = (ctx2, env, argv) => {
+  const baseUrl2 = env["PRESSBED_BASE_URL"] ?? env["TAILPLAN_BASE_URL"] ?? "";
+  const key5 = env["PRESSBED_API_KEY"] ?? env["TAILPLAN_API_KEY"] ?? "";
+  if (baseUrl2 === "" || key5 === "") {
+    ctx2.err(`${PROG2}: set PRESSBED_BASE_URL and PRESSBED_API_KEY, or run pressbed connect.
+`);
+    return Effect_exports.succeed(EXIT_USAGE2);
+  }
+  const args2 = withoutBaseUrl(argv);
+  const wantsJson = args2.includes("--json");
+  const run10 = Effect_exports.gen(function* () {
+    const real = yield* Stdio;
+    yield* rootFor({ baseUrl: baseUrl2, key: key5 }).pipe(
+      Command_exports.run({ version: "0.0.0" }),
+      Effect_exports.provideService(Stdio, { ...real, args: Effect_exports.succeed(args2) }),
+      Effect_exports.provide(Authorize.allowAll)
+    );
+    return EXIT_OK2;
+  });
+  return run10.pipe(
+    Effect_exports.provide(NodeServices_exports.layer),
+    Effect_exports.catchCause((cause) => {
+      if (!wantsJson) {
+        ctx2.err(`${PROG2}: ${Cause_exports.pretty(cause).split("\n")[0] ?? "failed"}
+`);
+      }
+      return Effect_exports.succeed(EXIT_FAILED2);
+    })
+  );
+};
+
+// packages/cli/src/connect.ts
+import { existsSync as existsSync4, lstatSync as lstatSync2, readFileSync as readFileSync5 } from "node:fs";
+import { join as join21 } from "node:path";
+
 // packages/cli/src/manage.ts
 import { closeSync as closeSync2, constants as constants2, existsSync as existsSync3, mkdirSync as mkdirSync3, openSync as openSync2, rmSync as rmSync2, writeSync } from "node:fs";
 import { hostname as hostname2 } from "node:os";
-import { join as join20, parse as parse8, relative, resolve as resolve11, sep as sep3 } from "node:path";
+import { join as join20, parse as parse8, relative, resolve as resolve12, sep as sep3 } from "node:path";
 
 // packages/cli/src/state.ts
 import { spawnSync } from "node:child_process";
@@ -68344,8 +70513,8 @@ var mirrorAllowed = (ctx2, tokenFile) => {
   });
 };
 var importLegacy = (ctx2, data) => {
-  const dir = stateDir(ctx2);
-  const token2 = readText2(join18(dir, "token"))?.trim() ?? "";
+  const dir2 = stateDir(ctx2);
+  const token2 = readText2(join18(dir2, "token"))?.trim() ?? "";
   const line2 = envFileLines(ctx2)?.find((item) => BASE_LINE.test(item.trim()));
   const base = (line2?.split("=", 2)[1] ?? "").trim().replaceAll('"', "");
   const origin = originOf2(base);
@@ -68361,14 +70530,14 @@ var writeCredentials = (ctx2, data) => {
   atomicWrite2(credentialsPath(ctx2), stateJson(body), 384);
 };
 var mirrorDefault = (ctx2, data, tokenFile) => {
-  const dir = stateDir(ctx2);
+  const dir2 = stateDir(ctx2);
   const base = data.defaultBaseUrl;
   const key5 = base === void 0 ? "" : strOf(data.origins[originOf2(base)]?.["apiKey"]) ?? "";
   if (base === void 0 || key5 === "" || UNSAFE_MIRROR.test(base) || !mirrorAllowed(ctx2, tokenFile))
     return;
-  atomicWrite2(join18(dir, "token"), `${key5}
+  atomicWrite2(join18(dir2, "token"), `${key5}
 `, 384);
-  atomicWrite2(join18(dir, "env"), `TAILPLAN_BASE_URL="${base}"
+  atomicWrite2(join18(dir2, "env"), `TAILPLAN_BASE_URL="${base}"
 `, 384);
 };
 var lockFor = (ctx2, body) => withLock(
@@ -68578,7 +70747,7 @@ var saveBinding = (ctx2, baseUrl2, source, binding, file2) => attempt3(
 import { spawnSync as spawnSync2 } from "node:child_process";
 import { readdirSync as readdirSync3 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
-import { basename as basename3, join as join19, resolve as resolve10 } from "node:path";
+import { basename as basename3, join as join19, resolve as resolve11 } from "node:path";
 var VISIBILITIES2 = ["private", "workspace", "authenticated", "link"];
 var GRANT_ROLES2 = ["viewer", "editor"];
 var UPLOAD_USAGE = `usage: pressbed [upload] [FILE] [options]
@@ -68739,8 +70908,8 @@ var grantsOf = (parsed, verb) => GRANT_KINDS.flatMap(
 var sharingOptions = (parsed) => {
   const workspace = one(parsed, "workspace");
   const visibility = one(parsed, "visibility");
-  const role = one(parsed, "grant-role") ?? "viewer";
-  const grants = grantsOf(parsed, "grant").map((grant) => ({ ...grant, role }));
+  const role2 = one(parsed, "grant-role") ?? "viewer";
+  const grants = grantsOf(parsed, "grant").map((grant) => ({ ...grant, role: role2 }));
   return {
     ...workspace === void 0 ? {} : { workspace },
     ...visibility === void 0 ? {} : { visibility },
@@ -69089,7 +71258,7 @@ var publishLocked = (ctx2, input) => Effect_exports.gen(function* () {
     Object.assign(payload, fields);
     if (input.slug !== void 0) payload["slug"] = input.slug;
     if (input.description !== void 0) payload["description"] = input.description;
-    payload["metadata"] = input.metadata ?? collectProvenance(ctx2, isDirectory2(source) ? source : resolve10(source, ".."));
+    payload["metadata"] = input.metadata ?? collectProvenance(ctx2, isDirectory2(source) ? source : resolve11(source, ".."));
     Object.assign(payload, input.sharing);
     if (tags !== void 0) payload["tags"] = tags;
     if (input.favorite) payload["favorite"] = true;
@@ -69229,7 +71398,7 @@ var uploadMain = (ctx2, argv) => {
     let metadata;
     const metadataFile = one(parsed, "metadata-file");
     if (metadataFile !== void 0 && metadataFile !== "") {
-      const text2 = tryOption(() => readUtf8(resolve10(ctx2.cwd, expandUser(ctx2, metadataFile))));
+      const text2 = tryOption(() => readUtf8(resolve11(ctx2.cwd, expandUser(ctx2, metadataFile))));
       const data = Option_exports.isSome(text2) ? jsonOf(text2.value) : void 0;
       if (!isRec2(data)) return yield* stop("file", "Metadata file must contain a JSON object.");
       metadata = data;
@@ -69441,9 +71610,9 @@ var urlEncode = (params2) => params2.map(
 var issueText = (issue2) => {
   const location2 = issue2["line"] ? `line ${String(issue2["line"])}:${String(issue2["column"])}` : "";
   const where = [strOf(issue2["path"]), location2].filter((part) => part !== void 0 && part !== "").join(" ");
-  const count = typeof issue2["count"] === "number" && issue2["count"] > 1 ? ` (${issue2["count"]} places)` : "";
+  const count2 = typeof issue2["count"] === "number" && issue2["count"] > 1 ? ` (${issue2["count"]} places)` : "";
   const fix = issue2["fix"] ? ` Fix: ${String(issue2["fix"])}` : "";
-  return `${where === "" ? "" : `${where}: `}${String(issue2["message"])}${count}${fix}`;
+  return `${where === "" ? "" : `${where}: `}${String(issue2["message"])}${count2}${fix}`;
 };
 var printCheck = (ctx2, report2) => {
   const out2 = (text2) => ctx2.out(`${text2}
@@ -69550,7 +71719,7 @@ var checkCommand2 = (job) => Effect_exports.gen(function* () {
   const input = yield* checkInput(job.ctx, job.parsed);
   const slug = one(job.parsed, "slug")?.trim().toLowerCase();
   const payload = { ...input.payload, ...slug === void 0 ? {} : { slug } };
-  const fresh = yield* job.request({ path: "/api/check", method: "POST", payload, optionalAuth: true }).pipe(
+  const fresh2 = yield* job.request({ path: "/api/check", method: "POST", payload, optionalAuth: true }).pipe(
     Effect_exports.catchTag(
       "NetError",
       (problem) => Effect_exports.succeed(offlineReport(job.base, problem.message, input.pages, slug))
@@ -69560,7 +71729,7 @@ var checkCommand2 = (job) => Effect_exports.gen(function* () {
     cliVersion: CLI_VERSION,
     apiUrl: job.base,
     ...input.path === void 0 ? {} : { path: input.path },
-    ...fresh
+    ...fresh2
   };
   if (job.json) emitJson(job.ctx, report2);
   else printCheck(job.ctx, report2);
@@ -69577,10 +71746,10 @@ var writeNew = (dest, content) => Effect_exports.acquireUseRelease(
   (fd) => Effect_exports.sync(() => void tryOption(() => closeSync2(fd)))
 );
 var uniquePath = (target) => {
-  const { dir, name, ext } = parse8(target);
+  const { dir: dir2, name, ext } = parse8(target);
   let candidate = target;
   for (let number3 = 2; taken(candidate); number3 += 1)
-    candidate = join20(dir, `${name}-${number3}${ext}`);
+    candidate = join20(dir2, `${name}-${number3}${ext}`);
   return candidate;
 };
 var sourcePages = (rawPages) => {
@@ -69613,7 +71782,7 @@ var writePages = (target, pages) => {
       Effect_exports.forEach(
         pages,
         (page) => {
-          const dest = resolve11(target, page.path);
+          const dest = resolve12(target, page.path);
           return attempt3(() => mkdirSync3(join20(dest, ".."), { recursive: true }), generic).pipe(
             Effect_exports.andThen(writeNew(dest, page.html))
           );
@@ -69640,7 +71809,7 @@ var writeDownloaded = (ctx2, source, base, extraArgs) => Effect_exports.gen(func
     return yield* configFailure("Server returned an invalid version number.");
   const pages = sourcePages(source["pages"]);
   if (isStr(pages)) return yield* configFailure(pages);
-  const baseDir = resolve11(ctx2.cwd);
+  const baseDir = resolve12(ctx2.cwd);
   const name = slug ?? draftId;
   const target = uniquePath(
     join20(baseDir, pages.length === 1 ? `${name}-v${version}.html` : `${name}-v${version}`)
@@ -69706,9 +71875,9 @@ var shareCommand = (job) => Effect_exports.gen(function* () {
     ...workspace === void 0 ? {} : { workspace }
   };
   let result4 = Object.keys(changes2).length > 0 ? yield* call2(job, path, "POST", changes2) : void 0;
-  const role = one(parsed, "role") ?? "viewer";
+  const role2 = one(parsed, "role") ?? "viewer";
   for (const grant of grantsOf(parsed, "grant"))
-    result4 = yield* call2(job, `${path}/grants`, "POST", { ...grant, role });
+    result4 = yield* call2(job, `${path}/grants`, "POST", { ...grant, role: role2 });
   for (const grant of grantsOf(parsed, "revoke"))
     result4 = yield* call2(job, `${path}/grants`, "DELETE", grant);
   const shown = result4 ?? (yield* call2(job, path));
@@ -70019,8 +72188,8 @@ var publishWorkspaces = (me) => {
     const workspaces = me["workspaces"];
     const pairs = isRec2(workspaces) ? Object.entries(workspaces) : Array.isArray(workspaces) ? workspaces.filter(isRec2).map((item) => [item["name"], item["role"]]) : [];
     for (const [name, rawRole] of pairs) {
-      const role = isRec2(rawRole) ? rawRole["role"] : rawRole;
-      if (isStr(name) && (role === "editor" || role === "admin")) names.push(name);
+      const role2 = isRec2(rawRole) ? rawRole["role"] : rawRole;
+      if (isStr(name) && (role2 === "editor" || role2 === "admin")) names.push(name);
     }
   }
   const declared = me["canPublish"];
@@ -70196,8 +72365,8 @@ var skillMain = (ctx2, argv) => {
     SKILL_SPEC,
     help,
     (parsed, json2) => Effect_exports.gen(function* () {
-      const dir = one(parsed, "dir");
-      const targets = dir !== void 0 && dir !== "" ? [join21(expandUser(ctx2, dir), "pressbed", "SKILL.md")] : skillTargets(ctx2.home);
+      const dir2 = one(parsed, "dir");
+      const targets = dir2 !== void 0 && dir2 !== "" ? [join21(expandUser(ctx2, dir2), "pressbed", "SKILL.md")] : skillTargets(ctx2.home);
       const results2 = installSkillFiles(
         targets,
         yield* bundledSkillText(),
@@ -70216,10 +72385,10 @@ var skillMain = (ctx2, argv) => {
 };
 
 // packages/cli/src/files.ts
-import { createHash as createHash8, randomBytes as randomBytes4 } from "node:crypto";
+import { createHash as createHash9, randomBytes as randomBytes4 } from "node:crypto";
 import { createReadStream, createWriteStream as createWriteStream2, mkdtempSync, renameSync as renameSync3, rmSync as rmSync3 } from "node:fs";
 import { tmpdir as tmpdir3 } from "node:os";
-import { basename as basename4, dirname as dirname7, extname, join as join22, resolve as resolve12 } from "node:path";
+import { basename as basename4, dirname as dirname7, extname, join as join22, resolve as resolve13 } from "node:path";
 var FILE_COMMANDS = /* @__PURE__ */ new Set(["put", "get"]);
 var PART_BYTES = 8 * 1024 * 1024;
 var UPLOAD_TIMEOUT_MS = 10 * 6e4;
@@ -70288,8 +72457,8 @@ var SPANS = {
   w: 6048e5
 };
 var expiryOf2 = (text2) => {
-  const span2 = /^(\d{1,6})([smhdw])$/u.exec(text2.trim());
-  return span2 === null ? text2.trim() : new Date(Date.now() + Number(span2[1]) * (SPANS[span2[2] ?? "s"] ?? 1e3)).toISOString();
+  const span3 = /^(\d{1,6})([smhdw])$/u.exec(text2.trim());
+  return span3 === null ? text2.trim() : new Date(Date.now() + Number(span3[1]) * (SPANS[span3[2] ?? "s"] ?? 1e3)).toISOString();
 };
 var tokenFor = (ctx2, base, optional8) => lookupApiKey(ctx2, base).pipe(
   Effect_exports.catchIf(
@@ -70298,7 +72467,7 @@ var tokenFor = (ctx2, base, optional8) => lookupApiKey(ctx2, base).pipe(
   )
 );
 var hashFile = (file2) => Effect_exports.callback((resume) => {
-  const hash2 = createHash8("sha256");
+  const hash2 = createHash9("sha256");
   let size8 = 0;
   const input = createReadStream(file2);
   input.on("data", (chunk) => {
@@ -70313,11 +72482,11 @@ var hashFile = (file2) => Effect_exports.callback((resume) => {
   return Effect_exports.sync(() => input.destroy());
 });
 var spoolStdin = () => Effect_exports.gen(function* () {
-  const dir = yield* attempt3(
+  const dir2 = yield* attempt3(
     () => mkdtempSync(join22(tmpdir3(), "pressbed-put-")),
     () => configFailure("Cannot make a temporary folder for standard input.")
   );
-  const file2 = join22(dir, "stdin");
+  const file2 = join22(dir2, "stdin");
   yield* Effect_exports.callback((resume) => {
     const sink = createWriteStream2(file2, { mode: 384 });
     process.stdin.on(
@@ -70331,11 +72500,11 @@ var spoolStdin = () => Effect_exports.gen(function* () {
     sink.on("finish", () => resume(Effect_exports.void));
     process.stdin.pipe(sink);
     return Effect_exports.sync(() => sink.destroy());
-  }).pipe(Effect_exports.onError(() => Effect_exports.sync(() => dropFolder(dir))));
-  return { dir, file: file2 };
+  }).pipe(Effect_exports.onError(() => Effect_exports.sync(() => dropFolder(dir2))));
+  return { dir: dir2, file: file2 };
 });
-var dropFolder = (dir) => {
-  tryOption(() => rmSync3(dir, { recursive: true, force: true }));
+var dropFolder = (dir2) => {
+  tryOption(() => rmSync3(dir2, { recursive: true, force: true }));
 };
 var dropFile = (file2) => {
   tryOption(() => rmSync3(file2, { force: true }));
@@ -70446,7 +72615,7 @@ var putCommand = (ctx2, parsed) => Effect_exports.gen(function* () {
   const source = parsed.pos[0] ?? "";
   const spooled = source === "-" ? yield* spoolStdin() : void 0;
   const run10 = Effect_exports.gen(function* () {
-    const file2 = spooled === void 0 ? resolve12(ctx2.cwd, expandUser(ctx2, source)) : spooled.file;
+    const file2 = spooled === void 0 ? resolve13(ctx2.cwd, expandUser(ctx2, source)) : spooled.file;
     if (!isFile3(file2)) return yield* configFailure(`${source} is not a file.`, EXIT_USAGE2);
     const name = spooled === void 0 ? basename4(file2) : one(parsed, "title") ?? "stdin";
     const mime = one(parsed, "mime") ?? mimeFor(name);
@@ -70491,20 +72660,20 @@ var putCommand = (ctx2, parsed) => Effect_exports.gen(function* () {
 var sourcePaths = (value3, base) => Effect_exports.gen(function* () {
   const target = value3.trim();
   if (!target.includes("://")) {
-    const ref3 = target.toLowerCase();
-    if (!DRAFT_REF_RE2.test(ref3))
+    const ref4 = target.toLowerCase();
+    if (!DRAFT_REF_RE2.test(ref4))
       return yield* configFailure("File ID or URL is invalid.", EXIT_USAGE2);
-    return [ref3, [`/f/${ref3}`, `/f/${ref3}/archive`, `/d/${ref3}/raw`]];
+    return [ref4, [`/f/${ref4}`, `/f/${ref4}/archive`, `/d/${ref4}/raw`]];
   }
   const url = Option_exports.getOrUndefined(tryOption(() => new URL(target)));
   if (url === void 0 || originOf2(target) !== originOf2(base))
     return yield* configFailure(`${target} does not match configured Pressbed server ${base}.`);
   const prefix = new URL(base).pathname.replace(/\/+$/u, "");
   const found = /^\/(f|d)\/([^/]+)/u.exec(url.pathname.slice(prefix.length));
-  const ref2 = (found?.[2] ?? "").toLowerCase();
-  if (found === null || !DRAFT_REF_RE2.test(ref2))
+  const ref3 = (found?.[2] ?? "").toLowerCase();
+  if (found === null || !DRAFT_REF_RE2.test(ref3))
     return yield* configFailure(`${target} is not a Pressbed file or draft URL.`);
-  return found[1] === "f" ? [ref2, [`/f/${ref2}`, `/f/${ref2}/archive`]] : [ref2, [`/f/${ref2}`, `/f/${ref2}/archive`, `/d/${ref2}/raw`]];
+  return found[1] === "f" ? [ref3, [`/f/${ref3}`, `/f/${ref3}/archive`]] : [ref3, [`/f/${ref3}`, `/f/${ref3}/archive`, `/d/${ref3}/raw`]];
 });
 var dispositionName = (header, fallback) => {
   const quoted2 = /filename="([^"]{1,200})"/u.exec(header ?? "")?.[1];
@@ -70520,9 +72689,9 @@ var getCommand = (ctx2, parsed) => Effect_exports.gen(function* () {
     flag(parsed, "allow-insecure-http")
   );
   const token2 = yield* tokenFor(ctx2, base, true);
-  const [ref2, paths] = yield* sourcePaths(parsed.pos[0] ?? "", base);
+  const [ref3, paths] = yield* sourcePaths(parsed.pos[0] ?? "", base);
   const output = one(parsed, "output");
-  const given = output === void 0 ? void 0 : resolve12(ctx2.cwd, expandUser(ctx2, output));
+  const given = output === void 0 ? void 0 : resolve13(ctx2.cwd, expandUser(ctx2, output));
   if (given !== void 0 && !isDirectory2(given) && !isDirectory2(dirname7(given)))
     return yield* configFailure(`The folder ${dirname7(given)} does not exist.`, EXIT_USAGE2);
   const headers = token2 === "" ? {} : { Authorization: `Bearer ${token2}` };
@@ -70550,7 +72719,7 @@ var getCommand = (ctx2, parsed) => Effect_exports.gen(function* () {
         "The downloaded bytes do not match the SHA-256 of the server. Nothing was saved."
       );
     }
-    const name = dispositionName(got.headers["content-disposition"], ref2);
+    const name = dispositionName(got.headers["content-disposition"], ref3);
     const target = given === void 0 || isDirectory2(given) ? join22(folder, name) : given;
     if (taken(target)) {
       dropFile(stage);
@@ -70571,7 +72740,7 @@ var getCommand = (ctx2, parsed) => Effect_exports.gen(function* () {
     };
     break;
   }
-  if (saved === void 0) return yield* configFailure(last2 ?? `Nothing found for ${ref2}.`);
+  if (saved === void 0) return yield* configFailure(last2 ?? `Nothing found for ${ref3}.`);
   if (json2) emitJson(ctx2, { ok: true, ...saved });
   else {
     ctx2.out(`${saved.path}
@@ -70608,7 +72777,7 @@ var filesMain = (ctx2, argv) => {
 
 // packages/cli/src/init.ts
 import { chmodSync as chmodSync3, existsSync as existsSync5, readFileSync as readFileSync6 } from "node:fs";
-import { join as join23, resolve as resolve13 } from "node:path";
+import { join as join23, resolve as resolve14 } from "node:path";
 var INIT_MODES = ["local", "proxy", "tailscale", "cloudflare"];
 var DEFAULT_IMAGE = "ghcr.io/justcarlson/pressbed:latest";
 var DEFAULT_DIR = "pressbed";
@@ -70867,7 +73036,7 @@ var writeSecrets = (secretsDir) => {
 var nextStepsOf = (ctx2, mode, directory, shown) => {
   const composeUp = `docker compose -f ${shellQuote(join23(directory, "compose.yaml"))} up -d`;
   const connect = `npx pressbed connect ${shown}`;
-  const tokenFile = shellQuote(resolve13(ctx2.cwd, directory, "secrets", "upload_token"));
+  const tokenFile = shellQuote(resolve14(ctx2.cwd, directory, "secrets", "upload_token"));
   return {
     local: [
       composeUp,
@@ -70909,7 +73078,7 @@ var scaffold = (ctx2, options3) => Effect_exports.gen(function* () {
     );
   const baseUrl2 = mode === "local" ? LOCAL_URL : checked;
   const directory = options3.dir;
-  const root2 = resolve13(ctx2.cwd, directory);
+  const root2 = resolve14(ctx2.cwd, directory);
   const secretsDir = join23(root2, "secrets");
   const files = templates(mode, image, baseUrl2);
   const names = [...Object.keys(files), ".env", ".gitignore"];
@@ -70990,7 +73159,7 @@ var initMain = (ctx2, argv) => runCommand(
 
 // packages/cli/src/public-init.ts
 import { existsSync as existsSync6 } from "node:fs";
-import { dirname as dirname8, join as join24, resolve as resolve14 } from "node:path";
+import { dirname as dirname8, join as join24, resolve as resolve15 } from "node:path";
 var SPEC = {
   opts: [
     ...opts(
@@ -71038,12 +73207,12 @@ var publicInit = (ctx2, args2, json2) => Effect_exports.gen(function* () {
   const accountId = one(args2, "cf-account-id") ?? "";
   const project = one(args2, "cf-project") ?? DEFAULT_PROJECT;
   const tokenFile = one(args2, "cf-token-file") ?? DEFAULT_TOKEN_FILE;
-  const configPath2 = resolve14(
+  const configPath2 = resolve15(
     ctx2.cwd,
     expandUser(ctx2, one(args2, "config") ?? defaultConfigPath2(ctx2))
   );
-  const dir = dirname8(configPath2);
-  const keyFile = join24(dir, `signing-${kid}.pem`);
+  const dir2 = dirname8(configPath2);
+  const keyFile = join24(dir2, `signing-${kid}.pem`);
   for (const path of [configPath2, keyFile])
     if (isLink(path))
       return yield* fail23(
@@ -71065,7 +73234,7 @@ var publicInit = (ctx2, args2, json2) => Effect_exports.gen(function* () {
   };
   yield* attempt3(
     () => {
-      ensureDir2(dir);
+      ensureDir2(dir2);
       atomicWrite2(keyFile, pair.privateKeyPem, 384);
       atomicWrite2(configPath2, stateJson(config), 384);
     },
@@ -71122,7 +73291,7 @@ var publicInitMain = (ctx2, argv) => runCommand(
 
 // packages/cli/src/site.ts
 import { lstatSync as lstatSync3, readdirSync as readdirSync4, readFileSync as readFileSync7, realpathSync as realpathSync2 } from "node:fs";
-import { isAbsolute as isAbsolute3, join as join25, relative as relative2, resolve as resolve15, sep as sep4 } from "node:path";
+import { isAbsolute as isAbsolute3, join as join25, relative as relative2, resolve as resolve16, sep as sep4 } from "node:path";
 var SITE_USAGE = `usage: pressbed site put DIR [options]
 Publish a folder as a site draft. The folder needs an index.html. Blobs the server holds are not sent again.
   --title TEXT --description TEXT --slug NAME --tag TAG (repeatable)
@@ -71156,14 +73325,14 @@ var TEXT_EXTENSIONS = new Set(
   ".html .htm .css .js .mjs .cjs .json .svg .txt .md .xml .csv .map .yml .yaml .toml .ini .conf .env".split(" ").map((item) => item.toLowerCase())
 );
 var SCAN_LIMIT_BYTES = 4 * 1024 * 1024;
-var MAX_FILES = 1e4;
-var MAX_PATH_BYTES = 1024;
+var MAX_FILES2 = 1e4;
+var MAX_PATH_BYTES2 = 1024;
 var maybe = (run10) => Option_exports.getOrUndefined(tryOption(run10));
 var inside2 = (root2, target) => {
   const path = relative2(root2, target);
   return path === "" || !path.startsWith(`..${sep4}`) && path !== ".." && !isAbsolute3(path);
 };
-var badPath = (rel) => Buffer.byteLength(rel) > MAX_PATH_BYTES || [...rel].some((char) => char < " " || char === "\\");
+var badPath = (rel) => Buffer.byteLength(rel) > MAX_PATH_BYTES2 || [...rel].some((char) => char < " " || char === "\\");
 var extensionOf4 = (name) => {
   const base = name.slice(name.lastIndexOf("/") + 1);
   const dot = base.lastIndexOf(".");
@@ -71179,8 +73348,8 @@ var secretRules = (rel, abs3, targetRel) => {
   const found = findAll({ [rel]: text2 }, CREDENTIAL_RULES);
   return [...new Set(found.map((finding) => finding.rule))].sort();
 };
-var walkSite = (dir) => {
-  const root2 = maybe(() => realpathSync2(dir));
+var walkSite = (dir2) => {
+  const root2 = maybe(() => realpathSync2(dir2));
   if (root2 === void 0) return { files: [], skipped: [] };
   const files = [];
   const skipped2 = [];
@@ -71316,9 +73485,9 @@ var putCommand2 = (ctx2, parsed) => Effect_exports.gen(function* () {
   const concurrency = yield* concurrencyOf(parsed);
   const metadata = yield* siteMetadata(parsed);
   const given = parsed.pos[0] ?? "";
-  const dir = resolve15(ctx2.cwd, expandUser(ctx2, given));
-  if (!isDirectory2(dir)) return yield* configFailure(`${given} is not a folder.`, EXIT_USAGE2);
-  const { files, skipped: skipped2 } = walkSite(dir);
+  const dir2 = resolve16(ctx2.cwd, expandUser(ctx2, given));
+  if (!isDirectory2(dir2)) return yield* configFailure(`${given} is not a folder.`, EXIT_USAGE2);
+  const { files, skipped: skipped2 } = walkSite(dir2);
   if (strict && skipped2.length > 0) {
     if (json2) emitJson(ctx2, { ok: false, code: "strict_refused", skipped: skipped2 });
     else {
@@ -71331,8 +73500,8 @@ var putCommand2 = (ctx2, parsed) => Effect_exports.gen(function* () {
   }
   if (files.length === 0)
     return yield* configFailure(`${given} has no file to publish.`, EXIT_USAGE2);
-  if (files.length > MAX_FILES)
-    return yield* configFailure(`${given} has more than ${MAX_FILES} files.`, EXIT_USAGE2);
+  if (files.length > MAX_FILES2)
+    return yield* configFailure(`${given} has more than ${MAX_FILES2} files.`, EXIT_USAGE2);
   if (!files.some((file2) => file2.rel === "index.html"))
     return yield* configFailure(`${given} needs an index.html at its top.`, EXIT_USAGE2);
   const flagged = one(parsed, "base-url");
@@ -71487,27 +73656,27 @@ var findEocd = (tail2) => {
 var locateDirectory = (tail2, read4) => {
   const at2 = findEocd(tail2);
   if (at2 < 0) return void 0;
-  let count = u16(tail2, at2 + 10);
+  let count2 = u16(tail2, at2 + 10);
   let size8 = u322(tail2, at2 + 12);
   let offset = u322(tail2, at2 + 16);
-  const wide = count === 65535 || size8 === 4294967295 || offset === 4294967295;
+  const wide = count2 === 65535 || size8 === 4294967295 || offset === 4294967295;
   if (wide) {
     const locatorAt = at2 - 20;
     if (locatorAt < 0 || u322(tail2, locatorAt) !== ZIP64_LOCATOR_SIGNATURE) return void 0;
     const recordAt = u64(tail2, locatorAt + 8);
     const record2 = read4(recordAt, 56);
     if (record2.length < 56 || u322(record2, 0) !== ZIP64_EOCD_SIGNATURE) return void 0;
-    count = u64(record2, 32);
+    count2 = u64(record2, 32);
     size8 = u64(record2, 40);
     offset = u64(record2, 48);
   }
-  return { offset, size: size8, count };
+  return { offset, size: size8, count: count2 };
 };
-var walkDirectory = (buffer4, count) => {
+var walkDirectory = (buffer4, count2) => {
   const entries3 = [];
   let totalBytes = 0;
   let position = 0;
-  while (entries3.length < Math.min(count, MAX_ZIP_ENTRIES)) {
+  while (entries3.length < Math.min(count2, MAX_ZIP_ENTRIES)) {
     if (position + ENTRY_FIXED > buffer4.length || u322(buffer4, position) !== ENTRY_SIGNATURE) break;
     const flags = u16(buffer4, position + 8);
     let compressed = u322(buffer4, position + 20);
@@ -71546,7 +73715,7 @@ var walkDirectory = (buffer4, count) => {
     }
     position = next;
   }
-  return { entries: entries3, total: count, truncated: count > entries3.length, totalBytes };
+  return { entries: entries3, total: count2, truncated: count2 > entries3.length, totalBytes };
 };
 var readZipListing = (file2) => {
   const opened = tryOption(() => openSync3(file2, "r"));
@@ -72220,7 +74389,7 @@ var WEBRTC_FLAGS = [
   "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
   "--webrtc-ip-handling-policy=disable_non_proxied_udp"
 ];
-var chromeArgs = ({ dir, host, hostPort, root: root2 }) => [
+var chromeArgs = ({ dir: dir2, host, hostPort, root: root2 }) => [
   "--headless=new",
   "--disable-gpu",
   "--no-first-run",
@@ -72232,7 +74401,7 @@ var chromeArgs = ({ dir, host, hostPort, root: root2 }) => [
   "--hide-scrollbars",
   "--mute-audio",
   ...root2 ? ["--no-sandbox"] : [],
-  `--user-data-dir=${dir}`,
+  `--user-data-dir=${dir2}`,
   "--remote-debugging-port=0",
   `--window-size=${SHOT_WIDTH},${SHOT_HEIGHT}`,
   `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${host}`,
@@ -72243,21 +74412,21 @@ var chromeArgs = ({ dir, host, hostPort, root: root2 }) => [
   ...WEBRTC_FLAGS,
   "about:blank"
 ];
-var launch = (binary, host, hostPort, env) => Effect_exports.gen(function* () {
-  const dir = yield* Effect_exports.try({
+var launch2 = (binary, host, hostPort, env) => Effect_exports.gen(function* () {
+  const dir2 = yield* Effect_exports.try({
     try: () => mkdtempSync2(join27(tmpdir4(), "pressbed-shot-")),
     catch: () => new StepError({ message: "The browser profile folder could not be made" })
   });
   const root2 = typeof process.getuid === "function" && process.getuid() === 0;
   const child = tryOption(
-    () => spawn3(binary, chromeArgs({ dir, host, hostPort, root: root2 }), {
+    () => spawn3(binary, chromeArgs({ dir: dir2, host, hostPort, root: root2 }), {
       stdio: ["ignore", "ignore", "pipe"],
       env: { ...env },
       detached: true
     })
   );
   if (Option_exports.isNone(child)) {
-    tryOption(() => rmSync4(dir, { recursive: true, force: true }));
+    tryOption(() => rmSync4(dir2, { recursive: true, force: true }));
     return yield* new StepError({ message: "Chromium could not start" });
   }
   const proc = child.value;
@@ -72296,7 +74465,7 @@ var launch = (binary, host, hostPort, env) => Effect_exports.gen(function* () {
       orElse: () => Effect_exports.fail(new StepError({ message: "Chromium did not start in time" }))
     })
   );
-  return { endpoint, kill, dir };
+  return { endpoint, kill, dir: dir2 };
 });
 var allowed = (requestUrl, origin) => {
   const parsed = tryOption(() => new URL(requestUrl));
@@ -72318,8 +74487,8 @@ var capture = (endpoint, siteUrl, origin) => Effect_exports.gen(function* () {
   let blocked = 0;
   let mainStatus;
   let loaded;
-  const load2 = new Promise((resolve16) => {
-    loaded = resolve16;
+  const load2 = new Promise((resolve17) => {
+    loaded = resolve17;
   });
   cdp.onEvent((event) => {
     if (event["sessionId"] !== session) return;
@@ -72401,7 +74570,7 @@ var siteShot = (work) => Effect_exports.gen(function* () {
   const binary = yield* findBinary(work);
   if (binary === void 0) return skipped("Chromium is not installed");
   const shot = yield* Effect_exports.acquireUseRelease(
-    launch(binary, site.hostname, bypassEntry(site), work.config.toolEnv),
+    launch2(binary, site.hostname, bypassEntry(site), work.config.toolEnv),
     (browser) => Effect_exports.gen(function* () {
       const endpoint = yield* browser.endpoint;
       return yield* capture(endpoint, site.href, site.origin);
@@ -72881,18 +75050,18 @@ var reindexMain = (ctx2, argv) => runCommand(
     const base = rstripSlash(
       yield* baseUrlFor(ctx2, one(parsed, "base-url"), flag(parsed, "allow-insecure-http"))
     );
-    const ref2 = yield* parseDraftRef2(target, base);
+    const ref3 = yield* parseDraftRef2(target, base);
     const reply = yield* makeRequest(
       ctx2,
       base
-    )({ path: `/api/drafts/${ref2}/reindex`, method: "POST", payload: {} }).pipe(
+    )({ path: `/api/drafts/${ref3}/reindex`, method: "POST", payload: {} }).pipe(
       Effect_exports.catchTag(
         "NetError",
         (problem) => Effect_exports.fail(failure("network", `Request failed: ${problem.message}`))
       )
     );
     if (json2) emitJson(ctx2, reply);
-    else ctx2.out(`Queued the ingest pipeline again for ${ref2}.
+    else ctx2.out(`Queued the ingest pipeline again for ${ref3}.
 `);
     return EXIT_OK2;
   })
@@ -72968,11 +75137,15 @@ var ui = (args2) => Effect_exports.gen(function* () {
   // The ui command reports its own failures. An unexpected one is an exit 1.
   Effect_exports.catchCause(() => Effect_exports.succeed(1))
 );
-var EPILOG = "Commands: connect, init, skill, upload, put, get, site put, worker, reindex, check, download, share, favorite, unfavorite, tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, trash, restore, purge, publish-public, revoke-public, sweep-expired, open, export-capsule, list-public, public init, ui. Use COMMAND --help.\n";
+var EPILOG = "Commands: connect, init, skill, upload, put, get, site put, worker, reindex, check, download, share, favorite, unfavorite, tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, trash, restore, purge, publish-public, revoke-public, sweep-expired, open, export-capsule, list-public, public init, artifact, ui. Use COMMAND --help.\n";
 var run9 = (ctx2, argv) => {
   const first = argv[0];
   if (first !== void 0 && PUBLIC_SHARE_COMMANDS.has(first)) return publicShare(ctx2, argv);
   if (first === "ui") return ui(argv.slice(1));
+  if (first === "artifact") {
+    const rest2 = argv.slice(1);
+    return draftEnv(ctx2, rest2).pipe(Effect_exports.flatMap((env) => artifactMain(ctx2, env, rest2)));
+  }
   if (first === "connect") return connectMain(ctx2, argv.slice(1));
   if (first !== void 0 && FILE_COMMANDS.has(first)) return filesMain(ctx2, argv);
   if (first === "site" && argv[1] === "put") return siteMain(ctx2, argv.slice(1));
@@ -73003,7 +75176,7 @@ var CTRL_C = "";
 var CTRL_D = "";
 var BACKSPACE = /* @__PURE__ */ new Set(["\x7F", "\b"]);
 var firstLine = (text2) => (text2.split("\n")[0] ?? "").trim();
-var readSecretLine = (input, prompt, write2, interrupt6) => new Promise((resolve16) => {
+var readSecretLine = (input, prompt, write2, interrupt6) => new Promise((resolve17) => {
   input.setEncoding("utf8");
   const raw2 = input.isTTY === true && input.setRawMode !== void 0;
   let buffer4 = "";
@@ -73014,7 +75187,7 @@ var readSecretLine = (input, prompt, write2, interrupt6) => new Promise((resolve
     input.pause();
     input.unref?.();
     if (newline) write2("\n");
-    resolve16(value3);
+    resolve17(value3);
   };
   function onEnd3() {
     finish(firstLine(buffer4), false);

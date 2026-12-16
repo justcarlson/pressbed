@@ -59,8 +59,12 @@ const call = (
   args: unknown = {},
 ) => rpc(server, token, "tools/call", { name, arguments: args });
 
+/** The `pressbed_*` tools. The cartridge tools are listed in `mcp-turn.test.ts`. */
 const names = (reply: ApiRes): ReadonlyArray<string> =>
-  (reply.body["result"].tools as ReadonlyArray<{ name: string }>).map((tool) => tool.name).sort();
+  (reply.body["result"].tools as ReadonlyArray<{ name: string }>)
+    .map((tool) => tool.name)
+    .filter((name) => name.startsWith("pressbed_"))
+    .sort();
 
 /** The structured result of a tool call that worked. */
 const ok = (reply: ApiRes): Record<string, any> => {
@@ -222,7 +226,9 @@ describe("MCP over HTTP", () => {
           assert.deepStrictEqual(names(yield* rpc(server, rw, "tools/list")), RW_TOOLS);
           assert.deepStrictEqual(names(owner), RW_TOOLS);
 
-          const tools = owner.body["result"].tools as ReadonlyArray<any>;
+          const tools = (owner.body["result"].tools as ReadonlyArray<any>).filter((tool) =>
+            String(tool.name).startsWith("pressbed_"),
+          );
           for (const tool of tools) {
             assert.isString(tool.description);
             assert.strictEqual(tool.inputSchema.type, "object", tool.name);

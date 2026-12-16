@@ -19,6 +19,8 @@
   "dependencies": {
     "@effect/platform-node": "4.2.0",
     "@effect/sql-sqlite-node": "4.2.0",
+    "@pressbed/artifact-docs": "workspace:*",
+    "@pressbed/capability": "workspace:*",
     "@pressbed/core": "workspace:*",
     "@pressbed/public-share": "workspace:*",
     "@pressbed/themes": "workspace:*",

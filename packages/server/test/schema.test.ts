@@ -79,6 +79,34 @@ const V5_NAMES = [
   "upload_sessions",
 ];
 
+/** The drafts columns and indexes that v6 adds. */
+const V6_COLUMNS = [
+  "version_count",
+  "repo_label",
+  "visibility",
+  "workspace",
+  "hero_url",
+  "hero_kind",
+  "hero_width",
+  "hero_height",
+  "hero_index_version",
+  "hero_content_hash",
+];
+
+const V6_INDEXES = [
+  "drafts_acct_live",
+  "drafts_acct_fav",
+  "drafts_acct_kind",
+  "drafts_acct_trashed",
+  "drafts_acct_pipeline",
+  "drafts_acct_repo",
+  "drafts_hero_reindex",
+  "drafts_sha256",
+  "draft_assets_sha256",
+  "draft_derivatives_sha256",
+  "audit_events_target",
+];
+
 const columnsOf = (file: string, table: string): ReadonlyArray<string> => {
   const db = new DatabaseSync(file, { readOnly: true });
   const names = db
@@ -182,6 +210,124 @@ describe("schema", () => {
         assert.strictEqual(draft?.["pipeline_status"], "none");
         assert.strictEqual(draft?.["trashed_at"], null);
         assert.strictEqual(key?.["scope"], "rw");
+      }),
+    ),
+  );
+
+  it.effect("adds the v6 catalog and hero columns with safe defaults and the v6 indexes", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* openOnce(dir);
+        const file = join(dir, "pressbed.db");
+        const drafts = columnsOf(file, "drafts");
+        for (const column of V6_COLUMNS) {
+          assert.include(drafts, column);
+        }
+        const names = schemaOf(file).map((row) => row.name);
+        for (const index of V6_INDEXES) {
+          assert.include(names, index);
+        }
+        const db = new DatabaseSync(file);
+        db.exec("INSERT INTO drafts (draft_id, account_id, doc) VALUES ('d1', 'a', '{}')");
+        const row = db
+          .prepare(
+            "SELECT version_count, repo_label, visibility, workspace, hero_url, hero_kind, hero_width, hero_height, hero_index_version, hero_content_hash FROM drafts",
+          )
+          .get();
+        db.close();
+        assert.strictEqual(row?.["version_count"], 1);
+        assert.strictEqual(row?.["hero_index_version"], 0);
+        for (const column of [
+          "repo_label",
+          "visibility",
+          "workspace",
+          "hero_url",
+          "hero_kind",
+          "hero_width",
+          "hero_height",
+          "hero_content_hash",
+        ]) {
+          assert.strictEqual(row?.[column], null, column);
+        }
+      }),
+    ),
+  );
+
+  it.effect(
+    "backfills version_count, repo_label, visibility and workspace when it migrates v5",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* TestClock.setTime(FIXED_NOW);
+          const dir = yield* tempDir;
+          const file = join(dir, "pressbed.db");
+          oldDatabase(file, 5);
+          const before = new DatabaseSync(file);
+          before.exec(
+            "INSERT INTO drafts (draft_id, account_id, latest_version, doc) VALUES " +
+              `('multi', 'a', 3, '{"draftId":"multi","repoOrg":"acme","repoName":"site","visibility":"workspace","workspace":"eng"}'), ` +
+              `('org', 'a', 1, '{"draftId":"org","repoOrg":"acme"}'), ` +
+              `('none', 'a', 4, '{"draftId":"none"}'); ` +
+              "INSERT INTO draft_versions (draft_id, version_number, doc) VALUES " +
+              "('multi', 1, '{}'), ('multi', 2, '{}'), ('multi', 3, '{}')",
+          );
+          before.close();
+          yield* openOnce(dir);
+          assert.strictEqual(pragmaOf(file, "user_version"), 6);
+          const after = new DatabaseSync(file, { readOnly: true });
+          const rows = new Map(
+            after
+              .prepare(
+                "SELECT draft_id, version_count, repo_label, visibility, workspace FROM drafts",
+              )
+              .all()
+              .map((row) => [String(row["draft_id"]), row] as const),
+          );
+          after.close();
+          // Counted from draft_versions when it has rows, else from latest_version.
+          assert.strictEqual(rows.get("multi")?.["version_count"], 3);
+          assert.strictEqual(rows.get("org")?.["version_count"], 1);
+          assert.strictEqual(rows.get("none")?.["version_count"], 4);
+          assert.strictEqual(rows.get("multi")?.["repo_label"], "acme/site");
+          assert.strictEqual(rows.get("multi")?.["visibility"], "workspace");
+          assert.strictEqual(rows.get("multi")?.["workspace"], "eng");
+          assert.strictEqual(rows.get("org")?.["repo_label"], "acme");
+          assert.strictEqual(rows.get("none")?.["repo_label"], null);
+          assert.strictEqual(rows.get("none")?.["visibility"], null);
+        }),
+      ),
+  );
+
+  it.effect("keeps the catalog columns in step with every write", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        const ref = yield* Effect.gen(function* () {
+          const store = yield* Store;
+          const first = yield* store.upsert({
+            html: page("Versions", "<p>one</p>"),
+            filename: "versions.html",
+            baseUrl: BASE,
+          });
+          const id = String(first["draftId"]);
+          yield* store.upsert({
+            html: page("Versions", "<p>two</p>"),
+            filename: "versions.html",
+            baseUrl: BASE,
+            draftId: id,
+          });
+          return id;
+        }).pipe(Effect.provide(storeLayer(dir)));
+        const db = new DatabaseSync(join(dir, "pressbed.db"), { readOnly: true });
+        const row = db
+          .prepare("SELECT version_count, latest_version FROM drafts WHERE draft_id = ?")
+          .get(ref);
+        db.close();
+        assert.strictEqual(row?.["version_count"], 2);
+        assert.strictEqual(row?.["latest_version"], 2);
       }),
     ),
   );

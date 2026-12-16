@@ -1,6 +1,6 @@
 /**
  * The exact v1 to v4 DDL of `tailplan_server._SCHEMA_STATEMENTS`, copied byte for byte, then the
- * v5 and v6 DDL that this repository owns. The interop test compares v1 to v4 with the Python
+ * v5 to v7 DDL that this repository owns. The interop test compares v1 to v4 with the Python
  * table, so those four cannot drift.
  */
 export const SCHEMA_STATEMENTS: Readonly<Record<number, ReadonlyArray<string>>> = {
@@ -115,6 +115,59 @@ export const SCHEMA_STATEMENTS: Readonly<Record<number, ReadonlyArray<string>>> 
     "CREATE TRIGGER draft_grants_revocation_delete\n            AFTER DELETE ON draft_grants\n            BEGIN\n                UPDATE drafts SET revocation_epoch = revocation_epoch + 1\n                    WHERE draft_id = OLD.draft_id;\n            END",
     "CREATE TRIGGER draft_grants_revocation_downgrade\n            AFTER UPDATE ON draft_grants\n            WHEN NEW.principal_type != OLD.principal_type\n                OR NEW.principal_value != OLD.principal_value\n                OR (NEW.role != OLD.role AND\n                    CASE NEW.role WHEN 'viewer' THEN 1 WHEN 'commenter' THEN 2\n                        WHEN 'interactor' THEN 3 WHEN 'editor' THEN 4 ELSE 0 END <\n                    CASE OLD.role WHEN 'viewer' THEN 1 WHEN 'commenter' THEN 2\n                        WHEN 'interactor' THEN 3 WHEN 'editor' THEN 4 ELSE 0 END)\n            BEGIN\n                UPDATE drafts SET revocation_epoch = revocation_epoch + 1\n                    WHERE draft_id = OLD.draft_id;\n            END",
   ],
+  // v7 is owned by this repository: catalog columns that the dashboard filters and sorts in SQL
+  // (version count, repository label, raw visibility and workspace), the hero image index, and the
+  // indexes that keep 50k-item catalogs, blob ref counts and audit lookups off table scans. Every
+  // statement is valid on Node SQLite and on Cloudflare Durable Object SQLite.
+  7: [
+    "ALTER TABLE drafts ADD COLUMN version_count INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE drafts ADD COLUMN repo_label TEXT",
+    "ALTER TABLE drafts ADD COLUMN visibility TEXT",
+    "ALTER TABLE drafts ADD COLUMN workspace TEXT",
+    "ALTER TABLE drafts ADD COLUMN hero_url TEXT",
+    "ALTER TABLE drafts ADD COLUMN hero_kind TEXT",
+    "ALTER TABLE drafts ADD COLUMN hero_width INTEGER",
+    "ALTER TABLE drafts ADD COLUMN hero_height INTEGER",
+    "ALTER TABLE drafts ADD COLUMN hero_index_version INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE drafts ADD COLUMN hero_content_hash TEXT",
+    "UPDATE drafts SET version_count = CASE\n" +
+      "  WHEN (SELECT COUNT(*) FROM draft_versions v WHERE v.draft_id = drafts.draft_id) > 0\n" +
+      "  THEN (SELECT COUNT(*) FROM draft_versions v WHERE v.draft_id = drafts.draft_id)\n" +
+      "  ELSE MAX(1, COALESCE(latest_version, 1)) END",
+    "UPDATE drafts SET repo_label = NULLIF(\n" +
+      "  COALESCE(NULLIF(json_extract(doc, '$.repoOrg'), ''), '')\n" +
+      "  || CASE WHEN NULLIF(json_extract(doc, '$.repoOrg'), '') IS NOT NULL\n" +
+      "           AND NULLIF(json_extract(doc, '$.repoName'), '') IS NOT NULL THEN '/' ELSE '' END\n" +
+      "  || COALESCE(NULLIF(json_extract(doc, '$.repoName'), ''), ''), '')",
+    "UPDATE drafts SET visibility = json_extract(doc, '$.visibility'),\n" +
+      "  workspace = json_extract(doc, '$.workspace')",
+    "CREATE INDEX drafts_acct_live ON drafts\n" +
+      "  (COALESCE(account_id, 'local'), deleted_at, trashed_at, archived_at, updated_at DESC)",
+    "CREATE INDEX drafts_acct_fav ON drafts\n" +
+      "  (COALESCE(account_id, 'local'), favorited_at DESC, updated_at DESC)\n" +
+      "  WHERE deleted_at IS NULL AND trashed_at IS NULL AND archived_at IS NULL\n" +
+      "    AND favorited_at IS NOT NULL",
+    "CREATE INDEX drafts_acct_kind ON drafts\n" +
+      "  (COALESCE(account_id, 'local'), kind, updated_at DESC)\n" +
+      "  WHERE deleted_at IS NULL AND trashed_at IS NULL AND archived_at IS NULL",
+    "CREATE INDEX drafts_acct_trashed ON drafts\n" +
+      "  (COALESCE(account_id, 'local'), trashed_at DESC)\n" +
+      "  WHERE deleted_at IS NULL AND trashed_at IS NOT NULL",
+    "CREATE INDEX drafts_acct_pipeline ON drafts\n" +
+      "  (COALESCE(account_id, 'local'), pipeline_status)\n" +
+      "  WHERE deleted_at IS NULL AND trashed_at IS NULL\n" +
+      "    AND pipeline_status IN ('queued', 'running')",
+    "CREATE INDEX drafts_acct_repo ON drafts\n" +
+      "  (COALESCE(account_id, 'local'), repo_label)\n" +
+      "  WHERE deleted_at IS NULL AND trashed_at IS NULL AND repo_label IS NOT NULL",
+    "CREATE INDEX drafts_hero_reindex ON drafts (hero_index_version, kind) WHERE deleted_at IS NULL",
+    "CREATE INDEX draft_assets_sha256 ON draft_assets (sha256)",
+    "CREATE INDEX draft_derivatives_sha256 ON draft_derivatives (sha256)",
+    "CREATE INDEX ingest_jobs_draft_ver ON ingest_jobs (draft_id, version, status)",
+    "CREATE INDEX draft_grants_granted_by ON draft_grants (granted_by, created_at DESC)\n" +
+      "  WHERE granted_by IS NOT NULL",
+    "CREATE INDEX audit_events_target ON audit_events (event_type, target_id, id DESC)",
+  ],
 };
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;

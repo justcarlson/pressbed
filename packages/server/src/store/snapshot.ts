@@ -9,9 +9,10 @@
  * parity receipt. The receipt compares row counts per table and the SHA-256 of every blob that it
  * reads back from the target, so a clean `ok: true` means the move lost nothing.
  *
- * Snapshots of schema version 5 and 6 import into a version 6 target. A v5 snapshot has no artifact
- * tables and fewer `drafts` columns: the target keeps its defaults for them. A v6 snapshot carries a
- * SHA-256 digest of each table, and the parity receipt compares them with the target's rows.
+ * Snapshots of schema version 5, 6 and 7 import into a version 7 target. A v5 snapshot has no artifact
+ * tables and fewer `drafts` columns: the target keeps its defaults for them. A v5 or v6 snapshot has no
+ * catalog columns: the import rebuilds them. A v6 or later snapshot carries a SHA-256 digest of each
+ * table, and the parity receipt compares them with the target's rows.
  *
  * Move order: freeze the source (`READ_ONLY`), export, import to an empty target, check the receipt,
  * then switch traffic.
@@ -22,6 +23,7 @@ import { blobKey, byKey, isDraftObjectKey, isSha256, sha256Bytes } from "./blob-
 import { LEASE_SECONDS, REF_COUNT_SQL, toSeconds } from "./content.ts";
 import { ConflictError, InvalidInput, StorageError } from "./errors.ts";
 import { SCHEMA_VERSION, readUserVersion, writeUserVersion } from "./schema.ts";
+import { SCHEMA_STATEMENTS } from "./schema-statements.ts";
 import type { StoreShape } from "./store.ts";
 import { docJson, fingerprintText, parseDoc, sha256Text } from "./util.ts";
 
@@ -42,6 +44,8 @@ interface TableSpec {
   readonly since?: number;
   /** The columns of a version 5 snapshot, when they differ from `columns`. */
   readonly v5Columns?: ReadonlyArray<string>;
+  /** The columns of a version 6 snapshot, when they differ from `columns`. */
+  readonly v6Columns?: ReadonlyArray<string>;
   /** Rows that the schema seeds itself. An empty target already has them. */
   readonly seedRows?: number;
 }
@@ -75,13 +79,25 @@ const DRAFT_V5_COLUMNS = [
   "pipeline_total",
 ] as const;
 
+const DRAFT_V6_COLUMNS = [
+  ...DRAFT_V5_COLUMNS,
+  "artifact_type",
+  "type_layer",
+  "caps_json",
+  "folder",
+  "subs_json",
+  "revocation_epoch",
+] as const;
+
 /** The columns of `spec` in a snapshot of `schemaVersion`, or `undefined` when it has no such table. */
 const columnsFor = (spec: TableSpec, schemaVersion: number): ReadonlyArray<string> | undefined =>
   schemaVersion < (spec.since ?? OLDEST_SCHEMA_VERSION)
     ? undefined
     : schemaVersion < 6 && spec.v5Columns !== undefined
       ? spec.v5Columns
-      : spec.columns;
+      : schemaVersion < 7 && spec.v6Columns !== undefined
+        ? spec.v6Columns
+        : spec.columns;
 
 /** Every table that holds data, in an order that keeps foreign keys valid on import. */
 export const SNAPSHOT_TABLES: ReadonlyArray<TableSpec> = [
@@ -90,15 +106,20 @@ export const SNAPSHOT_TABLES: ReadonlyArray<TableSpec> = [
   {
     name: "drafts",
     columns: [
-      ...DRAFT_V5_COLUMNS,
-      "artifact_type",
-      "type_layer",
-      "caps_json",
-      "folder",
-      "subs_json",
-      "revocation_epoch",
+      ...DRAFT_V6_COLUMNS,
+      "version_count",
+      "repo_label",
+      "visibility",
+      "workspace",
+      "hero_url",
+      "hero_kind",
+      "hero_width",
+      "hero_height",
+      "hero_index_version",
+      "hero_content_hash",
     ],
     v5Columns: DRAFT_V5_COLUMNS,
+    v6Columns: DRAFT_V6_COLUMNS,
     order: "rowid",
   },
   {
@@ -855,7 +876,18 @@ const importChecked = (
     );
     // Point `currentObject` at the target's own refs; this also checks each object's SHA-256.
     yield* store.rebasePaths;
-    // A Node target gets `PRAGMA user_version = 6` again; a DO target keeps `schema_meta`.
+    // A Node target gets `PRAGMA user_version = 7` again; a DO target keeps `schema_meta`.
     yield* store.db.tx(writeUserVersion(store.db, SCHEMA_VERSION, store.versions));
+    // An older snapshot has no catalog columns: rebuild them from each document, as the v7 upgrade does.
+    if (snapshot.schemaVersion < SCHEMA_VERSION) {
+      yield* store.db.tx(
+        Effect.forEach(
+          (SCHEMA_STATEMENTS[SCHEMA_VERSION] ?? []).filter((sql) => sql.startsWith("UPDATE drafts")),
+          (sql) => store.db.run(sql),
+          { discard: true },
+        ),
+      );
+    }
+    yield* store.invalidateCatalog;
     return yield* computeParityReceipt(store, snapshot);
   });

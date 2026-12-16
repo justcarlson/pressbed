@@ -27,6 +27,7 @@ import {
   findBySlug,
   insertVersionRow,
   normalizeTagList,
+  repoLabelOf,
   resolveDraft,
   saveDraftRow,
   syncTagRows,
@@ -683,12 +684,19 @@ export const trashDraft = (
 const markTrashed = (db: Db, draft: Doc): Effect.Effect<Doc, StorageError> =>
   Effect.gen(function* () {
     const nowMs = yield* Clock.currentTimeMillis;
-    const trashed = { ...draft, trashedAt: isoFromMillis(nowMs) };
-    yield* db.run("UPDATE drafts SET trashed_at = ?, doc = ? WHERE draft_id = ?", [
-      toSeconds(nowMs),
-      docJson(trashed),
-      draftIdOf(draft),
-    ]);
+    const trashed: Doc = { ...draft, trashedAt: isoFromMillis(nowMs) };
+    yield* db.run(
+      "UPDATE drafts SET trashed_at = ?, doc = ?, repo_label = ?, visibility = ?, workspace = ?" +
+        " WHERE draft_id = ?",
+      [
+        toSeconds(nowMs),
+        docJson(trashed),
+        textOrNull(repoLabelOf(trashed)),
+        textOrNull(trashed["visibility"]),
+        textOrNull(trashed["workspace"]),
+        draftIdOf(draft),
+      ],
+    );
     return trashed;
   });
 
@@ -727,8 +735,15 @@ export const restoreDraft = (
         }
         yield* ctx.db.run(
           "UPDATE drafts SET trashed_at = NULL, expires_at = CASE WHEN ? THEN NULL ELSE expires_at END," +
-            " doc = ? WHERE draft_id = ?",
-          [lapsed ? 1 : 0, docJson(restored), draftIdOf(draft)],
+            " doc = ?, repo_label = ?, visibility = ?, workspace = ? WHERE draft_id = ?",
+          [
+            lapsed ? 1 : 0,
+            docJson(restored),
+            textOrNull(repoLabelOf(restored)),
+            textOrNull(restored["visibility"]),
+            textOrNull(restored["workspace"]),
+            draftIdOf(draft),
+          ],
         );
         return restored;
       }),

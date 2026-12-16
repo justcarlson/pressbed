@@ -2,7 +2,7 @@
  * The `Store` service: row-native SQLite metadata plus immutable draft files.
  *
  * Opening a data folder runs the same steps as `tailplan_server.Store.__init__`, minus the O(N)
- * `load_meta()` reload: private folders, WAL and pragmas, the v1 to v5 migration, path rebasing for a
+ * `load_meta()` reload: private folders, WAL and pragmas, the v1 to v6 migration, path rebasing for a
  * relocated folder, and a search index backfill. Every method after that is a targeted row query.
  *
  * `Store.layer(dataDir)` needs `Audit` (from `@pressbed/core`), `FileSystem` and `Path`. The database
@@ -22,6 +22,8 @@ import { makeDb, type Db } from "./db.ts";
 import * as drafts from "./drafts.ts";
 import * as ingest from "./ingest.ts";
 import { withCards } from "./cards.ts";
+import { makeCatalogCache } from "./catalog-cache.ts";
+import * as heroIndex from "./hero-index.ts";
 import { assetView } from "./ingest-queue.ts";
 import * as prefs from "./prefs.ts";
 import type { DraftsCtx } from "./drafts.ts";
@@ -61,6 +63,9 @@ const bind =
 const integrityFailed = (): StorageError =>
   new StorageError({ message: "Metadata database failed its integrity check." });
 
+/** How many of the newest page objects `checkReady` probes on disk. */
+const READY_PROBE_LIMIT = 64;
+
 /** `check_ready`: integrity, schema version, current draft objects and a writable folder. */
 /** `writable: false` skips the two probes that write, for a store behind the READ_ONLY fence. */
 const checkReady = (
@@ -83,13 +88,22 @@ const checkReady = (
     if (writable) {
       yield* db.tx(writeUserVersion(db, SCHEMA_VERSION, versions));
     }
-    // Only the object path is read from each row: no document is parsed. A file, media or site
+    // One SQL check covers every doc row: none may lack a page object. A file, media or site
     // draft has no page object: the content store probe below covers it.
-    const objects = yield* db.all<{ readonly path: string | null }>(
-      "SELECT json_extract(doc, '$.currentObject') AS path FROM drafts" +
-        " WHERE COALESCE(kind, 'doc') = 'doc'",
+    const unrecorded = yield* db.all<{ readonly one: number }>(
+      "SELECT 1 AS one FROM drafts WHERE COALESCE(kind, 'doc') = 'doc'" +
+        " AND (json_extract(doc, '$.currentObject') IS NULL" +
+        " OR json_extract(doc, '$.currentObject') = '') LIMIT 1",
     );
-    for (const object of objects) {
+    if (unrecorded.length > 0) {
+      return yield* new StorageError({ message: "Recorded draft object is unavailable." });
+    }
+    // The disk probe is bounded: only the newest objects are stat-ed, so readiness stays O(1).
+    const newest = yield* db.all<{ readonly path: string | null }>(
+      "SELECT json_extract(doc, '$.currentObject') AS path FROM drafts" +
+        ` WHERE COALESCE(kind, 'doc') = 'doc' ORDER BY updated_at DESC LIMIT ${READY_PROBE_LIMIT}`,
+    );
+    for (const object of newest) {
       if (object.path === null || !(yield* ctx.blobs.isObject(object.path))) {
         return yield* new StorageError({ message: "Recorded draft object is unavailable." });
       }
@@ -108,7 +122,22 @@ const buildStore = (
   versions: VersionStore,
   audit: Context.Service.Shape<typeof Audit>,
 ) => {
-  const { db } = ctx;
+  const { db, catalog } = ctx;
+
+  /**
+   * A write of the catalog. The generation moves after the write ends, whether it succeeds or
+   * fails: a partial write may still have changed rows, and a reader that began before the end never
+   * caches its result.
+   */
+  const written =
+    <Args extends ReadonlyArray<unknown>, A, E, R>(
+      run: (...args: Args) => Effect.Effect<A, E, R>,
+    ) =>
+    (...args: Args): Effect.Effect<A, E, R> =>
+      Effect.ensuring(
+        Effect.suspend(() => run(...args)),
+        Effect.sync(catalog.bump),
+      );
 
   const record = (input: AuditCall): Effect.Effect<Doc, StorageError> =>
     Effect.gen(function* () {
@@ -148,9 +177,15 @@ const buildStore = (
     writeLock: ctx.writeLock,
     /** Where the schema version lives: `PRAGMA user_version` or the `schema_meta` row. */
     versions,
+    /** Count of catalog writes since the Store opened: a cache key for anything derived from it. */
+    get catalogGeneration(): number {
+      return catalog.generation();
+    },
+    /** Drop every cached catalog value, for a writer that bypasses the Store (a snapshot import). */
+    invalidateCatalog: Effect.sync(catalog.bump),
 
     // Drafts: write.
-    upsert: (input: UpsertInput) => upsertDraft(ctx, input),
+    upsert: written((input: UpsertInput) => upsertDraft(ctx, input)),
 
     // Content: blobs, resumable uploads, file drafts, the trash and the sweep.
     checkBlobs: bind(ctx, assets.checkBlobs),
@@ -158,8 +193,8 @@ const buildStore = (
     createUploadSession: bind(ctx, assets.createUploadSession),
     putUploadPart: bind(ctx, assets.putUploadPart),
     completeUpload: bind(ctx, assets.completeUpload),
-    commitFile: bind(ctx, assets.commitFile),
-    commitSite: bind(ctx, sites.commitSite),
+    commitFile: written(bind(ctx, assets.commitFile)),
+    commitSite: written(bind(ctx, sites.commitSite)),
     listSiteFiles: bind(ctx, sites.listSiteFiles),
     listArchiveEntries: bind(ctx, sites.listArchiveEntries),
     siteAsset: bind(ctx, sites.siteAsset),
@@ -168,18 +203,27 @@ const buildStore = (
     /** The draft with its card fields: provenance, pipeline counters and card image. */
     cardOf: (draft: Doc, baseUrl: string) =>
       Effect.map(withCards(db, [draft], baseUrl), (rows) => rows[0] ?? draft),
-    claimJobs: bind(ctx, ingest.claimJobs),
+    claimJobs: written(bind(ctx, ingest.claimJobs)),
     heartbeatJob: bind(ctx, ingest.heartbeatJob),
-    completeJob: bind(ctx, ingest.completeJob),
-    putDerivative: bind(ctx, ingest.putDerivative),
+    completeJob: written(bind(ctx, ingest.completeJob)),
+    putDerivative: written(bind(ctx, ingest.putDerivative)),
     derivativeOf: bind(ctx, ingest.derivativeOf),
     jobSource: bind(ctx, ingest.jobSource),
     ingestStatus: () => ingest.ingestStatus(ctx),
-    reindexDraft: bind(ctx, ingest.reindexDraft),
-    trashDraft: bind(ctx, assets.trashDraft),
-    restoreDraft: bind(ctx, assets.restoreDraft),
-    purgeDraft: bind(ctx, assets.purgeDraft),
-    sweepExpiredAndBlobs: bind(ctx, assets.sweep),
+    reindexDraft: written(bind(ctx, ingest.reindexDraft)),
+    trashDraft: written(bind(ctx, assets.trashDraft)),
+    restoreDraft: written(bind(ctx, assets.restoreDraft)),
+    purgeDraft: written(bind(ctx, assets.purgeDraft)),
+    sweepExpiredAndBlobs: written(bind(ctx, assets.sweep)),
+
+    // The hero image of a draft: the extractor reads the stored page or site entry.
+    setDraftHero: written(bind(db, heroIndex.setDraftHero)),
+    reindexHeroes: written(
+      (
+        options?: heroIndex.ReindexOptions | undefined,
+        extractor: heroIndex.HeroExtractor = heroIndex.defaultHeroExtractor,
+      ) => heroIndex.reindexHeroes(ctx, extractor, options),
+    ),
 
     // Drafts: read.
     // Python `resolve_draft`: a live draft only. Internal helpers use `drafts.resolveDraft`, which
@@ -195,17 +239,18 @@ const buildStore = (
     publicDraft: drafts.publicDraft,
     listDrafts: bind(ctx, drafts.listDrafts),
     foreignLiveDrafts: bind(db, drafts.foreignLiveDrafts),
+    adjacentDrafts: bind(db, drafts.adjacentDrafts),
     draftDetail: bind(ctx, drafts.draftDetail),
     draftDetailAny: bind(ctx, drafts.draftDetailAny),
     allLiveDrafts,
 
     // Drafts: edit.
-    setFavorite: bind(ctx, drafts.setFavorite),
-    setArchived: bind(ctx, drafts.setArchived),
-    setTags: bind(ctx, drafts.setTags),
-    patchDraft: bind(ctx, drafts.patchDraft),
-    bulkUpdate: bind(ctx, drafts.bulkUpdate),
-    changeDraft: bind(db, drafts.changeDraft),
+    setFavorite: written(bind(ctx, drafts.setFavorite)),
+    setArchived: written(bind(ctx, drafts.setArchived)),
+    setTags: written(bind(ctx, drafts.setTags)),
+    patchDraft: written(bind(ctx, drafts.patchDraft)),
+    bulkUpdate: written(bind(ctx, drafts.bulkUpdate)),
+    changeDraft: written(bind(db, drafts.changeDraft)),
 
     // Dashboard and search.
     searchFts: bind(ctx, dashboard.searchFts),
@@ -247,10 +292,10 @@ const buildStore = (
     // Sharing.
     listGrants: bind(db, sharing.listGrants),
     recentGrantPrincipals: bind(db, sharing.recentGrantPrincipals),
-    addGrant: bind(db, sharing.addGrant),
-    removeGrant: bind(db, sharing.removeGrant),
+    addGrant: written(bind(db, sharing.addGrant)),
+    removeGrant: written(bind(db, sharing.removeGrant)),
     grantsMatching: bind(db, sharing.grantsMatching),
-    setSharing: bind(db, sharing.setSharing),
+    setSharing: written(bind(db, sharing.setSharing)),
     sharingRoster: bind(db, sharing.sharingRoster),
     sharingDirectory: (
       auth: AuthConfig,
@@ -320,7 +365,7 @@ const openStore = (options: StoreOptions) =>
     const db = makeDb(sql);
     const blobs = typeof options.blobs === "function" ? options.blobs(db) : options.blobs;
     const writeLock = yield* Semaphore.make(1);
-    const ctx: DraftsCtx = { db, blobs, writeLock };
+    const ctx: DraftsCtx = { db, blobs, writeLock, catalog: makeCatalogCache() };
     yield* prepareDatabase(db, options.versions);
     if (blobs.kind === "portable" && options.versions === "table") {
       yield* ensureBlobSchema(db);

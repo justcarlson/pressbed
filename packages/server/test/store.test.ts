@@ -3,7 +3,7 @@ import { NodeServices } from "@effect/platform-node";
 import { SqliteClient } from "@effect/sql-sqlite-node";
 import { Context, Deferred, Effect, Fiber, Layer, Predicate } from "effect";
 import { TestClock } from "effect/testing";
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join, resolve } from "node:path";
 import { resolveDbPath } from "@pressbed/core/brand";
@@ -11,6 +11,7 @@ import { FileSystemBlobStore } from "../src/store/blob-store-fs.ts";
 import { sha256Bytes } from "../src/store/blob-store.ts";
 import { AuthConfig } from "../src/store/rbac.ts";
 import { Store } from "../src/store/store.ts";
+import { compareText } from "../src/store/util.ts";
 import { auditCapture, BASE, FIXED_NOW, page, storeLayer, tempDir } from "./support/harness.ts";
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -593,6 +594,224 @@ describe("FileSystemBlobStore.create", () => {
       writeFileSync(join(root, "marker"), "");
       const names = readdirSync(join(root, "drafts", "d1"));
       assert.deepStrictEqual(names, ["v2.html"]);
+    }),
+  );
+});
+
+/** Publish `count` drafts one second apart, newest last. */
+const publishMany = (store: Store["Service"], count: number) =>
+  Effect.forEach(
+    Array.from({ length: count }, (_, index) => index),
+    (index) =>
+      Effect.gen(function* () {
+        const doc = yield* publish(store, `Item ${index}`, `<p>item ${index}</p>`);
+        yield* TestClock.adjust("1 second");
+        return text(doc["draftId"]);
+      }),
+    { concurrency: 1 },
+  );
+
+describe("dashboard pages and caches", () => {
+  it.effect("pages the list in SQL and reports total, offset, limit and hasMore", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const auth = new AuthConfig();
+        const ids = yield* publishMany(store, 5);
+        const newest = [...ids].reverse();
+        const titles = (state: Record<string, unknown>) =>
+          (state["drafts"] as ReadonlyArray<Record<string, unknown>>).map((d) =>
+            text(d["draftId"]),
+          );
+        const first = yield* store.queryDashboard(auth, "local", BASE, { limit: 2, offset: 0 });
+        assert.deepStrictEqual(titles(first), newest.slice(0, 2));
+        assert.strictEqual(first["total"], 5);
+        assert.strictEqual(first["offset"], 0);
+        assert.strictEqual(first["limit"], 2);
+        assert.strictEqual(first["hasMore"], true);
+        const last = yield* store.queryDashboard(auth, "local", BASE, { limit: 2, offset: 4 });
+        assert.deepStrictEqual(titles(last), newest.slice(4));
+        assert.strictEqual(last["hasMore"], false);
+        const everything = yield* store.queryDashboard(auth, "local", BASE, {});
+        assert.deepStrictEqual(titles(everything), newest);
+        assert.strictEqual(everything["limit"], null);
+        assert.strictEqual(everything["total"], 5);
+        assert.strictEqual(everything["hasMore"], false);
+        const counts = everything["counts"] as Record<string, number>;
+        assert.strictEqual(counts["active"], 5);
+        assert.strictEqual(counts["shared"], 0);
+      }),
+    ),
+  );
+
+  it.effect("bumps the catalog generation on a write and serves fresh counts after it", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const auth = new AuthConfig();
+        const [id] = yield* publishMany(store, 2);
+        const before = store.catalogGeneration;
+        const warm = yield* store.queryDashboard(auth, "local", BASE, {});
+        // A read does not move the generation.
+        assert.strictEqual(store.catalogGeneration, before);
+        assert.strictEqual((warm["counts"] as Record<string, number>)["favorites"], 0);
+        yield* store.setFavorite("local", text(id), true);
+        assert.isAbove(store.catalogGeneration, before);
+        const fresh = yield* store.queryDashboard(auth, "local", BASE, {});
+        assert.strictEqual((fresh["counts"] as Record<string, number>)["favorites"], 1);
+        const mid = store.catalogGeneration;
+        yield* store.invalidateCatalog;
+        assert.isAbove(store.catalogGeneration, mid);
+      }),
+    ),
+  );
+
+  it.effect("finds the newer and older neighbour of a draft by two lookups", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const [oldest, middle, newest] = yield* publishMany(store, 3);
+        const around = yield* store.adjacentDrafts("local", text(middle), BASE);
+        assert.strictEqual(around.prev?.ref, text(newest));
+        assert.strictEqual(around.prev?.title, "Item 2");
+        assert.strictEqual(around.next?.ref, text(oldest));
+        const top = yield* store.adjacentDrafts("local", text(newest), BASE);
+        assert.isNull(top.prev);
+        assert.strictEqual(top.next?.ref, text(middle));
+        const missing = yield* store.adjacentDrafts("local", "nope", BASE);
+        assert.deepStrictEqual(missing, { prev: null, next: null });
+        const stranger = yield* store.adjacentDrafts("other", text(middle), BASE);
+        assert.deepStrictEqual(stranger, { prev: null, next: null });
+        // A trashed neighbour is skipped.
+        yield* store.trashDraft("local", text(newest));
+        const skipped = yield* store.adjacentDrafts("local", text(middle), BASE);
+        assert.isNull(skipped.prev);
+      }),
+    ),
+  );
+
+  it.effect("pages listDrafts without decoding the rest", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const ids = yield* publishMany(store, 4);
+        const page = yield* store.listDrafts("local", BASE, false, { limit: 2, offset: 1 });
+        assert.deepStrictEqual(
+          page.map((draft) => text(draft["draftId"])),
+          [ids[2], ids[1]],
+        );
+      }),
+    ),
+  );
+});
+
+describe("hero index", () => {
+  const cardImage = (state: Record<string, unknown>): Record<string, unknown> | null => {
+    const drafts = state["drafts"] as ReadonlyArray<Record<string, unknown>>;
+    return (drafts[0]?.["cardImage"] ?? null) as Record<string, unknown> | null;
+  };
+
+  it.effect("indexes a document hero once and again only when forced", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const auth = new AuthConfig();
+        yield* publish(
+          store,
+          "Hero",
+          '<meta property="og:image" content="https://cdn.example.org/hero.png"><p>hello</p>',
+        );
+        assert.isNull(cardImage(yield* store.queryDashboard(auth, "local", BASE, {})));
+        const run = yield* store.reindexHeroes();
+        assert.strictEqual(run.scanned, 1);
+        assert.strictEqual(run.updated, 1);
+        assert.strictEqual(run.remaining, 0);
+        const image = cardImage(yield* store.queryDashboard(auth, "local", BASE, {}));
+        assert.strictEqual(image?.["url"], "https://cdn.example.org/hero.png");
+        // Idempotent: nothing is stale, so a second run scans no row.
+        const again = yield* store.reindexHeroes();
+        assert.strictEqual(again.scanned, 0);
+        assert.strictEqual(again.updated, 0);
+        const forced = yield* store.reindexHeroes({ force: true });
+        assert.strictEqual(forced.scanned, 1);
+      }),
+    ),
+  );
+
+  it.effect("stamps a draft with no hero so it is not scanned again", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        yield* publish(store, "Plain", "<p>no image here</p>");
+        const run = yield* store.reindexHeroes();
+        assert.strictEqual(run.scanned, 1);
+        assert.strictEqual(run.remaining, 0);
+        assert.strictEqual((yield* store.reindexHeroes()).scanned, 0);
+      }),
+    ),
+  );
+
+  it.effect("re-indexes a document after a new version changes its content", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const first = yield* publish(store, "Moves", "<p>none</p>");
+        yield* store.reindexHeroes();
+        yield* publish(
+          store,
+          "Moves",
+          '<meta property="og:image" content="https://cdn.example.org/two.png"><p>two</p>',
+          { draftId: first["draftId"] },
+        );
+        const run = yield* store.reindexHeroes();
+        assert.strictEqual(run.scanned, 1);
+        assert.strictEqual(run.updated, 1);
+      }),
+    ),
+  );
+
+  it.effect("limits a run and reports what is left", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        yield* publishMany(store, 3);
+        const run = yield* store.reindexHeroes({ limit: 2 });
+        assert.strictEqual(run.scanned, 2);
+        assert.strictEqual(run.remaining, 1);
+        const rest = yield* store.reindexHeroes();
+        assert.strictEqual(rest.scanned, 1);
+        assert.strictEqual(rest.remaining, 0);
+      }),
+    ),
+  );
+});
+
+describe("readiness and text order", () => {
+  it.effect("fails readiness when a doc row has no page object or the newest object is gone", () =>
+    withStore((store, dir) =>
+      Effect.gen(function* () {
+        const created = yield* publish(store, "Ready", "<p>ready</p>");
+        const id = text(created["draftId"]);
+        yield* store.checkReady;
+        const file = join(dir, "data", "drafts", id, "v1.html");
+        const kept = readFileSync(file);
+        rmSync(file);
+        assert.isTrue(Predicate.isTagged(yield* Effect.flip(store.checkReady), "StorageError"));
+        writeFileSync(file, kept);
+        yield* store.checkReady;
+        const db = new DatabaseSync(join(dir, "data", "pressbed.db"));
+        db.exec(
+          `UPDATE drafts SET doc = json_remove(doc, '$.currentObject') WHERE draft_id = '${id}'`,
+        );
+        db.close();
+        assert.isTrue(Predicate.isTagged(yield* Effect.flip(store.checkReady), "StorageError"));
+      }),
+    ),
+  );
+
+  it.effect("orders text by code point, with astral characters after the basic plane", () =>
+    Effect.sync(() => {
+      assert.isBelow(compareText("a", "b"), 0);
+      assert.isAbove(compareText("b", "a"), 0);
+      assert.strictEqual(compareText("same", "same"), 0);
+      assert.isBelow(compareText("ab", "abc"), 0);
+      // U+FF5E is one UTF-16 unit above the surrogate range; U+1F600 is a pair, but a larger point.
+      assert.isBelow(compareText("～", "\u{1f600}"), 0);
+      assert.isAbove(compareText("\u{1f600}", "～"), 0);
+      assert.isBelow(compareText("\u{1f600}", "\u{1f601}"), 0);
+      assert.strictEqual(compareText("\u{1f600}", "\u{1f600}"), 0);
     }),
   );
 });

@@ -99,6 +99,11 @@ export const prepareDatabase = (
         });
       }
       yield* db.run(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+      // Read-path tuning for large catalogs. WAL makes `synchronous = NORMAL` crash-safe.
+      yield* db.run("PRAGMA synchronous = NORMAL");
+      yield* db.run("PRAGMA cache_size = -64000");
+      yield* db.run("PRAGMA temp_store = MEMORY");
+      yield* db.run("PRAGMA mmap_size = 268435456");
     } else {
       yield* db.run(SCHEMA_META_STATEMENT);
     }

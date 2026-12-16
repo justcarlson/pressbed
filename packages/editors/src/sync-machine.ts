@@ -168,8 +168,11 @@ export const makeArtifactEditorSyncMachine = (env: SyncEnv, options: SyncOptions
         BASE_ADVANCED: types<{ version: number }>(),
         /** Keep my text: save it on top of the server version the editor just read. */
         RESOLVE_MINE: types<{ version: number }>(),
-        /** Take the server text: the editor read `body` at `version`. */
-        RESOLVE_THEIRS: types<{ version: number; body: string }>(),
+        /**
+         * Take the server text: the editor read `body` at `version`. `seen` is the `local` text
+         * when the user chose; if `local` moved since, the choice is stale and the conflict stays.
+         */
+        RESOLVE_THEIRS: types<{ version: number; body: string; seen?: string }>(),
       },
     },
     context: ({ input }) => ({
@@ -388,23 +391,28 @@ export const makeArtifactEditorSyncMachine = (env: SyncEnv, options: SyncOptions
               mineFailed: false,
             },
           }),
-          RESOLVE_THEIRS: ({ event }) => ({
-            target: "idle",
-            context: {
-              local: event.body,
-              sent: event.body,
-              server: event.body,
-              base: event.version,
-              undo: [],
-              redo: [],
-              remVer: 0,
-              remBody: "",
-              changedSinceSend: false,
-              failures: 0,
-              mineFile: "",
-              mineFailed: false,
-            },
-          }),
+          RESOLVE_THEIRS: ({ context, event }) =>
+            // The page typed while the editor read the server text: `local` is not what the user
+            // chose to give up. Stay in the conflict and keep the newer text in the merge file.
+            event.seen !== undefined && event.seen !== context.local
+              ? { target: "conflict", reenter: true, context: { mineFile: "", mineFailed: false } }
+              : {
+                  target: "idle",
+                  context: {
+                    local: event.body,
+                    sent: event.body,
+                    server: event.body,
+                    base: event.version,
+                    undo: [],
+                    redo: [],
+                    remVer: 0,
+                    remBody: "",
+                    changedSinceSend: false,
+                    failures: 0,
+                    mineFile: "",
+                    mineFailed: false,
+                  },
+                },
         },
       },
     },

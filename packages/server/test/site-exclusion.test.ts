@@ -343,6 +343,53 @@ describe("artifact exclusion", () => {
       }),
     );
 
+    it.effect("answers 422 to a postplan export whose stylesheets import each other", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const names = Array.from({ length: 10 }, (_, i) => `s${i}.css`);
+        const pages: Array<readonly [string, string]> = [
+          [
+            "index.html",
+            '<!doctype html><title>g</title><link rel="stylesheet" href="s0.css"><p>x</p>',
+          ],
+          ...names.map(
+            (name) =>
+              [
+                name,
+                names
+                  .filter((other) => other !== name)
+                  .map((other) => `@import "${other}";`)
+                  .join(""),
+              ] as const,
+          ),
+        ];
+        for (const [, body] of pages) {
+          const data = bytesOf(body);
+          const stored = yield* api(server, `/api/blobs/${sha256(data)}`, {
+            method: "PUT",
+            bytes: data,
+            headers: { "Content-Type": "application/octet-stream" },
+          });
+          assert.strictEqual(stored.status, 200);
+        }
+        const made = yield* api(server, "/api/sites", {
+          json: {
+            files: pages.map(([path, body]) => ({ path, sha256: sha256(bytesOf(body)) })),
+            title: "Import graph",
+            visibility: "link",
+          },
+        });
+        assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+        const id = String(made.body["draft"]["draftId"]);
+        yield* sql(server, "UPDATE drafts SET artifact_type = ? WHERE draft_id = ?", ["page", id]);
+        const started = Date.now();
+        const page = yield* send(server, `/f/${id}/archive?target=postplan`, { accept: "*/*" });
+        assert.strictEqual(page.status, 422);
+        assert.include(page.text, "import too much");
+        assert.isBelow(Date.now() - started, 2000);
+      }),
+    );
+
     it.effect("gives an anonymous caller no export of a link-visibility artifact", () =>
       Effect.gen(function* () {
         const server = yield* Server;

@@ -3,6 +3,7 @@ import { validateHtmlDetailed } from "@pressbed/core/html-validator";
 import { scanPages } from "@pressbed/public-share/scanner";
 import { Effect, Result } from "effect";
 
+import { inlineCss, newCssBudget } from "../src/html-edit.ts";
 import { buildPostplanHtml } from "../src/postplan-export.ts";
 import type { ExportInput } from "../src/site-export.ts";
 
@@ -21,6 +22,31 @@ const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 <script src="app.js"></script>
 <script src="https://cdn.example.net/lib.js"></script>
 </body></html>`;
+
+/** `count` stylesheets that each import every other one: a cycle-safe walk still takes `count!` paths. */
+const allToAll = (count: number): ExportInput => {
+  const names = Array.from({ length: count }, (_, i) => `s${i}.css`);
+  const sheets = names.map((name, i) =>
+    file(
+      name,
+      names
+        .filter((other) => other !== name)
+        .map((other) => `@import "${other}";`)
+        .join("") + `.c${i}{color:#${String(i).repeat(3)}}`,
+    ),
+  );
+  return {
+    title: "Graph",
+    files: [
+      file(
+        "index.html",
+        `<!doctype html><html lang="en"><head><title>g</title><link rel="stylesheet" href="s0.css"></head><body><p>x</p></body></html>`,
+      ),
+      ...sheets,
+    ],
+    docs: [],
+  };
+};
 
 const base: ExportInput = {
   title: "Roadmap",
@@ -170,6 +196,71 @@ describe("postplan export", () => {
     assert.notInclude(withoutHome, "HELPER");
     assert.include(build({ title: "T", docs: [], files }), "INDEX");
     assert.include(build({ title: "T", docs: [], files, entry: "missing.html" }), "INDEX");
+  });
+
+  it("stops an all-to-all @import graph before its paths multiply", () => {
+    // Ten sheets that import each other have about 10! ways through; a flatten that follows each
+    // one would run for minutes and fill memory. The page gets one fixed budget instead.
+    const started = performance.now();
+    const result = buildPostplanHtml(allToAll(10));
+    const elapsed = performance.now() - started;
+    assert.isTrue(Result.isFailure(result));
+    assert.include(Result.isFailure(result) ? result.failure.reason : "", "import too much");
+    assert.isBelow(elapsed, 100);
+  });
+
+  it("flattens a small import graph, cycles included", () => {
+    const result = buildPostplanHtml(allToAll(3));
+    assert.isTrue(Result.isSuccess(result));
+    if (Result.isSuccess(result)) {
+      for (const name of ["c0", "c1", "c2"]) {
+        assert.include(result.success, `.${name}{`);
+      }
+      assert.notInclude(result.success, "@import");
+    }
+  });
+
+  it("stops encoding images once the stylesheet budget is spent", () => {
+    // A 1 MiB image used by 5000 rules would be 5000 base64 copies. Each copy is charged before it
+    // is built, so the walk stops at the second one and the page is refused.
+    const files = new Map([["big.png", new Uint8Array(1024 * 1024)]]);
+    const budget = newCssBudget();
+    const started = performance.now();
+    const out = inlineCss(
+      "a{background:url(big.png)}".repeat(5000),
+      "a.css",
+      files,
+      undefined,
+      budget,
+    );
+    const elapsed = performance.now() - started;
+    assert.isTrue(budget.exceeded);
+    assert.isBelow(out.length, 4 * 1024 * 1024, "no more than the budget is encoded");
+    assert.isBelow(elapsed, 500);
+  });
+
+  it("refuses a page whose repeated images pass the budget", () => {
+    const rules = "a{background:url(big.png)}".repeat(5000);
+    const files = [
+      file("index.html", `<!doctype html><title>g</title><style>${rules}</style><p>x</p>`),
+      { path: "big.png", bytes: new Uint8Array(1024 * 1024) },
+    ];
+    const result = buildPostplanHtml({ title: "T", files, docs: [] });
+    assert.isTrue(Result.isFailure(result));
+    assert.include(Result.isFailure(result) ? result.failure.reason : "", "import too much");
+  });
+
+  it("caps the bytes that one page gathers from its stylesheets", () => {
+    const big = "a".repeat(600 * 1024);
+    const files = [
+      file(
+        "index.html",
+        `<!doctype html><title>g</title><link rel="stylesheet" href="a.css"><link rel="stylesheet" href="a.css">` +
+          `<link rel="stylesheet" href="a.css"><link rel="stylesheet" href="a.css"><p>x</p>`,
+      ),
+      file("a.css", `/*${big}*/`),
+    ];
+    assert.isTrue(Result.isFailure(buildPostplanHtml({ title: "T", files, docs: [] })));
   });
 
   it("refuses an artifact whose files are not a page", () => {

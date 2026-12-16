@@ -49597,15 +49597,34 @@ var dataUri = (path, bytes2) => {
   const mime = MIME[(path.split(".").pop() ?? "").toLowerCase()];
   return mime === void 0 ? void 0 : `data:${mime};base64,${Buffer.from(bytes2).toString("base64")}`;
 };
+var dataUriSize = (path, bytes2) => {
+  const mime = MIME[(path.split(".").pop() ?? "").toLowerCase()];
+  return mime === void 0 ? 0 : `data:${mime};base64,`.length + Math.ceil(bytes2.byteLength / 3) * 4;
+};
 var escapeScript = (code) => code.replaceAll(/<\/script/giu, "<\\/script").replaceAll("<!--", "<\\!--");
 var escapeStyle = (css) => css.replaceAll(/<\/style/giu, "<\\/style");
 var escapeHtml = (value3) => value3.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 var INJECTED = /(^|\/)(rt|shot)\.js$/u;
 var MAX_IMPORT_DEPTH = 16;
+var MAX_IMPORT_EXPANSIONS = 256;
+var MAX_FLATTENED_CSS_BYTES = 2 * 1024 * 1024;
+var newCssBudget = () => ({
+  expansions: MAX_IMPORT_EXPANSIONS,
+  bytes: MAX_FLATTENED_CSS_BYTES,
+  exceeded: false
+});
+var spend = (budget, expansions, bytes2) => {
+  if (budget.exceeded) return false;
+  budget.expansions -= expansions;
+  budget.bytes -= bytes2;
+  budget.exceeded = budget.expansions < 0 || budget.bytes < 0;
+  return !budget.exceeded;
+};
 var CSS_IMPORT = /@import\s+(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s'"]*))\s*\)|"([^"]*)"|'([^']*)')([^;{}]*);/giu;
 var CSS_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s'"]*))\s*\)/giu;
 var SIMPLE_MEDIA = /^[\w\s,():.\-<>=/]+$/u;
-var inlineCss = (css, from, files, seen2 = /* @__PURE__ */ new Set([from])) => {
+var inlineCss = (css, from, files, seen2 = /* @__PURE__ */ new Set([from]), budget = newCssBudget()) => {
+  if (budget.exceeded) return "";
   const imported = css.replaceAll(
     CSS_IMPORT,
     (_rule, quoted1, quoted2, bare, quoted3, quoted4, conditions) => {
@@ -49615,7 +49634,14 @@ var inlineCss = (css, from, files, seen2 = /* @__PURE__ */ new Set([from])) => {
       if (target === void 0 || bytes2 === void 0 || seen2.has(target) || seen2.size >= MAX_IMPORT_DEPTH) {
         return "";
       }
-      const body = inlineCss(decoder5.decode(bytes2), target, files, /* @__PURE__ */ new Set([...seen2, target]));
+      if (!spend(budget, 1, bytes2.byteLength)) return "";
+      const body = inlineCss(
+        decoder5.decode(bytes2),
+        target,
+        files,
+        /* @__PURE__ */ new Set([...seen2, target]),
+        budget
+      );
       const media = (conditions ?? "").trim();
       if (media === "") return body;
       return SIMPLE_MEDIA.test(media) && !/supports|layer/iu.test(media) ? `@media ${media}{${body}}` : "";
@@ -49628,8 +49654,10 @@ var inlineCss = (css, from, files, seen2 = /* @__PURE__ */ new Set([from])) => {
       if (reference.startsWith("#") || /^data:/iu.test(reference)) return `url("${reference}")`;
       const target = resolveRef(from, reference);
       const bytes2 = target === void 0 ? void 0 : files.get(target);
-      const uri = target === void 0 || bytes2 === void 0 ? void 0 : dataUri(target, bytes2);
-      return `url("${uri ?? ""}")`;
+      if (target === void 0 || bytes2 === void 0 || !spend(budget, 0, dataUriSize(target, bytes2))) {
+        return 'url("")';
+      }
+      return `url("${dataUri(target, bytes2) ?? ""}")`;
     }
   );
 };
@@ -49643,6 +49671,7 @@ var rewriteHtml = (html, from, options3) => {
   collect3(document, elements);
   const edits = [];
   const flatten9 = options3.files;
+  const budget = options3.budget ?? newCssBudget();
   for (const element of elements) {
     const range5 = rangeOf(element);
     if (range5 === void 0) continue;
@@ -49672,21 +49701,23 @@ var rewriteHtml = (html, from, options3) => {
       const rel = (attrOf(element, "rel") ?? "").toLowerCase().split(/\s+/u);
       const target = resolveRef(from, href);
       const bytes2 = target === void 0 ? void 0 : flatten9.get(target);
+      const sheet = rel.includes("stylesheet") && !budget.exceeded ? bytes2 : void 0;
+      if (sheet !== void 0) spend(budget, 0, sheet.byteLength);
       edits.push(
-        rel.includes("stylesheet") && bytes2 !== void 0 ? {
+        sheet !== void 0 ? {
           start,
           end: end3,
-          text: `<style>${escapeStyle(inlineCss(decoder5.decode(bytes2), target ?? from, flatten9))}</style>`
+          text: `<style>${escapeStyle(inlineCss(decoder5.decode(sheet), target ?? from, flatten9, void 0, budget))}</style>`
         } : remove9
       );
     } else if (tag2 === "style" && flatten9 !== void 0) {
       const open3 = element.sourceCodeLocation?.startTag?.endOffset;
       const close3 = element.sourceCodeLocation?.endTag?.startOffset;
-      if (open3 !== void 0 && close3 !== void 0 && close3 >= open3) {
+      if (open3 !== void 0 && close3 !== void 0 && close3 >= open3 && !budget.exceeded) {
         edits.push({
           start: open3,
           end: close3,
-          text: escapeStyle(inlineCss(source.slice(open3, close3), from, flatten9))
+          text: escapeStyle(inlineCss(source.slice(open3, close3), from, flatten9, void 0, budget))
         });
       }
     } else if (tag2 === "img" && flatten9 !== void 0) {
@@ -69677,6 +69708,7 @@ var restoreDocs = (sql, id3, docs, actor, nowMs) => sql.tx(
     );
   })
 );
+var isTypedArtifact = (artifact) => artifact.type !== "type" && (artifact.typeLayer !== null || artifact.type !== "" && artifact.type !== "page");
 var typedWriteProblem = (artifact, path) => invalid5(`This is a ${artifact.type} artifact: write only under project/ (got ${path}).`);
 var commitVersion = Effect_exports.fn("artifact.commit")(function* commitVersion2(input) {
   const host = yield* ArtifactHost;
@@ -69737,12 +69769,33 @@ var commitVersion = Effect_exports.fn("artifact.commit")(function* commitVersion
       return yield* invalid5(`${SNAPSHOT_PREFIX} is written by checkpoints only.`);
     }
   }
-  if (artifact.typeLayer !== null && artifact.type !== "type" && puts.size > 0) {
+  const typed = isTypedArtifact(artifact);
+  if (typed && puts.size > 0) {
     const live = yield* resolveFiles(artifact, head6);
     for (const [path, meta] of puts) {
       if (live.files[path]?.sha256 === meta.sha256) {
         puts.delete(path);
       } else if (!path.startsWith("project/")) {
+        return yield* typedWriteProblem(artifact, path);
+      }
+    }
+  }
+  if (typed) {
+    const wanted = new Map(
+      Object.entries(
+        source !== void 0 ? source.files : input.keep === false ? {} : headVersion?.files ?? {}
+      )
+    );
+    for (const [path, meta] of puts) {
+      wanted.set(path, meta);
+    }
+    for (const path of removes) {
+      wanted.delete(path);
+    }
+    const current = headVersion?.files ?? {};
+    for (const path of /* @__PURE__ */ new Set([...wanted.keys(), ...Object.keys(current)])) {
+      if (path.startsWith("project/") || path.startsWith(SNAPSHOT_PREFIX)) continue;
+      if (wanted.get(path)?.sha256 !== current[path]?.sha256) {
         return yield* typedWriteProblem(artifact, path);
       }
     }

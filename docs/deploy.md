@@ -200,7 +200,7 @@ The worker never sends your Pressbed key to these endpoints.
 
 ## Agent-delivery node
 
-`pressbed node` runs on a machine that has [T3](https://t3.codes). It follows the event stream with a `node` key. When an editor asks for the agent on a comment, or the owner starts a chat, it starts an idle T3 thread in `approval-required` mode, mints a 15-minute turn token for that one thread and artifact, and sends the prompt. The agent never sees the node key.
+`pressbed node` runs on a machine that has [T3](https://t3.codes). It follows the event stream with a `node` key. An editor can ask for the agent on a comment, or the owner can start a chat. The node then starts an idle T3 thread in `approval-required` mode. It mints a 15-minute turn token for that one thread and artifact, and sends the prompt. The agent never sees the node key.
 
 1. Create a key: `pressbed keys create node-1 --scope node`. Save it as `~/.config/pressbed-node/node.key` (mode 0600).
 2. Pair with T3: `pressbed node pair --base-url https://pressbed.example`. `pressbed node status` shows what the node will use.

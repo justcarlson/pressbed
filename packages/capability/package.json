@@ -1,0 +1,22 @@
+{
+  "name": "@pressbed/capability",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pressbed capability model: contract-first capabilities projected onto HTTP, CLI and MCP surfaces behind one authorization and approval gate",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "effect": "4.2.0"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.2.0",
+    "@xstate/effect": "1.0.0-beta.5",
+    "xstate": "6.0.0-beta.12"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -156,7 +156,12 @@ export const startDocSession = (
     };
 
     const send = (event: Parameters<typeof actor.send>[0]): Promise<void> =>
-      Effect.runPromise(sendAndAwait(actor, event)).then(() => undefined);
+      Effect.runPromise(sendAndAwait(actor, event).pipe(Effect.ignore)).then(() => undefined);
+
+    /** Edits sent to the machine and not yet taken: the surface is ahead of the machine while any are. */
+    let pendingEdits = 0;
+    /** The text the machine held when the subscriber last looked: a redraw follows a change of it only. */
+    let lastLocal = first;
 
     /** A picture or video becomes a file of the artifact. */
     const upload = (file: File): Effect.Effect<string | undefined> =>
@@ -199,7 +204,10 @@ export const startDocSession = (
       canEdit,
       edit: (html) => {
         shown.body = html;
-        actor.send({ type: "EDIT", doc: html });
+        pendingEdits += 1;
+        void send({ type: "EDIT", doc: html }).finally(() => {
+          pendingEdits -= 1;
+        });
       },
       undo: () => {
         const seq = controller.seq();
@@ -269,8 +277,12 @@ export const startDocSession = (
       report(statusOf());
       // A save that ended beside a newer remote text takes that text without any call from here:
       // with nothing in flight and nothing typed, the surface must show what the machine holds.
+      // A queued edit means the surface is ahead of the machine, and a snapshot whose text did not
+      // change (a version bump, say) says nothing new about it: neither may redraw over the page.
       const { context, value } = actor.getSnapshot();
-      if (value === "idle" && context.local !== shown.body) {
+      const localChanged = context.local !== lastLocal;
+      lastLocal = context.local;
+      if (value === "idle" && pendingEdits === 0 && localChanged && context.local !== shown.body) {
         draw();
       }
     });

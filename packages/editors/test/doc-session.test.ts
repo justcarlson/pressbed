@@ -86,18 +86,33 @@ interface Open {
   readonly phase: () => string;
 }
 
-const shimCommands = (): void => {
-  Object.defineProperty(document, "execCommand", { value: () => true, configurable: true });
+/** `insert` makes `insertHTML` change the page the way a browser does; other commands do nothing. */
+const shimCommands = (insert: () => HTMLElement | undefined): void => {
+  Object.defineProperty(document, "execCommand", {
+    value: (command: string, _ui: boolean, arg?: string) => {
+      const root = insert();
+      if (command === "insertHTML" && root !== undefined && arg !== undefined) {
+        root.insertAdjacentHTML("beforeend", arg);
+      }
+      return true;
+    },
+    configurable: true,
+  });
   Object.defineProperty(document, "queryCommandState", { value: () => false, configurable: true });
 };
 
-const open = (made: Artifact): Effect.Effect<Open, never, Scope.Scope> =>
+const open = (
+  made: Artifact,
+  { inserting = false }: { readonly inserting?: boolean } = {},
+): Effect.Effect<Open, never, Scope.Scope> =>
   Effect.gen(function* opening() {
-    shimCommands();
     const host = document.createElement("div");
     document.body.append(host);
+    const page: { root?: HTMLElement } = {};
+    shimCommands(() => (inserting ? page.root : undefined));
     const facts: Array<DocFact> = [];
     const session = yield* startDocSession(host, made.bridge, (fact) => facts.push(fact));
+    page.root = session.controller.root;
     const last = (): DocFact | undefined => facts.filter((fact) => fact.kind === "status").at(-1);
     return {
       session,
@@ -324,6 +339,57 @@ describe("a remote text adopted when a save completes (C3)", () => {
       yield* quiet;
 
       expect(body(opened)).toBe(text("mine and more"));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("never takes the page from a writer who types as the save completes (R2-1)", () =>
+    Effect.gen(function* racing() {
+      const made = artifact();
+      made.knobs.hold = yield* Deferred.make<void>();
+      const opened = yield* open(made);
+
+      yield* save(opened, text("mine"));
+      yield* until(() => expect(opened.phase()).toBe("saving"));
+      made.commit({ [DOC_PATH]: text("remote") });
+      announce();
+      yield* quiet;
+      // The answer of the save and a keystroke reach the machine in the same turn.
+      yield* Deferred.succeed(made.knobs.hold, undefined);
+      type(opened, text("mine and more"));
+      yield* quiet;
+      yield* quiet;
+
+      expect(body(opened)).toBe(text("mine and more"));
+    }).pipe(Effect.scoped),
+  );
+});
+
+describe("a picture dropped on an idle page (R2-1)", () => {
+  it.effect("stays on the page when the base moves under it", () =>
+    Effect.gen(function* dropped() {
+      const made = artifact();
+      const opened = yield* open(made, { inserting: true });
+
+      dropPicture(opened);
+      yield* until(() => expect(opened.phase()).toBe("debouncing"));
+      yield* quiet;
+
+      expect(opened.session.controller.root.querySelector("figure.media img")).not.toBeNull();
+      expect(body(opened)).toContain("<figure");
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("is saved with the text, never erased by the version that follows it", () =>
+    Effect.gen(function* saved() {
+      const made = artifact();
+      const opened = yield* open(made, { inserting: true });
+
+      dropPicture(opened);
+      yield* until(() => expect(opened.phase()).toBe("debouncing"));
+      yield* TestClock.adjust("800 millis");
+      yield* until(() => expect(made.server.files.get(DOC_PATH)).toContain("<figure"));
+      expect(made.writes.at(-1)?.base).toBe(2);
+      yield* until(() => expect(opened.phase()).toBe("idle"));
     }).pipe(Effect.scoped),
   );
 });

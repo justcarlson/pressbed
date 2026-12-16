@@ -383,6 +383,53 @@ describe("frame lease over HTTP", () => {
       }),
     );
 
+    it.effect("renews a passive lease only for a same-origin request and names the reader", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const id = yield* artifact(server, "page");
+        assert.strictEqual((yield* grant(server, id, "reader@example.test", "viewer")).status, 200);
+        const opened = yield* shell(server, id, READER, true);
+        assert.strictEqual(opened.status, 200, opened.text.slice(0, 300));
+        // The Shell names the viewer by the principal key of the lease, not by an account id.
+        assert.include(opened.text, 'data-me="ts:reader@example.test"');
+        const renew = /data-renew="([^"]+)"/u.exec(opened.text)?.[1]?.replaceAll("&amp;", "&");
+        assert.isDefined(renew);
+        const renewal = (fetchSite: string | undefined) =>
+          api(server, `/f/${id}${renew}`, {
+            token: null,
+            proxy: true,
+            headers: {
+              ...READER,
+              "X-Pressbed-Frame": "renew",
+              ...(fetchSite === undefined ? {} : { "Sec-Fetch-Site": fetchSite }),
+            },
+          });
+
+        const ok = yield* renewal("same-origin");
+        assert.strictEqual(ok.status, 200, JSON.stringify(ok.body));
+        assert.strictEqual(ok.body["ok"], true);
+        // A cross-site request, or one that says nothing, never rides the ambient identity.
+        for (const site of ["cross-site", "same-site", "none", undefined]) {
+          const refused = yield* renewal(site);
+          assert.notStrictEqual(refused.status, 200, String(site));
+          assert.notStrictEqual(refused.body["ok"], true, String(site));
+        }
+        assert.strictEqual((yield* siteGet(server, String(opened.frame?.path))).status, 200);
+
+        // A different passive reader cannot renew somebody else's lease.
+        const other = yield* api(server, `/f/${id}${renew}`, {
+          token: null,
+          proxy: true,
+          headers: {
+            "Tailscale-User-Login": "x@example.test",
+            "X-Pressbed-Frame": "renew",
+            "Sec-Fetch-Site": "same-origin",
+          },
+        });
+        assert.notStrictEqual(other.status, 200);
+      }),
+    );
+
     it.effect("keeps an unaffected editor lease through grant churn and refreshes its epochs", () =>
       Effect.gen(function* () {
         const server = yield* Server;

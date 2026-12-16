@@ -85,7 +85,7 @@ export const serveFile = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early | S
           return notFoundReply(ctx);
         }
         // A site opens on the site origin. The control origin hands a reader a fresh link.
-        const link = siteLinkOf(ctx, draft);
+        const link = yield* siteLinkOf(ctx, draft);
         if (link === undefined) {
           return notFoundReply(ctx);
         }

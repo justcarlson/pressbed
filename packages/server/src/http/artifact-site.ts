@@ -71,7 +71,16 @@ export interface ArtifactCspInput {
   /** The hashed editor bundle path under `/_/` (`types/<type>.<hash>.js`), for a typed artifact. */
   readonly typedBundle?: string | undefined;
   readonly thirdParty?: ReadonlyArray<string> | undefined;
+  /**
+   * True when the file served is inert `project/*` content of an artifact that is not itself a
+   * project: it gets the project lockdown, so user-supplied HTML cannot run script.
+   */
+  readonly inert?: boolean | undefined;
 }
+
+/** True for a path inside the `project/` folder of an artifact. */
+const isProjectPath = (wanted: string): boolean =>
+  wanted === "project" || wanted.startsWith("project/");
 
 const DOC_FRAMES = "https://www.youtube-nocookie.com https://player.vimeo.com";
 
@@ -79,10 +88,11 @@ const DOC_FRAMES = "https://www.youtube-nocookie.com https://player.vimeo.com";
 export const artifactCsp = (input: ArtifactCspInput): string => {
   const { shell, site, token, artifactType, mode } = input;
   const cls: ArtifactClass = classifyArtifact(artifactType);
-  if (cls === "project") {
+  if (cls === "project" || input.inert === true) {
     return `sandbox; default-src 'none'; style-src 'unsafe-inline'; frame-ancestors ${shell}`;
   }
-  const own = `${site}/c/${token}`;
+  // The trailing slash is part of the source: a path source without it matches that one URL only.
+  const own = `${site}/c/${token}/`;
   const extra = input.thirdParty === undefined ? "" : input.thirdParty.map((o) => ` ${o}`).join("");
   const bundle = input.typedBundle === undefined ? "" : ` ${site}/_/${input.typedBundle}`;
   const scripts =
@@ -283,6 +293,12 @@ const serveFrame = (ctx: Ctx, token: string, rest: string): Effect.Effect<Reply,
     }
     const artifactType = auth.row.artifactType ?? "";
     const cls = classifyArtifact(artifactType);
+    const entry = asString(auth.draft["entry"]) ?? DEFAULT_SITE_ENTRY;
+    const relative = decoded.slice(1);
+    const wanted =
+      relative === "" ? entry : relative.endsWith("/") ? `${relative}index.html` : relative;
+    // `project/*` of a typed artifact is user content: it is served inert, like a project.
+    const inert = cls === "project" || (cls === "typed" && isProjectPath(wanted));
     // The editor bundle of a typed artifact needs the registry, so load it first.
     yield* ensureAssets;
     const csp = artifactCsp({
@@ -294,11 +310,8 @@ const serveFrame = (ctx: Ctx, token: string, rest: string): Effect.Effect<Reply,
       mode: auth.claims.m,
       typedBundle: cls === "typed" ? typedBundlePath(artifactType) : undefined,
       thirdParty: cdnOriginsFor(ctx.shared.config.interactiveCdn),
+      inert,
     });
-    const entry = asString(auth.draft["entry"]) ?? DEFAULT_SITE_ENTRY;
-    const relative = decoded.slice(1);
-    const wanted =
-      relative === "" ? entry : relative.endsWith("/") ? `${relative}index.html` : relative;
     const found = yield* store.siteAsset(auth.claims.d, auth.version, wanted);
     if (found === undefined) {
       return notFound();
@@ -312,7 +325,7 @@ const serveFrame = (ctx: Ctx, token: string, rest: string): Effect.Effect<Reply,
     const type = found.mimeType ?? siteTypeOf(wanted) ?? "application/octet-stream";
     const isHtml = type.toLowerCase().startsWith("text/html");
     const dest = ctx.header("Sec-Fetch-Dest");
-    const framed = isHtml && cls !== "project" && (dest === "iframe" || dest === "document");
+    const framed = isHtml && !inert && (dest === "iframe" || dest === "document");
     const prefix = framed ? prefixFor(site) : undefined;
     // The variant tag hashes the prefix and the blob hash: the same bytes in, the same tag out.
     const etag =

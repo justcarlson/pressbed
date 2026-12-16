@@ -115,28 +115,38 @@ const expirySeconds = (draft: Doc): number | undefined => {
 
 /**
  * A fresh link to the latest version of a site draft, or `undefined` when no site base URL is
- * set or the draft has already expired.
+ * set, the draft has already expired, or the draft is an artifact or in the trash. The link names
+ * the draft's `revocation_epoch`, so a later revoking edit kills it.
  */
 export const siteLinkOf = (
   ctx: Ctx,
   draft: Doc,
-): { readonly siteUrl: string; readonly expiresAt: string } | undefined => {
-  const base = ctx.shared.config.siteBaseUrl;
-  if (base === undefined) {
-    return undefined;
-  }
-  const now = nowSeconds();
-  const draftExpiry = expirySeconds(draft);
-  const exp = Math.min(now + SITE_TOKEN_TTL_SECONDS, draftExpiry ?? Number.MAX_SAFE_INTEGER);
-  if (exp <= now) {
-    return undefined;
-  }
-  const token = mintSiteToken(ctx, String(draft["draftId"]), latestVersion(draft), exp);
-  return {
-    siteUrl: `${base.replace(/\/+$/u, "")}/s/${token}/`,
-    expiresAt: new Date(exp * 1000).toISOString(),
-  };
-};
+): Effect.Effect<
+  { readonly siteUrl: string; readonly expiresAt: string } | undefined,
+  StoreError
+> =>
+  Effect.gen(function* () {
+    const base = ctx.shared.config.siteBaseUrl;
+    if (base === undefined) {
+      return undefined;
+    }
+    const now = nowSeconds();
+    const draftExpiry = expirySeconds(draft);
+    const exp = Math.min(now + SITE_TOKEN_TTL_SECONDS, draftExpiry ?? Number.MAX_SAFE_INTEGER);
+    if (exp <= now) {
+      return undefined;
+    }
+    const draftId = String(draft["draftId"]);
+    const row = yield* artifactRowOf(ctx, draftId);
+    if (row === undefined || row.artifactType !== null || row.trashedAt !== null) {
+      return undefined;
+    }
+    const token = mintSiteToken(ctx, draftId, latestVersion(draft), exp, row.revocationEpoch);
+    return {
+      siteUrl: `${base.replace(/\/+$/u, "")}/s/${token}/`,
+      expiresAt: new Date(exp * 1000).toISOString(),
+    };
+  });
 
 // --- Replies ------------------------------------------------------------------------------------
 

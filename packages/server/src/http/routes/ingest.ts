@@ -69,27 +69,29 @@ const claimRoute = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
     const workerId = workerIdOf(payload["workerId"]) ?? "worker";
     const asked = asInt(payload["limit"]) ?? 1;
     const claimed = yield* ctx.shared.store.claimJobs(workerId, Math.max(1, Math.min(10, asked)));
-    const jobs = claimed.map((job) => {
-      const link = job.step === "site_shot" ? siteLinkOf(ctx, job.draft) : undefined;
-      return {
-        jobId: job.jobId,
-        draftId: job.draftId,
-        version: job.version,
-        step: job.step,
-        kind: job.kind,
-        title: job.title,
-        slug: job.slug,
-        filename: job.filename,
-        mimeType: job.mimeType,
-        sha256: job.sha256,
-        sizeBytes: job.sizeBytes,
-        mediaMeta: job.mediaMeta,
-        transcript: job.transcript,
-        autoSummary: job.autoSummary,
-        siteUrl: link?.siteUrl ?? null,
-        sourceUrl: `/api/ingest/jobs/${job.jobId}/source`,
-      };
-    });
+    const jobs = yield* Effect.forEach(claimed, (job) =>
+      Effect.gen(function* () {
+        const link = job.step === "site_shot" ? yield* siteLinkOf(ctx, job.draft) : undefined;
+        return {
+          jobId: job.jobId,
+          draftId: job.draftId,
+          version: job.version,
+          step: job.step,
+          kind: job.kind,
+          title: job.title,
+          slug: job.slug,
+          filename: job.filename,
+          mimeType: job.mimeType,
+          sha256: job.sha256,
+          sizeBytes: job.sizeBytes,
+          mediaMeta: job.mediaMeta,
+          transcript: job.transcript,
+          autoSummary: job.autoSummary,
+          siteUrl: link?.siteUrl ?? null,
+          sourceUrl: `/api/ingest/jobs/${job.jobId}/source`,
+        };
+      }),
+    );
     return json(200, { ok: true, jobs });
   });
 

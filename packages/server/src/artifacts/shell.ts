@@ -13,7 +13,13 @@ import { DEFAULT_SITE_ENTRY } from "../store/sites.ts";
 import { asString, tokenUrlsafe } from "../store/util.ts";
 import type { Ctx, Early, Reply } from "../http/context.ts";
 import { ensureAssets } from "../http/artifact-site.ts";
-import { artifactRowOf, issueFrame, renewFrame } from "../http/frame-lease.ts";
+import {
+  artifactLive,
+  artifactRowOf,
+  issueFrame,
+  rbacEpoch,
+  renewFrame,
+} from "../http/frame-lease.ts";
 import { html, json, jsonError } from "../http/reply.ts";
 import { draftViewer, gateDraft, nowSeconds, notFoundReply } from "../http/session.ts";
 import { auditView } from "../http/viewer.ts";
@@ -90,7 +96,8 @@ export const artifactShellPage = (
     const entry = asString(draft["entry"]) ?? DEFAULT_SITE_ENTRY;
     const frameNonce = tokenUrlsafe(16);
     const src = `${site}/c/${issued.token}/${encodePath(entry)}#n=${frameNonce}`;
-    const me = asString(identity["accountId"]) ?? "";
+    // The namespaced key of the lease (`oidc:…`, `bootstrap:…`, `ts:…`): the one name of the reader.
+    const me = issued.lease.principalKey;
     const title = asString(draft["title"]) ?? ref;
     const scriptNonce = tokenUrlsafe(16);
     const page =
@@ -128,12 +135,26 @@ export const renewFrameLease = (
     if (found === undefined || ctx.isHead) {
       return jsonError(404, "Not found.");
     }
-    const { identity } = yield* gateDraft(ctx, ref.toLowerCase(), true);
-    const lease =
-      identity === undefined
-        ? undefined
-        : renewFrame(jti, String(found["draftId"]), identity, nowSeconds());
-    return lease === undefined
-      ? jsonError(404, "Not found.")
-      : json(200, { ok: true, expiresAt: new Date(lease.exp * 1000).toISOString() });
+    const fetchSite = ctx.header("Sec-Fetch-Site");
+    if (fetchSite === "cross-site") {
+      return jsonError(403, "Cross-site request.");
+    }
+    const draftId = String(found["draftId"]);
+    const now = nowSeconds();
+    const row = yield* artifactRowOf(ctx, draftId);
+    if (!artifactLive(row, now) || row === undefined) {
+      return jsonError(404, "Not found.");
+    }
+    // A passive Tailscale reader has no session: the header names them, but only on a same-origin
+    // call that came through the trusted proxy listener.
+    const passive =
+      ctx.listener.name === "proxy" && ctx.fromLoopback && fetchSite === "same-origin";
+    const { identity } = yield* draftViewer(ctx, found, passive);
+    const lease = identity === undefined ? undefined : renewFrame(jti, draftId, identity, now);
+    if (lease === undefined) {
+      return jsonError(404, "Not found.");
+    }
+    lease.ep = row.revocationEpoch;
+    lease.ge = yield* rbacEpoch(ctx);
+    return json(200, { ok: true, expiresAt: new Date(lease.exp * 1000).toISOString() });
   });

@@ -6,10 +6,13 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { createHash } from "node:crypto";
+import { TestClock } from "effect/testing";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { Store } from "../src/store/store.ts";
 import { api, csrfOf, firstCookie, send, Server, serverLayer } from "./support/blackbox.ts";
 import type { Running } from "./support/blackbox.ts";
+import { BASE, FIXED_NOW, page as htmlPage, storeLayer, tempDir } from "./support/harness.ts";
 
 const sha256 = (data: Uint8Array): string => createHash("sha256").update(data).digest("hex");
 const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
@@ -30,7 +33,7 @@ const PASSIVE_ARGS = [...SITE_ARGS, "--trust-tailscale-identity", "--tailscale-v
 const FORM = { "Content-Type": "application/x-www-form-urlencoded" };
 const form = (fields: Record<string, string>) => new URLSearchParams(fields).toString();
 
-const sql = (server: Running, text: string, params: ReadonlyArray<string | number>) =>
+const sql = (server: Pick<Running, "dir">, text: string, params: ReadonlyArray<string | number>) =>
   Effect.sync(() => {
     const db = new DatabaseSync(join(server.dir, "data", "pressbed.db"));
     db.exec("PRAGMA busy_timeout = 5000");
@@ -93,6 +96,52 @@ const signIn = (server: Running) =>
     assert.isDefined(pair);
     return String(pair);
   });
+
+describe("the store's live site lookup", () => {
+  it.effect("finds a plain site and never an artifact", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* Effect.gen(function* () {
+          const store = yield* Store;
+          const bytes = bytesOf(htmlPage("Site", "<p>hello</p>"));
+          const hash = sha256(bytes);
+          yield* store.putBlob(
+            {
+              maxBlobBytes: 1_000_000,
+              storageQuotaBytes: 0,
+              blobGcGraceSeconds: 60,
+              trashRetentionDays: 30,
+            },
+            hash,
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.enqueue(bytes);
+                controller.close();
+              },
+            }),
+            "text/html",
+          );
+          const committed = yield* store.commitSite({
+            accountId: "local",
+            entries: [{ path: "index.html", sha256: hash }],
+            baseUrl: BASE,
+          });
+          const id = String(committed.draft?.["draftId"]);
+          assert.isDefined(yield* store.liveSite(id));
+          yield* sql({ dir }, "UPDATE drafts SET artifact_type = ? WHERE draft_id = ?", [
+            "page",
+            id,
+          ]);
+          assert.isUndefined(yield* store.liveSite(id));
+          yield* sql({ dir }, "UPDATE drafts SET artifact_type = NULL WHERE draft_id = ?", [id]);
+          assert.isDefined(yield* store.liveSite(id));
+        }).pipe(Effect.provide(storeLayer(join(dir, "data"))));
+      }),
+    ),
+  );
+});
 
 describe("artifact exclusion", () => {
   it.layer(serverLayer({ args: SITE_ARGS }))("on the control and site listeners", (it) => {
@@ -179,7 +228,72 @@ describe("artifact exclusion", () => {
         ]);
         assert.strictEqual((yield* siteGet(server, `${prefix}/`)).status, 404);
         yield* sql(server, "UPDATE drafts SET artifact_type = NULL WHERE draft_id = ?", [made.id]);
-        assert.strictEqual((yield* siteGet(server, `${prefix}/`)).status, 200);
+        // The type change bumped the revocation epoch: the old link stays dead, a fresh one serves.
+        assert.strictEqual((yield* siteGet(server, `${prefix}/`)).status, 404);
+        const fresh = yield* siteGet(server, `/s/${made.id}/`);
+        assert.strictEqual(fresh.status, 302);
+        assert.strictEqual((yield* siteGet(server, fresh.headers["location"] ?? "")).status, 200);
+      }),
+    );
+
+    it.effect("binds every link the control routes mint to the draft's revocation epoch", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const made = yield* commit(server, undefined);
+        const viaApi = yield* api(server, `/api/drafts/${made.id}/site-url`);
+        assert.strictEqual(viaApi.status, 200, JSON.stringify(viaApi.body));
+        const apiPath = new URL(String(viaApi.body["siteUrl"])).pathname;
+        const viaFile = yield* send(server, `/f/${made.id}`, {
+          accept: "text/html",
+          token: null,
+          headers: {},
+        });
+        const commitPath = new URL(String(made.made.body["siteUrl"])).pathname;
+        const paths = [apiPath, commitPath];
+        const redirect = viaFile.headers["location"];
+        if (redirect !== undefined) {
+          paths.push(new URL(redirect).pathname);
+        }
+        for (const path of paths) {
+          const payload = Buffer.from(
+            path.split("/")[2]?.split(".")[0] ?? "",
+            "base64url",
+          ).toString("utf8");
+          assert.match(payload, /"rev":\d+/u, `${path} carries the epoch`);
+          assert.strictEqual((yield* siteGet(server, path)).status, 200, path);
+        }
+
+        yield* sql(
+          server,
+          "UPDATE drafts SET revocation_epoch = revocation_epoch + 1 WHERE draft_id = ?",
+          [made.id],
+        );
+        for (const path of paths) {
+          const stale = yield* siteGet(server, path);
+          assert.strictEqual(stale.status, 404, path);
+          assert.notInclude(stale.text, "secret artifact body", path);
+        }
+        // The next link the route mints names the new epoch and serves.
+        const renewed = yield* api(server, `/api/drafts/${made.id}/site-url`);
+        assert.strictEqual(renewed.status, 200, JSON.stringify(renewed.body));
+        const next = new URL(String(renewed.body["siteUrl"])).pathname;
+        assert.strictEqual((yield* siteGet(server, next)).status, 200);
+      }),
+    );
+
+    it.effect("mints no site link for an artifact", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const art = yield* commit(server, "page");
+        const link = yield* api(server, `/api/drafts/${art.id}/site-url`);
+        assert.strictEqual(link.status, 404, JSON.stringify(link.body));
+        assert.isUndefined(link.body["siteUrl"]);
+        const trashedTwin = yield* commit(server, undefined);
+        const trashed = yield* api(server, `/api/drafts/${trashedTwin.id}/trash`, { json: {} });
+        assert.strictEqual(trashed.status, 200, JSON.stringify(trashed.body));
+        const refused = yield* api(server, `/api/drafts/${trashedTwin.id}/site-url`);
+        assert.notStrictEqual(refused.status, 200);
+        assert.isUndefined(refused.body["siteUrl"]);
       }),
     );
 

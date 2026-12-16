@@ -270,7 +270,7 @@ const commitSiteRoute = (
         detail: { type: grant.type, value: grant.value, role: grant.role },
       });
     }
-    const link = siteLinkOf(ctx, commit.draft);
+    const link = yield* siteLinkOf(ctx, commit.draft);
     const assets = yield* store.assetView(commit.draft, ctx.baseUrl);
     return json(201, {
       ok: true,
@@ -363,7 +363,7 @@ const siteUrlRoute = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early | Store
     if (draftKind(gate.draft) !== "site") {
       return jsonError(422, "This draft is not a site.");
     }
-    const link = siteLinkOf(ctx, gate.draft);
+    const link = yield* siteLinkOf(ctx, gate.draft);
     return link === undefined
       ? jsonError(404, "No site link: the site base URL is not set.")
       : json(200, { ok: true, siteUrl: link.siteUrl, expiresAt: link.expiresAt });

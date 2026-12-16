@@ -479,16 +479,27 @@ export const siteAsset = (
     (row) => (row === undefined ? undefined : fileOf(row)),
   );
 
-/** A live site draft by id: not deleted, not in the trash. The caller checks expiry and disabling. */
+/**
+ * A live plain site draft by id: not deleted, not in the trash, and not an artifact (a draft with
+ * an `artifact_type` is served only through a frame lease). The caller checks expiry and disabling.
+ */
 export const liveSite = (
   ctx: DraftsCtx,
   draftId: string,
 ): Effect.Effect<Doc | undefined, StorageError> =>
-  Effect.map(resolveDraft(ctx.db, draftId), (draft) =>
-    draft === undefined ||
-    truthy(draft["deletedAt"]) ||
-    draft["kind"] !== "site" ||
-    draftIdOf(draft) !== draftId
-      ? undefined
-      : draft,
-  );
+  Effect.gen(function* () {
+    const draft = yield* resolveDraft(ctx.db, draftId);
+    if (
+      draft === undefined ||
+      truthy(draft["deletedAt"]) ||
+      draft["kind"] !== "site" ||
+      draftIdOf(draft) !== draftId
+    ) {
+      return undefined;
+    }
+    const row = yield* ctx.db.get<{ readonly artifact_type: string | null }>(
+      "SELECT artifact_type FROM drafts WHERE draft_id = ?",
+      [draftId],
+    );
+    return row === undefined || row.artifact_type !== null ? undefined : draft;
+  });

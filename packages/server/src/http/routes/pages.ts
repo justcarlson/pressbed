@@ -705,7 +705,7 @@ const viewerData = (
     const after = near(adjacent.next);
     const agent = asString(shown["provenanceAgent"]) ?? "";
     const source = asString(shown["provenanceSource"]) ?? "";
-    const siteUrl = kind === "site" ? (siteLinkOf(ctx, draft)?.siteUrl ?? "") : "";
+    const siteUrl = kind === "site" ? ((yield* siteLinkOf(ctx, draft))?.siteUrl ?? "") : "";
     return {
       draftId,
       ref,

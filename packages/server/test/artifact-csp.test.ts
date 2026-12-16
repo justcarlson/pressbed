@@ -36,7 +36,8 @@ const form = (fields: Record<string, string>) => new URLSearchParams(fields).toS
 const SHELL = "https://pb.example";
 const SITE = "https://site.example";
 const TOKEN_X = "TOK";
-const OWN = `${SITE}/c/${TOKEN_X}`;
+/** A CSP path source matches a folder only with the trailing slash: `/c/<t>` matches that URL alone. */
+const OWN = `${SITE}/c/${TOKEN_X}/`;
 const DOC_FRAMES = "https://www.youtube-nocookie.com https://player.vimeo.com";
 
 const policy = (
@@ -86,6 +87,36 @@ describe("artifactCsp", () => {
     assert.include(csp, `frame-src ${DOC_FRAMES};`);
     for (const other of ["design", "slides", "sheet", "whiteboard", "page"]) {
       assert.include(policy(other), "frame-src 'none'", other);
+    }
+  });
+
+  it("T-CSP-OWN: every own-folder source ends in a slash, so a subresource matches it", () => {
+    for (const type of ["page", "sheet", "doc"]) {
+      const csp = policy(type);
+      const sources = csp.split(/[;\s]+/u).filter((item) => item.includes("/c/TOK"));
+      assert.isAbove(sources.length, 0, type);
+      for (const source of sources) {
+        assert.strictEqual(source, OWN, `${type}: ${source}`);
+      }
+    }
+  });
+
+  it("T-CSP-D: project files of a typed artifact are inert too", () => {
+    const inert = (type: string) =>
+      artifactCsp({
+        shell: SHELL,
+        site: SITE,
+        token: TOKEN_X,
+        artifactType: type,
+        mode: "full",
+        inert: true,
+      });
+    for (const type of ["doc", "design", "sheet", "page"]) {
+      assert.strictEqual(
+        inert(type),
+        `sandbox; default-src 'none'; style-src 'unsafe-inline'; frame-ancestors ${SHELL}`,
+        type,
+      );
     }
   });
 
@@ -306,6 +337,55 @@ describe("artifact serving over HTTP", () => {
         );
         assertCommon(inert, "project", true);
       }),
+    );
+
+    it.effect(
+      "serves project/* of a typed artifact inert: lockdown policy, no runtime prefix",
+      () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const user = "<!doctype html><script>fetch('/c/x/')</script><p>user html</p>";
+          const files = {
+            "index.html": PAGE_BYTES,
+            "project/doc.html": bytesOf(user),
+            "project/sub/deep.html": bytesOf(user),
+            "projectile.html": bytesOf(user),
+          };
+          for (const type of ["doc", "design"]) {
+            const art = yield* lease(server, type, files);
+            const lockdown = `sandbox; default-src 'none'; style-src 'unsafe-inline'; frame-ancestors http://127.0.0.1:${server.port}`;
+            for (const dest of ["iframe", "document"]) {
+              for (const file of ["project/doc.html", "project/sub/deep.html"]) {
+                const res = yield* siteGet(server, `/c/${art.token}/${file}`, {
+                  "Sec-Fetch-Dest": dest,
+                });
+                const label = `${type} ${file} ${dest}`;
+                assert.strictEqual(res.status, 200, label);
+                assert.strictEqual(res.headers["content-security-policy"], lockdown, label);
+                assert.strictEqual(res.text, user, label);
+                assert.notInclude(res.text, "rt.js", label);
+                assert.strictEqual(
+                  res.headers["content-length"],
+                  String(bytesOf(user).length),
+                  label,
+                );
+                assertCommon(res, label, true);
+              }
+            }
+            // The entry file of the same artifact still runs under the typed policy with the runtime.
+            const entry = yield* siteGet(server, `/c/${art.token}/index.html`, {
+              "Sec-Fetch-Dest": "iframe",
+            });
+            assert.notStrictEqual(entry.headers["content-security-policy"], lockdown, type);
+            assert.isTrue(entry.text.startsWith(PREFIX(art.origin)), type);
+            // A neighbour whose name only starts with "project" is not user content.
+            const near = yield* siteGet(server, `/c/${art.token}/projectile.html`, {
+              "Sec-Fetch-Dest": "iframe",
+            });
+            assert.notStrictEqual(near.headers["content-security-policy"], lockdown, type);
+            assert.isTrue(near.text.startsWith(PREFIX(art.origin)), type);
+          }
+        }),
     );
 
     it.effect("T-CSP-MODE: the site is the sandbox, in opaque and separate-host mode alike", () =>

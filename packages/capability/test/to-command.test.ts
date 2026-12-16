@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import { CliOutput, Command } from "effect/cli";
 import { TestConsole } from "effect/testing";
 
@@ -136,6 +136,105 @@ describe("toCommand", () => {
 
         const printed = decodeInvalidInputEnvelope(yield* lastLine);
         assert.include(printed.error.message, "maxUses");
+      }),
+    );
+  });
+
+  describe("optional and transformed fields", () => {
+    const flagged = implement(
+      defineContract("flagged", {
+        description: "Optional boolean",
+        failure: Schema.Never,
+        input: Schema.Struct({ verbose: Schema.optionalKey(Schema.Boolean) }),
+        output: Schema.Struct({
+          seen: Schema.Boolean,
+          verbose: Schema.optionalKey(Schema.Boolean),
+        }),
+      }),
+      ({ verbose }) =>
+        Effect.succeed(verbose === undefined ? { seen: false } : { seen: true, verbose }),
+    );
+
+    test.effect("leaves an omitted optional boolean flag out of the input", () =>
+      Effect.gen(function* omitted() {
+        yield* run(toCommand(flagged), []);
+        assert.deepStrictEqual(yield* lastLine, { seen: false });
+      }),
+    );
+
+    test.effect("sets an optional boolean flag with --flag and --no-flag", () =>
+      Effect.gen(function* explicit() {
+        yield* run(toCommand(flagged), ["--verbose"]);
+        assert.deepStrictEqual(yield* lastLine, { seen: true, verbose: true });
+
+        yield* run(toCommand(flagged), ["--no-verbose"]);
+        assert.deepStrictEqual(yield* lastLine, { seen: true, verbose: false });
+      }),
+    );
+
+    const counted = implement(
+      defineContract("counted", {
+        description: "Number from a string",
+        failure: Schema.Never,
+        input: Schema.Struct({ count: Schema.FiniteFromString }),
+        output: Schema.Struct({ doubled: Schema.Finite }),
+      }),
+      ({ count }) => Effect.succeed({ doubled: count * 2 }),
+    );
+
+    test.effect("decodes a transformed field once, from its encoded form", () =>
+      Effect.gen(function* transformed() {
+        yield* run(toCommand(counted), ["--count", "21"]);
+        assert.deepStrictEqual(yield* lastLine, { doubled: 42 });
+      }),
+    );
+
+    const labelled = implement(
+      defineContract("labelled", {
+        description: "JSON field with a transform",
+        failure: Schema.Never,
+        input: Schema.Struct({
+          meta: Schema.Struct({ label: Schema.OptionFromNullOr(Schema.String) }),
+          note: Schema.optionalKey(
+            Schema.Struct({ label: Schema.OptionFromNullOr(Schema.String) }),
+          ),
+        }),
+        output: Schema.Struct({ label: Schema.String }),
+      }),
+      ({ meta }) => Effect.succeed({ label: Option.getOrElse(meta.label, () => "none") }),
+    );
+
+    test.effect("decodes a JSON flag through the field schema exactly once", () =>
+      Effect.gen(function* jsonField() {
+        yield* run(toCommand(labelled), ["--meta", '{"label":"x"}']);
+        assert.deepStrictEqual(yield* lastLine, { label: "x" });
+
+        yield* run(toCommand(labelled), ["--meta", '{"label":null}']);
+        assert.deepStrictEqual(yield* lastLine, { label: "none" });
+      }),
+    );
+
+    test.effect("decodes a JSON positional argument through the field schema once", () =>
+      Effect.gen(function* jsonArgument() {
+        yield* run(toCommand(labelled, { positional: ["meta"] }), ['{"label":"y"}']);
+        assert.deepStrictEqual(yield* lastLine, { label: "y" });
+      }),
+    );
+
+    const confirmed = implement(
+      defineContract("confirmed", {
+        description: "Has a yes field but needs no approval",
+        failure: Schema.Never,
+        input: Schema.Struct({ yes: Schema.String }),
+        output: Schema.Struct({ yes: Schema.String }),
+      }),
+      ({ yes }) => Effect.succeed({ yes }),
+    );
+
+    test.effect("keeps a yes input field when the capability needs no approval", () =>
+      Effect.gen(function* yesField() {
+        yield* run(toCommand(confirmed), ["--yes", "maybe"]);
+        assert.deepStrictEqual(yield* lastLine, { yes: "maybe" });
       }),
     );
   });

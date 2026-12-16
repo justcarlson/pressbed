@@ -57,9 +57,10 @@ const primitiveKind = (ast: SchemaAST.AST): FieldKind => {
 };
 
 const describeField = (field: PlainSchema): FieldSpec => {
-  let ast: SchemaAST.AST = field.ast;
+  // Flags carry the encoded form; `decodeInput` is the one decode pass.
+  let ast: SchemaAST.AST = SchemaAST.toEncoded(field.ast);
   let optional = isOptionalField(field);
-  const description = SchemaAST.resolveDescription(ast);
+  const description = SchemaAST.resolveDescription(field.ast);
 
   if (SchemaAST.isUnion(ast)) {
     const members = ast.types.filter((member) => !SchemaAST.isUndefined(member));
@@ -81,10 +82,12 @@ const describeField = (field: PlainSchema): FieldSpec => {
     : { description, kind: "literals", literals: [literal], optional };
 };
 
+const JsonValue = Schema.fromJsonString(Schema.Unknown);
+
 const flagBuilders = {
-  boolean: (name) => Flag.Boolean(name).pipe(Flag.withDefault(false)),
-  json: (name, field) =>
-    Flag.String(name).pipe(Flag.withSchema(Schema.fromJsonString(field)), Flag.withMetavar("JSON")),
+  boolean: (name, _field, spec) =>
+    spec.optional ? Flag.Boolean(name) : Flag.Boolean(name).pipe(Flag.withDefault(false)),
+  json: (name) => Flag.String(name).pipe(Flag.withSchema(JsonValue), Flag.withMetavar("JSON")),
   literals: (name, _field, spec) => Flag.Literals(name, spec.literals),
   number: (name) => Flag.Finite(name),
   string: (name) => Flag.String(name),
@@ -100,20 +103,15 @@ const flagFor = (name: string, field: PlainSchema): Flag.Flag<unknown> => {
   const described =
     spec.description === undefined ? base : base.pipe(Flag.withDescription(spec.description));
 
-  return spec.optional && spec.kind !== "boolean"
-    ? described.pipe(Flag.optional, Flag.map(Option.getOrUndefined))
-    : described;
+  return spec.optional ? described.pipe(Flag.optional, Flag.map(Option.getOrUndefined)) : described;
 };
 
-const schemaArgument = (name: string, field: PlainSchema, metavar: string) =>
-  Argument.String(name).pipe(
-    Argument.withSchema(Schema.fromJsonString(field)),
-    Argument.withMetavar(metavar),
-  );
+const jsonArgument = (name: string, metavar: string) =>
+  Argument.String(name).pipe(Argument.withSchema(JsonValue), Argument.withMetavar(metavar));
 
 const argumentBuilders = {
-  boolean: (name, field) => schemaArgument(name, field, "BOOLEAN"),
-  json: (name, field) => schemaArgument(name, field, "JSON"),
+  boolean: (name) => jsonArgument(name, "BOOLEAN"),
+  json: (name) => jsonArgument(name, "JSON"),
   literals: (name, _field, spec) => Argument.Literals(name, spec.literals),
   number: (name) => Argument.Finite(name),
   string: (name) => Argument.String(name),
@@ -183,7 +181,11 @@ export const toCommand = <C extends AnyContract, Requirements = never>(
     options?.name ?? contract.name,
     config,
     Effect.fn(`Capability.${contract.name}`)(function* runCommand(parsed) {
-      const { [APPROVAL_FLAG]: yes, [JSON_FLAG]: json, ...fields } = parsed;
+      const { [JSON_FLAG]: json, ...rest } = parsed;
+      const { [APPROVAL_FLAG]: approvalFlag, ...withoutApproval } = rest;
+      // `yes` is a flag only when approval is needed; otherwise it may be an input field.
+      const fields = contract.needsApproval ? withoutApproval : rest;
+      const yes = contract.needsApproval && approvalFlag === true;
       const provided = Object.fromEntries(
         Object.entries(fields).filter(([, value]) => value !== undefined),
       );
@@ -195,7 +197,7 @@ export const toCommand = <C extends AnyContract, Requirements = never>(
 
         return yield* handler(input).pipe(
           Effect.provideService(CurrentSurface, "cli"),
-          Effect.provide(yes === true ? Approval.allowAll : Approval.denyAll),
+          Effect.provide(yes ? Approval.allowAll : Approval.denyAll),
         );
       });
 

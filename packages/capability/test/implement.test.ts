@@ -11,7 +11,7 @@ import {
   defineContract,
   implement,
 } from "../src/index.ts";
-import { admin, adminContract, httpOnly, surface } from "./fixtures.ts";
+import { admin, adminContract, cliOnly, httpOnly, surface } from "./fixtures.ts";
 
 const watchInto = (log: string[]) =>
   CallWatch.of({
@@ -159,6 +159,42 @@ describe("implement", () => {
 
       const allowed = yield* httpOnly.handler({}).pipe(Effect.provide(Authorize.allowAll));
       assert.deepStrictEqual(allowed, { ok: true });
+    }),
+  );
+
+  it.effect("refuses a surface the contract does not list, even without authorization", () =>
+    Effect.gen(function* contractSurfaces() {
+      const onHttp = yield* cliOnly.handler({}).pipe(verdictOf);
+      const onMcp = yield* cliOnly
+        .handler({})
+        .pipe(Effect.provideService(CurrentSurface, "mcp"), verdictOf);
+      assert.strictEqual(onHttp, "forbidden");
+      assert.strictEqual(onMcp, "forbidden");
+
+      const onCli = yield* cliOnly.handler({}).pipe(Effect.provideService(CurrentSurface, "cli"));
+      assert.deepStrictEqual(onCli, { ok: true });
+    }),
+  );
+
+  it.effect("does not run the handler for a refused surface", () =>
+    Effect.gen(function* noHandler() {
+      const calls: Array<string> = [];
+      const guarded = implement(
+        defineContract("guarded", {
+          description: "CLI only",
+          failure: Schema.Never,
+          input: Schema.Struct({}),
+          output: Schema.Void,
+          surfaces: ["cli"],
+        }),
+        () =>
+          Effect.sync(() => {
+            calls.push("handler");
+          }),
+      );
+
+      yield* guarded.handler({}).pipe(verdictOf);
+      assert.deepStrictEqual(calls, []);
     }),
   );
 

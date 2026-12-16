@@ -33,9 +33,13 @@ export function implement(
     const run = Effect.gen(function* gate() {
       const { authorization, name } = contract;
 
-      if (authorization !== undefined) {
-        const surface = yield* CurrentSurface;
+      const surface = yield* CurrentSurface;
 
+      if (!contract.surfaces.includes(surface)) {
+        return yield* AuthorizationDenied.refusal(name, "forbidden");
+      }
+
+      if (authorization !== undefined) {
         if (authorization.surfaces !== undefined && !authorization.surfaces.includes(surface)) {
           return yield* AuthorizationDenied.refusal(name, "forbidden");
         }

@@ -77,6 +77,22 @@ describe("toMcpTools", () => {
     }).pipe(Effect.provide(allowAll)),
   );
 
+  it.effect("treats omitted arguments as an empty object", () =>
+    Effect.gen(function* omitted() {
+      assert.deepStrictEqual(yield* find("surface").execute(undefined), { surface: "mcp" });
+    }).pipe(Effect.provide(allowAll)),
+  );
+
+  it.effect("still rejects null and non-object arguments", () =>
+    Effect.gen(function* rejected() {
+      const nullFailure = yield* find("echo").execute(null).pipe(Effect.flip);
+      const textFailure = yield* find("echo").execute("nope").pipe(Effect.flip);
+
+      assert.isString(decodeInvalidInput(nullFailure).message);
+      assert.isString(decodeInvalidInput(textFailure).message);
+    }).pipe(Effect.provide(allowAll)),
+  );
+
   it.effect("fails with InvalidInput for arguments that do not decode", () =>
     Effect.gen(function* invalid() {
       const failure = yield* find("echo").execute({ times: "many" }).pipe(Effect.flip);

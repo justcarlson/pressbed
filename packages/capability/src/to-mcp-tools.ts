@@ -68,7 +68,7 @@ const toTool = ({ contract, handler }: AnyCapability): McpToolSpec => {
     annotations: annotationsOf(contract),
     description: contract.description,
     execute: (args) =>
-      decodeInput(args).pipe(
+      decodeInput(args === undefined ? {} : args).pipe(
         Effect.catchTag("SchemaError", ({ message }) => new InvalidInput({ message })),
         Effect.flatMap((input) => handler(input)),
         Effect.flatMap(encodeOutput),

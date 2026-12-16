@@ -120,9 +120,14 @@ export type GateRequirements<C extends AnyContract> =
 /** A contract paired with a handler. The handler already runs behind the gate. */
 export interface Capability<C extends AnyContract, Requirements = never> {
   readonly contract: C;
+  /** A call on a surface the contract does not list is refused with `AuthorizationDenied`. */
   readonly handler: (
     input: C["input"]["Type"],
-  ) => Effect.Effect<C["output"]["Type"], FailureOf<C>["Type"], Requirements | GateRequirements<C>>;
+  ) => Effect.Effect<
+    C["output"]["Type"],
+    FailureOf<C>["Type"] | AuthorizationDenied,
+    Requirements | GateRequirements<C>
+  >;
 }
 
 /** The erased form, for heterogeneous lists. */
@@ -214,7 +219,9 @@ export const failureSchemaOf = (contract: AnyContract): PlainSchema => {
     ? Schema.Union([contract.failure, ApprovalDenied])
     : contract.failure;
 
-  return contract.authorization === undefined
+  const limitsSurfaces = !allSurfaces.every((surface) => contract.surfaces.includes(surface));
+
+  return contract.authorization === undefined && !limitsSurfaces
     ? schema
     : Schema.Union([schema, AuthorizationDenied]);
 };

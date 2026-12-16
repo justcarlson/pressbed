@@ -11,7 +11,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { runBinary, type ResolvedBinary } from "./t3-binary.ts";
-import { RUNTIME_MODE, T3Error, type T3Adapter, type T3Thread } from "./t3-adapter.ts";
+import { countOf, RUNTIME_MODE, T3Error, type T3Adapter, type T3Thread } from "./t3-adapter.ts";
 import { atomicPrivateWrite, ensurePrivateDir } from "./turn-files.ts";
 
 export const RENEW_BEFORE_MS = 10 * 24 * 60 * 60 * 1000;
@@ -34,6 +34,11 @@ export interface T3HttpOptions {
   readonly binary: ResolvedBinary;
   /** The environment for the child processes. */
   readonly childEnv: Readonly<Record<string, string>>;
+  /**
+   * The T3 project a launched thread belongs to (`PRESSBED_NODE_T3_PROJECT_ID`). Without one, a
+   * thread starts in a scratch workspace.
+   */
+  readonly projectId?: string | undefined;
   readonly fetch?: typeof fetch;
   readonly now?: () => number;
 }
@@ -122,6 +127,7 @@ const threadOf = (data: Record<string, unknown>, fallbackId: string): T3Thread =
     threadId: str(nested["threadId"]) ?? str(nested["id"]) ?? fallbackId,
     runtimeMode: str(nested["runtimeMode"]) ?? "",
     status: str(nested["status"]) ?? "",
+    pendingRequestCount: countOf(nested["pendingRequestCount"]),
   };
 };
 
@@ -323,16 +329,20 @@ export const makeT3HttpAdapter = (options: T3HttpOptions): T3HttpAdapter => {
       ),
     });
     const text = await response.text();
-    const revoked = /access revoked/iu.test(text);
+    // Only a refusal says the access was revoked. A 200 answer may quote the phrase in a thread.
+    const revoked = !response.ok && /access revoked/iu.test(text);
+    const handshake = method === "initialize" || method === "notifications/initialized";
     if ((response.status === 401 || revoked) && !retried) {
       token = undefined;
       await signIn();
+      // A new token starts a new session: the handshake runs again before the call is retried.
+      if (!handshake) await initialize();
       return rpc(method, params, notification, true);
     }
     if (response.status === 401 || revoked) {
       throw new T3Error({ kind: "unauthorized", message: "T3 refused the access token" });
     }
-    if (response.status === 404 && sessionId !== undefined && !retried) {
+    if (response.status === 404 && sessionId !== undefined && !retried && !handshake) {
       sessionId = undefined;
       await initialize();
       return rpc(method, params, notification, true);
@@ -345,10 +355,15 @@ export const makeT3HttpAdapter = (options: T3HttpOptions): T3HttpAdapter => {
     if (notification) return {};
     const answer = parseRpc(response.headers.get("content-type") ?? "", text, id);
     if (isRecord(answer["error"])) {
-      throw new T3Error({
-        kind: "tool",
-        message: `T3 error: ${(str(answer["error"]["message"]) ?? "").slice(0, 200)}`,
-      });
+      const message = str(answer["error"]["message"]) ?? "";
+      // A structured error that says the access is revoked is handled like a 401.
+      if (/access revoked/iu.test(message) && !retried) {
+        token = undefined;
+        await signIn();
+        if (!handshake) await initialize();
+        return rpc(method, params, notification, true);
+      }
+      throw new T3Error({ kind: "tool", message: `T3 error: ${message.slice(0, 200)}` });
     }
     return isRecord(answer["result"]) ? answer["result"] : {};
   };
@@ -391,6 +406,10 @@ export const makeT3HttpAdapter = (options: T3HttpOptions): T3HttpAdapter => {
         const launched = threadOf(
           await callTool("t3_thread_launch", {
             title,
+            // T3 needs a place for the thread: the configured project, else a scratch workspace.
+            ...(options.projectId === undefined || options.projectId === ""
+              ? { scratch: true }
+              : { projectId: options.projectId }),
             runtimeMode: RUNTIME_MODE,
             clientRequestId,
           }),

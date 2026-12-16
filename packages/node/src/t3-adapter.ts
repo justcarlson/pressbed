@@ -24,6 +24,8 @@ export interface T3Thread {
   readonly runtimeMode: string;
   /** What T3 says the thread is doing, for example `running` or `idle`. */
   readonly status: string;
+  /** Approvals or questions the thread waits on. A thread with any is still at work. */
+  readonly pendingRequestCount: number;
 }
 
 export interface T3Adapter {
@@ -52,3 +54,11 @@ const ACTIVE_STATUS = new Set([
 ]);
 
 export const isActiveStatus = (status: string): boolean => ACTIVE_STATUS.has(status.toLowerCase());
+
+/** True while the thread runs, or waits on a person to answer an approval or a question. */
+export const isThreadActive = (thread: Pick<T3Thread, "status" | "pendingRequestCount">): boolean =>
+  isActiveStatus(thread.status) || thread.pendingRequestCount > 0;
+
+/** A non-negative whole count from a wire value; anything else is 0. */
+export const countOf = (value: unknown): number =>
+  typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 0;

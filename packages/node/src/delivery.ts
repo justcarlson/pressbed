@@ -8,7 +8,7 @@
  * never enters the context or an event; the ports keep it out of sight.
  */
 import { setupEffect } from "@xstate/effect";
-import { Context, Data, Effect } from "effect";
+import { Context, Data, Effect, Schedule } from "effect";
 import { types } from "xstate";
 
 export const APPROVAL_REQUIRED = "approval-required";
@@ -18,6 +18,9 @@ export const MAX_RETRIES = 3;
 export const MAX_RENEWALS = 144;
 export const RENEW_INTERVAL_MS = 600_000;
 export const RETRY_DELAYS_MS: ReadonlyArray<number> = [1000, 2000, 4000];
+/** Token removals the cleanup tries before it gives the row to the next start. */
+export const CLEANUP_ATTEMPTS = 4;
+export const CLEANUP_PAUSE_MS = 500;
 
 export type DeliveryKind = "comment" | "chat";
 export type DeliveryStatus = "done" | "failed";
@@ -28,8 +31,12 @@ export type TokenFile = "absent" | typeof TOKEN_MODE | "loose";
 /** The facts the machine keeps. Nothing here is a secret. */
 export interface DeliveryContext {
   readonly deliveryId: string;
-  /** The draft the turn token binds to. */
+  /** The draft reference the request came by. It names URLs only. */
   readonly ref: string;
+  /** The canonical draft id. The turn token binds to this one. */
+  readonly draftId: string;
+  /** The bound T3 thread of a chat follow-up, or an empty string. */
+  readonly existingThread: string;
   /** The comment id or the chat session id. */
   readonly itemId: string;
   readonly kind: DeliveryKind;
@@ -60,6 +67,10 @@ export interface DeliveryContext {
 export interface DeliveryInput {
   readonly deliveryId: string;
   readonly ref: string;
+  /** The canonical draft id; `ref` may be a slug. */
+  readonly draftId: string;
+  /** The T3 thread a chat already has: a follow-up reuses it. */
+  readonly existingThread?: string;
   readonly itemId: string;
   readonly kind: DeliveryKind;
   readonly role: number;
@@ -125,6 +136,7 @@ export type Phase =
   | "settling"
   | "terminal"
   | "cleaned"
+  | "abandoned"
   | "recovering";
 
 export const PHASE_OF_STATE: Readonly<Record<string, Phase>> = {
@@ -141,12 +153,15 @@ export const PHASE_OF_STATE: Readonly<Record<string, Phase>> = {
   settling: "settling",
   terminal: "terminal",
   cleaned: "cleaned",
+  abandoned: "abandoned",
   recovering: "recovering",
 };
 
 export const initialContext = (input: DeliveryInput): DeliveryContext => ({
   deliveryId: input.deliveryId,
   ref: input.ref,
+  draftId: input.draftId,
+  existingThread: input.existingThread ?? "",
   itemId: input.itemId,
   kind: input.kind,
   role: input.role,
@@ -214,6 +229,31 @@ const duplicated = (context: DeliveryContext) => ({
 const retryDelay = (retries: number): number =>
   RETRY_DELAYS_MS[Math.min(Math.max(retries, 1), RETRY_DELAYS_MS.length) - 1] ?? 4000;
 
+/**
+ * Remove the token file, trying a few times. A failure that stays is reported once, so the
+ * machine ends in `abandoned` and never hangs; the ledger row keeps the token for the next start.
+ */
+const removeToken = (
+  ports: DeliveryPortsShape,
+  context: DeliveryContext,
+  send: (event: { type: "CLEANED" } | { type: "CLEANUP_FAILED"; error: string }) => void,
+): Effect.Effect<void> =>
+  outcome(
+    Effect.retry(ports.deleteToken(context), {
+      schedule: Schedule.spaced(CLEANUP_PAUSE_MS),
+      times: CLEANUP_ATTEMPTS - 1,
+    }),
+    () => send({ type: "CLEANED" }),
+    (error) => send({ type: "CLEANUP_FAILED", error: error.message }),
+  );
+
+/** A recovered open row may resume only when every fact of a live turn is on record. */
+export const resumable = (context: DeliveryContext): boolean =>
+  context.runtimeMode === APPROVAL_REQUIRED &&
+  context.tokenMinted &&
+  context.tokenFile === TOKEN_MODE &&
+  context.threadId !== "";
+
 export const deliveryMachine = setupEffect({
   schemas: {
     input: types<DeliveryInput>(),
@@ -244,6 +284,7 @@ export const deliveryMachine = setupEffect({
       RETRY_DUE: types<{ type: "RETRY_DUE" }>(),
       RENEW_DUE: types<{ type: "RENEW_DUE" }>(),
       CLEANED: types<{ type: "CLEANED" }>(),
+      CLEANUP_FAILED: types<{ type: "CLEANUP_FAILED"; error: string }>(),
       CRASH: types<{ type: "CRASH" }>(),
       RECOVER: types<{ type: "RECOVER"; row: RecoveryRow }>(),
       SWEEP: types<{ type: "SWEEP" }>(),
@@ -331,21 +372,11 @@ export const deliveryMachine = setupEffect({
       DeliveryPorts.use((ports) =>
         Effect.andThen(
           ports.settle(context),
-          outcome(
-            ports.deleteToken(context),
-            () => self.send({ type: "CLEANED" }),
-            () => undefined,
-          ),
+          removeToken(ports, context, (event) => self.send(event)),
         ),
       ),
     cleanup: ({ context, self }) =>
-      DeliveryPorts.use((ports) =>
-        outcome(
-          ports.deleteToken(context),
-          () => self.send({ type: "CLEANED" }),
-          () => undefined,
-        ),
-      ),
+      DeliveryPorts.use((ports) => removeToken(ports, context, (event) => self.send(event))),
   },
 }).createMachine({
   context: ({ input }) => initialContext(input),
@@ -362,7 +393,14 @@ export const deliveryMachine = setupEffect({
         },
         RECOVER: ({ context, event }) => ({
           target: "recovering",
-          context: { ...context, ...event.row },
+          context: {
+            ...context,
+            ...event.row,
+            tokenDraft: event.row.tokenMinted ? context.draftId : "",
+            tokenThread: event.row.tokenMinted ? event.row.threadId : "",
+            activeCount:
+              event.row.kvStatus === "delivering" && event.row.terminalStatus === "none" ? 1 : 0,
+          },
         }),
       },
     },
@@ -389,7 +427,7 @@ export const deliveryMachine = setupEffect({
     minting: {
       on: {
         TOKEN_MINTED: ({ context, event, actions, self }, enq) => {
-          if (event.draftId !== context.ref || event.threadId !== context.threadId) {
+          if (event.draftId !== context.draftId || event.threadId !== context.threadId) {
             const failed = fail(context, "token_binding_mismatch");
             enq(actions.settle, { context: failed, self });
             return { target: "terminal", context: failed };
@@ -553,11 +591,19 @@ export const deliveryMachine = setupEffect({
     settling: {
       on: {
         CLEANED: ({ context }) => ({ target: "cleaned", context }),
+        CLEANUP_FAILED: ({ context, event }) => ({
+          target: "abandoned",
+          context: { ...context, error: event.error },
+        }),
       },
     },
     terminal: {
       on: {
         CRASH: ({ context }) => crashed(context),
+        CLEANUP_FAILED: ({ context, event }) => ({
+          target: "abandoned",
+          context: { ...context, error: event.error },
+        }),
         CLEANED: ({ context }) => ({
           target: "cleaned",
           context: { ...context, tokenFile: "absent" as const },
@@ -565,6 +611,8 @@ export const deliveryMachine = setupEffect({
       },
     },
     cleaned: { type: "final" },
+    /** The token file would not go: the ledger row keeps it for the next start. */
+    abandoned: { type: "final" },
     recovering: {
       on: {
         SWEEP: ({ context, actions, self }, enq) => {
@@ -573,6 +621,11 @@ export const deliveryMachine = setupEffect({
             return { target: "terminal", context };
           }
           if (context.kvStatus === "delivering") {
+            if (!resumable(context)) {
+              const bad = finish(context, "failed", "recovery_row_invalid");
+              enq(actions.settle, { context: bad, self });
+              return { target: "terminal", context: bad };
+            }
             enq(actions.watch, { context, self });
             return { target: "open", context };
           }

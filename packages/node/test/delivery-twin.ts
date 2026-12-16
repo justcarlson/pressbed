@@ -9,7 +9,8 @@
  *  - a failure before the claim ends in `terminal`, or in `settling` when no
  *    thread exists yet;
  *  - the recovery sweep of a terminal row first removes the token, then
- *    reaches `cleaned`.
+ *    reaches `cleaned`;
+ *  - a token that will not go ends in `abandoned`, and the ledger row keeps it for the next start.
  */
 import type { DeliveryContext, DeliveryStatus, Phase, TokenFile } from "../src/delivery.ts";
 
@@ -177,9 +178,11 @@ export const steps = (state: Abstract, params: Params): ReadonlyArray<Step> => {
       break;
     case "settling":
       add({ type: "CLEANED" }, { ...state, phase: "cleaned" });
+      add({ type: "CLEANUP_FAILED", error: "boom" }, { ...state, phase: "abandoned" });
       break;
     case "terminal":
       add({ type: "CLEANED" }, { ...state, phase: "cleaned", tokenFile: "absent" });
+      add({ type: "CLEANUP_FAILED", error: "boom" }, { ...state, phase: "abandoned" });
       break;
     case "recovering":
       if (state.terminalStatus !== "none") {

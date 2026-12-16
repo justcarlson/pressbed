@@ -58,6 +58,7 @@ options:
 
 environment:
   PRESSBED_NODE_T3_URL              loopback URL of the T3 server
+  PRESSBED_NODE_T3_PROJECT_ID       T3 project for launched threads (default: a scratch workspace)
   PRESSBED_NODE_TRIGGER_MIN_ROLE    lowest role rank that starts a comment turn (default 4)
 `;
 
@@ -125,9 +126,10 @@ const setup = (ctx: Ctx, parsed: Parsed): Effect.Effect<Setup, Failure> =>
         configFailure(`The t3 binary cannot be used (${binary.reason}): ${binary.detail}`),
       );
     }
+    const projectId = (yield* envVar(ctx, "NODE_T3_PROJECT_ID")) || undefined;
     const http = useCli
       ? undefined
-      : makeT3HttpAdapter({ baseUrl: url.url, stateDir: state, binary, childEnv: env });
+      : makeT3HttpAdapter({ baseUrl: url.url, stateDir: state, binary, childEnv: env, projectId });
     const adapter = http ?? makeT3CliAdapter({ binary, childEnv: env });
     return {
       base,

@@ -206,7 +206,7 @@ The worker never sends your Pressbed key to these endpoints.
 2. Pair with T3: `pressbed node pair --base-url https://pressbed.example`. `pressbed node status` shows what the node will use.
 3. Install [`deploy/pressbed-node.service`](../deploy/pressbed-node.service) as a user unit. It keeps the key in a systemd credential and writes only under `~/.pressbed`.
 
-Only the node account's role on an artifact decides a comment turn. The default minimum is rank 4 (editor). Set `PRESSBED_NODE_TRIGGER_MIN_ROLE` to change it; no value below 3 is accepted. `PRESSBED_NODE_T3_URL` overrides the T3 URL, which must be loopback. The node reports `delivered` or `failed` through the typed comment and chat endpoints. It never writes raw documents.
+Only the node account's role on an artifact decides a comment turn. The default minimum is rank 4 (editor). Set `PRESSBED_NODE_TRIGGER_MIN_ROLE` to change it; no value below 3 is accepted. `PRESSBED_NODE_T3_URL` overrides the T3 URL, which must be loopback. `PRESSBED_NODE_T3_PROJECT_ID` names the T3 project that launched threads join; without it each thread starts in a scratch workspace. The `cli` adapter can only send to an existing thread, so a node that launches threads uses the default `http` adapter. The node reports `delivered` or `failed` through the typed comment and chat endpoints. It never writes raw documents.
 
 ## Environment reference
 

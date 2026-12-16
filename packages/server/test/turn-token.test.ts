@@ -76,7 +76,20 @@ describe("turn token claims", () => {
     assert.strictEqual(refuseMint({ ...INPUT, chainStart: NOW + 1 }, NOW), "future");
     assert.strictEqual(refuseMint({ ...INPUT, threadId: "../etc" }, NOW), "thread");
     assert.strictEqual(refuseMint({ ...INPUT, threadId: "" }, NOW), "thread");
-    assert.strictEqual(refuseMint({ ...INPUT, threadId: "a".repeat(129) }, NOW), "thread");
+    assert.strictEqual(refuseMint({ ...INPUT, threadId: "a".repeat(257) }, NOW), "thread");
+    for (const bad of ["a/b", "a\\b", "a b", ".hidden", "a\u0000b", "a\n", "-x", ":x"]) {
+      assert.strictEqual(refuseMint({ ...INPUT, threadId: bad }, NOW), "thread", bad);
+    }
+    // Real T3 ids: launch ids, project ids, and a delegated-task id with escaped colons.
+    for (const real of [
+      `mcp:launch:${"ab12".repeat(16)}`,
+      "mcp:6f1c2c52-6d2b-4a47-9c31-0c2f2f7d9e10",
+      "thread:project:6f1c2c52",
+      "thread:delegated-task:epic-x%3Aship-v1",
+      "a".repeat(256),
+    ]) {
+      assert.isUndefined(refuseMint({ ...INPUT, threadId: real }, NOW), real);
+    }
     assert.strictEqual(refuseMint({ ...INPUT, draftId: "Bad Id" }, NOW), "draft");
     assert.isUndefined(refuseMint(INPUT, NOW));
   });

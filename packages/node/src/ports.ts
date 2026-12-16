@@ -10,7 +10,7 @@ import { ledgerKey, type Ledger, type LedgerRow } from "./ledger.ts";
 import { PressbedError, type PressbedClient } from "./pressbed-client.ts";
 import { renderAgentPrompt } from "./prompt.ts";
 import type { Trigger } from "./realtime-client.ts";
-import { isActiveStatus, type T3Adapter } from "./t3-adapter.ts";
+import { isThreadActive, type T3Adapter } from "./t3-adapter.ts";
 import { deleteTokenFile, inspectTokenFile, writeTokenFile } from "./turn-files.ts";
 
 /** What the node knows about one request while it is in hand. */
@@ -87,12 +87,21 @@ export const makePorts = (config: PortsConfig): Ports => {
 
   const ports: DeliveryPortsShape = {
     launchThread: (context) =>
-      adapter
-        .launchIdle({
-          title: shortTitle(context.kind, infos.get(context.deliveryId)?.title ?? context.ref),
-          clientRequestId: context.deliveryId,
-        })
-        .pipe(Effect.mapError(failed)),
+      context.existingThread !== ""
+        ? // A chat follow-up goes to the thread the chat is bound to: read it, never launch.
+          adapter.readThread(context.existingThread).pipe(
+            Effect.map((thread) => ({
+              threadId: context.existingThread,
+              runtimeMode: thread.runtimeMode,
+            })),
+            Effect.mapError(failed),
+          )
+        : adapter
+            .launchIdle({
+              title: shortTitle(context.kind, infos.get(context.deliveryId)?.title ?? context.ref),
+              clientRequestId: context.deliveryId,
+            })
+            .pipe(Effect.mapError(failed)),
 
     mintToken: (context) =>
       Effect.gen(function* () {
@@ -125,12 +134,20 @@ export const makePorts = (config: PortsConfig): Ports => {
       Effect.gen(function* () {
         // The ledger row is the claim: another delivery for this item owns it, or this one does.
         if (ledger.get(keyOf(context))?.deliveryId !== context.deliveryId) return false;
-        if (context.kind === "chat") {
+        if (context.kind === "chat" && context.existingThread === "") {
           // The agent may only answer a chat once its thread is bound, so bind before the prompt.
+          // A follow-up keeps its first binding: a second bind is refused.
           yield* client
             .chatReport(context.ref, context.itemId, { thread: context.threadId })
             .pipe(Effect.mapError(failed));
         }
+        // From here the turn is live: a restart must find it open, keep its token and not launch again.
+        const old = ledger.get(keyOf(context));
+        if (old === undefined) return false;
+        yield* Effect.try({
+          try: () => ledger.put({ ...old, kvStatus: "delivering", updatedAt: now() }),
+          catch: () => new PortFailure({ message: "the ledger could not be written" }),
+        });
         return true;
       }),
 
@@ -144,7 +161,7 @@ export const makePorts = (config: PortsConfig): Ports => {
           kind: context.kind,
           artifact: {
             ref: context.ref,
-            draftId: context.ref,
+            draftId: context.draftId,
             title: info.title,
             url: `${client.baseUrl}/a/${encodeURIComponent(context.ref)}`,
           },
@@ -188,8 +205,8 @@ export const makePorts = (config: PortsConfig): Ports => {
         for (;;) {
           yield* Effect.sleep(pollMs);
           const seen = yield* Effect.match(adapter.readThread(context.threadId), {
-            onSuccess: (thread) => ({ ok: true as const, status: thread.status }),
-            onFailure: () => ({ ok: false as const, status: "" }),
+            onSuccess: (thread) => ({ ok: true as const, active: isThreadActive(thread) }),
+            onFailure: () => ({ ok: false as const, active: false }),
           });
           if (!seen.ok) {
             broken += 1;
@@ -201,7 +218,7 @@ export const makePorts = (config: PortsConfig): Ports => {
             continue;
           }
           broken = 0;
-          quiet = isActiveStatus(seen.status) ? 0 : quiet + 1;
+          quiet = seen.active ? 0 : quiet + 1;
           if (quiet >= quietNeeded && now() - started >= minRunMs) return "done" as const;
         }
       }),

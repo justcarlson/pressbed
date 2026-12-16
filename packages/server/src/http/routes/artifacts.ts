@@ -31,7 +31,7 @@ import {
   str,
   withRoles,
 } from "../session.ts";
-import { TURN_PURPOSE, mintTurnToken, refuseMint } from "../turn-token.ts";
+import { TURN_PURPOSE, mayMintTurn, mintTurnToken, refuseMint } from "../turn-token.ts";
 import type { MintRefusal } from "../turn-token.ts";
 import { contentLimits } from "./files.ts";
 
@@ -392,11 +392,12 @@ const mintTurn = (
     };
     const read = yield* Effect.result(runCapability(hostEnv(ctx), caller, found, { ref }));
     const artifact = Result.isSuccess(read) ? read.success : undefined;
-    const draftId =
-      isRecord(artifact) && isRecord(artifact["artifact"])
-        ? str(artifact["artifact"]["id"])
-        : undefined;
-    if (draftId === undefined) {
+    const view =
+      isRecord(artifact) && isRecord(artifact["artifact"]) ? artifact["artifact"] : undefined;
+    const draftId = view === undefined ? undefined : str(view["id"]);
+    // A turn token lets an agent write on the draft, so only its owner or an editor may ask for
+    // one. A viewer, commenter or interactor learns nothing: the answer is the same 404.
+    if (view === undefined || draftId === undefined || !mayMintTurn(view)) {
       return jsonError(404, "Artifact not found.");
     }
     const input = {

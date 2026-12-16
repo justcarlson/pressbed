@@ -52,6 +52,14 @@ export type MintRefusal = "expired" | "future" | "thread" | "draft";
 export const isTurnThread = (value: unknown): value is string =>
   typeof value === "string" && Schemas.TURN_THREAD_RE.test(value);
 
+/**
+ * Whether the caller may ask for a turn token on this artifact view (the `artifact` of
+ * `artifact_get`). A token lets an agent write on the draft, so only the draft's owner or an
+ * editor may ask. A viewer, commenter or interactor may not.
+ */
+export const mayMintTurn = (view: Readonly<Record<string, unknown>>): boolean =>
+  view["role"] === "owner" || view["role"] === "editor";
+
 /** Check what a mint may carry. The chain start must be in the last 24 hours and not ahead of now. */
 export const refuseMint = (input: MintInput, now: number): MintRefusal | undefined => {
   if (!isTurnThread(input.threadId)) {

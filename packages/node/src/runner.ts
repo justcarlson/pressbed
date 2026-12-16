@@ -44,6 +44,8 @@ export interface RunnerOptions {
   readonly pollMs?: number;
   readonly minRunMs?: number;
   readonly quietPolls?: number;
+  /** The wait before the scan that finds requests the rate limit held back. */
+  readonly rescanMs?: number;
 }
 
 export interface RunnerExit {
@@ -129,7 +131,13 @@ export const runNode = async (options: RunnerOptions): Promise<RunnerExit> => {
       Effect.gen(function* running() {
         const actor = yield* createEffectActor(deliveryMachine, { input });
         yield* start(actor);
-        yield* waitFor(actor, (state) => state.matches("cleaned"));
+        const end = yield* waitFor(
+          actor,
+          (state) => state.matches("cleaned") || state.matches("abandoned"),
+        );
+        if (end.matches("abandoned")) {
+          log(`token of ${input.itemId} not removed: it stays on record for the next start`);
+        }
       }).pipe(
         Effect.provideService(DeliveryPorts, ports),
         Effect.scoped,
@@ -140,9 +148,20 @@ export const runNode = async (options: RunnerOptions): Promise<RunnerExit> => {
       if (!hard.signal.aborted) log(`delivery failed: ${message(error)}`);
     });
 
+  /** The newest request that arrived for a key while its turn was in hand. */
+  const pending = new Map<string, Trigger>();
+
+  /** Free a key, then run the request that waited for it. */
+  const freeKey = (key: string): void => {
+    inFlight.delete(key);
+    const next = pending.get(key);
+    pending.delete(key);
+    if (next !== undefined && !signal.aborted) void handleTrigger(next, true);
+  };
+
   const track = (key: string, run: Promise<void>): void => {
     const done = run.finally(() => {
-      inFlight.delete(key);
+      freeKey(key);
     });
     inFlight.set(key, done);
   };
@@ -155,9 +174,65 @@ export const runNode = async (options: RunnerOptions): Promise<RunnerExit> => {
     return true;
   };
 
-  const handleTrigger = async (trigger: Trigger): Promise<void> => {
-    const key = ledgerKey(trigger.ref, trigger.itemId, trigger.kind);
-    if (inFlight.has(key) || signal.aborted) return;
+  let rescan: ReturnType<typeof setTimeout> | undefined;
+  /** A request the rate limit held back is found again by one scan, when a start slot frees. */
+  const rescanLater = (): void => {
+    if (rescan !== undefined || signal.aborted) return;
+    const wait =
+      options.rescanMs ??
+      Math.min(60_000, Math.max(1000, (starts[0] ?? now()) + 60_000 - now() + 250));
+    rescan = setTimeout(() => {
+      rescan = undefined;
+      if (!signal.aborted) void catchUp();
+    }, wait);
+    rescan.unref();
+    signal.addEventListener(
+      "abort",
+      () => {
+        if (rescan !== undefined) clearTimeout(rescan);
+        rescan = undefined;
+      },
+      { once: true },
+    );
+  };
+
+  /**
+   * The request as it stands now. An event that waited for a turn may be stale: the node's own
+   * reports and the agent's replies are events too, and carry the request flag they were made with.
+   */
+  const refresh = async (waited: Trigger): Promise<Trigger | undefined> => {
+    const path =
+      waited.kind === "comment"
+        ? `/api/a/${waited.ref}/comments`
+        : `/api/a/${waited.ref}/chat/${waited.itemId}`;
+    const found = await Effect.runPromise(client.getJson(path)).catch(() => undefined);
+    let body: unknown;
+    if (waited.kind === "comment") {
+      const list = isRecord(found) && Array.isArray(found["comments"]) ? found["comments"] : [];
+      body = list.find((item) => isRecord(item) && item["id"] === waited.itemId);
+    } else {
+      body = isRecord(found) ? found["chat"] : undefined;
+    }
+    if (!isRecord(body)) return undefined;
+    return triggerOfBody(
+      waited.ref,
+      waited.kind === "comment" ? `_comments/${waited.itemId}` : `_chats/${waited.itemId}`,
+      typeof body["rev"] === "number" ? body["rev"] : waited.rev,
+      body,
+      host,
+    );
+  };
+
+  const handleTrigger = async (first: Trigger, recheck = false): Promise<void> => {
+    const key = ledgerKey(first.ref, first.itemId, first.kind);
+    let trigger = first;
+    if (signal.aborted) return;
+    if (inFlight.has(key)) {
+      // A newer revision for a turn in hand waits for it; the newest one wins.
+      const waiting = pending.get(key);
+      if (waiting === undefined || trigger.rev > waiting.rev) pending.set(key, trigger);
+      return;
+    }
     const old = ledger.get(key);
     // An old revision, or one this node already finished, is not a new request.
     if (old !== undefined && trigger.rev <= old.rev) return;
@@ -170,11 +245,22 @@ export const runNode = async (options: RunnerOptions): Promise<RunnerExit> => {
       }),
     );
     try {
+      if (recheck) {
+        const fresh = await refresh(trigger);
+        if (fresh === undefined || (old !== undefined && fresh.rev <= old.rev)) {
+          release();
+          freeKey(key);
+          return;
+        }
+        trigger = fresh;
+      }
       const info = await Effect.runPromise(client.artifact(trigger.ref));
       const role = roleRank(info.role);
       const input: DeliveryInput = {
         deliveryId: `${key}:${trigger.rev}`.replace(/[^A-Za-z0-9:_.-]/gu, "_"),
         ref: trigger.ref,
+        draftId: info.id,
+        ...(trigger.existingThread === undefined ? {} : { existingThread: trigger.existingThread }),
         itemId: trigger.itemId,
         kind: trigger.kind,
         role,
@@ -184,13 +270,14 @@ export const runNode = async (options: RunnerOptions): Promise<RunnerExit> => {
       if (!mayTrigger(initialContext(input))) {
         log(`ignored ${trigger.kind} ${trigger.itemId}: role below the minimum`);
         release();
-        inFlight.delete(key);
+        freeKey(key);
         return;
       }
       if (!withinRate()) {
         log(`rate limit: ${trigger.kind} ${trigger.itemId} waits for a later scan`);
         release();
-        inFlight.delete(key);
+        freeKey(key);
+        rescanLater();
         return;
       }
       register(input.deliveryId, { trigger, title: info.title });
@@ -202,7 +289,7 @@ export const runNode = async (options: RunnerOptions): Promise<RunnerExit> => {
     } catch (error) {
       log(`could not start ${trigger.kind} ${trigger.itemId}: ${message(error)}`);
       release();
-      inFlight.delete(key);
+      freeKey(key);
     }
   };
 
@@ -292,6 +379,7 @@ export const runNode = async (options: RunnerOptions): Promise<RunnerExit> => {
       const input: DeliveryInput = {
         deliveryId: row.deliveryId,
         ref: row.ref,
+        draftId: row.ref,
         itemId: row.itemId,
         kind: row.kind,
         role: 0,

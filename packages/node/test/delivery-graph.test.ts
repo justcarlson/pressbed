@@ -25,6 +25,7 @@ type EventOf = Parameters<typeof transition<Machine>>[2];
 const input = (over: Partial<DeliveryInput> = {}): DeliveryInput => ({
   deliveryId: "dl1",
   ref: "d1",
+  draftId: "d1",
   itemId: "c1",
   kind: "comment",
   role: 4,
@@ -63,6 +64,7 @@ const ALPHABET: ReadonlyArray<Readonly<Record<string, unknown>>> = [
   { type: "FINISH", status: "done", error: "" },
   { type: "FINISH", status: "failed", error: "" },
   { type: "CLEANED" },
+  { type: "CLEANUP_FAILED", error: "boom" },
   { type: "CRASH" },
   { type: "SWEEP" },
 ];
@@ -139,7 +141,7 @@ const conform = (machineInput: DeliveryInput, params: Params): Walk => {
 describe("AgentDeliveryMachine against the AgentDelivery model", () => {
   it("matches the model for a comment from an editor", () => {
     const walk = conform(input(), { eligible: true, maxRetries: 3, maxRenewals: 2 });
-    assert.deepStrictEqual(walk.terminals, ["cleaned"]);
+    assert.deepStrictEqual(walk.terminals, ["abandoned", "cleaned"]);
   });
 
   it("matches the model for an owner chat with tighter bounds", () => {
@@ -151,7 +153,7 @@ describe("AgentDeliveryMachine against the AgentDelivery model", () => {
         maxRenewals: 1,
       },
     );
-    assert.deepStrictEqual(walk.terminals, ["cleaned"]);
+    assert.deepStrictEqual(walk.terminals, ["abandoned", "cleaned"]);
   });
 
   it("matches the model with no retries and no renewals", () => {
@@ -160,7 +162,7 @@ describe("AgentDeliveryMachine against the AgentDelivery model", () => {
       maxRetries: 0,
       maxRenewals: 0,
     });
-    assert.deepStrictEqual(walk.terminals, ["cleaned"]);
+    assert.deepStrictEqual(walk.terminals, ["abandoned", "cleaned"]);
   });
 
   it("never leaves idle for a commenter below the minimum role", () => {
@@ -209,6 +211,7 @@ describe("AgentDeliveryMachine against the AgentDelivery model", () => {
       "settling",
       "terminal",
       "cleaned",
+      "abandoned",
       "recovering",
     ]) {
       assert.isTrue(reached.has(name), `${name} is reachable`);

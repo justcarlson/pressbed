@@ -3,6 +3,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -31,8 +32,7 @@ describe("T3CliAdapter", () => {
         "#!/bin/sh",
         'echo "ARGV $*" >> "$LOGFILE"',
         'case "$2" in',
-        '  launch) echo \'{"threadId":"thr-9"}\' ;;',
-        '  read) echo "{\\"threadId\\":\\"$3\\",\\"runtimeMode\\":\\"$MODE\\",\\"status\\":\\"idle\\"}" ;;',
+        '  show) echo "{\\"thread\\":{\\"id\\":\\"$3\\",\\"runtimeMode\\":\\"$MODE\\",\\"status\\":\\"idle\\",\\"pendingRequestCount\\":2}}" ;;',
         '  send) while IFS= read -r line || [ -n "$line" ]; do echo "STDIN $line" >> "$LOGFILE"; done; echo \'{}\' ;;',
         "esac",
         "",
@@ -42,7 +42,7 @@ describe("T3CliAdapter", () => {
     return { ok: true, bin };
   };
 
-  it("launches idle in approval-required mode, and sends the prompt on stdin", async () => {
+  it("reads a thread with `thread show`, and sends the prompt on stdin", async () => {
     const dir = scratch();
     try {
       const log = join(dir, "log");
@@ -50,18 +50,43 @@ describe("T3CliAdapter", () => {
         binary: fakeBinary(dir),
         childEnv: { LOGFILE: log, MODE: "approval-required" },
       });
-      const launched = await run(adapter.launchIdle({ title: "T", clientRequestId: "req-1" }));
-      assert.deepStrictEqual(launched, { threadId: "thr-9", runtimeMode: "approval-required" });
+      const thread = await run(adapter.readThread("thr-9"));
+      assert.deepStrictEqual(thread, {
+        threadId: "thr-9",
+        runtimeMode: "approval-required",
+        status: "idle",
+        pendingRequestCount: 2,
+      });
       await run(
         adapter.send({ threadId: "thr-9", prompt: "line one\nline two", clientRequestId: "req-2" }),
       );
       const text = readFileSync(log, "utf8");
-      assert.include(text, "ARGV thread launch --title T --runtime-mode approval-required");
+      // The subcommands exist in the t3 command line: show and send, with `-` for stdin.
+      assert.include(text, "ARGV thread show thr-9 --messages 0 --json");
+      assert.include(text, "ARGV thread send thr-9 - --json");
       assert.include(text, "STDIN line one");
       assert.include(text, "STDIN line two");
       // The prompt never rides in argv, and no other mode is ever named.
-      assert.notInclude(text, "ARGV thread send thr-9 --mode auto --client-request-id req-2 line");
-      assert.notMatch(text, /full-access|runtime-mode (?!approval-required)/u);
+      assert.notMatch(text, /ARGV thread send .*line/u);
+      assert.notMatch(text, /full-access|auto/u);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("cannot start an idle thread: it fails as unsupported and runs nothing", async () => {
+    const dir = scratch();
+    try {
+      const log = join(dir, "log");
+      const adapter = makeT3CliAdapter({
+        binary: fakeBinary(dir),
+        childEnv: { LOGFILE: log, MODE: "approval-required" },
+      });
+      const failure = await run(
+        Effect.flip(adapter.launchIdle({ title: "T", clientRequestId: "req-1" })),
+      );
+      assert.strictEqual(failure.kind, "unsupported");
+      assert.isFalse(existsSync(log));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -79,7 +104,7 @@ describe("T3CliAdapter", () => {
         Effect.flip(adapter.send({ threadId: "thr-9", prompt: "p", clientRequestId: "r" })),
       );
       assert.strictEqual(failure.kind, "runtime_mode_rejected");
-      assert.notInclude(readFileSync(log, "utf8"), "send");
+      assert.notInclude(readFileSync(log, "utf8"), "thread send");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -90,9 +115,7 @@ describe("T3CliAdapter", () => {
       binary: { ok: false, reason: "absent", detail: "none" },
       childEnv: {},
     });
-    const failure = await run(
-      Effect.flip(adapter.launchIdle({ title: "T", clientRequestId: "r" })),
-    );
+    const failure = await run(Effect.flip(adapter.readThread("thr-9")));
     assert.strictEqual(failure.kind, "unsupported");
   });
 });
@@ -116,13 +139,27 @@ describe("T3HttpAdapter", () => {
   interface Mock {
     readonly url: string;
     readonly seen: Array<Seen>;
-    readonly state: { mode: string; revoked: Set<string>; registrations: number };
+    readonly methods: Array<string>;
+    readonly state: {
+      mode: string;
+      revoked: Set<string>;
+      registrations: number;
+      title: string;
+      pending: number;
+    };
     readonly close: () => Promise<void>;
   }
 
   const startMock = async (): Promise<Mock> => {
     const seen: Array<Seen> = [];
-    const state = { mode: "approval-required", revoked: new Set<string>(), registrations: 0 };
+    const methods: Array<string> = [];
+    const state = {
+      mode: "approval-required",
+      revoked: new Set<string>(),
+      registrations: 0,
+      title: "",
+      pending: 0,
+    };
     let issued = 0;
     const json = (res: ServerResponse, value: unknown, status = 200): void => {
       res.writeHead(status, { "content-type": "application/json", "mcp-session-id": "s" });
@@ -159,6 +196,7 @@ describe("T3HttpAdapter", () => {
           method: string;
           params?: { name?: string; arguments?: Record<string, unknown> };
         };
+        methods.push(rpc.method);
         if (rpc.method === "notifications/initialized") {
           res.writeHead(202).end();
           return;
@@ -172,7 +210,13 @@ describe("T3HttpAdapter", () => {
         seen.push({ name, args, auth });
         const data =
           name === "t3_thread_read"
-            ? { threadId: args["threadId"], runtimeMode: state.mode, status: "idle" }
+            ? {
+                threadId: args["threadId"],
+                runtimeMode: state.mode,
+                status: "idle",
+                title: state.title,
+                pendingRequestCount: state.pending,
+              }
             : name === "t3_thread_launch"
               ? { threadId: "thr-1", runtimeMode: args["runtimeMode"], status: "idle" }
               : {};
@@ -189,6 +233,7 @@ describe("T3HttpAdapter", () => {
     return {
       url: `http://127.0.0.1:${port}`,
       seen,
+      methods,
       state,
       close: () => new Promise<void>((resolve) => http.close(() => resolve())),
     };
@@ -247,6 +292,121 @@ describe("T3HttpAdapter", () => {
       );
       assert.strictEqual(failure.kind, "runtime_mode_rejected");
       assert.strictEqual(mock.seen.filter((item) => item.name === "t3_thread_send").length, 1);
+    } finally {
+      await mock.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("starts a thread in a scratch workspace, or in the configured project", async () => {
+    const dir = scratch();
+    const mock = await startMock();
+    try {
+      seed(dir, mock.url, "good", 40 * 86_400_000);
+      const bare = makeT3HttpAdapter({
+        baseUrl: mock.url,
+        stateDir: dir,
+        binary: { ok: false, reason: "absent", detail: "" },
+        childEnv: {},
+      });
+      await run(bare.launchIdle({ title: "T", clientRequestId: "r1" }));
+      const scratchLaunch = mock.seen.find((item) => item.name === "t3_thread_launch");
+      assert.strictEqual(scratchLaunch?.args["scratch"], true);
+      assert.isUndefined(scratchLaunch?.args["projectId"]);
+
+      mock.seen.length = 0;
+      const placed = makeT3HttpAdapter({
+        baseUrl: mock.url,
+        stateDir: dir,
+        binary: { ok: false, reason: "absent", detail: "" },
+        childEnv: {},
+        projectId: "proj-1",
+      });
+      await run(placed.launchIdle({ title: "T", clientRequestId: "r2" }));
+      const projectLaunch = mock.seen.find((item) => item.name === "t3_thread_launch");
+      assert.strictEqual(projectLaunch?.args["projectId"], "proj-1");
+      assert.isUndefined(projectLaunch?.args["scratch"]);
+      assert.strictEqual(projectLaunch?.args["runtimeMode"], "approval-required");
+    } finally {
+      await mock.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("reads the pending request count of a thread", async () => {
+    const dir = scratch();
+    const mock = await startMock();
+    try {
+      seed(dir, mock.url, "good", 40 * 86_400_000);
+      mock.state.pending = 3;
+      const adapter = makeT3HttpAdapter({
+        baseUrl: mock.url,
+        stateDir: dir,
+        binary: { ok: false, reason: "absent", detail: "" },
+        childEnv: {},
+      });
+      const thread = await run(adapter.readThread("thr-1"));
+      assert.strictEqual(thread.pendingRequestCount, 3);
+      assert.strictEqual(thread.status, "idle");
+    } finally {
+      await mock.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("does not take the words 'access revoked' in a 200 answer for a revoked token", async () => {
+    const dir = scratch();
+    const mock = await startMock();
+    try {
+      seed(dir, mock.url, "good", 40 * 86_400_000);
+      mock.state.title = "Fix: access revoked after logout";
+      const adapter = makeT3HttpAdapter({
+        baseUrl: mock.url,
+        stateDir: dir,
+        binary: pairingBinary(dir, true),
+        childEnv: {},
+      });
+      const thread = await run(adapter.readThread("thr-1"));
+      assert.strictEqual(thread.threadId, "thr-1");
+      // No sign-in ran, and the token stayed.
+      assert.strictEqual(mock.state.registrations, 0);
+      assert.isTrue(mock.seen.every((item) => item.auth === "good"));
+    } finally {
+      await mock.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("starts the MCP session again after a 401 and a new sign-in, then retries the call", async () => {
+    const dir = scratch();
+    const mock = await startMock();
+    try {
+      seed(dir, mock.url, "good", 40 * 86_400_000);
+      const adapter = makeT3HttpAdapter({
+        baseUrl: mock.url,
+        stateDir: dir,
+        binary: pairingBinary(dir, true),
+        childEnv: {},
+      });
+      await run(adapter.readThread("thr-1"));
+      assert.deepStrictEqual(mock.methods, [
+        "initialize",
+        "notifications/initialized",
+        "tools/call",
+      ]);
+      // T3 drops the token: the next call gets a 401 inside an open session.
+      mock.state.revoked.add("good");
+      mock.methods.length = 0;
+      const thread = await run(adapter.readThread("thr-1"));
+      assert.strictEqual(thread.threadId, "thr-1");
+      assert.strictEqual(mock.state.registrations, 1);
+      // The new token needs a new session before the retried call.
+      assert.deepStrictEqual(mock.methods, [
+        "initialize",
+        "notifications/initialized",
+        "tools/call",
+      ]);
+      assert.strictEqual(mock.seen.at(-1)?.auth, "fresh-1");
     } finally {
       await mock.close();
       rmSync(dir, { recursive: true, force: true });

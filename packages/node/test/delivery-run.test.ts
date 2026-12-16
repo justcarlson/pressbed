@@ -19,6 +19,7 @@ const SECRET = "turn-secret-value-never-in-context";
 const input = (over: Partial<DeliveryInput> = {}): DeliveryInput => ({
   deliveryId: "dl1",
   ref: "d1",
+  draftId: "d1",
   itemId: "c1",
   kind: "comment",
   role: 4,
@@ -41,6 +42,8 @@ interface RigOptions {
   readonly deleteFails?: boolean;
   readonly claimWins?: boolean;
   readonly renewFatal?: boolean;
+  /** The draft id the minted token claims to bind to. */
+  readonly mintDraft?: string;
 }
 
 const rig = (options: RigOptions = {}): Rig => {
@@ -64,7 +67,7 @@ const rig = (options: RigOptions = {}): Rig => {
     mintToken: (context) =>
       Effect.sync(() => {
         note("mint", context);
-        return { draftId: context.ref, threadId: context.threadId };
+        return { draftId: options.mintDraft ?? context.draftId, threadId: context.threadId };
       }),
     writeToken: (context) =>
       Effect.sync(() => {
@@ -281,7 +284,7 @@ describe("AgentDeliveryMachine with ports", () => {
     );
   });
 
-  it.effect("stays in terminal when the token cannot be deleted", () => {
+  it.effect("retries the token removal, then abandons the row instead of hanging", () => {
     const r = rig({ deleteFails: true });
     return run(r, input(), (actor) =>
       Effect.gen(function* stuck() {
@@ -290,8 +293,120 @@ describe("AgentDeliveryMachine with ports", () => {
         r.finish("failed");
         yield* waitFor(actor, (state) => state.matches("terminal"), { timeout: "2 seconds" });
         yield* quiet;
+        // Still trying: the pauses run on the test clock.
         assert.isTrue(actor.getSnapshot().matches("terminal"));
-        assert.strictEqual(actor.getSnapshot().context.tokenFile, "0600");
+        yield* TestClock.adjust("500 millis");
+        yield* TestClock.adjust("500 millis");
+        yield* TestClock.adjust("500 millis");
+        const end = yield* waitFor(actor, (state) => state.matches("abandoned"), {
+          timeout: "2 seconds",
+        });
+        assert.strictEqual(r.calls.filter((name) => name === "delete").length, 4);
+        assert.strictEqual(end.context.tokenFile, "0600");
+        assert.strictEqual(end.context.error, "locked");
+        assert.strictEqual(end.status, "done");
+      }),
+    );
+  });
+
+  it.effect("binds the token to the canonical draft id, not to the URL reference", () => {
+    const r = rig();
+    return run(r, input({ ref: "my-slug", draftId: "d-canonical" }), (actor) =>
+      Effect.gen(function* slug() {
+        yield* send(actor, { type: "TRIGGER" });
+        yield* waitFor(actor, (state) => state.matches("open"), { timeout: "2 seconds" });
+        const end = actor.getSnapshot();
+        assert.strictEqual(end.context.tokenDraft, "d-canonical");
+        assert.strictEqual(end.context.ref, "my-slug");
+        r.finish("done");
+        yield* waitFor(actor, (state) => state.matches("cleaned"), { timeout: "2 seconds" });
+      }),
+    );
+  });
+
+  it.effect("fails a token that binds to another draft than the canonical one", () => {
+    const r = rig({ mintDraft: "other-draft" });
+    return run(r, input({ ref: "my-slug", draftId: "d-canonical" }), (actor) =>
+      Effect.gen(function* mismatch() {
+        yield* send(actor, { type: "TRIGGER" });
+        const end = yield* waitFor(actor, (state) => state.matches("cleaned"), {
+          timeout: "2 seconds",
+        });
+        assert.strictEqual(end.context.error, "token_binding_mismatch");
+        assert.notInclude(r.calls, "send");
+      }),
+    );
+  });
+
+  it.effect("rejects recovered open rows that lack a fact of a live turn", () => {
+    const bad = [
+      { runtimeMode: "full-access" },
+      { tokenMinted: false },
+      { tokenFile: "loose" as const },
+      { threadId: "" },
+    ];
+    return Effect.forEach(
+      bad,
+      (change) => {
+        const r = rig();
+        return run(r, input(), (actor) =>
+          Effect.gen(function* invalid() {
+            yield* send(actor, {
+              type: "RECOVER",
+              row: {
+                threadId: "th1",
+                runtimeMode: APPROVAL_REQUIRED,
+                tokenMinted: true,
+                tokenFile: "0600",
+                ledgerWritten: true,
+                kvStatus: "delivering",
+                terminalStatus: "none",
+                ...change,
+              },
+            });
+            yield* send(actor, { type: "SWEEP" });
+            const end = yield* waitFor(actor, (state) => state.matches("cleaned"), {
+              timeout: "2 seconds",
+            });
+            assert.strictEqual(end.context.error, "recovery_row_invalid");
+            assert.strictEqual(end.context.terminalStatus, "failed");
+            assert.strictEqual(end.context.activeCount, 0);
+            assert.deepStrictEqual(r.calls, ["settle:failed", "delete"]);
+          }),
+        );
+      },
+      { discard: true },
+    );
+  });
+
+  it.effect("restores the token binding and the active count of a resumed row", () => {
+    const r = rig();
+    return run(r, input({ ref: "my-slug", draftId: "d-canonical" }), (actor) =>
+      Effect.gen(function* restored() {
+        yield* send(actor, {
+          type: "RECOVER",
+          row: {
+            threadId: "th1",
+            runtimeMode: APPROVAL_REQUIRED,
+            tokenMinted: true,
+            tokenFile: "0600",
+            ledgerWritten: true,
+            kvStatus: "delivering",
+            terminalStatus: "none",
+          },
+        });
+        yield* send(actor, { type: "SWEEP" });
+        const open = yield* waitFor(actor, (state) => state.matches("open"), {
+          timeout: "2 seconds",
+        });
+        assert.strictEqual(open.context.tokenDraft, "d-canonical");
+        assert.strictEqual(open.context.tokenThread, "th1");
+        assert.strictEqual(open.context.activeCount, 1);
+        r.finish("done");
+        const end = yield* waitFor(actor, (state) => state.matches("cleaned"), {
+          timeout: "2 seconds",
+        });
+        assert.strictEqual(end.context.activeCount, 0);
       }),
     );
   });

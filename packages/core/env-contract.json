@@ -212,6 +212,16 @@
       "description": "Widest visibility that an upload may ask for."
     },
     {
+      "name": "PRESSBED_NODE_T3_PROJECT_ID",
+      "legacy": "TAILPLAN_NODE_T3_PROJECT_ID",
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "T3 project id for the threads that the agent-delivery node launches. Default: a scratch workspace."
+    },
+    {
       "name": "PRESSBED_NODE_T3_URL",
       "legacy": "TAILPLAN_NODE_T3_URL",
       "flag": null,

@@ -12,8 +12,11 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
+import type { Ctx } from "../../cli/src/base.ts";
+import { turnTokenPath } from "../../cli/src/state.ts";
 import type { LedgerRow } from "../src/ledger.ts";
 import { ledgerKey, LEDGER_LIMIT, openLedger } from "../src/ledger.ts";
 import { DEFAULT_TRIGGER_MIN_ROLE, parseTriggerMinRole, roleRank } from "../src/roles.ts";
@@ -98,7 +101,7 @@ describe("turn token files", () => {
       try {
         symlinkSync(other, join(linked, "turns"));
         assert.throws(() => writeTokenFile(linked, "thr-1", "a"));
-        assert.isFalse(existsSync(join(other, "thr-1.token")));
+        assert.deepStrictEqual(readdirSync(other), []);
       } finally {
         rmSync(other, { recursive: true, force: true });
         rmSync(linked, { recursive: true, force: true });
@@ -108,11 +111,57 @@ describe("turn token files", () => {
     }
   });
 
-  it("never writes outside the turns folder", () => {
+  it("never writes outside the turns folder: the file is named by a hash of the id", () => {
     const dir = scratch();
     try {
-      for (const bad of ["../x", "a/b", "", ".", "..", "x\0y", "a".repeat(200)]) {
-        assert.throws(() => turnTokenFile(dir, bad), "not usable as a file name");
+      for (const bad of [
+        "../x",
+        "a/b",
+        "a\\b",
+        "",
+        ".",
+        "..",
+        ".hidden",
+        "x\0y",
+        "a b",
+        "a".repeat(257),
+      ]) {
+        assert.throws(() => turnTokenFile(dir, bad), "not usable as a thread id");
+      }
+      // Real T3 ids carry colons and percent signs, and still land inside the folder, by hash.
+      for (const real of [
+        `mcp:launch:${"ab12".repeat(16)}`,
+        "mcp:6f1c2c52-6d2b-4a47-9c31-0c2f2f7d9e10",
+        "thread:project:6f1c2c52",
+        "thread:delegated-task:epic-x%3Aship-v1",
+        "a".repeat(256),
+      ]) {
+        const file = turnTokenFile(dir, real);
+        assert.strictEqual(dirname(file), join(dir, "turns"));
+        assert.match(basename(file), /^[0-9a-f]{64}\.token$/u);
+        assert.strictEqual(
+          basename(file),
+          `${createHash("sha256").update(real).digest("hex")}.token`,
+        );
+        writeTokenFile(dir, real, "tok");
+        assert.strictEqual(readFileSync(file, "utf8"), "tok\n");
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("names the file as the CLI looks for it", () => {
+    const dir = scratch();
+    try {
+      // oxlint-disable-next-line executor/no-double-cast -- a bare Ctx double: only env and home are read
+      const ctx = { env: {}, home: dir } as unknown as Ctx;
+      for (const id of [
+        "thr-1",
+        `mcp:launch:${"cd34".repeat(16)}`,
+        "thread:delegated-task:a%3Ab",
+      ]) {
+        assert.strictEqual(turnTokenPath(ctx, id), turnTokenFile(join(dir, ".pressbed"), id), id);
       }
     } finally {
       rmSync(dir, { recursive: true, force: true });

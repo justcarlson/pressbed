@@ -1,11 +1,11 @@
 /* oxlint-disable executor/no-error-constructor,executor/no-try-catch-or-throw -- filesystem boundary: it writes and removes token files and refuses unsafe paths */
 /**
- * The token file of one agent thread: `<state>/turns/<threadId>.token`, mode 0600 in a 0700
+ * The token file of one agent thread: `<state>/turns/<sha256(threadId)>.token`, mode 0600 in a 0700
  * folder. The file holds the short-lived turn token and nothing else. The `pressbed` command
  * reads it; the prompt never names its content.
  */
 import { TURN_THREAD_RE } from "@pressbed/core/schemas";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync,
   closeSync,
@@ -28,10 +28,13 @@ const isMissing = (thrown: unknown): boolean =>
 
 export const turnsDir = (stateDir: string): string => join(stateDir, "turns");
 
-/** The path the CLI reads. A thread id that could climb out of the folder is refused. */
+/**
+ * The path the CLI reads: `<state>/turns/<sha256 of the thread id>.token`. The name is a hash, so no
+ * thread id can climb out of the folder. An id that cannot be a thread id is still refused.
+ */
 export const turnTokenFile = (stateDir: string, threadId: string): string => {
-  if (!TURN_THREAD_RE.test(threadId)) throw new Error("thread id is not usable as a file name");
-  return join(turnsDir(stateDir), `${threadId}.token`);
+  if (!TURN_THREAD_RE.test(threadId)) throw new Error("thread id is not usable as a thread id");
+  return join(turnsDir(stateDir), `${createHash("sha256").update(threadId).digest("hex")}.token`);
 };
 
 /** Make a private folder. A symlink or a folder of another mode is not trusted. */

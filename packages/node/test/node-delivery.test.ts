@@ -18,6 +18,7 @@ import type { PressbedClient } from "../src/pressbed-client.ts";
 import { runNode } from "../src/runner.ts";
 import type { RunnerExit } from "../src/runner.ts";
 import { makeT3HttpAdapter } from "../src/t3-http.ts";
+import { turnTokenFile } from "../src/turn-files.ts";
 
 const T3_TOKEN = "t3-access-token-for-tests";
 const HOST = "test-node";
@@ -237,7 +238,7 @@ const startNode = async (
 };
 
 const tokenOf = (stateDir: string, threadId: string): string =>
-  readFileSync(join(stateDir, "turns", `${threadId}.token`), "utf8").trim();
+  readFileSync(turnTokenFile(stateDir, threadId), "utf8").trim();
 
 const newArtifact = async (server: Running, title: string): Promise<string> => {
   const made = await owner(server, "/api/a", { json: { title } });
@@ -281,7 +282,7 @@ describe("pressbed node, live", () => {
           let seenDuring = false;
           const cid = yield* Effect.promise(() => asComment(server, own, "Please tighten this."));
           harness.mock.onSend = async (threadId) => {
-            const file = join(harness.stateDir, "turns", `${threadId}.token`);
+            const file = turnTokenFile(harness.stateDir, threadId);
             turn = tokenOf(harness.stateDir, threadId);
             tokenMode = statSync(file).mode & 0o777;
             const answered = await owner(server, `/api/a/${own}/comments/${cid}/reply`, {
@@ -340,7 +341,7 @@ describe("pressbed node, live", () => {
             // The node deletes the token file once the turn ends.
             await until("the token file gone", async () => {
               try {
-                statSync(join(harness.stateDir, "turns", "thr-1.token"));
+                statSync(turnTokenFile(harness.stateDir, "thr-1"));
                 return undefined;
               } catch {
                 return true;
@@ -400,6 +401,82 @@ describe("pressbed node, live", () => {
             const sent = harness.mock.sends[0]?.message ?? "";
             assert.include(sent, "Summarise this page.");
             assert.notInclude(sent, "Hello?");
+            const exit = await harness.stop();
+            assert.strictEqual(exit.reason, "stopped");
+          });
+        }),
+      60_000,
+    );
+
+    it.effect(
+      "answers a follow-up in the thread the chat is bound to, with no second launch",
+      () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const own = yield* Effect.promise(() => newArtifact(server, "Follow-up"));
+          const harness = yield* Effect.promise(() => startNode(server));
+          const made = yield* Effect.promise(() =>
+            owner(server, `/api/a/${own}/chat`, {
+              json: { host: HOST, title: "Talk", text: "First question." },
+            }),
+          );
+          assert.strictEqual(made.status, 200, JSON.stringify(made.body));
+          const sid = String(made.body["chat"].sid);
+          let round = 0;
+          harness.mock.onSend = async (threadId) => {
+            round += 1;
+            const turn = tokenOf(harness.stateDir, threadId);
+            await owner(server, `/api/a/${own}/chat/${sid}/reply`, {
+              json: { text: `Answer ${round}.` },
+              token: turn,
+            });
+          };
+          const delivered = async (answers: number) =>
+            until(`delivery ${answers}`, async () => {
+              const got = await owner(server, `/api/a/${own}/chat/${sid}`);
+              const item = got.body["chat"] as Record<string, any> | undefined;
+              const agentTexts = ((item?.["msgs"] ?? []) as Array<Record<string, any>>).filter(
+                (m) => m["agent"] === true,
+              );
+              return item?.["agent"] === "delivered" && agentTexts.length === answers
+                ? item
+                : undefined;
+            });
+          yield* Effect.promise(async () => {
+            await delivered(1);
+            // The first turn is over when its token is gone: a follow-up sent before would race
+            // the node's closing report.
+            await until("the first token gone", async () => {
+              try {
+                statSync(turnTokenFile(harness.stateDir, "thr-1"));
+                return undefined;
+              } catch {
+                return true;
+              }
+            });
+            const asked = await owner(server, `/api/a/${own}/chat/${sid}/reply`, {
+              json: { text: "And a second question?" },
+            });
+            assert.strictEqual(asked.status, 200, JSON.stringify(asked.body));
+            const chat = await delivered(2);
+            // One thread served both turns: the chat was bound once, and never rebound.
+            assert.strictEqual(chat["thread"], "thr-1");
+            assert.strictEqual(harness.mock.launches.length, 1);
+            assert.deepStrictEqual(
+              harness.mock.sends.map((sent) => sent.threadId),
+              ["thr-1", "thr-1"],
+            );
+            assert.include(harness.mock.sends[1]?.message ?? "", "And a second question?");
+            assert.notInclude(harness.mock.sends[1]?.message ?? "", harness.nodeKey);
+            // The follow-up turn got its own token, and the node removed it after the turn.
+            await until("the token file gone", async () => {
+              try {
+                statSync(turnTokenFile(harness.stateDir, "thr-1"));
+                return undefined;
+              } catch {
+                return true;
+              }
+            });
             const exit = await harness.stop();
             assert.strictEqual(exit.reason, "stopped");
           });

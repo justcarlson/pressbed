@@ -5,6 +5,8 @@
  * `_comments/<id>` or `_chats/<sid>` with the whole body. A request is a body whose `agent` is
  * `requested`.
  */
+import { TURN_THREAD_RE } from "@pressbed/core/schemas";
+
 import type { DeliveryKind } from "./delivery.ts";
 
 export interface PromptLine {
@@ -23,6 +25,8 @@ export interface Trigger {
   /** Who asked: the last author of a comment thread, the owner of a chat. */
   readonly principal: string;
   readonly anchor?: string;
+  /** The T3 thread a chat is already bound to: a follow-up reuses it. */
+  readonly existingThread?: string;
   readonly messages: ReadonlyArray<PromptLine>;
 }
 
@@ -94,12 +98,14 @@ export const triggerOfBody = (
     const itemId = path.slice("_chats/".length);
     // A chat names the machine whose agent answers. Another machine's chat is not ours.
     if (!ID_RE.test(itemId) || body["host"] !== host) return undefined;
+    const bound = body["thread"];
     return {
       kind: "chat",
       ref,
       itemId,
       rev,
       principal: typeof body["owner"] === "string" ? body["owner"] : "unknown",
+      ...(typeof bound === "string" && TURN_THREAD_RE.test(bound) ? { existingThread: bound } : {}),
       messages,
     };
   }

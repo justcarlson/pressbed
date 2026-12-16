@@ -79,6 +79,14 @@ const dataUri = (path: string, bytes: Uint8Array): string | undefined => {
     : `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
 };
 
+/** The length of `dataUri(path, bytes)`, without building it. 0 when the type has no `data:` form. */
+const dataUriSize = (path: string, bytes: Uint8Array): number => {
+  const mime = MIME[(path.split(".").pop() ?? "").toLowerCase()];
+  return mime === undefined
+    ? 0
+    : `data:${mime};base64,`.length + Math.ceil(bytes.byteLength / 3) * 4;
+};
+
 /** A script or style body that cannot close its own element. */
 export const escapeScript = (code: string): string =>
   code.replaceAll(/<\/script/giu, "<\\/script").replaceAll("<!--", "<\\!--");
@@ -151,6 +159,8 @@ export const inlineCss = (
   seen: ReadonlySet<string> = new Set([from]),
   budget: CssBudget = newCssBudget(),
 ): string => {
+  // Past the budget the output is discarded: do no more work for it.
+  if (budget.exceeded) return "";
   const imported = css.replaceAll(
     CSS_IMPORT,
     (
@@ -196,9 +206,15 @@ export const inlineCss = (
       if (reference.startsWith("#") || /^data:/iu.test(reference)) return `url("${reference}")`;
       const target = resolveRef(from, reference);
       const bytes = target === undefined ? undefined : files.get(target);
-      const uri = target === undefined || bytes === undefined ? undefined : dataUri(target, bytes);
-      if (!spend(budget, 0, uri?.length ?? 0)) return 'url("")';
-      return `url("${uri ?? ""}")`;
+      // Charge the encoded size before encoding: a repeated big file must stop at the cap.
+      if (
+        target === undefined ||
+        bytes === undefined ||
+        !spend(budget, 0, dataUriSize(target, bytes))
+      ) {
+        return 'url("")';
+      }
+      return `url("${dataUri(target, bytes) ?? ""}")`;
     },
   );
 };
@@ -270,20 +286,21 @@ export const rewriteHtml = (html: string, from: string, options: RewriteOptions)
       const rel = (attrOf(element, "rel") ?? "").toLowerCase().split(/\s+/u);
       const target = resolveRef(from, href);
       const bytes = target === undefined ? undefined : flatten.get(target);
-      if (rel.includes("stylesheet") && bytes !== undefined) spend(budget, 0, bytes.byteLength);
+      const sheet = rel.includes("stylesheet") && !budget.exceeded ? bytes : undefined;
+      if (sheet !== undefined) spend(budget, 0, sheet.byteLength);
       edits.push(
-        rel.includes("stylesheet") && bytes !== undefined
+        sheet !== undefined
           ? {
               start,
               end,
-              text: `<style>${escapeStyle(inlineCss(decoder.decode(bytes), target ?? from, flatten, undefined, budget))}</style>`,
+              text: `<style>${escapeStyle(inlineCss(decoder.decode(sheet), target ?? from, flatten, undefined, budget))}</style>`,
             }
           : remove,
       );
     } else if (tag === "style" && flatten !== undefined) {
       const open = element.sourceCodeLocation?.startTag?.endOffset;
       const close = element.sourceCodeLocation?.endTag?.startOffset;
-      if (open !== undefined && close !== undefined && close >= open) {
+      if (open !== undefined && close !== undefined && close >= open && !budget.exceeded) {
         edits.push({
           start: open,
           end: close,

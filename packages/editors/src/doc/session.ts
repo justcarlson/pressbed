@@ -295,6 +295,10 @@ export const startDocSession = (
     report(statusOf());
 
     const resolve = (choice: "mine" | "theirs"): void => {
+      // The page stays editable while the head and the text are read: remember, now, the text the
+      // user chose to give up and the edit count, before anything asynchronous runs.
+      const seen = actor.getSnapshot().context.local;
+      const seq = controller.seq();
       void Effect.runPromise(
         Effect.gen(function* settle() {
           // A head or a text that cannot be read leaves the conflict as it is: a guess at either
@@ -308,9 +312,6 @@ export const startDocSession = (
             yield* Effect.promise(() => send({ type: "RESOLVE_MINE", version }));
             return;
           }
-          // The page stays editable while the head is read: remember the text the user chose to give up.
-          const seen = actor.getSnapshot().context.local;
-          const seq = controller.seq();
           const body = yield* bridge.read(DOC_PATH);
           if (body === undefined) {
             return;

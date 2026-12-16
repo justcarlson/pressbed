@@ -3,6 +3,7 @@ import { validateHtmlDetailed } from "@pressbed/core/html-validator";
 import { scanPages } from "@pressbed/public-share/scanner";
 import { Effect, Result } from "effect";
 
+import { inlineCss, newCssBudget } from "../src/html-edit.ts";
 import { buildPostplanHtml } from "../src/postplan-export.ts";
 import type { ExportInput } from "../src/site-export.ts";
 
@@ -217,6 +218,36 @@ describe("postplan export", () => {
       }
       assert.notInclude(result.success, "@import");
     }
+  });
+
+  it("stops encoding images once the stylesheet budget is spent", () => {
+    // A 1 MiB image used by 5000 rules would be 5000 base64 copies. Each copy is charged before it
+    // is built, so the walk stops at the second one and the page is refused.
+    const files = new Map([["big.png", new Uint8Array(1024 * 1024)]]);
+    const budget = newCssBudget();
+    const started = performance.now();
+    const out = inlineCss(
+      "a{background:url(big.png)}".repeat(5000),
+      "a.css",
+      files,
+      undefined,
+      budget,
+    );
+    const elapsed = performance.now() - started;
+    assert.isTrue(budget.exceeded);
+    assert.isBelow(out.length, 4 * 1024 * 1024, "no more than the budget is encoded");
+    assert.isBelow(elapsed, 500);
+  });
+
+  it("refuses a page whose repeated images pass the budget", () => {
+    const rules = "a{background:url(big.png)}".repeat(5000);
+    const files = [
+      file("index.html", `<!doctype html><title>g</title><style>${rules}</style><p>x</p>`),
+      { path: "big.png", bytes: new Uint8Array(1024 * 1024) },
+    ];
+    const result = buildPostplanHtml({ title: "T", files, docs: [] });
+    assert.isTrue(Result.isFailure(result));
+    assert.include(Result.isFailure(result) ? result.failure.reason : "", "import too much");
   });
 
   it("caps the bytes that one page gathers from its stylesheets", () => {

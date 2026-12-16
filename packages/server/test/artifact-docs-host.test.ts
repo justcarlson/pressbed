@@ -142,6 +142,67 @@ describe("artifact cartridge host", () => {
     ),
   );
 
+  it.effect("treats a layered artifact of the default type as typed", () =>
+    inRig((rig) =>
+      Effect.gen(function* () {
+        const base = yield* rig.ok(rig.owner, "artifact_create", { title: "Base", type: "type" });
+        const layered = yield* rig.ok(rig.owner, "artifact_create", {
+          title: "Layered",
+          layer: String(base.artifact.id),
+        });
+        assert.strictEqual(layered.artifact.type, "page");
+        assert.isNotNull(layered.artifact.typeLayer);
+        const id = String(layered.artifact.id);
+        const entry = yield* rig.run(rig.owner, "artifact_commit", {
+          ref: id,
+          base: 0,
+          files: { "index.html": "<p>x</p>" },
+        });
+        assert.strictEqual(entry.status, 400, JSON.stringify(entry.body));
+        assert.include(JSON.stringify(entry.body), "write only under project/");
+        const project = yield* rig.run(rig.owner, "artifact_commit", {
+          ref: id,
+          base: 0,
+          files: { "project/own.txt": "mine" },
+        });
+        assert.isTrue(project.ok, JSON.stringify(project.body));
+      }),
+    ),
+  );
+
+  it.effect("restores a typed artifact from an earlier version that holds a checkpoint", () =>
+    inRig((rig) =>
+      Effect.gen(function* () {
+        const made = yield* rig.ok(rig.owner, "artifact_create", { title: "Doc", type: "doc" });
+        const id = String(made.artifact.id);
+        const call = (tool: string, input: Record<string, unknown>) =>
+          rig.ok(rig.owner, tool, { ref: id, ...input });
+        yield* call("artifact_commit", { base: 0, files: { "project/doc.html": "<p>a</p>" } });
+        yield* call("artifact_doc_put", { path: "notes/a", data: { n: 1 } });
+        const first = yield* call("artifact_checkpoint", {});
+        yield* call("artifact_doc_put", { path: "notes/a", data: { n: 2 } });
+        const second = yield* call("artifact_checkpoint", {});
+        const from = Number(first.version.n);
+        const head = Number(second.version.n);
+        const restored = yield* rig.run(rig.owner, "artifact_commit", {
+          ref: id,
+          base: head,
+          from,
+          restoreDocs: true,
+        });
+        assert.isTrue(restored.ok, JSON.stringify(restored.body));
+        const a = yield* call("artifact_doc_get", { path: "notes/a" });
+        assert.deepEqual(a.doc.data, { n: 1 });
+        const plain = yield* rig.run(rig.owner, "artifact_commit", {
+          ref: id,
+          base: head + 1,
+          from: head - 1,
+        });
+        assert.isTrue(plain.ok, JSON.stringify(plain.body));
+      }),
+    ),
+  );
+
   it.effect("checks If-Match on documents", () =>
     inRig((rig) =>
       Effect.gen(function* () {

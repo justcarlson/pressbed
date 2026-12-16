@@ -29,6 +29,8 @@ const artifact = () => {
     hold: undefined as Deferred.Deferred<void> | undefined,
     /** Holds a read of the document open. */
     holdRead: undefined as Deferred.Deferred<void> | undefined,
+    /** Holds a read of the head info open. */
+    holdInfo: undefined as Deferred.Deferred<void> | undefined,
     /** Runs between a save and the rename that follows it. */
     beforeRename: undefined as (() => void) | undefined,
   };
@@ -41,11 +43,14 @@ const artifact = () => {
   };
   const bridge: DocBridge = {
     me: Effect.succeed({ canEdit: true }),
-    info: Effect.sync(() =>
-      knobs.failInfo
+    info: Effect.gen(function* info() {
+      if (knobs.holdInfo !== undefined) {
+        yield* Deferred.await(knobs.holdInfo);
+      }
+      return knobs.failInfo
         ? undefined
-        : { version: server.version, title: server.title, files: Array.from(server.files.keys()) },
-    ),
+        : { version: server.version, title: server.title, files: Array.from(server.files.keys()) };
+    }),
     read: (path) =>
       Effect.gen(function* read() {
         const body = server.files.get(path);
@@ -336,6 +341,35 @@ describe("taking their text while the page is still editable", () => {
       opened.session.resolve("theirs");
       yield* until(() => expect(opened.phase()).toBe("idle"));
       expect(body(opened)).toBe(text("theirs"));
+    }).pipe(Effect.scoped),
+  );
+});
+
+describe("taking their text while the head is still being read", () => {
+  it.effect("keeps a text typed while the head info is pending", () =>
+    Effect.gen(function* typing() {
+      const made = artifact();
+      const opened = yield* open(made);
+      type(opened, text("mine"));
+      made.commit({ [DOC_PATH]: text("theirs") });
+      yield* TestClock.adjust("800 millis");
+      yield* until(() => expect(opened.status()).toContain("project/doc-mine.html"));
+
+      made.knobs.holdInfo = yield* Deferred.make<void>();
+      opened.session.resolve("theirs");
+      yield* quiet;
+      type(opened, text("typed during the info"));
+      // The machine has the new text before the head comes back.
+      yield* TestClock.adjust("800 millis");
+      yield* Deferred.succeed(made.knobs.holdInfo, undefined);
+      made.knobs.holdInfo = undefined;
+      yield* quiet;
+
+      expect(opened.phase()).toBe("conflict");
+      expect(body(opened)).toBe(text("typed during the info"));
+      yield* until(() =>
+        expect(made.server.files.get("project/doc-mine.html")).toBe(text("typed during the info")),
+      );
     }).pipe(Effect.scoped),
   );
 });

@@ -89,9 +89,11 @@ const checkReady = (
       yield* db.tx(writeUserVersion(db, SCHEMA_VERSION, versions));
     }
     // One SQL check covers every doc row: none may lack a page object. A file, media or site
-    // draft has no page object: the content store probe below covers it.
+    // draft has no page object: the content store probe below covers it. The partial index holds
+    // only the rows that fail, so the check reads none when all is well. Both queries name their
+    // index: the planner would else pick the other partial index and scan every doc row.
     const unrecorded = yield* db.all<{ readonly one: number }>(
-      "SELECT 1 AS one FROM drafts WHERE COALESCE(kind, 'doc') = 'doc'" +
+      "SELECT 1 AS one FROM drafts INDEXED BY drafts_doc_unrecorded WHERE COALESCE(kind, 'doc') = 'doc'" +
         " AND (json_extract(doc, '$.currentObject') IS NULL" +
         " OR json_extract(doc, '$.currentObject') = '') LIMIT 1",
     );
@@ -100,7 +102,7 @@ const checkReady = (
     }
     // The disk probe is bounded: only the newest objects are stat-ed, so readiness stays O(1).
     const newest = yield* db.all<{ readonly path: string | null }>(
-      "SELECT json_extract(doc, '$.currentObject') AS path FROM drafts" +
+      "SELECT json_extract(doc, '$.currentObject') AS path FROM drafts INDEXED BY drafts_doc_updated" +
         ` WHERE COALESCE(kind, 'doc') = 'doc' ORDER BY updated_at DESC LIMIT ${READY_PROBE_LIMIT}`,
     );
     for (const object of newest) {

@@ -167,6 +167,11 @@ export const SCHEMA_STATEMENTS: Readonly<Record<number, ReadonlyArray<string>>> 
     "CREATE INDEX draft_grants_granted_by ON draft_grants (granted_by, created_at DESC)\n" +
       "  WHERE granted_by IS NOT NULL",
     "CREATE INDEX audit_events_target ON audit_events (event_type, target_id, id DESC)",
+    // Readiness: the doc rows with no page object (almost always none), and the newest doc rows.
+    "CREATE INDEX drafts_doc_unrecorded ON drafts (draft_id)\n" +
+      "  WHERE COALESCE(kind, 'doc') = 'doc' AND (json_extract(doc, '$.currentObject') IS NULL\n" +
+      "    OR json_extract(doc, '$.currentObject') = '')",
+    "CREATE INDEX drafts_doc_updated ON drafts (updated_at DESC) WHERE COALESCE(kind, 'doc') = 'doc'",
   ],
 };
 

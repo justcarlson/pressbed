@@ -160,40 +160,42 @@ describe("schema v6 migration", () => {
     assert.strictEqual(db.prepare("SELECT COUNT(*) AS n FROM artifact_state").get()?.["n"], 0);
   });
 
-  it.effect("opens a v5 folder through the Store and lands on v6 with its grants intact", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        yield* TestClock.setTime(FIXED_NOW);
-        const dir = yield* tempDir;
-        const file = join(dir, "pressbed.db");
-        const old = new DatabaseSync(file);
-        old.exec("PRAGMA journal_mode=WAL");
-        for (let step = 1; step <= 5; step += 1) {
-          for (const statement of SCHEMA_STATEMENTS[step] ?? []) {
-            old.exec(statement);
+  it.effect(
+    "opens a v5 folder through the Store, runs v6 and v7, and keeps its grants intact",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* TestClock.setTime(FIXED_NOW);
+          const dir = yield* tempDir;
+          const file = join(dir, "pressbed.db");
+          const old = new DatabaseSync(file);
+          old.exec("PRAGMA journal_mode=WAL");
+          for (let step = 1; step <= 5; step += 1) {
+            for (const statement of SCHEMA_STATEMENTS[step] ?? []) {
+              old.exec(statement);
+            }
           }
-        }
-        old.exec("PRAGMA user_version = 5");
-        grant(old, "d1", "keep@example.com", "editor");
-        old.close();
-        yield* Effect.gen(function* () {
-          const store = yield* Store;
-          return store.root;
-        }).pipe(Effect.provide(storeLayer(dir)));
-        const after = new DatabaseSync(file, { readOnly: true });
-        assert.strictEqual(
-          Number(Object.values(after.prepare("PRAGMA user_version").get() ?? {})[0]),
-          6,
-        );
-        assert.strictEqual(
-          after
-            .prepare("SELECT role FROM draft_grants WHERE principal_value = 'keep@example.com'")
-            .get()?.["role"],
-          "editor",
-        );
-        after.close();
-      }),
-    ),
+          old.exec("PRAGMA user_version = 5");
+          grant(old, "d1", "keep@example.com", "editor");
+          old.close();
+          yield* Effect.gen(function* () {
+            const store = yield* Store;
+            return store.root;
+          }).pipe(Effect.provide(storeLayer(dir)));
+          const after = new DatabaseSync(file, { readOnly: true });
+          assert.strictEqual(
+            Number(Object.values(after.prepare("PRAGMA user_version").get() ?? {})[0]),
+            7,
+          );
+          assert.strictEqual(
+            after
+              .prepare("SELECT role FROM draft_grants WHERE principal_value = 'keep@example.com'")
+              .get()?.["role"],
+            "editor",
+          );
+          after.close();
+        }),
+      ),
   );
 });
 

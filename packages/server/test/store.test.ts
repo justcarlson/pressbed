@@ -10,6 +10,7 @@ import { resolveDbPath } from "@pressbed/core/brand";
 import { FileSystemBlobStore } from "../src/store/blob-store-fs.ts";
 import { sha256Bytes } from "../src/store/blob-store.ts";
 import { AuthConfig } from "../src/store/rbac.ts";
+import { HITS_FROM, HITS_SQL, nameLike } from "../src/store/dashboard.ts";
 import { Store } from "../src/store/store.ts";
 import { compareText } from "../src/store/util.ts";
 import { auditCapture, BASE, FIXED_NOW, page, storeLayer, tempDir } from "./support/harness.ts";
@@ -720,6 +721,70 @@ describe("adjacent drafts", () => {
   );
 });
 
+describe("search query plans", () => {
+  const plan = (store: Store["Service"], sql: string, params: ReadonlyArray<string>) =>
+    Effect.map(
+      store.db.all<{ readonly detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, [...params]),
+      (rows) => rows.map((row) => row.detail),
+    );
+
+  it.effect("walks the hits first and finds each draft by its primary key", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const details = yield* plan(
+          store,
+          `${HITS_SQL}SELECT COUNT(*) AS n FROM ${HITS_FROM} WHERE d.deleted_at IS NULL`,
+          ['[["a",1]]'],
+        );
+        const hits = details.findIndex((detail) => /^SCAN h\b/u.test(detail));
+        const drafts = details.findIndex((detail) => /^SEARCH d USING .*draft_id=\?/u.test(detail));
+        assert.isAtLeast(hits, 0, details.join("\n"));
+        assert.isAbove(drafts, hits, details.join("\n"));
+        assert.isFalse(details.some((detail) => /^SCAN d\b/u.test(detail)));
+      }),
+    ),
+  );
+
+  it.effect("uses the trigram index for a plain word, and escapes only a wildcard word", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        const plain = nameLike("report");
+        assert.notInclude(plain.sql, "ESCAPE");
+        assert.strictEqual(plain.param, "%report%");
+        const details = yield* plan(
+          store,
+          `SELECT draft_id FROM asset_name_trigram WHERE ${plain.sql}`,
+          [plain.param],
+        );
+        assert.isTrue(
+          details.some((detail) => /asset_name_trigram VIRTUAL TABLE INDEX 0:L/u.test(detail)),
+          details.join("\n"),
+        );
+        const wild = nameLike("100%_a\\b");
+        assert.include(wild.sql, "ESCAPE");
+        assert.strictEqual(wild.param, "%100\\%\\_a\\\\b%");
+      }),
+    ),
+  );
+
+  it.effect("answers readiness from partial indexes, and still sees a missing page object", () =>
+    withStore((store) =>
+      Effect.gen(function* () {
+        yield* publish(store, "Plan", "<p>plan</p>");
+        const unrecorded = yield* plan(
+          store,
+          "SELECT 1 FROM drafts INDEXED BY drafts_doc_unrecorded WHERE COALESCE(kind, 'doc') = 'doc'" +
+            " AND (json_extract(doc, '$.currentObject') IS NULL" +
+            " OR json_extract(doc, '$.currentObject') = '') LIMIT 1",
+          [],
+        );
+        assert.isTrue(unrecorded.some((detail) => detail.includes("drafts_doc_unrecorded")));
+        yield* store.checkReady;
+      }),
+    ),
+  );
+});
+
 describe("hero index", () => {
   const cardImage = (state: Record<string, unknown>): Record<string, unknown> | null => {
     const drafts = state["drafts"] as ReadonlyArray<Record<string, unknown>>;
@@ -749,6 +814,43 @@ describe("hero index", () => {
         assert.strictEqual(again.updated, 0);
         const forced = yield* store.reindexHeroes({ force: true });
         assert.strictEqual(forced.scanned, 1);
+      }),
+    ),
+  );
+
+  it.effect("keeps revocation_epoch still through hero, version count and favorite writes", () =>
+    withStore((store, dir) =>
+      Effect.gen(function* () {
+        const created = yield* publish(
+          store,
+          "Epoch",
+          '<meta property="og:image" content="https://cdn.example.org/e.png"><p>one</p>',
+        );
+        const id = text(created["draftId"]);
+        const epoch = (): number => {
+          const db = new DatabaseSync(join(dir, "data", "pressbed.db"), { readOnly: true });
+          const row = db
+            .prepare("SELECT revocation_epoch AS e FROM drafts WHERE draft_id = ?")
+            .get(id);
+          db.close();
+          return Number(row?.["e"]);
+        };
+        const before = epoch();
+        unstamp(dir);
+        yield* store.reindexHeroes();
+        yield* store.reindexHeroes({ force: true });
+        yield* store.setFavorite("local", id, true);
+        yield* store.upsert({
+          html: page("Epoch", "<p>two</p>"),
+          filename: "epoch.html",
+          baseUrl: BASE,
+          draftId: id,
+        });
+        const db = new DatabaseSync(join(dir, "data", "pressbed.db"), { readOnly: true });
+        const row = db.prepare("SELECT version_count AS n FROM drafts WHERE draft_id = ?").get(id);
+        db.close();
+        assert.strictEqual(Number(row?.["n"]), 2);
+        assert.strictEqual(epoch(), before);
       }),
     ),
   );

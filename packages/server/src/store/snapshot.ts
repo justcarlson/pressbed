@@ -425,9 +425,9 @@ const cellOf = (value: unknown): Cell | undefined => {
 const readTable = (
   store: StoreShape,
   spec: TableSpec,
+  columns: ReadonlyArray<string> = spec.columns,
 ): Effect.Effect<typeof TableDump.Type, StorageError> =>
   Effect.gen(function* () {
-    const columns = spec.columns;
     const rows = yield* store.db.all<Record<string, unknown>>(
       `SELECT ${columns.join(", ")} FROM ${spec.name} ORDER BY ${spec.order}`,
     );
@@ -543,10 +543,20 @@ const missingContent = (
     (parts) => parts.flat(),
   );
 
-/** The target's table as a snapshot would hold it, so its digest is comparable with the source's. */
-const targetDigest = (store: StoreShape, spec: TableSpec): Effect.Effect<string, StorageError> =>
+/**
+ * The target's table as a snapshot of `schemaVersion` would hold it (an older snapshot has fewer
+ * columns), so its digest is comparable with the source's.
+ */
+const targetDigest = (
+  store: StoreShape,
+  spec: TableSpec,
+  schemaVersion: number,
+): Effect.Effect<string, StorageError> =>
   Effect.map(
-    Effect.flatMap(readTable(store, spec), (table) => logicalDraftRows(store, table)),
+    Effect.flatMap(
+      readTable(store, spec, columnsFor(spec, schemaVersion) ?? spec.columns),
+      (table) => logicalDraftRows(store, table),
+    ),
     tableDigest,
   );
 
@@ -558,6 +568,7 @@ export const verifyParity = (
   store: StoreShape,
   manifest: SnapshotManifest,
   contentBlobs: ReadonlyArray<ContentBlobEntry> = [],
+  schemaVersion: number = SCHEMA_VERSION,
 ): Effect.Effect<ParityReceipt, StorageError> =>
   Effect.gen(function* () {
     const tables: Array<TableParity> = yield* Effect.forEach(SNAPSHOT_TABLES, (spec) =>
@@ -565,7 +576,8 @@ export const verifyParity = (
         const actual = yield* countOf(store, spec.name);
         const expected = manifest.tables[spec.name] ?? spec.seedRows ?? 0;
         const expectedDigest = manifest.digests?.[spec.name] ?? null;
-        const actualDigest = expectedDigest === null ? null : yield* targetDigest(store, spec);
+        const actualDigest =
+          expectedDigest === null ? null : yield* targetDigest(store, spec, schemaVersion);
         return {
           table: spec.name,
           expected,
@@ -627,9 +639,9 @@ export const verifyParity = (
 /** The parity receipt of `target` against everything that `snapshot` says it holds. */
 export const computeParityReceipt = (
   target: StoreShape,
-  snapshot: Pick<Snapshot, "manifest" | "contentBlobs">,
+  snapshot: Pick<Snapshot, "manifest" | "contentBlobs"> & { readonly schemaVersion?: number },
 ): Effect.Effect<ParityReceipt, StorageError> =>
-  verifyParity(target, snapshot.manifest, snapshot.contentBlobs);
+  verifyParity(target, snapshot.manifest, snapshot.contentBlobs, snapshot.schemaVersion);
 
 const invalid = (message: string): InvalidInput => new InvalidInput({ message });
 
@@ -882,7 +894,9 @@ const importChecked = (
     if (snapshot.schemaVersion < SCHEMA_VERSION) {
       yield* store.db.tx(
         Effect.forEach(
-          (SCHEMA_STATEMENTS[SCHEMA_VERSION] ?? []).filter((sql) => sql.startsWith("UPDATE drafts")),
+          (SCHEMA_STATEMENTS[SCHEMA_VERSION] ?? []).filter((sql) =>
+            sql.startsWith("UPDATE drafts"),
+          ),
           (sql) => store.db.run(sql),
           { discard: true },
         ),

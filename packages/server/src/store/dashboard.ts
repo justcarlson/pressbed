@@ -264,6 +264,18 @@ interface HitRow {
 
 const MARK = "char(1), char(2), '...', 16";
 
+/**
+ * One file name word as a substring `LIKE` on the trigram index. An `ESCAPE` clause switches the
+ * trigram index off and scans every row, so only a word with a wildcard or backslash gets one.
+ */
+export const nameLike = (word: string): { readonly sql: string; readonly param: string } =>
+  /[\\%_]/u.test(word)
+    ? {
+        sql: "asset_name_trigram.filenames LIKE ? ESCAPE '\\'",
+        param: `%${word.replace(/[\\%_]/gu, "\\$&")}%`,
+      }
+    : { sql: "asset_name_trigram.filenames LIKE ?", param: `%${word}%` };
+
 /** Escape a snippet, then turn the match markers into `<mark>` tags (`safe_snippet`). */
 export const safeSnippet = (raw: string): string =>
   htmlEscape(raw).replaceAll("\u0001", "<mark>").replaceAll("\u0002", "</mark>");
@@ -322,11 +334,10 @@ export const searchFts = (
       ` ${rankOnly ? "''" : `snippet(asset_search, -1, ${MARK})`} AS s0` +
       " FROM asset_search JOIN drafts AS d ON d.draft_id = asset_search.draft_id" +
       ` WHERE asset_search MATCH ?${drafts}`;
-    // A name search is a substring search: LIKE on a trigram index, with the wildcards escaped.
     const nameBase =
       "SELECT asset_name_trigram.draft_id AS draft_id, 0 AS rank, '' AS s0" +
       " FROM asset_name_trigram JOIN drafts AS d ON d.draft_id = asset_name_trigram.draft_id" +
-      ` WHERE ${words.map(() => "asset_name_trigram.filenames LIKE ? ESCAPE '\\'").join(" AND ")}${drafts}`;
+      ` WHERE ${words.map((word) => nameLike(word).sql).join(" AND ")}${drafts}`;
     const queries: Array<{ readonly sql: string; readonly params: Array<Param> }> = [];
     const scope = (base: string, lead: Array<Param>): void => {
       if (draftIds === undefined) {
@@ -352,7 +363,7 @@ export const searchFts = (
     if (words.length > 0) {
       scope(
         nameBase,
-        words.map((word) => `%${word.replace(/[\\%_]/gu, "\\$&")}%`),
+        words.map((word) => nameLike(word).param),
       );
     }
     const searched = yield* Effect.forEach(queries, (query) =>
@@ -470,10 +481,15 @@ const KIND_SQL = "COALESCE(NULLIF(d.kind, ''), 'doc')";
 const OWN_SQL = "COALESCE(d.account_id, 'local') = ? AND d.deleted_at IS NULL";
 const LIVE_SQL = `${OWN_SQL} AND d.trashed_at IS NULL`;
 const ACTIVE_SQL = `d.trashed_at IS NULL AND d.archived_at IS NULL`;
-/** Search hits as a table of `id, rank`: one JSON parameter, joined to the drafts. */
-const HITS_SQL =
-  "WITH hits(id, rank) AS (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')" +
+/**
+ * Search hits as a table of `id, rank`: one JSON parameter, joined to the drafts. The CTE is
+ * materialized once and `HITS_FROM` makes it the outer loop, so each hit is one primary key lookup.
+ * Without that, SQLite may scan every draft and re-read the JSON for each (quadratic).
+ */
+export const HITS_SQL =
+  "WITH hits(id, rank) AS MATERIALIZED (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')" +
   " FROM json_each(?)) ";
+export const HITS_FROM = "hits h CROSS JOIN drafts d ON d.draft_id = h.id";
 
 type ArchiveScope = "only" | "any" | "none";
 
@@ -985,7 +1001,7 @@ export const queryDashboard = (
             params: [JSON.stringify(Array.from(hits, ([id, hit]) => [id, hit.rank]))],
           }
         : { sql: "", params: [] };
-      const from = ranked ? "hits h JOIN drafts d ON d.draft_id = h.id" : "drafts d";
+      const from = ranked ? HITS_FROM : "drafts d";
       const params = [...lead.params, ...where.params];
       const countRows = Effect.map(
         ctx.db.get<{ readonly n: number | bigint }>(

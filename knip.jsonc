@@ -25,6 +25,7 @@
         "src/artifacts/shell-bridge.ts",
         "src/artifacts/build.ts",
         "../editors/src/doc/entry.ts",
+        "../editors/src/sheet/entry.ts",
         "test/**/*.ts"
       ],
       "project": ["src/**/*.ts", "test/**/*.ts"]

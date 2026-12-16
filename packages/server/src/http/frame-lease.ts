@@ -490,6 +490,36 @@ export const renewFrame = (
   return same ? frameLeases.renew(jti, now) : undefined;
 };
 
+/**
+ * Renew a lease after the same live role check that every frame request makes. A reader who lost
+ * access (a revoked grant, a narrowed draft) gets no renewal, and the lease is removed at once.
+ * A passing renewal also brings the lease's epochs up to date.
+ */
+export const renewLiveFrame = (
+  ctx: Ctx,
+  jti: string,
+  draft: Doc,
+  identity: Who,
+  row: ArtifactRow,
+  now: number,
+): Effect.Effect<FrameLease | undefined, StoreError> =>
+  Effect.gen(function* () {
+    const draftId = String(draft["draftId"]);
+    const lease = renewFrame(jti, draftId, identity, now);
+    if (lease === undefined) {
+      return undefined;
+    }
+    const grants = (yield* ctx.shared.store.listGrants(draftId)).map(asGrant);
+    const role = draftRole(asIdentity(identity), draft, grants, ctx.shared.config.auth);
+    if (role === null || (ROLE_RANK[role] ?? 0) < 1) {
+      frameLeases.revoke(lease.jti);
+      return undefined;
+    }
+    lease.ep = row.revocationEpoch;
+    lease.ge = yield* rbacEpoch(ctx);
+    return lease;
+  });
+
 export interface FrameAuth {
   readonly claims: FrameClaims;
   readonly lease: FrameLease;

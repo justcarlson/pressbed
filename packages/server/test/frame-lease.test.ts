@@ -430,6 +430,43 @@ describe("frame lease over HTTP", () => {
       }),
     );
 
+    it.effect("refuses a renewal after the grant goes and drops the lease with it", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const id = yield* artifact(server, "page");
+        assert.strictEqual((yield* grant(server, id, "reader@example.test", "viewer")).status, 200);
+        const opened = yield* shell(server, id, READER, true);
+        const path = String(opened.frame?.path);
+        const renew = /data-renew="([^"]+)"/u.exec(opened.text)?.[1]?.replaceAll("&amp;", "&");
+        assert.isDefined(renew);
+        const renewal = () =>
+          api(server, `/f/${id}${renew}`, {
+            token: null,
+            proxy: true,
+            headers: {
+              ...READER,
+              "X-Pressbed-Frame": "renew",
+              "Sec-Fetch-Site": "same-origin",
+            },
+          });
+        assert.strictEqual((yield* renewal()).status, 200);
+
+        const revoked = yield* api(server, `/api/drafts/${id}/sharing/grants`, {
+          method: "DELETE",
+          json: { type: "email", value: "reader@example.test" },
+        });
+        assert.strictEqual(revoked.status, 200);
+        // The renewal itself ends the lease: no frame request came in between.
+        const refused = yield* renewal();
+        assert.strictEqual(refused.status, 404, JSON.stringify(refused.body));
+        assert.notStrictEqual(refused.body["ok"], true);
+        // A re-grant does not revive it: neither the renewal nor the old frame URL.
+        assert.strictEqual((yield* grant(server, id, "reader@example.test", "viewer")).status, 200);
+        assert.strictEqual((yield* renewal()).status, 404);
+        assert.strictEqual((yield* siteGet(server, path)).status, 404);
+      }),
+    );
+
     it.effect("keeps an unaffected editor lease through grant churn and refreshes its epochs", () =>
       Effect.gen(function* () {
         const server = yield* Server;

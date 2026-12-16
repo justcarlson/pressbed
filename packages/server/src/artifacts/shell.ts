@@ -13,13 +13,7 @@ import { DEFAULT_SITE_ENTRY } from "../store/sites.ts";
 import { asString, tokenUrlsafe } from "../store/util.ts";
 import type { Ctx, Early, Reply } from "../http/context.ts";
 import { ensureAssets } from "../http/artifact-site.ts";
-import {
-  artifactLive,
-  artifactRowOf,
-  issueFrame,
-  rbacEpoch,
-  renewFrame,
-} from "../http/frame-lease.ts";
+import { artifactLive, artifactRowOf, issueFrame, renewLiveFrame } from "../http/frame-lease.ts";
 import { html, json, jsonError } from "../http/reply.ts";
 import { draftViewer, gateDraft, nowSeconds, notFoundReply } from "../http/session.ts";
 import { auditView } from "../http/viewer.ts";
@@ -150,11 +144,12 @@ export const renewFrameLease = (
     const passive =
       ctx.listener.name === "proxy" && ctx.fromLoopback && fetchSite === "same-origin";
     const { identity } = yield* draftViewer(ctx, found, passive);
-    const lease = identity === undefined ? undefined : renewFrame(jti, draftId, identity, now);
+    const lease =
+      identity === undefined
+        ? undefined
+        : yield* renewLiveFrame(ctx, jti, found, identity, row, now);
     if (lease === undefined) {
       return jsonError(404, "Not found.");
     }
-    lease.ep = row.revocationEpoch;
-    lease.ge = yield* rbacEpoch(ctx);
     return json(200, { ok: true, expiresAt: new Date(lease.exp * 1000).toISOString() });
   });

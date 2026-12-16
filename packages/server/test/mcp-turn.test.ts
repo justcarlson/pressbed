@@ -474,14 +474,28 @@ describe("/mcp turn scope", () => {
               files: { "project/own.txt": "mine" },
             });
             assert.isFalse(failed(echoed), JSON.stringify(echoed.body));
-            // The base is a layer, not a copy source: the turn still cannot name it or another draft.
-            for (const source of [unrelated, base]) {
+            // Neither the base nor another draft is a copy source for the turn. Each copy lands in a
+            // valid `project/` path, and a full-scope key makes the same copy, so only the scope fails.
+            let head = 1;
+            for (const [entry, to] of [
+              [`project/exfil.json=${unrelated}:secret.json`, "project/exfil.json"],
+              [`project/exfil.txt=${base}:base.txt`, "project/exfil.txt"],
+            ] as const) {
               const stolen = yield* rig.call(turn, "artifact_commit", {
                 ref: layered,
-                base: 1,
-                copy: [`exfil.json=${source}:secret.json`],
+                base: head,
+                copy: [entry],
               });
               assert.isTrue(failed(stolen), JSON.stringify(stolen.body));
+              const allowed = yield* rig.call(rw, "artifact_commit", {
+                ref: layered,
+                base: head,
+                copy: [entry],
+              });
+              assert.isFalse(failed(allowed), JSON.stringify(allowed.body));
+              head += 1;
+              const landed = yield* rig.call(rw, "artifact_read_file", { ref: layered, path: to });
+              assert.isFalse(failed(landed), JSON.stringify(landed.body));
             }
             const direct = yield* rig.call(turn, "artifact_get", { ref: base });
             assert.isTrue(failed(direct), JSON.stringify(direct.body));

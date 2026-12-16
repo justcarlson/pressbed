@@ -75029,9 +75029,9 @@ var reindexHeroes = (ctx2, parsed, json2, base) => Effect_exports.gen(function* 
   if (json2) {
     emitJson(ctx2, reply);
   } else {
-    const count = (name) => Number(reply[name] ?? 0);
+    const count2 = (name) => Number(reply[name] ?? 0);
     ctx2.out(
-      `Scanned ${count("scanned")} drafts: ${count("updated")} updated, ${count("skipped")} skipped, ${count("remaining")} left.
+      `Scanned ${count2("scanned")} drafts: ${count2("updated")} updated, ${count2("skipped")} skipped, ${count2("remaining")} left.
 `
     );
   }

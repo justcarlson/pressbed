@@ -1,7 +1,7 @@
 /**
  * The artifact cartridge can be switched off, removed or destroyed without harm to the server:
  * a disabled or removed cartridge serves nothing and the routes fall through; `destroyed` deletes
- * the cartridge's rows and never a table, so the schema version stays 6.
+ * the cartridge's rows and never a table, so the schema version does not change.
  */
 /* oxlint-disable typescript/no-explicit-any -- capability results are read loosely in a test */
 import { assert, describe, it } from "@effect/vitest";
@@ -18,6 +18,7 @@ import {
 import type { HostCaller, HostEnv } from "../src/cartridges.ts";
 import { makeArtifactRoutes } from "../src/http/routes/artifacts.ts";
 import { AuthConfig } from "../src/store/rbac.ts";
+import { SCHEMA_VERSION } from "../src/store/schema.ts";
 import { Store } from "../src/store/store.ts";
 import { auditCapture, FIXED_NOW, storeLayer, tempDir } from "./support/harness.ts";
 
@@ -112,7 +113,7 @@ describe("artifact cartridge removal", () => {
     ),
   );
 
-  it.effect("deletes rows and no table when destroyed, and leaves the schema at version 6", () =>
+  it.effect("deletes rows and no table when destroyed, and leaves the schema version alone", () =>
     withEnv((env) =>
       Effect.gen(function* () {
         yield* seed(env);
@@ -130,7 +131,7 @@ describe("artifact cartridge removal", () => {
         const version = yield* env.store.db
           .get<{ readonly user_version: number | bigint }>("PRAGMA user_version")
           .pipe(Effect.orDie);
-        assert.strictEqual(Number(version?.user_version), 6);
+        assert.strictEqual(Number(version?.user_version), SCHEMA_VERSION);
         // The tables still work: an artifact made now keeps its documents.
         const again = yield* seed(env);
         const doc = yield* call(env, "artifact_doc_get", { ref: again, path: "notes/a" });

@@ -44,6 +44,33 @@ const Chunk = Schema.Struct({
 });
 const decodeChunk = Schema.decodeUnknownOption(Schema.fromJsonString(Chunk));
 
+/** The bytes of an empty chunk: every chunk is this plus its rows and the commas between them. */
+const EMPTY_CHUNK_BYTES = utf8Size(JSON.stringify({ v: 1, docs: [] }));
+
+/** Split documents into JSON chunks that are each at most `limit` bytes, wrapper and commas included. */
+export const chunkDocs = (
+  rows: ReadonlyArray<{ readonly path: string; readonly rev: number; readonly body: string }>,
+  limit: number = MAX_CHUNK_BYTES,
+): ReadonlyArray<string> => {
+  const chunks: Array<string> = [];
+  let current: Array<{ path: string; rev: number; body: string }> = [];
+  let bytes = EMPTY_CHUNK_BYTES;
+  for (const row of rows) {
+    const entry = { path: row.path, rev: row.rev, body: row.body };
+    const size = utf8Size(JSON.stringify(entry));
+    const added = (current.length > 0 ? 1 : 0) + size;
+    if (current.length > 0 && bytes + added > limit) {
+      chunks.push(JSON.stringify({ v: 1, docs: current }));
+      current = [];
+      bytes = EMPTY_CHUNK_BYTES;
+    }
+    bytes += (current.length > 0 ? 1 : 0) + size;
+    current.push(entry);
+  }
+  chunks.push(JSON.stringify({ v: 1, docs: current }));
+  return chunks;
+};
+
 const sha256Of = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
 const sameFiles = (
@@ -411,20 +438,7 @@ export const checkpoint = Effect.fn("artifact.checkpoint")(function* checkpoint(
     [artifact.id],
   );
 
-  const chunks: Array<string> = [];
-  let current: Array<{ path: string; rev: number; body: string }> = [];
-  let bytes = 0;
-  for (const row of rows) {
-    const size = utf8Size(JSON.stringify(row));
-    if (current.length > 0 && bytes + size > MAX_CHUNK_BYTES) {
-      chunks.push(JSON.stringify({ v: 1, docs: current }));
-      current = [];
-      bytes = 0;
-    }
-    current.push({ path: row.path, rev: row.rev, body: row.body });
-    bytes += size;
-  }
-  chunks.push(JSON.stringify({ v: 1, docs: current }));
+  const chunks = chunkDocs(rows);
 
   const files: Record<string, FileMeta> = Object.fromEntries(
     Object.entries(headVersion?.files ?? {}).filter(([path]) => !path.startsWith(SNAPSHOT_PREFIX)),

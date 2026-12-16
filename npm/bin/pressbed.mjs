@@ -68970,6 +68970,13 @@ var checkChat = (next, prev, judge) => {
   } else if (prev["host"] !== host || prev["owner"] !== owner || prev["title"] !== title2) {
     return shape("A chat's host, owner and title do not change.");
   }
+  const boundThread = textOf3(prev?.["thread"]);
+  if (boundThread !== void 0 && thread !== boundThread) {
+    return role("A chat's thread is bound once and does not change.");
+  }
+  if (boundThread === void 0 && thread !== void 0 && judge.thread !== void 0) {
+    return role("An agent thread cannot bind a chat to a thread.");
+  }
   const old = msgsOf(prev?.["msgs"]);
   if (!grows(msgs, old)) {
     return shape("Chat messages are append-only.");
@@ -68984,7 +68991,7 @@ var checkChat = (next, prev, judge) => {
       return shape(`A chat message has 1 to ${MAX_CHAT_TEXT} characters of text.`);
     }
     if (msg["agent"] === true) {
-      if (judge.thread === void 0 || judge.thread !== thread) {
+      if (judge.thread === void 0 || judge.thread !== boundThread) {
         return role("Only the chat's own agent thread writes agent messages.");
       }
       added.push({ by: textOf3(msg["by"]) ?? "agent", text: text2, time: judge.now, agent: true });
@@ -69095,7 +69102,7 @@ var docList = Effect_exports.fn("artifact.doc.list")(function* docList2(input) {
   const limit = Math.min(Math.max(input.limit ?? DEFAULT_LIST_LIMIT, 1), MAX_LIST_LIMIT);
   const id2 = access3.artifact.id;
   const rows = yield* host.sql.all(
-    `SELECT path, rev, body, size_bytes, updated_by, updated_at FROM artifact_docs
+    `SELECT path, rev, size_bytes, updated_by, updated_at FROM artifact_docs
      WHERE draft_id = ? AND substr(path, 1, ?) = ? ORDER BY path`,
     [id2, prefix.length, prefix]
   );
@@ -69274,6 +69281,26 @@ var Chunk2 = Schema_exports.Struct({
   docs: Schema_exports.Array(Schema_exports.Struct({ path: Schema_exports.String, body: Schema_exports.String }))
 });
 var decodeChunk = Schema_exports.decodeUnknownOption(Schema_exports.fromJsonString(Chunk2));
+var EMPTY_CHUNK_BYTES = utf8Size(JSON.stringify({ v: 1, docs: [] }));
+var chunkDocs = (rows, limit = MAX_CHUNK_BYTES) => {
+  const chunks3 = [];
+  let current = [];
+  let bytes2 = EMPTY_CHUNK_BYTES;
+  for (const row of rows) {
+    const entry = { path: row.path, rev: row.rev, body: row.body };
+    const size8 = utf8Size(JSON.stringify(entry));
+    const added = (current.length > 0 ? 1 : 0) + size8;
+    if (current.length > 0 && bytes2 + added > limit) {
+      chunks3.push(JSON.stringify({ v: 1, docs: current }));
+      current = [];
+      bytes2 = EMPTY_CHUNK_BYTES;
+    }
+    bytes2 += (current.length > 0 ? 1 : 0) + size8;
+    current.push(entry);
+  }
+  chunks3.push(JSON.stringify({ v: 1, docs: current }));
+  return chunks3;
+};
 var sha256Of = (bytes2) => createHash6("sha256").update(bytes2).digest("hex");
 var sameFiles = (left, right) => {
   const keys5 = Object.keys(left);
@@ -69544,20 +69571,7 @@ var checkpoint = Effect_exports.fn("artifact.checkpoint")(function* checkpoint2(
      ORDER BY path`,
     [artifact.id]
   );
-  const chunks3 = [];
-  let current = [];
-  let bytes2 = 0;
-  for (const row of rows) {
-    const size8 = utf8Size(JSON.stringify(row));
-    if (current.length > 0 && bytes2 + size8 > MAX_CHUNK_BYTES) {
-      chunks3.push(JSON.stringify({ v: 1, docs: current }));
-      current = [];
-      bytes2 = 0;
-    }
-    current.push({ path: row.path, rev: row.rev, body: row.body });
-    bytes2 += size8;
-  }
-  chunks3.push(JSON.stringify({ v: 1, docs: current }));
+  const chunks3 = chunkDocs(rows);
   const files = Object.fromEntries(
     Object.entries(headVersion?.files ?? {}).filter(([path]) => !path.startsWith(SNAPSHOT_PREFIX))
   );

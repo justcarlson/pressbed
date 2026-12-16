@@ -169,6 +169,10 @@ const withRig = <A, E>(dir: string, readOnly: boolean, body: (rig: Rig) => Effec
 
 const created = (reply: Rpc): string => String(reply.body.result.structuredContent.artifact.id);
 
+/** A JSON-RPC error or a tool result that carries `isError`. */
+const failed = (reply: Rpc): boolean =>
+  reply.status !== 200 || reply.body.error !== undefined || reply.body.result?.isError === true;
+
 const toolNames = (reply: Rpc): ReadonlyArray<string> =>
   (reply.body.result.tools as ReadonlyArray<{ readonly name: string }>)
     .map((tool) => tool.name)
@@ -340,6 +344,93 @@ describe("/mcp turn scope", () => {
             const unbound = yield* rig.principal("turn");
             const reply = yield* rig.call(unbound, "artifact_get", { ref });
             assert.strictEqual(reply.status, 404);
+          }),
+        );
+      }),
+    ),
+  );
+
+  it.effect("keeps a turn from copying another artifact's files into its own", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withRig(dir, false, (rig) =>
+          Effect.gen(function* () {
+            const rw = yield* rig.principal("rw");
+            const mine = created(yield* rig.call(rw, "artifact_create", { title: "Mine" }));
+            const other = created(yield* rig.call(rw, "artifact_create", { title: "Other" }));
+            const seeded = yield* rig.call(rw, "artifact_commit", {
+              ref: other,
+              files: { "secret.json": "{}" },
+            });
+            assert.isFalse(seeded.body.result.isError, JSON.stringify(seeded.body));
+            const turn = yield* rig.principal("turn", mine);
+            const stolen = yield* rig.call(turn, "artifact_commit", {
+              ref: mine,
+              copy: [`exfil.json=${other}:secret.json`],
+            });
+            assert.isTrue(failed(stolen), JSON.stringify(stolen.body));
+            const files = yield* rig.call(rw, "artifact_get", { ref: mine });
+            assert.notInclude(JSON.stringify(files.body), "exfil.json");
+            const read = yield* rig.call(rw, "artifact_read_file", {
+              ref: mine,
+              path: "exfil.json",
+            });
+            assert.isTrue(failed(read), JSON.stringify(read.body));
+            // The turn still writes its own artifact.
+            const own = yield* rig.call(turn, "artifact_commit", {
+              ref: mine,
+              files: { "a.txt": "a" },
+            });
+            assert.isFalse(own.body.result.isError, JSON.stringify(own.body));
+            // The same copy is fine for a full-scope key, so the turn scope is what stops it.
+            const allowed = yield* rig.call(rw, "artifact_commit", {
+              ref: mine,
+              base: 1,
+              copy: [`ok.json=${other}:secret.json`],
+            });
+            assert.isFalse(failed(allowed), JSON.stringify(allowed.body));
+          }),
+        );
+      }),
+    ),
+  );
+
+  it.effect("refuses a deleted or expired artifact on every key scope", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withRig(dir, false, (rig) =>
+          Effect.gen(function* () {
+            const rw = yield* rig.principal("rw");
+            const store = rig.shared.store;
+            for (const [key, stamp] of [
+              ["deletedAt", "2026-11-01T00:00:00Z"],
+              ["expiresAt", "2026-11-28T00:00:00Z"],
+            ] as const) {
+              const id = created(yield* rig.call(rw, "artifact_create", { title: key }));
+              const live = yield* rig.call(rw, "artifact_get", { ref: id });
+              assert.isFalse(live.body.result.isError);
+              yield* store.db
+                .run(`UPDATE drafts SET doc = json_set(doc, '$.${key}', ?) WHERE draft_id = ?`, [
+                  stamp,
+                  id,
+                ])
+                .pipe(Effect.orDie);
+              const turn = yield* rig.principal("turn", id);
+              for (const who of [rw, turn]) {
+                const read = yield* rig.call(who, "artifact_get", { ref: id });
+                assert.isTrue(failed(read), key);
+                const write = yield* rig.call(who, "artifact_doc_put", {
+                  ref: id,
+                  path: "n/a",
+                  data: {},
+                });
+                assert.isTrue(failed(write), key);
+              }
+            }
           }),
         );
       }),

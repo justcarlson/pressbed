@@ -154,5 +154,56 @@ describe("artifact HTTP routes", () => {
         assert.isDefined(id);
       }),
     );
+    it.effect("never shares an artifact by link", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const id = yield* create(server, { title: "Interactive" });
+        const sharing = yield* api(server, `/api/drafts/${id}/sharing`);
+        assert.strictEqual(sharing.status, 200, JSON.stringify(sharing.body));
+        assert.notInclude(sharing.body["allowedVisibilities"], "link");
+        const link = yield* api(server, `/api/drafts/${id}/sharing`, {
+          json: { visibility: "link" },
+        });
+        assert.strictEqual(link.status, 422, JSON.stringify(link.body));
+        const after = yield* api(server, `/api/a/${id}`);
+        assert.notInclude(["link"], after.body["artifact"].visibility);
+      }),
+    );
+
+    it.effect("answers 404 for a deleted artifact", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const id = yield* create(server, { title: "Gone" });
+        const removed = yield* api(server, `/api/drafts/${id}`, { method: "DELETE" });
+        assert.include([200, 204], removed.status, JSON.stringify(removed.body));
+        for (const tail of ["", "/v", "/d/notes/a"]) {
+          const read = yield* api(server, `/api/a/${id}${tail}`);
+          assert.strictEqual(read.status, 404, `GET ${tail}`);
+        }
+        const write = yield* api(server, `/api/a/${id}/d/notes/a`, {
+          method: "PUT",
+          json: { x: 1 },
+        });
+        assert.strictEqual(write.status, 404);
+      }),
+    );
+  });
+
+  it.layer(serverLayer({ env: { PRESSBED_MAX_VISIBILITY: "workspace" } }))("under a cap", (it) => {
+    it.effect("holds a create and an update to the server's maximum visibility", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const over = yield* api(server, "/api/a", {
+          json: { title: "Wide", visibility: "authenticated" },
+        });
+        assert.strictEqual(over.status, 422, JSON.stringify(over.body));
+        const id = yield* create(server, { title: "Fine", visibility: "workspace" });
+        const raised = yield* api(server, `/api/a/${id}`, {
+          method: "PATCH",
+          json: { visibility: "authenticated" },
+        });
+        assert.strictEqual(raised.status, 422, JSON.stringify(raised.body));
+      }),
+    );
   });
 });

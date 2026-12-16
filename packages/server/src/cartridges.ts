@@ -47,7 +47,17 @@ import { refreshRefCount } from "./store/assets.ts";
 import { blobKey } from "./store/blob-store.ts";
 import type { Db } from "./store/db.ts";
 import { draftIdOf, insertVersionRow, saveDraftRow } from "./store/drafts.ts";
-import { canComment, canEdit, canInteract, canView, draftRole, isOwner } from "./store/rbac.ts";
+import {
+  canComment,
+  canEdit,
+  canInteract,
+  canPublish,
+  canView,
+  draftRole,
+  isOwner,
+  publishWorkspaces,
+  VISIBILITY_RANK,
+} from "./store/rbac.ts";
 import type { AuthConfig, Grant, Identity } from "./store/rbac.ts";
 import { siteTypeOf } from "./store/sites.ts";
 import type { StoreShape } from "./store/store.ts";
@@ -59,6 +69,7 @@ import {
   isoFromMillis,
   newId,
   parseDoc,
+  truthy,
 } from "./store/util.ts";
 import type { Doc } from "./store/util.ts";
 
@@ -73,7 +84,16 @@ export interface HostEnv {
 export interface HostCaller {
   readonly identity: Identity & { readonly accountId: string };
   readonly thread?: string | undefined;
+  /** The key scope. A `turn` caller reaches the listed tools and `boundDraftId` only. */
+  readonly scope?: "ro" | "rw" | "turn" | undefined;
+  /** The one artifact a `turn` caller is bound to, as a draft id. */
+  readonly boundDraftId?: string | undefined;
 }
+
+/** A turn caller sees nothing but its own artifact, whatever a ref, copy source or list says. */
+const reaches = (caller: HostCaller, artifactId: string): boolean =>
+  caller.scope !== "turn" ||
+  (caller.boundDraftId !== undefined && caller.boundDraftId === artifactId);
 
 /** The cartridge for a disposition. A `disabled` or `removed` cartridge serves nothing. */
 export const artifactCartridge = (disposition: Disposition = "enabled") =>
@@ -139,8 +159,21 @@ const fromDoc = (
 const cappedVisibility = (draft: Doc, env: HostEnv): string => {
   const raw = asString(draft["visibility"]) ?? env.auth.defaultVisibility;
   const value = raw === "link" ? "authenticated" : raw;
-  const allowed = env.auth.allowedVisibilities();
-  return allowed.includes(value) ? value : (allowed.at(-1) ?? "private");
+  const allowed = interactiveVisibilities(env);
+  if (allowed.includes(value)) {
+    return value;
+  }
+  // A known level above the cap reads as the cap; an empty or unknown value reads as private.
+  return Object.hasOwn(VISIBILITY_RANK, value) ? (allowed.at(-1) ?? "private") : "private";
+};
+
+/** What an artifact may be shared as here: the server's levels without `link`. */
+const interactiveVisibilities = (env: HostEnv): ReadonlyArray<string> =>
+  env.auth.allowedVisibilities().filter((name) => name !== "link");
+
+const expired = (value: unknown, nowMs: number): boolean => {
+  const stamp = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return !Number.isNaN(stamp) && stamp <= nowMs;
 };
 
 const readColumns = (db: Db, draftId: string) =>
@@ -152,7 +185,14 @@ const readColumns = (db: Db, draftId: string) =>
 const findArtifact = (env: HostEnv, ref: string) =>
   Effect.gen(function* () {
     const draft = yield* env.store.resolveDraft(ref);
-    if (draft === undefined || draft["disabledAt"]) {
+    const nowMs = yield* Clock.currentTimeMillis;
+    // A disabled, deleted or expired artifact is gone for every caller of this surface.
+    if (
+      draft === undefined ||
+      truthy(draft["disabledAt"]) ||
+      truthy(draft["deletedAt"]) ||
+      expired(draft["expiresAt"], nowMs)
+    ) {
       return undefined;
     }
     const columns = yield* readColumns(env.store.db, draftIdOf(draft));
@@ -385,7 +425,7 @@ const filesOf = (env: HostEnv): HostService["files"] => {
 
 // --- Registry ----------------------------------------------------------------------------------
 
-const registryOf = (env: HostEnv): HostService["registry"] => {
+const registryOf = (env: HostEnv, caller: HostCaller): HostService["registry"] => {
   const { db } = env.store;
   const load = (id: string) =>
     Effect.gen(function* () {
@@ -394,7 +434,9 @@ const registryOf = (env: HostEnv): HostService["registry"] => {
     });
   return {
     find: (ref) =>
-      Effect.map(Effect.mapError(findArtifact(env, ref), fault), (found) => found?.artifact),
+      Effect.map(Effect.mapError(findArtifact(env, ref), fault), (found) =>
+        found !== undefined && reaches(caller, found.artifact.id) ? found.artifact : undefined,
+      ),
     create: (input) =>
       env.store.writeLock
         .withPermit(
@@ -411,12 +453,18 @@ const registryOf = (env: HostEnv): HostService["registry"] => {
               const fallback =
                 env.auth.defaultVisibility === "link" ? "workspace" : env.auth.defaultVisibility;
               const visibility = input.visibility ?? fallback;
-              if (!env.auth.allowedVisibilities().includes(visibility)) {
+              if (!interactiveVisibilities(env).includes(visibility)) {
                 return yield* new ArtifactLimit({
                   message: `Visibility "${visibility}" is above this server's maximum.`,
                 });
               }
+              // Under a configured policy the artifact lands in the first workspace the caller
+              // may publish to, as an upload does.
+              const workspace = env.auth.policy.configured
+                ? publishWorkspaces(caller.identity, env.auth)[0]
+                : undefined;
               const doc: Doc = {
+                ...(workspace === undefined ? {} : { workspace }),
                 draftId: id,
                 slug: null,
                 title: cleanText(input.title) ?? id,
@@ -455,6 +503,14 @@ const registryOf = (env: HostEnv): HostService["registry"] => {
           db.tx(
             Effect.gen(function* () {
               const { draft } = yield* load(id);
+              if (
+                patch.visibility !== undefined &&
+                !interactiveVisibilities(env).includes(patch.visibility)
+              ) {
+                return yield* new ArtifactLimit({
+                  message: `Visibility "${patch.visibility}" is above this server's maximum.`,
+                });
+              }
               const stamp = isoFromMillis(yield* Clock.currentTimeMillis);
               const next: Doc = {
                 ...draft,
@@ -473,7 +529,7 @@ const registryOf = (env: HostEnv): HostService["registry"] => {
             }),
           ),
         )
-        .pipe(Effect.mapError(() => fault())),
+        .pipe(Effect.mapError((error) => (error instanceof ArtifactLimit ? error : fault()))),
     remove: (id) =>
       Effect.gen(function* () {
         const { artifact } = yield* load(id);
@@ -491,13 +547,16 @@ const registryOf = (env: HostEnv): HostService["registry"] => {
 export const hostFor = (env: HostEnv, caller: HostCaller): HostService => ({
   sql: sqlOf(env.store.db),
   files: filesOf(env),
-  registry: registryOf(env),
+  registry: registryOf(env, caller),
   caller: { principal: caller.identity.accountId, thread: caller.thread },
   access: (ref) =>
     Effect.mapError(
       Effect.gen(function* () {
         const found = yield* findArtifact(env, ref);
-        return found === undefined ? undefined : yield* accessOf(env, caller, found);
+        // A turn token never sees another artifact: not as a ref, not as a `copy` source.
+        return found === undefined || !reaches(caller, found.artifact.id)
+          ? undefined
+          : yield* accessOf(env, caller, found);
       }),
       fault,
     ),
@@ -509,6 +568,9 @@ export const hostFor = (env: HostEnv, caller: HostCaller): HostService => ({
       );
       const seen: Array<Access> = [];
       for (const row of rows) {
+        if (!reaches(caller, row.draft_id)) {
+          continue;
+        }
         const found = yield* findArtifact(env, row.draft_id);
         const access = found === undefined ? undefined : yield* accessOf(env, caller, found);
         if (access !== undefined) {
@@ -525,21 +587,32 @@ export const hostFor = (env: HostEnv, caller: HostCaller): HostService => ({
  * Every cartridge call needs a signed-in caller. An anonymous caller reads as unauthenticated;
  * a caller from another account is never given a turn token's thread.
  */
-const authorizeFor = (caller: HostCaller | undefined) =>
+const authorizeFor = (env: HostEnv, caller: HostCaller | undefined) =>
   Layer.succeed(
     Authorize,
     Authorize.of({
-      authorize: ({ capabilityName }) =>
-        caller === undefined || caller.identity.accountId === "anonymous"
-          ? Effect.fail(AuthorizationDenied.refusal(capabilityName, "unauthenticated"))
-          : Effect.void,
+      authorize: ({ capabilityName }) => {
+        if (caller === undefined || caller.identity.accountId === "anonymous") {
+          return Effect.fail(AuthorizationDenied.refusal(capabilityName, "unauthenticated"));
+        }
+        // A turn token is decided first: the allow-list and a bound draft, nothing else.
+        if (caller.scope === "turn") {
+          return TURN_ALLOWED_TOOLS.has(capabilityName) && caller.boundDraftId !== undefined
+            ? Effect.void
+            : Effect.fail(AuthorizationDenied.refusal(capabilityName, "forbidden"));
+        }
+        // Creating an artifact is publishing: it needs the same right as an upload.
+        return capabilityName === "artifact_create" && !canPublish(caller.identity, env.auth)
+          ? Effect.fail(AuthorizationDenied.refusal(capabilityName, "forbidden"))
+          : Effect.void;
+      },
     }),
   );
 
 /** The layers a cartridge capability needs for one request. */
 export const cartridgeLayer = (env: HostEnv, caller: HostCaller | undefined) =>
   Layer.merge(
-    authorizeFor(caller),
+    authorizeFor(env, caller),
     caller === undefined
       ? Layer.empty
       : Layer.succeed(ArtifactHost, ArtifactHost.of(hostFor(env, caller))),

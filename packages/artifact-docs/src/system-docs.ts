@@ -163,6 +163,13 @@ export const checkChat = (
   } else if (prev["host"] !== host || prev["owner"] !== owner || prev["title"] !== title) {
     return shape("A chat's host, owner and title do not change.");
   }
+  const boundThread = textOf(prev?.["thread"]);
+  if (boundThread !== undefined && thread !== boundThread) {
+    return role("A chat's thread is bound once and does not change.");
+  }
+  if (boundThread === undefined && thread !== undefined && judge.thread !== undefined) {
+    return role("An agent thread cannot bind a chat to a thread.");
+  }
   const old = msgsOf(prev?.["msgs"]);
   if (!grows(msgs, old)) {
     return shape("Chat messages are append-only.");
@@ -177,7 +184,8 @@ export const checkChat = (
       return shape(`A chat message has 1 to ${MAX_CHAT_TEXT} characters of text.`);
     }
     if (msg["agent"] === true) {
-      if (judge.thread === undefined || judge.thread !== thread) {
+      // The thread that counts is the one stored before this write, never the one it sends.
+      if (judge.thread === undefined || judge.thread !== boundThread) {
         return role("Only the chat's own agent thread writes agent messages.");
       }
       added.push({ by: textOf(msg["by"]) ?? "agent", text, time: judge.now, agent: true });

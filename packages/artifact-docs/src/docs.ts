@@ -171,8 +171,8 @@ export const docList = Effect.fn("artifact.doc.list")(function* docList(input: {
   const prefix = input.prefix ?? "";
   const limit = Math.min(Math.max(input.limit ?? DEFAULT_LIST_LIMIT, 1), MAX_LIST_LIMIT);
   const id = access.artifact.id;
-  const rows = yield* host.sql.all<DocRow>(
-    `SELECT path, rev, body, size_bytes, updated_by, updated_at FROM artifact_docs
+  const rows = yield* host.sql.all<Omit<DocRow, "body">>(
+    `SELECT path, rev, size_bytes, updated_by, updated_at FROM artifact_docs
      WHERE draft_id = ? AND substr(path, 1, ?) = ? ORDER BY path`,
     [id, prefix.length, prefix],
   );

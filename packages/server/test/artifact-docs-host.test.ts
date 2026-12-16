@@ -10,7 +10,7 @@ import { TestClock } from "effect/testing";
 import { join } from "node:path";
 import { failureReply, runCapability, servedCapabilities } from "../src/cartridges.ts";
 import type { HostCaller, HostEnv } from "../src/cartridges.ts";
-import { AuthConfig } from "../src/store/rbac.ts";
+import { AuthConfig, RBACPolicy } from "../src/store/rbac.ts";
 import { Store } from "../src/store/store.ts";
 import { auditCapture, FIXED_NOW, storeLayer, tempDir } from "./support/harness.ts";
 
@@ -40,6 +40,7 @@ interface Rig {
   readonly run: (caller: HostCaller, name: string, input: unknown) => Effect.Effect<Outcome>;
   readonly ok: (caller: HostCaller, name: string, input: unknown) => Effect.Effect<any>;
   readonly create: () => Effect.Effect<string>;
+  readonly exec: (text: string, params: ReadonlyArray<string>) => Effect.Effect<unknown>;
   readonly rows: (
     text: string,
     params?: ReadonlyArray<string>,
@@ -50,6 +51,27 @@ const caller = (accountId: string, extra: Record<string, unknown> = {}): HostCal
   identity: { accountId, email: `${accountId}@example.test`, emailVerified: true, ...extra },
 });
 
+const runWith = (
+  env: HostEnv,
+  who: HostCaller,
+  name: string,
+  input: unknown,
+): Effect.Effect<Outcome> => {
+  const capability = CAPABILITIES.find((c) => c.contract.name === name);
+  if (capability === undefined) {
+    return Effect.die(`no capability ${name}`);
+  }
+  return runCapability(env, who, capability, input as never).pipe(
+    Effect.match({
+      onSuccess: (value): Outcome => ({ ok: true, value }),
+      onFailure: (error): Outcome => {
+        const reply = failureReply(error);
+        return { ok: false, status: reply.status, body: reply.body };
+      },
+    }),
+  );
+};
+
 const withRig = <A, E>(dir: string, body: (rig: Rig) => Effect.Effect<A, E>) =>
   Effect.gen(function* () {
     const capture = auditCapture();
@@ -57,21 +79,8 @@ const withRig = <A, E>(dir: string, body: (rig: Rig) => Effect.Effect<A, E>) =>
       const store = yield* Store;
       const env: HostEnv = { store, auth: new AuthConfig(), limits };
       const owner = caller("local");
-      const run = (who: HostCaller, name: string, input: unknown): Effect.Effect<Outcome> => {
-        const capability = CAPABILITIES.find((c) => c.contract.name === name);
-        if (capability === undefined) {
-          return Effect.die(`no capability ${name}`);
-        }
-        return runCapability(env, who, capability, input as never).pipe(
-          Effect.match({
-            onSuccess: (value): Outcome => ({ ok: true, value }),
-            onFailure: (error): Outcome => {
-              const reply = failureReply(error);
-              return { ok: false, status: reply.status, body: reply.body };
-            },
-          }),
-        );
-      };
+      const run = (who: HostCaller, name: string, input: unknown): Effect.Effect<Outcome> =>
+        runWith(env, who, name, input);
       const ok = (who: HostCaller, name: string, input: unknown) =>
         run(who, name, input).pipe(
           Effect.map((outcome) => {
@@ -97,6 +106,7 @@ const withRig = <A, E>(dir: string, body: (rig: Rig) => Effect.Effect<A, E>) =>
         run,
         ok,
         create,
+        exec: (text, params) => store.db.run(text, params as never).pipe(Effect.orDie),
         rows: (text, params = []) => store.db.all(text, params as never).pipe(Effect.orDie),
       });
     }).pipe(Effect.provide(storeLayer(join(dir, "data"), capture)));
@@ -429,6 +439,124 @@ describe("artifact cartridge host", () => {
           data: { text: "x".repeat(1024 * 1024 + 1) },
         });
         assert.strictEqual(big.status, 422);
+      }),
+    ),
+  );
+
+  it.effect("hides a deleted, disabled or expired artifact from every caller", () =>
+    inRig((rig) =>
+      Effect.gen(function* () {
+        const gone = [
+          ["deletedAt", "2026-11-01T00:00:00Z"],
+          ["disabledAt", "2026-11-01T00:00:00Z"],
+          ["expiresAt", "2026-11-28T00:00:00Z"],
+        ] as const;
+        for (const [column, stamp] of gone) {
+          const id = yield* rig.create();
+          yield* rig.ok(rig.owner, "artifact_get", { ref: id });
+          yield* rig.exec(
+            `UPDATE drafts SET doc = json_set(doc, '$.${column}', ?) WHERE draft_id = ?`,
+            [stamp, id],
+          );
+          for (const who of [rig.owner, rig.editor, rig.admin]) {
+            const read = yield* rig.run(who, "artifact_get", { ref: id });
+            assert.strictEqual(read.status, 404, `${column} get`);
+            const write = yield* rig.run(who, "artifact_commit", {
+              ref: id,
+              files: { "a.txt": "a" },
+            });
+            assert.strictEqual(write.status, 404, `${column} commit`);
+            const doc = yield* rig.run(who, "artifact_doc_put", {
+              ref: id,
+              path: "n/a",
+              data: {},
+            });
+            assert.strictEqual(doc.status, 404, `${column} doc`);
+          }
+          const listed = yield* rig.ok(rig.owner, "artifact_list", {});
+          assert.notInclude(
+            listed.artifacts.map((a: any) => a.id),
+            id,
+          );
+        }
+      }),
+    ),
+  );
+
+  it.effect("keeps an unexpired artifact readable", () =>
+    inRig((rig) =>
+      Effect.gen(function* () {
+        const id = yield* rig.create();
+        yield* rig.exec(
+          "UPDATE drafts SET doc = json_set(doc, '$.expiresAt', ?) WHERE draft_id = ?",
+          ["2026-12-30T00:00:00Z", id],
+        );
+        const read = yield* rig.run(rig.owner, "artifact_get", { ref: id });
+        assert.isTrue(read.ok);
+      }),
+    ),
+  );
+
+  it.effect("lets only a publisher create an artifact under a configured policy", () =>
+    inRig((rig) =>
+      Effect.gen(function* () {
+        const env: HostEnv = {
+          ...rig.env,
+          auth: new AuthConfig({
+            policy: RBACPolicy.fromEmails({ admins: ["boss@example.test"], viewers: [] }),
+          }),
+        };
+        const writer = caller("writer", { workspaces: { team: "editor" } });
+        const reader = caller("reader", { workspaces: { team: "viewer" } });
+        const unmatched = caller("guest", { workspaces: {} });
+        for (const who of [reader, unmatched]) {
+          const denied = yield* runWith(env, who, "artifact_create", { title: "No" });
+          assert.strictEqual(denied.status, 403);
+        }
+        const made = yield* runWith(env, writer, "artifact_create", { title: "Yes" });
+        assert.isTrue(made.ok, JSON.stringify(made.body));
+        const rows = yield* rig.rows(
+          "SELECT json_extract(doc, '$.workspace') AS workspace FROM drafts WHERE draft_id = ?",
+          [made.value.artifact.id],
+        );
+        assert.strictEqual(rows[0]?.workspace, "team");
+      }),
+    ),
+  );
+
+  it.effect("never offers the link level and honours the server's visibility cap", () =>
+    inRig((rig) =>
+      Effect.gen(function* () {
+        const capped: HostEnv = {
+          ...rig.env,
+          auth: new AuthConfig({ maxVisibility: "workspace" }),
+        };
+        const over = yield* runWith(capped, rig.owner, "artifact_create", {
+          title: "Wide",
+          visibility: "authenticated",
+        });
+        assert.strictEqual(over.status, 422);
+        const made = yield* runWith(capped, rig.owner, "artifact_create", {
+          title: "Fine",
+          visibility: "workspace",
+        });
+        assert.isTrue(made.ok, JSON.stringify(made.body));
+        const id = String(made.value.artifact.id);
+        const raise = yield* runWith(capped, rig.owner, "artifact_update", {
+          ref: id,
+          visibility: "authenticated",
+        });
+        assert.strictEqual(raise.status, 422);
+        // A stored level above the cap, or the retired `link`, reads as the cap or lower.
+        for (const stored of ["authenticated", "link", "", "bogus"]) {
+          yield* rig.exec(
+            "UPDATE drafts SET doc = json_set(doc, '$.visibility', ?) WHERE draft_id = ?",
+            [stored, id],
+          );
+          const read = yield* runWith(capped, rig.owner, "artifact_get", { ref: id });
+          assert.isTrue(read.ok);
+          assert.notInclude(["authenticated", "link"], read.value.artifact.visibility, stored);
+        }
       }),
     ),
   );

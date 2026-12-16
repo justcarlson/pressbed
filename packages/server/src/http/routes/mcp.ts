@@ -810,6 +810,8 @@ const runCartridgeTool = (
       identity: { ...identity, accountId },
       thread: str(principal.identity["threadId"]),
       // `who` carries the instance role and workspace roles that the access check reads.
+      scope: principal.scope,
+      boundDraftId: principal.draftId,
     };
     const run = Effect.result(executeMcpTool(hostEnv(ctx), caller, spec, args));
     // Every write is admitted by the fence, so a freeze waits for it and a fenced one never starts.

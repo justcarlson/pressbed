@@ -125,7 +125,10 @@ export interface ArtifactPatch {
 
 export interface Registry {
   readonly create: (input: NewArtifact) => Effect.Effect<Artifact, ArtifactFault | ArtifactLimit>;
-  readonly update: (id: string, patch: ArtifactPatch) => Effect.Effect<Artifact, ArtifactFault>;
+  readonly update: (
+    id: string,
+    patch: ArtifactPatch,
+  ) => Effect.Effect<Artifact, ArtifactFault | ArtifactLimit>;
   /** Remove the artifact row, its versions and its blobs' references. */
   readonly remove: (id: string) => Effect.Effect<void, ArtifactFault>;
   /** An artifact by id or slug, with no access check. For type layers. */

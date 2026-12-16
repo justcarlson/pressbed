@@ -291,6 +291,9 @@ importers:
       '@pressbed/export-static':
         specifier: workspace:*
         version: link:../export-static
+      '@pressbed/node':
+        specifier: workspace:*
+        version: link:../node
       '@pressbed/public-share':
         specifier: workspace:*
         version: link:../public-share
@@ -439,6 +442,21 @@ importers:
       '@pressbed/public-share':
         specifier: workspace:*
         version: link:../public-share
+
+  packages/node:
+    dependencies:
+      '@pressbed/core':
+        specifier: workspace:*
+        version: link:../core
+      '@xstate/effect':
+        specifier: 1.0.0-beta.5
+        version: 1.0.0-beta.5(effect@4.2.0)(xstate@6.0.0-beta.12)
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      xstate:
+        specifier: 6.0.0-beta.12
+        version: 6.0.0-beta.12
 
   packages/public-share:
     dependencies:

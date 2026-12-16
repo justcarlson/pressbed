@@ -11,6 +11,9 @@
  *   a heartbeat, reports a comment's or a chat's agent state, and asks for a turn token. It reads
  *   no draft, writes no document, and shares, deletes or ingests nothing.
  *
+ * - `turn`: one agent turn on one draft, from a signed turn token (never a stored key). See
+ *   `turnAllows`.
+ *
  * `GET /api/ingest/status` is the one ingest route that the `ro`, `rw` and `worker` scopes may
  * read. A `node` key and an unknown scope may not.
  *
@@ -80,6 +83,54 @@ const nodeAllows = (method: string, path: string): boolean =>
       artifactActionPath(path, "chat", "reply")));
 
 /**
+ * A turn token: one agent turn on one draft. The table lets it reach `/mcp` (whose tool list the
+ * cartridge host narrows) and the artifact routes that those tools mirror. The cartridge host
+ * still binds every call to the token's draft, so another draft is a 404 whatever this table says.
+ * The table keeps out what no turn needs: the artifact list, create, patch and delete, the
+ * checkpoint, the event streams, machines, keys, the turn-token route itself and every document
+ * under a system prefix such as `_comments` or `_chats`.
+ */
+const turnAllows = (method: string, path: string): boolean => {
+  if (method === "POST" && path === "/mcp") {
+    return true;
+  }
+  const parts = path.split("/");
+  if (parts[1] !== "api" || parts[2] !== "a" || parts[3] === undefined || parts[3] === "") {
+    return false;
+  }
+  const [head, second, third, ...more] = parts.slice(4);
+  const read = isRead(method);
+  if (head === undefined) {
+    return read;
+  }
+  if (head === "v") {
+    return second === undefined && (read || method === "POST");
+  }
+  if (head === "f") {
+    return read && second !== undefined;
+  }
+  if (head === "d") {
+    if (second === undefined) {
+      return read;
+    }
+    // A system document (`_comments/...`, `_chats/...`) has its own typed routes.
+    if ((unquoteStrict(second) ?? "_").startsWith("_")) {
+      return false;
+    }
+    return read || method === "PUT" || method === "PATCH";
+  }
+  if (head === "comments") {
+    return second === undefined
+      ? read
+      : method === "POST" && more.length === 0 && (third === "reply" || third === "resolve");
+  }
+  if (head === "chat") {
+    return method === "POST" && second !== undefined && third === "reply" && more.length === 0;
+  }
+  return false;
+};
+
+/**
  * A path the table can judge: it starts with a slash, has no empty or backslash segment, and every
  * segment decodes as strict UTF-8 into something that is not a dot-segment and holds no slash,
  * backslash or NUL. The route table matches the raw text, so a path that a later decode could turn
@@ -115,6 +166,9 @@ export const scopeAllows = (scope: string, method: string, path: string): boolea
   }
   if (scope === "node") {
     return nodeAllows(method, path);
+  }
+  if (scope === "turn") {
+    return turnAllows(method, path);
   }
   const known = scope === "rw" || scope === "ro" || scope === "worker";
   if (known && isRead(method) && path === "/api/ingest/status") {

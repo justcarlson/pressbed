@@ -212,6 +212,36 @@
       "description": "Widest visibility that an upload may ask for."
     },
     {
+      "name": "PRESSBED_NODE_T3_PROJECT_ID",
+      "legacy": "TAILPLAN_NODE_T3_PROJECT_ID",
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "T3 project id for the threads that the agent-delivery node launches. Default: a scratch workspace."
+    },
+    {
+      "name": "PRESSBED_NODE_T3_URL",
+      "legacy": "TAILPLAN_NODE_T3_URL",
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Loopback URL of the local T3 HTTP MCP server for the agent-delivery node. Default: `t3 mcp url --json`, else http://127.0.0.1:3773."
+    },
+    {
+      "name": "PRESSBED_NODE_TRIGGER_MIN_ROLE",
+      "legacy": "TAILPLAN_NODE_TRIGGER_MIN_ROLE",
+      "flag": null,
+      "scope": "cli",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Lowest collaboration role rank (3 to 6, or a role name) that starts a comment turn on the node. Default 4."
+    },
+    {
       "name": "PRESSBED_OIDC_ALLOW_PRIVATE_ISSUER",
       "legacy": "TAILPLAN_OIDC_ALLOW_PRIVATE_ISSUER",
       "flag": "oidc-allow-private-issuer",

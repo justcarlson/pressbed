@@ -198,41 +198,51 @@ Or set `PRESSBED_WORKER_TRANSCRIBE_CMD` to run a local program. Write `{input}` 
 Exit code 4 from that program means that the audio holds no speech.
 The worker never sends your Pressbed key to these endpoints.
 
+## Agent-delivery node
+
+`pressbed node` runs on a machine that has [T3](https://t3.codes). It follows the event stream with a `node` key. An editor can ask for the agent on a comment, or the owner can start a chat. The node then starts an idle T3 thread in `approval-required` mode. It mints a 15-minute turn token for that one thread and artifact, and sends the prompt. The agent never sees the node key.
+
+1. Create a key: `pressbed keys create node-1 --scope node`. Save it as `~/.config/pressbed-node/node.key` (mode 0600).
+2. Pair with T3: `pressbed node pair --base-url https://pressbed.example`. `pressbed node status` shows what the node will use.
+3. Install [`deploy/pressbed-node.service`](../deploy/pressbed-node.service) as a user unit. It keeps the key in a systemd credential and writes only under `~/.pressbed`.
+
+Only the node account's role on an artifact decides a comment turn. The default minimum is rank 4 (editor). Set `PRESSBED_NODE_TRIGGER_MIN_ROLE` to change it; no value below 3 is accepted. `PRESSBED_NODE_T3_URL` overrides the T3 URL, which must be loopback. `PRESSBED_NODE_T3_PROJECT_ID` names the T3 project that launched threads join; without it each thread starts in a scratch workspace. The `cli` adapter can only send to an existing thread, so a node that launches threads uses the default `http` adapter. The node reports `delivered` or `failed` through the typed comment and chat endpoints. It never writes raw documents.
+
 ## Environment reference
 
 `packages/core/env-contract.json` lists every supported `PRESSBED_*` variable, its CLI flag when one exists, and its legacy `TAILPLAN_*` alias.
 Secrets, email lists, `PRESSBED_READ_ONLY`, `PRESSBED_AUDIT_HMAC_KEY`, `PRESSBED_PREVIEW_RENDERER` and all `PRESSBED_PUBLIC_*` variables are environment-only.
 If both names hold different values, the server stops at start with a clear error.
 
-| Variable | Purpose |
-| --- | --- |
-| `PRESSBED_HOST`, `PRESSBED_PORT` | Main listener. Default `0.0.0.0` and `9127`. |
-| `PRESSBED_DATA_DIR` | Data folder. Default `/var/lib/tailplan` in the image. |
-| `PRESSBED_BASE_URL` | Public base URL, or `auto`. |
-| `PRESSBED_TOKEN`, `PRESSBED_TOKEN_FILE` | Upload token, as text or as a file. |
-| `PRESSBED_SESSION_SECRET`, `PRESSBED_SESSION_SECRET_FILE` | Cookie signing secret. Required for OIDC; derived from the token otherwise. |
-| `PRESSBED_ADMIN_EMAILS`, `PRESSBED_VIEWER_EMAILS` | Small-team roles by email. See [sign-in and roles](auth-oidc.md). |
-| `PRESSBED_RBAC_POLICY_FILE` | Full role policy file. Not with the email lists. |
-| `PRESSBED_OIDC_*` | OpenID Connect sign-in. See [sign-in and roles](auth-oidc.md). |
-| `PRESSBED_AUTH_MODES` | Sign-in modes: `oidc`, `api_key`, `tailscale`. |
-| `PRESSBED_VIEWER_AUTH_MODE` | `network`, `per-draft` or `session`. |
-| `PRESSBED_MAX_VISIBILITY` | Widest visibility that an upload may ask for. |
-| `PRESSBED_READ_ONLY` | Start with the write fence on. An admin can lift it. |
-| `PRESSBED_ALLOW_ANONYMOUS_UPLOADS` | Allow uploads with no key. |
-| `PRESSBED_UPLOAD_IP_LIMIT`, `PRESSBED_UPLOAD_KEY_LIMIT` | Uploads per minute per address and per key. |
-| `PRESSBED_PROXY_HOST`, `PRESSBED_PROXY_PORT` | Proxy listener behind Tailscale Serve. |
-| `PRESSBED_TRUST_TAILSCALE_IDENTITY`, `PRESSBED_TAILSCALE_VIEWER` | Tailscale identity trust and passive viewing. |
-| `PRESSBED_OWNER_LOGIN`, `PRESSBED_ALLOWED_LOGINS` | Owner login, and logins that may sign in. |
-| `PRESSBED_AUDIT_HMAC_KEY` | Key that signs actor hashes in the audit log. |
-| `PRESSBED_PUBLIC_*` | Internet links. See [public sharing](public-sharing.md). |
-| `PRESSBED_SITE_TITLE` | Name that pages show in the header and the tab title. Default `Pressbed`. |
-| `PRESSBED_ACCENT_PALETTE` | Accent colour of the pages: one of the 11 Pigment palette ids. Default: the built-in blue. Each user picks light, dark or system, and grid or list, in the page. |
-| `PRESSBED_WORKER_CONCURRENCY`, `PRESSBED_WORKER_POLL_MS`, `PRESSBED_WORKER_HEARTBEAT_MS` | Worker jobs at once (1 to 8, default 2), wait between empty claims (default 5000) and time between heartbeats (default 60000). CLI only. |
-| `PRESSBED_WORKER_ID` | Name that the worker sends when it claims a job. CLI only. |
-| `PRESSBED_WORKER_FFMPEG`, `PRESSBED_WORKER_FFPROBE`, `PRESSBED_WORKER_CHROMIUM` | Tool programs. Defaults: `ffmpeg`, `ffprobe`, and the first Chromium found. CLI only. |
-| `PRESSBED_WORKER_LLM_BASE_URL`, `PRESSBED_WORKER_LLM_MODEL`, `PRESSBED_WORKER_LLM_API_KEY` | Summary endpoint of the worker. Without a URL and a model, summaries are skipped. CLI only. |
-| `PRESSBED_WORKER_TRANSCRIBE_URL`, `PRESSBED_WORKER_TRANSCRIBE_MODEL`, `PRESSBED_WORKER_TRANSCRIBE_API_KEY` | Transcription endpoint of the worker. The model defaults to `whisper-1`. CLI only. |
-| `PRESSBED_WORKER_TRANSCRIBE_CMD` | Local transcriber. Use `{input}` for the audio path. CLI only. |
+| Variable                                                                                                   | Purpose                                                                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PRESSBED_HOST`, `PRESSBED_PORT`                                                                           | Main listener. Default `0.0.0.0` and `9127`.                                                                                                                     |
+| `PRESSBED_DATA_DIR`                                                                                        | Data folder. Default `/var/lib/tailplan` in the image.                                                                                                           |
+| `PRESSBED_BASE_URL`                                                                                        | Public base URL, or `auto`.                                                                                                                                      |
+| `PRESSBED_TOKEN`, `PRESSBED_TOKEN_FILE`                                                                    | Upload token, as text or as a file.                                                                                                                              |
+| `PRESSBED_SESSION_SECRET`, `PRESSBED_SESSION_SECRET_FILE`                                                  | Cookie signing secret. Required for OIDC; derived from the token otherwise.                                                                                      |
+| `PRESSBED_ADMIN_EMAILS`, `PRESSBED_VIEWER_EMAILS`                                                          | Small-team roles by email. See [sign-in and roles](auth-oidc.md).                                                                                                |
+| `PRESSBED_RBAC_POLICY_FILE`                                                                                | Full role policy file. Not with the email lists.                                                                                                                 |
+| `PRESSBED_OIDC_*`                                                                                          | OpenID Connect sign-in. See [sign-in and roles](auth-oidc.md).                                                                                                   |
+| `PRESSBED_AUTH_MODES`                                                                                      | Sign-in modes: `oidc`, `api_key`, `tailscale`.                                                                                                                   |
+| `PRESSBED_VIEWER_AUTH_MODE`                                                                                | `network`, `per-draft` or `session`.                                                                                                                             |
+| `PRESSBED_MAX_VISIBILITY`                                                                                  | Widest visibility that an upload may ask for.                                                                                                                    |
+| `PRESSBED_READ_ONLY`                                                                                       | Start with the write fence on. An admin can lift it.                                                                                                             |
+| `PRESSBED_ALLOW_ANONYMOUS_UPLOADS`                                                                         | Allow uploads with no key.                                                                                                                                       |
+| `PRESSBED_UPLOAD_IP_LIMIT`, `PRESSBED_UPLOAD_KEY_LIMIT`                                                    | Uploads per minute per address and per key.                                                                                                                      |
+| `PRESSBED_PROXY_HOST`, `PRESSBED_PROXY_PORT`                                                               | Proxy listener behind Tailscale Serve.                                                                                                                           |
+| `PRESSBED_TRUST_TAILSCALE_IDENTITY`, `PRESSBED_TAILSCALE_VIEWER`                                           | Tailscale identity trust and passive viewing.                                                                                                                    |
+| `PRESSBED_OWNER_LOGIN`, `PRESSBED_ALLOWED_LOGINS`                                                          | Owner login, and logins that may sign in.                                                                                                                        |
+| `PRESSBED_AUDIT_HMAC_KEY`                                                                                  | Key that signs actor hashes in the audit log.                                                                                                                    |
+| `PRESSBED_PUBLIC_*`                                                                                        | Internet links. See [public sharing](public-sharing.md).                                                                                                         |
+| `PRESSBED_SITE_TITLE`                                                                                      | Name that pages show in the header and the tab title. Default `Pressbed`.                                                                                        |
+| `PRESSBED_ACCENT_PALETTE`                                                                                  | Accent colour of the pages: one of the 11 Pigment palette ids. Default: the built-in blue. Each user picks light, dark or system, and grid or list, in the page. |
+| `PRESSBED_WORKER_CONCURRENCY`, `PRESSBED_WORKER_POLL_MS`, `PRESSBED_WORKER_HEARTBEAT_MS`                   | Worker jobs at once (1 to 8, default 2), wait between empty claims (default 5000) and time between heartbeats (default 60000). CLI only.                         |
+| `PRESSBED_WORKER_ID`                                                                                       | Name that the worker sends when it claims a job. CLI only.                                                                                                       |
+| `PRESSBED_WORKER_FFMPEG`, `PRESSBED_WORKER_FFPROBE`, `PRESSBED_WORKER_CHROMIUM`                            | Tool programs. Defaults: `ffmpeg`, `ffprobe`, and the first Chromium found. CLI only.                                                                            |
+| `PRESSBED_WORKER_LLM_BASE_URL`, `PRESSBED_WORKER_LLM_MODEL`, `PRESSBED_WORKER_LLM_API_KEY`                 | Summary endpoint of the worker. Without a URL and a model, summaries are skipped. CLI only.                                                                      |
+| `PRESSBED_WORKER_TRANSCRIBE_URL`, `PRESSBED_WORKER_TRANSCRIBE_MODEL`, `PRESSBED_WORKER_TRANSCRIBE_API_KEY` | Transcription endpoint of the worker. The model defaults to `whisper-1`. CLI only.                                                                               |
+| `PRESSBED_WORKER_TRANSCRIBE_CMD`                                                                           | Local transcriber. Use `{input}` for the audio path. CLI only.                                                                                                   |
 
 ## Backups and restore
 

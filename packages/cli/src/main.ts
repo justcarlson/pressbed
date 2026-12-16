@@ -8,16 +8,17 @@ import * as Stdio from "effect/Stdio";
 import { main as publicShareMain } from "@pressbed/public-share/cli";
 import { execute as uiExecute } from "@pressbed/ui/cli";
 import { artifactMain } from "./artifact.ts";
-import { CLI_VERSION, EXIT_OK, originOf } from "./base.ts";
-import type { Ctx } from "./base.ts";
+import { CLI_VERSION, EXIT_OK, emitFailure, originOf } from "./base.ts";
+import type { Ctx, Failure } from "./base.ts";
 import { connectMain, skillMain } from "./connect.ts";
 import { FILE_COMMANDS, filesMain } from "./files.ts";
 import { initMain } from "./init.ts";
 import { MANAGEMENT_COMMANDS, managementMain } from "./manage.ts";
 import { publicInitMain } from "./public-init.ts";
 import { siteMain } from "./site.ts";
+import { nodeMain } from "./node.ts";
 import { reindexMain, workerMain } from "./worker.ts";
-import { defaultBaseUrl, lookupApiKey } from "./state.ts";
+import { defaultBaseUrl, lookupApiKey, turnLock } from "./state.ts";
 import { UPLOAD_USAGE, uploadMain } from "./upload.ts";
 
 const PUBLIC_SHARE_COMMANDS: ReadonlySet<string> = new Set(
@@ -53,9 +54,12 @@ export const optionValue = (argv: ReadonlyArray<string>, name: string): string |
 type Env = Record<string, string | undefined>;
 
 /** Add the server and the key for a draft command to the environment, never to the arguments. */
-const draftEnv = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effect<Env> =>
+const draftEnv = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effect<Env, Failure> =>
   Effect.gen(function* () {
     const env: Env = { ...ctx.env };
+    // An agent turn runs on its turn token alone. An ambient key never reaches a turn, and a turn
+    // token that cannot be used stops the command: there is no fallback.
+    const turnToken = yield* turnLock(ctx);
     const flagUrl = optionValue(argv, "--base-url");
     const nonEmpty = (value: string | undefined): string | undefined =>
       value === undefined || value === "" ? undefined : value;
@@ -77,7 +81,10 @@ const draftEnv = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effect<Env> =>
     } else if (baseUrl !== undefined && envUrl === undefined) {
       env["PRESSBED_BASE_URL"] = baseUrl;
     }
-    if (
+    if (turnToken !== undefined) {
+      env["PRESSBED_API_KEY"] = turnToken;
+      delete env["TAILPLAN_API_KEY"];
+    } else if (
       nonEmpty(env["PRESSBED_API_KEY"]) === undefined &&
       nonEmpty(env["TAILPLAN_API_KEY"]) === undefined
     ) {
@@ -97,7 +104,10 @@ const publicShare = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effect<numbe
     return yield* Effect.promise(() =>
       publicShareMain(argv, env, { out: ctx.out, err: ctx.err, readStdin: ctx.stdin }),
     );
-  });
+  }).pipe(
+    // A turn token that cannot be used stops the command with its own message.
+    Effect.catch((problem) => Effect.succeed(emitFailure(ctx, argv.includes("--json"), problem))),
+  );
 
 /** Run the `ui` command in this process. It reads its arguments from the Stdio service. */
 const ui = (args: ReadonlyArray<string>): Effect.Effect<number> =>
@@ -113,7 +123,7 @@ const ui = (args: ReadonlyArray<string>): Effect.Effect<number> =>
   );
 
 const EPILOG =
-  "Commands: connect, init, skill, upload, put, get, site put, worker, reindex, check, download, share, favorite, unfavorite, tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, trash, restore, purge, publish-public, revoke-public, sweep-expired, open, export-capsule, list-public, public init, artifact, ui. Use COMMAND --help.\n";
+  "Commands: connect, init, skill, upload, put, get, site put, worker, node, reindex, check, download, share, favorite, unfavorite, tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, trash, restore, purge, publish-public, revoke-public, sweep-expired, open, export-capsule, list-public, public init, artifact, ui. Use COMMAND --help.\n";
 
 export const run = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effect<number> => {
   const first = argv[0];
@@ -121,13 +131,17 @@ export const run = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effect<number
   if (first === "ui") return ui(argv.slice(1));
   if (first === "artifact") {
     const rest = argv.slice(1);
-    return draftEnv(ctx, rest).pipe(Effect.flatMap((env) => artifactMain(ctx, env, rest)));
+    return draftEnv(ctx, rest).pipe(
+      Effect.flatMap((env) => artifactMain(ctx, env, rest)),
+      Effect.catch((problem) => Effect.succeed(emitFailure(ctx, rest.includes("--json"), problem))),
+    );
   }
   if (first === "connect") return connectMain(ctx, argv.slice(1));
   if (first !== undefined && FILE_COMMANDS.has(first)) return filesMain(ctx, argv);
   // Only `site put` is a command. A bare `site` stays a folder to upload, as it was before.
   if (first === "site" && argv[1] === "put") return siteMain(ctx, argv.slice(1));
   if (first === "worker") return workerMain(ctx, argv.slice(1));
+  if (first === "node") return nodeMain(ctx, argv.slice(1));
   if (first === "reindex") return reindexMain(ctx, argv.slice(1));
   if (first === "init") return initMain(ctx, argv.slice(1));
   if (first === "skill") return skillMain(ctx, argv.slice(1));

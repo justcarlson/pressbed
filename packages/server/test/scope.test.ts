@@ -150,6 +150,66 @@ describe("scopeAllows", () => {
     ]);
   });
 
+  // oxlint-disable-next-line vitest/expect-expect -- the assertions live in the `allowed` and `refused` helpers
+  it("turn: mcp and the artifact routes of one draft, nothing else", () => {
+    allowed("turn", [
+      ["POST", "/mcp"],
+      ["GET", "/api/a/abc"],
+      ["HEAD", "/api/a/abc"],
+      ["GET", "/api/a/abc/v"],
+      ["POST", "/api/a/abc/v"],
+      ["GET", "/api/a/abc/f/index.html"],
+      ["GET", "/api/a/abc/f/dir/page.html"],
+      ["GET", "/api/a/abc/d"],
+      ["GET", "/api/a/abc/d/todo/list"],
+      ["PUT", "/api/a/abc/d/todo/list"],
+      ["PATCH", "/api/a/abc/d/todo/list"],
+      ["GET", "/api/a/abc/comments"],
+      ["POST", "/api/a/abc/comments/c1/reply"],
+      ["POST", "/api/a/abc/comments/c1/resolve"],
+      ["POST", "/api/a/abc/chat/s1/reply"],
+    ]);
+    refused("turn", [
+      ["GET", "/mcp"],
+      ["GET", "/api/a"],
+      ["POST", "/api/a"],
+      ["PATCH", "/api/a/abc"],
+      ["DELETE", "/api/a/abc"],
+      ["POST", "/api/a/abc/checkpoint"],
+      ["POST", "/api/a/abc/turn-token"],
+      ["DELETE", "/api/a/abc/d/todo/list"],
+      ["PUT", "/api/a/abc/d"],
+      ["GET", "/api/a/abc/d/_chats/s1"],
+      ["GET", "/api/a/abc/d/%5Fchats/s1"],
+      ["PUT", "/api/a/abc/d/_comments/c1"],
+      ["PATCH", "/api/a/abc/d/_chats/s1"],
+      ["GET", "/api/a/abc/chat"],
+      ["GET", "/api/a/abc/chat/s1"],
+      ["POST", "/api/a/abc/chat"],
+      ["POST", "/api/a/abc/chat/s1/retry"],
+      ["POST", "/api/a/abc/comments"],
+      ["POST", "/api/a/abc/comments/c1/agent"],
+      ["DELETE", "/api/a/abc/comments/c1"],
+      ["POST", "/api/a/abc/comments/c1/reply/extra"],
+      ["GET", "/api/events"],
+      ["GET", "/api/events/poll"],
+      ["GET", "/api/machines"],
+      ["POST", "/api/machines/heartbeat"],
+      ["GET", "/api/me"],
+      ["GET", "/api/capabilities"],
+      ["GET", "/api/drafts"],
+      ["POST", "/api/api-keys"],
+      ["GET", "/api/ingest/status"],
+      ["GET", "/d/abc"],
+      ["GET", "/api/a/"],
+      ["GET", "/api/a//v"],
+    ]);
+  });
+
+  it("turn: a stored scope of that name is no more than a refused scope", () => {
+    assert.isFalse(scopeMaySignIn("turn"));
+  });
+
   it("refuses a path that a later decode could turn into another route", () => {
     const tricks = [
       "/api/a/abc/comments/..",

@@ -81,6 +81,13 @@ describe("sanitizeBoard (E41)", () => {
     "a{background:url(/api/secret)}",
     "a{background:url(../index.html)}",
     "a{background:url(//x.test/a.png)}",
+    // A decoded backslash starts an escape of its own (R2-1).
+    "@\\\\69 mport url(https://x.test/a.css);",
+    "a{background:u\\\\72 l(https://x.test/a.png)}",
+    'a{background:\\\\69 mage-set("https://x.test/a.png" 1x)}',
+    "@\\5c 69 mport url(https://x.test/a.css);",
+    "a{background:u\\5c 72 l(https://x.test/a.png)}",
+    "a{background:\\5c 5c 5c 69 mage-set(https://x.test/a.png 1x)}",
   ];
 
   for (const css of BYPASSES) {

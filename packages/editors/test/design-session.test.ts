@@ -551,6 +551,52 @@ describe("a redraw during a direct edit (R1-6)", () => {
   );
 });
 
+describe("a redraw that detaches the edited element (R2-2)", () => {
+  const edit = (opened: Open): HTMLElement => {
+    click(opened, "A.html");
+    const el = inside(opened, "A.html", "h1");
+    el.dispatchEvent(
+      new MouseEvent("dblclick", { bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(el.hasAttribute("contenteditable")).toBe(true);
+    return el;
+  };
+
+  it.effect("still reorders the boards", () =>
+    Effect.gen(function* reordering() {
+      const made = artifact();
+      const opened = yield* open(made);
+      const first = edit(opened);
+      made.commit({
+        "project/A.html": "<h1>Theirs</h1>",
+        [CANVAS_PATH]: canvasText({ ...CANVAS, order: ["B.html", "A.html"] }),
+      });
+      window.dispatchEvent(new CustomEvent(VERSION_EVENT, { detail: {} }));
+      yield* until(() => expect(project(opened).canvas.order).toEqual(["B.html", "A.html"]));
+      expect(first.isConnected).toBe(false);
+      const drawn = Array.from(opened.host.querySelectorAll(".board")).map((el) => el.textContent);
+      expect(drawn).toEqual(["B", "A"]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("still takes a pasted picture", () =>
+    Effect.gen(function* pasting() {
+      const made = artifact();
+      const opened = yield* open(made);
+      edit(opened).remove();
+      const event = new Event("paste", { bubbles: true });
+      const picture = new File([new Uint8Array([1])], "a.png", { type: "image/png" });
+      Object.defineProperty(event, "clipboardData", { value: { files: { item: () => picture } } });
+      document.dispatchEvent(event);
+      yield* until(() =>
+        expect(
+          made.writes.some((w) => Object.keys(w.files).some((p) => p.startsWith("project/img/"))),
+        ).toBe(true),
+      );
+    }).pipe(Effect.scoped),
+  );
+});
+
 describe("a name that is on every object (R1-5)", () => {
   it.effect("is not drawn, and the view stays a number", () =>
     Effect.gen(function* naming() {

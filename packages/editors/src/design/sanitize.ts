@@ -106,10 +106,12 @@ const VERBS = [/@import[^;]*;?/giu, /expression\s*\(|javascript:|-moz-binding|be
 
 /** CSS without the parts that load or run something. */
 export const cleanCss = (css: string): string => {
-  let current = unescapeCss(css);
-  // A word cut out can join its neighbours into the same word, so cut until nothing is left.
+  let current = css;
+  // A word cut out can join its neighbours into the same word, and a decoded `\\` or `\5c ` is a
+  // new backslash that starts a new escape, so decode and cut again until nothing changes.
   for (let round = 0; round < 16; round += 1) {
     const before = current;
+    current = unescapeCss(current).replace(/\\$/u, "");
     for (const verb of VERBS) {
       current = current.replace(verb, "");
     }

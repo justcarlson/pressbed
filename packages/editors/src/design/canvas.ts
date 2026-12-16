@@ -285,6 +285,8 @@ export const createDesignController = (host: HTMLElement, deps: CanvasDeps): Des
       boards.set(name, art);
       art.mount(project.files[name] ?? BLANK);
     }
+    // Board removal and `mount` can detach the element being edited, so look again before the reorder.
+    dropDetached();
     const key = project.canvas.order.join("\n");
     if (key !== orderKey) {
       orderKey = key;
@@ -301,6 +303,7 @@ export const createDesignController = (host: HTMLElement, deps: CanvasDeps): Des
         notes.delete(id);
       }
     }
+    dropDetached();
     for (const [id, note] of Object.entries(project.canvas.notes)) {
       noteElement(id, note);
     }
@@ -851,6 +854,7 @@ export const createDesignController = (host: HTMLElement, deps: CanvasDeps): Des
     }
   };
   const onPaste = (event: ClipboardEvent): void => {
+    dropDetached();
     if (canEdit && editing === undefined) {
       takeFiles(event.clipboardData?.files);
     }

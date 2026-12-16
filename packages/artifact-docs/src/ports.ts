@@ -59,6 +59,11 @@ export interface Caller {
   readonly principal: string;
   /** The agent thread that makes this call, when one does. */
   readonly thread?: string | undefined;
+  /**
+   * The key scope behind the call: `node` is a machine key, `turn` an agent's turn token, `ro` and
+   * `rw` read-only and full keys. A browser session has none.
+   */
+  readonly scope?: "ro" | "rw" | "turn" | "node" | undefined;
 }
 
 export interface FileMeta {
@@ -144,6 +149,8 @@ export interface HostService {
   readonly access: (ref: string) => Effect.Effect<Access | undefined, ArtifactFault>;
   /** The artifacts the caller may view. */
   readonly visible: Effect.Effect<ReadonlyArray<Access>, ArtifactFault>;
+  /** A server secret derived for one purpose, as hex. It never leaves the server. */
+  readonly kdf: (purpose: string) => string;
 }
 
 export class ArtifactHost extends Context.Service<ArtifactHost, HostService>()(

@@ -1,0 +1,20 @@
+{
+  "name": "@pressbed/comments",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pressbed comments cartridge: append-only, hash-chained and signed comment threads on artifacts",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./contracts": "./src/contracts.ts"
+  },
+  "dependencies": {
+    "@pressbed/artifact-docs": "workspace:*",
+    "@pressbed/capability": "workspace:*",
+    "effect": "4.2.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -8964,11 +8964,11 @@ var init_dateTime = __esm({
     };
     offsetSignRegExp = /\+|(?<![a-z\d])-|[ap]m-|\d:\D*\d+(?:\.\d+)?-/i;
     hasZone = (input) => {
-      const text2 = withoutComments(input).trimEnd();
-      if (text2.endsWith("]")) return true;
-      const firstNumber = text2.search(/\d/);
+      const text3 = withoutComments(input).trimEnd();
+      if (text3.endsWith("]")) return true;
+      const firstNumber = text3.search(/\d/);
       if (firstNumber === -1) return false;
-      const date = text2.slice(firstNumber);
+      const date = text3.slice(firstNumber);
       return offsetSignRegExp.test(date) || /(?:^|[^a-z])(?:z|gmt|utc?|[ecmp][sd]t)(?![a-z])/i.test(date);
     };
     minEpochMillis = -864e13 + 12 * 60 * 60 * 1e3;
@@ -9041,16 +9041,16 @@ var init_dateTime = __esm({
       fractionalSecondDigits: 3,
       hourCycle: "h23"
     };
-    zoneMakeIntl = (format10, resolvedId, id2 = resolvedId) => {
-      const cached4 = validZoneCache.get(id2);
+    zoneMakeIntl = (format10, resolvedId, id3 = resolvedId) => {
+      const cached4 = validZoneCache.get(id3);
       if (cached4 !== void 0) {
         return cached4;
       }
       const zone = Object.create(ProtoTimeZoneNamed);
-      zone.id = id2;
+      zone.id = id3;
       zone.resolvedId = resolvedId;
       zone.format = format10;
-      validZoneCache.set(id2, zone);
+      validZoneCache.set(id3, zone);
       return zone;
     };
     zoneMakeNamedUnsafe = (zoneId) => {
@@ -10100,8 +10100,8 @@ var init_Metric = __esm({
       id;
       description;
       attributes;
-      constructor(id2, description, attributes) {
-        this.id = id2;
+      constructor(id3, description, attributes) {
+        this.id = id3;
         this.description = description;
         this.attributes = attributes;
       }
@@ -13059,19 +13059,19 @@ var init_key = __esm({
     });
     exportRaw = async (subtle2, cryptoKey) => new Uint8Array(await subtle2.exportKey("raw", cryptoKey));
     toBytes2 = (module, key5, exportKey2) => suspend3(() => {
-      const stored = material(key5);
-      if (stored._tag === "Bytes") return succeed6(copyBytes2(stored.bytes));
-      if (!stored.cryptoKey.extractable) return notExtractable(module, "toBytes");
-      return runWithReference(module, "toBytes", key5.algorithm.name, (subtle2) => exportKey2(subtle2, stored.cryptoKey));
+      const stored2 = material(key5);
+      if (stored2._tag === "Bytes") return succeed6(copyBytes2(stored2.bytes));
+      if (!stored2.cryptoKey.extractable) return notExtractable(module, "toBytes");
+      return runWithReference(module, "toBytes", key5.algorithm.name, (subtle2) => exportKey2(subtle2, stored2.cryptoKey));
     });
     makeCache = (importKey) => {
       const cache2 = /* @__PURE__ */ new WeakMap();
       return async (subtle2, key5) => {
-        const stored = material(key5);
-        if (stored._tag === "CryptoKey") return stored.cryptoKey;
+        const stored2 = material(key5);
+        if (stored2._tag === "CryptoKey") return stored2.cryptoKey;
         let cryptoKey = cache2.get(key5);
         if (cryptoKey === void 0) {
-          cryptoKey = await importKey(subtle2, stored.bytes, key5.algorithm);
+          cryptoKey = await importKey(subtle2, stored2.bytes, key5.algorithm);
           cache2.set(key5, cryptoKey);
         }
         return cryptoKey;
@@ -13164,18 +13164,18 @@ var init_Aead = __esm({
       return void 0;
     };
     runImplementation = (method, implementation, key5, data, options3) => {
-      const stored = material(key5);
-      if (stored._tag !== "Bytes") {
+      const stored2 = material(key5);
+      if (stored2._tag !== "Bytes") {
         return fail9(method, new InvalidKey({
           description: `${key5.algorithm.name} keys must hold bytes`
         }));
       }
       const aad = options3.aad ?? new Uint8Array(0);
       if (method === "encrypt") {
-        return sync3(() => implementation.encrypt(stored.bytes, options3.nonce, data, aad));
+        return sync3(() => implementation.encrypt(stored2.bytes, options3.nonce, data, aad));
       }
       return suspend3(() => {
-        const plaintext = implementation.decrypt(stored.bytes, options3.nonce, data, aad);
+        const plaintext = implementation.decrypt(stored2.bytes, options3.nonce, data, aad);
         return plaintext === void 0 ? decryptionFailed() : succeed6(plaintext);
       });
     };
@@ -13336,12 +13336,12 @@ var init_asymmetric = __esm({
       "P-521": 66
     };
     checkLength = (length3, what) => (bytes2) => bytes2.length === length3 ? void 0 : `Expected a ${length3}-byte ${what}, not ${bytes2.length} bytes`;
-    checkSeedLength = (name, role2) => (bytes2) => {
+    checkSeedLength = (name, role) => (bytes2) => {
       if (bytes2.length === seedLength) return void 0;
-      if (role2 === "private" && bytes2.length === 64) {
+      if (role === "private" && bytes2.length === 64) {
         return `Expected the 32-byte ${name} seed, not the 64-byte seed\u2016public key form: pass its first 32 bytes`;
       }
-      return `Expected a ${seedLength}-byte ${name} ${role2} key, not ${bytes2.length} bytes`;
+      return `Expected a ${seedLength}-byte ${name} ${role} key, not ${bytes2.length} bytes`;
     };
     checkPoint = (curve) => (bytes2) => {
       const length3 = 1 + 2 * coordinateSizes[curve];
@@ -13377,7 +13377,7 @@ var init_asymmetric = __esm({
     };
     exportPrivate = async (subtle2, cryptoKey, spec2) => stripPrefix(await subtle2.exportKey("pkcs8", cryptoKey), spec2.seedPrefix, seedLength, `${spec2.name} private key was exported in an unexpected PKCS#8 form`);
     exportPublic = async (subtle2, cryptoKey, spec2) => stripPrefix(await subtle2.exportKey(spec2.publicFormat, cryptoKey), spec2.publicPrefix, spec2.publicLength, `${spec2.name} public key was exported in an unexpected SPKI form`);
-    exportKey = (subtle2, cryptoKey, spec2, role2) => role2 === "private" ? exportPrivate(subtle2, cryptoKey, spec2) : exportPublic(subtle2, cryptoKey, spec2);
+    exportKey = (subtle2, cryptoKey, spec2, role) => role === "private" ? exportPrivate(subtle2, cryptoKey, spec2) : exportPublic(subtle2, cryptoKey, spec2);
     toBytes5 = (family4, key5) => toBytes2(family4.module, key5, (subtle2, cryptoKey) => exportKey(subtle2, cryptoKey, family4.specOf(key5.algorithm), family4.isPrivateKey(key5) ? "private" : "public"));
   }
 });
@@ -13905,8 +13905,8 @@ var init_Mac = __esm({
       const hmac = options3.hmac;
       const hmacTag = (key5) => {
         if (hmac === void 0) return void 0;
-        const stored = material(key5);
-        return stored._tag === "Bytes" ? (data) => hmac(key5.algorithm.hash.name, stored.bytes, data) : void 0;
+        const stored2 = material(key5);
+        return stored2._tag === "Bytes" ? (data) => hmac(key5.algorithm.hash.name, stored2.bytes, data) : void 0;
       };
       return Mac.of({
         generateKey: (algorithm) => map8(random3.randomBytes(blockSizes[algorithm.hash.name]), (bytes2) => makeBytes(KeyProto3, algorithm, bytes2)),
@@ -14146,8 +14146,8 @@ var init_KeyFormat = __esm({
       jwk: ""
     };
     pemPattern = /^-----BEGIN ([A-Z0-9 ]+)-----\r?\n([A-Za-z0-9+/=\r\n]+)-----END ([A-Z0-9 ]+)-----$/;
-    fromPem = (label, text2) => {
-      const match10 = pemPattern.exec(text2.trim());
+    fromPem = (label, text3) => {
+      const match10 = pemPattern.exec(text3.trim());
       if (match10 === null || match10[1] !== label || match10[3] !== label) {
         return `Expected exactly one PEM block labelled ${label}`;
       }
@@ -14341,7 +14341,7 @@ ${lines2.join("\n")}
       }
       return out2;
     };
-    checkJwk = (data, algorithm, role2) => {
+    checkJwk = (data, algorithm, role) => {
       if (!isObject(data)) return "Expected a JWK object";
       const expected = joseOf(algorithm);
       if (data.kty !== void 0 && data.kty !== expected.kty) {
@@ -14353,7 +14353,7 @@ ${lines2.join("\n")}
       if (data.alg !== void 0 && !expected.algs.includes(data.alg)) {
         return `Expected a JWK with alg ${expected.algs.join(" or ")}, not ${String(data.alg)}`;
       }
-      switch (role2) {
+      switch (role) {
         case "public":
           if (data.d !== void 0) return "A public JWK cannot contain d";
           return pick2({
@@ -14374,14 +14374,14 @@ ${lines2.join("\n")}
           };
       }
     };
-    decodeAsymmetric = (method, role2, format10, algorithm, data) => suspend3(() => {
+    decodeAsymmetric = (method, role, format10, algorithm, data) => suspend3(() => {
       const family4 = familyOf(algorithm);
       if (family4 === void 0) return invalidKey2(method, "Expected an asymmetric algorithm");
       const spec2 = family4.specOf(algorithm);
       let input;
       if (format10._tag === "jwk") {
         if (algorithm._tag === "MlDsa") return unsupported(method, mlDsaJwk);
-        const checked = checkJwk(data, algorithm, role2);
+        const checked = checkJwk(data, algorithm, role);
         if (typeof checked === "string") return invalidKey2(method, checked);
         input = {
           format: "jwk",
@@ -14423,9 +14423,9 @@ ${lines2.join("\n")}
         };
       }
       return runWithReference("KeyFormat", method, algorithm.name, async (subtle2) => {
-        const usages = role2 === "private" ? spec2.privateUsages : spec2.publicUsages;
+        const usages = role === "private" ? spec2.privateUsages : spec2.publicUsages;
         const cryptoKey = input.format === "jwk" ? await subtle2.importKey("jwk", input.data, spec2.importParams, true, [...usages]) : await subtle2.importKey(input.format, input.data, spec2.importParams, true, [...usages]);
-        return makeBytes(role2 === "private" ? family4.privateKeyProto : family4.publicKeyProto, importedAlgorithm(algorithm, cryptoKey), await exportKey(subtle2, cryptoKey, spec2, role2));
+        return makeBytes(role === "private" ? family4.privateKeyProto : family4.publicKeyProto, importedAlgorithm(algorithm, cryptoKey), await exportKey(subtle2, cryptoKey, spec2, role));
       });
     });
     decodePublic = (format10, algorithm, data) => decodeAsymmetric("decodePublic", "public", format10, algorithm, data);
@@ -14440,25 +14440,25 @@ ${lines2.join("\n")}
     });
     encodeAsymmetric = (format10, key5, family4) => suspend3(() => {
       const spec2 = family4.specOf(key5.algorithm);
-      const role2 = family4.isPrivateKey(key5) ? "private" : "public";
-      const stored = material(key5);
-      if (stored._tag === "CryptoKey" && !stored.cryptoKey.extractable) {
+      const role = family4.isPrivateKey(key5) ? "private" : "public";
+      const stored2 = material(key5);
+      if (stored2._tag === "CryptoKey" && !stored2.cryptoKey.extractable) {
         return notExtractable("KeyFormat", "encode");
       }
       const target = format10._tag === "jwk" ? "jwk" : format10._tag === "spki" ? "spki" : "pkcs8";
       if (target === "jwk" && key5.algorithm._tag === "MlDsa") return unsupported("encode", mlDsaJwk);
-      if (stored._tag === "Bytes") {
-        if (target === "pkcs8" && role2 === "private") {
-          return succeed6(concat(spec2.seedPrefix, stored.bytes));
+      if (stored2._tag === "Bytes") {
+        if (target === "pkcs8" && role === "private") {
+          return succeed6(concat(spec2.seedPrefix, stored2.bytes));
         }
-        if (target === "spki" && role2 === "public" && spec2.publicFormat === "spki") {
-          return succeed6(concat(spec2.publicPrefix, stored.bytes));
+        if (target === "spki" && role === "public" && spec2.publicFormat === "spki") {
+          return succeed6(concat(spec2.publicPrefix, stored2.bytes));
         }
       }
       return runWithReference("KeyFormat", "encode", key5.algorithm.name, async (subtle2) => {
-        const cryptoKey = stored._tag === "CryptoKey" ? stored.cryptoKey : role2 === "private" ? await importPrivate(subtle2, stored.bytes, spec2, true) : await importPublic(subtle2, stored.bytes, spec2);
+        const cryptoKey = stored2._tag === "CryptoKey" ? stored2.cryptoKey : role === "private" ? await importPrivate(subtle2, stored2.bytes, spec2, true) : await importPublic(subtle2, stored2.bytes, spec2);
         if (target === "jwk") {
-          return pick2(await subtle2.exportKey("jwk", cryptoKey), role2 === "private" ? privateMembers : publicMembers);
+          return pick2(await subtle2.exportKey("jwk", cryptoKey), role === "private" ? privateMembers : publicMembers);
         }
         return new Uint8Array(await subtle2.exportKey(target, cryptoKey));
       });
@@ -15590,7 +15590,7 @@ var init_Cookies = __esm({
       if (parsed === void 0) {
         return self;
       }
-      const stored = self.slice();
+      const stored2 = self.slice();
       for (const cookie of cookies.cookies) {
         const scoped5 = scopeCookie(parsed, cookie, now2);
         if (scoped5 === void 0) {
@@ -15598,16 +15598,16 @@ var init_Cookies = __esm({
         }
         const domain = cookieDomain(scoped5);
         const path = cookiePath(scoped5);
-        const index2 = stored.findIndex((existing) => existing.name === scoped5.name && cookieDomain(existing) === domain && cookiePath(existing) === path);
+        const index2 = stored2.findIndex((existing) => existing.name === scoped5.name && cookieDomain(existing) === domain && cookiePath(existing) === path);
         if (scoped5.options.expires !== void 0 && scoped5.options.expires.getTime() <= now2) {
-          if (index2 !== -1) stored.splice(index2, 1);
+          if (index2 !== -1) stored2.splice(index2, 1);
         } else if (index2 === -1) {
-          stored.push(scoped5);
+          stored2.push(scoped5);
         } else {
-          stored[index2] = scoped5;
+          stored2[index2] = scoped5;
         }
       }
-      return stored;
+      return stored2;
     });
     toRequestCookieHeader = /* @__PURE__ */ dual(3, (self, url, now2) => {
       const parsed = parseUrl(url);
@@ -17713,8 +17713,8 @@ function literalToString(ast) {
   const literalAsString = globalThis.String(ast.literal);
   return replaceEncoding(ast, [new Link(new Literal(literalAsString), new Transformation(transform2(() => ast.literal), transform2(() => literalAsString)))]);
 }
-function hasCheck(checks, id2) {
-  return checks.some((check3) => check3.annotations?.representation?.id === id2 || check3._tag === "FilterGroup" && hasCheck(check3.checks, id2));
+function hasCheck(checks, id3) {
+  return checks.some((check3) => check3.annotations?.representation?.id === id3 || check3._tag === "FilterGroup" && hasCheck(check3.checks, id3));
 }
 function stepArray(s, item, exit3, i) {
   if (exit3._tag === "Failure") {
@@ -20678,8 +20678,8 @@ function runConverter(adapter, options3, use) {
   let rootUri = ROOT_URI;
   function convert(root2, sourcePath = [], targetPath = []) {
     if (sourcePath.length === 0 && options3?.trackIds) {
-      const id2 = isObject(root2) ? getResourceId(root2) : void 0;
-      rootUri = resolveResourceUri(id2, ROOT_URI) ?? ROOT_URI;
+      const id3 = isObject(root2) ? getResourceId(root2) : void 0;
+      rootUri = resolveResourceUri(id3, ROOT_URI) ?? ROOT_URI;
     }
     return loop2(root2, sourcePath, targetPath, {
       sourceRoot: [],
@@ -20712,9 +20712,9 @@ function runConverter(adapter, options3, use) {
     }
     if (!isObject(node)) return node;
     let currentResourceScope = resourceScope;
-    const id2 = getResourceId(node);
-    if (sourcePath.length > 0 && options3?.trackIds && createsResource(id2)) {
-      const uri = resolveResourceUri(id2, resourceScope.uri);
+    const id3 = getResourceId(node);
+    if (sourcePath.length > 0 && options3?.trackIds && createsResource(id3)) {
+      const uri = resolveResourceUri(id3, resourceScope.uri);
       if (uri !== void 0) {
         currentResourceScope = {
           parent: resourceScope,
@@ -20778,8 +20778,8 @@ function relocateReference(reference, targetPath) {
 function locationKey(resource, pointer) {
   return `${resource}\0${JSON.stringify(pointer)}`;
 }
-function createsResource(id2) {
-  return typeof id2 === "string" && id2.length > 0 && id2[0] !== "#";
+function createsResource(id3) {
+  return typeof id3 === "string" && id3.length > 0 && id3[0] !== "#";
 }
 function convertDocument(document, adapter, options3, definitionsPath) {
   return runConverter(adapter, {
@@ -20933,10 +20933,10 @@ function appendAllOf(out2, schema2) {
   else assignProperty(out2, "allOf", [schema2]);
 }
 function convertLegacyId(source, out2, targetKey, dialect) {
-  const id2 = source.$id;
+  const id3 = source.$id;
   const anchor2 = source.$anchor;
   if (anchor2 === void 0) {
-    if (id2 !== void 0) assignProperty(out2, targetKey, id2);
+    if (id3 !== void 0) assignProperty(out2, targetKey, id3);
     return;
   }
   if (typeof anchor2 !== "string" || !ANCHOR_REGEXP.test(anchor2)) {
@@ -20945,7 +20945,7 @@ function convertLegacyId(source, out2, targetKey, dialect) {
   if (!LEGACY_ID_FRAGMENT_REGEXP.test(anchor2)) {
     unsupported2("$anchor", dialect, "the anchor cannot be represented as a plain-name fragment identifier");
   }
-  if (id2 === void 0) {
+  if (id3 === void 0) {
     assignProperty(out2, targetKey, `#${anchor2}`);
   } else {
     unsupported2("$anchor", dialect, "it cannot be combined with the schema $id");
@@ -22692,8 +22692,8 @@ function stringTreeToXml(value3, options3) {
   const lines2 = [];
   recur2(rootName, value3, 0);
   return lines2.join(pretty2 ? "\n" : "");
-  function push(depth, text2) {
-    lines2.push(pretty2 ? indent.repeat(depth) + text2 : text2);
+  function push(depth, text3) {
+    lines2.push(pretty2 ? indent.repeat(depth) + text3 : text3);
   }
   function recur2(tagName, node, depth, originalNameForMeta) {
     const {
@@ -24429,8 +24429,8 @@ var init_Dns = __esm({
       return out2 + '"';
     };
     nameSpecials = [34, 36, 40, 41, 59, 64];
-    formatName = (text2) => {
-      const bytes2 = encoder4.encode(text2);
+    formatName = (text3) => {
+      const bytes2 = encoder4.encode(text3);
       let out2 = "";
       for (let i = 0; i < bytes2.length; i++) {
         const byte2 = bytes2[i];
@@ -34335,14 +34335,14 @@ var parseBraceSequence = (chars, start, end3, groups, depth) => {
     return void 0;
   }
   const parts2 = [];
-  let text2 = "";
+  let text3 = "";
   for (let i = start; i < end3; i++) {
     const group3 = groups.get(i);
     if (group3 === void 0) {
       if (chars[i] === "\\" && i + 1 < end3) {
-        text2 += chars[i++];
+        text3 += chars[i++];
       }
-      text2 += chars[i];
+      text3 += chars[i];
       continue;
     }
     const alternatives = [];
@@ -34355,15 +34355,15 @@ var parseBraceSequence = (chars, start, end3, groups, depth) => {
       alternatives.push(alternative);
       from = to + 1;
     }
-    if (text2 !== "") {
-      parts2.push(text2);
-      text2 = "";
+    if (text3 !== "") {
+      parts2.push(text3);
+      text3 = "";
     }
     parts2.push(alternatives);
     i = group3.close;
   }
-  if (text2 !== "") {
-    parts2.push(text2);
+  if (text3 !== "") {
+    parts2.push(text3);
   }
   return parts2;
 };
@@ -35939,7 +35939,7 @@ var display = (words2, options3) => {
   return joinWords(format10, words2.map((word, i) => isRedacted(word) ? "<redacted>" : escapeControlCharacters(quoteWord(format10, word, i === 0))));
 };
 var template = (strings, ...expressions) => {
-  const index2 = strings.findIndex((text2) => text2 === void 0);
+  const index2 = strings.findIndex((text3) => text3 === void 0);
   if (index2 !== -1) {
     return fail2(new CommandLineError({
       reason: "InvalidEscape",
@@ -36028,10 +36028,10 @@ var parseTemplate = (texts, values4) => {
     plain2 = true;
     braceDepth = 0;
   };
-  const scan4 = (text2) => {
-    for (let i = 0; i < text2.length; i++) {
-      const char = text2[i];
-      const next = text2[i + 1];
+  const scan4 = (text3) => {
+    for (let i = 0; i < text3.length; i++) {
+      const char = text3[i];
+      const next = text3[i + 1];
       if (quote3 === "'") {
         if (char === "'") quote3 = void 0;
         else word.push(char);
@@ -37261,10 +37261,10 @@ var Uint8Array3 = class extends Proto11 {
   /** Original text retained for adapters that can skip encoding. */
   text;
   _body;
-  constructor(body, contentType, contentLength, text2) {
+  constructor(body, contentType, contentLength, text3) {
     super();
     this._body = body;
-    this.text = text2;
+    this.text = text3;
     this.contentType = contentType;
     this.contentLength = contentLength;
   }
@@ -38175,8 +38175,8 @@ var WebHttpClientResponse = class extends Class2 {
     }));
   }
   get json() {
-    return flatMap6(this.text, (text2) => try_3({
-      try: () => text2 === "" ? null : JSON.parse(text2),
+    return flatMap6(this.text, (text3) => try_3({
+      try: () => text3 === "" ? null : JSON.parse(text3),
       catch: (cause) => new HttpClientError({
         reason: new DecodeError({
           request: this.request,
@@ -40143,12 +40143,12 @@ var readJson = (path, schema2, fallback, invalid6) => tryIfPresent(
   () => fail16("A state file could not be read.")
 ).pipe(
   Effect_exports.flatMap(
-    (text2) => text2 === void 0 ? Effect_exports.succeed(fallback) : Schema_exports.decodeUnknownEffect(schema2)(text2).pipe(Effect_exports.mapError(() => fail16(invalid6)))
+    (text3) => text3 === void 0 ? Effect_exports.succeed(fallback) : Schema_exports.decodeUnknownEffect(schema2)(text3).pipe(Effect_exports.mapError(() => fail16(invalid6)))
   )
 );
 var writeJson = (path, schema2, value3, what) => Schema_exports.encodeEffect(schema2)(value3).pipe(
   Effect_exports.mapError(() => fail16(`The ${what} could not be encoded.`)),
-  Effect_exports.flatMap((text2) => atomicWrite(path, `${text2}
+  Effect_exports.flatMap((text3) => atomicWrite(path, `${text3}
 `))
 );
 var readLedger = (dir2) => readJson(ledgerPath(dir2), LedgerJson, EMPTY_LEDGER, "The ledger is not valid.");
@@ -40316,7 +40316,7 @@ var loadConfig = (explicitPath, env = process.env) => {
     catch: () => fail17(`The config file ${path} cannot be read. Run keygen, then write the config.`)
   }).pipe(
     Effect_exports.flatMap(
-      (text2) => Schema_exports.decodeUnknownEffect(PublicConfigJson)(text2).pipe(
+      (text3) => Schema_exports.decodeUnknownEffect(PublicConfigJson)(text3).pipe(
         Effect_exports.mapError(() => fail17("The config file is not valid."))
       )
     ),
@@ -40386,16 +40386,16 @@ var toBytes12 = (source) => Uint8Array.from(source);
 var subtle = globalThis.crypto.subtle;
 var encoder6 = new TextEncoder();
 var decoder4 = new TextDecoder("utf-8", { fatal: true });
-var utf8 = (text2) => toBytes12(encoder6.encode(text2));
+var utf8 = (text3) => toBytes12(encoder6.encode(text3));
 var BASE64URL_RE2 = /^[A-Za-z0-9_-]*$/u;
 var b64urlEncode = (bytes2) => Buffer.from(bytes2).toString("base64url");
-var b64urlDecode = (text2) => BASE64URL_RE2.test(text2) && text2.length % 4 !== 1 ? toBytes12(Buffer.from(text2, "base64url")) : void 0;
+var b64urlDecode = (text3) => BASE64URL_RE2.test(text3) && text3.length % 4 !== 1 ? toBytes12(Buffer.from(text3, "base64url")) : void 0;
 var fail18 = (reason, message) => new CryptoError2({ reason, message });
 var required2 = (value3, error2) => Effect_exports.fromNullishOr(value3).pipe(Effect_exports.mapError(() => error2));
 var attempt2 = (run10, error2) => Effect_exports.tryPromise({ try: run10, catch: () => error2 });
 var attemptSync = (run10, error2) => Effect_exports.try({ try: run10, catch: () => error2 });
-var decodeB64 = (text2, what) => required2(b64urlDecode(text2), fail18("format", `${what} is not base64url.`));
-var decodeDocKey = (text2) => decodeB64(text2, "The document key").pipe(
+var decodeB64 = (text3, what) => required2(b64urlDecode(text3), fail18("format", `${what} is not base64url.`));
+var decodeDocKey = (text3) => decodeB64(text3, "The document key").pipe(
   Effect_exports.filterOrFail(
     (key5) => key5.length === 32,
     () => fail18("key", "The document key must be 32 bytes.")
@@ -40424,8 +40424,8 @@ ${PEM_FOOT}
   },
   fail18("key", "Ed25519 key generation failed.")
 );
-var privateKeyDer = (text2) => {
-  const trimmed = text2.trim();
+var privateKeyDer = (text3) => {
+  const trimmed = text3.trim();
   if (trimmed.startsWith(PEM_HEAD)) {
     if (!trimmed.endsWith(PEM_FOOT)) return void 0;
     const body = trimmed.slice(PEM_HEAD.length, trimmed.length - PEM_FOOT.length);
@@ -40435,8 +40435,8 @@ var privateKeyDer = (text2) => {
   const der = toBytes12(Buffer.from(trimmed.replace(/-/gu, "+").replace(/_/gu, "/"), "base64"));
   return der.length === 0 ? void 0 : der;
 };
-var importPrivateKey = (text2, extractable = false) => required2(
-  privateKeyDer(text2),
+var importPrivateKey = (text3, extractable = false) => required2(
+  privateKeyDer(text3),
   fail18("key", "The signing key is not a PKCS#8 PEM or base64 DER.")
 ).pipe(
   Effect_exports.flatMap(
@@ -40669,11 +40669,11 @@ var decryptEnvelope = (input) => Effect_exports.gen(function* () {
     fail18(reason, "The key or passphrase is wrong, or the data changed.")
   );
   const plaintext = yield* unpadAndDecompress(packed, envelope.padded);
-  const text2 = yield* attemptSync(
+  const text3 = yield* attemptSync(
     () => decoder4.decode(plaintext),
     fail18("format", "The archive is not UTF-8.")
   );
-  return yield* decodeArchive(text2).pipe(
+  return yield* decodeArchive(text3).pipe(
     Effect_exports.mapError(() => fail18("format", "The archive does not match pb-archive-v1."))
   );
 });
@@ -41111,8 +41111,8 @@ var CHAR_REMAP = (() => {
     remap[code] = code - 60;
   return remap;
 })();
-function exactKey(text2, nameStart, length3) {
-  return text2.charCodeAt(nameStart) << 25 | text2.charCodeAt(nameStart + 1) << 18 | text2.charCodeAt(nameStart + length3 - 2) << 11 | CHAR_REMAP[text2.charCodeAt(nameStart + length3 - 1)] << 5 | length3;
+function exactKey(text3, nameStart, length3) {
+  return text3.charCodeAt(nameStart) << 25 | text3.charCodeAt(nameStart + 1) << 18 | text3.charCodeAt(nameStart + length3 - 2) << 11 | CHAR_REMAP[text3.charCodeAt(nameStart + length3 - 1)] << 5 | length3;
 }
 function pairIndex(c0, c12) {
   return (c0 * 3 << 3 ^ c12) & PAIR_TABLE_SIZE - 1;
@@ -41218,20 +41218,20 @@ var htmlLengthBits = /* @__PURE__ */ (() => htmlDecode.lengthBits)();
 var htmlMiddles = /* @__PURE__ */ (() => htmlDecode.middles)();
 var htmlSlotValue = /* @__PURE__ */ (() => htmlDecode.slotValue)();
 var htmlValues = /* @__PURE__ */ (() => htmlDecode.values)();
-function findSlotHtml(text2, start, length3) {
-  const c0 = text2.charCodeAt(start);
-  const c12 = text2.charCodeAt(start + 1);
-  const c2 = text2.charCodeAt(start + length3 - 2);
-  const c3 = text2.charCodeAt(start + length3 - 1);
+function findSlotHtml(text3, start, length3) {
+  const c0 = text3.charCodeAt(start);
+  const c12 = text3.charCodeAt(start + 1);
+  const c2 = text3.charCodeAt(start + length3 - 2);
+  const c3 = text3.charCodeAt(start + length3 - 1);
   if ((c0 | c12 | c2 | c3) > 127)
     return -1;
   const key5 = c0 << 25 | c12 << 18 | c2 << 11 | CHAR_REMAP[c3] << 5 | length3;
   let slot = 2 * ((Math.imul(key5, BUCKET_HASH_1) >>> 16) * htmlBuckets >>> 16);
   for (let attempt4 = 0; ; attempt4++) {
-    if (htmlKeys[slot] === key5 && (length3 <= 4 || isMidMatchHtml(slot, text2, start, length3))) {
+    if (htmlKeys[slot] === key5 && (length3 <= 4 || isMidMatchHtml(slot, text3, start, length3))) {
       return slot;
     }
-    if (htmlKeys[slot + 1] === key5 && (length3 <= 4 || isMidMatchHtml(slot + 1, text2, start, length3))) {
+    if (htmlKeys[slot + 1] === key5 && (length3 <= 4 || isMidMatchHtml(slot + 1, text3, start, length3))) {
       return slot + 1;
     }
     if (attempt4 === 1)
@@ -41239,16 +41239,16 @@ function findSlotHtml(text2, start, length3) {
     slot = 2 * ((Math.imul(key5, BUCKET_HASH_2) >>> 16) * htmlBuckets >>> 16);
   }
 }
-function isMidMatchHtml(slot, text2, start, length3) {
+function isMidMatchHtml(slot, text3, start, length3) {
   let wordIndex = htmlSlotMidOff[slot];
   let index2 = start + 2;
   const end3 = start + length3 - 2;
   while (index2 + 1 < end3) {
-    if ((text2.charCodeAt(index2) | text2.charCodeAt(index2 + 1) << 16) !== htmlMiddles[wordIndex++])
+    if ((text3.charCodeAt(index2) | text3.charCodeAt(index2 + 1) << 16) !== htmlMiddles[wordIndex++])
       return false;
     index2 += 2;
   }
-  return index2 === end3 || text2.charCodeAt(index2) === (htmlMiddles[wordIndex] & 65535);
+  return index2 === end3 || text3.charCodeAt(index2) === (htmlMiddles[wordIndex] & 65535);
 }
 var numericDigits = /* @__PURE__ */ (() => {
   const digits = new Uint8Array(128).fill(255);
@@ -42633,12 +42633,12 @@ var Tokenizer = class {
    * the input's buffer, which would keep that buffer alive for as long as any attribute value or text cut from
    * it is; a concatenation is flattened into a buffer of its own when it is sliced.
    */
-  _flushRun(text2) {
-    if (this.runEnd === this.runStart && text2.length === 0) {
+  _flushRun(text3) {
+    if (this.runEnd === this.runStart && text3.length === 0) {
       return;
     }
     const slice2 = this.preprocessor.html.slice(this.runStart, this.runEnd);
-    const run10 = (slice2.length < 13 ? slice2 : ` ${slice2}`.slice(1)) + text2;
+    const run10 = (slice2.length < 13 ? slice2 : ` ${slice2}`.slice(1)) + text3;
     const token2 = this.currentToken;
     this.runStart = this.runEnd;
     if (token2 === null) {
@@ -42668,19 +42668,19 @@ var Tokenizer = class {
    * Extend the pending run by `text`, the input that ends `cpOffset` code points after the current one, or flush
    * the run and append `text` where the input differs (a NUL replacement, a decoded reference, a dropped chunk).
    */
-  _extendRunWith(text2, cpOffset) {
+  _extendRunWith(text3, cpOffset) {
     const { preprocessor } = this;
-    const start = preprocessor.codePointStart + 1 + cpOffset - text2.length;
-    if (start >= 0 && preprocessor.html.startsWith(text2, start)) {
+    const start = preprocessor.codePointStart + 1 + cpOffset - text3.length;
+    if (start >= 0 && preprocessor.html.startsWith(text3, start)) {
       if (start !== this.runEnd) {
         this._flushRun("");
         this.runStart = start;
       }
     } else {
-      this._flushRun(text2);
-      this.runStart = start + text2.length;
+      this._flushRun(text3);
+      this.runStart = start + text3.length;
     }
-    this.runEnd = start + text2.length;
+    this.runEnd = start + text3.length;
   }
   //Token emission
   prepareToken(ct) {
@@ -45874,24 +45874,24 @@ var defaultTreeAdapter = {
       node.parentNode = null;
     }
   },
-  insertText(parentNode, text2) {
+  insertText(parentNode, text3) {
     if (parentNode.childNodes.length > 0) {
       const prevNode = parentNode.childNodes[parentNode.childNodes.length - 1];
       if (defaultTreeAdapter.isTextNode(prevNode)) {
-        prevNode.value += text2;
+        prevNode.value += text3;
         return;
       }
     }
-    defaultTreeAdapter.appendChild(parentNode, defaultTreeAdapter.createTextNode(text2));
+    defaultTreeAdapter.appendChild(parentNode, defaultTreeAdapter.createTextNode(text3));
   },
-  insertTextBefore(parentNode, text2, referenceNode) {
+  insertTextBefore(parentNode, text3, referenceNode) {
     const { childNodes } = parentNode;
     const referenceIdx = childNodes[childNodes.length - 1] === referenceNode ? childNodes.length - 1 : childNodes.indexOf(referenceNode);
     const prevNode = childNodes[referenceIdx - 1];
     if (prevNode && defaultTreeAdapter.isTextNode(prevNode)) {
-      prevNode.value += text2;
+      prevNode.value += text3;
     } else {
-      defaultTreeAdapter.insertBefore(parentNode, defaultTreeAdapter.createTextNode(text2), referenceNode);
+      defaultTreeAdapter.insertBefore(parentNode, defaultTreeAdapter.createTextNode(text3), referenceNode);
     }
   },
   /**
@@ -46936,9 +46936,9 @@ var Parser = class {
   }
   //Special elements
   /** @protected */
-  _isSpecialElement(element, id2) {
+  _isSpecialElement(element, id3) {
     const ns = this.treeAdapter.getNamespaceURI(element);
-    return SPECIAL_ELEMENTS[ns].has(id2);
+    return SPECIAL_ELEMENTS[ns].has(id3);
   }
   /** @internal */
   onCharacter(token2) {
@@ -49584,10 +49584,10 @@ var pyMod = (x, y) => {
 };
 var fmtFixed = (value3, digits) => {
   const rounded = pyRoundN(value3, digits);
-  const text2 = Math.abs(rounded).toFixed(digits);
-  return rounded < 0 || Object.is(rounded, -0) ? `-${text2}` : text2;
+  const text3 = Math.abs(rounded).toFixed(digits);
+  return rounded < 0 || Object.is(rounded, -0) ? `-${text3}` : text3;
 };
-var stripZeros = (text2) => text2.includes(".") ? text2.replace(/0+$/, "").replace(/\.$/, "") : text2;
+var stripZeros = (text3) => text3.includes(".") ? text3.replace(/0+$/, "").replace(/\.$/, "") : text3;
 var fmtG = (value3) => {
   if (value3 === 0) return Object.is(value3, -0) ? "-0" : "0";
   if (!Number.isFinite(value3)) return Number.isNaN(value3) ? "nan" : value3 < 0 ? "-inf" : "inf";
@@ -49649,12 +49649,12 @@ var copysign = (magnitude, sign2) => {
 };
 var degrees = (radians2) => radians2 * (180 / Math.PI);
 var radians = (deg) => deg * (Math.PI / 180);
-var htmlEscape = (text2) => text2.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
+var htmlEscape = (text3) => text3.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#x27;");
 var PY_SPACE = "\\t\\n\\v\\f\\r\\u001c-\\u001f \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
 var SPACE_ONE = new RegExp(`^[${PY_SPACE}]$`, "u");
 var SPACE_EDGES = new RegExp(`^[${PY_SPACE}]+|[${PY_SPACE}]+$`, "gu");
 var isSpaceChar = (ch) => SPACE_ONE.test(ch);
-var pyStrip = (text2) => text2.replace(SPACE_EDGES, "");
+var pyStrip = (text3) => text3.replace(SPACE_EDGES, "");
 
 // packages/ui/src/color/solve.ts
 var LIGHT = "light";
@@ -49676,12 +49676,12 @@ var linearToSrgb = (c) => c <= 31308e-7 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.
 var isHex = (value3) => Predicate_exports.isString(value3) && HEX_RE.test(value3);
 var parseHex = (value3) => {
   const stripped = pyStrip(value3).replace(/^#+/, "");
-  const text2 = stripped.length === 3 ? [...stripped].map((ch) => ch + ch).join("") : stripped;
-  if (text2.length !== 6 || !HEX_DIGITS.test(text2)) return Option_exports.none();
+  const text3 = stripped.length === 3 ? [...stripped].map((ch) => ch + ch).join("") : stripped;
+  if (text3.length !== 6 || !HEX_DIGITS.test(text3)) return Option_exports.none();
   return Option_exports.some([
-    Number.parseInt(text2.slice(0, 2), 16) / 255,
-    Number.parseInt(text2.slice(2, 4), 16) / 255,
-    Number.parseInt(text2.slice(4, 6), 16) / 255
+    Number.parseInt(text3.slice(0, 2), 16) / 255,
+    Number.parseInt(text3.slice(2, 4), 16) / 255,
+    Number.parseInt(text3.slice(4, 6), 16) / 255
   ]);
 };
 var NAN_RGB = [Number.NaN, Number.NaN, Number.NaN];
@@ -50327,7 +50327,7 @@ var replaceCharref = (body) => {
   return `&${body}`;
 };
 var CHARREF = /&(#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[^\t\n\f <&#;]{1,32};?)/gu;
-var unescape = (text2) => text2.includes("&") ? text2.replace(CHARREF, (_all, body) => replaceCharref(body)) : text2;
+var unescape = (text3) => text3.includes("&") ? text3.replace(CHARREF, (_all, body) => replaceCharref(body)) : text3;
 var ATTR_CHARREF = /&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*)[;=]?/g;
 var unescapeAttrValue = (value3) => value3.replace(ATTR_CHARREF, (ref3) => {
   if (ref3.startsWith("&#")) return unescape(ref3);
@@ -50353,12 +50353,12 @@ var RCDATA_CONTENT_ELEMENTS = ["textarea", "title"];
 var VOID_ELEMENTS2 = new Set(
   "area base br col embed hr img input link meta param source track wbr".split(" ")
 );
-var matchAt = (re, text2, at2) => {
+var matchAt = (re, text3, at2) => {
   re.lastIndex = at2;
-  return re.exec(text2);
+  return re.exec(text3);
 };
-var escapeRegExp = (text2) => text2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-var codePointLength = (text2) => SURROGATE.test(text2) ? Array.from(text2).length : text2.length;
+var escapeRegExp = (text3) => text3.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+var codePointLength = (text3) => SURROGATE.test(text3) ? Array.from(text3).length : text3.length;
 var HtmlParser = class {
   convertCharrefs;
   scripting;
@@ -50504,7 +50504,7 @@ var HtmlParser = class {
     if (matchAt(STARTTAG_OPEN, rawdata, i) !== null) return this.parseStartTag(i);
     if (rawdata.startsWith("</", i)) return this.parseEndTag(i);
     if (rawdata.startsWith("<!--", i)) return this.parseComment(i);
-    if (rawdata.startsWith("<?", i)) return this.parseToGt(i, (text2) => this.handlePi(text2));
+    if (rawdata.startsWith("<?", i)) return this.parseToGt(i, (text3) => this.handlePi(text3));
     if (rawdata.startsWith("<!", i)) return this.parseHtmlDeclaration(i);
     if (i + 1 >= rawdata.length && !end3) return -1;
     this.handleData("<");
@@ -50588,7 +50588,7 @@ var HtmlParser = class {
     return pos + 1;
   }
   parseBogusComment(i) {
-    return this.parseToGt(i, (text2) => this.handleComment(text2));
+    return this.parseToGt(i, (text3) => this.handleComment(text3));
   }
   parseStartTag(i) {
     this.starttagText = void 0;
@@ -50748,24 +50748,24 @@ var chunks2 = () => {
   const out2 = [];
   for (const path of cssFiles()) {
     const file2 = path.slice(path.lastIndexOf("/") + 1);
-    const text2 = readText(path);
-    const marks = Array.from(text2.matchAll(CHUNK_RE));
+    const text3 = readText(path);
+    const marks = Array.from(text3.matchAll(CHUNK_RE));
     if (marks.length === 0) {
       out2.push({
         file: file2,
         id: file2.replace(/\.css$/, ""),
         condition: { kind: "always" },
-        css: minify(text2)
+        css: minify(text3)
       });
     }
     marks.forEach((mark, i) => {
-      const stop = marks[i + 1]?.index ?? text2.length;
+      const stop = marks[i + 1]?.index ?? text3.length;
       const condition = Option_exports.getOrThrow(parseCondition(mark[2] ?? ""));
       out2.push({
         file: file2,
         id: mark[1] ?? "",
         condition,
-        css: minify(text2.slice(mark.index + mark[0].length, stop))
+        css: minify(text3.slice(mark.index + mark[0].length, stop))
       });
     });
   }
@@ -51303,7 +51303,7 @@ var stripStamp = (html) => {
 var scan3 = (html) => run4(new Scanner(), html).f;
 var isOptedIn = (html) => scan3(stripStamp(html)).optedIn;
 var DOCTYPE_RE = new RegExp(`^(?:${WS}|<!--.*?-->)*<!doctype[^>]*>`, "is");
-var utf8Length = (text2) => Buffer.byteLength(text2, "utf8");
+var utf8Length = (text3) => Buffer.byteLength(text3, "utf8");
 var bundle = (html, target = "standalone") => {
   const source = stripStamp(html);
   const features = scan3(source);
@@ -51415,7 +51415,7 @@ var getCloseMatches = (word, possibilities, n = 3, cutoff = 0.6) => {
     if (ratio >= cutoff) scored.push([ratio, possibility]);
   }
   scored.sort((x, y) => x[0] !== y[0] ? y[0] - x[0] : x[1] < y[1] ? 1 : x[1] > y[1] ? -1 : 0);
-  return scored.slice(0, n).map(([, text2]) => text2);
+  return scored.slice(0, n).map(([, text3]) => text3);
 };
 
 // packages/ui/src/pyre.ts
@@ -51597,10 +51597,10 @@ var SYMBOL_RE = pyRegex(R`<(?:symbol|use)\b`, "i");
 var HIDDEN_RE = pyRegex(R`aria-hidden\s*=\s*["']?true|\bhidden\b`, "i");
 var CHARTISH_RE = pyRegex(R`<text\b|data-series|role\s*=\s*["']img`, "i");
 var NOT_NEWLINE_RE = /[^\n]/gu;
-var blank = (text2) => text2.replace(NOT_NEWLINE_RE, " ");
-var lineOf = (text2, offset) => {
+var blank = (text3) => text3.replace(NOT_NEWLINE_RE, " ");
+var lineOf = (text3, offset) => {
   let count2 = 1;
-  for (let i = text2.indexOf("\n"); i !== -1 && i < offset; i = text2.indexOf("\n", i + 1))
+  for (let i = text3.indexOf("\n"); i !== -1 && i < offset; i = text3.indexOf("\n", i + 1))
     count2 += 1;
   return count2;
 };
@@ -51611,16 +51611,16 @@ var issue = (code, message, fix, line2) => ({
   ...line2 !== void 0 ? { line: line2 } : {}
 });
 var groupStart = (match10, n) => match10.indices?.[n]?.[0] ?? match10.index ?? 0;
-var cssBlocks = (text2) => [...text2.matchAll(STYLE_RE)].map((m) => ({ offset: groupStart(m, 1), css: m[1] ?? "" }));
-var rules = (text2) => [
-  ...cssBlocks(text2).flatMap(
+var cssBlocks = (text3) => [...text3.matchAll(STYLE_RE)].map((m) => ({ offset: groupStart(m, 1), css: m[1] ?? "" }));
+var rules = (text3) => [
+  ...cssBlocks(text3).flatMap(
     ({ offset, css }) => [...css.matchAll(RULE_RE)].map((r) => ({
       offset: offset + (r.index ?? 0),
       selector: pyStrip(r[1] ?? ""),
       decls: r[2] ?? ""
     }))
   ),
-  ...[...text2.matchAll(INLINE_STYLE_RE)].map((m) => ({
+  ...[...text3.matchAll(INLINE_STYLE_RE)].map((m) => ({
     offset: groupStart(m, 2),
     selector: (m[1] ?? "").toLowerCase(),
     decls: m[3] ?? m[4] ?? ""
@@ -51636,12 +51636,12 @@ var SlotParser = class extends Parser2 {
     super.handleStartTag(tag2, attrs);
   }
 };
-var checkSlots = (text2, issues) => {
+var checkSlots = (text3, issues) => {
   const known = knownSlots();
   const sample = [...known].sort();
   const seen2 = /* @__PURE__ */ new Set();
   const parser = new SlotParser();
-  parser.parse(text2);
+  parser.parse(text3);
   for (const [value3, line2] of parser.slots) {
     if (value3.length === 0 || known.has(value3) || seen2.has(value3)) continue;
     seen2.add(value3);
@@ -51659,8 +51659,8 @@ var checkSlots = (text2, issues) => {
     );
   }
 };
-var checkBreakpoints = (text2, issues) => {
-  for (const { offset, css } of cssBlocks(text2)) {
+var checkBreakpoints = (text3, issues) => {
+  for (const { offset, css } of cssBlocks(text3)) {
     for (const match10 of css.matchAll(MEDIA_RE)) {
       if (BAD_WIDTH_RE.test(match10[1] ?? "")) {
         issues.push(
@@ -51668,22 +51668,22 @@ var checkBreakpoints = (text2, issues) => {
             "ui-breakpoint",
             "A media query uses 600px or 640px. Folded iPhone screens are 594px wide.",
             "Use 560px, 700px, or 900px.",
-            lineOf(text2, offset + (match10.index ?? 0))
+            lineOf(text3, offset + (match10.index ?? 0))
           )
         );
       }
     }
   }
 };
-var checkRules = (text2, issues) => {
+var checkRules = (text3, issues) => {
   const flagged = /* @__PURE__ */ new Set();
   const flag2 = (key5, code, message, fix, line2) => {
     if (flagged.has(key5)) return;
     flagged.add(key5);
     issues.push(issue(code, message, fix, line2));
   };
-  for (const { offset, selector, decls } of rules(text2)) {
-    const line2 = lineOf(text2, offset);
+  for (const { offset, selector, decls } of rules(text3)) {
+    const line2 = lineOf(text3, offset);
     if (NOWRAP_RE.test(decls) && ELLIPSIS_RE.test(decls) && PROSE_SEL_RE.test(selector)) {
       flag2(
         "nowrap",
@@ -51728,10 +51728,10 @@ var checkRules = (text2, issues) => {
     }
   }
 };
-var checkDarkMode = (text2, optedIn, issues) => {
-  if (optedIn || UI_MODE_RE.test(text2)) return;
-  const css = cssBlocks(text2).map((b) => b.css).join("");
-  if (COLOR_DECL_RE.test(css) && !DARK_RE.test(css) && !DARK_META_RE.test(text2)) {
+var checkDarkMode = (text3, optedIn, issues) => {
+  if (optedIn || UI_MODE_RE.test(text3)) return;
+  const css = cssBlocks(text3).map((b) => b.css).join("");
+  if (COLOR_DECL_RE.test(css) && !DARK_RE.test(css) && !DARK_META_RE.test(text3)) {
     issues.push(
       issue(
         "ui-no-dark-mode",
@@ -51741,17 +51741,17 @@ var checkDarkMode = (text2, optedIn, issues) => {
     );
   }
 };
-var insideLink = (text2, start, end3) => {
-  const opened = [...text2.slice(0, start).matchAll(LINK_ALL_RE)].map((m) => m.index ?? 0);
+var insideLink = (text3, start, end3) => {
+  const opened = [...text3.slice(0, start).matchAll(LINK_ALL_RE)].map((m) => m.index ?? 0);
   const last2 = opened[opened.length - 1];
   if (last2 === void 0) return false;
-  const lower = text2.toLowerCase();
+  const lower = text3.toLowerCase();
   const lastClose = lower.slice(0, start).lastIndexOf("</a");
   return last2 > lastClose && lower.indexOf("</a", end3) !== -1;
 };
-var countMatches = (re, text2) => [...text2.matchAll(re)].length;
-var checkCharts = (text2, issues) => {
-  const scrubbed = text2.replace(SCRIPT_RE, blank);
+var countMatches = (re, text3) => [...text3.matchAll(re)].length;
+var checkCharts = (text3, issues) => {
+  const scrubbed = text3.replace(SCRIPT_RE, blank);
   const lower = scrubbed.toLowerCase();
   for (const match10 of scrubbed.matchAll(SVG_RE)) {
     const attrs = match10[1] ?? "";
@@ -51789,28 +51789,28 @@ var blankCssComments = (match10) => {
   return whole.slice(0, at2) + cleaned + whole.slice(at2 + css.length);
 };
 var blankComments = (source) => {
-  const text2 = source.replace(HTML_COMMENT_RE, blank);
+  const text3 = source.replace(HTML_COMMENT_RE, blank);
   const parts2 = [];
   let at2 = 0;
-  for (const match10 of text2.matchAll(STYLE_RE)) {
+  for (const match10 of text3.matchAll(STYLE_RE)) {
     const from = match10.index ?? 0;
-    parts2.push(text2.slice(at2, from), blankCssComments(match10));
+    parts2.push(text3.slice(at2, from), blankCssComments(match10));
     at2 = from + match10[0].length;
   }
-  parts2.push(text2.slice(at2));
+  parts2.push(text3.slice(at2));
   return parts2.join("");
 };
 var lint = (html) => {
   const source = stripStamp(html);
   if (GENERATED_RE.test(source)) return [];
-  const text2 = blankComments(source);
+  const text3 = blankComments(source);
   const optedIn = isOptedIn(source);
   const issues = [];
-  if (optedIn) checkSlots(text2, issues);
-  checkBreakpoints(text2, issues);
-  checkRules(text2, issues);
-  checkDarkMode(text2, optedIn, issues);
-  checkCharts(text2, issues);
+  if (optedIn) checkSlots(text3, issues);
+  checkBreakpoints(text3, issues);
+  checkRules(text3, issues);
+  checkDarkMode(text3, optedIn, issues);
+  checkCharts(text3, issues);
   return issues;
 };
 
@@ -51919,14 +51919,14 @@ var AUDIT_VALUE_RE = new RegExp(
 var AUDIT_KEY_NAME_RE = /(?:pass|passwd|password|passphrase|pwd|secret|token|api[_-]?key|apikey)(?:[_.-]?key|_access_key)?$|(?:cookie|authorization)$/iu;
 var auditTextIsLeaky = (value3) => value3.includes("@") || AUDIT_SECRET_RE.test(value3) || AUDIT_VALUE_RE.test(value3);
 var auditKeep = (value3, rx = AUDIT_ID_RE) => typeof value3 === "string" && rx.test(value3) && !AUDIT_SECRET_RE.test(value3) && !AUDIT_VALUE_RE.test(value3) ? value3 : void 0;
-var parseHextets = (text2) => {
-  const lastColon = text2.lastIndexOf(":");
-  const tail2 = text2.slice(lastColon + 1);
-  let body = text2;
+var parseHextets = (text3) => {
+  const lastColon = text3.lastIndexOf(":");
+  const tail2 = text3.slice(lastColon + 1);
+  let body = text3;
   if (tail2.includes(".")) {
     if (!isIPv4(tail2)) return void 0;
     const [a = 0, b = 0, c = 0, d = 0] = tail2.split(".").map(Number);
-    body = `${text2.slice(0, lastColon + 1)}${(a << 8 | b).toString(16)}:${(c << 8 | d).toString(16)}`;
+    body = `${text3.slice(0, lastColon + 1)}${(a << 8 | b).toString(16)}:${(c << 8 | d).toString(16)}`;
   }
   const halves = body.split("::");
   if (halves.length > 2) return void 0;
@@ -52002,7 +52002,7 @@ var MAX_HTML_BYTES = 512 * 1024;
 var MAX_PAGES_PER_UPLOAD = 50;
 var MAX_DEPTH = 512;
 var set7 = (...values4) => new Set(values4);
-var words = (text2) => new Set(text2.split(" "));
+var words = (text3) => new Set(text3.split(" "));
 var union7 = (...sets) => new Set(sets.flatMap((one2) => [...one2]));
 var EMBED_FIX = "Link to the page instead of embedding it.";
 var BLOCKED_TAGS_WITH_FIX = /* @__PURE__ */ new Map([
@@ -52149,8 +52149,8 @@ var SPACE_RUN = new RegExp(`[${PY_SPACE}]+`, "u");
 var CONTROL_RUN = /[^!-~\u0080-\u{10ffff}]+/gu;
 var SCHEME_RE = /^([a-z][a-z0-9+.-]*):/iu;
 var LOCAL_REFERENCE_RE = /^(?:https?:|data:|blob:|\/\/)/u;
-var pySplit = (text2) => {
-  const trimmed = pyStrip(text2);
+var pySplit = (text3) => {
+  const trimmed = pyStrip(text3);
   return trimmed === "" ? [] : trimmed.split(SPACE_RUN);
 };
 var compareCodePoints = (a, b) => {
@@ -52165,13 +52165,13 @@ var compareCodePoints = (a, b) => {
   return left.length - right.length;
 };
 var sortedCodePoints = (values4) => [...values4].sort(compareCodePoints);
-var hasLoneSurrogate = (text2) => new RegExp("\\p{Surrogate}", "u").test(text2);
-var codePointSlice = (text2, count2) => Array.from(text2).slice(0, count2).join("");
+var hasLoneSurrogate = (text3) => new RegExp("\\p{Surrogate}", "u").test(text3);
+var codePointSlice = (text3, count2) => Array.from(text3).slice(0, count2).join("");
 var PERCENT_RUN = /(?:%[0-9A-Fa-f]{2})+/g;
 var utf82 = new TextDecoder("utf-8", { fatal: false, ignoreBOM: true });
-var pyUnquote = (text2) => {
-  if (!text2.includes("%")) return text2;
-  return text2.replace(PERCENT_RUN, (run10) => {
+var pyUnquote = (text3) => {
+  if (!text3.includes("%")) return text3;
+  return text3.replace(PERCENT_RUN, (run10) => {
     const bytes2 = new Uint8Array(run10.length / 3);
     for (let i = 0; i < bytes2.length; i++) {
       bytes2[i] = Number.parseInt(run10.slice(i * 3 + 1, i * 3 + 3), 16);
@@ -52264,12 +52264,12 @@ var firstGroup = (match10) => {
   }
   return "";
 };
-var cssTextIsUnsafe = (text2) => {
+var cssTextIsUnsafe = (text3) => {
   const urls = [
-    ...[...text2.matchAll(CSS_URL_RE)].map(firstGroup),
-    ...[...text2.matchAll(CSS_IMPORT_RE)].map(firstGroup)
+    ...[...text3.matchAll(CSS_URL_RE)].map(firstGroup),
+    ...[...text3.matchAll(CSS_IMPORT_RE)].map(firstGroup)
   ];
-  return CSS_EXPRESSION_RE.test(text2) || urls.some(hasUnsafeScheme);
+  return CSS_EXPRESSION_RE.test(text3) || urls.some(hasUnsafeScheme);
 };
 var cssHasUnsafeUrl = (value3) => {
   const unstripped = decodeCssEscapes(value3);
@@ -52526,8 +52526,8 @@ var SCRIPT_ESCAPE_STEPS = [
     [/<\/script(?=[\t\n\r\f />]|$)/y, 1]
   ]
 ];
-var scriptEndsDoubleEscaped = (text2) => {
-  const lower = text2.toLowerCase();
+var scriptEndsDoubleEscaped = (text3) => {
+  const lower = text3.toLowerCase();
   let state = 0;
   let index2 = 0;
   while (index2 < lower.length) {
@@ -52638,10 +52638,10 @@ var HtmlValidator = class _HtmlValidator extends HtmlParser {
   syncCdataSupport() {
     this.setSupportCdata(this.inForeign());
   }
-  inspectRawtextTail(text2) {
-    const match10 = RAWTEXT_CLOSE_IN_COMMENT_RE.exec(text2);
+  inspectRawtextTail(text3) {
+    const match10 = RAWTEXT_CLOSE_IN_COMMENT_RE.exec(text3);
     if (match10 === null) return;
-    const tail2 = text2.slice(match10.index + match10[0].length);
+    const tail2 = text3.slice(match10.index + match10[0].length);
     if (!tail2.includes("<")) return;
     if (this.tailDepth >= 8) {
       this.issues.error("unsafe-declaration", "Blocked deeply nested rawtext breakout.", {
@@ -52704,9 +52704,9 @@ var HtmlValidator = class _HtmlValidator extends HtmlParser {
     if (!this.inTitle) return;
     this.inTitle = false;
     if (Predicate_exports.isUndefined(this.title)) {
-      const text2 = codePointSlice(pySplit(this.titleParts.join("")).join(" "), 140);
-      if (text2 !== "") {
-        this.title = text2;
+      const text3 = codePointSlice(pySplit(this.titleParts.join("")).join(" "), 140);
+      if (text3 !== "") {
+        this.title = text3;
       }
     }
     this.titleParts = [];
@@ -53153,7 +53153,7 @@ var validateHtmlDetailed = (doc, options3 = { maxBytes: MAX_HTML_BYTES }) => {
     issues.error("too-deep", `HTML is nested more than ${MAX_DEPTH} levels deep.`);
   }
   for (const api of SANDBOX_APIS) {
-    const matched = scriptSources.find(([text2]) => api.pattern.test(text2));
+    const matched = scriptSources.find(([text3]) => api.pattern.test(text3));
     if (Predicate_exports.isNotUndefined(matched)) {
       issues.warning(api.code, api.message, { fix: api.fix, pos: matched[1] });
     }
@@ -53190,7 +53190,7 @@ var validateHtmlDetailed = (doc, options3 = { maxBytes: MAX_HTML_BYTES }) => {
     externalImageHosts: sortedCodePoints(externalHosts)
   };
 };
-var sha256Text = (text2) => createHash3("sha256").update(text2, "utf8").digest("hex");
+var sha256Text = (text3) => createHash3("sha256").update(text3, "utf8").digest("hex");
 var uploadContentHash = (pages) => {
   const [only] = pages;
   if (pages.length === 1 && Predicate_exports.isNotUndefined(only)) return sha256Text(only.html);
@@ -53669,7 +53669,7 @@ import { createHash as createHash4 } from "node:crypto";
 import { join as join12 } from "node:path";
 
 // packages/ui/src/pyjson.ts
-var ascii = (text2) => JSON.stringify(text2).replace(
+var ascii = (text3) => JSON.stringify(text3).replace(
   /[\u007f-￿]/g,
   (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`
 );
@@ -53721,7 +53721,7 @@ var checkMode = (tokens, options3 = {}) => {
   const contrast2 = options3.contrast ?? "normal";
   const label = options3.label ?? "";
   const failures = [];
-  const text2 = contrast2 === "more" ? MORE_TARGET : TEXT_MIN;
+  const text3 = contrast2 === "more" ? MORE_TARGET : TEXT_MIN;
   for (const [key5, value3] of Object.entries(tokens)) {
     if (!isHex(value3)) failures.push(`${label}${key5}: ${pyRepr(value3)} is not an sRGB hex color`);
   }
@@ -53729,17 +53729,17 @@ var checkMode = (tokens, options3 = {}) => {
     ...grid(
       ["foreground", "muted-foreground", "heading"],
       () => ["background", "card", "muted"],
-      text2
+      text3
     ),
-    ["code", "code-foreground", "code-background", text2],
+    ["code", "code-foreground", "code-background", text3],
     ["solid", "primary-foreground", "primary", TEXT_MIN],
     ...grid(
       ["primary-ink"],
       () => ["background", "card", "muted", "accent", "accent-surface"],
-      text2
+      text3
     ),
     ...grid(["primary-edge"], () => ["background", "card"], EDGE_MIN),
-    ...grid(STATUS_KEYS, (key5) => ["background", "card", `${key5}-surface`], text2),
+    ...grid(STATUS_KEYS, (key5) => ["background", "card", `${key5}-surface`], text3),
     ...grid(CHART_KEYS, () => ["background", "card"], EDGE_MIN)
   ];
   for (const [name, ink, plane, minimum] of pairs)
@@ -53770,8 +53770,8 @@ var checkCvd = (colors2, label = "") => {
   return failures;
 };
 var contexts = () => [
-  ...[...presets().keys()].map((id2) => ["theme", id2]),
-  ...Object.keys(surfaces()).map((id2) => ["surface", id2])
+  ...[...presets().keys()].map((id3) => ["theme", id3]),
+  ...Object.keys(surfaces()).map((id3) => ["surface", id3])
 ];
 var validateAll = () => {
   const failures = [];
@@ -53900,17 +53900,17 @@ var HEX = /^[0-9a-fA-F]*$/u;
 var IPV_FUTURE2 = /^[vV][a-fA-F0-9]+\..+$/su;
 var FORBIDDEN_AFTER_NFKC = /[/?#@:]/u;
 var LEADING_C0_OR_SPACE = /^[^!-\u{10FFFF}]+/u;
-var partition6 = (text2, separator) => {
-  const at2 = text2.indexOf(separator);
-  return at2 < 0 ? [text2, "", ""] : [text2.slice(0, at2), separator, text2.slice(at2 + separator.length)];
+var partition6 = (text3, separator) => {
+  const at2 = text3.indexOf(separator);
+  return at2 < 0 ? [text3, "", ""] : [text3.slice(0, at2), separator, text3.slice(at2 + separator.length)];
 };
-var rpartition = (text2, separator) => {
-  const at2 = text2.lastIndexOf(separator);
-  return at2 < 0 ? ["", "", text2] : [text2.slice(0, at2), separator, text2.slice(at2 + separator.length)];
+var rpartition = (text3, separator) => {
+  const at2 = text3.lastIndexOf(separator);
+  return at2 < 0 ? ["", "", text3] : [text3.slice(0, at2), separator, text3.slice(at2 + separator.length)];
 };
-var splitMax = (text2, separator, maxsplit) => {
+var splitMax = (text3, separator, maxsplit) => {
   const out2 = [];
-  let rest = text2;
+  let rest = text3;
   while (out2.length < maxsplit) {
     const at2 = rest.indexOf(separator);
     if (at2 < 0) break;
@@ -53921,18 +53921,18 @@ var splitMax = (text2, separator, maxsplit) => {
   return out2;
 };
 var validOctet = (octet) => octet.length > 0 && DIGITS.test(octet) && octet.length <= 3 && (octet === "0" || !octet.startsWith("0")) && Number(octet) <= 255;
-var validIpv4 = (text2) => {
-  const octets = text2.split(".");
-  return text2.length > 0 && octets.length === 4 && octets.every(validOctet);
+var validIpv4 = (text3) => {
+  const octets = text3.split(".");
+  return text3.length > 0 && octets.length === 4 && octets.every(validOctet);
 };
 var validHextet = (hextet) => HEX.test(hextet) && hextet.length <= 4;
 var validIpv6 = (address) => {
   if (address.includes("/")) return false;
-  const [text2, separator, scope3] = partition6(address, "%");
+  const [text3, separator, scope3] = partition6(address, "%");
   if (separator !== "" && (scope3 === "" || scope3.includes("%"))) return false;
-  if (text2.length === 0 || text2.length > 45) return false;
+  if (text3.length === 0 || text3.length > 45) return false;
   const maxParts = 9;
-  const parts2 = [...splitMax(text2, ":", maxParts)];
+  const parts2 = [...splitMax(text3, ":", maxParts)];
   if (parts2.length < 3) return false;
   const last2 = parts2[parts2.length - 1] ?? "";
   if (last2.includes(".")) {
@@ -54054,15 +54054,15 @@ var percentEncode = (char) => Array.from(
   new TextEncoder().encode(char),
   (byte2) => `%${byte2.toString(16).toUpperCase().padStart(2, "0")}`
 ).join("");
-var quote2 = (text2, safe = "/") => Array.from(
-  text2,
+var quote2 = (text3, safe = "/") => Array.from(
+  text3,
   (char) => UNRESERVED.test(char) || safe.includes(char) ? char : percentEncode(char)
 ).join("");
-var quotePlus = (text2) => quote2(text2, " ").replaceAll(" ", "+");
+var quotePlus = (text3) => quote2(text3, " ").replaceAll(" ", "+");
 var urlencode = (pairs) => pairs.map(([name, value3]) => `${quotePlus(name)}=${quotePlus(value3)}`).join("&");
 var runBytes = (run10) => Uint8Array.from(run10.slice(1).split("%"), (hex) => Number.parseInt(hex, 16));
-var unquote = (text2) => text2.replace(PERCENT_RUN2, (run10) => UTF8.decode(runBytes(run10)));
-var unquotePlus = (text2) => unquote(text2.replaceAll("+", " "));
+var unquote = (text3) => text3.replace(PERCENT_RUN2, (run10) => UTF8.decode(runBytes(run10)));
+var unquotePlus = (text3) => unquote(text3.replaceAll("+", " "));
 var parseQsl = (query3, keepBlank = true) => query3.split("&").flatMap((field) => {
   const [name, equals5, value3] = partition6(field, "=");
   if (field === "" || !keepBlank && (equals5 === "" || value3 === "")) return [];
@@ -54077,19 +54077,19 @@ var isControl = (char) => {
 };
 var BREAKS = "\\n\\r\\u000b\\u000c\\u001c\\u001d\\u001e\\u0085\\u2028\\u2029";
 var TRAILING_BREAK = new RegExp(`(?:\\r\\n|[${BREAKS}])$`, "u");
-var splitLinesKeepEnds = (text2) => {
+var splitLinesKeepEnds = (text3) => {
   const out2 = [];
   const re = new RegExp(`\\r\\n|[${BREAKS}]`, "gu");
   let at2 = 0;
-  for (const m of text2.matchAll(re)) {
+  for (const m of text3.matchAll(re)) {
     const end3 = m.index + m[0].length;
-    out2.push(text2.slice(at2, end3));
+    out2.push(text3.slice(at2, end3));
     at2 = end3;
   }
-  if (at2 < text2.length) out2.push(text2.slice(at2));
+  if (at2 < text3.length) out2.push(text3.slice(at2));
   return out2;
 };
-var splitLinesPlain = (text2) => splitLinesKeepEnds(text2).map((line2) => line2.replace(TRAILING_BREAK, ""));
+var splitLinesPlain = (text3) => splitLinesKeepEnds(text3).map((line2) => line2.replace(TRAILING_BREAK, ""));
 var safeLinkDestination = (destination) => {
   if (destination === "" || destination.includes("\\")) return false;
   for (const char of destination) {
@@ -54102,12 +54102,12 @@ var safeLinkDestination = (destination) => {
   return (parsed.scheme === "http" || parsed.scheme === "https") && parsed.netloc !== "" && Predicate_exports.isNotUndefined(hostname4);
 };
 var anchor = (destination, label) => `<a href="${htmlEscape(destination)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
-var scanMarkdownLinks = (text2) => {
+var scanMarkdownLinks = (text3) => {
   const closers = /* @__PURE__ */ new Map();
   const stack = [];
-  for (let cursor = 0; cursor < text2.length; cursor++) {
-    const char = text2.charAt(cursor);
-    const escaped = cursor > 0 && text2.charAt(cursor - 1) === "\\";
+  for (let cursor = 0; cursor < text3.length; cursor++) {
+    const char = text3.charAt(cursor);
+    const escaped = cursor > 0 && text3.charAt(cursor - 1) === "\\";
     if (char === "(" && !escaped) {
       stack.push(cursor);
     } else if (char === ")" && !escaped && stack.length > 0) {
@@ -54117,14 +54117,14 @@ var scanMarkdownLinks = (text2) => {
   }
   const links = /* @__PURE__ */ new Map();
   let nextLabelEnd;
-  for (let cursor = text2.length - 1; cursor >= 0; cursor--) {
-    const char = text2.charAt(cursor);
-    const escaped = cursor > 0 && text2.charAt(cursor - 1) === "\\";
+  for (let cursor = text3.length - 1; cursor >= 0; cursor--) {
+    const char = text3.charAt(cursor);
+    const escaped = cursor > 0 && text3.charAt(cursor - 1) === "\\";
     if (char === "]" && !escaped) {
       nextLabelEnd = cursor;
     } else if (char === "[" && Predicate_exports.isNotUndefined(nextLabelEnd)) {
       const destinationOpen = nextLabelEnd + 1;
-      if (destinationOpen < text2.length && text2.charAt(destinationOpen) === "(") {
+      if (destinationOpen < text3.length && text3.charAt(destinationOpen) === "(") {
         const destinationEnd = closers.get(destinationOpen);
         if (Predicate_exports.isNotUndefined(destinationEnd)) {
           links.set(cursor, [
@@ -54141,22 +54141,22 @@ var scanMarkdownLinks = (text2) => {
   return links;
 };
 var ALNUM = /^[\p{L}\p{N}]$/u;
-var previousCodePoint = (text2, start) => {
-  const low = text2.charCodeAt(start - 1);
-  const high = start >= 2 ? text2.charCodeAt(start - 2) : 0;
-  return low >= 56320 && low <= 57343 && high >= 55296 && high <= 56319 ? text2.slice(start - 2, start) : text2.charAt(start - 1);
+var previousCodePoint = (text3, start) => {
+  const low = text3.charCodeAt(start - 1);
+  const high = start >= 2 ? text3.charCodeAt(start - 2) : 0;
+  return low >= 56320 && low <= 57343 && high >= 55296 && high <= 56319 ? text3.slice(start - 2, start) : text3.charAt(start - 1);
 };
-var bareUrlAt = (text2, start) => {
-  if (!(text2.startsWith("http://", start) || text2.startsWith("https://", start)))
+var bareUrlAt = (text3, start) => {
+  if (!(text3.startsWith("http://", start) || text3.startsWith("https://", start)))
     return Option_exports.none();
   if (start > 0) {
-    const before = previousCodePoint(text2, start);
+    const before = previousCodePoint(text3, start);
     if (ALNUM.test(before) || before === "_" || before === "@") return Option_exports.none();
   }
   let end3 = start;
-  while (end3 < text2.length && !isSpaceChar(text2.charAt(end3)) && !"<>\"'`".includes(text2.charAt(end3)))
+  while (end3 < text3.length && !isSpaceChar(text3.charAt(end3)) && !"<>\"'`".includes(text3.charAt(end3)))
     end3++;
-  const candidate = text2.slice(start, end3);
+  const candidate = text3.slice(start, end3);
   let urlEnd = candidate.length;
   const opening = candidate.split("(").length - 1;
   let closing = candidate.split(")").length - 1;
@@ -54174,30 +54174,30 @@ var bareUrlAt = (text2, start) => {
   const destination = candidate.slice(0, urlEnd);
   return safeLinkDestination(destination) ? Option_exports.some({ end: end3, destination, suffix: candidate.slice(urlEnd) }) : Option_exports.none();
 };
-var renderInline = (text2, allowLinks) => {
+var renderInline = (text3, allowLinks) => {
   const rendered = [];
-  const links = allowLinks ? scanMarkdownLinks(text2) : /* @__PURE__ */ new Map();
+  const links = allowLinks ? scanMarkdownLinks(text3) : /* @__PURE__ */ new Map();
   let cursor = 0;
-  while (cursor < text2.length) {
-    const char = text2.charAt(cursor);
+  while (cursor < text3.length) {
+    const char = text3.charAt(cursor);
     if (char === "`") {
       let runEnd = cursor;
-      while (runEnd < text2.length && text2.charAt(runEnd) === "`") runEnd++;
-      const delimiter = text2.slice(cursor, runEnd);
-      const closer = text2.indexOf(delimiter, runEnd);
+      while (runEnd < text3.length && text3.charAt(runEnd) === "`") runEnd++;
+      const delimiter = text3.slice(cursor, runEnd);
+      const closer = text3.indexOf(delimiter, runEnd);
       if (closer >= 0) {
-        rendered.push(`<code>${htmlEscape(text2.slice(runEnd, closer))}</code>`);
+        rendered.push(`<code>${htmlEscape(text3.slice(runEnd, closer))}</code>`);
         cursor = closer + delimiter.length;
         continue;
       }
     }
     if (char === "<") {
-      const tagEnd = text2.indexOf(">", cursor + 1);
+      const tagEnd = text3.indexOf(">", cursor + 1);
       if (tagEnd < 0) {
-        rendered.push(htmlEscape(text2.slice(cursor)));
+        rendered.push(htmlEscape(text3.slice(cursor)));
         break;
       }
-      rendered.push(htmlEscape(text2.slice(cursor, tagEnd + 1)));
+      rendered.push(htmlEscape(text3.slice(cursor, tagEnd + 1)));
       cursor = tagEnd + 1;
       continue;
     }
@@ -54205,16 +54205,16 @@ var renderInline = (text2, allowLinks) => {
       const link4 = links.get(cursor);
       if (Predicate_exports.isNotUndefined(link4)) {
         const [end3, labelStart, labelEnd, destinationStart, destinationEnd] = link4;
-        const destination = text2.slice(destinationStart, destinationEnd);
+        const destination = text3.slice(destinationStart, destinationEnd);
         rendered.push(
-          safeLinkDestination(destination) ? anchor(destination, renderInline(text2.slice(labelStart, labelEnd), false)) : htmlEscape(text2.slice(cursor, end3))
+          safeLinkDestination(destination) ? anchor(destination, renderInline(text3.slice(labelStart, labelEnd), false)) : htmlEscape(text3.slice(cursor, end3))
         );
         cursor = end3;
         continue;
       }
     }
     if (allowLinks) {
-      const bare = bareUrlAt(text2, cursor);
+      const bare = bareUrlAt(text3, cursor);
       if (Option_exports.isSome(bare)) {
         rendered.push(
           anchor(bare.value.destination, htmlEscape(bare.value.destination)),
@@ -54224,20 +54224,20 @@ var renderInline = (text2, allowLinks) => {
         continue;
       }
     }
-    if (text2.startsWith("**", cursor)) {
-      const closer = text2.indexOf("**", cursor + 2);
+    if (text3.startsWith("**", cursor)) {
+      const closer = text3.indexOf("**", cursor + 2);
       if (closer > cursor + 2) {
         rendered.push(
-          `<strong>${renderInline(text2.slice(cursor + 2, closer), allowLinks)}</strong>`
+          `<strong>${renderInline(text3.slice(cursor + 2, closer), allowLinks)}</strong>`
         );
         cursor = closer + 2;
         continue;
       }
     }
-    if (char === "*" && !text2.startsWith("**", cursor)) {
-      const closer = text2.indexOf("*", cursor + 1);
+    if (char === "*" && !text3.startsWith("**", cursor)) {
+      const closer = text3.indexOf("*", cursor + 1);
       if (closer > cursor + 1) {
-        rendered.push(`<em>${renderInline(text2.slice(cursor + 1, closer), allowLinks)}</em>`);
+        rendered.push(`<em>${renderInline(text3.slice(cursor + 1, closer), allowLinks)}</em>`);
         cursor = closer + 1;
         continue;
       }
@@ -54247,15 +54247,15 @@ var renderInline = (text2, allowLinks) => {
   }
   return rendered.join("");
 };
-var inline = (text2) => renderInline(text2, true);
+var inline = (text3) => renderInline(text3, true);
 var splitTableRow = (line2) => {
-  let text2 = pyStrip(line2);
-  if (text2.startsWith("|")) text2 = text2.slice(1);
-  if (text2.endsWith("|")) text2 = text2.slice(0, -1);
+  let text3 = pyStrip(line2);
+  if (text3.startsWith("|")) text3 = text3.slice(1);
+  if (text3.endsWith("|")) text3 = text3.slice(0, -1);
   const cells = [];
   let buffer4 = "";
   let escaped = false;
-  for (const char of text2) {
+  for (const char of text3) {
     if (escaped) {
       buffer4 += char;
       escaped = false;
@@ -54529,7 +54529,7 @@ ${markdownToBody(quoted2.join("\n"), brief2, quoteDepth + 1)}
   return out2.join("\n");
 };
 var TITLE_LINE = pyRegex("^#\\s+(.+)$", "s");
-var codePointSlice2 = (text2, count2) => Array.from(text2).slice(0, count2).join("");
+var codePointSlice2 = (text3, count2) => Array.from(text3).slice(0, count2).join("");
 var LEADING_DOTS = /^\.+/;
 var pathStem = (path) => {
   const parts2 = path.split("/").filter((part) => part !== "" && part !== ".");
@@ -54538,18 +54538,18 @@ var pathStem = (path) => {
   return name.replace(LEADING_DOTS, "").includes(".") ? name.slice(0, dot) : name;
 };
 var isCased = (char) => char.toLowerCase() !== char || char.toUpperCase() !== char;
-var title = (text2) => {
+var title = (text3) => {
   let previousCased = false;
   let out2 = "";
-  for (const char of text2) {
+  for (const char of text3) {
     const cased = isCased(char);
     out2 += cased ? previousCased ? char.toLowerCase() : char.toUpperCase() : char;
     previousCased = cased;
   }
   return out2;
 };
-var titleFromContent = (filename, text2) => {
-  for (const line2 of splitLinesPlain(text2)) {
+var titleFromContent = (filename, text3) => {
+  for (const line2 of splitLinesPlain(text3)) {
     const found = TITLE_LINE.exec(pyStrip(line2))?.[1];
     if (Predicate_exports.isNotUndefined(found)) return codePointSlice2(pyStrip(found), 100);
   }
@@ -54584,9 +54584,9 @@ var fail19 = (message) => new BriefError({ message });
 var plain = (markdownText) => htmlEscape(plainText(inline(markdownText)));
 var TIME = pyRegex("^(\\d{1,3}):([0-5]\\d)(?::([0-5]\\d))?$");
 var DECIMAL = new RegExp("^\\p{Nd}$", "u");
-var digitsToInt = (text2) => {
+var digitsToInt = (text3) => {
   let total = 0;
-  for (const char of text2) {
+  for (const char of text3) {
     const at2 = char.codePointAt(0) ?? 0;
     let start = at2;
     while (DECIMAL.test(String.fromCodePoint(start - 1))) start -= 1;
@@ -54628,7 +54628,7 @@ var deepLink = (source, seconds2) => {
   return Option_exports.some(urlunsplit({ ...parts2, fragment: `t=${seconds2}` }));
 };
 var FRONT_MATTER_LINE = pyRegex("^([a-z][a-z-]*):[ \\t]*(.*)$", "s");
-var codePointLength2 = (text2) => Array.from(text2).length;
+var codePointLength2 = (text3) => Array.from(text3).length;
 var splitFrontMatter = (content) => Effect_exports.gen(function* () {
   const lines2 = splitLinesPlain(content);
   if (lines2.length === 0 || pyStrip(lines2[0] ?? "") !== "---")
@@ -54680,12 +54680,12 @@ var parseTopics = (value3) => Effect_exports.gen(function* () {
 });
 var HEADING_WITH_ATTRIBUTES = pyRegex("^(.*?)[ \\t]*\\{([^{}]*)\\}[ \\t]*$", "s");
 var ATTRIBUTE_TOKEN = pyRegex('\\s*([a-z]+)=(?:"([^"]*)"|([^\\s"]+))\\s*', "y");
-var parseHeading = (text2) => Effect_exports.gen(function* () {
-  const match10 = HEADING_WITH_ATTRIBUTES.exec(text2);
+var parseHeading = (text3) => Effect_exports.gen(function* () {
+  const match10 = HEADING_WITH_ATTRIBUTES.exec(text3);
   const title2 = match10?.[1];
   const raw2 = match10?.[2];
   if (Predicate_exports.isUndefined(title2) || Predicate_exports.isUndefined(raw2))
-    return { title: text2, attributes: /* @__PURE__ */ new Map() };
+    return { title: text3, attributes: /* @__PURE__ */ new Map() };
   const attributes = /* @__PURE__ */ new Map();
   let position = 0;
   while (position < raw2.length) {
@@ -54693,7 +54693,7 @@ var parseHeading = (text2) => Effect_exports.gen(function* () {
     const found = ATTRIBUTE_TOKEN.exec(raw2);
     const key5 = found?.[1];
     if (found === null || Predicate_exports.isUndefined(key5)) {
-      return yield* fail19(`Heading attributes must be key=value or key="value": ${text2}`);
+      return yield* fail19(`Heading attributes must be key=value or key="value": ${text3}`);
     }
     if (!HEADING_ATTRIBUTES.includes(key5)) {
       return yield* fail19(`Unknown heading attribute: ${key5}. Use at or topic`);
@@ -54723,11 +54723,11 @@ var splitSections = (body) => {
     }
     const head6 = heading(line2);
     const level = Option_exports.match(head6, { onNone: () => 0, onSome: ([found]) => found });
-    const text2 = Option_exports.match(head6, { onNone: () => "", onSome: ([, content]) => content });
+    const text3 = Option_exports.match(head6, { onNone: () => "", onSome: ([, content]) => content });
     if (level === 1 && Predicate_exports.isUndefined(title2) && sections.length === 0) {
-      title2 = text2;
+      title2 = text3;
     } else if (level === 2) {
-      sections.push({ heading: text2, lines: [] });
+      sections.push({ heading: text3, lines: [] });
     } else {
       target.push(line2);
     }
@@ -54846,10 +54846,10 @@ var briefToBody = (content) => Effect_exports.gen(function* () {
   const longForm = (length3 ?? lastStart ?? 0) >= 3600;
   let timedCount = 0;
   const sections = drafts.map((draft, at2) => {
-    const id2 = `s${at2 + 1}`;
-    if (Predicate_exports.isUndefined(draft.seconds)) return { ...draft, id: id2, end: void 0 };
+    const id3 = `s${at2 + 1}`;
+    if (Predicate_exports.isUndefined(draft.seconds)) return { ...draft, id: id3, end: void 0 };
     timedCount += 1;
-    return { ...draft, id: id2, end: starts[timedCount] ?? length3 };
+    return { ...draft, id: id3, end: starts[timedCount] ?? length3 };
   });
   const out2 = ['<header class="brief-head">'];
   const kicker = fields.get("kicker");
@@ -54925,7 +54925,7 @@ var LAYOUTS = {
   brief: { version: 2, css: ["reading.css", "brief.css"] }
 };
 var LAYOUT_IDS = ["reading", "brief"];
-var isLayout = (value3) => LAYOUT_IDS.some((id2) => id2 === value3);
+var isLayout = (value3) => LAYOUT_IDS.some((id3) => id3 === value3);
 var MODES3 = ["auto", "light", "dark"];
 var byKey = (a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0;
 var PaletteV1 = Schema_exports.Struct({
@@ -54976,7 +54976,7 @@ var readAsset = (path) => Effect_exports.try({
 });
 var jsonAsset = (path) => readAsset(path).pipe(
   Effect_exports.flatMap(
-    (text2) => decodeJson(text2).pipe(Effect_exports.mapError(() => fail20(`Invalid theme asset: ${basename(path)}`)))
+    (text3) => decodeJson(text3).pipe(Effect_exports.mapError(() => fail20(`Invalid theme asset: ${basename(path)}`)))
   )
 );
 var isFile2 = (path) => statSync(path, { throwIfNoEntry: false })?.isFile() === true;
@@ -54988,8 +54988,8 @@ var rawPresets = () => {
   const out2 = /* @__PURE__ */ new Map();
   for (const name of jsonNames(UI_PALETTE_DIR)) {
     const doc = decodeRawPreset(readFileSync2(join11(UI_PALETTE_DIR, name), "utf8"));
-    const id2 = doc["id"];
-    if (Predicate_exports.isString(id2)) out2.set(id2, doc);
+    const id3 = doc["id"];
+    if (Predicate_exports.isString(id3)) out2.set(id3, doc);
   }
   rawPresetCache = out2;
   return out2;
@@ -55018,7 +55018,7 @@ var fullPattern = (pattern2) => {
   return compiled;
 };
 var reprList = (items) => `[${items.map((item) => Predicate_exports.isString(item) ? `'${item}'` : String(item)).join(", ")}]`;
-var codePoints = (text2) => Array.from(text2).length;
+var codePoints = (text3) => Array.from(text3).length;
 var numberField = (schema2, key5, fallback) => {
   const value3 = schema2[key5];
   return Predicate_exports.isNumber(value3) ? value3 : fallback;
@@ -55136,7 +55136,7 @@ var policy = (themes) => Effect_exports.gen(function* () {
   if (!isRec(raw2["documentTypes"])) return yield* fail20("Invalid document type policy");
   const decoded2 = decodeSelection(raw2);
   if (Option_exports.isNone(decoded2) || [decoded2.value.fallback, ...Object.values(decoded2.value.documentTypes)].some(
-    (id2) => !themes.has(id2)
+    (id3) => !themes.has(id3)
   )) {
     return yield* fail20("Selection policy references an unknown theme");
   }
@@ -55194,8 +55194,8 @@ var catalog2 = Effect_exports.gen(function* () {
   const engine = yield* renderEngine;
   const themes = yield* registry();
   const families = pigmentFamilies();
-  for (const id2 of LAYOUT_IDS) {
-    for (const name of need(LAYOUTS, id2).css) yield* readAsset(join11(THEMES_DIR, name));
+  for (const id3 of LAYOUT_IDS) {
+    for (const name of need(LAYOUTS, id3).css) yield* readAsset(join11(THEMES_DIR, name));
   }
   const combined = /* @__PURE__ */ new Map();
   for (const [ident, palette2] of themes) {
@@ -55224,13 +55224,13 @@ var catalog2 = Effect_exports.gen(function* () {
     engine,
     themes: [...combined].sort(byKey).map(([, entry]) => entry),
     selection,
-    layouts: LAYOUT_IDS.map((id2) => ({ id: id2, version: need(LAYOUTS, id2).version }))
+    layouts: LAYOUT_IDS.map((id3) => ({ id: id3, version: need(LAYOUTS, id3).version }))
   };
 });
 
 // packages/themes/src/render.ts
 var fail21 = (message) => new ThemeError({ message });
-var sha2562 = (text2) => createHash4("sha256").update(text2, "utf8").digest("hex");
+var sha2562 = (text3) => createHash4("sha256").update(text3, "utf8").digest("hex");
 var pinMode = (mode) => mode === "light" ? "light" : mode === "dark" ? "dark" : void 0;
 var resolveTarget = (theme, documentType, mode) => Effect_exports.gen(function* () {
   if (Predicate_exports.isNotUndefined(mode) && !MODES3.some((known) => known === mode)) {
@@ -55273,7 +55273,7 @@ var v1PigmentTokens = (palette2, withViz) => {
   const surface = normalizeHex(need(t, "surface"));
   const planes = [bg, surface];
   const toward = mode === LIGHT ? DARK : LIGHT;
-  const text2 = normalizeHex(need(t, "text"));
+  const text3 = normalizeHex(need(t, "text"));
   const border = normalizeHex(need(t, "border"));
   const solvedAccent = solveMode(need(t, "accent"), bg, surface, { mode, muted: surface });
   const mutedForeground = solveLightness(need(t, "muted"), planes, TEXT_TARGET, {
@@ -55281,15 +55281,15 @@ var v1PigmentTokens = (palette2, withViz) => {
   });
   const out2 = {
     background: bg,
-    foreground: text2,
+    foreground: text3,
     card: surface,
-    "card-foreground": text2,
+    "card-foreground": text3,
     popover: surface,
-    "popover-foreground": text2,
+    "popover-foreground": text3,
     muted: surface,
     "muted-foreground": mutedForeground,
     secondary: surface,
-    "secondary-foreground": text2,
+    "secondary-foreground": text3,
     border,
     "border-subtle": mixOklab(need(t, "border"), bg, 0.5),
     "border-strong": border,
@@ -55297,7 +55297,7 @@ var v1PigmentTokens = (palette2, withViz) => {
     "code-background": normalizeHex(need(t, "code-background")),
     "code-foreground": normalizeHex(need(t, "code-text")),
     heading: normalizeHex(need(t, "heading")),
-    text: text2,
+    text: text3,
     surface,
     "code-text": normalizeHex(need(t, "code-text")),
     ...solvedAccent
@@ -55570,10 +55570,10 @@ var LINK_TAGS = /* @__PURE__ */ new Set(["a", "area"]);
 var LISTED_SCHEME_RE = /^(?:https?:|mailto:|tel:)/iu;
 var FRAGMENT_RE = /^#[^\s"'<>]+$/u;
 var MAX_LABEL = 160;
-var editAt = (location2, text2) => ({
+var editAt = (location2, text3) => ({
   start: location2.startOffset,
   end: location2.endOffset,
-  text: text2
+  text: text3
 });
 var rewriteHtml = (html, collect3) => {
   const edits = [];
@@ -55586,8 +55586,8 @@ var rewriteHtml = (html, collect3) => {
 };
 var attrEscape = (value3) => value3.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 var labelOf = (element, href) => {
-  const text2 = textOf2(element).replace(/\s+/gu, " ").trim();
-  return (text2 === "" ? href : text2).slice(0, MAX_LABEL);
+  const text3 = textOf2(element).replace(/\s+/gu, " ").trim();
+  return (text3 === "" ? href : text3).slice(0, MAX_LABEL);
 };
 var hrefAttrsOf = (node) => node.attrs.filter((attr) => attr.name === "href").flatMap((attr) => {
   const name = attr.prefix ? `${attr.prefix}:href` : "href";
@@ -55693,10 +55693,10 @@ var ensureBlankTarget = (node, ctx2) => {
     const current = attrValue(node, name);
     const fixed = fix(current);
     if (fixed === void 0) continue;
-    const text2 = `${name}="${attrEscape(fixed)}"`;
+    const text3 = `${name}="${attrEscape(fixed)}"`;
     const location2 = where?.attrs?.[name];
-    if (current === void 0) extra.push(text2);
-    else if (location2 !== void 0) ctx2.edits.push(editAt(location2, text2));
+    if (current === void 0) extra.push(text3);
+    else if (location2 !== void 0) ctx2.edits.push(editAt(location2, text3));
   }
   if (extra.length === 0) return;
   const selfClosing = ctx2.html.slice(startTag.startOffset, startTag.endOffset).endsWith("/>");
@@ -55824,7 +55824,7 @@ var fetchPage = (location2, config) => Effect_exports.gen(function* () {
   );
 });
 var readCapsule = (path) => Effect_exports.tryPromise(() => readFile5(path, "utf8")).pipe(
-  Effect_exports.filterOrFail((text2) => text2.length <= MAX_PAGE_BYTES),
+  Effect_exports.filterOrFail((text3) => text3.length <= MAX_PAGE_BYTES),
   Effect_exports.mapError(() => usage("The capsule file cannot be read."))
 );
 var openShare = (input) => Effect_exports.gen(function* () {
@@ -55868,9 +55868,9 @@ import { createHash as createHash5 } from "node:crypto";
 var SANDBOX_RUNNER_PATH = "v1/sandbox.html";
 var SANDBOX_RUNNER_ROUTE = "v1/sandbox";
 var sandboxRunnerUrl = (sandboxOrigin) => `${sandboxOrigin}/${SANDBOX_RUNNER_ROUTE}`;
-var sha256Base64 = (text2) => createHash5("sha256").update(text2, "utf8").digest("base64");
+var sha256Base64 = (text3) => createHash5("sha256").update(text3, "utf8").digest("base64");
 var safeJson = (value3) => JSON.stringify(value3).replaceAll("<", "\\u003c").replaceAll(">", "\\u003e").replaceAll("&", "\\u0026").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
-var esc = (text2) => text2.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+var esc = (text3) => text3.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 var ORIGINS_PLACEHOLDER = "/*pb-origins*/[]/*end-pb-origins*/";
 var RUNNER_SCRIPT = String.raw`
 (function () {
@@ -57082,7 +57082,7 @@ var subtree = (input, from, count2) => {
 };
 var blake3 = (input) => rootBytes(subtree(input, 0, Math.max(1, Math.ceil(input.length / CHUNK_LEN))));
 var blake3HexOfBytes = (input) => Buffer.from(blake3(input)).toString("hex");
-var blake3Hex = (text2) => blake3HexOfBytes(Buffer.from(text2, "utf8"));
+var blake3Hex = (text3) => blake3HexOfBytes(Buffer.from(text3, "utf8"));
 
 // packages/public-share/src/pages-client.ts
 var DEFAULT_API_BASE = "https://api.cloudflare.com/client/v4";
@@ -57164,8 +57164,8 @@ var send = (request3, token2, body) => execute2(
     token2
   ),
   (response) => response.text.pipe(
-    Effect_exports.map((text2) => {
-      const envelope = Option_exports.getOrUndefined(decodeEnvelope(text2));
+    Effect_exports.map((text3) => {
+      const envelope = Option_exports.getOrUndefined(decodeEnvelope(text3));
       return {
         status: response.status,
         success: envelope?.success === true && response.status >= 200 && response.status < 300,
@@ -57304,8 +57304,8 @@ var listDeployments = (target) => Effect_exports.gen(function* () {
   }
   return { ids: [...ids], productionId: project.canonical_deployment?.id };
 });
-var deleteDeployment = (target, id2) => send(
-  HttpClientRequest_exports.delete(projectUrl(target, `/deployments/${id2}?force=true`)),
+var deleteDeployment = (target, id3) => send(
+  HttpClientRequest_exports.delete(projectUrl(target, `/deployments/${id3}?force=true`)),
   target.token
 ).pipe(
   Effect_exports.flatMap((reply) => {
@@ -57367,13 +57367,13 @@ var lazy = (make56) => {
     return value3;
   };
 };
-var inflateBase64 = (text2) => {
-  const bytes2 = inflateSync(Buffer.from(text2, "base64"));
+var inflateBase64 = (text3) => {
+  const bytes2 = inflateSync(Buffer.from(text3, "base64"));
   return new Uint8Array(bytes2.buffer, bytes2.byteOffset, bytes2.byteLength);
 };
 var viewOf = (bytes2) => new DataView(bytes2.buffer, bytes2.byteOffset, bytes2.byteLength);
-var readSdf = (text2) => {
-  const bytes2 = inflateBase64(text2);
+var readSdf = (text3) => {
+  const bytes2 = inflateBase64(text3);
   const view = viewOf(bytes2);
   const count2 = view.getUint16(2, true);
   const glyphs = /* @__PURE__ */ new Map();
@@ -57536,10 +57536,10 @@ var cleanText = (raw2) => {
 };
 var ARABIC_MARK = /^(?:[\u064B-\u065F]|\u0670|[\u06D6-\u06DC]|\u06DF)$/u;
 var isArabicMark = (cp2) => ARABIC_MARK.test(String.fromCodePoint(cp2));
-var shapeArabic = (text2) => {
-  if (!/[ء-ي]/u.test(text2)) return text2;
+var shapeArabic = (text3) => {
+  if (!/[ء-ي]/u.test(text3)) return text3;
   const { forms, ligatures } = arabicShapes();
-  const cps = Array.from(text2, (char) => char.codePointAt(0) ?? 0);
+  const cps = Array.from(text3, (char) => char.codePointAt(0) ?? 0);
   const out2 = [];
   const nextAccepts = (from) => {
     for (let at2 = from; at2 < cps.length; at2++) {
@@ -57578,7 +57578,7 @@ var shapeArabic = (text2) => {
   return String.fromCodePoint(...out2);
 };
 var segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
-var graphemes = (text2) => Array.from(segmenter.segment(text2), (part) => part.segment);
+var graphemes = (text3) => Array.from(segmenter.segment(text3), (part) => part.segment);
 var prepare = (raw2) => graphemes(shapeArabic(cleanText(raw2)));
 var clusterCaches = {
   sans: /* @__PURE__ */ new Map(),
@@ -58072,9 +58072,9 @@ var DEFAULT_HORIZON_SPEC = {
   }
 };
 var UTF82 = new TextEncoder();
-var fnv1a = (text2) => {
+var fnv1a = (text3) => {
   let hash2 = 2166136261;
-  const bytes2 = UTF82.encode(text2);
+  const bytes2 = UTF82.encode(text3);
   for (let index2 = 0; index2 < bytes2.length; index2++) {
     hash2 ^= bytes2[index2] ?? 0;
     hash2 = Math.imul(hash2, 16777619);
@@ -58514,14 +58514,14 @@ var CHROME_BAR_CSS = [
 
 // packages/core/src/html-rewriters.ts
 var compareEdits = (a, b) => a[0] - b[0] || a[1] - b[1] || compareCodePoints(a[2], b[2]);
-var applyEdits = (text2, edits) => {
+var applyEdits = (text3, edits) => {
   const pieces = [];
   let previous = 0;
   for (const [start, end3, replacement] of [...edits].sort(compareEdits)) {
-    pieces.push(text2.slice(previous, start), replacement);
+    pieces.push(text3.slice(previous, start), replacement);
     previous = end3;
   }
-  pieces.push(text2.slice(previous));
+  pieces.push(text3.slice(previous));
   return pieces.join("");
 };
 var LSTRIP = new RegExp(`^[${PY_SPACE}]+`, "u");
@@ -58673,8 +58673,8 @@ var buildPublicBundle = (input) => Effect_exports.gen(function* () {
 
 // packages/public-share/src/scanner.ts
 import { readFile as readFile6 } from "node:fs/promises";
-var credential = (id2, pattern2) => ({ id: id2, kind: "credential", pattern: pattern2 });
-var topology = (id2, pattern2) => ({ id: id2, kind: "topology", pattern: pattern2 });
+var credential = (id3, pattern2) => ({ id: id3, kind: "credential", pattern: pattern2 });
+var topology = (id3, pattern2) => ({ id: id3, kind: "topology", pattern: pattern2 });
 var CREDENTIAL_RULES = [
   credential("pem-key", /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/gu),
   credential("pressbed-token", /\b(?:pb|tp)_[A-Za-z0-9_-]{16,}/gu),
@@ -58739,9 +58739,9 @@ var ExtraRulesFile = Schema_exports.Struct({
   )
 });
 var decodeExtraRules = Schema_exports.decodeUnknownEffect(Schema_exports.fromJsonString(ExtraRulesFile));
-var escapeRegExp2 = (text2) => text2.replace(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+var escapeRegExp2 = (text3) => text3.replace(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 var blockedBy = (message) => new ScanBlockedError({ message, findings: [] });
-var parseExtraRules = (text2) => decodeExtraRules(text2).pipe(
+var parseExtraRules = (text3) => decodeExtraRules(text3).pipe(
   Effect_exports.mapError(() => blockedBy("The scanner rules file is not valid.")),
   Effect_exports.flatMap(
     (file2) => Effect_exports.forEach(file2.rules, (rule2) => {
@@ -58763,13 +58763,13 @@ var loadScannerRules = (path) => path === void 0 ? Effect_exports.succeed([]) : 
   catch: () => blockedBy("The scanner rules file cannot be read.")
 }).pipe(Effect_exports.flatMap(parseExtraRules));
 var findAll = (pages, rules2 = DEFAULT_RULES) => Object.keys(pages).sort().flatMap((page) => {
-  const text2 = pages[page] ?? "";
+  const text3 = pages[page] ?? "";
   return rules2.flatMap(
-    (rule2) => Array.from(text2.matchAll(rule2.pattern), (match10) => ({
+    (rule2) => Array.from(text3.matchAll(rule2.pattern), (match10) => ({
       rule: rule2.id,
       kind: rule2.kind,
       hash8: sha256Hex(match10[0]).slice(0, 8),
-      line: text2.slice(0, match10.index).split("\n").length,
+      line: text3.slice(0, match10.index).split("\n").length,
       page
     }))
   );
@@ -58960,7 +58960,7 @@ var slugify = (title2) => {
   return base === "" ? "doc" : base;
 };
 var randomSuffix = () => generateShareId().toLowerCase().replace(/[^a-z0-9]/gu, "x").slice(0, 5);
-var addId = (ids, id2) => [.../* @__PURE__ */ new Set([...ids, id2])].filter(Predicate_exports.isNotUndefined).slice(-MAX_TRACKED_DEPLOYMENTS);
+var addId = (ids, id3) => [.../* @__PURE__ */ new Set([...ids, id3])].filter(Predicate_exports.isNotUndefined).slice(-MAX_TRACKED_DEPLOYMENTS);
 var trackDeployment = (ledger, deploymentId) => ({
   ...ledger,
   entries: ledger.entries.map(
@@ -58996,14 +58996,14 @@ var commitPublish = (ops, ledger, entry, cleanup, previous) => Effect_exports.ge
     Effect_exports.flatMap(() => writeLedger(ops.stateDir, to)),
     Effect_exports.ignore
   );
-  const keep = (id2) => restore(
+  const keep = (id3) => restore(
     previous === void 0 ? upsertEntry(
-      trackDeployment(next, id2),
-      beginRevoke({ ...entry, deploymentIds: addId(entry.deploymentIds, id2) }, ops.now())
-    ) : upsertEntry(trackDeployment(ledger, id2), {
+      trackDeployment(next, id3),
+      beginRevoke({ ...entry, deploymentIds: addId(entry.deploymentIds, id3) }, ops.now())
+    ) : upsertEntry(trackDeployment(ledger, id3), {
       ...previous,
       manifestPaths: entry.manifestPaths,
-      deploymentIds: addId(previous.deploymentIds, id2)
+      deploymentIds: addId(previous.deploymentIds, id3)
     })
   );
   const deploymentId = yield* deployAll(ops, next).pipe(
@@ -59154,15 +59154,15 @@ var forget = (stateDir2, entry) => entry.mode === "e2ee" ? removeEnvelope(stateD
 var reconcile = (ops, ledger) => Effect_exports.gen(function* () {
   const untracked = yield* Effect_exports.cached(
     listDeployments(ops.target).pipe(
-      Effect_exports.map((listing) => listing.ids.filter((id2) => id2 !== listing.productionId))
+      Effect_exports.map((listing) => listing.ids.filter((id3) => id3 !== listing.productionId))
     )
   );
-  const remove9 = (id2) => deleteDeployment(ops.target, id2).pipe(Effect_exports.orElseSucceed(() => "failed"));
+  const remove9 = (id3) => deleteDeployment(ops.target, id3).pipe(Effect_exports.orElseSucceed(() => "failed"));
   const finish = (entry) => Effect_exports.gen(function* () {
     const tracked = yield* Effect_exports.forEach(entry.deploymentIds, remove9);
     const others = yield* untracked;
     const rest = yield* Effect_exports.forEach(
-      others.filter((id2) => !entry.deploymentIds.includes(id2)),
+      others.filter((id3) => !entry.deploymentIds.includes(id3)),
       remove9
     );
     const clean2 = !tracked.includes("active-production") && ![...tracked, ...rest].includes("failed");
@@ -59554,7 +59554,7 @@ var stdinLines = (io) => {
   let lines2;
   let next = 0;
   return (what) => Effect_exports.tryPromise({
-    try: () => lines2 ??= io.readStdin().then((text2) => text2.split(/\r?\n/u)),
+    try: () => lines2 ??= io.readStdin().then((text3) => text3.split(/\r?\n/u)),
     catch: () => usage3("Stdin cannot be read.")
   }).pipe(
     Effect_exports.flatMap(
@@ -60791,29 +60791,29 @@ var MappingBuilder = class {
 var isWhiteCode = (code) => code === 32 || code === 9;
 var isSeparationCode = (code) => code === 32 || code === 9 || code === 10;
 var isFlowIndicatorCode = (code) => code === 44 || code === 91 || code === 93 || code === 123 || code === 125;
-var whiteEnd = (text2, end3 = text2.length) => {
-  while (end3 > 0 && isWhiteCode(text2.charCodeAt(end3 - 1))) end3--;
+var whiteEnd = (text3, end3 = text3.length) => {
+  while (end3 > 0 && isWhiteCode(text3.charCodeAt(end3 - 1))) end3--;
   return end3;
 };
-var trimWhiteStart = (text2) => {
+var trimWhiteStart = (text3) => {
   let start = 0;
-  while (start < text2.length && isWhiteCode(text2.charCodeAt(start))) start++;
-  return start === 0 ? text2 : text2.slice(start);
+  while (start < text3.length && isWhiteCode(text3.charCodeAt(start))) start++;
+  return start === 0 ? text3 : text3.slice(start);
 };
-var trimWhiteEnd = (text2) => {
-  const end3 = whiteEnd(text2);
-  return end3 === text2.length ? text2 : text2.slice(0, end3);
+var trimWhiteEnd = (text3) => {
+  const end3 = whiteEnd(text3);
+  return end3 === text3.length ? text3 : text3.slice(0, end3);
 };
-var trimWhite = (text2) => {
+var trimWhite = (text3) => {
   let start = 0;
-  let end3 = text2.length;
-  while (start < end3 && isSeparationCode(text2.charCodeAt(start))) start++;
-  while (end3 > start && isSeparationCode(text2.charCodeAt(end3 - 1))) end3--;
-  return start === 0 && end3 === text2.length ? text2 : text2.slice(start, end3);
+  let end3 = text3.length;
+  while (start < end3 && isSeparationCode(text3.charCodeAt(start))) start++;
+  while (end3 > start && isSeparationCode(text3.charCodeAt(end3 - 1))) end3--;
+  return start === 0 && end3 === text3.length ? text3 : text3.slice(start, end3);
 };
-var isSeparationOnly = (text2) => {
-  for (let index2 = 0; index2 < text2.length; index2++) {
-    if (!isSeparationCode(text2.charCodeAt(index2))) return false;
+var isSeparationOnly = (text3) => {
+  for (let index2 = 0; index2 < text3.length; index2++) {
+    if (!isSeparationCode(text3.charCodeAt(index2))) return false;
   }
   return true;
 };
@@ -60874,13 +60874,13 @@ var findIndicator = (input, indicator, depth = 0, found, tokenStart = true, afte
   return -1;
 };
 var mappingSeparator = (input) => findIndicator(input, ":");
-var isSequenceEntry = (text2) => text2.charCodeAt(0) === 45 && (text2.length === 1 || isWhiteCode(text2.charCodeAt(1)));
+var isSequenceEntry = (text3) => text3.charCodeAt(0) === 45 && (text3.length === 1 || isWhiteCode(text3.charCodeAt(1)));
 var isDocumentMarker = (line2) => line2.indent === 0 && (line2.raw.length === 3 || isWhiteCode(line2.raw.charCodeAt(3))) && (line2.raw.startsWith("---") || line2.raw.startsWith("..."));
 var isDocumentStart = (line2) => isDocumentMarker(line2) && line2.raw.startsWith("---");
 var directiveIndicatorError = "Plain scalars cannot start with '%'";
 var coreTags = /* @__PURE__ */ new Set(["!!str", "!!int", "!!float", "!!bool", "!!null", "!!seq", "!!map"]);
-var readTag = (text2, fail25) => {
-  const tag2 = /^!(?:<[^>]*>?|[^ \t\n,[\]{}]*)/.exec(text2)[0];
+var readTag = (text3, fail25) => {
+  const tag2 = /^!(?:<[^>]*>?|[^ \t\n,[\]{}]*)/.exec(text3)[0];
   if (!coreTags.has(tag2)) {
     fail25(`Unsupported YAML tag '${tag2}', only the core tags ${[...coreTags].join(", ")} are supported`);
   }
@@ -60898,16 +60898,16 @@ var coreSchema = {
   infinity: /^[-+]?\.(?:inf|Inf|INF)$/,
   nan: /^\.(?:nan|NaN|NAN)$/
 };
-var coreInt = (text2) => {
-  if (coreSchema.int.test(text2)) return Number(text2);
-  if (coreSchema.octal.test(text2)) return Number.parseInt(text2.slice(2), 8);
-  if (coreSchema.hex.test(text2)) return Number.parseInt(text2.slice(2), 16);
+var coreInt = (text3) => {
+  if (coreSchema.int.test(text3)) return Number(text3);
+  if (coreSchema.octal.test(text3)) return Number.parseInt(text3.slice(2), 8);
+  if (coreSchema.hex.test(text3)) return Number.parseInt(text3.slice(2), 16);
   return void 0;
 };
-var coreFloat = (text2) => {
-  if (coreSchema.float.test(text2)) return Number(text2);
-  if (coreSchema.infinity.test(text2)) return text2.startsWith("-") ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
-  if (coreSchema.nan.test(text2)) return Number.NaN;
+var coreFloat = (text3) => {
+  if (coreSchema.float.test(text3)) return Number(text3);
+  if (coreSchema.infinity.test(text3)) return text3.startsWith("-") ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
+  if (coreSchema.nan.test(text3)) return Number.NaN;
   return void 0;
 };
 var mayBeCoreNonString = (code) => {
@@ -60936,37 +60936,37 @@ var mayBeCoreNonString = (code) => {
       return code >= 48 && code <= 57;
   }
 };
-var resolvePlain = (text2) => {
-  if (text2 === "") return null;
-  if (!mayBeCoreNonString(text2.charCodeAt(0))) return text2;
-  if (coreSchema.null.test(text2)) return null;
-  if (coreSchema.true.test(text2)) return true;
-  if (coreSchema.false.test(text2)) return false;
-  return coreInt(text2) ?? coreFloat(text2) ?? text2;
+var resolvePlain = (text3) => {
+  if (text3 === "") return null;
+  if (!mayBeCoreNonString(text3.charCodeAt(0))) return text3;
+  if (coreSchema.null.test(text3)) return null;
+  if (coreSchema.true.test(text3)) return true;
+  if (coreSchema.false.test(text3)) return false;
+  return coreInt(text3) ?? coreFloat(text3) ?? text3;
 };
-var resolveScalarTag = (tag2, text2, fail25) => {
+var resolveScalarTag = (tag2, text3, fail25) => {
   switch (tag2) {
     case "!!str":
-      return text2;
+      return text3;
     case "!!null":
-      if (text2 === "" || coreSchema.null.test(text2)) return null;
+      if (text3 === "" || coreSchema.null.test(text3)) return null;
       break;
     case "!!bool":
-      if (coreSchema.true.test(text2)) return true;
-      if (coreSchema.false.test(text2)) return false;
+      if (coreSchema.true.test(text3)) return true;
+      if (coreSchema.false.test(text3)) return false;
       break;
     case "!!int": {
-      const value3 = coreInt(text2);
+      const value3 = coreInt(text3);
       if (value3 !== void 0) return value3;
       break;
     }
     case "!!float": {
-      const value3 = coreFloat(text2);
+      const value3 = coreFloat(text3);
       if (value3 !== void 0) return value3;
       break;
     }
   }
-  return fail25(`Scalar '${text2}' does not match the YAML tag ${tag2}`);
+  return fail25(`Scalar '${text3}' does not match the YAML tag ${tag2}`);
 };
 var resolveTag = (tag2, value3, plain2, fail25) => {
   const collection = typeof value3 === "object" && value3 !== null;
@@ -60977,13 +60977,13 @@ var resolveTag = (tag2, value3, plain2, fail25) => {
   if (collection) fail25(`A collection does not match the YAML tag ${tag2}`);
   return resolveScalarTag(tag2, plain2 ?? (typeof value3 === "string" ? value3 : ""), fail25);
 };
-var isExplicitKey = (text2) => text2.charCodeAt(0) === 63 && (text2.length === 1 || isWhiteCode(text2.charCodeAt(1)));
+var isExplicitKey = (text3) => text3.charCodeAt(0) === 63 && (text3.length === 1 || isWhiteCode(text3.charCodeAt(1)));
 var explicitKeyError = "YAML explicit keys (`?`) are not supported";
 var maxDepth = 1e3;
 var depthError = `YAML collections exceed the maximum nesting depth of ${maxDepth}`;
 var keyPropertyError = "Mapping keys cannot carry an anchor, tag or alias";
 var isPropertyIndicatorCode = (code) => code === 38 || code === 33 || code === 42;
-var isMergeKey = (text2) => text2 === "<<";
+var isMergeKey = (text3) => text3 === "<<";
 var foldLineBreak = (blankLines) => blankLines === 0 ? " " : "\n".repeat(blankLines);
 var foldFlowLines = (input) => {
   if (!input.includes("\n")) return input;
@@ -61002,9 +61002,9 @@ var foldFlowLines = (input) => {
   }
   return output;
 };
-var endsWithEscape = (text2, end3 = text2.length) => {
+var endsWithEscape = (text3, end3 = text3.length) => {
   let start = end3;
-  while (start > 0 && text2[start - 1] === "\\") start--;
+  while (start > 0 && text3[start - 1] === "\\") start--;
   return (end3 - start) % 2 === 1;
 };
 var trimFoldedEnd = (line2, quote3) => {
@@ -61174,9 +61174,9 @@ var FlowParser = class {
       return value3;
     }
     if (character === "!") return this.parseTaggedValue(false);
-    const text2 = this.readPlain(isFlowPlainEnd);
-    this.plainText = text2;
-    return parseScalar(text2);
+    const text3 = this.readPlain(isFlowPlainEnd);
+    this.plainText = text3;
+    return parseScalar(text3);
   }
   // A tag, optionally followed by an anchor, then the node it applies to.
   // `anchored` is true when an anchor before the tag belongs to the same node.
@@ -61210,13 +61210,13 @@ var FlowParser = class {
     }
     const start = this.offset + this.index;
     const raw2 = this.readUntil(stop, true);
-    const text2 = trimWhite(foldFlowLines(raw2));
-    if (text2.startsWith("%")) this.fail(directiveIndicatorError);
-    if (isExplicitKey(text2) && !(raw2 === "?" && this.peek() === ":")) this.fail(explicitKeyError);
-    if (/[[{]/.test(text2)) {
+    const text3 = trimWhite(foldFlowLines(raw2));
+    if (text3.startsWith("%")) this.fail(directiveIndicatorError);
+    if (isExplicitKey(text3) && !(raw2 === "?" && this.peek() === ":")) this.fail(explicitKeyError);
+    if (/[[{]/.test(text3)) {
       throw new SyntaxError(`A flow plain scalar cannot contain '[' or '{' at flow offset ${start}`);
     }
-    return text2;
+    return text3;
   }
   parseSequence() {
     this.expect("[");
@@ -61286,15 +61286,15 @@ var FlowParser = class {
   // YAML 1.2.2 §7.4: a key followed by `,` or the end of the collection has an empty value.
   parseMappingEntry(mapping) {
     const fail25 = (message) => this.fail(message);
-    const text2 = this.parseKey();
+    const text3 = this.parseKey();
     this.skipWhitespace();
     let value3 = null;
     if (!isFlowPlainEnd(this.peek().charCodeAt(0))) {
       this.expect(":");
       value3 = this.parseValue();
     }
-    if (isMergeKey(text2)) mapping.merge(value3, fail25);
-    else mapping.set(parseKey(text2), value3, fail25);
+    if (isMergeKey(text3)) mapping.merge(value3, fail25);
+    else mapping.set(parseKey(text3), value3, fail25);
   }
   // Return source text for the same key conversion used in block mappings.
   parseKey() {
@@ -61302,15 +61302,15 @@ var FlowParser = class {
     const character = this.peek();
     if (isPropertyIndicatorCode(character.charCodeAt(0))) this.fail(keyPropertyError);
     if (character === '"' || character === "'") return this.readQuoted(character);
-    const text2 = this.readPlain(isFlowPlainEnd);
+    const text3 = this.readPlain(isFlowPlainEnd);
     this.skipWhitespace();
     if (this.peek() !== ":") {
-      if (text2 === "") this.expect(":");
-      if (text2.includes(":")) {
-        this.fail(`Flow mapping key '${text2}' has no value, add a space after ':' or quote the key`);
+      if (text3 === "") this.expect(":");
+      if (text3.includes(":")) {
+        this.fail(`Flow mapping key '${text3}' has no value, add a space after ':' or quote the key`);
       }
     }
-    return text2;
+    return text3;
   }
   // Read a quoted scalar one line at a time to keep scanning linear.
   readQuoted(quote3) {
@@ -61396,11 +61396,11 @@ ${mode === "quoted" ? next : this.stripComment(next, mode === "plain")}`;
     return true;
   }
   // Scan comments with the parser's collection and token context, preserving quoted hashes.
-  stripComment(text2, plain2) {
-    const index2 = findIndicator(text2, "#", this.depth, void 0, !plain2, !plain2 && this.afterJsonNode);
-    if (index2 === -1) return text2;
+  stripComment(text3, plain2) {
+    const index2 = findIndicator(text3, "#", this.depth, void 0, !plain2, !plain2 && this.afterJsonNode);
+    if (index2 === -1) return text3;
     this.comment = true;
-    return trimWhiteEnd(text2.slice(0, index2));
+    return trimWhiteEnd(text3.slice(0, index2));
   }
   skipWhitespace() {
     while (true) {
@@ -61444,16 +61444,16 @@ var boundaryContent = (raw2) => {
   const index2 = findIndicator(raw2, "#");
   return trimWhiteEnd(index2 === -1 ? raw2 : raw2.slice(0, index2));
 };
-var nodeProperties = (text2, fail25) => {
-  const first = text2.charCodeAt(0);
+var nodeProperties = (text3, fail25) => {
+  const first = text3.charCodeAt(0);
   if (first !== 38 && first !== 33) return {
     anchor: void 0,
     tag: void 0,
-    rest: text2
+    rest: text3
   };
   let anchor2;
   let tag2;
-  let rest = text2;
+  let rest = text3;
   while (true) {
     const property = anchor2 === void 0 ? /^&([^ \t,[\]{}]+)(?:[ \t]+|$)/s.exec(rest) : null;
     if (property !== null) {
@@ -61615,25 +61615,25 @@ var YamlParser = class {
     this.depth--;
     return mapping.output;
   }
-  parseMappingEntry(mapping, text2, separator, indent, line2) {
+  parseMappingEntry(mapping, text3, separator, indent, line2) {
     const fail25 = (message) => this.fail(line2, message);
-    const key5 = this.parseBlockKey(text2.slice(0, separator), fail25);
-    const rawValue = trimWhiteStart(text2.slice(separator + 1));
+    const key5 = this.parseBlockKey(text3.slice(0, separator), fail25);
+    const rawValue = trimWhiteStart(text3.slice(separator + 1));
     const value3 = rawValue.length === 0 ? this.parseBlockValue(indent, true) : this.parseNodeValue(rawValue, indent, true);
     if (isMergeKey(key5)) mapping.merge(value3, fail25);
     else mapping.set(parseKey(key5), value3, fail25);
   }
   // The key's source text, from `raw` before the `:` separator.
   parseBlockKey(raw2, fail25) {
-    const text2 = trimWhite(raw2);
-    if (isPropertyIndicatorCode(text2.charCodeAt(0))) fail25(keyPropertyError);
-    if (text2.startsWith("%")) fail25(directiveIndicatorError);
-    if (isExplicitKey(text2) && !(text2 === "?" && raw2.endsWith("?"))) fail25(explicitKeyError);
-    const quote3 = text2[0];
-    if ((quote3 === '"' || quote3 === "'") && closingQuote(text2, quote3, 1) !== text2.length - 1) {
+    const text3 = trimWhite(raw2);
+    if (isPropertyIndicatorCode(text3.charCodeAt(0))) fail25(keyPropertyError);
+    if (text3.startsWith("%")) fail25(directiveIndicatorError);
+    if (isExplicitKey(text3) && !(text3 === "?" && raw2.endsWith("?"))) fail25(explicitKeyError);
+    const quote3 = text3[0];
+    if ((quote3 === '"' || quote3 === "'") && closingQuote(text3, quote3, 1) !== text3.length - 1) {
       fail25("Unexpected content after quoted YAML key");
     }
-    return text2;
+    return text3;
   }
   // `first` is the entry of a compact nested sequence (`- - item`), which starts on its parent entry's line.
   parseSequence(indent, first) {
@@ -61714,25 +61714,25 @@ var YamlParser = class {
     return next;
   }
   parseValue(value3, parentIndent, allowIndentless) {
-    const text2 = trimWhiteEnd(value3);
-    if (text2.length === 0) return this.parseBlockValue(parentIndent, allowIndentless);
-    if (text2.startsWith("!")) throw new SyntaxError("Multiple tags on one node");
-    if (isExplicitKey(text2)) throw new SyntaxError(explicitKeyError);
-    if (isSequenceEntry(text2)) {
+    const text3 = trimWhiteEnd(value3);
+    if (text3.length === 0) return this.parseBlockValue(parentIndent, allowIndentless);
+    if (text3.startsWith("!")) throw new SyntaxError("Multiple tags on one node");
+    if (isExplicitKey(text3)) throw new SyntaxError(explicitKeyError);
+    if (isSequenceEntry(text3)) {
       throw new SyntaxError("A block sequence cannot start on the same line as a mapping key or anchor");
     }
-    const first = text2.charCodeAt(0);
-    if ((first === 124 || first === 62) && /^[|>](?:[1-9]?[+-]?|[+-]?[1-9]?)$/.test(text2)) {
-      return this.parseBlockScalar(text2, parentIndent);
+    const first = text3.charCodeAt(0);
+    if ((first === 124 || first === 62) && /^[|>](?:[1-9]?[+-]?|[+-]?[1-9]?)$/.test(text3)) {
+      return this.parseBlockScalar(text3, parentIndent);
     }
     if (value3.startsWith('"') || value3.startsWith("'")) return this.parseQuotedValue(value3, parentIndent);
-    if (text2.startsWith("*")) {
-      const name = trimWhite(text2.slice(1));
+    if (text3.startsWith("*")) {
+      const name = trimWhite(text3.slice(1));
       if (!this.anchors.has(name)) throw new SyntaxError(`Unknown YAML alias '*${name}'`);
       return this.anchors.get(name);
     }
-    if (text2.startsWith("[") || text2.startsWith("{")) return this.parseFlowValue(value3, parentIndent);
-    return this.parsePlainValue(text2, parentIndent);
+    if (text3.startsWith("[") || text3.startsWith("{")) return this.parseFlowValue(value3, parentIndent);
+    return this.parsePlainValue(text3, parentIndent);
   }
   // The node on the lines after a value that is empty on its own line.
   parseBlockValue(parentIndent, allowIndentless) {
@@ -61745,8 +61745,8 @@ var YamlParser = class {
     }
     return null;
   }
-  parseFlowValue(text2, parentIndent) {
-    return new FlowParser(text2, this.anchors, this.merges, (quoted2) => {
+  parseFlowValue(text3, parentIndent) {
+    return new FlowParser(text3, this.anchors, this.merges, (quoted2) => {
       const next = this.lineAt(this.index);
       if (next === void 0) return void 0;
       if (quoted2) {
@@ -61773,11 +61773,11 @@ var YamlParser = class {
       this.rejectTabIndent(next);
       const content = next.raw.slice(next.indent);
       const comment = content.search(/(?:^|[ \t])#/);
-      const text2 = trimWhiteEnd(comment === -1 ? content : content.slice(0, comment));
-      if (text2.length === 0) break;
-      if (/:(?:[ \t]|$)/.test(text2)) this.fail(next, "Invalid colon in plain scalar");
+      const text3 = trimWhiteEnd(comment === -1 ? content : content.slice(0, comment));
+      if (text3.length === 0) break;
+      if (/:(?:[ \t]|$)/.test(text3)) this.fail(next, "Invalid colon in plain scalar");
       this.rejectTabIndentedBlankLines(blankLines, parentIndent);
-      output += foldLineBreak(blankLines) + text2;
+      output += foldLineBreak(blankLines) + text3;
       this.index++;
       terminated = comment !== -1;
     }
@@ -62116,9 +62116,9 @@ var magenta = `${ESC}35m`;
 var white = `${ESC}37m`;
 var blackBright = `${ESC}90m`;
 var cyanBright = `${ESC}96m`;
-var annotate4 = (colors2, text2, ...styles) => {
-  if (!colors2) return text2;
-  return `${styles.flat().join("")}${text2}${reset}`;
+var annotate4 = (colors2, text3, ...styles) => {
+  if (!colors2) return text3;
+  return `${styles.flat().join("")}${text3}${reset}`;
 };
 var detectColors = () => {
   const globalProcess = globalThis.process;
@@ -62206,7 +62206,7 @@ var getTheme = (options3) => map8(Theme, (theme) => ({
 }));
 var annotateErrorLine = (theme, line2) => annotate4(theme.colors, line2, combine8(italicized, theme.errorColor));
 var annotateSymbol = (theme, symbol4, ...styles) => symbol4.length === 0 ? "" : annotate4(theme.colors, symbol4, ...styles);
-var separateSymbol = (symbol4, text2) => symbol4.length === 0 ? text2 : symbol4 + " " + text2;
+var separateSymbol = (symbol4, text3) => symbol4.length === 0 ? text3 : symbol4 + " " + text3;
 var renderPagingPrefix = (theme, showArrowUp, showArrowDown) => {
   const width3 = Math.max(theme.arrowUp.length, theme.arrowDown.length);
   if (showArrowUp) {
@@ -62469,12 +62469,12 @@ var runLoop = /* @__PURE__ */ fnUntraced2(function* (loop2, terminal, input) {
   }
 }, (effect2, _, terminal) => ensuring2(effect2, orDie3(terminal.display(cursorShow))));
 var Action = /* @__PURE__ */ taggedEnum();
-var eraseText = (text2, columns) => {
+var eraseText = (text3, columns) => {
   if (columns === 0) {
     return eraseLine + cursorTo(0);
   }
   let rows = 0;
-  const lines2 = text2.split(NEWLINE_REGEXP);
+  const lines2 = text3.split(NEWLINE_REGEXP);
   for (const line2 of lines2) {
     rows += 1 + Math.floor(Math.max(line2.length - 1, 0) / columns);
   }
@@ -63030,8 +63030,8 @@ var renderPrompt = (confirm, message, leadingSymbol, trailingSymbol, theme, opti
 };
 var renderChoiceDescription = (choice2, isActive, theme, renderOptions) => {
   if (!choice2.disabled && choice2.description && isActive) {
-    const text2 = theme.descriptionSeparator + choice2.description;
-    return renderOptions?.plain === true ? text2 : annotate4(theme.colors, text2, theme.mutedColor);
+    const text3 = theme.descriptionSeparator + choice2.description;
+    return renderOptions?.plain === true ? text3 : annotate4(theme.colors, text3, theme.mutedColor);
   }
   return "";
 };
@@ -63452,21 +63452,21 @@ var renderClearScreen = /* @__PURE__ */ fnUntraced2(function* (state, options3) 
   return clearOutput + resetCurrentLine;
 });
 var renderTextInput = (nextState, options3, theme, submitted, renderOptions) => {
-  const text2 = nextState.value;
+  const text3 = nextState.value;
   if (renderOptions?.plain === true) {
     switch (options3.type) {
       case "hidden": {
         return "";
       }
       case "password": {
-        return theme.passwordMask.repeat(text2.length);
+        return theme.passwordMask.repeat(text3.length);
       }
       case "text": {
-        return text2;
+        return text3;
       }
     }
   }
-  if (text2.length === 0) {
+  if (text3.length === 0) {
     return "";
   }
   const annotation = isSome2(nextState.error) ? theme.errorColor : submitted ? theme.submittedColor : combine8(underlined, theme.primaryColor);
@@ -63475,10 +63475,10 @@ var renderTextInput = (nextState, options3, theme, submitted, renderOptions) => 
       return "";
     }
     case "password": {
-      return annotateSymbol(theme, theme.passwordMask.repeat(text2.length), annotation);
+      return annotateSymbol(theme, theme.passwordMask.repeat(text3.length), annotation);
     }
     case "text": {
-      return annotate4(theme.colors, text2, annotation);
+      return annotate4(theme.colors, text3, annotation);
     }
   }
 };
@@ -64395,9 +64395,9 @@ var defaultPresenter = {
 var Presenter = /* @__PURE__ */ Reference("effect/cli/CliOutput/Presenter", {
   defaultValue: () => defaultPresenter
 });
-var escapeControlCharacters2 = (text2) => (
+var escapeControlCharacters2 = (text3) => (
   // oxlint-disable-next-line no-control-regex
-  text2.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, (character) => `\\x${character.charCodeAt(0).toString(16).padStart(2, "0")}`)
+  text3.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, (character) => `\\x${character.charCodeAt(0).toString(16).padStart(2, "0")}`)
 );
 var defaultFormatter2 = (options3) => {
   const useColor = options3?.colors ?? detectColors();
@@ -64406,21 +64406,21 @@ var defaultFormatter2 = (options3) => {
     globalFlags: options3?.globalFlags ?? "full"
   };
   const colors2 = useColor ? {
-    bold: (text2) => `\x1B[1m${text2}\x1B[0m`,
-    dim: (text2) => `\x1B[2m${text2}\x1B[0m`,
-    cyan: (text2) => `\x1B[36m${text2}\x1B[0m`,
-    green: (text2) => `\x1B[32m${text2}\x1B[0m`,
-    blue: (text2) => `\x1B[34m${text2}\x1B[0m`,
-    yellow: (text2) => `\x1B[33m${text2}\x1B[0m`,
-    magenta: (text2) => `\x1B[35m${text2}\x1B[0m`
+    bold: (text3) => `\x1B[1m${text3}\x1B[0m`,
+    dim: (text3) => `\x1B[2m${text3}\x1B[0m`,
+    cyan: (text3) => `\x1B[36m${text3}\x1B[0m`,
+    green: (text3) => `\x1B[32m${text3}\x1B[0m`,
+    blue: (text3) => `\x1B[34m${text3}\x1B[0m`,
+    yellow: (text3) => `\x1B[33m${text3}\x1B[0m`,
+    magenta: (text3) => `\x1B[35m${text3}\x1B[0m`
   } : {
-    bold: (text2) => text2,
-    dim: (text2) => text2,
-    cyan: (text2) => text2,
-    green: (text2) => text2,
-    blue: (text2) => text2,
-    yellow: (text2) => text2,
-    magenta: (text2) => text2
+    bold: (text3) => text3,
+    dim: (text3) => text3,
+    cyan: (text3) => text3,
+    green: (text3) => text3,
+    blue: (text3) => text3,
+    yellow: (text3) => text3,
+    magenta: (text3) => text3
   };
   const reset2 = useColor ? "\x1B[0m" : "";
   const red2 = useColor ? "\x1B[31m" : "";
@@ -64460,8 +64460,8 @@ ${bold2}${red2}ERRORS${reset2}`);
     formatVersion: (name, version) => `${colors2.bold(name)} ${colors2.dim("v")}${colors2.bold(version)}`
   };
 };
-var stripAnsi = (text2) => {
-  return text2.replace(/\u001B\[[0-9;]*m/g, "");
+var stripAnsi = (text3) => {
+  return text3.replace(/\u001B\[[0-9;]*m/g, "");
 };
 var graphemeSegmenter;
 var zeroWidthCodePoints = /[\p{Mark}\p{Control}\p{Default_Ignorable_Code_Point}]/gu;
@@ -64476,14 +64476,14 @@ var graphemeWidth = (grapheme) => {
   if (emojiPresentation.test(grapheme) || grapheme.includes("\uFE0F")) return 2;
   return isFullWidthCodePoint(visible.codePointAt(0)) ? 2 : 1;
 };
-var displayWidth = (text2) => {
+var displayWidth = (text3) => {
   graphemeSegmenter ??= new Intl.Segmenter(void 0, {
     granularity: "grapheme"
   });
   let length3 = 0;
   for (const {
     segment
-  } of graphemeSegmenter.segment(stripAnsi(text2))) {
+  } of graphemeSegmenter.segment(stripAnsi(text3))) {
     length3 += graphemeWidth(segment);
   }
   return length3;
@@ -66231,12 +66231,12 @@ var Action2 = (options3) => ({
   flag: options3.flag,
   run: options3.run
 });
-var Setting = (id2) => (options3) => {
+var Setting = (id3) => (options3) => {
   settingIdCounter += 1;
-  const ref3 = Service(`effect/cli/GlobalFlag/${id2}/${settingIdCounter}`);
+  const ref3 = Service(`effect/cli/GlobalFlag/${id3}/${settingIdCounter}`);
   return Object.assign(ref3, {
     _tag: "Setting",
-    id: id2,
+    id: id3,
     flag: options3.flag
   });
 };
@@ -67618,14 +67618,14 @@ var UsageError2 = class extends Schema_exports.TaggedError()("UsageError", {
 };
 var CheckFailed = class extends Schema_exports.TaggedError()("CheckFailed", {}) {
 };
-var emit = (channel, text2) => Effect_exports.gen(function* () {
+var emit = (channel, text3) => Effect_exports.gen(function* () {
   const stdio = yield* Stdio_exports.Stdio;
-  yield* Stream_exports.make(text2).pipe(Stream_exports.run(stdio[channel]({ endOnDone: false })));
+  yield* Stream_exports.make(text3).pipe(Stream_exports.run(stdio[channel]({ endOnDone: false })));
 });
-var out = (text2) => emit("stdout", text2);
-var line = (text2 = "") => emit("stdout", `${text2}
+var out = (text3) => emit("stdout", text3);
+var line = (text3 = "") => emit("stdout", `${text3}
 `);
-var warn2 = (text2) => emit("stderr", `${text2}
+var warn2 = (text3) => emit("stderr", `${text3}
 `);
 var printJson = (value3) => emit("stdout", `${dumps(value3, { indent: 2 })}
 `);
@@ -67647,15 +67647,15 @@ var readInput = Effect_exports.fn("readInput")(function* (path) {
     )
   );
 });
-var writeOutput = Effect_exports.fn("writeOutput")(function* (path, text2) {
+var writeOutput = Effect_exports.fn("writeOutput")(function* (path, text3) {
   const fs = yield* FileSystem_exports.FileSystem;
-  yield* fs.writeFileString(path, text2).pipe(
+  yield* fs.writeFileString(path, text3).pipe(
     Effect_exports.mapError(
       (fault) => new UsageError2({ message: `cannot write ${path}: ${fault.message}` })
     )
   );
 });
-var byteLength = (text2) => Buffer.byteLength(text2, "utf8");
+var byteLength = (text3) => Buffer.byteLength(text3, "utf8");
 var optional6 = (name, description) => Flag_exports.String(name).pipe(Flag_exports.withDescription(description), Flag_exports.optional);
 var toggle = (name, description) => Flag_exports.Boolean(name).pipe(Flag_exports.withDescription(description), Flag_exports.withDefault(false));
 var contextFlags = (themeHelp, seedHelp) => ({
@@ -67950,7 +67950,7 @@ var initAttributes = Effect_exports.fn("initAttributes")(function* (input) {
     ["mode", mode === "auto" ? Option_exports.none() : Option_exports.some(mode)]
   ];
   return pairs.flatMap(
-    ([key5, value3]) => Option_exports.match(value3, { onNone: () => [], onSome: (text2) => [[key5, text2]] })
+    ([key5, value3]) => Option_exports.match(value3, { onNone: () => [], onSome: (text3) => [[key5, text3]] })
   );
 });
 var starterHtml = (attrs, title2) => `<!doctype html>
@@ -68017,8 +68017,8 @@ var initCommand = Command_exports.make(
   },
   Effect_exports.fn("init")(function* ({ file: file2, title: title2, force, json: json2, ...rest }) {
     const attrs = yield* initAttributes(rest);
-    const text2 = attrs.map(([key5, value3]) => ` data-ui-${key5}="${htmlEscape(value3)}"`).join("");
-    const page = starterHtml(text2, htmlEscape(title2));
+    const text3 = attrs.map(([key5, value3]) => ` data-ui-${key5}="${htmlEscape(value3)}"`).join("");
+    const page = starterHtml(text3, htmlEscape(title2));
     const report2 = {
       ok: true,
       output: file2,
@@ -68376,7 +68376,7 @@ var ArtifactHost = class extends Context_exports.Service()(
 };
 
 // packages/artifact-docs/src/access.ts
-var can = (access3, role2) => access3[role2];
+var can = (access3, role) => access3[role];
 var NOT_FOUND = "Artifact not found.";
 var requireView = Effect_exports.fn("artifact.requireView")(function* requireView2(ref3) {
   const host = yield* ArtifactHost;
@@ -68386,15 +68386,15 @@ var requireView = Effect_exports.fn("artifact.requireView")(function* requireVie
   }
   return found;
 });
-var requireRole = Effect_exports.fn("artifact.requireRole")(function* requireRole2(ref3, role2) {
+var requireRole = Effect_exports.fn("artifact.requireRole")(function* requireRole2(ref3, role) {
   const found = yield* requireView(ref3);
-  if (!can(found, role2)) {
-    return yield* new ArtifactForbidden({ message: `This needs the ${role2} role.` });
+  if (!can(found, role)) {
+    return yield* new ArtifactForbidden({ message: `This needs the ${role} role.` });
   }
   return found;
 });
 var invalid5 = (message) => new InvalidInput({ message });
-var utf8Size = (text2) => new TextEncoder().encode(text2).byteLength;
+var utf8Size = (text3) => new TextEncoder().encode(text3).byteLength;
 
 // packages/artifact-docs/src/files.ts
 var MAX_LAYER_DEPTH = 4;
@@ -68565,10 +68565,10 @@ var artifactUpdate = Effect_exports.fn("artifact.update")(function* artifactUpda
 var artifactDelete = Effect_exports.fn("artifact.delete")(function* artifactDelete2(input) {
   const host = yield* ArtifactHost;
   const access3 = yield* requireRole(input.ref, "owner");
-  const id2 = access3.artifact.id;
-  yield* host.registry.remove(id2);
-  yield* host.sql.run("DELETE FROM artifact_search WHERE draft_id = ?", [id2]);
-  yield* host.sql.run("DELETE FROM artifact_events WHERE draft_id = ?", [id2]);
+  const id3 = access3.artifact.id;
+  yield* host.registry.remove(id3);
+  yield* host.sql.run("DELETE FROM artifact_search WHERE draft_id = ?", [id3]);
+  yield* host.sql.run("DELETE FROM artifact_events WHERE draft_id = ?", [id3]);
   return { deleted: true };
 });
 
@@ -68854,162 +68854,6 @@ var ruleFor = (doc) => {
   return { read: "view", write: "interact", ownOnly: false };
 };
 
-// packages/artifact-docs/src/system-docs.ts
-var shape = (message) => ({ ok: false, problem: { forbidden: false, message } });
-var role = (message) => ({ ok: false, problem: { forbidden: true, message } });
-var AGENT_STATES = ["", "requested", "delivered", "failed"];
-var COMMENT_KEYS = ["anchor", "msgs", "resolved", "agent"];
-var CHAT_KEYS = [
-  "host",
-  "owner",
-  "agent",
-  "title",
-  "msgs",
-  "thread",
-  "error"
-];
-var MSG_KEYS = ["by", "text", "time", "agent"];
-var MAX_CHAT_MESSAGES = 500;
-var MAX_CHAT_TEXT = 1e5;
-var MAX_CHAT_TITLE = 160;
-var isRecord2 = (value3) => typeof value3 === "object" && value3 !== null && !Array.isArray(value3);
-var textOf3 = (value3) => typeof value3 === "string" ? value3 : void 0;
-var extraKey = (value3, allowed2) => Object.keys(value3).find((key5) => !allowed2.includes(key5));
-var msgsOf = (value3) => Array.isArray(value3) ? value3 : [];
-var sameMsg = (left, right) => isRecord2(left) && isRecord2(right) && MSG_KEYS.every((key5) => left[key5] === right[key5]) && Object.keys(left).length === Object.keys(right).length;
-var grows = (next, prev) => next.length >= prev.length && prev.every((old, index2) => sameMsg(old, next[index2]));
-var agentState = (value3) => textOf3(value3["agent"]) ?? "";
-var checkComment = (next, prev, judge) => {
-  if (!isRecord2(next)) {
-    return shape("A comment is a JSON object.");
-  }
-  const extra = extraKey(next, COMMENT_KEYS);
-  if (extra !== void 0) {
-    return shape(`A comment has no "${extra}" field.`);
-  }
-  const msgs = msgsOf(next["msgs"]);
-  if (!Array.isArray(next["msgs"]) || msgs.length === 0) {
-    return shape("A comment needs a non-empty msgs list.");
-  }
-  if (next["resolved"] !== void 0 && typeof next["resolved"] !== "boolean") {
-    return shape("A comment's resolved flag is true or false.");
-  }
-  const agent = agentState(next);
-  if (!AGENT_STATES.includes(agent)) {
-    return shape("A comment's agent state is one of requested, delivered or failed.");
-  }
-  if (!judge.edit && agent !== (prev === void 0 ? "" : agentState(prev))) {
-    return role("Only an editor changes a comment's agent state.");
-  }
-  const old = msgsOf(prev?.["msgs"]);
-  if (!grows(msgs, old)) {
-    return shape("Comment messages are append-only.");
-  }
-  const added = [];
-  for (const msg of msgs.slice(old.length)) {
-    if (!isRecord2(msg) || extraKey(msg, MSG_KEYS) !== void 0) {
-      return shape("A comment message has by, text, time and agent only.");
-    }
-    const text2 = textOf3(msg["text"]);
-    if (text2 === void 0 || text2.trim() === "") {
-      return shape("A comment message needs text.");
-    }
-    if (msg["by"] !== judge.principal) {
-      return role("A comment message is signed by its writer.");
-    }
-    if (msg["agent"] !== void 0 && msg["agent"] !== true) {
-      return shape("A comment message's agent flag is true or absent.");
-    }
-    added.push({
-      by: judge.principal,
-      text: text2,
-      time: judge.now,
-      ...msg["agent"] === true ? { agent: true } : {}
-    });
-  }
-  return { ok: true, value: { ...next, msgs: [...msgs.slice(0, old.length), ...added] } };
-};
-var checkChat = (next, prev, judge) => {
-  if (!isRecord2(next)) {
-    return shape("A chat is a JSON object.");
-  }
-  const extra = extraKey(next, CHAT_KEYS);
-  if (extra !== void 0) {
-    return shape(`A chat has no "${extra}" field.`);
-  }
-  const host = textOf3(next["host"]);
-  const owner = textOf3(next["owner"]);
-  const title2 = textOf3(next["title"]);
-  if (host === void 0 || host === "" || owner === void 0 || title2 === void 0) {
-    return shape("A chat needs host, owner, agent, title and msgs.");
-  }
-  if (!AGENT_STATES.includes(agentState(next)) || next["agent"] === void 0) {
-    return shape("A chat's agent state is one of requested, delivered or failed.");
-  }
-  if (owner !== judge.principal) {
-    return role("A chat belongs to the account that writes it.");
-  }
-  if (title2.length < 1 || title2.length > MAX_CHAT_TITLE) {
-    return shape(`A chat title has 1 to ${MAX_CHAT_TITLE} characters.`);
-  }
-  const thread = textOf3(next["thread"]);
-  if (next["thread"] !== void 0 && thread === void 0) {
-    return shape("A chat's thread is text.");
-  }
-  if (next["error"] !== void 0 && textOf3(next["error"]) === void 0) {
-    return shape("A chat's error is text.");
-  }
-  const msgs = msgsOf(next["msgs"]);
-  if (!Array.isArray(next["msgs"]) || msgs.length < 1 || msgs.length > MAX_CHAT_MESSAGES) {
-    return shape(`A chat has 1 to ${MAX_CHAT_MESSAGES} messages.`);
-  }
-  if (prev === void 0) {
-    if (thread !== void 0 || agentState(next) !== "requested") {
-      return shape("A new chat has no thread and the agent state requested.");
-    }
-  } else if (prev["host"] !== host || prev["owner"] !== owner || prev["title"] !== title2) {
-    return shape("A chat's host, owner and title do not change.");
-  }
-  const boundThread = textOf3(prev?.["thread"]);
-  if (boundThread !== void 0 && thread !== boundThread) {
-    return role("A chat's thread is bound once and does not change.");
-  }
-  if (boundThread === void 0 && thread !== void 0 && judge.thread !== void 0) {
-    return role("An agent thread cannot bind a chat to a thread.");
-  }
-  const old = msgsOf(prev?.["msgs"]);
-  if (!grows(msgs, old)) {
-    return shape("Chat messages are append-only.");
-  }
-  const added = [];
-  for (const msg of msgs.slice(old.length)) {
-    if (!isRecord2(msg) || extraKey(msg, MSG_KEYS) !== void 0) {
-      return shape("A chat message has by, text, time and agent only.");
-    }
-    const text2 = textOf3(msg["text"]);
-    if (text2 === void 0 || text2 === "" || text2.length > MAX_CHAT_TEXT) {
-      return shape(`A chat message has 1 to ${MAX_CHAT_TEXT} characters of text.`);
-    }
-    if (msg["agent"] === true) {
-      if (judge.thread === void 0 || judge.thread !== boundThread) {
-        return role("Only the chat's own agent thread writes agent messages.");
-      }
-      added.push({ by: textOf3(msg["by"]) ?? "agent", text: text2, time: judge.now, agent: true });
-    } else if (msg["by"] === judge.principal) {
-      added.push({ by: judge.principal, text: text2, time: judge.now });
-    } else {
-      return role("A chat message is signed by its writer.");
-    }
-  }
-  return { ok: true, value: { ...next, msgs: [...msgs.slice(0, old.length), ...added] } };
-};
-var deleteProblem = (kind, judge) => {
-  if (kind === "chat") {
-    return { forbidden: true, message: "A chat is never deleted." };
-  }
-  return judge.edit ? void 0 : { forbidden: true, message: "Only an editor deletes a comment." };
-};
-
 // packages/artifact-docs/src/docs.ts
 var MAX_DOC_BYTES = 1024 * 1024;
 var MAX_DOCS = 2e4;
@@ -69018,30 +68862,30 @@ var DEFAULT_LIST_LIMIT = 1e3;
 var MAX_LIST_LIMIT = 5e3;
 var decodeBody = Schema_exports.decodeUnknownOption(Schema_exports.fromJsonString(Schema_exports.Unknown));
 var bodyValue = (body) => Option_exports.getOrElse(decodeBody(body), () => null);
-var isRecord3 = (value3) => typeof value3 === "object" && value3 !== null && !Array.isArray(value3);
-var readState = (sql, id2) => sql.get("SELECT doc_seq, doc_count, doc_bytes FROM artifact_state WHERE draft_id = ?", [
-  id2
+var isRecord2 = (value3) => typeof value3 === "object" && value3 !== null && !Array.isArray(value3);
+var readState = (sql, id3) => sql.get("SELECT doc_seq, doc_count, doc_bytes FROM artifact_state WHERE draft_id = ?", [
+  id3
 ]).pipe(Effect_exports.map((row) => row ?? { doc_seq: 0, doc_count: 0, doc_bytes: 0 }));
-var saveState = (sql, id2, state, nowMs) => sql.run(
+var saveState = (sql, id3, state, nowMs) => sql.run(
   `INSERT INTO artifact_state (draft_id, doc_seq, doc_count, doc_bytes, dirty_at)
      VALUES (?, ?, ?, ?, ?)
      ON CONFLICT (draft_id) DO UPDATE SET doc_seq = excluded.doc_seq,
        doc_count = excluded.doc_count, doc_bytes = excluded.doc_bytes, dirty_at = excluded.dirty_at`,
-  [id2, state.seq, state.count, state.bytes, nowMs]
+  [id3, state.seq, state.count, state.bytes, nowMs]
 );
-var reindexDoc = (sql, id2, path, body) => isPrivatePath(path) ? Effect_exports.void : sql.run("DELETE FROM artifact_search WHERE draft_id = ? AND path = ?", [id2, path]).pipe(
+var reindexDoc = (sql, id3, path, body) => isPrivatePath(path) ? Effect_exports.void : sql.run("DELETE FROM artifact_search WHERE draft_id = ? AND path = ?", [id3, path]).pipe(
   Effect_exports.andThen(
     body === void 0 ? Effect_exports.void : sql.run("INSERT INTO artifact_search (draft_id, path, body) VALUES (?, ?, ?)", [
-      id2,
+      id3,
       path,
       body
     ])
   )
 );
-var logEvent = (sql, id2, event, nowMs) => sql.run(
+var logEvent = (sql, id3, event, nowMs) => sql.run(
   `INSERT INTO artifact_events (draft_id, kind, path, actor, payload_json, created_at)
      VALUES (?, ?, ?, ?, ?, ?)`,
-  [id2, event.kind, event.path, event.actor, event.payload, nowMs]
+  [id3, event.kind, event.path, event.actor, event.payload, nowMs]
 );
 var parsePath = (path) => {
   const parsed = parseDocPath(path);
@@ -69049,16 +68893,20 @@ var parsePath = (path) => {
 };
 var authorize = (access3, doc, mode, caller) => {
   const rule2 = ruleFor(doc);
-  const role2 = mode === "read" ? rule2.read : rule2.write;
-  if (!can(access3, role2)) {
-    return Effect_exports.fail(new ArtifactForbidden({ message: `This path needs the ${role2} role.` }));
+  const role = mode === "read" ? rule2.read : rule2.write;
+  if (!can(access3, role)) {
+    return Effect_exports.fail(new ArtifactForbidden({ message: `This path needs the ${role} role.` }));
   }
   if (rule2.ownOnly && doc.principal !== caller.principal) {
     return Effect_exports.fail(new ArtifactForbidden({ message: "This path belongs to another account." }));
   }
   return Effect_exports.void;
 };
-var problemOf = (problem) => problem.forbidden ? new ArtifactForbidden({ message: problem.message }) : invalid5(problem.message);
+var refuseSystem = (doc) => doc.kind === "comment" || doc.kind === "chat" ? Effect_exports.fail(
+  new ArtifactForbidden({
+    message: "Comments and chats are written through their own capabilities."
+  })
+) : Effect_exports.void;
 var checkIfMatch = (ifMatch2, existing) => {
   const actual = existing?.rev ?? 0;
   return ifMatch2 === void 0 || ifMatch2 === actual ? Effect_exports.void : Effect_exports.fail(
@@ -69074,6 +68922,61 @@ var docMeta = (path, rev, size8, by, time2) => ({
   size: size8,
   by,
   time: time2
+});
+var storeRow = Effect_exports.fn("artifact.doc.store")(function* storeRow2(sql, target, existing, value3) {
+  const { id: id3, path, actor, nowMs } = target;
+  const now2 = new Date(nowMs).toISOString();
+  const body = JSON.stringify(value3);
+  const size8 = utf8Size(body);
+  if (size8 > MAX_DOC_BYTES) {
+    return yield* new ArtifactLimit({
+      message: `A document holds at most ${MAX_DOC_BYTES} bytes.`
+    });
+  }
+  const state = yield* readState(sql, id3);
+  const count2 = state.doc_count + (existing === void 0 ? 1 : 0);
+  const bytes2 = state.doc_bytes - (existing?.size_bytes ?? 0) + size8;
+  if (count2 > MAX_DOCS) {
+    return yield* new ArtifactLimit({
+      message: `An artifact holds at most ${MAX_DOCS} documents.`
+    });
+  }
+  if (bytes2 > MAX_DOC_TOTAL_BYTES) {
+    return yield* new ArtifactLimit({
+      message: `An artifact's documents hold at most ${MAX_DOC_TOTAL_BYTES} bytes.`
+    });
+  }
+  const seq = state.doc_seq + 1;
+  const rev = existing === void 0 ? seq : existing.rev + 1;
+  yield* sql.run(
+    `INSERT INTO artifact_docs (draft_id, path, rev, body, size_bytes, updated_by, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (draft_id, path) DO UPDATE SET rev = excluded.rev, body = excluded.body,
+       size_bytes = excluded.size_bytes, updated_by = excluded.updated_by,
+       updated_at = excluded.updated_at`,
+    [id3, path, rev, body, size8, actor, now2]
+  );
+  yield* reindexDoc(sql, id3, path, body);
+  yield* saveState(sql, id3, { seq, count: count2, bytes: bytes2 }, nowMs);
+  yield* logEvent(sql, id3, { kind: "doc.put", path, actor, payload: `{"rev":${rev}}` }, nowMs);
+  return docMeta(path, rev, size8, actor, now2);
+});
+var dropRow = Effect_exports.fn("artifact.doc.drop")(function* dropRow2(sql, target, existing) {
+  const { id: id3, path, actor, nowMs } = target;
+  const state = yield* readState(sql, id3);
+  yield* sql.run("DELETE FROM artifact_docs WHERE draft_id = ? AND path = ?", [id3, path]);
+  yield* reindexDoc(sql, id3, path, void 0);
+  yield* saveState(
+    sql,
+    id3,
+    {
+      seq: state.doc_seq + 1,
+      count: Math.max(state.doc_count - 1, 0),
+      bytes: Math.max(state.doc_bytes - existing.size_bytes, 0)
+    },
+    nowMs
+  );
+  yield* logEvent(sql, id3, { kind: "doc.delete", path, actor, payload: null }, nowMs);
 });
 var docGet = Effect_exports.fn("artifact.doc.get")(function* docGet2(input) {
   const host = yield* ArtifactHost;
@@ -69100,13 +69003,13 @@ var docList = Effect_exports.fn("artifact.doc.list")(function* docList2(input) {
   const access3 = yield* requireView(input.ref);
   const prefix = input.prefix ?? "";
   const limit = Math.min(Math.max(input.limit ?? DEFAULT_LIST_LIMIT, 1), MAX_LIST_LIMIT);
-  const id2 = access3.artifact.id;
+  const id3 = access3.artifact.id;
   const rows = yield* host.sql.all(
     `SELECT path, rev, size_bytes, updated_by, updated_at FROM artifact_docs
      WHERE draft_id = ? AND substr(path, 1, ?) = ? ORDER BY path`,
-    [id2, prefix.length, prefix]
+    [id3, prefix.length, prefix]
   );
-  const state = yield* readState(host.sql, id2);
+  const state = yield* readState(host.sql, id3);
   const readable = rows.filter((row) => {
     const parsed = parseDocPath(row.path);
     if (!parsed.ok) {
@@ -69130,82 +69033,32 @@ var writeDoc = (mode) => Effect_exports.fn(`artifact.doc.${mode}`)(function* wri
   if (input.data === void 0) {
     return yield* invalid5("A document needs data.");
   }
+  yield* refuseSystem(doc);
   const nowMs = yield* Clock_exports.currentTimeMillis;
-  const now2 = new Date(nowMs).toISOString();
-  const id2 = access3.artifact.id;
+  const id3 = access3.artifact.id;
   const { sql, caller } = host;
-  const judge = {
-    principal: caller.principal,
-    thread: caller.thread,
-    edit: access3.edit,
-    now: now2
-  };
   const meta = yield* sql.tx(
     Effect_exports.gen(function* write2() {
       const existing = yield* sql.get(
         `SELECT path, rev, body, size_bytes, updated_by, updated_at FROM artifact_docs
            WHERE draft_id = ? AND path = ?`,
-        [id2, doc.path]
+        [id3, doc.path]
       );
       yield* checkIfMatch(input.ifMatch, existing);
       const prev = existing === void 0 ? void 0 : bodyValue(existing.body);
       let value3 = input.data;
       if (mode === "patch" && existing !== void 0) {
-        if (!isRecord3(prev) || !isRecord3(input.data)) {
+        if (!isRecord2(prev) || !isRecord2(input.data)) {
           return yield* invalid5("A patch merges a JSON object into a JSON object.");
         }
         value3 = { ...prev, ...input.data };
       }
-      if (doc.kind === "comment" || doc.kind === "chat") {
-        const verdict = (doc.kind === "comment" ? checkComment : checkChat)(
-          value3,
-          isRecord3(prev) ? prev : void 0,
-          judge
-        );
-        if (!verdict.ok) {
-          return yield* problemOf(verdict.problem);
-        }
-        value3 = verdict.value;
-      }
-      const body = JSON.stringify(value3);
-      const size8 = utf8Size(body);
-      if (size8 > MAX_DOC_BYTES) {
-        return yield* new ArtifactLimit({
-          message: `A document holds at most ${MAX_DOC_BYTES} bytes.`
-        });
-      }
-      const state = yield* readState(sql, id2);
-      const count2 = state.doc_count + (existing === void 0 ? 1 : 0);
-      const bytes2 = state.doc_bytes - (existing?.size_bytes ?? 0) + size8;
-      if (count2 > MAX_DOCS) {
-        return yield* new ArtifactLimit({
-          message: `An artifact holds at most ${MAX_DOCS} documents.`
-        });
-      }
-      if (bytes2 > MAX_DOC_TOTAL_BYTES) {
-        return yield* new ArtifactLimit({
-          message: `An artifact's documents hold at most ${MAX_DOC_TOTAL_BYTES} bytes.`
-        });
-      }
-      const seq = state.doc_seq + 1;
-      const rev = existing === void 0 ? seq : existing.rev + 1;
-      yield* sql.run(
-        `INSERT INTO artifact_docs (draft_id, path, rev, body, size_bytes, updated_by, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (draft_id, path) DO UPDATE SET rev = excluded.rev, body = excluded.body,
-             size_bytes = excluded.size_bytes, updated_by = excluded.updated_by,
-             updated_at = excluded.updated_at`,
-        [id2, doc.path, rev, body, size8, caller.principal, now2]
-      );
-      yield* reindexDoc(sql, id2, doc.path, body);
-      yield* saveState(sql, id2, { seq, count: count2, bytes: bytes2 }, nowMs);
-      yield* logEvent(
+      return yield* storeRow(
         sql,
-        id2,
-        { kind: "doc.put", path: doc.path, actor: caller.principal, payload: `{"rev":${rev}}` },
-        nowMs
+        { id: id3, path: doc.path, actor: caller.principal, nowMs },
+        existing,
+        value3
       );
-      return docMeta(doc.path, rev, size8, caller.principal, now2);
     })
   );
   return { doc: meta };
@@ -69217,50 +69070,22 @@ var docDelete = Effect_exports.fn("artifact.doc.delete")(function* docDelete2(in
   const access3 = yield* requireView(input.ref);
   const doc = yield* parsePath(input.path);
   yield* authorize(access3, doc, "write", host.caller);
-  if (doc.kind === "comment" || doc.kind === "chat") {
-    const problem = deleteProblem(doc.kind, {
-      principal: host.caller.principal,
-      thread: host.caller.thread,
-      edit: access3.edit,
-      now: ""
-    });
-    if (problem !== void 0) {
-      return yield* problemOf(problem);
-    }
-  }
+  yield* refuseSystem(doc);
   const nowMs = yield* Clock_exports.currentTimeMillis;
-  const id2 = access3.artifact.id;
+  const id3 = access3.artifact.id;
   const { sql, caller } = host;
   const deleted = yield* sql.tx(
     Effect_exports.gen(function* remove9() {
       const existing = yield* sql.get(
         `SELECT path, rev, body, size_bytes, updated_by, updated_at FROM artifact_docs
          WHERE draft_id = ? AND path = ?`,
-        [id2, doc.path]
+        [id3, doc.path]
       );
       yield* checkIfMatch(input.ifMatch, existing);
       if (existing === void 0) {
         return false;
       }
-      const state = yield* readState(sql, id2);
-      yield* sql.run("DELETE FROM artifact_docs WHERE draft_id = ? AND path = ?", [id2, doc.path]);
-      yield* reindexDoc(sql, id2, doc.path, void 0);
-      yield* saveState(
-        sql,
-        id2,
-        {
-          seq: state.doc_seq + 1,
-          count: Math.max(state.doc_count - 1, 0),
-          bytes: Math.max(state.doc_bytes - existing.size_bytes, 0)
-        },
-        nowMs
-      );
-      yield* logEvent(
-        sql,
-        id2,
-        { kind: "doc.delete", path: doc.path, actor: caller.principal, payload: null },
-        nowMs
-      );
+      yield* dropRow(sql, { id: id3, path: doc.path, actor: caller.principal, nowMs }, existing);
       return true;
     })
   );
@@ -69337,14 +69162,14 @@ var readFile8 = Effect_exports.fn("artifact.readFile")(function* readFile9(input
   if (bytes2 === void 0) {
     return yield* new ArtifactNotFound({ message: "File not found." });
   }
-  const text2 = isUtf8(bytes2);
+  const text3 = isUtf8(bytes2);
   return {
     path: input.path,
     version,
     size: meta.size,
     sha256: meta.sha256,
-    encoding: text2 ? "utf8" : "base64",
-    content: text2 ? new TextDecoder().decode(bytes2) : Buffer2.from(bytes2).toString("base64")
+    encoding: text3 ? "utf8" : "base64",
+    content: text3 ? new TextDecoder().decode(bytes2) : Buffer2.from(bytes2).toString("base64")
   };
 });
 var readCopy = Effect_exports.fn("artifact.copy")(function* readCopy2(entry) {
@@ -69406,32 +69231,32 @@ var loadSnapshot = Effect_exports.fn("artifact.snapshot")(function* loadSnapshot
   }
   return docs;
 });
-var privateStats = (sql, id2) => sql.get(
+var privateStats = (sql, id3) => sql.get(
   `SELECT COUNT(*) AS n, COALESCE(SUM(size_bytes), 0) AS bytes FROM artifact_docs
      WHERE draft_id = ? AND (path LIKE '\\_%' ESCAPE '\\' OR path LIKE 'users/%')`,
-  [id2]
+  [id3]
 );
-var restoreDocs = (sql, id2, docs, actor, nowMs) => sql.tx(
+var restoreDocs = (sql, id3, docs, actor, nowMs) => sql.tx(
   Effect_exports.gen(function* restore() {
-    const state = yield* readState(sql, id2);
+    const state = yield* readState(sql, id3);
     const now2 = new Date(nowMs).toISOString();
-    yield* sql.run(RESTORE_DELETE_SQL, [id2]);
-    yield* sql.run("DELETE FROM artifact_search WHERE draft_id = ?", [id2]);
+    yield* sql.run(RESTORE_DELETE_SQL, [id3]);
+    yield* sql.run("DELETE FROM artifact_search WHERE draft_id = ?", [id3]);
     for (const [index2, doc] of docs.entries()) {
       yield* sql.run(
         `INSERT INTO artifact_docs (draft_id, path, rev, body, size_bytes, updated_by, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [id2, doc.path, state.doc_seq + index2 + 1, doc.body, utf8Size(doc.body), actor, now2]
+        [id3, doc.path, state.doc_seq + index2 + 1, doc.body, utf8Size(doc.body), actor, now2]
       );
-      yield* reindexDoc(sql, id2, doc.path, doc.body);
+      yield* reindexDoc(sql, id3, doc.path, doc.body);
     }
     const totals = yield* sql.get(
       "SELECT COUNT(*) AS n, COALESCE(SUM(size_bytes), 0) AS bytes FROM artifact_docs WHERE draft_id = ?",
-      [id2]
+      [id3]
     );
     yield* saveState(
       sql,
-      id2,
+      id3,
       {
         seq: state.doc_seq + Math.max(docs.length, 1),
         count: totals?.n ?? 0,
@@ -69441,7 +69266,7 @@ var restoreDocs = (sql, id2, docs, actor, nowMs) => sql.tx(
     );
     yield* logEvent(
       sql,
-      id2,
+      id3,
       { kind: "docs.restore", path: null, actor, payload: `{"docs":${docs.length}}` },
       nowMs
     );
@@ -69630,6 +69455,245 @@ var artifactCapabilities = [
   implement(artifactCheckpoint, checkpoint)
 ];
 
+// packages/artifact-docs/src/doc-store.ts
+var decodeBody2 = Schema_exports.decodeUnknownOption(Schema_exports.fromJsonString(Schema_exports.Unknown));
+var stored = (row) => ({
+  path: row.path,
+  rev: row.rev,
+  value: Option_exports.getOrElse(decodeBody2(row.body), () => null),
+  by: row.updated_by,
+  time: row.updated_at
+});
+var COLUMNS = "path, rev, body, size_bytes, updated_by, updated_at";
+var readDoc = Effect_exports.fn("artifact.docStore.read")(function* readDoc2(id3, path) {
+  const host = yield* ArtifactHost;
+  const row = yield* host.sql.get(
+    `SELECT ${COLUMNS} FROM artifact_docs WHERE draft_id = ? AND path = ?`,
+    [id3, path]
+  );
+  return row === void 0 ? void 0 : stored(row);
+});
+var readDocs = Effect_exports.fn("artifact.docStore.list")(function* readDocs2(id3, prefix) {
+  const host = yield* ArtifactHost;
+  const rows = yield* host.sql.all(
+    `SELECT ${COLUMNS} FROM artifact_docs
+     WHERE draft_id = ? AND substr(path, 1, ?) = ? ORDER BY path`,
+    [id3, prefix.length, prefix]
+  );
+  return rows.map(stored);
+});
+var mutateDoc = Effect_exports.fn("artifact.docStore.mutate")(function* mutateDoc2(id3, path, compute) {
+  const host = yield* ArtifactHost;
+  const { sql, caller } = host;
+  const nowMs = yield* Clock_exports.currentTimeMillis;
+  return yield* sql.tx(
+    Effect_exports.gen(function* write2() {
+      const row = yield* sql.get(
+        `SELECT ${COLUMNS} FROM artifact_docs WHERE draft_id = ? AND path = ?`,
+        [id3, path]
+      );
+      const next = yield* compute(
+        row === void 0 ? void 0 : stored(row),
+        new Date(nowMs).toISOString()
+      );
+      const meta = yield* storeRow(
+        sql,
+        { id: id3, path, actor: caller.principal, nowMs },
+        row,
+        next.value
+      );
+      return { rev: meta.rev, result: next.result };
+    })
+  );
+});
+var removeDoc = Effect_exports.fn("artifact.docStore.remove")(function* removeDoc2(id3, path, guard) {
+  const host = yield* ArtifactHost;
+  const { sql, caller } = host;
+  const nowMs = yield* Clock_exports.currentTimeMillis;
+  return yield* sql.tx(
+    Effect_exports.gen(function* remove9() {
+      const row = yield* sql.get(
+        `SELECT ${COLUMNS} FROM artifact_docs WHERE draft_id = ? AND path = ?`,
+        [id3, path]
+      );
+      if (row === void 0) {
+        return false;
+      }
+      yield* guard(stored(row));
+      yield* dropRow(sql, { id: id3, path, actor: caller.principal, nowMs }, row);
+      return true;
+    })
+  );
+});
+
+// packages/agent-chat/src/contracts.ts
+var CHAT_AGENT_STATES = ["", "requested", "delivered", "failed"];
+var sid = Schema_exports.String.annotate({ description: "Chat id" });
+var Message2 = Schema_exports.Struct({
+  by: Schema_exports.String,
+  text: Schema_exports.String,
+  time: Schema_exports.String,
+  agent: Schema_exports.optionalKey(Schema_exports.Boolean)
+});
+var ChatView = Schema_exports.Struct({
+  sid: Schema_exports.String,
+  rev: Schema_exports.Int,
+  host: Schema_exports.String,
+  owner: Schema_exports.String,
+  title: Schema_exports.String,
+  agent: Schema_exports.Literals(CHAT_AGENT_STATES),
+  /** The agent thread bound to this chat; empty until one is. */
+  thread: Schema_exports.String,
+  error: Schema_exports.String,
+  msgs: Schema_exports.Array(Message2)
+});
+var ChatSummary = Schema_exports.Struct({
+  sid: Schema_exports.String,
+  rev: Schema_exports.Int,
+  host: Schema_exports.String,
+  title: Schema_exports.String,
+  agent: Schema_exports.Literals(CHAT_AGENT_STATES),
+  thread: Schema_exports.String,
+  messages: Schema_exports.Int,
+  time: Schema_exports.String
+});
+var chatList = defineContract("chat_list", {
+  description: "List your agent chats on an artifact. Only the artifact's owner has any.",
+  annotations: { readOnly: true, idempotent: true, title: "List chats" },
+  authorization: invoke("chat.list"),
+  failure: Failure2,
+  http: { method: "GET", path: "/a/:ref/chat" },
+  input: Schema_exports.Struct({ ref: ref2 }),
+  output: Schema_exports.Struct({ chats: Schema_exports.Array(ChatSummary) })
+});
+var chatGet = defineContract("chat_get", {
+  description: "Read one agent chat with all its messages.",
+  annotations: { readOnly: true, idempotent: true, title: "Get chat" },
+  authorization: invoke("chat.get"),
+  failure: Failure2,
+  http: { method: "GET", path: "/a/:ref/chat/:sid" },
+  input: Schema_exports.Struct({ ref: ref2, sid }),
+  output: Schema_exports.Struct({ chat: ChatView })
+});
+var chatCreate = defineContract("chat_create", {
+  description: "Start an agent chat with a first message. The chat is requested at once; `host` names the machine whose agent answers.",
+  annotations: { title: "Create chat" },
+  authorization: invoke("chat.create"),
+  failure: Failure2,
+  http: { method: "POST", path: "/a/:ref/chat" },
+  input: Schema_exports.Struct({
+    ref: ref2,
+    host: Schema_exports.String,
+    title: Schema_exports.String,
+    text: Schema_exports.String
+  }),
+  output: Schema_exports.Struct({ chat: ChatView })
+});
+var chatReply = defineContract("chat_reply", {
+  description: "Add to a chat. The owner sends `text` (the chat is requested again). The machine that runs the agent may bind `thread` once and report `state` (`delivered` or `failed` with `error`). The bound agent thread sends `text` as an agent message.",
+  annotations: { title: "Reply to chat" },
+  authorization: invoke("chat.reply"),
+  failure: Failure2,
+  http: { method: "POST", path: "/a/:ref/chat/:sid/reply" },
+  input: Schema_exports.Struct({
+    ref: ref2,
+    sid,
+    text: Schema_exports.optionalKey(Schema_exports.String),
+    thread: Schema_exports.optionalKey(Schema_exports.String),
+    state: Schema_exports.optionalKey(Schema_exports.Literals(["delivered", "failed"])),
+    error: Schema_exports.optionalKey(Schema_exports.String)
+  }),
+  output: Schema_exports.Struct({ chat: ChatView })
+});
+var chatRetry = defineContract("chat_retry", {
+  description: "Ask the agent again after a failure: a failed chat becomes requested and its error clears.",
+  annotations: { title: "Retry chat" },
+  authorization: invoke("chat.retry"),
+  failure: Failure2,
+  http: { method: "POST", path: "/a/:ref/chat/:sid/retry" },
+  input: Schema_exports.Struct({ ref: ref2, sid }),
+  output: Schema_exports.Struct({ chat: ChatView })
+});
+
+// packages/comments/src/contracts.ts
+var AGENT_STATES = ["", "requested", "delivered", "failed"];
+var id2 = Schema_exports.String.annotate({ description: "Comment id" });
+var text2 = Schema_exports.String.annotate({ description: "Message text, 1 to 10000 characters" });
+var Message3 = Schema_exports.Struct({
+  by: Schema_exports.String,
+  text: Schema_exports.String,
+  time: Schema_exports.String,
+  agent: Schema_exports.optionalKey(Schema_exports.Boolean)
+});
+var CommentView = Schema_exports.Struct({
+  id: Schema_exports.String,
+  rev: Schema_exports.Int,
+  anchor: Schema_exports.Unknown,
+  resolved: Schema_exports.Boolean,
+  agent: Schema_exports.Literals(AGENT_STATES),
+  /** The hash chain and every signature of this thread check out. */
+  verified: Schema_exports.Boolean,
+  msgs: Schema_exports.Array(Message3)
+});
+var commentList = defineContract("comment_list", {
+  description: "List the comment threads of an artifact, each with its integrity check.",
+  annotations: { readOnly: true, idempotent: true, title: "List comments" },
+  authorization: invoke("comment.list"),
+  failure: Failure2,
+  http: { method: "GET", path: "/a/:ref/comments" },
+  input: Schema_exports.Struct({ ref: ref2 }),
+  output: Schema_exports.Struct({ comments: Schema_exports.Array(CommentView) })
+});
+var commentCreate = defineContract("comment_create", {
+  description: "Start a comment thread. The server stamps the author and the time. `anchor` is a JSON value that says what the comment is about.",
+  annotations: { title: "Create comment" },
+  authorization: invoke("comment.create"),
+  failure: Failure2,
+  http: { method: "POST", path: "/a/:ref/comments" },
+  input: Schema_exports.Struct({ ref: ref2, text: text2, anchor: Schema_exports.optionalKey(Schema_exports.Unknown) }),
+  output: Schema_exports.Struct({ comment: CommentView })
+});
+var commentReply = defineContract("comment_reply", {
+  description: "Add a message to a thread. The thread's history is checked first and a message is never edited afterwards.",
+  annotations: { title: "Reply to comment" },
+  authorization: invoke("comment.reply"),
+  failure: Failure2,
+  http: { method: "POST", path: "/a/:ref/comments/:id/reply" },
+  input: Schema_exports.Struct({ ref: ref2, id: id2, text: text2 }),
+  output: Schema_exports.Struct({ comment: CommentView })
+});
+var commentResolve = defineContract("comment_resolve", {
+  description: "Mark a thread resolved, or open it again with `resolved: false`.",
+  annotations: { idempotent: true, title: "Resolve comment" },
+  authorization: invoke("comment.resolve"),
+  failure: Failure2,
+  http: { method: "POST", path: "/a/:ref/comments/:id/resolve" },
+  input: Schema_exports.Struct({ ref: ref2, id: id2, resolved: Schema_exports.optionalKey(Schema_exports.Boolean) }),
+  output: Schema_exports.Struct({ comment: CommentView })
+});
+var commentSendAgent = defineContract("comment_send_agent", {
+  description: "Ask the artifact's agent to act on a thread (`requested`, an editor), or report the outcome (`delivered` or `failed`, a node key that holds a request).",
+  annotations: { title: "Send comment to agent" },
+  authorization: invoke("comment.agent"),
+  failure: Failure2,
+  http: { method: "POST", path: "/a/:ref/comments/:id/agent" },
+  input: Schema_exports.Struct({
+    ref: ref2,
+    id: id2,
+    state: Schema_exports.optionalKey(Schema_exports.Literals(["requested", "delivered", "failed"]))
+  }),
+  output: Schema_exports.Struct({ comment: CommentView })
+});
+var commentDelete = defineContract("comment_delete", {
+  description: "Delete a whole thread. Editor only.",
+  annotations: { destructive: true, idempotent: true, title: "Delete comment" },
+  authorization: invoke("comment.delete"),
+  failure: Failure2,
+  http: { method: "DELETE", path: "/a/:ref/comments/:id" },
+  input: Schema_exports.Struct({ ref: ref2, id: id2 }),
+  output: Schema_exports.Struct({ deleted: Schema_exports.Boolean })
+});
+
 // packages/cli/src/base.ts
 import { createHash as createHash7, randomBytes as randomBytes3 } from "node:crypto";
 import {
@@ -69771,9 +69835,9 @@ var strOf = (value3) => isStr(value3) ? value3 : void 0;
 var recOf = (value3) => isRec2(value3) ? value3 : {};
 var listOf = (value3) => Array.isArray(value3) ? value3 : [];
 var decodeJson2 = Schema_exports.decodeUnknownOption(Schema_exports.fromJsonString(Schema_exports.Unknown));
-var jsonOf = (text2) => Option_exports.getOrUndefined(decodeJson2(text2));
-var controlFree = (text2) => [...text2].every((char) => char >= " ");
-var escapeAscii = (text2) => text2.replace(
+var jsonOf = (text3) => Option_exports.getOrUndefined(decodeJson2(text3));
+var controlFree = (text3) => [...text3].every((char) => char >= " ");
+var escapeAscii = (text3) => text3.replace(
   /[\u0080-\u{10ffff}]/gu,
   (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`
 );
@@ -69858,11 +69922,11 @@ var ensureDir2 = (dir2, mode = 448) => {
   mkdirSync(dir2, { recursive: true, mode });
   chmodSync(dir2, mode);
 };
-var atomicWrite2 = (path, text2, mode) => {
+var atomicWrite2 = (path, text3, mode) => {
   const dir2 = dirname6(path);
   mkdirSync(dir2, { recursive: true });
   const temp = join17(dir2, `.${randomBytes3(6).toString("hex")}.tmp`);
-  writeFileSync(temp, text2, { mode, flag: "wx", flush: true });
+  writeFileSync(temp, text3, { mode, flag: "wx", flush: true });
   chmodSync(temp, mode);
   renameSync(temp, path);
 };
@@ -70037,9 +70101,9 @@ import { connect as tlsConnect } from "node:tls";
 
 // packages/cli/src/proxy.ts
 import { BlockList, isIP } from "node:net";
-var decoded = (text2) => Option_exports.getOrElse(
-  tryOption(() => decodeURIComponent(text2)),
-  () => text2
+var decoded = (text3) => Option_exports.getOrElse(
+  tryOption(() => decodeURIComponent(text3)),
+  () => text3
 );
 var pick4 = (env, name) => {
   const upper = env[name.toUpperCase()];
@@ -70088,8 +70152,8 @@ var proxyFor = (target, env = process.env) => {
   const secure = target.protocol === "https:";
   const raw2 = pick4(env, secure ? "HTTPS_PROXY" : "HTTP_PROXY");
   if (raw2 === "" || bypassesProxy(target, pick4(env, "NO_PROXY"))) return void 0;
-  const text2 = raw2.includes("://") ? raw2 : `http://${raw2}`;
-  const url = URL.canParse(text2) ? new URL(text2) : void 0;
+  const text3 = raw2.includes("://") ? raw2 : `http://${raw2}`;
+  const url = URL.canParse(text3) ? new URL(text3) : void 0;
   if (url === void 0 || url.protocol !== "http:" && url.protocol !== "https:")
     return void 0;
   const user = decoded(url.username);
@@ -70420,6 +70484,8 @@ var overHttp = (target, contract) => (input) => Effect_exports.gen(function* () 
 var implemented = (target, contract) => implement(contract, overHttp(target, contract));
 var withPath = { positional: ["ref", "path"] };
 var withRef = { positional: ["ref"] };
+var withId = { positional: ["ref", "id"] };
+var withSid = { positional: ["ref", "sid"] };
 var commandsFor = (target) => [
   toCommand(implemented(target, artifactCreate3), { name: "create" }),
   toCommand(implemented(target, artifactList3), { name: "list" }),
@@ -70436,9 +70502,48 @@ var commandsFor = (target) => [
   toCommand(implemented(target, artifactDocDelete), { name: "doc-delete", ...withPath }),
   toCommand(implemented(target, artifactCheckpoint), { name: "checkpoint", ...withRef })
 ];
+var commentCommands = (target) => Command_exports.make("comment").pipe(
+  Command_exports.withDescription("Read and write the signed comment threads of an artifact."),
+  Command_exports.withSubcommands([
+    toCommand(implemented(target, commentList), { name: "list", ...withRef }),
+    toCommand(implemented(target, commentCreate), {
+      name: "create",
+      ...withRef
+    }),
+    toCommand(implemented(target, commentReply), { name: "reply", ...withId }),
+    toCommand(implemented(target, commentResolve), {
+      name: "resolve",
+      ...withId
+    }),
+    toCommand(implemented(target, commentSendAgent), {
+      name: "send-agent",
+      ...withId
+    }),
+    toCommand(implemented(target, commentDelete), {
+      name: "delete",
+      ...withId
+    })
+  ])
+);
+var chatCommands = (target) => Command_exports.make("chat").pipe(
+  Command_exports.withDescription("Talk to the artifact's agent. Chats belong to the owner alone."),
+  Command_exports.withSubcommands([
+    toCommand(implemented(target, chatList), { name: "list", ...withRef }),
+    toCommand(implemented(target, chatGet), { name: "get", ...withSid }),
+    toCommand(implemented(target, chatCreate), { name: "create", ...withRef }),
+    toCommand(implemented(target, chatReply), { name: "reply", ...withSid }),
+    toCommand(implemented(target, chatRetry), { name: "retry", ...withSid })
+  ])
+);
 var rootFor = (target) => Command_exports.make("artifact").pipe(
-  Command_exports.withDescription("Create and change artifacts, their files and their documents."),
-  Command_exports.withSubcommands(commandsFor(target))
+  Command_exports.withDescription(
+    "Create and change artifacts, their files, documents, comments and agent chats."
+  ),
+  Command_exports.withSubcommands([
+    ...commandsFor(target),
+    commentCommands(target),
+    chatCommands(target)
+  ])
 );
 var withoutBaseUrl = (argv) => {
   const kept = [];
@@ -70504,8 +70609,8 @@ var stateDir = (ctx2) => {
 var credentialsPath = (ctx2) => join18(stateDir(ctx2), "credentials.json");
 var readText2 = (path) => Option_exports.getOrUndefined(tryOption(() => readFileSync4(path, "utf8")));
 var readCredentials = (ctx2) => {
-  const text2 = readText2(credentialsPath(ctx2));
-  const data = recOf(text2 === void 0 ? void 0 : jsonOf(text2));
+  const text3 = readText2(credentialsPath(ctx2));
+  const data = recOf(text3 === void 0 ? void 0 : jsonOf(text3));
   const origins = {};
   for (const [origin, entry] of Object.entries(recOf(data["origins"])))
     if (isRec2(entry)) origins[origin] = entry;
@@ -70515,15 +70620,15 @@ var utcNow = () => (/* @__PURE__ */ new Date()).toISOString().replace(/\.\d+Z$/u
 var UNSAFE_MIRROR = /[\s"'$`\\;&|<>()]/u;
 var BASE_LINE = /^(?:PRESSBED|TAILPLAN)_BASE_URL=/u;
 var envFileLines = (ctx2) => {
-  const text2 = readText2(join18(stateDir(ctx2), "env"));
-  return text2 === void 0 ? void 0 : text2.split(/\r?\n/u);
+  const text3 = readText2(join18(stateDir(ctx2), "env"));
+  return text3 === void 0 ? void 0 : text3.split(/\r?\n/u);
 };
 var mirrorAllowed = (ctx2, tokenFile) => {
   if (tokenFile !== "") return false;
   const lines2 = envFileLines(ctx2);
   return lines2 === void 0 || lines2.every((line2) => {
-    const text2 = line2.trim();
-    return text2 === "" || text2.startsWith("#") || BASE_LINE.test(text2);
+    const text3 = line2.trim();
+    return text3 === "" || text3.startsWith("#") || BASE_LINE.test(text3);
   });
 };
 var importLegacy = (ctx2, data) => {
@@ -70694,16 +70799,16 @@ var mappingFailure = (detail) => failure(
   `Draft mapping error: ${detail} Fix or move ~/.pressbed/drafts.json, then retry.`
 );
 var legacyFiles = (ctx2) => {
-  const text2 = readText2(join18(stateDir(ctx2), "drafts.json"));
-  return recOf(recOf(text2 === void 0 ? void 0 : jsonOf(text2))["files"]);
+  const text3 = readText2(join18(stateDir(ctx2), "drafts.json"));
+  return recOf(recOf(text3 === void 0 ? void 0 : jsonOf(text3))["files"]);
 };
 var validEntry = (entry) => {
-  const id2 = entry["draftId"];
+  const id3 = entry["draftId"];
   const version = entry["versionNumber"];
-  if (!isStr(id2) || !DRAFT_ID_RE2.test(id2) || !isStr(entry["publicUrl"]) || !isVersion(version))
+  if (!isStr(id3) || !DRAFT_ID_RE2.test(id3) || !isStr(entry["publicUrl"]) || !isVersion(version))
     return void 0;
   return {
-    draftId: id2,
+    draftId: id3,
     publicUrl: entry["publicUrl"],
     versionNumber: version,
     slug: strOf(entry["slug"])
@@ -70711,9 +70816,9 @@ var validEntry = (entry) => {
 };
 var readBinding = (ctx2, baseUrl2, source) => Effect_exports.gen(function* () {
   const path = bindingPath(ctx2, baseUrl2, source);
-  const text2 = readText2(path);
-  if (text2 !== void 0) {
-    const data = jsonOf(text2);
+  const text3 = readText2(path);
+  if (text3 !== void 0) {
+    const data = jsonOf(text3);
     if (!isRec2(data)) {
       moveAside(ctx2, path, data === void 0 ? "was not valid JSON." : "had invalid state.");
       return void 0;
@@ -70874,11 +70979,11 @@ var readHtmlFolder = (directory) => {
   return pages.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 };
 var loadFilesJson = (path) => Effect_exports.gen(function* () {
-  const text2 = yield* Effect_exports.try({
+  const text3 = yield* Effect_exports.try({
     try: () => readUtf8(path),
     catch: (thrown) => isRec2(thrown) && isStr(thrown["message"]) ? thrown["message"] : "unreadable"
   });
-  const data = jsonOf(text2);
+  const data = jsonOf(text3);
   if (data === void 0) return yield* Effect_exports.fail("Expecting value");
   const files = isRec2(data) ? data["files"] : data;
   const filename = isRec2(data) ? strOf(data["filename"]) : void 0;
@@ -70892,8 +70997,8 @@ var loadFilesJson = (path) => Effect_exports.gen(function* () {
   }
   return { files: pages, filename };
 });
-var cleanEnvTag = (text2) => {
-  const tag2 = text2.trim().toLowerCase().replace(/[^a-z0-9._-]+/gu, "-").slice(0, 32).replace(/^[-._]+|[-._]+$/gu, "");
+var cleanEnvTag = (text3) => {
+  const tag2 = text3.trim().toLowerCase().replace(/[^a-z0-9._-]+/gu, "-").slice(0, 32).replace(/^[-._]+|[-._]+$/gu, "");
   return TAG_RE2.test(tag2) ? tag2 : void 0;
 };
 var defaultTagsFromEnv = (ctx2) => Effect_exports.gen(function* () {
@@ -70922,8 +71027,8 @@ var grantsOf = (parsed, verb) => GRANT_KINDS.flatMap(
 var sharingOptions = (parsed) => {
   const workspace = one(parsed, "workspace");
   const visibility = one(parsed, "visibility");
-  const role2 = one(parsed, "grant-role") ?? "viewer";
-  const grants = grantsOf(parsed, "grant").map((grant) => ({ ...grant, role: role2 }));
+  const role = one(parsed, "grant-role") ?? "viewer";
+  const grants = grantsOf(parsed, "grant").map((grant) => ({ ...grant, role }));
   return {
     ...workspace === void 0 ? {} : { workspace },
     ...visibility === void 0 ? {} : { visibility },
@@ -70977,10 +71082,10 @@ var collectProvenance = (ctx2, cwd) => {
   return metadata;
 };
 var safeDetail = (value3, token2) => {
-  let text2 = value3.split(/\s+/u).filter((part) => part !== "").join(" ");
-  if (text2.includes("<") || text2.includes(">")) return "[redacted unsafe content]";
-  if (token2 !== "" && text2.includes(token2)) text2 = text2.replaceAll(token2, "[redacted]");
-  return text2.length > 160 ? `${text2.slice(0, 157)}...` : text2;
+  let text3 = value3.split(/\s+/u).filter((part) => part !== "").join(" ");
+  if (text3.includes("<") || text3.includes(">")) return "[redacted unsafe content]";
+  if (token2 !== "" && text3.includes(token2)) text3 = text3.replaceAll(token2, "[redacted]");
+  return text3.length > 160 ? `${text3.slice(0, 157)}...` : text3;
 };
 var errorDetail = (status, body, token2) => {
   const data = jsonOf(body);
@@ -71028,14 +71133,14 @@ var callUpload = (ctx2, base, token2, payload) => {
             return Effect_exports.fail(
               protocolFailure(`upload endpoint returned HTTP ${status}; redirects are not allowed`)
             );
-          const text2 = bodyText2(response);
+          const text3 = bodyText2(response);
           if (status < 400) {
-            const data = jsonOf(text2);
+            const data = jsonOf(text3);
             return isRec2(data) ? Effect_exports.succeed(data) : Effect_exports.fail(
               uploadFailure("server unavailable", "server returned an invalid response")
             );
           }
-          const { detail, code } = errorDetail(status, text2, token2);
+          const { detail, code } = errorDetail(status, text3, token2);
           const problem = uploadFailure(uploadCategory(status), detail, {
             status,
             ...code === void 0 ? {} : { code }
@@ -71166,12 +71271,12 @@ var verifyReadback = (url, expected, token2) => Effect_exports.gen(function* () 
   if (expected.html === void 0)
     return yield* verifyFailure("Missing expected HTML or checksum");
   const expectedBytes = Buffer.from(expected.html, "utf8");
-  const text2 = yield* Effect_exports.try({
+  const text3 = yield* Effect_exports.try({
     try: () => strictUtf8.decode(actual),
     catch: () => verifyFailure("read-back is not valid UTF-8")
   });
   const title2 = TITLE_RE2.exec(expected.html);
-  if (title2 !== null && !text2.includes(title2[0]))
+  if (title2 !== null && !text3.includes(title2[0]))
     return yield* verifyFailure("read-back title differs from uploaded document");
   if (!actual.equals(expectedBytes))
     return yield* verifyFailure(
@@ -71412,8 +71517,8 @@ var uploadMain = (ctx2, argv) => {
     let metadata;
     const metadataFile = one(parsed, "metadata-file");
     if (metadataFile !== void 0 && metadataFile !== "") {
-      const text2 = tryOption(() => readUtf8(resolve11(ctx2.cwd, expandUser(ctx2, metadataFile))));
-      const data = Option_exports.isSome(text2) ? jsonOf(text2.value) : void 0;
+      const text3 = tryOption(() => readUtf8(resolve11(ctx2.cwd, expandUser(ctx2, metadataFile))));
+      const data = Option_exports.isSome(text3) ? jsonOf(text3.value) : void 0;
       if (!isRec2(data)) return yield* stop("file", "Metadata file must contain a JSON object.");
       metadata = data;
     }
@@ -71546,10 +71651,10 @@ var makeRequest = (ctx2, base) => (req) => Effect_exports.gen(function* () {
     payload: req.payload,
     ...req.headers === void 0 ? {} : { headers: req.headers }
   });
-  const text2 = bodyText2(reply);
+  const text3 = bodyText2(reply);
   if (reply.status >= 300)
-    return yield* configFailure(errorDetail(reply.status, text2, credential2).detail);
-  const data = jsonOf(text2);
+    return yield* configFailure(errorDetail(reply.status, text3, credential2).detail);
+  const data = jsonOf(text3);
   if (data === void 0) return yield* generic();
   if (!isRec2(data)) return yield* configFailure("Server returned an invalid response.");
   return data;
@@ -71593,7 +71698,7 @@ var deviceLogin = (ctx2, request3, clientName, onBadKey) => Effect_exports.gen(f
 var call2 = (job, path, method = "GET", payload, token2) => job.request({ path, method, payload, token: token2 });
 var draftRef = (job) => parseDraftRef2(job.parsed.pos[0] ?? "", job.base);
 var listText = (ctx2, drafts) => {
-  const out2 = (text2) => ctx2.out(`${text2}
+  const out2 = (text3) => ctx2.out(`${text3}
 `);
   for (const item of drafts) {
     const draft = recOf(item);
@@ -71629,7 +71734,7 @@ var issueText = (issue2) => {
   return `${where === "" ? "" : `${where}: `}${String(issue2["message"])}${count2}${fix}`;
 };
 var printCheck = (ctx2, report2) => {
-  const out2 = (text2) => ctx2.out(`${text2}
+  const out2 = (text3) => ctx2.out(`${text3}
 `);
   out2(`pressbed ${strOf(report2["cliVersion"]) ?? CLI_VERSION} -> ${strOf(report2["apiUrl"]) ?? ""}`);
   if (report2["offline"]) {
@@ -71889,9 +71994,9 @@ var shareCommand = (job) => Effect_exports.gen(function* () {
     ...workspace === void 0 ? {} : { workspace }
   };
   let result4 = Object.keys(changes2).length > 0 ? yield* call2(job, path, "POST", changes2) : void 0;
-  const role2 = one(parsed, "role") ?? "viewer";
+  const role = one(parsed, "role") ?? "viewer";
   for (const grant of grantsOf(parsed, "grant"))
-    result4 = yield* call2(job, `${path}/grants`, "POST", { ...grant, role: role2 });
+    result4 = yield* call2(job, `${path}/grants`, "POST", { ...grant, role });
   for (const grant of grantsOf(parsed, "revoke"))
     result4 = yield* call2(job, `${path}/grants`, "DELETE", grant);
   const shown = result4 ?? (yield* call2(job, path));
@@ -72202,8 +72307,8 @@ var publishWorkspaces = (me) => {
     const workspaces = me["workspaces"];
     const pairs = isRec2(workspaces) ? Object.entries(workspaces) : Array.isArray(workspaces) ? workspaces.filter(isRec2).map((item) => [item["name"], item["role"]]) : [];
     for (const [name, rawRole] of pairs) {
-      const role2 = isRec2(rawRole) ? rawRole["role"] : rawRole;
-      if (isStr(name) && (role2 === "editor" || role2 === "admin")) names.push(name);
+      const role = isRec2(rawRole) ? rawRole["role"] : rawRole;
+      if (isStr(name) && (role === "editor" || role === "admin")) names.push(name);
     }
   }
   const declared = me["canPublish"];
@@ -72230,23 +72335,23 @@ var skillTargets = (home) => [
     )
   ).map((name) => join21(home, name, "skills", "pressbed", "SKILL.md"))
 ];
-var installSkill = (target, text2, replaceSsh) => {
+var installSkill = (target, text3, replaceSsh) => {
   if (isLink(target) || isLink(join21(target, "..")))
     return { path: target, status: "skipped", note: "The target is a symlink. Left as it is." };
   const existing = existsSync4(target) ? readFileSync5(target, "utf8") : void 0;
-  if (existing === text2) return { path: target, status: "unchanged" };
+  if (existing === text3) return { path: target, status: "unchanged" };
   if (existing !== void 0 && !replaceSsh && SSH_SKILL_MARKERS.some((m) => existing.includes(m)))
     return {
       path: target,
       status: "skipped",
       note: "This is an SSH-based skill. Pass --replace-ssh to replace it."
     };
-  atomicWrite2(target, text2, 420);
+  atomicWrite2(target, text3, 420);
   return { path: target, status: existing === void 0 ? "installed" : "updated" };
 };
-var installSkillFiles = (targets, text2, replaceSsh) => targets.map(
+var installSkillFiles = (targets, text3, replaceSsh) => targets.map(
   (target) => Option_exports.getOrElse(
-    tryOption(() => installSkill(target, text2, replaceSsh)),
+    tryOption(() => installSkill(target, text3, replaceSsh)),
     () => ({
       path: target,
       status: "failed",
@@ -72293,11 +72398,11 @@ var connectMain = (ctx2, argv) => runCommand(
           Effect_exports.flatMap(({ status: status2, data }) => {
             if (status2 >= 300 && status2 < 400) return Effect_exports.fail(redirected(base));
             if (status2 >= 400) {
-              const text2 = strOf(data["error"]) || `HTTP ${status2}`;
+              const text3 = strOf(data["error"]) || `HTTP ${status2}`;
               return Effect_exports.fail(
                 failure(
                   "configuration",
-                  status2 === 410 && !text2.toLowerCase().includes("expired") ? "The sign-in code expired." : text2
+                  status2 === 410 && !text3.toLowerCase().includes("expired") ? "The sign-in code expired." : text3
                 )
               );
             }
@@ -72330,8 +72435,8 @@ var connectMain = (ctx2, argv) => runCommand(
     const warnings = canPublish ? [] : ["This account cannot publish yet. Ask the owner for an editor role in a workspace."];
     let skills = [];
     if (!flag(parsed, "no-skill")) {
-      const text2 = yield* bundledSkillText();
-      skills = installSkillFiles(skillTargets(ctx2.home), text2, flag(parsed, "replace-ssh"));
+      const text3 = yield* bundledSkillText();
+      skills = installSkillFiles(skillTargets(ctx2.home), text3, flag(parsed, "replace-ssh"));
     }
     if (json2) {
       emitJson(ctx2, {
@@ -72470,9 +72575,9 @@ var SPANS = {
   d: 864e5,
   w: 6048e5
 };
-var expiryOf2 = (text2) => {
-  const span3 = /^(\d{1,6})([smhdw])$/u.exec(text2.trim());
-  return span3 === null ? text2.trim() : new Date(Date.now() + Number(span3[1]) * (SPANS[span3[2] ?? "s"] ?? 1e3)).toISOString();
+var expiryOf2 = (text3) => {
+  const span3 = /^(\d{1,6})([smhdw])$/u.exec(text3.trim());
+  return span3 === null ? text3.trim() : new Date(Date.now() + Number(span3[1]) * (SPANS[span3[2] ?? "s"] ?? 1e3)).toISOString();
 };
 var tokenFor = (ctx2, base, optional8) => lookupApiKey(ctx2, base).pipe(
   Effect_exports.catchIf(
@@ -72572,15 +72677,15 @@ var sendBlob = (ctx2, base, token2, file2, blob, mime) => Effect_exports.gen(fun
     method: "POST",
     payload: { sha256: sha2563, totalBytes: size8, mimeType: mime }
   });
-  const id2 = strOf(opened["id"]) ?? "";
+  const id3 = strOf(opened["id"]) ?? "";
   const partBytes = typeof opened["partBytes"] === "number" ? opened["partBytes"] : PART_BYTES;
-  if (id2 === "" || partBytes < 1)
+  if (id3 === "" || partBytes < 1)
     return yield* configFailure("The server did not open an upload.");
   const parts2 = Math.ceil(size8 / partBytes);
   for (let index2 = 0; index2 < parts2; index2 += 1) {
     const start = index2 * partBytes;
     const reply = yield* putRange(
-      `${base}/api/uploads/sessions/${id2}/parts/${index2}`,
+      `${base}/api/uploads/sessions/${id3}/parts/${index2}`,
       token2,
       file2,
       start,
@@ -72591,7 +72696,7 @@ var sendBlob = (ctx2, base, token2, file2, blob, mime) => Effect_exports.gen(fun
     ctx2.err(`Sent part ${index2 + 1} of ${parts2}
 `);
   }
-  yield* request3({ path: `/api/uploads/sessions/${id2}/complete`, method: "POST", payload: {} });
+  yield* request3({ path: `/api/uploads/sessions/${id3}/complete`, method: "POST", payload: {} });
 });
 var putPayload = (parsed, name, mime) => Effect_exports.gen(function* () {
   const payload = {
@@ -72635,8 +72740,8 @@ var putCommand = (ctx2, parsed) => Effect_exports.gen(function* () {
     const mime = one(parsed, "mime") ?? mimeFor(name);
     const basePayload = yield* putPayload(parsed, name, mime);
     const token2 = yield* tokenFor(ctx2, base, false);
-    const stored = yield* storeFile(ctx2, base, token2, file2, mime);
-    const payload = { sha256: stored.sha256, ...basePayload };
+    const stored2 = yield* storeFile(ctx2, base, token2, file2, mime);
+    const payload = { sha256: stored2.sha256, ...basePayload };
     const made = yield* makeRequest(
       ctx2,
       base
@@ -72650,16 +72755,16 @@ var putCommand = (ctx2, parsed) => Effect_exports.gen(function* () {
     if (json2)
       emitJson(ctx2, {
         ok: true,
-        sha256: stored.sha256,
-        sizeBytes: stored.size,
-        uploaded: stored.sent,
+        sha256: stored2.sha256,
+        sizeBytes: stored2.size,
+        uploaded: stored2.sent,
         draft
       });
     else {
       ctx2.out(`${strOf(draft["publicUrl"]) ?? ""}
 `);
       ctx2.err(
-        `${name}: ${formatBytes2(stored.size)}${stored.sent ? "" : " (the server already held these bytes)"}
+        `${name}: ${formatBytes2(stored2.size)}${stored2.sent ? "" : " (the server already held these bytes)"}
 `
       );
     }
@@ -73108,8 +73213,8 @@ var scaffold = (ctx2, options3) => Effect_exports.gen(function* () {
     () => {
       ensureDir2(root2);
       const keptSecrets = mode === "local" ? [] : writeSecrets(secretsDir);
-      for (const [name, text2] of Object.entries(files))
-        atomicWrite2(join23(root2, name), text2, 420);
+      for (const [name, text3] of Object.entries(files))
+        atomicWrite2(join23(root2, name), text3, 420);
       atomicWrite2(envPath, envText(options3, baseUrl2, envPath), 384);
       atomicWrite2(join23(root2, ".gitignore"), "secrets/\n.env\n", 420);
       return keptSecrets;
@@ -73357,9 +73462,9 @@ var secretRules = (rel, abs3, targetRel) => {
   if (!textLike) return [];
   const stat4 = maybe(() => lstatSync3(abs3));
   if (stat4 === void 0 || stat4.size > SCAN_LIMIT_BYTES) return [];
-  const text2 = maybe(() => readFileSync7(abs3, "utf8"));
-  if (text2 === void 0) return [];
-  const found = findAll({ [rel]: text2 }, CREDENTIAL_RULES);
+  const text3 = maybe(() => readFileSync7(abs3, "utf8"));
+  if (text3 === void 0) return [];
+  const found = findAll({ [rel]: text3 }, CREDENTIAL_RULES);
   return [...new Set(found.map((finding) => finding.rule))].sort();
 };
 var walkSite = (dir2) => {
@@ -73485,9 +73590,9 @@ var siteMetadata = (parsed) => Effect_exports.gen(function* () {
   return payload;
 });
 var concurrencyOf = (parsed) => {
-  const text2 = one(parsed, "concurrency");
-  if (text2 === void 0) return Effect_exports.succeed(4);
-  const value3 = /^\d{1,3}$/u.test(text2) ? Number(text2) : 0;
+  const text3 = one(parsed, "concurrency");
+  if (text3 === void 0) return Effect_exports.succeed(4);
+  const value3 = /^\d{1,3}$/u.test(text3) ? Number(text3) : 0;
   return value3 >= 1 && value3 <= 16 ? Effect_exports.succeed(value3) : Effect_exports.fail(configFailure("--concurrency must be a number from 1 to 16.", EXIT_USAGE2));
 };
 var putCommand2 = (ctx2, parsed) => Effect_exports.gen(function* () {
@@ -73706,9 +73811,9 @@ var walkDirectory = (buffer4, count2) => {
       let extraAt = nameStart + nameLength;
       const extraEnd = extraAt + extraLength;
       while (extraAt + 4 <= extraEnd) {
-        const id2 = u16(buffer4, extraAt);
+        const id3 = u16(buffer4, extraAt);
         const length3 = u16(buffer4, extraAt + 2);
-        if (id2 === 1) {
+        if (id3 === 1) {
           let field = extraAt + 4;
           if (size8 === 4294967295 && field + 8 <= extraEnd) {
             size8 = u64(buffer4, field);
@@ -73761,15 +73866,15 @@ var XML_ENTITIES = {
   '"': "&quot;",
   "'": "&apos;"
 };
-var xmlEscape = (text2) => [...text2].map((char) => {
+var xmlEscape = (text3) => [...text3].map((char) => {
   const code = char.codePointAt(0) ?? 0;
   if (code < 32 && code !== 9 && code !== 10 && code !== 13) return " ";
   if (code === 65534 || code === 65535 || code >= 55296 && code <= 57343) return " ";
   return XML_ENTITIES[char] ?? char;
 }).join("");
-var fit = (text2, limit) => {
-  const chars = [...text2];
-  return chars.length <= limit ? text2 : `\u2026${chars.slice(chars.length - limit + 1).join("")}`;
+var fit = (text3, limit) => {
+  const chars = [...text3];
+  return chars.length <= limit ? text3 : `\u2026${chars.slice(chars.length - limit + 1).join("")}`;
 };
 var sizeText = (bytes2) => {
   if (bytes2 < 1024) return `${bytes2} B`;
@@ -73872,7 +73977,7 @@ var runTool = (command, args2, env, timeoutMs) => Effect_exports.callback((resum
     proc.kill("SIGKILL");
   });
 });
-var brief = (text2) => text2.replace(/\s+/gu, " ").trim().slice(0, 300);
+var brief = (text3) => text3.replace(/\s+/gu, " ").trim().slice(0, 300);
 var TEXT_EXTENSIONS2 = new Set(
   "txt md json csv xml yaml yml html js ts py sh log".split(" ")
 );
@@ -73990,8 +74095,8 @@ var probe = (work) => Effect_exports.gen(function* () {
   const { job } = work;
   const media = isVideo(job) || isAudio(job) || isImage(job);
   const zip5 = !media && isZip(job);
-  const text2 = !media && !zip5 && isText(job);
-  if (!media && !zip5 && !text2) return finished3();
+  const text3 = !media && !zip5 && isText(job);
+  if (!media && !zip5 && !text3) return finished3();
   const file2 = sourceFile(work);
   yield* work.fetchSource(file2);
   if (zip5) {
@@ -74009,7 +74114,7 @@ var probe = (work) => Effect_exports.gen(function* () {
       }
     });
   }
-  if (text2) return finished3({ mediaMeta: textFacts(file2) });
+  if (text3) return finished3({ mediaMeta: textFacts(file2) });
   return yield* probeMedia(work, file2);
 });
 var FRAME_FILTER = "scale='min(640,iw)':-2";
@@ -74083,18 +74188,18 @@ var thumb = (work) => {
   if (isZip(work.job)) return zipCard(work);
   return Effect_exports.succeed(skipped("This file has no thumbnail"));
 };
-var splitArgv = (text2) => {
+var splitArgv = (text3) => {
   const words2 = [];
   let word = "";
   let quote3 = "";
   let open3 = false;
-  for (let index2 = 0; index2 < text2.length; index2 += 1) {
-    const char = text2.charAt(index2);
+  for (let index2 = 0; index2 < text3.length; index2 += 1) {
+    const char = text3.charAt(index2);
     if (quote3 === "'") {
       if (char === "'") quote3 = "";
       else word += char;
     } else if (quote3 === '"') {
-      const next = text2.charAt(index2 + 1);
+      const next = text3.charAt(index2 + 1);
       if (char === '"') quote3 = "";
       else if (char === "\\" && (next === '"' || next === "\\")) {
         word += next;
@@ -74103,9 +74208,9 @@ var splitArgv = (text2) => {
     } else if (char === "'" || char === '"') {
       quote3 = char;
       open3 = true;
-    } else if (char === "\\" && index2 + 1 < text2.length) {
+    } else if (char === "\\" && index2 + 1 < text3.length) {
       index2 += 1;
-      word += text2.charAt(index2);
+      word += text3.charAt(index2);
       open3 = true;
     } else if (/\s/u.test(char)) {
       if (word !== "" || open3) words2.push(word);
@@ -74149,8 +74254,8 @@ var transcribeWithCommand = (work, argv, file2) => Effect_exports.gen(function* 
   if (!ran.started) return skipped("The transcribe command is not installed");
   if (ran.timedOut)
     return { status: "failed", error: "The transcriber timed out" };
-  const text2 = ran.stdout.toString("utf8").trim();
-  if (ran.code === NO_SPEECH_EXIT || text2.toLowerCase() === "no-speech") {
+  const text3 = ran.stdout.toString("utf8").trim();
+  if (ran.code === NO_SPEECH_EXIT || text3.toLowerCase() === "no-speech") {
     return finished3({ transcript: "" });
   }
   if (ran.code !== 0) {
@@ -74159,7 +74264,7 @@ var transcribeWithCommand = (work, argv, file2) => Effect_exports.gen(function* 
       error: `The transcriber exited with ${ran.code ?? "no code"}: ${brief(ran.stderr)}`
     };
   }
-  return finished3({ transcript: text2.slice(0, MAX_TRANSCRIPT) });
+  return finished3({ transcript: text3.slice(0, MAX_TRANSCRIPT) });
 });
 var transcribeWithUrl = (work, url, file2) => Effect_exports.gen(function* () {
   const { config } = work;
@@ -74235,11 +74340,11 @@ Content-Type: ${extracted ? "audio/mpeg" : "application/octet-stream"}\r
     };
   }
   const data = jsonOf(bodyText2(reply));
-  const text2 = strOf(recOf(data)["text"]);
-  if (text2 === void 0) {
+  const text3 = strOf(recOf(data)["text"]);
+  if (text3 === void 0) {
     return { status: "failed", error: "The transcriber sent no text" };
   }
-  return finished3({ transcript: text2.trim().slice(0, MAX_TRANSCRIPT) });
+  return finished3({ transcript: text3.trim().slice(0, MAX_TRANSCRIPT) });
 });
 var transcript = (work) => Effect_exports.gen(function* () {
   const { config, job } = work;
@@ -74274,20 +74379,20 @@ var summary = (work) => Effect_exports.gen(function* () {
   const base = config.llmBase;
   const model = config.llmModel;
   if (base === void 0 || model === void 0) return skipped("No summary model is set");
-  let text2 = "";
+  let text3 = "";
   if (job.kind === "site") {
     const file2 = join26(work.dir, "entry.html");
     yield* work.fetchSource(file2);
-    text2 = htmlText(readHead(file2));
+    text3 = htmlText(readHead(file2));
   } else if (isText(job)) {
     const file2 = sourceFile(work);
     yield* work.fetchSource(file2);
-    text2 = readHead(file2);
+    text3 = readHead(file2);
   } else if (job.transcript !== void 0) {
-    text2 = job.transcript;
+    text3 = job.transcript;
   }
-  text2 = text2.trim().slice(0, SUMMARY_INPUT_CHARS);
-  if (text2 === "") return skipped("There is no text to summarize");
+  text3 = text3.trim().slice(0, SUMMARY_INPUT_CHARS);
+  if (text3 === "") return skipped("There is no text to summarize");
   const reply = yield* sendJson(`${base.replace(/\/+$/u, "")}/chat/completions`, {
     method: "POST",
     ...config.llmKey === void 0 ? {} : { token: config.llmKey },
@@ -74299,7 +74404,7 @@ var summary = (work) => Effect_exports.gen(function* () {
         { role: "system", content: SUMMARY_SYSTEM },
         { role: "user", content: `Title: ${job.title ?? job.filename ?? ""}
 
-${text2}` }
+${text3}` }
       ]
     },
     timeoutMs: 12e4,
@@ -74351,9 +74456,9 @@ var openCdp = (endpoint) => Effect_exports.callback((resume) => {
   const handlers = [];
   const cdp = {
     send: (method, params2, sessionId) => Effect_exports.callback((done5) => {
-      const id2 = nextId;
+      const id3 = nextId;
       nextId += 1;
-      pending.set(id2, (reply) => {
+      pending.set(id3, (reply) => {
         const message = strOf(recOf(reply["error"])["message"]);
         done5(
           message === void 0 ? Effect_exports.succeed(recOf(reply["result"])) : Effect_exports.fail(new StepError({ message: `${method} failed: ${message}` }))
@@ -74361,13 +74466,13 @@ var openCdp = (endpoint) => Effect_exports.callback((resume) => {
       });
       socket.send(
         JSON.stringify({
-          id: id2,
+          id: id3,
           method,
           params: params2,
           ...sessionId === void 0 ? {} : { sessionId }
         })
       );
-      return Effect_exports.sync(() => void pending.delete(id2));
+      return Effect_exports.sync(() => void pending.delete(id3));
     }).pipe(
       Effect_exports.timeoutOrElse({
         duration: CALL_TIMEOUT_MS,
@@ -74383,10 +74488,10 @@ var openCdp = (endpoint) => Effect_exports.callback((resume) => {
   );
   socket.addEventListener("message", (event) => {
     const message = recOf(jsonOf(String(event.data)));
-    const id2 = message["id"];
-    if (typeof id2 === "number") {
-      pending.get(id2)?.(message);
-      pending.delete(id2);
+    const id3 = message["id"];
+    if (typeof id3 === "number") {
+      pending.get(id3)?.(message);
+      pending.delete(id3);
     } else {
       for (const handler of handlers) handler(message);
     }
@@ -74652,12 +74757,12 @@ var LeaseLost = class extends Schema_exports.TaggedError()("LeaseLost", {
   message: Schema_exports.String
 }) {
 };
-var intSetting = (label, text2, fallback, min7, max7) => {
-  if (text2 === void 0 || text2 === "") return Effect_exports.succeed(fallback);
-  if (!/^\d+$/u.test(text2)) {
+var intSetting = (label, text3, fallback, min7, max7) => {
+  if (text3 === void 0 || text3 === "") return Effect_exports.succeed(fallback);
+  if (!/^\d+$/u.test(text3)) {
     return Effect_exports.fail(configFailure(`${label} must be a whole number.`, EXIT_USAGE2));
   }
-  const value3 = Number.parseInt(text2, 10);
+  const value3 = Number.parseInt(text3, 10);
   return value3 < min7 || value3 > max7 ? Effect_exports.fail(configFailure(`${label} must be from ${min7} to ${max7}.`, EXIT_USAGE2)) : Effect_exports.succeed(value3);
 };
 var toolEnvOf = (env) => {
@@ -74667,7 +74772,7 @@ var toolEnvOf = (env) => {
   }
   return kept;
 };
-var optional7 = (text2) => text2 === "" ? void 0 : text2;
+var optional7 = (text3) => text3 === "" ? void 0 : text3;
 var loadSettings = (ctx2, parsed) => Effect_exports.gen(function* () {
   const concurrency = yield* intSetting(
     "--concurrency",
@@ -74699,8 +74804,8 @@ var loadSettings = (ctx2, parsed) => Effect_exports.gen(function* () {
       EXIT_USAGE2
     );
   }
-  const id2 = yield* envVar(ctx2, "WORKER_ID", `${hostname3()}-${process.pid}`);
-  const workerId = id2.replace(WORKER_ID_UNSAFE, "-").slice(0, 64) || "worker";
+  const id3 = yield* envVar(ctx2, "WORKER_ID", `${hostname3()}-${process.pid}`);
+  const workerId = id3.replace(WORKER_ID_UNSAFE, "-").slice(0, 64) || "worker";
   const config = {
     ffmpeg: (yield* envVar(ctx2, "WORKER_FFMPEG")) || "ffmpeg",
     ffprobe: (yield* envVar(ctx2, "WORKER_FFPROBE")) || "ffprobe",
@@ -75008,8 +75113,8 @@ var workerMain = (ctx2, argv) => runCommand(
   (parsed, json2) => workerCommand(ctx2, parsed, json2)
 );
 var reindexHeroes = (ctx2, parsed, json2, base) => Effect_exports.gen(function* () {
-  const text2 = one(parsed, "limit");
-  const limit = text2 === void 0 ? void 0 : yield* intSetting("--limit", text2, 1, 1, 1e6);
+  const text3 = one(parsed, "limit");
+  const limit = text3 === void 0 ? void 0 : yield* intSetting("--limit", text3, 1, 1, 1e6);
   const reply = yield* makeRequest(
     ctx2,
     base
@@ -75189,7 +75294,7 @@ ${EPILOG}`);
 var CTRL_C = "";
 var CTRL_D = "";
 var BACKSPACE = /* @__PURE__ */ new Set(["\x7F", "\b"]);
-var firstLine = (text2) => (text2.split("\n")[0] ?? "").trim();
+var firstLine = (text3) => (text3.split("\n")[0] ?? "").trim();
 var readSecretLine = (input, prompt, write2, interrupt6) => new Promise((resolve17) => {
   input.setEncoding("utf8");
   const raw2 = input.isTTY === true && input.setRawMode !== void 0;
@@ -75242,13 +75347,13 @@ var ctx = {
   env: process.env,
   home: homedir3(),
   cwd: process.cwd(),
-  out: (text2) => void process.stdout.write(text2),
-  err: (text2) => void process.stderr.write(text2),
+  out: (text3) => void process.stdout.write(text3),
+  err: (text3) => void process.stderr.write(text3),
   stdin: readStdin,
   readSecretLine: (prompt) => readSecretLine(
     process.stdin,
     prompt,
-    (text2) => void process.stderr.write(text2),
+    (text3) => void process.stderr.write(text3),
     () => void process.kill(process.pid, "SIGINT")
   ),
   warned: /* @__PURE__ */ new Set()

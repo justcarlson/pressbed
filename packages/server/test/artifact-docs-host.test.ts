@@ -1,127 +1,14 @@
 /**
- * The artifact cartridge over a real store, run in this process: roles, system documents,
- * per-user documents, search, checkpoints and restores. Other accounts exist only here: the
- * black-box server knows the local account alone.
+ * The artifact cartridge over a real store, run in this process: roles, per-user documents,
+ * search, checkpoints and restores. Other accounts exist only here: the black-box server knows
+ * the local account alone.
  */
 /* oxlint-disable typescript/no-explicit-any -- capability results are read loosely in a test */
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { TestClock } from "effect/testing";
-import { join } from "node:path";
-import { failureReply, runCapability, servedCapabilities } from "../src/cartridges.ts";
-import type { HostCaller, HostEnv } from "../src/cartridges.ts";
+import type { HostEnv } from "../src/cartridges.ts";
 import { AuthConfig, RBACPolicy } from "../src/store/rbac.ts";
-import { Store } from "../src/store/store.ts";
-import { auditCapture, FIXED_NOW, storeLayer, tempDir } from "./support/harness.ts";
-
-const CAPABILITIES = servedCapabilities();
-
-const limits = {
-  maxBlobBytes: 1024 * 1024,
-  storageQuotaBytes: 0,
-  blobGcGraceSeconds: 172_800,
-  trashRetentionDays: 30,
-};
-
-interface Outcome {
-  readonly ok: boolean;
-  readonly value?: any;
-  readonly status?: number;
-  readonly body?: any;
-}
-
-interface Rig {
-  readonly env: HostEnv;
-  readonly owner: HostCaller;
-  readonly editor: HostCaller;
-  readonly viewer: HostCaller;
-  readonly stranger: HostCaller;
-  readonly admin: HostCaller;
-  readonly run: (caller: HostCaller, name: string, input: unknown) => Effect.Effect<Outcome>;
-  readonly ok: (caller: HostCaller, name: string, input: unknown) => Effect.Effect<any>;
-  readonly create: () => Effect.Effect<string>;
-  readonly exec: (text: string, params: ReadonlyArray<string>) => Effect.Effect<unknown>;
-  readonly rows: (
-    text: string,
-    params?: ReadonlyArray<string>,
-  ) => Effect.Effect<ReadonlyArray<any>>;
-}
-
-const caller = (accountId: string, extra: Record<string, unknown> = {}): HostCaller => ({
-  identity: { accountId, email: `${accountId}@example.test`, emailVerified: true, ...extra },
-});
-
-const runWith = (
-  env: HostEnv,
-  who: HostCaller,
-  name: string,
-  input: unknown,
-): Effect.Effect<Outcome> => {
-  const capability = CAPABILITIES.find((c) => c.contract.name === name);
-  if (capability === undefined) {
-    return Effect.die(`no capability ${name}`);
-  }
-  return runCapability(env, who, capability, input as never).pipe(
-    Effect.match({
-      onSuccess: (value): Outcome => ({ ok: true, value }),
-      onFailure: (error): Outcome => {
-        const reply = failureReply(error);
-        return { ok: false, status: reply.status, body: reply.body };
-      },
-    }),
-  );
-};
-
-const withRig = <A, E>(dir: string, body: (rig: Rig) => Effect.Effect<A, E>) =>
-  Effect.gen(function* () {
-    const capture = auditCapture();
-    return yield* Effect.gen(function* () {
-      const store = yield* Store;
-      const env: HostEnv = { store, auth: new AuthConfig(), limits };
-      const owner = caller("local");
-      const run = (who: HostCaller, name: string, input: unknown): Effect.Effect<Outcome> =>
-        runWith(env, who, name, input);
-      const ok = (who: HostCaller, name: string, input: unknown) =>
-        run(who, name, input).pipe(
-          Effect.map((outcome) => {
-            assert.isTrue(outcome.ok, `${name}: ${JSON.stringify(outcome.body)}`);
-            return outcome.value;
-          }),
-        );
-      const create = () =>
-        Effect.gen(function* () {
-          const made = yield* ok(owner, "artifact_create", { title: "Notes" });
-          const id = String(made.artifact.id);
-          yield* store.addGrant(id, "email", "editor@example.test", "editor", "local");
-          yield* store.addGrant(id, "email", "viewer@example.test", "viewer", "local");
-          return id;
-        }).pipe(Effect.orDie);
-      return yield* body({
-        env,
-        owner,
-        editor: caller("editor"),
-        viewer: caller("viewer"),
-        stranger: caller("stranger"),
-        admin: caller("boss", { instanceRole: "admin" }),
-        run,
-        ok,
-        create,
-        exec: (text, params) => store.db.run(text, params as never).pipe(Effect.orDie),
-        rows: (text, params = []) => store.db.all(text, params as never).pipe(Effect.orDie),
-      });
-    }).pipe(Effect.provide(storeLayer(join(dir, "data"), capture)));
-  });
-
-const inRig = <A, E>(body: (rig: Rig) => Effect.Effect<A, E>) =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      yield* TestClock.setTime(FIXED_NOW);
-      const dir = yield* tempDir;
-      return yield* withRig(dir, body);
-    }),
-  );
-
-const comment = (by: string, text: string) => ({ msgs: [{ by, text }] });
+import { caller, inRig, runWith } from "./support/host-rig.ts";
 
 describe("artifact cartridge host", () => {
   it.effect("creates, reads, lists and commits with an optimistic base", () =>
@@ -268,66 +155,47 @@ describe("artifact cartridge host", () => {
     ),
   );
 
-  it.effect("lets a commenter write _comments and keeps their history append-only", () =>
+  it.effect("refuses generic writes and deletes of _comments and _chats", () =>
     inRig((rig) =>
       Effect.gen(function* () {
         const id = yield* rig.create();
-        yield* rig.ok(rig.owner, "artifact_doc_put", {
+        const made = yield* rig.ok(rig.owner, "comment_create", { ref: id, text: "first" });
+        const chat = yield* rig.ok(rig.owner, "chat_create", {
           ref: id,
-          path: "_comments/c1",
-          data: comment("local", "first"),
-        });
-        const viewer = yield* rig.run(rig.viewer, "artifact_doc_put", {
-          ref: id,
-          path: "_comments/c2",
-          data: comment("viewer", "hi"),
-        });
-        assert.strictEqual(viewer.status, 403);
-        const signed = yield* rig.run(rig.editor, "artifact_doc_put", {
-          ref: id,
-          path: "_comments/c3",
-          data: comment("local", "forged"),
-        });
-        assert.strictEqual(signed.status, 403);
-        const rewrite = yield* rig.run(rig.owner, "artifact_doc_put", {
-          ref: id,
-          path: "_comments/c1",
-          data: comment("local", "rewritten"),
-        });
-        assert.strictEqual(rewrite.status, 400);
-      }),
-    ),
-  );
-
-  it.effect("keeps _chats to their owner, admin included", () =>
-    inRig((rig) =>
-      Effect.gen(function* () {
-        const id = yield* rig.create();
-        const chat = {
           host: "host-1",
-          owner: "local",
-          agent: "requested",
           title: "Plan",
-          msgs: [{ by: "local", text: "hello" }],
-        };
-        yield* rig.ok(rig.owner, "artifact_doc_put", { ref: id, path: "_chats/a", data: chat });
+          text: "hello",
+        });
+        const targets = [
+          { path: "_comments/forged", data: { msgs: [{ by: "local", text: "forged" }] } },
+          { path: `_comments/${made.comment.id}`, data: { msgs: [] } },
+          { path: `_chats/${chat.chat.sid}`, data: { msgs: [] } },
+        ];
+        for (const target of targets) {
+          const put = yield* rig.run(rig.owner, "artifact_doc_put", { ref: id, ...target });
+          assert.strictEqual(put.status, 403, target.path);
+        }
+        for (const path of [`_comments/${made.comment.id}`, `_chats/${chat.chat.sid}`]) {
+          const gone = yield* rig.run(rig.owner, "artifact_doc_delete", { ref: id, path });
+          assert.strictEqual(gone.status, 403, path);
+        }
+        const mine = yield* rig.ok(rig.owner, "artifact_doc_get", {
+          ref: id,
+          path: `_chats/${chat.chat.sid}`,
+        });
+        assert.strictEqual(mine.doc.data.title, "Plan");
         for (const who of [rig.editor, rig.viewer, rig.admin]) {
-          const read = yield* rig.run(who, "artifact_doc_get", { ref: id, path: "_chats/a" });
-          assert.strictEqual(read.status, 403, who.identity.accountId);
-          const write = yield* rig.run(who, "artifact_doc_put", {
+          const read = yield* rig.run(who, "artifact_doc_get", {
             ref: id,
-            path: "_chats/b",
-            data: { ...chat, owner: who.identity.accountId },
+            path: `_chats/${chat.chat.sid}`,
           });
-          assert.strictEqual(write.status, 403, who.identity.accountId);
+          assert.strictEqual(read.status, 403, who.identity.accountId);
           const listed = yield* rig.ok(who, "artifact_doc_list", { ref: id });
           assert.notInclude(
             listed.docs.map((d: any) => d.path),
-            "_chats/a",
+            `_chats/${chat.chat.sid}`,
           );
         }
-        const mine = yield* rig.ok(rig.owner, "artifact_doc_get", { ref: id, path: "_chats/a" });
-        assert.strictEqual(mine.doc.data.title, "Plan");
       }),
     ),
   );
@@ -341,11 +209,7 @@ describe("artifact cartridge host", () => {
           path: "notes/a",
           data: { text: "zebra crossing" },
         });
-        yield* rig.ok(rig.owner, "artifact_doc_put", {
-          ref: id,
-          path: "_comments/c1",
-          data: comment("local", "zebra comment"),
-        });
+        yield* rig.ok(rig.owner, "comment_create", { ref: id, text: "zebra comment" });
         yield* rig.ok(rig.viewer, "artifact_doc_put", {
           ref: id,
           path: "users/viewer/n",
@@ -374,24 +238,18 @@ describe("artifact cartridge host", () => {
             path: "notes/a",
             data: { n: 1 },
           });
-          yield* rig.ok(rig.owner, "artifact_doc_put", {
-            ref: id,
-            path: "_comments/c1",
-            data: comment("local", "keep me"),
-          });
+          const made = yield* rig.ok(rig.owner, "comment_create", { ref: id, text: "keep me" });
           yield* rig.ok(rig.viewer, "artifact_doc_put", {
             ref: id,
             path: "users/viewer/p",
             data: { mine: true },
           });
-          const chat = {
+          const chat = yield* rig.ok(rig.owner, "chat_create", {
+            ref: id,
             host: "host-1",
-            owner: "local",
-            agent: "requested",
             title: "Plan",
-            msgs: [{ by: "local", text: "hello" }],
-          };
-          yield* rig.ok(rig.owner, "artifact_doc_put", { ref: id, path: "_chats/a", data: chat });
+            text: "hello",
+          });
           const viewerCheckpoint = yield* rig.run(rig.viewer, "artifact_checkpoint", { ref: id });
           assert.strictEqual(viewerCheckpoint.status, 403);
           const cp = yield* rig.ok(rig.editor, "artifact_checkpoint", { ref: id, msg: "snap" });
@@ -423,7 +281,12 @@ describe("artifact cartridge host", () => {
           );
           assert.deepEqual(
             kept.map((row) => row.path),
-            ["_chats/a", "_comments/c1", "notes/a", "users/viewer/p"],
+            [
+              `_chats/${chat.chat.sid}`,
+              `_comments/${made.comment.id}`,
+              "notes/a",
+              "users/viewer/p",
+            ],
           );
         }),
       ),

@@ -1,4 +1,4 @@
-/** Shape and history rules for the `_comments/*` and `_chats/*` system documents. Pure. */
+/** Shape and history rules for the `_chats/*` system documents. Pure. */
 
 export interface Judge {
   readonly principal: string;
@@ -22,7 +22,6 @@ const shape = (message: string): Verdict => ({ ok: false, problem: { forbidden: 
 const role = (message: string): Verdict => ({ ok: false, problem: { forbidden: true, message } });
 
 const AGENT_STATES: ReadonlyArray<string> = ["", "requested", "delivered", "failed"];
-const COMMENT_KEYS: ReadonlyArray<string> = ["anchor", "msgs", "resolved", "agent"];
 const CHAT_KEYS: ReadonlyArray<string> = [
   "host",
   "owner",
@@ -33,9 +32,9 @@ const CHAT_KEYS: ReadonlyArray<string> = [
   "error",
 ];
 const MSG_KEYS: ReadonlyArray<string> = ["by", "text", "time", "agent"];
-const MAX_CHAT_MESSAGES = 500;
-const MAX_CHAT_TEXT = 100_000;
-const MAX_CHAT_TITLE = 160;
+export const MAX_CHAT_MESSAGES = 500;
+export const MAX_CHAT_TEXT = 100_000;
+export const MAX_CHAT_TITLE = 160;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -60,62 +59,6 @@ const grows = (next: ReadonlyArray<unknown>, prev: ReadonlyArray<unknown>): bool
   next.length >= prev.length && prev.every((old, index) => sameMsg(old, next[index]));
 
 const agentState = (value: Record<string, unknown>): string => textOf(value["agent"]) ?? "";
-
-/** A comment thread. Only the author of a new message may add it; old messages never change. */
-export const checkComment = (
-  next: unknown,
-  prev: Record<string, unknown> | undefined,
-  judge: Judge,
-): Verdict => {
-  if (!isRecord(next)) {
-    return shape("A comment is a JSON object.");
-  }
-  const extra = extraKey(next, COMMENT_KEYS);
-  if (extra !== undefined) {
-    return shape(`A comment has no "${extra}" field.`);
-  }
-  const msgs = msgsOf(next["msgs"]);
-  if (!Array.isArray(next["msgs"]) || msgs.length === 0) {
-    return shape("A comment needs a non-empty msgs list.");
-  }
-  if (next["resolved"] !== undefined && typeof next["resolved"] !== "boolean") {
-    return shape("A comment's resolved flag is true or false.");
-  }
-  const agent = agentState(next);
-  if (!AGENT_STATES.includes(agent)) {
-    return shape("A comment's agent state is one of requested, delivered or failed.");
-  }
-  if (!judge.edit && agent !== (prev === undefined ? "" : agentState(prev))) {
-    return role("Only an editor changes a comment's agent state.");
-  }
-  const old = msgsOf(prev?.["msgs"]);
-  if (!grows(msgs, old)) {
-    return shape("Comment messages are append-only.");
-  }
-  const added: Array<Record<string, unknown>> = [];
-  for (const msg of msgs.slice(old.length)) {
-    if (!isRecord(msg) || extraKey(msg, MSG_KEYS) !== undefined) {
-      return shape("A comment message has by, text, time and agent only.");
-    }
-    const text = textOf(msg["text"]);
-    if (text === undefined || text.trim() === "") {
-      return shape("A comment message needs text.");
-    }
-    if (msg["by"] !== judge.principal) {
-      return role("A comment message is signed by its writer.");
-    }
-    if (msg["agent"] !== undefined && msg["agent"] !== true) {
-      return shape("A comment message's agent flag is true or absent.");
-    }
-    added.push({
-      by: judge.principal,
-      text,
-      time: judge.now,
-      ...(msg["agent"] === true ? { agent: true } : {}),
-    });
-  }
-  return { ok: true, value: { ...next, msgs: [...msgs.slice(0, old.length), ...added] } };
-};
 
 /** An agent chat. Its owner writes it; the agent's own thread may add replies. */
 export const checkChat = (
@@ -196,12 +139,4 @@ export const checkChat = (
     }
   }
   return { ok: true, value: { ...next, msgs: [...msgs.slice(0, old.length), ...added] } };
-};
-
-/** Who may delete a system document: an editor deletes a comment; nobody deletes a chat. */
-export const deleteProblem = (kind: "comment" | "chat", judge: Judge): Problem | undefined => {
-  if (kind === "chat") {
-    return { forbidden: true, message: "A chat is never deleted." };
-  }
-  return judge.edit ? undefined : { forbidden: true, message: "Only an editor deletes a comment." };
 };

@@ -9,13 +9,7 @@
 import { toOpenApiSpec } from "@pressbed/capability";
 import type { AnyCapability } from "@pressbed/capability";
 import { Effect, Option, Result, Schema } from "effect";
-import {
-  artifactCartridge,
-  failureReply,
-  fileBytes,
-  runCapability,
-  servedCapabilities,
-} from "../../cartridges.ts";
+import { failureReply, fileBytes, runCapability, servedCapabilities } from "../../cartridges.ts";
 import type { HostCaller, HostEnv } from "../../cartridges.ts";
 import type { StoreError } from "../../store/errors.ts";
 import { siteTypeOf } from "../../store/sites.ts";
@@ -24,7 +18,8 @@ import { stop } from "../context.ts";
 import type { Ctx, Early, Header, Reply } from "../context.ts";
 import { dispositionOf } from "../file-serve.ts";
 import { failJson, json, jsonError, queryValues, rateLimited, unauthorized } from "../reply.ts";
-import { apiIdentity, asIdentity, auditEvent, str, withRoles } from "../session.ts";
+import { isMutation, requireMutation } from "../mutation.ts";
+import { apiIdentity, asIdentity, auditEvent, purposeKey, str, withRoles } from "../session.ts";
 import { contentLimits } from "./files.ts";
 
 const OPENAPI_PATH = "/api/v2/openapi.json";
@@ -116,10 +111,15 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 const isDocWrite = (name: string): boolean =>
   name === "artifact_doc_put" || name === "artifact_doc_patch";
 
+/** The key scope the cartridges see. A session or a plain key has none. */
+const keyScopeOf = (scope: unknown): HostCaller["scope"] =>
+  scope === "ro" || scope === "rw" || scope === "turn" || scope === "node" ? scope : undefined;
+
 export const hostEnv = (ctx: Ctx): HostEnv => ({
   store: ctx.shared.store,
   auth: ctx.shared.config.auth,
   limits: contentLimits(ctx.shared.config),
+  kdf: (purpose) => purposeKey(ctx, purpose),
 });
 
 const failure = (error: unknown): Reply => {
@@ -233,7 +233,9 @@ const serve = (
       return undefined;
     }
     const { route, params } = found;
-    const who = yield* withRoles(ctx, yield* apiIdentity(ctx));
+    // A write passes the mutation gate (CSRF headers for a browser, scope for a key); a read does not.
+    const caught = isMutation(ctx.method) ? yield* requireMutation(ctx) : yield* apiIdentity(ctx);
+    const who = yield* withRoles(ctx, caught);
     const identity = asIdentity(who);
     const accountId = identity?.accountId;
     if (who === undefined || identity === null || typeof accountId !== "string") {
@@ -249,6 +251,8 @@ const serve = (
     const caller: HostCaller = {
       identity: { ...identity, accountId },
       thread: str(who["threadId"]),
+      scope: keyScopeOf(who["apiKeyScope"]),
+      boundDraftId: str(who["draftId"]),
     };
     const ran = yield* Effect.result(
       runCapability(hostEnv(ctx), caller, route.capability, decoded.success),
@@ -322,4 +326,4 @@ export const makeArtifactRoutes = (capabilities: ReadonlyArray<AnyCapability>): 
 };
 
 /** The artifact routes of this server. */
-export const artifactRoutes = makeArtifactRoutes(servedCapabilities([artifactCartridge()]));
+export const artifactRoutes = makeArtifactRoutes(servedCapabilities());

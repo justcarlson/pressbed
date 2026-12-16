@@ -8,6 +8,8 @@
  * `destroyCartridge` needs. Nothing here drops a table, so `PRAGMA user_version` never moves.
  */
 import { artifactDocsCartridge } from "@pressbed/artifact-docs";
+import { agentChatCartridge } from "@pressbed/agent-chat";
+import { commentsCartridge } from "@pressbed/comments";
 import {
   ArtifactConflict,
   ArtifactFault,
@@ -37,6 +39,7 @@ import {
 import type {
   AnyCapability,
   AnyContract,
+  CartridgeSpec,
   Disposition,
   McpToolSpec,
   RowPurge,
@@ -78,6 +81,8 @@ export interface HostEnv {
   readonly store: StoreShape;
   readonly auth: AuthConfig;
   readonly limits: ContentLimits;
+  /** A key for one purpose, derived from the server secret. Cartridges sign with it. */
+  readonly kdf: (purpose: string) => string;
 }
 
 /** The authenticated caller of one request. `thread` names the agent thread behind a turn token. */
@@ -85,7 +90,7 @@ export interface HostCaller {
   readonly identity: Identity & { readonly accountId: string };
   readonly thread?: string | undefined;
   /** The key scope. A `turn` caller reaches the listed tools and `boundDraftId` only. */
-  readonly scope?: "ro" | "rw" | "turn" | undefined;
+  readonly scope?: "ro" | "rw" | "turn" | "node" | undefined;
   /** The one artifact a `turn` caller is bound to, as a draft id. */
   readonly boundDraftId?: string | undefined;
 }
@@ -99,9 +104,18 @@ const reaches = (caller: HostCaller, artifactId: string): boolean =>
 export const artifactCartridge = (disposition: Disposition = "enabled") =>
   artifactDocsCartridge(disposition);
 
+/** The cartridges a server runs: artifacts and their docs, comment threads, and agent chats. */
+export const defaultCartridges = (
+  disposition: Disposition = "enabled",
+): ReadonlyArray<CartridgeSpec<unknown, unknown>> => [
+  artifactCartridge(disposition),
+  commentsCartridge(disposition),
+  agentChatCartridge(disposition),
+];
+
 /** The capabilities a server serves for these cartridges. */
 export const servedCapabilities = (
-  cartridges: ReadonlyArray<ReturnType<typeof artifactCartridge>> = [artifactCartridge()],
+  cartridges: ReadonlyArray<CartridgeSpec<unknown, unknown>> = defaultCartridges(),
 ): ReadonlyArray<AnyCapability> => cartridges.flatMap((cartridge) => activeCapabilities(cartridge));
 
 // --- SQL ---------------------------------------------------------------------------------------
@@ -554,7 +568,8 @@ export const hostFor = (env: HostEnv, caller: HostCaller): HostService => ({
   sql: sqlOf(env.store.db),
   files: filesOf(env),
   registry: registryOf(env, caller),
-  caller: { principal: caller.identity.accountId, thread: caller.thread },
+  caller: { principal: caller.identity.accountId, thread: caller.thread, scope: caller.scope },
+  kdf: env.kdf,
   access: (ref) =>
     Effect.mapError(
       Effect.gen(function* () {
@@ -688,11 +703,17 @@ const purgeFor = (db: Db): RowPurge => {
 };
 
 /** Destroy a cartridge: delete its rows (never a table). Does nothing unless it is `destroyed`. */
-export const destroyArtifactCartridge = (env: HostEnv, disposition: Disposition) =>
+export const destroyCartridgeOf = <Failure, Requirements>(
+  env: HostEnv,
+  cartridge: CartridgeSpec<Failure, Requirements>,
+) =>
   Effect.mapError(
-    env.store.db.tx(destroyCartridge(artifactCartridge(disposition), purgeFor(env.store.db))),
+    env.store.db.tx(destroyCartridge(cartridge, purgeFor(env.store.db))),
     (): ArtifactFault => fault(),
   );
+
+export const destroyArtifactCartridge = (env: HostEnv, disposition: Disposition) =>
+  destroyCartridgeOf(env, artifactCartridge(disposition));
 
 // --- Running and refusing ----------------------------------------------------------------------
 
@@ -721,6 +742,11 @@ export const TURN_ALLOWED_TOOLS: ReadonlySet<string> = new Set([
   "artifact_doc_list",
   "artifact_doc_put",
   "artifact_doc_patch",
+  "comment_list",
+  "comment_reply",
+  "comment_resolve",
+  "chat_get",
+  "chat_reply",
 ]);
 
 /** Run one MCP tool spec for one caller. Authorize and the host ports come from this layer. */

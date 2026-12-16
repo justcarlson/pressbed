@@ -23,7 +23,7 @@ export const ARTIFACT_TYPES = [
   "type",
 ] as const;
 
-const Failure = Schema.Union([
+export const Failure = Schema.Union([
   InvalidInput,
   ArtifactNotFound,
   ArtifactForbidden,
@@ -79,9 +79,9 @@ const FileBody = Schema.NullOr(
   Schema.Union([Schema.String, Schema.Struct({ base64: Schema.String })]),
 );
 
-const invoke = (action: string) => ({ action, policyClass: "invoke" }) as const;
+export const invoke = (action: string) => ({ action, policyClass: "invoke" }) as const;
 
-const ref = Schema.String.annotate({ description: "Artifact id or slug" });
+export const ref = Schema.String.annotate({ description: "Artifact id or slug" });
 const ifMatch = Schema.optionalKey(
   Schema.Int.annotate({
     description: "Required document revision; 0 means the document must not exist",
@@ -273,3 +273,6 @@ export const artifactCheckpoint = defineContract("artifact_checkpoint", {
   input: Schema.Struct({ ref, msg: Schema.optionalKey(Schema.String) }),
   output: Schema.Struct({ version: VersionView, docs: Schema.Int, chunks: Schema.Int }),
 });
+
+/** The failure union every artifact-family contract declares. */
+export { Failure as ArtifactFailure };

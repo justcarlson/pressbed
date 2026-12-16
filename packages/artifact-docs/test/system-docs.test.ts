@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { checkChat, checkComment, deleteProblem } from "../src/system-docs.ts";
+import { checkChat } from "../src/system-docs.ts";
 import type { Judge, Verdict } from "../src/system-docs.ts";
 
 const judge = (principal: string, extra: Partial<Judge> = {}): Judge => ({
@@ -27,49 +27,6 @@ const chat = {
   title: "Plan",
   msgs: [{ by: "ann", text: "hello" }],
 };
-
-describe("comment documents", () => {
-  it("stamps the writer and the time on a new message", () => {
-    const value = valueOf(
-      checkComment({ msgs: [{ by: "ann", text: "hi", time: "forged" }] }, undefined, judge("ann")),
-    );
-    assert.deepEqual(value["msgs"], [{ by: "ann", text: "hi", time: "2026-12-16T00:00:00Z" }]);
-  });
-
-  it("refuses a message signed by someone else", () => {
-    const problem = problemOf(
-      checkComment({ msgs: [{ by: "bob", text: "hi" }] }, undefined, judge("ann")),
-    );
-    assert.isTrue(problem?.forbidden);
-  });
-
-  it("keeps old messages and refuses edits to them", () => {
-    const prev = { msgs: [{ by: "ann", text: "one", time: "t1" }] };
-    const grown = valueOf(
-      checkComment({ msgs: [...prev.msgs, { by: "bob", text: "two" }] }, prev, judge("bob")),
-    );
-    assert.strictEqual((grown["msgs"] as ReadonlyArray<unknown>).length, 2);
-    const edited = problemOf(
-      checkComment({ msgs: [{ by: "ann", text: "changed", time: "t1" }] }, prev, judge("ann")),
-    );
-    assert.isFalse(edited?.forbidden);
-    const dropped = problemOf(checkComment({ msgs: [] }, prev, judge("ann")));
-    assert.isFalse(dropped?.forbidden);
-  });
-
-  it("lets only an editor change the agent state", () => {
-    const next = { msgs: [{ by: "ann", text: "hi" }], agent: "requested" };
-    assert.isTrue(problemOf(checkComment(next, undefined, judge("ann")))?.forbidden);
-    assert.isTrue(checkComment(next, undefined, judge("ann", { edit: true })).ok);
-  });
-
-  it("refuses unknown fields and a non-object", () => {
-    assert.isFalse(
-      checkComment({ msgs: [{ by: "ann", text: "x" }], extra: 1 }, undefined, judge("ann")).ok,
-    );
-    assert.isFalse(checkComment("text", undefined, judge("ann")).ok);
-  });
-});
 
 describe("chat documents", () => {
   it("accepts a new chat from its owner", () => {
@@ -124,13 +81,5 @@ describe("chat documents", () => {
   it("holds host, owner and title fixed", () => {
     const started = valueOf(checkChat(chat, undefined, judge("ann")));
     assert.isFalse(checkChat({ ...started, title: "Other" }, started, judge("ann")).ok);
-  });
-});
-
-describe("deleting system documents", () => {
-  it("lets an editor delete a comment and nobody delete a chat", () => {
-    assert.isUndefined(deleteProblem("comment", judge("ann", { edit: true })));
-    assert.isTrue(deleteProblem("comment", judge("ann"))?.forbidden);
-    assert.isTrue(deleteProblem("chat", judge("ann", { edit: true }))?.forbidden);
   });
 });

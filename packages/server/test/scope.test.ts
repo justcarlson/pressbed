@@ -105,21 +105,25 @@ describe("scopeAllows", () => {
       ["GET", "/api/a/abc"],
       ["GET", "/api/a/abc/d/notes/one"],
       ["HEAD", "/api/a/abc/d/notes/one"],
-      ["PUT", "/api/a/abc/d/_comments/c1"],
-      ["PATCH", "/api/a/abc/d/_comments/c1"],
-      ["PUT", "/api/a/abc/d/_chats/t1"],
-      ["PATCH", "/api/a/abc/d/_chats/t1"],
+      ["POST", "/api/a/abc/comments/c1/agent"],
+      ["POST", "/api/a/abc/chat/t1/reply"],
       ["POST", "/api/a/abc/turn-token"],
     ]);
     refused("node", [
-      // A document write other than a comment or a chat.
+      // A document write, and any comment or chat write but the agent-state report.
       ["PUT", "/api/a/abc/d/notes/one"],
-      ["PATCH", "/api/a/abc/d/_settings/one"],
-      ["PUT", "/api/a/abc/d/_comments"],
-      ["PUT", "/api/a/abc/d/_comments/c1/extra"],
-      ["PUT", "/api/a/abc/d/_commentsX/c1"],
-      ["POST", "/api/a/abc/d/_comments/c1"],
-      ["DELETE", "/api/a/abc/d/_comments/c1"],
+      ["PUT", "/api/a/abc/comments/c1"],
+      ["PATCH", "/api/a/abc/d/_chats/t1"],
+      ["POST", "/api/a/abc/comments"],
+      ["POST", "/api/a/abc/comments/c1/reply"],
+      ["POST", "/api/a/abc/comments/c1/resolve"],
+      ["POST", "/api/a/abc/comments/c1/agent/extra"],
+      ["DELETE", "/api/a/abc/comments/c1"],
+      ["POST", "/api/a/abc/chat"],
+      ["POST", "/api/a/abc/chat/t1/retry"],
+      ["POST", "/api/a/abc/chat/t1/reply/extra"],
+      ["PUT", "/api/a/abc/chat/t1/reply"],
+      ["DELETE", "/api/a/abc/chat/t1"],
       ["DELETE", "/api/a/abc"],
       ["POST", "/api/a/abc/turn-token/extra"],
       ["PUT", "/api/a/abc/turn-token"],
@@ -141,24 +145,27 @@ describe("scopeAllows", () => {
 
   it("refuses a path that a later decode could turn into another route", () => {
     const tricks = [
-      "/api/a/abc/d/_comments/..",
-      "/api/a/abc/d/_comments/.",
-      "/api/a/abc/d/_comments/%2e%2e",
-      "/api/a/abc/d/_comments/%2E%2E",
-      "/api/a/abc/d/_comments/%2e%2e%2f_settings",
-      "/api/a/abc/d/_comments/c1%2fextra",
-      "/api/a/abc/d/_comments/c1%2Fextra",
-      "/api/a/abc/d/_comments/c1%5cextra",
-      "/api/a/abc/d/_comments/c1%00",
-      "/api/a/abc/d/_comments/%ff",
-      "/api/a/abc/d/_comments/%c0%af",
-      "/api/a/abc/d/_comments/%",
-      "/api/a/abc/d/_comments/%2",
-      "/api/a/abc/d/_comments/%ZZ",
-      "/api/a/abc/d/_comments/%2g",
-      "/api/a/abc/d/_comments/c1%",
+      "/api/a/abc/comments/..",
+      "/api/a/abc/comments/.",
+      "/api/a/abc/comments/%2e%2e",
+      "/api/a/abc/comments/%2E%2E",
+      "/api/a/abc/comments/%2e%2e%2f_settings",
+      "/api/a/abc/comments/c1%2fextra",
+      "/api/a/abc/comments/c1%2Fextra",
+      "/api/a/abc/comments/c1%5cextra",
+      "/api/a/abc/comments/c1%00",
+      "/api/a/abc/comments/%ff",
+      "/api/a/abc/comments/%c0%af",
+      "/api/a/abc/comments/%",
+      "/api/a/abc/comments/%2",
+      "/api/a/abc/comments/%ZZ",
+      "/api/a/abc/comments/%2g",
+      "/api/a/abc/comments/c1%",
       "/api/a/abc/d//_comments/c1",
-      "/api/a/abc/d/_comments/c1\\x",
+      "/api/a/abc/comments/c1\\x",
+      "/api/a/abc/comments/%2e%2e/agent",
+      "/api/a/abc/comments/../agent",
+      "/api/a/abc/chat/c1%2fx/reply",
       "/api/a/../drafts",
       "/api/a/%2e%2e/drafts",
       "/api/drafts/../ingest/claim",
@@ -178,7 +185,7 @@ describe("scopeAllows", () => {
   });
 
   it("still allows an encoded id that stays one segment", () => {
-    assert.isTrue(scopeAllows("node", "PUT", "/api/a/abc/d/_comments/c%201"));
+    assert.isTrue(scopeAllows("node", "POST", "/api/a/abc/comments/c%201/agent"));
     assert.isTrue(scopeAllows("rw", "GET", "/api/drafts/a%2Db"));
     assert.isTrue(scopeAllows("ro", "GET", "/d/caf%C3%A9"));
     assert.isTrue(scopeAllows("worker", "POST", "/api/ingest/claim"));

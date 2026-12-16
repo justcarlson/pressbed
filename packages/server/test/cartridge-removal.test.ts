@@ -8,9 +8,13 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { join } from "node:path";
+import { agentChatCartridge } from "@pressbed/agent-chat";
+import { commentsCartridge } from "@pressbed/comments";
 import {
   artifactCartridge,
+  defaultCartridges,
   destroyArtifactCartridge,
+  destroyCartridgeOf,
   mcpToolSpecs,
   runCapability,
   servedCapabilities,
@@ -42,6 +46,7 @@ const withEnv = <A, E>(body: (env: HostEnv) => Effect.Effect<A, E>) =>
         return yield* body({
           store,
           auth: new AuthConfig(),
+          kdf: (purpose) => `test-key-${purpose}`,
           limits: {
             maxBlobBytes: 1024 * 1024,
             storageQuotaBytes: 0,
@@ -136,6 +141,77 @@ describe("artifact cartridge removal", () => {
         const again = yield* seed(env);
         const doc = yield* call(env, "artifact_doc_get", { ref: again, path: "notes/a" });
         assert.deepEqual(doc.doc.data, { text: "hello" });
+      }),
+    ),
+  );
+
+  it("serves the comment and chat capabilities with their cartridges", () => {
+    const names = (disposition: "enabled" | "disabled" | "removed" | "destroyed") =>
+      servedCapabilities(defaultCartridges(disposition)).map((c) => c.contract.name);
+    const enabled = names("enabled");
+    for (const name of [
+      "comment_list",
+      "comment_create",
+      "comment_reply",
+      "comment_resolve",
+      "comment_send_agent",
+      "chat_list",
+      "chat_get",
+      "chat_create",
+      "chat_reply",
+      "chat_retry",
+    ]) {
+      assert.include(enabled, name);
+    }
+    assert.deepEqual(servedCapabilities([commentsCartridge("removed")]), []);
+    assert.deepEqual(servedCapabilities([agentChatCartridge("disabled")]), []);
+    assert.deepEqual(names("destroyed"), []);
+    // The cartridges share the one MCP budget with the built-in tools.
+    assert.isAtMost(mcpToolSpecs(servedCapabilities()).length, 40);
+  });
+
+  it.effect("destroys only its own rows, and no table, when a sibling cartridge is destroyed", () =>
+    withEnv((env) =>
+      Effect.gen(function* () {
+        const ref = yield* seed(env);
+        yield* call(env, "comment_create", { ref, text: "note" });
+        yield* call(env, "chat_create", { ref, host: "box", title: "Chat", text: "hi" });
+        const paths = (prefix: string) =>
+          env.store.db
+            .all<{ readonly n: number | bigint }>(
+              "SELECT count(*) AS n FROM artifact_docs WHERE path LIKE ?",
+              [`${prefix}%`],
+            )
+            .pipe(
+              Effect.orDie,
+              Effect.map((rows) => Number(rows[0]?.n ?? 0)),
+            );
+        const total = yield* count(env, "artifact_docs");
+        assert.strictEqual(yield* paths("_comments/"), 1);
+        assert.strictEqual(yield* paths("_chats/"), 1);
+        for (const disposition of ["enabled", "disabled", "removed"] as const) {
+          yield* destroyCartridgeOf(env, commentsCartridge(disposition));
+          yield* destroyCartridgeOf(env, agentChatCartridge(disposition));
+        }
+        assert.strictEqual(yield* count(env, "artifact_docs"), total);
+        yield* destroyCartridgeOf(env, commentsCartridge("destroyed"));
+        assert.strictEqual(yield* paths("_comments/"), 0);
+        assert.strictEqual(yield* paths("_chats/"), 1);
+        assert.strictEqual(yield* count(env, "artifact_docs"), total - 1);
+        yield* destroyCartridgeOf(env, agentChatCartridge("destroyed"));
+        assert.strictEqual(yield* paths("_chats/"), 0);
+        assert.strictEqual(yield* count(env, "artifact_docs"), total - 2);
+        const tables = yield* env.store.db
+          .all<{ readonly name: string }>(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+            ["artifact_docs"],
+          )
+          .pipe(Effect.orDie);
+        assert.strictEqual(tables.length, 1);
+        const version = yield* env.store.db
+          .get<{ readonly user_version: number | bigint }>("PRAGMA user_version")
+          .pipe(Effect.orDie);
+        assert.strictEqual(Number(version?.user_version), SCHEMA_VERSION);
       }),
     ),
   );

@@ -231,6 +231,18 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
 
+  packages/agent-chat:
+    dependencies:
+      '@pressbed/artifact-docs':
+        specifier: workspace:*
+        version: link:../artifact-docs
+      '@pressbed/capability':
+        specifier: workspace:*
+        version: link:../capability
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
   packages/artifact-docs:
     dependencies:
       '@pressbed/capability':
@@ -261,12 +273,18 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.4.0)
+      '@pressbed/agent-chat':
+        specifier: workspace:*
+        version: link:../agent-chat
       '@pressbed/artifact-docs':
         specifier: workspace:*
         version: link:../artifact-docs
       '@pressbed/capability':
         specifier: workspace:*
         version: link:../capability
+      '@pressbed/comments':
+        specifier: workspace:*
+        version: link:../comments
       '@pressbed/core':
         specifier: workspace:*
         version: link:../core
@@ -320,6 +338,18 @@ importers:
       miniflare:
         specifier: 4.20260730.0
         version: 4.20260730.0
+
+  packages/comments:
+    dependencies:
+      '@pressbed/artifact-docs':
+        specifier: workspace:*
+        version: link:../artifact-docs
+      '@pressbed/capability':
+        specifier: workspace:*
+        version: link:../capability
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
 
   packages/core:
     dependencies:
@@ -403,12 +433,18 @@ importers:
       '@effect/sql-sqlite-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)
+      '@pressbed/agent-chat':
+        specifier: workspace:*
+        version: link:../agent-chat
       '@pressbed/artifact-docs':
         specifier: workspace:*
         version: link:../artifact-docs
       '@pressbed/capability':
         specifier: workspace:*
         version: link:../capability
+      '@pressbed/comments':
+        specifier: workspace:*
+        version: link:../comments
       '@pressbed/core':
         specifier: workspace:*
         version: link:../core

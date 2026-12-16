@@ -1,0 +1,20 @@
+{
+  "name": "@pressbed/agent-chat",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pressbed agent-chat cartridge: owner-only agent chats on artifacts",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./contracts": "./src/contracts.ts"
+  },
+  "dependencies": {
+    "@pressbed/artifact-docs": "workspace:*",
+    "@pressbed/capability": "workspace:*",
+    "effect": "4.2.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

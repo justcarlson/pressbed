@@ -16,6 +16,7 @@ import { initMain } from "./init.ts";
 import { MANAGEMENT_COMMANDS, managementMain } from "./manage.ts";
 import { publicInitMain } from "./public-init.ts";
 import { siteMain } from "./site.ts";
+import { nodeMain } from "./node.ts";
 import { reindexMain, workerMain } from "./worker.ts";
 import { defaultBaseUrl, lookupApiKey } from "./state.ts";
 import { UPLOAD_USAGE, uploadMain } from "./upload.ts";
@@ -113,7 +114,7 @@ const ui = (args: ReadonlyArray<string>): Effect.Effect<number> =>
   );
 
 const EPILOG =
-  "Commands: connect, init, skill, upload, put, get, site put, worker, reindex, check, download, share, favorite, unfavorite, tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, trash, restore, purge, publish-public, revoke-public, sweep-expired, open, export-capsule, list-public, public init, artifact, ui. Use COMMAND --help.\n";
+  "Commands: connect, init, skill, upload, put, get, site put, worker, node, reindex, check, download, share, favorite, unfavorite, tag, archive, unarchive, list, history, whoami, auth, keys, disable, enable, delete, trash, restore, purge, publish-public, revoke-public, sweep-expired, open, export-capsule, list-public, public init, artifact, ui. Use COMMAND --help.\n";
 
 export const run = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effect<number> => {
   const first = argv[0];
@@ -128,6 +129,7 @@ export const run = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effect<number
   // Only `site put` is a command. A bare `site` stays a folder to upload, as it was before.
   if (first === "site" && argv[1] === "put") return siteMain(ctx, argv.slice(1));
   if (first === "worker") return workerMain(ctx, argv.slice(1));
+  if (first === "node") return nodeMain(ctx, argv.slice(1));
   if (first === "reindex") return reindexMain(ctx, argv.slice(1));
   if (first === "init") return initMain(ctx, argv.slice(1));
   if (first === "skill") return skillMain(ctx, argv.slice(1));

@@ -4,7 +4,16 @@
  */
 import { Effect, Option } from "effect";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { TURN_THREAD_RE } from "@pressbed/core/schemas";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
   atomicWrite,
@@ -210,13 +219,60 @@ export interface LookupOptions {
   readonly ignoreEnvKey?: boolean;
 }
 
-/** Find the API key: environment, credentials file, then the legacy token file. */
+/** The file a node writes for one agent thread: the short-lived turn token, nothing else. */
+export const turnTokenPath = (ctx: Ctx, threadId: string): string =>
+  join(stateDir(ctx), "turns", `${threadId}.token`);
+
+const TURN_LOCKED = (detail: string): Failure =>
+  failure("configuration", `This agent turn has a turn token that cannot be used: ${detail}.`, {
+    code: "turn_token_unusable",
+  });
+
+/**
+ * A node starts each agent thread with `T3CODE_THREAD_ID` set and a token file for that thread.
+ * When the file exists it is the only key source: no environment key, no stored key, no fallback.
+ * A file that is not a plain, readable, non-empty file fails closed.
+ * No file, or a thread id that cannot name one, means this is not a node turn.
+ */
+const turnLock = (ctx: Ctx): Effect.Effect<string | undefined, Failure> =>
+  Effect.gen(function* () {
+    const thread = ctx.env["T3CODE_THREAD_ID"];
+    if (thread === undefined || !TURN_THREAD_RE.test(thread)) return undefined;
+    const file = turnTokenPath(ctx, thread);
+    const inspected = (() => {
+      // oxlint-disable-next-line executor/no-try-catch-or-throw -- sync filesystem boundary: the failure becomes a typed `kind` on the next line
+      try {
+        return { kind: "stat", stat: lstatSync(file) } as const;
+      } catch (thrown) {
+        const code = errorCode(thrown);
+        return code === "ENOENT" || code === "ENOTDIR"
+          ? ({ kind: "absent" } as const)
+          : ({ kind: "broken" } as const);
+      }
+    })();
+    if (inspected.kind === "absent") return undefined;
+    if (inspected.kind === "broken") return yield* TURN_LOCKED("its file cannot be inspected");
+    if (!inspected.stat.isFile()) return yield* TURN_LOCKED("its file is not a regular file");
+    const text = yield* Effect.try({
+      try: () => readFileSync(file, "utf8").trim(),
+      catch: () => TURN_LOCKED("its file cannot be read"),
+    });
+    if (text === "") return yield* TURN_LOCKED("its file is empty");
+    return text;
+  });
+
+/**
+ * Find the API key: a node turn's own token first, then the environment, the credentials file and
+ * the legacy token file.
+ */
 export const lookupApiKey = (
   ctx: Ctx,
   baseUrl?: string,
   options: LookupOptions = {},
 ): Effect.Effect<string, Failure> =>
   Effect.gen(function* () {
+    const locked = yield* turnLock(ctx);
+    if (locked !== undefined) return locked;
     const fromEnv = options.ignoreEnvKey === true ? "" : yield* envVar(ctx, "API_KEY");
     if (fromEnv !== "") return fromEnv;
     const tokenFile = yield* envVar(ctx, "TOKEN_FILE");

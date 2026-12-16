@@ -1,0 +1,20 @@
+{
+  "name": "@pressbed/node",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pressbed node: delivers comment and chat requests to a local T3 Code agent with a draft-bound turn token",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pressbed/core": "workspace:*",
+    "@xstate/effect": "1.0.0-beta.5",
+    "effect": "4.2.0",
+    "xstate": "6.0.0-beta.12"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

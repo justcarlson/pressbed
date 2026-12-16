@@ -25,11 +25,14 @@ import {
   asIdentity,
   auditEvent,
   hasBearer,
+  nowSeconds,
   passiveBridgeIdentity,
   purposeKey,
   str,
   withRoles,
 } from "../session.ts";
+import { TURN_PURPOSE, mintTurnToken, refuseMint } from "../turn-token.ts";
+import type { MintRefusal } from "../turn-token.ts";
 import { contentLimits } from "./files.ts";
 
 const OPENAPI_PATH = "/api/v2/openapi.json";
@@ -310,6 +313,116 @@ const serve = (
     return successReply(contract.name, ctx, ran.success);
   });
 
+/** The artifact ref of exactly `/api/a/<ref>/turn-token`, or `undefined` for any other path. */
+const turnTokenRef = (path: string): string | undefined => {
+  const parts = path.split("/");
+  const ref = parts[3] === undefined ? Option.none() : decodeSegment(parts[3]);
+  return parts.length === 5 &&
+    parts[0] === "" &&
+    parts[1] === "api" &&
+    parts[2] === "a" &&
+    parts[4] === "turn-token" &&
+    Option.isSome(ref) &&
+    ref.value !== ""
+    ? ref.value
+    : undefined;
+};
+
+const MintBody = Schema.fromJsonString(
+  Schema.Struct({ threadId: Schema.String, issuedAt: Schema.optionalKey(Schema.Int) }),
+);
+const decodeMint = Schema.decodeUnknownOption(MintBody);
+const MAX_MINT_BODY_BYTES = 1024;
+const TURN_MINTS_PER_MINUTE = 60;
+
+const MINT_REFUSALS: Readonly<Record<MintRefusal, readonly [number, string]>> = {
+  expired: [410, "This turn is past its 24 hour limit. Start a new turn."],
+  future: [400, "issuedAt must be a time in the past."],
+  thread: [400, "threadId must be 1 to 128 letters, digits, dots, dashes or underscores."],
+  draft: [404, "Artifact not found."],
+};
+
+/**
+ * `POST /api/a/<ref>/turn-token`: a node key asks for the token of one agent turn. Only a `node`
+ * key may ask. The token binds that artifact and one thread, lives 15 minutes, and a renewal
+ * (the same call with `issuedAt` of the first token) cannot reach past 24 hours from the first.
+ * The node's account must be able to read the artifact: a token never grants more than that.
+ */
+const mintTurn = (
+  ctx: Ctx,
+  ref: string,
+  capabilities: ReadonlyArray<AnyCapability>,
+): Effect.Effect<Reply, Early | StoreError> =>
+  Effect.gen(function* () {
+    const keyed = yield* withRoles(ctx, yield* requireMutation(ctx));
+    const identity = asIdentity(keyed);
+    const accountId = identity?.accountId;
+    if (keyed === undefined || identity === null || typeof accountId !== "string") {
+      return unauthorized();
+    }
+    if (str(keyed["apiKeyScope"]) !== "node") {
+      return jsonError(403, "Only a node key may ask for a turn token.");
+    }
+    const wait = yield* ctx.shared.rateLimiter.allow(
+      `turn-token:${accountId}`,
+      TURN_MINTS_PER_MINUTE,
+      60,
+    );
+    if (wait > 0) {
+      return rateLimited(wait);
+    }
+    const raw = yield* readLargeBody(ctx, { maxBytes: MAX_MINT_BODY_BYTES });
+    const text = Option.liftThrowable((bytes: Uint8Array) =>
+      new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+    )(raw);
+    const body = Option.flatMap(text, decodeMint);
+    if (Option.isNone(body)) {
+      return jsonError(400, 'Send JSON like {"threadId": "..."}.');
+    }
+    const now = nowSeconds();
+    const found = capabilities.find((capability) => capability.contract.name === "artifact_get");
+    if (found === undefined) {
+      return jsonError(404, "Artifact not found.");
+    }
+    const caller: HostCaller = {
+      identity: { ...identity, accountId },
+      thread: undefined,
+      scope: "node",
+      boundDraftId: undefined,
+    };
+    const read = yield* Effect.result(runCapability(hostEnv(ctx), caller, found, { ref }));
+    const artifact = Result.isSuccess(read) ? read.success : undefined;
+    const draftId =
+      isRecord(artifact) && isRecord(artifact["artifact"])
+        ? str(artifact["artifact"]["id"])
+        : undefined;
+    if (draftId === undefined) {
+      return jsonError(404, "Artifact not found.");
+    }
+    const input = {
+      accountId,
+      draftId,
+      threadId: body.value.threadId,
+      chainStart: body.value.issuedAt ?? now,
+    };
+    const refusal = refuseMint(input, now);
+    if (refusal !== undefined) {
+      const [status, message] = MINT_REFUSALS[refusal];
+      return jsonError(status, message);
+    }
+    const minted = mintTurnToken(purposeKey(ctx, TURN_PURPOSE), input, now);
+    yield* auditEvent(ctx, "artifact.turn_token", keyed, "draft", draftId, {
+      detail: { threadId: input.threadId, expiresAt: minted.expiresAt },
+    });
+    // `json` already sends `Cache-Control: no-store`.
+    return json(200, {
+      token: minted.token,
+      expiresAt: minted.expiresAt,
+      draftId,
+      threadId: input.threadId,
+    });
+  });
+
 /** The OpenAPI document of the served contracts, under their `/api` prefix. */
 const openApi = (
   ctx: Ctx,
@@ -348,6 +461,10 @@ export const makeArtifactRoutes = (capabilities: ReadonlyArray<AnyCapability>): 
     handle: (ctx, method, path) => {
       if (routes.length === 0) {
         return Effect.succeed(undefined);
+      }
+      const minting = method === "POST" ? turnTokenRef(path) : undefined;
+      if (minting !== undefined) {
+        return mintTurn(ctx, minting, capabilities);
       }
       if (path === OPENAPI_PATH && (method === "GET" || method === "HEAD")) {
         return openApi(ctx, capabilities);

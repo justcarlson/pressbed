@@ -27,6 +27,7 @@ import {
   readSigned,
   signedValue,
 } from "./security.ts";
+import { TURN_PURPOSE, readTurnToken } from "./turn-token.ts";
 
 const { EMAIL_RE, TAILSCALE_LOGIN_RE } = Schemas;
 
@@ -391,14 +392,46 @@ export const apiIdentity = (ctx: Ctx): Effect.Effect<Doc | undefined, StoreError
   const [, token = ""] = match;
   // A fenced server must not write, so it skips the "last used" stamp.
   return Effect.flatMap(ctx.shared.writeFence.isReadOnly, (fenced) =>
-    Effect.flatMap(ctx.shared.store.authenticate(token, ctx.shared.token, !fenced), (identity) =>
-      identity !== undefined &&
-      !scopeAllows(str(identity["apiKeyScope"]) ?? "rw", ctx.method, ctx.routePath)
-        ? Effect.fail(
-            new PermissionDenied({ message: "This API key's scope does not allow that request." }),
-          )
-        : Effect.succeed(identity),
+    Effect.flatMap(ctx.shared.store.authenticate(token, ctx.shared.token, !fenced), (stored) =>
+      Effect.flatMap(
+        stored === undefined ? turnIdentity(ctx, token) : Effect.succeed(stored),
+        (identity) =>
+          identity !== undefined &&
+          // `turn` is a scope of a signed token alone: a stored key that names it gets nothing.
+          (!scopeAllows(str(identity["apiKeyScope"]) ?? "rw", ctx.method, ctx.routePath) ||
+            (identity["apiKeyScope"] === "turn" && identity["apiKeyId"] !== "turn"))
+            ? Effect.fail(
+                new PermissionDenied({
+                  message: "This API key's scope does not allow that request.",
+                }),
+              )
+            : Effect.succeed(identity),
+      ),
     ),
+  );
+};
+
+/**
+ * A turn token as an identity: the minting node's account, bound to one draft and one agent
+ * thread. It reads and writes no store row, so a fenced server accepts it for reads. It is no
+ * stored key: the signature, the claims and the live account are the whole check.
+ */
+const turnIdentity = (ctx: Ctx, token: string): Effect.Effect<Doc | undefined, StoreError> => {
+  const claims = readTurnToken(token, purposeKey(ctx, TURN_PURPOSE), nowSeconds());
+  if (claims === undefined) {
+    return Effect.succeed(undefined);
+  }
+  return Effect.map(ctx.shared.store.account(claims.accountId), (account) =>
+    account === undefined
+      ? undefined
+      : {
+          ...account,
+          apiKeyId: "turn",
+          apiKeyName: "Turn token",
+          apiKeyScope: "turn",
+          draftId: claims.draftId,
+          threadId: claims.threadId,
+        },
   );
 };
 

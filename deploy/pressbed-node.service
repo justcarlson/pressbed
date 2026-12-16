@@ -1,0 +1,44 @@
+# User unit for the Pressbed agent-delivery node.
+# Install: copy to ~/.config/systemd/user/, then
+#   systemctl --user daemon-reload && systemctl --user enable --now pressbed-node
+# The node key lives in ~/.config/pressbed-node/node.key (mode 0600). systemd hands it to the
+# process through LoadCredential, so it never appears in the unit or in the environment.
+[Unit]
+Description=Pressbed agent-delivery node
+Documentation=https://github.com/justcarlson/pressbed/blob/main/docs/deploy.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h
+Environment=NODE_ENV=production
+# Set the server with PRESSBED_BASE_URL in a drop-in, or pass --base-url below.
+# Example: Environment=PRESSBED_BASE_URL=https://pressbed.example
+LoadCredential=node-key:%h/.config/pressbed-node/node.key
+ExecStart=%h/.local/bin/pressbed node start --token-file %d/node-key
+Restart=always
+RestartSec=10
+# Turn tokens and the T3 token are secrets: files made here are private to the user.
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%h/.pressbed
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=2G
+TasksMax=256
+
+[Install]
+WantedBy=default.target

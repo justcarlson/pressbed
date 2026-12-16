@@ -23,6 +23,8 @@ export const MAX_BULK_DRAFTS = 200;
 
 export const DRAFT_ID_RE = /^[a-z0-9]{6,32}$/u;
 export const GENERATED_DRAFT_ID_RE = /^[a-z0-9]{12}$/u;
+/** The id of an agent thread that a turn token binds. It is also a file name, so it has no dots at the start. */
+export const TURN_THREAD_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u;
 export const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/u;
 export const DRAFT_REF_RE = /^[a-z0-9][a-z0-9-]{1,39}$/u;
 export const PAGE_SEGMENT_RE = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/u;

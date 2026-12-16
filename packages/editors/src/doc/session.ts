@@ -308,12 +308,16 @@ export const startDocSession = (
             yield* Effect.promise(() => send({ type: "RESOLVE_MINE", version }));
             return;
           }
+          // The page stays editable while the head is read: remember the text the user chose to give up.
+          const seen = actor.getSnapshot().context.local;
+          const seq = controller.seq();
           const body = yield* bridge.read(DOC_PATH);
           if (body === undefined) {
             return;
           }
-          yield* Effect.promise(() => send({ type: "RESOLVE_THEIRS", version, body }));
-          draw();
+          // Typed during the read: the machine keeps the conflict and writes the newer text aside.
+          yield* Effect.promise(() => send({ type: "RESOLVE_THEIRS", version, body, seen }));
+          draw(seq);
         }).pipe(Effect.ignore),
       );
     };

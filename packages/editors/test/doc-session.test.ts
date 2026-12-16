@@ -27,6 +27,8 @@ const artifact = () => {
     failMine: false,
     /** Holds a document save open after it has landed. */
     hold: undefined as Deferred.Deferred<void> | undefined,
+    /** Holds a read of the document open. */
+    holdRead: undefined as Deferred.Deferred<void> | undefined,
     /** Runs between a save and the rename that follows it. */
     beforeRename: undefined as (() => void) | undefined,
   };
@@ -45,8 +47,11 @@ const artifact = () => {
         : { version: server.version, title: server.title, files: Array.from(server.files.keys()) },
     ),
     read: (path) =>
-      Effect.sync(() => {
+      Effect.gen(function* read() {
         const body = server.files.get(path);
+        if (path === DOC_PATH && knobs.holdRead !== undefined) {
+          yield* Deferred.await(knobs.holdRead);
+        }
         return knobs.failRead || typeof body !== "string" ? undefined : body;
       }),
     write: (files, { base }) =>
@@ -295,6 +300,39 @@ describe("a conflict that cannot be read (R1-3)", () => {
       expect(opened.phase()).toBe("conflict");
       expect(body(opened)).toBe(text("mine"));
       made.knobs.failRead = false;
+      opened.session.resolve("theirs");
+      yield* until(() => expect(opened.phase()).toBe("idle"));
+      expect(body(opened)).toBe(text("theirs"));
+    }).pipe(Effect.scoped),
+  );
+});
+
+describe("taking their text while the page is still editable", () => {
+  it.effect("keeps a text typed while the server text is being read", () =>
+    Effect.gen(function* typing() {
+      const made = artifact();
+      const opened = yield* open(made);
+      type(opened, text("mine"));
+      made.commit({ [DOC_PATH]: text("theirs") });
+      yield* TestClock.adjust("800 millis");
+      yield* until(() => expect(opened.status()).toContain("project/doc-mine.html"));
+
+      made.knobs.holdRead = yield* Deferred.make<void>();
+      opened.session.resolve("theirs");
+      yield* quiet;
+      type(opened, text("typed during the read"));
+      yield* Deferred.succeed(made.knobs.holdRead, undefined);
+      made.knobs.holdRead = undefined;
+      yield* quiet;
+
+      // The newer text is neither dropped from the page nor left out of the merge file.
+      expect(opened.phase()).toBe("conflict");
+      expect(body(opened)).toBe(text("typed during the read"));
+      yield* until(() =>
+        expect(made.server.files.get("project/doc-mine.html")).toBe(text("typed during the read")),
+      );
+
+      // A second, undisturbed choice takes their text, and nothing is lost.
       opened.session.resolve("theirs");
       yield* until(() => expect(opened.phase()).toBe("idle"));
       expect(body(opened)).toBe(text("theirs"));

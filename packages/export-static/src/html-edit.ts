@@ -102,6 +102,37 @@ const INJECTED = /(^|\/)(rt|shot)\.js$/u;
 
 /** The deepest chain of `@import` rules that is followed. */
 const MAX_IMPORT_DEPTH = 16;
+/** Most `@import` rules followed for one page, whatever their shape. */
+const MAX_IMPORT_EXPANSIONS = 256;
+/** Most bytes of imported text and `data:` URIs that one page may gather from its stylesheets. */
+const MAX_FLATTENED_CSS_BYTES = 2 * 1024 * 1024;
+
+/**
+ * What one flatten of a page may still spend, shared by every stylesheet of the page. A cycle-safe
+ * walk still follows every distinct path, so a few files that all import each other would grow
+ * factorially without it. Once a limit is crossed `exceeded` stays set and the walk stops; the
+ * caller must then discard the output.
+ */
+export interface CssBudget {
+  expansions: number;
+  bytes: number;
+  exceeded: boolean;
+}
+
+export const newCssBudget = (): CssBudget => ({
+  expansions: MAX_IMPORT_EXPANSIONS,
+  bytes: MAX_FLATTENED_CSS_BYTES,
+  exceeded: false,
+});
+
+/** Take `expansions` and `bytes` from the budget. False once any limit is crossed. */
+const spend = (budget: CssBudget, expansions: number, bytes: number): boolean => {
+  if (budget.exceeded) return false;
+  budget.expansions -= expansions;
+  budget.bytes -= bytes;
+  budget.exceeded = budget.expansions < 0 || budget.bytes < 0;
+  return !budget.exceeded;
+};
 
 const CSS_IMPORT =
   /@import\s+(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s'"]*))\s*\)|"([^"]*)"|'([^']*)')([^;{}]*);/giu;
@@ -118,6 +149,7 @@ export const inlineCss = (
   from: string,
   files: ReadonlyMap<string, Uint8Array>,
   seen: ReadonlySet<string> = new Set([from]),
+  budget: CssBudget = newCssBudget(),
 ): string => {
   const imported = css.replaceAll(
     CSS_IMPORT,
@@ -141,7 +173,14 @@ export const inlineCss = (
       ) {
         return "";
       }
-      const body = inlineCss(decoder.decode(bytes), target, files, new Set([...seen, target]));
+      if (!spend(budget, 1, bytes.byteLength)) return "";
+      const body = inlineCss(
+        decoder.decode(bytes),
+        target,
+        files,
+        new Set([...seen, target]),
+        budget,
+      );
       const media = (conditions ?? "").trim();
       if (media === "") return body;
       // A media list stays a media list; a `supports()` or `layer()` condition drops the import.
@@ -158,6 +197,7 @@ export const inlineCss = (
       const target = resolveRef(from, reference);
       const bytes = target === undefined ? undefined : files.get(target);
       const uri = target === undefined || bytes === undefined ? undefined : dataUri(target, bytes);
+      if (!spend(budget, 0, uri?.length ?? 0)) return 'url("")';
       return `url("${uri ?? ""}")`;
     },
   );
@@ -173,6 +213,8 @@ export interface RewriteOptions {
   readonly files?: ReadonlyMap<string, Uint8Array> | undefined;
   /** HTML added just before `</body>`. */
   readonly tail?: string | undefined;
+  /** The stylesheet budget of the page. A caller that passes one must check `exceeded`. */
+  readonly budget?: CssBudget | undefined;
 }
 
 const keepAttrs = (element: Element): string =>
@@ -195,6 +237,8 @@ export const rewriteHtml = (html: string, from: string, options: RewriteOptions)
 
   const edits: Array<Edit> = [];
   const flatten = options.files;
+  // One budget for the whole page: every `<link>` and `<style>` draws on the same one.
+  const budget = options.budget ?? newCssBudget();
   for (const element of elements) {
     const range = rangeOf(element);
     if (range === undefined) continue;
@@ -226,12 +270,13 @@ export const rewriteHtml = (html: string, from: string, options: RewriteOptions)
       const rel = (attrOf(element, "rel") ?? "").toLowerCase().split(/\s+/u);
       const target = resolveRef(from, href);
       const bytes = target === undefined ? undefined : flatten.get(target);
+      if (rel.includes("stylesheet") && bytes !== undefined) spend(budget, 0, bytes.byteLength);
       edits.push(
         rel.includes("stylesheet") && bytes !== undefined
           ? {
               start,
               end,
-              text: `<style>${escapeStyle(inlineCss(decoder.decode(bytes), target ?? from, flatten))}</style>`,
+              text: `<style>${escapeStyle(inlineCss(decoder.decode(bytes), target ?? from, flatten, undefined, budget))}</style>`,
             }
           : remove,
       );
@@ -242,7 +287,7 @@ export const rewriteHtml = (html: string, from: string, options: RewriteOptions)
         edits.push({
           start: open,
           end: close,
-          text: escapeStyle(inlineCss(source.slice(open, close), from, flatten)),
+          text: escapeStyle(inlineCss(source.slice(open, close), from, flatten, undefined, budget)),
         });
       }
     } else if (tag === "img" && flatten !== undefined) {

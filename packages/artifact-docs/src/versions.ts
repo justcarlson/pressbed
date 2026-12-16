@@ -285,6 +285,14 @@ interface CommitInput {
     | undefined;
 }
 
+/**
+ * A typed artifact runs a built-in editor, so it may change `project/` only. The plain `page` type
+ * (and an empty one) and a `type` artifact own their files. An unknown type is typed: fail closed.
+ * The layer plays no part: an unlayered `doc` is as typed as a layered one.
+ */
+const isTypedArtifact = (type: string): boolean =>
+  type !== "" && type !== "page" && type !== "type";
+
 const typedWriteProblem = (artifact: Artifact, path: string) =>
   invalid(`This is a ${artifact.type} artifact: write only under project/ (got ${path}).`);
 
@@ -355,12 +363,38 @@ export const commitVersion = Effect.fn("artifact.commit")(function* commitVersio
     }
   }
 
-  if (artifact.typeLayer !== null && artifact.type !== "type" && puts.size > 0) {
+  const typed = isTypedArtifact(artifact.type);
+  if (typed && puts.size > 0) {
     const live = yield* resolveFiles(artifact, head);
     for (const [path, meta] of puts) {
       if (live.files[path]?.sha256 === meta.sha256) {
         puts.delete(path);
       } else if (!path.startsWith("project/")) {
+        return yield* typedWriteProblem(artifact, path);
+      }
+    }
+  }
+  if (typed) {
+    // Removes, `keep: false` and a restore from another version change files too: outside
+    // `project/`, the result must equal the head, whatever the layer.
+    const wanted = new Map<string, FileMeta>(
+      Object.entries(
+        source !== undefined
+          ? source.files
+          : input.keep === false
+            ? {}
+            : (headVersion?.files ?? {}),
+      ),
+    );
+    for (const [path, meta] of puts) {
+      wanted.set(path, meta);
+    }
+    for (const path of removes) {
+      wanted.delete(path);
+    }
+    const current = headVersion?.files ?? {};
+    for (const path of new Set([...wanted.keys(), ...Object.keys(current)])) {
+      if (!path.startsWith("project/") && wanted.get(path)?.sha256 !== current[path]?.sha256) {
         return yield* typedWriteProblem(artifact, path);
       }
     }

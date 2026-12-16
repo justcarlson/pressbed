@@ -67,6 +67,81 @@ describe("artifact cartridge host", () => {
     ),
   );
 
+  it.effect("lets a typed artifact change project/ only, layered or not", () =>
+    inRig((rig) =>
+      Effect.gen(function* () {
+        const made = yield* rig.ok(rig.owner, "artifact_create", { title: "Doc", type: "doc" });
+        assert.strictEqual(made.artifact.type, "doc");
+        assert.isNull(made.artifact.typeLayer, "this artifact has no layer");
+        const id = String(made.artifact.id);
+        const commit = (input: Record<string, unknown>) =>
+          rig.run(rig.owner, "artifact_commit", { ref: id, ...input });
+
+        // Each file outside project/ would run in the artifact's own origin: all refused.
+        const entry = yield* commit({
+          base: 0,
+          files: { "index.html": '<script src="project/evil.js"></script>' },
+        });
+        assert.strictEqual(entry.status, 400, JSON.stringify(entry.body));
+        assert.include(JSON.stringify(entry.body), "write only under project/");
+        const script = yield* commit({ base: 0, files: { "app.js": "alert(1)" } });
+        assert.strictEqual(script.status, 400);
+        const mixed = yield* commit({
+          base: 0,
+          files: { "project/evil.js": "alert(1)", "index.html": "<p>x</p>" },
+        });
+        assert.strictEqual(mixed.status, 400);
+        const head = yield* rig.ok(rig.owner, "artifact_get", { ref: id });
+        assert.strictEqual(head.artifact.head, 0, "a refused commit leaves no version");
+
+        const good = yield* commit({ base: 0, files: { "project/doc.html": "<h1>Plan</h1>" } });
+        assert.isTrue(good.ok, JSON.stringify(good.body));
+
+        // A copy lands as a write too.
+        const copied = yield* commit({ base: 1, copy: [`index.html=${id}@1:project/doc.html`] });
+        assert.strictEqual(copied.status, 400, "a copy to index.html is a write to index.html");
+
+        const again = yield* commit({ base: 1, files: { "project/doc.html": "<h1>Two</h1>" } });
+        assert.isTrue(again.ok, JSON.stringify(again.body));
+      }),
+    ),
+  );
+
+  it.effect("keeps a typed artifact from removing or restoring files outside project/", () =>
+    inRig((rig) =>
+      Effect.gen(function* () {
+        // An entry that an older build wrote before the artifact took a type.
+        const id = yield* rig.create();
+        yield* rig.ok(rig.owner, "artifact_commit", {
+          ref: id,
+          base: 0,
+          files: { "index.html": "<h1>one</h1>", "project/doc.html": "<p>a</p>" },
+        });
+        yield* rig.exec("UPDATE drafts SET artifact_type = ? WHERE draft_id = ?", ["doc", id]);
+        const refused = [
+          { base: 1, rm: ["index.html"] },
+          { base: 1, files: { "index.html": null } },
+          { base: 1, keep: false, files: { "project/doc.html": "<p>b</p>" } },
+        ];
+        for (const input of refused) {
+          const result = yield* rig.run(rig.owner, "artifact_commit", { ref: id, ...input });
+          assert.strictEqual(result.status, 400, JSON.stringify(input));
+        }
+        const removed = yield* rig.run(rig.owner, "artifact_commit", {
+          ref: id,
+          base: 1,
+          rm: ["project/doc.html"],
+        });
+        assert.isTrue(removed.ok, JSON.stringify(removed.body));
+        const entry = yield* rig.ok(rig.viewer, "artifact_read_file", {
+          ref: id,
+          path: "index.html",
+        });
+        assert.strictEqual(entry.content, "<h1>one</h1>");
+      }),
+    ),
+  );
+
   it.effect("checks If-Match on documents", () =>
     inRig((rig) =>
       Effect.gen(function* () {

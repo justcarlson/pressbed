@@ -7,7 +7,7 @@
  * which the caller must run on the result, blocks it.
  */
 import { Result } from "effect";
-import { rewriteHtml } from "./html-edit.ts";
+import { newCssBudget, rewriteHtml } from "./html-edit.ts";
 import { safePath } from "./paths.ts";
 import { INLINE_CSP, readerPage, readerScripts } from "./reader.ts";
 import {
@@ -54,7 +54,14 @@ export const buildPostplanHtml = (input: ExportInput): Result.Result<string, Sta
   }
   const entry = files.get(path) ?? new Uint8Array(0);
   files.delete(path);
-  return Result.succeed(
-    flattenSingleHtml(decoder.decode(entry), path, files, readerScripts(data.success)),
-  );
+  const budget = newCssBudget();
+  const page = rewriteHtml(decoder.decode(entry), path, {
+    csp: INLINE_CSP,
+    files,
+    tail: readerScripts(data.success),
+    budget,
+  });
+  return budget.exceeded
+    ? staticFailure("the page's stylesheets import too much to flatten")
+    : Result.succeed(page);
 };

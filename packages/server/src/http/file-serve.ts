@@ -239,7 +239,12 @@ const serveArtifactExport = (
       ? Result.map(buildPostplanHtml({ title, files, docs, entry }), (html) => bytes(html))
       : buildSiteZip({ title, files, docs });
     if (Result.isFailure(built)) {
-      return tooLarge;
+      // The artifact cannot be exported as it stands: say why, and keep it apart from "too big".
+      return {
+        status: 422,
+        headers: [["Content-Type", "text/plain; charset=utf-8"]],
+        body: bytes(`This artifact cannot be exported: ${built.failure.reason}.`),
+      } satisfies Reply;
     }
     const base = asString(draft["slug"]) ?? title;
     const headers: Array<Header> = [

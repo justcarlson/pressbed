@@ -18,7 +18,8 @@
     "./preview-png-v3": "./src/preview-png-v3.ts",
     "./share-card": "./src/share-card.ts",
     "./archive": "./src/archive.ts",
-    "./audit": "./src/audit.ts"
+    "./audit": "./src/audit.ts",
+    "./hero-image": "./src/hero-image.ts"
   },
   "dependencies": {
     "@effect/platform-node": "4.2.0",

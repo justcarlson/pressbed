@@ -27,19 +27,45 @@ export const VISIBILITY_RANK: Readonly<Record<string, number>> = Object.fromEntr
 const ownLevel = (workspaces: Readonly<Record<string, string>>, name: string): string | undefined =>
   Object.hasOwn(workspaces, name) ? workspaces[name] : undefined;
 
+/**
+ * The role ladder. The first four rungs are the Canvi tiers 1 to 4 and are also the grant roles;
+ * `admin` and `owner` sit above them (both are Canvi tier 5, see `canviTierOf`).
+ */
 export const ROLE_RANK: Readonly<Record<string, number>> = {
   viewer: 1,
-  editor: 2,
-  admin: 3,
-  owner: 4,
+  commenter: 2,
+  interactor: 3,
+  editor: 4,
+  admin: 5,
+  owner: 6,
 };
 
-const roleRank = (role: string | null | undefined): number => ROLE_RANK[role ?? ""] ?? 0;
+type RoleLevel = string | null | undefined;
+
+const roleRank = (role: RoleLevel): number =>
+  role !== null && role !== undefined && Object.hasOwn(ROLE_RANK, role)
+    ? (ROLE_RANK[role] ?? 0)
+    : 0;
 
 const visibilityRank = (visibility: string): number => VISIBILITY_RANK[visibility] ?? 0;
 
-/** True for `editor` and above. */
-const canEdit = (level: string | undefined): boolean => roleRank(level) >= roleRank("editor");
+/** True for any known role: `viewer` and above. */
+export const canView = (role: RoleLevel): boolean => roleRank(role) >= roleRank("viewer");
+
+/** True for `commenter` and above. */
+export const canComment = (role: RoleLevel): boolean => roleRank(role) >= roleRank("commenter");
+
+/** True for `interactor` and above. */
+export const canInteract = (role: RoleLevel): boolean => roleRank(role) >= roleRank("interactor");
+
+/** True for `editor` and above. Every editor-only route and view gates on this, never on `viewer`. */
+export const canEdit = (role: RoleLevel): boolean => roleRank(role) >= roleRank("editor");
+
+/** True for the draft owner only. */
+export const isOwner = (role: RoleLevel): boolean => role === "owner";
+
+/** The Canvi tier (1 to 5) of a role. `admin` and `owner` are both 5; no access is 0. */
+export const canviTierOf = (role: RoleLevel): number => Math.min(roleRank(role), 5);
 
 /** Lowercase, strip, and drop leading slashes: `_normalize_principal_value`. */
 export const normalizePrincipalValue = (value: string): string =>
@@ -414,6 +440,8 @@ export const audienceSummary = (
   }
   for (const [level, verb] of [
     ["editor", "edit"],
+    ["interactor", "interact"],
+    ["commenter", "comment"],
     ["viewer", "view"],
   ] as const) {
     const wanted = grants.filter((grant) => grant.role === level);

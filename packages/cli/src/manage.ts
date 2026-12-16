@@ -76,8 +76,8 @@ export const MANAGEMENT_COMMANDS: ReadonlySet<string> = new Set(
 const HELP = `usage: pressbed COMMAND [options]\nCommands: ${[...MANAGEMENT_COMMANDS].join(", ")}.\n`;
 
 const GENERIC = "Request failed. Check credentials, configuration, and connectivity.";
-/** What a key may do: read only, read and write, or the write-only worker role. */
-const KEY_SCOPES = ["ro", "rw", "worker"];
+/** What a key may do: read only, read and write, the write-only worker role, or an agent machine (node). */
+const KEY_SCOPES = ["ro", "rw", "worker", "node"];
 const LIST_VIEWS = ["active", "favorites", "living", "shared", "archived", "all"];
 const LIST_SORTS = ["updated", "living", "favorited", "created", "title", "relevance"];
 

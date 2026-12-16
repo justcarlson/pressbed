@@ -163,7 +163,7 @@ describe("Python and Effect Store interop", () => {
             .map((row) => row["quick_check"]),
           ["ok"],
         );
-        assert.strictEqual(db.prepare("PRAGMA user_version").get()?.["user_version"], 5);
+        assert.strictEqual(db.prepare("PRAGMA user_version").get()?.["user_version"], 6);
         db.close();
 
         yield* Effect.gen(function* () {

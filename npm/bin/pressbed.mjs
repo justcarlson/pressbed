@@ -52857,7 +52857,7 @@ var VISIBILITIES = ["private", "workspace", "authenticated", "link"];
 var INSTANCE_ROLES = ["admin", "auditor"];
 var WORKSPACE_ROLES = ["viewer", "editor", "admin"];
 var GRANT_TYPES = ["email", "group", "workspace", "tailscale_login"];
-var GRANT_ROLES = ["viewer", "editor"];
+var GRANT_ROLES = ["viewer", "commenter", "interactor", "editor"];
 var hasControl = (value3) => /[^ -~\u0080-\u{10FFFF}]/u.test(value3);
 var oneOf = (values4) => (value3) => values4.includes(value3);
 var pattern = (rx) => Schema_exports.String.check(Schema_exports.isPattern(rx));
@@ -69265,7 +69265,7 @@ var HELP2 = `usage: pressbed COMMAND [options]
 Commands: ${[...MANAGEMENT_COMMANDS].join(", ")}.
 `;
 var GENERIC = "Request failed. Check credentials, configuration, and connectivity.";
-var KEY_SCOPES = ["ro", "rw", "worker"];
+var KEY_SCOPES = ["ro", "rw", "worker", "node"];
 var LIST_VIEWS = ["active", "favorites", "living", "shared", "archived", "all"];
 var LIST_SORTS = ["updated", "living", "favorited", "created", "title", "relevance"];
 var generic = () => failure("management", GENERIC);

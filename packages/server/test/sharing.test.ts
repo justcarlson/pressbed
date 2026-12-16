@@ -8,14 +8,17 @@ import { makeWriteFence } from "../src/http/context.ts";
 import type { ServerConfig } from "../src/http/config.ts";
 import { PreviewCard } from "../src/http/preview-card.ts";
 import { managementApi } from "../src/http/routes/api.ts";
+import { getDraftDetail } from "../src/http/routes/pages.ts";
 import {
   changeSharing,
   inferGrantType,
+  sharePage,
   shareReturnPath,
   sharedDrafts,
   sharingTarget,
 } from "../src/http/routes/sharing.ts";
 import { AuthConfig } from "../src/store/rbac.ts";
+import type { Identity } from "../src/store/rbac.ts";
 import { MissLimiter, RateLimiter } from "../src/store/limiters.ts";
 import type { StoreError } from "../src/store/errors.ts";
 import { Store } from "../src/store/store.ts";
@@ -301,7 +304,7 @@ describe("sharing: grant and revoke", () => {
               body: { type: "email", value: "d@example.com", role: "owner" },
             }),
           ),
-          "InvalidInput: role must be viewer or editor.",
+          "InvalidInput: role must be viewer, commenter, interactor or editor.",
         );
         assert.match(
           yield* failure(
@@ -431,6 +434,88 @@ describe("sharing helpers", () => {
         assert.strictEqual(shareReturnPath(ctx, "/admin", "/x"), "/x");
         assert.strictEqual(shareReturnPath(ctx, "//evil.example/d/a", "/x"), "/x");
         assert.strictEqual(shareReturnPath(ctx, 5, "/x"), "/x");
+      }),
+    ),
+  );
+});
+
+/** A signed-in account that owns nothing and reaches a draft only through an email grant. */
+const GRANTEE: Identity = {
+  accountId: "acct-grantee",
+  email: "grantee@example.com",
+  emailVerified: true,
+  policyMatched: true,
+  instanceRole: null,
+  workspaces: {},
+  groups: [],
+};
+
+const TIERS = ["viewer", "commenter", "interactor", "editor"] as const;
+
+describe("sharing: five-tier roles", () => {
+  it.effect("accepts the four grant roles and refuses the rest", () =>
+    withApi((shared, store) =>
+      Effect.gen(function* () {
+        const id = String((yield* publish(store, "Tiers"))["draftId"]);
+        const path = `/api/drafts/${id}/sharing/grants`;
+        for (const role of TIERS) {
+          const reply = yield* call(shared, {
+            method: "POST",
+            path,
+            body: { type: "email", value: `${role}@example.com`, role },
+          });
+          assert.strictEqual(reply.status, 200, role);
+        }
+        const stored = (yield* store.listGrants(id)).map((grant) => grant["role"]);
+        assert.deepStrictEqual([...stored].sort(), [...TIERS].sort());
+        for (const role of ["owner", "admin", "root"]) {
+          assert.strictEqual(
+            yield* failure(
+              call(shared, {
+                method: "POST",
+                path,
+                body: { type: "email", value: "x@example.com", role },
+              }),
+            ),
+            "InvalidInput: role must be viewer, commenter, interactor or editor.",
+            role,
+          );
+        }
+      }),
+    ),
+  );
+
+  it.effect("sharingTarget needs the editor tier: commenter and interactor are refused", () =>
+    withApi((shared, store) =>
+      Effect.gen(function* () {
+        const id = String((yield* publish(store, "Gate"))["draftId"]);
+        const ctx = makeCtx(shared, { method: "GET", path: "/" });
+        for (const role of TIERS) {
+          yield* store.addGrant(id, "email", GRANTEE.email ?? "", role, "local");
+          const outcome = yield* failure(sharingTarget(ctx, GRANTEE, id));
+          assert.strictEqual(
+            outcome,
+            role === "editor" ? "ok" : "PermissionDenied: Editor role required.",
+            role,
+          );
+        }
+      }),
+    ),
+  );
+
+  it.effect("the sharing page and the draft detail page send every non-editor away", () =>
+    withApi((shared, store) =>
+      Effect.gen(function* () {
+        const id = String((yield* publish(store, "Pages"))["draftId"]);
+        for (const role of TIERS) {
+          yield* store.addGrant(id, "email", GRANTEE.email ?? "", role, "local");
+          const ctx = makeCtx(shared, { method: "GET", path: `/dashboard/drafts/${id}/share` });
+          const share = yield* sharePage(ctx, GRANTEE, id, "nonce");
+          const detail = yield* getDraftDetail(ctx, GRANTEE as never, id, "nonce");
+          const redirected = role !== "editor";
+          assert.strictEqual(share.status === 303, redirected, `share ${role}`);
+          assert.strictEqual(detail.status === 303, redirected, `detail ${role}`);
+        }
       }),
     ),
   );

@@ -11,7 +11,7 @@ import { Effect } from "effect";
 import { InvalidInput } from "../../store/errors.ts";
 import type { StoreError } from "../../store/errors.ts";
 import { PREF_LAYOUTS, PREF_THEMES } from "../../store/prefs.ts";
-import { ROLE_RANK, canPublish, publishWorkspaces } from "../../store/rbac.ts";
+import { canEdit, canPublish, publishWorkspaces } from "../../store/rbac.ts";
 import type { Identity } from "../../store/rbac.ts";
 import { draftKind } from "../../store/drafts.ts";
 import { asDoc, asString, tokenUrlsafe, truthy } from "../../store/util.ts";
@@ -394,7 +394,7 @@ const postDraftAction = (
       return wantsJson(ctx) ? jsonError(404, "Draft not found.") : notFoundReply(ctx);
     }
     const sharingAction = SHARING_ACTIONS[action];
-    if (sharingAction !== undefined && (ROLE_RANK[role] ?? 0) >= (ROLE_RANK["editor"] ?? 0)) {
+    if (sharingAction !== undefined && canEdit(role)) {
       const result = yield* changeSharing(ctx, identity, ref, sharingAction, payload);
       // The share page sends `next`, so a form post returns to it with its `?return=`.
       const nextPath = safeNextPath(nextField(payload), `/dashboard/drafts/${ref}`);
@@ -559,7 +559,7 @@ const getActivate = (ctx: Ctx, session: Doc, nonce: string): Effect.Effect<Reply
     );
   });
 
-const getDraftDetail = (
+export const getDraftDetail = (
   ctx: Ctx,
   session: Doc,
   ref: string,
@@ -573,7 +573,7 @@ const getDraftDetail = (
       return wantsJson(ctx) ? jsonError(404, "Draft not found.") : notFoundReply(ctx);
     }
     const draftId = String(draft["draftId"]);
-    if (role === "viewer") {
+    if (!canEdit(role)) {
       const slug = draft["slug"];
       const ref = truthy(slug) ? String(slug) : draftId;
       return redirect(ctx, draftKind(draft) === "doc" ? `/d/${ref}/share` : `/f/${ref}`);

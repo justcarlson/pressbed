@@ -436,4 +436,58 @@ describe("/mcp turn scope", () => {
       }),
     ),
   );
+
+  it.effect("lets a turn read files its artifact inherits from a type layer", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        yield* withRig(dir, false, (rig) =>
+          Effect.gen(function* () {
+            const rw = yield* rig.principal("rw");
+            const base = created(
+              yield* rig.call(rw, "artifact_create", { title: "Base", type: "type" }),
+            );
+            const seeded = yield* rig.call(rw, "artifact_commit", {
+              ref: base,
+              files: { "base.txt": "inherited" },
+            });
+            assert.isFalse(failed(seeded), JSON.stringify(seeded.body));
+            const layered = created(
+              yield* rig.call(rw, "artifact_create", { title: "Layered", layer: base }),
+            );
+            const unrelated = created(yield* rig.call(rw, "artifact_create", { title: "Other" }));
+            const secret = yield* rig.call(rw, "artifact_commit", {
+              ref: unrelated,
+              files: { "secret.json": "{}" },
+            });
+            assert.isFalse(failed(secret), JSON.stringify(secret.body));
+            const turn = yield* rig.principal("turn", layered);
+            const read = yield* rig.call(turn, "artifact_read_file", {
+              ref: layered,
+              path: "base.txt",
+            });
+            assert.isFalse(failed(read), JSON.stringify(read.body));
+            assert.include(JSON.stringify(read.body), "inherited");
+            const echoed = yield* rig.call(turn, "artifact_commit", {
+              ref: layered,
+              files: { "project/own.txt": "mine" },
+            });
+            assert.isFalse(failed(echoed), JSON.stringify(echoed.body));
+            // The base is a layer, not a copy source: the turn still cannot name it or another draft.
+            for (const source of [unrelated, base]) {
+              const stolen = yield* rig.call(turn, "artifact_commit", {
+                ref: layered,
+                base: 1,
+                copy: [`exfil.json=${source}:secret.json`],
+              });
+              assert.isTrue(failed(stolen), JSON.stringify(stolen.body));
+            }
+            const direct = yield* rig.call(turn, "artifact_get", { ref: base });
+            assert.isTrue(failed(direct), JSON.stringify(direct.body));
+          }),
+        );
+      }),
+    ),
+  );
 });

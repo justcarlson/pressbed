@@ -433,9 +433,15 @@ const registryOf = (env: HostEnv, caller: HostCaller): HostService["registry"] =
       return found === undefined ? yield* fault() : found;
     });
   return {
+    // Only `resolveFiles` calls this, and only to follow the stored type chain of an artifact the
+    // caller already reached. A type artifact is a base layer, so a turn caller may resolve it;
+    // `access` and `visible` stay bound to the turn's own draft.
     find: (ref) =>
       Effect.map(Effect.mapError(findArtifact(env, ref), fault), (found) =>
-        found !== undefined && reaches(caller, found.artifact.id) ? found.artifact : undefined,
+        found !== undefined &&
+        (found.artifact.type === "type" || reaches(caller, found.artifact.id))
+          ? found.artifact
+          : undefined,
       ),
     create: (input) =>
       env.store.writeLock

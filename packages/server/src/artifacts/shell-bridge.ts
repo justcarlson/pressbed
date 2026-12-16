@@ -75,6 +75,7 @@ const answerFor = (
   return { ok: false, error: "unavailable" };
 };
 
+const CLOSED_TEXT = "This page was closed. Reload to open it again.";
 const RENEW_EVERY_MS = 5 * 60 * 1000;
 
 /** Keep the frame lease alive. The URL is on this page's own origin and the header is custom. */
@@ -89,7 +90,7 @@ const keepLeaseAlive = (url: string): void => {
         (response) => {
           if (!response.ok || response.redirected) {
             window.clearInterval(timer);
-            show("This page was closed. Reload to open it again.");
+            show(CLOSED_TEXT);
           }
         },
         () => undefined,
@@ -97,10 +98,87 @@ const keepLeaseAlive = (url: string): void => {
   }, RENEW_EVERY_MS);
 };
 
+const POLL_RETRY_MS = 30_000;
+
+/**
+ * Hear about a revoked lease as it happens. The event stream carries `revoked` to this reader alone.
+ * When the stream cannot stay open, a long-poll with the same lease takes over. The timer above
+ * stays as the backstop for both.
+ */
+const watchRevocation = (ref: string, jti: string): void => {
+  const query = `a=${encodeURIComponent(ref)}&lease=${encodeURIComponent(jti)}`;
+  let last = "";
+  let done = false;
+  const revoked = (): void => {
+    done = true;
+    show(CLOSED_TEXT);
+  };
+  const poll = (): void => {
+    if (done) {
+      return;
+    }
+    const since = last === "" ? "" : `since=${encodeURIComponent(last)}&`;
+    void window
+      .fetch(`/api/events/poll?${since}${query}`, {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      })
+      .then((response): unknown => {
+        if (response.status === 404) {
+          // The server knows no such lease for this reader: it was revoked, or the artifact is gone.
+          revoked();
+          return undefined;
+        }
+        return response.ok ? response.json() : undefined;
+      })
+      .then(
+        (body: unknown) => {
+          if (done) {
+            return;
+          }
+          const reply =
+            typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+          if (reply["revoked"] === true) {
+            revoked();
+            return;
+          }
+          if (typeof reply["nextSeq"] === "number") {
+            last = String(reply["nextSeq"]);
+            poll();
+            return;
+          }
+          window.setTimeout(poll, POLL_RETRY_MS);
+        },
+        () => window.setTimeout(poll, POLL_RETRY_MS),
+      );
+  };
+  const source = new EventSource(`/api/events?${query}&here`);
+  source.addEventListener("revoked", () => {
+    source.close();
+    revoked();
+  });
+  for (const type of ["doc", "version", "meta", "delete"]) {
+    source.addEventListener(type, (event) => {
+      last = (event as MessageEvent).lastEventId;
+    });
+  }
+  source.addEventListener("error", () => {
+    // The browser retries by itself until it gives up and closes the stream.
+    if (source.readyState === EventSource.CLOSED) {
+      poll();
+    }
+  });
+};
+
 if (frame instanceof HTMLIFrameElement) {
   const renewUrl = frame.dataset["renew"];
   if (renewUrl !== undefined && renewUrl !== "") {
     keepLeaseAlive(renewUrl);
+  }
+  const ref = frame.dataset["ref"];
+  const jti = frame.dataset["jti"];
+  if (ref !== undefined && ref !== "" && jti !== undefined && jti !== "") {
+    watchRevocation(ref, jti);
   }
   let nonce: string | undefined = frame.dataset["nonce"];
   const me = frame.dataset["me"] ?? "";

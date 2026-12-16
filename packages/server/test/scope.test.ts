@@ -44,7 +44,14 @@ describe("scopeAllows", () => {
   it("rw: the owner API, and nothing under ingest", () => {
     assert.isTrue(scopeAllows("rw", "GET", "/api/drafts"));
     allowed("rw", OWNER_ROUTES);
-    allowed("rw", [["GET", "/api/ingest/status"]]);
+    allowed("rw", [
+      ["GET", "/api/ingest/status"],
+      ["GET", "/api/events"],
+      ["GET", "/api/events/poll"],
+      ["GET", "/api/capabilities"],
+      ["GET", "/api/machines"],
+      ["POST", "/api/machines/heartbeat"],
+    ]);
     refused("rw", INGEST_ROUTES);
     refused("rw", [["POST", "/api/ingest"]]);
   });

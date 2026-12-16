@@ -15,11 +15,14 @@ import {
   defaultCartridges,
   destroyArtifactCartridge,
   destroyCartridgeOf,
+  destroyEventsCartridge,
+  eventsCartridge,
   mcpToolSpecs,
   runCapability,
   servedCapabilities,
 } from "../src/cartridges.ts";
 import type { HostCaller, HostEnv } from "../src/cartridges.ts";
+import { recordHeartbeat } from "@pressbed/realtime";
 import { makeArtifactRoutes } from "../src/http/routes/artifacts.ts";
 import { AuthConfig } from "../src/store/rbac.ts";
 import { SCHEMA_VERSION } from "../src/store/schema.ts";
@@ -245,6 +248,63 @@ describe("artifact cartridge removal", () => {
           .get<{ readonly user_version: number | bigint }>("PRAGMA user_version")
           .pipe(Effect.orDie);
         assert.strictEqual(Number(version?.user_version), SCHEMA_VERSION);
+      }),
+    ),
+  );
+
+  it("names all four cartridges in the default set", () => {
+    const names = (disposition: "enabled" | "disabled" | "removed" | "destroyed") =>
+      defaultCartridges(disposition).map((cartridge) => cartridge.name);
+    assert.deepEqual(names("enabled"), [
+      "Artifact documents",
+      "Realtime events",
+      "Artifact comments",
+      "Agent chat",
+    ]);
+  });
+
+  const EVENT_TABLES = ["artifact_events", "artifact_meta", "agent_machines"];
+
+  it("serves no tools for the realtime cartridge in any disposition", () => {
+    for (const disposition of ["enabled", "disabled", "removed", "destroyed"] as const) {
+      assert.deepEqual(servedCapabilities([eventsCartridge(disposition)]), [], disposition);
+    }
+  });
+
+  it.effect("keeps the event, meta and machine rows unless the cartridge is destroyed", () =>
+    withEnv((env) =>
+      Effect.gen(function* () {
+        yield* seed(env);
+        yield* env.store.db
+          .run("INSERT OR REPLACE INTO artifact_meta (key, value) VALUES ('probe', '1')", [])
+          .pipe(Effect.orDie);
+        yield* recordHeartbeat(env.store.db, "local", "box-1", 1_000).pipe(Effect.orDie);
+        const before = yield* Effect.forEach(EVENT_TABLES, (table) => count(env, table));
+        for (const n of before) {
+          assert.isAbove(n, 0);
+        }
+        for (const disposition of ["enabled", "disabled", "removed"] as const) {
+          yield* destroyEventsCartridge(env, disposition);
+        }
+        assert.deepEqual(yield* Effect.forEach(EVENT_TABLES, (table) => count(env, table)), before);
+
+        yield* destroyEventsCartridge(env, "destroyed");
+        for (const table of EVENT_TABLES) {
+          assert.strictEqual(yield* count(env, table), 0, table);
+        }
+        const names = yield* env.store.db
+          .all<{ readonly name: string }>(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?, ?)",
+            EVENT_TABLES,
+          )
+          .pipe(Effect.orDie);
+        assert.deepEqual(names.map((row) => row.name).sort(), [...EVENT_TABLES].sort());
+        const version = yield* env.store.db
+          .get<{ readonly user_version: number | bigint }>("PRAGMA user_version")
+          .pipe(Effect.orDie);
+        assert.strictEqual(Number(version?.user_version), SCHEMA_VERSION);
+        // The artifact tables are untouched by the realtime purge and keep working.
+        assert.isAbove(yield* count(env, "artifact_docs"), 0);
       }),
     ),
   );

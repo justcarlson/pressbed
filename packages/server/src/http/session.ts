@@ -287,6 +287,23 @@ export const passiveTailscaleIdentity = (ctx: Ctx): Who | undefined => {
   };
 };
 
+/** True when the request carries a Bearer token, valid or not. */
+export const hasBearer = (ctx: Ctx): boolean =>
+  /^Bearer\s+\S/i.test(ctx.header("Authorization") ?? "");
+
+/**
+ * The passive Tailscale reader behind the read bridge: the shell page on the control origin reads
+ * `/api/a/*` and `/api/events*` with no session. It holds only for a same-origin call that came
+ * through the trusted proxy listener from loopback. A direct, cross-site or header-less call, and
+ * any call that is not a GET or HEAD, gets nothing (`passiveTailscaleIdentity` checks the method).
+ */
+export const passiveBridgeIdentity = (ctx: Ctx): Who | undefined =>
+  ctx.listener.name === "proxy" &&
+  ctx.fromLoopback &&
+  ctx.header("Sec-Fetch-Site") === "same-origin"
+    ? passiveTailscaleIdentity(ctx)
+    : undefined;
+
 /** The account for a Tailscale login, or `undefined` when the RBAC policy denies it. */
 export const tailscaleIdentity = (
   ctx: Ctx,

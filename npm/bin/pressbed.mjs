@@ -68568,9 +68568,10 @@ var artifactDelete = Effect_exports.fn("artifact.delete")(function* artifactDele
   const id3 = access3.artifact.id;
   yield* host.registry.remove(id3);
   yield* host.sql.run("DELETE FROM artifact_search WHERE draft_id = ?", [id3]);
-  yield* host.sql.run("DELETE FROM artifact_events WHERE draft_id = ? AND kind <> 'draft.delete'", [
-    id3
-  ]);
+  yield* host.sql.run(
+    "DELETE FROM artifact_events WHERE draft_id = ? AND kind NOT IN ('draft.delete', 'delete')",
+    [id3]
+  );
   return { deleted: true };
 });
 

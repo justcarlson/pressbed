@@ -291,6 +291,9 @@ importers:
       '@pressbed/public-share':
         specifier: workspace:*
         version: link:../public-share
+      '@pressbed/realtime':
+        specifier: workspace:*
+        version: link:../realtime
       '@pressbed/themes':
         specifier: workspace:*
         version: link:../themes
@@ -425,6 +428,15 @@ importers:
         specifier: 1.65.2
         version: 1.65.2
 
+  packages/realtime:
+    dependencies:
+      '@pressbed/capability':
+        specifier: workspace:*
+        version: link:../capability
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+
   packages/server:
     dependencies:
       '@effect/platform-node':
@@ -451,6 +463,9 @@ importers:
       '@pressbed/public-share':
         specifier: workspace:*
         version: link:../public-share
+      '@pressbed/realtime':
+        specifier: workspace:*
+        version: link:../realtime
       '@pressbed/themes':
         specifier: workspace:*
         version: link:../themes

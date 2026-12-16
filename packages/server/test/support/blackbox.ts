@@ -131,6 +131,11 @@ export const startServer = (
       Effect.promise(
         () =>
           new Promise<void>((resolve) => {
+            // A test that already stopped the server has nothing left to wait for.
+            if (running.child.exitCode !== null || running.child.signalCode !== null) {
+              resolve();
+              return;
+            }
             running.child.once("exit", () => resolve());
             running.child.kill("SIGTERM");
           }),

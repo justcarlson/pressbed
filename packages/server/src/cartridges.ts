@@ -44,6 +44,7 @@ import type {
   McpToolSpec,
   RowPurge,
 } from "@pressbed/capability";
+import { appendEvent, deletePayload, headPayload, realtimeCartridge } from "@pressbed/realtime";
 import { Clock, Effect, Layer, Option, Predicate, Schema } from "effect";
 import type { ContentLimits } from "./store/assets.ts";
 import { refreshRefCount } from "./store/assets.ts";
@@ -83,6 +84,8 @@ export interface HostEnv {
   readonly limits: ContentLimits;
   /** A key for one purpose, derived from the server secret. Cartridges sign with it. */
   readonly kdf: (purpose: string) => string;
+  /** Tells the event hub to fan out what a commit just logged. */
+  readonly notify?: Effect.Effect<void> | undefined;
 }
 
 /** The authenticated caller of one request. `thread` names the agent thread behind a turn token. */
@@ -93,6 +96,11 @@ export interface HostCaller {
   readonly scope?: "ro" | "rw" | "turn" | "node" | undefined;
   /** The one artifact a `turn` caller is bound to, as a draft id. */
   readonly boundDraftId?: string | undefined;
+  /**
+   * A passive Tailscale reader (the read bridge). Its `accountId` is a lease key, not an account, so
+   * it owns no `users/<name>` documents: the host sees it with an empty principal.
+   */
+  readonly passive?: boolean | undefined;
 }
 
 /** A turn caller sees nothing but its own artifact, whatever a ref, copy source or list says. */
@@ -104,11 +112,22 @@ const reaches = (caller: HostCaller, artifactId: string): boolean =>
 export const artifactCartridge = (disposition: Disposition = "enabled") =>
   artifactDocsCartridge(disposition);
 
-/** The cartridges a server runs: artifacts and their docs, comment threads, and agent chats. */
+/**
+ * The realtime cartridge for a disposition. It serves routes, not tools, so it adds no capability;
+ * a `disabled` or `removed` one turns its routes off.
+ */
+export const eventsCartridge = (disposition: Disposition = "enabled") =>
+  realtimeCartridge(disposition);
+
+/**
+ * The cartridges a server runs: artifacts and their docs, realtime events, comment threads, and
+ * agent chats.
+ */
 export const defaultCartridges = (
   disposition: Disposition = "enabled",
 ): ReadonlyArray<CartridgeSpec<unknown, unknown>> => [
   artifactCartridge(disposition),
+  eventsCartridge(disposition),
   commentsCartridge(disposition),
   agentChatCartridge(disposition),
 ];
@@ -217,6 +236,46 @@ const findArtifact = (env: HostEnv, ref: string) =>
     return artifact === undefined ? undefined : { draft, artifact };
   });
 
+const grantsOf = (env: HostEnv, draftId: string) =>
+  Effect.map(env.store.listGrants(draftId), (rows): ReadonlyArray<Grant> =>
+    rows.map((row) => ({
+      type: asString(row["type"]) ?? "",
+      value: asString(row["value"]) ?? "",
+      role: asString(row["role"]) ?? "",
+    })),
+  );
+
+/** A draft and its grants: what a viewer's role is judged against. */
+export interface DraftSnapshot {
+  readonly draft: Doc;
+  readonly grants: ReadonlyArray<Grant>;
+}
+
+/** The draft behind an artifact id, as this surface sees it; `undefined` when it is gone. */
+export const snapshotOf = (env: HostEnv, draftId: string) =>
+  Effect.mapError(
+    Effect.gen(function* () {
+      const found = yield* findArtifact(env, draftId);
+      return found === undefined
+        ? undefined
+        : ({ draft: found.draft, grants: yield* grantsOf(env, draftId) } satisfies DraftSnapshot);
+    }),
+    fault,
+  );
+
+/** The role an identity holds on a snapshot, with the visibility cap this surface applies. */
+export const roleIn = (
+  env: HostEnv,
+  identity: Identity | null,
+  snapshot: DraftSnapshot,
+): string | null =>
+  draftRole(
+    identity,
+    { ...snapshot.draft, visibility: cappedVisibility(snapshot.draft, env) },
+    snapshot.grants,
+    env.auth,
+  );
+
 const accessOf = (
   env: HostEnv,
   caller: HostCaller,
@@ -224,11 +283,7 @@ const accessOf = (
 ) =>
   Effect.gen(function* () {
     const { draft, artifact } = found;
-    const grants: ReadonlyArray<Grant> = (yield* env.store.listGrants(artifact.id)).map((row) => ({
-      type: asString(row["type"]) ?? "",
-      value: asString(row["value"]) ?? "",
-      role: asString(row["role"]) ?? "",
-    }));
+    const grants = yield* grantsOf(env, artifact.id);
     const capped: Doc = { ...draft, visibility: artifact.visibility };
     const role = draftRole(caller.identity, capped, grants, env.auth);
     if (!canView(role)) {
@@ -399,6 +454,14 @@ const filesOf = (env: HostEnv): HostService["files"] => {
             "UPDATE drafts SET kind = 'site', size_bytes = ?, caps_json = ? WHERE draft_id = ?",
             [sizeBytes, JSON.stringify(input.caps), input.id],
           );
+          yield* appendEvent(db, {
+            draftId: input.id,
+            kind: "version",
+            path: null,
+            actor: input.by,
+            payload: headPayload(next, asString(found["title"]) ?? ""),
+            nowMs: yield* Clock.currentTimeMillis,
+          });
           yield* Effect.forEach(
             new Set(entries.map(([, meta]) => meta.sha256)),
             (sha256) => refreshRefCount(db, sha256),
@@ -512,7 +575,18 @@ const registryOf = (env: HostEnv, caller: HostCaller): HostService["registry"] =
                 [input.type, input.typeLayer, input.folder, id],
               );
               const found = yield* findArtifact(env, id);
-              return found === undefined ? yield* fault() : found.artifact;
+              if (found === undefined) {
+                return yield* fault();
+              }
+              yield* appendEvent(db, {
+                draftId: id,
+                kind: "meta",
+                path: null,
+                actor: caller.identity.accountId,
+                payload: headPayload(found.artifact.head, found.artifact.title),
+                nowMs: yield* Clock.currentTimeMillis,
+              });
+              return found.artifact;
             }),
           ),
         )
@@ -545,16 +619,39 @@ const registryOf = (env: HostEnv, caller: HostCaller): HostService["registry"] =
                   id,
                 ]);
               }
-              return (yield* load(id)).artifact;
+              const { artifact } = yield* load(id);
+              yield* appendEvent(db, {
+                draftId: id,
+                kind: "meta",
+                path: null,
+                actor: caller.identity.accountId,
+                payload: headPayload(artifact.head, artifact.title),
+                nowMs: yield* Clock.currentTimeMillis,
+              });
+              return artifact;
             }),
           ),
         )
         .pipe(Effect.mapError((error) => (error instanceof ArtifactLimit ? error : fault()))),
     remove: (id) =>
       Effect.gen(function* () {
-        const { artifact } = yield* load(id);
+        const { artifact, draft } = yield* load(id);
+        // The artifact is gone once the purge ends, so the event carries what a viewer's access
+        // is judged against: the draft and its grants.
+        const grants = yield* Effect.mapError(grantsOf(env, id), fault);
         yield* Effect.mapError(
           env.store.purgeDraft(env.limits, artifact.owner, artifact.id),
+          fault,
+        );
+        yield* Effect.mapError(
+          appendEvent(db, {
+            draftId: id,
+            kind: "delete",
+            path: null,
+            actor: caller.identity.accountId,
+            payload: deletePayload(artifact.head, artifact.title, { draft, grants }),
+            nowMs: yield* Clock.currentTimeMillis,
+          }),
           fault,
         );
       }),
@@ -568,7 +665,11 @@ export const hostFor = (env: HostEnv, caller: HostCaller): HostService => ({
   sql: sqlOf(env.store.db),
   files: filesOf(env),
   registry: registryOf(env, caller),
-  caller: { principal: caller.identity.accountId, thread: caller.thread, scope: caller.scope },
+  caller: {
+    principal: caller.passive === true ? "" : caller.identity.accountId,
+    thread: caller.thread,
+    scope: caller.scope,
+  },
   kdf: env.kdf,
   access: (ref) =>
     Effect.mapError(
@@ -647,6 +748,8 @@ const PURGE_TARGETS: Readonly<Record<string, ReadonlyArray<string>>> = {
   artifact_state: ["draft_id"],
   artifact_search: ["draft_id", "path"],
   artifact_events: ["draft_id"],
+  artifact_meta: ["key"],
+  agent_machines: ["account_id"],
   draft_assets: ["rel_path"],
 };
 
@@ -743,7 +846,15 @@ export const destroyCartridgeOf = <Failure, Requirements>(
 export const destroyArtifactCartridge = (env: HostEnv, disposition: Disposition) =>
   destroyCartridgeOf(env, artifactCartridge(disposition));
 
+/** Destroy the realtime cartridge: delete its event, meta and machine rows. Never a table. */
+export const destroyEventsCartridge = (env: HostEnv, disposition: Disposition) =>
+  destroyCartridgeOf(env, eventsCartridge(disposition));
+
 // --- Running and refusing ----------------------------------------------------------------------
+
+/** After a call succeeds, the hub fans out what the call logged. Its failure never fails the call. */
+const afterCommit = <A, E>(env: HostEnv, effect: Effect.Effect<A, E>): Effect.Effect<A, E> =>
+  env.notify === undefined ? effect : Effect.tap(effect, () => env.notify ?? Effect.void);
 
 /** Run one capability for one caller. The input is already decoded against the contract. */
 export const runCapability = (
@@ -752,10 +863,13 @@ export const runCapability = (
   capability: AnyCapability,
   input: AnyContract["input"]["Type"],
 ) =>
-  Effect.provide(capability.handler(input), cartridgeLayer(env, caller)) as Effect.Effect<
-    unknown,
-    unknown
-  >;
+  afterCommit(
+    env,
+    Effect.provide(capability.handler(input), cartridgeLayer(env, caller)) as Effect.Effect<
+      unknown,
+      unknown
+    >,
+  );
 
 /**
  * The only cartridge tools a draft-bound turn token may call. Listing, search, trash, delete,
@@ -784,10 +898,13 @@ export const executeMcpTool = (
   spec: McpToolSpec,
   args: unknown,
 ) =>
-  Effect.provide(spec.execute(args), cartridgeLayer(env, caller)) as Effect.Effect<
-    unknown,
-    unknown
-  >;
+  afterCommit(
+    env,
+    Effect.provide(spec.execute(args), cartridgeLayer(env, caller)) as Effect.Effect<
+      unknown,
+      unknown
+    >,
+  );
 
 /** The MCP tool specs of these capabilities. */
 export const mcpToolSpecs = (

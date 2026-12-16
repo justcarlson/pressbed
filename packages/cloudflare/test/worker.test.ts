@@ -281,6 +281,23 @@ describe("Worker on workerd", () => {
     assert.strictEqual((await call(mf, "/api/drafts", { token: "wrong-token" })).status, 401);
   });
 
+  it("advertises static artifacts and no event stream, and keeps the machine routes", async () => {
+    const caps = await call(mf, "/api/capabilities");
+    assert.strictEqual(caps.status, 200);
+    const body = parse(caps.text);
+    assert.strictEqual(body["sse"], false);
+    assert.strictEqual(body["poll"], false);
+    assert.strictEqual(body["artifacts"], "static");
+    assert.strictEqual((await call(mf, "/api/capabilities", { token: null })).status, 401);
+    assert.strictEqual((await call(mf, "/api/events")).status, 404);
+    const beat = await call(mf, "/api/machines/heartbeat", {
+      method: "POST",
+      body: JSON.stringify({ host: "worker-box" }),
+    });
+    assert.strictEqual(beat.status, 200, beat.text);
+    assert.include((await call(mf, "/api/machines")).text, "worker-box");
+  });
+
   it("stops a chunked body at the cap with 413, though it has no Content-Length", async () => {
     const chunk = new Uint8Array(1024 * 1024);
     let sent = 0;

@@ -8,6 +8,7 @@
 import { Data, Deferred, Effect, Option, Ref } from "effect";
 import type { Context } from "effect";
 import type { Audit, Oidc } from "@pressbed/core";
+import type { ArtifactHub, SsePool } from "@pressbed/realtime";
 import type { StorageError } from "../store/errors.ts";
 import type { MissLimiterShape, RateLimiterShape } from "../store/limiters.ts";
 import type { StoreShape } from "../store/store.ts";
@@ -194,6 +195,10 @@ export interface Shared {
   readonly buildId: string;
   /** Internet links. Absent when `PRESSBED_PUBLIC_*` is not set, and on a Worker. */
   readonly publicShare?: PublicShareShape | undefined;
+  /** The artifact event hub. Absent on a host that cannot hold a stream open (a Worker). */
+  readonly hub?: ArtifactHub | undefined;
+  /** The open-stream pool: 256 streams in all, 8 per principal. Absent with the hub. */
+  readonly sse?: SsePool | undefined;
 }
 
 /** The request, as a route sees it. */

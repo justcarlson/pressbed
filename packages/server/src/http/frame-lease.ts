@@ -477,6 +477,18 @@ export const renewFrame = (
   draftId: string,
   identity: Who,
   now: number,
+): FrameLease | undefined =>
+  heldFrame(jti, draftId, identity, now) === undefined ? undefined : frameLeases.renew(jti, now);
+
+/**
+ * The lease, when it exists, is alive, belongs to this draft and was issued to this reader. It
+ * renews nothing: a caller that only needs to know whether the reader holds the lease asks this.
+ */
+export const heldFrame = (
+  jti: string,
+  draftId: string,
+  identity: Who,
+  now: number,
 ): FrameLease | undefined => {
   const lease = frameLeases.get(jti);
   if (lease === undefined || lease.draftId !== draftId) {
@@ -487,7 +499,7 @@ export const renewFrame = (
     passiveKey === undefined
       ? lease.sid !== undefined && lease.sid === str(identity["sessionHash"])
       : lease.sid === undefined && lease.principalKey === passiveKey;
-  return same ? frameLeases.renew(jti, now) : undefined;
+  return same && leaseAlive(lease, now) ? lease : undefined;
 };
 
 /**

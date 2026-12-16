@@ -1,0 +1,18 @@
+{
+  "name": "@pressbed/realtime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pressbed realtime cartridge: the artifact event hub, cursor replay, presence and agent machine heartbeats",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pressbed/capability": "workspace:*",
+    "effect": "4.2.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

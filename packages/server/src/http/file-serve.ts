@@ -19,6 +19,7 @@ import { archiveLength, archiveStream } from "./site-archive.ts";
 import { parseRange } from "./range.ts";
 import { matchesEtag, storageUnavailable } from "./reply.ts";
 import { auditView } from "./viewer.ts";
+import { artifactRowOf } from "./frame-lease.ts";
 import { gateDraft, notFoundReply } from "./session.ts";
 import { siteLinkOf } from "./site.ts";
 
@@ -77,6 +78,12 @@ export const serveFile = (ctx: Ctx, ref: string): Effect.Effect<Reply, Early | S
       const { draft, identity, source } = gate;
       const sha256 = asString(draft["sha256"]);
       if (draftKind(draft) === "site") {
+        // An artifact never has a `/s/` link and never a raw body: its shell is the page (`/f/<ref>`
+        // in a browser) and its files come only from a frame lease.
+        const row = yield* artifactRowOf(ctx, String(draft["draftId"]));
+        if (row === undefined || row.artifactType !== null) {
+          return notFoundReply(ctx);
+        }
         // A site opens on the site origin. The control origin hands a reader a fresh link.
         const link = siteLinkOf(ctx, draft);
         if (link === undefined) {
@@ -178,6 +185,11 @@ export const serveSiteArchive = (ctx: Ctx, ref: string): Effect.Effect<Reply, Ea
         return notFoundReply(ctx);
       }
       const draftId = String(draft["draftId"]);
+      // An artifact has no ZIP of its files here: it is read through its shell and its lease.
+      const row = yield* artifactRowOf(ctx, draftId);
+      if (row === undefined || row.artifactType !== null) {
+        return notFoundReply(ctx);
+      }
       const listed = yield* store.listSiteFiles(
         draftId,
         Number(draft["latestVersionNumber"] ?? 1),

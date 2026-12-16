@@ -16,8 +16,16 @@
       "project": ["src/**/*.ts", "test/**/*.ts"]
     },
     "packages/server": {
-      // The dashboard script is bundled for the browser by dashboard/build.ts.
-      "entry": ["src/dashboard/entry.ts", "test/**/*.ts"],
+      // The dashboard script is bundled for the browser by dashboard/build.ts. The artifact runtime,
+      // shot script and shell bridge are bundled by artifacts/build.ts, which the image build runs.
+      "entry": [
+        "src/dashboard/entry.ts",
+        "src/artifacts/rt.ts",
+        "src/artifacts/shot.ts",
+        "src/artifacts/shell-bridge.ts",
+        "src/artifacts/build.ts",
+        "test/**/*.ts"
+      ],
       "project": ["src/**/*.ts", "test/**/*.ts"]
     },
     "packages/evals-ui": {

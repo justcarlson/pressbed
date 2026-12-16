@@ -27,6 +27,9 @@ import { bytes } from "./context.ts";
 import type { Ctx, Header, Reply } from "./context.ts";
 import { parseRange } from "./range.ts";
 import { readSigned, signedValue } from "./security.ts";
+import { dispatchArtifactSite, isArtifactSitePath } from "./artifact-site.ts";
+import { artifactRowOf } from "./frame-lease.ts";
+import type { ArtifactRow } from "./frame-lease.ts";
 import { nowSeconds, purposeKey, wantsHtml } from "./session.ts";
 
 /** How long a minted site link lives, unless the draft expires sooner. */
@@ -42,12 +45,32 @@ const SITE_ROUTE_RE = /^\/s\/([^/]+)(\/.*)?$/u;
 export interface SiteGrant {
   readonly draftId: string;
   readonly version: number;
+  /**
+   * The `revocation_epoch` of the draft when the token was minted. A token without it comes from a
+   * link that was minted where the epoch is not at hand; the live checks at serve time still run.
+   */
+  readonly rev?: number | undefined;
 }
 
 /** Mint a link token for one draft version. `exp` is Unix seconds. */
-export const mintSiteToken = (ctx: Ctx, draftId: string, version: number, exp: number): string =>
+export const mintSiteToken = (
+  ctx: Ctx,
+  draftId: string,
+  version: number,
+  exp: number,
+  rev?: number,
+): string =>
   // `expires` is the field every signed value carries; `exp` is the documented claim.
-  signedValue({ d: draftId, v: version, exp, expires: exp }, purposeKey(ctx, "site"));
+  signedValue(
+    {
+      d: draftId,
+      v: version,
+      exp,
+      expires: exp,
+      ...(rev === undefined ? {} : { rev }),
+    },
+    purposeKey(ctx, "site"),
+  );
 
 /** The draft and version a token names, or `undefined` for a forged, malformed or expired token. */
 export const readSiteToken = (ctx: Ctx, token: string): SiteGrant | undefined => {
@@ -55,16 +78,29 @@ export const readSiteToken = (ctx: Ctx, token: string): SiteGrant | undefined =>
   if (payload === undefined) {
     return undefined;
   }
-  const { d, v, exp, expires } = payload;
+  const { d, v, exp, expires, rev } = payload;
+  const revOk = rev === undefined || (typeof rev === "number" && Number.isInteger(rev) && rev >= 0);
   return typeof d === "string" &&
     typeof v === "number" &&
     Number.isInteger(v) &&
     v >= 1 &&
     typeof exp === "number" &&
-    exp === expires
-    ? { draftId: d, version: v }
+    exp === expires &&
+    revOk
+    ? { draftId: d, version: v, rev: typeof rev === "number" ? rev : undefined }
     : undefined;
 };
+
+/**
+ * True when `/s/` may serve the draft: a site, not an artifact, not trashed, and (when the token
+ * names an epoch) not changed by a revoking edit since the link was minted. An artifact is served
+ * only through a frame lease, so a plain site link to it is always a refusal.
+ */
+const siteServable = (row: ArtifactRow | undefined, rev: number | undefined): boolean =>
+  row !== undefined &&
+  row.artifactType === null &&
+  row.trashedAt === null &&
+  (rev === undefined || rev === row.revocationEpoch);
 
 const latestVersion = (draft: Doc): number => {
   const value = draft["latestVersionNumber"];
@@ -289,6 +325,9 @@ const serveToken = (ctx: Ctx, token: string, rest: string): Effect.Effect<Reply,
     if (!(yield* live(draft)) || draft === undefined || latestVersion(draft) !== grant.version) {
       return plain(404, "Not found.");
     }
+    if (!siteServable(yield* artifactRowOf(ctx, grant.draftId), grant.rev)) {
+      return plain(404, "Not found.");
+    }
     const entry = asString(draft["entry"]) ?? DEFAULT_SITE_ENTRY;
     const relative = decoded.slice(1);
     const wanted =
@@ -357,11 +396,15 @@ const serveBareRef = (ctx: Ctx, ref: string, rest: string): Effect.Effect<Reply,
     const { store, config } = ctx.shared;
     const draft = yield* store.resolveDraft(ref.toLowerCase());
     let allowed = false;
+    let rev: number | undefined;
     if (draft !== undefined && !truthy(draft["deletedAt"]) && (yield* live(draft))) {
+      // An artifact or a trashed draft is never opened by a bare ref; it answers like a private one.
+      const row = yield* artifactRowOf(ctx, String(draft["draftId"]));
+      rev = row?.revocationEpoch;
       // Never authorize ambient Tailscale identity on the site listener: in separate-host mode
       // every site shares this origin, so a script could fetch `/s/<private-slug>/` and steal a
       // freshly minted token. Private/restricted sites bounce to the control origin instead.
-      allowed = draftRole(null, draft, [], config.auth) !== null;
+      allowed = siteServable(row, undefined) && draftRole(null, draft, [], config.auth) !== null;
     }
     if (allowed && draft !== undefined) {
       const now = nowSeconds();
@@ -369,7 +412,7 @@ const serveBareRef = (ctx: Ctx, ref: string, rest: string): Effect.Effect<Reply,
         now + SITE_TOKEN_TTL_SECONDS,
         expirySeconds(draft) ?? Number.MAX_SAFE_INTEGER,
       );
-      const token = mintSiteToken(ctx, String(draft["draftId"]), latestVersion(draft), exp);
+      const token = mintSiteToken(ctx, String(draft["draftId"]), latestVersion(draft), exp, rev);
       return redirectTo(
         `/s/${token}${rest === "" ? "/" : rest}${ctx.query === "" ? "" : `?${ctx.query}`}`,
       );
@@ -397,6 +440,11 @@ const preflight = (): Reply => ({
 
 /** Answer one request on the site listener. Never fails: every failure becomes a reply. */
 export const dispatchSite = (ctx: Ctx): Effect.Effect<Reply> => {
+  // `/c/<lease>/*` and `/_/*` have their own headers, errors and finalizer, so they never reach the
+  // `/s/` code below and never go through `siteReply(reply, true)`.
+  if (isArtifactSitePath(ctx.path)) {
+    return dispatchArtifactSite(ctx);
+  }
   const route = Effect.gen(function* () {
     if (ctx.method !== "GET" && ctx.method !== "HEAD" && ctx.method !== "OPTIONS") {
       return plain(405, "Method not allowed.", [["Allow", "GET, HEAD, OPTIONS"]]);

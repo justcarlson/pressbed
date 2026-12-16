@@ -30,6 +30,7 @@ import {
   splitTarget,
 } from "@pressbed/server/portable";
 import type { Ctx, ListenerSettings, Reply, ServerConfig, Shared } from "@pressbed/server/portable";
+import { registerArtifactAssets } from "../../server/src/artifacts/registry.ts";
 import { makeAccessVerifier } from "./access.ts";
 import type { AccessIdentity, AccessVerifier } from "./access.ts";
 import {
@@ -40,6 +41,7 @@ import {
   stringBindings,
 } from "./env.ts";
 import type { Env } from "./env.ts";
+import { artifactFiles } from "pressbed:artifacts";
 import { dashboardBundle } from "pressbed:dashboard";
 
 /** The release that audit rows carry. */
@@ -56,6 +58,15 @@ export const workerBuildId = (): string =>
     : assetsDigest().slice(0, 12);
 
 const ACCESS_HEADER = "cf-access-jwt-assertion";
+
+/** A site-origin request never carries the control origin's credentials. */
+const SITE_STRIPPED_HEADERS = ["cookie", ACCESS_HEADER] as const;
+
+/** True when the request is for the cookie-less site origin (`PRESSBED_SITE_BASE_URL`). */
+export const isSiteRequest = (url: URL, config: ServerConfig): boolean => {
+  const site = config.siteBaseUrl === undefined ? undefined : URL.parse(config.siteBaseUrl);
+  return site !== null && site !== undefined && site.host === url.host;
+};
 
 /** The request headers that the server trusts only from a verified Access identity. */
 const TRUSTED_HEADERS = ["tailscale-user-login", "tailscale-user-name"] as const;
@@ -166,6 +177,14 @@ export const buildCtx = ({ request, body, shared, identity, bodyStream }: BuildI
   const target = `${url.pathname}${url.search}`;
   const { path, query } = splitTarget(target);
   const headers = new Headers(request.headers);
+  // The site origin has no cookie and no identity: a page there runs sandboxed, and its requests
+  // must not carry the control origin's session or a verified Access token.
+  const onSite = isSiteRequest(url, shared.config);
+  if (onSite) {
+    for (const name of SITE_STRIPPED_HEADERS) {
+      headers.delete(name);
+    }
+  }
   // Only this Worker may say who the caller is.
   for (const name of TRUSTED_HEADERS) {
     headers.delete(name);
@@ -179,32 +198,46 @@ export const buildCtx = ({ request, body, shared, identity, bodyStream }: BuildI
       headers.set("content-length", String(body.length));
     }
   }
-  if (identity !== undefined) {
+  if (identity !== undefined && !onSite) {
     headers.set("tailscale-user-login", identity.login);
     headers.set("tailscale-user-name", identity.name);
   }
-  const baseUrl = (shared.config.baseUrl !== "" ? shared.config.baseUrl : url.origin).replace(
-    /\/+$/u,
-    "",
-  );
-  const prefix = prefixOf(baseUrl);
+  const baseUrl = onSite
+    ? url.origin
+    : (shared.config.baseUrl !== "" ? shared.config.baseUrl : url.origin).replace(/\/+$/u, "");
+  const prefix = onSite ? "" : prefixOf(baseUrl);
   const routePath =
     prefix !== "" && (path === prefix || path.startsWith(`${prefix}/`))
       ? path.slice(prefix.length) || "/"
       : path;
   const peer = request.headers.get("cf-connecting-ip") ?? "0.0.0.0";
-  const listener: ListenerSettings = {
-    name: "proxy",
-    host: url.hostname,
-    port: 443,
-    trustTailscale: shared.config.trustTailscale,
-    tailscaleViewer: false,
-    ownerLogin: shared.config.ownerLogin === "" ? undefined : shared.config.ownerLogin,
-    allowedLogins: shared.config.allowedLogins,
-    redirectViewBaseUrl: undefined,
-    autoBaseUrl: false,
-    baseUrl,
-  };
+  const listener: ListenerSettings = onSite
+    ? {
+        name: "site",
+        host: url.hostname,
+        port: 443,
+        trustTailscale: false,
+        tailscaleViewer: false,
+        ownerLogin: undefined,
+        allowedLogins: new Set(),
+        redirectViewBaseUrl: undefined,
+        autoBaseUrl: false,
+        baseUrl,
+        siteSandboxMode: "opaque",
+        controlBaseUrl: shared.config.baseUrl === "" ? undefined : shared.config.baseUrl,
+      }
+    : {
+        name: "proxy",
+        host: url.hostname,
+        port: 443,
+        trustTailscale: shared.config.trustTailscale,
+        tailscaleViewer: false,
+        ownerLogin: shared.config.ownerLogin === "" ? undefined : shared.config.ownerLogin,
+        allowedLogins: shared.config.allowedLogins,
+        redirectViewBaseUrl: undefined,
+        autoBaseUrl: false,
+        baseUrl,
+      };
   return {
     method,
     isHead: method === "HEAD",
@@ -214,7 +247,7 @@ export const buildCtx = ({ request, body, shared, identity, bodyStream }: BuildI
     routePath,
     clientAddress: peer,
     // A verified Access identity stands where the loopback Tailscale proxy stands on Node.
-    fromLoopback: identity !== undefined,
+    fromLoopback: identity !== undefined && !onSite,
     listener,
     shared,
     baseUrl,
@@ -332,6 +365,7 @@ export const startApp = async (storage: DurableObjectStorage, env: Env): Promise
       const store = yield* Store.pipe(Effect.provide(context));
       const audit = yield* Audit.Audit.pipe(Effect.provide(context));
       registerAsset("dashboard.js", dashboardBundle(), "text/javascript; charset=utf-8");
+      registerArtifactAssets(artifactFiles());
       const access = accessSettings(environ);
       const verifier: AccessVerifier | undefined =
         access === undefined

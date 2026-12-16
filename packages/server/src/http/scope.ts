@@ -82,7 +82,7 @@ const nodeAllows = (method: string, path: string): boolean =>
  * A path the table can judge: it starts with a slash, has no empty or backslash segment, and every
  * segment decodes as strict UTF-8 into something that is not a dot-segment and holds no slash,
  * backslash or NUL. The route table matches the raw text, so a path that a later decode could turn
- * into another route (`..`, `%2e%2e`, `%2f`, `%5c`, `%00`) is refused here.
+ * into another route (`..`, `%2e%2e`, `%2f`, `%5c`, `%00`, a bare `%`) is refused here.
  */
 const wellFormed = (path: string): boolean =>
   path.startsWith("/") &&
@@ -92,6 +92,10 @@ const wellFormed = (path: string): boolean =>
     .split("/")
     .slice(1)
     .every((segment) => {
+      // A `%` that does not start a two-digit escape passes through the decoder as a literal.
+      if (/%(?![0-9a-fA-F]{2})/u.test(segment)) {
+        return false;
+      }
       const decoded = unquoteStrict(segment);
       return (
         decoded !== undefined &&

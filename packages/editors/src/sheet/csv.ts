@@ -3,7 +3,7 @@
  * `""`) and line breaks, and a line ends with CRLF or LF. Import checks the size of what it reads
  * and export can guard a cell that a spreadsheet would run as a formula.
  */
-import { MAX_COLS, numberOf } from "./formula.ts";
+import { MAX_COLS } from "./formula.ts";
 
 export const MAX_CSV_ROWS = 5000;
 export const MAX_CSV_BYTES = 1024 * 1024;
@@ -97,8 +97,11 @@ export interface CsvOptions {
 
 const RISKY = /^[=+\-@\t\r]/u;
 
+/** The one risky start that is safe: a plain negative number, with nothing before or after it. */
+const PLAIN_NEGATIVE = /^-(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/u;
+
 const guarded = (field: string): string =>
-  RISKY.test(field) && numberOf(field) === undefined ? `'${field}` : field;
+  RISKY.test(field) && !PLAIN_NEGATIVE.test(field) ? `'${field}` : field;
 
 const quote = (field: string): string =>
   /["\n\r,]/u.test(field) ? `"${field.replaceAll('"', '""')}"` : field;

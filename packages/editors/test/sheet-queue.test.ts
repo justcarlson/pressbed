@@ -236,4 +236,32 @@ describe("save queue", () => {
       assert.isFalse(queue.snapshot().has(ROW));
     }),
   );
+
+  it.effect("saves an edit that was undone while the first save was still in flight", () =>
+    Effect.gen(function* () {
+      const s = store();
+      const queue = makeSaveQueue(s.env);
+      queue.stage([{ path: ROW, data: { pos: 1, a: "x" } }]);
+      yield* queue.flush;
+      queue.stage([{ path: ROW, data: { pos: 1, a: "y" } }]);
+      // While "y" is on its way, the user undoes back to "x".
+      s.knobs.beforePut = () => queue.stage([{ path: ROW, data: { pos: 1, a: "x" } }]);
+      yield* queue.flush;
+      assert.deepEqual(s.docs.get(ROW)?.data, { pos: 1, a: "x" }, "the undo reached the store");
+      assert.isFalse(queue.pending());
+      assert.strictEqual(queue.status(), "saved");
+    }),
+  );
+
+  it("does not take a read older than the revision it already holds", () => {
+    const s = store();
+    const queue = makeSaveQueue(s.env);
+    queue.observe(ROW, { kind: "doc", rev: 3, data: { pos: 1, a: "new" } });
+    queue.observe(ROW, { kind: "doc", rev: 2, data: { pos: 1, a: "old" } });
+    assert.strictEqual(queue.revOf(ROW), 3);
+    assert.deepEqual(queue.snapshot().get(ROW), { pos: 1, a: "new" });
+    queue.observe(ROW, { kind: "doc", rev: 4, data: { pos: 1, a: "newer" } });
+    assert.strictEqual(queue.revOf(ROW), 4);
+    assert.deepEqual(queue.snapshot().get(ROW), { pos: 1, a: "newer" });
+  });
 });

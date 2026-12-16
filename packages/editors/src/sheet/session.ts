@@ -107,6 +107,8 @@ export const startSheetSession = (
   Effect.gen(function* () {
     const newId = options.ids ?? freshId;
     let canEdit = false;
+    /** Counts every local change, so a read that began before one knows it may be out of date. */
+    let changes = 0;
     let loaded = false;
     /** The sheet of a page with no store. */
     let fixed: SheetState | undefined;
@@ -167,6 +169,7 @@ export const startSheetSession = (
       if (!writable() || patch === undefined || isEmptyPatch(patch)) {
         return;
       }
+      changes += 1;
       const before = shown;
       const next = applyPatch(before, patch);
       const unsaved = !queue.paths().some((path) => path.startsWith(`${ROWS_PREFIX}/`));
@@ -325,6 +328,7 @@ export const startSheetSession = (
 
     const refresh: Effect.Effect<void> = Effect.gen(function* () {
       const quiet = queue.status() === "saved";
+      const changesBefore = changes;
       const listed = yield* bridges.sheet.list(ROWS_PREFIX);
       if (listed === undefined) {
         // The store did not answer. Keep what shows. A page with no store at all reads its data block.
@@ -342,7 +346,8 @@ export const startSheetSession = (
           bridges.sheet.get(doc.path).pipe(Effect.map((read) => queue.observe(doc.path, read))),
         { concurrency: 8, discard: true },
       );
-      if (quiet && queue.status() === "saved") {
+      // A row this tab made while the list was on its way is not in that list, and is not gone.
+      if (quiet && changes === changesBefore && queue.status() === "saved") {
         const here = new Set(listed.map((doc) => doc.path));
         for (const path of queue.paths()) {
           if (path.startsWith(`${ROWS_PREFIX}/`) && !here.has(path)) {
@@ -391,6 +396,7 @@ export const startSheetSession = (
         if (!writable()) {
           return;
         }
+        changes += 1;
         if (choice === "theirs") {
           history = EMPTY_HISTORY;
         }

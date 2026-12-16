@@ -27,7 +27,12 @@ const world = (options: { canEdit: boolean; docs?: ReadonlyArray<readonly [strin
     writes: [] as Array<ReadonlyArray<string>>,
     renames: [] as Array<string>,
   };
-  const knobs = { storeDown: false, canEdit: options.canEdit };
+  const knobs = {
+    storeDown: false,
+    canEdit: options.canEdit,
+    /** Runs after a listing is taken and before it is returned: a change made while the list is in flight. */
+    afterListing: undefined as (() => void) | undefined,
+  };
   const revOf = (path: string): number => docs.get(path)?.rev ?? 0;
   const sheet: SheetBridge = {
     me: Effect.sync(() => ({ canEdit: knobs.canEdit })),
@@ -42,13 +47,17 @@ const world = (options: { canEdit: boolean; docs?: ReadonlyArray<readonly [strin
           : { kind: "doc", rev: doc.rev, data: doc.data };
       }),
     list: (prefix) =>
-      Effect.sync(() =>
-        knobs.storeDown
+      Effect.sync(() => {
+        const listed = knobs.storeDown
           ? undefined
           : Array.from(docs)
               .filter(([path]) => path.startsWith(`${prefix}/`))
-              .map(([path, doc]) => ({ path, rev: doc.rev })),
-      ),
+              .map(([path, doc]) => ({ path, rev: doc.rev }));
+        const hook = knobs.afterListing;
+        knobs.afterListing = undefined;
+        hook?.();
+        return listed;
+      }),
     put: (path, data, ifMatch): Effect.Effect<Outcome> =>
       Effect.sync((): Outcome => {
         log.puts.push({ path, ifMatch, data });
@@ -351,6 +360,24 @@ describe("sheet session: editing", () => {
         );
         assert.strictEqual(w.log.puts.length, puts);
       }),
+  );
+
+  it.effect("keeps a row made while a poll was in flight, though that poll's list lacks it", () =>
+    Effect.gen(function* () {
+      const w = world({ canEdit: true, docs: ROWS });
+      const { node, session } = yield* open(w);
+      assert.strictEqual(node.querySelectorAll("tbody tr").length, 2);
+      w.knobs.afterListing = () => session.command("row+");
+      yield* session.refresh;
+      assert.isTrue(w.docs.has("rows/new1"), "the store holds the new row");
+      assert.strictEqual(
+        node.querySelectorAll("tbody tr").length,
+        3,
+        "and the page still shows it",
+      );
+      yield* session.refresh;
+      assert.strictEqual(node.querySelectorAll("tbody tr").length, 3);
+    }),
   );
 
   it.effect("saves a conflicting change as a conflict, not an overwrite", () =>

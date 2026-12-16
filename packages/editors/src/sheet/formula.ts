@@ -159,6 +159,9 @@ export type Node =
   | { readonly t: "neg"; readonly e: Node }
   | { readonly t: "err"; readonly code: ErrorCode };
 
+/** How deep brackets, calls, signs and powers may nest in one formula. */
+const MAX_PARSE_DEPTH = 128;
+
 const SYNTAX: Node = { t: "err", code: "#ERR!" };
 
 /** Parse a formula body (the text after `=`). A bad formula is the `#ERR!` node, never a throw. */
@@ -170,6 +173,7 @@ export const parseFormula = (source: string): Node => {
   const tokens: ReadonlyArray<Token> = lexed;
   let pos = 0;
   let failed = false;
+  let nesting = 0;
 
   const isOp = (op: string): boolean => {
     const token = tokens[pos];
@@ -257,7 +261,19 @@ export const parseFormula = (source: string): Node => {
     return base;
   }
 
+  /** Every loop of the grammar (brackets, calls, signs, `^`) passes through here, so this bounds them all. */
   function unary(): Node {
+    if (nesting >= MAX_PARSE_DEPTH) {
+      failed = true;
+      return SYNTAX;
+    }
+    nesting += 1;
+    const node = signed();
+    nesting -= 1;
+    return node;
+  }
+
+  function signed(): Node {
     if (isOp("-")) {
       pos += 1;
       return { t: "neg", e: unary() };
@@ -284,6 +300,11 @@ export const parseFormula = (source: string): Node => {
 interface Env {
   /** The value of a cell, evaluated. Outside the sheet it is empty text. */
   readonly cell: (col: number, row: number) => CellValue;
+  /** How many rows the sheet has. */
+  readonly rows: number;
+  /** Take one level of nesting. `false` means the stack budget is spent. */
+  readonly enter: () => boolean;
+  readonly leave: () => void;
 }
 
 const NUMERIC = /^\s*[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?\s*$/u;
@@ -341,8 +362,8 @@ const compareValues = (a: number | string | boolean, b: number | string | boolea
   if (rank(left) !== rank(right)) {
     return rank(left) - rank(right);
   }
-  const x = typeof left === "string" ? left.toLowerCase() : left;
-  const y = typeof right === "string" ? right.toLowerCase() : right;
+  const x = typeof left === "string" ? left.toLowerCase() : forEye(left);
+  const y = typeof right === "string" ? right.toLowerCase() : forEye(right);
   return x < y ? -1 : x > y ? 1 : 0;
 };
 
@@ -372,7 +393,11 @@ const bounds = (a: Ref, b: Ref) => ({
 
 /** Every value in a range, left to right and top to bottom. */
 const rangeValues = (a: Ref, b: Ref, env: Env): ReadonlyArray<CellValue> => {
-  const { c0, c1, r0, r1 } = bounds(a, b);
+  const { c0, c1: far, r0, r1: last } = bounds(a, b);
+  // Cells past the last row are empty and a column past `Z` cannot be written, so a range never
+  // walks further than the sheet, whatever the formula says.
+  const c1 = Math.min(far, MAX_COLS - 1);
+  const r1 = Math.min(last, env.rows - 1);
   const values: Array<CellValue> = [];
   for (let row = r0; row <= r1; row += 1) {
     for (let col = c0; col <= c1; col += 1) {
@@ -453,18 +478,46 @@ const average = aggregate((numbers) =>
   numbers.length === 0 ? fail("#DIV/0!") : finite(sumOf(numbers) / numbers.length),
 );
 
+/** Twelve significant digits hide float noise (`0.1 + 0.2`) and keep a small number such as `1e-10`. */
+const forEye = (value: number): number => Number(value.toPrecision(12));
+
+/** What a cell shows. The value itself keeps full precision; only this text is rounded. */
+export const displayValue = (value: CellValue): string => {
+  if (isCellError(value)) {
+    return value.error;
+  }
+  if (typeof value === "boolean") {
+    return value ? "TRUE" : "FALSE";
+  }
+  return String(typeof value === "number" ? forEye(value) : value);
+};
+
 const FUNCTIONS: Readonly<Record<string, Fn>> = {
   SUM: aggregate((numbers) => finite(sumOf(numbers))),
   AVG: average,
   AVERAGE: average,
-  MIN: aggregate((numbers) => (numbers.length === 0 ? 0 : Math.min(...numbers))),
-  MAX: aggregate((numbers) => (numbers.length === 0 ? 0 : Math.max(...numbers))),
+  MIN: aggregate((numbers) =>
+    numbers.length === 0 ? 0 : numbers.reduce((low, value) => (value < low ? value : low)),
+  ),
+  MAX: aggregate((numbers) =>
+    numbers.length === 0 ? 0 : numbers.reduce((high, value) => (value > high ? value : high)),
+  ),
   COUNT: (args, env) =>
     flatten(args, env).filter(
       ({ value, ranged }) =>
         typeof value === "number" ||
         (!ranged && typeof value === "string" && numberOf(value) !== undefined),
     ).length,
+  CONCAT: (args, env) => {
+    let text = "";
+    for (const { value } of flatten(args, env)) {
+      if (isCellError(value)) {
+        return value;
+      }
+      text += displayValue(value);
+    }
+    return text;
+  },
   COUNTA: (args, env) => flatten(args, env).filter(({ value }) => value !== "").length,
   ABS: single((x) => Math.abs(x)),
   IF: (args, env) => {
@@ -495,7 +548,19 @@ const FUNCTIONS: Readonly<Record<string, Fn>> = {
   },
 };
 
+/** The most nested evaluations at once, over all cells that read each other. */
+const MAX_LEVELS = 1500;
+
 const evaluate = (node: Node, env: Env): CellValue => {
+  if (!env.enter()) {
+    return fail("#ERR!");
+  }
+  const value = evaluateNode(node, env);
+  env.leave();
+  return value;
+};
+
+const evaluateNode = (node: Node, env: Env): CellValue => {
   if (node.t === "num" || node.t === "str" || node.t === "bool") {
     return node.v;
   }
@@ -540,10 +605,6 @@ const evaluate = (node: Node, env: Env): CellValue => {
   return (ARITHMETIC[node.op] ?? (() => fail("#ERR!")))(x, y);
 };
 
-/** A result as the sheet keeps it: a float sum such as `0.1 + 0.2` shows as `0.3`. */
-const settle = (value: CellValue): CellValue =>
-  typeof value === "number" && Math.abs(value) < 1e15 ? Math.round(value * 1e9) / 1e9 : value;
-
 export const isFormula = (raw: string): boolean => raw.length > 1 && raw.startsWith("=");
 
 /**
@@ -556,6 +617,17 @@ export const evaluateSheet = (
   const memo = new Map<number, CellValue>();
   const visiting = new Set<number>();
   const trees = new Map<number, Node>();
+  let levels = 0;
+  const enter = (): boolean => {
+    if (levels >= MAX_LEVELS) {
+      return false;
+    }
+    levels += 1;
+    return true;
+  };
+  const leave = (): void => {
+    levels -= 1;
+  };
 
   const cell = (col: number, row: number, depth: number): CellValue => {
     if (col < 0 || col >= MAX_COLS || row < 0) {
@@ -579,24 +651,18 @@ export const evaluateSheet = (
     visiting.add(key);
     const tree = trees.get(key) ?? parseFormula(text.slice(1));
     trees.set(key, tree);
-    const value = settle(evaluate(tree, { cell: (c, r) => cell(c, r, depth + 1) }));
+    const value = evaluate(tree, {
+      cell: (c, r) => cell(c, r, depth + 1),
+      rows: raw.length,
+      enter,
+      leave,
+    });
     visiting.delete(key);
     memo.set(key, value);
     return value;
   };
 
   return raw.map((cells, row) => cells.map((_text, col) => cell(col, row, 0)));
-};
-
-/** What a cell shows. */
-export const displayValue = (value: CellValue): string => {
-  if (isCellError(value)) {
-    return value.error;
-  }
-  if (typeof value === "boolean") {
-    return value ? "TRUE" : "FALSE";
-  }
-  return String(value);
 };
 
 // ---- rewriting references

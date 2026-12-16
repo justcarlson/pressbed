@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import {
   type CellValue,
+  displayValue,
   evaluateSheet,
   fillFormula,
   isCellError,
@@ -47,7 +48,7 @@ describe("formulas", () => {
       ["=AVG(A1:B2)", "=COUNT(A1:C2)", "=COUNTA(A1:C2)"],
     ]);
     assert.strictEqual(sheet[1]?.[2], 7);
-    assert.strictEqual(sheet[2]?.[0], 2.333333333);
+    assert.strictEqual(displayValue(sheet[2]?.[0] ?? ""), "2.33333333333");
     assert.strictEqual(sheet[2]?.[1], 4);
     assert.strictEqual(sheet[2]?.[2], 5);
     assert.deepEqual(
@@ -56,8 +57,27 @@ describe("formulas", () => {
     );
   });
 
-  it("settles float noise: 0.1 + 0.2 is 0.3", () => {
-    assert.deepEqual(calc("=0.1+0.2"), [0.3]);
+  it("shows float noise as the clean number and still compares it equal", () => {
+    const [sum, same] = calc("=0.1+0.2", "=0.1+0.2=0.3");
+    assert.strictEqual(displayValue(sum ?? ""), "0.3");
+    assert.strictEqual(same, true);
+  });
+
+  it("keeps full precision between cells, so a tiny number survives a later multiply", () => {
+    const out = calc("=1e-10", "=A1*1e10");
+    assert.strictEqual(out[0], 1e-10);
+    assert.strictEqual(displayValue(out[0] ?? ""), "1e-10");
+    assert.strictEqual(out[1], 1);
+  });
+
+  it("joins text with CONCAT, over arguments and ranges", () => {
+    const sheet = evaluateSheet([
+      ["x", "7", "=CONCAT(A1:B1)", '=CONCAT("a","b",1)', "=CONCAT(A1,#)", "=CONCAT(1/0,A1)"],
+    ]);
+    assert.strictEqual(sheet[0]?.[2], "x7");
+    assert.strictEqual(sheet[0]?.[3], "ab1");
+    assert.isTrue(isCellError(sheet[0]?.[4] ?? ""));
+    assert.strictEqual(code(sheet[0]?.[5]), "#DIV/0!");
   });
 
   it("gives a named error, never a throw, for broken input", () => {
@@ -87,6 +107,44 @@ describe("formulas", () => {
     assert.strictEqual(out.length, 2000);
     // Either it settles or it says why it could not: never an exception.
     assert.isTrue(out.every((row) => row.length === 1));
+  });
+
+  it("answers #ERR!, never a stack overflow, for deeply nested input", () => {
+    const depth = 20_000;
+    const cases = [
+      `=${"(".repeat(depth)}1${")".repeat(depth)}`,
+      `=${"IF(1,".repeat(depth)}1${",0)".repeat(depth)}`,
+      `=${"-".repeat(depth)}1`,
+      `=${"2^".repeat(depth)}1`,
+      `=${"ABS(".repeat(depth)}1${")".repeat(depth)}`,
+      `=1${"+1".repeat(depth)}`,
+    ];
+    const out = calc(...cases);
+    assert.strictEqual(out.length, cases.length);
+    assert.isTrue(out.slice(0, 5).every((value) => code(value) === "#ERR!"));
+    // A sensible nesting still works.
+    assert.deepEqual(calc(`=${"(".repeat(40)}1${")".repeat(40)}`, `=${"-".repeat(6)}2`), [1, 2]);
+  });
+
+  it("finds the least and greatest of a very large range without spreading it", () => {
+    const rows = 150_000;
+    const raw = Array.from({ length: rows }, (_, row) => [String(row), ""]);
+    raw[0] = ["0", "=MIN(A1:A150000)"];
+    raw[1] = ["1", "=MAX(A1:A150000)"];
+    const out = evaluateSheet(raw);
+    assert.strictEqual(out[0]?.[1], 0);
+    assert.strictEqual(out[1]?.[1], rows - 1);
+  });
+
+  it("clamps a range to the rows the sheet has, so a huge range costs nothing", () => {
+    const started = Date.now();
+    const out = evaluateSheet([
+      ["1", "=SUM(A1:A9999999)"],
+      ["2", "=COUNT(A1:A9999999)"],
+    ]);
+    assert.strictEqual(out[0]?.[1], 3);
+    assert.strictEqual(out[1]?.[1], 2);
+    assert.isBelow(Date.now() - started, 1000);
   });
 
   it("reads text that holds a formula-looking prefix as text", () => {

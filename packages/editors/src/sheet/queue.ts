@@ -123,7 +123,10 @@ export const makeSaveQueue = (env: QueueEnv): SaveQueue => {
           failing = false;
           entry.rev = sent === undefined ? 0 : outcome.rev;
           entry.base = sent;
-          if (entry.local === sent) {
+          // An edit made while the save was in flight may have undone it: whether the document is
+          // still different is a question for the new base, not the old one.
+          entry.dirty = !sameData(entry.local, entry.base);
+          if (!entry.dirty) {
             settled(path, entry);
             return;
           }
@@ -199,7 +202,7 @@ export const makeSaveQueue = (env: QueueEnv): SaveQueue => {
         clash: undefined,
       });
       env.notify();
-    } else if (entry.rev !== fetched.rev) {
+    } else if (fetched.rev > entry.rev) {
       entry.rev = fetched.rev;
       entry.base = fetched.data;
       entry.local = fetched.data;

@@ -98,6 +98,18 @@ describe("toCsv", () => {
     assert.strictEqual(out, "'=1+1,'+cmd,-2,'@x,-5.5,ok");
     assert.strictEqual(toCsv([["=1+1"]]), "=1+1");
   });
+
+  it("guards a number that a spreadsheet would still read as a formula", () => {
+    // A tab, a return or a plus sign in front of a number is trimmed by a spreadsheet, which then
+    // runs it. Only a bare negative number is safe.
+    for (const field of ["\t+1", "\r-1", "\t1", "\r1", "+1", "-1\r", "-"]) {
+      const out = toCsv([[field]], { guard: true });
+      assert.isTrue(out.replace(/^"/u, "").startsWith("'"), JSON.stringify(field));
+    }
+    for (const field of ["-42.5", "-7", "-.5", "-1e3"]) {
+      assert.strictEqual(toCsv([[field]], { guard: true }), field);
+    }
+  });
 });
 
 describe("the #csv data block", () => {

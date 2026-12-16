@@ -10,7 +10,7 @@ import { Effect } from "effect";
 import { InvalidInput, NotFoundError, PermissionDenied, PolicyLimit } from "../../store/errors.ts";
 import type { StorageError, StoreError } from "../../store/errors.ts";
 import {
-  ROLE_RANK,
+  canEdit,
   canPublish,
   VISIBILITY_RANK,
   audienceSummary,
@@ -94,7 +94,7 @@ export const sharingTarget = (
     if (draft === undefined || role === null) {
       return yield* new NotFoundError({ message: "Draft not found." });
     }
-    if ((ROLE_RANK[role] ?? 0) < (ROLE_RANK["editor"] ?? 0)) {
+    if (!canEdit(role)) {
       return yield* new PermissionDenied({ message: "Editor role required." });
     }
     return [draft, role] as const;
@@ -279,7 +279,9 @@ export const changeSharing = (
         typeof grantRole !== "string" ||
         !(GRANT_ROLES as ReadonlyArray<string>).includes(grantRole)
       ) {
-        return yield* new InvalidInput({ message: "role must be viewer or editor." });
+        return yield* new InvalidInput({
+          message: "role must be viewer, commenter, interactor or editor.",
+        });
       }
       const kind = String(principalType);
       yield* store.addGrant(draftId, kind, normalized.value, grantRole, accountId);
@@ -399,7 +401,7 @@ export const sharePage = (
       // One 404 for a missing, disabled or unshared draft. The caller counts it as a viewer miss.
       return asJson ? jsonError(404, "Draft not found.") : notFoundReply(ctx);
     }
-    if (role === "viewer") {
+    if (!canEdit(role)) {
       return redirect(
         ctx,
         draftKind(draft) === "doc" ? `/d/${draftSlug(draft)}/share` : `/f/${draftSlug(draft)}`,

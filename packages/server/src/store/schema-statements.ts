@@ -1,7 +1,7 @@
 /**
  * The exact v1 to v4 DDL of `tailplan_server._SCHEMA_STATEMENTS`, copied byte for byte, then the
- * v5 DDL that this repository owns. The interop test compares v1 to v4 with the Python table, so
- * those four cannot drift.
+ * v5 and v6 DDL that this repository owns. The interop test compares v1 to v4 with the Python
+ * table, so those four cannot drift.
  */
 export const SCHEMA_STATEMENTS: Readonly<Record<number, ReadonlyArray<string>>> = {
   1: [
@@ -74,6 +74,47 @@ export const SCHEMA_STATEMENTS: Readonly<Record<number, ReadonlyArray<string>>> 
     "CREATE INDEX content_blobs_gc ON content_blobs (ref_count, leased_until)",
     "CREATE INDEX ingest_jobs_status ON ingest_jobs (status, created_at)",
   ],
+  // v6 is owned by this repository too: five grant roles, artifact columns and tables, the three
+  // missing sha256 indexes, and the guarded revocation epoch. The order matters. `draft_grants` is
+  // rebuilt first (the v3 pattern), so no trigger ever points at a table that is about to be dropped.
+  6: [
+    // Step 1: widen the grant role CHECK. SQLite cannot alter a CHECK, so rebuild the table.
+    "CREATE TABLE draft_grants_v6 (\n            draft_id TEXT NOT NULL,\n            principal_type TEXT NOT NULL\n                CHECK (principal_type IN ('email', 'group', 'workspace', 'tailscale_login')),\n            principal_value TEXT NOT NULL CHECK (principal_value = lower(principal_value)),\n            role TEXT NOT NULL CHECK (role IN ('viewer', 'commenter', 'interactor', 'editor')),\n            granted_by TEXT,\n            created_at TEXT NOT NULL,\n            PRIMARY KEY (draft_id, principal_type, principal_value)\n        ) WITHOUT ROWID",
+    "INSERT INTO draft_grants_v6\n            (draft_id, principal_type, principal_value, role, granted_by, created_at)\n            SELECT draft_id, principal_type, principal_value, role, granted_by, created_at\n            FROM draft_grants",
+    "DROP TABLE draft_grants",
+    "ALTER TABLE draft_grants_v6 RENAME TO draft_grants",
+    "CREATE INDEX draft_grants_principal ON draft_grants (principal_type, principal_value)",
+    // Step 2: artifact columns, the epoch, and the indexes.
+    "ALTER TABLE drafts ADD COLUMN artifact_type TEXT",
+    "ALTER TABLE drafts ADD COLUMN type_layer TEXT",
+    "ALTER TABLE drafts ADD COLUMN caps_json TEXT",
+    "ALTER TABLE drafts ADD COLUMN folder TEXT",
+    "ALTER TABLE drafts ADD COLUMN subs_json TEXT",
+    "ALTER TABLE drafts ADD COLUMN revocation_epoch INTEGER NOT NULL DEFAULT 0",
+    "CREATE INDEX drafts_artifact_type ON drafts (artifact_type)",
+    "CREATE INDEX drafts_folder ON drafts (folder)",
+    "CREATE INDEX draft_assets_sha ON draft_assets (sha256)",
+    "CREATE INDEX draft_derivatives_sha ON draft_derivatives (sha256)",
+    "CREATE INDEX drafts_sha ON drafts (sha256)",
+    // Step 3: artifact tables.
+    "CREATE TABLE artifact_state (\n            draft_id TEXT PRIMARY KEY REFERENCES drafts (draft_id)\n                ON DELETE CASCADE ON UPDATE CASCADE,\n            doc_seq INTEGER NOT NULL DEFAULT 0,\n            doc_count INTEGER NOT NULL DEFAULT 0,\n            doc_bytes INTEGER NOT NULL DEFAULT 0,\n            dirty_at INTEGER,\n            indexed_at INTEGER,\n            checkpoint_at INTEGER\n        )",
+    "CREATE TABLE artifact_docs (\n            draft_id TEXT NOT NULL REFERENCES drafts (draft_id)\n                ON DELETE CASCADE ON UPDATE CASCADE,\n            path TEXT NOT NULL,\n            rev INTEGER NOT NULL DEFAULT 1,\n            body TEXT NOT NULL,\n            size_bytes INTEGER NOT NULL,\n            updated_by TEXT,\n            updated_at TEXT NOT NULL,\n            PRIMARY KEY (draft_id, path)\n        ) WITHOUT ROWID",
+    "CREATE VIRTUAL TABLE artifact_search USING fts5(\n            draft_id UNINDEXED, path UNINDEXED, body,\n            tokenize = 'unicode61 remove_diacritics 2'\n        )",
+    "CREATE TABLE artifact_events (\n            seq INTEGER PRIMARY KEY AUTOINCREMENT,\n            draft_id TEXT NOT NULL,\n            kind TEXT NOT NULL,\n            path TEXT,\n            actor TEXT,\n            payload_json TEXT,\n            created_at INTEGER NOT NULL\n        )",
+    "CREATE INDEX artifact_events_draft ON artifact_events (draft_id, seq)",
+    "CREATE INDEX artifact_events_created ON artifact_events (created_at)",
+    "CREATE TABLE artifact_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    "CREATE TABLE agent_machines (\n            machine_id TEXT PRIMARY KEY,\n            account_id TEXT NOT NULL,\n            name TEXT NOT NULL,\n            caps_json TEXT NOT NULL DEFAULT '{}',\n            token_expires_at TEXT,\n            last_seen_at INTEGER NOT NULL,\n            created_at TEXT NOT NULL\n        )",
+    "CREATE TABLE global_epochs (name TEXT PRIMARY KEY, epoch INTEGER NOT NULL DEFAULT 0)",
+    "INSERT OR IGNORE INTO global_epochs (name, epoch) VALUES ('rbac_epoch', 0)",
+    // Step 4: guarded revocation triggers, after the `draft_grants` rename. The drafts trigger
+    // lists its columns and never `revocation_epoch`, and its WHEN clause compares each access
+    // column, so an autosave, a rename, a favorite or a no-op rewrite never bumps the epoch.
+    // Nothing fires on a grant INSERT or an upgrade: a new collaborator revokes nobody.
+    "CREATE TRIGGER drafts_revocation_epoch_bump\n            AFTER UPDATE OF account_id, deleted_at, disabled_at, trashed_at, expires_at,\n                artifact_type, caps_json, subs_json, doc ON drafts\n            WHEN OLD.account_id IS NOT NEW.account_id\n                OR OLD.deleted_at IS NOT NEW.deleted_at\n                OR OLD.disabled_at IS NOT NEW.disabled_at\n                OR OLD.trashed_at IS NOT NEW.trashed_at\n                OR OLD.expires_at IS NOT NEW.expires_at\n                OR OLD.artifact_type IS NOT NEW.artifact_type\n                OR OLD.caps_json IS NOT NEW.caps_json\n                OR OLD.subs_json IS NOT NEW.subs_json\n                OR COALESCE(json_extract(OLD.doc, '$.visibility'), '')\n                    IS NOT COALESCE(json_extract(NEW.doc, '$.visibility'), '')\n                OR COALESCE(json_extract(OLD.doc, '$.workspace'), '')\n                    IS NOT COALESCE(json_extract(NEW.doc, '$.workspace'), '')\n                OR COALESCE(json_extract(OLD.doc, '$.defaultRole'), '')\n                    IS NOT COALESCE(json_extract(NEW.doc, '$.defaultRole'), '')\n            BEGIN\n                UPDATE drafts SET revocation_epoch = revocation_epoch + 1\n                    WHERE draft_id = NEW.draft_id;\n            END",
+    "CREATE TRIGGER draft_grants_revocation_delete\n            AFTER DELETE ON draft_grants\n            BEGIN\n                UPDATE drafts SET revocation_epoch = revocation_epoch + 1\n                    WHERE draft_id = OLD.draft_id;\n            END",
+    "CREATE TRIGGER draft_grants_revocation_downgrade\n            AFTER UPDATE ON draft_grants\n            WHEN NEW.principal_type != OLD.principal_type\n                OR NEW.principal_value != OLD.principal_value\n                OR (NEW.role != OLD.role AND\n                    CASE NEW.role WHEN 'viewer' THEN 1 WHEN 'commenter' THEN 2\n                        WHEN 'interactor' THEN 3 WHEN 'editor' THEN 4 ELSE 0 END <\n                    CASE OLD.role WHEN 'viewer' THEN 1 WHEN 'commenter' THEN 2\n                        WHEN 'interactor' THEN 3 WHEN 'editor' THEN 4 ELSE 0 END)\n            BEGIN\n                UPDATE drafts SET revocation_epoch = revocation_epoch + 1\n                    WHERE draft_id = OLD.draft_id;\n            END",
+  ],
 };
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;

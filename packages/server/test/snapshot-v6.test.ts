@@ -1,0 +1,341 @@
+/**
+ * Snapshots across schema v5 and v6: a v5 snapshot imports into a v6 target, and a v6 snapshot
+ * carries a SHA-256 digest of every table that the target must match.
+ */
+import { assert, describe, it } from "@effect/vitest";
+import { Effect, Predicate } from "effect";
+import { TestClock } from "effect/testing";
+import { join } from "node:path";
+import {
+  SNAPSHOT_TABLES,
+  computeParityReceipt,
+  exportSnapshot,
+  importSnapshot,
+  verifyParity,
+} from "../src/store/snapshot.ts";
+import type { Snapshot } from "../src/store/snapshot.ts";
+import { ConflictError, InvalidInput, StorageError } from "../src/store/errors.ts";
+import { Store } from "../src/store/store.ts";
+import { BASE, FIXED_NOW, page, storeLayer, tempDir } from "./support/harness.ts";
+
+const onNode = <A, E>(
+  dir: string,
+  name: string,
+  body: (store: Store["Service"]) => Effect.Effect<A, E>,
+) =>
+  Effect.gen(function* () {
+    const store = yield* Store;
+    return yield* body(store);
+  }).pipe(Effect.provide(storeLayer(join(dir, name))));
+
+const V6_ONLY = [
+  "artifact_state",
+  "artifact_docs",
+  "artifact_search",
+  "artifact_events",
+  "artifact_meta",
+  "agent_machines",
+  "global_epochs",
+];
+
+const V6_DRAFT_COLUMNS = [
+  "artifact_type",
+  "type_layer",
+  "caps_json",
+  "folder",
+  "subs_json",
+  "revocation_epoch",
+];
+
+/** A source that holds a draft, a grant and a row in every v6 table. */
+const populate = (store: Store["Service"]) =>
+  Effect.gen(function* () {
+    const saved = yield* store.upsert({
+      html: page("Doc", "<p>hello artifact</p>"),
+      filename: "doc.html",
+      baseUrl: BASE,
+    });
+    const id = String(saved["draftId"]);
+    yield* store.addGrant(id, "email", "friend@example.com", "commenter", "local");
+    yield* store.db.run(
+      "UPDATE drafts SET revocation_epoch = 7, folder = 'inbox' WHERE draft_id = ?",
+      [id],
+    );
+    yield* store.db.run("UPDATE global_epochs SET epoch = 3 WHERE name = 'rbac_epoch'");
+    yield* store.db.run(
+      "INSERT INTO artifact_state (draft_id, doc_seq, doc_count) VALUES (?, 2, 1)",
+      [id],
+    );
+    yield* store.db.run(
+      "INSERT INTO artifact_docs (draft_id, path, body, size_bytes, updated_at) VALUES (?, 'notes/a', 'purple aardvark', 15, 't')",
+      [id],
+    );
+    yield* store.db.run(
+      "INSERT INTO artifact_search (draft_id, path, body) VALUES (?, 'notes/a', 'purple aardvark')",
+      [id],
+    );
+    yield* store.db.run(
+      "INSERT INTO artifact_events (draft_id, kind, path, created_at) VALUES (?, 'put', 'notes/a', 5)",
+      [id],
+    );
+    yield* store.db.run("INSERT INTO artifact_meta (key, value) VALUES ('k', 'v')");
+    yield* store.db.run(
+      "INSERT INTO agent_machines (machine_id, account_id, name, last_seen_at, created_at) VALUES ('m1', 'local', 'Box', 9, 't')",
+    );
+    return id;
+  });
+
+/** The same snapshot as a v5 database would have written it. */
+const asV5 = (snapshot: Snapshot): Snapshot => {
+  const draftColumns = SNAPSHOT_TABLES.find((spec) => spec.name === "drafts")?.v5Columns ?? [];
+  const tables = snapshot.tables
+    .filter((table) => !V6_ONLY.includes(table.name))
+    .map((table) => {
+      if (table.name !== "drafts") {
+        return table;
+      }
+      const keep = table.columns.map((column) => draftColumns.includes(column));
+      return {
+        ...table,
+        columns: table.columns.filter((_, at) => keep[at]),
+        rows: table.rows.map((row) => row.filter((_, at) => keep[at])),
+      };
+    });
+  const counts = Object.fromEntries(
+    Object.entries(snapshot.manifest.tables).filter(([name]) => !V6_ONLY.includes(name)),
+  );
+  return {
+    ...snapshot,
+    schemaVersion: 5,
+    tables,
+    manifest: { tables: counts, blobs: snapshot.manifest.blobs },
+  };
+};
+
+const failureOf = <A>(effect: Effect.Effect<A, ConflictError | InvalidInput | StorageError>) =>
+  Effect.flip(
+    effect.pipe(
+      Effect.catchTags({
+        ConflictError: (error) => Effect.fail(error.message),
+        InvalidInput: (error) => Effect.fail(error.message),
+        StorageError: (error) => Effect.fail(error.message),
+      }),
+    ),
+  );
+
+describe("snapshot v6", () => {
+  it.effect("exports the v6 tables and a digest for each table", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        const snapshot = yield* onNode(dir, "source", (store) =>
+          Effect.flatMap(populate(store), () => exportSnapshot(store, { frozen: true })),
+        );
+        assert.strictEqual(snapshot.schemaVersion, 6);
+        const present = snapshot.tables.map((table) => table.name);
+        for (const name of V6_ONLY) {
+          assert.include(present, name);
+        }
+        for (const table of snapshot.tables) {
+          assert.match(
+            snapshot.manifest.digests?.[table.name] ?? "",
+            /^[0-9a-f]{64}$/u,
+            table.name,
+          );
+        }
+        assert.strictEqual(snapshot.manifest.tables["global_epochs"], 1);
+        // Two exports of one database are identical, digests included.
+        const again = yield* onNode(dir, "source", (store) =>
+          exportSnapshot(store, { frozen: true }),
+        );
+        assert.deepStrictEqual(again.manifest.digests, snapshot.manifest.digests);
+      }),
+    ),
+  );
+
+  it.effect("moves v6 -> v6 with matching digests and no spurious revocation bump", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        const snapshot = yield* onNode(dir, "source", (store) =>
+          Effect.flatMap(populate(store), () => exportSnapshot(store, { frozen: true })),
+        );
+        const receipt = yield* onNode(dir, "target", (store) =>
+          Effect.gen(function* () {
+            const imported = yield* importSnapshot(store, snapshot);
+            const epoch = yield* store.db.get<{ e: number; folder: string }>(
+              "SELECT revocation_epoch AS e, folder FROM drafts",
+            );
+            assert.strictEqual(Number(epoch?.e), 7);
+            assert.strictEqual(epoch?.folder, "inbox");
+            const global = yield* store.db.get<{ epoch: number }>(
+              "SELECT epoch FROM global_epochs WHERE name = 'rbac_epoch'",
+            );
+            assert.strictEqual(Number(global?.epoch), 3);
+            const again = yield* computeParityReceipt(store, snapshot);
+            assert.isTrue(again.ok);
+            return imported;
+          }),
+        );
+        assert.isTrue(receipt.ok);
+        for (const table of receipt.tables) {
+          assert.isTrue(table.ok, table.table);
+          assert.isString(table.expectedDigest, table.table);
+          assert.strictEqual(table.actualDigest, table.expectedDigest, table.table);
+        }
+        const names = receipt.tables.map((table) => table.table);
+        for (const name of V6_ONLY) {
+          assert.include(names, name);
+        }
+      }),
+    ),
+  );
+
+  it.effect("a target that drifts from the manifest fails its digest, not its count", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        const snapshot = yield* onNode(dir, "source", (store) =>
+          Effect.flatMap(populate(store), () => exportSnapshot(store, { frozen: true })),
+        );
+        const receipt = yield* onNode(dir, "target", (store) =>
+          Effect.gen(function* () {
+            yield* importSnapshot(store, snapshot);
+            yield* store.db.run("UPDATE artifact_docs SET body = 'tampered'");
+            return yield* verifyParity(store, snapshot.manifest, snapshot.contentBlobs);
+          }),
+        );
+        assert.isFalse(receipt.ok);
+        const bad = receipt.tables.filter((table) => !table.ok);
+        assert.deepStrictEqual(
+          bad.map((table) => table.table),
+          ["artifact_docs"],
+        );
+        assert.strictEqual(bad[0]?.expected, bad[0]?.actual);
+      }),
+    ),
+  );
+
+  it.effect("refuses a payload whose rows do not match their digest", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        const snapshot = yield* onNode(dir, "source", (store) =>
+          Effect.flatMap(populate(store), () => exportSnapshot(store, { frozen: true })),
+        );
+        const forged: Snapshot = {
+          ...snapshot,
+          tables: snapshot.tables.map((table) =>
+            table.name === "artifact_meta"
+              ? {
+                  ...table,
+                  rows: table.rows.map((row) =>
+                    row.map((cell) => (Predicate.isString(cell) ? "x" : cell)),
+                  ),
+                }
+              : table,
+          ),
+        };
+        const message = yield* onNode(dir, "target", (store) =>
+          failureOf(importSnapshot(store, forged)),
+        );
+        assert.include(message, "artifact_meta");
+        assert.include(message, "digest");
+      }),
+    ),
+  );
+});
+
+describe("snapshot v5 into v6", () => {
+  it.effect("imports a v5 snapshot, takes the defaults, and keeps the seeded epoch row", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        const v6 = yield* onNode(dir, "source", (store) =>
+          Effect.flatMap(populate(store), () => exportSnapshot(store, { frozen: true })),
+        );
+        const v5 = asV5(v6);
+        const draftsTable = v5.tables.find((table) => table.name === "drafts");
+        for (const column of V6_DRAFT_COLUMNS) {
+          assert.notInclude(draftsTable?.columns ?? [], column);
+        }
+        assert.isUndefined(v5.manifest.digests);
+        const receipt = yield* onNode(dir, "target", (store) =>
+          Effect.gen(function* () {
+            const imported = yield* importSnapshot(store, v5);
+            const row = yield* store.db.get<{ e: number; folder: string | null; kind: string }>(
+              "SELECT revocation_epoch AS e, folder, kind FROM drafts",
+            );
+            assert.strictEqual(Number(row?.e), 0);
+            assert.isNull(row?.folder);
+            const grants = yield* store.db.all<{ role: string }>("SELECT role FROM draft_grants");
+            assert.deepStrictEqual(
+              grants.map((grant) => grant.role),
+              ["commenter"],
+            );
+            const seeded = yield* store.db.all<{ name: string; epoch: number }>(
+              "SELECT name, epoch FROM global_epochs",
+            );
+            assert.deepStrictEqual(
+              seeded.map((r) => [r.name, Number(r.epoch)]),
+              [["rbac_epoch", 0]],
+            );
+            const docs = yield* store.db.get<{ n: number }>(
+              "SELECT COUNT(*) AS n FROM artifact_docs",
+            );
+            assert.strictEqual(Number(docs?.n), 0);
+            return imported;
+          }),
+        );
+        assert.isTrue(receipt.ok);
+        assert.strictEqual(receipt.targetSchemaVersion, 6);
+        assert.isTrue(receipt.tables.every((table) => table.expectedDigest === null));
+      }),
+    ),
+  );
+
+  it.effect("a v5 import into a seeded target still counts as an empty target", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        const v6 = yield* onNode(dir, "source", (store) =>
+          Effect.flatMap(populate(store), () => exportSnapshot(store, { frozen: true })),
+        );
+        const message = yield* onNode(dir, "target", (store) =>
+          Effect.gen(function* () {
+            yield* importSnapshot(store, asV5(v6));
+            // A second import finds committed rows and stops.
+            return yield* failureOf(importSnapshot(store, asV5(v6)));
+          }),
+        );
+        assert.strictEqual(message, "Snapshot import needs an empty target.");
+      }),
+    ),
+  );
+
+  it.effect("refuses an unknown schema version and a v6 table inside a v5 snapshot", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const dir = yield* tempDir;
+        const v6 = yield* onNode(dir, "source", (store) =>
+          Effect.flatMap(populate(store), () => exportSnapshot(store, { frozen: true })),
+        );
+        const older = { ...asV5(v6), schemaVersion: 4 };
+        const newer = { ...v6, schemaVersion: 7 };
+        const mixed: Snapshot = { ...v6, schemaVersion: 5 };
+        const target = (snapshot: Snapshot) =>
+          onNode(dir, "target", (store) => failureOf(importSnapshot(store, snapshot)));
+        assert.include(yield* target(older), "schema version 4");
+        assert.include(yield* target(newer), "schema version 7");
+        assert.include(yield* target(mixed), "unexpected columns");
+      }),
+    ),
+  );
+});

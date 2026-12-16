@@ -473,7 +473,7 @@ export const managementApi = (
       const payload = yield* readControlBody(ctx);
       const scope = payload["scope"];
       if (scope !== undefined && scope !== null && typeof scope !== "string") {
-        return jsonError(400, "scope must be ro, rw or worker.");
+        return jsonError(400, "scope must be ro, rw, worker or node.");
       }
       if (
         scope === "worker" &&

@@ -9,6 +9,10 @@
  * parity receipt. The receipt compares row counts per table and the SHA-256 of every blob that it
  * reads back from the target, so a clean `ok: true` means the move lost nothing.
  *
+ * Snapshots of schema version 5 and 6 import into a version 6 target. A v5 snapshot has no artifact
+ * tables and fewer `drafts` columns: the target keeps its defaults for them. A v6 snapshot carries a
+ * SHA-256 digest of each table, and the parity receipt compares them with the target's rows.
+ *
  * Move order: freeze the source (`READ_ONLY`), export, import to an empty target, check the receipt,
  * then switch traffic.
  */
@@ -19,10 +23,13 @@ import { LEASE_SECONDS, REF_COUNT_SQL, toSeconds } from "./content.ts";
 import { ConflictError, InvalidInput, StorageError } from "./errors.ts";
 import { SCHEMA_VERSION, readUserVersion, writeUserVersion } from "./schema.ts";
 import type { StoreShape } from "./store.ts";
-import { docJson, parseDoc } from "./util.ts";
+import { docJson, fingerprintText, parseDoc, sha256Text } from "./util.ts";
 
 export const SNAPSHOT_FORMAT = "pressbed-snapshot";
 export const SNAPSHOT_VERSION = 1;
+
+/** The oldest schema version that a snapshot may carry and still import. */
+const OLDEST_SCHEMA_VERSION = 5;
 
 type Cell = string | number | null;
 
@@ -31,7 +38,50 @@ interface TableSpec {
   readonly columns: ReadonlyArray<string>;
   /** A stable order, so two exports of one database are identical. */
   readonly order: string;
+  /** The schema version that added the table. A snapshot older than this holds no rows of it. */
+  readonly since?: number;
+  /** The columns of a version 5 snapshot, when they differ from `columns`. */
+  readonly v5Columns?: ReadonlyArray<string>;
+  /** Rows that the schema seeds itself. An empty target already has them. */
+  readonly seedRows?: number;
 }
+
+const DRAFT_V5_COLUMNS = [
+  "draft_id",
+  "account_id",
+  "slug",
+  "title",
+  "latest_version",
+  "created_at",
+  "updated_at",
+  "deleted_at",
+  "disabled_at",
+  "favorited_at",
+  "doc",
+  "archived_at",
+  "kind",
+  "mime_type",
+  "size_bytes",
+  "sha256",
+  "provenance_agent",
+  "provenance_source",
+  "trashed_at",
+  "expires_at",
+  "auto_summary",
+  "transcript",
+  "media_meta_json",
+  "pipeline_status",
+  "pipeline_done",
+  "pipeline_total",
+] as const;
+
+/** The columns of `spec` in a snapshot of `schemaVersion`, or `undefined` when it has no such table. */
+const columnsFor = (spec: TableSpec, schemaVersion: number): ReadonlyArray<string> | undefined =>
+  schemaVersion < (spec.since ?? OLDEST_SCHEMA_VERSION)
+    ? undefined
+    : schemaVersion < 6 && spec.v5Columns !== undefined
+      ? spec.v5Columns
+      : spec.columns;
 
 /** Every table that holds data, in an order that keeps foreign keys valid on import. */
 export const SNAPSHOT_TABLES: ReadonlyArray<TableSpec> = [
@@ -40,33 +90,15 @@ export const SNAPSHOT_TABLES: ReadonlyArray<TableSpec> = [
   {
     name: "drafts",
     columns: [
-      "draft_id",
-      "account_id",
-      "slug",
-      "title",
-      "latest_version",
-      "created_at",
-      "updated_at",
-      "deleted_at",
-      "disabled_at",
-      "favorited_at",
-      "doc",
-      "archived_at",
-      "kind",
-      "mime_type",
-      "size_bytes",
-      "sha256",
-      "provenance_agent",
-      "provenance_source",
-      "trashed_at",
-      "expires_at",
-      "auto_summary",
-      "transcript",
-      "media_meta_json",
-      "pipeline_status",
-      "pipeline_done",
-      "pipeline_total",
+      ...DRAFT_V5_COLUMNS,
+      "artifact_type",
+      "type_layer",
+      "caps_json",
+      "folder",
+      "subs_json",
+      "revocation_epoch",
     ],
+    v5Columns: DRAFT_V5_COLUMNS,
     order: "rowid",
   },
   {
@@ -214,6 +246,54 @@ export const SNAPSHOT_TABLES: ReadonlyArray<TableSpec> = [
     order: "rowid",
   },
   { name: "asset_name_trigram", columns: ["draft_id", "filenames"], order: "rowid" },
+  {
+    name: "artifact_state",
+    columns: [
+      "draft_id",
+      "doc_seq",
+      "doc_count",
+      "doc_bytes",
+      "dirty_at",
+      "indexed_at",
+      "checkpoint_at",
+    ],
+    order: "draft_id",
+    since: 6,
+  },
+  {
+    name: "artifact_docs",
+    columns: ["draft_id", "path", "rev", "body", "size_bytes", "updated_by", "updated_at"],
+    order: "draft_id, path",
+    since: 6,
+  },
+  {
+    name: "artifact_search",
+    columns: ["draft_id", "path", "body"],
+    order: "rowid",
+    since: 6,
+  },
+  {
+    name: "artifact_events",
+    columns: ["seq", "draft_id", "kind", "path", "actor", "payload_json", "created_at"],
+    order: "seq",
+    since: 6,
+  },
+  { name: "artifact_meta", columns: ["key", "value"], order: "key", since: 6 },
+  {
+    name: "agent_machines",
+    columns: [
+      "machine_id",
+      "account_id",
+      "name",
+      "caps_json",
+      "token_expires_at",
+      "last_seen_at",
+      "created_at",
+    ],
+    order: "machine_id",
+    since: 6,
+  },
+  { name: "global_epochs", columns: ["name", "epoch"], order: "name", since: 6, seedRows: 1 },
 ];
 
 const CellSchema = Schema.Union([Schema.String, Schema.Number, Schema.Null]);
@@ -250,6 +330,8 @@ export const Snapshot = Schema.Struct({
   frozen: Schema.Boolean,
   manifest: Schema.Struct({
     tables: Schema.Record(Schema.String, Schema.Number),
+    /** SHA-256 of each table's columns and rows (version 6 and later). */
+    digests: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
     blobs: Schema.Array(BlobEntry),
   }),
   tables: Schema.Array(TableDump),
@@ -266,6 +348,10 @@ export interface TableParity {
   readonly table: string;
   readonly expected: number;
   readonly actual: number;
+  /** The digest that the manifest holds, or `null` for a snapshot with none. */
+  readonly expectedDigest: string | null;
+  /** The digest of the target's rows. `null` when the manifest has no digest to compare. */
+  readonly actualDigest: string | null;
   readonly ok: boolean;
 }
 
@@ -320,18 +406,19 @@ const readTable = (
   spec: TableSpec,
 ): Effect.Effect<typeof TableDump.Type, StorageError> =>
   Effect.gen(function* () {
+    const columns = spec.columns;
     const rows = yield* store.db.all<Record<string, unknown>>(
-      `SELECT ${spec.columns.join(", ")} FROM ${spec.name} ORDER BY ${spec.order}`,
+      `SELECT ${columns.join(", ")} FROM ${spec.name} ORDER BY ${spec.order}`,
     );
     const out = yield* Effect.forEach(rows, (row) =>
-      Effect.forEach(spec.columns, (column) => {
+      Effect.forEach(columns, (column) => {
         const cell = cellOf(row[column]);
         return cell === undefined
           ? Effect.fail(unavailable(`Table ${spec.name} has a value that a snapshot cannot hold.`))
           : Effect.succeed(cell);
       }),
     );
-    return { name: spec.name, columns: spec.columns, rows: out };
+    return { name: spec.name, columns, rows: out };
   });
 
 /** Store `currentObject` as a logical key, so a snapshot names no path of the source machine. */
@@ -357,6 +444,10 @@ const logicalDraftRows = (
     );
     return { ...table, rows };
   });
+
+/** SHA-256 of one table: canonical JSON of its name, columns and rows. */
+const tableDigest = (table: typeof TableDump.Type): string =>
+  sha256Text(fingerprintText([table.name, table.columns, table.rows]));
 
 export interface ExportOptions {
   /** Record whether the source is fenced read-only. */
@@ -402,6 +493,7 @@ export const exportSnapshot = (
       frozen: options.frozen,
       manifest: {
         tables: Object.fromEntries(tables.map((table) => [table.name, table.rows.length])),
+        digests: Object.fromEntries(tables.map((table) => [table.name, tableDigest(table)])),
         blobs: blobs.map(({ key, size, sha256 }) => ({ key, size, sha256 })),
       },
       tables,
@@ -430,7 +522,17 @@ const missingContent = (
     (parts) => parts.flat(),
   );
 
-/** Compare a target with a manifest: row counts per table, then every blob's size and SHA-256. */
+/** The target's table as a snapshot would hold it, so its digest is comparable with the source's. */
+const targetDigest = (store: StoreShape, spec: TableSpec): Effect.Effect<string, StorageError> =>
+  Effect.map(
+    Effect.flatMap(readTable(store, spec), (table) => logicalDraftRows(store, table)),
+    tableDigest,
+  );
+
+/**
+ * Compare a target with a manifest: row counts per table, the digest of every table that the
+ * manifest has one for, then every blob's size and SHA-256.
+ */
 export const verifyParity = (
   store: StoreShape,
   manifest: SnapshotManifest,
@@ -438,9 +540,19 @@ export const verifyParity = (
 ): Effect.Effect<ParityReceipt, StorageError> =>
   Effect.gen(function* () {
     const tables: Array<TableParity> = yield* Effect.forEach(SNAPSHOT_TABLES, (spec) =>
-      Effect.map(countOf(store, spec.name), (actual) => {
-        const expected = manifest.tables[spec.name] ?? 0;
-        return { table: spec.name, expected, actual, ok: expected === actual };
+      Effect.gen(function* () {
+        const actual = yield* countOf(store, spec.name);
+        const expected = manifest.tables[spec.name] ?? spec.seedRows ?? 0;
+        const expectedDigest = manifest.digests?.[spec.name] ?? null;
+        const actualDigest = expectedDigest === null ? null : yield* targetDigest(store, spec);
+        return {
+          table: spec.name,
+          expected,
+          actual,
+          expectedDigest,
+          actualDigest,
+          ok: expected === actual && expectedDigest === actualDigest,
+        };
       }),
     );
     const present = yield* store.blobs.list;
@@ -491,6 +603,13 @@ export const verifyParity = (
     };
   });
 
+/** The parity receipt of `target` against everything that `snapshot` says it holds. */
+export const computeParityReceipt = (
+  target: StoreShape,
+  snapshot: Pick<Snapshot, "manifest" | "contentBlobs">,
+): Effect.Effect<ParityReceipt, StorageError> =>
+  verifyParity(target, snapshot.manifest, snapshot.contentBlobs);
+
 const invalid = (message: string): InvalidInput => new InvalidInput({ message });
 
 /** The payload, checked against its own manifest. Returns each blob's bytes. */
@@ -504,9 +623,9 @@ const checkPayload = (
     if (snapshot.version !== SNAPSHOT_VERSION) {
       return yield* invalid(`Unsupported snapshot version ${snapshot.version}.`);
     }
-    if (snapshot.schemaVersion !== SCHEMA_VERSION) {
+    if (snapshot.schemaVersion < OLDEST_SCHEMA_VERSION || snapshot.schemaVersion > SCHEMA_VERSION) {
       return yield* invalid(
-        `Snapshot schema version ${snapshot.schemaVersion} does not match ${SCHEMA_VERSION}.`,
+        `Snapshot schema version ${snapshot.schemaVersion} is not ${OLDEST_SCHEMA_VERSION} to ${SCHEMA_VERSION}.`,
       );
     }
     const known = new Map(SNAPSHOT_TABLES.map((spec) => [spec.name, spec] as const));
@@ -517,14 +636,24 @@ const checkPayload = (
         return yield* invalid(`Snapshot table ${table.name} is not known or is repeated.`);
       }
       seen.add(table.name);
-      if (table.columns.join(",") !== spec.columns.join(",")) {
+      const columns = columnsFor(spec, snapshot.schemaVersion);
+      if (columns === undefined) {
+        return yield* invalid(
+          `Snapshot table ${table.name} is not in schema version ${snapshot.schemaVersion}.`,
+        );
+      }
+      if (table.columns.join(",") !== columns.join(",")) {
         return yield* invalid(`Snapshot table ${table.name} has unexpected columns.`);
       }
-      if (table.rows.some((row) => row.length !== spec.columns.length)) {
+      if (table.rows.some((row) => row.length !== columns.length)) {
         return yield* invalid(`Snapshot table ${table.name} has a short or long row.`);
       }
       if ((snapshot.manifest.tables[table.name] ?? 0) !== table.rows.length) {
         return yield* invalid(`Snapshot table ${table.name} does not match its manifest.`);
+      }
+      const digest = snapshot.manifest.digests?.[table.name];
+      if (digest !== undefined && digest !== tableDigest(table)) {
+        return yield* invalid(`Snapshot table ${table.name} does not match its digest.`);
       }
     }
     for (const [name, count] of Object.entries(snapshot.manifest.tables)) {
@@ -576,11 +705,16 @@ const checkPayload = (
     return out;
   });
 
+/** Insert the snapshot's own columns, so a column that it lacks takes the schema default. */
 const insertRows = (
   store: StoreShape,
   table: typeof TableDump.Type,
 ): Effect.Effect<void, StorageError> =>
   Effect.gen(function* () {
+    // A seeded table holds the schema's own rows in a fresh target: the snapshot's rows replace them.
+    if (SNAPSHOT_TABLES.some((spec) => spec.name === table.name && spec.seedRows !== undefined)) {
+      yield* store.db.run(`DELETE FROM ${table.name}`);
+    }
     const marks = table.columns.map(() => "?").join(", ");
     const sql = `INSERT INTO ${table.name} (${table.columns.join(", ")}) VALUES (${marks})`;
     for (const row of table.rows) {
@@ -617,10 +751,13 @@ const insertContentBlobs = (
     }
   });
 
-/** True when any snapshot table holds a row: the target has committed data. */
+/** True when any snapshot table holds a row that the schema did not seed: the target has committed data. */
 const hasRows = (store: StoreShape): Effect.Effect<boolean, StorageError> =>
   Effect.map(
-    Effect.forEach(SNAPSHOT_TABLES, (spec) => countOf(store, spec.name)),
+    Effect.forEach(
+      SNAPSHOT_TABLES.filter((spec) => spec.seedRows === undefined),
+      (spec) => countOf(store, spec.name),
+    ),
     (counts) => counts.some((count) => count > 0),
   );
 
@@ -699,7 +836,7 @@ const importChecked = (
     );
     // Point `currentObject` at the target's own refs; this also checks each object's SHA-256.
     yield* store.rebasePaths;
-    // A Node target gets `PRAGMA user_version = 5` again; a DO target keeps `schema_meta`.
+    // A Node target gets `PRAGMA user_version = 6` again; a DO target keeps `schema_meta`.
     yield* store.db.tx(writeUserVersion(store.db, SCHEMA_VERSION, store.versions));
-    return yield* verifyParity(store, snapshot.manifest, snapshot.contentBlobs);
+    return yield* computeParityReceipt(store, snapshot);
   });

@@ -90,7 +90,7 @@ const columnsOf = (file: string, table: string): ReadonlyArray<string> => {
 };
 
 describe("schema", () => {
-  it.effect("creates the v5 schema on an empty folder, with v1 to v4 identical to Python", () =>
+  it.effect("creates the v6 schema on an empty folder, with v1 to v4 identical to Python", () =>
     Effect.scoped(
       Effect.gen(function* () {
         yield* TestClock.setTime(FIXED_NOW);
@@ -109,14 +109,14 @@ describe("schema", () => {
             name,
           );
         }
-        assert.strictEqual(pragmaOf(file, "user_version"), 5);
+        assert.strictEqual(pragmaOf(file, "user_version"), 6);
         assert.strictEqual(pragmaOf(file, "journal_mode"), "wal");
         assert.isFalse(ours.some((row) => row.name === "effect_sql_migrations"));
       }),
     ),
   );
 
-  it.effect("holds the same v1 to v4 DDL as the Python migrations and adds v5", () =>
+  it.effect("holds the same v1 to v4 DDL as the Python migrations and adds v5 and v6", () =>
     Effect.sync(() => {
       const statements = golden("ddl").statements;
       assert.isObject(statements);
@@ -126,8 +126,9 @@ describe("schema", () => {
           .map(([version, list]) => [version, [...list]]),
       );
       assert.deepStrictEqual(statements, expected);
-      assert.strictEqual(SCHEMA_VERSION, 5);
+      assert.strictEqual(SCHEMA_VERSION, 6);
       assert.isAbove(SCHEMA_STATEMENTS[5]?.length ?? 0, 0);
+      assert.isAbove(SCHEMA_STATEMENTS[6]?.length ?? 0, 0);
     }),
   );
 
@@ -219,7 +220,7 @@ describe("schema", () => {
         before.exec("INSERT INTO accounts (account_id, name, doc) VALUES ('keep', 'Keep', '{}')");
         before.close();
         yield* openOnce(dir);
-        assert.strictEqual(pragmaOf(file, "user_version"), 5);
+        assert.strictEqual(pragmaOf(file, "user_version"), 6);
         const names = schemaOf(file).map((row) => row.name);
         assert.isTrue(names.includes("draft_tags"));
         assert.isTrue(names.includes("content_blobs"));
@@ -233,7 +234,7 @@ describe("schema", () => {
           1,
         );
         after.close();
-        // A fresh v5 database and a migrated one have the same schema.
+        // A fresh v6 database and a migrated one have the same schema.
         const fresh = join(dir, "fresh");
         yield* openOnce(fresh);
         assert.deepStrictEqual(schemaOf(file), schemaOf(join(fresh, "pressbed.db")));
@@ -247,9 +248,9 @@ describe("schema", () => {
         yield* TestClock.setTime(FIXED_NOW);
         const dir = yield* tempDir;
         const file = join(dir, "pressbed.db");
-        oldDatabase(file, 5);
+        oldDatabase(file, 6);
         const future = new DatabaseSync(file);
-        future.exec("PRAGMA user_version = 6");
+        future.exec("PRAGMA user_version = 7");
         future.close();
         const failure = yield* Effect.flip(openOnce(dir));
         assert.isTrue(Predicate.isTagged(failure, "StorageError"));
@@ -257,7 +258,7 @@ describe("schema", () => {
           failure.message,
           "Metadata database was written by a newer Pressbed version.",
         );
-        assert.strictEqual(pragmaOf(file, "user_version"), 6);
+        assert.strictEqual(pragmaOf(file, "user_version"), 7);
       }),
     ),
   );
@@ -274,7 +275,7 @@ describe("schema", () => {
         yield* openOnce(dir);
         assert.isTrue(existsSync(join(dir, "tailplan.db")));
         assert.isFalse(existsSync(join(dir, "pressbed.db")));
-        assert.strictEqual(pragmaOf(join(dir, "tailplan.db"), "user_version"), 5);
+        assert.strictEqual(pragmaOf(join(dir, "tailplan.db"), "user_version"), 6);
       }),
     ),
   );
@@ -307,10 +308,10 @@ describe("schema", () => {
           assert.strictEqual(keys?.foreign_keys, 1);
           assert.strictEqual(timeout?.timeout, 5000);
           assert.strictEqual(mode?.journal_mode, "wal");
-          assert.strictEqual(yield* readUserVersion(db), 5);
+          assert.strictEqual(yield* readUserVersion(db), 6);
           // A second prepare is a no-op.
           yield* prepareDatabase(db);
-          assert.strictEqual(yield* readUserVersion(db), 5);
+          assert.strictEqual(yield* readUserVersion(db), 6);
         }).pipe(Effect.provide(Layer.fresh(sqlite)));
       }),
     ),

@@ -56,7 +56,7 @@ export const VISIBILITIES = ["private", "workspace", "authenticated", "link"] as
 export const INSTANCE_ROLES = ["admin", "auditor"] as const;
 export const WORKSPACE_ROLES = ["viewer", "editor", "admin"] as const;
 export const GRANT_TYPES = ["email", "group", "workspace", "tailscale_login"] as const;
-export const GRANT_ROLES = ["viewer", "editor"] as const;
+export const GRANT_ROLES = ["viewer", "commenter", "interactor", "editor"] as const;
 export const AUTH_MODES = ["api_key", "tailscale", "oidc"] as const;
 export const VIEWER_AUTH_MODES = ["network", "per-draft", "session"] as const;
 

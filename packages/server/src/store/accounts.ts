@@ -171,8 +171,11 @@ interface KeyRow {
   readonly doc: string;
 }
 
-/** What a key may do: read drafts (`ro`), use the owner API (`rw`) or feed the ingest queue (`worker`). */
-export const KEY_SCOPES = ["ro", "rw", "worker"] as const;
+/**
+ * What a key may do: read drafts (`ro`), use the owner API (`rw`), feed the ingest queue (`worker`)
+ * or act as an agent machine (`node`).
+ */
+export const KEY_SCOPES = ["ro", "rw", "worker", "node"] as const;
 export type KeyScope = (typeof KEY_SCOPES)[number];
 
 export const isKeyScope = (value: unknown): value is KeyScope =>
@@ -224,7 +227,8 @@ export const authenticate = (
         apiKeyId: row.key_id,
         apiKeyName: key["name"],
         apiKeyExpiresAt: key["expiresAt"] ?? null,
-        apiKeyScope: isKeyScope(row.scope) ? row.scope : "rw",
+        // An unknown stored scope stays as it is, and `scopeAllows` refuses it.
+        apiKeyScope: row.scope,
       };
     }
     return undefined;
@@ -289,7 +293,7 @@ export const createKey = (
 ): Effect.Effect<Doc, StorageError | NotFoundError | InvalidInput> =>
   isKeyScope(scope)
     ? db.tx(createKeyRow(db, accountId, name, ttlSeconds, scope))
-    : Effect.fail(new InvalidInput({ message: "Key scope must be ro, rw or worker." }));
+    : Effect.fail(new InvalidInput({ message: "Key scope must be ro, rw, worker or node." }));
 
 /** Live keys of one account, newest first (`list_keys`). */
 export const listKeys = (db: Db, accountId: string): Effect.Effect<Array<Doc>, StorageError> =>

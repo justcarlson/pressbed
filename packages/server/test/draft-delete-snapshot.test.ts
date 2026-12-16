@@ -32,16 +32,20 @@ const run = (dir: string, text: string, params: ReadonlyArray<string | number> =
 interface EventRow {
   readonly kind: string;
   readonly payload_json: string | null;
+  readonly created_at: number;
 }
 
 const events = (dir: string, draftId: string) =>
   Effect.sync(() => {
     const db = new DatabaseSync(join(dir, "data", "pressbed.db"));
     const rows: ReadonlyArray<EventRow> = db
-      .prepare("SELECT kind, payload_json FROM artifact_events WHERE draft_id = ? ORDER BY seq")
+      .prepare(
+        "SELECT kind, payload_json, created_at FROM artifact_events WHERE draft_id = ? ORDER BY seq",
+      )
       .all(draftId)
       .map((row) => ({
         kind: String(row["kind"]),
+        created_at: Number(row["created_at"]),
         payload_json: row["payload_json"] === null ? null : String(row["payload_json"]),
       }));
     const left = Number(
@@ -107,6 +111,8 @@ const decodeSnapshot = Schema.decodeUnknownSync(Schema.fromJsonString(Snapshot))
 
 const checkSnapshot = (row: EventRow | undefined, id: string) => {
   assert.strictEqual(row?.kind, "draft.delete");
+  // `logEvent` writes Unix milliseconds; seconds would age out of the retention trim at once.
+  assert.isAbove(row?.created_at ?? 0, 1_000_000_000_000);
   const { was } = decodeSnapshot(row?.payload_json ?? "");
   assert.strictEqual(was.draftId, id);
   assert.strictEqual(was.accountId, "local");

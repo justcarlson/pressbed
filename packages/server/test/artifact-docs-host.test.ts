@@ -5,10 +5,20 @@
  */
 /* oxlint-disable typescript/no-explicit-any -- capability results are read loosely in a test */
 import { assert, describe, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import type { HostEnv } from "../src/cartridges.ts";
 import { AuthConfig, RBACPolicy } from "../src/store/rbac.ts";
 import { caller, inRig, runWith } from "./support/host-rig.ts";
+
+const Snapshot = Schema.fromJsonString(
+  Schema.Struct({
+    was: Schema.Struct({
+      draftId: Schema.String,
+      grants: Schema.Array(Schema.Struct({ value: Schema.String })),
+    }),
+  }),
+);
+const decodeSnapshot = Schema.decodeUnknownSync(Snapshot);
 
 describe("artifact cartridge host", () => {
   it.effect("creates, reads, lists and commits with an optimistic base", () =>
@@ -290,6 +300,34 @@ describe("artifact cartridge host", () => {
           );
         }),
       ),
+  );
+
+  it.effect("keeps the draft.delete grant snapshot when an artifact is deleted", () =>
+    inRig((rig) =>
+      Effect.gen(function* () {
+        const id = yield* rig.create();
+        yield* rig.ok(rig.owner, "artifact_doc_put", { ref: id, path: "todo/list", data: [] });
+        const gone = yield* rig.ok(rig.owner, "artifact_delete", { ref: id });
+        assert.isTrue(gone.deleted);
+        const events = yield* rig.rows(
+          "SELECT kind, payload_json, created_at FROM artifact_events WHERE draft_id = ?",
+          [id],
+        );
+        assert.deepEqual(
+          events.map((event) => event.kind),
+          ["draft.delete"],
+        );
+        assert.isAbove(Number(events[0]?.created_at), 1_000_000_000_000);
+        const { was } = decodeSnapshot(String(events[0]?.payload_json));
+        assert.strictEqual(was.draftId, id);
+        assert.deepEqual(was.grants.map((grant: any) => grant.value).sort(), [
+          "commenter@example.test",
+          "editor@example.test",
+          "interactor@example.test",
+          "viewer@example.test",
+        ]);
+      }),
+    ),
   );
 
   it.effect("holds a document to 1 MiB", () =>

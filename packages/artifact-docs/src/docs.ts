@@ -111,6 +111,19 @@ const authorize = (access: Access, doc: DocPath, mode: "read" | "write", caller:
 };
 
 /**
+ * A chat is its owner's alone, as `@pressbed/agent-chat` enforces it: an agent thread or a turn
+ * token never reads one through the generic capabilities, and any other caller reads only a chat
+ * it owns. A body that does not name its owner is unreadable.
+ */
+const mayReadChat = (caller: Caller, body: string): boolean => {
+  if (caller.scope === "turn" || caller.thread !== undefined) {
+    return false;
+  }
+  const value = bodyValue(body);
+  return isRecord(value) && value["owner"] === caller.principal;
+};
+
+/**
  * Comments and chats carry a hash chain and an owner rule that only their own cartridges check, so
  * the generic document capabilities never write or delete them.
  */
@@ -244,6 +257,9 @@ export const docGet = Effect.fn("artifact.doc.get")(function* docGet(input: {
   if (row === undefined) {
     return yield* new ArtifactNotFound({ message: "Document not found." });
   }
+  if (doc.kind === "chat" && !mayReadChat(host.caller, row.body)) {
+    return yield* new ArtifactForbidden({ message: "Chats belong to the artifact's owner." });
+  }
   return {
     doc: {
       ...docMeta(row.path, row.rev, row.size_bytes, row.updated_by, row.updated_at),
@@ -262,8 +278,9 @@ export const docList = Effect.fn("artifact.doc.list")(function* docList(input: {
   const prefix = input.prefix ?? "";
   const limit = Math.min(Math.max(input.limit ?? DEFAULT_LIST_LIMIT, 1), MAX_LIST_LIMIT);
   const id = access.artifact.id;
-  const rows = yield* host.sql.all<Omit<DocRow, "body">>(
-    `SELECT path, rev, size_bytes, updated_by, updated_at FROM artifact_docs
+  const rows = yield* host.sql.all<Omit<DocRow, "body"> & { readonly body: string | null }>(
+    `SELECT path, rev, size_bytes, updated_by, updated_at, CASE WHEN substr(path, 1, 7) = '_chats/' THEN body END AS body
+     FROM artifact_docs
      WHERE draft_id = ? AND substr(path, 1, ?) = ? ORDER BY path`,
     [id, prefix.length, prefix],
   );
@@ -274,6 +291,9 @@ export const docList = Effect.fn("artifact.doc.list")(function* docList(input: {
       return false;
     }
     const rule = ruleFor(parsed.value);
+    if (parsed.value.kind === "chat" && !mayReadChat(host.caller, row.body ?? "")) {
+      return false;
+    }
     return (
       can(access, rule.read) && (!rule.ownOnly || parsed.value.principal === host.caller.principal)
     );

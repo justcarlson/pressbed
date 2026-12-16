@@ -186,6 +186,7 @@ const readInput = (
     if (route.method === "GET" || route.method === "DELETE") {
       return { ...fromQuery, ...ifMatch, ...params };
     }
+    // A write takes its payload from the JSON body alone: a query string is a link a page can forge.
     const raw = yield* readLargeBody(ctx, {
       allowEmpty: true,
       ...(isDocWrite(contract.name) ? { maxBytes: MAX_DOC_BODY_BYTES } : {}),
@@ -197,12 +198,12 @@ const readInput = (
       return yield* failJson(400, "Request body must be valid UTF-8 JSON.");
     }
     if (isDocWrite(contract.name)) {
-      return { ...fromQuery, ...ifMatch, data: parsed.value, ...params };
+      return { ...ifMatch, data: parsed.value, ...params };
     }
     if (parsed.value !== undefined && !isRecord(parsed.value)) {
       return yield* failJson(400, "JSON payload must be an object.");
     }
-    return { ...fromQuery, ...ifMatch, ...parsed.value, ...params };
+    return { ...ifMatch, ...parsed.value, ...params };
   });
 
 const throttle = (ctx: Ctx, accountId: string, method: string): Effect.Effect<void, Early> =>

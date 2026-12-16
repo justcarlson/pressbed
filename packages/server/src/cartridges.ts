@@ -672,6 +672,32 @@ const purgeFor = (db: Db): RowPurge => {
           return rows.map((row) => row.sha256);
         })
       : Effect.succeed<ReadonlyArray<string>>([]);
+  // Documents a purge removes were counted in `artifact_state`: find their drafts first, then
+  // recount those drafts from what is left, so the quota and the listing stay true.
+  const draftsOf = (table: string, column: string, where: string, params: ReadonlyArray<string>) =>
+    table === "artifact_docs" && column === "path"
+      ? Effect.gen(function* () {
+          const rows = yield* Effect.orDie(
+            db.all<{ readonly draft_id: string }>(
+              `SELECT DISTINCT draft_id FROM artifact_docs WHERE ${column} ${where}`,
+              params,
+            ),
+          );
+          return rows.map((row) => row.draft_id);
+        })
+      : Effect.succeed<ReadonlyArray<string>>([]);
+  const recount = (draftId: string) =>
+    Effect.orDie(
+      db.run(
+        `UPDATE artifact_state SET
+           doc_seq = doc_seq + 1,
+           doc_count = (SELECT COUNT(*) FROM artifact_docs WHERE draft_id = artifact_state.draft_id),
+           doc_bytes = (SELECT COALESCE(SUM(size_bytes), 0) FROM artifact_docs
+                        WHERE draft_id = artifact_state.draft_id)
+         WHERE draft_id = ?`,
+        [draftId],
+      ),
+    );
   const withRefresh = (
     table: string,
     column: string,
@@ -680,10 +706,12 @@ const purgeFor = (db: Db): RowPurge => {
   ) =>
     Effect.gen(function* () {
       const shas = yield* sensitiveSha(table, column, where, params);
+      const drafts = yield* draftsOf(table, column, where, params);
       const removed = yield* run(`DELETE FROM ${table} WHERE ${column} ${where}`, params);
       yield* Effect.forEach(shas, (sha256) => Effect.orDie(refreshRefCount(db, sha256)), {
         discard: true,
       });
+      yield* Effect.forEach(drafts, recount, { discard: true });
       return removed;
     });
   const like = (prefix: string): string =>

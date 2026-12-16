@@ -796,7 +796,8 @@ const recordDeletion = (db: Db, draftId: string): Effect.Effect<void, StorageErr
       return;
     }
     const grants = yield* listGrants(db, draftId);
-    const now = yield* nowSeconds;
+    // `artifact_events.created_at` is Unix milliseconds, as `logEvent` writes it.
+    const now = yield* Clock.currentTimeMillis;
     yield* db.run(
       "INSERT INTO artifact_events (draft_id, kind, path, actor, payload_json, created_at)" +
         " VALUES (?, 'draft.delete', NULL, NULL, ?, ?)",

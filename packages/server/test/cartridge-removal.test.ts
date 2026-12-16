@@ -186,21 +186,54 @@ describe("artifact cartridge removal", () => {
               Effect.orDie,
               Effect.map((rows) => Number(rows[0]?.n ?? 0)),
             );
+        yield* call(env, "artifact_doc_put", { ref, path: "todo/list", data: { items: [] } });
+        // The quota counters must name what is stored, so a destroy that drops rows recounts them.
+        const counted = () =>
+          Effect.gen(function* () {
+            const state = yield* env.store.db
+              .get<{
+                readonly doc_count: number | bigint;
+                readonly doc_bytes: number | bigint;
+              }>("SELECT doc_count, doc_bytes FROM artifact_state WHERE draft_id = ?", [ref])
+              .pipe(Effect.orDie);
+            const actual = yield* env.store.db
+              .get<{
+                readonly n: number | bigint;
+                readonly bytes: number | bigint;
+              }>(
+                "SELECT COUNT(*) AS n, COALESCE(SUM(size_bytes), 0) AS bytes FROM artifact_docs WHERE draft_id = ?",
+                [ref],
+              )
+              .pipe(Effect.orDie);
+            return {
+              state: { count: Number(state?.doc_count), bytes: Number(state?.doc_bytes) },
+              actual: { count: Number(actual?.n), bytes: Number(actual?.bytes) },
+            };
+          });
         const total = yield* count(env, "artifact_docs");
         assert.strictEqual(yield* paths("_comments/"), 1);
         assert.strictEqual(yield* paths("_chats/"), 1);
+        const before = yield* counted();
+        assert.deepEqual(before.state, before.actual);
         for (const disposition of ["enabled", "disabled", "removed"] as const) {
           yield* destroyCartridgeOf(env, commentsCartridge(disposition));
           yield* destroyCartridgeOf(env, agentChatCartridge(disposition));
         }
         assert.strictEqual(yield* count(env, "artifact_docs"), total);
+        assert.deepEqual((yield* counted()).state, before.state);
         yield* destroyCartridgeOf(env, commentsCartridge("destroyed"));
         assert.strictEqual(yield* paths("_comments/"), 0);
         assert.strictEqual(yield* paths("_chats/"), 1);
         assert.strictEqual(yield* count(env, "artifact_docs"), total - 1);
+        const afterComments = yield* counted();
+        assert.strictEqual(afterComments.actual.count, before.actual.count - 1);
+        assert.deepEqual(afterComments.state, afterComments.actual);
         yield* destroyCartridgeOf(env, agentChatCartridge("destroyed"));
         assert.strictEqual(yield* paths("_chats/"), 0);
         assert.strictEqual(yield* count(env, "artifact_docs"), total - 2);
+        const afterChats = yield* counted();
+        assert.strictEqual(afterChats.actual.count, before.actual.count - 2);
+        assert.deepEqual(afterChats.state, afterChats.actual);
         const tables = yield* env.store.db
           .all<{ readonly name: string }>(
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",

@@ -134,6 +134,60 @@ describe("requireMutation", () => {
       }),
     );
 
+    it.effect(
+      "refuses a non-JSON type on an empty body and never reads a write from the query",
+      () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const id = yield* create(server);
+          const session = yield* signIn(server);
+          const good = browser(server, session);
+          const forged = yield* api(server, `/api/a/${id}/comments?text=injected`, {
+            token: null,
+            body: "",
+            headers: { ...good, "Content-Type": "text/plain" },
+          });
+          assert.strictEqual(forged.status, 415, JSON.stringify(forged.body));
+          const bare = yield* api(server, `/api/a/${id}/comments?text=injected`, {
+            token: null,
+            json: {},
+            headers: good,
+          });
+          assert.strictEqual(bare.status, 400, "the query supplies no payload field");
+          const keyed = yield* api(server, `/api/a/${id}/comments?text=injected`, { body: "" });
+          assert.strictEqual(keyed.status, 400, "a key's write reads no query either");
+          assert.strictEqual(yield* commentCount(server, id), 0, "nothing was written");
+        }),
+    );
+
+    it.effect(
+      "pins the Host of a session write with no base URL, and ignores X-Forwarded-Host",
+      () =>
+        Effect.gen(function* () {
+          const server = yield* Server;
+          const id = yield* create(server);
+          const session = yield* signIn(server);
+          const good = browser(server, session);
+          const spoofed = yield* api(server, `/api/a/${id}/comments`, {
+            token: null,
+            json: { text: "spoofed" },
+            headers: { ...good, Host: "evil.example.test" },
+          });
+          assert.strictEqual(spoofed.status, 421, JSON.stringify(spoofed.body));
+          const forwarded = yield* api(server, `/api/a/${id}/comments`, {
+            token: null,
+            json: { text: "forwarded" },
+            headers: {
+              ...good,
+              Host: "evil.example.test",
+              "X-Forwarded-Host": `127.0.0.1:${server.port}`,
+            },
+          });
+          assert.strictEqual(forwarded.status, 421, "a direct caller cannot name its own host");
+          assert.strictEqual(yield* commentCount(server, id), 0, "nothing was written");
+        }),
+    );
+
     it.effect("gates every write verb, and leaves a read alone", () =>
       Effect.gen(function* () {
         const server = yield* Server;

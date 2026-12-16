@@ -7,12 +7,13 @@
  * A browser session needs every one of these, so a stolen cookie or a cross-site form never
  * writes:
  *
- * - a `Host` that names this server (`421` when it does not, if a base URL is configured);
+ * - a `Host` that names this server (`421` when it does not; `X-Forwarded-Host` counts only from
+ *   a trusted loopback proxy);
  * - `X-Pressbed: 1`, a header a plain HTML form cannot send;
  * - `Sec-Fetch-Site: same-origin`;
  * - an `Origin` that equals the request origin (a missing or foreign one is refused);
  * - an `X-CSRF-Token` that matches the signed session;
- * - `Content-Type: application/json` when the request has a body (`415` otherwise).
+ * - `Content-Type: application/json` when the request has a body or names a type (`415` otherwise).
  *
  * A passive Tailscale identity is a read-only header identity and never mutates.
  */
@@ -39,38 +40,29 @@ const authorityOf = (url: string): string | undefined => {
 };
 
 /**
- * The hosts this server answers to. With no configured base URL there is nothing to compare, so
- * the check is off (`undefined`); a deployment that sets one gets the `421` guard.
+ * The hosts this server answers to: the configured base URL, the origin of this request's own base
+ * URL (derived on a trusted proxy, else the bound address) and the bound address. The set is never
+ * empty, so a browser write always meets the `421` guard, with or without `--base-url`.
  */
-const expectedHosts = (ctx: Ctx): ReadonlySet<string> | undefined => {
+const expectedHosts = (ctx: Ctx): ReadonlySet<string> => {
   const { config } = ctx.shared;
   const hosts = new Set<string>();
-  if (config.baseUrl !== "") {
-    const configured = authorityOf(config.baseUrl);
-    if (configured !== undefined) {
-      hosts.add(configured);
+  for (const url of [config.baseUrl, ctx.baseUrl, ctx.listener.baseUrl ?? ""]) {
+    const authority = authorityOf(url);
+    if (authority !== undefined) {
+      hosts.add(authority);
     }
-  }
-  if (config.autoBaseUrl) {
-    const derived = authorityOf(ctx.baseUrl);
-    if (derived !== undefined) {
-      hosts.add(derived);
-    }
-  }
-  if (hosts.size === 0) {
-    return undefined;
-  }
-  // The bound address stays reachable for a direct caller and the local health check.
-  const bound = authorityOf(ctx.listener.baseUrl ?? "");
-  if (bound !== undefined) {
-    hosts.add(bound);
   }
   return hosts;
 };
 
-/** The host the client asked for. A loopback proxy may carry it in `X-Forwarded-Host`. */
+/**
+ * The host the client asked for. Only a loopback proxy that is trusted to forward may carry it in
+ * `X-Forwarded-Host`; a direct caller cannot pick its own host that way.
+ */
 const requestedHost = (ctx: Ctx): string | undefined => {
-  const forwarded = ctx.fromLoopback ? ctx.header("X-Forwarded-Host") : undefined;
+  const forwarded =
+    ctx.fromLoopback && ctx.listener.trustTailscale ? ctx.header("X-Forwarded-Host") : undefined;
   const value = (forwarded ?? ctx.header("Host"))?.trim().toLowerCase();
   return value === undefined || value === "" ? undefined : value;
 };
@@ -85,12 +77,9 @@ const hasBody = (ctx: Ctx): boolean => {
 
 const browserGate = (ctx: Ctx): Effect.Effect<void, Early> =>
   Effect.gen(function* () {
-    const hosts = expectedHosts(ctx);
-    if (hosts !== undefined) {
-      const host = requestedHost(ctx);
-      if (host === undefined || !hosts.has(host)) {
-        return yield* failJson(421, "This request names a host that this server does not serve.");
-      }
+    const host = requestedHost(ctx);
+    if (host === undefined || !expectedHosts(ctx).has(host)) {
+      return yield* failJson(421, "This request names a host that this server does not serve.");
     }
     if (ctx.header("X-Pressbed") !== "1") {
       return yield* failJson(403, "A browser write needs the X-Pressbed: 1 header.");
@@ -102,7 +91,10 @@ const browserGate = (ctx: Ctx): Effect.Effect<void, Early> =>
     if (origin === undefined || origin === "" || origin !== urlOrigin(ctx.baseUrl)) {
       return yield* failJson(403, "A browser write needs an Origin that matches this server.");
     }
-    if (hasBody(ctx) && !JSON_TYPE_RE.test(ctx.header("Content-Type") ?? "")) {
+    // A body needs a JSON type, and so does any request that names a type: a form or text type is
+    // refused even when the body is empty, because a plain form can send it cross-site.
+    const contentType = ctx.header("Content-Type");
+    if (contentType === undefined ? hasBody(ctx) : !JSON_TYPE_RE.test(contentType)) {
       return yield* failJson(415, "A browser write must send Content-Type: application/json.");
     }
   });

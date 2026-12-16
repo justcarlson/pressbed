@@ -68568,7 +68568,9 @@ var artifactDelete = Effect_exports.fn("artifact.delete")(function* artifactDele
   const id3 = access3.artifact.id;
   yield* host.registry.remove(id3);
   yield* host.sql.run("DELETE FROM artifact_search WHERE draft_id = ?", [id3]);
-  yield* host.sql.run("DELETE FROM artifact_events WHERE draft_id = ?", [id3]);
+  yield* host.sql.run("DELETE FROM artifact_events WHERE draft_id = ? AND kind <> 'draft.delete'", [
+    id3
+  ]);
   return { deleted: true };
 });
 
@@ -68902,6 +68904,13 @@ var authorize = (access3, doc, mode, caller) => {
   }
   return Effect_exports.void;
 };
+var mayReadChat = (caller, body) => {
+  if (caller.scope === "turn" || caller.thread !== void 0) {
+    return false;
+  }
+  const value3 = bodyValue(body);
+  return isRecord2(value3) && value3["owner"] === caller.principal;
+};
 var refuseSystem = (doc) => doc.kind === "comment" || doc.kind === "chat" ? Effect_exports.fail(
   new ArtifactForbidden({
     message: "Comments and chats are written through their own capabilities."
@@ -68991,6 +69000,9 @@ var docGet = Effect_exports.fn("artifact.doc.get")(function* docGet2(input) {
   if (row === void 0) {
     return yield* new ArtifactNotFound({ message: "Document not found." });
   }
+  if (doc.kind === "chat" && !mayReadChat(host.caller, row.body)) {
+    return yield* new ArtifactForbidden({ message: "Chats belong to the artifact's owner." });
+  }
   return {
     doc: {
       ...docMeta(row.path, row.rev, row.size_bytes, row.updated_by, row.updated_at),
@@ -69005,7 +69017,8 @@ var docList = Effect_exports.fn("artifact.doc.list")(function* docList2(input) {
   const limit = Math.min(Math.max(input.limit ?? DEFAULT_LIST_LIMIT, 1), MAX_LIST_LIMIT);
   const id3 = access3.artifact.id;
   const rows = yield* host.sql.all(
-    `SELECT path, rev, size_bytes, updated_by, updated_at FROM artifact_docs
+    `SELECT path, rev, size_bytes, updated_by, updated_at, CASE WHEN substr(path, 1, 7) = '_chats/' THEN body END AS body
+     FROM artifact_docs
      WHERE draft_id = ? AND substr(path, 1, ?) = ? ORDER BY path`,
     [id3, prefix.length, prefix]
   );
@@ -69016,6 +69029,9 @@ var docList = Effect_exports.fn("artifact.doc.list")(function* docList2(input) {
       return false;
     }
     const rule2 = ruleFor(parsed.value);
+    if (parsed.value.kind === "chat" && !mayReadChat(host.caller, row.body ?? "")) {
+      return false;
+    }
     return can(access3, rule2.read) && (!rule2.ownOnly || parsed.value.principal === host.caller.principal);
   });
   return {

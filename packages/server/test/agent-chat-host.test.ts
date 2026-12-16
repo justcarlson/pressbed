@@ -254,6 +254,70 @@ describe("agent-chat cartridge host", () => {
     ),
   );
 
+  it.effect("keeps chats out of the generic document reads of a turn token or a thread", () =>
+    inRig((rig) =>
+      Effect.gen(function* () {
+        const id = yield* rig.create();
+        const first = yield* rig.ok(rig.owner, "chat_create", {
+          ref: id,
+          host: "box",
+          title: "A",
+          text: "secret-a",
+        });
+        const second = yield* rig.ok(rig.owner, "chat_create", {
+          ref: id,
+          host: "box",
+          title: "B",
+          text: "secret-b",
+        });
+        yield* rig.ok(node(rig.owner), "chat_reply", {
+          ref: id,
+          sid: first.chat.sid,
+          thread: "thread-1",
+        });
+        const turn = agent(rig.owner, id, "thread-1");
+        const threadless: HostCaller = { ...rig.owner, scope: "turn", boundDraftId: id };
+        for (const who of [turn, threadless]) {
+          for (const sid of [first.chat.sid, second.chat.sid]) {
+            const got = yield* rig.run(who, "artifact_doc_get", { ref: id, path: `_chats/${sid}` });
+            assert.isFalse(got.ok, `${who.thread ?? "no thread"} ${sid}`);
+            assert.strictEqual(got.status, 403);
+            assert.notInclude(JSON.stringify(got.body ?? ""), "secret");
+          }
+          for (const prefix of ["_chats/", "_", ""]) {
+            const listed = yield* rig.ok(who, "artifact_doc_list", { ref: id, prefix });
+            assert.deepEqual(
+              listed.docs.filter((doc: any) => doc.path.startsWith("_chats/")),
+              [],
+              `prefix "${prefix}"`,
+            );
+          }
+        }
+        // The owner still reads their own chats this way, and a chat naming another owner stays shut.
+        const mine = yield* rig.ok(rig.owner, "artifact_doc_get", {
+          ref: id,
+          path: `_chats/${first.chat.sid}`,
+        });
+        assert.strictEqual(mine.doc.data.owner, "local");
+        yield* rig.exec(
+          "INSERT INTO artifact_docs (draft_id, path, rev, body, size_bytes, updated_by, updated_at)" +
+            " VALUES (?, '_chats/foreign', 1, ?, 40, 'someone', '2026-01-01T00:00:00Z')",
+          [id, JSON.stringify({ host: "box", owner: "someone", title: "x", agent: "", msgs: [] })],
+        );
+        const foreign = yield* rig.run(rig.owner, "artifact_doc_get", {
+          ref: id,
+          path: "_chats/foreign",
+        });
+        assert.strictEqual(foreign.status, 403);
+        const own = yield* rig.ok(rig.owner, "artifact_doc_list", { ref: id, prefix: "_chats/" });
+        assert.deepEqual(
+          own.docs.map((doc: any) => doc.path).sort(),
+          [`_chats/${first.chat.sid}`, `_chats/${second.chat.sid}`].sort(),
+        );
+      }),
+    ),
+  );
+
   it.effect("keeps a read-only key from writing", () =>
     inRig((rig) =>
       Effect.gen(function* () {

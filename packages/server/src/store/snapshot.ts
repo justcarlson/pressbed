@@ -661,6 +661,25 @@ const checkPayload = (
         return yield* invalid(`Snapshot table ${name} is in its manifest but missing.`);
       }
     }
+    if (snapshot.schemaVersion >= 6) {
+      // A v6 snapshot must carry a digest for every table, and none for a table that is not known.
+      const digests = snapshot.manifest.digests;
+      if (digests === undefined) {
+        return yield* invalid("Snapshot has no table digests.");
+      }
+      const unknownDigest = Object.keys(digests).find((name) => !known.has(name));
+      if (unknownDigest !== undefined) {
+        return yield* invalid(`Snapshot digest names unknown table ${unknownDigest}.`);
+      }
+      for (const spec of SNAPSHOT_TABLES) {
+        const columns = columnsFor(spec, snapshot.schemaVersion) ?? spec.columns;
+        const dumped = snapshot.tables.find((table) => table.name === spec.name);
+        const table = dumped ?? { name: spec.name, columns: [...columns], rows: [] };
+        if (digests[spec.name] !== tableDigest(table)) {
+          return yield* invalid(`Snapshot table ${spec.name} does not match its digest.`);
+        }
+      }
+    }
     const contentHashes = new Set(snapshot.contentBlobs.map((blob) => blob.sha256));
     if (
       contentHashes.size !== snapshot.contentBlobs.length ||

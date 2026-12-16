@@ -139,6 +139,46 @@ describe("scopeAllows", () => {
     ]);
   });
 
+  it("refuses a path that a later decode could turn into another route", () => {
+    const tricks = [
+      "/api/a/abc/d/_comments/..",
+      "/api/a/abc/d/_comments/.",
+      "/api/a/abc/d/_comments/%2e%2e",
+      "/api/a/abc/d/_comments/%2E%2E",
+      "/api/a/abc/d/_comments/%2e%2e%2f_settings",
+      "/api/a/abc/d/_comments/c1%2fextra",
+      "/api/a/abc/d/_comments/c1%2Fextra",
+      "/api/a/abc/d/_comments/c1%5cextra",
+      "/api/a/abc/d/_comments/c1%00",
+      "/api/a/abc/d/_comments/%ff",
+      "/api/a/abc/d/_comments/%c0%af",
+      "/api/a/abc/d//_comments/c1",
+      "/api/a/abc/d/_comments/c1\\x",
+      "/api/a/../drafts",
+      "/api/a/%2e%2e/drafts",
+      "/api/drafts/../ingest/claim",
+      "/api/drafts/%2e%2e/ingest/claim",
+      "/api/ingest/./claim",
+      "/api//drafts",
+      "api/drafts",
+      "",
+    ];
+    for (const path of tricks) {
+      for (const scope of ["node", "ro", "rw", "worker"]) {
+        for (const method of ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]) {
+          assert.isFalse(scopeAllows(scope, method, path), `${scope} ${method} ${path}`);
+        }
+      }
+    }
+  });
+
+  it("still allows an encoded id that stays one segment", () => {
+    assert.isTrue(scopeAllows("node", "PUT", "/api/a/abc/d/_comments/c%201"));
+    assert.isTrue(scopeAllows("rw", "GET", "/api/drafts/a%2Db"));
+    assert.isTrue(scopeAllows("ro", "GET", "/d/caf%C3%A9"));
+    assert.isTrue(scopeAllows("worker", "POST", "/api/ingest/claim"));
+  });
+
   it("fails closed for an unknown, empty or mis-cased scope", () => {
     assert.isFalse(scopeAllows("admin", "GET", "/api/me"));
     for (const scope of ["", "admin", "RW", "Ro", "root", "node ", "read"]) {

@@ -18,6 +18,8 @@
  * key goes through one table. The browser sign-in is not in the table: it takes `rw` keys only.
  */
 
+import { unquoteStrict } from "@pressbed/themes/pyurl";
+
 const under = (path: string, prefix: string): boolean =>
   path === prefix || path.startsWith(`${prefix}/`);
 
@@ -76,8 +78,36 @@ const nodeAllows = (method: string, path: string): boolean =>
   (method === "POST" && (path === "/api/machines/heartbeat" || turnTokenPath(path))) ||
   (isWrite(method) && (artifactDocPath(path, "_comments") || artifactDocPath(path, "_chats")));
 
+/**
+ * A path the table can judge: it starts with a slash, has no empty or backslash segment, and every
+ * segment decodes as strict UTF-8 into something that is not a dot-segment and holds no slash,
+ * backslash or NUL. The route table matches the raw text, so a path that a later decode could turn
+ * into another route (`..`, `%2e%2e`, `%2f`, `%5c`, `%00`) is refused here.
+ */
+const wellFormed = (path: string): boolean =>
+  path.startsWith("/") &&
+  !path.includes("//") &&
+  !path.includes("\\") &&
+  path
+    .split("/")
+    .slice(1)
+    .every((segment) => {
+      const decoded = unquoteStrict(segment);
+      return (
+        decoded !== undefined &&
+        decoded !== "." &&
+        decoded !== ".." &&
+        !decoded.includes("/") &&
+        !decoded.includes("\\") &&
+        !decoded.includes("\u0000")
+      );
+    });
+
 /** True when a key of `scope` may make this request. An unknown scope may not. */
 export const scopeAllows = (scope: string, method: string, path: string): boolean => {
+  if (!wellFormed(path)) {
+    return false;
+  }
   if (scope === "node") {
     return nodeAllows(method, path);
   }

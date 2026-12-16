@@ -250,6 +250,101 @@ describe("snapshot v6", () => {
   );
 });
 
+describe("snapshot v6 digests are required", () => {
+  const exported = Effect.gen(function* () {
+    const dir = yield* tempDir;
+    const snapshot = yield* onNode(dir, "source", (store) =>
+      Effect.flatMap(populate(store), () => exportSnapshot(store, { frozen: true })),
+    );
+    return { dir, snapshot };
+  });
+
+  const refuse = (dir: string, snapshot: Snapshot) =>
+    onNode(dir, "target", (store) => Effect.flip(importSnapshot(store, snapshot)));
+
+  it.effect("refuses a v6 snapshot with no digests", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const { dir, snapshot } = yield* exported;
+        const { digests: _digests, ...manifest } = snapshot.manifest;
+        const refused = yield* refuse(dir, { ...snapshot, manifest });
+        assert.isTrue(Predicate.isTagged(refused, "InvalidInput"));
+      }),
+    ),
+  );
+
+  it.effect("refuses a v6 snapshot that lacks the digest of one table", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const { dir, snapshot } = yield* exported;
+        for (const name of ["drafts", "artifact_meta", "global_epochs"]) {
+          const digests = Object.fromEntries(
+            Object.entries(snapshot.manifest.digests ?? {}).filter(([key]) => key !== name),
+          );
+          const refused = yield* refuse(dir, {
+            ...snapshot,
+            manifest: { ...snapshot.manifest, digests },
+          });
+          assert.isTrue(Predicate.isTagged(refused, "InvalidInput"), name);
+        }
+      }),
+    ),
+  );
+
+  it.effect("refuses a v6 snapshot whose digests name an unknown table", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const { dir, snapshot } = yield* exported;
+        const refused = yield* refuse(dir, {
+          ...snapshot,
+          manifest: {
+            ...snapshot.manifest,
+            digests: { ...snapshot.manifest.digests, not_a_table: "0".repeat(64) },
+          },
+        });
+        assert.isTrue(Predicate.isTagged(refused, "InvalidInput"));
+      }),
+    ),
+  );
+
+  it.effect("refuses a table that the snapshot omits while its digest is not the empty one", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(FIXED_NOW);
+        const { dir, snapshot } = yield* exported;
+        const omitted: Snapshot = {
+          ...snapshot,
+          tables: snapshot.tables.filter((table) => table.name !== "agent_machines"),
+        };
+        const refused = yield* refuse(dir, omitted);
+        assert.isTrue(Predicate.isTagged(refused, "InvalidInput"));
+      }),
+    ),
+  );
+
+  it.effect(
+    "accepts an empty table that the snapshot omits, when its digest is the empty one",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* TestClock.setTime(FIXED_NOW);
+          const { dir, snapshot } = yield* exported;
+          const empty = snapshot.tables.find((table) => table.rows.length === 0);
+          assert.isDefined(empty);
+          const omitted: Snapshot = {
+            ...snapshot,
+            tables: snapshot.tables.filter((table) => table.name !== empty?.name),
+          };
+          const receipt = yield* onNode(dir, "target", (store) => importSnapshot(store, omitted));
+          assert.isTrue(receipt.ok);
+        }),
+      ),
+  );
+});
+
 describe("snapshot v5 into v6", () => {
   it.effect("imports a v5 snapshot, takes the defaults, and keeps the seeded epoch row", () =>
     Effect.scoped(

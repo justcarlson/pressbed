@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "@effect/vitest";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { VERSION_EVENT } from "../src/doc/session.ts";
-import { CANVAS_PATH, parseCanvas } from "../src/design/schema.ts";
+import { CANVAS_PATH, canvasText, parseCanvas } from "../src/design/schema.ts";
 import {
   ALPHA,
   CANVAS,
@@ -404,7 +404,16 @@ describe("a picture saved while someone else commits (E42)", () => {
       const made = artifact();
       const opened = yield* open(made);
       opened.session.command("add-note");
-      made.commit({ "project/B.html": "<h1>Theirs</h1>" });
+      // The collaborator adds a board to the canvas: a save from a base that wrongly moved past
+      // their commit would write the page's canvas over it.
+      made.commit({
+        [CANVAS_PATH]: canvasText({
+          ...CANVAS,
+          boards: { ...CANVAS.boards, "C.html": { x: 0, y: 400, w: 400, h: 300 } },
+          order: [...CANVAS.order, "C.html"],
+        }),
+        "project/C.html": "<h1>Gamma</h1>",
+      });
       paste();
       yield* until(() =>
         expect(
@@ -415,8 +424,9 @@ describe("a picture saved while someone else commits (E42)", () => {
       // The picture did not carry the page past the commit it has not seen: the note still
       // meets a stale base and the merge keeps the collaborator's board.
       yield* until(() => expect(opened.phase()).toBe("idle"));
-      expect(made.server.files.get("project/B.html")).toBe("<h1>Theirs</h1>");
+      expect(made.server.files.get("project/C.html")).toBe("<h1>Gamma</h1>");
       expect(Object.keys(saved(made).notes)).toHaveLength(1);
+      expect(saved(made).order).toContain("C.html");
     }).pipe(Effect.scoped),
   );
 });

@@ -63,6 +63,26 @@ describe("cli artifact export", () => {
       }),
     );
 
+    it.effect("holds a postplan page to the public scan before it writes a byte", () =>
+      Effect.gen(function* () {
+        const ref = yield* makeArtifact;
+        const put = yield* run([
+          "artifact",
+          "doc-put",
+          ref,
+          "notes/host",
+          "--data",
+          '{"note":"see https://example-host.tail1234.ts.net/doc"}',
+        ]);
+        assert.strictEqual(put.out.code, 0, put.out.stderr + put.out.stdout);
+
+        const blocked = yield* run(["artifact", "export", ref, "--target", "postplan"]);
+        assert.strictEqual(blocked.out.code, 1, blocked.out.stdout);
+        assert.include(blocked.out.stderr, "scanner blocked");
+        assert.isFalse(existsSync(join(blocked.side.work, `${ref}.html`)));
+      }),
+    );
+
     it.effect("writes nothing for an artifact the server does not have", () =>
       Effect.gen(function* () {
         const missing = yield* run(["artifact", "export", "no-such-artifact"]);

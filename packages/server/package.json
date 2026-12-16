@@ -24,6 +24,7 @@
     "@pressbed/capability": "workspace:*",
     "@pressbed/comments": "workspace:*",
     "@pressbed/core": "workspace:*",
+    "@pressbed/export-static": "workspace:*",
     "@pressbed/public-share": "workspace:*",
     "@pressbed/realtime": "workspace:*",
     "@pressbed/themes": "workspace:*",

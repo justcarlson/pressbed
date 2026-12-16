@@ -288,6 +288,9 @@ importers:
       '@pressbed/core':
         specifier: workspace:*
         version: link:../core
+      '@pressbed/export-static':
+        specifier: workspace:*
+        version: link:../export-static
       '@pressbed/public-share':
         specifier: workspace:*
         version: link:../public-share
@@ -394,6 +397,34 @@ importers:
         specifier: 1.65.2
         version: 1.65.2
 
+  packages/export-static:
+    dependencies:
+      '@pressbed/capability':
+        specifier: workspace:*
+        version: link:../capability
+      '@xstate/effect':
+        specifier: 1.0.0-beta.5
+        version: 1.0.0-beta.5(effect@4.2.0)(xstate@6.0.0-beta.12)
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0
+      parse5:
+        specifier: 8.1.1
+        version: 8.1.1
+      xstate:
+        specifier: 6.0.0-beta.12
+        version: 6.0.0-beta.12
+    devDependencies:
+      '@effect/vitest':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0)(vitest@5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))
+      '@pressbed/core':
+        specifier: workspace:*
+        version: link:../core
+      '@pressbed/public-share':
+        specifier: workspace:*
+        version: link:../public-share
+
   packages/public-share:
     dependencies:
       '@effect/platform-node':
@@ -460,6 +491,9 @@ importers:
       '@pressbed/core':
         specifier: workspace:*
         version: link:../core
+      '@pressbed/export-static':
+        specifier: workspace:*
+        version: link:../export-static
       '@pressbed/public-share':
         specifier: workspace:*
         version: link:../public-share
@@ -497,6 +531,9 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0)(redis@6.4.0)
+      '@pressbed/export-static':
+        specifier: workspace:*
+        version: link:../export-static
       effect:
         specifier: 4.2.0
         version: 4.2.0

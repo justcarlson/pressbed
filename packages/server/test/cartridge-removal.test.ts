@@ -17,6 +17,7 @@ import {
   destroyCartridgeOf,
   destroyEventsCartridge,
   eventsCartridge,
+  destroyStaticExportCartridge,
   mcpToolSpecs,
   runCapability,
   servedCapabilities,
@@ -244,6 +245,19 @@ describe("artifact cartridge removal", () => {
           )
           .pipe(Effect.orDie);
         assert.strictEqual(tables.length, 1);
+      }),
+    ),
+  );
+
+  it.effect("destroys the static-export cartridge without touching a row or the schema", () =>
+    withEnv((env) =>
+      Effect.gen(function* () {
+        yield* seed(env);
+        const before = yield* Effect.forEach(TABLES, (table) => count(env, table));
+        for (const disposition of ["enabled", "disabled", "removed", "destroyed"] as const) {
+          yield* destroyStaticExportCartridge(env, disposition);
+        }
+        assert.deepEqual(yield* Effect.forEach(TABLES, (table) => count(env, table)), before);
         const version = yield* env.store.db
           .get<{ readonly user_version: number | bigint }>("PRAGMA user_version")
           .pipe(Effect.orDie);

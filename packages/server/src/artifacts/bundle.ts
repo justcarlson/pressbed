@@ -22,6 +22,14 @@ const SOURCE_DIR = import.meta.dirname;
 
 /** The browser entry of the built-in `doc` editor. */
 const DOC_ENTRY = fileURLToPath(import.meta.resolve("@pressbed/editors/doc-entry"));
+/** The browser entry of the built-in `sheet` editor. */
+const SHEET_ENTRY = fileURLToPath(import.meta.resolve("@pressbed/editors/sheet-entry"));
+
+/** The typed editors that ship a real bundle; each other type is a stand-in. */
+const TYPE_ENTRIES: Readonly<Partial<Record<(typeof TYPED_ARTIFACTS)[number], string>>> = {
+  doc: DOC_ENTRY,
+  sheet: SHEET_ENTRY,
+};
 
 const bundleEntry = (entry: string): Uint8Array => {
   const result = buildSync({
@@ -62,10 +70,11 @@ export const buildArtifactFiles = (): Map<string, Uint8Array> => {
     new Uint8Array(readFileSync(join(SOURCE_DIR, "assets", "hanken.woff2"))),
   );
   for (const type of TYPED_ARTIFACTS) {
+    const entry = TYPE_ENTRIES[type];
     const bytes =
-      type === "doc"
-        ? bundleEntry(DOC_ENTRY)
-        : encoder.encode(`(()=>{window.pressbedType=${JSON.stringify(type)};})();\n`);
+      entry === undefined
+        ? encoder.encode(`(()=>{window.pressbedType=${JSON.stringify(type)};})();\n`)
+        : bundleEntry(entry);
     files.set(`types/${type}.${hash8(bytes)}.js`, bytes);
   }
   return files;

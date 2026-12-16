@@ -11,7 +11,10 @@
     "./kit-css": "./src/kit-css.ts",
     "./doc": "./src/doc/index.ts",
     "./doc-entry": "./src/doc/entry.ts",
-    "./doc-page": "./src/doc/page.ts"
+    "./doc-page": "./src/doc/page.ts",
+    "./sheet": "./src/sheet/index.ts",
+    "./sheet-entry": "./src/sheet/entry.ts",
+    "./sheet-page": "./src/sheet/page.ts"
   },
   "dependencies": {
     "@pressbed/capability": "workspace:*",

@@ -91,10 +91,15 @@ export interface ServerConfig {
   readonly siteBaseUrl?: string | undefined;
   /** `opaque` sandboxes every site response. `separate-host` relies on a distinct host name. */
   readonly siteSandboxMode?: SiteSandboxMode | undefined;
+  /** `off` (default) adds no third-party script origin to an artifact CSP. `allowlist` is a second gate. */
+  readonly interactiveCdn?: InteractiveCdnMode | undefined;
 }
 
 export type SiteSandboxMode = "opaque" | "separate-host";
 export const SITE_SANDBOX_MODES: ReadonlyArray<SiteSandboxMode> = ["opaque", "separate-host"];
+
+export type InteractiveCdnMode = "off" | "allowlist";
+export const INTERACTIVE_CDN_MODES: ReadonlyArray<InteractiveCdnMode> = ["off", "allowlist"];
 
 const PREVIEW_RENDERER_DEFAULT: PreviewPngV2.PreviewRendererVersion = "pressbed-v3";
 const decodePreviewRenderer = Schema.decodeUnknownEffect(PreviewPngV2.PreviewRendererVersion);
@@ -139,6 +144,7 @@ export const VALUE_FLAG_NAMES: ReadonlyArray<string> = [
   "site-port",
   "site-base-url",
   "site-sandbox-mode",
+  "interactive-cdn",
 ];
 export const BOOLEAN_FLAG_NAMES: ReadonlyArray<string> = [
   "trust-tailscale-identity",
@@ -358,6 +364,9 @@ export const loadConfig = (
     const sitePortText = yield* option("site-port");
     const siteBaseUrlText = (yield* option("site-base-url")).trim();
     const siteSandboxText = yield* option("site-sandbox-mode");
+    const interactiveCdnText = yield* option("interactive-cdn", "off");
+    yield* choice("interactive-cdn", interactiveCdnText, INTERACTIVE_CDN_MODES);
+    const interactiveCdn = interactiveCdnText as InteractiveCdnMode;
     const sitePort = sitePortText === "" ? undefined : yield* parsePort("site-port", sitePortText);
     const siteHost = siteHostText === "" ? undefined : siteHostText;
     const siteBaseUrl = siteBaseUrlText === "" ? "" : yield* parseSiteBaseUrl(siteBaseUrlText);
@@ -614,5 +623,6 @@ export const loadConfig = (
       sitePort,
       siteBaseUrl: siteBaseUrl === "" ? undefined : siteBaseUrl,
       siteSandboxMode,
+      interactiveCdn,
     } satisfies ServerConfig;
   });

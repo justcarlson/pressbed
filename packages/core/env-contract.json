@@ -62,6 +62,26 @@
       "description": "API key of the internet link command line for private drafts."
     },
     {
+      "name": "PRESSBED_ARTIFACT_ASSETS_DIR",
+      "legacy": null,
+      "flag": null,
+      "scope": "image",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Folder of the prebuilt artifact assets (rt.js, kit.css, lib, types). The image wrapper sets it."
+    },
+    {
+      "name": "PRESSBED_ARTIFACT_BUNDLE",
+      "legacy": null,
+      "flag": null,
+      "scope": "image",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Path of the prebuilt Artifact Shell script. The image wrapper sets it."
+    },
+    {
       "name": "PRESSBED_AUDIT_HMAC_KEY",
       "legacy": "TAILPLAN_AUDIT_HMAC_KEY",
       "flag": null,
@@ -150,6 +170,16 @@
       "entrypoint": "default",
       "entrypointDefault": "0.0.0.0",
       "description": "Address of the main listener."
+    },
+    {
+      "name": "PRESSBED_INTERACTIVE_CDN",
+      "legacy": "TAILPLAN_INTERACTIVE_CDN",
+      "flag": "interactive-cdn",
+      "scope": "server",
+      "secret": false,
+      "entrypoint": null,
+      "entrypointDefault": null,
+      "description": "Third-party script origins for interactive artifacts: off (default) or allowlist."
     },
     {
       "name": "PRESSBED_MAX_BLOB_BYTES",

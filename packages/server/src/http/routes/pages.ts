@@ -37,6 +37,7 @@ import {
   themeOf,
   viewerProps,
 } from "../../ui/session.ts";
+import { artifactShellPage, renewFrameLease } from "../../artifacts/shell.ts";
 import { readControlBody } from "../body.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
 import { stop } from "../context.ts";
@@ -704,7 +705,7 @@ const viewerData = (
     const after = near(adjacent.next);
     const agent = asString(shown["provenanceAgent"]) ?? "";
     const source = asString(shown["provenanceSource"]) ?? "";
-    const siteUrl = kind === "site" ? (siteLinkOf(ctx, draft)?.siteUrl ?? "") : "";
+    const siteUrl = kind === "site" ? ((yield* siteLinkOf(ctx, draft))?.siteUrl ?? "") : "";
     return {
       draftId,
       ref,
@@ -758,8 +759,17 @@ export const fileViewerPage = (
   ref: string,
 ): Effect.Effect<Reply | undefined, Early | StoreError> =>
   Effect.gen(function* () {
+    const renewed = yield* renewFrameLease(ctx, ref);
+    if (renewed !== undefined) {
+      return renewed;
+    }
     if (!isBrowserNavigation(ctx)) {
       return undefined;
+    }
+    // An artifact never takes the viewer path: its shell frames the document from the site origin.
+    const shell = yield* artifactShellPage(ctx, ref);
+    if (shell !== undefined) {
+      return shell;
     }
     const read = yield* readSession(ctx);
     if (read === undefined) {

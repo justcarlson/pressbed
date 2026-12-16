@@ -1,0 +1,51 @@
+/* The artifact kit: a small base for pages that run in the sandboxed frame. */
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("hanken.woff2") format("woff2");
+  font-display: swap;
+}
+:root {
+  color-scheme: light dark;
+  --pb-bg: #fafafa;
+  --pb-fg: #09090b;
+  --pb-muted: #71717a;
+  --pb-border: #e4e4e7;
+  --pb-accent: #2563eb;
+  --pb-radius: 8px;
+  --pb-font: "Hanken Grotesk", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --pb-bg: #09090b;
+    --pb-fg: #fafafa;
+    --pb-muted: #a1a1aa;
+    --pb-border: #27272a;
+    --pb-accent: #60a5fa;
+  }
+}
+html {
+  background: var(--pb-bg);
+  color: var(--pb-fg);
+  font-family: var(--pb-font);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  padding: 16px;
+  line-height: 1.5;
+}
+a {
+  color: var(--pb-accent);
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--pb-border);
+  border-radius: var(--pb-radius);
+  padding: 6px 10px;
+}

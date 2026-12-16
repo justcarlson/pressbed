@@ -13,15 +13,17 @@ COPY packages ./packages
 COPY tailplan_themes ./tailplan_themes
 COPY tailplan_web ./tailplan_web
 
-# Build the dashboard script now. The runtime filesystem is read-only and has no esbuild step.
+# Build the dashboard script and the artifact browser files now. The runtime filesystem is read-only and has no esbuild step.
 FROM source AS dashboard
 RUN pnpm install --frozen-lockfile --ignore-scripts \
-    && pnpm --filter @pressbed/server run build:dashboard
+    && pnpm --filter @pressbed/server run build:dashboard \
+    && node packages/server/src/artifacts/build.ts
 
 # Install only the packages that the server needs at run time.
 FROM source AS production
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts
 COPY --from=dashboard /app/packages/server/dist/dashboard.js ./packages/server/dist/dashboard.js
+COPY --from=dashboard /app/packages/server/dist/artifacts ./packages/server/dist/artifacts
 
 # Optional worker image: `docker build --target worker .` or the `worker` compose profile.
 # It runs the ingest worker with ffmpeg and a headless Chromium. The server image stays the last
@@ -83,6 +85,9 @@ RUN printf '%s\n' \
       '#!/bin/sh' \
       'PRESSBED_DASHBOARD_BUNDLE=${PRESSBED_DASHBOARD_BUNDLE:-/app/packages/server/dist/dashboard.js}' \
       'export PRESSBED_DASHBOARD_BUNDLE' \
+      'PRESSBED_ARTIFACT_BUNDLE=${PRESSBED_ARTIFACT_BUNDLE:-/app/packages/server/dist/artifacts/artifact.js}' \
+      'PRESSBED_ARTIFACT_ASSETS_DIR=${PRESSBED_ARTIFACT_ASSETS_DIR:-/app/packages/server/dist/artifacts}' \
+      'export PRESSBED_ARTIFACT_BUNDLE PRESSBED_ARTIFACT_ASSETS_DIR' \
       'is_blank() { case $1 in *[![:space:]]*) return 1 ;; *) return 0 ;; esac; }' \
       'if is_blank "${PRESSBED_DATA_DIR-}" && is_blank "${TAILPLAN_DATA_DIR-}"; then' \
       '  unset TAILPLAN_DATA_DIR' \

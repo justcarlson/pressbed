@@ -17,9 +17,17 @@
  *   PRESSBED_SITE_TITLE       the name that pages show. At most 60 characters. Default `Pressbed`.
  *   PRESSBED_ACCENT_PALETTE   a Pigment palette id for the accent. Empty keeps the built-in accent.
  *
- * `PRESSBED_SITE_HOST`, `PRESSBED_SITE_PORT`, `PRESSBED_SITE_BASE_URL` and
- * `PRESSBED_SITE_SANDBOX_MODE` are Node only: the active-site listener needs a second TCP port,
- * which a Worker cannot open, so `serverConfigFromEnv` leaves all four `undefined`.
+ *   PRESSBED_SITE_BASE_URL    the origin of the cookie-less site listener, such as
+ *                             `https://sites.example.com`. It must differ from the origin of
+ *                             `PRESSBED_BASE_URL`, and the same Worker must answer on it. With it
+ *                             unset, artifacts stay static: the control origin shows no frame and
+ *                             the Worker serves no `/c/` or `/_/` path.
+ *   PRESSBED_INTERACTIVE_CDN  `off` (default) or `allowlist`: the second gate for a third-party
+ *                             script origin in an artifact. The allowlist is empty, so both stay off.
+ *
+ * `PRESSBED_SITE_HOST`, `PRESSBED_SITE_PORT` and `PRESSBED_SITE_SANDBOX_MODE` are Node only: a Worker
+ * answers the site origin on the one listener it has, by host name, and it always sandboxes
+ * (`opaque`). `serverConfigFromEnv` leaves the first two `undefined` and pins the mode.
  *
  * Each also reads its `TAILPLAN_*` alias, through `resolveEnv` like the Node server: values are
  * trimmed, a legacy name warns once, and two names with different values stop the start with a
@@ -76,6 +84,8 @@ const SUFFIXES = [
   "BLOB_GC_GRACE_SECONDS",
   "SITE_TITLE",
   "ACCENT_PALETTE",
+  "SITE_BASE_URL",
+  "INTERACTIVE_CDN",
 ] as const;
 
 /** A Worker request body cannot pass 100 MiB, so a larger blob limit cannot be reached. */
@@ -135,6 +145,27 @@ export const accessSettings = (environ: Environ): AccessSettings | undefined =>
 /** The key for the audit `actor_hash`, or `""` when none is set. */
 export const auditHmacKey = (environ: Environ): string => settingsOf(environ).AUDIT_HMAC_KEY;
 
+/** The site origin with no trailing slash, `""` when unset, `undefined` when it is not an origin. */
+const siteOriginOf = (text: string): string | undefined => {
+  if (text === "") {
+    return "";
+  }
+  const url = URL.parse(text);
+  const plain =
+    url !== null &&
+    url.protocol === "https:" &&
+    url.username === "" &&
+    url.password === "" &&
+    url.search === "" &&
+    url.hash === "" &&
+    (url.pathname === "" || url.pathname === "/");
+  return plain ? url.origin : undefined;
+};
+
+/** True when the site origin is the control origin: one origin cannot be both. */
+const sharesOrigin = (site: string, baseUrl: string): boolean =>
+  site !== "" && URL.parse(baseUrl)?.origin === site;
+
 const problemOf = (settings: Settings): string | undefined => {
   const token = settings.TOKEN;
   if (token === "") {
@@ -160,6 +191,17 @@ const problemOf = (settings: Settings): string | undefined => {
   const palette = settings.ACCENT_PALETTE.toLowerCase();
   if (palette !== "" && !PALETTE_IDS.includes(palette)) {
     return `PRESSBED_ACCENT_PALETTE must be one of ${PALETTE_IDS.join(", ")}.`;
+  }
+  const site = siteOriginOf(settings.SITE_BASE_URL);
+  if (site === undefined) {
+    return "PRESSBED_SITE_BASE_URL must be an https origin with no path.";
+  }
+  if (sharesOrigin(site, settings.BASE_URL)) {
+    return "PRESSBED_SITE_BASE_URL must differ from PRESSBED_BASE_URL.";
+  }
+  const cdn = settings.INTERACTIVE_CDN.toLowerCase();
+  if (cdn !== "" && cdn !== "off" && cdn !== "allowlist") {
+    return "PRESSBED_INTERACTIVE_CDN must be off or allowlist.";
   }
   const hasTeam = settings.ACCESS_TEAM !== "";
   const hasAud = settings.ACCESS_AUD !== "";
@@ -227,5 +269,10 @@ export const serverConfigFromEnv = (environ: Environ): ServerConfig => {
     previewRenderer: Option.getOrElse(previewRendererOf(settings), () => "pressbed-v3" as const),
     siteTitle: settings.SITE_TITLE.slice(0, 60) || "Pressbed",
     accentPalette: settings.ACCENT_PALETTE.toLowerCase(),
+    // Unset leaves artifacts static: no `/c/` listener, no frame.
+    siteBaseUrl: siteOriginOf(settings.SITE_BASE_URL) || undefined,
+    // A Worker has no second listener to hold a distinct host, so every site reply is sandboxed.
+    siteSandboxMode: "opaque",
+    interactiveCdn: settings.INTERACTIVE_CDN.toLowerCase() === "allowlist" ? "allowlist" : "off",
   };
 };

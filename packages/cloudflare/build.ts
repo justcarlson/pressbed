@@ -19,6 +19,7 @@ import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import type { Plugin } from "esbuild";
+import { buildArtifactFiles } from "../server/src/artifacts/bundle.ts";
 import { buildDashboardBundle } from "../server/src/dashboard/bundle.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -133,14 +134,17 @@ const STUBS: Readonly<Record<string, string>> = {
     export const NodeRuntime = unavailable;
   `,
   "store/node-layer": `export const nodeStoreLayer = () => { throw new Error("The Node store is not available in a Worker"); };`,
+  // The Worker never builds or reads the artifact files: `runtime.ts` registers the baked ones.
+  "artifacts/bundle": `export const loadArtifactAssets = () => undefined;`,
 };
 
 const stubKey = (path: string): string | undefined => {
   if (path === "node:dns" || path === "@effect/platform-node") return path;
+  if (/(^|[/\\])artifacts[/\\]bundle\.ts$/u.test(path)) return "artifacts/bundle";
   return /(^|[/\\])node-layer\.ts$/u.test(path) ? "store/node-layer" : undefined;
 };
 
-const workerPlugin = (dashboard: string): Plugin => ({
+const workerPlugin = (dashboard: string, artifacts: ReadonlyMap<string, Uint8Array>): Plugin => ({
   name: "pressbed-worker",
   setup(builder) {
     builder.onResolve({ filter: /^node:fs$/ }, () => ({
@@ -162,11 +166,25 @@ const workerPlugin = (dashboard: string): Plugin => ({
       `,
       loader: "js",
     }));
+    builder.onResolve({ filter: /^pressbed:artifacts$/ }, () => ({
+      path: "pressbed:artifacts",
+      namespace: "pressbed-artifacts",
+    }));
+    builder.onLoad({ filter: /.*/, namespace: "pressbed-artifacts" }, () => ({
+      contents: `
+        const encoded = ${JSON.stringify(
+          [...artifacts].map(([name, bytes]) => [name, Buffer.from(bytes).toString("base64")]),
+        )};
+        const files = new Map(encoded.map(([name, text]) => [name, Uint8Array.from(atob(text), (c) => c.charCodeAt(0))]));
+        export const artifactFiles = () => files;
+      `,
+      loader: "js",
+    }));
     builder.onResolve({ filter: /^(node:dns|@effect\/platform-node)$/ }, (args) => ({
       path: args.path,
       namespace: "pressbed-stub",
     }));
-    builder.onResolve({ filter: /node-layer\.ts$/ }, (args) => ({
+    builder.onResolve({ filter: /(node-layer|artifacts[/\\]bundle)\.ts$/ }, (args) => ({
       path: resolve(args.resolveDir, args.path),
       namespace: "pressbed-stub",
     }));
@@ -241,6 +259,7 @@ export const workerBuildId = (): string => {
 
 export const buildWorker = async (): Promise<string> => {
   const dashboard = new TextDecoder().decode(buildDashboardBundle());
+  const artifacts = buildArtifactFiles();
   mkdirSync(dirname(outfile), { recursive: true });
   const result = await build({
     entryPoints: [join(here, "src", "worker.ts")],
@@ -259,7 +278,7 @@ export const buildWorker = async (): Promise<string> => {
     metafile: true,
     logLevel: "warning",
     define: { __PRESSBED_WORKER_BUILD_ID__: JSON.stringify(workerBuildId()) },
-    plugins: [workerPlugin(dashboard)],
+    plugins: [workerPlugin(dashboard, artifacts)],
   });
   writeFileSync(
     join(here, "dist", "meta.json"),

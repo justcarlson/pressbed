@@ -309,6 +309,73 @@ describe("artifact exclusion", () => {
       }),
     );
 
+    it.effect("exports the configured entry page as the postplan page", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const pages = [
+          ["a-helper.html", "<!doctype html><title>h</title><p>helper-page-marker</p>"],
+          ["app.html", "<!doctype html><title>a</title><p>entry-page-marker</p>"],
+        ] as const;
+        for (const [, body] of pages) {
+          const data = bytesOf(body);
+          const stored = yield* api(server, `/api/blobs/${sha256(data)}`, {
+            method: "PUT",
+            bytes: data,
+            headers: { "Content-Type": "application/octet-stream" },
+          });
+          assert.strictEqual(stored.status, 200);
+        }
+        const made = yield* api(server, "/api/sites", {
+          json: {
+            files: pages.map(([path, body]) => ({ path, sha256: sha256(bytesOf(body)) })),
+            title: "Entry demo",
+            visibility: "link",
+            entry: "app.html",
+          },
+        });
+        assert.strictEqual(made.status, 201, JSON.stringify(made.body));
+        const id = String(made.body["draft"]["draftId"]);
+        yield* sql(server, "UPDATE drafts SET artifact_type = ? WHERE draft_id = ?", ["page", id]);
+        const page = yield* send(server, `/f/${id}/archive?target=postplan`, { accept: "*/*" });
+        assert.strictEqual(page.status, 200);
+        assert.include(page.text, "entry-page-marker");
+        assert.notInclude(page.text, "helper-page-marker");
+      }),
+    );
+
+    it.effect("gives an anonymous caller no export of a link-visibility artifact", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const art = yield* commit(server, "page");
+        const plain = yield* commit(server, undefined);
+
+        // The twin proves the route works anonymously for a plain link site.
+        assert.strictEqual(
+          (yield* send(server, `/f/${plain.id}/archive`, { accept: "*/*", token: null })).status,
+          200,
+        );
+        for (const target of ["", "?target=postplan"]) {
+          for (const method of ["GET", "HEAD"]) {
+            const res = yield* send(server, `/f/${art.id}/archive${target}`, {
+              accept: "*/*",
+              token: null,
+              method,
+            });
+            assert.strictEqual(res.status, 404, `${method} ${target}`);
+            assert.notInclude(res.text, "secret artifact body");
+          }
+        }
+        // A signed-in reader still gets it: the cap is `authenticated`, not closed.
+        const cookie = yield* signIn(server);
+        const signed = yield* send(server, `/f/${art.id}/archive`, {
+          accept: "*/*",
+          token: null,
+          headers: { Cookie: cookie },
+        });
+        assert.strictEqual(signed.status, 200);
+      }),
+    );
+
     it.effect("never serves an artifact bytes through a link the site-url route mints", () =>
       Effect.gen(function* () {
         const server = yield* Server;
@@ -519,6 +586,30 @@ describe("artifact exclusion", () => {
         });
         assert.notStrictEqual(strangerArchive.status, 200);
         assert.notInclude(strangerArchive.headers["content-type"] ?? "", "zip");
+      }),
+    );
+
+    it.effect("refuses the export to an ungranted guest and to an anonymous caller", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const linked = yield* commit(server, "page", { visibility: "link" });
+        const art = yield* commit(server, "page", { visibility: "private" });
+        for (const target of ["", "?target=postplan"]) {
+          const anonymous = yield* send(server, `/f/${linked.id}/archive${target}`, {
+            accept: "*/*",
+            token: null,
+            proxy: true,
+          });
+          assert.strictEqual(anonymous.status, 404, `anonymous ${target}`);
+          const guest = yield* send(server, `/f/${art.id}/archive${target}`, {
+            accept: "*/*",
+            token: null,
+            proxy: true,
+            headers: { "Tailscale-User-Login": "stranger@example.test" },
+          });
+          assert.strictEqual(guest.status, 404, `guest ${target}`);
+          assert.notInclude(guest.text, "secret artifact body");
+        }
       }),
     );
 

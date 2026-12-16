@@ -11,7 +11,7 @@ import { Context, Effect, Option } from "effect";
 import { implement } from "@pressbed/capability";
 
 import { BRANCH_PATTERN, exportSiteGithub, REPO_PATTERN, SiteGithubFailure } from "./contracts.ts";
-import { safePath } from "./paths.ts";
+import { hasGitSegment, safePath } from "./paths.ts";
 import type { ExportFile } from "./site-export.ts";
 
 const DEFAULT_BRANCH = "gh-pages";
@@ -49,14 +49,26 @@ export class SiteGithubHost extends Context.Service<SiteGithubHost, SiteGithubHo
 
 const invalid = (message: string) => new SiteGithubFailure({ reason: "invalid", message });
 
-const textPagesOf = (files: ReadonlyArray<ExportFile>): Readonly<Record<string, string>> => {
-  const decoder = new TextDecoder();
-  return Object.fromEntries(
+const decoder = new TextDecoder();
+const encoder = new TextEncoder();
+
+/** True when the bytes are valid UTF-8 with no NUL byte: text a scan can read. */
+const isPlainText = (bytes: Uint8Array): boolean => {
+  if (bytes.includes(0)) return false;
+  const again = encoder.encode(decoder.decode(bytes));
+  return again.length === bytes.length && again.every((byte, at) => byte === bytes[at]);
+};
+
+/**
+ * Every file the scan must read: the known text types, and any other file whose bytes are plain
+ * UTF-8 (`config.yml`, `leak.xhtml`, an extensionless `README`). Only real binary files skip it.
+ */
+const textPagesOf = (files: ReadonlyArray<ExportFile>): Readonly<Record<string, string>> =>
+  Object.fromEntries(
     files
-      .filter((file) => TEXT_FILE.test(file.path))
+      .filter((file) => TEXT_FILE.test(file.path) || isPlainText(file.bytes))
       .map((file) => [file.path, decoder.decode(file.bytes)]),
   );
-};
 
 const publish = Effect.fn("exportSiteGithub.publish")(function* publish(
   host: SiteGithubHostService,
@@ -87,6 +99,14 @@ const publish = Effect.fn("exportSiteGithub.publish")(function* publish(
     return yield* new SiteGithubFailure({
       reason: "source",
       message: "The site has a path that leaves its root.",
+    });
+  }
+
+  // A `.git` segment would overwrite the clone's own config or hooks: refuse before any step.
+  if (files.some((file) => hasGitSegment(file.path))) {
+    return yield* new SiteGithubFailure({
+      reason: "source",
+      message: "The site has a path with a .git folder.",
     });
   }
 

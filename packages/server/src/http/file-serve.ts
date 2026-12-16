@@ -14,7 +14,9 @@ import { draftKind } from "../store/drafts.ts";
 import { isDerivativeKind } from "../store/ingest.ts";
 import { StorageError } from "../store/errors.ts";
 import type { StoreError } from "../store/errors.ts";
+import { canView, draftRole } from "../store/rbac.ts";
 import { asString } from "../store/util.ts";
+import type { Doc } from "../store/util.ts";
 import type { Ctx, Early, Header, Reply } from "./context.ts";
 import { bytes, stop } from "./context.ts";
 import { MAX_SITE_FILES } from "../store/sites.ts";
@@ -23,7 +25,7 @@ import { parseRange } from "./range.ts";
 import { matchesEtag, storageUnavailable } from "./reply.ts";
 import { auditView } from "./viewer.ts";
 import { artifactRowOf } from "./frame-lease.ts";
-import { gateDraft, notFoundReply } from "./session.ts";
+import { asGrant, asIdentity, draftViewer, gateDraft, notFoundReply } from "./session.ts";
 import type { Gate } from "./session.ts";
 import { siteLinkOf } from "./site.ts";
 
@@ -232,8 +234,9 @@ const serveArtifactExport = (
     );
     const title = asString(draft["title"]) ?? asString(draft["slug"]) ?? ref;
     const postplan = new URLSearchParams(ctx.query).get("target") === "postplan";
+    const entry = asString(draft["entry"]);
     const built = postplan
-      ? Result.map(buildPostplanHtml({ title, files, docs }), (html) => bytes(html))
+      ? Result.map(buildPostplanHtml({ title, files, docs, entry }), (html) => bytes(html))
       : buildSiteZip({ title, files, docs });
     if (Result.isFailure(built)) {
       return tooLarge;
@@ -285,7 +288,24 @@ export const serveSiteArchive = (ctx: Ctx, ref: string): Effect.Effect<Reply, Ea
       );
       if (row.artifactType !== null) {
         // An artifact is never served as its own files. Its download is a scrubbed static export.
-        return yield* serveArtifactExport(ctx, ref, { draft, identity, source }, listed.files);
+        // It passes the interactive gate, not the plain one: a `link` draft passes `gateDraft` with
+        // no reader, but an artifact never reads as `link`. It needs a reader with `viewer` access.
+        const viewer =
+          identity === undefined ? yield* draftViewer(ctx, draft, true) : { identity, source };
+        if (viewer.identity === undefined) {
+          return notFoundReply(ctx);
+        }
+        const grants = (yield* store.listGrants(draftId)).map(asGrant);
+        const capped: Doc = {
+          ...draft,
+          visibility: draft["visibility"] === "link" ? "authenticated" : draft["visibility"],
+        };
+        if (
+          !canView(draftRole(asIdentity(viewer.identity), capped, grants, ctx.shared.config.auth))
+        ) {
+          return notFoundReply(ctx);
+        }
+        return yield* serveArtifactExport(ctx, ref, { draft, ...viewer }, listed.files);
       }
       const files = listed.files.map((file) => ({
         path: file.path,

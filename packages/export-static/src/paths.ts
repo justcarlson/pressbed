@@ -23,9 +23,18 @@ export const safePath = (path: string): string | undefined => {
   return parts.join("/");
 };
 
+/**
+ * True when any segment is `.git`, in any letter case. A checkout treats such a segment as
+ * repository control data (config, hooks), so no export may carry or write one.
+ */
+export const hasGitSegment = (path: string): boolean =>
+  path.split("/").some((part) => part.toLowerCase() === ".git");
+
 /** True for a path that belongs to the server or to one user, not to the published artifact. */
 export const isPrivatePath = (path: string): boolean =>
-  PRIVATE_PREFIXES.some((prefix) => path.startsWith(prefix)) || path === "_comments";
+  PRIVATE_PREFIXES.some((prefix) => path.startsWith(prefix)) ||
+  path === "_comments" ||
+  hasGitSegment(path);
 
 /**
  * A document path is private when its first segment starts with `_` or is `users`: the same rule as

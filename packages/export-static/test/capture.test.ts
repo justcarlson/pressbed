@@ -63,6 +63,33 @@ describe("capture validator", () => {
     );
   });
 
+  it("rejects a JPEG with a truncated frame header or markup after a real end marker", () => {
+    // SOI, then a frame marker whose length says 2 and whose bytes stop at 11.
+    const truncated = Uint8Array.of(0xff, 0xd8, 0xff, 0xc0, 0x00, 0x02, 8, 0, 8, 0, 8);
+    assert.include(refusal({ mime: "image/jpeg", bytes: truncated }), "segments are broken");
+    const cut = jpeg(8, 8).subarray(0, 18);
+    assert.include(refusal({ mime: "image/jpeg", bytes: cut }), "segments are broken");
+    // The last two bytes are a marker, but the real end of image came first.
+    const polyglot = jpeg(8, 8, {
+      trailing: Uint8Array.from([...text("<html>x</html>"), 0xff, 0xd9]),
+    });
+    assert.include(refusal({ mime: "image/jpeg", bytes: polyglot }), "after its end");
+  });
+
+  it("rejects a lossless JPEG frame and accepts stuffing and restart markers in a scan", () => {
+    assert.include(
+      refusal({ mime: "image/jpeg", bytes: jpeg(8, 8, { sof: 0xc3 }) }),
+      "segments are broken",
+    );
+    const scan = Uint8Array.of(0x12, 0xff, 0x00, 0x34, 0xff, 0xd0, 0x56, 0xff, 0xff, 0x00, 0x78);
+    const real = accepted({ mime: "image/jpeg", bytes: jpeg(8, 8, { scan }) });
+    assert.deepStrictEqual([real.width, real.height], [8, 8]);
+    const hidden = jpeg(8, 8, {
+      scan: Uint8Array.of(0x12, 0xff, 0xd9, ...text("<html>x</html>")),
+    });
+    assert.include(refusal({ mime: "image/jpeg", bytes: hidden }), "after its end");
+  });
+
   it("rejects SVG or script smuggled inside a text chunk", () => {
     const chunkBody = text("Comment\0<svg onload=alert(1)>");
     const smuggled = png(8, 8, {

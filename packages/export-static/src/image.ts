@@ -30,42 +30,81 @@ export interface JpegFrame {
   readonly width: number;
   readonly height: number;
   readonly components: number;
-  /** The offset one past the final end-of-image marker, or -1 when the file lacks one. */
+  /**
+   * The offset one past the first real end-of-image marker (found by walking the segments and the
+   * entropy-coded data, not by looking at the last two bytes), or -1 when the file lacks one.
+   * A file is a clean JPEG only when this equals its length.
+   */
   readonly endsAt: number;
 }
 
-/** A start-of-frame marker carries the size: baseline, extended, progressive and lossless. */
-const isFrameMarker = (marker: number): boolean =>
-  marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+/** The frame types a PDF viewer decodes: baseline, extended sequential and progressive Huffman. */
+const isSupportedFrame = (marker: number): boolean => marker >= 0xc0 && marker <= 0xc2;
 
-/** Walk the JPEG segments up to the frame header. Returns `undefined` when the structure is broken. */
+/** Any other start-of-frame marker: lossless, differential or arithmetic. They are refused. */
+const isOtherFrame = (marker: number): boolean =>
+  marker >= 0xc3 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+
+/**
+ * Walk the JPEG segments: the frame header (with its bounds checked), then each scan and its
+ * entropy-coded data up to the end-of-image marker. Returns `undefined` when the structure is
+ * broken or the frame type is not one a viewer may decode.
+ */
 export const jpegFrame = (bytes: Uint8Array): JpegFrame | undefined => {
   if (!hasMagic(bytes, JPEG_MAGIC)) return undefined;
+  let frame: Omit<JpegFrame, "endsAt"> | undefined;
   let at = 2;
-  while (at + 4 <= bytes.length) {
+  while (at + 2 <= bytes.length) {
     if (bytes[at] !== 0xff) return undefined;
     const marker = bytes[at + 1] ?? 0;
     if (marker === 0xff) {
       at += 1;
-    } else if (marker === 0xd8 || (marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) {
+      continue;
+    }
+    if (marker === 0xd9) {
+      return frame === undefined ? undefined : { ...frame, endsAt: at + 2 };
+    }
+    if (marker === 0x01) {
       at += 2;
-    } else {
-      const length = be16(bytes, at + 2);
-      if (length < 2) return undefined;
-      if (isFrameMarker(marker)) {
-        const last = bytes.length - 2;
-        return {
-          precision: bytes[at + 4] ?? 0,
-          height: be16(bytes, at + 5),
-          width: be16(bytes, at + 7),
-          components: bytes[at + 9] ?? 0,
-          endsAt: bytes[last] === 0xff && bytes[last + 1] === 0xd9 ? bytes.length : -1,
-        };
+      continue;
+    }
+    // A second start of image, a stray restart marker or a stuffed zero outside a scan is broken.
+    if (marker === 0x00 || (marker >= 0xd0 && marker <= 0xd8)) return undefined;
+    if (at + 4 > bytes.length) return undefined;
+    const length = be16(bytes, at + 2);
+    if (length < 2 || at + 2 + length > bytes.length) return undefined;
+    if (isOtherFrame(marker)) return undefined;
+    if (isSupportedFrame(marker)) {
+      const components = bytes[at + 9] ?? 0;
+      if (frame !== undefined || components < 1 || length < 8 + components * 3) return undefined;
+      frame = {
+        precision: bytes[at + 4] ?? 0,
+        height: be16(bytes, at + 5),
+        width: be16(bytes, at + 7),
+        components,
+      };
+    }
+    at += 2 + length;
+    if (marker === 0xda) {
+      if (frame === undefined) return undefined;
+      // Entropy-coded data: skip stuffed zeros, restart markers and fill bytes up to the next marker.
+      while (at + 1 < bytes.length) {
+        if (bytes[at] !== 0xff) {
+          at += 1;
+          continue;
+        }
+        const next = bytes[at + 1] ?? 0;
+        if (next === 0x00 || (next >= 0xd0 && next <= 0xd7)) {
+          at += 2;
+        } else if (next === 0xff) {
+          at += 1;
+        } else {
+          break;
+        }
       }
-      at += 2 + length;
     }
   }
-  return undefined;
+  return frame === undefined ? undefined : { ...frame, endsAt: -1 };
 };
 
 export interface PngInfo {

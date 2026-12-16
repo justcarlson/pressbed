@@ -14,6 +14,7 @@
     "./machine": "./src/visual-save-machine.ts",
     "./cartridge": "./src/cartridge.ts",
     "./site": "./src/site-export.ts",
+    "./paths": "./src/paths.ts",
     "./site-github": "./src/site-github.ts",
     "./zip": "./src/zip.ts"
   },

@@ -80,6 +80,24 @@ describe("static site export", () => {
     assert.deepStrictEqual(paths, ["_headers", "app.css", "app.js", "index.html", "reader.html"]);
   });
 
+  it("drops any .git folder, in any letter case and depth", () => {
+    const site = unwrap(
+      buildStaticSite({
+        ...input,
+        files: [
+          ...input.files,
+          file(".git/config", "[core]\nfsmonitor = evil"),
+          file(".GIT/hooks/pre-commit", "evil"),
+          file("sub/.git/config", "evil"),
+        ],
+      }),
+    );
+    assert.deepStrictEqual(
+      site.map((entry) => entry.path),
+      ["_headers", "app.css", "app.js", "index.html", "reader.html"],
+    );
+  });
+
   it("leaves no private text anywhere in the ZIP, including the embedded data", () => {
     const zip = unwrap(buildSiteZip(input));
     const everything = dec.decode(zip);
@@ -114,6 +132,25 @@ describe("static site export", () => {
     assert.notInclude(page, "sandbox");
     assert.include(page, '<script src="app.js"></script>');
     assert.include(page, 'href="app.css"');
+  });
+
+  it("removes injected scripts whose URL is padded with whitespace", () => {
+    const padded = unwrap(
+      buildSiteZip({
+        ...input,
+        files: [
+          file(
+            "index.html",
+            '<!doctype html><title>t</title><script src=" /_/rt.js "></script><script src=" /_/shot.js?v=1 "></script><script src="app.js"></script><p>x</p>',
+          ),
+          file("app.js", "console.log('hi')"),
+        ],
+      }),
+    );
+    const page = readZip(padded).get("index.html") ?? "";
+    assert.notInclude(page, "rt.js");
+    assert.notInclude(page, "shot.js");
+    assert.include(page, '<script src="app.js"></script>');
   });
 
   it("sets frame-ancestors in _headers, where a header can carry it", () => {

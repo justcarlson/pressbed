@@ -82,7 +82,9 @@ const dimensionsOf = (
   }
   const frame = jpegFrame(bytes);
   if (frame === undefined) return failure("JPEG segments are broken");
-  if (frame.endsAt < 0) return failure("JPEG has data after its end or no end marker");
+  if (frame.endsAt !== bytes.length) {
+    return failure("JPEG has data after its end or no end marker");
+  }
   return Result.succeed({ width: frame.width, height: frame.height });
 };
 

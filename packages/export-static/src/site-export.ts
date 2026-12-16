@@ -25,6 +25,8 @@ export interface ExportInput {
   readonly title: string;
   readonly files: ReadonlyArray<ExportFile>;
   readonly docs: ReadonlyArray<ExportDoc>;
+  /** The artifact's configured entry page. The single-file export prefers it to `index.html`. */
+  readonly entry?: string | undefined;
 }
 
 export interface StaticExportError {

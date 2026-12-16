@@ -52,6 +52,7 @@ const PNG_COMPONENTS: Readonly<Record<number, number>> = { 0: 1, 2: 3 };
 const readPng = (bytes: Uint8Array): Result.Result<ImageObject, PdfError> => {
   const info = pngInfo(bytes);
   if (info === undefined) return failure("not a PNG");
+  if (!info.closed) return failure("PNG has data after its end or no end chunk");
   const { width, height, bitDepth, colorType, interlace, palette } = info;
   if (width < 1 || height < 1) return failure("PNG has no dimensions");
   if (info.data.length === 0) return failure("PNG has no image data");
@@ -89,6 +90,9 @@ const readPng = (bytes: Uint8Array): Result.Result<ImageObject, PdfError> => {
 const readJpeg = (bytes: Uint8Array): Result.Result<ImageObject, PdfError> => {
   const frame = jpegFrame(bytes);
   if (frame === undefined) return failure("not a JPEG");
+  if (frame.endsAt !== bytes.length) {
+    return failure("JPEG has data after its end or no end marker");
+  }
   if (frame.precision !== 8) return failure("JPEG precision must be 8");
   if (frame.width < 1 || frame.height < 1) return failure("JPEG has no dimensions");
   if (frame.components !== 1 && frame.components !== 3) {

@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { SiteGithubFailure } from "@pressbed/export-static/contracts";
 import { SiteGithubHost } from "@pressbed/export-static/site-github";
+import { hasGitSegment } from "@pressbed/export-static/paths";
 import { readZip } from "@pressbed/export-static/zip";
 import { scanPages } from "@pressbed/public-share/scanner";
 import { choice, one, opts } from "./args.ts";
@@ -207,6 +208,10 @@ export const siteGithubHost = (target: ExportTarget): Layer.Layer<SiteGithubHost
       // `safePath` already refused these; the check stays so a write can never leave `dir`.
       if (files.some((file) => !resolve(root, file.path).startsWith(root + sep))) {
         return Effect.fail(hostFault("source", "The site has a path that leaves its root."));
+      }
+      // A `.git` segment would replace the clone's config or hooks: never write one.
+      if (files.some((file) => hasGitSegment(file.path))) {
+        return Effect.fail(hostFault("source", "The site has a path with a .git folder."));
       }
       return Effect.try({
         try: () => {

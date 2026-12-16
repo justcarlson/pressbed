@@ -8,6 +8,7 @@
  */
 import { Result } from "effect";
 import { rewriteHtml } from "./html-edit.ts";
+import { safePath } from "./paths.ts";
 import { INLINE_CSP, readerPage, readerScripts } from "./reader.ts";
 import {
   scrubFiles,
@@ -39,7 +40,13 @@ export const buildPostplanHtml = (input: ExportInput): Result.Result<string, Sta
   if (Result.isFailure(data)) return Result.fail(data.failure);
   const files = new Map(scrubbed.success.map((file) => [file.path, file.bytes] as const));
   const pages = [...files.keys()].filter((path) => /\.html?$/iu.test(path));
-  const path = files.has(ENTRY) ? ENTRY : pages[0];
+  const configured = input.entry === undefined ? undefined : safePath(input.entry);
+  const path =
+    configured !== undefined && files.has(configured)
+      ? configured
+      : files.has(ENTRY)
+        ? ENTRY
+        : pages[0];
   if (path === undefined) {
     return files.size > 0
       ? staticFailure("the artifact has no HTML page to export")

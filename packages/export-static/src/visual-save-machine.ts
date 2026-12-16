@@ -155,9 +155,15 @@ const initial = (): SaveContext => ({
   failure: undefined,
 });
 
+/** Add the nonce of the capture in flight to `spent`, so a late or replayed message cannot reuse it. */
+const burn = (context: SaveContext): ReadonlyArray<string> =>
+  context.nonce === undefined || context.spent.includes(context.nonce)
+    ? context.spent
+    : [...context.spent, context.nonce];
+
 const failWith = (context: SaveContext, failure: string) => ({
   target: "failed" as const,
-  context: { ...context, nonce: undefined, captures: [], failure },
+  context: { ...context, spent: burn(context), nonce: undefined, captures: [], failure },
 });
 
 export const visualSaveMachine = setupEffect({
@@ -227,7 +233,7 @@ export const visualSaveMachine = setupEffect({
             : failWith(context, "nonce-mismatch"),
         CANCEL: ({ context }) => ({
           target: "cancelled",
-          context: { ...context, nonce: undefined, captures: [] },
+          context: { ...context, spent: burn(context), nonce: undefined, captures: [] },
         }),
       },
     },

@@ -95,6 +95,30 @@ describe("PDF 1.4 builder", () => {
     assert.isTrue(Result.isFailure(cmyk));
   });
 
+  it("refuses a PNG with no end chunk, and a JPEG with a polyglot tail or a lossless frame", () => {
+    const whole = png(8, 8);
+    const unclosed = buildPdf([{ mime: "image/png", bytes: whole.subarray(0, whole.length - 12) }]);
+    assert.isTrue(Result.isFailure(unclosed));
+    const tailed = buildPdf([
+      {
+        mime: "image/jpeg",
+        bytes: jpeg(8, 8, {
+          trailing: Uint8Array.from([...new TextEncoder().encode("<x>"), 0xff, 0xd9]),
+        }),
+      },
+    ]);
+    assert.isTrue(Result.isFailure(tailed));
+    const lossless = buildPdf([{ mime: "image/jpeg", bytes: jpeg(8, 8, { sof: 0xc3 }) }]);
+    assert.isTrue(Result.isFailure(lossless));
+    const truncated = buildPdf([
+      {
+        mime: "image/jpeg",
+        bytes: Uint8Array.of(0xff, 0xd8, 0xff, 0xc0, 0x00, 0x02, 8, 0, 8, 0, 8),
+      },
+    ]);
+    assert.isTrue(Result.isFailure(truncated));
+  });
+
   it("embeds a palette PNG as an indexed image", () => {
     const pdf = decode(built([{ mime: "image/png", bytes: png(4, 4, { colorType: 3 }) }]));
     assert.include(pdf, "/ColorSpace [/Indexed /DeviceRGB 1 <ff00000000ff>]");

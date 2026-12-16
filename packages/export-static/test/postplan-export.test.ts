@@ -122,6 +122,56 @@ describe("postplan export", () => {
     }),
   );
 
+  it("flattens @import and url() inside a stylesheet, resolved against its folder", () => {
+    const html = build({
+      title: "T",
+      docs: [],
+      files: [
+        file(
+          "index.html",
+          '<!doctype html><title>t</title><link rel="stylesheet" href="styles/app.css"><style>@import "styles/tokens.css"; i{background:url(img/bg.png)}</style><p>x</p>',
+        ),
+        file(
+          "styles/app.css",
+          '@import "./tokens.css";\n@import url("./loop.css");\nbody{background:url("../img/bg.png")}\n@font-face{font-family:F;src:url(../fonts/f.woff2)}\nb{background:url("https://cdn.example.net/x.png")}',
+        ),
+        file("styles/tokens.css", ":root{--ink:#123}\n@import 'app.css';"),
+        file("styles/loop.css", '@import "app.css";\nem{color:red}'),
+        file("img/bg.png", "PNGDATA"),
+        file("fonts/f.woff2", "FONTDATA"),
+      ],
+    });
+    assert.include(html, ":root{--ink:#123}");
+    assert.include(html, "em{color:red}");
+    assert.notInclude(html, "@import");
+    assert.notInclude(html, "cdn.example.net");
+    assert.notMatch(html, /url\("(?!data:|"\))/u);
+    assert.include(html, "data:image/png;base64,");
+    assert.include(html, "data:font/woff2;base64,");
+    assert.strictEqual(html.split("--ink:#123").length, 3);
+  });
+
+  it("exports the configured entry page, not a helper page or index.html", () => {
+    const files = [
+      file("a-helper.html", "<!doctype html><title>h</title><p>HELPER</p>"),
+      file("app.html", "<!doctype html><title>a</title><p>APP</p>"),
+      file("index.html", "<!doctype html><title>i</title><p>INDEX</p>"),
+    ];
+    const withEntry = build({ title: "T", docs: [], files, entry: "app.html" });
+    assert.include(withEntry, "APP");
+    assert.notInclude(withEntry, "HELPER");
+    const withoutHome = build({
+      title: "T",
+      docs: [],
+      files: files.slice(0, 2),
+      entry: "app.html",
+    });
+    assert.include(withoutHome, "APP");
+    assert.notInclude(withoutHome, "HELPER");
+    assert.include(build({ title: "T", docs: [], files }), "INDEX");
+    assert.include(build({ title: "T", docs: [], files, entry: "missing.html" }), "INDEX");
+  });
+
   it("refuses an artifact whose files are not a page", () => {
     const result = buildPostplanHtml({ title: "T", files: [file("a.png", "x")], docs: [] });
     assert.isTrue(Result.isFailure(result));

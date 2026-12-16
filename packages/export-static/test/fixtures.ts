@@ -55,12 +55,19 @@ export const png = (width: number, height: number, options: PngOptions = {}): Ui
 export const jpeg = (
   width: number,
   height: number,
-  options: { readonly components?: number; readonly trailing?: Uint8Array } = {},
+  options: {
+    readonly components?: number;
+    readonly trailing?: Uint8Array;
+    /** The start-of-frame marker byte: `0xc0` baseline by default, `0xc3` lossless. */
+    readonly sof?: number;
+    /** Entropy-coded bytes: a start-of-scan header and this data go before the end marker. */
+    readonly scan?: Uint8Array;
+  } = {},
 ): Uint8Array => {
   const components = options.components ?? 3;
   const frame = [
     0xff,
-    0xc0,
+    options.sof ?? 0xc0,
     0x00,
     8 + components * 3,
     8,
@@ -74,6 +81,12 @@ export const jpeg = (
   return join(
     Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00),
     Uint8Array.from(frame),
+    options.scan === undefined
+      ? new Uint8Array(0)
+      : join(
+          Uint8Array.of(0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3f, 0x00),
+          options.scan,
+        ),
     Uint8Array.of(0xff, 0xd9),
     options.trailing ?? new Uint8Array(0),
   );

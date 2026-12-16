@@ -28,6 +28,8 @@ const SITE: ReadonlyArray<ExportFile> = [
 interface Script {
   readonly files?: ReadonlyArray<ExportFile>;
   readonly blocked?: boolean;
+  /** The scan fails when any page holds this text. */
+  readonly blockOn?: string;
   /** `gh repo clone` fails when the branch is missing. */
   readonly newBranch?: boolean;
   readonly clean?: boolean;
@@ -41,7 +43,10 @@ const hostWith = (log: Array<string>, script: Script = {}) => {
     },
     scan: (pages) => {
       log.push(`scan:${Object.keys(pages).sort().join(",")}`);
-      return script.blocked === true
+      const hit =
+        script.blockOn !== undefined &&
+        Object.values(pages).some((page) => page.includes(script.blockOn ?? ""));
+      return script.blocked === true || hit
         ? Effect.fail(new SiteGithubFailure({ reason: "blocked", message: "credential found" }))
         : Effect.void;
     },
@@ -212,6 +217,68 @@ describe("export_site_github", () => {
 
       assert.isTrue(Predicate.isTagged(failure, "SiteGithubFailure"));
       assert.deepStrictEqual(log, ["source"]);
+    }),
+  );
+
+  it.effect("refuses a .git path in any case or depth before any scan, clone or write", () =>
+    Effect.gen(function* gitPaths() {
+      for (const path of [".git/config", ".GIT/hooks/pre-commit", "sub/.git/config", "a/.Git"]) {
+        const log: Array<string> = [];
+        const failure = yield* call(log, {
+          files: [
+            { path: "index.html", bytes: text("<h1>Hi</h1>") },
+            { path, bytes: text("x") },
+          ],
+        }).pipe(Effect.flip);
+
+        assert.isTrue(Predicate.isTagged(failure, "SiteGithubFailure"), path);
+        assert.deepStrictEqual(log, ["source"], path);
+      }
+    }),
+  );
+
+  it.effect("still accepts names that only contain git", () =>
+    Effect.gen(function* lookalikes() {
+      const log: Array<string> = [];
+      const out = yield* call(log, {
+        files: [
+          { path: "index.html", bytes: text("<h1>Hi</h1>") },
+          { path: ".github/pages.md", bytes: text("x") },
+          { path: "docs/.gitkeep", bytes: text("") },
+        ],
+      });
+
+      assert.isTrue(out.committed);
+    }),
+  );
+
+  it.effect("scans every plain-text file, not only the known text extensions", () =>
+    Effect.gen(function* scanned() {
+      const log: Array<string> = [];
+      const failure = yield* call(log, {
+        blockOn: "TOKEN-IN-FILE",
+        files: [
+          { path: "index.html", bytes: text("<h1>Hi</h1>") },
+          { path: "config.yml", bytes: text("key: TOKEN-IN-FILE") },
+          { path: "logo.png", bytes: new Uint8Array([137, 80, 78, 71, 0, 1]) },
+        ],
+      }).pipe(Effect.flip);
+
+      assert.isTrue(Predicate.isTagged(failure, "SiteGithubFailure"));
+      assert.deepStrictEqual(log, ["source", "scan:config.yml,index.html"]);
+      for (const path of ["leak.xhtml", "README", "notes/CHANGELOG"]) {
+        const other: Array<string> = [];
+        const blocked = yield* call(other, {
+          blockOn: "TOKEN-IN-FILE",
+          files: [
+            { path: "index.html", bytes: text("<h1>Hi</h1>") },
+            { path, bytes: text("see TOKEN-IN-FILE") },
+          ],
+        }).pipe(Effect.flip);
+
+        assert.isTrue(Predicate.isTagged(blocked, "SiteGithubFailure"), path);
+        assert.isFalse(other.includes("stage"), path);
+      }
     }),
   );
 });

@@ -304,6 +304,45 @@ describe("visual save machine: live saves", () => {
     ),
   );
 
+  it.effect("burns the active nonce on cancel, timeout and a mismatched reply", () =>
+    run(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const actor = yield* createEffectActor(visualSaveMachine);
+          // Cancel: SAVE n1, CANCEL, RESET. The same nonce never opens a capture window again.
+          yield* send(actor, save("n1", "png") as never);
+          yield* send(actor, { type: "CANCEL" } as never);
+          yield* waitFor(actor, (snapshot) => snapshot.value === "cancelled");
+          yield* send(actor, { type: "RESET" } as never);
+          yield* waitFor(actor, (snapshot) => snapshot.value === "idle");
+          yield* send(actor, save("n1", "png") as never);
+          assert.strictEqual(String(actor.getSnapshot().value), "idle");
+          // A reply with the wrong nonce burns the nonce in flight.
+          yield* send(actor, save("n2", "png") as never);
+          yield* send(actor, {
+            type: "CAPTURED",
+            nonce: "forged",
+            captures: [{ mime: "image/png", bytes: goodPng }],
+          } as never);
+          yield* waitFor(actor, (snapshot) => snapshot.value === "failed");
+          yield* send(actor, { type: "RESET" } as never);
+          yield* waitFor(actor, (snapshot) => snapshot.value === "idle");
+          yield* send(actor, save("n2", "png") as never);
+          assert.strictEqual(String(actor.getSnapshot().value), "idle");
+          // A timeout burns it too.
+          yield* send(actor, save("n3", "png") as never);
+          yield* TestClock.adjust(`${SAVE_TIMEOUT_MS} millis`);
+          yield* waitFor(actor, (snapshot) => snapshot.value === "failed");
+          yield* send(actor, { type: "RESET" } as never);
+          yield* waitFor(actor, (snapshot) => snapshot.value === "idle");
+          yield* send(actor, save("n3", "png") as never);
+          assert.strictEqual(String(actor.getSnapshot().value), "idle");
+          assert.deepStrictEqual(actor.getSnapshot().context.spent, ["n1", "n2", "n3"]);
+        }),
+      ),
+    ),
+  );
+
   it.effect("fails with a timeout after 90 seconds without a capture reply", () =>
     run(
       Effect.scoped(

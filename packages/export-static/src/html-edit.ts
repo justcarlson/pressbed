@@ -62,6 +62,11 @@ const MIME: Readonly<Record<string, string>> = {
   webp: "image/webp",
   avif: "image/avif",
   svg: "image/svg+xml",
+  ico: "image/x-icon",
+  woff: "font/woff",
+  woff2: "font/woff2",
+  ttf: "font/ttf",
+  otf: "font/otf",
 };
 
 const decoder = new TextDecoder();
@@ -94,6 +99,69 @@ export const embedJson = (value: unknown): string =>
     .replaceAll(" ", "\\u2029");
 
 const INJECTED = /(^|\/)(rt|shot)\.js$/u;
+
+/** The deepest chain of `@import` rules that is followed. */
+const MAX_IMPORT_DEPTH = 16;
+
+const CSS_IMPORT =
+  /@import\s+(?:url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s'"]*))\s*\)|"([^"]*)"|'([^']*)')([^;{}]*);/giu;
+const CSS_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s'"]*))\s*\)/giu;
+const SIMPLE_MEDIA = /^[\w\s,():.\-<>=/]+$/u;
+
+/**
+ * Flatten a stylesheet: each relative `@import` becomes the imported text (itself flattened, with
+ * a guard against cycles), and each `url(...)` that names a file becomes a `data:` URI. A
+ * reference that names no file of the export is removed, so the page never asks another host.
+ */
+export const inlineCss = (
+  css: string,
+  from: string,
+  files: ReadonlyMap<string, Uint8Array>,
+  seen: ReadonlySet<string> = new Set([from]),
+): string => {
+  const imported = css.replaceAll(
+    CSS_IMPORT,
+    (
+      _rule,
+      quoted1?: string,
+      quoted2?: string,
+      bare?: string,
+      quoted3?: string,
+      quoted4?: string,
+      conditions?: string,
+    ) => {
+      const reference = quoted1 ?? quoted2 ?? bare ?? quoted3 ?? quoted4 ?? "";
+      const target = resolveRef(from, reference);
+      const bytes = target === undefined ? undefined : files.get(target);
+      if (
+        target === undefined ||
+        bytes === undefined ||
+        seen.has(target) ||
+        seen.size >= MAX_IMPORT_DEPTH
+      ) {
+        return "";
+      }
+      const body = inlineCss(decoder.decode(bytes), target, files, new Set([...seen, target]));
+      const media = (conditions ?? "").trim();
+      if (media === "") return body;
+      // A media list stays a media list; a `supports()` or `layer()` condition drops the import.
+      return SIMPLE_MEDIA.test(media) && !/supports|layer/iu.test(media)
+        ? `@media ${media}{${body}}`
+        : "";
+    },
+  );
+  return imported.replaceAll(
+    CSS_URL,
+    (_call, quoted1?: string, quoted2?: string, bare?: string) => {
+      const reference = (quoted1 ?? quoted2 ?? bare ?? "").trim();
+      if (reference.startsWith("#") || /^data:/iu.test(reference)) return `url("${reference}")`;
+      const target = resolveRef(from, reference);
+      const bytes = target === undefined ? undefined : files.get(target);
+      const uri = target === undefined || bytes === undefined ? undefined : dataUri(target, bytes);
+      return `url("${uri ?? ""}")`;
+    },
+  );
+};
 
 export interface RewriteOptions {
   /** A `Content-Security-Policy` for the page, added as a `<meta>` at the top of the head. */
@@ -139,7 +207,7 @@ export const rewriteHtml = (html: string, from: string, options: RewriteOptions)
       const src = attrOf(element, "src");
       if (src === undefined) continue;
       const target = resolveRef(from, src);
-      if (INJECTED.test((src.split(/[?#]/u)[0] ?? "").toLowerCase())) {
+      if (INJECTED.test((src.split(/[?#]/u)[0] ?? "").trim().toLowerCase())) {
         edits.push(remove);
       } else if (flatten !== undefined) {
         const bytes = target === undefined ? undefined : flatten.get(target);
@@ -160,9 +228,23 @@ export const rewriteHtml = (html: string, from: string, options: RewriteOptions)
       const bytes = target === undefined ? undefined : flatten.get(target);
       edits.push(
         rel.includes("stylesheet") && bytes !== undefined
-          ? { start, end, text: `<style>${escapeStyle(decoder.decode(bytes))}</style>` }
+          ? {
+              start,
+              end,
+              text: `<style>${escapeStyle(inlineCss(decoder.decode(bytes), target ?? from, flatten))}</style>`,
+            }
           : remove,
       );
+    } else if (tag === "style" && flatten !== undefined) {
+      const open = element.sourceCodeLocation?.startTag?.endOffset;
+      const close = element.sourceCodeLocation?.endTag?.startOffset;
+      if (open !== undefined && close !== undefined && close >= open) {
+        edits.push({
+          start: open,
+          end: close,
+          text: escapeStyle(inlineCss(source.slice(open, close), from, flatten)),
+        });
+      }
     } else if (tag === "img" && flatten !== undefined) {
       const src = attrOf(element, "src");
       const target = src === undefined ? undefined : resolveRef(from, src);

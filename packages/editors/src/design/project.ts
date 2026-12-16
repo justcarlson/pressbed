@@ -41,7 +41,7 @@ export const encodeProject = (project: Project): string =>
     canvas: project.canvas,
     boards: Object.fromEntries(
       Object.entries(project.files)
-        .filter(([name]) => name in project.canvas.boards)
+        .filter(([name]) => Object.hasOwn(project.canvas.boards, name))
         .sort(([left], [right]) => byName(left, right)),
     ),
   });
@@ -50,7 +50,15 @@ export const encodeProject = (project: Project): string =>
 export const parseProject = (text: string): Project =>
   Option.match(decodeDoc(text), {
     onNone: () => EMPTY_PROJECT,
-    onSome: (doc) => ({ canvas: canvasFromValue(doc.canvas), files: doc.boards }),
+    onSome: (doc) => {
+      const canvas = canvasFromValue(doc.canvas);
+      return {
+        canvas,
+        files: Object.fromEntries(
+          Object.entries(doc.boards).filter(([name]) => Object.hasOwn(canvas.boards, name)),
+        ),
+      };
+    },
   });
 
 /** A project from what an artifact holds: the text of `canvas.json` and the board files it names. */
@@ -103,7 +111,7 @@ export const patchBoard = (project: Project, name: string, patch: Partial<Board>
 };
 
 export const setBoardHtml = (project: Project, name: string, html: string): Project =>
-  name in project.canvas.boards
+  Object.hasOwn(project.canvas.boards, name)
     ? { ...project, files: { ...project.files, [name]: html } }
     : project;
 
@@ -184,7 +192,7 @@ export const diffProject = (
     }
   }
   for (const name of Object.keys(committed.files)) {
-    if (!(name in next.canvas.boards)) {
+    if (!Object.hasOwn(next.canvas.boards, name)) {
       writes[`project/${name}`] = null;
     }
   }

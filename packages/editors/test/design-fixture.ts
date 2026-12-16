@@ -47,6 +47,8 @@ export const artifact = (
   const knobs = {
     /** Writes that carry no canvas fail: the copies of a merge. */
     failMine: false,
+    /** Runs while a copy is being written: what the person does in that time. */
+    duringMine: undefined as (() => void) | undefined,
   };
   /** Something another person did: it moves the head. */
   const commit = (files: Readonly<Record<string, string | null>>): number => {
@@ -74,6 +76,14 @@ export const artifact = (
         writes.push({ files, base });
         if (knobs.failMine && Object.keys(files).some((path) => /-mine\./u.test(path))) {
           return yield* new BridgeError({ message: "disk full", stale: false });
+        }
+        if (
+          knobs.duringMine !== undefined &&
+          Object.keys(files).some((path) => /-mine\./u.test(path))
+        ) {
+          const act = knobs.duringMine;
+          knobs.duringMine = undefined;
+          act();
         }
         if (base !== server.version) {
           return yield* new BridgeError({ message: "409 conflict: base moved", stale: true });
@@ -154,6 +164,7 @@ const pointerEvent = (type: string, x: number, y: number): MouseEvent => {
   const event = new MouseEvent(type, {
     bubbles: true,
     cancelable: true,
+    composed: true,
     clientX: x,
     clientY: y,
     button: 0,

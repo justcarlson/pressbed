@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { Locator } from "effect/ui/testing";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { designEntryHtml } from "../src/design/page.ts";
 import { AttachDesign, DesignEditor } from "../src/design/ui.ts";
@@ -42,6 +43,20 @@ describe("DesignEditor", () => {
       s.mounted(AttachDesign, status(true, "conflict", true));
       s.click(HtmlLocator.role("button", { name: "Use theirs" }));
       s.expectMount(AttachDesign({ order: { seq: 1, kind: "resolve", name: "theirs" } }));
+    }),
+  );
+
+  // The page is a grid whose rows are the bar and the canvas, and its wrappers vanish
+  // (`display: contents`): anything beside the bar would become a grid item of its own.
+  it.effect("keeps the conflict controls inside the bar (R1-1)", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(DesignEditor, {});
+      s.mounted(AttachDesign, status(true, "conflict", true));
+      const bar = HtmlLocator.role("toolbar", { name: "Canvas" });
+      for (const name of ["Keep mine", "Use theirs"]) {
+        s.expect(Locator.inside(bar, HtmlLocator.role("button", { name }))).toBeDisabled(false);
+      }
+      s.expect(Locator.inside(bar, HtmlLocator.role("alert"))).toBeDisabled(false);
     }),
   );
 });

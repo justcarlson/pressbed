@@ -70,6 +70,8 @@ interface Pending {
   readonly copies: ReadonlyArray<string>;
   /** What the artifact holds now: the remote project and the copies written beside it. */
   readonly committed: Project;
+  /** The page's canvas text the merge was made from. An edit made after it is not in `merged`. */
+  readonly seen: string;
 }
 
 /** Register what a capture should draw. Returns `false` while `window.pressbedShot` is missing. */
@@ -131,7 +133,8 @@ export const startDesignSession = (
         return yield* new BridgeError({ message: "The head is unknown.", stale: false });
       }
       const remote = yield* loadProject;
-      const local = parseProject(actor.getSnapshot().context.local);
+      const seen = actor.getSnapshot().context.local;
+      const local = parseProject(seen);
       const merged = mergeProject({ base: committed, local, remote });
       const copyFiles = Object.fromEntries(
         merged.copies.map((name) => [name, merged.project.files[name] ?? BLANK]),
@@ -150,6 +153,7 @@ export const startDesignSession = (
         version: written.version,
         copies: merged.copies,
         committed: { canvas: remote.canvas, files: { ...remote.files, ...copyFiles } },
+        seen,
       };
     });
 
@@ -355,8 +359,17 @@ export const startDesignSession = (
       Effect.gen(function* take() {
         committed = made.committed;
         pending = undefined;
-        shown.body = encodeProject(made.merged);
-        controller.load(made.merged);
+        // The copies took time to write. An edit made meanwhile is laid over the merge, not lost to it.
+        const final =
+          shown.body === made.seen
+            ? made.merged
+            : mergeProject({
+                base: parseProject(made.seen),
+                local: parseProject(shown.body),
+                remote: made.merged,
+              }).project;
+        shown.body = encodeProject(final);
+        controller.load(final);
         yield* Effect.promise(() => send({ type: "EDIT", doc: shown.body }));
         yield* Effect.promise(() => send({ type: "RESOLVE_MINE", version: made.version }));
       });

@@ -92,6 +92,10 @@ type Gesture =
       readonly y: number;
       readonly view: Viewport;
       readonly board: string | undefined;
+      /** The press landed on a link, which acts on its own click. */
+      readonly link: boolean;
+      /** The press landed on a part of a board an editor keeps selected. */
+      readonly keep: boolean;
     }
   | {
       readonly kind: "board";
@@ -158,6 +162,7 @@ export const createDesignController = (host: HTMLElement, deps: CanvasDeps): Des
   const boards = new Map<string, Artboard>();
   const notes = new Map<string, HTMLElement>();
   const pointers = new Map<number, { x: number; y: number }>();
+  const captured = new Set<number>();
 
   const keyOf = (v: Viewport): string => [v.zoom, v.px, v.py].join();
   const size = (): { readonly width: number; readonly height: number } => ({
@@ -249,13 +254,13 @@ export const createDesignController = (host: HTMLElement, deps: CanvasDeps): Des
   };
 
   const refresh = (): void => {
-    if (selection.kind === "board" && !(selection.name in project.canvas.boards)) {
+    if (selection.kind === "board" && !Object.hasOwn(project.canvas.boards, selection.name)) {
       selection = { kind: "none" };
     }
     if (selection.kind === "el" && !selection.el.isConnected) {
       selection = { kind: "board", name: selection.name };
     }
-    if (selection.kind === "note" && !(selection.id in project.canvas.notes)) {
+    if (selection.kind === "note" && !Object.hasOwn(project.canvas.notes, selection.id)) {
       selection = { kind: "none" };
     }
     const target = selectionOf();
@@ -264,8 +269,9 @@ export const createDesignController = (host: HTMLElement, deps: CanvasDeps): Des
   };
 
   const sync = (): void => {
+    dropDetached();
     for (const [name, art] of boards) {
-      if (!(name in project.canvas.boards)) {
+      if (!Object.hasOwn(project.canvas.boards, name)) {
         art.wrap.remove();
         boards.delete(name);
       }
@@ -290,7 +296,7 @@ export const createDesignController = (host: HTMLElement, deps: CanvasDeps): Des
       }
     }
     for (const [id, el] of notes) {
-      if (!(id in project.canvas.notes)) {
+      if (!Object.hasOwn(project.canvas.notes, id)) {
         el.remove();
         notes.delete(id);
       }
@@ -514,7 +520,15 @@ export const createDesignController = (host: HTMLElement, deps: CanvasDeps): Des
 
   // ---- direct edit
 
+  /** A redraw can replace the element being edited; its blur never comes, so the slot would stay taken. */
+  const dropDetached = (): void => {
+    if (editing !== undefined && !editing.isConnected) {
+      editing = undefined;
+    }
+  };
+
   const editText = (target: HTMLElement, done: (changed: boolean) => void): void => {
+    dropDetached();
     if (!canEdit || editing !== undefined) {
       return;
     }
@@ -525,7 +539,10 @@ export const createDesignController = (host: HTMLElement, deps: CanvasDeps): Des
     const finish = (): void => {
       target.removeEventListener("blur", finish);
       target.removeAttribute("contenteditable");
-      editing = undefined;
+      // A newer edit may own the slot already.
+      if (editing === target) {
+        editing = undefined;
+      }
       done(target.textContent !== before);
     };
     target.addEventListener("blur", finish);
@@ -577,7 +594,22 @@ export const createDesignController = (host: HTMLElement, deps: CanvasDeps): Des
         return { kind: "board", name: target.board, ...here, ox: board.x, oy: board.y };
       }
     }
-    return { kind: "pan", ...here, view: viewport, board: target.board };
+    return {
+      kind: "pan",
+      ...here,
+      view: viewport,
+      board: target.board,
+      link: target.link !== undefined,
+      keep: canEdit && target.board !== undefined && target.inner !== undefined,
+    };
+  };
+
+  /** Capture only a real drag, so a plain click keeps the target it hit. */
+  const capture = (pointerId: number): void => {
+    if (typeof view.setPointerCapture === "function" && !captured.has(pointerId)) {
+      captured.add(pointerId);
+      view.setPointerCapture(pointerId);
+    }
   };
 
   const onDown = (event: PointerEvent): void => {
@@ -585,10 +617,8 @@ export const createDesignController = (host: HTMLElement, deps: CanvasDeps): Des
       return;
     }
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (typeof view.setPointerCapture === "function") {
-      view.setPointerCapture(event.pointerId);
-    }
     if (pointers.size === 2) {
+      capture(event.pointerId);
       const [one, two] = Array.from(pointers.values());
       gesture =
         one === undefined || two === undefined
@@ -610,6 +640,9 @@ export const createDesignController = (host: HTMLElement, deps: CanvasDeps): Des
     }
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const g = gesture;
+    if (g.kind !== "pinch" && moved(g, event) >= DRAG_SLOP) {
+      capture(event.pointerId);
+    }
     const frame = view.getBoundingClientRect();
     if (g.kind === "pinch") {
       const [one, two] = Array.from(pointers.values());
@@ -658,6 +691,7 @@ export const createDesignController = (host: HTMLElement, deps: CanvasDeps): Des
   const finish = (event: PointerEvent, cancelled: boolean): void => {
     const g = gesture;
     pointers.delete(event.pointerId);
+    captured.delete(event.pointerId);
     if (pointers.size > 0 || g === undefined) {
       return;
     }
@@ -680,17 +714,22 @@ export const createDesignController = (host: HTMLElement, deps: CanvasDeps): Des
     } else if (g.kind === "note" && dragged) {
       apply(patchNote(project, g.id, { x: round(g.ox + dx), y: round(g.oy + dy) }));
     } else if (g.kind === "pan" && !cancelled && moved(g, event) < DRAG_SLOP) {
-      clicked(g.board);
+      clicked(g);
     } else {
       sync();
     }
   };
 
-  /** A click that moved nothing on the empty canvas or, for a viewer, on a board. */
-  const clicked = (board: string | undefined): void => {
-    if (!canEdit && board !== undefined) {
-      player.start(board);
-    } else if (canEdit) {
+  /**
+   * A press that moved nothing. A viewer's click on a board starts the player, unless it hit a link,
+   * which has its own click. An editor's click on a board part keeps its selection; the empty canvas clears it.
+   */
+  const clicked = (g: Extract<Gesture, { readonly kind: "pan" }>): void => {
+    if (!canEdit) {
+      if (g.board !== undefined && !g.link) {
+        player.start(g.board);
+      }
+    } else if (!g.keep) {
       choose({ kind: "none" });
     }
   };
@@ -754,6 +793,7 @@ export const createDesignController = (host: HTMLElement, deps: CanvasDeps): Des
   // ---- keys, paste and drop
 
   const onKey = (event: KeyboardEvent): void => {
+    dropDetached();
     if (editing !== undefined) {
       if (event.key === "Escape") {
         editing.blur();
@@ -845,7 +885,7 @@ export const createDesignController = (host: HTMLElement, deps: CanvasDeps): Des
 
   const noteId = (): string => {
     let id = `n${Date.now().toString(36)}`;
-    for (let n = 2; id in project.canvas.notes; n += 1) {
+    for (let n = 2; Object.hasOwn(project.canvas.notes, id); n += 1) {
       id = `n${Date.now().toString(36)}${n}`;
     }
     return id;

@@ -175,6 +175,25 @@ export const DesignEditor = Html.component({
           tool("play", "play", "Play", false),
           h.span.key("grow").class("grow"),
           h.span.key("status").attr("id", "status").attr("role", "status").children(model.status),
+          // Inside the bar, so the grid still sees only the canvas and the panel below it.
+          model.phase === "conflict"
+            ? h.span
+                .key("conflict")
+                .attr("id", "conflict")
+                .attr("role", "alert")
+                .children(
+                  h.button
+                    .key("keep-mine")
+                    .attr("type", "button")
+                    .on("click", DesignMessage.Resolved({ name: "mine" }))
+                    .children("Keep mine"),
+                  h.button
+                    .key("use-theirs")
+                    .attr("type", "button")
+                    .on("click", DesignMessage.Resolved({ name: "theirs" }))
+                    .children("Use theirs"),
+                )
+            : h.span.key("no-conflict").attr("hidden", ""),
           tool("out", "zoom-out", "Zoom out", false),
           h.span
             .key("zoom")
@@ -183,24 +202,6 @@ export const DesignEditor = Html.component({
           tool("in", "zoom-in", "Zoom in", false),
           tool("fit", "fit", "Fit", false),
         ),
-      model.phase === "conflict"
-        ? h.div
-            .key("conflict")
-            .attr("id", "conflict")
-            .attr("role", "alert")
-            .children(
-              h.button
-                .key("keep-mine")
-                .attr("type", "button")
-                .on("click", DesignMessage.Resolved({ name: "mine" }))
-                .children("Keep mine"),
-              h.button
-                .key("use-theirs")
-                .attr("type", "button")
-                .on("click", DesignMessage.Resolved({ name: "theirs" }))
-                .children("Use theirs"),
-            )
-        : h.span.key("no-conflict"),
       // The canvas is built inside this element by the session; Effect UI renders it childless.
       h.div
         .key("host")

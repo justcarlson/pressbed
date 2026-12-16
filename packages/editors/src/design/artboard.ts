@@ -107,8 +107,9 @@ export const createArtboard = (name: string, parent: HTMLElement): Artboard => {
 
   const serialize = (): string => {
     const holder = doc.createElement("div");
-    for (const child of Array.from(root.children)) {
-      if (!child.hasAttribute("data-fixed")) {
+    // Text between and before the elements is part of the board, so every node goes, not only elements.
+    for (const child of Array.from(root.childNodes)) {
+      if (!(child instanceof Element && child.hasAttribute("data-fixed"))) {
         holder.appendChild(child.cloneNode(true));
       }
     }

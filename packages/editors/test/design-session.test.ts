@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "@effect/vitest";
+import { assert, describe, expect, it, vi } from "@effect/vitest";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
 import { VERSION_EVENT } from "../src/doc/session.ts";
 import { CANVAS_PATH, canvasText, parseCanvas } from "../src/design/schema.ts";
 import {
   ALPHA,
+  type Open,
   CANVAS,
   artifact,
   board,
@@ -16,6 +17,7 @@ import {
   project,
   quiet,
   retype,
+  seed,
   until,
 } from "./design-fixture.ts";
 
@@ -459,6 +461,129 @@ describe("a remote version", () => {
       window.dispatchEvent(new CustomEvent(VERSION_EVENT, { detail: {} }));
       yield* until(() => expect(project(opened).files["B.html"]).toBe("<h1>Elsewhere</h1>"));
       expect(project(opened).files["A.html"]).toBe(ALPHA);
+    }).pipe(Effect.scoped),
+  );
+});
+
+/** An element inside a board's own DOM. */
+const inside = (opened: Open, name: string, selector: string): HTMLElement => {
+  const found = board(opened, name)
+    .querySelector<HTMLElement>(".surface")
+    ?.shadowRoot?.querySelector<HTMLElement>(selector);
+  assert(found !== null && found !== undefined, `no ${selector} in ${name}`);
+  return found;
+};
+
+const press = { x: 10, y: 10 };
+const still = { x: 0, y: 0 };
+
+describe("a viewer clicking a link (R1-7)", () => {
+  it.effect("does not also start the player", () =>
+    Effect.gen(function* linking() {
+      const files = seed();
+      files.set("project/A.html", '<a href="https://x.test/a">go</a>');
+      const made = artifact({ canEdit: false, files });
+      const opened = yield* open(made);
+      drag(inside(opened, "A.html", "a"), press, still);
+      expect(opened.host.querySelector<HTMLElement>("#player")?.hidden).toBe(true);
+      // A press beside the link still plays the board.
+      click(opened, "A.html");
+      expect(opened.host.querySelector<HTMLElement>("#player")?.hidden).toBe(false);
+    }).pipe(Effect.scoped),
+  );
+});
+
+describe("a click on a part of a board (C2, C3)", () => {
+  it.effect("keeps the part selected, and empty canvas clears it", () =>
+    Effect.gen(function* selecting() {
+      const opened = yield* open(artifact());
+      drag(inside(opened, "A.html", "h1"), press, still);
+      expect(opened.session.controller.selected()).toMatchObject({ kind: "el", name: "A.html" });
+      drag(opened.host.querySelector("#view") ?? opened.host, { x: 900, y: 900 }, still);
+      expect(opened.session.controller.selected().kind).toBe("none");
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("captures the pointer for a drag only", () =>
+    Effect.gen(function* capturing() {
+      const opened = yield* open(artifact());
+      const view = opened.host.querySelector<HTMLElement>("#view");
+      assert(view !== null, "no view");
+      const capture = vi.fn<(id: number) => void>();
+      Object.defineProperty(view, "setPointerCapture", { value: capture, configurable: true });
+      drag(inside(opened, "A.html", "h1"), press, still);
+      expect(capture).not.toHaveBeenCalled();
+      drag(view, { x: 900, y: 900 }, { x: 40, y: 0 });
+      expect(capture).toHaveBeenCalledTimes(1);
+    }).pipe(Effect.scoped),
+  );
+});
+
+describe("a redraw during a direct edit (R1-6)", () => {
+  it.effect("does not leave the keyboard and double click dead", () =>
+    Effect.gen(function* redrawing() {
+      const made = artifact();
+      const opened = yield* open(made);
+      click(opened, "A.html");
+      const first = inside(opened, "A.html", "h1");
+      first.dispatchEvent(
+        new MouseEvent("dblclick", { bubbles: true, composed: true, cancelable: true }),
+      );
+      expect(first.hasAttribute("contenteditable")).toBe(true);
+
+      // Someone else's change redraws the board under the edit; the blur never comes.
+      made.commit({ "project/A.html": "<h1>Theirs</h1>" });
+      window.dispatchEvent(new CustomEvent(VERSION_EVENT, { detail: {} }));
+      yield* until(() => expect(project(opened).files["A.html"]).toBe("<h1>Theirs</h1>"));
+      expect(first.isConnected).toBe(false);
+
+      const next = inside(opened, "A.html", "h1");
+      next.dispatchEvent(
+        new MouseEvent("dblclick", { bubbles: true, composed: true, cancelable: true }),
+      );
+      expect(next.hasAttribute("contenteditable")).toBe(true);
+      next.dispatchEvent(new Event("blur"));
+
+      click(opened, "A.html");
+      key("Delete");
+      expect(project(opened).canvas.order).toEqual(["B.html"]);
+    }).pipe(Effect.scoped),
+  );
+});
+
+describe("a name that is on every object (R1-5)", () => {
+  it.effect("is not drawn, and the view stays a number", () =>
+    Effect.gen(function* naming() {
+      const files = seed();
+      files.set(
+        CANVAS_PATH,
+        JSON.stringify({ ...CANVAS, order: ["toString", "A.html", "B.html"] }),
+      );
+      const opened = yield* open(artifact({ files }));
+      expect(project(opened).canvas.order).toEqual(["A.html", "B.html"]);
+      const world = opened.host.querySelector<HTMLElement>("#world");
+      expect(world?.getAttribute("style") ?? "").not.toContain("NaN");
+      expect(opened.host.querySelectorAll(".board")).toHaveLength(2);
+    }).pipe(Effect.scoped),
+  );
+});
+
+describe("an edit made while the copies are written (C1)", () => {
+  it.effect("is laid over the merge, not lost to it", () =>
+    Effect.gen(function* racing() {
+      const made = artifact();
+      const opened = yield* open(made);
+      retype(opened, "A.html", "h1", "Mine");
+      made.knobs.duringMine = () => retype(opened, "B.html", "h1", "Late");
+      made.commit({ "project/A.html": "<h1>Theirs</h1>" });
+      yield* TestClock.adjust("800 millis");
+      yield* until(() => expect(opened.phase()).toBe("idle"));
+      yield* TestClock.adjust("800 millis");
+
+      expect(project(opened).files["B.html"]).toContain("Late");
+      expect(project(opened).files["A-mine.html"]).toContain("Mine");
+      yield* until(() => expect(made.server.files.get("project/B.html")).toContain("Late"));
+      expect(made.server.files.get("project/A-mine.html")).toContain("Mine");
     }).pipe(Effect.scoped),
   );
 });

@@ -77,8 +77,8 @@ export const normalizeCanvas = (loose: typeof LooseCanvas.Type): Canvas => {
     ...loose,
     boards,
     notes: loose.notes ?? {},
-    order: unique([...(loose.order ?? []), ...Object.keys(boards)]).filter(
-      (name) => name in boards,
+    order: unique([...(loose.order ?? []), ...Object.keys(boards)]).filter((name) =>
+      Object.hasOwn(boards, name),
     ),
   };
 };

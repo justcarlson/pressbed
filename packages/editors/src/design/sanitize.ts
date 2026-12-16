@@ -24,7 +24,7 @@ const SVG_TAGS = words(
 );
 /** Dropped with everything inside them. */
 const DROP = words(
-  "script iframe object embed base meta title head noscript template frame frameset applet math foreignobject animate animatemotion animatetransform set audio video source track canvas form input select textarea",
+  "script iframe object embed base meta link title head noscript template frame frameset applet math foreignobject animate animatemotion animatetransform set audio video source track canvas form input select textarea",
 );
 
 const GLOBAL_ATTR = /^(?:class|id|title|lang|dir|role|aria-[a-z-]+|data-[a-z0-9_.-]+)$/u;
@@ -64,18 +64,76 @@ const safeSrc = (value: string): boolean => {
   );
 };
 
+/**
+ * CSS as the browser reads it: comments gone and escapes decoded. The checks below run on this
+ * form, and it is the form that is kept, so an escape or a comment cannot hide a word from them
+ * and then put it back together for the browser.
+ */
+const unescapeCss = (css: string): string =>
+  css
+    .replace(/\/\*[\s\S]*?(?:\*\/|$)/gu, " ")
+    .replace(
+      /\\(?:([0-9a-f]{1,6})[ \t\n\r\f]?|([\s\S]))/giu,
+      (_all, hex?: string, plain?: string) => {
+        if (hex === undefined) {
+          return plain ?? "";
+        }
+        const code = Number.parseInt(hex, 16);
+        return code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)
+          ? "\ufffd"
+          : String.fromCodePoint(code);
+      },
+    );
+
+/** A `url()` may name a shape of the same graphic or a relative file of this project, nothing else. */
+const safeUrl = (value: string): boolean => {
+  const bare = value.replace(CONTROL, "");
+  return bare.startsWith("#") || safeSrc(value);
+};
+
+// oxlint-disable-next-line no-control-regex -- a quote, a backslash or a control character cannot sit inside the quoted form
+const UNQUOTABLE = /["\\\u0000-\u001f]/u;
+
+const URL_TOKEN = /url\s*\((?:\s*"([^"]*)"\s*\)|\s*'([^']*)'\s*\)|\s*([^'"()\s]*)\s*\))?/giu;
+
 /** Paint and clip values may point at a shape of the same graphic only. */
-const safePaint = (value: string): boolean =>
-  !/url\(/iu.test(value) || /^\s*url\(\s*['"]?#[^)]*\)\s*$/iu.test(value);
+const safePaint = (value: string): boolean => {
+  const css = unescapeCss(value);
+  return !/url\s*\(/iu.test(css) || /^\s*url\(\s*['"]?#[^)]*\)\s*$/iu.test(css);
+};
+
+const VERBS = [/@import[^;]*;?/giu, /expression\s*\(|javascript:|-moz-binding|behavior\s*:/giu];
 
 /** CSS without the parts that load or run something. */
-export const cleanCss = (css: string): string =>
-  css
-    .replace(/@import[^;]*;?/giu, "")
-    .replace(/url\(\s*(['"]?)\s*(?:[a-z][a-z0-9+.-]*:|\/\/)[^)]*\)/giu, "none")
-    .replace(/expression\s*\(|javascript:|-moz-binding|behavior\s*:/giu, "");
-
-const FONT_SHEET = /^https:\/\/fonts\.googleapis\.com\//iu;
+export const cleanCss = (css: string): string => {
+  let current = unescapeCss(css);
+  // A word cut out can join its neighbours into the same word, so cut until nothing is left.
+  for (let round = 0; round < 16; round += 1) {
+    const before = current;
+    for (const verb of VERBS) {
+      current = current.replace(verb, "");
+    }
+    // `image-set()` loads the strings in it: the whole call goes, and an unclosed one is made invalid.
+    current = current
+      .replace(/(?:-webkit-)?image-set\s*\((?:[^()]|\([^()]*\))*\)/giu, "none")
+      .replace(/(?:-webkit-)?image-set\s*\(/giu, "invalid(");
+    current = current.replace(
+      URL_TOKEN,
+      (_token, double?: string, single?: string, bare?: string) => {
+        const value = double ?? single ?? bare;
+        if (value === undefined) {
+          // `url(` with no closing form the check can read: the declaration is dropped.
+          return "invalid(";
+        }
+        return safeUrl(value) && !UNQUOTABLE.test(value) ? `url("${value}")` : "none";
+      },
+    );
+    if (current === before) {
+      return current;
+    }
+  }
+  return "";
+};
 
 const keepAttribute = (tag: string, svg: boolean, name: string, value: string): boolean => {
   const key = svg ? name : name.toLowerCase();
@@ -127,16 +185,6 @@ const keep = (el: Element, doc: Document, into: Node): void => {
     const style = doc.createElement("style");
     style.textContent = cleanCss(el.textContent ?? "");
     into.appendChild(style);
-    return;
-  }
-  if (tag === "link") {
-    const href = el.getAttribute("href") ?? "";
-    if ((el.getAttribute("rel") ?? "").toLowerCase() === "stylesheet" && FONT_SHEET.test(href)) {
-      const link = doc.createElement("link");
-      link.setAttribute("rel", "stylesheet");
-      link.setAttribute("href", href);
-      into.appendChild(link);
-    }
     return;
   }
   const svg = el.namespaceURI === SVG_NS;

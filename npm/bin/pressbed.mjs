@@ -68144,7 +68144,16 @@ var openRequest = (job) => {
         ...isIP2(host) === 0 ? { servername: host } : {}
       });
       doomed.push(secure);
-      track2(httpsRequest(target, { method, headers, createConnection: () => secure }, onResponse));
+      secure.setTimeout(job.timeoutMs, () => fail25("request timed out"));
+      const handshakeFailed = (problem) => fail25(problem.message);
+      secure.once("error", handshakeFailed);
+      secure.once("secureConnect", () => {
+        secure.off("error", handshakeFailed);
+        if (destroyed) return;
+        track2(
+          httpsRequest(target, { method, headers, createConnection: () => secure }, onResponse)
+        );
+      });
     });
     tunnel.end();
   }

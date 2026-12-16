@@ -139,7 +139,19 @@ const openRequest = (job: Opening): { readonly destroy: () => void } => {
         ...(isIP(host) === 0 ? { servername: host } : {}),
       });
       doomed.push(secure);
-      track(httpsRequest(target, { method, headers, createConnection: () => secure }, onResponse));
+      // Start the request after the handshake. Node refuses a socket that already holds unread
+      // bytes and reports "socket hang up", and on a busy host the server's answer to the first
+      // handshake message can arrive before the request takes the socket.
+      secure.setTimeout(job.timeoutMs, () => fail("request timed out"));
+      const handshakeFailed = (problem: Error) => fail(problem.message);
+      secure.once("error", handshakeFailed);
+      secure.once("secureConnect", () => {
+        secure.off("error", handshakeFailed);
+        if (destroyed) return;
+        track(
+          httpsRequest(target, { method, headers, createConnection: () => secure }, onResponse),
+        );
+      });
     });
     tunnel.end();
   }

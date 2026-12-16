@@ -39,12 +39,6 @@ describe("built artifact files", () => {
     assert.lengthOf(names, 1);
     const design = files.get(names[0] ?? "");
     assert.isAbove(design?.length ?? 0, 100_000, "the real editor, not a stand-in");
-    // The other typed editors stay stand-ins until their own waves.
-    for (const type of ["slides", "whiteboard"]) {
-      const stub = [...files.keys()].find((name) => name.startsWith(`types/${type}.`));
-      assert.isDefined(stub, type);
-      assert.isBelow(files.get(stub ?? "")?.length ?? Infinity, 10_000, type);
-    }
   });
 
   it("builds the design bundle without eval or Function", () => {

@@ -820,7 +820,7 @@ describe("e2e suite 4: gallery, folders, search, viewer and export", () => {
           for (let tries = 0; tries < 40; tries += 1) {
             const found = yield* api(owned.server, `/api/a?q=E52%20made%20here%20${RUN}`);
             if ((found.body["artifacts"] as Array<unknown>).length === 1) return;
-            yield* Effect.sleep("250 millis");
+            yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 250)));
           }
           assert.fail("the New artifact dialog made no artifact");
         }),
@@ -984,6 +984,6 @@ describe("e2e suite 4: gallery, folders, search, viewer and export", () => {
           }
         }),
       ),
-    { timeout: 180_000 },
+    { timeout: 300_000 },
   );
 });

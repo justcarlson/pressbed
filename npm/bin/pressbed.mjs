@@ -310,10 +310,10 @@ var init_Hash = __esm({
       float64.setFloat64(0, n !== n ? NaN : n);
       return optimize(combine(float64.getInt32(0), float64.getInt32(4)));
     };
-    string = (str3) => {
-      let h = 5381, i = str3.length;
+    string = (str2) => {
+      let h = 5381, i = str2.length;
       while (i) {
-        h = h * 33 ^ str3.charCodeAt(--i);
+        h = h * 33 ^ str2.charCodeAt(--i);
       }
       return optimize(h);
     };
@@ -5112,43 +5112,43 @@ var init_Hex = __esm({
       const d = randomWord();
       return String.fromCharCode(hexCharCodes[a >>> 28], hexCharCodes[a >>> 24 & 15], hexCharCodes[a >>> 20 & 15], hexCharCodes[a >>> 16 & 15], hexCharCodes[a >>> 12 & 15], hexCharCodes[a >>> 8 & 15], hexCharCodes[a >>> 4 & 15], hexCharCodes[a & 15], hexCharCodes[b >>> 28], hexCharCodes[b >>> 24 & 15], hexCharCodes[b >>> 20 & 15], hexCharCodes[b >>> 16 & 15], hexCharCodes[b >>> 12 & 15], hexCharCodes[b >>> 8 & 15], hexCharCodes[b >>> 4 & 15], hexCharCodes[b & 15], hexCharCodes[c >>> 28], hexCharCodes[c >>> 24 & 15], hexCharCodes[c >>> 20 & 15], hexCharCodes[c >>> 16 & 15], hexCharCodes[c >>> 12 & 15], hexCharCodes[c >>> 8 & 15], hexCharCodes[c >>> 4 & 15], hexCharCodes[c & 15], hexCharCodes[d >>> 28], hexCharCodes[d >>> 24 & 15], hexCharCodes[d >>> 20 & 15], hexCharCodes[d >>> 16 & 15], hexCharCodes[d >>> 12 & 15], hexCharCodes[d >>> 8 & 15], hexCharCodes[d >>> 4 & 15], hexCharCodes[d & 15]);
     };
-    decode = (str3) => {
-      const length3 = str3.length;
+    decode = (str2) => {
+      const length3 = str2.length;
       const NativeUint8Array = Uint8Array;
       if (length3 > 128 && typeof NativeUint8Array.fromHex === "function") {
         try {
-          return succeed2(NativeUint8Array.fromHex(str3));
+          return succeed2(NativeUint8Array.fromHex(str2));
         } catch {
-          return decodeFailure(str3);
+          return decodeFailure(str2);
         }
       }
-      if (length3 % 2 !== 0) return decodeFailure(str3);
+      if (length3 % 2 !== 0) return decodeFailure(str2);
       const result4 = new Uint8Array(length3 / 2);
       if (length3 <= 1024) {
         for (let i = 0, j = 0; j < length3; i++, j += 2) {
-          const a = hexCode(str3.charCodeAt(j));
-          const b = hexCode(str3.charCodeAt(j + 1));
-          if ((a | b) > 15) return decodeFailure(str3);
+          const a = hexCode(str2.charCodeAt(j));
+          const b = hexCode(str2.charCodeAt(j + 1));
+          if ((a | b) > 15) return decodeFailure(str2);
           result4[i] = a << 4 | b;
         }
         return succeed2(result4);
       }
-      const bytes2 = encoder.encode(str3);
+      const bytes2 = encoder.encode(str2);
       for (let i = 0, j = 0; j < length3; i++, j += 2) {
         const a = hexCodes[bytes2[j]];
         const b = hexCodes[bytes2[j + 1]];
-        if ((a | b) > 15) return decodeFailure(str3, bytes2.length);
+        if ((a | b) > 15) return decodeFailure(str2, bytes2.length);
         result4[i] = a << 4 | b;
       }
       return succeed2(result4);
     };
-    decodeFailure = (str3, byteLength2 = encoder.encode(str3).length) => fail2(new EncodingError({
+    decodeFailure = (str2, byteLength2 = encoder.encode(str2).length) => fail2(new EncodingError({
       module: "Hex",
       kind: "Decode",
-      input: str3,
+      input: str2,
       message: byteLength2 % 2 !== 0 ? `Length must be a multiple of 2, but is ${byteLength2}` : "Invalid input"
     }));
-    decodeString = (str3) => map2(decode(str3), (_) => decoder.decode(_));
+    decodeString = (str2) => map2(decode(str2), (_) => decoder.decode(_));
     encoder = /* @__PURE__ */ new TextEncoder();
     decoder = /* @__PURE__ */ new TextDecoder("utf-8", {
       ignoreBOM: true
@@ -13670,7 +13670,7 @@ var init_chacha = __esm({
     };
     isLE = /* @__PURE__ */ (() => new Uint8Array(new Uint32Array([287454020]).buffer)[0] === 68)();
     swap32IfBE = isLE ? (u) => u : byteSwap32;
-    encodeStr = (str3) => Uint8Array.from(str3.split(""), (c) => c.charCodeAt(0));
+    encodeStr = (str2) => Uint8Array.from(str2.split(""), (c) => c.charCodeAt(0));
     sigma16_32 = /* @__PURE__ */ (() => swap32IfBE(u32(encodeStr("expand 16-byte k"))))();
     sigma32_32 = /* @__PURE__ */ (() => swap32IfBE(u32(encodeStr("expand 32-byte k"))))();
     BLOCK_LEN = 64;
@@ -14521,8 +14521,8 @@ var init_KeyAgreement = __esm({
 var decodeNative, typedArrayPrototype, typedArrayBuffer, typedArrayByteOffset, typedArrayByteLength, getBuffer, encodeBuffer, stripCrlf;
 var init_base64 = __esm({
   "node_modules/.pnpm/effect@4.2.0/node_modules/effect/dist/internal/base64.js"() {
-    decodeNative = (str3, decodedLength, options3) => {
-      if (str3.length < 128) return void 0;
+    decodeNative = (str2, decodedLength, options3) => {
+      if (str2.length < 128) return void 0;
       const NativeUint8Array = Uint8Array;
       if (typeof NativeUint8Array.fromBase64 !== "function") {
         const Buffer3 = getBuffer();
@@ -14530,11 +14530,11 @@ var init_base64 = __esm({
         const encoding = options3?.alphabet ?? "base64";
         const bytes2 = new Uint8Array(decodedLength);
         const buffer4 = Buffer3.from(bytes2.buffer);
-        const canonical3 = options3 !== void 0 && str3.endsWith("=") ? str3.slice(0, str3.indexOf("=")) : str3;
-        return buffer4.write(str3, encoding) === decodedLength && buffer4.toString(encoding) === canonical3 ? bytes2 : null;
+        const canonical3 = options3 !== void 0 && str2.endsWith("=") ? str2.slice(0, str2.indexOf("=")) : str2;
+        return buffer4.write(str2, encoding) === decodedLength && buffer4.toString(encoding) === canonical3 ? bytes2 : null;
       }
       try {
-        const bytes2 = NativeUint8Array.fromBase64(str3, options3);
+        const bytes2 = NativeUint8Array.fromBase64(str2, options3);
         return bytes2.length === decodedLength ? bytes2 : null;
       } catch {
         return null;
@@ -14555,7 +14555,7 @@ var init_base64 = __esm({
       if (byteLength2 < 32) return void 0;
       return Buffer3.from(typedArrayBuffer.call(bytes2), typedArrayByteOffset.call(bytes2), byteLength2).toString(encoding);
     };
-    stripCrlf = (str3) => str3.indexOf("\n") === -1 && str3.indexOf("\r") === -1 ? str3 : str3.replace(/[\n\r]/g, "");
+    stripCrlf = (str2) => str2.indexOf("\n") === -1 && str2.indexOf("\r") === -1 ? str2 : str2.replace(/[\n\r]/g, "");
   }
 });
 
@@ -14568,8 +14568,8 @@ var init_Base64Url = __esm({
     init_EncodingError();
     encode2 = (input) => encodeBytes(toBytes7(input), false);
     encodePadded = (input) => encodeBytes(toBytes7(input), true);
-    decode2 = (str3) => {
-      const stripped = stripCrlf(str3);
+    decode2 = (str2) => {
+      const stripped = stripCrlf(str2);
       const length3 = stripped.length;
       const padded = stripped.endsWith("=");
       if (padded ? length3 % 4 !== 0 : length3 % 4 === 1) {
@@ -14692,7 +14692,7 @@ var init_Base64Url = __esm({
     padding = ["", "", "==", "="];
     codes = /* @__PURE__ */ new Uint8Array(128);
     for (let i = 0; i < alphabet.length; i++) codes[/* @__PURE__ */ alphabet.charCodeAt(i)] = i;
-    decodeString2 = (str3) => map2(decode2(str3), (_) => decoder2.decode(_));
+    decodeString2 = (str2) => map2(decode2(str2), (_) => decoder2.decode(_));
     decoder2 = /* @__PURE__ */ new TextDecoder("utf-8", {
       ignoreBOM: true
     });
@@ -14707,8 +14707,8 @@ var init_Base64 = __esm({
     init_Result();
     init_EncodingError();
     encode3 = (input) => encodeBytes2(typeof input === "string" ? encoder3.encode(input) : input);
-    decode3 = (str3) => {
-      const stripped = stripCrlf(str3);
+    decode3 = (str2) => {
+      const stripped = stripCrlf(str2);
       const length3 = stripped.length;
       if (length3 % 4 !== 0) {
         return fail2(new EncodingError({
@@ -14760,7 +14760,7 @@ var init_Base64 = __esm({
         }));
       }
     };
-    decodeString3 = (str3) => map2(decode3(str3), (_) => decoder3.decode(_));
+    decodeString3 = (str2) => map2(decode3(str2), (_) => decoder3.decode(_));
     encodeBytes2 = (bytes2) => {
       const length3 = bytes2.length;
       const toBase64 = Uint8Array.prototype.toBase64;
@@ -16498,60 +16498,60 @@ function serializeCookie(self) {
   if (error2 !== void 0) {
     throw error2;
   }
-  let str3 = self.name + "=" + self.valueEncoded;
+  let str2 = self.name + "=" + self.valueEncoded;
   if (self.options === void 0) {
-    return str3;
+    return str2;
   }
   const options3 = self.options;
   if (options3.maxAge !== void 0) {
     const maxAge = toSeconds(fromInputUnsafe(options3.maxAge));
-    str3 += "; Max-Age=" + Math.trunc(maxAge);
+    str2 += "; Max-Age=" + Math.trunc(maxAge);
   }
   if (options3.domain !== void 0 && !options3.hostOnly) {
-    str3 += "; Domain=" + options3.domain;
+    str2 += "; Domain=" + options3.domain;
   }
   if (options3.path !== void 0) {
-    str3 += "; Path=" + options3.path;
+    str2 += "; Path=" + options3.path;
   }
   if (options3.priority !== void 0) {
     switch (options3.priority) {
       case "low":
-        str3 += "; Priority=Low";
+        str2 += "; Priority=Low";
         break;
       case "medium":
-        str3 += "; Priority=Medium";
+        str2 += "; Priority=Medium";
         break;
       case "high":
-        str3 += "; Priority=High";
+        str2 += "; Priority=High";
         break;
     }
   }
   if (options3.expires !== void 0) {
-    str3 += "; Expires=" + options3.expires.toUTCString();
+    str2 += "; Expires=" + options3.expires.toUTCString();
   }
   if (options3.httpOnly) {
-    str3 += "; HttpOnly";
+    str2 += "; HttpOnly";
   }
   if (options3.secure) {
-    str3 += "; Secure";
+    str2 += "; Secure";
   }
   if (options3.partitioned) {
-    str3 += "; Partitioned";
+    str2 += "; Partitioned";
   }
   if (options3.sameSite !== void 0) {
     switch (options3.sameSite) {
       case "lax":
-        str3 += "; SameSite=Lax";
+        str2 += "; SameSite=Lax";
         break;
       case "strict":
-        str3 += "; SameSite=Strict";
+        str2 += "; SameSite=Strict";
         break;
       case "none":
-        str3 += "; SameSite=None";
+        str2 += "; SameSite=None";
         break;
     }
   }
-  return str3;
+  return str2;
 }
 var TypeId24, isCookies, CookieTypeId, isCookie, CookieErrorTypeId, CookiesErrorReason, CookiesError, Proto4, make21, fromIterable7, fromSetCookie, cookieDomain, empty10, fieldContentRegExp, cookieNameRegExp, cookieWhitespaceRegExp, maxAgeRegExp, cookieDomainRegExp, cookiePathRegExp, CookieProto, makeCookieUnsafe, setAllCookie, toRecord, toSetCookieHeaders, mergeIntoArray, toRequestCookieHeader, parseUrl, cookiePath, isIpAddress, domainMatches, pathMatches, defaultPath, scopeCookie, tryDecodeURIComponent;
 var init_Cookies = __esm({
@@ -16758,11 +16758,11 @@ var init_Cookies = __esm({
         }
       });
     };
-    tryDecodeURIComponent = (str3) => {
+    tryDecodeURIComponent = (str2) => {
       try {
-        return decodeURIComponent(str3);
+        return decodeURIComponent(str2);
       } catch (_) {
-        return str3;
+        return str2;
       }
     };
   }
@@ -32144,37 +32144,37 @@ var init_Channel = __esm({
           }
         }
         for (let i = 0; i < chunk.length; i++) {
-          const str3 = chunk[i];
-          if (str3.length !== 0) {
+          const str2 = chunk[i];
+          if (str2.length !== 0) {
             let from = 0;
-            let indexOfCR = str3.indexOf("\r");
-            let indexOfLF = str3.indexOf("\n");
+            let indexOfCR = str2.indexOf("\r");
+            let indexOfLF = str2.indexOf("\n");
             if (midCRLF) {
               if (indexOfLF === 0) {
                 from = 1;
-                indexOfLF = str3.indexOf("\n", from);
+                indexOfLF = str2.indexOf("\n", from);
               }
               midCRLF = false;
             }
             while (indexOfCR !== -1 || indexOfLF !== -1) {
               if (indexOfCR === -1 || indexOfLF !== -1 && indexOfLF < indexOfCR) {
-                pushLine(str3.substring(from, indexOfLF));
+                pushLine(str2.substring(from, indexOfLF));
                 from = indexOfLF + 1;
-                indexOfLF = str3.indexOf("\n", from);
+                indexOfLF = str2.indexOf("\n", from);
               } else {
-                pushLine(str3.substring(from, indexOfCR));
-                if (str3.length === indexOfCR + 1) {
+                pushLine(str2.substring(from, indexOfCR));
+                if (str2.length === indexOfCR + 1) {
                   midCRLF = true;
-                  from = str3.length;
+                  from = str2.length;
                   indexOfCR = -1;
                 } else {
                   from = indexOfCR + (indexOfLF === indexOfCR + 1 ? 2 : 1);
-                  indexOfCR = str3.indexOf("\r", from);
-                  indexOfLF = str3.indexOf("\n", from);
+                  indexOfCR = str2.indexOf("\r", from);
+                  indexOfLF = str2.indexOf("\n", from);
                 }
               }
             }
-            stringBuilder = stringBuilder + str3.substring(from);
+            stringBuilder = stringBuilder + str2.substring(from);
           }
         }
         return isReadonlyArrayNonEmpty(chunkBuilder) ? chunkBuilder : null;
@@ -50579,12 +50579,13 @@ var MIME = {
   otf: "font/otf"
 };
 var decoder5 = new TextDecoder();
+var mimeOf = (path) => MIME[(path.split(".").pop() ?? "").toLowerCase()];
 var dataUri = (path, bytes2) => {
-  const mime = MIME[(path.split(".").pop() ?? "").toLowerCase()];
+  const mime = mimeOf(path);
   return mime === void 0 ? void 0 : `data:${mime};base64,${Buffer.from(bytes2).toString("base64")}`;
 };
 var dataUriSize = (path, bytes2) => {
-  const mime = MIME[(path.split(".").pop() ?? "").toLowerCase()];
+  const mime = mimeOf(path);
   return mime === void 0 ? 0 : `data:${mime};base64,`.length + Math.ceil(bytes2.byteLength / 3) * 4;
 };
 var escapeScript = (code) => code.replaceAll(/<\/script/giu, "<\\/script").replaceAll("<!--", "<\\!--");
@@ -52111,16 +52112,16 @@ var SCHEME2 = {
 var isRootMode = (value3) => MODES2.some((m) => m === value3);
 var isContrast = (value3) => CONTRASTS.some((c) => c === value3);
 var isHue = (value3) => HUE_RE.test(value3) && Number(value3) <= 360;
-var stripComments = (css) => css.replace(CSS_TOKEN_RE, (_all, str3) => str3 ?? "");
+var stripComments = (css) => css.replace(CSS_TOKEN_RE, (_all, str2) => str2 ?? "");
 var WS_RUN = new RegExp(`${WS}+`, "g");
 var PUNCT_SPACE = new RegExp(`${WS}*([{};,>])${WS}*`, "g");
 var COLON_SPACE = new RegExp(`:${WS}+`, "g");
 var MASK_RE = /\uE000(\d+)\uE000/g;
 var minify = (css) => {
   const strings = [];
-  const masked = css.replace(CSS_TOKEN_RE, (_all, str3) => {
-    if (Predicate_exports.isUndefined(str3)) return " ";
-    strings.push(str3);
+  const masked = css.replace(CSS_TOKEN_RE, (_all, str2) => {
+    if (Predicate_exports.isUndefined(str2)) return " ";
+    strings.push(str2);
     return `\uE000${strings.length - 1}\uE000`;
   });
   const squeezed = masked.replace(WS_RUN, " ").replace(PUNCT_SPACE, "$1").replace(COLON_SPACE, ":").replaceAll(";}", "}");
@@ -53189,7 +53190,7 @@ var blankCssComments = (match10) => {
   const at2 = groupStart(match10, 1) - (match10.index ?? 0);
   const cleaned = css.replace(
     CSS_TOKEN_RE,
-    (all6, str3) => str3 !== void 0 && str3.length > 0 ? str3 : blank(all6)
+    (all6, str2) => str2 !== void 0 && str2.length > 0 ? str2 : blank(all6)
   );
   return whole.slice(0, at2) + cleaned + whole.slice(at2 + css.length);
 };
@@ -63987,7 +63988,7 @@ var renderDateError = (state, pointer, theme) => {
     const errorLines = state.error.value.split(NEWLINE_REGEXP);
     if (isReadonlyArrayNonEmpty(errorLines)) {
       const prefix = annotateSymbol(theme, pointer, theme.errorColor);
-      const lines2 = map4(errorLines, (str3) => annotateErrorLine(theme, str3));
+      const lines2 = map4(errorLines, (str2) => annotateErrorLine(theme, str2));
       return cursorSavePosition + "\n" + separateSymbol(prefix, lines2.join("\n")) + cursorRestorePosition;
     }
   }
@@ -64474,7 +64475,7 @@ var renderNumberError = (state, pointer, theme, renderOptions) => {
           return separateSymbol(pointer, errorLines.join("\n"));
         }
         const prefix = annotateSymbol(theme, pointer, theme.errorColor);
-        const lines2 = map4(errorLines, (str3) => annotateErrorLine(theme, str3));
+        const lines2 = map4(errorLines, (str2) => annotateErrorLine(theme, str2));
         return cursorSavePosition + "\n" + separateSymbol(prefix, lines2.join("\n")) + cursorRestorePosition;
       }
     });
@@ -64897,7 +64898,7 @@ var renderTextError = (nextState, pointer, theme, renderOptions) => {
           return separateSymbol(pointer, errorLines.join("\n"));
         }
         const prefix = annotateSymbol(theme, pointer, theme.errorColor);
-        const lines2 = map4(errorLines, (str3) => annotateErrorLine(theme, str3));
+        const lines2 = map4(errorLines, (str2) => annotateErrorLine(theme, str2));
         return cursorSavePosition + "\n" + separateSymbol(prefix, lines2.join("\n")) + cursorRestorePosition;
       }
     });
@@ -70250,6 +70251,8 @@ var parseDocPath = (path) => {
   return PLAIN_RE.test(path) ? { ok: true, value: { kind: "plain", path } } : bad("A document path uses letters, digits and ._:@+- in at most 8 segments.");
 };
 var isPrivatePath2 = (path) => path.startsWith("_") || path.startsWith("users/");
+var PRIVATE_PATH_SQL = `(path LIKE '\\_%' ESCAPE '\\' OR path LIKE 'users/%')`;
+var SHARED_PATH_SQL = `path NOT LIKE '\\_%' ESCAPE '\\' AND path NOT LIKE 'users/%'`;
 var ruleFor = (doc) => {
   if (doc.kind === "comment") {
     return { read: "view", write: "comment", ownOnly: false };
@@ -70269,8 +70272,13 @@ var MAX_DOCS = 2e4;
 var MAX_DOC_TOTAL_BYTES = 64 * 1024 * 1024;
 var DEFAULT_LIST_LIMIT = 1e3;
 var MAX_LIST_LIMIT = 5e3;
+var DOC_COLUMNS = "path, rev, body, size_bytes, updated_by, updated_at";
 var decodeBody = Schema_exports.decodeUnknownOption(Schema_exports.fromJsonString(Schema_exports.Unknown));
 var bodyValue = (body) => Option_exports.getOrElse(decodeBody(body), () => null);
+var readDocRow = (sql, id3, path) => sql.get(`SELECT ${DOC_COLUMNS} FROM artifact_docs WHERE draft_id = ? AND path = ?`, [
+  id3,
+  path
+]);
 var isRecord2 = (value3) => typeof value3 === "object" && value3 !== null && !Array.isArray(value3);
 var readState = (sql, id3) => sql.get("SELECT doc_seq, doc_count, doc_bytes FROM artifact_state WHERE draft_id = ?", [
   id3
@@ -70399,11 +70407,7 @@ var docGet = Effect_exports.fn("artifact.doc.get")(function* docGet2(input) {
   const access3 = yield* requireView(input.ref);
   const doc = yield* parsePath(input.path);
   yield* authorize(access3, doc, "read", host.caller);
-  const row = yield* host.sql.get(
-    `SELECT path, rev, body, size_bytes, updated_by, updated_at FROM artifact_docs
-     WHERE draft_id = ? AND path = ?`,
-    [access3.artifact.id, doc.path]
-  );
+  const row = yield* readDocRow(host.sql, access3.artifact.id, doc.path);
   if (row === void 0) {
     return yield* new ArtifactNotFound({ message: "Document not found." });
   }
@@ -70462,11 +70466,7 @@ var writeDoc = (mode) => Effect_exports.fn(`artifact.doc.${mode}`)(function* wri
   const { sql, caller } = host;
   const meta = yield* sql.tx(
     Effect_exports.gen(function* write2() {
-      const existing = yield* sql.get(
-        `SELECT path, rev, body, size_bytes, updated_by, updated_at FROM artifact_docs
-           WHERE draft_id = ? AND path = ?`,
-        [id3, doc.path]
-      );
+      const existing = yield* readDocRow(sql, id3, doc.path);
       yield* checkIfMatch(input.ifMatch, existing);
       const prev = existing === void 0 ? void 0 : bodyValue(existing.body);
       let value3 = input.data;
@@ -70499,11 +70499,7 @@ var docDelete = Effect_exports.fn("artifact.doc.delete")(function* docDelete2(in
   const { sql, caller } = host;
   const deleted = yield* sql.tx(
     Effect_exports.gen(function* remove9() {
-      const existing = yield* sql.get(
-        `SELECT path, rev, body, size_bytes, updated_by, updated_at FROM artifact_docs
-         WHERE draft_id = ? AND path = ?`,
-        [id3, doc.path]
-      );
+      const existing = yield* readDocRow(sql, id3, doc.path);
       yield* checkIfMatch(input.ifMatch, existing);
       if (existing === void 0) {
         return false;
@@ -70523,7 +70519,7 @@ var CAP_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 var BASE64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
 var MAX_CHUNK_BYTES = 8 * 1024 * 1024;
 var MAX_MESSAGE_CHARS = 500;
-var RESTORE_DELETE_SQL = "DELETE FROM artifact_docs WHERE draft_id = ? AND path NOT LIKE '\\_%' ESCAPE '\\' AND path NOT LIKE 'users/%'";
+var RESTORE_DELETE_SQL = `DELETE FROM artifact_docs WHERE draft_id = ? AND ${SHARED_PATH_SQL}`;
 var Chunk2 = Schema_exports.Struct({
   v: Schema_exports.Literal(1),
   docs: Schema_exports.Array(Schema_exports.Struct({ path: Schema_exports.String, body: Schema_exports.String }))
@@ -70656,7 +70652,7 @@ var loadSnapshot = Effect_exports.fn("artifact.snapshot")(function* loadSnapshot
 });
 var privateStats = (sql, id3) => sql.get(
   `SELECT COUNT(*) AS n, COALESCE(SUM(size_bytes), 0) AS bytes FROM artifact_docs
-     WHERE draft_id = ? AND (path LIKE '\\_%' ESCAPE '\\' OR path LIKE 'users/%')`,
+     WHERE draft_id = ? AND ${PRIVATE_PATH_SQL}`,
   [id3]
 );
 var restoreDocs = (sql, id3, docs, actor, nowMs) => sql.tx(
@@ -70837,7 +70833,7 @@ var checkpoint = Effect_exports.fn("artifact.checkpoint")(function* checkpoint2(
   }
   const rows = yield* host.sql.all(
     `SELECT path, rev, body FROM artifact_docs
-     WHERE draft_id = ? AND path NOT LIKE '\\_%' ESCAPE '\\' AND path NOT LIKE 'users/%'
+     WHERE draft_id = ? AND ${SHARED_PATH_SQL}
      ORDER BY path`,
     [artifact.id]
   );
@@ -70901,27 +70897,22 @@ var artifactCapabilities = [
 ];
 
 // packages/artifact-docs/src/doc-store.ts
-var decodeBody2 = Schema_exports.decodeUnknownOption(Schema_exports.fromJsonString(Schema_exports.Unknown));
 var stored = (row) => ({
   path: row.path,
   rev: row.rev,
-  value: Option_exports.getOrElse(decodeBody2(row.body), () => null),
+  value: bodyValue(row.body),
   by: row.updated_by,
   time: row.updated_at
 });
-var COLUMNS = "path, rev, body, size_bytes, updated_by, updated_at";
 var readDoc = Effect_exports.fn("artifact.docStore.read")(function* readDoc2(id3, path) {
   const host = yield* ArtifactHost;
-  const row = yield* host.sql.get(
-    `SELECT ${COLUMNS} FROM artifact_docs WHERE draft_id = ? AND path = ?`,
-    [id3, path]
-  );
+  const row = yield* readDocRow(host.sql, id3, path);
   return row === void 0 ? void 0 : stored(row);
 });
 var readDocs = Effect_exports.fn("artifact.docStore.list")(function* readDocs2(id3, prefix) {
   const host = yield* ArtifactHost;
   const rows = yield* host.sql.all(
-    `SELECT ${COLUMNS} FROM artifact_docs
+    `SELECT ${DOC_COLUMNS} FROM artifact_docs
      WHERE draft_id = ? AND substr(path, 1, ?) = ? ORDER BY path`,
     [id3, prefix.length, prefix]
   );
@@ -70933,10 +70924,7 @@ var mutateDoc = Effect_exports.fn("artifact.docStore.mutate")(function* mutateDo
   const nowMs = yield* Clock_exports.currentTimeMillis;
   return yield* sql.tx(
     Effect_exports.gen(function* write2() {
-      const row = yield* sql.get(
-        `SELECT ${COLUMNS} FROM artifact_docs WHERE draft_id = ? AND path = ?`,
-        [id3, path]
-      );
+      const row = yield* readDocRow(sql, id3, path);
       const next2 = yield* compute(
         row === void 0 ? void 0 : stored(row),
         new Date(nowMs).toISOString()
@@ -70957,10 +70945,7 @@ var removeDoc = Effect_exports.fn("artifact.docStore.remove")(function* removeDo
   const nowMs = yield* Clock_exports.currentTimeMillis;
   return yield* sql.tx(
     Effect_exports.gen(function* remove9() {
-      const row = yield* sql.get(
-        `SELECT ${COLUMNS} FROM artifact_docs WHERE draft_id = ? AND path = ?`,
-        [id3, path]
-      );
+      const row = yield* readDocRow(sql, id3, path);
       if (row === void 0) {
         return false;
       }
@@ -75516,10 +75501,13 @@ var parseTriggerMinRole = (raw2) => {
   return { ok: true, rank };
 };
 
+// packages/node/src/guards.ts
+var isRecord3 = (value3) => typeof value3 === "object" && value3 !== null && !Array.isArray(value3);
+var str = (value3) => typeof value3 === "string" && value3 !== "" ? value3 : void 0;
+
 // packages/node/src/pressbed-client.ts
 var PressbedError = class extends Data_exports.TaggedError("PressbedError") {
 };
-var isRecord3 = (value3) => typeof value3 === "object" && value3 !== null && !Array.isArray(value3);
 var makePressbedClient = (baseUrl2, key5, doFetch = fetch) => {
   const base = baseUrl2.replace(/\/+$/u, "");
   const call4 = (method, path, body) => Effect_exports.tryPromise({
@@ -75588,7 +75576,7 @@ var makePressbedClient = (baseUrl2, key5, doFetch = fetch) => {
 };
 
 // packages/node/src/runner.ts
-import { mkdirSync as mkdirSync6, readFileSync as readFileSync9, renameSync as renameSync5, writeFileSync as writeFileSync3 } from "node:fs";
+import { mkdirSync as mkdirSync6, readFileSync as readFileSync9 } from "node:fs";
 import { join as join29 } from "node:path";
 
 // node_modules/.pnpm/xstate@6.0.0-beta.12/node_modules/xstate/dist/createActor-13f3dfc5.esm.js
@@ -78251,7 +78239,7 @@ function isInFinalState(stateNodeSet, stateNode) {
   }
   return stateNode.type === "final";
 }
-var isStateId = (str3) => str3[0] === STATE_IDENTIFIER;
+var isStateId = (str2) => str2[0] === STATE_IDENTIFIER;
 function matchesActorSession(event, snapshot2, actorId2) {
   const child = snapshot2.children[actorId2];
   if (!child || !("sessionId" in event)) {
@@ -84752,6 +84740,19 @@ var SnapshotCodecError = class extends Data_exports.TaggedError("SnapshotCodecEr
   }
 };
 
+// packages/node/src/async.ts
+var sleep3 = (ms, signal) => new Promise((resolve18) => {
+  const timer = setTimeout(resolve18, ms);
+  signal.addEventListener(
+    "abort",
+    () => {
+      clearTimeout(timer);
+      resolve18();
+    },
+    { once: true }
+  );
+});
+
 // packages/node/src/delivery.ts
 var APPROVAL_REQUIRED = "approval-required";
 var TOKEN_MODE = "0600";
@@ -85404,6 +85405,16 @@ var ACTIVE_STATUS = /* @__PURE__ */ new Set([
 var isActiveStatus = (status) => ACTIVE_STATUS.has(status.toLowerCase());
 var isThreadActive = (thread) => isActiveStatus(thread.status) || thread.pendingRequestCount > 0;
 var countOf = (value3) => typeof value3 === "number" && Number.isInteger(value3) && value3 > 0 ? value3 : 0;
+var threadFromRecord = (data, fallbackId) => {
+  const source = isRecord3(data) ? data : {};
+  const nested2 = isRecord3(source["thread"]) ? source["thread"] : source;
+  return {
+    threadId: str(nested2["threadId"]) ?? str(nested2["id"]) ?? fallbackId,
+    runtimeMode: str(nested2["runtimeMode"]) ?? "",
+    status: str(nested2["status"]) ?? "",
+    pendingRequestCount: countOf(nested2["pendingRequestCount"])
+  };
+};
 
 // packages/node/src/ports.ts
 var failed = (error2) => new PortFailure({ message: error2.message });
@@ -85608,10 +85619,9 @@ var makePorts = (config) => {
 };
 
 // packages/node/src/realtime-client.ts
-var isRecord4 = (value3) => typeof value3 === "object" && value3 !== null && !Array.isArray(value3);
 var ID_RE = /^[A-Za-z0-9_-]{1,64}$/u;
 var linesOf = (value3) => Array.isArray(value3) ? value3.flatMap(
-  (item) => isRecord4(item) && typeof item["by"] === "string" && typeof item["text"] === "string" ? [
+  (item) => isRecord3(item) && typeof item["by"] === "string" && typeof item["text"] === "string" ? [
     {
       by: item["by"],
       text: item["text"],
@@ -85628,7 +85638,7 @@ var anchorText = (anchor2) => {
   }
 };
 var triggerOfBody = (ref3, path, rev, body, host) => {
-  if (!isRecord4(body) || body["agent"] !== "requested") return void 0;
+  if (!isRecord3(body) || body["agent"] !== "requested") return void 0;
   const messages = linesOf(body["msgs"]);
   if (path.startsWith("_comments/")) {
     const itemId = path.slice("_comments/".length);
@@ -85661,12 +85671,12 @@ var triggerOfBody = (ref3, path, rev, body, host) => {
   return void 0;
 };
 var signalsOf = (event, host) => {
-  if (!isRecord4(event) || typeof event["a"] !== "string") return [];
+  if (!isRecord3(event) || typeof event["a"] !== "string") return [];
   const ref3 = event["a"];
   const type = event["type"];
   if (type === "resync") return [{ tag: "resync" }];
   if (type === "delete") return [{ tag: "cancel", ref: ref3, itemId: "" }];
-  if (type !== "doc" || !isRecord4(event["data"])) return [];
+  if (type !== "doc" || !isRecord3(event["data"])) return [];
   const data = event["data"];
   const path = typeof data["path"] === "string" ? data["path"] : "";
   const rev = typeof data["v"] === "number" ? data["v"] : 0;
@@ -85703,20 +85713,9 @@ var parseFrames = (buffer4) => {
   }
   return { frames, rest };
 };
-var pause = (ms, signal) => new Promise((resolve18) => {
-  const timer = setTimeout(resolve18, ms);
-  signal.addEventListener(
-    "abort",
-    () => {
-      clearTimeout(timer);
-      resolve18();
-    },
-    { once: true }
-  );
-});
 var handleEvent = (options3, event) => {
   for (const found of signalsOf(event, options3.host)) options3.onSignal(found);
-  return isRecord4(event) && typeof event["seq"] === "number" && event["type"] !== "resync" ? event["seq"] : void 0;
+  return isRecord3(event) && typeof event["seq"] === "number" && event["type"] !== "resync" ? event["seq"] : void 0;
 };
 var readStream = async (options3, cursor) => {
   const headers = { accept: "text/event-stream" };
@@ -85766,7 +85765,7 @@ var pollOnce = async (options3, cursor) => {
   }
   if (!response.ok) return "retry";
   const body = await response.json().catch(() => void 0);
-  if (!isRecord4(body)) return "retry";
+  if (!isRecord3(body)) return "retry";
   if (Array.isArray(body["events"])) {
     for (const event of body["events"]) handleEvent(options3, event);
   }
@@ -85778,7 +85777,7 @@ var pollOnce = async (options3, cursor) => {
 };
 var followEvents = async (options3) => {
   const cursor = { value: options3.cursor };
-  const wait = options3.sleep ?? ((ms) => pause(ms, options3.signal));
+  const wait = options3.sleep ?? ((ms) => sleep3(ms, options3.signal));
   const limit = options3.sseFailures ?? 3;
   let failures = 0;
   let delay3 = 1e3;
@@ -85810,12 +85809,11 @@ var followEvents = async (options3) => {
 };
 
 // packages/node/src/runner.ts
-var isRecord5 = (value3) => typeof value3 === "object" && value3 !== null && !Array.isArray(value3);
 var cursorFile = (stateDir2) => join29(stateDir2, "node", "cursor.json");
 var readCursor = (stateDir2) => {
   try {
     const parsed = JSON.parse(readFileSync9(cursorFile(stateDir2), "utf8"));
-    return isRecord5(parsed) && typeof parsed["seq"] === "number" && parsed["seq"] >= 0 ? Math.floor(parsed["seq"]) : void 0;
+    return isRecord3(parsed) && typeof parsed["seq"] === "number" && parsed["seq"] >= 0 ? Math.floor(parsed["seq"]) : void 0;
   } catch {
     return void 0;
   }
@@ -85823,24 +85821,10 @@ var readCursor = (stateDir2) => {
 var writeCursor = (stateDir2, seq) => {
   try {
     ensurePrivateDir(join29(stateDir2, "node"));
-    const file2 = cursorFile(stateDir2);
-    const temp = `${file2}.${process.pid}.tmp`;
-    writeFileSync3(temp, JSON.stringify({ seq }), { mode: 384 });
-    renameSync5(temp, file2);
+    atomicPrivateWrite(cursorFile(stateDir2), JSON.stringify({ seq }));
   } catch {
   }
 };
-var sleep3 = (ms, signal) => new Promise((resolve18) => {
-  const timer = setTimeout(resolve18, ms);
-  signal.addEventListener(
-    "abort",
-    () => {
-      clearTimeout(timer);
-      resolve18();
-    },
-    { once: true }
-  );
-});
 var message = (error2) => error2 instanceof Error ? error2.message : String(error2);
 var runNode = async (options3) => {
   const { client, adapter, stateDir: stateDir2, host, signal, log: log3 } = options3;
@@ -85926,12 +85910,12 @@ var runNode = async (options3) => {
     const found = await Effect_exports.runPromise(client.getJson(path)).catch(() => void 0);
     let body;
     if (waited.kind === "comment") {
-      const list = isRecord5(found) && Array.isArray(found["comments"]) ? found["comments"] : [];
-      body = list.find((item) => isRecord5(item) && item["id"] === waited.itemId);
+      const list = isRecord3(found) && Array.isArray(found["comments"]) ? found["comments"] : [];
+      body = list.find((item) => isRecord3(item) && item["id"] === waited.itemId);
     } else {
-      body = isRecord5(found) ? found["chat"] : void 0;
+      body = isRecord3(found) ? found["chat"] : void 0;
     }
-    if (!isRecord5(body)) return void 0;
+    if (!isRecord3(body)) return void 0;
     return triggerOfBody(
       waited.ref,
       waited.kind === "comment" ? `_comments/${waited.itemId}` : `_chats/${waited.itemId}`,
@@ -86016,17 +86000,17 @@ var runNode = async (options3) => {
   const catchUp = async () => {
     try {
       const list = await Effect_exports.runPromise(client.getJson("/api/a"));
-      const artifacts = isRecord5(list) && Array.isArray(list["artifacts"]) ? list["artifacts"] : [];
+      const artifacts = isRecord3(list) && Array.isArray(list["artifacts"]) ? list["artifacts"] : [];
       for (const artifact of artifacts) {
         if (signal.aborted) return;
-        if (!isRecord5(artifact) || typeof artifact["id"] !== "string") continue;
+        if (!isRecord3(artifact) || typeof artifact["id"] !== "string") continue;
         const ref3 = artifact["id"];
         const comments = await Effect_exports.runPromise(client.getJson(`/api/a/${ref3}/comments`)).catch(
           () => void 0
         );
-        if (isRecord5(comments) && Array.isArray(comments["comments"])) {
+        if (isRecord3(comments) && Array.isArray(comments["comments"])) {
           for (const item of comments["comments"]) {
-            if (!isRecord5(item) || typeof item["id"] !== "string") continue;
+            if (!isRecord3(item) || typeof item["id"] !== "string") continue;
             const trigger = triggerOfBody(
               ref3,
               `_comments/${item["id"]}`,
@@ -86040,13 +86024,13 @@ var runNode = async (options3) => {
         const chats = await Effect_exports.runPromise(client.getJson(`/api/a/${ref3}/chat`)).catch(
           () => void 0
         );
-        if (isRecord5(chats) && Array.isArray(chats["chats"])) {
+        if (isRecord3(chats) && Array.isArray(chats["chats"])) {
           for (const item of chats["chats"]) {
-            if (!isRecord5(item) || typeof item["sid"] !== "string") continue;
+            if (!isRecord3(item) || typeof item["sid"] !== "string") continue;
             const full = await Effect_exports.runPromise(
               client.getJson(`/api/a/${ref3}/chat/${item["sid"]}`)
             ).catch(() => void 0);
-            const chat = isRecord5(full) && isRecord5(full["chat"]) ? full["chat"] : void 0;
+            const chat = isRecord3(full) && isRecord3(full["chat"]) ? full["chat"] : void 0;
             if (chat === void 0) continue;
             const trigger = triggerOfBody(
               ref3,
@@ -86308,27 +86292,12 @@ var discoverT3Url = async (configured, binary, env) => {
 };
 
 // packages/node/src/t3-cli.ts
-var isRecord6 = (value3) => typeof value3 === "object" && value3 !== null && !Array.isArray(value3);
-var str = (value3) => typeof value3 === "string" && value3 !== "" ? value3 : void 0;
 var parseThread = (text3, fallbackId) => {
-  const empty18 = {
-    threadId: fallbackId,
-    runtimeMode: "",
-    status: "",
-    pendingRequestCount: 0
-  };
   try {
     const parsed = JSON.parse(text3.slice(Math.max(0, text3.indexOf("{"))));
-    const nested2 = isRecord6(parsed) && isRecord6(parsed["thread"]) ? parsed["thread"] : parsed;
-    if (!isRecord6(nested2)) return empty18;
-    return {
-      threadId: str(nested2["threadId"]) ?? str(nested2["id"]) ?? fallbackId,
-      runtimeMode: str(nested2["runtimeMode"]) ?? "",
-      status: str(nested2["status"]) ?? "",
-      pendingRequestCount: countOf(nested2["pendingRequestCount"])
-    };
+    return threadFromRecord(parsed, fallbackId);
   } catch {
-    return empty18;
+    return threadFromRecord(void 0, fallbackId);
   }
 };
 var makeT3CliAdapter = (options3) => {
@@ -86390,16 +86359,14 @@ var PROTOCOL_VERSION = "2025-06-18";
 var CALLBACK = "http://127.0.0.1:9/callback";
 var SCOPE2 = "orchestration:read orchestration:operate";
 var tokenPath = (stateDir2) => join31(stateDir2, "node", "t3-token.json");
-var isRecord7 = (value3) => typeof value3 === "object" && value3 !== null && !Array.isArray(value3);
-var str2 = (value3) => typeof value3 === "string" && value3 !== "" ? value3 : void 0;
 var b64url = (bytes2) => bytes2.toString("base64url");
 var readTokenFile = (stateDir2) => {
   try {
     const parsed = JSON.parse(readFileSync11(tokenPath(stateDir2), "utf8"));
-    if (!isRecord7(parsed)) return void 0;
-    const baseUrl2 = str2(parsed["baseUrl"]);
-    const accessToken = str2(parsed["accessToken"]);
-    const expiresAt = str2(parsed["expiresAt"]);
+    if (!isRecord3(parsed)) return void 0;
+    const baseUrl2 = str(parsed["baseUrl"]);
+    const accessToken = str(parsed["accessToken"]);
+    const expiresAt = str(parsed["expiresAt"]);
     return baseUrl2 && accessToken && expiresAt ? { baseUrl: baseUrl2, accessToken, expiresAt } : void 0;
   } catch {
     return void 0;
@@ -86425,36 +86392,27 @@ var parseRpc = (contentType, text3, id3) => {
     } catch {
     }
   }
-  const found = candidates.find((item) => isRecord7(item) && item["id"] === id3);
-  if (!isRecord7(found)) throw new T3Error({ kind: "http", message: "T3 sent no usable answer" });
+  const found = candidates.find((item) => isRecord3(item) && item["id"] === id3);
+  if (!isRecord3(found)) throw new T3Error({ kind: "http", message: "T3 sent no usable answer" });
   return found;
 };
 var toolData = (result4) => {
-  if (!isRecord7(result4)) return {};
+  if (!isRecord3(result4)) return {};
   if (result4["isError"] === true) {
     const first2 = Array.isArray(result4["content"]) ? result4["content"][0] : void 0;
-    const text4 = isRecord7(first2) ? str2(first2["text"]) ?? "" : "";
+    const text4 = isRecord3(first2) ? str(first2["text"]) ?? "" : "";
     throw new T3Error({ kind: "tool", message: `T3 tool failed: ${text4.slice(0, 200)}` });
   }
-  if (isRecord7(result4["structuredContent"])) return result4["structuredContent"];
+  if (isRecord3(result4["structuredContent"])) return result4["structuredContent"];
   const first = Array.isArray(result4["content"]) ? result4["content"][0] : void 0;
-  const text3 = isRecord7(first) ? str2(first["text"]) : void 0;
+  const text3 = isRecord3(first) ? str(first["text"]) : void 0;
   if (text3 === void 0) return {};
   try {
     const parsed = JSON.parse(text3);
-    return isRecord7(parsed) ? parsed : {};
+    return isRecord3(parsed) ? parsed : {};
   } catch {
     return {};
   }
-};
-var threadOf = (data, fallbackId) => {
-  const nested2 = isRecord7(data["thread"]) ? data["thread"] : data;
-  return {
-    threadId: str2(nested2["threadId"]) ?? str2(nested2["id"]) ?? fallbackId,
-    runtimeMode: str2(nested2["runtimeMode"]) ?? "",
-    status: str2(nested2["status"]) ?? "",
-    pendingRequestCount: countOf(nested2["pendingRequestCount"])
-  };
 };
 var makeT3HttpAdapter = (options3) => {
   const doFetch = options3.fetch ?? fetch;
@@ -86509,7 +86467,7 @@ var makeT3HttpAdapter = (options3) => {
     let credential2;
     try {
       const parsed = JSON.parse(result4.stdout.slice(Math.max(0, start)));
-      credential2 = isRecord7(parsed) ? str2(parsed["credential"]) : void 0;
+      credential2 = isRecord3(parsed) ? str(parsed["credential"]) : void 0;
     } catch {
       credential2 = void 0;
     }
@@ -86523,8 +86481,8 @@ var makeT3HttpAdapter = (options3) => {
     let target = location2 ?? void 0;
     if (target === void 0 && response.ok) {
       const parsed = await response.json().catch(() => void 0);
-      if (isRecord7(parsed)) {
-        target = str2(parsed["redirectUrl"]) ?? str2(parsed["redirect_uri"]) ?? str2(parsed["redirectTo"]) ?? str2(parsed["location"]);
+      if (isRecord3(parsed)) {
+        target = str(parsed["redirectUrl"]) ?? str(parsed["redirect_uri"]) ?? str(parsed["redirectTo"]) ?? str(parsed["location"]);
       }
     }
     if (target === void 0) {
@@ -86545,7 +86503,7 @@ var makeT3HttpAdapter = (options3) => {
       })
     });
     const registration = await registered.json().catch(() => void 0);
-    const clientId = isRecord7(registration) ? str2(registration["client_id"]) : void 0;
+    const clientId = isRecord3(registration) ? str(registration["client_id"]) : void 0;
     if (clientId === void 0) {
       throw new T3Error({ kind: "unauthorized", message: "T3 would not register a client" });
     }
@@ -86587,11 +86545,11 @@ var makeT3HttpAdapter = (options3) => {
       }).toString()
     });
     const answer = await exchanged.json().catch(() => void 0);
-    const accessToken = isRecord7(answer) ? str2(answer["access_token"]) : void 0;
+    const accessToken = isRecord3(answer) ? str(answer["access_token"]) : void 0;
     if (accessToken === void 0) {
       throw new T3Error({ kind: "unauthorized", message: "T3 gave no access token" });
     }
-    const seconds2 = isRecord7(answer) && typeof answer["expires_in"] === "number" ? answer["expires_in"] : DEFAULT_TOKEN_TTL_S;
+    const seconds2 = isRecord3(answer) && typeof answer["expires_in"] === "number" ? answer["expires_in"] : DEFAULT_TOKEN_TTL_S;
     const fresh2 = {
       baseUrl: base,
       accessToken,
@@ -86652,8 +86610,8 @@ var makeT3HttpAdapter = (options3) => {
     if (fromServer !== null) sessionId = fromServer;
     if (notification) return {};
     const answer = parseRpc(response.headers.get("content-type") ?? "", text3, id3);
-    if (isRecord7(answer["error"])) {
-      const message2 = str2(answer["error"]["message"]) ?? "";
+    if (isRecord3(answer["error"])) {
+      const message2 = str(answer["error"]["message"]) ?? "";
       if (/access revoked/iu.test(message2) && !retried) {
         token2 = void 0;
         await signIn();
@@ -86662,7 +86620,7 @@ var makeT3HttpAdapter = (options3) => {
       }
       throw new T3Error({ kind: "tool", message: `T3 error: ${message2.slice(0, 200)}` });
     }
-    return isRecord7(answer["result"]) ? answer["result"] : {};
+    return isRecord3(answer["result"]) ? answer["result"] : {};
   };
   const initialize = () => sessionLock(async () => {
     if (sessionId !== void 0) return;
@@ -86677,14 +86635,17 @@ var makeT3HttpAdapter = (options3) => {
     if (sessionId === void 0) await initialize();
     return toolData(await rpc("tools/call", { name, arguments: args2 }));
   };
-  const read4 = async (threadId) => threadOf(await callTool("t3_thread_read", { threadId, view: "messages", limit: 1 }), threadId);
+  const read4 = async (threadId) => threadFromRecord(
+    await callTool("t3_thread_read", { threadId, view: "messages", limit: 1 }),
+    threadId
+  );
   const lift = (run10) => Effect_exports.tryPromise({
     try: run10,
     catch: (thrown) => thrown instanceof T3Error ? thrown : new T3Error({ kind: "http", message: "T3 request failed" })
   });
   return {
     launchIdle: ({ title: title2, clientRequestId }) => lift(async () => {
-      const launched = threadOf(
+      const launched = threadFromRecord(
         await callTool("t3_thread_launch", {
           title: title2,
           // T3 needs a place for the thread: the configured project, else a scratch workspace.
@@ -86923,7 +86884,7 @@ var isZipFile = (filename, mimeType) => extensionOf5(filename) === "zip" || ZIP_
 import { randomBytes as randomBytes8 } from "node:crypto";
 import { spawn as spawn4 } from "node:child_process";
 import { closeSync as closeSync6, createReadStream as createReadStream2, openSync as openSync6, readFileSync as readFileSync12, readSync as readSync2, statSync as statSync3 } from "node:fs";
-import { writeFileSync as writeFileSync4 } from "node:fs";
+import { writeFileSync as writeFileSync3 } from "node:fs";
 import { join as join32 } from "node:path";
 import { PassThrough as PassThrough2 } from "node:stream";
 
@@ -87169,12 +87130,12 @@ var safeExtension = (filename) => {
   const extension = extensionOf6(filename);
   return /^[a-z0-9]{1,8}$/u.test(extension) ? `.${extension}` : "";
 };
-var mimeOf = (job) => (job.mimeType ?? "").toLowerCase();
-var isVideo = (job) => mimeOf(job).startsWith("video/");
-var isAudio = (job) => mimeOf(job).startsWith("audio/");
-var isImage = (job) => mimeOf(job).startsWith("image/");
+var mimeOf2 = (job) => (job.mimeType ?? "").toLowerCase();
+var isVideo = (job) => mimeOf2(job).startsWith("video/");
+var isAudio = (job) => mimeOf2(job).startsWith("audio/");
+var isImage = (job) => mimeOf2(job).startsWith("image/");
 var isZip = (job) => isZipFile(job.filename, job.mimeType);
-var isText = (job) => mimeOf(job).startsWith("text/") || TEXT_EXTENSIONS2.has(extensionOf6(job.filename));
+var isText = (job) => mimeOf2(job).startsWith("text/") || TEXT_EXTENSIONS2.has(extensionOf6(job.filename));
 var compact2 = (found) => Object.fromEntries(Object.entries(found).filter(([, value3]) => value3 !== void 0));
 var numberOf = (value3) => {
   const parsed = typeof value3 === "number" ? value3 : Number(strOf(value3) ?? Number.NaN);
@@ -87350,7 +87311,7 @@ var zipCard = (work) => Effect_exports.gen(function* () {
   if (Option_exports.isNone(listing)) return skipped("The file is not a readable ZIP");
   const card = join32(work.dir, "card.svg");
   yield* Effect_exports.try({
-    try: () => writeFileSync4(
+    try: () => writeFileSync3(
       card,
       zipCardSvg(work.job.filename ?? work.job.title ?? "archive.zip", listing.value)
     ),
@@ -87618,7 +87579,7 @@ var indexStep = (work) => {
 
 // packages/cli/src/worker-shot.ts
 import { spawn as spawn5 } from "node:child_process";
-import { mkdtempSync as mkdtempSync3, readFileSync as readFileSync13, rmSync as rmSync5, writeFileSync as writeFileSync5 } from "node:fs";
+import { mkdtempSync as mkdtempSync3, readFileSync as readFileSync13, rmSync as rmSync5, writeFileSync as writeFileSync4 } from "node:fs";
 import { tmpdir as tmpdir5 } from "node:os";
 import { join as join33 } from "node:path";
 var SHOT_WIDTH = 1280;
@@ -87880,7 +87841,7 @@ var siteShot = (work) => Effect_exports.gen(function* () {
   );
   const file2 = join33(work.dir, "shot.png");
   yield* Effect_exports.try({
-    try: () => writeFileSync5(file2, shot.png),
+    try: () => writeFileSync4(file2, shot.png),
     catch: () => new StepError({ message: "The shot could not be saved" })
   });
   const size9 = readFileSync13(file2).length;

@@ -34,8 +34,8 @@ const SLIDES_ENTRY = fileURLToPath(import.meta.resolve("@pressbed/editors/slides
 /** The browser entry of the built-in `whiteboard` editor. */
 const WHITEBOARD_ENTRY = fileURLToPath(import.meta.resolve("@pressbed/editors/whiteboard-entry"));
 
-/** The typed editors that ship a real bundle; each other type is a stand-in. */
-const TYPE_ENTRIES: Readonly<Partial<Record<(typeof TYPED_ARTIFACTS)[number], string>>> = {
+/** All built-in typed editors ship a real bundle. */
+const TYPE_ENTRIES: Readonly<Record<(typeof TYPED_ARTIFACTS)[number], string>> = {
   doc: DOC_ENTRY,
   sheet: SHEET_ENTRY,
   design: DESIGN_ENTRY,
@@ -43,9 +43,14 @@ const TYPE_ENTRIES: Readonly<Partial<Record<(typeof TYPED_ARTIFACTS)[number], st
   whiteboard: WHITEBOARD_ENTRY,
 };
 
-const bundleEntry = (entry: string): Uint8Array => {
+const bundleAll = (entries: Readonly<Record<string, string>>): ReadonlyMap<string, Uint8Array> => {
+  const entryPoints: Record<string, string> = {};
+  for (const [name, entry] of Object.entries(entries)) {
+    entryPoints[name] = isAbsolute(entry) ? entry : join(SOURCE_DIR, entry);
+  }
   const result = buildSync({
-    entryPoints: [isAbsolute(entry) ? entry : join(SOURCE_DIR, entry)],
+    entryPoints,
+    outdir: "out",
     bundle: true,
     format: "iife",
     target: "es2022",
@@ -58,36 +63,48 @@ const bundleEntry = (entry: string): Uint8Array => {
     charset: "utf8",
     logLevel: "silent",
   });
-  const file = result.outputFiles[0];
-  return file === undefined ? new Uint8Array() : file.contents;
+  const built = new Map<string, Uint8Array>();
+  for (const file of result.outputFiles) {
+    const base = file.path.replaceAll("\\", "/").split("/").pop() ?? "";
+    if (base.endsWith(".js")) {
+      built.set(base.slice(0, -3), file.contents);
+    }
+  }
+  return built;
 };
 
 const hash8 = (bytes: Uint8Array): string =>
   createHash("sha256").update(bytes).digest("hex").slice(0, 8);
 
 /**
- * Every browser file, by its path under `/_/`, plus `artifact.js` (the shell script, never served).
- * The `doc`, `slides` and `whiteboard` editors are real bundles. The other typed editors are small
- * stand-ins until each ships its own.
+ * Every browser file, by its path under `/_/`, plus `artifact.js` and `gallery.js` (never served
+ * under `/_/`). One esbuild pass bundles every entry in parallel with byte-stable output.
  */
 export const buildArtifactFiles = (): Map<string, Uint8Array> => {
   const files = new Map<string, Uint8Array>();
   const encoder = new TextEncoder();
-  files.set("rt.js", bundleEntry("rt.ts"));
-  files.set("shot.js", bundleEntry("shot.ts"));
-  files.set("artifact.js", bundleEntry("shell-bridge.ts"));
-  files.set("gallery.js", bundleEntry("gallery/entry.ts"));
+  const entries: Record<string, string> = {
+    rt: "rt.ts",
+    shot: "shot.ts",
+    artifact: "shell-bridge.ts",
+    gallery: "gallery/entry.ts",
+  };
+  for (const type of TYPED_ARTIFACTS) {
+    entries[`type-${type}`] = TYPE_ENTRIES[type];
+  }
+  const built = bundleAll(entries);
+  const take = (name: string): Uint8Array => built.get(name) ?? new Uint8Array();
+  files.set("rt.js", take("rt"));
+  files.set("shot.js", take("shot"));
+  files.set("artifact.js", take("artifact"));
+  files.set("gallery.js", take("gallery"));
   files.set("kit.css", encoder.encode(KIT_CSS));
   files.set(
     "hanken.woff2",
     new Uint8Array(readFileSync(join(SOURCE_DIR, "assets", "hanken.woff2"))),
   );
   for (const type of TYPED_ARTIFACTS) {
-    const entry = TYPE_ENTRIES[type];
-    const bytes =
-      entry === undefined
-        ? encoder.encode(`(()=>{window.pressbedType=${JSON.stringify(type)};})();\n`)
-        : bundleEntry(entry);
+    const bytes = take(`type-${type}`);
     files.set(`types/${type}.${hash8(bytes)}.js`, bytes);
   }
   return files;

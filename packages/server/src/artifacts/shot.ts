@@ -98,12 +98,11 @@ const sizeOf = (element: Element): { readonly width: number; readonly height: nu
   return { width: Math.ceil(box.width), height: Math.ceil(box.height) };
 };
 
-/** A scale that keeps the picture inside the side and pixel caps. */
+/** A scale that renders at 2× while staying inside the side and pixel caps. */
 const scaleFor = (width: number, height: number): number => {
-  const wanted = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
   const bySide = MAX_SIDE / Math.max(width, height);
   const byArea = Math.sqrt(MAX_PIXELS / (width * height));
-  return Math.min(wanted, bySide, byArea);
+  return Math.min(2, bySide, byArea);
 };
 
 const loadImage = (url: string): Promise<HTMLImageElement | undefined> =>

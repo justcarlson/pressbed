@@ -1352,6 +1352,7 @@ describe("e2e suite 6: design, slides and whiteboard editors in the viewer", () 
                 };
               });
               await frame.locator(h1Of("Main.html")).click();
+              await frame.locator("#pick").waitFor({ state: "visible", timeout: 10_000 });
               const box = await frame.locator(board("Main.html")).evaluate((el) => {
                 const rect = el.getBoundingClientRect();
                 return { width: rect.width, height: rect.height };

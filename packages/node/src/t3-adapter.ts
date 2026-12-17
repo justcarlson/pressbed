@@ -4,6 +4,8 @@
  */
 import { Data, type Effect } from "effect";
 
+import { isRecord, str } from "./guards.ts";
+
 export const RUNTIME_MODE = "approval-required" as const;
 
 export class T3Error extends Data.TaggedError("T3Error")<{
@@ -62,3 +64,15 @@ export const isThreadActive = (thread: Pick<T3Thread, "status" | "pendingRequest
 /** A non-negative whole count from a wire value; anything else is 0. */
 export const countOf = (value: unknown): number =>
   typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 0;
+
+/** Read a thread from a wire record, unwrapping a `thread` field when present. */
+export const threadFromRecord = (data: unknown, fallbackId: string): T3Thread => {
+  const source = isRecord(data) ? data : {};
+  const nested = isRecord(source["thread"]) ? source["thread"] : source;
+  return {
+    threadId: str(nested["threadId"]) ?? str(nested["id"]) ?? fallbackId,
+    runtimeMode: str(nested["runtimeMode"]) ?? "",
+    status: str(nested["status"]) ?? "",
+    pendingRequestCount: countOf(nested["pendingRequestCount"]),
+  };
+};

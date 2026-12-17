@@ -3,12 +3,13 @@
  * The node's main loop: follow the event stream, turn each request into one delivery, keep the
  * heartbeat, and drain on a stop. Each request runs one `AgentDeliveryMachine`.
  */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { createEffectActor, send, waitFor } from "@xstate/effect";
 import { Effect } from "effect";
 
+import { sleep } from "./async.ts";
 import {
   deliveryMachine,
   DeliveryPorts,
@@ -17,13 +18,19 @@ import {
   type DeliveryInput,
   type RecoveryRow,
 } from "./delivery.ts";
+import { isRecord } from "./guards.ts";
 import { ledgerKey, openLedger, type Ledger, type LedgerRow } from "./ledger.ts";
 import { makePorts } from "./ports.ts";
 import type { PressbedClient } from "./pressbed-client.ts";
 import { followEvents, triggerOfBody, type Signal, type Trigger } from "./realtime-client.ts";
 import { roleRank } from "./roles.ts";
 import type { T3Adapter } from "./t3-adapter.ts";
-import { deleteTokenFile, ensurePrivateDir, inspectTokenFile } from "./turn-files.ts";
+import {
+  atomicPrivateWrite,
+  deleteTokenFile,
+  ensurePrivateDir,
+  inspectTokenFile,
+} from "./turn-files.ts";
 
 export interface RunnerOptions {
   readonly client: PressbedClient;
@@ -55,9 +62,6 @@ export interface RunnerExit {
 
 type DeliveryActor = Effect.Success<ReturnType<typeof createEffectActor<typeof deliveryMachine>>>;
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 const cursorFile = (stateDir: string): string => join(stateDir, "node", "cursor.json");
 
 const readCursor = (stateDir: string): number | undefined => {
@@ -74,27 +78,11 @@ const readCursor = (stateDir: string): number | undefined => {
 const writeCursor = (stateDir: string, seq: number): void => {
   try {
     ensurePrivateDir(join(stateDir, "node"));
-    const file = cursorFile(stateDir);
-    const temp = `${file}.${process.pid}.tmp`;
-    writeFileSync(temp, JSON.stringify({ seq }), { mode: 0o600 });
-    renameSync(temp, file);
+    atomicPrivateWrite(cursorFile(stateDir), JSON.stringify({ seq }));
   } catch {
     // A lost cursor only means a catch-up scan on the next start.
   }
 };
-
-const sleep = (ms: number, signal: AbortSignal): Promise<void> =>
-  new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
-  });
 
 const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);

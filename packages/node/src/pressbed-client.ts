@@ -6,6 +6,8 @@
  */
 import { Data, Effect } from "effect";
 
+import { isRecord } from "./guards.ts";
+
 export class PressbedError extends Data.TaggedError("PressbedError")<{
   readonly status: number;
   readonly message: string;
@@ -57,9 +59,6 @@ export interface PressbedClient {
     signal?: AbortSignal,
   ) => Promise<Response>;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 export const makePressbedClient = (
   baseUrl: string,

@@ -7,7 +7,9 @@
  */
 import { TURN_THREAD_RE } from "@pressbed/core/schemas";
 
+import { sleep } from "./async.ts";
 import type { DeliveryKind } from "./delivery.ts";
+import { isRecord } from "./guards.ts";
 
 export interface PromptLine {
   readonly by: string;
@@ -40,9 +42,6 @@ export type Signal =
       readonly itemId: string;
     }
   | { readonly tag: "resync" };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/u;
 
@@ -189,19 +188,6 @@ export interface FollowOptions {
   readonly sseFailures?: number;
 }
 
-const pause = (ms: number, signal: AbortSignal): Promise<void> =>
-  new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
-  });
-
 const handleEvent = (options: FollowOptions, event: unknown): number | undefined => {
   for (const found of signalsOf(event, options.host)) options.onSignal(found);
   return isRecord(event) && typeof event["seq"] === "number" && event["type"] !== "resync"
@@ -284,7 +270,7 @@ const pollOnce = async (
  */
 export const followEvents = async (options: FollowOptions): Promise<void> => {
   const cursor = { value: options.cursor };
-  const wait = options.sleep ?? ((ms: number) => pause(ms, options.signal));
+  const wait = options.sleep ?? ((ms: number) => sleep(ms, options.signal));
   const limit = options.sseFailures ?? 3;
   let failures = 0;
   let delay = 1000;

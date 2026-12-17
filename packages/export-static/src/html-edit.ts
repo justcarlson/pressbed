@@ -71,9 +71,12 @@ const MIME: Readonly<Record<string, string>> = {
 
 const decoder = new TextDecoder();
 
+const mimeOf = (path: string): string | undefined =>
+  MIME[(path.split(".").pop() ?? "").toLowerCase()];
+
 /** Bytes of a file as a `data:` URI for an image, or `undefined` when the extension is not one. */
 const dataUri = (path: string, bytes: Uint8Array): string | undefined => {
-  const mime = MIME[(path.split(".").pop() ?? "").toLowerCase()];
+  const mime = mimeOf(path);
   return mime === undefined
     ? undefined
     : `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
@@ -81,7 +84,7 @@ const dataUri = (path: string, bytes: Uint8Array): string | undefined => {
 
 /** The length of `dataUri(path, bytes)`, without building it. 0 when the type has no `data:` form. */
 const dataUriSize = (path: string, bytes: Uint8Array): number => {
-  const mime = MIME[(path.split(".").pop() ?? "").toLowerCase()];
+  const mime = mimeOf(path);
   return mime === undefined
     ? 0
     : `data:${mime};base64,`.length + Math.ceil(bytes.byteLength / 3) * 4;

@@ -8,19 +8,16 @@
  */
 import { Result } from "effect";
 import { newCssBudget, rewriteHtml } from "./html-edit.ts";
-import { safePath } from "./paths.ts";
 import { INLINE_CSP, readerPage, readerScripts } from "./reader.ts";
 import {
-  scrubFiles,
-  staticData,
+  prepareExport,
+  selectEntryPage,
   staticFailure,
   type ExportInput,
   type StaticExportError,
 } from "./site-export.ts";
 
 const decoder = new TextDecoder();
-
-const ENTRY = "index.html";
 
 /**
  * Flatten `html`, found at `from`, against `files`. This is the pure step that `--target=postplan`
@@ -33,35 +30,25 @@ export const flattenSingleHtml = (
   tail?: string,
 ): string => rewriteHtml(html, from, { csp: INLINE_CSP, files, tail });
 
-export const buildPostplanHtml = (input: ExportInput): Result.Result<string, StaticExportError> => {
-  const scrubbed = scrubFiles(input.files);
-  if (Result.isFailure(scrubbed)) return Result.fail(scrubbed.failure);
-  const data = staticData(input);
-  if (Result.isFailure(data)) return Result.fail(data.failure);
-  const files = new Map(scrubbed.success.map((file) => [file.path, file.bytes] as const));
-  const pages = [...files.keys()].filter((path) => /\.html?$/iu.test(path));
-  const configured = input.entry === undefined ? undefined : safePath(input.entry);
-  const path =
-    configured !== undefined && files.has(configured)
-      ? configured
-      : files.has(ENTRY)
-        ? ENTRY
-        : pages[0];
-  if (path === undefined) {
-    return files.size > 0
-      ? staticFailure("the artifact has no HTML page to export")
-      : Result.succeed(readerPage(data.success));
-  }
-  const entry = files.get(path) ?? new Uint8Array(0);
-  files.delete(path);
-  const budget = newCssBudget();
-  const page = rewriteHtml(decoder.decode(entry), path, {
-    csp: INLINE_CSP,
-    files,
-    tail: readerScripts(data.success),
-    budget,
+export const buildPostplanHtml = (input: ExportInput): Result.Result<string, StaticExportError> =>
+  Result.flatMap(prepareExport(input), ({ files: scrubbed, data }) => {
+    const files = new Map(scrubbed.map((file) => [file.path, file.bytes] as const));
+    const path = selectEntryPage(files, input.entry);
+    if (path === undefined) {
+      return files.size > 0
+        ? staticFailure("the artifact has no HTML page to export")
+        : Result.succeed(readerPage(data));
+    }
+    const entry = files.get(path) ?? new Uint8Array(0);
+    files.delete(path);
+    const budget = newCssBudget();
+    const page = rewriteHtml(decoder.decode(entry), path, {
+      csp: INLINE_CSP,
+      files,
+      tail: readerScripts(data),
+      budget,
+    });
+    return budget.exceeded
+      ? staticFailure("the page's stylesheets import too much to flatten")
+      : Result.succeed(page);
   });
-  return budget.exceeded
-    ? staticFailure("the page's stylesheets import too much to flatten")
-    : Result.succeed(page);
-};

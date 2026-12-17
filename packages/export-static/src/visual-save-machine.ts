@@ -107,12 +107,8 @@ const assemble = createEffectLogic({
   effect: ({ input }) =>
     Effect.sync(
       (): StepOutput | { readonly ok: true; readonly pdf: Uint8Array; readonly pages: number } => {
-        const pages: Array<Capture> = [];
-        for (const raw of input.captures) {
-          const checked = validateCapture(raw);
-          if (Result.isFailure(checked)) return refused(checked.failure.reason);
-          pages.push(checked.success);
-        }
+        // `validating` already checked and re-encoded every capture in context.
+        const pages = input.captures as ReadonlyArray<Capture>;
         const built = buildPdf(pages.map(({ mime, bytes }) => ({ mime, bytes })));
         if (Result.isFailure(built)) return refused(built.failure.reason);
         return { ok: true, pdf: built.success, pages: pages.length };

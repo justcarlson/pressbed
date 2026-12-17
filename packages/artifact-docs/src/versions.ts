@@ -14,7 +14,7 @@ import {
   reindexDoc,
   saveState,
 } from "./docs.ts";
-import { parseDocPath } from "./doc-path.ts";
+import { parseDocPath, PRIVATE_PATH_SQL, SHARED_PATH_SQL } from "./doc-path.ts";
 import { ArtifactConflict, ArtifactFault, ArtifactLimit, ArtifactNotFound } from "./errors.ts";
 import {
   MAX_FILE_BYTES,
@@ -35,8 +35,7 @@ const MAX_CHUNK_BYTES = 8 * 1024 * 1024;
 const MAX_MESSAGE_CHARS = 500;
 
 /** Restore deletes the shared documents only: never `_*` (comments, chats) or `users/*`. */
-const RESTORE_DELETE_SQL =
-  "DELETE FROM artifact_docs WHERE draft_id = ? AND path NOT LIKE '\\_%' ESCAPE '\\' AND path NOT LIKE 'users/%'";
+const RESTORE_DELETE_SQL = `DELETE FROM artifact_docs WHERE draft_id = ? AND ${SHARED_PATH_SQL}`;
 
 const Chunk = Schema.Struct({
   v: Schema.Literal(1),
@@ -220,7 +219,7 @@ const loadSnapshot = Effect.fn("artifact.snapshot")(function* loadSnapshot(versi
 const privateStats = (sql: Sql, id: string) =>
   sql.get<{ readonly n: number; readonly bytes: number }>(
     `SELECT COUNT(*) AS n, COALESCE(SUM(size_bytes), 0) AS bytes FROM artifact_docs
-     WHERE draft_id = ? AND (path LIKE '\\_%' ESCAPE '\\' OR path LIKE 'users/%')`,
+     WHERE draft_id = ? AND ${PRIVATE_PATH_SQL}`,
     [id],
   );
 
@@ -471,7 +470,7 @@ export const checkpoint = Effect.fn("artifact.checkpoint")(function* checkpoint(
     readonly body: string;
   }>(
     `SELECT path, rev, body FROM artifact_docs
-     WHERE draft_id = ? AND path NOT LIKE '\\_%' ESCAPE '\\' AND path NOT LIKE 'users/%'
+     WHERE draft_id = ? AND ${SHARED_PATH_SQL}
      ORDER BY path`,
     [artifact.id],
   );

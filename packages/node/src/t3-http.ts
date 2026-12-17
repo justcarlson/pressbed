@@ -11,7 +11,14 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { runBinary, type ResolvedBinary } from "./t3-binary.ts";
-import { countOf, RUNTIME_MODE, T3Error, type T3Adapter, type T3Thread } from "./t3-adapter.ts";
+import { isRecord, str } from "./guards.ts";
+import {
+  RUNTIME_MODE,
+  T3Error,
+  threadFromRecord,
+  type T3Adapter,
+  type T3Thread,
+} from "./t3-adapter.ts";
 import { atomicPrivateWrite, ensurePrivateDir } from "./turn-files.ts";
 
 export const RENEW_BEFORE_MS = 10 * 24 * 60 * 60 * 1000;
@@ -50,12 +57,6 @@ export interface T3HttpAdapter extends T3Adapter {
 }
 
 const tokenPath = (stateDir: string): string => join(stateDir, "node", "t3-token.json");
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const str = (value: unknown): string | undefined =>
-  typeof value === "string" && value !== "" ? value : undefined;
 
 const b64url = (bytes: Buffer): string => bytes.toString("base64url");
 
@@ -119,16 +120,6 @@ const toolData = (result: unknown): Record<string, unknown> => {
   } catch {
     return {};
   }
-};
-
-const threadOf = (data: Record<string, unknown>, fallbackId: string): T3Thread => {
-  const nested = isRecord(data["thread"]) ? data["thread"] : data;
-  return {
-    threadId: str(nested["threadId"]) ?? str(nested["id"]) ?? fallbackId,
-    runtimeMode: str(nested["runtimeMode"]) ?? "",
-    status: str(nested["status"]) ?? "",
-    pendingRequestCount: countOf(nested["pendingRequestCount"]),
-  };
 };
 
 export const makeT3HttpAdapter = (options: T3HttpOptions): T3HttpAdapter => {
@@ -388,7 +379,10 @@ export const makeT3HttpAdapter = (options: T3HttpOptions): T3HttpAdapter => {
   };
 
   const read = async (threadId: string): Promise<T3Thread> =>
-    threadOf(await callTool("t3_thread_read", { threadId, view: "messages", limit: 1 }), threadId);
+    threadFromRecord(
+      await callTool("t3_thread_read", { threadId, view: "messages", limit: 1 }),
+      threadId,
+    );
 
   const lift = <A>(run: () => Promise<A>): Effect.Effect<A, T3Error> =>
     Effect.tryPromise({
@@ -403,7 +397,7 @@ export const makeT3HttpAdapter = (options: T3HttpOptions): T3HttpAdapter => {
     launchIdle: ({ title, clientRequestId }) =>
       lift(async () => {
         // No `message`: the thread starts idle, so a token can be minted for its id first.
-        const launched = threadOf(
+        const launched = threadFromRecord(
           await callTool("t3_thread_launch", {
             title,
             // T3 needs a place for the thread: the configured project, else a scratch workspace.

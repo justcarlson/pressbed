@@ -107,15 +107,24 @@ export const artifactCreate = Effect.fn("artifact.create")(function* artifactCre
 
 export const artifactList = Effect.fn("artifact.list")(function* artifactList(input: {
   readonly folder?: string | undefined;
+  readonly q?: string | undefined;
 }) {
   const host = yield* ArtifactHost;
   const visible = yield* host.visible;
   const wanted = input.folder?.trim();
+  const needle = input.q?.trim().toLowerCase() ?? "";
+  // Only record fields match here, never a document body: a private document cannot leak.
+  const matches = ({ artifact }: Access): boolean =>
+    needle === "" ||
+    [artifact.title, artifact.folder, artifact.type, artifact.slug].some((field) =>
+      field?.toLowerCase().includes(needle),
+    );
   return {
     artifacts: visible
       .filter(
         (access) => wanted === undefined || wanted === "" || access.artifact.folder === wanted,
       )
+      .filter(matches)
       .map(artifactView)
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
   };

@@ -36,6 +36,35 @@ export const isPrivatePath = (path: string): boolean =>
   path === "_comments" ||
   hasGitSegment(path);
 
+/** Folders that never go up in a site: version control, dependencies and keys. */
+const EXCLUDED_DIRS: ReadonlySet<string> = new Set([".git", "node_modules", ".ssh"]);
+
+/** File names that hold secrets. */
+const SECRET_NAMES: ReadonlyArray<RegExp> = [
+  /^\.env$/iu,
+  /^\.env\..+/iu,
+  /^id_(?:rsa|ed25519|ecdsa|dsa)(?:\..*)?$/iu,
+  /\.pem$/iu,
+  /\.key$/iu,
+];
+
+/** True when a folder of this name never goes up in a site (`.git`, `node_modules`, `.ssh`). */
+export const isExcludedDirName = (name: string): boolean => EXCLUDED_DIRS.has(name.toLowerCase());
+
+/** True when a file of this name holds secrets (`.env`, `.env.*`, `id_*` keys, `*.pem`, `*.key`). */
+export const isSecretFileName = (name: string): boolean =>
+  SECRET_NAMES.some((pattern) => pattern.test(name));
+
+/**
+ * True when a site path sits in an excluded folder or names a secret file. A site never ships such
+ * a path: the CLI skips it, and the archive and the exports drop it from rows that are already stored.
+ */
+export const isSecretSitePath = (path: string): boolean => {
+  const parts = path.split("/");
+  const name = parts.at(-1) ?? "";
+  return parts.slice(0, -1).some(isExcludedDirName) || isSecretFileName(name);
+};
+
 /**
  * A document path is private when its first segment starts with `_` or is `users`: the same rule as
  * the artifact-docs store.

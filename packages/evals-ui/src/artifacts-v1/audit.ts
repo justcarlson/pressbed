@@ -6,6 +6,7 @@
  */
 /* oxlint-disable executor/no-error-constructor, executor/no-instanceof-error, executor/no-unknown-error-message, executor/no-effect-escape-hatch, executor/no-raw-fetch, executor/no-try-catch-or-throw, executor/no-promise-catch, executor/no-redundant-primitive-cast -- browser boundary */
 import { Effect, Schema } from "effect";
+import { spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -407,6 +408,23 @@ const runFlows = async (page: Page, viewport: Viewport): Promise<ReadonlyArray<F
   return flows;
 };
 
+const CHROMIUM_NAMES = ["chromium", "chromium-browser", "google-chrome", "google-chrome-stable"];
+
+/**
+ * The browser to launch: `PRESSBED_CHROMIUM`, else the first of the usual names on `PATH` (a GitHub
+ * `ubuntu-24.04` runner ships `google-chrome`), else `/usr/bin/chromium`.
+ */
+export const findChromium = (): string => {
+  const configured = process.env["PRESSBED_CHROMIUM"];
+  if (configured !== undefined && configured !== "") return configured;
+  for (const name of CHROMIUM_NAMES) {
+    const found = spawnSync("which", [name], { encoding: "utf8" });
+    const path = found.status === 0 ? found.stdout.trim() : "";
+    if (path !== "") return path;
+  }
+  return "/usr/bin/chromium";
+};
+
 export interface AuditOptions {
   readonly server: GalleryAuditServer;
   readonly outDir: string;
@@ -420,7 +438,7 @@ export const runGalleryAudit = (
     try: async (): Promise<ReadonlyArray<Cell>> => {
       mkdirSync(options.outDir, { recursive: true });
       const browser = await chromium.launch({
-        executablePath: process.env["PRESSBED_CHROMIUM"] ?? "/usr/bin/chromium",
+        executablePath: findChromium(),
         args: ["--no-sandbox"],
       });
       const cells: Array<Cell> = [];

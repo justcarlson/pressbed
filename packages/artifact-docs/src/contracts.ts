@@ -106,12 +106,16 @@ export const artifactCreate = defineContract("artifact_create", {
 });
 
 export const artifactList = defineContract("artifact_list", {
-  description: "List the artifacts you can view, newest first.",
+  description:
+    "List the artifacts you can view, newest first. `q` keeps those whose title, folder, type or slug holds it.",
   annotations: { readOnly: true, idempotent: true, title: "List artifacts" },
   authorization: invoke("artifact.list"),
   failure: Failure,
   http: { method: "GET", path: "/a" },
-  input: Schema.Struct({ folder: Schema.optionalKey(Schema.String) }),
+  input: Schema.Struct({
+    folder: Schema.optionalKey(Schema.String),
+    q: Schema.optionalKey(Schema.String),
+  }),
   output: Schema.Struct({ artifacts: Schema.Array(ArtifactView) }),
 });
 

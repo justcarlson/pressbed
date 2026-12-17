@@ -309,6 +309,48 @@ describe("artifact exclusion", () => {
       }),
     );
 
+    it.effect("never archives or exports a stored secret path, plain site or artifact", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const secrets = [
+          ".env",
+          ".env.production",
+          ".ssh/config",
+          "node_modules/pkg/index.js",
+          "cert.pem",
+          "deploy/server.key",
+          "id_ed25519",
+        ];
+        const sha = sha256(bytesOf(BODY));
+        for (const type of [undefined, "page"] as const) {
+          const draft = yield* commit(server, type);
+          for (const path of secrets) {
+            yield* sql(
+              server,
+              "INSERT INTO draft_assets (draft_id, version, rel_path, sha256, size_bytes, mime_type)" +
+                " VALUES (?, 1, ?, ?, ?, NULL)",
+              [draft.id, path, sha, bytesOf(BODY).length],
+            );
+          }
+          const got = yield* send(server, `/f/${draft.id}/archive`, { accept: "*/*" });
+          assert.strictEqual(got.status, 200, String(type));
+          assert.strictEqual(got.headers["content-length"], String(got.bytes.length));
+          const paths = readZip(got.bytes).map((entry) => entry.path);
+          assert.include(paths, "index.html");
+          for (const path of secrets) assert.notInclude(paths, path, `${String(type)} ${path}`);
+          if (type === undefined) {
+            assert.deepStrictEqual(paths, ["index.html"]);
+          } else {
+            const html = yield* send(server, `/f/${draft.id}/archive?target=postplan`, {
+              accept: "*/*",
+            });
+            assert.strictEqual(html.status, 200);
+            for (const path of secrets) assert.notInclude(html.text, path, path);
+          }
+        }
+      }),
+    );
+
     it.effect("exports the configured entry page as the postplan page", () =>
       Effect.gen(function* () {
         const server = yield* Server;

@@ -98,6 +98,41 @@ describe("static site export", () => {
     );
   });
 
+  it("drops secret files and excluded folders, in the file map and in the ZIP", () => {
+    const secrets = [
+      ".env",
+      ".env.local",
+      ".ssh/id_rsa",
+      "node_modules/pkg/index.js",
+      "cert.pem",
+      "deep/server.key",
+      "id_ed25519",
+      "id_rsa.pub",
+    ];
+    const withSecrets: ExportInput = {
+      ...input,
+      files: [...input.files, ...secrets.map((path) => file(path, "TOP-SECRET-VALUE"))],
+    };
+    const site = unwrap(buildStaticSite(withSecrets));
+    assert.deepStrictEqual(
+      site.map((entry) => entry.path),
+      ["_headers", "app.css", "app.js", "index.html", "reader.html"],
+    );
+    assert.notInclude(dec.decode(unwrap(buildSiteZip(withSecrets))), "TOP-SECRET-VALUE");
+  });
+
+  it("keeps look-alike names that are not secrets", () => {
+    const site = unwrap(
+      buildStaticSite({
+        ...input,
+        files: [...input.files, file("environment.md", "ok"), file("keyboard.js", "ok")],
+      }),
+    );
+    const paths = site.map((entry) => entry.path);
+    assert.include(paths, "environment.md");
+    assert.include(paths, "keyboard.js");
+  });
+
   it("leaves no private text anywhere in the ZIP, including the embedded data", () => {
     const zip = unwrap(buildSiteZip(input));
     const everything = dec.decode(zip);

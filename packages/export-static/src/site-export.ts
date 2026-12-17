@@ -7,7 +7,13 @@
  */
 import { Result } from "effect";
 import { rewriteHtml } from "./html-edit.ts";
-import { isPrivateDoc, isPrivatePath, RESERVED_NAMES, safePath } from "./paths.ts";
+import {
+  isPrivateDoc,
+  isPrivatePath,
+  isSecretSitePath,
+  RESERVED_NAMES,
+  safePath,
+} from "./paths.ts";
 import { readerPage, type StaticData } from "./reader.ts";
 import { buildZip } from "./zip.ts";
 
@@ -62,7 +68,7 @@ export const scrubFiles = (
   for (const file of files) {
     const path = safePath(file.path);
     if (path === undefined) return staticFailure(`unsafe path: ${file.path}`);
-    if (isPrivatePath(path)) continue;
+    if (isPrivatePath(path) || isSecretSitePath(path)) continue;
     if ((RESERVED_NAMES as ReadonlyArray<string>).includes(path)) {
       return staticFailure(`reserved name: ${path}`);
     }

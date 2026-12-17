@@ -48,6 +48,7 @@ import { appendEvent, deletePayload, headPayload, realtimeCartridge } from "@pre
 import { Clock, Effect, Layer, Option, Predicate, Schema } from "effect";
 import type { ContentLimits } from "./store/assets.ts";
 import { refreshRefCount } from "./store/assets.ts";
+import { indexNames } from "./store/ingest-queue.ts";
 import { blobKey } from "./store/blob-store.ts";
 import type { Db } from "./store/db.ts";
 import { draftIdOf, insertVersionRow, saveDraftRow } from "./store/drafts.ts";
@@ -161,6 +162,20 @@ interface ArtifactColumns {
   readonly caps_json: string | null;
   readonly folder: string | null;
 }
+
+/**
+ * Put the title and the file paths of an artifact's latest version in the name index, so the
+ * dashboard finds it by name as it finds a site. Document bodies are indexed apart, in
+ * `artifact_search`, and never a private one.
+ */
+const indexArtifactNames = (db: Db, draftId: string, title: string, version: number) =>
+  Effect.gen(function* () {
+    const paths = yield* db.all<{ readonly rel_path: string }>(
+      "SELECT rel_path FROM draft_assets WHERE draft_id = ? AND version = ? ORDER BY rel_path",
+      [draftId, version],
+    );
+    yield* indexNames(db, draftId, [title, ...paths.map((row) => row.rel_path)], undefined);
+  });
 
 const decodeCaps = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.String)));
 
@@ -459,6 +474,7 @@ const filesOf = (env: HostEnv): HostService["files"] => {
             "UPDATE drafts SET kind = 'site', size_bytes = ?, caps_json = ? WHERE draft_id = ?",
             [sizeBytes, JSON.stringify(input.caps), input.id],
           );
+          yield* indexArtifactNames(db, input.id, asString(found["title"]) ?? "", next);
           yield* appendEvent(db, {
             draftId: input.id,
             kind: "version",
@@ -583,6 +599,7 @@ const registryOf = (env: HostEnv, caller: HostCaller): HostService["registry"] =
               if (found === undefined) {
                 return yield* fault();
               }
+              yield* indexArtifactNames(db, id, found.artifact.title, found.artifact.head);
               yield* appendEvent(db, {
                 draftId: id,
                 kind: "meta",
@@ -625,6 +642,7 @@ const registryOf = (env: HostEnv, caller: HostCaller): HostService["registry"] =
                 ]);
               }
               const { artifact } = yield* load(id);
+              yield* indexArtifactNames(db, id, artifact.title, artifact.head);
               yield* appendEvent(db, {
                 draftId: id,
                 kind: "meta",

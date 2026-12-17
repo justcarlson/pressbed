@@ -64,7 +64,8 @@ const decodeAttention = Schema.decodeUnknownOption(AttentionRow);
 
 const ATTENTION_SQL =
   "SELECT draft_id, json_extract(body, '$.agent') AS agent FROM artifact_docs " +
-  "WHERE substr(path, 1, 10) = '_comments/' AND json_extract(body, '$.agent') IN ('requested', 'failed')";
+  "WHERE substr(path, 1, 10) = '_comments/' AND json_extract(body, '$.agent') IN ('requested', 'failed') " +
+  "AND COALESCE(json_extract(body, '$.resolved'), 0) = 0";
 
 /** Who is asking: a session may write, a passive Tailscale reader only reads. */
 interface Reader {

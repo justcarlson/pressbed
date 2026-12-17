@@ -18,6 +18,7 @@ import {
   type Item,
   PAGE_SIZE,
   pageOfItems,
+  RECENT_LIMIT,
   typeCounts,
 } from "../src/artifacts/gallery/model.ts";
 import { Browser } from "../src/ui/browser.ts";
@@ -129,15 +130,33 @@ describe("gallery model", () => {
 
   it("lists the artifacts that wait on the agent, failed ones first", () => {
     const waiting = [
-      item("a", { attention: "requested" }),
-      item("b", { attention: "failed" }),
+      item("a", { attention: "requested", updatedAt: "2026-12-09T08:00:00Z" }),
+      item("b", { attention: "failed", updatedAt: "2026-12-01T08:00:00Z" }),
       item("c"),
       item("d", { attention: "requested", folder: ARCHIVE_FOLDER }),
+      item("e", { attention: "requested", updatedAt: "2026-12-05T08:00:00Z" }),
     ];
     assert.deepStrictEqual(
       attentionItems(initialModel(props(waiting))).map((entry) => entry.id),
-      ["b", "a"],
+      ["b", "a", "e"],
     );
+  });
+
+  it("caps Recent at the newest items, but a search or type tab reads the whole library", () => {
+    const many = Array.from({ length: RECENT_LIMIT + 3 }, (_, index) =>
+      item(`n${String(index).padStart(2, "0")}`, {
+        type: index === 0 ? "sheet" : "doc",
+        title: index === 0 ? "Oldest budget" : `Newer ${index}`,
+        updatedAt: `2026-12-${String(index + 1).padStart(2, "0")}T08:00:00Z`,
+      }),
+    );
+    const model = { ...initialModel(props(many)), scope: "recent" as const };
+    assert.strictEqual(filtered(model).length, RECENT_LIMIT);
+    assert.deepStrictEqual(
+      filtered({ ...model, query: "budget" }).map((entry) => entry.title),
+      ["Oldest budget"],
+    );
+    assert.strictEqual(filtered({ ...model, type: "doc" }).length, RECENT_LIMIT + 2);
   });
 });
 
@@ -191,6 +210,32 @@ layer(TestHost.layer(), { buildPerTest: true })("gallery interactions", (it) => 
       yield* play.click(HtmlLocator.role("button", { name: /^sheet\b/iu }));
       yield* play.expect(Locator.text("Artifact beta")).toExist();
       yield* play.expect(Locator.text("Artifact gamma")).toBeAbsent();
+    }),
+  );
+
+  it.effect("a sidebar type row leaves the archive and matches the live count", () =>
+    Effect.gen(function* () {
+      const play = yield* mount(props(LIBRARY));
+      yield* play.click(HtmlLocator.role("button", { name: /^Archive\s*\d+$/u }));
+      yield* play.expect(Locator.text("Artifact zeta")).toExist();
+      yield* play.click(HtmlLocator.role("button", { name: /^slides\s*\d+$/u }));
+      yield* play.expect(Locator.text("Artifact delta")).toExist();
+      yield* play.expect(Locator.text("Artifact zeta")).toBeAbsent();
+    }),
+  );
+
+  it.effect("a sidebar type row finds an artifact older than the newest twelve", () =>
+    Effect.gen(function* () {
+      const many = Array.from({ length: RECENT_LIMIT + 2 }, (_, index) =>
+        item(`m${String(index).padStart(2, "0")}`, {
+          type: index === 0 ? "sheet" : "doc",
+          updatedAt: `2026-12-${String(index + 1).padStart(2, "0")}T08:00:00Z`,
+        }),
+      );
+      const play = yield* mount(props(many));
+      yield* play.expect(Locator.text("Artifact m00")).toBeAbsent();
+      yield* play.click(HtmlLocator.role("button", { name: /^sheet\s*\d+$/u }));
+      yield* play.expect(Locator.text("Artifact m00")).toExist();
     }),
   );
 

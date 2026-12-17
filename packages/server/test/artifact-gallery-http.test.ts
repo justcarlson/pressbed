@@ -101,6 +101,50 @@ describe("artifact gallery over HTTP", () => {
         }),
     );
 
+    it.effect("drops a resolved comment thread from Needs attention", () =>
+      Effect.gen(function* () {
+        const server = yield* Server;
+        const made = yield* api(server, "/api/a", {
+          json: { type: "doc", title: "Gallery waiting" },
+        });
+        assert.strictEqual(made.status, 200, JSON.stringify(made.body));
+        const artifact = made.body["artifact"];
+        const id = String(
+          typeof artifact === "object" && artifact !== null && "id" in artifact ? artifact.id : "",
+        );
+        assert.notStrictEqual(id, "");
+        const thread = yield* api(server, `/api/a/${id}/comments`, {
+          json: { text: "Please tighten the second section." },
+        });
+        assert.strictEqual(thread.status, 200, JSON.stringify(thread.body));
+        const comment = thread.body["comment"];
+        const commentId = String(
+          typeof comment === "object" && comment !== null && "id" in comment ? comment.id : "",
+        );
+        assert.notStrictEqual(commentId, "");
+        const asked = yield* api(server, `/api/a/${id}/comments/${commentId}/agent`, {
+          json: { state: "requested" },
+        });
+        assert.strictEqual(asked.status, 200, JSON.stringify(asked.body));
+        const cookie = yield* signIn(server);
+        const page = () =>
+          send(server, "/artifacts", {
+            accept: "text/html",
+            token: null,
+            headers: { Cookie: cookie },
+          });
+        const waiting = yield* page();
+        assert.include(waiting.text, '"attention":"requested"');
+        const resolved = yield* api(server, `/api/a/${id}/comments/${commentId}/resolve`, {
+          json: {},
+        });
+        assert.strictEqual(resolved.status, 200, JSON.stringify(resolved.body));
+        const done = yield* page();
+        assert.include(done.text, "Gallery waiting");
+        assert.notInclude(done.text, '"attention":"requested"');
+      }),
+    );
+
     it.effect("answers 404 to other methods and never serves gallery.js as an asset", () =>
       Effect.gen(function* () {
         const server = yield* Server;

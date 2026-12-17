@@ -98,6 +98,7 @@ export const Msg = UiSchema.TaggedEnum({
   SetSidebar: { open: Schema.Boolean },
   ChoseScope: { scope: Scope, folder: Schema.String },
   ChoseType: { type: Schema.String },
+  ChoseLibraryType: { type: Schema.String },
   EditedQuery: { value: Schema.String },
   FocusedSearch: {},
   ChoseLayout: { layout: Layout },
@@ -140,14 +141,19 @@ const newestFirst = (items: ReadonlyArray<Item>): ReadonlyArray<Item> =>
     a.updatedAt === b.updatedAt ? a.id.localeCompare(b.id) : b.updatedAt.localeCompare(a.updatedAt),
   );
 
-/** The items of the scope alone, before the type tab and search narrow them. */
+/**
+ * The items of the scope alone, before the type tab and search narrow them. "Recent" keeps only
+ * the newest few while the view is plain; a type tab or a search looks through the whole live
+ * library, so an older artifact can still be found.
+ */
 export const scopeItems = (model: Model): ReadonlyArray<Item> => {
   if (model.scope === "archive") return newestFirst(model.items.filter(isArchived));
   if (model.scope === "folder") {
     return newestFirst(liveItems(model.items).filter((item) => item.folder === model.folder));
   }
   const live = newestFirst(liveItems(model.items));
-  return model.scope === "recent" ? live.slice(0, RECENT_LIMIT) : live;
+  const narrowed = model.type !== "all" || model.query.trim() !== "";
+  return model.scope === "recent" && !narrowed ? live.slice(0, RECENT_LIMIT) : live;
 };
 
 const matches = (item: Item, query: string): boolean => {
@@ -202,7 +208,11 @@ export const attentionItems = (model: Model): ReadonlyArray<Item> => {
     model.type === "all" &&
     model.query.trim() === "";
   if (!plain || model.items.length === 0) return [];
-  return newestFirst(liveItems(model.items).filter((item) => item.attention !== ""));
+  const waiting = newestFirst(liveItems(model.items).filter((item) => item.attention !== ""));
+  return [
+    ...waiting.filter((item) => item.attention === "failed"),
+    ...waiting.filter((item) => item.attention !== "failed"),
+  ];
 };
 
 const SCOPE_TITLES = {

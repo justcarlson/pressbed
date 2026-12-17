@@ -258,7 +258,7 @@ const sidebar = (h: H, model: Model, prefix: string) => {
               h.div.class("pb-g-kids").children(
                 types.map(({ name, count }) =>
                   row(h, `type:${name}`, model.type === name)
-                    .on("click", Msg.ChoseType({ type: name }))
+                    .on("click", Msg.ChoseLibraryType({ type: name }))
                     .children(
                       h.span.class("pb-g-row-label").children(name),
                       h.span.class("pb-g-row-count").children(String(count)),
@@ -732,6 +732,8 @@ export const Gallery = Html.component({
       ChoseScope: ($, { scope, folder }) =>
         $.evolve({ scope, folder, type: "all", shown: PAGE_SIZE, sidebar: false }),
       ChoseType: ($, { type }) => $.evolve({ type, shown: PAGE_SIZE, sidebar: false }),
+      ChoseLibraryType: ($, { type }) =>
+        $.evolve({ type, scope: "all", folder: "", shown: PAGE_SIZE, sidebar: false }),
       EditedQuery: ($, { value }) => $.evolve({ query: value, shown: PAGE_SIZE }),
       FocusedSearch: ($) => $.run(FocusSearch.make({})),
       ChoseLayout: ($, { layout }) => $.evolve({ layout }),

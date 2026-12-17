@@ -35,7 +35,7 @@ const MOTIFS: Readonly<Record<string, Motif>> = {
       .class("pb-g-motif pb-g-m-sheet")
       .children(
         Array.from({ length: 24 }, (_, index) =>
-          h.span.key(`c${index}`).class("pb-g-cell", index < 6 ? "is-head" : ""),
+          h.span.key(`c${index}`).class("pb-g-cell", index < 4 ? "is-head" : ""),
         ),
       ),
   design: (h) =>

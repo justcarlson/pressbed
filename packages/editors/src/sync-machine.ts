@@ -18,6 +18,9 @@ import type { Effect } from "effect";
 import { createMachine, types } from "xstate";
 import { applyTextEdit, diffEdit, invertEdit, rebaseStack, type TextEdit } from "./doc-edit.ts";
 
+/** The phases of the artifact editor sync machine. */
+export type SyncPhase = "idle" | "debouncing" | "saving" | "conflict";
+
 /** What the save effect reports. A stale base is data, not a failure. */
 export type SaveOutcome =
   | { readonly kind: "committed"; readonly version: number }

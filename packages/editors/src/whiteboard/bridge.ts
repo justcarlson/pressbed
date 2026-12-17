@@ -4,6 +4,16 @@
  * answer is unknown data, so it is decoded here: a wrong shape reads as "nothing".
  */
 import { Data, Effect, Option, Predicate, Schema } from "effect";
+import {
+  ask as askShared,
+  canEditOf,
+  messageOf,
+  staleWith,
+  tryCall,
+  useCapability,
+  valueOf,
+  type Capability,
+} from "../bridge-core.ts";
 import { type ShapeData, decodeShape, shapeIdOf } from "./shapes.ts";
 
 /** A shape document as the database holds it. `raw` is all of it; `data` is the part this editor knows. */
@@ -42,21 +52,6 @@ export interface BoardDb {
   readonly remove: (id: string, ifMatch: number) => Effect.Effect<void, DbError>;
 }
 
-/** What `window.pressbed.use(cap)` gives: an object with one function per op. */
-export type Capability = object;
-
-const call = (
-  capability: Capability,
-  op: string,
-  args: ReadonlyArray<unknown>,
-): Promise<unknown> => {
-  const fn: unknown = Reflect.get(capability, op);
-  return Predicate.isFunction(fn)
-    ? Promise.resolve(Reflect.apply(fn, capability, args))
-    : Promise.resolve(undefined);
-};
-
-const Me = Schema.Struct({ canEdit: Schema.Boolean });
 const Row = Schema.Struct({ path: Schema.String, rev: Schema.Finite, data: Schema.Unknown });
 const Rows = Schema.Union([
   Schema.Array(Row),
@@ -65,19 +60,16 @@ const Rows = Schema.Union([
 ]);
 const Revision = Schema.Struct({ rev: Schema.Finite });
 
-const decodeMe = Schema.decodeUnknownOption(Me);
 const decodeRows = Schema.decodeUnknownOption(Rows);
 const decodeRow = Schema.decodeUnknownOption(Row);
 const decodeRevision = Schema.decodeUnknownOption(Revision);
 
 /** A write that lost the race: the revision moved. The bridge says so by message only. */
-const STALE =
-  /\b(?:conflict|409|stale)\b|\brevision\s+\d+\b|\bbase\s+(?:moved|changed|mismatch|version)\b|artifact\s+(?:moved|changed)/iu;
+const STALE = staleWith("\\brevision\\s+\\d+\\b");
 const MISSING = /\b(?:404|not\s+found|does\s+not\s+exist|no\s+such|missing)\b/iu;
 
 const dbError = (error: unknown): DbError => {
-  // oxlint-disable-next-line executor/no-unknown-error-message -- the sandbox bridge rejects with a bare message
-  const message = Predicate.hasProperty(error, "message") ? String(error.message) : "Not saved.";
+  const message = messageOf(error, "Not saved.");
   return new DbError({
     reason: message,
     stale: STALE.test(message),
@@ -86,12 +78,10 @@ const dbError = (error: unknown): DbError => {
 };
 
 const ask = (capability: Capability, op: string, ...args: Array<unknown>): Effect.Effect<unknown> =>
-  Effect.tryPromise({ try: () => call(capability, op, args), catch: dbError }).pipe(
-    Effect.orElseSucceed(() => undefined),
-  );
+  askShared(capability, op, args, "Not saved.").pipe(Effect.map(valueOf));
 
 const act = (capability: Capability, op: string, ...args: Array<unknown>) =>
-  Effect.tryPromise({ try: () => call(capability, op, args), catch: dbError });
+  tryCall(capability, op, args, dbError);
 
 const docOf = (row: typeof Row.Type): BoardDoc | undefined => {
   const id = shapeIdOf(row.path);
@@ -110,11 +100,7 @@ const revisionOf = (value: unknown): number | undefined =>
 
 /** Adapt the two capabilities to `BoardDb`. */
 export const boardDbFrom = (db: Capability, user: Capability): BoardDb => ({
-  me: ask(user, "me").pipe(
-    Effect.map((value) => ({
-      canEdit: Option.match(decodeMe(value), { onNone: () => false, onSome: (me) => me.canEdit }),
-    })),
-  ),
+  me: ask(user, "me").pipe(Effect.map((value) => ({ canEdit: canEditOf(value) }))),
   list: ask(db, "list", "shapes/").pipe(
     Effect.map((value) =>
       Option.match(decodeRows(value), {
@@ -147,13 +133,6 @@ export const boardDbFrom = (db: Capability, user: Capability): BoardDb => ({
 
 /** The bridge of the page it runs in. Without `window.pressbed`, every read is empty and nobody can edit. */
 export const windowBoardDb = (): BoardDb => {
-  const pressbed: unknown = Reflect.get(globalThis, "pressbed");
-  const use = (cap: string): Capability => {
-    const fn: unknown = Predicate.isObject(pressbed) ? Reflect.get(pressbed, "use") : undefined;
-    const given: unknown = Predicate.isFunction(fn)
-      ? Reflect.apply(fn, pressbed, [cap])
-      : undefined;
-    return Predicate.isObject(given) ? given : {};
-  };
+  const use = useCapability;
   return boardDbFrom(use("db"), use("user"));
 };

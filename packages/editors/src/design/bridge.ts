@@ -4,8 +4,20 @@
  * per op. The functions answer with unknown data, so each answer is decoded here and a wrong shape
  * reads as "nothing".
  */
-import { Effect, Option, Predicate, Schema } from "effect";
-import { BridgeError, type ArtifactInfo, type Capability, type FileBody } from "../doc/bridge.ts";
+import { Effect, Option, Schema } from "effect";
+import {
+  ask as askRaw,
+  bodyText,
+  BridgeError,
+  decodeBody,
+  decodeVersion,
+  pathsOf,
+  STALE,
+  useCapability,
+  valueOf,
+  type Capability,
+} from "../bridge-core.ts";
+import { type ArtifactInfo, type FileBody } from "../doc/bridge.ts";
 
 /** A file's body for a write; `null` removes the file. */
 export type DesignFileBody = FileBody | null;
@@ -32,23 +44,10 @@ export interface DesignBridge {
   readonly openLink: (url: string) => Effect.Effect<void>;
 }
 
-/** Call one op of a capability. A missing op is an answer of nothing; a throw is a rejection. */
-const call = (
-  capability: Capability,
-  op: string,
-  args: ReadonlyArray<unknown>,
-): Promise<unknown> => {
-  const fn: unknown = Reflect.get(capability, op);
-  return Predicate.isFunction(fn)
-    ? Promise.resolve(Reflect.apply(fn, capability, args))
-    : Promise.resolve(undefined);
-};
-
 const Me = Schema.Struct({
   canEdit: Schema.Boolean,
   id: Schema.optional(Schema.NullOr(Schema.String)),
 });
-const Version = Schema.Struct({ version: Schema.Number });
 const Info = Schema.Struct({
   version: Schema.Number,
   title: Schema.optional(Schema.String),
@@ -56,44 +55,16 @@ const Info = Schema.Struct({
   // Either a list of paths or a map keyed by path.
   files: Schema.optional(Schema.Unknown),
 });
-const Body = Schema.Union([
-  Schema.String,
-  Schema.Struct({ text: Schema.String }),
-  Schema.Struct({ content: Schema.String }),
-]);
 
 const decodeMe = Schema.decodeUnknownOption(Me);
-const decodeVersion = Schema.decodeUnknownOption(Version);
 const decodeInfo = Schema.decodeUnknownOption(Info);
-const decodeBody = Schema.decodeUnknownOption(Body);
-
-const pathsOf = (files: unknown): ReadonlyArray<string> => {
-  if (Array.isArray(files)) {
-    return files.filter(Predicate.isString);
-  }
-  return Predicate.isObject(files) ? Object.keys(files) : [];
-};
-
-/** A save that lost the race for the manifest head. The bridge reports it by message only. */
-const STALE =
-  /\b(?:conflict|409|stale)\b|\bbase\s+(?:moved|changed|mismatch|version)\b|artifact\s+(?:moved|changed)/iu;
-
-/** The adapter boundary: a rejected call carries an untyped error, read here once. */
-const bridgeError = (error: unknown): BridgeError => {
-  // oxlint-disable-next-line executor/no-unknown-error-message -- the sandbox bridge rejects with a bare message
-  const message = Predicate.hasProperty(error, "message") ? String(error.message) : "Not saved.";
-  return new BridgeError({ message, stale: STALE.test(message) });
-};
-
-const bodyText = (
-  body: string | { readonly text: string } | { readonly content: string },
-): string => (typeof body === "string" ? body : "text" in body ? body.text : body.content);
 
 /** Call an op that may be missing and read its answer; a failure is `undefined`. */
 const ask = (capability: Capability, op: string, ...args: Array<unknown>): Effect.Effect<unknown> =>
-  Effect.tryPromise({ try: () => call(capability, op, args), catch: bridgeError }).pipe(
-    Effect.orElseSucceed(() => undefined),
-  );
+  askRaw(capability, op, args, "Not saved.").pipe(Effect.map(valueOf));
+
+const failed = (message: string): BridgeError =>
+  new BridgeError({ message, stale: STALE.test(message) });
 
 /** Adapt the capabilities to `DesignBridge`. */
 export const designBridgeFrom = (
@@ -130,16 +101,17 @@ export const designBridgeFrom = (
       ),
     ),
   write: (files, options) =>
-    Effect.tryPromise({
-      try: () => call(artifact, "write", [files, options]),
-      catch: bridgeError,
-    }).pipe(
-      Effect.flatMap((value) =>
-        Option.match(decodeVersion(value), {
-          onNone: () =>
-            Effect.fail(new BridgeError({ message: "The write gave no version.", stale: false })),
-          onSome: (result) => Effect.succeed({ version: result.version }),
-        }),
+    askRaw(artifact, "write", [files, options], "Not saved.").pipe(
+      Effect.flatMap((answer) =>
+        answer.kind === "error"
+          ? Effect.fail(failed(answer.message))
+          : Option.match(decodeVersion(answer.value), {
+              onNone: () =>
+                Effect.fail(
+                  new BridgeError({ message: "The write gave no version.", stale: false }),
+                ),
+              onSome: (result) => Effect.succeed({ version: result.version }),
+            }),
       ),
     ),
   live: ask(artifact, "live").pipe(Effect.asVoid),
@@ -149,13 +121,6 @@ export const designBridgeFrom = (
 
 /** The bridge of the page it runs in. Without `window.pressbed`, every read is empty and nobody can edit. */
 export const windowDesignBridge = (): DesignBridge => {
-  const pressbed: unknown = Reflect.get(globalThis, "pressbed");
-  const use = (cap: string): Capability => {
-    const fn: unknown = Predicate.isObject(pressbed) ? Reflect.get(pressbed, "use") : undefined;
-    const given: unknown = Predicate.isFunction(fn)
-      ? Reflect.apply(fn, pressbed, [cap])
-      : undefined;
-    return Predicate.isObject(given) ? given : {};
-  };
+  const use = useCapability;
   return designBridgeFrom(use("artifact"), use("user"), use("db"), use("link"));
 };

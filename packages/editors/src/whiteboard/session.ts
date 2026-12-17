@@ -5,6 +5,7 @@
  * comment with a window event, and may ask for a picture through the capture hook.
  */
 import { Effect, Predicate, type Scope } from "effect";
+import { POLL, registerShot } from "../session-core.ts";
 import type { BoardDb } from "./bridge.ts";
 import {
   type BoardAction,
@@ -14,9 +15,6 @@ import {
   mountBoard,
 } from "./controller.ts";
 import { makeBoardStore } from "./store.ts";
-
-/** How often the shapes are read when nothing tells the page they moved. */
-const POLL = "4 seconds";
 
 /**
  * A page may ask the board to show the shape a comment is about:
@@ -43,15 +41,6 @@ const targetOf = (detail: unknown): ShowTarget => {
   };
 };
 
-/** Tell the capture helper which element holds the picture of the board. A page without the helper skips it. */
-const registerShot = (controller: BoardController): void => {
-  const shot: unknown = Reflect.get(globalThis, "pressbedShot");
-  const register: unknown = Predicate.hasProperty(shot, "register") ? shot.register : undefined;
-  if (Predicate.isFunction(register)) {
-    Reflect.apply(register, shot, [{ target: () => controller.pictures()[0] }]);
-  }
-};
-
 export const startBoardSession = (
   host: HTMLElement,
   db: BoardDb,
@@ -71,7 +60,7 @@ export const startBoardSession = (
       report: (state) => report({ kind: "state", state }),
     });
     yield* Effect.addFinalizer(() => Effect.sync(controller.destroy));
-    registerShot(controller);
+    registerShot({ target: () => controller.pictures()[0] });
 
     const check = Effect.gen(function* poll() {
       const now = yield* db.me;

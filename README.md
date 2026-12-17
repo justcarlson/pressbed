@@ -38,7 +38,7 @@ Read [Cloudflare deployment](docs/cloudflare.md) and the [Worker package notes](
 ## Track 2: Docker (2 minutes)
 
 You need Docker Engine and Docker Compose v2.
-The image is `ghcr.io/justcarlson/pressbed:0.8.0`. It runs as user `10001`, read-only, with no capabilities.
+The image is `ghcr.io/justcarlson/pressbed:0.12.0`. It runs as user `10001`, read-only, with no capabilities.
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/justcarlson/pressbed/main/compose.yaml
@@ -55,7 +55,7 @@ docker run -d --name pressbed --restart unless-stopped \
   --tmpfs /tmp:size=16m,mode=1777 \
   -p 127.0.0.1:9127:9127 \
   -v pressbed-data:/var/lib/tailplan \
-  ghcr.io/justcarlson/pressbed:0.8.0
+  ghcr.io/justcarlson/pressbed:0.12.0
 ```
 
 On first start, Pressbed writes a random upload token to `/var/lib/tailplan/token` with mode `0600`.

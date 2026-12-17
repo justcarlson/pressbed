@@ -17,7 +17,7 @@ import { runLinkPrincipal } from "./link-principal.ts";
 import { runReindexHeroes } from "./reindex-heroes.ts";
 
 /** The server version, as `TAILPLAN_VERSION` in the Python server: it is the audit `release`. */
-export const RELEASE = "0.8.0";
+export const RELEASE = "0.12.0";
 
 const DEFAULT_PORT = "9127";
 const HEALTHCHECK_TIMEOUT_MS = 3000;

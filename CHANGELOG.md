@@ -6,6 +6,58 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+## 0.12.0 - 2026-12-16
+
+- Add interactive artifacts.
+  Each artifact is a draft that holds `project/` files, layered types and JSON state.
+  The server serves it from the sandboxed `/c/<token>/` origin with a short-lived frame lease.
+  `POST /api/a`, `GET /api/a`, `GET /api/a/:ref` and the MCP and CLI projections manage artifacts.
+- Add the `/artifacts` gallery with a folder sidebar, type tabs, search, archive and grid and list views.
+  `GET /api/a?q=` filters by title, folder, type and slug.
+  The dashboard supports 50k items with schema v7 hero indexing, numbered pagination and instant optimistic actions.
+- Add the doc, sheet, design, slides and whiteboard editors.
+  The sheet editor uses a safe formula engine with RFC 4180 CSV and per-path conflict-proof saves.
+  The design, slides and whiteboard editors save artboards and boards through a three-way merge.
+  The gallery uses a preview scheduler that runs four sandboxed frames at a time.
+- Add signed comments and owner-only agent chats.
+  Comments are append-only, hash-chained and HMAC-signed under `_comments/<id>`.
+  Chats live under `_chats/<sid>` and belong to the artifact owner alone, admin excluded.
+  State-changing routes pass the `requireMutation` gate.
+- Add the unified artifact viewer with chrome, a version filmstrip, a tabbed inspector and a comment rail.
+  A reader can browse versions, answer comments and open an owner chat in one view.
+- Add `@pressbed/realtime`.
+  It serves `GET /api/events` with SSE and `GET /api/events/poll` as a long-poll twin.
+  It adds cursor replay, presence, selective revocation, machine heartbeats and a staged SIGTERM drain.
+  `GET /api/capabilities` and `GET /api/machines` list capabilities and active machines.
+- Add `@pressbed/node` and `pressbed node`.
+  The node follows comment and chat requests and starts approval-required threads.
+  The server mints a draft-bound turn token at `POST /api/a/:ref/turn-token`.
+  A turn token reaches only its own artifact.
+  The CLI refuses a second key lookup while a thread's token file exists.
+- Add `@pressbed/export-static`.
+  Export an interactive artifact as a scrubbed ZIP, a single-file Postplan page or a GitHub site.
+  The server serves `/f/<ref>/archive` as a scrubbed export.
+  The CLI adds `pressbed artifact export` and `pressbed artifact site-github`.
+  Archive and export drop `.env`, `.ssh`, `node_modules`, `*.pem`, `*.key` and `id_*` rows.
+- Add `@pressbed/capability` and `@pressbed/editors` as removable cartridges.
+  Contracts declare each tool surface for HTTP, MCP and CLI, and a call on an unlisted surface fails.
+  Omitted MCP arguments count as an empty object, and optional boolean flags stay unset.
+- Upgrade the store to schema v6 and v7 with five-tier roles and fail-closed key scopes.
+  Snapshots require a digest and reject traversal paths and malformed percent escapes.
+  Schema v6 snapshots import into v7 and rebuild the catalog columns.
+  New digest-checked snapshots cover grants and artifact state.
+- Compact the library chrome into three bands and move the breadcrumb into the page flow.
+  Top-level pages draw the sub-nav inline in one sticky header bar.
+  Add a Favorites tab, a scrolling view-tab row and a layout cycle button.
+- Fix the CLI to use `HTTP(S)_PROXY` and `NO_PROXY`, including Basic credentials and CONNECT tunnels.
+  The CLI now uploads with a read-only state root and prints a warning when it cannot save a binding.
+  A per-source publish lock falls back to the temp folder when the drafts folder is read-only.
+- Fix a typed-write bypass, lost resolve edits and CSS import fan-out.
+  Typed artifacts accept writes under `project/` only, and layered pages keep typed text across reads.
+  A page's stylesheet imports share one budget, and an overrun returns 422.
+- Fix share links, viewer redirects and view audit for sites, files and media.
+  Cap the default test workers so concurrent checks stay calm.
+
 ## 0.8.0 - 2026-12-13
 
 - Add `POST /mcp`, an MCP endpoint in JSON response mode, on the Node server and the Worker.

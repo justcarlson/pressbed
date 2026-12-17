@@ -101,6 +101,8 @@ const MANAGEMENT_PREFIXES = ["/api/", "/dashboard", "/cli/auth", "/auth/"] as co
 const isManagementPath = (path: string): boolean =>
   MANAGEMENT_PREFIXES.some((prefix) => path.startsWith(prefix)) ||
   path === "/cli/activate" ||
+  path === "/artifacts" ||
+  path === "/artifacts/" ||
   path === "/connect";
 
 const catalogReply = (effect: Effect.Effect<unknown, Themes.ThemeError>): Effect.Effect<Reply> =>

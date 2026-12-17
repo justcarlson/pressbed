@@ -23,12 +23,15 @@
     "./pyre": "./src/pyre.ts",
     "./pyjson": "./src/pyjson.ts",
     "./py": "./src/py.ts",
-    "./cli": "./src/cli.ts"
+    "./cli": "./src/cli.ts",
+    "./html-edit": "./src/html-edit.ts",
+    "./paths": "./src/paths.ts",
+    "./postplan-flatten": "./src/postplan-flatten.ts"
   },
   "dependencies": {
     "@effect/platform-node": "4.2.0",
-    "@pressbed/export-static": "workspace:*",
-    "effect": "4.2.0"
+    "effect": "4.2.0",
+    "parse5": "8.1.1"
   },
   "engines": {
     "node": ">=24"

@@ -91,7 +91,6 @@ export const PATH_OPS: ReadonlyArray<AllowedOp> = [
   "db.delete",
   "db.subscribe",
   "artifact.read",
-  "artifact.write",
 ];
 
 export const HELLO = "pressbed:hello";
@@ -99,3 +98,58 @@ export const PORT = "pressbed:port";
 
 /** The shell asks the frame's capture helper (`shot.js`) for pixels with this message type. */
 export const SHOT = "pressbed:shot";
+
+/** The `window` events a page may listen for. The shell pushes the facts that raise them. */
+export const VERSION_EVENT = "pressbed:version";
+export const COMMENT_PICK = "pressbed:comment-pick";
+export const COMMENT_SHOW = "pressbed:comment-show";
+
+/** What the shell tells the frame over the port, unasked. A reply has `id`; a push has `push`. */
+export type Push =
+  | { readonly push: "version"; readonly version: number }
+  | { readonly push: "doc"; readonly event: unknown }
+  | { readonly push: "comment-pick" }
+  | { readonly push: "comment-show"; readonly anchor: unknown };
+
+/**
+ * The least role an op needs. `view` reads; `comment` may point at the page; `interact` writes
+ * documents (the server still narrows that to the reader's own paths); `edit` writes files.
+ */
+export type OpNeed = "view" | "comment" | "interact" | "edit";
+
+export const OP_NEED: Readonly<Record<AllowedOp, OpNeed>> = {
+  "sys.caps": "view",
+  "user.me": "view",
+  "db.get": "view",
+  "db.list": "view",
+  "db.set": "interact",
+  "db.update": "interact",
+  "db.delete": "interact",
+  "db.subscribe": "view",
+  "artifact.write": "edit",
+  "artifact.read": "view",
+  "artifact.rename": "edit",
+  "artifact.info": "view",
+  "artifact.live": "view",
+  "comment.picked": "comment",
+  "link.open": "view",
+  shot: "view",
+  resize: "view",
+  toast: "view",
+};
+
+/** One path segment of a URL, or `undefined` for the segments that climb or stand still. */
+export const safeSegment = (segment: string): string | undefined =>
+  segment === "" || segment === "." || segment === ".." ? undefined : encodeURIComponent(segment);
+
+/** A relative file path as URL text, or `undefined` when any segment is empty, `.` or `..`. */
+export const encodeFilePath = (path: unknown): string | undefined => {
+  if (typeof path !== "string" || path.length === 0 || path.length > DOC_PATH_MAX) {
+    return undefined;
+  }
+  const parts = path.split("/").map(safeSegment);
+  return parts.every((part) => part !== undefined) ? parts.join("/") : undefined;
+};
+
+/** The nonce of one capture request: the same shape `shot.js` accepts. */
+export const SHOT_NONCE_RE = /^[A-Za-z0-9_-]{16,64}$/u;

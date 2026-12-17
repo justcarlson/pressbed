@@ -7,17 +7,54 @@
  * artifact, and it never gives an anonymous reader a lease.
  */
 import { Effect } from "effect";
+import { htmlEscape } from "@pressbed/ui/py";
+import { DESIGN_SYSTEM_CSS } from "../design-system/index.ts";
 import { draftKind } from "../store/drafts.ts";
 import type { StoreError } from "../store/errors.ts";
+import { canComment, canEdit, canInteract, draftRole, isOwner } from "../store/rbac.ts";
 import { DEFAULT_SITE_ENTRY } from "../store/sites.ts";
 import { asString, tokenUrlsafe } from "../store/util.ts";
 import type { Ctx, Early, Reply } from "../http/context.ts";
 import { ensureAssets } from "../http/artifact-site.ts";
 import { artifactLive, artifactRowOf, issueFrame, renewLiveFrame } from "../http/frame-lease.ts";
 import { html, json, jsonError } from "../http/reply.ts";
-import { draftViewer, gateDraft, nowSeconds, notFoundReply } from "../http/session.ts";
+import {
+  asGrant,
+  asIdentity,
+  draftViewer,
+  gateDraft,
+  notFoundReply,
+  nowSeconds,
+  str,
+} from "../http/session.ts";
 import { auditView } from "../http/viewer.ts";
+import { THEME_COLORS } from "../ui/model.ts";
+import { findAssetUrl } from "../web/assets.ts";
+import { VIEWER_CSS } from "./viewer/css.ts";
+import type { ViewerProps } from "./viewer/model.ts";
+import { renderViewer } from "./viewer/ssr.ts";
 import { shellScript } from "./registry.ts";
+
+/** Geist faces from the hashed assets; a missing asset falls back to the system fonts. */
+const fontFaces = (baseUrl: string): string => {
+  let faces = "";
+  for (const [family, name] of [
+    ["Geist", "geist-sans.woff2"],
+    ["Geist Mono", "geist-mono.woff2"],
+  ] as const) {
+    const url = findAssetUrl(baseUrl, name);
+    if (url !== undefined) {
+      faces +=
+        `@font-face{font-family:"${family}";src:url("${htmlEscape(url)}") format("woff2");` +
+        "font-weight:100 900;font-style:normal;font-display:swap}";
+    }
+  }
+  return faces;
+};
+
+const themeColors = (): string =>
+  `<meta name="theme-color" media="(prefers-color-scheme: light)" content="${THEME_COLORS.light}">` +
+  `<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${THEME_COLORS.dark}">`;
 
 const escapeHtml = (text: string): string =>
   text
@@ -73,19 +110,16 @@ export const artifactShellPage = (
       return notFoundReply(ctx);
     }
     const script = shellScript();
-    const issued = yield* issueFrame(ctx, { draftId, identity, mode: "full", pin: 0 });
+    const head = Number(draft["latestVersionNumber"] ?? 1);
+    // `?v=N` opens an older snapshot. Anything but a whole number below the head is the live one.
+    const asked = Number(new URLSearchParams(ctx.query).get("v"));
+    const pinned = Number.isInteger(asked) && asked >= 1 && asked < head ? asked : 0;
+    const issued = yield* issueFrame(ctx, { draftId, identity, mode: "full", pin: pinned });
     if (script === undefined || issued === undefined) {
       return notFoundReply(ctx);
     }
     if (!ctx.isHead) {
-      yield* auditView(
-        ctx,
-        identity,
-        source,
-        draftId,
-        Number(draft["latestVersionNumber"] ?? 1),
-        "site",
-      );
+      yield* auditView(ctx, identity, source, draftId, pinned === 0 ? head : pinned, "site");
     }
     const entry = asString(draft["entry"]) ?? DEFAULT_SITE_ENTRY;
     const frameNonce = tokenUrlsafe(16);
@@ -94,20 +128,46 @@ export const artifactShellPage = (
     const me = issued.lease.principalKey;
     const title = asString(draft["title"]) ?? ref;
     const scriptNonce = tokenUrlsafe(16);
+    // The chrome only decides what to show. Every call it makes is judged again by the server.
+    const grants = (yield* ctx.shared.store.listGrants(draftId)).map(asGrant);
+    const role = draftRole(asIdentity(identity), draft, grants, ctx.shared.config.auth) ?? "viewer";
+    const props: ViewerProps = {
+      ref,
+      title,
+      type: row.artifactType,
+      role,
+      head,
+      pinned,
+      canEdit: canEdit(role),
+      canComment: canComment(role),
+      canInteract: canInteract(role),
+      isOwner: isOwner(role),
+      me,
+      visibility: asString(draft["visibility"]) ?? "private",
+    };
+    const markup = yield* renderViewer(props);
+    if (markup === undefined) {
+      return notFoundReply(ctx);
+    }
+    // Only a real browser session may write. A passive reader has no token, so it only reads.
+    const csrf = source === "session" ? (str(identity["csrf"]) ?? "") : "";
+    const base = ctx.baseUrl;
     const page =
       `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
-      `<meta name="viewport" content="width=device-width, initial-scale=1">` +
+      `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">` +
+      `<meta name="color-scheme" content="dark light">` +
+      themeColors() +
       `<meta name="referrer" content="same-origin"><title>${escapeHtml(title)}</title>` +
-      `<style>html,body{margin:0;height:100%;background:#fff}` +
-      `#pb-frame{display:block;width:100%;height:100%;border:0}` +
-      `#pb-toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);padding:8px 14px;` +
-      `border-radius:8px;background:#111;color:#fff;font:14px system-ui,sans-serif}</style></head>` +
-      `<body><iframe id="pb-frame" src="${escapeHtml(src)}" sandbox="${FULL_SANDBOX}" ` +
+      `<style>${fontFaces(base)}${DESIGN_SYSTEM_CSS}${VIEWER_CSS}</style>${markup.head}</head>` +
+      `<body><div class="vw"><div id="pb-app">${markup.html}</div>` +
+      `<script type="application/json" id="pb-state">${markup.state}</script>` +
+      `<div class="vcanvas"><iframe id="pb-frame" src="${escapeHtml(src)}" sandbox="${FULL_SANDBOX}" ` +
       `allow="fullscreen" referrerpolicy="no-referrer" title="${escapeHtml(title)}" ` +
       `data-nonce="${escapeHtml(frameNonce)}" data-me="${escapeHtml(me)}" ` +
       `data-renew="${escapeHtml(renewUrl(ref, issued.lease.jti))}" ` +
-      `data-ref="${escapeHtml(ref)}" data-jti="${escapeHtml(issued.lease.jti)}"></iframe>` +
-      `<div id="pb-toast" role="status" hidden></div>` +
+      `data-ref="${escapeHtml(ref)}" data-jti="${escapeHtml(issued.lease.jti)}" ` +
+      `data-csrf="${escapeHtml(csrf)}"></iframe></div>` +
+      `<div id="pb-toast" role="status" hidden></div></div>` +
       `<script nonce="${scriptNonce}">${inlineScript(script)}</script></body></html>`;
     return html(200, page, { web: true, scriptNonce, frameSrc: site });
   });

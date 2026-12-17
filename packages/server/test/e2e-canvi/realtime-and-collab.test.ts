@@ -1848,6 +1848,7 @@ describe("realtime and collaboration, browser", () => {
 
           // The editor keeps the selection at `users/<me>/view`, with the board, the tag and the text.
           assert.strictEqual(first.method, "PUT");
+          assert.strictEqual(first.status, 200, JSON.stringify(first));
           assert.match(first.url, new RegExp(`/api/a/${id}/d/users/[^/]+/view$`, "u"));
           assert.deepEqual(JSON.parse(first.body), {
             board: "Plans.html",
@@ -1860,6 +1861,8 @@ describe("realtime and collaboration, browser", () => {
             await frame.getByText("Three tiers", { exact: false }).first().click();
           });
           const second = yield* until2("the second write", () => Effect.succeed(writes[1]), 20_000);
+          assert.strictEqual(second.method, "PUT");
+          assert.strictEqual(second.status, 200, JSON.stringify(second));
           assert.deepEqual(JSON.parse(second.body), {
             board: "Plans.html",
             tag: "p",
@@ -1867,16 +1870,16 @@ describe("realtime and collaboration, browser", () => {
           });
           assert.strictEqual(writes.length, 2);
 
-          // The agent reads the person's record at `users/<account>/view` and no one else's.
-          const record = { board: "Plans.html", tag: "p", text: "Three tiers, billed yearly." };
-          const put = yield* api(site.server, `/api/a/${id}/d/users/local/view`, {
-            method: "PUT",
-            json: record,
+          // The agent reads the exact path the browser wrote, and cannot read anyone else's.
+          const writtenPath = new URL(second.url).pathname;
+          assert.strictEqual(writtenPath, `/api/a/${id}/d/users/local/view`);
+          const got = yield* api(site.server, writtenPath);
+          assert.strictEqual(got.status, 200, JSON.stringify(got.body));
+          assert.deepEqual((got.body["doc"] as { readonly data?: unknown } | undefined)?.data, {
+            board: "Plans.html",
+            tag: "p",
+            text: "Three tiers, billed yearly.",
           });
-          assert.strictEqual(put.status, 200, JSON.stringify(put.body));
-          const got = yield* api(site.server, `/api/a/${id}/d/users/local/view`);
-          assert.strictEqual(got.status, 200);
-          assert.include(JSON.stringify(got.body), "Three tiers");
           const other = yield* api(site.server, `/api/a/${id}/d/users/someone-else/view`);
           assert.strictEqual(other.status, 403);
           assert.deepEqual(

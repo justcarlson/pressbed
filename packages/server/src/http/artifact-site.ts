@@ -13,6 +13,11 @@
  */
 import { createHash } from "node:crypto";
 import { Effect, Option } from "effect";
+import { designEntryHtml } from "@pressbed/editors/design-page";
+import { docEntryHtml } from "@pressbed/editors/doc-page";
+import { sheetEntryHtml } from "@pressbed/editors/sheet-page";
+import { slidesEntryHtml } from "@pressbed/editors/slides";
+import { whiteboardEntryHtml } from "@pressbed/editors/whiteboard";
 import {
   artifactAsset,
   artifactAssetsLoaded,
@@ -266,6 +271,57 @@ const siteOrigin = (ctx: Ctx): string | undefined => {
 const prefixFor = (site: string): Uint8Array =>
   bytes(`<!doctype html><script src="${site}/_/rt.js"></script>`);
 
+const TYPED_ENTRIES: Readonly<Record<string, (bundlePath: string, title?: string) => string>> = {
+  doc: docEntryHtml,
+  sheet: sheetEntryHtml,
+  design: designEntryHtml,
+  slides: slidesEntryHtml,
+  whiteboard: whiteboardEntryHtml,
+};
+
+/** Built-in entry HTML for a typed artifact when no custom `index.html` blob is stored. */
+const typedEntryHtml = (
+  artifactType: string,
+  bundlePath: string,
+  title: string | undefined,
+): string | undefined => TYPED_ENTRIES[artifactType]?.(bundlePath, title);
+
+/** Serve a synthesized HTML entry page with the same headers, framing prefix and ETag as a blob. */
+const serveGeneratedEntry = (ctx: Ctx, site: string, csp: string, htmlText: string): Reply => {
+  const dest = ctx.header("Sec-Fetch-Dest");
+  const framed = dest === "iframe" || dest === "document";
+  const prefix = framed ? prefixFor(site) : undefined;
+  const raw = bytes(htmlText);
+  const rawHash = sha256Hex(htmlText);
+  const etag =
+    prefix === undefined
+      ? `"${rawHash}"`
+      : `"${sha256Hex(`${new TextDecoder().decode(prefix)}\n${rawHash}`)}"`;
+  const headers: Array<Header> = [
+    ["Content-Type", "text/html; charset=utf-8"],
+    ["Content-Security-Policy", csp],
+    ["ETag", etag],
+    ["Vary", "Sec-Fetch-Dest"],
+  ];
+  const match = ctx.header("If-None-Match");
+  if (match !== undefined && match.split(",").some((item) => item.trim() === etag)) {
+    return { status: 304, headers };
+  }
+  const body =
+    prefix === undefined
+      ? raw
+      : (() => {
+          const out = new Uint8Array(prefix.byteLength + raw.byteLength);
+          out.set(prefix, 0);
+          out.set(raw, prefix.byteLength);
+          return out;
+        })();
+  headers.push(["Content-Length", String(body.byteLength)]);
+  return ctx.isHead
+    ? { status: 200, headers, body: new Uint8Array() }
+    : { status: 200, headers, body };
+};
+
 /** The body of `source` behind `prefix`, as one stream. */
 const withPrefix = (prefix: Uint8Array, source: ReadableStream<Uint8Array>) =>
   source.pipeThrough(
@@ -301,6 +357,7 @@ const serveFrame = (ctx: Ctx, token: string, rest: string): Effect.Effect<Reply,
     const inert = cls === "project" || (cls === "typed" && isProjectPath(wanted));
     // The editor bundle of a typed artifact needs the registry, so load it first.
     yield* ensureAssets;
+    const bundle = cls === "typed" ? typedBundlePath(artifactType) : undefined;
     const csp = artifactCsp({
       // The lease remembers the control origin that opened it: this listener only knows the site's.
       shell: auth.lease.shell,
@@ -308,12 +365,20 @@ const serveFrame = (ctx: Ctx, token: string, rest: string): Effect.Effect<Reply,
       token,
       artifactType,
       mode: auth.claims.m,
-      typedBundle: cls === "typed" ? typedBundlePath(artifactType) : undefined,
+      typedBundle: bundle,
       thirdParty: cdnOriginsFor(ctx.shared.config.interactiveCdn),
       inert,
     });
     const found = yield* store.siteAsset(auth.claims.d, auth.version, wanted);
     if (found === undefined) {
+      // Typed artifacts created via CLI/API only accept commits under `project/`, so the server
+      // synthesizes their built-in editor entry page whenever no `index.html` blob is stored.
+      if (cls === "typed" && wanted === entry && bundle !== undefined) {
+        const synthesized = typedEntryHtml(artifactType, bundle, asString(auth.draft["title"]));
+        if (synthesized !== undefined) {
+          return serveGeneratedEntry(ctx, site, csp, synthesized);
+        }
+      }
       return notFound();
     }
     const key = blobKey(found.sha256);

@@ -55,7 +55,10 @@ describe("built artifact files", () => {
   it("makes the entry page without a script of its own", () => {
     const html = docEntryHtml("types/doc.0123abcd.js");
     const scripts = [...html.matchAll(/<script\b[^>]*>/giu)].map((match) => match[0]);
-    assert.deepEqual(scripts, ['<script src="/_/types/doc.0123abcd.js">']);
+    assert.deepEqual(scripts, [
+      '<script src="/_/shot.js">',
+      '<script src="/_/types/doc.0123abcd.js">',
+    ]);
     assert.notMatch(html, /<script(?![^>]*\ssrc=)/iu);
     assert.notMatch(html, /\son[a-z]+\s*=/iu);
     assert.include(html, '<base href="project/">');

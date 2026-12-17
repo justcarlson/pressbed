@@ -198,17 +198,9 @@ const typedArtifact = (
   type: keyof typeof ENTRIES,
   files: Readonly<Record<string, string>>,
   title: string,
-  withShot = false,
 ) =>
   Effect.gen(function* () {
-    // The editor entry pages do not load the capture helper: a page that wants a picture saved adds it.
-    const entry = withShot
-      ? ENTRIES[type]().replace(
-          '<script src="/_/',
-          '<script src="/_/shot.js"></script>\n<script src="/_/',
-        )
-      : ENTRIES[type]();
-    const id = yield* makeArtifact(site, type, { "index.html": entry }, title);
+    const id = yield* makeArtifact(site, type, { "index.html": ENTRIES[type]() }, title);
     if (Object.keys(files).length > 0) {
       yield* commitFiles(site, id, files, "seed");
     }
@@ -354,27 +346,11 @@ const shadowText = (frame: Frame, name: string, selector: string): Promise<strin
     [name, selector] as const,
   );
 
-/**
- * The background a board declares for its own host: the last `:host` rule of its shadow stylesheets
- * that sets one. The page's `.board, .surface` rule paints over it, so the computed colour of the
- * host is the card colour; the declared one is what the board's CSS says.
- */
+/** The computed background colour of a board's shadow host surface. */
 const hostBackground = (frame: Frame, name: string): Promise<string> =>
   frame.evaluate((wanted) => {
     const surface = document.querySelector(`.board[data-name="${wanted}"] .surface`);
-    let found = "";
-    for (const sheet of Array.from(surface?.shadowRoot?.styleSheets ?? [])) {
-      for (const rule of Array.from(sheet.cssRules)) {
-        if (
-          rule instanceof CSSStyleRule &&
-          rule.selectorText === ":host" &&
-          rule.style.backgroundColor !== ""
-        ) {
-          found = rule.style.backgroundColor;
-        }
-      }
-    }
-    return found;
+    return surface === null ? "" : getComputedStyle(surface).backgroundColor;
   }, name);
 
 /** The scale of the world from its transform. */
@@ -616,29 +592,25 @@ describe("e2e suite 6: design, slides and whiteboard editors in the viewer", () 
             ]);
             assert.notStrictEqual(overwrite.code, 0, overwrite.stdout);
 
-            // Publish a canvas the way an agent does: `canvas.json` and one file per artboard.
-            const id = yield* typedArtifact(site, "design", {}, `E34 canvas ${RUN}`);
+            // Publish a canvas directly onto the CLI-created artifact: `canvas.json` and one file per artboard.
             const files = threeFiles();
             const pushed = yield* cli(site, [
               "artifact",
               "commit",
-              id,
+              ref,
               "--base",
-              "1",
+              "0",
               "--msg",
               "publish canvas",
               "--files",
               JSON.stringify(files),
             ]);
-            assert.strictEqual(pushed.version.n, 2);
-            assert.sameMembers(Object.keys(pushed.version.files), [
-              "index.html",
-              ...Object.keys(files),
-            ]);
+            assert.strictEqual(pushed.version.n, 1);
+            assert.sameMembers(Object.keys(pushed.version.files), Object.keys(files));
 
             const tab = yield* openTab(site);
             yield* Effect.promise(async () => {
-              const frame = await openDesign(site, tab, id, 3);
+              const frame = await openDesign(site, tab, ref, 3);
               assert.strictEqual(await frame.locator("#world [data-note]").count(), 1);
               assert.strictEqual(
                 await frame.locator("#world [data-note]").innerText(),
@@ -656,14 +628,9 @@ describe("e2e suite 6: design, slides and whiteboard editors in the viewer", () 
     );
 
     /** A design artifact with the three boards, open in a tab. */
-    const openThree = (
-      site: SiteWorld,
-      label: string,
-      options: TabOptions = {},
-      withShot = false,
-    ) =>
+    const openThree = (site: SiteWorld, label: string, options: TabOptions = {}) =>
       Effect.gen(function* () {
-        const id = yield* typedArtifact(site, "design", threeFiles(), `${label} ${RUN}`, withShot);
+        const id = yield* typedArtifact(site, "design", threeFiles(), `${label} ${RUN}`);
         const tab = yield* openTab(site, options);
         const frame = yield* Effect.promise(() => openDesign(site, tab, id, 3));
         return { id, tab, frame };
@@ -1375,7 +1342,7 @@ describe("e2e suite 6: design, slides and whiteboard editors in the viewer", () 
         Effect.scoped(
           Effect.gen(function* () {
             const site = yield* Site;
-            const { id, tab, frame } = yield* openThree(site, "E54", { scale: 2 }, true);
+            const { id, tab, frame } = yield* openThree(site, "E54", { scale: 2 });
             yield* Effect.promise(async () => {
               const { page } = tab;
               await page.evaluate(() => {

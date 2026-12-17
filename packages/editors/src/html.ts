@@ -36,7 +36,7 @@ export interface EntryPageOptions {
   readonly before?: string;
 }
 
-/** The HTML of an artifact editor's `index.html`. It holds no script of its own except the bundle. */
+/** The HTML of an artifact editor's `index.html`. It loads the capture helper and the editor bundle. */
 export const entryPage = (options: EntryPageOptions): string =>
   `<!doctype html>
 <html lang="en">
@@ -49,7 +49,8 @@ ${options.base === undefined ? "" : `<base href="${escapeHtml(options.base)}">\n
 ${options.head === undefined ? "" : `${options.head}\n`}</head>
 <body${options.bodyClass === undefined ? "" : ` class="${escapeHtml(options.bodyClass)}"`}>
 <div id="app"></div>
-${options.before === undefined ? "" : `${options.before}\n`}<script src="/_/${escapeHtml(options.bundlePath)}"></script>
+${options.before === undefined ? "" : `${options.before}\n`}<script src="/_/shot.js"></script>
+<script src="/_/${escapeHtml(options.bundlePath)}"></script>
 </body>
 </html>
 `;

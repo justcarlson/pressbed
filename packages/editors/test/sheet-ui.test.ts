@@ -121,7 +121,7 @@ describe("sheetEntryHtml", () => {
     assert.notInclude(html, "<script>alert(1)");
     assert.notInclude(html, "<script>x()");
     const doc = new DOMParser().parseFromString(html.replace(/<link\b[^>]*>/u, ""), "text/html");
-    assert.lengthOf(doc.querySelectorAll("script"), 2);
+    assert.lengthOf(doc.querySelectorAll("script"), 3);
     assert.strictEqual(doc.title, "</title><script>x()</script>");
   });
 });

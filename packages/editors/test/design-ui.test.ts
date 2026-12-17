@@ -66,6 +66,7 @@ describe("designEntryHtml", () => {
     const html = designEntryHtml('types/design.0123abcd.js"><script>x</script>', "<b>T</b>");
     assert.notInclude(html, "<script>x");
     assert.notInclude(html, "<b>T</b>");
-    assert.strictEqual([...html.matchAll(/<script\b/giu)].length, 1);
+    assert.include(html, '<script src="/_/shot.js"></script>');
+    assert.strictEqual([...html.matchAll(/<script\b/giu)].length, 2);
   });
 });

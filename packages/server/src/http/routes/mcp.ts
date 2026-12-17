@@ -16,7 +16,6 @@ import {
   mcpToolSpecs,
   TURN_ALLOWED_TOOLS,
 } from "../../cartridges.ts";
-import type { HostCaller } from "../../cartridges.ts";
 import { sha256Bytes } from "../../store/blob-store.ts";
 import { draftIdOf } from "../../store/drafts.ts";
 import { asDoc, asString } from "../../store/util.ts";
@@ -29,6 +28,13 @@ import { failJson, json, unauthorized } from "../reply.ts";
 import { MAX_REQUEST_BYTES, parseJson } from "../security.ts";
 import { apiIdentity, asIdentity, auditEvent, str, withRoles } from "../session.ts";
 import { hostEnv } from "./artifacts.ts";
+import {
+  artifactEventName,
+  artifactRateLimit,
+  failureDetailsOf,
+  hostCallerOf,
+  messageOf,
+} from "./capability-glue.ts";
 
 /** What a key may do: `ro` reads, `rw` writes, `turn` is bound to one draft and a fixed tool list. */
 type McpScope = "ro" | "rw" | "turn";
@@ -236,8 +242,7 @@ const tool = <S extends Schema.Constraint & { readonly DecodingServices: never }
       Effect.flatMap(
         Effect.mapError(
           decode(input ?? {}),
-          // oxlint-disable-next-line executor/no-unknown-error-message -- the error is a typed SchemaError
-          (error) => new BadArguments({ message: error.message }),
+          (error) => new BadArguments({ message: messageOf(error) }),
         ),
         (args) => definition.run(env, args as S["Type"]),
       ),
@@ -754,8 +759,7 @@ export interface Principal {
 }
 
 const cartridgeFailure = (id: Id, error: unknown): Reply => {
-  const { status, body } = failureReply(error);
-  const message = asString(body["error"]) ?? "Request failed.";
+  const { status, message } = failureDetailsOf(failureReply(error));
   return status === 401 || status === 403
     ? rpcError(status, id, -32001, message)
     : rpcResult(id, toolResult(message, true));
@@ -797,22 +801,18 @@ const runCartridgeTool = (
     }
     const write = !spec.annotations.readOnlyHint;
     if (write) {
-      const wait = yield* ctx.shared.rateLimiter.allow(
-        `artifact:${accountId}`,
-        ctx.shared.config.uploadKeyLimit * 20,
-        60,
-      );
+      const wait = yield* artifactRateLimit(ctx, accountId);
       if (wait > 0) {
         return rpcError(429, id, -32002, `Too many requests. Retry in ${wait}s.`);
       }
     }
-    const caller: HostCaller = {
+    const caller = hostCallerOf({
       identity: { ...identity, accountId },
       thread: str(principal.identity["threadId"]),
       // `who` carries the instance role and workspace roles that the access check reads.
       scope: principal.scope,
       boundDraftId: principal.draftId,
-    };
+    });
     const run = Effect.result(executeMcpTool(hostEnv(ctx), caller, spec, args));
     // Every write is admitted by the fence, so a freeze waits for it and a fenced one never starts.
     const admitted = write ? yield* ctx.shared.writeFence.admit(run) : Option.some(yield* run);
@@ -823,14 +823,13 @@ const runCartridgeTool = (
     if (Result.isFailure(outcome)) {
       const failure = outcome.failure;
       return isInvalidInput(failure)
-        ? // oxlint-disable-next-line executor/no-unknown-error-message -- narrowed to the typed InvalidInput
-          rpcError(200, id, -32602, `Invalid arguments: ${failure.message}`)
+        ? rpcError(200, id, -32602, `Invalid arguments: ${messageOf(failure)}`)
         : cartridgeFailure(id, failure);
     }
     if (write) {
       yield* auditEvent(
         ctx,
-        `artifact.${spec.name.replace(/^artifact_/, "")}`,
+        artifactEventName(spec.name),
         principal.identity,
         "draft",
         asString(asDoc(args)?.["ref"]) ?? null,

@@ -34,6 +34,12 @@ import {
 import { TURN_PURPOSE, mayMintTurn, mintTurnToken, refuseMint } from "../turn-token.ts";
 import type { MintRefusal } from "../turn-token.ts";
 import { contentLimits } from "./files.ts";
+import {
+  artifactEventName,
+  artifactRateLimit,
+  failureDetailsOf,
+  hostCallerOf,
+} from "./capability-glue.ts";
 
 const OPENAPI_PATH = "/api/v2/openapi.json";
 const MAX_DOC_BODY_BYTES = 2 * 1024 * 1024;
@@ -102,10 +108,25 @@ const matchRoute = (
   return parts.length === route.segments.length ? params : undefined;
 };
 
+/** Compile each contract field's decoder once; contracts own their schema objects. */
+const compileFieldDecoder = Schema.decodeUnknownOption;
+type FieldDecoder = (value: unknown) => Option.Option<unknown>;
+const fieldDecoders = new WeakMap<Schema.Top, FieldDecoder>();
+
+const fieldDecoderOf = (field: Schema.Top): FieldDecoder => {
+  const cached = fieldDecoders.get(field);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const decode = compileFieldDecoder(field as Schema.Decoder<unknown>);
+  const decoder: FieldDecoder = (value) => decode(value);
+  fieldDecoders.set(field, decoder);
+  return decoder;
+};
+
 /** Query values arrive as text: take the first reading the field's schema accepts. */
 const coerce = (field: Schema.Top, raw: string): unknown => {
-  // oxlint-disable-next-line executor/no-inline-schema-compile -- the schema is a per-request contract field, so there is nothing to hoist
-  const decode = Schema.decodeUnknownOption(field as Schema.Decoder<unknown>);
+  const decode = fieldDecoderOf(field);
   const candidates: ReadonlyArray<unknown> = [
     raw,
     raw.trim() === "" ? raw : Number(raw),
@@ -146,7 +167,7 @@ export const hostEnv = (ctx: Ctx): HostEnv => ({
 });
 
 const failure = (error: unknown): Reply => {
-  const { status, body } = failureReply(error);
+  const { status, body } = failureDetailsOf(failureReply(error));
   const headers: ReadonlyArray<Header> =
     status === 409 && typeof body["rev"] === "number" ? [["ETag", `"${body["rev"]}"`]] : [];
   return json(status, body, headers);
@@ -232,13 +253,8 @@ const readInput = (
 const throttle = (ctx: Ctx, accountId: string, method: string): Effect.Effect<void, Early> =>
   method === "GET"
     ? Effect.void
-    : Effect.flatMap(
-        ctx.shared.rateLimiter.allow(
-          `artifact:${accountId}`,
-          ctx.shared.config.uploadKeyLimit * 20,
-          60,
-        ),
-        (wait) => (wait > 0 ? stop(rateLimited(wait)) : Effect.void),
+    : Effect.flatMap(artifactRateLimit(ctx, accountId), (wait) =>
+        wait > 0 ? stop(rateLimited(wait)) : Effect.void,
       );
 
 const serve = (
@@ -285,19 +301,19 @@ const serve = (
     if (Result.isFailure(decoded)) {
       return jsonError(400, decoded.failure.message);
     }
-    const caller: HostCaller = {
+    const caller = hostCallerOf({
       identity: { ...identity, accountId },
       thread: str(who["threadId"]),
       scope: keyScopeOf(who["apiKeyScope"]),
       boundDraftId: str(who["draftId"]),
       passive,
-    };
+    });
     const ran = yield* Effect.result(
       runCapability(hostEnv(ctx), caller, route.capability, decoded.success),
     );
     const write = wanted !== "GET";
     const target = params["ref"] ?? null;
-    const event = `artifact.${contract.name.replace(/^artifact_/, "")}`;
+    const event = artifactEventName(contract.name);
     if (Result.isFailure(ran)) {
       const reply = failure(ran.failure);
       if (write && (reply.status === 401 || reply.status === 403)) {
@@ -384,12 +400,12 @@ const mintTurn = (
     if (found === undefined) {
       return jsonError(404, "Artifact not found.");
     }
-    const caller: HostCaller = {
+    const caller = hostCallerOf({
       identity: { ...identity, accountId },
       thread: undefined,
       scope: "node",
       boundDraftId: undefined,
-    };
+    });
     const read = yield* Effect.result(runCapability(hostEnv(ctx), caller, found, { ref }));
     const artifact = Result.isSuccess(read) ? read.success : undefined;
     const view =

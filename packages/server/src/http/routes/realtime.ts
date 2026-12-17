@@ -213,13 +213,14 @@ const standing = (
   actor: Actor,
   draftId: string | undefined,
   lease: string | undefined,
+  known?: DraftSnapshot | undefined,
 ): Effect.Effect<boolean, StoreError> =>
   Effect.gen(function* () {
     if (draftId === undefined) {
       return true;
     }
     const env = hostEnv(ctx);
-    const snapshot = yield* snapshotOf(env, draftId);
+    const snapshot = known === undefined ? yield* snapshotOf(env, draftId) : known;
     if (snapshot === undefined || rank(roleIn(env, actor.identity, snapshot)) < 1) {
       return false;
     }
@@ -236,6 +237,41 @@ const standing = (
     );
   });
 
+interface RequestContext {
+  readonly actor: Actor;
+  readonly params: URLSearchParams;
+  readonly draftId: string | undefined;
+  readonly lease: string | undefined;
+  readonly since: number | undefined;
+}
+
+type ResolvedRequest =
+  | { readonly ok: true; readonly request: RequestContext }
+  | { readonly ok: false; readonly reply: Reply };
+
+/** The shared prelude of the event stream and its long-poll twin. */
+const resolveRequest = (ctx: Ctx): Effect.Effect<ResolvedRequest, StoreError> =>
+  Effect.gen(function* () {
+    const actor = yield* actorOf(ctx, true);
+    if (actor === undefined) {
+      return { ok: false, reply: refused(ctx) };
+    }
+    const params = new URLSearchParams(ctx.query);
+    const target = yield* targetOf(ctx, params);
+    if (target === undefined) {
+      return { ok: false, reply: jsonError(404, "Not found.") };
+    }
+    const draftId = target === "none" ? undefined : target.draftId;
+    const lease = params.get("lease") ?? undefined;
+    if (lease !== undefined && draftId === undefined) {
+      return { ok: false, reply: jsonError(400, "A lease needs an artifact.") };
+    }
+    return {
+      ok: true,
+      request: { actor, params, draftId, lease, since: cursorOf(ctx, params) },
+    };
+  });
+
 const busy = (): Reply =>
   jsonError(503, "Too many open event streams. Retry shortly.", [["Retry-After", "2"]]);
 
@@ -245,20 +281,11 @@ const events = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
     if (hub === undefined || sse === undefined) {
       return jsonError(404, "Not found.");
     }
-    const first = yield* actorOf(ctx, true);
-    if (first === undefined) {
-      return refused(ctx);
+    const resolved = yield* resolveRequest(ctx);
+    if (!resolved.ok) {
+      return resolved.reply;
     }
-    const params = new URLSearchParams(ctx.query);
-    const target = yield* targetOf(ctx, params);
-    if (target === undefined) {
-      return jsonError(404, "Not found.");
-    }
-    const draftId = target === "none" ? undefined : target.draftId;
-    const lease = params.get("lease") ?? undefined;
-    if (lease !== undefined && draftId === undefined) {
-      return jsonError(400, "A lease needs an artifact.");
-    }
+    const { actor: first, params, draftId, lease, since } = resolved.request;
     if (draftId !== undefined && !(yield* standing(ctx, first, draftId, lease))) {
       return jsonError(404, "Not found.");
     }
@@ -277,7 +304,7 @@ const events = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
       hub,
       artifact: draftId,
       login: here ? first.login : undefined,
-      since: cursorOf(ctx, params),
+      since,
       authorize: authorizer(ctx, () => actor),
       recheck: Effect.gen(function* () {
         // A reader who opened as a session stays one: a signed-out session ends the stream, it does
@@ -306,21 +333,11 @@ const poll = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
     if (hub === undefined) {
       return jsonError(404, "Not found.");
     }
-    const actor = yield* actorOf(ctx, true);
-    if (actor === undefined) {
-      return refused(ctx);
+    const resolved = yield* resolveRequest(ctx);
+    if (!resolved.ok) {
+      return resolved.reply;
     }
-    const params = new URLSearchParams(ctx.query);
-    const target = yield* targetOf(ctx, params);
-    if (target === undefined) {
-      return jsonError(404, "Not found.");
-    }
-    const draftId = target === "none" ? undefined : target.draftId;
-    const lease = params.get("lease") ?? undefined;
-    if (lease !== undefined && draftId === undefined) {
-      return jsonError(400, "A lease needs an artifact.");
-    }
-    const since = cursorOf(ctx, params);
+    const { actor, params, draftId, lease, since } = resolved.request;
     const head = yield* hub.head;
     if (draftId !== undefined) {
       // One answer for "no such artifact", "not yours" and "no such lease for you": a reader learns
@@ -332,7 +349,7 @@ const poll = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> =>
       if (present === undefined || !held) {
         return jsonError(404, "Not found.");
       }
-      if (!(yield* standing(ctx, actor, draftId, lease))) {
+      if (!(yield* standing(ctx, actor, draftId, lease, present))) {
         if (lease === undefined) {
           return jsonError(404, "Not found.");
         }

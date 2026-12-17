@@ -124,8 +124,12 @@ export const artifactShellPage = (
     const entry = asString(draft["entry"]) ?? DEFAULT_SITE_ENTRY;
     const frameNonce = tokenUrlsafe(16);
     const src = `${site}/c/${issued.token}/${encodePath(entry)}#n=${frameNonce}`;
-    // The namespaced key of the lease (`oidc:…`, `bootstrap:…`, `ts:…`): the one name of the reader.
-    const me = issued.lease.principalKey;
+    // A signed-in session uses its account id so `users/<me>/...` docs match the docs host's
+    // `caller.principal`. A passive reader has no account session and keeps the lease key.
+    const me =
+      source === "session"
+        ? (str(identity["accountId"]) ?? issued.lease.principalKey)
+        : issued.lease.principalKey;
     const title = asString(draft["title"]) ?? ref;
     const scriptNonce = tokenUrlsafe(16);
     // The chrome only decides what to show. Every call it makes is judged again by the server.

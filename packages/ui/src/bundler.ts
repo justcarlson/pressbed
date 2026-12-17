@@ -8,7 +8,7 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { Option, Predicate } from "effect";
-import { flattenSingleHtml } from "@pressbed/export-static/postplan";
+import { flattenSingleHtml } from "./postplan-flatten.ts";
 import { listDir, readText, UI_DIR } from "./assets.ts";
 import * as S from "./color/solve.ts";
 import * as T from "./color/tokens.ts";

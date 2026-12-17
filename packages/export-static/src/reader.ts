@@ -4,6 +4,7 @@
  * `window.CANVI_STATIC` carries the title and the public rows. The reader writes every value with
  * `textContent`, so a hostile row can show text and nothing else.
  */
+import { INLINE_CSP } from "@pressbed/ui/postplan-flatten";
 import { embedJson, escapeHtml } from "./html-edit.ts";
 
 export interface StaticRow {
@@ -50,9 +51,7 @@ const READER_CSS = `body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:24p
 pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#8881;padding:12px;border-radius:6px}
 summary{cursor:pointer;font-weight:600}`;
 
-/** The Content-Security-Policy of an exported page that has no files beside it. */
-export const INLINE_CSP =
-  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'";
+export { INLINE_CSP };
 
 /** A complete page that shows only the reader. The page carries no `rt.js` and no `shot.js`. */
 export const readerPage = (data: StaticData): string =>

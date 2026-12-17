@@ -400,7 +400,8 @@ body.canvas #bar { grid-column: 1 / -1; }
   touch-action: none;
 }
 #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.board, .surface { position: absolute; border-radius: var(--pb-radius); background: var(--card); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.board, .surface { position: absolute; border-radius: var(--pb-radius); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.board { background: var(--card); }
 .label { position: absolute; color: var(--muted-foreground); font: 12px var(--pb-mono); }
 .note, .sticky {
   position: absolute;

@@ -83,7 +83,7 @@ describe("built slides and whiteboard bundles", () => {
       const name = bundleName(first, type);
       const html = entry(name);
       const scripts = [...html.matchAll(/<script\b[^>]*>/giu)].map((match) => match[0]);
-      assert.deepEqual(scripts, [`<script src="/_/${name}">`]);
+      assert.deepEqual(scripts, ['<script src="/_/shot.js">', `<script src="/_/${name}">`]);
       assert.notMatch(html, /<script(?![^>]*\ssrc=)/iu);
       assert.notMatch(html, /\son[a-z]+\s*=/iu);
       assert.include(html, '<link rel="stylesheet" href="/_/kit.css">');

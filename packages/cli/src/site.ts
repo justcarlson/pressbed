@@ -7,6 +7,7 @@ import { Effect, Option } from "effect";
 import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { CREDENTIAL_RULES, findAll } from "@pressbed/public-share/scanner";
+import { isExcludedDirName, isSecretFileName } from "@pressbed/ui/paths";
 import { flag, isParsed, many, one, opts, parseArgv } from "./args.ts";
 import type { ArgSpec, Parsed } from "./args.ts";
 import {
@@ -59,16 +60,6 @@ const SITE_SPEC: ArgSpec = {
 
 // --- Safe walk -----------------------------------------------------------------------------------
 
-/** Folders that never go up: version control, dependencies and keys. */
-const EXCLUDED_DIRS: ReadonlySet<string> = new Set([".git", "node_modules", ".ssh"]);
-/** File names that hold secrets. */
-const SECRET_NAMES: ReadonlyArray<RegExp> = [
-  /^\.env$/iu,
-  /^\.env\..+/iu,
-  /^id_(?:rsa|ed25519|ecdsa|dsa)(?:\..*)?$/iu,
-  /\.pem$/iu,
-  /\.key$/iu,
-];
 /** Text types that the secret scan reads. */
 const TEXT_EXTENSIONS: ReadonlySet<string> = new Set(
   ".html .htm .css .js .mjs .cjs .json .svg .txt .md .xml .csv .map .yml .yaml .toml .ini .conf .env"
@@ -153,7 +144,7 @@ export const walkSite = (dir: string): Walked => {
       const stat = maybe(() => lstatSync(abs));
       if (stat === undefined) continue;
       if (stat.isDirectory()) {
-        if (EXCLUDED_DIRS.has(name))
+        if (isExcludedDirName(name))
           skipped.push({ path: `${rel}/`, reason: "excluded-directory" });
         else visit(abs, rel);
         continue;
@@ -162,7 +153,7 @@ export const walkSite = (dir: string): Walked => {
         skipped.push({ path: rel, reason: "invalid-path" });
         continue;
       }
-      if (SECRET_NAMES.some((pattern) => pattern.test(name))) {
+      if (isSecretFileName(name)) {
         skipped.push({ path: rel, reason: "secret-file" });
         continue;
       }
@@ -189,12 +180,12 @@ export const walkSite = (dir: string): Walked => {
         }
         targetRel = relative(root, target).split(sep).join("/");
         const targetParts = targetRel.split("/");
-        if (targetParts.slice(0, -1).some((part) => EXCLUDED_DIRS.has(part))) {
+        if (targetParts.slice(0, -1).some(isExcludedDirName)) {
           skipped.push({ path: rel, reason: "excluded-directory" });
           continue;
         }
         const targetName = targetParts.at(-1) ?? "";
-        if (SECRET_NAMES.some((pattern) => pattern.test(targetName))) {
+        if (isSecretFileName(targetName)) {
           skipped.push({ path: rel, reason: "secret-file" });
           continue;
         }

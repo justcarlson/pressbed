@@ -7,6 +7,7 @@
  */
 import { buildPostplanHtml } from "@pressbed/export-static/postplan";
 import { buildSiteZip } from "@pressbed/export-static/site";
+import { isSecretSitePath } from "@pressbed/ui/paths";
 import { Effect, Result } from "effect";
 import { blobKey } from "../store/blob-store.ts";
 import type { ByteRange } from "../store/blob-store.ts";
@@ -285,12 +286,17 @@ export const serveSiteArchive = (ctx: Ctx, ref: string): Effect.Effect<Reply, Ea
       if (row === undefined) {
         return notFoundReply(ctx);
       }
-      const listed = yield* store.listSiteFiles(
+      const stored = yield* store.listSiteFiles(
         draftId,
         Number(draft["latestVersionNumber"] ?? 1),
         0,
         MAX_SITE_FILES,
       );
+      // Defense in depth: rows stored before the secret-path policy never reach a ZIP or an export.
+      const listed = {
+        ...stored,
+        files: stored.files.filter((file) => !isSecretSitePath(file.path)),
+      };
       if (row.artifactType !== null) {
         // An artifact is never served as its own files. Its download is a scrubbed static export.
         // It passes the interactive gate, not the plain one: a `link` draft passes `gateDraft` with

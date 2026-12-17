@@ -334,6 +334,14 @@ export const searchFts = (
       ` ${rankOnly ? "''" : `snippet(asset_search, -1, ${MARK})`} AS s0` +
       " FROM asset_search JOIN drafts AS d ON d.draft_id = asset_search.draft_id" +
       ` WHERE asset_search MATCH ?${drafts}`;
+    // The shared documents of an artifact. `artifact_search` never holds a private (`_*` or
+    // `users/*`) document, and the scope below keeps the drafts to those the reader may see.
+    const docBase =
+      "SELECT artifact_search.draft_id AS draft_id," +
+      " bm25(artifact_search, 0.0, 0.0, 1.0) AS rank," +
+      ` ${rankOnly ? "''" : `snippet(artifact_search, 2, ${MARK})`} AS s0` +
+      " FROM artifact_search JOIN drafts AS d ON d.draft_id = artifact_search.draft_id" +
+      ` WHERE artifact_search MATCH ?${drafts}`;
     const nameBase =
       "SELECT asset_name_trigram.draft_id AS draft_id, 0 AS rank, '' AS s0" +
       " FROM asset_name_trigram JOIN drafts AS d ON d.draft_id = asset_name_trigram.draft_id" +
@@ -359,6 +367,7 @@ export const searchFts = (
     if (ftsQuery !== "") {
       scope(pageBase, [match]);
       scope(assetBase, [ftsQuery]);
+      scope(docBase, [ftsQuery]);
     }
     if (words.length > 0) {
       scope(

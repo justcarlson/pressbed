@@ -50517,6 +50517,16 @@ var safePath = (path) => {
   return parts2.join("/");
 };
 var hasGitSegment = (path) => path.split("/").some((part) => part.toLowerCase() === ".git");
+var EXCLUDED_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", ".ssh"]);
+var SECRET_NAMES = [
+  /^\.env$/iu,
+  /^\.env\..+/iu,
+  /^id_(?:rsa|ed25519|ecdsa|dsa)(?:\..*)?$/iu,
+  /\.pem$/iu,
+  /\.key$/iu
+];
+var isExcludedDirName = (name) => EXCLUDED_DIRS.has(name.toLowerCase());
+var isSecretFileName = (name) => SECRET_NAMES.some((pattern2) => pattern2.test(name));
 var SCHEME = /^[a-z][a-z0-9+.-]*:/iu;
 var resolveRef = (from, reference) => {
   const trimmed = reference.trim();
@@ -69876,10 +69886,14 @@ var artifactList = Effect_exports.fn("artifact.list")(function* artifactList2(in
   const host = yield* ArtifactHost;
   const visible = yield* host.visible;
   const wanted = input.folder?.trim();
+  const needle = input.q?.trim().toLowerCase() ?? "";
+  const matches = ({ artifact }) => needle === "" || [artifact.title, artifact.folder, artifact.type, artifact.slug].some(
+    (field) => field?.toLowerCase().includes(needle)
+  );
   return {
     artifacts: visible.filter(
       (access3) => wanted === void 0 || wanted === "" || access3.artifact.folder === wanted
-    ).map(artifactView).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+    ).filter(matches).map(artifactView).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
   };
 });
 var artifactGet = Effect_exports.fn("artifact.get")(function* artifactGet2(input) {
@@ -69994,12 +70008,15 @@ var artifactCreate3 = defineContract("artifact_create", {
   output: Schema_exports.Struct({ artifact: ArtifactView, instructions: Schema_exports.NullOr(Schema_exports.String) })
 });
 var artifactList3 = defineContract("artifact_list", {
-  description: "List the artifacts you can view, newest first.",
+  description: "List the artifacts you can view, newest first. `q` keeps those whose title, folder, type or slug holds it.",
   annotations: { readOnly: true, idempotent: true, title: "List artifacts" },
   authorization: invoke("artifact.list"),
   failure: Failure2,
   http: { method: "GET", path: "/a" },
-  input: Schema_exports.Struct({ folder: Schema_exports.optionalKey(Schema_exports.String) }),
+  input: Schema_exports.Struct({
+    folder: Schema_exports.optionalKey(Schema_exports.String),
+    q: Schema_exports.optionalKey(Schema_exports.String)
+  }),
   output: Schema_exports.Struct({ artifacts: Schema_exports.Array(ArtifactView) })
 });
 var artifactGet3 = defineContract("artifact_get", {
@@ -74861,7 +74878,7 @@ var envValue = (path, name) => {
   const line2 = readFileSync6(path, "utf8").split("\n").find((entry) => entry.startsWith(`${name}=`));
   return line2 === void 0 ? "" : line2.slice(name.length + 1).trim();
 };
-var SECRET_NAMES = ["upload_token", "session_secret"];
+var SECRET_NAMES2 = ["upload_token", "session_secret"];
 var envText = (options3, baseUrl2, envPath) => {
   if (options3.mode === "local") {
     const token2 = envValue(envPath, "PRESSBED_TOKEN") || tokenUrlsafe(32);
@@ -74879,7 +74896,7 @@ ${common}TS_AUTHKEY=${envValue(envPath, "TS_AUTHKEY")}
 };
 var writeSecrets = (secretsDir) => {
   ensureDir2(secretsDir);
-  return SECRET_NAMES.filter((name) => {
+  return SECRET_NAMES2.filter((name) => {
     const target = join24(secretsDir, name);
     const keep = !isLink(target) && existsSync5(target) && readFileSync6(target, "utf8").trim() !== "";
     if (keep) chmodSync3(target, 384);
@@ -74958,7 +74975,7 @@ var scaffold = (ctx2, options3) => Effect_exports.gen(function* () {
     () => fail24("Could not write the scaffold.")
   );
   const shown = baseUrl2 !== "auto" ? baseUrl2 : mode === "cloudflare" ? "https://pressbed.<your-subdomain>.workers.dev" : `https://${hostname5}.<your-tailnet>.ts.net`;
-  const secretFiles = mode === "local" ? [] : SECRET_NAMES.map((name) => `secrets/${name}`);
+  const secretFiles = mode === "local" ? [] : SECRET_NAMES2.map((name) => `secrets/${name}`);
   return {
     mode,
     directory,
@@ -75168,14 +75185,6 @@ var SITE_SPEC = {
   ],
   positionals: [{ name: "dir" }]
 };
-var EXCLUDED_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", ".ssh"]);
-var SECRET_NAMES2 = [
-  /^\.env$/iu,
-  /^\.env\..+/iu,
-  /^id_(?:rsa|ed25519|ecdsa|dsa)(?:\..*)?$/iu,
-  /\.pem$/iu,
-  /\.key$/iu
-];
 var TEXT_EXTENSIONS = new Set(
   ".html .htm .css .js .mjs .cjs .json .svg .txt .md .xml .csv .map .yml .yaml .toml .ini .conf .env".split(" ").map((item) => item.toLowerCase())
 );
@@ -75216,7 +75225,7 @@ var walkSite = (dir2) => {
       const stat4 = maybe(() => lstatSync4(abs3));
       if (stat4 === void 0) continue;
       if (stat4.isDirectory()) {
-        if (EXCLUDED_DIRS.has(name))
+        if (isExcludedDirName(name))
           skipped2.push({ path: `${rel}/`, reason: "excluded-directory" });
         else visit(abs3, rel);
         continue;
@@ -75225,7 +75234,7 @@ var walkSite = (dir2) => {
         skipped2.push({ path: rel, reason: "invalid-path" });
         continue;
       }
-      if (SECRET_NAMES2.some((pattern2) => pattern2.test(name))) {
+      if (isSecretFileName(name)) {
         skipped2.push({ path: rel, reason: "secret-file" });
         continue;
       }
@@ -75252,12 +75261,12 @@ var walkSite = (dir2) => {
         }
         targetRel = relative2(root2, target).split(sep5).join("/");
         const targetParts = targetRel.split("/");
-        if (targetParts.slice(0, -1).some((part) => EXCLUDED_DIRS.has(part))) {
+        if (targetParts.slice(0, -1).some(isExcludedDirName)) {
           skipped2.push({ path: rel, reason: "excluded-directory" });
           continue;
         }
         const targetName = targetParts.at(-1) ?? "";
-        if (SECRET_NAMES2.some((pattern2) => pattern2.test(targetName))) {
+        if (isSecretFileName(targetName)) {
           skipped2.push({ path: rel, reason: "secret-file" });
           continue;
         }

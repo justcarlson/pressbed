@@ -109,6 +109,18 @@ const refuseScope = (scope: string | undefined, ...refused: ReadonlyArray<string
     ? Effect.fail(new ArtifactForbidden({ message: "This key cannot do that to a comment." }))
     : Effect.void;
 
+/** The comment as the caller sees it after a write. */
+const commentAfterWrite = (
+  id: string,
+  written: {
+    readonly rev: number;
+    readonly result: {
+      readonly body: StoredComment;
+      readonly messages: ReadonlyArray<ChainMessage>;
+    };
+  },
+) => ({ comment: viewOf(id, written.rev, written.result.body, written.result.messages) });
+
 /** The stored thread, with its chain verified. A thread that fails the check is refused. */
 const verifiedThread = Effect.fn("comment.verify")(function* verifiedThread(
   key: string,
@@ -200,7 +212,7 @@ export const commentCreate = Effect.fn("comment.create")(function* commentCreate
       return { value: body, result: { body, messages: [first] } };
     }),
   );
-  return { comment: viewOf(id, written.rev, written.result.body, written.result.messages) };
+  return commentAfterWrite(id, written);
 });
 
 export const commentReply = Effect.fn("comment.reply")(function* commentReply(input: {
@@ -234,7 +246,7 @@ export const commentReply = Effect.fn("comment.reply")(function* commentReply(in
       return { value: body, result: { body, messages } };
     }),
   );
-  return { comment: viewOf(id, written.rev, written.result.body, written.result.messages) };
+  return commentAfterWrite(id, written);
 });
 
 export const commentResolve = Effect.fn("comment.resolve")(function* commentResolve(input: {
@@ -256,7 +268,7 @@ export const commentResolve = Effect.fn("comment.resolve")(function* commentReso
       return { value: body, result: { body, messages: thread.messages } };
     }),
   );
-  return { comment: viewOf(id, written.rev, written.result.body, written.result.messages) };
+  return commentAfterWrite(id, written);
 });
 
 export const commentSendAgent = Effect.fn("comment.sendAgent")(function* commentSendAgent(input: {
@@ -296,7 +308,7 @@ export const commentSendAgent = Effect.fn("comment.sendAgent")(function* comment
       return { value: body, result: { body, messages: thread.messages } };
     }),
   );
-  return { comment: viewOf(id, written.rev, written.result.body, written.result.messages) };
+  return commentAfterWrite(id, written);
 });
 
 export const commentDelete = Effect.fn("comment.delete")(function* commentDelete(input: {

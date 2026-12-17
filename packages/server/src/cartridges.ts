@@ -1,5 +1,3 @@
-/* oxlint-disable executor/no-effect-escape-hatch -- `RowPurge` is infallible by contract: a failed purge inside the destroy transaction is a defect that must roll the transaction back */
-/* oxlint-disable executor/no-unknown-error-message -- `failureReply` reads `.message` only after `Schema.is` narrows to a typed tagged error */
 /**
  * Cartridge host: the one place the server imports `@pressbed/artifact-docs`.
  *
@@ -78,6 +76,7 @@ import {
   truthy,
 } from "./store/util.ts";
 import type { Doc } from "./store/util.ts";
+import { messageOf } from "./http/routes/capability-glue.ts";
 
 /** What the host reads from the server. */
 export interface HostEnv {
@@ -759,6 +758,7 @@ const PURGE_TARGETS: Readonly<Record<string, ReadonlyArray<string>>> = {
   draft_assets: ["rel_path"],
 };
 
+/* oxlint-disable executor/no-effect-escape-hatch -- `RowPurge` is infallible by contract: a failed purge inside the destroy transaction is a defect that must roll the transaction back */
 const purgeFor = (db: Db): RowPurge => {
   const allowed = (table: string, column: string): boolean =>
     PURGE_TARGETS[table]?.includes(column) === true;
@@ -838,6 +838,7 @@ const purgeFor = (db: Db): RowPurge => {
         : Effect.die(`A cartridge may not purge ${table}.${column}.`),
   };
 };
+/* oxlint-enable executor/no-effect-escape-hatch */
 
 /** Destroy a cartridge: delete its rows (never a table). Does nothing unless it is `destroyed`. */
 export const destroyCartridgeOf = <Failure, Requirements>(
@@ -950,27 +951,27 @@ const isLimit = Schema.is(ArtifactLimit);
 /** The reply for a capability failure. Anything unknown is a 500 with no detail. */
 export const failureReply = (error: unknown): FailureReply => {
   if (isInvalidInput(error)) {
-    return refusal(400, error.message);
+    return refusal(400, messageOf(error));
   }
   if (isDenied(error)) {
     return refusal(DENIED_STATUS[error.verdict], error.reason);
   }
   if (isNotFound(error)) {
-    return refusal(404, error.message);
+    return refusal(404, messageOf(error));
   }
   if (isForbidden(error)) {
-    return refusal(403, error.message);
+    return refusal(403, messageOf(error));
   }
   if (isConflict(error)) {
     return refusal(409, "conflict", {
-      message: error.message,
+      message: messageOf(error),
       ...(error.head === undefined ? {} : { head: error.head }),
       ...(error.base === undefined ? {} : { base: error.base }),
       ...(error.rev === undefined ? {} : { rev: error.rev }),
     });
   }
   if (isLimit(error)) {
-    return refusal(422, error.message);
+    return refusal(422, messageOf(error));
   }
   return refusal(500, "Internal error.");
 };

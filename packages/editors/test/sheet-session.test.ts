@@ -465,12 +465,12 @@ describe("sheet session: a reader", () => {
 });
 
 describe("sheet session: the page", () => {
-  it.effect("saves a checkpoint into index.html's #csv block and says when the page moved", () =>
+  it.effect("saves a checkpoint into project/sheet.csv and says when the page moved", () =>
     Effect.gen(function* () {
       const w = world({ canEdit: true, docs: ROWS });
       const { session, last } = yield* open(w);
       session.command("checkpoint");
-      assert.deepEqual(w.log.writes, [["index.html"]]);
+      assert.deepEqual(w.log.writes, [["project/sheet.csv"]]);
       assert.strictEqual(last()?.text, "Checkpoint saved.");
     }),
   );

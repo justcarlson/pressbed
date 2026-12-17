@@ -85,7 +85,7 @@ export interface SessionOptions {
   readonly ids?: () => string;
 }
 
-const PAGE = "index.html";
+const CHECKPOINT = "project/sheet.csv";
 
 const TEXT: Readonly<Record<Phase, string>> = {
   loading: "Loading…",
@@ -268,18 +268,13 @@ export const startSheetSession = (
 
     const checkpoint = Effect.gen(function* () {
       const info = yield* bridges.artifact.info;
-      const page = yield* bridges.artifact.read(PAGE);
-      if (info === undefined || page === undefined) {
+      if (info === undefined) {
         note = "The checkpoint was not saved.";
         return;
       }
-      const copy = new DOMParser().parseFromString(page, "text/html");
-      writeStaticCsv(copy, tableOf(shown));
+      const csv = toCsv(tableOf(shown), { guard: true });
       const result = yield* Effect.result(
-        bridges.artifact.write(
-          { [PAGE]: `<!doctype html>\n${copy.documentElement.outerHTML}\n` },
-          { base: info.version },
-        ),
+        bridges.artifact.write({ [CHECKPOINT]: csv }, { base: info.version }),
       );
       if (Result.isSuccess(result)) {
         note = "Checkpoint saved.";

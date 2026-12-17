@@ -30,9 +30,18 @@ interface StateRow {
   readonly doc_bytes: number;
 }
 
+export const DOC_COLUMNS = "path, rev, body, size_bytes, updated_by, updated_at";
+
 const decodeBody = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
-const bodyValue = (body: string): unknown => Option.getOrElse(decodeBody(body), () => null);
+export const bodyValue = (body: string): unknown => Option.getOrElse(decodeBody(body), () => null);
+
+/** Read one stored document row by its full path. */
+export const readDocRow = (sql: Sql, id: string, path: string) =>
+  sql.get<DocRow>(`SELECT ${DOC_COLUMNS} FROM artifact_docs WHERE draft_id = ? AND path = ?`, [
+    id,
+    path,
+  ]);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -249,11 +258,7 @@ export const docGet = Effect.fn("artifact.doc.get")(function* docGet(input: {
   const access = yield* requireView(input.ref);
   const doc = yield* parsePath(input.path);
   yield* authorize(access, doc, "read", host.caller);
-  const row = yield* host.sql.get<DocRow>(
-    `SELECT path, rev, body, size_bytes, updated_by, updated_at FROM artifact_docs
-     WHERE draft_id = ? AND path = ?`,
-    [access.artifact.id, doc.path],
-  );
+  const row = yield* readDocRow(host.sql, access.artifact.id, doc.path);
   if (row === undefined) {
     return yield* new ArtifactNotFound({ message: "Document not found." });
   }
@@ -331,11 +336,7 @@ const writeDoc = (mode: "put" | "patch") =>
 
     const meta = yield* sql.tx(
       Effect.gen(function* write() {
-        const existing = yield* sql.get<DocRow>(
-          `SELECT path, rev, body, size_bytes, updated_by, updated_at FROM artifact_docs
-           WHERE draft_id = ? AND path = ?`,
-          [id, doc.path],
-        );
+        const existing = yield* readDocRow(sql, id, doc.path);
         yield* checkIfMatch(input.ifMatch, existing);
 
         const prev = existing === undefined ? undefined : bodyValue(existing.body);
@@ -375,11 +376,7 @@ export const docDelete = Effect.fn("artifact.doc.delete")(function* docDelete(in
   const { sql, caller } = host;
   const deleted = yield* sql.tx(
     Effect.gen(function* remove() {
-      const existing = yield* sql.get<DocRow>(
-        `SELECT path, rev, body, size_bytes, updated_by, updated_at FROM artifact_docs
-         WHERE draft_id = ? AND path = ?`,
-        [id, doc.path],
-      );
+      const existing = yield* readDocRow(sql, id, doc.path);
       yield* checkIfMatch(input.ifMatch, existing);
       if (existing === undefined) {
         return false;

@@ -85,42 +85,63 @@ export const staticData = (input: ExportInput): Result.Result<StaticData, Static
   return Result.succeed({ title: input.title, rows });
 };
 
+export interface PreparedExport {
+  readonly files: ReadonlyArray<ExportFile>;
+  readonly data: StaticData;
+}
+
+/** The scrubbed files and public reader data shared by both export formats. */
+export const prepareExport = (
+  input: ExportInput,
+): Result.Result<PreparedExport, StaticExportError> =>
+  Result.flatMap(scrubFiles(input.files), (files) =>
+    Result.map(staticData(input), (data) => ({ files, data })),
+  );
+
+/** Pick the configured entry page when present, else `index.html`, else the first HTML page. */
+export const selectEntryPage = (
+  files: ReadonlyMap<string, Uint8Array>,
+  entry?: string | undefined,
+): string | undefined => {
+  const configured = entry === undefined ? undefined : safePath(entry);
+  if (configured !== undefined && files.has(configured)) return configured;
+  if (files.has("index.html")) return "index.html";
+  return [...files.keys()].find(isHtml);
+};
+
 /** The scrubbed file map of the site, with its reader, its `_headers` and its entry page. */
 export const buildStaticSite = (
   input: ExportInput,
-): Result.Result<ReadonlyArray<ExportFile>, StaticExportError> => {
-  const scrubbed = scrubFiles(input.files);
-  if (Result.isFailure(scrubbed)) return Result.fail(scrubbed.failure);
-  const data = staticData(input);
-  if (Result.isFailure(data)) return Result.fail(data.failure);
-
-  const out: Array<ExportFile> = scrubbed.success.map((file) =>
-    isHtml(file.path)
-      ? {
-          path: file.path,
-          bytes: encoder.encode(
-            rewriteHtml(decoder.decode(file.bytes), file.path, { csp: SITE_CSP }),
-          ),
-        }
-      : file,
-  );
-  const reader = encoder.encode(readerPage(data.success));
-  out.push(
-    { path: "reader.html", bytes: reader },
-    {
-      path: "_headers",
-      bytes: encoder.encode(HEADERS_FILE),
-    },
-  );
-  if (!out.some((file) => file.path === "index.html"))
-    out.push({ path: "index.html", bytes: reader });
-  return Result.succeed(out.sort((a, b) => (a.path < b.path ? -1 : 1)));
-};
+): Result.Result<ReadonlyArray<ExportFile>, StaticExportError> =>
+  Result.map(prepareExport(input), ({ files, data }) => {
+    const out: Array<ExportFile> = files.map((file) =>
+      isHtml(file.path)
+        ? {
+            path: file.path,
+            bytes: encoder.encode(
+              rewriteHtml(decoder.decode(file.bytes), file.path, { csp: SITE_CSP }),
+            ),
+          }
+        : file,
+    );
+    const reader = encoder.encode(readerPage(data));
+    out.push(
+      { path: "reader.html", bytes: reader },
+      {
+        path: "_headers",
+        bytes: encoder.encode(HEADERS_FILE),
+      },
+    );
+    if (!out.some((file) => file.path === "index.html"))
+      out.push({ path: "index.html", bytes: reader });
+    return out.sort((a, b) => (a.path < b.path ? -1 : 1));
+  });
 
 /** The same site as one ZIP, byte for byte the same on every run. */
-export const buildSiteZip = (input: ExportInput): Result.Result<Uint8Array, StaticExportError> => {
-  const site = buildStaticSite(input);
-  if (Result.isFailure(site)) return Result.fail(site.failure);
-  const zip = buildZip(site.success);
-  return Result.isFailure(zip) ? staticFailure(zip.failure.reason) : Result.succeed(zip.success);
-};
+export const buildSiteZip = (input: ExportInput): Result.Result<Uint8Array, StaticExportError> =>
+  Result.flatMap(buildStaticSite(input), (files) =>
+    Result.mapError(buildZip(files), (failure) => ({
+      _tag: "StaticExportError" as const,
+      reason: failure.reason,
+    })),
+  );

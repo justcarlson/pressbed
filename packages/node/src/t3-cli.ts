@@ -9,7 +9,13 @@
  */
 import { Effect } from "effect";
 import { runBinary, type ResolvedBinary } from "./t3-binary.ts";
-import { countOf, RUNTIME_MODE, T3Error, type T3Adapter, type T3Thread } from "./t3-adapter.ts";
+import {
+  RUNTIME_MODE,
+  T3Error,
+  threadFromRecord,
+  type T3Adapter,
+  type T3Thread,
+} from "./t3-adapter.ts";
 
 export interface T3CliOptions {
   readonly binary: ResolvedBinary;
@@ -17,31 +23,12 @@ export interface T3CliOptions {
   readonly timeoutMs?: number;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const str = (value: unknown): string | undefined =>
-  typeof value === "string" && value !== "" ? value : undefined;
-
 const parseThread = (text: string, fallbackId: string): T3Thread => {
-  const empty: T3Thread = {
-    threadId: fallbackId,
-    runtimeMode: "",
-    status: "",
-    pendingRequestCount: 0,
-  };
   try {
     const parsed: unknown = JSON.parse(text.slice(Math.max(0, text.indexOf("{"))));
-    const nested = isRecord(parsed) && isRecord(parsed["thread"]) ? parsed["thread"] : parsed;
-    if (!isRecord(nested)) return empty;
-    return {
-      threadId: str(nested["threadId"]) ?? str(nested["id"]) ?? fallbackId,
-      runtimeMode: str(nested["runtimeMode"]) ?? "",
-      status: str(nested["status"]) ?? "",
-      pendingRequestCount: countOf(nested["pendingRequestCount"]),
-    };
+    return threadFromRecord(parsed, fallbackId);
   } catch {
-    return empty;
+    return threadFromRecord(undefined, fallbackId);
   }
 };
 

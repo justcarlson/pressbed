@@ -3,13 +3,11 @@
  * share the generic writer's row, counter, search-index and event handling, so a comment or a chat
  * counts against the same limits as any other document.
  */
-import { Clock, Effect, Option, Schema } from "effect";
+import { Clock, Effect } from "effect";
 
-import { dropRow, storeRow } from "./docs.ts";
+import { bodyValue, DOC_COLUMNS, dropRow, readDocRow, storeRow } from "./docs.ts";
 import type { DocRow } from "./docs.ts";
 import { ArtifactHost } from "./ports.ts";
-
-const decodeBody = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 /** One stored document with its body decoded. */
 export interface StoredDoc {
@@ -23,12 +21,10 @@ export interface StoredDoc {
 const stored = (row: DocRow): StoredDoc => ({
   path: row.path,
   rev: row.rev,
-  value: Option.getOrElse(decodeBody(row.body), () => null),
+  value: bodyValue(row.body),
   by: row.updated_by,
   time: row.updated_at,
 });
-
-const COLUMNS = "path, rev, body, size_bytes, updated_by, updated_at";
 
 /** One document of an artifact, by its full path. */
 export const readDoc = Effect.fn("artifact.docStore.read")(function* readDoc(
@@ -36,10 +32,7 @@ export const readDoc = Effect.fn("artifact.docStore.read")(function* readDoc(
   path: string,
 ) {
   const host = yield* ArtifactHost;
-  const row = yield* host.sql.get<DocRow>(
-    `SELECT ${COLUMNS} FROM artifact_docs WHERE draft_id = ? AND path = ?`,
-    [id, path],
-  );
+  const row = yield* readDocRow(host.sql, id, path);
   return row === undefined ? undefined : stored(row);
 });
 
@@ -50,7 +43,7 @@ export const readDocs = Effect.fn("artifact.docStore.list")(function* readDocs(
 ) {
   const host = yield* ArtifactHost;
   const rows = yield* host.sql.all<DocRow>(
-    `SELECT ${COLUMNS} FROM artifact_docs
+    `SELECT ${DOC_COLUMNS} FROM artifact_docs
      WHERE draft_id = ? AND substr(path, 1, ?) = ? ORDER BY path`,
     [id, prefix.length, prefix],
   );
@@ -74,10 +67,7 @@ export const mutateDoc = Effect.fn("artifact.docStore.mutate")(function* mutateD
   const nowMs = yield* Clock.currentTimeMillis;
   return yield* sql.tx(
     Effect.gen(function* write() {
-      const row = yield* sql.get<DocRow>(
-        `SELECT ${COLUMNS} FROM artifact_docs WHERE draft_id = ? AND path = ?`,
-        [id, path],
-      );
+      const row = yield* readDocRow(sql, id, path);
       const next = yield* compute(
         row === undefined ? undefined : stored(row),
         new Date(nowMs).toISOString(),
@@ -104,10 +94,7 @@ export const removeDoc = Effect.fn("artifact.docStore.remove")(function* removeD
   const nowMs = yield* Clock.currentTimeMillis;
   return yield* sql.tx(
     Effect.gen(function* remove() {
-      const row = yield* sql.get<DocRow>(
-        `SELECT ${COLUMNS} FROM artifact_docs WHERE draft_id = ? AND path = ?`,
-        [id, path],
-      );
+      const row = yield* readDocRow(sql, id, path);
       if (row === undefined) {
         return false;
       }

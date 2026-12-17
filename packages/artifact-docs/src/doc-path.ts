@@ -73,6 +73,12 @@ export const parseDocPath = (path: string): DocPathResult => {
 export const isPrivatePath = (path: string): boolean =>
   path.startsWith("_") || path.startsWith("users/");
 
+/** The SQL form of `isPrivatePath`, for queries over `artifact_docs.path`. */
+export const PRIVATE_PATH_SQL = `(path LIKE '\\_%' ESCAPE '\\' OR path LIKE 'users/%')`;
+
+/** The SQL form of `!isPrivatePath`, for queries over `artifact_docs.path`. */
+export const SHARED_PATH_SQL = `path NOT LIKE '\\_%' ESCAPE '\\' AND path NOT LIKE 'users/%'`;
+
 export interface DocRule {
   readonly read: Need;
   readonly write: Need;

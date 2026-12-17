@@ -3,7 +3,23 @@
  * through `window.pressbed.use(cap)`, which gives one function per op. The functions answer with
  * unknown data, so each answer is decoded here and a wrong shape reads as "nothing".
  */
-import { Data, Effect, Option, Predicate, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
+import {
+  ask as askRaw,
+  bodyText,
+  BridgeError,
+  canEditOf,
+  decodeBody,
+  decodeVersion,
+  pathsOf,
+  STALE,
+  useCapability,
+  valueOf,
+  type Capability,
+} from "../bridge-core.ts";
+
+export { BridgeError };
+export type { Capability };
 
 export const DOC_PATH = "project/doc.html";
 
@@ -16,12 +32,6 @@ export interface ArtifactInfo {
   /** Paths of the files in the artifact. */
   readonly files: ReadonlyArray<string>;
 }
-
-/** A write that did not land. `stale` is true when the base had moved: the bridge says so by message only. */
-export class BridgeError extends Data.TaggedError("BridgeError")<{
-  readonly message: string;
-  readonly stale: boolean;
-}> {}
 
 /** Every call is an Effect. Only `write` can fail: a read that fails reads as nothing. */
 export interface DocBridge {
@@ -39,76 +49,25 @@ export interface DocBridge {
   readonly live: Effect.Effect<void>;
 }
 
-/** What `window.pressbed.use(cap)` gives: an object with one function per op. */
-export type Capability = object;
-
-/** Call one op of a capability. A missing op or a throw is a rejected promise. */
-const call = (
-  capability: Capability,
-  op: string,
-  args: ReadonlyArray<unknown>,
-): Promise<unknown> => {
-  const fn: unknown = Reflect.get(capability, op);
-  return Predicate.isFunction(fn)
-    ? Promise.resolve(Reflect.apply(fn, capability, args))
-    : Promise.resolve(undefined);
-};
-
-const Me = Schema.Struct({ canEdit: Schema.Boolean });
-const Version = Schema.Struct({ version: Schema.Number });
 const Info = Schema.Struct({
   version: Schema.Number,
   title: Schema.optional(Schema.String),
   // Either a list of paths or a map keyed by path.
   files: Schema.optional(Schema.Unknown),
 });
-const Body = Schema.Union([
-  Schema.String,
-  Schema.Struct({ text: Schema.String }),
-  Schema.Struct({ content: Schema.String }),
-]);
 
-const decodeMe = Schema.decodeUnknownOption(Me);
-const decodeVersion = Schema.decodeUnknownOption(Version);
 const decodeInfo = Schema.decodeUnknownOption(Info);
-const decodeBody = Schema.decodeUnknownOption(Body);
-
-const pathsOf = (files: unknown): ReadonlyArray<string> => {
-  if (Array.isArray(files)) {
-    return files.filter(Predicate.isString);
-  }
-  return Predicate.isObject(files) ? Object.keys(files) : [];
-};
-
-/** A save that lost the race for the manifest head. The bridge reports it by message only. */
-const STALE =
-  /\b(?:conflict|409|stale)\b|\bbase\s+(?:moved|changed|mismatch|version)\b|artifact\s+(?:moved|changed)/iu;
-
-/** The adapter boundary: a rejected call carries an untyped error, read here once. */
-const bridgeError = (error: unknown): BridgeError => {
-  // oxlint-disable-next-line executor/no-unknown-error-message -- the sandbox bridge rejects with a bare message
-  const message = Predicate.hasProperty(error, "message") ? String(error.message) : "Not saved.";
-  return new BridgeError({ message, stale: STALE.test(message) });
-};
-
-const bodyText = (
-  body: string | { readonly text: string } | { readonly content: string },
-): string => (typeof body === "string" ? body : "text" in body ? body.text : body.content);
 
 /** Call an op that may be missing and read its answer; a failure is `undefined`. */
 const ask = (capability: Capability, op: string, ...args: Array<unknown>): Effect.Effect<unknown> =>
-  Effect.tryPromise({
-    try: () => call(capability, op, args),
-    catch: bridgeError,
-  }).pipe(Effect.orElseSucceed(() => undefined));
+  askRaw(capability, op, args, "Not saved.").pipe(Effect.map(valueOf));
+
+const failed = (message: string): BridgeError =>
+  new BridgeError({ message, stale: STALE.test(message) });
 
 /** Adapt the two capabilities to `DocBridge`. */
 export const bridgeFrom = (artifact: Capability, user: Capability): DocBridge => ({
-  me: ask(user, "me").pipe(
-    Effect.map((value) => ({
-      canEdit: Option.match(decodeMe(value), { onNone: () => false, onSome: (me) => me.canEdit }),
-    })),
-  ),
+  me: ask(user, "me").pipe(Effect.map((value) => ({ canEdit: canEditOf(value) }))),
   info: ask(artifact, "info").pipe(
     Effect.map((value) =>
       Option.match(decodeInfo(value), {
@@ -128,16 +87,17 @@ export const bridgeFrom = (artifact: Capability, user: Capability): DocBridge =>
       ),
     ),
   write: (files, options) =>
-    Effect.tryPromise({
-      try: () => call(artifact, "write", [files, options]),
-      catch: bridgeError,
-    }).pipe(
-      Effect.flatMap((value) =>
-        Option.match(decodeVersion(value), {
-          onNone: () =>
-            Effect.fail(new BridgeError({ message: "The write gave no version.", stale: false })),
-          onSome: (result) => Effect.succeed({ version: result.version }),
-        }),
+    askRaw(artifact, "write", [files, options], "Not saved.").pipe(
+      Effect.flatMap((answer) =>
+        answer.kind === "error"
+          ? Effect.fail(failed(answer.message))
+          : Option.match(decodeVersion(answer.value), {
+              onNone: () =>
+                Effect.fail(
+                  new BridgeError({ message: "The write gave no version.", stale: false }),
+                ),
+              onSome: (result) => Effect.succeed({ version: result.version }),
+            }),
       ),
     ),
   rename: (title) =>
@@ -170,13 +130,6 @@ export const freeName = (base: string, taken: ReadonlySet<string>): string => {
 
 /** The bridge of the page it runs in. Without `window.pressbed`, every read is empty and nobody can edit. */
 export const windowBridge = (): DocBridge => {
-  const pressbed: unknown = Reflect.get(globalThis, "pressbed");
-  const use = (cap: string): Capability => {
-    const fn: unknown = Predicate.isObject(pressbed) ? Reflect.get(pressbed, "use") : undefined;
-    const given: unknown = Predicate.isFunction(fn)
-      ? Reflect.apply(fn, pressbed, [cap])
-      : undefined;
-    return Predicate.isObject(given) ? given : {};
-  };
+  const use = useCapability;
   return bridgeFrom(use("artifact"), use("user"));
 };

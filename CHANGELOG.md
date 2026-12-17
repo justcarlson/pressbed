@@ -57,6 +57,13 @@ The project uses semantic version numbers.
   A page's stylesheet imports share one budget, and an overrun returns 422.
 - Fix share links, viewer redirects and view audit for sites, files and media.
   Cap the default test workers so concurrent checks stay calm.
+- Add six W12B end-to-end suites that cover 60 scenarios over real servers and Chromium.
+  They include five security, visual and lease proofs.
+- Fix editor artifacts, captures and signed-in viewer paths.
+  Typed artifacts created by CLI or API now serve a synthesized built-in `index.html` page.
+  Editor entry pages load `/_/shot.js`, and PNG captures render at 2× scale.
+  Design boards keep their `:host` background, and sheet checkpoints save to `project/sheet.csv`.
+  Signed-in viewers use their account ID for `users/<me>/*` document paths.
 
 ## 0.8.0 - 2026-12-13
 

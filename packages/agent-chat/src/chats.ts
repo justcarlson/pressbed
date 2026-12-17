@@ -96,6 +96,19 @@ const decodeChat = (doc: StoredDoc) => {
     : Effect.succeed(decoded.value);
 };
 
+/** The chat as the caller sees it after a write: read the stored document and decode it. */
+const chatAfterWrite = Effect.fn("chat.afterWrite")(function* chatAfterWrite(
+  draftId: string,
+  sid: string,
+  rev: number,
+) {
+  const doc = yield* readDoc(draftId, pathOf(sid));
+  const chat = doc === undefined ? undefined : yield* decodeChat(doc);
+  return chat === undefined
+    ? yield* new ArtifactNotFound({ message: "Chat not found." })
+    : { chat: viewOf(sid, rev, chat) };
+});
+
 /** Who may touch this chat: its owner on an owned artifact, or the agent thread it is bound to. */
 const mayTouch = (
   access: Access,
@@ -208,11 +221,7 @@ export const chatCreate = Effect.fn("chat.create")(function* chatCreate(input: {
       return { value: verdict.value, result: undefined };
     }),
   );
-  const created = yield* readDoc(access.artifact.id, pathOf(sid));
-  const chat = created === undefined ? undefined : yield* decodeChat(created);
-  return chat === undefined
-    ? yield* new ArtifactNotFound({ message: "Chat not found." })
-    : { chat: viewOf(sid, written.rev, chat) };
+  return yield* chatAfterWrite(access.artifact.id, sid, written.rev);
 });
 
 interface ReplyInput {
@@ -287,11 +296,7 @@ export const chatReply = Effect.fn("chat.reply")(function* chatReply(input: Repl
       return { value: verdict.value, result: undefined };
     }),
   );
-  const after = yield* readDoc(access.artifact.id, pathOf(sid));
-  const chat = after === undefined ? undefined : yield* decodeChat(after);
-  return chat === undefined
-    ? yield* new ArtifactNotFound({ message: "Chat not found." })
-    : { chat: viewOf(sid, written.rev, chat) };
+  return yield* chatAfterWrite(access.artifact.id, sid, written.rev);
 });
 
 export const chatRetry = Effect.fn("chat.retry")(function* chatRetry(input: {
@@ -324,9 +329,5 @@ export const chatRetry = Effect.fn("chat.retry")(function* chatRetry(input: {
       return { value: verdict.value, result: undefined };
     }),
   );
-  const after = yield* readDoc(access.artifact.id, pathOf(sid));
-  const chat = after === undefined ? undefined : yield* decodeChat(after);
-  return chat === undefined
-    ? yield* new ArtifactNotFound({ message: "Chat not found." })
-    : { chat: viewOf(sid, written.rev, chat) };
+  return yield* chatAfterWrite(access.artifact.id, sid, written.rev);
 });

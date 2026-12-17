@@ -6,8 +6,22 @@
  */
 import { createEffectActor, sendAndAwait } from "@xstate/effect";
 import { Effect, type Scope } from "effect";
-import { makeArtifactEditorSyncMachine, type SaveOutcome, type SyncEnv } from "../sync-machine.ts";
-import { DOC_PATH, freeName, mediaName, type DocBridge } from "./bridge.ts";
+import {
+  POLL,
+  VERSION_EVENT,
+  drawWhenCurrent,
+  makePendingEdits,
+  phaseOf,
+  syncStatusText,
+  uploadMedia,
+} from "../session-core.ts";
+import {
+  makeArtifactEditorSyncMachine,
+  type SaveOutcome,
+  type SyncEnv,
+  type SyncPhase,
+} from "../sync-machine.ts";
+import { DOC_PATH, type DocBridge } from "./bridge.ts";
 import {
   createDocController,
   type CellAction,
@@ -17,7 +31,8 @@ import {
 } from "./controller.ts";
 import { escapeHtml, headingOf } from "./dom.ts";
 
-export type DocPhase = "idle" | "debouncing" | "saving" | "conflict";
+export { VERSION_EVENT };
+export type DocPhase = SyncPhase;
 
 /** What the page learns about the document. */
 export type DocFact =
@@ -38,25 +53,6 @@ export interface DocSession {
   readonly resolve: (choice: "mine" | "theirs") => void;
   readonly focus: () => void;
 }
-
-/** How often the head of the artifact is checked when nothing tells the page it moved. */
-const POLL = "4 seconds";
-/** A page may announce a new version: `new CustomEvent("pressbed:version", { detail: { version } })`. */
-export const VERSION_EVENT = "pressbed:version";
-
-const CHUNK = 32768;
-
-const phaseOf = (value: unknown): DocPhase =>
-  value === "debouncing" || value === "saving" || value === "conflict" ? value : "idle";
-
-/** Base64 of a file, in chunks the call stack can take. */
-const base64Of = (bytes: Uint8Array): string => {
-  let binary = "";
-  for (let index = 0; index < bytes.length; index += CHUNK) {
-    binary += String.fromCharCode(...bytes.subarray(index, index + CHUNK));
-  }
-  return btoa(binary);
-};
 
 /** The page of a document nobody has written yet: it opens on its title. */
 export const emptyDocument = (title: string, unnamed: boolean): string =>
@@ -140,62 +136,33 @@ export const startDocSession = (
     const statusOf = (): DocFact => {
       const { context, value } = actor.getSnapshot();
       const phase = phaseOf(value);
-      const text =
-        phase === "debouncing"
-          ? "Unsaved changes"
-          : phase === "saving"
-            ? "Saving…"
-            : phase === "conflict"
-              ? context.mineFile !== ""
-                ? `Saved elsewhere first. Your text is in ${context.mineFile}.`
-                : context.mineFailed
-                  ? "Saved elsewhere first. Your text is on this page only."
-                  : "Saved elsewhere first. Keeping your text aside…"
-              : `${canEdit ? "Saved" : "View only"} · v${context.base}`;
+      const text = syncStatusText({
+        phase,
+        canEdit,
+        base: context.base,
+        mineFile: context.mineFile,
+        mineFailed: context.mineFailed,
+        noun: "text",
+      });
       return { kind: "status", text, phase, canEdit };
     };
 
     const send = (event: Parameters<typeof actor.send>[0]): Promise<void> =>
       Effect.runPromise(sendAndAwait(actor, event).pipe(Effect.ignore)).then(() => undefined);
 
-    /** Edits sent to the machine and not yet taken: the surface is ahead of the machine while any are. */
-    let pendingEdits = 0;
+    const pendingEdits = makePendingEdits();
     /** The text the machine held when the subscriber last looked: a redraw follows a change of it only. */
     let lastLocal = first;
 
     /** A picture or video becomes a file of the artifact. */
     const upload = (file: File): Effect.Effect<string | undefined> =>
-      Effect.gen(function* put() {
-        const video = file.type.startsWith("video/");
-        const dir = video ? "media/" : "img/";
-        const bytes = new Uint8Array(yield* Effect.tryPromise(() => file.arrayBuffer()));
-        const head = yield* bridge.info;
-        const baseAtRead = actor.getSnapshot().context.base;
-        const taken = new Set(
-          Array.from(head?.files ?? [], (path) => path.replace(/^project\//u, ""))
-            .filter((path) => path.startsWith(dir))
-            .map((path) => path.slice(dir.length)),
-        );
-        const name = dir + freeName(mediaName(file.name, video), taken);
-        // A new file never replaces another, so the head the page just read is the right base.
-        const written = yield* bridge.write(
-          { [`project/${name}`]: { base64: base64Of(bytes) } },
-          { base: head?.version ?? 0 },
-        );
-        if (
-          head !== undefined &&
-          head.version === baseAtRead &&
-          written.version === head.version + 1
-        ) {
-          // Only the picture moved the head: the document is as the page last saw it.
-          advance.to(written.version);
-        } else {
-          // Someone else committed before the picture did. Their text is unseen, so the base stays
-          // put and the next save meets a stale base; reading the head lets the machine adopt it.
-          yield* check;
-        }
-        return name;
-      }).pipe(Effect.orElseSucceed(() => undefined));
+      uploadMedia(
+        file,
+        bridge,
+        () => actor.getSnapshot().context.base,
+        (version) => advance.to(version),
+        () => check,
+      );
 
     /** The body the surface holds, as far as the machine knows. */
     const shown = { body: first };
@@ -204,10 +171,7 @@ export const startDocSession = (
       canEdit,
       edit: (html) => {
         shown.body = html;
-        pendingEdits += 1;
-        void send({ type: "EDIT", doc: html }).finally(() => {
-          pendingEdits -= 1;
-        });
+        pendingEdits.track(() => send({ type: "EDIT", doc: html }));
       },
       undo: () => {
         const seq = controller.seq();
@@ -226,11 +190,14 @@ export const startDocSession = (
     });
     /** Put the machine's document on the surface. Skipped when an edit came since `seq`. */
     function draw(seq?: number): void {
-      if (seq !== undefined && seq !== controller.seq()) {
-        return;
-      }
-      shown.body = actor.getSnapshot().context.local;
-      controller.replace(shown.body);
+      drawWhenCurrent(
+        seq,
+        () => controller.seq(),
+        () => {
+          shown.body = actor.getSnapshot().context.local;
+          controller.replace(shown.body);
+        },
+      );
     }
 
     controller.replace(first);
@@ -282,7 +249,7 @@ export const startDocSession = (
       const { context, value } = actor.getSnapshot();
       const localChanged = context.local !== lastLocal;
       lastLocal = context.local;
-      if (value === "idle" && pendingEdits === 0 && localChanged && context.local !== shown.body) {
+      if (value === "idle" && pendingEdits.none() && localChanged && context.local !== shown.body) {
         draw();
       }
     });

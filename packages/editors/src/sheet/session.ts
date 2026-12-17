@@ -7,6 +7,7 @@
  */
 import { Effect, Result, type Scope } from "effect";
 import { type DocBridge } from "../doc/bridge.ts";
+import { POLL } from "../session-core.ts";
 import { type SheetBridge } from "./bridge.ts";
 import { parseCsv, readStaticCsv, toCsv, writeStaticCsv } from "./csv.ts";
 import { evaluateSheet } from "./formula.ts";
@@ -84,7 +85,6 @@ export interface SessionOptions {
   readonly ids?: () => string;
 }
 
-const POLL = "4 seconds";
 const PAGE = "index.html";
 
 const TEXT: Readonly<Record<Phase, string>> = {

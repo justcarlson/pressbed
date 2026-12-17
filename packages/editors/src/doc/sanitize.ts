@@ -13,6 +13,7 @@
  * The HTML is parsed by `DOMParser`, which makes an inert document: nothing runs and nothing
  * loads while it is read.
  */
+import { copyCommonAttrs, safeHref, swappedTag, walkAllowlist } from "./allowlist.ts";
 import { embedButtonHtml } from "./dom.ts";
 import { isEmbedId, type EmbedService } from "./embed.ts";
 
@@ -21,21 +22,10 @@ const KEEP = new Set(
     " ",
   ),
 );
-const SWAP: Readonly<Record<string, string>> = {
-  STRONG: "B",
-  EM: "I",
-  STRIKE: "S",
-  DEL: "S",
-  H4: "H3",
-  H5: "H3",
-  H6: "H3",
-};
 /** Dropped with everything inside them. */
 const DROP =
   /^(SCRIPT|STYLE|META|LINK|TITLE|HEAD|BASE|IFRAME|OBJECT|EMBED|SVG|MATH|NOSCRIPT|TEMPLATE|BUTTON|INPUT|SELECT|TEXTAREA|PICTURE|SOURCE|TRACK|AUDIO|CANVAS|FORM|FRAME|FRAMESET|APPLET)$/iu;
 const BLOCK = "p,div,h1,h2,h3,h4,h5,h6,ul,ol,table,pre,blockquote,hr,figure";
-const SAFE_HREF = /^(https?|mailto):/iu;
-const NUMERIC_OR_DONE = /^(\d*|done)$/u;
 /** A file of this artifact: a picture or a video, by a plain relative path. */
 const MEDIA_PATH = /^(img|media)\/[A-Za-z0-9._/-]+$/u;
 const FIGURE_CLASSES = new Set([
@@ -63,9 +53,8 @@ const figureClasses = (figure: Element, extra: ReadonlyArray<string>): string =>
 
 /** The tag that a saved element becomes. An empty string unwraps it. */
 const tagFor = (element: Element): string => {
-  const swapped = SWAP[element.tagName] ?? element.tagName;
-  const tag = swapped === "DIV" && element.querySelector(BLOCK) === null ? "P" : swapped;
-  if (tag === "A" && !SAFE_HREF.test((element.getAttribute("href") ?? "").trim())) {
+  const tag = swappedTag(element, BLOCK);
+  if (tag === "A" && !safeHref(element)) {
     return "";
   }
   return KEEP.has(tag) ? tag : "";
@@ -133,15 +122,7 @@ const rebuild = (child: Element, tag: string): Element | undefined => {
     return mediaElement(child, tag);
   }
   const clean = child.ownerDocument.createElement(tag);
-  if (tag === "A") {
-    clean.setAttribute("href", (child.getAttribute("href") ?? "").trim());
-  }
-  for (const name of ["colspan", "rowspan", "data-todo"]) {
-    const value = child.getAttribute(name);
-    if (value !== null && NUMERIC_OR_DONE.test(value)) {
-      clean.setAttribute(name, value);
-    }
-  }
+  copyCommonAttrs(child, clean, tag);
   if (tag === "FIGURE") {
     clean.className = figureClasses(child, []);
     clean.append(...child.childNodes);
@@ -152,44 +133,28 @@ const rebuild = (child: Element, tag: string): Element | undefined => {
   return clean;
 };
 
-const walk = (node: Element): Element => {
-  // A snapshot: the loop removes and replaces children as it goes.
-  for (const child of Array.from(node.childNodes)) {
-    if (child.nodeType !== 1 && child.nodeType !== 3) {
-      child.remove();
-      continue;
-    }
-    if (!(child instanceof Element)) {
-      continue;
-    }
-    if (child.tagName === "FIGURE" && child.hasAttribute("data-embed")) {
-      const embed = embedFigure(child);
-      if (embed === undefined) {
-        child.remove();
-      } else {
-        child.replaceWith(embed);
-      }
-      continue;
-    }
-    if (DROP.test(child.tagName)) {
-      child.remove();
-      continue;
-    }
-    walk(child);
-    const tag = tagFor(child);
-    if (tag === "") {
-      child.replaceWith(...child.childNodes);
-      continue;
-    }
-    const clean = rebuild(child, tag);
-    if (clean === undefined) {
-      child.remove();
-    } else {
-      child.replaceWith(clean);
-    }
+/** A saved embed figure becomes its clean play button; anything else is left to the walk. */
+const special = (child: Element): boolean => {
+  if (child.tagName !== "FIGURE" || !child.hasAttribute("data-embed")) {
+    return false;
   }
-  return node;
+  const embed = embedFigure(child);
+  if (embed === undefined) {
+    child.remove();
+  } else {
+    child.replaceWith(embed);
+  }
+  return true;
 };
+
+const rules = {
+  drop: DROP,
+  special,
+  tagFor,
+  rebuild,
+};
+
+const walk = (node: Element): Element => walkAllowlist(node, rules);
 
 /** The document HTML for a saved document: only what a document holds. */
 export const sanitizeDocHtml = (html: string): string =>

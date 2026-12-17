@@ -6,16 +6,10 @@
  * `mailto:` address, so the result holds no script and no event handler.
  */
 
-const ESCAPES: Readonly<Record<string, string>> = {
-  "&": "&#38;",
-  "<": "&#60;",
-  ">": "&#62;",
-  '"': "&#34;",
-};
+import { escapeNumericHtml } from "../html.ts";
 
 /** Escape `&`, `<`, `>` and `"` as numeric references. */
-export const escapeHtml = (text: string): string =>
-  text.replace(/[&<>"]/gu, (char) => ESCAPES[char] ?? char);
+export const escapeHtml = escapeNumericHtml;
 
 /** `code`, **bold**, *italic* and [text](https://link) inside one line. */
 export const inlineMarkdown = (text: string): string =>

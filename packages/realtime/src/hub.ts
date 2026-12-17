@@ -181,6 +181,27 @@ export const makeHub = <E>(
         return undefined;
       });
 
+    /** Resolve and authorize the log rows one subscriber may see, in order. */
+    const collectRows = (
+      rows: ReadonlyArray<LogRow>,
+      artifact: string | undefined,
+      authorize: (event: RealtimeEvent, memo: Memo) => Effect.Effect<boolean>,
+      memo: Memo,
+    ): Effect.Effect<ReadonlyArray<WireEvent>> =>
+      Effect.gen(function* collect() {
+        const events: Array<WireEvent> = [];
+        for (const row of rows) {
+          if (artifact !== undefined && artifact !== row.draft_id) {
+            continue;
+          }
+          const event = yield* resolve(row);
+          if (event !== undefined && (yield* authorize(event, memo))) {
+            events.push(toWire(event));
+          }
+        }
+        return events;
+      });
+
     /** Deliver rows to the subscribers they concern. Each row resolves once. */
     const deliver = (rows: ReadonlyArray<LogRow>, memo: Memo) =>
       Effect.gen(function* deliverRows() {
@@ -314,14 +335,9 @@ export const makeHub = <E>(
           if (last === undefined) {
             break;
           }
-          for (const row of rows) {
-            if (subscriber.artifact !== undefined && subscriber.artifact !== row.draft_id) {
-              continue;
-            }
-            const event = yield* resolve(row);
-            if (event !== undefined && (yield* subscriber.authorize(event, memo))) {
-              subscriber.send(toWire(event));
-            }
+          const events = yield* collectRows(rows, subscriber.artifact, subscriber.authorize, memo);
+          for (const event of events) {
+            subscriber.send(event);
           }
           scanned += rows.length;
           from = Number(last.seq);
@@ -368,16 +384,7 @@ export const makeHub = <E>(
           };
         }
         const rows = page.value;
-        const events: Array<WireEvent> = [];
-        for (const row of rows) {
-          if (options.artifact !== undefined && options.artifact !== row.draft_id) {
-            continue;
-          }
-          const event = yield* resolve(row);
-          if (event !== undefined && (yield* options.authorize(event, memo))) {
-            events.push(toWire(event));
-          }
-        }
+        const events = yield* collectRows(rows, options.artifact, options.authorize, memo);
         const last = rows.at(-1);
         return {
           events,

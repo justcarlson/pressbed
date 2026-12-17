@@ -5,7 +5,14 @@
  * and a write that cannot be read as saved is a failed write.
  */
 import { Effect, Option, Predicate, Schema } from "effect";
-import { type Capability } from "../doc/bridge.ts";
+import {
+  ask as askShared,
+  canEditOf,
+  staleWith,
+  useCapability,
+  type Answer,
+  type Capability,
+} from "../bridge-core.ts";
 import { type Data } from "./model.ts";
 import { type Fetched, type Outcome } from "./queue.ts";
 
@@ -23,43 +30,19 @@ export interface SheetBridge {
   readonly remove: (path: string, ifMatch: number) => Effect.Effect<Outcome>;
 }
 
-/** What one call gave: a value, or the message of the rejection. */
-type Answer =
-  | { readonly kind: "value"; readonly value: unknown }
-  | { readonly kind: "error"; readonly message: string };
-
-/** The adapter boundary: a rejected call carries an untyped error, read here once. */
-const rejection = (error: unknown): string =>
-  // oxlint-disable-next-line executor/no-unknown-error-message -- the sandbox bridge rejects with a bare message
-  Predicate.hasProperty(error, "message") ? String(error.message) : "";
-
 /** Call one op of a capability. A missing op is an error answer, as the shell gives for an op it lacks. */
 const ask = (
   capability: Capability,
   op: string,
   args: ReadonlyArray<unknown>,
-): Effect.Effect<Answer> => {
-  const fn: unknown = Reflect.get(capability, op);
-  if (!Predicate.isFunction(fn)) {
-    return Effect.succeed<Answer>({ kind: "error", message: "unavailable" });
-  }
-  return Effect.tryPromise({
-    try: () => Promise.resolve(Reflect.apply(fn, capability, args)),
-    catch: rejection,
-  }).pipe(
-    Effect.map((value): Answer => ({ kind: "value", value })),
-    Effect.catch((message) => Effect.succeed<Answer>({ kind: "error", message })),
-  );
-};
+): Effect.Effect<Answer> => askShared(capability, op, args, "", "unavailable");
 
-const Me = Schema.Struct({ canEdit: Schema.Boolean });
 const Rev = Schema.Struct({ rev: Schema.Number });
 const Doc = Schema.Struct({ rev: Schema.Number, data: Schema.Unknown });
 const Wrapped = Schema.Struct({ doc: Doc });
 const Metas = Schema.Array(Schema.Struct({ path: Schema.String, rev: Schema.Number }));
 const Listing = Schema.Struct({ docs: Metas });
 
-const decodeMe = Schema.decodeUnknownOption(Me);
 const decodeRev = Schema.decodeUnknownOption(Rev);
 const decodeWrappedRev = Schema.decodeUnknownOption(Schema.Struct({ doc: Rev }));
 const decodeDoc = Schema.decodeUnknownOption(Doc);
@@ -72,8 +55,7 @@ const bodyOf = (data: unknown): Data =>
   Predicate.isObject(data) && !Array.isArray(data) ? data : {};
 
 /** The conflict message. Word-bounded, so a word that merely contains "base" is not a conflict. */
-const STALE =
-  /\b(?:conflict|409|stale)\b|\bbase\s+(?:moved|changed|mismatch|version)\b|artifact\s+(?:moved|changed)|\bat\s+revision\b/iu;
+const STALE = staleWith("\\bat\\s+revision\\b");
 const MISSING = /\bnot\s+found\b|\b404\b|\bno\s+such\b/iu;
 
 const readDoc = (value: unknown): Fetched => {
@@ -141,9 +123,7 @@ export const bridgeFrom = (db: Capability, user: Capability): SheetBridge => {
   return {
     me: ask(user, "me", []).pipe(
       Effect.map((answer) => ({
-        canEdit:
-          answer.kind === "value" &&
-          Option.match(decodeMe(answer.value), { onNone: () => false, onSome: (me) => me.canEdit }),
+        canEdit: answer.kind === "value" && canEditOf(answer.value),
       })),
     ),
     get,
@@ -174,13 +154,6 @@ export const bridgeFrom = (db: Capability, user: Capability): SheetBridge => {
 
 /** The bridge of the page it runs in. Without `window.pressbed`, every read is empty and nobody can edit. */
 export const windowBridge = (): SheetBridge => {
-  const pressbed: unknown = Reflect.get(globalThis, "pressbed");
-  const use = (cap: string): Capability => {
-    const fn: unknown = Predicate.isObject(pressbed) ? Reflect.get(pressbed, "use") : undefined;
-    const given: unknown = Predicate.isFunction(fn)
-      ? Reflect.apply(fn, pressbed, [cap])
-      : undefined;
-    return Predicate.isObject(given) ? given : {};
-  };
+  const use = useCapability;
   return bridgeFrom(use("db"), use("user"));
 };

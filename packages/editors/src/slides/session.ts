@@ -10,9 +10,23 @@
  * never forks the artifact.
  */
 import { createEffectActor, sendAndAwait } from "@xstate/effect";
-import { Effect, Predicate, type Scope } from "effect";
+import { Effect, type Scope } from "effect";
 import { type ArtifactInfo, type DocBridge, BridgeError } from "../doc/bridge.ts";
-import { makeArtifactEditorSyncMachine, type SaveOutcome, type SyncEnv } from "../sync-machine.ts";
+import {
+  POLL,
+  VERSION_EVENT,
+  drawWhenCurrent,
+  makePendingEdits,
+  phaseOf,
+  registerShot,
+  syncStatusText,
+} from "../session-core.ts";
+import {
+  makeArtifactEditorSyncMachine,
+  type SaveOutcome,
+  type SyncEnv,
+  type SyncPhase,
+} from "../sync-machine.ts";
 import {
   CANVAS_PATH,
   type Deck,
@@ -31,7 +45,8 @@ import {
 } from "./controller.ts";
 import { sanitizeSlideHtml } from "./sanitize.ts";
 
-export type SlidesPhase = "idle" | "debouncing" | "saving" | "conflict";
+export { VERSION_EVENT };
+export type SlidesPhase = SyncPhase;
 
 /** What the page learns about the deck. */
 export type SlidesFact =
@@ -49,14 +64,6 @@ export interface SlidesSession {
   /** Settle a conflict: keep the slides on the page, or take the ones in the artifact. */
   readonly resolve: (choice: "mine" | "theirs") => void;
 }
-
-/** How often the head of the artifact is checked when nothing tells the page it moved. */
-const POLL = "4 seconds";
-/** A page may announce a new version: `new CustomEvent("pressbed:version", { detail: { version } })`. */
-export const VERSION_EVENT = "pressbed:version";
-
-const phaseOf = (value: unknown): SlidesPhase =>
-  value === "debouncing" || value === "saving" || value === "conflict" ? value : "idle";
 
 /** The merge file: the slides of the user, in order, as one page. */
 const mineHtml = (body: string): string => {
@@ -165,25 +172,21 @@ export const startSlidesSession = (
       const phase = phaseOf(value);
       const text = gate.failed
         ? "The deck could not be read. View only."
-        : phase === "debouncing"
-          ? "Unsaved changes"
-          : phase === "saving"
-            ? "Saving…"
-            : phase === "conflict"
-              ? context.mineFile !== ""
-                ? `Saved elsewhere first. Your slides are in ${context.mineFile}.`
-                : context.mineFailed
-                  ? "Saved elsewhere first. Your slides are on this page only."
-                  : "Saved elsewhere first. Keeping your slides aside…"
-              : `${mayEdit() ? "Saved" : "View only"} · v${context.base}`;
+        : syncStatusText({
+            phase,
+            canEdit: mayEdit(),
+            base: context.base,
+            mineFile: context.mineFile,
+            mineFailed: context.mineFailed,
+            noun: "slides",
+          });
       return { kind: "status", text, phase, canEdit: mayEdit() };
     };
 
     const send = (event: Parameters<typeof actor.send>[0]): Promise<void> =>
       Effect.runPromise(sendAndAwait(actor, event).pipe(Effect.ignore)).then(() => undefined);
 
-    /** Edits sent to the machine and not yet taken: the surface is ahead of the machine while any are. */
-    let pendingEdits = 0;
+    const pendingEdits = makePendingEdits();
     /** The text the machine held when the subscriber last looked: a redraw follows a change of it only. */
     let lastLocal = actor.getSnapshot().context.local;
     /** The deck the surface shows, as one text. */
@@ -199,10 +202,7 @@ export const startSlidesSession = (
       deck: first,
       edit: (deck) => {
         shown.body = serializeDeck(deck);
-        pendingEdits += 1;
-        void send({ type: "EDIT", doc: shown.body }).finally(() => {
-          pendingEdits -= 1;
-        });
+        pendingEdits.track(() => send({ type: "EDIT", doc: shown.body }));
       },
       undo: () => {
         const seq = controller.seq();
@@ -218,15 +218,18 @@ export const startSlidesSession = (
 
     /** Put the machine's deck on the surface. Skipped when an edit came since `seq`. */
     function draw(seq?: number): void {
-      if (seq !== undefined && seq !== controller.seq()) {
-        return;
-      }
-      const { local } = actor.getSnapshot().context;
-      const deck = parseDeck(local);
-      if (deck !== undefined) {
-        shown.body = local;
-        controller.replace(deck);
-      }
+      drawWhenCurrent(
+        seq,
+        () => controller.seq(),
+        () => {
+          const { local } = actor.getSnapshot().context;
+          const deck = parseDeck(local);
+          if (deck !== undefined) {
+            shown.body = local;
+            controller.replace(deck);
+          }
+        },
+      );
     }
 
     // ---- what the artifact says
@@ -290,26 +293,20 @@ export const startSlidesSession = (
       const { context, value } = actor.getSnapshot();
       const localChanged = context.local !== lastLocal;
       lastLocal = context.local;
-      if (value === "idle" && pendingEdits === 0 && localChanged && context.local !== shown.body) {
+      if (value === "idle" && pendingEdits.none() && localChanged && context.local !== shown.body) {
         draw();
       }
     });
 
     // ---- the capture helper: one picture per slide
     yield* Effect.sync(() => {
-      const shot: unknown = Reflect.get(globalThis, "pressbedShot");
-      const register: unknown = Predicate.hasProperty(shot, "register") ? shot.register : undefined;
-      if (Predicate.isFunction(register)) {
-        Reflect.apply(register, shot, [
-          {
-            target: () => controller.target(),
-            slides: {
-              count: () => controller.count(),
-              show: (index: number) => controller.show(index),
-            },
-          },
-        ]);
-      }
+      registerShot({
+        target: () => controller.target(),
+        slides: {
+          count: () => controller.count(),
+          show: (index: number) => controller.show(index),
+        },
+      });
     });
 
     yield* Effect.addFinalizer(() =>

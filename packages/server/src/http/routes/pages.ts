@@ -37,6 +37,7 @@ import {
   themeOf,
   viewerProps,
 } from "../../ui/session.ts";
+import { galleryPage } from "../../artifacts/gallery/page.ts";
 import { artifactShellPage, renewFrameLease } from "../../artifacts/shell.ts";
 import { readControlBody } from "../body.ts";
 import type { Ctx, Early, Reply } from "../context.ts";
@@ -863,6 +864,9 @@ export const managementWeb = (
     const draftMatch = DASHBOARD_DRAFT_RE.exec(path);
     const keyMatch = KEY_REVOKE_RE.exec(path);
     const publicMatch = DASHBOARD_PUBLIC_SHARE_RE.exec(path);
+    if (path === "/artifacts" || path === "/artifacts/") {
+      return method === "GET" ? yield* galleryPage(ctx) : notFoundReply(ctx);
+    }
     if (
       !KNOWN_PATHS.has(path) &&
       draftMatch === null &&

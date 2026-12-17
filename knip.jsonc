@@ -23,6 +23,7 @@
         "src/artifacts/rt.ts",
         "src/artifacts/shot.ts",
         "src/artifacts/shell-bridge.ts",
+        "src/artifacts/gallery/entry.ts",
         "src/artifacts/build.ts",
         "../editors/src/doc/entry.ts",
         "../editors/src/sheet/entry.ts",

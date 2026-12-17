@@ -77,6 +77,9 @@ export const artifactAsset = (name: string): ArtifactAsset | undefined =>
 /** The Artifact Shell script (`artifact.js`). The shell page inlines it. It is never a `/_/` file. */
 export const shellScript = (): Uint8Array | undefined => assets.get("artifact.js")?.bytes;
 
+/** The gallery script (`gallery.js`). `/artifacts` inlines it. It is never a `/_/` file. */
+export const galleryScript = (): Uint8Array | undefined => assets.get("gallery.js")?.bytes;
+
 /** The hashed path of a typed editor bundle, such as `types/doc.0123abcd.js`. */
 export const typedBundlePath = (type: string): string | undefined => {
   for (const name of assets.keys()) {

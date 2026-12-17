@@ -76,6 +76,7 @@ export const buildArtifactFiles = (): Map<string, Uint8Array> => {
   files.set("rt.js", bundleEntry("rt.ts"));
   files.set("shot.js", bundleEntry("shot.ts"));
   files.set("artifact.js", bundleEntry("shell-bridge.ts"));
+  files.set("gallery.js", bundleEntry("gallery/entry.ts"));
   files.set("kit.css", encoder.encode(KIT_CSS));
   files.set(
     "hanken.woff2",

@@ -1029,21 +1029,22 @@ describe("e2e suite 5: doc and sheet editors", () => {
             until("the imported rows to save", async () => {
               const rows = await Effect.runPromise(rowDocs(site, id));
               const metas = await Effect.runPromise(api(site.server, `/api/a/${id}/d/meta/sheet`));
+              const dumped = JSON.stringify(rows);
               return Object.keys(rows).length === 2 &&
-                (metas.body["doc"].data["cols"] as ReadonlyArray<string>).length === 2
+                (metas.body["doc"].data["cols"] as ReadonlyArray<string>).length === 2 &&
+                dumped.includes("Ticket") &&
+                dumped.includes("12.5")
                 ? true
                 : undefined;
             }),
           );
 
-          // A checkpoint writes the sheet into the page, and the site export carries it.
+          // A checkpoint writes `project/sheet.csv`, and the site export carries it.
           yield* Effect.promise(async () => {
             await press("checkpoint");
             await frame.waitForFunction(
               () =>
-                /checkpoint was not saved/u.test(
-                  document.querySelector("#status")?.textContent ?? "",
-                ),
+                /Checkpoint saved\./u.test(document.querySelector("#status")?.textContent ?? ""),
               undefined,
               { timeout: 20_000 },
             );
@@ -1051,14 +1052,17 @@ describe("e2e suite 5: doc and sheet editors", () => {
           const archive = yield* send(site.server, `/f/${id}/archive`, { accept: "*/*" });
           assert.strictEqual(archive.status, 200);
           const zip = Result.getOrThrow(readZip(archive.bytes));
-          // The typed bundle is not part of the export: the page, the reader and the headers are.
+          // The typed bundle is not part of the export: the page, the checkpoint CSV, the reader and the headers are.
           assert.deepEqual(zip.map((file) => file.path).sort(), [
             "_headers",
             "index.html",
+            "project/sheet.csv",
             "reader.html",
           ]);
           const textOf = (path: string) =>
             new TextDecoder().decode(zip.find((file) => file.path === path)?.bytes);
+          assert.include(textOf("project/sheet.csv"), "Ticket");
+          assert.include(textOf("project/sheet.csv"), "12.5");
           assert.match(
             textOf("index.html"),
             /^<!doctype html>\n<html lang="en">\n<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; /u,

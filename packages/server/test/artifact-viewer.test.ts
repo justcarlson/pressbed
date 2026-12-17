@@ -15,6 +15,7 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { Context, Effect, Layer } from "effect";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -438,13 +439,146 @@ describe("the bridge ops of a reader without write rights", () => {
       assert.deepEqual(sent, []);
     }),
   );
+
+  it.effect("blocks private prefixes and filters private rows from db.list", () =>
+    Effect.promise(async () => {
+      const sent: Array<string> = [];
+      const transport = (url: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const href = String(url);
+        sent.push(`${init?.method ?? "GET"} ${href}`);
+        if (href.startsWith("/api/a/abc123/d?")) {
+          return Promise.resolve(
+            Response.json({
+              docs: [
+                { path: "rows/1", rev: 1 },
+                { path: "_chats/s1", rev: 1 },
+                { path: "_comments/c1", rev: 1 },
+                { path: "users/other@example.test/view", rev: 1 },
+                { path: "users/reader@example.test/view", rev: 1 },
+              ],
+            }),
+          );
+        }
+        return Promise.resolve(Response.json({ doc: { path: href, rev: 1, data: { ok: true } } }));
+      };
+      const ops = makeOps({
+        api: makeApi({ ref: "abc123", transport }),
+        me: "reader@example.test",
+        caps: {
+          role: "owner",
+          canEdit: true,
+          canComment: true,
+          canInteract: true,
+          isOwner: true,
+        },
+        hooks: {
+          toast: () => undefined,
+          resize: () => undefined,
+          openLink: () => undefined,
+          shot: () => Promise.resolve({ ok: false, error: "no frame" }),
+          picked: () => undefined,
+          live: () => undefined,
+          follow: () => undefined,
+        },
+      });
+      for (const bad of ["_chats/", "_", "_comments/", "users/", "users/other@example.test/"]) {
+        const answer = await ops.handle("db.list", [bad]);
+        assert.deepEqual(answer, { ok: false, error: "private path" }, bad);
+      }
+      assert.deepEqual(sent, []);
+
+      const listed = await ops.handle("db.list", [""]);
+      assert.isTrue(listed.ok);
+      const docs = (listed.value as { docs: ReadonlyArray<{ path: string }> }).docs;
+      assert.deepEqual(
+        docs.map((doc) => doc.path),
+        ["rows/1", "users/reader@example.test/view"],
+      );
+      assert.isFalse(sent.some((line) => line.includes("_chats") || line.includes("_comments")));
+      assert.isFalse(sent.some((line) => line.includes("other%40example.test")));
+    }),
+  );
+
+  it.effect("sends the pinned version on artifact.read and reports it in artifact.info", () =>
+    Effect.promise(async () => {
+      const sent: Array<string> = [];
+      const transport = (url: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const href = String(url);
+        sent.push(`${init?.method ?? "GET"} ${href}`);
+        if (href === "/api/a/abc123") {
+          return Promise.resolve(
+            Response.json({
+              artifact: { id: "abc123", title: "Doc", type: "doc", head: 3, role: "owner" },
+            }),
+          );
+        }
+        if (href === "/api/a/abc123/v") {
+          return Promise.resolve(
+            Response.json({
+              head: 3,
+              versions: [
+                { n: 1, files: { "project/doc.html": "sha-v1" } },
+                {
+                  n: 3,
+                  files: { "project/doc.html": "sha-v3", "project/extra.html": "sha-extra" },
+                },
+              ],
+            }),
+          );
+        }
+        return Promise.resolve(Response.json({ content: "<p>v1 body</p>" }));
+      };
+      const ops = makeOps({
+        api: makeApi({ ref: "abc123", transport }),
+        me: "reader@example.test",
+        pinned: 1,
+        caps: VIEWER,
+        hooks: {
+          toast: () => undefined,
+          resize: () => undefined,
+          openLink: () => undefined,
+          shot: () => Promise.resolve({ ok: false, error: "no frame" }),
+          picked: () => undefined,
+          live: () => undefined,
+          follow: () => undefined,
+        },
+      });
+      const info = await ops.handle("artifact.info", []);
+      assert.isTrue(info.ok);
+      assert.strictEqual((info.value as { version: number }).version, 1);
+      assert.deepEqual((info.value as { files: ReadonlyArray<string> }).files, [
+        "project/doc.html",
+      ]);
+
+      const read = await ops.handle("artifact.read", ["project/doc.html"]);
+      assert.deepEqual(read, { ok: true, value: "<p>v1 body</p>" });
+      assert.include(sent, "GET /api/a/abc123/f/project/doc.html?version=1");
+    }),
+  );
 });
 
 // --- Chromium ----------------------------------------------------------------------------------
 
-const CHROMIUM = process.env["PRESSBED_CHROMIUM"] ?? "/usr/bin/chromium";
+const findChromium = (): string => {
+  const explicit = process.env["PRESSBED_CHROMIUM"];
+  if (explicit !== undefined && explicit !== "" && existsSync(explicit)) {
+    return explicit;
+  }
+  for (const name of ["chromium", "chromium-browser", "google-chrome", "google-chrome-stable"]) {
+    const probe = spawnSync("which", [name], { encoding: "utf8" });
+    const found = probe.stdout.trim();
+    if (probe.status === 0 && found !== "" && existsSync(found)) {
+      return found;
+    }
+  }
+  if (existsSync("/usr/bin/chromium")) {
+    return "/usr/bin/chromium";
+  }
+  return "/usr/bin/chromium";
+};
+
+const CHROMIUM = findChromium();
 const SHOTS = process.env["PRESSBED_VIEWER_SHOTS"] ?? join(tmpdir(), "pressbed-viewer-audit");
-const HAVE_CHROMIUM = existsSync(CHROMIUM);
 
 class Chrome extends Context.Service<Chrome, Browser>()("pressbed/test/Chrome") {}
 
@@ -710,7 +844,7 @@ const saveShot = async (page: Page, name: string): Promise<void> => {
 
 const LONG = { timeout: 120_000 } as const;
 
-describe.skipIf(!HAVE_CHROMIUM)("the viewer in Chromium", () => {
+describe("the viewer in Chromium", () => {
   it.layer(Layer.mergeAll(serverLayer({ args: SITE_ARGS }), chromeLayer))("T-VIEWER-UI", (it) => {
     for (const [width, height] of VIEWPORTS) {
       it.effect(

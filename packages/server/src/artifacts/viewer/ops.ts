@@ -50,6 +50,7 @@ export interface OpsDeps {
   readonly me: string;
   readonly caps: Caps;
   readonly hooks: Hooks;
+  readonly pinned?: number;
 }
 
 const fail = (error: string): Answer => ({ ok: false, error });
@@ -103,10 +104,40 @@ export interface Ops {
   readonly handle: (op: string, args: ReadonlyArray<unknown>) => Promise<Answer>;
 }
 
+const listPrefixError = (prefix: string, me: string): string | undefined => {
+  if (prefix === "") {
+    return undefined;
+  }
+  const trimmed = prefix.endsWith("/") ? prefix.slice(0, -1) : prefix;
+  if (trimmed === "" || trimmed.length > 512) {
+    return "bad path";
+  }
+  const segments = trimmed.split("/");
+  if (segments.some((part) => part === "" || part === "." || part === "..")) {
+    return "bad path";
+  }
+  const first = segments[0] ?? "";
+  if (first.startsWith("_")) {
+    return "private path";
+  }
+  if (first.startsWith(".")) {
+    return "bad path";
+  }
+  if (first === "users" && (segments.length < 2 || segments[1] !== me)) {
+    return "private path";
+  }
+  return undefined;
+};
+
 export const makeOps = (deps: OpsDeps): Ops => {
   const { api, me, caps, hooks } = deps;
+  const pinned = deps.pinned ?? 0;
 
   const readDoc = async (path: string): Promise<Answer> => {
+    const refused = docPathError(path, me);
+    if (refused !== undefined) {
+      return fail(refused);
+    }
     const suffix = api.pathOf("d", path);
     if (suffix === undefined) {
       return fail("bad path");
@@ -121,8 +152,9 @@ export const makeOps = (deps: OpsDeps): Ops => {
 
   const list = async (prefix: unknown, option: unknown): Promise<Answer> => {
     const text = textOf(prefix) ?? "";
-    if (text !== "" && (text.length > 512 || text.split("/").some((part) => part === ".."))) {
-      return fail("bad path");
+    const refused = listPrefixError(text, me);
+    if (refused !== undefined) {
+      return fail(refused);
     }
     const reply = await api.get("/d", {
       query: { prefix: text, limit: numberOf(field(option, "limit")) },
@@ -131,7 +163,9 @@ export const makeOps = (deps: OpsDeps): Ops => {
       return failed(reply);
     }
     const rows = field(reply.body, "docs");
-    const metas = Array.isArray(rows) ? rows.filter(isRecord) : [];
+    const metas = Array.isArray(rows)
+      ? rows.filter(isRecord).filter((meta) => docPathError(textOf(meta["path"]), me) === undefined)
+      : [];
     const wantData = field(option, "data") !== false && metas.length <= MAX_LIST_WITH_DATA;
     if (!wantData) {
       return done({ docs: metas });
@@ -183,16 +217,17 @@ export const makeOps = (deps: OpsDeps): Ops => {
     }
     const view = field(artifact.body, "artifact");
     const head = headOf(versions) ?? numberOf(field(view, "head")) ?? 1;
+    const target = pinned > 0 ? pinned : head;
     const rows = field(versions.body, "versions");
-    const last = Array.isArray(rows)
-      ? (rows as ReadonlyArray<unknown>).find((row) => numberOf(field(row, "n")) === head)
+    const chosen = Array.isArray(rows)
+      ? (rows as ReadonlyArray<unknown>).find((row) => numberOf(field(row, "n")) === target)
       : undefined;
-    const files = field(last, "files");
+    const files = field(chosen, "files");
     return done({
       id: textOf(field(view, "id")),
       title: textOf(field(view, "title")) ?? "",
       type: textOf(field(view, "type")),
-      version: head,
+      version: target,
       versions: Array.isArray(rows) ? rows.length : 1,
       role: textOf(field(view, "role")),
       files: isRecord(files) ? Object.keys(files) : [],
@@ -204,7 +239,7 @@ export const makeOps = (deps: OpsDeps): Ops => {
     if (suffix === undefined) {
       return fail("bad path");
     }
-    const reply = await api.get(suffix);
+    const reply = await api.get(suffix, pinned > 0 ? { query: { version: pinned } } : undefined);
     if (!reply.ok) {
       return failed(reply);
     }

@@ -103,6 +103,7 @@ export const startController = (options: ControllerOptions): Controller => {
   const ops = makeOps({
     api,
     me: options.me,
+    pinned: props.pinned,
     caps: {
       role: props.role,
       canEdit: props.canEdit && !pinnedView,

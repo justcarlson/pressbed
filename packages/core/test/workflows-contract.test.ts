@@ -21,6 +21,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
+import vitestConfig from "../../../vitest.config.ts";
 
 const CHECKOUT = join(import.meta.dirname, "..", "..", "..");
 const WORKFLOWS = join(CHECKOUT, ".github", "workflows");
@@ -332,6 +333,7 @@ const gateResults = (
   const results: Results = {
     lint: { result: "success", outputs },
     node: { result: "success" },
+    browser: { result: "success" },
     ...Object.fromEntries(
       Object.entries(SCOPED_JOBS).map(([name, key]) => [
         name,
@@ -350,21 +352,43 @@ const BAD_RESULTS = ["failure", "cancelled", "skipped"] as const;
 describe("ci.yml", () => {
   quiet("requires every lane in the one gate", () => {
     const jobs = CI.jobs;
-    assert.deepStrictEqual(Object.keys(jobs).sort(), ["container", "lint", "node", "quality-gate"]);
+    assert.deepStrictEqual(Object.keys(jobs).sort(), [
+      "browser",
+      "container",
+      "lint",
+      "node",
+      "quality-gate",
+    ]);
     const gate = job(CI, "quality-gate");
-    assert.deepStrictEqual([...needs(gate)].sort(), ["container", "lint", "node"]);
+    assert.deepStrictEqual([...needs(gate)].sort(), ["browser", "container", "lint", "node"]);
     assert.strictEqual(gate.if, "always()");
     for (const [name, key] of Object.entries(SCOPED_JOBS)) {
       assert.deepStrictEqual(needs(job(CI, name)), ["lint"]);
       assert.strictEqual(job(CI, name).if, `needs.lint.outputs.${key} == 'true'`);
     }
-    for (const name of ["lint", "node"]) assert.notProperty(job(CI, name), "if");
+    for (const name of ["lint", "node", "browser"]) assert.notProperty(job(CI, name), "if");
     for (const name of Object.keys(jobs)) {
       assert.notProperty(job(CI, name), "continue-on-error");
       for (const step of steps(job(CI, name))) {
         assert.notProperty(step, "continue-on-error", name);
       }
     }
+    const configuredProjects = (vitestConfig.test?.projects ?? [])
+      .map((entry) =>
+        typeof entry === "object" && entry !== null && "test" in entry
+          ? String((entry.test as { readonly name?: string } | undefined)?.name ?? "")
+          : "",
+      )
+      .filter((name) => name !== "")
+      .sort();
+    const ciProjects = [
+      ...`${commands(job(CI, "node"))}\n${commands(job(CI, "browser"))}`.matchAll(
+        /--project\s+([\w-]+)/g,
+      ),
+    ]
+      .map((match) => match[1] ?? "")
+      .sort();
+    assert.deepStrictEqual(ciProjects, configuredProjects);
   });
 
   quiet("passes a full run and a fully scoped run", () => {
@@ -373,7 +397,7 @@ describe("ci.yml", () => {
     assert.strictEqual(runGate(gateResults(scopedOut)).status, 0);
   });
 
-  for (const name of ["lint", "node"]) {
+  for (const name of ["lint", "node", "browser"]) {
     for (const result of BAD_RESULTS) {
       quiet(`fails the gate when ${name} is ${result}`, () => {
         assert.notStrictEqual(runGate(gateResults({}, { [name]: result })).status, 0);

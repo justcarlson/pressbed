@@ -99,8 +99,8 @@ export const catalog = (): Catalog => {
   return cached;
 };
 
-/** Used by the base and density layers. */
-export const BASE_SLOTS: ReadonlyArray<string> = ["prose", "device-screen", "kbd-hint"];
+/** Used by the base and density layers, plus the reserved viz figure slot. */
+export const BASE_SLOTS: ReadonlyArray<string> = ["prose", "device-screen", "kbd-hint", "viz"];
 
 /** Return every data-slot value that the catalog knows, subslots and base slots included. */
 export const knownSlots = (): ReadonlySet<string> => {

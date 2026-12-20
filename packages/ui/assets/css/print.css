@@ -1,0 +1,13 @@
+/* tp.print: print defaults, unsticking sticky rails and overflow clipping. */
+/* @chunk print when=always */
+@layer tp.print {
+  @media print {
+    :root { color-scheme: light; }
+    :root, body { background: #fff; color: #000; }
+    body { padding: 0; }
+    :where(a) { color: inherit; }
+    pre { white-space: pre-wrap; overflow: visible; }
+    [data-slot="kbd-hint"] { display: none; }
+    :where(nav, aside, header, [data-slot="toc"], [data-slot="rail"]) { position: static; max-height: none; overflow: visible; }
+  }
+}

@@ -9,6 +9,7 @@ export const defaultMaxWorkers = (cores: number): number =>
   Math.min(6, Math.max(1, Math.floor(cores)));
 
 const SINGLE_TAB_BROWSER_TESTS = [
+  "packages/cli/test/worker.test.ts",
   "packages/server/test/artifact-viewer.test.ts",
   "packages/server/test/e2e-canvi/artifact-api-and-cli.test.ts",
   "packages/server/test/e2e-canvi/editors-design-slides-wb.test.ts",
@@ -16,15 +17,16 @@ const SINGLE_TAB_BROWSER_TESTS = [
   "packages/server/test/e2e-canvi/sandbox-and-auth.test.ts",
 ];
 
-const GALLERY_BROWSER_TEST = "packages/server/test/e2e-canvi/gallery-and-viewer.test.ts";
+const AUDIT_BROWSER_TESTS = [
+  "packages/server/test/e2e-canvi/gallery-and-viewer.test.ts",
+  "packages/evals-ui/test/docs-matrix.test.ts",
+];
 const REALTIME_BROWSER_TEST = "packages/server/test/e2e-canvi/realtime-and-collab.test.ts";
-const DOCS_MATRIX_BROWSER_TEST = "packages/evals-ui/test/docs-matrix.test.ts";
 
 const ALL_BROWSER_TESTS = [
   ...SINGLE_TAB_BROWSER_TESTS,
-  GALLERY_BROWSER_TEST,
+  ...AUDIT_BROWSER_TESTS,
   REALTIME_BROWSER_TEST,
-  DOCS_MATRIX_BROWSER_TEST,
 ];
 
 // Keep Chromium suites isolated from fast Node/workerd tests and from each other's multi-tab
@@ -49,8 +51,8 @@ export default defineConfig({
       },
       {
         test: {
-          name: "browser-gallery",
-          include: [GALLERY_BROWSER_TEST],
+          name: "browser-audit",
+          include: AUDIT_BROWSER_TESTS,
           sequence: { groupOrder: 2 },
         },
       },
@@ -59,13 +61,6 @@ export default defineConfig({
           name: "browser-realtime",
           include: [REALTIME_BROWSER_TEST],
           sequence: { groupOrder: 3 },
-        },
-      },
-      {
-        test: {
-          name: "browser-docs-matrix",
-          include: [DOCS_MATRIX_BROWSER_TEST],
-          sequence: { groupOrder: 4 },
         },
       },
     ],

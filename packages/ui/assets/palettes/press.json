@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 2,
+  "id": "press",
+  "version": 1,
+  "kind": "designer",
+  "name": "Press",
+  "description": "Oxblood accents on warm newsprint or soft charcoal.",
+  "variants": {
+    "light": "Newsprint",
+    "dark": "Charcoal"
+  },
+  "source": {
+    "url": "https://github.com/justcarlson/pressbed",
+    "revision": "original",
+    "license": "MIT",
+    "licenseFile": "licenses/tailplan.txt"
+  },
+  "radius": "0px",
+  "line": "solid",
+  "viz": "tol-muted",
+  "accentName": "oxblood",
+  "modes": {
+    "light": {
+      "background": "#faf9f6",
+      "foreground": "#141413",
+      "card": "#fffefa",
+      "muted": "#efede7",
+      "muted-foreground": "#5b554e",
+      "border": "#dcd7ce",
+      "border-strong": "#aaa297",
+      "code-background": "#f0eee8",
+      "code-foreground": "#302b26",
+      "accent": "#9e2a2b",
+      "destructive": "#a33222",
+      "warning": "#805213",
+      "success": "#3b622f",
+      "info": "#345a7a"
+    },
+    "dark": {
+      "background": "#151412",
+      "foreground": "#eae6dd",
+      "card": "#201e1b",
+      "muted": "#2c2925",
+      "muted-foreground": "#bcb4a8",
+      "border": "#3e3a34",
+      "border-strong": "#726a5e",
+      "code-background": "#25231f",
+      "code-foreground": "#eae6dd",
+      "accent": "#e07a7a",
+      "destructive": "#f08c76",
+      "warning": "#e7b568",
+      "success": "#a6c78a",
+      "info": "#91bada"
+    }
+  }
+}

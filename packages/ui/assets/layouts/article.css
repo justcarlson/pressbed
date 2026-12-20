@@ -1,0 +1,133 @@
+/* @chunk article when=meta:archetype=article */
+@layer tp.layouts {
+  body {
+    --article-section: clamp(3rem, 6vw, 4.5rem);
+    padding-block-start: clamp(3rem, 7vw, 6rem);
+    padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px));
+    padding-bottom: var(--safe-bottom);
+  }
+  :where(main, body > article, [data-layout="article"]) {
+    inline-size: min(100%, var(--measure));
+    margin-inline: auto;
+  }
+  :where(main, article, section, header, figure, [data-part], [data-slot="viz"]) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  :where(p, ul, ol) { margin-block: 0 var(--space); }
+
+  :where(header[data-part="cover"], header[data-slot="doc-header"], article > header, main > header) {
+    display: block;
+    margin-block: 0 calc(2 * var(--space));
+    padding: 0;
+    border: 0;
+  }
+  :where([data-part="folio"], [data-part="byline"], [data-slot="doc-meta"]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+  }
+  :where([data-part="folio"]) { margin-block: 0 calc(2 * var(--space)); }
+  :where(h1, [data-slot="doc-title"]) {
+    margin: 0;
+    font-size: var(--pack-title-size, clamp(2.05rem, 4.4vw, 3.25rem));
+    line-height: var(--heading-leading);
+    color: var(--foreground);
+  }
+  :where(h1, [data-slot="doc-title"]) :where(span, em, strong, a) { color: inherit; font-weight: inherit; }
+  :where(header > h1 + p, [data-part="lead"], [data-slot="doc-subtitle"]) {
+    margin-block: var(--space) 0;
+    font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.55rem);
+    line-height: 1.4;
+    text-wrap: pretty;
+    color: var(--foreground);
+  }
+  :where([data-part="byline"], [data-slot="doc-meta"]) { margin-block: calc(1.25 * var(--space)) 0; }
+  :where(h1 + :not([data-part], [data-slot])) { margin-block-start: var(--space); }
+  :where([data-part="body"], [data-slot="prose"]) { margin-inline: auto; }
+  :where(section + section, h2:not(:first-child), [data-part="sources"], [data-slot="sources"]) {
+    margin-block-start: var(--article-section);
+  }
+  :where(h2, h3) { margin-block-end: 0.5em; }
+  :where(section, [data-part="body"], [data-slot="prose"]) > :first-child { margin-block-start: 0; }
+  :where(blockquote) {
+    border: 0;
+    padding-inline: clamp(1rem, 5%, 2.5rem);
+    margin-block: calc(1.75 * var(--space));
+  }
+  :where(figure, [data-slot="viz"]) { margin-block: calc(2 * var(--space)); margin-inline: 0; }
+  :where([data-part="sources"]) { font: 0.9375rem/1.5 var(--font-sans); }
+
+  /* The prose and block layers also style these slots in legacy documents. */
+  :where(hr, table, tr, th, td, [data-slot="table-wrap"], [data-slot="separator"], [data-slot="kv"] > div,
+         [data-slot="callout"], [data-slot="verdict"], [data-slot="decision"], [data-slot="signoff"], [data-slot="claim"],
+         [data-slot="stat-strip"], [data-slot="stat"], [data-slot="chart"], [data-slot="viz"]) {
+    border: 0;
+    background: none;
+  }
+  :where(th, td) { padding-block: var(--pack-cell-space, 0.75em); }
+  :where(th, td):first-child { padding-inline-start: 0; }
+  :where(th, td):last-child { padding-inline-end: 0; }
+  :where(th, td)[data-align="end"] { text-align: end; }
+  :where([data-slot="callout"], [data-slot="verdict"], [data-slot="stat"], [data-slot="chart"]) { padding: 0; }
+  :where([data-slot="stat-strip"]) { gap: 2rem; overflow: visible; }
+  :where([data-slot="decision"], [data-slot="source"])::before { background: none; border: 0; color: var(--muted-foreground); }
+
+  :where(nav) { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
+  :where(a[href]:not([data-slot], :hover, :focus-visible)) { color: inherit; }
+  :where(nav a[href], :is(main, article, section, header, footer, div) > a[href],
+         [data-part="sources"] li > a[href], a[data-slot="source-title"]) {
+    display: inline-flex;
+    align-items: center;
+    max-inline-size: 100%;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+  :where(button, summary, input, select, textarea, [role="button"]) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+
+  /* Place the text on a shared track so ch is measured in the body face. */
+  @media (min-width: 1024px) {
+    :where(main, body > article, main > article, [data-layout="article"], [data-part="body"], [data-slot="prose"]) {
+      display: grid;
+      inline-size: min(100%, 54rem);
+      max-inline-size: none;
+      grid-template-columns: minmax(0, 1fr) min(100%, var(--measure)) minmax(0, 1fr);
+      & > * { grid-column: 2; }
+      & > :where(article, [data-layout="article"], [data-part="body"], [data-slot="prose"], figure, [data-slot="viz"]) { grid-column: 1 / -1; }
+    }
+  }
+  @media (max-width: 700px) {
+    body { padding-block-start: 2.5rem; }
+    :where([data-part="folio"]) { margin-block-end: 1.5rem; }
+    :where([data-slot="table"]:has(td[data-label]):not([data-slot="table-wrap"] *)) {
+      & > caption { display: block; }
+      & tr { padding: 0; }
+      & td { padding-block: 0.4em; }
+      & td::before { text-align: start; }
+    }
+  }
+  @media (max-width: 480px) {
+    body { padding-block-start: 2rem; }
+    :where([data-part="byline"]) { justify-content: start; gap: 0.25rem 1rem; }
+  }
+  @media (max-height: 480px) {
+    body { --article-section: 2rem; padding-block-start: 1.25rem; }
+    :where([data-part="folio"], header[data-part="cover"], header[data-slot="doc-header"]) { margin-block-end: 1rem; }
+  }
+  @media print {
+    body { --article-section: 1.5rem; padding: 0; font-size: 11pt; line-height: 1.45; }
+    :where(main, article, [data-layout="article"], [data-part="body"], [data-slot="prose"]) { display: block; inline-size: auto; max-inline-size: none; }
+    :where(h1, [data-slot="doc-title"]) { font-size: 28pt; }
+    :where(header, h1, h2, h3) { break-after: avoid; }
+    :where(figure, [data-slot="viz"], blockquote, tr) { break-inside: avoid; }
+    :where([data-slot="table-wrap"]) { overflow: visible; max-height: none; }
+    :where([data-slot="table-wrap"] table) { min-width: 0; }
+    :where(thead) { display: table-header-group; }
+    :where(a[href]) { min-block-size: 0; min-inline-size: 0; }
+  }
+}

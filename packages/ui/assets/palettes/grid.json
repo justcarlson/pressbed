@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 2,
+  "id": "grid",
+  "version": 1,
+  "kind": "designer",
+  "name": "Grid",
+  "description": "Cobalt accents on pure white or matte black.",
+  "variants": {
+    "light": "White",
+    "dark": "Matte black"
+  },
+  "source": {
+    "url": "https://github.com/justcarlson/pressbed",
+    "revision": "original",
+    "license": "MIT",
+    "licenseFile": "licenses/tailplan.txt"
+  },
+  "radius": "0px",
+  "line": "solid",
+  "viz": "okabe-ito",
+  "accentName": "cobalt",
+  "modes": {
+    "light": {
+      "background": "#ffffff",
+      "foreground": "#09090b",
+      "card": "#fafafa",
+      "muted": "#f4f4f5",
+      "muted-foreground": "#52525b",
+      "border": "#e4e4e7",
+      "border-strong": "#a1a1aa",
+      "code-background": "#f4f4f5",
+      "code-foreground": "#18181b",
+      "accent": "#1d4ed8",
+      "destructive": "#b4232b",
+      "warning": "#875000",
+      "success": "#07633f",
+      "info": "#075d91"
+    },
+    "dark": {
+      "background": "#0a0a0a",
+      "foreground": "#fafafa",
+      "card": "#171717",
+      "muted": "#262626",
+      "muted-foreground": "#b4b4bc",
+      "border": "#353535",
+      "border-strong": "#707078",
+      "code-background": "#1c1c1e",
+      "code-foreground": "#f4f4f5",
+      "accent": "#78b2ff",
+      "destructive": "#ff8989",
+      "warning": "#ffc45c",
+      "success": "#5cd6a4",
+      "info": "#70ceff"
+    }
+  }
+}

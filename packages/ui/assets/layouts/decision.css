@@ -1,0 +1,212 @@
+/* @chunk decision when=meta:archetype=decision */
+@layer tp.layouts {
+  body {
+    --decision-gap: clamp(2rem, 4vw, 3rem);
+    --decision-section: clamp(3rem, 6vw, 4.5rem);
+    padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px));
+    padding-bottom: var(--safe-bottom);
+  }
+  :where(main, [data-layout="decision"]) {
+    container: decision / inline-size;
+    inline-size: min(100%, 70rem);
+    margin-inline: auto;
+  }
+  :where(header, nav, article, section, aside, div, figure, dl, dt, dd, [data-part], [data-slot="viz"]) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  :where(h1, h2, h3, dl, dd, p) { margin: 0; }
+  :where(p + p, h1 + p, h2 + p, h3 + p) { margin-block-start: 0.75em; }
+
+  :where(header[data-part="cover"], header[data-slot="doc-header"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    grid-template-rows: min-content min-content 1fr;
+    align-items: start;
+    gap: 0 var(--decision-gap);
+    margin: 0;
+    padding-block: clamp(2.25rem, 5.4vw, 4.5rem) clamp(1.75rem, 3.6vw, 2.75rem);
+    border: 0;
+
+    /* A title and lead can sit directly in the cover or share a wrapper. */
+    & > * { grid-column: 1; }
+    & > :where([data-part="control"], :has([data-part="control"])) {
+      grid-column: 2;
+      grid-row: 1 / -1;
+    }
+  }
+  :where(h1, [data-slot="doc-title"]) {
+    font-size: var(--pack-title-size, clamp(2.1rem, 4.6vw, 3.4rem));
+    color: var(--foreground);
+    line-height: var(--heading-leading);
+  }
+  :where(h1, [data-slot="doc-title"]) :where(span, em, strong, a) { color: inherit; font-weight: inherit; }
+  :where([data-part="lead"], [data-slot="doc-subtitle"]) {
+    max-inline-size: 54ch;
+    margin-block-start: 1.25rem;
+    font-size: clamp(1.02rem, 0.96rem + 0.24vw, 1.18rem);
+    line-height: 1.54;
+    letter-spacing: -0.008em;
+    color: var(--muted-foreground);
+  }
+  :where([data-part="eyeline"], [data-slot="doc-eyebrow"], [data-part="lead"] > strong:first-child) {
+    display: block;
+    margin-block-end: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.35;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--muted-foreground);
+  }
+  :where([data-part="lead"] > strong:first-child) { font-family: var(--font-mono); color: var(--primary-ink); }
+
+  dl[data-part="control"] { font-size: 0.9rem; line-height: 1.45; }
+  dl[data-part="control"] > div, dl[data-part="control"]:has(> dt) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 1.1rem 0.75rem;
+    align-items: baseline;
+    padding-block: 0.55rem;
+  }
+  dl[data-part="control"] dt { color: var(--muted-foreground); }
+  dl[data-part="control"] dd { font-weight: 500; }
+  dl[data-part="control"] > div:first-child dd { font-weight: 600; }
+
+  dl[data-part="metrics"] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem var(--decision-gap);
+    padding-block: 1rem 2rem;
+  }
+  dl[data-part="metrics"] > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; }
+  dl[data-part="metrics"] dt { font: 500 0.875rem/1.35 var(--font-sans); color: var(--muted-foreground); }
+  dl[data-part="metrics"] > div > dd { order: -1; }
+  dl[data-part="metrics"] dd {
+    font: var(--heading-weight) clamp(2rem, 3.4vw, 2.9rem)/1.04 var(--font-heading);
+    letter-spacing: -0.028em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  nav[data-part="index"] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+  }
+  :where(a[href]:not([data-slot], :hover, :focus-visible)) { color: inherit; }
+  :where(nav a[href], :is(main, article, section, header, footer, div) > a[href],
+         [data-part="sources"] li > a[href], a[data-slot="source-title"]) {
+    display: inline-flex;
+    align-items: center;
+    max-inline-size: 100%;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+  :where(button, summary, input, select, textarea, [role="button"]) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+  nav[data-part="index"] a {
+    gap: 0.55rem;
+    padding-block: 0.65rem;
+    color: var(--foreground);
+    font: 550 0.9rem/1.3 var(--font-heading);
+    text-decoration: none;
+  }
+  nav[data-part="index"] a:is(:hover, :focus-visible) { text-decoration: underline; }
+
+  :where(main, [data-layout="decision"], [data-part="body"]) > :where(section, [data-part="body"], [data-part="columns"], [data-part="reasons"], [data-part="sources"]) {
+    margin-block-start: var(--decision-section);
+  }
+  :where([data-part="body"]) > :first-child { margin-block-start: 0; }
+  :where(blockquote) { margin-block: calc(1.5 * var(--space)); }
+  :where([data-part="section-head"]) { margin-block-end: 1.5rem; }
+  :where([data-part="section-head"] p) { max-inline-size: var(--measure); color: var(--muted-foreground); }
+  :where([data-part="columns"], [data-part="reasons"]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--decision-gap);
+    align-items: start;
+  }
+  :where(h2, h3) + :where([data-part="columns"], [data-part="reasons"]) { margin-block-start: 1.5rem; }
+  :where(figure, [data-slot="viz"]) { margin: calc(1.5 * var(--space)) 0; }
+
+  /* Keep existing document blocks open when they are used in a decision. */
+  :where(hr, blockquote, table, tr, th, td, [data-slot="table-wrap"], [data-slot="separator"], [data-slot="kv"] > div,
+         [data-slot="callout"], [data-slot="verdict"], [data-slot="decision"], [data-slot="signoff"], [data-slot="claim"],
+         [data-slot="stat-strip"], [data-slot="stat"], [data-slot="chart"], [data-slot="viz"]) {
+    border: 0;
+    background: none;
+  }
+  :where(th, td) { padding-block: var(--pack-cell-space, 0.75em); }
+  :where(th, td):first-child { padding-inline-start: 0; }
+  :where(th, td):last-child { padding-inline-end: 0; }
+  :where(th, td)[data-align="end"] { text-align: end; }
+  :where([data-slot="callout"], [data-slot="verdict"], [data-slot="stat"], [data-slot="chart"]) { padding: 0; }
+  :where([data-slot="stat-strip"]) { gap: var(--decision-gap); overflow: visible; }
+  :where([data-slot="decision"], [data-slot="source"])::before { background: none; border: 0; color: var(--muted-foreground); }
+
+  @media (max-width: 1024px) {
+    dl[data-part="metrics"] > div { flex-direction: column; }
+  }
+  /* A narrow embed can sit inside a wide desktop viewport. */
+  @container decision (max-width: 480px) {
+    :where(header[data-part="cover"], header[data-slot="doc-header"], [data-part="columns"], [data-part="reasons"]) {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto;
+    }
+    :where(header[data-part="cover"], header[data-slot="doc-header"]) > :where([data-part="control"], :has([data-part="control"])) {
+      grid-area: auto / 1;
+      margin-block-start: 2rem;
+    }
+    dl[data-part="metrics"] { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    nav[data-part="index"] a { font-size: 0.875rem; gap: 0.4rem; }
+  }
+  @media (max-width: 700px) {
+    :where(header[data-part="cover"], header[data-slot="doc-header"], [data-part="columns"], [data-part="reasons"]) {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto;
+    }
+    :where(header[data-part="cover"], header[data-slot="doc-header"]) > :where([data-part="control"], :has([data-part="control"])) {
+      grid-area: auto / 1;
+      margin-block-start: var(--decision-gap);
+    }
+    :where([data-part="lead"], [data-slot="doc-subtitle"]) { margin-block-start: 1rem; }
+    dl[data-part="control"] > div, dl[data-part="control"]:has(> dt) { grid-template-columns: minmax(0, 6rem) minmax(0, 1fr); }
+    dl[data-part="metrics"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+    nav[data-part="index"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0.15rem; }
+    :where([data-slot="table"]:has(td[data-label]):not([data-slot="table-wrap"] *)) {
+      & > caption { display: block; }
+      & tr { padding: 0; }
+      & td { padding-block: 0.4em; }
+      & td::before { text-align: start; }
+    }
+  }
+  @media (max-width: 480px) {
+    :where(header[data-part="cover"], header[data-slot="doc-header"]) { padding-block: 2rem 1.5rem; }
+    dl[data-part="metrics"] { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    dl[data-part="metrics"] > div { flex-direction: row; }
+    nav[data-part="index"] { column-gap: 1rem; }
+  }
+  @media (max-height: 480px) {
+    body { --decision-section: 2rem; }
+    :where(header[data-part="cover"], header[data-slot="doc-header"]) { padding-block: 1.15rem; }
+    :where([data-part="lead"], [data-slot="doc-subtitle"]) { margin-block-start: 0.65rem; font-size: 1rem; }
+    dl[data-part="control"] > div { padding-block: 0.4rem; }
+    dl[data-part="metrics"] { padding-block: 0.5rem 1rem; }
+  }
+  @media print {
+    body { --decision-section: 1.75rem; --decision-gap: 1.5rem; padding: 0; font-size: 10pt; line-height: 1.4; }
+    :where(main, [data-layout="decision"]) { container-type: normal; }
+    :where(header[data-part="cover"], header[data-slot="doc-header"]) { padding-block: 0 1.25rem; }
+    :where(h1, [data-slot="doc-title"]) { font-size: 28pt; }
+    :where(header, h1, h2, h3) { break-after: avoid; }
+    :where(figure, [data-slot="viz"], dl, tr) { break-inside: avoid; }
+    :where([data-slot="table-wrap"]) { overflow: visible; max-height: none; }
+    :where([data-slot="table-wrap"] table) { min-width: 0; }
+    :where(thead) { display: table-header-group; }
+    :where(a[href]) { min-block-size: 0; min-inline-size: 0; }
+    nav[data-part="index"] { display: none; }
+  }
+}

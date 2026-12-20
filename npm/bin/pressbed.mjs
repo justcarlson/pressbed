@@ -51275,6 +51275,7 @@ var hueEnvelopeCss = (fallbackHue) => {
 };
 
 // packages/ui/src/contract.ts
+var DESIGN_CONTRACT_VERSION = 2;
 var VIZ_SLOT = "viz";
 var VIZ_TOKEN_SLOTS = 8;
 var HexColor2 = Schema_exports.String.check(Schema_exports.isPattern(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/));
@@ -55824,6 +55825,63 @@ var validateAll = () => {
   }
   return failures;
 };
+
+// packages/ui/src/dither.ts
+var DITHER_STYLES = ["lattice", "bayer4", "bayer8", "halftone"];
+var DitherStyleSchema = Schema_exports.Literals(DITHER_STYLES);
+var BAYER_4X4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5]
+];
+var makeBayer8 = () => {
+  const rows = [];
+  for (let y = 0; y < 8; y++) {
+    const row = [];
+    for (let x = 0; x < 8; x++) {
+      const base = BAYER_4X4[y % 4]?.[x % 4] ?? 0;
+      const offset = y < 4 ? x < 4 ? 0 : 2 : x < 4 ? 3 : 1;
+      row.push(base * 4 + offset);
+    }
+    rows.push(row);
+  }
+  return rows;
+};
+var BAYER_8X8 = makeBayer8();
+var DitherOptionsSchema = Schema_exports.Struct({
+  style: DitherStyleSchema,
+  id: Schema_exports.String,
+  density: Schema_exports.Number.check(Schema_exports.isGreaterThanOrEqualTo(0), Schema_exports.isLessThanOrEqualTo(1)),
+  pitch: Schema_exports.optionalKey(Schema_exports.Number.check(Schema_exports.isGreaterThan(0))),
+  ink: Schema_exports.optionalKey(Schema_exports.String)
+});
+
+// packages/ui/src/viz-tier1.ts
+var SeriesIndexSchema = Schema_exports.Int.check(Schema_exports.isBetween({ minimum: 1, maximum: 8 }));
+var DotPlotRowSchema = Schema_exports.Struct({
+  id: Schema_exports.String,
+  label: Schema_exports.String,
+  value: Schema_exports.Number,
+  displayValue: Schema_exports.optionalKey(Schema_exports.String),
+  accent: Schema_exports.optionalKey(Schema_exports.Boolean),
+  href: Schema_exports.optionalKey(Schema_exports.String),
+  title: Schema_exports.optionalKey(Schema_exports.String),
+  seriesIndex: Schema_exports.optionalKey(SeriesIndexSchema)
+});
+var BarSeriesItemSchema = Schema_exports.Struct({
+  id: Schema_exports.String,
+  label: Schema_exports.String,
+  value: Schema_exports.Number,
+  displayValue: Schema_exports.optionalKey(Schema_exports.String),
+  dither: Schema_exports.optionalKey(DitherStyleSchema),
+  ditherDensity: Schema_exports.optionalKey(
+    Schema_exports.Number.check(Schema_exports.isGreaterThanOrEqualTo(0), Schema_exports.isLessThanOrEqualTo(1))
+  ),
+  href: Schema_exports.optionalKey(Schema_exports.String),
+  title: Schema_exports.optionalKey(Schema_exports.String),
+  seriesIndex: Schema_exports.optionalKey(SeriesIndexSchema)
+});
 
 // packages/ui/src/verify.ts
 var PROG = "pressbed-ui";
@@ -69789,6 +69847,53 @@ var unknownMessage = (kind, value3, choices) => {
   );
   return `unknown ${kind} "${value3}".${hint} Run "${PROG} catalog --json" for the list.`;
 };
+var printDesignCatalog = Effect_exports.fn("printDesignCatalog")(function* () {
+  yield* line(`Pressbed UI design catalog (contract v${DESIGN_CONTRACT_VERSION})`);
+  yield* line();
+  yield* line(`Launch packs (${LAUNCH_PACKS.length})`);
+  for (const pack of LAUNCH_PACKS) {
+    yield* line(`  ${pack.id.padEnd(7)} ${pack.name}: ${pack.description}`);
+  }
+  yield* line();
+  const legacy = PACKS["warm-editorial"];
+  yield* line("Legacy packs (1)");
+  yield* line(`  ${legacy.id.padEnd(14)} ${legacy.name}: ${legacy.description}`);
+  yield* line();
+  const archetypes = Object.values(ARCHETYPES);
+  yield* line(`Archetypes (${archetypes.length})`);
+  const archetypeWidth = Math.max(...archetypes.map((archetype) => archetype.id.length));
+  for (const archetype of archetypes) {
+    const [first, second] = archetype.supportedPacks;
+    yield* line(
+      `  ${archetype.id.padEnd(archetypeWidth)}  ${archetype.name}: ${archetype.description} Packs: ${first}, ${second}.`
+    );
+  }
+  yield* line();
+  yield* line(`Curated pairings (${SUPPORTED_PAIRINGS.length})`);
+  const pairings = SUPPORTED_PAIRINGS.map((pairing) => ({
+    label: `${pairing.pack} / ${pairing.archetype}`,
+    role: pairing.role
+  }));
+  const pairingWidth = Math.max(...pairings.map((pairing) => pairing.label.length));
+  for (const pairing of pairings) {
+    yield* line(`  ${pairing.label.padEnd(pairingWidth)}  ${pairing.role}`);
+  }
+  yield* line();
+  yield* line("Intent routing");
+  const groups = /* @__PURE__ */ new Map();
+  for (const [intent, choice2] of Object.entries(SELECTION_POLICY_V2.intents)) {
+    const key5 = `${choice2.pack} / ${choice2.archetype}`;
+    const intents = groups.get(key5) ?? [];
+    intents.push(intent);
+    groups.set(key5, intents);
+  }
+  for (const [key5, intents] of groups) {
+    yield* line(`  ${intents.join(", ")} -> ${key5}`);
+  }
+  yield* line();
+  const defaultPairing = SELECTION_POLICY_V2.defaultPairing;
+  yield* line(`Default pairing: ${defaultPairing.pack} / ${defaultPairing.archetype}`);
+});
 var catalogCommand = Command_exports.make(
   "catalog",
   {
@@ -69797,9 +69902,24 @@ var catalogCommand = Command_exports.make(
       Flag_exports.optional
     ),
     slot: optional6("slot", "Show one slot with copyable markup"),
+    designs: toggle("designs", "List packs, archetypes, curated pairings, and intent routing"),
     json: toggle("json", "Print the catalog as JSON")
   },
-  Effect_exports.fn("catalog")(function* ({ category, slot, json: json2 }) {
+  Effect_exports.fn("catalog")(function* ({ category, slot, designs, json: json2 }) {
+    if (designs) {
+      if (json2) {
+        return yield* printJson({
+          version: UI_VERSION,
+          contractVersion: DESIGN_CONTRACT_VERSION,
+          packs: LAUNCH_PACKS,
+          legacyPacks: [PACKS["warm-editorial"]],
+          archetypes: Object.values(ARCHETYPES),
+          pairings: SUPPORTED_PAIRINGS,
+          selectionPolicy: SELECTION_POLICY_V2
+        });
+      }
+      return yield* printDesignCatalog();
+    }
     if (Option_exports.isSome(slot)) {
       const found = getItem(slot.value);
       if (Option_exports.isNone(found)) {
@@ -69992,53 +70112,70 @@ var initAttributes = Effect_exports.fn("initAttributes")(function* (input) {
     ([key5, value3]) => Option_exports.match(value3, { onNone: () => [], onSome: (text3) => [[key5, text3]] })
   );
 });
-var starterHtml = (attrs, title2) => `<!doctype html>
+var starterBodies = {
+  article: (title2) => `<header data-part="cover"><p data-part="folio">Article</p><h1>${title2}</h1><p data-part="lead">Opening sentence on the subject.</p></header><section data-part="body"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>`,
+  decision: (title2) => `<header data-part="cover"><div><h1>${title2}</h1><p data-part="lead"><strong>Recommendation</strong>State the decision and its main reason.</p></div><div><h2 data-part="eyeline">Decision control</h2><dl data-part="control"><div><dt>Status</dt><dd>Draft</dd></div><div><dt>Owner</dt><dd>Author</dd></div></dl></div></header><section data-part="columns"><div><h2>Context</h2><p>Explain the problem and constraints.</p></div><div><h2>Tradeoffs</h2><p>Compare the alternatives and why this option wins.</p></div></section>`,
+  spec: (title2) => `<header data-part="cover"><p data-part="folio">Spec</p><h1>${title2}</h1><p data-part="lead">One sentence on what this specification covers.</p></header><section data-part="body"><h2>Scope</h2><p>State what this specification covers and what it leaves out.</p><h2>Requirements</h2><ol><li>Describe the first requirement.</li><li>Describe the second requirement.</li></ol></section>`,
+  comparison: (title2) => `<header data-part="cover"><p data-part="folio">Comparison</p><h1>${title2}</h1><p data-part="lead">State the candidates and the decision this comparison supports.</p></header><section data-part="body"><h2>Criteria</h2><table><thead><tr><th scope="col">Criterion</th><th scope="col">Candidate A</th><th scope="col">Candidate B</th></tr></thead><tbody><tr><td>First criterion</td><td>Describe candidate A.</td><td>Describe candidate B.</td></tr></tbody></table></section>`,
+  portfolio: (title2) => `<header data-part="cover"><p data-part="folio">Portfolio</p><h1>${title2}</h1><p data-part="lead">One sentence on the work and the point of view behind it.</p></header><section data-part="body"><figure><p data-part="specimen">Lead specimen</p><figcaption>Name the lead specimen and its date.</figcaption></figure><h2>Selected work</h2><ul><li><h3>Project title</h3><p>One line on the brief and the result.</p></li></ul></section>`,
+  report: (title2) => `<header data-part="cover"><p data-part="folio">Report</p><h1>${title2}</h1><p data-part="lead">State the finding or lead story in one sentence.</p></header><section data-part="body"><h2>Evidence</h2><p>Present the evidence that supports the finding.</p><h2>Method</h2><p>Describe how the evidence was gathered.</p></section>`
+};
+var hasLayoutChunk = (archetype) => archetype !== void 0 && chunks2().some(
+  (chunk) => chunk.condition.kind === "meta" && chunk.condition.key === "archetype" && chunk.condition.values.includes(archetype)
+);
+var starterHtml = (attrs, metaContent, title2, main2, includeStyle) => `<!doctype html>
 <html lang="en"${attrs}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="pressbed-ui" content="1">
-<title>${title2}</title>
+<meta name="pressbed-ui" content="${htmlEscape(metaContent)}">
+<title>${title2}</title>${includeStyle ? `
 <style>
 main { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }
-</style>
+</style>` : ""}
 </head>
 <body>
-<main>
-<header data-slot="doc-header">
-<p data-slot="doc-eyebrow">Plan</p>
-<h1 data-slot="doc-title">${title2}</h1>
-<p data-slot="doc-subtitle">One sentence on the problem and the proposed change.</p>
-<ul data-slot="doc-meta"><li>Owner: you</li><li>Status: draft</li></ul>
-</header>
-<section data-slot="verdict" data-variant="success">
-<span data-slot="verdict-label">Recommendation</span>
-<h2 data-slot="verdict-title">Ship option A in two waves</h2>
-<p data-slot="verdict-body">State the decision and the main reason.</p>
-</section>
-<div data-slot="stat-strip">
-<div data-slot="stat"><span data-slot="stat-label">Pages</span><span data-slot="stat-value">12</span><span data-slot="stat-delta" data-trend="up" data-variant="success">+3</span></div>
-<div data-slot="stat"><span data-slot="stat-label">Risk</span><span data-slot="stat-value">Low</span></div>
-</div>
-<ul data-slot="option-grid">
-<li data-slot="option" data-recommended><span data-slot="option-tag">Pick</span><h3 data-slot="option-title">Option A</h3><p data-slot="option-body">Small change, fast rollout.</p></li>
-<li data-slot="option"><h3 data-slot="option-title">Option B</h3><p data-slot="option-body">Larger change, more control.</p></li>
-</ul>
-<ol data-slot="wave-flow">
-<li data-slot="wave" data-state="active"><span data-slot="wave-label">Wave 1</span><strong data-slot="wave-title">Foundation</strong><p data-slot="wave-body">Tokens and tests.</p></li>
-<li data-slot="wave"><span data-slot="wave-label">Wave 2</span><strong data-slot="wave-title">Rollout</strong><p data-slot="wave-body">Ship to every page.</p></li>
-</ol>
-<aside data-slot="callout" data-variant="info"><strong data-slot="callout-title">Next step</strong><p>Run tailplan ui verify on this file, then publish it.</p></aside>
-<ol data-slot="decisions">
-<li data-slot="decision" data-state="accepted"><span data-slot="decision-title">Use Pressbed UI</span><span data-slot="decision-meta">Today</span><p data-slot="decision-reason">Solved contrast in light and dark mode.</p></li>
-</ol>
-<ol data-slot="sources">
-<li data-slot="source" id="src-1"><a data-slot="source-title" href="https://example.com">Source title</a><span data-slot="source-meta">Publisher, 2026</span></li>
-</ol>
-</main>
+${main2}
 </body>
 </html>
 `;
+var resolveStarterPair = (pack, archetype) => {
+  if (archetype !== void 0 && pack === void 0) {
+    return { pack: ARCHETYPES[archetype].defaultPack, archetype };
+  }
+  if (pack !== void 0 && archetype === void 0) {
+    if (pack === "warm-editorial") return { pack, archetype: void 0 };
+    return { pack, archetype: resolveDesignSelection({ explicitPack: pack }).archetype };
+  }
+  return { pack, archetype };
+};
+var resolveStarterSelection = Effect_exports.fn("resolveStarterSelection")(function* (input) {
+  const rawPack = Option_exports.getOrUndefined(input.pack);
+  const rawArchetype = Option_exports.getOrUndefined(input.archetype);
+  if (rawPack !== void 0 && !isPackId(rawPack)) {
+    return yield* new UsageError2({ message: unknownMessage("pack", rawPack, PACK_IDS) });
+  }
+  if (rawArchetype !== void 0 && !isArchetypeId(rawArchetype)) {
+    return yield* new UsageError2({
+      message: unknownMessage("archetype", rawArchetype, ARCHETYPE_IDS)
+    });
+  }
+  if (rawPack !== void 0 && rawArchetype !== void 0 && !isSupportedPairing(rawPack, rawArchetype)) {
+    return yield* new UsageError2({ message: unsupportedPairingMessage(rawPack, rawArchetype) });
+  }
+  const hasExplicitDesign = rawPack !== void 0 || rawArchetype !== void 0;
+  if (input.bare) {
+    if (!hasExplicitDesign) return { pack: void 0, archetype: void 0, kind: "bare" };
+    const pair2 = resolveStarterPair(rawPack, rawArchetype);
+    return { ...pair2, kind: "bare" };
+  }
+  if (!hasExplicitDesign) {
+    if (input.hasContext) return { pack: void 0, archetype: void 0, kind: "article" };
+    return { pack: "press", archetype: "article", kind: "article" };
+  }
+  const pair = resolveStarterPair(rawPack, rawArchetype);
+  return { ...pair, kind: pair.archetype ?? "article" };
+});
 var displayPath = (path) => {
   const absolute = path.startsWith("/");
   const parts2 = path.split("/").filter((part) => part !== "" && part !== ".");
@@ -70051,16 +70188,44 @@ var initCommand = Command_exports.make(
     ...contextFlags("Preset id, such as graphite", "Accent seed hex, such as #2563eb"),
     mode: Flag_exports.Literals("mode", MODES4).pipe(Flag_exports.withDefault("auto")),
     title: Flag_exports.String("title").pipe(Flag_exports.withDefault("Untitled plan")),
+    pack: optional6("pack", "Visual pack id: press, grid, studio, index, or warm-editorial"),
+    archetype: optional6(
+      "archetype",
+      "Layout archetype id: article, decision, spec, comparison, portfolio, or report"
+    ),
+    bare: toggle("bare", "Write a minimal bare HTML5 starter without archetype scaffolding"),
     force: toggle("force", "Replace an existing file"),
     json: toggle("json", "Print the result as JSON")
   },
-  Effect_exports.fn("init")(function* ({ file: file2, title: title2, force, json: json2, ...rest }) {
+  Effect_exports.fn("init")(function* ({ file: file2, title: title2, force, json: json2, pack, archetype, bare, ...rest }) {
     const attrs = yield* initAttributes(rest);
+    const selection = yield* resolveStarterSelection({
+      pack,
+      archetype,
+      bare,
+      hasContext: Option_exports.isSome(rest.theme) || Option_exports.isSome(rest.surface)
+    });
     const text3 = attrs.map(([key5, value3]) => ` data-ui-${key5}="${htmlEscape(value3)}"`).join("");
-    const page = starterHtml(text3, htmlEscape(title2));
+    const metaParts = ["1"];
+    if (selection.pack !== void 0) metaParts.push(`pack=${selection.pack}`);
+    if (selection.archetype !== void 0) metaParts.push(`archetype=${selection.archetype}`);
+    const escapedTitle = htmlEscape(title2);
+    const main2 = selection.kind === "bare" ? `<main><h1>${escapedTitle}</h1><p>Start writing here.</p></main>` : `<main>
+${starterBodies[selection.kind](escapedTitle)}
+</main>`;
+    const page = starterHtml(
+      text3,
+      metaParts.join(" "),
+      escapedTitle,
+      main2,
+      selection.kind !== "bare" && !hasLayoutChunk(selection.archetype)
+    );
     const report2 = {
       ok: true,
       output: file2,
+      pack: selection.pack ?? null,
+      archetype: selection.archetype ?? null,
+      bare,
       attributes: Object.fromEntries(attrs.map(([key5, value3]) => [`data-ui-${key5}`, value3])),
       bytes: byteLength(page)
     };

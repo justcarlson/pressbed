@@ -14,26 +14,30 @@ from typing import Any, Callable
 FetchJson = Callable[[str], Any]
 
 
-def has_passing_check(payload: Any, required_check: str) -> bool:
-    """Return True when GitHub Actions completed the named check with success."""
+def matching_actions_runs(payload: Any, required_check: str) -> list[dict[str, Any]]:
+    """Return GitHub Actions check runs matching required_check."""
     if not isinstance(payload, dict):
-        return False
+        return []
     runs = payload.get("check_runs")
     if not isinstance(runs, list):
-        return False
+        return []
+    matched: list[dict[str, Any]] = []
     for run in runs:
         if not isinstance(run, dict):
             continue
         app = run.get("app")
         slug = app.get("slug") if isinstance(app, dict) else None
-        if (
-            slug == "github-actions"
-            and run.get("name") == required_check
-            and run.get("status") == "completed"
-            and run.get("conclusion") == "success"
-        ):
-            return True
-    return False
+        if slug == "github-actions" and run.get("name") == required_check:
+            matched.append(run)
+    return matched
+
+
+def has_passing_check(payload: Any, required_check: str) -> bool:
+    """Return True when GitHub Actions completed the named check with success."""
+    return any(
+        run.get("status") == "completed" and run.get("conclusion") == "success"
+        for run in matching_actions_runs(payload, required_check)
+    )
 
 
 def tree_sha_of(payload: Any) -> str | None:
@@ -57,8 +61,11 @@ def verify_commit(
     """Check whether required_check passed on commit_sha or a tree-identical squash PR."""
     query = urllib.parse.urlencode({"check_name": required_check, "filter": "latest", "per_page": "100"})
     direct = fetch_json(f"/repos/{repo}/commits/{commit_sha}/check-runs?{query}")
-    if has_passing_check(direct, required_check):
-        return True, f"direct {required_check} passed on {commit_sha[:12]}"
+    direct_runs = matching_actions_runs(direct, required_check)
+    if direct_runs:
+        if has_passing_check(direct, required_check):
+            return True, f"direct {required_check} passed on {commit_sha[:12]}"
+        return False, f"direct {required_check} on {commit_sha[:12]} did not pass"
 
     pulls = fetch_json(f"/repos/{repo}/commits/{commit_sha}/pulls?per_page=20")
     if not isinstance(pulls, list):

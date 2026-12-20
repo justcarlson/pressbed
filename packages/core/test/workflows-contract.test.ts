@@ -692,8 +692,11 @@ assert ok is False
 ok, _ = mod.verify_commit(repo, sha, lambda p: spoof_check if "/check-runs" in p else [])
 assert ok is False
 
-# 5. Failed check fails closed
-ok, _ = mod.verify_commit(repo, sha, lambda p: fail_check if "/check-runs" in p else [])
+# 5. Failed check fails closed even when a tree-identical PR passed earlier
+def failed_direct_with_passing_pr(p):
+    if f"/commits/{sha}/check-runs" in p: return fail_check
+    return squash_ok(p)
+ok, _ = mod.verify_commit(repo, sha, failed_direct_with_passing_pr)
 assert ok is False
 print("verify_release_ci checks passed")
 `,
@@ -819,6 +822,15 @@ describe("container.yml", () => {
     assert.strictEqual(
       stepUsing(publish, "docker/setup-qemu-action").if,
       "startsWith(github.ref, 'refs/tags/v')",
+    );
+    const metaStep = stepUsing(publish, "docker/metadata-action");
+    assert.include(
+      metaStep.with?.["tags"] ?? "",
+      "type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}",
+    );
+    assert.notInclude(
+      metaStep.with?.["tags"] ?? "",
+      "type=raw,value=latest,enable={{is_default_branch}}",
     );
     const buildStep = stepUsing(publish, "docker/build-push-action");
     assert.include(buildStep.with?.["platforms"] ?? "", "linux/amd64,linux/arm64");

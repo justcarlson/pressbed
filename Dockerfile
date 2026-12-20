@@ -19,7 +19,7 @@ COPY tailplan_themes ./tailplan_themes
 COPY tailplan_web ./tailplan_web
 
 # Install runtime packages once, then prebuild the dashboard and artifact browser bundles.
-RUN pnpm install --offline --frozen-lockfile --prod --ignore-scripts \
+RUN pnpm install --prefer-offline --frozen-lockfile --prod --ignore-scripts \
     && node packages/server/src/dashboard/build.ts \
     && node packages/server/src/artifacts/build.ts
 

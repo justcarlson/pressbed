@@ -627,7 +627,7 @@ describe("POST /api/uploads", () => {
           assert.strictEqual(v2Theme?.["pack"], "studio");
           assert.strictEqual(v2Theme?.["archetype"], "portfolio");
 
-          // Updating a warm-editorial draft without design flags preserves warm-editorial on rev 2.
+          // Updating a warm-editorial draft preserves byte-identical HTML on retries and stays warm-editorial on edits.
           const legacyV1 = yield* upload(store, limiter, {
             content: "# Legacy v1\n\nBody.",
             filename: "legacy.md",
@@ -635,14 +635,43 @@ describe("POST /api/uploads", () => {
           });
           assert.strictEqual(legacyV1.status, 201);
           const legacyId = String(parse(legacyV1)["draftId"]);
+          const legacyRetryFlagged = yield* upload(store, limiter, {
+            content: "# Legacy v1\n\nBody.",
+            filename: "legacy.md",
+            theme: "warm-editorial",
+            draftId: legacyId,
+          });
+          assert.strictEqual(legacyRetryFlagged.status, 200);
+          assert.strictEqual(parse(legacyRetryFlagged)["unchanged"], true);
+          assert.strictEqual(parse(legacyRetryFlagged)["versionNumber"], 1);
+          const legacyRetryUnflagged = yield* upload(store, limiter, {
+            content: "# Legacy v1\n\nBody.",
+            filename: "legacy.md",
+            draftId: legacyId,
+          });
+          assert.strictEqual(legacyRetryUnflagged.status, 200);
+          assert.strictEqual(parse(legacyRetryUnflagged)["unchanged"], true);
+          assert.strictEqual(parse(legacyRetryUnflagged)["versionNumber"], 1);
           const legacyV2 = yield* upload(store, limiter, {
             content: "# Legacy v2\n\nUpdated body.",
             filename: "legacy.md",
             draftId: legacyId,
           });
           assert.strictEqual(legacyV2.status, 200);
+          assert.strictEqual(parse(legacyV2)["versionNumber"], 2);
           const legacyV2Theme = parse(legacyV2)["theme"] as Doc | undefined;
           assert.strictEqual(legacyV2Theme?.["id"], "warm-editorial");
+          assert.isUndefined(legacyV2Theme?.["archetype"]);
+          const legacyV3 = yield* upload(store, limiter, {
+            content: "# Legacy v3\n\nThird body.",
+            filename: "legacy.md",
+            draftId: legacyId,
+          });
+          assert.strictEqual(legacyV3.status, 200);
+          assert.strictEqual(
+            (parse(legacyV3)["theme"] as Doc | undefined)?.["id"],
+            "warm-editorial",
+          );
         }),
       ),
   );

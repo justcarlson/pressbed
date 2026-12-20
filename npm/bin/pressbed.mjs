@@ -58533,12 +58533,13 @@ var render = (content, options3 = {}) => Effect_exports.gen(function* () {
   }
   let resolvedPack = Predicate_exports.isNotUndefined(declaredPack) && isPackId(declaredPack) ? declaredPack : void 0;
   let resolvedArchetype = Predicate_exports.isNotUndefined(declaredArchetype) && isArchetypeId(declaredArchetype) ? declaredArchetype : void 0;
+  let inheritedLegacyTheme;
   if (resolvedPack === "warm-editorial") {
-  } else if (theme === "auto" || Predicate_exports.isNotUndefined(resolvedPack) || Predicate_exports.isNotUndefined(resolvedArchetype) || Predicate_exports.isNotUndefined(options3.savedDesign)) {
-    const savedDesign = options3.savedDesign !== void 0 && options3.savedDesign.pack !== "warm-editorial" && options3.savedDesign.archetype !== void 0 ? { pack: options3.savedDesign.pack, archetype: options3.savedDesign.archetype } : void 0;
+  } else if (theme === "auto" || Predicate_exports.isNotUndefined(resolvedPack) || Predicate_exports.isNotUndefined(resolvedArchetype)) {
     if (options3.savedDesign?.pack === "warm-editorial" && Predicate_exports.isUndefined(resolvedPack) && Predicate_exports.isUndefined(resolvedArchetype) && theme === "auto" && implicitDocument) {
-      resolvedPack = "warm-editorial";
+      inheritedLegacyTheme = "warm-editorial";
     } else {
+      const savedDesign = options3.savedDesign !== void 0 && options3.savedDesign.pack !== "warm-editorial" && options3.savedDesign.archetype !== void 0 ? { pack: options3.savedDesign.pack, archetype: options3.savedDesign.archetype } : void 0;
       const resolved = resolveDesignSelection({
         explicitPack: resolvedPack,
         explicitArchetype: resolvedArchetype,
@@ -58550,7 +58551,7 @@ var render = (content, options3 = {}) => Effect_exports.gen(function* () {
       resolvedArchetype = resolved.archetype;
     }
   }
-  const effectiveTheme = theme !== "auto" ? theme : Predicate_exports.isNotUndefined(resolvedPack) ? resolvedPack : theme;
+  const effectiveTheme = theme !== "auto" ? theme : inheritedLegacyTheme !== void 0 ? inheritedLegacyTheme : Predicate_exports.isNotUndefined(resolvedPack) ? resolvedPack : theme;
   const target = yield* resolveTarget(effectiveTheme, documentType, effectiveMode);
   if (Predicate_exports.isUndefined(resolvedPack) && isLaunchPackId(target.id)) {
     resolvedPack = target.id;

@@ -418,20 +418,14 @@ export const render = (
         ? declaredArchetype
         : undefined;
 
+    let inheritedLegacyTheme: string | undefined;
     if (resolvedPack === "warm-editorial") {
       // Preserve explicit legacy warm-editorial pack without coercing it to a launch pack.
     } else if (
       theme === "auto" ||
       Predicate.isNotUndefined(resolvedPack) ||
-      Predicate.isNotUndefined(resolvedArchetype) ||
-      Predicate.isNotUndefined(options.savedDesign)
+      Predicate.isNotUndefined(resolvedArchetype)
     ) {
-      const savedDesign =
-        options.savedDesign !== undefined &&
-        options.savedDesign.pack !== "warm-editorial" &&
-        options.savedDesign.archetype !== undefined
-          ? { pack: options.savedDesign.pack, archetype: options.savedDesign.archetype }
-          : undefined;
       if (
         options.savedDesign?.pack === "warm-editorial" &&
         Predicate.isUndefined(resolvedPack) &&
@@ -439,8 +433,14 @@ export const render = (
         theme === "auto" &&
         implicitDocument
       ) {
-        resolvedPack = "warm-editorial";
+        inheritedLegacyTheme = "warm-editorial";
       } else {
+        const savedDesign =
+          options.savedDesign !== undefined &&
+          options.savedDesign.pack !== "warm-editorial" &&
+          options.savedDesign.archetype !== undefined
+            ? { pack: options.savedDesign.pack, archetype: options.savedDesign.archetype }
+            : undefined;
         const resolved = Contract.resolveDesignSelection({
           explicitPack: resolvedPack,
           explicitArchetype: resolvedArchetype,
@@ -454,7 +454,13 @@ export const render = (
     }
 
     const effectiveTheme =
-      theme !== "auto" ? theme : Predicate.isNotUndefined(resolvedPack) ? resolvedPack : theme;
+      theme !== "auto"
+        ? theme
+        : inheritedLegacyTheme !== undefined
+          ? inheritedLegacyTheme
+          : Predicate.isNotUndefined(resolvedPack)
+            ? resolvedPack
+            : theme;
     const target = yield* resolveTarget(effectiveTheme, documentType, effectiveMode);
     if (Predicate.isUndefined(resolvedPack) && Contract.isLaunchPackId(target.id)) {
       resolvedPack = target.id;

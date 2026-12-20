@@ -5,14 +5,14 @@
   :root {
     --tap: 32px;
     --gutter: 16px;
-    --space: 1rem;
-    --measure: 68ch;
+    --space: var(--pack-space-base, 1rem);
+    --measure: var(--pack-measure, 68ch);
     --safe-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
   }
   @media (max-width: 480px) { :root { --gutter: 16px; --measure: 100%; } }
   @media (min-width: 481px) and (max-width: 700px) { :root { --gutter: 20px; } }
-  @media (min-width: 701px) { :root { --gutter: 32px; --space: 1.125rem; } }
-  @media (max-height: 480px) { :root { --space: 0.75rem; --gutter: 16px; } }
+  @media (min-width: 701px) { :root { --gutter: 32px; --space: calc(var(--pack-space-base, 1rem) * 1.125); } }
+  @media (max-height: 480px) { :root { --space: calc(var(--pack-space-base, 1rem) * 0.75); --gutter: 16px; } }
   @media (pointer: coarse) {
     :root { --tap: 44px; }
     input, select, textarea { font-size: max(16px, 1em); }

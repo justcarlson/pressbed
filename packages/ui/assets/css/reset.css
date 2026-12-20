@@ -1,6 +1,15 @@
 /* tp.reset: box model, text size, and wrap safety. */
 /* @chunk reset when=always */
 @layer tp.reset {
+  :root {
+    --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-body: var(--font-sans);
+    --font-heading: var(--font-serif);
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --heading-weight: 600;
+    --leading: 1.6;
+  }
   *, *::before, *::after { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   body { margin: 0; }

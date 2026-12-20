@@ -1,17 +1,9 @@
-/* tp.base: warm editorial type, links, focus, prose, and print. */
+/* tp.base: warm editorial type, links, focus, and prose. */
 /* Headings use --font-heading, a serif stack at weight 600. Georgia is a late fallback. */
 /* @chunk base when=always */
 @layer tp.base {
-  :root {
-    --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-    --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --font-heading: var(--font-serif);
-    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    --heading-weight: 600;
-    --leading: 1.6;
-  }
-  body { font-family: var(--font-sans); line-height: var(--leading); }
-  :where(h1, h2, h3, h4, h5, h6) { font-family: var(--font-heading); font-weight: var(--heading-weight); line-height: 1.2; color: var(--heading); text-wrap: balance; }
+  body { font-family: var(--font-body, var(--font-sans)); line-height: var(--leading, 1.6); }
+  :where(h1, h2, h3, h4, h5, h6) { font-family: var(--font-heading); font-weight: var(--heading-weight, 600); line-height: var(--heading-leading, 1.2); color: var(--heading); text-wrap: balance; }
   :where(code, kbd, samp, pre) { font-family: var(--font-mono); font-size: 0.9em; }
   :where(a) { color: var(--primary-ink); text-underline-offset: 0.18em; }
   :where(a:hover) { color: var(--primary-hover-ink); }
@@ -38,16 +30,5 @@
     :where(hr) { border: 0; border-top: 1px var(--line) var(--border); }
     :where(table) { border-collapse: collapse; width: 100%; }
     :where(th, td) { padding: 0.4em 0.6em; border-bottom: 1px var(--line) var(--border-subtle); text-align: start; vertical-align: top; }
-  }
-}
-/* @chunk print when=always */
-@layer tp.base {
-  @media print {
-    :root { color-scheme: light; }
-    :root, body { background: #fff; color: #000; }
-    body { padding: 0; }
-    :where(a) { color: inherit; }
-    pre { white-space: pre-wrap; overflow: visible; }
-    [data-slot="kbd-hint"] { display: none; }
   }
 }

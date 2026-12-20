@@ -632,6 +632,10 @@ describe("release.yml", () => {
       "verify-tag",
     ]);
     assert.strictEqual(job(RELEASE, "container").uses, "./.github/workflows/container.yml");
+    for (const name of ["container", "release", "publish-npm"]) {
+      assert.include(job(RELEASE, name).if ?? "", "!cancelled()", name);
+      assert.notInclude(job(RELEASE, name).if ?? "", "always()", name);
+    }
     for (const name of ["publish-npm"]) {
       assert.include(needs(job(RELEASE, name)), "verify-tag", name);
       assert.include(needs(job(RELEASE, name)), "verify-ci", name);

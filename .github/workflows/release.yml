@@ -92,7 +92,7 @@ jobs:
   container:
     needs: [verify-tag, verify-ci, quality]
     if: >-
-      always() &&
+      !cancelled() &&
       needs.verify-tag.result == 'success' &&
       needs.verify-ci.result == 'success' &&
       ((needs.verify-ci.outputs.verified == 'true' && needs.quality.result == 'skipped') ||
@@ -107,7 +107,7 @@ jobs:
   release:
     needs: [verify-tag, verify-ci, quality]
     if: >-
-      always() &&
+      !cancelled() &&
       needs.verify-tag.result == 'success' &&
       needs.verify-ci.result == 'success' &&
       ((needs.verify-ci.outputs.verified == 'true' && needs.quality.result == 'skipped') ||
@@ -155,7 +155,7 @@ jobs:
   publish-npm:
     needs: [verify-tag, verify-ci, quality, release]
     if: >-
-      always() &&
+      !cancelled() &&
       github.repository == 'justcarlson/pressbed' &&
       needs.verify-tag.result == 'success' &&
       needs.verify-ci.result == 'success' &&

@@ -23,9 +23,7 @@
       "defaultWorkspace": "owner",
       "email": null,
       "canPublish": true,
-      "publishWorkspaces": [
-        "owner"
-      ],
+      "publishWorkspaces": ["owner"],
       "scope": "tailnet"
     },
     "stderr": ""
@@ -67,9 +65,7 @@
       "defaultWorkspace": "owner",
       "email": null,
       "canPublish": true,
-      "publishWorkspaces": [
-        "owner"
-      ],
+      "publishWorkspaces": ["owner"],
       "scope": "tailnet"
     },
     "stderr": ""
@@ -89,9 +85,7 @@
       "defaultWorkspace": "owner",
       "email": null,
       "canPublish": true,
-      "publishWorkspaces": [
-        "owner"
-      ],
+      "publishWorkspaces": ["owner"],
       "scope": "tailnet"
     },
     "stderr": ""
@@ -279,9 +273,7 @@
       "versionNumber": 1,
       "owned": true,
       "path": "<work>/parity-check-v1.html",
-      "pages": [
-        "index.html"
-      ],
+      "pages": ["index.html"],
       "uploadCommand": "tailplan upload parity-check-v1.html"
     },
     "stderr": ""
@@ -296,9 +288,7 @@
       "versionNumber": 1,
       "owned": true,
       "path": "<work>/parity-check-v1-2.html",
-      "pages": [
-        "index.html"
-      ],
+      "pages": ["index.html"],
       "uploadCommand": "tailplan upload parity-check-v1-2.html"
     },
     "stderr": ""
@@ -352,9 +342,7 @@
       "baseUrl": "http://<server>",
       "accountName": "Pressbed local",
       "defaultWorkspace": "owner",
-      "publishWorkspaces": [
-        "owner"
-      ],
+      "publishWorkspaces": ["owner"],
       "canPublish": true,
       "warnings": [],
       "credentials": "<home>/.pressbed/credentials.json",
@@ -394,9 +382,7 @@
       "defaultWorkspace": "owner",
       "email": null,
       "canPublish": true,
-      "publishWorkspaces": [
-        "owner"
-      ],
+      "publishWorkspaces": ["owner"],
       "scope": "tailnet"
     },
     "stderr": ""
@@ -489,9 +475,7 @@
       "defaultWorkspace": "owner",
       "email": null,
       "canPublish": true,
-      "publishWorkspaces": [
-        "owner"
-      ],
+      "publishWorkspaces": ["owner"],
       "scope": "tailnet"
     },
     "stderr": ""
@@ -511,9 +495,7 @@
       "defaultWorkspace": "owner",
       "email": null,
       "canPublish": true,
-      "publishWorkspaces": [
-        "owner"
-      ],
+      "publishWorkspaces": ["owner"],
       "scope": "tailnet"
     },
     "stderr": "TAILPLAN_API_KEY is deprecated; use PRESSBED_API_KEY instead\n"
@@ -912,10 +894,7 @@
         "accountId": "local",
         "favorite": true,
         "archived": false,
-        "tags": [
-          "alpha",
-          "beta"
-        ],
+        "tags": ["alpha", "beta"],
         "versionCount": 2,
         "latestVersionAt": "<time>",
         "disabled": false,
@@ -950,10 +929,7 @@
         "accountId": "local",
         "favorite": false,
         "archived": false,
-        "tags": [
-          "blue",
-          "red"
-        ],
+        "tags": ["blue", "red"],
         "versionCount": 1,
         "latestVersionAt": "<time>",
         "disabled": false,
@@ -998,11 +974,7 @@
         "accountId": "local",
         "favorite": false,
         "archived": false,
-        "tags": [
-          "one",
-          "three",
-          "two"
-        ],
+        "tags": ["one", "three", "two"],
         "versionCount": 1,
         "latestVersionAt": "<time>",
         "disabled": false,
@@ -1038,9 +1010,7 @@
         "accountId": "local",
         "favorite": false,
         "archived": false,
-        "tags": [
-          "blue"
-        ],
+        "tags": ["blue"],
         "versionCount": 1,
         "latestVersionAt": "<time>",
         "disabled": false,
@@ -1076,10 +1046,7 @@
         "accountId": "local",
         "favorite": false,
         "archived": false,
-        "tags": [
-          "one",
-          "two"
-        ],
+        "tags": ["one", "two"],
         "versionCount": 1,
         "latestVersionAt": "<time>",
         "disabled": false,
@@ -1161,10 +1128,7 @@
         "accountId": "local",
         "favorite": true,
         "archived": false,
-        "tags": [
-          "alpha",
-          "beta"
-        ],
+        "tags": ["alpha", "beta"],
         "versionCount": 2,
         "latestVersionAt": "<time>",
         "disabled": false,
@@ -1343,10 +1307,7 @@
         "accountId": "local",
         "favorite": true,
         "archived": false,
-        "tags": [
-          "alpha",
-          "beta"
-        ],
+        "tags": ["alpha", "beta"],
         "versionCount": 2,
         "latestVersionAt": "<time>",
         "disabled": false,
@@ -1524,10 +1485,7 @@
         "accountId": "local",
         "favorite": true,
         "archived": false,
-        "tags": [
-          "alpha",
-          "beta"
-        ],
+        "tags": ["alpha", "beta"],
         "versionCount": 2,
         "latestVersionAt": "<time>",
         "disabled": false,
@@ -1561,10 +1519,7 @@
         "accountId": "local",
         "favorite": true,
         "archived": false,
-        "tags": [
-          "alpha",
-          "beta"
-        ],
+        "tags": ["alpha", "beta"],
         "versionCount": 2,
         "latestVersionAt": "<time>",
         "disabled": false,
@@ -1598,10 +1553,7 @@
         "accountId": "local",
         "favorite": true,
         "archived": false,
-        "tags": [
-          "alpha",
-          "beta"
-        ],
+        "tags": ["alpha", "beta"],
         "versionCount": 2,
         "latestVersionAt": "<time>",
         "disabled": false,
@@ -1635,10 +1587,7 @@
         "accountId": "local",
         "favorite": true,
         "archived": false,
-        "tags": [
-          "alpha",
-          "beta"
-        ],
+        "tags": ["alpha", "beta"],
         "versionCount": 2,
         "latestVersionAt": "<time>",
         "disabled": false,
@@ -1954,12 +1903,7 @@
       "workspace": "owner",
       "visibility": "workspace",
       "maxVisibility": "link",
-      "allowedVisibilities": [
-        "private",
-        "workspace",
-        "authenticated",
-        "link"
-      ],
+      "allowedVisibilities": ["private", "workspace", "authenticated", "link"],
       "viewerAuthMode": "network",
       "shareUrl": "http://<server>/d/parity-shared/share",
       "publicUrl": "http://<server>/d/parity-shared",
@@ -2013,12 +1957,7 @@
       "workspace": "owner",
       "visibility": "workspace",
       "maxVisibility": "link",
-      "allowedVisibilities": [
-        "private",
-        "workspace",
-        "authenticated",
-        "link"
-      ],
+      "allowedVisibilities": ["private", "workspace", "authenticated", "link"],
       "viewerAuthMode": "network",
       "shareUrl": "http://<server>/d/parity-shared/share",
       "publicUrl": "http://<server>/d/parity-shared",
@@ -2063,12 +2002,7 @@
       "workspace": "owner",
       "visibility": "workspace",
       "maxVisibility": "link",
-      "allowedVisibilities": [
-        "private",
-        "workspace",
-        "authenticated",
-        "link"
-      ],
+      "allowedVisibilities": ["private", "workspace", "authenticated", "link"],
       "viewerAuthMode": "network",
       "shareUrl": "http://<server>/d/parity-shared/share",
       "publicUrl": "http://<server>/d/parity-shared",
@@ -2122,12 +2056,7 @@
       "workspace": "owner",
       "visibility": "workspace",
       "maxVisibility": "link",
-      "allowedVisibilities": [
-        "private",
-        "workspace",
-        "authenticated",
-        "link"
-      ],
+      "allowedVisibilities": ["private", "workspace", "authenticated", "link"],
       "viewerAuthMode": "network",
       "shareUrl": "http://<server>/d/parity-shared/share",
       "publicUrl": "http://<server>/d/parity-shared",
@@ -2430,11 +2359,7 @@
           "name": "Catppuccin",
           "variant": "Latte / Mocha",
           "mode": "auto",
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ],
+          "modes": ["auto", "light", "dark"],
           "source": {
             "url": "https://github.com/<id-43>/palette/blob/07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd/palette.json",
             "revision": "07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd",
@@ -2502,11 +2427,7 @@
             "code-background": "#44475a",
             "code-text": "#f8f8f2"
           },
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ]
+          "modes": ["auto", "light", "dark"]
         },
         {
           "schemaVersion": 2,
@@ -2515,11 +2436,7 @@
           "name": "Flexoki",
           "variant": "Paper / Black",
           "mode": "auto",
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ],
+          "modes": ["auto", "light", "dark"],
           "source": {
             "url": "https://github.com/kepano/<id-46>/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/<id-46>.css",
             "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
@@ -2570,11 +2487,7 @@
           "name": "Graphite",
           "variant": "Light / Dark",
           "mode": "auto",
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ],
+          "modes": ["auto", "light", "dark"],
           "source": {
             "url": "https://github.com/justcarlson/taildoc",
             "revision": "original",
@@ -2600,11 +2513,7 @@
           "name": "Grid",
           "variant": "White / Matte black",
           "mode": "auto",
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ],
+          "modes": ["auto", "light", "dark"],
           "source": {
             "url": "https://github.com/justcarlson/pressbed",
             "revision": "original",
@@ -2630,11 +2539,7 @@
           "name": "Gruvbox",
           "variant": "Light / Dark",
           "mode": "auto",
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ],
+          "modes": ["auto", "light", "dark"],
           "source": {
             "url": "https://github.com/morhetz/<id-49>/blob/5d15b2765f59754d7ac263c88a0f6e3e58124951/colors/<id-49>.vim",
             "revision": "5d15b2765f59754d7ac263c88a0f6e3e58124951",
@@ -2702,11 +2607,7 @@
             "code-background": "#3b4252",
             "code-text": "#eceff4"
           },
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ]
+          "modes": ["auto", "light", "dark"]
         },
         {
           "schemaVersion": 2,
@@ -2715,11 +2616,7 @@
           "name": "Press",
           "variant": "Newsprint / Charcoal",
           "mode": "auto",
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ],
+          "modes": ["auto", "light", "dark"],
           "source": {
             "url": "https://github.com/justcarlson/pressbed",
             "revision": "original",
@@ -2745,11 +2642,7 @@
           "name": "Radix Sand",
           "variant": "Sand and Teal / Sand and Jade",
           "mode": "auto",
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ],
+          "modes": ["auto", "light", "dark"],
           "source": {
             "url": "https://github.com/radix-ui/colors/tree/v3.0.0",
             "revision": "v3.0.0",
@@ -2779,11 +2672,7 @@
           "name": "Solarized",
           "variant": "Light / Dark",
           "mode": "auto",
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ],
+          "modes": ["auto", "light", "dark"],
           "source": {
             "url": "https://github.com/altercation/<id-52>/blob/62f656a02f93c5190a8753159e34b385588d5ff3/README.md",
             "revision": "62f656a02f93c5190a8753159e34b385588d5ff3",
@@ -2851,11 +2740,7 @@
             "code-background": "#24283b",
             "code-text": "#c0caf5"
           },
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ]
+          "modes": ["auto", "light", "dark"]
         },
         {
           "schemaVersion": 1,
@@ -2881,11 +2766,7 @@
             "code-background": "#e9ecdf",
             "code-text": "#26352e"
           },
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ]
+          "modes": ["auto", "light", "dark"]
         }
       ],
       "selection": {
@@ -2953,11 +2834,7 @@
           "name": "Catppuccin",
           "variant": "Latte / Mocha",
           "mode": "auto",
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ],
+          "modes": ["auto", "light", "dark"],
           "source": {
             "url": "https://github.com/<id-43>/palette/blob/07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd/palette.json",
             "revision": "07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd",
@@ -3025,11 +2902,7 @@
             "code-background": "#44475a",
             "code-text": "#f8f8f2"
           },
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ]
+          "modes": ["auto", "light", "dark"]
         },
         {
           "schemaVersion": 2,
@@ -3038,11 +2911,7 @@
           "name": "Flexoki",
           "variant": "Paper / Black",
           "mode": "auto",
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ],
+          "modes": ["auto", "light", "dark"],
           "source": {
             "url": "https://github.com/kepano/<id-46>/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/<id-46>.css",
             "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
@@ -3093,11 +2962,7 @@
           "name": "Graphite",
           "variant": "Light / Dark",
           "mode": "auto",
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ],
+          "modes": ["auto", "light", "dark"],
           "source": {
             "url": "https://github.com/justcarlson/taildoc",
             "revision": "original",
@@ -3123,11 +2988,7 @@
           "name": "Grid",
           "variant": "White / Matte black",
           "mode": "auto",
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ],
+          "modes": ["auto", "light", "dark"],
           "source": {
             "url": "https://github.com/justcarlson/pressbed",
             "revision": "original",
@@ -3153,11 +3014,7 @@
           "name": "Gruvbox",
           "variant": "Light / Dark",
           "mode": "auto",
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ],
+          "modes": ["auto", "light", "dark"],
           "source": {
             "url": "https://github.com/morhetz/<id-49>/blob/5d15b2765f59754d7ac263c88a0f6e3e58124951/colors/<id-49>.vim",
             "revision": "5d15b2765f59754d7ac263c88a0f6e3e58124951",
@@ -3225,11 +3082,7 @@
             "code-background": "#3b4252",
             "code-text": "#eceff4"
           },
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ]
+          "modes": ["auto", "light", "dark"]
         },
         {
           "schemaVersion": 2,
@@ -3238,11 +3091,7 @@
           "name": "Press",
           "variant": "Newsprint / Charcoal",
           "mode": "auto",
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ],
+          "modes": ["auto", "light", "dark"],
           "source": {
             "url": "https://github.com/justcarlson/pressbed",
             "revision": "original",
@@ -3268,11 +3117,7 @@
           "name": "Radix Sand",
           "variant": "Sand and Teal / Sand and Jade",
           "mode": "auto",
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ],
+          "modes": ["auto", "light", "dark"],
           "source": {
             "url": "https://github.com/radix-ui/colors/tree/v3.0.0",
             "revision": "v3.0.0",
@@ -3302,11 +3147,7 @@
           "name": "Solarized",
           "variant": "Light / Dark",
           "mode": "auto",
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ],
+          "modes": ["auto", "light", "dark"],
           "source": {
             "url": "https://github.com/altercation/<id-52>/blob/62f656a02f93c5190a8753159e34b385588d5ff3/README.md",
             "revision": "62f656a02f93c5190a8753159e34b385588d5ff3",
@@ -3374,11 +3215,7 @@
             "code-background": "#24283b",
             "code-text": "#c0caf5"
           },
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ]
+          "modes": ["auto", "light", "dark"]
         },
         {
           "schemaVersion": 1,
@@ -3404,11 +3241,7 @@
             "code-background": "#e9ecdf",
             "code-text": "#26352e"
           },
-          "modes": [
-            "auto",
-            "light",
-            "dark"
-          ]
+          "modes": ["auto", "light", "dark"]
         }
       ],
       "selection": {
@@ -3485,9 +3318,7 @@
       "defaultWorkspace": "owner",
       "email": null,
       "canPublish": true,
-      "publishWorkspaces": [
-        "owner"
-      ],
+      "publishWorkspaces": ["owner"],
       "scope": "tailnet"
     },
     "stderr": ""
@@ -3507,9 +3338,7 @@
       "defaultWorkspace": "owner",
       "email": null,
       "canPublish": true,
-      "publishWorkspaces": [
-        "owner"
-      ],
+      "publishWorkspaces": ["owner"],
       "scope": "tailnet"
     },
     "stderr": ""

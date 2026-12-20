@@ -424,7 +424,7 @@ export const findChromium = (): string => {
   return "/usr/bin/chromium";
 };
 
-const AUDIT_CONCURRENCY = 6;
+const AUDIT_CONCURRENCY = 4;
 
 export interface AuditOptions {
   readonly server: GalleryAuditServer;

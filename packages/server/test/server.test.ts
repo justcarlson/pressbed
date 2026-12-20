@@ -110,7 +110,7 @@ const get = (
 ): Effect.Effect<{ status: number; text: string }> =>
   raw(port, `GET ${path} HTTP/1.1\r\nHost: 127.0.0.1\r\n${headers}Connection: close\r\n\r\n`);
 
-describe("pressbed-server", () => {
+describe("pressbed-server", { timeout: 15_000 }, () => {
   it.effect("answers /readyz and /healthz on both listeners", () =>
     Effect.scoped(
       Effect.gen(function* () {

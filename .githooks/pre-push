@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Fast static checks run before every push. Skip once with `git push --no-verify`.
+set -euo pipefail
+
+repo="$(git rev-parse --show-toplevel)"
+cd "$repo"
+
+if [[ ! -x node_modules/.bin/oxfmt ]]; then
+  echo "pre-push: dependencies are missing. Run \`pnpm install\` first." >&2
+  exit 1
+fi
+
+pnpm run format:check
+pnpm run lint
+pnpm run typecheck
+python3 tests/check_ste100.py

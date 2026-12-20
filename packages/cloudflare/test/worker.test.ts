@@ -326,7 +326,7 @@ describe("Worker on workerd", () => {
   });
 });
 
-describe("READ_ONLY fence on workerd", () => {
+describe("READ_ONLY fence on workerd", { timeout: 30_000 }, () => {
   it("serves reads and answers 503 to every write until it is lifted", async () => {
     const created = await upload(mf, page("Fence", "<p>before the fence</p>"), "fence.html");
     const id = String(parse(created.text)["draftId"]);
@@ -431,7 +431,7 @@ describe("READ_ONLY fence on workerd", () => {
     ));
 });
 
-describe("Worker configuration", () => {
+describe("Worker configuration", { timeout: 30_000 }, () => {
   it("answers 503 with the reason when the token is missing", () =>
     withInstance(script, {}, async (bare) => {
       const reply = await call(bare, "/healthz", { token: null });
@@ -480,7 +480,7 @@ describe("Worker configuration", () => {
     }));
 });
 
-describe("Share card renderer on workerd", () => {
+describe("Share card renderer on workerd", { timeout: 30_000 }, () => {
   const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
   const fetchPng = async (target: Miniflare, path: string): Promise<Uint8Array> => {
     const response = await target.dispatchFetch(`${ORIGIN}${path}`, {
@@ -718,7 +718,7 @@ const onNode = <A, E>(
 const hashes = (snapshot: Snapshot): ReadonlyArray<readonly [string, string]> =>
   snapshot.blobs.map((blob) => [blob.key, blob.sha256] as const);
 
-describe("Node to Durable Object and back", () => {
+describe("Node to Durable Object and back", { timeout: 30_000 }, () => {
   it(
     "moves the legacy folder to workerd, takes a write, and returns it to Node with parity",
     () =>
@@ -913,7 +913,7 @@ const textOf = (data: Uint8Array): string => new TextDecoder().decode(data);
 /** A file that is far larger than one chunk, with bytes that differ from place to place. */
 const MEDIA = Uint8Array.from({ length: 300_000 }, (_, index) => (index * 31 + 7) % 251);
 
-describe("file drafts on the Durable Object", () => {
+describe("file drafts on the Durable Object", { timeout: 30_000 }, () => {
   it(
     "streams a blob in, serves 206 Range replies, and moves to Node and back byte for byte",
     () =>

@@ -37,7 +37,7 @@ EVALS_ONLY = ("evals/**", "packages/evals-ui/src/**", "packages/evals-ui/test/**
 # Files the image never reads. The npm launcher, the skill, the tests and the release wiring
 # are not copied into it.
 NOT_IN_IMAGE = (
-    "npm/**", "skills/**", "tests/**", ".github/dependabot.yml",
+    "npm/**", "skills/**", "tests/**", ".githooks/**", ".github/dependabot.yml",
     ".github/release-allowed-signers", ".github/workflows/release.yml",
 )
 
@@ -137,9 +137,9 @@ def self_test() -> None:
     assert pr(".dockerignore", "compose.yaml") == only("container")
     assert pr("tailplan_themes/reading.css", "tailplan_web/static/app.css") == only("container")
     assert pr("docker-entrypoint.sh") == full
-    # The npm launcher, the skill, the tests and the release wiring never reach the image.
+    # The npm launcher, hooks, skill, tests and release wiring never reach the image.
     for path in ("npm/bin/pressbed.mjs", "skills/pressbed/SKILL.md", "tests/check_junit.py",
-                 ".github/workflows/release.yml", ".github/dependabot.yml"):
+                 ".githooks/pre-push", ".github/workflows/release.yml", ".github/dependabot.yml"):
         assert pr(path) == none, path
     # The UI assets are in the Node workspace, and the image copies them.
     assert pr("packages/ui/assets/css/base.css") == full

@@ -5,12 +5,12 @@
  * safe-bottom padding) and runs the interaction flows. It saves one PNG per cell.
  */
 /* oxlint-disable executor/no-error-constructor, executor/no-instanceof-error, executor/no-unknown-error-message, executor/no-effect-escape-hatch, executor/no-raw-fetch, executor/no-try-catch-or-throw, executor/no-promise-catch, executor/no-redundant-primitive-cast -- browser boundary */
-import { Effect, Schema } from "effect";
+import { Effect, Predicate, Schema } from "effect";
 import { spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import type { Page } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 import { describe, loadViewportsSync } from "../files.ts";
 import type { GalleryAuditServer } from "./server.ts";
 
@@ -424,11 +424,90 @@ export const findChromium = (): string => {
   return "/usr/bin/chromium";
 };
 
+const AUDIT_CONCURRENCY = 4;
+
 export interface AuditOptions {
   readonly server: GalleryAuditServer;
   readonly outDir: string;
   readonly filter: string | undefined;
+  readonly concurrency?: number | undefined;
 }
+
+const runAuditCell = async (
+  browser: Browser,
+  options: AuditOptions,
+  viewport: Viewport,
+  theme: ThemeName,
+  id: string,
+): Promise<Cell> => {
+  const context = await browser.newContext({
+    viewport: { width: viewport.width, height: viewport.height },
+    colorScheme: theme,
+    hasTouch: viewport.touch,
+    isMobile: viewport.isMobile,
+    deviceScaleFactor: 1,
+  });
+  try {
+    await context.addInitScript((platform: string) => {
+      Object.defineProperty(navigator, "platform", {
+        get: () => platform,
+        configurable: true,
+      });
+    }, viewport.platform);
+    const url = new URL(options.server.baseUrl);
+    await context.addCookies([
+      {
+        name: options.server.cookie.name,
+        value: options.server.cookie.value,
+        domain: url.hostname,
+        path: "/",
+      },
+      { name: "tailplan_theme", value: theme, domain: url.hostname, path: "/" },
+    ]);
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    const problems: Array<Defect> = [];
+    page.on("console", (message) => {
+      if (message.type() === "error")
+        problems.push({ kind: "console", detail: message.text().slice(0, 200) });
+    });
+    page.on("pageerror", (error) =>
+      problems.push({ kind: "page-error", detail: error.message.slice(0, 200) }),
+    );
+    page.on("requestfailed", (request) =>
+      problems.push({ kind: "request-failed", detail: request.url().slice(0, 160) }),
+    );
+    await page.goto(`${options.server.baseUrl}/artifacts`, { waitUntil: "load" });
+    await settle(page);
+    const args = { width: viewport.width, touch: viewport.touch, label: id, scope: "body" };
+    const main = await page.evaluate(measureInPage, args);
+    const defects: Array<Defect> = [...problems, ...main.defects];
+    await page.screenshot({ path: join(options.outDir, `${id}.png`) });
+    if (viewport.width <= 1024) {
+      await openDrawer(page, viewport.width);
+      const drawer = await page.evaluate(measureInPage, { ...args, scope: ".pb-g-side" });
+      defects.push(
+        ...drawer.defects.map((d) => ({ kind: d.kind, detail: `[drawer] ${d.detail}` })),
+      );
+      await page.screenshot({ path: join(options.outDir, `${id}-drawer.png`) });
+      await closeDrawer(page, viewport.width);
+    }
+    const flows = await runFlows(page, viewport);
+    for (const item of flows) {
+      if (!item.ok) defects.push({ kind: "flow", detail: `${item.name}: ${item.detail}` });
+    }
+    defects.push(...problems);
+    return {
+      viewport: viewport.id,
+      theme,
+      defects: dedupe(defects),
+      flows,
+      png: `${id}.png`,
+    };
+  } finally {
+    await context.close();
+  }
+};
 
 export const runGalleryAudit = (
   options: AuditOptions,
@@ -436,86 +515,51 @@ export const runGalleryAudit = (
   Effect.tryPromise({
     try: async (): Promise<ReadonlyArray<Cell>> => {
       mkdirSync(options.outDir, { recursive: true });
+      const jobs: Array<{
+        readonly viewport: Viewport;
+        readonly theme: ThemeName;
+        readonly id: string;
+      }> = [];
+      for (const viewport of VIEWPORTS) {
+        for (const theme of THEMES) {
+          const id = `${viewport.id}-${theme}`;
+          if (options.filter !== undefined && !id.includes(options.filter)) continue;
+          jobs.push({ viewport, theme, id });
+        }
+      }
+      if (jobs.length === 0) return [];
       const browser = await chromium.launch({
         executablePath: findChromium(),
         args: ["--no-sandbox"],
       });
-      const cells: Array<Cell> = [];
+      const results: Array<Cell | undefined> = Array.from({ length: jobs.length });
+      let nextIndex = 0;
+      const workerCount = Math.min(
+        Math.max(1, options.concurrency ?? AUDIT_CONCURRENCY),
+        jobs.length,
+      );
       try {
-        for (const viewport of VIEWPORTS) {
-          for (const theme of THEMES) {
-            const id = `${viewport.id}-${theme}`;
-            if (options.filter !== undefined && !id.includes(options.filter)) continue;
-            const context = await browser.newContext({
-              viewport: { width: viewport.width, height: viewport.height },
-              colorScheme: theme,
-              hasTouch: viewport.touch,
-              isMobile: viewport.isMobile,
-              deviceScaleFactor: 1,
-            });
-            await context.addInitScript((platform: string) => {
-              Object.defineProperty(navigator, "platform", {
-                get: () => platform,
-                configurable: true,
-              });
-            }, viewport.platform);
-            const url = new URL(options.server.baseUrl);
-            await context.addCookies([
-              {
-                name: options.server.cookie.name,
-                value: options.server.cookie.value,
-                domain: url.hostname,
-                path: "/",
-              },
-              { name: "tailplan_theme", value: theme, domain: url.hostname, path: "/" },
-            ]);
-            const page = await context.newPage();
-            page.setDefaultTimeout(5000);
-            const problems: Array<Defect> = [];
-            page.on("console", (message) => {
-              if (message.type() === "error")
-                problems.push({ kind: "console", detail: message.text().slice(0, 200) });
-            });
-            page.on("pageerror", (error) =>
-              problems.push({ kind: "page-error", detail: error.message.slice(0, 200) }),
-            );
-            page.on("requestfailed", (request) =>
-              problems.push({ kind: "request-failed", detail: request.url().slice(0, 160) }),
-            );
-            await page.goto(`${options.server.baseUrl}/artifacts`, { waitUntil: "load" });
-            await settle(page);
-            const args = { width: viewport.width, touch: viewport.touch, label: id, scope: "body" };
-            const main = await page.evaluate(measureInPage, args);
-            const defects: Array<Defect> = [...problems, ...main.defects];
-            await page.screenshot({ path: join(options.outDir, `${id}.png`) });
-            if (viewport.width <= 1024) {
-              await openDrawer(page, viewport.width);
-              const drawer = await page.evaluate(measureInPage, { ...args, scope: ".pb-g-side" });
-              defects.push(
-                ...drawer.defects.map((d) => ({ kind: d.kind, detail: `[drawer] ${d.detail}` })),
+        const worker = async (): Promise<void> => {
+          while (nextIndex < jobs.length) {
+            const index = nextIndex;
+            nextIndex += 1;
+            const job = jobs[index];
+            if (job !== undefined) {
+              results[index] = await runAuditCell(
+                browser,
+                options,
+                job.viewport,
+                job.theme,
+                job.id,
               );
-              await page.screenshot({ path: join(options.outDir, `${id}-drawer.png`) });
-              await closeDrawer(page, viewport.width);
             }
-            const flows = await runFlows(page, viewport);
-            for (const item of flows) {
-              if (!item.ok) defects.push({ kind: "flow", detail: `${item.name}: ${item.detail}` });
-            }
-            defects.push(...problems);
-            cells.push({
-              viewport: viewport.id,
-              theme,
-              defects: dedupe(defects),
-              flows,
-              png: `${id}.png`,
-            });
-            await context.close();
           }
-        }
+        };
+        await Promise.all(Array.from({ length: workerCount }, () => worker()));
       } finally {
         await browser.close();
       }
-      return cells;
+      return results.filter(Predicate.isNotUndefined);
     },
     catch: (cause) => new GalleryAuditError({ message: describe(cause) }),
   });

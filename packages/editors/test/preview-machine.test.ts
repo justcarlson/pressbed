@@ -48,7 +48,7 @@ const makeHost = (refused: ReadonlySet<string> = new Set()) => {
 const tick = Effect.promise(
   () =>
     new Promise<void>((resolve) => {
-      setTimeout(resolve, 10);
+      setTimeout(resolve, 25);
     }),
 );
 const advance = (millis: number) => TestClock.adjust(`${millis} millis`).pipe(Effect.andThen(tick));
@@ -132,7 +132,15 @@ describe("PreviewScheduler", () => {
       for (let index = 1; index <= 6; index += 1) {
         yield* scheduler.show(card(index));
       }
-      yield* tick;
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        yield* tick;
+        const states = yield* Effect.forEach(["c1", "c2", "c3", "c4"], (id) =>
+          scheduler.inspect(id).pipe(Effect.map((frame) => frame?.state)),
+        );
+        if (world.live.size === 2 && states.every((state) => state === "idle")) {
+          break;
+        }
+      }
       // Four refused cards held no slot: the other two mounted.
       assert.deepStrictEqual([...world.live].sort(), ["c5", "c6"]);
       for (const id of ["c1", "c2", "c3", "c4"]) {

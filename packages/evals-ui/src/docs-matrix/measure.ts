@@ -7,7 +7,7 @@ import { Effect, Schema } from "effect";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import type { Browser, Page } from "playwright-core";
+import type { Browser, BrowserContext, Page } from "playwright-core";
 import { findChromium } from "../artifacts-v1/audit.ts";
 import { describe, loadViewportsSync } from "../files.ts";
 import type { CanonicalViewportType, ThemeIdType } from "../schema.ts";
@@ -323,33 +323,46 @@ const attempt = <A>(labelText: string, run: () => Promise<A>): Effect.Effect<A, 
     catch: (cause) => new DocsMatrixError({ message: `${labelText}: ${describe(cause)}` }),
   });
 
-const runCell = (
-  browser: Browser,
+interface ContextGroup {
+  readonly viewport: CanonicalViewportType;
+  readonly theme: ThemeIdType;
+  readonly jobs: Array<{ readonly index: number; readonly job: DocsJob }>;
+}
+
+const groupByContext = (jobs: ReadonlyArray<DocsJob>): ReadonlyArray<ContextGroup> => {
+  const groups = new Map<string, ContextGroup>();
+  for (let index = 0; index < jobs.length; index += 1) {
+    const job = jobs[index];
+    if (job === undefined) continue;
+    const key = `${job.viewport.id}|${job.theme}`;
+    const existing = groups.get(key);
+    if (existing !== undefined) {
+      existing.jobs.push({ index, job });
+    } else {
+      groups.set(key, {
+        viewport: job.viewport,
+        theme: job.theme,
+        jobs: [{ index, job }],
+      });
+    }
+  }
+  return [...groups.values()];
+};
+
+const runJobInContext = (
+  context: BrowserContext,
+  index: number,
   job: DocsJob,
   screenshotDir?: string | undefined,
-): Effect.Effect<ReadonlyArray<DocCheckResultType>, DocsMatrixError> => {
+): Effect.Effect<
+  { readonly index: number; readonly results: ReadonlyArray<DocCheckResultType> },
+  DocsMatrixError
+> => {
   const cell = `${job.fixture.id}/${job.viewport.id}/${job.theme}`;
   return Effect.acquireUseRelease(
-    attempt(`${cell}: new context`, async () => {
-      const context = await browser.newContext({
-        viewport: { width: job.viewport.width, height: job.viewport.height },
-        hasTouch: job.viewport.hasTouch,
-        isMobile: job.viewport.isMobile,
-        colorScheme: job.theme,
-        deviceScaleFactor: 1,
-        reducedMotion: "reduce",
-      });
-      await context.addInitScript((platform: string) => {
-        Object.defineProperty(navigator, "platform", {
-          get: () => platform,
-          configurable: true,
-        });
-      }, job.viewport.platform ?? "MacIntel");
-      return context;
-    }),
-    (context) =>
+    attempt(`${cell}: new page`, () => context.newPage()),
+    (page) =>
       Effect.gen(function* () {
-        const page = yield* attempt(`${cell}: new page`, () => context.newPage());
         const log: {
           consoleErrors: Array<string>;
           pageErrors: Array<string>;
@@ -366,14 +379,6 @@ const runCell = (
         page.on("requestfailed", (request) => {
           log.requestErrors.push(`${request.url()} ${request.failure()?.errorText ?? ""}`.trim());
         });
-        yield* attempt(`${cell}: route`, () =>
-          page.route("**/*", (route) => {
-            const url = route.request().url();
-            return url.startsWith("http://") || url.startsWith("https://")
-              ? route.abort()
-              : route.continue();
-          }),
-        );
         yield* attempt(`${cell}: set content`, () =>
           page.setContent(job.fixture.html, { waitUntil: "load" }),
         );
@@ -391,18 +396,62 @@ const runCell = (
           );
         }
         const pageLog: DocPageLog = log;
-        return runDocChecks(
-          {
-            fixture: job.fixture.id,
-            pack: job.fixture.pack,
-            archetype: job.fixture.archetype,
-            viewport: job.viewport,
-            theme: job.theme,
-          },
-          measure,
-          pageLog,
-        );
+        return {
+          index,
+          results: runDocChecks(
+            {
+              fixture: job.fixture.id,
+              pack: job.fixture.pack,
+              archetype: job.fixture.archetype,
+              viewport: job.viewport,
+              theme: job.theme,
+            },
+            measure,
+            pageLog,
+          ),
+        };
       }),
+    (page) => Effect.promise(() => page.close()).pipe(Effect.catchCause(() => Effect.void)),
+  );
+};
+
+const runContextGroup = (
+  browser: Browser,
+  group: ContextGroup,
+  screenshotDir?: string | undefined,
+): Effect.Effect<
+  ReadonlyArray<{ readonly index: number; readonly results: ReadonlyArray<DocCheckResultType> }>,
+  DocsMatrixError
+> => {
+  const label = `${group.viewport.id}/${group.theme}`;
+  return Effect.acquireUseRelease(
+    attempt(`${label}: new context`, async () => {
+      const context = await browser.newContext({
+        viewport: { width: group.viewport.width, height: group.viewport.height },
+        hasTouch: group.viewport.hasTouch,
+        isMobile: group.viewport.isMobile,
+        colorScheme: group.theme,
+        deviceScaleFactor: 1,
+        reducedMotion: "reduce",
+      });
+      await context.addInitScript((platform: string) => {
+        Object.defineProperty(navigator, "platform", {
+          get: () => platform,
+          configurable: true,
+        });
+      }, group.viewport.platform ?? "MacIntel");
+      await context.route("**/*", (route) => {
+        const url = route.request().url();
+        return url.startsWith("http://") || url.startsWith("https://")
+          ? route.abort()
+          : route.continue();
+      });
+      return context;
+    }),
+    (context) =>
+      Effect.forEach(group.jobs, ({ index, job }) =>
+        runJobInContext(context, index, job, screenshotDir),
+      ),
     (context) => Effect.promise(() => context.close()).pipe(Effect.catchCause(() => Effect.void)),
   );
 };
@@ -437,6 +486,7 @@ export const runDocsMatrix = (
     if (options.screenshotDir !== undefined) {
       mkdirSync(options.screenshotDir, { recursive: true });
     }
+    const groups = groupByContext(jobs);
     const results = yield* Effect.acquireUseRelease(
       attempt("launch chromium", () =>
         chromium.launch({
@@ -446,9 +496,21 @@ export const runDocsMatrix = (
         }),
       ),
       (browser) =>
-        Effect.forEach(jobs, (job) => runCell(browser, job, options.screenshotDir), {
+        Effect.forEach(groups, (group) => runContextGroup(browser, group, options.screenshotDir), {
           concurrency: options.concurrency ?? CONCURRENCY,
-        }).pipe(Effect.map((cells) => cells.flat())),
+        }).pipe(
+          Effect.map((grouped) => {
+            const ordered: Array<ReadonlyArray<DocCheckResultType>> = Array.from({
+              length: jobs.length,
+            });
+            for (const entries of grouped) {
+              for (const entry of entries) {
+                ordered[entry.index] = entry.results;
+              }
+            }
+            return ordered.flat();
+          }),
+        ),
       (browser) => Effect.promise(() => browser.close()).pipe(Effect.catchCause(() => Effect.void)),
     );
     const report = {

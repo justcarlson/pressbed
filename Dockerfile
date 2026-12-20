@@ -1,5 +1,5 @@
 # The image runs Node natively. Node 26 strips TypeScript types, so the server needs no compile step.
-FROM node:26-slim AS source
+FROM node:26-slim AS production
 
 # Node 25 and later do not ship corepack. Install the pnpm version that package.json pins.
 RUN npm install --global pnpm@12.23.0
@@ -7,23 +7,21 @@ RUN npm install --global pnpm@12.23.0
 # pnpm stops to ask before it changes node_modules when it sees no terminal. CI=true answers for it.
 ENV CI=true
 WORKDIR /app
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
+
+# Fetch runtime packages from the lockfile first so source changes keep this layer cached.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm fetch --prod --frozen-lockfile
+
+COPY tsconfig.json ./
 COPY packages ./packages
 # The packages read these data folders from the repository root.
 COPY tailplan_themes ./tailplan_themes
 COPY tailplan_web ./tailplan_web
 
-# Build the dashboard script and the artifact browser files now. The runtime filesystem is read-only and has no esbuild step.
-FROM source AS dashboard
-RUN pnpm install --frozen-lockfile --ignore-scripts \
-    && pnpm --filter @pressbed/server run build:dashboard \
+# Install runtime packages once, then prebuild the dashboard and artifact browser bundles.
+RUN pnpm install --prefer-offline --frozen-lockfile --prod --ignore-scripts \
+    && node packages/server/src/dashboard/build.ts \
     && node packages/server/src/artifacts/build.ts
-
-# Install only the packages that the server needs at run time.
-FROM source AS production
-RUN pnpm install --frozen-lockfile --prod --ignore-scripts
-COPY --from=dashboard /app/packages/server/dist/dashboard.js ./packages/server/dist/dashboard.js
-COPY --from=dashboard /app/packages/server/dist/artifacts ./packages/server/dist/artifacts
 
 # Optional worker image: `docker build --target worker .` or the `worker` compose profile.
 # It runs the ingest worker with ffmpeg and a headless Chromium. The server image stays the last

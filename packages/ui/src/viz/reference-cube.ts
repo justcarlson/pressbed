@@ -392,7 +392,7 @@ figcaption{font:500 .78rem/1.4 var(--mono);letter-spacing:.04em;text-transform:u
 @media screen and (max-width:700px){.controls{grid-template-columns:minmax(0,1fr)}.w-row{grid-template-columns:7.5rem minmax(0,1fr) 2.75rem}#hud{width:100%;margin-left:0}}
 @media screen and (max-height:480px) and (orientation:landscape){#pq-canvas{height:clamp(240px,72vh,340px);height:clamp(240px,72svh,340px)}}
 @media print{.viz-poster{position:static;height:auto}.cube-bar,.controls{display:none}body{padding-bottom:0}}
-@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.stage{transition:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.stage{transition:none}}
 `;
 
 const RUNTIME_SCRIPT = String.raw`(function () {

@@ -100,4 +100,11 @@ describe("kit.css", () => {
     expect(KIT_CSS).not.toMatch(/url\(["']?https?:/u);
     expect(KIT_CSS).not.toContain("@import");
   });
+
+  it("exposes Pigment-aligned --chart-1..8 and --viz-1..8 tokens without Node imports", () => {
+    for (let i = 1; i <= 8; i += 1) {
+      expect(KIT_CSS).toContain(`--chart-${i}:`);
+      expect(KIT_CSS).toContain(`--viz-${i}: var(--chart-${i});`);
+    }
+  });
 });

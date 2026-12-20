@@ -328,7 +328,6 @@ rect[data-viz-bar] {
   *::after {
     animation: none !important;
     transition: none !important;
-    scroll-behavior: auto !important;
   }
 }
 @media print {

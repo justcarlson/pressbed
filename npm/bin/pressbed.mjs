@@ -55691,7 +55691,7 @@ var decodeAuditWideEvent = Schema_exports.decodeUnknownResult(AuditWideEvent, {
 });
 
 // packages/themes/src/render.ts
-import { createHash as createHash4 } from "node:crypto";
+import { createHash as createHash5 } from "node:crypto";
 import { join as join12 } from "node:path";
 
 // packages/ui/src/pyjson.ts
@@ -55884,28 +55884,180 @@ var BarSeriesItemSchema = Schema_exports.Struct({
 });
 
 // packages/ui/src/verify.ts
+import { createHash as createHash4 } from "node:crypto";
 var PROG = "pressbed-ui";
 var JS_URL_RE = /^(?:javascript|vbscript):/iu;
 var URL_JUNK_RE = /[^!-\u{10FFFF}]+/gu;
 var URL_ATTRS = ["href", "src", "action", "formaction", "xlink:href"];
+var META_PART_RE = /[ \t\n\v\f\r;,]+/u;
+var SHA256_RE2 = /^[0-9a-f]{64}$/u;
+var UNSAFE_RUNTIME_RES = [
+  /\bnew\s+Function\b/u,
+  /\beval\s*\(/u,
+  /\bfetch\s*\(/u,
+  /\bXMLHttpRequest\b/u,
+  /\bWebSocket\b/u,
+  /\bEventSource\b/u,
+  /\bsendBeacon\b/u
+];
+var declaresViz = (content) => content.toLowerCase().split(META_PART_RE).some((part) => {
+  const at2 = part.indexOf("=");
+  if (at2 <= 0) return false;
+  return part.slice(0, at2).trim() === "interactive" && part.slice(at2 + 1).trim() === "viz";
+});
+var ProfileParser = class extends Parser2 {
+  viz = false;
+  start(tag2, attrs, _closed) {
+    if (tag2 === "meta") {
+      const name = (attrs.get("name") ?? "").toLowerCase();
+      if (!UI_META_NAMES.includes(name) || this.viz) return;
+      const content = attrs.get("content") ?? "";
+      const lowered = content.trim().toLowerCase();
+      if (lowered !== "0" && lowered !== "false" && declaresViz(content)) this.viz = true;
+    } else if (tag2 === "html" && attrs.get("data-ui-interactive") === "viz") {
+      this.viz = true;
+    }
+  }
+};
+var scriptElementIssue = (line2) => ({
+  code: "ui-script",
+  message: "The page has a script element.",
+  fix: "Remove it. Pressbed UI needs no JavaScript.",
+  line: line2
+});
+var issueAt = (code, message2, fix, line2) => ({
+  code,
+  message: message2,
+  fix,
+  line: line2
+});
+var isJsonValid = (body) => {
+  try {
+    JSON.parse(body);
+    return true;
+  } catch {
+    return false;
+  }
+};
 var SafetyParser = class extends Parser2 {
   errors = [];
-  add(code, message2, fix) {
-    this.errors.push({ code, message: message2, fix, line: this.getpos()[0] });
+  profile;
+  figureStack = [];
+  openScript = void 0;
+  bundleCount = 0;
+  constructor(profile) {
+    super();
+    this.profile = profile;
   }
-  start(tag2, attrs, _closed) {
-    if (tag2 === "script")
+  add(code, message2, fix) {
+    this.errors.push(issueAt(code, message2, fix, this.getpos()[0]));
+  }
+  reserve(line2) {
+    const errorIndex = this.errors.length;
+    this.errors.push({ code: "", message: "", fix: "", line: line2 });
+    return errorIndex;
+  }
+  startScript(attrs) {
+    const line2 = this.getpos()[0];
+    const errorIndex = this.reserve(line2);
+    this.openScript = {
+      attrs,
+      line: line2,
+      insideViz: this.figureStack.some((isViz) => isViz),
+      errorIndex,
+      body: ""
+    };
+  }
+  bundleIssues(attrs, body, line2) {
+    this.bundleCount += 1;
+    if (this.bundleCount > 1) {
+      return [
+        issueAt(
+          "ui-viz-multiple-bundles",
+          "The page has more than one viz bundle.",
+          "Keep one data-pb-viz-bundle script.",
+          line2
+        )
+      ];
+    }
+    const issues = [];
+    const expected = attrs.get("data-pb-viz-sha256");
+    const hash2 = createHash4("sha256").update(body, "utf8").digest("hex");
+    if (expected === void 0 || !SHA256_RE2.test(expected) || expected !== hash2) {
+      issues.push(
+        issueAt(
+          "ui-viz-bundle-hash",
+          "The viz bundle hash does not match.",
+          "Rebuild the bundle so data-pb-viz-sha256 matches the script.",
+          line2
+        )
+      );
+    }
+    if (UNSAFE_RUNTIME_RES.some((pattern2) => pattern2.test(body))) {
+      issues.push(
+        issueAt(
+          "ui-viz-unsafe-runtime",
+          "The viz bundle uses a forbidden runtime API.",
+          "Remove eval, Function, fetch, XMLHttpRequest, WebSocket, EventSource and sendBeacon.",
+          line2
+        )
+      );
+    }
+    return issues;
+  }
+  classifyScript(record2) {
+    const attrs = record2.attrs;
+    const keys5 = [...attrs.keys()];
+    const hasSrc = attrs.has("src");
+    const isData = !hasSrc && (attrs.get("type") ?? "").trim().toLowerCase() === "application/json" && attrs.has("data-viz-data") && keys5.every((key5) => key5 === "type" || key5 === "data-viz-data" || key5 === "id");
+    if (isData) {
+      if (!record2.insideViz) return [scriptElementIssue(record2.line)];
+      if (!isJsonValid(record2.body)) {
+        return [
+          issueAt(
+            "ui-viz-data-invalid",
+            "The viz data script does not hold valid JSON.",
+            "Put valid JSON in the data-viz-data script.",
+            record2.line
+          )
+        ];
+      }
+      return [];
+    }
+    const isBundle = !hasSrc && attrs.has("data-pb-viz-bundle") && keys5.every((key5) => key5 === "data-pb-viz-bundle" || key5 === "data-pb-viz-sha256");
+    if (isBundle) return this.bundleIssues(attrs, record2.body, record2.line);
+    return [scriptElementIssue(record2.line)];
+  }
+  finishScript(record2) {
+    const issues = this.classifyScript(record2);
+    this.errors.splice(record2.errorIndex, 1, ...issues);
+  }
+  finish() {
+    if (this.openScript !== void 0) {
+      const record2 = this.openScript;
+      this.openScript = void 0;
+      this.finishScript(record2);
+    }
+  }
+  start(tag2, attrs, closed) {
+    if (tag2 === "figure" && !closed) {
+      this.figureStack.push(attrs.get("data-slot") === "viz");
+    }
+    if (tag2 === "script" && this.profile === "viz") {
+      this.startScript(attrs);
+    } else if (tag2 === "script") {
       this.add(
         "ui-script",
         "The page has a script element.",
         "Remove it. Pressbed UI needs no JavaScript."
       );
-    else if (tag2 === "form")
+    } else if (tag2 === "form") {
       this.add(
         "ui-form",
         "The page has a form element.",
         "Remove it. Use native inputs without a form."
       );
+    }
     for (const [name, value3] of attrs) {
       if (name.startsWith("on")) {
         this.add(
@@ -55921,6 +56073,17 @@ var SafetyParser = class extends Parser2 {
         );
       }
     }
+  }
+  end(tag2) {
+    if (tag2 === "figure") this.figureStack.pop();
+    if (tag2 === "script" && this.openScript !== void 0) {
+      const record2 = this.openScript;
+      this.openScript = void 0;
+      this.finishScript(record2);
+    }
+  }
+  data(data) {
+    if (this.openScript !== void 0) this.openScript.body += data;
   }
 };
 var bundlerWarning = (message2) => {
@@ -55950,9 +56113,15 @@ var bundlerWarning = (message2) => {
   }
   return { code: "ui-attribute", message: message2, fix: `Run "${PROG} tokens" for the valid values.` };
 };
-var verifyHtml = (source) => {
-  const parser = new SafetyParser();
+var profileFor = (source) => {
+  const parser = new ProfileParser();
   parser.parse(source);
+  return parser.viz ? "viz" : "static";
+};
+var verifyHtml = (source) => {
+  const parser = new SafetyParser(profileFor(source));
+  parser.parse(source);
+  parser.finish();
   const errors = parser.errors;
   const warnings = lint(source).map((item) => ({ ...item }));
   const unstamped = stripStamp(source);
@@ -56667,7 +56836,10 @@ var SOURCE_LABELS = /* @__PURE__ */ new Map([
   ["meeting", "Open"],
   ["other", "Open"]
 ]);
-var FRONT_MATTER_KEYS = "kicker dek source source-label kind length date people topics note".split(" ");
+var FRONT_MATTER_KEYS = "kicker dek source source-label kind length date people topics note pack archetype mode".split(
+  " "
+);
+var DESIGN_FRONT_MATTER_KEYS = /* @__PURE__ */ new Set(["pack", "archetype", "mode"]);
 var HEADING_ATTRIBUTES = ["at", "topic"];
 var AXIS_WIDTH_PX = 328;
 var AXIS_MIN_GAP_PX = 64;
@@ -56896,6 +57068,37 @@ var runOfShow = (sections, topics, length3, longForm) => {
   out2.push("</ol></nav>");
   return out2.join("");
 };
+var extractDesignFrontMatter = (content) => {
+  const lines2 = splitLinesPlain(content);
+  if (lines2.length === 0 || pyStrip(lines2[0] ?? "") !== "---") {
+    return { fields: /* @__PURE__ */ new Map(), body: content };
+  }
+  let end3 = -1;
+  for (let at2 = 1; at2 < Math.min(lines2.length, MAX_FRONT_MATTER_LINES + 2); at2++) {
+    if (pyStrip(lines2[at2] ?? "") === "---") {
+      end3 = at2;
+      break;
+    }
+  }
+  if (end3 < 0) return { fields: /* @__PURE__ */ new Map(), body: content };
+  const fields2 = /* @__PURE__ */ new Map();
+  for (let at2 = 1; at2 < end3; at2++) {
+    const line2 = pyStrip(lines2[at2] ?? "");
+    if (line2 === "") continue;
+    const match10 = FRONT_MATTER_LINE.exec(line2);
+    const key5 = match10?.[1];
+    if (Predicate_exports.isUndefined(key5) || !DESIGN_FRONT_MATTER_KEYS.has(key5) || fields2.has(key5)) {
+      return { fields: /* @__PURE__ */ new Map(), body: content };
+    }
+    const value3 = pyStrip(match10?.[2] ?? "");
+    if (value3 === "" || codePointLength2(value3) > MAX_FIELD_LENGTH) {
+      return { fields: /* @__PURE__ */ new Map(), body: content };
+    }
+    fields2.set(key5, value3);
+  }
+  if (fields2.size === 0) return { fields: /* @__PURE__ */ new Map(), body: content };
+  return { fields: fields2, body: lines2.slice(end3 + 1).join("\n") };
+};
 var briefToBody = (content) => Effect_exports.gen(function* () {
   const { fields: fields2, body } = yield* splitFrontMatter(content);
   const split4 = splitSections(body);
@@ -57003,7 +57206,7 @@ var briefToBody = (content) => Effect_exports.gen(function* () {
       `<section class="seg" id="${section.id}"${styleAttribute(section.color)}><div class="seg-head">${head6.join("")}</div>` + markdownToBody(section.lines.join("\n"), true) + "</section>"
     );
   }
-  return { body: out2.join("\n"), title: title2 };
+  return { body: out2.join("\n"), title: title2, fields: fields2 };
 });
 
 // packages/themes/src/catalog.ts
@@ -57042,11 +57245,32 @@ var Typography = Schema_exports.Struct({
   name: Schema_exports.String,
   tokens: Schema_exports.Record(Schema_exports.String, Schema_exports.String)
 });
-var Selection = Schema_exports.Struct({
-  schemaVersion: Schema_exports.Finite,
-  fallback: Schema_exports.String,
-  documentTypes: Schema_exports.Record(Schema_exports.String, Schema_exports.String)
+var SelectionChoice = Schema_exports.Struct({
+  pack: LaunchPackIdSchema,
+  archetype: ArchetypeIdSchema
 });
+var Selection = Schema_exports.Struct({
+  schemaVersion: Schema_exports.Literals([1, 2]),
+  fallback: Schema_exports.String,
+  documentTypes: Schema_exports.Record(Schema_exports.String, Schema_exports.String),
+  defaultPairing: Schema_exports.optionalKey(SelectionChoice),
+  intents: Schema_exports.optionalKey(Schema_exports.Record(Schema_exports.String, SelectionChoice))
+});
+var SELECTION_V1_KEYS = ["documentTypes", "fallback", "schemaVersion"];
+var SELECTION_V2_ALLOWED_KEYS = [
+  "defaultPairing",
+  "documentTypes",
+  "fallback",
+  "intents",
+  "schemaVersion"
+];
+var SELECTION_V2_REQUIRED_KEYS = ["documentTypes", "fallback", "schemaVersion"];
+var selectionKeysValid = (raw2) => {
+  const present = Object.keys(raw2);
+  if (raw2["schemaVersion"] === 1) return present.sort().join() === SELECTION_V1_KEYS.join();
+  if (raw2["schemaVersion"] !== 2) return false;
+  return present.every((key5) => SELECTION_V2_ALLOWED_KEYS.includes(key5)) && SELECTION_V2_REQUIRED_KEYS.every((key5) => Object.hasOwn(raw2, key5));
+};
 var TypographySelection = Schema_exports.Struct({ schemaVersion: Schema_exports.Finite, default: Schema_exports.String });
 var decodePalette2 = Schema_exports.decodeUnknownSync(PaletteV1);
 var decodeTypography = Schema_exports.decodeUnknownSync(Typography);
@@ -57226,22 +57450,36 @@ var registry = (extraDir) => Effect_exports.gen(function* () {
 });
 var policy = (themes) => Effect_exports.gen(function* () {
   const raw2 = yield* jsonAsset(join11(THEMES_DIR, "selection.json"));
-  const keys5 = isRec(raw2) ? Object.keys(raw2).sort() : [];
-  if (!isRec(raw2) || raw2["schemaVersion"] !== 1 || keys5.join() !== ["documentTypes", "fallback", "schemaVersion"].join()) {
+  if (!isRec(raw2) || !selectionKeysValid(raw2)) {
     return yield* fail21("Invalid theme selection policy");
   }
   if (!isRec(raw2["documentTypes"])) return yield* fail21("Invalid document type policy");
   const decoded2 = decodeSelection(raw2);
-  if (Option_exports.isNone(decoded2) || [decoded2.value.fallback, ...Object.values(decoded2.value.documentTypes)].some(
-    (id3) => !themes.has(id3)
-  )) {
+  if (Option_exports.isNone(decoded2)) {
     return yield* fail21("Selection policy references an unknown theme");
   }
-  return decoded2.value;
+  const selection = decoded2.value;
+  const intentPacks = selection.intents === void 0 ? [] : Object.values(selection.intents).map((choice2) => choice2.pack);
+  const referenced = [
+    selection.fallback,
+    ...Object.values(selection.documentTypes),
+    ...selection.defaultPairing === void 0 ? [] : [selection.defaultPairing.pack],
+    ...intentPacks
+  ];
+  const known = (id3) => themes.has(id3) || isPackId(id3);
+  if (referenced.some((id3) => !known(id3))) {
+    return yield* fail21("Selection policy references an unknown theme");
+  }
+  return selection;
 });
 var DOCUMENT_TYPE = /^[a-z][a-z0-9-]{0,63}$/;
-var isDocumentType = (value3) => DOCUMENT_TYPE.test(value3);
-var selectId = (rules2, theme, documentType) => theme === "auto" ? Record_exports.get(rules2.documentTypes, documentType).pipe(Option_exports.getOrElse(() => rules2.fallback)) : theme;
+var isDocumentType = (value3) => DOCUMENT_TYPE.test(value3) || isSelectionIntent(value3);
+var selectId = (rules2, theme, documentType) => {
+  if (theme !== "auto") return theme;
+  const routed = rules2.intents === void 0 ? void 0 : Option_exports.getOrUndefined(Record_exports.get(rules2.intents, documentType));
+  if (routed !== void 0) return routed.pack;
+  return Record_exports.get(rules2.documentTypes, documentType).pipe(Option_exports.getOrElse(() => rules2.fallback));
+};
 var validateTypography = (preset) => Effect_exports.gen(function* () {
   const schema2 = yield* jsonAsset(join11(THEMES_DIR, "typography-schema.json"));
   const problem = validateNode(preset, schema2, "typography");
@@ -57327,7 +57565,7 @@ var catalog2 = Effect_exports.gen(function* () {
 
 // packages/themes/src/render.ts
 var fail22 = (message2) => new ThemeError({ message: message2 });
-var sha2562 = (text3) => createHash4("sha256").update(text3, "utf8").digest("hex");
+var sha2562 = (text3) => createHash5("sha256").update(text3, "utf8").digest("hex");
 var pinMode = (mode) => mode === "light" ? "light" : mode === "dark" ? "dark" : void 0;
 var resolveTarget = (theme, documentType, mode) => Effect_exports.gen(function* () {
   if (Predicate_exports.isNotUndefined(mode) && !MODES3.some((known) => known === mode)) {
@@ -57420,6 +57658,9 @@ var v1PigmentTokens = (palette2, withViz) => {
 };
 var uiBaseCss = () => chunks2().filter(
   (chunk) => CSS_FILES.includes(chunk.file) && (chunk.condition.kind === "always" || chunk.condition.kind === "standalone")
+).map((chunk) => chunk.css).join("");
+var uiMetaChunkCss = (key5, value3) => chunks2().filter(
+  (chunk) => chunk.condition.kind === "meta" && chunk.condition.key === key5 && chunk.condition.values.includes(value3)
 ).map((chunk) => chunk.css).join("");
 var presetOf = (target) => target.preset ?? target.id;
 var themeColorMetas = (target) => {
@@ -57549,7 +57790,6 @@ var render = (content, options3 = {}) => Effect_exports.gen(function* () {
   if (layout === "brief" && format10 !== "markdown")
     return yield* fail22("The brief layout requires Markdown content");
   const engine = yield* renderEngine;
-  const target = yield* resolveTarget(theme, documentType, options3.mode);
   const layoutParts = yield* Effect_exports.forEach(
     need(LAYOUTS, layout).css,
     (name) => readAsset(join12(THEMES_DIR, name))
@@ -57557,26 +57797,80 @@ var render = (content, options3 = {}) => Effect_exports.gen(function* () {
   const layoutCss = layoutParts.join("\n");
   const fonts = yield* resolveTypography(options3.typography);
   const withViz = layout === "brief";
-  const frozen = frozenMetadata(target, fonts, layout, layoutCss, documentType, theme, engine);
-  let title2 = titleFromContent(filename, content);
-  const bodyMode = target.pinned ?? "auto";
   let rawBody;
   let bodyClass = "";
   let fileLabel = "";
+  let frontMatterFields = /* @__PURE__ */ new Map();
+  let titleSource = content;
+  let briefTitle;
   if (layout === "brief") {
     const brief2 = yield* briefToBody(content).pipe(
       Effect_exports.mapError((fault) => fail22(fault.message))
     );
-    const briefTitle = brief2.title;
+    briefTitle = brief2.title;
+    rawBody = brief2.body;
+    frontMatterFields = brief2.fields;
+  } else if (format10 === "markdown") {
+    const extracted = extractDesignFrontMatter(content);
+    frontMatterFields = extracted.fields;
+    titleSource = extracted.body;
+    rawBody = markdownToBody(extracted.body);
+    fileLabel = `<div class="meta">${htmlEscape(filename)}</div>`;
+  } else {
+    rawBody = `<div class="plain-text">${htmlEscape(content)}</div>`;
+    fileLabel = `<div class="meta">${htmlEscape(filename)}</div>`;
+  }
+  const declaredPack = options3.pack ?? frontMatterFields.get("pack");
+  const declaredArchetype = options3.archetype ?? frontMatterFields.get("archetype");
+  const effectiveMode = options3.mode ?? frontMatterFields.get("mode");
+  if (Predicate_exports.isNotUndefined(declaredPack) && !isPackId(declaredPack)) {
+    return yield* fail22(
+      `Unknown pack: ${declaredPack}. Supported packs: ${PACK_IDS.join(", ")}`
+    );
+  }
+  if (Predicate_exports.isNotUndefined(declaredArchetype) && !isArchetypeId(declaredArchetype)) {
+    return yield* fail22(
+      `Unknown archetype: ${declaredArchetype}. Supported archetypes: ${ARCHETYPE_IDS.join(", ")}`
+    );
+  }
+  let resolvedPack = Predicate_exports.isNotUndefined(declaredPack) && isPackId(declaredPack) ? declaredPack : void 0;
+  let resolvedArchetype = Predicate_exports.isNotUndefined(declaredArchetype) && isArchetypeId(declaredArchetype) ? declaredArchetype : void 0;
+  if (Predicate_exports.isNotUndefined(resolvedPack) || Predicate_exports.isNotUndefined(resolvedArchetype)) {
+    const resolved = resolveDesignSelection({
+      explicitPack: resolvedPack,
+      explicitArchetype: resolvedArchetype,
+      intent: isSelectionIntent(documentType) ? documentType : void 0
+    });
+    resolvedPack = resolved.pack;
+    resolvedArchetype = resolved.archetype;
+  }
+  const effectiveTheme = theme !== "auto" ? theme : Predicate_exports.isNotUndefined(resolvedPack) ? resolvedPack : theme;
+  const target = yield* resolveTarget(effectiveTheme, documentType, effectiveMode);
+  if (Predicate_exports.isUndefined(resolvedPack) && isLaunchPackId(target.id)) {
+    resolvedPack = target.id;
+  }
+  const baseFrozen = frozenMetadata(
+    target,
+    fonts,
+    layout,
+    layoutCss,
+    documentType,
+    effectiveTheme,
+    engine
+  );
+  const frozen = {
+    ...baseFrozen,
+    ...Predicate_exports.isNotUndefined(resolvedPack) ? { pack: resolvedPack } : {},
+    ...Predicate_exports.isNotUndefined(resolvedArchetype) ? { archetype: resolvedArchetype } : {}
+  };
+  let title2 = titleFromContent(filename, titleSource);
+  const bodyMode = target.pinned ?? "auto";
+  if (layout === "brief") {
     title2 = codePointSlice2(
       Predicate_exports.isNotUndefined(briefTitle) && briefTitle !== "" ? unescape(plain(briefTitle)) : title2,
       100
     );
-    rawBody = brief2.body;
     bodyClass = ` class="brief" data-mode="${bodyMode}"`;
-  } else {
-    rawBody = format10 === "markdown" ? markdownToBody(content) : `<div class="plain-text">${htmlEscape(content)}</div>`;
-    fileLabel = `<div class="meta">${htmlEscape(filename)}</div>`;
   }
   const body = rawBody.replaceAll(
     '<div class="table-wrap">',
@@ -57585,11 +57879,16 @@ var render = (content, options3 = {}) => Effect_exports.gen(function* () {
   let styleCss;
   if (engine === "ui") {
     const tokenRule = `@layer tp.tokens{${rule(":root", tokenDecls(target, withViz))}}`;
+    const packChunk = Predicate_exports.isNotUndefined(resolvedPack) && isLaunchPackId(resolvedPack) ? uiMetaChunkCss("pack", resolvedPack) : "";
+    const archetypeChunk = layout === "reading" && Predicate_exports.isNotUndefined(declaredArchetype) && Predicate_exports.isNotUndefined(resolvedArchetype) ? uiMetaChunkCss("archetype", resolvedArchetype) : "";
     const fontDecls = Object.entries(fonts.tokens).map(([key5, value3]) => `--${key5}: ${value3}`).join("; ");
-    styleCss = uiBaseCss() + tokenRule + `
-@layer tp.blocks { :root { ${fontDecls}; } body { padding-bottom: 0; }
+    const blocksLayer = packChunk !== "" && Predicate_exports.isUndefined(options3.typography) ? `@layer tp.blocks { body { padding-bottom: 0; }
+${layoutCss}
+}` : `@layer tp.blocks { :root { ${fontDecls}; } body { padding-bottom: 0; }
 ${layoutCss}
 }`;
+    styleCss = uiBaseCss() + tokenRule + packChunk + "\n" + blocksLayer + (archetypeChunk !== "" ? `
+${archetypeChunk}` : "");
   } else {
     const [scheme, variables] = legacyVariables(target, fonts, withViz);
     styleCss = `:root { color-scheme: ${scheme}; ${variables}; }
@@ -57961,11 +58260,11 @@ var writeArchive = (dir2, archive) => Effect_exports.gen(function* () {
 });
 
 // packages/public-share/src/sandbox-runner.ts
-import { createHash as createHash5 } from "node:crypto";
+import { createHash as createHash6 } from "node:crypto";
 var SANDBOX_RUNNER_PATH = "v1/sandbox.html";
 var SANDBOX_RUNNER_ROUTE = "v1/sandbox";
 var sandboxRunnerUrl = (sandboxOrigin) => `${sandboxOrigin}/${SANDBOX_RUNNER_ROUTE}`;
-var sha256Base64 = (text3) => createHash5("sha256").update(text3, "utf8").digest("base64");
+var sha256Base64 = (text3) => createHash6("sha256").update(text3, "utf8").digest("base64");
 var safeJson = (value3) => JSON.stringify(value3).replaceAll("<", "\\u003c").replaceAll(">", "\\u003e").replaceAll("&", "\\u0026").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
 var esc = (text3) => text3.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 var ORIGINS_PLACEHOLDER = "/*pb-origins*/[]/*end-pb-origins*/";
@@ -71316,7 +71615,7 @@ var docDelete = Effect_exports.fn("artifact.doc.delete")(function* docDelete2(in
 });
 
 // packages/artifact-docs/src/versions.ts
-import { createHash as createHash6 } from "node:crypto";
+import { createHash as createHash7 } from "node:crypto";
 import { Buffer as Buffer2, isUtf8 } from "node:buffer";
 var MAX_CAPS = 32;
 var CAP_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
@@ -71349,7 +71648,7 @@ var chunkDocs = (rows, limit = MAX_CHUNK_BYTES) => {
   chunks3.push(JSON.stringify({ v: 1, docs: current }));
   return chunks3;
 };
-var sha256Of = (bytes2) => createHash6("sha256").update(bytes2).digest("hex");
+var sha256Of = (bytes2) => createHash7("sha256").update(bytes2).digest("hex");
 var sameFiles = (left, right) => {
   const keys5 = Object.keys(left);
   return keys5.length === Object.keys(right).length && keys5.every((key5) => left[key5]?.sha256 === right[key5]?.sha256);
@@ -72174,7 +72473,7 @@ var parseArgv = (argv, spec2) => {
 var isParsed = (value3) => typeof value3 !== "string";
 
 // packages/cli/src/base.ts
-import { createHash as createHash7, randomBytes as randomBytes3 } from "node:crypto";
+import { createHash as createHash8, randomBytes as randomBytes3 } from "node:crypto";
 import {
   chmodSync,
   closeSync,
@@ -72251,7 +72550,7 @@ var sortKeys = (value3) => Array.isArray(value3) ? value3.map(sortKeys) : isRec2
 ) : value3;
 var stateJson = (value3) => `${escapeAscii(JSON.stringify(sortKeys(value3), null, 2))}
 `;
-var sha256Hex2 = (data) => createHash7("sha256").update(data).digest("hex");
+var sha256Hex2 = (data) => createHash8("sha256").update(data).digest("hex");
 var tokenUrlsafe = (bytes2 = 32) => randomBytes3(bytes2).toString("base64url");
 var emitJson = (ctx2, payload) => ctx2.out(`${JSON.stringify(payload)}
 `);
@@ -72500,7 +72799,7 @@ var parseDraftRef2 = (value3, baseUrl2) => Effect_exports.gen(function* () {
 import { createWriteStream } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { createHash as createHash8 } from "node:crypto";
+import { createHash as createHash9 } from "node:crypto";
 import { isIP as isIP2 } from "node:net";
 import { connect as tlsConnect } from "node:tls";
 
@@ -72764,7 +73063,7 @@ var download = (url, headers, file2, timeoutMs = 6e4) => Effect_exports.callback
         response.on("error", () => fail29("response failed"));
         return;
       }
-      const hash2 = createHash8("sha256");
+      const hash2 = createHash9("sha256");
       const sink = createWriteStream(file2, { flags: "wx", mode: 420 });
       let size9 = 0;
       response.on("data", (chunk) => {
@@ -73491,6 +73790,8 @@ options:
   --slug SLUG             set or update a custom URL slug
   --description TEXT      set a stable draft description
   --theme ID              theme ID or auto; list with pressbed themes
+  --pack ID               visual pack override: press, grid, studio, index, or warm-editorial
+  --archetype ID          layout archetype override: article, decision, spec, comparison, portfolio, or report
   --document-type TYPE    deterministic selection hint, such as plan or technical
   --typography ID         font preset ID; list with pressbed typography
   --layout NAME           document layout: reading or brief
@@ -73517,7 +73818,7 @@ var UPLOAD_SPEC = {
   opts: [
     ...opts("one", "files-json"),
     { names: ["--base-url", "--api-url"], kind: "one" },
-    ...opts("one", "slug", "description", "theme", "document-type", "typography", "layout"),
+    ...opts("one", "slug", "description", "theme", "pack", "archetype", "document-type", "typography", "layout"),
     choice("mode", ["auto", "light", "dark"]),
     ...opts("one", "metadata-file", "workspace"),
     choice("visibility", VISIBILITIES2),
@@ -73894,12 +74195,12 @@ var verifyReadback = (url, expected, token2) => Effect_exports.gen(function* () 
       `read-back content digest mismatch (expected ${sha256Hex2(expectedBytes).slice(0, 12)}, got ${sha256Hex2(actual).slice(0, 12)}); retry publish`
     );
 });
-var bundledIndexDigest = (expected, result4) => {
+var bundledIndexDigest = (expected, result4, hasDesignOverride) => {
   const digest = result4["fileSha256"];
-  if (isStr(digest) && /^[0-9a-f]{64}$/u.test(digest) && digest !== sha256Hex2(expected) && Option_exports.getOrElse(
+  if (isStr(digest) && /^[0-9a-f]{64}$/u.test(digest) && digest !== sha256Hex2(expected) && (hasDesignOverride || Option_exports.getOrElse(
     tryOption(() => isOptedIn(expected)),
     () => false
-  ))
+  )))
     return digest;
   return void 0;
 };
@@ -73923,11 +74224,18 @@ var readSource = (input, isHtml) => Effect_exports.gen(function* () {
       theme: input.theme ?? "auto",
       documentType: input.documentType ?? "document",
       layout: input.layout ?? "reading",
+      ...input.pack === void 0 ? {} : { pack: input.pack },
+      ...input.archetype === void 0 ? {} : { archetype: input.archetype },
       ...input.typography === void 0 ? {} : { typography: input.typography },
       ...input.mode === void 0 ? {} : { mode: input.mode }
     };
     return { fields: fields2, expected: "", rendered: true };
   }
+  const htmlDesignFields = {
+    ...input.pack === void 0 ? {} : { pack: input.pack },
+    ...input.archetype === void 0 ? {} : { archetype: input.archetype },
+    ...input.mode === void 0 ? {} : { mode: input.mode }
+  };
   const files = input.files ?? (isDirectory2(source) ? yield* attempt3(
     () => readHtmlFolder(source),
     () => failure("file", "Cannot read UTF-8 HTML files in folder.")
@@ -73935,22 +74243,27 @@ var readSource = (input, isHtml) => Effect_exports.gen(function* () {
   if (files !== void 0) {
     if (files.length === 0) return yield* failure("file", `No .html files found in ${source}`);
     const index2 = files.find((page) => page["path"] === "index.html");
-    return { fields: { files }, expected: strOf(index2?.["html"]) ?? "", rendered: false };
+    return {
+      fields: { files, ...htmlDesignFields },
+      expected: strOf(index2?.["html"]) ?? "",
+      rendered: false
+    };
   }
   const html = yield* Effect_exports.try({
     try: () => readUtf8(source),
     catch: (thrown) => errorCode(thrown) === void 0 && !isFile3(source) ? failure("file", "Could not read the input; check file permissions, then retry.") : failure("file", "Input file is not valid UTF-8; convert it to UTF-8, then retry.")
   });
-  return { fields: { html }, expected: html, rendered: false };
+  return { fields: { html, ...htmlDesignFields }, expected: html, rendered: false };
 });
 var publishLocked = (ctx2, input) => Effect_exports.gen(function* () {
   const { source, base } = input;
   const staged = STAGED_UPLOAD_RE.test(source);
   const isFolder = input.files !== void 0 || isDirectory2(source);
   const isHtml = isFolder || /\.html?$/iu.test(source);
-  if (isHtml && [input.theme, input.documentType, input.layout, input.typography, input.mode].some(
+  const hasHtmlDesignOverride = input.pack !== void 0 || input.archetype !== void 0;
+  if (isHtml && ([input.theme, input.documentType, input.layout, input.typography].some(
     (value3) => value3 !== void 0
-  ))
+  ) || input.mode !== void 0 && !hasHtmlDesignOverride))
     return yield* failure("theme", "Theme options require Markdown or text input.");
   const { fields: fields2, expected, rendered } = yield* readSource(input, isHtml);
   const binding = staged ? void 0 : yield* readBinding(ctx2, base, source);
@@ -74040,7 +74353,7 @@ var publishLocked = (ctx2, input) => Effect_exports.gen(function* () {
     if (!isStr(digest)) return yield* verifyFailure("Server omitted rendered content checksum");
     yield* verifyReadback(contentUrl, { sha256: digest }, readToken);
   } else {
-    const bundled = bundledIndexDigest(expected, result4);
+    const bundled = bundledIndexDigest(expected, result4, hasHtmlDesignOverride);
     yield* verifyReadback(
       contentUrl,
       bundled === void 0 ? { html: expected } : { sha256: bundled },
@@ -74147,6 +74460,8 @@ var uploadMain = (ctx2, argv) => {
         description: one(parsed, "description"),
         metadata,
         theme: one(parsed, "theme"),
+        pack: one(parsed, "pack"),
+        archetype: one(parsed, "archetype"),
         documentType: one(parsed, "document-type"),
         layout: one(parsed, "layout"),
         typography: one(parsed, "typography"),
@@ -75115,7 +75430,7 @@ var skillMain = (ctx2, argv) => {
 };
 
 // packages/cli/src/files.ts
-import { createHash as createHash9, randomBytes as randomBytes4 } from "node:crypto";
+import { createHash as createHash10, randomBytes as randomBytes4 } from "node:crypto";
 import { createReadStream, createWriteStream as createWriteStream2, mkdtempSync as mkdtempSync2, renameSync as renameSync3, rmSync as rmSync4 } from "node:fs";
 import { tmpdir as tmpdir4 } from "node:os";
 import { basename as basename4, dirname as dirname8, extname, join as join23, resolve as resolve14 } from "node:path";
@@ -75197,7 +75512,7 @@ var tokenFor = (ctx2, base, optional8) => lookupApiKey(ctx2, base).pipe(
   )
 );
 var hashFile = (file2) => Effect_exports.callback((resume) => {
-  const hash2 = createHash9("sha256");
+  const hash2 = createHash10("sha256");
   let size9 = 0;
   const input = createReadStream(file2);
   input.on("data", (chunk) => {
@@ -86061,7 +86376,7 @@ import { readFileSync as readFileSync8 } from "node:fs";
 import { dirname as dirname10, join as join28 } from "node:path";
 
 // packages/node/src/turn-files.ts
-import { createHash as createHash10, randomBytes as randomBytes5 } from "node:crypto";
+import { createHash as createHash11, randomBytes as randomBytes5 } from "node:crypto";
 import {
   chmodSync as chmodSync4,
   closeSync as closeSync4,
@@ -86078,7 +86393,7 @@ var isMissing3 = (thrown) => typeof thrown === "object" && thrown !== null && "c
 var turnsDir = (stateDir2) => join27(stateDir2, "turns");
 var turnTokenFile = (stateDir2, threadId) => {
   if (!TURN_THREAD_RE.test(threadId)) throw new Error("thread id is not usable as a thread id");
-  return join27(turnsDir(stateDir2), `${createHash10("sha256").update(threadId).digest("hex")}.token`);
+  return join27(turnsDir(stateDir2), `${createHash11("sha256").update(threadId).digest("hex")}.token`);
 };
 var ensurePrivateDir = (path) => {
   mkdirSync5(path, { recursive: true, mode: 448 });
@@ -87202,7 +87517,7 @@ var makeT3CliAdapter = (options3) => {
 };
 
 // packages/node/src/t3-http.ts
-import { createHash as createHash11, randomBytes as randomBytes7 } from "node:crypto";
+import { createHash as createHash12, randomBytes as randomBytes7 } from "node:crypto";
 import { readFileSync as readFileSync11 } from "node:fs";
 import { dirname as dirname11, join as join31 } from "node:path";
 var RENEW_BEFORE_MS = 10 * 24 * 60 * 60 * 1e3;
@@ -87361,7 +87676,7 @@ var makeT3HttpAdapter = (options3) => {
       throw new T3Error({ kind: "unauthorized", message: "T3 would not register a client" });
     }
     const verifier = b64url(randomBytes7(48));
-    const challenge = b64url(createHash11("sha256").update(verifier).digest());
+    const challenge = b64url(createHash12("sha256").update(verifier).digest());
     const state = b64url(randomBytes7(16));
     const code = await pairingCode();
     const decided = await post3("/oauth/mcp/decision", {

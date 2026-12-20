@@ -180,11 +180,11 @@
           "meta refresh"
         ]
       },
-      "totalBytes": 10800,
+      "totalBytes": 13894,
       "pages": [
         {
           "path": "index.html",
-          "bytes": 10800,
+          "bytes": 13894,
           "title": "Checked",
           "hasScripts": false
         }
@@ -197,7 +197,7 @@
   },
   "check/check text": {
     "code": 0,
-    "stdout": "pressbed 0.12.0 -> http://<server>\nAccount: Pressbed local (key: Bootstrap)\nLimit: 512 KiB per upload, 50 page(s)\nCustom URLs: enabled\n\n<work>/c.md (1 page, 10.5 KiB)\n\nReady.\n",
+    "stdout": "pressbed 0.12.0 -> http://<server>\nAccount: Pressbed local (key: Bootstrap)\nLimit: 512 KiB per upload, 50 page(s)\nCustom URLs: enabled\n\n<work>/c.md (1 page, 13.6 KiB)\n\nReady.\n",
     "stderr": ""
   },
   "check/create": {
@@ -212,33 +212,33 @@
       "shareUrl": "http://<server>/d/parity-check/share",
       "versionUrl": "http://<server>/d/<draftId-39>/v/1",
       "versionId": "<versionId-41>",
-      "fileSha256": "172f08e934491f6a8d30ec67a366ccf2ad977af9361192de4c39d96aa02b7f16",
-      "contentHash": "172f08e934491f6a8d30ec67a366ccf2ad977af9361192de4c39d96aa02b7f16",
-      "totalBytes": 10800,
+      "fileSha256": "389e59c3bf3ebb2208dba7fa3ef8d304050592af936e0481f3444b14d0671ee5",
+      "contentHash": "389e59c3bf3ebb2208dba7fa3ef8d304050592af936e0481f3444b14d0671ee5",
+      "totalBytes": 13894,
       "requestId": "<requestId-40>",
       "theme": {
-        "id": "<id-2>",
+        "id": "press",
         "version": 1,
-        "schemaVersion": 1,
-        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-        "mode": "light",
+        "schemaVersion": 2,
+        "sha256": "702e1357af230f879f0903b247d480ae80ff842704b6c07aa2f89b68919e6007",
+        "mode": "auto",
         "engine": "ui",
         "tokens": {
-          "background": "#faf6ee",
-          "text": "#26352e",
-          "heading": "#26352e",
-          "accent": "#536447",
-          "surface": "#fffdf8",
-          "border": "#d8d7c9",
-          "muted": "#536447",
-          "code-background": "#e9ecdf",
-          "code-text": "#26352e"
+          "background": "#faf9f6",
+          "text": "#141413",
+          "heading": "#141413",
+          "accent": "#9e2a2b",
+          "surface": "#fffefa",
+          "border": "#dcd7ce",
+          "muted": "#5b554e",
+          "code-background": "#f0eee8",
+          "code-text": "#302b26"
         },
         "source": {
-          "url": "https://github.com/justcarlson/taildoc",
+          "url": "https://github.com/justcarlson/pressbed",
           "revision": "original",
           "license": "MIT",
-          "licenseFile": "licenses/<id-2>.txt"
+          "licenseFile": "licenses/tailplan.txt"
         },
         "typography": {
           "schemaVersion": 1,
@@ -256,7 +256,19 @@
         "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
         "rendererVersion": 5,
         "documentType": "document",
-        "selection": "auto"
+        "selection": "auto",
+        "darkTokens": {
+          "background": "#151412",
+          "text": "#eae6dd",
+          "heading": "#eae6dd",
+          "accent": "#e07a7a",
+          "surface": "#201e1b",
+          "border": "#3e3a34",
+          "muted": "#bcb4a8",
+          "code-background": "#25231f",
+          "code-text": "#eae6dd"
+        },
+        "pack": "press"
       },
       "slug": "parity-check",
       "unchanged": false
@@ -311,7 +323,7 @@
       "pages": [
         {
           "path": "index.html",
-          "html": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\"><meta name=\"theme-color\" content=\"#faf6ee\"><meta name=\"tailplan-theme\" content=\"{&quot;documentType&quot;:&quot;document&quot;,&quot;engine&quot;:&quot;ui&quot;,&quot;id&quot;:&quot;<id-2>&quot;,&quot;layout&quot;:&quot;reading&quot;,&quot;layoutSha256&quot;:&quot;05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351&quot;,&quot;layoutVersion&quot;:5,&quot;mode&quot;:&quot;light&quot;,&quot;rendererVersion&quot;:5,&quot;schemaVersion&quot;:1,&quot;selection&quot;:&quot;auto&quot;,&quot;sha256&quot;:&quot;142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48&quot;,&quot;source&quot;:{&quot;license&quot;:&quot;MIT&quot;,&quot;licenseFile&quot;:&quot;licenses/<id-2>.txt&quot;,&quot;revision&quot;:&quot;original&quot;,&quot;url&quot;:&quot;https://github.com/justcarlson/taildoc&quot;},&quot;tokens&quot;:{&quot;accent&quot;:&quot;#536447&quot;,&quot;background&quot;:&quot;#faf6ee&quot;,&quot;border&quot;:&quot;#d8d7c9&quot;,&quot;code-background&quot;:&quot;#e9ecdf&quot;,&quot;code-text&quot;:&quot;#26352e&quot;,&quot;heading&quot;:&quot;#26352e&quot;,&quot;muted&quot;:&quot;#536447&quot;,&quot;surface&quot;:&quot;#fffdf8&quot;,&quot;text&quot;:&quot;#26352e&quot;},&quot;typography&quot;:{&quot;id&quot;:&quot;<id-3>&quot;,&quot;name&quot;:&quot;Serif headings and sans-serif body&quot;,&quot;schemaVersion&quot;:1,&quot;sha256&quot;:&quot;80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c&quot;,&quot;tokens&quot;:{&quot;font-body&quot;:&quot;-apple-system, BlinkMacSystemFont, \\&quot;Segoe UI\\&quot;, Arial, system-ui, sans-serif&quot;,&quot;font-heading&quot;:&quot;\\&quot;Iowan Old Style\\&quot;, \\&quot;Palatino Linotype\\&quot;, Palatino, \\&quot;Book Antiqua\\&quot;, Georgia, serif&quot;},&quot;version&quot;:2},&quot;version&quot;:1}\"><title>Checked</title><style>@layer tp.reset,tp.tokens,tp.pack,tp.density,tp.base,tp.primitives,tp.blocks,tp.layouts,tp.wireframes,tp.print;@layer tp.reset{:root{--font-serif:\"Iowan Old Style\",\"Palatino Linotype\",Palatino,\"Book Antiqua\",Georgia,serif;--font-sans:system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",Arial,sans-serif;--font-body:var(--font-sans);--font-heading:var(--font-serif);--font-mono:ui-monospace,\"SF Mono\",Menlo,Consolas,monospace;--heading-weight:600;--leading:1.6}*,*::before,*::after{box-sizing:border-box}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0}:where(p,li,dd,dt,h1,h2,h3,h4,h5,h6,blockquote,figcaption,caption,label,a){overflow-wrap:anywhere}:where(td,th){overflow-wrap:break-word}img,svg,video,canvas{max-width:100%}:where(img,video){height:auto}pre{max-width:100%;overflow-x:auto}:where(table){max-width:100%}}@layer tp.reset{:root{background:var(--background);color:var(--foreground)}body{background:var(--background);color:var(--foreground);padding-bottom:var(--safe-bottom)}}@layer tp.density{:root{--tap:32px;--gutter:16px;--space:var(--pack-space-base,1rem);--measure:var(--pack-measure,68ch);--safe-bottom:calc(64px + env(safe-area-inset-bottom,0px))}@media (max-width:480px){:root{--gutter:16px;--measure:100%}}@media (min-width:481px) and (max-width:700px){:root{--gutter:20px}}@media (min-width:701px){:root{--gutter:32px;--space:calc(var(--pack-space-base,1rem) * 1.125)}}@media (max-height:480px){:root{--space:calc(var(--pack-space-base,1rem) * 0.75);--gutter:16px}}@media (pointer:coarse){:root{--tap:44px}input,select,textarea{font-size:max(16px,1em)}}}@layer tp.base{body{font-family:var(--font-body,var(--font-sans));line-height:var(--leading,1.6)}:where(h1,h2,h3,h4,h5,h6){font-family:var(--font-heading);font-weight:var(--heading-weight,600);line-height:var(--heading-leading,1.2);color:var(--heading);text-wrap:balance}:where(code,kbd,samp,pre){font-family:var(--font-mono);font-size:0.9em}:where(a){color:var(--primary-ink);text-underline-offset:0.18em}:where(a:hover){color:var(--primary-hover-ink)}:where(:focus-visible){outline:2px solid var(--ring);outline-offset:2px}:where(button,input,select,textarea){font:inherit}}@layer tp.print{@media print{:root{color-scheme:light}:root,body{background:#fff;color:#000}body{padding:0}:where(a){color:inherit}pre{white-space:pre-wrap;overflow:visible}[data-slot=\"kbd-hint\"]{display:none}:where(nav,aside,header,[data-slot=\"toc\"],[data-slot=\"rail\"]){position:static;max-height:none;overflow:visible}}}@layer tp.tokens{:root{color-scheme:light;--background:#faf6ee;--foreground:#26352e;--card:#fffdf8;--card-foreground:#26352e;--popover:#fffdf8;--popover-foreground:#26352e;--muted:#e9ecdf;--muted-foreground:#536447;--secondary:#e9ecdf;--secondary-foreground:#26352e;--border:#d8d7c9;--border-subtle:#e9e6db;--border-strong:#b9b7a4;--input:#b9b7a4;--code-background:#e9ecdf;--code-foreground:#26352e;--heading:#26352e;--text:#26352e;--surface:#e9ecdf;--destructive:#b03e2b;--destructive-surface:#f4e0d6;--warning:#8a5d00;--warning-surface:#efe5d5;--success:#4f6a2a;--success-surface:#e4e4d5;--info:#3d698c;--info-surface:#e2e5e3;--primary:#536447;--primary-foreground:#ffffff;--primary-edge:#536447;--primary-ink:#536447;--accent:#e1e0d5;--accent-foreground:#536447;--accent-surface:#eceae0;--accent-border:#b7bcab;--ring:#536447;--radius:10px;--line:solid}}\n@layer tp.blocks { :root { --font-heading: \"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif; --font-body: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif; } body { padding-bottom: 0; }\n* { box-sizing: border-box; }\nhtml { background: var(--background); -webkit-text-size-adjust: 100%; }\nbody { margin: 0; background: var(--background); color: var(--foreground); font: 17px/1.55 var(--font-body); }\nmain { max-width: 1152px; margin: 48px auto 72px; padding: 0 calc(24px + env(safe-area-inset-right, 0px)) 0 calc(24px + env(safe-area-inset-left, 0px)); }\nh1, h2, h3, h4, h5, h6 { color: var(--heading); font-family: var(--font-heading); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }\nh1 { font-size: clamp(2rem, 7vw, 2.8rem); margin: 0 0 1.2rem; }\nh2 { font-size: 1.5rem; margin: 2.2rem 0 0.8rem; }\nh3 { font-size: 1.2rem; }\np, ul, ol, pre, .table-wrap, blockquote { margin: 1rem 0; }\np, li, td, th { overflow-wrap: anywhere; }\na { color: var(--primary-ink); text-underline-offset: 0.18em; overflow-wrap: anywhere; }\na:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }\nul, ol { padding-left: 1.4rem; }\nli { margin: 0.35rem 0; }\nblockquote { margin-left: 0; margin-right: 0; border-left: 3px solid var(--primary-edge); background: var(--card); padding: 0.2rem 1rem; }\n.meta { color: var(--muted-foreground); font-size: 0.85rem; margin-bottom: 1.5rem; }\ncode { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em; background: var(--code-background); color: var(--code-foreground); padding: 0.12em 0.25em; border-radius: 3px; }\npre { max-width: 100%; overflow-x: auto; background: var(--code-background); color: var(--code-foreground); border: 1px solid var(--border); padding: 16px; border-radius: 5px; }\npre code { padding: 0; }\n.plain-text { white-space: pre-wrap; overflow-wrap: anywhere; }\n.table-wrap { width: 100%; overflow-x: auto; }\ntable { border-collapse: collapse; width: 100%; }\nth, td { min-width: 12rem; border: 1px solid var(--border); padding: 0.6rem 0.75rem; text-align: left; vertical-align: top; }\nth { background: var(--card); }\n.table-cell-label { display: none; }\nhr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }\nimg, svg { max-width: 100%; height: auto; }\n/* Prose keeps a 690px measure at every width. From tablet up, tables may widen to\n   1104px and stay centered on the text column, so wide tables fit on a desktop. */\nmain > * { max-width: 690px; margin-left: auto; margin-right: auto; }\nmain > .table-wrap { width: max-content; min-width: min(100%, 690px); max-width: min(100%, 1104px); margin-left: auto; margin-right: auto; }\n@media screen and (max-width: 640px) {\n  main { margin-top: 28px; margin-bottom: 48px; }\n  /* One semantic table, reflowed by CSS. Keep headers in the accessibility tree. */\n  main > .table-wrap { width: 100%; min-width: 0; max-width: 690px; }\n  table, tbody, tr, th, td { display: block; width: 100%; min-width: 0; }\n  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n  thead:only-child, thead:focus-within { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }\n  tbody tr { border: 1px solid var(--border); margin-bottom: 1rem; }\n  td { border: 0; text-align: left !important; }\n  td + td { border-top: 1px solid var(--border); }\n  .table-cell-label { display: block; font-weight: 600; color: var(--heading); margin-bottom: 0.25rem; }\n  .table-cell-value { display: block; }\n}\n@media screen and (min-width: 641px) and (max-width: 1199px) {\n  th, td { min-width: 10rem; }\n}\n/* On screen, reserve the top safe area for standalone views and room under Safari's floating URL pill. */\n@media screen {\n  html { padding-top: env(safe-area-inset-top, 0px); }\n  main { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }\n}\n@media screen and (max-width: 480px) {\n  main { padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px)); }\n}\n/* Short viewports, such as a folded iPhone Duo: more content above the fold. */\n@media screen and (max-height: 640px) {\n  main { margin-top: 20px; }\n  h1 { margin-bottom: 0.9rem; }\n  h2 { margin-top: 1.6rem; margin-bottom: 0.6rem; }\n}\n@media screen and (max-height: 440px) {\n  main { margin-top: 14px; }\n  h1 { margin-bottom: 0.6rem; }\n  h2 { margin-top: 1.2rem; }\n}\n@media print {\n  :root { color-scheme: light; --background: #ffffff; --foreground: #000000; --text: #000000; --heading: #000000; --primary: #000000; --primary-foreground: #ffffff; --primary-ink: #000000; --primary-edge: #000000; --ring: #000000; --accent: #000000; --card: #ffffff; --surface: #ffffff; --muted: #ffffff; --muted-foreground: #333333; --border: #777777; --code-background: #ffffff; --code-foreground: #000000; --code-text: #000000; }\n  main { max-width: none; margin: 0; padding: 0; }\n  main > *, main > .table-wrap { width: auto; min-width: 0; max-width: none; }\n  pre, .table-wrap { overflow: visible; }\n  pre { white-space: pre-wrap; overflow-wrap: anywhere; }\n  table, th, td { min-width: 0; }\n  thead { display: table-header-group; }\n  tr, blockquote { break-inside: avoid; }\n  h1, h2, h3 { break-after: avoid; }\n}\n\n}</style></head><body><main><div class=\"meta\">c.md</div><h1>Checked</h1>\n<p>Some <strong>bold</strong> text.</p></main></body></html>\n"
+          "html": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\"><meta name=\"color-scheme\" content=\"light dark\"><meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#faf9f6\"><meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#151412\"><meta name=\"tailplan-theme\" content=\"{&quot;darkTokens&quot;:{&quot;accent&quot;:&quot;#e07a7a&quot;,&quot;background&quot;:&quot;#151412&quot;,&quot;border&quot;:&quot;#3e3a34&quot;,&quot;code-background&quot;:&quot;#25231f&quot;,&quot;code-text&quot;:&quot;#eae6dd&quot;,&quot;heading&quot;:&quot;#eae6dd&quot;,&quot;muted&quot;:&quot;#bcb4a8&quot;,&quot;surface&quot;:&quot;#201e1b&quot;,&quot;text&quot;:&quot;#eae6dd&quot;},&quot;documentType&quot;:&quot;document&quot;,&quot;engine&quot;:&quot;ui&quot;,&quot;id&quot;:&quot;press&quot;,&quot;layout&quot;:&quot;reading&quot;,&quot;layoutSha256&quot;:&quot;05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351&quot;,&quot;layoutVersion&quot;:5,&quot;mode&quot;:&quot;auto&quot;,&quot;pack&quot;:&quot;press&quot;,&quot;rendererVersion&quot;:5,&quot;schemaVersion&quot;:2,&quot;selection&quot;:&quot;auto&quot;,&quot;sha256&quot;:&quot;702e1357af230f879f0903b247d480ae80ff842704b6c07aa2f89b68919e6007&quot;,&quot;source&quot;:{&quot;license&quot;:&quot;MIT&quot;,&quot;licenseFile&quot;:&quot;licenses/tailplan.txt&quot;,&quot;revision&quot;:&quot;original&quot;,&quot;url&quot;:&quot;https://github.com/justcarlson/pressbed&quot;},&quot;tokens&quot;:{&quot;accent&quot;:&quot;#9e2a2b&quot;,&quot;background&quot;:&quot;#faf9f6&quot;,&quot;border&quot;:&quot;#dcd7ce&quot;,&quot;code-background&quot;:&quot;#f0eee8&quot;,&quot;code-text&quot;:&quot;#302b26&quot;,&quot;heading&quot;:&quot;#141413&quot;,&quot;muted&quot;:&quot;#5b554e&quot;,&quot;surface&quot;:&quot;#fffefa&quot;,&quot;text&quot;:&quot;#141413&quot;},&quot;typography&quot;:{&quot;id&quot;:&quot;<id-3>&quot;,&quot;name&quot;:&quot;Serif headings and sans-serif body&quot;,&quot;schemaVersion&quot;:1,&quot;sha256&quot;:&quot;80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c&quot;,&quot;tokens&quot;:{&quot;font-body&quot;:&quot;-apple-system, BlinkMacSystemFont, \\&quot;Segoe UI\\&quot;, Arial, system-ui, sans-serif&quot;,&quot;font-heading&quot;:&quot;\\&quot;Iowan Old Style\\&quot;, \\&quot;Palatino Linotype\\&quot;, Palatino, \\&quot;Book Antiqua\\&quot;, Georgia, serif&quot;},&quot;version&quot;:2},&quot;version&quot;:1}\"><title>Checked</title><style>@layer tp.reset,tp.tokens,tp.pack,tp.density,tp.base,tp.primitives,tp.blocks,tp.layouts,tp.wireframes,tp.print;@layer tp.reset{:root{--font-serif:\"Iowan Old Style\",\"Palatino Linotype\",Palatino,\"Book Antiqua\",Georgia,serif;--font-sans:system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",Arial,sans-serif;--font-body:var(--font-sans);--font-heading:var(--font-serif);--font-mono:ui-monospace,\"SF Mono\",Menlo,Consolas,monospace;--heading-weight:600;--leading:1.6}*,*::before,*::after{box-sizing:border-box}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0}:where(p,li,dd,dt,h1,h2,h3,h4,h5,h6,blockquote,figcaption,caption,label,a){overflow-wrap:anywhere}:where(td,th){overflow-wrap:break-word}img,svg,video,canvas{max-width:100%}:where(img,video){height:auto}pre{max-width:100%;overflow-x:auto}:where(table){max-width:100%}}@layer tp.reset{:root{background:var(--background);color:var(--foreground)}body{background:var(--background);color:var(--foreground);padding-bottom:var(--safe-bottom)}}@layer tp.density{:root{--tap:32px;--gutter:16px;--space:var(--pack-space-base,1rem);--measure:var(--pack-measure,68ch);--safe-bottom:calc(64px + env(safe-area-inset-bottom,0px))}@media (max-width:480px){:root{--gutter:16px;--measure:100%}}@media (min-width:481px) and (max-width:700px){:root{--gutter:20px}}@media (min-width:701px){:root{--gutter:32px;--space:calc(var(--pack-space-base,1rem) * 1.125)}}@media (max-height:480px){:root{--space:calc(var(--pack-space-base,1rem) * 0.75);--gutter:16px}}@media (pointer:coarse){:root{--tap:44px}input,select,textarea{font-size:max(16px,1em)}}}@layer tp.base{body{font-family:var(--font-body,var(--font-sans));line-height:var(--leading,1.6)}:where(h1,h2,h3,h4,h5,h6){font-family:var(--font-heading);font-weight:var(--heading-weight,600);line-height:var(--heading-leading,1.2);color:var(--heading);text-wrap:balance}:where(code,kbd,samp,pre){font-family:var(--font-mono);font-size:0.9em}:where(a){color:var(--primary-ink);text-underline-offset:0.18em}:where(a:hover){color:var(--primary-hover-ink)}:where(:focus-visible){outline:2px solid var(--ring);outline-offset:2px}:where(button,input,select,textarea){font:inherit}}@layer tp.print{@media print{:root{color-scheme:light}:root,body{background:#fff;color:#000}body{padding:0}:where(a){color:inherit}pre{white-space:pre-wrap;overflow:visible}[data-slot=\"kbd-hint\"]{display:none}:where(nav,aside,header,[data-slot=\"toc\"],[data-slot=\"rail\"]){position:static;max-height:none;overflow:visible}}}@layer tp.tokens{:root{color-scheme:light dark;--background:light-dark(#faf9f6,#151412);--foreground:light-dark(#141413,#eae6dd);--card:light-dark(#fffefa,#201e1b);--card-foreground:light-dark(#141413,#eae6dd);--popover:light-dark(#fffefa,#201e1b);--popover-foreground:light-dark(#141413,#eae6dd);--muted:light-dark(#efede7,#2c2925);--muted-foreground:light-dark(#5b554e,#bcb4a8);--secondary:light-dark(#efede7,#2c2925);--secondary-foreground:light-dark(#141413,#eae6dd);--border:light-dark(#dcd7ce,#3e3a34);--border-subtle:light-dark(#ebe8e2,#292622);--border-strong:light-dark(#aaa297,#726a5e);--input:light-dark(#aaa297,#726a5e);--code-background:light-dark(#f0eee8,#25231f);--code-foreground:light-dark(#302b26,#eae6dd);--heading:light-dark(#141413,#eae6dd);--text:light-dark(#141413,#eae6dd);--surface:light-dark(#efede7,#2c2925);--destructive:light-dark(#a33222,#f08c76);--destructive-surface:light-dark(#f2e1db,#3b2a24);--warning:light-dark(#805213,#e7b568);--warning-surface:light-dark(#ebe4db,#393023);--success:light-dark(#3b622f,#a6c78a);--success-surface:light-dark(#e1e6dc,#2e3327);--info:light-dark(#345a7a,#91bada);--info-surface:light-dark(#e1e5e7,#2b3134);--primary:light-dark(#9e2a2b,#e07a7a);--primary-foreground:light-dark(#ffffff,#331415);--primary-edge:light-dark(#9e2a2b,#e07a7a);--primary-ink:light-dark(#9e2a2b,#e07a7a);--accent:light-dark(#f0dcd8,#382724);--accent-foreground:light-dark(#9e2a2b,#e07a7a);--accent-surface:light-dark(#f5e9e5,#2a1f1d);--accent-border:light-dark(#ddaca5,#693f3d);--ring:light-dark(#9e2a2b,#e07a7a);--radius:0px;--line:solid}}@layer tp.pack{:root{--font-serif:\"Newsreader\",\"Iowan Old Style\",\"Palatino Linotype\",Palatino,Georgia,serif;--font-sans:system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",Arial,sans-serif;--font-body:var(--font-serif);--font-heading:var(--font-serif);--heading-weight:500;--heading-leading:1.08;--leading:1.62;--pack-measure:64ch;--pack-space-base:1rem;--pack-title-size:clamp(2.05rem,4.4vw,3.25rem);--pack-cell-space:0.85em}body{font-size:clamp(1.125rem,1.04rem + 0.35vw,1.25rem)}:where(h1,[data-slot=\"doc-title\"]){font-size:var(--pack-title-size);letter-spacing:-0.025em;color:var(--foreground)}:where(h2,h3){letter-spacing:-0.015em}:where(p,blockquote){text-wrap:pretty}:where(figcaption,caption,[data-part=\"folio\"],[data-part=\"byline\"],[data-part=\"meta\"],[data-slot=\"doc-meta\"]){font:0.875rem/1.5 var(--font-sans);color:var(--muted-foreground);font-variant-numeric:tabular-nums}:where([data-part=\"control\"]){font-family:var(--font-sans)}:where([data-part=\"folio\"]) em{font:italic 500 1.45rem/1.15 var(--font-serif);letter-spacing:-0.025em;color:var(--primary-ink)}:where([data-part=\"eyeline\"],[data-slot=\"doc-eyebrow\"]){--font-heading:var(--font-sans);font:600 0.75rem/1.4 var(--font-sans);letter-spacing:0.09em;text-transform:uppercase;color:var(--muted-foreground)}:where(blockquote){margin-block:calc(1.75 * var(--space));margin-inline:0;padding-inline:clamp(1rem,5%,2.5rem);border:0;font-style:italic;font-size:1.1em;line-height:1.45}:where(blockquote cite){font:0.875rem/1.5 var(--font-sans)}:where(figure,[data-slot=\"viz\"]){margin-inline:0;padding:0;background:none;border:0}:where(figcaption){margin-block-start:0.75rem}:where(table){inline-size:100%;border-collapse:collapse;font-variant-numeric:tabular-nums lining-nums}:where(caption,th){font-family:var(--font-sans);font-size:0.875rem;text-align:start}:where(th,td){padding:var(--pack-cell-space) 0.75em;border:0;background:none;vertical-align:top;overflow-wrap:anywhere}:where(th,td)[data-align=\"end\"]{text-align:end}}\n@layer tp.blocks { body { padding-bottom: 0; }\n* { box-sizing: border-box; }\nhtml { background: var(--background); -webkit-text-size-adjust: 100%; }\nbody { margin: 0; background: var(--background); color: var(--foreground); font: 17px/1.55 var(--font-body); }\nmain { max-width: 1152px; margin: 48px auto 72px; padding: 0 calc(24px + env(safe-area-inset-right, 0px)) 0 calc(24px + env(safe-area-inset-left, 0px)); }\nh1, h2, h3, h4, h5, h6 { color: var(--heading); font-family: var(--font-heading); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }\nh1 { font-size: clamp(2rem, 7vw, 2.8rem); margin: 0 0 1.2rem; }\nh2 { font-size: 1.5rem; margin: 2.2rem 0 0.8rem; }\nh3 { font-size: 1.2rem; }\np, ul, ol, pre, .table-wrap, blockquote { margin: 1rem 0; }\np, li, td, th { overflow-wrap: anywhere; }\na { color: var(--primary-ink); text-underline-offset: 0.18em; overflow-wrap: anywhere; }\na:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }\nul, ol { padding-left: 1.4rem; }\nli { margin: 0.35rem 0; }\nblockquote { margin-left: 0; margin-right: 0; border-left: 3px solid var(--primary-edge); background: var(--card); padding: 0.2rem 1rem; }\n.meta { color: var(--muted-foreground); font-size: 0.85rem; margin-bottom: 1.5rem; }\ncode { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em; background: var(--code-background); color: var(--code-foreground); padding: 0.12em 0.25em; border-radius: 3px; }\npre { max-width: 100%; overflow-x: auto; background: var(--code-background); color: var(--code-foreground); border: 1px solid var(--border); padding: 16px; border-radius: 5px; }\npre code { padding: 0; }\n.plain-text { white-space: pre-wrap; overflow-wrap: anywhere; }\n.table-wrap { width: 100%; overflow-x: auto; }\ntable { border-collapse: collapse; width: 100%; }\nth, td { min-width: 12rem; border: 1px solid var(--border); padding: 0.6rem 0.75rem; text-align: left; vertical-align: top; }\nth { background: var(--card); }\n.table-cell-label { display: none; }\nhr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }\nimg, svg { max-width: 100%; height: auto; }\n/* Prose keeps a 690px measure at every width. From tablet up, tables may widen to\n   1104px and stay centered on the text column, so wide tables fit on a desktop. */\nmain > * { max-width: 690px; margin-left: auto; margin-right: auto; }\nmain > .table-wrap { width: max-content; min-width: min(100%, 690px); max-width: min(100%, 1104px); margin-left: auto; margin-right: auto; }\n@media screen and (max-width: 640px) {\n  main { margin-top: 28px; margin-bottom: 48px; }\n  /* One semantic table, reflowed by CSS. Keep headers in the accessibility tree. */\n  main > .table-wrap { width: 100%; min-width: 0; max-width: 690px; }\n  table, tbody, tr, th, td { display: block; width: 100%; min-width: 0; }\n  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n  thead:only-child, thead:focus-within { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }\n  tbody tr { border: 1px solid var(--border); margin-bottom: 1rem; }\n  td { border: 0; text-align: left !important; }\n  td + td { border-top: 1px solid var(--border); }\n  .table-cell-label { display: block; font-weight: 600; color: var(--heading); margin-bottom: 0.25rem; }\n  .table-cell-value { display: block; }\n}\n@media screen and (min-width: 641px) and (max-width: 1199px) {\n  th, td { min-width: 10rem; }\n}\n/* On screen, reserve the top safe area for standalone views and room under Safari's floating URL pill. */\n@media screen {\n  html { padding-top: env(safe-area-inset-top, 0px); }\n  main { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }\n}\n@media screen and (max-width: 480px) {\n  main { padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px)); }\n}\n/* Short viewports, such as a folded iPhone Duo: more content above the fold. */\n@media screen and (max-height: 640px) {\n  main { margin-top: 20px; }\n  h1 { margin-bottom: 0.9rem; }\n  h2 { margin-top: 1.6rem; margin-bottom: 0.6rem; }\n}\n@media screen and (max-height: 440px) {\n  main { margin-top: 14px; }\n  h1 { margin-bottom: 0.6rem; }\n  h2 { margin-top: 1.2rem; }\n}\n@media print {\n  :root { color-scheme: light; --background: #ffffff; --foreground: #000000; --text: #000000; --heading: #000000; --primary: #000000; --primary-foreground: #ffffff; --primary-ink: #000000; --primary-edge: #000000; --ring: #000000; --accent: #000000; --card: #ffffff; --surface: #ffffff; --muted: #ffffff; --muted-foreground: #333333; --border: #777777; --code-background: #ffffff; --code-foreground: #000000; --code-text: #000000; }\n  main { max-width: none; margin: 0; padding: 0; }\n  main > *, main > .table-wrap { width: auto; min-width: 0; max-width: none; }\n  pre, .table-wrap { overflow: visible; }\n  pre { white-space: pre-wrap; overflow-wrap: anywhere; }\n  table, th, td { min-width: 0; }\n  thead { display: table-header-group; }\n  tr, blockquote { break-inside: avoid; }\n  h1, h2, h3 { break-after: avoid; }\n}\n\n}</style></head><body><main><div class=\"meta\">c.md</div><h1>Checked</h1>\n<p>Some <strong>bold</strong> text.</p></main></body></html>\n"
         }
       ]
     },
@@ -329,7 +341,7 @@
       "pages": [
         {
           "path": "index.html",
-          "html": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\"><meta name=\"theme-color\" content=\"#faf6ee\"><meta name=\"tailplan-theme\" content=\"{&quot;documentType&quot;:&quot;document&quot;,&quot;engine&quot;:&quot;ui&quot;,&quot;id&quot;:&quot;<id-2>&quot;,&quot;layout&quot;:&quot;reading&quot;,&quot;layoutSha256&quot;:&quot;05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351&quot;,&quot;layoutVersion&quot;:5,&quot;mode&quot;:&quot;light&quot;,&quot;rendererVersion&quot;:5,&quot;schemaVersion&quot;:1,&quot;selection&quot;:&quot;auto&quot;,&quot;sha256&quot;:&quot;142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48&quot;,&quot;source&quot;:{&quot;license&quot;:&quot;MIT&quot;,&quot;licenseFile&quot;:&quot;licenses/<id-2>.txt&quot;,&quot;revision&quot;:&quot;original&quot;,&quot;url&quot;:&quot;https://github.com/justcarlson/taildoc&quot;},&quot;tokens&quot;:{&quot;accent&quot;:&quot;#536447&quot;,&quot;background&quot;:&quot;#faf6ee&quot;,&quot;border&quot;:&quot;#d8d7c9&quot;,&quot;code-background&quot;:&quot;#e9ecdf&quot;,&quot;code-text&quot;:&quot;#26352e&quot;,&quot;heading&quot;:&quot;#26352e&quot;,&quot;muted&quot;:&quot;#536447&quot;,&quot;surface&quot;:&quot;#fffdf8&quot;,&quot;text&quot;:&quot;#26352e&quot;},&quot;typography&quot;:{&quot;id&quot;:&quot;<id-3>&quot;,&quot;name&quot;:&quot;Serif headings and sans-serif body&quot;,&quot;schemaVersion&quot;:1,&quot;sha256&quot;:&quot;80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c&quot;,&quot;tokens&quot;:{&quot;font-body&quot;:&quot;-apple-system, BlinkMacSystemFont, \\&quot;Segoe UI\\&quot;, Arial, system-ui, sans-serif&quot;,&quot;font-heading&quot;:&quot;\\&quot;Iowan Old Style\\&quot;, \\&quot;Palatino Linotype\\&quot;, Palatino, \\&quot;Book Antiqua\\&quot;, Georgia, serif&quot;},&quot;version&quot;:2},&quot;version&quot;:1}\"><title>Checked</title><style>@layer tp.reset,tp.tokens,tp.pack,tp.density,tp.base,tp.primitives,tp.blocks,tp.layouts,tp.wireframes,tp.print;@layer tp.reset{:root{--font-serif:\"Iowan Old Style\",\"Palatino Linotype\",Palatino,\"Book Antiqua\",Georgia,serif;--font-sans:system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",Arial,sans-serif;--font-body:var(--font-sans);--font-heading:var(--font-serif);--font-mono:ui-monospace,\"SF Mono\",Menlo,Consolas,monospace;--heading-weight:600;--leading:1.6}*,*::before,*::after{box-sizing:border-box}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0}:where(p,li,dd,dt,h1,h2,h3,h4,h5,h6,blockquote,figcaption,caption,label,a){overflow-wrap:anywhere}:where(td,th){overflow-wrap:break-word}img,svg,video,canvas{max-width:100%}:where(img,video){height:auto}pre{max-width:100%;overflow-x:auto}:where(table){max-width:100%}}@layer tp.reset{:root{background:var(--background);color:var(--foreground)}body{background:var(--background);color:var(--foreground);padding-bottom:var(--safe-bottom)}}@layer tp.density{:root{--tap:32px;--gutter:16px;--space:var(--pack-space-base,1rem);--measure:var(--pack-measure,68ch);--safe-bottom:calc(64px + env(safe-area-inset-bottom,0px))}@media (max-width:480px){:root{--gutter:16px;--measure:100%}}@media (min-width:481px) and (max-width:700px){:root{--gutter:20px}}@media (min-width:701px){:root{--gutter:32px;--space:calc(var(--pack-space-base,1rem) * 1.125)}}@media (max-height:480px){:root{--space:calc(var(--pack-space-base,1rem) * 0.75);--gutter:16px}}@media (pointer:coarse){:root{--tap:44px}input,select,textarea{font-size:max(16px,1em)}}}@layer tp.base{body{font-family:var(--font-body,var(--font-sans));line-height:var(--leading,1.6)}:where(h1,h2,h3,h4,h5,h6){font-family:var(--font-heading);font-weight:var(--heading-weight,600);line-height:var(--heading-leading,1.2);color:var(--heading);text-wrap:balance}:where(code,kbd,samp,pre){font-family:var(--font-mono);font-size:0.9em}:where(a){color:var(--primary-ink);text-underline-offset:0.18em}:where(a:hover){color:var(--primary-hover-ink)}:where(:focus-visible){outline:2px solid var(--ring);outline-offset:2px}:where(button,input,select,textarea){font:inherit}}@layer tp.print{@media print{:root{color-scheme:light}:root,body{background:#fff;color:#000}body{padding:0}:where(a){color:inherit}pre{white-space:pre-wrap;overflow:visible}[data-slot=\"kbd-hint\"]{display:none}:where(nav,aside,header,[data-slot=\"toc\"],[data-slot=\"rail\"]){position:static;max-height:none;overflow:visible}}}@layer tp.tokens{:root{color-scheme:light;--background:#faf6ee;--foreground:#26352e;--card:#fffdf8;--card-foreground:#26352e;--popover:#fffdf8;--popover-foreground:#26352e;--muted:#e9ecdf;--muted-foreground:#536447;--secondary:#e9ecdf;--secondary-foreground:#26352e;--border:#d8d7c9;--border-subtle:#e9e6db;--border-strong:#b9b7a4;--input:#b9b7a4;--code-background:#e9ecdf;--code-foreground:#26352e;--heading:#26352e;--text:#26352e;--surface:#e9ecdf;--destructive:#b03e2b;--destructive-surface:#f4e0d6;--warning:#8a5d00;--warning-surface:#efe5d5;--success:#4f6a2a;--success-surface:#e4e4d5;--info:#3d698c;--info-surface:#e2e5e3;--primary:#536447;--primary-foreground:#ffffff;--primary-edge:#536447;--primary-ink:#536447;--accent:#e1e0d5;--accent-foreground:#536447;--accent-surface:#eceae0;--accent-border:#b7bcab;--ring:#536447;--radius:10px;--line:solid}}\n@layer tp.blocks { :root { --font-heading: \"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif; --font-body: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif; } body { padding-bottom: 0; }\n* { box-sizing: border-box; }\nhtml { background: var(--background); -webkit-text-size-adjust: 100%; }\nbody { margin: 0; background: var(--background); color: var(--foreground); font: 17px/1.55 var(--font-body); }\nmain { max-width: 1152px; margin: 48px auto 72px; padding: 0 calc(24px + env(safe-area-inset-right, 0px)) 0 calc(24px + env(safe-area-inset-left, 0px)); }\nh1, h2, h3, h4, h5, h6 { color: var(--heading); font-family: var(--font-heading); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }\nh1 { font-size: clamp(2rem, 7vw, 2.8rem); margin: 0 0 1.2rem; }\nh2 { font-size: 1.5rem; margin: 2.2rem 0 0.8rem; }\nh3 { font-size: 1.2rem; }\np, ul, ol, pre, .table-wrap, blockquote { margin: 1rem 0; }\np, li, td, th { overflow-wrap: anywhere; }\na { color: var(--primary-ink); text-underline-offset: 0.18em; overflow-wrap: anywhere; }\na:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }\nul, ol { padding-left: 1.4rem; }\nli { margin: 0.35rem 0; }\nblockquote { margin-left: 0; margin-right: 0; border-left: 3px solid var(--primary-edge); background: var(--card); padding: 0.2rem 1rem; }\n.meta { color: var(--muted-foreground); font-size: 0.85rem; margin-bottom: 1.5rem; }\ncode { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em; background: var(--code-background); color: var(--code-foreground); padding: 0.12em 0.25em; border-radius: 3px; }\npre { max-width: 100%; overflow-x: auto; background: var(--code-background); color: var(--code-foreground); border: 1px solid var(--border); padding: 16px; border-radius: 5px; }\npre code { padding: 0; }\n.plain-text { white-space: pre-wrap; overflow-wrap: anywhere; }\n.table-wrap { width: 100%; overflow-x: auto; }\ntable { border-collapse: collapse; width: 100%; }\nth, td { min-width: 12rem; border: 1px solid var(--border); padding: 0.6rem 0.75rem; text-align: left; vertical-align: top; }\nth { background: var(--card); }\n.table-cell-label { display: none; }\nhr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }\nimg, svg { max-width: 100%; height: auto; }\n/* Prose keeps a 690px measure at every width. From tablet up, tables may widen to\n   1104px and stay centered on the text column, so wide tables fit on a desktop. */\nmain > * { max-width: 690px; margin-left: auto; margin-right: auto; }\nmain > .table-wrap { width: max-content; min-width: min(100%, 690px); max-width: min(100%, 1104px); margin-left: auto; margin-right: auto; }\n@media screen and (max-width: 640px) {\n  main { margin-top: 28px; margin-bottom: 48px; }\n  /* One semantic table, reflowed by CSS. Keep headers in the accessibility tree. */\n  main > .table-wrap { width: 100%; min-width: 0; max-width: 690px; }\n  table, tbody, tr, th, td { display: block; width: 100%; min-width: 0; }\n  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n  thead:only-child, thead:focus-within { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }\n  tbody tr { border: 1px solid var(--border); margin-bottom: 1rem; }\n  td { border: 0; text-align: left !important; }\n  td + td { border-top: 1px solid var(--border); }\n  .table-cell-label { display: block; font-weight: 600; color: var(--heading); margin-bottom: 0.25rem; }\n  .table-cell-value { display: block; }\n}\n@media screen and (min-width: 641px) and (max-width: 1199px) {\n  th, td { min-width: 10rem; }\n}\n/* On screen, reserve the top safe area for standalone views and room under Safari's floating URL pill. */\n@media screen {\n  html { padding-top: env(safe-area-inset-top, 0px); }\n  main { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }\n}\n@media screen and (max-width: 480px) {\n  main { padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px)); }\n}\n/* Short viewports, such as a folded iPhone Duo: more content above the fold. */\n@media screen and (max-height: 640px) {\n  main { margin-top: 20px; }\n  h1 { margin-bottom: 0.9rem; }\n  h2 { margin-top: 1.6rem; margin-bottom: 0.6rem; }\n}\n@media screen and (max-height: 440px) {\n  main { margin-top: 14px; }\n  h1 { margin-bottom: 0.6rem; }\n  h2 { margin-top: 1.2rem; }\n}\n@media print {\n  :root { color-scheme: light; --background: #ffffff; --foreground: #000000; --text: #000000; --heading: #000000; --primary: #000000; --primary-foreground: #ffffff; --primary-ink: #000000; --primary-edge: #000000; --ring: #000000; --accent: #000000; --card: #ffffff; --surface: #ffffff; --muted: #ffffff; --muted-foreground: #333333; --border: #777777; --code-background: #ffffff; --code-foreground: #000000; --code-text: #000000; }\n  main { max-width: none; margin: 0; padding: 0; }\n  main > *, main > .table-wrap { width: auto; min-width: 0; max-width: none; }\n  pre, .table-wrap { overflow: visible; }\n  pre { white-space: pre-wrap; overflow-wrap: anywhere; }\n  table, th, td { min-width: 0; }\n  thead { display: table-header-group; }\n  tr, blockquote { break-inside: avoid; }\n  h1, h2, h3 { break-after: avoid; }\n}\n\n}</style></head><body><main><div class=\"meta\">c.md</div><h1>Checked</h1>\n<p>Some <strong>bold</strong> text.</p></main></body></html>\n"
+          "html": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\"><meta name=\"color-scheme\" content=\"light dark\"><meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#faf9f6\"><meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#151412\"><meta name=\"tailplan-theme\" content=\"{&quot;darkTokens&quot;:{&quot;accent&quot;:&quot;#e07a7a&quot;,&quot;background&quot;:&quot;#151412&quot;,&quot;border&quot;:&quot;#3e3a34&quot;,&quot;code-background&quot;:&quot;#25231f&quot;,&quot;code-text&quot;:&quot;#eae6dd&quot;,&quot;heading&quot;:&quot;#eae6dd&quot;,&quot;muted&quot;:&quot;#bcb4a8&quot;,&quot;surface&quot;:&quot;#201e1b&quot;,&quot;text&quot;:&quot;#eae6dd&quot;},&quot;documentType&quot;:&quot;document&quot;,&quot;engine&quot;:&quot;ui&quot;,&quot;id&quot;:&quot;press&quot;,&quot;layout&quot;:&quot;reading&quot;,&quot;layoutSha256&quot;:&quot;05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351&quot;,&quot;layoutVersion&quot;:5,&quot;mode&quot;:&quot;auto&quot;,&quot;pack&quot;:&quot;press&quot;,&quot;rendererVersion&quot;:5,&quot;schemaVersion&quot;:2,&quot;selection&quot;:&quot;auto&quot;,&quot;sha256&quot;:&quot;702e1357af230f879f0903b247d480ae80ff842704b6c07aa2f89b68919e6007&quot;,&quot;source&quot;:{&quot;license&quot;:&quot;MIT&quot;,&quot;licenseFile&quot;:&quot;licenses/tailplan.txt&quot;,&quot;revision&quot;:&quot;original&quot;,&quot;url&quot;:&quot;https://github.com/justcarlson/pressbed&quot;},&quot;tokens&quot;:{&quot;accent&quot;:&quot;#9e2a2b&quot;,&quot;background&quot;:&quot;#faf9f6&quot;,&quot;border&quot;:&quot;#dcd7ce&quot;,&quot;code-background&quot;:&quot;#f0eee8&quot;,&quot;code-text&quot;:&quot;#302b26&quot;,&quot;heading&quot;:&quot;#141413&quot;,&quot;muted&quot;:&quot;#5b554e&quot;,&quot;surface&quot;:&quot;#fffefa&quot;,&quot;text&quot;:&quot;#141413&quot;},&quot;typography&quot;:{&quot;id&quot;:&quot;<id-3>&quot;,&quot;name&quot;:&quot;Serif headings and sans-serif body&quot;,&quot;schemaVersion&quot;:1,&quot;sha256&quot;:&quot;80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c&quot;,&quot;tokens&quot;:{&quot;font-body&quot;:&quot;-apple-system, BlinkMacSystemFont, \\&quot;Segoe UI\\&quot;, Arial, system-ui, sans-serif&quot;,&quot;font-heading&quot;:&quot;\\&quot;Iowan Old Style\\&quot;, \\&quot;Palatino Linotype\\&quot;, Palatino, \\&quot;Book Antiqua\\&quot;, Georgia, serif&quot;},&quot;version&quot;:2},&quot;version&quot;:1}\"><title>Checked</title><style>@layer tp.reset,tp.tokens,tp.pack,tp.density,tp.base,tp.primitives,tp.blocks,tp.layouts,tp.wireframes,tp.print;@layer tp.reset{:root{--font-serif:\"Iowan Old Style\",\"Palatino Linotype\",Palatino,\"Book Antiqua\",Georgia,serif;--font-sans:system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",Arial,sans-serif;--font-body:var(--font-sans);--font-heading:var(--font-serif);--font-mono:ui-monospace,\"SF Mono\",Menlo,Consolas,monospace;--heading-weight:600;--leading:1.6}*,*::before,*::after{box-sizing:border-box}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0}:where(p,li,dd,dt,h1,h2,h3,h4,h5,h6,blockquote,figcaption,caption,label,a){overflow-wrap:anywhere}:where(td,th){overflow-wrap:break-word}img,svg,video,canvas{max-width:100%}:where(img,video){height:auto}pre{max-width:100%;overflow-x:auto}:where(table){max-width:100%}}@layer tp.reset{:root{background:var(--background);color:var(--foreground)}body{background:var(--background);color:var(--foreground);padding-bottom:var(--safe-bottom)}}@layer tp.density{:root{--tap:32px;--gutter:16px;--space:var(--pack-space-base,1rem);--measure:var(--pack-measure,68ch);--safe-bottom:calc(64px + env(safe-area-inset-bottom,0px))}@media (max-width:480px){:root{--gutter:16px;--measure:100%}}@media (min-width:481px) and (max-width:700px){:root{--gutter:20px}}@media (min-width:701px){:root{--gutter:32px;--space:calc(var(--pack-space-base,1rem) * 1.125)}}@media (max-height:480px){:root{--space:calc(var(--pack-space-base,1rem) * 0.75);--gutter:16px}}@media (pointer:coarse){:root{--tap:44px}input,select,textarea{font-size:max(16px,1em)}}}@layer tp.base{body{font-family:var(--font-body,var(--font-sans));line-height:var(--leading,1.6)}:where(h1,h2,h3,h4,h5,h6){font-family:var(--font-heading);font-weight:var(--heading-weight,600);line-height:var(--heading-leading,1.2);color:var(--heading);text-wrap:balance}:where(code,kbd,samp,pre){font-family:var(--font-mono);font-size:0.9em}:where(a){color:var(--primary-ink);text-underline-offset:0.18em}:where(a:hover){color:var(--primary-hover-ink)}:where(:focus-visible){outline:2px solid var(--ring);outline-offset:2px}:where(button,input,select,textarea){font:inherit}}@layer tp.print{@media print{:root{color-scheme:light}:root,body{background:#fff;color:#000}body{padding:0}:where(a){color:inherit}pre{white-space:pre-wrap;overflow:visible}[data-slot=\"kbd-hint\"]{display:none}:where(nav,aside,header,[data-slot=\"toc\"],[data-slot=\"rail\"]){position:static;max-height:none;overflow:visible}}}@layer tp.tokens{:root{color-scheme:light dark;--background:light-dark(#faf9f6,#151412);--foreground:light-dark(#141413,#eae6dd);--card:light-dark(#fffefa,#201e1b);--card-foreground:light-dark(#141413,#eae6dd);--popover:light-dark(#fffefa,#201e1b);--popover-foreground:light-dark(#141413,#eae6dd);--muted:light-dark(#efede7,#2c2925);--muted-foreground:light-dark(#5b554e,#bcb4a8);--secondary:light-dark(#efede7,#2c2925);--secondary-foreground:light-dark(#141413,#eae6dd);--border:light-dark(#dcd7ce,#3e3a34);--border-subtle:light-dark(#ebe8e2,#292622);--border-strong:light-dark(#aaa297,#726a5e);--input:light-dark(#aaa297,#726a5e);--code-background:light-dark(#f0eee8,#25231f);--code-foreground:light-dark(#302b26,#eae6dd);--heading:light-dark(#141413,#eae6dd);--text:light-dark(#141413,#eae6dd);--surface:light-dark(#efede7,#2c2925);--destructive:light-dark(#a33222,#f08c76);--destructive-surface:light-dark(#f2e1db,#3b2a24);--warning:light-dark(#805213,#e7b568);--warning-surface:light-dark(#ebe4db,#393023);--success:light-dark(#3b622f,#a6c78a);--success-surface:light-dark(#e1e6dc,#2e3327);--info:light-dark(#345a7a,#91bada);--info-surface:light-dark(#e1e5e7,#2b3134);--primary:light-dark(#9e2a2b,#e07a7a);--primary-foreground:light-dark(#ffffff,#331415);--primary-edge:light-dark(#9e2a2b,#e07a7a);--primary-ink:light-dark(#9e2a2b,#e07a7a);--accent:light-dark(#f0dcd8,#382724);--accent-foreground:light-dark(#9e2a2b,#e07a7a);--accent-surface:light-dark(#f5e9e5,#2a1f1d);--accent-border:light-dark(#ddaca5,#693f3d);--ring:light-dark(#9e2a2b,#e07a7a);--radius:0px;--line:solid}}@layer tp.pack{:root{--font-serif:\"Newsreader\",\"Iowan Old Style\",\"Palatino Linotype\",Palatino,Georgia,serif;--font-sans:system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",Arial,sans-serif;--font-body:var(--font-serif);--font-heading:var(--font-serif);--heading-weight:500;--heading-leading:1.08;--leading:1.62;--pack-measure:64ch;--pack-space-base:1rem;--pack-title-size:clamp(2.05rem,4.4vw,3.25rem);--pack-cell-space:0.85em}body{font-size:clamp(1.125rem,1.04rem + 0.35vw,1.25rem)}:where(h1,[data-slot=\"doc-title\"]){font-size:var(--pack-title-size);letter-spacing:-0.025em;color:var(--foreground)}:where(h2,h3){letter-spacing:-0.015em}:where(p,blockquote){text-wrap:pretty}:where(figcaption,caption,[data-part=\"folio\"],[data-part=\"byline\"],[data-part=\"meta\"],[data-slot=\"doc-meta\"]){font:0.875rem/1.5 var(--font-sans);color:var(--muted-foreground);font-variant-numeric:tabular-nums}:where([data-part=\"control\"]){font-family:var(--font-sans)}:where([data-part=\"folio\"]) em{font:italic 500 1.45rem/1.15 var(--font-serif);letter-spacing:-0.025em;color:var(--primary-ink)}:where([data-part=\"eyeline\"],[data-slot=\"doc-eyebrow\"]){--font-heading:var(--font-sans);font:600 0.75rem/1.4 var(--font-sans);letter-spacing:0.09em;text-transform:uppercase;color:var(--muted-foreground)}:where(blockquote){margin-block:calc(1.75 * var(--space));margin-inline:0;padding-inline:clamp(1rem,5%,2.5rem);border:0;font-style:italic;font-size:1.1em;line-height:1.45}:where(blockquote cite){font:0.875rem/1.5 var(--font-sans)}:where(figure,[data-slot=\"viz\"]){margin-inline:0;padding:0;background:none;border:0}:where(figcaption){margin-block-start:0.75rem}:where(table){inline-size:100%;border-collapse:collapse;font-variant-numeric:tabular-nums lining-nums}:where(caption,th){font-family:var(--font-sans);font-size:0.875rem;text-align:start}:where(th,td){padding:var(--pack-cell-space) 0.75em;border:0;background:none;vertical-align:top;overflow-wrap:anywhere}:where(th,td)[data-align=\"end\"]{text-align:end}}\n@layer tp.blocks { body { padding-bottom: 0; }\n* { box-sizing: border-box; }\nhtml { background: var(--background); -webkit-text-size-adjust: 100%; }\nbody { margin: 0; background: var(--background); color: var(--foreground); font: 17px/1.55 var(--font-body); }\nmain { max-width: 1152px; margin: 48px auto 72px; padding: 0 calc(24px + env(safe-area-inset-right, 0px)) 0 calc(24px + env(safe-area-inset-left, 0px)); }\nh1, h2, h3, h4, h5, h6 { color: var(--heading); font-family: var(--font-heading); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }\nh1 { font-size: clamp(2rem, 7vw, 2.8rem); margin: 0 0 1.2rem; }\nh2 { font-size: 1.5rem; margin: 2.2rem 0 0.8rem; }\nh3 { font-size: 1.2rem; }\np, ul, ol, pre, .table-wrap, blockquote { margin: 1rem 0; }\np, li, td, th { overflow-wrap: anywhere; }\na { color: var(--primary-ink); text-underline-offset: 0.18em; overflow-wrap: anywhere; }\na:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }\nul, ol { padding-left: 1.4rem; }\nli { margin: 0.35rem 0; }\nblockquote { margin-left: 0; margin-right: 0; border-left: 3px solid var(--primary-edge); background: var(--card); padding: 0.2rem 1rem; }\n.meta { color: var(--muted-foreground); font-size: 0.85rem; margin-bottom: 1.5rem; }\ncode { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em; background: var(--code-background); color: var(--code-foreground); padding: 0.12em 0.25em; border-radius: 3px; }\npre { max-width: 100%; overflow-x: auto; background: var(--code-background); color: var(--code-foreground); border: 1px solid var(--border); padding: 16px; border-radius: 5px; }\npre code { padding: 0; }\n.plain-text { white-space: pre-wrap; overflow-wrap: anywhere; }\n.table-wrap { width: 100%; overflow-x: auto; }\ntable { border-collapse: collapse; width: 100%; }\nth, td { min-width: 12rem; border: 1px solid var(--border); padding: 0.6rem 0.75rem; text-align: left; vertical-align: top; }\nth { background: var(--card); }\n.table-cell-label { display: none; }\nhr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }\nimg, svg { max-width: 100%; height: auto; }\n/* Prose keeps a 690px measure at every width. From tablet up, tables may widen to\n   1104px and stay centered on the text column, so wide tables fit on a desktop. */\nmain > * { max-width: 690px; margin-left: auto; margin-right: auto; }\nmain > .table-wrap { width: max-content; min-width: min(100%, 690px); max-width: min(100%, 1104px); margin-left: auto; margin-right: auto; }\n@media screen and (max-width: 640px) {\n  main { margin-top: 28px; margin-bottom: 48px; }\n  /* One semantic table, reflowed by CSS. Keep headers in the accessibility tree. */\n  main > .table-wrap { width: 100%; min-width: 0; max-width: 690px; }\n  table, tbody, tr, th, td { display: block; width: 100%; min-width: 0; }\n  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }\n  thead:only-child, thead:focus-within { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }\n  tbody tr { border: 1px solid var(--border); margin-bottom: 1rem; }\n  td { border: 0; text-align: left !important; }\n  td + td { border-top: 1px solid var(--border); }\n  .table-cell-label { display: block; font-weight: 600; color: var(--heading); margin-bottom: 0.25rem; }\n  .table-cell-value { display: block; }\n}\n@media screen and (min-width: 641px) and (max-width: 1199px) {\n  th, td { min-width: 10rem; }\n}\n/* On screen, reserve the top safe area for standalone views and room under Safari's floating URL pill. */\n@media screen {\n  html { padding-top: env(safe-area-inset-top, 0px); }\n  main { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }\n}\n@media screen and (max-width: 480px) {\n  main { padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px)); }\n}\n/* Short viewports, such as a folded iPhone Duo: more content above the fold. */\n@media screen and (max-height: 640px) {\n  main { margin-top: 20px; }\n  h1 { margin-bottom: 0.9rem; }\n  h2 { margin-top: 1.6rem; margin-bottom: 0.6rem; }\n}\n@media screen and (max-height: 440px) {\n  main { margin-top: 14px; }\n  h1 { margin-bottom: 0.6rem; }\n  h2 { margin-top: 1.2rem; }\n}\n@media print {\n  :root { color-scheme: light; --background: #ffffff; --foreground: #000000; --text: #000000; --heading: #000000; --primary: #000000; --primary-foreground: #ffffff; --primary-ink: #000000; --primary-edge: #000000; --ring: #000000; --accent: #000000; --card: #ffffff; --surface: #ffffff; --muted: #ffffff; --muted-foreground: #333333; --border: #777777; --code-background: #ffffff; --code-foreground: #000000; --code-text: #000000; }\n  main { max-width: none; margin: 0; padding: 0; }\n  main > *, main > .table-wrap { width: auto; min-width: 0; max-width: none; }\n  pre, .table-wrap { overflow: visible; }\n  pre { white-space: pre-wrap; overflow-wrap: anywhere; }\n  table, th, td { min-width: 0; }\n  thead { display: table-header-group; }\n  tr, blockquote { break-inside: avoid; }\n  h1, h2, h3 { break-after: avoid; }\n}\n\n}</style></head><body><main><div class=\"meta\">c.md</div><h1>Checked</h1>\n<p>Some <strong>bold</strong> text.</p></main></body></html>\n"
         }
       ]
     },
@@ -373,7 +385,7 @@
       "ok": true,
       "accountId": "local",
       "accountName": "Pressbed local",
-      "apiKeyId": "<apiKeyId-58>",
+      "apiKeyId": "<apiKeyId-59>",
       "apiKeyName": "parity",
       "instanceRole": "admin",
       "workspaces": {
@@ -392,12 +404,12 @@
     "stdout": {
       "ok": true,
       "apiKey": {
-        "id": "<id-56>",
+        "id": "<id-57>",
         "name": "parity-key",
         "expiresAt": null,
         "scope": "rw"
       },
-      "token": "<token-57>"
+      "token": "<token-58>"
     },
     "stderr": ""
   },
@@ -407,7 +419,7 @@
       "ok": true,
       "apiKeys": [
         {
-          "id": "<id-56>",
+          "id": "<id-57>",
           "scope": "rw",
           "name": "parity-key",
           "createdAt": "<time>",
@@ -424,7 +436,7 @@
       "ok": true,
       "apiKeys": [
         {
-          "id": "<id-56>",
+          "id": "<id-57>",
           "scope": "rw",
           "name": "parity-key",
           "createdAt": "<time>",
@@ -548,33 +560,33 @@
       "shareUrl": "http://<server>/d/parity-managed/share",
       "versionUrl": "http://<server>/d/<draftId-32>/v/1",
       "versionId": "<versionId-34>",
-      "fileSha256": "dc26d423e0a20376595a218499c3d62e92e919326860ae1203970a8ac3530653",
-      "contentHash": "dc26d423e0a20376595a218499c3d62e92e919326860ae1203970a8ac3530653",
-      "totalBytes": 10778,
+      "fileSha256": "9ac8233f43da575940771c7581f2423c777586e61df52f4ac63a5b4391d3bf6e",
+      "contentHash": "9ac8233f43da575940771c7581f2423c777586e61df52f4ac63a5b4391d3bf6e",
+      "totalBytes": 13872,
       "requestId": "<requestId-33>",
       "theme": {
-        "id": "<id-2>",
+        "id": "press",
         "version": 1,
-        "schemaVersion": 1,
-        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-        "mode": "light",
+        "schemaVersion": 2,
+        "sha256": "702e1357af230f879f0903b247d480ae80ff842704b6c07aa2f89b68919e6007",
+        "mode": "auto",
         "engine": "ui",
         "tokens": {
-          "background": "#faf6ee",
-          "text": "#26352e",
-          "heading": "#26352e",
-          "accent": "#536447",
-          "surface": "#fffdf8",
-          "border": "#d8d7c9",
-          "muted": "#536447",
-          "code-background": "#e9ecdf",
-          "code-text": "#26352e"
+          "background": "#faf9f6",
+          "text": "#141413",
+          "heading": "#141413",
+          "accent": "#9e2a2b",
+          "surface": "#fffefa",
+          "border": "#dcd7ce",
+          "muted": "#5b554e",
+          "code-background": "#f0eee8",
+          "code-text": "#302b26"
         },
         "source": {
-          "url": "https://github.com/justcarlson/taildoc",
+          "url": "https://github.com/justcarlson/pressbed",
           "revision": "original",
           "license": "MIT",
-          "licenseFile": "licenses/<id-2>.txt"
+          "licenseFile": "licenses/tailplan.txt"
         },
         "typography": {
           "schemaVersion": 1,
@@ -592,7 +604,19 @@
         "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
         "rendererVersion": 5,
         "documentType": "document",
-        "selection": "auto"
+        "selection": "auto",
+        "darkTokens": {
+          "background": "#151412",
+          "text": "#eae6dd",
+          "heading": "#eae6dd",
+          "accent": "#e07a7a",
+          "surface": "#201e1b",
+          "border": "#3e3a34",
+          "muted": "#bcb4a8",
+          "code-background": "#25231f",
+          "code-text": "#eae6dd"
+        },
+        "pack": "press"
       },
       "slug": "parity-managed",
       "unchanged": false
@@ -1151,28 +1175,28 @@
           "cliVersion": "0.12.0",
           "gitDirty": null,
           "theme": {
-            "id": "<id-2>",
+            "id": "press",
             "version": 1,
-            "schemaVersion": 1,
-            "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-            "mode": "light",
+            "schemaVersion": 2,
+            "sha256": "702e1357af230f879f0903b247d480ae80ff842704b6c07aa2f89b68919e6007",
+            "mode": "auto",
             "engine": "ui",
             "tokens": {
-              "background": "#faf6ee",
-              "text": "#26352e",
-              "heading": "#26352e",
-              "accent": "#536447",
-              "surface": "#fffdf8",
-              "border": "#d8d7c9",
-              "muted": "#536447",
-              "code-background": "#e9ecdf",
-              "code-text": "#26352e"
+              "background": "#faf9f6",
+              "text": "#141413",
+              "heading": "#141413",
+              "accent": "#9e2a2b",
+              "surface": "#fffefa",
+              "border": "#dcd7ce",
+              "muted": "#5b554e",
+              "code-background": "#f0eee8",
+              "code-text": "#302b26"
             },
             "source": {
-              "url": "https://github.com/justcarlson/taildoc",
+              "url": "https://github.com/justcarlson/pressbed",
               "revision": "original",
               "license": "MIT",
-              "licenseFile": "licenses/<id-2>.txt"
+              "licenseFile": "licenses/tailplan.txt"
             },
             "typography": {
               "schemaVersion": 1,
@@ -1190,7 +1214,19 @@
             "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
             "rendererVersion": 5,
             "documentType": "document",
-            "selection": "auto"
+            "selection": "auto",
+            "darkTokens": {
+              "background": "#151412",
+              "text": "#eae6dd",
+              "heading": "#eae6dd",
+              "accent": "#e07a7a",
+              "surface": "#201e1b",
+              "border": "#3e3a34",
+              "muted": "#bcb4a8",
+              "code-background": "#25231f",
+              "code-text": "#eae6dd"
+            },
+            "pack": "press"
           },
           "apiKeyId": "<apiKeyId-7>",
           "sourceIp": "127.0.0.1",
@@ -1199,9 +1235,9 @@
           "versionId": "<versionId-6>",
           "versionNumber": 2,
           "createdAt": "<time>",
-          "fileSize": 10780,
-          "fileSha256": "8e857a46b2dd689bedfd00a140f027f6006899f3d277572bdda4d9824d0ced36",
-          "contentHash": "8e857a46b2dd689bedfd00a140f027f6006899f3d277572bdda4d9824d0ced36",
+          "fileSize": 13874,
+          "fileSha256": "494d2498a33b83518fc876d455ae318d3adee15abd19d22abbe8d881cea2cfbe",
+          "contentHash": "494d2498a33b83518fc876d455ae318d3adee15abd19d22abbe8d881cea2cfbe",
           "filename": "plan.md",
           "hasInlineScript": false,
           "allowInlineScript": false,
@@ -1330,28 +1366,28 @@
           "cliVersion": "0.12.0",
           "gitDirty": null,
           "theme": {
-            "id": "<id-2>",
+            "id": "press",
             "version": 1,
-            "schemaVersion": 1,
-            "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-            "mode": "light",
+            "schemaVersion": 2,
+            "sha256": "702e1357af230f879f0903b247d480ae80ff842704b6c07aa2f89b68919e6007",
+            "mode": "auto",
             "engine": "ui",
             "tokens": {
-              "background": "#faf6ee",
-              "text": "#26352e",
-              "heading": "#26352e",
-              "accent": "#536447",
-              "surface": "#fffdf8",
-              "border": "#d8d7c9",
-              "muted": "#536447",
-              "code-background": "#e9ecdf",
-              "code-text": "#26352e"
+              "background": "#faf9f6",
+              "text": "#141413",
+              "heading": "#141413",
+              "accent": "#9e2a2b",
+              "surface": "#fffefa",
+              "border": "#dcd7ce",
+              "muted": "#5b554e",
+              "code-background": "#f0eee8",
+              "code-text": "#302b26"
             },
             "source": {
-              "url": "https://github.com/justcarlson/taildoc",
+              "url": "https://github.com/justcarlson/pressbed",
               "revision": "original",
               "license": "MIT",
-              "licenseFile": "licenses/<id-2>.txt"
+              "licenseFile": "licenses/tailplan.txt"
             },
             "typography": {
               "schemaVersion": 1,
@@ -1369,7 +1405,19 @@
             "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
             "rendererVersion": 5,
             "documentType": "document",
-            "selection": "auto"
+            "selection": "auto",
+            "darkTokens": {
+              "background": "#151412",
+              "text": "#eae6dd",
+              "heading": "#eae6dd",
+              "accent": "#e07a7a",
+              "surface": "#201e1b",
+              "border": "#3e3a34",
+              "muted": "#bcb4a8",
+              "code-background": "#25231f",
+              "code-text": "#eae6dd"
+            },
+            "pack": "press"
           },
           "apiKeyId": "<apiKeyId-7>",
           "sourceIp": "127.0.0.1",
@@ -1378,9 +1426,9 @@
           "versionId": "<versionId-6>",
           "versionNumber": 2,
           "createdAt": "<time>",
-          "fileSize": 10780,
-          "fileSha256": "8e857a46b2dd689bedfd00a140f027f6006899f3d277572bdda4d9824d0ced36",
-          "contentHash": "8e857a46b2dd689bedfd00a140f027f6006899f3d277572bdda4d9824d0ced36",
+          "fileSize": 13874,
+          "fileSha256": "494d2498a33b83518fc876d455ae318d3adee15abd19d22abbe8d881cea2cfbe",
+          "contentHash": "494d2498a33b83518fc876d455ae318d3adee15abd19d22abbe8d881cea2cfbe",
           "filename": "plan.md",
           "hasInlineScript": false,
           "allowInlineScript": false,
@@ -1618,33 +1666,33 @@
       "shareUrl": "http://<server>/d/parity-plan/share",
       "versionUrl": "http://<server>/d/<draftId-0>/v/2",
       "versionId": "<versionId-6>",
-      "fileSha256": "8e857a46b2dd689bedfd00a140f027f6006899f3d277572bdda4d9824d0ced36",
-      "contentHash": "8e857a46b2dd689bedfd00a140f027f6006899f3d277572bdda4d9824d0ced36",
-      "totalBytes": 10780,
+      "fileSha256": "494d2498a33b83518fc876d455ae318d3adee15abd19d22abbe8d881cea2cfbe",
+      "contentHash": "494d2498a33b83518fc876d455ae318d3adee15abd19d22abbe8d881cea2cfbe",
+      "totalBytes": 13874,
       "requestId": "<requestId-5>",
       "theme": {
-        "id": "<id-2>",
+        "id": "press",
         "version": 1,
-        "schemaVersion": 1,
-        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-        "mode": "light",
+        "schemaVersion": 2,
+        "sha256": "702e1357af230f879f0903b247d480ae80ff842704b6c07aa2f89b68919e6007",
+        "mode": "auto",
         "engine": "ui",
         "tokens": {
-          "background": "#faf6ee",
-          "text": "#26352e",
-          "heading": "#26352e",
-          "accent": "#536447",
-          "surface": "#fffdf8",
-          "border": "#d8d7c9",
-          "muted": "#536447",
-          "code-background": "#e9ecdf",
-          "code-text": "#26352e"
+          "background": "#faf9f6",
+          "text": "#141413",
+          "heading": "#141413",
+          "accent": "#9e2a2b",
+          "surface": "#fffefa",
+          "border": "#dcd7ce",
+          "muted": "#5b554e",
+          "code-background": "#f0eee8",
+          "code-text": "#302b26"
         },
         "source": {
-          "url": "https://github.com/justcarlson/taildoc",
+          "url": "https://github.com/justcarlson/pressbed",
           "revision": "original",
           "license": "MIT",
-          "licenseFile": "licenses/<id-2>.txt"
+          "licenseFile": "licenses/tailplan.txt"
         },
         "typography": {
           "schemaVersion": 1,
@@ -1662,7 +1710,19 @@
         "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
         "rendererVersion": 5,
         "documentType": "document",
-        "selection": "auto"
+        "selection": "auto",
+        "darkTokens": {
+          "background": "#151412",
+          "text": "#eae6dd",
+          "heading": "#eae6dd",
+          "accent": "#e07a7a",
+          "surface": "#201e1b",
+          "border": "#3e3a34",
+          "muted": "#bcb4a8",
+          "code-background": "#25231f",
+          "code-text": "#eae6dd"
+        },
+        "pack": "press"
       },
       "slug": "parity-plan",
       "unchanged": false
@@ -1844,33 +1904,33 @@
       "shareUrl": "http://<server>/d/parity-shared/share",
       "versionUrl": "http://<server>/d/<draftId-35>/v/1",
       "versionId": "<versionId-37>",
-      "fileSha256": "d175232ebd01a066198f23c1d61ac06853dbecbc9a814cd91da7b22272be85ee",
-      "contentHash": "d175232ebd01a066198f23c1d61ac06853dbecbc9a814cd91da7b22272be85ee",
-      "totalBytes": 10776,
+      "fileSha256": "dcaa6da058f4e013552a796d335ad248cde91dd1f1a7b8804c6c26312ff75e7b",
+      "contentHash": "dcaa6da058f4e013552a796d335ad248cde91dd1f1a7b8804c6c26312ff75e7b",
+      "totalBytes": 13870,
       "requestId": "<requestId-36>",
       "theme": {
-        "id": "<id-2>",
+        "id": "press",
         "version": 1,
-        "schemaVersion": 1,
-        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-        "mode": "light",
+        "schemaVersion": 2,
+        "sha256": "702e1357af230f879f0903b247d480ae80ff842704b6c07aa2f89b68919e6007",
+        "mode": "auto",
         "engine": "ui",
         "tokens": {
-          "background": "#faf6ee",
-          "text": "#26352e",
-          "heading": "#26352e",
-          "accent": "#536447",
-          "surface": "#fffdf8",
-          "border": "#d8d7c9",
-          "muted": "#536447",
-          "code-background": "#e9ecdf",
-          "code-text": "#26352e"
+          "background": "#faf9f6",
+          "text": "#141413",
+          "heading": "#141413",
+          "accent": "#9e2a2b",
+          "surface": "#fffefa",
+          "border": "#dcd7ce",
+          "muted": "#5b554e",
+          "code-background": "#f0eee8",
+          "code-text": "#302b26"
         },
         "source": {
-          "url": "https://github.com/justcarlson/taildoc",
+          "url": "https://github.com/justcarlson/pressbed",
           "revision": "original",
           "license": "MIT",
-          "licenseFile": "licenses/<id-2>.txt"
+          "licenseFile": "licenses/tailplan.txt"
         },
         "typography": {
           "schemaVersion": 1,
@@ -1888,7 +1948,19 @@
         "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
         "rendererVersion": 5,
         "documentType": "document",
-        "selection": "auto"
+        "selection": "auto",
+        "darkTokens": {
+          "background": "#151412",
+          "text": "#eae6dd",
+          "heading": "#eae6dd",
+          "accent": "#e07a7a",
+          "surface": "#201e1b",
+          "border": "#3e3a34",
+          "muted": "#bcb4a8",
+          "code-background": "#25231f",
+          "code-text": "#eae6dd"
+        },
+        "pack": "press"
       },
       "slug": "parity-shared",
       "unchanged": false
@@ -2105,33 +2177,33 @@
       "shareUrl": "http://<server>/d/parity-grants/share",
       "versionUrl": "http://<server>/d/<draftId-35>/v/1",
       "versionId": "<versionId-37>",
-      "fileSha256": "d175232ebd01a066198f23c1d61ac06853dbecbc9a814cd91da7b22272be85ee",
-      "contentHash": "d175232ebd01a066198f23c1d61ac06853dbecbc9a814cd91da7b22272be85ee",
-      "totalBytes": 10776,
+      "fileSha256": "dcaa6da058f4e013552a796d335ad248cde91dd1f1a7b8804c6c26312ff75e7b",
+      "contentHash": "dcaa6da058f4e013552a796d335ad248cde91dd1f1a7b8804c6c26312ff75e7b",
+      "totalBytes": 13870,
       "requestId": "<requestId-38>",
       "theme": {
-        "id": "<id-2>",
+        "id": "press",
         "version": 1,
-        "schemaVersion": 1,
-        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-        "mode": "light",
+        "schemaVersion": 2,
+        "sha256": "702e1357af230f879f0903b247d480ae80ff842704b6c07aa2f89b68919e6007",
+        "mode": "auto",
         "engine": "ui",
         "tokens": {
-          "background": "#faf6ee",
-          "text": "#26352e",
-          "heading": "#26352e",
-          "accent": "#536447",
-          "surface": "#fffdf8",
-          "border": "#d8d7c9",
-          "muted": "#536447",
-          "code-background": "#e9ecdf",
-          "code-text": "#26352e"
+          "background": "#faf9f6",
+          "text": "#141413",
+          "heading": "#141413",
+          "accent": "#9e2a2b",
+          "surface": "#fffefa",
+          "border": "#dcd7ce",
+          "muted": "#5b554e",
+          "code-background": "#f0eee8",
+          "code-text": "#302b26"
         },
         "source": {
-          "url": "https://github.com/justcarlson/taildoc",
+          "url": "https://github.com/justcarlson/pressbed",
           "revision": "original",
           "license": "MIT",
-          "licenseFile": "licenses/<id-2>.txt"
+          "licenseFile": "licenses/tailplan.txt"
         },
         "typography": {
           "schemaVersion": 1,
@@ -2149,14 +2221,26 @@
         "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
         "rendererVersion": 5,
         "documentType": "document",
-        "selection": "auto"
+        "selection": "auto",
+        "darkTokens": {
+          "background": "#151412",
+          "text": "#eae6dd",
+          "heading": "#eae6dd",
+          "accent": "#e07a7a",
+          "surface": "#201e1b",
+          "border": "#3e3a34",
+          "muted": "#bcb4a8",
+          "code-background": "#25231f",
+          "code-text": "#eae6dd"
+        },
+        "pack": "press"
       },
       "slug": "parity-grants",
       "unchanged": true
     },
     "stderr": ""
   },
-  "skill/folder digest": "c04dd86a85dc156faaee04e662ec91faf2e6b8f6c0afca347362212219c05d34",
+  "skill/folder digest": "52f35de8df55e8f9266ec1543dee254102cc9e71e0fe588a8402da3956014118",
   "skill/home has skill": true,
   "skill/skill install into a folder": {
     "code": 0,
@@ -2205,33 +2289,33 @@
       "shareUrl": "http://<server>/d/parity-draft/share",
       "versionUrl": "http://<server>/d/<draftId-27>/v/2",
       "versionId": "<versionId-31>",
-      "fileSha256": "659173d37ae6a8c61c92fec0ddb365f4aa1f95342c86bf4e3e087819a5e6d044",
-      "contentHash": "659173d37ae6a8c61c92fec0ddb365f4aa1f95342c86bf4e3e087819a5e6d044",
-      "totalBytes": 10772,
+      "fileSha256": "e8d8b6b97b7822c8615efd8298244f482f2e848f96d96d843a9ee124efc175ca",
+      "contentHash": "e8d8b6b97b7822c8615efd8298244f482f2e848f96d96d843a9ee124efc175ca",
+      "totalBytes": 13866,
       "requestId": "<requestId-30>",
       "theme": {
-        "id": "<id-2>",
+        "id": "press",
         "version": 1,
-        "schemaVersion": 1,
-        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-        "mode": "light",
+        "schemaVersion": 2,
+        "sha256": "702e1357af230f879f0903b247d480ae80ff842704b6c07aa2f89b68919e6007",
+        "mode": "auto",
         "engine": "ui",
         "tokens": {
-          "background": "#faf6ee",
-          "text": "#26352e",
-          "heading": "#26352e",
-          "accent": "#536447",
-          "surface": "#fffdf8",
-          "border": "#d8d7c9",
-          "muted": "#536447",
-          "code-background": "#e9ecdf",
-          "code-text": "#26352e"
+          "background": "#faf9f6",
+          "text": "#141413",
+          "heading": "#141413",
+          "accent": "#9e2a2b",
+          "surface": "#fffefa",
+          "border": "#dcd7ce",
+          "muted": "#5b554e",
+          "code-background": "#f0eee8",
+          "code-text": "#302b26"
         },
         "source": {
-          "url": "https://github.com/justcarlson/taildoc",
+          "url": "https://github.com/justcarlson/pressbed",
           "revision": "original",
           "license": "MIT",
-          "licenseFile": "licenses/<id-2>.txt"
+          "licenseFile": "licenses/tailplan.txt"
         },
         "typography": {
           "schemaVersion": 1,
@@ -2249,7 +2333,19 @@
         "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
         "rendererVersion": 5,
         "documentType": "document",
-        "selection": "auto"
+        "selection": "auto",
+        "darkTokens": {
+          "background": "#151412",
+          "text": "#eae6dd",
+          "heading": "#eae6dd",
+          "accent": "#e07a7a",
+          "surface": "#201e1b",
+          "border": "#3e3a34",
+          "muted": "#bcb4a8",
+          "code-background": "#25231f",
+          "code-text": "#eae6dd"
+        },
+        "pack": "press"
       },
       "slug": "parity-draft",
       "unchanged": false
@@ -2268,33 +2364,33 @@
       "shareUrl": "http://<server>/d/parity-draft/share",
       "versionUrl": "http://<server>/d/<draftId-27>/v/1",
       "versionId": "<versionId-29>",
-      "fileSha256": "6a7452874c4facce6ac4e9d34e3b3b9d1b0ae9030adca44e33cff44da49ca305",
-      "contentHash": "6a7452874c4facce6ac4e9d34e3b3b9d1b0ae9030adca44e33cff44da49ca305",
-      "totalBytes": 10774,
+      "fileSha256": "2e88a0ae9ca43e4f473ad33392a2fc5d6132d940f503b2ff62a23f75a14848aa",
+      "contentHash": "2e88a0ae9ca43e4f473ad33392a2fc5d6132d940f503b2ff62a23f75a14848aa",
+      "totalBytes": 13868,
       "requestId": "<requestId-28>",
       "theme": {
-        "id": "<id-2>",
+        "id": "press",
         "version": 1,
-        "schemaVersion": 1,
-        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-        "mode": "light",
+        "schemaVersion": 2,
+        "sha256": "702e1357af230f879f0903b247d480ae80ff842704b6c07aa2f89b68919e6007",
+        "mode": "auto",
         "engine": "ui",
         "tokens": {
-          "background": "#faf6ee",
-          "text": "#26352e",
-          "heading": "#26352e",
-          "accent": "#536447",
-          "surface": "#fffdf8",
-          "border": "#d8d7c9",
-          "muted": "#536447",
-          "code-background": "#e9ecdf",
-          "code-text": "#26352e"
+          "background": "#faf9f6",
+          "text": "#141413",
+          "heading": "#141413",
+          "accent": "#9e2a2b",
+          "surface": "#fffefa",
+          "border": "#dcd7ce",
+          "muted": "#5b554e",
+          "code-background": "#f0eee8",
+          "code-text": "#302b26"
         },
         "source": {
-          "url": "https://github.com/justcarlson/taildoc",
+          "url": "https://github.com/justcarlson/pressbed",
           "revision": "original",
           "license": "MIT",
-          "licenseFile": "licenses/<id-2>.txt"
+          "licenseFile": "licenses/tailplan.txt"
         },
         "typography": {
           "schemaVersion": 1,
@@ -2312,7 +2408,19 @@
         "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
         "rendererVersion": 5,
         "documentType": "document",
-        "selection": "auto"
+        "selection": "auto",
+        "darkTokens": {
+          "background": "#151412",
+          "text": "#eae6dd",
+          "heading": "#eae6dd",
+          "accent": "#e07a7a",
+          "surface": "#201e1b",
+          "border": "#3e3a34",
+          "muted": "#bcb4a8",
+          "code-background": "#25231f",
+          "code-text": "#eae6dd"
+        },
+        "pack": "press"
       },
       "slug": "parity-draft",
       "unchanged": false
@@ -2327,7 +2435,7 @@
       "typography": [
         {
           "schemaVersion": 1,
-          "id": "<id-55>",
+          "id": "<id-56>",
           "version": 1,
           "name": "Sans-serif headings and body",
           "tokens": {
@@ -2584,6 +2692,32 @@
           }
         },
         {
+          "schemaVersion": 2,
+          "id": "index",
+          "version": 1,
+          "name": "Index",
+          "variant": "Cool concrete / Matte carbon",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/justcarlson/pressbed",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/tailplan.txt"
+          },
+          "tokens": {
+            "background": "#f1f2f0",
+            "text": "#121212",
+            "heading": "#121212",
+            "accent": "#b33600",
+            "surface": "#fafbf9",
+            "border": "#d1d3cf",
+            "muted": "#535552",
+            "code-background": "#e7e8e6",
+            "code-text": "#20221f"
+          }
+        },
+        {
           "schemaVersion": 1,
           "id": "nord",
           "version": 1,
@@ -2717,8 +2851,34 @@
           }
         },
         {
-          "schemaVersion": 1,
+          "schemaVersion": 2,
           "id": "<id-54>",
+          "version": 1,
+          "name": "Studio",
+          "variant": "Limestone bone / Weathered slate",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/justcarlson/pressbed",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/tailplan.txt"
+          },
+          "tokens": {
+            "background": "#f3f0ea",
+            "text": "#1f2428",
+            "heading": "#1f2428",
+            "accent": "#1a6a63",
+            "surface": "#fcfaf5",
+            "border": "#d2cfc6",
+            "muted": "#515955",
+            "code-background": "#e6e8e1",
+            "code-text": "#243935"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-55>",
           "version": 1,
           "name": "Tokyo Night",
           "variant": "Night",
@@ -2727,7 +2887,7 @@
             "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
             "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
             "license": "Apache-2.0",
-            "licenseFile": "licenses/<id-54>.txt"
+            "licenseFile": "licenses/<id-55>.txt"
           },
           "tokens": {
             "background": "#1a1b26",
@@ -2770,15 +2930,90 @@
         }
       ],
       "selection": {
-        "schemaVersion": 1,
-        "fallback": "<id-2>",
+        "schemaVersion": 2,
+        "fallback": "press",
         "documentTypes": {
-          "plan": "<id-2>",
-          "report": "<id-2>",
-          "essay": "<id-2>",
-          "notes": "<id-47>",
-          "reference": "<id-53>",
-          "technical": "<id-54>"
+          "document": "press",
+          "essay": "press",
+          "notes": "<id-54>",
+          "plan": "grid",
+          "proposal": "grid",
+          "technical": "grid",
+          "spec": "grid",
+          "reference": "grid",
+          "runbook": "index",
+          "comparison": "grid",
+          "portfolio": "<id-54>",
+          "brand": "<id-54>",
+          "report": "index",
+          "digest": "press",
+          "brief": "press"
+        },
+        "defaultPairing": {
+          "pack": "press",
+          "archetype": "article"
+        },
+        "intents": {
+          "document": {
+            "pack": "press",
+            "archetype": "article"
+          },
+          "essay": {
+            "pack": "press",
+            "archetype": "article"
+          },
+          "notes": {
+            "pack": "<id-54>",
+            "archetype": "article"
+          },
+          "plan": {
+            "pack": "grid",
+            "archetype": "decision"
+          },
+          "proposal": {
+            "pack": "grid",
+            "archetype": "decision"
+          },
+          "technical": {
+            "pack": "grid",
+            "archetype": "spec"
+          },
+          "spec": {
+            "pack": "grid",
+            "archetype": "spec"
+          },
+          "reference": {
+            "pack": "grid",
+            "archetype": "spec"
+          },
+          "runbook": {
+            "pack": "index",
+            "archetype": "spec"
+          },
+          "comparison": {
+            "pack": "grid",
+            "archetype": "comparison"
+          },
+          "portfolio": {
+            "pack": "<id-54>",
+            "archetype": "portfolio"
+          },
+          "brand": {
+            "pack": "<id-54>",
+            "archetype": "portfolio"
+          },
+          "report": {
+            "pack": "index",
+            "archetype": "report"
+          },
+          "digest": {
+            "pack": "press",
+            "archetype": "report"
+          },
+          "brief": {
+            "pack": "press",
+            "archetype": "article"
+          }
         }
       },
       "layouts": [
@@ -2802,7 +3037,7 @@
       "typography": [
         {
           "schemaVersion": 1,
-          "id": "<id-55>",
+          "id": "<id-56>",
           "version": 1,
           "name": "Sans-serif headings and body",
           "tokens": {
@@ -3059,6 +3294,32 @@
           }
         },
         {
+          "schemaVersion": 2,
+          "id": "index",
+          "version": 1,
+          "name": "Index",
+          "variant": "Cool concrete / Matte carbon",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/justcarlson/pressbed",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/tailplan.txt"
+          },
+          "tokens": {
+            "background": "#f1f2f0",
+            "text": "#121212",
+            "heading": "#121212",
+            "accent": "#b33600",
+            "surface": "#fafbf9",
+            "border": "#d1d3cf",
+            "muted": "#535552",
+            "code-background": "#e7e8e6",
+            "code-text": "#20221f"
+          }
+        },
+        {
           "schemaVersion": 1,
           "id": "nord",
           "version": 1,
@@ -3192,8 +3453,34 @@
           }
         },
         {
-          "schemaVersion": 1,
+          "schemaVersion": 2,
           "id": "<id-54>",
+          "version": 1,
+          "name": "Studio",
+          "variant": "Limestone bone / Weathered slate",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/justcarlson/pressbed",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/tailplan.txt"
+          },
+          "tokens": {
+            "background": "#f3f0ea",
+            "text": "#1f2428",
+            "heading": "#1f2428",
+            "accent": "#1a6a63",
+            "surface": "#fcfaf5",
+            "border": "#d2cfc6",
+            "muted": "#515955",
+            "code-background": "#e6e8e1",
+            "code-text": "#243935"
+          }
+        },
+        {
+          "schemaVersion": 1,
+          "id": "<id-55>",
           "version": 1,
           "name": "Tokyo Night",
           "variant": "Night",
@@ -3202,7 +3489,7 @@
             "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
             "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
             "license": "Apache-2.0",
-            "licenseFile": "licenses/<id-54>.txt"
+            "licenseFile": "licenses/<id-55>.txt"
           },
           "tokens": {
             "background": "#1a1b26",
@@ -3245,15 +3532,90 @@
         }
       ],
       "selection": {
-        "schemaVersion": 1,
-        "fallback": "<id-2>",
+        "schemaVersion": 2,
+        "fallback": "press",
         "documentTypes": {
-          "plan": "<id-2>",
-          "report": "<id-2>",
-          "essay": "<id-2>",
-          "notes": "<id-47>",
-          "reference": "<id-53>",
-          "technical": "<id-54>"
+          "document": "press",
+          "essay": "press",
+          "notes": "<id-54>",
+          "plan": "grid",
+          "proposal": "grid",
+          "technical": "grid",
+          "spec": "grid",
+          "reference": "grid",
+          "runbook": "index",
+          "comparison": "grid",
+          "portfolio": "<id-54>",
+          "brand": "<id-54>",
+          "report": "index",
+          "digest": "press",
+          "brief": "press"
+        },
+        "defaultPairing": {
+          "pack": "press",
+          "archetype": "article"
+        },
+        "intents": {
+          "document": {
+            "pack": "press",
+            "archetype": "article"
+          },
+          "essay": {
+            "pack": "press",
+            "archetype": "article"
+          },
+          "notes": {
+            "pack": "<id-54>",
+            "archetype": "article"
+          },
+          "plan": {
+            "pack": "grid",
+            "archetype": "decision"
+          },
+          "proposal": {
+            "pack": "grid",
+            "archetype": "decision"
+          },
+          "technical": {
+            "pack": "grid",
+            "archetype": "spec"
+          },
+          "spec": {
+            "pack": "grid",
+            "archetype": "spec"
+          },
+          "reference": {
+            "pack": "grid",
+            "archetype": "spec"
+          },
+          "runbook": {
+            "pack": "index",
+            "archetype": "spec"
+          },
+          "comparison": {
+            "pack": "grid",
+            "archetype": "comparison"
+          },
+          "portfolio": {
+            "pack": "<id-54>",
+            "archetype": "portfolio"
+          },
+          "brand": {
+            "pack": "<id-54>",
+            "archetype": "portfolio"
+          },
+          "report": {
+            "pack": "index",
+            "archetype": "report"
+          },
+          "digest": {
+            "pack": "press",
+            "archetype": "report"
+          },
+          "brief": {
+            "pack": "press",
+            "archetype": "article"
+          }
         }
       },
       "layouts": [
@@ -3277,7 +3639,7 @@
       "typography": [
         {
           "schemaVersion": 1,
-          "id": "<id-55>",
+          "id": "<id-56>",
           "version": 1,
           "name": "Sans-serif headings and body",
           "tokens": {
@@ -3507,33 +3869,33 @@
       "shareUrl": "http://<server>/d/<draftId-24>/share",
       "versionUrl": "http://<server>/d/<draftId-24>/v/1",
       "versionId": "<versionId-26>",
-      "fileSha256": "aee6fb56a24a1199d6cebb401fea6eace52e3ac15476834d5c7a4dc4569c4d0f",
-      "contentHash": "aee6fb56a24a1199d6cebb401fea6eace52e3ac15476834d5c7a4dc4569c4d0f",
-      "totalBytes": 10799,
+      "fileSha256": "56fec84df51a559de4cb2cf50059cc14ff0a36039d9fac9c962023a444c22fd7",
+      "contentHash": "56fec84df51a559de4cb2cf50059cc14ff0a36039d9fac9c962023a444c22fd7",
+      "totalBytes": 13893,
       "requestId": "<requestId-25>",
       "theme": {
-        "id": "<id-2>",
+        "id": "press",
         "version": 1,
-        "schemaVersion": 1,
-        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-        "mode": "light",
+        "schemaVersion": 2,
+        "sha256": "702e1357af230f879f0903b247d480ae80ff842704b6c07aa2f89b68919e6007",
+        "mode": "auto",
         "engine": "ui",
         "tokens": {
-          "background": "#faf6ee",
-          "text": "#26352e",
-          "heading": "#26352e",
-          "accent": "#536447",
-          "surface": "#fffdf8",
-          "border": "#d8d7c9",
-          "muted": "#536447",
-          "code-background": "#e9ecdf",
-          "code-text": "#26352e"
+          "background": "#faf9f6",
+          "text": "#141413",
+          "heading": "#141413",
+          "accent": "#9e2a2b",
+          "surface": "#fffefa",
+          "border": "#dcd7ce",
+          "muted": "#5b554e",
+          "code-background": "#f0eee8",
+          "code-text": "#302b26"
         },
         "source": {
-          "url": "https://github.com/justcarlson/taildoc",
+          "url": "https://github.com/justcarlson/pressbed",
           "revision": "original",
           "license": "MIT",
-          "licenseFile": "licenses/<id-2>.txt"
+          "licenseFile": "licenses/tailplan.txt"
         },
         "typography": {
           "schemaVersion": 1,
@@ -3551,7 +3913,19 @@
         "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
         "rendererVersion": 5,
         "documentType": "document",
-        "selection": "auto"
+        "selection": "auto",
+        "darkTokens": {
+          "background": "#151412",
+          "text": "#eae6dd",
+          "heading": "#eae6dd",
+          "accent": "#e07a7a",
+          "surface": "#201e1b",
+          "border": "#3e3a34",
+          "muted": "#bcb4a8",
+          "code-background": "#25231f",
+          "code-text": "#eae6dd"
+        },
+        "pack": "press"
       },
       "slug": null,
       "unchanged": false
@@ -3662,33 +4036,33 @@
       "shareUrl": "http://<server>/d/parity-meta/share",
       "versionUrl": "http://<server>/d/<draftId-8>/v/1",
       "versionId": "<versionId-10>",
-      "fileSha256": "aee6fb56a24a1199d6cebb401fea6eace52e3ac15476834d5c7a4dc4569c4d0f",
-      "contentHash": "aee6fb56a24a1199d6cebb401fea6eace52e3ac15476834d5c7a4dc4569c4d0f",
-      "totalBytes": 10799,
+      "fileSha256": "56fec84df51a559de4cb2cf50059cc14ff0a36039d9fac9c962023a444c22fd7",
+      "contentHash": "56fec84df51a559de4cb2cf50059cc14ff0a36039d9fac9c962023a444c22fd7",
+      "totalBytes": 13893,
       "requestId": "<requestId-20>",
       "theme": {
-        "id": "<id-2>",
+        "id": "press",
         "version": 1,
-        "schemaVersion": 1,
-        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-        "mode": "light",
+        "schemaVersion": 2,
+        "sha256": "702e1357af230f879f0903b247d480ae80ff842704b6c07aa2f89b68919e6007",
+        "mode": "auto",
         "engine": "ui",
         "tokens": {
-          "background": "#faf6ee",
-          "text": "#26352e",
-          "heading": "#26352e",
-          "accent": "#536447",
-          "surface": "#fffdf8",
-          "border": "#d8d7c9",
-          "muted": "#536447",
-          "code-background": "#e9ecdf",
-          "code-text": "#26352e"
+          "background": "#faf9f6",
+          "text": "#141413",
+          "heading": "#141413",
+          "accent": "#9e2a2b",
+          "surface": "#fffefa",
+          "border": "#dcd7ce",
+          "muted": "#5b554e",
+          "code-background": "#f0eee8",
+          "code-text": "#302b26"
         },
         "source": {
-          "url": "https://github.com/justcarlson/taildoc",
+          "url": "https://github.com/justcarlson/pressbed",
           "revision": "original",
           "license": "MIT",
-          "licenseFile": "licenses/<id-2>.txt"
+          "licenseFile": "licenses/tailplan.txt"
         },
         "typography": {
           "schemaVersion": 1,
@@ -3706,7 +4080,19 @@
         "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
         "rendererVersion": 5,
         "documentType": "document",
-        "selection": "auto"
+        "selection": "auto",
+        "darkTokens": {
+          "background": "#151412",
+          "text": "#eae6dd",
+          "heading": "#eae6dd",
+          "accent": "#e07a7a",
+          "surface": "#201e1b",
+          "border": "#3e3a34",
+          "muted": "#bcb4a8",
+          "code-background": "#25231f",
+          "code-text": "#eae6dd"
+        },
+        "pack": "press"
       },
       "slug": "parity-meta",
       "unchanged": true
@@ -3725,33 +4111,33 @@
       "shareUrl": "http://<server>/d/<draftId-21>/share",
       "versionUrl": "http://<server>/d/<draftId-21>/v/1",
       "versionId": "<versionId-23>",
-      "fileSha256": "aee6fb56a24a1199d6cebb401fea6eace52e3ac15476834d5c7a4dc4569c4d0f",
-      "contentHash": "aee6fb56a24a1199d6cebb401fea6eace52e3ac15476834d5c7a4dc4569c4d0f",
-      "totalBytes": 10799,
+      "fileSha256": "56fec84df51a559de4cb2cf50059cc14ff0a36039d9fac9c962023a444c22fd7",
+      "contentHash": "56fec84df51a559de4cb2cf50059cc14ff0a36039d9fac9c962023a444c22fd7",
+      "totalBytes": 13893,
       "requestId": "<requestId-22>",
       "theme": {
-        "id": "<id-2>",
+        "id": "press",
         "version": 1,
-        "schemaVersion": 1,
-        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-        "mode": "light",
+        "schemaVersion": 2,
+        "sha256": "702e1357af230f879f0903b247d480ae80ff842704b6c07aa2f89b68919e6007",
+        "mode": "auto",
         "engine": "ui",
         "tokens": {
-          "background": "#faf6ee",
-          "text": "#26352e",
-          "heading": "#26352e",
-          "accent": "#536447",
-          "surface": "#fffdf8",
-          "border": "#d8d7c9",
-          "muted": "#536447",
-          "code-background": "#e9ecdf",
-          "code-text": "#26352e"
+          "background": "#faf9f6",
+          "text": "#141413",
+          "heading": "#141413",
+          "accent": "#9e2a2b",
+          "surface": "#fffefa",
+          "border": "#dcd7ce",
+          "muted": "#5b554e",
+          "code-background": "#f0eee8",
+          "code-text": "#302b26"
         },
         "source": {
-          "url": "https://github.com/justcarlson/taildoc",
+          "url": "https://github.com/justcarlson/pressbed",
           "revision": "original",
           "license": "MIT",
-          "licenseFile": "licenses/<id-2>.txt"
+          "licenseFile": "licenses/tailplan.txt"
         },
         "typography": {
           "schemaVersion": 1,
@@ -3769,7 +4155,19 @@
         "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
         "rendererVersion": 5,
         "documentType": "document",
-        "selection": "auto"
+        "selection": "auto",
+        "darkTokens": {
+          "background": "#151412",
+          "text": "#eae6dd",
+          "heading": "#eae6dd",
+          "accent": "#e07a7a",
+          "surface": "#201e1b",
+          "border": "#3e3a34",
+          "muted": "#bcb4a8",
+          "code-background": "#25231f",
+          "code-text": "#eae6dd"
+        },
+        "pack": "press"
       },
       "slug": null,
       "unchanged": false
@@ -3788,33 +4186,33 @@
       "shareUrl": "http://<server>/d/parity-note/share",
       "versionUrl": "http://<server>/d/<draftId-8>/v/1",
       "versionId": "<versionId-10>",
-      "fileSha256": "aee6fb56a24a1199d6cebb401fea6eace52e3ac15476834d5c7a4dc4569c4d0f",
-      "contentHash": "aee6fb56a24a1199d6cebb401fea6eace52e3ac15476834d5c7a4dc4569c4d0f",
-      "totalBytes": 10799,
+      "fileSha256": "56fec84df51a559de4cb2cf50059cc14ff0a36039d9fac9c962023a444c22fd7",
+      "contentHash": "56fec84df51a559de4cb2cf50059cc14ff0a36039d9fac9c962023a444c22fd7",
+      "totalBytes": 13893,
       "requestId": "<requestId-9>",
       "theme": {
-        "id": "<id-2>",
+        "id": "press",
         "version": 1,
-        "schemaVersion": 1,
-        "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
-        "mode": "light",
+        "schemaVersion": 2,
+        "sha256": "702e1357af230f879f0903b247d480ae80ff842704b6c07aa2f89b68919e6007",
+        "mode": "auto",
         "engine": "ui",
         "tokens": {
-          "background": "#faf6ee",
-          "text": "#26352e",
-          "heading": "#26352e",
-          "accent": "#536447",
-          "surface": "#fffdf8",
-          "border": "#d8d7c9",
-          "muted": "#536447",
-          "code-background": "#e9ecdf",
-          "code-text": "#26352e"
+          "background": "#faf9f6",
+          "text": "#141413",
+          "heading": "#141413",
+          "accent": "#9e2a2b",
+          "surface": "#fffefa",
+          "border": "#dcd7ce",
+          "muted": "#5b554e",
+          "code-background": "#f0eee8",
+          "code-text": "#302b26"
         },
         "source": {
-          "url": "https://github.com/justcarlson/taildoc",
+          "url": "https://github.com/justcarlson/pressbed",
           "revision": "original",
           "license": "MIT",
-          "licenseFile": "licenses/<id-2>.txt"
+          "licenseFile": "licenses/tailplan.txt"
         },
         "typography": {
           "schemaVersion": 1,
@@ -3832,7 +4230,19 @@
         "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
         "rendererVersion": 5,
         "documentType": "document",
-        "selection": "auto"
+        "selection": "auto",
+        "darkTokens": {
+          "background": "#151412",
+          "text": "#eae6dd",
+          "heading": "#eae6dd",
+          "accent": "#e07a7a",
+          "surface": "#201e1b",
+          "border": "#3e3a34",
+          "muted": "#bcb4a8",
+          "code-background": "#25231f",
+          "code-text": "#eae6dd"
+        },
+        "pack": "press"
       },
       "slug": "parity-note",
       "unchanged": false

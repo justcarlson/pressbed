@@ -6,6 +6,8 @@ import { Schemas } from "@pressbed/core";
 import type { Ctx, Reply } from "../src/http/context.ts";
 import { uploadGrants } from "../src/http/security.ts";
 import type { ServerConfig } from "../src/http/config.ts";
+import { verifyHtml } from "@pressbed/ui/verify";
+import { buildReferenceCubeHtml } from "@pressbed/ui/viz/reference-cube";
 import { handleCheck, handleUpload } from "../src/http/routes/uploads.ts";
 import { RateLimiter } from "../src/store/limiters.ts";
 import { AuthConfig } from "../src/store/rbac.ts";
@@ -534,5 +536,52 @@ describe("POST /api/uploads", () => {
         );
       }),
     ),
+  );
+
+  it.effect(
+    "applies pack/archetype/mode overrides on HTML and preserves interactive=viz runtime bytes",
+    () =>
+      withServer((store, limiter) =>
+        Effect.gen(function* () {
+          const html = page("Grid Override", "<main><h1>Override</h1><p>Body</p></main>");
+          const reply = yield* upload(store, limiter, {
+            html,
+            pack: "studio",
+            archetype: "article",
+            mode: "dark",
+          });
+          assert.strictEqual(reply.status, 201);
+          const body = parse(reply);
+          const source = yield* store.getSource(String(body["draftId"]));
+          const storedPages = (source["pages"] as ReadonlyArray<Doc>) ?? [];
+          const storedHtml = String(storedPages[0]?.["html"] ?? "");
+          assert.include(storedHtml, 'content="1 pack=studio archetype=article mode=dark"');
+          assert.include(storedHtml, "@layer tp.pack{");
+          assert.include(storedHtml, 'content="#1f2428"');
+
+          // Re-stamping an interactive=viz document must preserve script runtime bytes & SHA-256 untouched.
+          const cubeHtml = buildReferenceCubeHtml();
+          const bundleRe =
+            /<script data-pb-viz-bundle data-pb-viz-sha256="([0-9a-f]{64})">([\s\S]*?)<\/script>/u;
+          const originalBundle = bundleRe.exec(cubeHtml)?.[0];
+          assert.isDefined(originalBundle);
+          const vizReply = yield* upload(store, limiter, {
+            html: cubeHtml,
+            pack: "index",
+            archetype: "report",
+          });
+          assert.strictEqual(vizReply.status, 201);
+          const vizBody = parse(vizReply);
+          const vizSource = yield* store.getSource(String(vizBody["draftId"]));
+          const vizPages = (vizSource["pages"] as ReadonlyArray<Doc>) ?? [];
+          const vizStoredHtml = String(vizPages[0]?.["html"] ?? "");
+          assert.include(vizStoredHtml, originalBundle ?? "");
+          assert.isTrue(verifyHtml(vizStoredHtml).ok);
+
+          const bad = yield* upload(store, limiter, { html, pack: "neon" });
+          assert.strictEqual(bad.status, 422);
+          assert.include(String(parse(bad)["error"] ?? ""), "Unknown pack: neon");
+        }),
+      ),
   );
 });

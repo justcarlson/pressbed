@@ -6,12 +6,13 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { Effect, Option, Predicate, Record } from "effect";
 import { chunks, CSS_FILES } from "@pressbed/ui/bundler";
+import * as Contract from "@pressbed/ui/contract";
 import * as Solve from "@pressbed/ui/color/solve";
 import * as Tokens from "@pressbed/ui/color/tokens";
 import { unescape } from "@pressbed/ui/html-parser";
 import { htmlEscape, pyStrip } from "@pressbed/ui/py";
 import { dumps } from "@pressbed/ui/pyjson";
-import { BriefError, briefToBody, plain } from "./brief.ts";
+import { BriefError, briefToBody, extractDesignFrontMatter, plain } from "./brief.ts";
 import {
   isDocumentType,
   isLayout,
@@ -156,6 +157,17 @@ export const uiBaseCss = (): string =>
       (chunk) =>
         CSS_FILES.includes(chunk.file) &&
         (chunk.condition.kind === "always" || chunk.condition.kind === "standalone"),
+    )
+    .map((chunk) => chunk.css)
+    .join("");
+
+const uiMetaChunkCss = (key: "pack" | "archetype", value: string): string =>
+  chunks()
+    .filter(
+      (chunk) =>
+        chunk.condition.kind === "meta" &&
+        chunk.condition.key === key &&
+        chunk.condition.values.includes(value),
     )
     .map((chunk) => chunk.css)
     .join("");
@@ -318,6 +330,8 @@ export interface RenderOptions {
   readonly layout?: string | undefined;
   readonly typography?: string | undefined;
   readonly mode?: string | undefined;
+  readonly pack?: string | undefined;
+  readonly archetype?: string | undefined;
 }
 
 export interface Rendered {
@@ -343,39 +357,101 @@ export const render = (
     if (layout === "brief" && format !== "markdown")
       return yield* fail("The brief layout requires Markdown content");
     const engine = yield* renderEngine;
-    const target = yield* resolveTarget(theme, documentType, options.mode);
     const layoutParts = yield* Effect.forEach(need(LAYOUTS, layout).css, (name) =>
       readAsset(join(THEMES_DIR, name)),
     );
     const layoutCss = layoutParts.join("\n");
     const fonts = yield* resolveTypography(options.typography);
     const withViz = layout === "brief";
-    const frozen = frozenMetadata(target, fonts, layout, layoutCss, documentType, theme, engine);
 
-    let title = titleFromContent(filename, content);
-    const bodyMode = target.pinned ?? "auto";
     let rawBody: string;
     let bodyClass = "";
     let fileLabel = "";
+    let frontMatterFields: ReadonlyMap<string, string> = new Map();
+    let titleSource = content;
+    let briefTitle: string | undefined;
     if (layout === "brief") {
       const brief = yield* briefToBody(content).pipe(
         Effect.mapError((fault: BriefError) => fail(fault.message)),
       );
-      const briefTitle = brief.title;
+      briefTitle = brief.title;
+      rawBody = brief.body;
+      frontMatterFields = brief.fields;
+    } else if (format === "markdown") {
+      const extracted = extractDesignFrontMatter(content);
+      frontMatterFields = extracted.fields;
+      titleSource = extracted.body;
+      rawBody = markdownToBody(extracted.body);
+      fileLabel = `<div class="meta">${htmlEscape(filename)}</div>`;
+    } else {
+      rawBody = `<div class="plain-text">${htmlEscape(content)}</div>`;
+      fileLabel = `<div class="meta">${htmlEscape(filename)}</div>`;
+    }
+
+    const declaredPack = options.pack ?? frontMatterFields.get("pack");
+    const declaredArchetype = options.archetype ?? frontMatterFields.get("archetype");
+    const effectiveMode = options.mode ?? frontMatterFields.get("mode");
+    if (Predicate.isNotUndefined(declaredPack) && !Contract.isPackId(declaredPack)) {
+      return yield* fail(
+        `Unknown pack: ${declaredPack}. Supported packs: ${Contract.PACK_IDS.join(", ")}`,
+      );
+    }
+    if (Predicate.isNotUndefined(declaredArchetype) && !Contract.isArchetypeId(declaredArchetype)) {
+      return yield* fail(
+        `Unknown archetype: ${declaredArchetype}. Supported archetypes: ${Contract.ARCHETYPE_IDS.join(", ")}`,
+      );
+    }
+
+    let resolvedPack: Contract.PackId | undefined =
+      Predicate.isNotUndefined(declaredPack) && Contract.isPackId(declaredPack)
+        ? declaredPack
+        : undefined;
+    let resolvedArchetype: Contract.ArchetypeId | undefined =
+      Predicate.isNotUndefined(declaredArchetype) && Contract.isArchetypeId(declaredArchetype)
+        ? declaredArchetype
+        : undefined;
+
+    if (Predicate.isNotUndefined(resolvedPack) || Predicate.isNotUndefined(resolvedArchetype)) {
+      const resolved = Contract.resolveDesignSelection({
+        explicitPack: resolvedPack,
+        explicitArchetype: resolvedArchetype,
+        intent: Contract.isSelectionIntent(documentType) ? documentType : undefined,
+      });
+      resolvedPack = resolved.pack;
+      resolvedArchetype = resolved.archetype;
+    }
+
+    const effectiveTheme =
+      theme !== "auto" ? theme : Predicate.isNotUndefined(resolvedPack) ? resolvedPack : theme;
+    const target = yield* resolveTarget(effectiveTheme, documentType, effectiveMode);
+    if (Predicate.isUndefined(resolvedPack) && Contract.isLaunchPackId(target.id)) {
+      resolvedPack = target.id;
+    }
+    const baseFrozen = frozenMetadata(
+      target,
+      fonts,
+      layout,
+      layoutCss,
+      documentType,
+      effectiveTheme,
+      engine,
+    );
+    const frozen: Record<string, unknown> = {
+      ...baseFrozen,
+      ...(Predicate.isNotUndefined(resolvedPack) ? { pack: resolvedPack } : {}),
+      ...(Predicate.isNotUndefined(resolvedArchetype) ? { archetype: resolvedArchetype } : {}),
+    };
+
+    let title = titleFromContent(filename, titleSource);
+    const bodyMode = target.pinned ?? "auto";
+    if (layout === "brief") {
       title = codePointSlice(
         Predicate.isNotUndefined(briefTitle) && briefTitle !== ""
           ? unescape(plain(briefTitle))
           : title,
         100,
       );
-      rawBody = brief.body;
       bodyClass = ` class="brief" data-mode="${bodyMode}"`;
-    } else {
-      rawBody =
-        format === "markdown"
-          ? markdownToBody(content)
-          : `<div class="plain-text">${htmlEscape(content)}</div>`;
-      fileLabel = `<div class="meta">${htmlEscape(filename)}</div>`;
     }
     const body = rawBody
       .replaceAll(
@@ -387,14 +463,30 @@ export const render = (
     let styleCss: string;
     if (engine === "ui") {
       const tokenRule = `@layer tp.tokens{${Tokens.rule(":root", tokenDecls(target, withViz))}}`;
+      const packChunk =
+        Predicate.isNotUndefined(resolvedPack) && Contract.isLaunchPackId(resolvedPack)
+          ? uiMetaChunkCss("pack", resolvedPack)
+          : "";
+      const archetypeChunk =
+        layout === "reading" &&
+        Predicate.isNotUndefined(declaredArchetype) &&
+        Predicate.isNotUndefined(resolvedArchetype)
+          ? uiMetaChunkCss("archetype", resolvedArchetype)
+          : "";
       const fontDecls = Object.entries(fonts.tokens)
         .map(([key, value]) => `--${key}: ${value}`)
         .join("; ");
+      const blocksLayer =
+        packChunk !== "" && Predicate.isUndefined(options.typography)
+          ? `@layer tp.blocks { body { padding-bottom: 0; }\n${layoutCss}\n}`
+          : `@layer tp.blocks { :root { ${fontDecls}; } body { padding-bottom: 0; }\n${layoutCss}\n}`;
       styleCss =
         uiBaseCss() +
         tokenRule +
+        packChunk +
         "\n" +
-        `@layer tp.blocks { :root { ${fontDecls}; } body { padding-bottom: 0; }\n${layoutCss}\n}`;
+        blocksLayer +
+        (archetypeChunk !== "" ? `\n${archetypeChunk}` : "");
     } else {
       const [scheme, variables] = legacyVariables(target, fonts, withViz);
       styleCss = `:root { color-scheme: ${scheme}; ${variables}; }\n${layoutCss}`;

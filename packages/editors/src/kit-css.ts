@@ -31,7 +31,23 @@ const TOKENS_LIGHT = `
   --grid-dot: rgba(24, 24, 27, 0.16);
   --stage: #0b0c0e;
   --stage-foreground: #e8e8ea;
-  --stage-muted: #9a9aa2;`;
+  --stage-muted: #9a9aa2;
+  --chart-1: #0072b2;
+  --chart-2: #d55e00;
+  --chart-3: #009e73;
+  --chart-4: #cc79a7;
+  --chart-5: #b87e00;
+  --chart-6: #007ea7;
+  --chart-7: #3f3f46;
+  --chart-8: #8b5cf6;
+  --viz-1: var(--chart-1);
+  --viz-2: var(--chart-2);
+  --viz-3: var(--chart-3);
+  --viz-4: var(--chart-4);
+  --viz-5: var(--chart-5);
+  --viz-6: var(--chart-6);
+  --viz-7: var(--chart-7);
+  --viz-8: var(--chart-8);`;
 
 const TOKENS_DARK = `
   color-scheme: dark;
@@ -51,7 +67,15 @@ const TOKENS_DARK = `
   --surface-popover: #1c1c1f;
   --shadow-popover: 0 8px 28px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
   --backdrop: rgba(0, 0, 0, 0.6);
-  --grid-dot: rgba(255, 255, 255, 0.14);`;
+  --grid-dot: rgba(255, 255, 255, 0.14);
+  --chart-1: #7cc4f2;
+  --chart-2: #ff9a5c;
+  --chart-3: #5bd9b8;
+  --chart-4: #f0a6ca;
+  --chart-5: #f5c26b;
+  --chart-6: #9bd8ff;
+  --chart-7: #d4d4d8;
+  --chart-8: #c4b5fd;`;
 
 const CHECK_MASK = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`;
 

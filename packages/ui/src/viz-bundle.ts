@@ -1054,8 +1054,9 @@ export const initThreeRecipe = (root) => {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(program);
     const aspect = canvas.width / canvas.height || 1;
+    const distance = aspect < 1 ? 3.2 / Math.max(aspect, 0.45) : 3.2;
     gl.uniformMatrix4fv(gl.getUniformLocation(program, "uProjection"), false, perspective(0.9, aspect, 0.1, 100));
-    gl.uniformMatrix4fv(gl.getUniformLocation(program, "uModel"), false, rotationMatrix(state.yaw, state.pitch, -3.2));
+    gl.uniformMatrix4fv(gl.getUniformLocation(program, "uModel"), false, rotationMatrix(state.yaw, state.pitch, -distance));
     gl.uniform1f(gl.getUniformLocation(program, "uZoom"), state.zoom);
     gl.uniform2f(gl.getUniformLocation(program, "uResolution"), canvas.width, canvas.height);
     gl.uniform1f(gl.getUniformLocation(program, "uDensity"), state.density);
@@ -1071,13 +1072,10 @@ export const initThreeRecipe = (root) => {
   const tick = () => {
     frameId = 0;
     if (lost || !gl || !program) return;
+    const shouldReveal = (!firstFrame && (!state.reducedMotion || pendingReveal)) || pendingReveal;
+    if (shouldReveal) revealCanvas();
     drawFrame();
-    if (!firstFrame) {
-      firstFrame = true;
-      if (!state.reducedMotion || pendingReveal) revealCanvas();
-    } else if (pendingReveal) {
-      revealCanvas();
-    }
+    firstFrame = true;
     pendingReveal = false;
     if (!state.reducedMotion && !document.hidden && visible) {
       if (!state.explore) state.yaw += 0.004;
@@ -1126,7 +1124,7 @@ export const initThreeRecipe = (root) => {
   const refreshColors = () => {
     state.colors = probeColors();
     figure.dataset.vizTokens = String(state.colors.palette.length);
-    schedule(true);
+    schedule(false);
   };
 
   canvas.addEventListener("webglcontextlost", (event) => {

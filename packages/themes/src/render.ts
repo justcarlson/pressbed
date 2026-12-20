@@ -333,7 +333,10 @@ export interface RenderOptions {
   readonly pack?: string | undefined;
   readonly archetype?: string | undefined;
   readonly savedDesign?:
-    | { readonly pack: Contract.PackId; readonly archetype: Contract.ArchetypeId }
+    | {
+        readonly pack: Contract.PackId;
+        readonly archetype?: Contract.ArchetypeId | undefined;
+      }
     | undefined;
 }
 
@@ -424,9 +427,11 @@ export const render = (
       Predicate.isNotUndefined(options.savedDesign)
     ) {
       const savedDesign =
-        options.savedDesign !== undefined && options.savedDesign.pack === "warm-editorial"
-          ? undefined
-          : options.savedDesign;
+        options.savedDesign !== undefined &&
+        options.savedDesign.pack !== "warm-editorial" &&
+        options.savedDesign.archetype !== undefined
+          ? { pack: options.savedDesign.pack, archetype: options.savedDesign.archetype }
+          : undefined;
       if (
         options.savedDesign?.pack === "warm-editorial" &&
         Predicate.isUndefined(resolvedPack) &&

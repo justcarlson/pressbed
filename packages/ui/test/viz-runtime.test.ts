@@ -511,6 +511,22 @@ describe("declarative Plot adapter", () => {
         assert.isAtLeast(x, 64, "left bar edge must stay inside plot frame");
         assert.isAtMost(x + width, 612, "right bar edge must stay inside plot frame");
       }
+
+      // Single negative bar (-10) must stay inside [44, 324] Y bounds (domain -10..0).
+      const negBarHtml = renderPlotFigure(
+        decodePlotSpec({
+          id: "bar-neg",
+          title: "Negative bar",
+          data: [{ id: "n1", label: "Drop", x: 1, y: -10 }],
+          marks: [{ type: "bar" }],
+        }),
+      );
+      const negRect = /<rect\b[^>]*y="([\d.]+)"[^>]*height="([\d.]+)"/u.exec(negBarHtml);
+      assert.isNotNull(negRect);
+      const ny = Number(negRect?.[1]);
+      const nh = Number(negRect?.[2]);
+      assert.isAtLeast(ny, 44);
+      assert.isAtMost(ny + nh, 324.01);
     }),
   );
 

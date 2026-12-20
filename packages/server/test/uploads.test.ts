@@ -626,6 +626,23 @@ describe("POST /api/uploads", () => {
           const v2Theme = parse(mdV2)["theme"] as Doc | undefined;
           assert.strictEqual(v2Theme?.["pack"], "studio");
           assert.strictEqual(v2Theme?.["archetype"], "portfolio");
+
+          // Updating a warm-editorial draft without design flags preserves warm-editorial on rev 2.
+          const legacyV1 = yield* upload(store, limiter, {
+            content: "# Legacy v1\n\nBody.",
+            filename: "legacy.md",
+            theme: "warm-editorial",
+          });
+          assert.strictEqual(legacyV1.status, 201);
+          const legacyId = String(parse(legacyV1)["draftId"]);
+          const legacyV2 = yield* upload(store, limiter, {
+            content: "# Legacy v2\n\nUpdated body.",
+            filename: "legacy.md",
+            draftId: legacyId,
+          });
+          assert.strictEqual(legacyV2.status, 200);
+          const legacyV2Theme = parse(legacyV2)["theme"] as Doc | undefined;
+          assert.strictEqual(legacyV2Theme?.["id"], "warm-editorial");
         }),
       ),
   );

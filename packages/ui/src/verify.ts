@@ -61,6 +61,12 @@ const issueAt = (code: string, message: string, fix: string, line: number): Lint
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+const isNonEmptyString = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0;
+
 const isValidVizDataset = (attrs: ReadonlyMap<string, string>, body: string): boolean => {
   let parsed: unknown;
   try {
@@ -77,16 +83,33 @@ const isValidVizDataset = (attrs: ReadonlyMap<string, string>, body: string): bo
       !proposals.every(
         (item) =>
           isPlainObject(item) &&
-          typeof item["id"] === "string" &&
-          item["id"] !== "" &&
-          typeof item["maturity"] === "number" &&
-          typeof item["quantumSecurity"] === "number" &&
-          typeof item["efficiency"] === "number",
+          isNonEmptyString(item["id"]) &&
+          isNonEmptyString(item["short"]) &&
+          isNonEmptyString(item["name"]) &&
+          isNonEmptyString(item["category"]) &&
+          typeof item["note"] === "string" &&
+          isFiniteNumber(item["signatureBytes"]) &&
+          isFiniteNumber(item["verifyMs"]) &&
+          isFiniteNumber(item["maturity"]) &&
+          isFiniteNumber(item["quantumSecurity"]) &&
+          isFiniteNumber(item["efficiency"]),
       )
     ) {
       return false;
     }
-    if (presets !== undefined && !Array.isArray(presets)) return false;
+    if (
+      !Array.isArray(presets) ||
+      !presets.every(
+        (preset) =>
+          isPlainObject(preset) &&
+          isNonEmptyString(preset["id"]) &&
+          isFiniteNumber(preset["maturity"]) &&
+          isFiniteNumber(preset["quantumSecurity"]) &&
+          isFiniteNumber(preset["efficiency"]),
+      )
+    ) {
+      return false;
+    }
     return true;
   }
   if (Object.hasOwn(parsed, "marks")) {

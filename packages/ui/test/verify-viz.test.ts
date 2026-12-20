@@ -129,6 +129,16 @@ describe("verifyHtml interactive=viz", () => {
         `<figure data-slot="viz"><script type="application/json" id="pq-data" data-viz-data>null</script></figure>`,
       );
       assert.deepStrictEqual(errorCodes(nullDataset), ["ui-viz-data-invalid"]);
+      const missingVerifyMs = page(
+        vizHead("1 pack=index archetype=report interactive=viz"),
+        `<figure data-slot="viz"><script type="application/json" id="pq-data" data-viz-data>{"proposals":[{"id":"a","short":"A","name":"A","category":"Lattice","note":"","signatureBytes":10,"maturity":5,"quantumSecurity":5,"efficiency":5}],"presets":[]}</script></figure>`,
+      );
+      assert.deepStrictEqual(errorCodes(missingVerifyMs), ["ui-viz-data-invalid"]);
+      const missingPresets = page(
+        vizHead("1 pack=index archetype=report interactive=viz"),
+        `<figure data-slot="viz"><script type="application/json" id="pq-data" data-viz-data>{"proposals":[{"id":"a","short":"A","name":"A","category":"Lattice","note":"","signatureBytes":10,"verifyMs":0.5,"maturity":5,"quantumSecurity":5,"efficiency":5}]}</script></figure>`,
+      );
+      assert.deepStrictEqual(errorCodes(missingPresets), ["ui-viz-data-invalid"]);
     }),
   );
 
@@ -350,7 +360,7 @@ describe("viz site recipes", () => {
       assert.include(scene, "webglcontextrestored");
       assert.include(scene, "poster.hidden = false");
       assert.include(scene, "probeComputedColor");
-      assert.include(scene, "rotationMatrix(state.yaw, state.pitch, -3.2)");
+      assert.include(scene, "rotationMatrix(state.yaw, state.pitch, -distance)");
       assert.include(scene, "selectIndex(0, false)");
       assert.include(scene, "0.04045");
       assert.include(scene, "prefers-reduced-motion");

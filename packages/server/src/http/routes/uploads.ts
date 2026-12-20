@@ -140,11 +140,13 @@ const optionalOption = (payload: Doc, key: string): string | undefined => {
   return Predicate.isString(value) ? value : INVALID;
 };
 
+interface SavedDesign {
+  readonly pack: Contract.PackId;
+  readonly archetype?: Contract.ArchetypeId | undefined;
+}
+
 /** `tailplan_themes.render` with its Python type checks, in Python's order. */
-const renderContent = (
-  payload: Doc,
-  savedDesign?: { readonly pack: Contract.PackId; readonly archetype: Contract.ArchetypeId },
-) =>
+const renderContent = (payload: Doc, savedDesign?: SavedDesign) =>
   Effect.gen(function* () {
     const content = payload["content"];
     const format = textOption(payload, "format", "markdown");
@@ -367,7 +369,7 @@ interface Extracted {
 /** `_extract_upload_pages`. A `ValueError` of Python is a `ThemeError` here. */
 const extractUploadPages = (
   payload: Doc,
-  savedDesign?: { readonly pack: Contract.PackId; readonly archetype: Contract.ArchetypeId },
+  savedDesign?: SavedDesign,
 ): Effect.Effect<Extracted, ThemeError> =>
   Effect.gen(function* () {
     if (own(payload, "content")) {
@@ -655,9 +657,7 @@ const upload = (ctx: Ctx, identity: Doc) =>
     const auth = config.auth;
     const accountId = String(identity["accountId"]);
     const payload = yield* readLargeJsonBody(ctx);
-    let savedDesign:
-      | { readonly pack: Contract.PackId; readonly archetype: Contract.ArchetypeId }
-      | undefined;
+    let savedDesign: SavedDesign | undefined;
     if (own(payload, "content")) {
       const candidateDraftId = payload["draftId"];
       const candidateSlug = own(payload, "slug") ? normalizeSlug(payload["slug"]) : undefined;
@@ -678,15 +678,22 @@ const upload = (ctx: Ctx, identity: Doc) =>
             latest !== undefined && Predicate.isObject(latest["theme"])
               ? (latest["theme"] as Doc)
               : undefined;
-          const savedPack = savedTheme?.["pack"];
+          const rawPack = savedTheme?.["pack"] ?? savedTheme?.["id"];
           const savedArchetype = savedTheme?.["archetype"];
-          if (
-            Predicate.isString(savedPack) &&
-            Contract.isPackId(savedPack) &&
-            Predicate.isString(savedArchetype) &&
-            Contract.isArchetypeId(savedArchetype)
-          ) {
-            savedDesign = { pack: savedPack, archetype: savedArchetype };
+          if (Predicate.isString(rawPack) && Contract.isPackId(rawPack)) {
+            if (rawPack === "warm-editorial") {
+              savedDesign = {
+                pack: "warm-editorial",
+                ...(Predicate.isString(savedArchetype) && Contract.isArchetypeId(savedArchetype)
+                  ? { archetype: savedArchetype }
+                  : {}),
+              };
+            } else if (
+              Predicate.isString(savedArchetype) &&
+              Contract.isArchetypeId(savedArchetype)
+            ) {
+              savedDesign = { pack: rawPack, archetype: savedArchetype };
+            }
           }
         }
       }

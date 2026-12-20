@@ -696,7 +696,7 @@ const readSource = (input: PublishInput, isHtml: boolean): Effect.Effect<SourceB
         filename: basename(source),
         format: source.toLowerCase().endsWith(".txt") ? "text" : "markdown",
         theme: input.theme ?? "auto",
-        documentType: input.documentType ?? "document",
+        ...(input.documentType === undefined ? {} : { documentType: input.documentType }),
         layout: input.layout ?? "reading",
         ...(input.pack === undefined ? {} : { pack: input.pack }),
         ...(input.archetype === undefined ? {} : { archetype: input.archetype }),

@@ -56594,6 +56594,8 @@ var issueAt = (code, message2, fix, line2) => ({
   line: line2
 });
 var isPlainObject = (value3) => typeof value3 === "object" && value3 !== null && !Array.isArray(value3);
+var isFiniteNumber = (value3) => typeof value3 === "number" && Number.isFinite(value3);
+var isNonEmptyString = (value3) => typeof value3 === "string" && value3.length > 0;
 var isValidVizDataset = (attrs, body) => {
   let parsed;
   try {
@@ -56607,11 +56609,15 @@ var isValidVizDataset = (attrs, body) => {
     const presets2 = parsed["presets"];
     if (!Array.isArray(proposals) || proposals.length === 0) return false;
     if (!proposals.every(
-      (item) => isPlainObject(item) && typeof item["id"] === "string" && item["id"] !== "" && typeof item["maturity"] === "number" && typeof item["quantumSecurity"] === "number" && typeof item["efficiency"] === "number"
+      (item) => isPlainObject(item) && isNonEmptyString(item["id"]) && isNonEmptyString(item["short"]) && isNonEmptyString(item["name"]) && isNonEmptyString(item["category"]) && typeof item["note"] === "string" && isFiniteNumber(item["signatureBytes"]) && isFiniteNumber(item["verifyMs"]) && isFiniteNumber(item["maturity"]) && isFiniteNumber(item["quantumSecurity"]) && isFiniteNumber(item["efficiency"])
     )) {
       return false;
     }
-    if (presets2 !== void 0 && !Array.isArray(presets2)) return false;
+    if (!Array.isArray(presets2) || !presets2.every(
+      (preset) => isPlainObject(preset) && isNonEmptyString(preset["id"]) && isFiniteNumber(preset["maturity"]) && isFiniteNumber(preset["quantumSecurity"]) && isFiniteNumber(preset["efficiency"])
+    )) {
+      return false;
+    }
     return true;
   }
   if (Object.hasOwn(parsed, "marks")) {
@@ -58529,7 +58535,7 @@ var render = (content, options3 = {}) => Effect_exports.gen(function* () {
   let resolvedArchetype = Predicate_exports.isNotUndefined(declaredArchetype) && isArchetypeId(declaredArchetype) ? declaredArchetype : void 0;
   if (resolvedPack === "warm-editorial") {
   } else if (theme === "auto" || Predicate_exports.isNotUndefined(resolvedPack) || Predicate_exports.isNotUndefined(resolvedArchetype) || Predicate_exports.isNotUndefined(options3.savedDesign)) {
-    const savedDesign = options3.savedDesign !== void 0 && options3.savedDesign.pack === "warm-editorial" ? void 0 : options3.savedDesign;
+    const savedDesign = options3.savedDesign !== void 0 && options3.savedDesign.pack !== "warm-editorial" && options3.savedDesign.archetype !== void 0 ? { pack: options3.savedDesign.pack, archetype: options3.savedDesign.archetype } : void 0;
     if (options3.savedDesign?.pack === "warm-editorial" && Predicate_exports.isUndefined(resolvedPack) && Predicate_exports.isUndefined(resolvedArchetype) && theme === "auto" && implicitDocument) {
       resolvedPack = "warm-editorial";
     } else {
@@ -74932,7 +74938,7 @@ var readSource = (input, isHtml) => Effect_exports.gen(function* () {
       filename: basename3(source),
       format: source.toLowerCase().endsWith(".txt") ? "text" : "markdown",
       theme: input.theme ?? "auto",
-      documentType: input.documentType ?? "document",
+      ...input.documentType === void 0 ? {} : { documentType: input.documentType },
       layout: input.layout ?? "reading",
       ...input.pack === void 0 ? {} : { pack: input.pack },
       ...input.archetype === void 0 ? {} : { archetype: input.archetype },

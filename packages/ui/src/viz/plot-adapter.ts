@@ -94,7 +94,10 @@ const extent = (values: ReadonlyArray<number>): [number, number] => {
     if (value > max) max = value;
   }
   if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
-  if (min === max) return min === 0 ? [0, 1] : [min * 0.9, max * 1.1];
+  if (min === max) {
+    if (min === 0) return [0, 1];
+    return [Math.min(min * 0.9, min * 1.1), Math.max(min * 0.9, min * 1.1)];
+  }
   return [min, max];
 };
 
@@ -136,9 +139,17 @@ const plotFrame = (data: ReadonlyArray<PlotDatum>, marks: ReadonlyArray<PlotMark
     xMin = (xs[0] ?? rawXMin) - pad;
     xMax = (xs[xs.length - 1] ?? rawXMax) + pad;
   }
-  const [rawYMin, rawYMax] = extent(data.map((row) => row.y));
-  const yMin = hasBar ? Math.min(0, rawYMin) : rawYMin;
-  let yMax = hasBar ? Math.max(0, rawYMax) : rawYMax;
+  const finiteYs = data.map((row) => row.y).filter((value) => Number.isFinite(value));
+  let yMin: number;
+  let yMax: number;
+  if (hasBar && finiteYs.length > 0) {
+    yMin = Math.min(0, ...finiteYs);
+    yMax = Math.max(0, ...finiteYs);
+  } else {
+    const [rawYMin, rawYMax] = extent(finiteYs);
+    yMin = hasBar ? Math.min(0, rawYMin) : rawYMin;
+    yMax = hasBar ? Math.max(0, rawYMax) : rawYMax;
+  }
   if (yMin === yMax) yMax = yMin + 1;
   const left = 64;
   const top = 44;

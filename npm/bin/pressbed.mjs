@@ -50505,6 +50505,7 @@ function parse4(html, options3) {
 
 // packages/ui/src/bundler.ts
 import { createHash as createHash2 } from "node:crypto";
+import { existsSync } from "node:fs";
 import { join as join9 } from "node:path";
 
 // packages/ui/src/paths.ts
@@ -51273,6 +51274,283 @@ var hueEnvelopeCss = (fallbackHue) => {
   return parts2.join(";");
 };
 
+// packages/ui/src/contract.ts
+var VIZ_SLOT = "viz";
+var VIZ_TOKEN_SLOTS = 8;
+var HexColor2 = Schema_exports.String.check(Schema_exports.isPattern(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/));
+var LAUNCH_PACK_IDS = ["press", "grid", "studio", "index"];
+var PACK_IDS = [...LAUNCH_PACK_IDS, "warm-editorial"];
+var LaunchPackIdSchema = Schema_exports.Literals(LAUNCH_PACK_IDS);
+var PackIdSchema = Schema_exports.Literals(PACK_IDS);
+var ARCHETYPE_IDS = [
+  "article",
+  "decision",
+  "spec",
+  "comparison",
+  "portfolio",
+  "report"
+];
+var ArchetypeIdSchema = Schema_exports.Literals(ARCHETYPE_IDS);
+var INTERACTION_PROFILES = ["static", "viz"];
+var InteractionProfileSchema = Schema_exports.Literals(INTERACTION_PROFILES);
+var DesignModeSchema = Schema_exports.Literals(["auto", "light", "dark"]);
+var PackSpecSchema = Schema_exports.Struct({
+  id: PackIdSchema,
+  name: Schema_exports.String,
+  description: Schema_exports.String,
+  legacy: Schema_exports.Boolean,
+  pureSpace: Schema_exports.Boolean,
+  defaultTheme: Schema_exports.String,
+  viz: Schema_exports.String,
+  measure: Schema_exports.String,
+  spaceBase: Schema_exports.String,
+  lightBackground: HexColor2,
+  darkBackground: HexColor2,
+  lightInk: HexColor2,
+  darkInk: HexColor2,
+  lightAccent: HexColor2,
+  darkAccent: HexColor2
+});
+var ArchetypeSpecSchema = Schema_exports.Struct({
+  id: ArchetypeIdSchema,
+  name: Schema_exports.String,
+  description: Schema_exports.String,
+  defaultPack: LaunchPackIdSchema,
+  altPack: LaunchPackIdSchema,
+  supportedPacks: Schema_exports.Tuple([LaunchPackIdSchema, LaunchPackIdSchema]),
+  reservedSlots: Schema_exports.Array(Schema_exports.String)
+});
+var PairingSchema = Schema_exports.Struct({
+  pack: LaunchPackIdSchema,
+  archetype: ArchetypeIdSchema,
+  role: Schema_exports.Literals(["default", "alternative"])
+});
+var SELECTION_INTENTS = [
+  "document",
+  "essay",
+  "notes",
+  "plan",
+  "proposal",
+  "technical",
+  "spec",
+  "reference",
+  "runbook",
+  "comparison",
+  "portfolio",
+  "brand",
+  "report",
+  "digest",
+  "brief"
+];
+var SelectionIntentSchema = Schema_exports.Literals(SELECTION_INTENTS);
+var SelectionChoiceSchema = Schema_exports.Struct({
+  pack: LaunchPackIdSchema,
+  archetype: ArchetypeIdSchema
+});
+var SelectionPolicySchema = Schema_exports.Struct({
+  schemaVersion: Schema_exports.Literal(2),
+  defaultPairing: SelectionChoiceSchema,
+  intents: Schema_exports.Record(SelectionIntentSchema, SelectionChoiceSchema)
+});
+var DesignDeclarationSchema = Schema_exports.Struct({
+  pack: Schema_exports.optionalKey(PackIdSchema),
+  archetype: Schema_exports.optionalKey(ArchetypeIdSchema),
+  mode: Schema_exports.optionalKey(DesignModeSchema),
+  interactive: Schema_exports.optionalKey(InteractionProfileSchema),
+  theme: Schema_exports.optionalKey(Schema_exports.String),
+  surface: Schema_exports.optionalKey(Schema_exports.String),
+  accent: Schema_exports.optionalKey(Schema_exports.String),
+  seed: Schema_exports.optionalKey(Schema_exports.String),
+  hue: Schema_exports.optionalKey(Schema_exports.String),
+  viz: Schema_exports.optionalKey(Schema_exports.String),
+  contrast: Schema_exports.optionalKey(Schema_exports.Literals(["normal", "more"]))
+}).check(
+  Schema_exports.makeFilter(
+    (value3) => value3.theme !== void 0 && value3.surface !== void 0 ? "Set theme or surface, not both." : true
+  )
+);
+var VizSlotContractSchema = Schema_exports.Struct({
+  slot: Schema_exports.Literal(VIZ_SLOT),
+  dataAttr: Schema_exports.Literal("data-viz-data"),
+  companionAttr: Schema_exports.Literal("data-viz-companion"),
+  tokenAliases: Schema_exports.Tuple([
+    Schema_exports.Literal("--viz-1"),
+    Schema_exports.Literal("--viz-2"),
+    Schema_exports.Literal("--viz-3"),
+    Schema_exports.Literal("--viz-4"),
+    Schema_exports.Literal("--viz-5"),
+    Schema_exports.Literal("--viz-6"),
+    Schema_exports.Literal("--viz-7"),
+    Schema_exports.Literal("--viz-8")
+  ]),
+  interactiveProfile: Schema_exports.Literal("viz")
+});
+var PACKS = {
+  press: {
+    id: "press",
+    name: "Press",
+    description: "Newsprint canvas, oxblood accent and Newsreader type with Tol Muted charts.",
+    legacy: false,
+    pureSpace: true,
+    defaultTheme: "press",
+    viz: "tol-muted",
+    measure: "64ch",
+    spaceBase: "1rem",
+    lightBackground: "#FAF9F6",
+    darkBackground: "#151412",
+    lightInk: "#141413",
+    darkInk: "#EAE6DD",
+    lightAccent: "#9E2A2B",
+    darkAccent: "#E07A7A"
+  },
+  grid: {
+    id: "grid",
+    name: "Grid",
+    description: "Pure white canvas, cobalt accent and Plus Jakarta Sans with Okabe\u2013Ito charts.",
+    legacy: false,
+    pureSpace: true,
+    defaultTheme: "grid",
+    viz: "okabe-ito",
+    measure: "72ch",
+    spaceBase: "1rem",
+    lightBackground: "#FFFFFF",
+    darkBackground: "#0A0A0A",
+    lightInk: "#09090B",
+    darkInk: "#FAFAFA",
+    lightAccent: "#1D4ED8",
+    darkAccent: "#78B2FF"
+  },
+  studio: {
+    id: "studio",
+    name: "Studio",
+    description: "Limestone bone and slate paired with verdigris, Fraunces type and Tol Muted charts.",
+    legacy: false,
+    pureSpace: true,
+    defaultTheme: "studio",
+    viz: "tol-muted",
+    measure: "66ch",
+    spaceBase: "1rem",
+    lightBackground: "#F3F0EA",
+    darkBackground: "#1F2428",
+    lightInk: "#1F2428",
+    darkInk: "#F3F0EA",
+    lightAccent: "#1F6E66",
+    darkAccent: "#8BD4C8"
+  },
+  index: {
+    id: "index",
+    name: "Index",
+    description: "Cool concrete and carbon ink with Geist, IBM Plex Mono and Okabe\u2013Ito charts.",
+    legacy: false,
+    pureSpace: true,
+    defaultTheme: "index",
+    viz: "okabe-ito",
+    measure: "70ch",
+    spaceBase: "1rem",
+    lightBackground: "#F1F2F0",
+    darkBackground: "#121212",
+    lightInk: "#121212",
+    darkInk: "#F4F4F2",
+    lightAccent: "#D9480F",
+    darkAccent: "#F97316"
+  },
+  "warm-editorial": {
+    id: "warm-editorial",
+    name: "Warm Editorial",
+    description: "Legacy cream and charcoal editorial theme, available by request.",
+    legacy: true,
+    pureSpace: false,
+    defaultTheme: "warm-editorial",
+    viz: "editorial",
+    measure: "68ch",
+    spaceBase: "1rem",
+    lightBackground: "#FAF6EE",
+    darkBackground: "#1C1B18",
+    lightInk: "#26352E",
+    darkInk: "#ECE6D8",
+    lightAccent: "#536447",
+    darkAccent: "#9CB08A"
+  }
+};
+var LAUNCH_PACKS = LAUNCH_PACK_IDS.map((id3) => PACKS[id3]);
+var ARCHETYPES = {
+  article: {
+    id: "article",
+    name: "Article",
+    description: "Title, opening paragraph and a reading column.",
+    defaultPack: "press",
+    altPack: "studio",
+    supportedPacks: ["press", "studio"],
+    reservedSlots: [VIZ_SLOT]
+  },
+  decision: {
+    id: "decision",
+    name: "Decision",
+    description: "Recommendation with the reasons beside it.",
+    defaultPack: "grid",
+    altPack: "press",
+    supportedPacks: ["grid", "press"],
+    reservedSlots: [VIZ_SLOT]
+  },
+  spec: {
+    id: "spec",
+    name: "Spec",
+    description: "Document controls, contents and numbered steps.",
+    defaultPack: "grid",
+    altPack: "index",
+    supportedPacks: ["grid", "index"],
+    reservedSlots: [VIZ_SLOT]
+  },
+  comparison: {
+    id: "comparison",
+    name: "Comparison",
+    description: "Candidates aligned against shared criteria.",
+    defaultPack: "grid",
+    altPack: "studio",
+    supportedPacks: ["grid", "studio"],
+    reservedSlots: [VIZ_SLOT]
+  },
+  portfolio: {
+    id: "portfolio",
+    name: "Portfolio",
+    description: "A lead specimen and an annotated gallery.",
+    defaultPack: "studio",
+    altPack: "press",
+    supportedPacks: ["studio", "press"],
+    reservedSlots: [VIZ_SLOT]
+  },
+  report: {
+    id: "report",
+    name: "Report",
+    description: "A finding or lead story with supporting evidence.",
+    defaultPack: "index",
+    altPack: "press",
+    supportedPacks: ["index", "press"],
+    reservedSlots: [VIZ_SLOT]
+  }
+};
+var SUPPORTED_PAIRINGS = ARCHETYPE_IDS.flatMap((archetype) => {
+  const spec2 = ARCHETYPES[archetype];
+  return [
+    { pack: spec2.defaultPack, archetype, role: "default" },
+    { pack: spec2.altPack, archetype, role: "alternative" }
+  ];
+});
+var VIZ_TOKEN_ALIASES = Array.from({ length: VIZ_TOKEN_SLOTS }, (_, index2) => {
+  const slot = index2 + 1;
+  return [`viz-${slot}`, `chart-${slot}`];
+});
+var isPackId = Schema_exports.is(PackIdSchema);
+var isLaunchPackId = Schema_exports.is(LaunchPackIdSchema);
+var isArchetypeId = Schema_exports.is(ArchetypeIdSchema);
+var isInteractionProfile = Schema_exports.is(InteractionProfileSchema);
+var isSelectionIntent = Schema_exports.is(SelectionIntentSchema);
+var isSupportedPairing = (pack, archetype) => SUPPORTED_PAIRINGS.some((pairing) => pairing.pack === pack && pairing.archetype === archetype);
+var unsupportedPairingMessage = (pack, archetype) => {
+  const [first, second] = ARCHETYPES[archetype].supportedPacks;
+  return `Pack "${pack}" does not support archetype "${archetype}". Use pack "${first}" or "${second}".`;
+};
+
 // packages/ui/src/color/tokens.ts
 var DEFAULT_THEME = "warm-editorial";
 var DEFAULT_VIZ = "editorial";
@@ -51623,12 +51901,16 @@ var accentDecls = (kind, ident, spec2, options3 = {}) => {
   const dark = accentTokens(kind, ident, spec2, DARK, contrast2);
   return declarations(light, dark, ACCENT_KEYS, options3.pinned);
 };
-var vizDecls = (kind, ident, vizId, options3 = {}) => declarations(
-  vizTokens(kind, ident, vizId, LIGHT),
-  vizTokens(kind, ident, vizId, DARK),
-  VIZ_KEYS,
-  options3.pinned
-);
+var vizAliasDecls = () => VIZ_TOKEN_ALIASES.map(([alias, target]) => `--${alias}:var(--${target})`);
+var vizDecls = (kind, ident, vizId, options3 = {}) => [
+  ...declarations(
+    vizTokens(kind, ident, vizId, LIGHT),
+    vizTokens(kind, ident, vizId, DARK),
+    VIZ_KEYS,
+    options3.pinned
+  ),
+  ...vizAliasDecls()
+];
 var themeColor = (kind, ident) => ({
   light: ref(neutralTokens(kind, ident, LIGHT), "background"),
   dark: ref(neutralTokens(kind, ident, DARK), "background")
@@ -52001,16 +52283,16 @@ var HtmlParser = class {
 var UI_VERSION = "1.0.0";
 var TARGETS = ["standalone", "t3-embed", "postplan"];
 var UI_META_NAMES = ["pressbed-ui", "tailplan-ui"];
-var CSS_FILES = ["layers.css", "reset.css", "density.css", "base.css"];
-var LAYER_DIRS = ["primitives", "blocks", "wireframes"];
+var CSS_FILES = ["layers.css", "reset.css", "density.css", "base.css", "print.css"];
 var TOKENS_AFTER = "reset.css";
 var WS = `[${PY_SPACE}]`;
 var CHUNK_RE = new RegExp(`/\\*${WS}*@chunk${WS}+(\\S+)${WS}+when=(\\S+)${WS}*\\*/`, "g");
 var CSS_TOKEN_RE = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\/\*.*?\*\//gs;
 var HUE_RE = /^[0-9]{1,3}(?:\.[0-9]+)?$/;
-var VIZ_VAR_RE = new RegExp("--(?:chart|seq|div)-\\p{Nd}", "u");
+var VIZ_VAR_RE = new RegExp("--(?:chart|viz|seq|div)-\\p{Nd}", "u");
 var TP_HUE_SET_RE = new RegExp(`--tp-hue${WS}*:`);
 var VIZ_SLOTS = [
+  VIZ_SLOT,
   "chart",
   "chart-legend",
   "legend-item",
@@ -52038,7 +52320,10 @@ var META_KEYS = [
   "hue",
   "viz",
   "mode",
-  "contrast"
+  "contrast",
+  "pack",
+  "archetype",
+  "interactive"
 ];
 var HUE_VAR_SEL = '[data-ui-hue-var],[style*="--tp-hue"]';
 var ISLAND_LIMIT = "([data-ui-theme],[data-ui-surface])";
@@ -52077,13 +52362,31 @@ var parseCondition = (condition) => {
   if ((kind === "slot" || kind === "attr") && value3.length > 0) {
     return Option_exports.some({ kind, values: value3.split("|") });
   }
+  if (kind === "meta") {
+    const eq = value3.indexOf("=");
+    if (eq <= 0) return Option_exports.none();
+    const key5 = value3.slice(0, eq).toLowerCase();
+    const rawValues = value3.slice(eq + 1).split("|").filter((v) => v.length > 0);
+    if (rawValues.length > 0) return Option_exports.some({ kind: "meta", key: key5, values: rawValues });
+  }
   return Option_exports.none();
 };
+var cssDirFiles = (dirName) => {
+  const dir2 = join9(UI_DIR, dirName);
+  if (!existsSync(dir2)) return [];
+  return listDir(dir2).filter((name) => name.endsWith(".css")).map((name) => join9(dir2, name));
+};
 var cssFiles = () => [
-  ...CSS_FILES.map((name) => join9(UI_DIR, "css", name)),
-  ...LAYER_DIRS.flatMap(
-    (layer12) => listDir(join9(UI_DIR, layer12)).filter((name) => name.endsWith(".css")).map((name) => join9(UI_DIR, layer12, name))
-  )
+  join9(UI_DIR, "css", "layers.css"),
+  join9(UI_DIR, "css", "reset.css"),
+  ...cssDirFiles("packs"),
+  join9(UI_DIR, "css", "density.css"),
+  join9(UI_DIR, "css", "base.css"),
+  ...cssDirFiles("primitives"),
+  ...cssDirFiles("blocks"),
+  ...cssDirFiles("layouts"),
+  ...cssDirFiles("wireframes"),
+  join9(UI_DIR, "css", "print.css")
 ];
 var chunkCache;
 var chunks2 = () => {
@@ -52396,6 +52699,12 @@ var Composer = class {
   warnings;
   rootAttrs;
   rootCtx;
+  explicitRootCtx;
+  rootPack;
+  rootArchetype;
+  resolvedPack;
+  resolvedArchetype;
+  rootInteractive;
   rootAccent;
   rootViz;
   vizNeeded;
@@ -52413,6 +52722,35 @@ var Composer = class {
     );
     const root2 = new Map([...metaAttrs, ...f.rootAttrs]);
     this.rootAttrs = root2;
+    const rawPack = root2.get("data-ui-pack");
+    if (Predicate_exports.isNotUndefined(rawPack)) {
+      if (isPackId(rawPack)) this.rootPack = rawPack;
+      else this.warnings.push(`Unknown root data-ui-pack: ${rawPack}`);
+    }
+    const rawArchetype = root2.get("data-ui-archetype");
+    if (Predicate_exports.isNotUndefined(rawArchetype)) {
+      if (isArchetypeId(rawArchetype)) this.rootArchetype = rawArchetype;
+      else this.warnings.push(`Unknown root data-ui-archetype: ${rawArchetype}`);
+    }
+    if (Predicate_exports.isNotUndefined(this.rootPack) && Predicate_exports.isNotUndefined(this.rootArchetype)) {
+      if (!isSupportedPairing(this.rootPack, this.rootArchetype)) {
+        this.warnings.push(unsupportedPairingMessage(this.rootPack, this.rootArchetype));
+      }
+    }
+    this.resolvedArchetype = this.rootArchetype;
+    this.resolvedPack = this.rootPack ?? (Predicate_exports.isNotUndefined(this.rootArchetype) ? ARCHETYPES[this.rootArchetype].defaultPack : void 0);
+    const rawInteractive = root2.get("data-ui-interactive");
+    if (Predicate_exports.isUndefined(rawInteractive)) {
+      this.rootInteractive = "static";
+    } else if (isInteractionProfile(rawInteractive)) {
+      this.rootInteractive = rawInteractive;
+    } else {
+      this.warnings.push(`Unknown root data-ui-interactive: ${rawInteractive}`);
+      this.rootInteractive = "static";
+    }
+    if (root2.has("data-ui-theme") && root2.has("data-ui-surface")) {
+      this.warnings.push("Set theme or surface, not both.");
+    }
     const sources = [
       { map: f.rootAttrs, isMeta: false },
       { map: metaAttrs, isMeta: true }
@@ -52427,6 +52765,11 @@ var Composer = class {
           this.warnings.push(`Unknown root data-ui-${kind}: ${value3}`);
         else if (Predicate_exports.isUndefined(rootCtx)) rootCtx = [kind, value3];
       }
+    }
+    this.explicitRootCtx = Predicate_exports.isNotUndefined(rootCtx);
+    if (Predicate_exports.isUndefined(rootCtx) && Predicate_exports.isNotUndefined(this.resolvedPack)) {
+      const packTheme = PACKS[this.resolvedPack].defaultTheme;
+      if (Option_exports.isSome(resolveTheme(packTheme))) rootCtx = ["theme", packTheme];
     }
     this.rootCtx = rootCtx ?? ["theme", DEFAULT_THEME];
     let rootAccent = void 0;
@@ -52450,7 +52793,7 @@ var Composer = class {
     if (Predicate_exports.isNotUndefined(viz) && Predicate_exports.isUndefined(this.rootViz)) {
       this.warnings.push(`Unknown root data-ui-viz: ${viz}`);
     }
-    this.vizNeeded = f.vizNeeded || Predicate_exports.isNotUndefined(this.rootViz);
+    this.vizNeeded = f.vizNeeded || Predicate_exports.isNotUndefined(this.rootViz) || this.rootInteractive === "viz";
     const contrast2 = root2.get("data-ui-contrast") ?? "normal";
     if (isContrast(contrast2)) {
       this.rootContrast = contrast2;
@@ -52468,6 +52811,29 @@ var Composer = class {
     if (f.tpHueSheet && !f.hueVar) {
       this.warnings.push("A style sheet sets --tp-hue. Add data-ui-hue-var to those elements.");
     }
+  }
+  /** Return the default viz palette id for the resolved root design. */
+  defaultViz(kind, ident) {
+    if (!this.explicitRootCtx && Predicate_exports.isNotUndefined(this.resolvedPack)) {
+      return PACKS[this.resolvedPack].viz;
+    }
+    return contextViz(kind, ident);
+  }
+  /** Return the resolved design value for a `when=meta:<key>=<val>` predicate. */
+  resolvedMeta(key5) {
+    if (key5 === "pack") return this.resolvedPack;
+    if (key5 === "archetype") return this.resolvedArchetype;
+    if (key5 === "interactive") return this.rootInteractive;
+    if (key5 === "mode") return this.rootMode;
+    if (key5 === "contrast") return this.rootContrast;
+    if (key5 === "theme") return this.rootCtx[0] === "theme" ? this.rootCtx[1] : void 0;
+    if (key5 === "surface") return this.rootCtx[0] === "surface" ? this.rootCtx[1] : void 0;
+    if (key5 === "viz") {
+      if (!this.vizNeeded) return void 0;
+      const [kind, ident] = this.ctx(ROOT);
+      return this.rootViz ?? this.defaultViz(kind, ident);
+    }
+    return void 0;
   }
   /** Return (kind, ident, pinned, scope prelude) for a context key. */
   ctx(ctx2) {
@@ -52502,6 +52868,7 @@ var Composer = class {
     ];
     if (this.vizNeeded) {
       decls.push(
+        ...vizAliasDecls(),
         "--seq-1:color-mix(in oklab,var(--background) 82%,var(--chart-1))",
         "--seq-2:color-mix(in oklab,var(--background) 64%,var(--chart-1))",
         "--seq-3:color-mix(in oklab,var(--background) 44%,var(--chart-1))",
@@ -52521,14 +52888,14 @@ var Composer = class {
     const [kind, ident, pinned] = this.ctx(ctx2);
     const accent = ctx2 === ROOT ? this.rootAccent : void 0;
     const viz = ctx2 === ROOT ? this.rootViz : void 0;
-    const decls = this.contextDecls(kind, ident, pinned, accent, viz);
+    const decls = this.contextDecls(kind, ident, pinned, accent, viz, ctx2 === ROOT);
     if (ctx2 === ROOT) {
       if (Predicate_exports.isUndefined(pinned)) decls.unshift(`color-scheme:${SCHEME2[this.rootMode]}`);
       return rule(":root", decls);
     }
     return rule(`:where(:not(:root))${attrSelector(ctx2[0], ctx2[1])}`, decls);
   }
-  contextDecls(kind, ident, pinned, accent, viz) {
+  contextDecls(kind, ident, pinned, accent, viz, isRoot2) {
     const contrast2 = this.rootContrast;
     let decls = [...contextDecls(kind, ident, { pinned, contrast: contrast2 })];
     if (Predicate_exports.isNotUndefined(accent)) {
@@ -52537,12 +52904,15 @@ var Composer = class {
       decls = [...decls.filter((d) => !names.has(d.split(":", 1)[0])), ...extra];
     }
     if (this.vizNeeded) {
+      const defaultViz = isRoot2 ? this.defaultViz(kind, ident) : contextViz(kind, ident);
       decls.push(
         ...vizDecls(
           kind,
           ident,
-          Predicate_exports.isNotUndefined(viz) && viz.length > 0 ? viz : contextViz(kind, ident),
-          { pinned }
+          Predicate_exports.isNotUndefined(viz) && viz.length > 0 ? viz : defaultViz,
+          {
+            pinned
+          }
         )
       );
     }
@@ -52656,6 +53026,10 @@ var Composer = class {
     if (condition.kind === "standalone") return this.target !== "t3-embed";
     if (condition.kind === "island") return this.f.contexts.length > 0 || this.f.modes.size > 0;
     if (condition.kind === "slot") return condition.values.some((v) => this.f.slots.has(v));
+    if (condition.kind === "meta") {
+      const resolved = this.resolvedMeta(condition.key);
+      return Predicate_exports.isNotUndefined(resolved) && condition.values.includes(resolved);
+    }
     return condition.values.some((v) => this.f.attrs.has(v));
   }
   css() {
@@ -52724,8 +53098,11 @@ var bundle = (html, target = "standalone") => {
     target,
     uiTheme: composer.rootCtx[0] === "theme" ? composer.rootCtx[1] : null,
     uiSurface: composer.rootCtx[0] === "surface" ? composer.rootCtx[1] : null,
+    uiPack: composer.resolvedPack ?? null,
+    uiArchetype: composer.resolvedArchetype ?? null,
+    uiInteractive: composer.rootInteractive,
     uiAccent,
-    uiViz: composer.vizNeeded ? composer.rootViz ?? contextViz(kind, ident) : null,
+    uiViz: composer.vizNeeded ? composer.rootViz ?? composer.defaultViz(kind, ident) : null,
     uiCssBytes: utf8Length(css),
     customCssBytes: utf8Length(custom),
     uiSlotCount: features.slotCount,
@@ -52841,7 +53218,7 @@ var pySource = (source) => {
 var pyRegex = (source, flags = "") => new RegExp(pySource(source), `${flags}u`);
 
 // packages/ui/src/registry.ts
-import { existsSync } from "node:fs";
+import { existsSync as existsSync2 } from "node:fs";
 import { join as join10 } from "node:path";
 
 // packages/ui/src/icons.ts
@@ -52887,7 +53264,7 @@ var load = (uiDir = UI_DIR) => {
   const items = [...doc.items];
   const seen2 = new Set(items.map((i) => i.slot));
   const extra = join10(uiDir, "wireframes", "registry_items.json");
-  if (existsSync(extra)) {
+  if (existsSync2(extra)) {
     for (const item of extraItems(extra)) {
       if (seen2.has(item.slot)) continue;
       seen2.add(item.slot);
@@ -52914,7 +53291,7 @@ var catalog = () => {
   cached3 ??= buildCatalog();
   return cached3;
 };
-var BASE_SLOTS = ["prose", "device-screen", "kbd-hint"];
+var BASE_SLOTS = ["prose", "device-screen", "kbd-hint", "viz"];
 var knownSlots = () => {
   const slots = new Set(BASE_SLOTS);
   for (const item of catalog().items) {
@@ -53249,9 +53626,12 @@ var StyleFinder = class extends Parser2 {
     }
   }
 };
-var UI_THEME_LAYER_PREFIX = "@layer tp.reset,tp.tokens,tp.density,tp.base,tp.primitives,tp.blocks,tp.wireframes;";
+var UI_THEME_LAYER_PREFIXES = [
+  "@layer tp.reset,tp.tokens,tp.pack,tp.density,tp.base,tp.primitives,tp.blocks,tp.layouts,tp.wireframes,tp.print;",
+  "@layer tp.reset,tp.tokens,tp.density,tp.base,tp.primitives,tp.blocks,tp.wireframes;"
+];
 var isGeneratedThemeStyle = (css) => {
-  if (css.startsWith(UI_THEME_LAYER_PREFIX) && css.includes("@layer tp.tokens{") && css.includes("@layer tp.blocks {")) {
+  if (UI_THEME_LAYER_PREFIXES.some((prefix) => css.startsWith(prefix)) && css.includes("@layer tp.tokens{") && css.includes("@layer tp.blocks {")) {
     return true;
   }
   return css.startsWith(":root { color-scheme:") && css.includes("--font-heading:") && css.includes("--font-body:") && css.includes(".table-cell-label { display: none; }");
@@ -55331,6 +55711,20 @@ var bundlerWarning = (message2) => {
       code: "ui-hue-var",
       message: message2,
       fix: "Add data-ui-hue-var to the elements that the style sheet gives --tp-hue."
+    };
+  }
+  if (message2 === "Set theme or surface, not both.") {
+    return {
+      code: "ui-context-conflict",
+      message: message2,
+      fix: "Choose either theme or surface on the root declaration, not both."
+    };
+  }
+  if (message2.includes("does not support archetype")) {
+    return {
+      code: "ui-unsupported-pairing",
+      message: message2,
+      fix: "Use one of the two supported packs listed in the warning."
     };
   }
   return { code: "ui-attribute", message: message2, fix: `Run "${PROG} tokens" for the valid values.` };
@@ -72427,11 +72821,11 @@ var artifactMain = (ctx2, env, argv) => {
 };
 
 // packages/cli/src/connect.ts
-import { existsSync as existsSync4, lstatSync as lstatSync3, readFileSync as readFileSync5 } from "node:fs";
+import { existsSync as existsSync5, lstatSync as lstatSync3, readFileSync as readFileSync5 } from "node:fs";
 import { join as join22 } from "node:path";
 
 // packages/cli/src/manage.ts
-import { closeSync as closeSync3, constants as constants2, existsSync as existsSync3, mkdirSync as mkdirSync4, openSync as openSync3, rmSync as rmSync3, writeSync } from "node:fs";
+import { closeSync as closeSync3, constants as constants2, existsSync as existsSync4, mkdirSync as mkdirSync4, openSync as openSync3, rmSync as rmSync3, writeSync } from "node:fs";
 import { hostname as hostname2 } from "node:os";
 import { join as join21, parse as parse9, relative, resolve as resolve13, sep as sep4 } from "node:path";
 
@@ -72441,7 +72835,7 @@ import {
   chmodSync as chmodSync2,
   closeSync as closeSync2,
   constants as fsConstants,
-  existsSync as existsSync2,
+  existsSync as existsSync3,
   fstatSync,
   lstatSync as lstatSync2,
   mkdirSync as mkdirSync3,
@@ -72454,7 +72848,7 @@ import { join as join19 } from "node:path";
 var stateDir = (ctx2) => {
   const primary = join19(ctx2.home, ".pressbed");
   const legacy = join19(ctx2.home, ".tailplan");
-  return !existsSync2(primary) && existsSync2(legacy) ? legacy : primary;
+  return !existsSync3(primary) && existsSync3(legacy) ? legacy : primary;
 };
 var credentialsPath = (ctx2) => join19(stateDir(ctx2), "credentials.json");
 var readText2 = (path) => Option_exports.getOrUndefined(tryOption(() => readFileSync4(path, "utf8")));
@@ -72555,7 +72949,7 @@ var saveCredentials = (ctx2, baseUrl2, apiKey, options3 = {}) => Effect_exports.
 var removeCredentials = (ctx2, baseUrl2) => Effect_exports.gen(function* () {
   const origin = originOf2(baseUrl2);
   const tokenFile = yield* envVar(ctx2, "TOKEN_FILE");
-  if (!existsSync2(stateDir(ctx2))) return;
+  if (!existsSync3(stateDir(ctx2))) return;
   yield* lockFor(
     ctx2,
     attempt3(
@@ -72567,7 +72961,7 @@ var removeCredentials = (ctx2, baseUrl2) => Effect_exports.gen(function* () {
           defaultBaseUrl: wasDefault ? void 0 : data.defaultBaseUrl,
           origins
         };
-        if (existsSync2(credentialsPath(ctx2)) || Object.keys(origins).length > 0)
+        if (existsSync3(credentialsPath(ctx2)) || Object.keys(origins).length > 0)
           writeCredentials(ctx2, next2);
         if (wasDefault && mirrorAllowed(ctx2, tokenFile)) {
           rmSync2(join19(stateDir(ctx2), "token"), { force: true });
@@ -72650,7 +73044,7 @@ var defaultBaseUrl = (ctx2) => Effect_exports.gen(function* () {
   const saved = readCredentials(ctx2).defaultBaseUrl;
   if (saved !== void 0 && saved !== "") return saved;
   const file2 = join19(stateDir(ctx2), "env");
-  if (existsSync2(file2)) {
+  if (existsSync3(file2)) {
     const lines2 = yield* Effect_exports.try({
       try: () => readFileSync4(file2, "utf8").split(/\r?\n/u),
       catch: () => configFailure(
@@ -73672,7 +74066,7 @@ var checkInput = (ctx2, parsed) => Effect_exports.gen(function* () {
   }
   if (fileArg === void 0 || fileArg === "") return { payload: {} };
   const path = resolveReal(ctx2, fileArg);
-  if (!existsSync3(path)) return yield* configFailure(`Path does not exist: ${path}`);
+  if (!existsSync4(path)) return yield* configFailure(`Path does not exist: ${path}`);
   if (isDirectory2(path)) {
     const pages = yield* attempt3(() => readHtmlFolder(path), generic);
     if (pages.length === 0) return yield* configFailure(`No .html files found in ${path}`);
@@ -74211,7 +74605,7 @@ var bundledSkillText = () => Effect_exports.gen(function* () {
   const found = [
     join22(import.meta.dirname, "..", "..", "skills", "pressbed", "SKILL.md"),
     join22(import.meta.dirname, "..", "..", "..", "skills", "pressbed", "SKILL.md")
-  ].find((candidate) => existsSync4(candidate));
+  ].find((candidate) => existsSync5(candidate));
   if (found === void 0) return yield* missing3();
   return yield* attempt3(() => readFileSync5(found, "utf8"), missing3);
 });
@@ -74227,7 +74621,7 @@ var skillTargets = (home) => [
 var installSkill = (target, text3, replaceSsh) => {
   if (isLink(target) || isLink(join22(target, "..")))
     return { path: target, status: "skipped", note: "The target is a symlink. Left as it is." };
-  const existing = existsSync4(target) ? readFileSync5(target, "utf8") : void 0;
+  const existing = existsSync5(target) ? readFileSync5(target, "utf8") : void 0;
   if (existing === text3) return { path: target, status: "unchanged" };
   if (existing !== void 0 && !replaceSsh && SSH_SKILL_MARKERS.some((m) => existing.includes(m)))
     return {
@@ -74784,7 +75178,7 @@ var filesMain = (ctx2, argv) => {
 };
 
 // packages/cli/src/init.ts
-import { chmodSync as chmodSync3, existsSync as existsSync5, readFileSync as readFileSync6 } from "node:fs";
+import { chmodSync as chmodSync3, existsSync as existsSync6, readFileSync as readFileSync6 } from "node:fs";
 import { join as join24, resolve as resolve15 } from "node:path";
 var INIT_MODES = ["local", "proxy", "tailscale", "cloudflare"];
 var DEFAULT_IMAGE = "ghcr.io/justcarlson/pressbed:latest";
@@ -75010,7 +75404,7 @@ var templates = (mode, image, baseUrl2) => {
   }[mode];
 };
 var envValue = (path, name) => {
-  if (isLink(path) || !existsSync5(path)) return "";
+  if (isLink(path) || !existsSync6(path)) return "";
   const line2 = readFileSync6(path, "utf8").split("\n").find((entry) => entry.startsWith(`${name}=`));
   return line2 === void 0 ? "" : line2.slice(name.length + 1).trim();
 };
@@ -75034,7 +75428,7 @@ var writeSecrets = (secretsDir) => {
   ensureDir2(secretsDir);
   return SECRET_NAMES2.filter((name) => {
     const target = join24(secretsDir, name);
-    const keep = !isLink(target) && existsSync5(target) && readFileSync6(target, "utf8").trim() !== "";
+    const keep = !isLink(target) && existsSync6(target) && readFileSync6(target, "utf8").trim() !== "";
     if (keep) chmodSync3(target, 384);
     else atomicWrite2(target, `${tokenUrlsafe(32)}
 `, 384);
@@ -75166,7 +75560,7 @@ var initMain = (ctx2, argv) => runCommand(
 );
 
 // packages/cli/src/public-init.ts
-import { existsSync as existsSync6 } from "node:fs";
+import { existsSync as existsSync7 } from "node:fs";
 import { dirname as dirname9, join as join25, resolve as resolve16 } from "node:path";
 var SPEC = {
   opts: [
@@ -75226,9 +75620,9 @@ var publicInit = (ctx2, args2, json2) => Effect_exports.gen(function* () {
       return yield* fail24(
         `${path} is a symbolic link. Remove it first; pressbed will not write through it.`
       );
-  if ((existsSync6(configPath2) || existsSync6(keyFile)) && !flag(args2, "force"))
+  if ((existsSync7(configPath2) || existsSync7(keyFile)) && !flag(args2, "force"))
     return yield* fail24(
-      `${existsSync6(configPath2) ? configPath2 : keyFile} already exists. Pass --force to replace the config and make a new key.`
+      `${existsSync7(configPath2) ? configPath2 : keyFile} already exists. Pass --force to replace the config and make a new key.`
     );
   const pair = yield* generateEd25519KeyPair(kid).pipe(
     Effect_exports.mapError(() => fail24("Ed25519 key generation failed."))

@@ -95,10 +95,11 @@ describe("design contract catalog", () => {
         assert.strictEqual(pack.spaceBase, "1rem");
       }
       assert.isTrue(PACKS["warm-editorial"].legacy);
+      assert.isFalse(PACKS["warm-editorial"].pureSpace);
       assert.isTrue(PACKS.grid.pureSpace);
-      assert.isFalse(PACKS.press.pureSpace);
-      assert.isFalse(PACKS.studio.pureSpace);
-      assert.isFalse(PACKS.index.pureSpace);
+      assert.isTrue(PACKS.press.pureSpace);
+      assert.isTrue(PACKS.studio.pureSpace);
+      assert.isTrue(PACKS.index.pureSpace);
 
       const expected: ReadonlyArray<{
         readonly id: PackId;

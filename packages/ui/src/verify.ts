@@ -78,6 +78,20 @@ const bundlerWarning = (message: string): LintIssue => {
       fix: "Add data-ui-hue-var to the elements that the style sheet gives --tp-hue.",
     };
   }
+  if (message === "Set theme or surface, not both.") {
+    return {
+      code: "ui-context-conflict",
+      message,
+      fix: "Choose either theme or surface on the root declaration, not both.",
+    };
+  }
+  if (message.includes("does not support archetype")) {
+    return {
+      code: "ui-unsupported-pairing",
+      message,
+      fix: "Use one of the two supported packs listed in the warning.",
+    };
+  }
   return { code: "ui-attribute", message, fix: `Run "${PROG} tokens" for the valid values.` };
 };
 

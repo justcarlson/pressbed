@@ -402,12 +402,14 @@ class StyleFinder extends Parser {
   }
 }
 
-const UI_THEME_LAYER_PREFIX =
-  "@layer tp.reset,tp.tokens,tp.density,tp.base,tp.primitives,tp.blocks,tp.wireframes;";
+const UI_THEME_LAYER_PREFIXES: ReadonlyArray<string> = [
+  "@layer tp.reset,tp.tokens,tp.pack,tp.density,tp.base,tp.primitives,tp.blocks,tp.layouts,tp.wireframes,tp.print;",
+  "@layer tp.reset,tp.tokens,tp.density,tp.base,tp.primitives,tp.blocks,tp.wireframes;",
+];
 
 const isGeneratedThemeStyle = (css: string): boolean => {
   if (
-    css.startsWith(UI_THEME_LAYER_PREFIX) &&
+    UI_THEME_LAYER_PREFIXES.some((prefix) => css.startsWith(prefix)) &&
     css.includes("@layer tp.tokens{") &&
     css.includes("@layer tp.blocks {")
   ) {

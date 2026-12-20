@@ -3,6 +3,7 @@ export * from "./bundler.ts";
 export * as Solve from "./color/solve.ts";
 export * as Tokens from "./color/tokens.ts";
 export * as Validate from "./color/validate.ts";
+export * as Contract from "./contract.ts";
 export { getCloseMatches } from "./difflib.ts";
 export { HtmlParser, unescape } from "./html-parser.ts";
 export { iconNames, iconSprite, UnknownIcon } from "./icons.ts";

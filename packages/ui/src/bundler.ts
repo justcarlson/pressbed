@@ -6,12 +6,14 @@
  * A page opts in with `<meta name="pressbed-ui">` or the legacy `<meta name="tailplan-ui">`.
  */
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Option, Predicate } from "effect";
 import { flattenSingleHtml } from "./postplan-flatten.ts";
 import { listDir, readText, UI_DIR } from "./assets.ts";
 import * as S from "./color/solve.ts";
 import * as T from "./color/tokens.ts";
+import * as C from "./contract.ts";
 import { HtmlParser, RCDATA_CONTENT_ELEMENTS, VOID_ELEMENTS, type Attrs } from "./html-parser.ts";
 import { PY_SPACE, pyRound, pyStrip } from "./py.ts";
 
@@ -26,8 +28,7 @@ export type Target = (typeof TARGETS)[number];
 /** The meta names that opt a page in: the Pressbed name and the legacy Tailplan name. */
 export const UI_META_NAMES: ReadonlyArray<string> = ["pressbed-ui", "tailplan-ui"];
 
-export const CSS_FILES = ["layers.css", "reset.css", "density.css", "base.css"];
-const LAYER_DIRS = ["primitives", "blocks", "wireframes"];
+export const CSS_FILES = ["layers.css", "reset.css", "density.css", "base.css", "print.css"];
 const TOKENS_AFTER = "reset.css";
 
 const WS = `[${PY_SPACE}]`;
@@ -35,10 +36,11 @@ const CHUNK_RE = new RegExp(`/\\*${WS}*@chunk${WS}+(\\S+)${WS}+when=(\\S+)${WS}*
 // Strings and comments in one pass, so "/*" in a string and a quote in a comment stay safe.
 export const CSS_TOKEN_RE = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\/\*.*?\*\//gs;
 const HUE_RE = /^[0-9]{1,3}(?:\.[0-9]+)?$/;
-const VIZ_VAR_RE = /--(?:chart|seq|div)-\p{Nd}/u;
+const VIZ_VAR_RE = /--(?:chart|viz|seq|div)-\p{Nd}/u;
 const TP_HUE_SET_RE = new RegExp(`--tp-hue${WS}*:`);
-// Slots whose CSS reads --chart-N. They need the viz tokens even without data-ui-viz.
+// Slots whose CSS reads --chart-N / --viz-N. They need the viz tokens even without data-ui-viz.
 const VIZ_SLOTS: ReadonlyArray<string> = [
+  C.VIZ_SLOT,
   "chart",
   "chart-legend",
   "legend-item",
@@ -70,6 +72,9 @@ export const META_KEYS: ReadonlyArray<string> = [
   "viz",
   "mode",
   "contrast",
+  "pack",
+  "archetype",
+  "interactive",
 ];
 const HUE_VAR_SEL = '[data-ui-hue-var],[style*="--tp-hue"]';
 const ISLAND_LIMIT = "([data-ui-theme],[data-ui-surface])";
@@ -114,13 +119,14 @@ export const minify = (css: string): string => {
 
 // Chunks.
 
-type Condition =
+export type Condition =
   | { readonly kind: "always" }
   | { readonly kind: "standalone" }
   | { readonly kind: "island" }
-  | { readonly kind: "slot" | "attr"; readonly values: ReadonlyArray<string> };
+  | { readonly kind: "slot" | "attr"; readonly values: ReadonlyArray<string> }
+  | { readonly kind: "meta"; readonly key: string; readonly values: ReadonlyArray<string> };
 
-const parseCondition = (condition: string): Option.Option<Condition> => {
+export const parseCondition = (condition: string): Option.Option<Condition> => {
   if (condition === "always" || condition === "standalone" || condition === "island") {
     return Option.some({ kind: condition });
   }
@@ -130,6 +136,16 @@ const parseCondition = (condition: string): Option.Option<Condition> => {
   const value = condition.slice(at + 1);
   if ((kind === "slot" || kind === "attr") && value.length > 0) {
     return Option.some({ kind, values: value.split("|") });
+  }
+  if (kind === "meta") {
+    const eq = value.indexOf("=");
+    if (eq <= 0) return Option.none();
+    const key = value.slice(0, eq).toLowerCase();
+    const rawValues = value
+      .slice(eq + 1)
+      .split("|")
+      .filter((v) => v.length > 0);
+    if (rawValues.length > 0) return Option.some({ kind: "meta", key, values: rawValues });
   }
   return Option.none();
 };
@@ -141,13 +157,26 @@ export interface Chunk {
   readonly css: string;
 }
 
+const cssDirFiles = (dirName: string): ReadonlyArray<string> => {
+  const dir = join(UI_DIR, dirName);
+  if (!existsSync(dir)) return [];
+  return listDir(dir)
+    .filter((name) => name.endsWith(".css"))
+    .map((name) => join(dir, name));
+};
+
+/** CSS asset files in exact 10-layer cascade order. */
 const cssFiles = (): ReadonlyArray<string> => [
-  ...CSS_FILES.map((name) => join(UI_DIR, "css", name)),
-  ...LAYER_DIRS.flatMap((layer) =>
-    listDir(join(UI_DIR, layer))
-      .filter((name) => name.endsWith(".css"))
-      .map((name) => join(UI_DIR, layer, name)),
-  ),
+  join(UI_DIR, "css", "layers.css"),
+  join(UI_DIR, "css", "reset.css"),
+  ...cssDirFiles("packs"),
+  join(UI_DIR, "css", "density.css"),
+  join(UI_DIR, "css", "base.css"),
+  ...cssDirFiles("primitives"),
+  ...cssDirFiles("blocks"),
+  ...cssDirFiles("layouts"),
+  ...cssDirFiles("wireframes"),
+  join(UI_DIR, "css", "print.css"),
 ];
 
 let chunkCache: ReadonlyArray<Chunk> | undefined;
@@ -568,6 +597,12 @@ export class Composer {
   readonly warnings: Array<string>;
   readonly rootAttrs: ReadonlyMap<string, string>;
   readonly rootCtx: Ctx;
+  readonly explicitRootCtx: boolean;
+  readonly rootPack: C.PackId | undefined;
+  readonly rootArchetype: C.ArchetypeId | undefined;
+  readonly resolvedPack: C.PackId | undefined;
+  readonly resolvedArchetype: C.ArchetypeId | undefined;
+  readonly rootInteractive: C.InteractionProfile;
   readonly rootAccent: AccentRef | undefined;
   readonly rootViz: string | undefined;
   readonly vizNeeded: boolean;
@@ -588,6 +623,39 @@ export class Composer {
     );
     const root = new Map([...metaAttrs, ...f.rootAttrs]);
     this.rootAttrs = root;
+    const rawPack = root.get("data-ui-pack");
+    if (Predicate.isNotUndefined(rawPack)) {
+      if (C.isPackId(rawPack)) this.rootPack = rawPack;
+      else this.warnings.push(`Unknown root data-ui-pack: ${rawPack}`);
+    }
+    const rawArchetype = root.get("data-ui-archetype");
+    if (Predicate.isNotUndefined(rawArchetype)) {
+      if (C.isArchetypeId(rawArchetype)) this.rootArchetype = rawArchetype;
+      else this.warnings.push(`Unknown root data-ui-archetype: ${rawArchetype}`);
+    }
+    if (Predicate.isNotUndefined(this.rootPack) && Predicate.isNotUndefined(this.rootArchetype)) {
+      if (!C.isSupportedPairing(this.rootPack, this.rootArchetype)) {
+        this.warnings.push(C.unsupportedPairingMessage(this.rootPack, this.rootArchetype));
+      }
+    }
+    this.resolvedArchetype = this.rootArchetype;
+    this.resolvedPack =
+      this.rootPack ??
+      (Predicate.isNotUndefined(this.rootArchetype)
+        ? C.ARCHETYPES[this.rootArchetype].defaultPack
+        : undefined);
+    const rawInteractive = root.get("data-ui-interactive");
+    if (Predicate.isUndefined(rawInteractive)) {
+      this.rootInteractive = "static";
+    } else if (C.isInteractionProfile(rawInteractive)) {
+      this.rootInteractive = rawInteractive;
+    } else {
+      this.warnings.push(`Unknown root data-ui-interactive: ${rawInteractive}`);
+      this.rootInteractive = "static";
+    }
+    if (root.has("data-ui-theme") && root.has("data-ui-surface")) {
+      this.warnings.push("Set theme or surface, not both.");
+    }
     const sources = [
       { map: f.rootAttrs, isMeta: false },
       { map: metaAttrs, isMeta: true },
@@ -602,6 +670,11 @@ export class Composer {
           this.warnings.push(`Unknown root data-ui-${kind}: ${value}`);
         else if (Predicate.isUndefined(rootCtx)) rootCtx = [kind, value];
       }
+    }
+    this.explicitRootCtx = Predicate.isNotUndefined(rootCtx);
+    if (Predicate.isUndefined(rootCtx) && Predicate.isNotUndefined(this.resolvedPack)) {
+      const packTheme = C.PACKS[this.resolvedPack].defaultTheme;
+      if (Option.isSome(T.resolveTheme(packTheme))) rootCtx = ["theme", packTheme];
     }
     this.rootCtx = rootCtx ?? ["theme", T.DEFAULT_THEME];
     let rootAccent: AccentRef | undefined = undefined;
@@ -626,7 +699,8 @@ export class Composer {
     if (Predicate.isNotUndefined(viz) && Predicate.isUndefined(this.rootViz)) {
       this.warnings.push(`Unknown root data-ui-viz: ${viz}`);
     }
-    this.vizNeeded = f.vizNeeded || Predicate.isNotUndefined(this.rootViz);
+    this.vizNeeded =
+      f.vizNeeded || Predicate.isNotUndefined(this.rootViz) || this.rootInteractive === "viz";
     const contrast = root.get("data-ui-contrast") ?? "normal";
     if (isContrast(contrast)) {
       this.rootContrast = contrast;
@@ -644,6 +718,31 @@ export class Composer {
     if (f.tpHueSheet && !f.hueVar) {
       this.warnings.push("A style sheet sets --tp-hue. Add data-ui-hue-var to those elements.");
     }
+  }
+
+  /** Return the default viz palette id for the resolved root design. */
+  defaultViz(kind: T.Kind, ident: string): string {
+    if (!this.explicitRootCtx && Predicate.isNotUndefined(this.resolvedPack)) {
+      return C.PACKS[this.resolvedPack].viz;
+    }
+    return T.contextViz(kind, ident);
+  }
+
+  /** Return the resolved design value for a `when=meta:<key>=<val>` predicate. */
+  resolvedMeta(key: string): string | undefined {
+    if (key === "pack") return this.resolvedPack;
+    if (key === "archetype") return this.resolvedArchetype;
+    if (key === "interactive") return this.rootInteractive;
+    if (key === "mode") return this.rootMode;
+    if (key === "contrast") return this.rootContrast;
+    if (key === "theme") return this.rootCtx[0] === "theme" ? this.rootCtx[1] : undefined;
+    if (key === "surface") return this.rootCtx[0] === "surface" ? this.rootCtx[1] : undefined;
+    if (key === "viz") {
+      if (!this.vizNeeded) return undefined;
+      const [kind, ident] = this.ctx(ROOT);
+      return this.rootViz ?? this.defaultViz(kind, ident);
+    }
+    return undefined;
   }
 
   /** Return (kind, ident, pinned, scope prelude) for a context key. */
@@ -680,6 +779,7 @@ export class Composer {
     ];
     if (this.vizNeeded) {
       decls.push(
+        ...T.vizAliasDecls(),
         "--seq-1:color-mix(in oklab,var(--background) 82%,var(--chart-1))",
         "--seq-2:color-mix(in oklab,var(--background) 64%,var(--chart-1))",
         "--seq-3:color-mix(in oklab,var(--background) 44%,var(--chart-1))",
@@ -700,7 +800,7 @@ export class Composer {
     const [kind, ident, pinned] = this.ctx(ctx);
     const accent = ctx === ROOT ? this.rootAccent : undefined;
     const viz = ctx === ROOT ? this.rootViz : undefined;
-    const decls = this.contextDecls(kind, ident, pinned, accent, viz);
+    const decls = this.contextDecls(kind, ident, pinned, accent, viz, ctx === ROOT);
     if (ctx === ROOT) {
       if (Predicate.isUndefined(pinned)) decls.unshift(`color-scheme:${SCHEME[this.rootMode]}`);
       return T.rule(":root", decls);
@@ -715,6 +815,7 @@ export class Composer {
     pinned: S.Mode | undefined,
     accent: AccentRef | undefined,
     viz: string | undefined,
+    isRoot: boolean,
   ): Array<string> {
     const contrast = this.rootContrast;
     let decls = [...T.contextDecls(kind, ident, { pinned, contrast })];
@@ -724,12 +825,15 @@ export class Composer {
       decls = [...decls.filter((d) => !names.has(d.split(":", 1)[0])), ...extra];
     }
     if (this.vizNeeded) {
+      const defaultViz = isRoot ? this.defaultViz(kind, ident) : T.contextViz(kind, ident);
       decls.push(
         ...T.vizDecls(
           kind,
           ident,
-          Predicate.isNotUndefined(viz) && viz.length > 0 ? viz : T.contextViz(kind, ident),
-          { pinned },
+          Predicate.isNotUndefined(viz) && viz.length > 0 ? viz : defaultViz,
+          {
+            pinned,
+          },
         ),
       );
     }
@@ -862,6 +966,10 @@ export class Composer {
     if (condition.kind === "standalone") return this.target !== "t3-embed";
     if (condition.kind === "island") return this.f.contexts.length > 0 || this.f.modes.size > 0;
     if (condition.kind === "slot") return condition.values.some((v) => this.f.slots.has(v));
+    if (condition.kind === "meta") {
+      const resolved = this.resolvedMeta(condition.key);
+      return Predicate.isNotUndefined(resolved) && condition.values.includes(resolved);
+    }
     return condition.values.some((v) => this.f.attrs.has(v));
   }
 
@@ -908,6 +1016,9 @@ export interface BundleMeta {
   readonly target: Target;
   readonly uiTheme: string | null;
   readonly uiSurface: string | null;
+  readonly uiPack: C.PackId | null;
+  readonly uiArchetype: C.ArchetypeId | null;
+  readonly uiInteractive: C.InteractionProfile;
   readonly uiAccent: string;
   readonly uiViz: string | null;
   readonly uiCssBytes: number;
@@ -970,8 +1081,11 @@ export const bundle = (
     target,
     uiTheme: composer.rootCtx[0] === "theme" ? composer.rootCtx[1] : null,
     uiSurface: composer.rootCtx[0] === "surface" ? composer.rootCtx[1] : null,
+    uiPack: composer.resolvedPack ?? null,
+    uiArchetype: composer.resolvedArchetype ?? null,
+    uiInteractive: composer.rootInteractive,
     uiAccent,
-    uiViz: composer.vizNeeded ? (composer.rootViz ?? T.contextViz(kind, ident)) : null,
+    uiViz: composer.vizNeeded ? (composer.rootViz ?? composer.defaultViz(kind, ident)) : null,
     uiCssBytes: utf8Length(css),
     customCssBytes: utf8Length(custom),
     uiSlotCount: features.slotCount,

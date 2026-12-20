@@ -6,6 +6,7 @@
  */
 import { Option, Predicate, Record } from "effect";
 import { type ModeColors, loadPalettes, loadPrimitives, ref } from "../assets.ts";
+import { VIZ_TOKEN_ALIASES } from "../contract.ts";
 import { pySum } from "../py.ts";
 import * as S from "./solve.ts";
 
@@ -519,19 +520,25 @@ export const accentDecls = (
   return declarations(light, dark, ACCENT_KEYS, options.pinned);
 };
 
+/** Return --viz-1..8 CSS alias declarations pointing at --chart-1..8. */
+export const vizAliasDecls = (): ReadonlyArray<string> =>
+  VIZ_TOKEN_ALIASES.map(([alias, target]) => `--${alias}:var(--${target})`);
+
 /** Return the declarations for one viz set in one context. */
 export const vizDecls = (
   kind: Kind,
   ident: string,
   vizId: string,
   options: { readonly pinned?: Pinned } = {},
-): ReadonlyArray<string> =>
-  declarations(
+): ReadonlyArray<string> => [
+  ...declarations(
     vizTokens(kind, ident, vizId, S.LIGHT),
     vizTokens(kind, ident, vizId, S.DARK),
     VIZ_KEYS,
     options.pinned,
-  );
+  ),
+  ...vizAliasDecls(),
+];
 
 /** Return the light and dark page background, for theme-color metadata. */
 export const themeColor = (

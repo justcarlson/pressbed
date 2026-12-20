@@ -405,7 +405,7 @@
       "warnings": []
     },
     {
-      "html": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"tailplan-ui\" content=\"1\"><title>x</title><meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#faf6ee\" data-tailplan-ui><meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#1c1b18\" data-tailplan-ui><style id=\"tp-ui\" data-tailplan-ui=\"1.0.0\">@layer tp.reset,tp.tokens,tp.density,tp.base,tp.primitives,tp.blocks,tp.wireframes;@layer tp.reset{*,*::before,*::after{box-sizing:border-box}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0}:where(p,li,dd,dt,h1,h2,h3,h4,h5,h6,blockquote,figcaption,caption,label,a){overflow-wrap:anywhere}:where(td,th){overflow-wrap:break-word}img,svg,video,canvas{max-width:100%}:where(img,video){height:auto}pre{max-width:100%;overflow-x:auto}:where(table){max-width:100%}}@layer tp.reset{:root{background:var(--background);color:var(--foreground)}body{background:var(--background);color:var(--foreground);padding-bottom:var(--safe-bottom)}}@layer tp.tokens{:root{color-scheme:light dark;--background:light-dark(#faf6ee,#1c1b18);--foreground:light-dark(#26352e,#ece6d8);--card:light-dark(#fffdf8,#24231f);--card-foreground:light-dark(#26352e,#ece6d8);--popover:light-dark(#fffdf8,#24231f);--popover-foreground:light-dark(#26352e,#ece6d8);--muted:light-dark(#e9ecdf,#2e2c27);--muted-foreground:light-dark(#536447,#b5b09f);--secondary:light-dark(#e9ecdf,#2e2c27);--secondary-foreground:light-dark(#26352e,#ece6d8);--border:light-dark(#d8d7c9,#3d3a33);--border-subtle:light-dark(#e9e6db,#2c2a25);--border-strong:light-dark(#b9b7a4,#57534a);--input:light-dark(#b9b7a4,#57534a);--code-background:light-dark(#e9ecdf,#2a2924);--code-foreground:light-dark(#26352e,#ece6d8);--heading:light-dark(#26352e,#ece6d8);--text:light-dark(#26352e,#ece6d8);--surface:light-dark(#e9ecdf,#2e2c27);--destructive:light-dark(#b03e2b,#e77a66);--destructive-surface:light-dark(#f4e0d6,#3f2c26);--warning:light-dark(#8a5d00,#d6a046);--warning-surface:light-dark(#efe5d5,#3c3323);--success:light-dark(#4f6a2a,#a3b86c);--success-surface:light-dark(#e4e4d5,#343628);--info:light-dark(#3d698c,#78a3c9);--info-surface:light-dark(#e2e5e3,#2d3337);--primary:light-dark(#536447,#9cb08a);--primary-foreground:light-dark(#ffffff,#172408);--primary-edge:light-dark(#536447,#9cb08a);--primary-ink:light-dark(#536447,#9cb08a);--accent:light-dark(#e1e0d5,#33352c);--accent-foreground:light-dark(#536447,#9cb08a);--accent-surface:light-dark(#eceae0,#292a24);--accent-border:light-dark(#b7bcab,#515948);--ring:light-dark(#536447,#9cb08a);--radius:10px;--line:solid}:root{--primary-hover:color-mix(in oklab,var(--primary) 86%,var(--foreground));--primary-hover-ink:color-mix(in oklab,var(--primary-ink) 78%,var(--foreground));--accent-hover:color-mix(in oklab,var(--accent) 82%,var(--primary))}}@layer tp.density{:root{--tap:32px;--gutter:16px;--space:1rem;--measure:68ch;--safe-bottom:calc(64px + env(safe-area-inset-bottom,0px))}@media (max-width:480px){:root{--gutter:16px;--measure:100%}}@media (min-width:481px) and (max-width:700px){:root{--gutter:20px}}@media (min-width:701px){:root{--gutter:32px;--space:1.125rem}}@media (max-height:480px){:root{--space:0.75rem;--gutter:16px}}@media (pointer:coarse){:root{--tap:44px}input,select,textarea{font-size:max(16px,1em)}}}@layer tp.base{:root{--font-serif:\"Iowan Old Style\",\"Palatino Linotype\",Palatino,\"Book Antiqua\",Georgia,serif;--font-sans:system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",Arial,sans-serif;--font-heading:var(--font-serif);--font-mono:ui-monospace,\"SF Mono\",Menlo,Consolas,monospace;--heading-weight:600;--leading:1.6}body{font-family:var(--font-sans);line-height:var(--leading)}:where(h1,h2,h3,h4,h5,h6){font-family:var(--font-heading);font-weight:var(--heading-weight);line-height:1.2;color:var(--heading);text-wrap:balance}:where(code,kbd,samp,pre){font-family:var(--font-mono);font-size:0.9em}:where(a){color:var(--primary-ink);text-underline-offset:0.18em}:where(a:hover){color:var(--primary-hover-ink)}:where(:focus-visible){outline:2px solid var(--ring);outline-offset:2px}:where(button,input,select,textarea){font:inherit}}@layer tp.base{@media print{:root{color-scheme:light}:root,body{background:#fff;color:#000}body{padding:0}:where(a){color:inherit}pre{white-space:pre-wrap;overflow:visible}[data-slot=\"kbd-hint\"]{display:none}}}@layer tp.blocks{:where([data-slot=\"stat-strip\"]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr));gap:1px;margin-block:var(--space);overflow:hidden;background:var(--border);border:1px var(--line) var(--border);border-radius:var(--radius)}:where([data-slot=\"stat\"]){display:grid;align-content:start;gap:0.2rem;padding:0.85rem 1rem;background:var(--card);color:var(--card-foreground)}:where([data-slot=\"stat-label\"]){font-size:0.8125rem;color:var(--muted-foreground)}:where([data-slot=\"stat-value\"]){font-size:clamp(1.35rem,1.05rem + 1.4vw,1.9rem);font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--heading)}:where([data-slot=\"stat-delta\"]){justify-self:start;display:inline-flex;align-items:center;gap:0.25em;padding:0 0.5em;font-size:0.8125rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted-foreground);background:var(--muted);border-radius:999px}:where([data-slot=\"stat-delta\"][data-trend=\"up\"])::before{content:\"\\25B2\";font-size:0.7em}:where([data-slot=\"stat-delta\"][data-trend=\"down\"])::before{content:\"\\25BC\";font-size:0.7em}:where([data-slot=\"stat-delta\"][data-variant=\"success\"]){color:var(--success);background:var(--success-surface)}:where([data-slot=\"stat-delta\"][data-variant=\"warning\"]){color:var(--warning);background:var(--warning-surface)}:where([data-slot=\"stat-delta\"][data-variant=\"destructive\"]){color:var(--destructive);background:var(--destructive-surface)}}</style></head><body><main><div data-slot=\"stat-strip\"><div data-slot=\"stat\"></div></div></main></body></html>",
+      "html": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"tailplan-ui\" content=\"1\"><title>x</title><meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#faf6ee\" data-tailplan-ui><meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#1c1b18\" data-tailplan-ui><style id=\"tp-ui\" data-tailplan-ui=\"1.0.0\">@layer tp.reset,tp.tokens,tp.pack,tp.density,tp.base,tp.primitives,tp.blocks,tp.layouts,tp.wireframes,tp.print;@layer tp.reset{:root{--font-serif:\"Iowan Old Style\",\"Palatino Linotype\",Palatino,\"Book Antiqua\",Georgia,serif;--font-sans:system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",Arial,sans-serif;--font-body:var(--font-sans);--font-heading:var(--font-serif);--font-mono:ui-monospace,\"SF Mono\",Menlo,Consolas,monospace;--heading-weight:600;--leading:1.6}*,*::before,*::after{box-sizing:border-box}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{margin:0}:where(p,li,dd,dt,h1,h2,h3,h4,h5,h6,blockquote,figcaption,caption,label,a){overflow-wrap:anywhere}:where(td,th){overflow-wrap:break-word}img,svg,video,canvas{max-width:100%}:where(img,video){height:auto}pre{max-width:100%;overflow-x:auto}:where(table){max-width:100%}}@layer tp.reset{:root{background:var(--background);color:var(--foreground)}body{background:var(--background);color:var(--foreground);padding-bottom:var(--safe-bottom)}}@layer tp.tokens{:root{color-scheme:light dark;--background:light-dark(#faf6ee,#1c1b18);--foreground:light-dark(#26352e,#ece6d8);--card:light-dark(#fffdf8,#24231f);--card-foreground:light-dark(#26352e,#ece6d8);--popover:light-dark(#fffdf8,#24231f);--popover-foreground:light-dark(#26352e,#ece6d8);--muted:light-dark(#e9ecdf,#2e2c27);--muted-foreground:light-dark(#536447,#b5b09f);--secondary:light-dark(#e9ecdf,#2e2c27);--secondary-foreground:light-dark(#26352e,#ece6d8);--border:light-dark(#d8d7c9,#3d3a33);--border-subtle:light-dark(#e9e6db,#2c2a25);--border-strong:light-dark(#b9b7a4,#57534a);--input:light-dark(#b9b7a4,#57534a);--code-background:light-dark(#e9ecdf,#2a2924);--code-foreground:light-dark(#26352e,#ece6d8);--heading:light-dark(#26352e,#ece6d8);--text:light-dark(#26352e,#ece6d8);--surface:light-dark(#e9ecdf,#2e2c27);--destructive:light-dark(#b03e2b,#e77a66);--destructive-surface:light-dark(#f4e0d6,#3f2c26);--warning:light-dark(#8a5d00,#d6a046);--warning-surface:light-dark(#efe5d5,#3c3323);--success:light-dark(#4f6a2a,#a3b86c);--success-surface:light-dark(#e4e4d5,#343628);--info:light-dark(#3d698c,#78a3c9);--info-surface:light-dark(#e2e5e3,#2d3337);--primary:light-dark(#536447,#9cb08a);--primary-foreground:light-dark(#ffffff,#172408);--primary-edge:light-dark(#536447,#9cb08a);--primary-ink:light-dark(#536447,#9cb08a);--accent:light-dark(#e1e0d5,#33352c);--accent-foreground:light-dark(#536447,#9cb08a);--accent-surface:light-dark(#eceae0,#292a24);--accent-border:light-dark(#b7bcab,#515948);--ring:light-dark(#536447,#9cb08a);--radius:10px;--line:solid}:root{--primary-hover:color-mix(in oklab,var(--primary) 86%,var(--foreground));--primary-hover-ink:color-mix(in oklab,var(--primary-ink) 78%,var(--foreground));--accent-hover:color-mix(in oklab,var(--accent) 82%,var(--primary))}}@layer tp.density{:root{--tap:32px;--gutter:16px;--space:var(--pack-space-base,1rem);--measure:var(--pack-measure,68ch);--safe-bottom:calc(64px + env(safe-area-inset-bottom,0px))}@media (max-width:480px){:root{--gutter:16px;--measure:100%}}@media (min-width:481px) and (max-width:700px){:root{--gutter:20px}}@media (min-width:701px){:root{--gutter:32px;--space:calc(var(--pack-space-base,1rem) * 1.125)}}@media (max-height:480px){:root{--space:calc(var(--pack-space-base,1rem) * 0.75);--gutter:16px}}@media (pointer:coarse){:root{--tap:44px}input,select,textarea{font-size:max(16px,1em)}}}@layer tp.base{body{font-family:var(--font-body,var(--font-sans));line-height:var(--leading,1.6)}:where(h1,h2,h3,h4,h5,h6){font-family:var(--font-heading);font-weight:var(--heading-weight,600);line-height:var(--heading-leading,1.2);color:var(--heading);text-wrap:balance}:where(code,kbd,samp,pre){font-family:var(--font-mono);font-size:0.9em}:where(a){color:var(--primary-ink);text-underline-offset:0.18em}:where(a:hover){color:var(--primary-hover-ink)}:where(:focus-visible){outline:2px solid var(--ring);outline-offset:2px}:where(button,input,select,textarea){font:inherit}}@layer tp.blocks{:where([data-slot=\"stat-strip\"]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr));gap:1px;margin-block:var(--space);overflow:hidden;background:var(--border);border:1px var(--line) var(--border);border-radius:var(--radius)}:where([data-slot=\"stat\"]){display:grid;align-content:start;gap:0.2rem;padding:0.85rem 1rem;background:var(--card);color:var(--card-foreground)}:where([data-slot=\"stat-label\"]){font-size:0.8125rem;color:var(--muted-foreground)}:where([data-slot=\"stat-value\"]){font-size:clamp(1.35rem,1.05rem + 1.4vw,1.9rem);font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--heading)}:where([data-slot=\"stat-delta\"]){justify-self:start;display:inline-flex;align-items:center;gap:0.25em;padding:0 0.5em;font-size:0.8125rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted-foreground);background:var(--muted);border-radius:999px}:where([data-slot=\"stat-delta\"][data-trend=\"up\"])::before{content:\"\\25B2\";font-size:0.7em}:where([data-slot=\"stat-delta\"][data-trend=\"down\"])::before{content:\"\\25BC\";font-size:0.7em}:where([data-slot=\"stat-delta\"][data-variant=\"success\"]){color:var(--success);background:var(--success-surface)}:where([data-slot=\"stat-delta\"][data-variant=\"warning\"]){color:var(--warning);background:var(--warning-surface)}:where([data-slot=\"stat-delta\"][data-variant=\"destructive\"]){color:var(--destructive);background:var(--destructive-surface)}}@layer tp.print{@media print{:root{color-scheme:light}:root,body{background:#fff;color:#000}body{padding:0}:where(a){color:inherit}pre{white-space:pre-wrap;overflow:visible}[data-slot=\"kbd-hint\"]{display:none}:where(nav,aside,header,[data-slot=\"toc\"],[data-slot=\"rail\"]){position:static;max-height:none;overflow:visible}}}</style></head><body><main><div data-slot=\"stat-strip\"><div data-slot=\"stat\"></div></div></main></body></html>",
       "optedIn": true,
       "bundled": true,
       "slotCount": 2,
@@ -517,17 +517,30 @@
         "chunk": "button",
         "summary": "Action button or link. Touch targets reach 44px.",
         "subslots": [],
-        "variants": ["primary", "secondary", "outline", "ghost", "destructive"],
+        "variants": [
+          "primary",
+          "secondary",
+          "outline",
+          "ghost",
+          "destructive"
+        ],
         "markup": "<button data-slot=\"button\" data-variant=\"primary\" type=\"button\">Save</button>",
         "zeroJs": true,
-        "sizes": ["sm", "md", "lg", "icon"]
+        "sizes": [
+          "sm",
+          "md",
+          "lg",
+          "icon"
+        ]
       },
       {
         "slot": "badge",
         "category": "primitives",
         "chunk": "badge",
         "summary": "Small status label. The chip slot is an alias.",
-        "subslots": ["chip"],
+        "subslots": [
+          "chip"
+        ],
         "variants": [
           "default",
           "secondary",
@@ -545,7 +558,9 @@
         "category": "primitives",
         "chunk": "kbd-keys",
         "summary": "Key cap and a shortcut hint. The hint hides on touch screens.",
-        "subslots": ["kbd-hint"],
+        "subslots": [
+          "kbd-hint"
+        ],
         "variants": [],
         "markup": "<kbd data-slot=\"kbd\">Ctrl</kbd> <span data-slot=\"kbd-hint\">Press ?</span>",
         "zeroJs": true
@@ -572,8 +587,16 @@
         "category": "primitives",
         "chunk": "callout",
         "summary": "Inline note with a tone and an edge.",
-        "subslots": ["callout-title"],
-        "variants": ["info", "warning", "success", "destructive", "note"],
+        "subslots": [
+          "callout-title"
+        ],
+        "variants": [
+          "info",
+          "warning",
+          "success",
+          "destructive",
+          "note"
+        ],
         "markup": "<aside data-slot=\"callout\" data-variant=\"warning\"><strong data-slot=\"callout-title\">Heads up</strong><p>Check the rollout order.</p></aside>",
         "zeroJs": true
       },
@@ -582,7 +605,10 @@
         "category": "primitives",
         "chunk": "input",
         "summary": "Text input and an input group. Text stays at 16px on touch screens.",
-        "subslots": ["input-group", "input-addon"],
+        "subslots": [
+          "input-group",
+          "input-addon"
+        ],
         "variants": [],
         "markup": "<input data-slot=\"input\" type=\"text\" placeholder=\"Search\">",
         "zeroJs": true
@@ -592,7 +618,9 @@
         "category": "primitives",
         "chunk": "select",
         "summary": "Native select and textarea.",
-        "subslots": ["textarea"],
+        "subslots": [
+          "textarea"
+        ],
         "variants": [],
         "markup": "<select data-slot=\"select\" aria-label=\"Theme\"><option>Auto</option><option>Dark</option></select>",
         "zeroJs": true
@@ -602,7 +630,9 @@
         "category": "primitives",
         "chunk": "checkbox",
         "summary": "Checkbox and switch from native checkbox inputs. No form element.",
-        "subslots": ["switch"],
+        "subslots": [
+          "switch"
+        ],
         "variants": [],
         "markup": "<label><input data-slot=\"switch\" type=\"checkbox\" role=\"switch\"> Dark mode</label>",
         "zeroJs": true
@@ -622,7 +652,11 @@
         "category": "primitives",
         "chunk": "tabs",
         "summary": "Tabs from radio inputs. Tab N shows panel N. Up to six tabs.",
-        "subslots": ["tab-list", "tab", "tab-panel"],
+        "subslots": [
+          "tab-list",
+          "tab",
+          "tab-panel"
+        ],
         "variants": [],
         "markup": "<div data-slot=\"tabs\"><div data-slot=\"tab-list\" role=\"tablist\"><label data-slot=\"tab\"><input type=\"radio\" name=\"t\" checked><span>One</span></label><label data-slot=\"tab\"><input type=\"radio\" name=\"t\"><span>Two</span></label></div><div data-slot=\"tab-panel\">First</div><div data-slot=\"tab-panel\">Second</div></div>",
         "zeroJs": true
@@ -632,7 +666,9 @@
         "category": "primitives",
         "chunk": "disclosure",
         "summary": "Details element with a smooth marker. Give details a shared name for an accordion.",
-        "subslots": ["accordion"],
+        "subslots": [
+          "accordion"
+        ],
         "variants": [],
         "markup": "<details data-slot=\"disclosure\"><summary>More</summary><p>Hidden text.</p></details>",
         "zeroJs": true
@@ -652,7 +688,13 @@
         "category": "primitives",
         "chunk": "dialog",
         "summary": "Modal dialog and sheet. A sheet is a bottom sheet on narrow screens and a right drawer on wide ones.",
-        "subslots": ["sheet", "dialog-header", "dialog-title", "dialog-body", "dialog-footer"],
+        "subslots": [
+          "sheet",
+          "dialog-header",
+          "dialog-title",
+          "dialog-body",
+          "dialog-footer"
+        ],
         "variants": [],
         "markup": "<button data-slot=\"button\" commandfor=\"dlg\" command=\"show-modal\" type=\"button\">Open</button><dialog id=\"dlg\" data-slot=\"dialog\" closedby=\"any\"><div data-slot=\"dialog-body\">Text<button data-slot=\"button\" commandfor=\"dlg\" command=\"close\" type=\"button\">Close</button></div></dialog>",
         "zeroJs": true
@@ -662,7 +704,9 @@
         "category": "primitives",
         "chunk": "table",
         "summary": "Table with tabular numbers. Cells with data-label stack into cards at 700px and below.",
-        "subslots": ["table-wrap"],
+        "subslots": [
+          "table-wrap"
+        ],
         "variants": [],
         "markup": "<table data-slot=\"table\"><thead><tr><th>Name</th><th>Count</th></tr></thead><tbody><tr><td data-label=\"Name\">Alpha</td><td data-label=\"Count\">12</td></tr></tbody></table>",
         "zeroJs": true
@@ -672,7 +716,9 @@
         "category": "primitives",
         "chunk": "code",
         "summary": "Inline code, a code block, and a key-value list.",
-        "subslots": ["kv"],
+        "subslots": [
+          "kv"
+        ],
         "variants": [],
         "markup": "<pre data-slot=\"code\"><code>python3 -m tailplan_ui bundle plan.html</code></pre>",
         "zeroJs": true
@@ -682,7 +728,10 @@
         "category": "primitives",
         "chunk": "separator",
         "summary": "Rule, progress bar, and loading skeleton.",
-        "subslots": ["progress", "skeleton"],
+        "subslots": [
+          "progress",
+          "skeleton"
+        ],
         "variants": [],
         "markup": "<hr data-slot=\"separator\"><progress data-slot=\"progress\" value=\"40\" max=\"100\"></progress>",
         "zeroJs": true
@@ -703,7 +752,10 @@
         "chunk": "cite",
         "summary": "Numbered source citation that links to a source.",
         "subslots": [],
-        "variants": ["default", "chip"],
+        "variants": [
+          "default",
+          "chip"
+        ],
         "markup": "<a data-slot=\"cite\" href=\"#src-1\">1</a>",
         "zeroJs": true
       },
@@ -712,8 +764,20 @@
         "category": "blocks",
         "chunk": "doc-header",
         "summary": "Page header with eyebrow, title, subtitle, meta strip, and status.",
-        "subslots": ["doc-eyebrow", "doc-title", "doc-subtitle", "doc-meta", "doc-status"],
-        "variants": ["default", "success", "warning", "destructive", "info"],
+        "subslots": [
+          "doc-eyebrow",
+          "doc-title",
+          "doc-subtitle",
+          "doc-meta",
+          "doc-status"
+        ],
+        "variants": [
+          "default",
+          "success",
+          "warning",
+          "destructive",
+          "info"
+        ],
         "markup": "<header data-slot=\"doc-header\"><p data-slot=\"doc-eyebrow\">Plan</p><h1 data-slot=\"doc-title\">Rollout</h1><p data-slot=\"doc-subtitle\">Three waves.</p><ul data-slot=\"doc-meta\"><li>Nov 25</li></ul></header>",
         "zeroJs": true
       },
@@ -722,8 +786,17 @@
         "category": "blocks",
         "chunk": "verdict",
         "summary": "Highlighted recommendation banner.",
-        "subslots": ["verdict-label", "verdict-title", "verdict-body"],
-        "variants": ["default", "caution", "blocked", "success"],
+        "subslots": [
+          "verdict-label",
+          "verdict-title",
+          "verdict-body"
+        ],
+        "variants": [
+          "default",
+          "caution",
+          "blocked",
+          "success"
+        ],
         "markup": "<section data-slot=\"verdict\"><span data-slot=\"verdict-label\">Verdict</span><h2 data-slot=\"verdict-title\">Ship wave 1</h2><p data-slot=\"verdict-body\">Risk is low.</p></section>",
         "zeroJs": true
       },
@@ -732,7 +805,12 @@
         "category": "blocks",
         "chunk": "stat-strip",
         "summary": "Auto-fit row of key numbers with delta chips.",
-        "subslots": ["stat", "stat-label", "stat-value", "stat-delta"],
+        "subslots": [
+          "stat",
+          "stat-label",
+          "stat-value",
+          "stat-delta"
+        ],
         "variants": [],
         "markup": "<div data-slot=\"stat-strip\"><div data-slot=\"stat\"><span data-slot=\"stat-label\">Pages</span><span data-slot=\"stat-value\">42</span><span data-slot=\"stat-delta\" data-trend=\"up\" data-variant=\"success\">+3</span></div></div>",
         "zeroJs": true
@@ -742,7 +820,12 @@
         "category": "blocks",
         "chunk": "option-grid",
         "summary": "Comparison cards. Mark one option with data-recommended.",
-        "subslots": ["option", "option-tag", "option-title", "option-body"],
+        "subslots": [
+          "option",
+          "option-tag",
+          "option-title",
+          "option-body"
+        ],
         "variants": [],
         "markup": "<ul data-slot=\"option-grid\"><li data-slot=\"option\" data-recommended><span data-slot=\"option-tag\">Pick</span><h3 data-slot=\"option-title\">Option A</h3><p data-slot=\"option-body\">Fast.</p></li></ul>",
         "zeroJs": true
@@ -762,7 +845,12 @@
         "category": "blocks",
         "chunk": "wave-flow",
         "summary": "Staged rollout. A rail on narrow screens and columns from 701px.",
-        "subslots": ["wave", "wave-label", "wave-title", "wave-body"],
+        "subslots": [
+          "wave",
+          "wave-label",
+          "wave-title",
+          "wave-body"
+        ],
         "variants": [],
         "markup": "<ol data-slot=\"wave-flow\"><li data-slot=\"wave\" data-state=\"active\"><span data-slot=\"wave-label\">Wave 1</span><strong data-slot=\"wave-title\">Foundation</strong><p data-slot=\"wave-body\">Tokens.</p></li></ol>",
         "zeroJs": true
@@ -772,7 +860,12 @@
         "category": "blocks",
         "chunk": "tier-map",
         "summary": "Layered architecture map.",
-        "subslots": ["tier", "tier-label", "tier-items", "tier-item"],
+        "subslots": [
+          "tier",
+          "tier-label",
+          "tier-items",
+          "tier-item"
+        ],
         "variants": [],
         "markup": "<div data-slot=\"tier-map\"><section data-slot=\"tier\"><h3 data-slot=\"tier-label\">Edge</h3><ul data-slot=\"tier-items\"><li data-slot=\"tier-item\">Proxy</li></ul></section></div>",
         "zeroJs": true
@@ -782,7 +875,13 @@
         "category": "blocks",
         "chunk": "chart",
         "summary": "Chart figure with legend, caption, and a linked source. Series use chart colors 1 to 8.",
-        "subslots": ["chart-title", "chart-legend", "legend-item", "chart-caption", "chart-source"],
+        "subslots": [
+          "chart-title",
+          "chart-legend",
+          "legend-item",
+          "chart-caption",
+          "chart-source"
+        ],
         "variants": [],
         "markup": "<figure data-slot=\"chart\"><p data-slot=\"chart-title\">Pages</p><svg viewBox=\"0 0 100 40\" role=\"img\" aria-label=\"Bar\"><rect data-series=\"1\" x=\"10\" y=\"10\" width=\"20\" height=\"30\"/></svg><figcaption data-slot=\"chart-caption\">Source: <a data-slot=\"chart-source\" href=\"#src-1\">report</a></figcaption></figure>",
         "zeroJs": true
@@ -831,7 +930,12 @@
         "category": "blocks",
         "chunk": "spec",
         "summary": "Technical spec grid of terms and values.",
-        "subslots": ["spec-row", "spec-term", "spec-value", "spec-note"],
+        "subslots": [
+          "spec-row",
+          "spec-term",
+          "spec-value",
+          "spec-note"
+        ],
         "variants": [],
         "markup": "<dl data-slot=\"spec\"><div data-slot=\"spec-row\"><dt data-slot=\"spec-term\">Port</dt><dd data-slot=\"spec-value\" data-mono>8080</dd></div></dl>",
         "zeroJs": true
@@ -868,7 +972,7 @@
           "ipad",
           "browser"
         ],
-        "markup": "<div data-slot=\"device-frame\" data-device=\"duo-folded\"><div data-slot=\"device-screen\">\u2026</div></div>",
+        "markup": "<div data-slot=\"device-frame\" data-device=\"duo-folded\"><div data-slot=\"device-screen\">…</div></div>",
         "zeroJs": true
       },
       {
@@ -878,77 +982,77 @@
         "summary": "Screen of a device frame. It is the size container named screen.",
         "subslots": [],
         "variants": [],
-        "markup": "<div data-slot=\"device-screen\"><div data-slot=\"app-shell\">\u2026</div></div>",
+        "markup": "<div data-slot=\"device-screen\"><div data-slot=\"app-shell\">…</div></div>",
         "zeroJs": true
       },
       {
         "slot": "duo-folded",
         "category": "wireframes",
         "chunk": "device-frame",
-        "summary": "Alias frame, 382\u00d7580. Same as device-frame with data-device=duo-folded.",
+        "summary": "Alias frame, 382×580. Same as device-frame with data-device=duo-folded.",
         "subslots": [],
         "variants": [],
-        "markup": "<div data-slot=\"duo-folded\"><div data-slot=\"device-screen\">\u2026</div></div>",
+        "markup": "<div data-slot=\"duo-folded\"><div data-slot=\"device-screen\">…</div></div>",
         "zeroJs": true
       },
       {
         "slot": "duo-landscape",
         "category": "wireframes",
         "chunk": "device-frame",
-        "summary": "Alias frame, 594\u00d7368. Same as device-frame with data-device=duo-landscape.",
+        "summary": "Alias frame, 594×368. Same as device-frame with data-device=duo-landscape.",
         "subslots": [],
         "variants": [],
-        "markup": "<div data-slot=\"duo-landscape\"><div data-slot=\"device-screen\">\u2026</div></div>",
+        "markup": "<div data-slot=\"duo-landscape\"><div data-slot=\"device-screen\">…</div></div>",
         "zeroJs": true
       },
       {
         "slot": "duo-unfolded",
         "category": "wireframes",
         "chunk": "device-frame",
-        "summary": "Alias frame, 669\u00d7867. Same as device-frame with data-device=duo-unfolded.",
+        "summary": "Alias frame, 669×867. Same as device-frame with data-device=duo-unfolded.",
         "subslots": [],
         "variants": [],
-        "markup": "<div data-slot=\"duo-unfolded\"><div data-slot=\"device-screen\">\u2026</div></div>",
+        "markup": "<div data-slot=\"duo-unfolded\"><div data-slot=\"device-screen\">…</div></div>",
         "zeroJs": true
       },
       {
         "slot": "duo-wide",
         "category": "wireframes",
         "chunk": "device-frame",
-        "summary": "Alias frame, 951\u00d7585. Same as device-frame with data-device=duo-wide.",
+        "summary": "Alias frame, 951×585. Same as device-frame with data-device=duo-wide.",
         "subslots": [],
         "variants": [],
-        "markup": "<div data-slot=\"duo-wide\"><div data-slot=\"device-screen\">\u2026</div></div>",
+        "markup": "<div data-slot=\"duo-wide\"><div data-slot=\"device-screen\">…</div></div>",
         "zeroJs": true
       },
       {
         "slot": "iphone",
         "category": "wireframes",
         "chunk": "device-frame",
-        "summary": "Alias frame, 390\u00d7844. Same as device-frame with data-device=iphone.",
+        "summary": "Alias frame, 390×844. Same as device-frame with data-device=iphone.",
         "subslots": [],
         "variants": [],
-        "markup": "<div data-slot=\"iphone\"><div data-slot=\"device-screen\">\u2026</div></div>",
+        "markup": "<div data-slot=\"iphone\"><div data-slot=\"device-screen\">…</div></div>",
         "zeroJs": true
       },
       {
         "slot": "ipad",
         "category": "wireframes",
         "chunk": "device-frame",
-        "summary": "Alias frame, 768\u00d71024. Same as device-frame with data-device=ipad.",
+        "summary": "Alias frame, 768×1024. Same as device-frame with data-device=ipad.",
         "subslots": [],
         "variants": [],
-        "markup": "<div data-slot=\"ipad\"><div data-slot=\"device-screen\">\u2026</div></div>",
+        "markup": "<div data-slot=\"ipad\"><div data-slot=\"device-screen\">…</div></div>",
         "zeroJs": true
       },
       {
         "slot": "browser",
         "category": "wireframes",
         "chunk": "device-frame",
-        "summary": "Alias frame, 1280\u00d7800. Same as device-frame with data-device=browser.",
+        "summary": "Alias frame, 1280×800. Same as device-frame with data-device=browser.",
         "subslots": [],
         "variants": [],
-        "markup": "<div data-slot=\"browser\"><div data-slot=\"device-screen\">\u2026</div></div>",
+        "markup": "<div data-slot=\"browser\"><div data-slot=\"device-screen\">…</div></div>",
         "zeroJs": true
       },
       {
@@ -1018,7 +1122,7 @@
         "summary": "App layout. One column with tab-bar on a narrow screen, sidebar from 620px of screen width.",
         "subslots": [],
         "variants": [],
-        "markup": "<div data-slot=\"app-shell\"><header data-slot=\"app-bar\">\u2026</header><nav data-slot=\"sidebar\">\u2026</nav><div data-part=\"body\">\u2026</div><nav data-slot=\"tab-bar\">\u2026</nav></div>",
+        "markup": "<div data-slot=\"app-shell\"><header data-slot=\"app-bar\">…</header><nav data-slot=\"sidebar\">…</nav><div data-part=\"body\">…</div><nav data-slot=\"tab-bar\">…</nav></div>",
         "zeroJs": true
       },
       {
@@ -1028,7 +1132,7 @@
         "summary": "Top bar with a title and action buttons.",
         "subslots": [],
         "variants": [],
-        "markup": "<header data-slot=\"app-bar\"><button type=\"button\" data-part=\"action\" aria-label=\"Back\">\u2039</button><span data-part=\"title\">Inbox</span></header>",
+        "markup": "<header data-slot=\"app-bar\"><button type=\"button\" data-part=\"action\" aria-label=\"Back\">‹</button><span data-part=\"title\">Inbox</span></header>",
         "zeroJs": true
       },
       {
@@ -1138,7 +1242,7 @@
         "summary": "Zero-JS stage. Radios with data-ctl=fidelity|mode|viewport|view and a value set the state. Put data-ui-theme=wire|graphite islands inside data-part=preview.",
         "subslots": [],
         "variants": [],
-        "markup": "<div data-slot=\"mockup-stage\"><div data-part=\"controls\"><div data-part=\"group\"><span data-part=\"seg\"><label><input type=\"radio\" name=\"s-fidelity\" data-ctl=\"fidelity\" value=\"wire\" checked>Wire</label><label><input type=\"radio\" name=\"s-fidelity\" data-ctl=\"fidelity\" value=\"graphite\">Hi-fi</label></span></div><div data-part=\"group\"><span data-part=\"seg\"><label><input type=\"radio\" name=\"s-view\" data-ctl=\"view\" value=\"side\" checked>Side by side</label><label><input type=\"radio\" name=\"s-view\" data-ctl=\"view\" value=\"before\">Before</label></span></div></div><div data-part=\"preview\"><div data-part=\"panes\"><div data-part=\"pane\" data-pane=\"before\"><div data-ui-theme=\"wire\">\u2026</div><div data-ui-theme=\"graphite\">\u2026</div></div><div data-part=\"pane\" data-pane=\"after\"><div data-ui-theme=\"wire\">\u2026</div><div data-ui-theme=\"graphite\">\u2026</div></div></div></div></div>",
+        "markup": "<div data-slot=\"mockup-stage\"><div data-part=\"controls\"><div data-part=\"group\"><span data-part=\"seg\"><label><input type=\"radio\" name=\"s-fidelity\" data-ctl=\"fidelity\" value=\"wire\" checked>Wire</label><label><input type=\"radio\" name=\"s-fidelity\" data-ctl=\"fidelity\" value=\"graphite\">Hi-fi</label></span></div><div data-part=\"group\"><span data-part=\"seg\"><label><input type=\"radio\" name=\"s-view\" data-ctl=\"view\" value=\"side\" checked>Side by side</label><label><input type=\"radio\" name=\"s-view\" data-ctl=\"view\" value=\"before\">Before</label></span></div></div><div data-part=\"preview\"><div data-part=\"panes\"><div data-part=\"pane\" data-pane=\"before\"><div data-ui-theme=\"wire\">…</div><div data-ui-theme=\"graphite\">…</div></div><div data-part=\"pane\" data-pane=\"after\"><div data-ui-theme=\"wire\">…</div><div data-ui-theme=\"graphite\">…</div></div></div></div></div>",
         "zeroJs": true
       }
     ],
@@ -1181,7 +1285,16 @@
       "warm-editorial",
       "wire"
     ],
-    "surfaces": ["ink", "oled", "paper", "sand", "slate", "stone", "wire", "zinc"],
+    "surfaces": [
+      "ink",
+      "oled",
+      "paper",
+      "sand",
+      "slate",
+      "stone",
+      "wire",
+      "zinc"
+    ],
     "accents": [
       "amber",
       "cobalt",
@@ -1198,7 +1311,14 @@
       "teal",
       "violet"
     ],
-    "viz": ["blue-amber", "editorial", "monochrome", "okabe-ito", "tol-bright", "tol-muted"]
+    "viz": [
+      "blue-amber",
+      "editorial",
+      "monochrome",
+      "okabe-ito",
+      "tol-bright",
+      "tol-muted"
+    ]
   },
   "knownSlots": [
     "accordion",
@@ -1336,6 +1456,7 @@
     "verdict-body",
     "verdict-label",
     "verdict-title",
+    "viz",
     "wave",
     "wave-body",
     "wave-flow",
@@ -1371,59 +1492,89 @@
   ],
   "iconSpriteAll": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"0\" height=\"0\" aria-hidden=\"true\" hidden=\"\" style=\"display:none\"><symbol id=\"tp-icon-check\" viewBox=\"0 0 24 24\"><path d=\"M20 6 9 17l-5-5\"/></symbol><symbol id=\"tp-icon-x\" viewBox=\"0 0 24 24\"><path d=\"M18 6 6 18M6 6l12 12\"/></symbol><symbol id=\"tp-icon-alert\" viewBox=\"0 0 24 24\"><path d=\"M12 3.5 21 19.5H3z\"/><path d=\"M12 10v4M12 17h.01\"/></symbol><symbol id=\"tp-icon-info\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 11v5M12 8h.01\"/></symbol><symbol id=\"tp-icon-chevron-down\" viewBox=\"0 0 24 24\"><path d=\"m6 9 6 6 6-6\"/></symbol><symbol id=\"tp-icon-chevron-right\" viewBox=\"0 0 24 24\"><path d=\"m9 6 6 6-6 6\"/></symbol><symbol id=\"tp-icon-arrow-right\" viewBox=\"0 0 24 24\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></symbol><symbol id=\"tp-icon-external-link\" viewBox=\"0 0 24 24\"><path d=\"M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5\"/></symbol><symbol id=\"tp-icon-copy\" viewBox=\"0 0 24 24\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V6a1 1 0 0 1 1-1h9\"/></symbol><symbol id=\"tp-icon-search\" viewBox=\"0 0 24 24\"><circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"m16 16 4.5 4.5\"/></symbol><symbol id=\"tp-icon-filter\" viewBox=\"0 0 24 24\"><path d=\"M3 5h18l-7 8v6l-4 2v-8z\"/></symbol><symbol id=\"tp-icon-sliders\" viewBox=\"0 0 24 24\"><path d=\"M4 8h16M9 5v6M4 16h16M15 13v6\"/></symbol><symbol id=\"tp-icon-sun\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/></symbol><symbol id=\"tp-icon-moon\" viewBox=\"0 0 24 24\"><path d=\"M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z\"/></symbol><symbol id=\"tp-icon-monitor\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M8 20h8M12 16v4\"/></symbol><symbol id=\"tp-icon-smartphone\" viewBox=\"0 0 24 24\"><rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"2\"/><path d=\"M11 18.5h2\"/></symbol><symbol id=\"tp-icon-tablet\" viewBox=\"0 0 24 24\"><rect x=\"5\" y=\"2.5\" width=\"14\" height=\"19\" rx=\"2\"/><path d=\"M11 18.5h2\"/></symbol><symbol id=\"tp-icon-layers\" viewBox=\"0 0 24 24\"><path d=\"M12 3 3 8l9 5 9-5-9-5zM3 13l9 5 9-5\"/></symbol><symbol id=\"tp-icon-palette\" viewBox=\"0 0 24 24\"><path d=\"M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z\"/><path d=\"M7.5 11h.01M10 7.5h.01M14.5 7.5h.01\"/></symbol><symbol id=\"tp-icon-code\" viewBox=\"0 0 24 24\"><path d=\"m8 7-5 5 5 5M16 7l5 5-5 5\"/></symbol><symbol id=\"tp-icon-terminal\" viewBox=\"0 0 24 24\"><path d=\"m4 7 5 5-5 5M12 17h8\"/></symbol><symbol id=\"tp-icon-file-text\" viewBox=\"0 0 24 24\"><path d=\"M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6\"/></symbol><symbol id=\"tp-icon-link\" viewBox=\"0 0 24 24\"><path d=\"M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1\"/></symbol><symbol id=\"tp-icon-sparkles\" viewBox=\"0 0 24 24\"><path d=\"m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z\"/></symbol></svg>",
   "iconSpriteSome": {
-    "names": ["check", "x", "alert", "check"],
+    "names": [
+      "check",
+      "x",
+      "alert",
+      "check"
+    ],
     "sprite": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"0\" height=\"0\" aria-hidden=\"true\" hidden=\"\" style=\"display:none\"><symbol id=\"tp-icon-check\" viewBox=\"0 0 24 24\"><path d=\"M20 6 9 17l-5-5\"/></symbol><symbol id=\"tp-icon-x\" viewBox=\"0 0 24 24\"><path d=\"M18 6 6 18M6 6l12 12\"/></symbol><symbol id=\"tp-icon-alert\" viewBox=\"0 0 24 24\"><path d=\"M12 3.5 21 19.5H3z\"/><path d=\"M12 10v4M12 17h.01\"/></symbol></svg>"
   },
   "difflib": [
     {
       "word": "statt",
       "n": 1,
-      "matches": ["stat"]
+      "matches": [
+        "stat"
+      ]
     },
     {
       "word": "statt",
       "n": 3,
-      "matches": ["stat", "stat-strip", "stat-delta"]
+      "matches": [
+        "stat",
+        "stat-strip",
+        "stat-delta"
+      ]
     },
     {
       "word": "stat-valu",
       "n": 1,
-      "matches": ["stat-value"]
+      "matches": [
+        "stat-value"
+      ]
     },
     {
       "word": "stat-valu",
       "n": 3,
-      "matches": ["stat-value", "stat-label", "stat-delta"]
+      "matches": [
+        "stat-value",
+        "stat-label",
+        "stat-delta"
+      ]
     },
     {
       "word": "carrd",
       "n": 1,
-      "matches": ["card"]
+      "matches": [
+        "card"
+      ]
     },
     {
       "word": "carrd",
       "n": 3,
-      "matches": ["card", "chart"]
+      "matches": [
+        "card",
+        "chart"
+      ]
     },
     {
       "word": "btn",
       "n": 1,
-      "matches": ["button"]
+      "matches": [
+        "button"
+      ]
     },
     {
       "word": "btn",
       "n": 3,
-      "matches": ["button"]
+      "matches": [
+        "button"
+      ]
     },
     {
       "word": "kbdd",
       "n": 1,
-      "matches": ["kbd"]
+      "matches": [
+        "kbd"
+      ]
     },
     {
       "word": "kbdd",
       "n": 3,
-      "matches": ["kbd"]
+      "matches": [
+        "kbd"
+      ]
     },
     {
       "word": "",
@@ -1448,52 +1599,79 @@
     {
       "word": "prose",
       "n": 1,
-      "matches": ["prose"]
+      "matches": [
+        "prose"
+      ]
     },
     {
       "word": "prose",
       "n": 3,
-      "matches": ["prose", "browser", "progress"]
+      "matches": [
+        "prose",
+        "browser",
+        "progress"
+      ]
     },
     {
       "word": "device-scren",
       "n": 1,
-      "matches": ["device-screen"]
+      "matches": [
+        "device-screen"
+      ]
     },
     {
       "word": "device-scren",
       "n": 3,
-      "matches": ["device-screen", "device-frame"]
+      "matches": [
+        "device-screen",
+        "device-frame"
+      ]
     },
     {
       "word": "option",
       "n": 1,
-      "matches": ["option"]
+      "matches": [
+        "option"
+      ]
     },
     {
       "word": "option",
       "n": 3,
-      "matches": ["option", "option-tag", "option-grid"]
+      "matches": [
+        "option",
+        "option-tag",
+        "option-grid"
+      ]
     },
     {
       "word": "stat",
       "n": 1,
-      "matches": ["stat"]
+      "matches": [
+        "stat"
+      ]
     },
     {
       "word": "stat",
       "n": 3,
-      "matches": ["stat"]
+      "matches": [
+        "stat"
+      ]
     },
     {
       "word": "cardd-header",
       "n": 1,
-      "matches": ["card-header"]
+      "matches": [
+        "card-header"
+      ]
     },
     {
       "word": "cardd-header",
       "n": 3,
-      "matches": ["card-header", "doc-header", "dialog-header"]
+      "matches": [
+        "card-header",
+        "doc-header",
+        "dialog-header"
+      ]
     }
   ],
   "validate": {
@@ -1669,10 +1847,10 @@
             "c": true
           }
         ],
-        "z": "\u00e9\u2603\ud83d\ude00\u007f",
+        "z": "é☃😀",
         "m": {},
         "n": [],
-        "k\u00e9": -2,
+        "ké": -2,
         "f": 0.5
       },
       "plain": "{\"a\": [1, 2, {\"b\": null, \"c\": true}], \"z\": \"\\u00e9\\u2603\\ud83d\\ude00\\u007f\", \"m\": {}, \"n\": [], \"k\\u00e9\": -2, \"f\": 0.5}",

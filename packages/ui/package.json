@@ -13,6 +13,7 @@
     "./color/solve": "./src/color/solve.ts",
     "./color/tokens": "./src/color/tokens.ts",
     "./color/validate": "./src/color/validate.ts",
+    "./contract": "./src/contract.ts",
     "./bundler": "./src/bundler.ts",
     "./registry": "./src/registry.ts",
     "./lint": "./src/lint.ts",

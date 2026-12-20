@@ -654,7 +654,49 @@ export class Composer {
     return [kind, ident, pinned, sel];
   }
 
+  private hostAliasRule(): string {
+    const [kind, ident] = this.ctx(ROOT);
+    const style = T.contextStyle(kind, ident);
+    const decls = [
+      "--heading:var(--foreground)",
+      "--text:var(--foreground)",
+      "--surface:var(--muted)",
+      "--code-background:var(--muted)",
+      "--code-foreground:var(--foreground)",
+      "--border-subtle:color-mix(in oklab,var(--border) 50%,var(--background))",
+      "--border-strong:var(--border)",
+      "--primary-ink:var(--primary)",
+      "--primary-edge:var(--primary)",
+      "--accent-surface:color-mix(in oklab,var(--background) 88%,var(--accent))",
+      "--accent-border:color-mix(in oklab,var(--border) 60%,var(--accent))",
+      "--destructive-surface:color-mix(in oklab,var(--background) 88%,var(--destructive))",
+      "--warning:var(--chart-4,var(--primary))",
+      "--warning-surface:color-mix(in oklab,var(--background) 88%,var(--warning))",
+      "--success:var(--chart-2,var(--primary))",
+      "--success-surface:color-mix(in oklab,var(--background) 88%,var(--success))",
+      "--info:var(--chart-1,var(--primary))",
+      "--info-surface:color-mix(in oklab,var(--background) 88%,var(--info))",
+      `--line:${style.line}`,
+    ];
+    if (this.vizNeeded) {
+      decls.push(
+        "--seq-1:color-mix(in oklab,var(--background) 82%,var(--chart-1))",
+        "--seq-2:color-mix(in oklab,var(--background) 64%,var(--chart-1))",
+        "--seq-3:color-mix(in oklab,var(--background) 44%,var(--chart-1))",
+        "--seq-4:color-mix(in oklab,var(--background) 22%,var(--chart-1))",
+        "--seq-5:var(--chart-1)",
+        "--div-1:var(--chart-1)",
+        "--div-2:color-mix(in oklab,var(--background) 48%,var(--chart-1))",
+        "--div-3:var(--muted)",
+        "--div-4:color-mix(in oklab,var(--background) 48%,var(--chart-2))",
+        "--div-5:var(--chart-2)",
+      );
+    }
+    return T.rule(":where(body)", decls);
+  }
+
   contextRule(ctx: CtxKey): string {
+    if (ctx === ROOT && this.target === "t3-embed") return this.hostAliasRule();
     const [kind, ident, pinned] = this.ctx(ctx);
     const accent = ctx === ROOT ? this.rootAccent : undefined;
     const viz = ctx === ROOT ? this.rootViz : undefined;
@@ -789,7 +831,7 @@ export class Composer {
 
   hoverRule(): string {
     const selectors = [
-      ":root",
+      this.target === "t3-embed" ? ":where(body)" : ":root",
       ...["theme", "surface", "accent", "seed", "hue", "contrast"]
         .filter((k) => this.f.attrKinds.has(k))
         .map((k) => `[data-ui-${k}]`),

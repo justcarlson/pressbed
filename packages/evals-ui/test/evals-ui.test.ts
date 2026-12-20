@@ -48,7 +48,8 @@ import type {
   TopbarAction,
   TopbarMeasure,
 } from "../src/checks.ts";
-import { readJson, loadRubric, REPO_ROOT } from "../src/files.ts";
+import { readJson, loadRubric, loadViewports, loadViewportsSync, REPO_ROOT } from "../src/files.ts";
+import { VIEWPORTS as GALLERY_VIEWPORTS } from "../src/artifacts-v1/audit.ts";
 import { failuresFor, renderContactSheet } from "../src/contact-sheet.ts";
 import {
   CouncilMemberScorecard,
@@ -185,6 +186,123 @@ describe("rubric", () => {
     const broken = { ...rubric, dimensions: rubric.dimensions.slice(0, 5) };
     assert.isTrue(Exit.isSuccess(Schema.decodeUnknownExit(Rubric)(rubric)));
     assert.isTrue(Exit.isFailure(Schema.decodeUnknownExit(Rubric)(broken)));
+  });
+});
+
+describe("canonical viewports", () => {
+  it("loads the nine canonical viewports with exact metadata", () => {
+    const viewports = Effect.runSync(loadViewports());
+    assert.deepStrictEqual(viewports, [
+      {
+        id: "desktop",
+        width: 1440,
+        height: 900,
+        hasTouch: false,
+        isMobile: false,
+        platform: "MacIntel",
+      },
+      {
+        id: "laptop",
+        width: 1280,
+        height: 800,
+        hasTouch: false,
+        isMobile: false,
+        platform: "MacIntel",
+      },
+      {
+        id: "tablet",
+        width: 768,
+        height: 1024,
+        hasTouch: true,
+        isMobile: false,
+        platform: "iPad",
+      },
+      {
+        id: "unfolded-landscape",
+        width: 951,
+        height: 585,
+        hasTouch: true,
+        isMobile: true,
+        platform: "iPhone",
+      },
+      {
+        id: "unfolded-portrait",
+        width: 669,
+        height: 867,
+        hasTouch: true,
+        isMobile: true,
+        platform: "iPhone",
+      },
+      {
+        id: "folded-landscape",
+        width: 594,
+        height: 368,
+        hasTouch: true,
+        isMobile: true,
+        platform: "iPhone",
+      },
+      {
+        id: "mobile",
+        width: 390,
+        height: 844,
+        hasTouch: true,
+        isMobile: true,
+        platform: "iPhone",
+      },
+      {
+        id: "folded-portrait",
+        width: 382,
+        height: 580,
+        hasTouch: true,
+        isMobile: true,
+        platform: "iPhone",
+      },
+      {
+        id: "compact",
+        width: 360,
+        height: 780,
+        hasTouch: true,
+        isMobile: true,
+        platform: "iPhone",
+      },
+    ]);
+    assert.deepStrictEqual(loadViewportsSync(), viewports);
+  });
+
+  it("hydrates rubric.viewports from evals/ui/viewports.json identically", () => {
+    assert.deepStrictEqual(rubric.viewports, Effect.runSync(loadViewports()));
+  });
+
+  it("points the artifacts-v1 audit at the canonical viewports with no drift", () => {
+    const viewports = Effect.runSync(loadViewports());
+    assert.deepStrictEqual(
+      GALLERY_VIEWPORTS,
+      viewports.map((viewport) => ({
+        id: viewport.id,
+        width: viewport.width,
+        height: viewport.height,
+        touch: viewport.hasTouch,
+        isMobile: viewport.isMobile,
+        platform: viewport.platform ?? "MacIntel",
+      })),
+    );
+    const auditViewport = (id: string) => GALLERY_VIEWPORTS.find((viewport) => viewport.id === id);
+    assert.deepStrictEqual(auditViewport("unfolded-landscape"), {
+      id: "unfolded-landscape",
+      width: 951,
+      height: 585,
+      touch: true,
+      isMobile: true,
+      platform: "iPhone",
+    });
+    assert.deepStrictEqual(auditViewport("compact"), {
+      id: "compact",
+      width: 360,
+      height: 780,
+      touch: true,
+      isMobile: true,
+      platform: "iPhone",
+    });
   });
 });
 

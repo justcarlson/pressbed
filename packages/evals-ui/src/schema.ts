@@ -133,7 +133,24 @@ const perDimension = <S extends Schema.Top>(value: S) =>
 
 // --- Rubric ------------------------------------------------------------------------------------
 
-export const Rubric = Schema.Struct({
+export const CanonicalViewport = Schema.Struct({
+  id: ViewportId,
+  width: Schema.Int,
+  height: Schema.Int,
+  hasTouch: Schema.Boolean,
+  isMobile: Schema.Boolean,
+  /** The `navigator.platform` the page sees. Rubric 3.0 sets it on every viewport. */
+  platform: Schema.optionalKey(Schema.String),
+});
+export type CanonicalViewportType = typeof CanonicalViewport.Type;
+
+export const CanonicalViewports = Schema.Array(CanonicalViewport).check(
+  Schema.isMinLength(9),
+  Schema.isMaxLength(9),
+);
+export type CanonicalViewportsType = typeof CanonicalViewports.Type;
+
+const rubricFields = {
   version: Text,
   name: Text,
   scale: Schema.Struct({ min: Schema.Finite, max: Schema.Finite }),
@@ -146,17 +163,6 @@ export const Rubric = Schema.Struct({
     }),
   ).check(Schema.isMinLength(6), Schema.isMaxLength(6)),
   benchmarks: Schema.Array(Schema.Struct({ id: Slug, name: Text })).check(Schema.isMinLength(6)),
-  viewports: Schema.Array(
-    Schema.Struct({
-      id: ViewportId,
-      width: Schema.Int,
-      height: Schema.Int,
-      hasTouch: Schema.Boolean,
-      isMobile: Schema.Boolean,
-      /** The `navigator.platform` the page sees. Rubric 3.0 sets it on every viewport. */
-      platform: Schema.optionalKey(Schema.String),
-    }),
-  ).check(Schema.isMinLength(9), Schema.isMaxLength(9)),
   themes: Schema.Array(ThemeId).check(Schema.isMinLength(2), Schema.isMaxLength(2)),
   surfaces: Schema.Array(
     Schema.Struct({
@@ -198,8 +204,20 @@ export const Rubric = Schema.Struct({
     plumbLinePx: Schema.Finite,
     touchTargetPx: Schema.Finite,
   }),
+};
+
+export const Rubric = Schema.Struct({
+  ...rubricFields,
+  viewports: CanonicalViewports,
 });
 export type RubricType = typeof Rubric.Type;
+
+/** The on-disk form of the rubric: viewports are either inline or referenced by path. */
+export const RubricFile = Schema.Struct({
+  ...rubricFields,
+  viewports: Schema.optionalKey(CanonicalViewports),
+  viewportsRef: Schema.optionalKey(Text),
+});
 
 // --- Deterministic audit -----------------------------------------------------------------------
 
@@ -371,7 +389,9 @@ export const decodeRoundSummary = Schema.decodeUnknownEffect(CouncilRoundSummary
 export const decodeAuditReport = Schema.decodeUnknownEffect(DeterministicAuditReport);
 export const decodeCaptureManifest = Schema.decodeUnknownEffect(CaptureManifest);
 
+export const CanonicalViewportsJson = Schema.fromJsonString(CanonicalViewports);
 export const RubricJson = Schema.fromJsonString(Rubric);
+export const RubricFileJson = Schema.fromJsonString(RubricFile);
 export const MemberScorecardJson = Schema.fromJsonString(CouncilMemberScorecard);
 export const RoundSummaryJson = Schema.fromJsonString(CouncilRoundSummary);
 export const AuditReportJson = Schema.fromJsonString(DeterministicAuditReport);

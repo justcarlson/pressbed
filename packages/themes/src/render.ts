@@ -336,6 +336,7 @@ export interface RenderOptions {
     | {
         readonly pack: Contract.PackId;
         readonly archetype?: Contract.ArchetypeId | undefined;
+        readonly hasPackField?: boolean | undefined;
       }
     | undefined;
 }
@@ -434,6 +435,9 @@ export const render = (
         implicitDocument
       ) {
         inheritedLegacyTheme = "warm-editorial";
+        if (options.savedDesign.hasPackField === true) {
+          resolvedPack = "warm-editorial";
+        }
       } else {
         const savedDesign =
           options.savedDesign !== undefined &&

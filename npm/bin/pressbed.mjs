@@ -58538,6 +58538,9 @@ var render = (content, options3 = {}) => Effect_exports.gen(function* () {
   } else if (theme === "auto" || Predicate_exports.isNotUndefined(resolvedPack) || Predicate_exports.isNotUndefined(resolvedArchetype)) {
     if (options3.savedDesign?.pack === "warm-editorial" && Predicate_exports.isUndefined(resolvedPack) && Predicate_exports.isUndefined(resolvedArchetype) && theme === "auto" && implicitDocument) {
       inheritedLegacyTheme = "warm-editorial";
+      if (options3.savedDesign.hasPackField === true) {
+        resolvedPack = "warm-editorial";
+      }
     } else {
       const savedDesign = options3.savedDesign !== void 0 && options3.savedDesign.pack !== "warm-editorial" && options3.savedDesign.archetype !== void 0 ? { pack: options3.savedDesign.pack, archetype: options3.savedDesign.archetype } : void 0;
       const resolved = resolveDesignSelection({

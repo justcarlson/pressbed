@@ -672,6 +672,23 @@ describe("POST /api/uploads", () => {
             (parse(legacyV3)["theme"] as Doc | undefined)?.["id"],
             "warm-editorial",
           );
+
+          // Repeating with pack: "warm-editorial" also stays byte-identical on unflagged retry.
+          const legacyPackV1 = yield* upload(store, limiter, {
+            content: "# Legacy pack v1\n\nBody.",
+            filename: "legacy-pack.md",
+            pack: "warm-editorial",
+          });
+          assert.strictEqual(legacyPackV1.status, 201);
+          const legacyPackId = String(parse(legacyPackV1)["draftId"]);
+          const legacyPackRetry = yield* upload(store, limiter, {
+            content: "# Legacy pack v1\n\nBody.",
+            filename: "legacy-pack.md",
+            draftId: legacyPackId,
+          });
+          assert.strictEqual(legacyPackRetry.status, 200);
+          assert.strictEqual(parse(legacyPackRetry)["unchanged"], true);
+          assert.strictEqual(parse(legacyPackRetry)["versionNumber"], 1);
         }),
       ),
   );

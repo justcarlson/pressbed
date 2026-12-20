@@ -143,6 +143,7 @@ const optionalOption = (payload: Doc, key: string): string | undefined => {
 interface SavedDesign {
   readonly pack: Contract.PackId;
   readonly archetype?: Contract.ArchetypeId | undefined;
+  readonly hasPackField?: boolean | undefined;
 }
 
 /** `tailplan_themes.render` with its Python type checks, in Python's order. */
@@ -684,6 +685,7 @@ const upload = (ctx: Ctx, identity: Doc) =>
             if (rawPack === "warm-editorial") {
               savedDesign = {
                 pack: "warm-editorial",
+                hasPackField: Predicate.isString(savedTheme?.["pack"]),
                 ...(Predicate.isString(savedArchetype) && Contract.isArchetypeId(savedArchetype)
                   ? { archetype: savedArchetype }
                   : {}),

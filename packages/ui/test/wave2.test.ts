@@ -128,6 +128,21 @@ describe("value-aware bundler and meta predicates", () => {
         assert.isTrue(implicitGrid.wants({ kind: "meta", key: "interactive", values: ["static"] }));
         assert.isFalse(implicitGrid.wants({ kind: "meta", key: "interactive", values: ["viz"] }));
 
+        const implicitArchetype = new Composer(scan(page("1 pack=grid")), "standalone");
+        assert.strictEqual(implicitArchetype.resolvedPack, "grid");
+        assert.strictEqual(implicitArchetype.resolvedArchetype, "decision");
+        assert.isTrue(
+          implicitArchetype.wants({ kind: "meta", key: "archetype", values: ["decision"] }),
+        );
+
+        const accented = new Composer(scan(page("1 accent=cobalt")), "standalone");
+        assert.isTrue(accented.wants({ kind: "meta", key: "accent", values: ["cobalt"] }));
+        assert.isFalse(accented.wants({ kind: "meta", key: "seed", values: ["cobalt"] }));
+        const seeded = new Composer(scan(page("1 seed=#1D4ED8")), "standalone");
+        assert.isTrue(seeded.wants({ kind: "meta", key: "seed", values: ["#1d4ed8"] }));
+        const hued = new Composer(scan(page("1 hue=220")), "standalone");
+        assert.isTrue(hued.wants({ kind: "meta", key: "hue", values: ["220"] }));
+
         const explicitViz = new Composer(
           scan(page("1 pack=index archetype=report interactive=viz")),
           "standalone",
@@ -150,13 +165,24 @@ describe("value-aware bundler and meta predicates", () => {
       assert.strictEqual(validMeta.uiInteractive, "static");
       assert.deepStrictEqual(validMeta.warnings, []);
 
-      const [, badPair] = bundle(page("1 pack=grid archetype=article"));
+      const [, badPair] = bundle(
+        page("1 pack=grid archetype=article", '<figure data-slot="viz"></figure>'),
+      );
+      assert.strictEqual(badPair.uiPack, "press");
+      assert.strictEqual(badPair.uiArchetype, "article");
+      assert.strictEqual(badPair.uiViz, "tol-muted");
       assert.include(
         badPair.warnings.join("\n"),
         'Pack "grid" does not support archetype "article". Use pack "press" or "studio".',
       );
       const pairReport = verifyHtml(bundle(page("1 pack=grid archetype=article"))[0]);
       assert.isTrue(pairReport.warnings.some((w) => w.code === "ui-unsupported-pairing"));
+
+      const [, legacyPack] = bundle(page("1 pack=warm-editorial"));
+      assert.strictEqual(legacyPack.uiPack, "warm-editorial");
+      assert.isNull(legacyPack.uiArchetype);
+      assert.strictEqual(legacyPack.uiTheme, "warm-editorial");
+      assert.deepStrictEqual(legacyPack.warnings, []);
 
       const [, conflict] = bundle(page("1 theme=graphite surface=slate"));
       assert.include(conflict.warnings, "Set theme or surface, not both.");

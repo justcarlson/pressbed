@@ -51536,6 +51536,27 @@ var SUPPORTED_PAIRINGS = ARCHETYPE_IDS.flatMap((archetype) => {
     { pack: spec2.altPack, archetype, role: "alternative" }
   ];
 });
+var SELECTION_POLICY_V2 = {
+  schemaVersion: 2,
+  defaultPairing: { pack: "press", archetype: "article" },
+  intents: {
+    document: { pack: "press", archetype: "article" },
+    essay: { pack: "press", archetype: "article" },
+    notes: { pack: "studio", archetype: "article" },
+    plan: { pack: "grid", archetype: "decision" },
+    proposal: { pack: "grid", archetype: "decision" },
+    technical: { pack: "grid", archetype: "spec" },
+    spec: { pack: "grid", archetype: "spec" },
+    reference: { pack: "grid", archetype: "spec" },
+    runbook: { pack: "index", archetype: "spec" },
+    comparison: { pack: "grid", archetype: "comparison" },
+    portfolio: { pack: "studio", archetype: "portfolio" },
+    brand: { pack: "studio", archetype: "portfolio" },
+    report: { pack: "index", archetype: "report" },
+    digest: { pack: "press", archetype: "report" },
+    brief: { pack: "press", archetype: "article" }
+  }
+};
 var VIZ_TOKEN_ALIASES = Array.from({ length: VIZ_TOKEN_SLOTS }, (_, index2) => {
   const slot = index2 + 1;
   return [`viz-${slot}`, `chart-${slot}`];
@@ -51549,6 +51570,133 @@ var isSupportedPairing = (pack, archetype) => SUPPORTED_PAIRINGS.some((pairing) 
 var unsupportedPairingMessage = (pack, archetype) => {
   const [first, second] = ARCHETYPES[archetype].supportedPacks;
   return `Pack "${pack}" does not support archetype "${archetype}". Use pack "${first}" or "${second}".`;
+};
+var SOURCE_RANK = {
+  explicit: 3,
+  saved: 2,
+  intent: 1
+};
+var PACK_DEFAULT_ARCHETYPE = {
+  press: "article",
+  grid: "decision",
+  studio: "portfolio",
+  index: "report"
+};
+var resolveDesignSelection = (input) => {
+  const warnings = [];
+  let packChoice;
+  let archetypeChoice;
+  if (input.explicitPack !== void 0) {
+    if (isPackId(input.explicitPack)) {
+      packChoice = {
+        value: input.explicitPack,
+        source: "explicit",
+        rank: SOURCE_RANK.explicit
+      };
+    } else {
+      warnings.push(`Unknown pack "${input.explicitPack}".`);
+    }
+  }
+  if (input.explicitArchetype !== void 0) {
+    if (isArchetypeId(input.explicitArchetype)) {
+      archetypeChoice = {
+        value: input.explicitArchetype,
+        source: "explicit",
+        rank: SOURCE_RANK.explicit
+      };
+    } else {
+      warnings.push(`Unknown archetype "${input.explicitArchetype}".`);
+    }
+  }
+  if (input.savedDesign !== void 0) {
+    const saved = input.savedDesign;
+    if (!isPackId(saved.pack) || !isArchetypeId(saved.archetype)) {
+      warnings.push("Ignoring invalid saved design.");
+    } else {
+      if (packChoice === void 0) {
+        packChoice = { value: saved.pack, source: "saved", rank: SOURCE_RANK.saved };
+      }
+      if (archetypeChoice === void 0) {
+        archetypeChoice = {
+          value: saved.archetype,
+          source: "saved",
+          rank: SOURCE_RANK.saved
+        };
+      }
+    }
+  }
+  if (input.intent !== void 0) {
+    const implicitDocument = input.implicitDocument === true && input.intent === "document";
+    if (!implicitDocument) {
+      if (isSelectionIntent(input.intent)) {
+        const choice2 = SELECTION_POLICY_V2.intents[input.intent];
+        if (packChoice === void 0) {
+          packChoice = { value: choice2.pack, source: "intent", rank: SOURCE_RANK.intent };
+        }
+        if (archetypeChoice === void 0) {
+          archetypeChoice = {
+            value: choice2.archetype,
+            source: "intent",
+            rank: SOURCE_RANK.intent
+          };
+        }
+      } else {
+        warnings.push(`Unknown selection intent "${input.intent}".`);
+      }
+    }
+  }
+  const fallback = () => ({
+    pack: "press",
+    archetype: "article",
+    source: "fallback",
+    warnings
+  });
+  if (packChoice === void 0 && archetypeChoice === void 0) return fallback();
+  if (packChoice !== void 0 && archetypeChoice === void 0) {
+    if (packChoice.value === "warm-editorial") {
+      warnings.push(unsupportedPairingMessage(packChoice.value, "article"));
+      return fallback();
+    }
+    return {
+      pack: packChoice.value,
+      archetype: PACK_DEFAULT_ARCHETYPE[packChoice.value],
+      source: packChoice.source,
+      warnings
+    };
+  }
+  if (archetypeChoice !== void 0 && packChoice === void 0) {
+    return {
+      pack: ARCHETYPES[archetypeChoice.value].defaultPack,
+      archetype: archetypeChoice.value,
+      source: archetypeChoice.source,
+      warnings
+    };
+  }
+  if (packChoice !== void 0 && archetypeChoice !== void 0) {
+    const pack = packChoice.value;
+    const archetype = archetypeChoice.value;
+    if (isLaunchPackId(pack) && isSupportedPairing(pack, archetype)) {
+      const source = packChoice.rank >= archetypeChoice.rank ? packChoice.source : archetypeChoice.source;
+      return { pack, archetype, source, warnings };
+    }
+    warnings.push(unsupportedPairingMessage(pack, archetype));
+    const keepPack = packChoice.rank > archetypeChoice.rank;
+    if (keepPack && pack !== "warm-editorial") {
+      return {
+        pack,
+        archetype: PACK_DEFAULT_ARCHETYPE[pack],
+        source: packChoice.source,
+        warnings
+      };
+    }
+    return {
+      pack: ARCHETYPES[archetype].defaultPack,
+      archetype,
+      source: archetypeChoice.source,
+      warnings
+    };
+  }
+  return fallback();
 };
 
 // packages/ui/src/color/tokens.ts
@@ -52732,13 +52880,25 @@ var Composer = class {
       if (isArchetypeId(rawArchetype)) this.rootArchetype = rawArchetype;
       else this.warnings.push(`Unknown root data-ui-archetype: ${rawArchetype}`);
     }
-    if (Predicate_exports.isNotUndefined(this.rootPack) && Predicate_exports.isNotUndefined(this.rootArchetype)) {
-      if (!isSupportedPairing(this.rootPack, this.rootArchetype)) {
-        this.warnings.push(unsupportedPairingMessage(this.rootPack, this.rootArchetype));
+    if (Predicate_exports.isNotUndefined(this.rootPack) && Predicate_exports.isUndefined(this.rootArchetype)) {
+      if (this.rootPack === "warm-editorial") {
+        this.resolvedPack = "warm-editorial";
+        this.resolvedArchetype = void 0;
+      } else {
+        const resolved = resolveDesignSelection({ explicitPack: this.rootPack });
+        this.resolvedPack = resolved.pack;
+        this.resolvedArchetype = resolved.archetype;
+        this.warnings.push(...resolved.warnings);
       }
+    } else if (Predicate_exports.isNotUndefined(this.rootPack) || Predicate_exports.isNotUndefined(this.rootArchetype)) {
+      const resolved = resolveDesignSelection({
+        explicitPack: this.rootPack,
+        explicitArchetype: this.rootArchetype
+      });
+      this.resolvedPack = resolved.pack;
+      this.resolvedArchetype = resolved.archetype;
+      this.warnings.push(...resolved.warnings);
     }
-    this.resolvedArchetype = this.rootArchetype;
-    this.resolvedPack = this.rootPack ?? (Predicate_exports.isNotUndefined(this.rootArchetype) ? ARCHETYPES[this.rootArchetype].defaultPack : void 0);
     const rawInteractive = root2.get("data-ui-interactive");
     if (Predicate_exports.isUndefined(rawInteractive)) {
       this.rootInteractive = "static";
@@ -52828,6 +52988,9 @@ var Composer = class {
     if (key5 === "contrast") return this.rootContrast;
     if (key5 === "theme") return this.rootCtx[0] === "theme" ? this.rootCtx[1] : void 0;
     if (key5 === "surface") return this.rootCtx[0] === "surface" ? this.rootCtx[1] : void 0;
+    if (key5 === "accent" || key5 === "seed" || key5 === "hue") {
+      return Predicate_exports.isNotUndefined(this.rootAccent) && this.rootAccent[0] === key5 ? this.rootAccent[1] : void 0;
+    }
     if (key5 === "viz") {
       if (!this.vizNeeded) return void 0;
       const [kind, ident] = this.ctx(ROOT);

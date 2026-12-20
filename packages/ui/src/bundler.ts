@@ -633,17 +633,28 @@ export class Composer {
       if (C.isArchetypeId(rawArchetype)) this.rootArchetype = rawArchetype;
       else this.warnings.push(`Unknown root data-ui-archetype: ${rawArchetype}`);
     }
-    if (Predicate.isNotUndefined(this.rootPack) && Predicate.isNotUndefined(this.rootArchetype)) {
-      if (!C.isSupportedPairing(this.rootPack, this.rootArchetype)) {
-        this.warnings.push(C.unsupportedPairingMessage(this.rootPack, this.rootArchetype));
+    if (Predicate.isNotUndefined(this.rootPack) && Predicate.isUndefined(this.rootArchetype)) {
+      if (this.rootPack === "warm-editorial") {
+        this.resolvedPack = "warm-editorial";
+        this.resolvedArchetype = undefined;
+      } else {
+        const resolved = C.resolveDesignSelection({ explicitPack: this.rootPack });
+        this.resolvedPack = resolved.pack;
+        this.resolvedArchetype = resolved.archetype;
+        this.warnings.push(...resolved.warnings);
       }
+    } else if (
+      Predicate.isNotUndefined(this.rootPack) ||
+      Predicate.isNotUndefined(this.rootArchetype)
+    ) {
+      const resolved = C.resolveDesignSelection({
+        explicitPack: this.rootPack,
+        explicitArchetype: this.rootArchetype,
+      });
+      this.resolvedPack = resolved.pack;
+      this.resolvedArchetype = resolved.archetype;
+      this.warnings.push(...resolved.warnings);
     }
-    this.resolvedArchetype = this.rootArchetype;
-    this.resolvedPack =
-      this.rootPack ??
-      (Predicate.isNotUndefined(this.rootArchetype)
-        ? C.ARCHETYPES[this.rootArchetype].defaultPack
-        : undefined);
     const rawInteractive = root.get("data-ui-interactive");
     if (Predicate.isUndefined(rawInteractive)) {
       this.rootInteractive = "static";
@@ -737,6 +748,11 @@ export class Composer {
     if (key === "contrast") return this.rootContrast;
     if (key === "theme") return this.rootCtx[0] === "theme" ? this.rootCtx[1] : undefined;
     if (key === "surface") return this.rootCtx[0] === "surface" ? this.rootCtx[1] : undefined;
+    if (key === "accent" || key === "seed" || key === "hue") {
+      return Predicate.isNotUndefined(this.rootAccent) && this.rootAccent[0] === key
+        ? this.rootAccent[1]
+        : undefined;
+    }
     if (key === "viz") {
       if (!this.vizNeeded) return undefined;
       const [kind, ident] = this.ctx(ROOT);

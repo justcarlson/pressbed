@@ -5,7 +5,7 @@ import { Effect, Option, Schema } from "effect";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildSync } from "../../cli/node_modules/esbuild/lib/main.js";
+import { buildSync } from "esbuild";
 import { BAYER_4X4, BAYER_8X8, bayerThreshold } from "../src/dither.ts";
 import {
   BAYER_GLSL_SNIPPET,

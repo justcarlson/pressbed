@@ -351,6 +351,7 @@ figcaption{font:500 .78rem/1.4 var(--mono);letter-spacing:.04em;text-transform:u
 #pq-canvas{display:block;width:100%;height:clamp(340px,min(86vw,62vh),540px);height:clamp(340px,min(86svw,62svh),540px);cursor:grab;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #pq-canvas:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
 .viz-poster{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.viz-poster[hidden]{display:none}
 .hint{position:absolute;left:.65rem;bottom:.5rem;margin:0;font:400 .72rem/1.35 var(--mono);color:var(--muted-foreground);pointer-events:none}
 .cube-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-top:.55rem}
 .sbtn{border:1px solid var(--border);background:transparent;border-radius:2px;padding:0 .85rem;font:500 .78rem/1 var(--mono)}
@@ -777,7 +778,7 @@ function draw() {
   }
   if (!firstFrame) {
     firstFrame = true;
-    if (poster) poster.hidden = true;
+    if (poster) poster.setAttribute('hidden', '');
     fig.dataset.vizState = 'ready';
     fig.dataset.vizReady = 'true';
   }
@@ -989,12 +990,12 @@ if (window.IntersectionObserver) {
 }
 cv.addEventListener('webglcontextlost', function (e) {
   e.preventDefault();
-  if (poster) poster.hidden = false;
+  if (poster) poster.removeAttribute('hidden');
   fig.dataset.vizState = 'poster';
   fig.dataset.vizReady = 'false';
 });
-window.addEventListener('beforeprint', function () { if (poster) poster.hidden = false; });
-window.addEventListener('afterprint', function () { if (poster) poster.hidden = false; });
+window.addEventListener('beforeprint', function () { if (poster) poster.removeAttribute('hidden'); });
+window.addEventListener('afterprint', function () { if (poster && firstFrame) poster.setAttribute('hidden', ''); });
 
 /* Init */
 probeTheme();
@@ -1067,7 +1068,7 @@ export const buildReferenceCubeHtml = (options: CubeOptions = {}): string => {
 <section id="cube" aria-labelledby="cube-heading">
 <h2 id="cube-heading">Score cube</h2>
 <figure data-slot="viz" id="cube-figure" data-viz-state="pending" data-viz-ready="false">
-<figcaption>Fig. 1 · Post-quantum proposal score cube · drag, pinch, or keyboard controls</figcaption>
+<figcaption>Fig. 1 · Post-quantum proposal score cube · drag, pinch, or keyboard controls · <a href="#rankings">ranking table</a></figcaption>
 <div class="stage" data-viz-stage>
 <canvas id="pq-canvas" tabindex="0" role="img" aria-label="3D scatter plot of ten post-quantum Bitcoin proposals by maturity, quantum security, and efficiency. The ranking table below lists the same data." aria-describedby="pq-hint"></canvas>
 ${renderPosterSvg()}
@@ -1081,6 +1082,7 @@ ${renderPosterSvg()}
 <button type="button" class="sbtn zb" id="zout" aria-label="Zoom out">−</button>
 <span id="hud" aria-hidden="true"></span>
 </div>
+<script type="application/json" id="pq-data" data-viz-data>${dataJson}</script>
 </figure>
 <div class="controls">
 <div>
@@ -1107,7 +1109,6 @@ ${renderPosterSvg()}
 </section>
 <p id="pq-live" class="sr" aria-live="polite" aria-atomic="true"></p>
 </main>
-<script type="application/json" id="pq-data" data-viz-data>${dataJson}</script>
 <script data-pb-viz-bundle data-pb-viz-sha256="${runtimeHash}">${RUNTIME_SCRIPT}</script>
 </body>
 </html>

@@ -18,13 +18,15 @@ import type { DocPageLog, DocPageMeasure } from "../src/docs-matrix/checks.ts";
 import { parseDevArgs } from "../src/docs-matrix/dev.ts";
 import {
   BITCOIN_PQ_BENCHMARK_SPEC,
+  CURATED_PAIRING_FIXTURES,
   GRID_DECISION_PURE_SPACE_FIXTURE,
+  REFERENCE_CUBE_FIXTURE,
   loadBaselineDocFixtures,
   loadWarmEditorialLegacyFixture,
 } from "../src/docs-matrix/fixtures.ts";
 import { measureDocPage, runDocsMatrix } from "../src/docs-matrix/measure.ts";
 import { findChromium } from "../src/artifacts-v1/audit.ts";
-import { loadViewportsSync } from "../src/files.ts";
+import { describe as describeError, loadViewportsSync } from "../src/files.ts";
 import { chromium } from "playwright-core";
 import {
   DOC_ARCHETYPE_IDS,
@@ -138,14 +140,24 @@ describe("docs matrix schema", () => {
       assert.ok(DOC_FIXTURE_KINDS.includes("static-html"));
       const baselines = yield* loadBaselineDocFixtures();
       const legacy = yield* loadWarmEditorialLegacyFixture();
-      assert.strictEqual(baselines.length, 4);
+      assert.strictEqual(CURATED_PAIRING_FIXTURES.length, 12);
+      assert.strictEqual(baselines.length, 13);
       assert.deepStrictEqual(
         baselines.map((fixture) => fixture.id),
         [
           "warm-editorial-legacy",
-          "grid-decision-pure-space",
-          "press-article-vertical-slice",
-          "grid-decision-vertical-slice",
+          "press-article",
+          "studio-article",
+          "grid-decision",
+          "press-decision",
+          "grid-spec",
+          "index-spec",
+          "grid-comparison",
+          "studio-comparison",
+          "studio-portfolio",
+          "press-portfolio",
+          "index-report",
+          "press-report",
         ],
       );
       assert.strictEqual(legacy.pack, "warm-editorial");
@@ -444,7 +456,7 @@ describe("docs matrix dev arguments", () => {
 
 describe("docs matrix browser run", () => {
   it.effect(
-    "passes every check across both baseline fixtures, nine viewports and two themes",
+    "passes every check across legacy baseline and all 12 curated pairings (216 pairing renders)",
     () =>
       Effect.gen(function* () {
         const report = yield* runDocsMatrix({
@@ -453,14 +465,23 @@ describe("docs matrix browser run", () => {
         });
         assert.deepStrictEqual(report.fixtures, [
           "warm-editorial-legacy",
-          "grid-decision-pure-space",
-          "press-article-vertical-slice",
-          "grid-decision-vertical-slice",
+          "press-article",
+          "studio-article",
+          "grid-decision",
+          "press-decision",
+          "grid-spec",
+          "index-spec",
+          "grid-comparison",
+          "studio-comparison",
+          "studio-portfolio",
+          "press-portfolio",
+          "index-report",
+          "press-report",
         ]);
         assert.strictEqual(report.viewports.length, 9);
         assert.deepStrictEqual(report.themes, ["light", "dark"]);
-        assert.strictEqual(report.results.length, 416);
-        assert.strictEqual(report.summary.total, 416);
+        assert.strictEqual(report.results.length, 1352);
+        assert.strictEqual(report.summary.total, 1352);
         assert.deepStrictEqual(
           report.results.filter((result) => !result.pass),
           [],
@@ -468,6 +489,129 @@ describe("docs matrix browser run", () => {
         assert.deepStrictEqual(report.summary.failedByCheck, {});
         assert.strictEqual(report.summary.failed, 0);
         assert.strictEqual(report.summary.passRate, 1);
+      }),
+    { timeout: 120_000 },
+  );
+
+  it.effect(
+    "verifies the Index / Report 3D reference cube live behavior and no-script fallback in Chromium",
+    () =>
+      Effect.gen(function* () {
+        const staticOutcome = verifyBehavioralBenchmarkHtml(
+          REFERENCE_CUBE_FIXTURE.html,
+          BITCOIN_PQ_BENCHMARK_SPEC,
+        );
+        assert.strictEqual(staticOutcome.pass, true, staticOutcome.detail);
+
+        const behavior = yield* Effect.acquireUseRelease(
+          Effect.promise(() =>
+            chromium.launch({
+              executablePath: findChromium(),
+              args: ["--no-sandbox"],
+              headless: true,
+            }),
+          ),
+          (browser) =>
+            Effect.promise(async () => {
+              const context = await browser.newContext({
+                viewport: { width: 1280, height: 800 },
+                colorScheme: "light",
+                reducedMotion: "no-preference",
+              });
+              const page = await context.newPage();
+              const errors: Array<string> = [];
+              page.on("pageerror", (err) => errors.push(describeError(err)));
+              await page.route("**/*", (route) =>
+                route.request().url().startsWith("http") ? route.abort() : route.continue(),
+              );
+              await page.setContent(REFERENCE_CUBE_FIXTURE.html, { waitUntil: "load" });
+              await page.waitForSelector('#cube-figure[data-viz-ready="true"]');
+
+              const posterHidden = await page.locator("[data-viz-poster]").isHidden();
+              const hudBefore = (await page.locator("#hud").textContent()) ?? "";
+
+              // Wheel outside Explore mode must NOT prevent default
+              const wheelOutside = await page.evaluate(() => {
+                const cv = document.getElementById("pq-canvas");
+                const ev = new WheelEvent("wheel", { deltaY: -100, cancelable: true });
+                cv?.dispatchEvent(ev);
+                return ev.defaultPrevented;
+              });
+
+              // Enter Explore mode, test wheel lock + keyboard orbit + Escape exit
+              await page.locator("#orbit").click();
+              const exploringOn = await page.locator("#cube-figure").getAttribute("data-exploring");
+              const wheelInside = await page.evaluate(() => {
+                const cv = document.getElementById("pq-canvas");
+                const ev = new WheelEvent("wheel", { deltaY: -100, cancelable: true });
+                cv?.dispatchEvent(ev);
+                return ev.defaultPrevented;
+              });
+              await page.keyboard.press("ArrowLeft");
+              const hudAfterKey = (await page.locator("#hud").textContent()) ?? "";
+              await page.keyboard.press("Escape");
+              const exploringAfterEsc = await page
+                .locator("#cube-figure")
+                .getAttribute("data-exploring");
+
+              // Filter & preset & inspector sync
+              await page.locator('#filters [data-filter="Lattice"]').click();
+              const visibleRows = await page.locator("#rankings tbody tr:not([hidden])").count();
+              await page.locator('#filters [data-filter="All"]').click();
+              await page.locator('#presets [data-preset="security"]').click();
+              await page.locator('button[data-select="slh-dsa"]').click();
+              const inspId = await page.locator("#insp").getAttribute("data-viz-id");
+
+              // Dark mode switch
+              await page.locator('[data-set-theme="dark"]').click();
+              const darkTheme = await page.evaluate(() =>
+                document.documentElement.getAttribute("data-theme"),
+              );
+              await context.close();
+
+              // No-script fallback check
+              const noJsContext = await browser.newContext({
+                viewport: { width: 390, height: 844 },
+                javaScriptEnabled: false,
+              });
+              const noJsPage = await noJsContext.newPage();
+              await noJsPage.setContent(REFERENCE_CUBE_FIXTURE.html, { waitUntil: "load" });
+              const noJsPosterVisible = await noJsPage.locator("[data-viz-poster]").isVisible();
+              const noJsRowCount = await noJsPage.locator("#rankings tbody tr").count();
+              await noJsContext.close();
+
+              return {
+                errors,
+                posterHidden,
+                hudBefore,
+                hudAfterKey,
+                wheelOutside,
+                exploringOn,
+                wheelInside,
+                exploringAfterEsc,
+                visibleRows,
+                inspId,
+                darkTheme,
+                noJsPosterVisible,
+                noJsRowCount,
+              };
+            }),
+          (browser) =>
+            Effect.promise(() => browser.close()).pipe(Effect.catchCause(() => Effect.void)),
+        );
+
+        assert.deepStrictEqual(behavior.errors, []);
+        assert.isTrue(behavior.posterHidden);
+        assert.isFalse(behavior.wheelOutside);
+        assert.strictEqual(behavior.exploringOn, "true");
+        assert.isTrue(behavior.wheelInside);
+        assert.notStrictEqual(behavior.hudAfterKey, behavior.hudBefore);
+        assert.isNull(behavior.exploringAfterEsc);
+        assert.strictEqual(behavior.visibleRows, 3);
+        assert.strictEqual(behavior.inspId, "slh-dsa");
+        assert.strictEqual(behavior.darkTheme, "dark");
+        assert.isTrue(behavior.noJsPosterVisible);
+        assert.strictEqual(behavior.noJsRowCount, 10);
       }),
     { timeout: 60_000 },
   );

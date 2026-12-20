@@ -183,7 +183,7 @@ class SafetyParser extends Parser {
       !hasSrc &&
       (attrs.get("type") ?? "").trim().toLowerCase() === "application/json" &&
       attrs.has("data-viz-data") &&
-      keys.every((key) => key === "type" || key === "data-viz-data");
+      keys.every((key) => key === "type" || key === "data-viz-data" || key === "id");
     if (isData) {
       if (!record.insideViz) return [scriptElementIssue(record.line)];
       if (!isJsonValid(record.body)) {

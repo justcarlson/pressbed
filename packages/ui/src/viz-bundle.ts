@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { Schema } from "effect";
-import { transformSync } from "../../cli/node_modules/esbuild/lib/main.js";
+import { transformSync } from "esbuild";
 import { BAYER_4X4, BAYER_8X8 } from "./dither.ts";
 import { htmlEscape } from "./py.ts";
 

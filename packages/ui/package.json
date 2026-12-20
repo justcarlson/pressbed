@@ -16,6 +16,11 @@
     "./contract": "./src/contract.ts",
     "./dither": "./src/dither.ts",
     "./viz-tier1": "./src/viz-tier1.ts",
+    "./viz-bundle": "./src/viz-bundle.ts",
+    "./viz/pb-viz": "./src/viz/pb-viz.ts",
+    "./viz/dither-runtime": "./src/viz/dither-runtime.ts",
+    "./viz/plot-adapter": "./src/viz/plot-adapter.ts",
+    "./viz/reference-cube": "./src/viz/reference-cube.ts",
     "./bundler": "./src/bundler.ts",
     "./registry": "./src/registry.ts",
     "./lint": "./src/lint.ts",
@@ -35,6 +40,9 @@
     "@effect/platform-node": "4.2.0",
     "effect": "4.2.0",
     "parse5": "8.1.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   },
   "engines": {
     "node": ">=24"

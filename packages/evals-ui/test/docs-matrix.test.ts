@@ -17,12 +17,15 @@ import {
 import type { DocPageLog, DocPageMeasure } from "../src/docs-matrix/checks.ts";
 import { parseDevArgs } from "../src/docs-matrix/dev.ts";
 import {
-  BASELINE_DOC_FIXTURES,
   BITCOIN_PQ_BENCHMARK_SPEC,
   GRID_DECISION_PURE_SPACE_FIXTURE,
-  WARM_EDITORIAL_LEGACY_FIXTURE,
+  loadBaselineDocFixtures,
+  loadWarmEditorialLegacyFixture,
 } from "../src/docs-matrix/fixtures.ts";
-import { runDocsMatrix } from "../src/docs-matrix/measure.ts";
+import { measureDocPage, runDocsMatrix } from "../src/docs-matrix/measure.ts";
+import { findChromium } from "../src/artifacts-v1/audit.ts";
+import { loadViewportsSync } from "../src/files.ts";
+import { chromium } from "playwright-core";
 import {
   DOC_ARCHETYPE_IDS,
   DOC_CHECK_IDS,
@@ -79,9 +82,9 @@ const baseMeasure = (overrides: Partial<DocPageMeasure> = {}): DocPageMeasure =>
 });
 
 const plan = {
-  fixture: WARM_EDITORIAL_LEGACY_FIXTURE.id,
-  pack: WARM_EDITORIAL_LEGACY_FIXTURE.pack,
-  archetype: WARM_EDITORIAL_LEGACY_FIXTURE.archetype,
+  fixture: "warm-editorial-legacy",
+  pack: "warm-editorial" as const,
+  archetype: "reading" as const,
   viewport: desktop,
   theme: "light" as const,
 };
@@ -121,59 +124,71 @@ document.addEventListener("keydown", function (event) {
 </html>`;
 
 describe("docs matrix schema", () => {
-  it("is independent of the surface rubric and decodes fixtures, checks and reports", () => {
-    assert.deepStrictEqual(
-      [...DOC_PACK_IDS],
-      ["press", "grid", "studio", "index", "warm-editorial"],
-    );
-    assert.deepStrictEqual(
-      [...DOC_CHECK_IDS],
-      ["overflow", "contrast", "touch-targets", "safe-bottom", "theme-color", "console-clean"],
-    );
-    assert.ok(DOC_ARCHETYPE_IDS.includes("decision"));
-    assert.ok(DOC_FIXTURE_KINDS.includes("static-html"));
-    assert.strictEqual(BASELINE_DOC_FIXTURES.length, 2);
-    assert.deepStrictEqual(
-      BASELINE_DOC_FIXTURES.map((fixture) => fixture.id),
-      ["warm-editorial-legacy", "grid-decision-pure-space"],
-    );
-    assert.strictEqual(WARM_EDITORIAL_LEGACY_FIXTURE.pack, "warm-editorial");
-    assert.strictEqual(GRID_DECISION_PURE_SPACE_FIXTURE.archetype, "decision");
+  it.effect("is independent of the surface rubric and decodes fixtures, checks and reports", () =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual(
+        [...DOC_PACK_IDS],
+        ["press", "grid", "studio", "index", "warm-editorial"],
+      );
+      assert.deepStrictEqual(
+        [...DOC_CHECK_IDS],
+        ["overflow", "contrast", "touch-targets", "safe-bottom", "theme-color", "console-clean"],
+      );
+      assert.ok(DOC_ARCHETYPE_IDS.includes("decision"));
+      assert.ok(DOC_FIXTURE_KINDS.includes("static-html"));
+      const baselines = yield* loadBaselineDocFixtures();
+      const legacy = yield* loadWarmEditorialLegacyFixture();
+      assert.strictEqual(baselines.length, 2);
+      assert.deepStrictEqual(
+        baselines.map((fixture) => fixture.id),
+        ["warm-editorial-legacy", "grid-decision-pure-space"],
+      );
+      assert.strictEqual(legacy.pack, "warm-editorial");
+      assert.include(legacy.html, 'name="tailplan-theme"');
+      assert.include(legacy.html, "#1c1b18");
+      assert.strictEqual(GRID_DECISION_PURE_SPACE_FIXTURE.archetype, "decision");
 
-    const fixture = decodeFixture(WARM_EDITORIAL_LEGACY_FIXTURE);
-    assert.strictEqual(fixture.id, "warm-editorial-legacy");
-    const result = decodeCheckResult({
-      fixture: fixture.id,
-      pack: fixture.pack,
-      archetype: fixture.archetype,
-      viewport: "mobile",
-      theme: "light",
-      check: "overflow",
-      pass: true,
-      detail: "ok",
-    });
-    assert.strictEqual(result.check, "overflow");
-    const report: DocAuditReportType = {
-      runId: "r1",
-      generatedAt: "2026-12-20T00:00:00.000Z",
-      fixtures: [fixture.id],
-      viewports: ["mobile"],
-      themes: ["light"],
-      results: [result],
-      summary: { total: 1, passed: 1, failed: 0, passRate: 1, failedByCheck: {} },
-    };
-    const encoded = encodeReportJson(report);
-    const decoded = decodeReportJson(encoded);
-    assert.strictEqual(decoded.summary.passRate, 1);
-    assert.strictEqual(decoded.results[0]?.fixture, "warm-editorial-legacy");
-  });
+      const fixture = decodeFixture(legacy);
+      assert.strictEqual(fixture.id, "warm-editorial-legacy");
+      const result = decodeCheckResult({
+        fixture: fixture.id,
+        pack: fixture.pack,
+        archetype: fixture.archetype,
+        viewport: "mobile",
+        theme: "light",
+        check: "overflow",
+        pass: true,
+        detail: "ok",
+      });
+      assert.strictEqual(result.check, "overflow");
+      const report: DocAuditReportType = {
+        runId: "r1",
+        generatedAt: "2026-12-20T00:00:00.000Z",
+        fixtures: [fixture.id],
+        viewports: ["mobile"],
+        themes: ["light"],
+        results: [result],
+        summary: { total: 1, passed: 1, failed: 0, passRate: 1, failedByCheck: {} },
+      };
+      const encoded = encodeReportJson(report);
+      const decoded = decodeReportJson(encoded);
+      assert.strictEqual(decoded.summary.passRate, 1);
+      assert.strictEqual(decoded.results[0]?.fixture, "warm-editorial-legacy");
+    }),
+  );
 });
 
 describe("docs matrix pure checks", () => {
-  it("checks horizontal overflow", () => {
-    assert.strictEqual(checkDocOverflow(baseMeasure()).pass, true);
-    assert.strictEqual(checkDocOverflow(baseMeasure({ scrollWidth: 391 })).pass, true);
-    assert.strictEqual(checkDocOverflow(baseMeasure({ scrollWidth: 392 })).pass, false);
+  it("checks horizontal overflow against both layout width and planned viewport width", () => {
+    assert.strictEqual(checkDocOverflow(baseMeasure(), 390).pass, true);
+    assert.strictEqual(checkDocOverflow(baseMeasure({ scrollWidth: 391 }), 390).pass, true);
+    assert.strictEqual(checkDocOverflow(baseMeasure({ scrollWidth: 392 }), 390).pass, false);
+    const missingViewport = baseMeasure({
+      viewport: { width: 980, height: 1800 },
+      scrollWidth: 980,
+      clientWidth: 980,
+    });
+    assert.strictEqual(checkDocOverflow(missingViewport, 390).pass, false);
   });
 
   it("checks contrast for normal and large text", () => {
@@ -286,7 +301,7 @@ describe("docs matrix pure checks", () => {
       desktopChecks.every(
         (result) =>
           result.pass &&
-          result.fixture === WARM_EDITORIAL_LEGACY_FIXTURE.id &&
+          result.fixture === "warm-editorial-legacy" &&
           result.viewport === "desktop" &&
           result.theme === "light",
       ),
@@ -445,6 +460,80 @@ describe("docs matrix browser run", () => {
         assert.deepStrictEqual(report.summary.failedByCheck, {});
         assert.strictEqual(report.summary.failed, 0);
         assert.strictEqual(report.summary.passRate, 1);
+      }),
+    { timeout: 60_000 },
+  );
+
+  it.effect(
+    "catches missing viewport overflow, low opacity contrast, unmatched theme-color, and sets navigator.platform",
+    () =>
+      Effect.gen(function* () {
+        const mobileViewport = loadViewportsSync().find((v) => v.id === "mobile");
+        assert.isDefined(mobileViewport);
+        const noViewportHtml = GRID_DECISION_PURE_SPACE_FIXTURE.html
+          .replace(/<meta name="viewport"[^>]*>/u, "")
+          .replace("</style>", ".page{min-width:700px}</style>");
+        const lowOpacityHtml = GRID_DECISION_PURE_SPACE_FIXTURE.html.replace(
+          ".muted { color: var(--muted); }",
+          ".muted { color: var(--muted); opacity: 0.4; }",
+        );
+        const narrowMissThemeHtml = GRID_DECISION_PURE_SPACE_FIXTURE.html.replace(
+          'media="(prefers-color-scheme: light)"',
+          'media="(prefers-color-scheme: light) and (min-width: 1024px)"',
+        );
+
+        const faultReport = yield* runDocsMatrix({
+          fixtures: [
+            { ...GRID_DECISION_PURE_SPACE_FIXTURE, id: "fault-no-viewport", html: noViewportHtml },
+            { ...GRID_DECISION_PURE_SPACE_FIXTURE, id: "fault-low-opacity", html: lowOpacityHtml },
+            {
+              ...GRID_DECISION_PURE_SPACE_FIXTURE,
+              id: "fault-narrow-theme",
+              html: narrowMissThemeHtml,
+            },
+          ],
+          viewports: [mobileViewport],
+          themes: ["light"],
+        });
+
+        const check = (fixture: string, name: string) =>
+          faultReport.results.find((r) => r.fixture === fixture && r.check === name);
+        assert.strictEqual(check("fault-no-viewport", "overflow")?.pass, false);
+        assert.strictEqual(check("fault-low-opacity", "contrast")?.pass, false);
+        assert.strictEqual(check("fault-narrow-theme", "theme-color")?.pass, false);
+
+        const measuredPlatform = yield* Effect.acquireUseRelease(
+          Effect.promise(() =>
+            chromium.launch({
+              executablePath: findChromium(),
+              args: ["--no-sandbox"],
+              headless: true,
+            }),
+          ),
+          (browser) =>
+            Effect.promise(async () => {
+              const context = await browser.newContext({
+                viewport: { width: mobileViewport.width, height: mobileViewport.height },
+                hasTouch: mobileViewport.hasTouch,
+                isMobile: mobileViewport.isMobile,
+                colorScheme: "light",
+              });
+              await context.addInitScript((platform: string) => {
+                Object.defineProperty(navigator, "platform", {
+                  get: () => platform,
+                  configurable: true,
+                });
+              }, mobileViewport.platform ?? "iPhone");
+              const page = await context.newPage();
+              await page.setContent(GRID_DECISION_PURE_SPACE_FIXTURE.html, { waitUntil: "load" });
+              const measured = await measureDocPage(page);
+              await context.close();
+              return measured.platform;
+            }),
+          (browser) =>
+            Effect.promise(() => browser.close()).pipe(Effect.catchCause(() => Effect.void)),
+        );
+        assert.strictEqual(measuredPlatform, "iPhone");
       }),
     { timeout: 60_000 },
   );

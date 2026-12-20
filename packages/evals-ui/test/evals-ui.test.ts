@@ -282,6 +282,8 @@ describe("canonical viewports", () => {
         width: viewport.width,
         height: viewport.height,
         touch: viewport.hasTouch,
+        isMobile: viewport.isMobile,
+        platform: viewport.platform ?? "MacIntel",
       })),
     );
     const auditViewport = (id: string) => GALLERY_VIEWPORTS.find((viewport) => viewport.id === id);
@@ -290,12 +292,16 @@ describe("canonical viewports", () => {
       width: 951,
       height: 585,
       touch: true,
+      isMobile: true,
+      platform: "iPhone",
     });
     assert.deepStrictEqual(auditViewport("compact"), {
       id: "compact",
       width: 360,
       height: 780,
       touch: true,
+      isMobile: true,
+      platform: "iPhone",
     });
   });
 });

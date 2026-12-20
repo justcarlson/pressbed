@@ -29,6 +29,7 @@ export interface DocPageMeasure {
   readonly safeBottomPx: number;
   readonly contrast: ReadonlyArray<ContrastSample>;
   readonly touchTargets: ReadonlyArray<TouchTarget>;
+  readonly platform?: string | undefined;
 }
 
 export interface DocPageLog {
@@ -53,11 +54,21 @@ const ok = (detail: string): Outcome => ({ pass: true, detail });
 const fail = (detail: string): Outcome => ({ pass: false, detail });
 const round = (value: number): number => Math.round(value * 100) / 100;
 
-/** No horizontal scroll: the page is no wider than the viewport. */
-export const checkDocOverflow = (measure: DocPageMeasure): Outcome =>
-  measure.scrollWidth > measure.clientWidth + 1
+/** No horizontal scroll: the layout fits both its container and the planned viewport width. */
+export const checkDocOverflow = (
+  measure: DocPageMeasure,
+  plannedWidth: number = measure.viewport.width,
+): Outcome => {
+  if (measure.clientWidth > plannedWidth + 1) {
+    return fail(`clientWidth ${measure.clientWidth} > viewport ${plannedWidth}`);
+  }
+  if (measure.scrollWidth > plannedWidth + 1) {
+    return fail(`scrollWidth ${measure.scrollWidth} > viewport ${plannedWidth}`);
+  }
+  return measure.scrollWidth > measure.clientWidth + 1
     ? fail(`scrollWidth ${measure.scrollWidth} > clientWidth ${measure.clientWidth}`)
-    : ok(`scrollWidth ${measure.scrollWidth} fits ${measure.clientWidth}`);
+    : ok(`scrollWidth ${measure.scrollWidth} fits ${plannedWidth}`);
+};
 
 /** WCAG AA contrast for every sampled text run: 4.5 normal, 3 large. */
 export const checkDocContrast = (
@@ -191,7 +202,7 @@ export const runDocChecks = (
 ): ReadonlyArray<DocCheckResultType> => {
   const checks: Array<{ readonly check: DocCheckResultType["check"]; readonly outcome: Outcome }> =
     [
-      { check: "overflow", outcome: checkDocOverflow(measure) },
+      { check: "overflow", outcome: checkDocOverflow(measure, plan.viewport.width) },
       { check: "contrast", outcome: checkDocContrast(measure) },
       { check: "safe-bottom", outcome: checkDocSafeBottom(measure) },
       { check: "theme-color", outcome: checkDocThemeColor(measure, plan.theme) },

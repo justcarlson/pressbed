@@ -402,6 +402,25 @@ class StyleFinder extends Parser {
   }
 }
 
+const UI_THEME_LAYER_PREFIX =
+  "@layer tp.reset,tp.tokens,tp.density,tp.base,tp.primitives,tp.blocks,tp.wireframes;";
+
+const isGeneratedThemeStyle = (css: string): boolean => {
+  if (
+    css.startsWith(UI_THEME_LAYER_PREFIX) &&
+    css.includes("@layer tp.tokens{") &&
+    css.includes("@layer tp.blocks {")
+  ) {
+    return true;
+  }
+  return (
+    css.startsWith(":root { color-scheme:") &&
+    css.includes("--font-heading:") &&
+    css.includes("--font-body:") &&
+    css.includes(".table-cell-label { display: none; }")
+  );
+};
+
 /** Blank generated theme styles only. Newlines stay, so line numbers remain exact. */
 const blankGeneratedStyles = (text: string): string => {
   const finder = new StyleFinder(text);
@@ -409,14 +428,14 @@ const blankGeneratedStyles = (text: string): string => {
   finder.finish();
   const skip = new Set<StyleSpan>();
   for (const style of finder.styles) {
-    if (style.attrs.has("data-pressbed-theme") || style.attrs.has("data-tailplan-theme"))
+    if (style.attrs.has("data-pressbed-theme") || style.attrs.has("data-tailplan-theme")) {
       skip.add(style);
-  }
-  const firstHead = finder.styles.find((style) => style.inHead);
-  if (Predicate.isNotUndefined(firstHead) && finder.themeMetaInHead) {
-    const css = pyStrip(text.slice(firstHead.contentStart, firstHead.contentEnd));
-    if (css.startsWith("@layer tp.reset") || css.startsWith(":root { color-scheme:"))
-      skip.add(firstHead);
+      continue;
+    }
+    if (style.inHead && finder.themeMetaInHead) {
+      const css = pyStrip(text.slice(style.contentStart, style.contentEnd));
+      if (isGeneratedThemeStyle(css)) skip.add(style);
+    }
   }
   if (skip.size === 0) return text;
   const parts: Array<string> = [];

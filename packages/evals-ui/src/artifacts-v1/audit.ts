@@ -24,6 +24,8 @@ export interface Viewport {
   readonly width: number;
   readonly height: number;
   readonly touch: boolean;
+  readonly isMobile: boolean;
+  readonly platform: string;
 }
 
 export const VIEWPORTS: ReadonlyArray<Viewport> = loadViewportsSync().map((viewport) => ({
@@ -31,6 +33,8 @@ export const VIEWPORTS: ReadonlyArray<Viewport> = loadViewportsSync().map((viewp
   width: viewport.width,
   height: viewport.height,
   touch: viewport.hasTouch,
+  isMobile: viewport.isMobile,
+  platform: viewport.platform ?? "MacIntel",
 }));
 
 export const THEMES = ["light", "dark"] as const;
@@ -446,9 +450,15 @@ export const runGalleryAudit = (
               viewport: { width: viewport.width, height: viewport.height },
               colorScheme: theme,
               hasTouch: viewport.touch,
-              isMobile: false,
+              isMobile: viewport.isMobile,
               deviceScaleFactor: 1,
             });
+            await context.addInitScript((platform: string) => {
+              Object.defineProperty(navigator, "platform", {
+                get: () => platform,
+                configurable: true,
+              });
+            }, viewport.platform);
             const url = new URL(options.server.baseUrl);
             await context.addCookies([
               {

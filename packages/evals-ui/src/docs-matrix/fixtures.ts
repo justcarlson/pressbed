@@ -1,193 +1,40 @@
 /**
- * Baseline published-document fixtures for the docs matrix. Both fixtures are self-contained
- * HTML with no external assets, so they run with all network requests blocked. They encode two
- * packs: warm editorial reading and grid decision (pure space: no cards, borders or dividers).
+ * Baseline published-document fixtures for the docs matrix. The warm-editorial legacy fixture is
+ * rendered through `@pressbed/themes` so regression checks exercise the real Markdown renderer.
+ * The Grid / Decision fixture is self-contained pure-space HTML (no cards, borders or dividers).
  */
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
+import { render } from "@pressbed/themes/render";
+import type { ThemeError } from "@pressbed/themes/catalog";
 import { BehavioralBenchmarkSpec, DocFixture } from "./schema.ts";
 import type { BehavioralBenchmarkSpecType, DocFixtureType } from "./schema.ts";
 
 const decodeFixture = Schema.decodeUnknownSync(DocFixture);
 const decodeSpec = Schema.decodeUnknownSync(BehavioralBenchmarkSpec);
 
-const WARM_EDITORIAL_HTML = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf6ee">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#191815">
-<title>Warm editorial reading baseline</title>
-<style>
-:root { color-scheme: light; --paper: #faf6ee; --ink: #26352e; --accent: #536447; --on-accent: #faf6ee; --surface: #f1eadb; }
-@media (prefers-color-scheme: dark) {
-  :root { color-scheme: dark; --paper: #191815; --ink: #efeae0; --accent: #a4be92; --on-accent: #191815; --surface: #221f1a; }
-}
-*, *::before, *::after { box-sizing: border-box; }
-html, body { background-color: var(--paper); }
-html { max-width: 100%; }
-body {
-  margin: 0;
-  color: var(--ink);
-  font-family: ui-serif, Georgia, "Times New Roman", serif;
-  font-size: 18px;
-  line-height: 1.6;
-  padding: 20px 16px calc(64px + env(safe-area-inset-bottom, 0px));
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-.page { max-width: 72ch; margin: 0 auto; min-width: 0; }
-.kicker {
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-size: 13px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--accent);
-  margin: 0 0 8px;
-}
-h1 { font-size: clamp(30px, 7vw, 52px); line-height: 1.08; margin: 0 0 12px; letter-spacing: -0.01em; }
-h2 { font-size: clamp(22px, 4vw, 30px); line-height: 1.2; margin: 36px 0 12px; }
-h3 { font-size: 20px; line-height: 1.3; margin: 24px 0 8px; }
-p { margin: 0 0 16px; }
-.byline {
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-size: 15px;
-  color: var(--accent);
-  margin: 0 0 20px;
-}
-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 28px; }
-a.action, button.action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  max-width: 100%;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: 0;
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.2;
-  text-align: center;
-  cursor: pointer;
-}
-a.action { background-color: transparent; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-nav a.action, button.action { background-color: var(--accent); color: var(--on-accent); text-decoration: none; }
-figure { margin: 24px 0; }
-blockquote { margin: 0; padding: 20px; background-color: var(--surface); }
-blockquote p { margin: 0; font-size: 20px; line-height: 1.45; }
-figcaption {
-  margin-top: 10px;
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-size: 14px;
-  color: var(--accent);
-}
-dl { margin: 0 0 16px; }
-dt {
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--accent);
-  margin-top: 14px;
-}
-dd { margin: 4px 0 0; }
-ol { margin: 0 0 16px; padding-left: 24px; }
-li { margin: 0 0 8px; }
-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 16px 0; }
-caption {
-  text-align: left;
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-size: 14px;
-  color: var(--accent);
-  margin-bottom: 8px;
-}
-th, td { text-align: left; padding: 8px 6px; vertical-align: top; overflow-wrap: anywhere; }
-th { font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14px; color: var(--accent); }
-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; background-color: var(--surface); padding: 2px 4px; }
-details { margin: 20px 0; }
-summary {
-  display: flex;
-  align-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-weight: 700;
-  cursor: pointer;
-}
-details p { margin: 8px 0 0; }
-footer { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-</style>
-</head>
-<body>
-<article class="page">
-<header>
-<p class="kicker">Field note</p>
-<h1>Warm editorial reading layout</h1>
-<p class="byline">By the Pressbed design desk · 8 min read</p>
-<nav aria-label="Sections">
-<a class="action" href="#overview">Overview</a>
-<a class="action" href="#evidence">Evidence</a>
-<a class="action" href="#decision">Decision</a>
-<a class="action" href="#details">Details</a>
-</nav>
-</header>
-<main>
-<section id="overview">
-<h2>Overview</h2>
-<p>A reading document should feel like paper without losing the speed of a clean screen. This baseline keeps long-form prose calm, legible and free of horizontal scroll on every viewport.</p>
-<figure>
-<blockquote><p>“Warmth is a contrast decision, not a colour decision: every ink and paper pair is chosen to clear WCAG AA.”</p></blockquote>
-<figcaption>Design note: paper and ink in both light and dark.</figcaption>
-</figure>
-</section>
-<section id="evidence">
-<h2>Evidence</h2>
-<p>The layout uses a single readable column, generous line height and one soft surface for quotations and code.</p>
-<h3>What we measured</h3>
-<dl>
-<dt>Contrast</dt>
-<dd>Body ink, accent labels and button text all clear 4.5:1 in light and dark.</dd>
-<dt>Touch targets</dt>
-<dd>Every link, button and summary is at least 44 by 44 pixels.</dd>
-<dt>Safe bottom</dt>
-<dd>The page reserves 64 pixels plus the device safe-area inset under its content.</dd>
-</dl>
-<table>
-<caption>Baseline tokens</caption>
-<thead><tr><th scope="col">Token</th><th scope="col">Light</th><th scope="col">Dark</th></tr></thead>
-<tbody>
-<tr><td>Paper</td><td>#faf6ee</td><td>#191815</td></tr>
-<tr><td>Ink</td><td>#26352e</td><td>#efeae0</td></tr>
-<tr><td>Accent</td><td>#536447</td><td>#a4be92</td></tr>
-</tbody>
-</table>
-</section>
-<section id="decision">
-<h2>Decision</h2>
-<p>Keep the reading baseline as the legacy reference for the warm editorial pack.</p>
-<ol>
-<li>Use one paper colour for the page and the browser chrome.</li>
-<li>Keep decorative rules out of the prose column.</li>
-<li>Keep the fallback readable with no script at all.</li>
-</ol>
-<button class="action" type="button">Copy citation</button>
-</section>
-<section id="details">
-<h2>Details</h2>
-<details>
-<summary>Show implementation notes</summary>
-<p>The document is one self-contained HTML file. It uses system fonts, one inline stylesheet and <code>viewport-fit=cover</code>, so the safe-area inset resolves on real devices.</p>
-</details>
-</section>
-</main>
-<footer>
-<a class="action" href="#overview">Back to top</a>
-</footer>
-</article>
-</body>
-</html>`;
+const WARM_EDITORIAL_MARKDOWN = `# Warm editorial reading baseline
+
+A reading document should stay calm, legible and free of horizontal scroll on every viewport. See the [baseline section](#evidence) for what this fixture exercises.
+
+## Evidence {#evidence}
+
+> Warmth is a contrast decision, not a color decision: every ink and paper pair is solved to clear WCAG AA.
+
+| Token | Light | Dark |
+| --- | --- | --- |
+| Paper | #faf6ee | #1c1b18 |
+| Ink | #26352e | #ece6d8 |
+| Accent | #536447 | #9cb08a |
+
+\`\`\`text
+viewport-fit=cover
+padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px))
+\`\`\`
+
+1. Keep one paper background for the page and browser chrome.
+2. Render through the live theme pipeline with zero network assets.
+3. Preserve readable tables and code blocks across all nine viewports.
+`;
 
 const GRID_DECISION_HTML = `<!doctype html>
 <html lang="en">
@@ -327,15 +174,25 @@ li { margin: 0 0 8px; }
 </body>
 </html>`;
 
-export const WARM_EDITORIAL_LEGACY_FIXTURE: DocFixtureType = decodeFixture({
-  id: "warm-editorial-legacy",
-  title: "Warm editorial legacy reading",
-  kind: "markdown-rendered",
-  pack: "warm-editorial",
-  archetype: "reading",
-  html: WARM_EDITORIAL_HTML,
-  notes: "Legacy reading baseline: warm paper, serif prose, one soft quotation surface.",
-});
+export const loadWarmEditorialLegacyFixture = (): Effect.Effect<DocFixtureType, ThemeError> =>
+  Effect.map(
+    render(WARM_EDITORIAL_MARKDOWN, {
+      theme: "warm-editorial",
+      mode: "auto",
+      layout: "reading",
+      filename: "warm-editorial-legacy.md",
+    }),
+    (rendered) =>
+      decodeFixture({
+        id: "warm-editorial-legacy",
+        title: "Warm editorial legacy reading",
+        kind: "markdown-rendered",
+        pack: "warm-editorial",
+        archetype: "reading",
+        html: rendered.doc,
+        notes: "Legacy reading baseline generated directly by @pressbed/themes.",
+      }),
+  );
 
 export const GRID_DECISION_PURE_SPACE_FIXTURE: DocFixtureType = decodeFixture({
   id: "grid-decision-pure-space",
@@ -347,10 +204,14 @@ export const GRID_DECISION_PURE_SPACE_FIXTURE: DocFixtureType = decodeFixture({
   notes: "Pure-space decision baseline: no cards, no left-accent borders, no divider rules.",
 });
 
-export const BASELINE_DOC_FIXTURES: ReadonlyArray<DocFixtureType> = [
-  WARM_EDITORIAL_LEGACY_FIXTURE,
-  GRID_DECISION_PURE_SPACE_FIXTURE,
-];
+export const loadBaselineDocFixtures = (): Effect.Effect<
+  ReadonlyArray<DocFixtureType>,
+  ThemeError
+> =>
+  Effect.map(loadWarmEditorialLegacyFixture(), (legacy) => [
+    legacy,
+    GRID_DECISION_PURE_SPACE_FIXTURE,
+  ]);
 
 export const BITCOIN_PQ_BENCHMARK_SPEC: BehavioralBenchmarkSpecType = decodeSpec({
   id: "bitcoin-pq-proposals",

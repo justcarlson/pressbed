@@ -121,17 +121,20 @@ describe("lint generated CSS skipping", () => {
     }),
   );
 
-  it.effect("skips only the first generated head style and keeps authored checks", () =>
+  it.effect("skips generated head style by signature even after an authored style", () =>
     Effect.sync(() => {
+      const generated =
+        "@layer tp.reset,tp.tokens,tp.density,tp.base,tp.primitives,tp.blocks,tp.wireframes;" +
+        "@layer tp.tokens{:root{color-scheme:light}}" +
+        "@layer tp.blocks { @media screen and (max-width: 640px){body{margin:0}} }";
       const html = [
         '<!doctype html><html lang="en"><head>',
         '<meta name="pressbed-ui" content="1">',
         '<meta name="tailplan-theme" content="{}">',
-        "<style>@layer tp.reset{body{margin:0}}@layer tp.base{@media screen and (max-width: 640px){body{margin:0}}}</style>",
-        "<style>@media (max-width: 640px){p{color:red}}</style>",
+        "<style>:root { color-scheme: light dark; } @media (max-width: 640px){p{white-space:nowrap;text-overflow:ellipsis}}</style>",
+        `<style>${generated}</style>`,
         "</head><body>",
         '<div data-slot="buttn">x</div>',
-        '<p style="white-space:nowrap;text-overflow:ellipsis">x</p>',
         '<svg role="img"><path/><path/><path/></svg>',
         "</body></html>",
       ].join("\n");
@@ -139,9 +142,9 @@ describe("lint generated CSS skipping", () => {
         lint(html).map((item) => ({ code: item.code, line: item.line })),
         [
           { code: "ui-unknown-slot", line: 7 },
-          { code: "ui-breakpoint", line: 5 },
-          { code: "ui-nowrap-ellipsis", line: 8 },
-          { code: "ui-chart-unlinked", line: 9 },
+          { code: "ui-breakpoint", line: 4 },
+          { code: "ui-nowrap-ellipsis", line: 4 },
+          { code: "ui-chart-unlinked", line: 8 },
         ],
       );
     }),
@@ -167,14 +170,31 @@ describe("lint generated CSS skipping", () => {
     }),
   );
 
-  it.effect("skips the legacy generated head style", () =>
-    Effect.sync(() => {
-      const html =
-        '<html><head><meta name="pressbed-theme" content="{}">' +
-        "<style>:root { color-scheme: light dark; --background: #fff; } @media (max-width: 640px){p{color:red}}</style>" +
-        "</head><body><p>x</p></body></html>";
-      assert.deepStrictEqual(lint(html), []);
-    }),
+  it.effect(
+    "skips the legacy generated head style without hiding authored color-scheme styles",
+    () =>
+      Effect.sync(() => {
+        const legacy =
+          ":root { color-scheme: light dark; --font-heading: serif; --font-body: sans-serif; }\n" +
+          ".table-cell-label { display: none; }\n" +
+          "@media screen and (max-width: 640px){p{color:red}}";
+        const cleanLegacy =
+          '<html><head><meta name="pressbed-theme" content="{}">' +
+          `<style>${legacy}</style>` +
+          "</head><body><p>x</p></body></html>";
+        assert.deepStrictEqual(lint(cleanLegacy), []);
+
+        const authoredBeforeLegacy = [
+          '<html><head><meta name="tailplan-theme" content="{}">',
+          "<style>:root { color-scheme: light dark; } @media (max-width: 640px){p{color:red}}</style>",
+          `<style>${legacy}</style>`,
+          "</head><body><p>x</p></body></html>",
+        ].join("\n");
+        assert.deepStrictEqual(
+          lint(authoredBeforeLegacy).map((item) => ({ code: item.code, line: item.line })),
+          [{ code: "ui-breakpoint", line: 2 }],
+        );
+      }),
   );
 
   it.effect("reports the canonical breakpoint fix", () =>

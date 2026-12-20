@@ -11,7 +11,7 @@ import { describe, loadViewportsSync } from "../files.ts";
 import type { CanonicalViewportType, ThemeIdType } from "../schema.ts";
 import { runDocChecks, summarizeDocResults } from "./checks.ts";
 import type { DocPageLog, DocPageMeasure } from "./checks.ts";
-import { BASELINE_DOC_FIXTURES } from "./fixtures.ts";
+import { loadBaselineDocFixtures } from "./fixtures.ts";
 import { decodeDocAuditReport } from "./schema.ts";
 import type { DocCheckResultType, DocAuditReportType, DocFixtureType } from "./schema.ts";
 
@@ -22,19 +22,28 @@ export class DocsMatrixError extends Schema.TaggedError<DocsMatrixError>()("Docs
 const CONCURRENCY = 4;
 const THEMES: ReadonlyArray<ThemeIdType> = ["light", "dark"];
 
-interface CollectArgs {
-  readonly theme: string;
-}
-
 /** Runs in the page. Keep it free of any outside reference and of imports. */
-const collect = (args: CollectArgs): DocPageMeasure => {
+const collect = (): DocPageMeasure => {
+  const effectiveOpacity = (el: Element): number => {
+    let opacity = 1;
+    for (let node: Element | null = el; node !== null; node = node.parentElement) {
+      const value = Number.parseFloat(getComputedStyle(node).opacity);
+      if (Number.isFinite(value)) {
+        opacity *= Math.min(1, Math.max(0, value));
+      }
+      if (opacity <= 0) {
+        return 0;
+      }
+    }
+    return opacity;
+  };
   const visible = (el: Element): boolean => {
     const style = getComputedStyle(el);
     const rect = el.getBoundingClientRect();
     return (
       style.display !== "none" &&
       style.visibility !== "hidden" &&
-      Number(style.opacity) > 0 &&
+      effectiveOpacity(el) > 0 &&
       rect.width >= 2 &&
       rect.height >= 2
     );
@@ -122,7 +131,9 @@ const collect = (args: CollectArgs): DocPageMeasure => {
     const style = getComputedStyle(el);
     const fontPx = Number.parseFloat(style.fontSize) || 14;
     const bold = Number.parseInt(style.fontWeight, 10) >= 700 || style.fontWeight === "bold";
-    const fg = toRgbString(channels(style.color));
+    const rawFg = channels(style.color);
+    const opacity = effectiveOpacity(el);
+    const fg = toRgbString([rawFg[0], rawFg[1], rawFg[2], rawFg[3] * opacity]);
     const key = `${fg}|${background}|${fontPx}|${bold}`;
     if (seen.has(key)) {
       continue;
@@ -131,24 +142,30 @@ const collect = (args: CollectArgs): DocPageMeasure => {
     contrast.push({ text, fg, bg: background, fontPx, bold });
   }
 
+  const isInlineProseLink = (el: Element): boolean =>
+    el.tagName === "A" &&
+    getComputedStyle(el).display === "inline" &&
+    el.closest("p, li, dd, td, th, blockquote, figcaption") !== null &&
+    el.closest("nav") === null;
+
   const targetSelector = 'a[href], button, summary, input, select, textarea, [role="button"]';
-  const touchTargets = [...document.querySelectorAll(targetSelector)].filter(visible).map((el) => {
-    const rect = el.getBoundingClientRect();
-    return { label: label(el), width: rect.width, height: rect.height };
-  });
+  const touchTargets = [...document.querySelectorAll(targetSelector)]
+    .filter((el) => visible(el) && !isInlineProseLink(el))
+    .map((el) => {
+      const rect = el.getBoundingClientRect();
+      return { label: label(el), width: rect.width, height: rect.height };
+    });
 
   const metas = [...document.querySelectorAll('meta[name="theme-color"]')];
   const themeMeta =
     metas.find((meta) => {
-      const media = meta.getAttribute("media") ?? "";
-      return media.toLowerCase().includes(args.theme.toLowerCase());
-    }) ??
-    metas.find((meta) => {
-      const media = meta.getAttribute("media");
-      return media === null || media === "" || window.matchMedia(media).matches;
-    }) ??
-    metas[0] ??
-    null;
+      const content = (meta.getAttribute("content") ?? "").trim();
+      if (content === "") {
+        return false;
+      }
+      const media = (meta.getAttribute("media") ?? "").trim();
+      return media === "" || window.matchMedia(media).matches;
+    }) ?? null;
 
   const htmlBackground = toRgbString(
     channels(getComputedStyle(document.documentElement).backgroundColor),
@@ -172,11 +189,11 @@ const collect = (args: CollectArgs): DocPageMeasure => {
     safeBottomPx,
     contrast,
     touchTargets,
+    platform: navigator.platform,
   };
 };
 
-export const measureDocPage = (page: Page, theme: ThemeIdType): Promise<DocPageMeasure> =>
-  page.evaluate(collect, { theme });
+export const measureDocPage = (page: Page): Promise<DocPageMeasure> => page.evaluate(collect);
 
 export interface DocsMatrixOptions {
   readonly fixtures?: ReadonlyArray<DocFixtureType> | undefined;
@@ -208,8 +225,10 @@ const matchesFilter = (filter: string | undefined, key: string): boolean => {
   return parts.length === 0 || parts.some((part) => key.includes(part));
 };
 
-const planJobs = (options: DocsMatrixOptions): ReadonlyArray<DocsJob> => {
-  const fixtures = options.fixtures ?? BASELINE_DOC_FIXTURES;
+const planJobs = (
+  fixtures: ReadonlyArray<DocFixtureType>,
+  options: DocsMatrixOptions,
+): ReadonlyArray<DocsJob> => {
   const viewports = options.viewports ?? loadViewportsSync();
   const themes = options.themes ?? THEMES;
   const jobs: Array<DocsJob> = [];
@@ -238,16 +257,23 @@ const runCell = (
 ): Effect.Effect<ReadonlyArray<DocCheckResultType>, DocsMatrixError> => {
   const cell = `${job.fixture.id}/${job.viewport.id}/${job.theme}`;
   return Effect.acquireUseRelease(
-    attempt(`${cell}: new context`, () =>
-      browser.newContext({
+    attempt(`${cell}: new context`, async () => {
+      const context = await browser.newContext({
         viewport: { width: job.viewport.width, height: job.viewport.height },
         hasTouch: job.viewport.hasTouch,
         isMobile: job.viewport.isMobile,
         colorScheme: job.theme,
         deviceScaleFactor: 1,
         reducedMotion: "reduce",
-      }),
-    ),
+      });
+      await context.addInitScript((platform: string) => {
+        Object.defineProperty(navigator, "platform", {
+          get: () => platform,
+          configurable: true,
+        });
+      }, job.viewport.platform ?? "MacIntel");
+      return context;
+    }),
     (context) =>
       Effect.gen(function* () {
         const page = yield* attempt(`${cell}: new page`, () => context.newPage());
@@ -281,7 +307,7 @@ const runCell = (
         yield* attempt(`${cell}: fonts`, () =>
           page.evaluate(() => document.fonts.ready.then(() => undefined)),
         );
-        const measure = yield* attempt(`${cell}: measure`, () => measureDocPage(page, job.theme));
+        const measure = yield* attempt(`${cell}: measure`, () => measureDocPage(page));
         const pageLog: DocPageLog = log;
         return runDocChecks(
           {
@@ -316,7 +342,13 @@ export const runDocsMatrix = (
   options: DocsMatrixOptions = {},
 ): Effect.Effect<DocAuditReportType, DocsMatrixError> =>
   Effect.gen(function* () {
-    const jobs = planJobs(options);
+    const fixtures =
+      options.fixtures !== undefined
+        ? options.fixtures
+        : yield* loadBaselineDocFixtures().pipe(
+            Effect.mapError((cause) => new DocsMatrixError({ message: describe(cause) })),
+          );
+    const jobs = planJobs(fixtures, options);
     if (jobs.length === 0) {
       return yield* new DocsMatrixError({ message: "The filter matches no document matrix cell." });
     }

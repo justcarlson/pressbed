@@ -1216,8 +1216,7 @@
             "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
             "rendererVersion": 5,
             "documentType": "document",
-            "selection": "<id-2>",
-            "pack": "<id-2>"
+            "selection": "<id-2>"
           },
           "apiKeyId": "<apiKeyId-7>",
           "sourceIp": "127.0.0.1",
@@ -1226,9 +1225,9 @@
           "versionId": "<versionId-6>",
           "versionNumber": 2,
           "createdAt": "<time>",
-          "fileSize": 10834,
-          "fileSha256": "37d63a7e652f6cb9794d2f75d28a6a54975eece37d1a24944b68def95bd96372",
-          "contentHash": "37d63a7e652f6cb9794d2f75d28a6a54975eece37d1a24944b68def95bd96372",
+          "fileSize": 10790,
+          "fileSha256": "1c012d0d83ad61a91582befd3e102386d9213c3da92851b593749d392d9fcbb3",
+          "contentHash": "1c012d0d83ad61a91582befd3e102386d9213c3da92851b593749d392d9fcbb3",
           "filename": "plan.md",
           "hasInlineScript": false,
           "allowInlineScript": false,
@@ -1396,8 +1395,7 @@
             "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
             "rendererVersion": 5,
             "documentType": "document",
-            "selection": "<id-2>",
-            "pack": "<id-2>"
+            "selection": "<id-2>"
           },
           "apiKeyId": "<apiKeyId-7>",
           "sourceIp": "127.0.0.1",
@@ -1406,9 +1404,9 @@
           "versionId": "<versionId-6>",
           "versionNumber": 2,
           "createdAt": "<time>",
-          "fileSize": 10834,
-          "fileSha256": "37d63a7e652f6cb9794d2f75d28a6a54975eece37d1a24944b68def95bd96372",
-          "contentHash": "37d63a7e652f6cb9794d2f75d28a6a54975eece37d1a24944b68def95bd96372",
+          "fileSize": 10790,
+          "fileSha256": "1c012d0d83ad61a91582befd3e102386d9213c3da92851b593749d392d9fcbb3",
+          "contentHash": "1c012d0d83ad61a91582befd3e102386d9213c3da92851b593749d392d9fcbb3",
           "filename": "plan.md",
           "hasInlineScript": false,
           "allowInlineScript": false,
@@ -1646,9 +1644,9 @@
       "shareUrl": "http://<server>/d/parity-plan/share",
       "versionUrl": "http://<server>/d/<draftId-0>/v/2",
       "versionId": "<versionId-6>",
-      "fileSha256": "37d63a7e652f6cb9794d2f75d28a6a54975eece37d1a24944b68def95bd96372",
-      "contentHash": "37d63a7e652f6cb9794d2f75d28a6a54975eece37d1a24944b68def95bd96372",
-      "totalBytes": 10834,
+      "fileSha256": "1c012d0d83ad61a91582befd3e102386d9213c3da92851b593749d392d9fcbb3",
+      "contentHash": "1c012d0d83ad61a91582befd3e102386d9213c3da92851b593749d392d9fcbb3",
+      "totalBytes": 10790,
       "requestId": "<requestId-5>",
       "theme": {
         "id": "<id-2>",
@@ -1690,8 +1688,7 @@
         "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
         "rendererVersion": 5,
         "documentType": "document",
-        "selection": "<id-2>",
-        "pack": "<id-2>"
+        "selection": "<id-2>"
       },
       "slug": "parity-plan",
       "unchanged": false

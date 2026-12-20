@@ -146,6 +146,7 @@ describe("docs matrix schema", () => {
       assert.strictEqual(legacy.pack, "warm-editorial");
       assert.include(legacy.html, 'name="tailplan-theme"');
       assert.include(legacy.html, "#1c1b18");
+      assert.include(legacy.html, 'href="https://example.com/pressbed-baseline"');
       assert.strictEqual(GRID_DECISION_PURE_SPACE_FIXTURE.archetype, "decision");
 
       const fixture = decodeFixture(legacy);
@@ -481,6 +482,14 @@ describe("docs matrix browser run", () => {
           'media="(prefers-color-scheme: light)"',
           'media="(prefers-color-scheme: light) and (min-width: 1024px)"',
         );
+        const standaloneTinyLinkHtml = GRID_DECISION_PURE_SPACE_FIXTURE.html.replace(
+          "</main>",
+          '<p><a href="https://example.com/go">Go</a></p></main>',
+        );
+        const hiddenMetaContrastHtml = (yield* loadWarmEditorialLegacyFixture()).html.replace(
+          "</style>",
+          ".meta, .table-cell-value { color: var(--background); }</style>",
+        );
 
         const faultReport = yield* runDocsMatrix({
           fixtures: [
@@ -490,6 +499,16 @@ describe("docs matrix browser run", () => {
               ...GRID_DECISION_PURE_SPACE_FIXTURE,
               id: "fault-narrow-theme",
               html: narrowMissThemeHtml,
+            },
+            {
+              ...GRID_DECISION_PURE_SPACE_FIXTURE,
+              id: "fault-standalone-link",
+              html: standaloneTinyLinkHtml,
+            },
+            {
+              ...GRID_DECISION_PURE_SPACE_FIXTURE,
+              id: "fault-hidden-meta",
+              html: hiddenMetaContrastHtml,
             },
           ],
           viewports: [mobileViewport],
@@ -501,6 +520,8 @@ describe("docs matrix browser run", () => {
         assert.strictEqual(check("fault-no-viewport", "overflow")?.pass, false);
         assert.strictEqual(check("fault-low-opacity", "contrast")?.pass, false);
         assert.strictEqual(check("fault-narrow-theme", "theme-color")?.pass, false);
+        assert.strictEqual(check("fault-standalone-link", "touch-targets")?.pass, false);
+        assert.strictEqual(check("fault-hidden-meta", "contrast")?.pass, false);
 
         const measuredPlatform = yield* Effect.acquireUseRelease(
           Effect.promise(() =>

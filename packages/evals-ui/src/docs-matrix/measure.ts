@@ -37,6 +37,21 @@ const collect = (): DocPageMeasure => {
     }
     return opacity;
   };
+  const isClippedHidden = (el: Element): boolean => {
+    for (let node: Element | null = el; node !== null; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.clipPath === "inset(50%)") {
+        return true;
+      }
+      if (style.overflow === "hidden") {
+        const rect = node.getBoundingClientRect();
+        if (rect.width <= 1 && rect.height <= 1) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
   const visible = (el: Element): boolean => {
     const style = getComputedStyle(el);
     const rect = el.getBoundingClientRect();
@@ -45,7 +60,8 @@ const collect = (): DocPageMeasure => {
       style.visibility !== "hidden" &&
       effectiveOpacity(el) > 0 &&
       rect.width >= 2 &&
-      rect.height >= 2
+      rect.height >= 2 &&
+      !isClippedHidden(el)
     );
   };
   const label = (el: Element): string =>
@@ -109,19 +125,26 @@ const collect = (): DocPageMeasure => {
     return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
   };
 
-  const contrastSelector =
-    "h1, h2, h3, p, a, dt, dd, li, th, td, button, summary, figcaption, code";
   const contrast: Array<DocPageMeasure["contrast"][number]> = [];
   const seen = new Set<string>();
-  for (const el of document.querySelectorAll(contrastSelector)) {
-    if (contrast.length >= 400) {
-      break;
-    }
-    if (!visible(el) || el.closest("[hidden], [aria-hidden='true']") !== null) {
+  const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (
+    let node = textWalker.nextNode();
+    node !== null && contrast.length < 400;
+    node = textWalker.nextNode()
+  ) {
+    const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+    const el = node.parentElement;
+    if (text === "" || el === null) {
       continue;
     }
-    const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
-    if (text === "") {
+    if (
+      el.closest("script, style, noscript, template, option, [hidden], [aria-hidden='true']") !==
+      null
+    ) {
+      continue;
+    }
+    if (!visible(el)) {
       continue;
     }
     const background = backdrop(el);
@@ -142,11 +165,29 @@ const collect = (): DocPageMeasure => {
     contrast.push({ text, fg, bg: background, fontPx, bold });
   }
 
-  const isInlineProseLink = (el: Element): boolean =>
-    el.tagName === "A" &&
-    getComputedStyle(el).display === "inline" &&
-    el.closest("p, li, dd, td, th, blockquote, figcaption") !== null &&
-    el.closest("nav") === null;
+  const isInlineProseLink = (el: Element): boolean => {
+    if (
+      el.tagName !== "A" ||
+      getComputedStyle(el).display !== "inline" ||
+      el.closest("nav") !== null
+    ) {
+      return false;
+    }
+    const block = el.closest("p, li, dd, td, th, blockquote, figcaption");
+    if (block === null) {
+      return false;
+    }
+    const blockWalker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    let outsideText = "";
+    for (let node = blockWalker.nextNode(); node !== null; node = blockWalker.nextNode()) {
+      const parent = node.parentElement;
+      if (parent !== null && parent.closest("a") !== null) {
+        continue;
+      }
+      outsideText += node.textContent ?? "";
+    }
+    return outsideText.replace(/\s+/g, "").length > 0;
+  };
 
   const targetSelector = 'a[href], button, summary, input, select, textarea, [role="button"]';
   const touchTargets = [...document.querySelectorAll(targetSelector)]

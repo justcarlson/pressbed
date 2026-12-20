@@ -14,7 +14,7 @@ const decodeSpec = Schema.decodeUnknownSync(BehavioralBenchmarkSpec);
 
 const WARM_EDITORIAL_MARKDOWN = `# Warm editorial reading baseline
 
-A reading document should stay calm, legible and free of horizontal scroll on every viewport. See the [baseline section](#evidence) for what this fixture exercises.
+A reading document should stay calm, legible and free of horizontal scroll on every viewport. See the [baseline specification](https://example.com/pressbed-baseline) for what this fixture exercises.
 
 ## Evidence {#evidence}
 

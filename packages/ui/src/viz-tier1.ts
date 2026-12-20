@@ -168,12 +168,12 @@ const tableRow = (row: DotPlotRow | BarSeriesItem, unit: string | undefined): st
 
 /** Render a directly labeled horizontal dot-stem plot with an accessible companion table. */
 export const renderDotStemPlot = (options: DotStemPlotOptions): string => {
-  const width = 640;
-  const plotLeft = 200;
-  const plotWidth = 330;
-  const valueX = 632;
-  const rowHeight = 34;
-  const top = 24;
+  const width = 420;
+  const plotLeft = 140;
+  const plotWidth = 212;
+  const valueX = 416;
+  const rowHeight = 58;
+  const top = 16;
   const chartHeight = top + Math.max(options.rows.length, 1) * rowHeight + 12;
   const max = resolveMax(
     options.rows.map((row) => row.value),
@@ -181,29 +181,34 @@ export const renderDotStemPlot = (options: DotStemPlotOptions): string => {
   );
   const marks =
     options.rows.length === 0
-      ? `<text x="${width / 2}" y="${top + rowHeight / 2}" font-size="12" text-anchor="middle" fill="currentColor">No data</text>`
+      ? `<text x="${width / 2}" y="${top + rowHeight / 2}" font-size="13" text-anchor="middle" fill="currentColor">No data</text>`
       : options.rows
           .map((row, index) => {
-            const centerY = top + index * rowHeight + rowHeight / 2;
+            const rowTop = top + index * rowHeight;
+            const centerY = rowTop + rowHeight / 2;
             const ratio = ratioFor(row.value, max);
             const endX = plotLeft + ratio * plotWidth;
             const color = row.accent === true ? "var(--primary)" : seriesVar(row.seriesIndex);
             const value = metricText(row.displayValue, row.value, options.unit);
+            const hit =
+              safeHref(row.href) !== undefined
+                ? `<rect x="0" y="${formatNumber(rowTop)}" width="${width}" height="${rowHeight}" fill="transparent"/>`
+                : "";
             const line =
               `<line x1="${plotLeft}" y1="${formatNumber(centerY)}" x2="${formatNumber(endX)}" ` +
               `y2="${formatNumber(centerY)}" stroke="var(--border-strong, currentColor)" stroke-width="1"/>`;
-            const dot = `<circle cx="${formatNumber(endX)}" cy="${formatNumber(centerY)}" r="4" fill="${color}"/>`;
+            const dot = `<circle cx="${formatNumber(endX)}" cy="${formatNumber(centerY)}" r="4.5" fill="${color}"/>`;
             const label =
-              `<text x="0" y="${formatNumber(centerY + 4)}" font-size="12" fill="currentColor">` +
+              `<text x="0" y="${formatNumber(centerY + 4.5)}" font-size="13" fill="currentColor">` +
               `${htmlEscape(row.label)}</text>`;
             const valueLabel =
-              `<text x="${valueX}" y="${formatNumber(centerY + 4)}" font-size="12" text-anchor="end" ` +
+              `<text x="${valueX}" y="${formatNumber(centerY + 4.5)}" font-size="13" text-anchor="end" ` +
               `fill="currentColor">${htmlEscape(value)}</text>`;
             const content = anchorMarkup(
               row.href,
               row.label,
               row.title,
-              `${line}${dot}${label}${valueLabel}`,
+              `${hit}${line}${dot}${label}${valueLabel}`,
             );
             return `<g data-viz-id="${htmlEscape(row.id)}">${content}</g>`;
           })
@@ -227,13 +232,13 @@ const DEFAULT_BAR_DITHER_DENSITY = 0.6;
 
 /** Render a dithered horizontal bar chart with SVG pattern fills and a companion table. */
 export const renderDitheredBarChart = (options: DitheredBarChartOptions): string => {
-  const width = 640;
-  const plotLeft = 200;
-  const plotWidth = 330;
-  const valueX = 632;
-  const rowHeight = 34;
-  const barHeight = 18;
-  const top = 20;
+  const width = 420;
+  const plotLeft = 140;
+  const plotWidth = 212;
+  const valueX = 416;
+  const rowHeight = 58;
+  const barHeight = 20;
+  const top = 16;
   const chartHeight = top + Math.max(options.rows.length, 1) * rowHeight + 12;
   const max = resolveMax(
     options.rows.map((row) => row.value),
@@ -242,10 +247,11 @@ export const renderDitheredBarChart = (options: DitheredBarChartOptions): string
   const patterns: Array<string> = [];
   const marks =
     options.rows.length === 0
-      ? `<text x="${width / 2}" y="${top + rowHeight / 2}" font-size="12" text-anchor="middle" fill="currentColor">No data</text>`
+      ? `<text x="${width / 2}" y="${top + rowHeight / 2}" font-size="13" text-anchor="middle" fill="currentColor">No data</text>`
       : options.rows
           .map((row, index) => {
-            const centerY = top + index * rowHeight + rowHeight / 2;
+            const rowTop = top + index * rowHeight;
+            const centerY = rowTop + rowHeight / 2;
             const barY = centerY - barHeight / 2;
             const ratio = ratioFor(row.value, max);
             const color = seriesVar(row.seriesIndex);
@@ -254,21 +260,25 @@ export const renderDitheredBarChart = (options: DitheredBarChartOptions): string
             const patternId = `${safeSlug(options.id)}-pattern-${index}-${safeSlug(row.id)}`;
             patterns.push(svgDitherPattern({ style, id: patternId, density, ink: color }));
             const ditherAttrs = ditherDataAttrs({ style, density, ink: color });
+            const hit =
+              safeHref(row.href) !== undefined
+                ? `<rect x="0" y="${formatNumber(rowTop)}" width="${width}" height="${rowHeight}" fill="transparent"/>`
+                : "";
             const bar =
               `<rect x="${plotLeft}" y="${formatNumber(barY)}" width="${formatNumber(ratio * plotWidth)}" ` +
               `height="${barHeight}" fill="url(#${htmlEscape(patternId)})"/>`;
             const label =
-              `<text x="0" y="${formatNumber(centerY + 4)}" font-size="12" fill="currentColor">` +
+              `<text x="0" y="${formatNumber(centerY + 4.5)}" font-size="13" fill="currentColor">` +
               `${htmlEscape(row.label)}</text>`;
             const value = metricText(row.displayValue, row.value, options.unit);
             const valueLabel =
-              `<text x="${valueX}" y="${formatNumber(centerY + 4)}" font-size="12" text-anchor="end" ` +
+              `<text x="${valueX}" y="${formatNumber(centerY + 4.5)}" font-size="13" text-anchor="end" ` +
               `fill="currentColor">${htmlEscape(value)}</text>`;
             const content = anchorMarkup(
               row.href,
               row.label,
               row.title,
-              `${bar}${label}${valueLabel}`,
+              `${hit}${bar}${label}${valueLabel}`,
             );
             return `<g data-viz-id="${htmlEscape(row.id)}" ${ditherAttrs}>${content}</g>`;
           })

@@ -138,10 +138,15 @@ describe("docs matrix schema", () => {
       assert.ok(DOC_FIXTURE_KINDS.includes("static-html"));
       const baselines = yield* loadBaselineDocFixtures();
       const legacy = yield* loadWarmEditorialLegacyFixture();
-      assert.strictEqual(baselines.length, 2);
+      assert.strictEqual(baselines.length, 4);
       assert.deepStrictEqual(
         baselines.map((fixture) => fixture.id),
-        ["warm-editorial-legacy", "grid-decision-pure-space"],
+        [
+          "warm-editorial-legacy",
+          "grid-decision-pure-space",
+          "press-article-vertical-slice",
+          "grid-decision-vertical-slice",
+        ],
       );
       assert.strictEqual(legacy.pack, "warm-editorial");
       assert.include(legacy.html, 'name="tailplan-theme"');
@@ -449,11 +454,13 @@ describe("docs matrix browser run", () => {
         assert.deepStrictEqual(report.fixtures, [
           "warm-editorial-legacy",
           "grid-decision-pure-space",
+          "press-article-vertical-slice",
+          "grid-decision-vertical-slice",
         ]);
         assert.strictEqual(report.viewports.length, 9);
         assert.deepStrictEqual(report.themes, ["light", "dark"]);
-        assert.strictEqual(report.results.length, 208);
-        assert.strictEqual(report.summary.total, 208);
+        assert.strictEqual(report.results.length, 416);
+        assert.strictEqual(report.summary.total, 416);
         assert.deepStrictEqual(
           report.results.filter((result) => !result.pass),
           [],

@@ -6,6 +6,8 @@
 import { Effect, Schema } from "effect";
 import { render } from "@pressbed/themes/render";
 import type { ThemeError } from "@pressbed/themes/catalog";
+import { bundle } from "@pressbed/ui/bundler";
+import { renderDitheredBarChart, renderDotStemPlot } from "@pressbed/ui/viz-tier1";
 import { BehavioralBenchmarkSpec, DocFixture } from "./schema.ts";
 import type { BehavioralBenchmarkSpecType, DocFixtureType } from "./schema.ts";
 
@@ -204,6 +206,189 @@ export const GRID_DECISION_PURE_SPACE_FIXTURE: DocFixtureType = decodeFixture({
   notes: "Pure-space decision baseline: no cards, no left-accent borders, no divider rules.",
 });
 
+const PRESS_ARTICLE_SOURCE = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="pressbed-ui" content="1 pack=press archetype=article">
+<title>Press / Article vertical slice</title>
+</head>
+<body>
+<main>
+<header data-part="cover">
+  <div data-part="folio"><em>The Pressbed Review</em><span>20 December 2026</span></div>
+  <h1>Eighteen openings, one formula</h1>
+  <p data-part="lead">A report and an essay asked readers to do different things. Both made them pass through a row of status labels before they could begin.</p>
+  <div data-part="byline"><span>Document audit</span><span>Zero scripts</span></div>
+</header>
+<section data-part="body">
+  <h2>Reading comes first</h2>
+  <p>The press pack puts warm newsprint, restrained oxblood accents, and editorial serif type ahead of chrome. Sections separate by whitespace rather than borders or boxes. Read the <a href="#sources">audit notes</a> for the full sample count.</p>
+  <blockquote><p>Space, type hierarchy, and alignment carry structure without cards or left-accent bars.</p></blockquote>
+  ${renderDitheredBarChart({
+    id: "press-audit-bars",
+    title: "Observed styling choices across 18 documents",
+    caption: "Share of audited documents using each pattern.",
+    unit: "/18",
+    maxValue: 18,
+    dither: "bayer4",
+    rows: [
+      {
+        id: "cream",
+        label: "Cream paper",
+        value: 16,
+        displayValue: "16/18",
+        dither: "bayer4",
+        ditherDensity: 0.55,
+        href: "#sources",
+        title: "Sixteen of eighteen documents used cream paper",
+        seriesIndex: 1,
+      },
+      {
+        id: "serif",
+        label: "Iowan serif",
+        value: 15,
+        displayValue: "15/18",
+        dither: "bayer8",
+        ditherDensity: 0.45,
+        href: "#sources",
+        title: "Fifteen of eighteen documents used Iowan serif",
+        seriesIndex: 2,
+      },
+      {
+        id: "olive",
+        label: "Olive accent",
+        value: 14,
+        displayValue: "14/18",
+        dither: "lattice",
+        ditherDensity: 0.6,
+        href: "#sources",
+        title: "Fourteen of eighteen documents used olive accent",
+        seriesIndex: 3,
+      },
+    ],
+  })}
+</section>
+<section id="sources" data-part="sources">
+  <h2>Sources</h2>
+  <ul>
+    <li><a href="https://example.com/pressbed-audit">December document audit ledger</a></li>
+  </ul>
+</section>
+</main>
+</body>
+</html>`;
+
+const GRID_DECISION_SLICE_SOURCE = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="pressbed-ui" content="1 pack=grid archetype=decision">
+<title>Grid / Decision vertical slice</title>
+</head>
+<body>
+<main>
+<header data-part="cover">
+  <div>
+    <h1>Start with twelve pairings</h1>
+    <p data-part="lead"><strong>Recommendation</strong>Choose the layout for the reader task, pair each layout with two curated visual packs, and render both on an open canvas.</p>
+  </div>
+  <div>
+    <h2 data-part="eyeline">Decision control</h2>
+    <dl data-part="control">
+      <div><dt>Status</dt><dd>Approved</dd></div>
+      <div><dt>Scope</dt><dd>4 packs, 6 layouts</dd></div>
+      <div><dt>Runtime</dt><dd>Zero JavaScript</dd></div>
+    </dl>
+  </div>
+</header>
+<dl data-part="metrics" aria-label="Launch scope">
+  <div><dt>Visual packs</dt><dd>4</dd></div>
+  <div><dt>Layouts</dt><dd>6</dd></div>
+  <div><dt>Pairings</dt><dd>12</dd></div>
+</dl>
+<nav data-part="index" aria-label="Sections">
+  <a href="#rationale"><span>01</span>Rationale</a>
+  <a href="#evidence"><span>02</span>Evidence</a>
+</nav>
+<section id="rationale">
+  <div data-part="columns">
+    <div>
+      <h2>Why twelve pairings</h2>
+      <p>Four packs across six layouts allow twenty-four combinations. Supporting two curated packs per layout keeps variety high while testing every supported pairing across all nine viewports.</p>
+    </div>
+    <div>
+      <h2>Pure-space law</h2>
+      <p>Banish default cards, left-accent border strokes, and divider grids. Invisible columns and generous gutters keep dense decisions calm on folded phones and desktops alike.</p>
+    </div>
+  </div>
+</section>
+<section id="evidence">
+  <h2>Audit signal</h2>
+  ${renderDotStemPlot({
+    id: "grid-audit-dots",
+    title: "Repetition rates in December sample",
+    caption: "Share of 18 documents sharing each default.",
+    unit: "/18",
+    maxValue: 18,
+    rows: [
+      {
+        id: "opening",
+        label: "Same opening",
+        value: 18,
+        displayValue: "18/18",
+        accent: true,
+        href: "#rationale",
+        title: "All eighteen documents shared one opening sequence",
+        seriesIndex: 1,
+      },
+      {
+        id: "cream",
+        label: "Cream paper",
+        value: 16,
+        displayValue: "16/18",
+        href: "#rationale",
+        title: "Sixteen of eighteen documents used cream paper",
+        seriesIndex: 2,
+      },
+      {
+        id: "raw",
+        label: "Raw HTML",
+        value: 12,
+        displayValue: "12/18",
+        href: "#rationale",
+        title: "Twelve of eighteen documents bypassed Pigment",
+        seriesIndex: 3,
+      },
+    ],
+  })}
+</section>
+</main>
+</body>
+</html>`;
+
+export const PRESS_ARTICLE_VERTICAL_SLICE_FIXTURE: DocFixtureType = decodeFixture({
+  id: "press-article-vertical-slice",
+  title: "Press / Article vertical slice",
+  kind: "pigment-html",
+  pack: "press",
+  archetype: "article",
+  html: bundle(PRESS_ARTICLE_SOURCE, "standalone")[0],
+  notes: "Bundled Press / Article vertical slice with zero-JS Tier-1 dithered SVG bar chart.",
+});
+
+export const GRID_DECISION_VERTICAL_SLICE_FIXTURE: DocFixtureType = decodeFixture({
+  id: "grid-decision-vertical-slice",
+  title: "Grid / Decision vertical slice",
+  kind: "pigment-html",
+  pack: "grid",
+  archetype: "decision",
+  html: bundle(GRID_DECISION_SLICE_SOURCE, "standalone")[0],
+  notes: "Bundled Grid / Decision vertical slice with zero-JS Tier-1 SVG dot-stem plot.",
+});
+
 export const loadBaselineDocFixtures = (): Effect.Effect<
   ReadonlyArray<DocFixtureType>,
   ThemeError
@@ -211,6 +396,8 @@ export const loadBaselineDocFixtures = (): Effect.Effect<
   Effect.map(loadWarmEditorialLegacyFixture(), (legacy) => [
     legacy,
     GRID_DECISION_PURE_SPACE_FIXTURE,
+    PRESS_ARTICLE_VERTICAL_SLICE_FIXTURE,
+    GRID_DECISION_VERTICAL_SLICE_FIXTURE,
   ]);
 
 export const BITCOIN_PQ_BENCHMARK_SPEC: BehavioralBenchmarkSpecType = decodeSpec({

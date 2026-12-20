@@ -2508,6 +2508,32 @@
         },
         {
           "schemaVersion": 2,
+          "id": "grid",
+          "version": 1,
+          "name": "Grid",
+          "variant": "White / Matte black",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/justcarlson/pressbed",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/tailplan.txt"
+          },
+          "tokens": {
+            "background": "#ffffff",
+            "text": "#09090b",
+            "heading": "#09090b",
+            "accent": "#1d4ed8",
+            "surface": "#fafafa",
+            "border": "#e4e4e7",
+            "muted": "#52525b",
+            "code-background": "#f4f4f5",
+            "code-text": "#18181b"
+          }
+        },
+        {
+          "schemaVersion": 2,
           "id": "<id-49>",
           "version": 1,
           "name": "Gruvbox",
@@ -2582,6 +2608,32 @@
             "code-text": "#eceff4"
           },
           "modes": ["auto", "light", "dark"]
+        },
+        {
+          "schemaVersion": 2,
+          "id": "press",
+          "version": 1,
+          "name": "Press",
+          "variant": "Newsprint / Charcoal",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/justcarlson/pressbed",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/tailplan.txt"
+          },
+          "tokens": {
+            "background": "#faf9f6",
+            "text": "#141413",
+            "heading": "#141413",
+            "accent": "#9e2a2b",
+            "surface": "#fffefa",
+            "border": "#dcd7ce",
+            "muted": "#5b554e",
+            "code-background": "#f0eee8",
+            "code-text": "#302b26"
+          }
         },
         {
           "schemaVersion": 2,
@@ -2931,6 +2983,32 @@
         },
         {
           "schemaVersion": 2,
+          "id": "grid",
+          "version": 1,
+          "name": "Grid",
+          "variant": "White / Matte black",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/justcarlson/pressbed",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/tailplan.txt"
+          },
+          "tokens": {
+            "background": "#ffffff",
+            "text": "#09090b",
+            "heading": "#09090b",
+            "accent": "#1d4ed8",
+            "surface": "#fafafa",
+            "border": "#e4e4e7",
+            "muted": "#52525b",
+            "code-background": "#f4f4f5",
+            "code-text": "#18181b"
+          }
+        },
+        {
+          "schemaVersion": 2,
           "id": "<id-49>",
           "version": 1,
           "name": "Gruvbox",
@@ -3005,6 +3083,32 @@
             "code-text": "#eceff4"
           },
           "modes": ["auto", "light", "dark"]
+        },
+        {
+          "schemaVersion": 2,
+          "id": "press",
+          "version": 1,
+          "name": "Press",
+          "variant": "Newsprint / Charcoal",
+          "mode": "auto",
+          "modes": ["auto", "light", "dark"],
+          "source": {
+            "url": "https://github.com/justcarlson/pressbed",
+            "revision": "original",
+            "license": "MIT",
+            "licenseFile": "licenses/tailplan.txt"
+          },
+          "tokens": {
+            "background": "#faf9f6",
+            "text": "#141413",
+            "heading": "#141413",
+            "accent": "#9e2a2b",
+            "surface": "#fffefa",
+            "border": "#dcd7ce",
+            "muted": "#5b554e",
+            "code-background": "#f0eee8",
+            "code-text": "#302b26"
+          }
         },
         {
           "schemaVersion": 2,
@@ -3277,8 +3381,11 @@
     "stdout": {
       "ok": true,
       "output": "plan.html",
+      "pack": "press",
+      "archetype": "article",
+      "bare": false,
       "attributes": {},
-      "bytes": 2608
+      "bytes": 677
     },
     "stderr": ""
   },
@@ -3287,8 +3394,11 @@
     "stdout": {
       "ok": true,
       "output": "plan.html",
+      "pack": "press",
+      "archetype": "article",
+      "bare": false,
       "attributes": {},
-      "bytes": 2608
+      "bytes": 677
     },
     "stderr": ""
   },
@@ -3306,16 +3416,19 @@
     "stdout": {
       "ok": true,
       "output": "seed.html",
+      "pack": "press",
+      "archetype": "article",
+      "bare": false,
       "attributes": {
         "data-ui-seed": "#2563eb"
       },
-      "bytes": 2631
+      "bytes": 700
     },
     "stderr": ""
   },
   "ui/ui init to stdout": {
     "code": 0,
-    "stdout": "<!doctype html>\n<html lang=\"en\" data-ui-surface=\"slate\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1\">\n<title>Untitled plan</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header data-slot=\"doc-header\">\n<p data-slot=\"doc-eyebrow\">Plan</p>\n<h1 data-slot=\"doc-title\">Untitled plan</h1>\n<p data-slot=\"doc-subtitle\">One sentence on the problem and the proposed change.</p>\n<ul data-slot=\"doc-meta\"><li>Owner: you</li><li>Status: draft</li></ul>\n</header>\n<section data-slot=\"verdict\" data-variant=\"success\">\n<span data-slot=\"verdict-label\">Recommendation</span>\n<h2 data-slot=\"verdict-title\">Ship option A in two waves</h2>\n<p data-slot=\"verdict-body\">State the decision and the main reason.</p>\n</section>\n<div data-slot=\"stat-strip\">\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Pages</span><span data-slot=\"stat-value\">12</span><span data-slot=\"stat-delta\" data-trend=\"up\" data-variant=\"success\">+3</span></div>\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Risk</span><span data-slot=\"stat-value\">Low</span></div>\n</div>\n<ul data-slot=\"option-grid\">\n<li data-slot=\"option\" data-recommended><span data-slot=\"option-tag\">Pick</span><h3 data-slot=\"option-title\">Option A</h3><p data-slot=\"option-body\">Small change, fast rollout.</p></li>\n<li data-slot=\"option\"><h3 data-slot=\"option-title\">Option B</h3><p data-slot=\"option-body\">Larger change, more control.</p></li>\n</ul>\n<ol data-slot=\"wave-flow\">\n<li data-slot=\"wave\" data-state=\"active\"><span data-slot=\"wave-label\">Wave 1</span><strong data-slot=\"wave-title\">Foundation</strong><p data-slot=\"wave-body\">Tokens and tests.</p></li>\n<li data-slot=\"wave\"><span data-slot=\"wave-label\">Wave 2</span><strong data-slot=\"wave-title\">Rollout</strong><p data-slot=\"wave-body\">Ship to every page.</p></li>\n</ol>\n<aside data-slot=\"callout\" data-variant=\"info\"><strong data-slot=\"callout-title\">Next step</strong><p>Run tailplan ui verify on this file, then publish it.</p></aside>\n<ol data-slot=\"decisions\">\n<li data-slot=\"decision\" data-state=\"accepted\"><span data-slot=\"decision-title\">Use Pressbed UI</span><span data-slot=\"decision-meta\">Today</span><p data-slot=\"decision-reason\">Solved contrast in light and dark mode.</p></li>\n</ol>\n<ol data-slot=\"sources\">\n<li data-slot=\"source\" id=\"src-1\"><a data-slot=\"source-title\" href=\"https://example.com\">Source title</a><span data-slot=\"source-meta\">Publisher, 2026</span></li>\n</ol>\n</main>\n</body>\n</html>\n",
+    "stdout": "<!doctype html>\n<html lang=\"en\" data-ui-surface=\"slate\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1\">\n<title>Untitled plan</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header data-part=\"cover\"><p data-part=\"folio\">Article</p><h1>Untitled plan</h1><p data-part=\"lead\">Opening sentence on the subject.</p></header><section data-part=\"body\"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>\n</main>\n</body>\n</html>\n",
     "stderr": ""
   },
   "ui/ui init to stdout json": {
@@ -3323,9 +3436,12 @@
     "stdout": {
       "ok": true,
       "output": "-",
+      "pack": "press",
+      "archetype": "article",
+      "bare": false,
       "attributes": {},
-      "bytes": 2608,
-      "html": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1\">\n<title>Untitled plan</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header data-slot=\"doc-header\">\n<p data-slot=\"doc-eyebrow\">Plan</p>\n<h1 data-slot=\"doc-title\">Untitled plan</h1>\n<p data-slot=\"doc-subtitle\">One sentence on the problem and the proposed change.</p>\n<ul data-slot=\"doc-meta\"><li>Owner: you</li><li>Status: draft</li></ul>\n</header>\n<section data-slot=\"verdict\" data-variant=\"success\">\n<span data-slot=\"verdict-label\">Recommendation</span>\n<h2 data-slot=\"verdict-title\">Ship option A in two waves</h2>\n<p data-slot=\"verdict-body\">State the decision and the main reason.</p>\n</section>\n<div data-slot=\"stat-strip\">\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Pages</span><span data-slot=\"stat-value\">12</span><span data-slot=\"stat-delta\" data-trend=\"up\" data-variant=\"success\">+3</span></div>\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Risk</span><span data-slot=\"stat-value\">Low</span></div>\n</div>\n<ul data-slot=\"option-grid\">\n<li data-slot=\"option\" data-recommended><span data-slot=\"option-tag\">Pick</span><h3 data-slot=\"option-title\">Option A</h3><p data-slot=\"option-body\">Small change, fast rollout.</p></li>\n<li data-slot=\"option\"><h3 data-slot=\"option-title\">Option B</h3><p data-slot=\"option-body\">Larger change, more control.</p></li>\n</ul>\n<ol data-slot=\"wave-flow\">\n<li data-slot=\"wave\" data-state=\"active\"><span data-slot=\"wave-label\">Wave 1</span><strong data-slot=\"wave-title\">Foundation</strong><p data-slot=\"wave-body\">Tokens and tests.</p></li>\n<li data-slot=\"wave\"><span data-slot=\"wave-label\">Wave 2</span><strong data-slot=\"wave-title\">Rollout</strong><p data-slot=\"wave-body\">Ship to every page.</p></li>\n</ol>\n<aside data-slot=\"callout\" data-variant=\"info\"><strong data-slot=\"callout-title\">Next step</strong><p>Run tailplan ui verify on this file, then publish it.</p></aside>\n<ol data-slot=\"decisions\">\n<li data-slot=\"decision\" data-state=\"accepted\"><span data-slot=\"decision-title\">Use Pressbed UI</span><span data-slot=\"decision-meta\">Today</span><p data-slot=\"decision-reason\">Solved contrast in light and dark mode.</p></li>\n</ol>\n<ol data-slot=\"sources\">\n<li data-slot=\"source\" id=\"src-1\"><a data-slot=\"source-title\" href=\"https://example.com\">Source title</a><span data-slot=\"source-meta\">Publisher, 2026</span></li>\n</ol>\n</main>\n</body>\n</html>\n"
+      "bytes": 677,
+      "html": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1 pack=press archetype=article\">\n<title>Untitled plan</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header data-part=\"cover\"><p data-part=\"folio\">Article</p><h1>Untitled plan</h1><p data-part=\"lead\">Opening sentence on the subject.</p></header><section data-part=\"body\"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>\n</main>\n</body>\n</html>\n"
     },
     "stderr": ""
   },
@@ -3334,11 +3450,14 @@
     "stdout": {
       "ok": true,
       "output": "dark.html",
+      "pack": "press",
+      "archetype": "article",
+      "bare": false,
       "attributes": {
         "data-ui-accent": "cobalt",
         "data-ui-mode": "dark"
       },
-      "bytes": 2664
+      "bytes": 733
     },
     "stderr": ""
   },
@@ -3349,44 +3468,8 @@
       "uiVersion": "1.0.0",
       "optedIn": true,
       "bundled": false,
-      "slotCount": 45,
-      "slots": {
-        "callout": 1,
-        "callout-title": 1,
-        "decision": 1,
-        "decision-meta": 1,
-        "decision-reason": 1,
-        "decision-title": 1,
-        "decisions": 1,
-        "doc-eyebrow": 1,
-        "doc-header": 1,
-        "doc-meta": 1,
-        "doc-subtitle": 1,
-        "doc-title": 1,
-        "option": 2,
-        "option-body": 2,
-        "option-grid": 1,
-        "option-tag": 1,
-        "option-title": 2,
-        "source": 1,
-        "source-meta": 1,
-        "source-title": 1,
-        "sources": 1,
-        "stat": 2,
-        "stat-delta": 1,
-        "stat-label": 2,
-        "stat-strip": 1,
-        "stat-value": 2,
-        "verdict": 1,
-        "verdict-body": 1,
-        "verdict-label": 1,
-        "verdict-title": 1,
-        "wave": 2,
-        "wave-body": 2,
-        "wave-flow": 1,
-        "wave-label": 2,
-        "wave-title": 2
-      },
+      "slotCount": 0,
+      "slots": {},
       "errors": [],
       "warnings": [],
       "file": "plan.html"
@@ -3395,13 +3478,13 @@
   },
   "ui/ui verify starter strict": {
     "code": 0,
-    "stdout": "plan.html: 0 errors, 0 warnings, 45 slots.\n",
+    "stdout": "plan.html: 0 errors, 0 warnings, 0 slots.\n",
     "stderr": ""
   },
   "ui/written pages": [
-    "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1\">\n<title>Untitled plan</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header data-slot=\"doc-header\">\n<p data-slot=\"doc-eyebrow\">Plan</p>\n<h1 data-slot=\"doc-title\">Untitled plan</h1>\n<p data-slot=\"doc-subtitle\">One sentence on the problem and the proposed change.</p>\n<ul data-slot=\"doc-meta\"><li>Owner: you</li><li>Status: draft</li></ul>\n</header>\n<section data-slot=\"verdict\" data-variant=\"success\">\n<span data-slot=\"verdict-label\">Recommendation</span>\n<h2 data-slot=\"verdict-title\">Ship option A in two waves</h2>\n<p data-slot=\"verdict-body\">State the decision and the main reason.</p>\n</section>\n<div data-slot=\"stat-strip\">\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Pages</span><span data-slot=\"stat-value\">12</span><span data-slot=\"stat-delta\" data-trend=\"up\" data-variant=\"success\">+3</span></div>\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Risk</span><span data-slot=\"stat-value\">Low</span></div>\n</div>\n<ul data-slot=\"option-grid\">\n<li data-slot=\"option\" data-recommended><span data-slot=\"option-tag\">Pick</span><h3 data-slot=\"option-title\">Option A</h3><p data-slot=\"option-body\">Small change, fast rollout.</p></li>\n<li data-slot=\"option\"><h3 data-slot=\"option-title\">Option B</h3><p data-slot=\"option-body\">Larger change, more control.</p></li>\n</ul>\n<ol data-slot=\"wave-flow\">\n<li data-slot=\"wave\" data-state=\"active\"><span data-slot=\"wave-label\">Wave 1</span><strong data-slot=\"wave-title\">Foundation</strong><p data-slot=\"wave-body\">Tokens and tests.</p></li>\n<li data-slot=\"wave\"><span data-slot=\"wave-label\">Wave 2</span><strong data-slot=\"wave-title\">Rollout</strong><p data-slot=\"wave-body\">Ship to every page.</p></li>\n</ol>\n<aside data-slot=\"callout\" data-variant=\"info\"><strong data-slot=\"callout-title\">Next step</strong><p>Run tailplan ui verify on this file, then publish it.</p></aside>\n<ol data-slot=\"decisions\">\n<li data-slot=\"decision\" data-state=\"accepted\"><span data-slot=\"decision-title\">Use Pressbed UI</span><span data-slot=\"decision-meta\">Today</span><p data-slot=\"decision-reason\">Solved contrast in light and dark mode.</p></li>\n</ol>\n<ol data-slot=\"sources\">\n<li data-slot=\"source\" id=\"src-1\"><a data-slot=\"source-title\" href=\"https://example.com\">Source title</a><span data-slot=\"source-meta\">Publisher, 2026</span></li>\n</ol>\n</main>\n</body>\n</html>\n",
-    "<!doctype html>\n<html lang=\"en\" data-ui-accent=\"cobalt\" data-ui-mode=\"dark\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1\">\n<title>Q &amp; A &lt;1&gt;</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header data-slot=\"doc-header\">\n<p data-slot=\"doc-eyebrow\">Plan</p>\n<h1 data-slot=\"doc-title\">Q &amp; A &lt;1&gt;</h1>\n<p data-slot=\"doc-subtitle\">One sentence on the problem and the proposed change.</p>\n<ul data-slot=\"doc-meta\"><li>Owner: you</li><li>Status: draft</li></ul>\n</header>\n<section data-slot=\"verdict\" data-variant=\"success\">\n<span data-slot=\"verdict-label\">Recommendation</span>\n<h2 data-slot=\"verdict-title\">Ship option A in two waves</h2>\n<p data-slot=\"verdict-body\">State the decision and the main reason.</p>\n</section>\n<div data-slot=\"stat-strip\">\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Pages</span><span data-slot=\"stat-value\">12</span><span data-slot=\"stat-delta\" data-trend=\"up\" data-variant=\"success\">+3</span></div>\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Risk</span><span data-slot=\"stat-value\">Low</span></div>\n</div>\n<ul data-slot=\"option-grid\">\n<li data-slot=\"option\" data-recommended><span data-slot=\"option-tag\">Pick</span><h3 data-slot=\"option-title\">Option A</h3><p data-slot=\"option-body\">Small change, fast rollout.</p></li>\n<li data-slot=\"option\"><h3 data-slot=\"option-title\">Option B</h3><p data-slot=\"option-body\">Larger change, more control.</p></li>\n</ul>\n<ol data-slot=\"wave-flow\">\n<li data-slot=\"wave\" data-state=\"active\"><span data-slot=\"wave-label\">Wave 1</span><strong data-slot=\"wave-title\">Foundation</strong><p data-slot=\"wave-body\">Tokens and tests.</p></li>\n<li data-slot=\"wave\"><span data-slot=\"wave-label\">Wave 2</span><strong data-slot=\"wave-title\">Rollout</strong><p data-slot=\"wave-body\">Ship to every page.</p></li>\n</ol>\n<aside data-slot=\"callout\" data-variant=\"info\"><strong data-slot=\"callout-title\">Next step</strong><p>Run tailplan ui verify on this file, then publish it.</p></aside>\n<ol data-slot=\"decisions\">\n<li data-slot=\"decision\" data-state=\"accepted\"><span data-slot=\"decision-title\">Use Pressbed UI</span><span data-slot=\"decision-meta\">Today</span><p data-slot=\"decision-reason\">Solved contrast in light and dark mode.</p></li>\n</ol>\n<ol data-slot=\"sources\">\n<li data-slot=\"source\" id=\"src-1\"><a data-slot=\"source-title\" href=\"https://example.com\">Source title</a><span data-slot=\"source-meta\">Publisher, 2026</span></li>\n</ol>\n</main>\n</body>\n</html>\n",
-    "<!doctype html>\n<html lang=\"en\" data-ui-seed=\"#2563eb\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1\">\n<title>Untitled plan</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header data-slot=\"doc-header\">\n<p data-slot=\"doc-eyebrow\">Plan</p>\n<h1 data-slot=\"doc-title\">Untitled plan</h1>\n<p data-slot=\"doc-subtitle\">One sentence on the problem and the proposed change.</p>\n<ul data-slot=\"doc-meta\"><li>Owner: you</li><li>Status: draft</li></ul>\n</header>\n<section data-slot=\"verdict\" data-variant=\"success\">\n<span data-slot=\"verdict-label\">Recommendation</span>\n<h2 data-slot=\"verdict-title\">Ship option A in two waves</h2>\n<p data-slot=\"verdict-body\">State the decision and the main reason.</p>\n</section>\n<div data-slot=\"stat-strip\">\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Pages</span><span data-slot=\"stat-value\">12</span><span data-slot=\"stat-delta\" data-trend=\"up\" data-variant=\"success\">+3</span></div>\n<div data-slot=\"stat\"><span data-slot=\"stat-label\">Risk</span><span data-slot=\"stat-value\">Low</span></div>\n</div>\n<ul data-slot=\"option-grid\">\n<li data-slot=\"option\" data-recommended><span data-slot=\"option-tag\">Pick</span><h3 data-slot=\"option-title\">Option A</h3><p data-slot=\"option-body\">Small change, fast rollout.</p></li>\n<li data-slot=\"option\"><h3 data-slot=\"option-title\">Option B</h3><p data-slot=\"option-body\">Larger change, more control.</p></li>\n</ul>\n<ol data-slot=\"wave-flow\">\n<li data-slot=\"wave\" data-state=\"active\"><span data-slot=\"wave-label\">Wave 1</span><strong data-slot=\"wave-title\">Foundation</strong><p data-slot=\"wave-body\">Tokens and tests.</p></li>\n<li data-slot=\"wave\"><span data-slot=\"wave-label\">Wave 2</span><strong data-slot=\"wave-title\">Rollout</strong><p data-slot=\"wave-body\">Ship to every page.</p></li>\n</ol>\n<aside data-slot=\"callout\" data-variant=\"info\"><strong data-slot=\"callout-title\">Next step</strong><p>Run tailplan ui verify on this file, then publish it.</p></aside>\n<ol data-slot=\"decisions\">\n<li data-slot=\"decision\" data-state=\"accepted\"><span data-slot=\"decision-title\">Use Pressbed UI</span><span data-slot=\"decision-meta\">Today</span><p data-slot=\"decision-reason\">Solved contrast in light and dark mode.</p></li>\n</ol>\n<ol data-slot=\"sources\">\n<li data-slot=\"source\" id=\"src-1\"><a data-slot=\"source-title\" href=\"https://example.com\">Source title</a><span data-slot=\"source-meta\">Publisher, 2026</span></li>\n</ol>\n</main>\n</body>\n</html>\n"
+    "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1 pack=press archetype=article\">\n<title>Untitled plan</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header data-part=\"cover\"><p data-part=\"folio\">Article</p><h1>Untitled plan</h1><p data-part=\"lead\">Opening sentence on the subject.</p></header><section data-part=\"body\"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>\n</main>\n</body>\n</html>\n",
+    "<!doctype html>\n<html lang=\"en\" data-ui-accent=\"cobalt\" data-ui-mode=\"dark\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1 pack=press archetype=article\">\n<title>Q &amp; A &lt;1&gt;</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header data-part=\"cover\"><p data-part=\"folio\">Article</p><h1>Q &amp; A &lt;1&gt;</h1><p data-part=\"lead\">Opening sentence on the subject.</p></header><section data-part=\"body\"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>\n</main>\n</body>\n</html>\n",
+    "<!doctype html>\n<html lang=\"en\" data-ui-seed=\"#2563eb\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<meta name=\"pressbed-ui\" content=\"1 pack=press archetype=article\">\n<title>Untitled plan</title>\n<style>\nmain { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }\n</style>\n</head>\n<body>\n<main>\n<header data-part=\"cover\"><p data-part=\"folio\">Article</p><h1>Untitled plan</h1><p data-part=\"lead\">Opening sentence on the subject.</p></header><section data-part=\"body\"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>\n</main>\n</body>\n</html>\n"
   ],
   "upload/empty folder": {
     "code": 2,

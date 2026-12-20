@@ -397,7 +397,9 @@ figcaption{font:500 .78rem/1.4 var(--mono);letter-spacing:.04em;text-transform:u
 
 const RUNTIME_SCRIPT = String.raw`(function () {
 'use strict';
-var DATA = JSON.parse(document.getElementById('pq-data').textContent);
+var DATA = null;
+try { DATA = JSON.parse(document.getElementById('pq-data').textContent); } catch (_err) { return; }
+if (!DATA || typeof DATA !== 'object' || !Array.isArray(DATA.proposals) || !Array.isArray(DATA.presets)) return;
 var P = DATA.proposals;
 var PRESETS = DATA.presets;
 var KEYS = ['maturity', 'quantumSecurity', 'efficiency'];
@@ -427,7 +429,7 @@ var cam = { yaw: -0.72, pitch: 0.42, zoom: 1 };
 var HOME = { yaw: -0.72, pitch: 0.42, zoom: 1 };
 var drawn = [], off = document.createElement('canvas');
 var raf = 0, onScreen = true, dragging = false, dragMoved = false;
-var lastPtr = null, lastT = 0, firstFrame = false;
+var lastPtr = null, lastT = 0, firstFrame = false, userActivated = false;
 
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function bayer(size) {
@@ -576,12 +578,23 @@ function setWeight(key, value) {
   syncWeights();
   refresh();
 }
+function syncRowSelection() {
+  var rows = tbody.querySelectorAll('tr[data-viz-id]');
+  for (var r = 0; r < rows.length; r++) {
+    rows[r].setAttribute('aria-current', rows[r].getAttribute('data-viz-id') === st.sel ? 'true' : 'false');
+  }
+}
+function activateInteractive() {
+  userActivated = true;
+}
 function select(id, quiet) {
   if (!byId[id]) return;
+  if (!quiet) activateInteractive();
   if (st.sel !== id) {
     st.sel = id;
     renderInsp();
   }
+  syncRowSelection();
   if (!quiet) announce(byId[id].short + ' selected. Weighted score ' + score(byId[id]).toFixed(2) + ', rank ' + rankOf[id] + '.');
   markDrawn();
   draw();
@@ -595,12 +608,14 @@ function refresh() {
   draw();
 }
 function setFilter(category) {
+  activateInteractive();
   st.filter = category;
   var buttons = document.querySelectorAll('[data-filter]');
   for (var i = 0; i < buttons.length; i++) buttons[i].setAttribute('aria-pressed', buttons[i].getAttribute('data-filter') === category ? 'true' : 'false');
   refresh();
 }
 function setExploring(on) {
+  if (on) activateInteractive();
   st.exploring = !!on;
   if (st.exploring) {
     stage.setAttribute('data-exploring', 'true');
@@ -776,11 +791,15 @@ function draw() {
     if (yawDeg < 0) yawDeg += 360;
     hud.textContent = 'Yaw ' + yawDeg + '° · Pitch ' + Math.round(cam.pitch * 180 / Math.PI) + '° · Zoom ' + cam.zoom.toFixed(2) + '×';
   }
-  if (!firstFrame) {
+  if (!firstFrame && (!reduce || userActivated)) {
     firstFrame = true;
     if (poster) poster.setAttribute('hidden', '');
     fig.dataset.vizState = 'ready';
     fig.dataset.vizReady = 'true';
+  } else if (!firstFrame && reduce) {
+    if (poster) poster.removeAttribute('hidden');
+    fig.dataset.vizState = 'reduced-motion';
+    fig.dataset.vizReady = 'false';
   }
 }
 function selectedRadius(p) {
@@ -858,15 +877,18 @@ function localPoint(e) {
   return { x: e.clientX - rect.left, y: e.clientY - rect.top };
 }
 function orbitBy(dx, dy) {
+  activateInteractive();
   cam.yaw += dx * 0.0095;
   cam.pitch = clamp(cam.pitch + dy * 0.0095, -Math.PI / 2 + 0.04, Math.PI / 2 - 0.04);
   draw();
 }
 function zoomBy(factor) {
+  activateInteractive();
   cam.zoom = clamp(cam.zoom * factor, 0.6, 2.4);
   draw();
 }
 function resetView() {
+  activateInteractive();
   cam.yaw = HOME.yaw;
   cam.pitch = HOME.pitch;
   cam.zoom = HOME.zoom;
@@ -955,6 +977,7 @@ document.getElementById('filters').addEventListener('click', function (e) {
 document.getElementById('presets').addEventListener('click', function (e) {
   var btn = e.target.closest('[data-preset]');
   if (!btn) return;
+  activateInteractive();
   var id = btn.getAttribute('data-preset');
   PRESETS.forEach(function (pr) {
     if (pr.id === id) st.w = { maturity: pr.maturity, quantumSecurity: pr.quantumSecurity, efficiency: pr.efficiency };
@@ -965,6 +988,7 @@ document.getElementById('presets').addEventListener('click', function (e) {
 document.getElementById('weights').addEventListener('input', function (e) {
   var target = e.target;
   if (target && target.getAttribute && target.getAttribute('data-weight')) {
+    activateInteractive();
     setWeight(target.getAttribute('data-weight'), Number(target.value));
   }
 });
@@ -1011,6 +1035,9 @@ announce('Score cube ready. Select a proposal from the ranking table or cube.');
 
 const scriptHash = (script: string): string =>
   createHash("sha256").update(script, "utf8").digest("hex");
+
+/** Independently trusted SHA-256 digest of the shipped reference cube runtime. */
+export const REFERENCE_CUBE_RUNTIME_SHA256: string = scriptHash(RUNTIME_SCRIPT);
 
 /** Build the complete self-contained Index / Report reference cube HTML document. */
 export const buildReferenceCubeHtml = (options: CubeOptions = {}): string => {

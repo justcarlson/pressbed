@@ -561,6 +561,8 @@ describe("docs matrix browser run", () => {
               await page.locator('#presets [data-preset="security"]').click();
               await page.locator('button[data-select="slh-dsa"]').click();
               const inspId = await page.locator("#insp").getAttribute("data-viz-id");
+              const slhCurrent = await page.locator("#row-slh-dsa").getAttribute("aria-current");
+              const mlCurrent = await page.locator("#row-ml-dsa").getAttribute("aria-current");
 
               // Dark mode switch
               await page.locator('[data-set-theme="dark"]').click();
@@ -568,6 +570,21 @@ describe("docs matrix browser run", () => {
                 document.documentElement.getAttribute("data-theme"),
               );
               await context.close();
+
+              // Reduced-motion keeps poster visible until explicit user interaction
+              const rmContext = await browser.newContext({
+                viewport: { width: 1280, height: 800 },
+                colorScheme: "light",
+                reducedMotion: "reduce",
+              });
+              const rmPage = await rmContext.newPage();
+              await rmPage.setContent(REFERENCE_CUBE_FIXTURE.html, { waitUntil: "load" });
+              const rmInitialPosterVisible = await rmPage.locator("[data-viz-poster]").isVisible();
+              await rmPage.locator("#orbit").click();
+              const rmPosterHiddenAfterInteract = await rmPage
+                .locator("[data-viz-poster]")
+                .isHidden();
+              await rmContext.close();
 
               // No-script fallback check
               const noJsContext = await browser.newContext({
@@ -591,7 +608,11 @@ describe("docs matrix browser run", () => {
                 exploringAfterEsc,
                 visibleRows,
                 inspId,
+                slhCurrent,
+                mlCurrent,
                 darkTheme,
+                rmInitialPosterVisible,
+                rmPosterHiddenAfterInteract,
                 noJsPosterVisible,
                 noJsRowCount,
               };
@@ -609,7 +630,11 @@ describe("docs matrix browser run", () => {
         assert.isNull(behavior.exploringAfterEsc);
         assert.strictEqual(behavior.visibleRows, 3);
         assert.strictEqual(behavior.inspId, "slh-dsa");
+        assert.strictEqual(behavior.slhCurrent, "true");
+        assert.strictEqual(behavior.mlCurrent, "false");
         assert.strictEqual(behavior.darkTheme, "dark");
+        assert.isTrue(behavior.rmInitialPosterVisible);
+        assert.isTrue(behavior.rmPosterHiddenAfterInteract);
         assert.isTrue(behavior.noJsPosterVisible);
         assert.strictEqual(behavior.noJsRowCount, 10);
       }),

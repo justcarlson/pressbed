@@ -483,11 +483,23 @@ export const mountVizFigure = (
   let ready = false;
   let wantedReady = false;
   let destroyed = false;
+  let prePrintReady = false;
+  let prePrintState = "pending";
   const reduced = (): boolean =>
     matchMediaQuery("(prefers-reduced-motion: reduce)")?.matches === true;
 
+  const setPosterVisible = (visible: boolean): void => {
+    if (poster === null) return;
+    if (visible) {
+      poster.removeAttribute("hidden");
+      if ("style" in poster) (poster as HTMLElement).style.display = "";
+    } else {
+      poster.setAttribute("hidden", "");
+      if ("style" in poster) (poster as HTMLElement).style.display = "none";
+    }
+  };
   const showPoster = (state: string): void => {
-    if (poster !== null) poster.removeAttribute("hidden");
+    setPosterVisible(true);
     figure.dataset.vizState = state;
     figure.dataset.vizReady = "false";
   };
@@ -499,7 +511,7 @@ export const mountVizFigure = (
       return;
     }
     ready = true;
-    if (poster !== null) poster.setAttribute("hidden", "");
+    setPosterVisible(false);
     figure.dataset.vizState = "ready";
     figure.dataset.vizReady = "true";
   };
@@ -534,8 +546,15 @@ export const mountVizFigure = (
     }
     if (typeof window !== "undefined") {
       offs.push(
-        listen(window, "beforeprint", () => restorePosterState("print")),
-        listen(window, "afterprint", () => restorePosterState("print")),
+        listen(window, "beforeprint", () => {
+          prePrintReady = ready;
+          prePrintState = figure.dataset.vizState ?? "pending";
+          restorePosterState("print");
+        }),
+        listen(window, "afterprint", () => {
+          if (prePrintReady && !reduced()) markReady();
+          else restorePosterState(prePrintState);
+        }),
       );
     }
     const lost = (event: Event): void => {

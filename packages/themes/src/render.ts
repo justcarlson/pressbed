@@ -332,6 +332,9 @@ export interface RenderOptions {
   readonly mode?: string | undefined;
   readonly pack?: string | undefined;
   readonly archetype?: string | undefined;
+  readonly savedDesign?:
+    | { readonly pack: Contract.PackId; readonly archetype: Contract.ArchetypeId }
+    | undefined;
 }
 
 export interface Rendered {
@@ -391,6 +394,7 @@ export const render = (
     const declaredPack = options.pack ?? frontMatterFields.get("pack");
     const declaredArchetype = options.archetype ?? frontMatterFields.get("archetype");
     const effectiveMode = options.mode ?? frontMatterFields.get("mode");
+    const implicitDocument = options.documentType === undefined;
     if (Predicate.isNotUndefined(declaredPack) && !Contract.isPackId(declaredPack)) {
       return yield* fail(
         `Unknown pack: ${declaredPack}. Supported packs: ${Contract.PACK_IDS.join(", ")}`,
@@ -411,14 +415,37 @@ export const render = (
         ? declaredArchetype
         : undefined;
 
-    if (Predicate.isNotUndefined(resolvedPack) || Predicate.isNotUndefined(resolvedArchetype)) {
-      const resolved = Contract.resolveDesignSelection({
-        explicitPack: resolvedPack,
-        explicitArchetype: resolvedArchetype,
-        intent: Contract.isSelectionIntent(documentType) ? documentType : undefined,
-      });
-      resolvedPack = resolved.pack;
-      resolvedArchetype = resolved.archetype;
+    if (resolvedPack === "warm-editorial") {
+      // Preserve explicit legacy warm-editorial pack without coercing it to a launch pack.
+    } else if (
+      theme === "auto" ||
+      Predicate.isNotUndefined(resolvedPack) ||
+      Predicate.isNotUndefined(resolvedArchetype) ||
+      Predicate.isNotUndefined(options.savedDesign)
+    ) {
+      const savedDesign =
+        options.savedDesign !== undefined && options.savedDesign.pack === "warm-editorial"
+          ? undefined
+          : options.savedDesign;
+      if (
+        options.savedDesign?.pack === "warm-editorial" &&
+        Predicate.isUndefined(resolvedPack) &&
+        Predicate.isUndefined(resolvedArchetype) &&
+        theme === "auto" &&
+        implicitDocument
+      ) {
+        resolvedPack = "warm-editorial";
+      } else {
+        const resolved = Contract.resolveDesignSelection({
+          explicitPack: resolvedPack,
+          explicitArchetype: resolvedArchetype,
+          savedDesign,
+          intent: Contract.isSelectionIntent(documentType) ? documentType : undefined,
+          implicitDocument,
+        });
+        resolvedPack = resolved.pack;
+        resolvedArchetype = resolved.archetype;
+      }
     }
 
     const effectiveTheme =
@@ -468,9 +495,7 @@ export const render = (
           ? uiMetaChunkCss("pack", resolvedPack)
           : "";
       const archetypeChunk =
-        layout === "reading" &&
-        Predicate.isNotUndefined(declaredArchetype) &&
-        Predicate.isNotUndefined(resolvedArchetype)
+        layout === "reading" && packChunk !== "" && Predicate.isNotUndefined(resolvedArchetype)
           ? uiMetaChunkCss("archetype", resolvedArchetype)
           : "";
       const fontDecls = Object.entries(fonts.tokens)

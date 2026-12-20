@@ -14,7 +14,7 @@ import { randomBytes } from "node:crypto";
 import { Data, Effect, Option, Predicate } from "effect";
 import { HtmlValidator, Schemas } from "@pressbed/core";
 import { isLayout, LAYOUT_IDS, MODES, render, ThemeError } from "@pressbed/themes";
-import { bundle, Contract, isOptedIn } from "@pressbed/ui";
+import { bundle, Contract, HtmlParser, isOptedIn } from "@pressbed/ui";
 import type { BundleMeta } from "@pressbed/ui";
 import { pyStrip } from "@pressbed/ui/py";
 import { uiAuditFields } from "@pressbed/core/audit";
@@ -141,12 +141,16 @@ const optionalOption = (payload: Doc, key: string): string | undefined => {
 };
 
 /** `tailplan_themes.render` with its Python type checks, in Python's order. */
-const renderContent = (payload: Doc) =>
+const renderContent = (
+  payload: Doc,
+  savedDesign?: { readonly pack: Contract.PackId; readonly archetype: Contract.ArchetypeId },
+) =>
   Effect.gen(function* () {
     const content = payload["content"];
     const format = textOption(payload, "format", "markdown");
     const filename = textOption(payload, "filename", "document.md");
     const theme = textOption(payload, "theme", "auto");
+    const hasDocumentType = own(payload, "documentType") && payload["documentType"] !== undefined;
     const documentType = textOption(payload, "documentType", "document");
     const layout = textOption(payload, "layout", "reading");
     if (!Predicate.isString(content) || pyStrip(content) === "") {
@@ -171,12 +175,13 @@ const renderContent = (payload: Doc) =>
       format,
       filename,
       theme: theme === INVALID ? "auto" : theme,
-      documentType: badTarget ? INVALID : documentType,
+      documentType: badTarget ? INVALID : hasDocumentType ? documentType : undefined,
       layout,
       typography: optionalOption(payload, "typography"),
       mode: optionalOption(payload, "mode"),
       pack: optionalOption(payload, "pack"),
       archetype: optionalOption(payload, "archetype"),
+      savedDesign,
     });
   });
 
@@ -221,10 +226,6 @@ const extractHtmlDesignOverride = (
     };
   });
 
-const UI_META_TAG_RE =
-  /<meta\b[^>]*\bname\s*=\s*(?:"(?:pressbed-ui|tailplan-ui)"|'(?:pressbed-ui|tailplan-ui)'|(?:pressbed-ui|tailplan-ui))[^>]*>/iu;
-const META_CONTENT_ATTR_RE = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/iu;
-
 const mergeDesignMetaContent = (existing: string, override: HtmlDesignOverride): string => {
   const parts = existing
     .trim()
@@ -247,23 +248,114 @@ const mergeDesignMetaContent = (existing: string, override: HtmlDesignOverride):
   return kept.join(" ");
 };
 
+const CONFLICTING_ROOT_ATTR_RE =
+  /\s+data-ui-(?:pack|archetype|mode|theme|surface)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/giu;
+
+const stripConflictingRootAttrs = (tagText: string, override: HtmlDesignOverride): string =>
+  tagText.replace(CONFLICTING_ROOT_ATTR_RE, (match) => {
+    const lower = match.toLowerCase();
+    if (lower.includes("data-ui-pack") && override.pack !== undefined) return "";
+    if (lower.includes("data-ui-archetype") && override.archetype !== undefined) return "";
+    if (lower.includes("data-ui-mode") && override.mode !== undefined) return "";
+    if (
+      (lower.includes("data-ui-theme") || lower.includes("data-ui-surface")) &&
+      override.pack !== undefined
+    ) {
+      return "";
+    }
+    return match;
+  });
+
+interface SpanEdit {
+  readonly start: number;
+  readonly end: number;
+  readonly replacement: string;
+}
+
+class DesignOverrideLocator extends HtmlParser {
+  htmlTag: { readonly start: number; readonly end: number; readonly raw: string } | undefined;
+  headTagEnd: number | undefined;
+  uiMetaTag: { readonly start: number; readonly end: number; readonly content: string } | undefined;
+
+  constructor() {
+    super({ convertCharrefs: true });
+  }
+
+  private record(tag: string, attrs: ReadonlyArray<readonly [string, string | undefined]>): void {
+    const raw = this.getStartTagText();
+    if (raw === undefined) return;
+    const start = this.tokenStart;
+    const end = start + raw.length;
+    if (tag === "html" && this.htmlTag === undefined) {
+      this.htmlTag = { start, end, raw };
+      return;
+    }
+    if (tag === "head" && this.headTagEnd === undefined) {
+      this.headTagEnd = end;
+      return;
+    }
+    if (tag === "meta" && this.uiMetaTag === undefined) {
+      const nameAttr =
+        attrs
+          .find(([k]) => k === "name")?.[1]
+          ?.trim()
+          .toLowerCase() ?? "";
+      if (nameAttr === "pressbed-ui" || nameAttr === "tailplan-ui") {
+        const content = attrs.find(([k]) => k === "content")?.[1] ?? "1";
+        this.uiMetaTag = { start, end, content };
+      }
+    }
+  }
+
+  override handleStartTag(
+    tag: string,
+    attrs: ReadonlyArray<readonly [string, string | undefined]>,
+  ): void {
+    this.record(tag, attrs);
+  }
+
+  override handleStartEndTag(
+    tag: string,
+    attrs: ReadonlyArray<readonly [string, string | undefined]>,
+  ): void {
+    this.record(tag, attrs);
+  }
+}
+
 const applyHtmlDesignOverride = (doc: string, override: HtmlDesignOverride): string => {
-  const existing = UI_META_TAG_RE.exec(doc);
-  if (existing !== null) {
-    const matchText = existing[0];
-    const contentMatch = META_CONTENT_ATTR_RE.exec(matchText);
-    const currentContent = contentMatch?.[1] ?? contentMatch?.[2] ?? contentMatch?.[3] ?? "1";
-    const merged = mergeDesignMetaContent(currentContent, override);
-    const updatedTag = `<meta name="pressbed-ui" content="${merged}">`;
-    return doc.slice(0, existing.index) + updatedTag + doc.slice(existing.index + matchText.length);
+  const locator = new DesignOverrideLocator();
+  locator.feed(doc);
+  locator.close();
+
+  const edits: Array<SpanEdit> = [];
+  if (locator.htmlTag !== undefined) {
+    const cleaned = stripConflictingRootAttrs(locator.htmlTag.raw, override);
+    if (cleaned !== locator.htmlTag.raw) {
+      edits.push({ start: locator.htmlTag.start, end: locator.htmlTag.end, replacement: cleaned });
+    }
   }
-  const tag = `<meta name="pressbed-ui" content="${mergeDesignMetaContent("1", override)}">`;
-  const headMatch = /<head\b[^>]*>/iu.exec(doc);
-  if (headMatch !== null) {
-    const at = headMatch.index + headMatch[0].length;
-    return `${doc.slice(0, at)}\n${tag}${doc.slice(at)}`;
+  if (locator.uiMetaTag !== undefined) {
+    const merged = mergeDesignMetaContent(locator.uiMetaTag.content, override);
+    edits.push({
+      start: locator.uiMetaTag.start,
+      end: locator.uiMetaTag.end,
+      replacement: `<meta name="pressbed-ui" content="${merged}">`,
+    });
+  } else {
+    const tag = `<meta name="pressbed-ui" content="${mergeDesignMetaContent("1", override)}">`;
+    if (locator.headTagEnd !== undefined) {
+      edits.push({ start: locator.headTagEnd, end: locator.headTagEnd, replacement: `\n${tag}` });
+    } else {
+      edits.push({ start: 0, end: 0, replacement: `${tag}\n` });
+    }
   }
-  return `${tag}\n${doc}`;
+
+  edits.sort((a, b) => b.start - a.start || b.end - a.end);
+  let out = doc;
+  for (const edit of edits) {
+    out = out.slice(0, edit.start) + edit.replacement + out.slice(edit.end);
+  }
+  return out;
 };
 
 interface Extracted {
@@ -273,13 +365,16 @@ interface Extracted {
 }
 
 /** `_extract_upload_pages`. A `ValueError` of Python is a `ThemeError` here. */
-const extractUploadPages = (payload: Doc): Effect.Effect<Extracted, ThemeError> =>
+const extractUploadPages = (
+  payload: Doc,
+  savedDesign?: { readonly pack: Contract.PackId; readonly archetype: Contract.ArchetypeId },
+): Effect.Effect<Extracted, ThemeError> =>
   Effect.gen(function* () {
     if (own(payload, "content")) {
       if (own(payload, "html") || own(payload, "files")) {
         return yield* new ThemeError({ message: "Send content, html, or files, not multiple." });
       }
-      const { doc, frozen } = yield* renderContent(payload);
+      const { doc, frozen } = yield* renderContent(payload, savedDesign);
       return { pages: [{ path: "index.html", html: doc }], theme: frozen };
     }
     const designOverride = yield* extractHtmlDesignOverride(payload);
@@ -560,7 +655,43 @@ const upload = (ctx: Ctx, identity: Doc) =>
     const auth = config.auth;
     const accountId = String(identity["accountId"]);
     const payload = yield* readLargeJsonBody(ctx);
-    const extracted = yield* extractUploadPages(payload).pipe(
+    let savedDesign:
+      | { readonly pack: Contract.PackId; readonly archetype: Contract.ArchetypeId }
+      | undefined;
+    if (own(payload, "content")) {
+      const candidateDraftId = payload["draftId"];
+      const candidateSlug = own(payload, "slug") ? normalizeSlug(payload["slug"]) : undefined;
+      const lookupRef =
+        Predicate.isString(candidateDraftId) && DRAFT_ID_RE.test(candidateDraftId)
+          ? candidateDraftId
+          : candidateSlug !== undefined && slugProblem(candidateSlug) === undefined
+            ? candidateSlug
+            : undefined;
+      if (lookupRef !== undefined) {
+        const detail = yield* store
+          .draftDetail(accountId, lookupRef, ctx.baseUrl)
+          .pipe(Effect.catchTag("NotFoundError", () => Effect.succeed(undefined)));
+        if (detail !== undefined) {
+          const versions = detail["versions"];
+          const latest = Array.isArray(versions) ? (versions[0] as Doc | undefined) : undefined;
+          const savedTheme =
+            latest !== undefined && Predicate.isObject(latest["theme"])
+              ? (latest["theme"] as Doc)
+              : undefined;
+          const savedPack = savedTheme?.["pack"];
+          const savedArchetype = savedTheme?.["archetype"];
+          if (
+            Predicate.isString(savedPack) &&
+            Contract.isPackId(savedPack) &&
+            Predicate.isString(savedArchetype) &&
+            Contract.isArchetypeId(savedArchetype)
+          ) {
+            savedDesign = { pack: savedPack, archetype: savedArchetype };
+          }
+        }
+      }
+    }
+    const extracted = yield* extractUploadPages(payload, savedDesign).pipe(
       Effect.catchTag("ThemeError", (error) => failJson(422, error.message)),
     );
     const withContent = own(payload, "content");

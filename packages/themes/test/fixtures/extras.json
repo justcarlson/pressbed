@@ -659,8 +659,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "c5b963e06736b28d686873eb434fb169f54b28b77fca0ea467ab5ade113f18dd",
-        "htmlBytes": 14019,
+        "htmlSha256": "cf393decaec9465ef2fe5980f941458d26b42e712e4fc8cfc39bcca7bcbf34cc",
+        "htmlBytes": 19036,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -701,7 +701,7 @@
           "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
           "rendererVersion": 5,
           "documentType": "document",
-          "selection": "auto",
+          "selection": "press",
           "darkTokens": {
             "background": "#151412",
             "text": "#eae6dd",
@@ -713,7 +713,8 @@
             "code-background": "#25231f",
             "code-text": "#eae6dd"
           },
-          "pack": "press"
+          "pack": "press",
+          "archetype": "article"
         }
       },
       "layout": "reading",
@@ -723,8 +724,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "5acfb8779c7b28d58af4f210fdee5520273b6519001cebf8d62211c199f2b266",
-        "htmlBytes": 23043,
+        "htmlSha256": "00f8afbf0f0b5bbfb49695f644ec2c25a45f06703a646e277ab66618145fa14f",
+        "htmlBytes": 23086,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -765,7 +766,7 @@
           "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
           "rendererVersion": 5,
           "documentType": "document",
-          "selection": "auto",
+          "selection": "press",
           "darkTokens": {
             "background": "#151412",
             "text": "#eae6dd",
@@ -777,7 +778,8 @@
             "code-background": "#25231f",
             "code-text": "#eae6dd"
           },
-          "pack": "press"
+          "pack": "press",
+          "archetype": "article"
         }
       },
       "layout": "brief",
@@ -787,8 +789,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "c5b963e06736b28d686873eb434fb169f54b28b77fca0ea467ab5ade113f18dd",
-        "htmlBytes": 14019,
+        "htmlSha256": "cf393decaec9465ef2fe5980f941458d26b42e712e4fc8cfc39bcca7bcbf34cc",
+        "htmlBytes": 19036,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -829,7 +831,7 @@
           "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
           "rendererVersion": 5,
           "documentType": "document",
-          "selection": "auto",
+          "selection": "press",
           "darkTokens": {
             "background": "#151412",
             "text": "#eae6dd",
@@ -841,7 +843,8 @@
             "code-background": "#25231f",
             "code-text": "#eae6dd"
           },
-          "pack": "press"
+          "pack": "press",
+          "archetype": "article"
         }
       },
       "layout": "reading",
@@ -851,8 +854,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "5acfb8779c7b28d58af4f210fdee5520273b6519001cebf8d62211c199f2b266",
-        "htmlBytes": 23043,
+        "htmlSha256": "00f8afbf0f0b5bbfb49695f644ec2c25a45f06703a646e277ab66618145fa14f",
+        "htmlBytes": 23086,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -893,7 +896,7 @@
           "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
           "rendererVersion": 5,
           "documentType": "document",
-          "selection": "auto",
+          "selection": "press",
           "darkTokens": {
             "background": "#151412",
             "text": "#eae6dd",
@@ -905,7 +908,8 @@
             "code-background": "#25231f",
             "code-text": "#eae6dd"
           },
-          "pack": "press"
+          "pack": "press",
+          "archetype": "article"
         }
       },
       "layout": "brief",
@@ -915,8 +919,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "fa2b1edaa0b89c75789f4897fa8348746402cf3dfacc770eb2813976380f60e8",
-        "htmlBytes": 12739,
+        "htmlSha256": "eefbd1a3623d868b7f2b37795c3bd85286d7d7e64220edc31c23cad18482ae2a",
+        "htmlBytes": 17756,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -957,8 +961,9 @@
           "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
           "rendererVersion": 5,
           "documentType": "document",
-          "selection": "auto",
-          "pack": "press"
+          "selection": "press",
+          "pack": "press",
+          "archetype": "article"
         }
       },
       "layout": "reading",
@@ -968,8 +973,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "fcdeb8eed4e1ffcd55c0a76c099727f945a7d39381dfce86a75f1a74914303bf",
-        "htmlBytes": 21404,
+        "htmlSha256": "956ab4b6840f0c2ba4f6381caab919317bd0fb679e7ebee76ad4e12ea8db6fc8",
+        "htmlBytes": 21447,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -1010,8 +1015,9 @@
           "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
           "rendererVersion": 5,
           "documentType": "document",
-          "selection": "auto",
-          "pack": "press"
+          "selection": "press",
+          "pack": "press",
+          "archetype": "article"
         }
       },
       "layout": "brief",
@@ -1021,8 +1027,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "6f35c628efa0aaad499d1470d77ddd7db78a4829f9795d12db6b7be193bdb638",
-        "htmlBytes": 12737,
+        "htmlSha256": "e88021927a7c6e7a0a1ebb3de5443d3b2d41ee9d6d65db6d80caccfd0dc3ebd2",
+        "htmlBytes": 17754,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -1063,8 +1069,9 @@
           "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
           "rendererVersion": 5,
           "documentType": "document",
-          "selection": "auto",
-          "pack": "press"
+          "selection": "press",
+          "pack": "press",
+          "archetype": "article"
         }
       },
       "layout": "reading",
@@ -1074,8 +1081,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "00582a5db8470ef43680db148326ed956bc6d3eedec8faaa6c06a2d53d751434",
-        "htmlBytes": 21401,
+        "htmlSha256": "c9947916b27ed216841e8a407cc5bcd14cfed31e74ad275cf761561dbaf9c0a5",
+        "htmlBytes": 21444,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -1116,8 +1123,9 @@
           "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
           "rendererVersion": 5,
           "documentType": "document",
-          "selection": "auto",
-          "pack": "press"
+          "selection": "press",
+          "pack": "press",
+          "archetype": "article"
         }
       },
       "layout": "brief",
@@ -7335,8 +7343,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "e6086c046a587d04f4a292ef26cb7ff4f4a744ded2e11c49486724c3fb38ed4d",
-        "htmlBytes": 9689,
+        "htmlSha256": "c7a1ad8b9a6b882b9475a03f8e5d79c4bcff05ced9e855dd571b7476e87867cc",
+        "htmlBytes": 9732,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -7377,7 +7385,7 @@
           "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
           "rendererVersion": 4,
           "documentType": "document",
-          "selection": "auto",
+          "selection": "press",
           "darkTokens": {
             "background": "#151412",
             "text": "#eae6dd",
@@ -7389,7 +7397,8 @@
             "code-background": "#25231f",
             "code-text": "#eae6dd"
           },
-          "pack": "press"
+          "pack": "press",
+          "archetype": "article"
         }
       },
       "layout": "reading",
@@ -7399,8 +7408,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "77a16dab4c8e02521e7fee76979c4ffb964447ebf4882f6e39e1acdccfafdfd0",
-        "htmlBytes": 18731,
+        "htmlSha256": "53548792d20e922e931c06bcb6c59b089f0f49ae4f3ae3df48da10a843c2cf11",
+        "htmlBytes": 18774,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -7441,7 +7450,7 @@
           "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
           "rendererVersion": 4,
           "documentType": "document",
-          "selection": "auto",
+          "selection": "press",
           "darkTokens": {
             "background": "#151412",
             "text": "#eae6dd",
@@ -7453,7 +7462,8 @@
             "code-background": "#25231f",
             "code-text": "#eae6dd"
           },
-          "pack": "press"
+          "pack": "press",
+          "archetype": "article"
         }
       },
       "layout": "brief",
@@ -7463,8 +7473,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "e6086c046a587d04f4a292ef26cb7ff4f4a744ded2e11c49486724c3fb38ed4d",
-        "htmlBytes": 9689,
+        "htmlSha256": "c7a1ad8b9a6b882b9475a03f8e5d79c4bcff05ced9e855dd571b7476e87867cc",
+        "htmlBytes": 9732,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -7505,7 +7515,7 @@
           "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
           "rendererVersion": 4,
           "documentType": "document",
-          "selection": "auto",
+          "selection": "press",
           "darkTokens": {
             "background": "#151412",
             "text": "#eae6dd",
@@ -7517,7 +7527,8 @@
             "code-background": "#25231f",
             "code-text": "#eae6dd"
           },
-          "pack": "press"
+          "pack": "press",
+          "archetype": "article"
         }
       },
       "layout": "reading",
@@ -7527,8 +7538,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "77a16dab4c8e02521e7fee76979c4ffb964447ebf4882f6e39e1acdccfafdfd0",
-        "htmlBytes": 18731,
+        "htmlSha256": "53548792d20e922e931c06bcb6c59b089f0f49ae4f3ae3df48da10a843c2cf11",
+        "htmlBytes": 18774,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -7569,7 +7580,7 @@
           "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
           "rendererVersion": 4,
           "documentType": "document",
-          "selection": "auto",
+          "selection": "press",
           "darkTokens": {
             "background": "#151412",
             "text": "#eae6dd",
@@ -7581,7 +7592,8 @@
             "code-background": "#25231f",
             "code-text": "#eae6dd"
           },
-          "pack": "press"
+          "pack": "press",
+          "archetype": "article"
         }
       },
       "layout": "brief",
@@ -7591,8 +7603,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "66826379aff25c3d95a0a1e44cd0b6add889d0ec461e7035e326ec1fa1a93231",
-        "htmlBytes": 8409,
+        "htmlSha256": "85c371d7060455932eb43c0d303ffa072c68a6cfff6eae292d1945d81f2751b9",
+        "htmlBytes": 8452,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -7633,8 +7645,9 @@
           "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
           "rendererVersion": 4,
           "documentType": "document",
-          "selection": "auto",
-          "pack": "press"
+          "selection": "press",
+          "pack": "press",
+          "archetype": "article"
         }
       },
       "layout": "reading",
@@ -7644,8 +7657,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "75dc2fe48e779dd28f7ac27765c64df41bfa8ca3f135007d97f7ff85967942aa",
-        "htmlBytes": 17092,
+        "htmlSha256": "cae0ff03a9586c8b891219fd25e6d2ca71b006dd090f01afa78a9d6580a275fd",
+        "htmlBytes": 17135,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -7686,8 +7699,9 @@
           "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
           "rendererVersion": 4,
           "documentType": "document",
-          "selection": "auto",
-          "pack": "press"
+          "selection": "press",
+          "pack": "press",
+          "archetype": "article"
         }
       },
       "layout": "brief",
@@ -7697,8 +7711,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "710ec9ff661b48381a33de3da05a756b7e43e7f95e2f31a299b74b999a4a7419",
-        "htmlBytes": 8407,
+        "htmlSha256": "d987a01f0ba5273559c2395b5dc2b274f754e64607fabe8c8109785c18b83337",
+        "htmlBytes": 8450,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -7739,8 +7753,9 @@
           "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
           "rendererVersion": 4,
           "documentType": "document",
-          "selection": "auto",
-          "pack": "press"
+          "selection": "press",
+          "pack": "press",
+          "archetype": "article"
         }
       },
       "layout": "reading",
@@ -7750,8 +7765,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "512ebff476b7ae0c66d0f8a8523ac9852e62cf37564aef98da5a73debf490045",
-        "htmlBytes": 17089,
+        "htmlSha256": "fe1eafba4103d79d747a5ccb4cdc0d19ba8e1bfa9e3b911f932091f9ac1ed9e3",
+        "htmlBytes": 17132,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -7792,8 +7807,9 @@
           "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
           "rendererVersion": 4,
           "documentType": "document",
-          "selection": "auto",
-          "pack": "press"
+          "selection": "press",
+          "pack": "press",
+          "archetype": "article"
         }
       },
       "layout": "brief",

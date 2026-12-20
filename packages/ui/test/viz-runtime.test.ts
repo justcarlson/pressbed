@@ -325,6 +325,13 @@ describe("pb-viz runtime bridge", () => {
       assert.strictEqual(figure.dataset.vizState, "ready");
       assert.strictEqual(figure.dataset.vizReady, "true");
       assert.strictEqual(poster.getAttribute("hidden"), "");
+      assert.strictEqual(poster.style.display, "none");
+      window.dispatchEvent(new Event("beforeprint"));
+      assert.strictEqual(figure.dataset.vizState, "print");
+      assert.strictEqual(poster.style.display, "");
+      window.dispatchEvent(new Event("afterprint"));
+      assert.strictEqual(figure.dataset.vizState, "ready");
+      assert.strictEqual(poster.style.display, "none");
       announce?.("Cube ready");
       assert.strictEqual(figure.querySelector("[data-viz-announcer]")?.textContent, "Cube ready");
       handle.restorePoster();
@@ -477,6 +484,33 @@ describe("declarative Plot adapter", () => {
       assert.include(html, "\\u003c/script\\u003e");
       assert.notInclude(html, "new Function");
       assert.notInclude(html, "eval(");
+
+      // Bar chart with positive values 10 and 20 must include 0 in Y domain and keep outer bars unclipped.
+      const barHtml = renderPlotFigure(
+        decodePlotSpec({
+          id: "bars-two",
+          title: "Two bars",
+          data: [
+            { id: "b1", label: "First", x: 1, y: 10 },
+            { id: "b2", label: "Second", x: 2, y: 20 },
+          ],
+          marks: [{ type: "bar" }],
+        }),
+      );
+      const rects = [
+        ...barHtml.matchAll(
+          /<rect\b[^>]*x="([\d.]+)"[^>]*width="([\d.]+)"[^>]*height="([\d.]+)"/gu,
+        ),
+      ];
+      assert.strictEqual(rects.length, 2);
+      for (const rect of rects) {
+        const x = Number(rect[1]);
+        const width = Number(rect[2]);
+        const height = Number(rect[3]);
+        assert.isAbove(height, 0, "positive bar must have non-zero height");
+        assert.isAtLeast(x, 64, "left bar edge must stay inside plot frame");
+        assert.isAtMost(x + width, 612, "right bar edge must stay inside plot frame");
+      }
     }),
   );
 

@@ -104,16 +104,29 @@ describe("Markdown & Brief design convergence", () => {
   );
 
   it.effect(
-    "routes auto theme via v2 selection intents while preserving explicit warm-editorial",
+    "routes auto theme via v2 selection intents with matching archetype CSS and preserves legacy warm-editorial",
     () =>
       Effect.gen(function* () {
         const plan = yield* render("# Plan doc", { theme: "auto", documentType: "plan" });
         assert.strictEqual(plan.frozen["id"], "grid");
         assert.strictEqual(plan.frozen["pack"], "grid");
+        assert.strictEqual(plan.frozen["archetype"], "decision");
+        assert.include(plan.doc, "--decision-gap:");
 
         const report = yield* render("# Report doc", { theme: "auto", documentType: "report" });
         assert.strictEqual(report.frozen["id"], "index");
         assert.strictEqual(report.frozen["pack"], "index");
+        assert.strictEqual(report.frozen["archetype"], "report");
+        assert.include(report.doc, "--report-gap:");
+
+        const reportOnly = yield* render("# Report archetype only", { archetype: "report" });
+        assert.strictEqual(reportOnly.frozen["pack"], "index");
+        assert.strictEqual(reportOnly.frozen["archetype"], "report");
+
+        const legacyPack = yield* render("# Explicit legacy pack", { pack: "warm-editorial" });
+        assert.strictEqual(legacyPack.frozen["id"], "warm-editorial");
+        assert.strictEqual(legacyPack.frozen["pack"], "warm-editorial");
+        assert.include(legacyPack.doc, "#faf6ee");
 
         const legacy = yield* render("# Legacy doc", { theme: "warm-editorial", mode: "auto" });
         assert.strictEqual(legacy.frozen["id"], "warm-editorial");

@@ -583,6 +583,49 @@ describe("POST /api/uploads", () => {
           const bad = yield* upload(store, limiter, { html, pack: "neon" });
           assert.strictEqual(bad.status, 422);
           assert.include(String(parse(bad)["error"] ?? ""), "Unknown pack: neon");
+
+          // Root data-ui-mode="light" must not defeat an explicit mode="dark" override,
+          // and a script template containing <meta name="pressbed-ui"> must never be rewritten.
+          const rootModeHtml =
+            '<!doctype html><html lang="en" data-ui-mode="light"><head><meta charset="utf-8">' +
+            '<meta name="pressbed-ui" content="1 pack=press archetype=article mode=light">' +
+            "<title>Mode override</title></head><body><main><h1>Hi</h1></main>" +
+            '<script>const tpl = \'<meta name="pressbed-ui" content="1 pack=grid">\';</script></body></html>';
+          const modeReply = yield* upload(store, limiter, {
+            html: rootModeHtml,
+            pack: "studio",
+            archetype: "article",
+            mode: "dark",
+          });
+          assert.strictEqual(modeReply.status, 201);
+          const modeSrc = yield* store.getSource(String(parse(modeReply)["draftId"]), BASE);
+          const modeStoredHtml = String(
+            ((modeSrc?.["pages"] as ReadonlyArray<Doc>) ?? [])[0]?.["html"] ?? "",
+          );
+          assert.include(modeStoredHtml, 'content="#1f2428"');
+          assert.include(
+            modeStoredHtml,
+            'const tpl = \'<meta name="pressbed-ui" content="1 pack=grid">\';',
+          );
+
+          // Updating a Markdown draft without design flags preserves its saved pack & archetype.
+          const mdV1 = yield* upload(store, limiter, {
+            content: "# Portfolio v1\n\nBody.",
+            filename: "portfolio.md",
+            pack: "studio",
+            archetype: "portfolio",
+          });
+          assert.strictEqual(mdV1.status, 201);
+          const mdDraftId = String(parse(mdV1)["draftId"]);
+          const mdV2 = yield* upload(store, limiter, {
+            content: "# Portfolio v2\n\nUpdated body.",
+            filename: "portfolio.md",
+            draftId: mdDraftId,
+          });
+          assert.strictEqual(mdV2.status, 200);
+          const v2Theme = parse(mdV2)["theme"] as Doc | undefined;
+          assert.strictEqual(v2Theme?.["pack"], "studio");
+          assert.strictEqual(v2Theme?.["archetype"], "portfolio");
         }),
       ),
   );

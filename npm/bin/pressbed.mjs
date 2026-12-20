@@ -55691,7 +55691,7 @@ var decodeAuditWideEvent = Schema_exports.decodeUnknownResult(AuditWideEvent, {
 });
 
 // packages/themes/src/render.ts
-import { createHash as createHash5 } from "node:crypto";
+import { createHash as createHash6 } from "node:crypto";
 import { join as join12 } from "node:path";
 
 // packages/ui/src/pyjson.ts
@@ -55884,12 +55884,693 @@ var BarSeriesItemSchema = Schema_exports.Struct({
 });
 
 // packages/ui/src/verify.ts
+import { createHash as createHash5 } from "node:crypto";
+
+// packages/ui/src/viz/plot-adapter.ts
+var PLOT_MARK_TYPES = ["dot", "bar", "line", "scatter"];
+var PlotMarkTypeSchema = Schema_exports.Literals(PLOT_MARK_TYPES);
+var PlotDatumSchema = Schema_exports.Struct({
+  id: Schema_exports.String,
+  label: Schema_exports.String,
+  x: Schema_exports.Number,
+  y: Schema_exports.Number,
+  series: Schema_exports.optionalKey(Schema_exports.String)
+});
+var PlotMarkSchema = Schema_exports.Struct({
+  type: PlotMarkTypeSchema,
+  series: Schema_exports.optionalKey(Schema_exports.String),
+  label: Schema_exports.optionalKey(Schema_exports.String),
+  color: Schema_exports.optionalKey(Schema_exports.String),
+  dither: Schema_exports.optionalKey(DitherStyleSchema),
+  ditherDensity: Schema_exports.optionalKey(
+    Schema_exports.Number.check(Schema_exports.isGreaterThanOrEqualTo(0), Schema_exports.isLessThanOrEqualTo(1))
+  )
+});
+var PlotSpecSchema = Schema_exports.Struct({
+  id: Schema_exports.String,
+  title: Schema_exports.String,
+  caption: Schema_exports.optionalKey(Schema_exports.String),
+  xLabel: Schema_exports.optionalKey(Schema_exports.String),
+  yLabel: Schema_exports.optionalKey(Schema_exports.String),
+  data: Schema_exports.Array(PlotDatumSchema),
+  marks: Schema_exports.Array(PlotMarkSchema)
+});
+var PlotSpecJson = Schema_exports.fromJsonString(PlotSpecSchema);
+var decodePlotSpec = Schema_exports.decodeUnknownOption(PlotSpecJson);
+var validatePlotSpecJson = (raw2) => {
+  const decoded2 = decodePlotSpec(raw2);
+  if (Option_exports.isSome(decoded2)) return { ok: true, spec: decoded2.value };
+  return { ok: false, error: "Invalid plot spec JSON: expected a JSON-only plot specification." };
+};
+
+// packages/ui/src/viz/reference-cube.ts
 import { createHash as createHash4 } from "node:crypto";
+var RUNTIME_SCRIPT = String.raw`(function () {
+'use strict';
+var DATA = null;
+try { DATA = JSON.parse(document.getElementById('pq-data').textContent); } catch (_err) { return; }
+if (!DATA || typeof DATA !== 'object' || !Array.isArray(DATA.proposals) || !Array.isArray(DATA.presets)) return;
+var P = DATA.proposals;
+var PRESETS = DATA.presets;
+var KEYS = ['maturity', 'quantumSecurity', 'efficiency'];
+var KLABEL = { maturity: 'Maturity', quantumSecurity: 'Quantum security', efficiency: 'Efficiency' };
+var DEFAULT_W = { maturity: 35, quantumSecurity: 40, efficiency: 25 };
+var byId = {}, rankOf = {};
+P.forEach(function (p, i) { p.i = i; byId[p.id] = p; });
+var fig = document.getElementById('cube-figure');
+var cv = document.getElementById('pq-canvas');
+var ctx = cv.getContext('2d');
+var poster = fig.querySelector('[data-viz-poster]');
+var stage = fig.querySelector('[data-viz-stage]');
+var insp = document.getElementById('insp');
+var live = document.getElementById('pq-live');
+var tbody = document.getElementById('rankings').querySelector('tbody');
+var hud = document.getElementById('hud');
+var orbitBtn = document.getElementById('orbit');
+var doneBtn = document.getElementById('explore-done');
+var reduceMq = window.matchMedia('(prefers-reduced-motion: reduce)');
+var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+var reduce = reduceMq.matches;
+var st = { w: { maturity: 35, quantumSecurity: 40, efficiency: 25 }, filter: 'All', sel: 'ml-dsa', exploring: false };
+var T = {};
+var B4 = bayer(4), B8 = bayer(8);
+var W = 600, H = 420, DPR = 1, DIST = 6.5;
+var cam = { yaw: -0.72, pitch: 0.42, zoom: 1 };
+var HOME = { yaw: -0.72, pitch: 0.42, zoom: 1 };
+var drawn = [], off = document.createElement('canvas');
+var raf = 0, onScreen = true, dragging = false, dragMoved = false;
+var lastPtr = null, lastT = 0, firstFrame = false, userActivated = false;
+
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function bayer(size) {
+  var m = [[0]];
+  for (var s = 1; s < size; s *= 2) {
+    var n = [];
+    for (var y = 0; y < s * 2; y++) {
+      n[y] = [];
+      for (var x = 0; x < s * 2; x++) n[y][x] = m[y % s][x % s] * 4 + [0, 2, 3, 1][(y < s ? 0 : 2) + (x < s ? 0 : 1)];
+    }
+    m = n;
+  }
+  return m.map(function (row) { return row.map(function (v) { return (v + 0.5) / (size * size); }); });
+}
+function probeColor(name, fallback) {
+  var host = document.createElement('span');
+  host.setAttribute('aria-hidden', 'true');
+  host.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
+  host.style.color = fallback ? 'var(' + name + ', var(' + fallback + '))' : 'var(' + name + ')';
+  fig.appendChild(host);
+  var color = getComputedStyle(host).color;
+  host.remove();
+  return color || '#000';
+}
+function parseColor(str) {
+  var s = String(str || '').trim().toLowerCase();
+  if (s.charAt(0) === '#') {
+    var h = s.slice(1);
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h.slice(0, 6), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255, h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1];
+  }
+  var m = s.match(/^rgba?\(([^)]*)\)$/);
+  if (m) {
+    var parts = m[1].replace(/\//g, ' ').split(/[\s,]+/).filter(function (x) { return x.length > 0; });
+    return [parseFloat(parts[0]) || 0, parseFloat(parts[1]) || 0, parseFloat(parts[2]) || 0, parts[3] === undefined ? 1 : parseFloat(parts[3])];
+  }
+  var srgb = s.match(/^color\(srgb ([^)]*)\)$/);
+  if (srgb) {
+    var sp = srgb[1].replace(/\//g, ' ').split(/\s+/).filter(function (x) { return x.length > 0; });
+    return [parseFloat(sp[0]) * 255 || 0, parseFloat(sp[1]) * 255 || 0, parseFloat(sp[2]) * 255 || 0, sp[3] === undefined ? 1 : parseFloat(sp[3])];
+  }
+  return [0, 0, 0, 1];
+}
+function probeTheme() {
+  var viz = [];
+  for (var i = 1; i <= 8; i++) viz.push(parseColor(probeColor('--viz-' + i, '--chart-' + i)));
+  T = {
+    bg: probeColor('--background'),
+    ink: probeColor('--foreground'),
+    muted: probeColor('--muted-foreground'),
+    primary: probeColor('--primary'),
+    border: probeColor('--border'),
+    viz: viz,
+    vizStr: [],
+    bgRgb: parseColor(probeColor('--background')),
+    inkRgb: parseColor(probeColor('--foreground')),
+    primaryRgb: parseColor(probeColor('--primary'))
+  };
+  for (var j = 1; j <= 8; j++) T.vizStr.push(probeColor('--viz-' + j, '--chart-' + j));
+}
+function categoryColor(p) {
+  var map = { 'Hash-Based': 0, 'Lattice': 1, 'Hybrid': 2, 'Stateful': 3 };
+  return T.vizStr[map[p.category] || 0];
+}
+function categoryRgb(p) {
+  var map = { 'Hash-Based': 0, 'Lattice': 1, 'Hybrid': 2, 'Stateful': 3 };
+  return T.viz[map[p.category] || 0];
+}
+function isDefaultWeights() { return st.w.maturity === 35 && st.w.quantumSecurity === 40 && st.w.efficiency === 25; }
+function score(p) {
+  if (isDefaultWeights() && typeof p.weighted === 'number') return p.weighted;
+  return Math.round(p.maturity * st.w.maturity + p.quantumSecurity * st.w.quantumSecurity + p.efficiency * st.w.efficiency) / 100;
+}
+function vis(p) { return st.filter === 'All' || p.category === st.filter; }
+function rerank() {
+  var order = P.slice().sort(function (a, b) { return score(b) - score(a) || a.i - b.i; });
+  order.forEach(function (p, i) { rankOf[p.id] = i + 1; });
+  return order;
+}
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function announce(text) { live.textContent = text; }
+
+/* Table, inspector and controls */
+function renderTable(order) {
+  order.forEach(function (p) {
+    var row = document.getElementById('row-' + p.id);
+    if (!row) return;
+    tbody.appendChild(row);
+    row.hidden = !vis(p);
+    row.setAttribute('aria-current', p.id === st.sel ? 'true' : 'false');
+    var rk = row.querySelector('.rk');
+    if (rk) rk.textContent = String(rankOf[p.id]);
+    var wt = row.querySelector('.wt');
+    if (wt) wt.textContent = score(p).toFixed(2);
+  });
+}
+function renderInsp() {
+  var p = byId[st.sel];
+  if (!p) return;
+  insp.setAttribute('data-viz-id', p.id);
+  insp.innerHTML = '<p class="insp-kicker">Selected proposal</p>' +
+    '<h3>' + esc(p.name) + '</h3>' +
+    '<p class="insp-cat">' + esc(p.category) + ' · Rank #' + rankOf[p.id] + ' of ' + P.length + '</p>' +
+    '<p>' + esc(p.note) + '</p>' +
+    '<dl class="insp-stats">' +
+    '<dt>Weighted score</dt><dd>' + score(p).toFixed(2) + '</dd>' +
+    '<dt>Signature</dt><dd>' + p.signatureBytes.toLocaleString('en-US') + ' B</dd>' +
+    '<dt>Verify time</dt><dd>' + p.verifyMs.toFixed(2) + ' ms</dd>' +
+    '<dt>Maturity</dt><dd>' + p.maturity.toFixed(1) + ' / 10</dd>' +
+    '<dt>Quantum security</dt><dd>' + p.quantumSecurity.toFixed(1) + ' / 10</dd>' +
+    '<dt>Efficiency</dt><dd>' + p.efficiency.toFixed(1) + ' / 10</dd>' +
+    '</dl>';
+}
+function syncWeights() {
+  KEYS.forEach(function (k) {
+    var input = document.getElementById('w-' + k);
+    var out = document.querySelector('[data-weight-out="' + k + '"]');
+    if (input) input.value = String(st.w[k]);
+    if (out) out.textContent = st.w[k] + '%';
+  });
+  var presetButtons = document.querySelectorAll('[data-preset]');
+  for (var i = 0; i < presetButtons.length; i++) {
+    var pr = PRESETS[i];
+    var match = pr && pr.maturity === st.w.maturity && pr.quantumSecurity === st.w.quantumSecurity && pr.efficiency === st.w.efficiency;
+    presetButtons[i].setAttribute('aria-pressed', match ? 'true' : 'false');
+  }
+}
+function setWeight(key, value) {
+  var v = clamp(Math.round(value), 0, 100);
+  var others = KEYS.filter(function (k) { return k !== key; });
+  var rest = 100 - v;
+  var sum = st.w[others[0]] + st.w[others[1]];
+  var next = {};
+  next[key] = v;
+  if (sum === 0) {
+    next[others[0]] = Math.floor(rest / 2);
+    next[others[1]] = rest - next[others[0]];
+  } else {
+    next[others[0]] = Math.round(st.w[others[0]] * rest / sum);
+    next[others[1]] = rest - next[others[0]];
+  }
+  st.w = next;
+  syncWeights();
+  refresh();
+}
+function syncRowSelection() {
+  var rows = tbody.querySelectorAll('tr[data-viz-id]');
+  for (var r = 0; r < rows.length; r++) {
+    rows[r].setAttribute('aria-current', rows[r].getAttribute('data-viz-id') === st.sel ? 'true' : 'false');
+  }
+}
+function activateInteractive() {
+  userActivated = true;
+}
+function select(id, quiet) {
+  if (!byId[id]) return;
+  if (!quiet) activateInteractive();
+  if (st.sel !== id) {
+    st.sel = id;
+    renderInsp();
+  }
+  syncRowSelection();
+  if (!quiet) announce(byId[id].short + ' selected. Weighted score ' + score(byId[id]).toFixed(2) + ', rank ' + rankOf[id] + '.');
+  markDrawn();
+  draw();
+}
+function markDrawn() {}
+function refresh() {
+  var order = rerank();
+  renderTable(order);
+  renderInsp();
+  if (st.sel && !byId[st.sel]) st.sel = order[0].id;
+  draw();
+}
+function setFilter(category) {
+  activateInteractive();
+  st.filter = category;
+  var buttons = document.querySelectorAll('[data-filter]');
+  for (var i = 0; i < buttons.length; i++) buttons[i].setAttribute('aria-pressed', buttons[i].getAttribute('data-filter') === category ? 'true' : 'false');
+  refresh();
+}
+function setExploring(on) {
+  if (on) activateInteractive();
+  st.exploring = !!on;
+  if (st.exploring) {
+    stage.setAttribute('data-exploring', 'true');
+    fig.setAttribute('data-exploring', 'true');
+  } else {
+    stage.removeAttribute('data-exploring');
+    fig.removeAttribute('data-exploring');
+    dragging = false;
+  }
+  orbitBtn.setAttribute('aria-pressed', st.exploring ? 'true' : 'false');
+  orbitBtn.textContent = st.exploring ? 'Orbiting' : 'Explore 3D';
+  doneBtn.hidden = !st.exploring;
+  if (st.exploring) {
+    lastT = 0;
+    if (!reduce && onScreen) kick();
+  }
+  draw();
+}
+
+/* Camera projection and sphere shading */
+function rot(x, y, z) {
+  var cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  var x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
+  return { x: x1, y: y * cp - z1 * sp, d: y * sp + z1 * cp };
+}
+function proj(x, y, z) {
+  var r = rot(x, y, z);
+  var f = DIST / (DIST - r.d);
+  var s = Math.min((W - 76) / 4.75, (H - 76) / 4.75) * cam.zoom;
+  return { x: W / 2 + r.x * s * f, y: H / 2 - r.y * s * f, d: r.d, f: f };
+}
+function vectorOf(p) {
+  return { x: p.maturity / 5 - 1, y: p.quantumSecurity / 5 - 1, z: p.efficiency / 5 - 1 };
+}
+function mixRgb(a, b, t) {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+function ditherSphere(cx, cy, radius, color, selected, alpha) {
+  var pad = 2;
+  var sizeCss = radius * 2 + pad * 2;
+  var sizePx = Math.max(1, Math.ceil(sizeCss * DPR));
+  off.width = sizePx;
+  off.height = sizePx;
+  var octx = off.getContext('2d');
+  if (!octx) return;
+  var img = octx.createImageData(sizePx, sizePx);
+  var data = img.data;
+  var base = parseColor(color);
+  var bg = T.bgRgb;
+  var shadow = mixRgb(base, bg, 0.62);
+  var mid = mixRgb(base, bg, 0.22);
+  var light = mixRgb(base, [248, 246, 240], 0.42);
+  var rCss = radius + pad;
+  for (var py = 0; py < sizePx; py++) {
+    for (var px = 0; px < sizePx; px++) {
+      var lx = (px + 0.5) / DPR - rCss;
+      var ly = (py + 0.5) / DPR - rCss;
+      var dist = Math.sqrt(lx * lx + ly * ly);
+      if (dist > radius) continue;
+      var nz = Math.sqrt(Math.max(0, 1 - (dist / radius) * (dist / radius)));
+      var lit = clamp(0.32 + 0.68 * Math.max(0, -0.42 * (lx / radius) - 0.52 * (ly / radius) + 0.74 * nz), 0, 1);
+      var threshold = B8[py & 7][px & 7];
+      var tone = lit > threshold ? (lit > 0.62 ? light : mid) : shadow;
+      var edge = radius - dist < 0.75 ? 0.65 : 1;
+      var i = (py * sizePx + px) * 4;
+      data[i] = tone[0];
+      data[i + 1] = tone[1];
+      data[i + 2] = tone[2];
+      data[i + 3] = Math.round((selected ? 255 : 232) * alpha * edge);
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(off, cx - rCss, cy - rCss, sizeCss, sizeCss);
+  ctx.restore();
+}
+function draw() {
+  if (!T.bg) probeTheme();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = T.bg;
+  ctx.fillRect(0, 0, W, H);
+  var S = Math.min((W - 76) / 4.75, (H - 76) / 4.75) * cam.zoom;
+  var CX = W / 2, CY = H / 2;
+  function point(v) {
+    var r = rot(v[0], v[1], v[2]);
+    var f = DIST / (DIST - r.d);
+    return { x: CX + r.x * S * f, y: CY - r.y * S * f, d: r.d, f: f };
+  }
+  var edges = [];
+  var corners = [-1, 1];
+  for (var e = 0; e < 3; e++) {
+    for (var a = 0; a < 2; a++) {
+      for (var b = 0; b < 2; b++) {
+        var c1 = [0, 0, 0], c2 = [0, 0, 0];
+        var u = (e + 1) % 3, w = (e + 2) % 3;
+        c1[u] = c2[u] = corners[a];
+        c1[w] = c2[w] = corners[b];
+        c1[e] = -1; c2[e] = 1;
+        edges.push([point(c1), point(c2)]);
+      }
+    }
+  }
+  ctx.strokeStyle = T.border;
+  ctx.lineWidth = 1;
+  for (var i = 0; i < edges.length; i++) {
+    ctx.beginPath();
+    ctx.moveTo(edges[i][0].x, edges[i][0].y);
+    ctx.lineTo(edges[i][1].x, edges[i][1].y);
+    ctx.stroke();
+  }
+  var axes = [[[1.18, -1, -1], 'Maturity'], [[-1, 1.18, -1], 'Quantum security'], [[-1, -1, 1.18], 'Efficiency']];
+  ctx.font = '500 11px ' + getComputedStyle(document.body).fontFamily;
+  ctx.fillStyle = T.muted;
+  ctx.textBaseline = 'middle';
+  for (var ax = 0; ax < axes.length; ax++) {
+    var cp = point(axes[ax][0]);
+    ctx.textAlign = axes[ax][1] === 'Quantum security' ? 'center' : cp.x < CX ? 'right' : 'left';
+    ctx.fillText(axes[ax][1], cp.x, cp.y);
+  }
+  var order = rerank();
+  var visible = order.filter(vis);
+  var top3 = {};
+  visible.slice(0, 3).forEach(function (p) { top3[p.id] = true; });
+  var items = [];
+  for (var j = 0; j < P.length; j++) {
+    var p = P[j];
+    var v = vectorOf(p);
+    var q = point([v.x, v.y, v.z]);
+    var radius = (selectedRadius(p) + 0.5) * q.f * Math.min(1, S / 170);
+    items.push({ p: p, q: q, r: Math.max(4.5, radius) });
+  }
+  items.forEach(function (it) { it.q.d = it.q.d; });
+  items.sort(function (x, y) { return x.q.d - y.q.d; });
+  drawn = [];
+  for (var k = 0; k < items.length; k++) {
+    var it = items[k];
+    var p = it.p;
+    var isVis = vis(p);
+    var isSel = p.id === st.sel;
+    var alpha = isVis ? 1 : 0.16;
+    var color = categoryColor(p);
+    if (isSel || top3[p.id]) {
+      ctx.beginPath();
+      ctx.arc(it.q.x, it.q.y, it.r + 4, 0, Math.PI * 2);
+      ctx.strokeStyle = isSel ? T.primary : color;
+      ctx.lineWidth = isSel ? 2.25 : 1.5;
+      ctx.globalAlpha = alpha;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ditherSphere(it.q.x, it.q.y, it.r, color, isSel, alpha);
+    drawn.push({ id: p.id, x: it.q.x, y: it.q.y, r: it.r + 7 });
+    if (isSel && isVis) {
+      ctx.globalAlpha = 1;
+      ctx.font = '600 11px ' + getComputedStyle(document.body).fontFamily;
+      var label = p.short;
+      var tw = ctx.measureText(label).width;
+      var lx = clamp(it.q.x + it.r + 8, 4, W - tw - 14);
+      var ly = clamp(it.q.y - 22, 4, H - 24);
+      ctx.fillStyle = T.ink;
+      ctx.fillRect(lx - 5, ly, tw + 10, 20);
+      ctx.fillStyle = T.bg;
+      ctx.textAlign = 'left';
+      ctx.fillText(label, lx, ly + 10);
+    }
+  }
+  ctx.globalAlpha = 1;
+  if (hud) {
+    var yawDeg = Math.round(cam.yaw * 180 / Math.PI) % 360;
+    if (yawDeg < 0) yawDeg += 360;
+    hud.textContent = 'Yaw ' + yawDeg + '° · Pitch ' + Math.round(cam.pitch * 180 / Math.PI) + '° · Zoom ' + cam.zoom.toFixed(2) + '×';
+  }
+  if (!firstFrame && (!reduce || userActivated)) {
+    firstFrame = true;
+    if (poster) poster.setAttribute('hidden', '');
+    fig.dataset.vizState = 'ready';
+    fig.dataset.vizReady = 'true';
+  } else if (!firstFrame && reduce) {
+    if (poster) poster.removeAttribute('hidden');
+    fig.dataset.vizState = 'reduced-motion';
+    fig.dataset.vizReady = 'false';
+  }
+}
+function selectedRadius(p) {
+  return 7 + (score(p) - 5) * 1.6;
+}
+function resize() {
+  var rect = cv.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = rect.width;
+  H = rect.height;
+  cv.width = Math.round(W * DPR);
+  cv.height = Math.round(H * DPR);
+  draw();
+}
+function kick() {
+  if (!raf) raf = requestAnimationFrame(frame);
+}
+function frame(t) {
+  raf = 0;
+  var busy = false;
+  if (st.exploring && !reduce && onScreen && !dragging) {
+    var dt = lastT ? Math.min(t - lastT, 64) : 16;
+    cam.yaw -= dt * 0.00018;
+    if (cam.yaw < -Math.PI) cam.yaw += Math.PI * 2;
+    busy = true;
+  }
+  lastT = t;
+  draw();
+  if (busy) kick();
+}
+
+/* Theme probing and live listeners */
+function applyTheme() {
+  probeTheme();
+  draw();
+}
+function toggleTheme(mode) {
+  document.documentElement.setAttribute('data-theme', mode);
+  var btns = document.querySelectorAll('[data-set-theme]');
+  for (var i = 0; i < btns.length; i++) btns[i].setAttribute('aria-pressed', btns[i].getAttribute('data-set-theme') === mode ? 'true' : 'false');
+  applyTheme();
+}
+function themeMode() {
+  return document.documentElement.getAttribute('data-theme') || (darkMq.matches ? 'dark' : 'light');
+}
+function syncThemeButtons() {
+  var mode = themeMode();
+  var explicit = document.documentElement.getAttribute('data-theme');
+  var btns = document.querySelectorAll('[data-set-theme]');
+  for (var i = 0; i < btns.length; i++) btns[i].setAttribute('aria-pressed', explicit && btns[i].getAttribute('data-set-theme') === mode ? 'true' : 'false');
+}
+function onMqChange() {
+  reduce = reduceMq.matches;
+  if (reduce) {
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  }
+  syncThemeButtons();
+  applyTheme();
+}
+if (reduceMq.addEventListener) reduceMq.addEventListener('change', onMqChange);
+if (darkMq.addEventListener) darkMq.addEventListener('change', onMqChange);
+
+/* Explore mode pointer and keyboard handlers */
+function hitTest(x, y) {
+  for (var i = drawn.length - 1; i >= 0; i--) {
+    var d = drawn[i];
+    var dx = x - d.x, dy = y - d.y;
+    if (dx * dx + dy * dy <= d.r * d.r) return d.id;
+  }
+  return null;
+}
+function localPoint(e) {
+  var rect = cv.getBoundingClientRect();
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+function orbitBy(dx, dy) {
+  activateInteractive();
+  cam.yaw += dx * 0.0095;
+  cam.pitch = clamp(cam.pitch + dy * 0.0095, -Math.PI / 2 + 0.04, Math.PI / 2 - 0.04);
+  draw();
+}
+function zoomBy(factor) {
+  activateInteractive();
+  cam.zoom = clamp(cam.zoom * factor, 0.6, 2.4);
+  draw();
+}
+function resetView() {
+  activateInteractive();
+  cam.yaw = HOME.yaw;
+  cam.pitch = HOME.pitch;
+  cam.zoom = HOME.zoom;
+  draw();
+}
+cv.addEventListener('wheel', function (e) {
+  if (!st.exploring) return;
+  e.preventDefault();
+  zoomBy(Math.exp(-e.deltaY * 0.0025));
+}, { passive: false });
+cv.addEventListener('pointerdown', function (e) {
+  if (!st.exploring) return;
+  if (e.button !== undefined && e.button !== 0) return;
+  e.preventDefault();
+  dragging = true;
+  dragMoved = false;
+  lastPtr = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  if (typeof cv.setPointerCapture === 'function') cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', function (e) {
+  if (st.exploring && dragging && lastPtr) {
+    e.preventDefault();
+    var dx = e.clientX - lastPtr.x;
+    var dy = e.clientY - lastPtr.y;
+    if (Math.abs(dx) + Math.abs(dy) > 1) dragMoved = true;
+    lastPtr.x = e.clientX;
+    lastPtr.y = e.clientY;
+    orbitBy(dx, dy);
+    return;
+  }
+  if (e.pointerType === 'mouse') {
+    var pt = localPoint(e);
+    var hit = hitTest(pt.x, pt.y);
+    cv.style.cursor = hit ? 'pointer' : '';
+  }
+});
+function endPointer(e) {
+  if (st.exploring && dragging && lastPtr) {
+    var moved = dragMoved;
+    dragging = false;
+    lastPtr = null;
+    if (!moved && e.type === 'pointerup') {
+      var pt = localPoint(e);
+      var hit = hitTest(pt.x, pt.y);
+      if (hit) select(hit);
+    }
+    return;
+  }
+  if (!st.exploring && e.type === 'pointerup') {
+    var pt2 = localPoint(e);
+    var hit2 = hitTest(pt2.x, pt2.y);
+    if (hit2) select(hit2);
+  }
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+function keyName(e) { return e.key; }
+window.addEventListener('keydown', function (e) {
+  var key = keyName(e);
+  var active = document.activeElement;
+  var inCube = st.exploring || active === cv || fig.contains(active);
+  if (key === 'Escape' && st.exploring) {
+    e.preventDefault();
+    setExploring(false);
+    return;
+  }
+  if (!inCube) return;
+  if (key === 'ArrowLeft') { e.preventDefault(); orbitBy(-14, 0); }
+  else if (key === 'ArrowRight') { e.preventDefault(); orbitBy(14, 0); }
+  else if (key === 'ArrowUp') { e.preventDefault(); orbitBy(0, -14); }
+  else if (key === 'ArrowDown') { e.preventDefault(); orbitBy(0, 14); }
+  else if (key === '+' || key === '=') { e.preventDefault(); zoomBy(1.25); }
+  else if (key === '-') { e.preventDefault(); zoomBy(0.8); }
+  else if (key === 'r' || key === 'R') { e.preventDefault(); resetView(); }
+});
+
+orbitBtn.addEventListener('click', function () { setExploring(!st.exploring); });
+doneBtn.addEventListener('click', function () { setExploring(false); });
+document.getElementById('reset').addEventListener('click', resetView);
+document.getElementById('zin').addEventListener('click', function () { zoomBy(1.25); });
+document.getElementById('zout').addEventListener('click', function () { zoomBy(0.8); });
+document.getElementById('filters').addEventListener('click', function (e) {
+  var btn = e.target.closest('[data-filter]');
+  if (btn) setFilter(btn.getAttribute('data-filter'));
+});
+document.getElementById('presets').addEventListener('click', function (e) {
+  var btn = e.target.closest('[data-preset]');
+  if (!btn) return;
+  activateInteractive();
+  var id = btn.getAttribute('data-preset');
+  PRESETS.forEach(function (pr) {
+    if (pr.id === id) st.w = { maturity: pr.maturity, quantumSecurity: pr.quantumSecurity, efficiency: pr.efficiency };
+  });
+  syncWeights();
+  refresh();
+});
+document.getElementById('weights').addEventListener('input', function (e) {
+  var target = e.target;
+  if (target && target.getAttribute && target.getAttribute('data-weight')) {
+    activateInteractive();
+    setWeight(target.getAttribute('data-weight'), Number(target.value));
+  }
+});
+document.getElementById('rankings').addEventListener('click', function (e) {
+  var btn = e.target.closest('[data-select]');
+  if (btn) {
+    select(btn.getAttribute('data-select'));
+    return;
+  }
+  var row = e.target.closest('tr[data-viz-id]');
+  if (row) select(row.getAttribute('data-viz-id'));
+});
+document.querySelectorAll('[data-set-theme]').forEach(function (btn) {
+  btn.addEventListener('click', function () { toggleTheme(btn.getAttribute('data-set-theme')); });
+});
+if (window.ResizeObserver) new ResizeObserver(resize).observe(cv);
+else window.addEventListener('resize', resize);
+if (window.IntersectionObserver) {
+  new IntersectionObserver(function (entries) {
+    if (entries[0]) onScreen = entries[0].isIntersecting;
+    if (onScreen && st.exploring && !reduce) kick();
+  }).observe(cv);
+}
+cv.addEventListener('webglcontextlost', function (e) {
+  e.preventDefault();
+  if (poster) poster.removeAttribute('hidden');
+  fig.dataset.vizState = 'poster';
+  fig.dataset.vizReady = 'false';
+});
+window.addEventListener('beforeprint', function () { if (poster) poster.removeAttribute('hidden'); });
+window.addEventListener('afterprint', function () { if (poster && firstFrame) poster.setAttribute('hidden', ''); });
+
+/* Init */
+probeTheme();
+syncThemeButtons();
+syncWeights();
+var initialOrder = rerank();
+renderTable(initialOrder);
+renderInsp();
+resize();
+if (!W || !H) { W = 600; H = 420; draw(); }
+announce('Score cube ready. Select a proposal from the ranking table or cube.');
+})();`;
+var scriptHash = (script) => createHash4("sha256").update(script, "utf8").digest("hex");
+var REFERENCE_CUBE_RUNTIME_SHA256 = scriptHash(RUNTIME_SCRIPT);
+
+// packages/ui/src/verify.ts
 var PROG = "pressbed-ui";
+var TRUSTED_VIZ_DIGESTS = /* @__PURE__ */ new Set([REFERENCE_CUBE_RUNTIME_SHA256]);
 var JS_URL_RE = /^(?:javascript|vbscript):/iu;
 var URL_JUNK_RE = /[^!-\u{10FFFF}]+/gu;
 var URL_ATTRS = ["href", "src", "action", "formaction", "xlink:href"];
-var META_PART_RE = /[ \t\n\v\f\r;,]+/u;
 var SHA256_RE2 = /^[0-9a-f]{64}$/u;
 var UNSAFE_RUNTIME_RES = [
   /\bnew\s+Function\b/u,
@@ -55900,25 +56581,6 @@ var UNSAFE_RUNTIME_RES = [
   /\bEventSource\b/u,
   /\bsendBeacon\b/u
 ];
-var declaresViz = (content) => content.toLowerCase().split(META_PART_RE).some((part) => {
-  const at2 = part.indexOf("=");
-  if (at2 <= 0) return false;
-  return part.slice(0, at2).trim() === "interactive" && part.slice(at2 + 1).trim() === "viz";
-});
-var ProfileParser = class extends Parser2 {
-  viz = false;
-  start(tag2, attrs, _closed) {
-    if (tag2 === "meta") {
-      const name = (attrs.get("name") ?? "").toLowerCase();
-      if (!UI_META_NAMES.includes(name) || this.viz) return;
-      const content = attrs.get("content") ?? "";
-      const lowered = content.trim().toLowerCase();
-      if (lowered !== "0" && lowered !== "false" && declaresViz(content)) this.viz = true;
-    } else if (tag2 === "html" && attrs.get("data-ui-interactive") === "viz") {
-      this.viz = true;
-    }
-  }
-};
 var scriptElementIssue = (line2) => ({
   code: "ui-script",
   message: "The page has a script element.",
@@ -55931,23 +56593,46 @@ var issueAt = (code, message2, fix, line2) => ({
   fix,
   line: line2
 });
-var isJsonValid = (body) => {
+var isPlainObject = (value3) => typeof value3 === "object" && value3 !== null && !Array.isArray(value3);
+var isValidVizDataset = (attrs, body) => {
+  let parsed;
   try {
-    JSON.parse(body);
-    return true;
+    parsed = JSON.parse(body);
   } catch {
     return false;
   }
+  if (!isPlainObject(parsed)) return false;
+  if (attrs.get("id") === "pq-data" || Object.hasOwn(parsed, "proposals")) {
+    const proposals = parsed["proposals"];
+    const presets2 = parsed["presets"];
+    if (!Array.isArray(proposals) || proposals.length === 0) return false;
+    if (!proposals.every(
+      (item) => isPlainObject(item) && typeof item["id"] === "string" && item["id"] !== "" && typeof item["maturity"] === "number" && typeof item["quantumSecurity"] === "number" && typeof item["efficiency"] === "number"
+    )) {
+      return false;
+    }
+    if (presets2 !== void 0 && !Array.isArray(presets2)) return false;
+    return true;
+  }
+  if (Object.hasOwn(parsed, "marks")) {
+    return validatePlotSpecJson(body).ok;
+  }
+  if (Object.hasOwn(parsed, "rows")) {
+    return Array.isArray(parsed["rows"]);
+  }
+  return Object.keys(parsed).length > 0;
 };
 var SafetyParser = class extends Parser2 {
   errors = [];
   profile;
+  trustedDigests;
   figureStack = [];
   openScript = void 0;
   bundleCount = 0;
-  constructor(profile) {
+  constructor(profile, trustedDigests) {
     super();
     this.profile = profile;
+    this.trustedDigests = trustedDigests;
   }
   add(code, message2, fix) {
     this.errors.push(issueAt(code, message2, fix, this.getpos()[0]));
@@ -55982,13 +56667,22 @@ var SafetyParser = class extends Parser2 {
     }
     const issues = [];
     const expected = attrs.get("data-pb-viz-sha256");
-    const hash2 = createHash4("sha256").update(body, "utf8").digest("hex");
+    const hash2 = createHash5("sha256").update(body, "utf8").digest("hex");
     if (expected === void 0 || !SHA256_RE2.test(expected) || expected !== hash2) {
       issues.push(
         issueAt(
           "ui-viz-bundle-hash",
           "The viz bundle hash does not match.",
           "Rebuild the bundle so data-pb-viz-sha256 matches the script.",
+          line2
+        )
+      );
+    } else if (!this.trustedDigests.has(hash2)) {
+      issues.push(
+        issueAt(
+          "ui-viz-bundle-untrusted",
+          "The viz bundle digest is not in the trusted runtime manifest.",
+          "Use a certified Pressbed viz runtime bundle or pass its independently verified digest.",
           line2
         )
       );
@@ -56012,12 +56706,12 @@ var SafetyParser = class extends Parser2 {
     const isData = !hasSrc && (attrs.get("type") ?? "").trim().toLowerCase() === "application/json" && attrs.has("data-viz-data") && keys5.every((key5) => key5 === "type" || key5 === "data-viz-data" || key5 === "id");
     if (isData) {
       if (!record2.insideViz) return [scriptElementIssue(record2.line)];
-      if (!isJsonValid(record2.body)) {
+      if (!isValidVizDataset(attrs, record2.body)) {
         return [
           issueAt(
             "ui-viz-data-invalid",
-            "The viz data script does not hold valid JSON.",
-            "Put valid JSON in the data-viz-data script.",
+            "The viz data script does not hold a valid dataset object.",
+            "Put a valid JSON dataset object matching the figure schema in the data-viz-data script.",
             record2.line
           )
         ];
@@ -56113,16 +56807,7 @@ var bundlerWarning = (message2) => {
   }
   return { code: "ui-attribute", message: message2, fix: `Run "${PROG} tokens" for the valid values.` };
 };
-var profileFor = (source) => {
-  const parser = new ProfileParser();
-  parser.parse(source);
-  return parser.viz ? "viz" : "static";
-};
-var verifyHtml = (source) => {
-  const parser = new SafetyParser(profileFor(source));
-  parser.parse(source);
-  parser.finish();
-  const errors = parser.errors;
+var verifyHtml = (source, options3) => {
   const warnings = lint(source).map((item) => ({ ...item }));
   const unstamped = stripStamp(source);
   const stamped = unstamped !== source;
@@ -56130,6 +56815,12 @@ var verifyHtml = (source) => {
   const targets = stamped ? TARGETS : TARGETS.slice(0, 1);
   const outputs = targets.map((target) => bundle(source, target));
   const first = outputs[0];
+  const resolvedProfile = first?.[1].uiInteractive === "viz" ? "viz" : "static";
+  const trusted = options3?.trustedVizDigests ?? TRUSTED_VIZ_DIGESTS;
+  const parser = new SafetyParser(resolvedProfile, trusted);
+  parser.parse(source);
+  parser.finish();
+  const errors = parser.errors;
   for (const message2 of new Set(first === void 0 ? [] : first[1].warnings))
     warnings.push(bundlerWarning(message2));
   if (!features.optedIn) {
@@ -57565,7 +58256,7 @@ var catalog2 = Effect_exports.gen(function* () {
 
 // packages/themes/src/render.ts
 var fail22 = (message2) => new ThemeError({ message: message2 });
-var sha2562 = (text3) => createHash5("sha256").update(text3, "utf8").digest("hex");
+var sha2562 = (text3) => createHash6("sha256").update(text3, "utf8").digest("hex");
 var pinMode = (mode) => mode === "light" ? "light" : mode === "dark" ? "dark" : void 0;
 var resolveTarget = (theme, documentType, mode) => Effect_exports.gen(function* () {
   if (Predicate_exports.isNotUndefined(mode) && !MODES3.some((known) => known === mode)) {
@@ -57823,6 +58514,7 @@ var render = (content, options3 = {}) => Effect_exports.gen(function* () {
   const declaredPack = options3.pack ?? frontMatterFields.get("pack");
   const declaredArchetype = options3.archetype ?? frontMatterFields.get("archetype");
   const effectiveMode = options3.mode ?? frontMatterFields.get("mode");
+  const implicitDocument = options3.documentType === void 0;
   if (Predicate_exports.isNotUndefined(declaredPack) && !isPackId(declaredPack)) {
     return yield* fail22(
       `Unknown pack: ${declaredPack}. Supported packs: ${PACK_IDS.join(", ")}`
@@ -57835,14 +58527,22 @@ var render = (content, options3 = {}) => Effect_exports.gen(function* () {
   }
   let resolvedPack = Predicate_exports.isNotUndefined(declaredPack) && isPackId(declaredPack) ? declaredPack : void 0;
   let resolvedArchetype = Predicate_exports.isNotUndefined(declaredArchetype) && isArchetypeId(declaredArchetype) ? declaredArchetype : void 0;
-  if (Predicate_exports.isNotUndefined(resolvedPack) || Predicate_exports.isNotUndefined(resolvedArchetype)) {
-    const resolved = resolveDesignSelection({
-      explicitPack: resolvedPack,
-      explicitArchetype: resolvedArchetype,
-      intent: isSelectionIntent(documentType) ? documentType : void 0
-    });
-    resolvedPack = resolved.pack;
-    resolvedArchetype = resolved.archetype;
+  if (resolvedPack === "warm-editorial") {
+  } else if (theme === "auto" || Predicate_exports.isNotUndefined(resolvedPack) || Predicate_exports.isNotUndefined(resolvedArchetype) || Predicate_exports.isNotUndefined(options3.savedDesign)) {
+    const savedDesign = options3.savedDesign !== void 0 && options3.savedDesign.pack === "warm-editorial" ? void 0 : options3.savedDesign;
+    if (options3.savedDesign?.pack === "warm-editorial" && Predicate_exports.isUndefined(resolvedPack) && Predicate_exports.isUndefined(resolvedArchetype) && theme === "auto" && implicitDocument) {
+      resolvedPack = "warm-editorial";
+    } else {
+      const resolved = resolveDesignSelection({
+        explicitPack: resolvedPack,
+        explicitArchetype: resolvedArchetype,
+        savedDesign,
+        intent: isSelectionIntent(documentType) ? documentType : void 0,
+        implicitDocument
+      });
+      resolvedPack = resolved.pack;
+      resolvedArchetype = resolved.archetype;
+    }
   }
   const effectiveTheme = theme !== "auto" ? theme : Predicate_exports.isNotUndefined(resolvedPack) ? resolvedPack : theme;
   const target = yield* resolveTarget(effectiveTheme, documentType, effectiveMode);
@@ -57880,7 +58580,7 @@ var render = (content, options3 = {}) => Effect_exports.gen(function* () {
   if (engine === "ui") {
     const tokenRule = `@layer tp.tokens{${rule(":root", tokenDecls(target, withViz))}}`;
     const packChunk = Predicate_exports.isNotUndefined(resolvedPack) && isLaunchPackId(resolvedPack) ? uiMetaChunkCss("pack", resolvedPack) : "";
-    const archetypeChunk = layout === "reading" && Predicate_exports.isNotUndefined(declaredArchetype) && Predicate_exports.isNotUndefined(resolvedArchetype) ? uiMetaChunkCss("archetype", resolvedArchetype) : "";
+    const archetypeChunk = layout === "reading" && packChunk !== "" && Predicate_exports.isNotUndefined(resolvedArchetype) ? uiMetaChunkCss("archetype", resolvedArchetype) : "";
     const fontDecls = Object.entries(fonts.tokens).map(([key5, value3]) => `--${key5}: ${value3}`).join("; ");
     const blocksLayer = packChunk !== "" && Predicate_exports.isUndefined(options3.typography) ? `@layer tp.blocks { body { padding-bottom: 0; }
 ${layoutCss}
@@ -58260,11 +58960,11 @@ var writeArchive = (dir2, archive) => Effect_exports.gen(function* () {
 });
 
 // packages/public-share/src/sandbox-runner.ts
-import { createHash as createHash6 } from "node:crypto";
+import { createHash as createHash7 } from "node:crypto";
 var SANDBOX_RUNNER_PATH = "v1/sandbox.html";
 var SANDBOX_RUNNER_ROUTE = "v1/sandbox";
 var sandboxRunnerUrl = (sandboxOrigin) => `${sandboxOrigin}/${SANDBOX_RUNNER_ROUTE}`;
-var sha256Base64 = (text3) => createHash6("sha256").update(text3, "utf8").digest("base64");
+var sha256Base64 = (text3) => createHash7("sha256").update(text3, "utf8").digest("base64");
 var safeJson = (value3) => JSON.stringify(value3).replaceAll("<", "\\u003c").replaceAll(">", "\\u003e").replaceAll("&", "\\u0026").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
 var esc = (text3) => text3.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 var ORIGINS_PLACEHOLDER = "/*pb-origins*/[]/*end-pb-origins*/";
@@ -71615,7 +72315,7 @@ var docDelete = Effect_exports.fn("artifact.doc.delete")(function* docDelete2(in
 });
 
 // packages/artifact-docs/src/versions.ts
-import { createHash as createHash7 } from "node:crypto";
+import { createHash as createHash8 } from "node:crypto";
 import { Buffer as Buffer2, isUtf8 } from "node:buffer";
 var MAX_CAPS = 32;
 var CAP_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
@@ -71648,7 +72348,7 @@ var chunkDocs = (rows, limit = MAX_CHUNK_BYTES) => {
   chunks3.push(JSON.stringify({ v: 1, docs: current }));
   return chunks3;
 };
-var sha256Of = (bytes2) => createHash7("sha256").update(bytes2).digest("hex");
+var sha256Of = (bytes2) => createHash8("sha256").update(bytes2).digest("hex");
 var sameFiles = (left, right) => {
   const keys5 = Object.keys(left);
   return keys5.length === Object.keys(right).length && keys5.every((key5) => left[key5]?.sha256 === right[key5]?.sha256);
@@ -72473,7 +73173,7 @@ var parseArgv = (argv, spec2) => {
 var isParsed = (value3) => typeof value3 !== "string";
 
 // packages/cli/src/base.ts
-import { createHash as createHash8, randomBytes as randomBytes3 } from "node:crypto";
+import { createHash as createHash9, randomBytes as randomBytes3 } from "node:crypto";
 import {
   chmodSync,
   closeSync,
@@ -72550,7 +73250,7 @@ var sortKeys = (value3) => Array.isArray(value3) ? value3.map(sortKeys) : isRec2
 ) : value3;
 var stateJson = (value3) => `${escapeAscii(JSON.stringify(sortKeys(value3), null, 2))}
 `;
-var sha256Hex2 = (data) => createHash8("sha256").update(data).digest("hex");
+var sha256Hex2 = (data) => createHash9("sha256").update(data).digest("hex");
 var tokenUrlsafe = (bytes2 = 32) => randomBytes3(bytes2).toString("base64url");
 var emitJson = (ctx2, payload) => ctx2.out(`${JSON.stringify(payload)}
 `);
@@ -72799,7 +73499,7 @@ var parseDraftRef2 = (value3, baseUrl2) => Effect_exports.gen(function* () {
 import { createWriteStream } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { createHash as createHash9 } from "node:crypto";
+import { createHash as createHash10 } from "node:crypto";
 import { isIP as isIP2 } from "node:net";
 import { connect as tlsConnect } from "node:tls";
 
@@ -73063,7 +73763,7 @@ var download = (url, headers, file2, timeoutMs = 6e4) => Effect_exports.callback
         response.on("error", () => fail29("response failed"));
         return;
       }
-      const hash2 = createHash9("sha256");
+      const hash2 = createHash10("sha256");
       const sink = createWriteStream(file2, { flags: "wx", mode: 420 });
       let size9 = 0;
       response.on("data", (chunk) => {
@@ -75440,7 +76140,7 @@ var skillMain = (ctx2, argv) => {
 };
 
 // packages/cli/src/files.ts
-import { createHash as createHash10, randomBytes as randomBytes4 } from "node:crypto";
+import { createHash as createHash11, randomBytes as randomBytes4 } from "node:crypto";
 import { createReadStream, createWriteStream as createWriteStream2, mkdtempSync as mkdtempSync2, renameSync as renameSync3, rmSync as rmSync4 } from "node:fs";
 import { tmpdir as tmpdir4 } from "node:os";
 import { basename as basename4, dirname as dirname8, extname, join as join23, resolve as resolve14 } from "node:path";
@@ -75522,7 +76222,7 @@ var tokenFor = (ctx2, base, optional8) => lookupApiKey(ctx2, base).pipe(
   )
 );
 var hashFile = (file2) => Effect_exports.callback((resume) => {
-  const hash2 = createHash10("sha256");
+  const hash2 = createHash11("sha256");
   let size9 = 0;
   const input = createReadStream(file2);
   input.on("data", (chunk) => {
@@ -86386,7 +87086,7 @@ import { readFileSync as readFileSync8 } from "node:fs";
 import { dirname as dirname10, join as join28 } from "node:path";
 
 // packages/node/src/turn-files.ts
-import { createHash as createHash11, randomBytes as randomBytes5 } from "node:crypto";
+import { createHash as createHash12, randomBytes as randomBytes5 } from "node:crypto";
 import {
   chmodSync as chmodSync4,
   closeSync as closeSync4,
@@ -86403,7 +87103,7 @@ var isMissing3 = (thrown) => typeof thrown === "object" && thrown !== null && "c
 var turnsDir = (stateDir2) => join27(stateDir2, "turns");
 var turnTokenFile = (stateDir2, threadId) => {
   if (!TURN_THREAD_RE.test(threadId)) throw new Error("thread id is not usable as a thread id");
-  return join27(turnsDir(stateDir2), `${createHash11("sha256").update(threadId).digest("hex")}.token`);
+  return join27(turnsDir(stateDir2), `${createHash12("sha256").update(threadId).digest("hex")}.token`);
 };
 var ensurePrivateDir = (path) => {
   mkdirSync5(path, { recursive: true, mode: 448 });
@@ -87527,7 +88227,7 @@ var makeT3CliAdapter = (options3) => {
 };
 
 // packages/node/src/t3-http.ts
-import { createHash as createHash12, randomBytes as randomBytes7 } from "node:crypto";
+import { createHash as createHash13, randomBytes as randomBytes7 } from "node:crypto";
 import { readFileSync as readFileSync11 } from "node:fs";
 import { dirname as dirname11, join as join31 } from "node:path";
 var RENEW_BEFORE_MS = 10 * 24 * 60 * 60 * 1e3;
@@ -87686,7 +88386,7 @@ var makeT3HttpAdapter = (options3) => {
       throw new T3Error({ kind: "unauthorized", message: "T3 would not register a client" });
     }
     const verifier = b64url(randomBytes7(48));
-    const challenge = b64url(createHash12("sha256").update(verifier).digest());
+    const challenge = b64url(createHash13("sha256").update(verifier).digest());
     const state = b64url(randomBytes7(16));
     const code = await pairingCode();
     const decided = await post3("/oauth/mcp/decision", {

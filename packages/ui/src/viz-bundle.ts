@@ -687,17 +687,28 @@ const srgbToLinear = (color) => [
   srgbToLinearChannel(color[2]),
 ];
 
+const probeComputedColor = (name, fallbackName, fallbackColor) => {
+  const host = document.createElement("span");
+  host.setAttribute("aria-hidden", "true");
+  host.style.cssText = "position:absolute;visibility:hidden;pointer-events:none";
+  host.style.color = fallbackName
+    ? "var(" + name + ", var(" + fallbackName + ", " + fallbackColor + "))"
+    : "var(" + name + ", " + fallbackColor + ")";
+  (document.body || document.documentElement).appendChild(host);
+  const resolved = getComputedStyle(host).color;
+  host.remove();
+  return resolved || fallbackColor;
+};
+
 const probeColors = () => {
-  const styles = getComputedStyle(document.documentElement);
   const palette = TOKEN_NAMES.map((name, index) => {
-    const value = styles.getPropertyValue(name).trim();
-    const alias = styles.getPropertyValue("--chart-" + (index + 1)).trim();
-    return srgbToLinear(parseCssColor(value || alias || "#808080"));
+    const resolved = probeComputedColor(name, "--chart-" + (index + 1), "#808080");
+    return srgbToLinear(parseCssColor(resolved));
   });
   return {
     palette: palette,
-    ground: srgbToLinear(parseCssColor(styles.getPropertyValue("--background").trim() || "#f6f5f1")),
-    ink: srgbToLinear(parseCssColor(styles.getPropertyValue("--foreground").trim() || "#1b1b1a")),
+    ground: srgbToLinear(parseCssColor(probeComputedColor("--background", null, "#f6f5f1"))),
+    ink: srgbToLinear(parseCssColor(probeComputedColor("--foreground", null, "#1b1b1a"))),
     accent: palette[0],
   };
 };
@@ -713,7 +724,7 @@ const perspective = (fovy, aspect, near, far) => {
   ]);
 };
 
-const rotationMatrix = (yaw, pitch) => {
+const rotationMatrix = (yaw, pitch, tz) => {
   const cy = Math.cos(yaw);
   const sy = Math.sin(yaw);
   const cx = Math.cos(pitch);
@@ -722,7 +733,7 @@ const rotationMatrix = (yaw, pitch) => {
     cy, sx * sy, -cx * sy, 0,
     0, cx, sx, 0,
     sy, -sx * cy, cx * cy, 0,
-    0, 0, 0, 1,
+    0, 0, tz === undefined ? -3.2 : tz, 1,
   ]);
 };
 
@@ -855,7 +866,7 @@ export const initThreeRecipe = (root) => {
     figure.dataset.vizState = "live";
   };
 
-  const selectIndex = (index) => {
+  const selectIndex = (index, reveal = true) => {
     if (rows.length === 0) return;
     const next = (index + rows.length) % rows.length;
     state.selected = next;
@@ -870,7 +881,7 @@ export const initThreeRecipe = (root) => {
       if (id) node.setAttribute("aria-current", id === row.id ? "true" : "false");
     });
     announce("Selected " + row.label + ": " + row.value + (unit ? " " + unit : ""));
-    schedule(true);
+    if (reveal) schedule(true);
   };
 
   const setExplore = (value) => {
@@ -1044,7 +1055,7 @@ export const initThreeRecipe = (root) => {
     gl.useProgram(program);
     const aspect = canvas.width / canvas.height || 1;
     gl.uniformMatrix4fv(gl.getUniformLocation(program, "uProjection"), false, perspective(0.9, aspect, 0.1, 100));
-    gl.uniformMatrix4fv(gl.getUniformLocation(program, "uModel"), false, rotationMatrix(state.yaw, state.pitch));
+    gl.uniformMatrix4fv(gl.getUniformLocation(program, "uModel"), false, rotationMatrix(state.yaw, state.pitch, -3.2));
     gl.uniform1f(gl.getUniformLocation(program, "uZoom"), state.zoom);
     gl.uniform2f(gl.getUniformLocation(program, "uResolution"), canvas.width, canvas.height);
     gl.uniform1f(gl.getUniformLocation(program, "uDensity"), state.density);
@@ -1176,7 +1187,7 @@ export const initThreeRecipe = (root) => {
   });
 
   bindControls();
-  selectIndex(0);
+  selectIndex(0, false);
   startScene();
   return { setExplore, zoomBy, resetView, selectIndex };
 };

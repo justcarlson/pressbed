@@ -20,8 +20,10 @@ const vizHead = (content: string): string => `<meta name="pressbed-ui" content="
 const dataScript = (body: string): string =>
   `<script type="application/json" data-viz-data>${body}</script>`;
 
-const errorCodes = (source: string): ReadonlyArray<string> =>
-  verifyHtml(source).errors.map((issue) => issue.code);
+const errorCodes = (source: string, trusted?: ReadonlySet<string>): ReadonlyArray<string> =>
+  verifyHtml(source, trusted === undefined ? undefined : { trustedVizDigests: trusted }).errors.map(
+    (issue) => issue.code,
+  );
 
 const VISIBLE_JSON = '{"title":"T","unit":"ms","rows":[{"id":"a","label":"A","value":1}]}';
 const DatasetSchema = Schema.Struct({
@@ -65,7 +67,12 @@ describe("verifyHtml interactive=viz", () => {
         vizHead("1 pack=index archetype=report interactive=viz"),
         `<figure data-slot="viz">${dataScript(VISIBLE_JSON)}${stamped.tag}</figure>`,
       );
-      const report = verifyHtml(source);
+      const untrusted = verifyHtml(source);
+      assert.deepStrictEqual(
+        untrusted.errors.map((issue) => issue.code),
+        ["ui-viz-bundle-untrusted"],
+      );
+      const report = verifyHtml(source, { trustedVizDigests: new Set([stamped.sha256]) });
       assert.deepStrictEqual(report.errors, []);
       assert.deepStrictEqual(report.warnings, []);
       assert.isTrue(report.ok);
@@ -74,7 +81,7 @@ describe("verifyHtml interactive=viz", () => {
     }),
   );
 
-  it.effect("detects the profile from the root html attribute", () =>
+  it.effect("detects the profile from the root html attribute and honors static override", () =>
     Effect.sync(() => {
       const stamped = stampVizBundleTag("console.log(1);");
       const source =
@@ -83,9 +90,20 @@ describe("verifyHtml interactive=viz", () => {
         '<meta name="pressbed-ui" content="1"><title>Root viz</title></head><body><main>' +
         `<figure data-slot="viz">${dataScript(VISIBLE_JSON)}${stamped.tag}</figure>` +
         "</main></body></html>";
-      const report = verifyHtml(source);
+      const report = verifyHtml(source, { trustedVizDigests: new Set([stamped.sha256]) });
       assert.deepStrictEqual(report.errors, []);
       assert.isTrue(report.ok);
+
+      const staticOverride =
+        '<!doctype html><html lang="en" data-ui-interactive="static"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+        '<meta name="pressbed-ui" content="1 interactive=viz"><title>Root static</title></head><body><main>' +
+        `<figure data-slot="viz">${dataScript(VISIBLE_JSON)}${stamped.tag}</figure>` +
+        "</main></body></html>";
+      assert.deepStrictEqual(errorCodes(staticOverride, new Set([stamped.sha256])), [
+        "ui-script",
+        "ui-script",
+      ]);
     }),
   );
 
@@ -99,13 +117,18 @@ describe("verifyHtml interactive=viz", () => {
     }),
   );
 
-  it.effect("rejects invalid inline JSON data", () =>
+  it.effect("rejects invalid inline JSON data and non-object/null datasets", () =>
     Effect.sync(() => {
       const source = page(
         vizHead("1 pack=index archetype=report interactive=viz"),
         `<figure data-slot="viz">${dataScript("{not json")}</figure>`,
       );
       assert.deepStrictEqual(errorCodes(source), ["ui-viz-data-invalid"]);
+      const nullDataset = page(
+        vizHead("1 pack=index archetype=report interactive=viz"),
+        `<figure data-slot="viz"><script type="application/json" id="pq-data" data-viz-data>null</script></figure>`,
+      );
+      assert.deepStrictEqual(errorCodes(nullDataset), ["ui-viz-data-invalid"]);
     }),
   );
 
@@ -141,7 +164,9 @@ describe("verifyHtml interactive=viz", () => {
         vizHead("1 pack=index archetype=report interactive=viz"),
         `<figure data-slot="viz">${stamped.tag}${stamped.tag}</figure>`,
       );
-      assert.deepStrictEqual(errorCodes(source), ["ui-viz-multiple-bundles"]);
+      assert.deepStrictEqual(errorCodes(source, new Set([stamped.sha256])), [
+        "ui-viz-multiple-bundles",
+      ]);
     }),
   );
 
@@ -162,7 +187,11 @@ describe("verifyHtml interactive=viz", () => {
           vizHead("1 pack=index archetype=report interactive=viz"),
           `<figure data-slot="viz">${stamped.tag}</figure>`,
         );
-        assert.deepStrictEqual(errorCodes(source), ["ui-viz-unsafe-runtime"], body);
+        assert.deepStrictEqual(
+          errorCodes(source, new Set([stamped.sha256])),
+          ["ui-viz-unsafe-runtime"],
+          body,
+        );
       }
     }),
   );
@@ -320,7 +349,9 @@ describe("viz site recipes", () => {
       assert.include(scene, "webglcontextlost");
       assert.include(scene, "webglcontextrestored");
       assert.include(scene, "poster.hidden = false");
-      assert.include(scene, "srgbToLinear");
+      assert.include(scene, "probeComputedColor");
+      assert.include(scene, "rotationMatrix(state.yaw, state.pitch, -3.2)");
+      assert.include(scene, "selectIndex(0, false)");
       assert.include(scene, "0.04045");
       assert.include(scene, "prefers-reduced-motion");
       assert.include(scene, "ArrowLeft");

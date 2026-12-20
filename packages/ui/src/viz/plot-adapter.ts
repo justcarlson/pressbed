@@ -120,9 +120,26 @@ interface PlotFrame {
   readonly yMax: number;
 }
 
-const plotFrame = (data: ReadonlyArray<PlotDatum>): PlotFrame => {
-  const [xMin, xMax] = extent(data.map((row) => row.x));
-  const [yMin, yMax] = extent(data.map((row) => row.y));
+const plotFrame = (data: ReadonlyArray<PlotDatum>, marks: ReadonlyArray<PlotMark>): PlotFrame => {
+  const hasBar = marks.some((mark) => mark.type === "bar");
+  const [rawXMin, rawXMax] = extent(data.map((row) => row.x));
+  let xMin = rawXMin;
+  let xMax = rawXMax;
+  if (hasBar && data.length > 0) {
+    const xs = [...new Set(data.map((row) => row.x))].sort((a, b) => a - b);
+    let minGap = Number.POSITIVE_INFINITY;
+    for (let i = 1; i < xs.length; i++) {
+      const gap = (xs[i] ?? 0) - (xs[i - 1] ?? 0);
+      if (gap > 0 && gap < minGap) minGap = gap;
+    }
+    const pad = Number.isFinite(minGap) ? minGap * 0.5 : 0.5;
+    xMin = (xs[0] ?? rawXMin) - pad;
+    xMax = (xs[xs.length - 1] ?? rawXMax) + pad;
+  }
+  const [rawYMin, rawYMax] = extent(data.map((row) => row.y));
+  const yMin = hasBar ? Math.min(0, rawYMin) : rawYMin;
+  let yMax = hasBar ? Math.max(0, rawYMax) : rawYMax;
+  if (yMin === yMax) yMax = yMin + 1;
   const left = 64;
   const top = 44;
   const width = 640 - left - 28;
@@ -193,14 +210,17 @@ const markElements = (
   }
   if (mark.type === "bar") {
     const xs = [...new Set(data.map((row) => row.x))].sort((a, b) => a - b);
-    const spacing =
-      xs.length > 1 ? scaleX(frame, xs[1] ?? 0) - scaleX(frame, xs[0] ?? 0) : frame.width * 0.5;
-    const barWidth = Math.max(4, Math.abs(spacing) * 0.62);
+    let minSpacing = frame.width * 0.5;
+    for (let i = 1; i < xs.length; i++) {
+      const gap = Math.abs(scaleX(frame, xs[i] ?? 0) - scaleX(frame, xs[i - 1] ?? 0));
+      if (gap > 0 && gap < minSpacing) minSpacing = gap;
+    }
+    const barWidth = Math.max(4, minSpacing * 0.62);
+    const baseline = scaleY(frame, 0);
     return data
       .map((row) => {
         const x = scaleX(frame, row.x) - barWidth / 2;
         const y = scaleY(frame, row.y);
-        const baseline = scaleY(frame, Math.max(0, frame.yMin));
         const height = Math.abs(baseline - y);
         return (
           `<rect data-viz-id="${htmlEscape(row.id)}" data-mark="${htmlEscape(mark.type)}" x="${formatNumber(x)}" y="${formatNumber(Math.min(y, baseline))}" width="${formatNumber(barWidth)}" height="${formatNumber(height)}" fill="${htmlEscape(fill)}"${fillAttr}>` +
@@ -269,7 +289,7 @@ const tableMarkup = (spec: PlotSpec): string => {
 /** Render a validated PlotSpec into a static `<figure data-slot="viz">` document fragment. */
 export const renderPlotFigure = (spec: PlotSpec): string => {
   const id = safeId(spec.id, "plot");
-  const frame = plotFrame(spec.data);
+  const frame = plotFrame(spec.data, spec.marks);
   const defs: Array<string> = [];
   const patterns = { value: 0 };
   const marks =

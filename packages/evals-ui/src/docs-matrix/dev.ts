@@ -12,7 +12,7 @@ import { join, resolve } from "node:path";
 import { describe, writeText } from "../files.ts";
 import { renderGrayscaleContactSheetHtml } from "./contact-sheet.ts";
 import type { ContactSheetTile } from "./contact-sheet.ts";
-import { runDocsMatrix } from "./measure.ts";
+import { docMatrixThumbName, runDocsMatrix } from "./measure.ts";
 import { DocAuditReportJson } from "./schema.ts";
 
 export class DocsMatrixDevError extends Schema.TaggedError<DocsMatrixDevError>()(
@@ -57,9 +57,11 @@ const encodeReport = Schema.encodeSync(DocAuditReportJson);
 export const program = (argv: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const args = yield* parseDevArgs(argv);
-    const report = yield* runDocsMatrix({ filter: args.filter }).pipe(
-      Effect.mapError((failure) => new DocsMatrixDevError({ message: failure.message })),
-    );
+    const thumbsDir = join(args.out, "thumbs");
+    const report = yield* runDocsMatrix({
+      filter: args.filter,
+      screenshotDir: thumbsDir,
+    }).pipe(Effect.mapError((failure) => new DocsMatrixDevError({ message: failure.message })));
     const target = join(args.out, "docs-matrix-report.json");
     yield* writeText(target, `${encodeReport(report)}\n`).pipe(
       Effect.mapError((failure) => new DocsMatrixDevError({ message: failure.message })),
@@ -75,6 +77,7 @@ export const program = (argv: ReadonlyArray<string>) =>
           archetype: result.archetype,
           viewport: result.viewport,
           theme: result.theme,
+          imagePath: `thumbs/${docMatrixThumbName(result.fixture, result.viewport, result.theme)}`,
           label: `${result.fixture} (${result.pack}/${result.archetype})`,
           pass: result.pass,
         });

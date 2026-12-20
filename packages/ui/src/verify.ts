@@ -3,20 +3,21 @@
  * Offline page check: unsafe markup is an error; lint, bundler warnings, and stale stamps are warnings.
  */
 import { createHash } from "node:crypto";
-import {
-  META_KEYS,
-  TARGETS,
-  UI_META_NAMES,
-  UI_VERSION,
-  Parser,
-  bundle,
-  scan,
-  stripStamp,
-} from "./bundler.ts";
+import { META_KEYS, TARGETS, UI_VERSION, Parser, bundle, scan, stripStamp } from "./bundler.ts";
 import { lint } from "./lint.ts";
 import type { LintIssue } from "./lint.ts";
+import { validatePlotSpecJson } from "./viz/plot-adapter.ts";
+import { REFERENCE_CUBE_RUNTIME_SHA256 } from "./viz/reference-cube.ts";
 
 export const PROG = "pressbed-ui";
+
+/** Independently trusted SHA-256 digests of Pressbed-shipped viz runtime bundles. */
+export const TRUSTED_VIZ_DIGESTS: ReadonlySet<string> = new Set([REFERENCE_CUBE_RUNTIME_SHA256]);
+
+export interface VerifyOptions {
+  /** Independently trusted runtime SHA-256 digests accepted in `interactive=viz` mode. */
+  readonly trustedVizDigests?: ReadonlySet<string> | undefined;
+}
 
 type Profile = "static" | "viz";
 type ScriptRecord = {
@@ -32,7 +33,6 @@ const JS_URL_RE = /^(?:javascript|vbscript):/iu;
 // C0 controls and space: every code point below `!`.
 const URL_JUNK_RE = /[^!-\u{10FFFF}]+/gu;
 const URL_ATTRS: ReadonlyArray<string> = ["href", "src", "action", "formaction", "xlink:href"];
-const META_PART_RE = /[ \t\n\v\f\r;,]+/u;
 const SHA256_RE = /^[0-9a-f]{64}$/u;
 const UNSAFE_RUNTIME_RES: ReadonlyArray<RegExp> = [
   /\bnew\s+Function\b/u,
@@ -43,37 +43,6 @@ const UNSAFE_RUNTIME_RES: ReadonlyArray<RegExp> = [
   /\bEventSource\b/u,
   /\bsendBeacon\b/u,
 ];
-
-const declaresViz = (content: string): boolean =>
-  content
-    .toLowerCase()
-    .split(META_PART_RE)
-    .some((part) => {
-      const at = part.indexOf("=");
-      if (at <= 0) return false;
-      return part.slice(0, at).trim() === "interactive" && part.slice(at + 1).trim() === "viz";
-    });
-
-/** Find the interaction profile declared by the pressbed-ui meta tag or the root html element. */
-class ProfileParser extends Parser {
-  viz = false;
-
-  protected override start(
-    tag: string,
-    attrs: ReadonlyMap<string, string>,
-    _closed: boolean,
-  ): void {
-    if (tag === "meta") {
-      const name = (attrs.get("name") ?? "").toLowerCase();
-      if (!UI_META_NAMES.includes(name) || this.viz) return;
-      const content = attrs.get("content") ?? "";
-      const lowered = content.trim().toLowerCase();
-      if (lowered !== "0" && lowered !== "false" && declaresViz(content)) this.viz = true;
-    } else if (tag === "html" && attrs.get("data-ui-interactive") === "viz") {
-      this.viz = true;
-    }
-  }
-}
 
 const scriptElementIssue = (line: number): LintIssue => ({
   code: "ui-script",
@@ -89,26 +58,59 @@ const issueAt = (code: string, message: string, fix: string, line: number): Lint
   line,
 });
 
-const isJsonValid = (body: string): boolean => {
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isValidVizDataset = (attrs: ReadonlyMap<string, string>, body: string): boolean => {
+  let parsed: unknown;
   try {
-    JSON.parse(body);
-    return true;
+    parsed = JSON.parse(body);
   } catch {
     return false;
   }
+  if (!isPlainObject(parsed)) return false;
+  if (attrs.get("id") === "pq-data" || Object.hasOwn(parsed, "proposals")) {
+    const proposals = parsed["proposals"];
+    const presets = parsed["presets"];
+    if (!Array.isArray(proposals) || proposals.length === 0) return false;
+    if (
+      !proposals.every(
+        (item) =>
+          isPlainObject(item) &&
+          typeof item["id"] === "string" &&
+          item["id"] !== "" &&
+          typeof item["maturity"] === "number" &&
+          typeof item["quantumSecurity"] === "number" &&
+          typeof item["efficiency"] === "number",
+      )
+    ) {
+      return false;
+    }
+    if (presets !== undefined && !Array.isArray(presets)) return false;
+    return true;
+  }
+  if (Object.hasOwn(parsed, "marks")) {
+    return validatePlotSpecJson(body).ok;
+  }
+  if (Object.hasOwn(parsed, "rows")) {
+    return Array.isArray(parsed["rows"]);
+  }
+  return Object.keys(parsed).length > 0;
 };
 
 /** Find script, form, event handler, and javascript: URL use in real markup. */
 class SafetyParser extends Parser {
   readonly errors: Array<LintIssue> = [];
   private readonly profile: Profile;
+  private readonly trustedDigests: ReadonlySet<string>;
   private readonly figureStack: Array<boolean> = [];
   private openScript: ScriptRecord | undefined = undefined;
   private bundleCount = 0;
 
-  constructor(profile: Profile) {
+  constructor(profile: Profile, trustedDigests: ReadonlySet<string>) {
     super();
     this.profile = profile;
+    this.trustedDigests = trustedDigests;
   }
 
   private add(code: string, message: string, fix: string): void {
@@ -161,6 +163,15 @@ class SafetyParser extends Parser {
           line,
         ),
       );
+    } else if (!this.trustedDigests.has(hash)) {
+      issues.push(
+        issueAt(
+          "ui-viz-bundle-untrusted",
+          "The viz bundle digest is not in the trusted runtime manifest.",
+          "Use a certified Pressbed viz runtime bundle or pass its independently verified digest.",
+          line,
+        ),
+      );
     }
     if (UNSAFE_RUNTIME_RES.some((pattern) => pattern.test(body))) {
       issues.push(
@@ -186,12 +197,12 @@ class SafetyParser extends Parser {
       keys.every((key) => key === "type" || key === "data-viz-data" || key === "id");
     if (isData) {
       if (!record.insideViz) return [scriptElementIssue(record.line)];
-      if (!isJsonValid(record.body)) {
+      if (!isValidVizDataset(attrs, record.body)) {
         return [
           issueAt(
             "ui-viz-data-invalid",
-            "The viz data script does not hold valid JSON.",
-            "Put valid JSON in the data-viz-data script.",
+            "The viz data script does not hold a valid dataset object.",
+            "Put a valid JSON dataset object matching the figure schema in the data-viz-data script.",
             record.line,
           ),
         ];
@@ -308,18 +319,8 @@ const bundlerWarning = (message: string): LintIssue => {
   return { code: "ui-attribute", message, fix: `Run "${PROG} tokens" for the valid values.` };
 };
 
-const profileFor = (source: string): Profile => {
-  const parser = new ProfileParser();
-  parser.parse(source);
-  return parser.viz ? "viz" : "static";
-};
-
 /** Return the verify report for one page: errors, warnings, and the scanned features. */
-export const verifyHtml = (source: string): VerifyReport => {
-  const parser = new SafetyParser(profileFor(source));
-  parser.parse(source);
-  parser.finish();
-  const errors = parser.errors;
+export const verifyHtml = (source: string, options?: VerifyOptions): VerifyReport => {
   const warnings: Array<LintIssue> = lint(source).map((item) => ({ ...item }));
   // stripStamp parses the page, so a stamp in a comment or a code sample does not count.
   const unstamped = stripStamp(source);
@@ -329,6 +330,12 @@ export const verifyHtml = (source: string): VerifyReport => {
   const outputs = targets.map((target) => bundle(source, target));
   // The bundler checks the meta tag and the root attributes, so its warnings cover more than scan.
   const first = outputs[0];
+  const resolvedProfile: Profile = first?.[1].uiInteractive === "viz" ? "viz" : "static";
+  const trusted = options?.trustedVizDigests ?? TRUSTED_VIZ_DIGESTS;
+  const parser = new SafetyParser(resolvedProfile, trusted);
+  parser.parse(source);
+  parser.finish();
+  const errors = parser.errors;
   for (const message of new Set(first === undefined ? [] : first[1].warnings))
     warnings.push(bundlerWarning(message));
   if (!features.optedIn) {

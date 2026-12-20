@@ -552,8 +552,9 @@ describe("POST /api/uploads", () => {
           });
           assert.strictEqual(reply.status, 201);
           const body = parse(reply);
-          const source = yield* store.getSource(String(body["draftId"]));
-          const storedPages = (source["pages"] as ReadonlyArray<Doc>) ?? [];
+          const source = yield* store.getSource(String(body["draftId"]), BASE);
+          assert.isDefined(source);
+          const storedPages = (source?.["pages"] as ReadonlyArray<Doc>) ?? [];
           const storedHtml = String(storedPages[0]?.["html"] ?? "");
           assert.include(storedHtml, 'content="1 pack=studio archetype=article mode=dark"');
           assert.include(storedHtml, "@layer tp.pack{");
@@ -572,8 +573,9 @@ describe("POST /api/uploads", () => {
           });
           assert.strictEqual(vizReply.status, 201);
           const vizBody = parse(vizReply);
-          const vizSource = yield* store.getSource(String(vizBody["draftId"]));
-          const vizPages = (vizSource["pages"] as ReadonlyArray<Doc>) ?? [];
+          const vizSource = yield* store.getSource(String(vizBody["draftId"]), BASE);
+          assert.isDefined(vizSource);
+          const vizPages = (vizSource?.["pages"] as ReadonlyArray<Doc>) ?? [];
           const vizStoredHtml = String(vizPages[0]?.["html"] ?? "");
           assert.include(vizStoredHtml, originalBundle ?? "");
           assert.isTrue(verifyHtml(vizStoredHtml).ok);

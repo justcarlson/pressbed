@@ -133,7 +133,11 @@ jobs:
           pnpm run typecheck
           pnpm run build:cli
           git diff --exit-code npm/bin/pressbed.mjs
+      # Each Vitest worker spawns child server, workerd, or esbuild processes.
+      # Two workers saturate a 4-vCPU runner without tripping 5s test timeouts.
       - name: Run unit and server tests
+        env:
+          VITEST_MAX_WORKERS: '2'
         run: pnpm exec vitest run --project unit --reporter=default --reporter=junit --outputFile.junit=test-results/vitest-unit.xml
       - name: Reject skipped, failed, or empty test runs
         run: python3 tests/check_junit.py test-results/vitest-unit.xml
@@ -177,7 +181,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
           ffmpeg -version | head -n 1
           google-chrome --version
+      # Each browser test file runs Chromium and a live server.
+      # Two workers keep Chromium from starving a 4-vCPU runner.
       - name: Run browser and worker tests
+        env:
+          VITEST_MAX_WORKERS: '2'
         run: pnpm exec vitest run --project browser --project browser-audit --project browser-realtime --reporter=default --reporter=junit --outputFile.junit=test-results/vitest-browser.xml
       - name: Reject skipped, failed, or empty test runs
         run: python3 tests/check_junit.py test-results/vitest-browser.xml

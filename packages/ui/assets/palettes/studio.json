@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 2,
+  "id": "studio",
+  "version": 1,
+  "kind": "designer",
+  "name": "Studio",
+  "description": "Verdigris accents on limestone bone or weathered slate.",
+  "variants": {
+    "light": "Limestone bone",
+    "dark": "Weathered slate"
+  },
+  "source": {
+    "url": "https://github.com/justcarlson/pressbed",
+    "revision": "original",
+    "license": "MIT",
+    "licenseFile": "licenses/tailplan.txt"
+  },
+  "radius": "0px",
+  "line": "solid",
+  "viz": "tol-muted",
+  "accentName": "verdigris",
+  "modes": {
+    "light": {
+      "background": "#f3f0ea",
+      "foreground": "#1f2428",
+      "card": "#fcfaf5",
+      "muted": "#e7e4dc",
+      "muted-foreground": "#515955",
+      "border": "#d2cfc6",
+      "border-strong": "#959b93",
+      "code-background": "#e6e8e1",
+      "code-foreground": "#243935",
+      "accent": "#1f6e66",
+      "destructive": "#963f32",
+      "warning": "#795421",
+      "success": "#3c633e",
+      "info": "#395d78"
+    },
+    "dark": {
+      "background": "#1f2428",
+      "foreground": "#f3f0ea",
+      "card": "#282e32",
+      "muted": "#323a3d",
+      "muted-foreground": "#bcc5be",
+      "border": "#414a4d",
+      "border-strong": "#778584",
+      "code-background": "#2a3436",
+      "code-foreground": "#dcebe4",
+      "accent": "#8bd4c8",
+      "destructive": "#f19983",
+      "warning": "#e8be7d",
+      "success": "#a6cf96",
+      "info": "#9cc5df"
+    }
+  }
+}

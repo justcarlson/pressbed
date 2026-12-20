@@ -1,0 +1,64 @@
+/* @chunk studio when=meta:pack=studio */
+@layer tp.pack {
+  html {
+    --font-serif: "Fraunces", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-body: var(--font-sans);
+    --font-heading: var(--font-serif);
+    --heading-weight: 500;
+    --heading-leading: 1.06;
+    --leading: 1.65;
+    --pack-measure: 66ch;
+    --pack-space-base: 1rem;
+    --pack-title-size: clamp(2.5rem, 5.6vw, 4.5rem);
+    --pack-cell-space: 0.9em;
+  }
+
+  body { font-size: clamp(1rem, 0.95rem + 0.25vw, 1.125rem); }
+  :where(h1, [data-slot="doc-title"]) {
+    font-size: var(--pack-title-size);
+    letter-spacing: -0.03em;
+    color: var(--foreground);
+  }
+  :where(h2, h3) { letter-spacing: -0.02em; }
+  :where(p, figcaption, blockquote) { text-wrap: pretty; }
+  :where([data-part="edition"], [data-part="display"], [data-part="folio"] em) {
+    font: italic 500 1.25rem/1.2 var(--font-serif);
+    letter-spacing: -0.03em;
+  }
+  :where([data-part="display"]) { font-size: var(--pack-title-size); }
+  :where([data-part="edition"], [data-part="folio"] em) { color: var(--primary-ink); }
+  :where([data-part="eyeline"], [data-slot="doc-eyebrow"]) {
+    --font-heading: var(--font-sans);
+    font: 500 0.8rem/1.4 var(--font-sans);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--primary-ink);
+  }
+  :where(figcaption, caption, [data-part="folio"], [data-part="byline"], [data-part="meta"], [data-slot="doc-meta"]) {
+    font: 0.875rem/1.55 var(--font-sans);
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+  :where(figcaption) { margin-block-start: var(--space); }
+  :where(blockquote) {
+    margin: calc(2 * var(--space)) 0;
+    padding-inline: clamp(1rem, 5%, 3rem);
+    font: italic 500 1.45em/1.35 var(--font-serif);
+    letter-spacing: -0.015em;
+    border: 0;
+  }
+  :where(blockquote cite) { font: 0.875rem/1.5 var(--font-sans); }
+  :where(figure, [data-slot="viz"]) { margin-inline: 0; padding: 0; border: 0; background: none; }
+  :where(table) { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums lining-nums; }
+  :where(caption, th) { text-align: start; }
+  :where(th) { font-size: 0.875rem; font-weight: 500; color: var(--muted-foreground); }
+  :where(th, td) {
+    padding: var(--pack-cell-space) 0.75em;
+    border: 0;
+    background: none;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  :where(th, td)[data-align="end"] { text-align: end; }
+}

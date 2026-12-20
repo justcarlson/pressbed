@@ -1,0 +1,189 @@
+/* @chunk spec when=meta:archetype=spec */
+@layer tp.layouts {
+  body {
+    --spec-gap: clamp(2rem, 4vw, 3rem);
+    --spec-section: clamp(3rem, 6vw, 4.5rem);
+    padding-block-start: var(--spec-section);
+    padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px));
+    padding-bottom: var(--safe-bottom);
+  }
+  :where(main, body > article, [data-layout="spec"]) {
+    inline-size: min(100%, var(--measure));
+    margin-inline: auto;
+  }
+  :where(header, nav, article, section, aside, div, figure, dl, dt, dd, [data-part], [data-slot]) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  :where(h1, h2, h3, p, dl, dd, ol, ul) { margin: 0; }
+  :where(p + p, h2 + *, h3 + *, p + ol, p + ul) { margin-block-start: 0.75em; }
+  :where(section + section, h2:not(:first-child), [data-part="sources"]) { margin-block-start: var(--spec-section); }
+  :where(header[data-part="cover"], header[data-slot="doc-header"], main > header) {
+    margin: 0 0 var(--spec-gap);
+    padding: 0;
+    border: 0;
+  }
+  :where([data-part="folio"], [data-slot="doc-eyebrow"]) { margin-block-end: var(--space); font-weight: 500; }
+  :where(h1, [data-slot="doc-title"]) {
+    font-size: var(--pack-title-size);
+    line-height: var(--heading-leading);
+    color: var(--foreground);
+  }
+  :where(h1, [data-slot="doc-title"]) :where(span, em, strong, a) { color: inherit; font-weight: inherit; }
+  :where([data-part="lead"], [data-slot="doc-subtitle"]) {
+    margin-block-start: var(--space);
+    max-inline-size: var(--measure);
+    color: var(--muted-foreground);
+  }
+  :where(dl[data-part="control"], [data-slot="doc-meta"]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space) var(--spec-gap);
+    margin-block-start: calc(1.5 * var(--space));
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+  }
+  dl[data-part="control"]:has(> dt) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 0.5rem var(--space);
+    max-inline-size: var(--measure);
+  }
+  dl[data-part="control"] dt { color: var(--muted-foreground); }
+  dl[data-part="control"] dd { font-weight: 500; }
+
+  :where(nav[data-part="toc"], [data-slot="toc"]) {
+    margin-block-end: var(--spec-gap);
+    font: 400 0.9375rem/1.4 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  :where(nav[data-part="toc"], [data-slot="toc"]) :where(ul, ol) { padding: 0; list-style: none; }
+  :where(nav[data-part="toc"], [data-slot="toc"]) a {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-block: 0.5rem;
+    text-decoration: none;
+  }
+  :where(nav[data-part="toc"], [data-slot="toc"]) a:is(:hover, :focus-visible, [aria-current]) { text-decoration: underline; }
+
+  /* Keep the checkbox in the tab order and draw its focus ring on the label. */
+  .pb-fold > input.pb-fold-toggle {
+    position: absolute;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .pb-fold > label.pb-fold-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .pb-fold-toggle:focus-visible + .pb-fold-label { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .pb-fold-label::after { content: "+" / ""; font: 400 1.25rem var(--font-mono); }
+  .pb-fold-toggle:checked + .pb-fold-label::after { content: "−" / ""; }
+  .pb-fold > .pb-fold-panel { display: none; }
+  .pb-fold > .pb-fold-toggle:checked ~ .pb-fold-panel { display: block; }
+
+  :where(ol[data-part="steps"], [data-part="steps"] > ol, [data-part="body"] > ol, [data-slot="prose"] > ol) {
+    padding-inline-start: 2.75rem;
+    list-style-type: decimal-leading-zero;
+    & > li { padding-inline-start: 0.5rem; }
+    & > li + li { margin-block-start: calc(1.5 * var(--space)); }
+    & > li::marker { font: 500 0.875rem var(--font-mono); color: var(--primary-ink); }
+  }
+  :where([data-part="step"] + [data-part="step"]) { margin-block-start: var(--spec-gap); }
+  :where(figure, [data-slot="viz"]) { margin: calc(1.5 * var(--space)) 0; }
+  :where(hr, blockquote, table, tr, th, td, [data-slot="table-wrap"], [data-slot="separator"], [data-slot="kv"] > div,
+         [data-slot="callout"], [data-slot="verdict"], [data-slot="decision"], [data-slot="signoff"], [data-slot="claim"],
+         [data-slot="stat-strip"], [data-slot="stat"], [data-slot="chart"], [data-slot="viz"], [data-slot="disclosure"],
+         [data-slot="spec"], [data-slot="spec-row"], [data-slot="review-ledger"], [data-slot="doc-status"]) {
+    border: 0;
+    background: none;
+  }
+  :where(th, td, [data-slot="spec-row"]) { padding-block: var(--pack-cell-space); }
+  :where(th, td):first-child { padding-inline-start: 0; }
+  :where(th, td):last-child { padding-inline-end: 0; }
+  :where(th, td)[data-align="end"] { text-align: end; }
+  :where([data-slot="spec-row"]) { padding-inline: 0; }
+  :where([data-slot="callout"], [data-slot="verdict"], [data-slot="stat"], [data-slot="chart"]) { padding: 0; }
+  :where([data-slot="stat-strip"]) { gap: var(--spec-gap); overflow: visible; }
+  :where([data-slot="decision"], [data-slot="source"])::before { border: 0; background: none; color: var(--muted-foreground); }
+  :where(a[href]:not([data-slot], :hover, :focus-visible)) { color: inherit; }
+  :where(nav a[href], [data-slot="toc"] a[href], :is(main, article, section, header, footer, div, dd) > a[href],
+         [data-part="sources"] li > a[href], a[data-slot="source-title"]) {
+    display: inline-flex;
+    align-items: center;
+    max-inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+  :where(button, summary, input, select, textarea, [role="button"]) { min-inline-size: 44px; min-block-size: 44px; }
+  :where(.dot-plot, [data-part="dot-plot"]) a { display: grid; }
+  :where(progress[data-slot="progress"]) { block-size: 1px; }
+
+  @media screen and (min-width: 1024px) and (min-height: 481px) {
+    .pb-fold > :is(input.pb-fold-toggle, label.pb-fold-label) { display: none; }
+    .pb-fold > .pb-fold-panel { display: block; }
+
+    /* Leave a single reading column when the document has no contents list. */
+    :where(main, body > article, [data-layout="spec"]):has(:is(nav[data-part="toc"], [data-slot="toc"])) {
+      inline-size: min(100%, 72rem);
+    }
+    :where(main, article, [data-layout="spec"], [data-part="body"]):has(> :is(nav[data-part="toc"], [data-slot="toc"])) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+      align-items: start;
+      column-gap: var(--spec-gap);
+      & > * { grid-column: 2; }
+      & > :where(header, [data-part="cover"], [data-part="control"]) { grid-column: 1 / -1; }
+      & > :where(nav[data-part="toc"], [data-slot="toc"]) { grid-column: 1; }
+    }
+  }
+  @media (min-width: 1024px) and (min-height: 481px) and (hover: hover) {
+    :where(nav[data-part="toc"], [data-slot="toc"]) {
+      position: sticky;
+      top: var(--rail-offset, 2rem);
+      max-block-size: calc(100svh - var(--rail-offset, 2rem) - var(--safe-bottom));
+      overflow-y: auto;
+      padding-inline: 0.25rem;
+    }
+  }
+  @media (max-width: 700px) {
+    body { padding-block-start: 2rem; }
+    dl[data-part="control"]:has(> div) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--space);
+    }
+    :where([data-slot="spec-row"]) { grid-template-columns: minmax(0, 1fr); }
+    :where([data-slot="spec-note"]) { grid-column: 1; }
+  }
+  @media (max-width: 480px) {
+    body { --spec-gap: 1.5rem; }
+    :where([data-slot="stat-strip"]) { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-height: 480px) {
+    body { --spec-section: 2rem; --spec-gap: 1.25rem; padding-block-start: 1.25rem; }
+  }
+  @media print {
+    body { --spec-section: 1.5rem; --spec-gap: 1rem; padding: 0; font-size: 10pt; line-height: 1.4; }
+    :where(main, article, [data-layout="spec"], [data-part="body"]) { display: block; inline-size: auto; }
+    :where(nav[data-part="toc"], [data-slot="toc"]) { position: static; max-block-size: none; overflow: visible; }
+    .pb-fold > :is(input.pb-fold-toggle, label.pb-fold-label) { display: none; }
+    .pb-fold > .pb-fold-panel { display: block; }
+    :where(h1, [data-slot="doc-title"]) { font-size: 26pt; }
+    :where(header, h1, h2, h3) { break-after: avoid; }
+    :where(figure, tr, [data-slot="spec-row"]) { break-inside: avoid; }
+    :where([data-slot="table-wrap"], [data-slot="review-ledger"]) { overflow: visible; max-height: none; }
+    :where(table, th) { min-width: 0; position: static; white-space: normal; }
+    :where(thead) { display: table-header-group; }
+    :where(a[href]) { min-block-size: 0; min-inline-size: 0; }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 2,
+  "id": "index",
+  "version": 1,
+  "kind": "designer",
+  "name": "Index",
+  "description": "Vermilion accents on cool concrete or matte carbon.",
+  "variants": {
+    "light": "Cool concrete",
+    "dark": "Matte carbon"
+  },
+  "source": {
+    "url": "https://github.com/justcarlson/pressbed",
+    "revision": "original",
+    "license": "MIT",
+    "licenseFile": "licenses/tailplan.txt"
+  },
+  "radius": "0px",
+  "line": "solid",
+  "viz": "okabe-ito",
+  "accentName": "vermilion",
+  "modes": {
+    "light": {
+      "background": "#f1f2f0",
+      "foreground": "#121212",
+      "card": "#fafbf9",
+      "muted": "#e4e6e3",
+      "muted-foreground": "#535552",
+      "border": "#d1d3cf",
+      "border-strong": "#8d908b",
+      "code-background": "#e7e8e6",
+      "code-foreground": "#20221f",
+      "accent": "#d9480f",
+      "destructive": "#a42b39",
+      "warning": "#75510a",
+      "success": "#216144",
+      "info": "#3d537c"
+    },
+    "dark": {
+      "background": "#121212",
+      "foreground": "#f4f4f2",
+      "card": "#1d1e1c",
+      "muted": "#2a2b29",
+      "muted-foreground": "#bdbeba",
+      "border": "#393a38",
+      "border-strong": "#777a74",
+      "code-background": "#222321",
+      "code-foreground": "#e9ebe7",
+      "accent": "#f97316",
+      "destructive": "#ff898e",
+      "warning": "#eac566",
+      "success": "#87d5a5",
+      "info": "#a8bfee"
+    }
+  }
+}

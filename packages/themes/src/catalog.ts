@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { Config, Effect, Option, Predicate, Record, Schema } from "effect";
+import * as Contract from "@pressbed/ui/contract";
 import * as Solve from "@pressbed/ui/color/solve";
 import * as Tokens from "@pressbed/ui/color/tokens";
 import { pySum } from "@pressbed/ui/py";
@@ -62,12 +63,39 @@ const Typography = Schema.Struct({
 });
 export type Typography = Schema.Schema.Type<typeof Typography>;
 
+const SelectionChoice = Schema.Struct({
+  pack: Contract.LaunchPackIdSchema,
+  archetype: Contract.ArchetypeIdSchema,
+});
+
 const Selection = Schema.Struct({
-  schemaVersion: Schema.Finite,
+  schemaVersion: Schema.Literals([1, 2]),
   fallback: Schema.String,
   documentTypes: Schema.Record(Schema.String, Schema.String),
+  defaultPairing: Schema.optionalKey(SelectionChoice),
+  intents: Schema.optionalKey(Schema.Record(Schema.String, SelectionChoice)),
 });
 export type Selection = Schema.Schema.Type<typeof Selection>;
+
+const SELECTION_V1_KEYS = ["documentTypes", "fallback", "schemaVersion"];
+const SELECTION_V2_ALLOWED_KEYS = [
+  "defaultPairing",
+  "documentTypes",
+  "fallback",
+  "intents",
+  "schemaVersion",
+];
+const SELECTION_V2_REQUIRED_KEYS = ["documentTypes", "fallback", "schemaVersion"];
+
+const selectionKeysValid = (raw: Rec): boolean => {
+  const present = Object.keys(raw);
+  if (raw["schemaVersion"] === 1) return present.sort().join() === SELECTION_V1_KEYS.join();
+  if (raw["schemaVersion"] !== 2) return false;
+  return (
+    present.every((key) => SELECTION_V2_ALLOWED_KEYS.includes(key)) &&
+    SELECTION_V2_REQUIRED_KEYS.every((key) => Object.hasOwn(raw, key))
+  );
+};
 
 const TypographySelection = Schema.Struct({ schemaVersion: Schema.Finite, default: Schema.String });
 export type TypographySelection = Schema.Schema.Type<typeof TypographySelection>;
@@ -335,36 +363,47 @@ export const policy = (
 ): Effect.Effect<Selection, ThemeError> =>
   Effect.gen(function* () {
     const raw = yield* jsonAsset(join(THEMES_DIR, "selection.json"));
-    const keys = isRec(raw) ? Object.keys(raw).sort() : [];
-    if (
-      !isRec(raw) ||
-      raw["schemaVersion"] !== 1 ||
-      keys.join() !== ["documentTypes", "fallback", "schemaVersion"].join()
-    ) {
+    if (!isRec(raw) || !selectionKeysValid(raw)) {
       return yield* fail("Invalid theme selection policy");
     }
     if (!isRec(raw["documentTypes"])) return yield* fail("Invalid document type policy");
     const decoded = decodeSelection(raw);
-    if (
-      Option.isNone(decoded) ||
-      [decoded.value.fallback, ...Object.values(decoded.value.documentTypes)].some(
-        (id) => !themes.has(id),
-      )
-    ) {
+    if (Option.isNone(decoded)) {
       return yield* fail("Selection policy references an unknown theme");
     }
-    return decoded.value;
+    const selection = decoded.value;
+    const intentPacks =
+      selection.intents === undefined
+        ? []
+        : Object.values(selection.intents).map((choice) => choice.pack);
+    const referenced = [
+      selection.fallback,
+      ...Object.values(selection.documentTypes),
+      ...(selection.defaultPairing === undefined ? [] : [selection.defaultPairing.pack]),
+      ...intentPacks,
+    ];
+    const known = (id: string): boolean => themes.has(id) || Contract.isPackId(id);
+    if (referenced.some((id) => !known(id))) {
+      return yield* fail("Selection policy references an unknown theme");
+    }
+    return selection;
   });
 
 const DOCUMENT_TYPE = /^[a-z][a-z0-9-]{0,63}$/;
 
-export const isDocumentType = (value: string): boolean => DOCUMENT_TYPE.test(value);
+export const isDocumentType = (value: string): boolean =>
+  DOCUMENT_TYPE.test(value) || Contract.isSelectionIntent(value);
 
 /** The theme id that a theme name and document type select. */
-export const selectId = (rules: Selection, theme: string, documentType: string): string =>
-  theme === "auto"
-    ? Record.get(rules.documentTypes, documentType).pipe(Option.getOrElse(() => rules.fallback))
-    : theme;
+export const selectId = (rules: Selection, theme: string, documentType: string): string => {
+  if (theme !== "auto") return theme;
+  const routed =
+    rules.intents === undefined
+      ? undefined
+      : Option.getOrUndefined(Record.get(rules.intents, documentType));
+  if (routed !== undefined) return routed.pack;
+  return Record.get(rules.documentTypes, documentType).pipe(Option.getOrElse(() => rules.fallback));
+};
 
 /** Resolve a theme name, or `auto` with a document type, to a palette. */
 export const resolve = (

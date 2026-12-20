@@ -73818,7 +73818,17 @@ var UPLOAD_SPEC = {
   opts: [
     ...opts("one", "files-json"),
     { names: ["--base-url", "--api-url"], kind: "one" },
-    ...opts("one", "slug", "description", "theme", "pack", "archetype", "document-type", "typography", "layout"),
+    ...opts(
+      "one",
+      "slug",
+      "description",
+      "theme",
+      "pack",
+      "archetype",
+      "document-type",
+      "typography",
+      "layout"
+    ),
     choice("mode", ["auto", "light", "dark"]),
     ...opts("one", "metadata-file", "workspace"),
     choice("visibility", VISIBILITIES2),

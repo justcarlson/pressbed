@@ -9,6 +9,7 @@ import { TARGETS, UI_VERSION, bundle, isHue } from "./bundler.ts";
 import * as S from "./color/solve.ts";
 import * as T from "./color/tokens.ts";
 import * as V from "./color/validate.ts";
+import * as C from "./contract.ts";
 import { getCloseMatches } from "./difflib.ts";
 import { htmlEscape } from "./py.ts";
 import { dumps } from "./pyjson.ts";
@@ -191,6 +192,54 @@ const unknownMessage = (kind: string, value: string, choices: Iterable<string>):
   return `unknown ${kind} "${value}".${hint} Run "${PROG} catalog --json" for the list.`;
 };
 
+const printDesignCatalog = Effect.fn("printDesignCatalog")(function* () {
+  yield* line(`Pressbed UI design catalog (contract v${C.DESIGN_CONTRACT_VERSION})`);
+  yield* line();
+  yield* line(`Launch packs (${C.LAUNCH_PACKS.length})`);
+  for (const pack of C.LAUNCH_PACKS) {
+    yield* line(`  ${pack.id.padEnd(7)} ${pack.name}: ${pack.description}`);
+  }
+  yield* line();
+  const legacy = C.PACKS["warm-editorial"];
+  yield* line("Legacy packs (1)");
+  yield* line(`  ${legacy.id.padEnd(14)} ${legacy.name}: ${legacy.description}`);
+  yield* line();
+  const archetypes = Object.values(C.ARCHETYPES);
+  yield* line(`Archetypes (${archetypes.length})`);
+  const archetypeWidth = Math.max(...archetypes.map((archetype) => archetype.id.length));
+  for (const archetype of archetypes) {
+    const [first, second] = archetype.supportedPacks;
+    yield* line(
+      `  ${archetype.id.padEnd(archetypeWidth)}  ${archetype.name}: ${archetype.description} Packs: ${first}, ${second}.`,
+    );
+  }
+  yield* line();
+  yield* line(`Curated pairings (${C.SUPPORTED_PAIRINGS.length})`);
+  const pairings = C.SUPPORTED_PAIRINGS.map((pairing) => ({
+    label: `${pairing.pack} / ${pairing.archetype}`,
+    role: pairing.role,
+  }));
+  const pairingWidth = Math.max(...pairings.map((pairing) => pairing.label.length));
+  for (const pairing of pairings) {
+    yield* line(`  ${pairing.label.padEnd(pairingWidth)}  ${pairing.role}`);
+  }
+  yield* line();
+  yield* line("Intent routing");
+  const groups = new Map<string, Array<string>>();
+  for (const [intent, choice] of Object.entries(C.SELECTION_POLICY_V2.intents)) {
+    const key = `${choice.pack} / ${choice.archetype}`;
+    const intents = groups.get(key) ?? [];
+    intents.push(intent);
+    groups.set(key, intents);
+  }
+  for (const [key, intents] of groups) {
+    yield* line(`  ${intents.join(", ")} -> ${key}`);
+  }
+  yield* line();
+  const defaultPairing = C.SELECTION_POLICY_V2.defaultPairing;
+  yield* line(`Default pairing: ${defaultPairing.pack} / ${defaultPairing.archetype}`);
+});
+
 const catalogCommand = Command.make(
   "catalog",
   {
@@ -199,9 +248,24 @@ const catalogCommand = Command.make(
       Flag.optional,
     ),
     slot: optional("slot", "Show one slot with copyable markup"),
+    designs: toggle("designs", "List packs, archetypes, curated pairings, and intent routing"),
     json: toggle("json", "Print the catalog as JSON"),
   },
-  Effect.fn("catalog")(function* ({ category, slot, json }) {
+  Effect.fn("catalog")(function* ({ category, slot, designs, json }) {
+    if (designs) {
+      if (json) {
+        return yield* printJson({
+          version: UI_VERSION,
+          contractVersion: C.DESIGN_CONTRACT_VERSION,
+          packs: C.LAUNCH_PACKS,
+          legacyPacks: [C.PACKS["warm-editorial"]],
+          archetypes: Object.values(C.ARCHETYPES),
+          pairings: C.SUPPORTED_PAIRINGS,
+          selectionPolicy: C.SELECTION_POLICY_V2,
+        });
+      }
+      return yield* printDesignCatalog();
+    }
     if (Option.isSome(slot)) {
       const found = getItem(slot.value);
       if (Option.isNone(found)) {
@@ -432,54 +496,105 @@ const initAttributes = Effect.fn("initAttributes")(function* (input: {
   );
 });
 
-/** The starter page that `pressbed ui init` writes. Same text as the Python `tailplan_ui` starter. */
-const starterHtml = (attrs: string, title: string): string => `<!doctype html>
+const starterBodies: Readonly<Record<C.ArchetypeId, (title: string) => string>> = {
+  article: (title) =>
+    `<header data-part="cover"><p data-part="folio">Article</p><h1>${title}</h1><p data-part="lead">Opening sentence on the subject.</p></header><section data-part="body"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>`,
+  decision: (title) =>
+    `<header data-part="cover"><div><h1>${title}</h1><p data-part="lead"><strong>Recommendation</strong>State the decision and its main reason.</p></div><div><h2 data-part="eyeline">Decision control</h2><dl data-part="control"><div><dt>Status</dt><dd>Draft</dd></div><div><dt>Owner</dt><dd>Author</dd></div></dl></div></header><section data-part="columns"><div><h2>Context</h2><p>Explain the problem and constraints.</p></div><div><h2>Tradeoffs</h2><p>Compare the alternatives and why this option wins.</p></div></section>`,
+  spec: (title) =>
+    `<header data-part="cover"><p data-part="folio">Spec</p><h1>${title}</h1><p data-part="lead">One sentence on what this specification covers.</p></header><section data-part="body"><h2>Scope</h2><p>State what this specification covers and what it leaves out.</p><h2>Requirements</h2><ol><li>Describe the first requirement.</li><li>Describe the second requirement.</li></ol></section>`,
+  comparison: (title) =>
+    `<header data-part="cover"><p data-part="folio">Comparison</p><h1>${title}</h1><p data-part="lead">State the candidates and the decision this comparison supports.</p></header><section data-part="body"><h2>Criteria</h2><table><thead><tr><th scope="col">Criterion</th><th scope="col">Candidate A</th><th scope="col">Candidate B</th></tr></thead><tbody><tr><td>First criterion</td><td>Describe candidate A.</td><td>Describe candidate B.</td></tr></tbody></table></section>`,
+  portfolio: (title) =>
+    `<header data-part="cover"><p data-part="folio">Portfolio</p><h1>${title}</h1><p data-part="lead">One sentence on the work and the point of view behind it.</p></header><section data-part="body"><figure><p data-part="specimen">Lead specimen</p><figcaption>Name the lead specimen and its date.</figcaption></figure><h2>Selected work</h2><ul><li><h3>Project title</h3><p>One line on the brief and the result.</p></li></ul></section>`,
+  report: (title) =>
+    `<header data-part="cover"><p data-part="folio">Report</p><h1>${title}</h1><p data-part="lead">State the finding or lead story in one sentence.</p></header><section data-part="body"><h2>Evidence</h2><p>Present the evidence that supports the finding.</p><h2>Method</h2><p>Describe how the evidence was gathered.</p></section>`,
+};
+
+/** The starter page that `pressbed ui init` writes. */
+const starterHtml = (
+  attrs: string,
+  metaContent: string,
+  title: string,
+  main: string,
+  includeStyle: boolean,
+): string => `<!doctype html>
 <html lang="en"${attrs}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="pressbed-ui" content="1">
-<title>${title}</title>
+<meta name="pressbed-ui" content="${htmlEscape(metaContent)}">
+<title>${title}</title>${
+  includeStyle
+    ? `
 <style>
 main { max-width: 72rem; margin: 0 auto; padding: var(--gutter); display: grid; gap: calc(var(--space) * 2); }
-</style>
+</style>`
+    : ""
+}
 </head>
 <body>
-<main>
-<header data-slot="doc-header">
-<p data-slot="doc-eyebrow">Plan</p>
-<h1 data-slot="doc-title">${title}</h1>
-<p data-slot="doc-subtitle">One sentence on the problem and the proposed change.</p>
-<ul data-slot="doc-meta"><li>Owner: you</li><li>Status: draft</li></ul>
-</header>
-<section data-slot="verdict" data-variant="success">
-<span data-slot="verdict-label">Recommendation</span>
-<h2 data-slot="verdict-title">Ship option A in two waves</h2>
-<p data-slot="verdict-body">State the decision and the main reason.</p>
-</section>
-<div data-slot="stat-strip">
-<div data-slot="stat"><span data-slot="stat-label">Pages</span><span data-slot="stat-value">12</span><span data-slot="stat-delta" data-trend="up" data-variant="success">+3</span></div>
-<div data-slot="stat"><span data-slot="stat-label">Risk</span><span data-slot="stat-value">Low</span></div>
-</div>
-<ul data-slot="option-grid">
-<li data-slot="option" data-recommended><span data-slot="option-tag">Pick</span><h3 data-slot="option-title">Option A</h3><p data-slot="option-body">Small change, fast rollout.</p></li>
-<li data-slot="option"><h3 data-slot="option-title">Option B</h3><p data-slot="option-body">Larger change, more control.</p></li>
-</ul>
-<ol data-slot="wave-flow">
-<li data-slot="wave" data-state="active"><span data-slot="wave-label">Wave 1</span><strong data-slot="wave-title">Foundation</strong><p data-slot="wave-body">Tokens and tests.</p></li>
-<li data-slot="wave"><span data-slot="wave-label">Wave 2</span><strong data-slot="wave-title">Rollout</strong><p data-slot="wave-body">Ship to every page.</p></li>
-</ol>
-<aside data-slot="callout" data-variant="info"><strong data-slot="callout-title">Next step</strong><p>Run tailplan ui verify on this file, then publish it.</p></aside>
-<ol data-slot="decisions">
-<li data-slot="decision" data-state="accepted"><span data-slot="decision-title">Use Pressbed UI</span><span data-slot="decision-meta">Today</span><p data-slot="decision-reason">Solved contrast in light and dark mode.</p></li>
-</ol>
-<ol data-slot="sources">
-<li data-slot="source" id="src-1"><a data-slot="source-title" href="https://example.com">Source title</a><span data-slot="source-meta">Publisher, 2026</span></li>
-</ol>
-</main>
+${main}
 </body>
 </html>
 `;
+
+interface StarterSelection {
+  readonly pack: C.PackId | undefined;
+  readonly archetype: C.ArchetypeId | undefined;
+  readonly kind: "bare" | C.ArchetypeId;
+}
+
+const resolveStarterPair = (
+  pack: C.PackId | undefined,
+  archetype: C.ArchetypeId | undefined,
+): { readonly pack: C.PackId | undefined; readonly archetype: C.ArchetypeId | undefined } => {
+  if (archetype !== undefined && pack === undefined) {
+    return { pack: C.ARCHETYPES[archetype].defaultPack, archetype };
+  }
+  if (pack !== undefined && archetype === undefined) {
+    if (pack === "warm-editorial") return { pack, archetype: undefined };
+    return { pack, archetype: C.resolveDesignSelection({ explicitPack: pack }).archetype };
+  }
+  return { pack, archetype };
+};
+
+const resolveStarterSelection = Effect.fn("resolveStarterSelection")(function* (input: {
+  readonly pack: Option.Option<string>;
+  readonly archetype: Option.Option<string>;
+  readonly bare: boolean;
+  readonly hasContext: boolean;
+}): Effect.fn.Return<StarterSelection, UsageError> {
+  const rawPack = Option.getOrUndefined(input.pack);
+  const rawArchetype = Option.getOrUndefined(input.archetype);
+  if (rawPack !== undefined && !C.isPackId(rawPack)) {
+    return yield* new UsageError({ message: unknownMessage("pack", rawPack, C.PACK_IDS) });
+  }
+  if (rawArchetype !== undefined && !C.isArchetypeId(rawArchetype)) {
+    return yield* new UsageError({
+      message: unknownMessage("archetype", rawArchetype, C.ARCHETYPE_IDS),
+    });
+  }
+  if (
+    rawPack !== undefined &&
+    rawArchetype !== undefined &&
+    !C.isSupportedPairing(rawPack, rawArchetype)
+  ) {
+    return yield* new UsageError({ message: C.unsupportedPairingMessage(rawPack, rawArchetype) });
+  }
+  const hasExplicitDesign = rawPack !== undefined || rawArchetype !== undefined;
+  if (input.bare) {
+    if (!hasExplicitDesign) return { pack: undefined, archetype: undefined, kind: "bare" };
+    const pair = resolveStarterPair(rawPack, rawArchetype);
+    return { ...pair, kind: "bare" };
+  }
+  if (!hasExplicitDesign) {
+    if (input.hasContext) return { pack: undefined, archetype: undefined, kind: "article" };
+    return { pack: "press", archetype: "article", kind: "article" };
+  }
+  const pair = resolveStarterPair(rawPack, rawArchetype);
+  return { ...pair, kind: pair.archetype ?? "article" };
+});
 
 /** Python `str(Path(p))` for plain paths: no `./`, no doubled or trailing slash. */
 const displayPath = (path: string): string => {
@@ -495,16 +610,47 @@ const initCommand = Command.make(
     ...contextFlags("Preset id, such as graphite", "Accent seed hex, such as #2563eb"),
     mode: Flag.Literals("mode", MODES).pipe(Flag.withDefault("auto")),
     title: Flag.String("title").pipe(Flag.withDefault("Untitled plan")),
+    pack: optional("pack", "Visual pack id: press, grid, studio, index, or warm-editorial"),
+    archetype: optional(
+      "archetype",
+      "Layout archetype id: article, decision, spec, comparison, portfolio, or report",
+    ),
+    bare: toggle("bare", "Write a minimal bare HTML5 starter without archetype scaffolding"),
     force: toggle("force", "Replace an existing file"),
     json: toggle("json", "Print the result as JSON"),
   },
-  Effect.fn("init")(function* ({ file, title, force, json, ...rest }) {
+  Effect.fn("init")(function* ({ file, title, force, json, pack, archetype, bare, ...rest }) {
     const attrs = yield* initAttributes(rest);
+    const selection = yield* resolveStarterSelection({
+      pack,
+      archetype,
+      bare,
+      hasContext: Option.isSome(rest.theme) || Option.isSome(rest.surface),
+    });
     const text = attrs.map(([key, value]) => ` data-ui-${key}="${htmlEscape(value)}"`).join("");
-    const page = starterHtml(text, htmlEscape(title));
+    const metaParts = ["1"];
+    if (selection.pack !== undefined) metaParts.push(`pack=${selection.pack}`);
+    if (selection.archetype !== undefined) metaParts.push(`archetype=${selection.archetype}`);
+    const escapedTitle = htmlEscape(title);
+    const main =
+      selection.kind === "bare"
+        ? `<main><h1>${escapedTitle}</h1><p>Start writing here.</p></main>`
+        : `<main>
+${starterBodies[selection.kind](escapedTitle)}
+</main>`;
+    const page = starterHtml(
+      text,
+      metaParts.join(" "),
+      escapedTitle,
+      main,
+      selection.kind !== "bare",
+    );
     const report = {
       ok: true,
       output: file,
+      pack: selection.pack ?? null,
+      archetype: selection.archetype ?? null,
+      bare,
       attributes: Object.fromEntries(attrs.map(([key, value]) => [`data-ui-${key}`, value])),
       bytes: byteLength(page),
     };

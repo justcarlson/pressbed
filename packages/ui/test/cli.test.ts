@@ -3,10 +3,12 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect, FileSystem, Schema, Sink, Stdio, Stream } from "effect";
 import { NodeServices } from "@effect/platform-node";
 import { join } from "node:path";
-import { bundle } from "../src/bundler.ts";
+import { bundle, UI_VERSION } from "../src/bundler.ts";
 import * as T from "../src/color/tokens.ts";
 import { execute } from "../src/cli.ts";
+import * as C from "../src/contract.ts";
 import { catalog } from "../src/registry.ts";
+import { verifyHtml } from "../src/verify.ts";
 
 interface Run {
   readonly code: number;
@@ -57,6 +59,46 @@ const decodeTokens = Schema.decodeUnknownSync(
 const decodeError = Schema.decodeUnknownSync(
   Schema.Struct({ ok: Schema.Boolean, error: Schema.String }),
 );
+const decodeDesigns = Schema.decodeUnknownSync(
+  Schema.Struct({
+    version: Schema.String,
+    contractVersion: Schema.Finite,
+    packs: Schema.Array(Schema.Struct({ id: Schema.String })),
+    legacyPacks: Schema.Array(Schema.Struct({ id: Schema.String })),
+    archetypes: Schema.Array(Schema.Struct({ id: Schema.String })),
+    pairings: Schema.Array(
+      Schema.Struct({
+        pack: Schema.String,
+        archetype: Schema.String,
+        role: Schema.String,
+      }),
+    ),
+    selectionPolicy: Schema.Struct({
+      schemaVersion: Schema.Finite,
+      intents: Schema.Record(Schema.String, Schema.Unknown),
+    }),
+  }),
+);
+const decodeInit = Schema.decodeUnknownSync(
+  Schema.Struct({
+    ok: Schema.Boolean,
+    output: Schema.String,
+    pack: Schema.NullOr(Schema.String),
+    archetype: Schema.NullOr(Schema.String),
+    bare: Schema.Boolean,
+    attributes: Schema.Record(Schema.String, Schema.String),
+    bytes: Schema.Finite,
+    html: Schema.String,
+  }),
+);
+const fabricated = [
+  "stat-strip",
+  "verdict",
+  "wave-flow",
+  "option-grid",
+  "decisions",
+  "callout",
+] as const;
 
 describe("pressbed-ui bundle", () => {
   it.effect("bundles stdin to stdout like the library", () =>
@@ -214,6 +256,210 @@ describe("pressbed-ui catalog", () => {
     Effect.gen(function* () {
       const result = yield* run(["catalog", "--category", "nope"]);
       assert.strictEqual(result.code, 2);
+    }),
+  );
+
+  it.effect("lists the design catalog with --designs", () =>
+    Effect.gen(function* () {
+      const result = yield* run(["catalog", "--designs"]);
+      assert.strictEqual(result.code, 0);
+      for (const heading of [
+        "Launch packs (4)",
+        "Archetypes (6)",
+        "Curated pairings (12)",
+        "Intent routing",
+      ]) {
+        assert.include(result.stdout, heading);
+      }
+      for (const pack of ["press", "grid", "studio", "index"]) {
+        assert.include(result.stdout, pack);
+      }
+      for (const archetype of C.ARCHETYPE_IDS) {
+        assert.include(result.stdout, archetype);
+      }
+      for (const role of ["default", "alternative"]) {
+        assert.include(result.stdout, role);
+      }
+      for (const intent of C.SELECTION_INTENTS) {
+        assert.include(result.stdout, intent);
+      }
+    }),
+  );
+
+  it.effect("prints the design catalog as JSON with --designs --json", () =>
+    Effect.gen(function* () {
+      const result = yield* run(["catalog", "--designs", "--json"]);
+      assert.strictEqual(result.code, 0);
+      const doc = decodeDesigns(decodeJson(result.stdout));
+      assert.strictEqual(doc.version, UI_VERSION);
+      assert.strictEqual(doc.contractVersion, C.DESIGN_CONTRACT_VERSION);
+      assert.deepStrictEqual(
+        doc.packs.map((pack) => pack.id),
+        ["press", "grid", "studio", "index"],
+      );
+      assert.deepStrictEqual(
+        doc.legacyPacks.map((pack) => pack.id),
+        ["warm-editorial"],
+      );
+      assert.deepStrictEqual(
+        doc.archetypes.map((archetype) => archetype.id),
+        [...C.ARCHETYPE_IDS],
+      );
+      assert.strictEqual(doc.pairings.length, 12);
+      assert.strictEqual(doc.selectionPolicy.schemaVersion, 2);
+    }),
+  );
+});
+
+describe("pressbed-ui init", () => {
+  const assertCleanStarter = (html: string) => {
+    for (const token of fabricated) assert.notInclude(html, token);
+    const [bundled] = bundle(html);
+    const report = verifyHtml(bundled);
+    assert.isTrue(report.ok, JSON.stringify({ errors: report.errors, warnings: report.warnings }));
+  };
+
+  it.effect("writes a pure-space Press / Article starter", () =>
+    Effect.gen(function* () {
+      const result = yield* run(["init", "-", "--pack", "press", "--archetype", "article"]);
+      assert.strictEqual(result.code, 0);
+      assert.include(
+        result.stdout,
+        '<meta name="pressbed-ui" content="1 pack=press archetype=article">',
+      );
+      assert.include(result.stdout, '<p data-part="folio">Article</p>');
+      assert.include(
+        result.stdout,
+        '<header data-part="cover"><p data-part="folio">Article</p><h1>Untitled plan</h1><p data-part="lead">Opening sentence on the subject.</p></header><section data-part="body"><h2>Section heading</h2><p>Replace this paragraph with your analysis.</p></section>',
+      );
+      assertCleanStarter(result.stdout);
+    }),
+  );
+
+  it.effect("writes a pure-space Grid / Decision starter", () =>
+    Effect.gen(function* () {
+      const result = yield* run(["init", "-", "--archetype", "decision", "--pack", "grid"]);
+      assert.strictEqual(result.code, 0);
+      assert.include(
+        result.stdout,
+        '<meta name="pressbed-ui" content="1 pack=grid archetype=decision">',
+      );
+      assert.include(result.stdout, '<h2 data-part="eyeline">Decision control</h2>');
+      assert.include(result.stdout, '<dl data-part="control">');
+      assert.include(result.stdout, '<section data-part="columns">');
+      assertCleanStarter(result.stdout);
+    }),
+  );
+
+  it.effect("defaults an archetype to its default pack", () =>
+    Effect.gen(function* () {
+      const result = yield* run(["init", "-", "--archetype", "decision"]);
+      assert.strictEqual(result.code, 0);
+      assert.include(
+        result.stdout,
+        '<meta name="pressbed-ui" content="1 pack=grid archetype=decision">',
+      );
+      assertCleanStarter(result.stdout);
+    }),
+  );
+
+  it.effect("writes a minimal bare HTML5 starter with --bare", () =>
+    Effect.gen(function* () {
+      const result = yield* run(["init", "-", "--bare", "--title", "Bare page"]);
+      assert.strictEqual(result.code, 0);
+      assert.include(result.stdout, '<meta name="pressbed-ui" content="1">');
+      assert.include(result.stdout, "<main><h1>Bare page</h1><p>Start writing here.</p></main>");
+      assert.notInclude(result.stdout, "data-part");
+      assertCleanStarter(result.stdout);
+    }),
+  );
+
+  it.effect("defaults to Press / Article with a clean starter", () =>
+    Effect.gen(function* () {
+      const result = yield* run(["init", "-"]);
+      assert.strictEqual(result.code, 0);
+      assert.include(
+        result.stdout,
+        '<meta name="pressbed-ui" content="1 pack=press archetype=article">',
+      );
+      assertCleanStarter(result.stdout);
+    }),
+  );
+
+  it.effect("omits pack and archetype when a theme or surface is given", () =>
+    Effect.gen(function* () {
+      const result = yield* run(["init", "-", "--theme", "graphite"]);
+      assert.strictEqual(result.code, 0);
+      assert.include(result.stdout, '<meta name="pressbed-ui" content="1">');
+      assert.include(result.stdout, 'data-ui-theme="graphite"');
+      assert.notInclude(result.stdout, "pack=");
+      assert.notInclude(result.stdout, "archetype=");
+      assertCleanStarter(result.stdout);
+    }),
+  );
+
+  it.effect("keeps warm-editorial as a pack without an archetype", () =>
+    Effect.gen(function* () {
+      const result = yield* run(["init", "-", "--pack", "warm-editorial"]);
+      assert.strictEqual(result.code, 0);
+      assert.include(result.stdout, '<meta name="pressbed-ui" content="1 pack=warm-editorial">');
+      assert.notInclude(result.stdout, "archetype=");
+      assertCleanStarter(result.stdout);
+    }),
+  );
+
+  it.effect("verifies every archetype starter cleanly", () =>
+    Effect.gen(function* () {
+      for (const archetype of C.ARCHETYPE_IDS) {
+        const result = yield* run(["init", "-", "--archetype", archetype]);
+        assert.strictEqual(result.code, 0);
+        const pack = C.ARCHETYPES[archetype].defaultPack;
+        assert.include(
+          result.stdout,
+          `<meta name="pressbed-ui" content="1 pack=${pack} archetype=${archetype}">`,
+        );
+        assertCleanStarter(result.stdout);
+      }
+    }),
+  );
+
+  it.effect("rejects an unsupported pairing with both supported packs", () =>
+    Effect.gen(function* () {
+      const result = yield* run(["init", "-", "--pack", "grid", "--archetype", "article"]);
+      assert.strictEqual(result.code, 2);
+      assert.include(result.stderr, 'Pack "grid" does not support archetype "article".');
+      assert.include(result.stderr, '"press"');
+      assert.include(result.stderr, '"studio"');
+    }),
+  );
+
+  it.effect("rejects unknown packs and archetypes", () =>
+    Effect.gen(function* () {
+      const badPack = yield* run(["init", "-", "--pack", "nope"]);
+      assert.strictEqual(badPack.code, 2);
+      assert.include(badPack.stderr, 'unknown pack "nope"');
+      const badArchetype = yield* run(["init", "-", "--archetype", "nope"]);
+      assert.strictEqual(badArchetype.code, 2);
+      assert.include(badArchetype.stderr, 'unknown archetype "nope"');
+    }),
+  );
+
+  it.effect("prints pack, archetype, and bare in the JSON report", () =>
+    Effect.gen(function* () {
+      const result = yield* run(["init", "-", "--archetype", "spec", "--json"]);
+      assert.strictEqual(result.code, 0);
+      const doc = decodeInit(decodeJson(result.stdout));
+      assert.isTrue(doc.ok);
+      assert.strictEqual(doc.pack, "grid");
+      assert.strictEqual(doc.archetype, "spec");
+      assert.isFalse(doc.bare);
+      assertCleanStarter(doc.html);
+      const bare = yield* run(["init", "-", "--bare", "--json"]);
+      const bareDoc = decodeInit(decodeJson(bare.stdout));
+      assert.strictEqual(bareDoc.pack, null);
+      assert.strictEqual(bareDoc.archetype, null);
+      assert.isTrue(bareDoc.bare);
+      assertCleanStarter(bareDoc.html);
     }),
   );
 });

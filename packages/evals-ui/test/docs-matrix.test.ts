@@ -499,6 +499,10 @@ describe("docs matrix browser run", () => {
           '<span class="table-cell-value">Paper</span>',
           '<span class="table-cell-value"><a href="https://example.com/go">Go</a></span>',
         );
+        const opaqueBoxLowOpacityHtml = GRID_DECISION_PURE_SPACE_FIXTURE.html.replace(
+          "</main>",
+          '<div style="background:#000;color:#fff;opacity:0.5;padding:8px;font-size:14px">Faded badge</div></main>',
+        );
 
         const faultReport = yield* runDocsMatrix({
           fixtures: [
@@ -529,6 +533,11 @@ describe("docs matrix browser run", () => {
               id: "fault-table-link",
               html: standaloneTableLinkHtml,
             },
+            {
+              ...GRID_DECISION_PURE_SPACE_FIXTURE,
+              id: "fault-opaque-box-opacity",
+              html: opaqueBoxLowOpacityHtml,
+            },
           ],
           viewports: [mobileViewport],
           themes: ["light"],
@@ -543,6 +552,7 @@ describe("docs matrix browser run", () => {
         assert.strictEqual(check("fault-hidden-meta", "contrast")?.pass, false);
         assert.strictEqual(check("fault-hidden-table-label", "contrast")?.pass, false);
         assert.strictEqual(check("fault-table-link", "touch-targets")?.pass, false);
+        assert.strictEqual(check("fault-opaque-box-opacity", "contrast")?.pass, false);
 
         const measuredPlatform = yield* Effect.acquireUseRelease(
           Effect.promise(() =>

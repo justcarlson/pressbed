@@ -91,6 +91,25 @@ describe("t3-embed token bridge", () => {
       assert.notInclude(out, ":where(body){--heading:var(--foreground)");
     }),
   );
+
+  it.effect(
+    "bridges host-derived sequential and diverging ramps for t3-embed charts without overriding host chart colors",
+    () =>
+      Effect.sync(() => {
+        const chartPage = page('<meta name="pressbed-ui" content="1 viz=okabe-ito">').replace(
+          '<meta name="pressbed-ui" content="1">',
+          "",
+        );
+        const [out] = bundle(chartPage, "t3-embed");
+        const tokens = tokensLayer(styleCss(out));
+        assert.include(tokens, "--seq-1:color-mix(in oklab,var(--background) 82%,var(--chart-1))");
+        assert.include(tokens, "--seq-5:var(--chart-1)");
+        assert.include(tokens, "--div-3:var(--muted)");
+        assert.include(tokens, "--div-5:var(--chart-2)");
+        assert.notInclude(tokens, ":root{");
+        assert.notInclude(tokens, ":where(body){--chart-1:");
+      }),
+  );
 });
 
 describe("lint generated CSS skipping", () => {

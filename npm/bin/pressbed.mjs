@@ -52479,7 +52479,7 @@ var Composer = class {
   hostAliasRule() {
     const [kind, ident] = this.ctx(ROOT);
     const style = contextStyle(kind, ident);
-    return rule(":where(body)", [
+    const decls = [
       "--heading:var(--foreground)",
       "--text:var(--foreground)",
       "--surface:var(--muted)",
@@ -52499,7 +52499,22 @@ var Composer = class {
       "--info:var(--chart-1,var(--primary))",
       "--info-surface:color-mix(in oklab,var(--background) 88%,var(--info))",
       `--line:${style.line}`
-    ]);
+    ];
+    if (this.vizNeeded) {
+      decls.push(
+        "--seq-1:color-mix(in oklab,var(--background) 82%,var(--chart-1))",
+        "--seq-2:color-mix(in oklab,var(--background) 64%,var(--chart-1))",
+        "--seq-3:color-mix(in oklab,var(--background) 44%,var(--chart-1))",
+        "--seq-4:color-mix(in oklab,var(--background) 22%,var(--chart-1))",
+        "--seq-5:var(--chart-1)",
+        "--div-1:var(--chart-1)",
+        "--div-2:color-mix(in oklab,var(--background) 48%,var(--chart-1))",
+        "--div-3:var(--muted)",
+        "--div-4:color-mix(in oklab,var(--background) 48%,var(--chart-2))",
+        "--div-5:var(--chart-2)"
+      );
+    }
+    return rule(":where(body)", decls);
   }
   contextRule(ctx2) {
     if (ctx2 === ROOT && this.target === "t3-embed") return this.hostAliasRule();

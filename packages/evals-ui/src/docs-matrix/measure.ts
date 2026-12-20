@@ -101,28 +101,50 @@ const collect = (): DocPageMeasure => {
       : `rgba(${Math.round(color[0])}, ${Math.round(color[1])}, ${Math.round(color[2])}, ${
           Math.round(color[3] * 1000) / 1000
         })`;
-  const backdrop = (el: Element): string | null => {
-    const stack: Array<[number, number, number, number]> = [];
+  const over = (
+    top: [number, number, number, number],
+    bottom: [number, number, number, number],
+  ): [number, number, number, number] => {
+    const outA = top[3] + bottom[3] * (1 - top[3]);
+    if (outA <= 0) {
+      return [0, 0, 0, 0];
+    }
+    return [
+      (top[0] * top[3] + bottom[0] * bottom[3] * (1 - top[3])) / outA,
+      (top[1] * top[3] + bottom[1] * bottom[3] * (1 - top[3])) / outA,
+      (top[2] * top[3] + bottom[2] * bottom[3] * (1 - top[3])) / outA,
+      outA,
+    ];
+  };
+  const compositedColors = (
+    el: Element,
+    rawFg: [number, number, number, number],
+  ): { readonly fg: string; readonly bg: string } | null => {
+    const chain: Array<Element> = [];
     for (let node: Element | null = el; node !== null; node = node.parentElement) {
       const style = getComputedStyle(node);
       if (style.backgroundImage !== "none") {
         return null;
       }
-      const color = channels(style.backgroundColor);
-      if (color[3] > 0) {
-        stack.push(color);
-      }
-      if (color[3] >= 1) {
-        break;
-      }
+      chain.push(node);
     }
-    let [r, g, b] = [255, 255, 255];
-    for (const [cr, cg, cb, ca] of stack.reverse()) {
-      r = cr * ca + r * (1 - ca);
-      g = cg * ca + g * (1 - ca);
-      b = cb * ca + b * (1 - ca);
+    let fgLayer: [number, number, number, number] = rawFg;
+    let bgLayer: [number, number, number, number] = [0, 0, 0, 0];
+    for (const node of chain) {
+      const style = getComputedStyle(node);
+      const nodeBg = channels(style.backgroundColor);
+      const rawOpacity = Number.parseFloat(style.opacity);
+      const op = Number.isFinite(rawOpacity) ? Math.min(1, Math.max(0, rawOpacity)) : 1;
+      fgLayer = over(fgLayer, nodeBg);
+      bgLayer = over(bgLayer, nodeBg);
+      fgLayer = [fgLayer[0], fgLayer[1], fgLayer[2], fgLayer[3] * op];
+      bgLayer = [bgLayer[0], bgLayer[1], bgLayer[2], bgLayer[3] * op];
     }
-    return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+    const white: [number, number, number, number] = [255, 255, 255, 1];
+    return {
+      fg: toRgbString(over(fgLayer, white)),
+      bg: toRgbString(over(bgLayer, white)),
+    };
   };
 
   const contrast: Array<DocPageMeasure["contrast"][number]> = [];
@@ -144,22 +166,19 @@ const collect = (): DocPageMeasure => {
     if (!visible(el)) {
       continue;
     }
-    const background = backdrop(el);
-    if (background === null) {
+    const style = getComputedStyle(el);
+    const colors = compositedColors(el, channels(style.color));
+    if (colors === null) {
       continue;
     }
-    const style = getComputedStyle(el);
     const fontPx = Number.parseFloat(style.fontSize) || 14;
     const bold = Number.parseInt(style.fontWeight, 10) >= 700 || style.fontWeight === "bold";
-    const rawFg = channels(style.color);
-    const opacity = effectiveOpacity(el);
-    const fg = toRgbString([rawFg[0], rawFg[1], rawFg[2], rawFg[3] * opacity]);
-    const key = `${fg}|${background}|${fontPx}|${bold}`;
+    const key = `${colors.fg}|${colors.bg}|${fontPx}|${bold}`;
     if (seen.has(key)) {
       continue;
     }
     seen.add(key);
-    contrast.push({ text, fg, bg: background, fontPx, bold });
+    contrast.push({ text, fg: colors.fg, bg: colors.bg, fontPx, bold });
   }
 
   const isInlineProseLink = (el: Element): boolean => {

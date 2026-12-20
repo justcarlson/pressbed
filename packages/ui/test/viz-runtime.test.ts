@@ -527,6 +527,27 @@ describe("declarative Plot adapter", () => {
       const nh = Number(negRect?.[2]);
       assert.isAtLeast(ny, 44);
       assert.isAtMost(ny + nh, 324.01);
+
+      // Mixed ungrouped (series: undefined) and named-series rows must render disjoint line groups without duplicate points.
+      const mixedLineHtml = renderPlotFigure(
+        decodePlotSpec({
+          id: "line-mixed",
+          title: "Mixed series",
+          data: [
+            { id: "u1", label: "Base 1", x: 1, y: 10 },
+            { id: "u2", label: "Base 2", x: 2, y: 20 },
+            { id: "s1", label: "Named 1", x: 1, y: 30, series: "named" },
+            { id: "s2", label: "Named 2", x: 2, y: 40, series: "named" },
+          ],
+          marks: [{ type: "line" }],
+        }),
+      );
+      const polylines = [...mixedLineHtml.matchAll(/<polyline\b[^>]*points="([^"]+)"/gu)];
+      assert.strictEqual(polylines.length, 2);
+      assert.strictEqual((polylines[0]?.[1] ?? "").split(" ").length, 2);
+      assert.strictEqual((polylines[1]?.[1] ?? "").split(" ").length, 2);
+      const lineCircles = [...mixedLineHtml.matchAll(/<circle\b[^>]*data-mark="line"/gu)];
+      assert.strictEqual(lineCircles.length, 4);
     }),
   );
 

@@ -689,6 +689,34 @@ describe("POST /api/uploads", () => {
           assert.strictEqual(legacyPackRetry.status, 200);
           assert.strictEqual(parse(legacyPackRetry)["unchanged"], true);
           assert.strictEqual(parse(legacyPackRetry)["versionNumber"], 1);
+
+          // A Markdown draft created with explicit theme: "studio" (no archetype) stays studio on retries and edits.
+          const studioThemeV1 = yield* upload(store, limiter, {
+            content: "# Studio theme v1\n\nBody.",
+            filename: "studio-theme.md",
+            theme: "studio",
+          });
+          assert.strictEqual(studioThemeV1.status, 201);
+          const studioThemeId = String(parse(studioThemeV1)["draftId"]);
+          const studioThemeRetry = yield* upload(store, limiter, {
+            content: "# Studio theme v1\n\nBody.",
+            filename: "studio-theme.md",
+            draftId: studioThemeId,
+          });
+          assert.strictEqual(studioThemeRetry.status, 200);
+          assert.strictEqual(parse(studioThemeRetry)["unchanged"], true);
+          assert.strictEqual(parse(studioThemeRetry)["versionNumber"], 1);
+          const studioThemeV2 = yield* upload(store, limiter, {
+            content: "# Studio theme v2\n\nUpdated body.",
+            filename: "studio-theme.md",
+            draftId: studioThemeId,
+          });
+          assert.strictEqual(studioThemeV2.status, 200);
+          assert.strictEqual(parse(studioThemeV2)["versionNumber"], 2);
+          const studioThemeV2Meta = parse(studioThemeV2)["theme"] as Doc | undefined;
+          assert.strictEqual(studioThemeV2Meta?.["id"], "studio");
+          assert.strictEqual(studioThemeV2Meta?.["pack"], "studio");
+          assert.isUndefined(studioThemeV2Meta?.["archetype"]);
         }),
       ),
   );

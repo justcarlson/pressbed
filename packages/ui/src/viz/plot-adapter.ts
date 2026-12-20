@@ -245,7 +245,7 @@ const markElements = (
     return groups
       .map((series) => {
         const rows = data
-          .filter((row) => series === undefined || row.series === series)
+          .filter((row) => row.series === series)
           .slice()
           .sort((a, b) => a.x - b.x);
         if (rows.length === 0) return "";

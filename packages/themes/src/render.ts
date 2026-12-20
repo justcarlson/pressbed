@@ -419,7 +419,7 @@ export const render = (
         ? declaredArchetype
         : undefined;
 
-    let inheritedLegacyTheme: string | undefined;
+    let inheritedSavedTheme: string | undefined;
     if (resolvedPack === "warm-editorial") {
       // Preserve explicit legacy warm-editorial pack without coercing it to a launch pack.
     } else if (
@@ -428,15 +428,17 @@ export const render = (
       Predicate.isNotUndefined(resolvedArchetype)
     ) {
       if (
-        options.savedDesign?.pack === "warm-editorial" &&
+        options.savedDesign !== undefined &&
+        (options.savedDesign.pack === "warm-editorial" ||
+          options.savedDesign.archetype === undefined) &&
         Predicate.isUndefined(resolvedPack) &&
         Predicate.isUndefined(resolvedArchetype) &&
         theme === "auto" &&
         implicitDocument
       ) {
-        inheritedLegacyTheme = "warm-editorial";
+        inheritedSavedTheme = options.savedDesign.pack;
         if (options.savedDesign.hasPackField === true) {
-          resolvedPack = "warm-editorial";
+          resolvedPack = options.savedDesign.pack;
         }
       } else {
         const savedDesign =
@@ -460,8 +462,8 @@ export const render = (
     const effectiveTheme =
       theme !== "auto"
         ? theme
-        : inheritedLegacyTheme !== undefined
-          ? inheritedLegacyTheme
+        : inheritedSavedTheme !== undefined
+          ? inheritedSavedTheme
           : Predicate.isNotUndefined(resolvedPack)
             ? resolvedPack
             : theme;

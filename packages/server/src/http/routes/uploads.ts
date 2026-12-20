@@ -682,20 +682,13 @@ const upload = (ctx: Ctx, identity: Doc) =>
           const rawPack = savedTheme?.["pack"] ?? savedTheme?.["id"];
           const savedArchetype = savedTheme?.["archetype"];
           if (Predicate.isString(rawPack) && Contract.isPackId(rawPack)) {
-            if (rawPack === "warm-editorial") {
-              savedDesign = {
-                pack: "warm-editorial",
-                hasPackField: Predicate.isString(savedTheme?.["pack"]),
-                ...(Predicate.isString(savedArchetype) && Contract.isArchetypeId(savedArchetype)
-                  ? { archetype: savedArchetype }
-                  : {}),
-              };
-            } else if (
-              Predicate.isString(savedArchetype) &&
-              Contract.isArchetypeId(savedArchetype)
-            ) {
-              savedDesign = { pack: rawPack, archetype: savedArchetype };
-            }
+            savedDesign = {
+              pack: rawPack,
+              hasPackField: Predicate.isString(savedTheme?.["pack"]),
+              ...(Predicate.isString(savedArchetype) && Contract.isArchetypeId(savedArchetype)
+                ? { archetype: savedArchetype }
+                : {}),
+            };
           }
         }
       }

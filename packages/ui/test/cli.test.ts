@@ -359,6 +359,7 @@ describe("pressbed-ui init", () => {
         result.stdout,
         '<meta name="pressbed-ui" content="1 pack=grid archetype=decision">',
       );
+      assert.notInclude(result.stdout, "<style>");
       assertCleanStarter(result.stdout);
     }),
   );
@@ -382,6 +383,7 @@ describe("pressbed-ui init", () => {
         result.stdout,
         '<meta name="pressbed-ui" content="1 pack=press archetype=article">',
       );
+      assert.notInclude(result.stdout, "<style>");
       assertCleanStarter(result.stdout);
     }),
   );

@@ -58,8 +58,8 @@ export interface DitheredBarChartOptions {
   readonly rows: ReadonlyArray<BarSeriesItem>;
 }
 
-const COMPANION_STYLE =
-  "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);border:0";
+const COMPANION_WRAP_STYLE =
+  "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0";
 
 const URL_JUNK_RE = /[^!-\u{10FFFF}]+/gu;
 const UNSAFE_SCHEME_RE = /^(?:javascript|vbscript|data):/iu;
@@ -78,11 +78,13 @@ const anchorMarkup = (
   label: string,
   title: string | undefined,
   inner: string,
+  tabIndex?: number,
 ): string => {
   const safe = safeHref(href);
   if (safe === undefined) return inner;
   const hover = title ?? label;
-  return `<a href="${htmlEscape(safe)}" target="_blank" rel="noopener noreferrer" title="${htmlEscape(hover)}">${inner}</a>`;
+  const tab = tabIndex === undefined ? "" : ` tabindex="${tabIndex}"`;
+  return `<a href="${htmlEscape(safe)}" target="_blank" rel="noopener noreferrer" title="${htmlEscape(hover)}"${tab}>${inner}</a>`;
 };
 
 const formatNumber = (value: number): string => {
@@ -155,13 +157,14 @@ const svgOpen = (id: string, title: string, width: number, height: number): stri
 };
 
 const companionTable = (title: string, rows: ReadonlyArray<string>): string =>
-  `<table data-viz-companion style="${COMPANION_STYLE}">` +
+  `<div data-viz-companion-wrap style="${COMPANION_WRAP_STYLE}">` +
+  `<table data-viz-companion>` +
   `<caption>${htmlEscape(title)}</caption>` +
   `<thead><tr><th scope="col">Label</th><th scope="col">Value</th></tr></thead>` +
-  `<tbody>${rows.join("")}</tbody></table>`;
+  `<tbody>${rows.join("")}</tbody></table></div>`;
 
 const tableRow = (row: DotPlotRow | BarSeriesItem, unit: string | undefined): string => {
-  const label = anchorMarkup(row.href, row.label, row.title, htmlEscape(row.label));
+  const label = anchorMarkup(row.href, row.label, row.title, htmlEscape(row.label), -1);
   const value = htmlEscape(metricText(row.displayValue, row.value, unit));
   return `<tr data-viz-id="${htmlEscape(row.id)}"><th scope="row">${label}</th><td>${value}</td></tr>`;
 };

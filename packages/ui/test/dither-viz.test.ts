@@ -338,7 +338,12 @@ describe("Tier-1 dot-stem and dithered bar charts", () => {
       );
       assert.include(html, '<svg xmlns="http://www.w3.org/2000/svg"');
       assert.include(html, 'role="img"');
-      assert.include(html, "<table data-viz-companion");
+      assert.include(
+        html,
+        '<div data-viz-companion-wrap style="position:absolute;width:1px;height:1px;',
+      );
+      assert.include(html, "<table data-viz-companion>");
+      assert.include(html, 'title="Open alpha" tabindex="-1">Alpha &lt;1&gt;</a>');
       assert.include(html, "var(--viz-2)");
       assert.include(html, "var(--primary)");
       assert.include(html, "var(--viz-4)");
@@ -417,7 +422,12 @@ describe("Tier-1 dot-stem and dithered bar charts", () => {
         assert.include(html, 'data-dither="halftone"');
         assert.include(html, 'data-dither-density="0.5"');
         assert.include(html, 'data-dither-ink="var(--viz-1)"');
-        assert.include(html, "<table data-viz-companion");
+        assert.include(
+          html,
+          '<div data-viz-companion-wrap style="position:absolute;width:1px;height:1px;',
+        );
+        assert.include(html, "<table data-viz-companion>");
+        assert.include(html, 'title="Open one" tabindex="-1">One &lt;x&gt;</a>');
         for (const id of ["one", "two", "three"]) {
           assert.include(html, `data-viz-id="${id}"`);
         }

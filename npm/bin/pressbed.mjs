@@ -70120,6 +70120,9 @@ var starterBodies = {
   portfolio: (title2) => `<header data-part="cover"><p data-part="folio">Portfolio</p><h1>${title2}</h1><p data-part="lead">One sentence on the work and the point of view behind it.</p></header><section data-part="body"><figure><p data-part="specimen">Lead specimen</p><figcaption>Name the lead specimen and its date.</figcaption></figure><h2>Selected work</h2><ul><li><h3>Project title</h3><p>One line on the brief and the result.</p></li></ul></section>`,
   report: (title2) => `<header data-part="cover"><p data-part="folio">Report</p><h1>${title2}</h1><p data-part="lead">State the finding or lead story in one sentence.</p></header><section data-part="body"><h2>Evidence</h2><p>Present the evidence that supports the finding.</p><h2>Method</h2><p>Describe how the evidence was gathered.</p></section>`
 };
+var hasLayoutChunk = (archetype) => archetype !== void 0 && chunks2().some(
+  (chunk) => chunk.condition.kind === "meta" && chunk.condition.key === "archetype" && chunk.condition.values.includes(archetype)
+);
 var starterHtml = (attrs, metaContent, title2, main2, includeStyle) => `<!doctype html>
 <html lang="en"${attrs}>
 <head>
@@ -70215,7 +70218,7 @@ ${starterBodies[selection.kind](escapedTitle)}
       metaParts.join(" "),
       escapedTitle,
       main2,
-      selection.kind !== "bare"
+      selection.kind !== "bare" && !hasLayoutChunk(selection.archetype)
     );
     const report2 = {
       ok: true,

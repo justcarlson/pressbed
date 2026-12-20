@@ -5,7 +5,7 @@
  */
 import { Effect, FileSystem, Option, Schema, Stdio, Stream } from "effect";
 import { Argument, CliError, Command, Flag } from "effect/cli";
-import { TARGETS, UI_VERSION, bundle, isHue } from "./bundler.ts";
+import { TARGETS, UI_VERSION, bundle, chunks, isHue } from "./bundler.ts";
 import * as S from "./color/solve.ts";
 import * as T from "./color/tokens.ts";
 import * as V from "./color/validate.ts";
@@ -511,6 +511,15 @@ const starterBodies: Readonly<Record<C.ArchetypeId, (title: string) => string>> 
     `<header data-part="cover"><p data-part="folio">Report</p><h1>${title}</h1><p data-part="lead">State the finding or lead story in one sentence.</p></header><section data-part="body"><h2>Evidence</h2><p>Present the evidence that supports the finding.</p><h2>Method</h2><p>Describe how the evidence was gathered.</p></section>`,
 };
 
+const hasLayoutChunk = (archetype: C.ArchetypeId | undefined): boolean =>
+  archetype !== undefined &&
+  chunks().some(
+    (chunk) =>
+      chunk.condition.kind === "meta" &&
+      chunk.condition.key === "archetype" &&
+      chunk.condition.values.includes(archetype),
+  );
+
 /** The starter page that `pressbed ui init` writes. */
 const starterHtml = (
   attrs: string,
@@ -643,7 +652,7 @@ ${starterBodies[selection.kind](escapedTitle)}
       metaParts.join(" "),
       escapedTitle,
       main,
-      selection.kind !== "bare",
+      selection.kind !== "bare" && !hasLayoutChunk(selection.archetype),
     );
     const report = {
       ok: true,

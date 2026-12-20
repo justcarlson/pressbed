@@ -138,10 +138,7 @@ const collect = (): DocPageMeasure => {
     if (text === "" || el === null) {
       continue;
     }
-    if (
-      el.closest("script, style, noscript, template, option, [hidden], [aria-hidden='true']") !==
-      null
-    ) {
+    if (el.closest("script, style, noscript, template, option, [hidden]") !== null) {
       continue;
     }
     if (!visible(el)) {
@@ -173,7 +170,8 @@ const collect = (): DocPageMeasure => {
     ) {
       return false;
     }
-    const block = el.closest("p, li, dd, td, th, blockquote, figcaption");
+    const block =
+      el.closest(".table-cell-value") ?? el.closest("p, li, dd, td, th, blockquote, figcaption");
     if (block === null) {
       return false;
     }
@@ -181,7 +179,13 @@ const collect = (): DocPageMeasure => {
     let outsideText = "";
     for (let node = blockWalker.nextNode(); node !== null; node = blockWalker.nextNode()) {
       const parent = node.parentElement;
-      if (parent !== null && parent.closest("a") !== null) {
+      if (parent === null || parent.closest("a") !== null) {
+        continue;
+      }
+      if (
+        parent.closest(".table-cell-label, [aria-hidden='true'], [hidden]") !== null ||
+        !visible(parent)
+      ) {
         continue;
       }
       outsideText += node.textContent ?? "";

@@ -486,9 +486,18 @@ describe("docs matrix browser run", () => {
           "</main>",
           '<p><a href="https://example.com/go">Go</a></p></main>',
         );
-        const hiddenMetaContrastHtml = (yield* loadWarmEditorialLegacyFixture()).html.replace(
+        const legacyHtml = (yield* loadWarmEditorialLegacyFixture()).html;
+        const hiddenMetaContrastHtml = legacyHtml.replace(
           "</style>",
           ".meta, .table-cell-value { color: var(--background); }</style>",
+        );
+        const hiddenTableLabelContrastHtml = legacyHtml.replace(
+          "</style>",
+          ".table-cell-label { color: var(--background); }</style>",
+        );
+        const standaloneTableLinkHtml = legacyHtml.replace(
+          '<span class="table-cell-value">Paper</span>',
+          '<span class="table-cell-value"><a href="https://example.com/go">Go</a></span>',
         );
 
         const faultReport = yield* runDocsMatrix({
@@ -510,6 +519,16 @@ describe("docs matrix browser run", () => {
               id: "fault-hidden-meta",
               html: hiddenMetaContrastHtml,
             },
+            {
+              ...GRID_DECISION_PURE_SPACE_FIXTURE,
+              id: "fault-hidden-table-label",
+              html: hiddenTableLabelContrastHtml,
+            },
+            {
+              ...GRID_DECISION_PURE_SPACE_FIXTURE,
+              id: "fault-table-link",
+              html: standaloneTableLinkHtml,
+            },
           ],
           viewports: [mobileViewport],
           themes: ["light"],
@@ -522,6 +541,8 @@ describe("docs matrix browser run", () => {
         assert.strictEqual(check("fault-narrow-theme", "theme-color")?.pass, false);
         assert.strictEqual(check("fault-standalone-link", "touch-targets")?.pass, false);
         assert.strictEqual(check("fault-hidden-meta", "contrast")?.pass, false);
+        assert.strictEqual(check("fault-hidden-table-label", "contrast")?.pass, false);
+        assert.strictEqual(check("fault-table-link", "touch-targets")?.pass, false);
 
         const measuredPlatform = yield* Effect.acquireUseRelease(
           Effect.promise(() =>

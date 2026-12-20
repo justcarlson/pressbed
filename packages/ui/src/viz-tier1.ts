@@ -108,9 +108,12 @@ const seriesVar = (seriesIndex: number | undefined): string => {
   return `var(--viz-${index})`;
 };
 
-const safeSlug = (value: string): string => {
-  const cleaned = value.replace(/[^A-Za-z0-9_-]+/gu, "-").replace(/^-+|-+$/gu, "");
-  return cleaned.length > 0 ? cleaned : "x";
+const encodeIdPart = (value: string): string => {
+  if (/^[A-Za-z0-9-]+$/u.test(value)) return value;
+  const encoded = Array.from(value, (ch) =>
+    /^[A-Za-z0-9-]$/u.test(ch) ? ch : `_x${(ch.codePointAt(0) ?? 0).toString(16)}_`,
+  ).join("");
+  return encoded.length > 0 ? encoded : "_empty_";
 };
 
 const resolveMax = (values: ReadonlyArray<number>, provided: number | undefined): number => {
@@ -260,7 +263,7 @@ export const renderDitheredBarChart = (options: DitheredBarChartOptions): string
             const color = seriesVar(row.seriesIndex);
             const style = row.dither ?? options.dither ?? "lattice";
             const density = clampUnit(row.ditherDensity ?? DEFAULT_BAR_DITHER_DENSITY);
-            const patternId = `${safeSlug(options.id)}-pattern-${index}-${safeSlug(row.id)}`;
+            const patternId = `${encodeIdPart(options.id)}-pattern-${index}-${encodeIdPart(row.id)}`;
             patterns.push(svgDitherPattern({ style, id: patternId, density, ink: color }));
             const ditherAttrs = ditherDataAttrs({ style, density, ink: color });
             const hit =

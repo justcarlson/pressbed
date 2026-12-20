@@ -440,6 +440,22 @@ describe("Tier-1 dot-stem and dithered bar charts", () => {
         assert.notInclude(html, "javascript:");
         assert.notInclude(html, "<script");
         assert.notInclude(html, "onerror=");
+
+        const dotId = renderDitheredBarChart({
+          id: "chart.a",
+          title: "Dot",
+          rows: [{ id: "r1", label: "R1", value: 10, seriesIndex: 1 }],
+        });
+        const colonId = renderDitheredBarChart({
+          id: "chart:a",
+          title: "Colon",
+          rows: [{ id: "r1", label: "R1", value: 10, seriesIndex: 2 }],
+        });
+        const dotPat = /<pattern id="([^"]+)"/u.exec(dotId)?.[1];
+        const colonPat = /<pattern id="([^"]+)"/u.exec(colonId)?.[1];
+        assert.isDefined(dotPat);
+        assert.isDefined(colonPat);
+        assert.notStrictEqual(dotPat, colonPat);
       }),
   );
 

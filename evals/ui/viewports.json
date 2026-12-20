@@ -1,0 +1,74 @@
+[
+  {
+    "id": "desktop",
+    "width": 1440,
+    "height": 900,
+    "hasTouch": false,
+    "isMobile": false,
+    "platform": "MacIntel"
+  },
+  {
+    "id": "laptop",
+    "width": 1280,
+    "height": 800,
+    "hasTouch": false,
+    "isMobile": false,
+    "platform": "MacIntel"
+  },
+  {
+    "id": "tablet",
+    "width": 768,
+    "height": 1024,
+    "hasTouch": true,
+    "isMobile": false,
+    "platform": "iPad"
+  },
+  {
+    "id": "unfolded-landscape",
+    "width": 951,
+    "height": 585,
+    "hasTouch": true,
+    "isMobile": true,
+    "platform": "iPhone"
+  },
+  {
+    "id": "unfolded-portrait",
+    "width": 669,
+    "height": 867,
+    "hasTouch": true,
+    "isMobile": true,
+    "platform": "iPhone"
+  },
+  {
+    "id": "folded-landscape",
+    "width": 594,
+    "height": 368,
+    "hasTouch": true,
+    "isMobile": true,
+    "platform": "iPhone"
+  },
+  {
+    "id": "mobile",
+    "width": 390,
+    "height": 844,
+    "hasTouch": true,
+    "isMobile": true,
+    "platform": "iPhone"
+  },
+  {
+    "id": "folded-portrait",
+    "width": 382,
+    "height": 580,
+    "hasTouch": true,
+    "isMobile": true,
+    "platform": "iPhone"
+  },
+  {
+    "id": "compact",
+    "width": 360,
+    "height": 780,
+    "hasTouch": true,
+    "isMobile": true,
+    "platform": "iPhone"
+  }
+]

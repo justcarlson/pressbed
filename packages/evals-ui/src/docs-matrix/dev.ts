@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+/**
+ * The published-document eval matrix. It renders every baseline document fixture in headless
+ * Chromium over the 9 canonical viewports and 2 themes, runs the deterministic checks, writes
+ * `docs-matrix-report.json` and prints one JSON summary line. It exits 1 on any failed check.
+ *
+ *   node packages/evals-ui/src/docs-matrix/dev.ts [--out <dir>] [--filter a,b]
+ */
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
+import { Effect, Schema } from "effect";
+import { join, resolve } from "node:path";
+import { describe, writeText } from "../files.ts";
+import { runDocsMatrix } from "./measure.ts";
+import { DocAuditReportJson } from "./schema.ts";
+
+export class DocsMatrixDevError extends Schema.TaggedError<DocsMatrixDevError>()(
+  "DocsMatrixDevError",
+  { message: Schema.String },
+) {}
+
+export interface DevArgs {
+  readonly out: string;
+  readonly filter: string | undefined;
+}
+
+export const parseDevArgs = (
+  argv: ReadonlyArray<string>,
+): Effect.Effect<DevArgs, DocsMatrixDevError> =>
+  Effect.gen(function* () {
+    const values = new Map<string, string>();
+    const flags = new Set(["--out", "--filter"]);
+    for (let index = 0; index < argv.length; index += 1) {
+      const arg = argv[index] ?? "";
+      if (arg === "--json") {
+        continue;
+      }
+      if (!flags.has(arg)) {
+        return yield* new DocsMatrixDevError({ message: `Unknown argument: ${arg}` });
+      }
+      const value = argv[(index += 1)];
+      if (value === undefined) {
+        return yield* new DocsMatrixDevError({ message: `${arg} needs a value.` });
+      }
+      values.set(arg, value);
+    }
+    const outValue = values.get("--out");
+    return {
+      out: resolve(outValue ?? "/tmp/docs-matrix"),
+      filter: values.get("--filter"),
+    };
+  });
+
+const encodeReport = Schema.encodeSync(DocAuditReportJson);
+
+export const program = (argv: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const args = yield* parseDevArgs(argv);
+    const report = yield* runDocsMatrix({ filter: args.filter }).pipe(
+      Effect.mapError((failure) => new DocsMatrixDevError({ message: failure.message })),
+    );
+    const target = join(args.out, "docs-matrix-report.json");
+    yield* writeText(target, `${encodeReport(report)}\n`).pipe(
+      Effect.mapError((failure) => new DocsMatrixDevError({ message: failure.message })),
+    );
+    const failures = report.results.filter((result) => !result.pass).slice(0, 20);
+    const summary = {
+      out: target,
+      fixtures: report.fixtures,
+      viewports: report.viewports,
+      themes: report.themes,
+      summary: report.summary,
+      failures,
+    };
+    process.stdout.write(`${JSON.stringify(summary)}\n`);
+    if (report.summary.failed > 0) {
+      process.exitCode = 1;
+    }
+  });
+
+if (import.meta.main) {
+  NodeRuntime.runMain(
+    program(process.argv.slice(2)).pipe(
+      Effect.catch((failure: DocsMatrixDevError) =>
+        Effect.sync(() => {
+          process.stderr.write(`${describe(failure)}\n`);
+          process.exitCode = 1;
+        }),
+      ),
+      Effect.provide(NodeServices.layer),
+    ),
+    { disableErrorReporting: true },
+  );
+}

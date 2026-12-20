@@ -11,7 +11,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import type { Page } from "playwright-core";
-import { describe } from "../files.ts";
+import { describe, loadViewportsSync } from "../files.ts";
 import type { GalleryAuditServer } from "./server.ts";
 
 export class GalleryAuditError extends Schema.TaggedError<GalleryAuditError>()(
@@ -26,17 +26,12 @@ export interface Viewport {
   readonly touch: boolean;
 }
 
-export const VIEWPORTS: ReadonlyArray<Viewport> = [
-  { id: "360x800", width: 360, height: 800, touch: true },
-  { id: "382x580", width: 382, height: 580, touch: true },
-  { id: "390x844", width: 390, height: 844, touch: true },
-  { id: "594x368", width: 594, height: 368, touch: true },
-  { id: "669x867", width: 669, height: 867, touch: true },
-  { id: "768x1024", width: 768, height: 1024, touch: true },
-  { id: "951x900", width: 951, height: 900, touch: false },
-  { id: "1280x800", width: 1280, height: 800, touch: false },
-  { id: "1440x900", width: 1440, height: 900, touch: false },
-];
+export const VIEWPORTS: ReadonlyArray<Viewport> = loadViewportsSync().map((viewport) => ({
+  id: viewport.id,
+  width: viewport.width,
+  height: viewport.height,
+  touch: viewport.hasTouch,
+}));
 
 export const THEMES = ["light", "dark"] as const;
 export type ThemeName = (typeof THEMES)[number];

@@ -5,7 +5,7 @@
  * The scan is text based. It first removes the Pressbed UI style block, so the bundled CSS
  * never trips a check.
  */
-import { Option } from "effect";
+import { Option, Predicate } from "effect";
 import { CSS_TOKEN_RE, isOptedIn, Parser, stripStamp } from "./bundler.ts";
 import { getCloseMatches } from "./difflib.ts";
 import type { Attrs } from "./html-parser.ts";
@@ -66,7 +66,6 @@ const BOTTOM_ZERO_RE = pyRegex(
 );
 const SVG_RE = pyRegex(R`<svg\b([^>]*)>(.*?)</svg\s*>`, "gsi");
 const SHAPE_RE = pyRegex(R`<(?:rect|circle|ellipse|path|line|polyline|polygon)\b`, "gi");
-const GENERATED_RE = pyRegex(R`<meta\b[^>]*\bname\s*=\s*["']?(?:pressbed|tailplan)-theme\b`, "i");
 const LINK_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "i");
 const LINK_ALL_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "gi");
 const SYMBOL_RE = pyRegex(R`<(?:symbol|use)\b`, "i");
@@ -177,7 +176,7 @@ const checkBreakpoints = (text: string, issues: Array<LintIssue>): void => {
           issue(
             "ui-breakpoint",
             "A media query uses 600px or 640px. Folded iPhone screens are 594px wide.",
-            "Use 560px, 700px, or 900px.",
+            "Use 480px, 700px, or 1024px (or a @container query).",
             lineOf(text, offset + (match.index ?? 0)),
           ),
         );
@@ -322,12 +321,119 @@ const blankComments = (source: string): string => {
   return parts.join("");
 };
 
+interface StyleSpan {
+  readonly begin: number;
+  readonly contentStart: number;
+  readonly contentEnd: number;
+  readonly end: number;
+  readonly attrs: ReadonlyMap<string, string>;
+  readonly inHead: boolean;
+}
+
+type OpenStyle = Omit<StyleSpan, "contentEnd" | "end">;
+
+/** Find every style block and whether it sits in head. */
+class StyleFinder extends Parser {
+  readonly styles: Array<StyleSpan> = [];
+  themeMetaInHead = false;
+  private inHead = false;
+  private open: OpenStyle | undefined = undefined;
+  private readonly source: string;
+
+  constructor(source: string) {
+    super();
+    this.source = source;
+  }
+
+  protected override start(tag: string, attrs: ReadonlyMap<string, string>, closed: boolean): void {
+    if (tag === "head") {
+      this.inHead = true;
+      return;
+    }
+    if (tag === "meta" && this.inHead) {
+      const name = pyStrip(attrs.get("name") ?? "").toLowerCase();
+      if (name === "pressbed-theme" || name === "tailplan-theme") this.themeMetaInHead = true;
+      return;
+    }
+    if (tag !== "style") return;
+    const begin = this.tokenStart;
+    const contentStart = this.afterTag();
+    if (closed) {
+      this.styles.push({
+        begin,
+        contentStart,
+        contentEnd: contentStart,
+        end: contentStart,
+        attrs,
+        inHead: this.inHead,
+      });
+    } else {
+      this.open = { begin, contentStart, attrs, inHead: this.inHead };
+    }
+  }
+
+  protected override end(tag: string): void {
+    if (tag === "head") {
+      this.inHead = false;
+      return;
+    }
+    if (tag === "style" && Predicate.isNotUndefined(this.open)) {
+      const open = this.open;
+      this.open = undefined;
+      const close = this.source.indexOf(">", this.tokenStart);
+      this.styles.push({
+        ...open,
+        contentEnd: this.tokenStart,
+        end: close < 0 ? this.source.length : close + 1,
+      });
+    }
+  }
+
+  finish(): void {
+    if (Predicate.isNotUndefined(this.open)) {
+      const open = this.open;
+      this.open = undefined;
+      this.styles.push({
+        ...open,
+        contentEnd: this.source.length,
+        end: this.source.length,
+      });
+    }
+  }
+}
+
+/** Blank generated theme styles only. Newlines stay, so line numbers remain exact. */
+const blankGeneratedStyles = (text: string): string => {
+  const finder = new StyleFinder(text);
+  finder.parse(text);
+  finder.finish();
+  const skip = new Set<StyleSpan>();
+  for (const style of finder.styles) {
+    if (style.attrs.has("data-pressbed-theme") || style.attrs.has("data-tailplan-theme"))
+      skip.add(style);
+  }
+  const firstHead = finder.styles.find((style) => style.inHead);
+  if (Predicate.isNotUndefined(firstHead) && finder.themeMetaInHead) {
+    const css = pyStrip(text.slice(firstHead.contentStart, firstHead.contentEnd));
+    if (css.startsWith("@layer tp.reset") || css.startsWith(":root { color-scheme:"))
+      skip.add(firstHead);
+  }
+  if (skip.size === 0) return text;
+  const parts: Array<string> = [];
+  let at = 0;
+  for (const style of finder.styles) {
+    if (!skip.has(style)) continue;
+    parts.push(text.slice(at, style.begin), blank(text.slice(style.begin, style.end)));
+    at = style.end;
+  }
+  parts.push(text.slice(at));
+  return parts.join("");
+};
+
 /** Return the warnings for one page. */
 export const lint = (html: string): ReadonlyArray<LintIssue> => {
   const source = stripStamp(html);
-  // Pages that Pressbed renders from Markdown carry their own checked CSS.
-  if (GENERATED_RE.test(source)) return [];
-  const text = blankComments(source);
+  const text = blankComments(blankGeneratedStyles(source));
   const optedIn = isOptedIn(source);
   const issues: Array<LintIssue> = [];
   if (optedIn) checkSlots(text, issues);

@@ -1,0 +1,351 @@
+/**
+ * Measure each published-document fixture in headless Chromium across the canonical viewports and
+ * themes. Each fixture is loaded with `setContent`, so no server is needed; HTTP(S) requests are
+ * aborted and failed requests fail the console-clean check.
+ */
+import { Effect, Schema } from "effect";
+import { chromium } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
+import { findChromium } from "../artifacts-v1/audit.ts";
+import { describe, loadViewportsSync } from "../files.ts";
+import type { CanonicalViewportType, ThemeIdType } from "../schema.ts";
+import { runDocChecks, summarizeDocResults } from "./checks.ts";
+import type { DocPageLog, DocPageMeasure } from "./checks.ts";
+import { BASELINE_DOC_FIXTURES } from "./fixtures.ts";
+import { decodeDocAuditReport } from "./schema.ts";
+import type { DocCheckResultType, DocAuditReportType, DocFixtureType } from "./schema.ts";
+
+export class DocsMatrixError extends Schema.TaggedError<DocsMatrixError>()("DocsMatrixError", {
+  message: Schema.String,
+}) {}
+
+const CONCURRENCY = 4;
+const THEMES: ReadonlyArray<ThemeIdType> = ["light", "dark"];
+
+interface CollectArgs {
+  readonly theme: string;
+}
+
+/** Runs in the page. Keep it free of any outside reference and of imports. */
+const collect = (args: CollectArgs): DocPageMeasure => {
+  const visible = (el: Element): boolean => {
+    const style = getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    return (
+      style.display !== "none" &&
+      style.visibility !== "hidden" &&
+      Number(style.opacity) > 0 &&
+      rect.width >= 2 &&
+      rect.height >= 2
+    );
+  };
+  const label = (el: Element): string =>
+    (el.getAttribute("aria-label") ?? el.textContent ?? el.getAttribute("name") ?? el.tagName)
+      .replace(/\s+/g, " ")
+      .trim();
+  const probeCanvas = document.createElement("canvas");
+  probeCanvas.width = 1;
+  probeCanvas.height = 1;
+  const probeCtx = probeCanvas.getContext("2d", { willReadFrequently: true });
+  const channels = (color: string): [number, number, number, number] => {
+    const match = /rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?/.exec(
+      color,
+    );
+    if (match !== null) {
+      const alpha =
+        match[4] === undefined
+          ? 1
+          : match[4].endsWith("%")
+            ? Number.parseFloat(match[4]) / 100
+            : Number(match[4]);
+      return [Number(match[1]), Number(match[2]), Number(match[3]), alpha];
+    }
+    if (probeCtx === null || color === "" || color === "transparent") {
+      return [0, 0, 0, 0];
+    }
+    probeCtx.clearRect(0, 0, 1, 1);
+    probeCtx.fillStyle = "rgba(0, 0, 0, 0)";
+    probeCtx.fillStyle = color;
+    probeCtx.fillRect(0, 0, 1, 1);
+    const data = probeCtx.getImageData(0, 0, 1, 1).data;
+    return [data[0] ?? 0, data[1] ?? 0, data[2] ?? 0, (data[3] ?? 0) / 255];
+  };
+  const toRgbString = (color: [number, number, number, number]): string =>
+    color[3] >= 0.999
+      ? `rgb(${Math.round(color[0])}, ${Math.round(color[1])}, ${Math.round(color[2])})`
+      : `rgba(${Math.round(color[0])}, ${Math.round(color[1])}, ${Math.round(color[2])}, ${
+          Math.round(color[3] * 1000) / 1000
+        })`;
+  const backdrop = (el: Element): string | null => {
+    const stack: Array<[number, number, number, number]> = [];
+    for (let node: Element | null = el; node !== null; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.backgroundImage !== "none") {
+        return null;
+      }
+      const color = channels(style.backgroundColor);
+      if (color[3] > 0) {
+        stack.push(color);
+      }
+      if (color[3] >= 1) {
+        break;
+      }
+    }
+    let [r, g, b] = [255, 255, 255];
+    for (const [cr, cg, cb, ca] of stack.reverse()) {
+      r = cr * ca + r * (1 - ca);
+      g = cg * ca + g * (1 - ca);
+      b = cb * ca + b * (1 - ca);
+    }
+    return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+  };
+
+  const contrastSelector =
+    "h1, h2, h3, p, a, dt, dd, li, th, td, button, summary, figcaption, code";
+  const contrast: Array<DocPageMeasure["contrast"][number]> = [];
+  const seen = new Set<string>();
+  for (const el of document.querySelectorAll(contrastSelector)) {
+    if (contrast.length >= 400) {
+      break;
+    }
+    if (!visible(el) || el.closest("[hidden], [aria-hidden='true']") !== null) {
+      continue;
+    }
+    const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (text === "") {
+      continue;
+    }
+    const background = backdrop(el);
+    if (background === null) {
+      continue;
+    }
+    const style = getComputedStyle(el);
+    const fontPx = Number.parseFloat(style.fontSize) || 14;
+    const bold = Number.parseInt(style.fontWeight, 10) >= 700 || style.fontWeight === "bold";
+    const fg = toRgbString(channels(style.color));
+    const key = `${fg}|${background}|${fontPx}|${bold}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    contrast.push({ text, fg, bg: background, fontPx, bold });
+  }
+
+  const targetSelector = 'a[href], button, summary, input, select, textarea, [role="button"]';
+  const touchTargets = [...document.querySelectorAll(targetSelector)].filter(visible).map((el) => {
+    const rect = el.getBoundingClientRect();
+    return { label: label(el), width: rect.width, height: rect.height };
+  });
+
+  const metas = [...document.querySelectorAll('meta[name="theme-color"]')];
+  const themeMeta =
+    metas.find((meta) => {
+      const media = meta.getAttribute("media") ?? "";
+      return media.toLowerCase().includes(args.theme.toLowerCase());
+    }) ??
+    metas.find((meta) => {
+      const media = meta.getAttribute("media");
+      return media === null || media === "" || window.matchMedia(media).matches;
+    }) ??
+    metas[0] ??
+    null;
+
+  const htmlBackground = toRgbString(
+    channels(getComputedStyle(document.documentElement).backgroundColor),
+  );
+  const bodyBackground = toRgbString(channels(getComputedStyle(document.body).backgroundColor));
+
+  const bottomPadding = (el: Element | null): number =>
+    el === null ? 0 : Number.parseFloat(getComputedStyle(el).paddingBottom) || 0;
+  let safeBottomPx = bottomPadding(document.body);
+  for (const main of document.querySelectorAll('main, [role="main"]')) {
+    safeBottomPx = Math.max(safeBottomPx, bottomPadding(main));
+  }
+
+  return {
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+    scrollWidth: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+    clientWidth: document.documentElement.clientWidth,
+    htmlBackground,
+    bodyBackground,
+    themeColorMeta: themeMeta?.getAttribute("content") ?? null,
+    safeBottomPx,
+    contrast,
+    touchTargets,
+  };
+};
+
+export const measureDocPage = (page: Page, theme: ThemeIdType): Promise<DocPageMeasure> =>
+  page.evaluate(collect, { theme });
+
+export interface DocsMatrixOptions {
+  readonly fixtures?: ReadonlyArray<DocFixtureType> | undefined;
+  readonly viewports?: ReadonlyArray<CanonicalViewportType> | undefined;
+  readonly themes?: ReadonlyArray<ThemeIdType> | undefined;
+  readonly filter?: string | undefined;
+  readonly concurrency?: number | undefined;
+  readonly runId?: string | undefined;
+  readonly generatedAt?: string | undefined;
+}
+
+interface DocsJob {
+  readonly fixture: DocFixtureType;
+  readonly viewport: CanonicalViewportType;
+  readonly theme: ThemeIdType;
+}
+
+const cellKey = (job: DocsJob): string =>
+  `${job.fixture.id}/${job.fixture.pack}/${job.fixture.archetype}/${job.fixture.kind}/${job.viewport.id}/${job.theme}`;
+
+const matchesFilter = (filter: string | undefined, key: string): boolean => {
+  if (filter === undefined || filter.trim() === "") {
+    return true;
+  }
+  const parts = filter
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part !== "");
+  return parts.length === 0 || parts.some((part) => key.includes(part));
+};
+
+const planJobs = (options: DocsMatrixOptions): ReadonlyArray<DocsJob> => {
+  const fixtures = options.fixtures ?? BASELINE_DOC_FIXTURES;
+  const viewports = options.viewports ?? loadViewportsSync();
+  const themes = options.themes ?? THEMES;
+  const jobs: Array<DocsJob> = [];
+  for (const fixture of fixtures) {
+    for (const viewport of viewports) {
+      for (const theme of themes) {
+        const job: DocsJob = { fixture, viewport, theme };
+        if (matchesFilter(options.filter, cellKey(job))) {
+          jobs.push(job);
+        }
+      }
+    }
+  }
+  return jobs;
+};
+
+const attempt = <A>(labelText: string, run: () => Promise<A>): Effect.Effect<A, DocsMatrixError> =>
+  Effect.tryPromise({
+    try: run,
+    catch: (cause) => new DocsMatrixError({ message: `${labelText}: ${describe(cause)}` }),
+  });
+
+const runCell = (
+  browser: Browser,
+  job: DocsJob,
+): Effect.Effect<ReadonlyArray<DocCheckResultType>, DocsMatrixError> => {
+  const cell = `${job.fixture.id}/${job.viewport.id}/${job.theme}`;
+  return Effect.acquireUseRelease(
+    attempt(`${cell}: new context`, () =>
+      browser.newContext({
+        viewport: { width: job.viewport.width, height: job.viewport.height },
+        hasTouch: job.viewport.hasTouch,
+        isMobile: job.viewport.isMobile,
+        colorScheme: job.theme,
+        deviceScaleFactor: 1,
+        reducedMotion: "reduce",
+      }),
+    ),
+    (context) =>
+      Effect.gen(function* () {
+        const page = yield* attempt(`${cell}: new page`, () => context.newPage());
+        const log: {
+          consoleErrors: Array<string>;
+          pageErrors: Array<string>;
+          requestErrors: Array<string>;
+        } = { consoleErrors: [], pageErrors: [], requestErrors: [] };
+        page.on("console", (message) => {
+          if (message.type() === "error") {
+            log.consoleErrors.push(message.text());
+          }
+        });
+        page.on("pageerror", (problem) => {
+          log.pageErrors.push(describe(problem));
+        });
+        page.on("requestfailed", (request) => {
+          log.requestErrors.push(`${request.url()} ${request.failure()?.errorText ?? ""}`.trim());
+        });
+        yield* attempt(`${cell}: route`, () =>
+          page.route("**/*", (route) => {
+            const url = route.request().url();
+            return url.startsWith("http://") || url.startsWith("https://")
+              ? route.abort()
+              : route.continue();
+          }),
+        );
+        yield* attempt(`${cell}: set content`, () =>
+          page.setContent(job.fixture.html, { waitUntil: "load" }),
+        );
+        yield* attempt(`${cell}: fonts`, () =>
+          page.evaluate(() => document.fonts.ready.then(() => undefined)),
+        );
+        const measure = yield* attempt(`${cell}: measure`, () => measureDocPage(page, job.theme));
+        const pageLog: DocPageLog = log;
+        return runDocChecks(
+          {
+            fixture: job.fixture.id,
+            pack: job.fixture.pack,
+            archetype: job.fixture.archetype,
+            viewport: job.viewport,
+            theme: job.theme,
+          },
+          measure,
+          pageLog,
+        );
+      }),
+    (context) => Effect.promise(() => context.close()).pipe(Effect.catchCause(() => Effect.void)),
+  );
+};
+
+const uniqueBy = <A, B>(items: ReadonlyArray<A>, key: (item: A) => B): Array<A> => {
+  const seen = new Set<B>();
+  const result: Array<A> = [];
+  for (const item of items) {
+    const value = key(item);
+    if (!seen.has(value)) {
+      seen.add(value);
+      result.push(item);
+    }
+  }
+  return result;
+};
+
+export const runDocsMatrix = (
+  options: DocsMatrixOptions = {},
+): Effect.Effect<DocAuditReportType, DocsMatrixError> =>
+  Effect.gen(function* () {
+    const jobs = planJobs(options);
+    if (jobs.length === 0) {
+      return yield* new DocsMatrixError({ message: "The filter matches no document matrix cell." });
+    }
+    const results = yield* Effect.acquireUseRelease(
+      attempt("launch chromium", () =>
+        chromium.launch({
+          executablePath: findChromium(),
+          args: ["--no-sandbox"],
+          headless: true,
+        }),
+      ),
+      (browser) =>
+        Effect.forEach(jobs, (job) => runCell(browser, job), {
+          concurrency: options.concurrency ?? CONCURRENCY,
+        }).pipe(Effect.map((cells) => cells.flat())),
+      (browser) => Effect.promise(() => browser.close()).pipe(Effect.catchCause(() => Effect.void)),
+    );
+    const report = {
+      runId: options.runId ?? `docs-matrix-${Date.now()}`,
+      generatedAt: options.generatedAt ?? new Date().toISOString(),
+      fixtures: uniqueBy(jobs, (job) => job.fixture.id).map((job) => job.fixture.id),
+      viewports: uniqueBy(jobs, (job) => job.viewport.id).map((job) => job.viewport.id),
+      themes: uniqueBy(jobs, (job) => job.theme).map((job) => job.theme),
+      results,
+      summary: summarizeDocResults(results),
+    };
+    return yield* decodeDocAuditReport(report).pipe(
+      Effect.mapError(
+        (cause) => new DocsMatrixError({ message: `Invalid report: ${describe(cause)}` }),
+      ),
+    );
+  });

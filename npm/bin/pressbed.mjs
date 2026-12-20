@@ -52476,7 +52476,33 @@ var Composer = class {
     const sel = ctx2 === ROOT ? void 0 : `${attrSelector(ctx2[0], ctx2[1])}:not(:root)`;
     return [kind, ident, pinned, sel];
   }
+  hostAliasRule() {
+    const [kind, ident] = this.ctx(ROOT);
+    const style = contextStyle(kind, ident);
+    return rule(":where(body)", [
+      "--heading:var(--foreground)",
+      "--text:var(--foreground)",
+      "--surface:var(--muted)",
+      "--code-background:var(--muted)",
+      "--code-foreground:var(--foreground)",
+      "--border-subtle:color-mix(in oklab,var(--border) 50%,var(--background))",
+      "--border-strong:var(--border)",
+      "--primary-ink:var(--primary)",
+      "--primary-edge:var(--primary)",
+      "--accent-surface:color-mix(in oklab,var(--background) 88%,var(--accent))",
+      "--accent-border:color-mix(in oklab,var(--border) 60%,var(--accent))",
+      "--destructive-surface:color-mix(in oklab,var(--background) 88%,var(--destructive))",
+      "--warning:var(--chart-4,var(--primary))",
+      "--warning-surface:color-mix(in oklab,var(--background) 88%,var(--warning))",
+      "--success:var(--chart-2,var(--primary))",
+      "--success-surface:color-mix(in oklab,var(--background) 88%,var(--success))",
+      "--info:var(--chart-1,var(--primary))",
+      "--info-surface:color-mix(in oklab,var(--background) 88%,var(--info))",
+      `--line:${style.line}`
+    ]);
+  }
   contextRule(ctx2) {
+    if (ctx2 === ROOT && this.target === "t3-embed") return this.hostAliasRule();
     const [kind, ident, pinned] = this.ctx(ctx2);
     const accent = ctx2 === ROOT ? this.rootAccent : void 0;
     const viz = ctx2 === ROOT ? this.rootViz : void 0;
@@ -52588,7 +52614,7 @@ var Composer = class {
   }
   hoverRule() {
     const selectors = [
-      ":root",
+      this.target === "t3-embed" ? ":where(body)" : ":root",
       ...["theme", "surface", "accent", "seed", "hue", "contrast"].filter((k) => this.f.attrKinds.has(k)).map((k) => `[data-ui-${k}]`)
     ];
     if (this.hasEnvelope()) selectors.push(HUE_VAR_SEL);
@@ -52935,7 +52961,6 @@ var BOTTOM_ZERO_RE = pyRegex(
 );
 var SVG_RE = pyRegex(R`<svg\b([^>]*)>(.*?)</svg\s*>`, "gsi");
 var SHAPE_RE = pyRegex(R`<(?:rect|circle|ellipse|path|line|polyline|polygon)\b`, "gi");
-var GENERATED_RE = pyRegex(R`<meta\b[^>]*\bname\s*=\s*["']?(?:pressbed|tailplan)-theme\b`, "i");
 var LINK_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "i");
 var LINK_ALL_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "gi");
 var SYMBOL_RE = pyRegex(R`<(?:symbol|use)\b`, "i");
@@ -53012,7 +53037,7 @@ var checkBreakpoints = (text3, issues) => {
           issue(
             "ui-breakpoint",
             "A media query uses 600px or 640px. Folded iPhone screens are 594px wide.",
-            "Use 560px, 700px, or 900px.",
+            "Use 480px, 700px, or 1024px (or a @container query).",
             lineOf(text3, offset + (match10.index ?? 0))
           )
         );
@@ -53145,10 +53170,99 @@ var blankComments = (source) => {
   parts2.push(text3.slice(at2));
   return parts2.join("");
 };
+var StyleFinder = class extends Parser2 {
+  styles = [];
+  themeMetaInHead = false;
+  inHead = false;
+  open = void 0;
+  source;
+  constructor(source) {
+    super();
+    this.source = source;
+  }
+  start(tag2, attrs, closed) {
+    if (tag2 === "head") {
+      this.inHead = true;
+      return;
+    }
+    if (tag2 === "meta" && this.inHead) {
+      const name = pyStrip(attrs.get("name") ?? "").toLowerCase();
+      if (name === "pressbed-theme" || name === "tailplan-theme") this.themeMetaInHead = true;
+      return;
+    }
+    if (tag2 !== "style") return;
+    const begin = this.tokenStart;
+    const contentStart = this.afterTag();
+    if (closed) {
+      this.styles.push({
+        begin,
+        contentStart,
+        contentEnd: contentStart,
+        end: contentStart,
+        attrs,
+        inHead: this.inHead
+      });
+    } else {
+      this.open = { begin, contentStart, attrs, inHead: this.inHead };
+    }
+  }
+  end(tag2) {
+    if (tag2 === "head") {
+      this.inHead = false;
+      return;
+    }
+    if (tag2 === "style" && Predicate_exports.isNotUndefined(this.open)) {
+      const open3 = this.open;
+      this.open = void 0;
+      const close3 = this.source.indexOf(">", this.tokenStart);
+      this.styles.push({
+        ...open3,
+        contentEnd: this.tokenStart,
+        end: close3 < 0 ? this.source.length : close3 + 1
+      });
+    }
+  }
+  finish() {
+    if (Predicate_exports.isNotUndefined(this.open)) {
+      const open3 = this.open;
+      this.open = void 0;
+      this.styles.push({
+        ...open3,
+        contentEnd: this.source.length,
+        end: this.source.length
+      });
+    }
+  }
+};
+var blankGeneratedStyles = (text3) => {
+  const finder = new StyleFinder(text3);
+  finder.parse(text3);
+  finder.finish();
+  const skip = /* @__PURE__ */ new Set();
+  for (const style of finder.styles) {
+    if (style.attrs.has("data-pressbed-theme") || style.attrs.has("data-tailplan-theme"))
+      skip.add(style);
+  }
+  const firstHead = finder.styles.find((style) => style.inHead);
+  if (Predicate_exports.isNotUndefined(firstHead) && finder.themeMetaInHead) {
+    const css = pyStrip(text3.slice(firstHead.contentStart, firstHead.contentEnd));
+    if (css.startsWith("@layer tp.reset") || css.startsWith(":root { color-scheme:"))
+      skip.add(firstHead);
+  }
+  if (skip.size === 0) return text3;
+  const parts2 = [];
+  let at2 = 0;
+  for (const style of finder.styles) {
+    if (!skip.has(style)) continue;
+    parts2.push(text3.slice(at2, style.begin), blank(text3.slice(style.begin, style.end)));
+    at2 = style.end;
+  }
+  parts2.push(text3.slice(at2));
+  return parts2.join("");
+};
 var lint = (html) => {
   const source = stripStamp(html);
-  if (GENERATED_RE.test(source)) return [];
-  const text3 = blankComments(source);
+  const text3 = blankComments(blankGeneratedStyles(source));
   const optedIn = isOptedIn(source);
   const issues = [];
   if (optedIn) checkSlots(text3, issues);

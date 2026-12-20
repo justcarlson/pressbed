@@ -62,7 +62,7 @@
         {
           "code": "ui-breakpoint",
           "message": "A media query uses 600px or 640px. Folded iPhone screens are 594px wide.",
-          "fix": "Use 560px, 700px, or 900px.",
+          "fix": "Use 480px, 700px, or 1024px (or a @container query).",
           "line": 1
         },
         {

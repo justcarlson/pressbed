@@ -218,7 +218,8 @@ Use `pressbed site put` instead when a folder includes CSS, JS, images, or other
    Replace `<stream>` with the project or topic name.
 7. Copy the `URL:` value from the output. It uses `/d/ID/share` when available; in JSON output prefer `shareUrl` and fall back to `publicUrl`.
 8. Verify the URL with `curl -fsS` from a device that can reach the server.
-9. For custom HTML or layout changes, verify at 390px, 768px, and 1280px, plus folded iPhone viewports (382x580 portrait, 594x368 landscape).
+9. For custom HTML or layout changes, verify at the 9 canonical viewports in light and dark modes.
+   Test 1440x900, 1280x800, 768x1024, 951x585, 669x867, 594x368, 390x844, 382x580, and 360x780.
 10. Return the URL, a short description, and the repository path if step 4 created a durable file.
 
 Always return a Pressbed URL when the user asks for a Pressbed page.
@@ -315,10 +316,60 @@ pressbed upload notes.md --new --theme flexoki-light --typography all-sans
 pressbed upload report.md --new --theme auto --document-type technical
 ```
 
-Omitted theme options select automatically with `warm-editorial` as fallback.
-Types `plan`, `report`, and `essay` select `warm-editorial`; `notes` selects `flexoki-light`; `technical` selects `tokyo-night`; `reference` selects `solarized-light`.
+### Design packs
+
+Pressbed defines four visual identity packs.
+Each pack sets typography, spacing, canvas, and chart colors.
+
+| Pack | Ground | Accent | Type | Charts |
+| --- | --- | --- | --- | --- |
+| `Press` | Newsprint | Oxblood | Newsreader serif | Tol Muted |
+| `Grid` | Pure white | Cobalt | Plus Jakarta Sans | Okabe-Ito |
+| `Studio` | Limestone bone (`#F3F0EA`) | Verdigris (`#1F6E66`) | Fraunces serif | Tol Muted |
+| `Index` | Cool concrete (`#F1F2F0`) | Braun vermilion (`#D9480F`) | Light Geist and IBM Plex Mono | Index palette |
+
+Studio pairs limestone bone with weathered slate (`#1F2428`) for ink.
+Index pairs cool concrete with carbon ink (`#121212`).
+Every pack ships light and dark palettes, and brands can override colors through Pigment.
+`warm-editorial` remains available only as a non-default compatibility preset on explicit request.
+Omitted theme options select automatically during the multi-pack rollout.
+Current CLI theme commands and options still work while the multi-pack rollout proceeds.
 An explicit `--theme ID` overrides automatic selection.
 Layouts are `reading` (default) and `brief` (`--layout ID`). Color mode is `--mode auto|light|dark`.
+
+### Archetypes and pairings
+
+Six archetypes define document structure.
+Each supports two packs: a default and an alternative.
+
+| Archetype | Structure | Default pack | Alternative pack |
+| --- | --- | --- | --- |
+| `Article` | Title, opening paragraph, and reading column | `Press` | `Studio` |
+| `Decision` | Recommendation with reasons beside it | `Grid` | `Press` |
+| `Spec` | Controls, contents, and numbered steps | `Grid` | `Index` |
+| `Comparison` | Candidates aligned against shared criteria | `Grid` | `Studio` |
+| `Portfolio` | Lead specimen and annotated gallery | `Studio` | `Press` |
+| `Report` | Lead finding with supporting evidence | `Index` | `Press` |
+
+Target intent routing maps an upload's purpose to a pack and archetype:
+
+| Intent | Pack / archetype |
+| --- | --- |
+| document, essay | `Press` / `Article` |
+| notes | `Studio` / `Article` |
+| plan, proposal | `Grid` / `Decision` |
+| technical, spec, reference | `Grid` / `Spec` |
+| runbook | `Index` / `Spec` |
+| comparison | `Grid` / `Comparison` |
+| portfolio, brand | `Studio` / `Portfolio` |
+| report | `Index` / `Report` |
+| digest | `Press` / `Report` |
+| brief | `Press` / `Article` |
+
+Honor an explicit choice first, then a saved revision or series design.
+Otherwise use the declared intent.
+For unclassified uploads, use structural evidence and fall back to `Press` / `Article`.
+Expose `pack`, `archetype`, and `mode` in frontmatter once the rollout lands.
 
 Typography presets are `serif-sans` (default: serif headings, sans-serif body) and `all-sans` (all sans-serif).
 Do not interpret this preference as all-serif. Keep code monospace and use system font stacks without external fonts.
@@ -330,38 +381,41 @@ Arbitrary static HTML keeps its original styles; do not pass theme options with 
 
 ### Hand-written HTML defaults
 
-When writing custom HTML CSS, start from these tokens matching `serif-sans` and the warm editorial palette:
+Follow the Pure-Space Law for custom HTML and CSS.
+Cards are off by default: remove card wrappers, drop shadows, and boxed containers from ordinary content.
+Never use `border-left` accent strokes on panels, callouts, verdicts, or blockquotes, including pseudo-element strokes.
+Never use horizontal or vertical divider strokes between rows, columns, sections, or metrics.
+Build hierarchy through whitespace, the Law of Proximity, and typographic scale and weight contrast.
+Align columns on an invisible grid with 32-48px gutters and 48-72px section rhythm.
+Use one restrained focal accent. A quiet full-width band can mark a change of subject.
+Keep tables open and unshaded, and align figures by place value.
 
-```css
---serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
---sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
---mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-body { font: 16px/1.6 var(--sans); }
-h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.2; }
-h1 { font-size: clamp(30px, 7vw, 44px); }
-h2 { font-size: 22px; }  /* no underline rule under h2 */
-```
-
-- Never put Georgia first in the serif stack, and avoid bold (700) serif headings.
-- Put an optional dek under `h1` in `var(--serif)` at 19px muted. Put an optional 13px uppercase muted kicker (`letter-spacing: .06em`) above `h1`.
-- Use small rounded chips for metadata and a surface card for the summary; avoid bordered link boxes or heavy left rules.
-- Lead with a verdict or summary card, keep visible prose near 800 to 1,000 words, and place long specs or raw logs inside `<details>`.
+- Start from the chosen pack's typography, colors, and spacing instead of one fixed warm editorial stack.
+- Never put Georgia first in a serif stack, and avoid bold (700) serif headings.
+- Skip mandatory kicker, title, dek, chip row, and verdict card anatomy; let the content choose its opening.
+- Omit a recommendation, metric, or status row when the source lacks one.
+- Lead with the main point, keep visible prose focused, and place long specs or raw logs inside `<details>`.
 - Build architecture diagrams, flows, tier maps, and matrices in semantic HTML with CSS Grid or Flexbox, not static images or text-heavy `<svg>` blocks.
 - Keep diagram text selectable, wrap naturally, stack to one column on phones, and do not repeat diagram labels verbatim in adjacent prose.
 - Reserve inline `<svg>` for numeric charts and small icons or connectors. Size charts to container width and fit 360px phones. Keep ticks 44px apart, put units on the last tick only, and link marks to sources in a new tab with hover titles.
-- Include `<meta name="viewport" content="width=device-width, initial-scale=1">` (Pressbed warns if missing) and keep zero sideways scroll at 320px.
+- Include `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">` (Pressbed warns if missing) and keep zero sideways scroll at 320px.
+- Standardize on width breakpoints at `480px`, `700px`, and `1024px`. Add an orthogonal `max-height: 480px` query for short or folded-landscape screens.
+- Use `@container` queries for block responsiveness. Use `minmax(0, 1fr)` and `min-inline-size: 0` so long content can wrap.
+- Allow a sticky contents rail only on hover-capable screens at least 1024px wide and 481px high. Keep it in flow on folded screens.
+- Keep at least 44px touch targets on touch screens.
 - Set `html` background and `<meta name="theme-color">` to the page background, and add `padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px))` for floating URL pills.
-- Keep prose near 690px wide on desktop, let wide tables expand up to 1104px, and stack tables below 640px.
-- Verify at 390px, 768px, 1280px, 382x580 (folded portrait), and 594x368 (folded landscape).
+- Verify across the 9 canonical viewports in light and dark modes: 1440x900, 1280x800, 768x1024, 951x585, 669x867, 594x368, 390x844, 382x580, and 360x780.
 - Authenticated HTML drafts may run inline JavaScript (`type="module"` and `on*` handlers) inside an opaque sandbox.
 - The sandbox blocks external scripts, `fetch`, XHR, WebSocket, EventSource, browser storage, cookies, dialogs, workers, forms, and embeds.
 - Keep state in memory or `location.hash` and inline data in `<script type="application/json">`. Script-free drafts and Markdown pages stay under `script-src 'none'`.
+- `pressbed ui` static pages stay script-free unless they opt into `interactive=viz`.
 
 ## Pigment and the UI bundler
 
 Pigment is the color system inside Pressbed.
-Use Pressbed UI for pages that need cards, tables, and charts without hand-written CSS.
+Use Pressbed UI for pages that need tables, charts, and figures without hand-written CSS.
 Add `<meta name="pressbed-ui" content="1">` in `<head>` so the server bundles Pigment styles on upload (legacy `tailplan-ui` also works).
+As the multi-pack rollout lands, one head declaration selects the pack and archetype: `<meta name="pressbed-ui" content="1 pack=grid archetype=spec">`.
 Run the bundler offline for a standalone file:
 
 ```sh
@@ -370,7 +424,50 @@ pressbed ui bundle page.html -o page.bundled.html
 pressbed ui verify page.bundled.html
 ```
 
-Pressbed UI pages carry no scripts and no forms.
+Pressbed UI pages carry no scripts and no forms unless they opt into `interactive=viz`.
+
+### Paper -> Pressbed workflow
+
+Design and refine visual craft and art direction in Paper.
+Store final assets with `pressbed put` and publish finished documents with `pressbed upload` or `pressbed site put`.
+Keep final assets and finished documents in Pressbed as the durable source of truth.
+
+### Visualization tiers
+
+Choose the lightest renderer that fits the reader's task.
+Tier 1 (Read) uses native inline SVG and CSS with zero JavaScript.
+It works offline, in print, and without scripts.
+Reserve SVG for numeric charts, dot plots, and small connectors.
+Build diagrams, flows, and matrices in semantic HTML with CSS Grid or Flexbox.
+Keep ticks 44px apart, put the unit on the last tick only, and link marks to sources in a new tab with hover titles.
+Tier 2 (Explore) adds Observable Plot and selected D3 modules inline on `/d/`.
+The bundled page must fit within the 512 KiB uncompressed HTML cap.
+Use ECharts on `/s/` via `pressbed site put DIR --strict` for dense, linked views.
+Tier 3 (Orbit) adds Canvas2D interactive 3D scenes on `/d/`, such as the Bitcoin PQ proposals cube.
+Use Three.js and WebGL on `/s/` for meshes, lighting, and custom shaders.
+Inline one shared bundle on `/d/`; ship hashed local modules on `/s/` for larger builds.
+
+### Figure contract
+
+Use one dataset contract for every figure: `<figure data-slot="viz">` with inline JSON in `data-viz-data`.
+Generate a labeled SVG poster and an accessible table fallback from that dataset.
+Keep the poster until the first successful frame, and restore it in print or if WebGL fails.
+An Explore-mode gesture guard must preserve page scroll and pinch zoom.
+Capture orbit gestures and Ctrl/Meta-wheel zoom only in Explore mode.
+Provide keyboard selection, zoom, and reset with visible focus and an announced selection.
+Under reduced motion, start with the poster and turn off inertia and autoplay.
+Allow interactive figures only with `interactive=viz` in `<meta name="pressbed-ui">`.
+Keep `pressbed ui verify` strict for static pages.
+Allow schema-checked `application/json` data inside figures and one locally compiled runtime.
+Reject arbitrary scripts and inline handlers.
+
+### Dither materials
+
+Choose `data-dither="lattice|bayer4|bayer8|halftone"` for illustration, image duotone, or data fills.
+Use SVG patterns with the pack's ink, ground, and accent colors.
+Canvas2D tiles and WebGL shaders share the same 4x4 or 8x8 Bayer ranks.
+Threshold at `(rank + 0.5) / N^2` and set pitch in CSS pixels.
+Keep labels, focus rings, and selected marks clear of the texture.
 
 ## Briefs
 
@@ -399,7 +496,7 @@ Use `--layout brief` for a structured report on one source (video, podcast, talk
 3. Write Markdown with front matter, `## Section {at=M:SS topic=id}` headings, callouts, and a claim-check table with a `Verdict` column.
 4. Mark auto-caption timestamps as approximate in `note`. Never invent times, quotes, or verdicts; mark unfinished checks `Unverified`.
 5. Remove secrets, private hostnames, and personal data before publishing.
-6. Publish with `pressbed upload brief.md --new --layout brief` and check 390px, 382x580, and 594x368 in light and dark modes.
+6. Publish with `pressbed upload brief.md --new --layout brief` and verify the 9 canonical viewports in light and dark modes.
 
 ## Automatic link cards
 

@@ -1,12 +1,9 @@
 /**
  * The matrix of the dynamic-UI evaluator: which viewports, themes and surfaces it drives, and which
- * viewports each probe family runs on. The viewports come from `evals/ui/rubric.json`, so this
+ * viewports each probe family runs on. The viewports come from `evals/ui/viewports.json`, so this
  * evaluator, the button evaluator and the council measure the same nine devices.
  */
-import { Schema } from "effect";
-import { readFileSync } from "node:fs";
-import { RUBRIC_PATH } from "../files.ts";
-import { RubricJson } from "../schema.ts";
+import { loadViewportsSync } from "../files.ts";
 
 export interface ViewportSpec {
   readonly id: string;
@@ -20,9 +17,9 @@ export interface ViewportSpec {
 export const THEMES = ["dark", "light"] as const;
 export type Theme = (typeof THEMES)[number];
 
-const rubric = Schema.decodeUnknownSync(RubricJson)(readFileSync(RUBRIC_PATH, "utf8"));
+const viewports = loadViewportsSync();
 
-export const DYNAMIC_VIEWPORTS: ReadonlyArray<ViewportSpec> = rubric.viewports.map((viewport) => ({
+export const DYNAMIC_VIEWPORTS: ReadonlyArray<ViewportSpec> = viewports.map((viewport) => ({
   id: viewport.id,
   width: viewport.width,
   height: viewport.height,

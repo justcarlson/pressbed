@@ -1,0 +1,171 @@
+/* @chunk comparison when=meta:archetype=comparison */
+@layer tp.layouts {
+  body {
+    --comparison-gap: clamp(2rem, 4vw, 3rem);
+    --comparison-section: clamp(3rem, 6vw, 4.5rem);
+    padding-block-start: var(--comparison-section);
+    padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px));
+    padding-bottom: var(--safe-bottom);
+  }
+  :where(main, body > article, [data-layout="comparison"]) {
+    container: comparison / inline-size;
+    inline-size: min(100%, 72rem);
+    margin-inline: auto;
+  }
+  :where(header, article, section, div, figure, [data-part], [data-slot], th, td) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  :where(h1, h2, h3, p) { margin: 0; }
+  :where(p + p, h2 + p, h3 + p) { margin-block-start: 0.75em; }
+  :where(p) { max-inline-size: var(--measure); }
+  :where(section + section, h2:not(:first-child), [data-part="sources"]) { margin-block-start: var(--comparison-section); }
+  :where(header[data-part="cover"], header[data-slot="doc-header"], main > header) {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--space) var(--comparison-gap);
+    align-items: end;
+    margin: 0 0 var(--comparison-section);
+    padding: 0;
+    border: 0;
+    & > :where([data-part="folio"], [data-slot="doc-eyebrow"], [data-slot="doc-meta"], :only-child) { grid-column: 1 / -1; }
+  }
+  :where(h1, [data-slot="doc-title"]) {
+    font-size: var(--pack-title-size);
+    line-height: var(--heading-leading);
+    color: var(--foreground);
+  }
+  :where(h1, [data-slot="doc-title"]) :where(span, em, strong, a) { color: inherit; font-weight: inherit; }
+  :where([data-part="lead"], [data-slot="doc-subtitle"]) { line-height: 1.45; color: var(--muted-foreground); }
+  :where([data-part="candidates"], [data-slot="option-grid"]) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: var(--comparison-gap);
+    margin-block: var(--comparison-gap);
+  }
+  :where(figure, [data-slot="viz"]) { margin: var(--comparison-gap) 0; }
+
+  /* Drop the legacy recommendation treatment before styling the open matrix. */
+  :where([data-slot="compare-matrix"] thead [data-recommended], [data-slot="option"][data-recommended]) {
+    all: revert;
+    box-sizing: border-box;
+  }
+  :where(hr, blockquote, table, tr, th, td, [data-slot="table-wrap"], [data-slot="separator"], [data-slot="kv"] > div,
+         [data-slot="callout"], [data-slot="verdict"], [data-slot="decision"], [data-slot="signoff"], [data-slot="claim"],
+         [data-slot="stat-strip"], [data-slot="stat"], [data-slot="chart"], [data-slot="viz"],
+         [data-slot="compare-matrix"], [data-slot="option"], [data-slot="option-tag"]) {
+    border: 0;
+    background: none;
+  }
+  :where([data-slot="callout"], [data-slot="verdict"], [data-slot="stat"], [data-slot="chart"], [data-slot="option"], [data-slot="option-tag"]) { padding: 0; }
+  :where([data-slot="stat-strip"]) { gap: var(--comparison-gap); overflow: visible; }
+  :where([data-slot="decision"], [data-slot="source"])::before { border: 0; background: none; color: var(--muted-foreground); }
+  :where([data-slot="option"]) { display: grid; align-content: start; gap: 0.5rem; }
+  :where([data-slot="option-tag"]) { color: var(--primary-ink); }
+
+  :where([data-part="matrix"], [data-slot="compare-matrix"], table) {
+    inline-size: 100%;
+    margin-block: var(--space) 0;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  :where(table) { table-layout: fixed; border-collapse: collapse; }
+  :where(caption) { padding-block-end: var(--space); text-align: start; }
+  :where(th, td) {
+    position: static;
+    padding: var(--pack-cell-space) calc(0.5 * var(--comparison-gap));
+    vertical-align: top;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  :where(th, td):first-child { padding-inline-start: 0; }
+  :where(th, td):last-child { padding-inline-end: 0; }
+  :where(th, td)[data-align="end"] { text-align: end; }
+  :where(thead th) {
+    font: var(--heading-weight) clamp(1.125rem, 2vw, 1.5rem)/1.25 var(--font-heading);
+    color: var(--foreground);
+    vertical-align: bottom;
+  }
+  :where(tbody th, thead th:first-child) { font: 500 0.875rem/1.5 var(--font-sans); color: var(--muted-foreground); }
+  :where(thead [data-recommended]) { color: var(--primary-ink); }
+
+  :where(a[href]:not([data-slot], :hover, :focus-visible)) { color: inherit; }
+  :where(nav a[href], :is(main, article, section, header, footer, div, th, td) > a[href],
+         [data-part="sources"] li > a[href], a[data-slot="source-title"]) {
+    display: inline-flex;
+    align-items: center;
+    max-inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+  :where(button, summary, input, select, textarea, [role="button"]) { min-inline-size: 44px; min-block-size: 44px; }
+
+  @container comparison (max-width: 700px) {
+    :where(header[data-part="cover"], header[data-slot="doc-header"], main > header, [data-part="candidates"], [data-slot="option-grid"]) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    /* Keep the column key for plain HTML. Match its tracks in each criterion. */
+    :where(table:not([data-viz-companion])) {
+      display: block;
+      min-inline-size: 0;
+      & :where(caption, thead, tbody, tfoot) { display: block; }
+      & thead { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+      & tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem var(--space);
+        margin-block-end: var(--comparison-gap);
+        padding: 0;
+      }
+      & :where(th, td) { display: block; padding: 0; }
+      & td[data-label]::before { content: none; }
+      & tr > :first-child { grid-column: 1 / -1; }
+      & tbody tr > :first-child:not([data-label]) {
+        font: var(--heading-weight) 1.125rem/1.3 var(--font-heading);
+        color: var(--foreground);
+      }
+    }
+    /* With per-cell labels each candidate can occupy a full line. */
+    :where(table:has(td[data-label]):not(:has(td:not([data-label]):not(:first-child)))) {
+      & thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      & tr { grid-template-columns: minmax(0, 1fr); }
+      & td[data-label] {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        gap: 0.25rem var(--space);
+        padding-block: 0.25rem;
+      }
+      & td[data-label]::before {
+        content: attr(data-label);
+        color: var(--muted-foreground);
+        font: 500 0.875rem/1.5 var(--font-sans);
+        text-align: start;
+      }
+    }
+  }
+  @media (max-width: 700px) {
+    body { --comparison-gap: 1.75rem; padding-block-start: 2.5rem; }
+  }
+  @media (max-width: 480px) {
+    body { --comparison-gap: 1.5rem; padding-block-start: 2rem; }
+    :where([data-slot="stat-strip"]) { grid-template-columns: minmax(0, 1fr); }
+    :where(table) td[data-label]:not([data-align="end"]) { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-height: 480px) {
+    body { --comparison-gap: 1.25rem; --comparison-section: 2rem; padding-block-start: 1.25rem; }
+  }
+  @media print {
+    body { --comparison-gap: 1.5rem; --comparison-section: 1.5rem; padding: 0; font-size: 10pt; line-height: 1.4; }
+    :where(main, article, [data-layout="comparison"]) { container-type: normal; }
+    :where(h1, [data-slot="doc-title"]) { font-size: 26pt; }
+    :where(header, h1, h2, h3) { break-after: avoid; }
+    :where(figure, tr) { break-inside: avoid; }
+    :where([data-slot="table-wrap"], [data-slot="compare-matrix"]) { overflow: visible; max-height: none; }
+    :where(table) { display: table; min-width: 0; }
+    :where(thead) { display: table-header-group; position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+    :where(tbody) { display: table-row-group; }
+    :where(tr) { display: table-row; }
+    :where(th, td) { display: table-cell; }
+    :where(td[data-label])::before { content: none; }
+    :where(a[href]) { min-block-size: 0; min-inline-size: 0; }
+  }
+}

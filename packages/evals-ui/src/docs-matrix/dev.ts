@@ -10,7 +10,9 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Effect, Schema } from "effect";
 import { join, resolve } from "node:path";
 import { describe, writeText } from "../files.ts";
-import { runDocsMatrix } from "./measure.ts";
+import { renderGrayscaleContactSheetHtml } from "./contact-sheet.ts";
+import type { ContactSheetTile } from "./contact-sheet.ts";
+import { docMatrixThumbName, runDocsMatrix } from "./measure.ts";
 import { DocAuditReportJson } from "./schema.ts";
 
 export class DocsMatrixDevError extends Schema.TaggedError<DocsMatrixDevError>()(
@@ -55,16 +57,47 @@ const encodeReport = Schema.encodeSync(DocAuditReportJson);
 export const program = (argv: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const args = yield* parseDevArgs(argv);
-    const report = yield* runDocsMatrix({ filter: args.filter }).pipe(
-      Effect.mapError((failure) => new DocsMatrixDevError({ message: failure.message })),
-    );
+    const thumbsDir = join(args.out, "thumbs");
+    const report = yield* runDocsMatrix({
+      filter: args.filter,
+      screenshotDir: thumbsDir,
+    }).pipe(Effect.mapError((failure) => new DocsMatrixDevError({ message: failure.message })));
     const target = join(args.out, "docs-matrix-report.json");
     yield* writeText(target, `${encodeReport(report)}\n`).pipe(
+      Effect.mapError((failure) => new DocsMatrixDevError({ message: failure.message })),
+    );
+    const tileMap = new Map<string, ContactSheetTile>();
+    for (const result of report.results) {
+      const key = `${result.fixture}/${result.viewport}/${result.theme}`;
+      const existing = tileMap.get(key);
+      if (existing === undefined) {
+        tileMap.set(key, {
+          id: key,
+          pack: result.pack,
+          archetype: result.archetype,
+          viewport: result.viewport,
+          theme: result.theme,
+          imagePath: `thumbs/${docMatrixThumbName(result.fixture, result.viewport, result.theme)}`,
+          label: `${result.fixture} (${result.pack}/${result.archetype})`,
+          pass: result.pass,
+        });
+      } else if (!result.pass && existing.pass) {
+        tileMap.set(key, { ...existing, pass: false });
+      }
+    }
+    const contactSheetPath = join(args.out, "contact-sheet.html");
+    const contactSheetHtml = renderGrayscaleContactSheetHtml({
+      title: "Pressbed docs-matrix grayscale contact sheet",
+      generatedAt: report.generatedAt,
+      tiles: [...tileMap.values()],
+    });
+    yield* writeText(contactSheetPath, contactSheetHtml).pipe(
       Effect.mapError((failure) => new DocsMatrixDevError({ message: failure.message })),
     );
     const failures = report.results.filter((result) => !result.pass).slice(0, 20);
     const summary = {
       out: target,
+      contactSheet: contactSheetPath,
       fixtures: report.fixtures,
       viewports: report.viewports,
       themes: report.themes,

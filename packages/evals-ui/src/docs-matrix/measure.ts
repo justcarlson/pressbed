@@ -4,6 +4,8 @@
  * aborted and failed requests fail the console-clean check.
  */
 import { Effect, Schema } from "effect";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { chromium } from "playwright-core";
 import type { Browser, Page } from "playwright-core";
 import { findChromium } from "../artifacts-v1/audit.ts";
@@ -267,7 +269,13 @@ export interface DocsMatrixOptions {
   readonly concurrency?: number | undefined;
   readonly runId?: string | undefined;
   readonly generatedAt?: string | undefined;
+  /** Optional directory where per-cell JPEG thumbnails are written for the grayscale contact sheet. */
+  readonly screenshotDir?: string | undefined;
 }
+
+/** Deterministic thumbnail filename for one matrix cell. */
+export const docMatrixThumbName = (fixture: string, viewport: string, theme: string): string =>
+  `${fixture}__${viewport}__${theme}.jpg`;
 
 interface DocsJob {
   readonly fixture: DocFixtureType;
@@ -318,6 +326,7 @@ const attempt = <A>(labelText: string, run: () => Promise<A>): Effect.Effect<A, 
 const runCell = (
   browser: Browser,
   job: DocsJob,
+  screenshotDir?: string | undefined,
 ): Effect.Effect<ReadonlyArray<DocCheckResultType>, DocsMatrixError> => {
   const cell = `${job.fixture.id}/${job.viewport.id}/${job.theme}`;
   return Effect.acquireUseRelease(
@@ -372,6 +381,15 @@ const runCell = (
           page.evaluate(() => document.fonts.ready.then(() => undefined)),
         );
         const measure = yield* attempt(`${cell}: measure`, () => measureDocPage(page));
+        if (screenshotDir !== undefined) {
+          const thumbPath = join(
+            screenshotDir,
+            docMatrixThumbName(job.fixture.id, job.viewport.id, job.theme),
+          );
+          yield* attempt(`${cell}: screenshot`, () =>
+            page.screenshot({ path: thumbPath, type: "jpeg", quality: 65 }),
+          );
+        }
         const pageLog: DocPageLog = log;
         return runDocChecks(
           {
@@ -416,6 +434,9 @@ export const runDocsMatrix = (
     if (jobs.length === 0) {
       return yield* new DocsMatrixError({ message: "The filter matches no document matrix cell." });
     }
+    if (options.screenshotDir !== undefined) {
+      mkdirSync(options.screenshotDir, { recursive: true });
+    }
     const results = yield* Effect.acquireUseRelease(
       attempt("launch chromium", () =>
         chromium.launch({
@@ -425,7 +446,7 @@ export const runDocsMatrix = (
         }),
       ),
       (browser) =>
-        Effect.forEach(jobs, (job) => runCell(browser, job), {
+        Effect.forEach(jobs, (job) => runCell(browser, job, options.screenshotDir), {
           concurrency: options.concurrency ?? CONCURRENCY,
         }).pipe(Effect.map((cells) => cells.flat())),
       (browser) => Effect.promise(() => browser.close()).pipe(Effect.catchCause(() => Effect.void)),

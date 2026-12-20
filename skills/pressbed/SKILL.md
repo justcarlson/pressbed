@@ -318,10 +318,15 @@ pressbed upload report.md --new --theme auto --document-type technical
 
 ### Current CLI themes and layouts
 
-The current Markdown renderer defaults to `warm-editorial` as a compatibility fallback when `--theme` is omitted.
-Pass only theme IDs returned by `pressbed themes --json`; pack names are not yet valid `--theme` values.
+Pressbed ships four launch packs: `press`, `grid`, `studio`, and `index`.
+The legacy `warm-editorial` pack stays available on explicit request.
+Pass any pack name or theme ID from `pressbed themes --json` to `--theme`.
 An explicit `--theme ID` overrides automatic selection.
 Layouts are `reading` (default) and `brief` (`--layout ID`). Color mode is `--mode auto|light|dark`.
+
+`theme: auto` reads `tailplan_themes/selection.json` v2 and routes by document type.
+New documents no longer default to `warm-editorial`.
+Unclassified uploads fall back to `press`.
 
 Typography presets are `serif-sans` (default: serif headings, sans-serif body) and `all-sans` (all sans-serif).
 Do not interpret this preference as all-serif. Keep code monospace and use system font stacks without external fonts.
@@ -331,22 +336,21 @@ Each published version freezes its resolved HTML, theme tokens, and preset check
 Plain `.txt` files preserve literal markup and line breaks in the reading layout.
 Arbitrary static HTML keeps its original styles; do not pass theme options with HTML files.
 
-### Multi-pack architecture and roadmap
+### Packs, archetypes, and intent routing
 
-Pressbed is rolling out four visual identity packs across upcoming releases.
-Use these pack tokens and pairings directly in hand-written HTML today; CLI pack flags will follow in later waves.
+Four launch packs define visual identity across documents.
+Each pack defines light and dark palettes, and Pigment can override brand colors.
 
 | Pack | Ground | Accent | Type | Charts |
 | --- | --- | --- | --- | --- |
-| `Press` | Newsprint | Oxblood | Newsreader serif | Tol Muted |
-| `Grid` | Pure white | Cobalt | Plus Jakarta Sans | Okabe-Ito |
+| `Press` | Newsprint (`#FAF9F6`) | Oxblood (`#9E2A2B`) | Newsreader serif | Tol Muted |
+| `Grid` | Pure white (`#FFFFFF`) | Cobalt (`#1D4ED8`) | Plus Jakarta Sans | Okabe-Ito |
 | `Studio` | Limestone bone (`#F3F0EA`) | Verdigris (`#1F6E66`) | Fraunces serif | Tol Muted |
-| `Index` | Cool concrete (`#F1F2F0`) | Braun vermilion (`#D9480F`) | Light Geist and IBM Plex Mono | Index palette |
+| `Index` | Cool concrete (`#F1F2F0`) | Braun vermilion (`#D9480F`) | Light Geist and IBM Plex Mono | Okabe-Ito |
 
 Studio pairs limestone bone with weathered slate (`#1F2428`) for ink.
 Index pairs cool concrete with carbon ink (`#121212`).
-Each pack defines light and dark palettes, and Pigment can override brand colors.
-Once the multi-pack renderer ships, `warm-editorial` will stay available only on explicit request.
+`warm-editorial` is an opt-in legacy pack and never a default.
 
 Six archetypes define document structure, each supporting a default pack and one alternative:
 
@@ -359,7 +363,10 @@ Six archetypes define document structure, each supporting a default pack and one
 | `Portfolio` | Lead specimen and annotated gallery | `Studio` | `Press` |
 | `Report` | Lead finding with supporting evidence | `Index` | `Press` |
 
-Planned intent routing will map an upload's purpose to a pack and archetype once the rollout completes:
+The catalog supports 12 curated pairings: two packs for each archetype.
+Request a different pairing and Pressbed lists the two supported choices.
+
+Deterministic intent routing maps each document type to a pack and archetype:
 
 | Intent | Pack / archetype |
 | --- | --- |
@@ -374,9 +381,12 @@ Planned intent routing will map an upload's purpose to a pack and archetype once
 | digest | `Press` / `Report` |
 | brief | `Press` / `Article` |
 
-Planned selection honors an explicit choice first, then a saved revision or series design, then declared intent.
-Unclassified uploads will use structural evidence and fall back to `Press` / `Article`.
-Frontmatter keys `pack`, `archetype`, and `mode` are planned for later rollout waves.
+Selection honors an explicit choice first, then a saved revision or series design.
+Otherwise it uses the declared intent.
+Unclassified uploads fall back to `Press` / `Article`.
+Renaming a file leaves its design intact.
+Frontmatter accepts `pack`, `archetype`, and `mode`.
+`layout=brief` remains a source format with the same navigation and evidence blocks.
 
 ### Hand-written HTML defaults
 
@@ -407,7 +417,7 @@ Keep tables open and unshaded, and align figures by place value.
 - Authenticated HTML drafts may run inline JavaScript (`type="module"` and `on*` handlers) inside an opaque sandbox.
 - The sandbox blocks external scripts, `fetch`, XHR, WebSocket, EventSource, browser storage, cookies, dialogs, workers, forms, and embeds.
 - Keep state in memory or `location.hash` and inline data in `<script type="application/json">`. Script-free drafts and Markdown pages stay under `script-src 'none'`.
-- `pressbed ui` pages are script-free today; interactive figure opt-in is planned for a later rollout wave.
+- `pressbed ui` pages need no scripts by default. Add `interactive=viz` only for an opted-in figure.
 
 ## Pigment and the UI bundler
 
@@ -417,13 +427,20 @@ Add `<meta name="pressbed-ui" content="1">` in `<head>` so the server bundles Pi
 Run the bundler offline for a standalone file:
 
 ```sh
-pressbed ui init page.html --theme graphite
+pressbed ui catalog --designs --json
+pressbed ui init page.html --archetype article --pack press
+pressbed ui init page.html --bare
 pressbed ui bundle page.html -o page.bundled.html
 pressbed ui verify page.bundled.html
 ```
 
-Today, `pressbed ui` accepts `theme`, `surface`, `accent`, `seed`, `hue`, `viz`, `mode`, and `contrast` meta keys, with no scripts or forms.
-Planned waves will add `pack`, `archetype`, and `interactive=viz` keys to `<meta name="pressbed-ui">`.
+`pressbed ui init` writes a starter page for a pack and archetype pair.
+Pass `--bare` for a minimal HTML5 starter with no archetype scaffolding.
+`pressbed ui catalog --designs` lists launch packs, archetypes, curated pairings, and intent routing.
+`pressbed-ui` accepts `theme`, `surface`, `accent`, `seed`, `hue`, `viz`, `mode`, `contrast`, `pack`, `archetype`, and `interactive` meta keys.
+Static pages must not use scripts or forms.
+Add `interactive=viz` only for opted-in figures with schema-checked data and one verified local runtime.
+`pressbed ui verify` rejects arbitrary scripts and inline event handlers.
 
 ### Paper -> Pressbed workflow
 
@@ -431,7 +448,7 @@ Design and refine visual craft and art direction in Paper.
 Store final assets with `pressbed put` and publish finished documents with `pressbed upload` or `pressbed site put`.
 Keep final assets and finished documents in Pressbed as the durable source of truth.
 
-### Visualization tiers and roadmap
+### Visualization tiers
 
 Choose the lightest renderer that fits the reader's task.
 Tier 1 (Read) uses native inline SVG and CSS with zero JavaScript.
@@ -446,19 +463,36 @@ Tier 3 (Orbit) adds Canvas2D interactive 3D scenes on `/d/`, such as the Bitcoin
 Use Three.js and WebGL on `/s/` for meshes, lighting, and custom shaders.
 Inline one shared bundle on `/d/`; ship hashed local modules on `/s/` for larger builds.
 
-### Planned figure contract and dither roadmap
+### Figure contract and dither
 
-Planned interactive figures will use `<figure data-slot="viz">` with inline JSON in `data-viz-data`, a labeled SVG poster, and an accessible table fallback.
-Keep the poster until the first successful frame, and restore it in print or if WebGL fails.
-An Explore-mode gesture guard will preserve page scroll and pinch zoom while capturing orbit and Ctrl/Meta-wheel zoom only in Explore mode.
+Interactive figures use `<figure data-slot="viz">` with inline JSON in `data-viz-data`.
+Generate one labeled SVG poster and one accessible table fallback from the same dataset.
+Mark the companion table with `data-viz-companion` and use stable row IDs.
+Keep the poster until the first successful frame.
+Restore the poster in print or if WebGL fails.
+The `pb-viz` bridge resolves figure CSS colors and fonts live.
+It maps `--viz-1` through `--viz-8` to `--chart-1` through `--chart-8`.
+It converts sRGB to linear RGB for Three.js and repaints on theme or font changes.
+Preserve page scrolling and pinch zoom.
+Capture orbit gestures and Ctrl/Meta-wheel zoom only in Explore mode.
+Release control with Done or Escape.
 Provide keyboard selection, zoom, and reset with visible focus and an announced selection.
+Resize to the container, cap pixel ratio at 2, and pause offscreen.
+Use `clamp(240px, 68svh, 640px)` and cap height at `56svh` on screens up to 480px tall.
 Under reduced motion, start with the poster and turn off inertia and autoplay.
-`pressbed ui verify` currently rejects all `<script>` tags; planned `interactive=viz` support will allow schema-checked JSON data and one verified local runtime.
-Arbitrary scripts and inline event handlers will remain rejected.
+Respond to preference changes immediately.
 
-Planned `data-dither="lattice|bayer4|bayer8|halftone"` fills will support illustration, image duotone, and data fills.
+Static pages must contain no scripts.
+`interactive=viz` allows schema-checked `application/json` data inside figures and one verified local runtime.
+Reject arbitrary scripts and inline event handlers.
+Keep the server sandbox and CSP intact.
+Postplan inlines the bundle before flattening.
+T3 inherits host colors, uses a fixed stage height, and defaults to the poster.
+
+`data-dither="lattice|bayer4|bayer8|halftone"` fills support illustration, image duotone, and data fills.
 Use SVG patterns with the pack's ink, ground, and accent colors.
-Canvas2D tiles and WebGL shaders will share 4x4 or 8x8 Bayer ranks, thresholded at `(rank + 0.5) / N^2` with pitch in CSS pixels.
+Canvas2D tiles and WebGL shaders share 4x4 or 8x8 Bayer ranks.
+Threshold each rank at `(rank + 0.5) / N²` with pitch in CSS pixels.
 Keep labels, focus rings, and selected marks clear of the texture.
 
 ## Briefs

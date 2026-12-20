@@ -79,6 +79,8 @@ options:
   --slug SLUG             set or update a custom URL slug
   --description TEXT      set a stable draft description
   --theme ID              theme ID or auto; list with pressbed themes
+  --pack ID               visual pack override: press, grid, studio, index, or warm-editorial
+  --archetype ID          layout archetype override: article, decision, spec, comparison, portfolio, or report
   --document-type TYPE    deterministic selection hint, such as plan or technical
   --typography ID         font preset ID; list with pressbed typography
   --layout NAME           document layout: reading or brief
@@ -106,7 +108,17 @@ const UPLOAD_SPEC: ArgSpec = {
   opts: [
     ...opts("one", "files-json"),
     { names: ["--base-url", "--api-url"], kind: "one" },
-    ...opts("one", "slug", "description", "theme", "document-type", "typography", "layout"),
+    ...opts(
+      "one",
+      "slug",
+      "description",
+      "theme",
+      "pack",
+      "archetype",
+      "document-type",
+      "typography",
+      "layout",
+    ),
     choice("mode", ["auto", "light", "dark"]),
     ...opts("one", "metadata-file", "workspace"),
     choice("visibility", VISIBILITIES),
@@ -610,17 +622,22 @@ export const verifyReadback = (
       );
   });
 
-/** The stored index digest, when ingest bundled an opted-in page. Else none. */
-const bundledIndexDigest = (expected: string, result: Rec): string | undefined => {
+/** The stored index digest, when ingest bundled an opted-in page or applied a design override. Else none. */
+const bundledIndexDigest = (
+  expected: string,
+  result: Rec,
+  hasDesignOverride: boolean,
+): string | undefined => {
   const digest = result["fileSha256"];
   if (
     isStr(digest) &&
     /^[0-9a-f]{64}$/u.test(digest) &&
     digest !== sha256Hex(expected) &&
-    Option.getOrElse(
-      tryOption(() => isOptedIn(expected)),
-      () => false,
-    )
+    (hasDesignOverride ||
+      Option.getOrElse(
+        tryOption(() => isOptedIn(expected)),
+        () => false,
+      ))
   )
     return digest;
   return undefined;
@@ -639,6 +656,8 @@ export interface PublishInput {
   readonly description: string | undefined;
   readonly metadata: Rec | undefined;
   readonly theme: string | undefined;
+  readonly pack?: string | undefined;
+  readonly archetype?: string | undefined;
   readonly documentType: string | undefined;
   readonly layout: string | undefined;
   readonly typography: string | undefined;
@@ -677,13 +696,20 @@ const readSource = (input: PublishInput, isHtml: boolean): Effect.Effect<SourceB
         filename: basename(source),
         format: source.toLowerCase().endsWith(".txt") ? "text" : "markdown",
         theme: input.theme ?? "auto",
-        documentType: input.documentType ?? "document",
+        ...(input.documentType === undefined ? {} : { documentType: input.documentType }),
         layout: input.layout ?? "reading",
+        ...(input.pack === undefined ? {} : { pack: input.pack }),
+        ...(input.archetype === undefined ? {} : { archetype: input.archetype }),
         ...(input.typography === undefined ? {} : { typography: input.typography }),
         ...(input.mode === undefined ? {} : { mode: input.mode }),
       };
       return { fields, expected: "", rendered: true };
     }
+    const htmlDesignFields: Rec = {
+      ...(input.pack === undefined ? {} : { pack: input.pack }),
+      ...(input.archetype === undefined ? {} : { archetype: input.archetype }),
+      ...(input.mode === undefined ? {} : { mode: input.mode }),
+    };
     const files =
       input.files ??
       (isDirectory(source)
@@ -695,7 +721,11 @@ const readSource = (input: PublishInput, isHtml: boolean): Effect.Effect<SourceB
     if (files !== undefined) {
       if (files.length === 0) return yield* failure("file", `No .html files found in ${source}`);
       const index = files.find((page) => page["path"] === "index.html");
-      return { fields: { files }, expected: strOf(index?.["html"]) ?? "", rendered: false };
+      return {
+        fields: { files, ...htmlDesignFields },
+        expected: strOf(index?.["html"]) ?? "",
+        rendered: false,
+      };
     }
     const html = yield* Effect.try({
       try: () => readUtf8(source),
@@ -704,7 +734,7 @@ const readSource = (input: PublishInput, isHtml: boolean): Effect.Effect<SourceB
           ? failure("file", "Could not read the input; check file permissions, then retry.")
           : failure("file", "Input file is not valid UTF-8; convert it to UTF-8, then retry."),
     });
-    return { fields: { html }, expected: html, rendered: false };
+    return { fields: { html, ...htmlDesignFields }, expected: html, rendered: false };
   });
 
 const publishLocked = (ctx: Ctx, input: PublishInput): Effect.Effect<Rec, Failure> =>
@@ -713,11 +743,13 @@ const publishLocked = (ctx: Ctx, input: PublishInput): Effect.Effect<Rec, Failur
     const staged = STAGED_UPLOAD_RE.test(source);
     const isFolder = input.files !== undefined || isDirectory(source);
     const isHtml = isFolder || /\.html?$/iu.test(source);
+    const hasHtmlDesignOverride = input.pack !== undefined || input.archetype !== undefined;
     if (
       isHtml &&
-      [input.theme, input.documentType, input.layout, input.typography, input.mode].some(
+      ([input.theme, input.documentType, input.layout, input.typography].some(
         (value) => value !== undefined,
-      )
+      ) ||
+        (input.mode !== undefined && !hasHtmlDesignOverride))
     )
       return yield* failure("theme", "Theme options require Markdown or text input.");
     const { fields, expected, rendered } = yield* readSource(input, isHtml);
@@ -838,7 +870,7 @@ const publishLocked = (ctx: Ctx, input: PublishInput): Effect.Effect<Rec, Failur
       if (!isStr(digest)) return yield* verifyFailure("Server omitted rendered content checksum");
       yield* verifyReadback(contentUrl, { sha256: digest }, readToken);
     } else {
-      const bundled = bundledIndexDigest(expected, result);
+      const bundled = bundledIndexDigest(expected, result, hasHtmlDesignOverride);
       yield* verifyReadback(
         contentUrl,
         bundled === undefined ? { html: expected } : { sha256: bundled },
@@ -959,6 +991,8 @@ export const uploadMain = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effect
         description: one(parsed, "description"),
         metadata,
         theme: one(parsed, "theme"),
+        pack: one(parsed, "pack"),
+        archetype: one(parsed, "archetype"),
         documentType: one(parsed, "document-type"),
         layout: one(parsed, "layout"),
         typography: one(parsed, "typography"),

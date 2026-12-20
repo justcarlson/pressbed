@@ -579,6 +579,10 @@ importers:
       parse5:
         specifier: 8.1.1
         version: 8.1.1
+    devDependencies:
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
 
 packages:
 

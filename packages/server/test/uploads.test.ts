@@ -6,6 +6,8 @@ import { Schemas } from "@pressbed/core";
 import type { Ctx, Reply } from "../src/http/context.ts";
 import { uploadGrants } from "../src/http/security.ts";
 import type { ServerConfig } from "../src/http/config.ts";
+import { verifyHtml } from "@pressbed/ui/verify";
+import { buildReferenceCubeHtml } from "@pressbed/ui/viz/reference-cube";
 import { handleCheck, handleUpload } from "../src/http/routes/uploads.ts";
 import { RateLimiter } from "../src/store/limiters.ts";
 import { AuthConfig } from "../src/store/rbac.ts";
@@ -534,5 +536,188 @@ describe("POST /api/uploads", () => {
         );
       }),
     ),
+  );
+
+  it.effect(
+    "applies pack/archetype/mode overrides on HTML and preserves interactive=viz runtime bytes",
+    () =>
+      withServer((store, limiter) =>
+        Effect.gen(function* () {
+          const html = page("Grid Override", "<main><h1>Override</h1><p>Body</p></main>");
+          const reply = yield* upload(store, limiter, {
+            html,
+            pack: "studio",
+            archetype: "article",
+            mode: "dark",
+          });
+          assert.strictEqual(reply.status, 201);
+          const body = parse(reply);
+          const source = yield* store.getSource(String(body["draftId"]), BASE);
+          assert.isDefined(source);
+          const storedPages = (source?.["pages"] as ReadonlyArray<Doc>) ?? [];
+          const storedHtml = String(storedPages[0]?.["html"] ?? "");
+          assert.include(storedHtml, 'content="1 pack=studio archetype=article mode=dark"');
+          assert.include(storedHtml, "@layer tp.pack{");
+          assert.include(storedHtml, 'content="#1f2428"');
+
+          // Re-stamping an interactive=viz document must preserve script runtime bytes & SHA-256 untouched.
+          const cubeHtml = buildReferenceCubeHtml();
+          const bundleRe =
+            /<script data-pb-viz-bundle data-pb-viz-sha256="([0-9a-f]{64})">([\s\S]*?)<\/script>/u;
+          const originalBundle = bundleRe.exec(cubeHtml)?.[0];
+          assert.isDefined(originalBundle);
+          const vizReply = yield* upload(store, limiter, {
+            html: cubeHtml,
+            pack: "index",
+            archetype: "report",
+          });
+          assert.strictEqual(vizReply.status, 201);
+          const vizBody = parse(vizReply);
+          const vizSource = yield* store.getSource(String(vizBody["draftId"]), BASE);
+          assert.isDefined(vizSource);
+          const vizPages = (vizSource?.["pages"] as ReadonlyArray<Doc>) ?? [];
+          const vizStoredHtml = String(vizPages[0]?.["html"] ?? "");
+          assert.include(vizStoredHtml, originalBundle ?? "");
+          assert.isTrue(verifyHtml(vizStoredHtml).ok);
+
+          const bad = yield* upload(store, limiter, { html, pack: "neon" });
+          assert.strictEqual(bad.status, 422);
+          assert.include(String(parse(bad)["error"] ?? ""), "Unknown pack: neon");
+
+          // Root data-ui-mode="light" must not defeat an explicit mode="dark" override,
+          // and a script template containing <meta name="pressbed-ui"> must never be rewritten.
+          const rootModeHtml =
+            '<!doctype html><html lang="en" data-ui-mode="light"><head><meta charset="utf-8">' +
+            '<meta name="pressbed-ui" content="1 pack=press archetype=article mode=light">' +
+            "<title>Mode override</title></head><body><main><h1>Hi</h1></main>" +
+            '<script>const tpl = \'<meta name="pressbed-ui" content="1 pack=grid">\';</script></body></html>';
+          const modeReply = yield* upload(store, limiter, {
+            html: rootModeHtml,
+            pack: "studio",
+            archetype: "article",
+            mode: "dark",
+          });
+          assert.strictEqual(modeReply.status, 201);
+          const modeSrc = yield* store.getSource(String(parse(modeReply)["draftId"]), BASE);
+          const modeStoredHtml = String(
+            ((modeSrc?.["pages"] as ReadonlyArray<Doc>) ?? [])[0]?.["html"] ?? "",
+          );
+          assert.include(modeStoredHtml, 'content="#1f2428"');
+          assert.include(
+            modeStoredHtml,
+            'const tpl = \'<meta name="pressbed-ui" content="1 pack=grid">\';',
+          );
+
+          // Updating a Markdown draft without design flags preserves its saved pack & archetype.
+          const mdV1 = yield* upload(store, limiter, {
+            content: "# Portfolio v1\n\nBody.",
+            filename: "portfolio.md",
+            pack: "studio",
+            archetype: "portfolio",
+          });
+          assert.strictEqual(mdV1.status, 201);
+          const mdDraftId = String(parse(mdV1)["draftId"]);
+          const mdV2 = yield* upload(store, limiter, {
+            content: "# Portfolio v2\n\nUpdated body.",
+            filename: "portfolio.md",
+            draftId: mdDraftId,
+          });
+          assert.strictEqual(mdV2.status, 200);
+          const v2Theme = parse(mdV2)["theme"] as Doc | undefined;
+          assert.strictEqual(v2Theme?.["pack"], "studio");
+          assert.strictEqual(v2Theme?.["archetype"], "portfolio");
+
+          // Updating a warm-editorial draft preserves byte-identical HTML on retries and stays warm-editorial on edits.
+          const legacyV1 = yield* upload(store, limiter, {
+            content: "# Legacy v1\n\nBody.",
+            filename: "legacy.md",
+            theme: "warm-editorial",
+          });
+          assert.strictEqual(legacyV1.status, 201);
+          const legacyId = String(parse(legacyV1)["draftId"]);
+          const legacyRetryFlagged = yield* upload(store, limiter, {
+            content: "# Legacy v1\n\nBody.",
+            filename: "legacy.md",
+            theme: "warm-editorial",
+            draftId: legacyId,
+          });
+          assert.strictEqual(legacyRetryFlagged.status, 200);
+          assert.strictEqual(parse(legacyRetryFlagged)["unchanged"], true);
+          assert.strictEqual(parse(legacyRetryFlagged)["versionNumber"], 1);
+          const legacyRetryUnflagged = yield* upload(store, limiter, {
+            content: "# Legacy v1\n\nBody.",
+            filename: "legacy.md",
+            draftId: legacyId,
+          });
+          assert.strictEqual(legacyRetryUnflagged.status, 200);
+          assert.strictEqual(parse(legacyRetryUnflagged)["unchanged"], true);
+          assert.strictEqual(parse(legacyRetryUnflagged)["versionNumber"], 1);
+          const legacyV2 = yield* upload(store, limiter, {
+            content: "# Legacy v2\n\nUpdated body.",
+            filename: "legacy.md",
+            draftId: legacyId,
+          });
+          assert.strictEqual(legacyV2.status, 200);
+          assert.strictEqual(parse(legacyV2)["versionNumber"], 2);
+          const legacyV2Theme = parse(legacyV2)["theme"] as Doc | undefined;
+          assert.strictEqual(legacyV2Theme?.["id"], "warm-editorial");
+          assert.isUndefined(legacyV2Theme?.["archetype"]);
+          const legacyV3 = yield* upload(store, limiter, {
+            content: "# Legacy v3\n\nThird body.",
+            filename: "legacy.md",
+            draftId: legacyId,
+          });
+          assert.strictEqual(legacyV3.status, 200);
+          assert.strictEqual(
+            (parse(legacyV3)["theme"] as Doc | undefined)?.["id"],
+            "warm-editorial",
+          );
+
+          // Repeating with pack: "warm-editorial" also stays byte-identical on unflagged retry.
+          const legacyPackV1 = yield* upload(store, limiter, {
+            content: "# Legacy pack v1\n\nBody.",
+            filename: "legacy-pack.md",
+            pack: "warm-editorial",
+          });
+          assert.strictEqual(legacyPackV1.status, 201);
+          const legacyPackId = String(parse(legacyPackV1)["draftId"]);
+          const legacyPackRetry = yield* upload(store, limiter, {
+            content: "# Legacy pack v1\n\nBody.",
+            filename: "legacy-pack.md",
+            draftId: legacyPackId,
+          });
+          assert.strictEqual(legacyPackRetry.status, 200);
+          assert.strictEqual(parse(legacyPackRetry)["unchanged"], true);
+          assert.strictEqual(parse(legacyPackRetry)["versionNumber"], 1);
+
+          // A Markdown draft created with explicit theme: "studio" (no archetype) stays studio on retries and edits.
+          const studioThemeV1 = yield* upload(store, limiter, {
+            content: "# Studio theme v1\n\nBody.",
+            filename: "studio-theme.md",
+            theme: "studio",
+          });
+          assert.strictEqual(studioThemeV1.status, 201);
+          const studioThemeId = String(parse(studioThemeV1)["draftId"]);
+          const studioThemeRetry = yield* upload(store, limiter, {
+            content: "# Studio theme v1\n\nBody.",
+            filename: "studio-theme.md",
+            draftId: studioThemeId,
+          });
+          assert.strictEqual(studioThemeRetry.status, 200);
+          assert.strictEqual(parse(studioThemeRetry)["unchanged"], true);
+          assert.strictEqual(parse(studioThemeRetry)["versionNumber"], 1);
+          const studioThemeV2 = yield* upload(store, limiter, {
+            content: "# Studio theme v2\n\nUpdated body.",
+            filename: "studio-theme.md",
+            draftId: studioThemeId,
+          });
+          assert.strictEqual(studioThemeV2.status, 200);
+          assert.strictEqual(parse(studioThemeV2)["versionNumber"], 2);
+          const studioThemeV2Meta = parse(studioThemeV2)["theme"] as Doc | undefined;
+          assert.strictEqual(studioThemeV2Meta?.["id"], "studio");
+          assert.strictEqual(studioThemeV2Meta?.["pack"], "studio");
+          assert.isUndefined(studioThemeV2Meta?.["archetype"]);
+        }),
+      ),
   );
 });

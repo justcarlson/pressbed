@@ -31,7 +31,10 @@ const SOURCE_LABELS: ReadonlyMap<string, string> = new Map([
   ["other", "Open"],
 ]);
 const FRONT_MATTER_KEYS =
-  "kicker dek source source-label kind length date people topics note".split(" ");
+  "kicker dek source source-label kind length date people topics note pack archetype mode".split(
+    " ",
+  );
+const DESIGN_FRONT_MATTER_KEYS = new Set(["pack", "archetype", "mode"]);
 const HEADING_ATTRIBUTES = ["at", "topic"];
 // Axis labels must stay readable on a 360 px phone with a 16 px gutter on each side.
 const AXIS_WIDTH_PX = 328;
@@ -371,7 +374,44 @@ const runOfShow = (
 export interface BriefBody {
   readonly body: string;
   readonly title: string | undefined;
+  readonly fields: ReadonlyMap<string, string>;
 }
+
+/**
+ * Extract optional `pack` / `archetype` / `mode` front matter from plain Markdown.
+ * Leaves non-design `---` dividers untouched so standard Markdown rules keep working.
+ */
+export const extractDesignFrontMatter = (content: string): FrontMatter => {
+  const lines = splitLinesPlain(content);
+  if (lines.length === 0 || pyStrip(lines[0] ?? "") !== "---") {
+    return { fields: new Map(), body: content };
+  }
+  let end = -1;
+  for (let at = 1; at < Math.min(lines.length, MAX_FRONT_MATTER_LINES + 2); at++) {
+    if (pyStrip(lines[at] ?? "") === "---") {
+      end = at;
+      break;
+    }
+  }
+  if (end < 0) return { fields: new Map(), body: content };
+  const fields = new Map<string, string>();
+  for (let at = 1; at < end; at++) {
+    const line = pyStrip(lines[at] ?? "");
+    if (line === "") continue;
+    const match = FRONT_MATTER_LINE.exec(line);
+    const key = match?.[1];
+    if (Predicate.isUndefined(key) || !DESIGN_FRONT_MATTER_KEYS.has(key) || fields.has(key)) {
+      return { fields: new Map(), body: content };
+    }
+    const value = pyStrip(match?.[2] ?? "");
+    if (value === "" || codePointLength(value) > MAX_FIELD_LENGTH) {
+      return { fields: new Map(), body: content };
+    }
+    fields.set(key, value);
+  }
+  if (fields.size === 0) return { fields: new Map(), body: content };
+  return { fields, body: lines.slice(end + 1).join("\n") };
+};
 
 /** Render brief Markdown. Return the body HTML and the document title. */
 export const briefToBody = (content: string): Effect.Effect<BriefBody, BriefError> =>
@@ -501,5 +541,5 @@ export const briefToBody = (content: string): Effect.Effect<BriefBody, BriefErro
           "</section>",
       );
     }
-    return { body: out.join("\n"), title };
+    return { body: out.join("\n"), title, fields };
   });

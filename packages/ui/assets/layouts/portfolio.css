@@ -1,0 +1,139 @@
+/* @chunk portfolio when=meta:archetype=portfolio */
+@layer tp.layouts {
+  body {
+    --portfolio-gap: clamp(2rem, 4vw, 3rem);
+    --portfolio-section: clamp(3rem, 6vw, 4.5rem);
+    padding-block-start: var(--portfolio-section);
+    padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px));
+    padding-bottom: var(--safe-bottom);
+  }
+  :where(main, body > article, [data-layout="portfolio"]) {
+    container: portfolio / inline-size;
+    inline-size: min(100%, 76rem);
+    margin-inline: auto;
+  }
+  :where(header, article, section, div, li, figure, figcaption, [data-part], [data-slot]) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  :where(h1, h2, h3, p, figure) { margin: 0; }
+  :where(p) { max-inline-size: var(--measure); }
+  :where(p + p, h2 + p, h3 + p) { margin-block-start: 0.65em; }
+  :where(header[data-part="cover"], header[data-slot="doc-header"], main > header) {
+    display: block;
+    margin: 0 0 var(--portfolio-gap);
+    padding: 0;
+    border: 0;
+  }
+  :where([data-part="folio"], [data-part="edition"], [data-slot="doc-eyebrow"]) { margin-block-end: calc(1.5 * var(--space)); }
+  :where(h1, [data-slot="doc-title"]) {
+    max-inline-size: 22ch;
+    font-size: var(--pack-title-size);
+    line-height: var(--heading-leading);
+    color: var(--foreground);
+  }
+  :where(h1, [data-slot="doc-title"]) :where(span, em, strong, a) { color: inherit; font-weight: inherit; }
+  :where([data-part="lead"], [data-slot="doc-subtitle"]) {
+    margin-block-start: var(--space);
+    max-inline-size: 48ch;
+    font-size: clamp(1.0625rem, 1rem + 0.4vw, 1.375rem);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  :where([data-part="specimen"], figure:has(> [data-part="specimen"])) {
+    margin-inline: 0;
+    margin-block-end: var(--portfolio-section);
+  }
+  :where(figure, header) > [data-part="specimen"] { margin-block-end: 0; }
+  :where(p[data-part="specimen"]) {
+    font: var(--heading-weight) var(--pack-title-size)/var(--heading-leading) var(--font-heading);
+    letter-spacing: -0.03em;
+  }
+  :where([data-part="specimen"], [data-part="gallery"], figure) :where(img, video, picture, svg:not([data-slot="icon"])) {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+  }
+  :where(figcaption, [data-part="annotation"]) {
+    max-inline-size: 54ch;
+    margin-block-start: var(--space);
+    text-wrap: pretty;
+  }
+  :where(figcaption strong, [data-part="annotation"] h3) { color: var(--foreground); font-weight: 500; }
+  :where(section + section, h2:not(:first-child), [data-part="sources"]) { margin-block-start: var(--portfolio-section); }
+  :where([data-part="gallery"], [data-part="body"] > ul:has(h3)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--portfolio-section) var(--portfolio-gap);
+    align-items: start;
+    margin: var(--portfolio-section) 0 0;
+    padding: 0;
+    list-style: none;
+    & > :where(header, h2) { grid-column: 1 / -1; margin: 0; }
+    & > :where(figure, li, article, section) { margin: 0; }
+  }
+  :where(h2) + :where([data-part="gallery"], ul:has(h3)) { margin-block-start: var(--portfolio-gap); }
+
+  /* A cover with its own plate pairs type and artwork on the same spread. */
+  @container portfolio (width > 700px) {
+    :where(header:has(> [data-part="specimen"]), [data-part="specimen"]:has(> header)) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+      grid-template-rows: 1fr auto 1fr;
+      column-gap: var(--portfolio-gap);
+      & > * { grid-column: 1; }
+      & > :first-child { align-self: end; }
+      & > :where([data-part="specimen"], figure, picture, img, video) { grid-area: 1 / 2 / -1; align-self: center; }
+      & > header { grid-row: 1 / -1; align-self: center; margin: 0; }
+    }
+  }
+  :where(hr, blockquote, table, tr, th, td, [data-slot="table-wrap"], [data-slot="separator"], [data-slot="kv"] > div,
+         [data-slot="callout"], [data-slot="verdict"], [data-slot="decision"], [data-slot="signoff"], [data-slot="claim"],
+         [data-slot="stat-strip"], [data-slot="stat"], [data-slot="chart"], [data-slot="viz"]) {
+    border: 0;
+    background: none;
+  }
+  :where(th, td) { padding-block: var(--pack-cell-space); }
+  :where(th, td):first-child { padding-inline-start: 0; }
+  :where(th, td):last-child { padding-inline-end: 0; }
+  :where(th, td)[data-align="end"] { text-align: end; }
+  :where([data-slot="callout"], [data-slot="verdict"], [data-slot="stat"], [data-slot="chart"]) { padding: 0; }
+  :where([data-slot="stat-strip"]) { gap: var(--portfolio-gap); overflow: visible; }
+  :where([data-slot="decision"], [data-slot="source"])::before { border: 0; background: none; color: var(--muted-foreground); }
+  :where(a[href]:not([data-slot], :hover, :focus-visible)) { color: inherit; }
+  :where(nav a[href], :is(main, article, section, header, footer, div, figure, figcaption, li) > a[href],
+         [data-part="gallery"] h3 > a[href], a[data-slot="source-title"]) {
+    display: inline-flex;
+    align-items: center;
+    max-inline-size: 100%;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+  :where(button, summary, input, select, textarea, [role="button"]) { min-inline-size: 44px; min-block-size: 44px; }
+
+  @container portfolio (max-width: 700px) {
+    :where([data-part="gallery"], [data-part="body"] > ul:has(h3)) { grid-template-columns: minmax(0, 1fr); }
+    :where(header > [data-part="specimen"]) { margin-block-start: var(--portfolio-gap); }
+  }
+  @media (max-width: 700px) {
+    body { --portfolio-gap: 1.75rem; padding-block-start: 2.5rem; }
+  }
+  @media (max-width: 480px) {
+    body { --portfolio-gap: 1.5rem; padding-block-start: 2rem; }
+    :where([data-slot="stat-strip"]) { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-height: 480px) {
+    body { --portfolio-section: 2rem; --portfolio-gap: 1.25rem; padding-block-start: 1.25rem; }
+  }
+  @media print {
+    body { --portfolio-section: 1.75rem; --portfolio-gap: 1.25rem; padding: 0; font-size: 11pt; line-height: 1.4; }
+    :where(main, article, [data-layout="portfolio"]) { container-type: normal; }
+    :where(h1, [data-slot="doc-title"]) { font-size: 28pt; }
+    :where(header, h1, h2, h3) { break-after: avoid; }
+    :where(figure, [data-part="specimen"], [data-part="gallery"] > *, tr) { break-inside: avoid; }
+    :where([data-slot="table-wrap"]) { overflow: visible; max-height: none; }
+    :where(table, th) { min-width: 0; position: static; }
+    :where(thead) { display: table-header-group; }
+    :where(a[href]) { min-block-size: 0; min-inline-size: 0; }
+  }
+}

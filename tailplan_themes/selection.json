@@ -1,12 +1,39 @@
 {
-  "schemaVersion": 1,
-  "fallback": "warm-editorial",
+  "schemaVersion": 2,
+  "fallback": "press",
+  "defaultPairing": { "pack": "press", "archetype": "article" },
   "documentTypes": {
-    "plan": "warm-editorial",
-    "report": "warm-editorial",
-    "essay": "warm-editorial",
-    "notes": "flexoki-light",
-    "reference": "solarized-light",
-    "technical": "tokyo-night"
+    "document": "press",
+    "essay": "press",
+    "notes": "studio",
+    "plan": "grid",
+    "proposal": "grid",
+    "technical": "grid",
+    "spec": "grid",
+    "reference": "grid",
+    "runbook": "index",
+    "comparison": "grid",
+    "portfolio": "studio",
+    "brand": "studio",
+    "report": "index",
+    "digest": "press",
+    "brief": "press"
+  },
+  "intents": {
+    "document": { "pack": "press", "archetype": "article" },
+    "essay": { "pack": "press", "archetype": "article" },
+    "notes": { "pack": "studio", "archetype": "article" },
+    "plan": { "pack": "grid", "archetype": "decision" },
+    "proposal": { "pack": "grid", "archetype": "decision" },
+    "technical": { "pack": "grid", "archetype": "spec" },
+    "spec": { "pack": "grid", "archetype": "spec" },
+    "reference": { "pack": "grid", "archetype": "spec" },
+    "runbook": { "pack": "index", "archetype": "spec" },
+    "comparison": { "pack": "grid", "archetype": "comparison" },
+    "portfolio": { "pack": "studio", "archetype": "portfolio" },
+    "brand": { "pack": "studio", "archetype": "portfolio" },
+    "report": { "pack": "index", "archetype": "report" },
+    "digest": { "pack": "press", "archetype": "report" },
+    "brief": { "pack": "press", "archetype": "article" }
   }
 }

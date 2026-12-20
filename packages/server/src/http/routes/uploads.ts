@@ -13,8 +13,8 @@
 import { randomBytes } from "node:crypto";
 import { Data, Effect, Option, Predicate } from "effect";
 import { HtmlValidator, Schemas } from "@pressbed/core";
-import { isLayout, LAYOUT_IDS, render, ThemeError } from "@pressbed/themes";
-import { bundle, isOptedIn } from "@pressbed/ui";
+import { isLayout, LAYOUT_IDS, MODES, render, ThemeError } from "@pressbed/themes";
+import { bundle, Contract, HtmlParser, isOptedIn } from "@pressbed/ui";
 import type { BundleMeta } from "@pressbed/ui";
 import { pyStrip } from "@pressbed/ui/py";
 import { uiAuditFields } from "@pressbed/core/audit";
@@ -140,13 +140,20 @@ const optionalOption = (payload: Doc, key: string): string | undefined => {
   return Predicate.isString(value) ? value : INVALID;
 };
 
+interface SavedDesign {
+  readonly pack: Contract.PackId;
+  readonly archetype?: Contract.ArchetypeId | undefined;
+  readonly hasPackField?: boolean | undefined;
+}
+
 /** `tailplan_themes.render` with its Python type checks, in Python's order. */
-const renderContent = (payload: Doc) =>
+const renderContent = (payload: Doc, savedDesign?: SavedDesign) =>
   Effect.gen(function* () {
     const content = payload["content"];
     const format = textOption(payload, "format", "markdown");
     const filename = textOption(payload, "filename", "document.md");
     const theme = textOption(payload, "theme", "auto");
+    const hasDocumentType = own(payload, "documentType") && payload["documentType"] !== undefined;
     const documentType = textOption(payload, "documentType", "document");
     const layout = textOption(payload, "layout", "reading");
     if (!Predicate.isString(content) || pyStrip(content) === "") {
@@ -171,31 +178,212 @@ const renderContent = (payload: Doc) =>
       format,
       filename,
       theme: theme === INVALID ? "auto" : theme,
-      documentType: badTarget ? INVALID : documentType,
+      documentType: badTarget ? INVALID : hasDocumentType ? documentType : undefined,
       layout,
       typography: optionalOption(payload, "typography"),
       mode: optionalOption(payload, "mode"),
+      pack: optionalOption(payload, "pack"),
+      archetype: optionalOption(payload, "archetype"),
+      savedDesign,
     });
   });
 
 const THEME_OPTION_KEYS = ["theme", "documentType", "layout", "format", "typography", "mode"];
+const HTML_ONLY_THEME_OPTION_KEYS = ["theme", "documentType", "layout", "format", "typography"];
+
+interface HtmlDesignOverride {
+  readonly pack?: Contract.PackId | undefined;
+  readonly archetype?: Contract.ArchetypeId | undefined;
+  readonly mode?: Contract.DesignMode | undefined;
+}
+
+const extractHtmlDesignOverride = (
+  payload: Doc,
+): Effect.Effect<HtmlDesignOverride | undefined, ThemeError> =>
+  Effect.gen(function* () {
+    const rawPack = optionalOption(payload, "pack");
+    const rawArchetype = optionalOption(payload, "archetype");
+    const rawMode = optionalOption(payload, "mode");
+    if (rawPack === undefined && rawArchetype === undefined) {
+      return undefined;
+    }
+    if (rawPack !== undefined && !Contract.isPackId(rawPack)) {
+      return yield* new ThemeError({
+        message: `Unknown pack: ${rawPack}. Supported packs: ${Contract.PACK_IDS.join(", ")}`,
+      });
+    }
+    if (rawArchetype !== undefined && !Contract.isArchetypeId(rawArchetype)) {
+      return yield* new ThemeError({
+        message: `Unknown archetype: ${rawArchetype}. Supported archetypes: ${Contract.ARCHETYPE_IDS.join(", ")}`,
+      });
+    }
+    if (rawMode !== undefined && !MODES.some((known) => known === rawMode)) {
+      return yield* new ThemeError({ message: "Mode must be auto, light, or dark" });
+    }
+    return {
+      ...(rawPack !== undefined && Contract.isPackId(rawPack) ? { pack: rawPack } : {}),
+      ...(rawArchetype !== undefined && Contract.isArchetypeId(rawArchetype)
+        ? { archetype: rawArchetype }
+        : {}),
+      ...(rawMode === "auto" || rawMode === "light" || rawMode === "dark" ? { mode: rawMode } : {}),
+    };
+  });
+
+const mergeDesignMetaContent = (existing: string, override: HtmlDesignOverride): string => {
+  const parts = existing
+    .trim()
+    .split(/[\s;,]+/u)
+    .filter((part) => part !== "" && part !== "1" && part !== "0" && part !== "false");
+  const kept: Array<string> = ["1"];
+  for (const part of parts) {
+    const eq = part.indexOf("=");
+    if (eq <= 0) continue;
+    const key = part.slice(0, eq).toLowerCase();
+    if (key === "pack" && override.pack !== undefined) continue;
+    if (key === "archetype" && override.archetype !== undefined) continue;
+    if (key === "mode" && override.mode !== undefined) continue;
+    if ((key === "theme" || key === "surface") && override.pack !== undefined) continue;
+    kept.push(part);
+  }
+  if (override.pack !== undefined) kept.push(`pack=${override.pack}`);
+  if (override.archetype !== undefined) kept.push(`archetype=${override.archetype}`);
+  if (override.mode !== undefined) kept.push(`mode=${override.mode}`);
+  return kept.join(" ");
+};
+
+const CONFLICTING_ROOT_ATTR_RE =
+  /\s+data-ui-(?:pack|archetype|mode|theme|surface)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/giu;
+
+const stripConflictingRootAttrs = (tagText: string, override: HtmlDesignOverride): string =>
+  tagText.replace(CONFLICTING_ROOT_ATTR_RE, (match) => {
+    const lower = match.toLowerCase();
+    if (lower.includes("data-ui-pack") && override.pack !== undefined) return "";
+    if (lower.includes("data-ui-archetype") && override.archetype !== undefined) return "";
+    if (lower.includes("data-ui-mode") && override.mode !== undefined) return "";
+    if (
+      (lower.includes("data-ui-theme") || lower.includes("data-ui-surface")) &&
+      override.pack !== undefined
+    ) {
+      return "";
+    }
+    return match;
+  });
+
+interface SpanEdit {
+  readonly start: number;
+  readonly end: number;
+  readonly replacement: string;
+}
+
+class DesignOverrideLocator extends HtmlParser {
+  htmlTag: { readonly start: number; readonly end: number; readonly raw: string } | undefined;
+  headTagEnd: number | undefined;
+  uiMetaTag: { readonly start: number; readonly end: number; readonly content: string } | undefined;
+
+  constructor() {
+    super({ convertCharrefs: true });
+  }
+
+  private record(tag: string, attrs: ReadonlyArray<readonly [string, string | undefined]>): void {
+    const raw = this.getStartTagText();
+    if (raw === undefined) return;
+    const start = this.tokenStart;
+    const end = start + raw.length;
+    if (tag === "html" && this.htmlTag === undefined) {
+      this.htmlTag = { start, end, raw };
+      return;
+    }
+    if (tag === "head" && this.headTagEnd === undefined) {
+      this.headTagEnd = end;
+      return;
+    }
+    if (tag === "meta" && this.uiMetaTag === undefined) {
+      const nameAttr =
+        attrs
+          .find(([k]) => k === "name")?.[1]
+          ?.trim()
+          .toLowerCase() ?? "";
+      if (nameAttr === "pressbed-ui" || nameAttr === "tailplan-ui") {
+        const content = attrs.find(([k]) => k === "content")?.[1] ?? "1";
+        this.uiMetaTag = { start, end, content };
+      }
+    }
+  }
+
+  override handleStartTag(
+    tag: string,
+    attrs: ReadonlyArray<readonly [string, string | undefined]>,
+  ): void {
+    this.record(tag, attrs);
+  }
+
+  override handleStartEndTag(
+    tag: string,
+    attrs: ReadonlyArray<readonly [string, string | undefined]>,
+  ): void {
+    this.record(tag, attrs);
+  }
+}
+
+const applyHtmlDesignOverride = (doc: string, override: HtmlDesignOverride): string => {
+  const locator = new DesignOverrideLocator();
+  locator.feed(doc);
+  locator.close();
+
+  const edits: Array<SpanEdit> = [];
+  if (locator.htmlTag !== undefined) {
+    const cleaned = stripConflictingRootAttrs(locator.htmlTag.raw, override);
+    if (cleaned !== locator.htmlTag.raw) {
+      edits.push({ start: locator.htmlTag.start, end: locator.htmlTag.end, replacement: cleaned });
+    }
+  }
+  if (locator.uiMetaTag !== undefined) {
+    const merged = mergeDesignMetaContent(locator.uiMetaTag.content, override);
+    edits.push({
+      start: locator.uiMetaTag.start,
+      end: locator.uiMetaTag.end,
+      replacement: `<meta name="pressbed-ui" content="${merged}">`,
+    });
+  } else {
+    const tag = `<meta name="pressbed-ui" content="${mergeDesignMetaContent("1", override)}">`;
+    if (locator.headTagEnd !== undefined) {
+      edits.push({ start: locator.headTagEnd, end: locator.headTagEnd, replacement: `\n${tag}` });
+    } else {
+      edits.push({ start: 0, end: 0, replacement: `${tag}\n` });
+    }
+  }
+
+  edits.sort((a, b) => b.start - a.start || b.end - a.end);
+  let out = doc;
+  for (const edit of edits) {
+    out = out.slice(0, edit.start) + edit.replacement + out.slice(edit.end);
+  }
+  return out;
+};
 
 interface Extracted {
   readonly pages: ReadonlyArray<unknown>;
   readonly theme: Doc | undefined;
+  readonly designOverride?: HtmlDesignOverride | undefined;
 }
 
 /** `_extract_upload_pages`. A `ValueError` of Python is a `ThemeError` here. */
-const extractUploadPages = (payload: Doc): Effect.Effect<Extracted, ThemeError> =>
+const extractUploadPages = (
+  payload: Doc,
+  savedDesign?: SavedDesign,
+): Effect.Effect<Extracted, ThemeError> =>
   Effect.gen(function* () {
     if (own(payload, "content")) {
       if (own(payload, "html") || own(payload, "files")) {
         return yield* new ThemeError({ message: "Send content, html, or files, not multiple." });
       }
-      const { doc, frozen } = yield* renderContent(payload);
+      const { doc, frozen } = yield* renderContent(payload, savedDesign);
       return { pages: [{ path: "index.html", html: doc }], theme: frozen };
     }
-    if (THEME_OPTION_KEYS.some((key) => own(payload, key))) {
+    const designOverride = yield* extractHtmlDesignOverride(payload);
+    const forbiddenKeys =
+      designOverride !== undefined ? HTML_ONLY_THEME_OPTION_KEYS : THEME_OPTION_KEYS;
+    if (forbiddenKeys.some((key) => own(payload, key))) {
       return yield* new ThemeError({ message: "Theme options require Markdown or text content" });
     }
     if (own(payload, "files")) {
@@ -211,9 +399,13 @@ const extractUploadPages = (payload: Doc): Effect.Effect<Extracted, ThemeError> 
           ? { path: (item as Doc)["path"] ?? null, html: (item as Doc)["html"] ?? null }
           : item,
       );
-      return { pages, theme: undefined };
+      return { pages, theme: undefined, designOverride };
     }
-    return { pages: [{ path: "index.html", html: payload["html"] ?? null }], theme: undefined };
+    return {
+      pages: [{ path: "index.html", html: payload["html"] ?? null }],
+      theme: undefined,
+      designOverride,
+    };
   });
 
 const optedIn = Option.liftThrowable(isOptedIn);
@@ -221,17 +413,20 @@ const optedIn = Option.liftThrowable(isOptedIn);
 /** `ui_bundle_pages`: the pages and the bundle metadata of the index page, or of the first one. */
 const bundlePages = (
   pages: ReadonlyArray<unknown>,
+  designOverride?: HtmlDesignOverride | undefined,
 ): { readonly pages: ReadonlyArray<unknown>; readonly meta: BundleMeta | undefined } => {
   let chosen: BundleMeta | undefined;
   const out = pages.map((entry) => {
     if (!Predicate.isObject(entry) || Array.isArray(entry)) {
       return entry;
     }
-    const doc = (entry as Doc)["html"];
-    if (!Predicate.isString(doc) || hasLoneSurrogate(doc)) {
+    const rawDoc = (entry as Doc)["html"];
+    if (!Predicate.isString(rawDoc) || hasLoneSurrogate(rawDoc)) {
       return entry;
     }
-    if (!Option.getOrElse(optedIn(doc), () => false)) {
+    const doc =
+      designOverride !== undefined ? applyHtmlDesignOverride(rawDoc, designOverride) : rawDoc;
+    if (designOverride === undefined && !Option.getOrElse(optedIn(doc), () => false)) {
       return entry;
     }
     const [bundled, meta] = bundle(doc, "standalone");
@@ -309,7 +504,7 @@ export const handleCheck = (ctx: Ctx): Effect.Effect<Reply, Early | StoreError> 
         const extracted = yield* extractUploadPages(payload);
         const pages = own(payload, "content")
           ? extracted.pages
-          : bundlePages(extracted.pages).pages;
+          : bundlePages(extracted.pages, extracted.designOverride).pages;
         return validate(pages);
       }).pipe(
         Effect.map(Option.some),
@@ -463,11 +658,48 @@ const upload = (ctx: Ctx, identity: Doc) =>
     const auth = config.auth;
     const accountId = String(identity["accountId"]);
     const payload = yield* readLargeJsonBody(ctx);
-    const extracted = yield* extractUploadPages(payload).pipe(
+    let savedDesign: SavedDesign | undefined;
+    if (own(payload, "content")) {
+      const candidateDraftId = payload["draftId"];
+      const candidateSlug = own(payload, "slug") ? normalizeSlug(payload["slug"]) : undefined;
+      const lookupRef =
+        Predicate.isString(candidateDraftId) && DRAFT_ID_RE.test(candidateDraftId)
+          ? candidateDraftId
+          : candidateSlug !== undefined && slugProblem(candidateSlug) === undefined
+            ? candidateSlug
+            : undefined;
+      if (lookupRef !== undefined) {
+        const detail = yield* store
+          .draftDetail(accountId, lookupRef, ctx.baseUrl)
+          .pipe(Effect.catchTag("NotFoundError", () => Effect.succeed(undefined)));
+        if (detail !== undefined) {
+          const versions = detail["versions"];
+          const latest = Array.isArray(versions) ? (versions[0] as Doc | undefined) : undefined;
+          const savedTheme =
+            latest !== undefined && Predicate.isObject(latest["theme"])
+              ? (latest["theme"] as Doc)
+              : undefined;
+          const rawPack = savedTheme?.["pack"] ?? savedTheme?.["id"];
+          const savedArchetype = savedTheme?.["archetype"];
+          if (Predicate.isString(rawPack) && Contract.isPackId(rawPack)) {
+            savedDesign = {
+              pack: rawPack,
+              hasPackField: Predicate.isString(savedTheme?.["pack"]),
+              ...(Predicate.isString(savedArchetype) && Contract.isArchetypeId(savedArchetype)
+                ? { archetype: savedArchetype }
+                : {}),
+            };
+          }
+        }
+      }
+    }
+    const extracted = yield* extractUploadPages(payload, savedDesign).pipe(
       Effect.catchTag("ThemeError", (error) => failJson(422, error.message)),
     );
     const withContent = own(payload, "content");
-    const bundled = withContent ? undefined : bundlePages(extracted.pages);
+    const bundled = withContent
+      ? undefined
+      : bundlePages(extracted.pages, extracted.designOverride);
     const pages = bundled?.pages ?? extracted.pages;
     const validation = validate(pages);
     if (!validation.ok) {

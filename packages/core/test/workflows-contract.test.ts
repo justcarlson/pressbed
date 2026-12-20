@@ -25,6 +25,7 @@ import { parse } from "yaml";
 const CHECKOUT = join(import.meta.dirname, "..", "..", "..");
 const WORKFLOWS = join(CHECKOUT, ".github", "workflows");
 const SCOPE_SCRIPT = join(CHECKOUT, ".github", "scripts", "ci_scope.py");
+const VERIFY_CI_SCRIPT = join(CHECKOUT, ".github", "scripts", "verify_release_ci.py");
 const SIGNERS_FILE = join(CHECKOUT, ".github", "release-allowed-signers");
 const DEPENDABOT_FILE = join(CHECKOUT, ".github", "dependabot.yml");
 const JUNIT_SCRIPT = join(CHECKOUT, "tests", "check_junit.py");
@@ -58,6 +59,8 @@ interface Job {
 
 interface Workflow {
   readonly on: Readonly<Record<string, unknown>>;
+  readonly env?: Readonly<Record<string, string>>;
+  readonly concurrency?: Readonly<Record<string, string>>;
   readonly permissions?: Readonly<Record<string, string>>;
   readonly jobs: Readonly<Record<string, Job>>;
 }
@@ -257,6 +260,7 @@ describe("ci_scope.py", () => {
     ["Dockerfile", ["container"]],
     ["npm/bin/pressbed.mjs", []],
     ["tests/check_junit.py", []],
+    [".githooks/pre-push", []],
     [".github/workflows/release.yml", []],
     ["packages/ui/assets/css/base.css", ["container"]],
     ["docker-entrypoint.sh", ["container"]],
@@ -415,6 +419,7 @@ describe("ci.yml", () => {
   quiet("grants read-only permissions, pins every action and locks every install", () => {
     assert.deepStrictEqual(CI.permissions, { contents: "read" });
     assert.property(CI.on, "workflow_call");
+    assert.notProperty(CI.on, "push");
     for (const [name, j] of Object.entries(CI.jobs)) {
       assert.isAtMost(Number(j["timeout-minutes"]), 15, name);
       for (const step of steps(j)) {
@@ -428,6 +433,9 @@ describe("ci.yml", () => {
       }
     }
     assert.include(commands(job(CI, "node")), "pnpm install --frozen-lockfile");
+    const buildStep = stepUsing(job(CI, "container"), "docker/build-push-action");
+    assert.include(buildStep.with?.["cache-from"] ?? "", "type=gha");
+    assert.include(buildStep.with?.["cache-to"] ?? "", "type=gha");
     const dependabot = loadYaml(DEPENDABOT_FILE) as {
       readonly updates: ReadonlyArray<{ readonly schedule: { readonly interval: string } }>;
     };
@@ -601,24 +609,98 @@ describe("release.yml", () => {
     assert.deepStrictEqual(Object.keys(verify.outputs ?? {}).sort(), ["commit-sha", "version"]);
   });
 
-  quiet("runs the same quality workflow before it publishes anything", () => {
-    assert.deepStrictEqual(needs(job(RELEASE, "quality")), ["verify-tag"]);
+  quiet("verifies prior quality-gate CI and falls back to full CI before publishing", () => {
+    const verifyCi = job(RELEASE, "verify-ci");
+    assert.deepStrictEqual(needs(verifyCi), ["verify-tag"]);
+    assert.deepStrictEqual(verifyCi.permissions, {
+      contents: "read",
+      checks: "read",
+      "pull-requests": "read",
+    });
+    assert.deepStrictEqual(Object.keys(verifyCi.outputs ?? {}), ["verified"]);
+    assert.deepStrictEqual([...needs(job(RELEASE, "quality"))].sort(), ["verify-ci", "verify-tag"]);
+    assert.strictEqual(job(RELEASE, "quality").if, "needs.verify-ci.outputs.verified != 'true'");
     assert.strictEqual(job(RELEASE, "quality").uses, "./.github/workflows/ci.yml");
-    assert.deepStrictEqual([...needs(job(RELEASE, "release"))].sort(), ["quality", "verify-tag"]);
+    assert.deepStrictEqual([...needs(job(RELEASE, "release"))].sort(), [
+      "quality",
+      "verify-ci",
+      "verify-tag",
+    ]);
+    assert.deepStrictEqual([...needs(job(RELEASE, "container"))].sort(), [
+      "quality",
+      "verify-ci",
+      "verify-tag",
+    ]);
+    assert.strictEqual(job(RELEASE, "container").uses, "./.github/workflows/container.yml");
     for (const name of ["publish-npm"]) {
       assert.include(needs(job(RELEASE, name)), "verify-tag", name);
+      assert.include(needs(job(RELEASE, name)), "verify-ci", name);
       assert.include(needs(job(RELEASE, name)), "quality", name);
     }
   });
 
-  quiet("builds nothing, and builds no image, before the tag check", () => {
+  quiet("builds nothing, and builds no unused docker image, in release", () => {
     for (const [name, j] of Object.entries(RELEASE.jobs)) {
-      const builds = commands(j).includes("docker build");
-      assert.isTrue(
-        !builds || needs(j).includes("verify-tag"),
-        `${name} builds before the tag check`,
-      );
+      assert.notInclude(commands(j), "docker build", `${name} must not run unused docker build`);
     }
+  });
+
+  inTemp("verify_release_ci.py accepts direct or tree-matched PR pass and fails closed", (dir) => {
+    const testDriver = join(dir, "driver.py");
+    writeFileSync(
+      testDriver,
+      `
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("v", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+repo = "justcarlson/pressbed"
+sha = "a" * 40
+pr_head = "b" * 40
+tree = "c" * 40
+other_tree = "d" * 40
+ok_check = {"check_runs": [{"app": {"slug": "github-actions"}, "name": "quality-gate", "status": "completed", "conclusion": "success"}]}
+spoof_check = {"check_runs": [{"app": {"slug": "other-app"}, "name": "quality-gate", "status": "completed", "conclusion": "success"}]}
+fail_check = {"check_runs": [{"app": {"slug": "github-actions"}, "name": "quality-gate", "status": "completed", "conclusion": "failure"}]}
+empty_check = {"check_runs": []}
+pr_list = [{"number": 99, "state": "closed", "merged_at": "2026-12-20T00:00:00Z", "merge_commit_sha": sha, "base": {"ref": "main"}, "head": {"sha": pr_head}}]
+
+# 1. Direct pass on commit SHA
+ok, _ = mod.verify_commit(repo, sha, lambda p: ok_check if f"/commits/{sha}/check-runs" in p else [])
+assert ok is True
+
+# 2. Squash PR with matching git tree and passing quality-gate
+def squash_ok(p):
+    if f"/commits/{sha}/check-runs" in p: return empty_check
+    if f"/commits/{sha}/pulls" in p: return pr_list
+    if f"/git/commits/{sha}" in p: return {"tree": {"sha": tree}}
+    if f"/git/commits/{pr_head}" in p: return {"tree": {"sha": tree}}
+    if f"/commits/{pr_head}/check-runs" in p: return ok_check
+    raise AssertionError(p)
+ok, _ = mod.verify_commit(repo, sha, squash_ok)
+assert ok is True
+
+# 3. Squash PR with DIFFERENT git tree fails closed
+def squash_tree_mismatch(p):
+    if f"/git/commits/{pr_head}" in p: return {"tree": {"sha": other_tree}}
+    return squash_ok(p)
+ok, _ = mod.verify_commit(repo, sha, squash_tree_mismatch)
+assert ok is False
+
+# 4. Spoofed non-github-actions check fails closed
+ok, _ = mod.verify_commit(repo, sha, lambda p: spoof_check if "/check-runs" in p else [])
+assert ok is False
+
+# 5. Failed check fails closed
+ok, _ = mod.verify_commit(repo, sha, lambda p: fail_check if "/check-runs" in p else [])
+assert ok is False
+print("verify_release_ci checks passed")
+`,
+    );
+    const result = spawnSync("python3", [testDriver, VERIFY_CI_SCRIPT], { encoding: "utf8" });
+    assert.strictEqual(result.status, 0, result.stderr);
+    assert.include(result.stdout, "verify_release_ci checks passed");
   });
 
   quiet("builds the archive from the verified commit, attests it, then uploads it", () => {
@@ -666,12 +748,16 @@ describe("release.yml", () => {
   });
 
   quiet("gates the package jobs on the repository and publishes with OIDC", () => {
-    assert.strictEqual(
-      job(RELEASE, "publish-npm").if,
+    assert.include(
+      job(RELEASE, "publish-npm").if ?? "",
       "github.repository == 'justcarlson/pressbed'",
     );
     assert.strictEqual(job(RELEASE, "publish-npm").permissions?.["id-token"], "write");
     assert.include(needs(job(RELEASE, "publish-npm")), "release");
+    assert.strictEqual(
+      stepUsing(job(RELEASE, "publish-npm"), "actions/setup-node").with?.["node-version"],
+      "26",
+    );
     assert.notProperty(
       stepUsing(job(RELEASE, "publish-npm"), "actions/setup-node").with ?? {},
       "registry-url",
@@ -711,7 +797,7 @@ describe("container.yml", () => {
     assert.notStrictEqual(versionCheck(dir, "v2.4.7", "2.4.6").status, 0);
   });
 
-  quiet("publishes only from the Pressbed repositories, with the narrowest grants", () => {
+  quiet("publishes only primary image, scopes main pushes, and skips QEMU off tags", () => {
     const publish = job(CONTAINER, "publish");
     assert.strictEqual(
       publish.if,
@@ -724,6 +810,26 @@ describe("container.yml", () => {
       "id-token": "write",
       attestations: "write",
     });
+    assert.property(CONTAINER.on, "workflow_call");
+    const pushOn = CONTAINER.on["push"] as Readonly<Record<string, unknown>>;
+    assert.isArray(pushOn["paths"]);
+    assert.notProperty(pushOn, "tags");
+    assert.include(CONTAINER.concurrency?.["cancel-in-progress"] ?? "", "refs/tags/");
+    assert.notProperty(CONTAINER.env ?? {}, "LEGACY_IMAGE");
+    assert.strictEqual(
+      stepUsing(publish, "docker/setup-qemu-action").if,
+      "startsWith(github.ref, 'refs/tags/v')",
+    );
+    const buildStep = stepUsing(publish, "docker/build-push-action");
+    assert.include(buildStep.with?.["platforms"] ?? "", "linux/amd64,linux/arm64");
+    assert.include(buildStep.with?.["platforms"] ?? "", "linux/amd64");
+    assert.include(buildStep.with?.["cache-from"] ?? "", "type=gha");
+    assert.include(buildStep.with?.["cache-to"] ?? "", "type=gha");
+    assert.strictEqual(
+      steps(publish).filter((s) => (s.uses ?? "").startsWith("actions/attest-build-provenance@"))
+        .length,
+      1,
+    );
   });
 });
 

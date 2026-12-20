@@ -1922,7 +1922,10 @@ describe("realtime and collaboration, browser", () => {
             { type: "whiteboard", entry: whiteboardEntryHtml(bundleOf("whiteboard")), files: {} },
           ] as const;
 
-          const proofs: Array<{ type: string; renewals: number }> = [];
+          const seeded: Array<{
+            readonly kind: (typeof kinds)[number];
+            readonly id: string;
+          }> = [];
           for (const kind of kinds) {
             const id = yield* seed(
               site,
@@ -1930,154 +1933,177 @@ describe("realtime and collaboration, browser", () => {
               { "index.html": kind.entry, ...kind.files },
               `lease ${kind.type} ${RUN}`,
             );
-            const tab = yield* openTab(site, browser, site.owner);
-            const { page } = tab;
-            const renewals: Array<{ url: string; header: string; cookie: string; status: number }> =
-              [];
-            const contents: Array<number> = [];
-            page.on("response", async (res) => {
-              const req = res.request();
-              if (req.url().includes("frame-lease=renew")) {
-                const sent = await req.allHeaders();
-                renewals.push({
-                  url: req.url(),
-                  header: sent["x-pressbed-frame"] ?? "",
-                  cookie: sent["cookie"] ?? "",
-                  status: res.status(),
-                });
-              } else if (/\/c\/[^/]+\//u.test(req.url())) {
-                contents.push(res.status());
-              }
-            });
-            yield* run(() => page.clock.install());
-            const frame = yield* openViewer(tab, site, id);
-            const before = yield* run(async () => {
-              const handle = await page.waitForSelector("#pb-frame", FRAME_WAIT);
-              await page.evaluate(() => {
-                (window as any).__shell = "same shell";
-              });
-              await frame.evaluate(() => {
-                (window as any).__page = "same page";
-              });
-              return {
-                src: String(await handle.getAttribute("src")),
-                jti: String(await handle.getAttribute("data-jti")),
-              };
-            });
-
-            // Work in the page before the wait: a caret and an edit to undo, or a slide on the player.
-            const state = yield* run(async () => {
-              if (kind.type === "doc") {
-                const surface = frame.locator('[contenteditable="true"]').first();
-                await surface.click();
-                await page.keyboard.type("Marker");
-                await frame.waitForFunction(() => document.body.innerText.includes("Marker"));
-                return frame.evaluate(() => {
-                  const sel = window.getSelection();
-                  return `${sel?.anchorNode?.textContent ?? ""}@${sel?.anchorOffset ?? -1}`;
-                });
-              }
-              if (kind.type === "slides") {
-                await frame.getByRole("button", { name: "Present" }).click();
-                await frame.waitForSelector("#player", FRAME_WAIT);
-                // The player listens on the frame's document: give that document the keyboard.
-                await frame.evaluate(() => window.focus());
-                await page.keyboard.press("ArrowRight");
-                await frame.waitForFunction(
-                  () =>
-                    document.querySelector("#pslide")?.textContent?.includes("Slide two") === true,
-                );
-                return frame.evaluate(() => document.querySelector("#pslide")?.textContent ?? "");
-              }
-              if (kind.type === "design") {
-                await frame.getByText("Pricing", { exact: true }).first().click();
-              }
-              return "";
-            });
-            if (kind.type === "doc") assert.include(state, "Marker");
-            if (kind.type === "slides") assert.include(state, "Slide two");
-
-            // Cross four renewal ticks and a fifth: twenty-five minutes of page time.
-            yield* run(async () => {
-              for (let tick = 0; tick < 5; tick += 1) {
-                await page.clock.runFor(FIVE_MINUTES);
-                await until(`renewal ${tick + 1}`, async () => renewals.length > tick, 15_000);
-              }
-            });
-            assert.isAtLeast(renewals.length, 4, kind.type);
-            for (const renewal of renewals) {
-              assert.strictEqual(renewal.status, 200, `${kind.type} ${renewal.url}`);
-              assert.strictEqual(renewal.header, "renew");
-              assert.include(renewal.cookie, "pressbed_session");
-              assert.include(renewal.url, `j=${encodeURIComponent(before.jti)}`);
-              assert.include(renewal.url, "frame-lease=renew");
-            }
-
-            // The poll feed renews the same lease: the answer says so.
-            const polled = yield* run(() =>
-              page.evaluate(
-                async ({ ref, jti }) => {
-                  const res = await fetch(
-                    `/api/events/poll?since=0&a=${encodeURIComponent(ref)}&lease=${encodeURIComponent(jti)}`,
-                    { credentials: "same-origin", headers: { Accept: "application/json" } },
-                  );
-                  return {
-                    status: res.status,
-                    body: (await res.json()) as Record<string, unknown>,
-                  };
-                },
-                { ref: id, jti: before.jti },
-              ),
-            );
-            assert.strictEqual(polled.status, 200);
-            assert.strictEqual(polled.body["leaseRenewed"], true, kind.type);
-
-            // Nothing reloaded, and nothing the person did was lost.
-            const after = yield* run(async () => {
-              const handle = await page.waitForSelector("#pb-frame", FRAME_WAIT);
-              return {
-                src: String(await handle.getAttribute("src")),
-                shell: await page.evaluate(() => String((window as any).__shell)),
-                page: await frame.evaluate(() => String((window as any).__page)),
-              };
-            });
-            assert.strictEqual(after.src, before.src, kind.type);
-            assert.strictEqual(after.shell, "same shell");
-            assert.strictEqual(after.page, "same page", kind.type);
-            if (kind.type === "doc") {
-              const caret = yield* run(() =>
-                frame.evaluate(() => {
-                  const sel = window.getSelection();
-                  return `${sel?.anchorNode?.textContent ?? ""}@${sel?.anchorOffset ?? -1}`;
-                }),
-              );
-              assert.strictEqual(caret, state);
-              yield* run(async () => {
-                await page.keyboard.press("Control+z");
-                await frame.waitForFunction(() => !document.body.innerText.includes("Marker"));
-              });
-            }
-            if (kind.type === "slides") {
-              const slide = yield* run(() =>
-                frame.evaluate(() => document.querySelector("#pslide")?.textContent ?? ""),
-              );
-              assert.strictEqual(slide, state);
-              assert.isTrue(yield* run(() => frame.locator("#player").isVisible()));
-            }
-            assert.isAbove(contents.length, 0, kind.type);
-            assert.deepEqual(
-              contents.filter((status) => status !== 200),
-              [],
-              `${kind.type} content`,
-            );
-            assert.deepEqual(
-              tab.problems.filter((line) => !BENIGN(line)),
-              [],
-              kind.type,
-            );
-            proofs.push({ type: kind.type, renewals: renewals.length });
-            yield* run(() => tab.context.close());
+            seeded.push({ kind, id });
           }
+
+          const proofs = yield* Effect.forEach(
+            seeded,
+            ({ kind, id }) =>
+              Effect.scoped(
+                Effect.gen(function* () {
+                  const tab = yield* openTab(site, browser, site.owner);
+                  const { page } = tab;
+                  const renewals: Array<{
+                    url: string;
+                    header: string;
+                    cookie: string;
+                    status: number;
+                  }> = [];
+                  const contents: Array<number> = [];
+                  page.on("response", async (res) => {
+                    const req = res.request();
+                    if (req.url().includes("frame-lease=renew")) {
+                      const sent = await req.allHeaders();
+                      renewals.push({
+                        url: req.url(),
+                        header: sent["x-pressbed-frame"] ?? "",
+                        cookie: sent["cookie"] ?? "",
+                        status: res.status(),
+                      });
+                    } else if (/\/c\/[^/]+\//u.test(req.url())) {
+                      contents.push(res.status());
+                    }
+                  });
+                  yield* run(() => page.clock.install());
+                  const frame = yield* openViewer(tab, site, id);
+                  const before = yield* run(async () => {
+                    const handle = await page.waitForSelector("#pb-frame", FRAME_WAIT);
+                    await page.evaluate(() => {
+                      (window as any).__shell = "same shell";
+                    });
+                    await frame.evaluate(() => {
+                      (window as any).__page = "same page";
+                    });
+                    return {
+                      src: String(await handle.getAttribute("src")),
+                      jti: String(await handle.getAttribute("data-jti")),
+                    };
+                  });
+
+                  // Work in the page before the wait: a caret and an edit to undo, or a slide on the player.
+                  const state = yield* run(async () => {
+                    if (kind.type === "doc") {
+                      const surface = frame.locator('[contenteditable="true"]').first();
+                      await surface.click();
+                      await page.keyboard.type("Marker");
+                      await frame.waitForFunction(() => document.body.innerText.includes("Marker"));
+                      return frame.evaluate(() => {
+                        const sel = window.getSelection();
+                        return `${sel?.anchorNode?.textContent ?? ""}@${sel?.anchorOffset ?? -1}`;
+                      });
+                    }
+                    if (kind.type === "slides") {
+                      await frame.getByRole("button", { name: "Present" }).click();
+                      await frame.waitForSelector("#player", FRAME_WAIT);
+                      // The player listens on the frame's document: give that document the keyboard.
+                      await frame.evaluate(() => window.focus());
+                      await page.keyboard.press("ArrowRight");
+                      await frame.waitForFunction(
+                        () =>
+                          document.querySelector("#pslide")?.textContent?.includes("Slide two") ===
+                          true,
+                      );
+                      return frame.evaluate(
+                        () => document.querySelector("#pslide")?.textContent ?? "",
+                      );
+                    }
+                    if (kind.type === "design") {
+                      await frame.getByText("Pricing", { exact: true }).first().click();
+                    }
+                    return "";
+                  });
+                  if (kind.type === "doc") assert.include(state, "Marker");
+                  if (kind.type === "slides") assert.include(state, "Slide two");
+
+                  // Cross four renewal ticks and a fifth: twenty-five minutes of page time.
+                  yield* run(async () => {
+                    for (let tick = 0; tick < 5; tick += 1) {
+                      await page.clock.runFor(FIVE_MINUTES);
+                      await until(
+                        `renewal ${tick + 1}`,
+                        async () => renewals.length > tick,
+                        15_000,
+                      );
+                    }
+                  });
+                  assert.isAtLeast(renewals.length, 4, kind.type);
+                  for (const renewal of renewals) {
+                    assert.strictEqual(renewal.status, 200, `${kind.type} ${renewal.url}`);
+                    assert.strictEqual(renewal.header, "renew");
+                    assert.include(renewal.cookie, "pressbed_session");
+                    assert.include(renewal.url, `j=${encodeURIComponent(before.jti)}`);
+                    assert.include(renewal.url, "frame-lease=renew");
+                  }
+
+                  // The poll feed renews the same lease: the answer says so.
+                  const polled = yield* run(() =>
+                    page.evaluate(
+                      async ({ ref, jti }) => {
+                        const res = await fetch(
+                          `/api/events/poll?since=0&a=${encodeURIComponent(ref)}&lease=${encodeURIComponent(jti)}`,
+                          { credentials: "same-origin", headers: { Accept: "application/json" } },
+                        );
+                        return {
+                          status: res.status,
+                          body: (await res.json()) as Record<string, unknown>,
+                        };
+                      },
+                      { ref: id, jti: before.jti },
+                    ),
+                  );
+                  assert.strictEqual(polled.status, 200);
+                  assert.strictEqual(polled.body["leaseRenewed"], true, kind.type);
+
+                  // Nothing reloaded, and nothing the person did was lost.
+                  const after = yield* run(async () => {
+                    const handle = await page.waitForSelector("#pb-frame", FRAME_WAIT);
+                    return {
+                      src: String(await handle.getAttribute("src")),
+                      shell: await page.evaluate(() => String((window as any).__shell)),
+                      page: await frame.evaluate(() => String((window as any).__page)),
+                    };
+                  });
+                  assert.strictEqual(after.src, before.src, kind.type);
+                  assert.strictEqual(after.shell, "same shell");
+                  assert.strictEqual(after.page, "same page", kind.type);
+                  if (kind.type === "doc") {
+                    const caret = yield* run(() =>
+                      frame.evaluate(() => {
+                        const sel = window.getSelection();
+                        return `${sel?.anchorNode?.textContent ?? ""}@${sel?.anchorOffset ?? -1}`;
+                      }),
+                    );
+                    assert.strictEqual(caret, state);
+                    yield* run(async () => {
+                      await page.keyboard.press("Control+z");
+                      await frame.waitForFunction(
+                        () => !document.body.innerText.includes("Marker"),
+                      );
+                    });
+                  }
+                  if (kind.type === "slides") {
+                    const slide = yield* run(() =>
+                      frame.evaluate(() => document.querySelector("#pslide")?.textContent ?? ""),
+                    );
+                    assert.strictEqual(slide, state);
+                    assert.isTrue(yield* run(() => frame.locator("#player").isVisible()));
+                  }
+                  assert.isAbove(contents.length, 0, kind.type);
+                  assert.deepEqual(
+                    contents.filter((status) => status !== 200),
+                    [],
+                    `${kind.type} content`,
+                  );
+                  assert.deepEqual(
+                    tab.problems.filter((line) => !BENIGN(line)),
+                    [],
+                    kind.type,
+                  );
+                  return { type: kind.type, renewals: renewals.length };
+                }),
+              ),
+            { concurrency: 4 },
+          );
           assert.deepEqual(
             proofs.map((proof) => proof.type),
             ["doc", "design", "slides", "whiteboard"],

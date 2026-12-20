@@ -1,14 +1,10 @@
 name: CI
 
 # Every pull request runs `lint` and `node`. The `container` job runs only when the change
-# can affect it. A release call and a manual run run every job. A push to
-# main that changes a lockfile runs the install jobs, so that PR runs find a warm cache.
+# can affect it. A release fallback and a manual run run every job.
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
-  push:
-    branches: [main]
-    paths: ['pnpm-lock.yaml']
   workflow_call:
   workflow_dispatch:
 
@@ -21,9 +17,8 @@ concurrency:
 
 jobs:
   lint:
-    # Decide which lanes run, then check the workflows, the scope rules, the writing, and the
-    # PR body. The scope script fails closed: it skips a lane only for a pull request whose
-    # every changed file is named safe for that lane.
+    # Decide which lanes run, then check workflows, writing, versions, and the PR body.
+    # The scope script runs its self-test on every invocation and fails closed.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -35,26 +30,34 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - id: scope
+        name: Decide CI scope and check rules
         run: python3 .github/scripts/ci_scope.py
-      - name: Check the scope rules
-        run: python3 .github/scripts/ci_scope.py --self-test
       - name: Check the writing
         run: python3 tests/check_ste100.py
       - name: Check the release versions
         run: python3 tests/check_release_versions.py
+      - name: Cache verified actionlint
+        id: actionlint-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.tool_cache }}/actionlint/1.7.12
+          key: actionlint-${{ runner.os }}-1.7.12-8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
       - name: Install verified actionlint
+        if: steps.actionlint-cache.outputs.cache-hit != 'true'
         env:
           ACTIONLINT_VERSION: '1.7.12'
           ACTIONLINT_SHA256: '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8'
+          ACTIONLINT_DIR: ${{ runner.tool_cache }}/actionlint/1.7.12
         run: |
+          mkdir -p "$ACTIONLINT_DIR"
           archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
           curl --fail --silent --show-error --location --retry 3 \
             "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}" \
             --output "$RUNNER_TEMP/$archive"
           echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check
-          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$ACTIONLINT_DIR" actionlint
       - name: Check workflows
-        run: '"$RUNNER_TEMP/actionlint" -color'
+        run: '"${{ runner.tool_cache }}/actionlint/1.7.12/actionlint" -color'
       - name: Check the body follows the pr skill
         # Bots such as Dependabot write their own bodies.
         if: github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot'
@@ -101,8 +104,8 @@ jobs:
           PY
 
   node:
-    # The Effect packages: format, lint, types, and every unit and black-box test. The report
-    # check fails the run on a skipped test or an empty run.
+    # The Effect packages: format, lint, types, CLI bundle, and every unit and black-box test.
+    # Static checks run first so broken PRs fail fast before installing ffmpeg.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -123,6 +126,14 @@ jobs:
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
+      - name: Format, lint, knip, typecheck, and bundle check
+        run: |
+          pnpm run format:check
+          pnpm run lint
+          pnpm run knip
+          pnpm run typecheck
+          pnpm run build:cli
+          git diff --exit-code npm/bin/pressbed.mjs
       # The worker tests run real ffmpeg, ffprobe and Chromium. A missing tool fails the test.
       # The hosted runner image ships Google Chrome. The apt step adds ffmpeg.
       - name: Install ffmpeg
@@ -131,12 +142,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
           ffmpeg -version | head -n 1
           google-chrome --version
-      - name: Format, lint, typecheck, and test the packages
-        run: pnpm run ci
+      - name: Run unit and black-box tests
+        run: pnpm run test:ci
       - name: Reject skipped, failed, or empty test runs
         run: python3 tests/check_junit.py test-results/vitest.xml
-      - name: Check that the committed npm bundle is fresh
-        run: pnpm run build:cli && git diff --exit-code npm/bin/pressbed.mjs
       - name: Install the packed npm package in an empty folder and run it
         run: bash .github/scripts/npm-smoke.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -156,7 +165,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build --tag pressbed:ci .
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the container image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: pressbed:ci
+          cache-from: type=gha,scope=pressbed-amd64
+          cache-to: type=gha,mode=max,scope=pressbed-amd64
       - name: Check that the image has no Python
         run: |
           if docker run --rm --entrypoint /bin/sh pressbed:ci -c 'command -v python || command -v python3'; then

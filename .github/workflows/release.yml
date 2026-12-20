@@ -20,6 +20,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 1
+          persist-credentials: false
       - name: Verify the release tag
         id: tag
         shell: bash
@@ -58,14 +59,59 @@ jobs:
           echo "commit-sha=$tag_commit" >> "$GITHUB_OUTPUT"
           echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
-  quality:
+  verify-ci:
     needs: verify-tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
+    outputs:
+      verified: ${{ steps.check.outputs.verified }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.verify-tag.outputs.commit-sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify quality-gate passed on the release tree
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ needs.verify-tag.outputs.commit-sha }}
+        run: python3 .github/scripts/verify_release_ci.py
+
+  quality:
+    needs: [verify-tag, verify-ci]
+    if: needs.verify-ci.outputs.verified != 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/ci.yml
 
+  container:
+    needs: [verify-tag, verify-ci, quality]
+    if: >-
+      always() &&
+      needs.verify-tag.result == 'success' &&
+      needs.verify-ci.result == 'success' &&
+      ((needs.verify-ci.outputs.verified == 'true' && needs.quality.result == 'skipped') ||
+       needs.quality.result == 'success')
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/container.yml
+
   release:
-    needs: [verify-tag, quality]
+    needs: [verify-tag, verify-ci, quality]
+    if: >-
+      always() &&
+      needs.verify-tag.result == 'success' &&
+      needs.verify-ci.result == 'success' &&
+      ((needs.verify-ci.outputs.verified == 'true' && needs.quality.result == 'skipped') ||
+       needs.quality.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -76,7 +122,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.verify-tag.outputs.commit-sha }}
-      - run: docker build --tag pressbed:release .
+          persist-credentials: false
       - name: Build release assets
         env:
           RELEASE_COMMIT: ${{ needs.verify-tag.outputs.commit-sha }}
@@ -107,8 +153,15 @@ jobs:
             --verify-tag
 
   publish-npm:
-    needs: [verify-tag, quality, release]
-    if: github.repository == 'justcarlson/pressbed'
+    needs: [verify-tag, verify-ci, quality, release]
+    if: >-
+      always() &&
+      github.repository == 'justcarlson/pressbed' &&
+      needs.verify-tag.result == 'success' &&
+      needs.verify-ci.result == 'success' &&
+      needs.release.result == 'success' &&
+      ((needs.verify-ci.outputs.verified == 'true' && needs.quality.result == 'skipped') ||
+       needs.quality.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -121,10 +174,18 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "24"
+          node-version: "26"
+      - run: npm install --global pnpm@12.23.0
+      - id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Cache the pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
       - name: Build the standalone command
         run: |
-          npm install --global pnpm@12.23.0
           pnpm install --frozen-lockfile
           pnpm run build:cli
           git diff --exit-code npm/bin/pressbed.mjs

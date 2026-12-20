@@ -1,0 +1,66 @@
+/* @chunk press when=meta:pack=press */
+@layer tp.pack {
+  :root {
+    --font-serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-body: var(--font-serif);
+    --font-heading: var(--font-serif);
+    --heading-weight: 500;
+    --heading-leading: 1.08;
+    --leading: 1.62;
+    --pack-measure: 64ch;
+    --pack-space-base: 1rem;
+    --pack-title-size: clamp(2.05rem, 4.4vw, 3.25rem);
+    --pack-cell-space: 0.85em;
+  }
+
+  body { font-size: clamp(1.125rem, 1.04rem + 0.35vw, 1.25rem); }
+  :where(h1, [data-slot="doc-title"]) {
+    font-size: var(--pack-title-size);
+    letter-spacing: -0.025em;
+    color: var(--foreground);
+  }
+  :where(h2, h3) { letter-spacing: -0.015em; }
+  :where(p, blockquote) { text-wrap: pretty; }
+  :where(figcaption, caption, [data-part="folio"], [data-part="byline"], [data-part="meta"], [data-slot="doc-meta"]) {
+    font: 0.875rem/1.5 var(--font-sans);
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+  :where([data-part="control"]) { font-family: var(--font-sans); }
+  :where([data-part="folio"]) em {
+    font: italic 500 1.45rem/1.15 var(--font-serif);
+    letter-spacing: -0.025em;
+    color: var(--primary-ink);
+  }
+  :where([data-part="eyeline"], [data-slot="doc-eyebrow"]) {
+    --font-heading: var(--font-sans);
+    font: 600 0.75rem/1.4 var(--font-sans);
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+
+  :where(blockquote) {
+    margin-block: calc(1.75 * var(--space));
+    margin-inline: 0;
+    padding-inline: clamp(1rem, 5%, 2.5rem);
+    border: 0;
+    font-style: italic;
+    font-size: 1.1em;
+    line-height: 1.45;
+  }
+  :where(blockquote cite) { font: 0.875rem/1.5 var(--font-sans); }
+  :where(figure, [data-slot="viz"]) { margin-inline: 0; padding: 0; background: none; border: 0; }
+  :where(figcaption) { margin-block-start: 0.75rem; }
+  :where(table) { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums lining-nums; }
+  :where(caption, th) { font-family: var(--font-sans); font-size: 0.875rem; text-align: start; }
+  :where(th, td) {
+    padding: var(--pack-cell-space) 0.75em;
+    border: 0;
+    background: none;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  :where(th, td)[data-align="end"] { text-align: end; }
+}

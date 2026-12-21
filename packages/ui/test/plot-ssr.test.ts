@@ -15,6 +15,49 @@ const data = [
 const spec = { id: "series", title: "Rate", data, marks: [{ type: "line" }] } as const;
 
 describe("Static Plot figures", () => {
+  it.effect("keeps a single year visible on both bar orientations", () =>
+    Effect.gen(function* () {
+      for (const type of ["bar", "barX"] as const) {
+        const html = yield* renderPlotFigureEffect({
+          ...spec,
+          data: [{ id: "one", label: "Year", x: 2026, y: 12 }],
+          marks: [{ type }],
+        });
+        const { document } = parseHTML(html);
+        const rect = document.querySelector(`[data-mark="${type}"] rect`);
+        for (const dimension of ["width", "height"])
+          assert.isAbove(Number(rect?.getAttribute(dimension)), 20);
+        assert.include(document.querySelector(".pb-plot")?.textContent ?? "", "2026");
+        assert.isTrue(verifyHtml(html).ok);
+      }
+    }),
+  );
+  it.effect("matches monochrome point symbols to their series keys", () =>
+    Effect.gen(function* () {
+      for (const type of ["dot", "scatter"] as const) {
+        const html = yield* renderPlotFigureEffect({
+          ...spec,
+          data: ["A", "B", "C"].map((series, i) => ({
+            id: series,
+            label: series,
+            series,
+            x: i,
+            y: i + 1,
+          })),
+          marks: [{ type, color: "#333" }],
+        });
+        const { document } = parseHTML(html);
+        const shapes = (selector: string) =>
+          [...document.querySelectorAll(selector + " :is(circle,path)")].map(
+            (el) => el.getAttribute("d") ?? el.localName,
+          );
+        const marks = shapes(`[data-mark="${type}"]`);
+        assert.strictEqual(new Set(marks).size, 3);
+        assert.deepStrictEqual(shapes("[data-viz-legend]"), marks);
+        assert.isTrue(verifyHtml(html).ok);
+      }
+    }),
+  );
   it.effect("keeps exact values, links and zero baselines in every quantitative mark", () =>
     Effect.gen(function* () {
       for (const type of ["bar", "barX", "area", "dot", "scatter", "step", "line"] as const) {

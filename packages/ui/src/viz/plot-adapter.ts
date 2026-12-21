@@ -264,6 +264,16 @@ const refs = (spec: PlotSpec, axis: "X" | "Y") =>
       : [],
   );
 const dashPatterns = ["none", "6 3", "2 3", "8 3 2 3", "1 4", "10 4", "5 2 1 2", "2 5"];
+const pointSymbols = [
+  "circle",
+  "square",
+  "diamond",
+  "triangle",
+  "cross",
+  "star",
+  "wye",
+  "hexagon",
+] as const;
 const layersFor = (spec: PlotSpec, id: string) => {
   const groups = [...new Set(spec.data.map((d) => d.series))];
   const defs: string[] = [];
@@ -300,11 +310,22 @@ const layersFor = (spec: PlotSpec, id: string) => {
       const name = [mark.label ?? (!series || spec.marks.length > 1 ? mark.type : ""), series]
         .filter(Boolean)
         .join(" · ");
-      const swatch =
-        line || mark.type.startsWith("rule")
-          ? `<line x2="24" y1="6" y2="6" stroke="${htmlEscape(color)}" stroke-width="2" stroke-dasharray="${dash}"/>`
-          : `<rect x="3" y="1" width="18" height="10" fill="${htmlEscape(fill)}"/>`;
-      const key = `<span><svg width="24" height="12" aria-hidden="true">${swatch}</svg>${htmlEscape(name)}</span>`;
+      const className = `layer-${index}`;
+      const point = mark.type === "dot" || mark.type === "scatter";
+      const symbol = point ? (pointSymbols[slot % pointSymbols.length] ?? "circle") : "circle";
+      const radius = line ? 3 : mark.type === "dot" ? 4 : 5;
+      const key = (svg: Element) => {
+        // Reuse Plot's path so the legend stays identical to the printed mark.
+        const path = point ? svg.querySelector(`.${className} path`)?.getAttribute("d") : undefined;
+        const swatch = point
+          ? path
+            ? `<path transform="translate(12,10)" d="${path}" fill="${htmlEscape(fill)}"/>`
+            : `<circle cx="12" cy="10" r="${radius}" fill="${htmlEscape(fill)}"/>`
+          : line || mark.type.startsWith("rule")
+            ? `<line x2="24" y1="6" y2="6" stroke="${htmlEscape(color)}" stroke-width="2" stroke-dasharray="${dash}"/>`
+            : `<rect x="3" y="1" width="18" height="10" fill="${htmlEscape(fill)}"/>`;
+        return `<span><svg width="24" height="${point ? 20 : 12}" aria-hidden="true">${swatch}</svg>${htmlEscape(name)}</span>`;
+      };
       return {
         mark,
         series,
@@ -316,7 +337,9 @@ const layersFor = (spec: PlotSpec, id: string) => {
         key,
         texture,
         density,
-        className: `layer-${index}`,
+        className,
+        symbol,
+        radius,
       };
     });
   return { layers, bars, defs: defs.length ? `<defs>${defs.join("")}</defs>` : "" };
@@ -336,11 +359,15 @@ const chartScales = (spec: PlotSpec, bars: number) => {
   const horizontal = spec.marks.some((m) => m.type === "barX");
   const zero = bars > 0 || spec.marks.some((m) => m.type === "area");
   const categories = [...new Set(spec.data.map((d) => d.x ?? d.label))];
-  const ordinal = horizontal || categories.some((c) => typeof c === "string");
+  // A single category has no numeric interval. Use the same band as barX
+  // unless a domain or reference mark requires a continuous scale.
+  const singletonBand =
+    bars > 0 && categories.length === 1 && !spec.xDomain && !refs(spec, "X").length;
+  const ordinal = horizontal || singletonBand || categories.some((c) => typeof c === "string");
   if (categories.every((c) => typeof c === "number"))
     categories.sort((a, b) => Number(a) - Number(b));
   // Preserve unequal numeric intervals. Group bars inside the smallest interval.
-  const gap =
+  let gap =
     bars && !ordinal && categories.length > 1
       ? categories
           .slice(1)
@@ -383,6 +410,7 @@ const chartScales = (spec: PlotSpec, bars: number) => {
         categoryLabel,
       );
   if (bars && !ordinal && categories.length) {
+    if (categories.length === 1) gap = (position.domain[1] ?? 1) - (position.domain[0] ?? 0);
     position.domain = [
       Math.min(position.domain[0] ?? 0, Number(categories[0]) - gap / 2),
       Math.max(position.domain[1] ?? 0, Number(categories.at(-1)) + gap / 2),
@@ -460,7 +488,18 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
     marks.push(horizontal ? Plot.ruleX([0], frame) : Plot.ruleY([0], frame));
   }
   const points = new Set<(typeof rows)[number]>();
-  for (const { mark, series, color, fill, dash, order, line, className } of layers) {
+  for (const {
+    mark,
+    series,
+    color,
+    fill,
+    dash,
+    order,
+    line,
+    className,
+    symbol,
+    radius,
+  } of layers) {
     if (reference(mark)) {
       marks.push(annotation(mark, color, fill, className));
       continue;
@@ -506,7 +545,8 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
       marks.push(
         Plot.dot(data, {
           ...xy,
-          r: line ? 3 : mark.type === "dot" ? 4 : 5,
+          r: radius,
+          symbol,
           fill: line ? color : fill,
           title: "title",
         }),
@@ -604,7 +644,7 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
   const poster = svg.outerHTML.replace("</svg>", () => defs + notch + "</svg>");
   const legend =
     layers.length > 1 || spec.marks.some(reference)
-      ? `<div data-viz-legend>${layers.map((l) => l.key).join("")}</div>`
+      ? `<div data-viz-legend>${layers.map((l) => l.key(svg)).join("")}</div>`
       : "";
   const note = truncated
     ? `<p data-viz-baseline-note>Scale starts at ${y.domain[0]}, not 0.</p>`

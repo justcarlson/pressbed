@@ -89358,6 +89358,16 @@ var refs2 = (spec2, axis2) => spec2.marks.flatMap(
   (m) => reference(m) && m.type.endsWith(axis2) ? m.range ?? (m.value === void 0 ? [] : [m.value]) : []
 );
 var dashPatterns = ["none", "6 3", "2 3", "8 3 2 3", "1 4", "10 4", "5 2 1 2", "2 5"];
+var pointSymbols = [
+  "circle",
+  "square",
+  "diamond",
+  "triangle",
+  "cross",
+  "star",
+  "wye",
+  "hexagon"
+];
 var layersFor = (spec2, id3) => {
   const groups = [...new Set(spec2.data.map((d) => d.series))];
   const defs = [];
@@ -89380,8 +89390,15 @@ var layersFor = (spec2, id3) => {
     const dash = mark.type.startsWith("rule") ? "4 3" : dashPatterns[slot % 8] ?? "none";
     const line4 = mark.type === "line" || mark.type === "step";
     const name = [mark.label ?? (!series || spec2.marks.length > 1 ? mark.type : ""), series].filter(Boolean).join(" \xB7 ");
-    const swatch = line4 || mark.type.startsWith("rule") ? `<line x2="24" y1="6" y2="6" stroke="${htmlEscape(color3)}" stroke-width="2" stroke-dasharray="${dash}"/>` : `<rect x="3" y="1" width="18" height="10" fill="${htmlEscape(fill)}"/>`;
-    const key6 = `<span><svg width="24" height="12" aria-hidden="true">${swatch}</svg>${htmlEscape(name)}</span>`;
+    const className = `layer-${index3}`;
+    const point3 = mark.type === "dot" || mark.type === "scatter";
+    const symbol5 = point3 ? pointSymbols[slot % pointSymbols.length] ?? "circle" : "circle";
+    const radius2 = line4 ? 3 : mark.type === "dot" ? 4 : 5;
+    const key6 = (svg2) => {
+      const path2 = point3 ? svg2.querySelector(`.${className} path`)?.getAttribute("d") : void 0;
+      const swatch = point3 ? path2 ? `<path transform="translate(12,10)" d="${path2}" fill="${htmlEscape(fill)}"/>` : `<circle cx="12" cy="10" r="${radius2}" fill="${htmlEscape(fill)}"/>` : line4 || mark.type.startsWith("rule") ? `<line x2="24" y1="6" y2="6" stroke="${htmlEscape(color3)}" stroke-width="2" stroke-dasharray="${dash}"/>` : `<rect x="3" y="1" width="18" height="10" fill="${htmlEscape(fill)}"/>`;
+      return `<span><svg width="24" height="${point3 ? 20 : 12}" aria-hidden="true">${swatch}</svg>${htmlEscape(name)}</span>`;
+    };
     return {
       mark,
       series,
@@ -89393,7 +89410,9 @@ var layersFor = (spec2, id3) => {
       key: key6,
       texture,
       density: density2,
-      className: `layer-${index3}`
+      className,
+      symbol: symbol5,
+      radius: radius2
     };
   });
   return { layers, bars, defs: defs.length ? `<defs>${defs.join("")}</defs>` : "" };
@@ -89411,10 +89430,11 @@ var chartScales = (spec2, bars) => {
   const horizontal = spec2.marks.some((m) => m.type === "barX");
   const zero6 = bars > 0 || spec2.marks.some((m) => m.type === "area");
   const categories = [...new Set(spec2.data.map((d) => d.x ?? d.label))];
-  const ordinal2 = horizontal || categories.some((c3) => typeof c3 === "string");
+  const singletonBand = bars > 0 && categories.length === 1 && !spec2.xDomain && !refs2(spec2, "X").length;
+  const ordinal2 = horizontal || singletonBand || categories.some((c3) => typeof c3 === "string");
   if (categories.every((c3) => typeof c3 === "number"))
     categories.sort((a2, b) => Number(a2) - Number(b));
-  const gap = bars && !ordinal2 && categories.length > 1 ? categories.slice(1).reduce(
+  let gap = bars && !ordinal2 && categories.length > 1 ? categories.slice(1).reduce(
     (smallest, c3, i) => Math.min(smallest, Number(c3) - Number(categories[i])),
     Infinity
   ) : 1;
@@ -89450,6 +89470,7 @@ var chartScales = (spec2, bars) => {
     categoryLabel
   );
   if (bars && !ordinal2 && categories.length) {
+    if (categories.length === 1) gap = (position.domain[1] ?? 1) - (position.domain[0] ?? 0);
     position.domain = [
       Math.min(position.domain[0] ?? 0, Number(categories[0]) - gap / 2),
       Math.max(position.domain[1] ?? 0, Number(categories.at(-1)) + gap / 2)
@@ -89512,7 +89533,18 @@ var renderPlotFigure = (spec2) => {
     marks2.push(horizontal ? ruleX([0], frame2) : ruleY([0], frame2));
   }
   const points = /* @__PURE__ */ new Set();
-  for (const { mark, series, color: color3, fill, dash, order, line: line4, className } of layers) {
+  for (const {
+    mark,
+    series,
+    color: color3,
+    fill,
+    dash,
+    order,
+    line: line4,
+    className,
+    symbol: symbol5,
+    radius: radius2
+  } of layers) {
     if (reference(mark)) {
       marks2.push(annotation(mark, color3, fill, className));
       continue;
@@ -89556,7 +89588,8 @@ var renderPlotFigure = (spec2) => {
       marks2.push(
         dot(data, {
           ...xy,
-          r: line4 ? 3 : mark.type === "dot" ? 4 : 5,
+          r: radius2,
+          symbol: symbol5,
           fill: line4 ? color3 : fill,
           title: "title"
         })
@@ -89644,7 +89677,7 @@ var renderPlotFigure = (spec2) => {
         a2.el.remove();
   }
   const poster = svg2.outerHTML.replace("</svg>", () => defs + notch + "</svg>");
-  const legend = layers.length > 1 || spec2.marks.some(reference) ? `<div data-viz-legend>${layers.map((l) => l.key).join("")}</div>` : "";
+  const legend = layers.length > 1 || spec2.marks.some(reference) ? `<div data-viz-legend>${layers.map((l) => l.key(svg2)).join("")}</div>` : "";
   const note = truncated ? `<p data-viz-baseline-note>Scale starts at ${y2.domain[0]}, not 0.</p>` : "";
   const source = spec2.source ? `<p data-slot="chart-source">${link5(spec2.source.label, spec2.source.href)}</p>` : "";
   return `<figure data-slot="viz" data-viz-tier="2" id="${id3}"><figcaption id="${id3}-caption">${htmlEscape(spec2.title)}${spec2.caption ? ` <span>${htmlEscape(spec2.caption)}</span>` : ""}</figcaption>${legend}<div data-plot-scroll>${poster}</div>${note}${source}<template id="${id3}-data" data-viz-data>${jsonForTemplate(spec2)}</template>${tableMarkup(spec2)}</figure>`;

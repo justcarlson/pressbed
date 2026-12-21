@@ -170,7 +170,7 @@ export const PACKS: Readonly<Record<PackId, PackSpec>> = {
   grid: {
     id: "grid",
     name: "Grid",
-    description: "Pure white canvas, cobalt accent and Plus Jakarta Sans with Okabe–Ito charts.",
+    description: "Pure white canvas, cobalt accent and IBM Plex Sans with Okabe–Ito charts.",
     legacy: false,
     pureSpace: true,
     defaultTheme: "grid",

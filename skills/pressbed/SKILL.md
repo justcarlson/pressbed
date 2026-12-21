@@ -344,7 +344,7 @@ Each pack defines light and dark palettes, and Pigment can override brand colors
 | Pack | Ground | Accent | Type | Charts |
 | --- | --- | --- | --- | --- |
 | `Press` | Newsprint (`#FAF9F6`) | Oxblood (`#9E2A2B`) | Newsreader serif | Tol Muted |
-| `Grid` | Pure white (`#FFFFFF`) | Cobalt (`#1D4ED8`) | Plus Jakarta Sans | Okabe-Ito |
+| `Grid` | Pure white (`#FFFFFF`) | Cobalt (`#1D4ED8`) | IBM Plex Sans | Okabe-Ito |
 | `Studio` | Limestone bone (`#F3F0EA`) | Verdigris (`#1F6E66`) | Fraunces serif | Tol Muted |
 | `Index` | Cool concrete (`#F1F2F0`) | Braun vermilion (`#D9480F`) | Light Geist and IBM Plex Mono | Okabe-Ito |
 

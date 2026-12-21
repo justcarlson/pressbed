@@ -24,10 +24,7 @@
 @layer tp.blocks {
   :where([data-slot="review-ledger"]) { max-width: 100%; margin-block: var(--space); overflow-x: auto; border: 1px var(--line) var(--border); border-radius: var(--radius); }
   :where([data-slot="review-ledger"]:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
-  :where([data-slot="review-ledger"] table) { width: 100%; min-width: 34rem; border-collapse: collapse; background: var(--card); color: var(--card-foreground); font-size: 0.9em; }
-  :where([data-slot="review-ledger"] :is(th, td)) { padding: 0.5rem 0.7rem; text-align: start; vertical-align: top; border-block-end: 1px var(--line) var(--border-subtle); }
-  :where([data-slot="review-ledger"] thead th) { font-size: 0.8125rem; color: var(--muted-foreground); border-block-end-color: var(--border-strong); white-space: nowrap; }
-  :where([data-slot="review-ledger"] tbody tr:last-child > *) { border-block-end: 0; }
+  :where([data-slot="review-ledger"] table) { width: 100%; min-width: 34rem; font-size: 0.9em; }
   :where([data-slot="review-ledger"] td:first-child) { font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
   :where([data-slot="ledger-severity"], [data-slot="ledger-decision"]) {
     --_tone: var(--muted-foreground);

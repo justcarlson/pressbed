@@ -330,15 +330,15 @@ const tableMarkup = (spec: PlotSpec): string => {
     .map(
       (row) =>
         `<tr data-viz-id="${htmlEscape(row.id)}"><th scope="row">${htmlEscape(row.label)}</th>` +
-        `<td>${row.x}</td><td>${row.y}</td>` +
+        `<td data-align="end">${row.x}</td><td data-align="end">${row.y}</td>` +
         `<td>${htmlEscape(row.series ?? "")}</td></tr>`,
     )
     .join("");
   return (
-    `<details data-viz-table><summary>Data table</summary>` +
+    `<details data-viz-table><summary>Data table</summary><div data-viz-companion-wrap tabindex="0" role="region" aria-label="Chart data">` +
     `<table data-viz-companion><caption>${htmlEscape(spec.title)}</caption>` +
-    `<thead><tr><th scope="col">Label</th><th scope="col">${htmlEscape(spec.xLabel ?? "X")}</th><th scope="col">${htmlEscape(spec.yLabel ?? "Y")}</th><th scope="col">Series</th></tr></thead>` +
-    `<tbody>${rows}</tbody></table></details>`
+    `<thead><tr><th scope="col">Label</th><th scope="col" data-align="end">${htmlEscape(spec.xLabel ?? "X")}</th><th scope="col" data-align="end">${htmlEscape(spec.yLabel ?? "Y")}</th><th scope="col">Series</th></tr></thead>` +
+    `<tbody>${rows}</tbody></table></div></details>`
   );
 };
 

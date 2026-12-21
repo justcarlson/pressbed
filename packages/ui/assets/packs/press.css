@@ -55,14 +55,4 @@
   :where(blockquote cite) { font: 0.875rem/1.5 var(--font-sans); }
   :where(figure, [data-slot="viz"]) { margin-inline: 0; padding: 0; background: none; border: 0; }
   :where(figcaption) { margin-block-start: 0.75rem; }
-  :where(table) { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums lining-nums; }
-  :where(caption, th) { font-family: var(--font-sans); font-size: 0.875rem; text-align: start; }
-  :where(th, td) {
-    padding: var(--pack-cell-space) 0.75em;
-    border: 0;
-    background: none;
-    vertical-align: top;
-    overflow-wrap: anywhere;
-  }
-  :where(th, td)[data-align="end"] { text-align: end; }
 }

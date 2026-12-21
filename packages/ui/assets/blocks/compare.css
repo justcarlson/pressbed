@@ -47,10 +47,8 @@
     border-radius: var(--radius);
   }
   :where([data-slot="compare-matrix"]:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
-  :where([data-slot="compare-matrix"] table) { width: 100%; min-width: 30rem; border-collapse: collapse; background: var(--card); color: var(--card-foreground); }
-  :where([data-slot="compare-matrix"] :is(th, td)) { padding: 0.6rem 0.8rem; text-align: start; vertical-align: top; border-block-end: 1px var(--line) var(--border-subtle); }
-  :where([data-slot="compare-matrix"] thead th) { font-size: 0.875em; color: var(--heading); border-block-end-color: var(--border-strong); }
-  :where([data-slot="compare-matrix"] tbody th) { position: sticky; inset-inline-start: 0; z-index: 1; min-width: 7.5rem; font-weight: 600; background: var(--card); }
+  :where([data-slot="compare-matrix"] table) { width: 100%; min-width: 30rem; }
+  :where([data-slot="compare-matrix"] tbody th) { position: sticky; inset-inline-start: 0; z-index: 1; min-width: 7.5rem; background: var(--background); }
   :where([data-slot="compare-matrix"] [data-recommended]) { background: var(--accent-surface); }
   :where([data-slot="compare-matrix"] thead [data-recommended]) { box-shadow: inset 0 3px 0 var(--primary); }
   :where([data-slot="compare-matrix"] td[data-state])::before { margin-inline-end: 0.4em; font-weight: 700; }

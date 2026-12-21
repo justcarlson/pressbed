@@ -6,6 +6,8 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+- Tables now use compact rows, fine horizontal rules, and right-aligned numbers. On phones, labeled rows stack and wide tables scroll in place.
+
 - Charts now show scales, reference lines, and exact values. Comparison bars and timelines share bounded tracks across all styles.
 
 - Use IBM Plex Sans for Grid headings and body text, and IBM Plex Mono for code and labels.

@@ -8,7 +8,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -16,37 +16,37 @@
           "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt",
+            "url": "https://github.com/justcarlson/taildoc",
             "revision": "original",
-            "url": "https://github.com/justcarlson/taildoc"
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "tokens": {
-            "accent": "#536447",
             "background": "#faf6ee",
-            "border": "#d8d7c9",
-            "code-background": "#e9ecdf",
-            "code-text": "#26352e",
+            "text": "#26352e",
             "heading": "#26352e",
-            "muted": "#536447",
+            "accent": "#536447",
             "surface": "#fffdf8",
-            "text": "#26352e"
+            "border": "#d8d7c9",
+            "muted": "#536447",
+            "code-background": "#e9ecdf",
+            "code-text": "#26352e"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 10935,
-        "htmlSha256": "e92ec5b324c6d80e8d7c3c0328f0cdbb0f7648a27e429ff5aab1f23c40ad3a7a"
+        "htmlBytes": 11820,
+        "htmlSha256": "5cc2abb2243fbe95f460cb95c63bf05984a95f05df0471e3df0321a6bc7113b4"
       },
       "id": "headings.warm-editorial.serif-sans",
       "input": {
@@ -65,7 +65,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -73,37 +73,37 @@
           "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt",
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
             "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "tokens": {
-            "accent": "#205ea6",
             "background": "#fffcf0",
-            "border": "#dad8ce",
-            "code-background": "#f2f0e5",
-            "code-text": "#100f0f",
+            "text": "#100f0f",
             "heading": "#100f0f",
-            "muted": "#656460",
+            "accent": "#205ea6",
             "surface": "#f2f0e5",
-            "text": "#100f0f"
+            "border": "#dad8ce",
+            "muted": "#656460",
+            "code-background": "#f2f0e5",
+            "code-text": "#100f0f"
           },
           "typography": {
-            "id": "all-sans",
-            "name": "Sans-serif headings and body",
             "schemaVersion": 1,
-            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+            "id": "all-sans",
+            "version": 1,
+            "name": "Sans-serif headings and body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 1
+            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
           "version": 1
         },
-        "htmlBytes": 10978,
-        "htmlSha256": "066e81ea11b9795f3db172a372d8fe65abebf8b5009027be1acd9b52d5f81ae4"
+        "htmlBytes": 11863,
+        "htmlSha256": "d23fd18220c8d5dc3cad901820f82c17d338071f61b822d71950211851ffaf20"
       },
       "id": "headings.flexoki-light.all-sans",
       "input": {
@@ -122,7 +122,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -130,37 +130,37 @@
           "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
           "source": {
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt",
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
             "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "tokens": {
-            "accent": "#7aa2f7",
             "background": "#1a1b26",
-            "border": "#3b4261",
-            "code-background": "#24283b",
-            "code-text": "#c0caf5",
+            "text": "#c0caf5",
             "heading": "#c0caf5",
-            "muted": "#a9b1d6",
+            "accent": "#7aa2f7",
             "surface": "#16161e",
-            "text": "#c0caf5"
+            "border": "#3b4261",
+            "muted": "#a9b1d6",
+            "code-background": "#24283b",
+            "code-text": "#c0caf5"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 11042,
-        "htmlSha256": "c5f6130c4303e3635ad887a9757d27ea2471c346e201c6801e1552d293fe0dd0"
+        "htmlBytes": 11927,
+        "htmlSha256": "002dd8f6c37cafde9ef34b4a2978657afe9e16874c15666efb64ba56241ced12"
       },
       "id": "headings.tokyo-night.default",
       "input": {
@@ -179,7 +179,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -187,37 +187,37 @@
           "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt",
+            "url": "https://github.com/justcarlson/taildoc",
             "revision": "original",
-            "url": "https://github.com/justcarlson/taildoc"
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "tokens": {
-            "accent": "#536447",
             "background": "#faf6ee",
-            "border": "#d8d7c9",
-            "code-background": "#e9ecdf",
-            "code-text": "#26352e",
+            "text": "#26352e",
             "heading": "#26352e",
-            "muted": "#536447",
+            "accent": "#536447",
             "surface": "#fffdf8",
-            "text": "#26352e"
+            "border": "#d8d7c9",
+            "muted": "#536447",
+            "code-background": "#e9ecdf",
+            "code-text": "#26352e"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 11053,
-        "htmlSha256": "7a4bde7ad6fb352f71bec28b3a48a1a2b02875f8648c2df6d7914c37b3da0e3a"
+        "htmlBytes": 11938,
+        "htmlSha256": "4e298906a7b563f294b83291a701a48f80c32d13a64c5303acc27516afb28783"
       },
       "id": "code-blocks.warm-editorial.serif-sans",
       "input": {
@@ -236,7 +236,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -244,37 +244,37 @@
           "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt",
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
             "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "tokens": {
-            "accent": "#205ea6",
             "background": "#fffcf0",
-            "border": "#dad8ce",
-            "code-background": "#f2f0e5",
-            "code-text": "#100f0f",
+            "text": "#100f0f",
             "heading": "#100f0f",
-            "muted": "#656460",
+            "accent": "#205ea6",
             "surface": "#f2f0e5",
-            "text": "#100f0f"
+            "border": "#dad8ce",
+            "muted": "#656460",
+            "code-background": "#f2f0e5",
+            "code-text": "#100f0f"
           },
           "typography": {
-            "id": "all-sans",
-            "name": "Sans-serif headings and body",
             "schemaVersion": 1,
-            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+            "id": "all-sans",
+            "version": 1,
+            "name": "Sans-serif headings and body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 1
+            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
           "version": 1
         },
-        "htmlBytes": 11096,
-        "htmlSha256": "753874af3dcd8a8d1d61230821f1c9b370b4b1c61e5566d57ea8c71adf52bec4"
+        "htmlBytes": 11981,
+        "htmlSha256": "34a441d36efea9b49c06fdb532e49d4d184202ab7c10439fd954f7db5e5cd6a7"
       },
       "id": "code-blocks.flexoki-light.all-sans",
       "input": {
@@ -293,7 +293,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -301,37 +301,37 @@
           "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
           "source": {
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt",
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
             "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "tokens": {
-            "accent": "#7aa2f7",
             "background": "#1a1b26",
-            "border": "#3b4261",
-            "code-background": "#24283b",
-            "code-text": "#c0caf5",
+            "text": "#c0caf5",
             "heading": "#c0caf5",
-            "muted": "#a9b1d6",
+            "accent": "#7aa2f7",
             "surface": "#16161e",
-            "text": "#c0caf5"
+            "border": "#3b4261",
+            "muted": "#a9b1d6",
+            "code-background": "#24283b",
+            "code-text": "#c0caf5"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 11160,
-        "htmlSha256": "e2b2c90cd69a2066b724f83b1f98baf726c2235a0310bb2dffff496da3c5d09f"
+        "htmlBytes": 12045,
+        "htmlSha256": "f3305e6d754dd5916c3e05fcbbd3af13e2efe28534181ddf032da5e1595d2ae8"
       },
       "id": "code-blocks.tokyo-night.default",
       "input": {
@@ -350,7 +350,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -358,37 +358,37 @@
           "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt",
+            "url": "https://github.com/justcarlson/taildoc",
             "revision": "original",
-            "url": "https://github.com/justcarlson/taildoc"
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "tokens": {
-            "accent": "#536447",
             "background": "#faf6ee",
-            "border": "#d8d7c9",
-            "code-background": "#e9ecdf",
-            "code-text": "#26352e",
+            "text": "#26352e",
             "heading": "#26352e",
-            "muted": "#536447",
+            "accent": "#536447",
             "surface": "#fffdf8",
-            "text": "#26352e"
+            "border": "#d8d7c9",
+            "muted": "#536447",
+            "code-background": "#e9ecdf",
+            "code-text": "#26352e"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 11117,
-        "htmlSha256": "6623c10db6e4882a8bde8290e85f5098e7fb30ec39e05efe909e8303603ccd41"
+        "htmlBytes": 12002,
+        "htmlSha256": "0fd592b28ce4eac576785631e206600bc4a751d0d6f1d1d584482eee6b1bcbd1"
       },
       "id": "unsafe-links.warm-editorial.serif-sans",
       "input": {
@@ -407,7 +407,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -415,37 +415,37 @@
           "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt",
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
             "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "tokens": {
-            "accent": "#205ea6",
             "background": "#fffcf0",
-            "border": "#dad8ce",
-            "code-background": "#f2f0e5",
-            "code-text": "#100f0f",
+            "text": "#100f0f",
             "heading": "#100f0f",
-            "muted": "#656460",
+            "accent": "#205ea6",
             "surface": "#f2f0e5",
-            "text": "#100f0f"
+            "border": "#dad8ce",
+            "muted": "#656460",
+            "code-background": "#f2f0e5",
+            "code-text": "#100f0f"
           },
           "typography": {
-            "id": "all-sans",
-            "name": "Sans-serif headings and body",
             "schemaVersion": 1,
-            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+            "id": "all-sans",
+            "version": 1,
+            "name": "Sans-serif headings and body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 1
+            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
           "version": 1
         },
-        "htmlBytes": 11160,
-        "htmlSha256": "549e541f1e7d4db5423434beda5fdc5ae136f39ad7d9cc3c828eb9385b1aaa4c"
+        "htmlBytes": 12045,
+        "htmlSha256": "e3c72550632ca0fd91fa59cd045a4f191873e31ad1574cbf1a1ffb1d04020373"
       },
       "id": "unsafe-links.flexoki-light.all-sans",
       "input": {
@@ -464,7 +464,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -472,37 +472,37 @@
           "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
           "source": {
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt",
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
             "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "tokens": {
-            "accent": "#7aa2f7",
             "background": "#1a1b26",
-            "border": "#3b4261",
-            "code-background": "#24283b",
-            "code-text": "#c0caf5",
+            "text": "#c0caf5",
             "heading": "#c0caf5",
-            "muted": "#a9b1d6",
+            "accent": "#7aa2f7",
             "surface": "#16161e",
-            "text": "#c0caf5"
+            "border": "#3b4261",
+            "muted": "#a9b1d6",
+            "code-background": "#24283b",
+            "code-text": "#c0caf5"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 11224,
-        "htmlSha256": "28246c32333be5243488cd326edd77f8903a31f9e3ecf839a782cb30a5c6f4d8"
+        "htmlBytes": 12109,
+        "htmlSha256": "6d9b63370b0a98ad9d9c2be11744c98aaec7c0a9d065c0e4549cab7463152af1"
       },
       "id": "unsafe-links.tokyo-night.default",
       "input": {
@@ -521,7 +521,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -529,37 +529,37 @@
           "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt",
+            "url": "https://github.com/justcarlson/taildoc",
             "revision": "original",
-            "url": "https://github.com/justcarlson/taildoc"
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "tokens": {
-            "accent": "#536447",
             "background": "#faf6ee",
-            "border": "#d8d7c9",
-            "code-background": "#e9ecdf",
-            "code-text": "#26352e",
+            "text": "#26352e",
             "heading": "#26352e",
-            "muted": "#536447",
+            "accent": "#536447",
             "surface": "#fffdf8",
-            "text": "#26352e"
+            "border": "#d8d7c9",
+            "muted": "#536447",
+            "code-background": "#e9ecdf",
+            "code-text": "#26352e"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 12113,
-        "htmlSha256": "dc86a4aced7b27f66629f3c2faa164aa590d28bc930dd945426bb979f1a01aaf"
+        "htmlBytes": 12998,
+        "htmlSha256": "188b72bbd7a9db294db887f3f7138b730a20ed7bcd8614e8dc0ef59da8b4575a"
       },
       "id": "tables.warm-editorial.serif-sans",
       "input": {
@@ -578,7 +578,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -586,37 +586,37 @@
           "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt",
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
             "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "tokens": {
-            "accent": "#205ea6",
             "background": "#fffcf0",
-            "border": "#dad8ce",
-            "code-background": "#f2f0e5",
-            "code-text": "#100f0f",
+            "text": "#100f0f",
             "heading": "#100f0f",
-            "muted": "#656460",
+            "accent": "#205ea6",
             "surface": "#f2f0e5",
-            "text": "#100f0f"
+            "border": "#dad8ce",
+            "muted": "#656460",
+            "code-background": "#f2f0e5",
+            "code-text": "#100f0f"
           },
           "typography": {
-            "id": "all-sans",
-            "name": "Sans-serif headings and body",
             "schemaVersion": 1,
-            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+            "id": "all-sans",
+            "version": 1,
+            "name": "Sans-serif headings and body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 1
+            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
           "version": 1
         },
-        "htmlBytes": 12156,
-        "htmlSha256": "7e76a0ab38de0435c67648833b5a0eade65bb1e372ffc8cbb419c13719a2df81"
+        "htmlBytes": 13041,
+        "htmlSha256": "e49b2c155c4e28b70b7d7376c5a3cea1b4ccad1674f3e80854ff554299dfba99"
       },
       "id": "tables.flexoki-light.all-sans",
       "input": {
@@ -635,7 +635,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -643,37 +643,37 @@
           "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
           "source": {
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt",
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
             "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "tokens": {
-            "accent": "#7aa2f7",
             "background": "#1a1b26",
-            "border": "#3b4261",
-            "code-background": "#24283b",
-            "code-text": "#c0caf5",
+            "text": "#c0caf5",
             "heading": "#c0caf5",
-            "muted": "#a9b1d6",
+            "accent": "#7aa2f7",
             "surface": "#16161e",
-            "text": "#c0caf5"
+            "border": "#3b4261",
+            "muted": "#a9b1d6",
+            "code-background": "#24283b",
+            "code-text": "#c0caf5"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 12220,
-        "htmlSha256": "c4ca058c241f7ed649e48ad4d8d6528e98e66671549bd30b34e9146ccaea615b"
+        "htmlBytes": 13105,
+        "htmlSha256": "d79f596e830f4531c53bcb9f32929760717c261abfff8ec4c1fb737c20b9bb01"
       },
       "id": "tables.tokyo-night.default",
       "input": {
@@ -692,7 +692,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -700,37 +700,37 @@
           "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt",
+            "url": "https://github.com/justcarlson/taildoc",
             "revision": "original",
-            "url": "https://github.com/justcarlson/taildoc"
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "tokens": {
-            "accent": "#536447",
             "background": "#faf6ee",
-            "border": "#d8d7c9",
-            "code-background": "#e9ecdf",
-            "code-text": "#26352e",
+            "text": "#26352e",
             "heading": "#26352e",
-            "muted": "#536447",
+            "accent": "#536447",
             "surface": "#fffdf8",
-            "text": "#26352e"
+            "border": "#d8d7c9",
+            "muted": "#536447",
+            "code-background": "#e9ecdf",
+            "code-text": "#26352e"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 10869,
-        "htmlSha256": "e2fae5cb2d310a33141911fe50179da4152c70b8720199f437e2a9b2c2ae6ab6"
+        "htmlBytes": 11754,
+        "htmlSha256": "f40c7ec253e4071f2a59eb4c436e5dd6b5c7a095e24624937a37699979914a8d"
       },
       "id": "blockquotes.warm-editorial.serif-sans",
       "input": {
@@ -749,7 +749,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -757,37 +757,37 @@
           "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt",
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
             "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "tokens": {
-            "accent": "#205ea6",
             "background": "#fffcf0",
-            "border": "#dad8ce",
-            "code-background": "#f2f0e5",
-            "code-text": "#100f0f",
+            "text": "#100f0f",
             "heading": "#100f0f",
-            "muted": "#656460",
+            "accent": "#205ea6",
             "surface": "#f2f0e5",
-            "text": "#100f0f"
+            "border": "#dad8ce",
+            "muted": "#656460",
+            "code-background": "#f2f0e5",
+            "code-text": "#100f0f"
           },
           "typography": {
-            "id": "all-sans",
-            "name": "Sans-serif headings and body",
             "schemaVersion": 1,
-            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+            "id": "all-sans",
+            "version": 1,
+            "name": "Sans-serif headings and body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 1
+            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
           "version": 1
         },
-        "htmlBytes": 10912,
-        "htmlSha256": "213e81f531a9df909e370f0fb367bb3b240f328393e4a1a91ebd34754da737e6"
+        "htmlBytes": 11797,
+        "htmlSha256": "08ba5f049bc892bc7321998484f0952849086443ceb11882783eee4e903910a1"
       },
       "id": "blockquotes.flexoki-light.all-sans",
       "input": {
@@ -806,7 +806,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -814,37 +814,37 @@
           "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
           "source": {
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt",
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
             "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "tokens": {
-            "accent": "#7aa2f7",
             "background": "#1a1b26",
-            "border": "#3b4261",
-            "code-background": "#24283b",
-            "code-text": "#c0caf5",
+            "text": "#c0caf5",
             "heading": "#c0caf5",
-            "muted": "#a9b1d6",
+            "accent": "#7aa2f7",
             "surface": "#16161e",
-            "text": "#c0caf5"
+            "border": "#3b4261",
+            "muted": "#a9b1d6",
+            "code-background": "#24283b",
+            "code-text": "#c0caf5"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 10976,
-        "htmlSha256": "c045ad100d06418224a60f61da3a7ea091eb07c4836c72e19f940c40e47b52de"
+        "htmlBytes": 11861,
+        "htmlSha256": "82e9250e55a665480df31c412d1640ad138eafd84f5f89b408faeae950468c3e"
       },
       "id": "blockquotes.tokyo-night.default",
       "input": {
@@ -863,7 +863,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -871,37 +871,37 @@
           "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt",
+            "url": "https://github.com/justcarlson/taildoc",
             "revision": "original",
-            "url": "https://github.com/justcarlson/taildoc"
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "tokens": {
-            "accent": "#536447",
             "background": "#faf6ee",
-            "border": "#d8d7c9",
-            "code-background": "#e9ecdf",
-            "code-text": "#26352e",
+            "text": "#26352e",
             "heading": "#26352e",
-            "muted": "#536447",
+            "accent": "#536447",
             "surface": "#fffdf8",
-            "text": "#26352e"
+            "border": "#d8d7c9",
+            "muted": "#536447",
+            "code-background": "#e9ecdf",
+            "code-text": "#26352e"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 10965,
-        "htmlSha256": "a5cfa36f967a369337e0970dffadefb883831ddd9745da0a9efaf7369741e2f7"
+        "htmlBytes": 11850,
+        "htmlSha256": "27d93a4e290b21dd957de0f9e905ee5e4b41607b149c463aa29b3cdba455e937"
       },
       "id": "callouts.warm-editorial.serif-sans",
       "input": {
@@ -920,7 +920,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -928,37 +928,37 @@
           "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt",
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
             "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "tokens": {
-            "accent": "#205ea6",
             "background": "#fffcf0",
-            "border": "#dad8ce",
-            "code-background": "#f2f0e5",
-            "code-text": "#100f0f",
+            "text": "#100f0f",
             "heading": "#100f0f",
-            "muted": "#656460",
+            "accent": "#205ea6",
             "surface": "#f2f0e5",
-            "text": "#100f0f"
+            "border": "#dad8ce",
+            "muted": "#656460",
+            "code-background": "#f2f0e5",
+            "code-text": "#100f0f"
           },
           "typography": {
-            "id": "all-sans",
-            "name": "Sans-serif headings and body",
             "schemaVersion": 1,
-            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+            "id": "all-sans",
+            "version": 1,
+            "name": "Sans-serif headings and body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 1
+            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
           "version": 1
         },
-        "htmlBytes": 11008,
-        "htmlSha256": "a6be150b054846d8048dd0a779ae6f09811c8ae6b2f135e8334881191be16247"
+        "htmlBytes": 11893,
+        "htmlSha256": "0c10e66ac9960134edd44c6381eb205f8da95cfd0f5af5669531e858b1840dd2"
       },
       "id": "callouts.flexoki-light.all-sans",
       "input": {
@@ -977,7 +977,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -985,37 +985,37 @@
           "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
           "source": {
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt",
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
             "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "tokens": {
-            "accent": "#7aa2f7",
             "background": "#1a1b26",
-            "border": "#3b4261",
-            "code-background": "#24283b",
-            "code-text": "#c0caf5",
+            "text": "#c0caf5",
             "heading": "#c0caf5",
-            "muted": "#a9b1d6",
+            "accent": "#7aa2f7",
             "surface": "#16161e",
-            "text": "#c0caf5"
+            "border": "#3b4261",
+            "muted": "#a9b1d6",
+            "code-background": "#24283b",
+            "code-text": "#c0caf5"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 11072,
-        "htmlSha256": "235a2806b2ab326f11906d5f4e99bf771e5b93dad8d7a006afbf64cef81fa5ee"
+        "htmlBytes": 11957,
+        "htmlSha256": "207af5d643d3e36fe4aba9c54bfb3082960e73b1e5c20eb8546a1364e5eeed94"
       },
       "id": "callouts.tokyo-night.default",
       "input": {
@@ -1034,7 +1034,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -1042,37 +1042,37 @@
           "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt",
+            "url": "https://github.com/justcarlson/taildoc",
             "revision": "original",
-            "url": "https://github.com/justcarlson/taildoc"
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "tokens": {
-            "accent": "#536447",
             "background": "#faf6ee",
-            "border": "#d8d7c9",
-            "code-background": "#e9ecdf",
-            "code-text": "#26352e",
+            "text": "#26352e",
             "heading": "#26352e",
-            "muted": "#536447",
+            "accent": "#536447",
             "surface": "#fffdf8",
-            "text": "#26352e"
+            "border": "#d8d7c9",
+            "muted": "#536447",
+            "code-background": "#e9ecdf",
+            "code-text": "#26352e"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 10895,
-        "htmlSha256": "71ea72f04f11bc61fb22954ac7341d24d4ece9fb276277feb41a6e2df3c314c1"
+        "htmlBytes": 11780,
+        "htmlSha256": "d1d6da84fa3b3aa93c47164a1680a4a7bc09820bbf48994f2a5e5819705925d2"
       },
       "id": "lists.warm-editorial.serif-sans",
       "input": {
@@ -1091,7 +1091,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -1099,37 +1099,37 @@
           "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt",
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
             "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "tokens": {
-            "accent": "#205ea6",
             "background": "#fffcf0",
-            "border": "#dad8ce",
-            "code-background": "#f2f0e5",
-            "code-text": "#100f0f",
+            "text": "#100f0f",
             "heading": "#100f0f",
-            "muted": "#656460",
+            "accent": "#205ea6",
             "surface": "#f2f0e5",
-            "text": "#100f0f"
+            "border": "#dad8ce",
+            "muted": "#656460",
+            "code-background": "#f2f0e5",
+            "code-text": "#100f0f"
           },
           "typography": {
-            "id": "all-sans",
-            "name": "Sans-serif headings and body",
             "schemaVersion": 1,
-            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+            "id": "all-sans",
+            "version": 1,
+            "name": "Sans-serif headings and body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 1
+            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
           "version": 1
         },
-        "htmlBytes": 10938,
-        "htmlSha256": "8a8028dac8b46e10b5f7a33e997c45f5bf9ffe60cdc3c9a6f57629cc8fa7d6c3"
+        "htmlBytes": 11823,
+        "htmlSha256": "4ad9ffe7028fcd9e01312a5d5973309c79320e5b0ce5a3d29a2f01355957bc01"
       },
       "id": "lists.flexoki-light.all-sans",
       "input": {
@@ -1148,7 +1148,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -1156,37 +1156,37 @@
           "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
           "source": {
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt",
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
             "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "tokens": {
-            "accent": "#7aa2f7",
             "background": "#1a1b26",
-            "border": "#3b4261",
-            "code-background": "#24283b",
-            "code-text": "#c0caf5",
+            "text": "#c0caf5",
             "heading": "#c0caf5",
-            "muted": "#a9b1d6",
+            "accent": "#7aa2f7",
             "surface": "#16161e",
-            "text": "#c0caf5"
+            "border": "#3b4261",
+            "muted": "#a9b1d6",
+            "code-background": "#24283b",
+            "code-text": "#c0caf5"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 11002,
-        "htmlSha256": "137b2c2b034b19df47e14aae635aba59fd6574eda0172dddf32135dd8dfcd33d"
+        "htmlBytes": 11887,
+        "htmlSha256": "238c819cf92208f4fb1c13d330347f95f0bdf0ee9b55b61482f8cbf60f041c2e"
       },
       "id": "lists.tokyo-night.default",
       "input": {
@@ -1205,7 +1205,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -1213,37 +1213,37 @@
           "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt",
+            "url": "https://github.com/justcarlson/taildoc",
             "revision": "original",
-            "url": "https://github.com/justcarlson/taildoc"
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "tokens": {
-            "accent": "#536447",
             "background": "#faf6ee",
-            "border": "#d8d7c9",
-            "code-background": "#e9ecdf",
-            "code-text": "#26352e",
+            "text": "#26352e",
             "heading": "#26352e",
-            "muted": "#536447",
+            "accent": "#536447",
             "surface": "#fffdf8",
-            "text": "#26352e"
+            "border": "#d8d7c9",
+            "muted": "#536447",
+            "code-background": "#e9ecdf",
+            "code-text": "#26352e"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 10827,
-        "htmlSha256": "ff32f9a893814b3bbfca58342a18a2c195ec01809069ac7ca291d6a94dfaeda5"
+        "htmlBytes": 11712,
+        "htmlSha256": "2bf9d3128760150f015f023377cfcae2fc723be1635798affc16887ab95d25c4"
       },
       "id": "at-topic-in-markdown.warm-editorial.serif-sans",
       "input": {
@@ -1262,7 +1262,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -1270,37 +1270,37 @@
           "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt",
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
             "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "tokens": {
-            "accent": "#205ea6",
             "background": "#fffcf0",
-            "border": "#dad8ce",
-            "code-background": "#f2f0e5",
-            "code-text": "#100f0f",
+            "text": "#100f0f",
             "heading": "#100f0f",
-            "muted": "#656460",
+            "accent": "#205ea6",
             "surface": "#f2f0e5",
-            "text": "#100f0f"
+            "border": "#dad8ce",
+            "muted": "#656460",
+            "code-background": "#f2f0e5",
+            "code-text": "#100f0f"
           },
           "typography": {
-            "id": "all-sans",
-            "name": "Sans-serif headings and body",
             "schemaVersion": 1,
-            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+            "id": "all-sans",
+            "version": 1,
+            "name": "Sans-serif headings and body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 1
+            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
           "version": 1
         },
-        "htmlBytes": 10870,
-        "htmlSha256": "f4e692f093a6bdb749d02aaec156a78e8417cd30e0c50e9f23f77851617f3f81"
+        "htmlBytes": 11755,
+        "htmlSha256": "690cfcd97d10bf93f3b318b4f564e36fcd35a72159b4a441b6d830d96dead0f5"
       },
       "id": "at-topic-in-markdown.flexoki-light.all-sans",
       "input": {
@@ -1319,7 +1319,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -1327,37 +1327,37 @@
           "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
           "source": {
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt",
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
             "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "tokens": {
-            "accent": "#7aa2f7",
             "background": "#1a1b26",
-            "border": "#3b4261",
-            "code-background": "#24283b",
-            "code-text": "#c0caf5",
+            "text": "#c0caf5",
             "heading": "#c0caf5",
-            "muted": "#a9b1d6",
+            "accent": "#7aa2f7",
             "surface": "#16161e",
-            "text": "#c0caf5"
+            "border": "#3b4261",
+            "muted": "#a9b1d6",
+            "code-background": "#24283b",
+            "code-text": "#c0caf5"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 10934,
-        "htmlSha256": "321837594def79359d31a30a05bc863661293dccc63716d2e216b0715fdac303"
+        "htmlBytes": 11819,
+        "htmlSha256": "7887348a465e07d51f8cf5369dde43034b279be86be622d396a82e6f23593bc7"
       },
       "id": "at-topic-in-markdown.tokyo-night.default",
       "input": {
@@ -1376,7 +1376,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -1384,37 +1384,37 @@
           "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt",
+            "url": "https://github.com/justcarlson/taildoc",
             "revision": "original",
-            "url": "https://github.com/justcarlson/taildoc"
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "tokens": {
-            "accent": "#536447",
             "background": "#faf6ee",
-            "border": "#d8d7c9",
-            "code-background": "#e9ecdf",
-            "code-text": "#26352e",
+            "text": "#26352e",
             "heading": "#26352e",
-            "muted": "#536447",
+            "accent": "#536447",
             "surface": "#fffdf8",
-            "text": "#26352e"
+            "border": "#d8d7c9",
+            "muted": "#536447",
+            "code-background": "#e9ecdf",
+            "code-text": "#26352e"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 10869,
-        "htmlSha256": "0686f66247b6da4a5dee89b8740da29d11fa6e69a9e0faf5ef4e6a56d1cb2280"
+        "htmlBytes": 11754,
+        "htmlSha256": "e48d984f0eff688fbd5223c19d24e9952a59714c0b22fab69e3dd5e37969637f"
       },
       "id": "html-injection.warm-editorial.serif-sans",
       "input": {
@@ -1433,7 +1433,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -1441,37 +1441,37 @@
           "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt",
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
             "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "tokens": {
-            "accent": "#205ea6",
             "background": "#fffcf0",
-            "border": "#dad8ce",
-            "code-background": "#f2f0e5",
-            "code-text": "#100f0f",
+            "text": "#100f0f",
             "heading": "#100f0f",
-            "muted": "#656460",
+            "accent": "#205ea6",
             "surface": "#f2f0e5",
-            "text": "#100f0f"
+            "border": "#dad8ce",
+            "muted": "#656460",
+            "code-background": "#f2f0e5",
+            "code-text": "#100f0f"
           },
           "typography": {
-            "id": "all-sans",
-            "name": "Sans-serif headings and body",
             "schemaVersion": 1,
-            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+            "id": "all-sans",
+            "version": 1,
+            "name": "Sans-serif headings and body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 1
+            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
           "version": 1
         },
-        "htmlBytes": 10912,
-        "htmlSha256": "3abab5586c2ff175745791004b5546034a5f632701a7cb8c94920254a63ed48a"
+        "htmlBytes": 11797,
+        "htmlSha256": "3c6492b2ce100414c43ad7b2004c26bd81151f0c15c3d784e7e20eeb4b695a1d"
       },
       "id": "html-injection.flexoki-light.all-sans",
       "input": {
@@ -1490,7 +1490,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -1498,37 +1498,37 @@
           "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
           "source": {
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt",
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
             "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "tokens": {
-            "accent": "#7aa2f7",
             "background": "#1a1b26",
-            "border": "#3b4261",
-            "code-background": "#24283b",
-            "code-text": "#c0caf5",
+            "text": "#c0caf5",
             "heading": "#c0caf5",
-            "muted": "#a9b1d6",
+            "accent": "#7aa2f7",
             "surface": "#16161e",
-            "text": "#c0caf5"
+            "border": "#3b4261",
+            "muted": "#a9b1d6",
+            "code-background": "#24283b",
+            "code-text": "#c0caf5"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 10976,
-        "htmlSha256": "b19aa7ed116106dbffebab4c692cb9d10c9609b3dc302733b34563a6cdda7a8c"
+        "htmlBytes": 11861,
+        "htmlSha256": "731380300ef6b6413fa809e0d42a3730d29303a62c1eb368b6b133042cd746c5"
       },
       "id": "html-injection.tokyo-night.default",
       "input": {
@@ -1547,7 +1547,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -1555,37 +1555,37 @@
           "selection": "warm-editorial",
           "sha256": "142803920d23810c1f8ef3d0cb030b049777ee7da407477b38b982655d490b48",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/warm-editorial.txt",
+            "url": "https://github.com/justcarlson/taildoc",
             "revision": "original",
-            "url": "https://github.com/justcarlson/taildoc"
+            "license": "MIT",
+            "licenseFile": "licenses/warm-editorial.txt"
           },
           "tokens": {
-            "accent": "#536447",
             "background": "#faf6ee",
-            "border": "#d8d7c9",
-            "code-background": "#e9ecdf",
-            "code-text": "#26352e",
+            "text": "#26352e",
             "heading": "#26352e",
-            "muted": "#536447",
+            "accent": "#536447",
             "surface": "#fffdf8",
-            "text": "#26352e"
+            "border": "#d8d7c9",
+            "muted": "#536447",
+            "code-background": "#e9ecdf",
+            "code-text": "#26352e"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 10838,
-        "htmlSha256": "2de1639bd51ac7413f2180566f3b40479e82bbfc2ab72dc25a880b1392649600"
+        "htmlBytes": 11723,
+        "htmlSha256": "98a500302eb8cd3b5a817b2e9838c96e0c8ba2bdaa0811619c2626426580fc9f"
       },
       "id": "plain-text.warm-editorial.serif-sans",
       "input": {
@@ -1604,7 +1604,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "light",
           "rendererVersion": 5,
@@ -1612,37 +1612,37 @@
           "selection": "flexoki-light",
           "sha256": "c4324e0235a8694c645815151bf1dc7a29d04bd8b2b6d777dc27e5475b4549c6",
           "source": {
-            "license": "MIT",
-            "licenseFile": "licenses/flexoki-light.txt",
+            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css",
             "revision": "8d723bac4a9ac46adfdf99d42155286977aac72a",
-            "url": "https://github.com/kepano/flexoki/blob/8d723bac4a9ac46adfdf99d42155286977aac72a/css/flexoki.css"
+            "license": "MIT",
+            "licenseFile": "licenses/flexoki-light.txt"
           },
           "tokens": {
-            "accent": "#205ea6",
             "background": "#fffcf0",
-            "border": "#dad8ce",
-            "code-background": "#f2f0e5",
-            "code-text": "#100f0f",
+            "text": "#100f0f",
             "heading": "#100f0f",
-            "muted": "#656460",
+            "accent": "#205ea6",
             "surface": "#f2f0e5",
-            "text": "#100f0f"
+            "border": "#dad8ce",
+            "muted": "#656460",
+            "code-background": "#f2f0e5",
+            "code-text": "#100f0f"
           },
           "typography": {
-            "id": "all-sans",
-            "name": "Sans-serif headings and body",
             "schemaVersion": 1,
-            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513",
+            "id": "all-sans",
+            "version": 1,
+            "name": "Sans-serif headings and body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
+              "font-heading": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 1
+            "sha256": "86deeedb7d12dc46ce752198ec2658330c8bddfc55b9f872421610d6fc2ec513"
           },
           "version": 1
         },
-        "htmlBytes": 10881,
-        "htmlSha256": "52179fdd4cc81052a1a1e377259b76532aeb81b8754e83c0ccb0e268e92fd791"
+        "htmlBytes": 11766,
+        "htmlSha256": "13d8becfa97847f5b0f5630a382db5156a3304786cb9d0c843d9425c12cd04ee"
       },
       "id": "plain-text.flexoki-light.all-sans",
       "input": {
@@ -1661,7 +1661,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "reading",
-          "layoutSha256": "05b34fdc0d2a5541c362edaaa71ce2e62c2459b74c7a1f34ad43937066c3a351",
+          "layoutSha256": "b40d76903f5427c759b18ddb57c0110eba0644252fd27738e63573a2e26b2b19",
           "layoutVersion": 5,
           "mode": "dark",
           "rendererVersion": 5,
@@ -1669,37 +1669,37 @@
           "selection": "tokyo-night",
           "sha256": "610adf10a769adefb40cbbd03088f7c201307697942d39692b2e181707d1c5c6",
           "source": {
-            "license": "Apache-2.0",
-            "licenseFile": "licenses/tokyo-night.txt",
+            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua",
             "revision": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6",
-            "url": "https://github.com/folke/tokyonight.nvim/blob/cdc07ac78467a233fd62c493de29a17e0cf2b2b6/lua/tokyonight/colors/night.lua"
+            "license": "Apache-2.0",
+            "licenseFile": "licenses/tokyo-night.txt"
           },
           "tokens": {
-            "accent": "#7aa2f7",
             "background": "#1a1b26",
-            "border": "#3b4261",
-            "code-background": "#24283b",
-            "code-text": "#c0caf5",
+            "text": "#c0caf5",
             "heading": "#c0caf5",
-            "muted": "#a9b1d6",
+            "accent": "#7aa2f7",
             "surface": "#16161e",
-            "text": "#c0caf5"
+            "border": "#3b4261",
+            "muted": "#a9b1d6",
+            "code-background": "#24283b",
+            "code-text": "#c0caf5"
           },
           "typography": {
-            "id": "serif-sans",
-            "name": "Serif headings and sans-serif body",
             "schemaVersion": 1,
-            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c",
+            "id": "serif-sans",
+            "version": 2,
+            "name": "Serif headings and sans-serif body",
             "tokens": {
-              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif",
-              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif"
+              "font-heading": "\"Iowan Old Style\", \"Palatino Linotype\", Palatino, \"Book Antiqua\", Georgia, serif",
+              "font-body": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, system-ui, sans-serif"
             },
-            "version": 2
+            "sha256": "80e89f78ded02c65db9c7e08c4252ae3295adcf0e5b43e5bc40ffea29458771c"
           },
           "version": 1
         },
-        "htmlBytes": 10945,
-        "htmlSha256": "db6820d6a2297486c524d807e41edbb472ddd3ab3a7fc123359a5e5332d11aea"
+        "htmlBytes": 11830,
+        "htmlSha256": "7a59242d09a91d943b8921b2aa4bfbaeb72bb518012c79e412cdc98eff4cd196"
       },
       "id": "plain-text.tokyo-night.default",
       "input": {
@@ -1718,7 +1718,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "brief",
-          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
+          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -1755,8 +1755,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 20175,
-        "htmlSha256": "4b8ed18454af9165d9478c44e178a2300aa0c0108364aa793a2b18828925f128"
+        "htmlBytes": 21060,
+        "htmlSha256": "f6f7802da36b663dd3de071769a652d74a80a6bc91557cbb1e6911a1aaf0f24a"
       },
       "id": "brief-minimal.warm-editorial.serif-sans",
       "input": {
@@ -1775,7 +1775,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "brief",
-          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
+          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -1812,8 +1812,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 20218,
-        "htmlSha256": "f565d135f994b63d9f62f23966b8a349c136ac909e8c70dd079f752dab8a2ffa"
+        "htmlBytes": 21103,
+        "htmlSha256": "d55b3a4e93cbb3718b511ba210967ed200dea8c3affb1c7d7b407598ad371a89"
       },
       "id": "brief-minimal.flexoki-light.all-sans",
       "input": {
@@ -1832,7 +1832,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "brief",
-          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
+          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
           "layoutVersion": 2,
           "mode": "dark",
           "rendererVersion": 5,
@@ -1869,8 +1869,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 20281,
-        "htmlSha256": "e03bfbc09757ed8965ae2dea4db6a5c525a8af7f108591d0b585c348306ccfd3"
+        "htmlBytes": 21166,
+        "htmlSha256": "80c0924af85410ac2a001c0d724fa8618b681fdafc5d0aa38e410b10bfab768d"
       },
       "id": "brief-minimal.tokyo-night.default",
       "input": {
@@ -1889,7 +1889,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "brief",
-          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
+          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -1926,8 +1926,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 20609,
-        "htmlSha256": "7e5c91759ae1cd1873f7fd8bdcd54b75e3430b55ef06a78ced653ac7b77d3234"
+        "htmlBytes": 21494,
+        "htmlSha256": "b58d6e0ece38e189434387e8e3f94dd3539871eca937fbcd79cbc445661789a3"
       },
       "id": "brief-source-links.warm-editorial.serif-sans",
       "input": {
@@ -1946,7 +1946,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "brief",
-          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
+          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -1983,8 +1983,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 20652,
-        "htmlSha256": "2c8cdec6f428d3d4661fff8f892bdb8f505243c51d76fb8d74601104324079c5"
+        "htmlBytes": 21537,
+        "htmlSha256": "4171bbdf00b28ec206ccef75915fd370558f04d66f83aefce82f8334bc5c0632"
       },
       "id": "brief-source-links.flexoki-light.all-sans",
       "input": {
@@ -2003,7 +2003,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "brief",
-          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
+          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
           "layoutVersion": 2,
           "mode": "dark",
           "rendererVersion": 5,
@@ -2040,8 +2040,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 20715,
-        "htmlSha256": "05cf20c34693567376066aea21500af38a5124d4c4ed59a1c89f5ec73bad4a16"
+        "htmlBytes": 21600,
+        "htmlSha256": "68beb3092fc0dd6b8a41f3d9773f056ebf61bb4a957310cab437538827f4ef55"
       },
       "id": "brief-source-links.tokyo-night.default",
       "input": {
@@ -2060,7 +2060,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "brief",
-          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
+          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -2097,8 +2097,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 18727,
-        "htmlSha256": "50359329151dac2b09e0554254f7571bccf03722f650d677eb4500108a9a4ddd"
+        "htmlBytes": 19612,
+        "htmlSha256": "e9e5778fcc073c4f014ae1755596d01852a6b3956b5c9eb1ca0181b0f8c0bbd0"
       },
       "id": "brief-missing-front-matter.warm-editorial.serif-sans",
       "input": {
@@ -2117,7 +2117,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "brief",
-          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
+          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -2154,8 +2154,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 18770,
-        "htmlSha256": "34accd85cd5c2f2b8dc0f1d2579daab65153bca438753a70227c6014f0c38f45"
+        "htmlBytes": 19655,
+        "htmlSha256": "e4c47c93390d479594216f2466fd7bd135517952bc2cfd63786996efec19b68b"
       },
       "id": "brief-missing-front-matter.flexoki-light.all-sans",
       "input": {
@@ -2174,7 +2174,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "brief",
-          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
+          "layoutSha256": "7cb01b70921ce3ab2113281f4cdcd7eb9e901a9a1d9279daf0eb9127b46d5e26",
           "layoutVersion": 2,
           "mode": "dark",
           "rendererVersion": 5,
@@ -2211,8 +2211,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 18833,
-        "htmlSha256": "80da11f8ff0852943ffd1dbb4d58cf66b61ff23feeaef001d5e9722e0d70554e"
+        "htmlBytes": 19718,
+        "htmlSha256": "a6abaac88ad8c6731003ea5b50f62f1cd892ca5a270aea597d9fc9fd8f183e3a"
       },
       "id": "brief-missing-front-matter.tokyo-night.default",
       "input": {

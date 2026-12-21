@@ -14,6 +14,7 @@
     --pack-measure: 72ch;
     --pack-space-base: 1rem;
     --pack-title-size: clamp(2.1rem, 4.6vw, 3.4rem);
+    --table-number-font: var(--font-mono);
     --pack-cell-space: 0.75em;
   }
 
@@ -51,15 +52,4 @@
   :where(section, figure, [data-slot="viz"], blockquote) { border: 0; background: none; }
   :where(figure, [data-slot="viz"]) { margin-inline: 0; padding: 0; }
   :where(blockquote) { margin-inline: 0; padding-inline: var(--space); font-weight: 500; }
-  :where(table) { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  :where(caption, th) { text-align: start; }
-  :where(th) { font-size: 0.875rem; font-weight: 600; color: var(--muted-foreground); }
-  :where(th, td) {
-    padding: var(--pack-cell-space) 0.75em;
-    border: 0;
-    background: none;
-    vertical-align: top;
-    overflow-wrap: anywhere;
-  }
-  :where(th, td)[data-align="end"] { text-align: end; }
 }

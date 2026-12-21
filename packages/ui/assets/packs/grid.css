@@ -1,11 +1,12 @@
 /* @chunk grid when=meta:pack=grid */
 @layer tp.pack {
   :root {
-    --font-display: "Plus Jakarta Sans", "Avenir Next", "Helvetica Neue", Arial, sans-serif;
-    --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-display: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --font-body: var(--font-sans);
     --font-heading: var(--font-display);
-    --heading-weight: 650;
+    --heading-weight: 600;
     --heading-leading: 1.1;
     --leading: 1.56;
     --pack-measure: 72ch;
@@ -20,12 +21,12 @@
   }
   :where(h1, [data-slot="doc-title"]) {
     font-size: var(--pack-title-size);
-    font-weight: 650;
-    letter-spacing: -0.028em;
+    font-weight: var(--heading-weight);
+    letter-spacing: -0.024em;
     color: var(--foreground);
   }
-  :where(h2) { font-size: clamp(1.55rem, 2.8vw, 2.25rem); letter-spacing: -0.028em; }
-  :where(h3) { font-size: clamp(1.12rem, 1.65vw, 1.36rem); letter-spacing: -0.025em; }
+  :where(h2) { font-size: clamp(1.55rem, 2.8vw, 2.25rem); letter-spacing: -0.022em; }
+  :where(h3) { font-size: clamp(1.12rem, 1.65vw, 1.36rem); letter-spacing: -0.018em; }
   :where(p) { text-wrap: pretty; }
   :where([data-part="eyeline"], [data-slot="doc-eyebrow"], [data-part="index"] a > span:first-child, [data-part="number"], [data-part="control"] dt) {
     font: 500 0.76rem/1.4 var(--font-mono);

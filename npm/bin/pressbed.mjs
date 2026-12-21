@@ -51407,7 +51407,7 @@ var PACKS = {
   grid: {
     id: "grid",
     name: "Grid",
-    description: "Pure white canvas, cobalt accent and Plus Jakarta Sans with Okabe\u2013Ito charts.",
+    description: "Pure white canvas, cobalt accent and IBM Plex Sans with Okabe\u2013Ito charts.",
     legacy: false,
     pureSpace: true,
     defaultTheme: "grid",

@@ -60,7 +60,7 @@ describe("Wave 3 pack/layout tree-shaking and pure-space law", () => {
       assert.strictEqual(pressMeta.uiTheme, "press");
       assert.include(pressCss, "@layer tp.pack{");
       assert.include(pressCss, "Newsreader");
-      assert.notInclude(pressCss, "Plus Jakarta Sans");
+      assert.notInclude(pressCss, "IBM Plex Sans");
       assert.include(pressCss, "--article-section:");
       assert.notInclude(pressCss, "--decision-gap:");
       assert.include(pressOut, 'content="#faf9f6"');
@@ -76,7 +76,8 @@ describe("Wave 3 pack/layout tree-shaking and pure-space law", () => {
       assert.strictEqual(gridMeta.uiPack, "grid");
       assert.strictEqual(gridMeta.uiArchetype, "decision");
       assert.strictEqual(gridMeta.uiTheme, "grid");
-      assert.include(gridCss, "Plus Jakarta Sans");
+      assert.include(gridCss, "IBM Plex Sans");
+      assert.include(gridCss, "IBM Plex Mono");
       assert.notInclude(gridCss, "Newsreader");
       assert.include(gridCss, "--decision-gap:");
       assert.notInclude(gridCss, "--article-section:");

@@ -6,6 +6,8 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+- Use IBM Plex Sans for Grid headings and body text, and IBM Plex Mono for code and labels.
+
 ## 0.12.0 - 2026-12-16
 
 - Add interactive artifacts.

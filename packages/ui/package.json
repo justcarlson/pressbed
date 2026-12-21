@@ -38,7 +38,9 @@
   },
   "dependencies": {
     "@effect/platform-node": "4.2.0",
+    "@observablehq/plot": "0.6.19",
     "effect": "4.2.0",
+    "linkedom": "0.18.15",
     "parse5": "8.1.1"
   },
   "devDependencies": {

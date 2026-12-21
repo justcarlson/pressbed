@@ -460,10 +460,9 @@ describe("declarative Plot adapter", () => {
     Effect.sync(() => {
       const html = renderPlotFigure(validSpec);
       assert.include(html, '<figure data-slot="viz" data-viz-tier="2" id="plot-alpha">');
-      const dataMatch =
-        /<script type="application\/json" id="plot-alpha-data" data-viz-data>([\s\S]*?)<\/script>/u.exec(
-          html,
-        );
+      const dataMatch = /<template id="plot-alpha-data" data-viz-data>([\s\S]*?)<\/template>/u.exec(
+        html,
+      );
       assert.isNotNull(dataMatch);
       assert.include(dataMatch?.[1] ?? "", "\\u003c/script\\u003e");
       assert.include(html, "data-viz-companion");
@@ -497,21 +496,20 @@ describe("declarative Plot adapter", () => {
           marks: [{ type: "bar" }],
         }),
       );
-      const rects = [
-        ...barHtml.matchAll(
-          /<rect\b[^>]*x="([\d.]+)"[^>]*width="([\d.]+)"[^>]*height="([\d.]+)"/gu,
-        ),
-      ];
-      assert.strictEqual(rects.length, 2);
+      const root = document.createElement("div");
+      root.innerHTML = barHtml;
+      const rects = root.querySelectorAll('[data-mark="bar"] rect');
+      assert.lengthOf(rects, 2);
+      const frame = root.querySelector('[aria-label="frame"]');
+      const bottom = root.querySelectorAll('[aria-label="frame"]')[1];
+      assert.isNotNull(frame);
+      assert.isNotNull(bottom);
       for (const rect of rects) {
-        const x = Number(rect[1]);
-        const width = Number(rect[2]);
-        const height = Number(rect[3]);
-        assert.isAbove(height, 0, "positive bar must have non-zero height");
-        assert.isAtLeast(x, 64, "left bar edge must stay inside plot frame");
-        assert.isAtMost(x + width, 276, "right bar edge must stay inside plot frame");
+        const x = Number(rect.getAttribute("x"));
+        assert.isAbove(Number(rect.getAttribute("height")), 0);
+        assert.isAtLeast(x, Number(bottom?.getAttribute("x1")));
+        assert.isAtMost(x + Number(rect.getAttribute("width")), Number(bottom?.getAttribute("x2")));
       }
-
       // Single negative bar (-10) must stay inside [26, 210] Y bounds (domain -10..0).
       const negBarHtml = renderPlotFigure(
         decodePlotSpec({
@@ -521,12 +519,12 @@ describe("declarative Plot adapter", () => {
           marks: [{ type: "bar" }],
         }),
       );
-      const negRect = /<rect\b[^>]*y="([\d.]+)"[^>]*height="([\d.]+)"/u.exec(negBarHtml);
+      root.innerHTML = negBarHtml;
+      const negRect = root.querySelector('[data-mark="bar"] rect');
       assert.isNotNull(negRect);
-      const ny = Number(negRect?.[1]);
-      const nh = Number(negRect?.[2]);
+      const ny = Number(negRect?.getAttribute("y"));
       assert.isAtLeast(ny, 26);
-      assert.isAtMost(ny + nh, 210.01);
+      assert.isAtMost(ny + Number(negRect?.getAttribute("height")), 210.01);
 
       // Mixed ungrouped (series: undefined) and named-series rows must render disjoint line groups without duplicate points.
       const mixedLineHtml = renderPlotFigure(
@@ -542,12 +540,11 @@ describe("declarative Plot adapter", () => {
           marks: [{ type: "line" }],
         }),
       );
-      const polylines = [...mixedLineHtml.matchAll(/<polyline\b[^>]*points="([^"]+)"/gu)];
-      assert.strictEqual(polylines.length, 2);
-      assert.strictEqual((polylines[0]?.[1] ?? "").split(" ").length, 2);
-      assert.strictEqual((polylines[1]?.[1] ?? "").split(" ").length, 2);
-      const lineCircles = [...mixedLineHtml.matchAll(/<circle\b[^>]*data-mark="line"/gu)];
-      assert.strictEqual(lineCircles.length, 4);
+      root.innerHTML = mixedLineHtml;
+      const paths = root.querySelectorAll('[data-mark="line"] path');
+      assert.lengthOf(paths, 2);
+      for (const path of paths) assert.match(path.getAttribute("d") ?? "", /^M[^ML]+L[^ML]+$/u);
+      assert.lengthOf(root.querySelectorAll('[data-mark="line"] circle'), 4);
     }),
   );
 

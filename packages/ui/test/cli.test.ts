@@ -519,3 +519,32 @@ describe("pressbed-ui program", () => {
     }),
   );
 });
+
+it.effect("renders chart files and stdin as strict fragments or standalone pages", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const dir = yield* fs.makeTempDirectoryScoped();
+    const path = join(dir, "chart.json");
+    const raw = JSON.stringify({
+      id: "a",
+      title: "Sales",
+      data: [{ id: "a", label: "January", x: "Jan", y: 12 }],
+      marks: [{ type: "bar" }],
+    });
+    yield* fs.writeFileString(path, raw);
+    const fragment = yield* run(["chart", path]);
+    assert.strictEqual(fragment.code, 0);
+    assert.isTrue(verifyHtml(fragment.stdout).ok);
+    for (const pack of C.PACK_IDS) {
+      const page = yield* run(["chart", "-", "--page", "--pack", pack, "--json"], raw);
+      assert.strictEqual(page.code, 0);
+      const { html } = decodeBundle(decodeJson(page.stdout));
+      assert.include(html, fragment.stdout);
+      assert.include(html, "pack=" + pack);
+      assert.isTrue(verifyHtml(html).ok);
+    }
+    const bad = yield* run(["chart", "-", "--json"], "{");
+    assert.strictEqual(bad.code, 2);
+    assert.isFalse(decodeError(decodeJson(bad.stdout)).ok);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);

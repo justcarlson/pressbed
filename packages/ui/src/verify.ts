@@ -2,6 +2,7 @@
 /**
  * Offline page check: unsafe markup is an error; lint, bundler warnings, and stale stamps are warnings.
  */
+import { parseFragment } from "parse5";
 import { createHash } from "node:crypto";
 import { META_KEYS, TARGETS, UI_VERSION, Parser, bundle, scan, stripStamp } from "./bundler.ts";
 import { lint } from "./lint.ts";
@@ -342,6 +343,13 @@ const bundlerWarning = (message: string): LintIssue => {
   return { code: "ui-attribute", message, fix: `Run "${PROG} tokens" for the valid values.` };
 };
 
+const isChartFragment = (source: string) => {
+  const fragment = source.trim();
+  if (!fragment.startsWith('<figure data-slot="viz" data-viz-tier="2"')) return false;
+  const { childNodes } = parseFragment(fragment);
+  return childNodes.length === 1 && childNodes[0]?.nodeName === "figure";
+};
+
 /** Return the verify report for one page: errors, warnings, and the scanned features. */
 export const verifyHtml = (source: string, options?: VerifyOptions): VerifyReport => {
   const warnings: Array<LintIssue> = lint(source).map((item) => ({ ...item }));
@@ -361,7 +369,8 @@ export const verifyHtml = (source: string, options?: VerifyOptions): VerifyRepor
   const errors = parser.errors;
   for (const message of new Set(first === undefined ? [] : first[1].warnings))
     warnings.push(bundlerWarning(message));
-  if (!features.optedIn) {
+  // A chart fragment inherits its host page’s opt-in when inserted.
+  if (!features.optedIn && !isChartFragment(source)) {
     warnings.push({
       code: "ui-not-opted-in",
       message: "The page has no pressbed-ui meta tag, so it gets no Pressbed UI CSS.",

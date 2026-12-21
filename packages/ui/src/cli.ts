@@ -14,6 +14,7 @@ import { getCloseMatches } from "./difflib.ts";
 import { htmlEscape } from "./py.ts";
 import { dumps } from "./pyjson.ts";
 import { CATEGORIES, catalog, getItem, knownSlots } from "./registry.ts";
+import { decodePlotJsonEffect, renderPlotFigureEffect } from "./viz/plot-adapter.ts";
 import { PROG, verifyHtml } from "./verify.ts";
 
 /** A bad argument. The command exits 2. */
@@ -691,6 +692,55 @@ ${starterBodies[selection.kind](escapedTitle)}
   }),
 ).pipe(Command.withDescription("Write an opt-in starter page"));
 
+const chartCommand = Command.make(
+  "chart",
+  {
+    input: Argument.String("spec").pipe(Argument.withDescription("Plot JSON file, or - for stdin")),
+    output: Flag.String("output").pipe(Flag.withAlias("o"), Flag.optional),
+    page: toggle("page", "Bundle a standalone HTML page"),
+    pack: optional("pack", "Visual pack for the page"),
+    archetype: optional("archetype", "Layout for the page"),
+    json: toggle("json", "Print output metadata as JSON"),
+  },
+  Effect.fn("chart")(function* ({ input, output, page, pack, archetype, json }) {
+    const design = yield* resolveStarterSelection({
+      pack,
+      archetype,
+      bare: false,
+      hasContext: false,
+    });
+    const usage = ({ message }: { readonly message: string }) => new UsageError({ message });
+    const raw = yield* readInput(input);
+    const spec = yield* decodePlotJsonEffect(raw).pipe(Effect.mapError(usage));
+    const figure = yield* renderPlotFigureEffect(spec).pipe(Effect.mapError(usage));
+    const meta =
+      `1 pack=${design.pack}` + (design.archetype ? ` archetype=${design.archetype}` : "");
+    const html = page
+      ? bundle(
+          starterHtml(
+            "",
+            meta,
+            htmlEscape(spec.title),
+            `<main>${figure}</main>`,
+            !hasLayoutChunk(design.archetype),
+          ),
+        )[0]
+      : figure;
+    const path = Option.getOrElse(output, () => "-");
+    if (path !== "-") yield* writeOutput(path, html);
+    if (json)
+      yield* printJson({
+        ok: true,
+        input,
+        output: path,
+        inputBytes: byteLength(raw),
+        outputBytes: byteLength(html),
+        ...(path === "-" ? { html } : {}),
+      });
+    else if (path === "-") yield* out(html);
+  }),
+).pipe(Command.withDescription("Render a JSON chart as a static figure or bundled page"));
+
 // Program
 
 export const root = Command.make(PROG).pipe(
@@ -698,6 +748,7 @@ export const root = Command.make(PROG).pipe(
   Command.withSubcommands([
     initCommand,
     bundleCommand,
+    chartCommand,
     checkCommand("verify"),
     checkCommand("check"),
     catalogCommand,

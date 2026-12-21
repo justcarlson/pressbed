@@ -70,6 +70,44 @@ const steps = (scope: string) => {
 
 describe("cli contract", () => {
   it.layer(cliLayer, { timeout: 120_000 })("node pressbed.mjs against a real server", (it) => {
+    it.effect("renders charts offline from files and stdin and rejects invalid JSON", () =>
+      Effect.gen(function* () {
+        const side = yield* Cli;
+        const stdin = JSON.stringify({
+          id: "rate",
+          title: "Rate",
+          data: [{ id: "one", label: "Jan", y: 2 }],
+          marks: [{ type: "dot" }],
+        });
+        put(side, "rate.json", stdin);
+        const fragment = yield* exec(side, ["ui", "chart", "-", "--json"], { stdin, bare: true });
+        assert.strictEqual(fragment.code, 0);
+        assert.include(fragment.stdout, "data-viz-companion");
+        const page = yield* exec(
+          side,
+          [
+            "ui",
+            "chart",
+            "rate.json",
+            "--page",
+            "--pack",
+            "grid",
+            "--archetype",
+            "spec",
+            "-o",
+            "rate.html",
+          ],
+          { bare: true },
+        );
+        assert.strictEqual(page.code, 0);
+        assert.include(readFileSync(join(side.work, "rate.html"), "utf8"), "pb-plot");
+        const check = yield* exec(side, ["ui", "verify", "rate.html", "--strict"], { bare: true });
+        assert.strictEqual(check.code, 0);
+        const invalid = yield* exec(side, ["ui", "chart", "-"], { stdin: "{", bare: true });
+        assert.strictEqual(invalid.code, 2);
+        assert.include(invalid.stderr, "Invalid plot spec");
+      }),
+    );
     it.effect(
       "prints the version and rejects bad options",
       () =>

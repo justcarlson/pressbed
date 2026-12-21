@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import { parseHTML } from "linkedom/worker";
 import { Effect } from "effect";
 import { bundle, TARGETS } from "../src/bundler.ts";
 import { SUPPORTED_PAIRINGS } from "../src/contract.ts";
@@ -245,9 +246,12 @@ describe("Quantitative chart contracts", () => {
           { id: "two", label: "Year", x: 1, y: 18, series: "Second" },
         ],
       });
-      const bars = [...html.matchAll(/data-mark="bar" x="([\d.]+)"[^>]*width="([\d.]+)"/gu)];
+      const bars = parseHTML(html).document.querySelectorAll('[data-mark="bar"] rect');
       assert.lengthOf(bars, 2);
-      assert.isAtMost(Number(bars[0]?.[1]) + Number(bars[0]?.[2]), Number(bars[1]?.[1]));
+      assert.isAtMost(
+        Number(bars[0]?.getAttribute("x")) + Number(bars[0]?.getAttribute("width")),
+        Number(bars[1]?.getAttribute("x")),
+      );
       assert.include(html, 'data-dither="lattice"');
       assert.notInclude(html, "data-viz-baseline-note");
     }),
@@ -318,9 +322,9 @@ describe("Chart review regressions", () => {
           { id: "b", label: "Last", x: 1700000000004, y: 2 },
         ],
       });
-      const labels = [...html.matchAll(/<text data-viz-tick [^>]+>([^<]+)<\/text>/gu)]
-        .slice(0, 5)
-        .map((m) => m[1]);
+      const labels = [
+        ...parseHTML(html).document.querySelectorAll('[aria-label="x-axis tick label"] text'),
+      ].map((t) => t.textContent);
       assert.deepStrictEqual(labels, ["0", "1", "2", "3", "4"]);
       assert.include(html, "Time (ms) − 1700000000000");
     }),

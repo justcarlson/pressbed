@@ -2230,7 +2230,7 @@
       "skills": [
         {
           "path": "<home>/.agents/skills/pressbed/SKILL.md",
-          "status": "installed"
+          "status": "unchanged"
         }
       ]
     },

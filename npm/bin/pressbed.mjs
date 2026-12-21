@@ -89634,7 +89634,7 @@ var renderPlotFigure = (spec2) => {
     marginRight: right2,
     marginTop: top2,
     marginBottom: bottom2,
-    x: { domain: x2.domain },
+    x: { domain: x2.domain, insetLeft: truncated && !ordinal2 ? 20 : 0 },
     y: { domain: y2.domain, reverse: horizontal },
     marks: marks2
   });

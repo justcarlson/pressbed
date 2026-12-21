@@ -592,7 +592,7 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
     marginRight: right,
     marginTop: top,
     marginBottom: bottom,
-    x: { domain: x.domain },
+    x: { domain: x.domain, insetLeft: truncated && !ordinal ? 20 : 0 },
     y: { domain: y.domain, reverse: horizontal },
     marks,
   });

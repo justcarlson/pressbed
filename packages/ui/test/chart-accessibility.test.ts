@@ -298,6 +298,34 @@ describe("Chart review regressions", () => {
       assert.include(html, "Time (ms) − 1700000000000");
     }),
   );
+  it.effect("counts numeric SVG text once per label, including linked spans and entities", () =>
+    Effect.sync(() => {
+      const codes = (label: string, title = "<title> Sales &amp; costs </title>", count = 3) =>
+        lint(
+          `<svg role="img">${title}<a href="#s"><rect/><rect/><rect/></a>${`<text>${label}</text>`.repeat(count)}</svg>`,
+        ).map((i) => i.code);
+      for (const label of [
+        "<tspan>10</tspan>",
+        "<tspan>Jan</tspan><tspan>10¢</tspan>",
+        '<a href="#s"><tspan>&#49;&#48;</tspan></a>',
+      ])
+        assert.deepStrictEqual(codes(label), []);
+      for (const label of [
+        "<tspan>Alpha</tspan>",
+        '<tspan x="10">A&#160;B</tspan>',
+        "<title>10</title>Alpha",
+      ])
+        assert.deepStrictEqual(codes(label), ["ui-chart-unscaled"]);
+      for (const size of ['font-size="10"', 'style="font-size: 9px"'])
+        assert.deepStrictEqual(codes(`<tspan ${size}>10</tspan>`), ["ui-chart-tiny-text"]);
+      assert.deepStrictEqual(codes("10", "<title> &nbsp;&#32; </title>"), ["ui-chart-no-label"]);
+      assert.deepStrictEqual(codes("10", "<title>&#83;ales</title>"), []);
+      assert.deepStrictEqual(codes("10", "<g><title>Mark</title></g>"), ["ui-chart-no-label"]);
+      assert.deepStrictEqual(codes("<tspan>1</tspan>".repeat(3), undefined, 1), [
+        "ui-chart-unscaled",
+      ]);
+    }),
+  );
   it.effect("uses the parent scale for both div and span meters", () =>
     Effect.sync(() => {
       for (const tag of ["div", "span"]) {

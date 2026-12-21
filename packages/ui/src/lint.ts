@@ -8,7 +8,7 @@
 import { Option, Predicate } from "effect";
 import { CSS_TOKEN_RE, isOptedIn, Parser, stripStamp } from "./bundler.ts";
 import { getCloseMatches } from "./difflib.ts";
-import type { Attrs } from "./html-parser.ts";
+import { type Attrs, HtmlParser } from "./html-parser.ts";
 import { pyStrip } from "./py.ts";
 import { pyRegex } from "./pyre.ts";
 import { knownSlots } from "./registry.ts";
@@ -307,6 +307,49 @@ class ChartParser extends Parser {
   }
 }
 
+/** Count rendered text nodes once per SVG label. The parser decodes character references. */
+class SvgLabels extends HtmlParser {
+  private readonly stack: Array<string> = [];
+  private numeric = false;
+  numbers = 0;
+  named = false;
+  tiny = false;
+
+  protected override handleStartTag(tag: string, attrs: Attrs): void {
+    this.stack.push(tag);
+    if (tag === "svg") {
+      this.named = attrs.some(
+        ([key, value]) => (key === "aria-label" || key === "aria-labelledby") && !!value?.trim(),
+      );
+    }
+    if (tag !== "text" && tag !== "tspan") return;
+    const attributes = new Map(attrs);
+    const inline = /(?:^|;)\s*font-size\s*:\s*([^;!]+)/iu.exec(attributes.get("style") ?? "")?.[1];
+    const size = (inline ?? attributes.get("font-size"))?.trim();
+    if (size && /^(?:\d+\.?\d*|\.\d+)(?:px)?$/iu.test(size) && Number.parseFloat(size) < 11)
+      this.tiny = true;
+  }
+
+  protected override handleData(data: string): void {
+    if (this.stack.length === 2 && this.stack[1] === "title" && data.trim()) this.named = true;
+    if (
+      this.stack.includes("text") &&
+      !this.stack.includes("title") &&
+      !this.stack.includes("desc") &&
+      /\p{Nd}/u.test(data)
+    )
+      this.numeric = true;
+  }
+
+  protected override handleEndTag(tag: string): void {
+    if (tag === "text") {
+      if (this.numeric) this.numbers++;
+      this.numeric = false;
+    }
+    this.stack.pop();
+  }
+}
+
 const countMatches = (re: RegExp, text: string): number => [...text.matchAll(re)].length;
 
 const checkCharts = (text: string, issues: Array<LintIssue>): void => {
@@ -352,22 +395,16 @@ const checkCharts = (text: string, issues: Array<LintIssue>): void => {
         "Link each mark or label, or add a source link in the figure.",
       );
     }
-    if (
-      !/\baria-label(?:ledby)?\s*=\s*(?:["']\s*[^\s"']|[^\s"'>])/iu.test(attrs) &&
-      !/<title\b[^>]*>\s*[^\s<]/iu.test(
-        body.replace(
-          /<(?:g|rect|circle|path|a)\b[^>]*>[\s\S]*?<\/(?:g|rect|circle|path|a)>/giu,
-          "",
-        ),
-      )
-    ) {
+    const labels = new SvgLabels();
+    labels.parse(`<svg${attrs}>${body}</svg>`);
+    if (!labels.named) {
       warn(
         "ui-chart-no-label",
         "A chart has no accessible name.",
         "Give the SVG a title, aria-label or aria-labelledby.",
       );
     }
-    const numbers = countMatches(/<text\b[^>]*>[^<]*\d[^<]*<\/text>/giu, body);
+    const { numbers } = labels;
     if (
       count >= 3 &&
       !/data-viz-(?:axis|grid|tick)\b/iu.test(body) &&
@@ -380,13 +417,7 @@ const checkCharts = (text: string, issues: Array<LintIssue>): void => {
         "Add an axis with numeric ticks or label each mark with its value.",
       );
     }
-    if (
-      [
-        ...body.matchAll(
-          /<text\b[^>]*?font-size\s*(?:=\s*["']?|:)\s*([\d.]+)(?:px)?(?=[\s"';>])/giu,
-        ),
-      ].some((m) => Number(m[1]) < 11)
-    ) {
+    if (labels.tiny) {
       warn(
         "ui-chart-tiny-text",
         "Chart text is smaller than 11px.",

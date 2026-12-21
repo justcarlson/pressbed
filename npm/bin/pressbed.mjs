@@ -53743,6 +53743,39 @@ var ChartParser = class extends Parser2 {
     this.stack.splice(0, index2 + 1);
   }
 };
+var SvgLabels = class extends HtmlParser {
+  stack = [];
+  numeric = false;
+  numbers = 0;
+  named = false;
+  tiny = false;
+  handleStartTag(tag2, attrs) {
+    this.stack.push(tag2);
+    if (tag2 === "svg") {
+      this.named = attrs.some(
+        ([key5, value3]) => (key5 === "aria-label" || key5 === "aria-labelledby") && !!value3?.trim()
+      );
+    }
+    if (tag2 !== "text" && tag2 !== "tspan") return;
+    const attributes = new Map(attrs);
+    const inline2 = /(?:^|;)\s*font-size\s*:\s*([^;!]+)/iu.exec(attributes.get("style") ?? "")?.[1];
+    const size9 = (inline2 ?? attributes.get("font-size"))?.trim();
+    if (size9 && /^(?:\d+\.?\d*|\.\d+)(?:px)?$/iu.test(size9) && Number.parseFloat(size9) < 11)
+      this.tiny = true;
+  }
+  handleData(data) {
+    if (this.stack.length === 2 && this.stack[1] === "title" && data.trim()) this.named = true;
+    if (this.stack.includes("text") && !this.stack.includes("title") && !this.stack.includes("desc") && new RegExp("\\p{Nd}", "u").test(data))
+      this.numeric = true;
+  }
+  handleEndTag(tag2) {
+    if (tag2 === "text") {
+      if (this.numeric) this.numbers++;
+      this.numeric = false;
+    }
+    this.stack.pop();
+  }
+};
 var countMatches = (re, text3) => [...text3.matchAll(re)].length;
 var checkCharts = (text3, issues) => {
   const scrubbed = text3.replace(SCRIPT_RE, blank);
@@ -53775,19 +53808,16 @@ var checkCharts = (text3, issues) => {
         "Link each mark or label, or add a source link in the figure."
       );
     }
-    if (!/\baria-label(?:ledby)?\s*=\s*(?:["']\s*[^\s"']|[^\s"'>])/iu.test(attrs) && !/<title\b[^>]*>\s*[^\s<]/iu.test(
-      body.replace(
-        /<(?:g|rect|circle|path|a)\b[^>]*>[\s\S]*?<\/(?:g|rect|circle|path|a)>/giu,
-        ""
-      )
-    )) {
+    const labels2 = new SvgLabels();
+    labels2.parse(`<svg${attrs}>${body}</svg>`);
+    if (!labels2.named) {
       warn3(
         "ui-chart-no-label",
         "A chart has no accessible name.",
         "Give the SVG a title, aria-label or aria-labelledby."
       );
     }
-    const numbers = countMatches(/<text\b[^>]*>[^<]*\d[^<]*<\/text>/giu, body);
+    const { numbers } = labels2;
     if (count2 >= 3 && !/data-viz-(?:axis|grid|tick)\b/iu.test(body) && !(numbers >= 2 && /<line\b/iu.test(body)) && numbers < count2) {
       warn3(
         "ui-chart-unscaled",
@@ -53795,11 +53825,7 @@ var checkCharts = (text3, issues) => {
         "Add an axis with numeric ticks or label each mark with its value."
       );
     }
-    if ([
-      ...body.matchAll(
-        /<text\b[^>]*?font-size\s*(?:=\s*["']?|:)\s*([\d.]+)(?:px)?(?=[\s"';>])/giu
-      )
-    ].some((m) => Number(m[1]) < 11)) {
+    if (labels2.tiny) {
       warn3(
         "ui-chart-tiny-text",
         "Chart text is smaller than 11px.",

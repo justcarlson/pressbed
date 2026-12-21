@@ -2208,7 +2208,7 @@
     },
     "stderr": ""
   },
-  "skill/folder digest": "fcb830216c187aeb6a7df0ca571189a308eed536a1974df096f23756569e80e6",
+  "skill/folder digest": "e4d65e48096eb198049630ff8696ddb880765619de7e963e55656271fb6fc709",
   "skill/home has skill": true,
   "skill/skill install into a folder": {
     "code": 0,
@@ -2230,7 +2230,7 @@
       "skills": [
         {
           "path": "<home>/.agents/skills/pressbed/SKILL.md",
-          "status": "unchanged"
+          "status": "installed"
         }
       ]
     },

@@ -74,7 +74,6 @@
   [data-slot="timeline-track"]:has(a, button) { block-size: 44px; }
   [data-slot="timeline-track"] > [data-slot="timeline-seg"] { min-block-size: 0; block-size: 100%; }
   [data-viz-benchmark] { position: absolute; inset-block: -2px; inline-size: 2px; background: var(--foreground); z-index: 2; box-shadow: 0 0 0 1px var(--background); }
-  :is(.dot-plot, [data-part="dot-plot"]) a { display: grid; inline-size: 100%; grid-template-columns: minmax(0,1fr) minmax(0,2fr) minmax(0,1fr); align-items: center; gap: 0.75rem; min-block-size: 44px; text-decoration: none; }
   :is(.dot-plot, [data-part="dot-plot"]) a:is(:hover, :focus-visible) > :first-child { text-decoration: underline; }
   :is(.dot-plot, [data-part="dot-plot"]) a > :last-child { text-align: end; }
   :is(.dot-plot i, [data-part="dot-stem"]) { background: linear-gradient(currentColor, currentColor) left center / var(--extent) 2px no-repeat var(--viz-track); }
@@ -85,4 +84,9 @@
     details[data-viz-table] > summary { display: none; }
     [data-viz-meter], [data-slot="chart-meter"], [data-slot="timeline-track"] { print-color-adjust: exact; }
   }
+}
+/* Chart rows must take precedence over layout rules for generic links. */
+@layer tp.layouts {
+  :is(.dot-plot, [data-part="dot-plot"]) a { display: grid; inline-size: 100%; grid-template-columns: minmax(0,1fr) minmax(0,2fr) minmax(0,1fr); align-items: center; gap: 0.75rem; min-block-size: 44px; text-decoration: none; }
+  :is(.dot-plot, [data-part="dot-plot"]) > [data-viz-scale] { margin-inline: calc(25% + 0.375rem); }
 }

@@ -9,6 +9,7 @@ export const defaultMaxWorkers = (cores: number): number =>
   Math.min(6, Math.max(1, Math.floor(cores)));
 
 const SINGLE_TAB_BROWSER_TESTS = [
+  "packages/ui/test/table.test.ts",
   "packages/cli/test/worker.test.ts",
   "packages/server/test/artifact-viewer.test.ts",
   "packages/server/test/e2e-canvi/artifact-api-and-cli.test.ts",

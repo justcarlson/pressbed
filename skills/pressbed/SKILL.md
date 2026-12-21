@@ -393,13 +393,16 @@ Frontmatter accepts `pack`, `archetype`, and `mode`.
 Follow the Pure-Space Law for custom HTML and CSS.
 Cards are off by default: remove card wrappers, drop shadows, and boxed containers from ordinary content.
 Never use `border-left` accent strokes on panels, callouts, verdicts, or blockquotes, including pseudo-element strokes.
-Never use horizontal or vertical divider strokes between rows, columns, sections, or metrics.
+Avoid decorative dividers between sections, columns, and metrics.
 Keep chart axes, baselines, ticks, subtle reference gridlines, and bar tracks.
 These quantitative reading instruments use `--viz-axis`, `--viz-grid`, and `--viz-track`.
 Build hierarchy through whitespace, the Law of Proximity, and typographic scale and weight contrast.
 Align columns on an invisible grid with 32-48px gutters and 48-72px section rhythm.
 Use one restrained focal accent. A quiet full-width band can mark a change of subject.
-Keep tables open and unshaded, and align figures by place value.
+Like chart axes and gridlines, table rules help readers track values across columns.
+Keep a crisp header rule in `thead`. Never remove the fine horizontal hairlines between `tbody` rows.
+Keep rows compact. Do not box tables or draw vertical column lines.
+Align text left. Align numbers right with `data-align="end"` on headers and cells and use `tabular-nums`.
 
 - Start from the chosen pack's typography, colors, and spacing instead of one fixed warm editorial stack.
 - Never put Georgia first in a serif stack, and avoid bold (700) serif headings.

@@ -21,6 +21,25 @@ const page = (content: string, meta = "pack=index archetype=report interactive=v
 const keys = ["grid", "axis", "track", "label"];
 
 describe("Quantitative chart contracts", () => {
+  it.effect("loads the table rules even without an explicit table slot", () =>
+    Effect.sync(() => {
+      for (const meta of [
+        ...SUPPORTED_PAIRINGS.map((p) => `pack=${p.pack} archetype=${p.archetype}`),
+        "theme=warm-editorial",
+      ]) {
+        const [out] = bundle(
+          page(
+            '<table><thead><tr><th>Cost</th></tr></thead><tbody><tr><td data-align="end">42</td></tr></tbody></table>',
+            meta,
+          ),
+        );
+        assert.include(out, "border-block-end:1px solid var(--border-strong)");
+        assert.include(out, "border-block-end:1px solid var(--border-subtle)");
+        assert.include(out, "tbody tr:hover");
+        assert.include(out, '[data-align="end"]{text-align:end');
+      }
+    }),
+  );
   it.effect("keeps labels legible on both planes across every palette and contrast setting", () =>
     Effect.sync(() => {
       for (const [kind, id] of contexts())
@@ -131,7 +150,11 @@ describe("Quantitative chart contracts", () => {
           assert.include(html, "data-viz-" + hook);
         assert.lengthOf([...html.matchAll(/<rect data-viz-track/gu)], 2);
         assert.notMatch(html, /<rect data-viz-track[^>]*stroke=/u);
-        assert.include(html, "66.1234 USD");
+        assert.include(
+          html,
+          '<th scope="col">Label</th><th scope="col" data-align="end">Value</th>',
+        );
+        assert.include(html, '<th scope="row">Fixed</th><td data-align="end">66.1234 USD</td>');
         assert.include(html, "Winter &amp; summer");
         assert.include(html, "<details data-viz-table><summary>Data table</summary>");
         assert.include(
@@ -154,7 +177,8 @@ describe("Quantitative chart contracts", () => {
       });
       assert.lengthOf([...html.matchAll(/--max:4000/gu)], 2);
       assert.lengthOf([...html.matchAll(/data-viz-benchmark style="left:50%"/gu)], 2);
-      assert.include(html, ">1000</span>");
+      assert.include(html, '<th scope="col">Option</th><th scope="col" data-align="end">Year 1');
+      assert.include(html, '<td data-align="end"><span data-viz-value>1000</span>');
       assert.include(html, "data-highlight");
       assert.deepStrictEqual(lint(html), []);
     }),
@@ -187,7 +211,8 @@ describe("Quantitative chart contracts", () => {
           "data-viz-grid",
           "data-viz-axis",
           "<details data-viz-table>",
-          ">101.2345</td>",
+          '<th scope="col">Label</th><th scope="col" data-align="end">Month</th><th scope="col" data-align="end">USD</th><th scope="col">Series</th>',
+          '<th scope="row">One</th><td data-align="end">1</td><td data-align="end">101.2345</td><td>A</td>',
         ])
           assert.include(html, part);
         assert.notInclude(html, "Y starts at");
@@ -201,6 +226,8 @@ describe("Quantitative chart contracts", () => {
             "data-viz-axis",
             "data-viz-tick",
             "data-viz-track",
+            '<th scope="col">Series</th><th scope="col" data-align="end">Value (ms)</th>',
+            '<th scope="row">Render</th><td data-align="end">18</td>',
             "<details data-viz-table>",
           ])
             assert.include(poster, part);

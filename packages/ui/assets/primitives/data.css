@@ -1,71 +1,85 @@
-/* tp.primitives: tables, code, key-value lists, separators, progress, and skeletons. */
-/* A table with data-label on its cells stacks into key-value cards at 700px and below. */
-/* A table inside table-wrap scrolls sideways instead. */
 /* @chunk table when=slot:table|table-wrap */
 @layer tp.primitives {
-  :where([data-slot="table"]) {
-    width: 100%;
+  :where(table, [data-slot="table"]) {
+    inline-size: 100%;
     border-collapse: collapse;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: tabular-nums lining-nums;
+    line-height: 1.45;
   }
-  :where([data-slot="table"] caption) { padding-block-end: 0.5rem; text-align: start; color: var(--muted-foreground); font-size: 0.875em; }
-  :where([data-slot="table"] th) {
-    padding: 0.55rem 0.75rem;
-    text-align: start;
+  :where(caption) { padding-block-end: 0.5rem; text-align: start; color: var(--muted-foreground); font-size: 0.875rem; }
+  :where(th, td) { padding: 0.55rem 0.75rem; text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+  :where(thead th) {
+    border-block-end: 1px solid var(--border-strong);
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
     font-weight: 600;
-    font-size: 0.875em;
     color: var(--muted-foreground);
-    border-block-end: 1px var(--line) var(--border-strong);
     vertical-align: bottom;
   }
-  :where([data-slot="table"] td) { padding: 0.6rem 0.75rem; border-block-end: 1px var(--line) var(--border-subtle); vertical-align: top; }
-  :where([data-slot="table"] tbody th) { color: var(--foreground); font-size: inherit; vertical-align: top; }
-  :where([data-slot="table"] td[data-align="end"], [data-slot="table"] th[data-align="end"]) { text-align: end; }
+  :where(tbody tr > :is(th, td)) { border-block-end: 1px solid var(--border-subtle); }
+  :where(tbody th) { font-weight: 500; color: var(--foreground); }
+  /* In collapsed tables the earlier cell wins a tie with the footer rule. */
+  :where(tbody:has(+ tfoot) tr:last-child > *) { border-block-end-color: var(--border-strong); }
+  :where(tfoot tr > :is(th, td)) { border-block-start: 1px solid var(--border-strong); font-weight: 600; }
+  :where(th, td)[data-align="end"] { text-align: end; font-family: var(--table-number-font, var(--font-sans)); }
   :where([data-slot="table"][data-sticky] thead th) { position: sticky; inset-block-start: 0; z-index: 1; background: var(--background); }
-  @media (hover: hover) {
-    :where([data-slot="table"] tbody tr:hover > *) { background: var(--accent-surface); }
+  @media screen and (hover: hover) {
+    :where(tbody tr:hover > *) { background-color: color-mix(in oklab, var(--foreground) 3.5%, transparent); }
   }
+  :where([data-viz-companion]) { font-size: 0.875rem; }
+  :where([data-viz-companion] :is(th, td)) { padding: 0.45rem 0.65rem; }
+  :where(th, td):first-child { padding-inline-start: 0; }
+  :where(th, td):last-child { padding-inline-end: 0; }
   :where([data-slot="table-wrap"]) {
-    max-width: 100%;
     max-height: var(--table-max, none);
     overflow: auto;
-    border: 1px var(--line) var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
   }
-  :where([data-slot="table-wrap"]:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
-  :where([data-slot="table-wrap"] > [data-slot="table"]) { min-width: 32rem; }
-  @media (max-width: 700px) {
-    :where([data-slot="table"]:has(td[data-label]):not([data-slot="table-wrap"] [data-slot="table"])) { display: block; }
-    :where([data-slot="table"]:has(td[data-label]):not([data-slot="table-wrap"] [data-slot="table"]) :is(tbody, tr, td, th)) { display: block; }
-    :where([data-slot="table"]:has(td[data-label]):not([data-slot="table-wrap"] [data-slot="table"]) thead) {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
+  :where([data-slot="table-wrap"], [data-viz-companion-wrap], [data-viz-table]) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+  :where(table, [data-slot="table-wrap"], [data-viz-companion-wrap], [data-viz-table], [data-viz-table] summary):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+  :is([data-slot="table-wrap"], [data-slot="compare-matrix"], [data-slot="review-ledger"]) :is(th, td) { padding-inline: 0.75rem; }
+  @media screen {
+    :where([data-slot="table-wrap"] > table) { min-width: 32rem; }
+    :where([data-viz-companion] [data-align="end"]) { overflow-wrap: normal; }
+  }
+  @media screen and (max-width: 700px) {
+    :where(table:not([data-slot="table-wrap"] *, [data-slot="compare-matrix"] *, [data-slot="review-ledger"] *, [data-viz-table] *)) {
+      display: block;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      & :where(th, td) { padding-inline: 0.5rem; overflow-wrap: normal; }
+      &:has(td[data-label]):not([data-viz-companion]) {
+        & :is(caption, tbody, tfoot, tr, th, td) { display: block; overflow-wrap: anywhere; }
+        & thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+        & tbody tr { padding-block: 0.4rem; border-block-end: 1px solid var(--border-subtle); }
+        & tbody :is(th, td) { padding: 0.25rem 0; border-block-end: 0; }
+        & td[data-label] {
+          display: grid;
+          grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+          gap: 0.75rem;
+        }
+        & td[data-label]::before {
+          content: attr(data-label);
+          font: 600 0.8125rem/1.5 var(--font-sans);
+          color: var(--muted-foreground);
+          text-align: start;
+        }
+      }
     }
-    :where([data-slot="table"]:has(td[data-label]):not([data-slot="table-wrap"] [data-slot="table"]) tr) {
-      margin-block-end: 0.75rem;
-      padding: 0.35rem 0.75rem;
-      background: var(--card);
-      border: 1px var(--line) var(--border);
-      border-radius: var(--radius);
-    }
-    :where([data-slot="table"]:has(td[data-label]):not([data-slot="table-wrap"] [data-slot="table"]) td) {
-      display: grid;
-      grid-template-columns: minmax(5.5rem, 38%) minmax(0, 1fr);
-      gap: 0.75rem;
-      padding: 0.4rem 0;
-      text-align: start;
-      border-block-end-color: var(--border-subtle);
-    }
-    :where([data-slot="table"]:has(td[data-label]):not([data-slot="table-wrap"] [data-slot="table"]) td:last-child) { border-block-end: 0; }
-    :where([data-slot="table"]:has(td[data-label]):not([data-slot="table-wrap"] [data-slot="table"]) td)::before {
-      content: attr(data-label);
-      font-weight: 600;
-      font-size: 0.875em;
-      color: var(--muted-foreground);
-    }
+    :where([data-viz-companion] :is(th, td)) { padding-inline: 0.4rem; overflow-wrap: normal; }
+  }
+  @media print {
+    :where(thead) { display: table-header-group; }
+    :where(tr) { break-inside: avoid; }
+    :where([data-slot="table-wrap"], [data-viz-companion-wrap], [data-viz-table]) { overflow: visible; max-height: none; }
+    :where(th) { position: static; }
   }
 }
 /* @chunk code when=slot:code|kv */

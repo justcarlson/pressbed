@@ -102,18 +102,12 @@
     & [data-viz-stage] > :where(canvas, svg) { inline-size: 100%; block-size: 100%; }
   }
   :where([data-part="evidence"], [data-part="body"]) > :first-child { margin-block-start: 0; }
-  :where(hr, blockquote, table, tr, th, td, [data-slot="table-wrap"], [data-slot="separator"], [data-slot="kv"] > div,
+  :where(hr, blockquote, [data-slot="separator"], [data-slot="kv"] > div,
          [data-slot="callout"], [data-slot="verdict"], [data-slot="decision"], [data-slot="signoff"], [data-slot="claim"],
          [data-slot="stat-strip"], [data-slot="stat"], [data-slot="stat-delta"], [data-slot="chart"], [data-slot="viz"]) {
     border: 0;
     background: none;
   }
-  :where(table) { inline-size: 100%; font-variant-numeric: tabular-nums lining-nums; }
-  :where(th, td) { padding-block: var(--pack-cell-space); overflow-wrap: anywhere; }
-  :where(th) { font-weight: 500; }
-  :where(th, td):first-child { padding-inline-start: 0; }
-  :where(th, td):last-child { padding-inline-end: 0; }
-  :where(th, td)[data-align="end"] { text-align: end; }
   :where([data-slot="callout"], [data-slot="verdict"], [data-slot="stat"], [data-slot="stat-delta"], [data-slot="chart"]) { padding: 0; }
   :where([data-slot="decision"], [data-slot="source"])::before { border: 0; background: none; color: var(--muted-foreground); }
   :where(a[href]:not([data-slot], :hover, :focus-visible)) { color: inherit; }
@@ -139,9 +133,6 @@
   }
   @media (max-width: 700px) {
     body { --report-gap: 1.75rem; padding-block-start: 2.5rem; }
-    :where([data-slot="table"]:has(td[data-label]) tr) { padding: 0; }
-    :where([data-slot="table"]:has(td[data-label]) td) { padding-block: 0.4em; }
-    :where(td[data-label])::before { text-align: start; }
   }
   @media (max-width: 480px) {
     body { --report-gap: 1.5rem; padding-block-start: 2rem; }

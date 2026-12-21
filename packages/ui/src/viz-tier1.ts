@@ -135,16 +135,16 @@ const svgOpen = (id: string, title: string, width: number, height: number): stri
 };
 
 const companionTable = (title: string, rows: ReadonlyArray<string>): string =>
-  `<details data-viz-table><summary>Data table</summary>` +
+  `<details data-viz-table><summary>Data table</summary><div data-viz-companion-wrap tabindex="0" role="region" aria-label="Chart data">` +
   `<table data-viz-companion>` +
   `<caption>${htmlEscape(title)}</caption>` +
-  `<thead><tr><th scope="col">Label</th><th scope="col">Value</th></tr></thead>` +
-  `<tbody>${rows.join("")}</tbody></table></details>`;
+  `<thead><tr><th scope="col">Label</th><th scope="col" data-align="end">Value</th></tr></thead>` +
+  `<tbody>${rows.join("")}</tbody></table></div></details>`;
 
 const tableRow = (row: DotPlotRow | BarSeriesItem, unit: string | undefined): string => {
   const label = anchorMarkup(row.href, row.label, row.title, htmlEscape(row.label));
   const value = htmlEscape([row.value, unit].join(" ").trim());
-  return `<tr data-viz-id="${htmlEscape(row.id)}"><th scope="row">${label}</th><td>${value}</td></tr>`;
+  return `<tr data-viz-id="${htmlEscape(row.id)}"><th scope="row">${label}</th><td data-align="end">${value}</td></tr>`;
 };
 
 const horizontal = (
@@ -300,7 +300,9 @@ export const renderMeteredComparison = (options: MeteredComparisonOptions): stri
   const max = niceScale(0, Math.max(0, ...amounts.filter(Number.isFinite))).max;
   const compact = (n: number) => (n >= 1000 && n % 100 === 0 ? `${n / 1000}k` : tickText(n));
   const scale = `<span data-viz-scale><span>0</span><span>${compact(max / 2)}</span><span>${compact(max)}</span></span>`;
-  const headers = columns.map((c) => `<th scope="col">${htmlEscape(c)}${scale}</th>`).join("");
+  const headers = columns
+    .map((c) => `<th scope="col" data-align="end">${htmlEscape(c)}${scale}</th>`)
+    .join("");
   const marker =
     benchmark === undefined
       ? ""
@@ -310,9 +312,9 @@ export const renderMeteredComparison = (options: MeteredComparisonOptions): stri
       const cells = columns
         .map((_, i) => {
           const v = r.values[i];
-          if (v === undefined || !Number.isFinite(v)) return "<td>—</td>";
-          if (v < 0) return `<td>${v}</td>`;
-          return `<td><span data-viz-value>${v}</span><span aria-hidden="true" data-viz-meter style="--n:${v};--max:${max}">${marker}</span></td>`;
+          if (v === undefined || !Number.isFinite(v)) return '<td data-align="end">—</td>';
+          if (v < 0) return `<td data-align="end">${v}</td>`;
+          return `<td data-align="end"><span data-viz-value>${v}</span><span aria-hidden="true" data-viz-meter style="--n:${v};--max:${max}">${marker}</span></td>`;
         })
         .join("");
       return `<tr data-viz-id="${htmlEscape(r.id)}"${r.highlight ? " data-highlight" : ""}><th scope="row">${htmlEscape(r.label)}</th>${cells}</tr>`;

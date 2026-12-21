@@ -19,9 +19,19 @@ pre { max-width: 100%; overflow-x: auto; background: var(--code-background); col
 pre code { padding: 0; }
 .plain-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .table-wrap { width: 100%; overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; }
-th, td { min-width: 12rem; border: 1px solid var(--border); padding: 0.6rem 0.75rem; text-align: left; vertical-align: top; }
-th { background: var(--card); }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums lining-nums; }
+th, td { min-width: 12rem; padding: 0.55rem 0.75rem; text-align: start; vertical-align: top; }
+caption { text-align: start; padding-block-end: 0.5rem; }
+thead th { border-bottom: 1px solid var(--border-strong, var(--border)); color: var(--muted-foreground); font-size: 0.8125rem; font-weight: 600; vertical-align: bottom; }
+tbody tr > * { border-bottom: 1px solid var(--border-subtle, color-mix(in oklab, var(--border) 55%, var(--background))); }
+tbody th { font-weight: 500; }
+tfoot tr > * { border-top: 1px solid var(--border); font-weight: 600; }
+:is(th, td)[data-align="end"], :is(th, td)[style="text-align: right"] { text-align: end; font-family: var(--table-number-font, var(--font-sans, system-ui)); }
+:is(th, td):first-child { padding-inline-start: 0; }
+:is(th, td):last-child { padding-inline-end: 0; }
+@media screen and (hover: hover) {
+  tbody tr:hover > * { background: color-mix(in oklab, var(--foreground) 3.5%, transparent); }
+}
 .table-cell-label { display: none; }
 hr { border: 0; border-top: 1px solid var(--border); margin: 2rem 0; }
 img, svg { max-width: 100%; height: auto; }
@@ -29,20 +39,19 @@ img, svg { max-width: 100%; height: auto; }
    1104px and stay centered on the text column, so wide tables fit on a desktop. */
 main > * { max-width: 690px; margin-left: auto; margin-right: auto; }
 main > .table-wrap { width: max-content; min-width: min(100%, 690px); max-width: min(100%, 1104px); margin-left: auto; margin-right: auto; }
-@media screen and (max-width: 640px) {
+@media screen and (max-width: 700px) {
   main { margin-top: 28px; margin-bottom: 48px; }
   /* One semantic table, reflowed by CSS. Keep headers in the accessibility tree. */
   main > .table-wrap { width: 100%; min-width: 0; max-width: 690px; }
   table, tbody, tr, th, td { display: block; width: 100%; min-width: 0; }
   thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   thead:only-child, thead:focus-within { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
-  tbody tr { border: 1px solid var(--border); margin-bottom: 1rem; }
-  td { border: 0; text-align: left !important; }
-  td + td { border-top: 1px solid var(--border); }
-  .table-cell-label { display: block; font-weight: 600; color: var(--heading); margin-bottom: 0.25rem; }
+  tbody tr { border-bottom: 1px solid var(--border); padding-block: 0.5rem; }
+  tbody tr > td { border: 0; padding: 0.25rem 0; display: grid; grid-template-columns: 38% minmax(0, 1fr); gap: 0.75rem; }
+  .table-cell-label { display: block; text-align: start; font-weight: 600; color: var(--heading); margin-bottom: 0.25rem; }
   .table-cell-value { display: block; }
 }
-@media screen and (min-width: 641px) and (max-width: 1199px) {
+@media screen and (min-width: 701px) and (max-width: 1199px) {
   th, td { min-width: 10rem; }
 }
 /* On screen, reserve the top safe area for standalone views and room under Safari's floating URL pill. */

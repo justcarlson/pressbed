@@ -769,12 +769,12 @@
         "slot": "table",
         "category": "primitives",
         "chunk": "table",
-        "summary": "Table with tabular numbers. Cells with data-label stack into cards at 700px and below.",
+        "summary": "Table with tabular numbers. Cells with data-label stack into labeled rows at 700px and below.",
         "subslots": [
           "table-wrap"
         ],
         "variants": [],
-        "markup": "<table data-slot=\"table\"><thead><tr><th>Name</th><th>Count</th></tr></thead><tbody><tr><td data-label=\"Name\">Alpha</td><td data-label=\"Count\">12</td></tr></tbody></table>",
+        "markup": "<table data-slot=\"table\"><thead><tr><th>Name</th><th data-align=\"end\">Count</th></tr></thead><tbody><tr><td data-label=\"Name\">Alpha</td><td data-label=\"Count\" data-align=\"end\">12</td></tr></tbody></table>",
         "zeroJs": true
       },
       {

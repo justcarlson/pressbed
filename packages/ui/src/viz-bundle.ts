@@ -9,6 +9,7 @@ import { gzipSync } from "node:zlib";
 import { Schema } from "effect";
 import { transformSync } from "esbuild";
 import { BAYER_4X4, BAYER_8X8 } from "./dither.ts";
+import { chunks } from "./bundler.ts";
 import { niceScale } from "./viz/scale.ts";
 import { htmlEscape } from "./py.ts";
 
@@ -197,15 +198,19 @@ const recipeCss = (pack: VizRecipePack): string => {
 ${vizTokens}
 ${chartAliases}
   --viz-companion: 1;
+  --font-sans: system-ui, sans-serif;
+  --table-number-font: ${pack === "grid" || pack === "index" ? "ui-monospace, monospace" : "var(--font-sans)"};
+  --border-strong: var(--border);
+  --border-subtle: color-mix(in oklab, var(--border) 55%, var(--background));
+  --muted-foreground: color-mix(in oklab, var(--foreground) 80%, var(--background));
+  --ring: var(--foreground);
   --viz-label: var(--foreground);
   --viz-axis: color-mix(in oklab,var(--foreground) 70%,var(--background));
   --viz-track: color-mix(in oklab,var(--foreground) 10%,var(--background));
   --viz-grid: color-mix(in oklab,var(--foreground) 24%,var(--background));
 }
 [data-viz-table] summary { min-height: 44px; cursor: pointer; }
-[data-viz-companion] { width: 100%; font-variant-numeric: tabular-nums; }
-[data-viz-companion] td { text-align: end; }
-[data-viz-companion] th { text-align: start; }
+${chunks().find((chunk) => chunk.id === "table")?.css}
 .viz-poster svg { max-width: 30rem; margin-inline: auto; }
 .viz-poster text { fill: var(--viz-label); font-variant-numeric: tabular-nums; }
 @media print {
@@ -384,10 +389,10 @@ const companionTable = (title: string, rows: ReadonlyArray<RecipeRow>, unit: str
   const body = rows
     .map(
       (row) =>
-        `<tr data-viz-id="${htmlEscape(row.id)}"><th scope="row">${htmlEscape(row.label)}</th><td>${row.value}</td></tr>`,
+        `<tr data-viz-id="${htmlEscape(row.id)}"><th scope="row">${htmlEscape(row.label)}</th><td data-align="end">${row.value}</td></tr>`,
     )
     .join("");
-  return `<details data-viz-table><summary>Data table</summary><table data-viz-companion id="dataset"><caption>${htmlEscape(title)} dataset (${htmlEscape(unit)})</caption><thead><tr><th scope="col">Series</th><th scope="col">Value (${htmlEscape(unit)})</th></tr></thead><tbody>${body}</tbody></table></details>`;
+  return `<details data-viz-table><summary>Data table</summary><div data-viz-companion-wrap tabindex="0" role="region" aria-label="Chart data"><table data-viz-companion id="dataset"><caption>${htmlEscape(title)} dataset (${htmlEscape(unit)})</caption><thead><tr><th scope="col">Series</th><th scope="col" data-align="end">Value (${htmlEscape(unit)})</th></tr></thead><tbody>${body}</tbody></table></div></details>`;
 };
 
 const manifestFor = (entry: string, code: string, renderer: string): string => {

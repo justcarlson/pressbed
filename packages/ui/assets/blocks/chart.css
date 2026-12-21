@@ -39,16 +39,12 @@
   [data-viz-legend], [data-viz-legend] > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; }
   [data-viz-legend] > span { gap: 0.4rem; }
   :is([data-slot="viz"], [data-slot="chart"], .dot-plot, [data-part="dot-plot"], [data-slot="timeline-track"]) :is(a, [tabindex], summary):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  details[data-viz-table] > :is(summary, [data-viz-companion-wrap]):focus-visible { outline-offset: -2px; }
   details[data-viz-table] { background: none; padding: 0; border: 0; }
   details[data-viz-table] > summary { cursor: pointer; min-block-size: 44px; line-height: 1.5; padding-block: 0.65rem; font-size: 0.875rem; }
-  [data-viz-companion-wrap], details[data-viz-table] { max-inline-size: 100%; overflow-x: auto; }
-  :is([data-viz-table], [data-viz-companion]) caption { text-align: start; }
-  table[data-viz-companion] { inline-size: 100%; table-layout: fixed; font-size: 0.875rem; font-variant-numeric: tabular-nums; border-collapse: collapse; }
-  table[data-viz-companion] :is(th, td) { padding: 0.5rem 0.25rem; text-align: end; overflow-wrap: anywhere; white-space: normal; }
   table[data-viz-companion] a[href] { display: inline-flex; align-items: center; min-block-size: 44px; min-inline-size: 44px; }
-  table[data-viz-companion] th:first-child { text-align: start; }
+  table[data-viz-comparison] { table-layout: fixed; }
   table[data-viz-comparison] th:first-child { width: 25%; }
-  table[data-viz-comparison] thead th { vertical-align: top; }
   table[data-viz-comparison] [data-highlight] { font-weight: 700; --series: var(--primary); }
   :is([data-viz-scale], [data-slot="chart-scale"], [data-slot="timeline-axis"]) { display: flex; justify-content: space-between; color: var(--viz-label); font-size: 0.75rem; font-weight: 400; font-variant-numeric: tabular-nums; }
   :is([data-viz-scale], [data-slot="chart-scale"], [data-slot="timeline-axis"]) > span { inline-size: 0; display: flex; justify-content: center; overflow-wrap: normal; white-space: nowrap; }

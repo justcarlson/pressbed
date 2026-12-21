@@ -253,6 +253,7 @@ export class Features {
   tpHueInline = false;
   tpHueSheet = false;
   hueVar = false;
+  tables = false;
   meters = false;
   vizNeeded = false;
   customCss: Array<string> = [];
@@ -501,6 +502,7 @@ export class Scanner extends Parser {
       f.vizNeeded = true;
       f.meters = true;
     }
+    if (tag === "table") f.tables = true;
     const slot = a.get("data-slot");
     if (Predicate.isNotUndefined(slot)) {
       f.slotCount += 1;
@@ -1014,7 +1016,10 @@ export class Composer {
     if (condition.kind === "standalone") return this.target !== "t3-embed";
     if (condition.kind === "island") return this.f.contexts.length > 0 || this.f.modes.size > 0;
     if (condition.kind === "slot")
-      return condition.values.some((v) => this.f.slots.has(v) || (v === "viz" && this.f.meters));
+      return condition.values.some(
+        (v) =>
+          this.f.slots.has(v) || (v === "table" && this.f.tables) || (v === "viz" && this.f.meters),
+      );
     if (condition.kind === "meta") {
       const resolved = this.resolvedMeta(condition.key);
       return Predicate.isNotUndefined(resolved) && condition.values.includes(resolved);

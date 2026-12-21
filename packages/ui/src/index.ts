@@ -17,3 +17,12 @@ export { CATEGORIES, catalog, getItem, knownSlots } from "./registry.ts";
 export type { Catalog, RegistryItem } from "./registry.ts";
 export { verifyHtml } from "./verify.ts";
 export type { VerifyReport } from "./verify.ts";
+export {
+  renderPlotFigure,
+  renderPlotFigureEffect,
+  renderPlotJsonEffect,
+  PlotSpecSchema,
+  PlotSpecDecodeError,
+  PlotRenderError,
+  type PlotSpec,
+} from "./viz/plot-adapter.ts";

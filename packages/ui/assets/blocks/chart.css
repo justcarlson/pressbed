@@ -25,6 +25,9 @@
     overflow-wrap: anywhere;
   }
   :where([data-slot="chart"], [data-slot="viz"]) > svg { display: block; inline-size: 100%; block-size: auto; }
+  [data-plot-scroll] { overflow-x: auto; min-inline-size: 0; }
+  figure:has([data-plot-scroll]) > figcaption { font-size: 1.25rem; line-height: 1.3; }
+  figure:has([data-plot-scroll]) > figcaption span { display: block; font-size: 0.9375rem; font-weight: 400; color: var(--viz-label); margin-top: 0.35rem; }
   figure[data-viz-tier] > svg { max-inline-size: 29rem; margin-inline: auto; }
   :where([data-slot="viz"] > figcaption:first-child) { margin-block-end: 0.75rem; color: var(--foreground); font-weight: 600; }
   [data-viz-grid], [data-viz-axis], [data-viz-track], [data-viz-ref] { vector-effect: non-scaling-stroke; pointer-events: none; }

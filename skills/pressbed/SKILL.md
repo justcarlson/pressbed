@@ -455,6 +455,30 @@ Keep final assets and finished documents in Pressbed as the durable source of tr
 
 ### Accessible, self-reading charts
 
+Use `pressbed ui chart spec.json` for numeric charts.
+The command uses `@observablehq/plot` on the server and writes a static HTML figure.
+Do not calculate SVG coordinates by hand.
+Use `-` for standard input. Use `--page --pack grid -o chart.html` for a complete page.
+
+```json
+{
+  "id": "orders", "title": "Monthly orders", "unit": "orders",
+  "data": [
+    {"id": "a", "label": "January", "x": "Jan", "y": 18},
+    {"id": "b", "label": "February", "x": "Feb", "y": 24}
+  ],
+  "marks": [{"type": "bar"}, {"type": "ruleY", "value": 20, "label": "Target"}]
+}
+```
+
+Choose `line`, `step`, `bar`, `barX`, `dot`, `scatter`, or `area`.
+Use `curve: "step-before"` to change the default `step-after`.
+For horizontal bars, put the category in `x` and the value in `y`.
+Use `ruleX` or `ruleY` with `value` for a target.
+Use `bandX` or `bandY` with `range: [4, 5]` and optional `dither: "lattice"`.
+Set `series` on each row for comparisons. Use `facet: {"fx": "series"}` for separate panels.
+Add a `source` with `label` and `href`, or add `href` to each row.
+
 Name each chart and show its unit.
 Use a quantitative scale with round ticks and subtle gridlines.
 Start bars at zero. For a non-zero dot or line axis, state the baseline below the chart.
@@ -477,7 +501,7 @@ It works offline, in print, and without scripts.
 Reserve SVG for numeric charts, dot plots, and small connectors.
 Build diagrams, flows, and matrices in semantic HTML with CSS Grid or Flexbox.
 Keep ticks 44px apart. Put the unit in the scale header or on the last tick. Link marks to sources in a new tab with hover titles.
-Tier 2 (Explore) adds Observable Plot and selected D3 modules inline on `/d/`.
+Tier 2 (Explore) can add interaction on `/d/`. Static Plot figures need no browser scripts.
 The bundled page must fit within the 512 KiB uncompressed HTML cap.
 Use ECharts on `/s/` via `pressbed site put DIR --strict` for dense, linked views.
 Tier 3 (Orbit) adds Canvas2D interactive 3D scenes on `/d/`, such as the Bitcoin PQ proposals cube.

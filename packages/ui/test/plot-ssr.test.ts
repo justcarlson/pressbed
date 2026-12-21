@@ -1,0 +1,89 @@
+import { assert, describe, it } from "@effect/vitest";
+import { Effect, Predicate } from "effect";
+import { parseHTML } from "linkedom/worker";
+import {
+  renderPlotFigureEffect,
+  renderPlotJsonEffect,
+  verifyHtml,
+  type PlotSpec,
+} from "../src/index.ts";
+
+const data = [
+  { id: "a", label: "First", x: 1, y: 10.125, href: "https://example.org/a" },
+  { id: "b", label: "Last", x: 2, y: 12 },
+];
+const spec = { id: "series", title: "Rate", data, marks: [{ type: "line" }] } as const;
+
+describe("Static Plot figures", () => {
+  it.effect("keeps exact values, links and zero baselines in every quantitative mark", () =>
+    Effect.gen(function* () {
+      for (const type of ["bar", "barX", "area", "dot", "scatter", "step", "line"] as const) {
+        const html = yield* renderPlotJsonEffect(
+          JSON.stringify({ ...spec, unit: "%", marks: [{ type }] }),
+        );
+        const { document } = parseHTML(html);
+        assert.isNotNull(document.querySelector(`[data-mark="${type}"] :is(rect,path,circle)`));
+        assert.include(html, 'href="https://example.org/a"');
+        assert.include(html, '<td data-align="end">10.125</td>');
+        assert.strictEqual(
+          document.querySelectorAll("[data-viz-break]").length,
+          ["bar", "barX", "area"].includes(type) ? 0 : 1,
+        );
+        assert.isTrue(verifyHtml(html).ok);
+      }
+    }),
+  );
+  it.effect("preserves targets, texture, facet names and distinct line styles", () =>
+    Effect.gen(function* () {
+      const chart: PlotSpec = {
+        ...spec,
+        data: [
+          ...data.map((d) => ({ ...d, series: "Actual", fx: "North" })),
+          ...data.map((d) => ({ ...d, series: "Plan", fx: "South" })),
+        ],
+        facet: { fx: "fx" },
+        source: { label: "Forecast", href: "https://example.org" },
+        directLabels: false,
+        marks: [
+          { type: "bandY", range: [10, 11], dither: "lattice" },
+          { type: "bandX", range: [1, 1.5] },
+          { type: "step", curve: "step-before" },
+          { type: "ruleY", value: 11, label: "Target" },
+          { type: "ruleX", value: 1.5 },
+        ],
+      };
+      const html = yield* renderPlotFigureEffect(chart);
+      const { document } = parseHTML(html);
+      for (const type of ["bandX", "bandY", "step", "ruleX", "ruleY"])
+        assert.isNotNull(document.querySelector(`[data-mark="${type}"]`));
+      assert.include(document.querySelector(".pb-plot")?.textContent ?? "", "North");
+      assert.include(html, 'stroke-dasharray="6 3"');
+      assert.include(html, "url(#series-dither-1)");
+      assert.include(html, "Target");
+      assert.include(html, 'href="https://example.org"');
+      assert.notInclude(html, "data-viz-value");
+      assert.isTrue(verifyHtml(html).ok);
+    }),
+  );
+  it.effect("rejects unsafe links, malformed JSON, reversed scales and incomplete targets", () =>
+    Effect.gen(function* () {
+      for (const raw of [
+        "{",
+        JSON.stringify({ ...spec, source: { href: "javascript:alert(1)", label: "Source" } }),
+      ])
+        assert.isTrue(
+          Predicate.isTagged(yield* Effect.flip(renderPlotJsonEffect(raw)), "PlotSpecDecodeError"),
+        );
+      for (const invalid of [
+        { ...spec, yDomain: [2, 1] },
+        { ...spec, marks: [{ type: "ruleY" }] },
+      ] as const)
+        assert.isTrue(
+          Predicate.isTagged(
+            yield* Effect.flip(renderPlotFigureEffect(invalid)),
+            "PlotRenderError",
+          ),
+        );
+    }),
+  );
+});

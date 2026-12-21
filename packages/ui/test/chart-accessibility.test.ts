@@ -298,6 +298,19 @@ describe("Chart review regressions", () => {
       assert.include(html, "Time (ms) − 1700000000000");
     }),
   );
+  it.effect("uses the parent scale for both div and span meters", () =>
+    Effect.sync(() => {
+      for (const tag of ["div", "span"]) {
+        const meter = `<${tag} data-viz-meter style="--n:100"></${tag}>`;
+        const warnings = (header: string) =>
+          lint(`<div>${header}<div>100</div>${meter}</div>`).filter(
+            (i) => i.code === "ui-chart-unscaled",
+          );
+        assert.lengthOf(warnings("<div data-viz-scale>0 50 100</div>"), 0);
+        assert.lengthOf(warnings(""), 1);
+      }
+    }),
+  );
   it.effect("keeps nested scale headers in their own comparison containers", () =>
     Effect.sync(() => {
       const header = "<div data-viz-scale><span>0</span><span>50</span><span>100%</span></div>";

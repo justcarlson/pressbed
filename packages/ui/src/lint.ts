@@ -280,8 +280,6 @@ class ChartParser extends Parser {
       plot,
       link: tag === "a" && attrs.has("href"),
     };
-    if (!closed && (plot || ["a", "table", "figure", "section", "div"].includes(tag)))
-      this.stack.unshift(element);
     if (
       attrs.has("data-viz-meter") ||
       attrs.get("data-slot") === "chart-meter" ||
@@ -296,6 +294,8 @@ class ChartParser extends Parser {
         element;
       if (!this.meters.has(container)) this.meters.set(container, start);
     }
+    if (!closed && (plot || ["a", "table", "figure", "section", "div"].includes(tag)))
+      this.stack.unshift(element);
   }
 
   protected override end(tag: string): void {

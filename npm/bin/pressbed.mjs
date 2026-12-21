@@ -53726,14 +53726,14 @@ var ChartParser = class extends Parser2 {
       plot,
       link: tag2 === "a" && attrs.has("href")
     };
-    if (!closed && (plot || ["a", "table", "figure", "section", "div"].includes(tag2)))
-      this.stack.unshift(element);
     if (attrs.has("data-viz-meter") || attrs.get("data-slot") === "chart-meter" || classes?.includes("sparkbar") || attrs.get("data-part") === "dot-stem") {
       const container = this.stack.find(
         (el) => el.plot || el.tag === "table" || el.tag === "figure" || el.tag === "section"
       ) ?? this.stack.find((el) => el.tag === "div") ?? element;
       if (!this.meters.has(container)) this.meters.set(container, start);
     }
+    if (!closed && (plot || ["a", "table", "figure", "section", "div"].includes(tag2)))
+      this.stack.unshift(element);
   }
   end(tag2) {
     const index2 = this.stack.findIndex((el) => el.tag === tag2);

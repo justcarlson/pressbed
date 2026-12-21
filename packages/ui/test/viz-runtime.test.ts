@@ -509,10 +509,10 @@ describe("declarative Plot adapter", () => {
         const height = Number(rect[3]);
         assert.isAbove(height, 0, "positive bar must have non-zero height");
         assert.isAtLeast(x, 64, "left bar edge must stay inside plot frame");
-        assert.isAtMost(x + width, 612, "right bar edge must stay inside plot frame");
+        assert.isAtMost(x + width, 276, "right bar edge must stay inside plot frame");
       }
 
-      // Single negative bar (-10) must stay inside [44, 324] Y bounds (domain -10..0).
+      // Single negative bar (-10) must stay inside [26, 210] Y bounds (domain -10..0).
       const negBarHtml = renderPlotFigure(
         decodePlotSpec({
           id: "bar-neg",
@@ -525,8 +525,8 @@ describe("declarative Plot adapter", () => {
       assert.isNotNull(negRect);
       const ny = Number(negRect?.[1]);
       const nh = Number(negRect?.[2]);
-      assert.isAtLeast(ny, 44);
-      assert.isAtMost(ny + nh, 324.01);
+      assert.isAtLeast(ny, 26);
+      assert.isAtMost(ny + nh, 210.01);
 
       // Mixed ungrouped (series: undefined) and named-series rows must render disjoint line groups without duplicate points.
       const mixedLineHtml = renderPlotFigure(

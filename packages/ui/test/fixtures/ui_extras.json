@@ -100,6 +100,30 @@
           "message": "A chart has no link to its source.",
           "fix": "Link each mark or label, or add a source link in the figure.",
           "line": 1
+        },
+        {
+          "code": "ui-chart-no-label",
+          "message": "A chart has no accessible name.",
+          "fix": "Give the SVG a title, aria-label or aria-labelledby.",
+          "line": 1
+        },
+        {
+          "code": "ui-chart-unscaled",
+          "message": "Chart marks have no readable scale.",
+          "fix": "Add an axis with numeric ticks or label each mark with its value.",
+          "line": 1
+        },
+        {
+          "code": "ui-chart-no-label",
+          "message": "A chart has no accessible name.",
+          "fix": "Give the SVG a title, aria-label or aria-labelledby.",
+          "line": 1
+        },
+        {
+          "code": "ui-chart-unscaled",
+          "message": "Chart marks have no readable scale.",
+          "fix": "Add an axis with numeric ticks or label each mark with its value.",
+          "line": 1
         }
       ]
     },
@@ -127,6 +151,18 @@
           "code": "ui-chart-unlinked",
           "message": "A chart has no link to its source.",
           "fix": "Link each mark or label, or add a source link in the figure.",
+          "line": 1
+        },
+        {
+          "code": "ui-chart-no-label",
+          "message": "A chart has no accessible name.",
+          "fix": "Give the SVG a title, aria-label or aria-labelledby.",
+          "line": 1
+        },
+        {
+          "code": "ui-chart-unscaled",
+          "message": "Chart marks have no readable scale.",
+          "fix": "Add an axis with numeric ticks or label each mark with its value.",
           "line": 1
         }
       ]
@@ -315,6 +351,26 @@
           "line": 1
         },
         {
+          "code": "ui-chart-no-label",
+          "message": "A chart has no accessible name.",
+          "line": 1
+        },
+        {
+          "code": "ui-chart-unscaled",
+          "message": "Chart marks have no readable scale.",
+          "line": 1
+        },
+        {
+          "code": "ui-chart-no-label",
+          "message": "A chart has no accessible name.",
+          "line": 1
+        },
+        {
+          "code": "ui-chart-unscaled",
+          "message": "Chart marks have no readable scale.",
+          "line": 1
+        },
+        {
           "code": "ui-not-opted-in",
           "message": "The page has no pressbed-ui meta tag, so it gets no Pressbed UI CSS.",
           "line": null
@@ -355,6 +411,16 @@
         {
           "code": "ui-chart-unlinked",
           "message": "A chart has no link to its source.",
+          "line": 1
+        },
+        {
+          "code": "ui-chart-no-label",
+          "message": "A chart has no accessible name.",
+          "line": 1
+        },
+        {
+          "code": "ui-chart-unscaled",
+          "message": "Chart marks have no readable scale.",
           "line": 1
         },
         {
@@ -880,10 +946,12 @@
           "chart-legend",
           "legend-item",
           "chart-caption",
-          "chart-source"
+          "chart-source",
+          "chart-meter",
+          "chart-scale"
         ],
         "variants": [],
-        "markup": "<figure data-slot=\"chart\"><p data-slot=\"chart-title\">Pages</p><svg viewBox=\"0 0 100 40\" role=\"img\" aria-label=\"Bar\"><rect data-series=\"1\" x=\"10\" y=\"10\" width=\"20\" height=\"30\"/></svg><figcaption data-slot=\"chart-caption\">Source: <a data-slot=\"chart-source\" href=\"#src-1\">report</a></figcaption></figure>",
+        "markup": "<figure data-slot=\"chart\"><figcaption data-slot=\"chart-title\">Pages</figcaption><svg viewBox=\"0 0 260 52\" role=\"img\" aria-label=\"60 of 100 pages\"><rect data-viz-track x=\"10\" y=\"8\" width=\"240\" height=\"16\"/><rect data-series=\"1\" x=\"10\" y=\"8\" width=\"144\" height=\"16\"/><path data-viz-axis d=\"M10 4V28\"/><path data-viz-grid d=\"M130 4V28M250 4V28\"/><text data-viz-tick x=\"10\" y=\"43\">0</text><text data-viz-tick x=\"130\" y=\"43\">50</text><text data-viz-tick x=\"250\" y=\"43\" text-anchor=\"end\">100</text></svg><details data-viz-table><summary>Data table</summary><table data-viz-companion><tr><th scope=\"row\">Pages</th><td>60</td></tr></table></details><a data-slot=\"chart-source\" href=\"#src-1\">Source</a></figure><section>Completion · 60%<span data-slot=\"chart-scale\"><span>0</span><span>50%</span><span>100%</span></span><span data-slot=\"chart-meter\" style=\"--n:60\"><i data-viz-benchmark style=\"left:75%\"></i></span></section>",
         "zeroJs": true
       },
       {
@@ -919,10 +987,11 @@
           "timeline-track",
           "timeline-seg",
           "timeline-legend",
-          "timeline-item"
+          "timeline-item",
+          "timeline-axis"
         ],
         "variants": [],
-        "markup": "<ul data-slot=\"claims\"><li data-slot=\"claim\" data-status=\"verified\"><span data-slot=\"claim-status\">Verified</span><p data-slot=\"claim-text\">Tests pass.</p></li></ul>",
+        "markup": "<ul data-slot=\"claims\"><li data-slot=\"claim\" data-status=\"verified\"><span data-slot=\"claim-status\">Verified</span><p data-slot=\"claim-text\">Tests pass.</p></li></ul><div data-slot=\"timeline-bar\"><div data-slot=\"timeline-axis\"><span>0</span><span>30</span><span>60 min</span></div><div data-slot=\"timeline-track\"><span data-slot=\"timeline-seg\" data-series=\"1\"></span><span data-slot=\"timeline-seg\" data-series=\"2\"></span></div><ul data-slot=\"timeline-legend\"><li data-slot=\"timeline-item\" data-series=\"1\">Build 30 min</li><li data-slot=\"timeline-item\" data-series=\"2\">Test 30 min</li></ul></div>",
         "zeroJs": true
       },
       {
@@ -1343,6 +1412,8 @@
     "chart",
     "chart-caption",
     "chart-legend",
+    "chart-meter",
+    "chart-scale",
     "chart-source",
     "chart-title",
     "checkbox",
@@ -1451,6 +1522,7 @@
     "tier-items",
     "tier-label",
     "tier-map",
+    "timeline-axis",
     "timeline-bar",
     "timeline-item",
     "timeline-legend",
@@ -1686,6 +1758,7 @@
       "t:foreground/muted: #888888 on #f4f4f5 is 3.23:1, needs 4.5:1",
       "t:muted-foreground/background: #52525b on #777777 is 1.73:1, needs 4.5:1",
       "t:heading/background: #09090b on #777777 is 4.44:1, needs 4.5:1",
+      "t:viz-label/background: #52525b on #777777 is 1.73:1, needs 4.5:1",
       "t:solid: #ffffff on #cccccc is 1.61:1, needs 4.5:1",
       "t:primary-ink/background: #18181b on #777777 is 3.96:1, needs 4.5:1",
       "t:destructive/background: #d2171c on #777777 is 1.21:1, needs 4.5:1",
@@ -1705,6 +1778,8 @@
       "m:muted-foreground/background: #999999 on #ffffff is 2.85:1, needs 7.0:1",
       "m:muted-foreground/card: #999999 on #fafafa is 2.73:1, needs 7.0:1",
       "m:muted-foreground/muted: #999999 on #f4f4f5 is 2.59:1, needs 7.0:1",
+      "m:viz-label/background: #999999 on #ffffff is 2.85:1, needs 7.0:1",
+      "m:viz-label/card: #999999 on #fafafa is 2.73:1, needs 7.0:1",
       "m:destructive/background: #d2171c on #ffffff is 5.41:1, needs 7.0:1",
       "m:destructive/card: #d2171c on #fafafa is 5.19:1, needs 7.0:1",
       "m:destructive/destructive-surface: #d2171c on #ffe8e5 is 4.62:1, needs 7.0:1",
@@ -1781,7 +1856,8 @@
       "div-2": "#c98472",
       "div-3": "#ebe6e8",
       "div-4": "#6d9dce",
-      "div-5": "#125793"
+      "div-5": "#125793",
+      "viz-label": "#52525b"
     },
     "badMoreTokens": {
       "background": "#ffffff",
@@ -1837,7 +1913,8 @@
       "div-2": "#c98472",
       "div-3": "#ebe6e8",
       "div-4": "#6d9dce",
-      "div-5": "#125793"
+      "div-5": "#125793",
+      "viz-label": "#999999"
     }
   },
   "json": [

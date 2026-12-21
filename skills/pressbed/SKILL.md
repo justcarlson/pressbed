@@ -394,6 +394,8 @@ Follow the Pure-Space Law for custom HTML and CSS.
 Cards are off by default: remove card wrappers, drop shadows, and boxed containers from ordinary content.
 Never use `border-left` accent strokes on panels, callouts, verdicts, or blockquotes, including pseudo-element strokes.
 Never use horizontal or vertical divider strokes between rows, columns, sections, or metrics.
+Keep chart axes, baselines, ticks, subtle reference gridlines, and bar tracks.
+These quantitative reading instruments use `--viz-axis`, `--viz-grid`, and `--viz-track`.
 Build hierarchy through whitespace, the Law of Proximity, and typographic scale and weight contrast.
 Align columns on an invisible grid with 32-48px gutters and 48-72px section rhythm.
 Use one restrained focal accent. A quiet full-width band can mark a change of subject.
@@ -406,7 +408,7 @@ Keep tables open and unshaded, and align figures by place value.
 - Lead with the main point, keep visible prose focused, and place long specs or raw logs inside `<details>`.
 - Build architecture diagrams, flows, tier maps, and matrices in semantic HTML with CSS Grid or Flexbox, not static images or text-heavy `<svg>` blocks.
 - Keep diagram text selectable, wrap naturally, stack to one column on phones, and do not repeat diagram labels verbatim in adjacent prose.
-- Reserve inline `<svg>` for numeric charts and small icons or connectors. Size charts to container width and fit 360px phones. Keep ticks 44px apart, put units on the last tick only, and link marks to sources in a new tab with hover titles.
+- Reserve inline `<svg>` for numeric charts and small icons or connectors. Size charts to container width and fit 360px phones. Keep ticks 44px apart. Put units in the scale header or on the last tick. Link marks to sources in a new tab with hover titles.
 - Include `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">` (Pressbed warns if missing) and keep zero sideways scroll at 320px.
 - Standardize on width breakpoints at `480px`, `700px`, and `1024px`. Add an orthogonal `max-height: 480px` query for short or folded-landscape screens.
 - Use `@container` queries for block responsiveness. Use `minmax(0, 1fr)` and `min-inline-size: 0` so long content can wrap.
@@ -448,6 +450,22 @@ Design and refine visual craft and art direction in Paper.
 Store final assets with `pressbed put` and publish finished documents with `pressbed upload` or `pressbed site put`.
 Keep final assets and finished documents in Pressbed as the durable source of truth.
 
+### Accessible, self-reading charts
+
+Name each chart and show its unit.
+Use a quantitative scale with round ticks and subtle gridlines.
+Start bars at zero. For a non-zero dot or line axis, state the baseline below the chart.
+Use SVG labels of at least 12px and show values beside sparse marks.
+Give exact values in a table inside `<details data-viz-table>` with a Data table summary.
+Pair series colors with line patterns, shapes, or texture in the marks and legend.
+Give each interactive mark a keyboard action and a visible focus outline.
+
+Never use unframed sparkbars. Give each inline or table bar a bounded track from zero to the shared maximum.
+Use `data-viz-meter` with `--n` and `--max` for the value and limit.
+Use a `--viz-track` fill and a `--viz-grid` frame.
+Align a `data-viz-scale` header with each column and show the unit and quartile ticks.
+Add a labeled benchmark when readers need a target. Show timeline durations in the legend.
+
 ### Visualization tiers
 
 Choose the lightest renderer that fits the reader's task.
@@ -455,7 +473,7 @@ Tier 1 (Read) uses native inline SVG and CSS with zero JavaScript.
 It works offline, in print, and without scripts.
 Reserve SVG for numeric charts, dot plots, and small connectors.
 Build diagrams, flows, and matrices in semantic HTML with CSS Grid or Flexbox.
-Keep ticks 44px apart, put the unit on the last tick only, and link marks to sources in a new tab with hover titles.
+Keep ticks 44px apart. Put the unit in the scale header or on the last tick. Link marks to sources in a new tab with hover titles.
 Tier 2 (Explore) adds Observable Plot and selected D3 modules inline on `/d/`.
 The bundled page must fit within the 512 KiB uncompressed HTML cap.
 Use ECharts on `/s/` via `pressbed site put DIR --strict` for dense, linked views.

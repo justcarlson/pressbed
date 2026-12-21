@@ -72,7 +72,9 @@ export const ACCENT_KEYS: ReadonlyArray<string> = [
 ];
 const range = (count: number): ReadonlyArray<number> => Array.from({ length: count }, (_, i) => i);
 export const CHART_KEYS: ReadonlyArray<string> = range(CHART_SLOTS).map((i) => `chart-${i + 1}`);
+const instruments = ["viz-grid", "viz-axis", "viz-track", "viz-label"];
 export const VIZ_KEYS: ReadonlyArray<string> = [
+  ...instruments,
   ...CHART_KEYS,
   ...range(RAMP_SLOTS).map((i) => `seq-${i + 1}`),
   ...range(RAMP_SLOTS).map((i) => `div-${i + 1}`),
@@ -371,10 +373,16 @@ export const spread = (
 const vizCache = new Map<string, Tokens>();
 
 /** Return chart, sequential, and diverging tokens for one context and mode. */
-export const vizTokens = (kind: Kind, ident: string, vizId: string, mode: S.Mode): Tokens =>
-  memo(vizCache, `${kind}|${ident}|${vizId}|${mode}`, () => {
+export const vizTokens = (
+  kind: Kind,
+  ident: string,
+  vizId: string,
+  mode: S.Mode,
+  contrast: S.Contrast = "normal",
+): Tokens =>
+  memo(vizCache, `${kind}|${ident}|${vizId}|${mode}|${contrast}`, () => {
     const spec = ref(vizSets(), vizId);
-    const neutral = neutralTokens(kind, ident, mode);
+    const neutral = neutralTokens(kind, ident, mode, contrast);
     const against = [ref(neutral, "background"), ref(neutral, "card")];
     const toward: S.Mode = mode === S.LIGHT ? S.DARK : S.LIGHT;
     const generated = Predicate.isNotUndefined(spec.generator) && spec.generator.length > 0;
@@ -386,7 +394,16 @@ export const vizTokens = (kind: Kind, ident: string, vizId: string, mode: S.Mode
           ),
           against,
         );
-    const out: Record<string, string> = {};
+    const ink = ref(neutral, "foreground");
+    const bg = ref(neutral, "background");
+    const more = contrast === "more";
+    const track = S.mixOklab(bg, ink, more ? 0.13 : mode === S.LIGHT ? 0.05 : 0.07);
+    const out: Record<string, string> = {
+      "viz-grid": S.mixOklab(bg, ink, more ? 0.36 : 0.17),
+      "viz-track": against.includes(track) ? S.mixOklab(track, ink, 0.035) : track,
+      "viz-axis": more ? ink : ref(neutral, "muted-foreground"),
+      "viz-label": ref(neutral, "muted-foreground"),
+    };
     charts.forEach((c, i) => {
       out[`chart-${i + 1}`] = c;
     });
@@ -435,7 +452,7 @@ export const modeTokens = (
   return {
     ...neutralTokens(kind, ident, mode, contrast),
     ...accentTokens(kind, ident, spec, mode, contrast),
-    ...vizTokens(kind, ident, viz, mode),
+    ...vizTokens(kind, ident, viz, mode, contrast),
   };
 };
 
@@ -496,13 +513,14 @@ export const contrastDecls = (
   accent: AccentSpec | undefined = undefined,
   pinned: Pinned = undefined,
   contrast: S.Contrast = "more",
+  withViz = false,
 ): ReadonlyArray<string> => {
   const light = modeTokens(kind, ident, S.LIGHT, { accent, contrast });
   const dark = modeTokens(kind, ident, S.DARK, { accent, contrast });
   return declarations(
     light,
     dark,
-    [...INK_KEYS, "primary-ink", "accent-foreground", "ring"],
+    [...INK_KEYS, ...(withViz ? instruments : []), "primary-ink", "accent-foreground", "ring"],
     pinned,
   );
 };
@@ -529,11 +547,11 @@ export const vizDecls = (
   kind: Kind,
   ident: string,
   vizId: string,
-  options: { readonly pinned?: Pinned } = {},
+  options: { readonly pinned?: Pinned; readonly contrast?: S.Contrast } = {},
 ): ReadonlyArray<string> => [
   ...declarations(
-    vizTokens(kind, ident, vizId, S.LIGHT),
-    vizTokens(kind, ident, vizId, S.DARK),
+    vizTokens(kind, ident, vizId, S.LIGHT, options.contrast),
+    vizTokens(kind, ident, vizId, S.DARK, options.contrast),
     VIZ_KEYS,
     options.pinned,
   ),

@@ -8,7 +8,7 @@
 import { Option, Predicate } from "effect";
 import { CSS_TOKEN_RE, isOptedIn, Parser, stripStamp } from "./bundler.ts";
 import { getCloseMatches } from "./difflib.ts";
-import type { Attrs } from "./html-parser.ts";
+import { type Attrs, HtmlParser } from "./html-parser.ts";
 import { pyStrip } from "./py.ts";
 import { pyRegex } from "./pyre.ts";
 import { knownSlots } from "./registry.ts";
@@ -67,9 +67,8 @@ const BOTTOM_ZERO_RE = pyRegex(
 const SVG_RE = pyRegex(R`<svg\b([^>]*)>(.*?)</svg\s*>`, "gsi");
 const SHAPE_RE = pyRegex(R`<(?:rect|circle|ellipse|path|line|polyline|polygon)\b`, "gi");
 const LINK_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "i");
-const LINK_ALL_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "gi");
 const SYMBOL_RE = pyRegex(R`<(?:symbol|use)\b`, "i");
-const HIDDEN_RE = pyRegex(R`aria-hidden\s*=\s*["']?true|\bhidden\b`, "i");
+const HIDDEN_RE = pyRegex(R`aria-hidden\s*=\s*["']?true|(?:^|\s)hidden\b`, "i");
 const CHARTISH_RE = pyRegex(R`<text\b|data-series|role\s*=\s*["']img`, "i");
 const NOT_NEWLINE_RE = /[^\n]/gu;
 
@@ -255,44 +254,201 @@ const checkDarkMode = (text: string, optedIn: boolean, issues: Array<LintIssue>)
   }
 };
 
-/** Return true when an open `<a href>` wraps the span from start to end. */
-const insideLink = (text: string, start: number, end: number): boolean => {
-  const opened = [...text.slice(0, start).matchAll(LINK_ALL_RE)].map((m) => m.index ?? 0);
-  const last = opened[opened.length - 1];
-  if (last === undefined) return false;
-  const lower = text.toLowerCase();
-  const lastClose = lower.slice(0, start).lastIndexOf("</a");
-  return last > lastClose && lower.indexOf("</a", end) !== -1;
-};
+type ChartContainer = { tag: string; start: number; end: number; plot: boolean; link: boolean };
+
+/** Keep references to the open ancestors. Their matching end tags fill in the spans. */
+class ChartParser extends Parser {
+  private readonly stack: Array<ChartContainer> = [];
+  readonly figures = new Map<number, ChartContainer>();
+  readonly links = new Map<number, ChartContainer>();
+  readonly meters = new Map<ChartContainer, number>();
+
+  protected override start(tag: string, attrs: ReadonlyMap<string, string>, closed: boolean): void {
+    const start = this.tokenStart;
+    if (tag === "svg") {
+      const figure = this.stack.find((el) => el.tag === "figure");
+      const link = this.stack.find((el) => el.link);
+      if (figure) this.figures.set(start, figure);
+      if (link) this.links.set(start, link);
+    }
+    const classes = attrs.get("class")?.split(/\s+/u);
+    const plot = classes?.includes("dot-plot") === true || attrs.get("data-part") === "dot-plot";
+    const element = {
+      tag,
+      start,
+      end: this.afterTag(),
+      plot,
+      link: tag === "a" && attrs.has("href"),
+    };
+    if (
+      attrs.has("data-viz-meter") ||
+      attrs.get("data-slot") === "chart-meter" ||
+      classes?.includes("sparkbar") ||
+      attrs.get("data-part") === "dot-stem"
+    ) {
+      const container =
+        this.stack.find(
+          (el) => el.plot || el.tag === "table" || el.tag === "figure" || el.tag === "section",
+        ) ??
+        this.stack.find((el) => el.tag === "div") ??
+        element;
+      if (!this.meters.has(container)) this.meters.set(container, start);
+    }
+    if (!closed && (plot || ["a", "table", "figure", "section", "div"].includes(tag)))
+      this.stack.unshift(element);
+  }
+
+  protected override end(tag: string): void {
+    const index = this.stack.findIndex((el) => el.tag === tag);
+    if (index < 0) return;
+    const element = this.stack[index];
+    if (element) element.end = this.tokenStart;
+    this.stack.splice(0, index + 1);
+  }
+}
+
+/** Count rendered text nodes once per SVG label. The parser decodes character references. */
+class SvgLabels extends HtmlParser {
+  private readonly stack: Array<string> = [];
+  private numeric = false;
+  numbers = 0;
+  named = false;
+  tiny = false;
+
+  protected override handleStartTag(tag: string, attrs: Attrs): void {
+    this.stack.push(tag);
+    if (tag === "svg") {
+      this.named = attrs.some(
+        ([key, value]) => (key === "aria-label" || key === "aria-labelledby") && !!value?.trim(),
+      );
+    }
+    if (tag !== "text" && tag !== "tspan") return;
+    const attributes = new Map(attrs);
+    const inline = /(?:^|;)\s*font-size\s*:\s*([^;!]+)/iu.exec(attributes.get("style") ?? "")?.[1];
+    const size = (inline ?? attributes.get("font-size"))?.trim();
+    if (size && /^(?:\d+\.?\d*|\.\d+)(?:px)?$/iu.test(size) && Number.parseFloat(size) < 11)
+      this.tiny = true;
+  }
+
+  protected override handleData(data: string): void {
+    if (this.stack.length === 2 && this.stack[1] === "title" && data.trim()) this.named = true;
+    if (
+      this.stack.includes("text") &&
+      !this.stack.includes("title") &&
+      !this.stack.includes("desc") &&
+      /\p{Nd}/u.test(data)
+    )
+      this.numeric = true;
+  }
+
+  protected override handleEndTag(tag: string): void {
+    if (tag === "text") {
+      if (this.numeric) this.numbers++;
+      this.numeric = false;
+    }
+    this.stack.pop();
+  }
+}
 
 const countMatches = (re: RegExp, text: string): number => [...text.matchAll(re)].length;
 
 const checkCharts = (text: string, issues: Array<LintIssue>): void => {
   const scrubbed = text.replace(SCRIPT_RE, blank);
-  const lower = scrubbed.toLowerCase();
+  const charts = new ChartParser();
+  charts.parse(scrubbed);
   for (const match of scrubbed.matchAll(SVG_RE)) {
     const attrs = match[1] ?? "";
-    const body = match[2] ?? "";
+    const body = (match[2] ?? "").replace(/<defs\b[^>]*>[\s\S]*?<\/defs>/giu, "");
     const from = match.index ?? 0;
     const to = from + match[0].length;
-    if (SYMBOL_RE.test(body) || HIDDEN_RE.test(attrs)) continue;
-    if (countMatches(SHAPE_RE, body) < 3 || !CHARTISH_RE.test(attrs + body) || LINK_RE.test(body))
+    if (
+      SYMBOL_RE.test(body) ||
+      HIDDEN_RE.test(attrs) ||
+      /(?:data-slot|role)=["'](?:icon|presentation|none)["']|class=["'][^"']*\bicon\b/iu.test(attrs)
+    )
       continue;
-    if (insideLink(scrubbed, from, to)) continue;
-    const figure = scrubbed.slice(0, from).lastIndexOf("<figure");
-    if (figure !== -1 && !scrubbed.slice(figure, from).toLowerCase().includes("</figure")) {
-      const close = lower.indexOf("</figure", to);
-      if (close !== -1 && LINK_RE.test(scrubbed.slice(figure, close))) continue;
-    }
-    issues.push(
-      issue(
+    const parent = charts.figures.get(from);
+    const figure = parent && parent.end >= to ? scrubbed.slice(parent.start, parent.end) : "";
+    const explicit = /^<figure\b[^>]*data-slot\s*=\s*["']?(?:chart|viz)\b/iu.test(figure);
+    const count = countMatches(SHAPE_RE, body);
+    if (!explicit && (count < 3 || !CHARTISH_RE.test(attrs + body))) continue;
+    if (count === 0 && !/<text\b/iu.test(body)) continue;
+    const warn = (code: string, message: string, fix: string) => {
+      issues.push(issue(code, message, fix, lineOf(scrubbed, from)));
+    };
+    const details = /aria-details=["']([^"']+)["']/iu.exec(attrs)?.[1];
+    const table =
+      /<table\b/iu.test(figure) ||
+      (details !== undefined &&
+        [...scrubbed.matchAll(/<table\b[^>]*\bid=["']([^"']+)["']/giu)].some(
+          (t) => t[1] === details,
+        ));
+    if (
+      count >= 3 &&
+      !LINK_RE.test(body + figure) &&
+      (charts.links.get(from)?.end ?? -1) < to &&
+      !(table && /data-viz-tier=/iu.test(figure))
+    ) {
+      warn(
         "ui-chart-unlinked",
         "A chart has no link to its source.",
         "Link each mark or label, or add a source link in the figure.",
-        lineOf(scrubbed, from),
-      ),
-    );
-    return;
+      );
+    }
+    const labels = new SvgLabels();
+    labels.parse(`<svg${attrs}>${body}</svg>`);
+    if (!labels.named) {
+      warn(
+        "ui-chart-no-label",
+        "A chart has no accessible name.",
+        "Give the SVG a title, aria-label or aria-labelledby.",
+      );
+    }
+    const { numbers } = labels;
+    if (
+      count >= 3 &&
+      !/data-viz-(?:axis|grid|tick)\b/iu.test(body) &&
+      !(numbers >= 2 && /<line\b/iu.test(body)) &&
+      numbers < count
+    ) {
+      warn(
+        "ui-chart-unscaled",
+        "Chart marks have no readable scale.",
+        "Add an axis with numeric ticks or label each mark with its value.",
+      );
+    }
+    if (labels.tiny) {
+      warn(
+        "ui-chart-tiny-text",
+        "Chart text is smaller than 11px.",
+        "Use chart labels of at least 12px.",
+      );
+    }
+    if (explicit && !table)
+      warn(
+        "ui-chart-no-table",
+        "The figure has no data table.",
+        "Include a table of exact values in the figure.",
+      );
+  }
+  for (const [container, offset] of charts.meters) {
+    const block = scrubbed.slice(container.start, container.end);
+    const numeric = block.replace(/<[^>]*>/gu, " ");
+    if (
+      !/data-viz-scale|data-slot=["']chart-scale/iu.test(block) ||
+      !/data-viz-meter|data-viz-bar-track|data-slot=["']chart-meter|data-part=["']dot-stem/iu.test(
+        block,
+      ) ||
+      countMatches(/\d+(?:\.\d+)?/gu, numeric) < 3
+    )
+      issues.push(
+        issue(
+          "ui-chart-unscaled",
+          "Comparison bars need a shared scale and values.",
+          "Use bounded data-viz-meter tracks, a data-viz-scale header and numeric labels.",
+          lineOf(scrubbed, offset),
+        ),
+      );
   }
 };
 

@@ -36,14 +36,20 @@ const CHUNK_RE = new RegExp(`/\\*${WS}*@chunk${WS}+(\\S+)${WS}+when=(\\S+)${WS}*
 // Strings and comments in one pass, so "/*" in a string and a quote in a comment stay safe.
 export const CSS_TOKEN_RE = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\/\*.*?\*\//gs;
 const HUE_RE = /^[0-9]{1,3}(?:\.[0-9]+)?$/;
-const VIZ_VAR_RE = /--(?:chart|viz|seq|div)-\p{Nd}/u;
+const VIZ_VAR_RE = /--(?:(?:chart|viz|seq|div)-\p{Nd}|viz-(?:axis|label|grid|track)\b)/u;
 const TP_HUE_SET_RE = new RegExp(`--tp-hue${WS}*:`);
 // Slots whose CSS reads --chart-N / --viz-N. They need the viz tokens even without data-ui-viz.
 const VIZ_SLOTS: ReadonlyArray<string> = [
   C.VIZ_SLOT,
+  "progress",
   "chart",
   "chart-legend",
   "legend-item",
+  "chart-meter",
+  "chart-scale",
+  "timeline-axis",
+  "timeline-track",
+  "timeline-legend",
   "timeline-bar",
   "timeline-seg",
   "timeline-item",
@@ -247,6 +253,7 @@ export class Features {
   tpHueInline = false;
   tpHueSheet = false;
   hueVar = false;
+  meters = false;
   vizNeeded = false;
   customCss: Array<string> = [];
   themeColor = false;
@@ -484,6 +491,16 @@ export class Scanner extends Parser {
       if (VIZ_VAR_RE.test(plain)) f.vizNeeded = true;
     }
     if (a.has("data-ui-hue-var")) f.hueVar = true;
+    if (
+      a.get("class")?.split(/\s+/u).includes("dot-plot") ||
+      ["dot-stem", "dot-plot"].includes(a.get("data-part") ?? "") ||
+      a.has("data-viz-meter") ||
+      a.has("data-viz-scale") ||
+      a.has("data-viz-bar-track")
+    ) {
+      f.vizNeeded = true;
+      f.meters = true;
+    }
     const slot = a.get("data-slot");
     if (Predicate.isNotUndefined(slot)) {
       f.slotCount += 1;
@@ -796,6 +813,10 @@ export class Composer {
     if (this.vizNeeded) {
       decls.push(
         ...T.vizAliasDecls(),
+        "--viz-grid:color-mix(in oklab,var(--border) 85%,var(--foreground))",
+        "--viz-axis:var(--muted-foreground,var(--foreground))",
+        "--viz-track:color-mix(in oklab,var(--muted) 60%,var(--background))",
+        "--viz-label:var(--foreground)",
         "--seq-1:color-mix(in oklab,var(--background) 82%,var(--chart-1))",
         "--seq-2:color-mix(in oklab,var(--background) 64%,var(--chart-1))",
         "--seq-3:color-mix(in oklab,var(--background) 44%,var(--chart-1))",
@@ -849,6 +870,7 @@ export class Composer {
           Predicate.isNotUndefined(viz) && viz.length > 0 ? viz : defaultViz,
           {
             pinned,
+            contrast,
           },
         ),
       );
@@ -864,7 +886,12 @@ export class Composer {
       const attr = attrSelector(kind, value);
       const selector = Predicate.isUndefined(sel) ? attr : `:scope${attr},${attr}`;
       if (kind === "viz") {
-        out.push(T.rule(selector, T.vizDecls(ckind, ident, String(spec), { pinned })));
+        out.push(
+          T.rule(
+            selector,
+            T.vizDecls(ckind, ident, String(spec), { pinned, contrast: this.rootContrast }),
+          ),
+        );
       } else {
         out.push(
           T.rule(
@@ -903,7 +930,12 @@ export class Composer {
         inner = contrastForms(x, attrSelector(accent[0], accent[1]), island);
         spec = accent[2];
       }
-      out.push(T.rule(inner.join(","), T.contrastDecls(kind, ident, spec, pinned, contrast)));
+      out.push(
+        T.rule(
+          inner.join(","),
+          T.contrastDecls(kind, ident, spec, pinned, contrast, this.vizNeeded),
+        ),
+      );
     }
     return out;
   }
@@ -981,7 +1013,8 @@ export class Composer {
     if (condition.kind === "always") return true;
     if (condition.kind === "standalone") return this.target !== "t3-embed";
     if (condition.kind === "island") return this.f.contexts.length > 0 || this.f.modes.size > 0;
-    if (condition.kind === "slot") return condition.values.some((v) => this.f.slots.has(v));
+    if (condition.kind === "slot")
+      return condition.values.some((v) => this.f.slots.has(v) || (v === "viz" && this.f.meters));
     if (condition.kind === "meta") {
       const resolved = this.resolvedMeta(condition.key);
       return Predicate.isNotUndefined(resolved) && condition.values.includes(resolved);

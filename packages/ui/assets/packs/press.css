@@ -1,5 +1,7 @@
 /* @chunk press when=meta:pack=press */
 @layer tp.pack {
+  :where([data-viz-tick], [data-viz-value], [data-viz-axis-label], [data-viz-scale], [data-slot="chart-scale"], [data-slot="timeline-axis"]) { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+  :where([data-viz-row-label]) { font-family: var(--font-sans); }
   :root {
     --font-serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
     --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;

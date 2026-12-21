@@ -9,11 +9,10 @@ import { gzipSync } from "node:zlib";
 import { Schema } from "effect";
 import { transformSync } from "esbuild";
 import { BAYER_4X4, BAYER_8X8 } from "./dither.ts";
+import { niceScale } from "./viz/scale.ts";
 import { htmlEscape } from "./py.ts";
 
 const SHA256_PATTERN = /^[0-9a-f]{64}$/u;
-const COMPANION_STYLE =
-  "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0";
 
 /** Return the lowercase hex SHA-256 digest of UTF-8 text. */
 export const sha256Hex = (text: string): string =>
@@ -198,6 +197,19 @@ const recipeCss = (pack: VizRecipePack): string => {
 ${vizTokens}
 ${chartAliases}
   --viz-companion: 1;
+  --viz-label: var(--foreground);
+  --viz-axis: color-mix(in oklab,var(--foreground) 70%,var(--background));
+  --viz-track: color-mix(in oklab,var(--foreground) 10%,var(--background));
+  --viz-grid: color-mix(in oklab,var(--foreground) 24%,var(--background));
+}
+[data-viz-table] summary { min-height: 44px; cursor: pointer; }
+[data-viz-companion] { width: 100%; font-variant-numeric: tabular-nums; }
+[data-viz-companion] td { text-align: end; }
+[data-viz-companion] th { text-align: start; }
+.viz-poster svg { max-width: 30rem; margin-inline: auto; }
+.viz-poster text { fill: var(--viz-label); font-variant-numeric: tabular-nums; }
+@media print {
+  [data-viz-table]::details-content { content-visibility: visible; display: block; }
 }
 *,
 *::before,
@@ -350,22 +362,22 @@ const jsonForScript = (value: unknown): string =>
     .replaceAll("&", "\\u0026");
 
 const posterSvg = (title: string, rows: ReadonlyArray<RecipeRow>, unit: string): string => {
-  const maxValue = Math.max(1, ...rows.map((row) => row.value));
-  const width = 640;
-  const height = 340;
-  const slot = (width - 96) / rows.length;
+  const scale = niceScale(0, Math.max(...rows.map((r) => r.value)));
+  const bottom = rows.length * 48;
   const bars = rows
-    .map((row, index) => {
-      const barWidth = Math.min(72, slot - 18);
-      const barHeight = Math.max(8, Math.round((row.value / maxValue) * 210));
-      const x = 48 + index * slot + (slot - barWidth) / 2;
-      const y = 270 - barHeight;
-      const token = `var(--viz-${(index % 8) + 1})`;
-      const cx = Math.round(x + barWidth / 2);
-      return `<g data-viz-row data-viz-id="${htmlEscape(row.id)}" role="button" tabindex="0" aria-label="${htmlEscape(row.label)}: ${row.value} ${htmlEscape(unit)}"><rect data-viz-bar x="${x}" y="${y}" width="${barWidth}" height="${barHeight}" rx="4" fill="${token}"></rect><text x="${cx}" y="${y - 8}" text-anchor="middle" font-size="13">${row.value}</text><text x="${cx}" y="294" text-anchor="middle" font-size="13">${htmlEscape(row.label)}</text></g>`;
+    .map((row, i) => {
+      const y = i * 48;
+      const label = htmlEscape(`${row.label}: ${row.value} ${unit}`);
+      return `<g data-viz-row data-viz-id="${htmlEscape(row.id)}" role="button" tabindex="0" aria-label="${label}"><title>${label}</title><text x="20" y="${y + 15}" font-size="13">${htmlEscape(row.label)}</text><text data-viz-value x="280" y="${y + 15}" text-anchor="end" font-size="13">${row.value} ${htmlEscape(unit)}</text><rect data-viz-track x="20" y="${y + 22}" width="260" height="14" fill="var(--viz-track)" stroke="var(--viz-grid)"/><rect data-viz-bar x="20" y="${y + 22}" width="${(260 * row.value) / scale.max}" height="14" fill="var(--viz-${i + 1})"/></g>`;
     })
     .join("");
-  return `<svg data-viz-poster="1" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="viz-poster-title viz-poster-desc"><title id="viz-poster-title">${htmlEscape(title)}</title><desc id="viz-poster-desc">Bar chart of ${htmlEscape(unit)} values for ${htmlEscape(title)}.</desc><line x1="48" y1="270" x2="${width - 48}" y2="270" stroke="var(--border)" stroke-width="1"></line><line x1="48" y1="40" x2="48" y2="270" stroke="var(--border)" stroke-width="1"></line>${bars}<text x="48" y="30" font-size="12">${htmlEscape(unit)}</text></svg>`;
+  const ticks = scale.ticks
+    .map((t) => {
+      const x = 20 + (260 * t) / scale.max;
+      return `<line data-viz-grid x1="${x}" x2="${x}" y1="22" y2="${bottom}" stroke="var(--viz-grid)" pointer-events="none"/><text data-viz-tick x="${x}" y="${bottom + 16}" text-anchor="middle" font-size="12">${t}</text>`;
+    })
+    .join("");
+  return `<svg data-viz-poster="1" viewBox="0 0 300 ${bottom + 24}" role="group" aria-labelledby="viz-poster-title"><title id="viz-poster-title">${htmlEscape(title)}</title>${bars}${ticks}<line data-viz-axis x1="20" x2="20" y1="22" y2="${bottom}" stroke="var(--viz-axis)"/></svg>`;
 };
 
 const companionTable = (title: string, rows: ReadonlyArray<RecipeRow>, unit: string): string => {
@@ -375,7 +387,7 @@ const companionTable = (title: string, rows: ReadonlyArray<RecipeRow>, unit: str
         `<tr data-viz-id="${htmlEscape(row.id)}"><th scope="row">${htmlEscape(row.label)}</th><td>${row.value}</td></tr>`,
     )
     .join("");
-  return `<div data-viz-companion-wrap style="${COMPANION_STYLE}"><table data-viz-companion id="dataset"><caption>${htmlEscape(title)} dataset (${htmlEscape(unit)})</caption><thead><tr><th scope="col">Series</th><th scope="col">Value (${htmlEscape(unit)})</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  return `<details data-viz-table><summary>Data table</summary><table data-viz-companion id="dataset"><caption>${htmlEscape(title)} dataset (${htmlEscape(unit)})</caption><thead><tr><th scope="col">Series</th><th scope="col">Value (${htmlEscape(unit)})</th></tr></thead><tbody>${body}</tbody></table></details>`;
 };
 
 const manifestFor = (entry: string, code: string, renderer: string): string => {

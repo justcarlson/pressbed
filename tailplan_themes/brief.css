@@ -29,7 +29,10 @@ body.brief main { max-width: 720px; margin: 40px auto 80px; padding: 0 calc(16px
 .brief .ros { margin: 2.5rem 0 1rem; }
 .brief .ros h2 { margin: 0 0 0.3rem; }
 .brief .ros .sub { margin: 0 0 0.9rem; color: var(--muted-foreground); font-size: 0.85rem; }
-.brief .bar { display: flex; height: 18px; border-radius: 6px; overflow: hidden; gap: 2px; }
+.brief .bar { display: flex; height: 18px; position: relative; background: var(--viz-track, var(--muted)); }
+.brief .bar::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 1px var(--viz-grid, var(--border)), inset 2px 0 var(--viz-axis, var(--foreground)); background: linear-gradient(to right, transparent calc(100% - 1px), var(--viz-axis, var(--muted-foreground)) 0) 0 0 / 25% 100%; }
+.brief .bar a:focus-visible { outline: 2px solid var(--ring, var(--foreground)); outline-offset: 2px; }
+.brief .axis { font-variant-numeric: tabular-nums; }
 .brief .bar span { background: var(--border); }
 .brief .bar a { display: block; height: 100%; min-width: 2px; background: var(--k, var(--primary-edge)); }
 .brief .bar a:hover, .brief .bar a:focus-visible { filter: brightness(1.15); }

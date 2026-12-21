@@ -4,6 +4,7 @@
  * Specs are plain JSON validated with Effect Schema. The renderer emits a `<figure data-slot="viz">`
  * with an inline JSON data script, a static SVG poster, and an accessible companion table.
  */
+import { axisTicks, niceScale, tickText } from "./scale.ts";
 import { Option, Schema } from "effect";
 import { DitherStyleSchema, ditherDataAttrs, svgDitherPattern } from "../dither.ts";
 import type { DitherStyle } from "../dither.ts";
@@ -59,9 +60,6 @@ export const validatePlotSpecJson = (raw: string): PlotSpecValidation => {
   return { ok: false, error: "Invalid plot spec JSON: expected a JSON-only plot specification." };
 };
 
-const COMPANION_WRAP_STYLE =
-  "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0";
-
 const formatNumber = (value: number): string => {
   if (!Number.isFinite(value)) return "0";
   const rounded = Math.round(value * 100) / 100;
@@ -113,10 +111,13 @@ const seriesGroups = (data: ReadonlyArray<PlotDatum>): ReadonlyArray<string | un
 };
 
 interface PlotFrame {
+  readonly xt: number[];
+  readonly yt: number[];
   readonly left: number;
   readonly top: number;
   readonly width: number;
   readonly height: number;
+  readonly inset: number;
   readonly xMin: number;
   readonly xMax: number;
   readonly yMin: number;
@@ -151,63 +152,115 @@ const plotFrame = (data: ReadonlyArray<PlotDatum>, marks: ReadonlyArray<PlotMark
     yMax = hasBar ? Math.max(0, rawYMax) : rawYMax;
   }
   if (yMin === yMax) yMax = yMin + 1;
-  const left = 64;
-  const top = 44;
-  const width = 640 - left - 28;
-  const height = 380 - top - 56;
-  return { left, top, width, height, xMin, xMax, yMin, yMax };
+  const xs = niceScale(xMin, xMax);
+  const ys = niceScale(yMin, yMax);
+  return {
+    left: 64,
+    top: 26,
+    inset: hasBar ? 0 : 10,
+    width: 212,
+    height: 184,
+    xMin: xs.min,
+    xMax: xs.max,
+    yMin: ys.min,
+    yMax: ys.max,
+    xt: xs.ticks,
+    yt: ys.ticks,
+  };
 };
 
 const scaleX = (frame: PlotFrame, value: number): number =>
-  frame.left + ((value - frame.xMin) / (frame.xMax - frame.xMin)) * frame.width;
+  frame.left +
+  frame.inset +
+  ((value - frame.xMin) / (frame.xMax - frame.xMin)) * (frame.width - 2 * frame.inset);
 
 const scaleY = (frame: PlotFrame, value: number): number =>
   frame.top + frame.height - ((value - frame.yMin) / (frame.yMax - frame.yMin)) * frame.height;
 
 const axisMarkup = (frame: PlotFrame, spec: PlotSpec): string => {
-  const xLabel = spec.xLabel ?? "x";
-  const yLabel = spec.yLabel ?? "y";
+  const xTicks = axisTicks(frame.xt, spec.xLabel ?? "x");
+  const yTicks = axisTicks(frame.yt, spec.yLabel ?? "y");
   const y0 = frame.top + frame.height;
   const x0 = frame.left;
-  const ticks: Array<string> = [];
-  for (let i = 0; i <= 4; i++) {
-    const ratio = i / 4;
-    const xv = frame.xMin + (frame.xMax - frame.xMin) * ratio;
-    const yv = frame.yMin + (frame.yMax - frame.yMin) * ratio;
-    const x = formatNumber(frame.left + frame.width * ratio);
-    const y = formatNumber(y0 - frame.height * ratio);
-    ticks.push(
-      `<line x1="${x}" y1="${formatNumber(y0)}" x2="${x}" y2="${formatNumber(y0 + 5)}" stroke="currentColor" stroke-width="1"/>` +
-        `<text x="${x}" y="${formatNumber(y0 + 20)}" text-anchor="middle" font-size="11" fill="currentColor">${htmlEscape(formatNumber(xv))}</text>` +
-        `<line x1="${formatNumber(x0 - 5)}" y1="${y}" x2="${x0}" y2="${y}" stroke="currentColor" stroke-width="1"/>` +
-        `<text x="${formatNumber(x0 - 9)}" y="${formatNumber(Number(y) + 4)}" text-anchor="end" font-size="11" fill="currentColor">${htmlEscape(formatNumber(yv))}</text>`,
-    );
-  }
+  const baseline = scaleY(frame, Math.max(frame.yMin, Math.min(0, frame.yMax)));
+  const vertical = frame.xt
+    .map((t, i) => {
+      const x = scaleX(frame, t);
+      return `<line data-viz-grid x1="${x}" x2="${x}" y1="${i === 0 || i === frame.xt.length - 1 ? y0 - 5 : frame.top}" y2="${y0}" stroke="var(--viz-grid)"/><text data-viz-tick x="${x}" y="${y0 + 20}" text-anchor="middle" font-size="12" fill="var(--viz-label)">${xTicks.labels[i]}</text>`;
+    })
+    .join("");
+  const horizontal = frame.yt
+    .map((t, i) => {
+      const y = scaleY(frame, t);
+      return `<line data-viz-grid x1="${x0}" x2="${t === frame.yMax ? x0 + 5 : x0 + frame.width}" y1="${y}" y2="${y}" stroke="var(--viz-grid)"/><text data-viz-tick x="${x0 - 8}" y="${y + 4}" text-anchor="end" font-size="12" fill="var(--viz-label)">${yTicks.labels[i]}</text>`;
+    })
+    .join("");
+  const notch =
+    frame.yMin > 0 || frame.yMax < 0
+      ? `<path data-viz-break d="M${x0 - 4} ${y0 - 7}l8 -4" stroke="var(--viz-axis)" stroke-width="1.5" fill="none"/>`
+      : "";
   return (
-    `<line x1="${x0}" y1="${y0}" x2="${formatNumber(x0 + frame.width)}" y2="${y0}" stroke="currentColor" stroke-width="1.2"/>` +
-    `<line x1="${x0}" y1="${formatNumber(frame.top)}" x2="${x0}" y2="${y0}" stroke="currentColor" stroke-width="1.2"/>` +
-    ticks.join("") +
-    `<text x="${formatNumber(x0 + frame.width / 2)}" y="404" text-anchor="middle" font-size="12" fill="currentColor">${htmlEscape(xLabel)}</text>` +
-    `<text x="16" y="${formatNumber(frame.top + frame.height / 2)}" text-anchor="middle" font-size="12" fill="currentColor" transform="rotate(-90 16 ${formatNumber(frame.top + frame.height / 2)})">${htmlEscape(yLabel)}</text>`
+    vertical +
+    horizontal +
+    `<path data-viz-axis d="M${x0} ${frame.top}V${y0} M${x0} ${baseline}h${frame.width}" fill="none" stroke="var(--viz-axis)"/>` +
+    notch +
+    `<text data-viz-axis-label x="170" y="254" text-anchor="middle" font-size="12" fill="var(--viz-label)">${htmlEscape(xTicks.title)}</text>` +
+    `<text data-viz-axis-label transform="translate(13 127) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--viz-label)">${htmlEscape(yTicks.title)}</text>`
   );
 };
 
+const dash = (index: number) =>
+  ["none", "6 3", "2 2", "8 2 2 2", "1 3", "9 4", "4 2 1 2", "2 4"][index % 8];
+
+/** Reuse the same silhouette in the swatch and at every plotted point. */
+const pointShape = (
+  index: number,
+  x: number,
+  y: number,
+  size: number,
+  attrs: string,
+  title: string,
+): string => {
+  const shapes = [
+    "",
+    "M-1 -1H1V1H-1Z",
+    "M0 -1.2L1.2 0L0 1.2L-1.2 0Z",
+    "M0 -1.2L1.1 1H-1.1Z",
+    "M0 1.2L1.1 -1H-1.1Z",
+    "M-1 0L-.5 -1H.5L1 0L.5 1H-.5Z",
+    "M-.3 -1H.3V-.3H1V.3H.3V1H-.3V.3H-1V-.3H-.3Z",
+    "M-1 -.5H1V.5H-1Z",
+  ];
+  const path = shapes[index % shapes.length];
+  return path
+    ? `<path ${attrs} transform="translate(${x} ${y}) scale(${size})" d="${path}">${title}</path>`
+    : `<circle ${attrs} cx="${x}" cy="${y}" r="${size}">${title}</circle>`;
+};
+
 const markElements = (
+  data: ReadonlyArray<PlotDatum>,
   spec: PlotSpec,
   frame: PlotFrame,
   mark: PlotMark,
   markIndex: number,
   defs: Array<string>,
   patternCounter: { value: number },
+  barIndices: ReadonlyArray<number>,
 ): string => {
-  const data = spec.data.filter((row) => mark.series === undefined || row.series === mark.series);
   const color = markColor(mark, markIndex);
   let fill = color;
   let fillAttr = "";
-  if (mark.dither !== undefined) {
+  const texture =
+    mark.dither ??
+    (mark.type === "bar" && barIndices.indexOf(markIndex) > 0
+      ? (["lattice", "bayer4", "halftone", "bayer8"] as const)[
+          (barIndices.indexOf(markIndex) - 1) % 4
+        ]
+      : undefined);
+  if (texture !== undefined) {
     patternCounter.value += 1;
     const patternId = `${safeId(spec.id, "plot")}-dither-${patternCounter.value}`;
-    const ditherStyle: DitherStyle = mark.dither;
+    const ditherStyle: DitherStyle = texture;
     defs.push(
       svgDitherPattern({
         style: ditherStyle,
@@ -220,63 +273,55 @@ const markElements = (
     fillAttr = ` ${ditherDataAttrs({ style: ditherStyle, density: mark.ditherDensity ?? 0.5, ink: color })}`;
   }
   if (mark.type === "bar") {
-    const xs = [...new Set(data.map((row) => row.x))].sort((a, b) => a - b);
+    const xs = [...new Set(spec.data.map((row) => row.x))].sort((a, b) => a - b);
     let minSpacing = frame.width * 0.5;
     for (let i = 1; i < xs.length; i++) {
       const gap = Math.abs(scaleX(frame, xs[i] ?? 0) - scaleX(frame, xs[i - 1] ?? 0));
       if (gap > 0 && gap < minSpacing) minSpacing = gap;
     }
-    const barWidth = Math.max(4, minSpacing * 0.62);
+    const barWidth = (minSpacing * 0.72) / barIndices.length;
     const baseline = scaleY(frame, 0);
     return data
       .map((row) => {
-        const x = scaleX(frame, row.x) - barWidth / 2;
+        const x =
+          scaleX(frame, row.x) + barWidth * (barIndices.indexOf(markIndex) - barIndices.length / 2);
         const y = scaleY(frame, row.y);
         const height = Math.abs(baseline - y);
         return (
-          `<rect data-viz-id="${htmlEscape(row.id)}" data-mark="${htmlEscape(mark.type)}" x="${formatNumber(x)}" y="${formatNumber(Math.min(y, baseline))}" width="${formatNumber(barWidth)}" height="${formatNumber(height)}" fill="${htmlEscape(fill)}"${fillAttr}>` +
+          `<rect data-viz-id="${htmlEscape(row.id)}" data-mark="${htmlEscape(mark.type)}" x="${formatNumber(x)}" y="${formatNumber(Math.min(y, baseline))}" width="${formatNumber(barWidth * 0.94)}" height="${formatNumber(height)}" fill="${htmlEscape(fill)}"${fillAttr}>` +
           `<title>${htmlEscape(`${row.label}: ${formatNumber(row.y)}`)}</title></rect>`
         );
       })
       .join("");
   }
   if (mark.type === "line") {
-    const groups = mark.series !== undefined ? [mark.series] : seriesGroups(data);
-    return groups
-      .map((series) => {
-        const rows = data
-          .filter((row) => row.series === series)
-          .slice()
-          .sort((a, b) => a.x - b.x);
-        if (rows.length === 0) return "";
-        const points = rows
-          .map(
-            (row) => `${formatNumber(scaleX(frame, row.x))},${formatNumber(scaleY(frame, row.y))}`,
-          )
-          .join(" ");
-        return (
-          `<polyline points="${points}" fill="none" stroke="${htmlEscape(fill)}" stroke-width="2"${fillAttr}/>` +
-          rows
-            .map(
-              (row) =>
-                `<circle data-viz-id="${htmlEscape(row.id)}" data-mark="line" cx="${formatNumber(scaleX(frame, row.x))}" cy="${formatNumber(scaleY(frame, row.y))}" r="3" fill="${htmlEscape(color)}"><title>${htmlEscape(`${row.label}: ${formatNumber(row.y)}`)}</title></circle>`,
-            )
-            .join("")
-        );
-      })
-      .join("");
+    const rows = [...data].sort((a, b) => a.x - b.x);
+    if (!rows.length) return "";
+    const points = rows
+      .map((row) => `${formatNumber(scaleX(frame, row.x))},${formatNumber(scaleY(frame, row.y))}`)
+      .join(" ");
+    return (
+      `<polyline points="${points}" fill="none" stroke="${htmlEscape(fill)}" stroke-width="2" stroke-dasharray="${dash(markIndex)}"${fillAttr}/>` +
+      rows
+        .map(
+          (row) =>
+            `<circle data-viz-id="${htmlEscape(row.id)}" data-mark="line" cx="${formatNumber(scaleX(frame, row.x))}" cy="${formatNumber(scaleY(frame, row.y))}" r="3" fill="${htmlEscape(color)}"><title>${htmlEscape(row.label)}: ${row.y}</title></circle>`,
+        )
+        .join("")
+    );
   }
-  const radius = mark.type === "scatter" ? 6 : 4;
+  const size = mark.type === "scatter" ? 6 : 4;
   return data
-    .map((row) => {
-      const cx = scaleX(frame, row.x);
-      const cy = scaleY(frame, row.y);
-      const size = mark.type === "scatter" ? radius + Math.min(8, Math.abs(row.x) % 5) : radius;
-      return (
-        `<circle data-viz-id="${htmlEscape(row.id)}" data-mark="${htmlEscape(mark.type)}" cx="${formatNumber(cx)}" cy="${formatNumber(cy)}" r="${formatNumber(size)}" fill="${htmlEscape(fill)}" stroke="var(--background, #fff)" stroke-width="1"${fillAttr}>` +
-        `<title>${htmlEscape(`${row.label}: ${formatNumber(row.y)}`)}</title></circle>`
-      );
-    })
+    .map((row) =>
+      pointShape(
+        markIndex,
+        scaleX(frame, row.x),
+        scaleY(frame, row.y),
+        size,
+        `data-viz-id="${htmlEscape(row.id)}" data-mark="${mark.type}" fill="${htmlEscape(fill)}"${fillAttr}`,
+        `<title>${htmlEscape(row.label)}: ${row.y}</title>`,
+      ),
+    )
     .join("");
 };
 
@@ -285,15 +330,15 @@ const tableMarkup = (spec: PlotSpec): string => {
     .map(
       (row) =>
         `<tr data-viz-id="${htmlEscape(row.id)}"><th scope="row">${htmlEscape(row.label)}</th>` +
-        `<td>${htmlEscape(formatNumber(row.x))}</td><td>${htmlEscape(formatNumber(row.y))}</td>` +
+        `<td>${row.x}</td><td>${row.y}</td>` +
         `<td>${htmlEscape(row.series ?? "")}</td></tr>`,
     )
     .join("");
   return (
-    `<div data-viz-companion-wrap style="${COMPANION_WRAP_STYLE}">` +
+    `<details data-viz-table><summary>Data table</summary>` +
     `<table data-viz-companion><caption>${htmlEscape(spec.title)}</caption>` +
-    `<thead><tr><th scope="col">Label</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Series</th></tr></thead>` +
-    `<tbody>${rows}</tbody></table></div>`
+    `<thead><tr><th scope="col">Label</th><th scope="col">${htmlEscape(spec.xLabel ?? "X")}</th><th scope="col">${htmlEscape(spec.yLabel ?? "Y")}</th><th scope="col">Series</th></tr></thead>` +
+    `<tbody>${rows}</tbody></table></details>`
   );
 };
 
@@ -303,11 +348,68 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
   const frame = plotFrame(spec.data, spec.marks);
   const defs: Array<string> = [];
   const patterns = { value: 0 };
-  const marks =
-    spec.data.length === 0
-      ? `<text x="320" y="210" text-anchor="middle" font-size="13" fill="currentColor">No data</text>`
-      : spec.marks
-          .map((mark, index) => markElements(spec, frame, mark, index, defs, patterns))
+  const layers = spec.marks.flatMap((mark) =>
+    (mark.series === undefined ? seriesGroups(spec.data) : [mark.series]).map((series) => ({
+      mark,
+      series,
+      data: spec.data.filter((r) => r.series === series),
+    })),
+  );
+  const markTypes = new Set(layers.map((layer) => layer.mark.type));
+  const barIndices = layers.flatMap(({ mark }, i) => (mark.type === "bar" ? [i] : []));
+  const swatches: string[] = [];
+  const marks = !spec.data.length
+    ? '<text x="170" y="120" text-anchor="middle" font-size="13" fill="currentColor">No data</text>'
+    : layers
+        .map(({ mark, data }, index) => {
+          const n = patterns.value;
+          const svg = markElements(data, spec, frame, mark, index, defs, patterns, barIndices);
+          swatches.push(
+            patterns.value === n ? markColor(mark, index) : `url(#${id}-dither-${patterns.value})`,
+          );
+          return svg;
+        })
+        .join("");
+  const legend =
+    layers.length < 2
+      ? ""
+      : `<div data-viz-legend>${layers
+          .map(({ mark, series }, index) => {
+            const color = htmlEscape(swatches[index] ?? markColor(mark, index));
+            const barOrder =
+              barIndices.length > 1 && mark.type === "bar"
+                ? `${barIndices.indexOf(index) + 1}. `
+                : "";
+            const symbol =
+              mark.type === "line"
+                ? `<line x1="0" x2="24" y1="6" y2="6" stroke="${color}" stroke-width="2" stroke-dasharray="${dash(index)}"/>`
+                : mark.type === "bar"
+                  ? `<rect x="7" y="1" width="10" height="10" fill="${color}"/>`
+                  : pointShape(index, 12, 6, 5, `fill="${color}"`, "");
+            return `<span><svg width="24" height="12" aria-hidden="true">${symbol}</svg>${barOrder}${htmlEscape([mark.label ?? (markTypes.size > 1 || !series ? mark.type : ""), series].filter(Boolean).join(" · "))}</span>`;
+          })
+          .join("")}</div>`;
+  const points = [...new Set(layers.flatMap((layer) => layer.data))];
+  const labels =
+    points.length > 8 || barIndices.length > 1
+      ? ""
+      : points
+          .map((row) => {
+            const x = scaleX(frame, row.x),
+              y = scaleY(frame, row.y);
+            if (
+              tickText(row.y).length > 6 ||
+              points.some(
+                (other) =>
+                  other !== row &&
+                  Math.abs(scaleX(frame, other.x) - x) < 48 &&
+                  Math.abs(scaleY(frame, other.y) - y) < 32,
+              )
+            )
+              return "";
+            const labelX = Math.max(x, frame.left + 4 + tickText(row.y).length * 4);
+            return `<text data-viz-value paint-order="stroke" stroke="var(--background)" stroke-width="3" stroke-linejoin="round" x="${labelX}" y="${y - 10}" text-anchor="middle" fill="var(--foreground)" font-size="12">${tickText(row.y)}</text>`;
+          })
           .join("");
   const defsMarkup = defs.length > 0 ? `<defs>${defs.join("")}</defs>` : "";
   const caption =
@@ -317,10 +419,14 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
   return (
     `<figure data-slot="viz" data-viz-tier="2" id="${htmlEscape(id)}">` +
     `<figcaption id="${htmlEscape(id)}-caption">${htmlEscape(spec.title)}${caption}</figcaption>` +
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-labelledby="${htmlEscape(id)}-title ${htmlEscape(id)}-caption" style="width:100%;height:auto">` +
+    legend +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 266" role="img" aria-labelledby="${htmlEscape(id)}-title ${htmlEscape(id)}-caption" style="width:100%;height:auto">` +
     `<title id="${htmlEscape(id)}-title">${htmlEscape(spec.title)}</title>${defsMarkup}` +
     axisMarkup(frame, spec) +
-    `<g data-viz-marks>${marks}</g></svg>` +
+    `<g data-viz-marks>${marks}</g>${labels}</svg>` +
+    (frame.yMin > 0 || frame.yMax < 0
+      ? `<p data-viz-baseline-note>Scale starts at ${frame.yMin}, not 0.</p>`
+      : "") +
     `<script type="application/json" id="${htmlEscape(id)}-data" data-viz-data>${jsonForScript(spec)}</script>` +
     tableMarkup(spec) +
     `</figure>`

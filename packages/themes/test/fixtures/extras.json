@@ -659,8 +659,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "cf393decaec9465ef2fe5980f941458d26b42e712e4fc8cfc39bcca7bcbf34cc",
-        "htmlBytes": 19036,
+        "htmlSha256": "cb7b7a83f55cff310b0212a4c7ee0d28e68121c3741459184d5038d47cea34bc",
+        "htmlBytes": 19391,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -724,8 +724,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "00f8afbf0f0b5bbfb49695f644ec2c25a45f06703a646e277ab66618145fa14f",
-        "htmlBytes": 23086,
+        "htmlSha256": "189a65886acc517965cbef4f3131a96c25e069e8f502bb3dfc93606fd789ab02",
+        "htmlBytes": 23996,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -763,7 +763,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "press",
@@ -789,8 +789,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "cf393decaec9465ef2fe5980f941458d26b42e712e4fc8cfc39bcca7bcbf34cc",
-        "htmlBytes": 19036,
+        "htmlSha256": "cb7b7a83f55cff310b0212a4c7ee0d28e68121c3741459184d5038d47cea34bc",
+        "htmlBytes": 19391,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -854,8 +854,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "00f8afbf0f0b5bbfb49695f644ec2c25a45f06703a646e277ab66618145fa14f",
-        "htmlBytes": 23086,
+        "htmlSha256": "189a65886acc517965cbef4f3131a96c25e069e8f502bb3dfc93606fd789ab02",
+        "htmlBytes": 23996,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -893,7 +893,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "press",
@@ -919,8 +919,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "eefbd1a3623d868b7f2b37795c3bd85286d7d7e64220edc31c23cad18482ae2a",
-        "htmlBytes": 17756,
+        "htmlSha256": "d1bd6f8d637a575acb662adde304a4dfd3eef26082f8edf5bb16e662d5ee2b5e",
+        "htmlBytes": 18111,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -973,8 +973,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "956ab4b6840f0c2ba4f6381caab919317bd0fb679e7ebee76ad4e12ea8db6fc8",
-        "htmlBytes": 21447,
+        "htmlSha256": "26961a8f9da22d3f16046c58c3b50f3318392adfc617d505aa69698744c5fd1d",
+        "htmlBytes": 22277,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -1012,7 +1012,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "press",
@@ -1027,8 +1027,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "e88021927a7c6e7a0a1ebb3de5443d3b2d41ee9d6d65db6d80caccfd0dc3ebd2",
-        "htmlBytes": 17754,
+        "htmlSha256": "517f116dbdedb495cc6f2e24d662c30121e821f8d647b5a896f862e9c571a069",
+        "htmlBytes": 18109,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -1081,8 +1081,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "c9947916b27ed216841e8a407cc5bcd14cfed31e74ad275cf761561dbaf9c0a5",
-        "htmlBytes": 21444,
+        "htmlSha256": "816ec0b14da5b4cd51fd81df94d1e91e4873ed2f83f4616b794da9c0f7f11575",
+        "htmlBytes": 22274,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -1120,7 +1120,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "press",
@@ -1198,8 +1198,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "5dae7fe7d1f67414e7da7e5bfc8320e4e037a13fefbc72b048e4e5211659b4de",
-        "htmlBytes": 21316,
+        "htmlSha256": "f84dc5189c7d0684723e7230f977a7817ac1fda72203bc52077f0a0885ec870f",
+        "htmlBytes": 21971,
         "frozen": {
           "id": "catppuccin",
           "version": 1,
@@ -1237,7 +1237,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "catppuccin",
@@ -1324,8 +1324,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "5dae7fe7d1f67414e7da7e5bfc8320e4e037a13fefbc72b048e4e5211659b4de",
-        "htmlBytes": 21316,
+        "htmlSha256": "f84dc5189c7d0684723e7230f977a7817ac1fda72203bc52077f0a0885ec870f",
+        "htmlBytes": 21971,
         "frozen": {
           "id": "catppuccin",
           "version": 1,
@@ -1363,7 +1363,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "catppuccin",
@@ -1439,8 +1439,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "ba90457156403811f92aad4d5ec5044e0f1d477d4316eec7ba2bb3059e8f354a",
-        "htmlBytes": 19677,
+        "htmlSha256": "11ad33962a4e0c4f436660d80e45de552854c0bdd233512ae68e7e777a068485",
+        "htmlBytes": 20252,
         "frozen": {
           "id": "catppuccin",
           "version": 1,
@@ -1478,7 +1478,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "catppuccin"
@@ -1543,8 +1543,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "663ab363e157d340ca977a1389d0b3448a2493696efe5ff98573a802bcfce4c2",
-        "htmlBytes": 19674,
+        "htmlSha256": "3d22ca2591eb9523bb2232f54be3867bb82b45c23a257fc16223a698437be25b",
+        "htmlBytes": 20249,
         "frozen": {
           "id": "catppuccin",
           "version": 1,
@@ -1582,7 +1582,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "catppuccin"
@@ -1647,8 +1647,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "67fe39e0c9473ad47054f781fc52fbff809a44fc4db558e832a5759f048a9e2b",
-        "htmlBytes": 19695,
+        "htmlSha256": "5722b68ba25d898ad55377fc552d463bae9c01f2db51dceb5d2a90ac8777923f",
+        "htmlBytes": 20270,
         "frozen": {
           "id": "catppuccin-latte",
           "version": 1,
@@ -1686,7 +1686,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "catppuccin-latte"
@@ -1751,8 +1751,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "67fe39e0c9473ad47054f781fc52fbff809a44fc4db558e832a5759f048a9e2b",
-        "htmlBytes": 19695,
+        "htmlSha256": "5722b68ba25d898ad55377fc552d463bae9c01f2db51dceb5d2a90ac8777923f",
+        "htmlBytes": 20270,
         "frozen": {
           "id": "catppuccin-latte",
           "version": 1,
@@ -1790,7 +1790,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "catppuccin-latte"
@@ -1855,8 +1855,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "67fe39e0c9473ad47054f781fc52fbff809a44fc4db558e832a5759f048a9e2b",
-        "htmlBytes": 19695,
+        "htmlSha256": "5722b68ba25d898ad55377fc552d463bae9c01f2db51dceb5d2a90ac8777923f",
+        "htmlBytes": 20270,
         "frozen": {
           "id": "catppuccin-latte",
           "version": 1,
@@ -1894,7 +1894,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "catppuccin-latte"
@@ -1959,8 +1959,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "a2b25a8602a2479c5525f65cf6cf611bc2c5720329e8ec2fa44dcf1d9b55d1e6",
-        "htmlBytes": 19692,
+        "htmlSha256": "ffd70630cd46863b7ed5e457e2e73d5e55139742e96baf14d89dbd37761c3792",
+        "htmlBytes": 20267,
         "frozen": {
           "id": "catppuccin-latte",
           "version": 1,
@@ -1998,7 +1998,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "catppuccin-latte"
@@ -2063,8 +2063,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "41f19eb0ae98e5c21418ab3aec1604f76aa7ac695fa441702e7f4463ee3731d1",
-        "htmlBytes": 19665,
+        "htmlSha256": "44455f28558fa0ef920007e9c14b10883b27ceba43fd0411c7c5054fa2d4fd8b",
+        "htmlBytes": 20240,
         "frozen": {
           "id": "dracula",
           "version": 1,
@@ -2102,7 +2102,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "dracula"
@@ -2178,8 +2178,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "6a43ba91be277870f5b4ddf86f35b77966f793e3686123e7ceeafa2b1e4e4fe2",
-        "htmlBytes": 21307,
+        "htmlSha256": "b3d21d4cacf407078ad55d63a2555fb4795ee361bb6997620541568129dc85ab",
+        "htmlBytes": 21962,
         "frozen": {
           "id": "dracula",
           "version": 1,
@@ -2217,7 +2217,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "dracula",
@@ -2293,8 +2293,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "749bc357809ee058aa4efce1d606c047f2cc74af2545c81432f9f5aa0a0e3473",
-        "htmlBytes": 19668,
+        "htmlSha256": "a7bc0c5dc9191abfec64367dd584d03d809914cc8ee4ab147528f4b3ee391065",
+        "htmlBytes": 20243,
         "frozen": {
           "id": "dracula",
           "version": 1,
@@ -2332,7 +2332,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "dracula"
@@ -2397,8 +2397,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "41f19eb0ae98e5c21418ab3aec1604f76aa7ac695fa441702e7f4463ee3731d1",
-        "htmlBytes": 19665,
+        "htmlSha256": "44455f28558fa0ef920007e9c14b10883b27ceba43fd0411c7c5054fa2d4fd8b",
+        "htmlBytes": 20240,
         "frozen": {
           "id": "dracula",
           "version": 1,
@@ -2436,7 +2436,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "dracula"
@@ -2512,8 +2512,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "ec4ddfd6323f4237557badd02b3307db1f5e9906f8e4391850f6c9bf7ae182ae",
-        "htmlBytes": 21306,
+        "htmlSha256": "738a127b0504c5a19f27cc39f418955b141f5ffc37c494abfa50385cc1c212d9",
+        "htmlBytes": 21961,
         "frozen": {
           "id": "flexoki",
           "version": 1,
@@ -2551,7 +2551,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "flexoki",
@@ -2638,8 +2638,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "ec4ddfd6323f4237557badd02b3307db1f5e9906f8e4391850f6c9bf7ae182ae",
-        "htmlBytes": 21306,
+        "htmlSha256": "738a127b0504c5a19f27cc39f418955b141f5ffc37c494abfa50385cc1c212d9",
+        "htmlBytes": 21961,
         "frozen": {
           "id": "flexoki",
           "version": 1,
@@ -2677,7 +2677,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "flexoki",
@@ -2753,8 +2753,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "e93bccb650fde5c244ffae2ffd2b4c154ad25a79c34c9b5a28f55a1f6be59a50",
-        "htmlBytes": 19667,
+        "htmlSha256": "57a88fe22b9f53a01e9f84053b60fcea63bdec0a594e3995bc38073f78a3255a",
+        "htmlBytes": 20242,
         "frozen": {
           "id": "flexoki",
           "version": 1,
@@ -2792,7 +2792,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "flexoki"
@@ -2857,8 +2857,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "76f1d643fe947c8cff0345ca0a0375feeef32338f362c30188ddb35ddebb010f",
-        "htmlBytes": 19664,
+        "htmlSha256": "6ae81a65872f1c514bfe9b6c166c1be87656a779d536ad0bbed8cd0bbcb3ec38",
+        "htmlBytes": 20239,
         "frozen": {
           "id": "flexoki",
           "version": 1,
@@ -2896,7 +2896,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "flexoki"
@@ -2961,8 +2961,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "4cbee889423ddf7c7ff0adc9c90c6bd0a64bfa3c77eb895ae750e92c371f6245",
-        "htmlBytes": 19685,
+        "htmlSha256": "800e4014438d48ab1c6aacff451021ddab5422d557c86bb70868623a305d209f",
+        "htmlBytes": 20260,
         "frozen": {
           "id": "flexoki-light",
           "version": 1,
@@ -3000,7 +3000,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "flexoki-light"
@@ -3065,8 +3065,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "4cbee889423ddf7c7ff0adc9c90c6bd0a64bfa3c77eb895ae750e92c371f6245",
-        "htmlBytes": 19685,
+        "htmlSha256": "800e4014438d48ab1c6aacff451021ddab5422d557c86bb70868623a305d209f",
+        "htmlBytes": 20260,
         "frozen": {
           "id": "flexoki-light",
           "version": 1,
@@ -3104,7 +3104,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "flexoki-light"
@@ -3169,8 +3169,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "4cbee889423ddf7c7ff0adc9c90c6bd0a64bfa3c77eb895ae750e92c371f6245",
-        "htmlBytes": 19685,
+        "htmlSha256": "800e4014438d48ab1c6aacff451021ddab5422d557c86bb70868623a305d209f",
+        "htmlBytes": 20260,
         "frozen": {
           "id": "flexoki-light",
           "version": 1,
@@ -3208,7 +3208,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "flexoki-light"
@@ -3273,8 +3273,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "1d5294be4b5c88ae929cb92d71da391838899246fb7d567021638ea683576d06",
-        "htmlBytes": 19682,
+        "htmlSha256": "06814581c1ed9e410d7105c2b497ac1e366a7687d7ef3b1e0ba4a23194cafbc7",
+        "htmlBytes": 20257,
         "frozen": {
           "id": "flexoki-light",
           "version": 1,
@@ -3312,7 +3312,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "flexoki-light"
@@ -3388,8 +3388,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "b200ad128ac47c5accfb48418f24c19942e74199a636671b048580a754807953",
-        "htmlBytes": 21220,
+        "htmlSha256": "20b5db98646aec4e73d31b4097540c935fcbb1211ba325a8f52b56387fd447ab",
+        "htmlBytes": 21875,
         "frozen": {
           "id": "graphite",
           "version": 1,
@@ -3427,7 +3427,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "graphite",
@@ -3514,8 +3514,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "b200ad128ac47c5accfb48418f24c19942e74199a636671b048580a754807953",
-        "htmlBytes": 21220,
+        "htmlSha256": "20b5db98646aec4e73d31b4097540c935fcbb1211ba325a8f52b56387fd447ab",
+        "htmlBytes": 21875,
         "frozen": {
           "id": "graphite",
           "version": 1,
@@ -3553,7 +3553,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "graphite",
@@ -3629,8 +3629,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "751db0ea7b04f74017dbe1b46243b1e4e7019b7a420e42092864ac02882cbdbc",
-        "htmlBytes": 19581,
+        "htmlSha256": "0e7c971f326b2b8cd2aed0dfaaf672c2121a303e15af493c3811087c1968916d",
+        "htmlBytes": 20156,
         "frozen": {
           "id": "graphite",
           "version": 1,
@@ -3668,7 +3668,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "graphite"
@@ -3733,8 +3733,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "31eba862d812a520e35081157e9456ed90d764a3b4064f3531eaf8f6ec171013",
-        "htmlBytes": 19578,
+        "htmlSha256": "c0dc8911d924c692b8ffb11459bf47faf8a666a8e146708ae852299f8d7ba198",
+        "htmlBytes": 20153,
         "frozen": {
           "id": "graphite",
           "version": 1,
@@ -3772,7 +3772,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "graphite"
@@ -3848,8 +3848,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "ba83ed2dad60038417535fdfefed87c69ac1580bbef501bd69eb80abb03a2ecc",
-        "htmlBytes": 21310,
+        "htmlSha256": "2cb15bd6cdebf89425b083e4261b46ad86c4de7aa20b7e237709c73d56af74bb",
+        "htmlBytes": 21965,
         "frozen": {
           "id": "gruvbox",
           "version": 1,
@@ -3887,7 +3887,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "gruvbox",
@@ -3974,8 +3974,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "ba83ed2dad60038417535fdfefed87c69ac1580bbef501bd69eb80abb03a2ecc",
-        "htmlBytes": 21310,
+        "htmlSha256": "2cb15bd6cdebf89425b083e4261b46ad86c4de7aa20b7e237709c73d56af74bb",
+        "htmlBytes": 21965,
         "frozen": {
           "id": "gruvbox",
           "version": 1,
@@ -4013,7 +4013,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "gruvbox",
@@ -4089,8 +4089,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "eaddde979262a7c68b1d53eb591956ae0b098a0738ab418ad7d40ff6a051d244",
-        "htmlBytes": 19671,
+        "htmlSha256": "e6852582f0d66749423c35f3e64a5fcc1c6f6679e3760cc0b01787419188bce8",
+        "htmlBytes": 20246,
         "frozen": {
           "id": "gruvbox",
           "version": 1,
@@ -4128,7 +4128,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "gruvbox"
@@ -4193,8 +4193,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "c4d0a4ea91774f627758ad72cdb65d5df8a32f7b428fd1bc36b3b24bb667fa48",
-        "htmlBytes": 19668,
+        "htmlSha256": "ce5376aa2ddc2ee7d227418f37708bc4a2da1a4eee4f19723a96914678702b36",
+        "htmlBytes": 20243,
         "frozen": {
           "id": "gruvbox",
           "version": 1,
@@ -4232,7 +4232,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "gruvbox"
@@ -4297,8 +4297,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "34e3143ca433df93adfec3cf816bcdd397983b525ac73ecd3b2852f2f2325adf",
-        "htmlBytes": 19689,
+        "htmlSha256": "a8956a6314a44ce58919260cdb4398d594e06809a0d77b3721cb2de31da9f930",
+        "htmlBytes": 20264,
         "frozen": {
           "id": "gruvbox-light",
           "version": 1,
@@ -4336,7 +4336,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "gruvbox-light"
@@ -4401,8 +4401,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "34e3143ca433df93adfec3cf816bcdd397983b525ac73ecd3b2852f2f2325adf",
-        "htmlBytes": 19689,
+        "htmlSha256": "a8956a6314a44ce58919260cdb4398d594e06809a0d77b3721cb2de31da9f930",
+        "htmlBytes": 20264,
         "frozen": {
           "id": "gruvbox-light",
           "version": 1,
@@ -4440,7 +4440,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "gruvbox-light"
@@ -4505,8 +4505,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "34e3143ca433df93adfec3cf816bcdd397983b525ac73ecd3b2852f2f2325adf",
-        "htmlBytes": 19689,
+        "htmlSha256": "a8956a6314a44ce58919260cdb4398d594e06809a0d77b3721cb2de31da9f930",
+        "htmlBytes": 20264,
         "frozen": {
           "id": "gruvbox-light",
           "version": 1,
@@ -4544,7 +4544,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "gruvbox-light"
@@ -4609,8 +4609,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "51fae82d0d2a93f9ebdbeed4e2472010105d00e7e274db6ab06346a23df8f2a4",
-        "htmlBytes": 19686,
+        "htmlSha256": "15a8fd467999040a2de220a48914504e86f35c6497aab100339c99712f6caa62",
+        "htmlBytes": 20261,
         "frozen": {
           "id": "gruvbox-light",
           "version": 1,
@@ -4648,7 +4648,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "gruvbox-light"
@@ -4713,8 +4713,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "b27cc3bfed7f0d73e2264592ffdaa5783b67142acc51557652dcfff83a2e3359",
-        "htmlBytes": 19653,
+        "htmlSha256": "2af57087e368d5d039912df345ef8861558d0307b1ee1f4f26d6ff308ac97561",
+        "htmlBytes": 20228,
         "frozen": {
           "id": "nord",
           "version": 1,
@@ -4752,7 +4752,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "nord"
@@ -4828,8 +4828,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "1f06251bca099f62d3b1bcff5d1dd89a6a2d3f20b11a4ecc9d78d0d410717747",
-        "htmlBytes": 21295,
+        "htmlSha256": "3f8b2842e165b6238ba8b9ffe117b5822b19eeeae6ed5e037cc5838e0c9e1041",
+        "htmlBytes": 21950,
         "frozen": {
           "id": "nord",
           "version": 1,
@@ -4867,7 +4867,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "nord",
@@ -4943,8 +4943,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "75109a0ad26df424625d80f2b13ecb22cd94f8ecb9920a0d0d2e6c588375b35a",
-        "htmlBytes": 19656,
+        "htmlSha256": "bef2d3e9004c3cadc03d9e407ffe43df8f0a87849072fce3e538c9feba06083a",
+        "htmlBytes": 20231,
         "frozen": {
           "id": "nord",
           "version": 1,
@@ -4982,7 +4982,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "nord"
@@ -5047,8 +5047,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "b27cc3bfed7f0d73e2264592ffdaa5783b67142acc51557652dcfff83a2e3359",
-        "htmlBytes": 19653,
+        "htmlSha256": "2af57087e368d5d039912df345ef8861558d0307b1ee1f4f26d6ff308ac97561",
+        "htmlBytes": 20228,
         "frozen": {
           "id": "nord",
           "version": 1,
@@ -5086,7 +5086,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "nord"
@@ -5166,8 +5166,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "8e05071ab994b6248b2404e662fb3b959c64a1fe09487a9b3160a1c5b8cf3273",
-        "htmlBytes": 21416,
+        "htmlSha256": "2cd94d251e2add4736b923621710bc3acf04c8f41d5585ae354ffeb1c115e6a2",
+        "htmlBytes": 22071,
         "frozen": {
           "id": "radix-sand",
           "version": 1,
@@ -5209,7 +5209,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "radix-sand",
@@ -5300,8 +5300,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "8e05071ab994b6248b2404e662fb3b959c64a1fe09487a9b3160a1c5b8cf3273",
-        "htmlBytes": 21416,
+        "htmlSha256": "2cd94d251e2add4736b923621710bc3acf04c8f41d5585ae354ffeb1c115e6a2",
+        "htmlBytes": 22071,
         "frozen": {
           "id": "radix-sand",
           "version": 1,
@@ -5343,7 +5343,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "radix-sand",
@@ -5423,8 +5423,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "46eadea322d51502915f86ce81c8e53c414f1658d8f15a70b2fb9999fca89c02",
-        "htmlBytes": 19777,
+        "htmlSha256": "2d99b12c101f65484b5995ab65572fc28ce5afac4c5174c0bdd57273e6b9ae9c",
+        "htmlBytes": 20352,
         "frozen": {
           "id": "radix-sand",
           "version": 1,
@@ -5466,7 +5466,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "radix-sand"
@@ -5535,8 +5535,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "41ca97e972b0fe1090e212879843972712b6782cd48b51451126f69143182e99",
-        "htmlBytes": 19774,
+        "htmlSha256": "c2150332f05e511f9781ae77bec1ae95bcdd79c538536cfa700deda174e7bc09",
+        "htmlBytes": 20349,
         "frozen": {
           "id": "radix-sand",
           "version": 1,
@@ -5578,7 +5578,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "radix-sand"
@@ -5654,8 +5654,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "2911958242d778482665bf8d4f3e539a15e7f67e98ad7d1920cd9a24f57e6704",
-        "htmlBytes": 21273,
+        "htmlSha256": "0d95818eb2854d3bea13230959a2de97789b9741ce065c679f25c3e63724bfdd",
+        "htmlBytes": 21928,
         "frozen": {
           "id": "solarized",
           "version": 1,
@@ -5693,7 +5693,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "solarized",
@@ -5780,8 +5780,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "2911958242d778482665bf8d4f3e539a15e7f67e98ad7d1920cd9a24f57e6704",
-        "htmlBytes": 21273,
+        "htmlSha256": "0d95818eb2854d3bea13230959a2de97789b9741ce065c679f25c3e63724bfdd",
+        "htmlBytes": 21928,
         "frozen": {
           "id": "solarized",
           "version": 1,
@@ -5819,7 +5819,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "solarized",
@@ -5895,8 +5895,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "48978a769fab8367d94f41738a61803247078f1597553ea1b42c231b4696cde1",
-        "htmlBytes": 19674,
+        "htmlSha256": "e0ee8b1a2b86147f00e8c85a4721147cedeb303306b2ff9145326fd1dc387033",
+        "htmlBytes": 20249,
         "frozen": {
           "id": "solarized",
           "version": 1,
@@ -5934,7 +5934,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "solarized"
@@ -5999,8 +5999,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "31ee5913d5e6f8db29b9413954ff09c4018819784a6171118787719db2d2d2fd",
-        "htmlBytes": 19671,
+        "htmlSha256": "4d1c663376fabc4f6b7c48fef1d01051fbda9625d232cc0c621fc1413c63a1b3",
+        "htmlBytes": 20246,
         "frozen": {
           "id": "solarized",
           "version": 1,
@@ -6038,7 +6038,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "solarized"
@@ -6103,8 +6103,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "2affabf52d4480d213de7b3e25fe9bc8cf1dd935d62e19ba805e623ba39fa3eb",
-        "htmlBytes": 19692,
+        "htmlSha256": "4f4306d9b6ce354e3a4c6083aec4065cab02a2aa8501d09c7fc2305d12291a2e",
+        "htmlBytes": 20267,
         "frozen": {
           "id": "solarized-light",
           "version": 1,
@@ -6142,7 +6142,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "solarized-light"
@@ -6207,8 +6207,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "2affabf52d4480d213de7b3e25fe9bc8cf1dd935d62e19ba805e623ba39fa3eb",
-        "htmlBytes": 19692,
+        "htmlSha256": "4f4306d9b6ce354e3a4c6083aec4065cab02a2aa8501d09c7fc2305d12291a2e",
+        "htmlBytes": 20267,
         "frozen": {
           "id": "solarized-light",
           "version": 1,
@@ -6246,7 +6246,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "solarized-light"
@@ -6311,8 +6311,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "2affabf52d4480d213de7b3e25fe9bc8cf1dd935d62e19ba805e623ba39fa3eb",
-        "htmlBytes": 19692,
+        "htmlSha256": "4f4306d9b6ce354e3a4c6083aec4065cab02a2aa8501d09c7fc2305d12291a2e",
+        "htmlBytes": 20267,
         "frozen": {
           "id": "solarized-light",
           "version": 1,
@@ -6350,7 +6350,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "solarized-light"
@@ -6415,8 +6415,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "050bd6a427168a2e324c446f445df768ad147f33e55e093d524306f86587945f",
-        "htmlBytes": 19689,
+        "htmlSha256": "d97fdcd130b505a62360ea4dd417f1060f82f56bc6205c58a4443cea14985a68",
+        "htmlBytes": 20264,
         "frozen": {
           "id": "solarized-light",
           "version": 1,
@@ -6454,7 +6454,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "solarized-light"
@@ -6519,8 +6519,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "ed3f7eb7f8d499a78bf02c9ebc031be034c2d7e905840b527f7f123cf947ff10",
-        "htmlBytes": 19706,
+        "htmlSha256": "e03bfbc09757ed8965ae2dea4db6a5c525a8af7f108591d0b585c348306ccfd3",
+        "htmlBytes": 20281,
         "frozen": {
           "id": "tokyo-night",
           "version": 1,
@@ -6558,7 +6558,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "tokyo-night"
@@ -6634,8 +6634,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "a8790bd963adb0fd3b6bcd68e3538be0caa1da72c37b7d854655cb3e588e98cc",
-        "htmlBytes": 21348,
+        "htmlSha256": "051b9d52533db6a7ade15f2fb370014e006f9e70e7c624af65546692640aee31",
+        "htmlBytes": 22003,
         "frozen": {
           "id": "tokyo-night",
           "version": 1,
@@ -6673,7 +6673,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "tokyo-night",
@@ -6749,8 +6749,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "c3a1f939ae4d8a2a7e70c8a21626f73c6f8ea2499d0338a4e9c27470a54d67e4",
-        "htmlBytes": 19709,
+        "htmlSha256": "29678611a454bdf0df171fa34082e3f30b80cbb6c40550d634519a3615274c70",
+        "htmlBytes": 20284,
         "frozen": {
           "id": "tokyo-night",
           "version": 1,
@@ -6788,7 +6788,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "tokyo-night"
@@ -6853,8 +6853,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "ed3f7eb7f8d499a78bf02c9ebc031be034c2d7e905840b527f7f123cf947ff10",
-        "htmlBytes": 19706,
+        "htmlSha256": "e03bfbc09757ed8965ae2dea4db6a5c525a8af7f108591d0b585c348306ccfd3",
+        "htmlBytes": 20281,
         "frozen": {
           "id": "tokyo-night",
           "version": 1,
@@ -6892,7 +6892,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "tokyo-night"
@@ -6957,8 +6957,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "f96576684c53cfbd0acd866378a85370ef2bf29b35a824a56218ee85045855dc",
-        "htmlBytes": 19600,
+        "htmlSha256": "4b8ed18454af9165d9478c44e178a2300aa0c0108364aa793a2b18828925f128",
+        "htmlBytes": 20175,
         "frozen": {
           "id": "warm-editorial",
           "version": 1,
@@ -6996,7 +6996,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "warm-editorial"
@@ -7072,8 +7072,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "417aa6d09deba1efd42fa9f241914a214b85cb5f6a0a6e505e53963c192891f5",
-        "htmlBytes": 21239,
+        "htmlSha256": "9b5bd9ac12ea3a2cfdfc7036dc75ca9d9908e747376b42d99b3b991af5303098",
+        "htmlBytes": 21894,
         "frozen": {
           "id": "warm-editorial",
           "version": 1,
@@ -7111,7 +7111,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "warm-editorial",
@@ -7187,8 +7187,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "f96576684c53cfbd0acd866378a85370ef2bf29b35a824a56218ee85045855dc",
-        "htmlBytes": 19600,
+        "htmlSha256": "4b8ed18454af9165d9478c44e178a2300aa0c0108364aa793a2b18828925f128",
+        "htmlBytes": 20175,
         "frozen": {
           "id": "warm-editorial",
           "version": 1,
@@ -7226,7 +7226,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "warm-editorial"
@@ -7291,8 +7291,8 @@
     {
       "engine": "ui",
       "expected": {
-        "htmlSha256": "0cb02d18e132c7038a2e421ce3aa7ede9392cdbfbaf9991d3c722e38f47afde5",
-        "htmlBytes": 19597,
+        "htmlSha256": "83176ffcc55d2b9f0a2f8303187d7b7827a1b14d7a6d11832c8b62fe39244f90",
+        "htmlBytes": 20172,
         "frozen": {
           "id": "warm-editorial",
           "version": 1,
@@ -7330,7 +7330,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 5,
           "documentType": "document",
           "selection": "warm-editorial"
@@ -7408,8 +7408,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "53548792d20e922e931c06bcb6c59b089f0f49ae4f3ae3df48da10a843c2cf11",
-        "htmlBytes": 18774,
+        "htmlSha256": "afd318e8d9dd879ff8629355fb7756cce886f2d0fc5d511f0e87db7a61635fce",
+        "htmlBytes": 19433,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -7447,7 +7447,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "press",
@@ -7538,8 +7538,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "53548792d20e922e931c06bcb6c59b089f0f49ae4f3ae3df48da10a843c2cf11",
-        "htmlBytes": 18774,
+        "htmlSha256": "afd318e8d9dd879ff8629355fb7756cce886f2d0fc5d511f0e87db7a61635fce",
+        "htmlBytes": 19433,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -7577,7 +7577,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "press",
@@ -7657,8 +7657,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "cae0ff03a9586c8b891219fd25e6d2ca71b006dd090f01afa78a9d6580a275fd",
-        "htmlBytes": 17135,
+        "htmlSha256": "35b70cb062b6d17aa385fe8ef08fade3ab74ef052d5439334b15259e94e15a9d",
+        "htmlBytes": 17714,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -7696,7 +7696,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "press",
@@ -7765,8 +7765,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "fe1eafba4103d79d747a5ccb4cdc0d19ba8e1bfa9e3b911f932091f9ac1ed9e3",
-        "htmlBytes": 17132,
+        "htmlSha256": "214f42dc9772fdca789b4c2f8885bca8bf13f6ac04ca9402433b28921f9e1594",
+        "htmlBytes": 17711,
         "frozen": {
           "id": "press",
           "version": 1,
@@ -7804,7 +7804,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "press",
@@ -7882,8 +7882,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "5f156e9ac07c2fb6e144d91db9125862ad3a229726335f0b40f8be0f346fc763",
-        "htmlBytes": 18798,
+        "htmlSha256": "c7f0967cf917fda76d80aa0cfb474022b198079f2be8eafd70b2775e1d4642d0",
+        "htmlBytes": 19457,
         "frozen": {
           "id": "catppuccin",
           "version": 1,
@@ -7921,7 +7921,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "catppuccin",
@@ -8008,8 +8008,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "5f156e9ac07c2fb6e144d91db9125862ad3a229726335f0b40f8be0f346fc763",
-        "htmlBytes": 18798,
+        "htmlSha256": "c7f0967cf917fda76d80aa0cfb474022b198079f2be8eafd70b2775e1d4642d0",
+        "htmlBytes": 19457,
         "frozen": {
           "id": "catppuccin",
           "version": 1,
@@ -8047,7 +8047,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "catppuccin",
@@ -8123,8 +8123,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "0acb11ebb6168f7d337227e09b20ee978a1aed72adc97d4be46c5d707d921983",
-        "htmlBytes": 17159,
+        "htmlSha256": "aca504f75e3cbc73cbe14c8121e78719b99f4af4bb70285265f8df90eb8d7e8c",
+        "htmlBytes": 17738,
         "frozen": {
           "id": "catppuccin",
           "version": 1,
@@ -8162,7 +8162,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "catppuccin"
@@ -8227,8 +8227,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "c20b3c1ac273ff508b5b29dcaf911cc938ab16d4cd99b0a3215a847e345de572",
-        "htmlBytes": 17156,
+        "htmlSha256": "b543fa46cae21b5cbb6b41a4ae1af6302ca302221259fc475b13ccd04ba6937e",
+        "htmlBytes": 17735,
         "frozen": {
           "id": "catppuccin",
           "version": 1,
@@ -8266,7 +8266,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "catppuccin"
@@ -8331,8 +8331,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "da50290d15f34c9070d1c4ee86dac24f16cbcb2c016542191de369393d6b999e",
-        "htmlBytes": 17047,
+        "htmlSha256": "7a9c2c1549dc5a943f172ed1d9f112ac4caa63980503c6907b0243d7a3443919",
+        "htmlBytes": 17544,
         "frozen": {
           "id": "catppuccin-latte",
           "version": 1,
@@ -8370,7 +8370,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "catppuccin-latte"
@@ -8435,8 +8435,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "da50290d15f34c9070d1c4ee86dac24f16cbcb2c016542191de369393d6b999e",
-        "htmlBytes": 17047,
+        "htmlSha256": "7a9c2c1549dc5a943f172ed1d9f112ac4caa63980503c6907b0243d7a3443919",
+        "htmlBytes": 17544,
         "frozen": {
           "id": "catppuccin-latte",
           "version": 1,
@@ -8474,7 +8474,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "catppuccin-latte"
@@ -8539,8 +8539,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "da50290d15f34c9070d1c4ee86dac24f16cbcb2c016542191de369393d6b999e",
-        "htmlBytes": 17047,
+        "htmlSha256": "7a9c2c1549dc5a943f172ed1d9f112ac4caa63980503c6907b0243d7a3443919",
+        "htmlBytes": 17544,
         "frozen": {
           "id": "catppuccin-latte",
           "version": 1,
@@ -8578,7 +8578,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "catppuccin-latte"
@@ -8643,8 +8643,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "50215ae76a7a44e0418387dac3a971dd3cf394276458f4b7c41f67899c7fd162",
-        "htmlBytes": 17174,
+        "htmlSha256": "547865c949046b356f1fcc45bae7a3320e48726dac443e608f614114c8c8c1eb",
+        "htmlBytes": 17753,
         "frozen": {
           "id": "catppuccin-latte",
           "version": 1,
@@ -8682,7 +8682,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "catppuccin-latte"
@@ -8747,8 +8747,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "e5c58fa4014a9d5fb1f418dad1432f0854c0d0974136175d3f06c8d312f1a637",
-        "htmlBytes": 17017,
+        "htmlSha256": "75404f9f56d9f28e43fafeff0a15b4d9eb437f71a53f1740e21e892a687169c9",
+        "htmlBytes": 17514,
         "frozen": {
           "id": "dracula",
           "version": 1,
@@ -8786,7 +8786,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "dracula"
@@ -8862,8 +8862,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "4a6606918809f1f009a90ebd9d0abe8038f54815a9c22804e3e56398c46e7a75",
-        "htmlBytes": 18789,
+        "htmlSha256": "cd7a2469833f89719b508bc4bf3afa03a602d64d291b326110386a088d33a741",
+        "htmlBytes": 19448,
         "frozen": {
           "id": "dracula",
           "version": 1,
@@ -8901,7 +8901,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "dracula",
@@ -8977,8 +8977,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "5ef965d6013fbc3093ea0c129bfe61c338611fb30606a8b5f3f7d6cd3e81e3bf",
-        "htmlBytes": 17150,
+        "htmlSha256": "aa5081e0f1f0c713b4b1efc0b2761e389df1b20e03d699ce41ec44bf67d07f60",
+        "htmlBytes": 17729,
         "frozen": {
           "id": "dracula",
           "version": 1,
@@ -9016,7 +9016,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "dracula"
@@ -9081,8 +9081,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "e5c58fa4014a9d5fb1f418dad1432f0854c0d0974136175d3f06c8d312f1a637",
-        "htmlBytes": 17017,
+        "htmlSha256": "75404f9f56d9f28e43fafeff0a15b4d9eb437f71a53f1740e21e892a687169c9",
+        "htmlBytes": 17514,
         "frozen": {
           "id": "dracula",
           "version": 1,
@@ -9120,7 +9120,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "dracula"
@@ -9196,8 +9196,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "ec9b9007fe0b2b329fb3e5ae83f17bfe0af496c8a19650a010f402bead32d2dc",
-        "htmlBytes": 18788,
+        "htmlSha256": "5ea6379ffc7127ad323a51f3aa89d41c8453421a58a83d930c5cf3efadcdd874",
+        "htmlBytes": 19447,
         "frozen": {
           "id": "flexoki",
           "version": 1,
@@ -9235,7 +9235,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "flexoki",
@@ -9322,8 +9322,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "ec9b9007fe0b2b329fb3e5ae83f17bfe0af496c8a19650a010f402bead32d2dc",
-        "htmlBytes": 18788,
+        "htmlSha256": "5ea6379ffc7127ad323a51f3aa89d41c8453421a58a83d930c5cf3efadcdd874",
+        "htmlBytes": 19447,
         "frozen": {
           "id": "flexoki",
           "version": 1,
@@ -9361,7 +9361,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "flexoki",
@@ -9437,8 +9437,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "7bce8377d7a134f56795928809d33c521b835c3e544840f45fc558fb729baaca",
-        "htmlBytes": 17149,
+        "htmlSha256": "cfd2baf0f1fa1b93742d066f585376ddea06e33dc9f64716445295b4b70dc167",
+        "htmlBytes": 17728,
         "frozen": {
           "id": "flexoki",
           "version": 1,
@@ -9476,7 +9476,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "flexoki"
@@ -9541,8 +9541,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "f2c774c2224a6786714b370bc024ce414e251e65a644fde4cb78f0b4e8bc37a2",
-        "htmlBytes": 17146,
+        "htmlSha256": "fd00cf44934f26a60d6516be594ebb357ce420362fa99bcf39e6a45444e7ce68",
+        "htmlBytes": 17725,
         "frozen": {
           "id": "flexoki",
           "version": 1,
@@ -9580,7 +9580,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "flexoki"
@@ -9645,8 +9645,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "298ea9916fe4a16e41053861191cb1ec4d4a19cb6ceea30c6f6f019866202ebf",
-        "htmlBytes": 17037,
+        "htmlSha256": "15272bb1ccb7f79dc452d3f32650af432facc109770a729714eabe8662f6888d",
+        "htmlBytes": 17534,
         "frozen": {
           "id": "flexoki-light",
           "version": 1,
@@ -9684,7 +9684,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "flexoki-light"
@@ -9749,8 +9749,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "298ea9916fe4a16e41053861191cb1ec4d4a19cb6ceea30c6f6f019866202ebf",
-        "htmlBytes": 17037,
+        "htmlSha256": "15272bb1ccb7f79dc452d3f32650af432facc109770a729714eabe8662f6888d",
+        "htmlBytes": 17534,
         "frozen": {
           "id": "flexoki-light",
           "version": 1,
@@ -9788,7 +9788,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "flexoki-light"
@@ -9853,8 +9853,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "298ea9916fe4a16e41053861191cb1ec4d4a19cb6ceea30c6f6f019866202ebf",
-        "htmlBytes": 17037,
+        "htmlSha256": "15272bb1ccb7f79dc452d3f32650af432facc109770a729714eabe8662f6888d",
+        "htmlBytes": 17534,
         "frozen": {
           "id": "flexoki-light",
           "version": 1,
@@ -9892,7 +9892,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "flexoki-light"
@@ -9957,8 +9957,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "d8b8fc8f2823a0cec84b1b5ad3f42dd092067bf557cc7d0b209841064e16bd5b",
-        "htmlBytes": 17164,
+        "htmlSha256": "e07ee5d63b9b218cbe007b90a0641e7cca28755a9ae7f02aeb26172a58fac810",
+        "htmlBytes": 17743,
         "frozen": {
           "id": "flexoki-light",
           "version": 1,
@@ -9996,7 +9996,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "flexoki-light"
@@ -10072,8 +10072,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "93ad6a46ccfee5f847d381e3b77c88ae8d90a349d9dc129618d83d45220ca0bf",
-        "htmlBytes": 18702,
+        "htmlSha256": "94e45d866a43c9fa386adc85d35de1ad5b07aeedf2da7fd92516c01a4c8b39e0",
+        "htmlBytes": 19361,
         "frozen": {
           "id": "graphite",
           "version": 1,
@@ -10111,7 +10111,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "graphite",
@@ -10198,8 +10198,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "93ad6a46ccfee5f847d381e3b77c88ae8d90a349d9dc129618d83d45220ca0bf",
-        "htmlBytes": 18702,
+        "htmlSha256": "94e45d866a43c9fa386adc85d35de1ad5b07aeedf2da7fd92516c01a4c8b39e0",
+        "htmlBytes": 19361,
         "frozen": {
           "id": "graphite",
           "version": 1,
@@ -10237,7 +10237,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "graphite",
@@ -10313,8 +10313,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "d7cae4a0780a7faa5351f694f565faa5a6f6f50115fc60f9e348eade736eb7b9",
-        "htmlBytes": 17063,
+        "htmlSha256": "9eed1ab3045e468f7e9336f6c02331e9421b0d191eef6f026c0178e5e0d622a8",
+        "htmlBytes": 17642,
         "frozen": {
           "id": "graphite",
           "version": 1,
@@ -10352,7 +10352,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "graphite"
@@ -10417,8 +10417,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "93d9a4f6c186953220bf210d38c8210f6a34778a7949fb8cf7b4091d06f347b1",
-        "htmlBytes": 17060,
+        "htmlSha256": "7fb5e3a6b249b8825a57377bf74359249b3e76275bbe36a3d392cc6a3373d0e4",
+        "htmlBytes": 17639,
         "frozen": {
           "id": "graphite",
           "version": 1,
@@ -10456,7 +10456,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "graphite"
@@ -10532,8 +10532,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "1ed8afa4c75b677d5d1914391880d95c9d61f0dbd7956cc5aa692fdaa20b6b72",
-        "htmlBytes": 18792,
+        "htmlSha256": "242cec72ac0abd4bb176ae61cf04396e123a8a006809b0b7587db7f623ef98f1",
+        "htmlBytes": 19451,
         "frozen": {
           "id": "gruvbox",
           "version": 1,
@@ -10571,7 +10571,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "gruvbox",
@@ -10658,8 +10658,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "1ed8afa4c75b677d5d1914391880d95c9d61f0dbd7956cc5aa692fdaa20b6b72",
-        "htmlBytes": 18792,
+        "htmlSha256": "242cec72ac0abd4bb176ae61cf04396e123a8a006809b0b7587db7f623ef98f1",
+        "htmlBytes": 19451,
         "frozen": {
           "id": "gruvbox",
           "version": 1,
@@ -10697,7 +10697,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "gruvbox",
@@ -10773,8 +10773,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "67f404a1153b8e99341ea9ae8611e8629b00ec8244554b97e161ba82719cb5f6",
-        "htmlBytes": 17153,
+        "htmlSha256": "430bba0bcd5025c06c292d62cceedd7a0562c4cf8c76659efe79a1b312260700",
+        "htmlBytes": 17732,
         "frozen": {
           "id": "gruvbox",
           "version": 1,
@@ -10812,7 +10812,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "gruvbox"
@@ -10877,8 +10877,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "0ab83936b4be016a3114346f8ac017fd905390962d09856ec09a1e94deafa6ff",
-        "htmlBytes": 17150,
+        "htmlSha256": "dafa9ce301300d9dc32fb62e79a333743430009332f82410c8e6ba6d0891045a",
+        "htmlBytes": 17729,
         "frozen": {
           "id": "gruvbox",
           "version": 1,
@@ -10916,7 +10916,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "gruvbox"
@@ -10981,8 +10981,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "de6de6aa40afec9639df7652ac0803c4774920c79e09ff1226527b21bf97c199",
-        "htmlBytes": 17041,
+        "htmlSha256": "69d9f95e629b5f464234dbf8f3a5ac28c78a272250c42b91703095d118ebf993",
+        "htmlBytes": 17538,
         "frozen": {
           "id": "gruvbox-light",
           "version": 1,
@@ -11020,7 +11020,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "gruvbox-light"
@@ -11085,8 +11085,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "de6de6aa40afec9639df7652ac0803c4774920c79e09ff1226527b21bf97c199",
-        "htmlBytes": 17041,
+        "htmlSha256": "69d9f95e629b5f464234dbf8f3a5ac28c78a272250c42b91703095d118ebf993",
+        "htmlBytes": 17538,
         "frozen": {
           "id": "gruvbox-light",
           "version": 1,
@@ -11124,7 +11124,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "gruvbox-light"
@@ -11189,8 +11189,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "de6de6aa40afec9639df7652ac0803c4774920c79e09ff1226527b21bf97c199",
-        "htmlBytes": 17041,
+        "htmlSha256": "69d9f95e629b5f464234dbf8f3a5ac28c78a272250c42b91703095d118ebf993",
+        "htmlBytes": 17538,
         "frozen": {
           "id": "gruvbox-light",
           "version": 1,
@@ -11228,7 +11228,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "gruvbox-light"
@@ -11293,8 +11293,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "4747595248b7c3eb9820ad004952af22a242a19e3daee1fe950f57c164bb69f9",
-        "htmlBytes": 17168,
+        "htmlSha256": "8ffa2b368fd0f51763c97dfebeece18570ac5f8559917b1bb04c6d2896caf3a5",
+        "htmlBytes": 17747,
         "frozen": {
           "id": "gruvbox-light",
           "version": 1,
@@ -11332,7 +11332,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "gruvbox-light"
@@ -11397,8 +11397,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "5d0d01194f69cccf8bafa102bed1052e08e1f48f2dafbd36c3055122c5ed8ccd",
-        "htmlBytes": 17005,
+        "htmlSha256": "9eb004ba012c43b63186b2d54cec33af4ddc301590c97a2677159de05a759113",
+        "htmlBytes": 17502,
         "frozen": {
           "id": "nord",
           "version": 1,
@@ -11436,7 +11436,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "nord"
@@ -11512,8 +11512,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "786e927190c860f1012ebd239d941d1b0c493b84f8b1cb6e39ad7d511f2cb5e0",
-        "htmlBytes": 18777,
+        "htmlSha256": "23fe08155b77557690b0d23b870647f248830894114b8dada0f68a5268f63d59",
+        "htmlBytes": 19436,
         "frozen": {
           "id": "nord",
           "version": 1,
@@ -11551,7 +11551,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "nord",
@@ -11627,8 +11627,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "4e7ed99faf891f5aab2801dcf76aabf1e88300817ea30ed3ca9109b906f503dc",
-        "htmlBytes": 17138,
+        "htmlSha256": "8f0b9b9894cbef4ea771ec9fb67e7b454ec7bd461e33713afd0cf0af022ffc4e",
+        "htmlBytes": 17717,
         "frozen": {
           "id": "nord",
           "version": 1,
@@ -11666,7 +11666,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "nord"
@@ -11731,8 +11731,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "5d0d01194f69cccf8bafa102bed1052e08e1f48f2dafbd36c3055122c5ed8ccd",
-        "htmlBytes": 17005,
+        "htmlSha256": "9eb004ba012c43b63186b2d54cec33af4ddc301590c97a2677159de05a759113",
+        "htmlBytes": 17502,
         "frozen": {
           "id": "nord",
           "version": 1,
@@ -11770,7 +11770,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "nord"
@@ -11850,8 +11850,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "b9794314c6f7acc08b550f035f6eb7ebb0c9d7b8b52d43b0eeda531f9a1fe55d",
-        "htmlBytes": 18898,
+        "htmlSha256": "d1d272b38f5736fc0699f7746aa5d035c764b1b17c345417e3ddecb132ed2c18",
+        "htmlBytes": 19557,
         "frozen": {
           "id": "radix-sand",
           "version": 1,
@@ -11893,7 +11893,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "radix-sand",
@@ -11984,8 +11984,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "b9794314c6f7acc08b550f035f6eb7ebb0c9d7b8b52d43b0eeda531f9a1fe55d",
-        "htmlBytes": 18898,
+        "htmlSha256": "d1d272b38f5736fc0699f7746aa5d035c764b1b17c345417e3ddecb132ed2c18",
+        "htmlBytes": 19557,
         "frozen": {
           "id": "radix-sand",
           "version": 1,
@@ -12027,7 +12027,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "radix-sand",
@@ -12107,8 +12107,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "671cb8a1d00b585cacd9913ccc44784252c28625486a9e889fb7e44ab0d8c4af",
-        "htmlBytes": 17259,
+        "htmlSha256": "76d45ce2dc974f4f1b7dff756a59ceabe580ec011403d9e0f0fb06360a568ea2",
+        "htmlBytes": 17838,
         "frozen": {
           "id": "radix-sand",
           "version": 1,
@@ -12150,7 +12150,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "radix-sand"
@@ -12219,8 +12219,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "5a50dc25e6bb4a439b0488680f27f2a05f55a9a68836a24fa58239ac1345821f",
-        "htmlBytes": 17256,
+        "htmlSha256": "acfd9148e2a7fdf5fff64ba90cebc0412e673453ae03f3ca320ec342097bcd9d",
+        "htmlBytes": 17835,
         "frozen": {
           "id": "radix-sand",
           "version": 1,
@@ -12262,7 +12262,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "radix-sand"
@@ -12338,8 +12338,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "bd4a225495fcbac6d3f0ec28a20b38a8358bfdb442ef415a0ce48f4c3edd8770",
-        "htmlBytes": 18755,
+        "htmlSha256": "e331d81808594ffe0db4e58454c8b14b86afbcf79e5f241ffa4c946fa53ddd35",
+        "htmlBytes": 19414,
         "frozen": {
           "id": "solarized",
           "version": 1,
@@ -12377,7 +12377,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "solarized",
@@ -12464,8 +12464,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "bd4a225495fcbac6d3f0ec28a20b38a8358bfdb442ef415a0ce48f4c3edd8770",
-        "htmlBytes": 18755,
+        "htmlSha256": "e331d81808594ffe0db4e58454c8b14b86afbcf79e5f241ffa4c946fa53ddd35",
+        "htmlBytes": 19414,
         "frozen": {
           "id": "solarized",
           "version": 1,
@@ -12503,7 +12503,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "solarized",
@@ -12579,8 +12579,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "1a7908b5a2bac675a3faab95f73cc19badb2c872433d390d5f44fa983a35f188",
-        "htmlBytes": 17156,
+        "htmlSha256": "518df62565adb017caf9c2dbf050685224be4d89b34b51deb086ac9d24cbffb0",
+        "htmlBytes": 17735,
         "frozen": {
           "id": "solarized",
           "version": 1,
@@ -12618,7 +12618,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "solarized"
@@ -12683,8 +12683,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "c8a13244c89aa8d376ba8d9c470db0089d537fc4dfe61798d964b12a77899e66",
-        "htmlBytes": 17153,
+        "htmlSha256": "eb42c36ea41d627d123bb463932e06a615efc18ccc71e5f4044391af58026bb4",
+        "htmlBytes": 17732,
         "frozen": {
           "id": "solarized",
           "version": 1,
@@ -12722,7 +12722,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "solarized"
@@ -12787,8 +12787,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "767ad8b121be710b809d18f232724988a374db605b7ce1dc5c2fa436f6af7c24",
-        "htmlBytes": 17044,
+        "htmlSha256": "994edd1198184e5fd716eec4c430268b2c4963700471c1e1e00d137ea085ea02",
+        "htmlBytes": 17541,
         "frozen": {
           "id": "solarized-light",
           "version": 1,
@@ -12826,7 +12826,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "solarized-light"
@@ -12891,8 +12891,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "767ad8b121be710b809d18f232724988a374db605b7ce1dc5c2fa436f6af7c24",
-        "htmlBytes": 17044,
+        "htmlSha256": "994edd1198184e5fd716eec4c430268b2c4963700471c1e1e00d137ea085ea02",
+        "htmlBytes": 17541,
         "frozen": {
           "id": "solarized-light",
           "version": 1,
@@ -12930,7 +12930,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "solarized-light"
@@ -12995,8 +12995,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "767ad8b121be710b809d18f232724988a374db605b7ce1dc5c2fa436f6af7c24",
-        "htmlBytes": 17044,
+        "htmlSha256": "994edd1198184e5fd716eec4c430268b2c4963700471c1e1e00d137ea085ea02",
+        "htmlBytes": 17541,
         "frozen": {
           "id": "solarized-light",
           "version": 1,
@@ -13034,7 +13034,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "solarized-light"
@@ -13099,8 +13099,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "b29642cd074e25dbfa00494ac373119b262bab17422c5ad04a1cfb1d12fba62f",
-        "htmlBytes": 17171,
+        "htmlSha256": "38f8146e1cbe115fec895dee2973b3f30eca50dce60f30b8c2a7d8032de9861c",
+        "htmlBytes": 17750,
         "frozen": {
           "id": "solarized-light",
           "version": 1,
@@ -13138,7 +13138,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "solarized-light"
@@ -13203,8 +13203,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "adf2196467a1ed177a34c0f594fb3c87929fb0ffa56178bdaf2d160a2848e48a",
-        "htmlBytes": 17058,
+        "htmlSha256": "b74ad03e40f66428e1b4515d569c5b1282f34ed42ea09b4e49e2176940c4318c",
+        "htmlBytes": 17555,
         "frozen": {
           "id": "tokyo-night",
           "version": 1,
@@ -13242,7 +13242,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "tokyo-night"
@@ -13318,8 +13318,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "4d17ad68fd3b81622b326b91b22c30dffed36390a6944752832a47034608cfeb",
-        "htmlBytes": 18830,
+        "htmlSha256": "b4be4edbdb07b81679dd6c8f35a36f26b024d42336a474d6e5620d2d1feb57f9",
+        "htmlBytes": 19489,
         "frozen": {
           "id": "tokyo-night",
           "version": 1,
@@ -13357,7 +13357,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "tokyo-night",
@@ -13433,8 +13433,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "9c0b4b7caed940d73e0039a5ee5662fdbc1067ea5e83b5ac78f9146d954bc438",
-        "htmlBytes": 17191,
+        "htmlSha256": "9a2b462f5f6c96585a27ef544e34b4d3d8adb924ab073bbe5b8f20e98454771b",
+        "htmlBytes": 17770,
         "frozen": {
           "id": "tokyo-night",
           "version": 1,
@@ -13472,7 +13472,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "tokyo-night"
@@ -13537,8 +13537,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "adf2196467a1ed177a34c0f594fb3c87929fb0ffa56178bdaf2d160a2848e48a",
-        "htmlBytes": 17058,
+        "htmlSha256": "b74ad03e40f66428e1b4515d569c5b1282f34ed42ea09b4e49e2176940c4318c",
+        "htmlBytes": 17555,
         "frozen": {
           "id": "tokyo-night",
           "version": 1,
@@ -13576,7 +13576,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "tokyo-night"
@@ -13641,8 +13641,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "2d6c250546567fe6e3f7b306379a62a70b6d203215a370e7d84a5cdfd47eab06",
-        "htmlBytes": 16951,
+        "htmlSha256": "ce9659f873b111c8ba130a955d0aedefad533d2a93f519a95aa67e2afbc5d1b7",
+        "htmlBytes": 17448,
         "frozen": {
           "id": "warm-editorial",
           "version": 1,
@@ -13680,7 +13680,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "warm-editorial"
@@ -13756,8 +13756,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "88f254ff4666951e47f2eb8009efafd030d5ba4ac962e30af0427fbf5149519e",
-        "htmlBytes": 18721,
+        "htmlSha256": "69893b850754e6a138ab2f8a4cc406a2573eeb9cf2be370817f2fd8d82ce213b",
+        "htmlBytes": 19380,
         "frozen": {
           "id": "warm-editorial",
           "version": 1,
@@ -13795,7 +13795,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "warm-editorial",
@@ -13871,8 +13871,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "2d6c250546567fe6e3f7b306379a62a70b6d203215a370e7d84a5cdfd47eab06",
-        "htmlBytes": 16951,
+        "htmlSha256": "ce9659f873b111c8ba130a955d0aedefad533d2a93f519a95aa67e2afbc5d1b7",
+        "htmlBytes": 17448,
         "frozen": {
           "id": "warm-editorial",
           "version": 1,
@@ -13910,7 +13910,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "warm-editorial"
@@ -13975,8 +13975,8 @@
     {
       "engine": "legacy",
       "expected": {
-        "htmlSha256": "393d2e965b8ee761c7273d537b9ed2d6e99df62f12662cb9fb44790b6beffd00",
-        "htmlBytes": 17079,
+        "htmlSha256": "39e81e82e440e3690d1a230bb0f9196c9d709e117cec0dddf2eb7b5cdb4d34d9",
+        "htmlBytes": 17658,
         "frozen": {
           "id": "warm-editorial",
           "version": 1,
@@ -14014,7 +14014,7 @@
           },
           "layout": "brief",
           "layoutVersion": 2,
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "rendererVersion": 4,
           "documentType": "document",
           "selection": "warm-editorial"

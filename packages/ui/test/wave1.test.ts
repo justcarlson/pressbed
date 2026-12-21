@@ -133,6 +133,8 @@ describe("lint generated CSS skipping", () => {
             { code: "ui-breakpoint", line: 4 },
             { code: "ui-nowrap-ellipsis", line: 4 },
             { code: "ui-chart-unlinked", line: 7 },
+            { code: "ui-chart-no-label", line: 7 },
+            { code: "ui-chart-unscaled", line: 7 },
           ],
           name,
         );
@@ -164,6 +166,8 @@ describe("lint generated CSS skipping", () => {
           { code: "ui-breakpoint", line: 4 },
           { code: "ui-nowrap-ellipsis", line: 4 },
           { code: "ui-chart-unlinked", line: 8 },
+          { code: "ui-chart-no-label", line: 8 },
+          { code: "ui-chart-unscaled", line: 8 },
         ],
       );
     }),

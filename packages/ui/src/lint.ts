@@ -284,7 +284,7 @@ const checkCharts = (text: string, issues: Array<LintIssue>): void => {
     const start = lower.lastIndexOf("<figure", from);
     const end = lower.indexOf("</figure", to);
     const figure =
-      start > lower.lastIndexOf("</figure", from) && end > to ? scrubbed.slice(start, end) : "";
+      start > lower.lastIndexOf("</figure", from) && end >= to ? scrubbed.slice(start, end) : "";
     const explicit = /^<figure\b[^>]*data-slot\s*=\s*["']?(?:chart|viz)\b/iu.test(figure);
     const count = countMatches(SHAPE_RE, body);
     if (!explicit && (count < 3 || !CHARTISH_RE.test(attrs + body))) continue;

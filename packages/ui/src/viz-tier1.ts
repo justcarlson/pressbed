@@ -5,7 +5,7 @@
  * companion table inside the canonical `<figure data-slot="viz">` contract. Colors come from the
  * pack's `--viz-1..8` aliases and `--primary`, with optional editorial dither pattern fills.
  */
-import { niceScale, tickText } from "./viz/scale.ts";
+import { axisTicks, niceScale, tickText } from "./viz/scale.ts";
 import { Schema } from "effect";
 import { DitherStyleSchema, ditherDataAttrs, svgDitherPattern } from "./dither.ts";
 import type { DitherStyle } from "./dither.ts";
@@ -178,10 +178,11 @@ const horizontal = (
   });
   if (!rows.length) bottom = 58;
   const patterns: string[] = [];
+  const axisLabels = axisTicks(ticks, options.unit ?? "");
   const grid = ticks
     .map(
-      (t) =>
-        `<line data-viz-grid x1="${x(t)}" x2="${x(t)}" y1="25" y2="${bottom}" stroke="var(--viz-grid)"/><text data-viz-tick x="${x(t)}" y="${bottom + 17}" text-anchor="middle" font-size="12" fill="var(--viz-label)">${tickText(t)}</text>`,
+      (t, i) =>
+        `<line data-viz-grid x1="${x(t)}" x2="${x(t)}" y1="25" y2="${bottom}" stroke="var(--viz-grid)"/><text data-viz-tick x="${x(t)}" y="${bottom + 17}" text-anchor="middle" font-size="12" fill="var(--viz-label)">${axisLabels.labels[i]}</text>`,
     )
     .join("");
   const marks = rows
@@ -256,7 +257,7 @@ const horizontal = (
     figureOpen(options.id) +
     captionMarkup(options.id, options.title, options.caption) +
     svgOpen(options.id, options.title, 300, bottom + 44) +
-    `<defs>${patterns.join("")}</defs>${grid}<line data-viz-axis x1="${base}" x2="${base}" y1="25" y2="${bottom}" stroke="var(--viz-axis)"/>${lines}${marks || '<text x="24" y="20" fill="currentColor">No data</text>'}<text data-viz-axis-label x="150" y="${bottom + 36}" text-anchor="middle" font-size="12" fill="var(--viz-label)">${htmlEscape(options.unit ?? "")}</text></svg>` +
+    `<defs>${patterns.join("")}</defs>${grid}<line data-viz-axis x1="${base}" x2="${base}" y1="25" y2="${bottom}" stroke="var(--viz-axis)"/>${lines}${marks || '<text x="24" y="20" fill="currentColor">No data</text>'}<text data-viz-axis-label x="150" y="${bottom + 36}" text-anchor="middle" font-size="12" fill="var(--viz-label)">${htmlEscape(axisLabels.title)}</text></svg>` +
     (notes ? `<div data-viz-legend>${notes}</div>` : "") +
     baseline +
     companionTable(

@@ -13,7 +13,7 @@ import {
   renderMeteredComparison,
 } from "../src/viz-tier1.ts";
 import { renderPlotFigure } from "../src/viz/plot-adapter.ts";
-import { niceScale } from "../src/viz/scale.ts";
+import { axisTicks, niceScale, tickText } from "../src/viz/scale.ts";
 import { buildEChartsSiteRecipe, buildThreeSiteRecipe } from "../src/viz-bundle.ts";
 
 const page = (content: string, meta = "pack=index archetype=report interactive=viz") =>
@@ -254,5 +254,62 @@ describe("Quantitative chart contracts", () => {
           );
         }
       }),
+  );
+});
+
+describe("Chart review regressions", () => {
+  it.effect("keeps neighboring ticks distinct on narrow large domains", () =>
+    Effect.sync(() => {
+      for (const start of [100000000, -100000004, 1700000000000, 1000000000000000]) {
+        const ticks = niceScale(start, start + 4).ticks;
+        assert.deepStrictEqual(ticks.map(tickText).map(Number), [
+          start,
+          start + 1,
+          start + 2,
+          start + 3,
+          start + 4,
+        ]);
+      }
+      assert.deepStrictEqual(axisTicks(niceScale(1e8, 1e8 + 0.004).ticks, "ms").labels, [
+        "0",
+        "0.001",
+        "0.002",
+        "0.003",
+        "0.004",
+      ]);
+      const html = renderPlotFigure({
+        id: "time",
+        title: "Samples",
+        xLabel: "Time (ms)",
+        marks: [{ type: "dot" }],
+        data: [
+          { id: "a", label: "First", x: 1700000000000, y: 1 },
+          { id: "b", label: "Last", x: 1700000000004, y: 2 },
+        ],
+      });
+      const labels = [...html.matchAll(/<text data-viz-tick [^>]+>([^<]+)<\/text>/gu)]
+        .slice(0, 5)
+        .map((m) => m[1]);
+      assert.deepStrictEqual(labels, ["0", "1", "2", "3", "4"]);
+      assert.include(html, "Time (ms) − 1700000000000");
+    }),
+  );
+  it.effect("checks a figure even when its final SVG touches the closing tag", () =>
+    Effect.sync(() => {
+      const svg =
+        '<svg role="img" aria-label="Sales"><rect/><rect/><rect/><text>1</text><text>2</text><text>3</text></svg>';
+      for (const gap of ["", "\n"]) {
+        assert.deepStrictEqual(
+          lint(
+            `<figure data-slot="chart"><a href="#s">Source</a><table></table>${svg}${gap}</figure>`,
+          ),
+          [],
+        );
+        assert.include(
+          lint(`<figure data-slot="viz">${svg}${gap}</figure>`).map((i) => i.code),
+          "ui-chart-no-table",
+        );
+      }
+    }),
   );
 });

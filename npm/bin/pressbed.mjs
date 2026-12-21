@@ -53725,7 +53725,7 @@ var checkCharts = (text3, issues) => {
       continue;
     const start = lower.lastIndexOf("<figure", from);
     const end3 = lower.indexOf("</figure", to);
-    const figure = start > lower.lastIndexOf("</figure", from) && end3 > to ? scrubbed.slice(start, end3) : "";
+    const figure = start > lower.lastIndexOf("</figure", from) && end3 >= to ? scrubbed.slice(start, end3) : "";
     const explicit = /^<figure\b[^>]*data-slot\s*=\s*["']?(?:chart|viz)\b/iu.test(figure);
     const count2 = countMatches(SHAPE_RE, body);
     if (!explicit && (count2 < 3 || !CHARTISH_RE.test(attrs + body))) continue;
@@ -57813,7 +57813,7 @@ var topicColor = (topic, topics, heading2) => Effect_exports.gen(function* () {
     return yield* fail20(`Unknown topic ${topic} in heading ${heading2}. Define it in topics`);
   return `--k: var(--k${found.slot}); `;
 });
-var axisTicks = (total) => {
+var axisTicks2 = (total) => {
   const longForm = total >= 3600;
   const step2 = AXIS_STEPS.find((candidate) => total / candidate <= AXIS_WIDTH_PX / AXIS_MIN_GAP_PX - 1) ?? LAST_AXIS_STEP;
   const minimumTail = total * AXIS_MIN_GAP_PX / AXIS_WIDTH_PX;
@@ -57845,7 +57845,7 @@ var runOfShow = (sections, topics, length3, longForm) => {
       );
     }
     out2.push("</div>");
-    const ticks = axisTicks(length3);
+    const ticks = axisTicks2(length3);
     out2.push(
       '<div class="axis" aria-hidden="true">' + ticks.map(([left, label]) => `<span style="left: ${fmtFixed(left, 1)}%">${label}</span>`).join("") + "</div>"
     );

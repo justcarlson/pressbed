@@ -4,7 +4,7 @@
  * Specs are plain JSON validated with Effect Schema. The renderer emits a `<figure data-slot="viz">`
  * with an inline JSON data script, a static SVG poster, and an accessible companion table.
  */
-import { niceScale, tickText } from "./scale.ts";
+import { axisTicks, niceScale, tickText } from "./scale.ts";
 import { Option, Schema } from "effect";
 import { DitherStyleSchema, ditherDataAttrs, svgDitherPattern } from "../dither.ts";
 import type { DitherStyle } from "../dither.ts";
@@ -174,21 +174,21 @@ const scaleY = (frame: PlotFrame, value: number): number =>
   frame.top + frame.height - ((value - frame.yMin) / (frame.yMax - frame.yMin)) * frame.height;
 
 const axisMarkup = (frame: PlotFrame, spec: PlotSpec): string => {
-  const xLabel = spec.xLabel ?? "x";
-  const yLabel = spec.yLabel ?? "y";
+  const xTicks = axisTicks(frame.xt, spec.xLabel ?? "x");
+  const yTicks = axisTicks(frame.yt, spec.yLabel ?? "y");
   const y0 = frame.top + frame.height;
   const x0 = frame.left;
   const baseline = scaleY(frame, Math.max(frame.yMin, Math.min(0, frame.yMax)));
   const vertical = frame.xt
-    .map((t) => {
+    .map((t, i) => {
       const x = scaleX(frame, t);
-      return `<line data-viz-grid x1="${x}" x2="${x}" y1="${frame.top}" y2="${y0}" stroke="var(--viz-grid)"/><text data-viz-tick x="${x}" y="${y0 + 20}" text-anchor="middle" font-size="12" fill="var(--viz-label)">${tickText(t)}</text>`;
+      return `<line data-viz-grid x1="${x}" x2="${x}" y1="${frame.top}" y2="${y0}" stroke="var(--viz-grid)"/><text data-viz-tick x="${x}" y="${y0 + 20}" text-anchor="middle" font-size="12" fill="var(--viz-label)">${xTicks.labels[i]}</text>`;
     })
     .join("");
   const horizontal = frame.yt
-    .map((t) => {
+    .map((t, i) => {
       const y = scaleY(frame, t);
-      return `<line data-viz-grid x1="${x0}" x2="${x0 + frame.width}" y1="${y}" y2="${y}" stroke="var(--viz-grid)"/><text data-viz-tick x="${x0 - 8}" y="${y + 4}" text-anchor="end" font-size="12" fill="var(--viz-label)">${tickText(t)}</text>`;
+      return `<line data-viz-grid x1="${x0}" x2="${x0 + frame.width}" y1="${y}" y2="${y}" stroke="var(--viz-grid)"/><text data-viz-tick x="${x0 - 8}" y="${y + 4}" text-anchor="end" font-size="12" fill="var(--viz-label)">${yTicks.labels[i]}</text>`;
     })
     .join("");
   const note =
@@ -200,8 +200,8 @@ const axisMarkup = (frame: PlotFrame, spec: PlotSpec): string => {
     horizontal +
     note +
     `<path data-viz-axis d="M${x0} ${frame.top}V${y0} M${x0} ${baseline}h${frame.width}" fill="none" stroke="var(--viz-axis)"/>` +
-    `<text data-viz-axis-label x="170" y="254" text-anchor="middle" font-size="12" fill="var(--viz-label)">${htmlEscape(xLabel)}</text>` +
-    `<text data-viz-axis-label transform="translate(13 127) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--viz-label)">${htmlEscape(yLabel)}</text>`
+    `<text data-viz-axis-label x="170" y="254" text-anchor="middle" font-size="12" fill="var(--viz-label)">${htmlEscape(xTicks.title)}</text>` +
+    `<text data-viz-axis-label transform="translate(13 127) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--viz-label)">${htmlEscape(yTicks.title)}</text>`
   );
 };
 
@@ -394,6 +394,7 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
             const x = scaleX(frame, row.x),
               y = scaleY(frame, row.y);
             if (
+              tickText(row.y).length > 6 ||
               points.some(
                 (other) =>
                   other !== row &&

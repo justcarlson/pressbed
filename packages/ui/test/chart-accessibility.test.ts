@@ -294,6 +294,34 @@ describe("Chart review regressions", () => {
       assert.include(html, "Time (ms) − 1700000000000");
     }),
   );
+  it.effect("keeps nested scale headers in their own comparison containers", () =>
+    Effect.sync(() => {
+      const header = "<div data-viz-scale><span>0</span><span>50</span><span>100%</span></div>";
+      const row =
+        '<a href="#cost"><span>Peak</span><i data-part="dot-stem" style="--n:68"></i><span>68%</span></a>';
+      const plot = (scale: string) => `<div class="dot-plot">${scale}${row}</div>`;
+      const warnings = (html: string) => lint(html).filter((i) => i.code === "ui-chart-unscaled");
+      assert.lengthOf(warnings(plot(header)), 0);
+      assert.lengthOf(warnings(plot("<div>Usage</div>")), 1);
+      assert.lengthOf(warnings(`<section>${plot(header)}${plot("")}</section>`), 1);
+      for (const tag of ["figure", "section", "table"]) {
+        assert.lengthOf(warnings(`<${tag}>${header}<${tag}></${tag}>${row}</${tag}>`), 0);
+      }
+    }),
+  );
+  it.effect("finds a chart figure around closed sibling figures", () =>
+    Effect.sync(() => {
+      const svg =
+        '<svg aria-label="Sales"><rect/><rect/><rect/><text>1</text><text>2</text><text>3</text></svg>';
+      const figure = `<figure data-slot="chart"><figure></figure>${svg}<figure></figure><a href="#s">Source</a></figure>`;
+      assert.deepStrictEqual(
+        lint(figure).map((i) => i.code),
+        ["ui-chart-no-table"],
+      );
+      assert.deepStrictEqual(lint(figure.replace(svg, svg + "<table></table>")), []);
+      assert.deepStrictEqual(lint(`<a href="#s"><abbr>USD</abbr>${svg}</a>`), []);
+    }),
+  );
   it.effect("checks a figure even when its final SVG touches the closing tag", () =>
     Effect.sync(() => {
       const svg =

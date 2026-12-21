@@ -53555,7 +53555,6 @@ var BOTTOM_ZERO_RE = pyRegex(
 var SVG_RE = pyRegex(R`<svg\b([^>]*)>(.*?)</svg\s*>`, "gsi");
 var SHAPE_RE = pyRegex(R`<(?:rect|circle|ellipse|path|line|polyline|polygon)\b`, "gi");
 var LINK_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "i");
-var LINK_ALL_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "gi");
 var SYMBOL_RE = pyRegex(R`<(?:symbol|use)\b`, "i");
 var HIDDEN_RE = pyRegex(R`aria-hidden\s*=\s*["']?true|(?:^|\s)hidden\b`, "i");
 var CHARTISH_RE = pyRegex(R`<text\b|data-series|role\s*=\s*["']img`, "i");
@@ -53704,18 +53703,50 @@ var checkDarkMode = (text3, optedIn, issues) => {
     );
   }
 };
-var insideLink = (text3, start, end3) => {
-  const opened = [...text3.slice(0, start).matchAll(LINK_ALL_RE)].map((m) => m.index ?? 0);
-  const last2 = opened[opened.length - 1];
-  if (last2 === void 0) return false;
-  const lower = text3.toLowerCase();
-  const lastClose = lower.slice(0, start).lastIndexOf("</a");
-  return last2 > lastClose && lower.indexOf("</a", end3) !== -1;
+var ChartParser = class extends Parser2 {
+  stack = [];
+  figures = /* @__PURE__ */ new Map();
+  links = /* @__PURE__ */ new Map();
+  meters = /* @__PURE__ */ new Map();
+  start(tag2, attrs, closed) {
+    const start = this.tokenStart;
+    if (tag2 === "svg") {
+      const figure = this.stack.find((el) => el.tag === "figure");
+      const link4 = this.stack.find((el) => el.link);
+      if (figure) this.figures.set(start, figure);
+      if (link4) this.links.set(start, link4);
+    }
+    const classes = attrs.get("class")?.split(/\s+/u);
+    const plot = classes?.includes("dot-plot") === true || attrs.get("data-part") === "dot-plot";
+    const element = {
+      tag: tag2,
+      start,
+      end: this.afterTag(),
+      plot,
+      link: tag2 === "a" && attrs.has("href")
+    };
+    if (!closed && (plot || ["a", "table", "figure", "section", "div"].includes(tag2)))
+      this.stack.unshift(element);
+    if (attrs.has("data-viz-meter") || attrs.get("data-slot") === "chart-meter" || classes?.includes("sparkbar") || attrs.get("data-part") === "dot-stem") {
+      const container = this.stack.find(
+        (el) => el.plot || el.tag === "table" || el.tag === "figure" || el.tag === "section"
+      ) ?? this.stack.find((el) => el.tag === "div") ?? element;
+      if (!this.meters.has(container)) this.meters.set(container, start);
+    }
+  }
+  end(tag2) {
+    const index2 = this.stack.findIndex((el) => el.tag === tag2);
+    if (index2 < 0) return;
+    const element = this.stack[index2];
+    if (element) element.end = this.tokenStart;
+    this.stack.splice(0, index2 + 1);
+  }
 };
 var countMatches = (re, text3) => [...text3.matchAll(re)].length;
 var checkCharts = (text3, issues) => {
   const scrubbed = text3.replace(SCRIPT_RE, blank);
-  const lower = scrubbed.toLowerCase();
+  const charts = new ChartParser();
+  charts.parse(scrubbed);
   for (const match10 of scrubbed.matchAll(SVG_RE)) {
     const attrs = match10[1] ?? "";
     const body = (match10[2] ?? "").replace(/<defs\b[^>]*>[\s\S]*?<\/defs>/giu, "");
@@ -53723,9 +53754,8 @@ var checkCharts = (text3, issues) => {
     const to = from + match10[0].length;
     if (SYMBOL_RE.test(body) || HIDDEN_RE.test(attrs) || /(?:data-slot|role)=["'](?:icon|presentation|none)["']|class=["'][^"']*\bicon\b/iu.test(attrs))
       continue;
-    const start = lower.lastIndexOf("<figure", from);
-    const end3 = lower.indexOf("</figure", to);
-    const figure = start > lower.lastIndexOf("</figure", from) && end3 >= to ? scrubbed.slice(start, end3) : "";
+    const parent = charts.figures.get(from);
+    const figure = parent && parent.end >= to ? scrubbed.slice(parent.start, parent.end) : "";
     const explicit = /^<figure\b[^>]*data-slot\s*=\s*["']?(?:chart|viz)\b/iu.test(figure);
     const count2 = countMatches(SHAPE_RE, body);
     if (!explicit && (count2 < 3 || !CHARTISH_RE.test(attrs + body))) continue;
@@ -53737,7 +53767,7 @@ var checkCharts = (text3, issues) => {
     const table2 = /<table\b/iu.test(figure) || details !== void 0 && [...scrubbed.matchAll(/<table\b[^>]*\bid=["']([^"']+)["']/giu)].some(
       (t) => t[1] === details
     );
-    if (count2 >= 3 && !LINK_RE.test(body + figure) && !insideLink(scrubbed, from, to) && !(table2 && /data-viz-tier=/iu.test(figure))) {
+    if (count2 >= 3 && !LINK_RE.test(body + figure) && (charts.links.get(from)?.end ?? -1) < to && !(table2 && /data-viz-tier=/iu.test(figure))) {
       warn3(
         "ui-chart-unlinked",
         "A chart has no link to its source.",
@@ -53782,19 +53812,8 @@ var checkCharts = (text3, issues) => {
         "Include a table of exact values in the figure."
       );
   }
-  const meters = /<[^>]+(?:data-viz-meter\b|data-slot=["']chart-meter|\bsparkbar\b|data-part=["']dot-stem)[^>]*>/giu;
-  let through = -1;
-  for (const m of scrubbed.matchAll(meters)) {
-    if (m.index < through) continue;
-    let block = m[0];
-    for (const tag2 of ["table", "figure", "section", "div"]) {
-      const start = lower.lastIndexOf("<" + tag2, m.index);
-      const end3 = lower.indexOf("</" + tag2 + ">", m.index);
-      if (start < 0 || start < lower.lastIndexOf("</" + tag2 + ">", m.index) || end3 < 0) continue;
-      block = scrubbed.slice(start, end3);
-      through = end3;
-      break;
-    }
+  for (const [container, offset] of charts.meters) {
+    const block = scrubbed.slice(container.start, container.end);
     const numeric = block.replace(/<[^>]*>/gu, " ");
     if (!/data-viz-scale|data-slot=["']chart-scale/iu.test(block) || !/data-viz-meter|data-viz-bar-track|data-slot=["']chart-meter|data-part=["']dot-stem/iu.test(
       block
@@ -53804,7 +53823,7 @@ var checkCharts = (text3, issues) => {
           "ui-chart-unscaled",
           "Comparison bars need a shared scale and values.",
           "Use bounded data-viz-meter tracks, a data-viz-scale header and numeric labels.",
-          lineOf(scrubbed, m.index)
+          lineOf(scrubbed, offset)
         )
       );
   }

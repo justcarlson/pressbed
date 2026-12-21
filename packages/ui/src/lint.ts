@@ -67,7 +67,6 @@ const BOTTOM_ZERO_RE = pyRegex(
 const SVG_RE = pyRegex(R`<svg\b([^>]*)>(.*?)</svg\s*>`, "gsi");
 const SHAPE_RE = pyRegex(R`<(?:rect|circle|ellipse|path|line|polyline|polygon)\b`, "gi");
 const LINK_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "i");
-const LINK_ALL_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "gi");
 const SYMBOL_RE = pyRegex(R`<(?:symbol|use)\b`, "i");
 const HIDDEN_RE = pyRegex(R`aria-hidden\s*=\s*["']?true|(?:^|\s)hidden\b`, "i");
 const CHARTISH_RE = pyRegex(R`<text\b|data-series|role\s*=\s*["']img`, "i");
@@ -255,21 +254,65 @@ const checkDarkMode = (text: string, optedIn: boolean, issues: Array<LintIssue>)
   }
 };
 
-/** Return true when an open `<a href>` wraps the span from start to end. */
-const insideLink = (text: string, start: number, end: number): boolean => {
-  const opened = [...text.slice(0, start).matchAll(LINK_ALL_RE)].map((m) => m.index ?? 0);
-  const last = opened[opened.length - 1];
-  if (last === undefined) return false;
-  const lower = text.toLowerCase();
-  const lastClose = lower.slice(0, start).lastIndexOf("</a");
-  return last > lastClose && lower.indexOf("</a", end) !== -1;
-};
+type ChartContainer = { tag: string; start: number; end: number; plot: boolean; link: boolean };
+
+/** Keep references to the open ancestors. Their matching end tags fill in the spans. */
+class ChartParser extends Parser {
+  private readonly stack: Array<ChartContainer> = [];
+  readonly figures = new Map<number, ChartContainer>();
+  readonly links = new Map<number, ChartContainer>();
+  readonly meters = new Map<ChartContainer, number>();
+
+  protected override start(tag: string, attrs: ReadonlyMap<string, string>, closed: boolean): void {
+    const start = this.tokenStart;
+    if (tag === "svg") {
+      const figure = this.stack.find((el) => el.tag === "figure");
+      const link = this.stack.find((el) => el.link);
+      if (figure) this.figures.set(start, figure);
+      if (link) this.links.set(start, link);
+    }
+    const classes = attrs.get("class")?.split(/\s+/u);
+    const plot = classes?.includes("dot-plot") === true || attrs.get("data-part") === "dot-plot";
+    const element = {
+      tag,
+      start,
+      end: this.afterTag(),
+      plot,
+      link: tag === "a" && attrs.has("href"),
+    };
+    if (!closed && (plot || ["a", "table", "figure", "section", "div"].includes(tag)))
+      this.stack.unshift(element);
+    if (
+      attrs.has("data-viz-meter") ||
+      attrs.get("data-slot") === "chart-meter" ||
+      classes?.includes("sparkbar") ||
+      attrs.get("data-part") === "dot-stem"
+    ) {
+      const container =
+        this.stack.find(
+          (el) => el.plot || el.tag === "table" || el.tag === "figure" || el.tag === "section",
+        ) ??
+        this.stack.find((el) => el.tag === "div") ??
+        element;
+      if (!this.meters.has(container)) this.meters.set(container, start);
+    }
+  }
+
+  protected override end(tag: string): void {
+    const index = this.stack.findIndex((el) => el.tag === tag);
+    if (index < 0) return;
+    const element = this.stack[index];
+    if (element) element.end = this.tokenStart;
+    this.stack.splice(0, index + 1);
+  }
+}
 
 const countMatches = (re: RegExp, text: string): number => [...text.matchAll(re)].length;
 
 const checkCharts = (text: string, issues: Array<LintIssue>): void => {
   const scrubbed = text.replace(SCRIPT_RE, blank);
-  const lower = scrubbed.toLowerCase();
+  const charts = new ChartParser();
+  charts.parse(scrubbed);
   for (const match of scrubbed.matchAll(SVG_RE)) {
     const attrs = match[1] ?? "";
     const body = (match[2] ?? "").replace(/<defs\b[^>]*>[\s\S]*?<\/defs>/giu, "");
@@ -281,10 +324,8 @@ const checkCharts = (text: string, issues: Array<LintIssue>): void => {
       /(?:data-slot|role)=["'](?:icon|presentation|none)["']|class=["'][^"']*\bicon\b/iu.test(attrs)
     )
       continue;
-    const start = lower.lastIndexOf("<figure", from);
-    const end = lower.indexOf("</figure", to);
-    const figure =
-      start > lower.lastIndexOf("</figure", from) && end >= to ? scrubbed.slice(start, end) : "";
+    const parent = charts.figures.get(from);
+    const figure = parent && parent.end >= to ? scrubbed.slice(parent.start, parent.end) : "";
     const explicit = /^<figure\b[^>]*data-slot\s*=\s*["']?(?:chart|viz)\b/iu.test(figure);
     const count = countMatches(SHAPE_RE, body);
     if (!explicit && (count < 3 || !CHARTISH_RE.test(attrs + body))) continue;
@@ -302,7 +343,7 @@ const checkCharts = (text: string, issues: Array<LintIssue>): void => {
     if (
       count >= 3 &&
       !LINK_RE.test(body + figure) &&
-      !insideLink(scrubbed, from, to) &&
+      (charts.links.get(from)?.end ?? -1) < to &&
       !(table && /data-viz-tier=/iu.test(figure))
     ) {
       warn(
@@ -359,20 +400,8 @@ const checkCharts = (text: string, issues: Array<LintIssue>): void => {
         "Include a table of exact values in the figure.",
       );
   }
-  const meters =
-    /<[^>]+(?:data-viz-meter\b|data-slot=["']chart-meter|\bsparkbar\b|data-part=["']dot-stem)[^>]*>/giu;
-  let through = -1;
-  for (const m of scrubbed.matchAll(meters)) {
-    if (m.index < through) continue;
-    let block = m[0];
-    for (const tag of ["table", "figure", "section", "div"]) {
-      const start = lower.lastIndexOf("<" + tag, m.index);
-      const end = lower.indexOf("</" + tag + ">", m.index);
-      if (start < 0 || start < lower.lastIndexOf("</" + tag + ">", m.index) || end < 0) continue;
-      block = scrubbed.slice(start, end);
-      through = end;
-      break;
-    }
+  for (const [container, offset] of charts.meters) {
+    const block = scrubbed.slice(container.start, container.end);
     const numeric = block.replace(/<[^>]*>/gu, " ");
     if (
       !/data-viz-scale|data-slot=["']chart-scale/iu.test(block) ||
@@ -386,7 +415,7 @@ const checkCharts = (text: string, issues: Array<LintIssue>): void => {
           "ui-chart-unscaled",
           "Comparison bars need a shared scale and values.",
           "Use bounded data-viz-meter tracks, a data-viz-scale header and numeric labels.",
-          lineOf(scrubbed, m.index),
+          lineOf(scrubbed, offset),
         ),
       );
   }

@@ -6,6 +6,8 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+- Charts now show scales, reference lines, and exact values. Comparison bars and timelines share bounded tracks across all styles.
+
 - Use IBM Plex Sans for Grid headings and body text, and IBM Plex Mono for code and labels.
 
 ## 0.12.0 - 2026-12-16

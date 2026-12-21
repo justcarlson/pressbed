@@ -54,7 +54,7 @@
   :where([data-slot="signoff-list"] > li[data-state="done"])::before { content: "\2611"; color: var(--success); }
   :where([data-slot="signoff-action"]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 }
-/* @chunk claims when=slot:claims|claim|claim-status|claim-text|claim-evidence|timeline-bar|timeline-track|timeline-seg|timeline-legend|timeline-item */
+/* @chunk claims when=slot:claims|claim|claim-status|claim-text|claim-evidence|timeline-bar|timeline-axis|timeline-track|timeline-seg|timeline-legend|timeline-item */
 @layer tp.blocks {
   :where([data-slot="claims"]) { display: grid; gap: 0.5rem; margin-block: var(--space); padding: 0; list-style: none; }
   :where([data-slot="claim"]) {
@@ -91,8 +91,8 @@
     :where([data-slot="claim-evidence"]) { grid-column: 1; }
   }
   :where([data-slot="timeline-bar"]) { display: grid; gap: 0.5rem; margin-block: var(--space); }
-  :where([data-slot="timeline-track"]) { display: flex; gap: 2px; height: 0.875rem; overflow: hidden; border-radius: 999px; background: var(--muted); }
-  :where([data-slot="timeline-seg"]) { flex: var(--span, 1) 1 0; min-width: 2px; background: var(--series, var(--chart-1)); }
+  :where([data-slot="timeline-track"]) { display: flex; block-size: 1rem; }
+  :where([data-slot="timeline-seg"]) { flex: var(--span, 1) 1 0; min-width: 0; background: var(--series, var(--chart-1)); }
   :where([data-slot="timeline-legend"]) { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; }
   :where([data-slot="timeline-item"]) { display: inline-flex; align-items: baseline; gap: 0.4rem; font-variant-numeric: tabular-nums; }
   :where([data-slot="timeline-item"])::before { content: ""; flex: none; align-self: center; width: 0.75rem; height: 0.75rem; background: var(--series, var(--chart-1)); border-radius: 3px; }

@@ -5,6 +5,7 @@
  * companion table inside the canonical `<figure data-slot="viz">` contract. Colors come from the
  * pack's `--viz-1..8` aliases and `--primary`, with optional editorial dither pattern fills.
  */
+import { niceScale, tickText } from "./viz/scale.ts";
 import { Schema } from "effect";
 import { DitherStyleSchema, ditherDataAttrs, svgDitherPattern } from "./dither.ts";
 import type { DitherStyle } from "./dither.ts";
@@ -39,27 +40,24 @@ export const BarSeriesItemSchema = Schema.Struct({
 });
 export type BarSeriesItem = Schema.Schema.Type<typeof BarSeriesItemSchema>;
 
-export interface DotStemPlotOptions {
+interface HorizontalOptions {
+  readonly minValue?: number;
+  readonly baselineNote?: string;
+  readonly referenceLines?: ReadonlyArray<{ readonly value: number; readonly label: string }>;
   readonly id: string;
   readonly title: string;
   readonly caption?: string;
   readonly unit?: string;
   readonly maxValue?: number;
+}
+export interface DotStemPlotOptions extends HorizontalOptions {
   readonly rows: ReadonlyArray<DotPlotRow>;
 }
 
-export interface DitheredBarChartOptions {
-  readonly id: string;
-  readonly title: string;
-  readonly caption?: string;
-  readonly unit?: string;
-  readonly maxValue?: number;
+export interface DitheredBarChartOptions extends HorizontalOptions {
   readonly dither?: DitherStyle;
   readonly rows: ReadonlyArray<BarSeriesItem>;
 }
-
-const COMPANION_WRAP_STYLE =
-  "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0";
 
 const URL_JUNK_RE = /[^!-\u{10FFFF}]+/gu;
 const UNSAFE_SCHEME_RE = /^(?:javascript|vbscript|data):/iu;
@@ -78,20 +76,11 @@ const anchorMarkup = (
   label: string,
   title: string | undefined,
   inner: string,
-  tabIndex?: number,
 ): string => {
   const safe = safeHref(href);
   if (safe === undefined) return inner;
   const hover = title ?? label;
-  const tab = tabIndex === undefined ? "" : ` tabindex="${tabIndex}"`;
-  return `<a href="${htmlEscape(safe)}" target="_blank" rel="noopener noreferrer" title="${htmlEscape(hover)}"${tab}>${inner}</a>`;
-};
-
-const formatNumber = (value: number): string => {
-  if (!Number.isFinite(value)) return "0";
-  const rounded = Math.round(value * 100) / 100;
-  const fixed = rounded.toFixed(2).replace(/0+$/u, "").replace(/\.$/u, "");
-  return fixed === "-0" || fixed.length === 0 ? "0" : fixed;
+  return `<a href="${htmlEscape(safe)}" target="_blank" rel="noopener noreferrer" title="${htmlEscape(hover)}">${inner}</a>`;
 };
 
 const clampUnit = (value: number): number =>
@@ -116,27 +105,13 @@ const encodeIdPart = (value: string): string => {
   return encoded.length > 0 ? encoded : "_empty_";
 };
 
-const resolveMax = (values: ReadonlyArray<number>, provided: number | undefined): number => {
-  if (provided !== undefined && Number.isFinite(provided) && provided > 0) return provided;
-  let max = 0;
-  for (const value of values) {
-    if (Number.isFinite(value) && value > max) max = value;
-  }
-  return max > 0 ? max : 1;
-};
-
-const ratioFor = (value: number, max: number): number => {
-  if (!Number.isFinite(value) || !Number.isFinite(max) || max <= 0) return 0;
-  return Math.min(1, Math.max(0, value / max));
-};
-
 const metricText = (
   displayValue: string | undefined,
   value: number,
   unit: string | undefined,
 ): string => {
   if (displayValue !== undefined) return displayValue;
-  const base = formatNumber(value);
+  const base = String(value);
   return unit !== undefined && unit.length > 0 ? `${base} ${unit}` : base;
 };
 
@@ -160,148 +135,191 @@ const svgOpen = (id: string, title: string, width: number, height: number): stri
 };
 
 const companionTable = (title: string, rows: ReadonlyArray<string>): string =>
-  `<div data-viz-companion-wrap style="${COMPANION_WRAP_STYLE}">` +
+  `<details data-viz-table><summary>Data table</summary>` +
   `<table data-viz-companion>` +
   `<caption>${htmlEscape(title)}</caption>` +
   `<thead><tr><th scope="col">Label</th><th scope="col">Value</th></tr></thead>` +
-  `<tbody>${rows.join("")}</tbody></table></div>`;
+  `<tbody>${rows.join("")}</tbody></table></details>`;
 
 const tableRow = (row: DotPlotRow | BarSeriesItem, unit: string | undefined): string => {
-  const label = anchorMarkup(row.href, row.label, row.title, htmlEscape(row.label), -1);
-  const value = htmlEscape(metricText(row.displayValue, row.value, unit));
+  const label = anchorMarkup(row.href, row.label, row.title, htmlEscape(row.label));
+  const value = htmlEscape([row.value, unit].join(" ").trim());
   return `<tr data-viz-id="${htmlEscape(row.id)}"><th scope="row">${label}</th><td>${value}</td></tr>`;
 };
 
-/** Render a directly labeled horizontal dot-stem plot with an accessible companion table. */
-export const renderDotStemPlot = (options: DotStemPlotOptions): string => {
-  const width = 420;
-  const plotLeft = 140;
-  const plotWidth = 212;
-  const valueX = 416;
-  const rowHeight = 58;
-  const top = 16;
-  const chartHeight = top + Math.max(options.rows.length, 1) * rowHeight + 12;
-  const max = resolveMax(
-    options.rows.map((row) => row.value),
-    options.maxValue,
-  );
-  const marks =
-    options.rows.length === 0
-      ? `<text x="${width / 2}" y="${top + rowHeight / 2}" font-size="13" text-anchor="middle" fill="currentColor">No data</text>`
-      : options.rows
-          .map((row, index) => {
-            const rowTop = top + index * rowHeight;
-            const centerY = rowTop + rowHeight / 2;
-            const ratio = ratioFor(row.value, max);
-            const endX = plotLeft + ratio * plotWidth;
-            const color = row.accent === true ? "var(--primary)" : seriesVar(row.seriesIndex);
-            const value = metricText(row.displayValue, row.value, options.unit);
-            const hit =
-              safeHref(row.href) !== undefined
-                ? `<rect x="0" y="${formatNumber(rowTop)}" width="${width}" height="${rowHeight}" fill="transparent"/>`
-                : "";
-            const line =
-              `<line x1="${plotLeft}" y1="${formatNumber(centerY)}" x2="${formatNumber(endX)}" ` +
-              `y2="${formatNumber(centerY)}" stroke="var(--border-strong, currentColor)" stroke-width="1"/>`;
-            const dot = `<circle cx="${formatNumber(endX)}" cy="${formatNumber(centerY)}" r="4.5" fill="${color}"/>`;
-            const label =
-              `<text x="0" y="${formatNumber(centerY + 4.5)}" font-size="13" fill="currentColor">` +
-              `${htmlEscape(row.label)}</text>`;
-            const valueLabel =
-              `<text x="${valueX}" y="${formatNumber(centerY + 4.5)}" font-size="13" text-anchor="end" ` +
-              `fill="currentColor">${htmlEscape(value)}</text>`;
-            const content = anchorMarkup(
-              row.href,
-              row.label,
-              row.title,
-              `${hit}${line}${dot}${label}${valueLabel}`,
-            );
-            return `<g data-viz-id="${htmlEscape(row.id)}">${content}</g>`;
-          })
+const horizontal = (
+  options: HorizontalOptions,
+  rows: ReadonlyArray<DotPlotRow & BarSeriesItem>,
+  bars: boolean,
+  dither?: DitherStyle,
+): string => {
+  const refs = (options.referenceLines ?? []).filter((r) => Number.isFinite(r.value));
+  const values = [...rows, ...refs].map((r) => r.value).filter(Number.isFinite);
+  const min = Math.min(bars ? 0 : (options.minValue ?? 0), ...values);
+  const scale = niceScale(min, Math.max(options.maxValue ?? min, ...values));
+  const start = !bars && options.minValue !== undefined ? min : scale.min;
+  const ticks = scale.ticks.filter((t) => t >= start);
+  if (ticks.length < 3) ticks.unshift(start);
+  const x = (v: number) => 24 + (252 * (v - start)) / (scale.max - start);
+  const base = x(Math.min(scale.max, Math.max(start, 0)));
+  const wrapped = rows.map((row) => {
+    const value = metricText(row.displayValue, row.value, options.unit);
+    const lines = (text: string) => text.match(/.{1,19}(?:\s|$)|.{1,19}/gu) ?? [""];
+    const labelLines = lines(row.label),
+      valueLines = lines(value);
+    return { labelLines, valueLines, stacked: row.label.length + value.length > 26 };
+  });
+  let bottom = 0;
+  const offsets = wrapped.map(({ labelLines, valueLines, stacked }) => {
+    const top = bottom;
+    const height = 58 + (stacked ? (labelLines.length + valueLines.length - 1) * 17 : 0);
+    bottom += height;
+    return { top, height };
+  });
+  if (!rows.length) bottom = 58;
+  const patterns: string[] = [];
+  const grid = ticks
+    .map(
+      (t) =>
+        `<line data-viz-grid x1="${x(t)}" x2="${x(t)}" y1="25" y2="${bottom}" stroke="var(--viz-grid)"/><text data-viz-tick x="${x(t)}" y="${bottom + 17}" text-anchor="middle" font-size="12" fill="var(--viz-label)">${tickText(t)}</text>`,
+    )
+    .join("");
+  const marks = rows
+    .map((row, i) => {
+      const offset = offsets[i],
+        label = wrapped[i];
+      if (!offset || !label) return "";
+      const { top, height } = offset;
+      const y = top + height - 20;
+      const end = x(Number.isFinite(row.value) ? row.value : start);
+      const ink = row.accent ? "var(--primary)" : seriesVar(row.seriesIndex);
+      const value = metricText(row.displayValue, row.value, options.unit);
+      const title = `<title>${htmlEscape(row.label)}: ${htmlEscape(value)}</title>`;
+      const track = `<rect data-viz-track x="24" y="${y - 8}" width="252" height="16" fill="var(--viz-track)" stroke="var(--viz-grid)"/>`;
+      let attrs = "";
+      let mark = `<line x1="${base}" x2="${end}" y1="${y}" y2="${y}" stroke="${ink}" stroke-width="2"/><circle cx="${end}" cy="${y}" r="5" fill="${ink}">${title}</circle>`;
+      if (bars) {
+        const id = `${encodeIdPart(options.id)}-pattern-${i}-${encodeIdPart(row.id)}`;
+        const pattern = {
+          style: row.dither ?? dither ?? "lattice",
+          density: clampUnit(row.ditherDensity ?? 0.6),
+          ink,
+        };
+        patterns.push(svgDitherPattern({ ...pattern, id }));
+        attrs = ditherDataAttrs(pattern);
+        mark = `<rect x="${Math.min(base, end)}" y="${y - 8}" width="${Math.abs(end - base)}" height="16" fill="url(#${id})">${title}</rect>`;
+      }
+      const labelText = label.stacked ? label.labelLines : [row.label];
+      const valuesText = label.stacked ? label.valueLines : [value];
+      const labels =
+        labelText
+          .map(
+            (line, j) =>
+              `<text data-viz-row-label x="24" y="${top + 18 + j * 17}" font-size="13" fill="var(--foreground)">${htmlEscape(line)}</text>`,
+          )
+          .join("") +
+        valuesText
+          .map(
+            (line, j) =>
+              `<text data-viz-value x="276" y="${y - 20 - (valuesText.length - 1 - j) * 17}" text-anchor="end" font-size="13" fill="var(--foreground)">${htmlEscape(line)}</text>`,
+          )
           .join("");
-  const axisY = top + Math.max(options.rows.length, 1) * rowHeight;
-  const axis =
-    `<line x1="${plotLeft}" y1="${top}" x2="${plotLeft}" y2="${axisY}" ` +
-    `stroke="var(--border-subtle, currentColor)" stroke-width="1"/>`;
-  const svg = `${svgOpen(options.id, options.title, width, chartHeight)}${axis}${marks}</svg>`;
-  const tableRows = options.rows.map((row) => tableRow(row, options.unit));
+      const guides = ticks
+        .map(
+          (t) =>
+            `<line data-viz-grid x1="${x(t)}" x2="${x(t)}" y1="${y - 8}" y2="${y + 8}" stroke="var(--viz-grid)"/>`,
+        )
+        .join("");
+      const axis = `<line data-viz-axis x1="${base}" x2="${base}" y1="${y - 8}" y2="${y + 8}" stroke="var(--viz-axis)"/>`;
+      const hit = safeHref(row.href)
+        ? `<rect width="300" height="${height}" y="${top}" fill="transparent"/>`
+        : "";
+      return `<g data-viz-id="${htmlEscape(row.id)}" ${attrs}>${anchorMarkup(row.href, row.label, row.title, hit + track + guides + axis + mark + refs.map((r) => `<line data-viz-ref x1="${x(r.value)}" x2="${x(r.value)}" y1="${y - 8}" y2="${y + 8}"/>`).join("") + labels)}</g>`;
+    })
+    .join("");
+  const lines = refs
+    .map(
+      (r) =>
+        `<line data-viz-ref x1="${x(r.value)}" x2="${x(r.value)}" y1="25" y2="${bottom}" stroke="var(--viz-axis)" stroke-dasharray="4 3"><title>${htmlEscape(r.label)}</title></line>`,
+    )
+    .join("");
+  const notes = refs
+    .map(
+      (r) => `<span>${htmlEscape(r.label)} · ${r.value} ${htmlEscape(options.unit ?? "")}</span>`,
+    )
+    .join("");
+  const baseline =
+    start > 0 || (options.minValue ?? 0) > 0 || options.baselineNote
+      ? `<p data-viz-baseline-note>Scale starts at ${start}. ${htmlEscape(options.baselineNote ?? "")}</p>`
+      : "";
   return (
     figureOpen(options.id) +
     captionMarkup(options.id, options.title, options.caption) +
-    svg +
-    companionTable(options.title, tableRows) +
-    `</figure>`
+    svgOpen(options.id, options.title, 300, bottom + 44) +
+    `<defs>${patterns.join("")}</defs>${grid}<line data-viz-axis x1="${base}" x2="${base}" y1="25" y2="${bottom}" stroke="var(--viz-axis)"/>${lines}${marks || '<text x="24" y="20" fill="currentColor">No data</text>'}<text data-viz-axis-label x="150" y="${bottom + 36}" text-anchor="middle" font-size="12" fill="var(--viz-label)">${htmlEscape(options.unit ?? "")}</text></svg>` +
+    (notes ? `<div data-viz-legend>${notes}</div>` : "") +
+    baseline +
+    companionTable(
+      options.title,
+      rows.map((row) => tableRow(row, options.unit)),
+    ) +
+    "</figure>"
   );
 };
 
-const DEFAULT_BAR_DITHER_DENSITY = 0.6;
+export const renderDotStemPlot = (options: DotStemPlotOptions): string =>
+  horizontal(options, options.rows, false);
 
-/** Render a dithered horizontal bar chart with SVG pattern fills and a companion table. */
-export const renderDitheredBarChart = (options: DitheredBarChartOptions): string => {
-  const width = 420;
-  const plotLeft = 140;
-  const plotWidth = 212;
-  const valueX = 416;
-  const rowHeight = 58;
-  const barHeight = 20;
-  const top = 16;
-  const chartHeight = top + Math.max(options.rows.length, 1) * rowHeight + 12;
-  const max = resolveMax(
-    options.rows.map((row) => row.value),
-    options.maxValue,
-  );
-  const patterns: Array<string> = [];
-  const marks =
-    options.rows.length === 0
-      ? `<text x="${width / 2}" y="${top + rowHeight / 2}" font-size="13" text-anchor="middle" fill="currentColor">No data</text>`
-      : options.rows
-          .map((row, index) => {
-            const rowTop = top + index * rowHeight;
-            const centerY = rowTop + rowHeight / 2;
-            const barY = centerY - barHeight / 2;
-            const ratio = ratioFor(row.value, max);
-            const color = seriesVar(row.seriesIndex);
-            const style = row.dither ?? options.dither ?? "lattice";
-            const density = clampUnit(row.ditherDensity ?? DEFAULT_BAR_DITHER_DENSITY);
-            const patternId = `${encodeIdPart(options.id)}-pattern-${index}-${encodeIdPart(row.id)}`;
-            patterns.push(svgDitherPattern({ style, id: patternId, density, ink: color }));
-            const ditherAttrs = ditherDataAttrs({ style, density, ink: color });
-            const hit =
-              safeHref(row.href) !== undefined
-                ? `<rect x="0" y="${formatNumber(rowTop)}" width="${width}" height="${rowHeight}" fill="transparent"/>`
-                : "";
-            const bar =
-              `<rect x="${plotLeft}" y="${formatNumber(barY)}" width="${formatNumber(ratio * plotWidth)}" ` +
-              `height="${barHeight}" fill="url(#${htmlEscape(patternId)})"/>`;
-            const label =
-              `<text x="0" y="${formatNumber(centerY + 4.5)}" font-size="13" fill="currentColor">` +
-              `${htmlEscape(row.label)}</text>`;
-            const value = metricText(row.displayValue, row.value, options.unit);
-            const valueLabel =
-              `<text x="${valueX}" y="${formatNumber(centerY + 4.5)}" font-size="13" text-anchor="end" ` +
-              `fill="currentColor">${htmlEscape(value)}</text>`;
-            const content = anchorMarkup(
-              row.href,
-              row.label,
-              row.title,
-              `${hit}${bar}${label}${valueLabel}`,
-            );
-            return `<g data-viz-id="${htmlEscape(row.id)}" ${ditherAttrs}>${content}</g>`;
-          })
-          .join("");
-  const axisY = top + Math.max(options.rows.length, 1) * rowHeight;
-  const axis =
-    `<line x1="${plotLeft}" y1="${top}" x2="${plotLeft}" y2="${axisY}" ` +
-    `stroke="var(--border-subtle, currentColor)" stroke-width="1"/>`;
-  const svg =
-    `${svgOpen(options.id, options.title, width, chartHeight)}` +
-    `<defs>${patterns.join("")}</defs>${axis}${marks}</svg>`;
-  const tableRows = options.rows.map((row) => tableRow(row, options.unit));
+export const renderDitheredBarChart = (options: DitheredBarChartOptions): string =>
+  horizontal(options, options.rows, true, options.dither);
+
+export interface MeteredComparisonOptions {
+  readonly id: string;
+  readonly title: string;
+  readonly unit: string;
+  readonly columns: ReadonlyArray<string>;
+  readonly rows: ReadonlyArray<{
+    readonly id: string;
+    readonly label: string;
+    readonly values: ReadonlyArray<number>;
+    readonly highlight?: boolean;
+  }>;
+  readonly maxValue?: number;
+  readonly benchmark?: number;
+}
+
+/** Each column uses the same zero-based extent. The visible table is also the accessible data. */
+export const renderMeteredComparison = (options: MeteredComparisonOptions): string => {
+  const { columns, rows } = options;
+  const benchmark =
+    options.benchmark !== undefined && Number.isFinite(options.benchmark) && options.benchmark >= 0
+      ? options.benchmark
+      : undefined;
+  const amounts = [options.maxValue ?? 0, benchmark ?? 0, ...rows.flatMap((r) => r.values)];
+  const max = niceScale(0, Math.max(0, ...amounts.filter(Number.isFinite))).max;
+  const compact = (n: number) => (n >= 1000 && n % 100 === 0 ? `${n / 1000}k` : tickText(n));
+  const scale = `<span data-viz-scale><span>0</span><span>${compact(max / 2)}</span><span>${compact(max)}</span></span>`;
+  const headers = columns.map((c) => `<th scope="col">${htmlEscape(c)}${scale}</th>`).join("");
+  const marker =
+    benchmark === undefined
+      ? ""
+      : `<i data-viz-benchmark style="left:${(100 * benchmark) / max}%"></i>`;
+  const body = rows
+    .map((r) => {
+      const cells = columns
+        .map((_, i) => {
+          const v = r.values[i];
+          if (v === undefined || !Number.isFinite(v)) return "<td>—</td>";
+          if (v < 0) return `<td>${v}</td>`;
+          return `<td><span data-viz-value>${v}</span><span aria-hidden="true" data-viz-meter style="--n:${v};--max:${max}">${marker}</span></td>`;
+        })
+        .join("");
+      return `<tr data-viz-id="${htmlEscape(r.id)}"${r.highlight ? " data-highlight" : ""}><th scope="row">${htmlEscape(r.label)}</th>${cells}</tr>`;
+    })
+    .join("");
+  const note = benchmark === undefined ? "" : ` · Benchmark ${benchmark}`;
   return (
     figureOpen(options.id) +
-    captionMarkup(options.id, options.title, options.caption) +
-    svg +
-    companionTable(options.title, tableRows) +
-    `</figure>`
+    `<figcaption>${htmlEscape(options.title)} (${htmlEscape(options.unit)})${note}</figcaption><table data-viz-companion data-viz-comparison><thead><tr><th scope="col">Option</th>${headers}</tr></thead><tbody>${body}</tbody></table></figure>`
   );
 };

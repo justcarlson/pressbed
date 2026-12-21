@@ -69,6 +69,7 @@ export const checkMode = (
       () => ["background", "card", "muted"],
       text,
     ),
+    ...grid(["viz-label"], () => ["background", "card"], text),
     ["code", "code-foreground", "code-background", text],
     ["solid", "primary-foreground", "primary", S.TEXT_MIN],
     ...grid(

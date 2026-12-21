@@ -229,10 +229,10 @@ const renderPosterSvg = (): string => {
     const gx = sx(tick);
     const gy = sy(tick);
     grid.push(
-      `<line x1="${gx}" y1="${top}" x2="${gx}" y2="${top + plotHeight}" stroke="currentColor" stroke-opacity="0.14"/>` +
-        `<line x1="${left}" y1="${gy}" x2="${left + plotWidth}" y2="${gy}" stroke="currentColor" stroke-opacity="0.14"/>` +
-        `<text x="${gx}" y="${top + plotHeight + 20}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity="0.7">${tick}</text>` +
-        `<text x="${left - 12}" y="${gy + 4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity="0.7">${tick}</text>`,
+      `<line data-viz-grid x1="${gx}" y1="${top}" x2="${gx}" y2="${top + plotHeight}" stroke="var(--viz-grid)"/>` +
+        `<line data-viz-grid x1="${left}" y1="${gy}" x2="${left + plotWidth}" y2="${gy}" stroke="var(--viz-grid)"/>` +
+        `<text data-viz-tick x="${gx}" y="${top + plotHeight + 20}" text-anchor="middle" font-size="12" fill="var(--viz-label)">${tick}</text>` +
+        `<text data-viz-tick x="${left - 12}" y="${gy + 4}" text-anchor="end" font-size="12" fill="var(--viz-label)">${tick}</text>`,
     );
   }
   const marks = PROPOSALS.map((proposal) => {
@@ -243,19 +243,19 @@ const renderPosterSvg = (): string => {
     return (
       `<g data-viz-id="${htmlEscape(proposal.id)}">` +
       `<circle cx="${formatNumber(cx)}" cy="${formatNumber(cy)}" r="${formatNumber(radius)}" fill="${color}" stroke="var(--background)" stroke-width="1.5"/>` +
-      `<text x="${formatNumber(cx + radius + 4)}" y="${formatNumber(cy + 3)}" font-size="9" fill="currentColor">${htmlEscape(proposal.short)}</text>` +
+      `<text x="${formatNumber(cx + radius + 4)}" y="${formatNumber(cy + 3)}" font-size="12" fill="currentColor">${htmlEscape(proposal.short)}</text>` +
       `</g>`
     );
   }).join("");
   return (
-    `<svg data-viz-poster class="viz-poster" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="poster-title poster-desc">` +
+    `<svg aria-details="rankings" data-viz-poster class="viz-poster" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="poster-title poster-desc">` +
     `<title id="poster-title">Static scatter poster: post-quantum Bitcoin proposals by maturity and quantum security</title>` +
     `<desc id="poster-desc">Ten proposals plotted by maturity and quantum security. Marker size follows efficiency and color follows category. The canvas score cube replaces this poster once the runtime paints its first frame.</desc>` +
     `<rect width="${width}" height="${height}" fill="var(--background)"/>` +
     `<text x="${left}" y="20" font-size="12" font-weight="600" fill="currentColor">Maturity × quantum security · size = efficiency</text>` +
     grid.join("") +
-    `<line x1="${left}" y1="${top + plotHeight}" x2="${left + plotWidth}" y2="${top + plotHeight}" stroke="currentColor" stroke-width="1.2"/>` +
-    `<line x1="${left}" y1="${top}" x2="${left}" y2="${top + plotHeight}" stroke="currentColor" stroke-width="1.2"/>` +
+    `<line x1="${left}" y1="${top + plotHeight}" x2="${left + plotWidth}" y2="${top + plotHeight}" data-viz-axis stroke="var(--viz-axis)" stroke-width="1.2"/>` +
+    `<line x1="${left}" y1="${top}" x2="${left}" y2="${top + plotHeight}" data-viz-axis stroke="var(--viz-axis)" stroke-width="1.2"/>` +
     `<text x="${left + plotWidth / 2}" y="${height - 18}" text-anchor="middle" font-size="12" fill="currentColor">Maturity (0–10)</text>` +
     `<text x="18" y="${top + plotHeight / 2}" text-anchor="middle" font-size="12" fill="currentColor" transform="rotate(-90 18 ${top + plotHeight / 2})">Quantum security (0–10)</text>` +
     marks +

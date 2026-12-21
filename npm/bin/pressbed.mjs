@@ -51753,7 +51753,9 @@ var ACCENT_KEYS = [
 ];
 var range4 = (count2) => Array.from({ length: count2 }, (_, i) => i);
 var CHART_KEYS = range4(CHART_SLOTS).map((i) => `chart-${i + 1}`);
+var instruments = ["viz-grid", "viz-axis", "viz-track", "viz-label"];
 var VIZ_KEYS = [
+  ...instruments,
   ...CHART_KEYS,
   ...range4(RAMP_SLOTS).map((i) => `seq-${i + 1}`),
   ...range4(RAMP_SLOTS).map((i) => `div-${i + 1}`)
@@ -51961,9 +51963,9 @@ var spread = (start, against, options3 = {}) => {
   return colors2;
 };
 var vizCache = /* @__PURE__ */ new Map();
-var vizTokens = (kind, ident, vizId, mode) => memo(vizCache, `${kind}|${ident}|${vizId}|${mode}`, () => {
+var vizTokens = (kind, ident, vizId, mode, contrast2 = "normal") => memo(vizCache, `${kind}|${ident}|${vizId}|${mode}|${contrast2}`, () => {
   const spec2 = ref(vizSets(), vizId);
-  const neutral = neutralTokens(kind, ident, mode);
+  const neutral = neutralTokens(kind, ident, mode, contrast2);
   const against = [ref(neutral, "background"), ref(neutral, "card")];
   const toward = mode === LIGHT ? DARK : LIGHT;
   const generated = Predicate_exports.isNotUndefined(spec2.generator) && spec2.generator.length > 0;
@@ -51973,7 +51975,15 @@ var vizTokens = (kind, ident, vizId, mode) => memo(vizCache, `${kind}|${ident}|$
     ),
     against
   );
-  const out2 = {};
+  const ink = ref(neutral, "foreground");
+  const bg = ref(neutral, "background");
+  const more = contrast2 === "more";
+  const out2 = {
+    "viz-grid": mixOklab(bg, ink, more ? 0.4 : 0.23),
+    "viz-track": mixOklab(bg, ink, more ? 0.19 : 0.1),
+    "viz-axis": more ? ink : ref(neutral, "muted-foreground"),
+    "viz-label": ref(neutral, "muted-foreground")
+  };
   charts.forEach((c, i) => {
     out2[`chart-${i + 1}`] = c;
   });
@@ -52005,7 +52015,7 @@ var modeTokens = (kind, ident, mode, options3 = {}) => {
   return {
     ...neutralTokens(kind, ident, mode, contrast2),
     ...accentTokens(kind, ident, spec2, mode, contrast2),
-    ...vizTokens(kind, ident, viz, mode)
+    ...vizTokens(kind, ident, viz, mode, contrast2)
   };
 };
 var cssValue = (light, dark, pinned) => {
@@ -52034,13 +52044,13 @@ var contextDecls = (kind, ident, options3 = {}) => {
   if (options3.pinned !== void 0) decls.unshift(`color-scheme:${options3.pinned}`);
   return decls;
 };
-var contrastDecls = (kind, ident, accent = void 0, pinned = void 0, contrast2 = "more") => {
+var contrastDecls = (kind, ident, accent = void 0, pinned = void 0, contrast2 = "more", withViz = false) => {
   const light = modeTokens(kind, ident, LIGHT, { accent, contrast: contrast2 });
   const dark = modeTokens(kind, ident, DARK, { accent, contrast: contrast2 });
   return declarations(
     light,
     dark,
-    [...INK_KEYS, "primary-ink", "accent-foreground", "ring"],
+    [...INK_KEYS, ...withViz ? instruments : [], "primary-ink", "accent-foreground", "ring"],
     pinned
   );
 };
@@ -52053,8 +52063,8 @@ var accentDecls = (kind, ident, spec2, options3 = {}) => {
 var vizAliasDecls = () => VIZ_TOKEN_ALIASES.map(([alias, target]) => `--${alias}:var(--${target})`);
 var vizDecls = (kind, ident, vizId, options3 = {}) => [
   ...declarations(
-    vizTokens(kind, ident, vizId, LIGHT),
-    vizTokens(kind, ident, vizId, DARK),
+    vizTokens(kind, ident, vizId, LIGHT, options3.contrast),
+    vizTokens(kind, ident, vizId, DARK, options3.contrast),
     VIZ_KEYS,
     options3.pinned
   ),
@@ -52438,13 +52448,19 @@ var WS = `[${PY_SPACE}]`;
 var CHUNK_RE = new RegExp(`/\\*${WS}*@chunk${WS}+(\\S+)${WS}+when=(\\S+)${WS}*\\*/`, "g");
 var CSS_TOKEN_RE = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\/\*.*?\*\//gs;
 var HUE_RE = /^[0-9]{1,3}(?:\.[0-9]+)?$/;
-var VIZ_VAR_RE = new RegExp("--(?:chart|viz|seq|div)-\\p{Nd}", "u");
+var VIZ_VAR_RE = new RegExp("--(?:(?:chart|viz|seq|div)-\\p{Nd}|viz-(?:axis|label|grid|track)\\b)", "u");
 var TP_HUE_SET_RE = new RegExp(`--tp-hue${WS}*:`);
 var VIZ_SLOTS = [
   VIZ_SLOT,
+  "progress",
   "chart",
   "chart-legend",
   "legend-item",
+  "chart-meter",
+  "chart-scale",
+  "timeline-axis",
+  "timeline-track",
+  "timeline-legend",
   "timeline-bar",
   "timeline-seg",
   "timeline-item"
@@ -52582,6 +52598,7 @@ var Features = class {
   tpHueInline = false;
   tpHueSheet = false;
   hueVar = false;
+  meters = false;
   vizNeeded = false;
   customCss = [];
   themeColor = false;
@@ -52746,6 +52763,10 @@ var Scanner = class extends Parser2 {
       if (VIZ_VAR_RE.test(plain2)) f.vizNeeded = true;
     }
     if (a.has("data-ui-hue-var")) f.hueVar = true;
+    if (a.get("class")?.split(/\s+/u).includes("dot-plot") || ["dot-stem", "dot-plot"].includes(a.get("data-part") ?? "") || a.has("data-viz-meter") || a.has("data-viz-scale") || a.has("data-viz-bar-track")) {
+      f.vizNeeded = true;
+      f.meters = true;
+    }
     const slot = a.get("data-slot");
     if (Predicate_exports.isNotUndefined(slot)) {
       f.slotCount += 1;
@@ -53033,6 +53054,10 @@ var Composer = class {
     if (this.vizNeeded) {
       decls.push(
         ...vizAliasDecls(),
+        "--viz-grid:color-mix(in oklab,var(--border) 85%,var(--foreground))",
+        "--viz-axis:var(--muted-foreground,var(--foreground))",
+        "--viz-track:var(--muted)",
+        "--viz-label:var(--foreground)",
         "--seq-1:color-mix(in oklab,var(--background) 82%,var(--chart-1))",
         "--seq-2:color-mix(in oklab,var(--background) 64%,var(--chart-1))",
         "--seq-3:color-mix(in oklab,var(--background) 44%,var(--chart-1))",
@@ -53075,7 +53100,8 @@ var Composer = class {
           ident,
           Predicate_exports.isNotUndefined(viz) && viz.length > 0 ? viz : defaultViz,
           {
-            pinned
+            pinned,
+            contrast: contrast2
           }
         )
       );
@@ -53090,7 +53116,12 @@ var Composer = class {
       const attr = attrSelector(kind, value3);
       const selector = Predicate_exports.isUndefined(sel) ? attr : `:scope${attr},${attr}`;
       if (kind === "viz") {
-        out2.push(rule(selector, vizDecls(ckind, ident, String(spec2), { pinned })));
+        out2.push(
+          rule(
+            selector,
+            vizDecls(ckind, ident, String(spec2), { pinned, contrast: this.rootContrast })
+          )
+        );
       } else {
         out2.push(
           rule(
@@ -53123,7 +53154,12 @@ var Composer = class {
         inner = contrastForms(x, attrSelector(accent[0], accent[1]), island);
         spec2 = accent[2];
       }
-      out2.push(rule(inner.join(","), contrastDecls(kind, ident, spec2, pinned, contrast2)));
+      out2.push(
+        rule(
+          inner.join(","),
+          contrastDecls(kind, ident, spec2, pinned, contrast2, this.vizNeeded)
+        )
+      );
     }
     return out2;
   }
@@ -53189,7 +53225,8 @@ var Composer = class {
     if (condition.kind === "always") return true;
     if (condition.kind === "standalone") return this.target !== "t3-embed";
     if (condition.kind === "island") return this.f.contexts.length > 0 || this.f.modes.size > 0;
-    if (condition.kind === "slot") return condition.values.some((v) => this.f.slots.has(v));
+    if (condition.kind === "slot")
+      return condition.values.some((v) => this.f.slots.has(v) || v === "viz" && this.f.meters);
     if (condition.kind === "meta") {
       const resolved = this.resolvedMeta(condition.key);
       return Predicate_exports.isNotUndefined(resolved) && condition.values.includes(resolved);
@@ -53520,7 +53557,7 @@ var SHAPE_RE = pyRegex(R`<(?:rect|circle|ellipse|path|line|polyline|polygon)\b`,
 var LINK_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "i");
 var LINK_ALL_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "gi");
 var SYMBOL_RE = pyRegex(R`<(?:symbol|use)\b`, "i");
-var HIDDEN_RE = pyRegex(R`aria-hidden\s*=\s*["']?true|\bhidden\b`, "i");
+var HIDDEN_RE = pyRegex(R`aria-hidden\s*=\s*["']?true|(?:^|\s)hidden\b`, "i");
 var CHARTISH_RE = pyRegex(R`<text\b|data-series|role\s*=\s*["']img`, "i");
 var NOT_NEWLINE_RE = /[^\n]/gu;
 var blank = (text3) => text3.replace(NOT_NEWLINE_RE, " ");
@@ -53681,27 +53718,95 @@ var checkCharts = (text3, issues) => {
   const lower = scrubbed.toLowerCase();
   for (const match10 of scrubbed.matchAll(SVG_RE)) {
     const attrs = match10[1] ?? "";
-    const body = match10[2] ?? "";
+    const body = (match10[2] ?? "").replace(/<defs\b[^>]*>[\s\S]*?<\/defs>/giu, "");
     const from = match10.index ?? 0;
     const to = from + match10[0].length;
-    if (SYMBOL_RE.test(body) || HIDDEN_RE.test(attrs)) continue;
-    if (countMatches(SHAPE_RE, body) < 3 || !CHARTISH_RE.test(attrs + body) || LINK_RE.test(body))
+    if (SYMBOL_RE.test(body) || HIDDEN_RE.test(attrs) || /(?:data-slot|role)=["'](?:icon|presentation|none)["']|class=["'][^"']*\bicon\b/iu.test(attrs))
       continue;
-    if (insideLink(scrubbed, from, to)) continue;
-    const figure = scrubbed.slice(0, from).lastIndexOf("<figure");
-    if (figure !== -1 && !scrubbed.slice(figure, from).toLowerCase().includes("</figure")) {
-      const close3 = lower.indexOf("</figure", to);
-      if (close3 !== -1 && LINK_RE.test(scrubbed.slice(figure, close3))) continue;
-    }
-    issues.push(
-      issue(
+    const start = lower.lastIndexOf("<figure", from);
+    const end3 = lower.indexOf("</figure", to);
+    const figure = start > lower.lastIndexOf("</figure", from) && end3 > to ? scrubbed.slice(start, end3) : "";
+    const explicit = /^<figure\b[^>]*data-slot\s*=\s*["']?(?:chart|viz)\b/iu.test(figure);
+    const count2 = countMatches(SHAPE_RE, body);
+    if (!explicit && (count2 < 3 || !CHARTISH_RE.test(attrs + body))) continue;
+    if (count2 === 0 && !/<text\b/iu.test(body)) continue;
+    const warn3 = (code, message2, fix) => {
+      issues.push(issue(code, message2, fix, lineOf(scrubbed, from)));
+    };
+    const details = /aria-details=["']([^"']+)["']/iu.exec(attrs)?.[1];
+    const table2 = /<table\b/iu.test(figure) || details !== void 0 && [...scrubbed.matchAll(/<table\b[^>]*\bid=["']([^"']+)["']/giu)].some(
+      (t) => t[1] === details
+    );
+    if (count2 >= 3 && !LINK_RE.test(body + figure) && !insideLink(scrubbed, from, to) && !(table2 && /data-viz-tier=/iu.test(figure))) {
+      warn3(
         "ui-chart-unlinked",
         "A chart has no link to its source.",
-        "Link each mark or label, or add a source link in the figure.",
-        lineOf(scrubbed, from)
+        "Link each mark or label, or add a source link in the figure."
+      );
+    }
+    if (!/\baria-label(?:ledby)?\s*=\s*(?:["']\s*[^\s"']|[^\s"'>])/iu.test(attrs) && !/<title\b[^>]*>\s*[^\s<]/iu.test(
+      body.replace(
+        /<(?:g|rect|circle|path|a)\b[^>]*>[\s\S]*?<\/(?:g|rect|circle|path|a)>/giu,
+        ""
       )
-    );
-    return;
+    )) {
+      warn3(
+        "ui-chart-no-label",
+        "A chart has no accessible name.",
+        "Give the SVG a title, aria-label or aria-labelledby."
+      );
+    }
+    const numbers = countMatches(/<text\b[^>]*>[^<]*\d[^<]*<\/text>/giu, body);
+    if (count2 >= 3 && !/data-viz-(?:axis|grid|tick)\b/iu.test(body) && !(numbers >= 2 && /<line\b/iu.test(body)) && numbers < count2) {
+      warn3(
+        "ui-chart-unscaled",
+        "Chart marks have no readable scale.",
+        "Add an axis with numeric ticks or label each mark with its value."
+      );
+    }
+    if ([
+      ...body.matchAll(
+        /<text\b[^>]*?font-size\s*(?:=\s*["']?|:)\s*([\d.]+)(?:px)?(?=[\s"';>])/giu
+      )
+    ].some((m) => Number(m[1]) < 11)) {
+      warn3(
+        "ui-chart-tiny-text",
+        "Chart text is smaller than 11px.",
+        "Use chart labels of at least 12px."
+      );
+    }
+    if (explicit && !table2)
+      warn3(
+        "ui-chart-no-table",
+        "The figure has no data table.",
+        "Include a table of exact values in the figure."
+      );
+  }
+  const meters = /<[^>]+(?:data-viz-meter\b|data-slot=["']chart-meter|\bsparkbar\b|data-part=["']dot-stem)[^>]*>/giu;
+  let through = -1;
+  for (const m of scrubbed.matchAll(meters)) {
+    if (m.index < through) continue;
+    let block = m[0];
+    for (const tag2 of ["table", "figure", "section", "div"]) {
+      const start = lower.lastIndexOf("<" + tag2, m.index);
+      const end3 = lower.indexOf("</" + tag2 + ">", m.index);
+      if (start < 0 || start < lower.lastIndexOf("</" + tag2 + ">", m.index) || end3 < 0) continue;
+      block = scrubbed.slice(start, end3);
+      through = end3;
+      break;
+    }
+    const numeric = block.replace(/<[^>]*>/gu, " ");
+    if (!/data-viz-scale|data-slot=["']chart-scale/iu.test(block) || !/data-viz-meter|data-viz-bar-track|data-slot=["']chart-meter|data-part=["']dot-stem/iu.test(
+      block
+    ) || countMatches(/\d+(?:\.\d+)?/gu, numeric) < 3)
+      issues.push(
+        issue(
+          "ui-chart-unscaled",
+          "Comparison bars need a shared scale and values.",
+          "Use bounded data-viz-meter tracks, a data-viz-scale header and numeric labels.",
+          lineOf(scrubbed, m.index)
+        )
+      );
   }
 };
 var blankCssComments = (match10) => {
@@ -55757,6 +55862,7 @@ var checkMode = (tokens, options3 = {}) => {
       () => ["background", "card", "muted"],
       text3
     ),
+    ...grid(["viz-label"], () => ["background", "card"], text3),
     ["code", "code-foreground", "code-background", text3],
     ["solid", "primary-foreground", "primary", TEXT_MIN],
     ...grid(

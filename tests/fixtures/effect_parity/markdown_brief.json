@@ -1718,7 +1718,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "brief",
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -1755,8 +1755,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 19600,
-        "htmlSha256": "f96576684c53cfbd0acd866378a85370ef2bf29b35a824a56218ee85045855dc"
+        "htmlBytes": 20175,
+        "htmlSha256": "19b1dbbac812652c04444fe891dd7880c691b244ae02a651d286092758cbb978"
       },
       "id": "brief-minimal.warm-editorial.serif-sans",
       "input": {
@@ -1775,7 +1775,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "brief",
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -1812,8 +1812,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 19643,
-        "htmlSha256": "0d9338f3d2df134ea37e30495589d7e77a77bc240f7e8596e4453f92b8e4fc4e"
+        "htmlBytes": 20218,
+        "htmlSha256": "941653ac8879c4c6337e729ea807f11ced01123bd4ff3250326891b7037b0d8b"
       },
       "id": "brief-minimal.flexoki-light.all-sans",
       "input": {
@@ -1832,7 +1832,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "brief",
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "layoutVersion": 2,
           "mode": "dark",
           "rendererVersion": 5,
@@ -1869,8 +1869,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 19706,
-        "htmlSha256": "ed3f7eb7f8d499a78bf02c9ebc031be034c2d7e905840b527f7f123cf947ff10"
+        "htmlBytes": 20281,
+        "htmlSha256": "99c8805afb3d0c2283a2329a19d4df744f29562f174edd0316f8ee3215c6c6a8"
       },
       "id": "brief-minimal.tokyo-night.default",
       "input": {
@@ -1889,7 +1889,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "brief",
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -1926,8 +1926,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 20034,
-        "htmlSha256": "88aada3325cae13e12c313d2a0978d601c73170469725b8b63c0968b1262db4e"
+        "htmlBytes": 20609,
+        "htmlSha256": "bae074e0c35aeb7959fbc9d56802e161d056f3e7fa2e31f3591f37410d3e19ca"
       },
       "id": "brief-source-links.warm-editorial.serif-sans",
       "input": {
@@ -1946,7 +1946,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "brief",
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -1983,8 +1983,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 20077,
-        "htmlSha256": "89bc5294c32931cb28d16b76f8074429fdb1918c48ca9421f3f07170eb710aba"
+        "htmlBytes": 20652,
+        "htmlSha256": "34f9df6135633b7d0a24904d656a8b739b5c8107d8ff17f2de766a7ffdebb779"
       },
       "id": "brief-source-links.flexoki-light.all-sans",
       "input": {
@@ -2003,7 +2003,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "brief",
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "layoutVersion": 2,
           "mode": "dark",
           "rendererVersion": 5,
@@ -2040,8 +2040,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 20140,
-        "htmlSha256": "609d54fb36eef5bf3d28de22ab1675cff532cb4ae34a549305a959e144226418"
+        "htmlBytes": 20715,
+        "htmlSha256": "cd4392a898e2e7a4f6d53999549fb4183c5793970921ad1a8a71f27c62e72196"
       },
       "id": "brief-source-links.tokyo-night.default",
       "input": {
@@ -2060,7 +2060,7 @@
           "engine": "ui",
           "id": "warm-editorial",
           "layout": "brief",
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -2097,8 +2097,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 18152,
-        "htmlSha256": "9ef966ceb5a9c2baa84f9872b87537d2814659f56981367e4bfcb7312c946119"
+        "htmlBytes": 18727,
+        "htmlSha256": "bc9d57dcb07c39745d5494e655a2feb8018c1a5bb734aa71a5935793a4a3f6a4"
       },
       "id": "brief-missing-front-matter.warm-editorial.serif-sans",
       "input": {
@@ -2117,7 +2117,7 @@
           "engine": "ui",
           "id": "flexoki-light",
           "layout": "brief",
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "layoutVersion": 2,
           "mode": "light",
           "rendererVersion": 5,
@@ -2154,8 +2154,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 18195,
-        "htmlSha256": "9fe0be00478466d16163d1a7a9fecac7af57634a39e75c029a0d01f807280316"
+        "htmlBytes": 18770,
+        "htmlSha256": "0fc5cc57951d52ab792c9dd8748534d65ebca9645a54229c1df5a0c691495009"
       },
       "id": "brief-missing-front-matter.flexoki-light.all-sans",
       "input": {
@@ -2174,7 +2174,7 @@
           "engine": "ui",
           "id": "tokyo-night",
           "layout": "brief",
-          "layoutSha256": "a1ed704f02a18e9317fe865baf868dfc4d1ec59006d8b2db04ae8add12b4f6c3",
+          "layoutSha256": "fa50d17b615745d4480a844b6f77951faa333c641c38d8161c341aea651dcdfa",
           "layoutVersion": 2,
           "mode": "dark",
           "rendererVersion": 5,
@@ -2211,8 +2211,8 @@
           },
           "version": 1
         },
-        "htmlBytes": 18258,
-        "htmlSha256": "715240de44196a54f146b96773200d534503b9662016fa68e6bb7feb4f62ad12"
+        "htmlBytes": 18833,
+        "htmlSha256": "539cee13f42be0d5bc1b6b95c3f9a1bb185ad2b96a98847e59d8d3cc6c263cf5"
       },
       "id": "brief-missing-front-matter.tokyo-night.default",
       "input": {

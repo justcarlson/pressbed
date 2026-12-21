@@ -69,7 +69,7 @@ const SHAPE_RE = pyRegex(R`<(?:rect|circle|ellipse|path|line|polyline|polygon)\b
 const LINK_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "i");
 const LINK_ALL_RE = pyRegex(R`<a\b[^>]*\bhref\s*=`, "gi");
 const SYMBOL_RE = pyRegex(R`<(?:symbol|use)\b`, "i");
-const HIDDEN_RE = pyRegex(R`aria-hidden\s*=\s*["']?true|\bhidden\b`, "i");
+const HIDDEN_RE = pyRegex(R`aria-hidden\s*=\s*["']?true|(?:^|\s)hidden\b`, "i");
 const CHARTISH_RE = pyRegex(R`<text\b|data-series|role\s*=\s*["']img`, "i");
 const NOT_NEWLINE_RE = /[^\n]/gu;
 
@@ -272,27 +272,123 @@ const checkCharts = (text: string, issues: Array<LintIssue>): void => {
   const lower = scrubbed.toLowerCase();
   for (const match of scrubbed.matchAll(SVG_RE)) {
     const attrs = match[1] ?? "";
-    const body = match[2] ?? "";
+    const body = (match[2] ?? "").replace(/<defs\b[^>]*>[\s\S]*?<\/defs>/giu, "");
     const from = match.index ?? 0;
     const to = from + match[0].length;
-    if (SYMBOL_RE.test(body) || HIDDEN_RE.test(attrs)) continue;
-    if (countMatches(SHAPE_RE, body) < 3 || !CHARTISH_RE.test(attrs + body) || LINK_RE.test(body))
+    if (
+      SYMBOL_RE.test(body) ||
+      HIDDEN_RE.test(attrs) ||
+      /(?:data-slot|role)=["'](?:icon|presentation|none)["']|class=["'][^"']*\bicon\b/iu.test(attrs)
+    )
       continue;
-    if (insideLink(scrubbed, from, to)) continue;
-    const figure = scrubbed.slice(0, from).lastIndexOf("<figure");
-    if (figure !== -1 && !scrubbed.slice(figure, from).toLowerCase().includes("</figure")) {
-      const close = lower.indexOf("</figure", to);
-      if (close !== -1 && LINK_RE.test(scrubbed.slice(figure, close))) continue;
-    }
-    issues.push(
-      issue(
+    const start = lower.lastIndexOf("<figure", from);
+    const end = lower.indexOf("</figure", to);
+    const figure =
+      start > lower.lastIndexOf("</figure", from) && end > to ? scrubbed.slice(start, end) : "";
+    const explicit = /^<figure\b[^>]*data-slot\s*=\s*["']?(?:chart|viz)\b/iu.test(figure);
+    const count = countMatches(SHAPE_RE, body);
+    if (!explicit && (count < 3 || !CHARTISH_RE.test(attrs + body))) continue;
+    if (count === 0 && !/<text\b/iu.test(body)) continue;
+    const warn = (code: string, message: string, fix: string) => {
+      issues.push(issue(code, message, fix, lineOf(scrubbed, from)));
+    };
+    const details = /aria-details=["']([^"']+)["']/iu.exec(attrs)?.[1];
+    const table =
+      /<table\b/iu.test(figure) ||
+      (details !== undefined &&
+        [...scrubbed.matchAll(/<table\b[^>]*\bid=["']([^"']+)["']/giu)].some(
+          (t) => t[1] === details,
+        ));
+    if (
+      count >= 3 &&
+      !LINK_RE.test(body + figure) &&
+      !insideLink(scrubbed, from, to) &&
+      !(table && /data-viz-tier=/iu.test(figure))
+    ) {
+      warn(
         "ui-chart-unlinked",
         "A chart has no link to its source.",
         "Link each mark or label, or add a source link in the figure.",
-        lineOf(scrubbed, from),
-      ),
-    );
-    return;
+      );
+    }
+    if (
+      !/\baria-label(?:ledby)?\s*=\s*(?:["']\s*[^\s"']|[^\s"'>])/iu.test(attrs) &&
+      !/<title\b[^>]*>\s*[^\s<]/iu.test(
+        body.replace(
+          /<(?:g|rect|circle|path|a)\b[^>]*>[\s\S]*?<\/(?:g|rect|circle|path|a)>/giu,
+          "",
+        ),
+      )
+    ) {
+      warn(
+        "ui-chart-no-label",
+        "A chart has no accessible name.",
+        "Give the SVG a title, aria-label or aria-labelledby.",
+      );
+    }
+    const numbers = countMatches(/<text\b[^>]*>[^<]*\d[^<]*<\/text>/giu, body);
+    if (
+      count >= 3 &&
+      !/data-viz-(?:axis|grid|tick)\b/iu.test(body) &&
+      !(numbers >= 2 && /<line\b/iu.test(body)) &&
+      numbers < count
+    ) {
+      warn(
+        "ui-chart-unscaled",
+        "Chart marks have no readable scale.",
+        "Add an axis with numeric ticks or label each mark with its value.",
+      );
+    }
+    if (
+      [
+        ...body.matchAll(
+          /<text\b[^>]*?font-size\s*(?:=\s*["']?|:)\s*([\d.]+)(?:px)?(?=[\s"';>])/giu,
+        ),
+      ].some((m) => Number(m[1]) < 11)
+    ) {
+      warn(
+        "ui-chart-tiny-text",
+        "Chart text is smaller than 11px.",
+        "Use chart labels of at least 12px.",
+      );
+    }
+    if (explicit && !table)
+      warn(
+        "ui-chart-no-table",
+        "The figure has no data table.",
+        "Include a table of exact values in the figure.",
+      );
+  }
+  const meters =
+    /<[^>]+(?:data-viz-meter\b|data-slot=["']chart-meter|\bsparkbar\b|data-part=["']dot-stem)[^>]*>/giu;
+  let through = -1;
+  for (const m of scrubbed.matchAll(meters)) {
+    if (m.index < through) continue;
+    let block = m[0];
+    for (const tag of ["table", "figure", "section", "div"]) {
+      const start = lower.lastIndexOf("<" + tag, m.index);
+      const end = lower.indexOf("</" + tag + ">", m.index);
+      if (start < 0 || start < lower.lastIndexOf("</" + tag + ">", m.index) || end < 0) continue;
+      block = scrubbed.slice(start, end);
+      through = end;
+      break;
+    }
+    const numeric = block.replace(/<[^>]*>/gu, " ");
+    if (
+      !/data-viz-scale|data-slot=["']chart-scale/iu.test(block) ||
+      !/data-viz-meter|data-viz-bar-track|data-slot=["']chart-meter|data-part=["']dot-stem/iu.test(
+        block,
+      ) ||
+      countMatches(/\d+(?:\.\d+)?/gu, numeric) < 3
+    )
+      issues.push(
+        issue(
+          "ui-chart-unscaled",
+          "Comparison bars need a shared scale and values.",
+          "Use bounded data-viz-meter tracks, a data-viz-scale header and numeric labels.",
+          lineOf(scrubbed, m.index),
+        ),
+      );
   }
 };
 

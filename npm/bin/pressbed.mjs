@@ -89264,6 +89264,7 @@ var renderPlotFigureEffect = Effect_exports.fn("renderPlotFigureEffect")(functio
 var renderPlotJsonEffect = Effect_exports.fn("renderPlotJsonEffect")(function* (json2) {
   return yield* renderPlotFigureEffect(yield* decodePlotJsonEffect(json2));
 });
+var validColor = /^(?:#[a-f0-9]{3,8}|[a-z]+|var\(--[\w-]+\)|(?:rgb|hsl|oklch)a?\([\d.% ,/+-]+\))$/iu;
 var invalidSpec = (spec2) => {
   if (!spec2.marks.length) return "Specify at least one mark.";
   for (const bounds of [spec2.xDomain, spec2.yDomain])
@@ -89280,10 +89281,14 @@ var invalidSpec = (spec2) => {
     if (m.type.startsWith("rule") && m.value === void 0) return m.type + " requires value.";
     if (m.type.startsWith("band") && (!m.range || m.range[0] >= m.range[1]))
       return m.type + " requires an increasing range.";
-    if (m.color && !/^(?:#[a-f0-9]{3,8}|[a-z]+|var\(--[\w-]+\)|(?:rgb|hsl|oklch)a?\([\d.% ,/+-]+\))$/iu.test(
-      m.color
-    ))
-      return "Invalid mark color.";
+    if (m.color && !validColor.test(m.color)) return "Invalid mark color.";
+    if (reference(m)) {
+      const x2 = m.type.endsWith("X");
+      const bounds = x2 ? spec2.xDomain : spec2.yDomain;
+      const coords = m.range ?? (m.value === void 0 ? [] : [m.value]);
+      if (bounds && coords.some((n) => n < bounds[0] || n > bounds[1]))
+        return m.type + " is outside the domain.";
+    }
     if (horizontal && !reference(m) && m.type !== "barX")
       return "Use barX with horizontal scales only.";
     if (m.series !== void 0 && !spec2.data.some((row) => row.series === m.series))
@@ -89364,7 +89369,7 @@ var layersFor = (spec2, id3) => {
     }))
   ).map(({ mark, series }, index3) => {
     const slot = reference(mark) ? 0 : seriesIndex++;
-    const color3 = mark.color ?? (reference(mark) ? "var(--primary)" : `var(--viz-${slot % 8 + 1})`);
+    const color3 = mark.color && validColor.test(mark.color) ? mark.color : reference(mark) ? "var(--primary)" : `var(--viz-${slot % 8 + 1})`;
     const order = bar(mark) ? bars++ : 0;
     const texture = mark.dither ?? (order > 0 ? ["lattice", "bayer4", "halftone", "bayer8"][(order - 1) % 4] : void 0);
     const pattern2 = `${id3}-dither-${defs.length + 1}`;
@@ -89402,15 +89407,17 @@ var annotation = (mark, color3, fill, className) => {
   if (type === "bandX") return rect([null], { ...band2, x1: lo, x2: hi });
   return rect([null], { ...band2, y1: lo, y2: hi });
 };
-var renderPlotFigure = (spec2) => {
-  const id3 = safeId(spec2.id, "plot");
-  const { layers, bars, defs } = layersFor(spec2, id3);
+var chartScales = (spec2, bars) => {
   const horizontal = spec2.marks.some((m) => m.type === "barX");
   const zero6 = bars > 0 || spec2.marks.some((m) => m.type === "area");
   const categories = [...new Set(spec2.data.map((d) => d.x ?? d.label))];
-  const ordinal2 = bars > 0 || categories.some((c3) => typeof c3 === "string");
+  const ordinal2 = horizontal || categories.some((c3) => typeof c3 === "string");
   if (categories.every((c3) => typeof c3 === "number"))
     categories.sort((a2, b) => Number(a2) - Number(b));
+  const gap = bars && !ordinal2 && categories.length > 1 ? categories.slice(1).reduce(
+    (smallest, c3, i) => Math.min(smallest, Number(c3) - Number(categories[i])),
+    Infinity
+  ) : 1;
   const positions = new Map(categories.map((key6, i) => [key6, i]));
   const rows = spec2.data.map((d) => ({
     ...d,
@@ -89442,8 +89449,29 @@ var renderPlotFigure = (spec2) => {
     false,
     categoryLabel
   );
+  if (bars && !ordinal2 && categories.length) {
+    position.domain = [
+      Math.min(position.domain[0] ?? 0, Number(categories[0]) - gap / 2),
+      Math.max(position.domain[1] ?? 0, Number(categories.at(-1)) + gap / 2)
+    ];
+    if (!spec2.xDomain && categories.length <= 6 && gap * 7 >= Number(categories.at(-1)) - Number(categories[0])) {
+      position.ticks = categories.map(Number);
+      const { title: title2, labels: labels2 } = axisTicks(position.ticks, categoryLabel);
+      position.tickFormat = (v) => labels2[position.ticks.indexOf(v)] ?? "";
+      position.label = title2 || null;
+    }
+  }
   const x2 = horizontal ? value4 : position;
   const y2 = horizontal ? position : value4;
+  return { x: x2, y: y2, rows, ordinal: ordinal2, horizontal, zero: zero6, value: value4, gap, categoryCount: categories.length };
+};
+var renderPlotFigure = (spec2) => {
+  const id3 = safeId(spec2.id, "plot");
+  const { layers, bars, defs } = layersFor(spec2, id3);
+  const { x: x2, y: y2, rows, ordinal: ordinal2, horizontal, zero: zero6, value: value4, gap, categoryCount } = chartScales(
+    spec2,
+    bars
+  );
   const truncated = !horizontal && ((y2.domain[0] ?? 0) > 0 || (y2.domain[1] ?? 0) < 0);
   const facets = spec2.facet ?? {};
   const count3 = (field2) => field2 ? new Set(rows.map((d) => Reflect.get(d, field2))).size : 1;
@@ -89461,7 +89489,7 @@ var renderPlotFigure = (spec2) => {
   ) * nx + right2;
   const top2 = facets.fx ? 54 : 30;
   const bottom2 = x2.label ? 54 : 32;
-  const height = top2 + Math.max(174, (y2.label?.length ?? 0) * 8, horizontal ? categories.length * 34 : 0) * ny + bottom2;
+  const height = top2 + Math.max(174, (y2.label?.length ?? 0) * 8, horizontal ? categoryCount * 34 : 0) * ny + bottom2;
   const axis2 = {
     tickSize: 0,
     tickPadding: 9,
@@ -89480,6 +89508,9 @@ var renderPlotFigure = (spec2) => {
     ...facets.fx ? [axisFx({ ...axis2, label: null })] : [],
     ...facets.fy ? [axisFy({ ...axis2, label: null })] : []
   ];
+  if (zero6 && (value4.domain[0] ?? 0) < 0) {
+    marks2.push(horizontal ? ruleX([0], frame2) : ruleY([0], frame2));
+  }
   const points = /* @__PURE__ */ new Set();
   for (const { mark, series, color: color3, fill, dash, order, line: line4, className } of layers) {
     if (reference(mark)) {
@@ -89490,15 +89521,22 @@ var renderPlotFigure = (spec2) => {
     const common = { ...facets, className };
     const xy = { ...common, x: "pos", y: "y" };
     if (bar(mark)) {
-      const span3 = 0.76 / bars;
+      const span3 = 0.76 * gap / bars;
       const grouped2 = data.map((d) => ({
         ...d,
-        lo: d.pos - 0.38 + span3 * order,
-        hi: d.pos - 0.38 + span3 * (order + 1)
+        lo: d.pos - 0.38 * gap + span3 * order,
+        hi: d.pos - 0.38 * gap + span3 * (order + 1)
       }));
       const options3 = { ...common, fill, title: "title" };
       marks2.push(
-        horizontal ? rect(grouped2, { ...options3, x1: 0, x2: "y", y1: "lo", y2: "hi", insetTop: 1 }) : rect(grouped2, { ...options3, x1: "lo", x2: "hi", y1: 0, y2: "y", insetLeft: 1 })
+        horizontal ? rect(grouped2, { ...options3, x1: 0, x2: "y", y1: "lo", y2: "hi", insetTop: 1 }) : rect(grouped2, {
+          ...options3,
+          x1: "lo",
+          x2: "hi",
+          y1: 0,
+          y2: "y",
+          insetLeft: 1
+        })
       );
     } else if (mark.type === "area") {
       marks2.push(

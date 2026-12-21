@@ -50,7 +50,7 @@
     font: var(--heading-weight) var(--pack-title-size)/var(--heading-leading) var(--font-heading);
     letter-spacing: -0.03em;
   }
-  :where([data-part="specimen"], [data-part="gallery"], figure) :where(img, video, picture, svg:not([data-slot="icon"])) {
+  :where([data-part="specimen"], [data-part="gallery"], figure) :where(img, video, picture, svg:not([data-slot="icon"], [data-viz-legend] svg)) {
     display: block;
     inline-size: 100%;
     block-size: auto;

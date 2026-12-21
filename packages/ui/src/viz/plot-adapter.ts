@@ -137,6 +137,8 @@ export const renderPlotFigureEffect = Effect.fn("renderPlotFigureEffect")(functi
 export const renderPlotJsonEffect = Effect.fn("renderPlotJsonEffect")(function* (json: string) {
   return yield* renderPlotFigureEffect(yield* decodePlotJsonEffect(json));
 });
+const validColor =
+  /^(?:#[a-f0-9]{3,8}|[a-z]+|var\(--[\w-]+\)|(?:rgb|hsl|oklch)a?\([\d.% ,/+-]+\))$/iu;
 const invalidSpec = (spec: PlotSpec) => {
   if (!spec.marks.length) return "Specify at least one mark.";
   for (const bounds of [spec.xDomain, spec.yDomain])
@@ -158,13 +160,14 @@ const invalidSpec = (spec: PlotSpec) => {
     if (m.type.startsWith("rule") && m.value === undefined) return m.type + " requires value.";
     if (m.type.startsWith("band") && (!m.range || m.range[0] >= m.range[1]))
       return m.type + " requires an increasing range.";
-    if (
-      m.color &&
-      !/^(?:#[a-f0-9]{3,8}|[a-z]+|var\(--[\w-]+\)|(?:rgb|hsl|oklch)a?\([\d.% ,/+-]+\))$/iu.test(
-        m.color,
-      )
-    )
-      return "Invalid mark color.";
+    if (m.color && !validColor.test(m.color)) return "Invalid mark color.";
+    if (reference(m)) {
+      const x = m.type.endsWith("X");
+      const bounds = x ? spec.xDomain : spec.yDomain;
+      const coords = m.range ?? (m.value === undefined ? [] : [m.value]);
+      if (bounds && coords.some((n) => n < bounds[0] || n > bounds[1]))
+        return m.type + " is outside the domain.";
+    }
     if (horizontal && !reference(m) && m.type !== "barX")
       return "Use barX with horizontal scales only.";
     if (m.series !== undefined && !spec.data.some((row) => row.series === m.series))
@@ -276,7 +279,11 @@ const layersFor = (spec: PlotSpec, id: string) => {
     .map(({ mark, series }, index) => {
       const slot = reference(mark) ? 0 : seriesIndex++;
       const color =
-        mark.color ?? (reference(mark) ? "var(--primary)" : `var(--viz-${(slot % 8) + 1})`);
+        mark.color && validColor.test(mark.color)
+          ? mark.color
+          : reference(mark)
+            ? "var(--primary)"
+            : `var(--viz-${(slot % 8) + 1})`;
       const order = bar(mark) ? bars++ : 0;
       const texture =
         mark.dither ??
@@ -325,16 +332,23 @@ const annotation = (mark: PlotMark, color: string, fill: string, className: stri
   return Plot.rect([null], { ...band, y1: lo, y2: hi });
 };
 
-/** Plot owns the scales, axes and geometry. Only the static SVG leaves Node. */
-export const renderPlotFigure = (spec: PlotSpec): string => {
-  const id = safeId(spec.id, "plot");
-  const { layers, bars, defs } = layersFor(spec, id);
+const chartScales = (spec: PlotSpec, bars: number) => {
   const horizontal = spec.marks.some((m) => m.type === "barX");
   const zero = bars > 0 || spec.marks.some((m) => m.type === "area");
   const categories = [...new Set(spec.data.map((d) => d.x ?? d.label))];
-  const ordinal = bars > 0 || categories.some((c) => typeof c === "string");
+  const ordinal = horizontal || categories.some((c) => typeof c === "string");
   if (categories.every((c) => typeof c === "number"))
     categories.sort((a, b) => Number(a) - Number(b));
+  // Preserve unequal numeric intervals. Group bars inside the smallest interval.
+  const gap =
+    bars && !ordinal && categories.length > 1
+      ? categories
+          .slice(1)
+          .reduce<number>(
+            (smallest, c, i) => Math.min(smallest, Number(c) - Number(categories[i])),
+            Infinity,
+          )
+      : 1;
   const positions = new Map(categories.map((key, i) => [key, i]));
   const rows = spec.data.map((d) => ({
     ...d,
@@ -368,8 +382,35 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
         false,
         categoryLabel,
       );
+  if (bars && !ordinal && categories.length) {
+    position.domain = [
+      Math.min(position.domain[0] ?? 0, Number(categories[0]) - gap / 2),
+      Math.max(position.domain[1] ?? 0, Number(categories.at(-1)) + gap / 2),
+    ];
+    if (
+      !spec.xDomain &&
+      categories.length <= 6 &&
+      gap * 7 >= Number(categories.at(-1)) - Number(categories[0])
+    ) {
+      position.ticks = categories.map(Number);
+      const { title, labels } = axisTicks(position.ticks, categoryLabel);
+      position.tickFormat = (v: number) => labels[position.ticks.indexOf(v)] ?? "";
+      position.label = title || null;
+    }
+  }
   const x = horizontal ? value : position;
   const y = horizontal ? position : value;
+  return { x, y, rows, ordinal, horizontal, zero, value, gap, categoryCount: categories.length };
+};
+
+/** Plot owns the scales, axes and geometry. Only the static SVG leaves Node. */
+export const renderPlotFigure = (spec: PlotSpec): string => {
+  const id = safeId(spec.id, "plot");
+  const { layers, bars, defs } = layersFor(spec, id);
+  const { x, y, rows, ordinal, horizontal, zero, value, gap, categoryCount } = chartScales(
+    spec,
+    bars,
+  );
   const truncated = !horizontal && ((y.domain[0] ?? 0) > 0 || (y.domain[1] ?? 0) < 0);
   const facets = spec.facet ?? {};
   const count = (field: string | undefined) =>
@@ -395,7 +436,7 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
   const bottom = x.label ? 54 : 32;
   const height =
     top +
-    Math.max(174, (y.label?.length ?? 0) * 8, horizontal ? categories.length * 34 : 0) * ny +
+    Math.max(174, (y.label?.length ?? 0) * 8, horizontal ? categoryCount * 34 : 0) * ny +
     bottom;
   const axis = {
     tickSize: 0,
@@ -415,6 +456,9 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
     ...(facets.fx ? [Plot.axisFx({ ...axis, label: null })] : []),
     ...(facets.fy ? [Plot.axisFy({ ...axis, label: null })] : []),
   ];
+  if (zero && (value.domain[0] ?? 0) < 0) {
+    marks.push(horizontal ? Plot.ruleX([0], frame) : Plot.ruleY([0], frame));
+  }
   const points = new Set<(typeof rows)[number]>();
   for (const { mark, series, color, fill, dash, order, line, className } of layers) {
     if (reference(mark)) {
@@ -425,17 +469,24 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
     const common = { ...facets, className };
     const xy = { ...common, x: "pos", y: "y" };
     if (bar(mark)) {
-      const span = 0.76 / bars;
+      const span = (0.76 * gap) / bars;
       const grouped = data.map((d) => ({
         ...d,
-        lo: d.pos - 0.38 + span * order,
-        hi: d.pos - 0.38 + span * (order + 1),
+        lo: d.pos - 0.38 * gap + span * order,
+        hi: d.pos - 0.38 * gap + span * (order + 1),
       }));
       const options = { ...common, fill, title: "title" };
       marks.push(
         horizontal
           ? Plot.rect(grouped, { ...options, x1: 0, x2: "y", y1: "lo", y2: "hi", insetTop: 1 })
-          : Plot.rect(grouped, { ...options, x1: "lo", x2: "hi", y1: 0, y2: "y", insetLeft: 1 }),
+          : Plot.rect(grouped, {
+              ...options,
+              x1: "lo",
+              x2: "hi",
+              y1: 0,
+              y2: "y",
+              insetLeft: 1,
+            }),
       );
     } else if (mark.type === "area") {
       marks.push(

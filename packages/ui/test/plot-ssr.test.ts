@@ -65,6 +65,31 @@ describe("Static Plot figures", () => {
       assert.isTrue(verifyHtml(html).ok);
     }),
   );
+  it.effect(
+    "keeps unequal numeric bar intervals and includes zero despite a cropped value domain",
+    () =>
+      Effect.gen(function* () {
+        const html = yield* renderPlotFigureEffect({
+          ...spec,
+          marks: [{ type: "bar" }],
+          yDomain: [10, 14],
+          data: [...data, { id: "c", label: "Later", x: 5, y: 13 }],
+        });
+        const { document } = parseHTML(html);
+        const xs = [...document.querySelectorAll('[data-mark="bar"] rect')].map((el) =>
+          Number(el.getAttribute("x")),
+        );
+        assert.lengthOf(xs, 3);
+        assert.closeTo((xs[2] ?? 0) - (xs[1] ?? 0), 3 * ((xs[1] ?? 0) - (xs[0] ?? 0)), 0.01);
+        assert.include(
+          [...document.querySelectorAll('[aria-label="y-axis tick label"] text')].map(
+            (el) => el.textContent,
+          ),
+          "0",
+        );
+        assert.isTrue(verifyHtml(html).ok);
+      }),
+  );
   it.effect("rejects unsafe links, malformed JSON, reversed scales and incomplete targets", () =>
     Effect.gen(function* () {
       for (const raw of [

@@ -397,9 +397,10 @@ export const vizTokens = (
     const ink = ref(neutral, "foreground");
     const bg = ref(neutral, "background");
     const more = contrast === "more";
+    const track = S.mixOklab(bg, ink, more ? 0.13 : mode === S.LIGHT ? 0.05 : 0.07);
     const out: Record<string, string> = {
-      "viz-grid": S.mixOklab(bg, ink, more ? 0.4 : 0.23),
-      "viz-track": S.mixOklab(bg, ink, more ? 0.19 : 0.1),
+      "viz-grid": S.mixOklab(bg, ink, more ? 0.36 : 0.17),
+      "viz-track": against.includes(track) ? S.mixOklab(track, ink, 0.035) : track,
       "viz-axis": more ? ink : ref(neutral, "muted-foreground"),
       "viz-label": ref(neutral, "muted-foreground"),
     };

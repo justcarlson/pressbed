@@ -117,6 +117,7 @@ interface PlotFrame {
   readonly top: number;
   readonly width: number;
   readonly height: number;
+  readonly inset: number;
   readonly xMin: number;
   readonly xMax: number;
   readonly yMin: number;
@@ -155,9 +156,10 @@ const plotFrame = (data: ReadonlyArray<PlotDatum>, marks: ReadonlyArray<PlotMark
   const ys = niceScale(yMin, yMax);
   return {
     left: 64,
-    top: 44,
+    top: 26,
+    inset: hasBar ? 0 : 10,
     width: 212,
-    height: 166,
+    height: 184,
     xMin: xs.min,
     xMax: xs.max,
     yMin: ys.min,
@@ -168,7 +170,9 @@ const plotFrame = (data: ReadonlyArray<PlotDatum>, marks: ReadonlyArray<PlotMark
 };
 
 const scaleX = (frame: PlotFrame, value: number): number =>
-  frame.left + ((value - frame.xMin) / (frame.xMax - frame.xMin)) * frame.width;
+  frame.left +
+  frame.inset +
+  ((value - frame.xMin) / (frame.xMax - frame.xMin)) * (frame.width - 2 * frame.inset);
 
 const scaleY = (frame: PlotFrame, value: number): number =>
   frame.top + frame.height - ((value - frame.yMin) / (frame.yMax - frame.yMin)) * frame.height;
@@ -182,24 +186,24 @@ const axisMarkup = (frame: PlotFrame, spec: PlotSpec): string => {
   const vertical = frame.xt
     .map((t, i) => {
       const x = scaleX(frame, t);
-      return `<line data-viz-grid x1="${x}" x2="${x}" y1="${frame.top}" y2="${y0}" stroke="var(--viz-grid)"/><text data-viz-tick x="${x}" y="${y0 + 20}" text-anchor="middle" font-size="12" fill="var(--viz-label)">${xTicks.labels[i]}</text>`;
+      return `<line data-viz-grid x1="${x}" x2="${x}" y1="${i === 0 || i === frame.xt.length - 1 ? y0 - 5 : frame.top}" y2="${y0}" stroke="var(--viz-grid)"/><text data-viz-tick x="${x}" y="${y0 + 20}" text-anchor="middle" font-size="12" fill="var(--viz-label)">${xTicks.labels[i]}</text>`;
     })
     .join("");
   const horizontal = frame.yt
     .map((t, i) => {
       const y = scaleY(frame, t);
-      return `<line data-viz-grid x1="${x0}" x2="${x0 + frame.width}" y1="${y}" y2="${y}" stroke="var(--viz-grid)"/><text data-viz-tick x="${x0 - 8}" y="${y + 4}" text-anchor="end" font-size="12" fill="var(--viz-label)">${yTicks.labels[i]}</text>`;
+      return `<line data-viz-grid x1="${x0}" x2="${t === frame.yMax ? x0 + 5 : x0 + frame.width}" y1="${y}" y2="${y}" stroke="var(--viz-grid)"/><text data-viz-tick x="${x0 - 8}" y="${y + 4}" text-anchor="end" font-size="12" fill="var(--viz-label)">${yTicks.labels[i]}</text>`;
     })
     .join("");
-  const note =
+  const notch =
     frame.yMin > 0 || frame.yMax < 0
-      ? `<text data-viz-axis-label x="64" y="15" font-size="12" fill="var(--viz-label)">Y starts at ${frame.yMin}</text>`
+      ? `<path data-viz-break d="M${x0 - 4} ${y0 - 7}l8 -4" stroke="var(--viz-axis)" stroke-width="1.5" fill="none"/>`
       : "";
   return (
     vertical +
     horizontal +
-    note +
     `<path data-viz-axis d="M${x0} ${frame.top}V${y0} M${x0} ${baseline}h${frame.width}" fill="none" stroke="var(--viz-axis)"/>` +
+    notch +
     `<text data-viz-axis-label x="170" y="254" text-anchor="middle" font-size="12" fill="var(--viz-label)">${htmlEscape(xTicks.title)}</text>` +
     `<text data-viz-axis-label transform="translate(13 127) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--viz-label)">${htmlEscape(yTicks.title)}</text>`
   );
@@ -403,7 +407,8 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
               )
             )
               return "";
-            return `<text data-viz-value x="${x}" y="${y - 10}" text-anchor="middle" fill="var(--foreground)" font-size="12">${tickText(row.y)}</text>`;
+            const labelX = Math.max(x, frame.left + 4 + tickText(row.y).length * 4);
+            return `<text data-viz-value paint-order="stroke" stroke="var(--background)" stroke-width="3" stroke-linejoin="round" x="${labelX}" y="${y - 10}" text-anchor="middle" fill="var(--foreground)" font-size="12">${tickText(row.y)}</text>`;
           })
           .join("");
   const defsMarkup = defs.length > 0 ? `<defs>${defs.join("")}</defs>` : "";

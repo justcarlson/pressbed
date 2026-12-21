@@ -91,7 +91,7 @@
     :where([data-slot="claim-evidence"]) { grid-column: 1; }
   }
   :where([data-slot="timeline-bar"]) { display: grid; gap: 0.5rem; margin-block: var(--space); }
-  :where([data-slot="timeline-track"]) { display: flex; block-size: 1rem; }
+  :where([data-slot="timeline-track"]) { display: flex; block-size: 14px; }
   :where([data-slot="timeline-seg"]) { flex: var(--span, 1) 1 0; min-width: 0; background: var(--series, var(--chart-1)); }
   :where([data-slot="timeline-legend"]) { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; }
   :where([data-slot="timeline-item"]) { display: inline-flex; align-items: baseline; gap: 0.4rem; font-variant-numeric: tabular-nums; }

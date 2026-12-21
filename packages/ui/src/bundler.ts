@@ -815,7 +815,7 @@ export class Composer {
         ...T.vizAliasDecls(),
         "--viz-grid:color-mix(in oklab,var(--border) 85%,var(--foreground))",
         "--viz-axis:var(--muted-foreground,var(--foreground))",
-        "--viz-track:var(--muted)",
+        "--viz-track:color-mix(in oklab,var(--muted) 60%,var(--background))",
         "--viz-label:var(--foreground)",
         "--seq-1:color-mix(in oklab,var(--background) 82%,var(--chart-1))",
         "--seq-2:color-mix(in oklab,var(--background) 64%,var(--chart-1))",

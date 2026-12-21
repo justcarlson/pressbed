@@ -115,11 +115,10 @@
     appearance: none;
     display: block;
     width: 100%;
-    block-size: 1rem;
+    block-size: 8px;
     color: var(--primary);
     background: var(--viz-track);
     border: 1px solid var(--viz-grid);
-    border-inline-start-color: var(--viz-axis);
   }
   :where(progress[data-slot="progress"])::-webkit-progress-bar { background: var(--viz-track); }
   :where(progress[data-slot="progress"])::-webkit-progress-value { background: var(--primary); }

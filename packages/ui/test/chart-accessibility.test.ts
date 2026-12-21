@@ -130,6 +130,7 @@ describe("Quantitative chart contracts", () => {
         for (const hook of ["axis", "grid", "tick", "value", "ref", "row-label", "baseline-note"])
           assert.include(html, "data-viz-" + hook);
         assert.lengthOf([...html.matchAll(/<rect data-viz-track/gu)], 2);
+        assert.notMatch(html, /<rect data-viz-track[^>]*stroke=/u);
         assert.include(html, "66.1234 USD");
         assert.include(html, "Winter &amp; summer");
         assert.include(html, "<details data-viz-table><summary>Data table</summary>");
@@ -177,6 +178,8 @@ describe("Quantitative chart contracts", () => {
         });
         for (const part of [
           "Scale starts at 100",
+          "data-viz-break",
+          'paint-order="stroke"',
           "data-viz-legend",
           'stroke-dasharray="6 3"',
           "data-viz-value",
@@ -187,6 +190,7 @@ describe("Quantitative chart contracts", () => {
           ">101.2345</td>",
         ])
           assert.include(html, part);
+        assert.notInclude(html, "Y starts at");
         const report = verifyHtml(bundle(page(html))[0]);
         assert.deepStrictEqual(report.errors, []);
         assert.deepStrictEqual(report.warnings, []);

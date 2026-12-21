@@ -51978,9 +51978,10 @@ var vizTokens = (kind, ident, vizId, mode, contrast2 = "normal") => memo(vizCach
   const ink = ref(neutral, "foreground");
   const bg = ref(neutral, "background");
   const more = contrast2 === "more";
+  const track2 = mixOklab(bg, ink, more ? 0.13 : mode === LIGHT ? 0.05 : 0.07);
   const out2 = {
-    "viz-grid": mixOklab(bg, ink, more ? 0.4 : 0.23),
-    "viz-track": mixOklab(bg, ink, more ? 0.19 : 0.1),
+    "viz-grid": mixOklab(bg, ink, more ? 0.36 : 0.17),
+    "viz-track": against.includes(track2) ? mixOklab(track2, ink, 0.035) : track2,
     "viz-axis": more ? ink : ref(neutral, "muted-foreground"),
     "viz-label": ref(neutral, "muted-foreground")
   };
@@ -53056,7 +53057,7 @@ var Composer = class {
         ...vizAliasDecls(),
         "--viz-grid:color-mix(in oklab,var(--border) 85%,var(--foreground))",
         "--viz-axis:var(--muted-foreground,var(--foreground))",
-        "--viz-track:var(--muted)",
+        "--viz-track:color-mix(in oklab,var(--muted) 60%,var(--background))",
         "--viz-label:var(--foreground)",
         "--seq-1:color-mix(in oklab,var(--background) 82%,var(--chart-1))",
         "--seq-2:color-mix(in oklab,var(--background) 64%,var(--chart-1))",

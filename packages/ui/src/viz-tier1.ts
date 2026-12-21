@@ -172,7 +172,7 @@ const horizontal = (
   let bottom = 0;
   const offsets = wrapped.map(({ labelLines, valueLines, stacked }) => {
     const top = bottom;
-    const height = 58 + (stacked ? (labelLines.length + valueLines.length - 1) * 17 : 0);
+    const height = 60 + (stacked ? (labelLines.length + valueLines.length - 1) * 17 : 0);
     bottom += height;
     return { top, height };
   });
@@ -182,7 +182,7 @@ const horizontal = (
   const grid = ticks
     .map(
       (t, i) =>
-        `<line data-viz-grid x1="${x(t)}" x2="${x(t)}" y1="25" y2="${bottom}" stroke="var(--viz-grid)"/><text data-viz-tick x="${x(t)}" y="${bottom + 17}" text-anchor="middle" font-size="12" fill="var(--viz-label)">${axisLabels.labels[i]}</text>`,
+        `<line data-viz-grid x1="${x(t)}" x2="${x(t)}" y1="${bottom - 6}" y2="${bottom}" stroke="var(--viz-grid)"/><text data-viz-tick x="${x(t)}" y="${bottom + 17}" text-anchor="middle" font-size="12" fill="var(--viz-label)">${axisLabels.labels[i]}</text>`,
     )
     .join("");
   const marks = rows
@@ -196,9 +196,9 @@ const horizontal = (
       const ink = row.accent ? "var(--primary)" : seriesVar(row.seriesIndex);
       const value = metricText(row.displayValue, row.value, options.unit);
       const title = `<title>${htmlEscape(row.label)}: ${htmlEscape(value)}</title>`;
-      const track = `<rect data-viz-track x="24" y="${y - 8}" width="252" height="16" fill="var(--viz-track)" stroke="var(--viz-grid)"/>`;
+      const track = `<rect data-viz-track x="24" y="${y - 8}" width="252" height="16" fill="var(--viz-track)"/>`;
       let attrs = "";
-      let mark = `<line x1="${base}" x2="${end}" y1="${y}" y2="${y}" stroke="${ink}" stroke-width="2"/><circle cx="${end}" cy="${y}" r="5" fill="${ink}">${title}</circle>`;
+      let mark = `<line x1="${base}" x2="${end}" y1="${y}" y2="${y}" stroke="${ink}" stroke-width="2"/><circle cx="${end}" cy="${y}" r="5" stroke="var(--background)" stroke-width="1.5" fill="${ink}">${title}</circle>`;
       if (bars) {
         const id = `${encodeIdPart(options.id)}-pattern-${i}-${encodeIdPart(row.id)}`;
         const pattern = {
@@ -222,26 +222,26 @@ const horizontal = (
         valuesText
           .map(
             (line, j) =>
-              `<text data-viz-value x="276" y="${y - 20 - (valuesText.length - 1 - j) * 17}" text-anchor="end" font-size="13" fill="var(--foreground)">${htmlEscape(line)}</text>`,
+              `<text data-viz-value x="276" y="${y - 22 - (valuesText.length - 1 - j) * 17}" text-anchor="end" font-size="13" fill="var(--foreground)">${htmlEscape(line)}</text>`,
           )
           .join("");
       const guides = ticks
         .map(
           (t) =>
-            `<line data-viz-grid x1="${x(t)}" x2="${x(t)}" y1="${y - 8}" y2="${y + 8}" stroke="var(--viz-grid)"/>`,
+            `<line data-viz-grid x1="${x(t)}" x2="${x(t)}" y1="${y - 10}" y2="${y + 14}" stroke="var(--viz-grid)"/>`,
         )
         .join("");
-      const axis = `<line data-viz-axis x1="${base}" x2="${base}" y1="${y - 8}" y2="${y + 8}" stroke="var(--viz-axis)"/>`;
+      const axis = `<line data-viz-axis x1="${base}" x2="${base}" y1="${y - 10}" y2="${y + 14}" stroke="var(--viz-axis)"/>`;
       const hit = safeHref(row.href)
         ? `<rect width="300" height="${height}" y="${top}" fill="transparent"/>`
         : "";
-      return `<g data-viz-id="${htmlEscape(row.id)}" ${attrs}>${anchorMarkup(row.href, row.label, row.title, hit + track + guides + axis + mark + refs.map((r) => `<line data-viz-ref x1="${x(r.value)}" x2="${x(r.value)}" y1="${y - 8}" y2="${y + 8}"/>`).join("") + labels)}</g>`;
+      return `<g data-viz-id="${htmlEscape(row.id)}" ${attrs}>${anchorMarkup(row.href, row.label, row.title, hit + track + guides + axis + mark + refs.map((r) => `<line data-viz-ref x1="${x(r.value)}" x2="${x(r.value)}" y1="${y - 10}" y2="${y + 14}"/>`).join("") + labels)}</g>`;
     })
     .join("");
   const lines = refs
     .map(
       (r) =>
-        `<line data-viz-ref x1="${x(r.value)}" x2="${x(r.value)}" y1="25" y2="${bottom}" stroke="var(--viz-axis)" stroke-dasharray="4 3"><title>${htmlEscape(r.label)}</title></line>`,
+        `<line data-viz-ref x1="${x(r.value)}" x2="${x(r.value)}" y1="${bottom - 6}" y2="${bottom}" stroke="var(--viz-axis)" stroke-dasharray="4 3"><title>${htmlEscape(r.label)}</title></line>`,
     )
     .join("");
   const notes = refs
@@ -257,7 +257,7 @@ const horizontal = (
     figureOpen(options.id) +
     captionMarkup(options.id, options.title, options.caption) +
     svgOpen(options.id, options.title, 300, bottom + 44) +
-    `<defs>${patterns.join("")}</defs>${grid}<line data-viz-axis x1="${base}" x2="${base}" y1="25" y2="${bottom}" stroke="var(--viz-axis)"/>${lines}${marks || '<text x="24" y="20" fill="currentColor">No data</text>'}<text data-viz-axis-label x="150" y="${bottom + 36}" text-anchor="middle" font-size="12" fill="var(--viz-label)">${htmlEscape(axisLabels.title)}</text></svg>` +
+    `<defs>${patterns.join("")}</defs>${grid}<line data-viz-axis x1="${base}" x2="${base}" y1="${bottom - 6}" y2="${bottom}" stroke="var(--viz-axis)"/>${lines}${marks || '<text x="24" y="20" fill="currentColor">No data</text>'}<text data-viz-axis-label x="150" y="${bottom + 36}" text-anchor="middle" font-size="12" fill="var(--viz-label)">${htmlEscape(axisLabels.title)}</text></svg>` +
     (notes ? `<div data-viz-legend>${notes}</div>` : "") +
     baseline +
     companionTable(

@@ -1254,6 +1254,136 @@ describe("pb-chart deck runtime", () => {
         assert.notInclude(bcHud, "$");
         stopBc();
         rootBc.remove();
+
+        const barPlusSma: PlotSpec = {
+          id: "bar-plus-sma",
+          title: "Bar with SMA keeps y",
+          interactive: true,
+          marks: [{ type: "bar" }, { type: "sma", period: 2 }],
+          data: [],
+          frames: [
+            {
+              id: "f1",
+              label: "F1",
+              data: [
+                { id: "a", label: "Q1", x: 10, y: 10, close: 30 },
+                { id: "b", label: "Q2", x: 20, y: 30, close: 10 },
+              ],
+            },
+            {
+              id: "f2",
+              label: "F2",
+              data: [
+                { id: "a", label: "Q1", x: 10, y: 10, close: 30 },
+                { id: "b", label: "Q2", x: 20, y: 30, close: 10 },
+              ],
+            },
+          ],
+        };
+        const rootBs = mount(renderPlotFigure(barPlusSma));
+        const stopBs = initPbCharts(rootBs);
+        const bsBefore = qAll<SVGRectElement>(rootBs, '[data-mark="bar"] rect').map((r) =>
+          Number(r.getAttribute("height")),
+        );
+        const scrubBs = q<HTMLInputElement>(rootBs, "input[data-pb-scrubber]");
+        scrubBs.value = "1";
+        scrubBs.dispatchEvent(new Event("input", { bubbles: true }));
+        const bsAfter = qAll<SVGRectElement>(rootBs, '[data-mark="bar"] rect').map((r) =>
+          Number(r.getAttribute("height")),
+        );
+        assert.isBelow(bsBefore[0]!, bsBefore[1]!);
+        assert.isBelow(bsAfter[0]!, bsAfter[1]!);
+        stopBs();
+        rootBs.remove();
+
+        const lineDdClose: PlotSpec = {
+          id: "line-dd-close",
+          title: "Line with drawdown uses close",
+          interactive: true,
+          xScale: "time",
+          marks: [{ type: "line" }],
+          subPanes: [{ type: "drawdown" }],
+          data: [
+            { id: "d1", label: "M1", x: "2026-01-01", y: 10, close: 30 },
+            { id: "d2", label: "M2", x: "2026-02-01", y: 20, close: 10 },
+          ],
+        };
+        const rootLd = mount(renderPlotFigure(lineDdClose));
+        const stopLd = initPbCharts(rootLd);
+        assert.include(q<HTMLElement>(rootLd, "[data-pb-hud]").textContent ?? "", "−66.67%");
+        stopLd();
+        rootLd.remove();
+
+        const refXAndMixed: PlotSpec = {
+          id: "refx-no-xdomain",
+          title: "RuleX outside keys without xDomain",
+          interactive: true,
+          marks: [{ type: "line" }, { type: "ruleX", value: 40, label: "Due" }],
+          data: [],
+          frames: [
+            {
+              id: "f1",
+              label: "F1",
+              data: [
+                { id: "a", label: "Q1", x: 10, y: 10 },
+                { id: "b", label: "Q2", x: 20, y: 30 },
+              ],
+            },
+            {
+              id: "f2",
+              label: "F2",
+              data: [
+                { id: "a", label: "Q1", x: 10, y: 10 },
+                { id: "b", label: "Q2", x: 20, y: 30 },
+              ],
+            },
+          ],
+        };
+        const rootRx = mount(renderPlotFigure(refXAndMixed));
+        const stopRx = initPbCharts(rootRx);
+        const scrubRx = q<HTMLInputElement>(rootRx, "input[data-pb-scrubber]");
+        scrubRx.value = "1";
+        scrubRx.dispatchEvent(new Event("input", { bubbles: true }));
+        assert.include(q<SVGSVGElement>(rootRx, "svg.pb-plot").textContent ?? "", "Due");
+        stopRx();
+        rootRx.remove();
+
+        const mixedOrdFrames: PlotSpec = {
+          id: "mixed-ord-frames",
+          title: "Mixed ordinal keys",
+          interactive: true,
+          marks: [{ type: "line" }],
+          data: [],
+          frames: [
+            {
+              id: "f1",
+              label: "F1",
+              data: [
+                { id: "a", label: "Jan", x: "Jan", y: 10 },
+                { id: "b", label: "2", x: 2, y: 20 },
+                { id: "c", label: "Mar", x: "Mar", y: 30 },
+              ],
+            },
+            {
+              id: "f2",
+              label: "F2",
+              data: [
+                { id: "a", label: "Jan", x: "Jan", y: 15 },
+                { id: "b", label: "2", x: 2, y: 25 },
+                { id: "c", label: "Mar", x: "Mar", y: 35 },
+              ],
+            },
+          ],
+        };
+        const rootMo = mount(renderPlotFigure(mixedOrdFrames));
+        const stopMo = initPbCharts(rootMo);
+        const scrubMo = q<HTMLInputElement>(rootMo, "input[data-pb-scrubber]");
+        scrubMo.value = "1";
+        scrubMo.dispatchEvent(new Event("input", { bubbles: true }));
+        const moPath = q<SVGPathElement>(rootMo, '[data-mark="line"] path').getAttribute("d") ?? "";
+        assert.notInclude(moPath, "NaN");
+        stopMo();
+        rootMo.remove();
       }),
   );
 });

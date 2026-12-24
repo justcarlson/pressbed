@@ -1851,6 +1851,40 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
           parseHTML(groupedBarX).document.querySelector("[data-pb-hud]")?.textContent ?? "",
           "+20.00%",
         );
+
+        const typedOrdinalBarX = yield* renderFinanceFigure({
+          id: "typed-ordinal-barx",
+          title: "Typed ordinal keys",
+          interactive: true,
+          normalize: "percentChange",
+          marks: [{ type: "barX" }],
+          data: [
+            { id: "a1", label: "Num1", x: 1, y: 100, series: "Actual" },
+            { id: "a2", label: "Str1", x: "1", y: 130, series: "Actual" },
+            { id: "a3", label: "Now", x: "3", y: 110, series: "Actual" },
+            { id: "f2", label: "Str1", x: "1", y: 150, series: "Forecast" },
+            { id: "f1", label: "Num1", x: 1, y: 100, series: "Forecast" },
+            { id: "f3", label: "Now", x: "3", y: 120, series: "Forecast" },
+          ],
+        });
+        assert.include(
+          parseHTML(typedOrdinalBarX).document.querySelector("[data-pb-hud]")?.textContent ?? "",
+          "+20.00%",
+        );
+
+        const explicitVolPane = yield* renderFinanceFigure({
+          id: "explicit-vol-pane",
+          title: "Explicit volume pane step",
+          interactive: true,
+          xScale: "time",
+          marks: [{ type: "candlestick" }],
+          subPanes: [{ type: "volume", step: 2 }],
+          data: makeBars(3),
+        });
+        assert.notInclude(
+          parseHTML(explicitVolPane).document.querySelector("[data-pb-hud]")?.textContent ?? "",
+          "Volume",
+        );
       }),
   );
 });

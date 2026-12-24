@@ -314,10 +314,9 @@ const candles = /^(candlestick|ohlc|heikinAshi)$/u;
 const financialBar = /^(waterfall|variance|bullet)X?$/u;
 const reference = /^(rule|band)[XY]$/u;
 const derived = /^(sma|ema|vwap|bollinger|volume|drawdown|rsi|macd)$/u;
-const usesClose = (spec: PlotSpec) =>
-  spec.marks.some((m) => candles.test(m.type) || derived.test(m.type));
-const price = (d: PlotDatum, spec?: PlotSpec) =>
-  spec && !usesClose(spec) ? (d.p50 ?? d.median ?? d.y) : (d.close ?? d.p50 ?? d.median ?? d.y);
+const directPrice = (d: PlotDatum, hasCandle: boolean) =>
+  hasCandle ? (d.close ?? d.p50 ?? d.median ?? d.y) : (d.p50 ?? d.median ?? d.y);
+const price = (d: PlotDatum) => d.close ?? d.p50 ?? d.median ?? d.y;
 const matches = (m: PlotMark, d: PlotDatum) => m.series === undefined || m.series === d.series;
 const isRight = (m?: PlotMark) => m?.axis === "right";
 const layerName = (spec: PlotSpec, m: PlotMark, pane: number, index: number) =>
@@ -370,7 +369,10 @@ const pointsFor = (spec: PlotSpec, rows: Rows, svg?: SVGSVGElement) => {
         : 0,
       ts,
       key: ts ?? d.x ?? d.label,
-      value: price(d, spec),
+      value: directPrice(
+        d,
+        group.marks.some((m) => candles.test(m.type)),
+      ),
       x: at("x", "width"),
       y: at("y", "height"),
       layer: hit?.closest<SVGElement>("[data-pb-layer]")?.dataset.pbLayer ?? d.series ?? "",
@@ -379,12 +381,11 @@ const pointsFor = (spec: PlotSpec, rows: Rows, svg?: SVGSVGElement) => {
   const flipped = spec.marks.some((m) => !reference.test(m.type) && m.type.endsWith("X"));
   if (!flipped && data.every((p) => typeof p.key === "number"))
     return data.sort((a, b) => Number(a.key) - Number(b.key));
-  const order = new Map<string, number>();
+  const order = new Map<Point["key"], number>();
   for (const p of data) {
-    const k = String(p.key);
-    if (!order.has(k)) order.set(k, order.size);
+    if (!order.has(p.key)) order.set(p.key, order.size);
   }
-  return data.sort((a, b) => order.get(String(a.key))! - order.get(String(b.key))!);
+  return data.sort((a, b) => order.get(a.key)! - order.get(b.key)!);
 };
 
 const groupSeries = (points: Point[]) => {
@@ -409,26 +410,34 @@ const indicators = (spec: PlotSpec, points: Point[]) => {
   if (spec.marks.some((m) => m.showVolume) && !panes.some((m) => m.type === "volume"))
     panes.push({ type: "volume" });
   for (const group of groupSeries(points)) {
-    const raw = group.map((p) => price(p.d, spec));
-    const base = raw.find((v) => Number.isFinite(v) && v !== 0);
+    const raw = group.map((p) => price(p.d));
+    const hasCandleGroup = group[0]!.marks.some((m) => candles.test(m.type));
+    const directRaw = group.map((p) => directPrice(p.d, hasCandleGroup));
+    const rawBase = raw.find((v) => Number.isFinite(v) && v !== 0);
+    const directBase = directRaw.find((v) => Number.isFinite(v) && v !== 0);
+    const norm = (v: number, base: number | undefined) =>
+      base && normalize !== "none"
+        ? normalize === "base100"
+          ? (v / base) * 100
+          : ((v - base) / abs(base)) * 100
+        : v;
     const spans = spec.marks.some((m) => m.type.startsWith("waterfall") && matches(m, group[0]!.d))
       ? computeWaterfallSpans(group.map((p) => p.d))
       : undefined;
+    const values = raw.map((v) => norm(v, rawBase));
     group.forEach((p, i) => {
-      if (base && normalize !== "none") {
+      if (directBase && normalize !== "none") {
         const d = { ...p.d };
         for (const k of ["open", "high", "low", "close", "y"] as const) {
           const v = d[k];
-          if (v !== undefined)
-            d[k] = normalize === "base100" ? (v / base) * 100 : ((v - base) / abs(base)) * 100;
+          if (v !== undefined) d[k] = norm(v, directBase);
         }
         p.d = d;
       }
-      p.value = price(p.d, spec);
+      p.value = norm(directRaw[i]!, directBase);
       p.prev = group[i - 1]?.d.close;
       p.span = spans?.[i];
     });
-    const values = group.map((p) => p.value);
     for (const mark of [...spec.marks, ...panes]) {
       if (!matches(mark, group[0]!.d)) continue;
       const { type, period, fast, slow } = mark;
@@ -598,6 +607,19 @@ const draw = (parent: SVGElement, tag: string, attrs: Attributes) => {
   return node;
 };
 
+const xBounds = (spec: PlotSpec, keys: Point["key"][], zoomed: boolean, numericX: boolean) => {
+  if (!numericX) return [0, 1] as const;
+  if (!zoomed && spec.xDomain) return [spec.xDomain[0], spec.xDomain[1]] as const;
+  const refs = zoomed
+    ? []
+    : spec.marks.flatMap((m) =>
+        reference.test(m.type) && m.type.endsWith("X")
+          ? (m.range ?? (m.value !== undefined ? [m.value] : []))
+          : [],
+      );
+  return [min(Number(keys[0]), ...refs), max(Number(keys.at(-1)), ...refs)] as const;
+};
+
 type Box = { left: number; right: number; top: number; bottom: number; height: number };
 /** Redraw in the poster's coordinate system, keeping the SVG and its event targets stable. */
 const renderInteractiveView = (
@@ -629,10 +651,11 @@ const renderInteractiveView = (
     keys.length === 1
       ? width / 2
       : 0;
-  const xMin = !zoomed && spec.xDomain ? spec.xDomain[0] : Number(keys[0]);
-  const xMax = !zoomed && spec.xDomain ? spec.xDomain[1] : Number(keys.at(-1));
+  const numericX =
+    !flipped && spec.xScale !== "tradingTime" && keys.every((k) => typeof k === "number");
+  const [xMin, xMax] = xBounds(spec, keys, zoomed, numericX);
   const x = (key: Point["key"]) => {
-    if (typeof key === "number" && spec.xScale !== "tradingTime" && !flipped) {
+    if (numericX && typeof key === "number") {
       const ratio = (key - xMin) / (xMax - xMin || 1);
       return left + gap + ratio * (span - 2 * gap);
     }
@@ -726,7 +749,8 @@ const renderInteractiveView = (
         domain.push(...(m.range ?? (m.value !== undefined ? [m.value] : [])));
     }
     if (spec.frames && !bars.length && !dual && !normalized) {
-      for (const f of spec.frames) for (const d of f.data) domain.push(price(d, spec));
+      for (const f of spec.frames)
+        for (const d of f.data) domain.push(directPrice(d, hasCandleAxis));
     }
     const zeroBar = bars.some((m) => isRight(m) === secondary);
     if (zeroBar) domain.push(0);

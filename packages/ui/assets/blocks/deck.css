@@ -235,8 +235,6 @@
       padding: 1rem;
     }
     [data-slide-body] { align-items: start; overflow: visible; min-block-size: auto; }
-  }
-  @media (max-width: 1300px), (orientation: portrait) {
     [data-slide-grid] { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   }
   @media (max-width: 700px) {

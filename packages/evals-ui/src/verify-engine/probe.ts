@@ -104,7 +104,9 @@ export const probePageInBrowser = (): PageProbeResult => {
   });
   const isVisible = (el: Element): boolean => {
     const r = el.getBoundingClientRect();
-    if (r.width < 1 || r.height < 1) return false;
+    const tag = el.tagName.toLowerCase();
+    const isLineLike = tag === "line" || tag === "path" || el.hasAttribute("data-mark");
+    if (isLineLike ? r.width < 1 && r.height < 1 : r.width < 1 || r.height < 1) return false;
     for (let cur: Element | null = el; cur; cur = cur.parentElement) {
       const cs = getComputedStyle(cur);
       if (cs.display === "none" || cs.visibility === "hidden") return false;
@@ -534,7 +536,9 @@ export const probePageInBrowser = (): PageProbeResult => {
     for (const fig of scope.querySelectorAll<HTMLElement>(
       "figure[data-slot='viz'], figure[data-slot='chart']",
     )) {
-      const svg = fig.querySelector<SVGSVGElement>("svg");
+      const svg = fig.querySelector<SVGSVGElement>(
+        "svg.pb-plot, [data-plot-scroll] svg, :scope > svg",
+      );
       if (!svg) continue;
       if (!isVisible(fig) || !isVisible(svg)) {
         hiddenVizCount++;

@@ -199,10 +199,11 @@ const mountDeck = (deck: HTMLElement): Stop => {
     h: () => attr(deck, "data-deck-hud", state.deckHud !== "hidden" && "hidden"),
     b: () => attr(deck, "data-deck-blackout", state.deckBlackout !== "true"),
     t: () => {
-      const mode = hooks(doc).uiMode;
+      const currentMode = hooks(doc).uiMode;
       const dark =
-        mode === "dark" ||
-        (!mode && window.matchMedia?.("(prefers-color-scheme: dark)").matches === true);
+        currentMode === "dark" ||
+        ((!currentMode || currentMode === "auto") &&
+          window.matchMedia?.("(prefers-color-scheme: dark)").matches === true);
       const next = dark ? "light" : "dark";
       hooks(doc).uiMode = next;
       doc.style.colorScheme = next;
@@ -211,22 +212,36 @@ const mountDeck = (deck: HTMLElement): Stop => {
       const change = document.fullscreenElement
         ? document.exitFullscreen?.()
         : doc.requestFullscreen?.();
-      void change?.then(undefined, () => {
+      const unavailable = () => {
         live.textContent = "Fullscreen unavailable";
-      });
+      };
+      if (change) void change.then(undefined, unavailable);
+      else unavailable();
     },
     escape: () => {
+      if (controls.dataset.deckMoreOpen) {
+        setMore(false);
+        more.focus();
+        return;
+      }
       delete state.deckBlackout;
       if (overview()) grid();
     },
   };
-  const compact = window.matchMedia?.("(max-width: 700px), (pointer: coarse)");
-  const deckButton = (name: string, hint: string, click: Stop | undefined, short?: string) => {
-    const control = button(controls, name, click);
+  const compact = window.matchMedia?.("(max-width: 700px)");
+  const tray = html("div", "deck-tray");
+  const deckButton = (
+    name: string,
+    hint: string,
+    click: Stop | undefined,
+    short: string,
+    extra = false,
+  ) => {
+    const control = button(extra ? tray : controls, name, click);
     attr(control, "aria-label", hint);
     control.title = hint;
-    if (!short) attr(control, "data-deck-extra", "");
-    else if (compact) {
+    if (extra) attr(control, "data-deck-extra", "");
+    if (compact) {
       const caption = () => {
         control.textContent = compact.matches ? short : name;
       };
@@ -240,9 +255,19 @@ const mountDeck = (deck: HTMLElement): Stop => {
   deckButton("Next", "Next slide", next, "›");
   for (const name of ["Replay", "Theme", "Grid", "HUD", "Fullscreen"]) {
     const key = name.charAt(0);
-    const short = name === "Replay" || name === "Theme" ? name : undefined;
-    deckButton(`${name} ${key}`, `${name} (${key})`, actions[key.toLowerCase()], short);
+    const extra = name !== "Replay" && name !== "Theme";
+    deckButton(`${name} ${key}`, `${name} (${key})`, actions[key.toLowerCase()], name, extra);
   }
+  const more = button(controls, "⋯", () => setMore(!controls.dataset.deckMoreOpen));
+  const setMore = (open: boolean) => {
+    attr(controls, "data-deck-more-open", open);
+    attr(more, "aria-expanded", String(open));
+  };
+  attr(more, "data-deck-more", "");
+  attr(more, "aria-label", "More deck controls");
+  setMore(false);
+  if (compact) on(compact, "change", () => setMore(false));
+  controls.append(tray);
   deck.append(controls, progress, veil, live);
   show(clamp(Number(/^#(?:slide-)?(\d+)/u.exec(hash)?.[1] ?? 1) - 1, slides.length - 1));
   on<KeyboardEvent>(window, "keydown", (e) => {
@@ -256,6 +281,7 @@ const mountDeck = (deck: HTMLElement): Stop => {
     )
       return;
     const key = e.key.toLowerCase();
+    if (key === " " && target.closest?.("button")) return;
     if (target.closest?.("[data-pb-stage]") && key.startsWith("arrow")) return;
     const action = /^[1-9]$/u.test(key)
       ? () => show(Number(key) - 1)
@@ -269,7 +295,16 @@ const mountDeck = (deck: HTMLElement): Stop => {
     deck,
     "click",
     (event) => {
-      const slide = (event.target as HTMLElement).closest<HTMLElement>(slideSelector);
+      const target = event.target as HTMLElement;
+      if (target !== more && controls.dataset.deckMoreOpen) setMore(false);
+      const slide = target.closest<HTMLElement>(slideSelector);
+      if (
+        slide &&
+        state.deckHud === "hidden" &&
+        window.matchMedia?.("(pointer: coarse)").matches &&
+        !target.closest("button, a, input, [data-pb-stage]")
+      )
+        delete state.deckHud;
       if (!slide || !overview()) return;
       event.preventDefault();
       event.stopPropagation();
@@ -279,8 +314,12 @@ const mountDeck = (deck: HTMLElement): Stop => {
   );
   let touch: Touch | undefined;
   on<TouchEvent>(deck, "touchstart", (event) => {
+    const target = event.target as Element;
+    const plot = target.closest("[data-plot-scroll]");
     touch =
-      (event.target as HTMLElement).closest('[data-exploring="true"]') || event.touches.length !== 1
+      target.closest('[data-exploring="true"]') ||
+      (plot && plot.scrollWidth > plot.clientWidth) ||
+      event.touches.length !== 1
         ? undefined
         : event.touches[0];
   });

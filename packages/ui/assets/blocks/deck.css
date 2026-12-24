@@ -133,6 +133,8 @@
     white-space: nowrap;
     flex: none;
   }
+  [data-deck-controls] [data-deck-more] { display: none; }
+  [data-deck-tray] { display: contents; }
   [data-deck-counter] {
     padding-inline: 0.4rem;
     font-size: 0.8125rem;
@@ -232,16 +234,12 @@
     }
     [data-slide-body] { align-items: start; overflow: visible; min-block-size: auto; }
   }
-  @media (max-width: 700px), (pointer: coarse) {
-    [data-deck-controls] [data-deck-extra] { display: none; }
-    [data-deck-controls] :is(button:first-child, [data-deck-dots] + button) { font-size: 1.25rem; }
-  }
   @media (max-width: 700px) {
     [data-slide-grid] { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
     /* Reserve the dock's actual height, including the safe area, outside the scrollport. */
     [data-slot="deck"][data-deck-ready="true"]:not([data-deck-overview="open"]) {
       grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
-      & [data-slot="slide"] { grid-row: 1 / 2; padding-block-end: 1rem; }
+      & [data-slot="slide"] { grid-row: 1 / 2; padding-block: 0.5rem; gap: 0.5rem; }
       & [data-deck-controls] { position: relative; grid-row: 2; justify-self: stretch; }
     }
     [data-deck-controls] {
@@ -258,6 +256,23 @@
     }
     [data-deck-dots] { display: none; }
     [data-deck-controls] button { padding-inline: 0.4rem; }
+    [data-deck-controls] > :is(button:first-child, [data-deck-dots] + button, [data-deck-more]) { font-size: 1.25rem; }
+    [data-deck-controls] [data-deck-more] { display: inline-flex; }
+    [data-deck-controls]:not([data-deck-more-open="true"]) [data-deck-extra] { display: none; }
+    [data-deck-more-open="true"] [data-deck-tray] {
+      position: absolute;
+      inset-inline: 0;
+      inset-block-end: 100%;
+      display: flex;
+      justify-content: space-evenly;
+      padding: 0.25rem;
+      background: var(--background);
+      border-block-start: 1px solid var(--border-subtle);
+    }
+  }
+  @media (max-width: 360px) {
+    [data-deck-controls] { gap: 0; padding-inline: 0.25rem; }
+    [data-deck-controls] :is(button, [data-deck-counter]) { padding-inline: 0.2rem; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -305,7 +320,26 @@
 /* Keep document layouts from adding section margins or removing chart dividers. */
 @layer tp.layouts {
   @media (max-width: 700px) {
-    [data-slide-header] > :is(h1, h2, h3) { margin-block: 0; }
+    [data-slide-header] > :is(h1, h2, h3) { margin-block: 0; font-size: 1.25rem; line-height: 1.15; }
+    [data-deck-ready="true"]:not([data-deck-overview="open"]) [data-slide-body] figure[data-pb-chrome="minimal"] {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      & > * { margin-block: 0; flex-basis: 100%; }
+      & > figcaption { font-size: 1.125rem; line-height: 1.2; }
+      & > figcaption span { font-size: 0.875rem; }
+      /* Keep changing playback readouts on their own row. */
+      & > [data-pb-toolbar], &:not(:has([data-pb-playback])) > [data-pb-hud] { flex-basis: auto; }
+      /* Let the next column peek through to the edge, with a gutter at the end. */
+      & > [data-plot-scroll] {
+        flex-basis: calc(100% + 1rem);
+        max-inline-size: none;
+        margin-inline-end: -1rem;
+        padding-inline-end: 1rem;
+      }
+    }
     [data-slide-grid] > figure + figure {
       padding-block-start: 2rem;
       border-block-start: 1px solid var(--border-subtle);

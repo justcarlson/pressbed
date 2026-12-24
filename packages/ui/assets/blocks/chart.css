@@ -179,9 +179,12 @@
     background: color-mix(in oklab, var(--muted) 55%, transparent);
   }
   [data-pb-legend-btn] {
-    min-block-size: 28px !important;
+    min-block-size: 28px;
     padding: 0.15rem 0.35rem;
     font-size: 0.875rem;
+  }
+  @media (pointer: coarse) {
+    [data-pb-legend-btn] { min-block-size: 44px; padding-block: 0.45rem; }
   }
   [data-pb-legend-btn][aria-pressed="false"] {
     opacity: 0.42;
@@ -334,6 +337,8 @@
     }
   }
   @media (max-width: 700px) {
+    [data-plot-scroll] { -webkit-overflow-scrolling: touch; }
+    [data-plot-scroll] > .pb-plot { min-inline-size: var(--pb-min-w, 100%); }
     [data-pb-playback] { gap: 0.35rem 0.45rem; }
     [data-pb-playback] > input {
       order: 1;

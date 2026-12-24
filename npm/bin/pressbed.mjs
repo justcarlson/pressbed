@@ -53574,6 +53574,22 @@ var SYMBOL_RE = pyRegex(R`<(?:symbol|use)\b`, "i");
 var HIDDEN_RE = pyRegex(R`aria-hidden\s*=\s*["']?true|(?:^|\s)hidden\b`, "i");
 var CHARTISH_RE = pyRegex(R`<text\b|data-series|role\s*=\s*["']img`, "i");
 var NOT_NEWLINE_RE = /[^\n]/gu;
+var PANEL_RE = /(?:^|[^\w-])(?:card|callout|panel|verdict|blockquote|article|aside|section|table)(?![\w-])/iu;
+var INSTRUMENT_RE = /:(?:focus|active)|\b(?:button|input|dialog|meter|track|axis|tick|chart|viz)\b/iu;
+var STROKE_RE = /(?:^|;)\s*(?:width|inline-size)\s*:\s*[1-6]px\b/iu;
+var GEORGIA_RE = /(?:^|;)\s*(?:font-family|--font-serif)\s*:\s*["']?Georgia["']?\s*(?:[,;!]|$)/iu;
+var boxedContent = (selector2, decls) => {
+  if (INSTRUMENT_RE.test(selector2)) return false;
+  const panel = PANEL_RE.test(selector2);
+  for (const [, property, value4] of decls.matchAll(
+    /(?:^|;)\s*(border-left|border-inline-start|border|box-shadow)\s*:\s*([^;]+)/giu
+  )) {
+    if (/^(?:none|0(?:px|rem|em)?|unset|initial)\s*(?:!important)?$/iu.test(value4?.trim() ?? ""))
+      continue;
+    if (panel || /^border-/iu.test(property ?? "")) return true;
+  }
+  return panel && /::?(?:before|after)\b/iu.test(selector2) && STROKE_RE.test(decls) && /(?:^|;)\s*background(?:-color)?\s*:/iu.test(decls);
+};
 var blank = (text5) => text5.replace(NOT_NEWLINE_RE, " ");
 var lineOf = (text5, offset2) => {
   let count3 = 1;
@@ -53661,6 +53677,24 @@ var checkRules = (text5, issues) => {
   };
   for (const { offset: offset2, selector: selector2, decls } of rules(text5)) {
     const line4 = lineOf(text5, offset2);
+    if (GEORGIA_RE.test(decls)) {
+      flag2(
+        "serif",
+        "ui-serif-stack",
+        "Georgia leads the font stack.",
+        "Use the pack font first.",
+        line4
+      );
+    }
+    if (boxedContent(selector2, decls)) {
+      flag2(
+        "space",
+        "ui-pure-space",
+        "A content block has an accent stroke, border or shadow.",
+        "Separate content with spacing and type. Keep table row rules and chart scales.",
+        line4
+      );
+    }
     if (NOWRAP_RE.test(decls) && ELLIPSIS_RE.test(decls) && PROSE_SEL_RE.test(selector2)) {
       flag2(
         "nowrap",
@@ -90602,7 +90636,19 @@ var verifyHtml = (source, options3) => {
       fix: 'Add <meta name="pressbed-ui" content="1"> to the head.'
     });
   }
-  if (stamped && !outputs.some(([out2]) => out2 === source)) {
+  const matched = outputs.find(([out2]) => out2 === source);
+  if (matched?.[1].target === "t3-embed" && features.customCss.some(
+    (css) => /:root\b[^{}]*\{[^{}]*--(?:background|foreground|card|muted|border|primary|chart-[1-8])\s*:/iu.test(
+      css.replace(CSS_TOKEN_RE, " ")
+    )
+  )) {
+    warnings2.push({
+      code: "ui-embed-theme",
+      message: "A :root theme overrides the T3 host colors.",
+      fix: "Use the inherited color variables in the embedded page."
+    });
+  }
+  if (stamped && matched === void 0) {
     warnings2.push({
       code: "ui-stale-bundle",
       message: "The Pressbed UI style block is out of date.",

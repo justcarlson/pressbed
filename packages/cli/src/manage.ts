@@ -98,7 +98,7 @@ const spec = (
 const DRAFT = [{ name: "draft" }];
 
 /** The spec of each command, or of each `command action` for auth and keys. */
-const SPECS: Readonly<Record<string, ArgSpec>> = {
+export const SPECS: Readonly<Record<string, ArgSpec>> = {
   whoami: spec(),
   themes: spec(),
   typography: spec(),

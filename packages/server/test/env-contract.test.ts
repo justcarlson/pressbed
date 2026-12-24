@@ -24,7 +24,7 @@ const Variable = Schema.Struct({
   name: Schema.String,
   legacy: Schema.NullOr(Schema.String),
   flag: Schema.NullOr(Schema.String),
-  scope: Schema.Literals(["server", "image", "cli"]),
+  scope: Schema.Literals(["server", "image", "cli", "cloudflare"]),
   secret: Schema.Boolean,
   entrypoint: Schema.NullOr(Schema.Literals(["default", "staged-secret-file", "reads"])),
   entrypointDefault: Schema.NullOr(Schema.String),

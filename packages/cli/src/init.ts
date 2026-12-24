@@ -408,7 +408,7 @@ const scaffold = (ctx: Ctx, options: Options): Effect.Effect<Scaffold, Failure> 
     };
   });
 
-const INIT_SPEC: ArgSpec = {
+export const INIT_SPEC: ArgSpec = {
   opts: [
     { names: ["--mode"], kind: "one", choices: INIT_MODES },
     ...opts("one", "hostname", "owner", "base-url", "image"),

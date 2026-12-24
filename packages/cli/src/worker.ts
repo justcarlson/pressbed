@@ -71,7 +71,7 @@ With --heroes (or --all), stamp card images on stored drafts instead. This needs
   --base-url URL --allow-insecure-http --json
 `;
 
-const WORKER_SPEC: ArgSpec = {
+export const WORKER_SPEC: ArgSpec = {
   opts: [
     { names: ["--base-url", "--api-url"], kind: "one" },
     ...opts("flag", "json", "once", "allow-insecure-http"),
@@ -80,7 +80,7 @@ const WORKER_SPEC: ArgSpec = {
   positionals: [],
 };
 
-const REINDEX_SPEC: ArgSpec = {
+export const REINDEX_SPEC: ArgSpec = {
   opts: [
     { names: ["--base-url", "--api-url"], kind: "one" },
     ...opts("flag", "json", "allow-insecure-http", "heroes", "all", "force"),

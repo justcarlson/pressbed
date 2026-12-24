@@ -28,5 +28,5 @@
       }
     ]
   },
-  "include": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts"]
+  "include": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts", "scripts/check-guidance.ts", "scripts/command-examples.ts"]
 }

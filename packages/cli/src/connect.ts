@@ -212,7 +212,7 @@ const needsReplaceSsh = (results: ReadonlyArray<SkillResult>): boolean =>
 
 // --- Commands ------------------------------------------------------------------------------------
 
-const CONNECT_SPEC: ArgSpec = {
+export const CONNECT_SPEC: ArgSpec = {
   opts: [
     ...opts("one", "code", "client-name"),
     ...opts("flag", "no-skill", "replace-ssh", "allow-insecure-http", "json"),
@@ -314,7 +314,7 @@ export const connectMain = (ctx: Ctx, argv: ReadonlyArray<string>): Effect.Effec
     }),
   );
 
-const SKILL_SPEC: ArgSpec = {
+export const SKILL_SPEC: ArgSpec = {
   opts: [...opts("flag", "replace-ssh", "json"), ...opts("one", "dir")],
 };
 

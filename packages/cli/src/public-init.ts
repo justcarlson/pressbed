@@ -25,7 +25,7 @@ import {
 import type { Ctx, Failure } from "./base.ts";
 import { fail } from "./connect.ts";
 
-const SPEC: ArgSpec = {
+export const SPEC: ArgSpec = {
   opts: [
     ...opts(
       "one",

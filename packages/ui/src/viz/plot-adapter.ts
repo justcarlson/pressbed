@@ -945,12 +945,22 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
       ? Math.max(6, radius - 4)
       : 0;
   const bottom = (x.label ? 54 : 32) + extra;
-  const minPlotHeight = Math.max(
-    174,
-    (y.label?.length ?? 0) * 8,
-    horizontal ? categoryCount * Math.max(labels.length > categoryCount ? 40 : 34, bars * 25) : 0,
-    slope ? labels.filter((l) => l.side === "before").length * 20 : 0,
-  );
+  // Leave room for the label offset and half its height at each panel edge.
+  const verticalInset = (side: "top" | "bottom") =>
+    faceted && !horizontal && labels.some((l) => l.side === side || l.side === "point")
+      ? radius + 22
+      : 0;
+  const insetTop = verticalInset("top");
+  const insetBottom = verticalInset("bottom");
+  const minPlotHeight =
+    Math.max(
+      174,
+      (y.label?.length ?? 0) * 8,
+      horizontal ? categoryCount * Math.max(labels.length > categoryCount ? 40 : 34, bars * 25) : 0,
+      slope ? labels.filter((l) => l.side === "before").length * 20 : 0,
+    ) +
+    insetTop +
+    insetBottom;
   const height = Math.max(spec.height ?? 0, top + minPlotHeight * ny + bottom);
   const axis = {
     tickSize: 0,
@@ -987,7 +997,13 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
     marginTop: top,
     marginBottom: bottom,
     x: { domain: x.domain, type: spec.xScale ?? "linear", insetLeft, insetRight },
-    y: { domain: y.domain, type: spec.yScale ?? "linear", reverse: horizontal },
+    y: {
+      domain: y.domain,
+      type: spec.yScale ?? "linear",
+      reverse: horizontal,
+      insetTop,
+      insetBottom,
+    },
     r: { type: "identity" },
     marks,
   });

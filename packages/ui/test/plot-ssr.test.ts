@@ -359,6 +359,45 @@ describe("Comparison charts", () => {
     }),
   );
 
+  it.effect(
+    "keeps vertical extrema inside facet frames and clear of titles and adjacent rows",
+    () =>
+      Effect.gen(function* () {
+        const seasons = ["Spring", "Fall"];
+        const peaks = ["East", "West"].flatMap((fx) =>
+          seasons.flatMap((fy) =>
+            [5, 10, 5].map((y, i) => ({ id: fx + fy + i, label: "Peak", x: i + 1, fx, fy, y })),
+          ),
+        );
+        const stacks = seasons.flatMap((fy) =>
+          [6, 4, -6, -4].map((y, i) => ({ id: fy + i, label: "May", series: String(i), fy, y })),
+        );
+        for (const type of ["line", "dot", "stackedBar"] as const) {
+          const stacked = type === "stackedBar";
+          const html = yield* renderPlotFigureEffect({
+            ...spec,
+            facet: stacked ? { fy: "fy" } : { fx: "fx", fy: "fy" },
+            data: stacked ? stacks : peaks,
+            marks: [type === "dot" ? { type, radius: 14 } : { type }],
+          });
+          const { document } = parseHTML(html);
+          const frame = document.querySelector('[aria-label="frame"] line')!;
+          const top = Number(frame.getAttribute("y1"));
+          const bottom = Number(frame.getAttribute("y2"));
+          const labels = document.querySelectorAll("[data-viz-value]");
+          assert.lengthOf(labels, stacked ? 4 : peaks.length);
+          for (const label of labels) {
+            const y = Number(label.getAttribute("transform")!.split(",")[1]!.slice(0, -1));
+            const dy = Number(label.getAttribute("dy"));
+            assert.isAtLeast(y + dy, top + 9);
+            assert.isAtMost(y + dy, bottom - 9);
+            if (label.textContent === "10") assert.isBelow(dy, 0);
+            if (label.textContent === "-10") assert.isAbove(dy, 0);
+          }
+        }
+      }),
+  );
+
   it.effect("rejects numeric rules and bands on categorical axes", () =>
     Effect.gen(function* () {
       for (const [type, axis] of [

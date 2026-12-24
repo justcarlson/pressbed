@@ -133,8 +133,8 @@ export const labelMark = (
       for (const side of ["before", "after"])
         spread(
           items.filter((item) => item.label.side === side),
-          top,
-          bottom,
+          faceted ? top + 9 : top,
+          faceted ? bottom - 9 : bottom,
         );
       const occupied: Box[] = markers(items[0]?.label.datum).map((point) => {
         const x = scales.x!(point.x),
@@ -158,8 +158,8 @@ export const labelMark = (
           if (
             box.left < dims.marginLeft - (faceted ? 0 : leftSpace) ||
             box.right > dims.width - dims.marginRight + (faceted ? 0 : rightSpace) ||
-            box.top < (faceted && annotation ? top : top - 26) ||
-            box.bottom > bottom + (label.side === "bottom" ? 26 : 9) ||
+            box.top < (faceted ? top : top - 26) ||
+            box.bottom > (faceted ? bottom : bottom + (label.side === "bottom" ? 26 : 9)) ||
             occupied.some((other) => overlaps(box, other))
           )
             continue;

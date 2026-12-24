@@ -71826,8 +71826,8 @@ var labelMark = (labels2, facet, leftSpace, rightSpace, markers3) => text2(label
     for (const side of ["before", "after"])
       spread2(
         items.filter((item) => item.label.side === side),
-        top2,
-        bottom2
+        faceted ? top2 + 9 : top2,
+        faceted ? bottom2 - 9 : bottom2
       );
     const occupied = markers3(items[0]?.label.datum).map((point3) => {
       const x2 = scales.x(point3.x), y2 = scales.y(point3.y), r = point3.radius;
@@ -71846,7 +71846,7 @@ var labelMark = (labels2, facet, leftSpace, rightSpace, markers3) => text2(label
           top: center2 - 9,
           bottom: center2 + 9
         };
-        if (box.left < dims.marginLeft - (faceted ? 0 : leftSpace) || box.right > dims.width - dims.marginRight + (faceted ? 0 : rightSpace) || box.top < (faceted && annotation2 ? top2 : top2 - 26) || box.bottom > bottom2 + (label.side === "bottom" ? 26 : 9) || occupied.some((other) => overlaps(box, other)))
+        if (box.left < dims.marginLeft - (faceted ? 0 : leftSpace) || box.right > dims.width - dims.marginRight + (faceted ? 0 : rightSpace) || box.top < (faceted ? top2 : top2 - 26) || box.bottom > (faceted ? bottom2 : bottom2 + (label.side === "bottom" ? 26 : 9)) || occupied.some((other) => overlaps(box, other)))
           continue;
         occupied.push(box);
         el.setAttribute("text-anchor", anchor2);
@@ -90032,12 +90032,15 @@ var renderPlotFigure = (spec2) => {
   const top2 = Math.max(facets.fx ? 54 : 30, radius2 + 4);
   const extra = room("bottom") ? Math.max(24, radius2 + 12) : radius2 > 0 && !horizontal ? Math.max(6, radius2 - 4) : 0;
   const bottom2 = (x2.label ? 54 : 32) + extra;
+  const verticalInset = (side) => faceted && !horizontal && labels2.some((l) => l.side === side || l.side === "point") ? radius2 + 22 : 0;
+  const insetTop = verticalInset("top");
+  const insetBottom = verticalInset("bottom");
   const minPlotHeight = Math.max(
     174,
     (y2.label?.length ?? 0) * 8,
     horizontal ? categoryCount * Math.max(labels2.length > categoryCount ? 40 : 34, bars * 25) : 0,
     slope ? labels2.filter((l) => l.side === "before").length * 20 : 0
-  );
+  ) + insetTop + insetBottom;
   const height = Math.max(spec2.height ?? 0, top2 + minPlotHeight * ny + bottom2);
   const axis2 = {
     tickSize: 0,
@@ -90074,7 +90077,13 @@ var renderPlotFigure = (spec2) => {
     marginTop: top2,
     marginBottom: bottom2,
     x: { domain: x2.domain, type: spec2.xScale ?? "linear", insetLeft, insetRight },
-    y: { domain: y2.domain, type: spec2.yScale ?? "linear", reverse: horizontal },
+    y: {
+      domain: y2.domain,
+      type: spec2.yScale ?? "linear",
+      reverse: horizontal,
+      insetTop,
+      insetBottom
+    },
     r: { type: "identity" },
     marks: marks2
   });

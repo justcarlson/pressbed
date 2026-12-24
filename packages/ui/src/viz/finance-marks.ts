@@ -561,10 +561,11 @@ export const financeIssue = (spec: PlotSpec) => {
   if (flipped && (timeAxis(spec) || spec.subPanes?.length || spec.yRight))
     return "Time scales, right axes and lower panes require vertical marks.";
   const pos = positions(spec);
+  const toTimeX = (v: number) => (pos.timed ? (parseTimeValue(v) ?? v) : v);
   if (
     pos.timed &&
     spec.xDomain &&
-    pos.keys.some((t) => t < spec.xDomain![0] || t > spec.xDomain![1])
+    pos.keys.some((t) => t < toTimeX(spec.xDomain![0]) || t > toTimeX(spec.xDomain![1]))
   )
     return "X domain excludes dates.";
   if (
@@ -704,7 +705,10 @@ const valueAxis = (spec: PlotSpec, layers: Layer[], right = false, pane = false)
 
 const positionAxis = (spec: PlotSpec, layers: Layer[], pos: Positions, flipped: boolean): Axis => {
   const { keys, ordinal, timed, histogram } = pos;
-  const references = layers.flatMap((l) => (rule(l.m) && l.m.type.endsWith("X") ? extent(l) : []));
+  const toX = (v: number) => (timed ? (parseTimeValue(v) ?? v) : v);
+  const references = layers.flatMap((l) =>
+    rule(l.m) && l.m.type.endsWith("X") ? extent(l).map(toX) : [],
+  );
   if (histogram) {
     const edges = layers.flatMap((l) =>
       l.samples.flatMap((s) => (s.bin ? [s.bin.x0, s.bin.x1] : [])),
@@ -729,8 +733,8 @@ const positionAxis = (spec: PlotSpec, layers: Layer[], pos: Positions, flipped: 
   const trading = spec.xScale === "tradingTime";
   const log = spec.xScale === "log";
   const all = [...keys, ...references];
-  const low = spec.xDomain?.[0] ?? minOf(all);
-  const high = spec.xDomain?.[1] ?? maxOf(all);
+  const low = spec.xDomain ? toX(spec.xDomain[0]) : minOf(all);
+  const high = spec.xDomain ? toX(spec.xDomain[1]) : maxOf(all);
   const padded =
     !flipped &&
     (trading ||
@@ -1609,9 +1613,11 @@ const reference = (c: Context) => {
   const { m, top, bottom, left, right, color, b } = c;
   const vertical = m.type.endsWith("X");
   const coord = vertical && !c.flipped ? b.positionAt : c.value;
+  const toCoord = (v: number) =>
+    vertical && !c.flipped && timeAxis(c.spec) ? (parseTimeValue(v) ?? v) : v;
   const [lo, hi] = m.range ?? [m.value ?? 0, m.value ?? 0];
-  const a = coord(lo),
-    z = coord(hi);
+  const a = coord(toCoord(lo)),
+    z = coord(toCoord(hi));
   const pattern = patternFor(c, false);
   const attrs = ' stroke-dasharray="4 3"' + c.anim("reveal");
   const area = ` fill-opacity="${pattern ? 0.45 : 0.14}"${c.anim("reveal")}`;

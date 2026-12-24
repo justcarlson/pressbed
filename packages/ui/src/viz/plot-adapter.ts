@@ -392,8 +392,12 @@ const invalidData = (spec: PlotSpec) => {
       const x = m.type.endsWith("X");
       if (x ? ordinalX : horizontal) return m.type + " requires a numeric axis.";
       const axis = m.axis === "right" ? spec.yRight : { domain: spec.yDomain, scale: spec.yScale };
-      const bounds = x ? spec.xDomain : axis?.domain;
-      const coords = referenceValues(m);
+      const toTime = (v: number) => (x && timed ? (parseTimeValue(v) ?? v) : v);
+      const rawBounds = x ? spec.xDomain : axis?.domain;
+      const bounds = rawBounds
+        ? ([toTime(rawBounds[0]), toTime(rawBounds[1])] as const)
+        : undefined;
+      const coords = referenceValues(m).map(toTime);
       if ((x ? spec.xScale : axis?.scale) === "log" && coords.some((n) => n <= 0))
         return "Log scales require positive references.";
       if (bounds && coords.some((n) => n < bounds[0] || n > bounds[1]))
@@ -1447,6 +1451,13 @@ const hudMarkup = (spec: PlotSpec) => {
       )
     : pool.at(-1);
   if (!last) return "<div data-pb-hud></div>";
+  const hasOhlc = (d: PlotDatum) =>
+    d.open !== undefined && d.high !== undefined && d.low !== undefined && d.close !== undefined;
+  const matchesSeries = (m: PlotMark) => m.series === undefined || m.series === last.series;
+  const lastMarks = activeMarks.filter(matchesSeries);
+  const hasCandles =
+    hasOhlc(last) &&
+    lastMarks.some((m) => m.type === "candlestick" || m.type === "ohlc" || m.type === "heikinAshi");
   const normalizeMode = spec.normalize ?? "none";
   const seriesBase = (() => {
     if (normalizeMode === "none") return undefined;
@@ -1468,12 +1479,8 @@ const hudMarkup = (spec: PlotSpec) => {
         (a, b) => order.get(a.x ?? a.label)! - order.get(b.x ?? b.label)!,
       );
     }
-    const lastMarks = activeMarks.filter((m) => m.series === undefined || m.series === last.series);
-    const useClose = lastMarks.some(
-      (m) => m.type === "candlestick" || m.type === "ohlc" || m.type === "heikinAshi",
-    );
     for (const d of ordered) {
-      const v = useClose ? (d.close ?? d.y) : d.y;
+      const v = hasCandles ? (d.close ?? d.y) : d.y;
       if (Number.isFinite(v) && v !== 0) return v;
     }
     return undefined;
@@ -1506,23 +1513,20 @@ const hudMarkup = (spec: PlotSpec) => {
   const name = ts === undefined ? last.label : formatTimeFull(ts, ts % 86400000 !== 0);
   const item = (key: string, value: string) =>
     `<span data-pb-hud-item><span>${htmlEscape(key)}</span><strong>${htmlEscape(value)}</strong></span>`;
-  const lastMarks = activeMarks.filter((m) => m.series === undefined || m.series === last.series);
-  const hasCandles = lastMarks.some(
-    (m) => m.type === "candlestick" || m.type === "ohlc" || m.type === "heikinAshi",
-  );
   const paneVisibleAtStep1 = (p: PlotMark, index: number) => {
     if (!hasSteps) return true;
     const stepFromList = steps.findIndex((s) => s.subPanes?.includes(index));
     const step = p.step ?? (stepFromList >= 0 ? stepFromList + 1 : 0);
     return step <= 1;
   };
-  const volumeMarks = spec.marks.filter((m) => m.type === "volume");
-  const volumePaneIndex = spec.subPanes?.findIndex((p) => p.type === "volume") ?? -1;
-  const hasVisibleVolumeMark = activeMarks.some((m) => m.type === "volume");
+  const volumeMarks = spec.marks.filter((m) => m.type === "volume" && matchesSeries(m));
+  const volumePaneIndex =
+    spec.subPanes?.findIndex((p) => p.type === "volume" && matchesSeries(p)) ?? -1;
+  const hasVisibleVolumeMark = lastMarks.some((m) => m.type === "volume");
   const hasVisibleVolumePane =
     volumePaneIndex >= 0
       ? paneVisibleAtStep1(spec.subPanes![volumePaneIndex]!, volumePaneIndex)
-      : activeMarks.some((m) => m.showVolume);
+      : lastMarks.some((m) => m.showVolume);
   const volumeHiddenByStep =
     (volumePaneIndex >= 0 || volumeMarks.length > 0) &&
     !hasVisibleVolumeMark &&

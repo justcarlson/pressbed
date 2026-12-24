@@ -1557,6 +1557,107 @@ describe("pb-chart deck runtime", () => {
         assert.include(q<SVGSVGElement>(rootYrRef, "svg.pb-plot").textContent ?? "", "Horizon");
         stopYrRef();
         rootYrRef.remove();
+
+        const candleDualFrames: PlotSpec = {
+          id: "candle-dual-frames",
+          title: "Left candle + right yield",
+          interactive: true,
+          yRight: { label: "Yield", format: { kind: "percent", scale: "ratio" } },
+          marks: [{ type: "candlestick" }, { type: "line", axis: "right" }],
+          data: [],
+          frames: [
+            {
+              id: "f1",
+              label: "F1",
+              data: [
+                {
+                  id: "a",
+                  label: "Q1",
+                  x: 1,
+                  y: 0.01,
+                  open: 1000,
+                  high: 1010,
+                  low: 990,
+                  close: 1000,
+                },
+                {
+                  id: "b",
+                  label: "Q2",
+                  x: 2,
+                  y: 0.02,
+                  open: 1000,
+                  high: 2010,
+                  low: 990,
+                  close: 2000,
+                },
+              ],
+            },
+            {
+              id: "f2",
+              label: "F2",
+              data: [
+                {
+                  id: "a",
+                  label: "Q1",
+                  x: 1,
+                  y: 0.01,
+                  open: 1000,
+                  high: 1010,
+                  low: 990,
+                  close: 1000,
+                },
+                {
+                  id: "b",
+                  label: "Q2",
+                  x: 2,
+                  y: 0.02,
+                  open: 1000,
+                  high: 2010,
+                  low: 990,
+                  close: 2000,
+                },
+              ],
+            },
+          ],
+        };
+        const rootCd = mount(renderPlotFigure(candleDualFrames));
+        const stopCd = initPbCharts(rootCd);
+        const scrubCd = q<HTMLInputElement>(rootCd, "input[data-pb-scrubber]");
+        scrubCd.value = "1";
+        scrubCd.dispatchEvent(new Event("input", { bubbles: true }));
+        const rightTicks = qAll(rootCd, '[data-pb-axis="right"] text')
+          .map((e) => e.textContent ?? "")
+          .join(" ");
+        assert.include(rightTicks, "2%");
+        assert.notInclude(rightTicks, "2,000%");
+        stopCd();
+        rootCd.remove();
+
+        const soloBarFrames: PlotSpec = {
+          id: "solo-bar-centered",
+          title: "Solo bar centered",
+          interactive: true,
+          marks: [{ type: "bar" }],
+          data: [],
+          frames: [
+            { id: "f1", label: "F1", data: [{ id: "a", label: "Q1", x: 10, y: 10 }] },
+            { id: "f2", label: "F2", data: [{ id: "a", label: "Q1", x: 10, y: 10 }] },
+          ],
+        };
+        const rootSb = mount(renderPlotFigure(soloBarFrames));
+        const stopSb = initPbCharts(rootSb);
+        const sbBefore = Number(
+          q<SVGRectElement>(rootSb, '[data-mark="bar"] rect').getAttribute("x"),
+        );
+        const scrubSb = q<HTMLInputElement>(rootSb, "input[data-pb-scrubber]");
+        scrubSb.value = "1";
+        scrubSb.dispatchEvent(new Event("input", { bubbles: true }));
+        const sbAfter = Number(
+          q<SVGRectElement>(rootSb, '[data-mark="bar"] rect').getAttribute("x"),
+        );
+        assert.strictEqual(sbAfter, sbBefore);
+        stopSb();
+        rootSb.remove();
       }),
   );
 });

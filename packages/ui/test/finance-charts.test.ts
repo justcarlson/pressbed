@@ -1973,6 +1973,77 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
           parseHTML(stagedVolMark).document.querySelector("[data-pb-hud]")?.textContent ?? "",
           "Volume",
         );
+
+        const incompleteOhlcBench = yield* renderFinanceFigure({
+          id: "incomplete-ohlc-bench",
+          title: "Unscoped candle + incomplete OHLC bench",
+          interactive: true,
+          normalize: "percentChange",
+          marks: [{ type: "candlestick" }, { type: "line", series: "Bench" }],
+          data: [
+            {
+              id: "o1",
+              label: "Q1",
+              x: 1,
+              y: 10,
+              open: 10,
+              high: 30,
+              low: 10,
+              close: 30,
+              series: "OHLC",
+            },
+            {
+              id: "o2",
+              label: "Q2",
+              x: 2,
+              y: 30,
+              open: 10,
+              high: 30,
+              low: 10,
+              close: 10,
+              series: "OHLC",
+            },
+            { id: "b1", label: "Q1", x: 1, y: 10, close: 30, series: "Bench" },
+            { id: "b2", label: "Q2", x: 2, y: 30, close: 10, series: "Bench" },
+          ],
+        });
+        assert.include(
+          parseHTML(incompleteOhlcBench).document.querySelector("[data-pb-hud]")?.textContent ?? "",
+          "+200.00%",
+        );
+
+        const scopedVolOther = yield* renderFinanceFigure({
+          id: "scoped-vol-other",
+          title: "Scoped volume other series",
+          interactive: true,
+          xScale: "time",
+          marks: [
+            { type: "candlestick", series: "Bench" },
+            { type: "volume", series: "Other" },
+            { type: "volume", series: "Bench", step: 2 },
+          ],
+          data: [
+            ...makeBars(2).map((d) => ({ ...d, id: `o-${d.id}`, series: "Other" })),
+            ...makeBars(2).map((d) => ({ ...d, id: `b-${d.id}`, series: "Bench" })),
+          ],
+        });
+        assert.notInclude(
+          parseHTML(scopedVolOther).document.querySelector("[data-pb-hud]")?.textContent ?? "",
+          "Volume",
+        );
+
+        const annualBand = yield* renderFinanceFigure({
+          id: "annual-band-time",
+          title: "Annual time bandX",
+          xScale: "time",
+          marks: [{ type: "dot" }, { type: "bandX", range: [2026, 2027], label: "Target" }],
+          data: [
+            { id: "a", label: "2025", x: 2025, y: 10 },
+            { id: "b", label: "2026", x: 2026, y: 30 },
+          ],
+        });
+        const bandRect = parseHTML(annualBand).document.querySelector('[data-mark="bandX"] rect');
+        assert.isAbove(Number(bandRect?.getAttribute("width") ?? 0), 100);
       }),
   );
 });

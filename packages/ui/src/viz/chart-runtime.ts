@@ -410,11 +410,12 @@ const indicators = (spec: PlotSpec, points: Point[]) => {
   if (spec.marks.some((m) => m.showVolume) && !panes.some((m) => m.type === "volume"))
     panes.push({ type: "volume" });
   for (const group of groupSeries(points)) {
-    const raw = group.map((p) => price(p.d));
+    const rawRows = group.map((p) => p.d);
+    const raw = rawRows.map((d) => price(d));
     const hasCandleGroup = group[0]!.marks.some((m) => candles.test(m.type));
-    const directRaw = group.map((p) => directPrice(p.d, hasCandleGroup));
+    const yRaw = rawRows.map((d) => directPrice(d, false));
     const rawBase = raw.find((v) => Number.isFinite(v) && v !== 0);
-    const directBase = directRaw.find((v) => Number.isFinite(v) && v !== 0);
+    const yBase = yRaw.find((v) => Number.isFinite(v) && v !== 0);
     const norm = (v: number, base: number | undefined) =>
       base && normalize !== "none"
         ? normalize === "base100"
@@ -422,19 +423,20 @@ const indicators = (spec: PlotSpec, points: Point[]) => {
           : ((v - base) / abs(base)) * 100
         : v;
     const spans = spec.marks.some((m) => m.type.startsWith("waterfall") && matches(m, group[0]!.d))
-      ? computeWaterfallSpans(group.map((p) => p.d))
+      ? computeWaterfallSpans(rawRows)
       : undefined;
     const values = raw.map((v) => norm(v, rawBase));
     group.forEach((p, i) => {
-      if (directBase && normalize !== "none") {
+      if (normalize !== "none") {
         const d = { ...p.d };
-        for (const k of ["open", "high", "low", "close", "y"] as const) {
+        for (const k of ["open", "high", "low", "close"] as const) {
           const v = d[k];
-          if (v !== undefined) d[k] = norm(v, directBase);
+          if (v !== undefined) d[k] = norm(v, rawBase);
         }
+        d.y = norm(d.y, yBase);
         p.d = d;
       }
-      p.value = norm(directRaw[i]!, directBase);
+      p.value = hasCandleGroup ? values[i]! : norm(yRaw[i]!, yBase);
       p.prev = group[i - 1]?.d.close;
       p.span = spans?.[i];
     });
@@ -462,17 +464,14 @@ const indicators = (spec: PlotSpec, points: Point[]) => {
         add(
           "VWAP",
           computeVwap(
-            group.map(({ d }, i) => {
-              const close = values[i]!;
-              return {
-                open: close,
-                high: d.high ?? close,
-                low: d.low ?? close,
-                close,
-                volume: d.volume,
-              };
-            }),
-          ),
+            rawRows.map((d, i) => ({
+              open: d.open ?? raw[i]!,
+              high: d.high ?? raw[i]!,
+              low: d.low ?? raw[i]!,
+              close: raw[i]!,
+              volume: d.volume,
+            })),
+          ).map((v) => (typeof v === "number" ? norm(v, rawBase) : null)),
         );
       if (type === "bollinger") {
         const bands = computeBollinger(values, period, mark.stdDev);
@@ -609,12 +608,13 @@ const draw = (parent: SVGElement, tag: string, attrs: Attributes) => {
 
 const xBounds = (spec: PlotSpec, keys: Point["key"][], zoomed: boolean, numericX: boolean) => {
   if (!numericX) return [0, 1] as const;
-  if (!zoomed && spec.xDomain) return [spec.xDomain[0], spec.xDomain[1]] as const;
+  const toX = (v: number) => (timed(spec) ? (parseTimeValue(v) ?? v) : v);
+  if (!zoomed && spec.xDomain) return [toX(spec.xDomain[0]), toX(spec.xDomain[1])] as const;
   const refs = zoomed
     ? []
     : spec.marks.flatMap((m) =>
         reference.test(m.type) && m.type.endsWith("X")
-          ? (m.range ?? (m.value !== undefined ? [m.value] : []))
+          ? (m.range ?? (m.value !== undefined ? [m.value] : [])).map(toX)
           : [],
       );
   return [min(Number(keys[0]), ...refs), max(Number(keys.at(-1)), ...refs)] as const;
@@ -644,16 +644,18 @@ const renderInteractiveView = (
   const dual = yRight || marks.some(isRight);
   const span = flipped ? bottom - top : right - left;
   const width = span / max(1, keys.length);
-  const gap =
-    bars.length ||
-    extras.some((a) => a.macd.length || a.label === "Vol") ||
-    marks.some((m) => candles.test(m.type)) ||
-    keys.length === 1
-      ? width / 2
-      : 0;
   const numericX =
     !flipped && spec.xScale !== "tradingTime" && keys.every((k) => typeof k === "number");
   const [xMin, xMax] = xBounds(spec, keys, zoomed, numericX);
+  const padded =
+    bars.length ||
+    extras.some((a) => a.macd.length || a.label === "Vol") ||
+    marks.some((m) => candles.test(m.type));
+  const gap = padded
+    ? min(width / 2, span / 4)
+    : keys.length === 1 && !(numericX && xMax > xMin)
+      ? width / 2
+      : 0;
   const x = (key: Point["key"]) => {
     if (numericX && typeof key === "number") {
       const ratio = (key - xMin) / (xMax - xMin || 1);
@@ -730,6 +732,8 @@ const renderInteractiveView = (
           span?.start ?? (hasCandleAxis ? d.low : undefined) ?? value,
           span?.end ?? (hasCandleAxis ? d.high : undefined) ?? value,
         );
+        if (p.marks.some((m) => isRight(m) === secondary && !candles.test(m.type)))
+          domain.push(directPrice(d, false));
         if (!span && d.target !== undefined) domain.push(d.target, ...(d.ranges ?? []));
       }
       for (const a of overlays)
@@ -918,10 +922,11 @@ const renderInteractiveView = (
     for (const data of series) {
       if (!matches(m, data[0]!.d)) continue;
       const { group, color } = layer(m, data[0]!.seriesIndex);
-      if (lines.test(type)) path(group, data, (p) => y(p.value), color, m);
+      if (lines.test(type)) path(group, data, (p) => y(directPrice(p.d, false)), color, m);
       for (const [j, p] of data.entries()) {
         const { d, x: cx, span } = p;
-        const cy = y(p.value);
+        const val = directPrice(d, candles.test(type));
+        const cy = y(val);
         const id = { "data-viz-id": d.id, "data-pb-step": p.step || undefined };
         if (type === "dot" || type === "scatter")
           draw(group, "circle", { ...id, cx, cy, r: m.radius ?? 4 });
@@ -946,7 +951,7 @@ const renderInteractiveView = (
           const half = min(flipped ? 16 : 36, width * 0.35);
           const g = draw(group, "g", id);
           const start = log ? bottom : y(span?.start ?? 0);
-          const end = y(span?.end ?? p.value);
+          const end = y(span?.end ?? val);
           const bullet = type.startsWith("bullet");
           const signed = type.startsWith("variance") || span?.role === "delta";
           const block = (edge: number, w: number, ink: string) =>

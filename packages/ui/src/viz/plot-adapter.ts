@@ -1468,7 +1468,8 @@ const hudMarkup = (spec: PlotSpec) => {
         (a, b) => order.get(a.x ?? a.label)! - order.get(b.x ?? b.label)!,
       );
     }
-    const useClose = activeMarks.some(
+    const lastMarks = activeMarks.filter((m) => m.series === undefined || m.series === last.series);
+    const useClose = lastMarks.some(
       (m) => m.type === "candlestick" || m.type === "ohlc" || m.type === "heikinAshi",
     );
     for (const d of ordered) {
@@ -1505,7 +1506,8 @@ const hudMarkup = (spec: PlotSpec) => {
   const name = ts === undefined ? last.label : formatTimeFull(ts, ts % 86400000 !== 0);
   const item = (key: string, value: string) =>
     `<span data-pb-hud-item><span>${htmlEscape(key)}</span><strong>${htmlEscape(value)}</strong></span>`;
-  const hasCandles = activeMarks.some(
+  const lastMarks = activeMarks.filter((m) => m.series === undefined || m.series === last.series);
+  const hasCandles = lastMarks.some(
     (m) => m.type === "candlestick" || m.type === "ohlc" || m.type === "heikinAshi",
   );
   const paneVisibleAtStep1 = (p: PlotMark, index: number) => {
@@ -1514,11 +1516,17 @@ const hudMarkup = (spec: PlotSpec) => {
     const step = p.step ?? (stepFromList >= 0 ? stepFromList + 1 : 0);
     return step <= 1;
   };
+  const volumeMarks = spec.marks.filter((m) => m.type === "volume");
   const volumePaneIndex = spec.subPanes?.findIndex((p) => p.type === "volume") ?? -1;
+  const hasVisibleVolumeMark = activeMarks.some((m) => m.type === "volume");
+  const hasVisibleVolumePane =
+    volumePaneIndex >= 0
+      ? paneVisibleAtStep1(spec.subPanes![volumePaneIndex]!, volumePaneIndex)
+      : activeMarks.some((m) => m.showVolume);
   const volumeHiddenByStep =
-    volumePaneIndex >= 0 &&
-    !paneVisibleAtStep1(spec.subPanes![volumePaneIndex]!, volumePaneIndex) &&
-    !activeMarks.some((m) => m.type === "volume" || m.showVolume);
+    (volumePaneIndex >= 0 || volumeMarks.length > 0) &&
+    !hasVisibleVolumeMark &&
+    !hasVisibleVolumePane;
   const values = hasCandles
     ? (["open", "high", "low", "close", "volume"] as const).flatMap((k) => {
         if (k === "volume" && volumeHiddenByStep) return [];

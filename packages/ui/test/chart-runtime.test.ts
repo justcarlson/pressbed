@@ -1384,6 +1384,179 @@ describe("pb-chart deck runtime", () => {
         assert.notInclude(moPath, "NaN");
         stopMo();
         rootMo.remove();
+
+        const normVwap: PlotSpec = {
+          id: "norm-vwap-frames",
+          title: "Normalized VWAP",
+          interactive: true,
+          normalize: "percentChange",
+          marks: [{ type: "line" }, { type: "vwap" }],
+          data: [],
+          frames: [
+            {
+              id: "f1",
+              label: "F1",
+              data: [
+                {
+                  id: "a",
+                  label: "Q1",
+                  x: 1,
+                  y: 100,
+                  open: 100,
+                  high: 100,
+                  low: 100,
+                  close: 100,
+                  volume: 100,
+                },
+                {
+                  id: "b",
+                  label: "Q2",
+                  x: 2,
+                  y: 120,
+                  open: 120,
+                  high: 200,
+                  low: 120,
+                  close: 120,
+                  volume: 300,
+                },
+              ],
+            },
+            {
+              id: "f2",
+              label: "F2",
+              data: [
+                {
+                  id: "a",
+                  label: "Q1",
+                  x: 1,
+                  y: 100,
+                  open: 100,
+                  high: 100,
+                  low: 100,
+                  close: 100,
+                  volume: 100,
+                },
+                {
+                  id: "b",
+                  label: "Q2",
+                  x: 2,
+                  y: 120,
+                  open: 120,
+                  high: 200,
+                  low: 120,
+                  close: 120,
+                  volume: 300,
+                },
+              ],
+            },
+          ],
+        };
+        const rootVw = mount(renderPlotFigure(normVwap));
+        const stopVw = initPbCharts(rootVw);
+        const vwHud = q<HTMLElement>(rootVw, "[data-pb-hud]").textContent ?? "";
+        assert.notInclude(vwHud, "+250");
+        assert.include(vwHud, "+35.00%");
+        stopVw();
+        rootVw.remove();
+
+        const candlePlusLine: PlotSpec = {
+          id: "candle-plus-line-frames",
+          title: "Candle plus line",
+          interactive: true,
+          marks: [{ type: "candlestick" }, { type: "line" }],
+          data: [],
+          frames: [
+            {
+              id: "f1",
+              label: "F1",
+              data: [
+                { id: "a", label: "Q1", x: 1, y: 10, open: 10, high: 30, low: 10, close: 30 },
+                { id: "b", label: "Q2", x: 2, y: 30, open: 10, high: 30, low: 10, close: 10 },
+              ],
+            },
+            {
+              id: "f2",
+              label: "F2",
+              data: [
+                { id: "a", label: "Q1", x: 1, y: 10, open: 10, high: 30, low: 10, close: 30 },
+                { id: "b", label: "Q2", x: 2, y: 30, open: 10, high: 30, low: 10, close: 10 },
+              ],
+            },
+          ],
+        };
+        const rootCl = mount(renderPlotFigure(candlePlusLine));
+        const stopCl = initPbCharts(rootCl);
+        const beforeCl =
+          q<SVGPathElement>(rootCl, '[data-mark="line"] path').getAttribute("d") ?? "";
+        const scrubCl = q<HTMLInputElement>(rootCl, "input[data-pb-scrubber]");
+        scrubCl.value = "1";
+        scrubCl.dispatchEvent(new Event("input", { bubbles: true }));
+        const afterCl =
+          q<SVGPathElement>(rootCl, '[data-mark="line"] path').getAttribute("d") ?? "";
+        assert.strictEqual(afterCl, beforeCl);
+        stopCl();
+        rootCl.remove();
+
+        const singletonRef: PlotSpec = {
+          id: "singleton-ref-x",
+          title: "Singleton with ruleX",
+          interactive: true,
+          marks: [{ type: "dot" }, { type: "ruleX", value: 40, label: "Due" }],
+          data: [],
+          frames: [
+            { id: "f1", label: "F1", data: [{ id: "a", label: "Q1", x: 10, y: 10 }] },
+            { id: "f2", label: "F2", data: [{ id: "a", label: "Q1", x: 10, y: 10 }] },
+          ],
+        };
+        const rootSr = mount(renderPlotFigure(singletonRef));
+        const stopSr = initPbCharts(rootSr);
+        const scrubSr = q<HTMLInputElement>(rootSr, "input[data-pb-scrubber]");
+        scrubSr.value = "1";
+        scrubSr.dispatchEvent(new Event("input", { bubbles: true }));
+        const dotX = Number(
+          q<SVGCircleElement>(rootSr, '[data-mark="dot"] circle').getAttribute("cx"),
+        );
+        const refX = Number(
+          q<SVGLineElement>(rootSr, '[data-mark="ruleX"] line').getAttribute("x1"),
+        );
+        assert.isBelow(dotX, refX);
+        stopSr();
+        rootSr.remove();
+
+        const yearRuleFrames: PlotSpec = {
+          id: "year-rule-frames",
+          title: "Year ruleX on time scale",
+          interactive: true,
+          xScale: "time",
+          marks: [{ type: "line" }, { type: "ruleX", value: 2027, label: "Horizon" }],
+          data: [],
+          frames: [
+            {
+              id: "f1",
+              label: "F1",
+              data: [
+                { id: "a", label: "2025", x: 2025, y: 10 },
+                { id: "b", label: "2026", x: 2026, y: 20 },
+              ],
+            },
+            {
+              id: "f2",
+              label: "F2",
+              data: [
+                { id: "a", label: "2025", x: 2025, y: 15 },
+                { id: "b", label: "2026", x: 2026, y: 25 },
+              ],
+            },
+          ],
+        };
+        const rootYrRef = mount(renderPlotFigure(yearRuleFrames));
+        const stopYrRef = initPbCharts(rootYrRef);
+        const scrubYrRef = q<HTMLInputElement>(rootYrRef, "input[data-pb-scrubber]");
+        scrubYrRef.value = "1";
+        scrubYrRef.dispatchEvent(new Event("input", { bubbles: true }));
+        assert.include(q<SVGSVGElement>(rootYrRef, "svg.pb-plot").textContent ?? "", "Horizon");
+        stopYrRef();
+        rootYrRef.remove();
       }),
   );
 });

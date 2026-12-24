@@ -1885,6 +1885,94 @@ describe("certified chart runtime, finance recipe and CLI flags", () => {
           parseHTML(explicitVolPane).document.querySelector("[data-pb-hud]")?.textContent ?? "",
           "Volume",
         );
+
+        const candleAndBench = yield* renderFinanceFigure({
+          id: "candle-and-bench",
+          title: "Candle + Bench line",
+          interactive: true,
+          normalize: "percentChange",
+          marks: [
+            { type: "candlestick", series: "OHLC" },
+            { type: "line", series: "Bench" },
+          ],
+          data: [
+            {
+              id: "o1",
+              label: "Q1",
+              x: 1,
+              y: 10,
+              open: 10,
+              high: 30,
+              low: 10,
+              close: 30,
+              series: "OHLC",
+            },
+            {
+              id: "o2",
+              label: "Q2",
+              x: 2,
+              y: 30,
+              open: 10,
+              high: 30,
+              low: 10,
+              close: 10,
+              series: "OHLC",
+            },
+            {
+              id: "b1",
+              label: "Q1",
+              x: 1,
+              y: 10,
+              open: 10,
+              high: 30,
+              low: 10,
+              close: 30,
+              series: "Bench",
+            },
+            {
+              id: "b2",
+              label: "Q2",
+              x: 2,
+              y: 30,
+              open: 10,
+              high: 30,
+              low: 10,
+              close: 10,
+              series: "Bench",
+            },
+          ],
+        });
+        const benchHud =
+          parseHTML(candleAndBench).document.querySelector("[data-pb-hud]")?.textContent ?? "";
+        assert.include(benchHud, "+200.00%");
+        assert.notInclude(benchHud, "−66.67%");
+
+        const showVolWithStepPane = yield* renderFinanceFigure({
+          id: "showvol-step-pane",
+          title: "showVolume with step-2 explicit pane",
+          interactive: true,
+          xScale: "time",
+          marks: [{ type: "candlestick", showVolume: true }],
+          subPanes: [{ type: "volume", step: 2 }],
+          data: makeBars(3),
+        });
+        assert.notInclude(
+          parseHTML(showVolWithStepPane).document.querySelector("[data-pb-hud]")?.textContent ?? "",
+          "Volume",
+        );
+
+        const stagedVolMark = yield* renderFinanceFigure({
+          id: "staged-vol-mark",
+          title: "Staged volume mark",
+          interactive: true,
+          xScale: "time",
+          marks: [{ type: "candlestick" }, { type: "volume", step: 2 }],
+          data: makeBars(3),
+        });
+        assert.notInclude(
+          parseHTML(stagedVolMark).document.querySelector("[data-pb-hud]")?.textContent ?? "",
+          "Volume",
+        );
       }),
   );
 });

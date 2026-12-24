@@ -238,6 +238,8 @@
     [data-slide-header] { gap: 0.1rem 0.75rem; }
     [data-slide-kicker] { font-size: 0.7rem; line-height: 1.2; }
     [data-slide-header] :is(h1, h2) { font-size: 1rem; line-height: 1.15; }
+    [data-slide-footer] { flex-wrap: nowrap; align-items: baseline; gap: 0.5rem; font-size: 0.75rem; line-height: 1.25; }
+    [data-slide-footer] > :last-child { flex: none; white-space: nowrap; }
     [data-slide-grid] { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
     /* Reserve the dock's actual height, including the safe area, outside the scrollport. */
     [data-slot="deck"][data-deck-ready="true"]:not([data-deck-overview="open"]) {

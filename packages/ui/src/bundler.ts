@@ -18,7 +18,7 @@ import { HtmlParser, RCDATA_CONTENT_ELEMENTS, VOID_ELEMENTS, type Attrs } from "
 import { PY_SPACE, pyRound, pyStrip } from "./py.ts";
 import { PB_CHART_RUNTIME_JS, PB_CHART_RUNTIME_SHA256 } from "./viz/chart-runtime-bundle.ts";
 
-export const UI_VERSION = "1.0.0";
+export const UI_VERSION = "1.1.0";
 /**
  * `postplan` is `standalone` flattened to one self-contained file: external links go, and the
  * page carries a meta CSP that lets nothing load from outside.
@@ -70,6 +70,20 @@ const HEAD_TAGS: ReadonlyArray<string> = [
 ];
 export const MODES = ["auto", "light", "dark"] as const;
 type RootMode = (typeof MODES)[number];
+
+const SEMVER_RE = /^([0-9]+)\.([0-9]+)\.([0-9]+)$/u;
+
+/** Return true when `candidate` is a strictly newer 3-part semver than `current`. */
+export const isNewerUiVersion = (candidate: string, current: string = UI_VERSION): boolean => {
+  const next = SEMVER_RE.exec(candidate);
+  const base = SEMVER_RE.exec(current);
+  if (next === null || base === null) return false;
+  for (let i = 1; i <= 3; i++) {
+    const delta = Number(next[i]) - Number(base[i]);
+    if (delta !== 0) return delta > 0;
+  }
+  return false;
+};
 /** The keys that a `pressbed-ui` meta tag may set. */
 export const META_KEYS: ReadonlyArray<string> = [
   "theme",
@@ -344,6 +358,18 @@ type Span = { readonly begin: number; readonly end: number; readonly closed: boo
 /** The stamp attribute of either brand name. */
 const hasStampAttr = (a: ReadonlyMap<string, string>): boolean =>
   a.has("data-pressbed-ui") || a.has("data-tailplan-ui");
+
+/** Read the semver stamp from a Pigment style block, when one is present. */
+class StampVersionFinder extends Parser {
+  version: string | undefined = undefined;
+
+  protected override start(tag: string, a: ReadonlyMap<string, string>, _closed: boolean): void {
+    if (this.version !== undefined || tag !== "style" || !hasStampAttr(a)) return;
+    if (a.get("id") !== "tp-ui" && a.get("id") !== "pb-ui") return;
+    const raw = pyStrip(a.get("data-tailplan-ui") ?? a.get("data-pressbed-ui") ?? "");
+    if (SEMVER_RE.test(raw)) this.version = raw;
+  }
+}
 
 /** Find the spans of a Pigment style block, stamped meta tags, and stamped pb-chart bundles. */
 class StampFinder extends Parser {
@@ -864,6 +890,11 @@ export class Composer {
         "--seq-3:color-mix(in oklab,var(--background) 44%,var(--chart-1))",
         "--seq-4:color-mix(in oklab,var(--background) 22%,var(--chart-1))",
         "--seq-5:var(--chart-1)",
+        "--seq-ink-1:light-dark(#000000,#ffffff)",
+        "--seq-ink-2:light-dark(#000000,#ffffff)",
+        "--seq-ink-3:light-dark(#000000,#ffffff)",
+        "--seq-ink-4:light-dark(#000000,#ffffff)",
+        "--seq-ink-5:light-dark(#000000,#ffffff)",
         "--div-1:var(--chart-1)",
         "--div-2:color-mix(in oklab,var(--background) 48%,var(--chart-1))",
         "--div-3:var(--muted)",
@@ -1018,9 +1049,22 @@ export class Composer {
   }
 
   modeRules(): ReadonlyArray<string> {
-    return MODES.filter((m) => this.f.modes.has(m)).map(
+    const modes = new Set<string>(this.f.modes);
+    if (this.f.pbChartNeeded) {
+      modes.add("light");
+      modes.add("dark");
+    }
+    const rules = MODES.filter((m) => modes.has(m)).map(
       (m) => `${attrSelector("mode", m)}{color-scheme:${SCHEME[m]}}`,
     );
+    if (this.target !== "t3-embed" && (this.rootMode === "auto" || modes.has("auto"))) {
+      const sel = ':root:not([data-ui-mode]),:root[data-ui-mode="auto"]';
+      rules.push(
+        `@media (prefers-color-scheme:light){${sel}{color-scheme:light}}`,
+        `@media (prefers-color-scheme:dark){${sel}{color-scheme:dark}}`,
+      );
+    }
+    return rules;
   }
 
   hoverRule(): string {
@@ -1081,6 +1125,10 @@ const run = <P extends HtmlParser>(parser: P, html: string): P => {
   parser.parse(html);
   return parser;
 };
+
+/** Return the stamped Pigment UI version of a page, when it has one. */
+export const extractStampVersion = (html: string): string | undefined =>
+  run(new StampVersionFinder(), html).version;
 
 /** Remove a Pigment style block and the meta tags it added. */
 export const stripStamp = (html: string): string => {

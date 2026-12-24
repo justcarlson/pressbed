@@ -14,7 +14,14 @@ import { randomBytes } from "node:crypto";
 import { Data, Effect, Option, Predicate } from "effect";
 import { HtmlValidator, Schemas } from "@pressbed/core";
 import { isLayout, LAYOUT_IDS, MODES, render, ThemeError } from "@pressbed/themes";
-import { bundle, Contract, HtmlParser, isOptedIn } from "@pressbed/ui";
+import {
+  bundle,
+  Contract,
+  extractStampVersion,
+  HtmlParser,
+  isNewerUiVersion,
+  isOptedIn,
+} from "@pressbed/ui";
 import type { BundleMeta } from "@pressbed/ui";
 import { pyStrip } from "@pressbed/ui/py";
 import { uiAuditFields } from "@pressbed/core/audit";
@@ -428,6 +435,10 @@ const bundlePages = (
       designOverride !== undefined ? applyHtmlDesignOverride(rawDoc, designOverride) : rawDoc;
     if (designOverride === undefined && !Option.getOrElse(optedIn(doc), () => false)) {
       return entry;
+    }
+    if (designOverride === undefined) {
+      const stamped = extractStampVersion(doc);
+      if (stamped !== undefined && isNewerUiVersion(stamped)) return entry;
     }
     const [bundled, meta] = bundle(doc, "standalone");
     const next: Doc = { ...(entry as Doc), html: bundled };

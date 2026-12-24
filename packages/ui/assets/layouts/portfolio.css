@@ -106,7 +106,12 @@
     min-inline-size: 44px;
     min-block-size: 44px;
   }
-  :where(button, summary, input, select, textarea, [role="button"]) { min-inline-size: 44px; min-block-size: 44px; }
+  @media (pointer: coarse) {
+    :where(button, summary, input, select, textarea, [role="button"]) {
+      min-block-size: 44px;
+      min-inline-size: 44px;
+    }
+  }
 
   @container portfolio (max-width: 700px) {
     :where([data-part="gallery"], [data-part="body"] > ul:has(h3)) { grid-template-columns: minmax(0, 1fr); }

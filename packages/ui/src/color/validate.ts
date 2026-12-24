@@ -147,6 +147,50 @@ export const contexts = (): ReadonlyArray<readonly [T.Kind, string]> => [
   ...Object.keys(T.surfaces()).map((id) => ["surface", id] as const),
 ];
 
+const SOFT_FINANCE_KEYS = [
+  "viz-up-soft",
+  "viz-down-soft",
+  "viz-up-cb-soft",
+  "viz-down-cb-soft",
+] as const;
+
+const checkVizVisibility = (tokens: T.Tokens, label: string): ReadonlyArray<string> => {
+  const failures: Array<string> = [];
+  const background = tok(tokens, "background");
+  for (const key of SOFT_FINANCE_KEYS) {
+    const value = tokens[key];
+    if (value === undefined) continue;
+    const ratio = S.contrastRatio(value, background);
+    const distance = S.deltaE(value, background);
+    if (ratio < 1.55 && distance < 0.11) {
+      failures.push(
+        `${label}${key}: ${value} on ${background} blends into the canvas ` +
+          `(${fmtFixed(ratio, 2)}:1, dE ${fmtFixed(distance, 3)})`,
+      );
+    }
+  }
+  for (let level = 1; level <= T.RAMP_SLOTS; level++) {
+    const seq = tokens[`seq-${level}`];
+    const ink = tokens[`seq-ink-${level}`];
+    if (seq === undefined || ink === undefined) continue;
+    const ratio = S.contrastRatio(ink, seq);
+    if (ratio < S.TEXT_MIN) {
+      failures.push(
+        `${label}seq-ink-${level}: ${ink} on ${seq} is ${fmtFixed(ratio, 2)}:1, needs ${S.TEXT_MIN}:1`,
+      );
+    }
+    const canvasRatio = S.contrastRatio(seq, background);
+    const canvasDistance = S.deltaE(seq, background);
+    if (canvasRatio < 1.55 && canvasDistance < 0.13) {
+      failures.push(
+        `${label}seq-${level}: ${seq} on ${background} blends into the canvas ` +
+          `(${fmtFixed(canvasRatio, 2)}:1, dE ${fmtFixed(canvasDistance, 3)})`,
+      );
+    }
+  }
+  return failures;
+};
+
 /** Check every preset, surface, accent, and viz set in both modes. */
 export const validateAll = (): ReadonlyArray<string> => {
   const failures: Array<string> = [];
@@ -169,6 +213,9 @@ export const validateAll = (): ReadonlyArray<string> => {
         const label = `${kind}:${ident}:${mode}:${viz}:`;
         failures.push(...checkMode(tokens, { label }));
         failures.push(...checkCvd(chartColors(tokens), label));
+        if (!(kind === "surface" && T.surfaces()[ident]?.ramp === "wire")) {
+          failures.push(...checkVizVisibility(tokens, label));
+        }
         if (viz !== "monochrome" && !(kind === "surface" && ident === "wire")) {
           const cbPair = [tok(tokens, "viz-up-cb"), tok(tokens, "viz-down-cb")];
           failures.push(...checkCvd(cbPair, `${label}finance-cb:`));

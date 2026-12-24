@@ -1707,7 +1707,7 @@ const heatmap = (c: Context) => {
         y = top + ((row.get(s.d.row ?? s.d.label) ?? 0) + 0.5) * h;
       const level = max === min ? 3 : Math.round(((s.value - min) / (max - min)) * 4) + 1;
       const { fill, ink } = sequential
-        ? { fill: `var(--seq-${level})`, ink: level >= 4 ? bg : fg }
+        ? { fill: `var(--seq-${level})`, ink: `var(--seq-ink-${level})` }
         : tone(s.value, extent);
       c.record(s, x, y);
       const shape = rect(
@@ -1718,13 +1718,12 @@ const heatmap = (c: Context) => {
         fill,
         ' rx="2"',
       );
-      const contrast = sequential ? ` style="fill:contrast-color(${fill})"` : "";
       const text = label(
         x,
         y,
         formatFinanceValue(s.value, c.spec.format),
         "middle",
-        ' font-weight="600"' + contrast,
+        ' font-weight="600"',
         ink,
       );
       return `<g${c.datumAttrs(s)}${c.anim("fade", i)}>${shape}${text}</g>`;
@@ -1837,9 +1836,11 @@ const legendMarkup = (layers: Layer[]) => {
         rect(x, 3, x + 7, 15, fill, ` stroke="${stroke}" stroke-width="1.5"`);
       const symbol = isCandle(m)
         ? candle(3, "var(--viz-up-soft)", up) + candle(16, down, down)
-        : zeroBased(m) && !oscillator(m)
-          ? rect(2, 4, 24, 14, color)
-          : line(1, 9, 25, 9, color, 2.5, ` stroke-dasharray="${dash}"`);
+        : m.type === "dot" || m.type === "scatter" || m.type === "dotX"
+          ? dot(13, 9, 5, color)
+          : zeroBased(m) && !oscillator(m)
+            ? rect(2, 4, 24, 14, color)
+            : line(1, 9, 25, 9, color, 2.5, ` stroke-dasharray="${dash}"`);
       const fan =
         m.type === "fan"
           ? percentiles

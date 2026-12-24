@@ -82,9 +82,11 @@
     min-block-size: 44px;
     min-inline-size: 44px;
   }
-  :where(button, summary, input, select, textarea, [role="button"]) {
-    min-block-size: 44px;
-    min-inline-size: 44px;
+  @media (pointer: coarse) {
+    :where(button, summary, input, select, textarea, [role="button"]) {
+      min-block-size: 44px;
+      min-inline-size: 44px;
+    }
   }
 
   /* Place the text on a shared track so ch is measured in the body face. */

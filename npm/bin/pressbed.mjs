@@ -71748,7 +71748,7 @@ var textWidth = (text5) => Array.from(text5).reduce(
   0
 );
 var overlaps = (a2, b) => a2.left < b.right && a2.right > b.left && a2.top < b.bottom && a2.bottom > b.top;
-var candidates = ({ side, radius: radius2 }) => {
+var candidates = ({ side, radius: radius2 }, faceted) => {
   const dx = Math.max(7, radius2 + 2), dy = radius2 + 11;
   const top2 = [0, -dy, "middle"], bottom2 = [0, dy, "middle"];
   const right2 = [dx, 0, "start"], left2 = [-dx, 0, "end"];
@@ -71764,14 +71764,15 @@ var candidates = ({ side, radius: radius2 }) => {
       [-dx, dy, "end"]
     ];
   if (side === "ruleX" || side === "bandX") {
-    const y2 = side === "bandX" ? 12 : -13;
+    const y2 = side === "bandX" || faceted ? 12 : -13;
+    const alternate = faceted ? 32 : -y2;
     return [
       [0, y2, "middle"],
       [4, y2, "start"],
       [-4, y2, "end"],
-      [0, -y2, "middle"],
-      [4, -y2, "start"],
-      [-4, -y2, "end"]
+      [0, alternate, "middle"],
+      [4, alternate, "start"],
+      [-4, alternate, "end"]
     ];
   }
   if (side === "ruleY" || side === "bandY")
@@ -71821,6 +71822,7 @@ var labelMark = (labels2, facet, leftSpace, rightSpace, markers3) => text2(label
       };
     });
     const top2 = dims.marginTop, bottom2 = dims.height - dims.marginBottom;
+    const faceted = Boolean(facet?.fx || facet?.fy);
     for (const side of ["before", "after"])
       spread2(
         items.filter((item) => item.label.side === side),
@@ -71835,7 +71837,7 @@ var labelMark = (labels2, facet, leftSpace, rightSpace, markers3) => text2(label
       const width3 = textWidth(label.text);
       const annotation2 = label.side.startsWith("rule") || label.side.startsWith("band");
       let placed = false;
-      for (const [dx, dy, anchor2] of candidates(label)) {
+      for (const [dx, dy, anchor2] of candidates(label, faceted)) {
         const left2 = x2 + dx - (anchor2 === "end" ? width3 : anchor2 === "middle" ? width3 / 2 : 0);
         const center2 = y2 + dy + offset2;
         const box = {
@@ -71844,7 +71846,7 @@ var labelMark = (labels2, facet, leftSpace, rightSpace, markers3) => text2(label
           top: center2 - 9,
           bottom: center2 + 9
         };
-        if (box.left < dims.marginLeft - leftSpace || box.right > dims.width - dims.marginRight + rightSpace || box.top < top2 - 26 || box.bottom > bottom2 + (label.side === "bottom" ? 26 : 9) || occupied.some((other) => overlaps(box, other)))
+        if (box.left < dims.marginLeft - (faceted ? 0 : leftSpace) || box.right > dims.width - dims.marginRight + (faceted ? 0 : rightSpace) || box.top < (faceted && annotation2 ? top2 : top2 - 26) || box.bottom > bottom2 + (label.side === "bottom" ? 26 : 9) || occupied.some((other) => overlaps(box, other)))
           continue;
         occupied.push(box);
         el.setAttribute("text-anchor", anchor2);
@@ -89453,6 +89455,7 @@ var invalidSpec = (spec2) => {
   for (const bounds of [spec2.xDomain, spec2.yDomain])
     if (bounds && bounds[0] >= bounds[1]) return "Axis domains must increase.";
   const horizontal = spec2.marks.some(horizontalMark);
+  const ordinalX = !horizontal && (spec2.marks.some((m) => m.type === "slope") || spec2.data.some((d) => typeof d.x !== "number"));
   const limits = horizontal ? spec2.xDomain : spec2.yDomain;
   const logValues = (horizontal ? spec2.xScale : spec2.yScale) === "log";
   const values5 = spec2.data.flatMap((d) => d.y2 === void 0 ? [d.y] : [d.y, d.y2]);
@@ -89479,6 +89482,7 @@ var invalidSpec = (spec2) => {
     if (m.color && !validColor.test(m.color)) return "Invalid mark color.";
     if (reference(m)) {
       const x2 = m.type.endsWith("X");
+      if (x2 ? ordinalX : horizontal) return m.type + " requires a numeric axis.";
       const bounds = x2 ? spec2.xDomain : spec2.yDomain;
       const coords = referenceValues(m);
       if (bounds && coords.some((n) => n < bounds[0] || n > bounds[1]))
@@ -89632,9 +89636,11 @@ var seriesFor = (spec2, mark) => {
     for (const rows of groups.values()) {
       for (const row of rows) {
         const key6 = categoryKey(spec2, row.datum) + (row.datum.y < 0 ? "-" : "+");
-        row.start = totals.get(key6) ?? 0;
+        const prior = totals.get(key6);
+        if (prior) prior.interior = true;
+        row.start = prior?.end ?? 0;
         row.end = row.start + row.datum.y;
-        totals.set(key6, row.end);
+        totals.set(key6, row);
       }
     }
   }
@@ -89665,7 +89671,17 @@ var layersFor = (spec2, id3) => {
     const point3 = dot2(mark) || mark.type.startsWith("lollipop");
     const symbol5 = point3 ? pointSymbols[pointIndex++ % pointSymbols.length] ?? "circle" : "circle";
     const radius2 = mark.radius ?? (line4 ? 3 : mark.type === "dot" || mark.type === "dotX" ? 4 : 5);
-    const key6 = (svg2) => {
+    let sample;
+    const sampleSymbol = (index4, scales, channels2, dims, context3, next2) => {
+      const group5 = next2?.(index4, scales, channels2, dims, context3) ?? null;
+      const first2 = index4[0];
+      if (!sample && first2 !== void 0) {
+        const path2 = group5?.querySelector("path")?.getAttribute("d");
+        if (path2) sample = { path: path2, radius: Number(channels2.r?.[first2] ?? radius2) };
+      }
+      return group5;
+    };
+    const key6 = () => {
       const swatch = (shape2, label) => `<span><svg width="24" height="20" aria-hidden="true">${shape2}</svg>${htmlEscape(label)}</span>`;
       if (mark.type.startsWith("dumbbell")) {
         const paired = data.some((row) => row.datum.y2 !== void 0);
@@ -89675,12 +89691,9 @@ var layersFor = (spec2, id3) => {
         );
         return endpoint(true, mark.startLabel ?? (paired ? "Before" : "Minimum")) + endpoint(false, mark.endLabel ?? (paired ? "After" : "Maximum"));
       }
-      const path2 = point3 ? svg2.querySelector(
-        `.${className}[aria-label="dot"] path, [aria-label="dot"] .${className} path`
-      )?.getAttribute("d") : void 0;
-      const keyRadius = data.some((row) => row.datum.size !== void 0) ? 14 : radius2;
-      const shrink = keyRadius > 5 ? ` scale(${5 / keyRadius})` : "";
-      const shape = point3 ? path2 ? `<path transform="translate(12,10)${shrink}" d="${path2}" fill="${htmlEscape(fill)}"/>` : `<circle cx="12" cy="10" r="${Math.min(6, radius2)}" fill="${htmlEscape(fill)}"/>` : line4 || mark.type.startsWith("rule") || mark.type.startsWith("range") ? `<line x2="24" y1="10" y2="10" stroke="${htmlEscape(color3)}" stroke-width="${mark.type.startsWith("range") ? 6 : 2}" stroke-dasharray="${dash}"/>` : `<rect x="3" y="5" width="18" height="10" fill="${htmlEscape(fill)}"/>`;
+      const weighted = dot2(mark) && data.some((row) => row.datum.size !== void 0);
+      const scale = sample && (weighted || sample.radius > 5) ? ` scale(${5 / sample.radius})` : "";
+      const shape = point3 ? sample ? `<path transform="translate(12,10)${scale}" d="${sample.path}" fill="${htmlEscape(fill)}"/>` : `<circle cx="12" cy="10" r="${weighted ? 5 : Math.min(6, radius2)}" fill="${htmlEscape(fill)}"/>` : line4 || mark.type.startsWith("rule") || mark.type.startsWith("range") ? `<line x2="24" y1="10" y2="10" stroke="${htmlEscape(color3)}" stroke-width="${mark.type.startsWith("range") ? 6 : 2}" stroke-dasharray="${dash}"/>` : `<rect x="3" y="5" width="18" height="10" fill="${htmlEscape(fill)}"/>`;
       return swatch(shape, name);
     };
     return {
@@ -89697,6 +89710,7 @@ var layersFor = (spec2, id3) => {
       density: density2,
       className,
       symbol: symbol5,
+      sampleSymbol,
       radius: radius2
     };
   });
@@ -89851,6 +89865,7 @@ var plotLayers = (spec2, { layers, bars }, scales) => {
     line: line4,
     className,
     symbol: symbol5,
+    sampleSymbol,
     radius: radius2,
     data: spans
   } of layers) {
@@ -89859,7 +89874,7 @@ var plotLayers = (spec2, { layers, bars }, scales) => {
       continue;
     }
     const span3 = bar(mark) ? 0.76 / bars : 0;
-    const data = spans.map(({ datum: datum2, start, end: end3 }) => {
+    const data = spans.map(({ datum: datum2, start, end: end3, interior }) => {
       const p = pos(datum2);
       const lo = -0.38 + span3 * order;
       const r = dot2(mark) && datum2.size !== void 0 ? max9 === min10 ? 9 : 4 + 10 * (Math.sqrt(datum2.size) - min10) / (max9 - min10) : radius2;
@@ -89868,6 +89883,7 @@ var plotLayers = (spec2, { layers, bars }, scales) => {
         datum: datum2,
         start,
         end: end3,
+        interior,
         r,
         pos: span3 ? offset2(p, lo + span3 / 2) : p,
         lo: offset2(p, lo),
@@ -89930,6 +89946,7 @@ var plotLayers = (spec2, { layers, bars }, scales) => {
           ...xy,
           r: dot2(mark) && weights.length ? "r" : radius2,
           symbol: symbol5,
+          ...symbol5 === "circle" ? {} : { render: sampleSymbol },
           fill: line4 ? color3 : fill,
           title: "title"
         })
@@ -89951,7 +89968,7 @@ var plotLayers = (spec2, { layers, bars }, scales) => {
           group5.push({ radius: radius2, x: horizontal ? d.start : d.pos, y: horizontal ? d.pos : d.start });
         markers3.set(key6, group5);
       }
-      if (spec2.directLabels === false) continue;
+      if (spec2.directLabels === false || d.interior) continue;
       if (mark.type === "step" && !facets.fx && !facets.fy && data[i + (mark.curve === "step-before" ? -1 : 1)]?.y === d.y)
         continue;
       if (mark.type === "slope" && d.pos !== 0 && d.pos !== categoryCount - 1) continue;
@@ -89960,7 +89977,7 @@ var plotLayers = (spec2, { layers, bars }, scales) => {
       points.set(d.datum, {
         datum: d.datum,
         side,
-        text: directText(spec2, mark, d),
+        text: stacked(mark) && d.start !== 0 ? tickText(d.end) : directText(spec2, mark, d),
         ...point3
       });
     }
@@ -89993,7 +90010,8 @@ var renderPlotFigure = (spec2) => {
     (w, l) => l.side === side ? Math.max(w, textWidth(l.text) + Math.max(12, l.radius + 7)) : w,
     0
   );
-  const leftSpace = Math.max(room("left"), radius2 - 5), rightSpace = room("right");
+  const faceted = Boolean(facets.fx || facets.fy);
+  const leftSpace = Math.max(faceted ? 0 : room("left"), radius2 - 5), rightSpace = faceted ? 0 : room("right");
   const tickWidth = x2.ticks.reduce((w, t) => Math.max(w, textWidth(x2.tickFormat(t)) + 8), 0);
   const axisWidth = y2.ticks.reduce(
     (size9, t) => Math.max(size9, textWidth(y2.tickFormat(t)) + (y2.label ? 31 : 14)),
@@ -90001,8 +90019,8 @@ var renderPlotFigure = (spec2) => {
   );
   const left2 = axisWidth + leftSpace;
   const right2 = Math.max(facets.fy ? 60 : 22, Math.ceil(tickWidth / 2), rightSpace, radius2 + 4);
-  const insetLeft = slope ? room("before") : truncated && !ordinal2 ? 20 : 0;
-  const insetRight = slope ? room("after") : 0;
+  const insetLeft = slope ? room("before") : Math.max(faceted ? room("left") : 0, truncated && !ordinal2 ? 20 : 0);
+  const insetRight = slope ? room("after") : faceted ? room("right") : 0;
   const minPanel = Math.max(
     80,
     tickWidth * (ordinal2 && !horizontal && !slope ? x2.ticks.length : x2.ticks.length - 1),
@@ -90014,12 +90032,13 @@ var renderPlotFigure = (spec2) => {
   const top2 = Math.max(facets.fx ? 54 : 30, radius2 + 4);
   const extra = room("bottom") ? Math.max(24, radius2 + 12) : radius2 > 0 && !horizontal ? Math.max(6, radius2 - 4) : 0;
   const bottom2 = (x2.label ? 54 : 32) + extra;
-  const height = spec2.height ?? top2 + Math.max(
+  const minPlotHeight = Math.max(
     174,
     (y2.label?.length ?? 0) * 8,
     horizontal ? categoryCount * Math.max(labels2.length > categoryCount ? 40 : 34, bars * 25) : 0,
     slope ? labels2.filter((l) => l.side === "before").length * 20 : 0
-  ) * ny + bottom2;
+  );
+  const height = Math.max(spec2.height ?? 0, top2 + minPlotHeight * ny + bottom2);
   const axis2 = {
     tickSize: 0,
     tickPadding: 9,
@@ -90087,7 +90106,7 @@ var renderPlotFigure = (spec2) => {
   }
   const notch = truncated ? `<path data-viz-break d="M${left2 - 4} ${height - bottom2 - 6}l8 -5" stroke="var(--viz-axis)" stroke-width="2"/>` : "";
   const poster = svg2.outerHTML.replace("</svg>", () => defs + notch + "</svg>");
-  const legend = layers.length > 1 || spec2.marks.some((m) => reference(m) || m.type.startsWith("dumbbell")) ? `<div data-viz-legend>${layers.map((l) => l.key(svg2)).join("")}</div>` : "";
+  const legend = layers.length > 1 || spec2.marks.some((m) => reference(m) || m.type.startsWith("dumbbell")) ? `<div data-viz-legend>${layers.map((l) => l.key()).join("")}</div>` : "";
   const note = truncated ? `<p data-viz-baseline-note>Scale starts at ${value4.domain[0]}, not 0.</p>` : "";
   const source = spec2.source ? `<p data-slot="chart-source">${link5(spec2.source.label, spec2.source.href)}</p>` : "";
   return `<figure data-slot="viz" data-viz-tier="2" id="${id3}"><figcaption id="${id3}-caption">${htmlEscape(spec2.title)}${spec2.caption ? ` <span>${htmlEscape(spec2.caption)}</span>` : ""}</figcaption>${legend}<div data-plot-scroll>${poster}</div>${note}${source}<template id="${id3}-data" data-viz-data>${jsonForTemplate(spec2)}</template>${tableMarkup(spec2)}</figure>`;

@@ -40,7 +40,7 @@ const overlaps = (a: Box, b: Box) =>
   a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
 type Offset = readonly [number, number, "start" | "middle" | "end"];
-const candidates = ({ side, radius }: PlotLabel): Offset[] => {
+const candidates = ({ side, radius }: PlotLabel, faceted: boolean): Offset[] => {
   const dx = Math.max(7, radius + 2),
     dy = radius + 11;
   const top: Offset = [0, -dy, "middle"],
@@ -59,14 +59,15 @@ const candidates = ({ side, radius }: PlotLabel): Offset[] => {
       [-dx, dy, "end"],
     ];
   if (side === "ruleX" || side === "bandX") {
-    const y = side === "bandX" ? 12 : -13;
+    const y = side === "bandX" || faceted ? 12 : -13;
+    const alternate = faceted ? 32 : -y;
     return [
       [0, y, "middle"],
       [4, y, "start"],
       [-4, y, "end"],
-      [0, -y, "middle"],
-      [4, -y, "start"],
-      [-4, -y, "end"],
+      [0, alternate, "middle"],
+      [4, alternate, "start"],
+      [-4, alternate, "end"],
     ];
   }
   if (side === "ruleY" || side === "bandY")
@@ -128,6 +129,7 @@ export const labelMark = (
       });
       const top = dims.marginTop,
         bottom = dims.height - dims.marginBottom;
+      const faceted = Boolean(facet?.fx || facet?.fy);
       for (const side of ["before", "after"])
         spread(
           items.filter((item) => item.label.side === side),
@@ -144,7 +146,7 @@ export const labelMark = (
         const width = textWidth(label.text);
         const annotation = label.side.startsWith("rule") || label.side.startsWith("band");
         let placed = false;
-        for (const [dx, dy, anchor] of candidates(label)) {
+        for (const [dx, dy, anchor] of candidates(label, faceted)) {
           const left = x + dx - (anchor === "end" ? width : anchor === "middle" ? width / 2 : 0);
           const center = y + dy + offset;
           const box = {
@@ -154,9 +156,9 @@ export const labelMark = (
             bottom: center + 9,
           };
           if (
-            box.left < dims.marginLeft - leftSpace ||
-            box.right > dims.width - dims.marginRight + rightSpace ||
-            box.top < top - 26 ||
+            box.left < dims.marginLeft - (faceted ? 0 : leftSpace) ||
+            box.right > dims.width - dims.marginRight + (faceted ? 0 : rightSpace) ||
+            box.top < (faceted && annotation ? top : top - 26) ||
             box.bottom > bottom + (label.side === "bottom" ? 26 : 9) ||
             occupied.some((other) => overlaps(box, other))
           )

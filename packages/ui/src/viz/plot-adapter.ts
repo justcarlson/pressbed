@@ -177,6 +177,9 @@ const invalidSpec = (spec: PlotSpec) => {
   for (const bounds of [spec.xDomain, spec.yDomain])
     if (bounds && bounds[0] >= bounds[1]) return "Axis domains must increase.";
   const horizontal = spec.marks.some(horizontalMark);
+  const ordinalX =
+    !horizontal &&
+    (spec.marks.some((m) => m.type === "slope") || spec.data.some((d) => typeof d.x !== "number"));
   const limits = horizontal ? spec.xDomain : spec.yDomain;
   const logValues = (horizontal ? spec.xScale : spec.yScale) === "log";
   const values = spec.data.flatMap((d) => (d.y2 === undefined ? [d.y] : [d.y, d.y2]));
@@ -214,6 +217,7 @@ const invalidSpec = (spec: PlotSpec) => {
     if (m.color && !validColor.test(m.color)) return "Invalid mark color.";
     if (reference(m)) {
       const x = m.type.endsWith("X");
+      if (x ? ordinalX : horizontal) return m.type + " requires a numeric axis.";
       const bounds = x ? spec.xDomain : spec.yDomain;
       const coords = referenceValues(m);
       if (bounds && coords.some((n) => n < bounds[0] || n > bounds[1]))
@@ -381,7 +385,7 @@ const facetKey = (spec: PlotSpec, d: PlotDatum) =>
 const categoryKey = (spec: PlotSpec, d: PlotDatum) =>
   JSON.stringify([d.x ?? d.label, ...facetKey(spec, d)]);
 
-type Span = { datum: PlotDatum; start: number; end: number };
+type Span = { datum: PlotDatum; start: number; end: number; interior?: boolean };
 type Series = { series: string | undefined; data: Span[] };
 
 const seriesFor = (spec: PlotSpec, mark: PlotMark): Series[] => {
@@ -412,13 +416,15 @@ const seriesFor = (spec: PlotSpec, mark: PlotMark): Series[] => {
   if (ranges.size)
     groups.set(mark.series, [...(groups.get(mark.series) ?? []), ...ranges.values()]);
   if (stacked(mark)) {
-    const totals = new Map<string, number>();
+    const totals = new Map<string, Span>();
     for (const rows of groups.values()) {
       for (const row of rows) {
         const key = categoryKey(spec, row.datum) + (row.datum.y < 0 ? "-" : "+");
-        row.start = totals.get(key) ?? 0;
+        const prior = totals.get(key);
+        if (prior) prior.interior = true;
+        row.start = prior?.end ?? 0;
         row.end = row.start + row.datum.y;
-        totals.set(key, row.end);
+        totals.set(key, row);
       }
     }
   }
@@ -468,7 +474,18 @@ const layersFor = (spec: PlotSpec, id: string) => {
         : "circle";
       const radius =
         mark.radius ?? (line ? 3 : mark.type === "dot" || mark.type === "dotX" ? 4 : 5);
-      const key = (svg: Element) => {
+      // Plot can reorder bubbles by radius and facet. Sample the path and its radius together.
+      let sample: { path: string; radius: number } | undefined;
+      const sampleSymbol: Plot.RenderFunction = (index, scales, channels, dims, context, next) => {
+        const group = next?.(index, scales, channels, dims, context) ?? null;
+        const first = index[0];
+        if (!sample && first !== undefined) {
+          const path = group?.querySelector("path")?.getAttribute("d");
+          if (path) sample = { path, radius: Number(channels.r?.[first] ?? radius) };
+        }
+        return group;
+      };
+      const key = () => {
         const swatch = (shape: string, label: string) =>
           `<span><svg width="24" height="20" aria-hidden="true">${shape}</svg>${htmlEscape(label)}</span>`;
         if (mark.type.startsWith("dumbbell")) {
@@ -483,20 +500,13 @@ const layersFor = (spec: PlotSpec, id: string) => {
             endpoint(false, mark.endLabel ?? (paired ? "After" : "Maximum"))
           );
         }
-        // Reuse Plot's symbol path so the legend stays identical in print.
-        const path = point
-          ? svg
-              .querySelector(
-                `.${className}[aria-label="dot"] path, [aria-label="dot"] .${className} path`,
-              )
-              ?.getAttribute("d")
-          : undefined;
-        const keyRadius = data.some((row) => row.datum.size !== undefined) ? 14 : radius;
-        const shrink = keyRadius > 5 ? ` scale(${5 / keyRadius})` : "";
+        const weighted = dot(mark) && data.some((row) => row.datum.size !== undefined);
+        const scale =
+          sample && (weighted || sample.radius > 5) ? ` scale(${5 / sample.radius})` : "";
         const shape = point
-          ? path
-            ? `<path transform="translate(12,10)${shrink}" d="${path}" fill="${htmlEscape(fill)}"/>`
-            : `<circle cx="12" cy="10" r="${Math.min(6, radius)}" fill="${htmlEscape(fill)}"/>`
+          ? sample
+            ? `<path transform="translate(12,10)${scale}" d="${sample.path}" fill="${htmlEscape(fill)}"/>`
+            : `<circle cx="12" cy="10" r="${weighted ? 5 : Math.min(6, radius)}" fill="${htmlEscape(fill)}"/>`
           : line || mark.type.startsWith("rule") || mark.type.startsWith("range")
             ? `<line x2="24" y1="10" y2="10" stroke="${htmlEscape(color)}" stroke-width="${mark.type.startsWith("range") ? 6 : 2}" stroke-dasharray="${dash}"/>`
             : `<rect x="3" y="5" width="18" height="10" fill="${htmlEscape(fill)}"/>`;
@@ -516,6 +526,7 @@ const layersFor = (spec: PlotSpec, id: string) => {
         density,
         className,
         symbol,
+        sampleSymbol,
         radius,
       };
     });
@@ -717,6 +728,7 @@ const plotLayers = (
     line,
     className,
     symbol,
+    sampleSymbol,
     radius,
     data: spans,
   } of layers) {
@@ -726,7 +738,7 @@ const plotLayers = (
     }
     const span = bar(mark) ? 0.76 / bars : 0;
     const data = spans
-      .map(({ datum, start, end }) => {
+      .map(({ datum, start, end, interior }) => {
         const p = pos(datum);
         const lo = -0.38 + span * order;
         const r =
@@ -740,6 +752,7 @@ const plotLayers = (
           datum,
           start,
           end,
+          interior,
           r,
           pos: span ? offset(p, lo + span / 2) : p,
           lo: offset(p, lo),
@@ -807,6 +820,7 @@ const plotLayers = (
           ...xy,
           r: dot(mark) && weights.length ? "r" : radius,
           symbol,
+          ...(symbol === "circle" ? {} : { render: sampleSymbol }),
           fill: line ? color : fill,
           title: "title",
         }),
@@ -829,7 +843,7 @@ const plotLayers = (
           group.push({ radius, x: horizontal ? d.start : d.pos, y: horizontal ? d.pos : d.start });
         markers.set(key, group);
       }
-      if (spec.directLabels === false) continue;
+      if (spec.directLabels === false || d.interior) continue;
       // Label each flat step once, away from the vertical join.
       if (
         mark.type === "step" &&
@@ -857,7 +871,7 @@ const plotLayers = (
       points.set(d.datum, {
         datum: d.datum,
         side,
-        text: directText(spec, mark, d),
+        text: stacked(mark) && d.start !== 0 ? tickText(d.end) : directText(spec, mark, d),
         ...point,
       });
     }
@@ -898,8 +912,10 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
       (w, l) => (l.side === side ? Math.max(w, textWidth(l.text) + Math.max(12, l.radius + 7)) : w),
       0,
     );
-  const leftSpace = Math.max(room("left"), radius - 5),
-    rightSpace = room("right");
+  // Facets share margins with neighbouring panels and row titles.
+  const faceted = Boolean(facets.fx || facets.fy);
+  const leftSpace = Math.max(faceted ? 0 : room("left"), radius - 5),
+    rightSpace = faceted ? 0 : room("right");
   const tickWidth = x.ticks.reduce((w, t) => Math.max(w, textWidth(x.tickFormat(t)) + 8), 0);
   const axisWidth = y.ticks.reduce(
     (size, t) => Math.max(size, textWidth(y.tickFormat(t)) + (y.label ? 31 : 14)),
@@ -907,8 +923,10 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
   );
   const left = axisWidth + leftSpace;
   const right = Math.max(facets.fy ? 60 : 22, Math.ceil(tickWidth / 2), rightSpace, radius + 4);
-  const insetLeft = slope ? room("before") : truncated && !ordinal ? 20 : 0;
-  const insetRight = slope ? room("after") : 0;
+  const insetLeft = slope
+    ? room("before")
+    : Math.max(faceted ? room("left") : 0, truncated && !ordinal ? 20 : 0);
+  const insetRight = slope ? room("after") : faceted ? room("right") : 0;
   // Keep enough logical units for both signed labels, even on a narrow requested canvas.
   // The outer SVG still scales to the requested width and to its container.
   const minPanel = Math.max(
@@ -927,19 +945,13 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
       ? Math.max(6, radius - 4)
       : 0;
   const bottom = (x.label ? 54 : 32) + extra;
-  const height =
-    spec.height ??
-    top +
-      Math.max(
-        174,
-        (y.label?.length ?? 0) * 8,
-        horizontal
-          ? categoryCount * Math.max(labels.length > categoryCount ? 40 : 34, bars * 25)
-          : 0,
-        slope ? labels.filter((l) => l.side === "before").length * 20 : 0,
-      ) *
-        ny +
-      bottom;
+  const minPlotHeight = Math.max(
+    174,
+    (y.label?.length ?? 0) * 8,
+    horizontal ? categoryCount * Math.max(labels.length > categoryCount ? 40 : 34, bars * 25) : 0,
+    slope ? labels.filter((l) => l.side === "before").length * 20 : 0,
+  );
+  const height = Math.max(spec.height ?? 0, top + minPlotHeight * ny + bottom);
   const axis = {
     tickSize: 0,
     tickPadding: 9,
@@ -1011,7 +1023,7 @@ export const renderPlotFigure = (spec: PlotSpec): string => {
   const poster = svg.outerHTML.replace("</svg>", () => defs + notch + "</svg>");
   const legend =
     layers.length > 1 || spec.marks.some((m) => reference(m) || m.type.startsWith("dumbbell"))
-      ? `<div data-viz-legend>${layers.map((l) => l.key(svg)).join("")}</div>`
+      ? `<div data-viz-legend>${layers.map((l) => l.key()).join("")}</div>`
       : "";
   const note = truncated
     ? `<p data-viz-baseline-note>Scale starts at ${value.domain[0]}, not 0.</p>`

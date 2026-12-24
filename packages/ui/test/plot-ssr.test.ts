@@ -303,6 +303,10 @@ describe("Comparison charts", () => {
           .map((b) => [Number(b.getAttribute(offset)), Number(b.getAttribute(extent))] as const)
           .sort(([a], [b]) => a - b);
         assert.lengthOf(intervals, 4);
+        assert.deepStrictEqual(
+          [...document.querySelectorAll("[data-viz-value]")].map((el) => el.textContent).sort(),
+          ["-7", "10"],
+        );
         for (const [i, [start, len]] of intervals.slice(0, -1).entries())
           assert.closeTo(start + len, intervals[i + 1]![0], 0.01);
         assert.strictEqual(new Set(bars.map((b) => b.parentElement?.getAttribute("fill"))).size, 4);
@@ -315,6 +319,106 @@ describe("Comparison charts", () => {
         marks: [{ type: "dumbbellX" }],
       });
       assert.lengthOf(parseHTML(html).document.querySelectorAll("[data-mark] circle"), 4);
+    }),
+  );
+
+  it.effect("keeps callouts and long signed labels inside their own facet", () =>
+    Effect.gen(function* () {
+      const grid = ["East", "West"].flatMap((fx, i) =>
+        ["Spring", "Fall"].map((fy) => ({
+          id: fx + fy,
+          label: "A",
+          fx,
+          fy,
+          y: i ? -10 : 10,
+          valueLabel: i ? "−10 months" : "+10 months",
+        })),
+      );
+      for (const facet of [{ fx: "fx", fy: "fy" }, { fy: "fy" }] as const) {
+        const data = "fx" in facet ? grid : [grid[0]!, grid[3]!];
+        const html = yield* renderPlotFigureEffect({
+          ...spec,
+          data,
+          facet,
+          marks: [{ type: "barX" }, { type: "ruleX", value: 0, label: "Reference" }],
+        });
+        const { document } = parseHTML(html);
+        const refs = document.querySelectorAll("[data-viz-annotation]");
+        assert.lengthOf(refs, data.length);
+        for (const ref of refs) assert.isAtLeast(Number(ref.getAttribute("dy")), 9);
+        const frame = document.querySelectorAll('[aria-label="frame"]')[1]!.querySelector("line")!;
+        const labels = document.querySelectorAll("[data-viz-value]");
+        assert.lengthOf(labels, data.length);
+        for (const label of labels) {
+          const x = Number(label.getAttribute("transform")!.slice(10).split(",")[0]);
+          const right = label.getAttribute("text-anchor") === "start";
+          const edge = Number(frame.getAttribute(right ? "x2" : "x1"));
+          assert.isAbove(right ? edge - x : x - edge, 70);
+        }
+      }
+    }),
+  );
+
+  it.effect("rejects numeric rules and bands on categorical axes", () =>
+    Effect.gen(function* () {
+      for (const [type, axis] of [
+        ["barX", "Y"],
+        ["dotX", "Y"],
+        ["bar", "X"],
+        ["slope", "X"],
+      ] as const)
+        for (const reference of [
+          { type: "rule" + axis, value: 20 },
+          { type: "band" + axis, range: [20, 30] },
+        ]) {
+          const raw = JSON.stringify({
+            ...spec,
+            data: type === "slope" ? data : paired,
+            marks: [{ type }, reference],
+          });
+          assert.isTrue(
+            Predicate.isTagged(yield* Effect.flip(renderPlotJsonEffect(raw)), "PlotRenderError"),
+          );
+        }
+    }),
+  );
+
+  it.effect("normalizes a small square bubble in the legend independently of other series", () =>
+    Effect.gen(function* () {
+      const html = yield* renderPlotFigureEffect({
+        ...spec,
+        marks: [{ type: "scatter" }],
+        data: data.map((d, i) => ({ ...d, series: d.label, size: i ? 1 : 100 })),
+      });
+      const key = parseHTML(html).document.querySelector("[data-viz-legend] path")!;
+      const side = Number(/h([\d.]+)/u.exec(key.getAttribute("d")!)?.[1]);
+      const scale = Number(/scale\(([\d.]+)/u.exec(key.getAttribute("transform")!)?.[1] ?? 1);
+      assert.closeTo(side * scale, 5 * Math.sqrt(Math.PI), 0.01);
+    }),
+  );
+
+  it.effect("preserves increasing values and distinct ticks in short facet rows", () =>
+    Effect.gen(function* () {
+      const html = yield* renderPlotFigureEffect({
+        ...spec,
+        height: 160,
+        xLabel: "Month",
+        yLabel: "Count",
+        facet: { fx: "fx", fy: "fy" },
+        data: ["First", "Second", "Third"].flatMap((fy) =>
+          data.map((d) => ({ ...d, fx: "Region", fy })),
+        ),
+      });
+      const { document } = parseHTML(html);
+      const ticks = document.querySelectorAll('[aria-label="y-axis tick label"] g');
+      assert.lengthOf(ticks, 3);
+      for (const panel of ticks) {
+        const ys = [...panel.querySelectorAll("text")].map((el) =>
+          Number(el.getAttribute("transform")!.split(",")[1]!.slice(0, -1)),
+        );
+        assert.isAtLeast(ys.length, 2);
+        for (const [i, y] of ys.slice(1).entries()) assert.isAtLeast(ys[i]! - y, 16);
+      }
     }),
   );
 

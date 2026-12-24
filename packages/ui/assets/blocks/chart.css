@@ -337,6 +337,15 @@
     }
   }
   @media (max-width: 700px) {
+    :is(figure[data-pb-presentation="slide"], figure[data-pb-presentation="stream"]) > figcaption {
+      font-size: 1rem;
+      line-height: 1.25;
+      margin-block-end: 0.35rem;
+    }
+    :is(figure[data-pb-presentation="slide"], figure[data-pb-presentation="stream"]) > figcaption span {
+      font-size: 0.8125rem;
+      margin-top: 0.15rem;
+    }
     [data-plot-scroll] { -webkit-overflow-scrolling: touch; }
     [data-plot-scroll] > .pb-plot { min-inline-size: var(--pb-min-w, 100%); }
     [data-pb-playback] { gap: 0.35rem 0.45rem; }

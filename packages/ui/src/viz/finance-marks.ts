@@ -471,10 +471,9 @@ const layersFor = (spec: PlotSpec, pos: Positions, marks: readonly PlotMark[], p
           : rule(m)
             ? "var(--viz-annotation)"
             : palette(n);
+      const label = series && !m.label && !overlayDash.has(m.type) ? series : nameOf(m);
       const name =
-        series && !m.label && !overlayDash.has(m.type)
-          ? series
-          : [nameOf(m), series].filter(Boolean).join(" · ");
+        series && series.toLowerCase() !== label.toLowerCase() ? `${label} · ${series}` : label;
       const step = spec.steps?.findIndex((s) =>
         pane >= 0 ? s.subPanes?.includes(pane) : s.marks?.includes(index),
       );
@@ -1786,6 +1785,7 @@ const treemap = (c: Context) => {
   const total = groups.reduce((n, g) => n + g.value, 0);
   return tick(left, 15, `Total weight  ${formatFinanceValue(total, compact)}`, "start") + tiles;
 };
+const dotTypes = new Set(["scatter", "dot", "dotX"]);
 const shapes = (c: Context) => {
   const { m } = c;
   if (rule(m)) return reference(c);
@@ -1796,8 +1796,7 @@ const shapes = (c: Context) => {
   if (m.type === "histogram") return histogramBars(c);
   if (m.type === "boxplot") return boxes(c);
   if (m.type.startsWith("bullet")) return bullets(c);
-  if (interval(m) || m.type.startsWith("lollipop") || ["scatter", "dot", "dotX"].includes(m.type))
-    return samplesAsDots(c);
+  if (interval(m) || m.type.startsWith("lollipop") || dotTypes.has(m.type)) return samplesAsDots(c);
   if (zeroBased(m) && !oscillator(m) && m.type !== "area" && !m.type.startsWith("stackedArea"))
     return barMarks(c);
   return curves(c);
@@ -1836,7 +1835,7 @@ const legendMarkup = (layers: Layer[]) => {
         rect(x, 3, x + 7, 15, fill, ` stroke="${stroke}" stroke-width="1.5"`);
       const symbol = isCandle(m)
         ? candle(3, "var(--viz-up-soft)", up) + candle(16, down, down)
-        : m.type === "dot" || m.type === "scatter" || m.type === "dotX"
+        : dotTypes.has(m.type)
           ? dot(13, 9, 5, color)
           : zeroBased(m) && !oscillator(m)
             ? rect(2, 4, 24, 14, color)

@@ -220,37 +220,30 @@ const mountDeck = (deck: HTMLElement): Stop => {
       if (overview()) grid();
     },
   };
-  const compact =
-    window.innerWidth <= 700 || window.matchMedia?.("(pointer: coarse)").matches === true;
-  const prevButton = button(controls, compact ? "‹" : "Prev", prev);
-  attr(prevButton, "aria-label", "Previous slide");
+  const compact = window.matchMedia?.("(max-width: 700px), (pointer: coarse)");
+  const deckButton = (name: string, hint: string, click: Stop | undefined, short?: string) => {
+    const control = button(controls, name, click);
+    attr(control, "aria-label", hint);
+    control.title = hint;
+    if (!short) attr(control, "data-deck-extra", "");
+    else if (compact) {
+      const caption = () => {
+        control.textContent = compact.matches ? short : name;
+      };
+      on(compact, "change", caption);
+      caption();
+    }
+  };
+  deckButton("Prev", "Previous slide", prev, "‹");
   controls.append(counter, dots);
   for (const _slide of slides) dots.append(html("span"));
-  const nextButton = button(controls, compact ? "›" : "Next", next);
-  attr(nextButton, "aria-label", "Next slide");
-  const utilities: ReadonlyArray<readonly [string, string, string, boolean]> = [
-    ["Replay", "r", "Replay", false],
-    ["Theme", "t", "Theme", false],
-    ["Grid", "g", "Grid", true],
-    ["HUD", "h", "HUD", true],
-    ["Full", "f", "Fullscreen", true],
-  ];
-  for (const [label, key, name, extra] of utilities) {
-    const hint = `${name} (${key.toUpperCase()})`;
-    const control = button(
-      controls,
-      compact ? label : `${name} ${key.toUpperCase()}`,
-      actions[key],
-    );
-    attr(control, "aria-label", hint);
-    attr(control, "title", hint);
-    if (extra) {
-      attr(control, "data-deck-extra", "");
-      if (compact) control.style.display = "none";
-    }
+  deckButton("Next", "Next slide", next, "›");
+  for (const name of ["Replay", "Theme", "Grid", "HUD", "Fullscreen"]) {
+    const key = name.charAt(0);
+    const short = name === "Replay" || name === "Theme" ? name : undefined;
+    deckButton(`${name} ${key}`, `${name} (${key})`, actions[key.toLowerCase()], short);
   }
   deck.append(controls, progress, veil, live);
-  state.deckReady = "true";
   show(clamp(Number(/^#(?:slide-)?(\d+)/u.exec(hash)?.[1] ?? 1) - 1, slides.length - 1));
   on<KeyboardEvent>(window, "keydown", (e) => {
     const target = e.target as HTMLElement;
@@ -580,20 +573,14 @@ const readout = (
   const add = (label: string, value: string, change?: number) => {
     const item = html("span", "pb-hud-item");
     if (change !== undefined) hooks(item).pbSign = change > 0 ? "up" : change < 0 ? "down" : "flat";
-    if (label) item.append(html("span", "", label), " ", html("span", "", value));
-    else item.append(html("span", "", value));
+    if (label) item.append(html("span", "", label), " ");
+    item.append(html("span", "", value));
     items.push(item);
   };
   const date = ts !== undefined ? formatTimeFull(ts, ts % 86400000 !== 0) : d.label;
-  const cell = d.row !== undefined;
-  if (cell) {
-    add("", `${d.row} · ${d.x}`);
+  add("", d.row === undefined ? date : `${d.row} · ${d.x}`);
+  if (d.row !== undefined) {
     add("", show(d.y), d.y);
-  } else {
-    add("", date);
-  }
-  if (cell) {
-    // Heatmap cell: row · column plus signed value from the x-axis format.
   } else if (p.span) {
     add("Delta", formatFinanceDelta(d.y, config), d.y);
     add("Cum", show(p.span.end));

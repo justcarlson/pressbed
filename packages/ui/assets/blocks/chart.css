@@ -1,3 +1,35 @@
+/* @chunk viz-controls when=slot:viz|chart|deck|slide */
+@layer tp.blocks {
+  :is([data-deck-controls], [data-pb-toolbar], [data-pb-playback]) button,
+  [data-pb-legend-btn] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-block-size: var(--tap);
+    min-inline-size: var(--tap);
+    padding: 0.2rem 0.6rem;
+    border: 0;
+    border-radius: max(var(--radius), 4px);
+    background: transparent;
+    color: var(--foreground);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    cursor: pointer;
+    @media (prefers-reduced-motion: no-preference) {
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+    @media (hover: hover) {
+      &:hover { background: var(--muted); }
+    }
+  }
+  :is([data-deck-controls], [data-pb-toolbar], [data-pb-playback]) button:is(:active, [aria-pressed="true"]) {
+    background: var(--foreground);
+    color: var(--background);
+  }
+}
+
 /* tp.blocks: chart figure with legend, caption, and a linked source. Series use --chart-1 to --chart-8. */
 /* @chunk chart when=slot:viz|chart|chart-title|chart-legend|legend-item|chart-caption|chart-source|chart-meter|chart-scale|timeline-bar|timeline-axis|timeline-track|timeline-seg */
 @layer tp.blocks {
@@ -136,74 +168,24 @@
   [data-pb-hud-item][data-pb-sign="down"] > :last-child { color: var(--viz-down); }
   [data-pb-hud-item] [data-pb-sign="flat"],
   [data-pb-hud-item][data-pb-sign="flat"] > :last-child { color: var(--viz-flat); }
-  [data-pb-toolbar] {
+  [data-pb-toolbar], [data-pb-playback] {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
-    margin-block: 0.5rem 0.25rem;
   }
-  [data-pb-toolbar] button,
-  [data-pb-playback] button {
-    -webkit-appearance: none;
-    appearance: none;
-    min-block-size: 30px !important;
-    min-inline-size: 30px !important;
-    padding: 0.2rem 0.6rem;
-    border: 1px solid color-mix(in oklab, var(--border) 80%, transparent);
-    border-radius: var(--radius, 4px);
-    background: transparent;
-    color: var(--foreground);
-    font: inherit;
-    font-size: 0.8125rem;
-    line-height: 1.2;
-    font-variant-numeric: tabular-nums;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-  }
-  @media (pointer: coarse) {
-    [data-pb-toolbar] button,
-    [data-pb-playback] button {
-      min-block-size: 44px !important;
-      min-inline-size: 44px !important;
-    }
+  [data-pb-toolbar] { margin-block: 0.5rem 0.25rem; }
+  :is([data-pb-toolbar], [data-pb-playback]) button {
+    background: color-mix(in oklab, var(--muted) 55%, transparent);
   }
   [data-pb-legend-btn] {
-    -webkit-appearance: none;
-    appearance: none;
     min-block-size: 28px !important;
     padding: 0.15rem 0.35rem;
-    border: 0;
-    border-radius: var(--radius, 4px);
-    background: transparent;
-    color: var(--foreground);
-    font: inherit;
     font-size: 0.875rem;
-    font-variant-numeric: tabular-nums;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-  }
-  [data-pb-legend-btn]:hover {
-    background: var(--muted);
-  }
-  :is([data-pb-toolbar] button, [data-pb-playback] button)[aria-pressed="true"] {
-    border-color: var(--foreground);
-    background: var(--foreground);
-    color: var(--background);
   }
   [data-pb-legend-btn][aria-pressed="false"] {
     opacity: 0.42;
     text-decoration: line-through;
-  }
-  :is([data-pb-toolbar] button, [data-pb-legend-btn], [data-pb-playback] button, [data-pb-stage], [data-pb-scrubber]):focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
   }
   [data-pb-stage] {
     position: relative;
@@ -235,19 +217,12 @@
     opacity: 0.22;
     transition: opacity 180ms ease;
   }
-  [data-pb-playback] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
+  [data-pb-playback] { gap: 0.5rem; }
+  [data-pb-playback] button[aria-label] { font-size: 1.25rem; }
   [data-pb-playback] input {
-    min-block-size: 32px !important;
+    min-block-size: var(--tap);
     flex: 1 1 10rem;
     accent-color: var(--primary);
-  }
-  @media (pointer: coarse) {
-    [data-pb-playback] input { min-block-size: 44px !important; }
   }
 
   /* Broadcast-grade chart animations. Backwards fill keeps static marks visible when unstarted. */
@@ -360,13 +335,13 @@
   }
   @media (max-width: 700px) {
     [data-pb-playback] { gap: 0.35rem 0.45rem; }
-    [data-pb-playback] > button { order: 1; }
     [data-pb-playback] > input {
-      order: 2;
-      flex: 1 1 100%;
+      order: 1;
+      flex-basis: 7.5rem;
+      min-inline-size: 0;
     }
     [data-pb-playback] > [data-pb-frame] {
-      order: 3;
+      order: 2;
       flex: 1 1 100%;
       font-size: 0.8125rem;
       line-height: 1.3;

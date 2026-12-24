@@ -23,7 +23,7 @@
   }
   [data-slot="deck"]:not([data-deck-ready="true"]) [data-slide-body] { overflow: visible; }
   [data-slot="deck"]:not([data-deck-ready="true"]) [data-slot="slide"] { grid-template-rows: auto auto auto; }
-  [data-slide-header] {
+  [data-slide-header], [data-slide-footer] {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -54,16 +54,10 @@
     color: var(--muted-foreground);
   }
   [data-slide-footer] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.25rem 1rem;
     font-size: clamp(0.75rem, 1vw, 0.9375rem);
     font-variant-numeric: tabular-nums;
     color: var(--muted-foreground);
-    margin: 0;
-    margin-block-start: auto;
+    margin: auto 0 0;
   }
 
   /* Active presenter mode: full viewport 16:9 stage. */
@@ -85,8 +79,8 @@
     position: absolute;
     inset: 0;
     margin: auto;
-    inline-size: min(100vw, calc(100svh * 16 / 9));
-    block-size: min(100svh, calc(100vw * 9 / 16));
+    inline-size: min(100vw, calc(var(--stage-height, 100svh) * 16 / 9));
+    block-size: min(var(--stage-height, 100svh), calc(100vw * 9 / 16));
     padding: clamp(1.25rem, 3.2vw, 3.5rem) clamp(1.5rem, 4vw, 4.5rem);
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
@@ -106,7 +100,7 @@
     pointer-events: auto;
     visibility: visible;
     transform: none;
-    transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 280ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0ms linear 0ms;
+    transition-delay: 0ms;
   }
   [data-slot="deck"][data-deck-ready="true"]:not([data-deck-hud="hidden"]) [data-slot="slide"] {
     padding-block-end: clamp(4.5rem, 8svh, 5.5rem);
@@ -114,12 +108,7 @@
   /* Keep presenter stage below the viewer `<tailplan-bar>` / `<pressbed-bar>`. */
   body:has(> tailplan-bar, > pressbed-bar) [data-slot="deck"][data-deck-ready="true"] {
     inset-block-start: var(--tp-bar-h, 52px);
-  }
-  @media (min-width: 701px) and (min-height: 481px) {
-    body:has(> tailplan-bar, > pressbed-bar) [data-slot="deck"][data-deck-ready="true"] [data-slot="slide"] {
-      inline-size: min(100vw, calc((100svh - var(--tp-bar-h, 52px)) * 16 / 9));
-      block-size: min(calc(100svh - var(--tp-bar-h, 52px)), calc(100vw * 9 / 16));
-    }
+    --stage-height: calc(100svh - var(--tp-bar-h, 52px));
   }
 
   /* Unobtrusive presenter HUD. */
@@ -140,44 +129,15 @@
   }
   [data-deck-controls]:hover,
   [data-deck-controls]:focus-within { opacity: 1; }
-  [data-deck-controls] button {
-    -webkit-appearance: none;
-    appearance: none;
-    min-block-size: 30px !important;
-    min-inline-size: 30px !important;
-    padding: 0.2rem 0.55rem;
-    border: 1px solid color-mix(in oklab, var(--border) 75%, transparent);
-    border-radius: var(--radius, 4px);
-    background: transparent;
-    color: var(--foreground);
-    font: inherit;
-    font-size: 0.8125rem;
-    line-height: 1.2;
-    font-variant-numeric: tabular-nums;
+  [data-deck-controls] :is(button, [data-deck-counter]) {
     white-space: nowrap;
     flex: none;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-  }
-  [data-deck-controls] button[aria-pressed="true"] {
-    border-color: var(--foreground);
-    background: var(--foreground);
-    color: var(--background);
-  }
-  [data-deck-controls] :is(button, [data-deck-counter], [data-deck-dots]):focus-visible,
-  [data-deck-counter]:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
   }
   [data-deck-counter] {
     padding-inline: 0.4rem;
     font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
     color: var(--foreground);
-    white-space: nowrap;
   }
   [data-deck-dots] {
     display: inline-flex;
@@ -205,7 +165,7 @@
     background: var(--primary);
     transition: inline-size 220ms cubic-bezier(0.22, 1, 0.36, 1);
     pointer-events: none;
-    z-index: 20;
+    z-index: 31;
   }
 
   /* OBS clean capture mode. */
@@ -256,8 +216,7 @@
   [data-slot="deck"][data-deck-blackout="true"] [data-deck-blackout-veil] { display: block; }
 
   /* Mobile and cramped viewports never clip content. */
-  @media (max-width: 700px) {
-    [data-slide-grid] { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 700px), (max-height: 480px) {
     [data-slot="deck"][data-deck-ready="true"] [data-slot="slide"] {
       overflow-y: auto;
       inline-size: 100%;
@@ -266,50 +225,39 @@
       grid-template-rows: auto auto auto;
       align-content: start;
       gap: 1rem;
-      padding: 1rem 1rem 5.5rem;
+      padding: 1rem;
     }
     [data-slot="deck"][data-deck-ready="true"]:not([data-deck-hud="hidden"]) [data-slot="slide"] {
       padding-block-end: 5.5rem;
     }
     [data-slide-body] { align-items: start; overflow: visible; min-block-size: auto; }
+  }
+  @media (max-width: 700px), (pointer: coarse) {
+    [data-deck-controls] [data-deck-extra] { display: none; }
+    [data-deck-controls] :is(button:first-child, [data-deck-dots] + button) { font-size: 1.25rem; }
+  }
+  @media (max-width: 700px) {
+    [data-slide-grid] { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+    /* Reserve the dock's actual height, including the safe area, outside the scrollport. */
+    [data-slot="deck"][data-deck-ready="true"]:not([data-deck-overview="open"]) {
+      grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+      & [data-slot="slide"] { grid-row: 1 / 2; padding-block-end: 1rem; }
+      & [data-deck-controls] { position: relative; grid-row: 2; justify-self: stretch; }
+    }
     [data-deck-controls] {
       flex-wrap: nowrap;
       justify-content: space-between;
-      inset-inline: 0.5rem;
-      inset-block-end: max(0.5rem, env(safe-area-inset-bottom, 0px));
-      max-inline-size: calc(100vw - 1rem);
-      gap: 0.1rem;
-      padding: 0.2rem;
-      background: color-mix(in oklab, var(--background) 94%, transparent);
+      inset-inline: 0;
+      inset-block-end: 0;
+      max-inline-size: 100%;
+      padding: 0.35rem 0.75rem max(0.45rem, env(safe-area-inset-bottom, 0px));
+      border-block-start: 1px solid var(--border-subtle);
+      border-radius: 0;
+      background: var(--background);
+      opacity: 1;
     }
-    [data-deck-controls] [data-deck-dots] { display: none; }
-    [data-deck-controls] button {
-      min-block-size: 30px !important;
-      min-inline-size: 30px !important;
-      padding: 0.15rem 0.22rem;
-      font-size: 0.65rem;
-    }
-    [data-deck-counter] {
-      padding-inline: 0.1rem;
-      font-size: 0.65rem;
-    }
-    [data-slide-footer] { margin-block-start: 2.5rem; }
-  }
-  @media (max-height: 480px) {
-    [data-slot="deck"][data-deck-ready="true"] [data-slot="slide"] {
-      overflow-y: auto;
-      inline-size: 100%;
-      block-size: 100%;
-      aspect-ratio: auto;
-      grid-template-rows: auto auto auto;
-      align-content: start;
-      gap: 1rem;
-      padding: 1rem 1rem 5.5rem;
-    }
-    [data-slot="deck"][data-deck-ready="true"]:not([data-deck-hud="hidden"]) [data-slot="slide"] {
-      padding-block-end: 5.5rem;
-    }
-    [data-slide-body] { align-items: start; overflow: visible; min-block-size: auto; }
+    [data-deck-dots] { display: none; }
+    [data-deck-controls] button { padding-inline: 0.4rem; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -352,6 +300,16 @@
     [data-deck-progress],
     [data-deck-blackout-veil] { display: none !important; }
     [data-slot="deck"][data-deck-blackout="true"]::after { display: none; }
+  }
+}
+/* Keep document layouts from adding section margins or removing chart dividers. */
+@layer tp.layouts {
+  @media (max-width: 700px) {
+    [data-slide-header] > :is(h1, h2, h3) { margin-block: 0; }
+    [data-slide-grid] > figure + figure {
+      padding-block-start: 2rem;
+      border-block-start: 1px solid var(--border-subtle);
+    }
   }
 }
 @page { size: landscape; }

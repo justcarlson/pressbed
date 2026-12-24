@@ -6,17 +6,19 @@ The project uses semantic version numbers.
 
 ## Unreleased
 
+## 0.13.0 - 2026-12-24
+
+- Add the multi-theme catalog with Press, Grid, Studio and Index packs across six document archetypes.
+  Documents use a pure-space layout, a 10-layer CSS cascade, and versioned pack selection.
+  The `pb-viz` runtime adds accessible data visualization, dither palettes and theme-aware plot adapters.
 - Use `pressbed ui catalog --charts` to choose a chart for comparisons, ranges, changes and tradeoffs. Charts now support logarithmic scales and formatted labels.
-
 - Markdown now keeps nested lists, task checkboxes, and hard line breaks. Headings align with the text, and wide tables can use more space on desktop.
-
 - Use `pressbed ui chart spec.json` to render a static Observable Plot figure with a data table. Add `--page` for a standalone document.
-
 - Tables now use compact rows, fine horizontal rules, and right-aligned numbers. On phones, labeled rows stack and wide tables scroll in place.
-
 - Charts now show scales, reference lines, and exact values. Comparison bars and timelines share bounded tracks across all styles.
-
 - Use IBM Plex Sans for Grid headings and body text, and IBM Plex Mono for code and labels.
+- Verify skill and deployment guidance against CLI commands, environment contracts and Docker Compose settings in `pnpm run check:guidance`.
+- Speed up CI, container builds and release checks by splitting Node and browser test projects.
 
 ## 0.12.0 - 2026-12-16
 

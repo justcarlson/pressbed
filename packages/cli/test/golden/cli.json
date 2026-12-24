@@ -93,7 +93,7 @@
   "check/check flagged": {
     "code": 0,
     "stdout": {
-      "cliVersion": "0.12.0",
+      "cliVersion": "0.13.0",
       "apiUrl": "http://<server>",
       "path": "<work>/bad.html",
       "ok": true,
@@ -150,7 +150,7 @@
   "check/check ok": {
     "code": 0,
     "stdout": {
-      "cliVersion": "0.12.0",
+      "cliVersion": "0.13.0",
       "apiUrl": "http://<server>",
       "path": "<work>/c.md",
       "ok": true,
@@ -197,7 +197,7 @@
   },
   "check/check text": {
     "code": 0,
-    "stdout": "pressbed 0.12.0 -> http://<server>\nAccount: Pressbed local (key: Bootstrap)\nLimit: 512 KiB per upload, 50 page(s)\nCustom URLs: enabled\n\n<work>/c.md (1 page, 19.9 KiB)\n\nReady.\n",
+    "stdout": "pressbed 0.13.0 -> http://<server>\nAccount: Pressbed local (key: Bootstrap)\nLimit: 512 KiB per upload, 50 page(s)\nCustom URLs: enabled\n\n<work>/c.md (1 page, 19.9 KiB)\n\nReady.\n",
     "stderr": ""
   },
   "check/create": {
@@ -1174,7 +1174,7 @@
           "ciRunUrl": null,
           "ciActor": null,
           "ciProvider": null,
-          "cliVersion": "0.12.0",
+          "cliVersion": "0.13.0",
           "gitDirty": null,
           "theme": {
             "id": "<id-2>",
@@ -1220,7 +1220,7 @@
           },
           "apiKeyId": "<apiKeyId-7>",
           "sourceIp": "127.0.0.1",
-          "userAgent": "pressbed/0.12.0",
+          "userAgent": "pressbed/0.13.0",
           "requestId": "<requestId-5>",
           "versionId": "<versionId-6>",
           "versionNumber": 2,
@@ -1245,7 +1245,7 @@
           "ciRunUrl": null,
           "ciActor": null,
           "ciProvider": null,
-          "cliVersion": "0.12.0",
+          "cliVersion": "0.13.0",
           "gitDirty": null,
           "theme": {
             "id": "<id-2>",
@@ -1291,7 +1291,7 @@
           },
           "apiKeyId": "<apiKeyId-7>",
           "sourceIp": "127.0.0.1",
-          "userAgent": "pressbed/0.12.0",
+          "userAgent": "pressbed/0.13.0",
           "requestId": "<requestId-1>",
           "versionId": "<versionId-4>",
           "versionNumber": 1,
@@ -1353,7 +1353,7 @@
           "ciRunUrl": null,
           "ciActor": null,
           "ciProvider": null,
-          "cliVersion": "0.12.0",
+          "cliVersion": "0.13.0",
           "gitDirty": null,
           "theme": {
             "id": "<id-2>",
@@ -1399,7 +1399,7 @@
           },
           "apiKeyId": "<apiKeyId-7>",
           "sourceIp": "127.0.0.1",
-          "userAgent": "pressbed/0.12.0",
+          "userAgent": "pressbed/0.13.0",
           "requestId": "<requestId-5>",
           "versionId": "<versionId-6>",
           "versionNumber": 2,
@@ -1424,7 +1424,7 @@
           "ciRunUrl": null,
           "ciActor": null,
           "ciProvider": null,
-          "cliVersion": "0.12.0",
+          "cliVersion": "0.13.0",
           "gitDirty": null,
           "theme": {
             "id": "<id-2>",
@@ -1470,7 +1470,7 @@
           },
           "apiKeyId": "<apiKeyId-7>",
           "sourceIp": "127.0.0.1",
-          "userAgent": "pressbed/0.12.0",
+          "userAgent": "pressbed/0.13.0",
           "requestId": "<requestId-1>",
           "versionId": "<versionId-4>",
           "versionNumber": 1,
@@ -1761,7 +1761,7 @@
   "reserved/check site": {
     "code": 1,
     "stdout": {
-      "cliVersion": "0.12.0",
+      "cliVersion": "0.13.0",
       "apiUrl": "http://<server>",
       "path": "<work>/site",
       "ok": false,
@@ -4275,7 +4275,7 @@
   },
   "version/version": {
     "code": 0,
-    "stdout": "pressbed 0.12.0\n",
+    "stdout": "pressbed 0.13.0\n",
     "stderr": ""
   }
 }

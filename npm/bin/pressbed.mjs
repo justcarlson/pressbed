@@ -107554,7 +107554,7 @@ import {
 } from "node:fs";
 import { hostname, userInfo } from "node:os";
 import { dirname as dirname6, join as join17, resolve as resolve10 } from "node:path";
-var CLI_VERSION = "0.12.0";
+var CLI_VERSION = "0.13.0";
 var USER_AGENT = `pressbed/${CLI_VERSION}`;
 var headerSafe = (value4) => value4.replace(/[^\x20-\x7e]/gu, "?").trim().slice(0, 120);
 var provenanceHeaders = (ctx2) => {
